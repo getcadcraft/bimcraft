@@ -2,7 +2,7 @@
 title: What's new in 0.10 (earlier)
 summary: Rooms, room separators, areas and shafts, curtain systems, model groups, work planes, model lines and text, elevations, walls that stay joined, level of development, project stages, schedules and quantities, model checks, and plans from PDFs and scans.
 section: start
-order: 7
+order: 8
 keywords: whats new 0.10, earlier release, whats new, what's new, 0.10, release notes, changelog, changes, version, new features, room, rooms, room separator, room tag, area, area boundary, gross building area, rentable area, shaft, vertical opening, wall opening, curtain system, curtain wall, curtain grid, mullion, model group, work plane, reference plane, model line, model text, elevation, tile views, walls, joins, disallow join, attach top, attach base, wall profile, lean, lod, level of development, ifc class, classification, uniformat, omniclass, uniclass, starter types, swap type, milestone check, project stages, massing options, submission set, revisions, close-out, field-verified, as-built ifc, schedules, totals, xlsx, google sheets, csv, finish schedules, gross and net, measurement method, bricks, blocks, mortar, model checks, missing tags, unnamed rooms, clash, lod 350, pdf to model, scan, presentation pack, render presets, default policies, pro layouts, trackpad, swipe, tour
 ---
 

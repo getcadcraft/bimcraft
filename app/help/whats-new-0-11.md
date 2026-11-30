@@ -2,7 +2,7 @@
 title: What's new in 0.11 (earlier)
 summary: Big IFC models show their first walls sooner and answer the first click faster, IFC saves in a fraction of the time, autosave writes only the change, automatic duct routing, plans and sections out as DWG or DXF, project templates, wall finishes and substrates, and My objects.
 section: start
-order: 6
+order: 7
 keywords: whats new 0.11, earlier release, whats new, what's new, 0.11, release notes, changelog, changes, version, new features, big ifc, first walls, first click, ifc save, autosave, duct routing, route ducts automatically, air handler, terminals, tees, reducers, dwg, dxf, save as dwg or dxf, plan, section, elevation, project template, save as template, wall finishes, finish, substrate, my objects, keep in my objects, family files, type catalog, library tab, p&id, plant, fence, energy code, weather files, lighting design, dome generator, pool generator, add-ons, sheets, energyplus, true north, bcf, dock, interface style, icons, theme
 ---
 
