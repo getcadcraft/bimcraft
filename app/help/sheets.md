@@ -38,6 +38,8 @@ In a sheet, {{ui:Standard notes}} lets you place notes from a regulation pack (b
 - **Elevations and sections carry their notes:** a mark for each level with its name and height on the right, the height between levels on the left, and on an elevation the building's width under it and a tag (D1, W1) on each door and window in a wall facing you. For a room's own walls see [Interior elevations](topic:interior-elevations).
 - **Schedules** are the same tables as {{ui:Schedules}} in the model bar.
 - **Framing** shows each framed wall's studs, plates, headers and sills as seen from its outside, so a crew can lay it out. See [Framing walls, floors and roofs](topic:framing).
+- **Every level with something on it has its plan**, also in a model opened from another program (not only the levels with walls you drew).
+- **Framing plans:** each level with beams, members or columns gets a framing plan (**S-1xx**, after the plans): only those elements, seen from above. The DWG or DXF export does not carry framing plans yet.
 
 Each sheet has a title block with its number, its title, the file's name and the date.
 

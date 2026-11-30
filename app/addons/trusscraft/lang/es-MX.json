@@ -4,7 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "name": "TrussCraft",
   "tab": "Armaduras",
-  "intro": "Cerchas de techo de madera a partir de un techo en el modelo: cerchas comunes, juegos de cerchas de limatesa (cerchas escalonadas, o una trabe maestra que soporta cerchas jack y de esquina), juegos de cerchas de valle sobre un techo principal, las listas de piezas, de cortes y de uniones, las cargas y combinaciones que usted introduzca, y una primera verificación de piezas. Una ayuda de diseño, no un diseño.",
+  "intro": "Armaduras de madera para cubierta a partir de una cubierta del modelo: armaduras comunes, juegos de limahoya y limatesa (armaduras escalonadas, o una armadura maestra que carga armaduras auxiliares y de esquina), juegos de valle sobre una cubierta principal, las listas de elementos, cortes y uniones, las cargas y combinaciones que usted captura, y una primera revisión de elementos. Es una herramienta de apoyo al diseño, no un diseño.",
   "type": "Tipo de armadura",
   "type.king": "Pendolón simple",
   "type.queen": "Pendolón doble",

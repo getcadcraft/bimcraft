@@ -10,6 +10,9 @@
  *   readFoundations(w) → [{ id, guid, storey, seed, kind, …stored, parts }]
  *   placeFoundation({ level, seed, kind, … }) → op · changeFoundation(guid, changes) → op · removeFoundations([guid]) → op
  *   syncFoundations(w, storey, ctx) — model-slabs.js syncDerived calls it (through res-follow.js) after the walls change
+ *   0.12 FX.479: placeFoundation / changeFoundation take stopAtPads (default true): the strip footing leaves out the stretches
+ *   under pad footings and pile caps of its level (model-footings.js; cutAtPads); footing parts get an IfcFootingType
+ *   (STRIP_FOOTING) and Pset_FootingCommon (Reference, LoadBearing).
  *
  * Heights are measured from the level's floor (z = 0): a slab-on-grade's top is the floor; a crawlspace's stem walls stop
  * under the floor framing (StemDrop below the floor, default 12"); a basement's walls run from its footing up to there, its slab
@@ -31,6 +34,8 @@ import { t as tr } from './i18n.js';
 import { readTerrain, groundAt } from './res-terrain.js';   // RC.10: footings step to the grade
 import { cross2 as cross, sub2 as sub } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 import { ringArea as area } from './geom2d.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
+import { readFootings, footingPoly, setFootingFollower } from './model-footings.js';   // 0.12 FX.479: the strip stops at a pad footing
+import { typeFor, sizeText } from './struct-types.js';   // 0.12 FX.479: the strip footing's type
 
 export const FOUND_PSET = 'CadCraft_Foundation';
 const IN = 25.4;
@@ -177,7 +182,8 @@ export function readFoundations(w) {
     const l = w.api.GetLine(w.mid, id, false);
     const stored = {};
     for (const f of FIELDS) if (ps[f] !== undefined && ps[f] !== null && ps[f] !== '') stored[KEY[f]] = Number(ps[f]) * w.unitMm;
-    out.push({ id, guid: val(l.GlobalId), storey: so.get(id) ?? null, seed: [Number(ps.SeedX) * w.unitMm, Number(ps.SeedY) * w.unitMm], kind: FOUNDATION_KINDS.includes(ps.Kind) ? ps.Kind : 'slab', stored, key: ps.ShapeKey || '', parts: partsOf(w, id) });
+    out.push({ id, guid: val(l.GlobalId), storey: so.get(id) ?? null, seed: [Number(ps.SeedX) * w.unitMm, Number(ps.SeedY) * w.unitMm], kind: FOUNDATION_KINDS.includes(ps.Kind) ? ps.Kind : 'slab', stored, key: ps.ShapeKey || '', parts: partsOf(w, id),
+      stop: !(ps.StopAtPads === false || ps.StopAtPads === 0 || /^(f|false|\.f\.)$/i.test(String(ps.StopAtPads ?? ''))) });   // 0.12 FX.479: on unless switched off
   }
   return out;
 }
@@ -201,6 +207,46 @@ function shapeKey(...parts) {
 }
 
 // ------------------------------------------------------------------------------------------------------------ writing
+/**
+ * 0.12 FX.479 (suggestion #1983: "let the strip be split or stopped at a pad"): the footing strip with the stretches under
+ * pad footings and pile caps taken out. `pads` = their plan rectangles. A ring is taken apart into one piece per wall (mitred
+ * at the corners, as the ring was) and each piece loses what a pad covers along it. → { parts, used: the pads that cut }.
+ * A foundation no pad touches comes back as it was.
+ */
+export function cutAtPads(parts, pads) {
+  const used = new Set(), out = [];
+  for (const g of parts) {
+    if (g.role !== 'footing' || !pads.length) { out.push(g); continue; }
+    const quads = [];
+    if (g.inner && g.inner.length === g.outer.length) { const n = g.outer.length; for (let i = 0; i < n; i++) quads.push({ q: [g.outer[i], g.outer[(i + 1) % n], g.inner[(i + 1) % n], g.inner[i]], a: g.outer[i], b: g.outer[(i + 1) % n] }); }
+    else { let k = 0, best = -1; for (let i = 0; i < g.outer.length; i++) { const a = g.outer[i], b = g.outer[(i + 1) % g.outer.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L > best) { best = L; k = i; } } quads.push({ q: g.outer, a: g.outer[k], b: g.outer[(k + 1) % g.outer.length] }); }
+    const pieces = [];
+    let cut = false;
+    for (const { q, a, b } of quads) {
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (L < 1) continue;
+      const u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], nn = [-u[1], u[0]];
+      const along = (pt) => (pt[0] - a[0]) * u[0] + (pt[1] - a[1]) * u[1], across = (pt) => (pt[0] - a[0]) * nn[0] + (pt[1] - a[1]) * nn[1];
+      const s0 = Math.min(...q.map(along)), s1 = Math.max(...q.map(along)), t0 = Math.min(...q.map(across)), t1 = Math.max(...q.map(across));
+      const gaps = [];
+      pads.forEach((pad, pi) => {
+        const p0 = Math.min(...pad.map(along)), p1 = Math.max(...pad.map(along)), q0 = Math.min(...pad.map(across)), q1 = Math.max(...pad.map(across));
+        if (p1 > s0 + 1 && p0 < s1 - 1 && q1 > t0 + 1 && q0 < t1 - 1) { gaps.push([p0, p1]); used.add(pi); }
+      });
+      const width = Math.max(1, t1 - t0);
+      const keep = (lo, hi) => { const poly = band(q, a, u, lo <= s0 ? -1e9 : lo, hi >= s1 ? 1e9 : hi); if (poly.length >= 3 && Math.abs(area(poly)) > 100) pieces.push({ role: g.role, outer: poly, inner: null, z0: g.z0, z1: g.z1, step: g.step, len: Math.abs(area(poly)) / width }); };
+      if (!gaps.length) { keep(s0, s1); continue; }
+      cut = true;
+      gaps.sort((x, y) => x[0] - y[0]);
+      let at = s0;
+      for (const [g0, g1] of gaps) { if (g0 > at + 1) keep(at, g0); at = Math.max(at, g1); }
+      if (at < s1 - 1) keep(at, s1);
+    }
+    if (cut) out.push(...pieces); else out.push(g);
+  }
+  return { parts: out, used: [...used].sort((x, y) => x - y).map((i) => pads[i]) };
+}
+function padsOn(w, storey) { try { return readFootings(w, storey).map(footingPoly); } catch (e) { return []; } }
 const ROLE = {
   slab: { cls: 'IFCSLAB', type: 'BASESLAB', name: 'res.fd.part.slab' },
   edge: { cls: 'IFCFOOTING', type: 'STRIP_FOOTING', name: 'res.fd.part.edge' },
@@ -224,7 +270,10 @@ function writeFoundation(w, f, ctx = {}) {
       gkey = outline.poly.map(([x, y]) => grade(x, y));
     } catch (e) { grade = null; gkey = null; }   // the ground isn't loaded yet: flat footings for now
   }
-  const key = shapeKey(outline.poly, p, gkey);
+  // 0.12 FX.479: where a pad footing or a pile cap takes over, the strip stops (unless the foundation says not to)
+  const pads = f.stop === false ? [] : padsOn(w, f.storey);
+  const cutGeo = pads.length ? cutAtPads(foundationGeometry(outline.poly, p, { grade }), pads) : null;
+  const key = shapeKey(outline.poly, p, gkey, ...(cutGeo?.used.length ? [cutGeo.used] : []));
   if (f.key === key && f.parts.length) return false;
   if (f.parts.length) w.dropProduct(f.parts);
   const st = w.api.GetLine(w.mid, f.storey, false);
@@ -233,7 +282,7 @@ function writeFoundation(w, f, ctx = {}) {
   const parts = [];
   // one element per role: a stepped footing's pieces are items of the same IfcFooting
   const byRole = new Map();
-  for (const g of foundationGeometry(outline.poly, p, { grade })) { if (!byRole.has(g.role)) byRole.set(g.role, []); byRole.get(g.role).push(g); }
+  for (const g of (cutGeo ? cutGeo.parts : foundationGeometry(outline.poly, p, { grade }))) { if (!byRole.has(g.role)) byRole.set(g.role, []); byRole.get(g.role).push(g); }
   for (const [role, list] of byRole) {
     const g = list.length === 1 ? list[0] : { role, outer: null, inner: null, many: list, z0: Math.min(...list.map((x) => x.z0)), z1: Math.max(...list.map((x) => x.z1)) };
     const R = ROLE[g.role], nm = w.L(tr(g.role === 'slab' && f.kind === 'basement' ? 'res.fd.part.bslab' : R.name));
@@ -244,10 +293,16 @@ function writeFoundation(w, f, ctx = {}) {
     const items = pieces.map((q) => { const it = w.extrude(w.profileVoids(q.outer, q.inner ? [q.inner] : []), q.z0, q.z1 - q.z0); w.styleItem(it, style); return it; });
     w.setShape(id, [w.rep('body', 'Body', 'SweptSolid', items)]);
     w.associateMaterial(id, conc);
+    if (R.cls === 'IFCFOOTING') {   // 0.12 FX.479: a type and a property set, so the strip can be scheduled and filtered
+      const edge = g.role === 'edge', tn = (edge ? 'Thickened edge ' : 'Strip footing ') + sizeText(w, edge ? p.edgeW : p.footW) + ' x ' + sizeText(w, edge ? p.edgeD - p.slabT : p.footD);   // i18n-ignore: a type name in the file
+      const ty = typeFor(w, { cls: 'IFCFOOTINGTYPE', predefined: 'STRIP_FOOTING', name: tn });
+      if (ty.id) w.relateType(id, ty.id);
+      w.upsertPset(id, 'Pset_FootingCommon', [['Reference', 'IFCIDENTIFIER', tn], ['LoadBearing', 'IFCBOOLEAN', true]]);
+    }
     if (g.many) {
       // quantities of a stepped ring: summed over its pieces
       const vol = pieces.reduce((sum, q) => sum + Math.abs(area(q.outer)) * (q.z1 - q.z0), 0);
-      const len = pieces.reduce((sum, q) => sum + perim(q.outer) / 2, 0);
+      const len = pieces.reduce((sum, q) => sum + (q.len ?? perim(q.outer) / 2), 0);
       w.upsertQto(id, g.role === 'stem' ? 'Qto_WallBaseQuantities' : 'Qto_FootingBaseQuantities', [['Length', 'length', len], ['GrossVolume', 'volume', vol], ['NetVolume', 'volume', vol]]);
       if (g.role === 'stem') w.upsertPset(id, 'Pset_WallCommon', [['IsExternal', 'IFCBOOLEAN', true], ['LoadBearing', 'IFCBOOLEAN', true]]);
       const levelsZ = new Set(pieces.map((q) => Math.round(q.z0)));
@@ -297,8 +352,8 @@ export function placeFoundation(spec) {
     w.contain(id, storey);
     const stored = {};
     for (const k of Object.values(KEY)) if (Number.isFinite(s[k]) && s[k] > 0) stored[k] = s[k];
-    w.upsertPset(id, FOUND_PSET, [['Kind', 'IFCLABEL', s.kind], ['SeedX', 'IFCLENGTHMEASURE', round(w.u(s.seed[0]))], ['SeedY', 'IFCLENGTHMEASURE', round(w.u(s.seed[1]))], ['ShapeKey', 'IFCIDENTIFIER', ''], ...rowsOf(w, stored)]);
-    writeFoundation(w, { id, storey, seed: s.seed, kind: s.kind, stored, key: '', parts: [] }, { L });
+    w.upsertPset(id, FOUND_PSET, [['Kind', 'IFCLABEL', s.kind], ['SeedX', 'IFCLENGTHMEASURE', round(w.u(s.seed[0]))], ['SeedY', 'IFCLENGTHMEASURE', round(w.u(s.seed[1]))], ['ShapeKey', 'IFCIDENTIFIER', ''], ...rowsOf(w, stored), ...(s.stopAtPads === false ? [['StopAtPads', 'IFCBOOLEAN', false]] : [])]);
+    writeFoundation(w, { id, storey, seed: s.seed, kind: s.kind, stored, key: '', parts: [], stop: s.stopAtPads !== false }, { L });
     return { id, ids: [id], made: new Map([[s.guid, id]]) };
   });
 }
@@ -310,7 +365,8 @@ export function changeFoundation(guid, ch) {
     if (!f) throw Object.assign(new Error('model.err.gone'), { key: 'model.err.gone' });
     const rows = [['ShapeKey', 'IFCIDENTIFIER', '']];
     const stored = { ...f.stored };
-    let kind = f.kind;
+    let kind = f.kind, stop = f.stop;
+    if (typeof ch.stopAtPads === 'boolean') { stop = ch.stopAtPads; rows.push(['StopAtPads', 'IFCBOOLEAN', stop]); }   // 0.12 FX.479
     if (ch.kind && ch.kind !== f.kind) {
       if (!FOUNDATION_KINDS.includes(ch.kind)) throw Object.assign(new Error('res.err.fdkind'), { key: 'res.err.fdkind' });
       kind = ch.kind;
@@ -328,7 +384,7 @@ export function changeFoundation(guid, ch) {
     const L = storeyOutlines(w, f.storey), o = loopAt(L.outlines, f.seed);
     if (o && !complete(kind, foundationGeometry(o.poly, foundationParams(kind, stored, loadsOn(w, f.storey, L))))) throw Object.assign(new Error('res.err.fdsize'), { key: 'res.err.fdsize' });
     w.upsertPset(f.id, FOUND_PSET, rows);
-    writeFoundation(w, { ...f, kind, stored, key: '' }, { L });
+    writeFoundation(w, { ...f, kind, stored, key: '', stop }, { L });
     return { id: f.id, ids: [f.id] };
   });
 }
@@ -352,3 +408,5 @@ export function syncFoundations(w, storey, ctx = {}) {
   }
   return n;
 }
+// 0.12 FX.479: a pad footing placed, moved, resized or removed: the foundations of its level are checked again (the strip stops at it)
+setFootingFollower((w, storey) => { try { syncFoundations(w, storey); } catch (e) { /* no walls there */ } });

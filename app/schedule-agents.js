@@ -21,6 +21,7 @@ import { ToolError } from './host.js';
 import { ModelWriter } from './model-write.js';
 import { t } from './i18n.js';
 import { tableCsv } from './ifc-qto.js';
+import { signoffLine, withSignoffLine } from './model-schedule.js';
 import { toCsv, toTsv, CASES } from './tables/table.js';
 import { writeXlsx } from './tables/xlsx.js';
 import { cleanFinishes } from './quantities/finishes.js';
@@ -215,7 +216,7 @@ export function scheduleTools(env) {
           if (env.download) env.download(base + '.xlsx', bytes, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
           return { format: 'xlsx', file: base + '.xlsx', bytes: bytes.length, lines: laid.lines.length, downloaded: !!env.download, sheets: [laid.title, t('sched.x.elements')] };
         }
-        const text = fmt === 'csv' ? toCsv(laid, tableCsv) : toTsv(laid);
+        const text = fmt === 'csv' ? withSignoffLine(toCsv(laid, tableCsv), signoffLine(typeof window !== 'undefined' ? window.ccDocInfo?.info : null, null)) : toTsv(laid);   // 0.12 BK.144: the file says whether a person signed it off
         const file = base + (fmt === 'csv' ? '.csv' : '.tsv');
         if (env.download) env.download(file, (fmt === 'csv' ? '﻿' : '') + text, fmt === 'csv' ? 'text/csv' : 'text/tab-separated-values');
         return { format: fmt, file, lines: laid.lines.length, downloaded: !!env.download, text: text.slice(0, 200000),

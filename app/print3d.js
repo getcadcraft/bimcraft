@@ -100,8 +100,13 @@ function triNormal(P, a, b, c) {
 
 // ---------------------------------------------------------------- the check
 
-export function printCheck(meshIn, { tol = 1e-4, bed = null, overhang = 45, maxTests = 4e6 } = {}) {
+export function printCheck(meshIn, { tol = 1e-4, bed = null, overhang = 45, maxTests = 4e6, progress = null, cancelled = null } = {}) {
+  // FX.641: progress(fraction 0..1, stage 'weld'|'edges'|'shape'|'cross') and cancelled() → true (throws code 'cancelled'), both
+  // optional: a worker job reports how far a big model's check has got and can be stopped
+  const step = (f, stage) => { if (cancelled?.()) throw Object.assign(new Error('cancelled'), { code: 'cancelled' }); progress?.(f, stage); };
+  step(0, 'weld');
   const mesh = weld(meshIn, tol);
+  step(0.1, 'edges');
   const P = mesh.positions, I = mesh.indices, nt = I.length / 3, nv = P.length / 3;
   const rep = {
     ok: false, triangles: nt, vertices: nv, shells: 0, volume: null, area: 0, min: null, max: null, size: null,
@@ -153,6 +158,7 @@ export function printCheck(meshIn, { tol = 1e-4, bed = null, overhang = 45, maxT
   const broken = new Set([...badShell].map((t) => shellOf[t]));
 
   // volume and area per shell; overhangs; bed contact
+  step(0.25, 'shape');
   const vol = new Float64Array(rep.shells);
   const cosLimit = Math.cos((90 - overhang) * Math.PI / 180);   // a face whose normal points down more steeply than this needs support
   const zTol = Math.max(tol * 10, 1e-6 * Math.max(...rep.size, 1));
@@ -191,7 +197,8 @@ export function printCheck(meshIn, { tol = 1e-4, bed = null, overhang = 45, maxT
   }
 
   // self-intersections: a uniform grid over the triangles' boxes; pairs that share a corner are neighbours, not tested
-  const si = selfIntersections(P, I, nt, shellOf, rep.size, maxTests);
+  step(0.35, 'cross');
+  const si = selfIntersections(P, I, nt, shellOf, rep.size, maxTests, (f) => step(0.35 + 0.65 * f, 'cross'));
   rep.selfIntersections = si.same; rep.overlaps = si.other; rep.checked = si.checked;
 
   if (rep.open) rep.problems.push({ kind: 'open', n: rep.open, at: at.open });
@@ -216,7 +223,7 @@ export function printCheck(meshIn, { tol = 1e-4, bed = null, overhang = 45, maxT
   return rep;
 }
 
-function selfIntersections(P, I, nt, shellOf, size, maxTests) {
+function selfIntersections(P, I, nt, shellOf, size, maxTests, step = null) {
   const res = { same: 0, other: 0, atSame: [], atOther: [], checked: true };
   const diag = Math.hypot(size[0], size[1], size[2]) || 1, eps = diag * 1e-9;
   const box = new Float64Array(nt * 6);
@@ -257,8 +264,11 @@ function selfIntersections(P, I, nt, shellOf, size, maxTests) {
     if (shellOf[a] === shellOf[b]) { res.same++; if (res.atSame.length < 20) res.atSame.push(p); }
     else { res.other++; if (res.atOther.length < 20) res.atOther.push(p); }
   };
+  const nCells = grid.size + (big.length ? 1 : 0);
+  let done = 0;
   for (const [k, l] of grid) {
     if (!res.checked) break;
+    if (step && (++done & 1023) === 0) step(done / nCells);
     const z = k % nz, y = ((k - z) / nz) % ny, x = (k - z - y * nz) / (nz * ny);
     for (let i = 0; i < l.length && res.checked; i++) for (let j = i + 1; j < l.length; j++) {
       const a = l[i], b = l[j];
@@ -267,7 +277,12 @@ function selfIntersections(P, I, nt, shellOf, size, maxTests) {
       test(a, b);
     }
   }
-  for (const a of big) for (let b = 0; b < nt && res.checked; b++) if (b !== a && (!isBig[b] || b > a)) test(a, b);
+  for (let i = 0; i < big.length; i++) {
+    if (step && (i & 63) === 0) step((grid.size + i / big.length) / nCells);
+    const a = big[i];
+    for (let b = 0; b < nt && res.checked; b++) if (b !== a && (!isBig[b] || b > a)) test(a, b);
+  }
+  step?.(1);
   return res;
 }
 

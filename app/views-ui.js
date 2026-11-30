@@ -42,7 +42,8 @@ import { readStyle } from './work-style.js';
 import { printSheets } from './print-style.js';
 import { readFormats, registerPapers, paperKey, saveFormat, deleteFormat, readLibrary, importLibrary, libraryText } from './sheet-formats.js';   // 0.9 SU.1123   // 0.9 D8.12-B: through the pen table when the model prints through one   // 0.9 D8.12: which Duplicate is offered first   // 0.6 DC.117 (d): drafting lines and hatch regions in this view
 import { CEILING_PATTERNS } from './model-slabs.js';
-import { loopAt, labelPoint } from './model-rooms.js';
+import { ceilingPanels, gridSpecOf } from './ceiling-grid.js';   // 0.12 FX.612
+import { loopAt, labelPoint, ceilingLoop } from './model-rooms.js';
 import { readViews } from './views-bim.js';
 import { buildLegend, legendToText, legendFromText, parseKeynoteFile } from './keynotes.js';
 import { mountNotesPicker } from './sheet-notes-ui.js';   // 0.10 BK.157: standard notes from a regulation pack
@@ -379,21 +380,22 @@ export function mountViewsBim(modelUi, o = {}) {
     if (!sec) return;
     const tree = sec.querySelector('[data-pb-tree]');
     const levels = (A.S.data?.levels || []).slice().reverse();
+    const evKey = () => A.ask('elevationKey') || null;   // FX.612: the elevation or section shown in the plan pane
     const plans = levels.map((l) => {
       const v = R.views.get(l.id);
-      return row({ 'data-pb-plan': l.guid, 'aria-current': l.id === A.S.level && A.S.on && A.S.kind !== 'rcp' ? 'true' : null }, l.name, () => goPlan(l.id),
+      return row({ 'data-pb-plan': l.guid, 'aria-current': l.id === A.S.level && A.S.on && A.S.kind !== 'rcp' && !evKey() ? 'true' : null }, l.name, () => goPlan(l.id),
         v?.template ? el('span', { className: 'bc-pb-tag' }, v.template) : null,
         el('button', { type: 'button', className: 'bc-pb-ic', 'data-pb-range': l.guid, title: t('model.pv.open', { level: l.name }), 'aria-label': t('model.pv.open', { level: l.name }), onClick: () => openRange(l.guid) }, icon('bi-sliders'), ' ' + t('model.pv.button')), dupButton('plan:' + l.guid));
     });
     // 0.6 DC.117: every level's reflected ceiling plan
-    const rcps = levels.map((l) => row({ 'data-pb-rcp': l.guid, 'aria-current': l.id === A.S.level && A.S.on && A.S.kind === 'rcp' ? 'true' : null }, l.name, () => A.showKind(l.id, 'rcp'),
+    const rcps = levels.map((l) => row({ 'data-pb-rcp': l.guid, 'aria-current': l.id === A.S.level && A.S.on && A.S.kind === 'rcp' && !evKey() ? 'true' : null }, l.name, () => { A.ask('elevationClose'); A.showKind(l.id, 'rcp'); },
       el('button', { type: 'button', className: 'bc-pb-ic', 'data-pb-rcprange': l.guid, title: t('model.pv.rcpopen', { level: l.name }), 'aria-label': t('model.pv.rcpopen', { level: l.name }), onClick: () => openRange(l.guid, 'rcp') }, icon('bi-sliders'), ' ' + t('model.pv.button')), dupButton('rcp:' + l.guid)));
     const openSet = () => A.root.querySelector('[data-res-sheetsopen]')?.click();
     const graphicButton=(key)=>el('button',{type:'button',className:'bc-pb-ic','data-pb-projected':key,title:t('proj.settings'),'aria-label':t('proj.settings'),onClick:()=>openProjected(key)},icon('bi-sliders'));
-    const elevs = ['north', 'east', 'south', 'west'].map((s) => row({ 'data-pb-elev': s }, t('res.sh.elev.' + s), openSet,graphicButton('elevation:'+s), dupButton('elevation:' + s), A.ask('elevationEditButton', 'elevation:' + s)));
+    const elevs = ['north', 'east', 'south', 'west'].map((s) => row({ 'data-pb-elev': s, 'aria-current': evKey() === 'elevation:' + s ? 'true' : null }, t('res.sh.elev.' + s), () => A.ask('elevationOpen', 'elevation:' + s),graphicButton('elevation:'+s), dupButton('elevation:' + s), A.ask('elevationEditButton', 'elevation:' + s)));
     let secs = [];
     try { const w = W(); secs = w ? readSectionLines(w) : []; } catch (e) { secs = []; }
-    const secRow = (s) => row({ 'data-pb-section': s.guid, 'data-pb-elevmarker': s.kind === 'elevation' ? s.name : null }, sectionTitle(s), openSet,graphicButton('section:'+s.guid), dupButton('section:' + s.guid), A.ask('elevationEditButton', 'section:' + s.guid));
+    const secRow = (s) => row({ 'data-pb-section': s.guid, 'data-pb-elevmarker': s.kind === 'elevation' ? s.name : null, 'aria-current': evKey() === 'section:' + s.guid ? 'true' : null }, sectionTitle(s), () => A.ask('elevationOpen', 'section:' + s.guid),graphicButton('section:'+s.guid), dupButton('section:' + s.guid), A.ask('elevationEditButton', 'section:' + s.guid));
     const sections = secs.filter((s) => s.kind !== 'elevation').map(secRow);
     elevs.push(...secs.filter((s) => s.kind === 'elevation').map(secRow));   // 0.10 BT.10: the elevations you placed, after the four sides
     let views3d = [];
@@ -436,6 +438,7 @@ export function mountViewsBim(modelUi, o = {}) {
     );
   }
   function goPlan(id) {
+    A.ask('elevationClose');   // FX.612: a plan row takes the pane back from an elevation
     if (!A.S.on) modelUi.show(true);
     A.goLevel(id);
   }
@@ -952,12 +955,12 @@ export function mountViewsBim(modelUi, o = {}) {
     let loops = null;
     try { loops = A.loopsOf(level); } catch (e) { return; }
     for (const c of cs) {
-      const lp = loopAt(c.mode === 'building' ? loops.outlines : loops.rooms, c.seed);
+      const lp = ceilingLoop(c, loops);
       if (!lp) continue;
-      const pat = CEILING_PATTERNS.find((x) => x.key === c.pattern);
-      const g = ceilingGrid(lp.poly, lp.holes || [], pat);
+      // 0.12 FX.612: the suspended grid (size preset or custom, picked origin, angle) and a diagonal through each cut panel
+      const pn = ceilingPanels(lp.poly, lp.holes || [], gridSpecOf(c));
       const thin = [];
-      for (let i = 0; i + 3 < g.length; i += 4) thin.push([g[i], g[i + 1], g[i + 2], g[i + 3]]);
+      for (const g of [pn.lines, pn.cuts]) for (let i = 0; i + 3 < g.length; i += 4) thin.push([g[i], g[i + 1], g[i + 2], g[i + 3]]);
       if (thin.length) scene.symbols.push({ key: k + c.id, thin, poly: lp.poly });
       scene.rooms.push({ key: k + c.id, at: labelPoint(lp.poly), label: [t('model.rcp.tag', { h: L(c.height) })] });
     }
@@ -982,6 +985,7 @@ export function mountViewsBim(modelUi, o = {}) {
     refresh() { read(); render(); renderChip(); },
   });
   mountDrafting(modelUi, { viewKey, viewName });   // 0.6 DC.117 (d)
+  A.root.addEventListener('bc-elev-view', () => render());   // FX.612: an elevation opened or closed in the plan pane: the open row shows as current
   /** F28-A: the bottom bar and Properties share the authoritative effective settings and transaction. */
   function workspaceSettings(levelId = A.S.level) {
     const lv = levelOf(levelId);

@@ -98,6 +98,15 @@
    "url": "https://elekpub.bib.uni-wuppertal.de/ubwhsmig/download/pdf/3556093"
   }
  ],
+ "standards_more": [
+  {
+   "key": "jrc-calgaro-en1990",
+   "title": "EN 1990 Basis of structural design, JRC dissemination workshop slides (Calgaro), Brussels 18-20 Feb 2008",
+   "edition": "free to read on the JRC Eurocodes site; quotes EN 1990 Table A1.2(B) notes",
+   "publisher": "European Commission Joint Research Centre",
+   "url": "https://eurocodes.jrc.ec.europa.eu/sites/default/files/2022-06/EN1990_4_Calgaro.pdf"
+  }
+ ],
  "values": {
   "shell.thickness.min": {
    "value": null,
@@ -117,7 +126,7 @@
    "read": "primary",
    "url": "https://www.phd.eng.br/wp-content/uploads/2015/12/en.1992.1.1.2004.pdf",
    "quote": "84 10 15 25 30 35 40 45",
-   "note": "cmin,dur, 2004 edition, recommended values (a national annex may change them). Scan prints 'S4' as '84'; columns X0, XC1, XC2/XC3, XC4, XD1/XS1, XD2/XS2, XD3/XS3. Table 4.3N, as read: 'Member with slab geometry (position of reinforcement not affected by construction process) reduce class by 1', which gives S3 = 10 mm for XC1 (row '83 10 10 20 25 30 35 40'). Expression (4.2): cmin = max {cmin,b; cmin,dur + ...; 10 mm}, so bond (bar diameter) can govern. Nominal cover = cmin + deviation allowance, 4.4.1.3 (1)P: 'The recommended value is 10 mm.' XC1 fits only a dry, permanently protected inside face; a face under foam and membrane still needs its own exposure class."
+   "note": "cmin,dur, 2004 edition, recommended values (a national annex may change them). Scan prints 'S4' as '84'; columns X0, XC1, XC2/XC3, XC4, XD1/XS1, XD2/XS2, XD3/XS3. Table 4.3N, as read: 'Member with slab geometry (position of reinforcement not affected by construction process) reduce class by 1', which gives S3 = 10 mm for XC1 (row '83 10 10 20 25 30 35 40'). Expression (4.2): cmin = max {cmin,b; cmin,dur + ...; 10 mm}, so bond (bar diameter) can govern. Nominal cover = cmin + deviation allowance, 4.4.1.3 (1)P: 'The recommended value is 10 mm.' XC1 fits only a dry, permanently protected inside face; a face under foam and membrane still needs its own exposure class. Round 3: the second-generation EN 1992-1-1:2023 replaces structural classes by exposure resistance classes; a 2023 open-access paper (Andrade and Izquierdo, Hormigon y Acero 74, 19-40, https://hormigonyacero.com/index.php/ache/article/download/3102/291) reproduces its Table 6.3 from the final draft: XC1, 50-year life, cmin,dur 10 mm for resistance classes XRC 0,5 to 4 and 15 mm for XRC 5 to 7 (100-year: 10 to 30 mm). Not shipped as the value: it is a draft table read in a paper, and the standard itself was not read."
   },
   "footing.cover.min.earth": {
    "value": 40,
@@ -450,5 +459,87 @@
    "note": "Read on the DIN page for DIN EN 14315-1:2013-04 (publisher's overview, which reproduces the scope; relayed by the page reader in segments, so check wording against the standard before quoting it publicly). Same overview: 'This European Standard does not specify the required levels of the properties to be achieved by a product to demonstrate fitness for purpose in a particular end-use application. The required levels are to be found in regulations or non-conflicting standards.' and it 'does not cover factory made rigid polyurethane (PUR) or polyisocyanurate (PIR) foam insulation products' (those are EN 13165, see foam.fire). Contents page read (https://www.din.de/de/mitwirken/normenausschuesse/nabau/veroeffentlichungen/wdc-beuth:din21:93775910/toc-1988940/download): 'Annex G (normative) Testing for reaction to fire products', 'Annex H (normative) Testing for reaction to fire products in standardised assemblies simulating end-use application(s)'. Part 2 (EN 14315-2, installed products) was seen in a catalogue title only. The class itself is declared to EN 13501-1. No Eurocode or EN text read requires a thermal barrier (covering) over foam: whether exposed foam inside or outside a dome is allowed, and with which class, is national building regulation, not read for any country."
   }
  },
- "notes": "Round 1 (2026-11-20) + round 2 (2026-11-21): 35 rules, 31 primary, 2 secondary, 2 not found. Weak spots. (1) Editions: everything is first-generation (EN 1990:2002+A1, EN 1991, EN 1992-1-1:2004, EN 1997, EN 1998-1:2004) from free scans with OCR noise; several values (Table A1.2(B), (6.10), (6.12b), (4.5), (9.15)) were read on page images because the text layer drops them. Second-generation texts (EN 1990:2023, EN 1992-1-1:2023 Annex G) were seen as contents only. (2) National parameters: all load factors, psi values, gamma_c, gamma_s, alpha_cc, cover, As,min, spacing, tie forces, wind coefficients and the snow upper value are 'recommended' values; national annexes, frost depth and fire classes were not read. (3) No shell rules in the Eurocodes: no minimum shell thickness, no shell minimum steel, no dome buckling formula, no ring beam or opening rule (building tying, slab edge and D-region rules recorded instead). (4) Buckling is from a 2004 thesis quoting Dulacska & Kollar and old DIN 1045 (factor 5,0) plus a 2011 paper for the classical formula: the reduction factor VALUES and the IASS 1979 text were not read. (5) Wind: Figure 7.12 is a graph; the few coefficients noted were read by eye and are approximate. (6) Snow: no dome clause; 5.3.5 is for cylindrical roofs; ISO 4355 not read. (7) Seismic: lateral force method is written for regular buildings; nothing read on shells. (8) Sprayed concrete: EN 14487-1 clauses 4 to 7 stay behind the paywall; EFNARC 1996 (C24/30 lowest) is in notes only. (9) B500 is from a UK trade page. (10) EN 14315-1 scope is from the DIN overview page; EN 13165 excludes in situ foam. (11) load.factor.snow.accompanying and the wind 0,90 are our products of two read numbers."
+ "more": {
+  "load.factor.live": {
+   "value": 1.5,
+   "unit": "factor",
+   "standard": "jrc-calgaro-en1990",
+   "clause": "EN 1990 Table A1.2(B) notes (gamma Q,1 and gamma Q,i)",
+   "read": "secondary",
+   "url": "https://eurocodes.jrc.ec.europa.eu/sites/default/files/2022-06/EN1990_4_Calgaro.pdf",
+   "quote": "gQ,1 = 1,50 where unfavourable (0 where favourable)",
+   "note": "EN 1990 Table A1.2(B), expression 6.10 set: variable action 1.5. Read in a free JRC workshop document that quotes the table; the EN 1990 scan on law.resource.org now answers \"Status Code 451\". The recommended value: a National Annex may change it."
+  },
+  "bars.lap.min": {
+   "value": "Minimum lap length: the largest of 0.3 x alpha6 x lb,rqd, 15 bar diameters and 200 mm; the design lap is alpha1 x alpha6 x lb,rqd with alpha6 from 1.0 (under 25 percent of bars lapped) to 1.5 (over 50 percent)",
+   "unit": "",
+   "standard": "en1992-1-1",
+   "clause": "8.7.3(1), Expressions 8.10 and 8.11, Table 8.3",
+   "read": "primary",
+   "url": "https://www.phd.eng.br/wp-content/uploads/2015/12/en.1992.1.1.2004.pdf",
+   "quote": "l0,min >= max{0,3 a6 lb,rqd; 15 phi; 200 mm}",
+   "note": "The floor on a lap is 15 bar diameters or 200 mm (or 0.3 alpha6 lb,rqd, whichever is largest). alpha6 = (rho1/25)^0.5, between 1.0 and 1.5; table values: 1.0 for under 25 percent of bars lapped, 1.15 at 33, 1.4 at 50, 1.5 above 50. The lap itself depends on lb,rqd (steel stress, bond), so no single multiple applies. Region: EU, and UK via Concrete Centre section 11.6.2 which repeats the same expression and alpha6 table (secondary)."
+  },
+  "bars.bend.min": {
+   "value": "Minimum mandrel diameter for bent bars and hooks: 4 x bar diameter up to 16 mm, 7 x bar diameter above 16 mm (recommended values, a National Annex may differ)",
+   "unit": "",
+   "standard": "en1992-1-1",
+   "clause": "8.3(2), Table 8.1N (a)",
+   "read": "primary",
+   "url": "https://www.phd.eng.br/wp-content/uploads/2015/12/en.1992.1.1.2004.pdf",
+   "quote": "phi <= 16 mm: 4 phi; phi > 16 mm: 7 phi",
+   "note": "EN 1992-1-1:2004 8.3 (2), Table 8.1N."
+  },
+  "bars.hook": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "EN 1992-1-1 shows hook and bend shapes only as drawings (Figure 8.1); no numeric extension was read."
+  },
+  "load.factor.temperature": {
+   "value": 1.5,
+   "unit": "factor",
+   "standard": "en1990",
+   "clause": "Annex A1, Table A1.2(B) Note 2 (gamma Q,i for all variable actions); Table A1.1 (psi0 temperature 0,6)",
+   "read": "primary",
+   "url": "https://web.archive.org/web/2015id_/https://law.resource.org/pub/eur/ibr/en.1990.2002.pdf",
+   "quote": "gammaQ,i = 1,50 where unfavourable (0 where favourable); Temperature (non-fire) in buildings (see EN 1991-1-5) 0,6 0,5 0",
+   "note": "Temperature is a variable action: the factor is gamma Q = 1,50 (the combination value psi0 = 0,6 is applied when it accompanies another variable action). The generator takes 1,50 as the figure on the temperature effect. Re-read first-hand in the fifth round."
+  },
+  "load.factor.shrinkage": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read: shrinkage as an action is in EN 1992-1-1 2.3.1.3 and 2.4.2.1(1) (gamma SH, recommended values) and was not turned into a figure for this rule."
+  }
+ },
+ "patterns": {
+  "wind.dome.pattern": {
+   "value": "Dome on a circular base, as EN 1991-1-4 draws it: the external pressure coefficient cpe,10 is read at three places on the wind line, A at the windward edge, B at the crown and C at the leeward edge, from curves against the rise ratio f/d for base heights h/d of 0 to 1 (A) and 0 to 0,5 (B, C). It is constant along arcs cut by planes square to the wind and is found between A, B and C by straight-line interpolation along arcs parallel to the wind. The wind pressure is taken at height h + f. National annexes may give other values.",
+   "source": "Eurocode 1: Actions on structures - Part 1-4: General actions - Wind actions (EN 1991-1-4:2005+A1:2010 (free scanned copy; a second-generation edition exists and was not read))",
+   "clause": "7.2.8 (1), Figure 7.12 and its note",
+   "read": "primary",
+   "url": "https://web.archive.org/web/2015id_/https://law.resource.org/pub/eur/ibr/en.1991.1.4.2005.pdf",
+   "quote": "Cpe,10 is constant along arcs of circles, intersections of the sphere and of planes perpendicular to the wind; it can be determined as a first approximation by linear interpolation between the values in A, B and C along the arcs of circles parallel to the wind.",
+   "note": "Printed page 51, re-read this session on the page image. The curves are a graph with no table of numbers; values read off it by eye, not printed: at f/d = 0,5 A is +0,8 for every h/d, B about -1,2 (h/d = 0) and about -1,3 (h/d at least 0,5), C 0 (h/d = 0) and about -0,5 (h/d at least 0,5). These by-eye figures are NOT shipped as numbers. The generator does not use this pattern: it shows the sentence only."
+  },
+  "snow.uneven.curved": {
+   "value": "Cylindrical (curved) roof, EN 1991-1-3 5.3.5: undrifted case, 0,8 over the whole roof; drifted case, 0,5 mu3 on one side and mu3 on the other (Figure 5.6, case ii). mu3 = 0 where the roof slope at the eaves beta is over 60 degrees, otherwise 0,2 + 10 h/b (h rise, b span), with the upper value 2,0 recommended. A national annex may give another arrangement (the UK does).",
+   "source": "Eurocode 1: Actions on structures - Part 1-3: General actions - Snow loads (EN 1991-1-3:2003 (read as BS EN 1991-1-3:2003, free scanned copy; a second-generation edition exists and was not read))",
+   "clause": "5.3.5 (1) to (3), expressions (5.4), (5.5), Figures 5.5 and 5.6",
+   "read": "primary",
+   "url": "https://web.archive.org/web/2020id_/https://law.resource.org/pub/eur/ibr/en.1991.1.3.2003.pdf",
+   "quote": "The drifted load arrangement which should be used is shown in Figure 5.6, case (ii), unless specified for local conditions.",
+   "note": "Re-read this session (text layer plus the page image of Figure 5.6, printed page 25). A rule for cylindrical roofs; applying it to a dome section is an engineering assumption. The generator does not use it."
+  }
+ },
+ "notes": "Round 1 (2026-11-20) + round 2 (2026-11-21): 35 rules, 31 primary, 2 secondary, 2 not found. Weak spots. (1) Editions: everything is first-generation (EN 1990:2002+A1, EN 1991, EN 1992-1-1:2004, EN 1997, EN 1998-1:2004) from free scans with OCR noise; several values (Table A1.2(B), (6.10), (6.12b), (4.5), (9.15)) were read on page images because the text layer drops them. Second-generation texts (EN 1990:2023, EN 1992-1-1:2023 Annex G) were seen as contents only. (2) National parameters: all load factors, psi values, gamma_c, gamma_s, alpha_cc, cover, As,min, spacing, tie forces, wind coefficients and the snow upper value are 'recommended' values; national annexes, frost depth and fire classes were not read. (3) No shell rules in the Eurocodes: no minimum shell thickness, no shell minimum steel, no dome buckling formula, no ring beam or opening rule (building tying, slab edge and D-region rules recorded instead). (4) Buckling is from a 2004 thesis quoting Dulacska & Kollar and old DIN 1045 (factor 5,0) plus a 2011 paper for the classical formula: the reduction factor VALUES and the IASS 1979 text were not read. (5) Wind: Figure 7.12 is a graph; the few coefficients noted were read by eye and are approximate. (6) Snow: no dome clause; 5.3.5 is for cylindrical roofs; ISO 4355 not read. (7) Seismic: lateral force method is written for regular buildings; nothing read on shells. (8) Sprayed concrete: EN 14487-1 clauses 4 to 7 stay behind the paywall; EFNARC 1996 (C24/30 lowest) is in notes only. (9) B500 is from a UK trade page. (10) EN 14315-1 scope is from the DIN overview page; EN 13165 excludes in situ foam. (11) load.factor.snow.accompanying and the wind 0,90 are our products of two read numbers. Round 3 (2026-11-25): two pattern records added; 2023 cover seen in a paper (see shell.cover.min)."
 }

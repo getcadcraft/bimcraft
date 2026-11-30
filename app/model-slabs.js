@@ -19,7 +19,8 @@
  *                    '600x1200', '2x2', '2x4' ({ key, u, v } module in mm); CadCraft_Ceiling Pattern, changed by updateDerived
  *
  * Written as: IfcSpace (.SPACE.) aggregated into its storey (Name = its number, LongName = its name; Body = the room swept up
- * to the next level; Qto_SpaceBaseQuantities NetFloorArea, GrossFloorArea, NetPerimeter, Height, NetVolume; CadCraft_Room);
+ * to the next level, or to its ceiling when one is drawn lower (0.12 #1987); Qto_SpaceBaseQuantities NetFloorArea, GrossFloorArea, NetPerimeter,
+ * Height, NetVolume (+ FinishCeilingHeight under a ceiling); IfcRelSpaceBoundary to its walls, floor and ceiling (space-boundaries.js); CadCraft_Room);
  * IfcSlab (.FLOOR.) contained in its storey, the loop swept down from its top (CadCraft_Floor, Qto_SlabBaseQuantities, a
  * material); IfcCovering (.CEILING.) (CadCraft_Ceiling, Qto_CoveringBaseQuantities); IfcRoof (.HIP_ROOF. / .GABLE_ROOF.)
  * contained in the level above the walls (or theirs when there is none) and aggregating one IfcSlab (.ROOF.) per roof face
@@ -32,15 +33,17 @@
 import { ids, val, inv4, mul4, apply4 } from './ifc-util.js';
 import { round } from './model-write.js';
 import { readLevels } from './model-levels.js';
-import { readWalls, wallOutlines, buildingOutlines, wallsThrough, PLAN_CUT } from './model-walls.js';
-import { planLoops, loopAt, labelPoint, area as loopArea, perim } from './model-rooms.js';
+import { readWalls, wallOutlines, buildingOutlines, wallsThrough, PLAN_CUT, boundingWalls } from './model-walls.js';
+import { planLoops, loopAt, labelPoint, ceilingLoop, area as loopArea, perim } from './model-rooms.js';
 import { roofPlan } from './model-roof.js';
 import { writeRoofParts, edgeKinds, roofGeometry, ROOF_DEFAULTS } from './res-roof.js';   // 0.5 part 4 RC.1 (bim-residential)
+import { spaceHeight, floorOf, writeBoundaries, boundaryIndex } from './space-boundaries.js';   // 0.12 #1987: room height under its ceiling, IfcRelSpaceBoundary
 import { syncResidential } from './res-follow.js';   // 0.5 part 4 track RC: foundations (and more) follow the walls too
 import { t as tr } from './i18n.js';
 import { ruleOf } from './quantity-method.js';   // 0.10 BK.42 (bk-measure-10): the project's measurement method; null under the default
 import { outlineArea } from './quantities/rules.js';   // BK.11 (bk-quantities-10): the one stated measuring rule, shared with the schedules and TakeoffCraft
 import { separatorLines } from './room-bounds.js';
+import { readFrame, writeFrame, bodyItems as frameItems, cleanFrame, FRAME_PSET } from './floor-frame.js';   // 0.12 DOME.30: a floor framed with joists
 import { ensureTypeLine, assignType, releaseType, typeTotal } from './element-types.js';   // 0.10 BK.24 (bk-r3-types-10): floors, roofs and ceilings take a layered type   // 0.10 (bk-tools-a-10): room separators bound rooms like a wall with no thickness
 
 export const ROOM_PSET = 'CadCraft_Room', FLOOR_PSET = 'CadCraft_Floor', CEILING_PSET = 'CadCraft_Ceiling', ROOF_PSET = 'CadCraft_Roof';
@@ -52,6 +55,7 @@ export const FLOOR_KINDS = [
 const D2R = Math.PI / 180;
 export const CEILING_PATTERNS = [
   { key: '', u: 0, v: 0 }, { key: '600x600', u: 600, v: 600 }, { key: '600x1200', u: 600, v: 1200 }, { key: '2x2', u: 2 * 12 * IN, v: 2 * 12 * IN }, { key: '2x4', u: 2 * 12 * IN, v: 4 * 12 * IN },
+  { key: 'custom', u: 0, v: 0 },   // 0.12 FX.612: the panel size is the ceiling's own GridU x GridV
 ];
 
 // ---------------------------------------------------------------------------------------------------------------- reading
@@ -60,8 +64,11 @@ export function storeyLoops(w, storey) {
   const levels = readLevels(w);
   const all = levels.length > 1 ? readWalls(w) : readWalls(w, storey);
   const walls = [...all.filter((x) => x.storey === storey), ...(levels.length > 1 ? wallsThrough(all, levels, storey, PLAN_CUT) : [])];
-  const polys = [...wallOutlines(walls.map((x) => ({ key: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, off: x.joinOff }))).values()];
-  return { walls, ...planLoops(polys, { lines: separatorLines(w, storey) }), outlines: buildingOutlines(walls) };
+  const wallPolys = wallOutlines(walls.map((x) => ({ key: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, off: x.joinOff })));
+  // 0.12.1 DOME.21: half walls close no room (unless they were asked to): the rooms are found from the others' own joins
+  const bound = boundingWalls(walls);
+  const polys = bound.length === walls.length ? [...wallPolys.values()] : [...wallOutlines(bound.map((x) => ({ key: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, off: x.joinOff }))).values()];
+  return { walls, wallPolys, ...planLoops(polys, { lines: separatorLines(w, storey) }), outlines: buildingOutlines(walls) };   // wallPolys: 0.12 #1987 (space boundaries)
 }
 
 
@@ -73,21 +80,26 @@ export function readDerived(w) {
     const ps = w.readPset(id, ROOM_PSET);
     if (!ps) continue;
     const l = w.api.GetLine(w.mid, id, false);
-    out.spaces.push({ id, guid: val(l.GlobalId), storey: agg.get(id) ?? null, seed: seedOf(ps), number: val(l.Name) || '', name: val(l.LongName) || '', key: ps.ShapeKey || '' });
+    out.spaces.push({ id, guid: val(l.GlobalId), storey: agg.get(id) ?? null, seed: seedOf(ps), number: val(l.Name) || '', name: val(l.LongName) || '', objectType: val(l.ObjectType) || '', key: ps.ShapeKey || '',
+      bounds: ps.Boundaries === undefined || ps.Boundaries === null ? -1 : Number(ps.Boundaries) });   // 0.12 #1987
   }
   for (const id of safeIds(w, 'IFCSLAB')) {
     const ps = w.readPset(id, FLOOR_PSET);
     if (!ps) continue;
     const l = w.api.GetLine(w.mid, id, false);
     out.floors.push({ id, guid: val(l.GlobalId), storey: so.get(id) ?? null, seed: seedOf(ps), mode: ps.Mode === 'building' ? 'building' : 'room', kind: ps.Kind || 'wood',
-      thickness: Number(ps.Thickness) * w.unitMm, offset: Number(ps.Offset || 0) * w.unitMm, key: ps.ShapeKey || '', typeKey: ps.TypeKey || '' });
+      thickness: Number(ps.Thickness) * w.unitMm, offset: Number(ps.Offset || 0) * w.unitMm, key: ps.ShapeKey || '', typeKey: ps.TypeKey || '', frame: ps.TypeKey ? null : readFrame(w, id) });
   }
   for (const id of safeIds(w, 'IFCCOVERING')) {
     const ps = w.readPset(id, CEILING_PSET);
     if (!ps) continue;
     const l = w.api.GetLine(w.mid, id, false);
-    out.ceilings.push({ id, guid: val(l.GlobalId), storey: so.get(id) ?? null, seed: seedOf(ps), mode: ps.Mode === 'building' ? 'building' : 'room',
-      height: Number(ps.Height) * w.unitMm, thickness: Number(ps.Thickness) * w.unitMm, key: ps.ShapeKey || '', typeKey: ps.TypeKey || '', pattern: CEILING_PATTERNS.some((x) => x.key === ps.Pattern) ? ps.Pattern : '' });
+    const mode = ps.Mode === 'building' ? 'building' : ps.Mode === 'outline' ? 'outline' : 'room';   // 0.12 DOME.28: 'outline' = drawn by hand (Points)
+    out.ceilings.push({ id, guid: val(l.GlobalId), storey: so.get(id) ?? null, seed: seedOf(ps), mode, points: mode === 'outline' ? ptsOf(ps.Points).map((q) => [q[0] * w.unitMm, q[1] * w.unitMm]) : null,
+      height: Number(ps.Height) * w.unitMm, thickness: Number(ps.Thickness) * w.unitMm, key: ps.ShapeKey || '', typeKey: ps.TypeKey || '', pattern: CEILING_PATTERNS.some((x) => x.key === ps.Pattern) ? ps.Pattern : '',
+      // 0.12 FX.612: a suspended grid of its own: custom panel size, an origin picked on the ceiling plan (null = the outline's centre), an angle (degrees)
+      gridU: ps.GridU > 0 ? Number(ps.GridU) * w.unitMm : 0, gridV: ps.GridV > 0 ? Number(ps.GridV) * w.unitMm : 0,
+      gridX: ps.GridOrigin === 'set' ? Number(ps.GridX) * w.unitMm : null, gridY: ps.GridOrigin === 'set' ? Number(ps.GridY) * w.unitMm : null, gridAngle: Number(ps.GridAngle) || 0 });
   }
   for (const id of safeIds(w, 'IFCROOF')) {
     const ps = w.readPset(id, ROOF_PSET);
@@ -129,16 +141,25 @@ function shapeKey(...parts) {
 // ---------------------------------------------------------------------------------------------------------------- writing
 function levelOf(levels, storey) { const i = levels.findIndex((l) => l.id === storey); return i >= 0 ? { level: levels[i], above: levels[i + 1] || null, index: i } : null; }
 
-function writeSpace(w, id, loop, lv) {
-  const h = lv.above ? lv.above.elevation - lv.level.elevation : lv.level.height;
-  const key = shapeKey(loop.poly, loop.holes, h);
+/** 0.12 (#1987): a room is as tall as its ceiling (space-boundaries.js spaceHeight) and is tied to its walls, floor and ceiling (IfcRelSpaceBoundary).
+ *  ctx = { L, D, storey, bounds } (storeyLoops, readDerived, the level, boundaryIndex): without it, the level's height and no boundaries, as before. */
+function spaceFacts(loop, lv, ctx) {
+  if (!ctx) { const h = lv.above ? lv.above.elevation - lv.level.elevation : lv.level.height; return { h, ceiling: null, floor: null, key: shapeKey(loop.poly, loop.holes, h) }; }
+  const on = (list) => list.filter((x) => x.storey === ctx.storey);
+  const H = spaceHeight(lv, loop, ctx.L, on(ctx.D.ceilings)), floor = floorOf(ctx.L, loop, on(ctx.D.floors));
+  return { ...H, floor, key: shapeKey(loop.poly, loop.holes, H.h, floor?.guid || '', H.ceiling?.guid || '') };   // a floor or ceiling put in or taken out writes it again
+}
+function writeSpace(w, id, loop, lv, ctx = null) {
+  const H = spaceFacts(loop, lv, ctx), h = H.h, key = H.key;
   w.setShape(id, [w.rep('body', 'Body', 'SweptSolid', [w.extrude(w.profileVoids(loop.poly, loop.holes), 0, h)])]);
   const a = loop.area;
-  w.upsertQto(id, 'Qto_SpaceBaseQuantities', [['Height', 'length', h], ['NetPerimeter', 'length', loop.perimeter], ['GrossPerimeter', 'length', perim(loop.poly)], ['NetFloorArea', 'area', a], ['GrossFloorArea', 'area', Math.abs(loopArea(loop.poly))], ['NetVolume', 'volume', a * h]]);
+  w.upsertQto(id, 'Qto_SpaceBaseQuantities', [['Height', 'length', h], ['NetPerimeter', 'length', loop.perimeter], ['GrossPerimeter', 'length', perim(loop.poly)], ['NetFloorArea', 'area', a], ['GrossFloorArea', 'area', Math.abs(loopArea(loop.poly))], ['NetVolume', 'volume', a * h],
+    ['FinishCeilingHeight', 'length', h]]);
+  const nb = ctx ? writeBoundaries(w, id, loop, { L: ctx.L, h, floor: H.floor, ceiling: H.ceiling, old: ctx.bounds?.get(id) || [] }) : null;
   const sd = labelPoint(loop.poly);
-  w.upsertPset(id, ROOM_PSET, [['SeedX', 'IFCLENGTHMEASURE', round(w.u(sd[0]))], ['SeedY', 'IFCLENGTHMEASURE', round(w.u(sd[1]))], ['ShapeKey', 'IFCIDENTIFIER', key]]);
+  w.upsertPset(id, ROOM_PSET, [['SeedX', 'IFCLENGTHMEASURE', round(w.u(sd[0]))], ['SeedY', 'IFCLENGTHMEASURE', round(w.u(sd[1]))], ['ShapeKey', 'IFCIDENTIFIER', key], ...(nb === null ? [] : [['Boundaries', 'IFCINTEGER', nb]])]);
 }
-function addSpace(w, storey, loop, lv, number, name) {
+function addSpace(w, storey, loop, lv, number, name, ctx = null) {
   const st = w.api.GetLine(w.mid, storey, false);
   const lp = w.placeAt(st.ObjectPlacement.value, 0, 0, 0, 0);
   const id = w.make('IFCSPACE', w.guid(), w.ownerHistory(), w.L(number), null, null, w.H(lp), null, w.L(name), 'ELEMENT', ...(w.v4 ? ['SPACE', null] : ['INTERNAL', null]));
@@ -148,15 +169,17 @@ function addSpace(w, storey, loop, lv, number, name) {
   if (rel) { const r = w.touch(rel); r.RelatedObjects = [...(r.RelatedObjects || []), w.H(id)]; w.write(r); }
   else w.make('IFCRELAGGREGATES', w.guid(), w.ownerHistory(), null, null, w.H(storey), [w.H(id)]);
   w.upsertPset(id, 'Pset_SpaceCommon', [['Reference', 'IFCIDENTIFIER', number], ['IsExternal', 'IFCBOOLEAN', false]]);
-  writeSpace(w, id, loop, lv);
+  writeSpace(w, id, loop, lv, ctx);
   return id;
 }
 
 function writeFloor(w, f, loop) {
   const poly = loop.poly, holes = loop.holes || [];
-  const key = shapeKey(poly, holes, f.thickness, f.offset);
+  const fr = f.typeKey ? null : cleanFrame(f.frame);   // 0.12 DOME.30: framed = sheathing + joists, same total thickness
+  const key = shapeKey(poly, holes, f.thickness, f.offset, ...(fr ? [fr] : []));   // an unframed floor's key is what it always was
   if (f.key === key) return false;
-  w.setShape(f.id, [w.rep('body', 'Body', 'SweptSolid', [w.extrude(w.profileVoids(poly, holes), f.offset - f.thickness, f.thickness)])]);
+  w.setShape(f.id, [w.rep('body', 'Body', 'SweptSolid', fr ? frameItems(w, poly, holes, { offset: f.offset, thickness: f.thickness, frame: fr }) : [w.extrude(w.profileVoids(poly, holes), f.offset - f.thickness, f.thickness)])]);
+  writeFrame(w, f.id, poly, holes, { offset: f.offset, thickness: f.thickness, frame: fr });
   const a = outlineArea(Math.abs(loopArea(poly)), holes.map((h) => Math.abs(loopArea(h))), ruleOf(w, 'floor')).net;   // BK.11: the shared rule; BK.42: by the project's method
   w.upsertQto(f.id, 'Qto_SlabBaseQuantities', [['Width', 'length', f.thickness], ['Perimeter', 'length', perim(poly)], ['GrossArea', 'area', Math.abs(loopArea(poly))], ['NetArea', 'area', a], ['NetVolume', 'volume', a * f.thickness]]);
   const sd = labelPoint(poly);
@@ -175,7 +198,7 @@ function writeCeiling(w, c, loop) {
   return true;
 }
 
-export function addFloor(w, { storey, seed, mode = 'room', kind = 'wood', thickness, offset = 0, guid, typeKey = '' } = {}) {
+export function addFloor(w, { storey, seed, mode = 'room', kind = 'wood', thickness, offset = 0, guid, typeKey = '', frame = null } = {}) {
   const k = FLOOR_KINDS.find((x) => x.key === kind) || FLOOR_KINDS[0];
   const loop = pickLoop(w, storey, seed, mode);
   const st = w.api.GetLine(w.mid, storey, false);
@@ -192,11 +215,18 @@ export function addFloor(w, { storey, seed, mode = 'room', kind = 'wood', thickn
   w.upsertPset(id, FLOOR_PSET, [['Mode', 'IFCLABEL', mode], ['Kind', 'IFCLABEL', k.key], ['Thickness', 'IFCPOSITIVELENGTHMEASURE', round(w.u(T))], ['Offset', 'IFCLENGTHMEASURE', round(w.u(offset))], ['TypeKey', 'IFCIDENTIFIER', typeKey || null],
     ['SeedX', 'IFCLENGTHMEASURE', round(w.u(seed[0]))], ['SeedY', 'IFCLENGTHMEASURE', round(w.u(seed[1]))], ['ShapeKey', 'IFCIDENTIFIER', '']]);
   w.upsertPset(id, 'Pset_SlabCommon', [['IsExternal', 'IFCBOOLEAN', false], ['LoadBearing', 'IFCBOOLEAN', true]]);
-  writeFloor(w, { id, thickness: T, offset, key: '' }, loop);
+  const fr = ty ? null : cleanFrame(frame);
+  if (fr) w.upsertPset(id, FRAME_PSET, [['Construction', 'IFCLABEL', 'framed']]);   // writeFloor reads it back from the frame given here
+  writeFloor(w, { id, thickness: T, offset, key: '', frame: fr, typeKey: ty ? typeKey : '' }, loop);
   return { id, guid: g };
 }
-export function addCeiling(w, { storey, seed, mode = 'room', height, thickness = 0.5 * IN, guid, typeKey = '' } = {}) {
-  const loop = pickLoop(w, storey, seed, mode);
+export function addCeiling(w, { storey, seed, mode = 'room', height, thickness = 0.5 * IN, guid, typeKey = '', points = null } = {}) {
+  if (mode === 'outline') {   // 0.12 DOME.28: a ceiling drawn by outline keeps its corners (CadCraft_Ceiling Points) and covers just that
+    const pr = outlineProblem(points);
+    if (pr) throw Object.assign(new Error(pr), { key: pr });
+    points = ccwPts(points); seed = labelPoint(points);
+  }
+  const loop = mode === 'outline' ? ceilingLoop({ mode, points }, null) : pickLoop(w, storey, seed, mode);
   const st = w.api.GetLine(w.mid, storey, false);
   const lp = w.placeAt(st.ObjectPlacement.value, 0, 0, 0, 0);
   const g = w.gid(guid);
@@ -207,9 +237,25 @@ export function addCeiling(w, { storey, seed, mode = 'room', height, thickness =
   const ty = typeKey ? assignType(w, id, 'ceiling', typeKey) : null;   // BK.24
   if (ty) thickness = typeTotal(ty); else w.associateMaterial(id, w.material(tr('model.mat.gypsum')));
   w.upsertPset(id, CEILING_PSET, [['Mode', 'IFCLABEL', mode], ['Height', 'IFCLENGTHMEASURE', round(w.u(height))], ['Thickness', 'IFCPOSITIVELENGTHMEASURE', round(w.u(thickness))], ['TypeKey', 'IFCIDENTIFIER', typeKey || null],
+    ...(mode === 'outline' ? [['Points', 'IFCTEXT', ptsText(points.map((q) => [w.u(q[0]), w.u(q[1])]))]] : []),
     ['SeedX', 'IFCLENGTHMEASURE', round(w.u(seed[0]))], ['SeedY', 'IFCLENGTHMEASURE', round(w.u(seed[1]))], ['ShapeKey', 'IFCIDENTIFIER', '']]);
   writeCeiling(w, { id, height, thickness, key: '' }, loop);
   return { id, guid: g };
+}
+const ptsText = (p) => p.map((q) => round(q[0], 3) + ',' + round(q[1], 3)).join(';');
+const ptsOf = (s) => String(s || '').split(';').map((x) => x.split(',').map(Number)).filter((q) => q.length === 2 && q.every(Number.isFinite));
+const ccwPts = (p) => (loopArea(p) < 0 ? p.slice().reverse() : p.slice());
+/** A drawn ceiling outline must have 3 or more corners, no crossing edges and more than 0.01 m²: a lang key, or null. */
+export function outlineProblem(p) {
+  if (!Array.isArray(p) || p.length < 3 || p.some((q) => !Array.isArray(q) || !q.every(Number.isFinite))) return 'model.err.ce.shape';
+  if (Math.abs(loopArea(p)) < 10000) return 'model.err.ce.shape';
+  const o = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+  for (let i = 0; i < p.length; i++) for (let j = i + 1; j < p.length; j++) {
+    if (Math.abs(i - j) <= 1 || (i === 0 && j === p.length - 1)) continue;
+    const a = p[i], b = p[(i + 1) % p.length], c = p[j], d = p[(j + 1) % p.length];
+    if (o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0) return 'model.err.ce.shape';
+  }
+  return null;
 }
 /** The room (or building outline) at a seed on a storey, or a refusal. */
 function pickLoop(w, storey, seed, mode) {
@@ -280,12 +326,14 @@ export function syncDerived(w, storey) {
   // rooms
   const taken = new Set(), gone = [];
   const spaces = D.spaces.filter((x) => x.storey === storey);
+  const SB = { L, D, storey, bounds: boundaryIndex(w) };   // 0.12 #1987: what writeSpace needs for the height and the boundaries
   for (const sp of spaces) {
     const loop = loopAt(L.rooms, sp.seed);
     if (!loop || taken.has(loop)) { gone.push(sp.id); continue; }
     taken.add(loop);
-    const h = lv.above ? lv.above.elevation - lv.level.elevation : lv.level.height;
-    if (sp.key !== shapeKey(loop.poly, loop.holes, h)) { writeSpace(w, sp.id, loop, lv); changed++; }
+    // 0.12 #1987: the key holds its height under its ceiling and its floor and ceiling; Boundaries = how many it was given, so a room
+    // written before 0.12 (none said) or one that lost a wall's boundary is written again
+    if (sp.key !== spaceFacts(loop, lv, SB).key || sp.bounds !== (SB.bounds.get(sp.id) || []).length) { writeSpace(w, sp.id, loop, lv, SB); changed++; }
   }
   if (gone.length) { w.dropProduct(gone); dropped += gone.length; }
   const used = new Set(D.spaces.filter((x) => x.storey === storey && !gone.includes(x.id)).map((x) => x.number));
@@ -295,7 +343,7 @@ export function syncDerived(w, storey) {
     while (used.has(roomNumber(lv.index, n))) n++;
     const num = roomNumber(lv.index, n);
     used.add(num);
-    addSpace(w, storey, loop, lv, num, tr('model.room.name', { n }));
+    addSpace(w, storey, loop, lv, num, tr('model.room.name', { n }), SB);
     made++;
   }
   // floors and ceilings on this level
@@ -304,7 +352,7 @@ export function syncDerived(w, storey) {
     if (loop && writeFloor(w, f, loop)) changed++;
   }
   for (const c of D.ceilings.filter((x) => x.storey === storey)) {
-    const loop = loopAt(c.mode === 'building' ? L.outlines : L.rooms, c.seed);
+    const loop = ceilingLoop(c, L);
     if (loop && writeCeiling(w, c, loop)) changed++;
   }
   // roofs over this level's walls
@@ -315,6 +363,13 @@ export function syncDerived(w, storey) {
 const roomNumber = (levelIndex, n) => String((levelIndex + 1) * 100 + n);
 
 /** Change a floor, ceiling, roof or room: { thickness, offset, kind, height, pitch, overhang, gables, name, number }. */
+/** The frame's settings into the slab's pset (writeFloor then makes the body and the figures): null puts the floor back to a slab. */
+function writeFramePset(w, id, frame) {
+  const f = cleanFrame(frame);
+  if (!f) { if (w.readPset(id, FRAME_PSET)) w.upsertPset(id, FRAME_PSET, [['Construction', 'IFCLABEL', 'concrete']]); return; }
+  w.upsertPset(id, FRAME_PSET, [['Construction', 'IFCLABEL', 'framed'], ['JoistSpacing', 'IFCPOSITIVELENGTHMEASURE', round(w.u(f.spacing))], ['JoistDirection', 'IFCREAL', round(f.direction, 4)],
+    ['SheathingThickness', 'IFCPOSITIVELENGTHMEASURE', round(w.u(f.sheathing))], ['JoistWidth', 'IFCPOSITIVELENGTHMEASURE', round(w.u(f.width))], ['Joists3D', 'IFCBOOLEAN', f.joists3d]]);
+}
 export function updateDerived(w, guid, ch = {}) {
   const D = readDerived(w);
   const all = [...D.spaces.map((x) => ['space', x]), ...D.floors.map((x) => ['floor', x]), ...D.ceilings.map((x) => ['ceiling', x]), ...D.roofs.map((x) => ['roof', x])];
@@ -341,15 +396,28 @@ export function updateDerived(w, guid, ch = {}) {
   if (kind === 'floor') {
     if (ch.thickness > 0) rows.push(PL('Thickness', ch.thickness));
     if (Number.isFinite(ch.offset)) rows.push(L('Offset', ch.offset));
+    if (ch.frame !== undefined) writeFramePset(w, x.id, ch.frame);   // 0.12 DOME.30: null = concrete
     if (ch.kind && FLOOR_KINDS.some((k) => k.key === ch.kind)) { rows.push(['Kind', 'IFCLABEL', ch.kind]); const nm = w.L(tr('model.floor.' + ch.kind)); const l = w.touch(x.id); l.Name = nm; l.ObjectType = nm; w.write(l); }
     w.upsertPset(x.id, FLOOR_PSET, rows);
   } else if (kind === 'ceiling') {
     if (ch.thickness > 0) rows.push(PL('Thickness', ch.thickness));
     if (Number.isFinite(ch.height)) rows.push(L('Height', ch.height));
+    if (ch.points !== undefined && x.mode === 'outline') {   // 0.12 DOME.28: the outline drawn again
+      const pr = outlineProblem(ch.points);
+      if (pr) throw Object.assign(new Error(pr), { key: pr });
+      const pts = ccwPts(ch.points), sd = labelPoint(pts);
+      rows.push(['Points', 'IFCTEXT', ptsText(pts.map((q) => [w.u(q[0]), w.u(q[1])]))], ['SeedX', 'IFCLENGTHMEASURE', round(w.u(sd[0]))], ['SeedY', 'IFCLENGTHMEASURE', round(w.u(sd[1]))]);
+    }
     if (ch.pattern !== undefined) {
       if (!CEILING_PATTERNS.some((p) => p.key === ch.pattern)) throw Object.assign(new Error('model.err.ce.pattern'), { key: 'model.err.ce.pattern' });
       rows.push(['Pattern', 'IFCLABEL', ch.pattern]);
     }
+    // 0.12 FX.612: the suspended grid (CadCraft_Ceiling GridU / GridV / GridOrigin / GridX / GridY / GridAngle; plain properties, IFC-safe)
+    if (Number.isFinite(ch.gridU) && ch.gridU > 0) rows.push(PL('GridU', ch.gridU));
+    if (Number.isFinite(ch.gridV) && ch.gridV > 0) rows.push(PL('GridV', ch.gridV));
+    if (ch.gridX === null) rows.push(['GridOrigin', 'IFCLABEL', 'auto']);
+    else if (Number.isFinite(ch.gridX) && Number.isFinite(ch.gridY)) rows.push(['GridOrigin', 'IFCLABEL', 'set'], L('GridX', ch.gridX), L('GridY', ch.gridY));
+    if (Number.isFinite(ch.gridAngle)) rows.push(['GridAngle', 'IFCREAL', round(((ch.gridAngle % 180) + 180) % 180, 4)]);
     w.upsertPset(x.id, CEILING_PSET, rows);
   } else {
     if (ch.thickness > 0) rows.push(PL('Thickness', ch.thickness));
@@ -386,4 +454,5 @@ export function deleteDerived(w, guids) {
   const D = readDerived(w), list = [];
   for (const x of [...D.spaces, ...D.floors, ...D.ceilings, ...D.roofs]) if (guids.includes(x.guid)) { list.push(x.id, ...(x.parts || [])); }
   if (list.length) w.dropProduct(list);
+  return new Set([...D.floors, ...D.ceilings].filter((x) => guids.includes(x.guid) && x.storey !== null).map((x) => x.storey));   // 0.12 #1987: levels whose rooms follow
 }

@@ -51,6 +51,11 @@ That is the browser's own wording for handing files to a page. BimCraft does not
 **Nothing happens on a phone or tablet.**
 Many mobile browsers cannot choose folders. Open single files, or use a computer.
 
+## BimCraft does not finish starting
+
+**A card says "BimCraft could not finish starting. A file it needs did not load".**
+Part of the app did not reach the browser, so it cannot run. The card names the file. The usual cause is an ad or tracker blocker (a browser extension such as uBlock Origin or AdGuard, or the browser's own blocking): it can stop a file because of its name. Allow getcadcraft.com in the blocker, or open BimCraft in a window without extensions, then press {{ui:Reload}}. If it still stops, the connection may have dropped while the app was loading: reload once more.
+
 ## The IFC engine loads the first time
 
 **The status line stays on "Starting the IFC engine…", or shows an error such as "Failed to fetch".**

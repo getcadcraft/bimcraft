@@ -19,7 +19,7 @@ import { readWalls, setWallQuantityHook } from './model-walls.js';
 import { readLevels } from './model-levels.js';
 import { readDerived, storeyLoops } from './model-slabs.js';
 import { readDrawnFloors } from './model-floors.js';
-import { loopAt, area as loopArea } from './model-rooms.js';
+import { loopAt, ceilingLoop, area as loopArea } from './model-rooms.js';
 import { op } from './model-ops.js';
 import { val } from './ifc-util.js';
 import { wallSide, outlineArea } from './quantities/rules.js';
@@ -93,7 +93,7 @@ export function requantify(w, force = true) {
     n += put(w, f.id, SETS[1], [['NetArea', 'area', a], ['NetVolume', 'volume', a * f.thickness]], id);
   }
   for (const c of D.ceilings || []) {
-    const lp = L(c.storey), loop = lp && loopAt(c.mode === 'building' ? lp.outlines : lp.rooms, c.seed);
+    const lp = L(c.storey), loop = lp && ceilingLoop(c, lp);
     if (!loop) continue;
     n += put(w, c.id, SETS[2], [['NetArea', 'area', outlineArea(abs(loop.poly), (loop.holes || []).map(abs), cr).net]], id);
   }

@@ -33,7 +33,7 @@ import * as LIVE from '../../process/live.js';
 import * as CALC from '../../process/calc.js';
 import { planRuns, batchCsv, liveMarkers } from './lib/layoutrun.js';   // 0.8 chem-draw_PART_4: the layout placed with pipes (CH.29), the batch schedule in 4D (CH.6), live values in 3D (XE.9)
 import { mountOptimise } from './lib/optimise-ui.js';   // 0.8 CH.31: optimise overnight, variants solved on other computers
-import { PidLink, describe3d } from './lib/pid-link.js';   // 0.10 SU.1561: one plant graph under the 3D model and the P&ID
+import { PidLink, describe3d, describeModelEquipment } from './lib/pid-link.js';   // 0.10 SU.1561: one plant graph under the 3D model and the P&ID
 import { mountEngineering, zoneEquip } from './lib/engineering.js';   // 0.8 CH.9/11/12/16/17: the vessel, pipe stress, relief, consequence and area calculators (not engineer-reviewed)
 
 const FIELD = 40;
@@ -321,7 +321,13 @@ export function activate(api) {
     const L = await pidLink();
     let all = []; try { all = typeof api.mep?.runs === 'function' ? api.mep.runs() : []; } catch { all = []; }
     const runs = all.filter((r) => r.kind === 'pipe');
-    const desc = describe3d({ equipment: equipment(), runs, specOf: (r) => specFor(specs(), r.mat, r.cls)?.id || '', placeEquip, makeEquip: makeEquipment });
+    // 0.12 FX.617: the equipment placed with Draw > Build > Equipment (the Plant table's own pieces carry no such record, so none is read twice)
+    let placed = [], ports = [];
+    try { placed = typeof api.mep?.equipment === 'function' ? api.mep.equipment() : []; ports = typeof api.mep?.ports === 'function' ? api.mep.ports() : []; } catch { placed = []; ports = []; }
+    const mine = equipment(), byGuid = new Map(L.graph().equipment.filter((e) => e.guid).map((e) => [e.guid, e.tag]));
+    const ownGuids = new Set(mine.map((it) => it.guid).filter(Boolean));
+    const modelEquipment = describeModelEquipment({ placed: placed.filter((e) => !ownGuids.has(e.guid)), ports, known: mine.map((it) => it.tag), tagOf: (g) => byGuid.get(g) || '' });
+    const desc = describe3d({ equipment: mine, modelEquipment, runs, specOf: (r) => specFor(specs(), r.mat, r.cls)?.id || '', placeEquip, makeEquip: makeEquipment });
     L.setName((api.model.current()?.name || t('plant.name')).replace(/\.[^.]+$/, ''));
     const r = L.update(desc);
     return { L, r, desc };

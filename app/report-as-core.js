@@ -22,6 +22,7 @@
  *   restoreDrawnClasses(W, api, mid) → n (elements turned back to their drawing tool's class)
  */
 import { ids, replaceLine, retypeLine } from './ifc-util.js';
+import { schemaFor } from './ifc/schema.js';   // 2026-11-24 (IFC 4.3): the OPEN file's own schema table decides which classes and types are offered
 
 export const REPORT_PSET = 'CadCraft_ReportAs';
 const U = ['USERDEFINED', 'NOTDEFINED'];
@@ -42,7 +43,7 @@ export const TARGETS = Object.freeze({
   IfcColumn: { groups: ['linear', 'vertical'], v4: ['COLUMN', 'PILASTER', ...U], x3: null },
   IfcBeam: { groups: ['linear', 'horizontal'], v4: ['BEAM', 'JOIST', 'LINTEL', 'SPANDREL', 'HOLLOWCORE', 'T_BEAM', ...U], x3: null },
   IfcMember: { groups: ['linear', 'vertical', 'horizontal'], v4: ['MEMBER', 'BRACE', 'CHORD', 'MULLION', 'POST', 'PURLIN', 'RAFTER', 'STRINGER', 'STRUT', 'STUD', 'PLATE', ...U], x3: null },
-  IfcBuildingElementProxy: { groups: ['any'], v4: ['ELEMENT', 'COMPLEX', 'PARTIAL', 'PROVISIONSPACE', 'PROVISIONFORVOID', ...U], x3: null, x3attr: 'CompositionType' },
+  IfcBuildingElementProxy: { groups: ['any'], v4: ['ELEMENT', 'COMPLEX', 'PARTIAL', 'PROVISIONFORSPACE', 'PROVISIONFORVOID', ...U], x3: null, x3attr: 'CompositionType' },
 });
 const GROUP_OF = {
   IfcSlab: 'horizontal', IfcSlabStandardCase: 'horizontal', IfcCovering: 'horizontal', IfcRoof: 'horizontal', IfcRamp: 'horizontal', IfcRampFlight: 'horizontal', IfcPlate: 'vertical',
@@ -51,10 +52,27 @@ const GROUP_OF = {
 };
 export const groupOf = (cls) => GROUP_OF[cls] || 'any';
 const isV4 = (schema) => !/^IFC2X3/i.test(String(schema || 'IFC4'));
+/**
+ * 2026-11-24 (IFC 4.3 across the suite): the lists above are written for IFC4 and 2X3; the OPEN file's own schema table (cc-ifc schema.js,
+ * IFC4 or IFC4X3_ADD2 by the FILE_SCHEMA name) has the last word: a class the schema lacks (or has as an abstract one) is not offered, and a
+ * predefined type its enumeration does not list is left out. IFC2X3 keeps its own lists. → the types to use | false (no such class) | null
+ */
+function inFile(cls, types, schema) {
+  if (/^IFC2X3/i.test(String(schema || ''))) return types;
+  let s = null;
+  try { s = schema ? schemaFor(String(schema)) : null; } catch (e) { s = null; }
+  if (!s || s.guessed) return types;
+  const e = s.entity(String(cls).toUpperCase());
+  if (!e || e.abstract) return false;
+  if (!Array.isArray(types)) return types;
+  const a = e.attrs.find((x) => x.name === 'PredefinedType');
+  const en = a && a.t.base === 'e' && a.t.tname && s.table.typ[a.t.tname] ? new Set(String(s.table.typ[a.t.tname][2]).split(';')) : null;
+  return en ? types.filter((x) => en.has(x)) : null;
+}
 export function classesFor(drawn, schema) {
   const g = groupOf(drawn), v4 = isV4(schema), out = [];
   for (const [cls, t] of Object.entries(TARGETS)) {
-    const types = v4 ? t.v4 : t.x3;
+    const types = v4 ? inFile(cls, t.v4, schema) : t.x3;
     if (types === false) continue;
     if (g !== 'any' && !t.groups.includes(g) && !t.groups.includes('any')) continue;
     out.push({ cls, types: types || [] });
@@ -66,7 +84,7 @@ export const canReport = (cls) => !!(TARGETS[cls] || TARGETS[String(cls || '').r
 export const targetOk = (cls, type, schema) => {
   const t = TARGETS[cls];
   if (!t) return false;
-  const types = isV4(schema) ? t.v4 : t.x3;
+  const types = isV4(schema) ? inFile(cls, t.v4, schema) : t.x3;
   if (types === false) return false;
   return !type ? true : Array.isArray(types) && types.includes(type);
 };
@@ -122,7 +140,7 @@ export function withReportedClasses(W, api, mid, fn, onSwapped = null) {
   const kept = [];
   for (const [id, r] of map) {
     const line = api.GetLine(mid, id, false);
-    if (!line || name(line).toUpperCase() === r.cls.toUpperCase() || !targetOk(r.cls, r.type, v4 ? 'IFC4' : 'IFC2X3')) continue;
+    if (!line || name(line).toUpperCase() === r.cls.toUpperCase() || !targetOk(r.cls, r.type, api.GetModelSchema?.(mid) || (v4 ? 'IFC4' : 'IFC2X3'))) continue;
     try {
       const objType = r.type === 'USERDEFINED' && r.name ? TEXT(W, api, mid, r.name) : undefined;
       replaceLine(api, mid, lineAs(W, api, mid, line, r.cls, r.type, objType, v4));

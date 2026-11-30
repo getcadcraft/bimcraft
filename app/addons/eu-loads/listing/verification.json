@@ -1,0 +1,34 @@
+{
+ "cases": [
+  {
+   "id": "eul-1",
+   "name": "Design heat load of two rooms by hand",
+   "result": "A living room at 20 °C beside a bathroom at 24 °C, outside -10 °C: 515.0 W and 218.1 W by hand and by the add-on, to nine decimals; the building 562.25 W against 733.1 W for the sum of the rooms (bin/test-eu-loads.mjs)"
+  },
+  {
+   "id": "eul-2",
+   "name": "Floor on the ground",
+   "result": "A 100 m² slab with a 40 m perimeter on soil of 2.0 W/mK: 0.2498 W/m²K insulated to R 2.5 and 0.7615 W/m²K bare, both worked by hand from the two EN ISO 13370 formulas (bin/test-eu-loads.mjs)"
+  },
+  {
+   "id": "eul-3",
+   "name": "A steady state and the moisture balance",
+   "result": "30 m² at U 0.4 with 5 W/K of outside air and 20 K across it settles at 340.000 W, the hand figure; drying 0.01 kg/s of outside air from 12 g/kg to 50 % at 24 °C takes 68.1 W, the hand figure (bin/test-eu-loads.mjs)"
+  },
+  {
+   "id": "eul-4",
+   "name": "Two published envelope test cases",
+   "result": "The lightweight and heavyweight single-room cases of the IEA BESTEST procedure (NREL/TP-472-6231), run on the test's dry, cold weather year: yearly heating 4.757 and 1.738 MWh, yearly cooling 6.705 and 2.986 MWh, heating peaks 3.943 and 3.455 kW, cooling peaks 5.802 and 3.229 kW. Seven of the eight figures lie inside the spread of the reference programs as we remember it; the lightweight cooling peak is 2.7 % below it. The spread was not re-read from the report for this run (tools/eu-loads/validation/envelope-cases.mjs)"
+  },
+  {
+   "id": "eul-5",
+   "name": "East and west rooms",
+   "result": "Two equal rooms, one glazed east and one west, on a made-up sunny year: the east room peaks in the morning, the west room in the afternoon, the building's peak at one hour is below the sum of the two, and closing the west room's blind lowers its peak by more than a fifth (bin/test-eu-loads.mjs)"
+  },
+  {
+   "id": "eul-6",
+   "name": "In a real BimCraft page",
+   "result": "In BimCraft's lab build the showcase house is read (5 rooms and what bounds them), calculated for Germany on a made-up weather year and again for Spain on a warmer one without redrawing: building design heat load 4.35 kW against 5.15 kW for the sum of the rooms; building cooling peak at one hour 2.50 kW against 3.05 kW for the rooms' own peaks, which fall at five different hours; a changed input and an edited wall each mark the results out of date; the loads are written to the rooms and read back from the IFC (tools/eu-loads/browser.mjs, 49 checks)"
+  }
+ ]
+}

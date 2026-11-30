@@ -35,7 +35,7 @@ export function mountAssistantsWire(ctx) {
     info: () => ({ model: ST.mode === 'ifc' ? ST.ifcName || null : null, elements: ST.mode === 'ifc' && ST.model ? ST.model.elements : 0, unsaved: models.some((m) => unsavedIn(m.editor)) }),
     busy: () => (ST.busy ? 'opening or saving a file' : ST.placing ? 'placing a library item' : null),   // i18n-ignore: read by the assistant
   });
-  window.bimcraftControl = fileHost.control;   // for tests and the console
+  window.bimcraftControl = fileHost.control;   // the page's scripting bridge (help topic assistants § From a script in the page; 0.12 #1981): same tools, same Settings › Assistants gate as Studio
   renderAssist();
 
   /** For tests and the console: the key of the first element with this Name in the open model. */
@@ -49,6 +49,18 @@ export function mountAssistantsWire(ctx) {
     return null;
   };
   window.bimcraftVis = { act: visAct, state: () => ST.viewer?.vis.toJSON(), pick: (keys) => { ST.viewer.select(keys); if (ST.viewer.selection.size > 1) showMany(); else showProps(ST.viewer.selected); afterPick(); } };   // for tests
+  // 0.12 DOME.11 (add-on API model.setVisible, addons-wire.js): hide or show elements by GlobalId as the person's own Hide does (vis.hide / vis.unhide), so the Model list's ticks,
+  // the Show menu and Show all stay true. → how many of the guids are in the open model.
+  window.bimcraftSetVisible = (guids, on) => {
+    if (!ST.viewer || ST.mode !== 'ifc' || !ST.model) return 0;
+    ST.guidKeys = null;
+    const keys = keysOfGuids(guids), v = ST.viewer.vis;
+    if (on) v.unhide(keys); else { v.hide(keys); if (keys.some((k) => ST.viewer.selection.has(k))) { ST.viewer.select(null); ST.selected = null; ST.pickToken++; clearProps(); } }
+    ST.viewer.applyVisibility();
+    syncVis();
+    if (ST.tree) treeView.sync();
+    return keys.length;
+  };
   // BK.128 / BK.45 (Super's model layers, super-layers-ui.js): a host switches sets of elements off by GlobalId (apart from the person's own Hide), reads
   // which elements the view holds, and names sets the clash check can run between. Inert until a host calls it.
   window.bimcraftLayerSets = {

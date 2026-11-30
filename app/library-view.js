@@ -13,7 +13,8 @@
  *
  *   const lib = new LibraryPanel(container, host);
  *   host = { mode() 'ifc'|'dwg'|'none', dwg() {db, fileName}|null, ifcApi() Promise<IfcAPI>, readDrawing(bytes, 'dwg'|'dxf') Promise<model>,
- *            readRevit(bytes, name), status(msg, isError), place(entry), swapTarget() {id, name, uuid?, version?, variant?, library?}|null, swap(entry) }
+ *            readRevit(bytes, name), status(msg, isError), place(entry), swapTarget() {id, name, uuid?, version?, variant?, library?}|null, swap(entry),
+ *            swapCheck?(item) → swap-check.js compareSides | null (0.12 SU.1813: what differs, shown in the detail before "Swap … to this") }
  * 0.7 W3.19: an item with `variants` shows a Variant choice in its detail (the plan, size and body follow it) and is placed as the
  * chosen one (entry.meta.variant = { id, name, values }); a swap target that is a variant of a LibraryCraft item lists its other
  * variants at the top of the panel, each one click away.
@@ -21,7 +22,12 @@
  */
 import { changelogNewestFirst } from './packver.js';   // 0.10 BK.154: a kit's changelog, newest first
 import { el } from './ui-util.js';
+import { contentNotes } from './content-check.js';   // 0.12 BK.18: the LOD content check on a Library item
 import * as L from './libitem.js';
+import * as PBI from './paramblock-item.js';   // 0.12 PB.2: a parametric block's sizes are set here, before it is placed (lib/paramblock)
+import { advance as fontAdvance } from './font.js';
+/** A line of text's width in item units (mm), as CadCraft measures it (Helvetica metrics; height = cap height): a centred label keeps its place (PB.1 review). */
+const pbTextWidth = (str, h, wf) => fontAdvance(String(str)) / 1000 * h / 0.718 * (wf || 1);
 import { BUILTIN_SYMBOLS } from './library-symbols.js';
 import { t, locale } from "./i18n.js";
 /** 0.9 (owner 2026-11-09): a Library card or detail picture dragged onto the plan / the 3D view carries this type (not a file: the page's own
@@ -118,7 +124,8 @@ export class LibraryPanel {
     const it = meta.item || meta;
     const versions = it.versions || [];
     const v = version ? versions.find((x) => x.version === version) : versions.filter((x) => x.status !== 'withdrawn').sort((a, b) => b.version - a.version)[0] || versions[0];
-    const url = v?.item_url || base + '/items/' + uuid + '/' + (version || it.version) + '/item.json';
+    const url0 = v?.item_url || base + '/items/' + uuid + '/' + (version || it.version) + '/item.json';
+    const url = url0 + (url0.includes('?') ? '&' : '?') + 'dynamic=1';   // 0.12 PB.2: with a parametric block's section (the Library leaves it out for apps that do not ask)
     const r = await fetch(url, { headers: this.headers(base), credentials: 'omit' });
     if (r.status === 451) throw new Error(t('lib.err.withdrawn_copyright'));
     if (!r.ok) throw new Error(t('lib.err.download', { status: r.status }));
@@ -171,7 +178,7 @@ export class LibraryPanel {
         this.entries = sp.map((s) => {
           const item = P.libraryItem(s, { lang: locale() });
           return { key: 'plant:' + s.key, name: item.name, maker: '', model: '', category: item.category, local: true, item,
-            load: async () => ({ item, meta: { library: 'file', source: t('lib.src.plants'), sourceFile: 'plants-seed.json (CC0)', sha256: await L.itemHash(item), notes: [] } }) };
+            load: async () => ({ item, meta: { library: 'file', source: t('lib.src.plants'), sourceFile: 'plants-seed.json (CC0)', sha256: await L.itemHash(item), notes: [] } }) }; // i18n-ignore: seed file name and licence id (data identifier)
         });
       } catch (e) { this.entries = []; this.error = (e && e.message) || t('lib.err.unreachable'); }
     } else if (this.source === 'this') {
@@ -187,11 +194,13 @@ export class LibraryPanel {
       this.loading = true; this.render();
       try {
         const q = new URLSearchParams({ q: this.query, category: this.category, page: String(this.page), per: '24', openings: '1' });
+        if (this.source === 'mine') { if (this.mineFolder) q.set('folder', this.mineFolder); if (this.mineTag) q.set('tag', this.mineTag); }   // 0.12 SU.1978
         if (this.source === 'kits') q.set('kind', 'kit');   // 0.10 BK.98: project templates and Quick Kits
         else if (this.itemClass && L.ITEM_CLASSES.includes(this.itemClass)) q.set('class', this.itemClass);   // 0.10 BK.21   // doors and windows: this build places them (the API leaves them out otherwise)
         const d = await this.getJson(base + (this.source === 'mine' ? '/my-items?' : '/items?') + q, base);
         if (token !== this.loadToken) return;
         this.total = d.total || 0;
+        if (this.source === 'mine') { this.mineFolders = Array.isArray(d.folders) ? d.folders : []; this.mineTags = Array.isArray(d.tags) ? d.tags : []; }   // 0.12 SU.1978
         this.entries = (d.items || []).map((x) => this.apiEntry(x, base));
       } catch (e) {
         if (token !== this.loadToken) return;
@@ -208,6 +217,7 @@ export class LibraryPanel {
     return {
       key: x.uuid, name: x.name, maker: x.maker, model: x.model, category: x.category, license: x.license, version: x.version, kind: x.kind || '',
       preview: safeUrl(x.preview_url, base), withdrawn: x.status === 'withdrawn', team: x.visibility === 'team', mine: x.visibility === 'private', uuid: x.uuid, base,
+      folder: typeof x.folder === 'string' ? x.folder : '', tags: Array.isArray(x.tags) ? x.tags.filter((s) => typeof s === 'string') : [],   // 0.12 SU.1978
       load: async () => {
         const { item, info, version } = await this.fetchItem(x.uuid, x.version, base);
         // i18n-ignore: product name (LibraryCraft)
@@ -309,6 +319,30 @@ export class LibraryPanel {
     this.render();
     if (done === entries.length) this.host.status(t('lib.mine.kept_n', { n: done }));
     else this.host.status(t('lib.mine.kept_some', { n: done, of: entries.length, why: lastError }), true);
+  }
+
+  /** 0.12 SU.1978: a folder ("Pumps/Circulators") and tags for one of My objects; filing makes no new version. */
+  filingForm(e) {
+    const folder = el('input', { type: 'text', className: 'bc-input', value: e.folder || '', 'data-lib-mine-setfolder': '', placeholder: t('lib.mine.folder.hint'), 'aria-label': t('lib.mine.folder'), list: 'bc-lib-folders' });
+    const tags = el('input', { type: 'text', className: 'bc-input', value: (e.tags || []).join(', '), 'data-lib-mine-settags': '', placeholder: t('lib.mine.tags.hint'), 'aria-label': t('lib.mine.tags') });
+    const known = el('datalist', { id: 'bc-lib-folders' }, (this.mineFolders || []).map((f) => el('option', { value: f.folder })));
+    const save = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-lib-mine-file': '', onClick: () => this.fileMine(e, folder.value, tags.value, save) },
+      el('i', { className: 'bi bi-folder-check', 'aria-hidden': 'true' }), ' ' + t('lib.mine.file'));
+    return el('div', { className: 'bc-lib-filing', 'data-lib-filing': '' }, el('dl', { className: 'bc-dl' }, el('dt', {}, t('lib.mine.folder')), el('dd', {}, folder, known), el('dt', {}, t('lib.mine.tags')), el('dd', {}, tags)), el('p', {}, save));
+  }
+  async fileMine(entry, folder, tags, button) {
+    if (!this.token || !entry.uuid) return;
+    if (button) button.disabled = true;
+    try {
+      const d = await this.getJson(API + '/my-items', API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'file', uuid: entry.uuid, folder, tags }) });
+      entry.folder = d.folder || ''; entry.tags = Array.isArray(d.tags) ? d.tags : [];
+      this.host.status(t('lib.mine.filed', { name: entry.name }));
+      const keep = this.detail;
+      await this.load();
+      this.detail = keep;
+      this.render();
+    } catch (err) { this.host.status((err && err.message) || String(err), true); }
+    if (button) button.disabled = false;
   }
 
   async removeMine(entry) {
@@ -461,6 +495,18 @@ export class LibraryPanel {
     this.box.replaceChildren(...kids.filter(Boolean));
   }
 
+  /** 0.12 SU.1813: what differs between the placed object being swapped and this item (host.swapCheck → swap-check.js compareSides). */
+  swapCheckBlock(swapT, item) {
+    const chk = this.host.swapCheck?.(item);
+    if (!chk) return null;
+    const fill = (d) => ({ ...d.fill, ...(d.fill.dim ? { dim: t('swapcheck.dim.' + d.fill.dim) } : {}), ...(d.fill.group ? { name: t('swapcheck.' + d.fill.group) + ' ' + d.fill.name } : {}) });
+    return el('div', { className: 'bc-lib-swapcheck', 'data-lib-swapcheck': chk.ok ? 'same' : chk.stop ? 'stop' : 'check' },
+      el('p', { className: 'bc-h' }, t('swapcheck.title', { name: swapT.name })),
+      chk.ok ? el('p', { className: 'bc-muted' }, t('swapcheck.same', { name: swapT.name }))
+        : el('ul', { className: 'bc-lib-swapcheck-list' }, chk.diffs.map((d) => el('li', { className: d.level === 'stop' ? 'bc-input-err' : '', 'data-swapcheck': d.what }, t(d.key, fill(d))))),
+      chk.stop ? el('p', { className: 'bc-input-err', role: 'alert' }, t('swapcheck.stop')) : null);
+  }
+
   /** The other variants of the item the swap target is a variant of (0.7 W3.19): read once per item version, then one button each. */
   swapVariantsBlock() {
     const tg = this.host.swapTarget();
@@ -523,7 +569,13 @@ export class LibraryPanel {
     search.addEventListener('input', () => {
       this.query = search.value.trim();
       clearTimeout(timer);
-      timer = setTimeout(() => { this.page = 1; if (this.source === 'librarycraft' || this.source === 'feed' || this.source === 'kits' || this.source === 'mine') this.load(); else this.renderListOnly(); }, 300);
+      timer = setTimeout(() => {
+        this.page = 1;
+        // 2026-11-25 (PB.1 review follow-up): an item opened before the search ran (typed, then a card picked within 300 ms) keeps the panel;
+        // reloading the list under it redrew the detail while one of its fields was being left ('replaceChildren … blur'). Back runs the search.
+        if (this.detail) { this.searchStale = true; return; }
+        if (this.source === 'librarycraft' || this.source === 'feed' || this.source === 'kits' || this.source === 'mine') this.load(); else this.renderListOnly();
+      }, 300);
     });
     const cat = el('select', { className: 'select-cc bc-lib-cat', 'aria-label': t('lib.category') },
       el('option', { value: '' }, t('lib.category.any')),
@@ -533,7 +585,17 @@ export class LibraryPanel {
     const cls = this.source === 'librarycraft' ? el('select', { className: 'select-cc bc-lib-class', 'aria-label': t('lib.class'), 'data-lib-class': '' },
       el('option', { value: '' }, t('lib.class.any')), L.ITEM_CLASSES.map((c) => el('option', { value: c, selected: this.itemClass === c }, t('lib.class.' + c)))) : null;
     cls?.addEventListener('change', () => { this.itemClass = cls.value; this.page = 1; this.load(); });
-    return el('div', { className: 'bc-lib-filter' }, search, cls, cat);
+    // 0.12 SU.1978: My objects sorted into folders and tags (the server keeps them: /api/v1/library/my-items folder= tag=)
+    let fold = null, tagSel = null;
+    if (this.source === 'mine' && this.token) {
+      const mf = this.mineFolders || [], mt = this.mineTags || [];
+      fold = el('select', { className: 'select-cc', 'aria-label': t('lib.mine.folder'), 'data-lib-mine-folder': '' }, el('option', { value: '' }, t('lib.mine.folder.all')), el('option', { value: '-', selected: this.mineFolder === '-' }, t('lib.mine.folder.none')),
+        mf.map((f) => el('option', { value: f.folder, selected: this.mineFolder === f.folder }, '\u2003'.repeat(f.folder.split('/').length - 1) + f.folder.split('/').pop() + ' (' + f.n + ')')));
+      fold.addEventListener('change', () => { this.mineFolder = fold.value; this.page = 1; this.load(); });
+      tagSel = mt.length ? el('select', { className: 'select-cc', 'aria-label': t('lib.mine.tags'), 'data-lib-mine-tag': '' }, el('option', { value: '' }, t('lib.mine.tag.all')), mt.map((x) => el('option', { value: x.tag, selected: this.mineTag === x.tag }, x.tag + ' (' + x.n + ')'))) : null;
+      tagSel?.addEventListener('change', () => { this.mineTag = tagSel.value; this.page = 1; this.load(); });
+    }
+    return el('div', { className: 'bc-lib-filter' }, search, cls, cat, fold, tagSel);
   }
   renderListOnly() {
     const list = this.box.querySelector('.bc-lib-cards');
@@ -753,9 +815,48 @@ export class LibraryPanel {
     this.render();
   }
 
+  /**
+   * 0.12 PB.2: the sizes of a parametric block (paramblock-item.js dynamicFields): its size tables, its states and each value, held to
+   * the steps and limits the block allows. A change draws the detail again with the item those sizes give.
+   */
+  sizesForm(dyn, d) {
+    const redraw = () => this.render();
+    const num = (v) => (Number.isFinite(v) ? String(Math.round(v * 1e6) / 1e6) : '');
+    const rows = PBI.dynamicFields(dyn, d.pb.vals, d.pb.vis).map((f, i) => {
+      const id = 'bc-lib-pb-' + i;
+      let field;
+      if (f.kind === 'table') {
+        field = el('select', { id, className: 'select-cc', 'data-lib-pb-table': f.name }, [...f.rows.map((r) => el('option', { value: r, selected: r === f.value }, r)), f.value === '' ? el('option', { value: '', selected: true }, t('lib.pb.custom')) : null]);
+        field.addEventListener('change', () => { const set = PBI.tableChoice(dyn, f.name, field.value); if (set) Object.assign(d.pb.vals, set); redraw(); });
+      } else if (f.kind === 'state') {
+        field = el('select', { id, className: 'select-cc', 'data-lib-pb-state': f.name }, f.states.map((s) => el('option', { value: s, selected: s === f.value }, s)));
+        field.addEventListener('change', () => { d.pb.vis[f.name] = field.value; redraw(); });
+      } else if (f.kind === 'yesno') {
+        field = el('input', { id, type: 'checkbox', checked: f.value ? true : null, 'data-lib-pb': f.name });
+        field.addEventListener('change', () => { d.pb.vals[f.name] = field.checked ? 1 : 0; redraw(); });
+      } else if (f.kind === 'list') {
+        field = el('select', { id, className: 'select-cc', 'data-lib-pb': f.name }, f.list.map((x) => el('option', { value: String(x), selected: Math.abs(x - f.value) < 1e-9 }, num(x))));
+        field.addEventListener('change', () => { d.pb.vals[f.name] = Number(field.value); redraw(); });
+      } else {
+        field = el('input', { id, type: 'number', className: 'input-cc', value: num(f.value), min: f.min ?? null, max: f.max ?? null, step: f.step ?? 'any', 'data-lib-pb': f.name, inputmode: 'decimal' });
+        field.addEventListener('change', () => { const v = Number(field.value); if (field.value.trim() === '' || !Number.isFinite(v)) delete d.pb.vals[f.name]; else d.pb.vals[f.name] = PBI.fitDynamicValue(dyn, f.name, v); redraw(); });
+        field.addEventListener('keydown', (ev) => ev.stopPropagation());
+      }
+      const range = f.kind === 'number' && (f.min !== undefined || f.max !== undefined) ? t('lib.pb.range', { min: f.min !== undefined ? num(f.min) : '…', max: f.max !== undefined ? num(f.max) : '…' }) + (f.step ? ', ' + t('lib.pb.step', { step: num(f.step) }) : '') : '';
+      const hint = [f.note, f.worked ? t('lib.pb.worked') : '', range].filter(Boolean).join(' · ');
+      return el('div', { className: 'bc-lib-pb-row' }, el('label', { for: id }, f.name), field, hint ? el('span', { className: 'bc-sub' }, hint) : null);
+    });
+    const touched = Object.keys(d.pb.vals).length + Object.keys(d.pb.vis).length > 0;
+    return el('div', { className: 'bc-lib-variant bc-lib-pb', 'data-lib-pb-form': '' },
+      el('p', { className: 'bc-h' }, t('lib.pb.title')),
+      ...rows,
+      el('p', { className: 'bc-muted' }, t('lib.pb.note')),
+      touched ? el('p', {}, el('button', { type: 'button', className: 'bc-linkbtn', 'data-lib-pb-reset': '', onClick: () => { d.pb = { vals: {}, vis: {} }; redraw(); } }, t('lib.pb.reset'))) : null);
+  }
+
   detailView() {
     const d = this.detail, e = d.entry;
-    const back = el('p', {}, el('button', { type: 'button', className: 'bc-linkbtn', onClick: () => { this.detail = null; this.render(); } }, el('i', { className: 'bi bi-arrow-left', 'aria-hidden': 'true' }), ' ' + t('lib.back')));
+    const back = el('p', {}, el('button', { type: 'button', className: 'bc-linkbtn', onClick: () => { this.detail = null; if (this.searchStale) { this.searchStale = false; if (['librarycraft', 'feed', 'kits', 'mine'].includes(this.source)) { this.load(); return; } } this.render(); } }, el('i', { className: 'bi bi-arrow-left', 'aria-hidden': 'true' }), ' ' + t('lib.back')));
     if (d.loading) return el('div', { className: 'bc-lib-detail' }, back, el('p', { className: 'bc-muted', 'aria-live': 'polite' }, t('lib.detail.reading')));
     if (d.error) return el('div', { className: 'bc-lib-detail' }, back, el('p', { className: 'bc-input-err', role: 'alert' }, d.error));
     const it = d.item, m0 = d.meta;
@@ -764,9 +865,21 @@ export class LibraryPanel {
     const vlist = L.variantList(put0);
     const vid = vlist.length ? (vlist.some((v) => v.id === d.variant) ? d.variant : vlist.find((v) => v.default).id) : null;
     const vrow = vid ? vlist.find((v) => v.id === vid) : null;
-    const shown = vid ? L.itemAsVariant(it, vid) : it;
-    const put = vid ? L.itemAsVariant(put0, vid, { named: true }) : put0;
-    const m = vid ? { ...m0, variant: { id: vid, name: vrow.name, values: vrow.values } } : m0;
+    let shown = vid ? L.itemAsVariant(it, vid) : it;
+    let put = vid ? L.itemAsVariant(put0, vid, { named: true }) : put0;
+    let m = vid ? { ...m0, variant: { id: vid, name: vrow.name, values: vrow.values } } : m0;
+    // 0.12 PB.2: a parametric block (lib/paramblock): its sizes are set in this panel, and what is shown and placed is the item those sizes
+    // give. It is placed as a variant of the item (its values go on the element as a variant's do), so swap, copy and schedules treat it as one.
+    const dyn = !vid ? PBI.dynamicOf(put0) : null;
+    let sizesForm = null;
+    if (dyn) {
+      d.pb ||= { vals: {}, vis: {} };
+      const c = PBI.configureItem(put0, d.pb, { textWidth: pbTextWidth });
+      shown = PBI.configureItem(it, d.pb, { textWidth: pbTextWidth }).item;
+      put = c.label ? { ...c.item, name: (c.item.name + ' — ' + c.label).slice(0, 200) } : c.item;
+      if (c.id) m = { ...m0, variant: { id: c.id, name: c.label, values: c.values } };
+      sizesForm = this.sizesForm(dyn, d);
+    }
     const p = shown.params || {};
     const fmt = (v) => (v > 0 ? Math.round(v) + ' mm' : '');
     const mode = this.host.mode(), swapT = this.host.swapTarget();
@@ -781,6 +894,7 @@ export class LibraryPanel {
       // 0.10 BK.18 / BK.21 / BK.98: LOD, classification codes, a Type's build-up and a kit's version
       [t('lib.row.lod'), (it.lod ?? it.type?.lod) ? 'LOD ' + (it.lod ?? it.type.lod) : ''],
       [t('lib.row.placing'), (() => { try { const i = window.bimcraftLod?.libraryInfo?.(shown); return i ? [i.line, i.advice].filter(Boolean).join(' · ') : ''; } catch (e) { return ''; } })()],   // 0.11 BK.95 (bim-inbox-11): the same "Placing as" line the site prints (lib/lod/library.js placeLine)
+      [t('lib.row.contentnotes'), contentNotes(shown).join(' ')],   // 0.12 BK.18: named and ignored, never blocks
       [t('lib.row.classification'), (it.classification || []).map((c) => c.system + ' ' + c.code).join('; ')],
       [t('lib.row.buildup'), it.type ? t('lib.buildup', { element: it.type.element, mm: it.type.thickness, n: it.type.layers }) : ''],
       [t('lib.row.kitversion'), it.kit ? t('lib.kit.versionline', { version: it.kit.version }) : '']];
@@ -808,12 +922,16 @@ export class LibraryPanel {
       !this.host.localOnly && m0.library === 'file' && e.local ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-lib-keep': '', disabled: e.kept ? true : null, title: t('lib.mine.keep.title'),
         onClick: (ev) => this.keepMine([e], ev.currentTarget) }, el('i', { className: 'bi bi-lock', 'aria-hidden': 'true' }), ' ' + t(e.kept ? 'lib.mine.kept' : 'lib.mine.keep')) : null,
       e.mine ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-lib-unkeep': '', onClick: () => this.removeMine(e) }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' }), ' ' + t('lib.mine.remove')) : null);
+    const filing = e.mine && this.token ? this.filingForm(e) : null;   // 0.12 SU.1978
     return el('div', { className: 'bc-lib-detail' }, back,
       el('p', { className: 'bc-prop-name', 'data-lib-name': '' }, loc.name),
       loc.translated && loc.name !== it.name ? el('p', { className: 'bc-muted', 'data-lib-original': '' }, t('lib.detail.original', { name: it.name })) : null,
       variantPick,
+      sizesForm,
+      mode === 'ifc' && swapT && !withdrawn && !NOT_PLACED.includes(kind) ? this.swapCheckBlock(swapT, put) : null,   // 0.12 SU.1813
       withdrawn ? el('p', { className: 'bc-input-err', role: 'alert' }, m.version?.withdrawn_reason ? t('lib.withdrawn.reason', { reason: m.version.withdrawn_reason }) : t('lib.withdrawn.default')) : null,
       actions,
+      filing,
       bigprev,
       e.picture ? el('figure', { className: 'bc-lib-picture', 'data-lib-picture': '' }, el('img', { src: e.picture, alt: t('lib.picture.alt', { name: loc.name }), loading: 'lazy', style: 'max-width:100%;height:auto' }), el('figcaption', { className: 'bc-muted' }, t('lib.picture.caption'))) : null,
       loc.description ? el('p', { className: 'bc-lib-desc', 'data-lib-desc': '' }, loc.description) : null,

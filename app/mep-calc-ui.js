@@ -8,17 +8,19 @@
  *     app = { w() → ModelWriter (read), apply(label, op) → Promise (one undo step), problems?: window.ccProblems, save?(name, text) }
  * bimcraft.js mounts it as a right-panel tab (the mount line is in docs/0.8-sessions/mep_PART_2.md). Test: bin/test-bimcraft.mjs --eg (a stand-in DOM).
  */
-import { t } from './i18n.js';
+import { t, has } from './i18n.js';
 import { getDisplayUnits, localizeQuantities } from './model-units.js';   // GH.3-A: results in the picked unit
 const Q = (s) => localizeQuantities(s, getDisplayUnits());
 import { roomsOf } from './mep-calc.js';
 import { calcPipes, calcDucts, calcCarriers, calcLighting, applyProposals } from './mep-calc.js';
 import { parseCablesCsv, FILL_DEFAULTS } from './mep/carrier.js';
 import { heatCells, lightingReportCsv } from './mep/photometry.js';
-import { DEFAULT_CURVE } from './mep/flow.js';
+import { parseCurveText } from './mep/flow.js';   // #1992: Hunter's published curve 1, the example, or the code's table typed
 import { DEFAULT_LLF } from './mep/photometry.js';
+import { mountCircuits } from './elec-circuits-ui.js';   // 0.12 FX.480 (/suggest #1991): the Circuits tab
+import { loadedLinks, roomsFor } from './link-source.js';   // 0.12 FX.481 (/suggest #1990): rooms from the loaded linked models
 
-const KINDS = ['pipes', 'ducts', 'cables', 'lighting'];
+const KINDS = ['pipes', 'ducts', 'cables', 'lighting', 'circuits'];
 const f1 = (x) => (Number.isFinite(x) ? String(Math.round(x * 10) / 10) : '—');
 const f2 = (x) => (Number.isFinite(x) ? String(Math.round(x * 100) / 100) : '—');
 
@@ -30,15 +32,16 @@ export function mountMepCalc(pane, app) {
     n.append(...kids.flat().filter((x) => x !== null && x !== undefined && x !== false));
     return n;
   };
-  const S = { kind: 'pipes', pipes: { system: 'cw', vmax: 2.4, availKpa: 400, minKpa: 100 }, ducts: { system: 'supply', method: 'friction', rate: 0.8, vmax: 7.5, equip: 0 },
+  const S = { kind: 'pipes', pipes: { system: 'cw', vmax: 2.4, availKpa: 400, minKpa: 100, curve: 'hunter-1940-valves', table: '', unit: 'gpm' }, ducts: { system: 'supply', method: 'friction', rate: 0.8, vmax: 7.5, equip: 0 },
     cables: { csv: 'tag,circuit,type,size,od,n,from,to\n', pct: FILL_DEFAULTS.tray, one: FILL_DEFAULTS.conduit.one, two: FILL_DEFAULTS.conduit.two, many: FILL_DEFAULTS.conduit.many },
-    lighting: { avg: 0, min: 0, uni: 0, lpd: 0, spacing: 500, height: 800, llf: DEFAULT_LLF.value, site: '' }, last: null, said: '' };
-  let src = null;
+    lighting: { avg: 0, min: 0, uni: 0, lpd: 0, spacing: 500, height: 800, llf: DEFAULT_LLF.value, site: '', from: 'auto', used: null }, last: null, said: '' };
+  let src = null, circuitsUi = null;
   const post = (list) => { try { src ||= app.problems?.source?.({ id: 'bimcraft.mep.calc', kind: 'engine', label: t('mepc.title') }); src?.set(list); } catch { /* the shell's Problems are not loaded */ } };
 
   function draw() {
     pane.replaceChildren();
     const tabs = el('div', { role: 'tablist', style: 'display:flex;gap:0.25rem;margin-bottom:0.5rem' }, ...KINDS.map((k) => el('button', { type: 'button', role: 'tab', 'data-mepc-tab': k, 'aria-selected': S.kind === k, class: 'btn-line btn-sm-cc', on: { click: () => { S.kind = k; S.last = null; S.said = ''; draw(); } } }, t('mepc.tab.' + k))));
+    if (S.kind === 'circuits') { circuitsUi ||= mountCircuits(app, () => { try { draw(); } catch (e) { /* the pane went */ } }); pane.append(el('div', { class: 'mepc', style: 'padding:0.5rem;font-size:0.8rem' }, tabs, circuitsUi.node())); return; }   // FX.480
     pane.append(el('div', { class: 'mepc', style: 'padding:0.5rem;font-size:0.8rem' }, el('p', {}, t('mepc.intro')), tabs, form(), el('p', { 'data-mepc-say': true, style: 'white-space:pre-wrap' }, S.said), result()));
   }
   const field = (label, key, group, type = 'number') => {
@@ -49,9 +52,15 @@ export function mountMepCalc(pane, app) {
   const button = (label, fn, attr) => el('button', { type: 'button', class: 'btn-line btn-sm-cc', ...attr, on: { click: async () => { try { await fn(); } catch (e) { S.said = String(e.key ? t(e.key) : e.message); } draw(); } } }, label);
 
   function form() {
-    const run = (fn) => () => { const r = fn(); if (!r.ok) { S.last = null; S.said = t('mepc.err.' + String(r.key || 'failed').replace('calc.', '')); post([]); return; } S.last = r; S.said = ''; post(r.problems || []); };
+    // FX.481: the lighting check says where its rooms came from, and what to do when there is none anywhere
+    const runLight = (fn) => () => { run(fn)(); const u = S.lighting.used; if (!S.last) { if (u && !u.rooms.length && S.said === t('mepc.err.noroom')) S.said = t(loadedLinks().length ? 'rooms.none.links' : 'rooms.none'); } else if (u?.from === 'links') S.said = t('rooms.used.links', { names: u.links.join(', ') }); };
+    const run = (fn) => () => { const r = fn(); if (!r.ok) { S.last = null; S.said = t('mepc.err.' + String(r.key || 'failed').replace('calc.', ''), { line: r.line ?? '' }); post([]); return; } S.last = r; S.said = ''; post(r.problems || []); };
     if (S.kind === 'pipes') return el('div', {}, field(t('mepc.system'), 'system', 'pipes', 'text'), field(t('mepc.vmax.water'), 'vmax', 'pipes'), field(t('mepc.availkpa'), 'availKpa', 'pipes'), field(t('mepc.minkpa'), 'minKpa', 'pipes'),
-      el('p', { style: 'opacity:0.8' }, DEFAULT_CURVE.label), button(t('mepc.check'), run(() => calcPipes(app.w(), { system: S.pipes.system, opts: { vmax: S.pipes.vmax, availKpa: S.pipes.availKpa, minKpa: S.pipes.minKpa } })), { 'data-mepc-check': 'pipes' }));
+      curvePick(), button(t('mepc.check'), run(() => {
+        let curve = S.pipes.curve;
+        if (curve === 'typed') { curve = parseCurveText(S.pipes.table, S.pipes.unit, t('mepc.curve.typed')); if (curve.error) return { ok: false, key: curve.error, line: curve.line }; }
+        return calcPipes(app.w(), { system: S.pipes.system, curve, opts: { vmax: S.pipes.vmax, availKpa: S.pipes.availKpa, minKpa: S.pipes.minKpa } });
+      }), { 'data-mepc-check': 'pipes' }));
     if (S.kind === 'ducts') return el('div', {}, field(t('mepc.system'), 'system', 'ducts', 'text'), field(t('mepc.rate'), 'rate', 'ducts'), field(t('mepc.vmax.air'), 'vmax', 'ducts'), field(t('mepc.equip'), 'equip', 'ducts'),
       button(t('mepc.check'), run(() => calcDucts(app.w(), { system: S.ducts.system, opts: { method: S.ducts.method, rate: S.ducts.rate, vmax: S.ducts.vmax, equipDp: S.ducts.equip } })), { 'data-mepc-check': 'ducts' }));
     if (S.kind === 'cables') {
@@ -61,16 +70,41 @@ export function mountMepCalc(pane, app) {
         button(t('mepc.check'), run(() => { const p = parseCablesCsv(S.cables.csv); if (!p.cables.length) return { ok: false, key: 'calc.nocables' }; return calcCarriers(app.w(), { cables: p.cables, limits: { one: S.cables.one, two: S.cables.two, many: S.cables.many }, trayPct: S.cables.pct }); }), { 'data-mepc-check': 'cables' }));
     }
     return el('div', {}, field(t('mepc.light.avg'), 'avg', 'lighting'), field(t('mepc.light.min'), 'min', 'lighting'), field(t('mepc.light.uni'), 'uni', 'lighting'), field(t('mepc.light.lpd'), 'lpd', 'lighting'), field(t('mepc.light.spacing'), 'spacing', 'lighting'), field(t('mepc.light.height'), 'height', 'lighting'), field(t('mepc.light.llf'), 'llf', 'lighting'),
+      (() => {   // FX.481: where the rooms come from: this model, or the rooms and spaces of the loaded linked models
+        const links = loadedLinks();
+        const sel = el('select', { class: 'form-select form-select-sm', 'data-mepc-field': 'lighting.from' }, ...[['auto', t('rooms.from.auto')], ['model', t('rooms.from.model')], ...(links.length ? [['links', t('rooms.from.links')]] : []), ...links.map((l) => [l.id, t('rooms.from.link', { name: l.name })])].map(([v, text]) => el('option', { value: v, selected: v === S.lighting.from }, text)));
+        sel.addEventListener('change', () => { S.lighting.from = sel.value; });
+        return el('label', { style: 'display:grid;gap:0.1rem;margin:0.25rem 0' }, el('span', {}, t('rooms.from')), sel);
+      })(),
       (() => { const ta = el('textarea', { rows: 3, class: 'form-control form-control-sm', 'data-mepc-field': 'lighting.site', placeholder: '0, 0\n20000, 0\n20000, 10000\n0, 10000' }, S.lighting.site); ta.addEventListener('change', () => { S.lighting.site = ta.value; }); return el('label', {}, el('span', {}, t('mepc.light.site')), ta); })(),
-      el('p', { style: 'opacity:0.8' }, DEFAULT_LLF.label), button(t('mepc.check'), run(() => calcLighting(app.w(), { rooms: siteRooms(), targets: { avgLux: S.lighting.avg, minLux: S.lighting.min, uniformity: S.lighting.uni, lpd: S.lighting.lpd }, spacing: S.lighting.spacing, height: S.lighting.height, llf: S.lighting.llf })), { 'data-mepc-check': 'lighting' }));
+      el('p', { style: 'opacity:0.8' }, DEFAULT_LLF.label), button(t('mepc.check'), runLight(() => calcLighting(app.w(), { rooms: siteRooms(), targets: { avgLux: S.lighting.avg, minLux: S.lighting.min, uniformity: S.lighting.uni, lpd: S.lighting.lpd }, spacing: S.lighting.spacing, height: S.lighting.height, llf: S.lighting.llf })), { 'data-mepc-check': 'lighting' }));
+  }
+
+  /** #1992: which demand curve (fixture units → flow): Hunter's own curve 1 (NBS BMS65, public domain), the example, or the table of the
+   *  code in force typed or pasted (one "units, flow" pair a line). Code books' tables are not built in: their licences do not let us. */
+  function curvePick() {
+    const sel = el('select', { class: 'form-select form-select-sm', 'data-mepc-field': 'pipes.curve' }, ...['hunter-1940-valves', 'example', 'typed'].map((k) => el('option', { value: k, selected: S.pipes.curve === k }, t('mepc.curve.' + k))));
+    sel.addEventListener('change', () => { S.pipes.curve = sel.value; draw(); });
+    const kids = [el('label', { style: 'display:grid;gap:0.1rem;margin:0.25rem 0' }, el('span', {}, t('mepc.curve')), sel)];
+    if (S.pipes.curve === 'typed') {
+      const ta = el('textarea', { rows: 6, class: 'form-control form-control-sm', 'data-mepc-field': 'pipes.table', placeholder: '1, 3\n10, 14\n100, 44' }, S.pipes.table);
+      ta.addEventListener('change', () => { S.pipes.table = ta.value; });
+      const u = el('select', { class: 'form-select form-select-sm', 'data-mepc-field': 'pipes.unit' }, el('option', { value: 'gpm', selected: S.pipes.unit === 'gpm' }, t('mepc.curve.gpm')), el('option', { value: 'lps', selected: S.pipes.unit === 'lps' }, t('mepc.curve.lps')));
+      u.addEventListener('change', () => { S.pipes.unit = u.value; });
+      kids.push(el('label', {}, el('span', {}, t('mepc.curve.table')), ta), el('label', {}, el('span', {}, t('mepc.curve.unit')), u));
+    }
+    kids.push(el('p', { style: 'opacity:0.8', 'data-mepc-curve-note': true }, t('mepc.curve.note.' + S.pipes.curve)));
+    return el('div', {}, ...kids);
   }
 
   /** The model's rooms plus the site area typed as corners (x, y in mm per line), if any: an outdoor area is lit by every luminaire. */
   const siteRooms = () => {
     const poly = String(S.lighting.site || '').split(/\n|;/).map((l) => l.trim().split(/[\s,]+/).map(Number)).filter((p) => p.length >= 2 && p.every(Number.isFinite)).map((p) => [p[0], p[1]]);
-    const model = app.rooms ? app.rooms() : null;   // a host that hands its own rooms (tests); else the calculation reads them from the model
-    if (poly.length < 3) return model || undefined;
-    return [...(model || (app.w ? roomsOf(app.w()) : [])), { storey: null, name: t('mepc.light.site.name'), poly, z: 0 }];
+    // a host that hands its own rooms (tests); else this model's rooms or, as chosen, the rooms of the loaded linked models (FX.481, link-source.js)
+    const from = app.rooms ? { rooms: app.rooms() || [], from: 'model', links: [] } : (app.w ? roomsFor(app.w(), S.lighting.from) : { rooms: [], from: 'model', links: [] });
+    S.lighting.used = poly.length < 3 ? from : null;
+    if (poly.length < 3) return from.rooms;
+    return [...from.rooms, { storey: null, name: t('mepc.light.site.name'), poly, z: 0 }];
   };
 
   function result() {
@@ -86,20 +120,23 @@ export function mountMepCalc(pane, app) {
     const extra = S.kind === 'ducts' ? el('p', {}, t('mepc.fan', { pa: f1(r.res.fanPa) })) : null;
     const probs = el('ul', { 'data-mepc-problems': true, style: 'padding-left:1rem' }, ...(r.problems || []).map((p) => el('li', {}, (p.severity === 'error' ? '⛔ ' : p.severity === 'warning' ? '⚠ ' : 'ℹ ') + Q(p.text))));
     const acts = [];
-    if (r.proposals?.length) acts.push(button(t('mepc.apply', { n: r.proposals.length }), async () => { await app.apply('MEP sizes', applyProposals(r.proposals)); S.last = null; S.said = t('mepc.applied', { n: r.proposals.length }); }, { 'data-mepc-apply': true }));
+    if (r.proposals?.length) acts.push(button(t('mepc.apply', { n: r.proposals.length }), async () => { await app.apply(t('mepc.apply.label'), applyProposals(r.proposals)); S.last = null; S.said = t('mepc.applied', { n: r.proposals.length }); }, { 'data-mepc-apply': true }));
     if (S.kind === 'cables' && r.csv && app.save) acts.push(button(t('mepc.save.csv'), async () => { await app.save('cable-schedule.csv', r.csv); }, { 'data-mepc-csv': true }));
     // the lighting result as colour (0.8 EG.4): one map per area, blue at no light to red at the area's brightest point, each cell titled with its lux
     const maps = S.kind === 'lighting' ? r.areas.map((a) => {
       const h = heatCells(a.res);
       if (!h) return null;
       if (h.cells.length > 4000) return el('p', { 'data-mepc-map': a.name, style: 'opacity:0.8' }, t('mepc.light.map.fine', { name: a.name, n: h.cells.length }));
-      return el('figure', { 'data-mepc-map': a.name, style: 'margin:0.5rem 0' },
+      return el('figure', { 'data-mepc-map': a.name, style: 'margin:0.5rem 0' }, // i18n-ignore: CSS
         el('div', { style: 'position:relative;width:100%;background:#222;aspect-ratio:' + h.aspect.toFixed(3) },
           ...h.cells.map((c) => el('div', { title: f1(c.lux) + ' lx', style: 'position:absolute;left:' + c.left.toFixed(2) + '%;top:' + c.top.toFixed(2) + '%;width:' + c.w.toFixed(2) + '%;height:' + c.h.toFixed(2) + '%;background:' + c.color }))),
         el('figcaption', { style: 'font-size:0.75rem' }, t('mepc.light.map', { name: a.name, max: f1(h.max) })));
     }) : [];
     if (S.kind === 'lighting' && app.save) acts.push(button(t('mepc.save.lightcsv'), async () => { await app.save('lighting-report.csv', lightingReportCsv(r.areas)); }, { 'data-mepc-csv': true }));
-    return el('div', {}, table, extra, ...maps, probs, ...acts);
+    // #1992: the calculation's notes in words (which source it started from, terminals with no airflow, the curve used, …)
+    const notes = (r.notes || []).length ? el('ul', { 'data-mepc-notes': true, style: 'padding-left:1rem;opacity:0.85' }, ...r.notes.map((n) => { const k = 'mepc.note.' + String(n.key).replace(/^calc\./, ''); return el('li', {}, t(has(k) ? k : n.key, n.vars || {})); })) : null;
+    const curveUsed = S.kind === 'pipes' && r.res?.curve ? el('p', { 'data-mepc-curve-used': true, style: 'opacity:0.8' }, t('mepc.curve.used', { label: r.res.curve.key ? t('mepc.curve.' + r.res.curve.key) : r.res.curve.label })) : null;
+    return el('div', {}, table, extra, curveUsed, ...maps, notes, probs, ...acts);
   }
   draw();
   if (typeof window !== 'undefined') window.addEventListener('bimcraft-units', () => { try { draw(); } catch (e) { /* GH.3-A: the tab has nothing to show yet */ } });   // results follow the display unit

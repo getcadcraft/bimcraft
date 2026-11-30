@@ -276,6 +276,16 @@ export const MESSAGES = {
   'libitem.v.barrier_height_req': 'is required (mm)',
   'libitem.v.barrier_predefined': 'must be {value} for a {sub} barrier type (IfcRailingTypeEnum, IFC4X3)',
   'libitem.v.kit_kind': 'only an item of kind kit has one',
+  'libitem.v.dyn_kind': 'only an item with a plan drawing (equipment, furniture, fixture, door, window, symbol, detail) can be a parametric block',
+  'libitem.v.dyn_format': 'must be "cadcraft-parametric-block", version 1',
+  'libitem.v.dyn_list': 'must be a list of at most {n}',
+  'libitem.v.dyn_params': 'needs at least one parameter',
+  'libitem.v.dyn_size': 'is longer than {n} bytes',
+  'libitem.v.dyn_key': 'names plan object {i}, and the plan has {n}',
+  'libitem.v.dyn_wf': 'must be a width factor from 0.01 to 100',
+  'libitem.v.dyn_text': 'must be text of at most 4000 characters (new lines allowed)',
+  'libitem.v.dyn_ls': 'must be a line spacing from 0.25 to 4',
+  'libitem.v.dyn_more': 'must list other text objects of the plan, each once',
   'libitem.v.kit_required': 'is required for a project template or Quick Kit',
   'libitem.v.kit_body': 'must be null for a kit',
   'libitem.v.kit_plan': 'must have no entities for a kit',
@@ -331,6 +341,10 @@ export const MESSAGES = {
   'libitem.v.variant_cell_missing': 'has no value for the column "{key}"',
   'libitem.v.variant_default': 'is not the id of a variant',
   'libitem.v.variants_material': 'a material has no variants',
+  'libitem.v.data_kind': 'only an item of kind data has one',
+  'libitem.v.data_required': 'is required for a data item',
+  'libitem.v.data_bad': '{what}',
+  'libitem.v.data_extra': 'a data item has no geometry, IFC class, LOD, classification, ports or variants',
   'libitem.v.regulation_kind': 'only an item of kind regulation has one',
   'libitem.v.regulation_pack': 'is not a building regulation pack (format cadcraft-regulation-pack, version 1, an id and a list of at most 200 rules)',
   'libitem.v.regulation_big': 'is larger than 256 KB',
@@ -457,6 +471,24 @@ export const MESSAGES = {
   'libitem.w.needs_whole_usda_zones_1': 'needs whole USDA zones 1 to 13, min not above max',
   'libitem.w.must_be_a_number_from': 'must be a number from 0 (seed or turf) to 50',
   'libitem.w.must_be_empty_or_one': 'must be empty or one of {list}',
+  'libitem.d.must_be_an_object': 'must be an object',
+  'libitem.d.not_part_of_block': '{name}: is not part of the data block',
+  'libitem.d.format_rule': 'format: must be 3-60 characters: a lower-case letter, then lower-case letters, digits or dashes',
+  'libitem.d.version_rule': 'version: must be a whole number from 1 up',
+  'libitem.d.addon_rule': 'addon: must be empty or an add-on id',
+  'libitem.d.source_must_be_object': 'source: must be an object',
+  'libitem.d.field_must_be_text': '{name}: must be text',
+  'libitem.d.field_too_long': '{name}: longer than {max} characters',
+  'libitem.d.text_or_value_both': 'carries exactly one of text or value, not both',
+  'libitem.d.text_or_value_neither': 'carries exactly one of text or value, and has neither',
+  'libitem.d.value_must_be_json': 'value: must be a JSON object or array',
+  'libitem.d.nested_too_deep': 'nested more than 12 deep',
+  'libitem.d.number_not_finite': 'a number is not finite',
+  'libitem.d.whole_number_too_big': 'a whole number beyond 2^53 cannot be kept exactly: write it as text',
+  'libitem.d.not_json': 'holds something that is not JSON',
+  'libitem.d.value_problem': 'value: {reason}',
+  'libitem.d.larger_than_2mb': 'larger than 2 MB',
+  'libitem.d.your_data': 'Your data',
 };
 /* i18n-ignore-end */
 
@@ -491,6 +523,8 @@ for (const k of [
   'regulations/building',
   // 0.8 IND.7: process components (kind component: a record with its sources, cited properties, failure rates and review state)
   'components/process',
+  // 0.12 CL.5: electronic components (kind component: figures read in the maker's data sheet, with its link and date)
+  'components/electronic',
   // 0.8 LD.1: plants (kind plant: one species with its sizes, growth, light, water, soil, zone and source)
   'plants/species',
   // 0.8 SU.889: per-trade document templates (kind template: Markdown with fields, filled from the open IFC)
@@ -502,7 +536,7 @@ for (const k of [
 ]) {
   Object.defineProperty(CATEGORIES, k, { enumerable: true, get: () => msg('libitem.cat.' + k.replace('/', '.')) });
 }
-export const KINDS = ['equipment', 'furniture', 'fixture', 'door', 'window', 'symbol', 'detail', 'material', 'regulation', 'component', 'plant', 'template', 'type', 'kit'];
+export const KINDS = ['equipment', 'furniture', 'fixture', 'door', 'window', 'symbol', 'detail', 'material', 'regulation', 'component', 'plant', 'template', 'type', 'kit', 'data'];
 /**
  * BK.21: the three kinds of Library item people see, a class over the item kinds: Symbols (drawing conventions, 2D), Types (what an element is made
  * of: layers, LOD), Assets (physical objects, plan view plus 3D). A kind in no class (material, regulation, template, kit) is data. The PHP twin is
@@ -582,7 +616,53 @@ const ENTITY_KEYS = {
   ellipse: ['cx', 'cy', 'mx', 'my', 'ratio', 't0', 't1'], text: ['x', 'y', 'h', 'rot', 'value'], point: ['x', 'y'], hatch: ['loops', 'solid'],
 };
 const TOP_KEYS = ['format', 'format_version', 'uuid', 'version', 'name', 'kind', 'category', 'description', 'maker', 'model', 'ifc', 'lod', 'classification',
-  'plan', 'body', 'clearances', 'params', 'material', 'regulation', 'component', 'plant', 'template', 'type', 'kit', 'source_attrs', 'license', 'provenance', 'i18n', 'ports', 'variants'];
+  'plan', 'body', 'clearances', 'params', 'material', 'regulation', 'component', 'plant', 'template', 'type', 'kit', 'source_attrs', 'license', 'provenance', 'i18n', 'ports', 'variants', 'dynamic', 'data'];
+
+/**
+ * 0.12 EC.23: the `data` block of a "Your data" item. Mirrors LibraryOwnData::problems (strict): format, version, addon, source{title, edition, note},
+ * exactly one of text / value; value is an object or array of plain JSON at most 12 deep; the block at most 2 MB. Returns a list of problems.
+ */
+export function checkDataBlock(b) {
+  const out = [];
+  const plain = (v) => v && typeof v === 'object' && !Array.isArray(v);
+  if (!plain(b)) return [msg('libitem.d.must_be_an_object')];
+  const ID = /^[a-z][a-z0-9-]{2,59}$/;
+  for (const k of Object.keys(b)) if (!['format', 'version', 'addon', 'source', 'text', 'value'].includes(k)) out.push(msg('libitem.d.not_part_of_block', { name: k }));
+  if (typeof b.format !== 'string' || !ID.test(b.format)) out.push(msg('libitem.d.format_rule'));
+  if (!Number.isInteger(b.version) || b.version < 1 || b.version > 2147483647) out.push(msg('libitem.d.version_rule'));
+  if ('addon' in b && (typeof b.addon !== 'string' || (b.addon !== '' && !ID.test(b.addon)))) out.push(msg('libitem.d.addon_rule'));
+  if ('source' in b) {
+    if (!plain(b.source)) out.push(msg('libitem.d.source_must_be_object'));
+    else {
+      const max = { title: 300, edition: 200, note: 400 };
+      for (const [k, v] of Object.entries(b.source)) {
+        if (!(k in max)) out.push(msg('libitem.d.not_part_of_block', { name: 'source.' + k }));
+        else if (typeof v !== 'string') out.push(msg('libitem.d.field_must_be_text', { name: 'source.' + k }));
+        else if ([...v].length > max[k]) out.push(msg('libitem.d.field_too_long', { name: 'source.' + k, max: max[k] }));
+      }
+    }
+  }
+  const hasText = 'text' in b, hasValue = 'value' in b;
+  if (hasText === hasValue) out.push(msg(hasText ? 'libitem.d.text_or_value_both' : 'libitem.d.text_or_value_neither'));
+  else if (hasText) { if (typeof b.text !== 'string') out.push(msg('libitem.d.field_must_be_text', { name: 'text' })); }
+  else if (!b.value || typeof b.value !== 'object') out.push(msg('libitem.d.value_must_be_json'));
+  else {
+    const walk = (v, d) => {
+      if (Array.isArray(v) || plain(v)) {
+        if (d + 1 > 12) return msg('libitem.d.nested_too_deep');
+        for (const x of Array.isArray(v) ? v : Object.values(v)) { const w = walk(x, d + 1); if (w) return w; }
+        return null;
+      }
+      if (v === null || typeof v === 'boolean' || typeof v === 'string') return null;
+      if (typeof v === 'number') return !Number.isFinite(v) ? msg('libitem.d.number_not_finite') : (Number.isInteger(v) && !Number.isSafeInteger(v) && Math.abs(v) > 9007199254740992 ? msg('libitem.d.whole_number_too_big') : null);
+      return msg('libitem.d.not_json');
+    };
+    const w = walk(b.value, 0);
+    if (w) out.push(msg('libitem.d.value_problem', { reason: w }));
+  }
+  if (!out.length && new TextEncoder().encode(JSON.stringify(b)).length > 2097152) out.push(msg('libitem.d.larger_than_2mb'));
+  return out;
+}
 
 /**
  * 0.8 IND.7: the shape of a component record (format cadcraft-component, version 1). Mirrors LibraryItemFormat::component: every
@@ -792,6 +872,59 @@ function checkTypeBlock(t, item, { err, num, keys, obj_ }) {
   }
 }
 
+/**
+ * 0.12 PB.1: item.dynamic, a parametric block (lib/paramblock/paramblock.js; LibraryItemFormat::dynamic is the twin). The plan is the block at its
+ * default values; `dynamic` says how it follows its parameters. Object keys are places in plan.entities. Only the shape is checked here: the app
+ * that places it checks every formula (paramblock.js cleanDyn) and drops what is not sound.
+ */
+export const DYNAMIC_FORMAT = 'cadcraft-parametric-block';
+export const DYNAMIC_LIMITS = Object.freeze({ params: 200, vis: 20, acts: 400, grips: 40, tables: 12, text: 2000, bytes: 262144 });
+/** dynamic.text[i].ha / .va: how a text object of the plan is aligned at its own point (the plan's copy is the same words left and on the baseline). */
+export const DYNAMIC_TEXT_HA = ['left', 'center', 'right'], DYNAMIC_TEXT_VA = ['baseline', 'bottom', 'middle', 'top'];
+export const DYNAMIC_KINDS = ['equipment', 'furniture', 'fixture', 'door', 'window', 'symbol', 'detail'];
+function checkDynamic(d, item, { err, keys }) {
+  keys('dynamic', d, ['format', 'version', 'params', 'vis', 'acts', 'grips', 'tables', 'text']);
+  if (d.format !== DYNAMIC_FORMAT || d.version !== 1) err('dynamic.format', msg('libitem.v.dyn_format'));
+  for (const f of ['params', 'vis', 'acts', 'grips', 'tables', 'text']) {
+    if (!(f in d)) continue;
+    if (!Array.isArray(d[f]) || d[f].length > DYNAMIC_LIMITS[f] || d[f].some((x) => !x || typeof x !== 'object' || Array.isArray(x))) err('dynamic.' + f, msg('libitem.v.dyn_list', { n: DYNAMIC_LIMITS[f] }));
+  }
+  if (!Array.isArray(d.params) || !d.params.length) err('dynamic.params', msg('libitem.v.dyn_params'));
+  let size = 0;
+  try { size = JSON.stringify(d).length; } catch (e) { size = Infinity; }
+  if (size > DYNAMIC_LIMITS.bytes) err('dynamic', msg('libitem.v.dyn_size', { n: DYNAMIC_LIMITS.bytes }));
+  const n = Array.isArray(item.plan?.entities) ? item.plan.entities.length : 0;
+  const bad = (k) => !Number.isInteger(k) || k < 0 || k >= n;
+  const lists = [];
+  const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);   // review P7: a list entry may be anything; never `in` on a string
+  if (Array.isArray(d.acts)) for (const a of d.acts) { if (!isObj(a)) continue; if (Array.isArray(a.keys)) lists.push(a.keys); if (Object.prototype.hasOwnProperty.call(a, 'key')) lists.push([a.key]); }
+  if (Array.isArray(d.vis)) for (const v of d.vis) if (isObj(v) && Array.isArray(v.objects)) lists.push(v.objects);
+  for (const l of lists) { const k = l.find(bad); if (k !== undefined) { err('dynamic', msg('libitem.v.dyn_key', { i: String(k), n })); break; } }
+  // review P4: dynamic.text = [{ key, x, y, ha?, va?, wf? }], the true place, alignment and width factor of a text object of the plan
+  if (Array.isArray(d.text)) {
+    const seen = new Set();
+    for (let i = 0; i < d.text.length; i++) {
+      const x = d.text[i], p = 'dynamic.text[' + i + ']';
+      if (!isObj(x)) continue;
+      keys(p, x, ['key', 'x', 'y', 'ha', 'va', 'wf', 'ww', 'ls', 'text', 'more']);
+      if (bad(x.key) || seen.has(x.key) || item.plan.entities[x.key]?.type !== 'text') { err(p + '.key', msg('libitem.v.dyn_key', { i: String(x.key), n })); continue; }
+      seen.add(x.key);
+      // multi-line text: the whole text, its wrap width and line spacing, and the plan's other line copies (`more`), which an app that reads this leaves out
+      if ('text' in x && !(typeof x.text === 'string' && x.text.length <= 4000 && !/[\u0000-\u0009\u000b-\u001f\u007f]/.test(x.text))) err(p + '.text', msg('libitem.v.dyn_text'));
+      if ('ww' in x && !(typeof x.ww === 'number' && x.ww > 0 && x.ww <= LIMITS.coord)) err(p + '.ww', msg('libitem.v.bad_coord'));
+      if ('ls' in x && !(typeof x.ls === 'number' && x.ls >= 0.25 && x.ls <= 4)) err(p + '.ls', msg('libitem.v.dyn_ls'));
+      if ('more' in x) {
+        if (!Array.isArray(x.more) || x.more.length > 500) err(p + '.more', msg('libitem.v.dyn_more'));
+        else for (const k of x.more) { if (bad(k) || seen.has(k) || item.plan.entities[k]?.type !== 'text') { err(p + '.more', msg('libitem.v.dyn_more')); break; } seen.add(k); }
+      }
+      for (const f of ['x', 'y']) if (typeof x[f] !== 'number' || !Number.isFinite(x[f]) || Math.abs(x[f]) > LIMITS.coord) err(p + '.' + f, msg('libitem.v.bad_coord'));
+      if ('ha' in x && !DYNAMIC_TEXT_HA.includes(x.ha)) err(p + '.ha', msg('libitem.v.one_of', { list: DYNAMIC_TEXT_HA.join(', ') }));
+      if ('va' in x && !DYNAMIC_TEXT_VA.includes(x.va)) err(p + '.va', msg('libitem.v.one_of', { list: DYNAMIC_TEXT_VA.join(', ') }));
+      if ('wf' in x && !(typeof x.wf === 'number' && x.wf >= 0.01 && x.wf <= 100)) err(p + '.wf', msg('libitem.v.dyn_wf'));
+    }
+  }
+}
+
 /** BK.98: item.kit (see LibraryItemFormat::kit, its twin). The version, adopted and changelog go through packver.js, the one rule for packs and documents. */
 function checkKit(k, { err, keys, obj_, str }) {
   keys('kit', k, ['type', 'app', 'apps', 'summary', 'file', 'members', 'version', 'adopted', 'changelog']);
@@ -923,7 +1056,7 @@ export function validateItem(obj, { partial = false, content = false } = {}) {
       plan.entities.slice(0, LIMITS.entities).forEach((e, i) => {
         const p = 'plan.entities[' + i + ']';
         if (!obj_(p, e)) return;
-        const want = ENTITY_KEYS[e.type];
+        const want = typeof e.type === 'string' && Object.prototype.hasOwnProperty.call(ENTITY_KEYS, e.type) ? ENTITY_KEYS[e.type] : null;   // review P7: never __proto__ or constructor
         if (!want) return err(p + '.type', msg('libitem.v.entity_type'));
         keys(p, e, ['type', 'layer', 'color', ...want]);
         if (!('layer' in e)) err(p + '.layer', msg('libitem.v.required')); else str(p + '.layer', e.layer);
@@ -1074,6 +1207,17 @@ export function validateItem(obj, { partial = false, content = false } = {}) {
     else if (new TextEncoder().encode(JSON.stringify(g)).length > 262144) err('regulation', msg('libitem.v.regulation_big'));
   } else if (isReg) err('regulation', msg('libitem.v.required'));
   // 0.8 IND.7: a component item carries a component record (checkComponent; LibraryItemFormat::component is the server's twin)
+  // 0.12 EC.23: a data item ("Your data", private only: the server refuses it for public and team items). PHP twin: LibraryOwnData::problems.
+  const isData = obj.kind === 'data';
+  if ('data' in obj) {
+    if (!isData) err('data', msg('libitem.v.data_kind'));
+    else for (const m of checkDataBlock(obj.data)) err('data', msg('libitem.v.data_bad', { what: m }));
+  } else if (isData) err('data', msg('libitem.v.data_required'));
+  if (isData) {
+    if ('body' in obj && obj.body !== null) err('body', msg('libitem.v.data_extra'));
+    if (obj.plan && Array.isArray(obj.plan.entities) && obj.plan.entities.length) err('plan', msg('libitem.v.data_extra'));
+    if ('ifc' in obj || 'ports' in obj || 'variants' in obj || 'lod' in obj || 'classification' in obj) err('item', msg('libitem.v.data_extra'));
+  }
   const isComp = obj.kind === 'component';
   if ('component' in obj) {
     if (!isComp) err('component', msg('libitem.v.component_kind'));
@@ -1131,6 +1275,11 @@ export function validateItem(obj, { partial = false, content = false } = {}) {
     if ('body' in obj && obj.body !== null) err('body', msg('libitem.v.type_body'));
     if (obj.plan && Array.isArray(obj.plan.entities) && obj.plan.entities.length) err('plan', msg('libitem.v.type_plan'));
     if ('ports' in obj || 'variants' in obj) err('item', msg('libitem.v.type_extra'));
+  }
+  // 0.12 PB.1: a parametric block (the plan is its default shape; `dynamic` says how it follows its parameters)
+  if ('dynamic' in obj) {
+    if (!DYNAMIC_KINDS.includes(obj.kind)) err('dynamic', msg('libitem.v.dyn_kind'));
+    else if (obj_('dynamic', obj.dynamic)) checkDynamic(obj.dynamic, obj, { err, keys });
   }
   // BK.98: a kit item (a project template or a Quick Kit shared through the Library), versioned like every pack (packver.js)
   const isKit = obj.kind === 'kit';
@@ -2467,6 +2616,7 @@ const isEighths = (mm) => mm > 0 && Math.abs(mm / 25.4 * 8 - Math.round(mm / 25.
  * small (6–11 px); clearance boxes are left out (the website's item page draws them).
  */
 export function previewSvg(item) {
+  if (item && item.kind === 'data') return dataCardSvg(item);   // 0.12 EC.23: a record has no drawing: a plain card naming the format and the source
   const TW = 480, TH = 360, M = 46, INK = '#17202B';
   const plan = item.plan || { entities: [] };
   const ents = (plan.entities || []).filter((e) => e && e.type !== 'text');
@@ -2586,6 +2736,19 @@ export function localizedItem(item, locale) {
   const l = localized(item, locale);
   if (!l.translated) return item;
   return { ...item, name: l.name, description: l.description };
+}
+
+/** 0.12 EC.23: the card a "Your data" item shows instead of a drawing: its format and the title of the person's own source document. Text only. */
+function dataCardSvg(item) {
+  const d = item.data && typeof item.data === 'object' ? item.data : {};
+  const src = d.source && typeof d.source === 'object' ? d.source : {};
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const cut = (t, n) => { const a = [...String(t || '')]; return a.length > n ? a.slice(0, n - 1).join('') + '\u2026' : a.join(''); };
+  const lines = [[msg('libitem.d.your_data'), 22, 700], [cut(d.format, 40), 18, 600], [cut(src.title, 44), 15, 400], [cut(src.edition, 44), 13, 400]].filter((l) => l[0] !== '');
+  let y = 120;
+  const text = lines.map(([t, sz, w]) => { const r = '<text x="46" y="' + y + '" font-size="' + sz + '" font-weight="' + w + '">' + esc(t) + '</text>'; y += sz + 16; return r; }).join('');
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 360" width="480" height="360" font-family="sans-serif" fill="#17202B">'
+    + '<rect x="30" y="30" width="420" height="300" fill="none" stroke="#17202B" stroke-width="2"/>' + text + '</svg>';
 }
 
 export function cleanItem(item) {

@@ -12,6 +12,10 @@ import { pickStorey, boxFromItem } from './clipboard.js';
 import { getDisplayUnits, unitMark, lenMark, parseTyped, fmtLen, parseLen } from './model-units.js';
 import { KEY_SPAN } from './ifc-model.js';
 import { csvCell } from './util.js';   // shared helpers (0.11 PERF.74)
+import { describeItem, describePlaced, compareSides } from './swap-check.js';   // 0.12 SU.1813: what differs before a swap
+import { readPorts } from './mep/ports.js';
+import { contentNotes } from './content-check.js';   // 0.12 BK.18: the LOD content check on a Library item before it is placed
+import { ModelWriter } from './model-write.js';
 
 export function mountLibraryPlace(ctx) {
   const { ST, ui, status, frame, guard, fillStoreys, fillClasses, clearProps, checkUpdates, renderIfcEquipment, syncEdit, commitPaste, rememberItem } = ctx;
@@ -40,6 +44,7 @@ export function mountLibraryPlace(ctx) {
     // when the panel has moved into the pop-out panels window (another document)
     ctx.rPanel.querySelectorAll('[data-rtab]').forEach((t) => { const on = t.dataset.rtab === name; t.setAttribute('aria-selected', on ? 'true' : 'false'); t.tabIndex = on ? 0 : -1; });
     ctx.rPanel.querySelectorAll('[data-rpane]').forEach((p) => { p.hidden = p.dataset.rpane !== name; if (!p.hidden && p.dataset.addon) p.dispatchEvent(new Event('cc-tab-shown')); });
+    if (name === 'design') ST.designUi?.shown();   // 0.12 DOME.22 (design-checks-ui.js)
     if (name === 'color') ctx.renderColor();   // after the pane shows: renderColor builds a hidden pane only when coloring
     if (name === 'issues') ctx.renderIssues();
     if (name === 'analysis') ST.analysisUi?.render();
@@ -111,6 +116,14 @@ export function mountLibraryPlace(ctx) {
       ST.placing.snap = ST.placing.faces.length > 0;
     }
     ctx.pb.name.textContent = t(paste ? 'place.bar.pasting' : 'place.bar.placing', { name: entry.item.name });
+    // 0.12 BK.95: the place dialog says what it is placing: "LOD 300 · IfcDoor · uniclass ..." (or "LOD not stated"), with the advice
+    try {
+      const lodEl = ui.placebar.querySelector('[data-place-lod]');
+      const li = !paste ? window.bimcraftLod?.libraryInfo?.(entry.item) : null;
+      const notes = !paste ? contentNotes(entry.item) : [];   // BK.18: a block that tries to redefine the LOD scale, or a LOD off the scale: named, ignored, never blocks
+      if (lodEl) lodEl.textContent = [li ? [li.line, li.advice].filter(Boolean).join(' · ') : '', ...notes].filter(Boolean).join(' · ');
+      if (notes.length) status(notes.join(' '));
+    } catch (e) { /* the LOD panel is not mounted */ }
     ui.placebar.hidden = false;
     if (!paste && entry.storey !== undefined && info.storeys.some((s) => s.id === entry.storey)) ctx.pb.storey.value = String(entry.storey);   // a drop on the plan: the level the plan shows
     pointWhere(!paste && entry.where === 'plan' ? 'plan' : 'model');   // one process; only the pointer's pane differs
@@ -259,6 +272,21 @@ export function mountLibraryPlace(ctx) {
     if (ST.placing) { ST.placing.faces = null; if (ST.placing.snap) ST.placing.faces = ST.editor.placer().wallFaces(Number(ctx.pb.storey.value)); ST.viewer.placing && ST.viewer.setGhost(null); }
   }
 
+  /** 0.12 SU.1813: the swap target against a Library item, before Swap is pressed: compareSides (swap-check.js) | null. */
+  function swapCheck(item) {
+    const tg = ST.swapTarget;
+    if (!tg || !ST.editor || !item) return null;
+    try {
+      const ed = ST.editor, w = new ModelWriter(ed.W, ed.api, ed.mid), k = w.unitMm;
+      const eq = { ...(w.readPset(tg.id, PSETS.equipment) || {}) };
+      for (const n of ['Width', 'Depth', 'Height']) if (Number(eq[n]) > 0) eq[n] = Number(eq[n]) * k;
+      const line = ed.api.GetLine(ed.mid, tg.id, false);
+      const cls = String(ed.api.GetNameFromTypeCode(line.type) || '');
+      const ports = readPorts(w).filter((q) => q.owner === tg.id);
+      return compareSides(describePlaced({ name: tg.name, cls, equipment: eq, ports }), describeItem(item));
+    } catch (e) { console.error(e); return null; }
+  }
+
   async function doSwap(entry) {
     if (!ST.swapTarget) return;
     const tg = ST.swapTarget;
@@ -268,7 +296,8 @@ export function mountLibraryPlace(ctx) {
     await rebuild(tg.id);
     ctx.library.registerUse(entry, ST.ifcName);
     showTab('props');
-    status(t('swap.done', { from: tg.name, to: entry.item.name }) + (r.classChanged ? ' ' + t('swap.class', { from: r.classChanged.from, to: r.classChanged.to }) : ''));
+    status(t('swap.done', { from: tg.name, to: entry.item.name }) + (r.classChanged ? ' ' + t('swap.class', { from: r.classChanged.from, to: r.classChanged.to }) : '')
+      + (r.purchase && r.purchase !== 'none' ? ' ' + t('swap.purchase.' + r.purchase) : ''));   // 0.12 SU.1813
   }
 
   /** Rebuild the model from the editor's bytes (the simplest correct way to show new geometry), camera kept. */
@@ -356,5 +385,5 @@ export function mountLibraryPlace(ctx) {
   /** An export (CSV, BCF, …): always a copy — a download in the browser, the shell's own handling on the desktop. */
   function download(name, text, type) { return ctx.fileHost.download(text, name, type); }
 
-  return { revealRightPanel, revealPaletteOf, showTab, libraryBlock, coordMatrix, storeyElev, startPlacing, pointWhere, stopPlacing, planCut, syncPlaceUnits, syncPlacebar, toggleSnap, typedPlace, moveGhost, moveGhostXY, commitPlace, doSwap, rebuild, dialog, download, csvCell };
+  return { revealRightPanel, revealPaletteOf, showTab, libraryBlock, coordMatrix, storeyElev, startPlacing, pointWhere, stopPlacing, planCut, syncPlaceUnits, syncPlacebar, toggleSnap, typedPlace, moveGhost, moveGhostXY, commitPlace, doSwap, swapCheck, rebuild, dialog, download, csvCell };
 }

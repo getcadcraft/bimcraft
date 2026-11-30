@@ -7,7 +7,7 @@
 import { el } from './ui-util.js';
 import { snapshotModel, loopsOf, changeLevel, newLevel, newLevelBelow, copyLevel } from './model-ops.js';
 import { inv4 } from './ifc-util.js';
-import { loopAt } from './model-rooms.js';
+import { loopAt, ceilingLoop } from './model-rooms.js';
 import { inPoly } from './model-plan.js';
 import { t } from './i18n.js';
 import { fmtLen, parseLen } from './model-units.js';
@@ -39,7 +39,7 @@ export function mountMuiLevels(ctx) {
       let Wi = null;
       try { Wi = inv4(ctx.storeyWorldMm(e.placer(), storey)); } catch (err) { Wi = null; }
       const list = (D.derived?.ceilings || []).filter((c) => c.storey === storey)
-        .map((c) => ({ c, lp: loopAt(c.mode === 'building' ? loops.outlines : loops.rooms, c.seed) })).filter((q) => q.lp);
+        .map((c) => ({ c, lp: ceilingLoop(c, loops) })).filter((q) => q.lp);
       S.ceil = { tag, data: S.data, Wi, list };
     }
     const { Wi, list } = S.ceil;

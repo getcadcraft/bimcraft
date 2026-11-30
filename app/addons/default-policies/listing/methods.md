@@ -1,0 +1,3 @@
+The list of policies is data: each entry names the app it belongs to, its group in Settings and the kind of value it takes (a choice, a whole number, a length, a text or a pattern with tokens such as the level number). The Settings screens are drawn from that list, and an app asks for one policy when it needs it. A value that is not set answers "not set", and the app then does what it always did.
+
+A value you type is checked against its policy before it is kept: a choice must be one the app still offers, a number must lie within its limits, a text is stripped of control characters. A defaults file is plain JSON. A policy in it that this version does not know, or whose value is no longer valid, is ignored and named; the rest still load.

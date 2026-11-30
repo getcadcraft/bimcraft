@@ -16,6 +16,9 @@
  *                                                    one more entry in Schedules (the add-on words it; the picker's value is 'regs')
  *   problems?(same context as schedule) → [problem]  (0.7.1 → 0.8) the rules the model does not meet, in the shell's Problems shape
  *                                                    (docs/0.8-PROBLEMS-SPEC.md); model-ui.js re-checks them after each edit
+ *   coverage?() → { places: [text], covers: [kind id], review: null | { text, low?, high?, currency?, source: { name, url, fetched } } }   (0.12 DOME.31) the places of the
+ *                                                    ticked packs, the building kinds their packs say they cover (pack field `covers`) and a structural review's cost only when a
+ *                                                    pack carries one with its dated source (pack field `engineer_review`); openPlaces?() → bool opens the place picker
  *   packs?() → [{ id, name, edition, jurisdiction, review }]   the packs a check report names (REG.1d)
  * }
  * The add-on also applies its stair limits itself (res-stair.js useStairLimits) and undoes that when it is switched off.

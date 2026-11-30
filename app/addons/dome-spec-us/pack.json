@@ -63,6 +63,22 @@
    "url": "https://sbcc.wa.gov/sites/default/files/2022-04/3%29%20ASCE%207-16%20Supplements-%20For%20reference.pdf"
   }
  ],
+ "standards_more": [
+  {
+   "key": "aci318-95",
+   "title": "ACI 318-95 Building Code Requirements for Structural Concrete (with 318R-95 commentary), including Chapter 19 Shells and Folded Plate Members",
+   "edition": "ACI 318-95, an OLD edition (1995), read as the Public.Resource.Org scan; text layer, Table 7.2 on the page image. The edition in force today is newer",
+   "publisher": "American Concrete Institute",
+   "url": "https://law.resource.org/pub/us/cfr/ibr/001/aci.318.1995.pdf"
+  },
+  {
+   "key": "asce7-02-pro",
+   "title": "ASCE 7-02 Minimum Design Loads for Buildings and Other Structures",
+   "edition": "ASCE 7-02, an OLD edition (2002), read as the Public.Resource.Org scan; the edition in force today is newer",
+   "publisher": "ASCE",
+   "url": "https://law.resource.org/pub/us/cfr/ibr/003/asce.7.2002.pdf"
+  }
+ ],
  "values": {
   "shell.thickness.min": {
    "value": null,
@@ -72,7 +88,7 @@
    "read": "none",
    "url": "https://www.concrete.org/portals/0/files/pdf/318_2_14.pdf",
    "quote": "The thickness of a shell and its reinforcement shall be proportioned for the required strength and serviceability requirements of ACI 318.",
-   "note": "No number read. ACI 318.2-14 (full text on concrete.org) gives no minimum thickness: 3.1.7 as quoted; commentary R3.1.7 says thickness 'is often dictated by the required reinforcement and the construction constraints (Gupta 1986), shell stability, or by the ACI 318 minimum thickness requirements.' The 2019 and 2025 editions have a section headed '3.1—Minimum thickness' (seen in both preview contents), but its text is behind the paywall, so whether it states a number is unknown. ACI 334.1-22 preview lists '5.5—Minimum thickness (ACI 318.2-19 Section 3.1)', text also not readable. Practical floor from what was read: two cover layers plus the bars (318.2-14 R6.1.9: cover and spacing for multiple layers 'may govern the design of the shell thickness'). ROUND 2 (2026-11-21): still no number read; value unchanged. up.codes lists ACI 318.2-19 as adopted without amendments by Washington (effective March 15, 2024; Massachusetts and Alabama pages appeared in search results), but its chapter 3 'Design Limits' page shows no text without an account (not pursued). No errata, discussion draft, paper or checklist quoting 3.1 was found. The only number read is a guide recommendation for tank dome roofs, ACI 372R-03 2.4.2.2 (third-party copy): 'The thickness of domes should not be less than 3 in. (75 mm) for monolithic concrete and shotcrete, 4 in. (100 mm) for precast concrete, and 2-1/2 in. (65 mm) for the outer shell of a ribbed dome' (3 in = 76.2 mm), plus its buckling thickness formula (see shell.buckling.guidance). Not a 318.2 requirement."
+   "note": "ACI 318-95 chapter 19 (shells), read as the Public.Resource.Org scan, gives no numeric minimum thickness: thickness follows strength, serviceability and stability (19.2.7). The current thin shell provisions (ACI 318.2) were not read (preview only). Nothing is invented."
   },
   "shell.cover.min": {
    "value": 12.7,
@@ -354,7 +370,7 @@
    "read": "none",
    "url": "",
    "quote": "",
-   "note": "Not read in a source we cite: ACI 318-19 section 19.2.2.1 is behind a paywall and the only copy of a document printing the formula was not the publisher's."
+   "note": "Not read in a source we cite: ACI 318-19 section 19.2.2.1 is behind a paywall and the only copy of a document printing the formula was not the publisher's. Read this round in ACI 318-95 section 8.5.1 (57,000 times the square root of f'c, psi, Public.Resource.Org scan): an old edition, so the rule stays not read until ACI 318-19 is read in a source we cite."
   },
   "wind.dome": {
    "value": null,
@@ -364,7 +380,7 @@
    "read": "none",
    "url": "",
    "quote": "",
-   "note": "Not read in a source we cite: ASCE 7 itself is not free to read, and the only page found describing its dome figure was a software vendor's article. ASCE 7-16 Figure 27.3-2 is where the coefficients for domed roofs are."
+   "note": "Not read in a source we cite: ASCE 7 itself is not free to read, and the only page found describing its dome figure was a software vendor's article. ASCE 7-16 Figure 27.3-2 is where the coefficients for domed roofs are. Read this round (2026-11-25) on the Public.Resource.Org scan of ASCE 7-02, Figure 6-7 (circular domes): an old edition and a graph with no table, so the rule stays not read until a current edition is read in a source we cite."
   },
   "snow.dome": {
    "value": null,
@@ -374,7 +390,7 @@
    "read": "none",
    "url": "",
    "quote": "",
-   "note": "Not read in a source we cite: ASCE 7 itself is not free to read, and the only page found describing its curved-roof figure was a software vendor's article. ASCE 7-16 chapter 7 (Figure 7.4-2) is where curved roofs and domes are."
+   "note": "Not read in a source we cite: ASCE 7 itself is not free to read, and the only page found describing its curved-roof figure was a software vendor's article. ASCE 7-16 chapter 7 (Figure 7.4-2) is where curved roofs and domes are. Read this round on the Public.Resource.Org scan of ASCE 7-02, clauses 7.4.3 and 7.6.2 (curved roofs and domes): an old edition, so the rule stays not read until ASCE 7-16 chapter 7 is read in a source we cite."
   },
   "seismic.method": {
    "value": "Equivalent lateral force: base shear from ASCE 7 Section 12.8 (V = Cs x W, Cs by Eq. 12.8-2); as read in course notes V = (Ie x SDS / R) x W for T <= Ts. Nonbuilding structures: ASCE 7 Chapter 15.",
@@ -394,7 +410,7 @@
    "read": "none",
    "url": "",
    "quote": "",
-   "note": "Not read in a source we cite: the dome roof thickness formula of ACI 372R (wire-wrapped tanks, section 2.4.2.2) was found only in a copy that was not the publisher's. Ask your engineer for ACI 372R or the IASS recommendations."
+   "note": "Not read in a source we cite: the dome roof thickness formula of ACI 372R (wire-wrapped tanks, section 2.4.2.2) was found only in a copy that was not the publisher's. Ask your engineer for ACI 372R or the IASS recommendations. Read this round in ACI 318-95 chapter 19 (19.2.8, 19.4.5: instability must be investigated and precluded by design; no formula): an old edition."
   },
   "shell.edge.members": {
    "value": "Edge beams and ribs are \"auxiliary members\": designed to ACI 318; a shell strip of T-beam flange width may act with them; shell bars anchored into or through them at least 1.2 ld and 18 in (457 mm).",
@@ -427,5 +443,87 @@
    "note": "Nothing from a building authority or an ICC-ES report about foam on the outside of a concrete dome shell was found. Looked: web searches for ICC-ES evaluation reports and state interpretations on 'monolithic dome', 'concrete dome', inflated form, polyurethane foam, thermal barrier, Section 2603 (results were ordinary spray-foam and ICF wall reports, none for a dome assembly; none opened as relevant); floridabuilding.org and California DSA hits in the same search results likewise showed no dome item. The quote only shows that ACI's own report treats SPF as a normal part of this construction (preview pages 1-2; chapter 4.12 'Polyurethane foam (when used)' not readable). The general rule stays as in foam.fire: IBC 2603.4 thermal barrier, with the 2603.4.1.1 exception written for foam covered 'on each face' by 1 inch of concrete or masonry. Sellers' pages (monolithic.org, dometechnology.com) appeared in results and were deliberately not used."
   }
  },
- "notes": "Round 1 (2026-11-20): shell rules are from ACI 318.2-14, the only thin-shell edition with free full text; it is two editions old (318.2-19 is what IBC 2021 reaches; CODE-318.2-25 is current). Check every 318.2-14 value against 318.2-19. shell.thickness.min stays none: 2014 sets no number, the 2019/2025 '3.1 Minimum thickness' text is paywalled (up.codes has it behind an account). IBC text was read in Utah's adoption on up.codes, so secondary. Round 2 (2026-11-21) weak spots. Load factors: from IBC 2018 1605.2, whose equations are images read by eye; IBC 2021 only points to ASCE 7 section 2.3, which was not read; the 0.2 snow factor with earthquake was not read (Utah amends f2). Shotcrete 4000 psi is California Chapter 19A only (schools, hospitals, state buildings), not a national rule; elsewhere the 2500 psi general floor applies. Buckling formula and Ec are from ACI 372R-03: a guide for tank dome roofs, superseded by 372R-13, 1999 load factors, read in a third-party-hosted copy; its Bi/Bc values carry stated conditions. Phi: 0.90 membrane tension is primary (318.2-14); the 0.9/0.75/0.65 table is California's replacement of ACI 318-19 Table 21.2.2. wind.dome and snow.dome rest on a software vendor's worked examples, not ASCE text: figure numbers and procedure only, no usable coefficients; the dome snow rule was not read. seismic.method: 'V = CsW' was not read verbatim. thermal.barrier.dome: nothing found from an authority. Not read: ASCE 7 body, ACI 318-19 body, ACI 334.1 body, ACI 372R-13, AWWA D110, IASS 1979, ACI SP-67, IBC 2024, ASCE 32. fema.gov and seattle.gov refused automated reading. Held back from this pack (their only sources are ones we do not cite): wind.dome, snow.dome, concrete.modulus, shell.buckling.guidance."
+ "more": {
+  "load.factor.live": {
+   "value": 1.6,
+   "unit": "factor",
+   "standard": "asce7-02-pro",
+   "clause": "2.3.2 combination 2",
+   "read": "primary",
+   "url": "https://law.resource.org/pub/us/cfr/ibr/003/asce.7.2002.pdf#page=36",
+   "quote": "1.6(L + H)",
+   "note": "ASCE 7-02 strength design combination 2: 1.2 dead + 1.6 live. An old edition read on the scan; the factors in ASCE 7-16 were read only second-hand."
+  },
+  "bars.lap.min": {
+   "value": "Class A splice 1.0 ld, Class B splice 1.3 ld, but not less than 12 in; shell bars: 1.2 times the Chapter 12 value, not less than 18 in, staggered at least ld, no more than one third spliced at a section",
+   "unit": "",
+   "standard": "aci318-95",
+   "clause": "12.15.1; 19.4.12",
+   "read": "primary",
+   "url": "https://law.resource.org/pub/us/cfr/ibr/001/aci.318.1995.pdf#page=202",
+   "quote": "Class A splice 1.0 ld; Class B splice 1.3 ld",
+   "note": "ACI 318-95. A multiple of the development length, not of the bar diameter. An old edition: ACI 318-19 chapter 25 was not read."
+  },
+  "bars.bend.min": {
+   "value": "Minimum bend diameter 6 x bar diameter for No. 3 to No. 8 bars (Table 7.2 of ACI 318-95; larger bars take larger multiples that were not read)",
+   "unit": "",
+   "standard": "aci318-95",
+   "clause": "Table 7.2",
+   "read": "primary",
+   "url": "https://law.resource.org/pub/us/cfr/ibr/001/aci.318.1995.pdf#page=68",
+   "quote": "No. 3 through No. 8: 6db; No. 9, 10, 11: 8db; No. 14 and 18: 10db",
+   "note": "ACI 318-95, page image. Old edition."
+  },
+  "bars.hook": {
+   "value": "Standard hook: 180 degree bend plus 4db extension (not less than 2 1/2 in); or 90 degree bend plus 12db. Stirrup/tie: 90 degree plus 6db (No.5 and smaller) or 12db (No.6-8); 135 degree plus 6db (No.8 and smaller).",
+   "unit": "",
+   "standard": "aci318-95",
+   "clause": "7.1",
+   "read": "primary",
+   "url": "https://law.resource.org/pub/us/cfr/ibr/001/aci.318.1995.pdf#page=67",
+   "quote": "90-deg bend plus 12db extension at free end of bar",
+   "note": "ACI 318-95 7.1. Old edition."
+  },
+  "load.factor.temperature": {
+   "value": 1.2,
+   "unit": "factor",
+   "standard": "asce7-02-pro",
+   "clause": "2.3.2 combination 2",
+   "read": "primary",
+   "url": "https://law.resource.org/pub/us/cfr/ibr/003/asce.7.2002.pdf#page=36",
+   "quote": "1.2(D + F + T) + 1.6(L + H) + 0.5(Lr or S or R)",
+   "note": "ASCE 7-02 strength combination 2: 1.2 on T (self-straining forces: temperature, creep, shrinkage and differential settlement together). An old edition read on the scan; ASCE 7-16 was not read. The same factor covers shrinkage in that edition, so the shrinkage rule is left not read."
+  },
+  "load.factor.shrinkage": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read as its own factor: in the ASCE 7-02 combination T stands for temperature, creep, shrinkage and settlement together (see load.factor.temperature)."
+  }
+ },
+ "patterns": {
+  "wind.dome.pattern": {
+   "value": "ASCE 7-16 Figure 27.3-2, dome on a circular base: the external pressure coefficient Cp is read at points A, B and C from curves against f/D (rise over diameter, 0 to 0,5) for h_D/D (height of the base over the diameter), and is used with the velocity pressure at the top of the dome. Two load cases. Case A: Cp between A and B and between B and C by straight-line interpolation along arcs parallel to the wind. Case B: Cp stays at its value at A up to 25 degrees from the springline, then runs in straight lines to B and on to C. Cp is constant along arcs square to the wind; interpolation between the h_D/D curves is allowed; plus acts toward the surface, minus away from it; for f/D under 0,05 use Figure 27.3-1; the total horizontal shear may not be less than found with no wind on the roof.",
+   "source": "ASCE/SEI 7-16 with Supplement 1: Minimum Design Loads and Associated Criteria for Buildings and Other Structures (2016 with Supplement 1 (edition listed in IBC 2021 Chapter 35))",
+   "clause": "Figure 27.3-2, Notes 1 to 8 (as reproduced on a university lecture slide)",
+   "read": "secondary",
+   "url": "https://wood.tcaup.umich.edu/lectures/2021/Lec2-Notes_Loads.pdf",
+   "quote": "Case B: Cp shall be the constant value of A for theta <= 25 degrees and shall be determined by linear interpolation from 25 degrees to B and from B to C.",
+   "note": "Read on slide 42 of \"Design Loads\" lecture notes, University of Michigan Taubman College (P. von Buelow, 2021), which reproduces the figure and its notes as an image (read on a 300 dpi render). Not ASCE's own text. The graph has no table of numbers; values read off it by eye, not printed: at f/D = 0,5 A is +0,8, B about -1,2 (h_D/D = 0) and about -1,5 (h_D/D at least 0,5), C 0 (h_D/D = 0) and about -0,5 (h_D/D at least 0,5). These by-eye figures are NOT shipped as numbers. The generator does not use this pattern: it shows the sentence only. Compare the held-back wind.dome record."
+  },
+  "snow.uneven.curved": {
+   "value": "ASCE 7-02, as a 2004 conference paper describes it: unbalanced snow loads on curved roofs have to be taken into account if the slope of a straight line from the eave to the crown is greater than 10 degrees (rise over span above 0,088); the code also lets half of the load be taken off any area (partial loading). The load shapes of the figure and the later editions were not read.",
+   "source": "ASCE/SEI 7-02: Minimum Design Loads for Buildings and Other Structures (as described in a conference paper: Hochstenbach, Irwin and Gamble, \"Parametric studies of unbalanced snow loads on arched roofs\", ASCE Structures Congress 2004) (2002 edition, two editions before ASCE 7-16; read only as the paper describes it)",
+   "clause": "ASCE 7-02, unbalanced loads on curved roofs (as described in the paper, Introduction)",
+   "read": "secondary",
+   "url": "https://engineering.purdue.edu/~frosch/ftp/Talbott/11%20-%20References/files/ASCE%20Structures%20Congress%202004/PDFs/1st04-5222.pdf",
+   "quote": "in the 2002 edition of the ASCE 7, unbalanced loads on curved roofs need to be taken into account if the slope of a straight line from the eave to the crown is greater than 10o (h/b > 0.088).",
+   "note": "One sentence of a research paper about a 2002 edition; the current ASCE 7 Figure 7.4-2 (three cases by eave slope) was read only in a software maker's article, which is not used. Not a snow shape with figures: the shape coefficients are not read. The generator does not use it."
+  }
+ },
+ "notes": "Round 1 (2026-11-20): shell rules are from ACI 318.2-14, the only thin-shell edition with free full text; it is two editions old (318.2-19 is what IBC 2021 reaches; CODE-318.2-25 is current). Check every 318.2-14 value against 318.2-19. shell.thickness.min stays none: 2014 sets no number, the 2019/2025 '3.1 Minimum thickness' text is paywalled (up.codes has it behind an account). IBC text was read in Utah's adoption on up.codes, so secondary. Round 2 (2026-11-21) weak spots. Load factors: from IBC 2018 1605.2, whose equations are images read by eye; IBC 2021 only points to ASCE 7 section 2.3, which was not read; the 0.2 snow factor with earthquake was not read (Utah amends f2). Shotcrete 4000 psi is California Chapter 19A only (schools, hospitals, state buildings), not a national rule; elsewhere the 2500 psi general floor applies. Buckling formula and Ec are from ACI 372R-03: a guide for tank dome roofs, superseded by 372R-13, 1999 load factors, read in a third-party-hosted copy; its Bi/Bc values carry stated conditions. Phi: 0.90 membrane tension is primary (318.2-14); the 0.9/0.75/0.65 table is California's replacement of ACI 318-19 Table 21.2.2. wind.dome and snow.dome rest on a software vendor's worked examples, not ASCE text: figure numbers and procedure only, no usable coefficients; the dome snow rule was not read. seismic.method: 'V = CsW' was not read verbatim. thermal.barrier.dome: nothing found from an authority. Not read: ASCE 7 body, ACI 318-19 body, ACI 334.1 body, ACI 372R-13, AWWA D110, IASS 1979, ACI SP-67, IBC 2024, ASCE 32. fema.gov and seattle.gov refused automated reading. Round 3 (2026-11-25): two pattern records added (dome wind, curved-roof snow); the ACI 318.2-19 and -25 previews were re-read: nothing new. Held back from this pack (their only sources are ones we do not cite): wind.dome, snow.dome, concrete.modulus, shell.buckling.guidance."
 }

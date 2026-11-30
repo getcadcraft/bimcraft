@@ -24,7 +24,7 @@ import { syncMepData } from './pipe-specs-model.js';   // 0.9.1 #1499: a run's s
 
 export const PORT_PSET = 'CadCraft_Port';
 const RUN_PSET = 'CadCraft_MepRun';
-const PIPE_SYS = { DOMESTICCOLDWATER: 'cw', DOMESTICHOTWATER: 'hw', SEWAGE: 'san', VENT: 'vent', STORMWATER: 'storm', CHILLEDWATER: 'chw', HEATING: 'hhw', GAS: 'gas', FIREPROTECTION: 'fire' };
+const PIPE_SYS = { DOMESTICCOLDWATER: 'cw', DOMESTICHOTWATER: 'hw', SEWAGE: 'san', VENT: 'vent', STORMWATER: 'storm', CHILLEDWATER: 'chw', HEATING: 'hhw', CONDENSERWATER: 'cdw', GAS: 'gas', FIREPROTECTION: 'fire' };
 const DUCT_SYS = { AIRCONDITIONING: 'supply', VENTILATION: 'return', EXHAUST: 'exhaust' };
 
 const lines = (w, cls) => { try { return ids(w.api, w.mid, cls); } catch (e) { return []; } };
@@ -108,6 +108,24 @@ export function readPorts(w) {
   return out;
 }
 export const portSets = (w) => new Map(readPorts(w).map((p) => [p.id, p]));
+
+/**
+ * connectedPairs(w) → Map(element id → Set of element ids) — the elements whose ports are joined (IfcRelConnectsPorts), each pair both
+ * ways (#1988: the clash check can leave out a fitting and the pipe it is connected to, which only meet at their common port). Reads
+ * the relations only (w = anything with api + mid: a ModelWriter, or { api, mid } of a loaded model), so it is cheap on big files.
+ */
+export function connectedPairs(w) {
+  const out = new Map();
+  const portOwner = new Map();
+  for (const rid of lines(w, 'IFCRELNESTS')) { const r = line(w, rid); const o = r?.RelatingObject?.value; if (o) for (const h of r.RelatedObjects || []) portOwner.set(h.value, o); }
+  for (const rid of lines(w, 'IFCRELCONNECTSPORTTOELEMENT')) { const r = line(w, rid); if (r?.RelatingPort?.value && r.RelatedElement?.value) portOwner.set(r.RelatingPort.value, r.RelatedElement.value); }
+  const add = (a, b) => { if (!out.has(a)) out.set(a, new Set()); out.get(a).add(b); };
+  for (const rid of lines(w, 'IFCRELCONNECTSPORTS')) {
+    const r = line(w, rid), a = portOwner.get(r?.RelatingPort?.value), b = portOwner.get(r?.RelatedPort?.value);
+    if (a && b && a !== b) { add(a, b); add(b, a); }
+  }
+  return out;
+}
 
 /** The port's origin and its Z axis in the storey's axes (mm), from its placement chain. */
 function placeOf(w, p, storeyLp) {

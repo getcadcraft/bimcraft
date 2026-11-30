@@ -6,6 +6,8 @@
  * a change, the op that applies it (ONE undo step: setRunSizes in mep-model.js). Sprinklers (EG.3) are the add-on in addons/sprinkler/.
  *
  *   calcPipes(w, { system, source?, wsfu?, curve?, extraLoads?, opts? })          → { ok, res, problems, proposals: [{ guid, size }], notes }
+ *     curve: a key of mep/flow.js CURVES ('hunter-1940-valves', 'example') or { unit, points } typed from the code in force (#1992)
+ *   calcDucts: on return / exhaust / outside air the root is the fan's or air handler's inlet and the grilles are the terminals (#1992)
  *   calcDucts(w, { system, source?, terminals?, opts? })                          → { ok, res, problems, proposals: [{ guid, w, h }], notes }
  *   calcCarriers(w, { cables, limits?, trayPct?, slack?, endsMm? })               → { ok, routes, fills, rows, problems, proposals }
  *   calcLighting(w, { rooms?, targets?, spacing?, height?, llf?, photometry? })   → { ok, areas: [{ name, res, checks }], problems, notes }
@@ -13,12 +15,12 @@
  *   setLoad / setPhotometry                                                       → ops writing `CadCraft_MepCalc` on an element
  * Settings are arguments; mep-calc-ui.js keeps them per person. Every default is labelled in the engine it comes from.
  */
-import { readRuns, runVertices, sectionOf, worldOf, readFixturePorts, carrierOf, setRunSizes, setCalcProps, placeRun, ductForFlow } from './mep-model.js';
+import { readRuns, runVertices, sectionOf, worldOf, readFixturePorts, carrierOf, setRunSizes, setCalcProps, placeRun, ductForFlow, DUCT_SYSTEMS } from './mep-model.js';
 import { readPorts } from './mep/ports.js';
 import { sizesFor, pipeSize } from './mep/pipes.js';   // 0.9.1 #1499: every table and the model's own pipe specs (was the US tables only)
 import { readEquipment } from './mep/equipment.js';
 import { graphFromRuns } from './mep/network.js';
-import { analyzePipes, analyzeDucts, DEFAULT_WSFU, DEFAULT_CURVE, cleanCurve, PIPE_K } from './mep/flow.js';
+import { analyzePipes, analyzeDucts, DEFAULT_WSFU, DEFAULT_CURVE, cleanCurve, PIPE_K, CURVES } from './mep/flow.js';
 import { routeCables, fillByRun, scheduleRows, scheduleCsv, conduitSize, CONDUIT_TYPES, FILL_DEFAULTS } from './mep/carrier.js';
 import { parsePhotometry, computeGrid, checkTargets, DEFAULT_LLF } from './mep/photometry.js';
 import { pipeProblems, ductProblems, carrierProblems, lightingProblems, lightingNote } from './mep/problems-mep.js';
@@ -80,7 +82,9 @@ export function calcPipes(w, o = {}) {
   if (noLoss.length) notes.push({ key: 'calc.inlinenoloss', vars: { kinds: noLoss.join(', ') } });
   const nodeLoads = loads.filter((l) => graph.nodeOf[l.key] != null).map((l) => ({ ...l, node: graph.nodeOf[l.key] }));
   for (const l of loads) if (graph.nodeOf[l.key] == null) notes.push({ key: 'calc.loadoff', vars: { load: l.label } });
-  const curve = cleanCurve(o.curve) || DEFAULT_CURVE;
+  // #1992: a curve by key (CURVES: 'hunter-1940-valves', 'example') or a typed table; the result names the one used, and says so when it is the example
+  const curve = (typeof o.curve === 'string' ? CURVES[o.curve] : cleanCurve(o.curve)) || DEFAULT_CURVE;
+  if (curve.example) notes.push({ key: 'calc.curveexample' });
   const res = analyzePipes({ graph, source: graph.nodeOf.src, loads: nodeLoads, runAttrs: attrs, curve, opts: o.opts || {} });
   const lab = labelMap(runs);
   const problems = pipeProblems(res, { labelOf: lab, guidOf: (id) => id, imperial: !!o.imperial });
@@ -95,15 +99,25 @@ export function calcDucts(w, o = {}) {
   const runs = runsOfSystem(w, 'duct', system);
   if (!runs.length) return { ok: false, key: 'calc.norun', notes };
   const cache = new Map(), ports = readPorts(w), terminals = [], points = [];
-  for (const p of ports) {
-    if (p.role !== 'equipment' || p.kind !== 'duct' || p.system !== system || p.flow !== 'SINK') continue;
+  // #1992: on a return, exhaust or outside-air system the air runs from the grilles TO the fan: the network's root is the fan's or air
+  // handler's INLET (a SINK port) and the terminals are the grilles' necks (SOURCE). Supply is the other way round. An air terminal
+  // (IfcAirTerminal; IFC2X3 IfcFlowTerminal) is never the root; ports of the root's own element (a fan's outlet) are not terminals.
+  const toFan = DUCT_SYSTEMS[system] && system !== 'supply' && !DUCT_SYSTEMS[system].carrier;
+  const rootFlow = toFan ? 'SINK' : 'SOURCE', termFlow = toFan ? 'SOURCE' : 'SINK';
+  const isTerminal = (p) => /AIRTERMINAL|FLOWTERMINAL/.test(p.ownerClass || '');
+  const mine = ports.filter((x) => x.role === 'equipment' && x.kind === 'duct' && x.system === system);
+  let root = null;
+  if (!o.source) root = mine.find((x) => !isTerminal(x) && x.flow === rootFlow) || mine.find((x) => !isTerminal(x) && x.flow === 'SOURCEANDSINK') || null;
+  for (const p of mine) {
+    if (p === root || (root && p.owner === root.owner)) continue;
+    if (!(isTerminal(p) || p.flow === termFlow)) continue;
     const lps = Number(calcProps(w, p.owner).AirflowLps) || 0;
-    if (!(lps > 0)) { notes.push({ key: 'calc.noairflow', vars: { name: p.name || 'terminal' } }); continue; }
+    if (!(lps > 0)) { notes.push({ key: 'calc.noairflow', vars: { name: p.ownerGuid || p.name || 'terminal' } }); continue; }
     terminals.push({ key: 't' + p.id, lps, label: p.ownerGuid || p.name }); points.push({ key: 't' + p.id, p: portWorld(w, cache, p) });
   }
   for (const x of o.terminals || []) { terminals.push({ key: x.key, lps: x.lps, label: x.label || x.key }); points.push({ key: x.key, p: x.p }); }
   let src = o.source || null;
-  if (!src) { const p = ports.find((x) => x.role === 'equipment' && x.kind === 'duct' && x.system === system && (x.flow === 'SOURCE' || x.flow === 'SOURCEANDSINK')); if (p) src = portWorld(w, cache, p); }
+  if (!src && root) { src = portWorld(w, cache, root); notes.push({ key: 'calc.sourcefound', vars: { name: root.ownerGuid || root.name || '?', port: root.portName || root.name || '' } }); }
   if (!src) { src = runs[0].verts[0]; notes.push({ key: 'calc.sourceguess' }); }
   points.push({ key: 'src', p: src });
   const graph = graphFromRuns(runs.map((x) => ({ id: x.id, verts: x.verts })), points, { tol: o.tol || 80 });
@@ -185,7 +199,10 @@ export function readLuminaires(w, parsed = new Map()) {
     const storey = so.get(id), st = storey ? w.api.GetLine(w.mid, storey, false) : null;
     if (!st?.ObjectPlacement) continue;
     const M = w.relMatrix(st.ObjectPlacement.value, w.api.GetLine(w.mid, id, false).ObjectPlacement.value);
-    const toWorld = worldOf(w, storey, cache), p = toWorld([M[12], M[13], M[14]]);
+    // 0.12 FX.481: a light the Electrical tool placed sits at its level's floor in the file and carries its height in CadCraft_Electrical.MountingHeight (res-elec.js): it shines from that height
+    let up = 0;
+    try { const mh = Number(w.readPset(id, 'CadCraft_Electrical')?.MountingHeight) * w.unitMm; if (mh > 0 && Math.abs(M[14]) < 1) up = mh; } catch { up = 0; }
+    const toWorld = worldOf(w, storey, cache), p = toWorld([M[12], M[13], M[14] + up]);
     out.push({ id: guid, storey, photo: ph.photo, p, rot: Math.atan2(M[1], M[0]) * 180 / Math.PI, scale: Number(ps.FluxFactor) > 0 ? Number(ps.FluxFactor) : 1 });
   }
   return { luminaires: out, issues };
@@ -242,4 +259,4 @@ export function setPhotometry(guid, name, text) {
 }
 /** The change that applies a result's proposals (pipes: size names; ducts: widths and heights in mm; conduits: trade sizes). */
 export const applyProposals = (proposals) => setRunSizes(proposals);
-export { DEFAULT_WSFU, DEFAULT_CURVE };
+export { DEFAULT_WSFU, DEFAULT_CURVE, CURVES };

@@ -1,0 +1,7 @@
+Temperature rise follows the calculation method of IEC TR 60890: the effective cooling surface of the enclosure is the sum of its faces, each times a factor for how it stands; the rise at mid-height is k times d times the loss to the power x, and the rise at the top is c times that. The curves for k and c are read from points that a public handbook tabulates, interpolated in a straight line and never read beyond the last point.
+
+Performance level follows ISO 13849-1: operations a year from the duty cycle, mean time to dangerous failure from B10D, the channel's value combined across its parts, the two channels symmetrised, the average diagnostic coverage, and the level from the category, the bands and the common-cause score. SIL follows IEC 62061: the dangerous failure rate of each subsystem comes from its B10 values, its architecture and its common-cause factor, the rates add in series, and the SIL is read from the total, limited by the architecture's constraints.
+
+The short-circuit rating follows the weakest-part method of UL 508A Supplement SB: the rating of a branch is limited by its weakest part unless a current-limiting device ahead of it lifts it, unmarked parts take an assumed rating from a table, and transformers follow either the 2008 or the 2018 reading, your choice.
+
+Every formula carries its source in the code, and every table value its standard, clause and where it was read.

@@ -42,6 +42,31 @@ Two sizes cannot have the same values. **Rename** changes a size's name; **Remov
 
 A placed piece's {{ui:Properties}} show its size, where it is and how far it is turned; {{key:Delete}} removes it. Every piece of one size shares that size's shape, so changing the family changes them all.
 
+## Categories
+
+When you make a family ({{ui:New family}}) you choose its category: doors, windows, furniture, casework, appliances, plumbing fixtures, lighting fixtures, electrical equipment and fixtures, mechanical equipment, structural columns, framing and foundations, specialty equipment, signage, site, planting, entourage, or **Generic model**. Each category carries the IFC class and predefined type the family is written as (a lighting family becomes an IfcLightFixture, a structural column an IfcColumn), the way it is hosted by default, and whether it shows in the plan.
+
+- The project browser's **Families** group and the families window list the families by category; the window's **Show category** list narrows it to one.
+- {{ui:Save family schedule}} in the families window saves a table of the placed families counted by category, family and size.
+- A family made before categories reads as **Generic model** (or as the category its kind stands for, such as Doors) and keeps the IFC class it had.
+- A category written as its own IFC class needs a file that has the class: in an IFC2X3 file, classes that file format lacks (outlets, signs, geographic elements) are written as building element proxies.
+- The list is one data file (`family-categories.json` in the app); a category is added by adding a row to it.
+
+## Host a family on a surface
+
+While you place a family, it follows the face under the pointer. The bar shows how it is hosted and what is under the pointer; the mode button (or {{key:H}}) cycles four modes:
+
+| Mode | What it does |
+|---|---|
+| Face under the pointer | The top of a floor (drawn or made over the walls), a roof plane or a reference plane under the pointer, or, for lighting and air terminals, the ceiling (a drawn ceiling, else the underside of the floor above, else the level's height) |
+| Level | The level itself (or the work plane, when it is a horizontal reference plane) |
+| Vertical face | The wall face (or upright reference plane) nearest the pointer, back to the wall and facing out, at the category's mounting height |
+| Free | No host: where the pointer is, at ground height |
+
+Each category starts in its own mode (furniture on the level, lighting on the ceiling, outlets on a wall face). A family hosted on a floor, roof plane, wall or reference plane stays attached: when that host moves, the family moves with it. If the host is deleted the family stays where it stood. A roof plane sets the height the family stands at; the family stays upright.
+
+To move a placed family onto another host, pick it and choose {{ui:Pick new host}} in {{ui:Properties}}, press {{key:H}} to choose the mode, and click the surface. {{key:Esc}} stops. Each change is one undo step.
+
 ## Sizes from a table
 
 {{ui:Sizes from a table…}} in a family's window reads a CSV file (comma, semicolon or tab). The first row names the columns: a parameter's name or label, and optionally `Name`. Lengths are millimetres unless you write a unit (`1.2 m`, `36 in`), Yes / No columns take yes, no, true, false, 1 or 0, and a parameter with no column keeps its default. Every row becomes a size, in one step you can undo; a size that is already there is skipped. One row that does not read, or that the family cannot draw, refuses the whole table and names its line. At most 200 rows and 1 MB. {{ui:Save the sizes as a table}} writes the same table back out.

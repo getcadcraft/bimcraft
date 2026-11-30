@@ -22,8 +22,10 @@ import { ToolError } from './host.js';
 import { ModelWriter } from './model-write.js';
 import { snapshotModel } from './model-ops.js';
 import { readRuns, carrierOf, setRunSizes, elementByGuid } from './mep-model.js';
-import { calcPipes, calcDucts, calcCarriers, calcLighting, setLoad, setPhotometry, placeCarrier } from './mep-calc.js';
+import { calcPipes, calcDucts, calcCarriers, calcLighting, setLoad, setPhotometry, placeCarrier, CURVES } from './mep-calc.js';
 import { parseCablesCsv, conduitSizes, CONDUIT_TYPES } from './mep/carrier.js';
+import { ROOMS_FROM, roomsOrThrow } from './link-agents.js';   // 0.12 FX.481 (/suggest #1990): rooms from the loaded linked models
+import { loadedLinks } from './link-source.js';
 
 const obj = (properties, required = [], description) => ({ type: 'object', ...(description ? { description } : {}), properties, required, additionalProperties: false });
 const num = (description, min, max, extra = {}) => ({ type: 'number', description, minimum: min, maximum: max, ...extra });
@@ -36,12 +38,26 @@ const r1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : null);
 
 /** Problems for the assistant: text and values only, the people-facing words marked as content (they name things from the file). */
 const problemsOut = (list) => list.slice(0, LIMIT).map((p) => ({ code: p.code, severity: p.severity, text: p.text, about: (p.about || []).slice(0, 10).map((a) => a.id), req: p.req, found: p.found, fixes: (p.fixes || []).map((f) => ({ text: f.text, action: f.action, args: f.args })) }));
-const notesOut = (notes) => (notes || []).map((n) => n.key + (n.vars ? ' ' + JSON.stringify(n.vars) : ''));
+/** #1992: a calculation note in words, for the assistant's tools (the panel shows t('mepc.note.<key>') in the person's language). */
+const NOTE_TEXT = {
+  'calc.nounits': (v) => 'The fixture "' + v.fixture + '" has no fixture units: give it some with loads_set, or it adds no demand.',
+  'calc.sourceguess': () => 'No equipment port of this system was found to start from, so the first end of a run was taken as the source: pass source to be sure.',
+  'calc.sourcefound': (v) => 'Started from port "' + v.port + '" of equipment ' + v.name + '.',
+  'calc.inlinenoloss': (v) => 'These in-line parts add no pressure loss here (no coefficient is known for them): ' + v.kinds + '.',
+  'calc.loadoff': (v) => 'The load "' + v.load + '" is not on any run of the system, so it was left out.',
+  'calc.noairflow': (v) => 'The terminal ' + v.name + ' has no airflow: give it one with loads_set (airflowLps), or it carries no air.',
+  'calc.curveexample': () => 'The demand curve is the built-in example, not a code table: pass curveTable "hunter-1940-valves" or your code\'s table as curve.',
+  'light.nofile': (v) => 'The luminaire ' + v.guid + ' has no photometric file yet: add one with photometry_set.',
+  'calc.llfdefault': () => 'The light loss factor is the default; pass the one for your maintenance plan.',
+};
+const noteText = (n) => (NOTE_TEXT[n.key] ? NOTE_TEXT[n.key](n.vars || {}) : n.key);
+/** Notes as sentences (#1992: they came out as raw keys such as calc.noairflow {"name":"return"}); `key` stays for programs. */
+const notesOut = (notes) => (notes || []).map((n) => ({ key: n.key, text: noteText(n) }));
 const failed = (res, next) => { throw new ToolError(res.key === 'calc.norun' || res.key === 'calc.nocarrier' ? 'not_found' : 'failed', messages[res.key] || 'The calculation could not run (' + res.key + ').', { next }); };
 const messages = {
   'calc.norun': 'There are no runs of that system in the model.', 'calc.nocarrier': 'There is no cable tray or conduit run in the model.',
   'calc.sourceoff': 'The source point is not on any run of the system, within a few centimetres.', 'calc.noluminaire': 'No luminaire has a photometric file yet.',
-  'calc.noroom': 'The model has no room outline (draw closed walls) and none was given.',
+  'calc.noroom': 'There is no room to check: the open model has no room outline (closed walls), and no loaded linked model gives rooms.',
 };
 
 export function mepTools(env) {
@@ -53,19 +69,20 @@ export function mepTools(env) {
   return [
     {
       name: 'pipes_check', group: 'read', untrusted: true, title: 'Check supply pipe sizes',
-      description: 'Sizes the supply pipes of one system by fixture units and pressure drop: demand per pipe, velocity, friction, fittings, static head and the pressure left at each load, with Problems and the sizes that fix them. Loads are fixtures with units, equipment with a typed flow (loads_set) or extraLoads; the demand curve is an example unless you pass one.',
+      description: 'Sizes the supply pipes of one system by fixture units and pressure drop: demand per pipe, velocity, friction, fittings, static head and the pressure left at each load, with Problems and the sizes that fix them. Loads are fixtures with units, equipment with a typed flow (loads_set) or extraLoads. The demand curve: curveTable "hunter-1940-valves" (Hunter\'s published curve 1, NBS BMS65, public domain), or the table of the code in force as curve; with neither, a labelled example curve.',
       inputSchema: obj({
         system: SYSTEM('Pipe system key: cw (cold water), hw (hot water), hwr, chw, hhw, gas or fire.'),
         source: { description: 'Where the water enters, a point [x, y, z] in millimetres; default an equipment port that makes the system.', ...XYZ },
         extraLoads: { type: 'array', maxItems: 200, description: 'Loads not in the model: each { key, p: [x, y, z] mm, fu: fixture units, lps: fixed flow in litres per second }.',
           items: obj({ key: { type: 'string', description: 'A short name.', maxLength: 40 }, p: { description: 'Where it draws water, millimetres.', ...XYZ }, fu: num('Fixture units (a number from the code table).', 0, 100000), lps: num('Fixed flow in litres per second.', 0, 10000) }, ['key', 'p']) },
         curve: obj({ unit: { type: 'string', enum: ['gpm', 'lps'], description: 'The unit of the second number of each point.' }, points: { type: 'array', minItems: 2, maxItems: 60, description: 'Rising points [fixture units, flow] from the code table in force.', items: { type: 'array', items: { type: 'number', minimum: 0, maximum: 1e6 }, minItems: 2, maxItems: 2 } } }, ['points'], 'The demand curve of the code in force, from fixture units to flow; the built-in curve is only an example.'),
+        curveTable: { type: 'string', enum: Object.keys(CURVES), description: 'A built-in demand curve by name: hunter-1940-valves (Hunter 1940 curve 1, flush valves; conservative for flush-tank systems) or example. Ignored when curve is given.' },
         vmax: num('Highest water velocity allowed, metres per second.', 0.3, 10, { default: 2.4 }),
         availKpa: num('Pressure at the source, kilopascals.', 0, 5000), minKpa: num('Least pressure wanted at a fixture, kilopascals.', 0, 1000),
         limit: { type: 'integer', description: 'Most pipe pieces to return.', minimum: 1, maximum: 1000, default: LIMIT },
       }, ['system']),
       run: (a) => {
-        const r = calcPipes(W(), { system: a.system, source: a.source, extraLoads: a.extraLoads, curve: a.curve, opts: { vmax: a.vmax ?? 2.4, availKpa: a.availKpa, minKpa: a.minKpa } });
+        const r = calcPipes(W(), { system: a.system, source: a.source, extraLoads: a.extraLoads, curve: a.curve || a.curveTable, opts: { vmax: a.vmax ?? 2.4, availKpa: a.availKpa, minKpa: a.minKpa } });
         if (!r.ok) failed(r, ['Call runs with system ' + a.system + ' first, or check the system key.']);
         const segs = r.res.segs.map(segOut);
         return { system: a.system, total: segs.length, returned: Math.min(segs.length, a.limit ?? LIMIT), pipes: segs.slice(0, a.limit ?? LIMIT),
@@ -76,7 +93,7 @@ export function mepTools(env) {
     },
     {
       name: 'ducts_check', group: 'read', untrusted: true, title: 'Check duct sizes',
-      description: 'Sizes a duct network by equal friction or velocity: airflow per piece from the terminals, velocity, friction, fitting losses, the critical path, the damper excess at each terminal and the fan pressure, with Problems and proposed sizes. Terminal airflows come from loads_set on diffusers or from terminals.',
+      description: 'Sizes a duct network by equal friction or velocity: airflow per piece from the terminals, velocity, friction, fitting losses, the critical path, the damper excess at each terminal and the fan pressure, with Problems and proposed sizes. Terminal airflows come from loads_set on diffusers and grilles or from terminals. On return, exhaust and outside-air systems the source is found at the fan or air handler inlet and the grilles are the terminals.',
       inputSchema: obj({
         system: SYSTEM('Duct system key: supply, return, exhaust or outside.'),
         source: { description: 'Where air enters the network, a point [x, y, z] in millimetres; default an equipment port that makes the system.', ...XYZ },
@@ -116,16 +133,19 @@ export function mepTools(env) {
     },
     {
       name: 'lighting_check', group: 'read', untrusted: true, title: 'Check illuminance in rooms',
-      description: 'Computes direct illuminance on a grid in each room from the luminaires that have a photometric file (photometry_set): minimum, average, maximum, uniformity and watts per square metre, checked against the targets you give. No inter-reflection and no shadows: a lower bound. Returns Problems for failed targets.',
+      description: 'Computes direct illuminance on a grid in each room from the luminaires that have a photometric file (photometry_set): minimum, average, maximum, uniformity and watts per square metre, checked against the targets you give. No inter-reflection and no shadows: a lower bound. Returns Problems for failed targets. Rooms come from the open model or, when its architecture is a linked model, from the loaded links (rooms_from).',
       inputSchema: obj({
         targets: obj({ avgLux: num('Required average illuminance, lux.', 0, 100000), minLux: num('Required lowest illuminance, lux.', 0, 100000), uniformity: num('Required lowest ÷ average, a ratio.', 0, 1), lpd: num('Highest power density, watts per square metre.', 0, 1000) }, [], 'Targets from the standard or the brief; leave out any you do not want checked.'),
         spacingMm: num('Grid spacing, millimetres.', 100, 5000, { default: 500 }), heightMm: num('Workplane height above the floor, millimetres.', 0, 5000, { default: 800 }),
         lightLossFactor: num('Light loss factor (maintenance), a ratio.', 0.1, 1, { default: 0.8 }),
+        rooms_from: ROOMS_FROM,
       }),
       run: (a) => {
-        const r = calcLighting(W(), { targets: a.targets, spacing: a.spacingMm, height: a.heightMm, llf: a.lightLossFactor });
-        if (!r.ok) failed(r, ['Call photometry_set for the luminaires, and draw closed walls for the rooms.']);
-        return { rooms: r.areas.map((x) => ({ name: x.name, luminaires: x.luminaires, points: x.res.stats.n, minLux: r1(x.res.stats.min), avgLux: r1(x.res.stats.avg), maxLux: r1(x.res.stats.max), uniformity: r2(x.res.stats.minAvg), wattsPerM2: r2(x.res.lpd), checks: x.checks })),
+        // FX.481: the rooms of the open model, else (or when asked) the rooms and spaces of the loaded linked models, placed where each link is
+        const src = roomsOrThrow(W(), a.rooms_from);
+        const r = calcLighting(W(), { rooms: src.rooms, targets: a.targets, spacing: a.spacingMm, height: a.heightMm, llf: a.lightLossFactor });
+        if (!r.ok) failed(r, r.key === 'calc.noroom' ? [loadedLinks().length ? 'Call link_rooms_list to see what the loaded links give, or draw closed walls.' : 'Load the linked architecture in the Linked models section (links_list shows what is loaded), or draw closed walls; then call lighting_check again.'] : ['Call photometry_set for the luminaires, and draw closed walls for the rooms.']);
+        return { rooms_from: src.from, links: src.links, rooms: r.areas.map((x, i) => ({ name: x.name, link: src.rooms[i]?.linkName || undefined, luminaires: x.luminaires, points: x.res.stats.n, minLux: r1(x.res.stats.min), avgLux: r1(x.res.stats.avg), maxLux: r1(x.res.stats.max), uniformity: r2(x.res.stats.minAvg), wattsPerM2: r2(x.res.lpd), checks: x.checks })),
           problems: problemsOut(r.problems), notes: notesOut(r.notes) };
       },
     },

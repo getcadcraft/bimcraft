@@ -11,6 +11,7 @@ import { propertyIndex } from './ifc-props.js';
 import * as WebIFC from './ifc/api.js';
 import { spaceSchedule, elementRows, totals, quantityFields, MAX_GROUP, tableCsv, totalsCsv } from './ifc-qto.js';
 import { summary as summary43, read43, quantitiesFile as quantities43 } from './ifc/ifc43.js';
+import { readAlignments, stationText } from './alignments-bim.js';   // 0.11 IFC43.3: IFC 4.3 alignments listed (carried as they are)
 import { cleanRules } from './ifc-checks.js';
 
 export function mountSidePanels(ctx) {
@@ -112,11 +113,20 @@ export function mountSidePanels(ctx) {
     viewSel.addEventListener('change', () => { ctx.qtoView = viewSel.value; renderQto(); });
     const csvBtn = el('div', { className: 'bc-find-row' }, el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-qto-csv': '', onClick: () => qtoCsv() }, el('i', { className: 'bi bi-download', 'aria-hidden': 'true' }), ' ', t('qto.csv')));
     if (ctx.qtoView === 'infra') {   // 0.8 SU.882: IFC 4.3 roads, rails, bridges and the rest, totalled per class
-      let rows = [], why = '';
-      try { rows = summary43(read43(ctx.ifc.api.file(ctx.model.modelID))); } catch (e) { why = String(e.message || e); }
+      let rows = [], why = '', aligns = [];
+      try { const f = ctx.ifc.api.file(ctx.model.modelID), r = read43(f); rows = summary43(r); aligns = readAlignments(f, r); } catch (e) { why = String(e.message || e); }
+      const yes = (v) => t(v ? 'qto.align.yes' : 'qto.align.no');
+      const alignBox = aligns.length ? el('div', { className: 'bc-qto-wrap', 'data-qto-aligns': '' },
+        el('p', { className: 'bc-muted' }, t('qto.align.count', { n: aligns.length })),
+        el('table', { className: 'bc-qto-table', 'data-qto-align-table': '' },
+          el('thead', {}, el('tr', {}, ['name', 'start', 'length', 'profile', 'cant', 'referents'].map((h) => el('th', { className: h === 'name' ? '' : 'n' }, t('qto.align.' + h))))),
+          el('tbody', {}, aligns.map((a) => el('tr', { 'data-qto-align': String(a.id) }, el('td', {}, a.name || '#' + a.id), el('td', { className: 'n' }, a.start === null ? '' : stationText(a.start)),
+            el('td', { className: 'n' }, a.length === null ? '' : fmtNum(Math.round(a.length * 100) / 100)), el('td', { className: 'n', 'data-align-profile': a.hasProfile ? '1' : '0' }, yes(a.hasProfile)),
+            el('td', { className: 'n', 'data-align-cant': a.hasCant ? '1' : '0' }, yes(a.hasCant)), el('td', { className: 'n' }, String(a.referents.length))))))) : null;
       const m = (v) => (v ? fmtNum(v) : '');
       ui.qto.replaceChildren(el('div', { className: 'bc-find', 'data-qto-infra': '' },
         el('label', { className: 'bc-clash' }, t('qto.view'), viewSel),
+        alignBox,
         why ? el('p', { className: 'bc-muted' }, t('qto.infra.failed', { why })) : rows.length ? el('p', { className: 'bc-muted' }, t('qto.infra.kinds', { n: rows.length })) : el('p', { className: 'bc-muted', 'data-qto-noinfra': '' }, t('qto.infra.none')),
         rows.length ? el('div', { className: 'bc-qto-wrap' }, el('table', { className: 'bc-qto-table', 'data-qto-table': '' },
           el('thead', {}, el('tr', {}, ['group', 'class', 'type'].map((h) => el('th', {}, t('qto.infra.' + h))), ['count', 'length', 'area', 'volume'].map((h) => el('th', { className: 'n' }, t('qto.infra.' + h))))),

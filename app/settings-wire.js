@@ -4,6 +4,7 @@
  * mountSettingsWire(ctx) is called once by init(); ctx carries what the closure shared with this code: values by name, and
  * accessors for the variables init() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
+import { setDragSelect } from './input-mouse.js';
 
 export function mountSettingsWire(ctx) {
   const { okMargin, okGeoCrs, readAssist, settings } = ctx;
@@ -22,7 +23,9 @@ export function mountSettingsWire(ctx) {
     if (typeof v.idsEmbed === 'boolean') settings.idsEmbed = v.idsEmbed;
     if (typeof v.ifcx === 'boolean') settings.ifcx = v.ifcx;
     if (typeof v.panelFocus === 'boolean') settings.panelFocus = v.panelFocus;
+    if (v.planDrag === 'pan' || v.planDrag === 'select') settings.planDrag = v.planDrag;   // m-1711
     readAssist(v);
   } catch (e) { /* private window or a damaged value: the defaults */ }
+  setDragSelect(settings.planDrag === 'select');
   window.bimcraftSettings = settings;   // for tests and the console
 }

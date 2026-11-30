@@ -1,0 +1,24 @@
+{
+  "id": "lowvolt",
+  "name": "Low-voltage calculation",
+  "version": "0.12.0",
+  "apps": [
+    "cadcraft",
+    "bimcraft"
+  ],
+  "api": "1.4",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": [
+    "panel",
+    "files",
+    "storage",
+    "problems",
+    "library.data"
+  ],
+  "description": "A supply, boards and circuits as a tree: cable size on your own capacity table, voltage drop, fault currents, disconnection time, selectivity, vehicle charging, arc flash, cable routes with tray and conduit fill, harmonics, national rule packs, your own device curves, a printable report, and a live link between windows. An aid, not an approval.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "help": "./help/help.js",
+  "default": "off"
+}

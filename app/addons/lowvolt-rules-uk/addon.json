@@ -1,0 +1,23 @@
+{
+  "id": "lowvolt-rules-uk",
+  "name": "Low-voltage rules: United Kingdom",
+  "version": "0.12.0",
+  "apps": [
+    "cadcraft",
+    "bimcraft"
+  ],
+  "api": "1.0",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": [],
+  "needs": [
+    {
+      "id": "lowvolt",
+      "range": "*"
+    }
+  ],
+  "description": "The UK rule pack for the Low-voltage calculation: voltage drop, disconnection time, ambient temperature and related limits, each with its standard and clause and marked as not read in the standard. No cable capacity table. An aid, not an approval.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "default": "off"
+}

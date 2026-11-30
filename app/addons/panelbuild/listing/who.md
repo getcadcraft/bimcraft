@@ -1,0 +1,3 @@
+- A panel builder laying out a cabinet before cutting the plate, to see whether the devices fit in depth as well as in width.
+- A control engineer who needs the terminal plan, device list and marker labels in the language of the customer or of the workshop.
+- A designer who wants the cabinet as STL or OBJ for the enclosure's maker or for a model.

@@ -8,6 +8,9 @@
  *     (their inner faces, anticlockwise; free-standing walls inside a room are its holes); outlines are the building's outer
  *     faces (anticlockwise), one per separate building on the level.
  *   loopAt(loops, p) → the room (or outline) containing p (the smallest), or null
+ *   planLoops(polys, { lines }) (0.10, bk-tools-a-10): lines = [[a, b]…] are boundaries with no thickness (room separators, area
+ *     boundaries). A line bounds on both of its sides; the part of it inside a wall is ignored; an end that reaches nothing bounds
+ *     nothing (the loop goes round it and it is taken out again). With no lines the result is what it always was.
  *
  * How: every edge of every outline, split where edges cross or overlap (a T wall's end lies along the through wall's face);
  * a piece is on the boundary of the walls when one side of it is inside a wall and the other is not; turned so the free
@@ -20,12 +23,17 @@ const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
 const cross = (a, b) => a[0] * b[1] - a[1] * b[0];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
 
-export function planLoops(polys, { snap = 1e-3 } = {}) {
+export function planLoops(polys, { snap = 1e-3, lines = [] } = {}) {
   const edges = [];
   for (const p of polys) for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; if (Math.hypot(b[0] - a[0], b[1] - a[1]) > EPS) edges.push([a, b]); }
+  const wallEdges = edges.length;   // the edges after these are lines (no thickness)
+  for (const l of lines || []) { const a = l[0], b = l[1]; if (a && b && Math.hypot(b[0] - a[0], b[1] - a[1]) > EPS) edges.push([[a[0], a[1]], [b[0], b[1]]]); }
   // split every edge at the points where others cross or touch it
   const cuts = edges.map(() => [0, 1]);
-  for (let i = 0; i < edges.length; i++) for (let j = i + 1; j < edges.length; j++) {
+  // #1995: only pairs whose boxes meet are tested (every edge against every other was O(n²): 10 s of a 3,400-wall set of sheets). Each box
+  // is grown by more than any test below can reach past its edge (t, u within EPS of [0, 1]; collinear ends inside), so the pairs left out
+  // are exactly ones the tests turn down: the same cuts, in a different order, which the sort below makes the same.
+  for (const [i, j] of edgePairs(edges)) {
     const [a, b] = edges[i], [c, d] = edges[j];
     const r = sub(b, a), s = sub(d, c), den = cross(r, s), ca = sub(c, a);
     if (Math.abs(den) < 1e-12 * Math.hypot(...r) * Math.hypot(...s)) {
@@ -41,9 +49,27 @@ export function planLoops(polys, { snap = 1e-3 } = {}) {
     if (t > EPS && t < 1 - EPS) cuts[i].push(t);
     if (u > EPS && u < 1 - EPS) cuts[j].push(u);
   }
-  const key = (p) => Math.round(p[0] / snap) + ',' + Math.round(p[1] / snap);
+  // FX.610: nodes merge by distance, not by a rounded key. Math.round(x / snap) sent two copies of one point to different keys when x / snap
+  // landed on a tie (-115.8875 / 0.001 = -115887.5) and the two computations differed by one bit. A grid of cells snap wide; a point joins the
+  // first node within snap in its own or a neighbouring cell.
   const pts = new Map();
-  const node = (p) => { const k = key(p); if (!pts.has(k)) pts.set(k, [p[0], p[1]]); return k; };
+  const cells = new Map();
+  let nodeN = 0;
+  const node = (p) => {
+    const cx = Math.floor(p[0] / snap), cy = Math.floor(p[1] / snap);
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+      for (const k of cells.get((cx + dx) + ',' + (cy + dy)) || []) {
+        const q = pts.get(k);
+        if (Math.abs(q[0] - p[0]) <= snap && Math.abs(q[1] - p[1]) <= snap) return k;
+      }
+    }
+    const k = 'n' + (nodeN++);
+    pts.set(k, [p[0], p[1]]);
+    const ck = cx + ',' + cy;
+    if (!cells.has(ck)) cells.set(ck, []);
+    cells.get(ck).push(k);
+    return k;
+  };
   const pieces = new Map();
   edges.forEach(([a, b], i) => {
     const ts = [...new Set(cuts[i].map((x) => Math.round(x * 1e9) / 1e9))].sort((x, y) => x - y);
@@ -51,22 +77,29 @@ export function planLoops(polys, { snap = 1e-3 } = {}) {
       const p = [a[0] + (b[0] - a[0]) * ts[k], a[1] + (b[1] - a[1]) * ts[k]], q = [a[0] + (b[0] - a[0]) * ts[k + 1], a[1] + (b[1] - a[1]) * ts[k + 1]];
       const kp = node(p), kq = node(q);
       if (kp === kq) continue;
-      const id = kp < kq ? kp + '|' + kq : kq + '|' + kp;
-      if (!pieces.has(id)) pieces.set(id, [kp, kq]);
+      const id = kp < kq ? kp + '|' + kq : kq + '|' + kp;   // ids are 'n<number>': any fixed order of the pair will do
+      if (!pieces.has(id)) pieces.set(id, [kp, kq, i >= wallEdges]);   // a line lying along a wall's face is the wall's face
     }
   });
   // which pieces are on the boundary, turned so the free side is on the left
-  const inside = (x, y) => polys.some((p) => inPoly(x, y, p));
+  const inside = insideAny(polys);   // #1995: polys.some(inPoly) through a grid of their boxes (a point outside a box is never inside it)
   const out = new Map();   // node → [{ to, ang }]
-  for (const [kp, kq] of pieces.values()) {
-    const p = pts.get(kp), q = pts.get(kq), d = sub(q, p), L = Math.hypot(...d);
-    const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], n = [-d[1] / L, d[0] / L], h = Math.min(0.5, L / 4);
-    const left = inside(m[0] + n[0] * h, m[1] + n[1] * h), right = inside(m[0] - n[0] * h, m[1] - n[1] * h);
-    if (left === right) continue;
-    const [from, to] = left ? [kq, kp] : [kp, kq];   // free on the left
+  const push = (from, to) => {
     if (!out.has(from)) out.set(from, []);
     const a = pts.get(from), b = pts.get(to);
     out.get(from).push({ to, ang: Math.atan2(b[1] - a[1], b[0] - a[0]), used: false });
+  };
+  for (const [kp, kq, line] of pieces.values()) {
+    const p = pts.get(kp), q = pts.get(kq), d = sub(q, p), L = Math.hypot(...d);
+    const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], n = [-d[1] / L, d[0] / L], h = Math.min(0.5, L / 4);
+    const left = inside(m[0] + n[0] * h, m[1] + n[1] * h), right = inside(m[0] - n[0] * h, m[1] - n[1] * h);
+    if (line) {   // free space on both sides: it bounds both (once each way); inside a wall it bounds nothing
+      if (!left) push(kp, kq);
+      if (!right) push(kq, kp);
+      continue;
+    }
+    if (left === right) continue;
+    if (left) push(kq, kp); else push(kp, kq);   // free on the left
   }
   // walk the loops
   const loops = [];
@@ -89,7 +122,7 @@ export function planLoops(polys, { snap = 1e-3 } = {}) {
       }
       cur = at; e = best;
     }
-    if (loop.length >= 3 && e && e.to === start) loops.push(clean(loop.map((k) => pts.get(k))));
+    if (loop.length >= 3 && e && e.to === start) loops.push(clean(edges.length > wallEdges ? unspur(loop.map((k) => pts.get(k))) : loop.map((k) => pts.get(k))));
   }
   const rooms = [], islands = [], outlines = [];
   for (const l of loops) {
@@ -118,6 +151,15 @@ export function loopAt(loops, p) {
   return loops.filter((l) => inPoly(p[0], p[1], l.poly) && !(l.holes || []).some((h) => inPoly(p[0], p[1], h))).sort((a, b) => Math.abs(a.area) - Math.abs(b.area))[0] || null;
 }
 
+/**
+ * 0.12 DOME.28: the loop a ceiling covers. A ceiling by room or by building follows the walls (its seed); a ceiling by OUTLINE (mode 'outline')
+ * keeps the outline it was drawn with (c.points) and covers exactly that. null when there is nothing to cover.
+ */
+export function ceilingLoop(c, L) {
+  if (c.mode === 'outline') return c.points && c.points.length >= 3 ? { poly: c.points, holes: [], area: Math.abs(area(c.points)), perimeter: perim(c.points), centroid: centroid(c.points) } : null;
+  return loopAt(c.mode === 'building' ? L.outlines : L.rooms, c.seed);
+}
+
 export function area(p) { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - a[1] * b[0]; } return s / 2; }
 export function perim(p) { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += Math.hypot(b[0] - a[0], b[1] - a[1]); } return s; }
 export function centroid(p) {
@@ -139,6 +181,53 @@ export function labelPoint(p) {
   for (let i = 0; i + 1 < xs.length; i += 2) if (!best || xs[i + 1] - xs[i] > best[1] - best[0]) best = [xs[i], xs[i + 1]];
   return best ? [(best[0] + best[1]) / 2, c[1]] : c;
 }
+/** The pairs [i, j] (i < j, each once) of segments whose boxes, grown by 1e-5 of their length + 1e-6, meet: a uniform grid. */
+function edgePairs(edges) {
+  const n = edges.length, bx = new Float64Array(n * 4);
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    const [a, b] = edges[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = 1e-5 * L + 1e-6;
+    bx[4 * i] = Math.min(a[0], b[0]) - m; bx[4 * i + 1] = Math.min(a[1], b[1]) - m; bx[4 * i + 2] = Math.max(a[0], b[0]) + m; bx[4 * i + 3] = Math.max(a[1], b[1]) + m;
+    sum += L;
+  }
+  const out = [];
+  if (n < 2) return out;
+  if (!(sum > 0) || !bx.every(Number.isFinite)) { for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) out.push([i, j]); return out; }   // not a plan the grid can hold: every pair, as before
+  const cell = Math.max(sum / n, 1e-3), grid = new Map();
+  const cx = (v) => Math.floor(v / cell);
+  for (let i = 0; i < n; i++) {
+    const x0 = cx(bx[4 * i]), y0 = cx(bx[4 * i + 1]), x1 = cx(bx[4 * i + 2]), y1 = cx(bx[4 * i + 3]);
+    if ((x1 - x0 + 1) * (y1 - y0 + 1) > 4096) { (grid.get('big') || grid.set('big', []).get('big')).push(i); continue; }   // a huge box: met by everyone
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) { const k = x + ',' + y; let l = grid.get(k); if (!l) grid.set(k, (l = [])); l.push(i); }
+  }
+  const big = grid.get('big') || [];
+  const seen = new Int32Array(n).fill(-1);
+  const meet = (i, j) => bx[4 * i] <= bx[4 * j + 2] && bx[4 * j] <= bx[4 * i + 2] && bx[4 * i + 1] <= bx[4 * j + 3] && bx[4 * j + 1] <= bx[4 * i + 3];
+  for (let i = 0; i < n; i++) {
+    const js = [];
+    const take = (j) => { if (j > i && seen[j] !== i) { seen[j] = i; if (meet(i, j)) js.push(j); } };
+    const x0 = cx(bx[4 * i]), y0 = cx(bx[4 * i + 1]), x1 = cx(bx[4 * i + 2]), y1 = cx(bx[4 * i + 3]);
+    if ((x1 - x0 + 1) * (y1 - y0 + 1) > 4096) { for (let j = i + 1; j < n; j++) take(j); }
+    else { for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (const j of grid.get(x + ',' + y) || []) take(j); for (const j of big) take(j); }
+    js.sort((p, q) => p - q);
+    for (const j of js) out.push([i, j]);
+  }
+  return out;
+}
+/** (x, y) → is it inside any of the polygons (inPoly), checking only the polygons whose box holds the point. */
+function insideAny(polys) {
+  const boxes = polys.map((p) => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const q of p) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < y0) y0 = q[1]; if (q[1] > y1) y1 = q[1]; } return [x0, y0, x1, y1]; });
+  if (polys.length < 32 || !boxes.every((b) => b.every(Number.isFinite))) return (x, y) => polys.some((p) => inPoly(x, y, p));
+  let sum = 0; for (const b of boxes) sum += Math.max(b[2] - b[0], b[3] - b[1]);
+  const cell = Math.max(sum / boxes.length, 1e-3), grid = new Map(), cx = (v) => Math.floor(v / cell), wide = [];
+  boxes.forEach((b, i) => {
+    const x0 = cx(b[0]), y0 = cx(b[1]), x1 = cx(b[2]), y1 = cx(b[3]);
+    if ((x1 - x0 + 1) * (y1 - y0 + 1) > 4096) { wide.push(i); return; }
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) { const k = x + ',' + y; let l = grid.get(k); if (!l) grid.set(k, (l = [])); l.push(i); }
+  });
+  const hold = (i, x, y) => { const b = boxes[i]; return x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3] && inPoly(x, y, polys[i]); };
+  return (x, y) => { for (const i of grid.get(cx(x) + ',' + cx(y)) || []) if (hold(i, x, y)) return true; for (const i of wide) if (hold(i, x, y)) return true; return false; };
+}
 export function inPoly(x, y, p) {
   let inside = false;
   for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
@@ -146,6 +235,20 @@ export function inPoly(x, y, p) {
     if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
   }
   return inside;
+}
+/** A loop that ran out along a line that ends in the open and back again: the way out and back is taken off. */
+function unspur(q) {
+  let again = true;
+  while (again && q.length >= 3) {
+    again = false;
+    for (let i = 0; i < q.length; i++) {
+      const a = q[(i + q.length - 1) % q.length], c = q[(i + 1) % q.length];
+      if (Math.hypot(a[0] - c[0], a[1] - c[1]) > 1e-6) continue;
+      if (i + 1 < q.length) q.splice(i, 2); else { q.splice(i, 1); q.splice(0, 1); }   // the tip and the second copy of where it left
+      again = true; break;
+    }
+  }
+  return q;
 }
 /** Drop repeated and collinear points of a loop. */
 function clean(p) {

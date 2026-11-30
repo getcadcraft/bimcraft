@@ -1,0 +1,112 @@
+{
+ "format": "cadcraft-lowvolt-rules",
+ "version": 1,
+ "id": "lowvolt-rules-uk",
+ "name": "Low-voltage rules: United Kingdom",
+ "region": "GB",
+ "researched": "2026-11-25",
+ "sources": [
+  {
+   "key": "bs7671",
+   "title": "BS 7671 Requirements for Electrical Installations (IET Wiring Regulations)",
+   "edition": "18th edition; the amendment in force is the one to check",
+   "held": false
+  }
+ ],
+ "values": [
+  {
+   "key": "maxDropPct",
+   "value": 5,
+   "unit": "%",
+   "standard": "bs7671",
+   "clause": "Appendix 4, section 6.4",
+   "read": "none",
+   "where": "Not read in the standard; typed from general knowledge of where the standard sets it. Check it against the edition you work to.",
+   "note": "Voltage drop from the origin to any point: 5 % for uses other than lighting."
+  },
+  {
+   "key": "lightingMaxDropPct",
+   "value": 3,
+   "unit": "%",
+   "standard": "bs7671",
+   "clause": "Appendix 4, section 6.4",
+   "read": "none",
+   "where": "Not read in the standard; typed from general knowledge of where the standard sets it. Check it against the edition you work to.",
+   "note": "Voltage drop for lighting circuits."
+  },
+  {
+   "key": "tFinalS",
+   "value": 0.4,
+   "unit": "s",
+   "standard": "bs7671",
+   "clause": "411.3.2.2 and Table 41.1",
+   "read": "none",
+   "where": "Not read in the standard; typed from general knowledge of where the standard sets it. Check it against the edition you work to.",
+   "note": "Disconnection time, TN system, final circuits up to 32 A, 230 V to earth."
+  },
+  {
+   "key": "finalMaxA",
+   "value": 32,
+   "unit": "A",
+   "standard": "bs7671",
+   "clause": "411.3.2.2",
+   "read": "none",
+   "where": "Not read in the standard; typed from general knowledge of where the standard sets it. Check it against the edition you work to.",
+   "note": "Which final circuits the 0.4 s applies to."
+  },
+  {
+   "key": "tDistS",
+   "value": 5,
+   "unit": "s",
+   "standard": "bs7671",
+   "clause": "411.3.2.3",
+   "read": "none",
+   "where": "Not read in the standard; typed from general knowledge of where the standard sets it. Check it against the edition you work to.",
+   "note": "Disconnection time, TN system, distribution circuits."
+  },
+  {
+   "key": "ttFinalS",
+   "value": 0.2,
+   "unit": "s",
+   "standard": "bs7671",
+   "clause": "Table 41.1",
+   "read": "none",
+   "where": "Not read in the standard; typed from general knowledge of where the standard sets it. Check it against the edition you work to.",
+   "note": "Disconnection time, TT system, final circuits, 230 V to earth."
+  },
+  {
+   "key": "ttDistS",
+   "value": 1,
+   "unit": "s",
+   "standard": "bs7671",
+   "clause": "411.3.2.4",
+   "read": "none",
+   "where": "Not read in the standard; typed from general knowledge of where the standard sets it. Check it against the edition you work to.",
+   "note": "Disconnection time, TT system, distribution circuits."
+  },
+  {
+   "key": "tableRefC",
+   "value": 30,
+   "unit": "°C",
+   "standard": "bs7671",
+   "clause": "Appendix 4, Table 4B1",
+   "read": "none",
+   "where": "Not read in the standard; typed from general knowledge of where the standard sets it. Check it against the edition you work to.",
+   "note": "Reference ambient temperature of the current-carrying capacity tables for cables in air."
+  },
+  {
+   "key": "ambientC",
+   "value": 30,
+   "unit": "°C",
+   "standard": "bs7671",
+   "clause": "Appendix 4, Table 4B1",
+   "read": "none",
+   "where": "Not read in the standard; typed from general knowledge of where the standard sets it. Check it against the edition you work to.",
+   "note": "Ambient temperature used when a cable has none of its own."
+  }
+ ],
+ "notes": [
+  "Cable capacity tables are not included: paste the table of the edition you work to into the calculation.",
+  "No value in this pack was read in the standard itself."
+ ]
+}

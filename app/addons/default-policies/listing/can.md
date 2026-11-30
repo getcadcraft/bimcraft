@@ -1,0 +1,7 @@
+- Set the unit system for every app (metric or imperial) and the office name written into a saved file. Settings, Global, Default Policies. {#dp-engine}
+- Set the heights of annotations on paper: text, dimensions, tags, room names, grid bubbles, titles and schedules. Settings, Global, Default Policies. {#dp-engine}
+- In BimCraft, set what a new building starts with: its units, number of levels, level names, level height, the first wall type, the detail level tags, the first sheet (paper, scale, number and name, or none) and the tool that comes after Create. Settings, BimCraft, Default Policies. {#dp-engine}
+- In CadCraft, set the units, the length format, the precision, the height of new text and the first sheet's paper. Settings, CadCraft, Default Policies. {#dp-engine}
+- In TakeoffCraft, set how a schedule is grouped, whether it shows totals, its title and its column headings. {#dp-engine}
+- Keep one set for metric projects and one for imperial projects where a policy depends on the system. {#dp-engine}
+- Save your defaults to a file and load them on another computer; reset one app's policies or all of them. {#dp-engine}

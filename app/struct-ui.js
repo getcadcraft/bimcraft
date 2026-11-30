@@ -1,0 +1,335 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/**
+ * struct-ui.js — beams, pad footings, pile caps and piles on the plan (0.12 FX.478 / FX.479, suggestions #1982 and #1983),
+ * through model-ui.js `extend()`:
+ *   Beam     [data-mtool="beam"]     click two points: a beam between them (snaps to grid crossings, columns and walls);
+ *                                    concrete, steel section (family [data-beam-family] + size [data-beam-section]) or timber;
+ *                                    top at the level above (+ offset) or a fixed height
+ *   Footing  [data-mtool="footing"]  click: a pad footing, a pile cap with its piles, or a single pile there;
+ *                                    "Under every column" [data-ft-cols]; Top [data-ft-top] = its top from the level (negative =
+ *                                    below); "Columns down to it" [data-ft-lower] takes the columns standing over it down to its top;
+ *                                    "Columns onto footings" [data-ft-onto] does that for the footings already there
+ * Beams (overhead) and footings (below) are dashed on their level's plan and picked there, in the 3D view and in the model
+ * tree; Properties changes them; Delete removes them. Schedules: Columns, Beams, Footings and piles (by type).
+ * IFC: model-beams.js, model-footings.js, struct-types.js. Test hook: window.bimcraftStructure = { state, api }.
+ */
+import { BEAM_DEFAULTS, readBeams, placeBeams, changeBeam, removeBeams } from './model-beams.js';
+import { FOOTING_DEFAULTS, PILE_COUNTS, PILE_KINDS, capSize, pileLayout, footingPoly, footingAt, readFootings, readPiles, placeFootings, changeFooting, removeFootings, placePiles, changePile, removePiles, columnsOntoFootings } from './model-footings.js';
+import { readColumns } from './model-columns.js';
+import { memberSpec, sectionFamilies, sectionNames, sectionLabel, sectionRecord } from './struct-types.js';
+import { ModelWriter } from './model-write.js';
+import { fmtLen, parseLen, isMetric } from './model-units.js';
+import { el } from './ui-util.js';
+
+/** The section selects (a family, then its sizes), shared with the Column tool (model-grids-ui.js). */
+export function fillFamilies(sel, cur) {
+  if (!sel) return;
+  if (!sel.options.length) sel.replaceChildren(...sectionFamilies().map((f) => el('option', { value: f.id }, f.id + ' (' + f.source.toUpperCase() + ')')));   // i18n-ignore: section designations
+  if (cur) sel.value = cur;
+}
+export function fillSizes(sel, family, cur) {
+  if (!sel) return;
+  if (sel.dataset.family !== family) { sel.dataset.family = family; sel.replaceChildren(...sectionNames(family).map((n) => el('option', { value: n }, sectionLabel(n)))); }
+  if (cur && [...sel.options].some((o) => o.value === cur)) sel.value = cur;
+}
+export const familyOf = (name) => sectionRecord(name)?.family || 'W';
+export const firstOf = (family) => sectionNames(family)[0] || '';
+
+export function mountStructure(modelUi) {
+  const R = {
+    beams: [], foots: [], piles: [], cols: [],
+    a: null, hover: null,
+    beam: { kind: 'concrete', width: BEAM_DEFAULTS.width, depth: BEAM_DEFAULTS.depth, section: BEAM_DEFAULTS.section, top: 'level', height: BEAM_DEFAULTS.height, topOffset: 0 },
+    ft: { ...FOOTING_DEFAULTS, lower: true },
+  };
+  let A = null;
+  const t = (...a) => A.t(...a);
+  const W = () => new ModelWriter(A.ed().W, A.ed().api, A.ed().mid);
+  const L = (mm) => fmtLen(mm, A.units());
+  const levelGuid = () => A.S.data.levels.find((l) => l.id === A.S.level)?.guid;
+  const levelName = (id) => A.S.data?.levels.find((l) => l.id === id)?.name || '';
+  const hint = (key) => { const h = A.root.querySelector('[data-model-hint]'); if (h) h.textContent = t(key); };
+  const hintNow = () => hint(A.S.tool === 'footing' ? 'struct.hint.footing' : R.a ? 'struct.hint.beam2' : 'struct.hint.beam');
+  const pp = (poly) => poly.map((p, i) => [p[0], p[1], poly[(i + 1) % poly.length][0], poly[(i + 1) % poly.length][1]]);
+  const ring = (c, r, n = 20) => { const pts = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; pts.push([c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)]); } return pts; };
+  const several = (ops) => (ed) => { let r = null; for (const o of ops) { const r2 = o(ed); r = r ? { ...r2, journal: A.mergeJournals(r.journal, r2.journal) } : r2; } return r; };
+
+  function read() {
+    const ed = A.ed();
+    if (!ed || ed.mid == null) { R.beams = []; R.foots = []; R.piles = []; R.cols = []; return; }
+    try { const w = W(); R.beams = readBeams(w); R.foots = readFootings(w); R.piles = readPiles(w); R.cols = readColumns(w); } catch (e) { R.beams = []; R.foots = []; R.piles = []; R.cols = []; }
+  }
+  const beamSpec = () => {
+    const b = R.beam, above = A.levelAbove(), toLevel = b.top !== 'fixed' && above;
+    return { shape: b.kind === 'steel' ? 'steel' : 'rect', width: b.width, depth: b.depth, section: b.section, material: b.kind === 'steel' ? 'steel' : b.kind,
+      topLevel: toLevel ? above.guid : '', topOffset: toLevel ? b.topOffset : 0, height: b.height };
+  };
+  /** The beam's rectangle on the plan. */
+  const beamPoly = (a, b, width) => {
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [-(b[1] - a[1]) / len * width / 2, (b[0] - a[0]) / len * width / 2];
+    return [[a[0] - n[0], a[1] - n[1]], [b[0] - n[0], b[1] - n[1]], [b[0] + n[0], b[1] + n[1]], [a[0] + n[0], a[1] + n[1]]];
+  };
+  const beamWidth = () => { try { return memberSpec(beamSpec()).width; } catch (e) { return R.beam.width; } };
+  const ftSpec = () => {
+    const f = R.ft;
+    return { kind: f.kind, width: f.width, length: f.length, thickness: f.thickness, angle: 0, top: f.top, piles: f.kind === 'pilecap' ? f.piles : 0, pileDia: f.pileDia, pileLength: f.pileLength, pileSpacing: f.pileSpacing, pileKind: f.pileKind, lowerColumns: !!f.lower };
+  };
+  function placeAt(points) {
+    if (!points.length) return;
+    if (R.ft.kind === 'pile') {
+      A.commit(placePiles({ storey: levelGuid(), points, diameter: R.ft.pileDia, length: R.ft.pileLength, top: R.ft.top, kind: R.ft.pileKind }), { label: points.length > 1 ? t('struct.pile.n', { n: points.length }) : t('struct.pile'), verb: t('model.verb.placed') });
+      return;
+    }
+    const one = t(R.ft.kind === 'pilecap' ? 'struct.ft.pilecap' : 'struct.ft.pad');
+    A.commit(placeFootings({ storey: levelGuid(), points, ...ftSpec() }), { label: points.length > 1 ? t('struct.ft.n', { n: points.length }) : one, verb: t('model.verb.placed') });
+  }
+  function underColumns() {
+    const cols = R.cols.filter((c) => c.storey === A.S.level);
+    if (!cols.length) { A.host.status(t('struct.ft.nocols'), true); return; }
+    const here = R.foots.filter((f) => f.storey === A.S.level), lone = R.piles.filter((p) => p.storey === A.S.level && !p.cap);
+    const pts = cols.filter((c) => !footingAt(here, c.at) && !lone.some((p) => Math.hypot(p.at[0] - c.at[0], p.at[1] - c.at[1]) < 1)).map((c) => c.at);
+    if (!pts.length) { A.host.status(t('struct.ft.allthere'), true); return; }
+    placeAt(pts);
+  }
+
+  // ---- the option rows (ui.inc [data-mopts="beam"], [data-mopts="footing"]) ----
+  function bindRows() {
+    const root = A.root, q = (s) => root.querySelector(s);
+    const kind = q('[data-beam-kind]');
+    if (kind && !kind.dataset.bound) {
+      kind.dataset.bound = '1';
+      kind.addEventListener('change', () => { R.beam.kind = kind.value; bindRows(); A.drawOverlay(); });
+      const len = (sel, obj, key, min, any = false) => { const i = q(sel); i?.addEventListener('change', () => { const mm = parseLen(i.value, A.units()); if (Number.isFinite(mm) && (any || mm >= min)) obj[key] = mm; else A.host.status(t('model.err.length'), true); i.value = L(obj[key]); if (obj === R.ft && (key === 'pileDia' || key === 'pileSpacing')) capAuto(); bindRows(); A.drawOverlay(); }); i?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); i.blur(); } }); };
+      len('[data-beam-width]', R.beam, 'width', 10); len('[data-beam-depth]', R.beam, 'depth', 10); len('[data-beam-height]', R.beam, 'height', 0, true); len('[data-beam-offset]', R.beam, 'topOffset', 0, true);
+      q('[data-beam-family]')?.addEventListener('change', (e) => { R.beam.section = firstOf(e.target.value); bindRows(); A.drawOverlay(); });
+      q('[data-beam-section]')?.addEventListener('change', (e) => { R.beam.section = e.target.value; A.drawOverlay(); });
+      q('[data-beam-top]')?.addEventListener('change', (e) => { R.beam.top = e.target.value; bindRows(); });
+      // footings
+      q('[data-ft-kind]')?.addEventListener('change', (e) => { R.ft.kind = e.target.value; if (R.ft.kind === 'pilecap') capAuto(); bindRows(); A.drawOverlay(); });
+      len('[data-ft-width]', R.ft, 'width', 100); len('[data-ft-length]', R.ft, 'length', 100); len('[data-ft-thick]', R.ft, 'thickness', 50); len('[data-ft-top]', R.ft, 'top', 0, true);
+      len('[data-ft-piledia]', R.ft, 'pileDia', 50); len('[data-ft-pilelen]', R.ft, 'pileLength', 300); len('[data-ft-pilespace]', R.ft, 'pileSpacing', 100);
+      q('[data-ft-piles]')?.addEventListener('change', (e) => { R.ft.piles = Number(e.target.value) || 0; capAuto(); bindRows(); A.drawOverlay(); });
+      q('[data-ft-pilekind]')?.addEventListener('change', (e) => { R.ft.pileKind = e.target.value; });
+      q('[data-ft-lower]')?.addEventListener('change', (e) => { R.ft.lower = e.target.checked; });
+      q('[data-ft-cols]')?.addEventListener('click', () => underColumns());
+      q('[data-ft-onto]')?.addEventListener('click', () => A.commit(columnsOntoFootings(levelGuid()), { label: t('model.col'), verb: t('model.verb.changed') }));
+    }
+    const set = (sel, v) => { const i = q(sel); if (i && document.activeElement !== i) i.value = v; };
+    const show = (sel, on) => { const i = q(sel); const lab = i?.closest('label') || i; if (lab) lab.hidden = !on; };
+    // beam
+    const b = R.beam, steel = b.kind === 'steel';
+    if (kind) kind.value = b.kind;
+    fillFamilies(q('[data-beam-family]'), familyOf(b.section)); fillSizes(q('[data-beam-section]'), familyOf(b.section), sectionRecord(b.section)?.name);
+    set('[data-beam-width]', L(b.width)); set('[data-beam-depth]', L(b.depth)); set('[data-beam-height]', L(b.height)); set('[data-beam-offset]', L(b.topOffset));
+    show('[data-beam-width]', !steel); show('[data-beam-depth]', !steel); show('[data-beam-family]', steel); show('[data-beam-section]', steel);
+    const bt = q('[data-beam-top]'); if (bt) bt.value = b.top;
+    show('[data-beam-height]', b.top === 'fixed'); show('[data-beam-offset]', b.top !== 'fixed');
+    // footing
+    const f = R.ft, pile = f.kind === 'pile', cap = f.kind === 'pilecap';
+    const fk = q('[data-ft-kind]'); if (fk) fk.value = f.kind;
+    const pn = q('[data-ft-piles]');
+    if (pn && !pn.options.length) pn.replaceChildren(...PILE_COUNTS.filter((n) => n > 0).map((n) => el('option', { value: String(n) }, String(n))));
+    if (pn) pn.value = String(f.piles || 4);
+    const pk = q('[data-ft-pilekind]'); if (pk) pk.value = f.pileKind;
+    const lw = q('[data-ft-lower]'); if (lw) lw.checked = !!f.lower;
+    set('[data-ft-width]', L(f.width)); set('[data-ft-length]', L(f.length)); set('[data-ft-thick]', L(f.thickness)); set('[data-ft-top]', L(f.top));
+    set('[data-ft-piledia]', L(f.pileDia)); set('[data-ft-pilelen]', L(f.pileLength)); set('[data-ft-pilespace]', L(f.pileSpacing));
+    show('[data-ft-width]', !pile); show('[data-ft-length]', !pile); show('[data-ft-thick]', !pile);
+    show('[data-ft-piles]', cap); show('[data-ft-pilespace]', cap); show('[data-ft-piledia]', cap || pile); show('[data-ft-pilelen]', cap || pile); show('[data-ft-pilekind]', cap || pile);
+    show('[data-ft-lower]', true);
+  }
+  /** A pile cap's size follows its piles (150 mm of concrete round them). */
+  function capAuto() { if (R.ft.kind !== 'pilecap') return; const s = capSize(R.ft.piles || 4, R.ft.pileSpacing, R.ft.pileDia); R.ft.width = s.width; R.ft.length = s.length; if (R.ft.thickness < 600) R.ft.thickness = 900; }
+
+  // ---- schedules: by type ----
+  const vol = (mm3) => (isMetric(A.units()) ? (mm3 / 1e9).toFixed(2) + ' m³' : (mm3 / 304.8 ** 3).toFixed(1) + ' ft³');
+  const mass = (kg) => (kg > 0 ? (isMetric(A.units()) ? Math.round(kg) + ' kg' : Math.round(kg / 0.45359237) + ' lb') : '');
+  const matWord = (m) => t('struct.mat.' + m);
+  function byType(list, nameOf, more) {
+    const g = new Map();
+    for (const x of list) { const k = nameOf(x); if (!g.has(k)) g.set(k, { name: k, n: 0, len: 0, vol: 0, kg: 0, ids: [], first: x, all: [] }); const r = g.get(k); r.n++; r.ids.push(x.id); r.all.push(x); more(r, x); }
+    return [...g.values()].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  }
+  function structSchedules() {
+    const k = A.kb(), safe = (x) => { try { return memberSpec(x); } catch (e) { return null; } };
+    const members = (list, lenOf) => {
+      const rows = byType(list.map((x) => ({ x, s: safe(x) })).filter((q) => q.s).map(({ x, s }) => ({ ...x, _s: s })), (x) => x.typeName || x._s.name, (r, x) => { const l = lenOf(x); r.len += l; r.vol += x._s.area * l; r.kg += x._s.mass * l / 1000; });
+      return {
+        head: [t('struct.sch.type'), t('struct.sch.material'), t('model.sch.count.h'), t('struct.sch.length'), t('struct.sch.volume'), t('struct.sch.weight')],
+        rows: rows.map((r) => [r.name, matWord(r.first._s.material), String(r.n), L(r.len), vol(r.vol), mass(r.kg)]),
+        nums: rows.map((r) => [r.n, r.len, r.vol, r.kg]),
+        total: [t('model.sch.total'), '', String(rows.reduce((s, r) => s + r.n, 0)), L(rows.reduce((s, r) => s + r.len, 0)), vol(rows.reduce((s, r) => s + r.vol, 0)), mass(rows.reduce((s, r) => s + r.kg, 0))],
+        ids: rows.map((r) => r.ids), keys: rows.map((r) => r.ids.map((id) => k + id)),
+      };
+    };
+    const oneOf = (r, f) => (r.all.every((x) => Math.abs(f(x) - f(r.first)) < 0.5) ? L(f(r.first)) : t('model.prop.mixed'));   // a type's rows that differ say so
+    const fr = [
+      ...byType(R.foots, (f) => f.typeName || t('struct.ft.' + f.kind), (r, f) => { r.vol += f.width * f.length * f.thickness; }).map((r) => ({ ...r, kind: t(r.first.kind === 'pilecap' ? 'struct.ft.pilecap' : 'struct.ft.pad'), size: L(r.first.width) + ' × ' + L(r.first.length) + ' × ' + L(r.first.thickness), top: oneOf(r, (f) => f.top) })),
+      ...byType(R.piles, (p) => p.typeName || t('struct.pile'), (r, p) => { r.vol += Math.PI * (p.diameter / 2) ** 2 * p.length; }).map((r) => ({ ...r, kind: t('struct.pile'), size: '⌀ ' + L(r.first.diameter) + (r.all.every((p) => Math.abs(p.length - r.first.length) < 0.5) ? ' × ' + L(r.first.length) : ''), top: oneOf(r, (p) => p.top) })),
+    ];
+    const footings = {
+      head: [t('struct.sch.type'), t('struct.sch.kind'), t('struct.sch.size'), t('struct.ft.top'), t('model.sch.count.h'), t('struct.sch.volume')],
+      rows: fr.map((r) => [r.name, r.kind, r.size, r.top, String(r.n), vol(r.vol)]), nums: fr.map((r) => [r.n, r.vol]),
+      total: [t('model.sch.total'), '', '', '', String(fr.reduce((s, r) => s + r.n, 0)), vol(fr.reduce((s, r) => s + r.vol, 0))],
+      ids: fr.map((r) => r.ids), keys: fr.map((r) => r.ids.map((id) => k + id)),
+    };
+    return { columns: members(R.cols, (c) => c.h - (c.baseOffset || 0)), beams: members(R.beams, (b) => b.len), footings };
+  }
+
+  A = modelUi.extend({
+    tools: ['beam', 'footing'],
+    hint: (name) => (name === 'footing' ? 'struct.hint.footing' : 'struct.hint.beam'),
+    typed: () => false,
+    classes: /^Ifc(Beam|Footing|Pile)$/,
+    snapCtx(ctx) { if (A.S.tool === 'beam' || A.S.tool === 'footing') ctx.gridPoints = [...(ctx.gridPoints || []), ...R.cols.filter((c) => c.storey === A.S.level).map((c) => c.at)]; },
+    move(p, e) { R.hover = (A.S.tool === 'beam' && R.a ? A.snapFrom(p, e, R.a) : A.snapAt(p, e)).p; },
+    click(p, e) {
+      if (A.S.tool === 'footing') { placeAt([A.snapAt(p, e).p]); return; }
+      if (!R.a) { R.a = A.snapAt(p, e).p; hintNow(); return; }
+      const a = R.a, b = A.snapFrom(p, e, a).p;
+      R.a = null; hintNow();
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 100) { A.host.status(t('struct.err.beam.short'), true); return; }
+      A.commit(placeBeams({ storey: levelGuid(), segs: [{ a, b }], ...beamSpec() }), { label: t('struct.beam'), verb: t('model.verb.drew') });
+    },
+    escape() { if (A.S.tool !== 'beam' || !R.a) return false; R.a = null; hintNow(); A.drawOverlay(); return true; },
+    toolChanged() { R.a = null; R.hover = null; bindRows(); if (A.S.on) A.buildScene(); },
+    refresh() { read(); bindRows(); },
+    scene(scene) {
+      const k = A.kb();
+      for (const b of R.beams) {
+        if (b.storey !== A.S.level) continue;
+        const poly = beamPoly(b.a, b.b, b.width);
+        scene.symbols.push({ key: k + b.id, dashed: pp(poly), thin: [[b.a[0], b.a[1], b.b[0], b.b[1]]], poly, roof: A.S.tool !== 'beam' });
+      }
+      if (A.S.kind === 'rcp') return;
+      for (const f of R.foots) { if (f.storey !== A.S.level) continue; const poly = footingPoly(f); scene.symbols.push({ key: k + f.id, dashed: pp(poly), poly, roof: A.S.tool !== 'footing' }); }
+      for (const p of R.piles) { if (p.storey !== A.S.level) continue; const poly = ring(p.at, p.diameter / 2); scene.symbols.push({ key: k + p.id, dashed: pp(poly), poly, roof: A.S.tool !== 'footing' }); }
+    },
+    overlay(o) {
+      if (A.S.tool === 'beam') {
+        if (R.hover) o.snap = A.snapAt(R.hover, null);
+        if (R.a && R.hover && Math.hypot(R.hover[0] - R.a[0], R.hover[1] - R.a[1]) > 1) {
+          o.walls.push(beamPoly(R.a, R.hover, beamWidth()));
+          o.points.push(R.a);
+          o.hud = { p: R.hover, text: L(Math.hypot(R.hover[0] - R.a[0], R.hover[1] - R.a[1])) };
+        }
+      } else if (A.S.tool === 'footing' && R.hover) {
+        const f = R.ft, p = R.hover;
+        if (f.kind === 'pile') o.walls.push(ring(p, f.pileDia / 2));
+        else {
+          o.walls.push(footingPoly({ at: p, width: f.width, length: f.length, angle: 0 }));
+          if (f.kind === 'pilecap') for (const q of pileLayout(f.piles, f.pileSpacing)) o.dashed.push(...pp(ring([p[0] + q[0], p[1] + q[1]], f.pileDia / 2, 12)));
+        }
+        o.snap = A.snapAt(p, null);
+        o.hud = { p, text: t('struct.ft.hud', { top: L(f.top) }) };
+      }
+    },
+    pick(key) {
+      const k = A.kb();
+      const b = R.beams.find((x) => k + x.id === key);
+      if (b) return { kind: 'beam', guid: b.guid, label: t('struct.beam') };
+      const f = R.foots.find((x) => k + x.id === key);
+      if (f) return { kind: 'footing', guid: f.guid, label: t(f.kind === 'pilecap' ? 'struct.ft.pilecap' : 'struct.ft.pad') };
+      const p = R.piles.find((x) => k + x.id === key);
+      if (p) return { kind: 'pile', guid: p.guid, label: t('struct.pile') };
+      return null;
+    },
+    props(items, kit) {
+      const kind = items[0]?.kind;
+      if (!items.every((x) => x.kind === kind)) return null;
+      const one = items.length === 1;
+      const mixed = (list, f) => (list.every((x) => Math.abs(f(x) - f(list[0])) < 0.5) ? f(list[0]) : NaN);
+      const same = (list, f) => list.every((x) => f(x) === f(list[0]));
+      const opts = (list, ok) => (ok ? list : [['', t('model.prop.mixed')], ...list]);
+      if (kind === 'beam') {
+        const bs = items.map((x) => R.beams.find((b) => b.guid === x.guid)).filter(Boolean);
+        if (!bs.length) return null;
+        const b0 = bs[0], title = one ? t('struct.beam') : t('model.elements', { n: bs.length });
+        const run = (chOf) => A.commit(several(bs.map((b) => changeBeam(b.guid, typeof chOf === 'function' ? chOf(b) : chOf))), kit.one(t('struct.beam')));
+        const kOf = (b) => (b.shape === 'steel' ? 'steel' : b.material === 'timber' ? 'timber' : 'concrete'), sameK = same(bs, kOf), k0 = kOf(b0);
+        const kinds = [['concrete', t('struct.beam.concrete')], ['steel', t('struct.beam.steel')], ['timber', t('struct.beam.timber')]];
+        kit.field(t('struct.beam.kind'), kit.select(opts(kinds, sameK), sameK ? k0 : '', 'data-mp-beamkind', (v) => { if (v) run(v === 'steel' ? { shape: 'steel', section: sectionRecord(b0.section)?.name || BEAM_DEFAULTS.section, material: 'steel' } : (b) => ({ shape: 'rect', material: v, width: b.shape === 'steel' ? BEAM_DEFAULTS.width : b.width, depth: b.shape === 'steel' ? BEAM_DEFAULTS.depth : b.depth })); }));
+        if (sameK && k0 === 'steel') {
+          const fam = familyOf(b0.section), sameS = same(bs, (b) => b.section);
+          const famSel = kit.select(sectionFamilies().map((f) => [f.id, f.id + ' (' + f.source.toUpperCase() + ')']), fam, 'data-mp-beamfamily', (v) => run({ section: firstOf(v) }));
+          kit.field(t('struct.section.family'), famSel);
+          kit.field(t('struct.section'), kit.select(opts(sectionNames(fam).map((n) => [n, sectionLabel(n)]), sameS), sameS ? sectionRecord(b0.section)?.name : '', 'data-mp-beamsection', (v) => { if (v) run({ section: v }); }));
+        } else if (sameK) {
+          kit.field(t('model.col.width'), kit.lenInput(mixed(bs, (b) => b.width), 'data-mp-beamwidth', (mm) => run({ width: mm }), { min: 10 }));
+          kit.field(t('model.col.depth'), kit.lenInput(mixed(bs, (b) => b.depth), 'data-mp-beamdepth', (mm) => run({ depth: mm }), { min: 10 }));
+        }
+        const sameTop = same(bs, (b) => !!b.topLevel);
+        const aboveOf = (b) => { const i = A.S.data.levels.findIndex((l) => l.id === b.storey); return A.S.data.levels[i + 1] || null; };
+        kit.field(t('struct.beam.top'), kit.select(opts([['level', t('model.col.top.level')], ['fixed', t('struct.beam.top.fixed')]], sameTop), sameTop ? (b0.topLevel ? 'level' : 'fixed') : '', 'data-mp-beamtop',
+          (v) => { if (v) run((b) => (v === 'level' && aboveOf(b) ? { topLevel: aboveOf(b).guid, topOffset: 0 } : { topLevel: '', topOffset: 0, height: b.top })); }));
+        if (sameTop && b0.topLevel) kit.field(t('struct.beam.offset'), kit.lenInput(mixed(bs, (b) => b.topOffset), 'data-mp-beamoffset', (mm) => run({ topOffset: mm }), { any: true }));
+        else if (sameTop) kit.field(t('struct.beam.height'), kit.lenInput(mixed(bs, (b) => b.top), 'data-mp-beamheight', (mm) => run({ height: mm, topOffset: 0 }), { any: true }));
+        if (one) { kit.rows.push(el('dt', {}, t('model.prop.length')), el('dd', { 'data-mp-beamlen': '' }, L(b0.len))); kit.rows.push(el('dt', {}, t('struct.sch.type')), el('dd', { 'data-mp-beamtype': '' }, b0.typeName)); }
+        return { title };
+      }
+      if (kind === 'footing') {
+        const fs = items.map((x) => R.foots.find((f) => f.guid === x.guid)).filter(Boolean);
+        if (!fs.length) return null;
+        const f0 = fs[0], word = t(f0.kind === 'pilecap' ? 'struct.ft.pilecap' : 'struct.ft.pad');
+        const run = (chOf) => A.commit(several(fs.map((f) => changeFooting(f.guid, typeof chOf === 'function' ? chOf(f) : chOf))), kit.one(word));
+        const sameK = same(fs, (f) => f.kind);
+        kit.field(t('struct.ft.kind'), kit.select(opts([['pad', t('struct.ft.pad')], ['pilecap', t('struct.ft.pilecap')]], sameK), sameK ? f0.kind : '', 'data-mp-ftkind', (v) => {
+          // a pad made a pile cap: four piles to start with, and the cap grows to cover them (150 mm of concrete round them), at least 900 thick
+          if (v === 'pilecap') run((f) => { const n = f.piles || 4, dia = f.pileDia || FOOTING_DEFAULTS.pileDia, sp = f.pileSpacing || FOOTING_DEFAULTS.pileSpacing, c = capSize(n, sp, dia);
+            return { kind: 'pilecap', piles: n, pileDia: dia, pileLength: f.pileLength || FOOTING_DEFAULTS.pileLength, pileSpacing: sp, pileKind: f.pileKind, width: Math.max(f.width, c.width), length: Math.max(f.length, c.length), thickness: Math.max(f.thickness, 900) }; });
+          else if (v) run({ kind: 'pad' });
+        }));
+        kit.field(t('model.col.width'), kit.lenInput(mixed(fs, (f) => f.width), 'data-mp-ftwidth', (mm) => run({ width: mm }), { min: 100 }));
+        kit.field(t('model.prop.length'), kit.lenInput(mixed(fs, (f) => f.length), 'data-mp-ftlength', (mm) => run({ length: mm }), { min: 100 }));
+        kit.field(t('model.prop.thickness'), kit.lenInput(mixed(fs, (f) => f.thickness), 'data-mp-ftthick', (mm) => run({ thickness: mm }), { min: 50 }));
+        kit.field(t('struct.ft.top'), kit.lenInput(mixed(fs, (f) => f.top), 'data-mp-fttop', (mm) => run({ top: mm }), { any: true }));
+        const ang = el('input', { type: 'number', className: 'bc-input bc-num', step: 'any', value: same(fs, (f) => f.angle) ? String(f0.angle) : '', 'data-mp-ftangle': '' });
+        ang.addEventListener('change', () => { const v = Number(ang.value); if (Number.isFinite(v)) run({ angle: v }); });
+        kit.field(t('struct.ft.angle'), ang);
+        if (sameK && f0.kind === 'pilecap') {
+          kit.field(t('struct.ft.piles'), kit.select(PILE_COUNTS.map((n) => [String(n), String(n)]), String(f0.piles), 'data-mp-ftpiles', (v) => run((f) => ({ piles: Number(v), ...(Number(v) ? capSize(Number(v), f.pileSpacing || FOOTING_DEFAULTS.pileSpacing, f.pileDia || FOOTING_DEFAULTS.pileDia) : {}) }))));
+          kit.field(t('struct.pile.dia'), kit.lenInput(mixed(fs, (f) => f.pileDia), 'data-mp-ftpiledia', (mm) => run({ pileDia: mm }), { min: 50 }));
+          kit.field(t('struct.pile.len'), kit.lenInput(mixed(fs, (f) => f.pileLength), 'data-mp-ftpilelen', (mm) => run({ pileLength: mm }), { min: 300 }));
+          kit.field(t('struct.pile.spacing'), kit.lenInput(mixed(fs, (f) => f.pileSpacing), 'data-mp-ftpilespace', (mm) => run({ pileSpacing: mm }), { min: 100 }));
+          kit.field(t('struct.pile.kind'), kit.select(PILE_KINDS.map((x) => [x, t('struct.pile.' + x)]), f0.pileKind, 'data-mp-ftpilekind', (v) => run({ pileKind: v })));
+        }
+        kit.field('', kit.button(t('struct.ft.onto'), 'data-mp-ftonto', () => A.commit(columnsOntoFootings(A.S.data.levels.find((l) => l.id === f0.storey)?.guid), { label: t('model.col'), verb: t('model.verb.changed') })));
+        if (one) kit.rows.push(el('dt', {}, t('struct.sch.type')), el('dd', { 'data-mp-fttype': '' }, f0.typeName));
+        return { title: one ? word : t('model.elements', { n: fs.length }) };
+      }
+      if (kind === 'pile') {
+        const ps = items.map((x) => R.piles.find((p) => p.guid === x.guid)).filter(Boolean);
+        if (!ps.length) return null;
+        const p0 = ps[0];
+        if (ps.some((p) => p.cap)) {   // a pile cap's own piles are changed on the cap
+          kit.rows.push(el('dt', { className: 'bc-mp-wide' }, ''), el('dd', { className: 'bc-mp-wide bc-sub', 'data-mp-pilecapnote': '' }, t('struct.pile.ofcap')));
+          kit.rows.push(el('dt', {}, t('struct.pile.dia')), el('dd', {}, L(p0.diameter)), el('dt', {}, t('struct.pile.len')), el('dd', {}, L(p0.length)), el('dt', {}, t('struct.ft.top')), el('dd', {}, L(p0.top)));
+          return { title: one ? t('struct.pile') : t('model.elements', { n: ps.length }) };
+        }
+        const run = (ch) => A.commit(several(ps.map((p) => changePile(p.guid, ch))), kit.one(t('struct.pile')));
+        kit.field(t('struct.pile.dia'), kit.lenInput(mixed(ps, (p) => p.diameter), 'data-mp-piledia', (mm) => run({ diameter: mm }), { min: 50 }));
+        kit.field(t('struct.pile.len'), kit.lenInput(mixed(ps, (p) => p.length), 'data-mp-pilelen', (mm) => run({ length: mm }), { min: 300 }));
+        kit.field(t('struct.ft.top'), kit.lenInput(mixed(ps, (p) => p.top), 'data-mp-piletop', (mm) => run({ top: mm }), { any: true }));
+        kit.field(t('struct.pile.kind'), kit.select(PILE_KINDS.map((x) => [x, t('struct.pile.' + x)]), p0.kind, 'data-mp-pilekind', (v) => run({ kind: v })));
+        if (one) kit.rows.push(el('dt', {}, t('struct.sch.type')), el('dd', {}, p0.typeName));
+        return { title: one ? t('struct.pile') : t('model.elements', { n: ps.length }) };
+      }
+      return null;
+    },
+    remove(items) {
+      const of = (k) => items.filter((x) => x.kind === k).map((x) => x.guid);
+      const beams = of('beam'), foots = of('footing');
+      const piles = of('pile').filter((g) => !R.piles.find((p) => p.guid === g)?.cap);   // a cap's piles go with the cap
+      const ops = [beams.length && removeBeams(beams), foots.length && removeFootings(foots), piles.length && removePiles(piles)].filter(Boolean);
+      if (!ops.length) { if (of('pile').length) A.host.status(t('struct.pile.ofcap'), true); return null; }
+      return ops.length === 1 ? ops[0] : several(ops);
+    },
+    schedules() { return A.S.on && A.S.data ? structSchedules() : {}; },
+    scheduleKeys(kind, i) { const sc = structSchedules()[kind]; return sc ? sc.keys[i] || [] : []; },
+  });
+  // the Schedules list: three more tables
+  const schedSel = A.root.querySelector('[data-msched-kind]');
+  for (const [key, label] of [['columns', 'struct.sch.columns'], ['beams', 'struct.sch.beams'], ['footings', 'struct.sch.footings']]) if (schedSel && !schedSel.querySelector('option[value="' + key + '"]')) schedSel.append(el('option', { value: key }, t(label)));
+  if (typeof window !== 'undefined') window.bimcraftStructure = { state: R, api: A };   // for tests
+  return { state: R };
+}

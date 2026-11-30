@@ -36,3 +36,7 @@ A **linked model** is shown in the 3D view and cut on your plans, but it is neve
 :::note
 Clash checks, Compare and Find can use a loaded link like any other open model: see [See several IFC models together](topic:several-models).
 :::
+
+:::tip
+A services model can put its sockets, switches and panels on the walls of a loaded link, and run the lighting check and the load per room on the link's rooms: see [Use the rooms and walls of a linked model](topic:linked-models-for-services).
+:::

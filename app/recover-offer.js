@@ -36,5 +36,10 @@ export function offerRecovery({ autosave, onRecover, status, t, statusText }) {
     status(pending);
     return promise.then((res) => { if (typeof statusText === 'function' && statusText() === pending) status(''); return res; });
   };
-  return run();
+  // 2026-11-24 (#2112): where the browser refuses saved data (cookies and site data blocked, a strict privacy mode, a broken store) reading the copies
+  // fails; that is "nothing to offer", never an uncaught promise error at start-up.
+  return run().catch((err) => {
+    try { console.warn('BimCraft: saved copies could not be read (' + ((err && err.message) || err) + ')'); } catch { /* none */ }
+    return { recovered: 0, discarded: 0, kept: 0, unavailable: true };
+  });
 }

@@ -15,6 +15,8 @@
  *   {{table <sel> cols <f1>, <f2>, …}}    a table, one row per element
  *   {{calc <expr> [round n] [unit u]}}    arithmetic (+ - * / parentheses, numbers) over bracketed terms: [sum <sel> <qty>] [count <sel>] and, inside an each,
  *                                         [qty <qty>] [prop <field>]; e.g. {{calc [sum IfcWall NetSideArea] * 1.1 round 1 unit m²}}; a term that cannot be read, or a division by zero, prints [?…]
+ *   {{#calc <title>}} … {{/calc}}         FX.615: a calculation block run by the calc sheet engine (assets/js/calc.js): lines `name = formula`, units, `to <unit>`,
+ *                                         [count <sel>] / [sum <sel> <qty>] terms that read the model; prints name, formula and result (with its unit) as a table
  *   {{tags}}                              the tag definitions as a table
  *   {{tag <Name>}}                        in an each: the element's value; elsewhere the distinct values in scope ("Oak, Painted")
  *   {{#each <sel>}} … {{else}} … {{/each}}     per element (sorted by storey then name, or `sort <field>`); else = none matched
@@ -28,7 +30,7 @@
  *                                         office layout, the project's specification; only outside an each
  *   \{{ prints {{ . A field that cannot be read prints [?…] and adds a warning.
  *
- *   docSource({ ixs: [ix…], defs, units, unitMm, project, file, date }) → src     units { length, area, volume } symbols
+ *   docSource({ ixs: [ix…], defs, units, unitMm, project, file, date, calc }) → src     units { length, area, volume } symbols
  *   projectUnits(api, mid) → { length, area, volume }                               from IfcUnitAssignment
  *   render(template, src, { decimals }) → { markdown, blocks, warnings: [{ key, fill }] }
  *   parseMarkdown(md) → blocks: { t: 'h', level, runs } | { t: 'p', runs } | { t: 'ul' | 'ol', items: [runs] } | { t: 'quote', runs }
@@ -39,7 +41,7 @@ import { tagField, appliesTo, TAGS_PSET } from './tags.js';
 import { find } from './ifc-find.js';
 import { inline, plainText, parseMarkdown } from './report/md-blocks.js';
 
-export const LIMITS = { template: 200000, output: 2000000, depth: 6, rows: 5000 };
+export const LIMITS = { template: 200000, output: 2000000, depth: 6, rows: 5000, calcRows: 60 };
 const BUILTIN = { name: 'name', type: 'type', storey: 'storey', level: 'storey', class: 'cls', cls: 'cls', material: 'material', mark: 'tag', ifctag: 'tag',
   longname: 'longname', 'long name': 'longname', objecttype: 'objtype', 'object type': 'objtype', predefined: 'predefined', guid: 'guid', globalid: 'guid' };   // i18n-ignore: field words the template language reads
 const OPMAP = { '=': 'is', '==': 'is', is: 'is', '!=': 'isnot', '~': 'contains', contains: 'contains', '!~': 'notcontains', '>': 'gt', '<': 'lt', '>=': 'gte', '<=': 'lte', has: 'has', hasnot: 'hasnot', starts: 'starts' };
@@ -73,10 +75,10 @@ export function projectUnits(api, mid) {
 }
 
 /** A source over one or more property indexes (elements, and the spaces' own index when given). */
-export function docSource({ ixs = [], defs = [], units = { length: 'mm', area: 'm²', volume: 'm³' }, unitMm = 1, project = {}, file = '', date = '', fields = null } = {}) {
+export function docSource({ ixs = [], defs = [], units = { length: 'mm', area: 'm²', volume: 'm³' }, unitMm = 1, project = {}, file = '', date = '', fields = null, calc = null } = {}) {   // calc: FX.615, () → a fresh calc-sheet engine (assets/js/calc.js createCalcs) for {{#calc}} blocks
   const els = [];
   for (const ix of ixs) if (ix) for (const id of ix.ids) els.push({ ix, id, key: ix.keyBase + id });
-  return { ixs: ixs.filter(Boolean), els, defs, units, unitMm, project, file, date, fields };   // fields: 0.10 BK.47, { word: (argument) → Markdown } from doc-fields.js
+  return { ixs: ixs.filter(Boolean), els, defs, units, unitMm, project, file, date, fields, calc };   // fields: 0.10 BK.47, { word: (argument) → Markdown } from doc-fields.js
 }
 
 const tagDef = (src, name) => src.defs.find((d) => d.name.toLowerCase() === String(name).trim().toLowerCase()) || null;
@@ -198,7 +200,7 @@ function parseTemplate(text, warn) {
     at = re.lastIndex;
     if (m[0] === '\\{{') { push({ t: 'text', s: '{{' }); continue; }
     const inner = m[1].trim(), low = inner.toLowerCase();
-    const open = /^#(each|group)\b/.exec(low);
+    const open = /^#(each|group|calc)\b/.exec(low);
     if (open) {
       if (stack.length > LIMITS.depth) { warn(w('sx.su889.warn.depth')); continue; }
       const n = { t: open[1], s: inner.slice(open[0].length).trim(), body: [], alt: [] };
@@ -206,7 +208,7 @@ function parseTemplate(text, warn) {
       continue;
     }
     if (low === 'else') { if (top().t === 'each') top().inAlt = true; else warn(w('sx.su889.warn.stray', { text: '{{else}}' })); continue; }
-    const close = /^\/(each|group)$/.exec(low);
+    const close = /^\/(each|group|calc)$/.exec(low);
     if (close) {
       if (top().t === close[1]) { delete top().inAlt; stack.pop(); } else warn(w('sx.su889.warn.stray', { text: '{{' + inner + '}}' }));
       continue;
@@ -233,6 +235,66 @@ export function render(template, src, { decimals = 2 } = {}) {
   const sumOf = (els, f) => { let s = 0, any = false; for (const e of els) { const v = valueOf(src, e, f); if (typeof v === 'number') { s += v; any = true; } } return any ? Number(s.toPrecision(12)) : 0; };
   const distinct = (els, f) => [...new Set(els.map((e) => valueOf(src, e, f)).filter((v) => v !== ''))].sort(cmp).map(show);
   const table = (head, rows, align) => '\n\n' + [head, align.map((a) => (a === 'r' ? '---:' : '---')), ...rows].map((r) => '| ' + r.join(' | ') + ' |').join('\n') + '\n\n';
+
+  /** One [term] of a calculation: count / sum / qty (this element's own inside an each) / prop (this element) → { n: number | NaN, u: the unit printed after it }. */
+  function termOf(inner, ctx) {
+    const scope = ctx.group ? ctx.group.els : ctx.els;
+    const sc = sections(inner), hd = sc.head || [], c = (hd[0]?.w || '').toLowerCase(), rs = hd.slice(1), sb = { ...sc, head: rs };
+    if (c === 'count') return { n: rs.length || sc.where ? select(src, sb, scope, warn).length : scope.length, u: '' };
+    if (c === 'sum' || c === 'qty') {
+      const fname = restOf(sb);
+      const own = c === 'qty' && ctx.el && !(rs.length && SEL_RE.test(rs[0].w));
+      const els = own ? [ctx.el] : select(src, sb, scope, warn);
+      const f = resolveField(src, fname, els);
+      if (!f) { warn(w('sx.su889.warn.field', { name: fname })); return { n: NaN, u: '' }; }
+      if (own) { const v = valueOf(src, ctx.el, f); return { n: typeof v === 'number' ? v : NaN, u: unitOf(src, f) }; }
+      return { n: sumOf(els, f), u: unitOf(src, f) };
+    }
+    if (c === 'prop' && ctx.el) { const f = resolveField(src, join(rs), [ctx.el]); const v = f ? valueOf(src, ctx.el, f) : NaN; return { n: typeof v === 'number' ? v : NaN, u: f ? unitOf(src, f) : '' }; }
+    return { n: NaN, u: '' };
+  }
+  /**
+   * FX.615: a calculation block, run by the calc sheet engine (assets/js/calc.js, EG.18: the same units and formulas as the Calculations
+   * panel). Lines: `name = formula` (a line starting with # is a note, blank lines are skipped); a formula may use the names above it,
+   * numbers with units (6 m, 10 m^2/L, 5 kN/m), `to <unit>` and the engine's functions, and [terms] that read the model: [count IfcDoor],
+   * [sum IfcWall NetSideArea], inside an each [qty Width]. {{fields}} in the block are filled first, as anywhere. The result is a table of
+   * name, formula as written and result with its unit, so it carries into the PDF and the Word file like any table.
+   */
+  function calcBlock(n, ctx) {
+    const eng = typeof src.calc === 'function' ? src.calc() : null;
+    if (!eng) { warn(w('sx.su889.warn.calcengine')); return missing('calc'); }
+    const title = n.s.trim();
+    const sheet = eng.addSheet({ id: 'doc', title: title || 'Calculation' }).id;   // i18n-ignore: the engine's own sheet name
+    const body = run(n.body, ctx), shown = [];
+    for (const raw of body.split(/\r?\n/)) {
+      const line = raw.trim();
+      if (!line || line[0] === '#') continue;
+      if (shown.length >= LIMITS.calcRows) { warn(w('sx.su889.warn.toolong')); break; }
+      const m = /^([\p{L}_][\p{L}\p{N}_]*)\s*=\s*(.+)$/u.exec(line);
+      if (!m) { warn(w('sx.su889.warn.calcline', { text: line })); shown.push({ name: '', formula: line, text: '[?]' }); continue; }
+      let bad = false;
+      const formula = m[2].replace(/\[([^\[\]]+)\]/g, (all, inner) => {
+        const t = termOf(inner, ctx);
+        if (!Number.isFinite(t.n)) { bad = true; warn(w('sx.su889.warn.unknown', { text: all })); return '0'; }
+        return '(' + String(Number(t.n.toPrecision(15))) + (t.u ? ' ' + t.u.replace(/²/g, '^2').replace(/³/g, '^3') : '') + ')';   // the engine reads m^2, not m² (a superscript is a letter to it)
+      });
+      if (bad) { shown.push({ name: m[1], formula: m[2], text: missing(m[2]) }); continue; }
+      try { eng.setRow(sheet, null, { name: m[1], expr: formula }); shown.push({ name: m[1], formula: m[2], text: null }); }
+      catch (e) { warn(w('sx.su889.warn.calcrow', { name: m[1], error: e.message })); shown.push({ name: m[1], formula: m[2], text: missing(e.message) }); }
+    }
+    if (!shown.length) return '';
+    const res = eng.evaluate();
+    const rows = shown.map((r) => {
+      let out = r.text;
+      if (out === null) {
+        const x = res.get(sheet + '.' + r.name);
+        if (x && x.ok) out = esc(String(x.text).replace(/\^2\b/g, '²').replace(/\^3\b/g, '³'));   // the engine writes m^2: the page says m²
+        else { const msg = x?.error?.message || ''; warn(w('sx.su889.warn.calcrow', { name: r.name, error: msg })); out = missing(msg || r.name); }
+      }
+      return [esc(r.name), esc(r.formula), out];
+    });
+    return '\n\n' + (title ? '**' + esc(title) + '**\n\n' : '') + table(['Name', 'Formula', 'Result'].map((x) => x), rows, ['l', 'l', 'r']).trim() + '\n\n';   // i18n-ignore: template output, like the other tables
+  }
 
   function field(s, ctx) {
     const sec = sections(s);
@@ -271,21 +333,7 @@ export function render(template, src, { decimals = 2 } = {}) {
         let mm;
         if ((mm = /\s+unit\s+(\S+)\s*$/i.exec(ex))) { unit = mm[1]; ex = ex.slice(0, mm.index); }
         if ((mm = /\s+round\s+(\d{1,2})\s*$/i.exec(ex))) { places = Number(mm[1]); ex = ex.slice(0, mm.index); }
-        const num = (inner) => {   // one [term]: count / sum / qty (this element) / prop (this element)
-          const sc = sections(inner), hd = sc.head || [], c = (hd[0]?.w || '').toLowerCase(), rs = hd.slice(1), sb = { ...sc, head: rs };
-          if (c === 'count') return rs.length || sc.where ? select(src, sb, scope, warn).length : scope.length;
-          if (c === 'sum' || c === 'qty') {
-            const fname = restOf(sb);
-            const own = c === 'qty' && ctx.el && !(rs.length && SEL_RE.test(rs[0].w));
-            const els = own ? [ctx.el] : select(src, sb, scope, warn);
-            const f = resolveField(src, fname, els);
-            if (!f) { warn(w('sx.su889.warn.field', { name: fname })); return NaN; }
-            if (own) { const v = valueOf(src, ctx.el, f); return typeof v === 'number' ? v : NaN; }
-            return sumOf(els, f);
-          }
-          if (c === 'prop' && ctx.el) { const f = resolveField(src, join(rs), [ctx.el]); const v = f ? valueOf(src, ctx.el, f) : NaN; return typeof v === 'number' ? v : NaN; }
-          return NaN;
-        };
+        const num = (inner) => termOf(inner, ctx).n;
         const toks = [];
         const tk = /\s*(\[[^\]]*\]|\d+(?:\.\d+)?|[-+*/()])/y;
         let at = 0;
@@ -359,6 +407,7 @@ export function render(template, src, { decimals = 2 } = {}) {
       let piece = '';
       if (n.t === 'text') piece = n.s;
       else if (n.t === 'field') piece = field(n.s, ctx);
+      else if (n.t === 'calc') piece = calcBlock(n, ctx);
       else if (n.t === 'each') {
         const sec = sections(n.s);
         const els = select(src, sec, ctx.group ? ctx.group.els : ctx.els, warn);

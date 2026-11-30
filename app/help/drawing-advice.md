@@ -24,7 +24,7 @@ These used to be refused. They are made now, each with a warning:
 - **Stairs**: narrower than 500 mm or wider than 5 m; risers outside 100 to 300 mm; treads outside 150 to 600 mm.
 - **Spiral stairs**: a post outside 40 to 400 mm; treads under 100 mm deep on the walk line.
 - **Columns**: under 50 mm across or under 300 mm tall.
-- **Ramps**: under 300 mm wide.
+- **Ramps**: under 300 mm wide. A curved ramp also warns when its centre line, or its inner edge (the steeper one), is steeper than 1:12.
 - **Doors and windows**: under 100 mm wide or tall.
 - **Grid lines**: under 100 mm long.
 - **Walls**: a wall left under 50 mm long, for example by a trim.

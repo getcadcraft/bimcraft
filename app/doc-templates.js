@@ -3,7 +3,7 @@
 /**
  * doc-templates.js — the example trade templates for Documents from the model (0.8 SU.889, session sx-tags).
  * Each: { id, name (lang key), trade (lang key), tags (definitions it reads: "Add this template's tags" adds the missing ones), text }.
- * Templates per trade in the Library (the plan's step) are not built yet: these four ship with BimCraft (the last two are 0.10 BK.47:
+ * Templates per trade in the Library (the plan's step) are not built yet: these ship with BimCraft (the last two are 0.10 BK.47:
  * the working-drawing schedules and the specification), and a person loads
  * their own .md file or keeps an edited one in this browser.
  */
@@ -180,6 +180,49 @@ Stage: {{stage}}. File {{file}}, {{date}}.
 {{schedule windows}}
 `;
 
+const CALC_EXAMPLE = `# Calculation example
+
+**Project:** {{project}}. **Model:** {{file}}. **Issued:** {{date}}.
+
+A calculation block works out figures from the model. Each line is a name, an equals sign and a formula; a formula can use the names above it, numbers with units, and terms in square brackets that read the model: [count IfcDoor], [sum IfcWall NetSideArea]. The results print with their units, here and in the PDF and Word files. A line starting with # is a note.
+
+## Paint for the walls
+
+{{#calc Paint estimate}}
+# read from the model
+wall_area = [sum IfcWall NetSideArea]
+# your assumptions: change them here
+coats = 2
+coverage = 10 m^2/L
+waste = 1.1
+# results
+litres = wall_area * coats * waste / coverage to L
+tins = ceil(litres / 5 L)
+{{/calc}}
+
+The walls have {{sum IfcWall NetSideArea}} of net side area, so the estimate is {{calc [sum IfcWall NetSideArea] * 2 * 1.1 / 10 round 1 unit L}} before rounding up to whole tins.
+
+## Door hardware
+
+{{#calc Hinges and handles}}
+doors = [count IfcDoor]
+hinges_per_door = 3
+hinges = doors * hinges_per_door
+handles = doors * 2
+{{/calc}}
+
+## Each door
+
+{{#each IfcDoor}}
+### {{name}}
+
+{{#calc}}
+width = [qty Width]
+clear_opening = width - 100 mm
+{{/calc}}
+{{/each}}
+`;
+
 export const TEMPLATES = [
   { id: 'doors', name: 'sx.su889.tpl.doors', trade: 'sx.su889.trade.joinery', tags: [TEMPLATE_TAGS.doorFinish, TEMPLATE_TAGS.fire, TEMPLATE_TAGS.hardware], text: DOORS },
   { id: 'walls', name: 'sx.su889.tpl.walls', trade: 'sx.su889.trade.finishes', tags: [TEMPLATE_TAGS.wallFinish, TEMPLATE_TAGS.lining, TEMPLATE_TAGS.fire], text: WALLS },
@@ -187,6 +230,7 @@ export const TEMPLATES = [
   { id: 'spec', name: 'sx.su889.tpl.spec', trade: 'sx.su889.trade.working', tags: [], text: SPECIFICATION },
   { id: 'clientpack', name: 'sx.su889.tpl.clientpack', trade: 'sx.su889.trade.presentation', tags: [], text: CLIENT_PACK },
   { id: 'stagereport', name: 'sx.su889.tpl.stagereport', trade: 'sx.su889.trade.presentation', tags: [], text: STAGE_REPORT },
+  { id: 'calcexample', name: 'sx.su889.tpl.calcexample', trade: 'sx.su889.trade.working', tags: [], text: CALC_EXAMPLE },   // FX.615
 ];
 
 /** The definitions a template reads that the project does not have yet (by name, case-blind). */

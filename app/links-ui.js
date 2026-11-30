@@ -18,6 +18,8 @@ import { lengthUnitMm, mul4, inv4, apply4 } from './ifc-util.js';
 import { viewerToPlan, planCut } from './model-plan.js';
 import { ModelWriter } from './model-write.js';
 import { el } from './ui-util.js';
+import { setLinkProvider, linkWallsAt } from './link-source.js';   // 0.12 FX.481 (/suggest #1990): the loaded links' rooms and walls for the lighting check, the load check and wall devices
+import { syncLinkedDevices, linkedDevicesOff } from './res-elec.js';
 
 const POLL_MS = 4000;
 const YUP = [1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1], S = (k) => [k, 0, 0, 0, 0, k, 0, 0, 0, 0, k, 0, 0, 0, 0, 1];
@@ -29,6 +31,31 @@ export function mountLinks(modelUi, o) {
   const sec = o.root.querySelector('[data-links-sec]');
   const host = () => o.fed.host();
   const W = () => { const h = host(); return h ? new ModelWriter(h.editor.W, h.ifc.api, h.model.modelID) : null; };
+  // FX.481: what the loaded links give to the tools that read rooms and walls. A reader over each LINKED model (never written to), with the
+  // link's placement; devices that sit on a linked wall follow it when the link is reloaded or placed somewhere else (one undo step with the move).
+  const entry = (id, m = null) => {
+    const L = R.loaded.get(id), link = R.links.find((x) => x.id === id), h = host();
+    if (!L || !link || !h || !L.ent?.ifc?.api || !L.ent.model) return null;
+    const le = L.ent.editor;   // every open model has an editor of its own (federation-ui.js); a link's is only ever read
+    L.reader ||= le ? new ModelWriter(le.W, le.api, le.mid) : new ModelWriter(h.editor.W, L.ent.ifc.api, L.ent.model.modelID);
+    return { id, name: link.name, m: m || link.m, w: L.reader };
+  };
+  setLinkProvider(() => [...R.loaded.keys()].map((id) => entry(id)).filter(Boolean));
+  const wallsOfLinks = (id = null, m = null) => (storey, linkId) => { const e = id && linkId === id ? entry(id, m) : entry(linkId); const w = W(); return e && w ? linkWallsAt(w, storey, [e]) : []; };
+  /** A change of a link's placement that takes the devices on its walls along (one step). */
+  const withDevices = (id, m, opFn) => (ed) => {
+    const r1 = opFn(ed);
+    let r2 = null;
+    try { r2 = syncLinkedDevices(wallsOfLinks(id, m))(ed); } catch (e) { r2 = null; }
+    return r2?.moved ? { ...r1, journal: A.mergeJournals(r1.journal, r2.journal) } : r1;
+  };
+  function rehost(name) {
+    const w = W();
+    if (!w) return;
+    let n = 0;
+    try { n = linkedDevicesOff(w, wallsOfLinks()); } catch (e) { n = 0; }
+    if (n) A.commit(syncLinkedDevices(wallsOfLinks()), { label: t('link.rehost', { n, file: name }), verb: t('model.verb.moved') });
+  }
   /** The model's file mm → the scene. */
   function F() {
     const h = host(), v = o.fed.viewer();
@@ -85,6 +112,7 @@ export function mountLinks(modelUi, o) {
     place(id);
     o.status(t('link.reloaded', { file: L.hf.name }), false, true);
     render();
+    rehost(L.hf.name);   // FX.481: devices on this link's walls go where the walls are now
   }
   /** Files changed on disk (a browser file handle, or the desktop's file): reloaded by themselves. */
   function poll() {
@@ -108,7 +136,7 @@ export function mountLinks(modelUi, o) {
       m = mapMatrix(readGeoref(h.ifc.api, h.model.modelID), readGeoref(L.ent.ifc.api, L.ent.model.modelID), lengthUnitMm(h.ifc.api, h.model.modelID), lengthUnitMm(L.ent.ifc.api, L.ent.model.modelID));
       if (!m) { o.status(t('link.nomap'), true); render(); return; }
     }
-    A.commit(changeLink(link.id, { mode, m }), { label: link.name, verb: t('model.verb.moved') });
+    A.commit(withDevices(link.id, m, changeLink(link.id, { mode, m })), { label: link.name, verb: t('model.verb.moved') });
   }
   /** Two pairs of points picked in the 3D view: a point of the link, then where it goes in the model; twice. */
   function startPoints(link) {
@@ -134,7 +162,7 @@ export function mountLinks(modelUi, o) {
           v.measuring = null;
           const m = pairsMatrix(P.pairs);
           R.picking = null;
-          A.commit(changeLink(P.link.id, { mode: 'points', m }), { label: P.link.name, verb: t('model.verb.moved') });
+          A.commit(withDevices(P.link.id, m, changeLink(P.link.id, { mode: 'points', m })), { label: P.link.name, verb: t('model.verb.moved') });
           o.status(t('link.pts.done', { file: P.link.name }), false, true);
           return;
         }
@@ -229,6 +257,7 @@ export function mountLinks(modelUi, o) {
       for (const id of R.loaded.keys()) place(id);   // a moved link (its placement changed): placed again
     },
     loaded: () => [...R.loaded.keys()],
+    entries: () => [...R.loaded.keys()].map((id) => entry(id)).filter(Boolean),   // FX.481 (tests)
   };
   if (typeof window !== 'undefined') window.bimcraftLinks = { state: R, api };   // for tests
   return api;

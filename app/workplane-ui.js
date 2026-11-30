@@ -33,7 +33,10 @@ import { readOutlineFont, textPolygons } from './workplane/glyphs.js';
 import { readWorkPlane, defaultWorkPlane, setWorkPlane, readRefPlanes, addRefPlane, changeRefPlane, removeRefPlanes, refCorners, readModelLines, linePoints3, addModelLine, removeModelLines,
   readModelTexts, addModelText, changeModelText, removeModelTexts, TEXT_DEFAULTS } from './model-workplane.js';
 
-const FONT_URL = '/assets/vendor/liberation-sans/current/LiberationSans-Regular.ttf';   // the sheets' and PDFs' font (SIL OFL 1.1; its LICENSE is beside it)
+const FONT_PATH = '/assets/vendor/liberation-sans/current/LiberationSans-Regular.ttf';   // the sheets' and PDFs' font (SIL OFL 1.1; its LICENSE is beside it)
+// FX.426: relative to this file (<app>/<build>/ -> assets/) so a packed edition and Studio fetch their own copy; the literal stays for the packers
+// (they ship and pin the library by that text); a copy run from a blob: URL keeps the site's address.
+const FONT_URL = (() => { try { return new URL('../../../' + FONT_PATH.slice('/assets/'.length), import.meta.url).href; } catch { return FONT_PATH; } })();
 const SHOW_KEY = 'bimcraft.workplane.show';
 const TOOLS = ['workplane', 'refplane', 'modelline', 'modeltext'];
 const ICON = { workplane: ['workplane', 'bi-grid-3x3'], refplane: ['refplane', 'bi-border-center'], modelline: ['modelline', 'bi-slash-lg'], modeltext: ['modeltext', 'bi-badge-3d'], showplane: ['showplane', 'bi-eye'], viewer: ['planeviewer', 'bi-aspect-ratio'] };

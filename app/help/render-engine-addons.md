@@ -6,7 +6,7 @@ order: 37
 keywords: add-on, addon, engine, render engine, developer, engine.run, permission, program, script, signed, studio, api
 ---
 
-An add-on (Settings › Add-ons) can add an engine to the Engine list of {{ui:Render}}. The full text for add-on authors is section 16 of the add-on specification; in short:
+An add-on (Settings › Add-ons) can add an engine to the Engine list of {{ui:Render}}. For add-on authors, [Write an add-on for BimCraft](topic:addon-api) says where the API is described; in short:
 
 - The add-on registers an engine with an id that starts with its own, a name, optional settings and **either** a program to run **or** a function in JavaScript that draws the picture.
 - An engine that runs a program needs the **`engine.run`** permission, shown before install and in Settings. It runs only in Studio; in the browser it shows as a file to save.

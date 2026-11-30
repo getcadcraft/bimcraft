@@ -46,6 +46,11 @@ function blocksEl(blocks) {
   });
 }
 
+/** FX.615: a fresh, empty calc-sheet engine for a {{#calc}} block: the shell's own (window.ccCalc, assets/js/calc.js) so the units and the functions are the Calculations panel's; its saved sheets stay out of the document. */
+function calcEngine() {
+  try { const c = window.ccCalc?.calcs; if (!c) return null; const e = c.clone(); e.load(null, { quiet: true }); return e; } catch (e) { return null; }
+}
+
 export function mountDocs(ctx) {
   const box = ctx.root?.querySelector('[data-sx-docs]');
   const details = ctx.root?.querySelector('[data-sx-docs-details]');
@@ -65,7 +70,7 @@ export function mountDocs(ctx) {
     try {
       const r = await fetch('/api/v1/library/items/' + encodeURIComponent(uuid), { headers: { Accept: 'application/json' } });
       const d = (await r.json()).data?.item;
-      if (!r.ok || !d?.version) throw new Error('no item');
+      if (!r.ok || !d?.version) throw new Error('no item'); // i18n-ignore: developer error caught on the next line, never shown
       const f = await fetch('/api/v1/library/items/' + encodeURIComponent(uuid) + '/' + d.version + '/item.json');
       const json = await f.json();
       const chk = validateItem(json, { partial: false });
@@ -92,7 +97,7 @@ export function mountDocs(ctx) {
     const w = ctx.writer();
     let project = {};
     try { const ids = e.api.GetLineIDsWithType(e.mid, e.api.GetTypeCodeFromName('IFCPROJECT')); const p = ids.size() ? e.api.GetLine(e.mid, ids.get(0), false) : null; project = { name: String(p?.LongName?.value || p?.Name?.value || ''), description: String(p?.Description?.value || ''), phase: String(p?.Phase?.value || '') }; } catch (err) { project = {}; }
-    return docSource({ ixs: [ix], defs: ctx.defs(), units: projectUnits(e.api, e.mid), unitMm: w?.unitMm || 1, project, file: ctx.fileName() || '', date: today(), fields: docFields() });
+    return docSource({ ixs: [ix], defs: ctx.defs(), units: projectUnits(e.api, e.mid), unitMm: w?.unitMm || 1, project, file: ctx.fileName() || '', date: today(), fields: docFields(), calc: calcEngine });
   }
   function make(kind, opts = {}) {
     const src = source();

@@ -1,0 +1,5 @@
+- Switch the add-on on in Settings, Add-ons, then open the Low-voltage calculation tab.
+- Set the supply, add boards and circuits, or start from the example.
+- Paste the cable capacity table you work to under Cable capacity tables and press Use for every circuit.
+- Read the result, then save the circuit table or the calculation page.
+- In BimCraft, press Read circuits from the model under Exchange with other tools.

@@ -74,6 +74,7 @@ export function mountPropsPanel(ctx) {
     ST.reportAsUi?.decorate(ui.props, id, p);   // 0.9 D8.12-C: Report as another IFC class (report-as.js)
     if (ST.editor) ST.classifyUi?.decorate(ui.props, [id]);   // 0.10 BK.94: Uniclass / OmniClass / UniFormat codes (classify-ui.js)
     if (ST.editor) ST.verifyUi?.decorate(ui.props, [id]);
+    if (ST.editor) ST.purchaseUi?.decorate(ui.props, [id]);   // 0.12 SU.1813: Properties › Purchase
     if (ST.editor) ST.lodUi?.decorate(ui.props, [id]);   // 0.10 bim-lod-10   // 0.10 BK.64 / BK.49: the verification state (verify-ui.js)
     syncEdit();
     ST.workspace?.propertiesChanged();

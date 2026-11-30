@@ -1,0 +1,22 @@
+{
+  "id": "panelbuild",
+  "name": "Control panel layout",
+  "version": "0.12.0",
+  "apps": [
+    "cadcraft",
+    "bimcraft"
+  ],
+  "api": "1.4",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": [
+    "panel",
+    "files",
+    "storage"
+  ],
+  "description": "A control cabinet in 3-D: devices on rails and plates as bodies, checked for depth, collisions and wire gaps, with a view you can turn and STL / OBJ files out. A device catalogue file with 2-D and 3-D data and a generic starter set, a terminal strip editor, and document sets in eight languages from one project.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "help": "./help/help.js",
+  "default": "off"
+}

@@ -1,0 +1,99 @@
+{
+ "cases": [
+  {
+   "id": "lv-tree",
+   "name": "Demand through the tree",
+   "result": "A board's demand adds the active and reactive power of its circuits; a feeder carries the demand of the board it feeds, scaled by that board's diversity factor; boards that feed each other in a ring are reported and left out (bin/test-lowvolt.mjs)"
+  },
+  {
+   "id": "lv-cable",
+   "name": "Cable capacity on a pasted table",
+   "result": "2.5 square millimetres listed at 27 A carries 16.37 A at 40 degrees grouped at 0.7 and 14.03 A at 0.6, which fails a 16 A device; with the size left empty 4 square millimetres is picked; a 50 A device on a 46 A cable fails; with no table no capacity check is claimed (bin/test-lowvolt.mjs)"
+  },
+  {
+   "id": "lv-drop",
+   "name": "Voltage drop against hand calculation",
+   "result": "100 A over 50 m at 0.5 milliohm per metre, reactance 0.08 milliohm per metre and power factor 0.8 drops 3.880 V three-phase, the same as the shared network engine's formula; a single-phase circuit counts out and back; drops add up from the supply (bin/test-lowvolt.mjs)"
+  },
+  {
+   "id": "lv-fault",
+   "name": "Short-circuit currents against hand calculation",
+   "result": "A 630 kVA, 4 % transformer at 400 V behind a stiff network gives 1.05 times rated current over the short-circuit voltage, 23.87 kA; behind 500 MVA and along cables the highest and lowest currents match impedance sums written out by hand, and the network solver agrees with the plain path sums at every board and circuit end; a stated supply returns its stated currents; a TT system closes through its two earth electrodes (bin/test-lowvolt.mjs)"
+  },
+  {
+   "id": "lv-disconnect",
+   "name": "Disconnection time and fault withstand",
+   "result": "A type B 16 A breaker with over five times its rating at the cable's end trips inside 0.1 s; a type C 32 A breaker at the end of 260 m sees under ten times its rating, so only its 60 s gate is sure and 0.4 s fails; a residual current device brings it back inside; a slow curve on 1.5 square millimetres fails the withstand formula; inside 0.1 s the let-through energy is asked for instead (bin/test-lowvolt.mjs)"
+  },
+  {
+   "id": "lv-select",
+   "name": "Selectivity between two devices",
+   "result": "A type B 16 A breaker under a type C 63 A breaker is selective up to 315 A, where the larger one may trip at once; with only 300 A available the pair is fully selective; two equal breakers are not selective; a typed curve is judged against the margin asked (bin/test-lowvolt.mjs)"
+  },
+  {
+   "id": "lv-ev",
+   "name": "Vehicle charging demand",
+   "result": "Four 11 kW charging points under a 33 kW load-management limit demand 33 kW and 48.1 A at 400 V; a factor of 0.5 without a limit gives 22 kW (bin/test-lowvolt.mjs)"
+  },
+  {
+   "id": "lv-arc",
+   "name": "Arc flash against a published worked case",
+   "result": "The case of Inshaw and Wilson (2004), Figure 4, is reproduced: 32.219 kA bolted at 480 V in switchgear arcs at 16.687 kA and gives 43.27 cal per square centimetre at 18 inches after 0.921 s with a boundary of 205.85 inches; the paper's distance case (18 to 72 inches) also matches. Not checked against IEEE 1584 itself (bin/test-lowvolt.mjs)"
+  },
+  {
+   "id": "lv-exchange",
+   "name": "Exchange file: same ids both ways",
+   "result": "A project saved as an exchange file and opened again is the same project, byte for byte as text; a renamed, renumbered circuit with a new breaker shows as one changed circuit, never an added and a removed one; unknown fields are kept; broken links, ids used twice and feed loops are refused (bin/test-lowvolt.mjs)"
+  },
+  {
+   "id": "lv-bim",
+   "name": "BimCraft circuits in and out",
+   "result": "Circuit, panel and device rows in the shape BimCraft's circuits use become a valid exchange file whose ids are the model's GlobalIds; reading the same model twice adds nothing; a circuit changed in BimCraft shows as one difference; going back, only the changed size, rating and length of existing circuits are listed (bin/test-lowvolt.mjs). In a real browser the model's circuits are read, calculated and written back (tools/lowvolt/browser.mjs)"
+  },
+  {
+   "id": "lv-electrical",
+   "name": "Boards and circuits from the Electrical add-on",
+   "result": "In a real browser, with the Electrical add-on on and an installation plan drawn, its boards and circuits arrive as differences and are taken into the calculation without doubles (tools/lowvolt/browser.mjs)"
+  },
+  {
+   "id": "lv-diagram",
+   "name": "Single-line diagram",
+   "result": "The example project draws two board bars, five devices and their labels, every entity on an LV- layer with a finite extent (bin/test-lowvolt.mjs); in CadCraft it is drawn as lines, polylines and text in one undo step and removed again (tools/lowvolt/browser.mjs)"
+  },
+  {
+   "id": "lv-report",
+   "name": "Circuit table and calculation page",
+   "result": "The CSV has one row per circuit and the limits with their clauses; the Markdown page carries the notice, the stated source of the capacity table and the mark that no limit was checked against its standard; names that look like formulas are defused (bin/test-lowvolt.mjs)"
+  },
+  {
+   "id": "lv-routes",
+   "name": "Routes, lengths and fill against hand calculation",
+   "result": "A cable through runs of 20, 15 and 5 metres with 4 metres of slack is 44 metres long and its voltage drop is the hand sum for 44 metres; a 12 millimeter cable in a 25 millimeter conduit fills 23.04 percent (144 over 625); three of them fill 69 percent against the 40 percent limit and are reported; 110 millimeters of cables over a 50 millimeter tray are three layers of 30 millimeters; equal circles in a circle give the known diameter ratios 2.1547 for three and 2.7013 for five (bin/test-lowvolt2.mjs)"
+  },
+  {
+   "id": "lv-live",
+   "name": "Live link on a stand-in channel",
+   "result": "One window sends and the other hears it, never itself; the same model is not sent twice; applying what arrived and sending it back is suppressed so two windows cannot loop; a stale message, a document with a broken link or an oversize one is dropped; a closing window says goodbye; two real pages in one headless browser keep a length and a new run in step both ways (bin/test-lowvolt2.mjs, tools/lowvolt/browser2.mjs)"
+  },
+  {
+   "id": "lv-harm",
+   "name": "Harmonic figures from their definitions",
+   "result": "The ideal six-pulse bridge gives a current distortion of 29.0 percent for orders up to 25, the square root of the sum of one over h squared; the neutral carries three times the root of the sum of squares of the triplen orders; the K-factor is the sum of h squared times current squared over the sum of current squared; a board's voltage distortion follows from its short-circuit impedance with the reactance growing with the order (bin/test-lowvolt2.mjs)"
+  },
+  {
+   "id": "lv-rules",
+   "name": "Rule packs read and applied",
+   "result": "Both shipped packs read with no refused value, every value names its standard and clause and says it was not read in the standard, no pack holds a capacity table, applying one changes the settings and puts the lighting drop limit on lighting circuits only; out-of-range values, unknown keys and wrong files are refused (bin/test-lowvolt2.mjs)"
+  },
+  {
+   "id": "lv-curves",
+   "name": "Curve library file and band",
+   "result": "A library file reads, a curve with fewer than two points is left out and reported, a curve with an earliest edge becomes a band whose latest edge passes through its points, time rising with current and crossing edges are warned, and the file round-trips (bin/test-lowvolt2.mjs)"
+  },
+  {
+   "id": "lv-print",
+   "name": "Printed report",
+   "result": "One self-contained page with the notice, every section, the print rules, escaped names, and no raw text keys; the browser run downloads it and finds the diagram and the charts in it (bin/test-lowvolt2.mjs, tools/lowvolt/browser2.mjs)"
+  }
+ ]
+}

@@ -22,6 +22,7 @@
  *                     its second along `d`, its own up kept as near to `up` as the line allows
  *   meshBox(body) → { min, max } · planHull(body) → [[x, y]…] (the outline seen from above)
  *   sizeFits(family, sec) → { ok, port, want, have }
+ *   family.purchase (0.12 SU.1813, optional): { supplier, partNo, price, currency, leadDays, link, quoted, note } as purchase.js keeps it
  *   familyToLibraryItem(family) → a LibraryCraft item (format 1, partial) with its ports — the file the Library flow takes
  */
 export const FAMILY_FORMAT = 'cadcraft-mep-family';
@@ -90,12 +91,18 @@ export function cleanFamily(raw) {
   for (let i = 0; i < list.length; i++) { const c = cleanPort(list[i], i, seen); if (c.error) return c; seen.add(c.port.name); ports.push(c.port); }
   const role = raw.role === 'equipment' ? 'equipment' : 'inline';
   const src = raw.source && typeof raw.source === 'object' ? raw.source : {};
+  // 0.12 SU.1813: the product's purchase data (purchase.js cleans what a person types; here only short text is kept)
+  const PB = { supplier: 120, partNo: 80, price: 24, currency: 3, leadDays: 6, link: 500, quoted: 10, note: 300 };
+  const rb = raw.purchase && typeof raw.purchase === 'object' ? raw.purchase : {};
+  const buy0 = Object.fromEntries(Object.keys(PB).map((k) => [k, text(rb[k], PB[k])]).filter(([, v]) => v));
+  const buy = Object.keys(buy0).length ? buy0 : null;
   return { family: {
     format: FAMILY_FORMAT, version: 1, id: ID_RE.test(String(raw.id || '')) ? String(raw.id) : familySlug(name), name, maker: text(raw.maker, 80), model: text(raw.model, 80),
     role, base: text(raw.base, 20) || (role === 'inline' ? 'gate' : 'valve'), note: text(raw.note, 200),
     rev: Number.isInteger(raw.rev) && raw.rev > 0 ? raw.rev : 1,
     source: { file: text(src.file, 120), format: text(src.format, 20) },
     ports, body: { positions: b.positions.map(r2), indices: b.indices.slice() },
+    ...(buy ? { purchase: buy } : {}),
   } };
 }
 

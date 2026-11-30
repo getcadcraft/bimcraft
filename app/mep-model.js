@@ -47,6 +47,11 @@
  *     is connected to it when the run is made; joinPorts(w, storey, ports) connects new ports to touching free ones.
  *   Errors: mep.err.points, mep.err.size, mep.err.back (a run doubling back on itself), mep.err.short (a leg too short for its
  *   fittings), mep.err.valve, mep.err.none.
+ *   0.12 (#1988, #1989): mepLayout's mep.err.short carries `detail` { run, leg, a, b, length, have, need, fits: [{ kind, at, other }] } and
+ *   planLayout refuses it as mep.err.short.at (fill: leg, fits, have, need) — refuseLayout; an end makes a tee only when it lies in the
+ *   host's section (touches it), not anywhere within half its width; an elbow's radius follows the side IN its plane (a riser turning
+ *   over its width no longer crosses itself); sizes that change at a corner get the elbow, then the reducer on the run it turns into.
+ *   connectedPairs(w) (mep/ports.js): elements joined at a port, for the clash check.
  * 0.7 LC.9 (session `mep-07`): a run's end may be FIXED to a port of a piece of equipment (mep/equipment.js): `ends` = [start, end],
  * each null or { eq: equipment GlobalId, port: port name }, kept in CadCraft_MepRun.Ends. regenMep puts a fixed end where that port
  * now is (so a run follows the equipment it starts or ends on, and an edit to the run keeps that end on the port) and connects
@@ -63,6 +68,7 @@ import { pipeSize, bendRadius, drainSlope, DEFAULT_CLASS, sizesFor, SYSTEM_MATER
 import { sizeSection, sectionLoss } from './mep/sizing.js';
 import { readEquipment, portsAt, portsOfElement, PORT_PSET } from './mep/equipment.js';   // 0.7 LC.9 (mep-07): runs fixed to equipment ports
 import { readPorts } from './mep/ports.js';
+export { connectedPairs } from './mep/ports.js';   // #1988: the clash check's "joined at a port" pairs
 import { spooled, planSpools, assignSpools, SPOOL_PSET } from './mep/spools.js';   // 0.7 LC.9 (mep-07): steel spools
 import { CONNECTOR_PSET } from './family-model.js';
 import { drainNetwork, smallestSize, upstreamFirst, MAIN_MIN_DN } from './mep/drainage.js';
@@ -92,6 +98,7 @@ export const PIPE_SYSTEMS = {
   refl: { ifc: 'REFRIGERATION', token: '--layer-green', rgb: [0.18, 0.62, 0.35], mat: 'acr' },
   refg: { ifc: 'REFRIGERATION', token: '--layer-cyan', rgb: [0.42, 0.75, 0.88], mat: 'acr' },
   cond: { ifc: 'DRAINAGE', token: '--ink-2', rgb: [0.45, 0.48, 0.52], mat: 'pvc', drain: true },
+  cdw: { ifc: 'CONDENSERWATER', token: '--layer-orange', rgb: [0.90, 0.50, 0.10], mat: 'steel' },   // FX.614: condenser water of a water-cooled chiller (mep/plant.js)
 };
 export const DUCT_SYSTEMS = {
   supply: { ifc: 'AIRCONDITIONING', token: '--layer-blue', rgb: [0.11, 0.49, 0.84] },
@@ -118,6 +125,19 @@ const refuse = (key) => { throw Object.assign(new Error(key), { key }); };
 // ---- vectors ----
 /** A horizontal direction across a leg (its "width" side), carried over from a neighbour on a vertical leg. */
 const across = (d, prev) => (Math.abs(d[2]) < 0.9 ? norm([-d[1], d[0], 0]) : prev || [1, 0, 0]);
+/** Each leg's width side (#1988): a level leg its own; a vertical one its neighbour's before it, or (a run that starts by rising or
+ *  falling) the first level leg after it, so a riser that turns across turns over its height, as a duct does. */
+function legWds(legs) {
+  const out = [];
+  let prev = null;
+  for (let i = 0; i < legs.length; i++) {
+    const d = legs[i].d;
+    if (Math.abs(d[2]) < 0.9) prev = across(d, prev);
+    else if (!prev) { const lv = legs.slice(i + 1).find((l) => Math.abs(l.d[2]) < 0.9); prev = lv ? across(lv.d, null) : [1, 0, 0]; }
+    out.push(prev);
+  }
+  return out;
+}
 
 /** The section a run is drawn with (mm), or null when that size is not made. */
 export function sectionOf(r) {
@@ -132,12 +152,16 @@ export function sectionOf(r) {
   if (r.shape === 'oval' && !(w > h)) return null;
   return { kind: 'duct', round: r.shape === 'round', shape: r.shape, od: r.shape === 'round' ? w : null, w, h, label: r.shape === 'round' ? 'Ø' + Math.round(w) : Math.round(w) + '×' + Math.round(h) };   // i18n-ignore: size marks
 }
-/** The bend's centre-line radius for a turn from d1 to d2 (mm). */
-function bendR(sec, d1, d2) {
+/** The bend's centre-line radius for a turn from d1 to d2 (mm); wd = the width side of the section going into it. */
+function bendR(sec, d1, d2, wd) {
   if (sec.kind === 'pipe') return sec.R;
   if (sec.round) return 1.5 * sec.w;
-  const m = cross(d1, d2);
-  return Math.abs(norm(m)[2]) > 0.7 ? sec.w : sec.h;   // a turn in plan bends across the width; up or down across the height
+  // one of the side IN the bend's plane: the height when the width side lies along the bend's axis (a turn up or down, or any turn of
+  // a riser over its height), else the width. #1988: a turn up of a 559 × 152 duct whose width lay in the plane was drawn at 152,
+  // so its inside ran 127.5 mm past the axis (a solid that crosses itself, and 5" into the straight).
+  const m = norm(cross(d1, d2));
+  if (!wd) return Math.abs(m[2]) > 0.7 ? sec.w : sec.h;
+  return Math.abs(dot(m, wd)) > 0.7 ? sec.h : sec.w;
 }
 
 /** The run's corners with its slope applied (it falls from its first point along its horizontal length). */
@@ -174,7 +198,16 @@ export function mepLayout(runs) {
   const out = new Map(R.map((r) => [r.guid, { parts: [] }]));
   const tolOf = (r) => Math.max(5, Math.min(r.sec.w, r.sec.h) * 0.3);
   const legs = (r) => r.verts.slice(1).map((b, i) => { const a = r.verts[i], L = dist(a, b); return { a, b, L, d: norm(sub(b, a)) }; });
-  for (const r of R) { r.legs = legs(r); if (r.legs.some((l) => l.L < 1)) return { runs: out, error: 'mep.err.points' }; }
+  for (const r of R) { r.legs = legs(r); if (r.legs.some((l) => l.L < 1)) return { runs: out, error: 'mep.err.points' }; r.wds = legWds(r.legs); }
+  /** #1989: an end TOUCHES a host leg when it lies in the host's section there (on its line, or inside its body), never merely within
+   *  half its width of the line in any direction: a branch 200 mm under a 300 high trunk is not on it. */
+  const touches = (o, i, P, foot, tol) => {
+    const off = sub(P, foot);
+    if (len(off) <= tol) return true;
+    const wd = o.wds[i], up = cross(o.legs[i].d, wd), x = Math.abs(dot(off, wd)), y = Math.abs(dot(off, up));
+    if (o.sec.round) return Math.hypot(x, y) <= o.sec.w / 2 + 1;
+    return x <= o.sec.w / 2 + 1 && y <= o.sec.h / 2 + 1;
+  };
   // ---- where runs meet: end to end, or an end on another run's line (a tee) ----
   const endAt = (r, e) => (e === 0 ? r.verts[0] : r.verts[r.verts.length - 1]);
   const joins = [], tees = [];
@@ -198,24 +231,24 @@ export function mepLayout(runs) {
         const l = o.legs[i], s = dot(sub(P, l.a), l.d);
         if (s <= 1 || s >= l.L - 1) continue;
         const foot = add(l.a, mul(l.d, s));
-        if (dist(P, foot) <= Math.max(tolOf(r), o.sec.w / 2)) { tees.push({ host: o, leg: i, s, at: foot, branch: r, e }); used.add(key); done = true; break; }
+        if (touches(o, i, P, foot, Math.max(tolOf(r), tolOf(o)))) { tees.push({ host: o, leg: i, s, at: foot, branch: r, e }); used.add(key); done = true; break; }
       }
       if (done) break;
     }
   }
   // ---- trims: how much each leg loses at its start and end, and where it is split ----
-  for (const r of R) { r.trim = r.legs.map(() => [0, 0]); r.cuts = r.legs.map(() => []); r.bends = []; r.endFit = [null, null]; }
+  // r.by[leg][0 | 1]: what takes the trim at each end of a leg (#1989: the "too short" refusal names them)
+  for (const r of R) { r.trim = r.legs.map(() => [0, 0]); r.by = r.legs.map(() => [[], []]); r.cuts = r.legs.map(() => []); r.bends = []; r.endFit = [null, null]; }
+  const trimBy = (r, i, k, Lt, what) => { r.trim[i][k] += Lt; r.by[i][k].push({ ...what, len: Lt }); };
   const fail = (k) => ({ runs: out, error: k });
   // elbows at a run's own corners
   for (const r of R) {
-    let wd = across(r.legs[0].d, null);
-    r.wds = r.legs.map((l) => (wd = across(l.d, wd)));
     for (let i = 1; i < r.verts.length - 1; i++) {
       const d1 = r.legs[i - 1].d, d2 = r.legs[i].d, c = dot(d1, d2);
       if (c > Math.cos(0.5 * Math.PI / 180)) continue;   // straight on: no fitting
       if (c < Math.cos(179 * Math.PI / 180)) return fail('mep.err.back');
-      const b = bendAt(r.verts[i], d1, d2, bendR(r.sec, d1, d2));
-      r.trim[i - 1][1] += b.T; r.trim[i][0] += b.T;
+      const b = bendAt(r.verts[i], d1, d2, bendR(r.sec, d1, d2, r.wds[i - 1]));
+      trimBy(r, i - 1, 1, b.T, { kind: 'bend', at: r.verts[i] }); trimBy(r, i, 0, b.T, { kind: 'bend', at: r.verts[i] });
       r.bends.push({ i, b });
     }
   }
@@ -229,17 +262,30 @@ export function mepLayout(runs) {
     const dA = A.e === 1 ? A.r.legs[legA].d : mul(A.r.legs[legA].d, -1);   // into the joint
     const dB = B.e === 0 ? B.r.legs[legB].d : mul(B.r.legs[legB].d, -1);   // out of the joint
     const P = endAt(A.r, A.e);
+    const kA = A.e === 1 ? 1 : 0, kB = B.e === 0 ? 0 : 1;
+    const turns = dot(dA, dB) <= Math.cos(0.5 * Math.PI / 180);
+    if (turns && dot(dA, dB) < Math.cos(179 * Math.PI / 180)) return fail('mep.err.back');
     if (!sameSize(A.r.sec, B.r.sec)) {
       const big = Math.max(A.r.sec.w, A.r.sec.h, B.r.sec.w, B.r.sec.h);
       const Lr = A.r.kind === 'pipe' ? Math.max(38, big) : Math.max(150, Math.max(Math.abs(A.r.sec.w - B.r.sec.w), Math.abs(A.r.sec.h - B.r.sec.h)) / 2 / Math.tan(15 * Math.PI / 180));
-      A.r.trim[legA][A.e === 1 ? 1 : 0] += Lr;
-      A.r.endFit[A.e] = { kind: 'reducer', a: sub(P, mul(dA, Lr)), b: P, d: dA, from: A.r.sec, to: B.r.sec };
+      if (!turns) {
+        trimBy(A.r, legA, kA, Lr, { kind: 'reducer', at: P, other: B.r.guid });
+        A.r.endFit[A.e] = { kind: 'reducer', a: sub(P, mul(dA, Lr)), b: P, d: dA, from: A.r.sec, to: B.r.sec };
+        continue;
+      }
+      // #1988: sizes change AT a corner: an elbow of A's size, then the reducer on B's line, B's pipe trimmed to its small end (the
+      // reducer used to point on along A while B started at the corner, so B's first piece ran its own radius into it: 7/16" for 3/4")
+      const b = bendAt(P, dA, dB, bendR(A.r.sec, dA, dB, A.r.wds[legA]));
+      trimBy(A.r, legA, kA, b.T, { kind: 'bend', at: P, other: B.r.guid });
+      trimBy(B.r, legB, kB, b.T + Lr, { kind: 'reducer', at: P, other: A.r.guid });
+      A.r.endFit[A.e] = { kind: 'bend', b };
+      // B's end fitting as endPart reads it: a = inside B (B's size), b = the elbow's end (A's size), d from a to b
+      B.r.endFit[B.e] = { kind: 'reducer', a: add(b.p1, mul(dB, Lr)), b: b.p1, d: mul(dB, -1), from: B.r.sec, to: A.r.sec };
       continue;
     }
-    if (dot(dA, dB) > Math.cos(0.5 * Math.PI / 180)) continue;
-    if (dot(dA, dB) < Math.cos(179 * Math.PI / 180)) return fail('mep.err.back');
-    const b = bendAt(P, dA, dB, bendR(A.r.sec, dA, dB));
-    A.r.trim[legA][A.e === 1 ? 1 : 0] += b.T; B.r.trim[legB][B.e === 0 ? 0 : 1] += b.T;
+    if (!turns) continue;
+    const b = bendAt(P, dA, dB, bendR(A.r.sec, dA, dB, A.r.wds[legA]));
+    trimBy(A.r, legA, kA, b.T, { kind: 'bend', at: P, other: B.r.guid }); trimBy(B.r, legB, kB, b.T, { kind: 'bend', at: P, other: A.r.guid });
     A.r.endFit[A.e] = { kind: 'bend', b };
   }
   // tees: the host is split round the joint, the branch stops short of it
@@ -248,7 +294,7 @@ export function mepLayout(runs) {
     const m = Math.max(25, 0.5 * Math.max(b.w, b.h) + 0.25 * Math.max(h.w, h.h)), mb = Math.max(25, 0.5 * Math.max(h.w, h.h) + 0.25 * Math.max(b.w, b.h));
     t.host.cuts[t.leg].push({ s: t.s, half: m, kind: 'tee', tee: t, m, mb });
     const legB = t.e === 1 ? t.branch.legs.length - 1 : 0;
-    t.branch.trim[legB][t.e === 1 ? 1 : 0] += mb;
+    trimBy(t.branch, legB, t.e === 1 ? 1 : 0, mb, { kind: 'tee', at: t.at, other: t.host.guid });
     t.bd = norm(sub(t.e === 1 ? t.branch.verts[t.branch.verts.length - 2] : t.branch.verts[1], t.at));   // from the joint out along the branch
   }
   // 0.7: welds that cut straight pipe (spools), by distance along the run
@@ -279,9 +325,14 @@ export function mepLayout(runs) {
       // pieces between the trims and the cuts
       const cuts = r.cuts[i].slice().sort((a, b) => a.s - b.s);
       let s0 = r.trim[i][0];
+      // #1989: which fittings leave no room, for the refusal: the run, the leg, the piece left, what they need and where they are
+      const cutWhat = (c) => (c.kind === 'tee' ? { kind: 'tee', at: c.tee.at, other: c.tee.branch.guid, len: c.half } : { kind: c.kind, at: add(l.a, mul(l.d, c.s)), len: c.half, valve: c.valve?.kind });
+      const short = (left, right, have) => ({ runs: out, error: 'mep.err.short', detail: { run: r.guid, kind: r.kind, leg: i, a: l.a, b: l.b, length: l.L, have, need: [...left, ...right].reduce((n, f) => n + f.len, 0), fits: [...left, ...right].map((f) => ({ kind: f.kind, at: f.at, other: f.other || null, valve: f.valve || null })) } });
+      let before = r.by[i][0];
       for (const c of cuts) {
         const s1 = c.s - c.half;
-        if (s1 - s0 < 1) return fail('mep.err.short');
+        if (s1 - s0 < 1) return short(before, [cutWhat(c)], s1 - s0 + before.reduce((n, f) => n + f.len, 0) + c.half);
+        before = [{ ...cutWhat(c), len: c.half }];
         push({ kind: 'segment', a: add(l.a, mul(l.d, s0)), b: add(l.a, mul(l.d, s1)), d: l.d, wd });
         if (c.kind === 'weld') { s0 = c.s; continue; }
         const a = add(l.a, mul(l.d, c.s - c.half)), b = add(l.a, mul(l.d, c.s + c.half));
@@ -290,7 +341,7 @@ export function mepLayout(runs) {
         s0 = c.s + c.half;
       }
       const s1 = l.L - r.trim[i][1];
-      if (s1 - s0 < 1) return fail('mep.err.short');
+      if (s1 - s0 < 1) return short(before, r.by[i][1], s1 - s0 + [...before, ...r.by[i][1]].reduce((n, f) => n + f.len, 0));
       push({ kind: 'segment', a: add(l.a, mul(l.d, s0)), b: add(l.a, mul(l.d, s1)), d: l.d, wd });
     }
     if (r.endFit[1]) push(endPart(r.endFit[1], r.wds[r.wds.length - 1], 1));
@@ -621,7 +672,7 @@ function writePart(w, r, sec, part, lp) {
   const reps = [w.rep('body', 'Body', body.type, body.items)];
   if (part.kind === 'segment') reps.push(w.rep('axis', 'Axis', 'Curve3D', [w.polyline3([part.a, part.b])]));
   w.setShape(id, reps);
-  const S = sysOf(r), style = spec?.colour ? w.surfaceStyle('CadCraft MEP spec ' + spec.id, hexRgb(spec.colour)) : w.surfaceStyle('CadCraft MEP ' + r.kind + ' ' + r.system, S.rgb);
+  const S = sysOf(r), style = spec?.colour ? w.surfaceStyle('CadCraft MEP spec ' + spec.id, hexRgb(spec.colour)) : w.surfaceStyle('CadCraft MEP ' + r.kind + ' ' + r.system, S.rgb); // i18n-ignore: surface style name written into the model file
   for (const it of body.items) w.styleItem(it, style);
   // type: segments by material and class (or duct shape), fittings and valves by kind
   const tname = part.kind === 'segment' ? (r.kind === 'pipe' ? tr('mep.type.pipe', { cls: tr('mep.cls.' + (MAT_NAMES[r.mat] ? r.mat : 'steel'), { c: r.cls }) }) : (carrierOf(r) ? tr('mep.part.' + carrierOf(r)) : tr('mep.type.duct.' + sec.shape))) : what;
@@ -701,13 +752,25 @@ export function regenMep(w, storey) {
 export function planLayout(runs) {
   const prep = () => runs.map((r) => ({ ...r, sec: sectionOf(r), verts: runVertices(r) }));
   let L = mepLayout(prep());
-  if (L.error) refuse(L.error);
+  if (L.error) refuseLayout(L);
   if (runs.some(spooled)) {
     for (const r of runs) if (spooled(r) && L.runs.get(r.guid)) { const pl = planSpools({ ...r, verts: runVertices(r) }, L.runs.get(r.guid).parts); r.weldCuts = pl.cuts; r.breaks = pl.breaks; }
     L = mepLayout(prep());
-    if (L.error) refuse(L.error);
+    if (L.error) refuseLayout(L);
   }
   return L;
+}
+/** A layout error as a refusal. #1989: a leg too short says which leg of which run, how long it is, what the fittings at its ends need
+ *  and which they are (`mep.err.short.at`, `fill`), and carries `detail` (the leg's ends, each fitting's point, the other runs) so the
+ *  app can draw them; any other error stays its key. */
+export function refuseLayout(L) {
+  const d = L.detail;
+  if (L.error !== 'mep.err.short' || !d) refuse(L.error);
+  const counts = new Map();
+  for (const f of d.fits) { const k = f.kind === 'valve' && f.valve ? 'valve' : f.kind; counts.set(k, (counts.get(k) || 0) + 1); }
+  const fits = [...counts].map(([k, n]) => tr('mep.fit.n.' + k, { n })).join(', ');
+  const mm = (x) => Math.max(0, Math.round(x)) + ' mm';   // i18n-ignore: the unit mark (the plan's panel rewrites these in the display unit)
+  throw Object.assign(new Error('mep.err.short.at'), { key: 'mep.err.short.at', fill: { leg: d.leg + 1, fits, have: mm(d.have), need: mm(d.need), length: mm(d.length) }, detail: d });
 }
 function writeChanged(w, storey, runs, fresh) {
   const L = planLayout(runs);
@@ -941,6 +1004,18 @@ export function removeValve(guid, index) {
     const r = readRuns(w).find((x) => x.guid === guid);
     if (!r) refuse('mep.err.none');
     writeDef(w, r.id, { ...r, valves: r.valves.filter((_, i) => i !== index) });
+    regenMep(w, r.storey);
+    return { id: null, ids: [] };
+  });
+}
+/** 0.12 SU.1813: Replace an in-line component with another kind or a manufacturer's family at the same place on the run (one step). */
+export function replaceValve(guid, index, kind, fam = null) {
+  return op((w) => {
+    const r = readRuns(w).find((x) => x.guid === guid);
+    if (!r || !r.valves[index]) refuse('mep.err.none');
+    const v = kind === OEM_KIND ? { s: r.valves[index].s, kind, fam: String(fam || '') } : { s: r.valves[index].s, kind };
+    if (!inlineFits(r, v)) refuse(r.kind === 'duct' && INLINE[kind]?.on === 'pipe' ? 'mep.err.valve.duct' : r.kind === 'pipe' && INLINE[kind]?.on === 'duct' ? 'mep.err.valve.pipe' : 'mep.err.valve');
+    writeDef(w, r.id, { ...r, valves: r.valves.map((x, i) => (i === index ? v : x)) });
     regenMep(w, r.storey);
     return { id: null, ids: [] };
   });

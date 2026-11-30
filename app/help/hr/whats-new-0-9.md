@@ -2,7 +2,7 @@
 title: Novosti u 0.9 (ranije)
 summary: Oblici zidova, podjela, odmak, rastezanje i zaključavanje na mrežu, razine ispod zemlje, kote mreže i mjerenje na tlocrtu, dupli prikazi s radnim stilovima i tablicama pera, Prijavi kao, izvoz Collada i Google Earth, Scan to BIM, analiza vjetra i potresa, dodaci za ispis smolom.
 keywords: whats new 0.9, ranije izdanje, što je novo, 0.9, bilješke o izdanju, oblici zidova, pravokutnik, poligon, luk, odabir linija, obris traga, odmak, spajanje, rastezanje okvirom, poravnaj i zaključaj, podijeli zid, razmak, spoji ponovo, zaključaj na mrežu, raste od, mjeri od, dodaj razinu ispod, podrum, naredba razine, kote mreže, mjerenje na tlocrtu, radni stil, dupli prikaz, vlastita kopija, povezani prikaz, tablica pera, ispis kako se vidi, prijavi kao, mjerilo, uvezi svg, postavi u tlocrt, postavi u model, collada, dae, kmz, google earth, scan to bim, opterećenje vjetrom, potres, konačni elementi, panel dokumenata, ispis smolom, dnevnik promjena, 0.8, 0.8.1, verzija, nove funkcije, evakuacija, ljudi, redovi, akustika, odjek, impulsni odziv, poplava, vjetar, potres, opasnost, životni ciklus, vijek trajanja, ids, oznake, specifikacije, dokumenti, usporedba, ugljik, trošak, energyplus, pogon renderiranja, otvori u, usd, glb, unreal, poništi, dodaci, pcf, simboli, biljke, trag, pera, vrpca, preglednik projekta, raspored
-from: 816df7f8
+from: 10e0df80
 ---
 
 Ovo je što se promijenilo u BimCraftu 0.9 u odnosu na 0.8.1. Dvije glavne teme su pravi alat za zidove i prikazi koji se ponašaju onako kako ljudi iz velikih BIM programa očekuju. Uz njih dolaze izvoz Collada, pomoćnici koji mogu postavljati električne uređaje, Scan to BIM te analiza vjetra, potresa i konačnih elemenata na kartici {{ui:Analiza}}.

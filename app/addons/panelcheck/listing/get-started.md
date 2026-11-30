@@ -1,0 +1,4 @@
+- Switch the add-on on in Settings, Add-ons, then open the Control panel checks tab.
+- Press Load the example to see a worked case, or type your own figures.
+- Pick Enclosure temperature rise, Safety function or Short-circuit current rating.
+- Read the result and the list of sources under it, then press Save the report.

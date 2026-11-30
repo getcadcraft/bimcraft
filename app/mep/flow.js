@@ -37,17 +37,51 @@ export const velocity = (Q, D) => (D > 0 ? Q / (Math.PI * D * D / 4) : 0);
 // ---------------------------------------------------------------------------------------------------- fixture units → demand
 /** Example curve [fixture units, gpm] in the shape of Hunter's flush-tank curve. REPLACE with the table of the code in force. */
 export const DEFAULT_CURVE = {
-  label: 'Example curve (shape of Hunter 1940, flush tanks) — not a code table; type yours', unit: 'gpm', example: true,
+  key: 'example', label: 'Example curve (shape of Hunter 1940, flush tanks) — not a code table; type yours', unit: 'gpm', example: true,
   points: [[1, 3], [2, 5], [3, 6.5], [5, 9.4], [10, 14.6], [20, 19.6], [40, 26.3], [60, 32], [100, 43.5], [200, 65]],
 };
+/**
+ * #1992: Hunter's own curve 1 (flush valves predominate), from the public-domain report itself: R. B. Hunter, "Methods of estimating
+ * loads in plumbing systems", NBS Building Materials and Structures Report BMS65 (1940; a U.S. government work), Table 9 "Demand
+ * estimates in gallons per minute from figure 4", row "Water-closet flush valves", at 2, 4, … 300 valves × 10 fixture units a valve
+ * (his Table 7 weight). The report's worked example reads 1,325 fixture units as 247 gpm on this curve (BMS65 p. 19); log–log
+ * interpolation here gives 247.5, and 160 units 82 (his text: 81). For a flush-tank system it gives MORE than his curve 2 below about
+ * 1,000 units, which he calls immaterial (BMS65 p. 14): a safe side. His curve 2 is a hand-drawn line, not tabulated, so it is not
+ * offered; nor is any code book's table (IPC Appendix E, UPC Chapter 6 are copyrighted and their licences do not let us reprint them):
+ * the person types the table of the code in force (cleanCurve / parseCurveText).
+ */
+export const HUNTER_1940_VALVES = {
+  // i18n-ignore-next-line: the assistant's words; the panel names it with t('mepc.curve.hunter-1940-valves')
+  key: 'hunter-1940-valves', label: 'Hunter 1940, curve 1 (flush valves): NBS BMS65 Table 9, 10 fixture units a valve', unit: 'gpm', example: false,   // i18n-ignore
+  points: [[20, 36], [40, 47], [80, 64], [120, 70], [160, 82], [240, 98], [400, 125], [500, 140], [800, 182], [1000, 205], [1500, 269], [2000, 327], [3000, 435]],
+};
+/** The curves a person can pick by key (a typed table is the third choice). */
+export const CURVES = { example: DEFAULT_CURVE, 'hunter-1940-valves': HUNTER_1940_VALVES };
+/** A table typed or pasted as text: one "fixture units, flow" pair a line (comma, semicolon, tab or space between) → a clean curve, or
+ *  null with the line that did not read (`{ error: 'calc.curve.line', line }`) or too few points (`{ error: 'calc.curve.few' }`). */
+export function parseCurveText(text, unit = 'gpm', label = 'Typed table') {
+  const pts = [];
+  const rows = String(text || '').split(/\r?\n/);
+  for (let i = 0; i < rows.length && i < 200; i++) {
+    const s = rows[i].trim();
+    if (!s || /^[#/]/.test(s) || /^[A-Za-z]/.test(s)) continue;   // blank, a comment, a header row
+    const m = /^([\d.]+)\s*[,;\t ]\s*([\d.]+)\s*$/.exec(s);   // plain numbers (no thousands marks: "1,000, 205" would be ambiguous)
+    if (!m) return { error: 'calc.curve.line', line: i + 1 };
+    pts.push([Number(m[1]), Number(m[2])]);
+  }
+  if (pts.length < 2) return { error: 'calc.curve.few' };
+  const c = cleanCurve({ label, unit, points: pts });
+  return c || { error: 'calc.curve.order' };
+}
 /** Water-supply fixture units per fixture kind (private use) — labelled example defaults, replace with the code's table. */
 export const DEFAULT_WSFU = { wc: 2.5, lav: 1, sink: 1.5, shower: 2, laundry: 4, bath: 4, dishwasher: 1.5 };
 
+const CURVE_KEYS = ['example', 'hunter-1940-valves'];   // built-in curves keep their key through cleanCurve (the panel names them in the person's language)
 export function cleanCurve(c) {
   const pts = (c?.points || []).map((p) => [Number(p[0]), Number(p[1])]).filter((p) => p[0] > 0 && p[1] > 0 && Number.isFinite(p[0]) && Number.isFinite(p[1])).sort((a, b) => a[0] - b[0]);
   for (let i = 1; i < pts.length; i++) if (pts[i][0] === pts[i - 1][0] || pts[i][1] < pts[i - 1][1]) return null;   // strictly rising units, never falling demand
   if (pts.length < 2) return null;
-  return { label: String(c.label || 'Typed curve').slice(0, 120), unit: c.unit === 'lps' ? 'lps' : 'gpm', example: !!c.example, points: pts };
+  return { ...(CURVE_KEYS.includes(c.key) ? { key: c.key } : {}), label: String(c.label || 'Typed curve').slice(0, 120), unit: c.unit === 'lps' ? 'lps' : 'gpm', example: !!c.example, points: pts };
 }
 /** Demand (m³/s) for `fu` fixture units: log–log interpolation; below the first point in proportion; above the last by the last slope (`beyond` = true). */
 export function demandFor(fu, curve = DEFAULT_CURVE) {

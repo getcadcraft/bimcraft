@@ -4,3 +4,4 @@
 - Read the rules the generator does not use as numbers (buckling, analysis, tension steel, bar spacing, sprayed concrete testing, loads, foam and fire, frost) beside the ones it does.
 - Fill the load factors for own weight, snow, wind and earthquake, so the forces, the bending and the uplift check are factored.
 - Bring the rules that most need a decision (buckling, foam and fire, wind and snow on domes, openings) up as notes under Checks.
+- Read the wind pressure pattern on domes and the snow shape on curved roofs, as far as a free source gave them, as notes under Checks (not applied by the generator).

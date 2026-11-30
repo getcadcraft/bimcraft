@@ -1,0 +1,3 @@
+This is the UK rule pack for the Low-voltage calculation: a data pack that sets the limits of the calculation from one country's rules. Switch it on and pick it under National rule packs in the Low-voltage calculation tab; one click sets the limits, and the report names the pack.
+
+Every value names its standard and clause and says whether it was read in the standard itself. None of these was: they were typed from general knowledge of where the standard sets them and are marked "not checked against the standard". Check each against the edition you work to. It is not a substitute for the standard or an engineer.

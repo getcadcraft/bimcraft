@@ -32,6 +32,19 @@
     "dome",
     "dome-spec-us",
     "dome-spec-eu",
-    "roomair"
+    "roomair",
+    "eu-loads",
+    "lowvolt",
+    "panelcheck",
+    "substation",
+    "dome-spec-uk",
+    "dome-spec-au",
+    "dome-spec-in",
+    "lowvolt-rules-uk",
+    "lowvolt-rules-us",
+    "lightdesign-catalogue-generic",
+    "panelbuild",
+    "waterworks",
+    "dome-spec-se"
   ]
 }

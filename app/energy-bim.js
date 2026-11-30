@@ -14,6 +14,7 @@
  *       of a room on the lowest level (rays look 1.5 m out, 8 m up). A ray that meets no element but goes into another room is an open connection to it
  *       (cls 'OPENING', adjacent); rays that meet nothing are `open` (listed, not counted). Windows and
  *       doors then take their own size (OverallWidth × OverallHeight) from the wall they sit in, so they come out exact.
+ *       Each part also carries n: the mean outward direction of its pieces (model axes; 0.12 SU.1979, for tools that need which way it faces).
  * U-values (W/m²K), first found wins, the source shown:
  *   uValues(W, api, mid, ids, { lambdas }) → Map(id → { u, source: 'ifc' | 'layers' | 'default', set, shared, layers })
  *       'ifc': Pset_<Class>Common.ThermalTransmittance on the element or its type (any program's, or typed here);
@@ -111,7 +112,7 @@ export function gatherEnergy(W, api, mid, g, { spacing = 0.25, onProgress = null
     const parts = new Map();
     let open = 0, floorArea = 0;
     const openAt = [];   // where the shell meets nothing (up to 200 sample points with their outward direction)
-    const add = (id, cls, exposure, adj, a) => { const k = id + '|' + exposure + '|' + (adj ?? ''); const e = parts.get(k) || { id, cls, exposure, adj: adj ?? null, area: 0 }; e.area += a; parts.set(k, e); if (id !== null) ids2.add(id); };
+    const add = (id, cls, exposure, adj, a, nn = null) => { const k = id + '|' + exposure + '|' + (adj ?? ''); const e = parts.get(k) || { id, cls, exposure, adj: adj ?? null, area: 0, ns: [0, 0, 0] }; e.area += a; if (nn) { e.ns[0] += nn[0] * a; e.ns[1] += nn[1] * a; e.ns[2] += nn[2] * a; } parts.set(k, e); if (id !== null) ids2.add(id); };   // ns (0.12 SU.1979): the outward directions of its pieces, summed by area
     const tr = sp.tr;
     for (let i = 0; i + 8 < tr.length; i += 9) {
       const A = [tr[i], tr[i + 1], tr[i + 2]], B = [tr[i + 3], tr[i + 4], tr[i + 5]], C = [tr[i + 6], tr[i + 7], tr[i + 8]];
@@ -152,7 +153,7 @@ export function gatherEnergy(W, api, mid, g, { spacing = 0.25, onProgress = null
           const probe = [p[0] + n[0] * (exitT + 0.25), p[1] + n[1] * (exitT + 0.25), p[2] + n[2] * (exitT + 0.25)];
           const adj = others.find(([, q]) => inside(probe, q));
           const exposure = adj ? 'adjacent' : n[2] < -0.7 && lowest ? 'ground' : 'outside';
-          add(first[0], first[1].cls, exposure, adj ? adj[0] : null, sub);
+          add(first[0], first[1].cls, exposure, adj ? adj[0] : null, sub, n);
         }
       }
     }
@@ -169,7 +170,7 @@ export function gatherEnergy(W, api, mid, g, { spacing = 0.25, onProgress = null
     onProgress?.(ri + 1, g.rooms.length);
     const named = (id) => { if (id === null) return ''; const l3 = api.GetLine(mid, id, false); return String(val(l3?.Name) ?? '') || String(val(l3?.Tag) ?? '') || '#' + id; };
     return { id: r.id, guid: r.guid, name: r.name, longName: r.longName, storey: r.storey, floorArea, volume: meshVolume(sp.tr), lowest, open, openAt,
-      parts: list.filter((x) => x.area > 1e-6).map((x) => ({ ...x, name: named(x.id) })).sort((x, y) => y.area - x.area) };
+      parts: list.filter((x) => x.area > 1e-6).map(({ ns, ...x }) => { const l = Math.hypot(ns[0], ns[1], ns[2]); return { ...x, name: named(x.id), n: l > 1e-9 ? [ns[0] / l, ns[1] / l, ns[2] / l] : null }; }).sort((x, y) => y.area - x.area) };   // n: the mean outward direction of the part, model axes (0.12 SU.1979)
   });
   return { rooms: out, ids: ids2 };
 }

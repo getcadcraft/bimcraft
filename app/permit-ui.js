@@ -52,7 +52,7 @@ export function mountPermit(host) {
     const reg = list.filter((c) => c.kind !== 'problem'), other = list.filter((c) => c.kind === 'problem');
     let pdf = null;
     try { pdf = window.ccRegsReportPdf ? window.ccRegsReportPdf().bytes : null; } catch (err) { pdf = null; }
-    const ifc = e.save();
+    const ifc = await (window.bimcraftSchema?.out(e.save()) ?? e.save());   // 0.11 IFC43.2: the IFC version pick
     const cl = checklist.forPackage();   // BK.109: advisory, a missing document never stops the package
     const files = [{ name: NAMES.cover }, { name: NAMES.comments, note: t('eg44.f.comments') }, ...(pdf ? [{ name: NAMES.report, note: t('eg44.f.report') }] : []), { name: NAMES.ifc, note: t('eg44.f.ifc') }, ...(cl ? [{ name: NAMES.documents, note: t('permit.cl.f.csv') }] : [])];
     const cover = permitMarkdown({ project: { name: S.name || host.fileName(), address: S.address, applicant: S.applicant, date: new Date().toISOString().slice(0, 10) }, comments: reg, problems: other,

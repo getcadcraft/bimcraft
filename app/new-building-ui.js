@@ -8,6 +8,7 @@ import { getDisplayUnits } from './model-units.js';
 import { startFor, policyMark, startBlock, startSheet } from './new-defaults-ui.js';
 import { el, num } from './ui-util.js';
 import { t } from './i18n.js';
+import { getHost } from "./host.js";   // openHost: host.recent.refused
 import { parseLength } from './libitem.js';
 import { stackLevels, levelsProblem, newBuilding } from './new-model.js';
 import { bundleFiles } from './model-picture.js';
@@ -15,6 +16,9 @@ import { ModelWriter } from './model-write.js';
 import { withPictures } from './autosave-pictures.js';
 import { ifcJournal } from "./history/ifc-journal.js";
 import { recentFolders, reopenFolder, forgetFolder } from './folder-pick.js';
+import { newBuildingOp, describeBuildings, uniqueBuildingName, refusal, suggestOffset } from './building-add.js';   // 0.12 FX.573: a second building in the open model
+import { fmtLen, parseLen } from './model-units.js';
+import { methods as buildingMethods } from './wizard-hook.js';   // 0.12 DOME.13: building methods an add-on offers (wizard-hook.js)
 
 export function mountNewBuilding(ctx) {
   const { ST, ui, status, guard, open, openFolder, renderChanges, root } = ctx;
@@ -24,13 +28,51 @@ export function mountNewBuilding(ctx) {
   // Library, and Save as IFC writes it under its own name. Walls, doors and windows are track BM's next items.
   // 0.7 SU.751: the level height starts in the units the person already chose (Units menu), else by the browser's language
   const metricNow = () => { const u = getDisplayUnits(); return ['mm', 'cm', 'm'].includes(u) || (!['ftin', 'ftdec', 'in'].includes(u) && !/^en-(US|LR|MM)$/i.test(navigator.language || 'en-US')); };
+  /** 0.12 FX.573: what the open model holds (a model open = New building can add to it). */
+  const openModel = () => {
+    const ed = ST.mode === 'ifc' ? ST.editor : null;
+    if (!ed) return null;
+    try {
+      const w = new ModelWriter(ed.W, ed.api, ed.mid);
+      const list = describeBuildings(w, ST.model, [...ed.api.GetCoordinationMatrix(ed.mid)]);
+      const fp = new Map(list.filter((b) => b.hull && b.hull.length >= 3).map((b) => [b.guid, { name: b.name, hull: b.hull }]));
+      return { list, fp, names: list.map((b) => b.name), at: suggestOffset(fp, { count: list.length }) };
+    } catch (e) { return null; }
+  };
+  /**
+   * 0.12 FX.573: the new building goes INTO the open model: one IfcBuilding under the same site with its own levels (building-add.js), ONE undo step.
+   * A building method (the Dome generator) then starts on the new building's lowest level, told where (`at`) and which levels are its own.
+   */
+  async function addToModel(result, metric) {
+    const draw = ST.modelUi && typeof ST.modelUi.extend === 'function' ? ST.modelUi.extend({ tools: [] }) : null;
+    const run = newBuildingOp({ name: result.name, levels: result.levels.map((l) => ({ name: l.name, elevation: l.elevation, height: l.height })), at: result.at, content: !!result.method });
+    const meta = { label: t('new.add.label', { name: result.name }), verb: t('model.verb.added') };
+    const settle = async () => { const t0 = Date.now(); while (draw && (draw.S.busy || draw.S.reloading || draw.S.queue?.length) && Date.now() - t0 < 60000) await new Promise((r) => setTimeout(r, 50)); };
+    if (draw) { await settle(); draw.commit(run, meta); await settle(); }
+    else { ST.editor.modelChange(run, meta); renderChanges(); }
+    const made = run.result();
+    if (!made) return;   // the change was refused (its words are on the status line)
+    renderChanges();
+    ST.modelUi?.show(true);
+    const where = result.method ? '' : ' ' + t('new.add.at', { x: fmtLen(result.at[0], getDisplayUnits()), y: fmtLen(result.at[1], getDisplayUnits()) });
+    status(t('new.add.done', { name: made.name, n: made.storeys.length, count: made.storeys.length }) + where);
+    if (result.method) {
+      const m = buildingMethods().find((x) => x.id === result.method);
+      try { if (m) await m.start({ name: made.name, metric, units: getDisplayUnits(), levels: made.storeys.map((l) => ({ name: l.name, guid: l.guid, elevation: l.elevation })), at: result.at, added: true, building: made.guid, status: (text) => status(String(text)) }); }
+      catch (e) { status(t('new.method.failed', { name: m ? m.name : result.method, why: String((e && e.message) || e) }), true); }
+    }
+  }
   async function askNewBuilding() {
-    if (await ctx.keepEdits()) return;
+    const model = openModel();   // 0.12 FX.573: with a model open the choice is "Add to this model" (the default) or "Start a new file"; the unsaved-work question waits for the second
     // 0.10 DP.1: what the person's Default Policies set (levels, height, names, wall type, sheet, tool, units); with none set `start` is new-defaults.js as before
     const start = startFor({ metricOwn: metricNow(), unitsNow: getDisplayUnits() });
     const metricDefault = start.metric;
+    let adding = !!model;   // 0.12 FX.573: true = the new building is added to the open model
     const field = (label, input, hint, mark) => el('label', { className: 'bc-new-field' }, el('span', {}, label), input, hint ? el('span', { className: 'bc-sub' }, hint) : null, mark || null);
-    const name = el('input', { type: 'text', value: t('new.default.name'), maxLength: 120, required: true, 'data-new-name': '' });
+    const defaultName = (add) => (add && model ? uniqueBuildingName(model.names, t('new.default.name')) : t('new.default.name'));
+    const name = el('input', { type: 'text', value: defaultName(!!model), maxLength: 120, required: true, 'data-new-name': '' });
+    let nameTouched = false;
+    name.addEventListener('input', () => { nameTouched = true; });
     const count = el('input', { type: 'number', value: String(start.levels), min: '1', max: '200', step: '1', required: true, 'data-new-levels': '' });
     const height = el('input', { type: 'text', value: start.heightText, required: true, 'data-new-height': '' });   // i18n-ignore: a length
     const err = el('p', { className: 'bc-new-err', role: 'alert' });
@@ -39,12 +81,42 @@ export function mountNewBuilding(ctx) {
     // 0.10 BK.74: what it starts with, said before Create: the units, the Wall tool's type (a list to change it), the first sheet
     const starts = startBlock({ el, t, metric: metricDefault, units: start.units || getDisplayUnits(), wallKey: ST.modelUi?.wallDefault?.(), start });
     const from = await ctx.templates.startField((on) => { for (const f of levelFields) { f.hidden = on; f.style.display = on ? 'none' : ''; } starts.show(!on); });
+    // 0.12 DOME.13: a "Building method" row, only when an add-on provides one (api.wizard.provide); with none the dialog is exactly what it was. Choosing a method hides the level boxes and the
+    // template row (the method makes the levels) and makes a one-level building that the method then starts on.
+    const provided = buildingMethods();
+    let methodId = '';
+    const applyMethod = () => { const on = !!methodId, tpl = !on && !!from.choice(); for (const f of levelFields) { f.hidden = on || tpl; f.style.display = on || tpl ? 'none' : ''; } const noTpl = on || adding; from.row.hidden = noTpl; from.row.style.display = noTpl ? 'none' : ''; starts.show(!tpl && !adding); const okBtn = methodRow?.closest('dialog')?.querySelector('[data-new-ok]'); if (okBtn) okBtn.textContent = t(provided.some((m) => m.id === methodId && m.next) ? 'new.next' : 'new.create'); };
+    const methodRow = provided.length ? el('fieldset', { className: 'bc-new-methods', 'data-new-methods': '' }, el('legend', {}, t('new.method')),
+      ...[{ id: '', name: t('new.method.conventional'), summary: t('new.method.conventional.sum'), addon: '' }, ...provided].map((m) => el('label', { className: 'bc-new-method', 'data-new-method': m.id || 'conventional' },
+        el('input', { type: 'radio', name: 'bc-new-method', value: m.id, checked: m.id === '', onClick: () => { methodId = m.id; applyMethod(); } }),
+        el('span', {}, el('b', {}, ' ' + m.name), m.picture ? el('img', { src: m.picture, alt: '', className: 'bc-new-method-pic' }) : null,
+          el('span', { className: 'bc-sub', style: 'display:block' }, m.summary + (m.addon ? ' ' + t('new.method.by', { addon: m.addon }) : '')))))) : null;
+    // 0.12 FX.573: where the building goes, and (when it is added) where on the site. The start is east of everything drawn, a gap clear (ours, not from a standard); the boxes can be typed over.
+    const lenUnits = () => getDisplayUnits();
+    const posX = el('input', { type: 'text', value: model ? fmtLen(model.at[0], lenUnits()) : '0', 'data-new-x': '', 'aria-label': t('new.add.x') });   // i18n-ignore: a length
+    const posY = el('input', { type: 'text', value: model ? fmtLen(model.at[1], lenUnits()) : '0', 'data-new-y': '', 'aria-label': t('new.add.y') });   // i18n-ignore: a length
+    const posRow = el('div', { className: 'bc-new-pos', 'data-new-pos': '' }, field(t('new.add.x'), posX), field(t('new.add.y'), posY), el('p', { className: 'bc-sub' }, t('new.add.pos.hint')));
+    const whereRow = model ? el('fieldset', { className: 'bc-new-where', 'data-new-where': '' }, el('legend', {}, t('new.where')),
+      ...[['add', t('new.where.add', { n: model.list.length }), t('new.where.add.sum')], ['file', t('new.where.file'), t('new.where.file.sum')]].map(([id, label, sum]) => el('label', { className: 'bc-new-method', 'data-new-where-opt': id },
+        el('input', { type: 'radio', name: 'bc-new-where', value: id, checked: id === 'add', onClick: () => { adding = id === 'add'; applyWhere(); } }),
+        el('span', {}, el('b', {}, ' ' + label), el('span', { className: 'bc-sub', style: 'display:block' }, sum))))) : null;
+    // adding: no template (a template is a whole file), the level boxes are always shown, and what a NEW file starts with (units, sheet) is not said: the model has its own
+    const applyWhere = () => {
+      posRow.hidden = !adding; posRow.style.display = adding ? '' : 'none';
+      if (!nameTouched) name.value = defaultName(adding);
+      if (adding) { for (const f of levelFields) { f.hidden = !!methodId; f.style.display = methodId ? 'none' : ''; } from.row.hidden = true; from.row.style.display = 'none'; starts.show(false); }
+      else applyMethod();
+    };
+    if (model) applyWhere();   // the dialog opens in "Add to this model": no template row, no new-file block
     const result = await new Promise((done) => {
       const dlg = el('dialog', { className: 'bc-dialog bc-new', 'aria-labelledby': 'bc-new-h' },
         el('form', { method: 'dialog', noValidate: true },
           el('h2', { className: 'bc-h', id: 'bc-new-h' }, t('new.title')),
           el('p', {}, t('new.lede')),
+          whereRow,
           field(t('new.name'), name),
+          model ? posRow : null,
+          methodRow,
           from.row,
           ...levelFields,
           ...starts.rows,
@@ -52,8 +124,25 @@ export function mountNewBuilding(ctx) {
           el('p', { className: 'bc-lib-actions' },
             el('button', { type: 'submit', className: 'btn-plot btn-sm-cc', value: 'ok', 'data-new-ok': '' }, t('new.create')),
             el('button', { type: 'submit', className: 'btn-line btn-sm-cc', value: 'cancel', formNoValidate: true }, t('dialog.cancel')))));
+      const where = () => {
+        if (!model || !adding) return { adding: false };
+        const x = parseLen(posX.value, lenUnits()), y = parseLen(posY.value, lenUnits());
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return { adding: true, bad: 'new.err.pos' };
+        if (model.names.some((n) => n.trim().toLowerCase() === name.value.trim().toLowerCase())) return { adding: true, bad: 'new.err.dupname', fill: { name: name.value.trim() } };
+        // a plain building has no outline yet, so it is its start point that must not be inside another building; a method's own shape is checked when it places (the Dome generator does)
+        const hit = refusal(model.fp, { points: [[x, y]] });
+        if (hit) { const s = suggestOffset(model.fp, { count: model.list.length }); return { adding: true, bad: 'new.err.inside', fill: { building: hit.building || t('new.add.another'), x: fmtLen(s[0], lenUnits()), y: fmtLen(s[1], lenUnits()) } }; }
+        return { adding: true, at: [x, y] };
+      };
       const read = () => {
-        const choice = from.choice();
+        const r = read0();
+        if (r.bad) return r;   // a missing name or a level problem is said first
+        const wh = where();
+        return wh.bad ? { ...r, bad: wh.bad, fill: wh.fill } : { ...r, adding: wh.adding, at: wh.at };
+      };
+      const read0 = () => {
+        const choice = methodId || adding ? null : from.choice();
+        if (methodId) { const h1 = start.from.height && height.value === start.heightText ? start.height : parseLength(height.value, metricDefault ? 1 : 304.8), lv = stackLevels(1, h1, (i) => (start.levelName ? start.levelName(i) : t('new.level', { n: i + 1 }))); return { bad: !name.value.trim() ? 'new.err.name' : levelsProblem(lv), levels: lv, name: name.value.trim(), wallType: starts.wallType(), method: methodId }; }
         if (choice) return { bad: !name.value.trim() ? 'new.err.name' : choice.missing ? 'new.from.pick' : null, levels: [], name: name.value.trim(), choice, wallType: starts.wallType() };
         const n = Math.round(Number(count.value)), h = start.from.height && height.value === start.heightText ? start.height : parseLength(height.value, metricDefault ? 1 : 304.8);   // an untouched policy height is used exactly (no trip through text)
         const levels = Number.isFinite(n) && n >= 1 ? stackLevels(n, h, (i) => (start.levelName ? start.levelName(i) : t('new.level', { n: i + 1 }))) : [];
@@ -63,7 +152,7 @@ export function mountNewBuilding(ctx) {
       dlg.querySelector('form').addEventListener('submit', (e) => {
         if (e.submitter?.value !== 'ok') return;
         const r = read();
-        if (r.bad) { e.preventDefault(); err.textContent = t(r.bad); return; }
+        if (r.bad) { e.preventDefault(); err.textContent = t(r.bad, r.fill || {}); return; }
         dlg.result = r;
       });
       dlg.addEventListener('close', () => { dlg.remove(); done(dlg.returnValue === 'ok' ? dlg.result : null); });
@@ -72,6 +161,8 @@ export function mountNewBuilding(ctx) {
       name.select();
     });
     if (!result) return;
+    if (result.adding) { await addToModel(result, metricDefault); return; }
+    if (await ctx.keepEdits()) return;   // 0.12 FX.573: a NEW file replaces the open one: the unsaved-work question is asked here, after the choice, and only for this choice
     ST.modelUi?.setWallDefault?.(result.wallType);   // the Wall tool starts on the type the dialog showed
     if (start.units) { const us = root.querySelector('[data-model-units]'); if (us && us.value !== start.units && [...us.options].some((o) => o.value === start.units)) { us.value = start.units; us.dispatchEvent(new Event('change')); } }   // 0.10 DP.1: the units policy of a new project
     const fileName = result.name.replace(/[\\/:*?"<>|]+/g, '-') + '.ifc';   // i18n-ignore: a file name
@@ -81,6 +172,7 @@ export function mountNewBuilding(ctx) {
       const f = new File([made.bytes], fileName, { type: 'application/x-step' });
       await ctx.openIfc(made.bytes, f, null);
       ST.editor.isNew = true;
+      window.dispatchEvent(new CustomEvent('cc-doc-new'));   // DI.1: the shell starts the drawing's details today
       renderChanges();
       status(t('new.from.done', { name: result.name, from: made.from || '' }) + (made.style ? ' ' + t('new.from.style') : ''));
       ST.modelUi?.show(true);
@@ -91,17 +183,27 @@ export function mountNewBuilding(ctx) {
     const data = new TextEncoder().encode(text);
     await ctx.openIfc(data, new File([data], fileName, { type: 'application/x-step' }), null);
     ST.editor.isNew = true;   // unsaved until Save as IFC writes it (keepEdits, autosave and Save treat it like edits)
+    window.dispatchEvent(new CustomEvent('cc-doc-new'));   // DI.1: the shell starts the drawing's details today (created = today, author = the signed-in name)
     renderChanges();
     status(t('new.done', { name: result.name, n: result.levels.length }));
     ST.modelUi?.show(true);   // a new building opens with its plan, ready to draw
     try { if (ST.annoUi?.startFromOffice()) status(t('new.done', { name: result.name, n: result.levels.length })); } catch (e) { /* the building keeps BimCraft's own sizes */ }   // 0.10 BK.10: the office's paper heights (Default Policies), when set
     if (start.tool === 'wall') ST.modelUi?.useTool?.('wall');   // 0.10 DP.1: the "tool after Create" policy (not set: Select, as before)
+    if (result.method) {   // 0.12 DOME.13: the building method an add-on offered takes over from here (it makes the other levels, opens its own tab, places its parts)
+      const m = buildingMethods().find((x) => x.id === result.method);
+      try { if (m) await m.start({ name: result.name, metric: metricDefault, units: getDisplayUnits(), levels: result.levels.map((l) => ({ name: l.name, elevation: l.elevation })), status: (text) => status(String(text)) }); }
+      catch (e) { status(t('new.method.failed', { name: m ? m.name : result.method, why: String((e && e.message) || e) }), true); }
+    }
   }
 
   const openHost = async (hf) => {
     if (!hf) return;
-    const blob = await hf.file();
-    await open(typeof File !== 'undefined' && blob instanceof File ? blob : new File([blob], hf.name, { lastModified: hf.lastModified || Date.now() }), null);
+    // Owner 2026-11-28: a file this app could not open leaves Recent files (host.recent.refused): a file the host cannot read, or open() refusing it (it throws)
+    const refused = async () => { try { await getHost({ app: 'bimcraft' }).recent.refused(hf); } catch { /* the list stays */ } };
+    let blob;
+    try { blob = await hf.file(); } catch (err) { await refused(); throw err; }
+    try { await open(typeof File !== 'undefined' && blob instanceof File ? blob : new File([blob], hf.name, { lastModified: hf.lastModified || Date.now() }), null); }
+    catch (err) { await refused(); throw err; }
   };
 
   /** 0.11 PERF.24: the copy is the opened IFC's bytes + the edit map once, then only the lines that changed (history/ifc-journal.js).

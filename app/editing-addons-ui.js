@@ -8,9 +8,15 @@ import { el } from './ui-util.js';
 import { t } from './i18n.js';
 import { elementText, elementCsv } from './clipboard.js';
 import { handoverBundleFiles } from './handover-docs.js';
+import { mountAlignments3d } from './alignments-3d.js';   // 0.11 IFC43.3: an IFC 4.3 file's alignments drawn in 3D
+import { mountSchemaPick } from './ifc-schema-ui.js';   // 0.11 IFC43.2: the IFC version beside Save as IFC
+import { tidyForExport } from './ifc-export-tidy.js';   // 0.12 (#1984, #1986, #1987): the saved IFC mended for strict readers
+import { readConversion } from './georef-model.js';   // 0.12 #1984: a model not on a map is told where to place it
 
 export function mountEditingAddons(ctx) {
   const { ST, ui, status, guard, rebuild, download, syncEdit, copyText, root } = ctx;
+  ST.alignUi = mountAlignments3d({ ST });   // draw() after a model opens (ifc-open-ui.js)
+  const schemaPick = ST.schemaPick = mountSchemaPick({ ST, ui, status });   // the IFC version list (rebuilt in renderChanges), and the move to 4.3 when one is asked for
 
   // ---- Editing ----
   const readRow = (k, v) => [el('dt', {}, k), el('dd', {}, v === null || v === undefined ? '' : String(v))];
@@ -101,6 +107,7 @@ export function mountEditingAddons(ctx) {
     ui.undo.disabled = !list.length;
     ui.save.disabled = !list.length && !ST.editor?.recovered && !ST.editor?.isNew;
     ctx.syncAutosave();
+    schemaPick.sync();
     ui.save.lastChild.textContent = ' ' + (list.length ? t('save.ifc.count', { n: list.length }) : t('save.ifc'));
     syncEdit();
     ST.addons?.changed('model');   // 0.5 AO.7: after an edit, an undo, a rebuild or a new model
@@ -131,9 +138,16 @@ export function mountEditingAddons(ctx) {
     if (ST.vaultUi) { const ro = await ST.vaultUi.saveBlocked(); if (ro) { status(ro, true); return false; } }   // 0.8 SU.1058: a vault file is saved over only while checked out to you
     if (!ctx.unsavedIn(ST.editor) && !ST.picturesUi?.wantBundle()) return true;
     ST.bimShell?.stampSave?.();   // 0.9 DI.1: the drawing details' save time, only when details were written
-    const pk = ST.picturesUi ? await ST.picturesUi.beforeSave(ST.editor, ST.ifcName, { handover: handoverBundleFiles(ST.editor.api, ST.editor.mid) }) : null;   // 0.8 D8.8: pictures kept beside the IFC → a bundle, or a plain IFC with the small ones embedded
+    // 0.12 (#1984, #1986, #1987): the file someone else will read is mended first (ifc-export-tidy.js: bare Tags, PredefinedType left to the type,
+    // no orphan shapes); then 0.11 IFC43.2: saving an IFC4 file as IFC 4.3 (the notes are shown first; null = the person said no)
+    const toSchema = async (b) => { const tb = tidyForExport(b).bytes; return schemaPick.needed() ? schemaPick.convert(tb) : { bytes: tb, n: 0 }; };
+    const pk = ST.picturesUi ? await ST.picturesUi.beforeSave(ST.editor, ST.ifcName, { handover: handoverBundleFiles(ST.editor.api, ST.editor.mid), convert: toSchema }) : null;   // 0.8 D8.8: pictures kept beside the IFC → a bundle, or a plain IFC with the small ones embedded
     if (pk?.cancel) return false;
-    const bytes = pk?.bytes || ST.editor.save();
+    let bytes = pk?.bytes, notes = pk?.notes || 0;
+    if (!bytes) {
+      bytes = ST.editor.save();
+      if (toSchema) { const c = await toSchema(bytes); if (!c) return false; bytes = c.bytes; notes = c.n; }
+    }
     let name = pk?.name || (ST.editor.isNew ? ST.ifcName : ST.ifcName.replace(/\.ifc$/i, '') + ' (edited).ifc');   // i18n-ignore: the saved file's name (a new building keeps its own)
     const r = await ctx.fileHost.saveAs({ data: new Blob([bytes], { type: pk?.mime || 'application/x-step' }), name, types: pk?.types || ctx.IFC_TYPES });
     if (!r.ok) { status(r.cancelled ? t('save.cancelled') : (r.error?.message || String(r.error)), !r.cancelled); return false; }
@@ -145,7 +159,9 @@ export function mountEditingAddons(ctx) {
     ST.editor.recovered = false;
     ST.editor.isNew = false;
     renderChanges();
-    status(t('save.done', { file: name, n, bytes: bytes.length.toLocaleString('en-US') }) + (pk?.notice ? ' ' + pk.notice : ''));
+    let noMap = false;
+    try { noMap = !readConversion(ST.editor.api, ST.editor.mid); } catch (e) { noMap = false; }   // 0.12 #1984: where a projected CRS and map conversion come from
+    status(t('save.done', { file: name, n, bytes: bytes.length.toLocaleString('en-US') }) + (pk?.notice ? ' ' + pk.notice : '') + (notes ? ' ' + t('ifc.schema.problems', { n: notes }) : '') + (noMap ? ' ' + t('save.nomap') : ''));
     return true;
   }
 

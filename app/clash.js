@@ -5,7 +5,8 @@
  * boxes and a triangle-pair test per candidate pair are enough for "basic", and keep the build free of another vendor.)
  *
  *   const els = elementsOf(batches, keys, matrixOf)   → [{ key, box: [minX..maxZ], tris: Float32Array (world) }]
- *   clashes(A, B, { tolerance, onProgress, shouldStop }) → [{ a, b, point: [x,y,z], depth }]
+ *   clashes(A, B, { tolerance, onProgress, shouldStop, skip }) → [{ a, b, point: [x,y,z], depth }]
+ *     skip: (keyA, keyB) → bool, or [[key, key]] — pairs left out (the Clash check passes the parts joined at a port, #1988)
  *
  * A clash: two different elements (one from each set) whose bounding boxes overlap by more than `tolerance` (metres) on
  * every axis, and whose surfaces cross (Möller's triangle–triangle test; faces that only touch, lying in one plane, are
@@ -50,7 +51,10 @@ const overlap = (a, b) => Math.min(a[3], b[3]) - Math.max(a[0], b[0]) < 0 ? -1
   : Math.min(Math.min(a[3], b[3]) - Math.max(a[0], b[0]), Math.min(a[4], b[4]) - Math.max(a[1], b[1]), Math.min(a[5], b[5]) - Math.max(a[2], b[2]));
 
 /** Clashes between set A and set B (element lists from elementsOf). */
-export function clashes(A, B, { tolerance = 0.01, onProgress = null, shouldStop = null } = {}) {
+export function clashes(A, B, { tolerance = 0.01, onProgress = null, shouldStop = null, skip = null } = {}) {
+  // skip(keyA, keyB) → true leaves that pair out (#1988: parts joined at a port, which meet there by design); a function, or for the
+  // worker, which cannot be sent one, an array of [key, key] pairs
+  if (Array.isArray(skip)) { const S = new Set(skip.map(([a, b]) => (a < b ? a + '|' + b : b + '|' + a))); skip = (a, b) => S.has(a < b ? a + '|' + b : b + '|' + a); }
   // sweep along X: the candidates whose boxes overlap by more than the tolerance on every axis
   const all = [...A.map((e) => ({ e, s: 0 })), ...B.map((e) => ({ e, s: 1 }))].sort((p, q) => p.e.box[0] - q.e.box[0]);
   const pairs = [], active = [];
@@ -58,6 +62,7 @@ export function clashes(A, B, { tolerance = 0.01, onProgress = null, shouldStop 
     for (let i = active.length - 1; i >= 0; i--) if (active[i].e.box[3] < it.e.box[0]) active.splice(i, 1);
     for (const o of active) {
       if (o.s === it.s || o.e.key === it.e.key) continue;   // one from each set (an element in both sets is on both sides)
+      if (skip && skip(o.e.key, it.e.key)) continue;
       const d = overlap(o.e.box, it.e.box);
       if (d > tolerance) pairs.push(o.s === 0 ? [o.e, it.e, d] : [it.e, o.e, d]);
     }

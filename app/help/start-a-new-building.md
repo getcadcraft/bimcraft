@@ -26,6 +26,22 @@ Walls can be drawn now: see [Draw walls](topic:draw-walls). Doors, windows, floo
 8. Place items: see [Place equipment and furniture from the library](topic:place-from-library). The placing bar lists every level.
 9. Click {{ui:Save as IFC}}. The file is named after the building, for example `Smith's house.ifc`.
 
+## A second building in the same model
+
+With a model already open, {{ui:New building}} first asks **Where it goes**: **Add to this model** (the default) or **Start a new file**.
+
+- **Add to this model** makes one more building under the same site, with its own levels, and nothing that is open is replaced. A level whose name is already used gets the building's name behind it ("Level 1 (Barn)"), because the Levels panel lists every level of the model by height. Levels are not shared between buildings: in IFC a level belongs to one building, and a plan of "Level 1" must not show two buildings' walls under one name.
+- **Start point**: where the new building's own origin stands on the site. It starts east of everything already drawn with a gap clear (6 m, our starting figure, not from a standard); type another east and north to put it elsewhere. BimCraft refuses only a start point that is inside another building's outline (the outline is the convex outline of what the model draws of that building, so a spot in the notch of an L-shaped building counts as inside). Standing near, or touching, is your own business. A building that draws nothing yet has no outline.
+- The building name must differ from the other buildings' names.
+- **Undo** takes the added building and its levels away in one step.
+- **Start a new file** closes the open model for a blank one. If the open model has unsaved changes you are asked about them first, and only then.
+
+A building method (the Dome generator's **Concrete shell dome**) works with this too: its dome is placed on the new building's lowest level at the start point, and the first building and its dome stay as they were. A dome that would stand inside another building is not placed, and the status line says which.
+
+## Building methods from add-ons
+
+With nothing added, {{ui:New building}} makes the conventional building described above. An add-on can offer another **Building method** in the same dialog, shown as a row of cards above the levels: **Conventional building** and one card for each method the add-on gives, with its name and who it comes from. For example, with the Dome generator on, **Concrete shell dome** makes the building with its first level, opens the Dome generator with a few questions (plan, size, stem wall, floors) and places the dome; its floors become the building's other levels. A method hides the Levels and Level height boxes, because it makes the levels itself, and the template row. Choose **Conventional building** again to get them back. With no add-on offering a method, the row is not there and the dialog is exactly as before. Add-on authors: see `api.wizard.provide` in [Write an add-on for BimCraft](topic:addon-api).
+
 ## Good to know
 
 - The model is saved in millimeters, as IFC4. Other BIM programs open it.

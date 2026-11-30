@@ -1,0 +1,8 @@
+- Work out the design heat load of every room and of the building by the EN 12831-1 standard method: transmission with thermal bridges, the ventilation zone, the ground, heating-up {#eul-1}.
+- Run an hourly year for every room after EN ISO 52016-1: cooling peak and its hour, heating and cooling needs by month and year {#eul-4}.
+- See the building's cooling peak with all rooms at the same hour, beside the sum of the rooms' own peaks {#eul-5}.
+- Pick a room and see what its cooling peak is made of, and compare it with the outside blind closed {#eul-5}.
+- Get latent loads (drying and humidifying) for rooms where humidity is controlled {#eul-3}.
+- Choose a country, type its national values, keep them for the next project, and see each one named in the report.
+- Calculate the same model for another country by changing the country and the weather file: nothing is redrawn.
+- Save the room schedule as CSV, open a printable report, and save the loads on the rooms as IFC properties.

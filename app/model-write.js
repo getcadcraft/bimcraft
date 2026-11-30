@@ -379,6 +379,7 @@ export class ModelWriter extends IfcPlacer {
         const m = l.RelatingMaterial?.value;
         deleteLine(api, mid, rid);
         if (m) { const ml = api.GetLine(mid, m, false); if (/USAGE$/i.test(ml?.constructor?.name || '')) { this.touch(m); deleteLine(api, mid, m); } }
+        if (l.ConnectionGeometry?.value && l.RelatingSpace) this.dropTree(l.ConnectionGeometry.value);   // 0.12 #1987: a space boundary's face goes with it
       } else if (changed) { this.touch(rid); this.write(line); }
     }
     for (const def of own) this.dropTree(def);

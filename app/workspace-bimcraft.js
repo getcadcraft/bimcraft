@@ -28,6 +28,8 @@ import { fmtLen } from './model-units.js';
 import { scalesFor } from './res-sheets.js';
 import { mountWallWorkflow, INSTANCE_WALL_FIELDS } from './workspace/walls.js';
 import { fieldsIn } from 'cc-workspace';
+import { createViewports } from './viewports-bimcraft.js';   // 0.12 FX.306
+import { COMMANDS } from './input-bimcraft.js';   // ORS4 menu: the File, Edit and View tools are the registry's commands
 
 const GROUPS = [
   ['design', ['select', 'wall', 'door', 'window', 'column', 'floor', 'ceiling', 'roof', 'roofplane', 'stair', 'railing', 'ramp', 'family', 'countertop', 'dormer', 'foundation', 'framing']],
@@ -129,6 +131,13 @@ export function createBimcraftWorkspace({ root, modelUi, views, commands, props,
   const src = (key) => root.querySelector('[data-modelbar] [data-mtool="' + key + '"], [data-mtool="' + key + '"]');
   const labelOf = (b) => (b?.querySelector('span:not(.visually-hidden)')?.textContent || b?.title || '').trim();
   const known = new Set(GROUPS.flatMap(([, keys]) => keys));
+  // ORS4 menu (owner 2026-11-27): File, Edit and View come first in the toolbox, the tool rows and the tool sets. Their tools are the input
+  // registry's own commands (ids with a dot; BimCraft's tool keys have none), so they run, grey and name themselves as the menus do.
+  const FIRST = [['file', ['file.new', 'file.open', 'file.save']], ['edit', ['edit.undo', 'edit.redo', 'edit.cut', 'edit.copy', 'edit.paste', 'edit.delete']],
+    ['view', ['view.fit', 'view.top', 'view.plan', 'view.split', 'view.3d']]];
+  // from the registry module, not window.ccInput: the engine checks a layout's tool ids at mount, before the registry has booted
+  const regCmd = (id) => (String(id).includes('.') ? COMMANDS.find((c) => c.id === id) || null : null);
+  const regEl = (c) => (c.sel ? root.querySelector(c.sel) || document.querySelector(c.sel) : null);
 
   // ---- Doc's ribbon on BimCraft's tools ----
   const works = (id) => commands.ids.includes(id) || !!ENGINE[id];
@@ -139,10 +148,13 @@ export function createBimcraftWorkspace({ root, modelUi, views, commands, props,
     groups: r.groups.map((g) => ({ id: g.group, label: T('ws.grp.' + g.group), large: g.large, stacks: g.stacks })) }));
   const isWall = () => snapshot().selection.length === 1 && !!props.querySelector('[data-mp-height]');
 
+  const vp3 = createViewports({ stage, getView: () => current().viewer, getCanvas: () => current().viewer?.canvas.parentElement || null, t: T });
+  window.bimcraftViewports = vp3;   // tests: layout, views (1 or 4), active
   const adapter = {
     app: 'bimcraft', root, stage, panels: { left: root.querySelector('.bc-left'), right: root.querySelector('.bc-right') }, status: statusEl,
     t: T, say: status, actions: ['open', 'save', 'undo', 'redo', 'select', 'clear', 'fit'],
     hide: ['[data-modelbar]', '[data-model-hint]'],   // 0.10 BT.11: the plan / 3D divider stays (model-ui.js shows it only while the two are side by side: Tile Views)
+    viewports: vp3,   // 0.12 FX.306: the Multi-view style's four views of the model (viewports-bimcraft.js)
     fill: ':is(.bc-canvas, .bc-plan, .bc-dwg)', flow: ':is(.bc-card, .bc-empty)',   // i18n-ignore: selectors
     state() {
       const c = current(), s = snapshot();
@@ -161,15 +173,19 @@ export function createBimcraftWorkspace({ root, modelUi, views, commands, props,
     ribbon, contextTab: () => (docked() && isWall() ? 'modify-walls' : null),
     toolbox: () => {
       const extra = [...new Set([...root.querySelectorAll('[data-modelbar] [data-mtool]')].map((b) => b.dataset.mtool))].filter((k) => !known.has(k));
-      return [...GROUPS, ['more', extra]].map(([g, tools]) => ({ id: g, label: T('tbx.grp.' + g), tools }));
+      const first = FIRST.map(([g, ids]) => [g, ids.filter((id) => regCmd(id))]);   // ORS4 menu
+      return [...first, ...GROUPS, ['more', extra]].map(([g, tools]) => ({ id: g, label: T('tbx.grp.' + g), tools }));
     },
-    source: (id) => src(id) || null,   // 0.10 BK.33: the Draw bar's own button behind a layout tool (two-stage tooltips read its command)
+    source: (id) => (regCmd(id) ? regEl(regCmd(id)) : src(id) || null),   // 0.10 BK.33: the Draw bar's own button behind a layout tool (two-stage tooltips read its command)
     tool(id, block) {
+      const rc = regCmd(id);
+      if (rc) return { label: T(rc.label), icon: rc.icon || 'bi-dot', built: !!regEl(rc) };
       if (viaBar(id, block)) { const s = src(id); return { label: labelOf(s) || id, icon: s?.querySelector('i.bi')?.className.replace(/^bi\s+/, '') || 'bi-square', built: !!s }; }
       const t = catalog.tools[id] || { icon: id === 'fit' ? 'eye' : 'pointer' };
       return { label: T('ws.tool.' + id), icon: icon(t.icon), built: works(id) || ['fit', 'clear'].includes(id) };
     },
     can(id, block) {
+      if (regCmd(id)) { if (!window.ccInput) return { enabled: false, reason: T('ws.why.off') }; const why = window.ccInput.why(id); return { enabled: !why, reason: why }; }
       if (viaBar(id, block)) {
         const s = src(id), ifc = !!current().editor;
         if (!ifc) return { enabled: false, reason: T('tbx.why.ifc') };
@@ -179,6 +195,7 @@ export function createBimcraftWorkspace({ root, modelUi, views, commands, props,
       return availability(id, commands, snapshot(), { root, t: T });
     },
     async run(id, block) {
+      if (regCmd(id)) return window.ccInput?.run(id);
       if (viaBar(id, block)) {
         needDraw();
         if (A.S.layout === '3d') root.querySelector('[data-model-layout="plan"]')?.click();
@@ -191,7 +208,7 @@ export function createBimcraftWorkspace({ root, modelUi, views, commands, props,
       if (commands.ids.includes(id)) return commands.execute(id);
       if (ENGINE[id]) return engineRun(root, ENGINE[id], { activatePlan: () => api.activatePlan(), showModel: () => ctx?.palette('panel'), state: snapshot });
     },
-    pressed: (id, block) => viaBar(id, block) && src(id)?.getAttribute('aria-pressed') === 'true' && drawOn(),
+    pressed: (id, block) => (regCmd(id) ? regEl(regCmd(id))?.getAttribute('aria-pressed') === 'true' : viaBar(id, block) && src(id)?.getAttribute('aria-pressed') === 'true' && drawOn()),
     options(s) {
       if (s.other) return { title: T('ws.modify'), text: T('ws.opt.other') };
       const w = walls.metadata(), wallCtx = isWall(), toolOn = A.S.tool && A.S.tool !== 'select' && A.S.tool !== 'wall';

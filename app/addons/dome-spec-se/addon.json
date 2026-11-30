@@ -1,0 +1,25 @@
+{
+  "id": "dome-spec-se",
+  "name": "Dome spec: Sweden",
+  "version": "0.12.2",
+  "apps": [
+    "bimcraft",
+    "cadcraft",
+    "modelcraft",
+    "supercadstudio"
+  ],
+  "api": "1.0",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": [],
+  "needs": [
+    {
+      "id": "dome",
+      "range": "*"
+    }
+  ],
+  "description": "The Sweden spec for the Dome generator, read in Boverket's free text of the Eurocode national rules (EKS, to BFS 2022:4): safety-class factor, load combinations, cover by exposure class, curved-roof snow. Thin: Sweden has no thin-shell or minimum thickness rule, and the load factors are sentences. Every value names its clause. Not a substitute for the standards or an engineer.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "default": "off"
+}

@@ -1,0 +1,6 @@
+- Fill the Dome generator's empty boxes from the spec's values where it has one the generator can use.
+- See each rule with its document, clause and how it was read, in the Dome generator's Spec section.
+- Get a row in the result, and in Problems, for every figure that breaks a value in the spec.
+- Fill the load factors for own weight, snow, wind and earthquake, so the forces, the bending and the uplift check are factored.
+- Read the UK uneven snow shape for curved roofs, with its formulas for each slope, and the dome wind pressure pattern, as notes under Checks. The generator does not apply them: you type the pattern the forces use.
+- Read the rules the generator does not use as numbers (stability, tension steel, sprayed concrete documents, actions, combinations) beside the ones it does.

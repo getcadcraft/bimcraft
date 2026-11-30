@@ -86,6 +86,23 @@ export function wallSideOf(w, openings, sideOf = null, measure = null, quantity 
 }
 const wallTypeName = (w) => (w ? ((w.assembly || wallType(w.typeKey)) ? typeName((w.assembly || wallType(w.typeKey))) : w.typeName) : '');
 
+/**
+ * 0.12 BK.144: the line that ends an exported schedule: who signed the estimate off and when, or "Not signed off by a person."
+ * `info` is the shell's window.ccDocInfo.info (or null: no sign-off store, the line says unsigned). `t` is the page's own t (the
+ * shell's shell.docinfo.signoff.* words), English when it has none.
+ */
+export function signoffLine(info, t = null, kind = 'estimate') {
+  const tr = (k, v, d) => { let r = ''; try { r = t ? t(k, v) : ''; } catch { r = ''; } return r && r !== k ? r : d.replace(/\{(\w+)\}/g, (m, n) => (v && n in v ? v[n] : m)); };
+  let st = null;
+  try { st = info?.signoff?.(kind) || null; } catch { st = null; }
+  if (!st?.signed) return tr('shell.docinfo.signoff.none', null, 'Not signed off by a person.'); // i18n-ignore: English fallback of the shell.docinfo.signoff.* keys, which the shell catalog holds
+  let day = ''; try { day = new Date(st.at).toISOString().slice(0, 10); } catch { day = String(st.at || ''); }   // the sign-off's time is milliseconds
+  const v = { who: st.by, when: day };
+  return st.stale ? tr('shell.docinfo.signoff.stale', v, 'Signed off by {who}, {when}, but the drawing was saved after that. Sign it off again.') : tr('shell.docinfo.signoff.done', v, 'Signed off by {who}, {when}.'); // i18n-ignore: English fallback of the shell.docinfo.signoff.* keys, which the shell catalog holds
+}
+/** A schedule's CSV text with the sign-off line added as its last row. */
+export const withSignoffLine = (csv, line) => String(csv).replace(/(\r?\n)*$/, '') + '\r\n' + tableCsv([line], []).trimEnd() + '\r\n';
+
 /** One schedule as CSV (the total row last). */
 export function scheduleCsv(s) {
   if (s.csvHead) return tableCsv(s.csvHead, s.csvRows);

@@ -33,7 +33,7 @@ import { readWalls, setWallShapeHooks, regenWalls, writeWallShape, WALL_PSET } f
 import { op } from './model-ops.js';
 import { readDerived, storeyLoops } from './model-slabs.js';
 import { readLevels } from './model-levels.js';
-import { loopAt } from './model-rooms.js';
+import { loopAt, ceilingLoop } from './model-rooms.js';
 import { edgeKinds, roofGeometry, heightAt, ROOF_DEFAULTS } from './res-roof.js';
 import { ids, val, inv4, mul4, apply4 } from './ifc-util.js';
 import { round, ModelWriter } from './model-write.js';
@@ -85,7 +85,7 @@ function surfaceOf(w, guid, cache) {
   }
   const c = !s && D.ceilings.find((x) => x.guid === guid);
   if (c) {
-    const loop = loopNear(c.mode === 'building' ? loops(c.storey).outlines : loops(c.storey).rooms, c.seed);
+    const loop = c.mode === 'outline' ? ceilingLoop(c, null) : loopNear(c.mode === 'building' ? loops(c.storey).outlines : loops(c.storey).rooms, c.seed);
     if (loop) s = { kind: 'ceiling', frame: c.storey, under: (q) => (inPoly(q, loop.poly) ? c.height : null), over: (q) => (inPoly(q, loop.poly) ? c.height + c.thickness : null), polys: [loop.poly] };
   }
   cache.surf.set(guid, s);

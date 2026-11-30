@@ -12,22 +12,31 @@
  * Every level's plan draws the building's grid (scene.grids, model-planview.js) and the Draw tools snap to its lines and
  * crossings (snapCtx). A picked column shows its shape, size and top in Properties; Delete removes it.
  * IFC: model-grids.js, model-columns.js. Test hook: window.bimcraftGrids = { state, api }.
+ * 0.12 FX.478 (suggestion #1982): the Column tool also places steel sections ([data-col-shape] "Steel section", then family
+ * [data-col-family] and size [data-col-section] from the section catalogue), names the material of a rectangular or round column
+ * ([data-col-material]) and takes a base offset ([data-col-base]; negative = the column starts below its level). Properties
+ * shows the same, with the top offset of a column that runs to the level above.
  */
-import { gridLayout, gridSnap, gridDims, gridSpacing, gridSpacingMove, readGrids, toPlan, placeGrid, changeGridAxis, removeGridAxes, changeGrid, BUBBLES } from './model-grids.js';
+import { gridLayout, gridSnap, gridDims, gridSpacing, gridSpacingMove, readGrids, toPlan, placeGrid, changeGridAxis, moveGridAxes, removeGridAxes, changeGrid, BUBBLES } from './model-grids.js';
 import { COLUMN_DEFAULTS, readColumns, placeColumns, changeColumn, removeColumns } from './model-columns.js';
 import { ModelWriter } from './model-write.js';
 import { fmtLen, parseLen } from './model-units.js';
 import { el } from './ui-util.js';
+import { memberSpec, sectionLoops, sectionFamilies, sectionNames, sectionLabel, sectionRecord } from './struct-types.js';   // 0.12 FX.478
+import { fillFamilies, fillSizes, familyOf, firstOf } from './struct-ui.js';
+import { dragSelect } from './input-mouse.js';   // m-1711: a plain left drag picks by window when the setting says so
 
 export function mountGrids(modelUi) {
   const R = {
+    keep: null,         // FX.611: tags of the picked lines to pick again after a reload
+    rename: null,       // FX.611: { old: new } while a rename reloads
     grids: [],          // readGrids in the shown level's plan (own + other programs')
     cols: [],           // readColumns of the model
     a: null,            // grid tool: the first point of a line being drawn
     pick: null,         // grid tool: the tag of the picked line (our grid)
     placing: null,      // a layout from the dialog, waiting for its click
     hover: null,        // the last snapped point
-    col: { ...COLUMN_DEFAULTS },
+    col: { ...COLUMN_DEFAULTS, section: 'W10X49' },
     lay: { nu: 4, su: 6000, fu: '1', nv: 3, sv: 6000, fv: 'A', extend: 1500, angle: 0 },
   };
   let A = null;
@@ -58,6 +67,60 @@ export function mountGrids(modelUi) {
     return best?.x || null;
   }
   const snap = (p, e) => A.snapAt(p, e).p;
+  // ---- FX.611: a grid line of ours is a pickable thing (select, window, Move, Delete, grips, Properties) ----
+  // Its pick key is the model key of its IfcGridAxis (real id, no mesh), so every tool that works on a pick works on it. A change
+  // writes the grid again (new ids): R.keep remembers which lines were picked and settled() picks them again.
+  const keyOf = (x) => (x.own && x.axisId != null ? A.kb() + x.axisId : null);
+  const axisByKey = (key) => allAxes().find((x) => x.own && keyOf(x) === key) || null;
+  const pickedAxes = () => { const sel = A.host.viewer()?.selection; return sel ? [...sel].map(axisByKey).filter(Boolean) : []; };
+  const oneAxis = () => { const p = pickedAxes(); return p.length === 1 ? p[0] : null; };
+  const levelGuid = () => A.S.data.levels.find((l) => l.id === A.S.level)?.guid;
+  const unit = (ax) => { const l = Math.hypot(ax.b[0] - ax.a[0], ax.b[1] - ax.a[1]) || 1; return [(ax.b[0] - ax.a[0]) / l, (ax.b[1] - ax.a[1]) / l]; };
+  const midOf = (ax) => [(ax.a[0] + ax.b[0]) / 2, (ax.a[1] + ax.b[1]) / 2];
+  /** The nearest parallel line each side of `ax`, as temporary dimensions across the gap (they show while one line is picked or dragged). */
+  function neighbourDims(ax, at) {
+    const out = [], d = unit(ax), n = [-d[1], d[0]], mid = midOf(at || ax), s0 = mid[0] * n[0] + mid[1] * n[1];
+    let lo = null, hi = null;
+    for (const x of allAxes()) {
+      if (x.tag === ax.tag && x.own === ax.own) continue;
+      const e = unit(x);
+      if (Math.abs(e[0] * d[1] - e[1] * d[0]) >= 0.01) continue;
+      const sx = x.a[0] * n[0] + x.a[1] * n[1];
+      if (sx < s0 - 0.5 && (!lo || sx > lo.s)) lo = { s: sx };
+      if (sx > s0 + 0.5 && (!hi || sx < hi.s)) hi = { s: sx };
+    }
+    for (const q of [lo, hi]) if (q) { const k = q.s - s0, b = [mid[0] + n[0] * k, mid[1] + n[1] * k]; out.push({ a: mid, b, off: A.pv().pxToMm(16), text: L(Math.abs(k)) }); }
+    return out;
+  }
+  const segHitsBox = (a, b, x0, y0, x1, y1) => {
+    const inside = (q) => q[0] >= x0 && q[0] <= x1 && q[1] >= y0 && q[1] <= y1;
+    if (inside(a) || inside(b)) return true;
+    const cross = (p, q, r, s) => { const d = [q[0] - p[0], q[1] - p[1]], e = [s[0] - r[0], s[1] - r[1]], den = d[0] * e[1] - d[1] * e[0]; if (Math.abs(den) < 1e-12) return false; const u = ((r[0] - p[0]) * e[1] - (r[1] - p[1]) * e[0]) / den, v = ((r[0] - p[0]) * d[1] - (r[1] - p[1]) * d[0]) / den; return u >= 0 && u <= 1 && v >= 0 && v <= 1; };
+    return cross(a, b, [x0, y0], [x1, y0]) || cross(a, b, [x1, y0], [x1, y1]) || cross(a, b, [x1, y1], [x0, y1]) || cross(a, b, [x0, y1], [x0, y0]);
+  };
+  /** Window (left to right: wholly inside) and crossing (right to left: touching) pick of the grid lines and walls of this level. */
+  function windowPick(from, to, add) {
+    const x0 = Math.min(from[0], to[0]), x1 = Math.max(from[0], to[0]), y0 = Math.min(from[1], to[1]), y1 = Math.max(from[1], to[1]);
+    const crossing = to[0] < from[0], inBox = (q) => q[0] >= x0 && q[0] <= x1 && q[1] >= y0 && q[1] <= y1;
+    const hit = (a, b) => (crossing ? segHitsBox(a, b, x0, y0, x1, y1) : inBox(a) && inBox(b));
+    const keys = [];
+    for (const x of allAxes()) { const k = keyOf(x); if (k !== null && hit(x.a, x.b)) keys.push(k); }
+    for (const w of (A.S.data?.walls || [])) if (w.storey === A.S.level && hit(w.a, w.b)) keys.push(A.kb() + w.id);
+    const cur = add ? [...(A.host.viewer()?.selection || [])] : [];
+    A.host.select([...new Set([...cur, ...keys])]);
+    A.host.status(t('model.grid.window', { n: keys.length }));
+  }
+  let D = null;   // a grip or a window being dragged (select tool)
+  function gripAt(ax, p, e) {
+    const d = unit(ax), n = [-d[1], d[0]];
+    if (D.end === 'mid') {
+      const raw = (p[0] - D.from[0]) * n[0] + (p[1] - D.from[1]) * n[1], s0 = A.snapAt(p, e), caught = s0.kind && s0.kind !== 'free' && s0.kind !== 'angle';
+      const by = caught ? (s0.p[0] - D.from[0]) * n[0] + (s0.p[1] - D.from[1]) * n[1] : Math.round(raw / 10) * 10;
+      return { a: [ax.a[0] + n[0] * by, ax.a[1] + n[1] * by], b: [ax.b[0] + n[0] * by, ax.b[1] + n[1] * by], by, snap: caught ? s0 : null };
+    }
+    const q = snap(p, e);
+    return D.end === 'a' ? { a: q, b: ax.b } : { a: ax.a, b: q };
+  }
   /** The layout from the dialog with its first crossing at p. */
   const layoutAt = (p) => gridLayout({ origin: p, angle: R.lay.angle, u: { count: R.lay.nu, spacing: R.lay.su, first: R.lay.fu }, v: { count: R.lay.nv, spacing: R.lay.sv, first: R.lay.fv }, extend: R.lay.extend });
 
@@ -109,6 +172,13 @@ export function mountGrids(modelUi) {
     if (shape && !shape.dataset.bound) {
       shape.dataset.bound = '1';
       shape.addEventListener('change', () => { R.col.shape = shape.value; bindRows(); A.drawOverlay(); });
+      // 0.12 FX.478: steel section, material, base offset
+      root.querySelector('[data-col-family]')?.addEventListener('change', (e) => { R.col.section = firstOf(e.target.value); bindRows(); A.drawOverlay(); });
+      root.querySelector('[data-col-section]')?.addEventListener('change', (e) => { R.col.section = e.target.value; A.drawOverlay(); });
+      root.querySelector('[data-col-material]')?.addEventListener('change', (e) => { R.col.material = e.target.value; });
+      const base = root.querySelector('[data-col-base]');
+      base?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); base.blur(); } });
+      base?.addEventListener('change', () => { const mm = parseLen(base.value, A.units()); if (Number.isFinite(mm)) R.col.baseOffset = mm; else A.host.status(t('model.err.length'), true); base.value = L(R.col.baseOffset || 0); });
       const len = (sel, key, min) => { const i = root.querySelector(sel); i?.addEventListener('change', () => { const mm = parseLen(i.value, A.units()); if (mm >= min) R.col[key] = mm; else A.host.status(t('model.err.length'), true); i.value = L(R.col[key]); A.drawOverlay(); }); };
       len('[data-col-width]', 'width', 50); len('[data-col-depth]', 'depth', 50); len('[data-col-height]', 'height', 300);
       root.querySelector('[data-col-top]')?.addEventListener('change', (e) => { R.col.top = e.target.value; bindRows(); });
@@ -116,7 +186,15 @@ export function mountGrids(modelUi) {
     }
     const set = (sel, v) => { const i = root.querySelector(sel); if (i && document.activeElement !== i) i.value = v; };
     set('[data-col-width]', L(R.col.width)); set('[data-col-depth]', L(R.col.depth)); set('[data-col-height]', L(R.col.height));
-    const dep = root.querySelector('[data-col-depth]'); if (dep) dep.closest('label').hidden = R.col.shape === 'round';
+    const steel = R.col.shape === 'steel';
+    const dep = root.querySelector('[data-col-depth]'); if (dep) dep.closest('label').hidden = R.col.shape === 'round' || steel;
+    const wid = root.querySelector('[data-col-width]'); if (wid) wid.closest('label').hidden = steel;
+    const fam = root.querySelector('[data-col-family]'), sec = root.querySelector('[data-col-section]'), mat = root.querySelector('[data-col-material]');
+    if (fam) { fam.closest('label').hidden = !steel; fillFamilies(fam, familyOf(R.col.section)); }
+    if (sec) { sec.closest('label').hidden = !steel; fillSizes(sec, familyOf(R.col.section), sectionRecord(R.col.section)?.name); }
+    if (mat) { mat.closest('label').hidden = steel; mat.value = R.col.material === 'timber' ? 'timber' : 'concrete'; }
+    set('[data-col-base]', L(R.col.baseOffset || 0));
+    if (shape) shape.value = R.col.shape;
     const h = root.querySelector('[data-col-height]'); if (h) h.closest('label').hidden = (R.col.top || 'level') !== 'fixed';
     void units;
   }
@@ -133,11 +211,12 @@ export function mountGrids(modelUi) {
     if (!pts.length) { A.host.status(t(allAxes().length ? 'model.col.allthere' : 'model.col.nogrid'), true); return; }
     A.commit(placeColumns({ storey: levelGuid(), points: pts, ...colSpec() }), { label: t('model.col.n', { n: pts.length }), verb: t('model.verb.placed') });
   }
-  const levelGuid = () => A.S.data.levels.find((l) => l.id === A.S.level)?.guid;
   const colSpec = () => {
     const above = A.levelAbove();
     const toLevel = (R.col.top || 'level') !== 'fixed' && above;
-    return { shape: R.col.shape, width: R.col.width, depth: R.col.shape === 'round' ? R.col.width : R.col.depth, topLevel: toLevel ? above.guid : '', height: R.col.height };
+    const steel = R.col.shape === 'steel';
+    return { shape: R.col.shape, width: R.col.width, depth: R.col.shape === 'round' ? R.col.width : R.col.depth, topLevel: toLevel ? above.guid : '', height: R.col.height,
+      section: steel ? R.col.section : '', material: steel ? 'steel' : (R.col.material || 'concrete'), baseOffset: R.col.baseOffset || 0 };
   };
 
   // ---- "Place a grid…" ----
@@ -175,12 +254,42 @@ export function mountGrids(modelUi) {
     nu.focus();
   }
 
+  /** Properties of picked grid lines (FX.611): the label, the spacing from the nearest line, a move square to the line, its length. */
+  function gridProps(items, kit) {
+    const axes = items.map((x) => allAxes().find((a) => a.own && a.tag === x.tag)).filter(Boolean);
+    if (!axes.length) return null;
+    if (axes.length > 1) return { title: t('model.grid.lines', { n: axes.length }) };
+    const ax = axes[0], tag = ax.tag, own1 = own(), meta = kit.one(t('model.grid'));
+    const tg = el('input', { type: 'text', className: 'bc-input', value: tag, maxLength: 20, 'data-mp-gridtag': '' });
+    tg.addEventListener('change', () => { const v = tg.value.trim(); if (!v || v === tag) { tg.value = tag; return; } R.rename = { [tag]: v }; R.keep = [tag]; A.commit(changeGridAxis(tag, { tag: v }), { ...meta, verb: t('model.verb.renamed') }); });
+    tg.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); tg.blur(); } });
+    kit.field(t('model.grid.label'), tg);
+    const g = own1 ? gridSpacing(own1.axes, tag) : null;
+    if (g) kit.field(t('model.grid.space', { tag: g.from }), kit.lenInput(g.gap, 'data-mp-gridspace', (mm) => {
+      const to = gridSpacingMove(own1.axes, tag, mm);
+      if (!to) { A.host.status(t('model.err.length'), true); return; }
+      A.commit(changeGridAxis(tag, { ...to, storey: levelGuid() }), { ...meta, verb: t('model.verb.moved') });
+    }, { min: 1 }));
+    const mv = kit.lenInput(NaN, 'data-mp-gridmove', (mm) => {
+      if (!mm) return;
+      const d = unit(ax);
+      A.commit(changeGridAxis(tag, { a: [ax.a[0] - d[1] * mm, ax.a[1] + d[0] * mm], b: [ax.b[0] - d[1] * mm, ax.b[1] + d[0] * mm], storey: levelGuid() }), { ...meta, verb: t('model.verb.moved') });
+    }, { any: true });
+    mv.placeholder = t('model.grid.move.hint');
+    kit.field(t('model.grid.move'), mv);
+    kit.field(t('model.prop.length'), kit.lenInput(Math.hypot(ax.b[0] - ax.a[0], ax.b[1] - ax.a[1]), 'data-mp-gridlen', (mm) => {
+      const d = unit(ax);
+      A.commit(changeGridAxis(tag, { b: [ax.a[0] + d[0] * mm, ax.a[1] + d[1] * mm], storey: levelGuid() }), { ...meta, verb: t('model.verb.changed') });
+    }, { min: 10 }));
+    return { title: t('model.grid.line', { tag }) };
+  }
+
   A = modelUi.extend({
     tools: ['grid', 'column'],
     hint: (name) => (name === 'column' ? 'model.hint.column' : 'model.hint.grid'),
     typed: () => false,
     classes: /^IfcColumn$/,
-    snapCtx(ctx) { const g = gridSnap(allAxes()); ctx.lines = g.lines; ctx.gridPoints = g.points; },
+    snapCtx(ctx) { const g = gridSnap(allAxes()); ctx.lines = g.lines; ctx.gridPoints = [...g.points, ...allAxes().flatMap((x) => [x.a, x.b])]; },   // FX.611: a grid line's ends can be snapped to and tracked from, as a wall's can
     move(p, e) { R.hover = snap(p, e); },
     click(p, e) {
       const q = snap(p, e);
@@ -217,14 +326,38 @@ export function mountGrids(modelUi) {
       return false;
     },
     toolChanged() { R.a = null; R.pick = null; R.placing = null; R.hover = null; bindRows(); const m = A.root.querySelector('[data-res-tools]'); if (m?.open) m.open = false; },
-    refresh() { read(); bindRows(); },
+    refresh() {
+      const keep = pickedAxes().map((x) => x.tag);   // FX.611: before the grid is read again (a change writes new ids)
+      if (keep.length) R.keep = keep;
+      read(); bindRows();
+    },
+    settled() {   // after the model reloaded: the lines that were picked are picked again
+      const tags = R.keep; R.keep = null;
+      if (!tags?.length || !A.ed()) return;
+      const want = tags.map((g) => R.rename?.[g] || g), keys = allAxes().filter((x) => x.own && want.includes(x.tag)).map(keyOf).filter((k) => k !== null);
+      R.rename = null;
+      if (keys.length) A.host.select(keys);
+    },
     scene(scene) {
-      scene.grids = allAxes().map((x) => ({ tag: x.tag, a: x.a, b: x.b, bubbles: x.bubbles, sel: x.own && x.tag === R.pick }));
+      scene.grids = allAxes().map((x) => ({ tag: x.tag, a: x.a, b: x.b, bubbles: x.bubbles, sel: x.own && x.tag === R.pick, key: keyOf(x) }));
       // 0.9 D9.2: the grid's dimensions (spacings + overall), when its Dimensions box is ticked
       const g = own();
       if (g?.dims && A.S.kind !== 'rcp') scene.dims = [...(scene.dims || []), ...gridDims(g.axes, L)];
     },
     overlay(o) {
+      if (A.S.tool === 'select') {
+        const ax = oneAxis();
+        if (ax) {   // FX.611: grips at the ends and the middle, and the distances to the lines either side while it is picked or dragged
+          const at = D?.kind === 'grip' ? D.at : null, shown = at ? { ...ax, a: at.a, b: at.b } : ax;
+          o.grips = [{ p: shown.a, kind: 'end' }, { p: shown.b, kind: 'end' }, { p: midOf(shown), kind: 'mid' }];
+          if (at) { o.dashed.push([at.a[0], at.a[1], at.b[0], at.b[1]]); o.hud = { p: midOf(shown), text: L(Math.hypot(at.b[0] - at.a[0], at.b[1] - at.a[1])) }; }
+          o.dims.push(...neighbourDims(ax, shown));
+        }
+        if (D?.kind === 'window') {
+          const [a, b] = [D.from, D.to];
+          o.dashed.push([a[0], a[1], b[0], a[1]], [b[0], a[1], b[0], b[1]], [b[0], b[1], a[0], b[1]], [a[0], b[1], a[0], a[1]]);
+        }
+      }
       if (A.S.tool === 'grid') {
         if (R.hover) o.snap = { p: R.hover, kind: 'grid' };
         if (R.placing && R.hover) {
@@ -240,16 +373,20 @@ export function mountGrids(modelUi) {
         }
       } else if (A.S.tool === 'column' && R.hover) {
         const c = colSpec(), hw = c.width / 2, hd = c.depth / 2, p = R.hover;
-        if (c.shape === 'round') { const pts = []; for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; pts.push([p[0] + hw * Math.cos(a), p[1] + hw * Math.sin(a)]); } o.walls.push(pts); }
+        if (c.shape === 'steel') { try { o.walls.push(sectionLoops(memberSpec(c))[0].map((q) => [p[0] + q[0], p[1] + q[1]])); } catch (err) { /* not in the catalogue */ } }
+        else if (c.shape === 'round') { const pts = []; for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; pts.push([p[0] + hw * Math.cos(a), p[1] + hw * Math.sin(a)]); } o.walls.push(pts); }
         else o.walls.push([[p[0] - hw, p[1] - hd], [p[0] + hw, p[1] - hd], [p[0] + hw, p[1] + hd], [p[0] - hw, p[1] + hd]]);
         o.snap = A.snapAt(p, null);
       }
     },
     pick(key) {
+      const gx = axisByKey(key);
+      if (gx) return { kind: 'grid', guid: 'grid:' + gx.tag, tag: gx.tag, label: t('model.grid.line', { tag: gx.tag }) };
       const k = A.kb(), c = R.cols.find((x) => k + x.id === key);
       return c ? { kind: 'column', guid: c.guid, label: t('model.col') } : null;
     },
     props(items, kit) {
+      if (items.every((x) => x.kind === 'grid')) return gridProps(items, kit);
       if (!items.every((x) => x.kind === 'column')) return null;
       const cs = items.map((x) => R.cols.find((c) => c.guid === x.guid)).filter(Boolean);
       if (!cs.length) return null;
@@ -257,10 +394,23 @@ export function mountGrids(modelUi) {
       const run = (ch) => { const ops = cs.map((c) => changeColumn(c.guid, ch)); A.commit((ed) => { let r = null; for (const o of ops) { const r2 = o(ed); r = r ? { ...r2, journal: A.mergeJournals(r.journal, r2.journal) } : r2; } return r; }, kit.one(t('model.col'))); };
       // 0.9 D9.1: several columns that differ show an empty field ("Mixed"), never the first one's value
       const sameShape = cs.every((c) => c.shape === c0.shape), same = (f) => cs.every((c) => Math.abs(f(c) - f(c0)) < 0.5);
-      const shapeOpts = [['rect', t('model.col.rect')], ['round', t('model.col.round')]];
-      kit.field(t('model.col.shape'), kit.select(sameShape ? shapeOpts : [['', t('model.prop.mixed')], ...shapeOpts], sameShape ? c0.shape : '', 'data-mp-colshape', (v) => { if (v) run({ shape: v }); }));
-      kit.field(t(!sameShape ? 'model.col.size' : c0.shape === 'round' ? 'model.col.diameter' : 'model.col.width'), kit.lenInput(cs.every((c) => Math.abs(c.width - c0.width) < 0.5) ? c0.width : NaN, 'data-mp-colwidth', (mm) => run({ width: mm }), { min: 50 }));
-      if (sameShape && c0.shape !== 'round') kit.field(t('model.col.depth'), kit.lenInput(cs.every((c) => Math.abs(c.depth - c0.depth) < 0.5) ? c0.depth : NaN, 'data-mp-coldepth', (mm) => run({ depth: mm }), { min: 50 }));
+      const shapeOpts = [['rect', t('model.col.rect')], ['round', t('model.col.round')], ['steel', t('struct.col.steel')]];
+      // 0.12 FX.478: to a steel section (the one it had, else W10X49) and back to concrete (12" square when it was steel)
+      kit.field(t('model.col.shape'), kit.select(sameShape ? shapeOpts : [['', t('model.prop.mixed')], ...shapeOpts], sameShape ? c0.shape : '', 'data-mp-colshape', (v) => {
+        if (v === 'steel') run({ shape: 'steel', section: sectionRecord(c0.section)?.name || 'W10X49', material: 'steel' });
+        else if (v) runEach((c) => (c.shape === 'steel' ? { shape: v, section: '', material: 'concrete', width: COLUMN_DEFAULTS.width, depth: COLUMN_DEFAULTS.depth } : { shape: v }));
+      }));
+      const steelAll = sameShape && c0.shape === 'steel';
+      if (steelAll) {
+        const fam = familyOf(c0.section), sameSec = cs.every((c) => c.section === c0.section), sizes = sectionNames(fam).map((n) => [n, sectionLabel(n)]);
+        kit.field(t('struct.section.family'), kit.select(sectionFamilies().map((f) => [f.id, f.id + ' (' + f.source.toUpperCase() + ')']), fam, 'data-mp-colfamily', (v) => run({ section: firstOf(v) })));
+        kit.field(t('struct.section'), kit.select(sameSec ? sizes : [['', t('model.prop.mixed')], ...sizes], sameSec ? sectionRecord(c0.section)?.name : '', 'data-mp-colsection', (v) => { if (v) run({ section: v }); }));
+      } else if (cs.every((c) => c.shape !== 'steel')) {
+        const sameMat = cs.every((c) => c.material === c0.material), mats = [['concrete', t('struct.mat.concrete')], ['timber', t('struct.mat.timber')]];
+        kit.field(t('struct.col.material'), kit.select(sameMat ? mats : [['', t('model.prop.mixed')], ...mats], sameMat ? c0.material : '', 'data-mp-colmaterial', (v) => { if (v) run({ material: v }); }));
+      }
+      if (!steelAll) kit.field(t(!sameShape ? 'model.col.size' : c0.shape === 'round' ? 'model.col.diameter' : 'model.col.width'), kit.lenInput(cs.every((c) => Math.abs(c.width - c0.width) < 0.5) ? c0.width : NaN, 'data-mp-colwidth', (mm) => run({ width: mm }), { min: 50 }));
+      if (sameShape && c0.shape === 'rect') kit.field(t('model.col.depth'), kit.lenInput(cs.every((c) => Math.abs(c.depth - c0.depth) < 0.5) ? c0.depth : NaN, 'data-mp-coldepth', (mm) => run({ depth: mm }), { min: 50 }));
       const above = A.S.data.levels[A.S.data.levels.findIndex((l) => l.id === c0.storey) + 1];
       const sameTop = cs.every((c) => !!c.topLevel === !!c0.topLevel);
       const topOpts = [['level', t('model.col.top.level')], ['fixed', t('model.col.top.fixed')]];
@@ -270,11 +420,48 @@ export function mountGrids(modelUi) {
       kit.field(t('model.col.top'), kit.select(sameTop ? topOpts : [['', t('model.prop.mixed')], ...topOpts], sameTop ? (c0.topLevel ? 'level' : 'fixed') : '', 'data-mp-coltop', (v) => { if (v) runEach((c) => (v === 'level' && topOf(c) ? { topLevel: topOf(c).guid, topOffset: 0 } : { topLevel: '', height: c.h })); }));
       // Height: typed once, every picked column ends up that tall (one following its level gets the offset that makes it so)
       kit.field(t('model.col.height'), kit.lenInput(same((c) => c.h) ? c0.h : NaN, 'data-mp-colheight', (mm) => runEach((c) => (c.topLevel ? { topOffset: c.topOffset + mm - c.h } : { height: mm })), { min: 300 }));
+      // 0.12 FX.478: where the column starts (from its level; negative = below it) and, under a level, how far its top is from it
+      kit.field(t('struct.col.baseoffset'), kit.lenInput(same((c) => c.baseOffset || 0) ? (c0.baseOffset || 0) : NaN, 'data-mp-colbase', (mm) => run({ baseOffset: mm }), { any: true }));
+      if (sameTop && c0.topLevel) kit.field(t('struct.col.topoffset'), kit.lenInput(same((c) => c.topOffset || 0) ? (c0.topOffset || 0) : NaN, 'data-mp-coltopoffset', (mm) => run({ topOffset: mm }), { any: true }));
       if (one) kit.rows.push(el('dt', {}, t('model.col.at')), el('dd', {}, L(c0.at[0]) + ', ' + L(c0.at[1])));
+      if (one && c0.typeName) kit.rows.push(el('dt', {}, t('struct.sch.type')), el('dd', { 'data-mp-coltype': '' }, c0.typeName));
       return { title: one ? t('model.col') : t('model.elements', { n: cs.length }) };
     },
-    remove(items) { const g = items.filter((x) => x.kind === 'column').map((x) => x.guid); return g.length ? removeColumns(g) : null; },
+    remove(items) {
+      const g = items.filter((x) => x.kind === 'column').map((x) => x.guid), tags = items.filter((x) => x.kind === 'grid').map((x) => x.tag);
+      const a = g.length ? removeColumns(g) : null, b = tags.length ? removeGridAxes(tags) : null;
+      if (a && b) return (ed) => { const r1 = a(ed), r2 = b(ed); return { ...r2, journal: A.mergeJournals(r1.journal, r2.journal) }; };
+      return a || b;
+    },
+    // FX.611: grips on a picked line, and Shift + drag for a window / crossing pick (left to right: wholly inside, right to left: touching)
+    down(p, e) {
+      if (A.S.tool !== 'select') return false;
+      const ax = oneAxis();
+      if (ax) {
+        const tol = A.pv().pxToMm(9), grips = [{ end: 'a', p: ax.a }, { end: 'b', p: ax.b }, { end: 'mid', p: midOf(ax) }];
+        const g = grips.find((x) => Math.hypot(p[0] - x.p[0], p[1] - x.p[1]) <= tol);
+        if (g) { D = { kind: 'grip', tag: ax.tag, end: g.end, from: p, at: null }; A.host.status(t(g.end === 'mid' ? 'model.grid.grip.mid' : 'model.grid.grip.end')); return true; }
+      }
+      // m-1711: or a plain left drag, when Settings › BimCraft says a drag on empty space selects (mouse and pen; a finger still pans); Ctrl adds to the pick
+      const byDrag = dragSelect() && e && e.pointerType !== 'touch' && !e.shiftKey;
+      if (((e?.shiftKey && !(e.ctrlKey || e.metaKey)) || byDrag) && A.pv().hit(e.clientX, e.clientY) === null) { D = { kind: 'window', from: p, to: p }; return true; }
+      return false;
+    },
+    drag(p, e) {
+      if (!D) return;
+      if (D.kind === 'window') { D.to = p; return; }
+      const ax = allAxes().find((x) => x.own && x.tag === D.tag);
+      if (ax) D.at = gripAt(ax, p, e);
+    },
+    up(p, e, { moved, cancel }) {
+      const d = D; D = null;
+      if (!d || cancel || moved <= 4) return;
+      if (d.kind === 'window') { windowPick(d.from, p, !!(e?.ctrlKey || e?.metaKey)); return; }
+      if (!d.at) return;
+      if (Math.hypot(d.at.b[0] - d.at.a[0], d.at.b[1] - d.at.a[1]) < 10) { A.host.status(t('model.err.grid.short'), true); return; }
+      A.commit(changeGridAxis(d.tag, { a: d.at.a, b: d.at.b, storey: levelGuid() }), { label: t('model.grid'), verb: t('model.verb.moved') });
+    },
   });
-  if (typeof window !== 'undefined') window.bimcraftGrids = { state: R, api: A };   // for tests
+  if (typeof window !== 'undefined') window.bimcraftGrids = { state: R, api: A, pickedAxes, moveAxes: (d, copy) => { const p = pickedAxes(); if (!p.length) return false; A.commit(moveGridAxes(p.map((x) => ({ tag: x.tag, d })), { storey: levelGuid(), copy }), { label: t('model.grid'), verb: t(copy ? 'model.verb.copied' : 'model.verb.moved') }); return true; }, neighbourDims };   // for tests
   return { state: R };
 }

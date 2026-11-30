@@ -36,6 +36,8 @@ import { readFamily, evaluateFamily, familyIndex, familyFor, storeFamily, sizeTy
 import { PIPE_SYSTEMS, DUCT_SYSTEMS, joinPorts } from './mep-model.js';
 import { round } from './model-write.js';
 import { classesFor } from './ifc-place.js';
+import { categoryKeyOf, categoryOf, categoryFor, hostingOf, applyCategory, categoryClasses, isCategory } from './family-categories.js';   // DC.123
+import { buildScene, resolveHost, writeHost, readHost, dropHost, setWriterPatch } from './family-host.js';   // DC.123
 import { ModelWriter } from './model-write.js';
 import { sizesFromCsv, sizesToCsv } from './family-csv.js';
 import { ids, val, deleteLine } from './ifc-util.js';
@@ -45,6 +47,7 @@ const fail = (key, fill = {}) => Object.assign(new Error(key), { key, fill });
 const TYPE_CLASSES = ['IFCDOORTYPE', 'IFCDOORSTYLE', 'IFCWINDOWTYPE', 'IFCWINDOWSTYLE', 'IFCFURNITURETYPE', 'IFCFURNISHINGELEMENTTYPE', 'IFCBUILDINGELEMENTPROXYTYPE',
   'IFCSANITARYTERMINALTYPE', 'IFCLIGHTFIXTURETYPE', 'IFCELECTRICAPPLIANCETYPE', 'IFCCOLUMNTYPE', 'IFCBEAMTYPE', 'IFCMEMBERTYPE', 'IFCPLATETYPE', 'IFCWALLTYPE',
   'IFCCURTAINWALLTYPE', 'IFCRAILINGTYPE', 'IFCCOVERINGTYPE'];
+const GENERIC_KEY = 'generic';   // DC.123
 const KIND_OF = { IFCDOORTYPE: 'door', IFCDOORSTYLE: 'door', IFCWINDOWTYPE: 'window', IFCWINDOWSTYLE: 'window', IFCFURNITURETYPE: 'furniture', IFCFURNISHINGELEMENTTYPE: 'furniture' };
 const listOf = (w, cls) => { try { return ids(w.api, w.mid, cls); } catch (e) { return []; } };
 const guidOf = (w, id) => val(w.api.GetLine(w.mid, id, false)?.GlobalId) || '';
@@ -53,7 +56,7 @@ const guidOf = (w, id) => val(w.api.GetLine(w.mid, id, false)?.GlobalId) || '';
 export function readFamilies(w) {
   const idx = familyIndex(w), out = [], byKey = new Map();
   for (const [key, g] of idx.groups) {
-    const f = { key, name: g.fam?.name || g.name, kind: g.fam?.kind || 'generic', host: g.fam?.host || 'none', source: 'project', fam: g.fam, editable: !!g.fam, broken: !g.fam, sizes: [], count: 0 };
+    const f = { key, name: g.fam?.name || g.name, kind: g.fam?.kind || 'generic', category: categoryKeyOf(g.fam), host: g.fam?.host || 'none', source: 'project', fam: g.fam, editable: !!g.fam, broken: !g.fam, sizes: [], count: 0 };
     out.push(f); byKey.set(key, f);
   }
   for (const [tid, s] of idx.sizes) {
@@ -69,7 +72,7 @@ export function readFamilies(w) {
     if (o.typeId && idx.sizes.has(o.typeId)) continue;
     const key = openingType(o.typeKey) ? o.typeKey : (o.kind === 'door' ? DOOR_TYPES[0].key : WINDOW_TYPES[0].key);
     let f = byKey.get(key);
-    if (!f) { const fam = starterRecipe(key); f = { key, name: fam.name, kind: fam.kind, host: 'wall', source: 'starter', fam, editable: true, sizes: [], count: 0 }; out.push(f); byKey.set(key, f); }
+    if (!f) { const fam = starterRecipe(key); f = { key, name: fam.name, kind: fam.kind, category: categoryKeyOf(fam), host: 'wall', source: 'starter', fam, editable: true, sizes: [], count: 0 }; out.push(f); byKey.set(key, f); }
     const values = sizeValues(f.fam, { Width: o.width, Height: o.height });
     const sk = sizeKey(f.fam, values);
     let z = f.sizes.find((x) => x.legacy && sizeKey(f.fam, x.values) === sk);
@@ -86,7 +89,7 @@ export function readFamilies(w) {
     if (!elements.length) continue;
     const name = String(val(tl.Name) || '').trim() || cls;
     const g = guessFamily(w, cls, name, elements);
-    if (!guesses.has(g.key)) guesses.set(g.key, { key: g.key, name: g.name, kind: KIND_OF[cls] || 'generic', host: 'none', source: 'guess', fam: null, editable: false, sizes: [], count: 0, how: g.how });
+    if (!guesses.has(g.key)) guesses.set(g.key, { key: g.key, name: g.name, kind: KIND_OF[cls] || 'generic', category: GENERIC_KEY, host: 'none', source: 'guess', fam: null, editable: false, sizes: [], count: 0, how: g.how });
     guesses.get(g.key).sizes.push({ typeId: tid, guid: guidOf(w, tid), name, values: {}, count: elements.length, elements, legacy: false });
   }
   out.push(...[...guesses.values()].sort((a, b) => a.name.localeCompare(b.name)));
@@ -138,7 +141,7 @@ export function readFamilyElements(w) {
       if (storey && !stl.has(storey)) stl.set(storey, w.api.GetLine(w.mid, storey, false));
       const st = storey ? stl.get(storey) : null;
       const M = st?.ObjectPlacement ? w.relMatrix(st.ObjectPlacement.value, l.ObjectPlacement.value) : null;
-      out.push({ id, guid: val(l.GlobalId), family: s.family, typeId: tid, size: s.name, values: s.values, instance: readInstance(w, id, g.fam), storey, x: M ? M[12] : 0, y: M ? M[13] : 0, z: M ? M[14] : 0, rot: M ? Math.atan2(M[1], M[0]) * 180 / Math.PI : 0 });
+      out.push({ id, guid: val(l.GlobalId), family: s.family, typeId: tid, size: s.name, values: s.values, instance: readInstance(w, id, g.fam), storey, x: M ? M[12] : 0, y: M ? M[13] : 0, z: M ? M[14] : 0, rot: M ? Math.atan2(M[1], M[0]) * 180 / Math.PI : 0, category: categoryKeyOf(g.fam), host: readHost(w, id) });   // DC.123: category, host record
     }
   }
   return out;
@@ -359,12 +362,14 @@ export function duplicateFamily(key, { name = '', key: newKey = null } = {}) {
 }
 /** A family from nothing: its parameters and one solid to start from. Hosted (doors / windows) need a starter kind as its base
  *  (the plan symbol and the hand). */
-export function newFamily({ name = '', kind = 'generic', host = 'none', base = '', key = null } = {}) {
+export function newFamily({ name = '', kind = 'generic', host = 'none', base = '', key = null, category = null } = {}) {
   const fixed = { key };
+  if (category && isCategory(category)) { const c = categoryOf(category); kind = c.kind; host = c.hosting === 'wall' ? 'wall' : 'none'; if (host === 'wall' && !base) base = c.key === 'window' ? WINDOW_TYPES[0].key : DOOR_TYPES[0].key; }   // DC.123
   return op((w) => {
     patchWriter(w);
     if (!fixed.key) fixed.key = freeKey(w);
-    const recipe = blankRecipe({ key: fixed.key, name, kind, host, base });
+    let recipe = blankRecipe({ key: fixed.key, name, kind, host, base });
+    if (category && isCategory(category)) recipe = { ...applyCategoryKeepingHost(recipe, category) };   // DC.123
     const r = readFamily(recipe);
     if (!r.ok) throw fail(r.errors[0].key, r.errors[0].fill);
     storeFamily(w, r.family);
@@ -372,6 +377,8 @@ export function newFamily({ name = '', kind = 'generic', host = 'none', base = '
     return { id: null, ids: [], key: fixed.key };
   });
 }
+/** DC.123: a blank recipe put in its category (a door or window keeps its starter base and wall host). */
+function applyCategoryKeepingHost(recipe, category) { const out = applyCategory(recipe, category); if (recipe.host === 'wall') { out.host = 'wall'; out.base = recipe.base; out.ifc = recipe.ifc; } return out; }
 export function blankRecipe({ key, name = '', kind = 'generic', host = 'none', base = '' }) {
   /* i18n-ignore-start: expressions of the starting solids (code, not words) */
   const hosted = host === 'wall';
@@ -515,7 +522,7 @@ export function placeFamilies(list) {
     return { id: ids[0], ids, made };
   });
 }
-function placeOne(w, { storey, family, values = {}, instance = {}, typeGuid = null, x = 0, y = 0, rot = 0 } = {}, s0) {
+function placeOne(w, { storey, family, values = {}, instance = {}, typeGuid = null, x = 0, y = 0, rot = 0, hosting = null } = {}, s0) {
   {
     patchWriter(w);
     const st = w.byGuid(storey);
@@ -532,15 +539,23 @@ function placeOne(w, { storey, family, values = {}, instance = {}, typeGuid = nu
     }
     if (fam.host === 'wall') throw fail('fam.err.hosted');
     const stl = w.api.GetLine(w.mid, st, false);
-    const lp = w.placeAt(stl.ObjectPlacement.value, x, y, 0, rot);
-    const cls = classesFor({ ifc: { class: fam.ifc.class } }, w.schema);
+    // DC.123: hosting = { mode: face | level | vertical | free, hostGuid?, height? }: the family goes onto the face under (x, y), and keeps to it when the host moves
+    let z = 0, hostRes = null;
+    if (hosting && hosting.mode) {
+      const cat = categoryFor(fam);
+      hostRes = resolveHost(buildScene(w, st), [x, y], hosting.mode, { hostGuid: hosting.hostGuid || null, prefer: cat.prefer, height: Number.isFinite(hosting.height) ? hosting.height : cat.height || 0, rot, fallback: hosting.fallback });
+      x = hostRes.x; y = hostRes.y; z = hostRes.z; rot = hostRes.rot;
+    }
+    const lp = w.placeAt(stl.ObjectPlacement.value, x, y, z, rot);
+    const cls = classesFor({ ifc: { class: fam.ifc.class, predefined: fam.ifc.predefined } }, w.schema, w.fileSchema?.() || null);
     const shape = w.shapeFor(tid);
     const g = w.gid(s0.guid); s0.guid = g;
     const size = familyIndex(w).sizes.get(tid);
-    const id = w.make(cls.occ, g, w.ownerHistory(), w.L(fam.name), null, w.L(size?.name || fam.name), w.H(lp), shape ? w.H(shape) : null, null, ...w.occExtra(cls.occ));
+    const id = w.make(cls.occ, g, w.ownerHistory(), w.L(fam.name), null, w.L(size?.name || fam.name), w.H(lp), shape ? w.H(shape) : null, null, ...w.occExtra(cls.occ, { ifc: { predefined: fam.ifc.predefined } }));
     w.noteGuid(g, id);
     w.relateType(id, tid);
     w.contain(id, st);
+    if (hostRes) writeHost(w, id, hostRes);
     if (hasInstance(fam, instance)) { writeInstance(w, id, fam, instance); reshape(w, id, tid); }   // sets parameters of its own: its own shape
     writePorts(w, id, fam, size?.values || values);
     forgetFamilyIndex(w);
@@ -713,10 +728,11 @@ function patchWriter(w) {
     if (known) return known;
     if (!w._anyGuid) {
       w._anyGuid = new Map();
-      for (const cls of [...TYPE_CLASSES, 'IFCFURNITURE', 'IFCFURNISHINGELEMENT', 'IFCBUILDINGELEMENTPROXY', 'IFCSANITARYTERMINAL', 'IFCLIGHTFIXTURE', 'IFCFLOWTERMINAL', 'IFCGROUP']) for (const id of listOf(w, cls)) { const g = guidOf(w, id); if (g) w._anyGuid.set(g, id); }
+      for (const cls of [...TYPE_CLASSES, ...categoryClasses().flatMap((c) => [c.toUpperCase(), c.toUpperCase() + 'TYPE']), 'IFCFURNITURE', 'IFCFURNISHINGELEMENT', 'IFCBUILDINGELEMENTPROXY', 'IFCSANITARYTERMINAL', 'IFCLIGHTFIXTURE', 'IFCFLOWTERMINAL', 'IFCGROUP']) for (const id of listOf(w, cls)) { const g = guidOf(w, id); if (g) w._anyGuid.set(g, id); }
     }
     const id = w._anyGuid.get(guid);
     return id && w.api.GetLine(w.mid, id, false) ? id : null;
   };
 }
+setWriterPatch(patchWriter);   // DC.123: the host sync (family-host.js) finds family elements by GlobalId through it
 export { patchWriter as familyWriter, typePset, FAMILY_PSET, DOOR_PSET, WINDOW_PSET };

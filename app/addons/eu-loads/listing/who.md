@@ -1,0 +1,3 @@
+- HVAC designers sizing radiators, fan coils, indoor units and central plant from a building model.
+- Architects who want to see early which rooms will be hard to heat or cool, and why.
+- Students learning the European load methods on a model they can change.

@@ -40,6 +40,7 @@
 import { EQUIPMENT, EQUIPMENT_KINDS, npsOd, portsAt } from './equipment.js';
 import { ACR, ACR_MM, acrSizeOfMm, acrSizesFor } from './tables-acr.js';
 import { undoJournal } from '../ifc-place.js';
+import { plantSets, registerPlant } from './plant.js';   // FX.614: chillers and the air-to-water heat pump join the same table; the VRF unit's kinds (heat pump, heat recovery) write the same property set
 
 const refuse = (key, fill) => { throw Object.assign(new Error(key), { key, fill }); };
 
@@ -117,6 +118,8 @@ const D_FIELDS = (kw) => [['capacity', caps(...kw.range), kw.d], ['liquidline', 
 const SPLIT = ['IFCUNITARYEQUIPMENT', 'IFCUNITARYEQUIPMENTTYPE', 'SPLITSYSTEM', 'IFCENERGYCONVERSIONDEVICE', 'IFCUNITARYEQUIPMENTTYPE', 'SPLITSYSTEM'];
 
 /** The kinds, in equipment.js's shape: cls, category, objectType (IFC ObjectType, file content), fields, build(v). */
+const VRF_MODE = { cooling: 'Cooling only', heatpump: 'Heat pump', heatrecovery: 'Heat recovery' };   // i18n-ignore: property value written into the file
+
 export const HVAC = {
   'split-wall': {
     cls: SPLIT, category: 'mechanical/equipment', objectType: 'Split indoor unit, wall-mounted',   // i18n-ignore: IFC ObjectType (file content)
@@ -174,13 +177,16 @@ export const HVAC = {
   },
   'vrf-outdoor': {
     cls: SPLIT, category: 'mechanical/equipment', objectType: 'VRF outdoor unit',   // i18n-ignore: IFC ObjectType (file content)
-    fields: [...D_FIELDS({ range: [22.4, 68], d: '28.0' }), ['width', 'len', 930], ['depth', 'len', 765], ['height', 'len', 1690]],
+    fields: [...D_FIELDS({ range: [22.4, 68], d: '28.0' }), ['width', 'len', 930], ['depth', 'len', 765], ['height', 'len', 1690], ['mode', 'choice:cooling,heatpump,heatrecovery', 'heatpump']],
+    // FX.614: cooling only and heat pump are two pipes (liquid, gas); heat recovery is three (liquid, low-pressure gas, and a high-pressure gas line `ref-hpgas`)
+    psets: (v, w) => plantSets({ mode: VRF_MODE[v.mode] || VRF_MODE.heatpump, kw: Number(v.capacity), basis: 'Cooling' }, w),   // i18n-ignore: property value
     build(v) {
       const W = v.width, D = v.depth, H = v.height;
       if (W < 600 || D < 400 || H < 800) refuse('mep.eq.err.fit');
       const kw = Number(v.capacity), l = tube(v.liquidline, kw, 'liquid'), g = tube(v.gasline, kw, 'gas');
       // top discharge (a fan guard on top); the lines leave the front (-y), low
       const ports = [ref('ref-liquid', 'liquid', l, [W / 4, -D / 2 - 75, 200], [0, -1, 0]), ref('ref-gas', 'gas', g, [W / 4 + 120, -D / 2 - 75, 200], [0, -1, 0])];
+      if (v.mode === 'heatrecovery') ports.push(ref('ref-hpgas', 'gas', g, [W / 4 - 120, -D / 2 - 75, 200], [0, -1, 0]));
       const r = Math.min(W, D) * 0.4;
       return { w: W, d: D + 75, h: H + 80, solids: [box(-W / 2, -D / 2, 0, W / 2, D / 2, H), cyl([0, 0, H], [0, 0, H + 80], r), ...ports.map((p) => stub(p, 75))],
         plan: [rect(-W / 2, -D / 2, W / 2, D / 2), circle(0, 0, r)], ports };
@@ -231,6 +237,7 @@ export function registerHvac() {
   return HVAC_KINDS.slice();
 }
 registerHvac();
+registerPlant();
 
 export function roleOf(kind) {
   if (kind === 'split-wall' || kind === 'split-cassette' || kind === 'split-ducted') return 'indoor';
@@ -306,7 +313,7 @@ export function planLineSet(a, b, { free = null } = {}) {
   const ra = roleOf(a.kind), rb = roleOf(b.kind);
   if (!['indoor', 'outdoor', 'refnet'].includes(ra) || !['indoor', 'outdoor', 'refnet'].includes(rb)) return { error: 'sx.su888.ls.err.kind' };
   if (ra === rb && ra !== 'refnet') return { error: ra === 'indoor' ? 'sx.su888.ls.err.indoor' : 'sx.su888.ls.err.outdoor' };
-  const pa = portsAt(a), pb = portsAt(b);
+  const pa = portsAt(a).filter((p) => p.name !== 'ref-hpgas'), pb = portsAt(b).filter((p) => p.name !== 'ref-hpgas');   // FX.614: the high-pressure gas line of a heat-recovery unit is piped with Pipe
   const ok = (e, p) => !free || free.has(e.id + '#' + p.name);
   const allowed = (eqA, rA, pA, eqB, rB, pB) => {
     if (rA === 'refnet' && rB === 'refnet') return (pA.name === 'inlet') !== (pB.name === 'inlet');

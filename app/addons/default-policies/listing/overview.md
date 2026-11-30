@@ -1,0 +1,3 @@
+Default Policies lets you say once what a new project starts with, and have every app use it. Instead of changing the same units, level names, first wall type or first sheet each time you begin, you set them in Settings, once, and a new BimCraft building, a new CadCraft drawing or a new TakeoffCraft estimate starts the way you chose.
+
+Every policy starts on "the app's own", which changes nothing. A policy you do not set leaves the app exactly as it was, so switching the add-on on, or off again, never alters a project you already have. Your choices are kept on this computer and can be saved to a plain file and loaded on another, so an office can hand the same defaults to everyone.

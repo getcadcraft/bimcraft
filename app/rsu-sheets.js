@@ -27,6 +27,8 @@ import { printSheets } from './print-style.js';
 import { askCadFormat } from './cad-export-ui.js';
 import { cadFile, setCad, CAD_FORMATS } from './plan-cad.js';
 import { labelPapers } from './paper-labels.js';
+import { levelsWithShapes, framingLevels, planMatrix } from './imported-host.js';   // #1993: every level with something on it; framing plans
+import { planCut } from './model-plan.js';
 
 export function mountRsuSheets(mc) {
   const { R, t, L, writer, bandOf, groundLevel, creditsSchedule } = mc;
@@ -139,8 +141,11 @@ export function mountRsuSheets(mc) {
     try { cutMaterials = readMaterials(w); } catch (e) { /* Layer diagnostics accompany envelope fallback. */ }
     const input = { plans: [], rcps: [], elevations: [], sections: [], schedules: [], framing: [] };
     mc.interiorCtx.clear();
-    const planLevels = levels.slice().filter((l) => (mc.A.S.data.walls || []).some((x) => x.storey === l.id) || l.id === g.id);
-    const total = planLevels.length + Object.keys(elevationDirs).length + R.secs.length + 1;
+    // #1993: every level with something on it gets its plan (a model opened from another program has no drawn walls: only the ground floor had one)
+    const shaped = levelsWithShapes(model);
+    const planLevels = levels.slice().filter((l) => (mc.A.S.data.walls || []).some((x) => x.storey === l.id) || l.id === g.id || shaped.has(l.id));
+    const framed = framingLevels(model), frameLevels = levels.filter((l) => framed.has(l.id));
+    const total = planLevels.length + frameLevels.length + Object.keys(elevationDirs).length + R.secs.length + 1;
     let done = 0;
     yield { done, total };
     for (const lv of planLevels) {
@@ -148,6 +153,19 @@ export function mountRsuSheets(mc) {
       yield { done: ++done, total };
       // 0.6 DC.117: its reflected ceiling plan, drawn only when a sheet shows it
       input.rcps.push({ ref: lv.guid, title: t('res.sh.rcp', { level: lv.name }), get scene() { return this._scene || (this._scene = mc.A.sceneFor(lv.id, 'rcp')); } });
+    }
+    // #1993: a framing plan of each level with beams, members or columns: only those, seen from above (S-1xx sheets)
+    input.framingPlans = [];
+    const pm = planMatrix(model, ifc.api);
+    for (const lv of frameLevels) {
+      const keep = new Set(framed.get(lv.id)), skipNot = new Set();
+      for (const b of model.batches || []) if (b.storey === lv.id) for (const key of b.elems?.ids || []) if (!keep.has(key)) skipNot.add(key);
+      const M = pm(lv.id);
+      if (M) {
+        const c = planCut(model, { M, storey: lv.id, cutZ: 1e7, skip: skipNot, bottom: -1e7, depth: 0 });
+        input.framingPlans.push({ ref: lv.guid, title: t('res.sh.framingplan', { level: lv.name }), scene: { kind: 'framing', walls: [], symbols: [], rooms: [], dims: [], cut: [], above: [], below: [...c.below].map(([key, segs]) => ({ key, segs })), scale: 0 } });
+      }
+      yield { done: ++done, total };
     }
     // 0.6 DF.16: the building's grid lines seen end on, in the ground level's plan (the elevations' frame) or the section's level
     const gridsOn = (storey) => { try { return gridsToPlan(w, storey, readGrids(w)).flatMap((x) => x.axes); } catch (e) { return []; } };
@@ -231,8 +249,8 @@ export function mountRsuSheets(mc) {
     }
     const sch = mc.A.schedules?.() || {};
     yield { done: ++done, total };
-    const schTitle = { lumber: t('res.fr.sch.lumber'), devices: t('res.el.sch.devicesched'), circuits: t('res.el.sch.circuitsched') };
-    for (const kind of ['doors', 'windows', 'walls', 'rooms', 'devices', 'circuits', 'lumber']) if (sch[kind]?.rows?.length)   // 0.10 BK.129: Walls by type too, so a sheet's wall lengths and areas follow the model like its plan
+    const schTitle = { lumber: t('res.fr.sch.lumber'), devices: t('res.el.sch.devicesched'), circuits: t('res.el.sch.circuitsched'), panels: t('res.el.sch.panelsched') };
+    for (const kind of ['doors', 'windows', 'walls', 'rooms', 'devices', 'circuits', 'panels', 'lumber']) if (sch[kind]?.rows?.length)   // 0.10 BK.129: Walls by type too, so a sheet's wall lengths and areas follow the model like its plan
       input.schedules.push({ ref: kind, ...sch[kind], title: sch[kind].title || schTitle[kind] || t('model.sch.' + kind) });   // 0.10 BK.4 (the small-house run): a schedule that comes with an empty title still gets its heading on the sheet
     for (const [kind,key] of [['assemblies','assemblies'],['materialLegend','materials']]) if(sch[kind]) input.schedules.push(...documentPages(sch[kind],key));
     // the Library credits: a schedule like the others, so it is on the set's schedule sheet and can be placed on any sheet, and it is made again from the model each time

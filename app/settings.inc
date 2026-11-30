@@ -14,6 +14,7 @@
  *   bcGeoCrs  the system Measure › Location gives latitude and longitude in (0.5 WL.4): WGS 84, the file's own datum, or
  *             one of a few common geographic systems (EPSG codes); 0.8 D8.9: "Choose another system…" adds any EPSG system,
  *             UTM zone or one of the person's own as one more option                         default WGS 84
+ *   bcPlanDrag  with Select, a left drag on empty plan: pan / window or crossing pick (m-1711)   default pan
  *   bcIfcx    IFC5 alpha (IFCX) lab option: Open .ifcx and Export (0.9 SU.882)   default off
  *   bcIdsEmbed  Check against IDS: also keep the IDS text inside the IFC (0.7.1 71.25; off: only a reference, the text stays in this browser)
  *   bcAuthor  your name on BCF issues (localStorage bimcraft.author; 0.5 SI.9): signed in, [data-bc-author-account] says
@@ -75,6 +76,15 @@
     <label><input type="radio" name="bcDwgStart" value="2d"> <i class="bi bi-bounding-box-circles" aria-hidden="true"></i> <?= Lang::e('set.dwgstart.2d') ?></label>
   </div>
   <p class="shell-hint-text"><?= Lang::e('set.dwgstart.hint') ?></p>
+</fieldset>
+<?php /* m-1711 (owner 2026-11-29): what a left drag on empty space does in the plan with Select; bimcraft.js stores it (planDrag) */ ?>
+<fieldset class="shell-set">
+  <legend><?= Lang::e('set.plandrag') ?></legend>
+  <div class="shell-seg" role="radiogroup" aria-label="<?= Lang::e('set.plandrag') ?>">
+    <label><input type="radio" name="bcPlanDrag" value="pan"> <i class="bi bi-arrows-move" aria-hidden="true"></i> <?= Lang::e('set.plandrag.pan') ?></label>
+    <label><input type="radio" name="bcPlanDrag" value="select"> <i class="bi bi-bounding-box" aria-hidden="true"></i> <?= Lang::e('set.plandrag.select') ?></label>
+  </div>
+  <p class="shell-hint-text"><?= Lang::e('set.plandrag.hint') ?></p>
 </fieldset>
 <fieldset class="shell-set">
   <legend><?= Lang::e('set.view') ?></legend>

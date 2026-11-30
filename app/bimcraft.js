@@ -253,6 +253,10 @@ import { mountUndoHook } from './undo-hook.js';   // 0.8 EG.77: tells Studio eac
 import { startAddons } from './addons/bimcraft-api.js';   // 0.5 AO.7 (session addons' module; manifest "addons": "own")
 import { mountMachineCard } from './compute-bim.js';   // 0.7 CU.1: Settings › Rendering › Your machine (compute/probe.js)
 import { mountSidePanels } from './side-panels-ui.js';
+import { mountDesignChecks } from './design-checks-ui.js';   // 0.12 DOME.22: the Design checks tab
+import { designProblems, DESIGN_SOURCE_ID } from './design-problems.js';   // 0.12 DOME.23: the same findings in the top bar's Problems flag
+import { onDesignChange } from './design-hook.js';
+import { rules as designRules } from './rules-hook.js';
 import { mountXrPaint } from './xr-paint-ui.js';
 import { mountDwg3d } from './dwg-3d-ui.js';
 import { mountDwgOpen } from './dwg-open-ui.js';
@@ -310,6 +314,7 @@ import { mountLibraryDropWire } from './library-drop-wire.js';
 import { mountFilesWire2 } from './files-wire-2.js';
 import { mountFilesWire } from './files-wire.js';
 import { mountSettingsWire } from './settings-wire.js';
+import { setDragSelect } from './input-mouse.js';   // m-1711: Settings › BimCraft, a left drag on empty plan
 
 /** The library needs getcadcraft.com's API: off in the self-hosted browser edition (devshell `#cc-edition` {library: false}). */
 const libraryOn = (() => { try { const ed = JSON.parse(document.getElementById('cc-edition')?.textContent || 'null'); return !ed || ed.library !== false; } catch { return true; } })();
@@ -425,6 +430,15 @@ function init(root) {
     clearTimeout(ST.statusTimer);
     ui.status.textContent = isError && msg ? localizeLengths(msg, getDisplayUnits()) : (msg || '');   // GH.3-A: a refusal's limits in the display unit
     ui.status.classList.toggle('is-error', !!isError);
+    // 2026-11-26 (owner): the "no WebGL" line carries a link to the help topic that explains it (help/3d-view-will-not-start.md). The link opens the
+    // help panel; if that is not there it is an ordinary link to the same topic on the site.
+    if (isError && msg && msg === t('view3d.nowebgl')) {
+      const a = document.createElement('a');
+      a.href = '/tutorials/bimcraft/3d-view-will-not-start'; a.target = '_blank'; a.rel = 'noopener'; a.className = 'bc-status-help'; a.setAttribute('data-status-help', '3d-view-will-not-start');
+      a.textContent = t('view3d.nowebgl.help');
+      a.addEventListener('click', (e) => { const h = window.cadcraftHelp; if (h && typeof h.open === 'function') { e.preventDefault(); h.open('3d-view-will-not-start'); } });
+      ui.status.append(' ', a);
+    }
     if (msg && !isError && fade) ST.statusTimer = setTimeout(() => { ui.status.textContent = ''; }, 6000);
   }
   const frame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
@@ -447,8 +461,9 @@ function init(root) {
   //   geoCrs  latitude / longitude in Measure › Location: an EPSG code (geographic), or 'file' = the file's own datum (WL.4)
   //   dwgStart  the view a DWG/DXF opens in: 3d (fastest: WebGL) / 2d (Model, the canvas)   default 3d
   //   ifcx  the IFC5 alpha (IFCX) lab option: Open .ifcx and Export (0.9 SU.882; the format is still changing)   default off
+  //   planDrag  with Select, a left drag on empty plan: pan / select (window or crossing pick; m-1711, owner 2026-11-29)   default pan
   //   idsEmbed  Check against IDS: also keep the IDS text inside the IFC (0.7.1 71.25; a client's IDS may be confidential)   default off
-  const SET_DEFAULTS = { spaces: false, edges: 'on', view: 'iso', turned: 'square', snap: false, corner: 'cube', boxMargin: 300, geoCrs: '4326', dwgStart: '3d', idsEmbed: false, ifcx: false, panelFocus: false };
+  const SET_DEFAULTS = { spaces: false, edges: 'on', view: 'iso', turned: 'square', snap: false, corner: 'cube', boxMargin: 300, geoCrs: '4326', dwgStart: '3d', idsEmbed: false, ifcx: false, panelFocus: false, planDrag: 'pan' };
   const { picks, classOfId, currentClip, whyNot, syncEdit, act, redo, copyText, commitPaste, rememberItem } = mountEditMenu({
     ST, libItems, status, guard, clearProps, showMany,
     get clsMemo() { return clsMemo; },
@@ -482,7 +497,7 @@ function init(root) {
     get showProps() { return showProps; },
     get showTab() { return showTab; },
   });
-  const { revealRightPanel, revealPaletteOf, showTab, libraryBlock, coordMatrix, storeyElev, startPlacing, pointWhere, stopPlacing, planCut, syncPlaceUnits, syncPlacebar, toggleSnap, typedPlace, moveGhost, moveGhostXY, commitPlace, doSwap, rebuild, dialog, download, csvCell } = mountLibraryPlace({
+  const { revealRightPanel, revealPaletteOf, showTab, libraryBlock, coordMatrix, storeyElev, startPlacing, pointWhere, stopPlacing, planCut, syncPlaceUnits, syncPlacebar, toggleSnap, typedPlace, moveGhost, moveGhostXY, commitPlace, doSwap, swapCheck, rebuild, dialog, download, csvCell } = mountLibraryPlace({
     ST, ui, status, frame, guard, fillStoreys, fillClasses, clearProps, checkUpdates, renderIfcEquipment, syncEdit, commitPaste, rememberItem,
     get rPanel() { return rPanel; },
     get library() { return library; },
@@ -616,6 +631,7 @@ function init(root) {
         if (typeof v.idsEmbed === 'boolean') settings.idsEmbed = v.idsEmbed;
         if (typeof v.ifcx === 'boolean') settings.ifcx = v.ifcx;
         if (typeof v.panelFocus === 'boolean') settings.panelFocus = v.panelFocus;
+        if (v.planDrag === 'pan' || v.planDrag === 'select') { settings.planDrag = v.planDrag; setDragSelect(v.planDrag === 'select'); }
         readAssist(v);
       } catch (e) { /* keep what this tab has */ }
       syncSettingsForm();
@@ -636,6 +652,7 @@ function init(root) {
       }
       else if (t.name === 'bcGeoCrs') { if (!okGeoCrs(t.value)) return; settings.geoCrs = t.value; }
       else if (t.name === 'bcDwgStart') { if (t.value !== '3d' && t.value !== '2d') return; settings.dwgStart = t.value; }
+      else if (t.name === 'bcPlanDrag') { if (t.value !== 'pan' && t.value !== 'select') return; settings.planDrag = t.value; setDragSelect(t.value === 'select'); }   // m-1711
       else if (t.name === 'bcPanelFocus') { settings.panelFocus = t.checked; applyPanelFocus(); }   // 0.9 FX.55: panel sections close each other (panel-focus.js)
       else if (t.name === 'bcIfcx') { settings.ifcx = t.checked; applyIfcxOption(); }   // 0.9 SU.882: the IFC5 alpha lab option
       else if (t.name === 'bcIdsEmbed') settings.idsEmbed = t.checked;   // 0.7.1 71.25: applies the next time an IDS is loaded
@@ -649,7 +666,7 @@ function init(root) {
       else return;
       saveSettings();
     });
-    settingsDlg.addEventListener('cc-settings-reset', () => { Object.assign(settings, SET_DEFAULTS, { assistants: { enabled: false, groups: ['read'] } }); saveSettings(); syncSettingsForm(); applyIfcxOption(); applyCorner(); applyAssist(); });
+    settingsDlg.addEventListener('cc-settings-reset', () => { Object.assign(settings, SET_DEFAULTS, { assistants: { enabled: false, groups: ['read'] } }); setDragSelect(false); saveSettings(); syncSettingsForm(); applyIfcxOption(); applyCorner(); applyAssist(); });
   }
   // ---- Corner indicator (Settings › BimCraft): the view cube or an X/Y/Z axis icon in each 3D view (m3d/viewcube.js,
   // byte-identical copies of ModelCraft's). Never on the 2D drawing: the hosts are the 3D views' own wrappers. ----
@@ -671,6 +688,30 @@ function init(root) {
   });
   onDefaults(() => { try { ST.modelUi?.refreshTypes?.(); } catch (e) { /* the plan is not up yet */ } });   // 0.10 DP.1: a starter-type LOD policy changed: the type lists show it
   root.querySelectorAll('[data-new]').forEach((b) => b.addEventListener('click', () => guard(askNewBuilding)));
+  {   // ORS4 menu: the classic toolbar's File group (ui.inc) is the left panel's own New, Open and Save; Save is on exactly when theirs is
+    const own = $('[data-save]'), save = root.querySelector('[data-tbfile="save"]');
+    root.querySelector('[data-tbfile="new"]')?.addEventListener('click', () => guard(askNewBuilding));
+    root.querySelector('[data-tbfile="open"]')?.addEventListener('click', () => root.querySelector('[data-file]')?.click());
+    save?.addEventListener('click', () => own?.click());
+    if (own && save) { const sync = () => { save.disabled = own.disabled; }; new MutationObserver(sync).observe(own, { attributes: true, attributeFilter: ['disabled'] }); sync(); }
+  }
+  {   // 0.12 FX.666 (m-1711): File › Close (left panel, classic toolbar, the ribbon's File menu as file.close). Asks about unsaved edits as Open does
+    // (keepEdits: save / discard / cancel), drops the open models' recovery copies, then starts the page again without the file: the empty start, as at launch.
+    const closers = [...root.querySelectorAll('[data-close-model], [data-tbfile="close"]')];
+    const closeModel = async () => {
+      if (ui.empty && !ui.empty.hidden) return;   // nothing open
+      if (await keepEdits()) return;
+      for (const m of models) { try { m.asDoc?.close(); } catch (e) { /* already gone */ } }
+      ST.leaving = true;
+      status(t('close.going'));
+      const u = new URL(location.href);
+      for (const k of ['open', 'handoff', 'live', 'sample']) u.searchParams.delete(k);   // what would open a file again at start
+      u.hash = '';
+      setTimeout(() => location.replace(u.href), anyDirty() ? 0 : 800);   // after "Save": let the download start first (as leaving by a link)
+    };
+    closers.forEach((b) => b.addEventListener('click', () => guard(closeModel)));
+    if (ui.empty) { const sync = () => { for (const b of closers) b.disabled = !ui.empty.hidden; }; new MutationObserver(sync).observe(ui.empty, { attributes: true, attributeFilter: ['hidden'] }); sync(); }
+  }
   // 0.9 D8.12-D: Save as template (template-ui.js)
   const templates = mountTemplates({ el, t, status, WebIFC, IfcModel, currentBytes: () => (ST.mode === 'ifc' && ST.editor ? ST.editor.save() : null), fileName: () => ST.ifcName, download });
   root.querySelectorAll('[data-tpl-save]').forEach((b) => b.addEventListener('click', () => guard(() => templates.saveDialog())));
@@ -982,7 +1023,18 @@ function init(root) {
       onAdvice(() => ST.adviceSrc.invalidate()); ST.adviceSrc.invalidate();
       ST.checksSrc = P.source({ id: 'bimcraft.checks', kind: 'check', label: t('checks.title'),
         run: () => (ST.checksArmed && ST.model && ST.mode === 'ifc' ? checkProblems(runChecks(index(), ST.model, { required: readRules() }), { guidOf, nameOf: nameOfKey, t }) : null) });
+      // 0.12 DOME.23: Design checks in the Problems flag, as their own group (the shell lists a source whose id ends in .designchecks apart and counts it beside the flag's number)
+      ST.designSrc = P.source({ id: DESIGN_SOURCE_ID, kind: 'check', label: t('dc.title'), debounceMs: 900,
+        run: () => (ST.model && ST.mode === 'ifc' && ST.editor && ST.designUi ? Qp(designProblems(ST.designUi.collect(), { t, label: (g) => { try { const k = keysOfGuid(g)?.[0]; return k === undefined ? '' : nameOfKey(k); } catch (e) { return ''; } } })) : null),
+        fix: async (p) => { const own = String(p.id).slice(DESIGN_SOURCE_ID.length + 1), f = ST.designUi?.collect().find((x) => x.id === own); if (!f?.fix) return false; await f.fix.run(); return true; } });
+      { // ask again after an edit, an undo, another model, units or typed limits (the tab's own signature), and when an add-on says its findings changed
+        let last = '';
+        const ask = () => ST.designSrc?.invalidate();
+        onDesignChange(ask);
+        setInterval(() => { const sg = ST.designUi?.signature?.() ?? ''; if (sg !== last) { last = sg; ask(); } }, 1000);
+      }
       const problemsAdapter = {
+        designAction: () => (ST.designTab ? { label: t(ST.designTab.on() ? 'dc.tab.hide' : 'dc.tab.show'), always: !ST.designTab.on(), run: () => ST.designTab.set(!ST.designTab.on()) } : null),
         t: (k, v) => localizeQuantities(t(k, v), getDisplayUnits()),   // 0.9 GH.3-A: problems worded from a key (checks, add-ons' msg) in the display unit
         file: () => ST.ifcName,
         packs: () => rulesProvider()?.packs?.() || [],
@@ -1003,6 +1055,36 @@ function init(root) {
   mountClashWire({
     ST,
   });
+  // 0.12 DOME.22: the Design checks tab (design-checks-ui.js). Its two buttons open the Clash check and Model checks in the left panel: they are other things.
+  const openLeft = (details, render) => { if (!details || details.closest('[hidden]')) return status(t('dc.needs'), true); details.open = true; render(); details.scrollIntoView({ block: 'nearest' }); details.querySelector('summary')?.focus(); };
+  ST.designUi = mountDesignChecks({
+    box: root.querySelector('[data-design]'),
+    editor: () => (ST.mode === 'ifc' && ST.model && ST.editor?.mid != null ? ST.editor : null),
+    show: (guids) => {
+      if (!ST.viewer) return 0;
+      const keys = [...new Set(keysOfGuids(guids))];
+      if (!keys.length) return 0;
+      ST.modelUi?.need3d?.();
+      ST.viewer.select(keys); afterPick();
+      ST.viewer.frameKeys(keys);
+      return keys.length;
+    },
+    openClash: () => openLeft(ui.clashDetails, () => renderClash()),
+    openModelChecks: () => openLeft(ui.checksDetails, () => renderChecks()),
+    openHelp: () => window.cadcraftHelp?.open('design-checks'),
+    status: (m, bad) => status(m, bad),
+    rulesOn: () => !!designRules(),
+    coverage: () => { try { return designRules()?.coverage?.() || null; } catch (e) { return null; } },   // 0.12 DOME.31
+    openPlaces: () => { try { return !!designRules()?.openPlaces?.(); } catch (e) { return false; } },
+  });
+  // 0.12 DOME.23: the Design checks tab may be hidden (the findings are in the Problems flag either way); kept in this browser
+  ST.designTab = (() => {
+    const KEY = 'bimcraft.designtab';
+    const on = () => { try { return localStorage.getItem(KEY) !== 'off'; } catch (e) { return true; } };
+    const apply = () => { const b = rPanel.querySelector('[data-rtab="design"]'); if (!b) return; b.hidden = !on(); if (!on() && b.getAttribute('aria-selected') === 'true') showTab('props'); };
+    setTimeout(apply, 0);   // the right panel (rPanel) is made further down
+    return { on, set(v) { try { localStorage.setItem(KEY, v ? 'on' : 'off'); } catch (e) { /* this page only */ } apply(); }, apply };
+  })();
   function keysOfGuids(guids) { const ix = guidIndex(), out = []; for (const g of guids || []) { const k = ix.get(g); if (k !== undefined) out.push(k); } return out; }
   const { renderClash, runClash } = mountClash({
     ST, ui, status, frame, treeView, afterPick, readSets, keysOfGuids, nameOfKey, index, showMany, entryOf, showTab,
@@ -1109,6 +1191,7 @@ function init(root) {
     ST.modelUi?.decorate(ui.props);   // several drawn walls, doors or windows: what they share (0.5 BM.5)
     if (ST.editor) ST.classifyUi?.decorate(ui.props, keys.filter((k) => entryOf(k) === cur()).map((k) => k - ST.model.keyBase));   // 0.10 BK.94
     if (ST.editor) ST.verifyUi?.decorate(ui.props, keys.filter((k) => entryOf(k) === cur()).map((k) => k - ST.model.keyBase));   // 0.10 BK.64 / BK.49
+    if (ST.editor) ST.purchaseUi?.decorate(ui.props, keys.filter((k) => entryOf(k) === cur()).map((k) => k - ST.model.keyBase));   // 0.12 SU.1813
     if (ST.editor) ST.lodUi?.decorate(ui.props, keys.filter((k) => entryOf(k) === cur()).map((k) => k - ST.model.keyBase));   // 0.10 bim-lod-10
     syncEdit();
     addonSections(addonSelection(), ST.pickToken);   // 0.5 AO.7
@@ -1355,6 +1438,7 @@ function init(root) {
     onViewMode: (fn) => { viewModeSubs.add(fn); return () => viewModeSubs.delete(fn); },
     swapTarget: () => ST.swapTarget,
     swap: (entry) => guard(() => doSwap(entry)),
+    swapCheck: (item) => swapCheck(item),   // 0.12 SU.1813: what differs, shown before Swap
   });
   window.bimcraftLibrary = library;   // for tests and the console
   if (!libraryOn) {   // packaged edition: no Updates button, no calls to /api/v1/library; the Library tab keeps its local sources

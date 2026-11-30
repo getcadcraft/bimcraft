@@ -11,12 +11,20 @@
 import { syncGroups, settleGroups } from './model-groups.js';
 import { syncBounds } from './room-bounds.js';
 import { syncOpenings } from './slab-openings.js';
+import { syncHatches } from './hatch.js';   // 0.12 DOME.29: an access hatch follows its host
+import { syncFloorAreas } from './floor-areas.js';   // 0.12.1 DOME.20: raised and sunk areas keep their cut
+import { syncHeadroomCuts } from './stair-ramp-cuts.js';   // 0.12.1 DOME.20: stairs and ramps keep the cut in the floors above
+import { syncHalfWalls } from './half-walls.js';   // 0.12.1 DOME.21: half wall caps follow their walls
 import { settleFor } from './model-ops.js';
 
 export function syncSpaces(w) {
   const g = syncGroups(w);
   if (g.storeys.size) { settleFor(w, g.storeys); settleGroups(w, g.fresh || []); }
   const b = syncBounds(w);
+  syncHalfWalls(w);
+  syncFloorAreas(w);   // before the openings: an area's cut is a vertical opening
+  syncHatches(w);      // 0.12 DOME.29: so is a hatch's; its panel follows its host, and both go when the host does
   const o = syncOpenings(w);
+  syncHeadroomCuts(w);   // last: the floors above are as they will stay
   return { groups: g, bounds: b, openings: o };
 }

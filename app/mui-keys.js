@@ -5,6 +5,8 @@
  * accessors for the variables mountModel() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
 import { t } from './i18n.js';
+import { deleteGuard } from './plan-group-hook.js';
+import { askFirst } from './delete-guard-ui.js';
 import { removeElements, snapshotModel } from './model-ops.js';
 import { openingTypeName, openingType } from './model-openings.js';
 
@@ -18,6 +20,12 @@ export function mountMuiKeys(ctx) {
   /** Delete what is picked of the tools' own elements in one change. Rooms come from the walls: they can't be deleted. */
   function deletePicked(p) {
     if (p.derived.some((d) => d.kind === 'room')) { host.status(t('model.room.nodelete'), true); return; }
+    // 0.12.1 DOME.27: an add-on's thing that has to be asked about first (the Dome generator's stem wall)
+    const ask = deleteGuard(p.walls || []);
+    if (ask) { askFirst(ask).then((yes) => { if (yes) deleteNow(p); else host.status(t('model.delguard.kept')); }); return; }
+    deleteNow(p);
+  }
+  function deleteNow(p) {
     host.select([]);
     const base = removeElements({ walls: p.walls, openings: p.openings, derived: p.derived.map((d) => d.guid) });
     const extOps = [...new Set(p.ext.map((q) => q.x))].map((x) => x.remove(p.ext.filter((q) => q.x === x).map((q) => q.it)));

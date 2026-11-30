@@ -11,13 +11,13 @@ keywords: elevation, elevation view, elevation marker, elevation tag, place an e
 Make an elevation of your own: a drawing of the building seen from a point you choose, looking the way you choose. It takes two clicks on a floor plan. The drawing is then listed with the building's other elevations.
 
 :::note
-The four sides are already there. Every building has North, East, South and West elevations in the {{ui:Project browser}} under {{ui:Elevations}} without placing anything. Place one of your own when you want a view from somewhere else: square to an angled wing, from inside a courtyard, or of one wall inside a room.
+The four sides are already there. Every building has North, East, South and West elevations in the {{ui:Project browser}} under {{ui:Elevations}} without placing anything, and every floor plan shows a mark for each of them outside the building (a circle with its letter and a filled pointer towards the face). Click a mark to open that elevation as a view. The marks move out when the building grows. Place one of your own when you want a view from somewhere else: square to an angled wing, from inside a courtyard, or of one wall inside a room.
 :::
 
 ## Where the tool is
 
 - Ribbon layouts: {{ui:View}} › **Create** › {{ui:Elevation}}.
-- Classic layout: turn on {{ui:Draw}}, then {{ui:Build}} › {{ui:Elevation}}.
+- Classic layout: turn on {{ui:Draw}}. {{ui:Elevation}} and {{ui:Section}} are buttons in the Draw row, next to {{ui:Ceiling}} and {{ui:Roof}}.
 - Any menu style: the command is named Elevation; the command palette finds it, and the command line takes ELEVATION.
 
 ## Steps
@@ -34,9 +34,9 @@ Placing a marker is one step: {{key:Mod+Z}} takes it back.
 
 The plan stays in front of you after the second click. The drawing is in the {{ui:Project browser}}:
 
-1. Open {{ui:Elevations}}. Yours is listed after the four sides as **Elevation 1**.
-2. Click the pencil button {{ui:Edit in this view}} on its row to see the drawing and work in it: move walls, doors, windows and levels, add notes and dimensions. See [Edit in elevations and sections](topic:edit-in-elevations).
-3. Click the row itself to open the drawing set, or add the view to a sheet of your own. See [Views and sheets](topic:views-and-sheets).
+1. Click the marker on the plan, or open {{ui:Elevations}}. Yours is listed after the four sides as **Elevation 1**.
+2. Click its row (or the pencil button {{ui:Edit in this view}}) to see the drawing in the plan area and work in it: move walls, doors, windows and levels, add notes and dimensions. See [Edit in elevations and sections](topic:edit-in-elevations).
+3. A plan row takes you back to the plan. To put the view on a sheet of your own, see [Views and sheets](topic:views-and-sheets).
 
 In the classic layout the project browser is in the left panel while {{ui:Draw}} is on. In the ribbon layouts it is the {{ui:Project Browser}} tab under Properties.
 
@@ -48,7 +48,7 @@ In the classic layout the project browser is in the left panel while {{ui:Draw}}
 
 ## Change it
 
-Pick the marker on the plan (click its circle with {{ui:Select}}). Properties has:
+Pick the marker on the plan (hold Ctrl or Shift and click its circle with {{ui:Select}}; a plain click opens its view). Properties has:
 
 - {{ui:Label}}: its number or a name of your own, up to 8 characters.
 - {{ui:Flip the view}}: look the opposite way from the same spot.

@@ -24,6 +24,8 @@ With {{ui:Draw}} on, **Schedules** in the left panel shows one table at a time:
 - **Finishes by room**, **Finishes by wall**, **Finishes by zone** and **Finish quantities**: what covers each room, with areas, tile counts including cuts and substrate volumes. See [Room finishes and finish schedules](topic:room-finishes).
 - Your own **set-ups**: a schedule you grouped, totalled and saved under a name. See [Lay out, save and export a schedule](topic:schedule-layouts).
 
+**A model from another program.** When you open an IFC file rather than draw the model, **Doors**, **Windows**, **Walls by type** and **Rooms** list the file's own doors, windows, walls and spaces too. Their sizes come from the element itself (a door's overall width and height), else from the file's quantity sets, else they are measured from the element's shape: a wall's length and thickness from the smallest rectangle round it in plan, its height from its shape. A room's area is the file's own net floor area when it states one, else measured from the space's outline. Mark is the element's tag, or its name.
+
 The tables change with every edit. Click a row, or a single figure, to pick the elements it came from. **Download CSV** saves the table, to open in a spreadsheet; **Download Excel** and **Copy for Google Sheets** are under it. **Room finishes** and **Specification** ([Write the specification from the model](topic:specification)) open from the same place.
 
 ## Area and volume of each layer

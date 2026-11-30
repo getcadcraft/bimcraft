@@ -15,16 +15,24 @@
  *   changeColumn(guid, { at, shape, width, depth, angle, topLevel, topOffset, height }) → op · removeColumns(guids) → op
  *   syncColumns(w, storey) → n remade (their level's height changed)
  *   Errors: model.err.col.size (under 50 mm), model.err.col.height (under 300 mm).
+ *
+ * 0.12 FX.478 (suggestion #1982): a column can be a steel section (shape 'steel', section = a name of shapes/sections.js: W10X49,
+ * HEB200, UC203x203x46, HSS6X6X3/8…), names its material (concrete | steel | timber), and has a base offset: baseOffset (mm from
+ * its level, negative = below it, down to a footing) beside topOffset. In the file it is defined by an IfcColumnType of its size,
+ * whose IfcMaterialProfileSet carries the profile and the material (struct-types.js); Pset_ColumnCommon gets Reference; a steel
+ * column's body is its parametric profile (IfcIShapeProfileDef…) and its quantities add GrossWeight. CadCraft_Column gains
+ * Section, Material, BaseOffset. `h` stays the height from the level to the top; the member's length is h − baseOffset.
  */
 import { op } from './model-ops.js';
 import { readLevels, levelAbove } from './model-levels.js';
 import { ids, val } from './ifc-util.js';
 import { round } from './model-write.js';
 import { FLOOR, columnAdvice, advise } from './draw-advice.js';   // 0.10 BK.73
+import { MATERIALS, memberSpec, profileDef, setTyping, setWeight } from './struct-types.js';   // 0.12 FX.478
 
 export const COLUMN_PSET = 'CadCraft_Column';
 const IN = 25.4;
-export const COLUMN_DEFAULTS = { shape: 'rect', width: 12 * IN, depth: 12 * IN, angle: 0, topLevel: '', topOffset: 0, height: 3000 };
+export const COLUMN_DEFAULTS = { shape: 'rect', width: 12 * IN, depth: 12 * IN, angle: 0, topLevel: '', topOffset: 0, height: 3000, baseOffset: 0, section: '', material: 'concrete' };
 const refuse = (key) => { throw Object.assign(new Error(key), { key }); };
 
 export function readColumns(w, storey = null) {
@@ -42,9 +50,11 @@ export function readColumns(w, storey = null) {
     const lp = line.ObjectPlacement?.value;
     const M = lp ? w.relMatrix(w.api.GetLine(w.mid, st, false).ObjectPlacement.value, lp) : [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
     const c = {
-      id, guid: val(line.GlobalId), storey: st, at: [M[12], M[13]], shape: ps.Shape === 'round' ? 'round' : 'rect',
+      id, guid: val(line.GlobalId), storey: st, at: [M[12], M[13]], shape: ps.Shape === 'round' ? 'round' : ps.Shape === 'steel' ? 'steel' : 'rect',
       width: Number(ps.Width) * w.unitMm, depth: Number(ps.Depth) * w.unitMm, angle: Number(ps.Angle) || 0,
       topLevel: String(ps.TopLevel || ''), topOffset: (Number(ps.TopOffset) || 0) * w.unitMm, height: (Number(ps.Height) || 0) * w.unitMm,
+      baseOffset: (Number(ps.BaseOffset) || 0) * w.unitMm, section: String(ps.Section || ''), material: MATERIALS.includes(ps.Material) ? ps.Material : (ps.Shape === 'steel' ? 'steel' : 'concrete'),
+      typeName: String(w.readPset(id, 'Pset_ColumnCommon')?.Reference || ''),
     };
     c.h = heightOf(levels, c);
     out.push(c);
@@ -61,37 +71,46 @@ function heightOf(levels, c) {
 /** Write a column's placement, shape, quantities and sets (a new one when c.id is null). */
 function writeColumn(w, c) {
   // 0.10 BK.73: refused only under 10 mm (nothing to build); a column thinner than 50 mm or shorter than 300 mm is made, with a warning
+  const spec = memberSpec(c, w);   // 0.12 FX.478: a steel section's size comes from the catalogue (struct.err.section when unknown)
+  if (spec.shape === 'steel') c = { ...c, width: spec.width, depth: spec.depth, section: spec.section, material: 'steel' };
   if (!(c.width >= FLOOR) || (c.shape !== 'round' && !(c.depth >= FLOOR))) refuse('model.err.col.size');
   const levels = readLevels(w), h = heightOf(levels, c);
-  if (!(h >= FLOOR)) refuse('model.err.col.height');
+  const base = Number.isFinite(c.baseOffset) ? c.baseOffset : 0, len = h - base;   // the base may sit below (or above) the level
+  if (!(h >= FLOOR) || !(len >= FLOOR)) refuse('model.err.col.height');
   advise('column', columnAdvice(c, h), c.guid ? { id: c.guid, label: 'Column' } : null);   // i18n-ignore: an IFC name
   const st = w.api.GetLine(w.mid, c.storey, false);
   let id = c.id;
   if (!id) {
-    const name = c.shape === 'round' ? 'Column, round' : 'Column';   // i18n-ignore: IFC Name (a person renames it in Properties)
+    const name = c.shape === 'steel' ? spec.name : c.shape === 'round' ? 'Column, round' : 'Column';   // i18n-ignore: IFC Name (a person renames it in Properties)
     const args = [c.guid || w.guid(), w.ownerHistory(), w.L(name), null, null, w.H(w.placeAt(st.ObjectPlacement.value, c.at[0], c.at[1], 0, c.angle)), null, null];
     if (w.v4) args.push('COLUMN');
     id = w.make('IFCCOLUMN', ...args);
     w.contain(id, c.storey);
-    w.associateMaterial(id, w.material('Concrete'));   // i18n-ignore: material name in the file
   } else {
     const line = w.api.GetLine(w.mid, id, false);
     w.movePlacement(line.ObjectPlacement.value, c.at[0], c.at[1], 0, c.angle);
   }
-  const prof = c.shape === 'round'
+  const prof = () => c.shape === 'round'
     ? w.make('IFCCIRCLEPROFILEDEF', 'AREA', null, w.H(w.make('IFCAXIS2PLACEMENT2D', w.H(w.point2(0, 0)), null)), round(w.u(c.width / 2)))
     : w.profile([[-c.width / 2, -c.depth / 2], [c.width / 2, -c.depth / 2], [c.width / 2, c.depth / 2], [-c.width / 2, c.depth / 2]]);
-  w.setShape(id, [w.rep('body', 'Body', 'SweptSolid', [w.extrude(prof, 0, h)])]);
-  const area = c.shape === 'round' ? Math.PI * (c.width / 2) ** 2 : c.width * c.depth;
-  w.upsertPset(id, 'Pset_ColumnCommon', [['IsExternal', 'IFCBOOLEAN', false], ['LoadBearing', 'IFCBOOLEAN', true]]);
-  w.upsertQto(id, 'Qto_ColumnBaseQuantities', [['Length', 'length', h], ['CrossSectionArea', 'area', area], ['NetVolume', 'volume', area * h]]);
+  w.setShape(id, [w.rep('body', 'Body', 'SweptSolid', [w.extrude(c.shape === 'steel' ? profileDef(w, spec) : prof(), base, len)])]);
+  // 0.12 FX.478: its type (an IfcColumnType of this size, with the profile and material) and its own material
+  setTyping(w, id, { cls: 'IFCCOLUMNTYPE', predefined: 'COLUMN', name: spec.name, spec, material: spec.material, cardinal: 5 });
+  const area = spec.area;
+  w.upsertPset(id, 'Pset_ColumnCommon', [['Reference', 'IFCIDENTIFIER', spec.name], ['IsExternal', 'IFCBOOLEAN', false], ['LoadBearing', 'IFCBOOLEAN', true]]);
+  w.upsertQto(id, 'Qto_ColumnBaseQuantities', [['Length', 'length', len], ['CrossSectionArea', 'area', area], ['NetVolume', 'volume', area * len]]);
+  if (spec.mass > 0) setWeight(w, id, 'Qto_ColumnBaseQuantities', spec.mass * len / 1000);
   w.upsertPset(id, COLUMN_PSET, [
     ['Shape', 'IFCLABEL', c.shape], ['Width', 'IFCLENGTHMEASURE', round(w.u(c.width))], ['Depth', 'IFCLENGTHMEASURE', round(w.u(c.shape === 'round' ? c.width : c.depth))],
     ['Angle', 'IFCREAL', round(c.angle || 0, 6)], ['TopLevel', 'IFCLABEL', c.topLevel || ''], ['TopOffset', 'IFCLENGTHMEASURE', round(w.u(c.topOffset || 0))],
     ['Height', 'IFCLENGTHMEASURE', round(w.u(c.height || h))], ['UsedHeight', 'IFCLENGTHMEASURE', round(w.u(h))],
+    ['BaseOffset', 'IFCLENGTHMEASURE', round(w.u(base))], ['Section', 'IFCLABEL', spec.section], ['Material', 'IFCLABEL', spec.material],
   ]);
   return id;
 }
+
+/** 0.12 FX.479: a column made again inside a writer (model-footings.js takes a column's base down to its footing). */
+export function remakeColumn(w, c) { return writeColumn(w, c); }
 
 /** A copy of a column moved by (dx, dy), inside a writer (D8.3 Copy). */
 export function copyColumn(w, c, dx, dy, guid) {

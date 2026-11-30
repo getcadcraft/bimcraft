@@ -10,6 +10,7 @@ import { activeTji } from './tji-table.js';
 import { RULES as STEEL_RULES } from './steelstair/steelstair.js';
 import { STAIR_DEFAULTS, SPIRAL_DEFAULTS } from './res-stair.js';
 import { RAIL_DEFAULTS } from './res-railing.js';
+import { HALF_DEFAULTS } from './half-walls.js';
 import { loadLibraryType, typeFromFile } from './fence/index.js';
 
 export function mountRsuOptions(ctx) {
@@ -83,6 +84,17 @@ export function mountRsuOptions(ctx) {
       sk.dataset.bound = '1';
       const pick = (sel, key) => root.querySelector(sel)?.addEventListener('change', (e) => { R.stair[key] = e.target.value; ctx.A.drawOverlay(); });
       pick('[data-res-stkind]', 'kind'); pick('[data-res-stturn]', 'turn'); pick('[data-res-strail]', 'railings');
+      // 0.12.1 DOME.13: Top (to the level above | up a rise) and the Rise box, as the Ramp tool has them; the steel kind keeps the levels
+      const topRow = () => {
+        const steel = R.stair.kind === 'steel', tr = root.querySelector('[data-res-sttop-row]'), rr = root.querySelector('[data-res-strise-row]');
+        if (tr) tr.hidden = steel;
+        if (rr) rr.hidden = steel || R.stair.top !== 'rise';
+      };
+      root.querySelector('[data-res-sttop]')?.addEventListener('change', (e) => { R.stair.top = e.target.value; topRow(); ctx.A.drawOverlay(); });
+      root.querySelector('[data-res-stkind]')?.addEventListener('change', topRow);
+      const sri = root.querySelector('[data-res-strise]');
+      sri?.addEventListener('change', () => { const mm = parseLen(sri.value, ctx.A.units()); if (mm > 0) R.stair.rise = mm; else ctx.A.host.status(t('model.err.length'), true); sri.value = L(R.stair.rise); ctx.A.drawOverlay(); });
+      topRow();
       // 0.11 SU.1814c: the Steel kind's rule set (lib/steelstair RULES, named as the lib names them) and tread type
       const sr = root.querySelector('[data-res-strule]');
       if (sr) { sr.replaceChildren(...Object.values(STEEL_RULES).map((ru) => Object.assign(document.createElement('option'), { value: ru.id, textContent: ru.name, selected: ru.id === R.stair.rule }))); }
@@ -98,9 +110,15 @@ export function mountRsuOptions(ctx) {
         if (ctx.A.S.tool === 'stair' && ctx.A.root.querySelector('[data-model-hint]')) ctx.A.root.querySelector('[data-model-hint]').textContent = t(e.target.value === 'spiral' ? 'comforts.hint.spiral' : 'res.hint.stair');
       });
       sw?.addEventListener('change', () => { const mm = parseLen(sw.value, ctx.A.units()); if (mm >= 500) R.stair.width = mm; else ctx.A.host.status(t('res.err.stairwidth'), true); sw.value = L(R.stair.width); ctx.A.drawOverlay(); });
-      root.querySelector('[data-res-rlkind]')?.addEventListener('change', (e) => { R.rail.kind = e.target.value; R.rail.height = e.target.value === 'handrail' ? 36 * 25.4 : e.target.value === 'fence' ? 1800 : RAIL_DEFAULTS.height; const rh = root.querySelector('[data-res-rlheight]'); if (rh) rh.value = L(R.rail.height); fenceRow(); });
+      root.querySelector('[data-res-rlkind]')?.addEventListener('change', (e) => { R.rail.kind = e.target.value; R.rail.height = e.target.value === 'handrail' ? 36 * 25.4 : e.target.value === 'fence' ? 1800 : e.target.value === 'halfwall' ? HALF_DEFAULTS.height : RAIL_DEFAULTS.height; const rh = root.querySelector('[data-res-rlheight]'); if (rh) rh.value = L(R.rail.height); fenceRow(); });
       // 0.11 SU.1814b: the Fence kind's style and Library fence type (the list is asked of the Library the first time Fence is chosen)
-      const fenceRow = () => { const g = root.querySelector('[data-res-fence]'); if (g) g.hidden = R.rail.kind !== 'fence'; if (R.rail.kind === 'fence' && !R.rail.types) fillFenceTypes(); };
+      // 0.12.1 DOME.21: the half wall's own boxes
+      root.querySelector('[data-res-hwcap]')?.addEventListener('change', (e) => { R.rail.cap = e.target.checked; });
+      root.querySelector('[data-res-hwbounds]')?.addEventListener('change', (e) => { R.rail.bounds = e.target.checked; });
+      const hwt = root.querySelector('[data-res-hwthick]');
+      hwt?.addEventListener('change', () => { const mm = parseLen(hwt.value, ctx.A.units()); if (mm >= 20 && mm <= 2000) R.rail.thickness = mm; else ctx.A.host.status(t('model.err.length'), true); hwt.value = L(R.rail.thickness); });
+      const fenceRow = () => { const h = root.querySelector('[data-res-halfwall]'); if (h) { h.hidden = R.rail.kind !== 'halfwall'; const i = h.querySelector('[data-res-hwthick]'); if (i && document.activeElement !== i) i.value = L(R.rail.thickness); }
+         const g = root.querySelector('[data-res-fence]'); if (g) g.hidden = R.rail.kind !== 'fence'; if (R.rail.kind === 'fence' && !R.rail.types) fillFenceTypes(); };
       root.querySelector('[data-res-flstyle]')?.addEventListener('change', (e) => { R.rail.style = e.target.value; });
       const ft = root.querySelector('[data-res-fltype]'), ff = root.querySelector('[data-res-flfile]');
       ft?.addEventListener('change', async () => {
@@ -125,6 +143,9 @@ export function mountRsuOptions(ctx) {
     }
     const swi = root.querySelector('[data-res-stwidth]'), rhi = root.querySelector('[data-res-rlheight]');
     if (swi && document.activeElement !== swi) swi.value = L(R.stair.width);
+    const sti = root.querySelector('[data-res-strise]'), stt = root.querySelector('[data-res-sttop]');   // 0.12.1 DOME.13
+    if (sti && document.activeElement !== sti) sti.value = L(R.stair.rise);
+    if (stt && document.activeElement !== stt) stt.value = R.stair.top || 'level';
     if (rhi && document.activeElement !== rhi) rhi.value = L(R.rail.height);
     const co = root.querySelector('[data-res-ctover]'), ct = root.querySelector('[data-res-ctthick]');
     if (co && !co.dataset.bound) {

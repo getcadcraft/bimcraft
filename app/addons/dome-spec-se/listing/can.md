@@ -1,0 +1,4 @@
+- Fill the cover (10 mm, dry indoor exposure XC1, 50-year life) and the bar spacing limit (400 mm for slabs, the Eurocode's recommended value, as Sweden makes no other choice) where you left the boxes empty.
+- See each rule with its document, clause and how it was read, in the Dome generator's Spec section.
+- Read the Swedish load combinations and safety-class factor (gamma d 0.83, 0.91, 1.0) as sentences beside each load factor, and type the factors your engineer chooses.
+- Read the cover table by exposure class, the limits for snow on curved roofs and the rule on minimum steel in slabs as notes under Checks.

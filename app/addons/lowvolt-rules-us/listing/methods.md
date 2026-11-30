@@ -1,0 +1,1 @@
+Applying a pack changes the limits in the project's settings, and for lighting circuits with no limit of their own it sets the lighting voltage drop limit. Nothing else changes: circuits, cables and tables stay. A pack never carries a cable capacity table: the standards' tables are not ours to copy, so you paste the table you work to.

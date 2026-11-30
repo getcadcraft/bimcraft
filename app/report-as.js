@@ -35,7 +35,7 @@ export function setReportAs(guids, spec) {
   const list = [...new Set(guids || [])];
   return op((w) => {
     if (!list.length) refuse('model.err.gone');
-    const schema = w.v4 === false ? 'IFC2X3' : 'IFC4';
+    const schema = w.v4 === false ? 'IFC2X3' : (w.schema || 'IFC4');   // the file's own schema name (IFC4 or IFC4X3_ADD2): the types offered come from its table
     if (S.cls && !targetOk(S.cls, S.type, schema)) refuse('model.err.ra.class');
     const was = readReportAs(w.api, w.mid);
     const out = [];

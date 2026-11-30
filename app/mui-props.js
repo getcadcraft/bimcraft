@@ -13,7 +13,8 @@ import { MEASURE_FROM, GROW, lengthFrom, setLengthGrow, fixedPoint, roomSize, se
 import { arcHeight, bulgeFromHeight, BULGE_MAX, wallGeom } from './model-arcs.js';
 import { DOOR_TYPES, WINDOW_TYPES, openingTypeName, openingType, handKind } from './model-openings.js';
 import { openingFamilies, readFamilies, setFamilySize } from './family-ops.js';
-import { loopAt } from './model-rooms.js';
+import { loopAt, ceilingLoop } from './model-rooms.js';
+import { ceilingPanels, gridSpecOf } from './ceiling-grid.js';   // 0.12 FX.612
 import { FLOOR_KINDS, CEILING_PATTERNS } from './model-slabs.js';
 import { formatEdges, parseEdges, edgeKinds, presetEdges, edgeWalls } from './res-roof.js';
 
@@ -199,7 +200,7 @@ export function mountMuiProps(ctx) {
         i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); i.blur(); } if (e.key === 'Escape') { i.value = i.defaultValue; i.blur(); } });
         return i;
       };
-      for (const x of exts) { try { x.derivedProps?.(d, { rows, field, select, button, el, run }); } catch (e) { console.error(e); } }   // 0.10 BK.24 (bk-r3-types-10): the Type row of a floor, ceiling or roof (element-types-ui.js)
+      for (const x of exts) { try { x.derivedProps?.(d, { rows, field, select, button, el, run, lenInput }); } catch (e) { console.error(e); } }   // 0.10 BK.24 (bk-r3-types-10): the Type row of a floor, ceiling or roof (element-types-ui.js)
       if (d.kind === 'room') {
         title = t('model.room');
         const loops = loopsOf(ed(), d.storey), loop = loopAt(loops.rooms, d.seed);
@@ -220,7 +221,24 @@ export function mountMuiProps(ctx) {
         field(t('model.ce.height'), lenInput(d.height, 'data-mp-ceh', (mm) => run({ height: mm }), { min: 500 }));
         field(t('model.prop.thickness'), lenInput(d.thickness, 'data-mp-cet', (mm) => run({ thickness: mm }), { min: 1 }));
         // 0.6 DC.117: the grid a ceiling plan draws on it
-        field(t('model.ce.pattern'), select(CEILING_PATTERNS.map((p) => [p.key, t('model.ce.pattern.' + (p.key || 'none'))]), d.pattern || '', 'data-mp-cepat', (v) => run({ pattern: v })));
+        field(t('model.ce.pattern'), select(CEILING_PATTERNS.map((p) => [p.key, t('model.ce.pattern.' + (p.key || 'none'))]), d.pattern || '', 'data-mp-cepat', (v) => run(v === 'custom' && !(d.gridU > 0 && d.gridV > 0) ? { pattern: v, gridU: 600, gridV: 600 } : { pattern: v })));
+        // 0.12 FX.612: the suspended grid: custom panel size, angle, origin (picked on the ceiling plan), and the panel count
+        if (d.pattern) {
+          const gu = d.gridU > 0 ? d.gridU : 600, gv = d.gridV > 0 ? d.gridV : 600;
+          if (d.pattern === 'custom') {
+            field(t('model.ce.panelw'), lenInput(gu, 'data-mp-cegu', (mm) => run({ gridU: mm, gridV: gv }), { min: 50 }));
+            field(t('model.ce.panell'), lenInput(gv, 'data-mp-cegv', (mm) => run({ gridU: gu, gridV: mm }), { min: 50 }));
+          }
+          const ai = el('input', { type: 'text', className: 'bc-input bc-num', value: String(Math.round((d.gridAngle || 0) * 1000) / 1000), 'data-mp-cegang': '' });
+          ai.addEventListener('change', () => { const a = parseFloat(ai.value); if (Number.isFinite(a)) run({ gridAngle: a }); else { host.status(t('model.err.length'), true); ai.value = ai.defaultValue; } });
+          ai.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ai.blur(); } });
+          field(t('model.ce.gridangle'), ai);
+          if (Number.isFinite(d.gridX)) field(t('model.ce.gridorigin'), el('span', { 'data-mp-cegorg': '' }, L(d.gridX) + ', ' + L(d.gridY)), button(t('model.ce.gridreset'), 'data-mp-cegreset', () => run({ gridX: null })));
+          try {
+            const lp = ceilingLoop(d, loopsOf(ed(), d.storey)), pn = lp ? ceilingPanels(lp.poly, lp.holes || [], gridSpecOf(d)) : null;
+            if (pn) rows.push(el('dt', {}, t('model.ce.panels')), el('dd', { 'data-mp-cepanels': '' }, t('model.ce.panels.n', { full: pn.full, cut: pn.cut })));
+          } catch (e) { /* no loops yet */ }
+        }
       } else {
         title = t('model.roof');
         const pi = el('input', { type: 'text', className: 'bc-input bc-num', value: fmtPitch(d.pitch, S.units), 'data-mp-rfpitch': '' });

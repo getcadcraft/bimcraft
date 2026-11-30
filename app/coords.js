@@ -72,6 +72,12 @@ export function readout(p, fmt, t) {
   return lines;
 }
 
+/** 0.12 DOME.7: the line that names what the pointer is on: the IFC class without its "Ifc" and the element's own name ("Wall: Stem wall"); '' when it has neither. */
+export function elementLine(cls, name) {
+  const c = String(cls || '').replace(/^Ifc/i, ''), n = String(name || '').trim();
+  return c && n ? c + ': ' + n : c || n;
+}
+
 export function planToFile(M, p) { return apply4(M, p[0], p[1], 0); }
 export function fileToPlan(M, q) { const r = apply4(inv4(M), q[0], q[1], q[2] || 0); return [r[0], r[1]]; }
 

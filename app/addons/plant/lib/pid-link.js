@@ -13,7 +13,40 @@
  *     .instrumentWrites(desc)  0.11: the instruments to store on the model's runs ({ writes [{ guid, instruments }], left })
  *     .acknowledge(view, id) / .adoptPid()                         the person did it in 3D · the P&ID was redrawn
  */
-export function describe3d({ equipment = [], runs = [], specOf = () => '', placeEquip, makeEquip }) {
+/**
+ * 0.12 FX.617: the equipment placed with Draw > Build > Equipment (pumps, boilers, tanks, chillers, heat pumps, split and VRF units, fan coils ...), as the graph reads it.
+ *   placed = api.mep.equipment() rows ({ guid, kind, tag })   ports = api.mep.ports() rows (the ones with role 'equipment': ownerGuid, portName / name, kind, flow, nominal, at)
+ *   known = tags already used (the Plant table's, and the graph's for a guid read before: its tag is kept)   tagOf(guid) = the tag the graph already gave that piece
+ * Only a piece with a pipe port is a P&ID item (an air-only unit has no line to join). The symbol is the graph's own kind per equipment kind: a pump is a pump,
+ * a tank a tank, anything that heats or cools water (boiler, heater, chiller, heat pump, coil units) the exchanger, everything else the generic box ('other').
+ */
+export const PID_TYPE_OF_KIND = { pump: 'pump-cf', tank: 'tank', boiler: 'exch-shell', heater: 'exch-shell', 'chiller-air': 'exch-shell', 'chiller-water': 'exch-shell', 'heatpump-aw': 'exch-shell', fancoil: 'exch-shell', ahu: 'exch-shell', 'split-outdoor': 'exch-shell', 'split-wall': 'exch-shell', 'split-cassette': 'exch-shell', 'split-ducted': 'exch-shell', 'vrf-outdoor': 'exch-shell' };
+const TAG_PREFIX = { pump: 'P', tank: 'TK', boiler: 'B', heater: 'WH', 'chiller-air': 'CH', 'chiller-water': 'CH', 'heatpump-aw': 'HP', fancoil: 'FCU', ahu: 'AHU', 'split-outdoor': 'ODU', 'split-wall': 'IDU', 'split-cassette': 'IDU', 'split-ducted': 'IDU', 'vrf-outdoor': 'ODU', fan: 'FN' };
+export function describeModelEquipment({ placed = [], ports = [], known = [], tagOf = () => '' }) {
+  const used = new Set(known), out = [], byOwner = new Map();
+  for (const p of ports) {
+    if (!p || p.role !== 'equipment' || p.kind !== 'pipe' || !p.ownerGuid || !Array.isArray(p.at)) continue;
+    if (!byOwner.has(p.ownerGuid)) byOwner.set(p.ownerGuid, []);
+    byOwner.get(p.ownerGuid).push(p);
+  }
+  const counter = {};
+  for (const e of placed) {
+    const mine = byOwner.get(e?.guid);
+    if (!mine || !mine.length) continue;
+    let tag = String(e.tag || '').trim() || tagOf(e.guid);
+    if (!tag || used.has(tag)) {
+      const pre = TAG_PREFIX[e.kind] || 'X';
+      let n = counter[pre] || 100;
+      do { n++; tag = pre + '-' + n; } while (used.has(tag));
+      counter[pre] = n;
+    }
+    used.add(tag);
+    out.push({ tag, type: PID_TYPE_OF_KIND[e.kind] || 'other', guid: String(e.guid), nozzles: mine.map((p) => ({ name: String(p.portName || p.name || ''), size: String(p.nominal || ''), flow: p.flow === 'SINK' ? 'SINK' : 'SOURCE', p: p.at })) });
+  }
+  return out;
+}
+
+export function describe3d({ equipment = [], runs = [], specOf = () => '', placeEquip, makeEquip, modelEquipment = [] }) {
   const eq = [];
   for (const it of equipment) {
     if (!it || !it.tag) continue;
@@ -22,6 +55,7 @@ export function describe3d({ equipment = [], runs = [], specOf = () => '', place
     const placed = placeEquip(e, { x: it.x, y: it.y, z: it.z, rot: it.rot });
     eq.push({ tag: it.tag, type: it.type, guid: it.guid || '', nozzles: placed.nozzles.map((n) => ({ name: n.name, size: n.size, flow: n.flow, p: n.p })) });
   }
+  for (const m of modelEquipment) if (!eq.some((x) => x.tag === m.tag)) eq.push(m);
   return { equipment: eq, runs: runs.filter((r) => r && r.kind !== 'duct').map((r) => ({ guid: String(r.guid), tag: r.tag || '', size: String(r.size || ''), spec: specOf(r), system: r.system || '', points: r.points || [], valves: r.valves || [], instruments: r.instruments || [] })) };
 }
 

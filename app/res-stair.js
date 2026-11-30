@@ -26,7 +26,8 @@ import { ModelWriter, round } from './model-write.js';
 import { readLevels } from './model-levels.js';
 import { planLoops } from './model-rooms.js';
 import { railingParts, railingItems } from './res-railing.js';
-import { ids, val, inv4, mul4, apply4 } from './ifc-util.js';
+import { ids, val } from './ifc-util.js';
+import { syncCut, floorsAbove } from './headroom-cut.js';
 import { t as tr } from './i18n.js';
 import { FLOOR, CEIL, stairAdvice, spiralAdvice, advise } from './draw-advice.js';   // 0.10 BK.73: unusual sizes are advised, not refused
 import { ringArea as area } from './geom2d.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
@@ -43,7 +44,7 @@ export const STAIR_LIMITS = { riserMax: 7.75 * IN, treadMin: 10 * IN, widthMin: 
 let LIM = STAIR_LIMITS;
 export function useStairLimits(limits) { LIM = limits ? { riserMax: null, treadMin: null, widthMin: null, headroom: null, railMin: null, railMax: null, ...limits } : STAIR_LIMITS; }
 export const stairLimits = () => LIM;
-export const STAIR_DEFAULTS = { kind: 'straight', turn: 'left', width: 36 * IN, riserMax: 7.75 * IN, tread: 10 * IN, split: 0.5, gap: 2 * IN, railings: 'both', railHeight: 36 * IN, well: true };
+export const STAIR_DEFAULTS = { kind: 'straight', turn: 'left', width: 36 * IN, riserMax: 7.75 * IN, tread: 10 * IN, split: 0.5, gap: 2 * IN, railings: 'both', railHeight: 36 * IN, well: true, top: 'level', rise: 0 };   // top: 'level' (to the level above) | 'rise' (up `rise`; 0.12.1 DOME.13)
 const IFC_TYPE = { straight: 'STRAIGHT_RUN_STAIR', l: 'QUARTER_TURN_STAIR', u: 'HALF_TURN_STAIR', winder: 'QUARTER_WINDING_STAIR', spiral: 'SPIRAL_STAIR' };
 /**
  * Spiral stairs (0.6 round 2, session bim-comforts_PART_2): wedge treads round a centre post, turning left (anticlockwise going
@@ -199,6 +200,7 @@ export function readStairs(w) {
       id, guid: val(l.GlobalId), storey: so.get(id) ?? null, topLevel: ps.TopLevel || '', kind: STAIR_KINDS.includes(ps.Kind) ? ps.Kind : 'straight', turn: ps.Turn === 'right' ? 'right' : 'left',
       start: [num('StartX'), num('StartY')], angle: Number(ps.Angle || 0), width: num('Width'), fixedHeight: num('Height'), riserMax: num('RiserMax'), tread: num('Tread'), split: Number(ps.Split ?? 0.5), gap: num('Gap'),
       railings: ['both', 'left', 'right', 'none'].includes(ps.Railings) ? ps.Railings : 'both', railHeight: num('RailHeight'), post: num('Post') || SPIRAL_DEFAULTS.post, well: ps.Well === true || /^(\.?T\.?|true)$/i.test(String(ps.Well ?? '')), key: ps.ShapeKey || '', parts: partsOf(w, id),
+      top: ps.Top === 'rise' ? 'rise' : 'level', rise: num('Rise'),   // 0.12.1 DOME.13: 'rise' = up a typed height, not to the level above
     });
   }
   return out;
@@ -209,6 +211,7 @@ function partsOf(w, id) {
 }
 /** Floor to floor: the bottom level to the level above it (else the stair's own height). */
 export function stairHeight(w, st, levels = readLevels(w)) {
+  if (st.top === 'rise' && st.rise > 0) return { height: st.rise, top: null };   // 0.12.1 DOME.13: up a rise: no level above to follow, no stairwell
   const i = levels.findIndex((l) => l.id === st.storey);
   const top = st.topLevel ? levels.find((l) => l.guid === st.topLevel) : levels[i + 1];
   if (i >= 0 && top && top.elevation > levels[i].elevation + 100) return { height: top.elevation - levels[i].elevation, top };
@@ -252,8 +255,6 @@ function writeStair(w, st, ctx = {}) {
   const key = shapeKey(st.kind, st.turn, st.start, st.angle, st.width, height, st.riserMax, st.tread, st.split, st.gap, st.railings, st.railHeight, st.well, floors.map((f) => [f.id, f.thickness, f.offset]), ...(st.kind === 'spiral' ? [st.post] : []));
   if (st.key === key && st.parts.length) return false;
   if (st.parts.length) w.dropProduct(st.parts);
-  const oldWells = wellsOf(w, st.guid);
-  if (oldWells.length) w.dropProduct(oldWells);
   const stLine = w.api.GetLine(w.mid, st.storey, false);
   const place = () => w.placeAt(stLine.ObjectPlacement.value, 0, 0, 0, 0);
   const wood = w.surfaceStyle(tr('res.style.stair'), [0.72, 0.58, 0.42], 0);
@@ -306,40 +307,34 @@ function writeStair(w, st, ctx = {}) {
   for (const rid of ids(w.api, w.mid, 'IFCRELAGGREGATES')) { const x = w.api.GetLine(w.mid, rid, false); if (x.RelatingObject?.value === st.id) { rel = rid; break; } }
   if (rel) { const x = w.touch(rel); x.RelatedObjects = parts.map((p) => w.H(p)); w.write(x); }
   else if (parts.length) w.make('IFCRELAGGREGATES', w.guid(), w.ownerHistory(), null, null, w.H(st.id), parts.map((p) => w.H(p)));
-  // the stairwell: where the floor above leaves less than the headroom over the steps
-  if (st.well && top && floors.length) {
-    const M = mul4(inv4(w.storeyWorld(top.id)), w.storeyWorld(st.storey));
-    const polys = [];
-    for (const f of floors) {
-      const under = height + f.offset - f.thickness;   // the floor's underside over the bottom level
-      for (const pc of L.pieces) for (const t of (pc.kind === 'landing' ? [{ poly: pc.poly, z: pc.z }] : pc.treads || [])) if (t.z + (LIM.headroom ?? STAIR_LIMITS.headroom) > under) polys.push(t.poly);   // a spiral's post: none
-    }
-    const loops = polys.length ? planLoops(polys, { snap: 0.5 }).outlines : [];
-    for (const f of floors) for (const lp of loops) {
-      const fl = w.api.GetLine(w.mid, f.id, false);
-      const pts = lp.poly.map(([x, y]) => { const q = apply4(M, x, y, 0); return [q[0], q[1]]; });
-      // the opening sits in the floor's own placement (the level's axes, z = 0 at the level): through its whole thickness
-      const opl = w.make('IFCLOCALPLACEMENT', w.H(fl.ObjectPlacement.value), w.H(w.axis3(0, 0, 0, 0)));
-      const g = w.guid(), nm = w.L(tr('res.st.well'));
-      const oid = w.make('IFCOPENINGELEMENT', g, w.ownerHistory(), nm, null, null, w.H(opl), null, null, ...(w.v4 ? ['OPENING'] : []));
-      w.setShape(oid, [w.rep('body', 'Body', 'SweptSolid', [w.extrude(w.profile(pts), f.offset - f.thickness - 10, f.thickness + 20)])]);
-      w.make('IFCRELVOIDSELEMENT', w.guid(), w.ownerHistory(), null, null, w.H(f.id), w.H(oid));
-      w.upsertPset(oid, WELL_PSET, [['Stair', 'IFCIDENTIFIER', st.guid]]);
-    }
-  }
+  // the stairwell: where a floor above leaves less than the headroom over the steps (headroom-cut.js, 0.12.1 DOME.20: both kinds of floor)
+  cutStair(w, st, L, top, levels, floorsAbove(w, levels));
   w.upsertPset(st.id, 'Pset_StairCommon', [['NumberOfRiser', 'IFCCOUNTMEASURE', L.n], ['NumberOfTreads', 'IFCCOUNTMEASURE', L.treads], ['RiserHeight', 'IFCPOSITIVELENGTHMEASURE', round(w.u(L.riser))], ['TreadLength', 'IFCPOSITIVELENGTHMEASURE', round(w.u(L.tread))], ['RequiredHeadroom', 'IFCPOSITIVELENGTHMEASURE', round(w.u(STAIR_LIMITS.headroom))]]);
   const failed = Object.entries(L.checks).filter(([, ok]) => !ok).map(([k]) => k);
   w.upsertPset(st.id, STAIR_PSET, [['ShapeKey', 'IFCIDENTIFIER', key], ['Risers', 'IFCINTEGER', L.n], ['RiserUsed', 'IFCPOSITIVELENGTHMEASURE', round(w.u(L.riser))], ['Checks', 'IFCLABEL', failed.length ? failed.join(',') : 'ok'], ['RailLength', 'IFCLENGTHMEASURE', round(w.u(railLen))], ['Balusters', 'IFCINTEGER', balusters]]);
   if (w.v4) { const l = w.touch(st.id); l.PredefinedType = IFC_TYPE[st.kind]; w.write(l); }
   return true;
 }
+/** The stair's openings in the floors of the level it arrives at, made, kept or taken away (0.12.1 DOME.20). */
+export function cutStair(w, st, L, top, levels, floors, known = null) {
+  const headroom = LIM.headroom ?? STAIR_LIMITS.headroom;
+  const surface = (zMin) => {
+    const polys = [];
+    for (const pc of L.pieces) for (const t of (pc.kind === 'landing' ? [{ poly: pc.poly, z: pc.z }] : pc.treads || [])) if (t.z > zMin) polys.push(t.poly);   // a spiral's post: none
+    return polys.length ? planLoops(polys, { snap: 0.5 }).outlines.map((o) => o.poly) : [];
+  };
+  return syncCut(w, { owner: st.guid, set: WELL_PSET, prop: 'Stair', name: tr('res.st.well'), storey: st.storey, levels, targets: st.well && top ? [top] : [], headroom, surface, floors, known });
+}
+/** 0.12.1 DOME.13: "too few steps for a turn" says what to change: the floors farther apart, or (up a rise) a taller rise. */
+export const stairErrorKey = (error, top) => (error === 'res.err.stairshort' && top === 'rise' ? 'res.err.stairshort.rise' : error);
 const op = (fn) => (ed) => new ModelWriter(ed.W, ed.api, ed.mid).run(fn);
 const fail = (key) => { throw Object.assign(new Error(key), { key }); };
 function rowsOf(w, s) {
   const L = (k, v) => [k, 'IFCLENGTHMEASURE', round(w.u(v || 0))];
   return [['Kind', 'IFCLABEL', s.kind], ['Turn', 'IFCLABEL', s.turn], L('StartX', s.start[0]), L('StartY', s.start[1]), ['Angle', 'IFCREAL', round(s.angle || 0, 6)], L('Width', s.width), L('Height', s.fixedHeight || 0),
     L('RiserMax', s.riserMax), L('Tread', s.tread), ['Split', 'IFCREAL', round(s.split, 4)], L('Gap', s.gap), ['Railings', 'IFCLABEL', s.railings], L('RailHeight', s.railHeight), ['Well', 'IFCBOOLEAN', !!s.well], ['TopLevel', 'IFCIDENTIFIER', s.topLevel || ''],
-    ...(s.kind === 'spiral' ? [L('Post', s.post || SPIRAL_DEFAULTS.post)] : [])];
+    ...(s.kind === 'spiral' ? [L('Post', s.post || SPIRAL_DEFAULTS.post)] : []),
+    ['Top', 'IFCLABEL', s.top === 'rise' ? 'rise' : 'level'], ...(s.top === 'rise' ? [L('Rise', s.rise)] : [])];   // written always: a set is updated by name, so "level" must replace "rise"
 }
 function check(s) {
   if (!STAIR_KINDS.includes(s.kind)) fail('res.err.stairkind');
@@ -349,13 +344,18 @@ function check(s) {
   if (!(s.riserMax >= FLOOR && s.riserMax <= CEIL) || !(s.tread >= FLOOR && s.tread <= CEIL)) fail('res.err.stairsize');
   advise('stair', stairAdvice(s), s.guid ? { id: s.guid, label: 'Stair' } : null);   // i18n-ignore: an IFC name
   if (!(s.split > 0 && s.split < 1)) fail('res.err.stairsize');
+  if (s.top === 'rise') { if (!(s.rise > 0)) fail('res.err.stairrise'); if (s.rise < 100) fail('res.err.stairrise.small'); }   // 0.12.1 DOME.13
   if (s.kind === 'spiral' && !(s.post >= FLOOR && s.post <= CEIL)) fail('comforts.err.spiral');   // 0.10 BK.73: a post 40 to 400 mm and treads 100 mm are advice; the wedges are valid for any post
   if (s.kind === 'spiral') advise('spiral', spiralAdvice(s), s.guid ? { id: s.guid, label: 'Stair' } : null);   // i18n-ignore: an IFC name
 }
 export function placeStair(spec) {
+  return op((w) => writeStairNew(w, spec));
+}
+/** The writer-level body of placeStair (0.12.1 DOME.13: an add-on writes its steps inside its own model.write). */
+export function writeStairNew(w, spec) {
   // a spiral stair takes its own labelled defaults for what the spec leaves out (taller risers, shallower treads, 30" wide)
-  const s = { ...STAIR_DEFAULTS, ...(spec.kind === 'spiral' ? SPIRAL_DEFAULTS : {}), angle: 0, fixedHeight: 0, topLevel: '', ...spec, start: [spec.start[0], spec.start[1]] };
-  return op((w) => {
+  const s = { ...STAIR_DEFAULTS, ...(spec.kind === 'spiral' ? SPIRAL_DEFAULTS : {}), angle: 0, fixedHeight: 0, topLevel: '', top: 'level', rise: 0, ...spec, start: [spec.start[0], spec.start[1]] };
+  {
     check(s);
     if (!s.guid) s.guid = val(w.guid());
     const storey = w.byGuid(s.level);
@@ -363,7 +363,7 @@ export function placeStair(spec) {
     const st = { ...s, storey, id: null, key: '', parts: [] };
     const levels = readLevels(w);
     const L = stairLayout({ ...s, height: stairHeight(w, st, levels).height });
-    if (L.error) fail(L.error);
+    if (L.error) fail(stairErrorKey(L.error, s.top));
     const sl = w.api.GetLine(w.mid, storey, false);
     const nm = w.L(tr('res.stair'));
     const id = w.make('IFCSTAIR', s.guid, w.ownerHistory(), nm, null, nm, w.H(w.placeAt(sl.ObjectPlacement.value, 0, 0, 0, 0)), null, null, ...(w.v4 ? [IFC_TYPE[s.kind]] : ['NOTDEFINED']));
@@ -372,7 +372,7 @@ export function placeStair(spec) {
     w.upsertPset(id, STAIR_PSET, rowsOf(w, s));
     writeStair(w, { ...st, id }, { levels });
     return { id, ids: [id], made: new Map([[s.guid, id]]) };
-  });
+  }
 }
 export function changeStair(guid, ch) {
   return op((w) => {
@@ -385,9 +385,11 @@ export function changeStair(guid, ch) {
     for (const k of ['width', 'riserMax', 'tread', 'split', 'gap', 'railHeight', 'angle', 'post']) if (Number.isFinite(ch[k])) nx[k] = ch[k];
     if (Array.isArray(ch.start)) nx.start = ch.start.slice();
     if (typeof ch.well === 'boolean') nx.well = ch.well;
+    if (ch.top === 'level' || ch.top === 'rise') nx.top = ch.top;   // 0.12.1 DOME.13
+    if (Number.isFinite(ch.rise)) nx.rise = ch.rise;
     check(nx);
     const L = stairLayout({ ...nx, height: stairHeight(w, nx).height });
-    if (L.error) fail(L.error);
+    if (L.error) fail(stairErrorKey(L.error, nx.top));
     w.upsertPset(st.id, STAIR_PSET, rowsOf(w, nx));
     writeStair(w, { ...nx, key: '' });
     return { id: st.id, ids: [st.id] };
@@ -416,7 +418,7 @@ export function syncStairs(w, storey, ctx = {}) {
   const levels = ctx.levels || readLevels(w);
   for (const st of readStairs(w)) {
     const i = levels.findIndex((l) => l.id === st.storey);
-    const top = st.topLevel ? levels.find((l) => l.guid === st.topLevel) : levels[i + 1];
+    const top = st.top === 'rise' ? null : st.topLevel ? levels.find((l) => l.guid === st.topLevel) : levels[i + 1];   // 0.12.1 DOME.13: up a rise follows no level
     if (st.storey !== storey && top?.id !== storey) continue;
     if (writeStair(w, st, { levels })) n++;
   }

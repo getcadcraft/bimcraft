@@ -1,0 +1,25 @@
+{
+  "id": "dome-spec-uk",
+  "name": "Dome spec: United Kingdom",
+  "version": "0.12.2",
+  "apps": [
+    "bimcraft",
+    "cadcraft",
+    "modelcraft",
+    "supercadstudio"
+  ],
+  "api": "1.0",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": [],
+  "needs": [
+    {
+      "id": "dome",
+      "range": "*"
+    }
+  ],
+  "description": "The United Kingdom spec for the Dome generator: cover against earth, steel ratio and bar spacing from the UK National Annex to Eurocode 2, load factors from the Annex to EN 1990, the uneven snow shape for curved roofs, and sprayed concrete scope. Every value names its document, clause and how it was read. Not a substitute for the standards or an engineer.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "default": "off"
+}

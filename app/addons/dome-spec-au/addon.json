@@ -1,0 +1,25 @@
+{
+  "id": "dome-spec-au",
+  "name": "Dome spec: Australia",
+  "version": "0.12.2",
+  "apps": [
+    "bimcraft",
+    "cadcraft",
+    "modelcraft",
+    "supercadstudio"
+  ],
+  "api": "1.0",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": [],
+  "needs": [
+    {
+      "id": "dome",
+      "range": "*"
+    }
+  ],
+  "description": "The Australia spec for the Dome generator, as far as free text goes: cover and concrete grade for housing footings and slabs from the National Construction Code, the standards it names for loads, load combinations from its member tables, and a state shotcrete specification. Most rules are marked not read: AS 3600 and AS/NZS 1170 are paid. Not a substitute for them or an engineer.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "default": "off"
+}

@@ -1,0 +1,20 @@
+- Build a tree of a supply, boards and circuits; a board is fed from the supply or from a circuit of another board, and a feeder carries the demand of its board. Low-voltage calculation tab, Supply, Boards, Circuits. {#lv-tree}
+- Size a cable by the capacity method: your table's figure times temperature, grouping and other factors, checked against the device and the load; or leave the size empty and have it picked. Circuits, and Cable capacity tables. {#lv-cable}
+- Read the voltage drop of each circuit and the drop added up from the supply, against your limit. Result. {#lv-drop}
+- Read the highest short-circuit current at each board and the lowest at the end of each circuit, from a transformer or from stated fault currents, for TN and TT systems. Result. {#lv-fault}
+- Check the disconnection time at the lowest fault current and the conductor's fault withstand. Result, Checks. {#lv-disconnect}
+- Check selectivity between each device and the one upstream on time-current curves, with the current up to which it holds. Result, Selectivity on time-current curves. {#lv-select}
+- Add vehicle charging points with a factor and a load-management limit and read their demand. Circuits, pencil, Add vehicle charging points. {#lv-ev}
+- Estimate arc-flash incident energy and boundary at each board. Result, Arc flash at the boards. {#lv-arc}
+- Save an exchange file of panels, circuits, cables and loads, open one, and see the differences by id before taking them. Exchange with other tools. {#lv-exchange}
+- Read panels and circuits from a BimCraft model and write breaker ratings and cable sizes back to the same circuits. Exchange with other tools, Read circuits from the model. {#lv-bim}
+- Read boards and circuits from the Electrical add-on's drawing in CadCraft and send sizes back. Exchange with other tools, Read from the Electrical add-on. {#lv-electrical}
+- Draw the tree as a single-line diagram in CadCraft on LV- layers. Exchange with other tools, Draw the single-line diagram. {#lv-diagram}
+- Save the circuit table as CSV and a calculation page for the report binder in SuperCad Studio. Save the circuit table (CSV), Calculation page (.md). {#lv-report}
+- List runs of cable tray and conduit, say which runs each cable goes through, and have the cable's length, its grouping factor and the fill of each run worked out from that. Cable routes, tray and conduit fill. {#lv-routes}
+- Keep a model in step between two windows of the same browser, for example CadCraft and BimCraft: changes made in one reach the other, shown first or taken at once. Live link. {#lv-live}
+- Give loads a harmonic spectrum and read each circuit's distortion, RMS and neutral current, and each board's voltage distortion. Harmonics. {#lv-harm}
+- Set the limits from a national rule pack added from the Library (United Kingdom, United States), each value with its standard, clause and a mark that it was not read in the standard; or open a pack file of your own. National rule packs. {#lv-rules}
+- Keep your own protective-device curves, with an optional earliest-trip curve, and use them on a circuit. Device curve library. {#lv-curves}
+- Print the full report as one page: summary, diagram, boards, circuits, cables, routes, selectivity charts, arc flash, harmonics, problems, limits with their sources and assumptions. Print report. {#lv-print}
+

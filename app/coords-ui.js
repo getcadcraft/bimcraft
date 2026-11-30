@@ -6,7 +6,7 @@
  * as markers (3D: placed over the view on every render; plan: drawn by model-planview.js from planMarkers()).
  * The maths is coords.js. Its own CSS (injected once), so bimcraft.css is untouched.
  *
- *   const c = mountCoords({ wrap3d, canvas, planWrap, viewer(), entry() → { api, mid, C, place } | null (cheap: asked
+ *   const c = mountCoords({ wrap3d, canvas, planWrap, viewer(), what(key) → [ifc class, name] | null (optional: names the element under the 3D pointer, 0.12 DOME.7), entry() → { api, mid, C, place } | null (cheap: asked
  *                           per frame), levels() → readLevels rows of that model (asked by modelChanged), units(), t })
  *   c.modelChanged()          read the markers again (a model opened, reloaded, moved)
  *   c.render()                3D markers follow the camera (call from the viewer's onRender)
@@ -16,7 +16,7 @@
  *   c.onToggle = () => …      after the markers button changed it (the plan redraws)
  * Test hook: window.bimcraftCoords = this API + last (the last readout's lines).
  */
-import { readMarkers, levelFor, mapText, readout, planToFile, fileToPlan, fileToViewer } from './coords.js';
+import { readMarkers, levelFor, mapText, readout, planToFile, fileToPlan, fileToViewer, elementLine } from './coords.js';
 import { lenMark } from './model-units.js';
 const OWN_UNIT = { m: 'terrain.unit.m', ft: 'terrain.unit.ft', 'us-ft': 'terrain.unit.ftus' };
 import { dms, viewerToFile, fileToMap } from './ifc-geo.js';
@@ -182,7 +182,10 @@ export function mountCoords(o) {
     }
     if (!pv) return;
     const mm = viewerToFile(pv, ent.place, ent.C, u).map((x) => x * u * 1000);   // file mm, Z up
-    show(box3, lines3, readout({ x: mm[0], y: mm[1], z: mm[2], level: levelFor(levels, mm[2]), map: mapOf(mm) }, fmt, t));
+    const lines = readout({ x: mm[0], y: mm[1], z: mm[2], level: levelFor(levels, mm[2]), map: mapOf(mm) }, fmt, t);
+    // 0.12 DOME.7: the level line below is where the pointer is, not what it is on; say what is under it (a hit on an element, not the ground)
+    const what = hit && o.what ? elementLine(...(o.what(hit.id) || [])) : '';
+    show(box3, lines3, what ? [what, ...lines] : lines);
   };
   o.canvas.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; last = { x: e.clientX, y: e.clientY }; if (!raf) raf = requestAnimationFrame(look); });
   o.canvas.addEventListener('pointerleave', () => { last = null; });   // the last reading stays, so the box's button can be reached
@@ -239,12 +242,14 @@ export function mountCoords(o) {
       dg.path = path && path.length ? path : null; dg.obs = obstacles || [];
       if (!dg.timer || dg.path) { clearTimeout(dg.timer); dg.timer = setTimeout(dodgeEval, 0); }
     },
-    plan(p, level, M) {
+    plan(p, level, M, key = null) {
       if (!level) { show(boxP, linesP, []); return; }
       if (!p || !M) { show(boxP, linesP, [t('coords.level.plan', { level: level.name, h: fmt(level.elevation) })]); return; }
       const f = planToFile(M, p);
       const lines = readout({ x: f[0], y: f[1], level: null, map: mapOf(f) }, fmt, t);
-      show(boxP, linesP, [t('coords.level.plan', { level: level.name, h: fmt(level.elevation) }), ...lines]);
+      // 0.12 DOME.11: the element under the pointer first, as the 3D readout does (key = what the plan's hit test found, null over nothing)
+      const what = key !== null && key !== undefined && o.what ? elementLine(...(o.what(key) || [])) : '';
+      show(boxP, linesP, [...(what ? [what] : []), t('coords.level.plan', { level: level.name, h: fmt(level.elevation) }), ...lines]);
     },
     planMarkers(M) {
       if (!on || !marks || !M) return [];

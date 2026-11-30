@@ -28,6 +28,8 @@ import { readShafts, hostsOf, cutsOf } from './slab-openings.js';
 import { readGroups, describe, copyProblem } from './model-groups.js';
 import { tagLines, tagSize, nextNumber, sideOf, polyProblem, absArea, overlapArea } from './spaces-geom.js';
 import * as OP from './spaces-ops.js';
+import { openedRooms } from './imported-host.js';   // #1993: the rooms of a model opened from another program (its IfcSpaces)
+import { pointInRing } from './geom2d.js';
 
 export const SPACE_TOOLS = ['room', 'roomsep', 'tagroom', 'area', 'areabound', 'tagarea', 'shaft', 'vopening', 'mgroup'];
 const ICON = { room: ['room', 'bi-door-open'], roomsep: ['roomsep', 'bi-distribute-horizontal'], tagroom: ['roomtag', 'bi-tag'], area: ['area', 'bi-bounding-box'], areabound: ['areabound', 'bi-border-outer'],
@@ -58,7 +60,18 @@ export function mountSpaces(modelUi) {
   const levelGuid = () => level()?.guid;
   const heightOf = (st) => { const ls = A.S.data?.levels || [], i = ls.findIndex((l) => l.id === st); return i < 0 ? 0 : (ls[i + 1] ? ls[i + 1].elevation - ls[i].elevation : ls[i].height); };
   const spaces = () => (A.S.data?.derived?.spaces || []).filter((x) => x.storey === A.S.level);
-  const roomAt = (p) => { const loop = A.S.loops && loopAt(A.S.loops.rooms, p); return loop ? { loop, sp: spaces().find((s) => loopAt(A.S.loops.rooms, s.seed) === loop) || null } : null; };
+  // #1993: a model from another program has its rooms as IfcSpaces with no CadCraft_Room: their outlines are cut from their shapes (imported-host.js)
+  const importedHere = () => { try { return openedRooms(A.host, A.S.level, new Set((A.S.data?.derived?.spaces || []).map((x) => x.id))); } catch (e) { console.error(e); return []; } };
+  const importedAt = (p) => {
+    const r = importedHere().filter((x) => pointInRing(p[0], p[1], x.poly) && !(x.holes || []).some((h) => pointInRing(p[0], p[1], h))).sort((a, b) => a.shapeArea - b.shapeArea)[0];
+    return r ? { loop: { poly: r.poly, holes: r.holes, area: r.area, perimeter: r.perimeter }, sp: r } : null;
+  };
+  const roomAt = (p) => {
+    const loop = A.S.loops && loopAt(A.S.loops.rooms, p), sp = loop ? spaces().find((s) => loopAt(A.S.loops.rooms, s.seed) === loop) || null : null;
+    if (sp) return { loop, sp };
+    return importedAt(p) || (loop ? { loop, sp: null } : null);
+  };
+  const tagSpec = (x, extra = {}) => ({ target: x.guid, paper: R.tag.paper, ...extra, ...(x.imported ? { anchor: x.seed, area: x.area } : {}) });
   const areaAt = (p, scheme) => { const loops = areaLoopsHere(scheme), loop = loopAt(loops, p); return loop ? { loop, area: R.areas.find((a) => a.storey === A.S.level && a.scheme === scheme && loopAt(loops, a.seed) === loop) || null } : null; };
   const loopCache = new Map();
   function areaLoopsHere(scheme) {
@@ -76,7 +89,7 @@ export function mountSpaces(modelUi) {
   function read() {
     loopCache.clear(); R.hosts = null;
     if (!A.ed()) { R.bounds = []; R.areas = []; R.tags = []; R.shafts = []; R.groups = []; return; }
-    try { const w = W(); R.bounds = readBounds(w); R.areas = readAreas(w); R.tags = readTags(w); R.shafts = readShafts(w); R.groups = readGroups(w); }
+    try { const w = W(); R.bounds = readBounds(w); R.areas = readAreas(w); R.tags = readTags(w); R.shafts = readShafts(w).filter((s) => !s.owner); R.groups = readGroups(w); }
     catch (e) { console.error(e); R.bounds = []; R.areas = []; R.tags = []; R.shafts = []; R.groups = []; }
   }
   const at = (p, e, from = null) => A.snapFrom(p, e, from).p;
@@ -104,7 +117,7 @@ export function mountSpaces(modelUi) {
     if (R.room.number.trim()) ch.number = R.room.number.trim();
     const h = heightOf(hit.sp.storey);
     A.host.select([key]);
-    if (Object.keys(ch).length) {
+    if (Object.keys(ch).length && !hit.sp.imported) {   // #1993: a room from another program is picked and measured; its name stays the file's
       A.commit(OP.nameRoom(hit.sp.guid, ch), meta('room', 'changed', [key]));
       if (ch.number) { R.room.number = nextNumber(ch.number); syncRows(); }
     }
@@ -143,13 +156,13 @@ export function mountSpaces(modelUi) {
     const offset = [p[0] - target.seed[0], p[1] - target.seed[1]];
     const have = R.tags.find((x) => x.target === target.guid);
     if (have) { A.commit(OP.moveTag(have.guid, { offset, paper: R.tag.paper }), meta('tag.' + kind, 'moved', [A.kb() + have.id])); return; }
-    A.commit(OP.placeTags([{ target: target.guid, offset, paper: R.tag.paper }]), meta('tag.' + kind, 'placed'));
+    A.commit(OP.placeTags([tagSpec(target, { offset })]), meta('tag.' + kind, 'placed'));
   }
   function tagAll(kind) {
     const tagged = new Set(R.tags.map((x) => x.target));
-    const list = (kind === 'area' ? R.areas.filter((a) => a.storey === A.S.level && a.enclosed) : spaces()).filter((x) => !tagged.has(x.guid));
+    const list = (kind === 'area' ? R.areas.filter((a) => a.storey === A.S.level && a.enclosed) : [...spaces(), ...importedHere()]).filter((x) => !tagged.has(x.guid));
     if (!list.length) { say('tag.none'); return; }
-    A.commit(OP.placeTags(list.map((x) => ({ target: x.guid, paper: R.tag.paper }))), meta('tag.' + kind, 'placed'));
+    A.commit(OP.placeTags(list.map((x) => tagSpec(x))), meta('tag.' + kind, 'placed'));
     say('tag.all', { n: list.length });
   }
   const hosts = () => { if (!R.hosts) { try { R.hosts = hostsOf(W()); } catch (e) { console.error(e); R.hosts = []; } } return R.hosts; };
@@ -293,6 +306,7 @@ export function mountSpaces(modelUi) {
       if (r) r.label = null;
       sc.symbols.push(tagSymbol(tag, sp, scale, loop ? fmtArea(loop.area, A.units()) : '', k + tag.id));
     }
+    if (tagged.size) for (const sp of importedHere()) { const tag = tagged.get(sp.guid); if (tag) sc.symbols.push(tagSymbol(tag, sp, scale, sp.area > 0 ? fmtArea(sp.area, A.units()) : '', k + tag.id)); }   // #1993
     for (const a of R.areas.filter((x) => x.storey === lv)) {
       const tag = tagged.get(a.guid), areaText = a.enclosed ? fmtArea(a.area, A.units()) : t('area.notenclosed');
       if (tag) sc.symbols.push(tagSymbol(tag, a, scale, areaText, k + tag.id));
@@ -354,7 +368,8 @@ export function mountSpaces(modelUi) {
     if (keys.length !== 1) return null;
     const tag = R.tags.find((x) => k + x.id === keys[0]);
     if (!tag) return null;
-    const target = tag.kind === 'area' ? R.areas.find((a) => a.guid === tag.target) : spaces().find((s) => s.guid === tag.target);
+    const target = tag.kind === 'area' ? R.areas.find((a) => a.guid === tag.target) : spaces().find((s) => s.guid === tag.target) || importedHere().find((s) => s.guid === tag.target);
+    if (!target) return null;
     if (!target) return null;
     const sym = tagSymbol(tag, target, A.viewRange?.()?.scale || 100, '0', 0);
     return p[0] >= sym.box[0] && p[0] <= sym.box[2] && p[1] >= sym.box[1] && p[1] <= sym.box[3] ? { tag, target, grab: [p[0] - sym.at[0], p[1] - sym.at[1]] } : null;

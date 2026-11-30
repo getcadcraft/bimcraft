@@ -147,7 +147,7 @@ function projectOf(w) {
 function writeInfo(w, d) {
   const owner = d.issuer ? w.make('IFCORGANIZATION', null, w.L(d.issuer), null, null, null) : null;
   const H = (id) => (id ? w.H(id) : null);
-  const common = [w.L(KIND_TEXT[d.kind]), w.X(USE), w.X(fileScope(d.file)), null, H(owner), null, null, null, null];   // Purpose, IntendedUse, Scope, Revision, DocumentOwner, Editors, CreationTime, LastRevisionTime, ElectronicFormat
+  const common = [w.X(KIND_TEXT[d.kind]), w.X(USE), w.X(fileScope(d.file)), null, H(owner), null, null, null, null];   // Purpose (IfcText: 2026-11-24, was an IfcLabel, which IfcOpenShell rejects), IntendedUse, Scope, Revision, DocumentOwner, Editors, CreationTime, LastRevisionTime, ElectronicFormat
   if (w.v4) return w.make('IFCDOCUMENTINFORMATION', w.T('IFCIDENTIFIER', d.reference || NA), w.L(d.title), null, w.T('IFCURIREFERENCE', d.location), ...common, d.date ? w.T('IFCDATE', d.date) : null, null, null, null);
   const ref = w.make('IFCDOCUMENTREFERENCE', w.T('IFCLABEL', d.location), null, w.L(d.title));
   const [y, m, day] = d.date ? d.date.split('-').map(Number) : [];

@@ -8,6 +8,9 @@ import { GROUPS as EL_GROUPS, SYMBOLS as EL_SYMBOLS } from './res-elec-symbols.j
 import { el } from './ui-util.js';
 import { parseLen, isMetric } from './model-units.js';
 import { DEVICES, wallSpot, placeDevice, symbolPlan, symbolScale, isSwitch, changeDevice, isBoard, isLight, deviceSchedule, circuitSchedule } from './res-elec.js';
+import { loadedLinks, linkWallsAt } from './link-source.js';   // 0.12 FX.481 (/suggest #1990): wall devices on the walls of a loaded linked model
+import { ModelWriter } from './model-write.js';
+import { readCircuits, checkCircuits, panelSchedule } from './elec-circuits.js';   // 0.12 FX.480 (/suggest #1991): the panel schedule, from the circuits
 
 export function mountRsuElectrical(ctx) {
   const { R, t, L, levelGuid } = ctx;
@@ -25,15 +28,45 @@ export function mountRsuElectrical(ctx) {
       hi?.addEventListener('change', () => { const v = hi.value.trim(); if (!v) { R.el.height = null; return; } const mm = parseLen(v, ctx.A.units()); if (mm > 0) R.el.height = mm; else ctx.A.host.status(t('model.err.length'), true); hi.value = R.el.height ? L(R.el.height) : ''; });
       root.querySelector('[data-res-eldone]')?.addEventListener('click', () => endLink());
     }
+    // FX.481: which walls a wall device may sit on (this model's, and those of the loaded linked models); shown only while a link is loaded
+    {
+      const links = loadedLinks(), row = ks.closest('label')?.parentElement || ks.parentElement;
+      let box = root.querySelector('[data-res-elhostbox]');
+      if (!links.length) { box?.remove(); R.el.hostFrom = 'all'; }
+      else if (row) {
+        const opts = [['all', t('res.el.host.all')], ['model', t('res.el.host.model')], ...links.map((l) => [l.id, t('res.el.host.link', { name: l.name })])];
+        if (!opts.some(([v]) => v === R.el.hostFrom)) R.el.hostFrom = 'all';
+        const key = opts.map((o) => o.join('=')).join('|');
+        if (!box) { box = el('label', { 'data-res-elhostbox': '' }, el('span', { className: 'visually-hidden' }, t('res.el.host')), el('select', { className: 'bc-mb-select', 'data-res-elhost': '', 'aria-label': t('res.el.host'), title: t('res.el.host') })); row.append(box); box.querySelector('select').addEventListener('change', (e) => { R.el.hostFrom = e.target.value; R.el.farKey = ''; ctx.A.drawOverlay(); }); }
+        const sel = box.querySelector('select');
+        if (sel.dataset.key !== key) { sel.dataset.key = key; sel.replaceChildren(...opts.map(([v, text]) => el('option', { value: v }, text))); }
+        sel.value = R.el.hostFrom || 'all';
+      }
+    }
     ks.value = R.el.kind;
     const hi = root.querySelector('[data-res-elheight]');
     if (hi && document.activeElement !== hi) { hi.value = R.el.height ? L(R.el.height) : ''; hi.placeholder = DEVICES[R.el.kind].mount === 'ceiling' ? t('res.el.height.ceiling') : L(DEVICES[R.el.kind].height[isMetric(ctx.A.units()) ? 'mm' : 'ftin']); }
   }
   const elWalls = () => ctx.A.wallsHere().map((w) => ({ guid: w.guid, a: w.a, b: w.b, t: w.t }));
+  /** FX.481: the walls of the loaded linked models at this level, in its plan axes (read once per level, link set and placement). */
+  function elFarWalls() {
+    const from = R.el.hostFrom || 'all';
+    if (from === 'model') return [];
+    const links = loadedLinks();
+    if (!links.length) return [];
+    const ed = ctx.A.ed?.(), level = ctx.A.S.level;
+    if (!ed || !level) return [];
+    const key = level + '|' + from + '|' + links.map((l) => l.id + ':' + l.w.mid + ':' + l.m.map((v) => Math.round(v * 1e4)).join(',')).join('|');
+    if (R.el.farKey !== key) { R.el.farKey = key; try { R.el.far = linkWallsAt(new ModelWriter(ed.W, ed.api, ed.mid), level, from === 'all' ? 'links' : from); } catch (e) { R.el.far = []; } }
+    return R.el.far || [];
+  }
   function elSpot(p) {
     const D = DEVICES[R.el.kind];
     if (D.mount !== 'wall') return { at: p, angle: Math.PI / 2 };
-    return wallSpot(elWalls(), p, Math.max(600, ctx.A.pv().pxToMm(30)));
+    const reach = Math.max(600, ctx.A.pv().pxToMm(30)), from = R.el.hostFrom || 'all';
+    const far = elFarWalls(), s1 = from === 'all' || from === 'model' ? wallSpot(elWalls(), p, reach) : null, s2 = far.length ? wallSpot(far, p, reach) : null;
+    if (s1 && (!s2 || s1.dist <= s2.dist)) return s1;   // a wall of this model wins a tie
+    return s2 ? { ...s2, hostWall: far.find((x) => x.guid === s2.wall) } : null;
   }
   function elClick(p) {
     const sp = elSpot(p);
@@ -116,11 +149,35 @@ export function mountRsuElectrical(ctx) {
   }
   function elSchedules() {
     if (!ctx.A.S.on || !R.devs.length) return {};
-    return { devices: deviceSchedule(R.devs, ctx.A.S.data?.levels || [], { fmtLen: L, t }), circuits: circuitSchedule(R.devs, { units: ctx.A.units(), t }) };
+    const out = { devices: deviceSchedule(R.devs, ctx.A.S.data?.levels || [], { fmtLen: L, t }), circuits: circuitSchedule(R.devs, { units: ctx.A.units(), t }) };
+    const ps = elPanelSchedule();
+    if (ps) out.panels = ps;
+    return out;
+  }
+  /** FX.480: every panel's schedule in one table (the number reads "P1-3"), worked out from the circuits; null while the model has no circuit. */
+  function elPanelSchedule() {
+    try {
+      const ed = ctx.A.ed?.();
+      if (!ed) return null;
+      const w = new ModelWriter(ed.W, ed.api, ed.mid);
+      if (!readCircuits(w, R.devs).length) return null;
+      const chk = checkCircuits(w, { units: ctx.A.units(), t });
+      const rows = [], keys = [];
+      let head = null, watts = 0, n = 0;
+      for (const b of R.devs.filter((d) => isBoard(d.kind))) {
+        const s = panelSchedule(w, b.guid, { units: ctx.A.units(), t, check: chk });
+        head = s.head;
+        s.rows.forEach((r, i) => { rows.push([b.tag + '-' + r[0], ...r.slice(1)]); keys.push(chk.circuits.find((c) => c.guid === s.keys[i])?.devices.map((d) => d.guid) || []); });
+        watts += Number(s.total[7]) || 0; n += Number(s.total[6]) || 0;
+      }
+      if (!head || !rows.length) return null;
+      return { head, rows, keys, total: [t('model.sch.total'), String(rows.length), '', '', '', '', String(n), String(Math.round(watts)), '', '', '', '', ''] };
+    } catch (e) { return null; }
   }
   function elScheduleKeys(kind, i) {
     const k = ctx.A.kb();
     if (kind === 'devices') { const d = R.devs[i]; return d ? [k + d.id] : []; }
+    if (kind === 'panels') { const g = elPanelSchedule()?.keys[i] || []; return R.devs.filter((d) => g.includes(d.guid)).map((d) => k + d.id); }   // FX.480: a circuit's row picks its devices
     const sc = circuitSchedule(R.devs, { units: ctx.A.units(), t }), row = sc.rows[i];
     if (!row) return [];
     const c = row[0] === t('res.el.nocircuit') ? '' : row[0];

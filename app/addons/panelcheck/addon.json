@@ -1,0 +1,22 @@
+{
+  "id": "panelcheck",
+  "name": "Control panel checks",
+  "version": "0.12.0",
+  "apps": [
+    "cadcraft",
+    "bimcraft"
+  ],
+  "api": "1.4",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": [
+    "panel",
+    "files",
+    "storage"
+  ],
+  "description": "Three calculation aids for control panels: an enclosure's temperature rise from the devices' power loss (method of IEC TR 60890), the level a safety function reaches (ISO 13849-1 performance level, IEC 62061 SIL), and a panel's short-circuit current rating by the weakest part. Figures from standards are marked not checked against the standard. Not an approval or a certificate.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "help": "./help/help.js",
+  "default": "off"
+}

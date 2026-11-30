@@ -9,7 +9,8 @@ import { find } from './ifc-find.js';
 import { el } from './ui-util.js';
 import { fmtLength } from './measure.js';
 import { parseLen, getDisplayUnits } from './model-units.js';
-import { elementsOf, clashes } from './clash.js';
+import { clashes } from './clash.js';
+import { layerMatrices, prepareClash, pickSet } from './clash-run.js';   // 0.12 AC.22: the set-up shared with the assistant's clash_check (check-tools.js)
 
 export function mountClash(ctx) {
   const { ST, ui, status, frame, treeView, afterPick, readSets, keysOfGuids, nameOfKey, index, showMany, entryOf, showTab } = ctx;
@@ -38,7 +39,10 @@ export function mountClash(ctx) {
     };
     const tol = el('input', { type: 'text', className: 'bc-input', inputMode: 'decimal', value: ST.clashTol, 'data-clash-tol': '' });
     tol.addEventListener('input', () => { ST.clashTol = tol.value; });
+    const joined = el('input', { type: 'checkbox', checked: ST.clashJoined !== false, 'data-clash-joined': '' });
+    joined.addEventListener('change', () => { ST.clashJoined = joined.checked; });
     const kids = [pick(ST.clashA, (v) => { ST.clashA = v; }, t('clash.a'), 'data-clash-a'), pick(ST.clashB, (v) => { ST.clashB = v; }, t('clash.b'), 'data-clash-b'), el('label', {}, t('clash.tolerance'), tol),
+      el('label', { className: 'bc-check' }, joined, ' ', t('clash.skipjoined')),
       el('div', { className: 'bc-find-row' }, ST.clashRun
         ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-clash-cancel': '', onClick: () => { ST.clashRun?.stop(); } }, t('clash.cancel'))
         : el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-clash-run': '', onClick: runClash }, t('clash.run')))];
@@ -55,13 +59,12 @@ export function mountClash(ctx) {
     const tolText = String(ST.clashTol).trim().replace(',', '.');   // GH.3-A: a bare number is metres (the label says so); a unit mark (2 cm, 1/2") is read in that unit
     const tol = /^-?[\d.]+$/.test(tolText) ? Number(tolText) : parseLen(tolText, getDisplayUnits()) / 1000;
     if (!Number.isFinite(tol) || tol < 0) { status(t('clash.bad.tolerance'), true); return; }
-    const src = clashSources(), a = src.find((o) => o.value === ST.clashA) || src[0], b = src.find((o) => o.value === ST.clashB) || src[1];
+    const src = clashSources(), a = pickSet(src, ST.clashA, 0), b = pickSet(src, ST.clashB, 1);
     const ka = a.keys(), kb = b.keys();
     if (!ka.length || !kb.length) { status(t('clash.empty'), true); return; }
-    // world triangles through each model's placement
-    const mats = new Map();
-    for (const L of ST.viewer.layers.values()) for (const bt of L.batches) mats.set(bt, L.group.matrix.elements);
-    const A = elementsOf(ST.viewer.batches, ka, (bt) => mats.get(bt)), B = elementsOf(ST.viewer.batches, kb, (bt) => mats.get(bt));
+    // world triangles through each model's placement (clash-run.js)
+    const mats = layerMatrices(ST.viewer.layers.values());
+    const { A, B, skip } = prepareClash({ batches: ST.viewer.batches, matrixOf: (bt) => mats.get(bt), ka, kb, models: ctx.models, joined: ST.clashJoined });
     ST.clashRes = null; ST.clashAt = -1; ST.clashMsg = '';
     const run = { done: 0, total: 0, stop: null };
     ST.clashRun = run;
@@ -77,7 +80,7 @@ export function mountClash(ctx) {
     try { worker = new Worker(import.meta.resolve('./clash-worker.js'), { type: 'module' }); } catch (e) { worker = null; }
     if (!worker) {   // no worker here: on this thread
       await frame();
-      try { finish(clashes(A, B, { tolerance: tol })); } catch (e) { finish(null, e.message); }
+      try { finish(clashes(A, B, { tolerance: tol, skip })); } catch (e) { finish(null, e.message); }
       return;
     }
     run.stop = () => { worker.terminate(); finish(null, ''); };
@@ -86,7 +89,7 @@ export function mountClash(ctx) {
       else { worker.terminate(); if (e.data.error) finish(null, e.data.error); else finish(e.data.result); }
     };
     worker.onerror = (e) => { worker.terminate(); finish(null, e.message || 'worker'); };
-    worker.postMessage({ clashUrl: import.meta.resolve('./clash.js'), A, B, tolerance: tol }, [...A, ...B].map((x) => x.tris.buffer).filter((b2, i, all) => all.indexOf(b2) === i));
+    worker.postMessage({ clashUrl: import.meta.resolve('./clash.js'), A, B, tolerance: tol, skip }, [...A, ...B].map((x) => x.tris.buffer).filter((b2, i, all) => all.indexOf(b2) === i));
   }
   function showClash(i) {
     const c = ST.clashRes[i];
@@ -109,7 +112,10 @@ export function mountClash(ctx) {
     if (f) { f.value = t('clash.issue.title', { a: nameOfKey(c.a), b: nameOfKey(c.b) }); f.focus(); }
   }
   ui.clashDetails?.addEventListener('toggle', () => { if (ui.clashDetails.open) renderClash(); });
-  window.bimcraftClash = { set: (a, b, tol) => { ST.clashA = a; ST.clashB = b; ST.clashTol = String(tol); ui.clashDetails.open = true; renderClash(); }, results: () => ST.clashRes, run: runClash };   // for tests
+  window.bimcraftClash = { set: (a, b, tol, joined) => { ST.clashA = a; ST.clashB = b; ST.clashTol = String(tol); if (joined !== undefined) ST.clashJoined = !!joined; ui.clashDetails.open = true; renderClash(); }, results: () => ST.clashRes, run: runClash };   // for tests
+
+  // 0.12 AC.22: what the assistant's clash_check needs, to run the same set-up and the same clashes() as the button (check-tools.js)
+  ST.clashApi = { sources: clashSources, input: () => { const mats = layerMatrices(ST.viewer.layers.values()); return { batches: ST.viewer.batches, matrixOf: (bt) => mats.get(bt), models: ctx.models }; } };
 
   return { renderClash, runClash };
 }

@@ -16,9 +16,10 @@ Find the places where two sets of elements run into each other, for example ever
 2. Open {{ui:Clash check}} in the left panel.
 3. In {{ui:Check}} and {{ui:Against}}, choose two sets: the elements you picked, a class (over every open model), a saved search set (see [Find elements by class, name or property](topic:find)), or everything.
 4. Set how much overlap to ignore, in metres. 0.01 ignores elements that only just meet.
-5. Click {{ui:Run}}. The check runs in the background; {{ui:Cancel}} stops it.
-6. Click a result to see it: the two elements are picked and shown, everything else see-through, and the view zooms to them.
-7. Click {{ui:Make an issue of it}} under a result to write it up in the {{ui:Issues}} tab. See [Issues and BCF files](topic:issues-bcf).
+5. Leave {{ui:Leave out parts joined at a port}} ticked to skip a fitting and the pipe or duct it connects: they meet at their common port by design. Untick it to check those pairs too.
+6. Click {{ui:Run}}. The check runs in the background; {{ui:Cancel}} stops it.
+7. Click a result to see it: the two elements are picked and shown, everything else see-through, and the view zooms to them.
+8. Click {{ui:Make an issue of it}} under a result to write it up in the {{ui:Issues}} tab. See [Issues and BCF files](topic:issues-bcf).
 
 ## What you should see
 

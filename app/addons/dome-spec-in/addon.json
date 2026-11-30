@@ -1,0 +1,25 @@
+{
+  "id": "dome-spec-in",
+  "name": "Dome spec: India",
+  "version": "0.12.2",
+  "apps": [
+    "bimcraft",
+    "cadcraft",
+    "modelcraft",
+    "supercadstudio"
+  ],
+  "api": "1.0",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": [],
+  "needs": [
+    {
+      "id": "dome",
+      "range": "*"
+    }
+  ],
+  "description": "The India spec for the Dome generator: minimum shell thickness, cover, steel ratio and load factors read in the Bureau of Indian Standards' own documents (IS 2210 for shells, IS 456, IS 875), as published free to read by Public.Resource.Org. Old editions in part; every value names its document, clause and how it was read. Not a substitute for the standards or an engineer.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "default": "off"
+}

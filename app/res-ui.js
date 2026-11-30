@@ -47,8 +47,9 @@ import { viewNotes, openingFacts, interiorView, ROOM_SIDES } from './comforts-vi
 import { placedItems } from './model-move.js';
 const interiorCtx = new Map();   // per setInput: a level's triangles, rooms and items for its interior elevations   // 0.6 round 2 (bim-comforts_PART_2): dimensions, level marks, tags
 import { wallGeom } from './model-arcs.js';
-import { STAIR_KINDS, STAIR_DEFAULTS, STAIR_LIMITS, stairLayout, readStairs, placeStair, changeStair, removeStairs, stairHeight, SPIRAL_DEFAULTS } from './res-stair.js';
+import { stairErrorKey, STAIR_KINDS, STAIR_DEFAULTS, STAIR_LIMITS, stairLayout, readStairs, placeStair, changeStair, removeStairs, stairHeight, SPIRAL_DEFAULTS } from './res-stair.js';
 import { rules, onRules } from './rules-hook.js';   // 0.8 REG.1: the building regulations an add-on says are in force (none without one)
+import { HALF_DEFAULTS, readCaps, changeHalfWall } from './half-walls.js';   // 0.12.1 DOME.21
 import { RAIL_DEFAULTS, railingParts, readRailings, placeRailing, changeRailing, removeRailings } from './res-railing.js';
 import { placeFenceParts } from './fence-bim.js';   // 0.10 SU.1814b (written by bim-part-link-10); 0.11 su-finish-11: the Fence kind places one element per part (placeFenceParts) with a Library fence type
 import { libraryTypes, loadLibraryType, typeFromFile, typeFromItem as fenceTypeFromItem } from './fence/index.js';   // 0.11 SU.1814b: the Library picker's data (lib/fence)
@@ -106,7 +107,7 @@ export const creditsSchedule = (items, t) => ({ ref: 'credits', title: t('res.sh
 
 export function mountRes(modelUi) {
   if (!modelUi?.extend) return null;
-  const R = { planes: [], plane: { pitch: Math.atan(4 / 12) / D2R, base: null, pts: null, at: null }, founds: [], found: { kind: 'slab', hover: null }, stairs: [], stair: { ...STAIR_DEFAULTS, start: null, at: null, rule: 'us-ibc-2021', treadType: 'folded' }, rails: [], rail: { kind: 'guard', height: RAIL_DEFAULTS.height, pts: null, at: null, style: 'panel', item: null, types: null }, frames: [], frame: { ...FRAME_DEFAULTS, show: true, see: false, hover: null }, terrain: null, pads: [], hards: [], tr: { spots: [], z: 0, unit: 'ft', tinReady: false, fin: null, finKey: null, contours: null, pad: { ...PAD_DEFAULTS }, hard: { kind: 'walk', pts: null, at: null } }, devs: [], el: { kind: 'socket.double', circuit: '', height: null, at: null, link: null }, secs: [], sec: { a: null, at: null }, elv: { a: null, at: null }, sheets: null, counters: [], counter: { overhang: COUNTER_DEFAULTS.overhang, thickness: COUNTER_DEFAULTS.thickness, hover: null }, cabinets: [] };
+  const R = { planes: [], plane: { pitch: Math.atan(4 / 12) / D2R, base: null, pts: null, at: null }, founds: [], found: { kind: 'slab', hover: null }, stairs: [], stair: { ...STAIR_DEFAULTS, start: null, at: null, rule: 'us-ibc-2021', treadType: 'folded' }, rails: [], caps: [], rail: { kind: 'guard', height: RAIL_DEFAULTS.height, thickness: HALF_DEFAULTS.thickness, cap: HALF_DEFAULTS.cap, bounds: HALF_DEFAULTS.bounds, pts: null, at: null, style: 'panel', item: null, types: null }, frames: [], frame: { ...FRAME_DEFAULTS, show: true, see: false, hover: null }, terrain: null, pads: [], hards: [], tr: { spots: [], z: 0, unit: 'ft', tinReady: false, fin: null, finKey: null, contours: null, pad: { ...PAD_DEFAULTS }, hard: { kind: 'walk', pts: null, at: null } }, devs: [], el: { kind: 'socket.double', circuit: '', height: null, at: null, link: null }, secs: [], sec: { a: null, at: null }, elv: { a: null, at: null }, sheets: null, counters: [], counter: { overhang: COUNTER_DEFAULTS.overhang, thickness: COUNTER_DEFAULTS.thickness, hover: null }, cabinets: [] };
   let A = null;   // the plan's API (model-ui.js extend)
   let tjiBar = null;   // GH.3-E: refreshes the Framing tool's TJI table row
   const t = (k, v) => A.t(k, v);
@@ -231,7 +232,7 @@ export function mountRes(modelUi) {
     /** 0.8 REG.1 (model-ui.js scheduleData): the stairs the regulations add-on's schedule checks. */
     ruleStairs: () => R.stairs,
     scheduleKeys(kind, i) {
-      if (kind === 'devices' || kind === 'circuits') return elScheduleKeys(kind, i);
+      if (kind === 'devices' || kind === 'circuits' || kind === 'panels') return elScheduleKeys(kind, i);
       if (kind !== 'lumber') return [];
       const w = writer(); if (!w) return [];
       const row = lumberList(w, { metric: isMetric(A.units()) }).rows[i]; if (!row) return [];
@@ -261,6 +262,7 @@ export function mountRes(modelUi) {
       R.stairs = w ? readStairs(w) : [];
       for (const st of R.stairs) { const lay = stairLayout({ ...st, height: stairHeight(w, st).height }); st.layout = lay.error ? null : lay; }
       R.rails = w ? readRailings(w) : [];
+      R.caps = w ? readCaps(w) : [];
       R.frames = w ? readFraming(w) : [];
       if (w) {
         const walls = A.S.data?.walls || [], ops = readOpenings(w, null, walls);
@@ -292,6 +294,7 @@ export function mountRes(modelUi) {
       for (const f of R.founds) for (const p of f.parts) set.add(k + p);
       for (const st of R.stairs) for (const p of st.parts) set.add(k + p);
       for (const r of R.rails) set.add(k + r.id);
+      for (const c of R.caps) set.add(k + c.id);
       for (const fr of R.frames) for (const p of fr.parts) set.add(k + p);
       if (R.terrain) set.add(k + R.terrain.id);
       for (const h of R.hards) set.add(k + h.id);
@@ -338,10 +341,11 @@ export function mountRes(modelUi) {
           A.commit(placeSteelStair({ level: levelGuid(), start: spec.start, angle: spec.angle, width: spec.width, height: spec.height, rule: st.rule, treadType: st.treadType, rails: spec.railings }), { label: t('steel.name'), verb: t('model.verb.placed') });
           return;
         }
+        if (spec.top === 'rise' && !(spec.rise >= 100)) { A.host.status(t(spec.rise > 0 ? 'res.err.stairrise.small' : 'res.err.stairrise'), true); return; }   // 0.12.1 DOME.13
         const L2 = stairLayout(spec);
-        if (L2.error) { A.host.status(t(L2.error), true); return; }
+        if (L2.error) { A.host.status(t(stairErrorKey(L2.error, spec.top)), true); return; }
         st.start = null; st.spec = null;
-        A.commit(placeStair({ level: levelGuid(), start: spec.start, angle: spec.angle, kind: spec.kind, turn: spec.turn, width: spec.width, railings: spec.railings, ...packStair(spec.kind) }), { label: t('res.stair'), verb: t('model.verb.placed') });
+        A.commit(placeStair({ level: levelGuid(), start: spec.start, angle: spec.angle, kind: spec.kind, turn: spec.turn, width: spec.width, railings: spec.railings, top: spec.top, rise: spec.rise, ...packStair(spec.kind) }), { label: t('res.stair'), verb: t('model.verb.placed') });
       }
       if (A.S.tool === 'electrical') { elClick(p); return; }
       if (A.S.tool === 'ellink') {
@@ -434,6 +438,8 @@ export function mountRes(modelUi) {
       if (st) return { kind: 'stair', guid: st.guid, label: t('res.stair') };
       const rl = R.rails.find((x) => k + x.id === key);
       if (rl) return { kind: 'railing', guid: rl.guid, label: t(rl.kind === 'handrail' ? 'res.rail.handrail' : 'res.rail.guard') };
+      const cp = R.caps.find((x) => k + x.id === key);
+      if (cp) return { kind: 'halfcap', guid: cp.guid, label: t('model.hw.cap') };
       const dv = R.devs.find((x) => k + x.id === key);
       if (dv) return { kind: 'device', guid: dv.guid, label: dv.tag + ' · ' + t('res.el.kind.' + dv.kind) };   // i18n-ignore: tag and name
       const slx = R.secs.find((x) => k + x.id === key);
@@ -457,11 +463,30 @@ export function mountRes(modelUi) {
       if (items.every((x) => x.kind === 'countertop')) return counterProps(items, kit);
       if (items.every((x) => x.kind === 'stair')) return stairProps(items, kit);
       if (items.every((x) => x.kind === 'railing')) return railProps(items, kit);
+      if (items.length === 1 && items[0].kind === 'halfcap') {
+        const c = R.caps.find((x) => x.guid === items[0].guid), wall = c && (A.S.data?.walls || []).find((x) => x.guid === c.wall);
+        if (!wall) return null;
+        kit.field(t('model.hw'), kit.button(t('model.hw.pickwall'), 'data-mp-hwpick', () => A.host.select([A.kb() + wall.id])));
+        return { title: t('model.hw.cap') };
+      }
       if (items.length === 1 && items[0].kind === 'framing') return frameProps(items, kit);
       if (items.length === 1 && ['terrain', 'pad', 'paving'].includes(items[0].kind)) return terrainProps(items, kit);
       if (items.length === 1 && items[0].kind === 'section') return sectionProps(items, kit);
       if (items.every((x) => x.kind === 'device')) return elProps(items, kit);
       return null;
+    },
+    /** 0.12.1 DOME.21: a half wall's own rows under the wall's (height and thickness are the wall's boxes above). */
+    wallProps(wall, kit) {
+      if (!wall.half) return;
+      const { field, lenInput, el: mk } = kit, one = { label: t('model.hw'), verb: t('model.verb.changed'), select: [A.kb() + wall.id] };
+      const set = (ch) => A.commit(changeHalfWall(wall.guid, ch), one);
+      const box = (on, attr, label, key) => { const i = mk('input', { type: 'checkbox', checked: on, [attr]: '' }); i.addEventListener('change', () => set({ [key]: i.checked })); return mk('label', {}, i, ' ' + label); };
+      field(t('model.hw'), box(wall.half.bounds, 'data-mp-hwbounds', t('model.hw.bounds'), 'bounds'));
+      field(t('model.hw.cap'), box(wall.half.cap, 'data-mp-hwcap', t('model.hw.capon'), 'cap'));
+      if (wall.half.cap) {
+        field(t('model.hw.capthick'), lenInput(wall.half.capThickness, 'data-mp-hwcapt', (mm) => set({ capThickness: mm }), { min: 5 }));
+        field(t('model.hw.capover'), lenInput(wall.half.capOverhang, 'data-mp-hwcapo', (mm) => set({ capOverhang: mm }), { allowZero: true }));
+      }
     },
     remove(items) {
       const of = (kind) => items.filter((x) => x.kind === kind).map((x) => x.guid);
@@ -484,7 +509,7 @@ export function mountRes(modelUi) {
   // the Schedules panel gets the cut list
   const schedSel = A.root.querySelector('[data-msched-kind]');
   if (schedSel && !schedSel.querySelector('option[value="lumber"]')) schedSel.append(el('option', { value: 'lumber' }, t('res.fr.sch.lumber')));
-  if (schedSel && !schedSel.querySelector('option[value="devices"]')) schedSel.append(el('option', { value: 'devices' }, t('res.el.sch.devicesched')), el('option', { value: 'circuits' }, t('res.el.sch.circuitsched')));
+  if (schedSel && !schedSel.querySelector('option[value="devices"]')) schedSel.append(el('option', { value: 'devices' }, t('res.el.sch.devicesched')), el('option', { value: 'circuits' }, t('res.el.sch.circuitsched')), el('option', { value: 'panels' }, t('res.el.sch.panelsched')));   // panels: 0.12 FX.480
   if (typeof window !== 'undefined') window.bimcraftRes = { state: R, api: A, makeTakeoff };   // for tests
   /**
    * The export set's entry (SuperCad Studio's Finalize and export, SC.7): the drawing set's own PDF writer and the model's own IFC writer, called with options and
@@ -499,7 +524,7 @@ export function mountRes(modelUi) {
     can: (kind) => (!exportSet.kinds.includes(kind) ? 'unknown' : A.ed() ? null : 'empty'),
     async run(kind, o = {}) {
       if (!A.ed()) return [];
-      if (kind === 'ifc') return [{ name: stem() + '.ifc', bytes: A.ed().save() }];
+      if (kind === 'ifc') return [{ name: stem() + '.ifc', bytes: await (window.bimcraftSchema?.out(A.ed().save()) ?? A.ed().save()) }];   // 0.11 IFC43.2: the IFC version pick
       if (kind !== 'pdf') return [];
       try { await window.bimcraftPicture?.prepareSheet?.(); } catch (e) { /* the sheets go on without pictures */ }
       const r = ext.setPdfBytes({ paper: paperOf(o.paper), titleBlock: o.titleBlock || null });

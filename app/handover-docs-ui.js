@@ -73,7 +73,7 @@ export function handoverSection(host, ctx) {
       const files = [{ name: 'handover-documents.csv', note: t('handover.pkg.f.csv') }, { name: base + ' COBie.xlsx', note: t('handover.pkg.f.cobie') }, { name: AS.asBuiltName(base), note: t('asbuilt.f.ifc') }, ...AB.entries.map((e) => ({ name: e.name, note: e.note })), ...loaded.map((d) => ({ name: d.location, note: d.title }))];
       const index = handoverIndex(list, { project: facts.project?.name || facts.building?.name || base, date: host.today(), t, files }) + '\n' + AB.lines.join('\n') + '\n';
       const csv = handoverCsv(list, [t('handover.kind'), t('handover.title'), t('handover.date'), t('handover.issuer'), t('handover.reference'), t('handover.where'), t('handover.csv.inpkg'), 'SHA-256']);
-      const out = Z.zip(handoverPackage({ docs: list, base, ifc: ed.save(), ifcName: AS.asBuiltName(base), cobie, index, csv, extra: AB.entries }));
+      const out = Z.zip(handoverPackage({ docs: list, base, ifc: await (window.bimcraftSchema?.out(ed.save()) ?? ed.save()), ifcName: AS.asBuiltName(base), cobie, index, csv, extra: AB.entries }));
       host.download(base + '-handover-package.zip', out, 'application/zip');
       const miss = missingKinds(list), notLoaded = list.filter((d) => d.file && !d.loaded).length;
       host.status(t('handover.built', { n: list.length }) + ' ' + t('asbuilt.built', { field: AB.summary.fieldVerified, total: AB.summary.total }) + (miss.length ? ' ' + t('handover.built.missing', { kinds: miss.map((k) => t('handover.kind.' + k)).join(', ') }) : '') + (notLoaded ? ' ' + t('handover.built.notloaded', { n: notLoaded }) : ''));

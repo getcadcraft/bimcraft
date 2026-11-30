@@ -60,7 +60,7 @@ export function mountAutoroute(ctx) {
       const missed = plan.failed.map((f) => { const x = terms[Number(f.id)]; return (x ? x.label : '?') + ': ' + t('mep.ar.why.' + f.error); });
       S.msg = t('mep.ar.done', { runs: plan.specs.length, terms: terms.length - plan.failed.length, of: terms.length }) + (missed.length ? ' ' + t('mep.ar.missed', { list: missed.join('; ') }) : '');
     } catch (e) {
-      S.msg = t(e.key || 'mep.ar.err.fail');
+      S.msg = t(e.key || 'mep.ar.err.fail', e.fill || {});   // #1989: a leg too short names its leg and fittings
       if (!e.key) ctx.status(String(e.message || e), true);
     } finally { S.busy = false; ctx.rerender(); }
   }

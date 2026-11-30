@@ -1,0 +1,7 @@
+- Work out the temperature rise of the air inside an enclosure at mid-height and at the top, from its outside sizes, how it stands, openings, horizontal partitions and a list of losses (with a part-load factor for devices that run below their rating).
+- Judge the result against a temperature limit you set, and use your own k, c, d and x factors in place of the handbook points when you hold the standard.
+- Build a safety function from subsystems in series, each with channels, parts, category, diagnostic coverage and common-cause score, and read the achieved performance level or SIL with the figures that decided it.
+- Turn a part's B10D and your duty cycle into a mean time to dangerous failure.
+- Rate a panel by its weakest part: feeder parts, branch circuits, current-limiting fuses and breakers, transformers, assumed ratings for unmarked parts, and a pass or fail against the fault current available.
+- Start the loss list from the devices of the open schematic (CadCraft).
+- Save the whole check as a file, and a report as Markdown or CSV that lists every standard figure used with its source.

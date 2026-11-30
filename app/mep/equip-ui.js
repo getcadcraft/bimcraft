@@ -20,7 +20,8 @@ import { ModelWriter } from '../model-write.js';
 import { fmtLen, parseLen } from '../model-units.js';
 import { el } from '../ui-util.js';
 import { ACR_MM } from './tables-acr.js';   // 0.8 SU.888 (sx-mep): refrigerant ports are ACR tube, named by OD
-import { modelFamilies } from './oem-families.js';   // 0.9.1 #1499: a manufacturer's family placed as equipment (mep/equip-more.js kind 'oem')
+import { modelFamilies, familyById } from './oem-families.js';   // 0.9.1 #1499: a manufacturer's family placed as equipment (mep/equip-more.js kind 'oem')
+import { describePlaced, describeFamily, compareSides } from '../swap-check.js';   // 0.12 SU.1813: Replace with a real product
 
 const D2R = Math.PI / 180;
 
@@ -169,7 +170,51 @@ export function mountEquipment(modelUi) {
         t(open ? 'mep.eq.port.open' : 'mep.eq.port.joined', { size, sys: systemLabel(q.kind, q.system), dir: t('mep.eq.dir.' + q.direction) })));
     }
     kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-sub' }, t(e.kind === 'oem' ? 'mep.oem.asplaced' : 'mep.eq.generic')));
+    const pi = e.kind !== 'oem' ? EQUIPMENT[e.kind].info?.(e.values) : null;   // FX.614: chillers and the heat pump say their typical input and the clearances to keep
+    if (pi) kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-sub', 'data-mp-eqplant': '' }, t('mep.eq.plantinfo', { input: pi.inputKw, sides: L(pi.clear.sides), ends: L(pi.clear.ends), top: L(pi.clear.top) })));
+    replaceRows(e, kit, meta);
     return { title: (e.tag ? e.tag + ' ' : '') + kindName(e.kind) };
+  }
+
+  // ---- 0.12 SU.1813: Replace with a manufacturer's family (a real product), compared first ----
+  /** What differs between this piece as placed and a family: swap-check.js compareSides | null. */
+  function compareWith(e, fam) {
+    try {
+      const w = W(), k = w.unitMm, eq = { ...(w.readPset(e.id, 'CadCraft_Equipment') || {}) };
+      for (const n of ['Width', 'Depth', 'Height']) if (Number(eq[n]) > 0) eq[n] = Number(eq[n]) * k;
+      const cls = String(A.ed().api.GetNameFromTypeCode(A.ed().api.GetLine(A.ed().mid, e.id, false).type) || '');
+      return compareSides(describePlaced({ cls, equipment: eq, ports: readPorts(w).filter((q) => q.owner === e.id) }), describeFamily(fam));
+    } catch (err) { console.error(err); return null; }
+  }
+  function replaceRows(e, kit, meta) {
+    const fams = modelFamilies().filter((f) => f.role === 'equipment' && !(e.kind === 'oem' && e.values?.family === f.id));
+    const sel = el('select', { className: 'bc-input', 'data-mp-eqreplace': '' }, el('option', { value: '' }, t(fams.length ? 'mep.replace.pick' : 'mep.replace.none')),
+      ...fams.map((f) => el('option', { value: f.id, selected: Q.replacePick === f.id && Q.replaceFor === e.guid }, f.name + (f.maker ? ' (' + f.maker + ')' : ''))));
+    sel.disabled = !fams.length;
+    const out = el('div', { 'data-mp-eqcompare': '' });
+    const go = kit.button(t('mep.replace.go'), 'data-mp-eqreplacego', () => {
+      const fam = familyById(sel.value);
+      if (!fam) return;
+      Q.replacePick = ''; Q.replaceFor = '';
+      A.commit(changeEquipment(e.guid, { kind: 'oem', values: { family: fam.id }, name: fam.name }), { ...meta, label: t('mep.replace.title') });
+      A.host.status(t('mep.replace.done', { from: (e.tag ? e.tag + ' ' : '') + kindName(e.kind), to: fam.name }));
+    });
+    go.disabled = true;
+    const show = () => {
+      Q.replacePick = sel.value; Q.replaceFor = e.guid;
+      const fam = familyById(sel.value);
+      go.disabled = !fam;
+      if (!fam) { out.replaceChildren(); return; }
+      const chk = compareWith(e, fam);
+      const fill = (d) => ({ ...d.fill, ...(d.fill.dim ? { dim: t('swapcheck.dim.' + d.fill.dim) } : {}), ...(d.fill.group ? { name: t('swapcheck.' + d.fill.group) + ' ' + d.fill.name } : {}) });
+      out.replaceChildren(!chk ? null : chk.ok ? el('p', { className: 'bc-muted', 'data-lib-swapcheck': 'same' }, t('swapcheck.same', { name: kindName(e.kind) }))
+        : el('div', { 'data-lib-swapcheck': chk.stop ? 'stop' : 'check' }, el('ul', { className: 'bc-lib-swapcheck-list' }, chk.diffs.map((d) => el('li', { className: d.level === 'stop' ? 'bc-input-err' : '', 'data-swapcheck': d.what }, t(d.key, fill(d))))),
+          chk.stop ? el('p', { className: 'bc-input-err', role: 'alert' }, t('swapcheck.stop')) : null));
+    };
+    sel.addEventListener('change', show);
+    kit.field(t('mep.replace.title'), sel, go);
+    kit.rows.push(el('dt', {}, ''), el('dd', {}, out));
+    if (sel.value) show();
   }
 
   // ---- the Connections check ----
@@ -212,7 +257,7 @@ export function mountEquipment(modelUi) {
     tools: ['equip'],
     hint: () => 'mep.hint.equip',
     typed: () => false,
-    classes: /^Ifc(UnitaryEquipment|Fan|Pump|Boiler|AirTerminalBox|AirTerminal|Tank|SpaceHeater|EnergyConversionDevice|FlowMovingDevice|FlowStorageDevice|FlowTerminal)$/,
+    classes: /^Ifc(UnitaryEquipment|Fan|Pump|Boiler|Chiller|AirTerminalBox|AirTerminal|Tank|SpaceHeater|EnergyConversionDevice|FlowMovingDevice|FlowStorageDevice|FlowTerminal)$/,
     move(p, e) { if (A.S.tool === 'equip') Q.hover = A.snapFrom(p, e, null).p; },
     click(p, e) { if (A.S.tool === 'equip') place(A.snapFrom(p, e, null).p); },
     key(e, low) { if (A.S.tool === 'equip' && low === 'r') { Q.rot = (Q.rot + 90) % 360; A.drawOverlay(); return true; } return false; },

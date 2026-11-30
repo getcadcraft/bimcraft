@@ -1,0 +1,502 @@
+{
+ "format": "cadcraft-dome-spec",
+ "version": 1,
+ "id": "dome-spec-uk",
+ "name": "United Kingdom (Eurocodes with the UK National Annexes)",
+ "region": "UK",
+ "researched": "2026-11-25",
+ "standards": [
+  {
+   "key": "na-en1992-1-1",
+   "title": "UK National Annex to Eurocode 2: Design of concrete structures - Part 1-1: General rules and rules for buildings (NA to BS EN 1992-1-1:2004)",
+   "edition": "the NA incorporating National Amendment No. 1, (c) BSI 2009, read as a Public.Resource.Org scan; the 2023 NA (2026) is a paid BSI document and was not read",
+   "publisher": "BSI",
+   "url": "https://archive.org/download/bs.na.en.1992.1.1.2004/bs.na.en.1992.1.1.2004.pdf"
+  },
+  {
+   "key": "na-en1990",
+   "title": "UK National Annex for Eurocode: Basis of structural design (NA to BS EN 1990:2002+A1:2005)",
+   "edition": "(c) BSI 2009, read as a Public.Resource.Org scan",
+   "publisher": "BSI",
+   "url": "https://archive.org/download/bs.na.en.1990.2005/bs.na.en.1990.2005.pdf"
+  },
+  {
+   "key": "na-en1991-1-3",
+   "title": "UK National Annex to Eurocode 1: Actions on structures - Part 1-3: General actions - Snow loads (NA to BS EN 1991-1-3:2003)",
+   "edition": "(c) BSI 2007, read as a Public.Resource.Org scan",
+   "publisher": "BSI",
+   "url": "https://archive.org/download/bs.na.en.1991.1.3.2003/bs.na.en.1991.1.3.2003.pdf"
+  },
+  {
+   "key": "en1992-1-1",
+   "title": "Eurocode 2: Design of concrete structures - Part 1-1: General rules and rules for buildings",
+   "edition": "BS EN 1992-1-1:2004 incl. corrigenda (free scanned copy; the text layer has OCR errors; the second-generation EN 1992-1-1:2023 replaces it and was not read as a standard)",
+   "publisher": "CEN / BSI",
+   "url": "https://www.phd.eng.br/wp-content/uploads/2015/12/en.1992.1.1.2004.pdf"
+  },
+  {
+   "key": "en1991-1-4",
+   "title": "Eurocode 1: Actions on structures - Part 1-4: General actions - Wind actions",
+   "edition": "BS EN 1991-1-4:2005+A1:2010 (free scanned copy); the UK National Annex to it could not be read",
+   "publisher": "CEN / BSI",
+   "url": "https://web.archive.org/web/2015id_/https://law.resource.org/pub/eur/ibr/en.1991.1.4.2005.pdf"
+  },
+  {
+   "key": "concretecentre-ec2-2024",
+   "title": "How to design concrete structures using Eurocode 2: BS 8500 for building and civil structures",
+   "edition": "The Concrete Centre, February 2024 (a free guide of a trade body, not a standard)",
+   "publisher": "The Concrete Centre",
+   "url": "https://www.concretecentre.com/getmedia/89d9767b-4a4b-468c-8f78-cd05c8294b21/MB_FD_HowToGuide_Feb24.aspx"
+  },
+  {
+   "key": "bs4449",
+   "title": "BS 4449:2005+A3:2016 Steel for the reinforcement of concrete - Weldable reinforcing steel - Bar, coil and decoiled product (as described on The Concrete Centre page 'Standards for reinforcement')",
+   "edition": "BS 4449:2005+A3:2016 (standard text not read)",
+   "publisher": "BSI (described by The Concrete Centre)",
+   "url": "https://concretecentre.com/Codes/European-standards-for-reinforcement.aspx"
+  },
+  {
+   "key": "bs-en-14487-1",
+   "title": "Sprayed concrete - Part 1: Definitions, specifications and conformity",
+   "edition": "BS EN 14487-1:2022 (scope read on BSI Knowledge; clauses 4 to 7 not read)",
+   "publisher": "BSI",
+   "url": "https://knowledge.bsigroup.com/products/sprayed-concrete-definitions-specifications-and-conformity-1"
+  }
+ ],
+ "standards_more": [],
+ "values": {
+  "shell.thickness.min": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "No minimum shell thickness was found. The UK National Annex to BS EN 1992-1-1 (2004 edition, read) has no decision on one, and Part 1-1:2004 sets none for shells (its only slab depth rule read: 9.3.2 (1), a slab with shear reinforcement at least 200 mm deep). The 2023 UK National Annex is a paid BSI document and was not read."
+  },
+  "shell.cover.min": {
+   "value": 15,
+   "unit": "mm",
+   "standard": "concretecentre-ec2-2024",
+   "clause": "Table 6, XC1 (internal elements), at least 50-year working life, nominal cover column \"15 + dcdev\"",
+   "read": "secondary",
+   "url": "https://www.concretecentre.com/getmedia/89d9767b-4a4b-468c-8f78-cd05c8294b21/MB_FD_HowToGuide_Feb24.aspx",
+   "quote": "Internal elements or permanently wet elements | XC1 | - | All | C20/25, 200 | 15 +dcdev",
+   "note": "Minimum cover for durability of carbon-steel bars in dry inside surfaces, as a trade body reproduces the BS 8500 recommendations; nominal cover is this plus the allowance dcdev, which the UK National Annex keeps at the recommended 10 mm (Table NA.1, 4.4.1.3 (1)P), so 25 mm nominal. The National Annex itself only says to use BS 8500-1:2006 Tables A.5 and A.11 for cover and concrete quality (4.4.1.2 (5), printed page 3); BS 8500-1 is a paid document and was not read. The guide notes a 2023 revision of BS 8500. XC1 fits only a dry, permanently protected inside face; a face under foam and membrane needs its own exposure class. Same guide: other exposure classes need more cover (for example a vertical surface in XC3/4 protected from direct rainfall: 30 + dcdev with C40/50)."
+  },
+  "footing.cover.min.earth": {
+   "value": 40,
+   "unit": "mm",
+   "standard": "na-en1992-1-1",
+   "clause": "4.4.1.3 (4), Table NA.1 (printed page 4)",
+   "read": "primary",
+   "url": "https://archive.org/download/bs.na.en.1992.1.1.2004/bs.na.en.1992.1.1.2004.pdf",
+   "quote": "4.4.1.3 (4) | Values of k1 and k2 | k1 = 40 mm, k2 = 75 mm | Use the recommended values",
+   "note": "Nominal cover, UK decision: the recommended values are kept. 40 mm is k1, concrete cast against prepared ground (including blinding); k2 = 75 mm applies when the ring beam is cast directly against soil. The scan (PDF page 10) shows the amendment tags around this row; the figures are read on the page image."
+  },
+  "shell.concrete.strength.min": {
+   "value": "C20/25",
+   "unit": "class",
+   "standard": "concretecentre-ec2-2024",
+   "clause": "Table 6, XC1 row, at least 50-year working life",
+   "read": "secondary",
+   "url": "https://www.concretecentre.com/getmedia/89d9767b-4a4b-468c-8f78-cd05c8294b21/MB_FD_HowToGuide_Feb24.aspx",
+   "quote": "XC1 | All | C20/25, 200",
+   "note": "Lowest strength class and cement content (200 kg per cubic meter) the guide gives for dry inside surfaces; it is the BS 8500 recommendation for XC1 as the guide reproduces it. No separate minimum for structural concrete was read. A sprayed shell is normally specified higher."
+  },
+  "shell.rebar.ratio.min": {
+   "value": 0.0013,
+   "unit": "ratio",
+   "standard": "na-en1992-1-1",
+   "clause": "9.2.1.1 (1), Table NA.1 (printed page 9); applied to slabs by EN 1992-1-1 9.3.1.1 (1)",
+   "read": "primary",
+   "url": "https://archive.org/download/bs.na.en.1992.1.1.2004/bs.na.en.1992.1.1.2004.pdf",
+   "quote": "9.2.1.1 (1) | As,min = 0,26 (fctm/fyk) bt d >= 0,0013 bt d | Use the recommended value",
+   "note": "Minimum tension steel in the main direction: the larger of 0,26 fctm/fyk times width times depth and 0,0013 bt d; the UK keeps the recommended value. EN 1992-1-1 9.3.1.1 (1) (re-read this session) sends slabs to this rule, with a note that As,min may be 1,2 times the area needed at the ultimate limit state where brittle failure risk is small. There is no shell rule: this is the slab value. The 0,0013 figure is on the scan as \"0,001 3\"."
+  },
+  "shell.rebar.spacing.max": {
+   "value": 400,
+   "unit": "mm",
+   "standard": "na-en1992-1-1",
+   "clause": "9.3.1.1 (3), Table NA.1 (printed page 10)",
+   "read": "primary",
+   "url": "https://archive.org/download/bs.na.en.1992.1.1.2004/bs.na.en.1992.1.1.2004.pdf",
+   "quote": "9.3.1.1 (3) | Value of smax,slabs | principal reinforcement 3h <= 400 mm | Use the recommended values except for post-tensioned slabs",
+   "note": "Largest spacing of the main bars in a slab: the lesser of 3h and 400 mm (h = total depth). A slab rule, used here as the nearest published one for a shell. In areas of concentrated load or maximum moment the recommended limit is the lesser of 2h and 250 mm (principal) and 3h and 400 mm (secondary)."
+  },
+  "shotcrete.strength.min": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "No minimum strength class for sprayed concrete was read. BS EN 14487-1:2022 clauses 4 to 7 are behind the paywall (only the scope is on BSI Knowledge), and the UK has no free national guide that was found."
+  },
+  "steel.yield": {
+   "value": 500,
+   "unit": "MPa",
+   "standard": "bs4449",
+   "clause": "BS 4449 grades B500A, B500B, B500C (as described by The Concrete Centre)",
+   "read": "secondary",
+   "url": "https://concretecentre.com/Codes/European-standards-for-reinforcement.aspx",
+   "quote": "This standard defines three grades of reinforcement conforming to the now withdrawn BS EN 10080: B500A, B500B and B500C. The characteristic yield strength is set at 500 MPa",
+   "note": "B500 is the UK product grade (BS 4449:2005+A3:2016), read on a trade association page (raw page read again this session); the standard text was not read. EN 1992-1-1 3.2.2 (3)P limits the rules to fyk 400 to 600 MPa and the UK National Annex keeps 600 MPa (Table NA.1, printed page 2)."
+  },
+  "shell.rebar.spacing.rule": {
+   "value": "Slabs, UK decision: recommended limits kept. Principal bars at most 3h and 400 mm, secondary bars 3,5h and 450 mm; where loads are concentrated or the moment peaks, principal bars 2h and 250 mm, secondary 3h and 400 mm. Post-tensioned slabs may follow specialist literature.",
+   "unit": "",
+   "standard": "na-en1992-1-1",
+   "clause": "9.3.1.1 (3), Table NA.1 (printed page 10)",
+   "read": "primary",
+   "url": "https://archive.org/download/bs.na.en.1992.1.1.2004/bs.na.en.1992.1.1.2004.pdf",
+   "quote": "For principal reinforcement: 3h <= 400 mm. For secondary reinforcement: 3,5h <= 450 mm. Except in areas with concentrated loads or maximum moment where: for principal reinforcement 2h <= 250 mm; for secondary reinforcement 3h <= 400 mm",
+   "note": "These are the recommended values printed in the Annex; the UK decision is \"use the recommended values except for post-tensioned slabs\". Slab rule, not a shell rule."
+  },
+  "shell.rebar.layers": {
+   "value": "No rule read that requires two layers in a shell. For walls, when the minimum vertical steel governs, half of it goes in each face (EN 1992-1-1 9.6.2 (2)); vertical bars at most 3 times the wall thickness or 400 mm apart (9.6.2 (3)).",
+   "unit": "",
+   "standard": "en1992-1-1",
+   "clause": "9.6.2 (2) and (3)",
+   "read": "primary",
+   "url": "https://www.phd.eng.br/wp-content/uploads/2015/12/en.1992.1.1.2004.pdf",
+   "quote": "(2) Where the minimum area of reinforcement, As,vmin, controls in design, half of this area should be located at each face.",
+   "note": "EN 1992-1-1:2004 text re-read this session in the same scan the Europe pack cites. 9.6.2 (1) is among the clauses the UK National Annex decides (As,vmin recommended 0,002 Ac); that row of the Annex was not read, so the 0,002 figure is not shipped as a UK value. A wall rule, not a shell rule."
+  },
+  "shell.stability": {
+   "value": "Shells are named among members governed by second order effects: equilibrium and resistance must be verified in the deformed state, with cracking, non-linear materials and creep; second order effects may be ignored if under 10 % of first order.",
+   "unit": "",
+   "standard": "en1992-1-1",
+   "clause": "5.8.2 (1)P, (2)P, (6)",
+   "read": "primary",
+   "url": "https://www.phd.eng.br/wp-content/uploads/2015/12/en.1992.1.1.2004.pdf",
+   "quote": "(1)P This clause deals with members and structures in which the structural behaviour is significantly influenced by second order effects (e.g. columns, walls, piles, arches and shells).",
+   "note": "EN 1992-1-1:2004, re-read this session. The simplified criteria that follow are for isolated members and braced buildings; no dome buckling formula, knock-down factor or safety factor was read in Part 1-1. The Europe pack holds the same Eurocode text, read in an earlier round."
+  },
+  "shell.analysis": {
+   "value": "Part 1-1 names shells among the element types a structure is divided into (5.3.1 (1)P) and gives no shell analysis method. Nothing on shell analysis was read in the UK National Annex.",
+   "unit": "",
+   "standard": "en1992-1-1",
+   "clause": "5.3.1 (1)P",
+   "read": "primary",
+   "url": "https://www.phd.eng.br/wp-content/uploads/2015/12/en.1992.1.1.2004.pdf",
+   "quote": "(1)P The elements of a structure are classified, by consideration of their nature and function, as beams, columns, slabs, walls, plates, arches, shells etc.",
+   "note": "EN 1992-2 Annex LL (shell internal forces), read for the Europe pack, was not re-read for this pack."
+  },
+  "shell.tension.rebar": {
+   "value": "Annex F (informative): for in-plane stresses, steel along two axes gives tensile strengths ftdx = rho_x fyd and ftdy = rho_y fyd. None is needed where both stresses are compressive and their product exceeds the shear stress squared.",
+   "unit": "",
+   "standard": "en1992-1-1",
+   "clause": "Annex F, F.1 (1) to (4), expression (F.1)",
+   "read": "primary",
+   "url": "https://www.phd.eng.br/wp-content/uploads/2015/12/en.1992.1.1.2004.pdf",
+   "quote": "The tensile strengths provided by reinforcement should be determined from: ftdx = rho_x fyd and ftdy = rho_y fyd (F.1)",
+   "note": "EN 1992-1-1:2004, re-read this session. The optimum-reinforcement expressions (F.2) to (F.7) are garbled in the scan and are not recorded. The UK decision on the status of this informative annex was not read."
+  },
+  "shotcrete.standard": {
+   "value": "BS EN 14487-1:2022 (definitions, specifications, conformity) covers sprayed concrete for repair, new structures and ground strengthening, wet and dry mix, on substrates that include insulating materials. BS EN 14487-2:2006 (execution) covers ground strengthening, repair and free-standing structures.",
+   "unit": "",
+   "standard": "bs-en-14487-1",
+   "clause": "BS EN 14487-1:2022 clause 1 (Scope); BS EN 14487-2:2006 clause 1 (Scope)",
+   "read": "primary",
+   "url": "https://knowledge.bsigroup.com/products/sprayed-concrete-definitions-specifications-and-conformity-1",
+   "quote": "This document is applicable to sprayed concrete to be used for repair and upgrading of structures, for new structures and for strengthening of ground.",
+   "note": "Scope text on the publisher's own page; the clauses with requirements were not read. Part 2 scope: https://knowledge.bsigroup.com/products/sprayed-concrete-execution (applicable to sprayed concrete for ground strengthening, repair and upgrading of existing structures and for free-standing structures)."
+  },
+  "shotcrete.testing": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read. The testing clauses of BS EN 14487-1 (clause 7) and BS EN 14487-2 are behind the paywall; BSI Knowledge shows the scope only."
+  },
+  "load.standard": {
+   "value": "Actions: BS EN 1990 with its UK National Annex (load factors, combinations). Snow: BS EN 1991-1-3 with its UK National Annex, which says to use the ground snow load map in its own Figure NA.1 and not the European map in Annex C. Wind: BS EN 1991-1-4 with its UK National Annex (not read).",
+   "unit": "",
+   "standard": "na-en1991-1-3",
+   "clause": "NA.3.1 (status of Annex C), NA.2.19 and NA.2.20",
+   "read": "primary",
+   "url": "https://archive.org/download/bs.na.en.1991.1.3.2003/bs.na.en.1991.1.3.2003.pdf",
+   "quote": "BS EN 1991-1-3:2003, Annex C should not be used to determine ground snow loads in the UK. The ground snow load map given in Figure NA.1 should be used.",
+   "note": "The UK National Annex to BS EN 1991-1-4 (wind) could not be opened (archive.org: item not available), so nothing about UK wind was read beyond the Eurocode text itself. Earthquake: see seismic.method."
+  },
+  "foam.fire": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read. Nothing from an authority was read for the UK this round (Approved Document B of the building regulations and the BS EN 13501-1 classes were not opened). The Europe pack holds the EN 13501-1 scope."
+  },
+  "footing.frost": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read. BS EN 1997-1 and its UK National Annex were not opened for this pack; the Europe pack holds the EN 1997-1 6.4 text."
+  },
+  "load.factor.dead.alone": {
+   "value": 1.35,
+   "unit": "factor",
+   "standard": "na-en1990",
+   "clause": "NA.2.2.3.2 and Table NA.A1.2(B), Eq. (6.10), gamma G,j,sup",
+   "read": "primary",
+   "url": "https://archive.org/download/bs.na.en.1990.2005/bs.na.en.1990.2005.pdf",
+   "quote": "NA.2.2.3.2 Values for the symbols gamma and xi of Table A1.2(B): gammaGj,sup = 1,35  gammaGj,inf = 1,00  gammaQ,1 = 1,50 where unfavourable (0 where favourable) gammaQ,i = 1,50 where unfavourable (0 where favourable) xi = 0,925",
+   "note": "Set B (structural strength), expression 6.10: unfavourable permanent actions times 1,35. NOTE 1 of the table: either 6.10, or 6.10a together with 6.10b, may be used. In 6.10b the permanent term is xi times 1,35 = 0,925 x 1,35 (about 1,25) and the leading variable action keeps 1,5. Printed pages 4 and 5 of the Annex, read on page images."
+  },
+  "load.factor.dead": {
+   "value": 1.35,
+   "unit": "factor",
+   "standard": "na-en1990",
+   "clause": "NA.2.2.3.2 and Table NA.A1.2(B), Eq. (6.10), gamma G,j,sup",
+   "read": "primary",
+   "url": "https://archive.org/download/bs.na.en.1990.2005/bs.na.en.1990.2005.pdf",
+   "quote": "Table NA.A1.2 (B) (Eq. 6.10): 1,35 Gkj,sup | 1,00 Gkj,inf | 1,5 Qk,1 | 1,5 psi0,i Qk,i",
+   "note": "With variable actions present, expression 6.10 keeps 1,35 on unfavourable permanent actions; 6.10b would use xi x 1,35 (about 1,25), a choice the designer may make. 1,35 is shown as the safe single figure."
+  },
+  "load.factor.dead.min": {
+   "value": 1,
+   "unit": "factor",
+   "standard": "na-en1990",
+   "clause": "Table NA.A1.2(B), gamma G,j,inf (NA.2.2.3.2)",
+   "read": "primary",
+   "url": "https://archive.org/download/bs.na.en.1990.2005/bs.na.en.1990.2005.pdf",
+   "quote": "gammaGj,inf = 1,00",
+   "note": "Permanent actions where they help (favourable). The separate set A (static equilibrium, Table NA.A1.2(A)) uses 1,10 and 0,90 and was not used for a dome."
+  },
+  "load.factor.snow": {
+   "value": 1.5,
+   "unit": "factor",
+   "standard": "na-en1990",
+   "clause": "Table NA.A1.2(B), gamma Q,1 (NA.2.2.3.2)",
+   "read": "primary",
+   "url": "https://archive.org/download/bs.na.en.1990.2005/bs.na.en.1990.2005.pdf",
+   "quote": "gammaQ,1 = 1,50 where unfavourable (0 where favourable)",
+   "note": "Leading variable action (snow leading). Zero where it helps."
+  },
+  "load.factor.snow.accompanying": {
+   "value": 0.75,
+   "unit": "factor",
+   "standard": "na-en1990",
+   "clause": "Table NA.A1.2(B), gamma Q,i = 1,50, with Table NA.A1.1, psi0 for snow on buildings at sites up to 1000 m above sea level = 0,50",
+   "read": "primary",
+   "url": "https://archive.org/download/bs.na.en.1990.2005/bs.na.en.1990.2005.pdf",
+   "quote": "Snow loads on buildings (see EN 1991-3) - for sites located at altitude H <= 1 000 m a.s.l. | psi0 0,50 | psi1 0,20 | psi2 0",
+   "note": "Our product of two printed numbers: gamma Q,i 1,50 x psi0 0,50 = 0,75. For sites above 1000 m psi0 is 0,70 (printed on the same row), which would give 1,05."
+  },
+  "load.factor.wind": {
+   "value": 1.5,
+   "unit": "factor",
+   "standard": "na-en1990",
+   "clause": "Table NA.A1.2(B), gamma Q,1 (NA.2.2.3.2); Table NA.A1.1 for psi",
+   "read": "primary",
+   "url": "https://archive.org/download/bs.na.en.1990.2005/bs.na.en.1990.2005.pdf",
+   "quote": "gammaQ,1 = 1,50 where unfavourable (0 where favourable)",
+   "note": "Wind leading. Table NA.A1.1 psi0 for wind on buildings is 0,5 (accompanying wind: 1,5 x 0,5 = 0,75, our product)."
+  },
+  "load.factor.seismic": {
+   "value": 1,
+   "unit": "factor",
+   "standard": "na-en1990",
+   "clause": "NA.2.2.5 and Table NA.A1.3 (accidental and seismic combinations)",
+   "read": "primary",
+   "url": "https://archive.org/download/bs.na.en.1990.2005/bs.na.en.1990.2005.pdf",
+   "quote": "Table NA.A1.3 provides the values for the symbols of Table A1.3 of EN 1990. All gamma factors are equal to 1,00.",
+   "note": "Table NA.A1.3 footnote: the seismic design situation should be used only when specified by the client (see also Eurocode 8)."
+  },
+  "load.combinations": {
+   "value": "UK, set B: expression 6.10 = 1,35 permanent (unfavourable) or 1,00 (favourable) + 1,5 leading variable + 1,5 psi0 for each other variable; or 6.10a (same, with 1,5 psi0 on the leading one too) together with 6.10b (0,925 x 1,35 permanent, 1,00 favourable, 1,5 leading variable, 1,5 psi0 others), whichever the designer chooses.",
+   "unit": "",
+   "standard": "na-en1990",
+   "clause": "Table NA.A1.2(B), NOTE 1 (printed page 5)",
+   "read": "primary",
+   "url": "https://archive.org/download/bs.na.en.1990.2005/bs.na.en.1990.2005.pdf",
+   "quote": "NOTE 1 Either expression 6.10, or expression 6.10a together with 6.10b may be made, as desired.",
+   "note": "Persistent and transient situations for strength. Accidental and seismic combinations: all gamma 1,00 (Table NA.A1.3). Serviceability combinations NA.2.2.6: characteristic for damage to finishes and partitions, frequent for comfort and ponding, quasi-permanent for appearance."
+  },
+  "strength.reduction": {
+   "value": "Partial factors for persistent and transient situations: concrete 1,5, reinforcing steel 1,15 (Table 2.1N; the UK keeps the recommended values). alpha_cc is 0,85 for compression in flexure and axial loading and 1,0 for other phenomena; 0,85 may be used for all phenomena.",
+   "unit": "",
+   "standard": "na-en1992-1-1",
+   "clause": "2.4.2.4 (1) and 3.1.6 (1)P, Table NA.1 (printed page 2); Table 2.1N of EN 1992-1-1",
+   "read": "primary",
+   "url": "https://archive.org/download/bs.na.en.1992.1.1.2004/bs.na.en.1992.1.1.2004.pdf",
+   "quote": "3.1.6 (1)P | Value of alpha_cc | 0,85 for compression in flexure and axial loading and 1,0 for other phenomena. However, alpha_cc may be taken conservatively as 0,85 for all phenomena.",
+   "note": "The Annex says \"use the recommended values\" for Table 2.1N and does not print them; the numbers 1,5 and 1,15 (accidental 1,2 and 1,0) are from Table 2.1N of the EN 1992-1-1 scan re-read this session (https://www.phd.eng.br/wp-content/uploads/2015/12/en.1992.1.1.2004.pdf)."
+  },
+  "concrete.modulus": {
+   "value": "Table 3.1: Ecm = 22 [fcm / 10]^0,3 in GPa with fcm in MPa and fcm = fck + 8 MPa (secant modulus, quartzite aggregate); tabulated C20/25 30 GPa, C30/37 33 GPa.",
+   "unit": "",
+   "standard": "en1992-1-1",
+   "clause": "3.1.3 (2), Table 3.1",
+   "read": "primary",
+   "url": "https://www.phd.eng.br/wp-content/uploads/2015/12/en.1992.1.1.2004.pdf",
+   "quote": "Ecm 27 29 30 31 33 34 35 36 37 38 39 41 42 44 | Ecm = 22[(fcm)/10]^0,3 (fcm in MPa) | fcm = fck+8 (MPa)",
+   "note": "EN 1992-1-1:2004 re-read this session (scan row text; OCR noise in the symbols). 3.1.3 is not one of the clauses the UK National Annex decides. A sprayed mix may differ; nothing was read on that."
+  },
+  "wind.dome": {
+   "value": "BS EN 1991-1-4 7.2.8 covers circular cylindrical roofs and domes. Figure 7.12: recommended cpe,10 at A (windward edge), B (crown) and C (leeward edge) against f/d and h/d; reference height ze = h + f. The UK National Annex to it was not read.",
+   "unit": "",
+   "standard": "en1991-1-4",
+   "clause": "7.2.8 (1), Figure 7.12",
+   "read": "primary",
+   "url": "https://web.archive.org/web/2015id_/https://law.resource.org/pub/eur/ibr/en.1991.1.4.2005.pdf",
+   "quote": "The values of Cpe,10 and Cpe,1 to be used for circular cylindrical roofs and domes may be given in the National Annex. The recommended values of Cpe,10 are given in Figures 7.11 and 7.12 for different zones. The reference height should be taken as Ze = h + f.",
+   "note": "Figure 7.12 is a graph (printed page 51, read on the page image); no table of values exists in the text. See also the new rule wind.dome.pattern."
+  },
+  "snow.dome": {
+   "value": "BS EN 1991-1-3 has no dome clause (as far as read). Nearest, 5.3.5 cylindrical roofs: mu3 = 0 where beta > 60 degrees, else mu3 = 0,2 + 10 h/b; the UK keeps the upper value 2,0 (NA.2.19) and replaces the drifted arrangement by its own Table NA.2 (NA.2.20); see the new rule snow.uneven.curved.",
+   "unit": "",
+   "standard": "na-en1991-1-3",
+   "clause": "NA.2.19, NA.2.20; BS EN 1991-1-3 5.3.5 (1) to (3), expressions (5.4), (5.5)",
+   "read": "primary",
+   "url": "https://archive.org/download/bs.na.en.1991.1.3.2003/bs.na.en.1991.1.3.2003.pdf",
+   "quote": "NA.2.19 Snow load shape coefficient for cylindrical roofs [BS EN 1991-1-3:2003, 5.3.5 (1)] The roof shape coefficient mu3 should take an upper value of 2,0 as recommended in BS EN 1991-1-3.",
+   "note": "The word \"dome\" does not occur in the snow Eurocode or its UK Annex as read; using the cylindrical roof rule on a dome section is an engineering assumption, not something the page says. Expressions (5.4) and (5.5) read in the EN 1991-1-3 scan (https://web.archive.org/web/2020id_/https://law.resource.org/pub/eur/ibr/en.1991.1.3.2003.pdf)."
+  },
+  "seismic.method": {
+   "value": "Earthquake: the seismic design situation (all factors 1,00) is to be used only when the client specifies it; the method (EN 1998-1 and its UK National Annex) was not read for this pack.",
+   "unit": "",
+   "standard": "na-en1990",
+   "clause": "Table NA.A1.3, footnote a (printed page 6)",
+   "read": "primary",
+   "url": "https://archive.org/download/bs.na.en.1990.2005/bs.na.en.1990.2005.pdf",
+   "quote": "The seismic design situation should be used only when specified by the client. See also Eurocode 8.",
+   "note": "Only the combination rule was read. The Europe pack holds EN 1998-1 4.3.3.2 (lateral force method)."
+  },
+  "shell.buckling.guidance": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read for the UK. No Eurocode formula exists (see shell.stability). The published guidance the Europe pack cites (a 2004 German thesis and a 2011 paper) was not re-read."
+  },
+  "shell.edge.members": {
+   "value": "No ring beam or shell edge rule read in Part 1-1. Nearest: along a free slab edge, longitudinal and transverse bars as in Figure 9.8 (the normal slab steel may act as edge steel) (9.3.1.4); tying systems for buildings (9.10.1).",
+   "unit": "",
+   "standard": "en1992-1-1",
+   "clause": "9.3.1.4 (1), (2), Figure 9.8; 9.10.1 (1)P, (2)",
+   "read": "primary",
+   "url": "https://www.phd.eng.br/wp-content/uploads/2015/12/en.1992.1.1.2004.pdf",
+   "quote": "(1) Along a free (unsupported) edge, a slab should normally contain longitudinal and transverse reinforcement, generally arranged as shown in Figure 9.8. (2) The normal reinforcement provided for a slab may act as edge reinforcement.",
+   "note": "EN 1992-1-1:2004, re-read this session. Slab and building rules, not rules for a dome ring beam."
+  },
+  "shell.openings": {
+   "value": "No shell opening rule read in Part 1-1. Nearest: a free slab edge needs edge reinforcement (9.3.1.4), which is the closest published rule for the edge of an opening.",
+   "unit": "",
+   "standard": "en1992-1-1",
+   "clause": "9.3.1.4 (1), (2)",
+   "read": "primary",
+   "url": "https://www.phd.eng.br/wp-content/uploads/2015/12/en.1992.1.1.2004.pdf",
+   "quote": "(1) Along a free (unsupported) edge, a slab should normally contain longitudinal and transverse reinforcement, generally arranged as shown in Figure 9.8.",
+   "note": "EN 1992-1-1:2004, re-read this session. Not an opening rule for shells; a person must still get an engineer to size steel round every opening."
+  },
+  "thermal.barrier.dome": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read. Nothing from an authority was found for foam outside a concrete dome in the UK (Approved Document B was not opened)."
+  }
+ },
+ "more": {
+  "load.factor.live": {
+   "value": 1.5,
+   "unit": "factor",
+   "standard": "na-en1990",
+   "clause": "Table NA.A1.2(B), gamma Q,1 and gamma Q,i (NA.2.2.3.2)",
+   "read": "primary",
+   "url": "https://archive.org/download/bs.na.en.1990.2005/bs.na.en.1990.2005.pdf",
+   "quote": "Table NA.A1.2 (B) (Eq. 6.10): 1,35 Gkj,sup | 1,00 Gkj,inf | 1,5 Qk,1 | 1,5 psi0,i Qk,i",
+   "note": "Variable actions, imposed load included, take 1,5 (the same row as snow and wind)."
+  },
+  "bars.lap.min": {
+   "value": "As Europe: minimum lap the largest of 0.3 x alpha6 x lb,rqd, 15 bar diameters and 200 mm; design lap alpha1 x alpha6 x lb,rqd. The UK National Annex does not change it as far as read; the Concrete Centre guide repeats the same expression",
+   "unit": "",
+   "standard": "en1992-1-1",
+   "clause": "8.7.3(1), Expressions 8.10 and 8.11, Table 8.3",
+   "read": "primary",
+   "url": "https://www.phd.eng.br/wp-content/uploads/2015/12/en.1992.1.1.2004.pdf",
+   "quote": "l0,min >= max{0,3 a6 lb,rqd; 15 phi; 200 mm}",
+   "note": "The floor on a lap is 15 bar diameters or 200 mm (or 0.3 alpha6 lb,rqd, whichever is largest). alpha6 = (rho1/25)^0.5, between 1.0 and 1.5; table values: 1.0 for under 25 percent of bars lapped, 1.15 at 33, 1.4 at 50, 1.5 above 50. The lap itself depends on lb,rqd (steel stress, bond), so no single multiple applies. Region: EU, and UK via Concrete Centre section 11.6.2 which repeats the same expression and alpha6 table (secondary)."
+  },
+  "bars.bend.min": {
+   "value": "Minimum mandrel diameter for bends, hooks and loops: 4 x bar diameter for bars up to 16 mm, 7 x bar diameter above 16 mm (UK NA Table NA.6a; scheduling, dimensioning and bending to BS 8666)",
+   "unit": "",
+   "standard": "na-en1992-1-1",
+   "clause": "8.3 (2), Table NA.1 and Table NA.6a (printed page 19)",
+   "read": "primary",
+   "url": "https://archive.org/download/bs.na.en.1992.1.1.2004/bs.na.en.1992.1.1.2004.pdf",
+   "quote": "Table NA.6a: bar diameter <= 16 mm: 4 phi; > 16 mm: 7 phi. NOTE Scheduling, dimensioning, bending and cutting of reinforcement should generally be in accordance with BS 8666.",
+   "note": "Read primary this round on the page image of the UK National Annex (Public.Resource.Org scan on archive.org, printed page 19); Table NA.1 row 8.3 (2) says to use Tables NA.6a and NA.6b. Earlier read secondary in a Concrete Centre guide; the figures are the same."
+  },
+  "bars.hook": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "No numeric hook extension read in EN 1992-1-1 (shapes only, Figure 8.1) or the UK guide."
+  },
+  "load.factor.temperature": {
+   "value": 1.5,
+   "unit": "factor",
+   "standard": "na-en1990",
+   "clause": "Table NA.A1.2(B) (gamma Q,i = 1,50); Table NA.A1.1 (temperature psi0 0,6)",
+   "read": "primary",
+   "url": "https://archive.org/download/bs.na.en.1990.2005/bs.na.en.1990.2005.pdf",
+   "quote": "gammaQ,i = 1,50 where unfavourable (0 where favourable); Temperature (non-fire) in buildings (see EN 1991-1-5) 0,6 0,5 0",
+   "note": "Temperature is a variable action: the factor is gamma Q = 1,50 (the combination value psi0 = 0,6 is applied when it accompanies another variable action). The generator takes 1,50 as the figure on the temperature effect. Re-read first-hand in the fifth round."
+  },
+  "load.factor.shrinkage": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read: shrinkage as an action is in EN 1992-1-1 2.3.1.3 and 2.4.2.1(1) (gamma SH, recommended values) and was not turned into a figure for this rule."
+  }
+ },
+ "patterns": {
+  "wind.dome.pattern": {
+   "value": "Dome on a circular base, as BS EN 1991-1-4 draws it: the external pressure coefficient cpe,10 is read at three places on the wind line, A at the windward edge, B at the crown and C at the leeward edge, from curves against the rise ratio f/d for base heights h/d of 0 to 1 (A) and 0 to 0,5 (B, C). It is constant along arcs cut by planes square to the wind and is found between A, B and C by straight-line interpolation along arcs parallel to the wind. The wind pressure is taken at height h + f. The UK National Annex was not read.",
+   "source": "Eurocode 1: Actions on structures - Part 1-4: General actions - Wind actions (BS EN 1991-1-4:2005+A1:2010 (free scanned copy); the UK National Annex to it could not be read)",
+   "clause": "7.2.8 (1), Figure 7.12 and its note",
+   "read": "primary",
+   "url": "https://web.archive.org/web/2015id_/https://law.resource.org/pub/eur/ibr/en.1991.1.4.2005.pdf",
+   "quote": "Cpe,10 is constant along arcs of circles, intersections of the sphere and of planes perpendicular to the wind; it can be determined as a first approximation by linear interpolation between the values in A, B and C along the arcs of circles parallel to the wind.",
+   "note": "Printed page 51, read on the page image. The curves are a graph with no table of numbers; values read off it by eye, not printed: at f/d = 0,5 A is +0,8 for every h/d, B about -1,2 (h/d = 0) and about -1,3 (h/d at least 0,5), C 0 (h/d = 0) and about -0,5 (h/d at least 0,5). These by-eye figures are NOT shipped as numbers. The generator does not use this pattern: it shows the sentence only."
+  },
+  "snow.uneven.curved": {
+   "value": "Cylindrical (curved) roof, UK drifted arrangement, used in place of EN 1991-1-3 5.3.5 (3), considered only where the equivalent slope alpha is above 15 degrees: one side of the roof carries zero; the other carries mu1, mu2 and mu3, constant along the eaves. For alpha up to 15 degrees: all zero. For alpha above 15 and up to 30 degrees: mu1 = 0,4, mu2 = 0,8 + 0,4 (alpha - 15) / 15, mu3 = mu2 (60 - delta) / 30. For alpha above 30 and under 60 degrees: mu1 = 0,4, mu2 = 1,2 (60 - alpha) / 30, mu3 = mu2 (60 - delta) / 30. For alpha of 60 degrees or more: all zero. delta is the angle of the tangent at the eaves; alpha is the angle of the line from crown to eaves (to the point where the tangent is 60 degrees if delta is above 60).",
+   "source": "UK National Annex to Eurocode 1: Actions on structures - Part 1-3: General actions - Snow loads (NA to BS EN 1991-1-3:2003) ((c) BSI 2007, read as a Public.Resource.Org scan)",
+   "clause": "NA.2.20, Table NA.2 and Figure NA.3 (printed pages 5 and 6)",
+   "read": "primary",
+   "url": "https://archive.org/download/bs.na.en.1991.1.3.2003/bs.na.en.1991.1.3.2003.pdf",
+   "quote": "The value for the snow load shape coefficient for one side of the roof should be zero, while the values for the other side should be obtained from Figure NA.3 and Table NA.2. The values for the snow load shape coefficients are assumed to be constant in the direction parallel to the eaves.",
+   "note": "Table NA.2 and the angle definitions read on the page images. It is a rule for cylindrical roofs; applying it to a dome section is an engineering assumption. The generator does not use it. Basic EN 1991-1-3 5.3.5: undrifted case 0,8 over the roof; drifted case 0,5 mu3 on one side and mu3 on the other (Figure 5.6)."
+  }
+ },
+ "notes": "Round 3 (2026-11-25). What was read: the three UK National Annexes the Public.Resource.Org collection holds (BS EN 1990, 1991-1-3, 1992-1-1; page images, because the text layer is poor), a free guide of The Concrete Centre, BSI Knowledge scope pages, and the EN 1992-1-1 text that the Europe pack also cites. Weak spots. (1) Editions: the NA to EN 1992-1-1 is the 2009 edition with Amendment 1; a 2023 NA (March 2026) exists and is paid. The NA to EN 1991-1-4 (wind) could not be opened. (2) Cover and concrete class rest on a trade body's reproduction of BS 8500 (BS 8500-1 is paid): secondary. (3) UK decisions of \"use the recommended value\" carry the Eurocode value; where the Annex does not print it the value is from the EN scan and the note says so. (4) No shell rules exist in these documents: the rebar ratio, spacing and edge rules are slab and wall rules. (5) Sprayed concrete: scope only; BS EN 14487 requirement clauses were not read. (6) Foam, frost, buckling guidance: not read. (7) Software makers' pages that repeat the combination factors and 0,925 were seen and not used."
+}

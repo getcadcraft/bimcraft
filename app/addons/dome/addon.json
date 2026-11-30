@@ -1,10 +1,12 @@
 {
   "id": "dome",
   "name": "Dome generator",
-  "version": "0.11.1",
+  "version": "0.12.2",
   "apps": [
     "bimcraft",
-    "cadcraft"
+    "cadcraft",
+    "modelcraft",
+    "supercadstudio"
   ],
   "api": "1.4",
   "license": "Apache-2.0",
@@ -13,9 +15,10 @@
     "panel",
     "files",
     "storage",
-    "problems"
+    "problems",
+    "wizard"
   ],
-  "description": "A thin concrete shell dome from its diameter and height: spherical or elliptical shell, stem wall, ring beam, framed openings, foam and form, with quantities, a bar count, forces under weight, snow, wind and earthquake, bending, a buckling figure and an IFC file. Metric or feet and inches. Norm values come from spec side add-ons. A licensed engineer must design and check the dome.",
+  "description": "A thin concrete shell dome from its diameter and height: round, oval, long, joined or ring (whole or in part), floors, raised and sunk areas, ramps and guards, arched openings and entries, quantities, bars, a finite-element shell analysis with buckling, design checks, BimCraft objects and an IFC file. Metric or feet and inches. A licensed engineer must design and check the dome.",
   "author": "CadCraft",
   "lang": "./lang/",
   "help": "./help/help.js",

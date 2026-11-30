@@ -1,0 +1,9 @@
+- Describe the enclosure, the mounting plate, rails and wiring ducts, and put devices on the rails (by their distance along the rail), on the plate and on the door.
+- Place a number of devices on the first rail with room, or the first free spot of the plate or door, and add the devices of a schematic drawn with the Electrical add-on.
+- See the cabinet as bodies in a view you turn and tilt, from the front, or from the side.
+- Be told of devices that collide, overlap on a rail, pass the end of a rail, hang over the plate, are too deep, or break the duct gap you set, and read the weight and heat of the devices.
+- Keep a device catalog as a file with each device's outside size, 2-D front view, 3-D boxes and connection points; start from a generic starter set and add the devices of your own makers.
+- Edit terminal strips: numbers, labels, types, potentials, jumpers and the wires on each side, with checks for duplicate numbers, too many conductors, a wire too large for its terminal, jumpers between different potentials and a wire on more than two terminals.
+- Put a strip, with its end plate and stops, on a rail as one device; renumber and move terminals; read strips from a schematic or a from-to list.
+- Write the same documents in several languages from one project, see how complete each language is, and save one language or all of them as Markdown or a document as CSV.
+- Save the bodies as STL or OBJ, the parts list as CSV, the cabinet, the strips and the project as files, and draw the front view into a CadCraft drawing.

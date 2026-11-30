@@ -16,9 +16,12 @@ export function mountIdsWire(ctx) {
   // IfcProject (CadCraft_IDS: Name, Hash, Title, Version, Format; one undo step through modelChange, like the accepted problems above).
   // The text stays beside the model in this browser (ids-ui.js); Content only with Settings › "Keep the IDS inside the IFC" (lead 2026-10-26)
   const IDS_PSET = 'CadCraft_IDS', IDS_FORMAT = 'cadcraft-ids 1';
+  const ifcOf = () => (ST.editor && ST.mode === 'ifc' && typeof ST.editor.api?.file === 'function' ? ST.editor.api.file(ST.editor.mid) : null);
+  // 0.12 AC.22: what the assistant's ids_check reads (check-tools.js): the IDS the person loaded, and the open IFC; it makes its own session, so the dialog is left as it is
+  ST.idsApi = { get session() { return ST.idsUi?.session || null; }, ifc: ifcOf };
   if (ui.idsBox) ST.idsUi = mountIds({
     box: ui.idsBox, details: ui.idsDetails, openBtn: ui.idsOpen, t, el, status: (m) => status(m, false, true),
-    ifc: () => (ST.editor && ST.mode === 'ifc' && typeof ST.editor.api?.file === 'function' ? ST.editor.api.file(ST.editor.mid) : null),
+    ifc: ifcOf,
     canWrite: () => !!ST.editor && ST.mode === 'ifc',
     embed: () => settings.idsEmbed === true,   // Settings › BimCraft › Keep the IDS inside the IFC (off)
     readRecord: () => {

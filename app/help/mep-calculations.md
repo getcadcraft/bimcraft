@@ -16,13 +16,17 @@ These are drafting aids. Every default is labelled on screen, and none of them i
 
 1. Pick the **system** key (cold water is `cw`, hot water `hw`).
 2. Set the highest velocity and, if you want the pressure checked, the pressure at the source and the least pressure a fixture needs.
-3. Click {{ui:Check}}.
+3. Pick the **demand curve** (fixture units to flow):
+   - **Hunter 1940, curve 1 (flush valves)**: Roy B. Hunter's own published values, from the U.S. National Bureau of Standards report BMS65 (1940, Table 9), which is in the public domain. Where flush tanks predominate it gives a little more than his flush-tank curve: on the safe side.
+   - **The table of your code**: type or paste the demand table of the plumbing code in force, one line of fixture units and flow at a time (for example `10, 14.6`), in US gallons per minute or litres per second. Code books' own tables are not built in, because their publishers do not allow them to be copied.
+   - **Example curve**: a made-up curve for trying the tool. Do not size real pipes with it.
+4. Click {{ui:Check}}.
 
-Each pipe carries the demand of the fixture units below it. The demand comes from a curve of fixture units against flow, in the way Hunter described. **The built-in curve is an example, not a code table**; the Problems say so until you type your own. Friction is Hazen–Williams, fittings are loss coefficients, and a rise costs 9.8 kPa per metre. A fixture's units come from its kind, or from the number you set with the assistant tool `loads_set`.
+Each pipe carries the demand of the fixture units below it, read from the curve you picked; the result names the curve it used. Friction is Hazen–Williams, fittings are loss coefficients, and a rise costs 9.8 kPa per metre. A fixture's units come from its kind, or from the number you set with the assistant tool `loads_set`.
 
 ## Ducts
 
-Set the system, the friction rate (equal friction) or a velocity, and any coil, filter or silencer loss. Terminals take their airflow from `loads_set` on the diffuser. The table shows velocity and friction per piece, the **fan pressure** at the critical path, and the pressure each other terminal's damper has to take up. Fitting losses use rounded default coefficients, not a fitting database.
+Set the system, the friction rate (equal friction) or a velocity, and any coil, filter or silencer loss. Terminals take their airflow from `loads_set` on the diffuser or grille. On a supply system the air starts at the fan's or air handler's outlet; on a **return, exhaust or outside-air** system it runs the other way, so the check starts at the fan's or air handler's inlet and the grilles are the terminals. It finds that port by itself and says which one it used. Notes under the result say, in words, anything it had to guess or leave out, such as a grille with no airflow. The table shows velocity and friction per piece, the **fan pressure** at the critical path, and the pressure each other terminal's damper has to take up. Fitting losses use rounded default coefficients, not a fitting database.
 
 ## Cable trays and conduits
 

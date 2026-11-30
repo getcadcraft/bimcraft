@@ -18,6 +18,7 @@ import { titleBlockItems } from './title-block.js';   // 0.9 SU.1123: title bloc
  *     input = { plans: [{ title, scene }], elevations: [{ title, view }], sections: [{ title, view }],
  *               schedules: [{ title, head, rows, total }], framing: [{ title, pieces, length, height }],
  *               rcps: [{ ref, title, scene }] (0.6 DC.117: ceiling plans; composeSheet only),
+ *               framingPlans: [{ ref, title, scene }] (#1993: a level's beams, members and columns from above; S-1xx sheets after the plans),
  *               callouts: [{ ref (its id), title, scene }] (0.6 DC.117 (c): callouts; composeSheet only) }
  *     scene.drafting [{ lines, closed, rings, solid, segs }] (0.6 DC.117 (d), drafting.js draftingItem): drawn on every plan sheet
  *     (scene: model-ui.js plan scene; view: res-views.js projectView, + grids [{ tag, x }] from model-grids.js gridsInView
@@ -295,6 +296,16 @@ export function buildSet(input, { paper = 'tabloid', units = 'ftin', project = '
     s.scale = c.scale;
     sheets.push(s);
   });
+  // #1993: framing plans (input.framingPlans, rsu-sheets.js: a level's beams, members and columns seen from above), one level a sheet, S-1xx
+  let framePlans = 0;   // the wall framing sheets (S-1xx too) are numbered on after these
+  (input.framingPlans || []).forEach((p) => {
+    const bb = boundsOfScene(p.scene);
+    if (!bb) return;
+    const c = drawCell(p.title, bb, units, (P, k) => planItems(p.scene, P, k), null, BUILDING);
+    const s = sheet('S-1' + String(++framePlans).padStart(2, '0'), p.title, [c], opts);
+    s.scale = c.scale;
+    sheets.push(s);
+  });
   // elevations: two a sheet, all at one scale (the one the largest fits)
   const els = (input.elevations || []).filter((e) => e.view?.bounds);
   if (els.length) {
@@ -332,7 +343,7 @@ export function buildSet(input, { paper = 'tabloid', units = 'ftin', project = '
   const fr = (input.framing || []).filter((f) => f.pieces.length);
   for (let i = 0; i < fr.length; i += 3) {
     const cells = fr.slice(i, i + 3).map((f) => { const xs = f.pieces.filter((p) => p.box).flatMap((p) => [p.box.x0, p.box.x1]), zs = f.pieces.filter((p) => p.box).flatMap((p) => [p.box.z0, p.box.z1]); return drawCell(f.title, pad({ x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...zs), y1: Math.max(...zs) }, 300), units, (P) => framingItems(f, P)); });
-    sheets.push(sheet('S-1' + String(i / 3 + 1).padStart(2, '0'), tr('res.sh.framing'), cells, opts));
+    sheets.push(sheet('S-1' + String(i / 3 + 1 + framePlans).padStart(2, '0'), tr('res.sh.framing'), cells, opts));
   }
   // every sheet drawn once now (cells pick their scales as they draw)
   return sheets;

@@ -47,6 +47,8 @@ A device never gets a kind the Electrical tool does not have: an unknown kind is
 
 Pick a device to change its tag, circuit, load (watts) and mounting height. Pick several to put them all on one circuit at once. Press {{key:Delete}} to remove one; a deleted light is taken off its switches.
 
+A circuit can be more than a label: it can belong to a panel, with a breaker and a cable, and be checked for load and voltage drop. See [Circuits, the panel schedule and voltage drop](topic:electrical-circuits). If your walls are in a linked model, see [Use the rooms and walls of a linked model](topic:linked-models-for-services).
+
 In {{ui:Schedules}} choose **Electrical devices** for every device with its level, circuit, load, height and the lights each switch turns on, or **Circuits** for each circuit's devices, total load and current. Both are on the drawing set's schedule sheet too: see [Elevations, sections and sheets](topic:sheets).
 
 :::note

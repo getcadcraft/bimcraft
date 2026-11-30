@@ -9,7 +9,7 @@ import { dimensionFootprint } from './dimension-geometry.js';
  *   const pv = new PlanView(canvas, { move(pt, e), click(pt, e), dblclick(pt, e), leave(), contextmenu(pt, e) })
  *   pv.setScene({ walls, symbols, cut, below, rooms, dims })   (see below)   pv.setOverlay({ … })   pv.setSelection(keys)
  *   pv.markers = [{ p, kind: 'origin' | 'survey' | 'both', label }]   the project origin / survey point (0.6 DF.15; not printed)
- *   scene.grids = [{ tag, a, b, bubbles: 'both' | 'start' | 'end' | 'none', sel }]   grid lines with their bubbles (0.6 DF.16)
+ *   scene.grids = [{ tag, a, b, bubbles: 'both' | 'start' | 'end' | 'none', sel, key? }]   grid lines with their bubbles (0.6 DF.16); a key (FX.611) makes the line pickable and shows it picked when the selection holds it
  *   scene.cloud = { xy, n }   a point cloud's slice as dots (0.6 DF.22); snap kind 'cloud' = a diamond
  *   scene.through = [{ key, guid, from, poly, pieces }]  walls of other levels that run up through this level's cut (0.7 BIM-MLWALL): lighter, never picked
  *   scene.pictures = [{ img (ImageBitmap), m (picture.js matrix), opacity, w, h, corners, selected, locked }]  pictures as backgrounds, the first thing drawn (0.8 D8.8, picture-ui.js)
@@ -162,7 +162,7 @@ export class PlanView {
       const p = this._press;
       if (p) {
         const moved = Math.hypot(e.clientX - p.x, e.clientY - p.y);
-        if ((p.pan || (p.touch && this.dragPan)) && moved > 3) {
+        if ((p.pan || (p.touch && this.dragPan && !p.claimed)) && moved > 3) {   // 2026-11-29 (DOME.36): a touch press a grip took (claimed) drags the grip; it did not pan after 3 px and strand the drag
           p.panning = true; this._panned = true; this.userMoved = true;
           this.cx = p.cx - (e.clientX - p.x) / this.scale; this.cy = p.cy + (e.clientY - p.y) / this.scale;
           this.render();
@@ -215,7 +215,7 @@ export class PlanView {
       if (d.rings && d.rings.reduce((n, r) => n + (inPoly(x, y, r) ? 1 : 0), 0) % 2) return d.key;
     }
     for (const s of this.scene.symbols) {
-      if (s.roof) continue;   // a roof's outline covers everything under it: it picks last
+      if (s.roof || s.under || s.mark) continue;   // a roof's outline covers everything under it: it picks last; an elevation mark (FX.612) after the grid lines
       if (s.poly) { if (inPoly(x, y, s.poly) || near(x, y, s.poly, tol)) return s.key; continue; }
       const b = s.box;
       if (b && x >= Math.min(b[0], b[2]) - tol && x <= Math.max(b[0], b[2]) + tol && y >= Math.min(b[1], b[3]) - tol && y <= Math.max(b[1], b[3]) + tol) return s.key;
@@ -233,6 +233,11 @@ export class PlanView {
       if ((c.loops || []).some((l) => inLoop(x, y, l))) return c.key;
       for (let i = 0; i < c.segs.length; i += 4) if (segD(x, y, c.segs[i], c.segs[i + 1], c.segs[i + 2], c.segs[i + 3]) <= tol) return c.key;
     }
+    // FX.611: a grid line of ours (it carries a key) is picked by its line, before the room and floor it runs over
+    for (const gl of this.scene.grids || []) if (gl.key !== undefined && gl.key !== null && segD(x, y, gl.a[0], gl.a[1], gl.b[0], gl.b[1]) <= tol) return gl.key;
+    // m-1711: the default elevation marks stand on the building's centre lines, where grid lines run: a grid line under the cursor wins, the mark takes the rest of its box
+    for (const s of this.scene.symbols) if (s.mark && s.poly && (inPoly(x, y, s.poly) || near(x, y, s.poly, tol))) return s.key;
+    for (const s of this.scene.symbols) if (s.under && s.poly && (inPoly(x, y, s.poly) || near(x, y, s.poly, tol))) return s.key;   // 0.12.1 DOME.20: a raised or sunk area is picked before the room and the floor under it
     for (const r of this.scene.rooms || []) if (r.poly && inPoly(x, y, r.poly)) return r.key;
     for (const s of this.scene.symbols) if (s.roof && s.poly && inPoly(x, y, s.poly)) return s.key;
     return null;
@@ -408,7 +413,8 @@ export class PlanView {
     g.save(); g.lineWidth = 1; g.setLineDash([14, 4, 2, 4]);
     for (const x of list) {
       const [p, q] = this.gridEnds(x, S);
-      g.strokeStyle = x.sel ? (C['--action'] || '#2563eb') : (C['--ink-2'] || '#666'); g.globalAlpha = x.sel ? 1 : 0.85;
+      const on = x.sel || (x.key !== undefined && this.selection.has(x.key));   // FX.611: a picked line shows in the action colour
+      g.strokeStyle = on ? (C['--action'] || '#2563eb') : (C['--ink-2'] || '#666'); g.globalAlpha = on ? 1 : 0.85; g.lineWidth = on ? 2 : 1;
       g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke();
     }
     g.restore();
@@ -427,7 +433,7 @@ export class PlanView {
       const at = [];
       if (x.bubbles !== 'end') at.push({ x: p.x - u.x * R, y: p.y - u.y * R });
       if (x.bubbles !== 'start') at.push({ x: q.x + u.x * R, y: q.y + u.y * R });
-      const col = x.sel ? (C['--action'] || '#2563eb') : (C['--ink'] || '#111');
+      const col = (x.sel || (x.key !== undefined && this.selection.has(x.key))) ? (C['--action'] || '#2563eb') : (C['--ink'] || '#111');
       for (const c of at) {
         g.beginPath(); g.arc(c.x, c.y, R, 0, Math.PI * 2);
         g.fillStyle = C['--sheet'] || '#fff'; g.fill(); g.lineWidth = 1.25; g.strokeStyle = col; g.stroke();
@@ -535,7 +541,7 @@ export class PlanView {
     for (const gp of o.grips || []) {
       const s = S(gp.p); g.beginPath();
       if (gp.kind === 'mid') g.arc(s.x, s.y, 5, 0, Math.PI * 2); else g.rect(s.x - 5, s.y - 5, 10, 10);
-      g.fillStyle = this.colors()['--sheet'] || '#fff'; g.fill(); g.lineWidth = 2; g.strokeStyle = C.action; g.stroke();
+      g.fillStyle = gp.kind === 'sel' ? C.action : (this.colors()['--sheet'] || '#fff'); g.fill(); g.lineWidth = 2; g.strokeStyle = C.action; g.stroke();   // 'sel': a picked corner (floor grips) is filled
     }
     if (o.snap) {
       const s = S(o.snap.p); g.strokeStyle = C.action; g.lineWidth = 1.5; g.beginPath();

@@ -15,12 +15,40 @@
  *       `symbol` is one of pv-array, fuse, combiner, disconnect, inverter, breaker, panel, meter, utility; col/row are a left-to-right grid (col 0 = the array).
  */
 import { esc } from './util.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
+import { makeMsg } from './words.js';
+/* i18n-ignore-start: the English source of the keys below */
+export const MESSAGES = {
+  'pvoneline.code_label': 'example factors and an example copper wire table (ampacities typed here) — type the ones your code and conditions give; this is not a compliance statement',
+  'pvoneline.array_n': 'Array {n}',
+  'pvoneline.dc_combiner': 'DC combiner',
+  'pvoneline.strings_of': '{count} strings of {n}',
+  'pvoneline.dc_disconnect': 'DC disconnect',
+  'pvoneline.combined_output': 'combined output',
+  'pvoneline.one_string': 'one string',
+  'pvoneline.strings_fused': '{count} strings (fused where required)',
+  'pvoneline.inverter': 'Inverter',
+  'pvoneline.to_inverter_input': 'to inverter input',
+  'pvoneline.ac_disconnect': 'AC disconnect',
+  'pvoneline.ac_three_phase': '{voltage} V 3-phase',
+  'pvoneline.ac_one_phase': '{voltage} V 1-phase',
+  'pvoneline.main_panel': 'Main panel',
+  'pvoneline.pv_breaker': 'PV breaker',
+  'pvoneline.utility': 'Utility',
+  'pvoneline.service': 'service',
+  'pvoneline.pv_system': 'PV system',
+  'pvoneline.array_rating': '{strings} × {perString} modules, {kwp} kWp',
+  'pvoneline.inverter_rating': '{kw} kW AC',
+  'pvoneline.combiner_inputs': '{count} inputs',
+  'pvoneline.disconnect_rated': 'rated {amps} A',
+};
+/* i18n-ignore-end */
+const msg = makeMsg(MESSAGES);
 export const CODE_DEFAULTS = Object.freeze({
   iscFactor: 1.25, contFactor: 1.25, acFactor: 1.25, derate: 1, fuseFromStrings: 3,
   ocpd: Object.freeze([10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100, 110, 125, 150, 175, 200, 225, 250, 300, 400]),
   wire: Object.freeze([{ size: '14 AWG', amps: 25 }, { size: '12 AWG', amps: 30 }, { size: '10 AWG', amps: 40 }, { size: '8 AWG', amps: 55 }, { size: '6 AWG', amps: 75 }, { size: '4 AWG', amps: 95 },
     { size: '3 AWG', amps: 115 }, { size: '2 AWG', amps: 130 }, { size: '1 AWG', amps: 145 }, { size: '1/0 AWG', amps: 170 }, { size: '2/0 AWG', amps: 195 }, { size: '3/0 AWG', amps: 225 }, { size: '4/0 AWG', amps: 260 }]),
-  label: 'example factors and an example copper wire table (ampacities typed here) — type the ones your code and conditions give; this is not a compliance statement',
+  get label() { return msg('pvoneline.code_label'); },
 });
 const r1 = (x) => Math.round(x * 10) / 10;
 const r2 = (x) => Math.round(x * 100) / 100;
@@ -43,20 +71,20 @@ export function buildOneline(plan) {
   const dcDisc = [];
   (plan.arrays || []).forEach((a, ai) => {
     const S = a.strings || { n: 0, count: 0 }, ii = Math.min(nInv - 1, a.inverter ?? ai % nInv);
-    const arr = node('pv-array', a.name || ('Array ' + (ai + 1)), 0, row, { modules: a.modules, perString: S.n, strings: S.count, kwp: r2(a.modules * M.wp / 1000), voc: r2(S.n * M.voc), isc: M.isc });
+    const arr = node('pv-array', a.name || msg('pvoneline.array_n', { n: ai + 1 }), 0, row, { modules: a.modules, perString: S.n, strings: S.count, kwp: r2(a.modules * M.wp / 1000), voc: r2(S.n * M.voc), isc: M.isc });
     totals.kwp += a.modules * M.wp / 1000;
     const Iscs = M.isc, perCircuit = factor * Iscs;
     const combine = S.count >= C.fuseFromStrings;
     let last = arr;
     if (combine) {
-      const cb = node('combiner', 'DC combiner', 1, row, { inputs: S.count, fuse: nextOcpd(perCircuit, C.ocpd) });
-      edge(arr, cb, 'dc', Iscs, { required: perCircuit, label: S.count + ' strings of ' + S.n });
+      const cb = node('combiner', msg('pvoneline.dc_combiner'), 1, row, { inputs: S.count, fuse: nextOcpd(perCircuit, C.ocpd) });
+      edge(arr, cb, 'dc', Iscs, { required: perCircuit, label: msg('pvoneline.strings_of', { count: S.count, n: S.n }) });
       last = cb;
     }
     const out = S.count * Iscs, req = factor * out;
     totals.dcCurrentMax = Math.max(totals.dcCurrentMax, out);
-    const dd = node('disconnect', 'DC disconnect', 2, row, { rated: nextOcpd(req, C.ocpd) });
-    edge(last, dd, 'dc', out, { required: req, label: combine ? 'combined output' : (S.count === 1 ? 'one string' : S.count + ' strings (fused ' + 'where required)') });
+    const dd = node('disconnect', msg('pvoneline.dc_disconnect'), 2, row, { rated: nextOcpd(req, C.ocpd) });
+    edge(last, dd, 'dc', out, { required: req, label: combine ? msg('pvoneline.combined_output') : (S.count === 1 ? msg('pvoneline.one_string') : msg('pvoneline.strings_fused', { count: S.count })) });
     dcDisc.push({ node: dd, ii });
     row++;
   });
@@ -64,21 +92,21 @@ export function buildOneline(plan) {
   const perInvAc = inv.pacKw * 1000 / (ac.voltage * (ac.phases === 3 ? Math.sqrt(3) : 1));
   const invs = [];
   for (let i = 0; i < nInv; i++) {
-    const rowI = i, n = node('inverter', (inv.name || 'Inverter') + (nInv > 1 ? ' ' + (i + 1) : ''), 3, rowI, { pacKw: inv.pacKw, vdcMax: inv.vdcMax, mpptMin: inv.mpptMin, mpptMax: inv.mpptMax });
+    const rowI = i, n = node('inverter', (inv.name || msg('pvoneline.inverter')) + (nInv > 1 ? ' ' + (i + 1) : ''), 3, rowI, { pacKw: inv.pacKw, vdcMax: inv.vdcMax, mpptMin: inv.mpptMin, mpptMax: inv.mpptMax });
     invs.push(n);
-    for (const d of dcDisc.filter((x) => x.ii === i)) edge(d.node, n, 'dc', edges.find((e) => e.to === d.node.id)?.current ?? 0, { required: edges.find((e) => e.to === d.node.id)?.required, label: 'to inverter input' });
-    const adisc = node('disconnect', 'AC disconnect', 4, rowI, { rated: nextOcpd(C.acFactor * perInvAc, C.ocpd) });
-    edge(n, adisc, 'ac', perInvAc, { required: C.acFactor * perInvAc, label: ac.voltage + ' V ' + (ac.phases === 3 ? '3-phase' : '1-phase') });
+    for (const d of dcDisc.filter((x) => x.ii === i)) edge(d.node, n, 'dc', edges.find((e) => e.to === d.node.id)?.current ?? 0, { required: edges.find((e) => e.to === d.node.id)?.required, label: msg('pvoneline.to_inverter_input') });
+    const adisc = node('disconnect', msg('pvoneline.ac_disconnect'), 4, rowI, { rated: nextOcpd(C.acFactor * perInvAc, C.ocpd) });
+    edge(n, adisc, 'ac', perInvAc, { required: C.acFactor * perInvAc, label: msg(ac.phases === 3 ? 'pvoneline.ac_three_phase' : 'pvoneline.ac_one_phase', { voltage: ac.voltage }) });
     acRows.push(adisc);
   }
-  const panel = node('panel', plan.panel || 'Main panel', 5, 0, { voltage: ac.voltage, phases: ac.phases });
+  const panel = node('panel', plan.panel || msg('pvoneline.main_panel'), 5, 0, { voltage: ac.voltage, phases: ac.phases });
   const totalAc = perInvAc * nInv;
-  for (const a of acRows) edge(a, panel, 'ac', perInvAc, { required: C.acFactor * perInvAc, label: 'PV breaker' });
-  const util = node('utility', 'Utility', 6, 0, {});
-  edge(panel, util, 'ac', totalAc, { required: C.acFactor * totalAc, noOcpd: true, label: 'service' });
+  for (const a of acRows) edge(a, panel, 'ac', perInvAc, { required: C.acFactor * perInvAc, label: msg('pvoneline.pv_breaker') });
+  const util = node('utility', msg('pvoneline.utility'), 6, 0, {});
+  edge(panel, util, 'ac', totalAc, { required: C.acFactor * totalAc, noOcpd: true, label: msg('pvoneline.service') });
   totals.kwp = r2(totals.kwp); totals.acKw = r2(inv.pacKw * nInv); totals.acCurrent = r1(totalAc);
   if (edges.some((e) => e.over)) notes.push({ key: 'pv.oneline.over' });
-  return { name: plan.name || 'PV system', nodes, edges, notes, totals, code: { iscFactor: C.iscFactor, contFactor: C.contFactor, acFactor: C.acFactor, derate: C.derate, label: C.label } };
+  return { name: plan.name || msg('pvoneline.pv_system'), nodes, edges, notes, totals, code: { iscFactor: C.iscFactor, contFactor: C.contFactor, acFactor: C.acFactor, derate: C.derate, label: C.label } };
 }
 
 /** A plain SVG, left to right. Colours are inherited (currentColor) so it takes the page's theme. */
@@ -98,7 +126,7 @@ export function onelineSvg(d) {
     const p = pos(n);
     parts.push(`<rect x="${p.x}" y="${p.y}" width="${W}" height="${H}" rx="3"/>`);
     parts.push(`<text x="${p.x + W / 2}" y="${p.y + 20}" text-anchor="middle" fill="currentColor" stroke="none" font-weight="bold">${esc(n.label)}</text>`);
-    const sub = n.kind === 'pv-array' ? `${n.rating.strings} × ${n.rating.perString} modules, ${n.rating.kwp} kWp` : n.kind === 'inverter' ? `${n.rating.pacKw} kW AC` : n.kind === 'combiner' ? `${n.rating.inputs} inputs` : n.kind === 'disconnect' ? (n.rating.rated ? `rated ${n.rating.rated} A` : '') : n.kind === 'panel' ? `${n.rating.voltage} V` : '';
+    const sub = n.kind === 'pv-array' ? msg('pvoneline.array_rating', { strings: n.rating.strings, perString: n.rating.perString, kwp: n.rating.kwp }) : n.kind === 'inverter' ? msg('pvoneline.inverter_rating', { kw: n.rating.pacKw }) : n.kind === 'combiner' ? msg('pvoneline.combiner_inputs', { count: n.rating.inputs }) : n.kind === 'disconnect' ? (n.rating.rated ? msg('pvoneline.disconnect_rated', { amps: n.rating.rated }) : '') : n.kind === 'panel' ? `${n.rating.voltage} V` : '';
     if (sub) parts.push(`<text x="${p.x + W / 2}" y="${p.y + 40}" text-anchor="middle" fill="currentColor" stroke="none">${esc(sub)}</text>`);
   }
   parts.push('</svg>');

@@ -1,8 +1,12 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* i18n-ignore-file — every word a person reads comes from the add-on (api.t) or the app's language file. */
 /**
- * bimcraft-api.js — BimCraft's add-on API 1.1 and its own add-on loader (0.5 AO.7; docs/ADDONS-SPEC.md §5.7; 1.1: 0.7 LC.9,
- * session `mep-07`; 1.2: 0.8 REG.1, `rules`).
+ * bimcraft-api.js — BimCraft's add-on API (1.0 to 1.6) and its own add-on loader (0.5 AO.7; 1.1: 0.7 LC.9, session `mep-07`;
+ * 1.2: 0.8 REG.1, `rules`; 1.6: 0.12, suggestion #1997, bimcraft-api-more.js).
+ * WHERE TO READ: the reference for add-on authors is the help topic "Write an add-on for BimCraft" (help/addon-api.md, compiled into
+ * the app: Help › addon-api), this header and bimcraft-api-more.js's; the folder, addon.json, testing and signing are in the add-on
+ * guide and template at https://github.com/getcadcraft/addons (docs/GUIDE.md). Names such as ADDONS-SPEC § 5.7 in comments are
+ * CadCraft's internal design notes, which are not published.
  * Once BimCraft's manifest says "addons": "own", the shell's boot (app-addons.js) steps aside and bimcraft.js calls
  * startAddons({ … }) with the open model and the hooks listed below.
  *
@@ -37,7 +41,11 @@
  * what new things get (defaults-hook.js has the provider's shape: get(id, ctx) → value | undefined, source() → words). The app asks policy by policy and uses
  * its own built-in default for every one that is not set; switching the add-on off removes the provider. The first user is the bundled Default Policies add-on.
  * 0.11 (SU.1561, su-finish-11 plant): mep.runs() rows carry `instruments`, and mep.setRunInstruments(changes) writes them (one undo step); added to 1.5, so feature-test it.
- * Add-ons written for 1.0 to 1.4 keep working (the loader takes 1.0 to 1.5 manifests).
+ * 1.6 (0.12, #1997; bimcraft-api-more.js has the list): mep.equipmentKinds / placeEquipment / changeEquipment / removeEquipment / lineSetFor / placeLineSet,
+ * fixtures.kinds / families / list / place, elec.kinds / devices / placeDevices / changeDevice / removeDevices — public calls in place of importing the
+ * app's modules — and tools.add(def) / tools.granted(): assistant tools from an add-on, offered only while the person has granted that add-on (and that
+ * version) in Settings › Add-ons; the grant is kept in this browser, listed and revocable.
+ * Add-ons written for 1.0 to 1.5 keep working (the loader takes 1.0 to 1.6 manifests).
  *
  * The model is BimCraft's IFC model (ifc-model.js: properties(id) → { id, cls, name, guid, tag, sets: [{ name, rows: [{ name,
  * value, edit }] }] }); ids are the open model's express ids. Importers return { ifc: Uint8Array, name } (opened like an .ifc
@@ -61,15 +69,20 @@ import { readLevels } from '../model-levels.js';
 import { readWalls } from '../model-walls.js';
 import { putDrafting } from '../drafting.js';
 import { viewerToPlan } from '../model-plan.js';   // 0.11 SU.1816: model.triangles in a level's plan axes
+import { describeBuildings } from '../building-add.js';   // 0.12 FX.573: model.buildings
 import { readRuns, placeRun, setRunSizes, setRunInstruments, PIPE_SYSTEMS, DUCT_SYSTEMS } from '../mep-model.js';
 import { readPorts } from '../mep/ports.js';
 import { writePorts, readEquipment } from '../mep/equipment.js';
 import { readSpools } from '../mep/spools.js';
 import { val } from '../ifc-util.js';
 import { rules as currentRules, setRules, rulesChanged } from '../rules-hook.js';
+import { setDesignProvider, designChanged } from '../design-hook.js';
+import { setPlanGroups } from '../plan-group-hook.js';
 import { defaults as currentDefaults, setDefaults, defaultsChanged } from '../defaults-hook.js';
+import { provideMethod } from '../wizard-hook.js';   // 1.6 (0.12 DOME.13): api.wizard.provide
+import { moreApi, makeToolHub } from './bimcraft-api-more.js';   // 1.6 (0.12, #1997): equipment, fixtures, devices, line sets; add-on assistant tools behind a kept grant
 
-export const BIMCRAFT_API_VERSION = '1.5';
+export const BIMCRAFT_API_VERSION = '1.6';
 const SAFE_ID = /^[a-z0-9][a-z0-9-]{0,40}$/;
 const clone = (v) => (v === undefined || v === null ? v ?? null : JSON.parse(JSON.stringify(v)));
 
@@ -96,6 +109,11 @@ export function makeBimcraftApi(base, addon, ctx) {
     properties: async (eid) => { const m = ctx.model(); return m ? clone(await m.properties(Number(eid))) : null; },
     selection: () => [...ctx.selection()],
     select: (ids) => ctx.select([...ids].map(Number)),
+    /**
+     * 0.12 DOME.11 (an addition inside 1.6: an add-on checks `typeof api.model.setVisible`): hide or show elements by GlobalId through BimCraft's own visibility (the person's Hide:
+     * the Model list's ticks, the Show menu and "Show all" follow, one click on a tick undoes it). Nothing is written to the file. → how many of the guids are in the open model.
+     */
+    setVisible: (guids, visible) => { if (!Array.isArray(guids)) throw new Error('model.setVisible: (guids[], visible)'); return typeof ctx.setVisible === 'function' ? ctx.setVisible(guids.map(String), visible !== false) : 0; },
     onChange(fn) { listen.add(fn); const off = () => listen.delete(fn); track(off); return off; },
     /** 1.1: read the open model through a writer that cannot write (no journal: a write throws). → fn's value (a copy). */
     read(fn) {
@@ -258,6 +276,15 @@ export function makeBimcraftApi(base, addon, ctx) {
     if (cut && out.length) out[out.length - 1].cut = true;
     return out;
   };
+  /**
+   * 0.12 FX.573 (an addition inside 1.5: an add-on checks `typeof api.model.buildings`): the buildings of the open model, each with its levels and its outline.
+   * → [{ guid, name, storeys: [guid], origin: [x, y] (the building's placement, world mm), hull: [[x, y]…] | null }]; hull = the convex outline of what the model draws of that building, plan, world mm (null: nothing drawn yet).
+   * A building a person adds with New building > Add to this model is one more entry; the Dome generator uses it to refuse a dome that would stand inside another building.
+   */
+  model.buildings = () => {
+    const ed = needEditor(), res = typeof ctx.loadResult === 'function' ? ctx.loadResult() : null;
+    return clone(describeBuildings(writer(), res, [...ed.api.GetCoordinationMatrix(ed.mid)]).map((b) => ({ guid: b.guid, name: b.name, storeys: b.storeys, origin: b.origin, hull: b.hull })));
+  };
   const drafting = {
     /** Drafting lines and hatches put in plan views for an owner `tag`, replacing what the same tag put before: ONE undo step. → Promise<{ n, removed }>. */
     async put(tag, items, { label = 'drawing' } = {}) {
@@ -327,6 +354,36 @@ export function makeBimcraftApi(base, addon, ctx) {
     },
     changed() { rulesChanged(); },
   };
+  /**
+   * 0.12 DOME.13 (an addition inside 1.6: an add-on checks `typeof api.wizard`): api.wizard.provide({ id, name, summary, picture?, start(ctx) }) → off(): offers a BUILDING METHOD
+   * in the New building wizard, beside the conventional building (wizard-hook.js has the shape and what start(ctx) gets). Needs the manifest permission `wizard`. One method per id;
+   * providing the same id again replaces it; switching the add-on off removes it. With no method provided the wizard is exactly what it was.
+   */
+  const wizardApi = {
+    provide(method) {
+      if (!(addon.manifest?.permissions || []).includes('wizard')) throw new Error('wizard.provide: needs the wizard permission');
+      if (!method || typeof method !== 'object' || !SAFE_ID.test(String(method.id || '')) || !String(method.name || '').trim() || typeof method.start !== 'function') throw new Error('wizard.provide: ({ id, name, summary, picture?, start(ctx) })');
+      const picture = typeof method.picture === 'string' && /^(https:\/\/|data:image\/(png|jpeg|webp|svg\+xml);)/.test(method.picture) ? method.picture.slice(0, 200000) : '';
+      const m = { id: String(method.id), name: String(method.name).slice(0, 80), summary: String(method.summary || '').slice(0, 400), picture, addon: addonName, start: method.start, next: method.next === true };   // 0.12.1 DOME.17: next = the method goes on in steps: the dialog's button then says Next
+      const off = provideMethod(m);
+      track(off);
+      return off;
+    },
+  };
+  /**
+   * 0.12 DOME.22 (an addition inside 1.6: an add-on checks `typeof api.designChecks`): api.designChecks.provide(provider) → off(): the add-on's own findings in the
+   * Design checks tab (design-hook.js has the provider's shape); changed() after something it reports has changed; open() brings the tab up. Several add-ons may provide.
+   */
+  const designApi = {
+    provide(provider) {
+      if (!provider || typeof provider !== 'object') throw new Error('designChecks.provide: (provider)');
+      const off = setDesignProvider(provider);
+      track(off);
+      return off;
+    },
+    changed() { designChanged(); },
+    open() { ctx.showTab?.('design'); try { ctx.find?.('[data-rtab="design"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { /* no page */ } },
+  };
   /** 1.5 (0.10 DP.1): the person's defaults for new projects and new things (defaults-hook.js). */
   const defaultsApi = {
     provide(provider) {
@@ -339,7 +396,30 @@ export function makeBimcraftApi(base, addon, ctx) {
     changed() { defaultsChanged(); },
   };
   const ui = { ...shared.ui, panelTab: panelTabMaker(ctx, id, base, track, '.bc-rtabs[role="tablist"]', 'bc-rtab', 'bc-rpane-') };
-  const api = { ...shared, ui, model, edit, mep, drafting, commands, props, rules: rulesApi, defaults: defaultsApi, status: (text) => ctx.status(String(text)) };
+  // 1.6 (0.12, #1997; bimcraft-api-more.js): the same ops the person's tools commit, one undo step each, labelled with the add-on's name
+  const commit = async (run, lbl) => (ctx.write ? ctx.write(run, { label: lbl }) : (() => { const x = needEditor().modelChange(run, { label: lbl, verb: '' }); ctx.afterEdit(lbl); return x; })());
+  const more = moreApi({ needEditor, writer, commit, addonName, id, track, toolHub: ctx.toolHub || makeToolHub() });
+  Object.assign(mep, more.mep);
+  /**
+   * 0.12.1 DOME.19 (an addition inside 1.6: an add-on checks `typeof api.planPick`): api.planPick.start(session) → { redraw(), stop() } | null: points picked on the plan, with the
+   * add-on's own live outline (plan-pick-ui.js has the session's shape). One at a time; Esc or another tool ends it; switching the add-on off ends it.
+   */
+  const planPickApi = ctx.planPick ? {
+    start(session) {
+      if (!session || ['move', 'click', 'outline', 'cancel', 'typed'].some((k) => typeof session[k] !== 'function')) throw new Error('planPick.start: ({ storey, move, click, typed, cancel, outline })');
+      const h = ctx.planPick.start(session);
+      if (h) track(() => h.stop());
+      return h;
+    },
+    /** 0.12 DOME.26: the level of the plan being worked on: { guid, name, elevation (mm) } or null. */
+    current() { return typeof ctx.planPick.current === 'function' ? ctx.planPick.current() : null; },
+  } : undefined;
+  /**
+   * 0.12 DOME.18 (an addition inside 1.6: an add-on checks `typeof api.planGroups`): api.planGroups.provide(provider) → off(): objects of the add-on's own that a person picks and
+   * drags in the plan as one thing (plan-group-hook.js has the provider's shape). Switching the add-on off removes it.
+   */
+  const planGroupsApi = { provide(provider) { const off = setPlanGroups(provider); track(off); return off; } };
+  const api = { ...(planPickApi ? { planPick: planPickApi } : {}), planGroups: planGroupsApi, ...shared, ui, model, edit, mep, fixtures: more.fixtures, elec: more.elec, tools: more.tools, drafting, commands, props, rules: rulesApi, designChecks: designApi, defaults: defaultsApi, wizard: wizardApi, status: (text) => ctx.status(String(text)) };
   return api;
 }
 
@@ -381,9 +461,13 @@ export async function startAddons(ctx) {
   if (ctx.bundledOnly ?? bundledOnly()) opts.packages = NO_PACKAGES;
   if (!ctx.verify) installTrust(AddonLoader); else AddonLoader.verify = ctx.verify;
   const loader = new AddonLoader(opts);
+  // 1.6 (#1997): add-on assistant tools reach host.control (ctx.control) only with the person's grant for that add-on and version (Settings › Add-ons)
+  const storage = ctx.grantStorage !== undefined ? ctx.grantStorage : (() => { try { return globalThis.localStorage || null; } catch { return null; } })();
+  full.toolHub = makeToolHub({ control: ctx.control || null, storage, info: (aid) => { const e = loader.list().find((x) => x.id === aid && (x.state === 'active' || x.state === 'ready')); return e ? { name: e.name, version: e.version, signed: e.reason !== 'unsigned-dev' } : null; } });
   const importerFor = (name) => { const n = String(name || '').toLowerCase(); return [...registry.importers.values()].find((e) => e.extensions.some((x) => n.endsWith(x))) || null; };
   const api = {
     loader,
+    toolHub: full.toolHub,   // 1.6 (#1997): Settings › Add-ons lists, grants and revokes add-on assistant tools through it
     list: () => loader.list(), installPackage: (p) => loader.installPackage(p), uninstall: (id) => loader.uninstall(id),
     onChange: (fn) => { registry.listeners.add(fn); const off = loader.on(fn); return () => { registry.listeners.delete(fn); off(); }; },
     runCommand(key) { const c = full.commands.get(String(key)); if (!c) return false; try { c.run(); } catch (e) { console.warn('add-on command failed:', e); } return true; },   // i18n-ignore
@@ -416,6 +500,8 @@ export async function startAddons(ctx) {
     changed: (why) => { for (const fn of full.changeListeners) fn(why); },
   };
   if (typeof window !== 'undefined' && !ctx.noGlobal) window.ccAddons = api;
+  loader.on(() => full.toolHub.refresh());   // 1.6 (#1997): a granted add-on's tools once it is active (its tools.add ran while it was still starting)
   await loader.start();
+  full.toolHub.refresh();
   return api;
 }

@@ -8,7 +8,7 @@
  * from its top (Offset above the level) by its thickness. Each opening is an IfcOpeningElement in the slab's placement, its
  * outline swept through the whole thickness, IfcRelVoidsElement (cc-ifc cuts it). The material, Pset_SlabCommon,
  * Qto_SlabBaseQuantities (Width = thickness, Perimeter, GrossArea, NetArea, GrossVolume, NetVolume), CadCraft_DrawnFloor
- * (Points "x,y;…", Kind wood | concrete, Use floor | landing, Thickness, Offset) and CadCraft_FloorOpening (Points) on each
+ * (Points "x,y;…", Kind wood | concrete, Use floor | landing | roof, Thickness, Offset) and CadCraft_FloorOpening (Points) on each
  * opening. Unlike the floors that follow rooms (model-slabs.js), a drawn floor stays where it was drawn.
  *
  *   polyProblem(points) → lang key | null   fewer than 3 corners, crossing itself, or almost no area
@@ -25,12 +25,35 @@ import { FLOOR_KINDS } from './model-slabs.js';
 import { assignType, releaseType, typeTotal } from './element-types.js';   // 0.10 BK.24 (bk-r3-types-10): a drawn floor takes a layered floor type
 import { ids, val } from './ifc-util.js';
 import { round } from './model-write.js';
+import { readFrame, writeFrame, bodyItems as frameItems, cleanFrame } from './floor-frame.js';   // 0.12 DOME.30: a floor framed with joists
 import { t as tr } from './i18n.js';
 import { ruleOf } from './quantity-method.js';   // 0.10 BK.42 (bk-measure-10): the project's measurement method; null under the default
 import { outlineArea } from './quantities/rules.js';   // BK.11 (bk-quantities-10): the one stated measuring rule, shared with the schedules and TakeoffCraft
 import { ringArea as area } from './geom2d.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 
-export const DRAWN_PSET = 'CadCraft_DrawnFloor', OPENING_PSET = 'CadCraft_FloorOpening';
+export const DRAWN_PSET = 'CadCraft_DrawnFloor', OPENING_PSET = 'CadCraft_FloorOpening', AREA_PSET = 'CadCraft_FloorArea';   // AREA_PSET: a raised or sunk area (floor-areas.js, 0.12.1 DOME.20)
+const areaOf = (w, id) => { const p = w.readPset(id, AREA_PSET); if (!p || !p.Host) return null; const mm = (k) => (Number(p[k]) || 0) * w.unitMm; return { host: String(p.Host), step: mm('Step'), edge: mm('EdgeThickness'), hostTop: mm('HostTop'), hostBottom: mm('HostBottom') }; };
+/** The edge faces of a raised or sunk area: [[z0, z1]…] bands between the two floors, and their face area (outline length × heights). */
+export function edgeBands(f) {
+  if (!f.fa) return [];
+  const ab = f.offset - f.thickness, at = f.offset, out = [];
+  if (ab - f.fa.hostBottom > 0.5) out.push([f.fa.hostBottom, ab]);   // raised: the side from the floor's underside up to the area's
+  if (f.fa.hostTop - at > 0.5) out.push([at, f.fa.hostTop]);          // sunk: the pit's side from the area's surface up to the floor's
+  return out;
+}
+function edgeItems(w, pts, f) {
+  const out = [], e = f.fa?.edge > 0 ? f.fa.edge : 25;
+  for (const [z0, z1] of edgeBands(f)) for (let i = 0; i < pts.length; i++) {
+    const a = pts[i], b = pts[(i + 1) % pts.length], d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (d < 1) continue;
+    const n = [-(b[1] - a[1]) / d * e, (b[0] - a[0]) / d * e];   // inward (the outline is anticlockwise)
+    out.push(w.extrude(w.profile([a, b, [b[0] + n[0], b[1] + n[1]], [a[0] + n[0], a[1] + n[1]]]), z0, z1 - z0));
+  }
+  return out;
+}
+/** Use → [name key, IfcSlab PredefinedType]. 0.12 (#1987): a flat roof is a slab drawn with Use roof, written as IfcSlab .ROOF., outside. */
+export const FLOOR_USES = { floor: ['model.fl.drawn', 'FLOOR'], landing: ['model.fl.landing', 'LANDING'], roof: ['model.fl.roof', 'ROOF'] };
+const useOf = (u) => (FLOOR_USES[u] ? u : 'floor');
 const refuse = (key) => { throw Object.assign(new Error(key), { key }); };
 const perim = (p) => p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + Math.hypot(b[0] - a[0], b[1] - a[1]); }, 0);
 function crosses(a, b, c, d) {
@@ -79,17 +102,21 @@ export function readDrawnFloors(w, storey = null) {
     const line = w.api.GetLine(w.mid, id, false);
     const points = ptsOf(ps.Points).map((q) => [q[0] * w.unitMm, q[1] * w.unitMm]);
     const openings = (H.voids.get(id) || []).map((oid) => ({ id: oid, guid: val(w.api.GetLine(w.mid, oid, false)?.GlobalId), points: ptsOf(w.readPset(oid, OPENING_PSET)?.Points).map((q) => [q[0] * w.unitMm, q[1] * w.unitMm]) })).filter((o) => o.points.length >= 3);
-    out.push({ id, guid: val(line.GlobalId), storey: st, points, kind: ps.Kind === 'concrete' ? 'concrete' : 'wood', use: ps.Use === 'landing' ? 'landing' : 'floor',
-      thickness: Number(ps.Thickness) * w.unitMm, offset: (Number(ps.Offset) || 0) * w.unitMm, area: Math.abs(area(points)), openings, typeKey: ps.TypeKey || '' });
+    out.push({ id, guid: val(line.GlobalId), storey: st, points, kind: ps.Kind === 'concrete' ? 'concrete' : 'wood', use: useOf(ps.Use),
+      thickness: Number(ps.Thickness) * w.unitMm, offset: (Number(ps.Offset) || 0) * w.unitMm, area: Math.abs(area(points)), openings, typeKey: ps.TypeKey || '', fa: areaOf(w, id), frame: ps.TypeKey ? null : readFrame(w, id) });
   }
   return out;
 }
 
 /** Shape, quantities and sets of a drawn floor (its openings' shapes follow its thickness). */
-function writeFloorShape(w, f) {
+export function writeFloorShape(w, f) {   // 0.12.1 DOME.13: exported for the Dome add-on (its floors with a stair hole)
   if (!(f.thickness >= 10)) refuse('model.err.fl.thick');
   const pts = ccw(f.points);
-  w.setShape(f.id, [w.rep('body', 'Body', 'SweptSolid', [w.extrude(w.profile(pts), f.offset - f.thickness, f.thickness)])]);
+  const fr = f.fa || f.typeKey ? null : cleanFrame(f.frame);   // 0.12 DOME.30: framed = sheathing + joists in the same total thickness (not for a raised or sunk area or a typed floor)
+  const holes0 = (f.openings || []).map((h) => ccw(h.points));
+  w.setShape(f.id, [w.rep('body', 'Body', 'SweptSolid', [...(fr ? frameItems(w, pts, holes0, { offset: f.offset, thickness: f.thickness, frame: fr }) : [w.extrude(w.profile(pts), f.offset - f.thickness, f.thickness)]), ...edgeItems(w, pts, f)])]);
+  writeFrame(w, f.id, pts, holes0, { offset: f.offset, thickness: f.thickness, frame: fr });
+  if (f.fa) w.upsertPset(f.id, AREA_PSET, [['EdgeFaceArea', 'IFCAREAMEASURE', round(perim(pts) * edgeBands(f).reduce((s, [a, b]) => s + b - a, 0) / 1e6, 6)]]);
   const holes = f.openings || [];
   const A = Math.abs(area(pts)), hArea = outlineArea(A, holes.map((h) => Math.abs(area(h.points))), ruleOf(w, 'floor')).deductions;   // BK.11: the shared rule
   w.upsertQto(f.id, 'Qto_SlabBaseQuantities', [['Width', 'length', f.thickness], ['Perimeter', 'length', perim(pts)], ['GrossArea', 'area', A], ['NetArea', 'area', A - hArea], ['GrossVolume', 'volume', A * f.thickness], ['NetVolume', 'volume', (A - hArea) * f.thickness]]);
@@ -97,7 +124,7 @@ function writeFloorShape(w, f) {
     ['Thickness', 'IFCPOSITIVELENGTHMEASURE', round(w.u(f.thickness))], ['Offset', 'IFCLENGTHMEASURE', round(w.u(f.offset))], ...(f.typeKey !== undefined && (f.typeKey || f.hadType) ? [['TypeKey', 'IFCIDENTIFIER', f.typeKey || '']] : [])]);
   for (const h of holes) w.setShape(h.id, [w.rep('body', 'Body', 'SweptSolid', [w.extrude(w.profile(ccw(h.points)), f.offset - f.thickness - 10, f.thickness + 20)])]);
 }
-function writeOpening(w, f, points, guid) {
+export function writeOpening(w, f, points, guid) {   // 0.12.1 DOME.13: exported for the Dome add-on
   const fl = w.api.GetLine(w.mid, f.id, false);
   const opl = w.make('IFCLOCALPLACEMENT', w.H(fl.ObjectPlacement.value), w.H(w.axis3(0, 0, 0, 0)));
   const g = guid || val(w.guid());
@@ -121,14 +148,15 @@ export function writeDrawnFloor(w, spec) {
     const st = w.api.GetLine(w.mid, storey, false);
     const g = w.gid(s.guid);
     s.guid = g;
-    const name = w.L(tr(s.use === 'landing' ? 'model.fl.landing' : 'model.fl.drawn'));
-    const id = w.make('IFCSLAB', g, w.ownerHistory(), name, null, name, w.H(w.placeAt(st.ObjectPlacement.value, 0, 0, 0, 0)), null, null, s.use === 'landing' ? 'LANDING' : 'FLOOR');
+    s.use = useOf(s.use);
+    const name = w.L(tr(FLOOR_USES[s.use][0]));
+    const id = w.make('IFCSLAB', g, w.ownerHistory(), name, null, name, w.H(w.placeAt(st.ObjectPlacement.value, 0, 0, 0, 0)), null, null, FLOOR_USES[s.use][1]);
     w.noteGuid(g, id);
     w.contain(id, storey);
     const ty = s.typeKey ? assignType(w, id, 'floor', s.typeKey) : null;   // BK.24: the type gives the thickness and the layers
     if (!ty) w.associateMaterial(id, w.material(tr('model.mat.' + k.mat)));
-    w.upsertPset(id, 'Pset_SlabCommon', [['IsExternal', 'IFCBOOLEAN', false], ['LoadBearing', 'IFCBOOLEAN', true]]);
-    writeFloorShape(w, { id, points: s.points, kind: k.key, use: s.use, thickness: ty ? typeTotal(ty) : T, offset: s.offset, openings: [], typeKey: s.typeKey || '' });
+    w.upsertPset(id, 'Pset_SlabCommon', [['IsExternal', 'IFCBOOLEAN', s.use === 'roof'], ['LoadBearing', 'IFCBOOLEAN', true]]);
+    writeFloorShape(w, { id, points: s.points, kind: k.key, use: s.use, thickness: ty ? typeTotal(ty) : T, offset: s.offset, openings: [], typeKey: s.typeKey || '', frame: s.frame || null });
     return { id, ids: [id], made: new Map([[g, id]]) };
   }
 }
@@ -159,7 +187,11 @@ export function changeDrawnFloorIn(w, guid, c) {
     if (c.typeKey !== undefined) { if (c.typeKey) nf.thickness = typeTotal(assignType(w, f.id, 'floor', c.typeKey)); else releaseType(w, f.id); }
     else if (f.typeKey) nf.thickness = f.thickness;
     if (c.points) { const pr = polyProblem(c.points); if (pr) refuse(pr); if (!f.openings.every((h) => inside(c.points, h.points))) refuse('model.err.fl.hole'); }
-    if (c.use && c.use !== f.use) { const l = w.touch(f.id); l.PredefinedType = c.use === 'landing' ? 'LANDING' : 'FLOOR'; l.Name = w.L(tr(c.use === 'landing' ? 'model.fl.landing' : 'model.fl.drawn')); l.ObjectType = l.Name; w.write(l); }
+    if (c.use && c.use !== f.use) {
+      const u = useOf(c.use); nf.use = u;
+      const l = w.touch(f.id); l.PredefinedType = FLOOR_USES[u][1]; l.Name = w.L(tr(FLOOR_USES[u][0])); l.ObjectType = l.Name; w.write(l);
+      if (u === 'roof' || f.use === 'roof') w.upsertPset(f.id, 'Pset_SlabCommon', [['IsExternal', 'IFCBOOLEAN', u === 'roof']]);
+    }
     if (c.kind && c.kind !== f.kind) {
       const k = FLOOR_KINDS.find((x) => x.key === c.kind) || FLOOR_KINDS[1];
       const rel = w.materialRel(f.id);

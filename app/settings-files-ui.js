@@ -50,6 +50,7 @@ export function mountSettingsFiles(ctx) {
     f('bcBoxMargin').forEach((i) => { i.value = String(ctx.settings.boxMargin); });
     f('bcGeoCrs').forEach((i) => syncGeoOption(i));
     f('bcDwgStart').forEach((i) => { i.checked = i.value === ctx.settings.dwgStart; });
+    f('bcPlanDrag').forEach((i) => { i.checked = i.value === (ctx.settings.planDrag || 'pan'); });   // m-1711
     f('bcIdsEmbed').forEach((i) => { i.checked = ctx.settings.idsEmbed; });   // 0.7.1 71.25
     f('bcIfcx').forEach((i) => { i.checked = ctx.settings.ifcx; });   // 0.9 SU.882
     f('bcPanelFocus').forEach((i) => { i.checked = ctx.settings.panelFocus; });   // 0.9 FX.55
@@ -63,7 +64,7 @@ export function mountSettingsFiles(ctx) {
   }
 
   function addCorner(host, opts) {
-    const cube = mountViewCube(host, { ...opts, corner: 'bottom-right', i18n: { t, has } });
+    const cube = mountViewCube(host, { ...opts, i18n: { t, has } });   // top or bottom: Settings › Global › View cube position (viewcube.js)
     const axes = mountAxisIcon(host, { getView: opts.getView, corner: 'bottom-right', i18n: { t, has } });
     const c = { cube, axes, opts };
     ctx.corners.push(c);

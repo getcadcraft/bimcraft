@@ -52,6 +52,10 @@ import { add2 as add, cross2 as cross, dist2 as dist, dot2 as dot, scale2 as mul
 /** Where a plan cuts, mm above its level (the Draw plan's CUT; rooms close against what the cut meets). */
 export const PLAN_CUT = 1200;
 export const WALL_PSET = 'CadCraft_Wall';
+/** 0.12.1 DOME.21 (half-walls.js): a half wall says so here; it bounds rooms only when RoomBounding is true. */
+export const HALF_PSET = 'CadCraft_HalfWall';
+/** The walls that close rooms and buildings: every wall but the half walls that were not asked to. */
+export const boundingWalls = (list) => list.filter((x) => !x.half || x.half.bounds);
 export const WALLTYPE_PSET = 'CadCraft_WallType';
 const IN = 25.4;
 /** Starter wall types. Layers from the exterior side inward; names from the language file (model.wt.<key>, model.mat.<mat>). */
@@ -157,7 +161,8 @@ export function enclosingWalls(walls, { tol = 1 } = {}) {
  * exterior wall types when they close an outline by themselves (inside walls never widen it); else every enclosing wall;
  * else every wall, as before.
  */
-export function buildingOutlines(walls) {
+export function buildingOutlines(all) {
+  const walls = boundingWalls(all);   // 0.12.1 DOME.21
   const loopsOf = (list) => planLoops([...wallOutlines(list.map((x) => ({ key: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, off: x.joinOff }))).values()]).outlines.filter((o) => o.area > 1);
   const ext = walls.filter((x) => (x.assembly || wallType(x.typeKey))?.exterior);
   for (const list of [enclosingWalls(ext), enclosingWalls(walls)]) {
@@ -385,6 +390,8 @@ export function readWalls(w, storey = null) {
     wall.assembly = wall.referenceIssue ? null : wallType(wall.typeKey, assemblies);
     if(!wall.assembly) wall.referenceIssue ||= 'corrupt';
     wall.height = wallHeight(wall, levels, base);
+    const hw = w.readPset(id, HALF_PSET);
+    if (hw) wall.half = { run: String(hw.Run || ''), bounds: hw.RoomBounding === true || /^(\.?T\.?|true)$/i.test(String(hw.RoomBounding ?? '')), cap: hw.Cap === true || /^(\.?T\.?|true)$/i.test(String(hw.Cap ?? '')), capThickness: (Number(hw.CapThickness) || 0) * w.unitMm, capOverhang: (Number(hw.CapOverhang) || 0) * w.unitMm };
     // 0.9 WT.6 (wall-shape.js): a profile, attached top / base, a slant: only on walls that have one (other walls' rows are unchanged)
     if (ps.Profile || ps.AttachTop || ps.AttachBase || ps.Slant) wall.shape = { profile: ps.Profile || '', attachTop: ps.AttachTop || '', attachBase: ps.AttachBase || '', slant: ps.Slant || '' };
     out.push(wall);

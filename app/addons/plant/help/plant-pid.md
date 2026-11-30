@@ -10,7 +10,7 @@ The Plant tab has a section **P&ID from the model**. It keeps one plant graph un
 
 ## Steps
 
-1. Put your equipment in the Plant table and draw the pipe runs between its nozzles.
+1. Put your equipment in the Plant table, or place it with Draw > Build > Equipment (pumps, boilers, tanks, chillers, heat pumps, air handlers, coil units), and draw the pipe runs between its nozzles or ports.
 2. In **P&ID from the model**, choose **Read the 3D model**. Each piece of equipment, each run (with a line number such as 3"-PW-101-CS40) and each valve on a run goes into the graph. A run end that touches a nozzle is tied to that nozzle.
 3. Choose **P&ID sheet 1 (SVG)**. Equipment is placed in columns by flow, lines are drawn square, valves and instrument balloons sit on their lines. A line that crosses to another sheet ends in a connector that names the line and the sheet.
 4. To add a valve or an instrument on the P&ID, pick the line, the kind and **Add valve** or the letters (for example FIC) and **Add instrument**. It is listed under "3D has to follow" until the model has it.
@@ -32,6 +32,7 @@ The Plant tab has a section **P&ID from the model**. It keeps one plant graph un
 
 ## What to know
 
+- A building-services model works too. Equipment placed with Draw > Build > Equipment is read with its tag and the ports where the runs join (a pipe started on a chiller's chilled water out port gives a line that starts at that nozzle). A piece with no tag gets one from its kind and a number (CH-101 for a chiller, P-101 for a pump, B-101 for a boiler) and keeps it when you read the model again. A pump is drawn as a pump, a tank as a tank, a boiler, water heater, chiller, heat pump, air handler or coil unit as the heat exchanger shape, and anything else as a plain box. A fan or an air terminal with only duct ports is left out, as a P&ID shows pipe lines.
 - Instrument balloons follow the common idea of ISA-5.1: letters over a loop number, a plain circle for a field instrument, a line across it for the main panel, a dashed line for an auxiliary location. The shapes are our own drawings.
 - Instruments are stored in the 3D model on their pipe run (in the IFC file, the run's CadCraft_MepRun property set, Instruments). They are data on the run, not a solid in the view, so they show in the plant graph, the P&ID and the bill of materials. Open the file again later, or on another computer, and Read the 3D model brings them back.
 - An instrument on a line that has no pipe run in the model yet stays listed for 3D until the run is drawn.

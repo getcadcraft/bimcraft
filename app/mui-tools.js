@@ -12,6 +12,8 @@ import { handKind, openingType, libraryBase } from './model-openings.js';
 import { openingFamilies, familyWriter, readFamilies } from './family-ops.js';
 import { familyFor, sizeValues, sizeKey } from './family-model.js';
 import { ModelWriter } from './model-write.js';
+import { FRAME_DEFAULTS, shortSideDirection } from './floor-frame.js';   // 0.12 DOME.30
+import { isMetric } from './display-units.js';
 import { snapshotModel, changeDerived, placeFloor, placeCeiling, placeRoof } from './model-ops.js';
 import { FLOOR_KINDS } from './model-slabs.js';
 import { formatEdges, parseEdges, ROOF_DEFAULTS, presetEdges, roofGeometry, edgeKinds } from './res-roof.js';
@@ -185,6 +187,13 @@ export function mountMuiTools(ctx) {
     const len = (e, key, obj, min) => { const mm = parseLen(e.value, S.units); if (mm >= min) obj[key] = mm; else host.status(t('model.err.length'), true); e.value = fmtLen(obj[key], S.units); };
     bind('[data-model-flmode="floor"]', (e) => { fl.mode = e.value; });
     bind('[data-model-flmode="ceiling"]', (e) => { ce.mode = e.value; });
+    const cons = bind('[data-model-flcons]', (e) => {   // 0.12 DOME.30: Concrete slab | Framed: joists (the starting figures; Properties changes them)
+      fl.cons = e.value;
+      if (fl.cons === 'framed') { const d = FRAME_DEFAULTS(isMetric(S.units)); fl.kind = 'wood'; fl.thickness = d.depth + d.sheathing; }
+      const th = root.querySelector('[data-model-flthick]'); if (th) th.value = fmtLen(fl.thickness, S.units);
+      const kd = root.querySelector('[data-model-flkind]'); if (kd) kd.value = fl.kind;
+    });
+    if (cons && document.activeElement !== cons) cons.value = fl.cons === 'framed' ? 'framed' : 'slab';
     bind('[data-model-flkind]', (e) => { fl.kind = e.value; fl.thickness = FLOOR_KINDS.find((x) => x.key === e.value)?.t || fl.thickness; const th = root.querySelector('[data-model-flthick]'); if (th) th.value = fmtLen(fl.thickness, S.units); });
     const th = bind('[data-model-flthick]', (e) => len(e, 'thickness', fl, 10));
     const ch = bind('[data-model-ceheight]', (e) => len(e, 'height', ce, 500));
@@ -229,7 +238,7 @@ export function mountMuiTools(ctx) {
   }
   function placeSlab(h, tool) {
     const st = ctx.level().guid;
-    if (tool === 'floor') { const f = S.slab.floor; commit(placeFloor({ storey: st, seed: h.seed, mode: f.mode, kind: f.kind, thickness: f.thickness, typeKey: ctx.api.ask('newElementType', 'floor') || '' }), { label: t('model.floor.' + f.kind), verb: t('model.verb.placed') }); }
+    if (tool === 'floor') { const f = S.slab.floor, d = FRAME_DEFAULTS(isMetric(S.units)); commit(placeFloor({ storey: st, seed: h.seed, mode: f.mode, kind: f.kind, thickness: f.thickness, frame: f.cons === 'framed' ? { construction: 'framed', spacing: d.spacing, direction: shortSideDirection(h.loop.poly), sheathing: d.sheathing, width: d.width, joists3d: false } : null, typeKey: ctx.api.ask('newElementType', 'floor') || '' }), { label: t('model.floor.' + f.kind), verb: t('model.verb.placed') }); }
     else if (tool === 'ceiling') { const c = S.slab.ceiling; commit(placeCeiling({ storey: st, seed: h.seed, mode: c.mode, height: c.height, thickness: c.thickness, typeKey: ctx.api.ask('newElementType', 'ceiling') || '' }), { label: t('model.ceiling'), verb: t('model.verb.placed') }); }
     else {
       const rf = S.slab.roof, g = roofEdges(h.loop.poly, rf.ends, h.seed);

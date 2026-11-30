@@ -1,0 +1,1 @@
+Reads and writes one small JSON file of your defaults (extension .ccdefaults.json, at most 200,000 characters) when you press Save to a file or Load from a file. It reads and changes no drawing, model or estimate; it only sets what a new one starts with.

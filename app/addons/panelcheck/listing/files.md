@@ -1,0 +1,1 @@
+Saves and opens a check as a file (.panelcheck.json, plain JSON). Writes a report as Markdown for the report binder and a table as CSV. In CadCraft it reads the open drawing's power devices to start the loss list and never changes the drawing. In BimCraft nothing is read from the model.

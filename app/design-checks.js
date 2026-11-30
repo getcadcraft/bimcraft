@@ -1,0 +1,323 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/**
+ * design-checks.js — BimCraft's own Design checks (0.12 DOME.22): does the design work to live in and to build? DOM-free and
+ * host-free: plain data in (design-read.js makes it from a model), findings out. bin/test-bimcraft.mjs --design.
+ *
+ * It is not the Clash check (elements overlapping) and not Model checks (missing or wrong data), and it uses neither.
+ * Every limit is a STARTING FIGURE OF OURS, not from any standard, and the person types over it. Nothing here is a code check.
+ *
+ *   runDesignChecks(input, limits) → { findings, counted: { openings, rooms, stairs, ramps, floors }, skipped: [{ kind, n }] }
+ *   finding = { id, group ('openings' | 'rooms' | 'stairs' | 'edges'), kind, level ('act' | 'look'), vars, figures: [{ id, value, unit
+ *     ('mm' | 'm2' | 'ratio') }], guids: [GlobalId], storey }          words are the host's: dc.f.<kind>.title / .why
+ *
+ * input = {
+ *   walls:    [{ guid, storey, a, b, len, t, base, height, shaped, external?, building?, buildingName? }]            plan mm of the level; base = height of the wall's foot, model z
+ *   openings: [{ guid, kind ('door' | 'window' | 'gap'), wall, offset, width, height, top (above the wall's foot), sillAbs (above the level), name }]
+ *   doorPoints: [{ guid, storey, points: [[x, y]] }]                            doors not hosted on a BimCraft wall (their placement)
+ *   rooms:    [{ storey, poly, holes, area, name, labels?: [number, name, object type] (as typed), walls: [guid], guid, separated (a room separator is part of its edge) }]
+ *   stairs:   [{ guid, name, kind, width, riser, tread, parts: Set of its own parts' GlobalIds, walk: [{ x, y, z }] (model mm, on the treads),
+ *                ends: [{ x, y, z (model mm), storey, local: [x, y] (that level's plan) }] (foot and top) }]
+ *   ramps:    [{ guid, name, width, slope (1 : n), parts, walk, ends }]
+ *   slabs:    [{ guid, name, kind ('floor' | 'ceiling'), poly, holes: [poly], z0, z1, edge (a floor a person drew: its edges are checked),
+ *                level (the elevation of its level), partOf }]                  model mm
+ *   guards:   [{ points: [[x, y]], z (model z of its foot), height }]           guard railings (handrails are not guards)
+ *   solids:   [{ a, b, t, z0, z1 }]                                             walls in model z, as barriers at floor edges
+ *   covered:  Set of 'guid|topic' that a regulations add-on already reports     topics: riser, tread, width
+ * }
+ */
+export const DESIGN_START = {
+  endRoom: 50,        // mm of wall left between an opening and the end of its wall, or the face of the wall it meets
+  topRoom: 100,       // mm of wall left over the head of an opening
+  roomMin: 1.5,       // m2: a smaller closed space is not counted as a room (a shaft, a chase)
+  stairWidth: 900, stairRiser: 200, stairTread: 250,   // mm
+  headroom: 2000,     // mm clear over every step and along every ramp
+  rampSlope: 12,      // 1 : n, no steeper than this
+  rampWidth: 900,     // mm
+  guardDrop: 600,     // mm: a floor edge with a bigger drop than this wants a guard
+  guardHeight: 900,   // mm: what counts as a guard
+};
+export const DESIGN_FIELDS = Object.keys(DESIGN_START);
+const LIMITS = { endRoom: [0, 2000], topRoom: [0, 2000], roomMin: [0.1, 100], stairWidth: [300, 5000], stairRiser: [50, 500], stairTread: [100, 800], headroom: [1000, 4000], rampSlope: [2, 50], rampWidth: [300, 5000], guardDrop: [50, 5000], guardHeight: [300, 2500] };
+/** What each box measures: 'mm' (shown in the person's length unit), 'm2', 'ratio' (1 : n). */
+export const DESIGN_UNITS = { roomMin: 'm2', rampSlope: 'ratio' };
+
+/** The typed limits over the starting figures. → { values, from: { field: 'yours' | 'start' }, problems: [{ field, lo, hi }] }. Never throws. */
+export function cleanLimits(raw = {}) {
+  const src = raw && typeof raw === 'object' ? raw : {}, values = {}, from = {}, problems = [];
+  for (const k of DESIGN_FIELDS) {
+    const v = src[k], [lo, hi] = LIMITS[k], n = Number(v);
+    if (v === undefined || v === null || v === '') { values[k] = DESIGN_START[k]; from[k] = 'start'; continue; }
+    if (!Number.isFinite(n) || n < lo || n > hi) { values[k] = DESIGN_START[k]; from[k] = 'start'; problems.push({ field: k, lo, hi }); continue; }
+    values[k] = n; from[k] = 'yours';
+  }
+  return { values, from, problems };
+}
+
+// ---------------------------------------------------------------------------------------------------------------- plan geometry
+export function inPoly(p, poly) {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i], b = poly[j];
+    if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) c = !c;
+  }
+  return c;
+}
+export function segDist(p, a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy;
+  const t = L > 0 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L)) : 0;
+  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+}
+export const ringDist = (p, poly) => poly.reduce((m, a, i) => Math.min(m, segDist(p, a, poly[(i + 1) % poly.length])), Infinity);
+const onSolid = (slab, p) => inPoly(p, slab.poly) && !(slab.holes || []).some((h) => inPoly(p, h));
+
+/** A point on a wall's own line, s mm along it (curved walls: along the arc). */
+export function wallPoint(wall, s) {
+  const [ax, ay] = wall.a, [bx, by] = wall.b, chord = Math.hypot(bx - ax, by - ay) || 1, u = [(bx - ax) / chord, (by - ay) / chord];
+  if (!wall.bulge) return [ax + u[0] * s, ay + u[1] * s];
+  const sweep = 4 * Math.atan(wall.bulge), R = chord / (2 * Math.sin(sweep / 2));   // signed: + anticlockwise
+  const n = [-u[1], u[0]], h = R * Math.cos(sweep / 2), c = [(ax + bx) / 2 + n[0] * h, (ay + by) / 2 + n[1] * h];
+  const a0 = Math.atan2(ay - c[1], ax - c[0]), th = a0 + (s / wall.len) * sweep, r = Math.abs(R);
+  return [c[0] + r * Math.cos(th), c[1] + r * Math.sin(th)];
+}
+/** How much of a wall's length at one end is taken by a wall it meets at an angle there: half that wall's thickness (0 = a free end or a straight run-on). */
+export function cornerAt(wall, walls, end) {
+  const L = wall.len, p = wallPoint(wall, end === 'a' ? 0 : L), q = wallPoint(wall, end === 'a' ? Math.min(100, L) : Math.max(0, L - 100));
+  const d = [q[0] - p[0], q[1] - p[1]], dl = Math.hypot(d[0], d[1]) || 1;
+  let out = 0;
+  for (const o of walls) {
+    if (o.guid === wall.guid || o.storey !== wall.storey) continue;
+    if (segDist(p, o.a, o.b) > 5) continue;
+    const e = [o.b[0] - o.a[0], o.b[1] - o.a[1]], el = Math.hypot(e[0], e[1]) || 1;
+    if (Math.abs((d[0] * e[1] - d[1] * e[0]) / (dl * el)) < 0.2) continue;   // in line: the wall runs on, nothing takes the end
+    out = Math.max(out, o.t / 2);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------------------------- the checks
+const mk = (group, kind, level, id, vars, figures, guids, storey = null) => ({ id: kind + ':' + id, group, kind, level, vars, figures, guids: guids.filter(Boolean), storey });
+const mm = (id, value) => ({ id, value, unit: 'mm' });
+
+export function openingChecks(input, v) {
+  const out = [], walls = input.walls || [], byGuid = new Map(walls.map((w) => [w.guid, w]));
+  for (const o of input.openings || []) {
+    const w = byGuid.get(o.wall);
+    if (!w || o.kind === 'gap') continue;
+    const sides = [['a', o.offset - cornerAt(w, walls, 'a')], ['b', w.len - o.offset - o.width - cornerAt(w, walls, 'b')]];
+    const worst = sides.reduce((a, b) => (b[1] < a[1] ? b : a));
+    const vars = { name: o.name, opening: o.kind };
+    if (worst[1] < -0.5) out.push(mk('openings', 'pastend', 'act', o.guid, vars, [mm('over', -worst[1]), mm('width', o.width), mm('wallLength', w.len)], [o.guid, w.guid], w.storey));
+    else if (worst[1] < v.endRoom - 0.5) out.push(mk('openings', 'nearend', 'look', o.guid, vars, [mm('left', Math.max(0, worst[1])), mm('limit', v.endRoom)], [o.guid, w.guid], w.storey));
+    if (w.shaped) continue;   // a shaped or attached wall's top is not one height: not judged
+    const over = w.height - o.top;
+    if (over < -0.5) out.push(mk('openings', 'tall', 'act', o.guid, vars, [mm('over', -over), mm('head', o.top), mm('wallHeight', w.height)], [o.guid, w.guid], w.storey));
+    else if (over < v.topRoom - 0.5) out.push(mk('openings', 'nearhead', 'look', o.guid, vars, [mm('left', Math.max(0, over)), mm('limit', v.topRoom)], [o.guid, w.guid], w.storey));
+  }
+  return out;
+}
+
+/** Is there a way into the room on foot: a door or a full-height gap on its edge, a room separator, or a stair or ramp that starts or arrives inside it. */
+export function roomHasWayIn(room, input) {
+  const walls = input.walls || [], byGuid = new Map(walls.map((w) => [w.guid, w]));
+  const rings = [room.poly, ...(room.holes || [])];
+  const near = (p, d) => rings.some((r) => ringDist(p, r) <= d);
+  if (room.separated) return true;
+  for (const o of input.openings || []) {
+    const w = byGuid.get(o.wall);
+    if (!w || w.storey !== room.storey) continue;
+    if (!(o.kind === 'door' || (o.kind === 'gap' && o.sillAbs <= 50 && o.height >= 1800))) continue;
+    // the opening's middle and quarter points on the wall's own line
+    for (const f of [0.25, 0.5, 0.75]) if (near(wallPoint(w, o.offset + o.width * f), w.t / 2 + 40)) return true;
+  }
+  for (const d of input.doorPoints || []) if (d.storey === room.storey && d.points.some((p) => near(p, 600))) return true;
+  for (const s of [...(input.stairs || []), ...(input.ramps || [])]) {
+    if ((s.ends || []).some((e) => e.storey === room.storey && onSolid({ poly: room.poly, holes: room.holes }, e.local || [e.x, e.y]))) return true;
+  }
+  return false;
+}
+export function roomChecks(input, v) {
+  const out = [];
+  let n = 0;
+  for (const r of input.rooms || []) {
+    if (r.area / 1e6 < v.roomMin) continue;
+    n++;
+    if (!roomHasWayIn(r, input)) out.push(mk('rooms', 'nodoor', 'act', r.storey + ':' + Math.round(r.poly[0][0]) + ',' + Math.round(r.poly[0][1]), { name: r.name }, [{ id: 'area', value: r.area / 1e6, unit: 'm2' }], [r.guid, ...(r.walls || [])], r.storey));
+  }
+  return { findings: out, counted: n };
+}
+
+/** The least clear height over the walking surface, and what is over that spot: floors and ceilings only. */
+export function headroomOf(item, slabs) {
+  let best = null;
+  const own = item.parts || new Set();
+  for (const p of item.walk || []) {
+    for (const s of slabs) {
+      if (own.has(s.guid) || s.z0 <= p.z + 1) continue;   // under the walking point, or this stair's or ramp's own part
+      if (!onSolid(s, [p.x, p.y])) continue;
+      const h = s.z0 - p.z;
+      if (!best || h < best.height) best = { height: h, slab: s, at: p };
+    }
+  }
+  return best;
+}
+export function stairChecks(input, v) {
+  const out = [], covered = input.covered || new Set(), has = (g, k) => covered.has(g + '|' + k);
+  for (const s of input.stairs || []) {
+    const vars = { name: s.name };
+    if (s.width < v.stairWidth - 0.5 && !has(s.guid, 'width')) out.push(mk('stairs', 'stairnarrow', 'look', s.guid, vars, [mm('width', s.width), mm('limit', v.stairWidth)], [s.guid]));
+    if (s.kind !== 'spiral') {   // a spiral stair's treads are wedges: these two figures do not describe them
+      if (s.riser > v.stairRiser + 0.5 && !has(s.guid, 'riser')) out.push(mk('stairs', 'riserhigh', 'look', s.guid, vars, [mm('riser', s.riser), mm('limit', v.stairRiser)], [s.guid]));
+      if (s.tread < v.stairTread - 0.5 && !has(s.guid, 'tread')) out.push(mk('stairs', 'treadshort', 'look', s.guid, vars, [mm('tread', s.tread), mm('limit', v.stairTread)], [s.guid]));
+    }
+    const h = headroomOf(s, input.slabs || []);
+    if (h && h.height < v.headroom - 0.5) out.push(mk('stairs', 'stairhead', 'act', s.guid, { ...vars, over: h.slab.name }, [mm('clear', h.height), mm('limit', v.headroom)], [s.guid, h.slab.guid]));
+  }
+  for (const r of input.ramps || []) {
+    const vars = { name: r.name };
+    if (r.slope < v.rampSlope - 1e-6) out.push(mk('stairs', 'rampsteep', 'look', r.guid, vars, [{ id: 'slope', value: r.slope, unit: 'ratio' }, { id: 'limit', value: v.rampSlope, unit: 'ratio' }], [r.guid]));
+    if (r.width < v.rampWidth - 0.5) out.push(mk('stairs', 'rampnarrow', 'look', r.guid, vars, [mm('width', r.width), mm('limit', v.rampWidth)], [r.guid]));
+    const h = headroomOf(r, input.slabs || []);
+    if (h && h.height < v.headroom - 0.5) out.push(mk('stairs', 'ramphead', 'act', r.guid, { ...vars, over: h.slab.name }, [mm('clear', h.height), mm('limit', v.headroom)], [r.guid, h.slab.guid]));
+  }
+  return out;
+}
+
+/**
+ * The edges of the floors a person drew. At points along each edge: what is the walking surface just outside? A drop (or a rise: a sunk
+ * area's edge, where the surrounding floor is the high side) greater than the typed figure, with no wall, half wall or guard railing of
+ * the typed height there and no stair or ramp arriving, is open. → one finding a floor, with the unguarded length and the biggest drop.
+ */
+export function edgeChecks(input, v) {
+  const out = [], seen = [];
+  const floors = (input.slabs || []).filter((s) => s.kind === 'floor');
+  const accessed = (p, z) => [...(input.stairs || []), ...(input.ramps || [])].some((s) => (s.ends || []).some((e) => Math.abs(e.z - z) <= 60 && Math.hypot(e.x - p[0], e.y - p[1]) <= (s.width || 900) / 2 + 150));
+  const guarded = (p, top) => {
+    for (const w of input.solids || []) if (segDist(p, w.a, w.b) <= w.t / 2 + 150 && w.z0 <= top + 100 && w.z1 >= top + v.guardHeight - 1) return true;
+    for (const g of input.guards || []) {
+      if (Math.abs(g.z - top) > 300 || g.height < v.guardHeight - 1) continue;
+      for (let i = 0; i + 1 < g.points.length; i++) if (segDist(p, g.points[i], g.points[i + 1]) <= 200) return true;
+    }
+    return false;
+  };
+  for (const f of floors.filter((s) => s.edge)) {
+    let open = 0, drop = 0, raised = 0, sunk = 0, other = null, toLevel = false;
+    for (let i = 0; i < f.poly.length; i++) {
+      const a = f.poly[i], b = f.poly[(i + 1) % f.poly.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (len < 50) continue;
+      const n = Math.max(1, Math.ceil(len / 150)), step = len / n;
+      let nx = (b[1] - a[1]) / len, ny = -(b[0] - a[0]) / len;
+      const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      if (inPoly([mid[0] + nx, mid[1] + ny], f.poly)) { nx = -nx; ny = -ny; }
+      for (let k = 0; k < n; k++) {
+        const t = (k + 0.5) / n, p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], q = [p[0] + nx * 40, p[1] + ny * 40];
+        // the walking surface just outside: the highest floor there that is not a storey above
+        let beside = null;
+        for (const s of floors) if (s !== f && s.z1 <= f.z1 + 2000 && onSolid(s, q) && (!beside || s.z1 > beside.z1)) beside = s;
+        let d, top, isSunk = false;
+        if (beside) {
+          d = Math.abs(f.z1 - beside.z1); top = Math.max(f.z1, beside.z1); isSunk = beside.z1 > f.z1;
+        } else {
+          // nothing drawn beside it: only a floor standing above its own level can be measured (down to the level)
+          d = f.z1 - f.level; top = f.z1;
+        }
+        if (!(d > v.guardDrop + 0.5)) continue;
+        if (accessed(p, top) || guarded(p, top)) continue;
+        // the same edge from the other side (two drawn floors that share it) is told once
+        if (seen.some((s) => Math.abs(s.top - top) < 60 && Math.hypot(s.p[0] - p[0], s.p[1] - p[1]) < 100 && s.by !== f.guid)) continue;
+        seen.push({ p, top, by: f.guid });
+        open += step; if (d > drop) drop = d;
+        if (isSunk) { sunk++; other = other || beside.guid; } else { raised++; if (!beside) toLevel = true; else other = other || beside.guid; }
+      }
+    }
+    if (open >= 300) out.push(mk('edges', sunk > raised ? 'edgesunk' : toLevel ? 'edgelevel' : 'edgeraised', 'act', f.guid, { name: f.name }, [mm('drop', drop), mm('openLength', open), mm('limit', v.guardDrop), mm('guard', v.guardHeight)], [f.guid, other]));
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------------------------- 0.12 DOME.24: a way in, and a bedroom's window
+/**
+ * Which walls are outside walls: the file says so (`external`: Pset_WallCommon IsExternal, or an exterior wall type), or at least two of three
+ * points along the wall have a closed room on one side and none on the other. A wall with a room on neither side is not called outside (we
+ * cannot tell a fence from a partition), and a level with no closed rooms has only the file's word to go on. → Set of wall GlobalIds.
+ */
+export function outsideWalls(input) {
+  const out = new Set(), rooms = new Map();
+  for (const r of input.rooms || []) { if (!rooms.has(r.storey)) rooms.set(r.storey, []); rooms.get(r.storey).push(r); }
+  const inRoom = (list, p) => list.some((r) => inPoly(p, r.poly) && !(r.holes || []).some((h) => inPoly(p, h)));
+  for (const w of input.walls || []) {
+    if (w.external === true) { out.add(w.guid); continue; }
+    const list = rooms.get(w.storey);
+    if (!list || !(w.len > 0)) continue;
+    const reach = w.t / 2 + 60;
+    let hits = 0;
+    const samples = w.len < 600 ? [0.5] : [0.25, 0.5, 0.75];
+    for (const f of samples) {
+      const s = w.len * f, p = wallPoint(w, s), q = wallPoint(w, Math.min(w.len, s + 5)), q0 = wallPoint(w, Math.max(0, s - 5));
+      const dx = q[0] - q0[0], dy = q[1] - q0[1], l = Math.hypot(dx, dy) || 1, n = [-dy / l, dx / l];
+      if (inRoom(list, [p[0] + n[0] * reach, p[1] + n[1] * reach]) !== inRoom(list, [p[0] - n[0] * reach, p[1] - n[1] * reach])) hits++;
+    }
+    if (hits >= Math.min(2, samples.length)) out.add(w.guid);
+  }
+  return out;
+}
+const WAY_IN = (o) => o.kind === 'door' || (o.kind === 'gap' && o.sillAbs <= 50 && o.height >= 1800);
+/**
+ * No way into the building: a building (the walls under one IfcBuilding; one group when the file does not say) with outside walls, and not one door
+ * (or full-height gap) in any of them. A door that is not on a BimCraft wall (another program's, an add-on's) is counted as a way in, because we do
+ * not know which wall it is in. A building with no outside wall we can find, or with no walls, is not judged.
+ */
+export function entryChecks(input) {
+  const out = [], outside = outsideWalls(input), walls = input.walls || [];
+  const groups = new Map();
+  for (const w of walls) { const k = w.building ?? ''; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(w); }
+  const strangers = (input.doorPoints || []);
+  for (const [b, list] of groups) {
+    const mine = list.filter((w) => outside.has(w.guid));
+    if (!mine.length) continue;
+    const guids = new Set(mine.map((w) => w.guid)), storeys = new Set(list.map((w) => w.storey));
+    const has = (input.openings || []).some((o) => guids.has(o.wall) && WAY_IN(o)) || strangers.some((d) => storeys.has(d.storey));
+    if (has) continue;
+    out.push(mk('openings', 'nodoorin', 'act', 'b' + b, { name: list[0].buildingName || '' }, [{ id: 'outsideWalls', value: mine.length, unit: 'count' }], mine.slice(0, 12).map((w) => w.guid), mine[0].storey));
+  }
+  return out;
+}
+/** Words that name a bedroom in an IfcSpace's number, name, long name or object type. English only. */
+export function isBedroomName(...texts) {
+  const s = texts.filter(Boolean).join(' ');
+  if (/\b(bed\s*-?\s*rooms?|bedrooms?|bdrms?)\b/i.test(s)) return true;
+  if (!/\b(master|br\s*-?\s*\d*|bed\s*\d+)\b/i.test(s)) return false;
+  return !/\b(bath(room)?s?|closet|wic|toilet|wc|ensuite|en-suite|hall(way)?|lobby|laundry|garage|corridor)\b/i.test(s);
+}
+/**
+ * A bedroom with no window in an outside wall that bounds it. The window must be on the stretch of wall that borders the room. A door to the
+ * outside is not a window; sill height and clear opening are not looked at (the file has the window's size, not whether a person can climb out).
+ */
+export function bedroomChecks(input) {
+  const out = [], outside = outsideWalls(input), byGuid = new Map((input.walls || []).map((w) => [w.guid, w]));
+  let n = 0;
+  for (const r of input.rooms || []) {
+    if (!isBedroomName(...(r.labels || [r.name]))) continue;
+    n++;
+    const rings = [r.poly, ...(r.holes || [])], near = (p, d) => rings.some((g) => ringDist(p, g) <= d);
+    const ok = (input.openings || []).some((o) => {
+      const w = byGuid.get(o.wall);
+      if (!w || o.kind !== 'window' || w.storey !== r.storey || !outside.has(w.guid)) return false;
+      return [0.25, 0.5, 0.75].some((f) => near(wallPoint(w, o.offset + o.width * f), w.t / 2 + 40));
+    });
+    if (!ok) out.push(mk('rooms', 'bedwindow', 'act', r.storey + ':' + Math.round(r.poly[0][0]) + ',' + Math.round(r.poly[0][1]), { name: r.name }, [{ id: 'area', value: r.area / 1e6, unit: 'm2' }], [r.guid, ...(r.walls || [])], r.storey));
+  }
+  return { findings: out, counted: n };
+}
+
+export function runDesignChecks(input, limits = {}) {
+  const { values: v } = cleanLimits(limits);
+  const rooms = roomChecks(input, v), beds = bedroomChecks(input);
+  const findings = [...openingChecks(input, v), ...entryChecks(input), ...rooms.findings, ...beds.findings, ...stairChecks(input, v), ...edgeChecks(input, v)];
+  findings.sort((a, b) => (a.level === b.level ? 0 : a.level === 'act' ? -1 : 1));
+  const shaped = new Set((input.walls || []).filter((w) => w.shaped).map((w) => w.guid));
+  return {
+    findings,
+    counted: { openings: (input.openings || []).filter((o) => o.kind !== 'gap').length, rooms: rooms.counted, bedrooms: beds.counted, stairs: (input.stairs || []).length, ramps: (input.ramps || []).length, floors: (input.slabs || []).filter((s) => s.edge).length },
+    skipped: [{ kind: 'shapedwall', n: (input.openings || []).filter((o) => shaped.has(o.wall) && o.kind !== 'gap').length }].filter((x) => x.n),
+  };
+}

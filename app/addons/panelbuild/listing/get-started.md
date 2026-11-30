@@ -1,0 +1,6 @@
+- Switch the add-on on in Settings, Add-ons, then open the Control panel layout tab.
+- Press Load the example to see a cabinet with two rails, two ducts, a drive and a door button, a terminal strip, and a document set in three languages.
+- Under Cabinet in 3-D, change the enclosure and add devices from the catalog; turn the view, or switch to the front or the side.
+- Read the findings under the picture: collisions, depth, rail ends and the duct gap.
+- Under Terminal strips, edit the numbers, wires and jumpers, then put the strip on a rail.
+- Under Document sets, pick a language and save its documents.

@@ -6,11 +6,11 @@
  * is used: workers do not see the page's import map.
  */
 self.onmessage = async (e) => {
-  const { clashUrl, A, B, tolerance } = e.data;
+  const { clashUrl, A, B, tolerance, skip } = e.data;   // skip: [[key, key]] pairs left out (#1988)
   try {
     const { clashes } = await import(clashUrl);
     let last = 0;
-    const result = clashes(A, B, { tolerance, onProgress: (done, total) => { const now = Date.now(); if (now - last > 120 || done === total) { last = now; self.postMessage({ progress: [done, total] }); } } });
+    const result = clashes(A, B, { tolerance, skip: skip || null, onProgress: (done, total) => { const now = Date.now(); if (now - last > 120 || done === total) { last = now; self.postMessage({ progress: [done, total] }); } } });
     self.postMessage({ result });
   } catch (err) {
     self.postMessage({ error: String(err && err.message || err) });   // i18n-ignore: an engine failure, shown inside a translated sentence

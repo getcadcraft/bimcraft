@@ -21,7 +21,7 @@ function download(name, text, type = 'text/plain') {
 
 export async function activate(api) {
   const c = cleanPack(await (await fetch(api.url('packs/' + PACKS[0] + '.json'))).json());
-  if (!c.ok) throw new Error('energy code pack: ' + c.errors.slice(0, 3).join('; '));
+  if (!c.ok) throw new Error(api.t('ec.err.pack', { why: c.errors.slice(0, 3).join('; ') }));
   // the words CBECC's project file uses (made from the program's own word lists; absent = the panel offers no project file)
   let words = null;
   try { const r = await fetch(api.url('packs/' + PACKS[0] + '.cbecc.json')); if (r.ok) words = await r.json(); } catch { words = null; }

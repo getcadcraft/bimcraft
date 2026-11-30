@@ -24,6 +24,7 @@ import { snapshotModel } from './model-ops.js';
 import { ModelWriter } from './model-write.js';
 import { readWalls } from './model-walls.js';
 import { DEVICES, KINDS, wallSpot, readDevices, placeDevices, changeDevice, removeDevices, isLight, isSwitch } from './res-elec.js';
+import { linkWallsAt, pickLinks } from './link-source.js';   // 0.12 FX.481 (/suggest #1990): a wall device can sit on a wall of a loaded linked model
 
 const LIMIT = 1000;
 const REACH = 600;   // the Electrical tool's own reach (res-ui.js elSpot): the nearest wall face within 600 mm
@@ -37,7 +38,7 @@ export function elecTools(env) {
   const E = () => { const ed = env.ed(); if (!ed) throw new ToolError('not_open', 'No IFC model is open in BimCraft.', { next: ['Open a model, then call this tool again.'] }); return ed; };
   const W = () => { const ed = E(); return new ModelWriter(ed.W, ed.api, ed.mid); };
   const edit = async (label, op) => { try { return await env.apply(label, op); } catch (e) { throw new ToolError(e?.key ? 'invalid_argument' : 'failed', refusal(e), { next: [] }); } };
-  const refusal = (e) => ({ 'res.err.elkind': 'That kind is not a device kind. Valid kinds: ' + KINDS.join(', ') + '.', 'res.err.elwall': 'A wall device needs a wall within 600 mm of its point.',
+  const refusal = (e) => ({ 'res.err.elkind': 'That kind is not a device kind. Valid kinds: ' + KINDS.join(', ') + '.', 'res.err.elwall': 'A wall device needs a wall within 600 mm of its point (a wall of this model, or of a loaded linked model).',
     'res.err.eltag': 'That tag is already used by another device.', 'model.err.nolevel': 'No such level.', 'model.err.gone': 'No such device.', 'res.err.elnotswitch': 'Only a switch, push button or sensor controls lights.' }[e?.key] || String(e?.key || e?.message || e));
   const level = (ref) => {
     const L = snapshotModel(E()).levels;
@@ -50,7 +51,7 @@ export function elecTools(env) {
   const devOut = (d, byGuid, levels) => ({
     guid: d.guid, kind: d.kind, tag: d.tag, level: levels.find((l) => l.id === d.storey)?.name ?? null, circuit: d.circuit, load_w: d.load, height_mm: r1(d.height),
     mount: DEVICES[d.kind].mount, at: d.at.map(r1), angle_deg: deg(d.angle),
-    wall: d.wall || null, side: d.wall ? d.side : null, offset_mm: d.wall ? r1(d.offset) : null,
+    wall: d.wall || null, side: d.wall ? d.side : null, offset_mm: d.wall ? r1(d.offset) : null, link: d.link || undefined,
     lights: isSwitch(d.kind) ? d.controls.filter((g) => byGuid.has(g)).map((g) => ({ guid: g, tag: byGuid.get(g).tag })) : undefined,
     switches: isLight(d.kind) ? [...byGuid.values()].filter((s) => s.controls.includes(d.guid)).map((s) => ({ guid: s.guid, tag: s.tag })) : undefined,
   });
@@ -58,13 +59,14 @@ export function elecTools(env) {
   return [
     {
       name: 'devices_add', group: 'edit', rollbackPreview: true, title: 'Add electrical devices',
-      description: 'Places electrical devices (sockets, switches, lights, sensors, detectors, boards) on a level in one undo step. Each has a kind, a point `at` [x, y] mm in the level\'s plan and optional wall, height_mm, angle_deg, circuit, load_w, tag. A wall device snaps to the nearest wall face within 600 mm of `at` like a click (give a point in the room near the wall to pick the room side, or `wall` from walls_list). Heights are mm above the level; defaults 300 for sockets, 1100 for switches, ceiling devices hang from the ceiling. Nothing is placed if any device is refused.',
+      description: 'Places electrical devices (sockets, switches, lights, sensors, detectors, boards) on a level in one undo step. Each has a kind, a point `at` [x, y] mm in the level\'s plan and optional wall, height_mm, angle_deg, circuit, load_w, tag. A wall device snaps to the nearest wall face within 600 mm of `at` like a click (give a point in the room near the wall to pick the room side, or `wall` from walls_list). Walls of loaded links count too. Heights are mm above the level; defaults 300 for sockets, 1100 for switches, ceiling devices hang from the ceiling. Nothing is placed if any device is refused.',
       inputSchema: obj({
         level: { type: 'string', description: 'A level\'s name or GlobalId, from model_describe.', minLength: 1, maxLength: 255 },
+        walls_from: { type: 'string', description: 'Which walls a wall device may sit on: "all" (this model and every loaded linked model; a wall of this model wins a tie), "model", "links", or one link\'s id or name from links_list.', minLength: 1, maxLength: 255, default: 'all' },
         devices: { type: 'array', minItems: 1, maxItems: 200, description: 'The devices to place.', items: obj({
           kind: { type: 'string', enum: KINDS, description: 'A device kind: ' + KINDS.join(', ') + '.' },
           at: { description: 'A point [x, y] in millimetres in the level\'s plan. A wall device snaps to the nearest wall face within 600 mm.', ...XY },
-          wall: GUID('Only this wall (a GlobalId from walls_list); the device sits on its face nearest to `at`.'),
+          wall: GUID('Only this wall (a GlobalId from walls_list, or from link_walls_list for a linked model\'s wall); the device sits on its face nearest to `at`.'),
           height_mm: { type: 'number', description: 'Height above the level in millimetres (default by kind).', minimum: 1, maximum: 100000 },
           angle_deg: { type: 'number', description: 'Facing in degrees, for a free or ceiling device (a wall device faces into the room).', minimum: -360, maximum: 360 },
           circuit: { type: 'string', description: 'Circuit name, e.g. "3".', maxLength: 20 },
@@ -72,11 +74,14 @@ export function elecTools(env) {
           tag: { type: 'string', description: 'A tag that no other device has (default: the next R1, S1, L1 ...).', minLength: 1, maxLength: 20 },
         }, ['kind', 'at']) },
       }, ['level', 'devices']),
-      outputSchema: obj({ devices: { type: 'array', description: 'The devices made, in order.', maxItems: 200, items: obj({ guid: { type: 'string', maxLength: 64 }, kind: { type: 'string', maxLength: 40 }, tag: { type: 'string', maxLength: 20 }, wall: { type: 'string', maxLength: 64 } }) },
+      outputSchema: obj({ devices: { type: 'array', description: 'The devices made, in order.', maxItems: 200, items: obj({ guid: { type: 'string', maxLength: 64 }, kind: { type: 'string', maxLength: 40 }, tag: { type: 'string', maxLength: 20 }, wall: { type: 'string', maxLength: 64 }, link: { type: 'string', description: 'The linked model whose wall it sits on, empty for a wall of this model.', maxLength: 255 } }) },
         undo: { type: 'string', description: 'The undo label.', maxLength: 80 } }),
       run: async (a) => {
         const l = level(a.level), ed = E();
-        const walls = readWalls(W(), l.id).map((x) => ({ guid: x.guid, a: x.a, b: x.b, t: x.t }));
+        const from = a.walls_from || 'all';
+        if (!['all', 'model', 'links'].includes(from) && !pickLinks(from).length) throw new ToolError('not_found', 'No loaded linked model "' + from + '".', { next: ['Call links_list: only loaded links can host a device.'] });
+        const walls = from === 'links' || !['all', 'model'].includes(from) ? [] : readWalls(W(), l.id).map((x) => ({ guid: x.guid, a: x.a, b: x.b, t: x.t }));
+        const far = from === 'model' ? [] : linkWallsAt(W(), l.id, from === 'all' ? 'links' : from);   // FX.481: walls of the loaded linked models, in this level's plan
         const have = new Set(readDevices(W()).map((d) => d.tag));
         const specs = [], tags = new Set();
         a.devices.forEach((d, i) => {
@@ -85,11 +90,13 @@ export function elecTools(env) {
           if (!D) throw unknownKind(d.kind);
           let sp = { at: d.at.slice(), angle: Number.isFinite(d.angle_deg) ? d.angle_deg * Math.PI / 180 : (D.mount === 'wall' ? 0 : Math.PI / 2) };
           if (D.mount === 'wall') {
-            const pool = d.wall ? walls.filter((x) => x.guid === d.wall) : walls;
-            if (d.wall && !pool.length) throw new ToolError('not_found', where + ': no wall with GlobalId ' + d.wall + ' on ' + l.name + '.', { next: ['Call walls_list for the level to get wall ids.'] });
-            const hit = wallSpot(pool, d.at, REACH);
-            if (!hit) throw new ToolError('invalid_argument', where + ': no wall within ' + REACH + ' mm of [' + d.at.join(', ') + '] for a ' + d.kind + ' (a wall device).', { next: ['Move `at` to within 600 mm of a wall face on ' + l.name + ', or give wall; walls_list shows the walls.'] });
-            sp = { at: hit.at, angle: hit.angle, wall: hit.wall, side: hit.side, offset: hit.offset };
+            const pool = d.wall ? walls.filter((x) => x.guid === d.wall) : walls, pool2 = d.wall ? far.filter((x) => x.guid === d.wall) : far;
+            if (d.wall && !pool.length && !pool2.length) throw new ToolError('not_found', where + ': no wall with GlobalId ' + d.wall + ' on ' + l.name + '.', { next: ['Call walls_list for the level to get wall ids, or link_walls_list for the walls of linked models.'] });
+            const h1 = wallSpot(pool, d.at, REACH), h2 = pool2.length ? wallSpot(pool2, d.at, REACH) : null;
+            const hit = h1 && (!h2 || h1.dist <= h2.dist) ? h1 : h2;
+            const hostWall = hit && hit === h2 ? pool2.find((x) => x.guid === hit.wall) : null;
+            if (!hit) throw new ToolError('invalid_argument', where + ': no wall within ' + REACH + ' mm of [' + d.at.join(', ') + '] for a ' + d.kind + ' (a wall device).', { next: ['Move `at` to within 600 mm of a wall face on ' + l.name + ', or give wall; walls_list shows the walls.', far.length ? 'link_walls_list shows the walls of the loaded linked models.' : 'If the walls are in a linked model, the person loads it in the Linked models section first (links_list shows what is loaded).'] });
+            sp = { at: hit.at, angle: hit.angle, wall: hit.wall, side: hit.side, offset: hit.offset, ...(hostWall ? { hostWall } : {}) };
           } else if (d.wall) throw new ToolError('invalid_argument', where + ': ' + d.kind + ' hangs from the ceiling; leave wall out.', { next: [] });
           if (d.tag) {
             const tg = d.tag.slice(0, 20);
@@ -102,7 +109,7 @@ export function elecTools(env) {
         void ed;
         const byId = new Map(readDevices(W()).map((x) => [x.guid, x]));
         const made = [...(r?.made?.keys?.() || [])].map((g) => byId.get(g)).filter(Boolean);
-        return { devices: made.map((d) => ({ guid: d.guid, kind: d.kind, tag: d.tag, wall: d.wall || '' })), undo: 'Assistant: add ' + specs.length + ' device' + (specs.length > 1 ? 's' : '') };
+        return { devices: made.map((d) => ({ guid: d.guid, kind: d.kind, tag: d.tag, wall: d.wall || '', link: d.link || '' })), undo: 'Assistant: add ' + specs.length + ' device' + (specs.length > 1 ? 's' : '') };
       },
     },
     {
@@ -126,7 +133,7 @@ export function elecTools(env) {
         if (a.circuit !== undefined) ch.circuit = a.circuit;
         if (a.load_w !== undefined) ch.load = a.load_w;
         if (a.height_mm !== undefined) ch.height = a.height_mm;
-        if (a.at !== undefined) ch.at = a.at;
+        if (a.at !== undefined) { ch.at = a.at; if (DEVICES[d.kind].mount === 'wall') ch.hostWalls = linkWallsAt(W(), d.storey, 'links'); }   // FX.481: it may land on a linked model's wall
         if (a.angle_deg !== undefined) ch.angle = a.angle_deg * Math.PI / 180;
         if (!Object.keys(ch).length) throw new ToolError('invalid_argument', 'Give at least one of tag, circuit, load_w, height_mm, at, angle_deg.', { next: [] });
         if (ch.tag && readDevices(W()).some((x) => x.guid !== a.guid && x.tag === ch.tag.trim())) throw new ToolError('invalid_argument', 'The tag "' + ch.tag + '" is used by another device.', { next: [] });

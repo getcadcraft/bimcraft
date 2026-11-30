@@ -1,0 +1,4 @@
+- An office or a team lead who wants every new project to begin with the same units, level names, first wall type, first sheet and annotation sizes.
+- A designer who starts many similar buildings and is tired of retyping the number of levels and the level height.
+- A person who works in both metric and imperial and wants a separate starting set for each.
+- A teacher who wants every student's new file to begin the same way.

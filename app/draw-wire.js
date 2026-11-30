@@ -16,11 +16,16 @@ import { mountPhasePlan } from './phases-ui.js';
 import { mountPicture } from './picture-ui.js';
 import { mountTraceRef } from './trace-ref-ui.js';
 import { mountModify } from './modify-ui.js';
+import { mountPlanGroups } from './plan-group-ui.js';   // 0.12 DOME.18
 import { mountSymbols } from './symbols-ui.js';
 import { mountGrids } from './model-grids-ui.js';
+import { mountStructure } from './struct-ui.js';   // 0.12 FX.478 / FX.479: Build › Beam, Footing
 import { mountPlanMeasure } from './model-measure-ui.js';
 import { mountRollover } from './rollover-bim.js';
 import { mountFloors } from './model-floors-ui.js';
+import { mountFloorFrame } from './floor-frame-ui.js';
+import { mountCeilings } from './ceiling-ui.js';
+import { mountHatch } from './hatch-ui.js';
 import { mountPanelFocus } from './panel-focus.js';
 import { t } from './i18n.js';
 import { mountSite } from './model-site-ui.js';
@@ -42,6 +47,7 @@ import { mountViewsBim } from './views-ui.js';
 import { mountReportAs } from './report-as.js';
 import { mountClassify } from './classify-ui.js';
 import { mountVerify } from './verify-ui.js';
+import { mountPurchase } from './purchase-ui.js';   // 0.12 SU.1813: Properties › Purchase, Schedules › Purchase list
 import { mountLod } from './lod/lod-ui.js';
 import { mountAudit } from './audit-ui.js';
 import { mountScheduleLayouts } from './schedule-layouts-ui.js';
@@ -126,11 +132,16 @@ export function mountDrawWire(ctx) {
   if (ST.modelUi) ST.picturesUi = mountPicture(ST.modelUi, { viewer: () => ST.viewer, entry: () => (ST.mode === 'ifc' ? cur() : null), save: saveIfc });   // 0.8 D8.8 (picture-ui.js)
   if (ST.modelUi) mountTraceRef(ST.modelUi);   // 0.8 SU.1055 (trace-ref-ui.js)
   if (ST.modelUi) mountModify(ST.modelUi);   // 0.8 D8.3 (modify-ui.js)
+  if (ST.modelUi) mountPlanGroups(ST.modelUi);   // 0.12 DOME.18: an add-on's group picked and dragged in the plan as one thing (plan-group-ui.js)
   if (ST.modelUi) mountSymbols(ST.modelUi);   // 0.8 GH.3-F/G (symbols-ui.js): Build › Symbol palette; plumbing plan symbols
   if (ST.modelUi) mountGrids(ST.modelUi);   // 0.6 DF.16 (model-grids-ui.js): grids and columns
+  if (ST.modelUi) mountStructure(ST.modelUi);   // 0.12 FX.478 / FX.479 (struct-ui.js): beams, pad footings, pile caps, piles
   if (ST.modelUi) mountPlanMeasure(ST.modelUi);   // 0.9 D9.3 (model-measure-ui.js): temporary measuring on the plan
   if (ST.modelUi) mountRollover(ST.modelUi);   // 0.10 BK.33 (rollover-bim.js): rest the pointer on a wall, door, window, room or dimension to read it
   if (ST.modelUi) mountFloors(ST.modelUi);   // 0.6 DF.18 (model-floors-ui.js): floors of any shape, ramps
+  if (ST.modelUi) mountHatch(ST.modelUi);   // 0.12 DOME.29 (hatch-ui.js): an access hatch in a ceiling or floor
+  if (ST.modelUi) mountCeilings(ST.modelUi);   // 0.12 DOME.28 (ceiling-ui.js): a ceiling by outline, Fill the rooms
+  if (ST.modelUi) mountFloorFrame(ST.modelUi);   // 0.12 DOME.30 (floor-frame-ui.js): a floor's Construction, concrete or framed with joists
   mountPanelFocus(root, { t });
   if (ST.modelUi) mountSite(ST.modelUi);   // 0.6 DF.20 (model-site-ui.js): the site, the building on it, levels
   if (ST.modelUi) mountSiteConstraints(ST.modelUi);   // 0.10 BK.104 (model-site-constraints-ui.js): building lines and servitudes; a wall over one is a Problems warning
@@ -150,6 +161,7 @@ export function mountDrawWire(ctx) {
   if (ST.modelUi) ST.classifyUi = mountClassify({ modelUi: ST.modelUi, t, status });   // 0.10 BK.94
   // 0.10 BK.64 / BK.49 (verify-ui.js): Properties › Verification, the plan's marks, Schedules › Verification; BK.65 / BK.20 (audit-ui.js): Model checks › Audit
   if (ST.modelUi) ST.verifyUi = mountVerify({ modelUi: ST.modelUi, t, status, who: authorOf });
+  if (ST.modelUi) ST.purchaseUi = mountPurchase({ modelUi: ST.modelUi, t, status });   // 0.12 SU.1813 (purchase-ui.js)
   if (ST.modelUi) ST.lodUi = mountLod({ root, modelUi: ST.modelUi, editor: () => (ST.mode === 'ifc' ? ST.editor : null), model: () => (ST.mode === 'ifc' ? ST.model : null), t, status: (text, isError) => status(text, isError) });   // 0.10 bim-lod-10 (BK.13-BK.101)
   ST.auditUi = mountAudit({ root, editor: () => (ST.mode === 'ifc' ? ST.editor : null), model: () => (ST.mode === 'ifc' ? ST.model : null), t, status: (text, isError) => status(text, isError), nameOfKey, verify: ST.verifyUi });
   if (ST.modelUi) window.bimcraftSchedules = mountScheduleLayouts(ST.modelUi, { status });   // 0.10 BK.39 / BK.29 / BK.149 / BK.142 / BK.47 (schedule-layouts-ui.js; after classification, so its columns are in): set-ups, the office layout, finishes, exports, figure links, the specification
@@ -185,6 +197,7 @@ export function mountDrawWire(ctx) {
         status(t('ask.found', { n: keys.length }));
       },
     },
+    checks: { clash: () => (ST.mode === 'ifc' && ST.viewer && ST.model ? ST.clashApi || null : null), ids: () => (ST.mode === 'ifc' && ST.editor ? ST.idsApi || null : null) },   // 0.12 AC.22 (check-tools.js)
     analysis: () => ST.analysisUi?.panel || null,   // 0.8 EG.31: frame_break runs the Analysis tab's Break it
     model: () => (ST.mode === 'ifc' ? ST.model : null),
     selection: () => (ST.viewer ? [...ST.viewer.selection] : []),
@@ -209,6 +222,7 @@ export function mountDrawWire(ctx) {
     select: (keys) => { if (!ST.viewer) return; ST.viewer.select(keys.length ? keys : null); afterPick(); if (ST.viewer.selection.size > 1) showMany(); else if (ST.viewer.selection.size) showProps(ST.viewer.selected); else clearProps(); },
     onSelection: (fn) => { const h = () => fn(); document.addEventListener('click', h); return () => document.removeEventListener('click', h); },
     after: afterEdit,
+    size: () => (ST.viewer ? ST.viewer.sizeIfc() : null),   // 0.12 DI.1: the model's width, depth, height in metres (the viewer's box, rebuilt after each edit)
   });
   // 0.6 DF.22 (cloud-slice-ui.js): a point cloud's slice on the plan; the cloud is cloud-ui.js's (pc, made on its first open)
   if (ST.modelUi) mountTrace(ST.modelUi, { readDrawing: readDrawingModel });   // 0.6 DF.23 (model-trace-ui.js)

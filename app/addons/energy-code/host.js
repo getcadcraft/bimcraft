@@ -111,8 +111,8 @@ export function readModel(w) {
 export function makeHost(api) {
   let writing = false;
   async function writeTo(targets, si) {
-    if (!api.model.current()) throw new Error('no model');
-    if (!(Number(si) > 0 && Number(si) <= 20)) throw new Error('U-factor out of range');
+    if (!api.model.current()) throw new Error(api.t('ec.err.no-model'));
+    if (!(Number(si) > 0 && Number(si) <= 20)) throw new Error(api.t('ec.err.u-range'));
     let n = 0;
     writing = true;
     try { await api.model.write(api.t('ec.bim.u.label'), (w) => { for (const [id, set] of targets(w)) { w.upsertPset(id, set, [['ThermalTransmittance', 'IFCTHERMALTRANSMITTANCEMEASURE', Number(si)]]); n++; } }); } finally { writing = false; }
@@ -126,8 +126,8 @@ export function makeHost(api) {
     /** T24.6: the wall type's U-factor (W/m²K, from the code's table) into each exterior wall of that type: Pset_WallCommon.ThermalTransmittance, which
      *  Heating and cooling loads (energy-bim.js uValues) read before the wall's layers. One undo step. Returns how many walls were written. */
     async writeWallU(typeKey, si) {
-      if (!api.model.current()) throw new Error('no model');
-      if (!(Number(si) > 0 && Number(si) <= 20)) throw new Error('U-factor out of range');
+      if (!api.model.current()) throw new Error(api.t('ec.err.no-model'));
+      if (!(Number(si) > 0 && Number(si) <= 20)) throw new Error(api.t('ec.err.u-range'));
       let n = 0;
       writing = true;
       try { await api.model.write(api.t('ec.bim.u.label'), (w) => { for (const x of readWalls(w)) if (x.assembly?.exterior && x.typeKey === typeKey) { w.upsertPset(x.id, 'Pset_WallCommon', [['ThermalTransmittance', 'IFCTHERMALTRANSMITTANCEMEASURE', Number(si)]]); n++; } }); } finally { writing = false; }
@@ -140,7 +140,7 @@ export function makeHost(api) {
     settings: {
       read: async () => (api.model.current() ? api.model.read((w) => { const p = project(w); return p === null ? null : (w.readPset(p, PSET) || {}).Settings ?? null; }) : null),
       async write(json) {
-        if (!api.model.current()) throw new Error('no model');
+        if (!api.model.current()) throw new Error(api.t('ec.err.no-model'));
         writing = true;
         try { await api.model.write(api.t('ec.bim.keep'), (w) => { const p = project(w); if (p !== null) w.upsertPset(p, PSET, [['Settings', 'IFCTEXT', json]]); }); } finally { writing = false; }
       },

@@ -79,3 +79,41 @@ ok(/^Section,Item/.test(link.bomCsv()), 'BOM as CSV');
   L3.update(d4);
   ok(L3.pending('three').length === 0 && L3.instrumentWrites(d4).writes.length === 0 && L3.bom().totals.instruments === 1, 'read back from 3D: adopted, nothing left to write, one instrument in the BOM');
 }
+
+// 0.12 FX.617: equipment placed with Draw > Build > Equipment (a building-services model: chiller, pump, boiler, air handler) read as P&ID equipment
+{
+  const pp = (owner, name, at, flow, nominal, kind = 'pipe') => ({ role: 'equipment', ownerGuid: owner, portName: name, kind, at, flow, nominal });
+  const placed = [
+    { guid: 'ch1', kind: 'chiller-air', tag: '' }, { guid: 'pu1', kind: 'pump', tag: 'PMP-1' }, { guid: 'bo1', kind: 'boiler', tag: '' },
+    { guid: 'fn1', kind: 'fan', tag: '' }, { guid: 'ahu1', kind: 'ahu', tag: '' },
+  ];
+  const ports = [
+    pp('ch1', 'chw-out', [0, 0, 500], 'SOURCE', '4'), pp('ch1', 'chw-in', [0, 600, 500], 'SINK', '4'), pp('ch1', 'condensate', [200, 0, 100], 'SOURCE', '1'),
+    pp('pu1', 'suction', [4000, 0, 500], 'SINK', '4'), pp('pu1', 'discharge', [4400, 0, 800], 'SOURCE', '4'),
+    pp('bo1', 'hw-out', [9000, 0, 500], 'SOURCE', '2'), pp('fn1', 'supply', [0, 0, 0], 'SOURCE', '300', 'duct'),
+    pp('ahu1', 'coil-in', [7000, 0, 500], 'SINK', '1-1/2'), pp('ahu1', 'coil-out', [7000, 400, 500], 'SOURCE', '1-1/2'),
+  ];
+  const me = PL.describeModelEquipment({ placed, ports, known: [], tagOf: () => '' });
+  const byTag = Object.fromEntries(me.map((e) => [e.tag, e]));
+  ok(me.length === 4 && !me.some((e) => e.guid === 'fn1'), 'the fan (duct ports only) is not a P&ID item; pump, chiller, boiler and air handler are', JSON.stringify(me.map((e) => e.tag)));
+  ok(byTag['CH-101'] && byTag['PMP-1'] && byTag['B-101'] && byTag['AHU-101'], 'the tag stays where the model has one, else kind prefix and number', Object.keys(byTag).join(','));
+  ok(byTag['PMP-1'].type === 'pump-cf' && byTag['CH-101'].type === 'exch-shell' && byTag['B-101'].nozzles.length === 1, 'pump = pump, chiller / boiler = exchanger');
+  const runs5 = [
+    { guid: 'q1', kind: 'pipe', system: 'chw', size: '4', points: [[0, 0, 500], [2000, 0, 500], [4000, 0, 500]] },
+    { guid: 'q2', kind: 'pipe', system: 'chw', size: '4', points: [[4400, 0, 800], [7000, 0, 500]] },
+  ];
+  const d5 = PL.describe3d({ equipment: [], modelEquipment: me, runs: runs5, specOf: () => '', placeEquip: EQ.placeEquipment, makeEquip: EQ.makeEquipment });
+  let st5 = null;
+  const L5 = new PL.PidLink(E, { get: () => st5, set: (v) => { st5 = v; } });
+  L5.update(d5);
+  const g5 = L5.graph();
+  ok(g5.equipment.length === 4 && g5.lines.length === 2, 'four pieces and two lines in the graph');
+  ok(JSON.stringify(g5.lines[0].from) === '{"equip":"CH-101","nozzle":"chw-out"}' && g5.lines[0].to && g5.lines[0].to.equip === 'PMP-1' && g5.lines[0].to.nozzle === 'suction', 'the run from the chiller port ends at the pump suction', JSON.stringify(g5.lines[0]));
+  ok(g5.lines[1].from.equip === 'PMP-1' && g5.lines[1].to.equip === 'AHU-101', 'discharge to the air handler coil', JSON.stringify(g5.lines[1]));
+  ok(L5.problems().every((x) => !/joined to no equipment/.test(JSON.stringify(x))), 'no line "joined to no equipment"');
+  L5.adoptPid();
+  const svg5 = L5.svg(0, {});
+  ok(svg5.includes('CH-101') && svg5.includes('PMP-1'), 'the sheet draws the chiller and the pump');
+  const again5 = L5.update(PL.describe3d({ equipment: [], modelEquipment: PL.describeModelEquipment({ placed, ports, known: [], tagOf: (g) => g5.equipment.find((e) => e.guid === g)?.tag || '' }), runs: runs5, specOf: () => '', placeEquip: EQ.placeEquipment, makeEquip: EQ.makeEquipment }));
+  ok(again5.added === 0 && again5.removed === 0, 'reading the model again keeps every tag (nothing added or removed)', JSON.stringify(again5));
+}

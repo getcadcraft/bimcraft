@@ -1,0 +1,21 @@
+{
+  "id": "eu-loads",
+  "name": "European heating and cooling loads",
+  "version": "0.12.0",
+  "apps": [
+    "bimcraft"
+  ],
+  "api": "1.4",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": [
+    "panel",
+    "files",
+    "storage"
+  ],
+  "description": "Design heat load per room and for the building by the EN 12831-1 method, and an hourly room model after EN ISO 52016-1: cooling peaks with their time, the building's coincident peak, monthly and annual needs, latent loads. Your country's national values are yours to type: none is shipped. A design aid, not a certificate.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "help": "./help/help.js",
+  "default": "off"
+}

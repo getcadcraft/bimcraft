@@ -17,7 +17,7 @@ Work the way BIM projects are organized: every view in one list, each plan cut w
    - **Floor plans**: each level. Click one to see its plan. The slider button beside it sets its view range (below). A plan that follows a template shows the template's name.
    - **Ceiling plans**: each level's reflected ceiling plan (below).
    - **Callouts**: each callout with the view it is drawn on, and {{ui:New callout}}. **Missing** lists callouts whose view is gone.
-   - **Elevations** and **Sections**: the four sides and every section line. Click one to open the drawing set they are drawn in.
+   - **Elevations** and **Sections**: the four sides and every section line. Click one to open it as a view in the same drawing area where the plans show, the way a floor plan opens. The open one is marked as current, and a click on a plan row takes you back to the plan. The drawing set (the sheets these views are drawn on) has its own button, {{ui:Drawing set…}}, under **Sheets**. See [Edit in elevations and sections](topic:edit-in-elevations).
    - **3D views**: the views you saved with {{ui:Views}}.
    - **Schedules**: click one to show it under the plan.
    - **Sheets**: the sheets you made, {{ui:New sheet}}, and {{ui:Drawing set…}} for the whole set made from the model.

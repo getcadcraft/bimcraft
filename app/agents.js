@@ -40,9 +40,14 @@
  *                           drawn wall moves through wall_change, a door or window along its wall through opening_change
  *   schedule_list / _read (read) · schedule_setup / _arrange / _remove (edit) · schedule_export (export) · finishes_get (read) · finishes_set (edit):
  *                           schedule set-ups in the office layout and room finishes (0.10 BK.61, BK.39, BK.29; schedule-agents.js)
+ *   products_list, product_check, product_replace, purchase_set, purchase_list   a generic replaced by a manufacturer's family
+ *                           (compared first) and purchase data (0.12 SU.1813, product-agents.js)
  *   wall_types_list read    the wall types with thickness and LOD tag; walls_swap_type (edit): many walls to one type in one undo step,
  *                           returns what moved (0.10 BK.7 / BK.16, wall-typeswap-agents.js)
  *   wall_change     edit    a drawn wall's ends or type; opening_change: a door's or window's offset, size, sill or type
+ *   0.12 #1981 (place-agents.js): columns_add, stair_add, roof_add, roof_plane_add, foundation_add, curtain_wall_add, ramp_add, railing_add,
+ *                           mep_run_add, equipment_add, room_set (edit) · equipment_kinds_list, rooms_list, building_elements_list (read):
+ *                           each commits the op the person's own tool commits, one undo step
  *   (live only) app_info, selection_get (read) · selection_set, undo (edit) · model_save (save) · usd_export (export, 0.7 AS.6)
  *   · render_still, render_queue (export, 0.7 AS.6, session assistants-gaps: render-tools.js, a copy of ModelCraft's; only in the
  *   window, when the page hands `render`; the headless package carries render-tools.js without the renderer it loads on use)
@@ -72,17 +77,22 @@ import { carbonTools } from './carbon-agents.js';
 import { cost5dTools } from './cost5d-agents.js';
 import { pvTools } from './pv-agents.js';
 import { simTools } from './sim-agents.js';   // 0.8 EG.48 / EG.49 (bim-sim_PART_2): people in the building, escape distances, room acoustics
+import { productTools } from './product-agents.js';   // 0.12 SU.1813: products_list, product_check, product_replace, purchase_set, purchase_list
 import { typeSwapTools } from './wall-typeswap-agents.js';   // 0.10 BK.7 / BK.16 (bk-typeswap-10): wall_types_list, walls_swap_type
 import { scheduleTools } from './schedule-agents.js';   // 0.10 BK.61 / BK.39 / BK.29 (bk-r3-schedules-10): schedule_list, _setup, _arrange, _read, _export, _remove, finishes_get, finishes_set
 import { autodimTools } from './autodim-agents.js';   // 0.8 EG.20
 import { narrationTools } from './narration-agents.js';   // 0.8 EG.50
 import { scanTools } from './scan-agents.js';
 import { scanProgressTools } from './scan-progress-agents.js';   // 0.8 EG.39 (bim-analysis_PART_4)   // 0.8 EG.37 (spikes_PART_4)
+import { circuitTools } from './elec-circuit-agents.js';   // 0.12 FX.480 (/suggest #1991): circuits, the panel schedule, wire size and voltage drop
+import { linkTools } from './link-agents.js';   // 0.12 FX.481 (/suggest #1990): linked models' walls and rooms, loads per room
 import { elecTools } from './elec-agents.js';   // 0.9 GH.10 (bim-hosts-09): devices_add, device_change, lights_set, devices_delete, devices_list
 import { mepTools } from './mep-agents.js';   // 0.8 EG.1–EG.4 (mep_PART_2's line 1)
 import { massingOptions, buildOption } from './program-mass.js';   // 0.8 EG.58 (bim_PART_2)
 import { readOptionSets, addMassOption, setCurrentOption, renameOption, removeMassOption, developOption } from './mass-options.js';   // 0.10 BK.44: massing options kept in the model
 import { withUnverified, trustTools } from './trust-agents.js';   // 0.11 BK.143 (assistant-10's mount line, landed by bim-core-11)
+import { placeTools } from './place-agents.js';   // 0.12 #1981 (sg-1981): the placing tools the Draw tools have, for assistants and scripts (both paths)
+import { checkTools } from './check-tools.js';   // 0.12 AC.22: clash_check, ids_check
 import { askTools } from './ask-tools.js';   // 0.8 AC.8 ★ (bim_PART_2): walls_find, rooms_find, elements_above_find
 
 const LIMIT = 1000;
@@ -373,13 +383,17 @@ export function modelTools(env) {
     ...scanTools({ ...env, scan: () => (typeof window !== 'undefined' ? window.bimcraftScan?.state?.slice : null), levels: () => snapshotModel(env.ed()).levels }),   // spikes_PART_4: EG.37 phone scan to walls
     ...scanProgressTools({ ...env, progress: () => (typeof window !== 'undefined' ? window.bimcraftScanProgress : null) }),   // EG.39: the scan against the model and the 4D schedule
     ...autodimTools({ ...env, levels: () => snapshotModel(env.ed()).levels }),   // bim-model_PART_4: EG.20 dimension a plan by rules
+    ...productTools(env),   // 0.12 SU.1813: replace a generic with a product (compared first) and purchase data
     ...typeSwapTools(env),   // bk-typeswap-10: swap many walls' type in one step, with the what-moved report (BK.7, BK.16)
     ...scheduleTools(env),   // bk-r3-schedules-10: schedule set-ups in the office layout, filled by the engine, exported; room finishes (BK.61, BK.39, BK.29)
     ...narrationTools(env),   // bim-model_PART_4: EG.50 narrated walkthroughs
     ...elecTools(env),   // bim-hosts-09: electrical devices for the assistant (GH.10)
+    ...circuitTools(env),   // FX.480: electrical circuits as objects
+    ...linkTools(env),   // FX.481: what the loaded linked models give
     ...mepTools(env),   // mep_PART_2: pipe, duct, cable and lighting calculations (EG.1–EG.4)
     ...energyTools(env), ...carbonTools(env), ...cost5dTools(env), ...pvTools(env),   // energy_PART_2: EnergyPlus, carbon, 5D cost and solar tools (EG.13–EG.17)
     ...simTools(env),   // bim-sim_PART_2: people_run, escape_check, acoustics_check (EG.48, EG.49)
+    ...placeTools({ ...env, levelRef }),   // 0.12 #1981: columns, stairs, roofs, roof planes, foundations, curtain walls, ramps, railings, pipe / duct runs, equipment, rooms (place-agents.js)
     {
       name: 'element_set', group: 'edit', rollbackPreview: true, title: 'Set a name or property',
       description: 'Change one element (by GlobalId): an attribute (Name, Description, ObjectType, Tag), or one property value by its name (and set name, when two sets have it). The value keeps the property\'s IFC type (numbers stay numbers). A value the element shares with others is copied for it first; a property of the element\'s type changes every element of that type and needs type: true. One undo step.',
@@ -583,6 +597,7 @@ export function installAgents(modelUi, app) {
   // 0.8 AC.8 ★ (bim_PART_2; ask-tools.js): "show me every 2-hour wall", "rooms under 70 sq ft", "what's above this ceiling". `app.ask` brings the model, the
   // property indexes, per-element boxes and the 3D highlight; without it (the contract checker, the headless core) the definitions are listed and answer "not open".
   for (const d of askTools(app.ask || { index: () => null, name: () => '' })) C.tool(d);
+  for (const d of checkTools({ index: () => app.ask?.index?.() ?? null, name: () => app.ask?.name?.() ?? '', checks: app.checks || {} })) C.tool(d);   // 0.12 AC.22: the Clash check and Check against IDS, read only
   for (const d of trustTools({ ed })) C.tool(d);   // BK.143: unverified_list (read only; only a person marks anything checked)
   // 0.7 AS.6 (assistants-gaps): the Render dialog's pictures and queue, through the page's own Render hooks (window only)
   if (app.render) for (const d of renderTools(C, app.render, { toolResult })) C.tool(d);

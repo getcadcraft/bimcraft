@@ -28,7 +28,7 @@ import { readRuns, planLayout, sectionOf, runVertices } from '../mep-model.js';
 export const SPOOL_PSET = 'CadCraft_Spool';
 export const SPOOL_DEFAULT_MAX = 6000;
 export const DUCT_PIECE_DEFAULT = 1500;
-export const SYS_CODE = { cw: 'CW', hw: 'HW', hwr: 'HWR', san: 'SAN', vent: 'V', storm: 'ST', chw: 'CHW', hhw: 'HHW', gas: 'G', fire: 'FP' };
+export const SYS_CODE = { cw: 'CW', hw: 'HW', hwr: 'HWR', san: 'SAN', vent: 'V', storm: 'ST', chw: 'CHW', hhw: 'HHW', cdw: 'CDW', gas: 'G', fire: 'FP' };
 export const spooled = (r) => r.kind === 'pipe' && r.mat === 'steel' && Number(r.spoolMax) > 0;
 export const spoolPrefix = (r) => (SYS_CODE[r.system] || 'P') + '-' + (String(r.line || '').trim() || '0');
 

@@ -1,0 +1,3 @@
+- Set the voltage drop, disconnection time, ambient temperature and related limits of the calculation in one step.
+- See each value with its standard, clause and whether it was read there.
+- Keep your own limits afterwards: every value stays a setting you can change.

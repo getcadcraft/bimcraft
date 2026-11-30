@@ -3,7 +3,7 @@ title: Files BimCraft opens and saves
 summary: Every format BimCraft opens, what it keeps, what it saves, where saved files go, and what changes between browsers and when you are offline.
 section: start
 order: 30
-keywords: formats, open, save, export, download, ifc, rvt, rfa, rte, rft, dwg, dxf, step, stp, csv, upload, privacy, file size
+keywords: formats, open, save, export, download, ifc, ifcopenshell, validator, valid ifc, tag, predefined type, rvt, rfa, rte, rft, dwg, dxf, step, stp, csv, upload, privacy, file size
 ---
 
 BimCraft reads files on your computer, in the browser tab. **Nothing is uploaded** to CadCraft or anyone else. When you save, BimCraft hands the browser a new file to download; it never writes over a file you opened.
@@ -33,10 +33,30 @@ BimCraft decides what a file is by looking at its first bytes as well as its nam
 
 ## What it saves
 
+{{ui:Close}} (in the {{ui:File}} menu, the panel on the left and the toolbar's {{ui:File}} group) closes the open model or drawing and goes back to the start, asking first when there are unsaved changes. If you put the start card away with {{ui:Don't show this again}}, the empty stage still shows {{ui:New building}} and {{ui:Open}}, and the {{ui:File}} menu has both.
+
 | You click | You get | Where |
 |---|---|---|
 | {{ui:Save as IFC}} | A new IFC file with your edits, named "*original name* (edited).ifc" | Your browser's downloads folder |
 | {{ui:Download CSV}} in the equipment schedule | A CSV of the items in the list, named "*drawing name* equipment.csv" | Your browser's downloads folder |
+
+### What Save as IFC checks for strict readers
+
+The file you save is made to pass IfcOpenShell's validator and buildingSMART's checks, so other programs and scripts can read it:
+
+- Short texts such as an element's Tag are written as plain text, as the schema asks (not as a typed label).
+- An element with a type leaves its predefined type (door, wall, water closet, boiler…) to its type, and a type's property sets are attached to the type itself.
+- A shape no element uses is left out.
+
+This is done on the file being written; the model you are working on is not changed. A model with no map position gets a note in the status line: {{ui:Measure}} › {{ui:Map origin…}} adds a projected coordinate system and a map conversion (see [Georeference with any projection](topic:georeference-any-projection)).
+
+### The IFC version
+
+Beside {{ui:Save as IFC}} a list called {{ui:IFC version}} says which IFC the file is saved as. A file you opened is saved in its own version: an IFC4 file as IFC4, an IFC2x3 file as IFC2x3, an IFC 4.3 file as IFC 4.3 (it is never taken back to an older version). For an IFC4 file you can choose **IFC 4.3 (ADD2)**: BimCraft writes the model as IFC4, then moves it to 4.3 and checks every value against the 4.3 schema. If anything cannot be carried over exactly (a value 4.3 does not allow, a class 4.3 no longer has), a list of notes is shown first, and you can save or cancel; nothing is left out without a note. The same choice is used for the IFC inside the handover package, the permit package and issued sets. Your pick of 4.3 is remembered for the next IFC4 file.
+
+An IFC2x3 file can be saved as IFC2x3, IFC4 or IFC 4.3: BimCraft moves it up one schema at a time and checks the result against the schema it names. IFC2x3 stored dates as separate records and IFC4 holds them as text, a space boundary with no building element is left out (IFC4 requires one), and a class IFC4 has no equivalent for stops the save and is named in the message, so you never get a half-converted file. The georeferencing property sets (ePSet_MapConversion, ePSet_ProjectedCRS) are carried as the property sets they were.
+
+IFC 4.3 files from CivilCraft open as they are. Their alignments (road and rail centrelines with their stationing) are drawn as lines in the 3D view and listed, with the start station, length, whether they have a vertical profile and cant, under {{ui:Quantity totals}} › {{ui:Infrastructure (IFC 4.3)}}. BimCraft keeps every alignment line exactly as it was when you save: drawing and editing alignments is done in CivilCraft.
 
 Other things are saved where they are made, each in its own topic: {{ui:USD}} ([Export the model as USD](topic:usd)), {{ui:Collada}} (.dae and the Google Earth .kmz: [Export the model as Collada or for Google Earth](topic:collada)), the .glb {{ui:For rendering}}, rendered pictures, sheets and plans as PDF, plans, elevations and sections as DWG or DXF ([Save a plan, elevation or section as DWG or DXF](topic:save-dwg-dxf)), schedules and lists as CSV, BCF issues, the COBie spreadsheet, family files, and registered scans as LAS or E57. BimCraft does not save project files, and it never changes the files you opened.
 

@@ -20,7 +20,7 @@
  * 0.7 LC.9 (session `mep-07`): equipment (mep/equip-ui.js, mounted here). A run started or ended on an equipment port snaps to
  * it, takes its size and system (at its start) and is fixed to it (`ends`), so it follows the equipment when it moves.
  */
-import { inlineFits, readRuns, placeRun, changeRun, removeRuns, addValve, removeValve, mepLayout, planLayout, sectionOf, runVertices, runDefaults, drainMinimum, along, runLength, readFixturePorts, drainPlan, sizeDrains,
+import { inlineFits, readRuns, placeRun, changeRun, removeRuns, addValve, removeValve, replaceValve, mepLayout, planLayout, sectionOf, runVertices, runDefaults, drainMinimum, along, runLength, readFixturePorts, drainPlan, sizeDrains,
   PIPE_SYSTEMS, DUCT_SYSTEMS, VALVE_KINDS, DUCT_SHAPES, systemLabel, pipeForFlow, ductForFlow, ductLoss, runSchedules } from './mep-model.js';
 import { MATERIALS, CLASSES, DEFAULT_CLASS, sizesFor, pipeSize, standardOf, stdFor, projectStandard, setProjectStandard, PLUMBING_STANDARDS, BR_MAX_VELOCITY } from './mep/pipes.js';
 import { readModelStandard, saveModelStandard } from './mep/standard.js';   // 0.8 SU.955 (mep-08)
@@ -229,7 +229,7 @@ export function mountMep(modelUi) {
     const spec = kind === 'pipe'
       ? { storey: levelGuid(), kind, system: o.system, mat: o.mat, cls: o.cls, size: o.size, slope: o.slope, points: pts, ends, insulation: specOfMaterial(o.mat)?.insulation || 0 }   // 0.9.1: a spec's default insulation
       : { storey: levelGuid(), kind, system: o.system, shape: o.shape, w: o.w, h: o.shape === 'round' ? o.w : o.h, flow: o.flow || 0, points: pts, ends };
-    A.commit(placeRun(spec), { label: t(kind === 'duct' ? 'mep.run.duct' : 'mep.run.pipe'), verb: t('model.verb.drew') });
+    commit(placeRun(spec), { label: t(kind === 'duct' ? 'mep.run.duct' : 'mep.run.pipe'), verb: t('model.verb.drew') });
   }
 
   // ---- what a level shows ----
@@ -274,8 +274,33 @@ export function mountMep(modelUi) {
     return { left, right, poly: [...left, ...right.slice().reverse()] };
   }
   const segs = (pts) => pts.slice(1).map((q, i) => [pts[i][0], pts[i][1], q[0], q[1]]);
+  /** #1989: a change refused because a leg is too short says which leg and which fittings, in the display unit, and marks them on the
+   *  plan in red (the leg, a square round each fitting) until the next change or tool; any other MEP refusal reads as its own words. */
+  const commit = (op, meta) => {
+    R.short = null;
+    A.commit(op, { ...meta, onError: (e, why) => {
+      if (e?.key === 'mep.err.short.at' && e.detail) {
+        const d = e.detail;
+        R.short = d;
+        A.host.status(t(e.key, { ...e.fill, need: L(d.need), have: L(Math.max(0, d.have)) }), true);
+        try { A.drawOverlay(); } catch { /* the plan is not open */ }
+        return;
+      }
+      A.host.status(e?.key && /^mep\./.test(e.key) ? t(e.key, e.fill || {}) : why, true);
+    } });
+  };
+  /** The red marks of R.short (#1989), as one plan symbol of the scene. */
+  function shortMarks(sc) {
+    const d = R.short, r = d && R.runs.find((x) => x.guid === d.run);
+    if (!r || !visible(r)) return;
+    const h = Math.max(60, (r.sec?.w || 100) * 0.6), box = (q) => [[q[0] - h, q[1] - h], [q[0] + h, q[1] - h], [q[0] + h, q[1] + h], [q[0] - h, q[1] + h]];
+    const lines = [[d.a[0], d.a[1], d.b[0], d.b[1]]];
+    for (const f of d.fits) { const b = box(f.at); for (let i = 0; i < 4; i++) lines.push([b[i][0], b[i][1], b[(i + 1) % 4][0], b[(i + 1) % 4][1]]); }
+    sc.symbols.push({ key: -1989, lines, dashed: [], color: '--layer-red', lw: 3, mepShort: true });
+  }
   function scene(sc) {
     const k = A.kb();
+    shortMarks(sc);
     for (const r of R.runs) {
       if (!visible(r)) continue;
       const parts = partsOf(r), sec = r.sec;
@@ -465,7 +490,7 @@ export function mountMep(modelUi) {
     const r = R.runs.find((x) => x.guid === items[0].guid);
     if (!r) return null;
     const meta = { label: t(r.kind === 'duct' ? 'mep.run.duct' : 'mep.run.pipe'), verb: t('model.verb.changed'), reselect: partKeys(r.guid) };
-    const run = (ch) => A.commit(changeRun(r.guid, ch), meta);
+    const run = (ch) => commit(changeRun(r.guid, ch), meta);
     kit.field(t('mep.system'), kit.select(sysList(r.kind), r.system, 'data-mp-mepsys', (v) => run(r.kind === 'pipe' ? { system: v, slope: r.slope || (PIPE_SYSTEMS[v]?.drain ? drainMinimum({ ...r, system: v }) || 0 : 0) } : { system: v })));
     if (r.kind === 'pipe') {
       // a material's nearest size by outside diameter when the run changes table or spec (0.9.1: specs name their sizes their own way)
@@ -512,7 +537,17 @@ export function mountMep(modelUi) {
       kit.field(t('mep.flow', { unit: t(imperial() ? 'mep.unit.gpm' : 'mep.unit.ls') }), fb, go);
     }
     r.valves.forEach((v, i) => {
-      kit.field(t('mep.valve.at', { kind: valveName(v), at: L(v.s) }), kit.button(t('mep.valve.del'), 'data-mp-mepdelvalve', () => A.commit(removeValve(r.guid, i), meta)));
+      // 0.12 SU.1813: Replace with another kind or a manufacturer's family at the same place (a generic valve → the real product)
+      const asPick = (k) => (String(k).startsWith('oem:') ? { kind: OEM_KIND, fam: k.slice(4) } : { kind: k });
+      const repl = el('select', { className: 'bc-mb-select', 'data-mp-mepreplacevalve': String(i), 'aria-label': t('mep.valve.replace') }, el('option', { value: '' }, t('mep.valve.replace')),
+        ...valveChoices().filter(([k]) => { const vv = asPick(k); return inlineFits(r, vv) && !(vv.kind === v.kind && (vv.fam || '') === (v.fam || '')); }).map(([k, label]) => el('option', { value: k }, label)));
+      repl.addEventListener('change', () => {
+        if (!repl.value) return;
+        const vv = asPick(repl.value), fam2 = vv.kind === OEM_KIND ? familyById(vv.fam) : null, fit2 = fam2 && r.sec ? sizeFits(fam2, r.sec) : null;
+        commit(replaceValve(r.guid, i, vv.kind, vv.fam), { ...meta, label: t('mep.valve.replace') });
+        A.host.status(fit2 && !fit2.ok ? t('mep.oem.warn.size', { name: fam2.name, have: fit2.nominal || fit2.have, want: sizeLabel(r.sec) }) : t('mep.valve.replaced', { from: valveName(v), to: valveName(vv) }), !!(fit2 && !fit2.ok));
+      });
+      kit.field(t('mep.valve.at', { kind: valveName(v), at: L(v.s) }), kit.button(t('mep.valve.del'), 'data-mp-mepdelvalve', () => commit(removeValve(r.guid, i), meta)), repl);
       // 0.9.1 #1499: a family is drawn at its own size, never stretched; said here when its ports are not the run's size
       const fam = v.kind === OEM_KIND ? familyById(v.fam) : null, fit = fam && r.sec ? sizeFits(fam, r.sec) : null;
       if (fit && !fit.ok) kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-input-err', 'data-mp-mepfamsize': '' }, t('mep.oem.warn.size', { name: fam.name, have: fit.nominal || fit.have, want: sizeLabel(r.sec) })));
@@ -656,7 +691,7 @@ export function mountMep(modelUi) {
         const n = runNear(p, 'pipe', A.pv().pxToMm(12));
         if (!n) { A.host.status(t('mep.err.nopipe'), true); return; }
         if (!spooled(n.r)) { A.host.status(t(n.r.mat === 'steel' ? 'mep.sp.err.none' : 'mep.sp.err.steel'), true); return; }
-        A.commit(changeRun(n.r.guid, { fieldWelds: [...n.r.fieldWelds, Math.round(n.a.s * 10) / 10].sort((a, b) => a - b) }), { label: t('mep.tool.weld'), verb: t('model.verb.placed'), reselect: partKeys(n.r.guid) });
+        commit(changeRun(n.r.guid, { fieldWelds: [...n.r.fieldWelds, Math.round(n.a.s * 10) / 10].sort((a, b) => a - b) }), { label: t('mep.tool.weld'), verb: t('model.verb.placed'), reselect: partKeys(n.r.guid) });
         return;
       }
       if (A.S.tool === 'valve') {
@@ -666,7 +701,7 @@ export function mountMep(modelUi) {
         if (!n) { A.host.status(t(want === 'duct' ? 'mep.err.noduct' : 'mep.err.nopipe'), true); return; }
         if (!inlineFits(n.r, v)) { A.host.status(t(want === 'duct' ? 'mep.err.valve.pipe' : 'mep.err.valve.duct'), true); return; }
         const fam = v.kind === OEM_KIND ? familyById(v.fam) : null, fit = fam ? sizeFits(fam, n.r.sec) : null;
-        A.commit(addValve(n.r.guid, n.a.s, v.kind, v.fam), { label: valveName(v), verb: t('model.verb.placed'), reselect: partKeys(n.r.guid) });
+        commit(addValve(n.r.guid, n.a.s, v.kind, v.fam), { label: valveName(v), verb: t('model.verb.placed'), reselect: partKeys(n.r.guid) });
         if (fit && !fit.ok) A.host.status(t('mep.oem.warn.size', { name: fam.name, have: fit.nominal || fit.have, want: sizeLabel(n.r.sec) }), true);
         return;
       }
@@ -683,7 +718,7 @@ export function mountMep(modelUi) {
       return false;
     },
     escape() { if (R.pts.length) { R.pts = []; R.ends = [null, null]; hint('mep.hint.' + A.S.tool); return true; } return false; },
-    toolChanged(name) { R.pts = []; R.ends = [null, null]; R.hover = null; R.valveHover = null; bindRows(); if (['pipe', 'duct', 'valve', 'weld'].includes(name)) { const m = A.root.querySelector('[data-res-tools]'); if (m?.open) m.open = false; } },
+    toolChanged(name) { R.short = null; R.pts = []; R.ends = [null, null]; R.hover = null; R.valveHover = null; bindRows(); if (['pipe', 'duct', 'valve', 'weld'].includes(name)) { const m = A.root.querySelector('[data-res-tools]'); if (m?.open) m.open = false; } },
     refresh() { syncStandard(); read(); bindRows(); },
     ownKeys(set, k) { for (const r of R.runs) for (const p of r.parts) set.add(k + p); },
     snapCtx(ctx) { ctx.points = [...(ctx.points || []), ...R.runs.filter((r) => visible(r)).flatMap((r) => [r.verts[0], r.verts[r.verts.length - 1]].map((v) => [v[0], v[1]]))]; },
@@ -713,7 +748,7 @@ export function mountMep(modelUi) {
   // the Schedules panel gets pipes, ducts and fittings
   const schedSel = A.root.querySelector('[data-msched-kind]');
   if (schedSel && !schedSel.querySelector('option[value="pipes"]')) schedSel.append(el('option', { value: 'pipes' }, t('model.sch.pipes')), el('option', { value: 'ducts' }, t('model.sch.ducts')), el('option', { value: 'mepfit' }, t('model.sch.mepfit')));
-  if (typeof window !== 'undefined') window.bimcraftMep = { state: R, api: A };   // for tests
+  if (typeof window !== 'undefined') window.bimcraftMep = { state: R, api: A, commit };   // for tests (commit: a change through the panel's own refusal handling, #1989)
   EQ = mountEquipment(modelUi);   // 0.7 LC.9: equipment with ports, the Connections check
   mountPipeSpecs(modelUi);        // 0.9.1 #1499: Build › Pipe specs…
   mountOemFamilies(modelUi, { changed: () => { const b = A.root.querySelector('[data-eq-fields]'); if (b) b.dataset.kind = ''; bindRows(); } });   // 0.9.1 #1499: Build › Families…

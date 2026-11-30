@@ -289,7 +289,7 @@ export function draftingItem(d, key) {
 export const TAG_PSET = 'CadCraft_DraftTag';
 export function putDrafting(tag, items) {
   const T = String(tag || '').replace(/[^A-Za-z0-9._-]/g, '').slice(0, 40);
-  if (!T) throw new Error('putDrafting: a tag');
+  if (!T) throw new Error('putDrafting: a tag'); // i18n-ignore: developer assertion
   const list = (items || []).slice(0, 4000);
   return op((w) => {
     const old = readDrafting(w).filter((d) => { try { return (w.readPset(d.id, TAG_PSET) || {}).Tag === T; } catch { return false; } }).map((d) => d.id);

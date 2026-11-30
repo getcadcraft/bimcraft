@@ -28,12 +28,14 @@
  *
  *   EQUIPMENT · equipmentDefaults(kind) · equipmentItem(kind, values) · portsAt(eq) (plan positions) · readEquipment(w)
  *   placeEquipment(spec) → op · changeEquipment(guid, changes) → op · removeEquipment(guids) → op
+ *     changes.kind (0.12 SU.1813): Replace with another kind, e.g. { kind: 'oem', values: { family } } — a manufacturer's family in the
+ *     generic's place; its ports are made again and runs fixed to the old ones follow (regenMep), the class follows the kind
  *   writePorts(w, elementId, ports, opts) (also the add-on API's mep.addPorts)
  * Item coordinates: origin at the centre of the bottom of the body (a diffuser or grille: the centre of its face), X along its
  * length, Z up; a placement turns it about Z by `rot` degrees and puts that origin at x, y, z above the level.
  */
 import { op } from '../model-ops.js';
-import { ids, val, deleteLine } from '../ifc-util.js';
+import { ids, val, deleteLine, replaceLine, retypeLine } from '../ifc-util.js';
 import { round } from '../model-write.js';
 import { STEEL } from './tables.js';
 import { PSETS } from '../ifc-place.js';
@@ -282,7 +284,7 @@ export function equipmentItem(kind, values, { name = '' } = {}) {
     }),
   };
 }
-const IFC4_NAME = { IFCUNITARYEQUIPMENT: 'IfcUnitaryEquipment', IFCFAN: 'IfcFan', IFCPUMP: 'IfcPump', IFCBOILER: 'IfcBoiler', IFCAIRTERMINALBOX: 'IfcAirTerminalBox', IFCAIRTERMINAL: 'IfcAirTerminal', IFCTANK: 'IfcTank', IFCPIPEFITTING: 'IfcPipeFitting', IFCSPACEHEATER: 'IfcSpaceHeater', IFCVALVE: 'IfcValve' };   // + 0.8 SU.888 (sx-mep): refnet joints
+const IFC4_NAME = { IFCUNITARYEQUIPMENT: 'IfcUnitaryEquipment', IFCFAN: 'IfcFan', IFCPUMP: 'IfcPump', IFCBOILER: 'IfcBoiler', IFCCHILLER: 'IfcChiller', IFCAIRTERMINALBOX: 'IfcAirTerminalBox', IFCAIRTERMINAL: 'IfcAirTerminal', IFCTANK: 'IfcTank', IFCPIPEFITTING: 'IfcPipeFitting', IFCSPACEHEATER: 'IfcSpaceHeater', IFCVALVE: 'IfcValve' };   // + 0.8 SU.888 (sx-mep): refnet joints
 
 /** Where each port of a placed piece sits, in its storey's plan mm, and the way it faces. */
 export function portsAt(eq) {
@@ -294,7 +296,7 @@ export function portsAt(eq) {
 
 // ---- reading ----
 const readJson = (s, d) => { try { const v = JSON.parse(String(s || '')); return v ?? d; } catch (e) { return d; } };
-const EQ_CLASSES = ['IFCUNITARYEQUIPMENT', 'IFCFAN', 'IFCPUMP', 'IFCBOILER', 'IFCAIRTERMINALBOX', 'IFCAIRTERMINAL', 'IFCTANK', 'IFCENERGYCONVERSIONDEVICE', 'IFCFLOWMOVINGDEVICE', 'IFCFLOWCONTROLLER', 'IFCFLOWTERMINAL', 'IFCFLOWSTORAGEDEVICE', 'IFCPIPEFITTING', 'IFCFLOWFITTING', 'IFCSPACEHEATER', 'IFCVALVE'];   // + 0.9.1: radiators / convectors (mep/equip-more.js), a manufacturer's valve placed as equipment   // + 0.8 SU.888 (sx-mep): refnet joints (mep/hvac.js); run fittings carry no CadCraft_MepEquipment and are skipped
+const EQ_CLASSES = ['IFCUNITARYEQUIPMENT', 'IFCFAN', 'IFCPUMP', 'IFCBOILER', 'IFCCHILLER', 'IFCAIRTERMINALBOX', 'IFCAIRTERMINAL', 'IFCTANK', 'IFCENERGYCONVERSIONDEVICE', 'IFCFLOWMOVINGDEVICE', 'IFCFLOWCONTROLLER', 'IFCFLOWTERMINAL', 'IFCFLOWSTORAGEDEVICE', 'IFCPIPEFITTING', 'IFCFLOWFITTING', 'IFCSPACEHEATER', 'IFCVALVE'];   // + 0.9.1: radiators / convectors (mep/equip-more.js), a manufacturer's valve placed as equipment   // + 0.8 SU.888 (sx-mep): refnet joints (mep/hvac.js); run fittings carry no CadCraft_MepEquipment and are skipped
 export function readEquipment(w) {
   const so = w.storeyOf(), out = [], seen = new Set();
   syncMepData(w);
@@ -391,6 +393,8 @@ function writeSets(w, id, eq, item) {
     ['Z', 'IFCLENGTHMEASURE', round(eq.z || 0, 3)], ['Rotation', 'IFCPLANEANGLEMEASURE', round(eq.rot || 0, 6)], ['Tag', 'IFCLABEL', eq.tag || ''], ['Generic', 'IFCBOOLEAN', eq.kind !== 'oem']]);   // 0.9.1: a manufacturer's family is not a generic body
   w.upsertPset(id, PSETS.library, w.libraryProps(item, { library: 'cadcraft-generic' }));
   w.upsertPset(id, PSETS.equipment, w.equipmentProps(item));
+  // FX.614: a kind may add its own sets (mep/plant.js: the capacity, electrical input and clearances a schedule or the asset register reads)
+  for (const [name, rows] of EQUIPMENT[eq.kind].psets?.(eq.values, w) || []) w.upsertPset(id, name, rows);
 }
 /** Systems: the element joins the system of each of its ports (made when missing, as runs do). */
 function assignSystems(w, id, item) {
@@ -430,9 +434,27 @@ export function changeEquipment(guid, ch) {
   return op((w) => {
     const cur = readEquipment(w).find((e) => e.guid === guid);
     if (!cur) refuse('mep.err.none');
-    const eq = { ...cur, ...c, values: c.values ? equipmentValues(cur.kind, { ...cur.values, ...c.values }) : cur.values };
+    // 0.12 SU.1813: Replace: another kind (a generic pump → a manufacturer's family, kind 'oem'); place, turn, level and tag stay
+    const kind = c.kind && c.kind !== cur.kind ? c.kind : cur.kind;
+    if (kind !== cur.kind && !EQUIPMENT[kind]) refuse('mep.eq.err.kind');
+    const eq = { ...cur, ...c, kind, values: kind !== cur.kind ? equipmentValues(kind, c.values || {}) : c.values ? equipmentValues(cur.kind, { ...cur.values, ...c.values }) : cur.values };
+    if (kind !== cur.kind) c.values = eq.values;
     const item = equipmentItem(eq.kind, eq.values, { name: c.name || val(w.api.GetLine(w.mid, cur.id, false).Name) || eq.kind });
-    const line = w.touch(cur.id);
+    let line = w.touch(cur.id);
+    if (kind !== cur.kind) {
+      // the occurrence class follows the kind (a family that stands for a pump is an IfcPump): written again under the same id, as ifc-place.js swap does
+      const want = clsFor(kind, eq.values), have = (line.constructor?.name || '').toUpperCase(), to = w.v4 ? want[0] : want[3];
+      if (to && have && have !== to) {
+        const g = line.GlobalId?.value ?? line.GlobalId;
+        const tag = retypeLine(w.api, w.mid, { Tag: line.Tag ?? null }).Tag;
+        const args = [g, line.OwnerHistory, line.Name, line.Description, line.ObjectType, line.ObjectPlacement, line.Representation, tag, ...(w.v4 ? [want[2]] : [])];
+        const e = w.api.CreateIfcEntity(w.mid, w.api.GetTypeCodeFromName(to), ...args);
+        e.expressID = cur.id;
+        replaceLine(w.api, w.mid, e);
+        (w.journal.retyped ??= []).push(cur.id);
+        line = w.touch(cur.id);
+      }
+    }
     if (c.tag !== undefined) { line.Tag = eq.tag ? w.L(eq.tag) : null; }
     if (c.name) line.Name = w.L(c.name);
     w.write(line);

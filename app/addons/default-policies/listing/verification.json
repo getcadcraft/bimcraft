@@ -1,0 +1,9 @@
+{
+ "cases": [
+  {
+   "id": "dp-engine",
+   "name": "The defaults engine and its file",
+   "result": "101 checks pass and none fail: every policy's value is checked against its kind, an unset policy answers 'not set', per-system pairs, reset by app, the file round trip, and a file with an unknown or invalid policy still loads with that policy named (node tools/defaults/test.mjs, run 2026-11-28)"
+  }
+ ]
+}

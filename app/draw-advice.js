@@ -52,7 +52,18 @@ export function columnAdvice(c, height) {
   if (Number.isFinite(height) && !(height >= U.tall)) out.push(['tall', { is: mm(height), lo: U.tall }]);
   return out;
 }
-export const rampAdvice = (r) => (!(r.width >= USUAL.ramp.width) ? [['width', { is: mm(r.width), lo: USUAL.ramp.width }]] : []);
+const rampSlopeText = (k) => '1:' + Math.round(k * 10) / 10;
+/** 0.12.1 DOME.13: a curved ramp's slope is the centre line's (r.slope, run per rise) and its inner edge is steeper (r.innerSlope): both are compared with the planning value 1:12. */
+export function rampAdvice(r) {
+  const out = [];
+  if (!(r.width >= USUAL.ramp.width)) out.push(['width', { is: mm(r.width), lo: USUAL.ramp.width }]);
+  if (r.shape === 'curved') {
+    if (r.slope < RAMP_PLANNING - 1e-9) out.push(['steep', { is: rampSlopeText(r.slope), lo: rampSlopeText(RAMP_PLANNING) }]);
+    if (r.innerSlope > 0 && r.innerSlope < RAMP_PLANNING - 1e-9) out.push(['inner', { is: rampSlopeText(r.innerSlope), lo: rampSlopeText(RAMP_PLANNING) }]);
+  }
+  return out;
+}
+export const RAMP_PLANNING = 12;   // the usual steepest accessible ramp, run per rise (a planning value, as model-ramps.js uses)
 export const openingAdvice = (op) => (!(op.width >= USUAL.opening.size && op.height >= USUAL.opening.size) ? [['size', { w: mm(op.width), h: mm(op.height), lo: USUAL.opening.size }]] : []);
 
 export const gridAdvice = (len) => (!(len >= USUAL.grid.length) ? [['short', { is: mm(len), lo: USUAL.grid.length }]] : []);

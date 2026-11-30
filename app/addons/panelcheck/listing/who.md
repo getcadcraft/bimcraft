@@ -1,0 +1,3 @@
+- A panel builder who wants a quick answer on whether a cabinet will run too hot before choosing the enclosure size or a fan.
+- A machine builder writing the safety-function part of a risk file, who needs the performance level worked out from the parts' own figures.
+- A designer who has to put a short-circuit current rating on a panel's nameplate and wants to see which part holds it down.

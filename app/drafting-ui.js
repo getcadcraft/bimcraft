@@ -153,7 +153,9 @@ export function mountDrafting(modelUi, views) {
       if (!v) { A.host.status(t('model.err.typed'), true); return false; }
       const last = D.pts[D.pts.length - 1] || null;
       let q = null;
-      if (v.kind === 'abs') q = [v.x, v.y];
+      const along = v.kind === 'len' ? A.trackAlong?.(v.len) : null;   // 0.12 (#1976): a length along the tracking line, from its acquired point
+      if (along) q = along;
+      else if (v.kind === 'abs') q = [v.x, v.y];
       else if (!last) { A.host.status(t('model.typed.first'), true); return false; }
       else if (v.kind === 'rel') q = [last[0] + v.dx, last[1] + v.dy];
       else if (v.kind === 'polar') q = [last[0] + v.len * Math.cos(v.angle * Math.PI / 180), last[1] + v.len * Math.sin(v.angle * Math.PI / 180)];

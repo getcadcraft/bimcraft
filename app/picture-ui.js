@@ -428,7 +428,7 @@ export function mountPicture(modelUi, host = {}) {
     });
   }
   /** Before Save as IFC writes: null (nothing is kept outside the file) | { cancel } | { bytes, name, mime, types, notice }. */
-  async function beforeSave(editor, ifcName, { handover = [] } = {}) {   // handover: BK.114, the attached handover files that are loaded ([{ loc, bytes }])
+  async function beforeSave(editor, ifcName, { handover = [], convert = null } = {}) {   // convert: 0.11 IFC43.2, the IFC version pick (bytes → { bytes, n } | null)   // handover: BK.114, the attached handover files that are loaded ([{ loc, bytes }])
     const w = new ModelWriter(editor.W, editor.api, editor.mid);
     const o = outside(w);
     const base = String(ifcName || 'model').replace(/\.ifc$/i, '');
@@ -452,14 +452,19 @@ export function mountPicture(modelUi, host = {}) {
       const tr = transient(editor, (ww) => { const m = migrateFor()(ww); return { ...m, files: bundleFiles(ww) }; });
       let ifc, files;
       try { ifc = editor.save(); files = tr.result.files; } finally { tr.undo(); }
-      const zip = await makeBundle({ ifc, modelFile: base + '.ifc', name: base, schema: editor.api.GetModelSchema?.(editor.mid) || '', pictures: files, handover, deflate: deflateRaw });
-      return { bytes: zip, name: base + '.ccbundle', mime: 'application/zip', types: [{ description: 'CadCraft project bundle', extensions: ['.ccbundle'] }], notice: t('pic.save.bundled', { n: files.length }) + (handover.length ? ' ' + t('handover.save.bundled', { n: handover.length }) : '') };   // i18n-ignore: a file type label
+      let notes = 0;
+      if (convert) { const c = await convert(ifc); if (!c) return { cancel: true }; ifc = c.bytes; notes = c.n; }
+      const schema = convert ? (/FILE_SCHEMA\s*\(\s*\(\s*'([^']*)'/.exec(new TextDecoder('latin1').decode(ifc.subarray(0, 4096))) || [])[1] || '' : editor.api.GetModelSchema?.(editor.mid) || '';   // the schema the file now says
+      const zip = await makeBundle({ ifc, modelFile: base + '.ifc', name: base, schema, pictures: files, handover, deflate: deflateRaw });
+      return { notes, bytes: zip, name: base + '.ccbundle', mime: 'application/zip', types: [{ description: 'CadCraft project bundle', extensions: ['.ccbundle'] }], notice: t('pic.save.bundled', { n: files.length }) + (handover.length ? ' ' + t('handover.save.bundled', { n: handover.length }) : '') };   // i18n-ignore: a file type label
     }
     const tr = transient(editor, embedFor(P.LIMITS.embedBytes));
     let bytes;
     try { bytes = editor.save(); } finally { tr.undo(); }
     const r = tr.result;
-    return { bytes, notice: r.left.length || r.lost.length ? t('pic.save.leftout', { n: r.left.length + r.lost.length }) : (r.embedded ? t('pic.save.embedded', { n: r.embedded }) : '') };
+    let notes = 0;
+    if (convert) { const c = await convert(bytes); if (!c) return { cancel: true }; bytes = c.bytes; notes = c.n; }
+    return { bytes, notes, notice: r.left.length || r.lost.length ? t('pic.save.leftout', { n: r.left.length + r.lost.length }) : (r.embedded ? t('pic.save.embedded', { n: r.embedded }) : '') };
   }
 
   // ---- paste (0.8 D8.15): a copied area at its size, or a picture from the system clipboard ----

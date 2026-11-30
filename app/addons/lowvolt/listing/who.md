@@ -1,0 +1,4 @@
+- An electrical designer who wants cable sizes, voltage drops and fault currents for a small or medium installation before the formal calculation.
+- A contractor checking that a planned circuit disconnects in time and that its breaker does not trip the one upstream.
+- A building services engineer who has circuits in a BimCraft model and wants them calculated without typing them again.
+- A student learning how demand, cable capacity, voltage drop, fault current and protection fit together.

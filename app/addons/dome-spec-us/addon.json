@@ -1,10 +1,12 @@
 {
   "id": "dome-spec-us",
   "name": "Dome spec: United States",
-  "version": "0.11.1",
+  "version": "0.12.1",
   "apps": [
     "bimcraft",
-    "cadcraft"
+    "cadcraft",
+    "modelcraft",
+    "supercadstudio"
   ],
   "api": "1.0",
   "license": "Apache-2.0",

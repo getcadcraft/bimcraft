@@ -6,10 +6,11 @@
  */
 import { rules } from './rules-hook.js';
 import { steelPreview } from './steelstair-bim.js';
-import { stairLayout, changeStair, STAIR_KINDS } from './res-stair.js';
+import { stairLayout, changeStair, STAIR_KINDS, stairErrorKey } from './res-stair.js';
 import { libraryTypes, typeFromItem as fenceTypeFromItem } from './fence/index.js';
 import { placeFenceParts } from './fence-bim.js';
 import { placeRailing, changeRailing, railingParts } from './res-railing.js';
+import { placeHalfWall } from './half-walls.js';   // 0.12.1 DOME.21
 import { el } from './ui-util.js';
 
 export function mountRsuStairs(ctx) {
@@ -22,8 +23,9 @@ export function mountRsuStairs(ctx) {
     const dx = q[0] - st.start[0], dy = q[1] - st.start[1];
     if (Math.hypot(dx, dy) < 50) return null;
     const lv = ctx.A.level(), above = ctx.A.levelAbove();
-    const height = above ? above.elevation - lv.elevation : lv.height;
-    return { kind: st.kind, turn: st.turn, width: st.width, railings: st.railings, start: st.start, angle: Math.atan2(dy, dx) * 180 / Math.PI, height, ...packStair(st.kind) };
+    const up = st.top === 'rise' && st.kind !== 'steel';   // 0.12.1 DOME.13: up a typed rise: no level involved
+    const height = up ? st.rise : above ? above.elevation - lv.elevation : lv.height;
+    return { kind: st.kind, turn: st.turn, width: st.width, railings: st.railings, start: st.start, angle: Math.atan2(dy, dx) * 180 / Math.PI, height, top: up ? 'rise' : 'level', rise: up ? st.rise : 0, ...packStair(st.kind) };
   }
   /** 0.8 REG.1: a new stair starts from the riser and tread the regulations add-on gives (a spiral keeps its own labelled defaults; none without an add-on). */
   function packStair(kind) {
@@ -44,7 +46,7 @@ export function mountRsuStairs(ctx) {
     const k = ctx.A.kb(), levels = ctx.A.S.data?.levels || [];
     for (const st of R.stairs) {
       if (!st.layout) continue;
-      const i = levels.findIndex((l) => l.id === st.storey), top = st.topLevel ? levels.find((l) => l.guid === st.topLevel) : levels[i + 1];
+      const i = levels.findIndex((l) => l.id === st.storey), top = st.top === 'rise' ? null : st.topLevel ? levels.find((l) => l.guid === st.topLevel) : levels[i + 1];   // 0.12.1 DOME.13: up a rise arrives on no level
       if (st.storey === ctx.A.S.level) scene.symbols.push(stairSymbols(st.layout, false, k, k + st.id));
       else if (top && top.id === ctx.A.S.level) scene.symbols.push(stairSymbols(st.layout, true, k, k + st.id));
     }
@@ -80,8 +82,9 @@ export function mountRsuStairs(ctx) {
         o.hud = { p: st.at?.p || st.start, text: t('steel.hud', { n: pv.n, r: L(pv.riser), d: L(pv.going), f: pv.flights }) };
         return;
       }
+      if (spec.top === 'rise' && !(spec.rise >= 100)) { o.hud = { p: st.at?.p || st.start, text: t(spec.rise > 0 ? 'res.err.stairrise.small' : 'res.err.stairrise') }; return; }
       const L2 = stairLayout(spec);
-      if (L2.error) { o.hud = { p: st.at?.p || st.start, text: t(L2.error) }; return; }
+      if (L2.error) { o.hud = { p: st.at?.p || st.start, text: t(stairErrorKey(L2.error, spec.top)) }; return; }
       const sym = stairSymbols(L2, false, 0, null);
       o.symbols.push({ lines: sym.lines, thin: [...sym.thin, ...sym.dashed] });
       for (const side of L2.sides) for (let i = 0; i + 1 < side.length; i++) o.dashed.push([side[i][0], side[i][1], side[i + 1][0], side[i + 1][1]]);
@@ -94,6 +97,7 @@ export function mountRsuStairs(ctx) {
       for (const q of pts) o.points.push(q);
       const all = rl.at ? [...pts, rl.at.p] : pts;
       for (let i = 0; i + 1 < all.length; i++) o.lines.push([all[i][0], all[i][1], all[i + 1][0], all[i + 1][1]]);
+      if (rl.kind === 'halfwall' && all.length > 1) { const band = bandOf(all, rl.thickness / 2); for (let i = 0; i < band.length; i++) { const a = band[i], b = band[(i + 1) % band.length]; o.dashed.push([a[0], a[1], b[0], b[1]]); } }
       if (rl.at) o.hud = { p: rl.at.p, text: pts.length ? L(all.slice(1).reduce((s2, q, i) => s2 + Math.hypot(q[0] - all[i][0], q[1] - all[i][1]), 0)) : t('res.rl.hud.start') };
     }
   }
@@ -121,6 +125,10 @@ export function mountRsuStairs(ctx) {
     const pts = R.rail.pts;
     R.rail.pts = null;
     if (!pts || pts.length < 2) { ctx.A.host.status(t('res.err.rail'), true); return; }
+    if (R.rail.kind === 'halfwall') {   // 0.12.1 DOME.21: real walls of a typed height and thickness along the path
+      ctx.A.commit(placeHalfWall({ level: levelGuid(), points: pts, height: R.rail.height, thickness: R.rail.thickness, cap: R.rail.cap, bounds: R.rail.bounds }), { label: t('model.hw'), verb: t('model.verb.placed') });
+      return;
+    }
     ctx.A.commit(R.rail.kind === 'fence' ? placeFenceParts({ level: levelGuid(), points: pts, height: R.rail.item ? undefined : R.rail.height, style: R.rail.style, item: R.rail.item }) : placeRailing({ level: levelGuid(), points: pts, height: R.rail.height, kind: R.rail.kind }), { label: t(R.rail.kind === 'fence' ? 'res.rl.fence' : R.rail.kind === 'handrail' ? 'res.rail.handrail' : 'res.rail.guard'), verb: t('model.verb.placed') });
   }
   const fmtRule = (v, unit) => (unit === 'pct' ? (Math.round(v * 10) / 10) + ' %' : L(v));
@@ -138,9 +146,13 @@ export function mountRsuStairs(ctx) {
     const st = R.stairs.find((x) => x.guid === items[0].guid);
     if (!st) return null;
     const run = (ch) => ctx.A.commit(changeStair(st.guid, ch), { ...kit.one(t('res.stair')), reselect: ctx.again(() => R.stairs, st.guid) });
+    const Lt0 = st.layout?.spec;
     kit.field(t('res.st.kind'), kit.select(STAIR_KINDS.map((x) => [x, stairKindName(x)]), st.kind, 'data-mp-stkind', (v) => run({ kind: v })));
     if (st.kind !== 'straight') kit.field(t('res.st.turn'), kit.select([['left', t('res.st.turn.left')], ['right', t('res.st.turn.right')]], st.turn, 'data-mp-stturn', (v) => run({ turn: v })));
     kit.field(t('res.st.width'), kit.lenInput(st.width, 'data-mp-stwidth', (mm) => run({ width: mm }), { min: 500 }));
+    // 0.12.1 DOME.13: Top and Rise as the Ramp's Properties have them (to the level above | up a rise)
+    kit.field(t('model.ramp.top'), kit.select([['level', t('model.ramp.top.level')], ['rise', t('model.ramp.top.rise')]], st.top === 'rise' ? 'rise' : 'level', 'data-mp-sttop', (v) => run(v === 'rise' ? { top: 'rise', rise: Lt0?.height || st.rise || 610 } : { top: 'level' })));
+    if (st.top === 'rise') kit.field(t('model.ramp.rise'), kit.lenInput(st.rise, 'data-mp-strise', (mm) => run({ top: 'rise', rise: mm }), { min: 100 }));
     kit.field(t('res.st.risermax'), kit.lenInput(st.riserMax, 'data-mp-strisermax', (mm) => run({ riserMax: mm }), { min: 100 }));
     kit.field(t('res.st.tread'), kit.lenInput(st.tread, 'data-mp-sttread', (mm) => run({ tread: mm }), { min: st.kind === 'spiral' ? 100 : 150 }), st.kind === 'spiral' ? el('span', { className: 'bc-sub' }, ' ' + t('comforts.st.onwalk')) : null);
     if (st.kind === 'spiral') kit.field(t('comforts.st.post'), kit.lenInput(st.post, 'data-mp-stpost', (mm) => run({ post: mm }), { min: 40 }));

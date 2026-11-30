@@ -18,7 +18,7 @@ import { insideRoom } from './simplify.js';
 import { MATERIALS, materialKeys, BANDS, rtProblems, reverb } from './acoustics.js';
 import { synthIR, drySample, listen, wavBytes } from './acoustics-ir.js';
 import { allBands, parseWav, compare } from './metrics.js';
-import { boxReverb } from './stat.js';
+import { boxReverb } from './room-reverb.js';   // lib/acoustics/stat.js, served under another name: content blockers block ".../stat.js?" (#2112)
 import { boxModes, schroederFrequency, modalGap } from './modes.js';
 import { airborneRating, impactRating, MATERIALS as WALLS, massLawBands } from './insul.js';
 

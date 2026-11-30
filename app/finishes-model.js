@@ -96,7 +96,7 @@ export function roomInputs(snap, loopsFor) {
     if (!loop) continue;
     const level = snap.levels.find((l) => l.id === sp.storey);
     const here = (x) => x.storey === sp.storey && loopAt(L.rooms, x.seed) === loop;
-    const ceil = (snap.derived?.ceilings || []).find((c) => c.mode !== 'building' && here(c)) || (snap.derived?.ceilings || []).find((c) => c.storey === sp.storey && c.mode === 'building');
+    const ceil = (snap.derived?.ceilings || []).find((c) => c.mode === 'room' && here(c)) || (snap.derived?.ceilings || []).find((c) => c.storey === sp.storey && c.mode === 'building');
     const height = ceil && ceil.height > 0 ? ceil.height : (level?.height || 0);
     const walls = (L.walls || snap.walls.filter((w) => w.storey === sp.storey));
     const edges = [];

@@ -1,0 +1,5 @@
+- Fill the Dome generator's empty boxes from the spec's cover and concrete grade where it has one the generator can use.
+- See each rule with its document, clause and how it was read, in the Dome generator's Spec section.
+- Get a row in the result, and in Problems, for every figure that breaks a value in the spec.
+- Fill the load factor on own weight alone (1.35), where it helps (0.9) and on wind (1.0), so the forces, the bending and the uplift check are factored.
+- Read which standards govern loads and concrete, and a state shotcrete specification's trial and testing steps, beside the rules that are marked not read.

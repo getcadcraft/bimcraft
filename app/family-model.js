@@ -53,6 +53,8 @@ export { DETAIL_LEVELS, detailRank };
 import { ids, val, deleteLine } from './ifc-util.js';
 import { t as tr } from './i18n.js';
 import { FIXTURE_KINDS, fixtureOf } from './mep/fixtures.js';
+import { classesFor } from './ifc-place.js';   // DC.123
+import { categoryClasses, categoryOf, isCategory, HOSTINGS, GENERIC } from './family-categories.js';   // DC.123
 
 export const FAMILY_FORMAT = 'cadcraft-family';
 export const FAMILY_PSET = 'CadCraft_Family';
@@ -71,7 +73,7 @@ export const MATERIAL_RE = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$/;
 export const SOLID_OPS = ['box', 'extrude', 'revolve', 'sweep'];
 export const PLANES = ['xy', 'xz', 'yz'];
 /** Element classes a family may be (IFC4 names); hosted families are doors or windows. */
-export const IFC_CLASSES = ['IfcDoor', 'IfcWindow', 'IfcFurniture', 'IfcFurnishingElement', 'IfcBuildingElementProxy', 'IfcSanitaryTerminal', 'IfcLightFixture'];
+export const IFC_CLASSES = [...new Set(['IfcDoor', 'IfcWindow', 'IfcFurniture', 'IfcFurnishingElement', 'IfcBuildingElementProxy', 'IfcSanitaryTerminal', 'IfcLightFixture', ...categoryClasses()])];   // DC.123: and every class the category list names
 /** Colours; the door and window ones are model-openings.js's (same names, so a starter door is written as before). */
 export const STYLES = {
   frame: { name: 'model.style.frame', rgb: [0.93, 0.92, 0.89], tr: 0 },
@@ -139,7 +141,10 @@ export function readFamily(obj) {
   f.name = cleanText(obj.name, LIMITS.name) || bad('fam.err.name');
   f.kind = KINDS.includes(obj.kind) ? obj.kind : 'generic';
   f.host = obj.host === 'wall' ? 'wall' : 'none';
-  const ifc = isObj(obj.ifc) ? obj.ifc : {};
+  // DC.123: the category (family-categories.json; an unknown one reads as Generic, none at all = an old family, also Generic) and how a family is hosted when it is not in a wall
+  if (obj.category !== undefined && obj.category !== null) f.category = isCategory(obj.category) ? obj.category : GENERIC;
+  if (HOSTINGS.includes(obj.hosting) && obj.hosting !== 'wall') f.hosting = obj.hosting;
+  const ifc = isObj(obj.ifc) ? obj.ifc : (f.category ? categoryOf(f.category).ifc : {});   // DC.123
   f.ifc = { class: IFC_CLASSES.includes(ifc.class) ? ifc.class : 'IfcBuildingElementProxy' };
   if (typeof ifc.predefined === 'string' && /^[A-Z_]{1,40}$/.test(ifc.predefined)) f.ifc.predefined = ifc.predefined;
   f.base = '';
@@ -835,7 +840,7 @@ export function storeFamily(w, fam, { update = false } = {}) {
   const idx = familyIndex(w);
   const g = idx.groups.get(fam.key);
   const next = g && update ? (g.revision || 1) + 1 : 1;
-  const rows = [['Key', 'IFCIDENTIFIER', fam.key], ['Category', 'IFCLABEL', fam.kind], ['Version', 'IFCINTEGER', next], ['Recipe', 'IFCTEXT', JSON.stringify(stripFile(fam))]];
+  const rows = [['Key', 'IFCIDENTIFIER', fam.key], ['Category', 'IFCLABEL', fam.category || fam.kind], ['Version', 'IFCINTEGER', next], ['Recipe', 'IFCTEXT', JSON.stringify(stripFile(fam))]];
   if (g) {
     if (update) {
       g.revision = next; fam.revision = next;
@@ -894,6 +899,11 @@ function makeType(w, fam, name, op) {
   if (cls === 'IfcFurnishingElement') return w.make('IFCFURNISHINGELEMENTTYPE', ...head, w.L(fam.name));
   if (cls === 'IfcSanitaryTerminal') return w.make('IFCSANITARYTERMINALTYPE', ...head, w.L(fam.name), fam.ifc.predefined || fixtureOf(fam.fixture)?.ifc || 'NOTDEFINED');
   if (cls === 'IfcLightFixture') return w.make('IFCLIGHTFIXTURETYPE', ...head, w.L(fam.name), 'NOTDEFINED');
+  // DC.123: any other class of the category list is written as itself when the file's schema has it (IFC4 / 4.3 class and type, PredefinedType from the schema's own list), as the Library placement does
+  if (cls !== 'IfcBuildingElementProxy') {
+    const g = classesFor({ ifc: { class: cls, predefined: pre } }, w.schema, w.fileSchema?.() || null);
+    if (g.generic) { const extra = w.schemaExtra?.(g.type, 9, pre === 'USERDEFINED' ? 'NOTDEFINED' : pre); if (extra) return w.make(g.type, ...head, w.L(fam.name), ...extra); }
+  }
   return w.make('IFCBUILDINGELEMENTPROXYTYPE', ...head, w.L(fam.name), 'NOTDEFINED');
 }
 

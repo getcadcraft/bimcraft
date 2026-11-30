@@ -29,7 +29,7 @@ import { round } from './model-write.js';
 import { readLevels } from './model-levels.js';
 import { readDerived, storeyLoops } from './model-slabs.js';
 import { readDrawnFloors } from './model-floors.js';
-import { loopAt } from './model-rooms.js';
+import { loopAt, ceilingLoop } from './model-rooms.js';
 import { edgeKinds, roofGeometry } from './res-roof.js';
 import { overlapArea, absArea, polyPerimeter, polyProblem, zOverlap, polyArea } from './spaces-geom.js';
 import { outlineArea } from './quantities/rules.js';
@@ -59,7 +59,7 @@ export function hostsOf(w) {
   }
   for (const c of D.ceilings) {
     const l = lv.get(c.storey); if (!l) continue;
-    const loop = loopAt(c.mode === 'building' ? L(c.storey).outlines : L(c.storey).rooms, c.seed); if (!loop) continue;
+    const loop = ceilingLoop(c, L(c.storey)); if (!loop) continue;
     out.push({ id: c.id, guid: c.guid, kind: 'ceiling', storey: c.storey, z0: l.elevation + c.height, z1: l.elevation + c.height + c.thickness, thickness: c.thickness, outline: { poly: loop.poly, holes: loop.holes || [] }, lp: lpOf(c.id),
       zRel: [c.height, c.height + c.thickness], targets: [{ id: c.id, poly: null, cos: 1 }] });
   }
@@ -98,7 +98,7 @@ export function readShafts(w) {
     if (!ps) continue;
     const l = w.api.GetLine(w.mid, id, false);
     out.push({ id, guid: val(l.GlobalId), name: val(l.Name) || '', kind: ps.Kind === 'vertical' ? 'vertical' : 'shaft', storey: ps.Storey || '', points: ptsOf(ps.Points).map((q) => [q[0] * w.unitMm, q[1] * w.unitMm]),
-      base: ps.BaseLevel || '', top: ps.TopLevel || '', baseOffset: Number(ps.BaseOffset || 0) * w.unitMm, topOffset: Number(ps.TopOffset || 0) * w.unitMm, host: ps.Host || '', openings: [], rel: null });
+      base: ps.BaseLevel || '', top: ps.TopLevel || '', owner: String(ps.Owner || ''), baseOffset: Number(ps.BaseOffset || 0) * w.unitMm, topOffset: Number(ps.TopOffset || 0) * w.unitMm, host: ps.Host || '', openings: [], rel: null });
     members.set(id, out[out.length - 1]);
   }
   if (!out.length) return out;
@@ -164,6 +164,7 @@ export function addShaft(w, spec) {
   const id = w.make('IFCGROUP', g, w.ownerHistory(), w.L(name), null, w.L(kind === 'shaft' ? SHAFT_TYPE : VERTICAL_TYPE));
   const LMm = (k, mm) => [k, 'IFCLENGTHMEASURE', round(w.u(mm))];
   w.upsertPset(id, SHAFT_PSET, [['Kind', 'IFCLABEL', kind], ['Storey', 'IFCIDENTIFIER', spec.storey], ['Points', 'IFCTEXT', ptsText(pts.map((q) => [w.u(q[0]), w.u(q[1])]))],
+    ...(spec.owner ? [['Owner', 'IFCIDENTIFIER', spec.owner]] : []),   // 0.12.1 DOME.20: the raised or sunk area this cut belongs to (floor-areas.js)
     ...(kind === 'shaft' ? [['BaseLevel', 'IFCIDENTIFIER', spec.base], ['TopLevel', 'IFCIDENTIFIER', spec.top], LMm('BaseOffset', Number(spec.baseOffset) || 0), LMm('TopOffset', Number(spec.topOffset) || 0)] : [['Host', 'IFCIDENTIFIER', spec.host]])]);
   return { id, guid: g };
 }

@@ -12,7 +12,11 @@
  *   pl.placeLike(srcId, { storey, x, y, rot, itemNumber, quantity, notes })   another placement of an existing one
  *        → { id, typeId, journal }   same type, class and library data; no item JSON needed (copy / paste / duplicate)
  *   pl.swap(id, item, opts)         keeps placement, ItemNumber, Quantity, Notes; new/shared type; the occurrence takes the
- *                                   new item's IFC class (0.4 B11; opts.keepClass keeps it) → { classChanged, journal }
+ *                                   new item's IFC class (0.4 B11; opts.keepClass keeps it) → { classChanged, purchase, journal }
+ *                                   0.12 SU.1813: CadCraft_Purchase (purchase.js) comes from the new item's own data; a newer version of
+ *                                   the same item (or opts.keepPurchase) keeps what was typed; purchase = 'new' | 'kept' | 'dropped' | 'none'.
+ *                                   place() writes it too when the item carries purchase data (source attrs) or opts.purchase is given;
+ *                                   placements() rows carry `purchase` (null when none)
  *   pl.placements()                 [{ id, name, storey, x, y, rot, itemNumber, quantity, notes, library, uuid, version, sha256,
  *                                      license, attribution, sourceFile, typeId }]
  *   pl.schedule()                   the Equipment tab's list, same shape as dwg-equipment.js equipmentList()
@@ -37,6 +41,7 @@ import { ids, val, lengthUnitMm, productTriangles, inv4, apply4, mul4, deleteLin
 import { decodeElec, elecText, planBounds, boxFromPlan, variantOf, itemAsVariant } from './libitem.js';
 import { t } from "./i18n.js";
 import { dist2 as dist } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
+import { PURCHASE_PSET, readPurchase, purchaseRows, fromSourceAttrs } from './purchase.js';   // 0.12 SU.1813: purchase data on a placed product
 
 const D2R = Math.PI / 180;
 
@@ -266,6 +271,7 @@ export class IfcPlacer {
         variant: lib.Variant?.value || '', variantName: lib.VariantName?.value || '',   // 0.7 W3.19: the library item's variant this placement is
         license: lib.License?.value || '', attribution: lib.Attribution?.value || '', sourceFile: lib.SourceFile?.value || '',
         equipment: Object.fromEntries(Object.entries(eq).map(([k, v]) => [k, v.value])),
+        purchase: readPurchase(ps[PURCHASE_PSET] ? Object.fromEntries(Object.entries(ps[PURCHASE_PSET].props).map(([k, v]) => [k, v.value])) : null),   // 0.12 SU.1813
       });
     }
     return out.sort((a, b) => String(a.itemNumber).localeCompare(String(b.itemNumber), undefined, { numeric: true }));
@@ -602,6 +608,9 @@ export class IfcPlacer {
     this.relate(id, this.pset(PSETS.equipment, this.equipmentProps(item)));
     const src = Object.entries(item.source_attrs || {});
     if (src.length) this.relate(id, this.pset(PSETS.source, src.map(([k, v]) => [k, 'IFCTEXT', v])));
+    // 0.12 SU.1813: the object's own purchase data (kept with it in My objects, or what a maker's file says), else what the caller keeps
+    const buy = fromSourceAttrs(item.source_attrs) || opts.purchase || null;
+    if (buy) this.relate(id, this.pset(PURCHASE_PSET, purchaseRows(buy)));
   }
   relateType(id, typeId) {
     for (const rid of ids(this.api, this.mid, 'IFCRELDEFINESBYTYPE')) {
@@ -660,7 +669,12 @@ export class IfcPlacer {
     // Item psets: the relations now point at fresh sets; the placement set is left alone.
     this._psetIndex = null;
     const ps = this.psetsOf(id);
-    for (const name of [PSETS.library, PSETS.equipment, PSETS.source]) {
+    // 0.12 SU.1813: purchase data belongs to the product. A newer version of the same object keeps what was typed (unless it brings its
+    // own); another product brings its own or none, so a generic's price never sticks to the real product.
+    const oldUuid = ps[PSETS.library]?.props?.ItemUuid?.value || '';
+    const oldBuy = ps[PURCHASE_PSET] ? readPurchase(Object.fromEntries(Object.entries(ps[PURCHASE_PSET].props).map(([k, v]) => [k, v.value]))) : null;
+    const keepBuy = !!oldBuy && ((!!item.uuid && oldUuid === item.uuid) || !!opts.keepPurchase);
+    for (const name of [PSETS.library, PSETS.equipment, PSETS.source, PURCHASE_PSET]) {
       const cur = ps[name];
       if (!cur) continue;
       const rel = this.touch(cur.rel);
@@ -668,9 +682,11 @@ export class IfcPlacer {
       if (rest.length) { rel.RelatedObjects = rest; this.write(rel); }
       else { this.journal.deleted = this.journal.deleted || []; this.journal.deleted.push(cur.rel); deleteLine(this.api, this.mid, cur.rel); }
     }
-    this.addItemPsets(id, item, opts);
+    this.addItemPsets(id, item, keepBuy ? { ...opts, purchase: oldBuy } : opts);
+    const newBuy = fromSourceAttrs(item.source_attrs);
+    const purchase = newBuy ? 'new' : keepBuy ? 'kept' : oldBuy ? 'dropped' : 'none';   // 0.12 SU.1813: said in the status line
     const journal = this.journal; this.journal = null;
-    return { id, typeId: type.id, typeCreated: type.created, classChanged, classDiffers: !classChanged && was !== cls.occ, journal };
+    return { id, typeId: type.id, typeCreated: type.created, classChanged, classDiffers: !classChanged && was !== cls.occ, purchase, journal };
   }
 
   // ---- schedule (same row shape as dwg-equipment.js) ----

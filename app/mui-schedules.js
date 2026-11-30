@@ -15,6 +15,8 @@ import { ModelWriter } from './model-write.js';
 import { el } from './ui-util.js';
 import { typeName } from './model-walls.js';
 import { materialBackground } from './project-materials.js';
+import { mergeSchedules } from './imported-docs.js';   // #1993
+import { openedSchedules } from './imported-host.js';
 
 export function mountMuiSchedules(mc) {
   const { ui, S, exts, PR, ed, kb, projectWallType, host } = mc;
@@ -57,6 +59,12 @@ export function mountMuiSchedules(mc) {
       if (sc && typeof sc.key === 'string') all[sc.key] = sc;
     }
     for (const x of exts) Object.assign(all, x.schedules?.() || {});   // extensions' schedules (res-ui.js: the lumber cut list)
+    // #1993 (after the extensions: quantities-ui.js gives its own Walls by type): a model opened from another program has its own doors, windows, walls and rooms (IfcSpace): they are listed too (imported-docs.js)
+    try {
+      const skip = new Set([...(S.data?.walls || []), ...(S.data?.openings || []), ...(S.data?.derived?.spaces || [])].map((x) => x.id));
+      const L = (mm) => fmtLen(mm, S.units), A2 = (mm2) => fmtArea(mm2, S.units);
+      mergeSchedules(all, openedSchedules(host, { skip, levels: S.data?.levels || [], fmtLen: L, fmtArea: A2, units: S.units }), { fmtLen: L, fmtArea: A2, t });
+    } catch (e) { console.error(e); }
     for (const x of exts) x.scheduleColumns?.(all);   // 0.10 BK.94: optional classification columns (classify-ui.js)
     return all;
   }

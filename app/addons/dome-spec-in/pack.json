@@ -1,0 +1,548 @@
+{
+ "format": "cadcraft-dome-spec",
+ "version": 1,
+ "id": "dome-spec-in",
+ "name": "India (Bureau of Indian Standards: shells, concrete, loads)",
+ "region": "IN",
+ "researched": "2026-11-25",
+ "standards": [
+  {
+   "key": "is2210",
+   "title": "IS 2210: Criteria for design of reinforced concrete shells and folded plates (first revision)",
+   "edition": "IS 2210:1988; read as the Public.Resource.Org scan of the Bureau of Indian Standards document (law.resource.org/pub/in/bis), text layer and page images",
+   "publisher": "Bureau of Indian Standards",
+   "url": "https://archive.org/download/gov.in.is.2210.1988/is.2210.1988.pdf"
+  },
+  {
+   "key": "is456",
+   "title": "IS 456: Plain and reinforced concrete: code of practice (fourth revision)",
+   "edition": "IS 456:2000; read as the Public.Resource.Org scan of the Bureau of Indian Standards document, page images",
+   "publisher": "Bureau of Indian Standards",
+   "url": "https://archive.org/download/gov.in.is.456.2000/is.456.2000.pdf"
+  },
+  {
+   "key": "is875-3",
+   "title": "IS 875 (Part 3): Design loads (other than earthquake) for buildings and structures: wind loads (second revision)",
+   "edition": "IS 875 (Part 3):1987; Public.Resource.Org scan, page images",
+   "publisher": "Bureau of Indian Standards",
+   "url": "https://archive.org/download/gov.in.is.875.3.1987/is.875.3.1987.pdf"
+  },
+  {
+   "key": "is875-4",
+   "title": "IS 875 (Part 4): Design loads (other than earthquake) for buildings and structures: snow loads (second revision)",
+   "edition": "IS 875 (Part 4):1987; Public.Resource.Org scan, page images",
+   "publisher": "Bureau of Indian Standards",
+   "url": "https://archive.org/download/gov.in.is.875.4.1987/is.875.4.1987.pdf"
+  },
+  {
+   "key": "is9012",
+   "title": "IS 9012: Recommended practice for shotcreting",
+   "edition": "IS 9012:1978; Public.Resource.Org scan, text layer",
+   "publisher": "Bureau of Indian Standards",
+   "url": "https://archive.org/download/gov.in.is.9012.1978/is.9012.1978.pdf"
+  }
+ ],
+ "standards_more": [
+  {
+   "key": "is2502",
+   "title": "IS 2502: Code of practice for bending and fixing of bars for concrete reinforcement",
+   "edition": "IS 2502:1963 (reaffirmed 1990); Public.Resource.Org scan, page images. The scan is the 1963 text: a later edition may differ",
+   "publisher": "Bureau of Indian Standards",
+   "url": "https://archive.org/download/gov.in.is.2502.1963/is.2502.1963.pdf"
+  }
+ ],
+ "values": {
+  "shell.thickness.min": {
+   "value": 40,
+   "unit": "mm",
+   "standard": "is2210",
+   "clause": "7.1.1",
+   "read": "primary",
+   "url": "https://archive.org/download/gov.in.is.2210.1988/is.2210.1988.pdf",
+   "quote": "Thickness of shells shall not normally be less than 50 mm if singly-curved and 40 mm if doubly-curved.",
+   "note": "A dome is doubly curved. Small precast shell units may be thinner but never under 25 mm (7.1.1, with IS 6332). The code says 'not normally': it is a design norm for cast-in-place thin shells, not a sprayed-concrete rule."
+  },
+  "shell.cover.min": {
+   "value": 15,
+   "unit": "mm",
+   "standard": "is2210",
+   "clause": "7.1.1.1",
+   "read": "primary",
+   "url": "https://archive.org/download/gov.in.is.2210.1988/is.2210.1988.pdf",
+   "quote": "The reinforcement shall have a minimum clear cover of 15 mm or its nominal size whichever is greater.",
+   "note": "Greater of 15 mm and the bar size. IS 456 Table 16 gives nominal cover 20 mm for mild exposure (5 mm less for main bars up to 12 mm) for ordinary members; the shell clause is the specific one."
+  },
+  "footing.cover.min.earth": {
+   "value": 50,
+   "unit": "mm",
+   "standard": "is456",
+   "clause": "26.4.2.2",
+   "read": "primary",
+   "url": "https://archive.org/download/gov.in.is.456.2000/is.456.2000.pdf",
+   "quote": "For footings minimum cover shall be 50 mm.",
+   "note": "This is the footing clause (IS 456 26.4.2.2). No separate figure for concrete cast directly against soil was read; Table 16 durability covers run from 20 mm (mild) to 75 mm (extreme)."
+  },
+  "shell.concrete.strength.min": {
+   "value": 20,
+   "unit": "MPa",
+   "standard": "is2210",
+   "clause": "5.1",
+   "read": "primary",
+   "url": "https://archive.org/download/gov.in.is.2210.1988/is.2210.1988.pdf",
+   "quote": "The concrete is of minimum grade M20.",
+   "note": "M20 means a characteristic compressive strength of 20 N/mm2 on a 150 mm cube at 28 days (IS 456 Table 2, note 1): a cube strength, so it is higher than the same figure as a cylinder strength."
+  },
+  "shell.rebar.ratio.min": {
+   "value": 0.0012,
+   "unit": "ratio",
+   "standard": "is456",
+   "clause": "26.5.2.1",
+   "read": "primary",
+   "url": "https://archive.org/download/gov.in.is.456.2000/is.456.2000.pdf",
+   "quote": "The mild steel reinforcement in either direction in slabs shall not be less than 0.15 percent of the total cross-sectional area. However this value can be reduced to 0.12 percent when high strength deformed bars or welded wire fabric are used.",
+   "note": "0.0012 is for high strength deformed bars or welded wire fabric; 0.0015 for mild steel bars. It is the slab rule (26.5.2.1); IS 2210 12.3 sends the shell's minimum reinforcement to IS 456."
+  },
+  "shell.rebar.spacing.max": {
+   "value": "5 x shell thickness in any direction",
+   "unit": "",
+   "standard": "is2210",
+   "clause": "12.3.2",
+   "read": "primary",
+   "url": "https://archive.org/download/gov.in.is.2210.1988/is.2210.1988.pdf",
+   "quote": "The maximum spacing of reinforcement in any direction in the body of the shell shall be limited to five times the thickness of the shell",
+   "note": "Also: the area of an unreinforced panel shall never exceed 15 times the thickness squared. A multiple of thickness, so it is shown, not applied as a millimetre number."
+  },
+  "shotcrete.strength.min": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "IS 9012 gives no minimum. Clause 5.2 reports typical sprayed concrete strengths of 20 to 50 N/mm2 and recommends specifying more than 25 N/mm2 only for the most carefully executed jobs: guidance, not a floor."
+  },
+  "steel.yield": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "IS 2210 5.2 names the reinforcing steel standards (IS 432, IS 1566, IS 1786) but those standards, which hold the yield strengths, were not read."
+  },
+  "shell.rebar.spacing.rule": {
+   "value": "Shell: any direction at most 5 x thickness, and no unreinforced panel larger than 15 x thickness squared (IS 2210 12.3.2). Ordinary slabs (IS 456 26.3.3 b): main bars at most 3 x effective depth or 300 mm; shrinkage and temperature bars at most 5 x effective depth or 450 mm, whichever is smaller.",
+   "unit": "",
+   "standard": "is2210",
+   "clause": "12.3.2; IS 456 26.3.3 (b)",
+   "read": "primary",
+   "url": "https://archive.org/download/gov.in.is.2210.1988/is.2210.1988.pdf",
+   "quote": "limited to five times the thickness of the shell and the area of unreinforced panel shall in no case exceed 15 times the square of thickness",
+   "note": ""
+  },
+  "shell.rebar.layers": {
+   "value": "No rule read that requires two layers. Reinforcement should follow the principal stress lines, or be laid as a diagonal grid at 45 degrees to the shell axis or a rectangular grid (12.1). Bars in the body of a shell: at least 8 mm diameter (12.3.1).",
+   "unit": "",
+   "standard": "is2210",
+   "clause": "12.1, 12.3.1",
+   "read": "primary",
+   "url": "https://archive.org/download/gov.in.is.2210.1988/is.2210.1988.pdf",
+   "quote": "one of the following methods may be used: ... the diagonal grid at 45 degrees to the axis of the shell, and the other the rectangular grid",
+   "note": "The upper limit on bar size in 12.3.1 could not be read reliably in the scan and is not given."
+  },
+  "shell.stability": {
+   "value": "Chapter 9 treats elastic stability. For a spherical shell the permissible buckling load per unit area of surface is P = 0.1 x Ec x d^2 / R^2 (9.4: Ec modulus of concrete, d thickness, R radius). For other doubly curved shells P = 0.1 x Ec x d^2 / (R1 x R2). The modulus used should be the long-term value including creep (9.3).",
+   "unit": "",
+   "standard": "is2210",
+   "clause": "9.4, 9.3",
+   "read": "primary",
+   "url": "https://archive.org/download/gov.in.is.2210.1988/is.2210.1988.pdf",
+   "quote": "For spherical shells, the permissible buckling load per unit area of surface, Pperm ... is given by: Pperm = 0.1 Ec d^2 / R^2",
+   "note": "The figure is a permissible load (a safety margin is already in it). Our own buckling check is not this formula; compare the two with your engineer."
+  },
+  "shell.analysis": {
+   "value": "Shells may be analysed by linear elastic theory or yield line theory; the finite element method is recommended for shells with features the classic methods cannot handle (8.0). Doubly curved shells: membrane analysis first (8.2.1); for domes of revolution the bending near the edge dies out in a narrow strip (8.2.5).",
+   "unit": "",
+   "standard": "is2210",
+   "clause": "8.0, 8.2.1, 8.2.5",
+   "read": "primary",
+   "url": "https://archive.org/download/gov.in.is.2210.1988/is.2210.1988.pdf",
+   "quote": "Shells may be analyzed either by linear elastic analysis based on theory of elasticity or yield line theory.",
+   "note": ""
+  },
+  "shell.tension.rebar": {
+   "value": "Tension from the membrane forces is taken by reinforcement laid along the principal stress directions, or a diagonal 45 degree grid, or a rectangular grid with extra 45 degree bars near the supports (12.1).",
+   "unit": "",
+   "standard": "is2210",
+   "clause": "12.1",
+   "read": "primary",
+   "url": "https://archive.org/download/gov.in.is.2210.1988/is.2210.1988.pdf",
+   "quote": "The ideal arrangement would be to lay the reinforcement in the shell to follow the isostatics, that is, directions of the principal stresses.",
+   "note": ""
+  },
+  "shotcrete.standard": {
+   "value": "IS 9012:1978 is the recommended practice for shotcreting (dry and wet mix). It reports a water to cement ratio of 0.35 to 0.50 in place and says strengths above 25 N/mm2 should be specified only for the most carefully executed work (5.2).",
+   "unit": "",
+   "standard": "is9012",
+   "clause": "5.1, 5.2",
+   "read": "primary",
+   "url": "https://archive.org/download/gov.in.is.9012.1978/is.9012.1978.pdf",
+   "quote": "recommended that strength higher than 25 N/mms be specified only for the most carefully executed shotcrete jobs",
+   "note": "A recommended practice, not a specification with pass marks."
+  },
+  "shotcrete.testing": {
+   "value": "Quality is shown on test panels sprayed by each nozzle operator (at least 75 x 75 cm, the thickness of the work but normally not under 7.5 cm) from which cubes or cores are taken (clause 6.1).",
+   "unit": "",
+   "standard": "is9012",
+   "clause": "6.1",
+   "read": "primary",
+   "url": "https://archive.org/download/gov.in.is.9012.1978/is.9012.1978.pdf",
+   "quote": "The size of panel shall be not less than 75 x 75 cm; The thickness shall be the same as in the structure except that it shall normally be not less than 7.5 cm.",
+   "note": ""
+  },
+  "load.standard": {
+   "value": "IS 2210 clause 6: dead load from IS 875 Part 1, live, wind and snow from IS 875 Parts 2 to 4, earthquake from IS 1893. Combinations in 6.1; limit state partial factors in IS 456 Table 18.",
+   "unit": "",
+   "standard": "is2210",
+   "clause": "6.1 to 6.4",
+   "read": "primary",
+   "url": "https://archive.org/download/gov.in.is.2210.1988/is.2210.1988.pdf",
+   "quote": "Live loads, wind loads and snow loads shall be taken as specified in IS : 875 (Parts 2 to 4)-1987",
+   "note": ""
+  },
+  "foam.fire": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": ""
+  },
+  "footing.frost": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": ""
+  },
+  "load.factor.dead.alone": {
+   "value": 1.5,
+   "unit": "factor",
+   "standard": "is456",
+   "clause": "36.4.1, Table 18",
+   "read": "primary",
+   "url": "https://archive.org/download/gov.in.is.456.2000/is.456.2000.pdf",
+   "quote": "DL + IL: 1.5 (limit state of collapse)",
+   "note": "Table 18 has no dead-load-only row; the dead load factor with imposed load is 1.5 and applies with the imposed load at zero. Read as that row."
+  },
+  "load.factor.dead": {
+   "value": 1.5,
+   "unit": "factor",
+   "standard": "is456",
+   "clause": "36.4.1, Table 18",
+   "read": "primary",
+   "url": "https://archive.org/download/gov.in.is.456.2000/is.456.2000.pdf",
+   "quote": "DL + IL: 1.5; DL + WL: 1.5 or 0.9",
+   "note": "Limit state of collapse. With wind (or earthquake) the dead load takes 1.5, or 0.9 where stability against overturning or stress reversal is critical."
+  },
+  "load.factor.dead.min": {
+   "value": 0.9,
+   "unit": "factor",
+   "standard": "is456",
+   "clause": "36.4.1, Table 18, note 1",
+   "read": "primary",
+   "url": "https://archive.org/download/gov.in.is.456.2000/is.456.2000.pdf",
+   "quote": "DL + WL: 1.5 or 0.9 (0.9 to be considered when stability against overturning or stress reversal is critical)",
+   "note": ""
+  },
+  "load.factor.snow": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "IS 456 Table 18 gives factors only for 'IL' (imposed load), WL and EL; it names no snow factor. IS 2210 6.1 says 'live load or snow load' without a factor. Snow is an imposed load in IS 875 Part 4 but the factor for it was not read as such."
+  },
+  "load.factor.snow.accompanying": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read: IS 456 Table 18 gives 1.2 for DL + IL + WL, which is for the imposed load, not named snow."
+  },
+  "load.factor.wind": {
+   "value": 1.5,
+   "unit": "factor",
+   "standard": "is456",
+   "clause": "36.4.1, Table 18",
+   "read": "primary",
+   "url": "https://archive.org/download/gov.in.is.456.2000/is.456.2000.pdf",
+   "quote": "DL + WL: WL 1.5; DL + IL + WL: 1.2 for each",
+   "note": "Limit state of collapse. 1.2 applies to every action when imposed load and wind act together."
+  },
+  "load.factor.seismic": {
+   "value": 1.5,
+   "unit": "factor",
+   "standard": "is456",
+   "clause": "36.4.1, Table 18, note 1",
+   "read": "primary",
+   "url": "https://archive.org/download/gov.in.is.456.2000/is.456.2000.pdf",
+   "quote": "While considering earthquake effects, substitute EL for WL.",
+   "note": "So the earthquake factor is that of wind: 1.5 alone with dead load, 1.2 for each action when imposed load is also present. IS 1893 itself was not read for this."
+  },
+  "load.combinations": {
+   "value": "IS 2210 6.1: dead load; dead plus appropriate live or snow load; dead plus live plus wind; dead plus live plus seismic. IS 456 Table 18 factors: DL+IL 1.5; DL+WL 1.5 (0.9 on dead where it helps); DL+IL+WL 1.2.",
+   "unit": "",
+   "standard": "is456",
+   "clause": "36.4.1, Table 18; IS 2210 6.1",
+   "read": "primary",
+   "url": "https://archive.org/download/gov.in.is.456.2000/is.456.2000.pdf",
+   "quote": "DL + IL + WL: 1.2",
+   "note": ""
+  },
+  "strength.reduction": {
+   "value": "Partial safety factors on material strength at the limit state of collapse: concrete 1.5, steel 1.15 (IS 456 36.4.2.1). These are already built into the code's formulas and tables.",
+   "unit": "",
+   "standard": "is456",
+   "clause": "36.4.2.1",
+   "read": "primary",
+   "url": "https://archive.org/download/gov.in.is.456.2000/is.456.2000.pdf",
+   "quote": "values of partial safety factor, gamma m, should be taken as 1.5 for concrete and 1.15 for steel",
+   "note": ""
+  },
+  "concrete.modulus": {
+   "value": "Ec = 5000 x sqrt(fck) in N/mm2, fck the characteristic cube strength (6.2.3.1). For buckling use the long-term modulus including creep (IS 2210 9.3).",
+   "unit": "",
+   "standard": "is456",
+   "clause": "6.2.3.1",
+   "read": "primary",
+   "url": "https://archive.org/download/gov.in.is.456.2000/is.456.2000.pdf",
+   "quote": "Ec = 5 000 sqrt(fck)",
+   "note": "Related figures read on the same pages: shrinkage strain for design 0.0003 when there is no test data (6.2.4.1); creep coefficients 2.2, 1.6, 1.1 at loading ages 7 days, 28 days, 1 year (6.2.5.1); thermal expansion 0.6 to 1.3 x 10^-5 per degree C by aggregate (6.2.6)."
+  },
+  "wind.dome": {
+   "value": "IS 875 Part 3 gives external pressure coefficients around a sphere (Table 22, clause 6.2.2.13) by angle round the periphery: about +1.0 at the windward point, +0.5 at 30 degrees, -0.1 at 45, -1.2 at 90, -0.2 at 135, with force coefficient 0.5 for smaller Reynolds product and 0.2 for larger. It is for a free-standing sphere, not a dome on the ground; curved roofs of buildings are Table 15.",
+   "unit": "",
+   "standard": "is875-3",
+   "clause": "6.2.2.13, Table 22; 6.2.2.5, Table 15",
+   "read": "primary",
+   "url": "https://archive.org/download/gov.in.is.875.3.1987/is.875.3.1987.pdf",
+   "quote": "Table 22: Cpe +1.0 (0 deg), +0.9 (15), +0.5 (30), -0.1 (45), -0.7 (60), -1.1 (75), -1.2 (90)",
+   "note": "Read on the page image."
+  },
+  "snow.dome": {
+   "value": "IS 875 Part 4 clause 4.2.3 (simple curved roofs): case 1, uniform load with shape coefficient 0.8; case 2, drifted, mu = 0.3 + 10 h/l (h rise, l span) at the crown side, with mu not above 2.3 and mu = 0 where the roof slope is over 60 degrees. It is drawn for a curved roof section; no circular dome rule was read.",
+   "unit": "",
+   "standard": "is875-4",
+   "clause": "4.2.3",
+   "read": "primary",
+   "url": "https://archive.org/download/gov.in.is.875.4.1987/is.875.4.1987.pdf",
+   "quote": "CASE 1 mu1 = 0.8; CASE 2 mu2 = 0.3 + 10 h/l; mu <= 2.3; mu = 0 if beta > 60 deg",
+   "note": "Read on the page image. Snow loads rarely apply over most of India; the ground snow figures are in the part's maps and tables, not read here."
+  },
+  "seismic.method": {
+   "value": "IS 2210 6.4 sends seismic loads to IS 1893 (the 1984 edition is the one it names). The current IS 1893 (Part 1):2002 was found in the same collection but its provisions for shells were not read.",
+   "unit": "",
+   "standard": "is2210",
+   "clause": "6.4",
+   "read": "primary",
+   "url": "https://archive.org/download/gov.in.is.2210.1988/is.2210.1988.pdf",
+   "quote": "Seismic loads shall be taken in accordance with IS : 1893-1984",
+   "note": ""
+  },
+  "shell.buckling.guidance": {
+   "value": "See shell.stability: IS 2210 clause 9.4, P = 0.1 x Ec x d^2 / R^2 for a spherical shell (permissible load per unit area).",
+   "unit": "",
+   "standard": "is2210",
+   "clause": "9.4",
+   "read": "primary",
+   "url": "https://archive.org/download/gov.in.is.2210.1988/is.2210.1988.pdf",
+   "quote": "Pperm = 0.1 Ec d^2 / R^2",
+   "note": ""
+  },
+  "shell.edge.members": {
+   "value": "A shell is thickened by about 30 percent of its thickness near the edge member (7.1.2). An edge beam is usually two to three times the shell thickness wide and at least 15 cm (11.1.1); it carries the main tension and is designed for its own weight, wind and earthquake forces (11.1.2).",
+   "unit": "",
+   "standard": "is2210",
+   "clause": "7.1.2, 11.1.1, 11.1.2",
+   "read": "primary",
+   "url": "https://archive.org/download/gov.in.is.2210.1988/is.2210.1988.pdf",
+   "quote": "A width of two to three times the thickness of the shell subject to a minimum of 15 cm is usually necessary for the edge beams.",
+   "note": ""
+  },
+  "shell.openings": {
+   "value": "Openings should preferably be kept out of zones of critical stress. Small openings not over five times the shell thickness may be treated as in ordinary reinforced concrete; larger ones need a detailed analysis of the stresses (IS 2210 8.5).",
+   "unit": "",
+   "standard": "is2210",
+   "clause": "8.5",
+   "read": "primary",
+   "url": "https://archive.org/download/gov.in.is.2210.1988/is.2210.1988.pdf",
+   "quote": "Small openings of size not exceeding five times the thickness in shells may be treated in the same way as in the case of reinforced concrete structures.",
+   "note": ""
+  },
+  "thermal.barrier.dome": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": ""
+  }
+ },
+ "more": {
+  "load.factor.live": {
+   "value": 1.5,
+   "unit": "factor",
+   "standard": "is456",
+   "clause": "36.4.1, Table 18",
+   "read": "primary",
+   "url": "https://archive.org/download/gov.in.is.456.2000/is.456.2000.pdf",
+   "quote": "DL + IL: IL 1.5",
+   "note": "Limit state of collapse; 1.2 when imposed load acts with wind or earthquake."
+  },
+  "bars.lap.min": {
+   "value": "Lap in flexural tension: the development length Ld or 30 bar diameters, whichever is greater; in direct tension 2 Ld or 30 diameters; straight length of a lap at least 15 diameters or 200 mm; in compression the development length, not under 24 diameters. Lap not for bars over 36 mm. Splices staggered when 1.3 x the lap apart; not more than half the bars spliced at one section. Ld depends on the steel and the concrete (26.2.1), so the lap is not one multiple of the diameter.",
+   "unit": "",
+   "standard": "is456",
+   "clause": "26.2.5.1, 26.2.5",
+   "read": "primary",
+   "url": "https://archive.org/download/gov.in.is.456.2000/is.456.2000.pdf",
+   "quote": "Lap length including anchorage value of hooks for bars in flexural tension shall be Ld or 30 phi whichever is greater",
+   "note": "Read on the page image. Ld = phi x stress / (4 x design bond stress); bond stresses by concrete grade are in 26.2.1.1."
+  },
+  "bars.bend.min": {
+   "value": "Bends and hooks follow IS 2502, which draws the standard bend with an internal radius of 2 bar diameters for mild steel, 3 for medium tensile steel and 4 for cold-worked bars (so an internal diameter of 4, 6 and 8 diameters), and says it is desirable to use more for bars over 25 mm.",
+   "unit": "",
+   "standard": "is2502",
+   "clause": "3.2.1, Fig. 1",
+   "read": "primary",
+   "url": "https://archive.org/download/gov.in.is.2502.1963/is.2502.1963.pdf",
+   "quote": "Fig. 1 note 1: k has a value of 2 for mild steel, 3 for medium tensile steel, 4 for cold worked bars",
+   "note": "Read on the page image of the 1963 scan; IS 456 26.2.2.1 (b) says bends and hooks conform to IS 2502. Deformed high-strength bars: a later edition of IS 2502 was not read."
+  },
+  "bars.hook": {
+   "value": "Standard hook (IS 2502 Fig. 1): a semicircular bend with a straight end of at least 4 bar diameters. IS 456 26.2.2.1: a standard U-hook is worth 16 bar diameters of anchorage; a bend is worth 4 diameters per 45 degrees, to at most 16. Stirrups and ties: end beyond a 90 degree bend at least 8 diameters, beyond 135 degrees 6, beyond 180 degrees 4 (26.2.2.4 b).",
+   "unit": "",
+   "standard": "is456",
+   "clause": "26.2.2.1, 26.2.2.4 (b); IS 2502 Fig. 1, 3.8",
+   "read": "primary",
+   "url": "https://archive.org/download/gov.in.is.456.2000/is.456.2000.pdf",
+   "quote": "The anchorage value of a standard U-type hook shall be equal to 16 times the diameter of the bar.",
+   "note": "Read on the page image."
+  },
+  "load.factor.temperature": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read: IS 456 Table 18 names dead, imposed, wind and earthquake loads only; thermal effects (6.2.6) are a coefficient of expansion, not a load factor."
+  },
+  "load.factor.shrinkage": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read as a factor: IS 456 6.2.4 gives a shrinkage strain (0.0003), recorded in concrete.modulus, not a load factor."
+  }
+ },
+ "patterns": {
+  "wind.dome.pattern": {
+   "value": "IS 875 Part 3 Table 22 gives the external pressure coefficient round the periphery of a sphere by angle theta measured from the windward point: +1.0 (0 deg), +0.9 (15), +0.5 (30), -0.1 (45), -0.7 (60), -1.1 (75), -1.2 (90), -1.0 (105), -0.6 (120), -0.2 (135), +0.1 (150), +0.3 (165), +0.4 (180). Free-standing sphere, not a dome on the ground.",
+   "source": "IS 875 (Part 3): Design loads (other than earthquake) for buildings and structures: wind loads (second revision) (IS 875 (Part 3):1987; Public.Resource.Org scan, page images)",
+   "clause": "6.2.2.13, Table 22",
+   "read": "primary",
+   "url": "https://archive.org/download/gov.in.is.875.3.1987/is.875.3.1987.pdf",
+   "quote": "Table 22 external pressure distribution coefficients around spherical structures",
+   "note": "Read on the page image. The table field holds IS 875 Part 3 Table 22 as angle / coefficient pairs (0 to 180 degrees from the windward point, mirrored to 195 to 345): a coefficient on the pressure acting along the normal. It is for a free-standing sphere, NOT for a dome standing on the ground: use it only when your engineer accepts that.",
+   "table": {
+    "format": "cadcraft-wind-table",
+    "version": 1,
+    "by": "angle",
+    "angles": [
+     0,
+     15,
+     30,
+     45,
+     60,
+     75,
+     90,
+     105,
+     120,
+     135,
+     150,
+     165,
+     180,
+     195,
+     210,
+     225,
+     240,
+     255,
+     270,
+     285,
+     300,
+     315,
+     330,
+     345
+    ],
+    "cp": [
+     1,
+     0.9,
+     0.5,
+     -0.1,
+     -0.7,
+     -1.1,
+     -1.2,
+     -1,
+     -0.6,
+     -0.2,
+     0.1,
+     0.3,
+     0.4,
+     0.3,
+     0.1,
+     -0.2,
+     -0.6,
+     -1,
+     -1.2,
+     -1.1,
+     -0.7,
+     -0.1,
+     0.5,
+     0.9
+    ],
+    "pressure": "normal",
+    "interpolate": "linear"
+   }
+  },
+  "snow.uneven.curved": {
+   "value": "IS 875 Part 4 4.2.3: for a curved roof examine two cases, 1 uniform at 0.8 times the ground load and 2 uneven with mu = 0.3 + 10 h/l (h rise, l span), at most 2.3, and none where the slope is over 60 degrees.",
+   "source": "IS 875 (Part 4): Design loads (other than earthquake) for buildings and structures: snow loads (second revision) (IS 875 (Part 4):1987; Public.Resource.Org scan, page images)",
+   "clause": "4.2.3",
+   "read": "primary",
+   "url": "https://archive.org/download/gov.in.is.875.4.1987/is.875.4.1987.pdf",
+   "quote": "CASE 2: mu2 = 0.3 + 10 h/l",
+   "note": "Read on the page image."
+  }
+ },
+ "notes": "India: read in the Bureau of Indian Standards' own documents as scanned by Public.Resource.Org (standards incorporated by law). The editions are old: IS 2210:1988 and IS 875:1987 and IS 2502:1963 are the scans held there; newer editions or amendments may differ. IS 456:2000 is the fourth revision (a 2025 revision may exist and was not read). Check every value against your own copy and the current edition."
+}

@@ -36,6 +36,8 @@
  */
 
 import { aciHex, nearestAci } from './doc.js';
+import { cleanPageSetups, isEmptyPs } from './pagesetup.js';   // 0.12 ORS3.1: named page setups ride in the same block
+import { cleanNamedStyles } from './stb.js';   // 0.12 ORS3.2: named plot style tables
 
 export const BUILTIN = Object.freeze(['colour', 'monochrome', 'grayscale']);
 /** Lineweights a pen can set (mm), the standard list. */
@@ -89,6 +91,39 @@ export function aciOf(hex) {
   return REV.get(k) ?? (HEX_RE.test(k) ? nearestAci(k) : 7);
 }
 
+/**
+ * The colours (ACI 1–255) the drawing's objects plot in (0.12 ORS2.14): each object's own colour, else its layer's, and what a block's
+ * objects take from the insert (by block) or the insert's layer (layer 0) — the model, every sheet, and the blocks they place.
+ * 'ink' (colour 7) counts as 7. → Set of numbers.
+ */
+export function usedColors(doc) {
+  const seen = new Set(), done = new Set();
+  const mark = (c) => { if (c !== undefined && c !== null) seen.add(c); };
+  const aciOfColor = (c) => (typeof c === 'string' ? aciOf(c) : c);
+  const walk = (it, byBlock, parentLayer, depth) => {
+    for (const e of it || []) {
+      if (!e || e.type === 'viewport') continue;
+      let c = e.color;
+      if (c === 0) c = byBlock;
+      if (c === null || c === undefined || c === 256) {
+        const ln = e.layer === '0' && parentLayer ? parentLayer : e.layer;
+        c = doc.layers?.get?.(ln)?.color ?? 7;
+      }
+      const a = aciOfColor(c);
+      if (e.type === 'insert' && depth < 8) {
+        const blk = doc.blocks?.get?.(e.block);
+        const key = e.block + '|' + a + '|' + (e.layer === '0' && parentLayer ? parentLayer : e.layer);
+        if (blk && !done.has(key)) { done.add(key); walk(blk.entities, a, e.layer === '0' && parentLayer ? parentLayer : e.layer, depth + 1); }
+        continue;
+      }
+      mark(a);
+    }
+  };
+  walk(doc.model?.values?.(), null, null, 0);
+  for (const l of doc.layouts || []) walk(l.entities?.values?.(), null, null, 0);
+  return new Set([...seen].filter((v) => Number.isInteger(v) && v >= 1 && v <= 255));
+}
+
 export function penOf(table, aci) {
   return { ...DEFAULT_PEN, ...(table?.pens?.[aci] || {}) };
 }
@@ -97,9 +132,14 @@ const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const hex = (c) => '#' + c.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
 
 export function applyPen(table, color, lw = -3) {
+  if (!table) return applyPenWith(null, null, color, lw);
+  return applyPenWith(table, penOf(table, aciOf(color)), color, lw);
+}
+
+/** The same with the pen given (a colour table's pen of that colour, or a named table's style: stb.js). */
+export function applyPenWith(table, p, color, lw = -3) {
   const base = !color || color === 'ink' ? '#000000' : String(color).toLowerCase();
-  if (!table) return { color: base, lw };
-  const p = penOf(table, aciOf(color));
+  if (!table || !p) return { color: base, lw };
   let c = rgb(p.color && HEX_RE.test(p.color) ? p.color.toLowerCase() : base);
   if (p.gray) { const y = 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]; c = [y, y, y]; }
   const s = Math.max(0, Math.min(100, Number.isFinite(p.screen) ? p.screen : 100)) / 100;
@@ -139,7 +179,7 @@ const isDefault = (p) => p.color === null && !p.gray && p.screen === 100 && p.lw
 // ---------------------------------------------------------------------------
 // Untrusted tables (a file, a drawing)
 
-function cleanPen(p) {
+export function cleanPen(p) {
   if (!p || typeof p !== 'object') return { ...DEFAULT_PEN };
   const color = typeof p.color === 'string' && HEX_RE.test(p.color) ? p.color.toLowerCase() : null;
   const screen = Number.isFinite(p.screen) ? Math.max(0, Math.min(100, Math.round(p.screen))) : 100;
@@ -154,6 +194,7 @@ export function cleanTable(obj) {
   const name = bare(obj.name);
   if (!NAME_RE.test(name)) return { ok: false, error: 'name' };
   if (BUILTIN.some((b) => same(b, name))) return { ok: false, error: 'reserved' };
+  if (obj.named === true) return cleanNamedStyles(obj, name);   // 0.12 ORS3.2: a named plot style table (stb.js)
   const pens = {};
   const src = obj.pens && typeof obj.pens === 'object' && !Array.isArray(obj.pens) ? obj.pens : {};
   for (const [k, v] of Object.entries(src)) {
@@ -168,8 +209,12 @@ export function cleanTable(obj) {
 }
 
 export function cleanPlotStyles(obj) {
-  const out = { tables: [], model: '', layouts: {} };
+  const out = { tables: [], model: '', layouts: {}, pageSetups: cleanPageSetups(null), layoutSetups: {}, layerStyles: {} };
   if (!obj || typeof obj !== 'object') return out;
+  out.pageSetups = cleanPageSetups(obj.pageSetups);   // 0.12 ORS3.1
+  const okSetup = (v) => typeof v === 'string' && out.pageSetups.setups.some((x) => x.name === v);
+  if (obj.layoutSetups && typeof obj.layoutSetups === 'object' && !Array.isArray(obj.layoutSetups)) for (const [k, v] of Object.entries(obj.layoutSetups).slice(0, 1000)) if (k.length <= 255 && okSetup(v)) out.layoutSetups[k] = v;
+  if (obj.layerStyles && typeof obj.layerStyles === 'object' && !Array.isArray(obj.layerStyles)) for (const [k, v] of Object.entries(obj.layerStyles).slice(0, 20000)) if (k.length <= 255 && typeof v === 'string' && NAME_RE.test(v) && v.length <= 64) out.layerStyles[k] = v;   // 0.12 ORS3.2
   for (const t of Array.isArray(obj.tables) ? obj.tables.slice(0, MAX_TABLES) : []) {
     const r = cleanTable(t);
     if (r.ok && !out.tables.some((x) => same(x.name, r.table.name))) out.tables.push(r.table);
@@ -206,8 +251,13 @@ export function payloadStrings(doc) {
   const layouts = {};
   for (const l of doc?.layouts || []) if (l.plotStyle) layouts[l.name] = String(l.plotStyle);
   const tables = ownTables(doc);
-  if (!tables.length && !ps.model && !Object.keys(layouts).length) return null;
-  const text = JSON.stringify({ format: PAYLOAD, version: 1, tables, model: ps.model || '', layouts });
+  const pageSetups = doc?.meta?.pageSetups && !isEmptyPs(doc.meta.pageSetups) ? doc.meta.pageSetups : null;   // 0.12 ORS3.1
+  const layoutSetups = {};
+  for (const l of doc?.layouts || []) if (l.pageSetup) layoutSetups[l.name] = String(l.pageSetup);
+  const layerStyles = {};
+  for (const l of doc?.layers?.values?.() || []) if (l.pstyle) layerStyles[l.name] = String(l.pstyle);   // 0.12 ORS3.2
+  if (!tables.length && !ps.model && !Object.keys(layouts).length && !pageSetups && !Object.keys(layerStyles).length) return null;
+  const text = JSON.stringify({ format: PAYLOAD, version: 1, tables, model: ps.model || '', layouts, ...(pageSetups ? { pageSetups, layoutSetups } : {}), ...(Object.keys(layerStyles).length ? { layerStyles } : {}) });
   const points = [];
   for (let i = 0; i < text.length; i += 230) points.push(['CCPLOT:' + (points.length + 1) + ':' + text.slice(i, i + 230)]);
   return points;

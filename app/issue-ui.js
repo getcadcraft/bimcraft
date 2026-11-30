@@ -57,7 +57,7 @@ export function mountIssues(host) {
     const pr = prints();
     let snapshot = null;
     if (spec.snapshot) {
-      const bytes = e.save(), data = typeof bytes === 'string' ? new TextEncoder().encode(bytes) : bytes;
+      const bytes = await (window.bimcraftSchema?.out(e.save()) ?? e.save()), data = typeof bytes === 'string' ? new TextEncoder().encode(bytes) : bytes;   // 0.11 IFC43.2: the IFC version pick
       const name = base() + '-issue-' + String(spec.code || 'A').replace(/[^A-Za-z0-9._-]/g, '_') + '.ifc';
       snapshot = { name, bytes: data.length, sha256: await sha256Hex(data) };
       host.download(name, data, 'application/x-step');

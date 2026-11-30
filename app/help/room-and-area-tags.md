@@ -31,6 +31,10 @@ Tag rooms and areas one by one or all at once, and move a tag where it reads wel
 - A room with a tag shows the tag instead of its plain label.
 - When its room or area is gone, the tag goes with it. Undo brings both back.
 
+## On a model from another program
+
+When you open an IFC file rather than draw the model, its rooms are the file's own spaces. {{ui:Tag Room}} and {{ui:Tag all untagged}} tag them too: click inside a space on the plan. The space's outline is taken from its shape, the tag sits at its middle, and the area is the file's own net floor area when it states one, else the area of that outline. {{ui:Room}} picks such a space and shows its area and perimeter; its name and number stay as the file has them.
+
 ## In the IFC
 
 A tag is an IfcAnnotation (ObjectType ROOMTAG or AREATAG) with its text as a text literal, and the GlobalId of what it names. The text in the file gives the area in square metres.

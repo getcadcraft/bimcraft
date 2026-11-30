@@ -5,10 +5,13 @@
  * accessors for the variables init() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
 import { startAddons } from './addons/bimcraft-api.js';
+import { mountPlanPick } from './plan-pick-ui.js';   // 0.12.1 DOME.19: api.planPick
 import { createCommands } from './workspace/commands.js';
 import { t } from './i18n.js';
 import { createBimcraftWorkspace } from './workspace-bimcraft.js';
 import { mountWorkspaces } from 'cc-workspace';
+import { mountAddonDev } from './addon-dev-ui.js';   // 0.12 #1997: Settings › Add-ons: developer mode switch, assistant-tool grants
+import { bundledOnly } from './addons/trust.js';
 
 export function mountAddonsWire(ctx) {
   const { ST, ui, status, guard, redo, act, classOfId, showTab, afterEdit, addonSelection, tagLast, renderAddonExports, saveIfc, undo, entryOf, cur, open, unsavedIn, openHost, fileHost, IFC_TYPES, afterPick, showProps, keysOfGuid, clearProps, showMany, library, root } = ctx;
@@ -22,6 +25,7 @@ export function mountAddonsWire(ctx) {
   // 0.7 API 1.1 (mep-07): an add-on's model.write goes through the Draw module as the assistant tools' edits do (agents.js): the
   // plan and the 3D view follow, a click made while the model reloads waits its turn; a refusal rejects the add-on's promise
   const addonDraw = ST.modelUi ? ST.modelUi.extend({ tools: [] }) : null;
+  const planPick = ST.modelUi ? mountPlanPick(ST.modelUi) : null;   // 0.12.1 DOME.19: points picked on the plan for an add-on
   async function addonWrite(run, meta) {
     if (!ST.editor || ST.mode !== 'ifc') throw new Error('no IFC model is open');   // i18n-ignore: an add-on's error
     if (!addonDraw) { const r = ST.editor.modelChange(run, { label: meta.label, verb: '' }); afterEdit(); return r; }
@@ -34,7 +38,10 @@ export function mountAddonsWire(ctx) {
     await settle();
     return res;
   }
-  if (!document.getElementById('cc-addons')) startAddons({
+  // 2026-11-25 (WN.16): the shell's loader tag only keeps BimCraft's own loader from starting when that tag is BimCraft's. Inside SuperCad Studio the tag is Super's own
+  // (app supercadcraft), and the old test (any tag) left a mounted BimCraft with no loader at all: its add-ons were never listed or switchable there.
+  const shellTagIsMine = (() => { try { const tg = document.getElementById('cc-addons'); return !!tg && JSON.parse(tg.textContent || '{}').app === 'bimcraft'; } catch (e) { return !!document.getElementById('cc-addons'); } })();
+  if (!shellTagIsMine) startAddons({
     editor: () => (ST.mode === 'ifc' ? ST.editor : null),
     model: () => (ST.mode === 'ifc' && ST.model ? ST.ifc : null),
     loadResult: () => (ST.mode === 'ifc' && ST.model ? ST.model : null),   // 0.11 SU.1816: the batches, for api.model.triangles
@@ -46,15 +53,20 @@ export function mountAddonsWire(ctx) {
       afterPick();
       if (ST.viewer.selection.size > 1) showMany(); else if (ST.viewer.selection.size) showProps(ST.viewer.selected); else clearProps();
     },
+    // 0.12 DOME.11 (api.model.setVisible): the person's own Hide / Show through the viewer's visibility (assistants-wire.js has the viewer, the Model list and the guid index)
+    setVisible: (guids, on) => (typeof window.bimcraftSetVisible === 'function' ? window.bimcraftSetVisible(guids, on) : 0),
     afterEdit: (label) => { tagLast(label); afterEdit(); },
     versionOf: (id) => { try { return window.ccAddonsFile?.stamp({}, [id])?.addons?.[id] || ''; } catch (e) { return ''; } },   // 0.8 AL.6: the account's version of the add-on, else its manifest's
+    planPick,
     write: addonWrite,   // 0.7 API 1.1 (mep-07): model.write, one undo step through the Draw module
     status: (text) => status(text),
     openIfc: (bytes, name) => open(new File([bytes], name), null),
     find: (sel) => root.querySelector(sel),
     showTab: (k) => showTab(k || 'props'),
+    control: fileHost.control,   // 0.12 #1997 (API 1.6 tools.add): add-on assistant tools, only for the add-ons the person granted
   }).then((a) => {
     ST.addons = a;
+    try { mountAddonDev(a, { bundled: bundledOnly() }); } catch (e) { console.warn('add-on settings:', e); }   // i18n-ignore: a console note
     // the Open picker offers the add-ons' importer extensions too (the picker filters by accept)
     const baseAccept = ui.file.getAttribute('accept') || '';
     const sync = () => { renderAddonExports(); const ext = [...new Set(a.importers().flatMap((x) => x.extensions || []))]; ui.file.setAttribute('accept', [baseAccept, ...ext].filter(Boolean).join(',')); };

@@ -38,6 +38,7 @@
  *   node bin/test-bimcraft.mjs --find               # 0.4 B14 ifc-find.js: every operator on the fixture's index, all / any, sets
  *   node bin/test-bimcraft.mjs --agent              # 0.4 X.7 bim-agent.js: the live tools through host.js's dispatcher on the
  *                                                   #   fixture (permissions, filters, paging, isolate, properties, refusals)
+ *   node bin/test-bimcraft.mjs --clash-ids          # 0.12 AC.22 clash_check + ids_check tools
  *   node bin/test-bimcraft.mjs --clash              # 0.4 B17 clash.js: triangle pairs, the fixture's corners and slab, tolerance, sets
  *   node bin/test-bimcraft.mjs --checks             # 0.4 B19 ifc-checks.js on the fixture with problems: required, GlobalIds, storey, stacked
  *   node bin/test-bimcraft.mjs --qto                # 0.4 B20 ifc-qto.js: totals by storey / class / property, sums, CSV
@@ -173,6 +174,8 @@ if (args.includes('--fammore')) process.exit(await (await import(path.join(ROOT,
 if (args.includes('--su878')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/su878-test.mjs'))).su878Mode({ APP, ROOT, WebIFC, IfcModel, quiet }));
 if (args.includes('--sx-tags')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/tags-test.mjs'))).sxTagsMode({ APP, ROOT, WebIFC, IfcModel, quiet, args }));   // 0.8 SU.915 + SU.889 (session sx-tags)
 if (args.includes('--ask')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/ask-test.mjs'))).askMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.8 AC.8 ★ (session bim_PART_2)
+if (args.includes('--clash-ids')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/checks-test.mjs'))).checksMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.12 AC.22 (lane bim-checks): clash_check, ids_check
+if (args.includes('--design')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/design-test.mjs'))).designMode({ APP, WebIFC, IfcModel, quiet }));   // 0.12 DOME.22: the Design checks
 if (args.includes('--furnish')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/furnish-test.mjs'))).furnishMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.8 EG.60 (session bim_PART_2)
 if (args.includes('--program-mass')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/program-mass-test.mjs'))).programMassMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.8 EG.58 (session bim_PART_2)
 if (args.includes('--permit')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/permit-test.mjs'))).permitMode({ APP, ROOT }));   // 0.8 EG.44 (session bim_PART_2)
@@ -192,6 +195,7 @@ if (args.includes('--schedule')) process.exit(await (await import(path.join(ROOT
 if (args.includes('--gh3ui')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/gh3ui-test.mjs'))).gh3uiMode({ APP, ROOT, quiet }));   // 0.8 GH.3 A/C (gh3ui_PART_3)
 if (args.includes('--units09')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/units-gh3a-09-test.mjs'))).units09Mode({ APP, ROOT, quiet }));   // 0.9 GH.3-A frame tab, Problems, Points (units-gh3a-09)
 if (args.includes('--lib-openings')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/library-openings-test.mjs'))).libOpeningsMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));
+if (args.includes('--addbuilding')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/addbuilding-test.mjs'))).addBuildingMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.12 FX.573 (dome23 wizard): a second building in the open model
 if (args.includes('--model')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/model-test.mjs'))).modelMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));
 // 0.5 part 4 track RC (session bim-residential): the residential tools — tools/bimcraft-test/res-test.mjs
 if (args.includes('--res')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/res-test.mjs'))).resMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));
@@ -208,13 +212,22 @@ if (args.includes('--regs')) process.exit(await (await import(path.join(ROOT, 't
 // 0.6 (session bim-draw): the 0.6 drawing work — tools/bimcraft-test/draw06-test.mjs
 // 0.7 (session massing): CivilCraft's building masses developed in BimCraft — tools/bimcraft-test/mass07-test.mjs
 if (args.includes('--mass07')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/mass07-test.mjs'))).mass07Mode({ APP, ROOT, WebIFC, IfcModel, quiet }));
+// 0.12.1 DOME.20 / DOME.21: raised and sunk floor areas, stair and ramp cuts, half walls — tools/bimcraft-test/dome20-test.mjs
+if (args.includes('--dome20')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/dome20-test.mjs'))).dome20Mode({ APP, WebIFC, IfcModel, quiet }));
+// 0.12 DOME.28-DOME.30 (lane draw): framed floors, ceilings by outline, access hatches — tools/bimcraft-test/dome23draw-test.mjs
+if (args.includes('--dome23draw')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/dome23draw-test.mjs'))).dome23drawMode({ APP, WebIFC, IfcModel, quiet }));
 if (args.includes('--draw06')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/draw06-test.mjs'))).draw06Mode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));
 // 0.6 DF.29 (session bim-draw): pipes and ducts — tools/bimcraft-test/mep-test.mjs
+// 0.12 (suggestions #1988, #1989): fittings vs their neighbours, tees only where an end touches, "leg too short" names the leg — tools/bimcraft-test/mep-fit-test.mjs
+if (args.includes('--mepfit')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/mep-fit-test.mjs'))).mepFitMode({ APP, ROOT, WebIFC, IfcModel, quiet, args }));
 if (args.includes('--mep')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/mep-test.mjs'))).mepMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));
 // 0.7 LC.9 (session mep-07): add-on API 1.1, equipment with ports, connected runs, clash sets, spools — tools/bimcraft-test/mep07-test.mjs
 if (args.includes('--mep07')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/mep07-test.mjs'))).mep07Mode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));
 // 0.8 SU.888 (session sx-mep): split, VRF and fan-coil equipment, refnets, line sets — tools/bimcraft-test/hvac-test.mjs
+if (args.includes('--purchase')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/purchase-test.mjs'))).purchaseMode({ APP, ROOT, WebIFC, IfcModel, quiet, args }));   // 0.12 SU.1813: purchase data, swap check, Replace with a family
 if (args.includes('--pipespecs')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/pipespecs-test.mjs'))).pipeSpecsMode({ APP, ROOT, WebIFC, IfcModel, quiet, args }));   // 0.9.1 #1499 / #1493: pipe specs, in-line components, families, radiators
+// FX.614 (message fixes 2026-11-28, lane mep): chillers, the air-to-water heat pump, VRF heat recovery — tools/bimcraft-test/plant-test.mjs
+if (args.includes('--plant')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/plant-test.mjs'))).plantMode({ APP, ROOT, WebIFC, IfcModel, quiet, args }));
 if (args.includes('--hvac')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/hvac-test.mjs'))).hvacMode({ APP, ROOT, WebIFC, IfcModel, quiet, args }));
 // 0.8 round 2 EG.1–EG.4 (session mep_PART_2): sizing + pressure drop, tray / conduit fill, IES / LDT lighting, sprinkler libraries — tools/bimcraft-test/eg-mep-test.mjs
 // 0.10 MEP.1 (suggestion #1556): the 3D MEP router — an air handler to three diffusers, IFC4 out and back — tools/bimcraft-test/autoroute-test.mjs
@@ -234,6 +247,8 @@ if (args.includes('--datapacks')) process.exit(await (await import(path.join(ROO
 if (args.includes('--plumbstd')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/plumbstd-test.mjs'))).plumbstdMode({ APP, ROOT, WebIFC, IfcModel, quiet }));
 // 0.6 DC.114 (session bim-families_PART_2): families on IFC types — tools/bimcraft-test/families-test.mjs
 if (args.includes('--families')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/families-test.mjs'))).familiesMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));
+// 0.12 DC.123 (cmp-bim): family categories + hosting — tools/bimcraft-test/famcat-test.mjs
+if (args.includes('--famcat')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/famcat-test.mjs'))).famcatMode({ APP, ROOT, WebIFC, IfcModel, quiet, args }));
 // 0.6 round 2 (session bim-fixes_PART_2): DC.53 / DC.57 — tools/bimcraft-test/fixes2-test.mjs
 if (args.includes('--fixes2')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/fixes2-test.mjs'))).fixes2Mode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));
 if (args.includes('--views2')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/views2-test.mjs'))).views2Mode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // 0.6 DC.117 (bim-views_PART_2)
@@ -264,8 +279,11 @@ if (args.includes('--famlib')) process.exit(await (await import(path.join(ROOT, 
 if (args.includes('--gh3')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/gh3-test.mjs'))).gh3Mode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));
 // 0.8 GH.3-F/G (session gh3sym_PART_3): the symbol-set registry, electrical + plumbing sets, plan symbols — tools/bimcraft-test/symbols-test.mjs
 if (args.includes('--symbols')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/symbols-test.mjs'))).symbolsMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));
+if (args.includes('--linkrooms')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/link-rooms-test.mjs'))).linkRoomsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.12 FX.481 (/suggest #1990): rooms and walls from linked models for lighting, loads and wall devices
+if (args.includes('--circuits')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/circuits-test.mjs'))).circuitsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.12 FX.480 (/suggest #1991): electrical circuits, panel schedule, wire size and voltage drop
 if (args.includes('--elecagents')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/elec-agents-test.mjs'))).elecAgentsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.9 GH.10 (bim-hosts-09): electrical devices for the assistant
 if (args.includes('--walltools')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/wall-tools-test.mjs'))).wallToolsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.9 WT.2-WT.7, FX.65-67 (walls-09): the wall tool + the spec's nine tests
+if (args.includes('--ifc43')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/ifc43-test.mjs'))).ifc43Mode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // 0.11 IFC 4.3 across the suite: the save choice, a 4.3 model edited and saved, CivilCraft's alignments carried
 if (args.includes('--handover')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/handover-test.mjs'))).handoverMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // 0.10 BK.114 (bk-stages-10): the project's handover documents, COBie Document rows, the handover package
 if (args.includes('--localreqs')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/local-reqs-test.mjs'))).localReqsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.10 BK.67/156/157 (bk-r3-regs): approval process, submission format, drawing conventions and standard notes as pack data
 if (args.includes('--pack')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/pack-test.mjs'))).packMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // 0.10 BK.63 / BK.170 (bk-r3-stages-10): client pack fields, options compared on area and cost
@@ -299,11 +317,14 @@ if (args.includes('--make-small-house')) {
   process.exit(0);
 }
 // 0.10 BK.65 / BK.20 / BK.49 / BK.64 (bk-r3-checks-10): the audit, LOD 350 interface rules, the verification state, the as-built statement
+if (args.includes('--structure')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/structure-test.mjs'))).structureMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // 0.12 FX.478 / FX.479: beams, steel columns, column offsets and types, pad footings, pile caps, piles, the strip that stops at a pad
 if (args.includes('--checks10')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/checks10-test.mjs'))).checks10Run({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));
 if (args.includes('--house')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/house-test.mjs'))).houseMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // 0.10 BK.4 / BK.80 / BK.10: the small house checked without a page (plan numbers, four elevations, two sections, the drawing set, annotation sizes)
 if (args.includes('--defaults')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/defaults-test.mjs'))).defaultsMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // 0.10 DP.1 (bk-defaults-10): Default Policies: a new building starts the way the policies say; nothing set = as before
 if (args.includes('--dayone')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/dayone-test.mjs'))).dayOneMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // 0.10 BK.74: a new building's defaults and its first sheet
-if (args.includes('--assistsame')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/assist-same-test.mjs'))).assistSameMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // 0.10 BK.83: assistant tools = the person's commands, one undo step each; no AI in the apps
+if (args.includes('--addonapi16')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/addon-api16-test.mjs'))).addonApi16Mode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.12 #1997: add-on API 1.6 (equipment, fixtures, devices, line sets, tools behind a kept grant)
+if (args.includes('--placeagents')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/place-agents-test.mjs'))).placeAgentsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.12 #1981: the placing tools for assistants and scripts (place-agents.js)
+if (args.includes('--assistsame'))process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/assist-same-test.mjs'))).assistSameMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // 0.10 BK.83: assistant tools = the person's commands, one undo step each; no AI in the apps
 if (args.includes('--modify')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/modify-test.mjs'))).modifyMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));
 if (args.includes('--ops')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/ops-test.mjs'))).opsMode({ APP, ROOT, WebIFC, IfcModel, quiet, args }));   // 0.7 LC.12 / LC.20 (bim-ops)
 if (args.includes('--extra2')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/extra2-test.mjs'))).extra2Mode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // 0.6 DC.22 / LC.12 / LC.20 (bim-extra_PART_2)
@@ -940,9 +961,12 @@ async function libraryMode() {
   console.log('== validateItem / itemHash');
   const { BUILTIN_SYMBOLS } = await import(path.join(APP, 'library-symbols.js'));
   ok(BUILTIN_SYMBOLS.length >= 2 && BUILTIN_SYMBOLS.every((i) => i.category === 'symbols/plumbing' && valid(i).ok), 'built-in plumbing symbols are valid library items');
-  const csv = L.itemsFromCsv(fs.readFileSync(path.join(ROOT, 'tools/library/seed.csv'), 'utf8'));
+  const seedCsv = fs.readFileSync(path.join(ROOT, 'tools/library/seed.csv'), 'utf8');
+  const csv = L.itemsFromCsv(seedCsv);
   const table = csv.items[0];
-  ok(csv.items.length === 6 && csv.items.every((i) => valid(i).ok), 'seed.csv: 6 generic items, all valid');
+  // The seed grows (six foodservice items, then ten stage-light symbols on 2026-10-31): the count follows the file's rows (FX.176).
+  const SEED_ROWS = seedCsv.trim().split('\n').length - 1;
+  ok(SEED_ROWS >= 6 && csv.items.length === SEED_ROWS && csv.items.every((i) => valid(i).ok), `seed.csv: ${SEED_ROWS} generic items, all valid`);
   ok(near(table.body.w, 1828.8) && near(table.body.d, 762) && near(table.body.h, 863.6) && table.body.y === -762 && near(table.body.x, -914.4), 'work table 72 × 30 × 34 in → mm, back on y = 0, centred in x');
   ok(csv.items.every((i) => !i.maker && !i.model && /^Generic /.test(i.name)), 'seed items: generic names, no maker or model');
   const full = { ...L.cleanItem(table), uuid: '6f1c2a3b-1d2e-4f50-8a9b-0c1d2e3f4a5b', version: 1, license: { id: 'CC0-1.0', holder: 'CadCraft', attribution: '', url: '' } };
@@ -1160,7 +1184,8 @@ async function libraryMode() {
   const bad2 = run(path.join(ROOT, 'fixtures/pdf/kitchen-plan-sheet.pdf'), out);
   ok(bad2.code !== 0 && /Not a file the library can read/.test(bad2.json.error || ''), 'a PDF is refused');
   const seed = run(path.join(ROOT, 'tools/library/seed.csv'), path.join(out, 'seed'));
-  ok(seed.code === 0 && seed.json.items.length === 6, 'seed.csv converts to 6 items');
+  const SEED_N = fs.readFileSync(path.join(ROOT, 'tools/library/seed.csv'), 'utf8').trim().split('\n').length - 1;
+  ok(seed.code === 0 && SEED_N >= 6 && seed.json.items.length === SEED_N, `seed.csv converts to ${SEED_N} items (one per row)`);
   // A finished format-1 item (.json): validated (partial) and passed through, with its preview.
   const seedDir = path.join(ROOT, 'tools/library/seed');
   const rangeSrc = JSON.parse(fs.readFileSync(path.join(seedDir, 'range.item.json'), 'utf8'));
@@ -1178,12 +1203,13 @@ async function libraryMode() {
 
   console.log('== Seed symbols and previewSvg');
   const sym = execFileSync(process.execPath, [path.join(ROOT, 'tools/library/seed-symbols.mjs'), '--check'], { encoding: 'utf8' });
-  ok((sym.match(/^ok /gm) || []).length === 6, 'tools/library/seed-symbols.mjs --check: six symbols validate');
   const manifest = JSON.parse(fs.readFileSync(path.join(seedDir, 'manifest.json'), 'utf8'));
-  ok(manifest.length === 6 && manifest.every((m) => {
+  ok(manifest.length >= 6 && (sym.match(/^ok /gm) || []).length === manifest.length && !/^(FAIL|not ok)/m.test(sym), `tools/library/seed-symbols.mjs --check: all ${manifest.length} symbols validate`);
+  ok(manifest.length === SEED_N && manifest.every((m) => {
     const it = JSON.parse(fs.readFileSync(path.join(seedDir, m.file), 'utf8'));
     return L.validateItem(it, { partial: true }).ok && it.maker === '' && it.model === '' && !it.plan.entities.some((e) => e.type === 'text')
-      && it.plan.entities.length >= 4 && L.planBounds(it.plan).maxY <= 1.5 * 25.4 + 1e-6;
+      // Equipment drawings carry their detail (4+ entities); a stage-light symbol is a simple 2-5 entity glyph.
+      && it.plan.entities.length >= (String(it.category).startsWith('foodservice/') ? 4 : 2) && L.planBounds(it.plan).maxY <= 1.5 * 25.4 + 1e-6;
   }), 'seed items: valid, no maker/model, no name text in the symbol, back on y = 0');
   ok(L.layerLinetype('EQUIP-HIDDEN') === 'hidden' && L.layerLinetype('shelf ABOVE') === 'hidden' && L.layerLinetype('door swing') === 'clear'
     && L.layerLinetype('A-CENTER') === 'center' && L.layerLinetype('EQUIP-DETAIL') === 'thin' && L.layerLinetype('EQUIP') === '', 'layerLinetype: the layer-name convention');

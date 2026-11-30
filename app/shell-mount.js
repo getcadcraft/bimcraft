@@ -134,14 +134,17 @@ export function mountBimShell(a) {
     onSelection: (fn) => a.onSelection(fn),
     select: (el) => { if (el?.id != null) a.select([String(el.id)]); },
     totals: [],   // fed in bimcraft.js (bim.carbon, bim.cost)
-    docinfo: {   // DI.1: real counts only; no extents, triangles or file size (none is cheap to know, so none is shown)
+    docinfo: {   // DI.1: real counts and the model's extents; no triangles (not cheap to know, so none is shown)
       read: () => {
         if (!ready()) return null;
         const api = a.ifc().api, mid = a.model().modelID, mm = lengthUnitMm(api, mid);
         const n = (type, inherited) => { try { return idsOfType(api, mid, type, inherited).length; } catch { return null; } };
         const counts = {}, put = (id, v) => { if (v !== null) counts[id] = v; };
         put('elements', n('IFCELEMENT', true)); put('levels', n('IFCBUILDINGSTOREY')); put('materials', n('IFCMATERIAL'));
-        return { units: { 1: 'mm', 10: 'cm', 1000: 'm', 25.4: 'in', 304.8: 'ft' }[mm] || '', path: a.name(), counts };
+        // 0.12 DI.1: the extents are the viewer's box (width x depth in the model's unit, from the viewer's size in metres, kept by the viewer after every edit), shown in the model's own unit
+        let extents = null;
+        try { const m = a.size?.(); if (m && m[0] > 0 && m[1] > 0 && mm > 0) extents = { min: [0, 0], max: [Math.round(m[0] * 1000 / mm), Math.round(m[1] * 1000 / mm)] }; } catch { extents = null; }
+        return { units: { 1: 'mm', 10: 'cm', 1000: 'm', 25.4: 'in', 304.8: 'ft' }[mm] || '', path: a.name(), counts, extents };
       },
     },
     ...lessonsOf({ ifc: a.ifc, model: a.model, mode: a.mode, saved: a.saved }),

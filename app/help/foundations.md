@@ -42,3 +42,5 @@ A foundation is saved as an IFC element assembly ("Foundation") made of a footin
 - {{key:Delete}} removes a picked foundation with all its parts.
 - With the site's ground in the model (see [The site's ground, the building pad and paving](topic:terrain)), stem walls and crawlspace footings step down with it in 8" steps.
 - Footings under interior walls are not made yet.
+- Pads under columns, pile caps and piles are placed with {{ui:Build}} › {{ui:Footing}}; the strip footing here stops where a pad takes over, and its top can be set (see [Pad footings, pile caps and piles](topic:footings-and-piles)).
+- The strip footing has a type (IfcFootingType, STRIP_FOOTING) and Pset_FootingCommon, so it can be filtered and scheduled.

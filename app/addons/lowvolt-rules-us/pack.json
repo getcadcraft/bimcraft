@@ -1,0 +1,79 @@
+{
+ "format": "cadcraft-lowvolt-rules",
+ "version": 1,
+ "id": "lowvolt-rules-us",
+ "name": "Low-voltage rules: United States",
+ "region": "US",
+ "researched": "2026-11-25",
+ "sources": [
+  {
+   "key": "nec",
+   "title": "NFPA 70, National Electrical Code",
+   "edition": "2017 edition read (public copy of the code as adopted into law); the 2020, 2023 and 2026 editions were not read. Use the edition adopted where you build.",
+   "held": false
+  },
+  {
+   "key": "ieee519",
+   "title": "IEEE Std 519, Harmonic control in electric power systems",
+   "edition": "2014; not read",
+   "held": false
+  }
+ ],
+ "values": [
+  {
+   "key": "maxDropPct",
+   "value": 5,
+   "unit": "%",
+   "standard": "nec",
+   "clause": "210.19(A), Informational Note No. 4, and 215.2(A)(1), Informational Note No. 2 (2017 numbering)",
+   "read": "standard",
+   "where": "Read on 2026-11-25 in the 2017 edition, in the public copy of the code as adopted into law (archive.org/details/gov.law.nfpa.nec.2017). Later editions were not read and may number it differently: check the edition you work to.",
+   "note": "Recommended total voltage drop, feeder and branch circuit together (3 % in either part). An informational note, not a rule of the Code."
+  },
+  {
+   "key": "loadFactor",
+   "value": 1.25,
+   "unit": "",
+   "standard": "nec",
+   "clause": "210.20(A) and 215.3 (devices); 210.19(A)(1)(a) and 215.2(A)(1)(a) (conductors)",
+   "read": "standard",
+   "where": "Read on 2026-11-25 in the 2017 edition, in the public copy of the code as adopted into law (archive.org/details/gov.law.nfpa.nec.2017). Later editions were not read and may number it differently: check the edition you work to.",
+   "note": "Continuous loads: the device and conductor are sized for 125 % of the continuous load. Applies to continuous loads only: the multiplier here is put on every circuit, so lower it again for circuits with no continuous load."
+  },
+  {
+   "key": "tableRefC",
+   "value": 30,
+   "unit": "°C",
+   "standard": "nec",
+   "clause": "Table 310.15(B)(16) in the 2017 edition (its title says: formerly Table 310.16)",
+   "read": "standard",
+   "where": "Read on 2026-11-25 in the 2017 edition, in the public copy of the code as adopted into law (archive.org/details/gov.law.nfpa.nec.2017). Later editions were not read and may number it differently: check the edition you work to.",
+   "note": "Reference ambient temperature of the ampacity table (30 °C, 86 °F)."
+  },
+  {
+   "key": "ambientC",
+   "value": 30,
+   "unit": "°C",
+   "standard": "nec",
+   "clause": "Table 310.15(B)(16) in the 2017 edition (its title says: formerly Table 310.16)",
+   "read": "standard",
+   "where": "Read on 2026-11-25 in the 2017 edition, in the public copy of the code as adopted into law (archive.org/details/gov.law.nfpa.nec.2017). Later editions were not read and may number it differently: check the edition you work to.",
+   "note": "Ambient temperature used when a cable has none of its own."
+  },
+  {
+   "key": "thdVLimitPct",
+   "value": 8,
+   "unit": "%",
+   "standard": "ieee519",
+   "clause": "Table 1",
+   "read": "none",
+   "where": "Not read in the standard; typed from general knowledge of where the standard sets it. Check it against the edition you work to.",
+   "note": "Voltage distortion limit for a bus at or below 1 kV (total harmonic distortion)."
+  }
+ ],
+ "notes": [
+  "The National Electrical Code sets no disconnection times (a search of the 2017 edition finds none), so the disconnection limits of the calculation stay as they were: treat them as a screening check, not a Code rule.",
+  "Conductor ampacity tables are not included: paste the table of the edition you work to into the calculation.",
+  "The four Code values were read in the 2017 edition only. The harmonic limit (IEEE 519) was not read in the standard."
+ ]
+}

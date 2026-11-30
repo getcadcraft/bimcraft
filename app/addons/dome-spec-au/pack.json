@@ -1,0 +1,474 @@
+{
+ "format": "cadcraft-dome-spec",
+ "version": 1,
+ "id": "dome-spec-au",
+ "name": "Australia (National Construction Code and state specification)",
+ "region": "AU",
+ "researched": "2026-11-25",
+ "standards": [
+  {
+   "key": "ncc2022-hp",
+   "title": "National Construction Code 2022, Volume Two, ABCB Housing Provisions, Part 4.2 Footings, slabs and associated elements (clauses 4.2.10 and 4.2.11)",
+   "edition": "NCC 2022 as shown on the ABCB online code (the code's own text; these are deemed-to-satisfy rules for Class 1 and 10 buildings, which refer to AS 3600 and AS 2870)",
+   "publisher": "Australian Building Codes Board",
+   "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/4-footings-and-slabs/part-42-footings-slabs-and-associated-elements"
+  },
+  {
+   "key": "ncc2022-b1",
+   "title": "National Construction Code 2022, Volume One, Part B1 Structural provisions (B1D2, B1D3, B1D4)",
+   "edition": "NCC 2022 as shown on the ABCB online code; Volume One covers Class 2 to 9 buildings, the housing rules above sit in Volume Two",
+   "publisher": "Australian Building Codes Board",
+   "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/volume-one/b-structure/part-b1-structural-provisions"
+  },
+  {
+   "key": "ncc2022-hp63",
+   "title": "National Construction Code 2022, Housing Provisions, Part 6.3 Structural steel members (table notes of Tables 6.3.3 to 6.3.6)",
+   "edition": "NCC 2022 as shown on the ABCB online code; a housing code's member-capacity tables, whose notes state the load combinations used to make them",
+   "publisher": "Australian Building Codes Board",
+   "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/6-framing/part-63-structural-steel-members"
+  },
+  {
+   "key": "mrts272",
+   "title": "Transport and Main Roads Specifications, MRTS272 Shotcrete for Aboveground Applications",
+   "edition": "November 2020 (a Queensland Government specification, CC BY 4.0; not a national standard and not for overhead use or tunnelling)",
+   "publisher": "Queensland Department of Transport and Main Roads",
+   "url": "https://www.tmr.qld.gov.au/-/media/busind/techstdpubs/Specifications-and-drawings/Specifications/2-Bridges-and-Structures/MRTS272.pdf?la=en"
+  }
+ ],
+ "standards_more": [],
+ "values": {
+  "shell.thickness.min": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read. AS 3600 is a paid Standards Australia document and no free copy from a standards body or government was found."
+  },
+  "shell.cover.min": {
+   "value": 20,
+   "unit": "mm",
+   "standard": "ncc2022-hp",
+   "clause": "4.2.11 (5)(c)",
+   "read": "primary",
+   "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/4-footings-and-slabs/part-42-footings-slabs-and-associated-elements",
+   "quote": "(5) Footings and slabs-on-ground must have concrete cover between the outermost edge of the reinforcement (including ligatures, tie wire etc.) and the surface of the concrete of not less than - ... 20 mm to an internal surface; and 40 mm to external exposure.",
+   "note": "Cover for footings and slabs-on-ground in the housing deemed-to-satisfy rules: 20 mm to an internal surface, 40 mm to external exposure. This is a slab and footing rule of the building code, not AS 3600 Table 4.10.3.2 and not a shell rule; it is the nearest free published figure for the inside face. The outside of a sprayed dome (under foam and membrane) must be judged by the engineer: 40 mm is the code's figure for external exposure."
+  },
+  "footing.cover.min.earth": {
+   "value": 40,
+   "unit": "mm",
+   "standard": "ncc2022-hp",
+   "clause": "4.2.11 (5)(a)",
+   "read": "primary",
+   "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/4-footings-and-slabs/part-42-footings-slabs-and-associated-elements",
+   "quote": "(5) Footings and slabs-on-ground must have concrete cover ... of not less than - 40 mm to unprotected ground; and 30 mm to a membrane in contact with the ground; and 20 mm to an internal surface; and 40 mm to external exposure.",
+   "note": "40 mm to unprotected ground; 30 mm to a membrane in contact with the ground. Housing deemed-to-satisfy rule for footings and slabs-on-ground (NCC 2019 3.2.3.2, read earlier in the same wording, became 4.2.11 in NCC 2022)."
+  },
+  "shell.concrete.strength.min": {
+   "value": 20,
+   "unit": "MPa",
+   "standard": "ncc2022-hp",
+   "clause": "4.2.10 (1)(a)",
+   "read": "primary",
+   "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/4-footings-and-slabs/part-42-footings-slabs-and-associated-elements",
+   "quote": "Concrete must be manufactured to comply with AS 3600; and have a strength at 28 days of not less than 20 MPa (denoted as N20 grade); and have a 20 mm maximum nominal aggregate size; and have a nominal 100 mm slump.",
+   "note": "Housing deemed-to-satisfy rule for the concrete of footings and slabs, N20 at 28 days. A South Australian variation to this clause exists on the page and was not read. Not a shell or sprayed-concrete rule."
+  },
+  "shell.rebar.ratio.min": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read. AS 3600 is a paid Standards Australia document and no free copy from a standards body or government was found."
+  },
+  "shell.rebar.spacing.max": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read. AS 3600 is a paid Standards Australia document and no free copy from a standards body or government was found. NCC 4.2.11 (7) gives only bar chair spacing (800 mm for steel fabric)."
+  },
+  "shotcrete.strength.min": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read. MRTS272 (Queensland) leaves the strength to the project drawings (\"specified characteristic strength\"); the Concrete Institute of Australia's \"Shotcreting in Australia\" (2010) is a paid publication, and copies on document-sharing sites were not used."
+  },
+  "steel.yield": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read. NCC 4.2.11 (1) says reinforcing materials must comply with AS 2870 and be welded wire reinforcing fabric, trench mesh or steel reinforcing bars; the page prints no yield strength."
+  },
+  "shell.rebar.spacing.rule": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read. AS 3600 is a paid Standards Australia document and no free copy from a standards body or government was found."
+  },
+  "shell.rebar.layers": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read. AS 3600 is a paid Standards Australia document and no free copy from a standards body or government was found."
+  },
+  "shell.stability": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read. AS 3600 is a paid Standards Australia document and no free copy from a standards body or government was found."
+  },
+  "shell.analysis": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read. AS 3600 is a paid Standards Australia document and no free copy from a standards body or government was found."
+  },
+  "shell.tension.rebar": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read. AS 3600 is a paid Standards Australia document and no free copy from a standards body or government was found."
+  },
+  "shotcrete.standard": {
+   "value": "Queensland MRTS272 (2020) for wet-mix shotcrete in aboveground work: concrete to AS 1379 and the department's MRTS70; strength tests to AS 1012.9, density to AS 1012.12.2, cores to AS 1012.14; structural reference AS 3600. It points to the Concrete Institute of Australia's Recommended Practice \"Shotcreting in Australia\" (2010) for guidance on materials and methods. It is not intended for overhead applications.",
+   "unit": "",
+   "standard": "mrts272",
+   "clause": "MRTS272 clause 1 (Introduction), clause 3 (Table 3 Referenced documents), clause 7",
+   "read": "secondary",
+   "url": "https://www.tmr.qld.gov.au/-/media/busind/techstdpubs/Specifications-and-drawings/Specifications/2-Bridges-and-Structures/MRTS272.pdf?la=en",
+   "quote": "All concrete for shotcrete work shall be manufactured and supplied in accordance with the requirements of AS 1379 Specification and supply of concrete, where covered by its scope, MRTS70 Concrete and the additional requirements of this Technical Specification.",
+   "note": "A government specification that cites the national documents: secondary for them. It is a road authority's rule for roadside and retaining work, not a rule for a dwelling. The Recommended Practice itself and AS 3600 were not read."
+  },
+  "shotcrete.testing": {
+   "value": "MRTS272 trial before work, per mix and nozzle operator: a test panel at least 750 mm x 750 mm and as thick as the greater of 150 mm and the design thickness, sprayed at the angle of the project surface, with its steel if any; four cylinders cast from the same batch (one at 7 days, a pair at 28 days); four cores from the panel at least 24 hours after spraying (one at 7 days, a pair at 28 days). The mix is approved only if cylinders, cores and density meet the conformance list (clause 9.2). On site: cores from applied shotcrete, at least three per sample, at least one sample a day (clause 13.3); layers not thicker than 75 mm (clause 14).",
+   "unit": "",
+   "standard": "mrts272",
+   "clause": "MRTS272 clause 9 (Trial mix), 9.2 (Conformance), 13.3 (As-sprayed concrete), 14 (Placement)",
+   "read": "secondary",
+   "url": "https://www.tmr.qld.gov.au/-/media/busind/techstdpubs/Specifications-and-drawings/Specifications/2-Bridges-and-Structures/MRTS272.pdf?la=en",
+   "quote": "At least 24 hours after spraying, four cores shall be taken from the test panel in accordance with AS 1012.14. One core shall be tested for compressive strength at seven days, and a matched pair at 28 days.",
+   "note": "A road authority's trial and acceptance rule, shown as the only free published Australian practice found; it is not a national standard. The state's own conformance limits (for example cores above f'c, core density above 98 % of the cylinders) are not reproduced here."
+  },
+  "load.standard": {
+   "value": "NCC 2022 Volume One B1D2: resistance must exceed the most critical action effect found by the general design procedures in AS/NZS 1170.0. B1D3: permanent and imposed actions to AS/NZS 1170.1; wind to AS/NZS 1170.2; snow and ice to AS/NZS 1170.3 as appropriate; earthquake to AS 1170.4. B1D4: concrete construction to AS 3600.",
+   "unit": "",
+   "standard": "ncc2022-b1",
+   "clause": "B1D2 (1), B1D3 (a) to (c), B1D4 (2)(a)",
+   "read": "primary",
+   "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/volume-one/b-structure/part-b1-structural-provisions",
+   "quote": "the most critical action effect on a building or structure is determined in accordance with B1D3 and the general design procedures contained in AS/NZS 1170.0",
+   "note": "The code's own wording of which standards govern; the standards themselves (AS/NZS 1170.0 to .3, AS 1170.4, AS 3600) were not read. The ABCB page is the Volume One (Class 2 to 9) text; Volume Two (houses) carries the same pattern in its H1 provisions, which were not opened."
+  },
+  "foam.fire": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read. Nothing from an authority was opened for foam insulation and fire in Australia."
+  },
+  "footing.frost": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read. Frost depth is not a concern the housing provisions page raised; nothing was read."
+  },
+  "load.factor.dead.alone": {
+   "value": 1.35,
+   "unit": "factor",
+   "standard": "ncc2022-hp63",
+   "clause": "Housing Provisions 6.3.3 to 6.3.6, Tables 6.3.3a, 6.3.4a, 6.3.6a (table notes)",
+   "read": "secondary",
+   "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/6-framing/part-63-structural-steel-members",
+   "quote": "Load combinations included are 1.35G and 1.2G + 1.5Q for ULS.",
+   "note": "A housing code states the combinations it used to make its member tables (steel bearers, strutting beams, columns, lintels); the page does not cite AS/NZS 1170.0 beside them. 1,35 on permanent action alone appears in every one of those notes. Not the text of AS/NZS 1170.0 (paid, not read)."
+  },
+  "load.factor.dead": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Held as not read: the same table notes of NCC 2022 Housing Provisions 6.3 print \"1.2G + 1.5Q\" in some tables and \"1.25G + 1.5Q\" in others (bearers and some strutting beams), so the code's own notes do not give one figure and the AS/NZS 1170.0 text was not read to settle it."
+  },
+  "load.factor.dead.min": {
+   "value": 0.9,
+   "unit": "factor",
+   "standard": "ncc2022-hp63",
+   "clause": "Housing Provisions 6.3.4, Table 6.3.4a (table notes)",
+   "read": "secondary",
+   "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/6-framing/part-63-structural-steel-members",
+   "quote": "Load combinations included are 1.35G, 1.2G + 1.5Q, 1.2G + WU + 0.4Q, 0.9G + WU for ULS",
+   "note": "Permanent action where it helps, with wind. From the same table notes; see load.factor.dead.alone."
+  },
+  "load.factor.snow": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read. The housing table notes carry no snow combination."
+  },
+  "load.factor.snow.accompanying": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read."
+  },
+  "load.factor.wind": {
+   "value": 1,
+   "unit": "factor",
+   "standard": "ncc2022-hp63",
+   "clause": "Housing Provisions 6.3.4, Table 6.3.4a (table notes)",
+   "read": "secondary",
+   "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/6-framing/part-63-structural-steel-members",
+   "quote": "1.2G + WU + 0.4Q, 0.9G + WU for ULS",
+   "note": "The wind term is written WU, the ultimate wind action, with no multiplier: our reading is a factor of 1,0 on the ultimate wind load. The ultimate wind load itself comes from AS/NZS 1170.2 (not read)."
+  },
+  "load.factor.seismic": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read. The housing table notes carry no earthquake combination."
+  },
+  "load.combinations": {
+   "value": "NCC 2022 housing member tables, ultimate limit state: 1.35G; 1.2G + 1.5Q (1.25G + 1.5Q in some tables); 1.2G + WU + 0.4Q; 0.9G + WU. Serviceability: G + 0.7Q; G + WS; 0.9G + WS. G permanent, Q imposed, WU ultimate and WS serviceability wind.",
+   "unit": "",
+   "standard": "ncc2022-hp63",
+   "clause": "Housing Provisions 6.3.3 to 6.3.6, table notes",
+   "read": "secondary",
+   "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/6-framing/part-63-structural-steel-members",
+   "quote": "Load combinations included are 1.35G, 1.2G + 1.5Q, 1.2G + WU + 0.4Q, 0.9G + WU for ULS and G + 0.7Q, G + WS . 0.9G + WS for SLS with a maximum deflection of span/300.",
+   "note": "The combinations behind a housing code's member tables, not a statement of AS/NZS 1170.0 clause 4 (paid, not read). Volume One B1D2 sends the general procedure to AS/NZS 1170.0."
+  },
+  "strength.reduction": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read. AS 3600 is a paid Standards Australia document and no free copy from a standards body or government was found."
+  },
+  "concrete.modulus": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read. AS 3600 is a paid Standards Australia document and no free copy from a standards body or government was found."
+  },
+  "wind.dome": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read. AS/NZS 1170.2 (curved roofs and spheres) is a paid Standards Australia document; only store pages and a preview were found."
+  },
+  "snow.dome": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read. AS/NZS 1170.3 is a paid Standards Australia document and was not found free."
+  },
+  "seismic.method": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read. NCC B1D3 names AS 1170.4 for earthquake actions; the standard was not found free."
+  },
+  "shell.buckling.guidance": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read."
+  },
+  "shell.edge.members": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read. AS 3600 is a paid Standards Australia document and no free copy from a standards body or government was found."
+  },
+  "shell.openings": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read. AS 3600 is a paid Standards Australia document and no free copy from a standards body or government was found."
+  },
+  "thermal.barrier.dome": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read."
+  }
+ },
+ "more": {
+  "load.factor.live": {
+   "value": 1.5,
+   "unit": "factor",
+   "standard": "ncc2022-hp63",
+   "clause": "Housing Provisions 6.3.3 to 6.3.6, table notes",
+   "read": "secondary",
+   "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/6-framing/part-63-structural-steel-members",
+   "quote": "Load combinations included are 1.35G and 1.2G + 1.5Q for ULS.",
+   "note": "Q (imposed action) takes 1.5 in the combinations a housing code states for its member tables (1.25G + 1.5Q in some). Not the text of AS/NZS 1170.0 (paid, not read)."
+  },
+  "bars.lap.min": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read as a rule: Queensland MRTS71 (July 2025, 9.4 to 9.6) says laps are not less than the development length of AS 5100.5 clause 13.1, with the lap 1.3 times longer where splices cannot be staggered, and a gap between non-contact laps of at most 3 bar diameters. AS 5100.5 and the standard drawings it names (SD1044) are not free to read, so no lap value is given."
+  },
+  "bars.bend.min": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read as a rule: Queensland MRTS71 (8.1 to 8.4, 8.12) sends bends to AS 5100.5 or standard drawings SD1043 and SD1044, none readable free, and only says a bar must not be bent again within 20 bar diameters of an earlier bend. No mandrel diameter is given."
+  },
+  "bars.hook": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read: Queensland MRTS71 sends hooks and bends to AS 5100.5 and standard drawings, which were not found readable."
+  },
+  "load.factor.temperature": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read: AS/NZS 1170.0 is paid; the NCC table notes name no temperature factor."
+  },
+  "load.factor.shrinkage": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read: AS 3600 is paid."
+  }
+ },
+ "patterns": {
+  "wind.dome.pattern": {
+   "value": null,
+   "source": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read. The curved-roof and sphere pressure coefficients are in AS/NZS 1170.2 (paid); only store pages and a preview were found, and a software maker's worked example was seen and not used."
+  },
+  "snow.uneven.curved": {
+   "value": null,
+   "source": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read. AS/NZS 1170.3 is paid; nothing free was found on curved roofs."
+  }
+ },
+ "notes": "Round 3 (2026-11-25). Australia's structural standards (AS 3600, AS/NZS 1170.0 to .3, AS 1170.4) are paid and no free text from Standards Australia, a government or a university was found, so nothing is read in a standard's own text. What was read: the National Construction Code 2022 on the ABCB site (the code's own text for housing footings and slabs: concrete grade N20 and cover 20, 30 and 40 mm; Volume One B1D2 to B1D4 naming the standards), the table notes of the housing steel member tables that state the load combinations behind them, and Queensland's MRTS272 shotcrete specification (its trial and acceptance tests, citing AS 1012 and the CIA Recommended Practice). Weak spots. (1) The cover, strength and combination figures are housing deemed-to-satisfy and member-table figures, not shell rules and not the text of AS 3600 or AS/NZS 1170.0. (2) The dead load factor with imposed load is 1,2 in some tables and 1,25 in others, so it is left unread. (3) Snow, earthquake, wind-dome and curved-roof snow are not read. (4) A person building in Australia needs AS 3600 and the AS/NZS 1170 series from Standards Australia (or a lawful copy) for everything the pack leaves out."
+}

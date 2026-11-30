@@ -14,6 +14,7 @@
 import { templateBytes, newFromTemplate } from './project-template.js';
 import { listTemplates, getTemplate, putTemplate, removeTemplate } from './template-store.js';
 import { readStyle, setOne, CHOICES } from './work-style.js';
+import { contentNotes } from './content-check.js';   // 0.12 BK.18: the LOD content check on a template's style and its Library item file
 import { kitItem } from './libitem.js';   // 0.10 BK.98: a template as a Library item file
 import { teamTemplates, teamValue, parseTeamValue } from './team-templates.js';   // D8.12-D: team templates (bim-core-11)
 
@@ -61,7 +62,9 @@ export function mountTemplates({ el, t, status, WebIFC, IfcModel, currentBytes, 
     const name = nm.value.trim();
     status(t('tpl.making'));
     try {
-      const tb = await templateBytes(bytes, { WebIFC, IfcModel, name, style: readStyle() });
+      const style = readStyle();
+      const tplNotes = contentNotes(style);   // BK.18: a style block that tries to redefine the LOD scale is named; the template is still saved
+      const tb = await templateBytes(bytes, { WebIFC, IfcModel, name, style });
       const id = await putTemplate({ name, bytes: tb });
       if (def.checked) { setOne('template', id); setOne('start', 'template'); }
       let sharedMsg = null;
@@ -74,10 +77,10 @@ export function mountTemplates({ el, t, status, WebIFC, IfcModel, currentBytes, 
       if (share.checked) {
         const r = kitItem({ type: 'project-template', name, app: 'bimcraft', summary: shSum.value.trim(), ifcText: new TextDecoder().decode(tb), version: shVer.value.trim() || '0.1.0' });
         if (!r.ok) status(t('tpl.share.err', { why: r.errors[0] }), true);
-        else { const f = name.replace(/[\\/:*?"<>|]+/g, '-') + ' (Library template).json'; download(f, new TextEncoder().encode(JSON.stringify(r.item, null, 1) + '\n'), 'application/json'); status(t('tpl.share.saved', { file: f })); return; }   // i18n-ignore: a file name
+        else { const sn = contentNotes(r.item); if (sn.length) tplNotes.push(...sn); const f = name.replace(/[\\/:*?"<>|]+/g, '-') + ' (Library template).json'; download(f, new TextEncoder().encode(JSON.stringify(r.item, null, 1) + '\n'), 'application/json'); status([t('tpl.share.saved', { file: f }), ...tplNotes].join(' ')); return; }   // i18n-ignore: a file name
       }
       if (dl.checked) download(name.replace(/[\\/:*?"<>|]+/g, '-') + ' (template).ifc', tb, 'application/x-step');   // i18n-ignore: a file name
-      status(sharedMsg || t('tpl.saved', { name, kb: Math.max(1, Math.round(tb.length / 1024)) }));
+      status([sharedMsg || t('tpl.saved', { name, kb: Math.max(1, Math.round(tb.length / 1024)) }), ...tplNotes].join(' '));
     } catch (e) { status(e.key ? t(e.key) : String(e.message || e), true); }
   }
   /** The "Start from" field of the New building dialog, and how to tell what was picked. */

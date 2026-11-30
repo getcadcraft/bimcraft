@@ -172,10 +172,18 @@ export function changeArea(w, guid, ch = {}) {
 /** Everything a tag can point at: the rooms the walls make (CadCraft_Room spaces) and the areas. at = its label point. */
 export function targetsOf(w, areas = null) {
   const m = new Map();
-  let agg = null;
+  let agg = null, so = null;
   for (const id of safe(w, 'IFCSPACE')) {
     const ps = w.readPset(id, ROOM_PSET);
-    if (!ps) continue;
+    if (!ps) {
+      // #1993: an IfcSpace from another program (no CadCraft_Room, not an area) is a room a tag can name; its label point is not in the file,
+      // so the tag keeps its own (AnchorX / AnchorY, from the plan's cut of the space: spaces-ui.js) and `at` stays null here
+      if (w.readPset(id, AREA_PSET)) continue;
+      agg ||= aggParents(w); so ||= w.storeyOf();
+      const l = w.api.GetLine(w.mid, id, false), q = qtoOf(w, id, 'Qto_SpaceBaseQuantities');
+      m.set(val(l.GlobalId), { kind: 'room', id, storey: agg.get(id) ?? so.get(id) ?? null, at: null, imported: true, number: val(l.Name) || '', name: val(l.LongName) || '', area: (q.NetFloorArea || 0) * 1e6 });
+      continue;
+    }
     agg ||= aggParents(w);
     const l = w.api.GetLine(w.mid, id, false), q = qtoOf(w, id, 'Qto_SpaceBaseQuantities');
     m.set(val(l.GlobalId), { kind: 'room', id, storey: agg.get(id) ?? null, at: [num(ps.SeedX, w), num(ps.SeedY, w)], number: val(l.Name) || '', name: val(l.LongName) || '', area: (q.NetFloorArea || 0) * 1e6 });
@@ -192,15 +200,19 @@ export function readTags(w) {
     so ||= w.storeyOf();
     const l = w.api.GetLine(w.mid, id, false);
     out.push({ id, guid: val(l.GlobalId), storey: so.get(id) ?? null, kind: ps.Kind === 'area' ? 'area' : 'room', target: ps.Target || '', offset: [num(ps.OffsetX || 0, w), num(ps.OffsetY || 0, w)],
-      paper: Number(ps.PaperHeight) > 0 ? num(ps.PaperHeight, w) : TAG_PAPER, text: String(ps.Text || ''), at: [num(ps.X || 0, w), num(ps.Y || 0, w)], lp: l.ObjectPlacement?.value ?? null });
+      paper: Number(ps.PaperHeight) > 0 ? num(ps.PaperHeight, w) : TAG_PAPER, text: String(ps.Text || ''), at: [num(ps.X || 0, w), num(ps.Y || 0, w)], lp: l.ObjectPlacement?.value ?? null,
+      // #1993: a tag on a room from another program carries the room's label point and measured area itself
+      anchor: ps.AnchorX !== undefined && ps.AnchorX !== null ? [num(ps.AnchorX, w), num(ps.AnchorY || 0, w)] : null, roomArea: Number(ps.RoomAreaMm2) > 0 ? Number(ps.RoomAreaMm2) : 0 });
   }
   return out;
 }
 /** The area as the file's tag text says it: in the project's display unit, as the plan draws it (m² metric, ft² in feet-and-inches; FX.352). */
 const m2 = (mm2) => fmtArea(mm2, getDisplayUnits());
 function writeTag(w, tag, target) {
-  const at = [target.at[0] + tag.offset[0], target.at[1] + tag.offset[1]];
-  const lines = tagLines(target, { area: target.area > 0 ? m2(target.area) : '' }), text = lines.join('\n');
+  const base = target.at || tag.anchor;   // #1993: an imported room's label point is the tag's own
+  if (!base) return false;
+  const at = [base[0] + tag.offset[0], base[1] + tag.offset[1]], area = target.area > 0 ? target.area : tag.roomArea || 0;
+  const lines = tagLines(target, { area: area > 0 ? m2(area) : '' }), text = lines.join('\n');
   if (tag.text === text && Math.hypot(at[0] - tag.at[0], at[1] - tag.at[1]) < 0.01 && !tag.fresh) return false;
   if (tag.lp) w.movePlacement(tag.lp, at[0], at[1], 0, 0);
   const l = w.touch(tag.id); l.Name = w.L(lines.join(' ')); w.write(l);
@@ -219,12 +231,16 @@ export function addTag(w, spec, targets = null) {
   if (!T || T.storey === null) refuse('spaces.err.notarget');
   const st = w.api.GetLine(w.mid, T.storey, false);
   const g = spec.guid || val(w.guid());
-  const lp = w.placeAt(st.ObjectPlacement.value, T.at[0], T.at[1], 0, 0);
+  const at0 = T.at || (Array.isArray(spec.anchor) && spec.anchor.every(Number.isFinite) ? spec.anchor : null);   // #1993: an imported room: the caller's label point
+  if (!at0) refuse('spaces.err.notarget');
+  const lp = w.placeAt(st.ObjectPlacement.value, at0[0], at0[1], 0, 0);
   const id = w.make('IFCANNOTATION', g, w.ownerHistory(), w.L(tr(T.kind === 'area' ? 'spaces.tag.area' : 'spaces.tag.room')), null, w.L(T.kind === 'area' ? 'AREATAG' : 'ROOMTAG'), w.H(lp), null, ...(is4x3(w) ? ['USERDEFINED'] : []));
   w.contain(id, T.storey);
   const off = spec.offset || [0, 0], paper = spec.paper > 0 ? spec.paper : TAG_PAPER;
-  w.upsertPset(id, TAG_PSET, [['Kind', 'IFCLABEL', T.kind], ['Target', 'IFCIDENTIFIER', spec.target], LM(w, 'OffsetX', off[0]), LM(w, 'OffsetY', off[1]), LM(w, 'PaperHeight', paper)]);
-  writeTag(w, { id, storey: T.storey, lp, offset: off, paper, text: '', at: [NaN, NaN], fresh: true }, T);
+  const roomArea = T.imported && Number(spec.area) > 0 ? Math.round(Number(spec.area)) : 0;
+  w.upsertPset(id, TAG_PSET, [['Kind', 'IFCLABEL', T.kind], ['Target', 'IFCIDENTIFIER', spec.target], LM(w, 'OffsetX', off[0]), LM(w, 'OffsetY', off[1]), LM(w, 'PaperHeight', paper),
+    ...(T.imported ? [LM(w, 'AnchorX', at0[0]), LM(w, 'AnchorY', at0[1]), ['RoomAreaMm2', 'IFCREAL', roomArea]] : [])]);
+  writeTag(w, { id, storey: T.storey, lp, offset: off, paper, text: '', at: [NaN, NaN], fresh: true, anchor: T.imported ? at0 : null, roomArea }, T);
   return { id, guid: g };
 }
 export function changeTag(w, guid, ch = {}) {

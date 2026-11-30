@@ -2,7 +2,7 @@
 title: What's new in 0.9 (earlier)
 summary: Wall shapes, split, offset, stretch and lock-to-grid, levels below ground, grid dimensions and Measure on the plan, duplicate views with working styles and pen tables, Report as, Collada and Google Earth export, Scan to BIM, wind and seismic analysis, resin printing add-ons.
 section: start
-order: 6
+order: 8
 keywords: whats new 0.9, earlier release, whats new, 0.9, release notes, wall shapes, rectangle, polygon, arc, pick lines, trace outline, offset, join, box stretch, align and lock, split wall, gap, rejoin, lock to grid, grow from, measure from, add a level below, basement, level command, grid dimensions, measure on the plan, working style, duplicate view, own copy, linked view, pen table, print as shown, report as, type a scale, import svg, place in plan, place in model, collada, dae, kmz, google earth, scan to bim, wind load, seismic, finite element, documents panel, resin printing, whats new, what's new, release notes, changelog, changes, 0.8, 0.8.1, version, new features, evacuation, people, queues, acoustics, reverberation, impulse response, flood, wind, earthquake, hazard, life cycle, service life, ids, tags, schedules, move, align, distribute, picture, background, scan to walls, site from civilcraft, panel drawings, framing, solar, pv, split, vrf, fan coil, pipe sizing, cable tray, illuminance, concrete, seismic, compare scan, epsg, projection, documents, template, carbon, cost, energyplus, render engine, open in, usd, glb, unreal, undo, add-ons, pcf, symbols, plants, trace, pens, ribbon, project browser, layout
 ---
 

@@ -24,7 +24,9 @@ export function mountIfcOpen(ctx) {
   function ensureViewer() {
     if (ST.viewer) return ST.viewer;
     ui.canvasWrap.hidden = false;
-    ST.viewer = new Viewer3D(ui.canvas, { onPick: (key) => { afterPick(); if (ST.viewer.selection.size > 1) showMany(); else ctx.showProps(key); } });
+    // 2026-11-26: a browser with WebGL turned off or blocked (privacy-hardened builds do this) made three.js throw its own raw line; say what it means
+    try { ST.viewer = new Viewer3D(ui.canvas, { onPick: (key) => { afterPick(); if (ST.viewer.selection.size > 1) showMany(); else ctx.showProps(key); } }); }
+    catch (e) { if (/WebGL/i.test(String((e && e.message) || e))) throw new Error(t('view3d.nowebgl')); throw e; }
     // GH.3-B: Shaded / Edges / Wireframe are three buttons beside the view cube (input commands view.display.* click them)
     root.querySelectorAll('[data-display-set]').forEach((b) => b.addEventListener('click', () => { ST.viewer.setDisplayMode(b.dataset.displaySet); ctx.setPressed('edges', ST.viewer.edgesOn); syncDisplayButtons(); }));
     ui.canvas.viewer = ST.viewer;   // for tests and the console
@@ -58,6 +60,7 @@ export function mountIfcOpen(ctx) {
       entry: () => { const ent = ST.mode === 'ifc' ? cur() : null; return ent ? { api: ent.ifc.api, mid: ent.model.modelID, C: [...ent.ifc.api.GetCoordinationMatrix(ent.model.modelID)], place: ST.viewer.modelMatrix(ent.mi) } : null; },
       levels: () => { const ent = cur(); return ent ? readLevels(new ModelWriter(WebIFC, ent.ifc.api, ent.model.modelID)) : []; },
       units: getDisplayUnits,
+      what: (key) => { const ent = cur(); if (!ent) return null; const id = key - (ent.model.keyBase || 0), cls = ent.model.classOf.get(id); if (!cls) return null; let name = ''; try { name = ent.ifc.api.GetLine(ent.model.modelID, id, false)?.Name?.value || ''; } catch (e) { /* no name */ } return [cls, name]; },   // 0.12 DOME.7: the readout names the element under the pointer
     });
     ST.coordsUi.onToggle = () => ST.modelUi?.coordsChanged();
     ST.viewer.onUserMove = ci.stop;
@@ -120,6 +123,7 @@ export function mountIfcOpen(ctx) {
     ST.selected = null;
     if (window.bimcraftLive?.joining) { window.bimcraftLive.joining = false; window.bimcraftLive.live?.loaded(); }
     renderChanges();
+    ST.alignUi?.draw();   // 0.11 IFC43.3: an IFC 4.3 file's alignments in the 3D view (CivilCraft's, carried as they are)
     ST.picturesUi?.attach();   // 0.8 D8.8: the 3D planes of this model's pictures
     { const api = ST.ifc.api, mid = ST.model.modelID; setTimeout(() => { try { api.PrepareInverses?.(mid)?.catch?.(() => {}); } catch (e) { /* closed */ } }, 1200); }   // 0.10 PERF.37: the property indexes, built in slices after the open, not on the first click
     fillIfcInfo(ST.model, file);

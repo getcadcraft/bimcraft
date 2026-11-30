@@ -14,14 +14,22 @@ BimCraft's commands are the same whichever way you reach them. A **menu style** 
 |---|---|
 | {{ui:CadCraft}} | BimCraft's own toolbar and keys ({{key:W}} wall, {{key:D}} door, {{key:N}} window, {{key:X}} section, {{key:F}} fit). The start. |
 | {{ui:Home design}} | A menu bar (File, Edit, Build, Library, 3D, CAD, Tools, View) over a row of building tools, the way residential home-design programs lay them out. The same single keys, plus {{key:Mod+L}} for the library, {{key:F9}} for the 3D view, {{key:F10}} for the plan and {{key:F11}} for both. |
-| {{ui:BIM ribbon}} | Tabs of large buttons (Architecture, Insert, Annotate, Modify, View, Output) with a File menu and quick buttons on the right. Two-letter keys: {{key:W}} then {{key:A}} for a wall, {{key:D}} {{key:R}} door, {{key:W}} {{key:N}} window, {{key:S}} {{key:C}} section, {{key:Z}} {{key:F}} fit. The middle button pans; {{key:Shift}} and the middle button orbit. |
-| {{ui:Drafting classic}} | A small ribbon and a command line, for people who type commands: WALL, DOOR, WINDOW, ROOF, U (undo), ZOOM, SECTION, PLOT, INSERT, HELP. Start typing anywhere and the letters go to the command line; {{key:Enter}} runs, {{key:Enter}} on nothing repeats the last command, {{key:Esc}} clears it. |
+| {{ui:BIM ribbon}} | Tabs of large buttons (Architecture, Insert, Annotate, Modify, View, Output) with a File menu and quick buttons on the right. Two-letter keys: {{key:W}} then {{key:A}} for a wall, {{key:D}} {{key:R}} door, {{key:W}} {{key:N}} window, {{key:S}} {{key:C}} section, {{key:Z}} {{key:F}} fit. The middle button pans; in 3D, {{key:Shift}} and the middle button orbit, and a left or right drag does nothing. |
+| {{ui:Drafting classic}} | A small ribbon and a command line, for people who type commands: WALL, DOOR, WINDOW, ROOF, U (undo), ZOOM, SECTION, PLOT, INSERT, HELP. Start typing anywhere and the letters go to the command line; {{key:Enter}} runs, {{key:Enter}} on nothing repeats the last command, {{key:Esc}} clears it. The middle button pans; in 3D, {{key:Shift}} and the middle button orbit, and a left or right drag does nothing. |
 | {{ui:Viewer}} | For opening and checking models rather than drawing them: {{ui:File}}, {{ui:View}}, {{ui:Show}}, {{ui:Check}} and {{ui:Edit}} menus over a row of viewing tools (fit, top, front, side, section, measure, hide, isolate, see-through, show all, walk). The building tools wait in a {{ui:Model}} menu at the end. The same keys as BimCraft's own style. |
 
 The menus and ribbons show once a model is open or you start a new building; before that, the panel on the left opens files and starts buildings.
 
 :::tip
 A key that belongs to BimCraft's own layout but not to the style you picked does nothing, and the status line says where its command went ("In BIM ribbon, Section is SC"). {{key:Delete}}, {{key:Esc}}, {{key:Enter}}, {{key:Tab}}, {{key:Space}} and the arrows always keep their meaning, and a running tool keeps its own keys: {{key:R}} and {{key:Tab}} while placing, {{key:W}} {{key:A}} {{key:S}} {{key:D}} while walking, {{key:H}} with the door and window tools, numbers while you type a length.
+:::
+
+## What changing the style changes
+
+A style changes more than where the buttons are. It can also change your keyboard shortcuts and what the mouse buttons do. Under the style cards, {{ui:Settings}} lists what the style you picked does: what is on screen, what a drag does in 3D, which buttons pan, the wheel and the keyboard. The screen layout under {{ui:Settings}} › {{ui:Global}} › {{ui:Layout}} is a separate choice: a layout with "Ribbon" in its name is not the same thing as a ribbon menu style.
+
+:::tip
+**A left drag no longer turns the 3D model?** {{ui:BIM ribbon}} and {{ui:Drafting classic}} do this on purpose, as the programs they follow do. In those styles, hold {{key:Shift}} and drag with the middle button to orbit, or use the view cube. To get left-drag orbit back, pick the app's own style (the first card), or click {{ui:Customize…}}, open {{ui:Mouse}} and set the left button under {{ui:Drag in the 3D views}} to orbit.
 :::
 
 ## Make it your own
@@ -39,6 +47,10 @@ Saving a built-in style makes your own copy ("My Home design"); the built-in one
 - **Mouse wheel**: {{ui:Scroll up zooms in}} (the start) or {{ui:Scroll up zooms out}}, and how fast. A trackpad pinch always zooms the way your fingers move.
 - **Pan the plan and drawings with**: any of the left, middle and right buttons. {{key:Space}} and drag pans too; a left drag pans only where a click would not pick or draw.
 - **Drag in the 3D views**: {{ui:Each view's own}} keeps BimCraft's buttons (left orbits, right pans). Or set each button to orbit, pan, zoom or nothing; {{key:Shift}} with the button swaps orbit and pan. A click without dragging still picks.
+
+## Help and About
+
+{{key:F1}} or the {{ui:Help}} button opens this help beside the drawing. The Help menu also holds {{ui:About BimCraft}}, which shows the version and edition you are running, a link to the app's page and a {{ui:Report a problem}} button; the command palette finds it too.
 
 ## Take it with you
 

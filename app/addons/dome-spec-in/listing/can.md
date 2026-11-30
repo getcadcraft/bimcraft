@@ -1,0 +1,6 @@
+- Fill the Dome generator's empty boxes from the spec's values where it has one the generator can use: shell thickness (40 mm for a doubly curved shell), cover, minimum concrete grade, steel ratio.
+- See each rule with its document, clause and how it was read, in the Dome generator's Spec section.
+- Get a row in the result, and in Problems, for every figure that breaks a value in the spec (a shell thinner than the code's minimum, for example).
+- Fill the load factors for own weight, live load, wind and earthquake, so the forces and the bending are factored.
+- Read the code's wind pressure coefficients round a sphere and its snow shape for a curved roof as notes under Checks. The generator does not apply them: you type the pattern the forces use.
+- Read the lap, bend and hook rules for bars, the spacing rule in terms of the shell's thickness, and the buckling load of a spherical shell, beside the ones used as numbers.

@@ -3,7 +3,7 @@ title: Draw walls
 summary: Draw walls on the plan of a level by clicking their corners or typing lengths; corners join by themselves, and the walls are saved as IFC.
 section: tasks
 order: 16
-keywords: curved, arc, location line, justification, wall, walls, draw, plan, floor plan, room, corner, join, wall type, 2x6, 2x4, cmu, concrete, height, level, levels, storey, typed length, ortho, snap
+keywords: tracking, object snap tracking, otrack, f11, curved, arc, location line, justification, wall, walls, draw, plan, floor plan, room, corner, join, wall type, 2x6, 2x4, cmu, concrete, height, level, levels, storey, typed length, ortho, snap
 ---
 
 ## What you'll do
@@ -40,6 +40,16 @@ Choose **Centerline**, **Inside face** or **Outside face** before the first clic
 Changing the wall type, reference or outside side ends the current chain. Near a reversing corner, long mitres are capped by leaving square ends.
 
 While drawing, an endpoint across empty space can align horizontally or vertically with a wall endpoint or an earlier corner. A dashed guide joins that point to the snapped pointer. Shift keeps the drawing direction square; alignment then stops along that direction. Nearby endpoints, midpoints and wall intersections keep priority over distant alignment.
+
+## Track from a corner
+
+Turn on {{ui:Tracking}} (the target button in the plan's {{ui:View}} row, or {{key:F11}} with the pointer over the plan) to line points up with corners you have rested on, without drawing helper lines. It works in {{ui:Wall}}, the drafting tools ({{ui:Line}}, {{ui:Polyline}}, {{ui:Rectangle}}, {{ui:Hatch region}}) and the other tools that snap on the plan.
+
+1. Start a tool, then rest the pointer on a wall end, a face corner, a middle or a grid crossing for half a second, without clicking. A small cross marks it: it is acquired. Rest on it again to drop it.
+2. Move straight away from it, across or up and down. A dotted line runs through it and the pointer, and the label adds `Track: 1200 < 0°`. Click, or type a length and press {{key:Enter}}: the length is measured along the dotted line from the acquired point.
+3. Acquire a second point and move to where a line through one meets a line through the other (or a line from the last point you clicked): the pointer snaps to that crossing.
+
+Up to seven points are kept until you change tools. {{key:Shift}} keeps the direction square from the last point instead. The switch is remembered in this browser.
 
 ## Location line
 

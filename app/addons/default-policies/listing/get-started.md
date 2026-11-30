@@ -1,0 +1,4 @@
+- Switch the add-on on in Settings, Add-ons.
+- Open Settings, Global, Default Policies for the unit system and annotation sizes that apply to every app, then the page for your own app for the rest.
+- Set only what you want to change. Anything left on "the app's own" stays as it is.
+- Start a new project: it begins with your choices. Save to a file to share your defaults, or reset to go back to the app's own.

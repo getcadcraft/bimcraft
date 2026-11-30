@@ -21,13 +21,54 @@
  *   manifest(files) → [{ name, bytes, sha256 }] is left to the caller (SubtleCrypto); names are fixed here: 00-cover.md, 01-review-comments.csv, 02-regulation-report.pdf, 03-model.ifc
  */
 import { csvCell as cell } from './util.js';   // shared helpers (0.11 PERF.74)
+import { makeMsg } from './words.js';
+/* i18n-ignore-start: the English source of the keys below */
+export const MESSAGES = {
+  'permit.fix.reduce': 'Reduce it to the limit or below, or show the authority why a relaxation applies.',
+  'permit.fix.increase': 'Increase it to the limit or above, or show the authority why a relaxation applies.',
+  'permit.fix.inside_range': 'Bring it inside the range, or show the authority why a relaxation applies.',
+  'permit.comment.fail': '{head}: required {required}, the drawing has {found}{clause}.',
+  'permit.fix.change_drawing': 'Change the drawing to meet the rule, or show why a relaxation applies.',
+  'permit.comment.unchecked': '{head}: this could not be checked from the model{clause}. A reviewer will ask for it.',
+  'permit.fix.add_information': 'Add the missing information to the model or the drawing set (a note, a schedule or a detail).',
+  'permit.comment.borderline': '{head}: meets the rule by {pct}% of the limit ({found} against {required}){clause}. A reviewer measuring on the sheet may call it a miss.',
+  'permit.fix.dimension': 'Dimension it on the sheet, or leave more margin.',
+  'permit.md.title_default': 'Permit package',
+  'permit.md.address': 'Address: {value}',
+  'permit.md.applicant': 'Applicant: {value}',
+  'permit.md.date': 'Date: {value}',
+  'permit.md.heading_contents': '## What is in this package',
+  'permit.md.heading_regulation': '## Regulation check',
+  'permit.md.rules_summary': 'Rules met: {met}. Rules failed: {failed}. Rules not checked: {none}.',
+  'permit.md.heading_comments': '## Comments a reviewer is likely to make',
+  'permit.md.written_from_checks': 'Written from the checks above: {fail} the drawing fails, {borderline} it meets by a hair, {unchecked} it could not be checked.',
+  'permit.md.none_found': 'None found by the checks run.',
+  'permit.md.table_head': '| Kind | Where | Comment | What to do |',
+  'permit.md.heading_problems': '## Other problems in the model',
+  'permit.md.heading_sheets': '## Sheets',
+  'permit.md.none_listed': 'None listed.',
+  'permit.md.heading_forms': '## Forms',
+  'permit.md.disclaimer': 'This package is a guide made from the model. The registered professional and the local authority decide what is required and what is accepted. No representation is made that any requirement is met.',
+  'permit.problem.elements': '{text} ({n} elements)',
+  'permit.csv.kind': 'kind',
+  'permit.csv.where': 'where',
+  'permit.csv.rule': 'rule',
+  'permit.csv.clause': 'clause',
+  'permit.csv.required': 'required',
+  'permit.csv.found': 'found',
+  'permit.csv.source': 'source',
+  'permit.csv.comment': 'comment',
+  'permit.csv.what_to_do': 'what to do',
+};
+/* i18n-ignore-end */
+const msg = makeMsg(MESSAGES);
 const clip = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 const esc = (s) => clip(s, 400).replace(/\|/g, '/');
-const FIX = {
-  '<=': 'Reduce it to the limit or below, or show the authority why a relaxation applies.',
-  '>=': 'Increase it to the limit or above, or show the authority why a relaxation applies.',
-  between: 'Bring it inside the range, or show the authority why a relaxation applies.',
-};
+const FIX = (op) => ({
+  '<=': msg('permit.fix.reduce'),
+  '>=': msg('permit.fix.increase'),
+  between: msg('permit.fix.inside_range'),
+})[op];
 
 export function reviewComments(rows, { margin = 0.05 } = {}) {
   const out = [];
@@ -35,14 +76,15 @@ export function reviewComments(rows, { margin = 0.05 } = {}) {
     const raw = r.raw || {};
     const ok = raw.ok !== undefined ? raw.ok : /meets|pass|yes/i.test(r.result || '') ? true : /fail/i.test(r.result || '') ? false : null;
     const base = { where: clip(r.where, 120), rule: clip(r.label, 160), clause: clip(r.clause, 80), required: clip(r.required, 80), found: clip(r.found, 80), source: clip(r.source, 200) };
+    const head = base.rule + (base.where ? ' (' + base.where + ')' : ''), cl = (base.clause ? ' [' + base.clause + ']' : '');
     if (ok === false) {
-      out.push({ kind: 'fail', ...base, text: base.rule + (base.where ? ' (' + base.where + ')' : '') + ': required ' + base.required + ', the drawing has ' + base.found + (base.clause ? ' [' + base.clause + ']' : '') + '.', fix: FIX[raw.op] || 'Change the drawing to meet the rule, or show why a relaxation applies.' });
+      out.push({ kind: 'fail', ...base, text: msg('permit.comment.fail', { head, required: base.required, found: base.found, clause: cl }), fix: FIX(raw.op) || msg('permit.fix.change_drawing') });
     } else if (ok === null) {
-      out.push({ kind: 'unchecked', ...base, text: base.rule + (base.where ? ' (' + base.where + ')' : '') + ': this could not be checked from the model' + (base.clause ? ' [' + base.clause + ']' : '') + '. A reviewer will ask for it.', fix: 'Add the missing information to the model or the drawing set (a note, a schedule or a detail).' });
+      out.push({ kind: 'unchecked', ...base, text: msg('permit.comment.unchecked', { head, clause: cl }), fix: msg('permit.fix.add_information') });
     } else if (ok === true && typeof raw.found === 'number' && (raw.op === '<=' || raw.op === '>=') && typeof raw.req === 'number' && raw.req > 0) {
       const room = raw.op === '<=' ? (raw.req - raw.found) / raw.req : (raw.found - raw.req) / raw.req;
       if (room >= 0 && room <= margin) {
-        out.push({ kind: 'borderline', ...base, text: base.rule + (base.where ? ' (' + base.where + ')' : '') + ': meets the rule by ' + Math.round(room * 1000) / 10 + '% of the limit (' + base.found + ' against ' + base.required + ')' + (base.clause ? ' [' + base.clause + ']' : '') + '. A reviewer measuring on the sheet may call it a miss.', fix: 'Dimension it on the sheet, or leave more margin.' });
+        out.push({ kind: 'borderline', ...base, text: msg('permit.comment.borderline', { head, pct: Math.round(room * 1000) / 10, found: base.found, required: base.required, clause: cl }), fix: msg('permit.fix.dimension') });
       }
     }
   }
@@ -61,36 +103,36 @@ export function problemComments(problems, { skip = ['regulation'] } = {}) {
     b.n++;
     by.set(key, b);
   }
-  return [...by.values()].map((b) => ({ ...b, text: b.n > 1 ? b.text + ' (' + b.n + ' elements)' : b.text })).sort((a, b) => b.n - a.n);
+  return [...by.values()].map((b) => ({ ...b, text: b.n > 1 ? msg('permit.problem.elements', { text: b.text, n: b.n }) : b.text })).sort((a, b) => b.n - a.n);
 }
 
 export function permitMarkdown({ project = {}, comments = [], problems = [], report = null, sheets = [], forms = [], files = [], checklist = '' } = {}, t = (k, v) => k) {
   const L = [];
-  L.push('# ' + (esc(project.name) || 'Permit package'), '');
-  L.push([project.address && 'Address: ' + esc(project.address), project.applicant && 'Applicant: ' + esc(project.applicant), project.date && 'Date: ' + esc(project.date)].filter(Boolean).join('  \n'), '');
-  L.push('## What is in this package', '', ...files.map((f) => '- ' + esc(f.name) + (f.note ? ' — ' + esc(f.note) : '')), '');
-  if (report?.sum) L.push('## Regulation check', '', 'Rules met: ' + report.sum.meets + '. Rules failed: ' + report.sum.fails + '. Rules not checked: ' + report.sum.none + '.', '');
+  L.push('# ' + (esc(project.name) || msg('permit.md.title_default')), '');
+  L.push([project.address && msg('permit.md.address', { value: esc(project.address) }), project.applicant && msg('permit.md.applicant', { value: esc(project.applicant) }), project.date && msg('permit.md.date', { value: esc(project.date) })].filter(Boolean).join('  \n'), '');
+  L.push(msg('permit.md.heading_contents'), '', ...files.map((f) => '- ' + esc(f.name) + (f.note ? ' — ' + esc(f.note) : '')), '');
+  if (report?.sum) L.push(msg('permit.md.heading_regulation'), '', msg('permit.md.rules_summary', { met: report.sum.meets, failed: report.sum.fails, none: report.sum.none }), '');
   const n = { fail: 0, borderline: 0, unchecked: 0 };
   for (const c of comments) n[c.kind]++;
-  L.push('## Comments a reviewer is likely to make', '', 'Written from the checks above: ' + n.fail + ' the drawing fails, ' + n.borderline + ' it meets by a hair, ' + n.unchecked + ' it could not be checked.', '');
-  if (!comments.length) L.push('None found by the checks run.', '');
+  L.push(msg('permit.md.heading_comments'), '', msg('permit.md.written_from_checks', { fail: n.fail, borderline: n.borderline, unchecked: n.unchecked }), '');
+  if (!comments.length) L.push(msg('permit.md.none_found'), '');
   else {
-    L.push('| Kind | Where | Comment | What to do |', '|---|---|---|---|');
+    L.push(msg('permit.md.table_head'), '|---|---|---|---|');
     for (const c of comments) L.push('| ' + [c.kind, c.where, c.text, c.fix].map(esc).join(' | ') + ' |');
     L.push('');
   }
-  if (problems.length) { L.push('## Other problems in the model', '', ...problems.map((p) => '- ' + esc(p.text) + (p.source ? ' (' + esc(p.source) + ')' : '')), ''); }
+  if (problems.length) { L.push(msg('permit.md.heading_problems'), '', ...problems.map((p) => '- ' + esc(p.text) + (p.source ? ' (' + esc(p.source) + ')' : '')), ''); }
   if (checklist) L.push(String(checklist).trim(), '');   // BK.109: the authority's supporting documents, each with what satisfies it (permit-checklist.js checklistMarkdown)
-  L.push('## Sheets', '');
-  L.push(...(sheets.length ? sheets.map((s) => '- [' + (s.included ? 'x' : ' ') + '] ' + esc(s.name) + (s.note ? ' — ' + esc(s.note) : '')) : ['None listed.']), '');
-  L.push('## Forms', '');
-  L.push(...(forms.length ? forms.map((s) => '- [' + (s.done ? 'x' : ' ') + '] ' + esc(s.name) + (s.note ? ' — ' + esc(s.note) : '')) : ['None listed.']), '');
-  L.push('---', '', 'This package is a guide made from the model. The registered professional and the local authority decide what is required and what is accepted. No representation is made that any requirement is met.');
+  L.push(msg('permit.md.heading_sheets'), '');
+  L.push(...(sheets.length ? sheets.map((s) => '- [' + (s.included ? 'x' : ' ') + '] ' + esc(s.name) + (s.note ? ' — ' + esc(s.note) : '')) : [msg('permit.md.none_listed')]), '');
+  L.push(msg('permit.md.heading_forms'), '');
+  L.push(...(forms.length ? forms.map((s) => '- [' + (s.done ? 'x' : ' ') + '] ' + esc(s.name) + (s.note ? ' — ' + esc(s.note) : '')) : [msg('permit.md.none_listed')]), '');
+  L.push('---', '', msg('permit.md.disclaimer'));
   return L.join('\n');
 }
 
 export function commentsCsv(comments) {
-  const head = ['kind', 'where', 'rule', 'clause', 'required', 'found', 'source', 'comment', 'what to do'];
+  const head = [msg('permit.csv.kind'), msg('permit.csv.where'), msg('permit.csv.rule'), msg('permit.csv.clause'), msg('permit.csv.required'), msg('permit.csv.found'), msg('permit.csv.source'), msg('permit.csv.comment'), msg('permit.csv.what_to_do')];
   return [head, ...comments.map((c) => [c.kind, c.where, c.rule, c.clause, c.required, c.found, c.source, c.text, c.fix])].map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';
 }
 

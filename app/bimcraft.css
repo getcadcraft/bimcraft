@@ -377,6 +377,7 @@ body:not([data-shell-tb="labels"]) .bc.bc-fit-compact :is(.bc-toolbar[data-toolb
 }
 .bc-status:not(:empty) { padding: .3rem .6rem; background: var(--sheet-2); border: var(--pen-1) solid var(--ink); border-radius: var(--radius); }
 .bc-status.is-error { border-color: var(--layer-red); color: var(--layer-red); font-weight: 600; }
+.bc-status .bc-status-help { color: inherit; text-decoration: underline; pointer-events: auto; cursor: pointer; }
 
 .bc-empty {
   position: absolute;
@@ -390,6 +391,10 @@ body:not([data-shell-tb="labels"]) .bc.bc-fit-compact :is(.bc-toolbar[data-toolb
 }
 /* the start card: framed like every other app's, with the shared x and "Don't show this again" (app-start-tip.js); the grid behind it stays */
 .bc-empty { pointer-events: none; }
+/* 0.12 FX.666 (m-1711): New building and Open on the empty stage once the start card is put away */
+.bc-empty-min { display: none; margin: 0; gap: .5rem; flex-wrap: wrap; pointer-events: auto; }
+.bc-empty-card[data-hint-dismissed] ~ .bc-empty-min { display: flex; }
+.bc-empty-min .btn-line { display: inline-flex; align-items: center; gap: .4rem; background: var(--sheet-2); }
 .bc-empty-card .bc-empty-h { font-size: 1.25rem; margin-bottom: .35rem; padding-right: 2rem; }
 .bc-empty-card .bc-empty-lede { font-size: .875rem; line-height: 1.45; margin-bottom: .75rem; }
 .bc-empty-card .bc-fmts { border-top: var(--pen-1) solid var(--line); padding-top: .5rem; }
@@ -668,6 +673,12 @@ body:not([data-shell-tb="labels"]) .bc.bc-fit-compact :is(.bc-toolbar[data-toolb
 /* 0.7 W3.19: an item with variants — the choice in its detail, and the other variants of a swap target */
 .bc-lib-variant { display: grid; gap: .35rem; margin: .5rem 0; }
 .bc-lib-variant select { max-width: 100%; }
+/* 0.12 PB.2: a parametric block's sizes (library-view.js sizesForm): a name, its field, and what the field takes */
+.bc-lib-pb-row { display: grid; grid-template-columns: minmax(6rem, 40%) 1fr; gap: .15rem .5rem; align-items: center; }
+.bc-lib-pb-row label { overflow-wrap: anywhere; }
+.bc-lib-pb-row input[type="number"], .bc-lib-pb-row select { width: 100%; min-width: 0; }
+.bc-lib-pb-row input[type="checkbox"] { justify-self: start; }
+.bc-lib-pb-row .bc-sub { grid-column: 1 / -1; }
 .bc-lib-swapvars { margin: .5rem 0 .75rem; padding: .6rem .75rem; border: var(--pen-1) solid var(--line); border-left: var(--pen-3) solid var(--action); border-radius: var(--radius); background: var(--sheet); }
 .bc-lib-variants { list-style: none; margin: .25rem 0 0; padding: 0; display: grid; gap: .35rem; }
 .bc-lib-variants .btn-line { display: inline-flex; align-items: center; gap: .35rem; flex-wrap: wrap; text-align: left; }
@@ -823,6 +834,11 @@ body:not([data-shell-tb="labels"]) .bc.bc-fit-compact :is(.bc-toolbar[data-toolb
 .bc-new .bc-new-field { display: grid; gap: .25rem; margin: 0 0 .75rem; }
 .bc-new .bc-new-field input { width: 100%; padding: .35rem .5rem; color: var(--ink); background: var(--sheet); border: var(--pen-1) solid var(--line); border-radius: var(--radius); }
 .bc-new .bc-new-field select { width: 100%; padding: .35rem .5rem; color: var(--ink); background: var(--sheet); border: var(--pen-1) solid var(--line); border-radius: var(--radius); }   /* 0.10 BK.74: the wall type list */
+.bc-new .bc-new-methods { margin: 0 0 .75rem; padding: 0; border: 0; display: grid; gap: .35rem; }   /* 0.12 DOME.13: the Building method cards (wizard-hook.js) */
+.bc-new .bc-new-methods legend { padding: 0; font-size: 1rem; font-weight: 600; }
+.bc-new .bc-new-method { display: flex; gap: .5rem; align-items: flex-start; padding: .5rem .6rem; border: var(--pen-1) solid var(--line); border-radius: var(--radius); cursor: pointer; }
+.bc-new .bc-new-method:has(input:checked) { border-color: var(--ink); }
+.bc-new .bc-new-method-pic { display: block; max-width: 100%; max-height: 8rem; margin: .35rem 0; }
 .bc-new .bc-new-starts { margin: 0 0 .75rem; }
 .bc-new .bc-new-policy { font-style: italic; }
 .bc-new .bc-new-starts .bc-new-policy { display: inline; }   /* 0.10 DP.1: "from your Default Policies" beside a value a policy set */
@@ -841,6 +857,8 @@ body:not([data-shell-tb="labels"]) .bc.bc-fit-compact :is(.bc-toolbar[data-toolb
 .bc-splitter::after { content: ''; position: absolute; inset: 0 4px; background: var(--ink); }
 .bc-splitter:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
 .bc-splitter[hidden] { display: none; }
+/* owner 2026-11-28: the view cube is top right in every app (or bottom: Settings › Global › View cube position); here it clears the view toolbar that lies over the top of the view */
+.bc-stage :is(.cc-vc, .cc-axes):is(.at-top-right, .at-top-left) { top: calc(var(--bc-tb-h, 0px) + .5rem); }
 /* the model bar sits under BimCraft's toolbar (model-ui.js keeps --bc-tb-h = the toolbar's height) */
 .bc-modelbar { position: absolute; z-index: 3; left: .75rem; right: .75rem; top: calc(var(--bc-tb-h, 4.75rem) + 1.25rem); display: grid; gap: .3rem; padding: .35rem .45rem; font-size: var(--fs-sm);
   background: var(--sheet-2); border: var(--pen-2) solid var(--ink); border-radius: var(--radius); }
@@ -1179,3 +1197,31 @@ dialog.bc-recover-float { position: fixed; inset: auto 1rem 1rem auto; margin: 0
 .bc-pl-chip.is-accepted { border-color: var(--layer-green, #3c8d5a); }
 .bc-pl-change { margin: .35rem 0 0; }
 .bc-pl-stale { color: var(--layer-red, #c0392b); }
+
+/* 0.12 DOME.22: the Design checks tab (design-checks-ui.js) */
+.bc-design-links { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; margin: .4rem 0 .5rem; }
+.bc-design-count { font-weight: 700; margin: .8rem 0 .2rem; }
+.bc-design-group { margin-top: 1rem; }
+.bc-design-group > p, .bc-design-group > details { margin-top: .35rem; }
+.bc-design-list { list-style: none; margin: .35rem 0; padding: 0; }
+.bc-design-finding { border: var(--pen-1) solid var(--line); border-left: 4px solid var(--line); padding: .5rem .6rem; margin-bottom: .4rem; overflow-wrap: anywhere; }
+.bc-design-finding p { margin: 0 0 .25rem; }
+.bc-design-finding.is-act { border-left-color: #c0392b; }
+.bc-design-finding.is-look { border-left-color: #b7791f; }
+.bc-design-level { font-size: var(--fs-sm); font-weight: 700; }
+.bc-design-figs { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.bc-design-acts { display: flex; flex-wrap: wrap; gap: .4rem; }
+.bc-design-limitsec { margin-top: 1.2rem; }
+.bc-design-limits { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: .5rem .6rem; align-items: end; margin-top: .4rem; }
+.bc-design-limit { display: flex; flex-direction: column; gap: .15rem; font-size: var(--fs-sm); margin: 0; }
+.bc-design-limit input.form-control { background: var(--bs-body-bg, #fff); color: var(--bs-body-color, inherit); }
+
+/* 0.12 FX.306: the Multi-view style's four views (viewports-bimcraft.js): the real canvas sits in one quadrant, the other three are plain canvases */
+.vp3-pane { position: absolute; overflow: hidden; cursor: pointer; background: var(--sheet); }
+.vp3-pane[hidden] { display: none; }
+.vp3-pane canvas { display: block; width: 100%; height: 100%; }
+.vp3-pane:hover, .vp3-pane:focus-visible { outline: var(--pen-2, 2px) solid var(--action, #1e48c8); outline-offset: -2px; }
+.vp3-frame { position: absolute; pointer-events: none; z-index: 3; outline: var(--pen-2, 2px) solid var(--action, #1e48c8); outline-offset: -2px; }
+.vp3-label { position: absolute; z-index: 4; pointer-events: none; font-size: .78rem; line-height: 1; padding: .2rem .4rem; background: color-mix(in srgb, var(--sheet) 80%, transparent); color: var(--ink-2, #34404e); border-radius: 2px; }
+.vp3-label.is-active { color: var(--action, #1e48c8); font-weight: 600; }
+.vp3-four { background: var(--line, #8a949e); }

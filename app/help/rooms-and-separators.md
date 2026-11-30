@@ -3,7 +3,7 @@ title: Rooms and room separators
 summary: Pick a room to name and number it and read its area, perimeter and volume. Draw a room separator where two rooms meet with no wall between them.
 section: tasks
 order: 34
-keywords: room, rooms, room separator, separation line, space, IfcSpace, name, number, area, perimeter, volume, open plan, divide a room, kitchen and living, not enclosed
+keywords: space boundary, IfcRelSpaceBoundary, room height, ceiling height, room volume, room, rooms, room separator, separation line, space, IfcSpace, name, number, area, perimeter, volume, open plan, divide a room, kitchen and living, not enclosed
 ---
 
 ## What you'll do
@@ -38,14 +38,16 @@ The status line says so: the walls do not close there. Close the gap, or draw a 
 
 ## In the IFC
 
-A room is an IfcSpace with its number (Name), name (LongName) and Qto_SpaceBaseQuantities: NetFloorArea, NetPerimeter, Height, NetVolume. The volume is the area times the height to the level above.
+A room is an IfcSpace with its number (Name), name (LongName) and Qto_SpaceBaseQuantities: NetFloorArea, NetPerimeter, Height, FinishCeilingHeight, NetVolume. Its height is the height of the ceiling drawn in it ({{ui:Build}} › {{ui:Ceiling}}) when that is lower than the level, else the height to the level above; the volume is the area times that height. Change or delete the ceiling and the room follows.
+
+Each room is tied to what bounds it with space boundaries (IfcRelSpaceBoundary, named 1stLevel): one for each wall it runs along (marked EXTERNAL for a wall on the building's outside, INTERNAL for one inside), and one each for its floor and its ceiling when they are drawn. Each carries the face as geometry: the wall face up to the room's height, the floor and ceiling as the room's outline. Area and energy tools read these. A model saved with an older BimCraft gets them the next time anything on that level changes.
 
 A room separator is an IfcVirtualElement, the entity IFC has for a boundary that is not built. It has a line and no body, so another program reads no wall and counts nothing for it.
 
 ## Not built yet
 
 - Curved separators.
-- A room that follows a sloped ceiling: the volume is always area times the level height.
-- Space boundary relations (IfcRelSpaceBoundary) are not written, for walls or for separators.
+- A room that follows a sloped ceiling: the volume is area times one height.
+- Space boundaries for room separators (VIRTUAL), and second-level boundaries (wall faces with the doors and windows cut out, split where the other side changes).
 
 See also [Room and area tags](topic:room-and-area-tags), [Areas and area boundaries](topic:areas-and-area-boundaries).

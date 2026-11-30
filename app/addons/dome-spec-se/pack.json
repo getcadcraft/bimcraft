@@ -1,0 +1,460 @@
+{
+ "format": "cadcraft-dome-spec",
+ "version": 1,
+ "id": "dome-spec-se",
+ "name": "Sweden (Boverket EKS: national choices to the Eurocodes)",
+ "region": "SE",
+ "researched": "2026-11-25",
+ "standards": [
+  {
+   "key": "eks12",
+   "title": "Boverkets foreskrifter och allmanna rad (2011:10) om tillampning av europeiska konstruktionsstandarder (eurokoder), EKS",
+   "edition": "BFS 2011:10 as amended to BFS 2022:4 (EKS 12), consolidated full text; EKS 11 (BFS 2019:1) was read as well and agrees on every value used",
+   "publisher": "Boverket (the Swedish National Board of Housing, Building and Planning)",
+   "url": "https://rinfo.boverket.se/BFS2011-10/dok/BFS2022-4_Konsolidering.pdf"
+  },
+  {
+   "key": "en1992-1-1",
+   "title": "Eurocode 2: Design of concrete structures - Part 1-1: General rules and rules for buildings (EN 1992-1-1:2004)",
+   "edition": "2004; the scan Public.Resource.Org hosts, as the Europe record cites it",
+   "publisher": "CEN",
+   "url": "https://www.phd.eng.br/wp-content/uploads/2015/12/en.1992.1.1.2004.pdf"
+  }
+ ],
+ "standards_more": [],
+ "values": {
+  "shell.thickness.min": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read: Sweden's EKS makes no national choice for it and the rule needs the text of a standard that is paid (EN 1992-1-1 as a Swedish standard SS-EN 1992-1-1), or the EKS does not speak to a dome."
+  },
+  "shell.cover.min": {
+   "value": 10,
+   "unit": "mm",
+   "standard": "eks12",
+   "clause": "Table D-1 (section 2.1.1, 10 § to 4.4.1.2(5)): XC1, all binders, max v/c eq 0,90 or 0,60",
+   "read": "primary",
+   "url": "https://rinfo.boverket.se/BFS2011-10/dok/BFS2022-4_Konsolidering.pdf",
+   "quote": "XC1 Alla 0,90  15 10 10 (L100, L50, L20); 0,60  10 10 10",
+   "note": "cmin,dur for exposure class XC1 (dry or permanently wet, indoors) and a 50-year life (class L50): 10 mm; for a 100-year life (L100) 15 mm; 20-year (L20) 10 mm. This is the durability minimum, not the nominal cover: EN 1992-1-1 4.4.1.2 adds the allowance for deviation delta c dev (recommended 10 mm, EKS makes no other choice) and cmin,b (the bar size). Sweden publishes the table by exposure class, binder and v/c ratio; the XC1 row is the one an inflated-form shell indoors would meet; a shell outdoors is XC4 and not covered by this number."
+  },
+  "footing.cover.min.earth": {
+   "value": "k1 = cmin + 15 mm against prepared ground (blinding); k2 = cmin + 65 mm cast directly against soil",
+   "unit": "",
+   "standard": "eks12",
+   "clause": "4.4.1.3(4), 12 § (allmant rad)",
+   "read": "primary",
+   "url": "https://rinfo.boverket.se/BFS2011-10/dok/BFS2022-4_Konsolidering.pdf",
+   "quote": "k1 = cmin + 15 mm; k2 = cmin + 65 mm",
+   "note": "Sweden gives the increase for an uneven base as a sentence added to cmin, not a number of its own: the figure depends on cmin of the footing (cmin,dur from Table D-1 for its exposure class). Not turned into one number here."
+  },
+  "shell.concrete.strength.min": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read: Sweden's EKS makes no national choice for it and the rule needs the text of a standard that is paid (EN 1992-1-1 as a Swedish standard SS-EN 1992-1-1), or the EKS does not speak to a dome."
+  },
+  "shell.rebar.ratio.min": {
+   "value": "For slabs (EN 1992-1-1 9.3) As,min may be set to the area the ultimate-limit check needs, provided transverse reinforcement is placed; where the check needs none in either direction, at least 25 percent of the amount of expression (9.1N) goes in both directions",
+   "unit": "",
+   "standard": "eks12",
+   "clause": "9.2.1.1(1) Note 2, 23 a § (allmant rad)",
+   "read": "primary",
+   "url": "https://rinfo.boverket.se/BFS2011-10/dok/BFS2022-4_Konsolidering.pdf",
+   "quote": "For plattor ... kan As,min sattas till erforderlig area i brottgransstadiet ... minst 25 procent av mangden enligt uttryck (9.1N) laggas in i bada riktningarna",
+   "note": "Read as a sentence in Swedish. Expression (9.1N) itself is in EN 1992-1-1 (0,26 fctm/fyk bt d, not less than 0,0013 bt d, as the Europe record reads it); Sweden does not give a ratio of its own for a shell."
+  },
+  "shell.rebar.spacing.max": {
+   "value": 400,
+   "unit": "mm",
+   "standard": "en1992-1-1",
+   "clause": "9.3.1.1(3) (recommended: principal reinforcement 3h and 400 mm); EKS 39 § and its list of national choices",
+   "read": "primary",
+   "url": "https://www.phd.eng.br/wp-content/uploads/2015/12/en.1992.1.1.2004.pdf",
+   "quote": "for the principal reinforcement, 3h <= 400 mm, where h is the total depth of the slab",
+   "note": "Sweden made no national choice for 9.3.1.1(3): EKS lists the paragraphs it chooses for, 9.3.1.1 is not among them, and 39 § says the Eurocode's recommendation applies where nothing is chosen. The recommended value is read in the EN 1992-1-1 scan (the same one the Europe record cites). Slabs, not shells: no shell rule exists here."
+  },
+  "shotcrete.strength.min": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read: Sweden's EKS makes no national choice for it and the rule needs the text of a standard that is paid (EN 1992-1-1 as a Swedish standard SS-EN 1992-1-1), or the EKS does not speak to a dome."
+  },
+  "steel.yield": {
+   "value": "Reinforcement with fyk from 400 to 500 MPa may be used without other limits; from over 500 to 600 MPa only if the relative rib area fR is at least 0,11",
+   "unit": "",
+   "standard": "eks12",
+   "clause": "3.2.2(3)P, 9 a §",
+   "read": "primary",
+   "url": "https://rinfo.boverket.se/BFS2011-10/dok/BFS2022-4_Konsolidering.pdf",
+   "quote": "400 <= fyk <= 500 MPa ... 500 < fyk <= 600 MPa ... fR >= 0,11",
+   "note": "A range, not one yield strength: not used as a number."
+  },
+  "shell.rebar.spacing.rule": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read: Sweden's EKS makes no national choice for it and the rule needs the text of a standard that is paid (EN 1992-1-1 as a Swedish standard SS-EN 1992-1-1), or the EKS does not speak to a dome."
+  },
+  "shell.rebar.layers": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read: Sweden's EKS makes no national choice for it and the rule needs the text of a standard that is paid (EN 1992-1-1 as a Swedish standard SS-EN 1992-1-1), or the EKS does not speak to a dome."
+  },
+  "shell.stability": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read: Sweden's EKS makes no national choice for it and the rule needs the text of a standard that is paid (EN 1992-1-1 as a Swedish standard SS-EN 1992-1-1), or the EKS does not speak to a dome."
+  },
+  "shell.analysis": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read: Sweden's EKS makes no national choice for it and the rule needs the text of a standard that is paid (EN 1992-1-1 as a Swedish standard SS-EN 1992-1-1), or the EKS does not speak to a dome."
+  },
+  "shell.tension.rebar": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read: Sweden's EKS makes no national choice for it and the rule needs the text of a standard that is paid (EN 1992-1-1 as a Swedish standard SS-EN 1992-1-1), or the EKS does not speak to a dome."
+  },
+  "shotcrete.standard": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read: Sweden's EKS makes no national choice for it and the rule needs the text of a standard that is paid (EN 1992-1-1 as a Swedish standard SS-EN 1992-1-1), or the EKS does not speak to a dome."
+  },
+  "shotcrete.testing": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read: Sweden's EKS makes no national choice for it and the rule needs the text of a standard that is paid (EN 1992-1-1 as a Swedish standard SS-EN 1992-1-1), or the EKS does not speak to a dome."
+  },
+  "load.standard": {
+   "value": "Eurocodes apply with Sweden's national choices in EKS (BFS 2011:10 as amended to BFS 2022:4): SS-EN 1990, SS-EN 1991 (loads), SS-EN 1992-1-1 (concrete) and the others listed in 41 §; where EKS makes no national choice the Eurocode's recommendation applies",
+   "unit": "",
+   "standard": "eks12",
+   "clause": "39 §, 41 §",
+   "read": "primary",
+   "url": "https://rinfo.boverket.se/BFS2011-10/dok/BFS2022-4_Konsolidering.pdf",
+   "quote": "I det fall inga sarskilda nationella val har gjorts i denna forfattning galler eurokodens rekommendationer.",
+   "note": "Read in the consolidated EKS (Boverket's own full text). It names no standard for earthquake loads."
+  },
+  "foam.fire": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read: Sweden's EKS makes no national choice for it and the rule needs the text of a standard that is paid (EN 1992-1-1 as a Swedish standard SS-EN 1992-1-1), or the EKS does not speak to a dome."
+  },
+  "footing.frost": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read: Sweden's EKS makes no national choice for it and the rule needs the text of a standard that is paid (EN 1992-1-1 as a Swedish standard SS-EN 1992-1-1), or the EKS does not speak to a dome."
+  },
+  "load.factor.dead.alone": {
+   "value": "gamma d x 1,35 on permanent actions where unfavourable (Eq. 6.10a), or gamma d x 0,89 x 1,35 with variable actions (Eq. 6.10b); gamma d = 0,83 / 0,91 / 1,0 for safety class 1 / 2 / 3",
+   "unit": "",
+   "standard": "eks12",
+   "clause": "Table B-3 (7 §) and 14 §",
+   "read": "primary",
+   "url": "https://rinfo.boverket.se/BFS2011-10/dok/BFS2022-4_Konsolidering.pdf",
+   "quote": "gammad 1,35 Gkj,sup 1,00 Gkj,inf ... gammad 0,89*1,35 Gkj,sup",
+   "note": "Not one number: with safety class 2 (gamma d 0,91) the permanent-action factor is 0,91 x 1,35 = 1,23, with class 3 it is 1,35. The pack states the rule; a person picks the safety class with their engineer (the Own spec editor takes a number)."
+  },
+  "load.factor.dead": {
+   "value": "gamma d x 1,35 (Eq. 6.10a) and gamma d x 0,89 x 1,35 (Eq. 6.10b) on permanent actions where unfavourable",
+   "unit": "",
+   "standard": "eks12",
+   "clause": "Table B-3 (7 §), 14 §",
+   "read": "primary",
+   "url": "https://rinfo.boverket.se/BFS2011-10/dok/BFS2022-4_Konsolidering.pdf",
+   "quote": "gammad 1,35 Gkj,sup ; gammad 0,89*1,35 Gkj,sup",
+   "note": "As load.factor.dead.alone: the safety-class factor gamma d multiplies; not forced into one figure."
+  },
+  "load.factor.dead.min": {
+   "value": "1,00 on permanent actions where favourable (Gkj,inf) in set B; 0,9 in the static-equilibrium set A (Table B-2); gamma d does not multiply the favourable factor of set B",
+   "unit": "",
+   "standard": "eks12",
+   "clause": "Table B-3 and Table B-2 (6 § and 7 §)",
+   "read": "primary",
+   "url": "https://rinfo.boverket.se/BFS2011-10/dok/BFS2022-4_Konsolidering.pdf",
+   "quote": "1,00 Gkj,inf ... 0,9 Gkj,inf",
+   "note": "Read as printed in the two tables. A sentence with two values (STR set B 1,00; EQU set A 0,9)."
+  },
+  "load.factor.snow": {
+   "value": "gamma d x 1,5 on the leading variable action (snow when snow leads)",
+   "unit": "",
+   "standard": "eks12",
+   "clause": "Table B-3",
+   "read": "primary",
+   "url": "https://rinfo.boverket.se/BFS2011-10/dok/BFS2022-4_Konsolidering.pdf",
+   "quote": "gammad 1,5 Qk,1",
+   "note": "gamma d = 0,83 / 0,91 / 1,0 by safety class; so 1,5 x 0,91 = 1,365 for class 2."
+  },
+  "load.factor.snow.accompanying": {
+   "value": "gamma d x 1,5 x psi0 on an accompanying variable action; psi0 for snow is 0,8 for sk >= 3,0 kN/m2, 0,7 for 2,0 <= sk < 3,0, 0,6 for 1,0 <= sk < 2,0",
+   "unit": "",
+   "standard": "eks12",
+   "clause": "Table B-3 and Table B-1 (5 §)",
+   "read": "primary",
+   "url": "https://rinfo.boverket.se/BFS2011-10/dok/BFS2022-4_Konsolidering.pdf",
+   "quote": "Snolast ... sk >= 3 kN/m2 0,8 0,6 0,2; 2,0 <= sk < 3,0 0,7 0,4 0,2; 1,0 <= sk < 2,0 0,6 0,3 0,1",
+   "note": "psi0, psi1, psi2 as printed (0,8 / 0,6 / 0,2 and so on). The factor on an accompanying snow load is therefore gamma d x 1,5 x psi0, a range, not one number."
+  },
+  "load.factor.wind": {
+   "value": "gamma d x 1,5 on wind as the leading variable action; psi0 for wind is 0,3 where it accompanies",
+   "unit": "",
+   "standard": "eks12",
+   "clause": "Table B-3 and Table B-1",
+   "read": "primary",
+   "url": "https://rinfo.boverket.se/BFS2011-10/dok/BFS2022-4_Konsolidering.pdf",
+   "quote": "Vindlast 0,3 0,2 0,0",
+   "note": "psi0 0,3, psi1 0,2, psi2 0,0 as printed; gamma d by safety class."
+  },
+  "load.factor.seismic": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read: EKS 12 does not name EN 1998 (earthquake) among the standards it applies (a search of its full text finds no mention), so it states no seismic factor."
+  },
+  "load.combinations": {
+   "value": "Eurocode 0 set B (Eq. 6.10a and 6.10b) for structural and geotechnical strength (Table B-3); set A for static equilibrium (Table B-2); set C where Table A1.2(C) applies (Table B-4); the safety class sets gamma d",
+   "unit": "",
+   "standard": "eks12",
+   "clause": "6 § to 8 §, Tables B-2, B-3, B-4",
+   "read": "primary",
+   "url": "https://rinfo.boverket.se/BFS2011-10/dok/BFS2022-4_Konsolidering.pdf",
+   "quote": "Ekvation 6.10a och 6.10b ska tillampas vid dimensionering av barverksdelar (STR) ...",
+   "note": "Eq. 6.10a gamma d x 1,35 Gkj,sup (permanent, unfavourable) and 1,00 Gkj,inf (favourable); Eq. 6.10b gamma d x 0,89 x 1,35 Gkj,sup with the leading variable action gamma d x 1,5 Qk,1 and the accompanying ones gamma d x 1,5 psi0 Qk,i (Table B-3, set B, STR and GEO); both are checked and the worse governs"
+  },
+  "strength.reduction": {
+   "value": "The recommended partial factors for materials of EN 1992-1-1 (Table 2.1N: concrete 1,5, reinforcing steel 1,15 in persistent and transient situations) apply: Sweden makes no other choice and requires the recommended values",
+   "unit": "",
+   "standard": "eks12",
+   "clause": "2.4.2.1(1), 2.4.2.2, 2.4.2.4(1) and (2), 2.4.2.5(2): 7 §",
+   "read": "primary",
+   "url": "https://rinfo.boverket.se/BFS2011-10/dok/BFS2022-4_Konsolidering.pdf",
+   "quote": "De rekommenderade vardena ska anvandas.",
+   "note": "EKS 7 § (section 2.1.1) says the recommended values shall be used for those paragraphs; the values 1,5 and 1,15 are in EN 1992-1-1 Table 2.1N (read in the Europe record). Not a Swedish number of its own. gamma d multiplies the actions, not these."
+  },
+  "concrete.modulus": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read: Sweden's EKS makes no national choice for it and the rule needs the text of a standard that is paid (EN 1992-1-1 as a Swedish standard SS-EN 1992-1-1), or the EKS does not speak to a dome."
+  },
+  "wind.dome": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read for domes. EKS (7.2.8(1), 13 §) says Figure 7.11 of EN 1991-1-4 (vaulted roofs with a rectangular base) should not be applied and the shape factors of its own Figure C-6 (\"formfaktorer for bagtak\", arched roofs) should be used instead; the figure is a drawing, no table could be read from the text, and it is for arched roofs, not domes. Figure 7.12 (domes) has no national choice and so stays EN 1991-1-4's own, which a paid standard prints (the scan the Europe record cites does show it)."
+  },
+  "snow.dome": {
+   "value": "EN 1991-1-3 5.3.5 curved roofs with Sweden's limits: the upper limit of mu4 is 1,6, and for an arched roof with a snow guard 2,0; the exceptional drift cases are not to be considered (the exceptional snow load is not relevant in Sweden)",
+   "unit": "",
+   "standard": "eks12",
+   "clause": "5.3.5(1) Notes 1 and 2 (14 §, 14 a §); 1.1(3) (3 §)",
+   "read": "primary",
+   "url": "https://rinfo.boverket.se/BFS2011-10/dok/BFS2022-4_Konsolidering.pdf",
+   "quote": "Ovre granvarde for mu4 ska sattas till 1,6 ... bagtak med snorasskydd ... 2,0",
+   "note": "There is no dome clause in EN 1991-1-3; curved (arched) roofs are 5.3.5. Read as EKS prints it."
+  },
+  "seismic.method": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read: Sweden's EKS makes no national choice for it and the rule needs the text of a standard that is paid (EN 1992-1-1 as a Swedish standard SS-EN 1992-1-1), or the EKS does not speak to a dome."
+  },
+  "shell.buckling.guidance": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read: Sweden's EKS makes no national choice for it and the rule needs the text of a standard that is paid (EN 1992-1-1 as a Swedish standard SS-EN 1992-1-1), or the EKS does not speak to a dome."
+  },
+  "shell.edge.members": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read: Sweden's EKS makes no national choice for it and the rule needs the text of a standard that is paid (EN 1992-1-1 as a Swedish standard SS-EN 1992-1-1), or the EKS does not speak to a dome."
+  },
+  "shell.openings": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read: Sweden's EKS makes no national choice for it and the rule needs the text of a standard that is paid (EN 1992-1-1 as a Swedish standard SS-EN 1992-1-1), or the EKS does not speak to a dome."
+  },
+  "thermal.barrier.dome": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read: Sweden's EKS makes no national choice for it and the rule needs the text of a standard that is paid (EN 1992-1-1 as a Swedish standard SS-EN 1992-1-1), or the EKS does not speak to a dome."
+  }
+ },
+ "more": {
+  "load.factor.live": {
+   "value": "gamma d x 1,5 on the leading variable action and gamma d x 1,5 x psi0 on accompanying ones; psi0 for imposed load in buildings is 0,7 for dwellings, offices, assembly and shops (categories A to D), 1,0 for storage (E), 0,0 for roofs (H)",
+   "unit": "",
+   "standard": "eks12",
+   "clause": "Table B-3 and Table B-1",
+   "read": "primary",
+   "url": "https://rinfo.boverket.se/BFS2011-10/dok/BFS2022-4_Konsolidering.pdf",
+   "quote": "Kategori A: rum och utrymmen i bostader 0,7 0,5 0,3 ... Kategori E: lagerutrymmen 1,0 0,9 0,8",
+   "note": "gamma d = 0,83 / 0,91 / 1,0 by safety class; so with class 2 the live-load factor is 1,5 x 0,91 = 1,365."
+  },
+  "bars.lap.min": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read: Sweden's EKS makes no national choice for it and the rule needs the text of a standard that is paid (EN 1992-1-1 as a Swedish standard SS-EN 1992-1-1), or the EKS does not speak to a dome."
+  },
+  "bars.bend.min": {
+   "value": "Weldable reinforcing bars that have passed the bend test of SS-EN ISO 15630-1 may be bent to an inside bending radius not less than 0,75 times the mandrel diameter used in that test, if the bending is done above 0 degrees C; otherwise the recommended values of EN 1992-1-1 8.3 (Table 8.1N: 4 x bar diameter up to 16 mm, 7 x above) apply",
+   "unit": "",
+   "standard": "eks12",
+   "clause": "8.3(2), 23 § (allmant rad)",
+   "read": "primary",
+   "url": "https://rinfo.boverket.se/BFS2011-10/dok/BFS2022-4_Konsolidering.pdf",
+   "quote": "inre krokningsradie, som inte understiger 0,75 ganger den vid bockningsprovningen anvanda dorndiametern",
+   "note": "A sentence: the multiple depends on the test mandrel of the bar product."
+  },
+  "bars.hook": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read: Sweden's EKS makes no national choice for it and the rule needs the text of a standard that is paid (EN 1992-1-1 as a Swedish standard SS-EN 1992-1-1), or the EKS does not speak to a dome."
+  },
+  "load.factor.temperature": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read as a factor: temperature is a variable action in EKS Table B-3 (gamma d x 1,5 x psi0, psi0 = 0,6 for temperature in buildings, Table B-1). Sentence only; see load.factor.live."
+  },
+  "load.factor.shrinkage": {
+   "value": null,
+   "unit": "",
+   "standard": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read: EKS makes no choice for shrinkage actions that was found."
+  }
+ },
+ "patterns": {
+  "wind.dome.pattern": {
+   "value": null,
+   "source": "",
+   "clause": "",
+   "read": "none",
+   "url": "",
+   "quote": "",
+   "note": "Not read for domes: see wind.dome. Sweden's Figure C-6 is for arched roofs (vaulted roofs on a rectangular base), not a dome on a circular base."
+  },
+  "snow.uneven.curved": {
+   "value": "Curved (arched) roof, EN 1991-1-3 5.3.5 with Sweden's choices: undrifted case and drifted case as the EN draws them (mu3 = 0,2 + 10 h/b, h the rise and b the span), the upper limit of mu4 set to 1,6, or 2,0 for an arched roof with a snow guard; the exceptional drift is not considered. The shape of the drifted load is the EN's Figure 5.6 (read in the Europe record).",
+   "source": "Boverkets foreskrifter och allmanna rad (2011:10) om tillampning av europeiska konstruktionsstandarder (eurokoder), EKS (BFS 2011:10 as amended to BFS 2022:4 (EKS 12), consolidated full text; EKS 11 (BFS 2019:1) was read as well and agrees on every value used)",
+   "clause": "5.3.5(1) Notes 1 and 2 (14 §, 14 a §)",
+   "read": "primary",
+   "url": "https://rinfo.boverket.se/BFS2011-10/dok/BFS2022-4_Konsolidering.pdf",
+   "quote": "Ovre granvarde for mu4 ska sattas till 1,6.",
+   "note": "EKS gives only the limits; the EN text carries the shape."
+  }
+ },
+ "notes": "Sweden: read in Boverket's own free text of the national application rules (EKS 12, consolidated; EKS 11 too). Sweden has no thin-shell rule and no minimum thickness. What EKS gives are national choices to the Eurocodes: the safety-class factor gamma d (0,83 / 0,91 / 1,0), the partial factors and combinations by Tables B-1 to B-4, cover by exposure class (Table D-1), and limits for curved-roof snow. Load factors are therefore sentences, not forced into one number: pick the safety class with your engineer. The Eurocodes themselves are paid; where EKS says \"the recommended value applies\" the value is taken from the EN 1992-1-1 scan the Europe record cites. Translated by the pack builder from the Swedish text; the quotes keep Swedish words without diacritics."
+}

@@ -25,7 +25,7 @@ import { readMaterials } from './project-materials.js';
 import { planCut, chainLoops, viewerToPlan, wallDims, wallPieces } from './model-plan.js';
 import { assemblySchedules } from './assembly-schedule.js';
 import { materialBackground } from './project-materials.js';
-import { schedules, scheduleCsv } from './model-schedule.js';
+import { schedules, scheduleCsv, signoffLine, withSignoffLine } from './model-schedule.js';
 import { rules, onRules } from './rules-hook.js';   // 0.8 REG.1: one more schedule when a regulations add-on is on
 import { planPdf, sheetFor } from './model-pdf.js';
 import { planCad, cadFile, CAD_FORMATS } from './plan-cad.js';   // SU.1994: the plan as DWG or DXF
@@ -63,6 +63,7 @@ import { mountMuiWalls } from './mui-walls.js';
 import { mountMuiChanges } from './mui-changes.js';
 import { mountMuiKeys } from './mui-keys.js';
 import { mountMuiProps } from './mui-props.js';
+import { makeTracker } from './bim-track.js';   // 0.12 (suggestion #1976): object snap tracking on the plan
 const lodTag = (type) => (isLod(type?.lod) ? ' [' + lodLabel(type.lod) + ']' : '');
 
 const CUT = 1200;   // mm above the level: where the plan cuts (4'-0")
@@ -103,6 +104,24 @@ export function mountModel(host) {
   MS.pv = null;
   // tools other modules add (0.5 part 4, bim-residential: res-ui.js) — see extend() at the end
   const exts = [];
+  // 0.12 (suggestion #1976): object snap tracking (bim-track.js): the model bar's Tracking button / F11 over the plan; kept in localStorage bimcraft.otrack
+  const TR = makeTracker({ on: (() => { try { return localStorage.getItem('bimcraft.otrack') === '1'; } catch { return false; } })(), redraw: () => { if (MS.pv && S.on) drawOverlay(); } });
+  const trBtn = root.querySelector('[data-model-otrack]');
+  function setTrack(on, say) {
+    TR.set(on);
+    try { localStorage.setItem('bimcraft.otrack', TR.on ? '1' : '0'); } catch { /* private window: this tab only */ }
+    trBtn?.setAttribute('aria-pressed', String(TR.on));
+    if (say) host.status(t(TR.on ? 'model.otrack.on' : 'model.otrack.off'));
+    if (MS.pv && S.on) drawOverlay();
+  }
+  trBtn?.setAttribute('aria-pressed', String(TR.on));
+  trBtn?.addEventListener('click', () => setTrack(!TR.on, true));
+  if (typeof window !== 'undefined') window.bimcraftTrack = { tracker: TR, set: (on) => setTrack(on, false) };   // for tests
+  exts.push({
+    overlay: (o) => { if (S.tool !== 'select') TR.overlay(o, (px) => MS.pv.pxToMm(px), (v) => fmtLen(v, S.units), (d, a) => t('model.otrack.hud', { d, a })); },
+    toolChanged: () => TR.clear(),
+    key: (e) => { if (e.key !== 'F11' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || !S.on) return false; setTrack(!TR.on, true); return true; },
+  });
   const PR = { src: null, keys: new Map() };   // 0.7.1 → 0.8: the regulations source of the shell's Problems (by the schedules below) and GlobalId → keys
   const extTool = (name) => exts.find((x) => x.tools?.includes(name)) || null;
   const ed = () => host.editor();
@@ -118,7 +137,7 @@ export function mountModel(host) {
     get buildScene() { return buildScene; },
   });
   const { snapWalls, snapCtx, snapAt, onMove, onClick, onDbl, endChain, applyTyped, drawOverlay } = mountMuiWalls({
-    MS, root, ui, S, exts, extTool, commit, host, mergeJournals,
+    MS, root, ui, S, exts, extTool, commit, host, mergeJournals, TR,
     get wallsHere() { return wallsHere; },
     get round() { return round; },
     get level() { return level; },
@@ -220,7 +239,7 @@ export function mountModel(host) {
     const sc = scheduleData()[S.sched];
     const base = String(host.fileName?.() || 'model').replace(/\.ifc$/i, '');
     const laidCsv = exts.map((x) => x.scheduleCsv?.(S.sched, sc)).find((v) => typeof v === 'string') || null;   // 0.10 BK.149: the CSV follows the layout shown (schedule-layouts-ui.js)
-    host.download(base + ' ' + (sc.title || t('model.sch.' + S.sched)).toLowerCase() + '.csv', '\ufeff' + (laidCsv ?? scheduleCsv(sc)), 'text/csv');   // i18n-ignore: a file name
+    host.download(base + ' ' + (sc.title || t('model.sch.' + S.sched)).toLowerCase() + '.csv', '\ufeff' + withSignoffLine(laidCsv ?? scheduleCsv(sc), signoffLine(window.ccDocInfo?.info, t)), 'text/csv');   // 0.12 BK.144: unsigned says so   // i18n-ignore: a file name
   });
   ui.print?.addEventListener('click', async () => {
     if (!MS.pv || !S.data) return;
@@ -394,7 +413,9 @@ export function mountModel(host) {
       });
     },
     /** Snap as the Wall tool does, from a point of the extension's own (0.6: outlines drawn by hand): angles, Shift, lengths. */
-    snapFrom: (p, e, from) => snapPoint(p, snapCtx(), { tol: MS.pv.pxToMm(SNAP_PX), from, ortho: !!e?.shiftKey, step: 15, round: from ? round() : 0 }),
+    snapFrom: (p, e, from) => TR.snap(p, snapPoint(p, snapCtx(), { tol: MS.pv.pxToMm(SNAP_PX), from, ortho: !!e?.shiftKey, step: 15, round: from ? round() : 0 }), { from, tol: MS.pv.pxToMm(SNAP_PX), shift: !!e?.shiftKey }),
+    /** 0.12 (#1976): a typed length along the tracking line the pointer is on, from its acquired point → [x, y] | null */
+    trackAlong: (len) => TR.along(len),
     pv: () => MS.pv, units: () => S.units, round, selectedKeys, renderProps: () => renderProps(), loopsOf: (st) => loopsOf(ed(), st), fitPlan, mergeJournals,
     /** The plan scene of any level (the sheets' plans), the level shown left as it was. */
     sceneFor(levelId, kind = 'plan', callout = null) {

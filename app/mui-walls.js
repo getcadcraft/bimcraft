@@ -31,7 +31,8 @@ export function mountMuiWalls(mc) {
 
   function snapAt(p, e) {
     const from = S.chain?.points[S.chain.points.length - 1] || null;
-    return snapPoint(p, snapCtx(), { tol: MS.pv.pxToMm(mc.SNAP_PX), from, ortho: !!e?.shiftKey, step: 15, round: from ? mc.round() : 0, align: S.tool === 'wall' });
+    const res = snapPoint(p, snapCtx(), { tol: MS.pv.pxToMm(mc.SNAP_PX), from, ortho: !!e?.shiftKey, step: 15, round: from ? mc.round() : 0, align: S.tool === 'wall' });
+    return mc.TR ? mc.TR.snap(p, res, { from, tol: MS.pv.pxToMm(mc.SNAP_PX), shift: !!e?.shiftKey }) : res;   // 0.12 (#1976): object snap tracking (bim-track.js)
   }
   // FX.81: the readout box steps aside when the wall being drawn (or the pointer) runs under it
   function dodgeCoords(p, e) {
@@ -41,10 +42,21 @@ export function mountMuiWalls(mc) {
     const last = S.chain.points[S.chain.points.length - 1];
     if (last) { const q = MS.pv.toScreen(last); path.push({ x: r.left + q.x, y: r.top + q.y }); }
     path.push({ x: e.clientX, y: e.clientY });
-    c.dodge(path, ui.bar ? [ui.bar.getBoundingClientRect()] : []);
+    // keep clear of the Draw bar and of every toolbar or control that lies over the plan (the View toolbar sits over its top edge)
+    const obs = ui.bar ? [ui.bar.getBoundingClientRect()] : [];
+    // (the toolbars are not inside the plan's wrap, they lie over it: the whole toolbar counts, not only its buttons)
+    for (const n of document.querySelectorAll('.bc-toolbar, .bc-modelbar, [data-plan-wrap] :is(button, select, input, a[href])')) {
+      if (n === ui.bar || ui.bar?.contains(n) || n.closest('[data-coords]') || n.closest('[hidden]')) continue;
+      const q = n.getBoundingClientRect();
+      if (q.width > 0 && q.height > 0 && q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top) obs.push(q);
+    }
+    c.dodge(path, obs);
   }
   function onMove(p, e) {
-    host.coords?.()?.plan(p, mc.level(), S.planM);   // 0.6 DF.15: where the pointer is
+    // 0.6 DF.15: where the pointer is. 0.12 DOME.11: and what it is on (the plan's own hit test, the one a click uses), in every tool
+    let under = null;
+    if (e?.clientX != null && host.coords?.()?.plan) { try { under = MS.pv.hit(e.clientX, e.clientY); } catch { under = null; } }
+    host.coords?.()?.plan(p, mc.level(), S.planM, under);
     dodgeCoords(p, e);
     if (S.drag?.kind === 'grip') { S.drag.at = mc.gripMove(S.drag, p, e); drawOverlay(); return; }
     if (S.drag?.kind === 'ext') { S.drag.x.drag?.(p, e); drawOverlay(); return; }
@@ -69,7 +81,8 @@ export function mountMuiWalls(mc) {
     if (S.placeHook) { S.placeHook.click(p, e); drawOverlay(); return; }
     if (S.tool === 'select') {
       if (exts.some((x) => x.selectClick?.(p, e))) return;   // 0.6 DC.117 (c): a callout's tag opens it (views-ui.js)
-      const k = e && e.clientX !== undefined ? MS.pv.hit(e.clientX, e.clientY) : null;
+      let k = e && e.clientX !== undefined ? MS.pv.hit(e.clientX, e.clientY) : null;
+      if (typeof k === 'string' && k.startsWith('elevmark:')) k = null;   // m-1711: a default elevation mark is not a model element (a plain click opens it, elev-edit-ui.js)
       const add = e && (e.ctrlKey || e.metaKey || e.shiftKey);
       if (k === null) { if (!add) host.select([]); return; }
       const cur = new Set(mc.selectedKeys());
@@ -215,7 +228,9 @@ export function mountMuiWalls(mc) {
     const pts = S.chain?.points;
     const last = pts ? pts[pts.length - 1] : null;
     let q = null;
-    if (v.kind === 'abs') q = [v.x, v.y];
+    const along = v.kind === 'len' ? mc.TR?.along(v.len) : null;   // 0.12 (#1976): a length along the tracking line, from its acquired point
+    if (along) q = along;
+    else if (v.kind === 'abs') q = [v.x, v.y];
     else if (!last) { host.status(t('model.typed.first'), true); return false; }
     else if (v.kind === 'rel') q = [last[0] + v.dx, last[1] + v.dy];
     else if (v.kind === 'polar') q = [last[0] + v.len * Math.cos(v.angle * Math.PI / 180), last[1] + v.len * Math.sin(v.angle * Math.PI / 180)];

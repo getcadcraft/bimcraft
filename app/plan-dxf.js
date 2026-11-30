@@ -27,7 +27,8 @@ export function modelDxf(model) {
   const h = () => (seed++).toString(16).toUpperCase();
   const counts = {};
   const H = { vportT: h(), ltypeT: h(), layerT: h(), styleT: h(), viewT: h(), ucsT: h(), appidT: h(), dimT: h(), brT: h(),
-    vport: h(), byBlock: h(), byLayer: h(), cont: h(), app: h(), dim: h(), nod: h(), groups: h(), layoutsD: h(), mlsD: h(), mls: h() };
+    vport: h(), byBlock: h(), byLayer: h(), cont: h(), app: h(), dim: h(), nod: h(), groups: h(), layoutsD: h(), mlsD: h(), mls: h(),
+    psD: h(), psN: h() };   // sg-2166: ACAD_PLOTSTYLENAME and its Normal placeholder, which every layer's 390 names
   const ms = model.blocks.find((b) => b.name === '*Model_Space') || { name: '*Model_Space', entities: [] };
   const ps = model.blocks.find((b) => b.name === '*Paper_Space') || { name: '*Paper_Space', entities: [] };
   const plain = model.blocks.filter((b) => b !== ms && b !== ps);
@@ -57,11 +58,16 @@ export function modelDxf(model) {
   w(9, '$TEXTSTYLE'); w(7, 'Standard');
   w(9, '$TILEMODE'); w(70, 1);
   w(0, 'ENDSEC');
-  w(0, 'SECTION'); w(2, 'CLASSES'); w(0, 'ENDSEC');
+  w(0, 'SECTION'); w(2, 'CLASSES');
+  // sg-2166: the classes of the plot-style dictionary, its placeholder and the layouts, as AutoCAD lists them
+  for (const [dxf, cpp] of [['ACDBDICTIONARYWDFLT', 'AcDbDictionaryWithDefault'], ['ACDBPLACEHOLDER', 'AcDbPlaceHolder'], ['LAYOUT', 'AcDbLayout']]) { w(0, 'CLASS'); w(1, dxf); w(2, cpp); w(3, 'ObjectDBX Classes'); w(90, 0); w(91, 0); w(280, 0); w(281, 0); }
+  w(0, 'ENDSEC');
 
   // ---- TABLES
   w(0, 'SECTION'); w(2, 'TABLES');
-  const table = (name, th, n, body) => { w(0, 'TABLE'); w(2, name); w(5, th); w(330, '0'); w(100, 'AcDbSymbolTable'); w(70, n); body(); w(0, 'ENDTAB'); };
+  // sg-2166 (AutoCAD 2024: "Invalid or incomplete DXF input"): the DIMSTYLE table has its own subclass AcDbDimStyleTable after AcDbSymbolTable,
+  // as the ODA File Converter's R2000 DXF files and ezdxf (MIT) write it. Not checked in AutoCAD here (none on the server).
+  const table = (name, th, n, body) => { w(0, 'TABLE'); w(2, name); w(5, th); w(330, '0'); w(100, 'AcDbSymbolTable'); w(70, n); if (name === 'DIMSTYLE') w(100, 'AcDbDimStyleTable'); body(); w(0, 'ENDTAB'); };
   const entry = (type, eh, th, sub, name, flags = 0) => { w(0, type); w(type === 'DIMSTYLE' ? 105 : 5, eh); w(330, th); w(100, 'AcDbSymbolTableRecord'); w(100, sub); w(2, name); w(70, flags); };
   const e0 = hd.EXTMIN || { x: 0, y: 0 }, e1 = hd.EXTMAX || { x: 12, y: 9 };
   table('VPORT', H.vportT, 1, () => {
@@ -84,7 +90,7 @@ export function modelDxf(model) {
   const ls = model.tables.layers || [];
   const hasZero = ls.some((l) => l.name === '0');
   table('LAYER', H.layerT, ls.length + (hasZero ? 0 : 1), () => {
-    if (!hasZero) { entry('LAYER', h(), H.layerT, 'AcDbLayerTableRecord', '0'); w(62, 7); w(6, 'Continuous'); w(370, -3); w(390, '0'); }
+    if (!hasZero) { entry('LAYER', h(), H.layerT, 'AcDbLayerTableRecord', '0'); w(62, 7); w(6, 'Continuous'); w(370, -3); w(390, H.psN); }
     for (const l of ls) {
       entry('LAYER', h(), H.layerT, 'AcDbLayerTableRecord', enc(l.name), (l.frozen ? 1 : 0) | (l.locked ? 4 : 0));
       const ci = l.color?.index ?? 7;
@@ -93,7 +99,7 @@ export function modelDxf(model) {
       w(6, ltName(l.linetype) || 'Continuous');
       if (l.plot === false) w(290, 0);
       w(370, Number.isFinite(l.lineweight) ? l.lineweight : -3);
-      w(390, '0');
+      w(390, H.psN);   // sg-2166: the plot style name (a real object, never a null handle)
     }
   });
   const styles = model.tables.styles?.length ? model.tables.styles : [{ name: 'Standard', font: 'txt' }];
@@ -195,7 +201,10 @@ export function modelDxf(model) {
   // ---- OBJECTS: the named-object dictionary, layouts, the Standard multiline style
   w(0, 'SECTION'); w(2, 'OBJECTS');
   const dict = (dh, owner, items) => { w(0, 'DICTIONARY'); w(5, dh); w(330, owner); w(100, 'AcDbDictionary'); w(281, 1); for (const [k, v] of items) { w(3, k); w(350, v); } };
-  dict(H.nod, '0', [['ACAD_GROUP', H.groups], ['ACAD_LAYOUT', H.layoutsD], ['ACAD_MLINESTYLE', H.mlsD]]);
+  dict(H.nod, '0', [['ACAD_GROUP', H.groups], ['ACAD_LAYOUT', H.layoutsD], ['ACAD_MLINESTYLE', H.mlsD], ['ACAD_PLOTSTYLENAME', H.psD]]);
+  // sg-2166: the plot-style names, with Normal as the default (what each layer's 390 points at), as AutoCAD writes them
+  w(0, 'ACDBDICTIONARYWDFLT'); w(5, H.psD); w(330, H.nod); w(100, 'AcDbDictionary'); w(281, 1); w(3, 'Normal'); w(350, H.psN); w(100, 'AcDbDictionaryWithDefault'); w(340, H.psN);
+  w(0, 'ACDBPLACEHOLDER'); w(5, H.psN); w(102, '{ACAD_REACTORS'); w(330, H.psD); w(102, '}'); w(330, H.psD);
   dict(H.groups, H.nod, []);
   dict(H.layoutsD, H.nod, layouts.map((L) => [L.name, L.h]));
   dict(H.mlsD, H.nod, [['Standard', H.mls]]);

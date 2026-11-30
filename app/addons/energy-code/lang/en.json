@@ -201,5 +201,14 @@
  "ec.u.give.floor": "Use U {si} W/m²K in the heat loss ({n} floor slabs, lowest level)",
  "ec.u.env.note": "The ceiling button writes the attic table's whole-assembly U-factor into every roof element (IfcRoof and slabs typed as a roof); the floor button writes the raised-floor table's U-factor into the floor slabs of the lowest level. One undo step each. A flat ceiling slab under an attic is not written: give it the figure by hand if the loads stop at it.",
  "ec.u.done.roof": "U {si} W/m²K ({u} Btu/h·ft²·°F) written to {n} roof elements.",
- "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) written to {n} floor slabs."
+ "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) written to {n} floor slabs.",
+ "ec.err.no-model": "Open a model first.",
+ "ec.err.u-range": "The U-factor is out of range.",
+ "ec.err.pack": "The energy code pack could not be read: {why}",
+ "ec.lib.ribd.empty": "empty",
+ "ec.lib.ribd.stray_end": "line {n}: an end with no object",
+ "ec.lib.ribd.not_understood": "line {n}: not understood",
+ "ec.lib.ribd.value": "line {n}: value not understood",
+ "ec.lib.ribd.not_closed": "the last object is not closed",
+ "ec.lib.ribd.no_ruleset": "no ruleset line"
 }

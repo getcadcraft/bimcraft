@@ -23,7 +23,7 @@ export function mountModify(modelUi) {
   const L = (mm) => fmtLen(mm, A.S.units);
   const hint = (key) => { const h = A.root.querySelector('[data-model-hint]'); if (h) h.textContent = t(key); };
   const hintNow = () => {
-    const sel = selected().length;
+    const sel = selected().length + gridSel().length;
     hint(A.S.tool === 'move' ? (!sel ? 'model.hint.move' : R.base ? 'model.hint.move2' : 'model.hint.move1') : A.S.tool === 'align' ? (R.to === 'point' ? 'model.hint.alignpt' : 'model.hint.align') : 'model.hint.distribute');
   };
 
@@ -38,6 +38,8 @@ export function mountModify(modelUi) {
     for (const e of movables(w)) { const id = w.byGuid(e.guid), hit = (e.ids || [id]).find((i) => i != null && order.has(kb + i)); if (hit != null) mine.push({ ...e, at: order.get(kb + hit) }); }
     return mine.sort((a, b) => a.at - b.at);
   }
+  // FX.611: the picked grid lines (model-grids-ui.js) move with the same tool; they are not among movables()
+  const gridSel = () => window.bimcraftGrids?.pickedAxes?.() || [];
   const snap = (p, e) => A.snapAt(p, e).p;
   const label = (n) => (n === 1 ? t('model.move.one') : t('model.move.n', { n }));
 
@@ -47,9 +49,10 @@ export function mountModify(modelUi) {
     return true;
   }
   function moveBy(d) {
-    const sel = selected();
-    if (!sel.length) { A.host.status(t('model.move.pick'), true); return false; }
+    const sel = selected(), gs = gridSel();
+    if (!sel.length && !gs.length) { A.host.status(t('model.move.pick'), true); return false; }
     if (!(Math.abs(d[0]) + Math.abs(d[1]) > 0)) { A.host.status(t('model.move.zero'), true); return false; }
+    if (gs.length && !sel.length) { window.bimcraftGrids.moveAxes(d, R.copy); R.base = null; hintNow(); return true; }
     const ok = run(sel.map((e) => ({ guid: e.guid, dx: d[0], dy: d[1] })), R.copy, R.copy ? 'model.verb.copied' : 'model.verb.moved');
     R.base = null; hintNow();
     return ok;
@@ -123,7 +126,7 @@ export function mountModify(modelUi) {
     click(p, e) {
       const tool = A.S.tool;
       if (tool === 'move') {
-        if (!selected().length) {
+        if (!selected().length && !gridSel().length) {
           const k = e && e.clientX !== undefined ? A.pv().hit(e.clientX, e.clientY) : null;
           if (k !== null) { const cur = new Set(A.host.viewer()?.selection || []); if (e.shiftKey || e.ctrlKey) cur.add(k); else { cur.clear(); cur.add(k); } A.host.select([...cur]); }
           else A.host.status(t('model.move.pick'), true);
@@ -153,6 +156,7 @@ export function mountModify(modelUi) {
       const d = [R.hover[0] - R.base[0], R.hover[1] - R.base[1]];
       o.points.push(R.base);
       o.lines.push([R.base[0], R.base[1], R.hover[0], R.hover[1]]);
+      for (const x of gridSel()) o.dashed.push([x.a[0] + d[0], x.a[1] + d[1], x.b[0] + d[0], x.b[1] + d[1]]);
       for (const e of selected()) { const b = e.box; o.dashed.push([b.minX + d[0], b.minY + d[1], b.maxX + d[0], b.minY + d[1]], [b.maxX + d[0], b.minY + d[1], b.maxX + d[0], b.maxY + d[1]], [b.maxX + d[0], b.maxY + d[1], b.minX + d[0], b.maxY + d[1]], [b.minX + d[0], b.maxY + d[1], b.minX + d[0], b.minY + d[1]]); }
       o.hud = { p: R.hover, text: L(Math.hypot(d[0], d[1])) + (R.copy ? '  ' + t('model.move.copy') : '') };
     },

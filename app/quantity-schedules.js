@@ -18,7 +18,7 @@
  *   Bricks or blocks and mortar (quantities/masonry.js) are counted for every wall type whose takeoff data has a unit length and
  *   height, under any method: `masonry` on a wallTypeAmounts row, three more columns in the takeoff schedule.
  */
-import { loopAt, area as loopArea } from './model-rooms.js';
+import { loopAt, ceilingLoop, area as loopArea } from './model-rooms.js';
 import { readDrawnFloors } from './model-floors.js';
 import { wallType, typeName } from './model-walls.js';
 import { val } from './ifc-util.js';
@@ -66,7 +66,7 @@ export function ceilingInputs(w, snap, loopsFor) {
   const out = [];
   for (const c of snap.derived?.ceilings || []) {
     const L = loopsFor(c.storey);
-    const loop = L && loopAt(c.mode === 'building' ? L.outlines : L.rooms, c.seed);
+    const loop = L && ceilingLoop(c, L);
     if (loop) out.push({ id: c.id, storey: c.storey, outer: absArea(loop.poly), holes: [...(loop.holes || []).map(absArea), ...deductionsOf(w, c.id)] });
   }
   return out;

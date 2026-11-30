@@ -3,7 +3,12 @@
   {
    "id": "dome-shape",
    "name": "Surface and volume against closed forms",
-   "result": "A 10 m half sphere has a form surface of 2\u03c0R\u00b2, a 12 m cap 3 m high \u03c0(a\u00b2 + h\u00b2), half an oblate and half a prolate ellipsoid their handbook areas, each within 1 part in 100,000 (bin/test-dome.mjs)"
+   "result": "A 10 m half sphere has a form surface of 2πR², a 12 m cap 3 m high π(a² + h²), half an oblate and half a prolate ellipsoid their handbook areas, each within 1 part in 100,000 (bin/test-dome.mjs)"
+  },
+  {
+   "id": "dome-tall",
+   "name": "A sphere taller than half its diameter, and the ring, against closed forms",
+   "result": "Form area 2πRH, the shell as a cap less the inner cap cut at the floor, the widest diameter 2R at H − R, and the membrane forces N_φ = −qR/(1+cos φ) and N_θ = qR(1/(1+cos φ) − cos φ) at every station including past 90°, within 1 part in 1,000; a ring-shaped dome by Pappus (area 2π²Ra, shell and inside volume), the pressurised torus N_θ = pa/2, and the two footings carrying exactly the weight (bin/test-dome.mjs)"
   },
   {
    "id": "dome-stem",
@@ -11,14 +16,44 @@
    "result": "A 2 m stem wall under a 10 m half sphere adds exactly its ring area times its height of concrete and foam, a cylinder to the form surface and the volume inside, and makes the whole floor usable at 2 m of headroom (bin/test-dome.mjs)"
   },
   {
+   "id": "dome-oval",
+   "name": "The oval against independent quadrature and closed forms",
+   "result": "Area, volume and layers of the half ellipsoid against quadrature and the closed forms, the long plan on a hemisphere section to 1 part in a billion, and a plain round dome through the general builder agreeing with the revolved one within 2 parts in 10,000; the member's 70 × 40 ft oval typed in feet in the real boxes (bin/test-dome.mjs, tools/dome/browser.mjs)"
+  },
+  {
+   "id": "dome-joined",
+   "name": "Joined domes against closed forms",
+   "result": "Two joined hemispheres' form area within 6 parts in 100,000 and volume within 3 parts in 100,000; the seam lies in the middle plane; the floor of two joined domes is the union of two circles; the cut's sliver falls with the square of the thickness; a dome wholly inside another is refused; the meshes are closed and the IFC file reads back (bin/test-dome.mjs)"
+  },
+  {
+   "id": "dome-partring",
+   "name": "A ring with an opening",
+   "result": "The tube is the whole ring's figure times the swept angle (Pappus over a part of a turn, to 1 part in 10^12); a rounded end is half a dome of revolution (a circular tube: a quarter sphere shell, (2 pi/3)(ro^3 - ri^3) for the pair, to 1 part in 10^5; an elliptical one against an independent quadrature); the floor is the sector plus a disc; a flat wall takes thickness times the section's area; a window on the courtyard face cuts exactly (angle/2)(ro^2 - ri^2) h; with an opening of 0 the ring is bit for bit what it was; the shell analysis meshes the ends and both footings, with reactions equal to the load to 1e-6, and the smallest opening gives the whole ring's forces opposite the opening within 6 % (bin/test-dome-partring.mjs); in the real page it builds, places in BimCraft, draws and runs the analysis (tools/dome/browser.mjs)"
+  },
+  {
+   "id": "dome-floors",
+   "name": "Floors against the formula for a slab between two planes of a sphere",
+   "result": "π(Ri²t − (z1³ − z0³)/3), the floor's edge on the inside face, its area and headroom circle, the clear heights, the remarks, and the base reaction equal to the shell plus the floors in both the membrane statics and the shell solver; an oval's and joined domes' floors by section polygons; real clicks on Add a floor, a stair hole and the table (bin/test-dome.mjs, tools/dome/browser.mjs)"
+  },
+  {
    "id": "dome-layers",
    "name": "Shell, foam, stem wall, ring beam and slab by hand",
-   "result": "A 100 mm half-sphere shell is (2/3)\u03c0(R\u00b3 \u2212 r\u00b3) within 1 part in 100,000; a cap's shell is the outer cap less the inner cap; the stem wall, ring beam and slab match ring area times height exactly (bin/test-dome.mjs)"
+   "result": "A 100 mm half-sphere shell is (2/3)π(R³ − r³) within 1 part in 100,000; a cap's shell is the outer cap less the inner cap; the stem wall, ring beam and slab match ring area times height exactly (bin/test-dome.mjs)"
   },
   {
    "id": "dome-openings",
    "name": "Openings cut what they should",
-   "result": "A 1 m door in a stem wall removes exactly its sector of the ring times its height and leaves the dome above alone; a window leaves wall below its sill and above its head; overlapping openings, also across 0\u00b0, and one that reaches the crown are left out and named (bin/test-dome.mjs)"
+   "result": "A 1 m door in a stem wall removes exactly its sector of the ring times its height and leaves the dome above alone; a window leaves wall below its sill and above its head; overlapping openings, also across 0°, and one that reaches the crown are left out and named (bin/test-dome.mjs)"
+  },
+  {
+   "id": "dome-arches",
+   "name": "Arched heads, parallel sides, entries and hoods against closed forms",
+   "result": "A parallel flat opening in a stem wall (a cylinder) removes height × 2a·asin(w/2a) of face to 2.5 parts in 100 million; a parallel arch matches the one-dimensional quadrature to 2 parts in 10,000, a radial arch to 2 in 10,000, the concrete saved by a tunnel to 5 in 10,000; an entry's concrete tunnel matches (L − T)A less the wall's curve integral to 1 in 1,000, a hood its closed form to 2 in 1,000; every entry, hood and door mesh in 24 random decorated designs is closed; stress round an opening against Kirsch, the frame force and the fixed beam by hand (bin/test-dome.mjs)"
+  },
+  {
+   "id": "dome-doors",
+   "name": "Doors and windows in an opening and in an entry",
+   "result": "In a real BimCraft: three decorated openings place as 17 elements, the entry's front wall is BimCraft's own wall that its wall reader lists, doors and the window fill openings that void their host and list in the door and window schedules, BimCraft's Door tool places a second door on the front wall, the saved IFC file reads back, and Remove takes the wall and that door out; the same on the 70 × 40 ft oval (tools/dome/browser.mjs)"
   },
   {
    "id": "dome-quantities",
@@ -28,52 +63,42 @@
   {
    "id": "dome-inside",
    "name": "The room inside",
-   "result": "Clear diameter, height, floor area, volume and the floor with 2 m of headroom match \u03c0(r\u00b2 \u2212 2\u00b2) and the half-sphere formulas (bin/test-dome.mjs)"
+   "result": "Clear diameter, height, floor area, volume and the floor with 2 m of headroom match π(r² − 2²) and the half-sphere formulas (bin/test-dome.mjs)"
   },
   {
    "id": "dome-forces",
    "name": "Membrane forces against the textbook",
-   "result": "A half sphere under its own weight follows N_\u03c6 = \u2212qR/(1+cos \u03c6) and N_\u03b8 = qR(1/(1+cos \u03c6) \u2212 cos \u03c6) at nine heights to five decimals, with hoop tension beginning 51.83\u00b0 from the crown; snow adds \u2212pR/2; a low dome's ring tension is push times radius; an ellipsoid's springline carries exactly the load above it (bin/test-dome.mjs)"
-  },
-  {
-   "id": "dome-spec",
-   "name": "Where each figure comes from",
-   "result": "With no spec every governed figure is a starting figure; a spec minimum above it raises it, below it leaves it; your own figure stands and is reported when it breaks the spec, with the standard and clause (bin/test-dome.mjs)"
-  },
-  {
-   "id": "dome-ifc",
-   "name": "The IFC file read back",
-   "result": "Our own reader opens the file as IFC4 with every line carrying the attributes its class has, unique GlobalIds, one revolved solid per piece and no facets; BimCraft's lab build opens it and shows the dome with its openings (bin/test-dome.mjs, looked at 2026-11-20)"
-  },
-  {
-   "id": "dome-bim",
-   "name": "In a real BimCraft model",
-   "result": "Placed in the showcase house model as 6 elements and their revolved solids in their own classes, taken back out by one Undo, placed again, replaced on placing again, removed exactly; no console error (tools/dome/browser.mjs)"
-  },
-  {
-   "id": "dome-cad",
-   "name": "In a real CadCraft drawing",
-   "result": "Plan and section drawn as arcs, circles, polylines, text and dimensions on DOME- layers, one undo, removed cleanly; no console error (tools/dome/browser.mjs)"
+   "result": "A half sphere under its own weight follows N_φ = −qR/(1+cos φ) and N_θ = qR(1/(1+cos φ) − cos φ) at nine heights to five decimals, with hoop tension beginning 51.83° from the crown; snow adds −pR/2; a low dome's ring tension is push times radius; an ellipsoid's springline carries exactly the load above it (bin/test-dome.mjs)"
   },
   {
    "id": "dome-lateral",
    "name": "Wind and earthquake against closed forms",
-   "result": "Wind on a half sphere matches Timoshenko's closed form for the force along the curve, round the dome and in shear at every height; the sideways force is (2/3)\u03c0R\u00b2p; an earthquake's sideways force is the share of the weight typed and its overturning that force times R/2; a force near twice the weight lifts one side and is remarked (bin/test-dome.mjs)"
+   "result": "Wind on a half sphere matches Timoshenko's closed form for the force along the curve, round the dome and in shear at every height; the sideways force is (2/3)πR²p; an earthquake's sideways force is the share of the weight typed and its overturning that force times R/2; a force near twice the weight lifts one side and is remarked (bin/test-dome.mjs)"
+  },
+  {
+   "id": "dome-harmonic",
+   "name": "Bending under wind, earthquake and uneven snow against beam theory and statics",
+   "result": "A clamped tube under a sideways tip load gives the beam-theory deflection within 0.1 % and N_x, N_xθ and the reactions to 1 part in 10,000; rigid movements cost no energy (1e-23 and less); a 10 m dome's base shear, overturning and shear force agree with the statics to 5 parts in 100,000; cracked-section stiffness and a ring cracked by pressure give the hand formulas to 1e-8 and 1e-10 (bin/test-dome.mjs)"
   },
   {
    "id": "dome-bending",
    "name": "The shell solver against results that do not depend on it",
-   "result": "A long cylinder clamped at one end under pressure gives the textbook edge moment p/2\u03b2\u00b2 and edge shear p/\u03b2; a pressurised sphere gives pR/2 with no bending; in the dome the solver carries the same weight as the membrane sum, agrees with membrane theory half way up, has no base moment when the base is free to turn, and gives a low dome's ring beam tension within 5 percent of push times radius (bin/test-dome.mjs)"
+   "result": "A long cylinder clamped at one end under pressure gives the textbook edge moment p/2β² and edge shear p/β; a pressurised sphere gives pR/2 with no bending; in the dome the solver carries the same weight as the membrane sum, agrees with membrane theory half way up, has no base moment when the base is free to turn, and gives a low dome's ring beam tension within 5 percent of push times radius (bin/test-dome.mjs)"
   },
   {
    "id": "dome-buckling",
    "name": "Buckling by hand",
-   "result": "The classical pressure equals 2Et\u00b2/(\u221a(3(1\u2212\u03bd\u00b2))R\u00b2) for a half sphere; no margin is shown until a reduction is typed, and with 0.1 the margin is a tenth (bin/test-dome.mjs)"
+   "result": "The classical pressure equals 2Et²/(√(3(1−ν²))R²) for a half sphere; no margin is shown until a reduction is typed, and with 0.1 the margin is a tenth (bin/test-dome.mjs)"
   },
   {
    "id": "dome-openforces",
    "name": "Forces the openings interrupt",
    "result": "A door in a stem wall interrupts the downward force over its width and nothing round the dome; a door in the lower curve of a half sphere cuts hoop tension and gets a steel area when a stress is typed (bin/test-dome.mjs)"
+  },
+  {
+   "id": "dome-bounds",
+   "name": "Free shapes are labelled as bounds",
+   "result": "An oval, long or joined dome shows its two sections analysed as round domes under the words 'bounds' and what is not covered; the round theory's stress, uplift and buckling lines are not printed for them; the IFC file carries a note in place of a force (bin/test-dome.mjs)"
   },
   {
    "id": "dome-factors",
@@ -91,14 +116,129 @@
    "result": "Each way the bar length is the shell's mid-surface divided by the spacing, the weight is length times bar area times 7850, and the steel ratio is bar area over spacing times thickness; bars wider apart than the United States spec's 18 in are reported (bin/test-dome.mjs)"
   },
   {
+   "id": "dome-barlayout",
+   "name": "The bar layout, its schedule and its elements",
+   "result": "On a round dome, and by the same rules on an oval, a long plan, joined domes and a ring (round bars as level curves whose widest gap never passes the typed spacing, up bars thinned where the gap falls to half, bends and hooks by arc length, laps side by side), hoops, meridian bars thinned toward the crown, laps, trim round openings, wall bars, the ring beam cage and dowels are counted from the rules in the panel; the schedule's totals are the sum of its marks; each mark is one reinforcing bar element with a swept disk solid and the file reads back; a 10 m dome with 550 pieces placed in BimCraft in about 2.3 s and removed (bin/test-dome.mjs, tools/dome/browser.mjs)"
+  },
+  {
+   "id": "dome-spray",
+   "name": "The spraying sequence adds up",
+   "result": "Each layer's volume, weight and running total sum to the shell, foam and waste figures; a rate gives a time and an empty rate none (bin/test-dome.mjs, tools/dome/browser.mjs)"
+  },
+  {
    "id": "dome-units",
    "name": "Feet, inches and pounds",
    "result": "Every input converts there and back exactly (3,048 mm is 10 ft, 4,000 psi is 27.579 MPa, 30 psf is 1.4364 kPa); the report prints cubic yards, kips and pounds with nothing left in metric; the dome itself is identical in both systems (bin/test-dome.mjs, tools/dome/browser.mjs)"
   },
   {
+   "id": "dome-preview",
+   "name": "The 3D preview",
+   "result": "The pieces tessellated for it are closed meshes whose volumes agree with the engine's quantities within 0.6 % (48 steps round a turn, which makes a round figure a polygon); projected, back faces are dropped and every triangle lies in the canvas; in the real page it draws the dome, turns when dragged and shows fewer triangles with the front cut away (bin/test-dome.mjs, tools/dome/browser.mjs)"
+  },
+  {
+   "id": "dome-spec",
+   "name": "Where each figure comes from",
+   "result": "With no spec every governed figure is a starting figure; a spec minimum above it raises it, below it leaves it; your own figure stands and is reported when it breaks the spec, with the standard and clause (bin/test-dome.mjs)"
+  },
+  {
+   "id": "dome-bim",
+   "name": "In a real BimCraft model",
+   "result": "Placed in a real BimCraft model as elements with their levels, doors and windows in the schedules, taken back out by one Undo, replaced on placing again, removed exactly; pointing names the element under the pointer; unticking Covering in the Model list (with the level open) or Select the shell gets a click past the 1 mm membrane; no console error (tools/dome/browser.mjs)"
+  },
+  {
+   "id": "dome-model",
+   "name": "In a real ModelCraft",
+   "result": "Placed as one group of bodies made of ModelCraft's own faces, taken back out by one Undo, replaced on placing again, removed exactly, and a big oval kept under ModelCraft's 55,000-triangle call with a note of what was left out; no console error (tools/dome/browser.mjs)"
+  },
+  {
+   "id": "dome-cad",
+   "name": "In a real CadCraft drawing",
+   "result": "Plan and section drawn as arcs, circles, polylines, text and dimensions on DOME- layers, and the dome drawn as 3D solids tagged DOME-3D at the position typed, each one undo step, replaced on drawing again, removed cleanly; no console error (tools/dome/browser.mjs)"
+  },
+  {
    "id": "dome-super",
    "name": "Inside SuperCad Studio",
-   "result": "With BimCraft and CadCraft mounted in SuperCad Studio's lab build the Dome generator is listed, carried by BimCraft, and switches on with no page error (tools/super-test/hosts.mjs)"
+   "result": "In SuperCad Studio's lab build with no app mounted its own loader lists the Dome generator and switches it on: the panel is there with no model buttons, the results, 3D preview and IFC file work, and the report binder button files two documents or says plainly that no binder is open; with CadCraft mounted CadCraft carries it (tools/dome/browser.mjs, bin/test-super-hosts.mjs)"
+  },
+  {
+   "id": "dome-ifc",
+   "name": "The IFC file read back",
+   "result": "Our own reader opens the file as IFC4 with every line carrying the attributes its class has, unique GlobalIds, one solid per piece (revolved, extruded, closed mesh or swept bar), and IFC 4.3 is made from it by moving every value to the 4.3 schema; the real page downloads both versions (bin/test-dome.mjs, tools/dome/browser.mjs)"
+  },
+  {
+   "id": "dome-shell",
+   "name": "The shell analysis against plate, shell and dome benchmarks",
+   "result": "Clamped and simply supported square plates against Timoshenko and Woinowsky-Krieger (centre movement within 0.6 %, 0.03 % and moments within 1.4 %, 0.4 %), the Scordelis-Lo roof and the pinched hemisphere against MacNeal and Harder (0.2978 against 0.3024, 0.0930 against 0.0924), rigid movements costing nothing, the patch test to 5e-12, a round dome's own weight against the axisymmetric solution (worst miss 0.44 % of qR on the normal mesh), wind base shear against the harmonic solution within 0.02 %, and statics (reactions plus load) to 1e-11 for a round, oval, long and joined dome (bin/test-dome-fe3.mjs, 84 assertions)"
+  },
+  {
+   "id": "dome-ring-lateral",
+   "name": "A ring-shaped dome under wind and earthquake",
+   "result": "The reactions of both footings together cancel the load's own shear and moment; the shell solution's outer footing reaction is checked against membrane statics on the outer half away from the footing's bending zone; the buckling figure is the classical 2Et^2 / (sqrt(3(1 - nu^2)) r1 r2) at the governing point (bin/test-dome.mjs, forces-axi sections)"
+  },
+  {
+   "id": "dome-thermal",
+   "name": "Temperature and shrinkage against the textbook plate and a free shell",
+   "result": "A shell free to move under a uniform strain carries exactly zero stress; a plate held on every edge carries -E alpha T / (1 - nu) under a uniform change and E alpha dT / (2 (1 - nu)) on each face under a difference, to 1e-9; the free curvature is alpha dT / t (bin/test-dome.mjs and bin/test-dome-fe3.mjs)"
+  },
+  {
+   "id": "dome-hung",
+   "name": "Hung floors in the lateral and long-term cases",
+   "result": "A floor's weight and typed load enter the wind, earthquake, creep and cracking cases as a ring load at its level, the earthquake share shared between the two nodes that bracket the level so that shear and the moment about the base are exact, and the live-load factor multiplies only the typed load (bin/test-dome.mjs)"
+  },
+  {
+   "id": "dome-patterns",
+   "name": "The spec's pattern and a wind table",
+   "result": "The share of uneven snow is the first harmonic of a step, (1 - r) / (1 + r) x 4 / pi, read from the pack's own sentence and always called an assumption; a table that is a pure cosine reproduces the simple wind result exactly, a table the two harmonics do not fit within the allowed miss is refused (bin/test-dome.mjs)"
+  },
+  {
+   "id": "dome-floors-every",
+   "name": "Floors every",
+   "result": "Floors at k x storey for as long as the crown is at least the headroom above the top, at most six; the list it makes builds with no floor-low or floor-above remark and the clear height between floors is the storey less the slab; 8 ft typed is 2438.4 mm (bin/test-dome.mjs)"
+  },
+  {
+   "id": "dome-ramps",
+   "name": "Raised floors, steps and ramps, and the ramp round the wall, against closed forms",
+   "result": "On a cylinder (the stem wall) the ramp round the wall is an exact helix: length sqrt((r·θ)² + rise²), plan area width × plan length, volume with its 1 mm foot to 1 part in 100,000, the inner edge steeper in the ratio of the radii; under a hemisphere the headroom is sqrt(R² − ρ²) − z at every station and the outer edge follows sqrt(R² − z²); a platform at a door matches the circular segment and the strip-in-a-circle integral to 1 part in 10,000; steps, straight ramps and landings by hand; every mesh closed; the floor it arrives at has its hole inside it; 200 seeded random designs raise nothing (bin/test-dome-ramps.mjs); in a real BimCraft the ramp, the steps and the raised floor place in their own classes on the right level and Remove takes them out (tools/dome/browser.mjs)"
+  },
+  {
+   "id": "dome-guards",
+   "name": "Sunk areas, guards and handrails, the widening ramp, joined and ring ramps, against closed forms",
+   "result": "A guard along a helix on a cylinder has length sqrt((r·θ)² + rise²) at the inner radius, and its post count is the length over the spacing rounded up plus one; a square raised area is guarded all round with four sides of the inset width and a way down opens it by its own width; steps are guarded only where the drop is over the limit typed, along the pitch line; a sunk pit has area × depth of edge walls, a lower slab, the dig under the old slab (area × (depth + new slab − old slab)) and a hole in the slab of its own area; on a hemisphere the inner radius of the widening ramp at height z is sqrt(R² − (z + headroom)²) minus the walking width and the wider deck is as wide as the worst station needs; a curved way down has length sqrt(run² + rise²), sweeps run ÷ radius and its inner edge has run per rise slope × (radius − width/2) ÷ radius; on two equal joined hemispheres the outline at floor level is two arcs of 2π − 2·acos(D/2R) and the ramp's outer edge stays on it; in a ring the ramp is a helix on the cylinder and the headroom under the tube follows the ellipse moved in by the wall; no rail or post passes through the shell (sampled); every mesh closed (bin/test-dome-ramps.mjs); in a real BimCraft the customer's case in feet, a sunk seating pit, a joined pair with a ramp round it, a ring and Place in the model with the IfcRailing class right, and nothing in the section past the panel's edge at 250, 335, 390 and 760 px (tools/dome/browser.mjs, lab BimCraft)"
+  },
+  {
+   "id": "dome-stemwalls",
+   "name": "The stem wall as BimCraft walls, hiding the skin, keeping in step",
+   "result": "BimCraft's own wall reader lists the stem as concrete walls of the stem's thickness and height, joined end to end; the Door tool places a door on one with real pointer clicks; Hide the skin hides the foam and the membrane pieces and Show brings them back, the file unchanged; a change in the panel re-places a placed dome as one undo step (tools/dome/browser.mjs, lab BimCraft, ModelCraft and CadCraft)"
+  },
+  {
+   "id": "dome-plan",
+   "name": "The plan readout names the element",
+   "result": "In BimCraft's plan, pointing at the stem wall reads 'Wall: Stem wall n' first, and over the inside the plan names what its own hit test finds, as a click would (tools/dome/browser.mjs, lab BimCraft)"
+  },
+  {
+   "id": "dome-read",
+   "name": "The reference lists of codes and data sheets",
+   "result": "27 regulation entries by region and 31 makers' data sheets in the Library's reference lists, each with its publisher page, checked by the reference-list test (php bin/test-library-references.php); pages that were gated, refused or paid are named in the lists' tried records and left out"
+  },
+  {
+   "id": "dome-nonlinear",
+   "name": "Buckling by finite elements against Timoshenko, Zoelly and Lorenz",
+   "result": "A flat simply supported square plate in compression gives 824.08, 822.86 and 822.64 N/mm at 8, 16 and 24 cells a side against 4π²D/b² = 822.47; a hemisphere under external pressure converges on Zoelly's figure (+4.2 % at 864 facets, +0.2 % at 9,600); an axially loaded cylinder is within 2.7 % of Lorenz-Timoshenko at 13,920 equations; a ring's n = 2 mode reaches n²D/R³ to 0.04 % at 32 cells; the modes are K-orthogonal to 1e-10 and do not change when the nodes are renumbered; on the 10 m round dome the figure is 0.78 to 0.87 of the closed local estimate and the page says why. Cracking and creep have their own benchmark sections in the same test file (bin/test-dome-fe3.mjs)"
+  },
+  {
+   "id": "dome-checks",
+   "name": "Design checks and the furniture line",
+   "result": "The floor lost under furniture of height H on a hemisphere is πH² (12.57 m² for H = 2 m on a 10 m dome) and the plan line sits on the inside face; each limit is a starting figure of ours, not from a standard; a new dome starts with an arched, framed door; a place kept for later leaves the shell whole and its frame is built from a second build; the building record downloads with every opening and penetration; 125 assertions (bin/test-dome-pitfalls.mjs), 16 steps in the lab browser (tools/dome/browser.mjs)"
+  },
+  {
+   "id": "dome-native",
+   "name": "BimCraft's own floors, ramps and steps, adopted doors",
+   "result": "Floors, raised areas, a straight ramp and a flight of steps are written by BimCraft's own writers with the dome's job and a hash of what BimCraft reads back; placing again replaces them, an object you edited is left alone and counted, Remove takes them with their flights and openings and says how many were the dome's own and how many BimCraft objects; a door on a quarter-circle wall adopts at 90 degrees, an eighth at 45; 76 assertions in bin/test-dome-bimnative.mjs, and a lab browser block where a real click selects each part as one object (tools/dome/browser.mjs)"
+  },
+  {
+   "id": "dome-ownspec",
+   "name": "Your own spec and the review file",
+   "result": "A spec typed by hand governs the figures, is labelled 'from your own spec: not read or checked by CadCraft', survives saving and loading, and a shipped pack file loads as a starting point that keeps its own sources; docs/dome/ENGINEER-REVIEW.md is held equal to what the add-on writes by a test, and every section names a test file and section that exists (bin/test-dome-specs.mjs)"
   }
  ]
 }

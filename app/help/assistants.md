@@ -1,9 +1,9 @@
 ---
 title: Let an AI assistant work with your model
-summary: Turn on assistants in Settings so an assistant on your computer can find elements, read their properties, isolate them in the view and draw walls, doors, windows, floors, levels and grids, through CadCraft Studio. Off until you turn it on.
+summary: Turn on assistants in Settings so an assistant or script can find elements, read their properties, isolate them in the view and draw walls, doors, windows, floors, levels, grids, columns, beams, footings, stairs, roofs, foundations, curtain walls, ramps, railings, pipes, ducts and equipment. Off until you turn it on.
 section: tasks
 order: 60
-keywords: ai, assistant, mcp, script, automation, studio, find elements, isolate, properties, permissions, disconnect, activity, draw walls, add doors, add windows, levels, grids, floors, undo, save, command line, cli, headless, use with ai assistants
+keywords: ai, assistant, mcp, script, automation, bimcraftControl, scripting bridge, console, columns, stairs, roofs, foundations, curtain walls, ramps, railings, pipes, ducts, equipment, rooms, studio, find elements, isolate, properties, permissions, disconnect, activity, draw walls, add doors, add windows, levels, grids, floors, undo, save, command line, cli, headless, use with ai assistants
 ---
 
 ## What you will learn
@@ -20,10 +20,14 @@ How to let an AI assistant (any assistant that speaks MCP) look into the IFC mod
 | Isolate, see-through, hide or show | The 3D view changes as if you had used the {{ui:Show}} menu | Change the view and draw |
 | Draw walls, doors, windows, floors, levels or grid lines | The model changes as if you had used the {{ui:Draw}} tools: walls join, rooms, floors and roofs follow | Change the view and draw |
 | Change a name or a property value | One element's Name, Description, Object type or Tag, or one property value. A value it shares with other elements is copied for it first; a value of its type changes only when the assistant says so, because every element of that type follows | Change the view and draw |
+| Place columns, beams, footings, piles, stairs, roofs, roof planes, foundations, curtain walls, ramps, railings, pipe and duct runs, MEP equipment | The same as the tools in {{ui:Build}}, Structure and MEP place them: concrete, timber or steel-section columns and beams up to the level above, pad footings and pile caps with their piles, a stair with its railings and the stairwell in the floor above, a hip, gable or shed roof over the walls, a foundation under them, a run with its fittings in its system, equipment with its ports. `building_elements_list` gives back every placed element with its GlobalId | Change the view and draw |
+| Name and number rooms | `rooms_list` gives each room the walls make with its area; `room_set` changes its name or number, as {{ui:Properties}} does | Read; Change the view and draw to set |
 | Move, delete, change walls, doors and windows | Elements move or are deleted with what they host; walls drawn with the {{ui:Draw}} tools change by their ends or type, doors and windows by their place, size or type, and rooms and joins follow | Change the view and draw |
 | Set up, arrange and read a schedule | "A door schedule by floor, with fire rating and ironmongery": the assistant names the schedule, its columns (a property or tag becomes a column) and its grouping; BimCraft fills it from the model and lays it out, taking what the assistant did not state from the office standard. The set-up joins your Schedules list. Each line it gets back names its elements, so it can select them | Read to read; Change the view and draw to save a set-up |
 | Export a schedule | CSV, Excel, or tab-separated text to paste into Google Sheets (nothing is sent to Google) | Export |
 | Read and set room finishes | The finish types, each room's floor, wall and ceiling finish, zones; areas, tile counts and substrate volumes then come from the finish schedules | Read; Change the view and draw to set |
+| Check for clashes | It runs the same check as the {{ui:Clash}} panel on the open model, with the same choices (the two sets, the tolerance, leaving out parts joined at a port) and reads you the count, which kinds of element clash and the deepest ones, each with its place, so it can fix them and check again. Big models are checked in parts: it says when a result is not the whole answer. Your panel is left as it is | Read |
+| Check against an IDS | It checks the open model against the IDS you loaded ({{ui:Check against IDS}}), or against IDS text you give it, and tells you which specifications pass and which objects fail, with the requirement each one missed. Nothing is kept or changed | Read |
 | Select elements, undo its own steps | Elements are picked in the view; its last step is taken back | Change the view and draw |
 | Save | A new IFC file with every change, as {{ui:Save as IFC}} makes it (the original is never changed) | Save |
 | Export USD | The open models as OpenUSD (.usda, .usdc or .usdz), as {{ui:USD}} on the toolbar writes it | Export |
@@ -52,11 +56,34 @@ Ask in plain words, for example "isolate the external walls on Level 1", "which 
 
 ## Without a window: scripts and the command line
 
-The same drawing tools work on IFC files in folders you name, with no window open: CadCraft's MCP server and command line can start a new building or open an IFC file, describe it, add walls, doors, windows, floors, levels and grids, undo and save it as a new `.ifc` file. Four more tools suit scripts: `ifc_batch` runs up to 200 edit steps as one (all or nothing: one undo takes the whole batch back, and a refused step undoes the rest and names the step); `ifc_describe` lists the levels and every wall with its doors and windows; `ifc_render_png` writes a flat-shaded checking picture of the model (no materials, textures or shadows) without a window; `usd_export` writes `.usda`, `.usdc` or `.usdz`. On the command line, `cadcraft bim script.json --from model.ifc -o out.ifc` runs a script of steps, and `--usd`, `--png` and `--plan` write a USD file, a picture or a plan from the same run. You decide which folders it may use and whether it may change or save anything.
+The same drawing tools work on IFC files in folders you name, with no window open: CadCraft's MCP server and command line can start a new building or open an IFC file, describe it, add walls, doors, windows, floors, levels, grids, columns, beams, footings, piles, stairs, roofs, foundations, curtain walls, ramps, railings, pipe and duct runs and equipment, undo and save it as a new `.ifc` file. Each tool takes the same arguments in the window and without one; the only extra is `doc`, the model it works on. Four more tools suit scripts: `ifc_batch` runs up to 200 edit steps as one (all or nothing: one undo takes the whole batch back, and a refused step undoes the rest and names the step); `ifc_describe` lists the levels and every wall with its doors and windows; `ifc_render_png` writes a flat-shaded checking picture of the model (no materials, textures or shadows) without a window; `usd_export` writes `.usda`, `.usdc` or `.usdz`. On the command line, `cadcraft bim script.json --from model.ifc -o out.ifc` runs a script of steps, and `--usd`, `--png` and `--plan` write a USD file, a picture or a plan from the same run. You decide which folders it may use and whether it may change or save anything.
+
+## From a script in the page: `window.bimcraftControl`
+
+The page carries the same tools as `window.bimcraftControl`, the channel Studio uses. A script you run in the browser's console (or a bookmarklet of your own) can call it once assistants are turned on in Settings; while they are off it refuses every call. It takes the same messages an assistant sends (JSON-RPC 2.0):
+
+```
+const ask = (method, params) => window.bimcraftControl.handle({ jsonrpc: '2.0', id: 1, method, params }, 'my-script');
+const { result } = await ask('tools/list', {});
+await ask('tools/call', { name: 'columns_add', arguments: { points: [[0, 0], [6000, 0]], width: 400 } });
+```
+
+- `tools/list` is the contract for the version you run: each tool's name, what it does and the arguments it takes. Read it when your script starts rather than keeping a copy, because tools are added from version to version. The same names and arguments work in CadCraft's MCP server and command line.
+- What the permissions allow is the same as for an assistant: **Read**, **Change the view and draw**, **Save**, **Export**.
+- Each call is one step in **Changes** named "Assistant: …", and it is listed under **Activity**.
+- Units are millimetres; points are `[x, y]` in the level's plan, heights above the level.
 
 ## Turn it off
 
 Untick **Let AI assistants and scripts use BimCraft**. Every assistant is disconnected straight away, and the setting is kept for next time.
+
+## Start with what it can do, and long jobs
+
+Before it begins, an assistant connected through Studio can ask for an overview: which apps are open and taking assistants, what you allowed in each, what each app's tools can read, change, save or export (one line on each), which of them only check, the units the app works in, the ready-made workflows that go with it, and which tools go together (for example: try a change with a preview first, then run a check). It is made from what the apps and your allowed add-ons offer right now, so it is never out of date.
+
+The assistant also hears when that list changes. When you open an app, switch assistants on or off, change what is allowed, or allow or take back an add-on's tools, an assistant connected with Studio's connect command is told within a few seconds and asks for the new list by itself. One that connects by address and token sees the change the next time it asks.
+
+Long jobs say how far they are and can be stopped. When an assistant gives up waiting for a long call, Studio stops waiting too and tells the app to stop. A change that is already being made is finished, never left half done, so it is still one step you can undo. The progress notes reach assistants that run the command-line server; through Studio they do not yet.
 
 ## See also
 

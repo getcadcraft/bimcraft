@@ -11,21 +11,33 @@
  * Drawn floors and ramps get plan symbols (outline; a ramp's flights, landings and an arrow up with its slope) and
  * Properties; Delete removes them. IFC: model-floors.js, model-ramps.js. Test hook: window.bimcraftFloors = { state }.
  */
-import { readDrawnFloors, placeDrawnFloor, changeDrawnFloor, addFloorOpening, removeFloorOpenings, removeDrawnFloors, polyProblem } from './model-floors.js';
+import { readDrawnFloors, placeDrawnFloor, changeDrawnFloor, addFloorOpening, removeFloorOpenings, removeDrawnFloors, polyProblem, FLOOR_USES } from './model-floors.js';
+const useName = (u) => (FLOOR_USES[u] || FLOOR_USES.floor)[0];   // 0.12 (#1987): floor | landing | flat roof
+import { placeFloorArea, changeFloorArea, AREA_DEFAULTS } from './floor-areas.js';   // 0.12.1 DOME.20: raised and sunk areas
+import { cutsOfOwner } from './headroom-cut.js';
+import { RAMPCUT_PSET } from './stair-ramp-cuts.js';
+import { placeRailing } from './res-railing.js';
+import { placeHalfWall, HALF_DEFAULTS } from './half-walls.js';
 import { RAMP_DEFAULTS, rampLayout, readRamps, placeRamp, changeRamp, removeRamps } from './model-ramps.js';
+import { reshapeRamp } from './model-ramp-curve.js';   // 0.12.1 DOME.13: Properties can turn a straight ramp into a curved one and back
 import { ModelWriter } from './model-write.js';
 import { fmtLen, parseLen, fmtArea } from './model-units.js';
 import { el } from './ui-util.js';
+import { mountFloorGrips } from './floor-grips-ui.js';   // 0.12.1 DOME.13 (floorgrips): corner and edge grips on a picked floor
+import { simplify, reshapeDrawnFloor, outlineProblem } from './model-floor-edit.js';
 
 export function mountFloors(modelUi) {
   const R = {
-    floors: [], ramps: [],
+    floors: [], ramps: [], cuts: [],
+    fa: { dir: 'sunk', by: -AREA_DEFAULTS.step },
     pts: [],            // the outline being drawn
     holeFor: null,      // the drawn floor an outline is an opening of
     hover: null,
-    rampStart: null,
+    rampStart: null,    // the foot of a straight ramp; the CENTRE of a curved one
+    rampFoot: null,     // a curved ramp's foot (second click)
     fl: { kind: 'concrete', use: 'floor', thickness: 0, top: 0 },
-    ramp: { ...RAMP_DEFAULTS, top: 'level' },
+    simpTol: 100,       // Properties › Simplify the outline: the tolerance, mm
+    ramp: { ...RAMP_DEFAULTS, top: 'level', dir: 'pointer', cut: true },   // dir 'pointer' (0.12.1 DOME.13): the curved ramp's way round follows the third click
   };
   let A = null;
   const t = (...a) => A.t(...a);
@@ -34,14 +46,16 @@ export function mountFloors(modelUi) {
   const area = (p) => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - a[1] * b[0]; } return Math.abs(s / 2); };
   const levelGuid = () => A.S.data.levels.find((l) => l.id === A.S.level)?.guid;
   const hint = (key) => { const h = A.root.querySelector('[data-model-hint]'); if (h) h.textContent = t(key); };
-  const hintNow = () => hint(A.S.tool === 'ramp' ? (R.rampStart ? 'model.hint.ramp2' : 'model.hint.ramp') : R.holeFor ? 'model.hint.flhole' : 'model.hint.drawfloor');
+  const curved = () => R.ramp.shape === 'curved';
+  const hintNow = () => hint(A.S.tool === 'ramp' ? (curved() ? (R.rampFoot ? 'model.hint.ramp.c3' : R.rampStart ? 'model.hint.ramp.c2' : 'model.hint.ramp.c1') : R.rampStart ? 'model.hint.ramp2' : 'model.hint.ramp') : R.holeFor ? 'model.hint.flhole' : R.fl.use === 'area' ? 'model.hint.floorarea' : 'model.hint.drawfloor');
+  const nameOf = (f) => (f.fa ? (f.fa.step > 0 ? 'model.fa.raised' : 'model.fa.sunk') : useName(f.use));
   const thick = () => R.fl.thickness > 0 ? R.fl.thickness : (R.fl.kind === 'wood' ? 12 * 25.4 : 6 * 25.4);
 
   function read() {
-    if (!A.ed()) { R.floors = []; R.ramps = []; return; }
-    try { const w = W(); R.floors = readDrawnFloors(w); R.ramps = readRamps(w); } catch (e) { R.floors = []; R.ramps = []; }
+    if (!A.ed()) { R.floors = []; R.ramps = []; R.cuts = []; return; }
+    try { const w = W(); R.floors = readDrawnFloors(w); R.ramps = readRamps(w); R.cuts = R.ramps.length ? cutsOfOwner(w, RAMPCUT_PSET, 'Ramp', null).map((c) => ({ ...c, storey: w.storeyOf().get(c.host) })) : []; } catch (e) { R.floors = []; R.ramps = []; R.cuts = []; }
   }
-  const at = (p, e) => A.snapFrom(p, e, R.pts.length ? R.pts[R.pts.length - 1] : (A.S.tool === 'ramp' ? R.rampStart : null)).p;
+  const at = (p, e) => A.snapFrom(p, e, R.pts.length ? R.pts[R.pts.length - 1] : (A.S.tool === 'ramp' ? (R.rampFoot || R.rampStart) : null)).p;
   function finish() {
     const pts = R.pts.slice();
     R.pts = [];
@@ -51,17 +65,30 @@ export function mountFloors(modelUi) {
     if (R.holeFor) {
       const g = R.holeFor; R.holeFor = null;
       A.commit(addFloorOpening(g, pts), { label: t('model.fl.opening'), verb: t('model.verb.added') });
+    } else if (R.fl.use === 'area') {   // 0.12.1 DOME.20
+      A.commit(placeFloorArea({ storey: levelGuid(), points: pts, step: R.fa.dir === 'raised' ? R.fa.by : -R.fa.by, thickness: R.fl.thickness, kind: '' }), { label: t(R.fa.dir === 'raised' ? 'model.fa.raised' : 'model.fa.sunk'), verb: t('model.verb.drew') });
     } else {
-      A.commit(placeDrawnFloor({ storey: levelGuid(), points: pts, kind: R.fl.kind, use: R.fl.use, thickness: thick(), offset: R.fl.top, typeKey: A.ask('newElementType', 'floor') || '' }), { label: t(R.fl.use === 'landing' ? 'model.fl.landing' : 'model.fl.drawn'), verb: t('model.verb.drew') });
+      A.commit(placeDrawnFloor({ storey: levelGuid(), points: pts, kind: R.fl.kind, use: R.fl.use, thickness: thick(), offset: R.fl.top, typeKey: A.ask('newElementType', 'floor') || '' }), { label: t(useName(R.fl.use)), verb: t('model.verb.drew') });
     }
     hintNow();
   }
   /** The ramp spec for a second point q (the way up; its distance in length mode). */
   function rampSpec(q) {
+    if (curved()) return curvedSpec(q);
     const s = R.rampStart, r = R.ramp, above = A.levelAbove();
     const ang = Math.atan2(q[1] - s[1], q[0] - s[0]) * 180 / Math.PI;
     const toLevel = r.top === 'level' && above;
-    return { storey: levelGuid(), start: s, angle: ang, width: r.width, topLevel: toLevel ? above.guid : '', rise: toLevel ? 0 : r.rise, mode: r.by || 'slope', slope: r.slope, length: Math.hypot(q[0] - s[0], q[1] - s[1]) };
+    return { storey: levelGuid(), start: s, angle: ang, cut: r.cut, headroom: r.headroom, width: r.width, topLevel: toLevel ? above.guid : '', rise: toLevel ? 0 : r.rise, mode: r.by || 'slope', slope: r.slope, length: Math.hypot(q[0] - s[0], q[1] - s[1]) };
+  }
+  /** 0.12.1 DOME.13: a curved ramp from the centre (rampStart), the foot (rampFoot) and the pointer q: radius = centre to foot; way round by option or by the side of q; angle swept from the pointer when set by angle. */
+  function curvedSpec(q) {
+    const c = R.rampStart, f = R.rampFoot, r = R.ramp, above = A.levelAbove(), toLevel = r.top === 'level' && above;
+    const a0 = Math.atan2(f[1] - c[1], f[0] - c[0]), a1 = Math.atan2(q[1] - c[1], q[0] - c[0]);
+    let d = a1 - a0; d = Math.atan2(Math.sin(d), Math.cos(d));   // −π..π: counter-clockwise is positive
+    const dir = r.dir === 'cw' || r.dir === 'ccw' ? r.dir : (d < 0 ? 'cw' : 'ccw');
+    let sweep = Math.abs(d) * 180 / Math.PI;
+    if (r.dir === 'ccw' || r.dir === 'cw') { const turn = (dir === 'ccw' ? d : -d); sweep = ((turn % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) * 180 / Math.PI; }
+    return { storey: levelGuid(), cut: r.cut, headroom: r.headroom, shape: 'curved', start: c, angle: a0 * 180 / Math.PI, radius: Math.hypot(f[0] - c[0], f[1] - c[1]), dir, sweep, width: r.width, topLevel: toLevel ? above.guid : '', rise: toLevel ? 0 : r.rise, mode: r.by === 'angle' ? 'angle' : 'slope', slope: r.slope, length: 0 };
   }
   const riseNow = () => { const above = A.levelAbove(), me = A.level(); return R.ramp.top === 'level' && above && me ? above.elevation - me.elevation : R.ramp.rise; };
 
@@ -72,48 +99,86 @@ export function mountFloors(modelUi) {
     if (k && !k.dataset.bound) {
       k.dataset.bound = '1';
       k.addEventListener('change', () => { R.fl.kind = k.value; R.fl.thickness = 0; bindRows(); });
-      root.querySelector('[data-fl-use]')?.addEventListener('change', (e) => { R.fl.use = e.target.value; });
+      root.querySelector('[data-fl-use]')?.addEventListener('change', (e) => { R.fl.use = e.target.value; R.fl.thickness = 0; bindRows(); hintNow(); });
+      root.querySelector('[data-fa-dir]')?.addEventListener('change', (e) => { R.fa.dir = e.target.value; });
+      root.querySelector('[data-ramp-cut]')?.addEventListener('change', (e) => { R.ramp.cut = e.target.checked; bindRows(); });
+      // 0.12.1 DOME.20: the Floor tool's third choice, "Raised or sunk area", is drawn by outline: it hands over to that tool
+      root.querySelector('[data-model-flmode="floor"]')?.addEventListener('change', (e) => {
+        if (e.target.value !== 'area') return;
+        e.stopImmediatePropagation(); e.target.value = 'room';
+        R.fl.use = 'area'; R.fl.thickness = 0; A.setTool('drawfloor'); bindRows(); hintNow();
+      }, true);
       const len = (sel, fn) => { const i = root.querySelector(sel); i?.addEventListener('change', () => { const mm = parseLen(i.value, A.units()); if (Number.isFinite(mm)) fn(mm); else A.host.status(t('model.err.length'), true); bindRows(); }); };
       len('[data-fl-thick]', (mm) => { if (mm >= 10) R.fl.thickness = mm; });
       len('[data-fl-top]', (mm) => { R.fl.top = mm; });
       len('[data-ramp-width]', (mm) => { if (mm >= 300) R.ramp.width = mm; });
       len('[data-ramp-rise]', (mm) => { if (mm >= 10) R.ramp.rise = mm; });
+      len('[data-ramp-headroom]', (mm) => { if (mm >= 100) R.ramp.headroom = mm; });
+      len('[data-fa-by]', (mm) => { if (Math.abs(mm) >= 1) R.fa.by = Math.abs(mm); });
       root.querySelector('[data-ramp-top]')?.addEventListener('change', (e) => { R.ramp.top = e.target.value; bindRows(); });
       root.querySelector('[data-ramp-by]')?.addEventListener('change', (e) => { R.ramp.by = e.target.value; bindRows(); });
+      root.querySelector('[data-ramp-shape]')?.addEventListener('change', (e) => { R.ramp.shape = e.target.value; R.rampStart = null; R.rampFoot = null; bindRows(); hintNow(); });
+      root.querySelector('[data-ramp-dir]')?.addEventListener('change', (e) => { R.ramp.dir = e.target.value; });
       const sl = root.querySelector('[data-ramp-slope]');
       sl?.addEventListener('change', () => { const v = Number(String(sl.value).replace(/^\s*1\s*:\s*/, '')); if (v >= 1 && v <= 50) R.ramp.slope = v; else A.host.status(t('model.err.ramp.slope'), true); bindRows(); });
     }
     const set = (sel, v) => { const i = root.querySelector(sel); if (i && document.activeElement !== i) i.value = v; };
-    set('[data-fl-kind]', R.fl.kind); set('[data-fl-use]', R.fl.use); set('[data-fl-thick]', L(thick())); set('[data-fl-top]', L(R.fl.top));
+    // 0.12.1 DOME.20: a raised or sunk area takes "Sunk | Raised" and "By" instead of the top; its thickness is the floor's under it unless typed
+    const isArea = R.fl.use === 'area';
+    for (const sel of ['[data-fa-dir]', '[data-fa-by]']) { const i = root.querySelector(sel); if (i) i.closest('label').hidden = !isArea; }
+    { const tp = root.querySelector('[data-fl-top]'); if (tp) tp.closest('label').hidden = isArea; }
+    set('[data-fa-dir]', R.fa.dir); set('[data-fa-by]', L(R.fa.by));
+    { const i = root.querySelector('[data-ramp-cut]'); if (i) i.checked = !!R.ramp.cut; const h = root.querySelector('[data-ramp-headroom]'); if (h) { h.closest('label').hidden = !R.ramp.cut; set('[data-ramp-headroom]', L(R.ramp.headroom)); h.closest('label').setAttribute('data-bs-toggle', 'tooltip'); h.closest('label').setAttribute('title', t('model.ramp.headroom.tip')); } }
+    set('[data-fl-kind]', R.fl.kind); set('[data-fl-use]', R.fl.use); set('[data-fl-thick]', isArea && !(R.fl.thickness > 0) ? '' : L(thick())); { const i = root.querySelector('[data-fl-thick]'); if (i) i.placeholder = isArea ? t('model.fa.same') : ''; } set('[data-fl-top]', L(R.fl.top));
     set('[data-ramp-width]', L(R.ramp.width)); set('[data-ramp-rise]', L(R.ramp.rise)); set('[data-ramp-top]', R.ramp.top); set('[data-ramp-by]', R.ramp.by || 'slope'); set('[data-ramp-slope]', '1:' + R.ramp.slope);
     const rr = root.querySelector('[data-ramp-rise]'); if (rr) rr.closest('label').hidden = R.ramp.top === 'level' && !!A.levelAbove();
+    // 0.12.1 DOME.13: Shape; Way round and Angle swept belong to the curved ramp, Length to the straight one
+    const cv = curved();
+    if (cv ? R.ramp.by === 'length' : R.ramp.by === 'angle') R.ramp.by = 'slope';
+    set('[data-ramp-by]', R.ramp.by || 'slope'); set('[data-ramp-shape]', R.ramp.shape || 'straight'); set('[data-ramp-dir]', R.ramp.dir || 'pointer');
+    for (const o of root.querySelectorAll('[data-ramp-by] option')) { const off = o.value === (cv ? 'length' : 'angle'); o.hidden = off; o.disabled = off; }
+    const dr = root.querySelector('[data-ramp-dir]'); if (dr) dr.closest('label').hidden = !cv;
     const rs = root.querySelector('[data-ramp-slope]'); if (rs) rs.closest('label').hidden = (R.ramp.by || 'slope') !== 'slope';
   }
 
   // ---- plan symbols ----
   function scene(sc) {
     const k = A.kb();
-    for (const f of R.floors.filter((x) => x.storey === A.S.level)) {
+    // areas first, the smallest first: each is picked before what it lies in
+    for (const f of R.floors.filter((x) => x.storey === A.S.level).sort((a, b) => (a.fa ? 0 : 1) - (b.fa ? 0 : 1) || a.area - b.area)) {
       const lines = f.points.map((q, i) => { const r = f.points[(i + 1) % f.points.length]; return [q[0], q[1], r[0], r[1]]; });
       const thin = f.openings.flatMap((o) => { const p = o.points, b = bbox(p); return [[b[0], b[1], b[2], b[3]], [b[0], b[3], b[2], b[1]], ...p.map((q, i) => { const r = p[(i + 1) % p.length]; return [q[0], q[1], r[0], r[1]]; })]; });
-      sc.symbols.push({ key: k + f.id, thin: lines, lines: [], dashed: [], poly: f.points, roof: true });   // roof: picked last (it covers what is on it)
+      if (f.fa) {   // 0.12.1 DOME.20: the outline, a dashed line just inside on the lower side, and how far up or down
+        const b = bbox(f.points);
+        sc.symbols.push({ key: k + f.id, lines, thin: [], dashed: insetLines(f.points, 90), poly: f.points, under: true });
+        (sc.rooms ||= []).push({ key: k + f.id, label: [t(f.fa.step > 0 ? 'model.fa.plan.up' : 'model.fa.plan.down', { h: L(Math.abs(f.fa.step)) })], at: [(b[0] + b[2]) / 2, b[1] + (b[3] - b[1]) * 0.2] });
+      } else sc.symbols.push({ key: k + f.id, thin: lines, lines: [], dashed: [], poly: f.points, roof: true });   // roof: picked last (it covers what is on it)
       if (thin.length) sc.symbols.push({ key: k + f.id, thin, lines: [], roof: true });
+    }
+    // 0.12.1 DOME.20: what a ramp cuts out of this level's floors, dashed, with a cross
+    for (const c of R.cuts.filter((x) => x.storey === A.S.level)) {
+      const r = R.ramps.find((x) => x.guid === c.owner), b = bbox(c.points);
+      if (r) sc.symbols.push({ key: k + r.id, lines: [], thin: [[b[0], b[1], b[2], b[3]]], dashed: c.points.map((q, i) => { const n = c.points[(i + 1) % c.points.length]; return [q[0], q[1], n[0], n[1]]; }), poly: c.points, roof: true });
     }
     for (const r of R.ramps.filter((x) => x.storey === A.S.level)) {
       const lay = rampLayout(r, r.riseUsed);
       if (lay.error) continue;
       const lines = [], thin = [];
       const o = lay.outline;
-      for (let i = 0; i < 4; i++) { const a = o[i], b = o[(i + 1) % 4]; lines.push([a[0], a[1], b[0], b[1]]); }
+      for (let i = 0; i < o.length; i++) { const a = o[i], b = o[(i + 1) % o.length]; lines.push([a[0], a[1], b[0], b[1]]); }
       for (const pc of lay.pieces) for (const sPos of [pc.s0, pc.s1]) { const a = lay.P(sPos, -r.width / 2), b = lay.P(sPos, r.width / 2); thin.push([a[0], a[1], b[0], b[1]]); }
       // the arrow up the slope, on the middle line, its head at the top
       const [a0, a1] = lay.arrow, hl = Math.min(450, lay.run / 6), u = lay.u, l = lay.l;
-      thin.push([a0[0], a0[1], a1[0], a1[1]], [a1[0], a1[1], a1[0] - u[0] * hl + l[0] * hl / 2, a1[1] - u[1] * hl + l[1] * hl / 2], [a1[0], a1[1], a1[0] - u[0] * hl - l[0] * hl / 2, a1[1] - u[1] * hl - l[1] * hl / 2]);
+      if (lay.curve) for (let i = 0; i + 1 < lay.arrowPts.length; i++) thin.push([lay.arrowPts[i][0], lay.arrowPts[i][1], lay.arrowPts[i + 1][0], lay.arrowPts[i + 1][1]]);   // 0.12.1 DOME.13: the arrow follows the centre line
+      else thin.push([a0[0], a0[1], a1[0], a1[1]]);
+      thin.push([a1[0], a1[1], a1[0] - u[0] * hl + l[0] * hl / 2, a1[1] - u[1] * hl + l[1] * hl / 2], [a1[0], a1[1], a1[0] - u[0] * hl - l[0] * hl / 2, a1[1] - u[1] * hl - l[1] * hl / 2]);
       sc.symbols.push({ key: k + r.id, lines, thin, poly: o });
       const mid = lay.P(Math.min(lay.run / 2, 900), 0);
       (sc.rooms ||= []).push({ key: k + r.id, label: [t('model.ramp.up', { slope: '1:' + (Math.round(lay.slope * 10) / 10) })], at: mid });
     }
   }
+  /** Each edge moved in by d (the outline is anticlockwise). */
+  const insetLines = (p, d) => p.map((a, i) => { const b = p[(i + 1) % p.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [-(b[1] - a[1]) / l * d, (b[0] - a[0]) / l * d]; return [a[0] + n[0], a[1] + n[1], b[0] + n[0], b[1] + n[1]]; });
   const bbox = (p) => [Math.min(...p.map((q) => q[0])), Math.min(...p.map((q) => q[1])), Math.max(...p.map((q) => q[0])), Math.max(...p.map((q) => q[1]))];
 
   A = modelUi.extend({
@@ -126,9 +191,13 @@ export function mountFloors(modelUi) {
       const q = at(p, e);
       if (A.S.tool === 'ramp') {
         if (!R.rampStart) { R.rampStart = q; hintNow(); return; }
+        if (curved() && !R.rampFoot) {
+          if (Math.hypot(q[0] - R.rampStart[0], q[1] - R.rampStart[1]) < 100) { A.host.status(t('model.err.ramp.short'), true); return; }
+          R.rampFoot = q; hintNow(); return;
+        }
         const spec = rampSpec(q);
-        R.rampStart = null; hintNow();
-        if (spec.length < 100) { A.host.status(t('model.err.ramp.short'), true); return; }
+        R.rampStart = null; R.rampFoot = null; hintNow();
+        if (!curved() && spec.length < 100) { A.host.status(t('model.err.ramp.short'), true); return; }
         A.commit(placeRamp(spec), { label: t('model.ramp'), verb: t('model.verb.placed') });
         return;
       }
@@ -143,10 +212,10 @@ export function mountFloors(modelUi) {
     },
     escape() {
       if (A.S.tool === 'drawfloor' && (R.pts.length || R.holeFor)) { R.pts = []; R.holeFor = null; hintNow(); return true; }
-      if (A.S.tool === 'ramp' && R.rampStart) { R.rampStart = null; hintNow(); return true; }
+      if (A.S.tool === 'ramp' && R.rampStart) { if (R.rampFoot) R.rampFoot = null; else R.rampStart = null; hintNow(); return true; }
       return false;
     },
-    toolChanged(name) { R.pts = []; R.rampStart = null; R.hover = null; if (name !== 'drawfloor') R.holeFor = null; bindRows(); const m = A.root.querySelector('[data-res-tools]'); if (m?.open) m.open = false; },
+    toolChanged(name) { R.pts = []; R.rampStart = null; R.rampFoot = null; R.hover = null; if (name !== 'drawfloor') R.holeFor = null; bindRows(); for (const m of A.root.querySelectorAll('[data-res-tools], [data-stair-ramp-tools]')) if (m.open) m.open = false; },   // 0.12 DOME.30: the Stairs and ramps menu closes too
     refresh() { read(); bindRows(); },
     ownKeys(set, k) { for (const r of R.ramps) for (const p of r.parts) set.add(k + p); for (const f of R.floors) set.add(k + f.id); },
     scene,
@@ -160,18 +229,29 @@ export function mountFloors(modelUi) {
           for (const q of R.pts) o.points.push(q);
           if (R.hover) o.hud = { p: R.hover, text: L(Math.hypot(R.hover[0] - R.pts[R.pts.length - 1][0], R.hover[1] - R.pts[R.pts.length - 1][1])) + (pts.length >= 3 ? '\n' + fmtArea(area(pts), A.units()) : '') };
         }
+      } else if (A.S.tool === 'ramp' && curved() && R.rampStart && R.hover && !R.rampFoot) {
+        o.lines.push([R.rampStart[0], R.rampStart[1], R.hover[0], R.hover[1]]);
+        o.points.push(R.rampStart);
+        o.hud = { p: R.hover, text: t('model.ramp.radius') + ' ' + L(Math.hypot(R.hover[0] - R.rampStart[0], R.hover[1] - R.rampStart[1])) };
       } else if (A.S.tool === 'ramp' && R.rampStart && R.hover) {
         const spec = rampSpec(R.hover), lay = rampLayout(spec, riseNow());
         if (lay.error || !(riseNow() > 0)) { o.hud = { p: R.hover, text: t(lay.error || 'model.err.ramp.rise') }; return; }
         o.walls.push(lay.outline);
         for (const pc of lay.pieces) { const a = lay.P(pc.s1, -spec.width / 2), b = lay.P(pc.s1, spec.width / 2); o.dashed.push([a[0], a[1], b[0], b[1]]); }
+        if (lay.curve) {
+          o.points.push(R.rampStart);
+          for (let i = 0; i + 1 < lay.arrowPts.length; i++) o.dashed.push([lay.arrowPts[i][0], lay.arrowPts[i][1], lay.arrowPts[i + 1][0], lay.arrowPts[i + 1][1]]);
+          const n = lay.pieces.filter((x) => x.kind === 'flight').length;
+          o.hud = { p: R.hover, text: t(n === 1 ? 'model.ramp.hud.curve.one' : 'model.ramp.hud.curve', { run: L(lay.run), slope: '1:' + Math.round(lay.slope * 10) / 10, inner: '1:' + Math.round(lay.innerSlope * 10) / 10, n }) + (lay.steep ? '\n' + t('model.ramp.steep') : lay.innerSteep ? '\n' + t('model.ramp.inner.steep') : '') };
+          return;
+        }
         o.hud = { p: R.hover, text: t(lay.pieces.filter((x) => x.kind === 'flight').length === 1 ? 'model.ramp.hud.one' : 'model.ramp.hud', { run: L(lay.run), slope: '1:' + Math.round(lay.slope * 10) / 10, n: lay.pieces.filter((x) => x.kind === 'flight').length }) + (lay.steep ? '\n' + t('model.ramp.steep') : '') };
       }
     },
     pick(key) {
       const k = A.kb();
       const f = R.floors.find((x) => k + x.id === key);
-      if (f) return { kind: 'drawnfloor', guid: f.guid, label: t(f.use === 'landing' ? 'model.fl.landing' : 'model.fl.drawn') };
+      if (f) return { kind: 'drawnfloor', guid: f.guid, label: t(nameOf(f)) };
       const r = R.ramps.find((x) => k + x.id === key || x.parts.some((p) => k + p === key));
       return r ? { kind: 'ramp', guid: r.guid, label: t('model.ramp') } : null;
     },
@@ -181,34 +261,91 @@ export function mountFloors(modelUi) {
       if (it.kind === 'drawnfloor') {
         const f = R.floors.find((x) => x.guid === it.guid);
         if (!f) return null;
-        const run = (ch) => A.commit(changeDrawnFloor(f.guid, ch), kit.one(t('model.fl.drawn')));
+        const run = (ch) => A.commit(changeDrawnFloor(f.guid, ch), kit.one(t(nameOf(f))));
+        if (f.fa) {   // 0.12.1 DOME.20: a raised or sunk area
+          const area0 = (ch) => A.commit(changeFloorArea(f.guid, ch), kit.one(t(nameOf(f))));
+          const sgn = f.fa.step > 0 ? 1 : -1;
+          kit.field(t('model.fa.dir'), kit.select([['sunk', t('model.fa.dir.sunk')], ['raised', t('model.fa.dir.raised')]], sgn > 0 ? 'raised' : 'sunk', 'data-mp-fadir', (v) => area0({ step: (v === 'raised' ? 1 : -1) * Math.abs(f.fa.step) })));
+          kit.field(t('model.fa.by'), kit.lenInput(Math.abs(f.fa.step), 'data-mp-faby', (mm) => area0({ step: sgn * Math.abs(mm) }), { min: 1 }));
+        }
+        A.ask('drawnFloorFrame', f, kit, run);   // 0.12 DOME.30: Construction (floor-frame-ui.js)
         A.ask('drawnFloorType', f, kit, run);   // 0.10 BK.24 (bk-r3-types-10): the floor's layered type (element-types-ui.js)
         kit.field(t('model.fl.kind'), kit.select([['concrete', t('model.floor.concrete')], ['wood', t('model.floor.wood')]], f.kind, 'data-mp-flkind', (v) => run({ kind: v })));
-        kit.field(t('model.fl.use'), kit.select([['floor', t('model.fl.use.floor')], ['landing', t('model.fl.use.landing')]], f.use, 'data-mp-fluse', (v) => run({ use: v })));
+        if (!f.fa) kit.field(t('model.fl.use'), kit.select([['floor', t('model.fl.use.floor')], ['landing', t('model.fl.use.landing')], ['roof', t('model.fl.use.roof')]], f.use, 'data-mp-fluse', (v) => run({ use: v })));
         kit.field(t('model.fl.thick'), kit.lenInput(f.thickness, 'data-mp-flthick', (mm) => run({ thickness: mm }), { min: 10 }));
-        kit.field(t('model.fl.top'), kit.lenInput(f.offset, 'data-mp-fltop', (mm) => run({ offset: mm }), { any: true }));
+        if (!f.fa) kit.field(t('model.fl.top'), kit.lenInput(f.offset, 'data-mp-fltop', (mm) => run({ offset: mm }), { any: true }));
+        else {
+          const host = R.floors.find((x) => x.guid === f.fa.host) || (A.S.data.derived?.floors || []).find((x) => x.guid === f.fa.host);
+          kit.field(t('model.fa.edge'), kit.lenInput(f.fa.edge, 'data-mp-faedge', (mm) => A.commit(changeFloorArea(f.guid, { edge: mm }), kit.one(t(nameOf(f)))), { min: 3 }));
+          kit.rows.push(el('dt', {}, t('model.fa.cutfrom')), el('dd', { 'data-mp-fahost': '' }, t(host ? 'model.fa.cutfrom.yes' : 'model.fa.cutfrom.gone')));
+          // a guard round the edge, as a rail or a half wall (the Rail or half wall tool's own elements): round the area's surface when raised, round the pit at the floor's when sunk
+          const ring = [...f.points, f.points[0]], base = Math.max(f.offset, f.fa.hostTop), storey = A.S.data.levels.find((l) => l.id === f.storey)?.guid;
+          kit.field(t('model.fa.guard'), el('span', {},
+            kit.button(t('model.fa.guard.rail'), 'data-mp-farail', () => A.commit(placeRailing({ level: storey, points: ring, base, kind: 'guard' }), { label: t('res.rail.guard'), verb: t('model.verb.placed') })), ' ',
+            kit.button(t('model.hw'), 'data-mp-fahalf', () => A.commit(placeHalfWall({ level: storey, points: ring, base, height: HALF_DEFAULTS.height }), { label: t('model.hw'), verb: t('model.verb.placed') }))));
+        }
         kit.rows.push(el('dt', {}, t('model.fl.areaname')), el('dd', { 'data-mp-flarea': '' }, fmtArea(f.area - f.openings.reduce((s, o) => s + area(o.points), 0), A.units())));
+        kit.rows.push(el('dt', {}, t('model.fl.corners')), el('dd', { 'data-mp-flcorners': '' }, String(f.points.length)));   // 0.12.1 DOME.13
+        if (f.points.length > 4) {   // many short edges (the Dome's floors): drop corners within a tolerance; nothing changes until asked
+          const go = kit.button(t('model.fl.simplify.go'), 'data-mp-flsimp', () => {
+            const pts = simplify(f.points, R.simpTol);
+            if (pts.length >= f.points.length) { A.host.status(t('model.fl.simplify.none', { tol: L(R.simpTol) })); return; }
+            const pr = outlineProblem(pts, f.points, f.openings);
+            if (pr) { A.host.status(t(pr), true); return; }
+            A.host.status(t('model.fl.simplify.done', { from: f.points.length, to: pts.length, tol: L(R.simpTol) }));
+            A.commit(reshapeDrawnFloor(f.guid, pts), kit.one(t('model.fl.drawn')));
+          });
+          go.setAttribute('data-bs-toggle', 'tooltip'); go.setAttribute('title', t('model.fl.simplify.tip'));
+          kit.field(t('model.fl.simplify'), kit.lenInput(R.simpTol, 'data-mp-flsimptol', (mm) => { if (mm > 0) R.simpTol = mm; }, { min: 1 }), go);
+        }
         kit.field(t('model.fl.openings'), kit.button(t('model.fl.addhole'), 'data-mp-flhole', () => { A.setTool('drawfloor'); R.holeFor = f.guid; hintNow(); }));
+        kit.field(t('model.fa.mode'), kit.button(t('model.fa.add'), 'data-mp-faadd', () => { R.fl.use = 'area'; R.fl.thickness = 0; A.setTool('drawfloor'); bindRows(); hintNow(); }));
         f.openings.forEach((o, i) => kit.field(t('model.fl.openingn', { n: i + 1, a: fmtArea(area(o.points), A.units()) }), kit.button(t('model.fl.delhole'), 'data-mp-fldelhole', () => A.commit(removeFloorOpenings([o.guid]), kit.one(t('model.fl.opening'))))));
-        return { title: t(f.use === 'landing' ? 'model.fl.landing' : 'model.fl.drawn') };
+        return { title: t(nameOf(f)) };
       }
       if (it.kind === 'ramp') {
         const r = R.ramps.find((x) => x.guid === it.guid);
         if (!r) return null;
         const run = (ch) => A.commit(changeRamp(r.guid, ch), kit.one(t('model.ramp')));
+        const cv = r.shape === 'curved';
         const above = A.S.data.levels[A.S.data.levels.findIndex((l) => l.id === r.storey) + 1];
+        if (cv) kit.rows.push(el('dt', {}, t('model.ramp.shape')), el('dd', { 'data-mp-rpshape': '' }, t('model.ramp.shape.curved')));   // 0.12.1 DOME.13
+        kit.field(t('model.ramp.reshape'), kit.select([['straight', t('model.ramp.shape.straight')], ['curved', t('model.ramp.shape.curved')]], r.shape, 'data-mp-rpshapesel', (v) => { const ch = reshapeRamp(r, v); if (ch) run(ch); }));   // 0.12.1 DOME.13: a straight ramp down becomes a curved one that takes less floor, and back
         kit.field(t('model.ramp.width'), kit.lenInput(r.width, 'data-mp-rpwidth', (mm) => run({ width: mm }), { min: 300 }));
+        if (cv) {
+          kit.field(t('model.ramp.radius'), kit.lenInput(r.radius, 'data-mp-rpradius', (mm) => run({ radius: mm }), { min: 100 }));
+          kit.field(t('model.ramp.dir'), kit.select([['ccw', t('model.ramp.dir.ccw')], ['cw', t('model.ramp.dir.cw')]], r.dir, 'data-mp-rpdir', (v) => run({ dir: v })));
+        }
         kit.field(t('model.ramp.top'), kit.select([['level', t('model.ramp.top.level')], ['rise', t('model.ramp.top.rise')]], r.topLevel ? 'level' : 'rise', 'data-mp-rptop', (v) => run(v === 'level' && above ? { topLevel: above.guid } : { topLevel: '', rise: r.riseUsed })));
         kit.field(t('model.ramp.rise'), kit.lenInput(r.riseUsed, 'data-mp-rprise', (mm) => run({ topLevel: '', rise: mm }), { min: 10 }));
-        kit.field(t('model.ramp.by'), kit.select([['slope', t('model.ramp.by.slope')], ['length', t('model.ramp.by.length')]], r.mode, 'data-mp-rpby', (v) => run({ mode: v, length: r.runUsed })));
+        kit.field(t('model.ramp.by'), kit.select([['slope', t('model.ramp.by.slope')], cv ? ['angle', t('model.ramp.by.angle')] : ['length', t('model.ramp.by.length')]], r.mode, 'data-mp-rpby', (v) => run({ mode: v, length: r.runUsed, sweep: r.sweepUsed })));
         if (r.mode === 'slope') {
           const sl = el('input', { type: 'text', className: 'bc-input', value: '1:' + r.slope, 'data-mp-rpslope': '', size: 6 });
           sl.addEventListener('change', () => { const v = Number(String(sl.value).replace(/^\s*1\s*:\s*/, '')); if (v >= 1 && v <= 50) run({ slope: v }); else { A.host.status(t('model.err.ramp.slope'), true); sl.value = '1:' + r.slope; } });
           kit.field(t('model.ramp.slope'), sl);
+        } else if (cv) {
+          const an = el('input', { type: 'text', className: 'bc-input', value: String(Math.round(r.sweepUsed * 1000) / 1000), 'data-mp-rpangle': '', size: 8 });
+          an.addEventListener('change', () => { const v = Number(String(an.value).replace(/°/g, '')); if (v > 0 && v <= 1440) run({ sweep: v }); else { A.host.status(t('model.err.ramp.angle'), true); an.value = String(Math.round(r.sweepUsed * 1000) / 1000); } });
+          kit.field(t('model.ramp.angle'), an, el('span', { className: 'bc-sub' }, ' °'));
         } else kit.field(t('model.ramp.length'), kit.lenInput(r.runUsed, 'data-mp-rplength', (mm) => run({ length: mm }), { min: 300 }));
-        const flights = rampLayout(r, r.riseUsed).pieces?.filter((x) => x.kind === 'flight').length || 0;
-        kit.rows.push(el('dt', {}, t('model.ramp.run')), el('dd', { 'data-mp-rprun': '' }, t(flights === 1 ? 'model.ramp.runtext.one' : 'model.ramp.runtext', { run: L(r.runUsed), n: flights, slope: '1:' + Math.round(r.slope * 10) / 10 })));
+        const lay = rampLayout(r, r.riseUsed), flights = lay.pieces?.filter((x) => x.kind === 'flight').length || 0;
+        if (cv) {
+          const inner = '1:' + Math.round((lay.innerSlope || r.innerSlope) * 10) / 10;
+          kit.rows.push(el('dt', {}, t('model.ramp.run')), el('dd', { 'data-mp-rprun': '' }, t(flights === 1 ? 'model.ramp.runtext.curve.one' : 'model.ramp.runtext.curve', { run: L(r.runUsed), n: flights, slope: '1:' + Math.round(r.slope * 10) / 10, inner })));
+          kit.rows.push(el('dt', {}, t('model.ramp.innerslope')), el('dd', { 'data-mp-rpinner': '' }, inner));
+          if (lay.innerSteep && !r.steep) kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-input-err', 'data-mp-rpinnersteep': '' }, t('model.ramp.inner.steep')));
+        } else kit.rows.push(el('dt', {}, t('model.ramp.run')), el('dd', { 'data-mp-rprun': '' }, t(flights === 1 ? 'model.ramp.runtext.one' : 'model.ramp.runtext', { run: L(r.runUsed), n: flights, slope: '1:' + Math.round(r.slope * 10) / 10 })));
         if (r.steep) kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-input-err', 'data-mp-rpsteep': '' }, t('model.ramp.steep')));
+        {   // 0.12.1 DOME.20: the cut in the floors above
+          const box = el('input', { type: 'checkbox', checked: !!r.cut, 'data-mp-rpcut': '' });
+          box.addEventListener('change', () => run({ cut: box.checked }));
+          kit.field(t('model.ramp.cut'), el('label', {}, box, ' ' + t('model.ramp.cut.on')));
+          if (r.cut) {
+            kit.field(t('model.ramp.headroom'), kit.lenInput(r.headroom, 'data-mp-rpheadroom', (mm) => run({ headroom: mm }), { min: 100 }));
+            const n = new Set(R.cuts.filter((c) => c.owner === r.guid).map((c) => c.host)).size;
+            kit.rows.push(el('dt', { className: 'bc-mp-wide' }, ''), el('dd', { className: 'bc-mp-wide bc-sub', 'data-mp-rpcuts': '' }, t(n ? 'model.ramp.cut.n' : 'model.ramp.cut.none', { n }) + ' ' + t('model.ramp.headroom.tip')));
+          }
+        }
         return { title: t('model.ramp') };
       }
       return null;
@@ -219,6 +356,7 @@ export function mountFloors(modelUi) {
       return (ed) => { let r = null; for (const o of ops) { const r2 = o(ed); r = r ? { ...r2, journal: A.mergeJournals(r.journal, r2.journal) } : r2; } return r || { id: null, ids: [] }; };
     },
   });
+  mountFloorGrips(modelUi, R);   // 0.12.1 DOME.13: after the floors' own extension, so its picks and plan symbols come first
   if (typeof window !== 'undefined') window.bimcraftFloors = { state: R };   // for tests
   return { state: R };
 }

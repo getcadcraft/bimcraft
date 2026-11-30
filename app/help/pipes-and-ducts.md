@@ -51,12 +51,12 @@ The run is connected to the element in the IFC file, so other programs see the f
 
 | Where | What BimCraft makes |
 |---|---|
-| A run turns | An elbow. Steel pipe at the long radius of ASME B16.9 (1.5 × the size), other pipe at one outside diameter, round duct at 1.5 diameters, rectangular duct at one width (or one height for a turn up or down) |
-| A run ends on another run's line | A tee; the other run is split there |
-| Two runs meet end to end at different sizes | A reducer (pipes) or a transition (ducts) |
+| A run turns | An elbow. Steel pipe at the long radius of ASME B16.9 (1.5 × the size), other pipe at one outside diameter, round duct at 1.5 diameters, rectangular duct at the side that lies in the turn: its width for a turn in plan, its height for a turn up or down, its width again when a riser turns across its wide side |
+| A run ends on another run's line, or inside it | A tee; the other run is split there. An end that only comes near a run (beside or under it) is not joined to it |
+| Two runs meet end to end at different sizes | A reducer (pipes) or a transition (ducts); the straight piece is shortened by its length. At a corner: an elbow of the first size, then the reducer on the run it turns into |
 | Two runs of one size meet end to end at an angle | An elbow |
 
-When you change, move or delete a run, every fitting on that level is made again. If a leg is too short for the fittings at its ends, BimCraft says so and changes nothing: move the corner further away.
+When you change, move or delete a run, every fitting on that level is made again. If a leg is too short for the fittings at its ends, BimCraft says so and changes nothing. The message names the leg, the fittings (tees, elbows, reducers, valves) and how much room they need, and the plan marks the leg and each of those fittings in red: move a corner or a tee further away.
 
 :::note
 The fittings and valves are generic: drawn from the pipe or duct size, not from a maker's catalogue. Socket, press and grooved fittings, valve bodies and equipment have makers' own sizes; check them with your supplier before you order.

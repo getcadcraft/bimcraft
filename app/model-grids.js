@@ -24,6 +24,7 @@
  *   gridSnap(axes) → { lines: [{ a, b }], points: [[x, y]] }   the lines and where they cross (plan mm)
  *   gridsInView(axes, dir) → [{ tag, x }]   the lines an elevation or section looking along `dir` sees end on (within 30° of
  *                              it), at x = along the view's right ([dir.y, −dir.x], res-views.js), for the sheets
+ *   moveGridAxes([{ tag, d }], { storey, copy }) (FX.611: lines moved or copied by a plan vector, one change)
  *   ops (IfcEditor.modelChange, one undo step each): placeGrid({ storey, axes: [{ tag?, a, b, fam? }] }) (added to the
  *   building's grid, made when it has none; a tag that is taken or missing gets the next free one of its family),
  *   changeGridAxis(tag, { tag, a, b, storey }), removeGridAxes(tags), changeGrid({ bubbles, dims })
@@ -184,8 +185,15 @@ function writeGrid(w, g, axes, bubbles, dims = g?.dims || false) {
   let twin = false, irregular = false;
   if (axes.length === 1) twin = true;
   else if (!U.length || !V.length) { irregular = true; if (!V.length) { V = [U[U.length - 1]]; U = U.slice(0, -1); } else { U = [V[V.length - 1]]; V = V.slice(0, -1); } }
-  line.UAxes = U.map((x) => w.H(axis(x)));
-  line.VAxes = twin ? [w.H(w.make('IFCGRIDAXIS', null, w.H(w.polyline2([local(axes[0].b), local(axes[0].a)])), w.T('IFCBOOLEAN', false)))] : V.map((x) => w.H(axis(x)));
+  if (twin) {
+    // 0.12 FX.667 (m-1711): the one line goes in its own family's list and the twin in the other. A lettered (horizontal) line alone used to leave
+    // UAxes empty and only the untagged twin in VAxes, so the line itself was never written: horizontal lines did not draw until a numbered one existed
+    const one = w.H(axis(axes[0])), tw = w.H(w.make('IFCGRIDAXIS', null, w.H(w.polyline2([local(axes[0].b), local(axes[0].a)])), w.T('IFCBOOLEAN', false)));
+    if (axes[0].fam === 'v') { line.UAxes = [tw]; line.VAxes = [one]; } else { line.UAxes = [one]; line.VAxes = [tw]; }
+  } else {
+    line.UAxes = U.map((x) => w.H(axis(x)));
+    line.VAxes = V.map((x) => w.H(axis(x)));
+  }
   line.WAxes = null;
   if (w.v4) line.PredefinedType = irregular || twin || !isRectangular(axes) ? 'IRREGULAR' : 'RECTANGULAR';
   w.write(line);
@@ -270,6 +278,33 @@ export function changeGridAxis(tag, ch) {
     if (short(me)) refuse('model.err.grid.short');
     const id = writeGrid(w, g, axes, g.bubbles);
     afterGridMove(w, tag, me.tag);   // 0.9 WT.7: the walls locked to this line follow it (the lock is stored, never guessed)
+    return { id, ids: [id] };
+  });
+}
+
+/**
+ * FX.611: several lines moved (or copied) by one plan vector in ONE change. moves [{ tag, d: [dx, dy] }] in the plan of `storey`.
+ * A copy leaves the line and adds a new one (the next free label of its family); a move takes the walls locked to the line with it
+ * (afterGridMove, as changeGridAxis).
+ */
+export function moveGridAxes(moves, { storey, copy = false } = {}) {
+  const list = moves.map((m) => ({ tag: m.tag, d: [m.d[0], m.d[1]] }));
+  return op((w) => {
+    const g = ownGrid(w);
+    if (!g) refuse('model.err.grid.none');
+    const st = storey ? w.byGuid(storey) : null;
+    const axes = g.axes.map((x) => ({ tag: x.tag, a: x.a, b: x.b, fam: x.fam }));
+    const moved = [];
+    for (const m of list) {
+      const ax = axes.find((x) => x.tag === m.tag);
+      if (!ax) refuse('model.err.grid.none');
+      const z = st ? planToWorld(w, st, [0, 0]) : [0, 0], q = st ? planToWorld(w, st, m.d) : m.d, dw = [q[0] - z[0], q[1] - z[1]];
+      const a = [ax.a[0] + dw[0], ax.a[1] + dw[1]], b = [ax.b[0] + dw[0], ax.b[1] + dw[1]];
+      if (copy) axes.push({ tag: freeTag(axes, ax.fam), a, b, fam: ax.fam });
+      else { ax.a = a; ax.b = b; moved.push(m.tag); }
+    }
+    const id = writeGrid(w, g, axes, g.bubbles);
+    for (const tg of moved) afterGridMove(w, tg, tg);
     return { id, ids: [id] };
   });
 }

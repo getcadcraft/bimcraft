@@ -28,14 +28,16 @@ import { ids, val } from './ifc-util.js';
 import { round } from './model-write.js';
 import { t as tr } from './i18n.js';
 import { FLOOR, rampAdvice, advise } from './draw-advice.js';   // 0.10 BK.73
+import { curvedLayout, curvedFlightMesh, curvedLandingOutline, sectorArea, flightLength } from './model-ramp-curve.js';   // 0.12.1 DOME.13: the curved ramp
 
 export const RAMP_PSET = 'CadCraft_Ramp';
 const IN = 25.4;
-export const RAMP_DEFAULTS = { width: 48 * IN, slope: 12, maxRise: 30 * IN, landing: 60 * IN, thickness: 6 * IN, mode: 'slope', rise: 0, topLevel: '', length: 0, angle: 0 };
+export const RAMP_DEFAULTS = { width: 48 * IN, slope: 12, maxRise: 30 * IN, landing: 60 * IN, thickness: 6 * IN, mode: 'slope', rise: 0, topLevel: '', length: 0, angle: 0, shape: 'straight', radius: 0, dir: 'ccw', sweep: 0, cut: false, headroom: 84 * IN };   // cut + headroom (0.12.1 DOME.20): cut the floors above; the headroom is our own starting figure, not from a standard. The Ramp tool turns cut on; a ramp saved without it cuts nothing
 const refuse = (key) => { throw Object.assign(new Error(key), { key }); };
 
 export function rampLayout(spec, rise) {
   const s = { ...RAMP_DEFAULTS, ...spec };
+  if (s.shape === 'curved') return curvedLayout(s, rise);   // 0.12.1 DOME.13: start = the centre of the curve, angle = the foot's direction from it
   const n = Math.max(1, Math.ceil(rise / s.maxRise - 1e-9));
   const landings = n - 1;
   let flightRun, slope;
@@ -67,9 +69,11 @@ export function readRamps(w) {
     const mm = (v) => (Number(v) || 0) * w.unitMm;
     out.push({
       id, guid: val(w.api.GetLine(w.mid, id, false).GlobalId), storey: so.get(id), start: [mm(ps.StartX), mm(ps.StartY)], angle: Number(ps.Angle) || 0,
-      width: mm(ps.Width), rise: mm(ps.Rise), topLevel: String(ps.TopLevel || ''), mode: ps.Mode === 'length' ? 'length' : 'slope', slope: Number(ps.Slope) || 12,
+      width: mm(ps.Width), rise: mm(ps.Rise), topLevel: String(ps.TopLevel || ''), mode: ps.Mode === 'length' ? 'length' : ps.Mode === 'angle' ? 'angle' : 'slope', slope: Number(ps.Slope) || 12,
+      shape: ps.Shape === 'curved' ? 'curved' : 'straight', radius: mm(ps.Radius), dir: ps.Dir === 'cw' ? 'cw' : 'ccw', sweep: Number(ps.Sweep) || 0, sweepUsed: Number(ps.SweepUsed) || 0, innerSlope: Number(ps.InnerSlope) || 0,
       length: mm(ps.Length), thickness: mm(ps.Thickness), maxRise: mm(ps.MaxRise), landing: mm(ps.Landing), riseUsed: mm(ps.RiseUsed), runUsed: mm(ps.RunUsed),
       steep: String(ps.Steep) === 'true', parts: aggKids(w, id),
+      cut: ps.Cut === true || /^(\.?T\.?|true)$/i.test(String(ps.Cut ?? '')), headroom: Number(ps.Headroom) > 0 ? mm(ps.Headroom) : RAMP_DEFAULTS.headroom,
     });
   }
   return out;
@@ -89,11 +93,11 @@ function riseOf(w, r) {
 /** The ramp's parts again (its flights and landings), its sets and quantities. */
 function writeRamp(w, r) {
   if (!(r.width >= FLOOR)) refuse('model.err.ramp.width');   // 0.10 BK.73: under 300 mm is unusual, not impossible: made, with a warning
-  advise('ramp', rampAdvice(r), r.guid ? { id: r.guid, label: 'Ramp' } : null);   // i18n-ignore: an IFC name
   const rise = riseOf(w, r);
   if (!(rise >= 10)) refuse('model.err.ramp.rise');
   const L = rampLayout(r, rise);
   if (L.error) refuse(L.error);
+  advise('ramp', rampAdvice(L.curve ? { ...r, slope: L.slope, innerSlope: L.innerSlope } : r), r.guid ? { id: r.guid, label: 'Ramp' } : null);   // i18n-ignore: an IFC name
   // the old parts go (relations, shapes, sets)
   const old = aggKids(w, r.id);
   if (old.length) w.dropProduct(old);
@@ -104,6 +108,26 @@ function writeRamp(w, r) {
   for (const pc of L.pieces) {
     const name = w.L(tr(pc.kind === 'flight' ? 'model.ramp.flight' : 'model.ramp.landing'));
     let id;
+    if (L.curve) {
+      // 0.12.1 DOME.13: a helical flight is a closed faceted solid (model-ramp-curve.js); a landing an annulus sector, extruded down
+      const t = r.thickness;
+      if (pc.kind === 'flight') {
+        id = w.make('IFCRAMPFLIGHT', w.guid(), w.ownerHistory(), name, null, null, w.H(w.placeAt(lp, 0, 0, 0, 0)), null, null, ...(w.v4 ? ['SPIRAL'] : []));
+        const mesh = curvedFlightMesh(L, pc, t), P = mesh.verts.map((v) => w.H(w.point3(round(w.u(v[0])), round(w.u(v[1])), round(w.u(v[2]))))), TRUE = w.T('IFCBOOLEAN', true);
+        const faces = mesh.faces.map((f) => w.H(w.make('IFCFACE', [w.H(w.make('IFCFACEOUTERBOUND', w.H(w.make('IFCPOLYLOOP', f.map((i) => P[i]))), TRUE))])));
+        w.setShape(id, [w.rep('body', 'Body', 'Brep', [w.make('IFCFACETEDBREP', w.H(w.make('IFCCLOSEDSHELL', faces)))])]);
+        const dz = pc.z1 - pc.z0, phi = pc.f1 - pc.f0;
+        w.upsertPset(id, 'Pset_RampFlightCommon', [['ClearWidth', 'IFCPOSITIVELENGTHMEASURE', round(w.u(r.width))], ['Slope', 'IFCPLANEANGLEMEASURE', round(Math.atan(dz / (L.radius * phi)), 9)]]);
+        w.upsertQto(id, 'Qto_RampFlightBaseQuantities', [['Length', 'length', flightLength(L.radius, phi, dz)], ['Width', 'length', r.width], ['GrossVolume', 'volume', sectorArea(L.inner, L.outer, phi) * t]]);
+      } else {
+        id = w.make('IFCSLAB', w.guid(), w.ownerHistory(), name, null, name, w.H(w.placeAt(lp, 0, 0, 0, 0)), null, null, 'LANDING');
+        w.setShape(id, [w.rep('body', 'Body', 'SweptSolid', [w.extrude(w.profile(curvedLandingOutline(L, pc)), pc.z0 - t, t)])]);
+        w.upsertQto(id, 'Qto_SlabBaseQuantities', [['Width', 'length', t], ['GrossArea', 'area', sectorArea(L.inner, L.outer, pc.f1 - pc.f0)]]);
+      }
+      w.associateMaterial(id, conc);
+      kids.push(id);
+      continue;
+    }
     if (pc.kind === 'flight') {
       id = w.make('IFCRAMPFLIGHT', w.guid(), w.ownerHistory(), name, null, null, w.H(w.placeAt(lp, 0, 0, 0, 0)), null, null, ...(w.v4 ? ['STRAIGHT'] : []));
       const o = L.P(pc.s0, r.width / 2);   // the left edge at the flight's foot; the profile is extruded to the right
@@ -123,22 +147,29 @@ function writeRamp(w, r) {
   }
   w.make('IFCRELAGGREGATES', w.guid(), w.ownerHistory(), null, null, w.H(r.id), kids.map((k) => w.H(k)));
   const nF = L.pieces.filter((p) => p.kind === 'flight').length;
-  const type = nF === 1 ? 'STRAIGHT_RUN_RAMP' : nF === 2 ? 'TWO_STRAIGHT_RUN_RAMP' : 'USERDEFINED';
+  const type = L.curve ? 'SPIRAL_RAMP' : nF === 1 ? 'STRAIGHT_RUN_RAMP' : nF === 2 ? 'TWO_STRAIGHT_RUN_RAMP' : 'USERDEFINED';
   const line = w.touch(r.id);
   if (w.v4) line.PredefinedType = type; else line.ShapeType = type === 'USERDEFINED' ? 'NOTDEFINED' : type;
   line.ObjectType = type === 'USERDEFINED' ? w.L('Straight ramp with landings') : null;   // i18n-ignore: IFC ObjectType
   w.write(line);
   w.upsertPset(r.id, 'Pset_RampCommon', [['RequiredSlope', 'IFCPLANEANGLEMEASURE', round(Math.atan(1 / L.slope), 9)], ['IsExternal', 'IFCBOOLEAN', false]]);
   const Lm = (k, v) => [k, 'IFCLENGTHMEASURE', round(w.u(v || 0))];
-  w.upsertPset(r.id, RAMP_PSET, [Lm('StartX', r.start[0]), Lm('StartY', r.start[1]), ['Angle', 'IFCREAL', round(r.angle || 0, 6)], Lm('Width', r.width), Lm('Rise', r.rise),
-    ['TopLevel', 'IFCLABEL', r.topLevel || ''], ['Mode', 'IFCLABEL', r.mode], ['Slope', 'IFCREAL', round(L.slope, 6)], Lm('Length', r.mode === 'length' ? r.length : L.run),
+  const wasCurved = !L.curve && String(w.readPset(r.id, RAMP_PSET)?.Shape || '') === 'curved';   // 0.12.1 DOME.13: a curved ramp turned straight must say so (a set is updated by name: the old row would stay)
+  const curveRows = !L.curve ? (wasCurved ? [['Shape', 'IFCLABEL', 'straight']] : []) : [['Shape', 'IFCLABEL', 'curved'], Lm('Radius', r.radius), ['Dir', 'IFCLABEL', L.sgn < 0 ? 'cw' : 'ccw'], ['Sweep', 'IFCREAL', round(r.sweep || 0, 6)], ['SweepUsed', 'IFCREAL', round(L.sweep, 6)], ['InnerSlope', 'IFCREAL', round(L.innerSlope, 6)]];
+  w.upsertPset(r.id, RAMP_PSET, [...curveRows, Lm('StartX', r.start[0]), Lm('StartY', r.start[1]), ['Angle', 'IFCREAL', round(r.angle || 0, 6)], Lm('Width', r.width), Lm('Rise', r.rise),
+    ['TopLevel', 'IFCLABEL', r.topLevel || ''], ['Mode', 'IFCLABEL', r.mode], ['Slope', 'IFCREAL', round(L.slope, 6)], Lm('Length', r.mode === 'length' && !L.curve ? r.length : L.run),
+    ['Cut', 'IFCBOOLEAN', !!r.cut], Lm('Headroom', r.headroom > 0 ? r.headroom : RAMP_DEFAULTS.headroom),
     Lm('Thickness', r.thickness), Lm('MaxRise', r.maxRise), Lm('Landing', r.landing), Lm('RiseUsed', rise), Lm('RunUsed', L.run), ['Steep', 'IFCBOOLEAN', !!L.steep]]);
   return L;
 }
 
 export function placeRamp(spec) {
   const s = { ...RAMP_DEFAULTS, ...spec, start: [spec.start[0], spec.start[1]] };
-  return op((w) => {
+  return op((w) => writeRampIn(w, s));   // op() runs syncHeadroomCuts at its end: the cut is part of this step
+}
+/** The writer-level body of placeRamp (0.12.1 DOME.13: an add-on writes its ramps inside its own model.write, as the entry's front wall goes through addWall). s = RAMP_DEFAULTS + spec. */
+export function writeRampIn(w, s) {
+  {
     const storey = w.byGuid(s.storey);
     if (!storey) refuse('model.err.nolevel');
     const st = w.api.GetLine(w.mid, storey, false);
@@ -151,7 +182,7 @@ export function placeRamp(spec) {
     w.contain(id, storey);
     writeRamp(w, { ...s, id, storey });
     return { id, ids: [id], made: new Map([[g, id]]) };
-  });
+  }
 }
 
 export function changeRamp(guid, ch) {
@@ -176,7 +207,7 @@ export function removeRamps(guids) {
     const rs = readRamps(w).filter((r) => guids.includes(r.guid));
     const list = rs.flatMap((r) => [r.id, ...r.parts]);
     if (list.length) w.dropProduct(list);
-    return { id: null, ids: [] };
+    return { id: null, ids: [] };   // its cuts go with it: syncHeadroomCuts at the end of the op
   });
 }
 

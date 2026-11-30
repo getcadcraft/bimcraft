@@ -20,6 +20,7 @@ import { syncWallDimensions } from './wall-dimensions.js';
 import { syncClassDefaults } from './classify-model.js';   // 0.10 BK.94: default classification codes by class follow every change
 import { ModelWriter } from './model-write.js';
 import { readLevels, addLevel, setLevel } from './model-levels.js';
+import { loopAt, labelPoint, ceilingLoop } from './model-rooms.js';   // 0.12 DOME.28
 import { addWall, updateWall, deleteWalls, regenWalls, readWalls, wallLevelsPassed, regenAttached, wallShapeHooks } from './model-walls.js';
 import { addOpening, updateOpening, deleteOpenings, readOpenings, regenOpenings, adoptLibraryOpenings } from './model-openings.js';
 import { syncDerived, readDerived, storeyLoops, addFloor, addCeiling, addRoof, updateDerived, deleteDerived } from './model-slabs.js';
@@ -31,6 +32,7 @@ import { syncResidential } from './res-follow.js';   // 0.5 part 4 track RC: wal
 import { holdPlan } from './wall-tools.js';   // 0.9 WT.3 / WT.7: the Hold block (locks) after a wall change
 import { syncSpaces } from './spaces-sync.js';
 import { syncPlacedRooms } from './room-lookup.js';   // 0.10 BK.22 (bk-r3-types-10): devices, plan symbols and linked assets know the room they stand in after every change   // 0.10 (bk-tools-a-10): model groups, area boundaries, areas, tags, shafts and vertical openings follow every change
+import { syncFamilyHosts } from './family-host.js';   // DC.123: a family hosted on a floor, roof, wall or reference plane follows it when it moves
 
 /** Wrap a writing function as an op: a fresh writer on the editor's model, one journal. */
 export function op(fn) {
@@ -51,6 +53,7 @@ export function op(fn) {
       syncSpaces(writer);
       syncWallFinishCoverings(writer);   // 0.10 bim-finishes-10: the finish coverings follow a wall that moved, changed type or went (nothing when the file has none)
       syncPlacedRooms(writer);
+      syncFamilyHosts(writer);   // DC.123
       return result;
     });
   };
@@ -391,7 +394,7 @@ export function removeOpenings(guids) {
 export function removeElements({ walls = [], openings = [], derived = [] }) {
   return op((w) => {
     const storeys = new Set(), hosts = new Set();
-    if (derived.length) deleteDerived(w, derived);
+    if (derived.length) for (const st of deleteDerived(w, derived)) storeys.add(st);   // 0.12 #1987: a room under a deleted ceiling grows back
     if (openings.length) for (const g of deleteOpenings(w, openings).walls) hosts.add(g);
     if (walls.length) for (const s of deleteWalls(w, walls).storeys) storeys.add(s);
     const all = readWalls(w);
@@ -406,7 +409,9 @@ export function placeFloor(spec) {
   const s = { ...spec };
   return op((w) => {
     if (!s.guid) s.guid = val(w.guid());
-    const r = addFloor(w, { ...s, storey: storeyId(w, s.storey) });
+    const st = storeyId(w, s.storey);
+    const r = addFloor(w, { ...s, storey: st });
+    syncDerived(w, st);   // 0.12 #1987: the room over it is bounded by it
     return { id: r.id, ids: [r.id], made: new Map([[r.guid, r.id]]) };
   });
 }
@@ -414,8 +419,35 @@ export function placeCeiling(spec) {
   const s = { ...spec };
   return op((w) => {
     if (!s.guid) s.guid = val(w.guid());
-    const r = addCeiling(w, { ...s, storey: storeyId(w, s.storey) });
+    const st = storeyId(w, s.storey);
+    const r = addCeiling(w, { ...s, storey: st });
+    syncDerived(w, st);   // 0.12 #1987: the room under it is as tall as the ceiling now, and bounded by it
     return { id: r.id, ids: [r.id], made: new Map([[r.guid, r.id]]) };
+  });
+}
+/**
+ * 0.12 DOME.28: "Fill the rooms": a ceiling in every room of a level that has none over it yet (a ceiling by room, by building or by outline that holds
+ * the room's label point counts as one). One undo step; redo makes the same ceilings (GlobalIds are fixed the first time).
+ * → { id, ids, made, count, skipped } — refusals: model.err.noroom (no room on the level), model.err.ce.allhave (every room has one).
+ */
+export function placeCeilings(spec) {
+  const s = { ...spec }, fixed = [];
+  return op((w) => {
+    const st = storeyId(w, s.storey), L = storeyLoops(w, st), have = readDerived(w).ceilings.filter((c) => c.storey === st);
+    if (!L.rooms.length) throw Object.assign(new Error('model.err.noroom'), { key: 'model.err.noroom' });
+    const made = new Map(), made_ids = [];
+    let skipped = 0, n = 0;
+    for (const room of L.rooms) {
+      const at = labelPoint(room.poly);
+      if (have.some((c) => { const lp = ceilingLoop(c, L); return lp && loopAt([lp], at) !== null; })) { skipped++; continue; }
+      const guid = fixed[n] ||= val(w.guid());
+      n++;
+      const r = addCeiling(w, { storey: st, seed: at, mode: 'room', height: s.height, thickness: s.thickness, typeKey: s.typeKey || '', guid });
+      made.set(r.guid, r.id); made_ids.push(r.id);
+    }
+    if (!n) throw Object.assign(new Error('model.err.ce.allhave'), { key: 'model.err.ce.allhave' });
+    syncDerived(w, st);
+    return { id: made_ids[0], ids: made_ids, made, count: n, skipped };
   });
 }
 /** A roof over the building whose walls are on `storey` (GlobalId), around the point `seed`. */

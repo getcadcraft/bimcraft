@@ -1,6 +1,7 @@
-- Switch the add-on on in Settings, Add-ons, then open the Dome generator tab.
-- Choose the curve and type the diameter, the height and a stem wall height. Look at the plan, the section and the quantities under Result.
-- Set the door and the windows under Openings. Pick feet and inches under Units if you work in them.
-- Type your snow, wind and earthquake figures under Loads, and read the forces, the bending and the buckling figure under Result.
-- Add a spec side add-on (Dome spec: United States or Dome spec: Europe), pick it under Spec, and read what it set and what breaks it.
-- Place the dome in the model (BimCraft) or draw the plan and section (CadCraft), or save the IFC file and the report for your engineer.
+- Switch the add-on on in Settings, Add-ons, then open the Dome generator tab (in SuperCad Studio, the section under Properties).
+- Choose the curve and the plan, and type the diameter, the height and a stem wall height. Look at the plan, the section and the quantities under Result, and turn the 3D preview.
+- Add floors under Floors inside, join more domes under Joined domes, and set the doors and windows under Openings. Pick feet and inches under Units if you work in them.
+- Type your snow, wind and earthquake figures under Loads (and a temperature or shrinkage under Temperature and shrinkage), and read the forces, the bending and the buckling figure under Result. For an oval, long or joined dome press Run the shell analysis.
+- For a stack of equal storeys type the storey height in Floors every and press Fill the floor list.
+- Add a spec side add-on (Dome spec: United States, Europe, United Kingdom, Australia or India), pick it under Spec, and read what it set and what breaks it.
+- Place the dome in the model (BimCraft, ModelCraft), draw the plan and section or the 3D solids (CadCraft), or save the IFC file, the report and the schedules for your engineer; Add to the report binder files the report with a project.

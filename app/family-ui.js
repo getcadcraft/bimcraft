@@ -31,6 +31,8 @@ import { ModelWriter } from './model-write.js';
 import { IfcModel } from './ifc-model.js';
 import { fmtLen, parseLen } from './model-units.js';
 import { el } from './ui-util.js';
+import { CATEGORIES, categoryOf, categoryKeyOf, categoryFor, categoryClasses, hostingOf, groupByCategory, filterByCategory, familyScheduleRows } from './family-categories.js';   // DC.123
+import { nextMode, buildScene, resolveHost, rehostFamilyElements } from './family-host.js';   // DC.123
 import { dot3 as dot } from './geom-vec.js';   // shared helpers (0.11 PERF.74)
 
 const CSS = `
@@ -48,7 +50,7 @@ const CSS = `
 
 export function mountFamilies(modelUi) {
   if (typeof document !== 'undefined' && !document.getElementById('bc-fam-css')) { const st = document.createElement('style'); st.id = 'bc-fam-css'; st.textContent = CSS; document.head.append(st); }
-  const R = { fams: [], elements: [], place: { key: 'fam-table', typeGuid: '', rot: 0, at: null }, dlg: null, scratch: null };
+  const R = { fams: [], elements: [], place: { key: 'fam-table', typeGuid: '', rot: 0, at: null, mode: null, res: null }, dlg: null, scratch: null };
   let A = null;
   const t = (...a) => A.t(...a);
   const W = () => { const ed = A.ed(); if (!ed) return null; const w = new ModelWriter(ed.W, ed.api, ed.mid); familyWriter(w); return w; };
@@ -64,6 +66,7 @@ export function mountFamilies(modelUi) {
   }
   /** The plan symbol of a placed element's family: its recipe when it has a symbol the plan draws, else null. */
   const symbolFamily = (e) => R.symbols?.get(e.family) || null;
+  const hiddenInPlan = (e) => categoryOf(e.category).plan === 'hidden';   // DC.123
   const famOf = (key) => R.fams.find((f) => f.key === key) || null;
   const recipeOf = (key) => { try { return familyFor(W(), key) || starterRecipe(key); } catch (e) { return starterRecipe(key); } };   // (the model is being rebuilt: only a starter can be named)
   /** A size's values as people read them: lengths in their units, Yes / No, numbers. */
@@ -110,7 +113,9 @@ export function mountFamilies(modelUi) {
     const startersLeft = STARTER_KEYS.filter((k) => !mine.some((f) => f.key === k));
     const starters = el('li', {}, el('details', { 'data-pb-starters': '' }, el('summary', {}, t('fam.pb.starters') + ' (' + startersLeft.length + ')'),
       el('ul', {}, ...startersLeft.map((k) => row({ 'data-pb-starter': k }, starterRecipe(k).name, () => openFamily(k))))));
-    const items = [...mine.flatMap(rowOf).filter(Boolean), ...(guess.length ? [el('li', { className: 'bc-pb-tag' }, t('fam.pb.guessed', { n: guess.length }))] : []), ...guess.flatMap(rowOf).filter(Boolean), starters];
+    // DC.123: grouped by category
+    const grouped = groupByCategory(mine, (f) => f.category).flatMap((g) => [el('li', { className: 'bc-pb-tag', 'data-pb-cat': g.category.key }, t(g.category.name)), ...g.items.flatMap(rowOf).filter(Boolean)]);
+    const items = [...grouped, ...(guess.length ? [el('li', { className: 'bc-pb-tag' }, t('fam.pb.guessed', { n: guess.length }))] : []), ...guess.flatMap(rowOf).filter(Boolean), starters];
     return [group('families', t('fam.pb.title'), mine.length + guess.length, items, [
       small({ 'data-pb-famnew': '' }, t('fam.new'), () => openNew(), 'bi-plus-lg'),
       small({ 'data-pb-famopen': '' }, t('fam.openfile'), () => openFile(), 'bi-folder2-open'),
@@ -186,6 +191,7 @@ export function mountFamilies(modelUi) {
           editable && z.guid ? small({ 'data-fam-rename': '' }, t('fam.rename'), () => renameDialog(z)) : null,
           editable && z.guid && !z.count ? small({ 'data-fam-remove': '' }, t('fam.remove'), () => say(run(removeSizes([z.guid]), { label: z.name, verb: t('model.verb.deleted') }))) : null))));
       const body = [];
+      { const cat = categoryOf(categoryKeyOf(fam)), cls = fam?.ifc?.class || cat.ifc.class; body.push(el('p', { className: 'bc-muted', 'data-fam-cat': cat.key }, t('fam.cat') + ': ' + t(cat.name) + '. ' + t('fam.cat.ifc', { class: cls }) + '.')); }   // DC.123
       body.push(el('p', { className: 'bc-muted', 'data-fam-about': '' }, f?.source === 'guess' ? t('fam.guess.' + (f.how || 'numbers')) : t(fam.host === 'wall' ? 'fam.about.hosted' : 'fam.about.free', { base: fam.base ? openingTypeName(DOOR_TYPES.concat(WINDOW_TYPES).find((x) => x.key === fam.base)) : '' })));
       body.push(sizes.length ? el('table', { 'data-fam-sizes': '' }, el('thead', {}, el('tr', {}, el('th', {}, t('fam.size')), el('th', {}, t('fam.values')), el('th', { className: 'bc-fam-n' }, t('fam.placed')), el('th', {}, ''))), el('tbody', {}, ...rows))
         : el('p', { className: 'bc-muted' }, t('fam.nosizes')));
@@ -246,21 +252,21 @@ export function mountFamilies(modelUi) {
   }
   function openNew() {
     const nm = el('input', { type: 'text', className: 'bc-input', 'data-fam-newnm': '', maxLength: 80 });
-    const kind = el('select', { className: 'select-cc', 'data-fam-newkind': '' }, ...['door', 'window', 'furniture', 'fixture', 'generic'].map((k) => el('option', { value: k }, t('fam.kind.' + k))));
+    const kind = el('select', { className: 'select-cc', 'data-fam-newkind': '', title: t('fam.cat') }, ...CATEGORIES.map((c) => el('option', { value: c.key, selected: c.key === 'generic' }, t(c.name))));   // DC.123: the category list (value = category key; door, window, furniture, generic are the older kinds' names too)
     const base = el('select', { className: 'select-cc', 'data-fam-newbase': '' });
     const fillBase = () => { const list = kind.value === 'window' ? WINDOW_TYPES : DOOR_TYPES; base.replaceChildren(...list.map((x) => el('option', { value: x.key }, openingTypeName(x)))); base.closest('label').hidden = !['door', 'window'].includes(kind.value); };
     const baseL = el('label', { className: 'bc-dlg-field' }, el('span', {}, t('fam.base')), base);
     kind.addEventListener('change', fillBase);
     const key = newFamilyKey();
     dialog({ 'data-fam-newdlg': '' }, t('fam.new.title'), [el('p', { className: 'bc-muted' }, t('fam.new.note')), el('label', { className: 'bc-dlg-field' }, el('span', {}, t('fam.name')), nm),
-      el('label', { className: 'bc-dlg-field' }, el('span', {}, t('fam.kind')), kind), baseL],
+      el('label', { className: 'bc-dlg-field' }, el('span', {}, t('fam.cat')), kind), baseL],
       [btn('ok', t('fam.new.ok'), { 'data-fam-newok': '' }, true), btn('cancel', t('model.gp.cancel'))],
       (what) => {
         if (what !== 'ok') return null;
         const name = nm.value.trim();
         if (!name) return t('fam.err.name');
         const hosted = ['door', 'window'].includes(kind.value);
-        const why = run(newFamily({ name, kind: kind.value, host: hosted ? 'wall' : 'none', base: hosted ? base.value : '', key }), { label: name, verb: t('model.verb.made') });
+        const why = run(newFamily({ name, category: kind.value, host: hosted ? 'wall' : 'none', base: hosted ? base.value : '', key }), { label: name, verb: t('model.verb.made') });
         if (!why) setTimeout(() => editFamily(key), 0);
         return why;
       }, false);
@@ -296,6 +302,13 @@ export function mountFamilies(modelUi) {
   }
   const baseName = (key) => String(familyFile(W(), key)?.name || key).replace(/[\\/:*?"<>|]+/g, ' ').trim();
   /** The sizes as a table to save (family-csv.js). */
+  /** DC.123: the placed family elements counted per category, family and size, as a CSV (the category filter applies). */
+  function saveSchedule() {
+    const csv = (v) => '"' + String(v).replace(/"/g, '""').replace(/^([=+\-@])/, "'$1") + '"';
+    const rows = familyScheduleRows(R.elements.filter((e) => !R.catFilter || categoryKeyOf(recipeOf(e.family)) === R.catFilter), recipeOf);
+    const lines = [t('fam.sched.head'), ...rows.map((r) => [t(categoryOf(r.category).name), r.family, r.size, r.count].map(csv).join(','))];
+    A.host.download(t('fam.list.title') + '.csv', new TextEncoder().encode(lines.join('\r\n') + '\r\n'), 'text/csv');
+  }
   function saveCsv(key) {
     const text = sizesCsv(W(), key);
     if (text) A.host.download(baseName(key) + ' ' + t('fam.csv.suffix') + '.csv', new TextEncoder().encode(text), 'text/csv');
@@ -382,14 +395,19 @@ export function mountFamilies(modelUi) {
     read();
     const draw = () => {
       const mine = R.fams.filter((f) => f.source !== 'guess'), guess = R.fams.filter((f) => f.source === 'guess');
+      const shown = filterByCategory(mine, (f) => f.category, R.catFilter ? [R.catFilter] : []);   // DC.123: filter and group by category
+      const catRows = (list) => groupByCategory(list, (f) => f.category).flatMap((g) => [el('tr', { className: 'bc-fam-cat', 'data-famlist-cat-row': g.category.key }, el('th', { colSpan: 4 }, t(g.category.name))), ...g.items.map(rowOf)]);
+      const catSel = el('select', { className: 'select-cc', 'data-famlist-catfilter': '', title: t('fam.cat.filter'), 'aria-label': t('fam.cat.filter') }, el('option', { value: '' }, t('fam.cat.all')), ...CATEGORIES.filter((c) => mine.some((f) => categoryKeyOf(f) === c.key || f.category === c.key)).map((c) => el('option', { value: c.key, selected: c.key === R.catFilter }, t(c.name))));
+      catSel.addEventListener('change', () => { R.catFilter = catSel.value; R.dlg?.redraw(); });
       const rowOf = (f) => el('tr', { 'data-famlist-row': f.key, className: f.source === 'guess' ? 'bc-pb-guess' : null },
         el('td', {}, f.name, f.source === 'guess' ? el('span', { className: 'bc-muted' }, ' ' + t('fam.list.guessed')) : f.source === 'starter' ? el('span', { className: 'bc-muted' }, ' ' + t('fam.list.starter')) : null),
         el('td', { className: 'bc-fam-n' }, String(f.sizes.length)), el('td', { className: 'bc-fam-n' }, String(f.count)),
         el('td', {}, small({ 'data-famlist-open': f.key }, t('fam.open'), () => { R.dlg?.el?.close(); setTimeout(() => openFamily(f.key), 0); })));
       const startersLeft = STARTER_KEYS.filter((k) => !mine.some((f) => f.key === k));
       return [
+        R.fams.length ? el('label', { className: 'bc-dlg-field' }, el('span', {}, t('fam.cat.filter')), catSel) : null,
         R.fams.length ? el('table', { 'data-famlist': '' }, el('thead', {}, el('tr', {}, el('th', {}, t('fam.family')), el('th', { className: 'bc-fam-n' }, t('fam.list.sizes')), el('th', { className: 'bc-fam-n' }, t('fam.placed')), el('th', {}, ''))),
-          el('tbody', {}, ...mine.map(rowOf), ...guess.map(rowOf))) : el('p', { className: 'bc-muted' }, t('fam.list.none')),
+          el('tbody', {}, ...catRows(shown), ...guess.map(rowOf))) : el('p', { className: 'bc-muted' }, t('fam.list.none')),
         guess.length ? el('p', { className: 'bc-muted' }, t('fam.list.guessnote')) : null,
         // 0.7 BIM-FAM-MORE (5): the project's detail level for families (what is saved in the solids and drawn in the plan symbols)
         el('div', { className: 'bc-fam-grid', 'data-famlist-detailbox': '' }, el('label', {}, el('span', {}, t('fam.detail')), (() => {
@@ -405,6 +423,7 @@ export function mountFamilies(modelUi) {
           small({ 'data-famlist-file': '' }, t('fam.openfile'), () => { R.dlg?.el?.close(); openFile(); }, 'bi-folder2-open'),
           small({ 'data-famlist-lib': '' }, t('fam.lib.open'), () => { R.dlg?.el?.close(); setTimeout(openLibrary, 0); }, 'bi-cloud-arrow-down'),   // 0.8 BIM-FAM-MORE: families in the Library
           mine.some((f) => f.key && f.source !== 'starter') ? small({ 'data-famlist-savelib': '' }, t('fam.savelib'), saveLibrary, 'bi-box-arrow-down') : null,
+          R.elements.length ? small({ 'data-famlist-sched': '' }, t('fam.sched.csv'), saveSchedule, 'bi-table') : null,   // DC.123
           small({ 'data-famlist-place': '' }, t('fam.place'), () => startPlace(R.place.key), 'bi-box')),
       ];
     };
@@ -429,6 +448,7 @@ export function mountFamilies(modelUi) {
 
   // ---------------------------------------------------------------------------------------------- placing
   function startPlace(key) {
+    if (key && key !== R.place.key) R.place.mode = null;   // DC.123: a family's own hosting mode starts each time
     if (key) R.place.key = key;
     R.dlg?.el?.close();
     if (!modelUi.on) modelUi.show(true);
@@ -442,18 +462,63 @@ export function mountFamilies(modelUi) {
     const fam = el('select', { className: 'bc-mb-select', 'data-fam-pfam': '', 'aria-label': t('fam.family') });
     const size = el('select', { className: 'bc-mb-select', 'data-fam-psize': '', 'aria-label': t('fam.size') });
     const turn = el('button', { type: 'button', className: 'bc-tool', 'data-fam-pturn': '', title: t('fam.turn.title') }, icon('bi-arrow-clockwise'), el('span', {}, t('fam.turn')));
-    fam.addEventListener('change', () => { R.place.key = fam.value; R.place.typeGuid = ''; fillPlace(); A.drawOverlay(); });
+    fam.addEventListener('change', () => { R.place.key = fam.value; R.place.mode = null; R.place.typeGuid = ''; fillPlace(); A.drawOverlay(); });
     size.addEventListener('change', () => { R.place.typeGuid = size.value; A.drawOverlay(); });
     turn.addEventListener('click', () => { R.place.rot = (R.place.rot + 90) % 360; A.drawOverlay(); });
+    // DC.123: how the family is hosted: one button (and the H key) cycles face, level, vertical face, free; the label says what is under the pointer
+    const mode = el('button', { type: 'button', className: 'bc-tool', 'data-fam-pmode': '', title: t('fam.host.title') }, icon('bi-layers'), el('span', { 'data-fam-pmodename': '' }, ''));
+    mode.addEventListener('click', cycleMode);
+    const hostLabel = el('span', { className: 'bc-muted', 'data-fam-hostlabel': '', role: 'status' }, '');
     row = el('div', { className: 'bc-modelbar-row', 'data-mopts': 'family', hidden: true },
-      el('label', {}, el('span', { className: 'visually-hidden' }, t('fam.family')), fam), el('label', {}, el('span', { className: 'visually-hidden' }, t('fam.size')), size), turn);
+      el('label', {}, el('span', { className: 'visually-hidden' }, t('fam.family')), fam), el('label', {}, el('span', { className: 'visually-hidden' }, t('fam.size')), size), turn, mode, hostLabel);
     anchor.parentNode.insertBefore(row, anchor);
     return row;
+  }
+  // ---------------------------------------------------------------------------------------------- hosting (DC.123)
+  const curMode = () => (R.rehost ? R.rehost.mode : R.place.mode || hostingOf(recipeOf(R.place.key) || {}));
+  function cycleMode() {
+    const m = nextMode(curMode());
+    if (R.rehost) R.rehost.mode = m; else R.place.mode = m;
+    hostAt(R.place.at);
+    showMode();
+    A.drawOverlay();
+  }
+  function showMode() {
+    const row = A.root.querySelector('[data-mopts="family"]');
+    if (!row) return;
+    row.querySelector('[data-fam-pmodename]').textContent = t('fam.host.' + curMode());
+    const r = R.place.res;
+    row.querySelector('[data-fam-hostlabel]').textContent = r && R.place.at ? t('fam.host.now', { what: t('fam.host.what.' + (r.label === 'nohost' ? 'nohost' : r.kind)) }) : '';
+  }
+  /** The scene of the level the plan shows, kept until the model changes. */
+  function sceneOf() {
+    const lv = A.level(), w = W();
+    if (!lv || !w) return null;
+    if (R.scene?.guid !== lv.guid) { try { R.scene = { guid: lv.guid, scene: buildScene(w, w.byGuid(lv.guid)) }; } catch (e) { R.scene = null; } }
+    return R.scene?.scene || null;
+  }
+  /** What is under the pointer for the family (or the element being re-hosted): R.place.res. */
+  function hostAt(p) {
+    R.place.res = null;
+    const sc = p ? sceneOf() : null;
+    if (!sc) return null;
+    const fam = recipeOf(R.place.key), cat = fam ? categoryFor(fam) : null;
+    R.place.res = resolveHost(sc, p, curMode(), { prefer: cat?.prefer, height: cat?.height || 0, rot: R.rehost ? 0 : R.place.rot });
+    return R.place.res;
+  }
+  function pickHost(items) {
+    const e = items[0].e, fam = recipeOf(e.family);
+    const h = hostingOf(fam || {});
+    R.rehost = { guids: items.map((i) => i.guid), mode: e.host?.mode || (h === 'level' ? 'face' : h) };   // a family not hosted yet starts from face (or its category's own mode)
+    R.place.at = null; R.place.res = null;
+    A.setTool('family');
+    A.host.status(t('fam.host.pick.hint'));
   }
   function fillPlace() {
     const row = placeRow();
     if (!row) return;
-    row.hidden = A.S.tool !== 'family';   // made on the tool's first use, after model-ui.js hid the other rows
+    row.hidden = A.S.tool !== 'family';
+    showMode();   // made on the tool's first use, after model-ui.js hid the other rows
     const list = unhostedFamilies(W());
     if (!list.some((f) => f.key === R.place.key)) R.place.key = list[0]?.key || '';
     const fam = row.querySelector('[data-fam-pfam]'), size = row.querySelector('[data-fam-psize]');
@@ -463,13 +528,13 @@ export function mountFamilies(modelUi) {
     size.replaceChildren(...(sizes.length ? [] : [el('option', { value: '' }, t('fam.size.default'))]), ...sizes.map((z) => el('option', { value: z.guid, selected: z.guid === R.place.typeGuid }, z.name)));
   }
   /** The outline the placed size will have on the plan: its solids' plan bounds, turned, at p. */
-  function ghost(p) {
+  function ghost(p, rotDeg = R.place.rot) {
     const fam = recipeOf(R.place.key);
     if (!fam) return [];
     const z = famOf(R.place.key)?.sizes.find((q) => q.guid === R.place.typeGuid);
     const ev = evaluateFamily(fam, z?.values || {}, {});
     if (!ev.ok) return [];
-    const a = R.place.rot * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), out = [];
+    const a = rotDeg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), out = [];
     for (const sol of ev.solids.values()) {
       if (!sol.visible) continue;
       const b = planBounds(sol);
@@ -484,7 +549,7 @@ export function mountFamilies(modelUi) {
     if (!lv) return;
     const fam = recipeOf(R.place.key);
     if (!fam) return;
-    const why = run(placeFamily({ storey: lv.guid, family: R.place.key, typeGuid: R.place.typeGuid || null, x: p[0], y: p[1], rot: R.place.rot }), { label: fam.name, verb: t('model.verb.placed') });
+    const why = run(placeFamily({ storey: lv.guid, family: R.place.key, typeGuid: R.place.typeGuid || null, x: p[0], y: p[1], rot: R.place.rot, hosting: { mode: curMode() } }), { label: fam.name, verb: t('model.verb.placed') });
     if (why) A.host.status(why, true);
   }
 
@@ -593,6 +658,10 @@ export function mountFamilies(modelUi) {
       const r = el('input', { type: 'text', className: 'bc-input bc-num', value: String(Math.round(e.rot * 100) / 100), 'data-mp-famrot': '', size: 6 });
       r.addEventListener('change', () => { const v = Number(r.value.replace(',', '.')); if (Number.isFinite(v)) A.commit(moveFamilyElement(e.guid, { rot: v }), meta); else r.value = String(e.rot); });
       kit.field(t('fam.turn.deg'), r);
+      // DC.123: what it is hosted on, and Pick new host
+      const hk = e.host?.kind;
+      kit.field(t('fam.host'), el('span', { 'data-mp-famhost': hk || '' }, hk ? t('fam.host.attached', { what: t('fam.host.what.' + hk) }) : t('fam.host.notattached')));
+      kit.field('', kit.button(t('fam.host.pick'), 'data-mp-famrehost', () => pickHost(items)));
     }
     if (same) instanceFields(els, kit, meta);   // 0.7 BIM-FAM-MORE (7): the parameters each element sets itself
     if (same) kit.field(t('fam.family'), kit.button(t('fam.open'), 'data-mp-famopen', () => openFamily(fam0)));
@@ -601,16 +670,36 @@ export function mountFamilies(modelUi) {
 
   A = modelUi.extend({
     tools: ['family'],
-    hint: () => 'fam.hint.place',
+    hint: () => 'fam.hint.place.host',
     typed: () => false,
-    classes: /^Ifc(Furniture|FurnishingElement|BuildingElementProxy|SanitaryTerminal|LightFixture|FlowTerminal)$/,
-    move(p) { if (A.S.tool === 'family') R.place.at = p; },
-    click(p) { if (A.S.tool === 'family') placeAt(p); },
-    key(e, low) { if (A.S.tool === 'family' && low === 'r' && !e.ctrlKey && !e.metaKey) { R.place.rot = (R.place.rot + 90) % 360; A.drawOverlay(); return true; } return false; },
-    escape() { return false; },
-    toolChanged(name) { R.place.at = null; if (name === 'family') fillPlace(); },
+    classes: new RegExp('^Ifc(' + ['Furniture', 'FurnishingElement', 'BuildingElementProxy', 'SanitaryTerminal', 'LightFixture', 'FlowTerminal', ...categoryClasses().map((c) => c.slice(3))].filter((v, i, a) => a.indexOf(v) === i).join('|') + ')$'),   // DC.123: and the categories' classes
+    move(p) { if (A.S.tool === 'family') { R.place.at = p; hostAt(p); showMode(); } },
+    click(p) {
+      if (A.S.tool !== 'family') return;
+      if (R.rehost) {   // DC.123: Pick new host: the click names the surface; the element goes onto it
+        const r = R.rehost, fam0 = R.elements.find((x) => x.guid === r.guids[0]), cat = fam0 ? categoryFor(recipeOf(fam0.family) || {}) : null;
+        R.rehost = null;
+        const why = run(rehostFamilyElements(r.guids, { mode: r.mode, at: p, prefer: cat?.prefer, height: r.mode === 'vertical' ? (cat?.height || 1200) : null }), { label: t('fam.host.pick'), verb: t('model.verb.changed') });
+        A.setTool('select');
+        if (why) A.host.status(why, true);
+        return;
+      }
+      placeAt(p);
+    },
+    key(e, low) {
+      if (A.S.tool !== 'family' || e.ctrlKey || e.metaKey) return false;
+      if (low === 'r' && !R.rehost) { R.place.rot = (R.place.rot + 90) % 360; hostAt(R.place.at); A.drawOverlay(); return true; }
+      if (low === 'h') { cycleMode(); return true; }   // DC.123: the one key that cycles how the family is hosted
+      return false;
+    },
+    escape() { if (R.rehost) { R.rehost = null; return false; } return false; },
+    toolChanged(name) { R.place.at = null; R.place.res = null; if (name !== 'family') R.rehost = null; if (name === 'family') fillPlace(); },
     overlay(o) {
-      if (A.S.tool === 'family' && R.place.at) { o.lines.push(...ghost(R.place.at)); o.snap = { p: R.place.at, kind: 'free' }; }
+      if (A.S.tool === 'family' && R.place.at) {
+        const r = R.place.res, at = r ? [r.x, r.y] : R.place.at;
+        if (!R.rehost) o.lines.push(...ghost(at, r && r.kind === 'wall' ? r.rot : R.place.rot));   // DC.123: on a wall face the ghost turns to it
+        o.snap = { p: at, kind: 'free' };
+      }
       const h = A.S.tool === 'select' ? hotspotElement() : null;
       if (h) for (const x of planHotspots(h)) { if (x.q) o.lines.push([x.p[0], x.p[1], x.q[0], x.q[1]]); (o.points ||= []).push(x.q ? [(x.p[0] + x.q[0]) / 2, (x.p[1] + x.q[1]) / 2] : x.p); }   // grips: a point, an edge's middle
     },
@@ -637,14 +726,14 @@ export function mountFamilies(modelUi) {
       if (!h || !moved || cancel || !h.values) { A.buildScene(); return; }
       A.commit(resizeFamilyElements([h.guid], h.values), { label: h.fam.name, verb: t('model.verb.changed') });
     },
-    refresh() { read(); if (A.S.tool === 'family') fillPlace(); R.dlg?.redraw(); g3 = null; sync3d(); },
+    refresh() { read(); R.scene = null; if (A.S.tool === 'family') fillPlace(); R.dlg?.redraw(); g3 = null; sync3d(); },
     // 0.7 BIM-FAM-MORE (2): a family with a 2D symbol is drawn from it in the plan (the cut of its solids is skipped for it)
-    ownKeys(set, k) { for (const e of R.elements) if (symbolFamily(e)) set.add(k + e.id); },
+    ownKeys(set, k) { for (const e of R.elements) if (symbolFamily(e) || hiddenInPlan(e)) set.add(k + e.id); },   // DC.123: a category whose default plan visibility is hidden is not drawn
     scene(scene) {
       const k = A.kb(), cutZ = scene.cutZ ?? 1200;
       for (const e of R.elements) {
         const fam = symbolFamily(e);
-        if (!fam || e.storey !== A.S.level) continue;
+        if (!fam || e.storey !== A.S.level || hiddenInPlan(e)) continue;
         const ev = evaluateFamily(fam, { ...e.values, ...e.instance }, { detail: detailForScale(R.detail, scene.scale), resolve: (k) => recipeOf(k) });
         if (!ev.ok || !ev.symbol?.length) continue;
         scene.symbols.push(...symbolScene(ev.symbol, e, cutZ, k + e.id, (ring, pattern) => { try { return hatchSegments(ring, [], pattern, 1); } catch (x) { return []; } }));

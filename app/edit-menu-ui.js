@@ -10,6 +10,8 @@ import { t } from './i18n.js';
 import { boundsOf } from './ifc-vis.js';
 import { fromViewer } from './ifc-place.js';
 import { el } from './ui-util.js';
+import { deleteGuard } from './plan-group-hook.js';   // 0.12.1 DOME.27
+import { askFirst } from './delete-guard-ui.js';
 
 export function mountEditMenu(ctx) {
   const { ST, libItems, status, guard, clearProps, showMany } = ctx;
@@ -137,6 +139,12 @@ export function mountEditMenu(ctx) {
   /** Delete the picked elements (with their parts and openings) — or Cut: copy them first. One undo step. */
   async function deletePicked(isCut) {
     const list = editable(), refused = picks().length - list.length;
+    // 0.12.1 DOME.27: an add-on's thing that has to be asked about first (the Dome generator's stem wall)
+    if (!isCut) {
+      const guids = list.map((id) => { try { return ST.ifc.api.GetLine(ST.model.modelID, id).GlobalId?.value; } catch (e) { return null; } }).filter(Boolean);
+      const ask = deleteGuard(guids);
+      if (ask && !(await askFirst(ask))) { status(t('model.delguard.kept')); return; }
+    }
     if (isCut && !copyPicked(true, true)) return;
     const label = list.length === 1 ? classOfId(list[0]).replace(/^Ifc/, '') + ' ' + (ST.ifc.api.GetLine(ST.model.modelID, list[0]).Name?.value || '#' + list[0]) : t('edit.many', { n: list.length });
     const r = ST.editor.removeElements(list, { label });

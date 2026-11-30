@@ -143,6 +143,22 @@ export async function activate(api) {
       });
     },
     packs() { return profiles().flatMap((p) => (p.parts || [p]).map((x) => packRef(x, packVersion))).filter(Boolean); },
+    /** 0.12 DOME.31 (Design checks): the places of the ticked packs, the building kinds those packs cover and, only when a pack carries one with its dated source,
+     *  what a structural review costs there. Core BimCraft asks this; it knows no regulations itself. */
+    coverage() {
+      const list = profiles(), places = [], covers = new Set();
+      for (const p of list) {
+        for (const x of p.parts || [p]) {
+          const j = x.jurisdiction || {}, label = [j.name, j.region, j.country].map((v) => String(v || '').trim()).filter((v, i, a) => v && a.indexOf(v) === i).join(', ');
+          if (label && !places.includes(label)) places.push(label);
+        }
+        for (const k of p.covers || []) covers.add(k);
+      }
+      const rv = list.map((p) => p.engineerReview).find(Boolean) || null;
+      return { places, covers: [...covers], review: rv ? { text: rv.text, low: rv.low, high: rv.high, currency: rv.currency, source: rv.source } : null };
+    },
+    /** Opens Settings at the place picker (Settings › Global › Building regulations); false when the settings are not on this page. */
+    openPlaces() { try { return !!window.ccShellSettingsAt?.('[data-addon-settings="regs:regs-regions"]'); } catch (e) { return false; } },
   };
   api.rules.provide(provider);
   onRegsChange(() => api.rules.changed());

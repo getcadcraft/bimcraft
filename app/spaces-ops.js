@@ -60,7 +60,7 @@ export function removeAreas(guids) {
 }
 
 export function placeTags(specs) {
-  const list = specs.map((s) => ({ target: s.target, offset: s.offset || [0, 0], paper: s.paper, guid: null }));
+  const list = specs.map((s) => ({ target: s.target, offset: s.offset || [0, 0], paper: s.paper, guid: null, ...(s.anchor ? { anchor: s.anchor, area: s.area } : {}) }));   // #1993: anchor + area for a room from another program
   return op((w) => {
     const T = targetsOf(w), made = new Map(), ids = [];
     for (const s of list) { if (!T.has(s.target)) continue; if (!s.guid) s.guid = val(w.guid()); const r = addTag(w, s, T); made.set(r.guid, r.id); ids.push(r.id); }

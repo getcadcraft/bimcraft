@@ -20,6 +20,9 @@
  * MountingHeight (centre for a wall device, the ceiling for a ceiling one), Wall (GlobalId) + Side (1 | −1, the face) + Offset
  * (along the wall from its start), X, Y, Angle (degrees; where it is when not on a wall), Controls (a switch: the GlobalIds of
  * the lights it switches, comma separated). Loads and heights are planning defaults, labelled as such in the help.
+ * 0.12 FX.481 (/suggest #1990): a wall device can sit on a wall of a LINKED model. spec.hostWall = { guid, a, b, t, link } (link-source.js
+ * linkWallsAt, the level's plan axes) stands in for a wall of the open model; the set then also holds HostLink (the link's id, 'link-n') and Wall is
+ * the linked wall's GlobalId. syncLinkedDevices(wallsOf) puts such devices back on their wall after the link was reloaded or moved.
  */
 import { ModelWriter, round } from './model-write.js';
 import { readLevels } from './model-levels.js';
@@ -150,6 +153,7 @@ export function readDevices(w) {
       out.push({ id, guid: val(l.GlobalId), storey: so.get(id) ?? null, level: ps.Level || '', kind: ps.Kind, tag: val(l.Tag) || '', circuit: String(ps.Circuit ?? ''), load: num(ps.Load), height: num(ps.MountingHeight) * mm,
         wall: ps.Wall || '', side: num(ps.Side, 1) < 0 ? -1 : 1, offset: num(ps.Offset) * mm, at: [num(ps.X) * mm, num(ps.Y) * mm], angle: num(ps.Angle) * Math.PI / 180,
         controls: String(ps.Controls || '').split(',').map((x) => x.trim()).filter(Boolean),
+        link: String(ps.HostLink || '').trim(),   // FX.481: the linked model whose wall it sits on ('' = a wall of this model, or none)
         room: readLocation(w, id)?.room || '' });   // BK.22: the room it stands in, as the file holds it (room-lookup.js keeps it up to date)
     }
   }
@@ -203,7 +207,9 @@ function placeIn(w, spec) {
   if (!s.guid) s.guid = val(w.guid());
   const storey = w.byGuid(s.level);
   if (!storey) fail('model.err.nolevel');
-  const walls = readWalls(w, storey);
+  let walls = readWalls(w, storey);
+  const hw = D.mount === 'wall' && okHostWall(s.hostWall) ? s.hostWall : null;   // FX.481: a wall of a linked model
+  if (hw) { s.wall = hw.guid; walls = [...walls.filter((x) => x.guid !== hw.guid), hw]; }
   if (D.mount === 'wall' && !(s.wall && walls.some((x) => x.guid === s.wall))) fail('res.err.elwall');
   const height = Number.isFinite(s.height) && s.height > 0 ? s.height : defaultHeight(s.kind, s.units, ceilingOf(w, storey));
   if (s.tag && readDevices(w).some((x) => x.tag === String(s.tag).slice(0, 20))) fail('res.err.eltag');   // 0.9 GH.10: a typed tag is never given twice
@@ -216,7 +222,7 @@ function placeIn(w, spec) {
   w.contain(id, storey);
   const load = Number.isFinite(s.load) ? s.load : (SYMBOLS.find((x) => x.key === s.kind)?.load || 0);
   w.upsertPset(id, ELEC_PSET, [['Level', 'IFCIDENTIFIER', s.level], ['Kind', 'IFCLABEL', s.kind], ['Circuit', 'IFCLABEL', String(s.circuit ?? '')], ['Load', 'IFCPOWERMEASURE', round(load, 3)],
-    ['MountingHeight', 'IFCLENGTHMEASURE', round(w.u(height))], ['Wall', 'IFCIDENTIFIER', s.wall || ''], ['Side', 'IFCINTEGER', s.side < 0 ? -1 : 1], ['Offset', 'IFCLENGTHMEASURE', round(w.u(s.offset || 0))], ['Controls', 'IFCTEXT', '']]);
+    ['MountingHeight', 'IFCLENGTHMEASURE', round(w.u(height))], ['Wall', 'IFCIDENTIFIER', s.wall || ''], ['Side', 'IFCINTEGER', s.side < 0 ? -1 : 1], ['Offset', 'IFCLENGTHMEASURE', round(w.u(s.offset || 0))], ['Controls', 'IFCTEXT', ''], ...(hw ? [['HostLink', 'IFCIDENTIFIER', String(hw.link || 'link')]] : [])]);
   writeDevice(w, { id, kind: s.kind, at: s.at || [0, 0], angle: s.angle || 0, wall: s.wall || '', side: s.side < 0 ? -1 : 1, offset: s.offset || 0, height }, walls);
   return { id, guid: s.guid };
 }
@@ -254,20 +260,26 @@ export function changeDevice(guid, ch) {
       rows.push(['Controls', 'IFCTEXT', [...new Set(ch.controls)].filter((g) => lights.has(g)).join(',')]);
     }
     // 0.9 GH.10: a new position (and facing) in the level's plan: a device on a wall lands on the nearest wall face like a click does, the others where they are put
-    let moved = false;
+    let moved = false, linkedHost = null;
     if (Array.isArray(ch.at) && ch.at.length === 2 && ch.at.every(Number.isFinite)) {
       const walls = readWalls(w, d.storey);
       if (DEVICES[d.kind].mount === 'wall') {
-        const sp = wallSpot(walls.map((x) => ({ guid: x.guid, a: x.a, b: x.b, t: x.t })), ch.at, 600);
+        // FX.481: walls of linked models (ch.hostWalls, link-source.js linkWallsAt) are candidates too; a wall of this model wins a tie
+        const own = walls.map((x) => ({ guid: x.guid, a: x.a, b: x.b, t: x.t })), far = (ch.hostWalls || []).filter(okHostWall);
+        const s1 = wallSpot(own, ch.at, 600), s2 = far.length ? wallSpot(far, ch.at, 600) : null;
+        const sp = s1 && (!s2 || s1.dist <= s2.dist) ? s1 : s2;
         if (!sp) fail('res.err.elwall');
+        const hw = sp === s2 ? far.find((x) => x.guid === sp.wall) : null;
+        if (hw) linkedHost = hw;
         Object.assign(nx, { at: sp.at, angle: sp.angle, wall: sp.wall, side: sp.side, offset: sp.offset });
         rows.push(['Wall', 'IFCIDENTIFIER', sp.wall], ['Side', 'IFCINTEGER', sp.side], ['Offset', 'IFCLENGTHMEASURE', round(w.u(sp.offset))]);
+        if (hw || d.link) rows.push(['HostLink', 'IFCIDENTIFIER', hw ? String(hw.link || 'link') : ' ']);
       } else { nx.at = ch.at.slice(); if (!Number.isFinite(ch.angle)) nx.angle = d.angle; }
       moved = true;
     }
     if (Number.isFinite(ch.angle) && !(ch.at && DEVICES[d.kind].mount === 'wall') && !nx.wall) { nx.angle = ch.angle; moved = true; }
     if (rows.length) w.upsertPset(d.id, ELEC_PSET, rows);
-    if (nx.height !== d.height || moved) writeDevice(w, nx, readWalls(w, d.storey));
+    if (nx.height !== d.height || moved) writeDevice(w, nx, linkedHost ? [linkedHost] : readWalls(w, d.storey));
     return { id: d.id, ids: [d.id] };
   });
 }
@@ -315,6 +327,37 @@ export function syncElectrical(w, storey) {
     n++;
   }
   return n;
+}
+
+/** FX.481: a wall of a linked model a device may sit on: { guid, a, b, t, link } in the level's plan axes. */
+const okHostWall = (h) => !!h && typeof h.guid === 'string' && h.guid !== '' && [h.a, h.b].every((p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)) && h.t > 0;
+/**
+ * FX.481: devices on walls of linked models, put back on their wall where it stands now (the link was reloaded, or placed somewhere else).
+ * wallsOf(storey, linkId) → the link's walls at that level (link-source.js linkWallsAt). A wall that is gone leaves its devices where they were.
+ * → an op; its result carries `moved` (how many devices moved). Nothing is written when nothing moved.
+ */
+function offLinked(w, wallsOf) {
+  const out = [], per = new Map();
+  for (const d of readDevices(w)) {
+    if (!d.link || !d.wall || !d.storey) continue;
+    const k = d.storey + '|' + d.link;
+    if (!per.has(k)) per.set(k, (wallsOf(d.storey, d.link) || []).filter(okHostWall));
+    const wall = per.get(k).find((x) => x.guid === d.wall);
+    if (!wall) continue;
+    const L = Math.hypot(wall.b[0] - wall.a[0], wall.b[1] - wall.a[1]);
+    const at = spotOn(wall, Math.min(Math.max(0, d.offset), L), d.side);
+    if (Math.hypot(at[0] - d.at[0], at[1] - d.at[1]) >= 0.5) out.push({ d, wall });
+  }
+  return out;
+}
+/** How many devices on linked walls no longer stand on their wall (a read: nothing is written). */
+export const linkedDevicesOff = (w, wallsOf) => offLinked(w, wallsOf).length;
+export function syncLinkedDevices(wallsOf) {
+  return op((w) => {
+    const idl = [];
+    for (const { d, wall } of offLinked(w, wallsOf)) { writeDevice(w, d, [wall]); idl.push(d.id); }
+    return { id: idl[0] ?? null, ids: idl, moved: idl.length };
+  });
 }
 
 // ------------------------------------------------------------------------------------------------------------ schedules

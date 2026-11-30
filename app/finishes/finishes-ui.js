@@ -17,7 +17,7 @@
  */
 import { el } from '../ui-util.js';
 import { ModelWriter } from '../model-write.js';
-import { lenMark, fmtArea, parseLen } from '../model-units.js';
+import { lenMark, fmtArea, fmtLen, unitMark, parseLen } from '../model-units.js';
 import * as F from './wall-finishes.js';
 import * as M from './lib/model.js';
 import { WORDS } from './words.js';
@@ -243,7 +243,8 @@ export function mountWallFinishes(modelUi) {
     if (!D) return;
     for (const b of tabs.children) b.setAttribute('aria-selected', String(b.dataset.wfTab === R.tab));
     const parts = R.tab === 'types' ? typesTab(D) : R.tab === 'substrates' ? substratesTab(D) : R.tab === 'schedule' ? scheduleTab(D) : faceTab(D);
-    body.replaceChildren(...parts, R.err ? el('p', { className: 'bc-wf-err', role: 'alert', 'data-wf-err': '' }, R.err) : null, R.note ? el('p', { className: 'bc-wf-note', role: 'status', 'data-wf-note': '' }, R.note) : null);
+    // (replaceChildren turns a null into the text "null": leave the empty ones out; 0.12 bim-12)
+    body.replaceChildren(...parts, ...[R.err ? el('p', { className: 'bc-wf-err', role: 'alert', 'data-wf-err': '' }, R.err) : null, R.note ? el('p', { className: 'bc-wf-note', role: 'status', 'data-wf-note': '' }, R.note) : null].filter(Boolean));
   }
   function show(on) {
     if (on && !A.ed()) return;
@@ -266,6 +267,18 @@ export function mountWallFinishes(modelUi) {
 
   A = modelUi.extend({
     refresh() { try { render(); } catch (e) { console.error(e); } },
+    settled() { if (R.open) setTimeout(() => { try { render(); } catch (e) { console.error(e); } }, 0); },   // 0.12 bim-12: after a change the model reloads and the pick comes back; the panel read it empty in between and kept saying "Pick a wall"
+    /** 0.12 bim-12 (BK.130): the wall-face schedules in the Schedules panel's list, only when the file has wall finishes (the panel's own
+     *  scheduleData asks every extension; the keys are the ones schedule-data.js WALLFACE_KEYS names for the sheet layouts' picker). */
+    schedules() {
+      try {
+        const w = W(); if (!w) return {};
+        const doc = F.readWallFinishes(w);
+        if (!((doc.types || []).length || (doc.faces || []).length)) return {};
+        const r = F.finishSchedules(doc, w, { fmtLen: (mm) => fmtLen(mm, units()), fmtArea: (mm2) => fmtArea(mm2, units()), fmtVol: (v) => (v / 1e9).toFixed(4) + ' m³', t, unit: unitMark(units()) });
+        return { wfaces: r.wallfinishes, wfacetotals: r.wallfinishtotals, wfacerooms: r.wallfinishrooms };
+      } catch (e) { return {}; }
+    },
     openWallFinishes() { show(true); return true; },
     wallFinishesOpen() { return R.open; },
   });

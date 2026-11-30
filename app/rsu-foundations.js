@@ -56,6 +56,10 @@ export function mountRsuFoundations(ctx) {
     size(t('res.fd.footw'), 'footW', 'data-mp-fdfootw', k !== 'slab');
     size(t('res.fd.footd'), 'footD', 'data-mp-fdfootd', k !== 'slab');
     size(t('res.fd.bottom'), 'bottom', 'data-mp-fdbottom', k === 'stemslab' || k === 'crawl');
+    // 0.12 FX.479 (suggestion #1983): the footing's TOP as a number to set (columns and pads meet it): it moves the footing's underside
+    if (k === 'stemslab' || k === 'crawl') kit.field(t('struct.ft.striptop'), kit.lenInput(p.bottom - p.footD, 'data-mp-fdtop', (mm) => run({ bottom: mm + p.footD }), { allowZero: true }));
+    // and whether the strip stops where a pad footing or pile cap takes over
+    if (k !== 'slab') kit.field(t('struct.ft.stop'), kit.select([['yes', t('struct.ft.stop.yes')], ['no', t('struct.ft.stop.no')]], f.stop === false ? 'no' : 'yes', 'data-mp-fdstop', (v) => run({ stopAtPads: v === 'yes' })));
     size(t('res.fd.stemt'), 'stemT', 'data-mp-fdstemt', k !== 'slab');
     size(t('res.fd.stemdrop'), 'stemDrop', 'data-mp-fdstemdrop', k === 'crawl' || k === 'basement');
     size(t('res.fd.basementh'), 'basementH', 'data-mp-fdbasementh', k === 'basement');
