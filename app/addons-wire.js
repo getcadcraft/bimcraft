@@ -59,6 +59,10 @@ export function mountAddonsWire(ctx) {
     versionOf: (id) => { try { return window.ccAddonsFile?.stamp({}, [id])?.addons?.[id] || ''; } catch (e) { return ''; } },   // 0.8 AL.6: the account's version of the add-on, else its manifest's
     planPick,
     write: addonWrite,   // 0.7 API 1.1 (mep-07): model.write, one undo step through the Draw module
+    draw: addonDraw ? {
+      ed: () => (ST.mode === 'ifc' ? ST.editor : null),
+      apply: (label, run, prefix = '') => addonWrite(run, { label: prefix + label }),
+    } : null,
     status: (text) => status(text),
     openIfc: (bytes, name) => open(new File([bytes], name), null),
     find: (sel) => root.querySelector(sel),

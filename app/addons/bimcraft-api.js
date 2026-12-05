@@ -14,7 +14,8 @@
  *           model: { current, properties, selection, select, onChange, write },
  *           edit: { setAttribute, setProperty },   (each one undo step through BimCraft's IfcEditor, then the panels refresh)
  *           mep: { runs, ports },                   (1.1, read-only)
- *           commands: { add, run, has }, props: { section }, ui.panelTab, status }
+ *           commands: { add, run, has }, props: { section }, ui.panelTab,
+ *           draw: { tools, run, made, remove }, status }
  *
  * 1.1 (0.7): model.write(label, fn) → Promise<{ created, guids, value }> writes geometry and relations into the open model as ONE
  * undo step. fn(w) gets BimCraft's ModelWriter (model-write.js: make, placeAt, profile, extrudeAt, rep, setShape, upsertPset,
@@ -54,6 +55,8 @@
  * The app reads what add-ons registered through the object startAddons returns (also window.ccAddons):
  *   runCommand(key) · propsSections(selection ids, model) → [{ key, label, fields: [{ label, value, edit? }] }] · panelTabs() ·
  *   importerFor(name) / openFromAddon(file) · exporters() / exportInput(name) · changed(why).
+ * draw (1.1): the same Draw tools used by the assistant. Add-ons with the "draw" permission can inspect and run them, track
+ * the GlobalIds they made and remove only those elements in one undo step.
  * DOM-free except ui.panelTab: bin/test-addons-model-apps.mjs runs it in Node.
  */
 
@@ -81,6 +84,8 @@ import { setPlanGroups } from '../plan-group-hook.js';
 import { defaults as currentDefaults, setDefaults, defaultsChanged } from '../defaults-hook.js';
 import { provideMethod } from '../wizard-hook.js';   // 1.6 (0.12 DOME.13): api.wizard.provide
 import { moreApi, makeToolHub } from './bimcraft-api-more.js';   // 1.6 (0.12, #1997): equipment, fixtures, devices, line sets; add-on assistant tools behind a kept grant
+import { modelTools } from '../agents.js';
+import { removeDrawn } from '../model-floors.js';
 
 export const BIMCRAFT_API_VERSION = '1.6';
 const SAFE_ID = /^[a-z0-9][a-z0-9-]{0,40}$/;
@@ -419,8 +424,60 @@ export function makeBimcraftApi(base, addon, ctx) {
    * drags in the plan as one thing (plan-group-hook.js has the provider's shape). Switching the add-on off removes it.
    */
   const planGroupsApi = { provide(provider) { const off = setPlanGroups(provider); track(off); return off; } };
-  const api = { ...(planPickApi ? { planPick: planPickApi } : {}), planGroups: planGroupsApi, ...shared, ui, model, edit, mep, fixtures: more.fixtures, elec: more.elec, tools: more.tools, drafting, commands, props, rules: rulesApi, designChecks: designApi, defaults: defaultsApi, wizard: wizardApi, status: (text) => ctx.status(String(text)) };
+  const draw = drawApi(ctx, addon);
+  const api = { ...(planPickApi ? { planPick: planPickApi } : {}), planGroups: planGroupsApi, ...shared, ui, model, edit, mep, fixtures: more.fixtures, elec: more.elec, tools: more.tools, drafting, commands, props, draw, rules: rulesApi, designChecks: designApi, defaults: defaultsApi, wizard: wizardApi, status: (text) => ctx.status(String(text)) };
   return api;
+}
+
+/** api.draw (1.1): Draw tools for an add-on with the "draw" permission. */
+function drawApi(ctx, addon) {
+  const allowed = (addon.manifest?.permissions || []).includes('draw');
+  const need = () => {
+    if (!allowed) throw new Error('draw: add "draw" to the permissions in addon.json');
+    if (!ctx.draw) throw new Error('draw: BimCraft has no Draw tools here');
+    return ctx.draw;
+  };
+  const prefix = String(addon.manifest?.name || addon.id) + ': ';
+  const made = new Set();
+  let defs = null;
+  const tools = () => {
+    const env = need();
+    if (!defs) {
+      const apply = async (label, op) => {
+        const result = await env.apply(label, op, prefix);
+        for (const guid of result?.made?.keys?.() || []) made.add(guid);
+        return result;
+      };
+      defs = new Map(modelTools({ ed: env.ed, apply }).map((definition) => [definition.name, definition]));
+    }
+    return defs;
+  };
+  return {
+    tools: () => [...tools().values()].map((definition) => clone({
+      name: definition.name,
+      group: definition.group,
+      title: definition.title,
+      description: definition.description,
+      inputSchema: definition.inputSchema || { type: 'object', properties: {} },
+    })),
+    async run(name, args = {}) {
+      const definition = tools().get(String(name));
+      if (!definition) throw new Error('draw.run: no tool "' + name + '"');
+      return clone(await definition.run(clone(args) || {}));
+    },
+    made: () => [...made],
+    async remove(guids) {
+      const env = need();
+      const list = [...new Set([...guids].map(String))];
+      const foreign = list.filter((guid) => !made.has(guid));
+      if (foreign.length) throw new Error('draw.remove: only what this add-on made (' + foreign.slice(0, 3).join(', ') + ')');
+      if (!list.length) return { removed: 0 };
+      if (!env.ed()) throw new Error('no IFC model is open');
+      await env.apply('remove ' + list.length + (list.length > 1 ? ' elements' : ' element'), removeDrawn(list), prefix);
+      for (const guid of list) made.delete(guid);
+      return { removed: list.length };
+    },
+  };
 }
 
 function panelTabMaker(ctx, id, base, track, listSel, tabClass, paneIdPrefix) {
