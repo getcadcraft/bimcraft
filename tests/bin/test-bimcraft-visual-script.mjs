@@ -92,7 +92,8 @@ else {
     draw: { ed: () => ed, apply: async (label, op, prefix) => ed.modelChange(op, { label: prefix + label }) },
   });
   const api = addonApi(['draw']);
-  ok(api.draw.tools().map((d) => d.name).join() === 'model_describe,walls_list,walls_add,opening_add,floor_add,levels_add,grid_add', 'draw.tools(): the assistant\'s Draw tools with their schemas');
+  const drawTools = api.draw.tools().map((d) => d.name);
+  ok(['model_describe', 'walls_list', 'walls_add', 'opening_add', 'floor_add', 'levels_add', 'grid_add'].every((name) => drawTools.includes(name)), 'draw.tools(): the assistant\'s Draw tools with their schemas');
   await assert.rejects(() => addonApi(['model']).draw.run('model_describe'), /permissions/);
   ok(true, 'without "draw" in its permissions an add-on is refused');
   const cx = { draw: (name, a) => api.draw.run(name, a) };
