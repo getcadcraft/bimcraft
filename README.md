@@ -12,9 +12,17 @@ One model. Every plan, section and schedule.
 
 BimCraft is the BIM authoring app in the [CadCraft](https://getcadcraft.com) family: Parametric walls, doors and windows on levels and grids, with views, schedules, sheets and clash checks from one model.
 
-## Use it
+## Try it in a minute
 
-Use it now at https://getcadcraft.com/use/bimcraft, or install CadCraft Studio, which carries all eight apps. Your files stay on your computer either way.
+Nothing to install: it runs in the browser, and your files stay on your computer.
+
+1. Open [getcadcraft.com/use/bimcraft](https://getcadcraft.com/use/bimcraft).
+2. Click **New building**, then **Create**: every field is already filled in.
+3. Click **Wall**, click where the first wall starts and then each corner, and click the first point again to close the room.
+
+## Get it
+
+CadCraft Studio carries all eight apps on the desktop. The browser edition is the same app as plain files for your own server.
 
 | Platform | Status |
 |---|---|
@@ -23,6 +31,10 @@ Use it now at https://getcadcraft.com/use/bimcraft, or install CadCraft Studio, 
 | [macOS](macos/) | In [CadCraft Studio 0.12.1](https://github.com/getcadcraft/studio/releases/tag/studio-v0.12.1) (universal disk image, signed and notarized by Apple) |
 | [Android](android/) | The Studio APK, on the [download page](https://getcadcraft.com/download#studio) |
 | [iPad](ios/) | From the App Store when it is released; not in the store yet |
+
+## The rest of the family
+
+BimCraft is one of eight apps that share one desktop program, [CadCraft Studio](https://github.com/getcadcraft/studio): [CadCraft](https://github.com/getcadcraft/cadcraft), [ModelCraft](https://github.com/getcadcraft/modelcraft), [MarkupCraft](https://github.com/getcadcraft/markupcraft), [TakeoffCraft](https://github.com/getcadcraft/takeoffcraft), [CivilCraft](https://github.com/getcadcraft/civilcraft), [DetailCraft](https://github.com/getcadcraft/detailcraft) and [PartCraft](https://github.com/getcadcraft/partcraft).
 
 ## Work on it
 
