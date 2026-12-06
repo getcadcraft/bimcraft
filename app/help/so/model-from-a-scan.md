@@ -2,7 +2,7 @@
 title: Moodeel ka samee scan
 summary: Tilmaam kooban oo laga bilaabo scan-ka laser ilaa darbiyada: fur daruurta barta ag dhow dhismo cusub, heer ku isku-habee, darbiyadana qorshaha ku raac.
 keywords: scan, scan laser, daruurta barta, dhismaha jira, sahan dhul, raac, scan ilaa BIM, moodeel scan-ka, goyn, isku-habee, toosan, LAS, LAZ, E57, PLY
-from: ce3b9b37
+from: 9a2fee62
 ---
 
 ## Waxa aad samayn doontid

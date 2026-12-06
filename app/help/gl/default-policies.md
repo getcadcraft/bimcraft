@@ -2,7 +2,7 @@
 title: "Políticas predeterminadas: fixe con que empeza un edificio"
 summary: Indique unha vez con que tipo de muro, niveis, primeira folla, etiquetas LOD, unidades e ferramenta empeza un edificio novo, para proxectos métricos e en pulgadas, e comparta as políticas na oficina como un ficheiro pequeno.
 keywords: predeterminado, predeterminados, políticas predeterminadas, política, estándar da oficina, predeterminados da oficina, plantilla, edificio novo, primeiro tipo de muro, muro métrico, alvenaría, LOD, nivel de desenvolvemento, primeira folla, papel, escala, niveis, altura de piso, nomes de niveis, ferramenta de muro, unidades, compartir, exportar, importar, json
-from: 42379aa5
+from: eeeb6b51
 ---
 
 ## Que vai facer

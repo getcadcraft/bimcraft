@@ -1,5 +1,7 @@
 {
   "@locale": "gn",
+  "@name": "Avañeʼẽ",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Elegoo GOO",
   "opt.byteOrder": "Orden de bytes",
   "opt.byteOrder.big": "Big-endian (el habitual)",

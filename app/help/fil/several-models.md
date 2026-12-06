@@ -2,7 +2,7 @@
 title: Tingnan ang ilang IFC model nang sabay
 summary: Magdagdag ng higit pang IFC file sa eksena, gaya ng architecture, structure at services, tingnan ang mga ito sa parehong coordinates, ilipat ang isa, itago ang isa, at piliin kung alin ang ie-edit mo.
 keywords: federate, federation, federated model, maraming model, maraming file, pagsamahin, overlay, coordination, disiplina, structure, mep, services, offset, ilipat ang model, active model, magdagdag ng model
-from: df0efbbf
+from: 39de34c6
 ---
 
 ## Ano ang gagawin mo

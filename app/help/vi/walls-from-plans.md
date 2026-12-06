@@ -2,7 +2,7 @@
 title: Tường từ bộ bản vẽ (PDF hoặc bản quét)
 summary: Biến các trang của một PDF, hoặc một bản vẽ quét, thành tường, cửa đi và cửa sổ, mỗi trang một tầng, với trang được giữ bên dưới mỗi mặt bằng.
 keywords: pdf, bản vẽ, bộ bản vẽ, quét, bản vẽ quét, tiff, vẽ lại, tường từ pdf, tường từ bản quét, tầng, trang, tỷ lệ, cửa đi, cửa sổ, hướng mở, ngưỡng, nền
-from: b70d9db7
+from: 1939c396
 ---
 
 ## Mục tiêu

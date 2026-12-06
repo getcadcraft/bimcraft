@@ -28,7 +28,9 @@ import { stairLimitsFrom, strictest, setReleaseCheck } from './lib/regs.js';
 import { validatePackVersion } from '../../packver.js';   // BK.153/154: the shared pack version + changelog rule
 import * as BK from '../../study/breakit.js';   // 0.8 EG.31: escape routes through the pack's egress rule (lib/study, copied by tools/study/sync.mjs bimcraft)
 import { routeFindings } from './lib/route.js';
-import { stairRows, guardRows, roomRows, doorRows, elecRows, foundRows, framingRows, joistRows, rafterRows, ceilingJoistRows, energyRows, regsSchedule, limitText } from './lib/check.js';
+import { travelRows } from './lib/travel.js';   // 0.13 FX.722: escape travel distance
+import { readRamps } from '../../model-ramps.js';   // 0.13 FX.722: ramp gradients
+import { stairRows, guardRows, roomRows, doorRows, accessRows, elecRows, foundRows, framingRows, joistRows, rafterRows, ceilingJoistRows, energyRows, regsSchedule, limitText } from './lib/check.js';
 import { setupRegs, mountRegsUi, packLabel, pct } from './lib/ui.js';
 import { parseMarkdown } from '../../doc-template.js';
 import { docPdf } from '../../doc-pdf.js';
@@ -52,14 +54,14 @@ export async function activate(api) {
   setReleaseCheck(validatePackVersion);   // a pack's release record is checked by the one shared validator
   setLimitsApplier(useStairLimits);   // the engine (lib/active.js) has no app imports; BimCraft applies the limits through its stair tool
   const t = api.t;
-  setAppliesFilter(['stair', 'railing', 'room', 'door', 'window', 'building', 'storey', 'foundation', 'wall', 'header', 'floor', 'roof'], { sections: true });   // the packs for drawing practice, zoning, roads and connections belong to the other apps
+  setAppliesFilter(['stair', 'railing', 'room', 'door', 'window', 'ramp', 'building', 'storey', 'foundation', 'wall', 'header', 'floor', 'roof'], { sections: true });   // the packs for drawing practice, zoning, roads and connections belong to the other apps
   await setupRegs(api);
   api.onDeactivate(() => useStairLimits(null));
 
   // The model's electrical devices, read once per model change (the checks run often; the model changes less)
   let devCache = null;
-  let foundCache = null, frameCache = null, typeCache = null, railCache = null;
-  api.model.onChange(() => { railCache = null; devCache = null; foundCache = null; frameCache = null; typeCache = null; });
+  let rampCache = null, foundCache = null, frameCache = null, typeCache = null, railCache = null;
+  api.model.onChange(() => { rampCache = null; railCache = null; devCache = null; foundCache = null; frameCache = null; typeCache = null; });
   const devices = () => {
     if (devCache) return devCache;
     try { devCache = api.model.current() ? api.model.read((w) => readDevices(w)) || [] : []; } catch (e) { devCache = []; }
@@ -69,6 +71,11 @@ export async function activate(api) {
     if (railCache) return railCache;
     try { railCache = api.model.current() ? api.model.read((w) => readRailings(w)) || [] : []; } catch (e) { railCache = []; }
     return railCache;
+  };
+  const ramps = () => {
+    if (rampCache) return rampCache;
+    try { rampCache = api.model.current() ? api.model.read((w) => readRamps(w)) || [] : []; } catch (e) { rampCache = []; }
+    return rampCache;
   };
   const foundations = () => {
     if (foundCache) return foundCache;
@@ -97,7 +104,8 @@ export async function activate(api) {
   let lastCtx = null;   // the last model the app had checked (the code summary sheet reads it)
   const allRows = (prof, { snap, loops, stairs, levelName, stairWord }) => [
     ...stairRows(stairs, prof, { whereOf: (st) => stairWord + ' ' + levelName(st.storey) }), ...roomRows(snap, loops, prof),
-    ...doorRows(snap, loops, prof, { where: t('regs.where.egress') }), ...guardRows(railings(), prof, { levelName, word: t('regs.where.guard') }), ...elecRows(snap, loops, devices(), prof),
+    ...doorRows(snap, loops, prof, { where: t('regs.where.egress') }), ...guardRows(railings(), prof, { levelName, word: t('regs.where.guard') }),
+    ...accessRows(snap, ramps(), prof, { doorWord: t('regs.where.door'), rampWord: t('regs.where.ramp'), levelName }), ...travelRows(snap, loops, stairs, prof, { levelName }), ...elecRows(snap, loops, devices(), prof),
     ...foundRows(foundations(), prof, { levelName }), ...framingRows(framings().filter((f) => f.kind === 'wall'), snap, loops, prof, { levelName }),
     ...joistRows(framings().filter((f) => f.kind === 'floor'), prof, { levelName, tji: tjiForRules() }),
     ...rafterRows(framings().filter((f) => f.kind === 'roof'), prof, { levelName }), ...ceilingJoistRows(framings().filter((f) => f.kind === 'roof'), prof, { levelName }),
@@ -139,7 +147,7 @@ export async function activate(api) {
         try { ways = BK.findingProblems(routeFindings(snap, loops, prof, BK).findings, { source: 'bimcraft.regs' }); } catch { /* a model the graph cannot read gives no route findings */ }
         // owner 2026-10-26: a failed regulation rule is a warning ("failed regulation"); a route that meets the rule, however close, is a note, never that label
         ways = ways.map((p) => ({ ...p, severity: p.msg?.key?.endsWith('.fail') ? 'warning' : 'note' }));
-        return ways.concat(regsProblems(rows, prof, { t, versionOf: packVersion, fmt: (v, unit) => (unit === 'pct' ? pct(v) : unit === 'm2' ? fmtArea(v * 1e6, getDisplayUnits()) : unit === 'count' ? String(Math.round(v)) : unit === 'ratio' ? String(Math.round(v * 100) / 100) : unit === 'r' ? 'R-' + (Math.round(v * 10) / 10) : unit === 'u' ? 'U-' + (Math.round(v * 100) / 100) : fmtLen(v)) }));
+        return ways.concat(regsProblems(rows, prof, { t, versionOf: packVersion, fmt: (v, unit) => (unit === 'pct' ? pct(v) : unit === 'm2' ? fmtArea(v * 1e6, getDisplayUnits()) : unit === 'count' ? String(Math.round(v)) : unit === 'deg' ? (Math.round(v * 10) / 10) + '°' : unit === 'ratio' ? String(Math.round(v * 100) / 100) : unit === 'r' ? 'R-' + (Math.round(v * 10) / 10) : unit === 'u' ? 'U-' + (Math.round(v * 100) / 100) : fmtLen(v)) }));
       });
     },
     packs() { return profiles().flatMap((p) => (p.parts || [p]).map((x) => packRef(x, packVersion))).filter(Boolean); },

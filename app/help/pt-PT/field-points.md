@@ -2,7 +2,7 @@
 title: Pontos de implantação e verificação do como construído
 summary: Numerar os locais que uma equipa implanta a partir do modelo — centros de pilares, extremidades de paredes, parafusos de ancoragem, bainhas, qualquer elemento que escolher —, escrevê-los para uma estação total, e depois ler de volta os pontos medidos pela equipa e ver o que está fora.
 keywords: pontos de implantação, implantação, implantar, estação total, topografia, ficheiro de pontos, csv, txt, pnezd, penzd, xyz, northing, easting, cota, como construído, as-built, verificação, tolerância, desvio, parafusos de ancoragem, centros de pilares, extremidades de paredes, bainhas, coordenadas topográficas, conversão de mapa
-from: acea9606
+from: 00e14a8c
 ---
 
 O separador {{ui:Points}} à direita cria os pontos que uma equipa implanta no local a partir do modelo aberto, e verifica os pontos que a equipa mede depois.

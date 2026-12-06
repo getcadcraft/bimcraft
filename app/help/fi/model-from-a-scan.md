@@ -2,7 +2,7 @@
 title: Malli skannauksesta
 summary: Lyhyt opas laserskannauksesta seiniin: avaa pistepilvi uuden rakennuksen rinnalle, kohdista se tasolle ja jäljitä sen seinät pohjakuvaan.
 keywords: skannaus, laserskannaus, pistepilvi, toteutunut, olemassa oleva rakennus, mittaus, jäljitys, skannauksesta BIM:ään, malli skannauksesta, viipale, kohdistus, suoristus, LAS, LAZ, E57, PLY
-from: ce3b9b37
+from: 9a2fee62
 ---
 
 ## Mitä tehdään

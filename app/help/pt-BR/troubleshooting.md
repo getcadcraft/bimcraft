@@ -2,7 +2,7 @@
 title: Solução de problemas
 summary: Mensagens que o BimCraft mostra, o que as causa e o que fazer, para abrir arquivos, pastas, modelos 3D, desenhos e edições.
 keywords: problema, erro, não funciona, não abre, falhou, incompleto, corrompido, lento, travou, em branco, faltando, mensagem, ajuda
-from: c75114b5
+from: 5d2de915
 ---
 
 As mensagens aparecem na linha de status na parte inferior da área central, em vermelho quando algo falhou. Encontre a mensagem abaixo.

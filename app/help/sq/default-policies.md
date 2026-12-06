@@ -2,7 +2,7 @@
 title: "Politikat e parazgjedhura: cakto me çfarë fillon një ndërtesë e re"
 summary: Thuaj një herë cilin lloj muri, nivele, fletë të parë, etiketa LOD, njësi dhe mjet fillon një ndërtesë e re, për projekte metrike dhe imperiale, dhe ndaj politikat në zyrë si një skedar i vogël.
 keywords: parazgjedhje, parazgjedhjet, politika e parazgjedhur, politika, standard zyre, parazgjedhjet e zyrës, shabllon, ndërtesë e re, lloji i parë i murit, mur metrik, murature, LOD, nivel zhvillimi, fletë e parë, letër, shkallë, nivele, lartësia e katit, emrat e niveleve, mjeti i murit, njësi, ndaj, eksport, import, json
-from: 42379aa5
+from: eeeb6b51
 ---
 
 ## Çfarë do të bësh

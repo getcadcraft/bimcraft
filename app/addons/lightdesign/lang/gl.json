@@ -1,5 +1,7 @@
 {
   "@locale": "gl",
+  "@name": "Galego",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "name": "Deseño de iluminación interior",
   "tab": "Deseño de iluminación",
   "intro": "Ilumine un cuarto a partir dos ficheiros de fotometría das luminarias: o lux medio, o mínimo e o máximo no plano de traballo, a uniformidade, deslumbramento, os muros e o teito, e os vatios por metro cadrado, coa luz reflectida polas superficies do cuarto. Axuda de deseño: compróbeo coa norma e co seu propio criterio.",

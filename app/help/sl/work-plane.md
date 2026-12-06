@@ -2,7 +2,7 @@
 title: Delovna ravnina: nastavite, prikažite, poglejte nanjo naravnost
 summary: Delovna ravnina je ravnina, na kateri delujejo črte modela, besedilo modela in pregledovalnik delovne ravnine. Nastavite jo na nivo, ploskev, poimenovano referenčno ravnino ali črto; prikažite jo v pogledih; odprite pregledovalnik, da rišete na navpično ravnino.
 keywords: delovna ravnina, nastavi delovno ravnino, prikaži delovno ravnino, referenčna ravnina, pregledovalnik delovne ravnine, poimenovana ravnina, ploskev, nivo, navpična ravnina, risanje na steno, pogled fasade, lovljenje, poravnava, ref ravnina
-from: 8aceee1d
+from: 0a10b5c2
 ---
 
 ## Kaj boste naredili

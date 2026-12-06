@@ -2,7 +2,7 @@
 title: Xhuma imodeli kunoma yiluphi uhlelo lwemephu
 summary: Tshela i-BimCraft ukuthi amakhoordinethi emodeli akuphi uhlelo lwemephu, kusuka ohlwini lwe-EPSG oluphelele, nanoma yiziphi izindawo ze-UTM, noma uhlelo oluchazwe nguwe, bese usebenzisa lowo kwi-Indawo, izendlalelo zemephu namafu amaphoyinti.
 keywords: iphrojekthi, uhlelo lwamakhoordinethi, crs, epsg, utm, izone ye-utm, uhlelo lwezifiso, proj4, umugqa we-proj, prj, wkt, georeference, ukuguqulwa kwemephu, ifc projected crs, amaprojekthi ami, ububanzi, ubude, easting, northing, lambert, gauss-kruger, state plane, national grid
-from: 6894c1f2
+from: 4fd6c36f
 ---
 
 Amanye amapulani adwetshwe ohlelweni lwemephu olungafakiwe ohlwini olufushane: izone ye-UTM, igridi kazwelonke, noma iphrojekthi ethile ebhalwe njengencazelo yombhalo. {{ui:Linganisa}} › {{ui:Uhlelo lwezixhumanisi…}} ikuvumela ukuthi usho ukuthi imodeli isebenzisa uhlelo oluphi.

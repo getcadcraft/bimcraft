@@ -2,7 +2,7 @@
 title: Mostrar y ocultar plantas, espacios y aristas
 summary: Desactive plantas para ver el interior de un edificio, muestre habitaciones y espacios, y active o desactive las líneas de arista.
 keywords: plantas, niveles, forjados, ocultar, aislar, habitaciones, espacios, ifcspace, aristas, visibilidad, sección
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## Qué hará

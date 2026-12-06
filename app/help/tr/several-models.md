@@ -2,7 +2,7 @@
 title: Birkaç IFC modelini birlikte görün
 summary: Mimari, yapısal ve tesisat gibi daha fazla IFC dosyasını sahneye ekleyin; aynı koordinatlarda görün, birini taşıyın, birini gizleyin ve hangisini düzenleyeceğinizi seçin.
 keywords: birleştirme, birleştirilmiş model, birkaç model, çoklu dosya, birleştir, üst üste bindirme, koordinasyon, disiplin, yapı, MEP, tesisat, uzaklık, modeli taşı, etkin model, model ekle
-from: df0efbbf
+from: 39de34c6
 ---
 
 ## Ne yapacaksınız

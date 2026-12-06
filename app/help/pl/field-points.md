@@ -2,7 +2,7 @@
 title: Punkty do tyczenia i kontrola powykonawcza
 summary: Numeruj miejsca, które ekipa wytycza z modelu – środki słupów, końce ścian, kotwy, tuleje, dowolne wybrane elementy – zapisz je dla tachimetru, a potem wczytaj punkty powykonawcze zmierzone przez ekipę i zobacz, co jest poza tolerancją.
 keywords: punkty tyczenia, tyczenie, wytyczanie, tachimetr, pomiar, plik punktów, csv, txt, pnezd, penzd, xyz, północ, wschód, wysokość, powykonawczy, kontrola, tolerancja, odchyłka, kotwy, środki słupów, końce ścian, tuleje, współrzędne pomiarowe, przeliczenie na układ mapy
-from: acea9606
+from: 00e14a8c
 ---
 
 Karta {{ui:Punkty}} po prawej stronie tworzy punkty, które ekipa wytycza na placu z otwartego modelu, i sprawdza punkty, które zmierzy potem.

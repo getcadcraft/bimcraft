@@ -2,7 +2,7 @@
 title: "Klimatska budućnost: 2050. i 2080. poplave, vrućine i šumski požari"
 summary: Ponovno pokrenite proračun poplave, energetske godine i prethodne procjene šumskog požara s budućom klimom (scenariji SSP2-4.5 i SSP5-8.5, godine 2050 i 2080) iz paketa klimatskih podataka, prikazano uz sadašnjost.
 keywords: klima, klimatske promjene, budućnost, 2050, 2080, ssp, cmip6, scenarij, razina mora, poplava, vrućina, vremenska datoteka, epw, morph, energyplus, šumski požar, požar, vremenski uvjeti za požar
-from: 224ecd08
+from: 2ca4d3c5
 ---
 
 Klimatske podatke daje **paket podataka**, a ne sama aplikacija. Uključite dodatak {{ui:Klimatska budućnost}} u Postavke › Dodaci ili učitajte vlastitu datoteku paketa u bloku {{ui:Klimatska budućnost}}.

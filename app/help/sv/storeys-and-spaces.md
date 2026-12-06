@@ -2,7 +2,7 @@
 title: Visa och dölj våningsplan, utrymmen och kanter
 summary: Stäng av våningsplan för att se in i en byggnad, visa rum och utrymmen, och slå av och på kantlinjerna.
 keywords: våningsplan, nivåer, golv, dölj, isolera, rum, utrymmen, ifcspace, kanter, synlighet, sektion
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## Vad du gör

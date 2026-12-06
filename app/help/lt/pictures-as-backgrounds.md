@@ -2,7 +2,7 @@
 title: Įdėkite paveikslėlį po planu
 summary: Įdėkite PNG, JPEG ar WebP paveikslėlį (nuskenuotą planą, eskizą, vietovės nuotrauką, aerofotografiją) po aukšto planu ar ant vertikalios plokštumos, mastelį nustatykite pagal du taškus, perkelkite, pasukite, nublukinkite ir užfiksuokite, peržiūrėkite 3D vaizde ir plano PDF bei išsaugokite kartu su modeliu pakete.
 keywords: paveikslėlis, vaizdas, fonas, PNG, JPEG, WebP, skenavimas, eskizas, nuotrauka, aerofotografija, situacijos planas, mastelis, nepermatomumas, fiksuoti, pagrindas, atsekti
-from: e3c78d1f
+from: 2f5ff5b4
 ---
 
 ## Įdėti paveikslėlį

@@ -2,7 +2,7 @@
 title: Quantités vers TakeoffCraft
 summary: En un clic, les quantités du modèle sont envoyées à TakeoffCraft : murs par type, toitures par surface inclinée, faîtages, arêtiers et noues, fondations, portes et fenêtres, meubles bas, appareils électriques, surface au sol et liste de débit du bois, repérés sur un plan de chaque niveau, avec les ouvrages des lots sur les postes.
 keywords: métré, métré quantitatif, estimation, estimer, liste des matériaux, nomenclature des matériaux, takeoffcraft, quantités, surface de mur, surface de toiture, carrés, semelle, béton, cubic yards, liste de débit, bois d'œuvre, lot, ouvrage
-from: c5a745af
+from: 62170c53
 ---
 
 ## Ce que vous allez faire

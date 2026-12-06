@@ -2,7 +2,7 @@
 title: Materjalide värvimine seintele, põrandatele ja katustele
 summary: Anna elementidele materjal, nagu tellis, vooder, sindel, puit või plaat, kas terve elemendi või ühele küljele, salvestatud IFC-sse ja näidatud renderdatud piltidel.
 keywords: värvi, materjal, materjalid, viimistlus, viimistlused, tekstuur, tellis, vooder, sindel, katusematerjal, puit, kivi, plaat, betoon, krohv, rohi, kruus, klaas, metall, seina külg, sise, väli, põranda viimistlus, ruum, pinnastiil
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Värvi}} tööriistaribal avab materjaliteegi 3D-vaate kohal: tellis ja plokk, vooder, katusematerjal, puit, kivi, plaat, betoon, krohv, maapind, klaas ja metall.

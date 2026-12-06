@@ -2,7 +2,7 @@
 title: Flatarmál og afmörkun flatarmáls
 summary: Mældu heildarflatarmál byggingar eða leigurými innan afmörkunarlína sem þú teiknar eða tekur af veggjum, og settu flatarmálin á lista.
 keywords: flatarmál, flatarmál svæða, afmörkun flatarmáls, kerfi flatarmáls, heildarflatarmál byggingar, brúttóflatarmál, GFA, leigurými, grunnmynd flatarmáls, listi yfir flatarmál, velja veggi, ekki lokað
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## Hvað þú gerir

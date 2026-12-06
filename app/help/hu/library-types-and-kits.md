@@ -2,7 +2,7 @@
 title: Szimbólumok, típusok és eszközök, projektsablonok és gyors készletek
 summary: A könyvtárnak három fajta eleme van (szimbólumok, típusok, eszközök). Adjon típust a projekthez, induljon megosztott projektsablonból, adjon hozzá gyors készletet, és ossza meg saját sablonjait a könyvtár feltöltési oldalán.
 keywords: könyvtár, szimbólumok, típusok, eszközök, típus, faltípus, padlótípus, tetőtípus, mennyezettípus, projektsablon, sablon, gyors készlet, készlet, megosztás, feltöltés, verzió, változásnapló, LOD, osztályozás, licenc, gyakorlati tapasztalatok
-from: e13b0e67
+from: 52213d1f
 ---
 
 ## Mit fog csinálni

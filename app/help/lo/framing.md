@@ -2,7 +2,7 @@
 title: ໂຄງໄມ້ຝາ, ພື້ນ ແລະ ຫຼັງຄາ
 summary: ສ້າງ studs, plates, headers, joists, rafters ຫຼື trusses ຈາກໂມເດວ ແລະ ເກັບໄວ້ກັບມັນ; ມັນຖືກສ້າງໃໝ່ເມື່ອຝາ, ຊ່ອງເປີດ, ພື້ນ ຫຼື ຫຼັງຄາປ່ຽນ, ແລະ ຕາຕະລາງ Lumber ແມ່ນລາຍການຕັດ.
 keywords: TJI, I-joist, ຕາຕະລາງຊ່ວງຄານ, ໂຫຼດຕາຕະລາງ, ໂຄງໄມ້, ໂຄງ, stud, studs, plate, top plate, header, king stud, jack stud, trimmer, cripple, sill, blocking, corner, California corner, tee, joist, rim joist, band joist, rafter, hip rafter, valley rafter, jack rafter, ridge board, ceiling joist, collar tie, truss, lumber, ລາຍການຕັດ, board feet, 2x4, 2x6, ໄລຍະຫ່າງ, on center
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## ສິ່ງທີ່ທ່ານຈະເຮັດ

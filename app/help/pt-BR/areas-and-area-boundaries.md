@@ -2,7 +2,7 @@
 title: Áreas e limites de área
 summary: Meça a área bruta da edificação ou a área locável dentro de linhas de limite que você desenha ou tira das paredes, e liste as áreas em uma tabela.
 keywords: área, áreas, limite de área, esquema de área, área bruta da edificação, área bruta de piso, GFA, locável, planta de áreas, tabela de áreas, selecionar paredes, não fechada
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## O que você vai fazer

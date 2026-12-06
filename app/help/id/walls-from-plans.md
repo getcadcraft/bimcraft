@@ -2,7 +2,7 @@
 title: Dinding dari sekumpulan denah (PDF atau scan)
 summary: Ubah halaman PDF, atau gambar hasil scan, menjadi dinding, pintu, dan jendela, satu level untuk setiap halaman, dengan halaman disimpan di bawah setiap denah.
 keywords: pdf, denah, sekumpulan denah, scan, gambar hasil scan, tiff, telusur, dinding dari pdf, dinding dari scan, level, halaman, skala, pintu, jendela, ayunan, ambang, underlay
-from: b70d9db7
+from: 1939c396
 ---
 
 ## Yang akan Anda lakukan

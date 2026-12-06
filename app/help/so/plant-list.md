@@ -2,7 +2,7 @@
 title: Dhig dhirta Maktabadda
 summary: Dooro dhir ka soo qaad ilaha Plants ee Maktabadda, oo leh astaamaheeda qorshaha iyo cabbirkeeda marka uu gaaro, oo ku dhig moodeelka.
 keywords: dhirta, geedaha, dhirta yar, beerta, noocyada, liiska dhirta, maktabad, cc0, astaamo, cabbirka marka uu gaaro
-from: be597e59
+from: 68845002
 ---
 
 ## Waxa aad samayn doontid

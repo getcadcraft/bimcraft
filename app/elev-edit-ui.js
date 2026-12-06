@@ -369,7 +369,7 @@ export function mountElevEdit(modelUi) {
     },
   });
   // the plan's own controls take the pane back: another level, the plan / ceiling plan switch, a drawing tool
-  const backToPlan = (e) => { if (R.dlg && !R.dlg.contains(e.target) && e.target.closest?.('[data-model-level], [data-model-viewkind], [data-mtool]')) close(); };
+  const backToPlan = (e) => { if (R.dlg && !R.dlg.contains(e.target) && e.target.closest?.('[data-model-level], [data-model-viewkind], [data-mtool]')) close(); }; // i18n-ignore: CSS selector
   A.root.addEventListener('click', backToPlan);
   A.root.addEventListener('change', backToPlan);
   /** walls-shape-10: add a plug-in (see the header); → what it may use. */

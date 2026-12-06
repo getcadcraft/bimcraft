@@ -2,7 +2,7 @@
 title: A paleta de símbolos
 summary: Encontre símbolos elétricos e hidrossanitários pelo nome ou pela figura, marque com estrela os que você usa e posicione-os na planta com um clique.
 keywords: paleta de símbolos, botão da barra de símbolos, parede acompanha, símbolos, símbolos elétricos, símbolos hidrossanitários, planta hidrossanitária, bacia sanitária, vaso sanitário, lavatório, pia, banheira, chuveiro, ralo, tampão de inspeção, torneira de mangueira, aquecedor de água, válvula, registro de gaveta, água fria, água quente, esgoto, ventilação, estilo de linha, favoritos, pesquisa
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## O que você vai fazer

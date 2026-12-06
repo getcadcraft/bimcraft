@@ -2,7 +2,7 @@
 title: Skannimise võrdlus mudeli ja 4D-graafikuga
 summary: Hinda iga mudeli elementi avatud punktipilve järgi (ehitatud, osaliselt, puudub, ei jõutud), vaata ehitatuse protsenti, värvi mudel selle järgi ja kui 4D-graafik on laaditud, loetle, mis on 4D-päeval graafikust maas või ees.
 keywords: skannimine, punktipilv, edenemine, täitumise protsent, ehitatud, puudub, graafikust maas, graafikust ees, 4D, objekti edenemine, kõrvalekalle, tegelikult ehitatud, laserskannimine, droon, võrdlus
-from: 6fdc9003
+from: e1bb2ce0
 ---
 
 Ava IFC, ava punktipilv selle kõrvale (vaata [Punktipilved](topic:point-clouds)) ja aseta see mudelile. Jaotis {{ui:Võrdle skannimist mudeliga}} ilmub paremasse paneeli, kui pilv on avatud.

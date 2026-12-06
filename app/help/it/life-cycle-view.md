@@ -2,7 +2,7 @@
 title: Vedere cosa si usura in cinquant'anni
 summary: I serramenti, le porte, le finiture e la copertura che il modello contiene, la loro vita utile, gli anni in cui ciascuno viene sostituito e il costo per anno e il suo valore attuale quando si digita un costo unitario.
 keywords: ciclo di vita, lifecycle, vita utile, sostituzione, manutenzione, costo, valore attuale, sconto, inflazione, 50 anni, serramenti, vernice, copertura, finiture, costo globale
-from: 1b849545
+from: 389136eb
 ---
 
 La sezione {{ui:Vista del ciclo di vita}} del pannello a sinistra elenca ciò che il modello contiene e che si usura, e quando viene sostituito nel periodo di studio (50 anni, per cominciare). Il modello non viene modificato.

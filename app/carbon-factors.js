@@ -26,20 +26,20 @@ const ID_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 
 const S = (id, match, density, a1a3, note = '') => Object.freeze({ id, match: Object.freeze(match), classes: Object.freeze([]), basis: 'kg', density, a1a3, a4: null, a5: null, source: 'starter', checked: false, note, origin: 'starter' });
 export const STARTER = Object.freeze([
-  S('concrete', ['concrete', 'cement'], 2400, 0.12, 'Ordinary structural concrete; mixes with cement replacement are lower.'),
+  S('concrete', ['concrete', 'cement'], 2400, 0.12, 'Ordinary structural concrete; mixes with cement replacement are lower.'), // i18n-ignore: stored starter factor rows (notes and match keywords), not UI text
   S('screed', ['screed'], 2100, 0.15),
-  S('rebar', ['rebar', 'reinforcement', 'reinforcing steel'], 7850, 1.2, 'Mostly recycled steel.'),
-  S('steel', ['steel'], 7850, 1.7, 'Structural sections; varies a lot with recycled content.'),
-  S('aluminium', ['aluminium', 'aluminum'], 2700, 8, 'Mixed primary and recycled; the range is wide.'),
+  S('rebar', ['rebar', 'reinforcement', 'reinforcing steel'], 7850, 1.2, 'Mostly recycled steel.'), // i18n-ignore: stored starter factor rows (notes and match keywords), not UI text
+  S('steel', ['steel'], 7850, 1.7, 'Structural sections; varies a lot with recycled content.'), // i18n-ignore: stored starter factor rows (notes and match keywords), not UI text
+  S('aluminium', ['aluminium', 'aluminum'], 2700, 8, 'Mixed primary and recycled; the range is wide.'), // i18n-ignore: stored starter factor rows (notes and match keywords), not UI text
   S('copper', ['copper'], 8960, 3.5),
-  S('timber', ['timber', 'wood', 'lumber', 'softwood', 'hardwood', 'glulam', 'clt', 'stud', 'joist', 'rafter'], 500, 0.45, 'Product stage only; the carbon stored in the wood is not credited here.'),
+  S('timber', ['timber', 'wood', 'lumber', 'softwood', 'hardwood', 'glulam', 'clt', 'stud', 'joist', 'rafter'], 500, 0.45, 'Product stage only; the carbon stored in the wood is not credited here.'), // i18n-ignore: stored starter factor rows (notes and match keywords), not UI text
   S('plywood', ['plywood', 'osb', 'mdf', 'chipboard'], 600, 0.7),
   S('brick', ['brick'], 1800, 0.24),
   S('block', ['block', 'masonry'], 1900, 0.1),
   S('glass', ['glass', 'glazing'], 2500, 1.4),
   S('plasterboard', ['plasterboard', 'gypsum', 'drywall'], 800, 0.4),
   S('plaster', ['plaster', 'render', 'stucco'], 1200, 0.2),
-  S('mineral-wool', ['mineral wool', 'rock wool', 'glass wool', 'insulation'], 40, 1.2),
+  S('mineral-wool', ['mineral wool', 'rock wool', 'glass wool', 'insulation'], 40, 1.2), // i18n-ignore: stored starter factor rows (notes and match keywords), not UI text
   S('polystyrene', ['eps', 'xps', 'polystyrene'], 30, 3.3),
   S('tile', ['tile', 'ceramic', 'porcelain'], 2000, 0.78),
   S('bitumen', ['bitumen', 'asphalt', 'membrane'], 1100, 0.45),

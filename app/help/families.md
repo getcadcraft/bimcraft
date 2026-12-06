@@ -69,7 +69,7 @@ To move a placed family onto another host, pick it and choose {{ui:Pick new host
 
 ## Sizes from a table
 
-{{ui:Sizes from a table…}} in a family's window reads a CSV file (comma, semicolon or tab). The first row names the columns: a parameter's name or label, and optionally `Name`. Lengths are millimetres unless you write a unit (`1.2 m`, `36 in`), Yes / No columns take yes, no, true, false, 1 or 0, and a parameter with no column keeps its default. Every row becomes a size, in one step you can undo; a size that is already there is skipped. One row that does not read, or that the family cannot draw, refuses the whole table and names its line. At most 200 rows and 1 MB. {{ui:Save the sizes as a table}} writes the same table back out.
+{{ui:Sizes from a table…}} in a family's window reads a CSV file (comma, semicolon or tab). The first row names the columns: a parameter's name or label, and optionally `Name`. Lengths are millimeters unless you write a unit (`1.2 m`, `36 in`), Yes / No columns take yes, no, true, false, 1 or 0, and a parameter with no column keeps its default. Every row becomes a size, in one step you can undo; a size that is already there is skipped. One row that does not read, or that the family cannot draw, refuses the whole table and names its line. At most 200 rows and 1 MB. {{ui:Save the sizes as a table}} writes the same table back out.
 
 ## Set on each element
 

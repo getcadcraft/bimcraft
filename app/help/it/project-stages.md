@@ -2,7 +2,7 @@
 title: Fasi di progetto, dal brief alle istruzioni di cantiere
 summary: Parti da un brief con le superfici obiettivo e controlla mentre disegni se sono raggiunte o insufficienti, confronta le opzioni di concept con il brief, collega specifiche e dettagli ai tipi, verifica i disegni di officina e registra le istruzioni di cantiere sugli elementi.
 keywords: brief, abaco dei locali, superficie obiettivo, raggiunto, insufficiente, locali, opzioni di concept, opzioni, volumetria, budget, specifica, specifiche, dettaglio, dettaglio costruttivo, tipo, disegno di officina, verifica, approva, ripresenta, istruzione di cantiere, revisione, causa, cantiere, fase
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## Cosa farai

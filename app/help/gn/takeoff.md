@@ -2,7 +2,7 @@
 title: Cantidades para TakeoffCraft
 summary: Con un clic las cantidades del modelo van a TakeoffCraft — muros por tipo, techos por superficie inclinada, cumbreras, limatesas y limahoyas, cimientos, puertas y ventanas, muebles bajos, dispositivos eléctricos, superficie del piso y la lista de corte de madera — marcadas en un plano de cada nivel, con los conjuntos de los paquetes de oficio en los ítems.
 keywords: cómputo, cómputo de cantidades, presupuesto, estimación, lista de materiales, lista de cantidades, takeoffcraft, cantidades, superficie de muro, superficie de techo, cuadrados, zapata, hormigón, metros cúbicos, lista de corte, madera, paquete de oficio, conjunto
-from: c5a745af
+from: 62170c53
 ---
 
 ## Mba'épa oñemboguáta

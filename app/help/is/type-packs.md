@@ -2,7 +2,7 @@
 title: Gerðarpakkar: deildu veggjagerðum sem opnum skrám
 summary: Vistaðu veggjagerðir með lögum, efnum, merkjum og flokkunarkóðum, ásamt fjölskyldum, sem eina opna skrá (venjulegan JSON-texta eða IFC), og bættu þeim við annað verkefni. Veggjagerðir úr IFC-skrá frá öðru forriti er líka hægt að lesa.
 keywords: gerðarpakki, gerðir, veggjagerð, deila, útflutningur, innflutningur, safn, opið snið, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, efni, lög, sniðmát, skrifstofustaðall, fjölskyldur
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## Það sem þú gerir

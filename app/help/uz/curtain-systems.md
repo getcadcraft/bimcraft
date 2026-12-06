@@ -2,7 +2,7 @@
 title: "Pardali tizimlar: toʻr boʻyicha oynali devorlar, oraliq profillar bilan"
 summary: Pardali tizimni devor kabi chizing yoki yuzaga qoʻying, soʻng uning toʻr chiziqlarini va oraliq profillarini belgilang. U IfcCurtainWall sifatida, panellari va oraliq profillari bilan saqlanadi.
 keywords: pardali tizim, pardali devor, pardali toʻr, oraliq profil, oynalash, vitrina, shisha devor, panel, shisha, yuz boʻyicha, yuz, massa, toʻr chizigʻi, qadam, profil, fanlik, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## Nima qilasiz

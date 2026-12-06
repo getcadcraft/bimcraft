@@ -2,7 +2,7 @@
 title: Símbolos, tipos e activos, modelos de proxecto e Quick Kits
 summary: A biblioteca ten tres clases de elementos (símbolos, tipos e activos). Engada un tipo ao seu proxecto, comece desde un modelo de proxecto compartido, engada un Quick Kit e comparta os seus propios a través da páxina de envío da biblioteca.
 keywords: biblioteca, símbolos, tipos, activos, tipo, tipo de muro, tipo de chan, tipo de cuberta, tipo de teito, modelo de proxecto, modelo, quick kit, kit, compartir, enviar, versión, historial de cambios, LOD, clasificación, licenza, notas da práctica
-from: e13b0e67
+from: 52213d1f
 ---
 
 ## Que vai facer

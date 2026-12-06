@@ -2,7 +2,7 @@
 title: "Gardinveggsystemer: glassvegger på rutenett, med sprosser"
 summary: Tegn et gardinveggsystem som en vegg, eller legg det på en flate, og angi deretter rutenettlinjene og sprossene. Det lagres som en IfcCurtainWall med glassfeltene og sprossene.
 keywords: gardinveggsystem, gardinvegg, gardinrutenett, sprosse, glassing, butikkfront, glassvegg, panel, glassfelt, etter flate, flate, masse, rutenettlinje, avstand, profil, tverrsprosse, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## Hva du skal gjøre

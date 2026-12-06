@@ -2,7 +2,7 @@
 title: 3B'de mesafe, yüzey alanı ve konumları ölçün
 summary: Bir IFC modelinin iki noktası arasını köşelere ve kenarlara yakalanarak ölçün, X, Y ve Z boyunca farkı okuyun ve düz bir yüzeyin alanını ölçün.
 keywords: ölçüm, ölçme, mesafe, uzunluk, ölçülendirme, alan, yüzey alanı, yakalama, köşe, kenar, şerit metre, cetvel, açıklık, konum, enlem, boylam, enlem boylam, koordinatlar, coğrafi referans, harita dönüşümü, EPSG, survey, doğu, kuzey, WGS 84, datum
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## Ne yapacaksınız

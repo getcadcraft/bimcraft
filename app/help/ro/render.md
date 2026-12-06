@@ -2,7 +2,7 @@
 title: Randarea unei imagini a modelului
 summary: Faceți o imagine în lumină de zi a vederii 3D: cer, soarele la latitudinea amplasamentului, umbre moi, ferestre de sticlă; cu WebGPU, trasată pe placa grafică, cu cer, cameră, amestec de lumini, corectare a culorilor, ceață și coadă de randare.
 keywords: randare, presetare, presetări, presetare de scenă, interior, exterior, vedere în secțiune, noapte, un clic, randare, trasare de cale, trasată, trasare de raze, iluminare globală, reflexii, refracție, calitate înaltă, fotografie, fotorealist, realist, imagine, png, fotografie fixă, cer, soare, lumină de zi, umbre, umbre moi, ocluzie ambientală, sticlă, ferestre, metal, materiale, expunere, luminozitate, cer acoperit, amurg, studio, prezentare, vizualizare, webgpu, reducerea zgomotului, cer fizic, hdri, ies, adâncime de câmp, panoramă, echilibru de alb, amestec de lumini, elemente de randare, exr, png 16 biți, ceață, caustice, coadă de randare
-from: beb74cc7
+from: fe98df4c
 ---
 
 {{ui:Randare}} din bara de instrumente face o imagine a vederii 3D care arată ca lumina zilei: un cer, soarele acolo unde îl pune latitudinea amplasamentului, umbre moi, lumină de la întregul cer care întunecă colțurile și culori care pot arăta ca sticla sau metalul. Modelul și fișierul nu sunt modificate.

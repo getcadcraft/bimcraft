@@ -2,7 +2,7 @@
 title: Paleta de simboluri
 summary: Găsiți simboluri electrice și sanitare după nume sau imagine, marcați cu stea pe cele folosite și plasați-le în plan dintr-un singur clic.
 keywords: paletă de simboluri, buton bară de simboluri, simbolurile urmează peretele, simboluri, simboluri electrice, simboluri sanitare, plan sanitar, vas WC, toaletă, lavoar, chiuvetă, cadă, duș, sifon de pardoseală, curățare, robinet de grădină, boiler, robinet, apă rece, apă caldă, scurgere, ventilare, stil de linie, favorite, căutare
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## Ce veți face

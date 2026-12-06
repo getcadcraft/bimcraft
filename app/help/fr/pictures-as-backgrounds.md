@@ -2,7 +2,7 @@
 title: Placer une image sous le plan
 summary: Placez une image PNG, JPEG ou WebP (plan numérisé, croquis, photo du site, vue aérienne) sous le plan d'un niveau ou sur un plan vertical, réglez son échelle à partir de deux points, déplacez-la, pivotez-la, estompez-la et verrouillez-la, voyez-la en 3D et dans le PDF du plan, et gardez-la avec le modèle dans un bundle.
 keywords: image, fond, PNG, JPEG, WebP, numérisation, croquis, photo, vue aérienne, plan de situation, échelle, opacité, verrouiller, sous-couche, calquer
-from: e3c78d1f
+from: 2f5ff5b4
 ---
 
 ## Placer une image

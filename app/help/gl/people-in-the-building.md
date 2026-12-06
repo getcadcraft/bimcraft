@@ -2,7 +2,7 @@
 title: Percorrer o edificio con persoas
 summary: Unha evacuación ou as chegadas dun día normal polos seus cuartos, portas e escaleiras, con colas onde o edificio se estreita, o percorrido máis longo ata unha saída desde cada cuarto e os resultados como Problemas. Un modelo de multitude aproximado para decisións de deseño, non un certificado de protección contra incendios.
 keywords: persoas, evacuación, saída de emerxencia, fuga, saída, distancia de percorrido, cola, multitude, fluxo, ancho de porta, escaleiras, chegadas, estrangulamento, simulación, ocupantes, peón, e se, porta bloqueada
-from: 84aa8920
+from: 7edf7023
 ---
 
 A sección {{ui:Persoas no edificio}} do panel esquerdo fai percorrer persoas polos cuartos, portas e escaleiras do modelo IFC aberto. Non se muda nada no modelo e non se envía nada.

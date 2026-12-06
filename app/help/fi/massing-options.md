@@ -2,7 +2,7 @@
 title: Massoitusvaihtoehdot rinnakkain
 summary: Säilytä useita massoitusvaihtoehtoja samassa mallissa, tee yhdestä nykyinen vaihtoehto, tarkista se tontin rakennusrajojen ja rasitteiden suhteen, tuo massoitusta ModelCraftista ja kehitä valittu vaihtoehto seiniksi ja laatoiksi.
 keywords: massoitus, massa, vaihtoehto, vaihtoehdot, vaihtoehtosarja, ratkaisu, konsepti, konseptisuunnittelu, vaihe 2, vaihtoehtoiset ratkaisut, vertaa vaihtoehtoja, nykyinen vaihtoehto, rakennusmassa, työnnä vedä, modelcraft, civilcraft, bruttoala, pohjapinta-ala, tilavuus, kehitä massa, rasite, rakennusraja, takaetäisyys
-from: 69a01459
+from: 5cf06f59
 ---
 
 ## Mitä teet

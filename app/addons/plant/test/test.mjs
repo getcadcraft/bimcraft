@@ -87,7 +87,7 @@ section('The router');
   const around = RT.route({ from: { p: [0, 0, 1000], out: [1, 0, 0] }, to: { p: [3000, 2000, 1000], out: [-1, 0, 0] }, obstacles: [wall], od: 100 });
   ok(around.ok && legsOk(around.points) && !RT.hitsObstacle(around.points, [wall], 75), 'a wall in the way: a route round it that never comes within clearance (50 + 25) of it', JSON.stringify(around.points));
   const a0 = RT.legsOf(around.points)[0], aN = RT.legsOf(around.points).pop();
-  ok(a0.axis === 'x' && a0.b[0] > a0.a[0] && aN.axis === 'x' && aN.b[0] > aN.a[0], 'it leaves the first nozzle along +X and arrives at the second travelling +X (into a nozzle that faces −X)');
+  ok(a0.axis === 'x' && a0.b[0] > a0.a[0] && aN.axis === 'x' && aN.b[0] > aN.a[0], 'it leaves the first nozzle along +X and arrives at the second traveling +X (into a nozzle that faces −X)');
   const legs = RT.legsOf(around.points);
   ok(legs.slice(1, -1).every((l) => l.len >= 200 - 1e-6) && legs[0].len >= 200 - 1e-6 && legs[legs.length - 1].len >= 200 - 1e-6, 'every leg is at least the minimum (2 × 100 = 200)', legs.map((l) => Math.round(l.len)).join());
   const again = RT.route({ from: { p: [0, 0, 1000], out: [1, 0, 0] }, to: { p: [3000, 2000, 1000], out: [-1, 0, 0] }, obstacles: [wall], od: 100 });

@@ -2,7 +2,7 @@
 title: Cắt mô hình IFC bằng mặt phẳng cắt
 summary: Cắt mô hình 3D từ trên, từ trước hoặc từ bên, hoặc chỉ giữ phần nằm trong hộp cắt hay khối gồm nhiều hộp có mặt nghiêng để xem bên trong; di chuyển đường cắt bằng cách kéo hoặc nhập số, đảo chiều, và chọn những gì đường cắt hiển thị.
 keywords: mặt cắt, mặt phẳng cắt, hộp cắt, grip, kéo, lề, hộp vùng chọn, hộp cắt xén, cắt, cắt xén, lát cắt, mặt bằng cắt, mặt bằng sàn, mặt đứng, bên trong, nội thất, đảo, khoảng lệch, khối cắt, mặt cắt bậc thang, hình chữ L, nghiêng, mặt cắt nghiêng, mặt phẳng xiên, mặt phẳng phụ
-from: 6315e71a
+from: 404982de
 ---
 
 ## Bạn sẽ làm gì

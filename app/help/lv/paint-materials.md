@@ -2,7 +2,7 @@
 title: Krāsot materiālus uz sienām, grīdām un jumtiem
 summary: Piešķiriet elementiem materiālu, piemēram, ķieģeli, apšuvumu, šindeļus, koku vai flīzes, visam elementam vai vienai tā pusei; tas tiek saglabāts IFC un rādīts renderētos attēlos.
 keywords: krāsot, krāsošana, materiāls, materiāli, apdare, apdares, tekstūra, ķieģelis, apšuvums, šindeļi, koks, akmens, flīzes, betons, apmetums, zāle, grants, stikls, metāls, sienas puse, iekšpuse, ārpuse, grīdas apdare, telpa, virsmas stils
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Krāsot}} rīkjoslā atver materiālu bibliotēku virs 3D skata: ķieģeļi un bloki, apšuvums, jumta segums, koks, akmens, flīzes, betons, apmetums, zeme, stikls un metāls.

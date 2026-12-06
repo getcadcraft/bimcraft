@@ -2,7 +2,7 @@
 title: Fshih, izolo dhe shiko transparente elementët
 summary: Zgjidh disa elemente, fshihi, shfaq vetëm ato, ose shfaqi me gjithçka tjetër transparente, pastaj kthe gjithçka.
 keywords: fshih, izolo, transparente, fantazmë, rreze x, shfaq të gjitha, shfaq përsëri, zgjidh disa, zgjedhje e shumëfishtë, klikim me ctrl, klikim me shift, dukshmëri
-from: 97e98b8c
+from: 08748fc5
 ---
 
 ## Çfarë do të bësh

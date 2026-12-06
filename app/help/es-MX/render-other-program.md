@@ -2,7 +2,7 @@
 title: Dibujar la imagen con otro programa
 summary: Nuestro propio trazador de trayectorias dibuja la imagen de Renderizar; otro programa solo puede dibujarla mediante un complemento de motor de render en CadCraft Studio. Qué se transfiere y por qué algunos programas nunca se ofrecen.
 keywords: render, motor, programa externo, motor de complemento, studio, segundo plano, cola, usd, gltf, dibujado por, blender, gpl
-from: 652b413c
+from: d7eb620b
 ---
 
 La imagen de {{ui:Renderizar}} la dibujan **nuestros propios motores**: Rápido y el Trazador de trayectorias, en el navegador y en CadCraft Studio. Otro programa solo puede dibujarla cuando un **complemento de motor de render** lo aporta: vea [Añadir un motor de render con un complemento](topic:render-engine-addons). Para llevar la escena a otro programa y seguir trabajando allí, use [Abrir la escena en otro programa](topic:render-open-in) o [Enviar la escena a un motor de juego](topic:render-unreal).

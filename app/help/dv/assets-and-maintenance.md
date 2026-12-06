@@ -2,7 +2,7 @@
 title: އެސެޓް ޑޭޓާ އަދި ރައްކާތެރިކުރުމުގެ ރެކޯޑް މޮޑެލްގައި ބާއްވާ
 summary: ހަވާލުކުރެވުނު IFC މޮޑެލް ބިލްޑިންގ ހިންގުމަށް ބޭނުންކުރޭ: ތަކެތީގެ އުފައްދާ މީހާ، މޮޑެލް، ސީރިއަލް ނަންބަރު، ވޮރަންޓީ އަދި ސަރވިސް ލައިފް، އަދި ކުރެވުނު ރައްކާތެރިކުރުމުގެ ރެކޯޑް، ހުރިހާ IFC ގައި ލިޔެވިފައި.
 keywords: handover, completion certificate, occupancy certificate, as-built, handover package, assets, asset register, facility management, fm, operations, maintenance, service, warranty, serial number, barcode, maker, manufacturer, model, service life, handover, cobie, digital twin, overdue, due, work order
-from: b84ac492
+from: ff3ac957
 ---
 
 {{ui:އެސެޓްތައް}} ޓެބް ރައިޓް ޕެނަލުގައި ހުޅުވާ IFC މޮޑެލް ބިލްޑިންގގެ ތަކެތީގެ ރެކޯޑަކަށް ބަދަލުކުރޭ. ހުރިހާ ކަމެއް IFC އަމިއްލައިގައި، އޭގެ އަމިއްލަ ޕްރޮޕަޓީ ސެޓުތަކާއި ޓާސްކްތަކުގައި ލިޔެވޭ، އެހެންކަމުން ފައިލް ހުޅުވާ އެހެން ޕްރޮގްރާމްވެސް ކިޔައިދެއެވެ. އެއްވެސް ކަމެއް އަޕްލޯޑު ނުކުރެވޭ، ސަރވަރެއް ބޭނުން ނުވޭ: ފައިލް ސޭވް ކުރުމުން ރައްކާވެއެވެ.

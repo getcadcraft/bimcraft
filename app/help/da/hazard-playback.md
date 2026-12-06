@@ -2,7 +2,7 @@
 title: Afspil en oversvømmelse, vind eller et jordskælv på bygningen
 summary: Stigende vand gennem rummene, vindtryk på hver etage eller et jordskælv, der ryster etagerne, afspillet på en plan eller en facade med en tidsskyder. Simple modeller med deres antagelser angivet; ikke en normkontrol eller en konstruktionsprojektering.
 keywords: fare, oversvømmelse, vind, jordskælv, seismisk, drift, sving, basisforskydning, vandstand, klima, scenarie, havniveau, afspilning, etage, periode
-from: ff0d34d1
+from: cf376286
 ---
 
 {{ui:Afspilning af fare}}-afsnittet i venstre panel afspiller en fare på den åbne IFC-model. Intet i modellen ændres.

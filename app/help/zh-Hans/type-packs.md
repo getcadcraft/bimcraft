@@ -2,7 +2,7 @@
 title: 类型包：以开放文件共享墙体类型
 summary: 将墙体类型连同其层、材料、标记、分类代码及族保存为一个开放文件（纯 JSON 或 IFC），并将其添加到另一个项目中。其他程序 IFC 文件中的墙体类型也可读取。
 keywords: 类型包, 类型, 墙体类型, 共享, 导出, 导入, 库, 开放格式, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, 材料, 层, 模板, 办公标准, 族
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## 操作内容

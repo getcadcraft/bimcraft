@@ -2,7 +2,7 @@
 title: Kiekiai TakeoffCraft programai
 summary: Vienu spustelėjimu siunčia modelio kiekius į TakeoffCraft – sienas pagal tipą, stogus pagal nuožulnų plotą, kraigus, kampus ir įdubas, pamatus, duris ir langus, spintas, elektros prietaisus, grindų plotą ir medienos pjovimo sąrašą – pažymėtus kiekvieno lygio plane, su prekybos paketų surinkimais prie elementų.
 keywords: kiekių skaičiavimas, kiekių apskaita, sąmata, sąmatų sudarymas, medžiagų sąrašas, specifikacija, takeoffcraft, kiekiai, sienos plotas, stogo plotas, kvadratai, pamatas, betonas, kubiniai metrai, pjovimo sąrašas, mediena, prekybos paketas, surinkimas
-from: c5a745af
+from: 62170c53
 ---
 
 ## Ką darysite

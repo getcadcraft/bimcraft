@@ -2,7 +2,7 @@
 title: Conservare i dati degli asset e un registro di manutenzione nel modello
 summary: Usare il modello IFC consegnato per gestire l'edificio: produttore, modello, numero di serie, garanzia e vita utile per attrezzature e apparecchi, e un registro dei lavori di manutenzione eseguiti, tutto scritto nell'IFC.
 keywords: consegna, certificato di ultimazione lavori, certificato di agibilità, come costruito, pacchetto di consegna, asset, registro degli asset, facility management, fm, gestione, manutenzione, servizio, garanzia, numero di serie, codice a barre, produttore, costruttore, modello, vita utile, consegna, cobie, gemello digitale, scaduto, in scadenza, ordine di lavoro
-from: b84ac492
+from: ff3ac957
 ---
 
 La scheda {{ui:Assets}} nel pannello destro trasforma il modello IFC aperto in un registro delle attrezzature dell'edificio. Tutto viene scritto nell'IFC stesso, in set di proprietà e attività propri dell'IFC, così il prossimo programma che apre il file lo legge. Non si carica nulla e non serve un server: salvare l'IFC per conservarlo.

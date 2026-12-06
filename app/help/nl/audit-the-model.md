@@ -2,7 +2,7 @@
 title: Het model controleren: ruimten, tags, LOD, clashes en interfaces
 summary: Voer klaargezette controles uit op naamloze ruimten, ontbrekende tags, elementen onder het ontwikkelingsniveau dat de projectfase vraagt, clashes tussen disciplines en LOD 350-interfaces. Alleen advies: er wordt niets geblokkeerd.
 keywords: controle, check, naamloze ruimte, ontbrekende tag, markering, lod, ontwikkelingsniveau, mijlpaal, fase, clash, discipline, coördinatie, interface, lod 350, opening, latei, ligger, doorvoer, mantelbuis, leiding, kanaal, problemen, controlerapport, advies
-from: cc83a14d
+from: 89006c59
 ---
 
 ## Wat u gaat doen

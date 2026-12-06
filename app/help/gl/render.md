@@ -2,7 +2,7 @@
 title: Renderizar unha imaxe do modelo
 summary: Faga unha imaxe con luz do día da vista 3D: ceo, o sol na latitude do emprazamento, sombras suaves, xanelas de vidro; con WebGPU, trazado de camiños na tarxeta gráfica con ceos, cámara, mestura de luces, graduación, néboa e cola de render.
 keywords: render, predefinición, predefinicións de escena, interior, exterior, vista de sección, noite, un clic, renderizado, trazado de camiños, trazado de raios, iluminación global, reflexos, refracción, alta calidade, foto, fotorrealista, realista, imaxe, png, fixa, ceo, sol, luz do día, sombras, sombras suaves, oclusión ambiental, vidro, xanelas, metal, materiais, exposición, brillo, nubrado, crepúsculo, estudio, presentación, visualización, webgpu, reducir ruído, ceo físico, hdri, ies, profundidade de campo, panorama, balance de brancos, mestura de luces, elementos de render, exr, png de 16 bits, néboa, cáusticas, cola de render
-from: beb74cc7
+from: fe98df4c
 ---
 
 {{ui:Render}} na barra de ferramentas fai unha imaxe da vista 3D que parece luz do día: un ceo, o sol onde a latitude do emprazamento o sitúa, sombras suaves, luz de todo o ceo que escurece as esquinas, e cores que poden parecer vidro ou metal. Non se cambia o modelo nin o ficheiro.

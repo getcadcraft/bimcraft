@@ -31,7 +31,7 @@ export function mountMuiWalls(mc) {
 
   function snapAt(p, e) {
     const from = S.chain?.points[S.chain.points.length - 1] || null;
-    const res = snapPoint(p, snapCtx(), { tol: MS.pv.pxToMm(mc.SNAP_PX), from, ortho: !!e?.shiftKey, step: 15, round: from ? mc.round() : 0, align: S.tool === 'wall' });
+    const res = snapPoint(p, snapCtx(), { tol: MS.pv.pxToMm(mc.SNAP_PX), from, ortho: !!e?.shiftKey, round: from ? mc.round() : 0, align: S.tool === 'wall' });
     return mc.TR ? mc.TR.snap(p, res, { from, tol: MS.pv.pxToMm(mc.SNAP_PX), shift: !!e?.shiftKey }) : res;   // 0.12 (#1976): object snap tracking (bim-track.js)
   }
   // FX.81: the readout box steps aside when the wall being drawn (or the pointer) runs under it

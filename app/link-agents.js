@@ -52,7 +52,7 @@ export function linkTools(env) {
     },
     {
       name: 'link_walls_list', group: 'read', untrusted: true, title: 'List walls of linked models',
-      description: 'The walls of the loaded linked models that stand at a level of the open model, in that level\'s plan (millimetres): GlobalId, centre line a to b, thickness, and the link. Give devices_add a point within 600 mm of a wall face, or the wall\'s GlobalId, to put a socket, switch or panel on a linked wall.',
+      description: 'The walls of the loaded linked models that stand at a level of the open model, in that level\'s plan (millimeters): GlobalId, center line a to b, thickness, and the link. Give devices_add a point within 600 mm of a wall face, or the wall\'s GlobalId, to put a socket, switch or panel on a linked wall.',
       inputSchema: obj({ level: { type: 'string', description: 'A level of the open model: its name or GlobalId, from model_describe.', minLength: 1, maxLength: 255 }, link: LINK,
         limit: { type: 'integer', minimum: 1, maximum: 1000, description: 'Most walls to return.', default: 200 }, offset: { type: 'integer', minimum: 0, maximum: 100000, description: 'Walls to skip.', default: 0 } }, ['level']),
       run: (a) => {
@@ -63,7 +63,7 @@ export function linkTools(env) {
     },
     {
       name: 'link_rooms_list', group: 'read', untrusted: true, title: 'List rooms of linked models',
-      description: 'The rooms of the loaded linked models, placed where each link is placed: name, outline in the open model\'s millimetres, floor area, and the open model\'s level the room stands on. Spaces (IfcSpace) are used where the link has them, else the rooms its drawn walls close.',
+      description: 'The rooms of the loaded linked models, placed where each link is placed: name, outline in the open model\'s millimeters, floor area, and the open model\'s level the room stands on. Spaces (IfcSpace) are used where the link has them, else the rooms its drawn walls close.',
       inputSchema: obj({ link: LINK, limit: { type: 'integer', minimum: 1, maximum: 1000, description: 'Most rooms to return.', default: 200 }, offset: { type: 'integer', minimum: 0, maximum: 100000, description: 'Rooms to skip.', default: 0 } }),
       run: (a) => {
         some(a.link);
@@ -74,7 +74,7 @@ export function linkTools(env) {
     },
     {
       name: 'loads_check', group: 'read', untrusted: true, title: 'Electrical load of each room',
-      description: 'Adds up the electrical devices standing in each room: count, connected watts, watts per square metre, and the split by circuit. Rooms come from the open model or from its loaded linked models (rooms_from), so a services model with the architecture linked needs no copied rooms. Connected load only: no diversity is applied. Devices in no room are counted apart.',
+      description: 'Adds up the electrical devices standing in each room: count, connected watts, watts per square meter, and the split by circuit. Rooms come from the open model or from its loaded linked models (rooms_from), so a services model with the architecture linked needs no copied rooms. Connected load only: no diversity is applied. Devices in no room are counted apart.',
       inputSchema: obj({ rooms_from: ROOMS_FROM, limit: { type: 'integer', minimum: 1, maximum: 1000, description: 'Most rooms to return.', default: 200 } }),
       run: (a) => {
         const w = W(), src = roomsOrThrow(w, a.rooms_from);

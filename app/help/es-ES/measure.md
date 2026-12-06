@@ -2,7 +2,7 @@
 title: Medir distancias, áreas de caras y ubicaciones en 3D
 summary: Mida entre dos puntos de un modelo IFC con ajuste a esquinas y aristas, lea la diferencia en X, Y y Z, y mida el área de una cara plana.
 keywords: medir, medición, distancia, longitud, cota, área, área de cara, ajuste, esquina, arista, cinta, regla, holgura, ubicación, latitud, longitud, lat long, coordenadas, georreferencia, conversión de mapa, EPSG, levantamiento, coordenadas este norte, WGS 84, datum
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## Qué va a hacer

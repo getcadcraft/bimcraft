@@ -2,7 +2,7 @@
 title: "Standardregler: velg hva en ny bygning starter med"
 summary: Si én gang hvilken veggtype, hvilke nivåer, første ark, LOD-merker, enheter og verktøy en ny bygning starter med, for metriske og imperiske prosjekter, og del reglene i kontoret som en liten fil.
 keywords: standard, standarder, standardregler, regel, kontorstandard, kontorstandarder, mal, ny bygning, første veggtype, metrisk vegg, mur, LOD, detaljeringsnivå, første ark, papir, målestokk, nivåer, nivåhøyde, nivånavn, veggverktøy, enheter, del, eksport, import, json
-from: 42379aa5
+from: eeeb6b51
 ---
 
 ## Hva du skal gjøre

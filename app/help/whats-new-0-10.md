@@ -73,7 +73,7 @@ This is what changed in BimCraft 0.10, compared with 0.9. The big parts are room
 
 - Rooms and areas are straight-sided, and a room's volume is its area times the level height.
 - A curtain system has one panel type and one profile, no doors or vents, and does not follow a level moved later. Only IFC4 was tested.
-- The stage-to-LOD table, the measurement methods and the 1000 mm lintel width are our starting values, labelled so; no quantity surveyor has reviewed them.
+- The stage-to-LOD table, the measurement methods and the 1000 mm lintel width are our starting values, labeled so; no quantity surveyor has reviewed them.
 - Room names from a plan need a PDF text layer; scanned plans are not read (no OCR). The as-built IFC has not been opened in another program.
 - Docking tool groups has not been tried on two monitors.
 - The new tools were checked by automated tests in a browser, not yet by a person on a real project.

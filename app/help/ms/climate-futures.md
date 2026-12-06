@@ -2,7 +2,7 @@
 title: "Masa depan iklim: banjir, haba dan kebakaran hutan 2050 dan 2080"
 summary: Jalankan semula banjir, tahun tenaga dan saringan kebakaran hutan dengan iklim masa depan (senario SSP2-4.5 dan SSP5-8.5, tahun 2050 dan 2080) daripada pek data iklim, dipaparkan di sebelah masa kini dan masa depan.
 keywords: iklim, perubahan iklim, masa depan, 2050, 2080, ssp, cmip6, senario, aras laut, banjir, haba, fail cuaca, epw, morph, energyplus, kebakaran hutan, bushfire, cuaca kebakaran
-from: 224ecd08
+from: 2ca4d3c5
 ---
 
 Angka iklim datang daripada **pek data**, bukan daripada aplikasi. Hidupkan add-on {{ui:Masa depan iklim}} dalam Tetapan › Add-on, atau muat fail pek sendiri dalam blok {{ui:Masa depan iklim}}.

@@ -2,7 +2,7 @@
 title: "Klimaattoekomste: 2050 en 2080 vloed, hitte en veldbrand"
 summary: Laat die vloed, die energiejaar en 'n veldbrandsifting weer loop met toekomstige klimaat (scenario's SSP2-4.5 en SSP5-8.5, jare 2050 en 2080) uit 'n klimaatdata-pak, aangebied langs hede en toekoms.
 keywords: klimaat, klimaatverandering, toekoms, 2050, 2080, ssp, cmip6, scenario, seevlak, vloed, hitte, weerlêer, epw, morph, energyplus, veldbrand, bosbrand, vuurweer
-from: 224ecd08
+from: 2ca4d3c5
 ---
 
 Die klimaatsyfers kom uit 'n **datapak**, nie uit die program nie. Skakel die {{ui:Klimaattoekomste}}-byvoeging aan in Instellings › Byvoegings, of laai 'n pakketlêer van jou eie in die {{ui:Klimaattoekoms}}-blok.

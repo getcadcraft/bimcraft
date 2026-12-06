@@ -2,7 +2,7 @@
 title: O terreno, o edifício nele e os seus níveis
 summary: Desenhe o contorno do terreno, coloque e rode o edifício no terreno, acrescente níveis a alturas dadas ou divida a altura do edifício, e desenhe no nível que escolher.
 keywords: terreno, plano do terreno, linha de construção, recuo, servidão, direito de passagem, linha de propriedade, lote, parcela, limite, colocação do edifício, rodar edifício, colocar edifício, níveis, pisos, andares, adicionar níveis, dividir altura, altura entre pisos, IfcSite, IfcBuilding, IfcBuildingStorey, estrutura espacial
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## O que vai fazer

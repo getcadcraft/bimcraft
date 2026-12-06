@@ -51,3 +51,5 @@ The standard applies to every schedule, whoever sets it up: the plain schedules 
 - A set-up names its source schedule and its columns; it holds no numbers. The numbers are read from the model each time.
 - Lists that are not rows of elements (the wall assemblies and the material legend) have no layout and no export here.
 - An assistant can do all of this for you: see [Let an AI assistant work with your model](topic:assistants).
+
+Curtains and blinds, with the rod, fabric widths, tape, hooks and blind sizes for each window, are a schedule too: see [Curtains and blinds for each window](topic:curtains-and-blinds).

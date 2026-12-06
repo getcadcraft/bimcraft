@@ -2,7 +2,7 @@
 title: Auditar o modelo: cuartos, etiquetas, LOD, interferencias e interfaces
 summary: Execute comprobacións listas para cuartos sen nome, etiquetas que faltan, elementos por debaixo do nivel de desenvolvemento que pide a fase do proxecto, interferencias entre disciplinas e interfaces LOD 350. Só consello: non se bloquea nada.
 keywords: auditoría, comprobar, cuarto sen nome, etiqueta que falta, marca, lod, nivel de desenvolvemento, fito, fase, interferencia, disciplina, coordinación, interface, lod 350, oco, dintel, viga de cabezal, paso, manga, tubaxe, conduto, problemas, informe de comprobación, consultivo
-from: cc83a14d
+from: 89006c59
 ---
 
 ## O que vai facer

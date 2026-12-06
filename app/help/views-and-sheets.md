@@ -3,7 +3,7 @@ title: Views, view ranges and your own sheets
 summary: Find every plan, elevation, section, 3D view, schedule and sheet in the project browser, set how each plan is cut and what it shows, make callouts, draw lines and hatches in one view, keep settings in view templates, and arrange sheets of your own.
 section: tasks
 order: 34
-keywords: callout, callout view, detail view, enlarged plan, drafting, detail lines, drafting lines, hatch, hatch region, filled region, fill pattern, reflected ceiling plan, rcp, ceiling plan, ceiling grid, light fixtures, project browser, views, view range, crop, crop region, crop view, view scale, underlay, show another level, halftone, cut plane, cut height, top, bottom, view depth, visibility, categories, hide in view, view template, templates, sheet, sheets, title block, viewport, scale, arrange sheets, layout, pdf, plan view settings, browser
+keywords: annotations only, check annotations, fade the model, hide the model, isolate annotations, callout, callout view, detail view, enlarged plan, drafting, detail lines, drafting lines, hatch, hatch region, filled region, fill pattern, reflected ceiling plan, rcp, ceiling plan, ceiling grid, light fixtures, project browser, views, view range, crop, crop region, crop view, view scale, underlay, show another level, halftone, cut plane, cut height, top, bottom, view depth, visibility, categories, hide in view, view template, templates, sheet, sheets, title block, viewport, scale, arrange sheets, layout, pdf, plan view settings, browser
 ---
 
 ## What you'll do
@@ -22,6 +22,7 @@ Work the way BIM projects are organized: every view in one list, each plan cut w
    - **Schedules**: click one to show it under the plan.
    - **Sheets**: the sheets you made, {{ui:New sheet}}, and {{ui:Drawing set…}} for the whole set made from the model.
    - **View templates**, with {{ui:New template}}, and **Links** (the linked models).
+   - Many views? Keep them in folders of your own with {{ui:By folder}} (see Folders of your own, below).
 
 ## Set a plan's view range
 
@@ -42,7 +43,7 @@ All three are in the same dialog (the slider button beside a level):
 
 - **Scale**: the scale the plan prints at ({{ui:Print}} on the plan's bar) and comes onto a sheet at. **Fit** picks the largest standard scale that fits.
 - **Crop region**: click {{ui:Draw on the plan…}}, then click one corner and the opposite corner on the plan ({{key:Esc}} stops). The plan outside the region is veiled on screen, and you can still work there; printed, on sheets and in the drawing set, the plan shows only what is inside. {{ui:Clear}} takes the crop away. {{ui:Fit}} fits the crop.
-- **Underlay**: choose another level. Its walls, cut elements, doors and windows are drawn light under this plan, to line things up with the level below or above. You cannot pick them here, and they print light grey.
+- **Underlay**: choose another level. Its walls, cut elements, doors and windows are drawn light under this plan, to line things up with the level below or above. You cannot pick them here, and they print light gray.
 
 A view template carries the scale with the heights and categories. The crop region and the underlay always belong to the one plan.
 
@@ -88,6 +89,23 @@ Pick a line or a hatch with {{ui:Select}} on the plan. Properties changes a hatc
 
 Lines and hatches print with the plan, go onto your sheets with it and are in the drawing set. Clear **Annotations** in a view range to leave them out of that view.
 
+## Stairs in a view
+
+A plan's settings have **Stairs in this view**: outline, simple, full or by scale, with tread numbers and a break line. See the topic Stairs and railings, How stairs are drawn in a view.
+
+## Check the annotations of a view
+
+Before you issue a plan you can put the model out of the way for a minute and look at what is written on it: every door has its tag, no dimension is doubled, the note is where it should be.
+
+1. Show the floor plan, ceiling plan or callout.
+2. Next to the view's kind, choose **Annotations only**: **Model faded** draws walls, doors, fills and lines in one light gray and leaves annotations in full; **Model hidden** draws no model at all. Grid heads and the marks of sections, elevations and callouts stay in both. A banner on the plan says "Annotations only" and has **Switch off**.
+3. Choose a kind to look at one thing: **All annotations**, **Only dimensions**, **Only tags** (room tags), **Only notes** or **Only marks**.
+4. Hold {{key:Shift}} and drag across the plan to take the dimensions and notes in the box; a click takes one. Only annotations are taken while the switch is on. {{key:Delete}} deletes them, and {{key:Ctrl}}+{{key:Z}} brings them back.
+
+The switch is for this session and this view only. It is not saved in the file, in a copy of the view or in a view template, and it does not change what the view leaves out: **Switch off** gives back the plan exactly as it was. A view that leaves out annotations in its range says so on the banner; **Show them for the check** shows them until you switch off, without changing the view's settings.
+
+{{ui:Print}} with the switch on asks first: **Print as shown** or **Print the full view**. Sheets always use the full view. Detail lines and hatches are drawn with the model, so Model hidden takes them out too.
+
 ## Keep the settings in a view template
 
 1. Click {{ui:New template}} in the browser, or {{ui:Save as a template…}} in a plan's view range (that plan then uses it).
@@ -102,6 +120,29 @@ Lines and hatches print with the plan, go onto your sheets with it and are in th
 3. Drag it where it goes. With it chosen, pick a **Scale**, or leave it on the plan's own scale (when the plan has one), else the scale that fits a third of the sheet. {{ui:Take off the sheet}} removes it.
 4. Click {{ui:Save the sheet}}. It is listed under **Sheets**; click it to change it later.
 5. {{ui:Download as PDF}} saves that sheet as one page.
+
+### Folders of your own
+
+A project with many views can keep them together in folders you name: the permit set, the kitchen views, phase 2. A folder can hold any kind of view, and the lists by kind stay as they are.
+
+- Switch the top of the Project browser between {{ui:By kind}} and {{ui:By folder}}. The choice is kept in this browser. By folder shows your folders first, then **Not in a folder** with the other views, listed by kind.
+- {{ui:New folder}} (or right-click) asks for a name of 1 to 60 characters. Folders go **three levels deep** at most and a project holds up to 200.
+- **Drag** a view row onto a folder to put it in. A view sits in one folder at most. Drag onto another view in a folder to put it before or after that one, and drag a folder to reorder or nest it. Drag a view onto **Not in a folder** to take it out.
+- **Right-click** a view row (in By kind too) for {{ui:Move to folder}}: the folder it is in is ticked. The same menu has {{ui:Move up}} and {{ui:Move down}}; {{key:Alt+Up}} and {{key:Alt+Down}} do that from the keyboard.
+- **Rename** a folder in place with {{key:F2}} or from its menu. **Delete** a folder asks first and says that its views stay: they go back to **Not in a folder**, and a view is never deleted with its folder. Undo brings the folder back with what was in it.
+- A folder's menu has {{ui:Open all views}} (with view tabs on, a tab each; without them the first opens and the status line names the rest) and {{ui:Place all on a new sheet}}, which opens a new sheet with the folder's views on it. These include the views in its sub-folders.
+- A view you duplicate lands in the same folder as the view it was made from. A view you delete leaves its folder.
+- Folders are tree items with an expanded state: use the arrow keys to move between rows, Right and Left to open and close a folder.
+- Folders are kept in the project file with the views, so they come back when you open it, and older files open with no folders. They are for views only; sheets and folders that fill themselves by a rule are not built yet.
+
+### Open a view placed on a sheet
+
+- **Double-click** a placed view in the sheet editor (or choose it and press Enter) to open it. A drag moves it and never opens it.
+- **Right-click** it for {{ui:Open view}} or {{ui:Open all views of this sheet}}. In the Project Browser, the small button on a sheet's row, {{ui:Open its views}}, does the same.
+- With view tabs on, each view opens in a tab of its own; without them the first opens and the status line names the others.
+- A placed schedule opens the schedule. A title block, a picture or a note block has no view, and the status line says so.
+- The sheet editor closes to show the view: sheet changes you had not saved are not kept. Opening a view changes nothing in the model and adds no undo step.
+- **On sheet**: an open view that is placed on a sheet shows {{ui:On sheet A-101}} above it (several sheets: a short list). Click it to open that sheet; the view's frame flashes.
 
 ## What you should see
 

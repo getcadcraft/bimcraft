@@ -2,7 +2,7 @@
 title: Kütle seçenekleri yan yana tutulur
 summary: Aynı modelde birkaç kütle seçeneği tutun, birini geçerli seçenek yapın, sitenin bina hatları ve irtifaklarına karşı denetleyin, ModelCraft'tan kütle alın ve seçilen seçeneği duvarlara ve döşemelere geliştirin.
 keywords: kütle, seçenek, seçenekler, seçenek kümesi, şema, konsept, konsept tasarım, aşama 2, alternatifler, seçenekleri karşılaştır, geçerli seçenek, bina kütlesi, it çek, modelcraft, civilcraft, brüt kat alanı, izdüşüm, hacim, kütleyi geliştir, irtifak, bina hattı, geri çekilme
-from: 69a01459
+from: 5cf06f59
 ---
 
 ## Ne yapacaksınız

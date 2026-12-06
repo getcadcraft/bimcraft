@@ -2,7 +2,7 @@
 title: Kontrollér en model mod en bygherres IDS
 summary: Indlæs den .ids-fil, du har fået, og se hvert element, der ikke lever op til den, under Problemer, før du leverer IFC'en.
 keywords: ids, information delivery specification, buildingsmart, krav, levering, kontrol, validering, qa, eir, bep, egenskab, klassifikation, materiale, udbud
-from: 7b960222
+from: bfb7e801
 ---
 
 ## Hvad du skal gøre

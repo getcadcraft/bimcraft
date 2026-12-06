@@ -2,7 +2,7 @@
 title: Krahaso skanimin me modelin dhe orarin 4D
 summary: Gjykoni çdo element të modelit kundrejt një reje pikash të hapur (i ndërtuar, pjesërisht, mungon, nuk u arrit), shihni përqindjen e ndërtuar, ngjyrosni modelin sipas saj, dhe me një orar 4D të ngarkuar listoni çfarë është prapa ose përpara në ditën 4D.
 keywords: skanim, re pikash, progres, përqindje e përfunduar, i ndërtuar, mungon, prapa orarit, përpara orarit, 4D, progres në terren, devijim, siç u ndërtua, skanim lazer, dron, krahaso
-from: 6fdc9003
+from: e1bb2ce0
 ---
 
 Hapni një IFC, hapni një re pikash pranë tij (shih [Re pikash](topic:point-clouds)) dhe vendoseni mbi model. Seksioni {{ui:Compare the scan with the model}} shfaqet në panelin e djathtë kur një re është e hapur.

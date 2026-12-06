@@ -2,7 +2,7 @@
 title: Georeferenciranje s poljubno projekcijo
 summary: Povejte BimCraft, v katerem kartografskem sistemu so koordinate modela – iz celotnega seznama EPSG, katere koli cone UTM ali projekcije, ki jo sami definirate – in ga uporabite za Lokacijo, kartografske sloje in oblake točk.
 keywords: projekcija, koordinatni sistem, crs, epsg, utm, cona utm, lastna projekcija, proj4, niz proj, prj, wkt, georeferenciranje, georeference, kartografska pretvorba, ifcprojectedcrs, moje projekcije, zemljepisna širina, zemljepisna dolžina, vzhodna koordinata, severna koordinata, lambert, gauss-kruger, državna ravninska projekcija, nacionalna mreža
-from: 6894c1f2
+from: 4fd6c36f
 ---
 
 Nekateri načrti so narisani v kartografskem sistemu, ki ni na kratkem seznamu: cona UTM, nacionalna mreža ali projekcija, ki jo je nekdo zapisal kot besedilno definicijo. {{ui:Meri}} › {{ui:Koordinatni sistem…}} vam omogoča, da določite, kateri sistem uporablja model.

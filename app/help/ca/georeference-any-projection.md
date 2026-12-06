@@ -2,7 +2,7 @@
 title: Georeferència amb qualsevol projecció
 summary: Digueu a BimCraft en quin sistema de mapa estan les coordenades d'un model, des de la llista EPSG completa, de qualsevol zona UTM o d'una projecció que definiu vosaltres, i useu-ho per a Ubicació, les capes de mapa i els núvols de punts.
 keywords: projecció, sistema de coordenades, crs, epsg, utm, zona utm, projecció personalitzada, proj4, cadena proj, prj, wkt, georeferència, georeferenciació, conversió de mapa, ifcprojectedcrs, les meves projeccions, latitud, longitud, est, nord, lambert, gauss-kruger, pla estatal, quadrícula nacional
-from: 6894c1f2
+from: 4fd6c36f
 ---
 
 Alguns plànols es dibuixen en un sistema de mapa que no és a la llista curta: una zona UTM, una quadrícula nacional, o una projecció que algú va escriure com a definició de text. {{ui:Mesura}} › {{ui:Sistema de coordenades…}} us permet dir quin sistema usa el model.

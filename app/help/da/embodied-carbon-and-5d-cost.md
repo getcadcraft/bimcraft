@@ -2,7 +2,7 @@
 title: Indlejret CO2 og omkostninger på tidsplanen
 summary: Læg modellens indlejrede CO2 sammen ud fra en åben, redigerbar faktortabel, og fordel priser over 4D-tidsplanen til en omkostnings- og likviditetskurve. Begge starter fra værdier du skriver eller importerer.
 keywords: indlejret CO2, CO2, udledning, faktortabel, EPD, 5D, omkostning, likviditet, S-kurve, tidsplanomkostning, priser, mængdeudtræk priser
-from: 83e82840
+from: bda60204
 ---
 
 ## Indlejret CO2

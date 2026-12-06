@@ -32,7 +32,7 @@ This is a drafting and coordination aid. The units are generic shapes sized by t
 | Chiller, water-cooled | capacity (kW), length, width, height, water pipe size, electrical supply | chilled water out and in (one end), condenser water in and out (the other end) |
 | Heat pump, air-to-water (monobloc) | capacity (kW), length, width, height, water pipe size, system (heating or chilled water), condensate size, electrical supply | water out (supply) and in (return), condensate drain |
 
-3. Set **At**: the height of the unit's base above the level. A wall unit's base is its underside (often 2100 mm); a cassette's is its face in the ceiling; a refnet's is the height of its pipe's centre line.
+3. Set **At**: the height of the unit's base above the level. A wall unit's base is its underside (often 2100 mm); a cassette's is its face in the ceiling; a refnet's is the height of its pipe's center line.
 4. Click where it goes ({{key:R}} turns it 90°).
 
 **Capacity** is the unit's nominal cooling capacity in kW, with Btu/h beside it. With **Liquid line** and **Gas line** left on **From the table**, the unit's connections take the table's sizes for that capacity; pick a tube size to use your unit's own. A refnet's inlet is sized for both branches together, each branch for its own load.

@@ -2,7 +2,7 @@
 title: Estruturar muros, chans e cubertas
 summary: Xerar montantes, soleiras, dintés, viguetas, cabrios ou cerchas a partir do modelo e gardalos con el; refanse cando cambian os muros, os ocos, os chans ou a cuberta, e o cuadro de madeira é a lista de cortes.
 keywords: TJI, vigueta en I, táboa de vans, cargar unha táboa, estrutura, montante, soleira, soleira superior, dintel, montante principal, montante de apoio, viga de remate, vigueta de borde, cabrio, cabrio de faldón, cabrio de val, cabrio curto, táboa de cume, vigueta de teito, tirante, cercha, madeira, lista de cortes, board feet, 2x4, 2x6, espazamento, entre eixes
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## O que vai facer

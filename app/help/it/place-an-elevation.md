@@ -1,70 +1,70 @@
 ---
 title: Posiziona un prospetto e apri la sua vista
-summary: Posiziona un marcatore di prospetto sulla pianta, orientalo nella direzione in cui vuoi vedere l'edificio, poi trova il suo disegno nel browser di progetto, modificalo e inseriscilo in una tavola. Passaggi per le barre multifunzione e per il layout classico.
-keywords: prospetto, vista di prospetto, marcatore di prospetto, etichetta di prospetto, posiziona un prospetto, nuovo prospetto, crea un prospetto, prospetto esterno, vista laterale, vista frontale, vista da un punto, dove si trova il mio prospetto, apri prospetto, prospetto in una tavola, inverti prospetto, rinomina prospetto, prospetto nord, affianca viste, dividi vista, pianta e 3D affiancate
-from: a7cfd2b9
+summary: Metti un segno di prospetto sulla pianta, puntalo nel verso in cui guarda, poi trova il suo disegno nel browser di progetto, modificalo e mettilo su una tavola. Passaggi per i layout a nastro e per il layout classico.
+keywords: prospetto, vista del prospetto, segno di prospetto, etichetta del prospetto, posiziona un prospetto, nuovo prospetto, crea un prospetto, prospetto esterno, vista laterale, vista frontale, vista da un punto, dove si trova il mio prospetto, apri prospetto, prospetto su una tavola, inverti il prospetto, rinomina il prospetto, prospetto nord, viste affiancate, pianta e 3D affiancate
+from: 17e1f7ee
 ---
 
 ## Cosa farai
 
-Creerai un prospetto personale: un disegno dell'edificio visto da un punto che scegli, con l'orientamento che preferisci. Bastano due clic su una pianta. Il disegno viene poi elencato insieme agli altri prospetti dell'edificio.
+Crei un prospetto tuo: un disegno dell'edificio visto da un punto che scegli, guardando nel verso che scegli. Servono due clic su una pianta. Il disegno viene poi elencato insieme agli altri prospetti dell'edificio.
 
 :::note
-I quattro lati sono già disponibili. Ogni edificio ha i prospetti Nord, Est, Sud e Ovest nel {{ui:Project browser}} sotto {{ui:Elevations}}, senza dover posizionare nulla. Posiziona un prospetto personale quando vuoi una vista da un punto diverso: perpendicolare a un'ala inclinata, dall'interno di un cortile, oppure di una parete all'interno di una stanza.
+I quattro lati esistono già. Ogni edificio ha i prospetti Nord, Est, Sud e Ovest nel {{ui:Project browser}} sotto {{ui:Elevations}} senza posizionare nulla, e ogni pianta mostra un segno per ciascuno all'esterno dell'edificio (un cerchio con la sua lettera e un puntatore pieno verso la faccia). Clicca su un segno per aprire quel prospetto come vista. I segni si allontanano quando l'edificio cresce. Posizionane uno tuo quando vuoi una vista da un altro punto: di fronte a un'ala angolata, dall'interno di un cortile, oppure di un muro dentro un locale.
 :::
 
 ## Dove si trova lo strumento
 
-- Layout a barra multifunzione: {{ui:View}} › **Crea** › {{ui:Elevation}}.
-- Layout classico: attiva {{ui:Draw}}, poi {{ui:Build}} › {{ui:Elevation}}.
-- Qualsiasi stile di menu: il comando si chiama Elevazione; la tavolozza dei comandi lo trova e la riga di comando accetta ELEVATION.
+- Layout a nastro: {{ui:View}} › **Create** › {{ui:Elevation}}.
+- Layout classico: attiva {{ui:Draw}}. {{ui:Elevation}} e {{ui:Section}} sono pulsanti nella riga Draw, accanto a {{ui:Ceiling}} e {{ui:Roof}}.
+- Qualsiasi stile di menu: il comando si chiama Elevation; la palette dei comandi lo trova, e la riga di comando accetta ELEVATION.
 
-## Passaggi
+## Passi
 
-1. Scegli {{ui:Elevation}}. Il prospetto viene posizionato su una pianta, quindi se eri nella vista 3D BimCraft mostra la pianta del livello in cui ti trovavi. Il puntatore indica **Fai clic dove si trova il prospetto**.
-2. Fai clic nel punto da cui viene presa la vista. Per un prospetto esterno, fai clic all'esterno dell'edificio, a poca distanza dalla parete che vuoi vedere.
-3. Il puntatore ora indica **Fai clic nel modo in cui appare**. Spostati verso l'edificio: una freccia mostra la direzione e la linea corta che attraversa il primo clic è il bordo da cui si guarda la vista. Fai clic.
-4. Sulla pianta compare un cerchio con un numero e un puntatore. Questo è il marcatore di prospetto. Il primo è 1, il successivo è 2.
-5. Premi Esc per terminare, oppure continua e posiziona un altro marcatore.
+1. Scegli {{ui:Elevation}}. Un prospetto viene posizionato su una pianta, quindi se eri nella vista 3D BimCraft mostra la pianta del livello in cui ti trovavi. Il puntatore dice **Click where the elevation stands**.
+2. Clicca dove viene preso il punto di vista. Per un prospetto esterno, clicca fuori dall'edificio, a una certa distanza dal muro che vuoi vedere.
+3. Il puntatore ora dice **Click the way it looks**. Spostati verso l'edificio: una freccia indica la direzione, e la linea corta attraverso il tuo primo clic è il bordo da cui guarda la vista. Clicca.
+4. Sulla pianta compare un cerchio con un numero e un puntatore. È il segno di prospetto. Il primo è 1, il successivo 2.
+5. Premi Esc per finire, oppure prosegui e posizionane un altro.
 
-Posizionare un marcatore è un solo passaggio: {{key:Mod+Z}} lo annulla.
+Posizionare un segno è un passo: {{key:Mod+Z}} lo annulla.
 
 ## Apri il disegno
 
-Dopo il secondo clic la pianta resta davanti a te. Il disegno si trova nel {{ui:Project browser}}:
+La pianta resta davanti a te dopo il secondo clic. Il disegno è nel {{ui:Project browser}}:
 
-1. Apri {{ui:Elevations}}. Il tuo prospetto è elencato dopo i quattro lati come **Prospetto 1**.
-2. Fai clic sul pulsante a forma di matita {{ui:Edit in this view}} nella sua riga per vedere il disegno e lavorarci: sposta muri, porte, finestre e livelli, aggiungi note e quote. Vedi [Modifica nei prospetti e nelle sezioni](topic:edit-in-elevations).
-3. Fai clic sulla riga stessa per aprire il set di disegni, oppure aggiungi la vista a una tavola personale. Vedi [Viste e tavole](topic:views-and-sheets).
+1. Clicca sul segno nella pianta, oppure apri {{ui:Elevations}}. Il tuo è elencato dopo i quattro lati come **Elevation 1**.
+2. Clicca sulla sua riga (oppure sul pulsante a matita {{ui:Edit in this view}}) per vedere il disegno nell'area della pianta e lavorarci: spostare muri, porte, finestre e livelli, aggiungere note e quote. Vedi [Edit in elevations and sections](topic:edit-in-elevations).
+3. Una riga di pianta ti riporta alla pianta. Per mettere la vista su una tua tavola, vedi [Views and sheets](topic:views-and-sheets).
 
-Nel layout classico il browser di progetto si trova nel pannello sinistro mentre {{ui:Draw}} è attivo. Nei layout a barra multifunzione è la scheda {{ui:Project Browser}} sotto Proprietà.
+Nel layout classico il browser di progetto è nel pannello a sinistra mentre {{ui:Draw}} è attivo. Nei layout a nastro è la scheda {{ui:Project Browser}} sotto Properties.
 
 ## Cosa mostra la vista
 
-- Tutto ciò che si trova davanti al marcatore, fino all'edificio. Nulla dietro di esso.
-- I livelli, con i rispettivi nomi e altezze.
-- Se il marcatore si trova all'interno dell'edificio, tutto ciò in cui si trova viene tagliato in quel punto, come farebbe una sezione. Per un prospetto esterno pulito, posizionati all'esterno.
+- Tutto ciò che sta davanti al segno, fino dove arriva l'edificio. Nulla dietro di esso.
+- I piani, con i loro nomi e le loro altezze.
+- Se il segno sta dentro l'edificio, ciò in cui si trova viene tagliato lì, come farebbe una sezione. Per un prospetto esterno pulito, stai fuori.
 
-## Modificalo
+## Cambialo
 
-Seleziona il marcatore sulla pianta (fai clic sul suo cerchio con {{ui:Select}}). Proprietà offre:
+Seleziona il segno sulla pianta (tieni premuto Ctrl o Shift e clicca sul suo cerchio con {{ui:Select}}; un clic semplice apre la sua vista). Properties ha:
 
-- {{ui:Label}}: il suo numero oppure un nome personale, fino a 8 caratteri.
-- {{ui:Flip the view}}: guarda nella direzione opposta dallo stesso punto.
-- {{ui:Look as far as}}: la distanza davanti al marcatore fino a cui arriva la vista. 0 mostra tutto.
+- {{ui:Label}}: il suo numero oppure un nome tuo, fino a 8 caratteri.
+- {{ui:Flip the view}}: guarda nel verso opposto dallo stesso punto.
+- {{ui:Look as far as}}: fino a quanto davanti al segno arriva la vista. 0 mostra tutto.
 
-Premi Delete per rimuovere il marcatore e il suo disegno. Annulla li ripristina entrambi.
+Premi Delete per rimuovere il segno e il suo disegno. Undo li rimette entrambi.
 
 :::tip
-Per vedere la pianta e la vista 3D contemporaneamente mentre lavori, usa {{ui:View}} › **Finestre** › {{ui:Tile Views}} nei layout a barra multifunzione, oppure {{ui:Split}} nel layout classico. Un clic su una scheda di vista torna a una sola vista.
+Per vedere la pianta e la vista 3D insieme mentre lavori, usa {{ui:View}} › **Windows** › {{ui:Tile Views}} nei layout a nastro, oppure {{ui:Split}} nel layout classico. Un clic su una scheda di vista torna a una sola vista.
 :::
 
 ## Limiti
 
-- Un marcatore non può ancora essere trascinato o ruotato sulla pianta. Eliminalo e posizionalo di nuovo, oppure usa {{ui:Flip the view}}.
-- Nell'elenco delle viste che puoi inserire in una tavola, un prospetto personale è elencato insieme alle sezioni.
-- Le etichette di porte e finestre vengono disegnate sui quattro prospetti dei lati, non su quello che hai posizionato.
+- Un segno non può ancora essere trascinato né ruotato sulla pianta. Eliminalo e posizionalo di nuovo, oppure usa {{ui:Flip the view}}.
+- Nell'elenco delle viste che puoi aggiungere a una tavola, un prospetto tuo è elencato con le sezioni.
+- Le etichette di porte e finestre sono disegnate sui quattro prospetti laterali, non su quello che hai posizionato.
 
 ## Nel file IFC
 
-Il marcatore viene salvato nel file come IfcAnnotation denominato "Elevation 1" con tipo di oggetto "Elevation marker", nel livello in cui è stato posizionato. Gli altri programmi lo mostrano come un'annotazione; il disegno vero e proprio viene creato da BimCraft a partire dal modello ogni volta.
+Il segno è salvato nel file come un IfcAnnotation chiamato "Elevation 1" con object type "Elevation marker", nel livello su cui è stato posizionato. Un altro programma lo mostra come annotazione; il disegno stesso è fatto da BimCraft a partire dal modello ogni volta.

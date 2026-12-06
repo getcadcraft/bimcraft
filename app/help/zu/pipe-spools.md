@@ -2,7 +2,7 @@
 title: Amaspuli epayipi lensimbi namashidi amaspuli
 summary: Sika umugqa wepayipi lensimbi lebutt-weld ube amaspuli ngobude obuphezulu kakhulu nasemashidini okushisela endaweni ofaka, uwanombolo, bese ulanda ishidi ngalinye lespuli (ukubuka kwe-3D, ubude bokusika, izixhumi, ukushisela, uhlu lwezinto) njenge-PDF ne-CSV; amapayipi omoya athola uhlu lokusika lwezingxenye ezithe xaxa.
 keywords: ispuli, amaspuli, ishidi lespuli, isometric, ukwenza ngaphambili, ukwakha ngaphambili, ukushisela endaweni, ukushisela esitolo, butt weld, ubude bokusika, uhlu lokusika, bill of materials, bom, ipayipi lensimbi, ishejuli 40, inombolo yomugqa, uhlu lokusika kwepayipi lomoya, izingxenye zepayipi lomoya
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## Okuzokwenza

@@ -2,7 +2,7 @@
 title: La paleta de símbolos
 summary: Busque símbolos eléctricos y de fontanería por nombre o por imagen, marque con estrella los que usa y colóquelos en la planta con un clic.
 keywords: paleta de símbolos, botón de símbolos, seguir muro, símbolos, símbolos eléctricos, símbolos de fontanería, planta de fontanería, inodoro, WC, taza, lavabo, fregadero, bañera, ducha, sumidero, registro, grifo de manguera, calentador de agua, válvula, válvula de compuerta, agua fría, agua caliente, desagüe, ventilación, estilo de línea, favoritos, búsqueda
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## Qué hará

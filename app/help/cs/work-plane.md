@@ -2,7 +2,7 @@
 title: Pracovní rovina: nastavit, zobrazit, dívat se na ni kolmo
 summary: Pracovní rovina je rovina, kterou používají čáry modelu, text modelu a Prohlížeč pracovní roviny. Nastavte ji na úroveň, plochu, pojmenovanou referenční rovinu nebo čáru; zobrazte ji v pohledech; otevřete prohlížeč a kreslete na svislou rovinu.
 keywords: pracovní rovina, nastavit pracovní rovinu, zobrazit pracovní rovinu, referenční rovina, prohlížeč pracovní roviny, pojmenovaná rovina, plocha, úroveň, svislá rovina, kolmá rovina, kreslení na stěnu, výkres pohledu, uchopení, zarovnání, ref rovina
-from: 8aceee1d
+from: 0a10b5c2
 ---
 
 ## Co uděláte

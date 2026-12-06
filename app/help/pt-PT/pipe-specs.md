@@ -2,7 +2,7 @@
 title: Especificações de tubagem, válvulas, registos e famílias de fabricantes
 summary: Defina as suas próprias especificações de tubagem (tabelas de diâmetros com material, junta e rugosidade), guardadas no ficheiro do modelo; coloque válvulas, um filtro e registos nos troços; e importe o modelo de uma válvula ou equipamento de um fabricante como família, com portas de ligação.
 keywords: especificação de tubagem, especificações de tubagem, classe de tubagem, tubo personalizado, tabela de diâmetros, tubo, tubo higiénico, inoxidável, mapa, diâmetro exterior, espessura da parede, diâmetro interior, rugosidade, pressão nominal, csv, json, importar, exportar, folha de cálculo, norma, bpe, din, en 10357, en 10255, válvula, válvulas, válvula de borboleta, válvula de equilíbrio, válvula de regulação, filtro, registo, registo de volume, registo corta-fogo, oem, fabricante, família, famílias, portas, ligação, step, obj, gltf, ifc, radiador, convetor, aquecedor de painel, unidade de tratamento de ar, difusor, grelha
-from: bc2f7c4e
+from: 5ac7b7b4
 ---
 
 ## O que vai fazer

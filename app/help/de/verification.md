@@ -2,7 +2,7 @@
 title: Elemente als geprüft oder vor Ort verifiziert markieren
 summary: Ein Element, das aus einer PDF oder einem Scan gelesen wurde, ist ungeprüft, bis Sie es prüfen. Markieren Sie Elemente als geprüft oder als vor Ort verifiziert (LOD 500) mit Angabe, wer sie gemessen hat, wann und wie, und übergeben Sie ein Ist-Modell, aus dem hervorgeht, welches welches ist.
 keywords: ungeprüft, verifiziert, geprüft, vor Ort verifiziert, Ist-Modell, as-built, lod 500, Abschluss, Übergabe, vor Ort gemessen, Maßband, Laser, Scan, Vermessung, Bestandsgebäude, Umbau, als geprüft markieren, Verifizierung, Stufe 7
-from: df35d908
+from: a5c1e115
 ---
 
 ## Was Sie tun

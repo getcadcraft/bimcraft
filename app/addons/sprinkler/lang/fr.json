@@ -35,5 +35,6 @@
   "room.model": "Pièce du modèle",
   "room.pick": "Choisir une pièce…",
   "room.none": "Aucune pièce dans le modèle pour l'instant",
-  "err.noroom": "Cette pièce n'est plus dans le modèle."
+  "err.noroom": "Cette pièce n'est plus dans le modèle.",
+  "hazard.option": "{label} — {density} mm/min sur {area} m²"
 }

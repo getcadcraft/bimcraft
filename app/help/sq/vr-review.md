@@ -2,7 +2,7 @@
 title: Shqyrtoni modelin me një kufje VR
 summary: Ecni nëpër modelin IFC në madhësi reale me një kufje VR: kërceni, rrotulloheni, matni, e prisni hapur, vendosni çështje BCF me një imazh, shikoni si model mbi tavolinë, dhe takoni të tjerët e një seance të drejtpërdrejtë.
 keywords: vr, realitet virtual, kufje, webxr, xr, imersiv, quest, oculus, vive, index, pico, ecje nëpër, shëtitje, teleport, shqyrtim projekti, koordinim, shqyrtim, matje, prerje, çështje, bcf, sipërfaqe tavoline, model shkalle, prani, avatarë, drejtpërdrejt, së bashku
-from: 8994b36d
+from: 0c614a89
 ---
 
 {{ui:VR}} në shirit ju vendos brenda modelit me një kufje VR, në madhësi reale. Qëndroni aty ku është kamera e pamjes 3D, në dyshemenë poshtë saj, duke parë për nga e njëjta anë. Kufja shfaq atë që shfaq pamja 3D: katet, elementët dhe modelet e fshehura mbeten të fshehura, dhe materialet e lyera vijnë me ju. Asgjë nuk ngarkohet: shfletuesi e vizaton në këtë kompjuter (ose në shfletuesin e vet të kufjes).

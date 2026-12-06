@@ -2,7 +2,7 @@
 title: Estimar las cargas de calefacción y enfriamiento
 summary: La pérdida de calor de cada habitación, su calefacción a lo largo de un año por grados-día y su pico de enfriamiento, a partir de lo que la delimita en el modelo y del valor U de cada elemento, con todas las entradas a la vista. Una ayuda de diseño, no un cálculo de cumplimiento.
 keywords: energía, calefacción, enfriamiento, pérdida de calor, carga de calor, carga de enfriamiento, valor u, transmitancia térmica, grados-día, hdd, ventilación, cambios de aire, ganancias internas, ganancia solar, lambda, conductividad, aislamiento, diseño preliminar, análisis, habitaciones, espacios
-from: ec312d20
+from: 28bcb3f6
 ---
 
 En la pestaña {{ui:Luz natural}}, después de {{ui:Calcular}}, abra {{ui:Cargas de calefacción y enfriamiento}} y haga clic en {{ui:Calcular las cargas}}. Cada habitación obtiene su **pérdida de calor** en un día de diseño frío, su **calefacción a lo largo de un año** y su **pico de enfriamiento** en un día caluroso. No se sube nada; no cambia nada del modelo a menos que escriba un valor U.

@@ -3,7 +3,7 @@ title: Color elements by a property
 summary: Paint every element by the value of one property, such as its class, type, storey, material, fire rating or cost, read the legend, click a value to show only those elements, and save the colors as a scheme to use on other models.
 section: tasks
 order: 26
-keywords: color, colour, color by, legend, smart view, appearance, property, type, material, fire rating, filter, isolate, theme, values, scheme, color scheme, save colors, reuse, team, json, swatch
+keywords: white model, pastel, ready look, color, colour, color by, legend, smart view, appearance, property, type, material, fire rating, filter, isolate, theme, values, scheme, color scheme, save colors, reuse, team, json, swatch
 ---
 
 ## What you'll do
@@ -41,6 +41,17 @@ See at a glance how a property is spread over the model: which walls are externa
 
 - **A property is missing from the list.** No element with a shape in the model has it. Properties of storeys and spaces themselves are not listed.
 - **Everything is the same color.** Every element has the same value, or none: look at the legend's counts.
+
+## Ready looks: White model and Pastel by kind
+
+The top of the Property list holds two ready looks, before the properties.
+
+- **White model.** Every element is one color, white on Paper and a light gray on Model so it stays visible. Tick **Keep glass** (on to start) and windows and curtain walls keep their see-through look; untick it and they turn white too.
+- **Pastel by kind.** Soft colors by kind: walls, floors and slabs, roofs, doors, windows, stairs and railings, furniture, structure, services, site and other. The legend lists the kinds with counts; click one to show only those elements, Shift+H brings them back.
+
+Change a color with its swatch and **Save scheme** keeps the look with your colors; **Open scheme…** applies it in another model. An older build refuses such a file with "not a BimCraft color scheme". **Off** brings the model's own colors back.
+
+These looks paint the 3D view. Plans, sections, elevations, sheets and the PDF do not take them yet, and the look is not kept per view or in the saved file yet.
 
 ## Next
 

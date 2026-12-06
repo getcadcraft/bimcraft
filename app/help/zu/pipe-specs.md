@@ -2,7 +2,7 @@
 title: Izinkombandlela zepayipi, amavalvu, amadampha kanye nemindeni yabakhiqizi
 summary: Setha izinkombandlela zakho zepayipi (amathebula osayizi anempahla, ukuhlangana kanye nokuqina), ogcinwa kufayela lemodeli; faka amavalvu, isihlungi kanye namadampha emigqeni; bese ulethe imodeli yevalvu noma yesisetshenziswa somkhiqizi njengomndeni onamaphothi okuxhuma.
 keywords: inkombandlela yepayipi, izinkombandlela zepayipi, inkombandlela yokwakha, ipayipi elenziwe ngokwakho, ithebula losayizi, ithubhu, ithubhu yokuhlanzeka, insimbi engagqwali, ishejuli, ububanzi bangaphandle, ukhulu wodonga, ububanzi bangaphakathi, ukuqina, izinga lokucindezela, csv, json, ngenisa, hambisa, ishidi, umgaqo, bpe, din, en 10357, en 10255, ivalvu, amavalvu, ivalvu yebhathafula, ivalvu yokulinganisa, ivalvu yokulawula, isihlungi, idampha, idampha levolumu, idampha lomlilo, oem, umkhiqizi, umenzi, umndeni, imindeni, amaphothi, ukuxhuma, step, obj, gltf, ifc, iradiyetha, ikhonvekhtha, ipaneli yokushisa, umphathi womoya, isikhishi, igridi
-from: bc2f7c4e
+from: 5ac7b7b4
 ---
 
 ## Okuzokwenza

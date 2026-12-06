@@ -2,7 +2,7 @@
 title: Vlerëso ngarkesat e ngrohjes dhe ftohjes
 summary: Humbja e nxehtësisë e secilës dhomë, ngrohja gjatë një viti sipas ditë-shkallëve dhe kulmi i ftohjes, nga ajo që e kufizon në model dhe vlera U e çdo elementi, me çdo hyrje të shfaqur. Mjet projektimi, jo llogaritje përputhshmërie.
 keywords: energji, ngrohje, ftohje, humbje nxehtësie, ngarkesë nxehtësie, ngarkesë ftohjeje, vlerë U, transmetim termik, ditë-shkallë, hdd, ventilim, ndërrime ajri, fitime të brendshme, fitim diellor, lambda, përçueshmëri, izolim, projektim fillestar, analizë, dhoma, hapësira
-from: ec312d20
+from: 28bcb3f6
 ---
 
 Te {{ui:Drita e ditës}}, pas {{ui:Llogarit}}, hap {{ui:Ngarkesat e ngrohjes dhe ftohjes}} dhe kliko {{ui:Llogarit ngarkesat}}. Çdo dhomë merr **humbjen e nxehtësisë** në një ditë projektimi të ftohtë, **ngrohjen gjatë një viti** dhe **kulmin e ftohjes** në një ditë të nxehtë. Asgjë nuk dërgohet në rrjet, dhe asgjë nuk ndryshon në model përveç nëse shkruan një vlerë U.

@@ -2,7 +2,7 @@
 title: Merenje rastojanja, površina lica i položaja u 3D
 summary: Merite između dve tačke IFC modela uz hvatanje za uglove i ivice, pročitajte razliku duž X, Y i Z i izmerite površinu ravnog lica.
 keywords: merenje, mera, rastojanje, dužina, kota, površina, površina lica, hvatanje, ugao, ivica, traka, lenjir, slobodan prostor, položaj, geografska širina, geografska dužina, lat long, koordinate, georeferenca, konverzija karte, EPSG, geodetsko snimanje, istočne koordinate, severne koordinate, WGS 84, datum
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## Šta ćete uraditi

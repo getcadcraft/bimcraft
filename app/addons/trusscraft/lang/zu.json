@@ -107,6 +107,7 @@
   "plates.loaded": "Amapuleti {n} alayishwe ethebulini \"{label}\".",
   "plates.reset": "Buyela kolandelwano lwamapuleti okubamba indawo.",
   "plates.reset.btn": "Sebenzisa uchungechunge lwamapuleti okubamba indawo",
+  "plates.label": "Ithebula lamapuleti akho",
   "ends": "Amaphethelo ophahla (imbonelo ebhalwe)",
   "ends.gable": "Amaphethelo e-gable",
   "ends.hip": "Amaphethelo e-hip",
@@ -160,5 +161,27 @@
   "cad.col.force": "Amandla amakhulu kN",
   "cad.col.plate": "Ipuleti",
   "cad.col.source": "Ithebula lamapuleti",
-  "cad.beyond": "ngaphaya kwethebula"
+  "cad.beyond": "ngaphaya kwethebula",
+  "truss.mouth": {
+    "one": "Isethi ye-valley: {n} uthrasi oyinhloko uphela emlonyeni wephiko. Badinga uthrasi wegedlule noma udonga oluthwala umthwalo emlonyeni: imithwalo yegedlule kanye nosayizi wokuqala webhimu kuhlelwe nesethi (izinsekelo zalo kanye nezindonga noma izinsika ezingaphansi kwazo AKUKLANYELWE lapha).",
+    "other": "Isethi ye-valley: {n} izithrasi eziyinhloko ziphela emlonyeni wephiko. Zidinga uthrasi wegedlule noma udonga oluthwala umthwalo emlonyeni: imithwalo yegedlule kanye nosayizi wokuqala webhimu kuhlelwe nesethi (izinsekelo zalo kanye nezindonga noma izinsika ezingaphansi kwazo AKUKLANYELWE lapha)."
+  },
+  "truss.valleyload.main": "Isethi ye-valley: izithrasi ze-valley ({n}) zimi phezu kophahla oyinhloko (umgogo wephiko uphakama {ridge} mm ngaphezu kwepuleti). Imimpendulo yazo yokugcina ilayisha amakhodi asezansi wezithrasi eziyinhloko, futhi lezo zithrasi eziyinhloko ziklanywa ngazo.",
+  "truss.mouthgirder.note": {
+    "one": "Ugodolo womlomo (uthrasi wegedlule noma udonga oluthwala umthwalo emlonyeni wephiko), ubude {span} mm, uthwala {n} isiphetho sothrasi oyinhloko: inhlanganisela ebusayo \"{name}\" inikeza M {M} kN·m, V {V} kN, izimpendulo zokuthwala {RA} kN kanye {RB} kN (D {dRA} / {dRB}, S {sRA} / {sRB} kN).",
+    "other": "Ugodolo womlomo (uthrasi wegedlule noma udonga oluthwala umthwalo emlonyeni wephiko), ubude {span} mm, uthwala {n} iziphetho zothrasi oziyinhloko: inhlanganisela ebusayo \"{name}\" inikeza M {M} kN·m, V {V} kN, izimpendulo zokuthwala {RA} kN kanye {RB} kN (D {dRA} / {dRB}, S {sRA} / {sRB} kN)."
+  },
+  "truss.mouthsize.nofb": "Usayizi wegedlule womlomo: itafula lezinhlobo alinayo i-Fb (ukugoba) yalolu hlobo, ngakho igedlule alilinganiselwa. Faka i-Fb ukuze uthole usayizi wokuqala (kudingeka imodulisi yesigaba ye-{M} kN·m ÷ Fb).",
+  "truss.mouthsize.toobig": "Usayizi wegedlule womlomo: ibhimu {id} ({b} × {d} mm) liyeqile ngisho (ukugoba {pct} % ye-Fb{defl}). Sebenzisa uthrasi wegedlule, i-glulam noma i-LVL, noma udonga oluthwala umthwalo: umklami wothrasi uyawulinganisa.",
+  "truss.mouthsize.toobig.defl": ", ukushona {max} mm, umkhawulo {limit} mm",
+  "truss.mouthsize.first": "Usayizi wokuqala wegedlule womlomo, uma kuyibhimu: {id} ({b} × {d} mm), ukugoba {pct} % ye-Fb {Fb} MPa × CD{defl}{bearing}. Ukushaya, ukuqinisa ohlangothini, ukubethelwa kwezingqimba kanye nezinsika noma izindonga ezingaphansi kwayo akuhlolwa lapha: kungumklami wothrasi.",
+  "truss.mouthsize.first.defl": ", ukushona kwesisindo esimile neqhwa {max} mm{limit}",
+  "truss.mouthsize.first.limit": " (umkhawulo {max} mm, span / {span})",
+  "truss.mouthsize.first.nolimit": " (akukho mkhawulo ofakiwe, akukho okuhlolwayo)",
+  "truss.mouthsize.first.bearing": ", ukuthwala okungenani {len} mm ekugcineni ngakunye, imthwalo {R} kN (Fcp {Fcp} MPa)",
+  "truss.valleyload.onmain": {
+    "one": "Izithrasi ze-valley esigxotsheni esiyinhloko: {n} uthrasi oyinhloko uthatha imimpendulo yawo yokugcina njengemithwalo yamaphoyinti esigxotsheni esiphezulu (enkulu kunazo zonke: {id}, D {D} kN, S {S} kN cishe {x} mm kusukela ekuqaleni kwayo). Lezo zithrasi ziklanywa ngazo, ngayinye ephoyinteni lepaneli yayo.",
+    "other": "Izithrasi ze-valley esigxotsheni esiyinhloko: {n} izithrasi eziyinhloko zithatha imimpendulo yazo yokugcina njengemithwalo yamaphoyinti esigxotsheni esiphezulu (enkulu kunazo zonke: {id}, D {D} kN, S {S} kN cishe {x} mm kusukela ekuqaleni kwayo). Lezo zithrasi ziklanywa ngazo, ngayinye ephoyinteni lepaneli yayo."
+  },
+  "truss.valleyload.lost": "Izithrasi ze-valley esigxotsheni esiyinhloko: ukuphela kwe-valley kwezi: {ids} kuwela lapho isigxotsha esiphezulu singenawo ukuhlangana (esiphethweni noma ngaphesheya kwesidenge), ngakho lowo mthwalo UNGEKHO kulokhu kuklanywa: hlola lezo zithrasi ngawo."
 }

@@ -2,7 +2,7 @@
 title: Skupovi tipova: dijelite tipove zidova kao otvorene datoteke
 summary: Spremite tipove zidova s njihovim slojevima, materijalima, oznakama i kodovima klasifikacije te obiteljima kao jednu otvorenu datoteku (običan JSON ili IFC) i dodajte ih u drugi projekt. Tipovi zidova iz IFC datoteke drugog programa također se mogu čitati.
 keywords: skup tipova, tipovi, tip zida, dijeljenje, izvoz, uvoz, knjižnica, otvoreni format, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, materijali, slojevi, predložak, standard ureda, obitelji
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## Što ćete napraviti

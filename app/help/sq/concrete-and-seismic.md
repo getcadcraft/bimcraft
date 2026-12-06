@@ -2,7 +2,7 @@
 title: Kontrollo elementët e betonit dhe bëj ngarkesat sizmike
 summary: Konfiguro shufrat e trarëve dhe kolonave prej betoni të modelit të hapur, kontrolloji sipas ACI 318-19, bëj forcat ekuivalente anësore sipas ASCE 7-22 mbi dysheme të ngurta, dhe shiko zhvendosjen e katit. Një ndihmës për inxhinierin që kontrollon.
 keywords: beton, beton i armuar, ACI 318, ACI 318-19, armaturë, trar, kolonë, prerje, lidhëse, sizmik, tërmet, forcë ekuivalente anësore, ELF, ASCE 7-22, zhvendosje, zhvendosje kati, dysheme, diafragmë e ngurtë, peshë kati, shfrytëzim, strukturor, inxhinier, analizë
-from: 2f342e72
+from: 2b979335
 ---
 
 Blloqet {{ui:Concrete members}} dhe {{ui:Seismic loads}} te skeda {{ui:Analysis}} kontrollojnë trarët dhe kolonat prej betoni të armuar të IFC-së së hapur, dhe bëjnë forcat anësore të një tërmeti mbi dyshemetë e kornizës së saj. Janë të njëjtët blloqe si ato të DetailCraft, të ekzekutuara pas analizës së skedës {{ui:Analysis}}, dhe ruhen në IFC me cilësimet e tjera të analizës.

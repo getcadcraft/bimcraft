@@ -205,5 +205,13 @@
   "ec.u.env.note": "Il pulsante del soffitto scrive il fattore U dell'intero assieme della tabella del sottotetto in ogni elemento del tetto (IfcRoof e solai tipizzati come tetto); il pulsante del pavimento scrive il fattore U della tabella del pavimento sopraelevato nei solai del livello più basso. Una sola operazione di annulla per ciascuno. Un solaio piano di soffitto sotto un sottotetto non viene scritto: se i carichi si fermano lì, il valore va inserito a mano.",
   "ec.u.done.roof": "U {si} W/m²K ({u} Btu/h·ft²·°F) scritto in {n} elementi del tetto.",
   "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) scritto in {n} solai di pavimento.",
-  "ec.err.no-model": "Aprire prima un modello."
+  "ec.err.no-model": "Aprire prima un modello.",
+  "ec.err.u-range": "Il valore U è fuori intervallo.",
+  "ec.err.pack": "Impossibile leggere il pacchetto del codice energetico: {why}",
+  "ec.lib.ribd.empty": "vuoto",
+  "ec.lib.ribd.stray_end": "riga {n}: una fine senza oggetto",
+  "ec.lib.ribd.not_understood": "riga {n}: non riconosciuta",
+  "ec.lib.ribd.value": "riga {n}: valore non riconosciuto",
+  "ec.lib.ribd.not_closed": "l'ultimo oggetto non è chiuso",
+  "ec.lib.ribd.no_ruleset": "nessuna riga del set di regole"
 }

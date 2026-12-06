@@ -2,7 +2,7 @@
 title: Ẩn, cô lập và xuyên thấu cấu kiện
 summary: Chọn nhiều cấu kiện, ẩn chúng, chỉ hiển thị chúng, hoặc hiển thị chúng cùng mọi thứ khác ở chế độ xuyên thấu, rồi hiển thị lại tất cả.
 keywords: ẩn, cô lập, xuyên thấu, trong suốt, bóng ma, tia X, hiện tất cả, hiện lại, chọn nhiều, lựa chọn nhiều, nhấn Ctrl, nhấn Shift, khả năng hiển thị
-from: 97e98b8c
+from: 08748fc5
 ---
 
 ## Bạn sẽ làm gì

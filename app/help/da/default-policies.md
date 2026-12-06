@@ -2,7 +2,7 @@
 title: "Standardpolitikker: angiv hvad en ny bygning starter med"
 summary: "Angiv én gang hvilken vægtype, hvilke niveauer, første ark, LOD-tags, enheder og værktøj en ny bygning starter med, både for metriske og imperiale projekter, og del politikkerne på tværs af kontoret som en lille fil."
 keywords: standard, standarder, standardpolitikker, politik, kontorstandard, kontorstandarder, skabelon, ny bygning, første vægtype, metrisk, murværk, LOD, udviklingsniveau, første ark, papir, målestok, niveauer, etagehøjde, niveaunavne, vægværktøj, enheder, del, eksport, import, json
-from: 42379aa5
+from: eeeb6b51
 ---
 
 :::note

@@ -9,6 +9,8 @@ import { topLevelChoices, wallTypes, typeName, typeThickness, wallType } from '.
 import { el } from './ui-util.js';
 import { fmtLen, parseLen, parsePitch, fmtPitch, fmtArea } from './model-units.js';
 import { handKind, openingType, libraryBase } from './model-openings.js';
+import { previewModel } from './opening-preview.js';   // MW.86: the picture in the Door and Window options
+import { openingPicture } from './opening-preview-ui.js';
 import { openingFamilies, familyWriter, readFamilies } from './family-ops.js';
 import { familyFor, sizeValues, sizeKey } from './family-model.js';
 import { ModelWriter } from './model-write.js';
@@ -89,15 +91,78 @@ export function mountMuiTools(ctx) {
     ui.wallH.value = fmtLen(S.wall.height, S.units);
   }
 
+  // ---- MW.86: the picture of the next door or window (the options bar's thumbnail and pop-out, the Properties palette while placing) ----
+  const openPics = { door: new Set(), window: new Set() }, openShow = {};
+  /** The next door / window of the tool in a wall, as opening-preview.js draws it (null for a Library one, which has its own body). */
+  function nextOpeningModel(kind) {
+    const o = S.open[kind];
+    return !o || o.lib ? null : previewModel({ kind, typeKey: o.typeKey, width: o.width, height: o.height, sill: o.sill || 0, hand: o.hand, face: o.face || 'left', offset: o.width * 0.8 }, { t: 203.2, len: o.width * 2.6, extSide: 'left' });
+  }
+  function pickNextOpening(kind, z) {
+    const o = S.open[kind];
+    if (z.sets.hand) o.hand = z.sets.hand; if (z.sets.face) o.face = z.sets.face;
+    if (S.hover && S.tool === kind) S.hover.hand = o.hand;
+    drawOverlay();
+    if (openShow[kind]) openShow[kind](); else S.openPic?.[kind]?.();
+  }
+  /** One picture of the next door / window, kept up to date with the tool: size 'props' | 'bar' | 'pop' | 'thumb' → { root, refresh, svg }. */
+  function openingPictureFor(kind, size = 'props') {
+    const pic = openingPicture({ size, model: () => nextOpeningModel(kind), pick: (z) => pickNextOpening(kind, z) });
+    openPics[kind].add(pic.refresh);
+    return pic;
+  }
+  /** The options bar's slot: a small button showing the picture (not clickable itself) and the full picture in a pop-out under it. */
+  function barThumb(kind) {
+    const thumb = openingPictureFor(kind, 'thumb');
+    thumb.svg.setAttribute('tabindex', '-1'); thumb.svg.setAttribute('aria-hidden', 'true'); thumb.svg.removeAttribute('role');
+    const btn = el('button', { type: 'button', className: 'opv-tbtn', title: t('opv.thumb.title'), 'aria-expanded': 'false', 'data-model-opv-thumb': kind }, thumb.root);
+    const pop = el('div', { className: 'opv-popout', role: 'dialog', 'aria-label': t('opv.title'), hidden: true, 'data-model-opv-pop': kind });
+    const big = openingPictureFor(kind, 'pop');
+    pop.append(big.root);
+    const place = () => { const r = btn.getBoundingClientRect(); pop.style.left = Math.max(4, Math.min(r.left, window.innerWidth - pop.offsetWidth - 4)) + 'px'; pop.style.top = (r.bottom + 4) + 'px'; };
+    const outside = (e) => { if (!pop.contains(e.target) && !btn.contains(e.target)) close(); };
+    // Esc closes the pop-out only (the tool stays on): caught first, on window in the capture phase, as plan-group-ui.js does
+    const esc = (e) => { if (e.key === 'Escape' && !pop.hidden) { e.preventDefault(); e.stopImmediatePropagation(); close(); btn.focus({ preventScroll: true }); } };
+    function close() {
+      if (pop.hidden) return;
+      pop.hidden = true; btn.setAttribute('aria-expanded', 'false');
+      document.removeEventListener('pointerdown', outside, true); window.removeEventListener('keydown', esc, true); window.removeEventListener('resize', close);
+    }
+    function open() {
+      document.body.append(pop);   // fixed, outside the bar: the options row clips what hangs below it
+      big.refresh(); pop.hidden = false; btn.setAttribute('aria-expanded', 'true'); place();
+      document.addEventListener('pointerdown', outside, true); window.addEventListener('keydown', esc, true); window.addEventListener('resize', close);
+      big.svg.focus({ preventScroll: true });
+    }
+    btn.addEventListener('click', () => (pop.hidden ? open() : close()));
+    // the thumbnail hides with the picture (a Library door or window has none); the pop-out closes when the tool changes
+    openPics[kind].add(() => { btn.hidden = thumb.root.hidden; if (btn.hidden || S.tool !== kind) close(); });
+    return btn;
+  }
+
   function fillOpeningOpts() {
     for (const kind of ['door', 'window']) {
       const sel = root.querySelector(`[data-model-otype="${kind}"]`), wIn = root.querySelector(`[data-model-ow="${kind}"]`), hIn = root.querySelector(`[data-model-oh="${kind}"]`);
       if (!sel) continue;
       const o = S.open[kind], sill = kind === 'window' ? root.querySelector('[data-model-osill]') : null;
-      const flipBtn = root.querySelector(`[data-mopts="${kind}"] [data-model-flip]`);
+      // 2026-12-04: the docked layouts move the options row above <main>, outside root: look in the whole page too (workspace-bimcraft.js toolOptions)
+      const inPage = (sel) => root.querySelector(sel) || document.querySelector(sel);
+      const flipBtn = inPage(`[data-mopts="${kind}"] [data-model-flip]`);
       const show = () => {
         if (document.activeElement !== wIn) wIn.value = fmtLen(o.width, S.units); if (document.activeElement !== hIn) hIn.value = fmtLen(o.height, S.units); if (sill && document.activeElement !== sill) sill.value = fmtLen(o.sill, S.units);
         // 0.6 BIM-F2: a type with no hand (fixed, hung, picture, double doors) has nothing to flip
+        // MW.86: the picture of the door or window in a wall: a click sets the hand (and the side) of the next one placed
+        const slot = inPage(`[data-model-opv="${kind}"]`), freeBtn = inPage(`[data-model-opv-free="${kind}"]`);
+        openShow[kind] = show;
+        S.openPic = S.openPic || {};
+        if (slot && !S.openPic[kind]) {
+          S.openPic[kind] = () => { for (const r of openPics[kind]) r(); };
+          // 2026-12-04 (owner): the options bar holds a thumbnail the bar's height, a fixed width so Flip never moves; a click opens the full picture under it
+          slot.replaceChildren(barThumb(kind));
+          if (freeBtn) freeBtn.addEventListener('click', () => { delete S.open[kind].face; drawOverlay(); openShow[kind](); });
+        }
+        S.openPic[kind]?.();   // every picture of it: the bar's thumbnail and pop-out, the Properties palette's
+        if (freeBtn) freeBtn.hidden = !o.face;
         const hk = handKind(openingType(o.typeKey));
         if (flipBtn) { flipBtn.hidden = !hk; flipBtn.title = t(hk === 'hinges' ? 'model.ot.flip.title' : 'model.ot.flip.slide.title'); }
         // 2026-11-02: holding a Library door / window, the list names it and its size can't be typed (it is the size it was made)
@@ -295,8 +360,9 @@ export function mountMuiTools(ctx) {
     if (!o || !handKind(openingType(o.typeKey))) return;
     o.hand = o.hand === 'b' ? 'a' : 'b';
     if (S.hover) S.hover.hand = o.hand;
+    S.openPic?.[S.tool]?.();   // MW.86: the picture follows
     drawOverlay();
   }
 
-  return { setTool, drawTop, fillWallOpts, fillOpeningOpts, famW, projectWallType, sizeName, fillSlabOpts, hoverSlab, slabPreview, placeSlab, placeFree, libraryPlaced, placeLibrary, flipHand };
+  return { setTool, drawTop, fillWallOpts, fillOpeningOpts, famW, projectWallType, sizeName, fillSlabOpts, hoverSlab, slabPreview, placeSlab, placeFree, libraryPlaced, placeLibrary, flipHand, openingPictureFor };
 }

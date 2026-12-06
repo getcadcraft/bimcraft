@@ -2,7 +2,7 @@
 title: Saada toru pingeanalüüsi või isomeetria programmi ja loe tagasi (PCF)
 summary: Kirjuta mudeli torulinad PCF-torukomponentide failina või loe PCF-fail pingeanalüüsi või isomeetria programmist ja joonista selle toru liinidena.
 keywords: pcf, torukomponentide fail, torustiku pinge, pingeanalüüs, isomeetria, isomeetriad, eksport, import, torustik, terastoru, töö teisaldamine, muu tarkvara
-from: 24f91355
+from: 428995f1
 ---
 
 ## Mida sa teed

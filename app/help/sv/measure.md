@@ -2,7 +2,7 @@
 title: Mät avstånd, ytarea och platser i 3D
 summary: Mät mellan två punkter i en IFC-modell med fångst till hörn och kanter, läs skillnaden längs X, Y och Z och mät arean på en plan yta.
 keywords: mät, mätning, avstånd, längd, måttsättning, area, ytarea, fångst, hörn, kant, måttband, linjal, frigång, plats, latitud, longitud, lat long, koordinater, georeferens, kartkonvertering, EPSG, mätning, östvärde, nordvärde, WGS 84, datum
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## Vad du gör

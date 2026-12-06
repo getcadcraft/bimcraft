@@ -2,7 +2,7 @@
 title: "Políticas predeterminadas: defina con qué empieza un edificio nuevo"
 summary: "Indique una vez qué tipo de muro, plantas, primera hoja, etiquetas LOD, unidades y herramienta tiene un edificio nuevo, tanto para proyectos métricos como imperiales, y comparta las políticas en la oficina como un archivo pequeño."
 keywords: predeterminado, predeterminados, políticas predeterminadas, política, estándar de oficina, valores de oficina, plantilla, edificio nuevo, primer tipo de muro, muro métrico, fábrica, LOD, nivel de desarrollo, primera hoja, papel, escala, plantas, altura de planta, nombres de planta, herramienta muro, unidades, compartir, exportar, importar, json
-from: 42379aa5
+from: eeeb6b51
 ---
 
 ## Qué va a hacer

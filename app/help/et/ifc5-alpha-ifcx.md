@@ -2,7 +2,7 @@
 title: IFC5 alfa (IFCX-failide) avamine ja eksport
 summary: Laborivalik IFC5 alfa failivormingu (.ifcx) jaoks. Avage fail koos selle kihtidega, vaadake, mida lugemine ei suutnud kontrollida, ning eksportige avatud mudelid. Vorming on veel muutumas, seega lugege enne.
 keywords: ifc5, ifcx, alfa, buildingsmart, json, kihid, skeem, labor, kogused, qto, eksport, import
-from: cffe1669
+from: 410b2b5e
 ---
 
 IFC5 alfa (faililõpuga {{ui:.ifcx}}) on vorming, mida buildingSMART veel kujundab. See ei ole lõplik: failid ja meie nende lugemine võivad muutuda. Sellepärast on see laborivalik ja lugemine tuleb esimesena.

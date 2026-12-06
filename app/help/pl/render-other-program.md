@@ -2,7 +2,7 @@
 title: Rysowanie obrazu innym programem
 summary: Nasz własny śledzący promienie rysuje obraz Renderuj; inny program może go narysować tylko przez dodatek silnika renderowania w CadCraft Studio. Co jest przenoszone i dlaczego niektórych programów nigdy się nie proponuje.
 keywords: renderowanie, silnik, zewnętrzny program, silnik dodatku, studio, tło, kolejka, usd, gltf, narysowany przez, blender, gpl
-from: 652b413c
+from: d7eb620b
 ---
 
 Obraz w oknie {{ui:Renderuj}} rysują **nasze własne silniki**: {{ui:Szybki}} i śledzenie promieni, w przeglądarce i w CadCraft Studio. Inny program może go narysować tylko wtedy, gdy przynosi go **dodatek silnika renderowania**: zob. [Dodawanie silnika renderowania za pomocą dodatku](topic:render-engine-addons). Aby przenieść scenę do innego programu i dalej w nim pracować, użyj [Otwierania sceny w innym programie](topic:render-open-in) lub [Wysyłania sceny do silnika gier](topic:render-unreal).

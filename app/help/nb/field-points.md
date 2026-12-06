@@ -2,7 +2,7 @@
 title: Punkter for utsetting og kontroll av innmålte punkter
 summary: Nummerer stedene et mannskap setter ut fra den åpne modellen — søylesentre, veggender, ankerbolter, hylser og ethvert element du velger — skriv dem til en totalstasjon, og les mannskapets innmålte punkter tilbake for å se hva som avviker.
 keywords: utsettingspunkter, utsetting, sette ut, totalstasjon, oppmåling, punktfil, csv, txt, pnezd, penzd, xyz, nord, øst, høyde, innmålt, kontroll, toleranse, avvik, ankerbolter, søylesenter, veggender, hylser, oppmålingskoordinater, kartomregning
-from: acea9606
+from: 00e14a8c
 ---
 
 Fanen {{ui:Punkter}} til høyre lager punktene et mannskap setter ut på byggeplassen fra den åpne modellen, og kontrollerer punktene de måler etterpå.

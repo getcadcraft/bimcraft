@@ -2,7 +2,7 @@
 title: Ước tính tải sưởi và làm mát
 summary: Mất nhiệt của mỗi phòng, lượng sưởi trong một năm theo số ngày độ và đỉnh làm mát, từ những gì bao quanh phòng trong mô hình và hệ số truyền nhiệt U của từng cấu kiện, với mọi dữ liệu đầu vào được hiển thị. Công cụ hỗ trợ thiết kế, không phải tính toán tuân thủ.
 keywords: năng lượng, sưởi, làm mát, mất nhiệt, tải nhiệt, tải làm mát, hệ số U, độ truyền nhiệt, số ngày độ, hdd, thông gió, số lần trao đổi không khí, nhiệt nội tại, bức xạ mặt trời, lambda, độ dẫn nhiệt, cách nhiệt, thiết kế sơ bộ, phân tích, phòng, không gian
-from: ec312d20
+from: 28bcb3f6
 ---
 
 Trong thẻ {{ui:Daylight}}, sau khi nhấn {{ui:Calculate}}, mở {{ui:Heating and cooling loads}} và nhấn {{ui:Work out the loads}}. Mỗi phòng nhận được **mất nhiệt** vào một ngày thiết kế lạnh, **lượng sưởi trong một năm** và **đỉnh làm mát** vào một ngày nóng. Không có gì được tải lên; không có gì trong mô hình thay đổi trừ khi bạn nhập một giá trị U.

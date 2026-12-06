@@ -2,7 +2,7 @@
 title: Több IFC-modell együtt megtekintése
 summary: Több IFC-fájl hozzáadása a jelenethez, például építészeti, szerkezeti és gépészeti modellek; megjelenítés azonos koordinátákon, egy modell mozgatása vagy elrejtése, és annak kiválasztása, hogy melyiket szerkeszti.
 keywords: föderáció, összevont modell, több modell, több fájl, összevonás, átfedés, koordináció, szakág, szerkezet, gépészet, szolgáltatások, eltolás, modell mozgatása, aktív modell, modell hozzáadása
-from: df0efbbf
+from: 39de34c6
 ---
 
 ## Mit fog csinálni

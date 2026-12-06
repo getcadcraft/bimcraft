@@ -2,7 +2,7 @@
 title: Hệ thống tường rèm: tường kính trên lưới, có thanh đố
 summary: Vẽ hệ thống tường rèm như một bức tường hoặc đặt nó lên một mặt, rồi đặt các đường lưới và thanh đố. Hệ thống được lưu dưới dạng IfcCurtainWall với các ô kính và thanh đố.
 keywords: hệ thống tường rèm, tường rèm, lưới tường rèm, thanh đố, lắp kính, mặt tiền cửa hàng, tường kính, tấm, ô kính, theo mặt, mặt, khối, đường lưới, khoảng cách, tiết diện, thanh ngang, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## Bạn sẽ làm gì

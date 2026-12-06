@@ -2,7 +2,7 @@
 title: Quantidades para o TakeoffCraft
 summary: Um clique envia as quantidades do modelo para o TakeoffCraft — paredes por tipo, coberturas por área inclinada, cumeeiras, águas e rincões, fundações, portas e janelas, armários, dispositivos elétricos, área por piso e a lista de corte de madeira — marcadas numa planta de cada nível, com as composições dos pacotes das especialidades nos itens.
 keywords: medição, medição de quantidades, orçamento, orçamentar, lista de materiais, lista de materiais, takeoffcraft, quantidades, área de parede, área de cobertura, quadrados, sapata, betão, metros cúbicos, lista de corte, madeira, pacote da especialidade, composição
-from: c5a745af
+from: 62170c53
 ---
 
 ## O que vai fazer

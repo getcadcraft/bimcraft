@@ -2,7 +2,7 @@
 title: Calaamadee walxaha sida la hubiyay ama goobta laga xaqiijiyay
 summary: Walax laga akhriyay PDF ama scan waa mid aan la xaqiijin ilaa aad hubiso. Calaamadee walxaha sida la hubiyay, ama sida goobta laga xaqiijiyay (LOD 500) oo ay ku jiraan qofka cabbiray, goorta iyo habka, oo soo gudbi moodeel as-built ah oo sheegaya midka kale.
 keywords: aan la xaqiijin, la xaqiijiyay, la hubiyay, goobta laga xaqiijiyay, as built, as-built, lod 500, xidhitaanka, wareejin, goobta lagu cabbiray, fiid cabbir, laser, scan, sahan, dhismo jira, beddel, calaamadee sida la hubiyay, xaqiijin, heerka 7
-from: df35d908
+from: a5c1e115
 ---
 
 ## Waxa aad samayn doontid

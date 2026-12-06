@@ -2,7 +2,7 @@
 title: Flächen und Flächengrenzen
 summary: Brutto-Gebäudefläche oder vermietbare Fläche innerhalb von Grenzlinien messen, die Sie zeichnen oder von den Wänden übernehmen, und die Flächen in einer Liste ausgeben.
 keywords: Fläche, Flächen, Flächengrenze, Flächenschema, Brutto-Gebäudefläche, Bruttogeschossfläche, GFA, vermietbar, Flächenplan, Flächenliste, Wände wählen, nicht umschlossen
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## Was Sie tun

@@ -37,6 +37,7 @@
   "pdfIcc": "/assets/vendor/pdfjs/current/iccs/",
   "phone": { "toolbar": "[data-toolbar]", "options": "[data-modelbar]", "hint": "[data-model-hint], .bc-status" },
   "devices": true,
+  "whatcan": "whatcan-bimcraft.js",
   "calc": true,
   "reasons": true,
   "teamwork": true,
@@ -54,10 +55,12 @@
   "accepts": [
     "live",
     "mass",
-    "site"
+    "site",
+    "sitelink"
   ],
   "input": "input-bimcraft.js",
-  "workspaces": { "layouts": ["docked", "toolbox", "autorev", "duncan", "vector", "sketch", "rhino", "pro-cad1", "pro-cad2", "pro-cad3", "pro-cad4", "drafting", "simple-bimcraft"], "adapter": "workspace-bimcraft.js" },
+  "inputGroup": "keys",
+  "workspaces": { "layouts": ["docked", "toolbox", "autorev", "duncan", "vector", "sketch", "rhino", "pro-cad1", "pro-cad2", "pro-cad3", "pro-cad4", "drafting", "simple"], "adapter": "workspace-bimcraft.js" },
   "problems": true,
   "propgrid": true,
   "access": true,

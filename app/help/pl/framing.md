@@ -2,7 +2,7 @@
 title: Konstrukcja ścian, stropów i dachów
 summary: Generuj słupki, rygle, nadproża, belki stropowe, krokwie lub kratownice z modelu i zachowaj je przy nim; są odtwarzane, gdy zmieniają się ściany, otwory, stropy lub dach, a zestawienie Tarcica jest listą cięcia.
 keywords: TJI, I-joist, tabela rozpiętości belek, załaduj tabelę, konstrukcja, szkielet, słupek, rygiel, nadproże, słupek królewski, słupek pomocniczy, podwalina, narożnik, narożnik kalifornijski, trójnik, belka stropowa, belka obwodowa, belka otworowa, krokiew, krokiew pomocnicza, krokiew dolinowa, deska kalenicowa, belka sufitu, ściąg, kratownica, tarcica, lista cięcia, stopy deski, rozstaw, rozstaw osiowy, 2x4, 2x6
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## Co zrobisz

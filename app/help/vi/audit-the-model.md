@@ -2,7 +2,7 @@
 title: Kiểm tra mô hình: phòng, thẻ, LOD, va chạm và giao diện
 summary: Chạy các kiểm tra sẵn có cho phòng chưa đặt tên, thiếu thẻ, phần tử dưới mức phát triển mà giai đoạn dự án yêu cầu, va chạm giữa các bộ môn và giao diện LOD 350. Chỉ là lời khuyên: không có gì bị chặn.
 keywords: kiểm tra, phòng chưa đặt tên, thiếu thẻ, đánh dấu, lod, mức phát triển, mốc, giai đoạn, va chạm, bộ môn, phối hợp, giao diện, lod 350, lỗ mở, lanh tô, dầm đỡ, xuyên qua, ống bọc, ống, ống dẫn, sự cố, báo cáo kiểm tra, khuyến nghị
-from: cc83a14d
+from: 89006c59
 ---
 
 ## Bạn sẽ làm gì

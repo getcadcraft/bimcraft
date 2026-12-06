@@ -2,7 +2,7 @@
 title: Een model controleren tegen de IDS van de opdrachtgever
 summary: Laad het .ids-bestand dat u heeft gekregen en zie in Problemen elk element dat er niet aan voldoet, voordat u de IFC oplevert.
 keywords: ids, information delivery specification, buildingsmart, eisen, oplevering, controle, validatie, kwaliteitsborging, eir, bep, eigenschap, classificatie, materiaal, aanbesteding
-from: 7b960222
+from: bfb7e801
 ---
 
 ## Wat u gaat doen

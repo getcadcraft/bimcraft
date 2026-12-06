@@ -2,7 +2,7 @@
 title: ကွန်ကရစ် အဖွဲ့ဝင်များကို စစ်ဆေးပြီး ငလျင်အင်အားများ ပြုလုပ်ရန်
 summary: ဖွင့်ထားသော မော်ဒယ်၏ ကွန်ကရစ် beam နှင့် column များ၏ ဘားများကို သတ်မှတ်ပါ၊ ACI 318-19 အတိုင်း စစ်ဆေးပါ၊ ကြမ်းပြင်တောင့်တင်းသော ကြမ်းပြင်များပေါ်တွင် ASCE 7-22 အတိုင်း ညီမျှသော ဘေးလိုက်အင်အားများ ပြုလုပ်ပါ၊ storey drift ကို ကြည့်ပါ။ အင်ဂျင်နီယာ စစ်ဆေးရန် အကူအညီ ဖြစ်သည်။
 keywords: concrete, reinforced concrete, ACI 318, ACI 318-19, rebar, beam, column, shear, ties, seismic, earthquake, equivalent lateral force, ELF, ASCE 7-22, drift, storey drift, floors, rigid diaphragm, story weight, utilisation, structural, engineer, analysis, ကွန်ကရစ်, ငလျင်, အင်ဂျင်နီယာ, ခွဲခြမ်းစိတ်ဖြာမှု
-from: 2f342e72
+from: 2b979335
 ---
 
 {{ui:Analysis}} tab ရှိ {{ui:Concrete members}} နှင့် {{ui:Seismic loads}} block များသည် ဖွင့်ထားသော IFC ၏ ကွန်ကရစ် beam နှင့် column များကို စစ်ဆေးပြီး ၎င်း၏ frame ၏ ကြမ်းပြင်များပေါ်တွင် ငလျင်၏ ဘေးလိုက်အင်အားများကို ပြုလုပ်သည်။ ၎င်းတို့သည် DetailCraft ၏ block များနှင့် တူညီပြီး {{ui:Analysis}} tab ၏ analysis ပြီးနောက် run ကာ အခြား analysis settings များနှင့်အတူ IFC ထဲတွင် သိမ်းသည်။

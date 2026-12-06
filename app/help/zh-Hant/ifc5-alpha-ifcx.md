@@ -2,7 +2,7 @@
 title: 開啟與匯出 IFC5 alpha（IFCX 檔案）
 summary: IFC5 alpha 檔案格式（.ifcx）的實驗性選項：開啟含圖層的檔案、查看讀取時無法檢查的內容，並匯出已開啟的模型。此格式仍在變動，請先閱讀。
 keywords: ifc5, ifcx, alpha, buildingsmart, json, 圖層, 結構描述, 實驗, 數量, qto, 匯出, 匯入
-from: cffe1669
+from: 410b2b5e
 ---
 
 IFC5 alpha（檔案副檔名為{{ui:.ifcx}}）是 buildingSMART 仍在設計中的檔案格式。它並非最終版本：檔案以及我們對其的解讀都可能變動。因此這是實驗性選項，且須先閱讀。

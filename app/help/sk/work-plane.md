@@ -2,7 +2,7 @@
 title: Pracovná rovina: nastaviť, zobraziť, pozrieť sa na ňu kolmo
 summary: Pracovná rovina je rovina, ktorú používajú čiary modelu, text modelu a Prehliadač pracovnej roviny. Nastavte ju na podlažie, plochu, pomenovanú referenčnú rovinu alebo čiaru; zobrazte ju v pohľadoch; otvorte prehliadač, ak chcete kresliť na zvislú rovinu.
 keywords: pracovná rovina, nastaviť pracovnú rovinu, zobraziť pracovnú rovinu, referenčná rovina, prehliadač pracovnej roviny, pomenovaná rovina, plocha, úroveň, zvislá rovina, kolmá rovina, kresliť na stenu, výkres pohľadu, uchopenie, zarovnanie, ref rovina
-from: 8aceee1d
+from: 0a10b5c2
 ---
 
 ## Čo urobíte

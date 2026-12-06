@@ -6,7 +6,7 @@
  *
  *   checkConnections(w) → { issues: [{ code, level, key, fill, ids, at, storey }], counts: { error, warn }, ports, connections }
  *     code   open-port   a port of a piece of equipment that nothing is connected to (warn)
- *            open-end    a run that ends with nothing on its end (warn)
+ *            open-end    a run that ends with nothing on its end (warn); after a move of equipment that could not be routed, its key is mep.chk.open-end.<why> (the reason: no-route, blocked, no-place, too-big, axis, layout, unsupported)
  *            kind        a pipe joined to a duct (error)
  *            size        joined ports of different sizes (a pipe's nominal size, else its mm; a duct's shape and sides) (error)
  *            system      joined ports of different systems (error)
@@ -40,7 +40,7 @@ export function checkConnections(w) {
   for (const p of ports) {
     if (!p.connectedTo) {
       if (p.role === 'equipment' && eqById.has(p.owner)) { const e = eqById.get(p.owner); push('open-port', 'warn', { ...eqName(e), port: p.portName || p.name }, [p.owner], p.at, p.storey); }
-      else if (p.role === 'run') { const r = runByGuid.get(p.run); if (r) push('open-end', 'warn', runName(r), [p.owner], p.at, p.storey); }
+      else if (p.role === 'run') { const r = runByGuid.get(p.run); if (r) { push('open-end', 'warn', runName(r), [p.owner], p.at, p.storey); if (r.openWhy) issues[issues.length - 1].key = 'mep.chk.open-end.' + r.openWhy; } }   // FX.813: a move left it open: the line says why
       continue;
     }
     const q = byId.get(p.connectedTo);

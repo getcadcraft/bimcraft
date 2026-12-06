@@ -2,7 +2,7 @@
 title: Pintar materiais em paredes, pisos e telhados
 summary: Dê aos elementos um material como tijolo, revestimento, telha, madeira ou cerâmica, no elemento inteiro ou em um lado só, salvo no IFC e mostrado nas imagens renderizadas.
 keywords: pintar, material, materiais, acabamento, acabamentos, textura, tijolo, revestimento, telhas, cobertura, madeira, pedra, cerâmica, concreto, reboco, grama, cascalho, vidro, metal, lado da parede, interno, externo, acabamento de piso, ambiente, estilo de superfície
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Paint}} na barra de ferramentas abre a biblioteca de materiais sobre a vista 3D: tijolo e bloco, revestimentos, coberturas, madeira, pedra, cerâmica, concreto, reboco, terreno, vidro e metal.

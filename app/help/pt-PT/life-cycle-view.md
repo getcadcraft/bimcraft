@@ -2,7 +2,7 @@
 title: Veja o que se desgasta ao longo de cinquenta anos
 summary: As janelas, as portas, os acabamentos e a cobertura que o modelo contém, as respetivas vidas úteis, os anos em que cada um é substituído, e o custo por ano e o seu valor atual quando indica um custo por unidade.
 keywords: ciclo de vida, vida útil, substituição, manutenção, custo, valor atual, desconto, inflação, 50 anos, janelas, pintura, cobertura, acabamentos, custo total do ciclo de vida
-from: 1b849545
+from: 389136eb
 ---
 
 A secção {{ui:Vista do ciclo de vida}} do painel esquerdo lista o que o modelo contém e que se desgasta, e quando é substituído durante o período de estudo (50 anos, para começar). Nada no modelo é alterado.

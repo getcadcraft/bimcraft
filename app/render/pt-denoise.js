@@ -59,7 +59,7 @@ export function readTza(bytes) {
     tensors[name] = { dims, data };
   }
   for (const L of LAYERS) if (!tensors[L + '.weight'] || !tensors[L + '.bias'] || tensors[L + '.weight'].dims.length !== 4) bad('missing ' + L);
-  if (tensors['enc_conv0.weight'].dims[1] !== 9 || tensors['dec_conv0.weight'].dims[0] !== 3) bad('not a colour + albedo + normal network');   // i18n-ignore: weights-file check, caught by the caller (code bad_weights)
+  if (tensors['enc_conv0.weight'].dims[1] !== 9 || tensors['dec_conv0.weight'].dims[0] !== 3) bad('not a color + albedo + normal network');   // i18n-ignore: weights-file check, caught by the caller (code bad_weights)
   return { tensors, small: tensors['enc_conv0.weight'].dims[0] === 32 && tensors['dec_conv4a.weight'].dims[0] === 64 };
 }
 

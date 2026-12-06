@@ -2,7 +2,7 @@
 title: Tinjau model dalam headset VR
 summary: Berjalan di dalam model IFC pada ukuran penuh dengan headset VR: melompat, berbalik, mengukur, memotong terbuka, memasang isu BCF dengan gambar, melihatnya sebagai model di atas meja, dan bertemu orang lain dalam sesi Live.
 keywords: vr, realitas virtual, headset, webxr, xr, imersif, quest, oculus, vive, index, pico, jalan melalui, panduan langkah demi langkah, teleportasi, tinjauan desain, koordinasi, tinjau, ukur, potongan, potong, isu, isu, bcf, di atas meja, model skala, kehadiran, avatar, Live, bersama
-from: 8994b36d
+from: 0c614a89
 ---
 
 {{ui:VR}} di bilah alat menempatkan Anda di dalam model dengan headset VR, pada ukuran penuh. Anda berdiri di tempat kamera tampilan 3D berada, di lantai di bawahnya, menghadap arah yang sama. Headset menampilkan apa yang ditampilkan tampilan 3D: lantai, elemen, dan model yang tersembunyi tetap tersembunyi, dan material yang dicat ikut terbawa. Tidak ada yang diunggah: peramban menggambarnya di komputer ini (atau di peramban bawaan headset).

@@ -2,7 +2,7 @@
 title: Simboli, tipi in sredstva, predloge projektov in hitri kompleti
 summary: Knjižnica ima tri vrste elementov (simboli, tipi, sredstva). Dodajte tip v svoj projekt, začnite iz skupne predloge projekta, dodajte hitri komplet in delite lastne prek strani za nalaganje v knjižnici.
 keywords: knjižnica, simboli, tipi, sredstva, tip, tip stene, tip tal, tip strehe, tip stropa, predloga projekta, predloga, hitri komplet, komplet, deli, nalaganje, različica, dnevnik sprememb, LOD, klasifikacija, licenca, opombe iz prakse
-from: e13b0e67
+from: 52213d1f
 ---
 
 ## Kaj boste naredili

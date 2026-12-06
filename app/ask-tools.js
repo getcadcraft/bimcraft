@@ -174,7 +174,7 @@ export function askTools(app) {
         type: 'object', additionalProperties: false, properties: {
           id: { type: 'integer', minimum: 0, maximum: 1e9, description: 'The element id from bim_elements_find.' },
           guid: STR('Or the element GlobalId.'),
-          within_m: { type: 'number', minimum: 0.1, maximum: 100, description: 'How far above the top of the element to look, in metres (default 3).' },
+          within_m: { type: 'number', minimum: 0.1, maximum: 100, description: 'How far above the top of the element to look, in meters (default 3).' },
           class: STR('Only this IFC class.', { examples: ['IfcDuctSegment', 'IfcBeam'] }),
           show: SHOW, limit: LIMIT_ARG, offset: OFFSET_ARG,
         },

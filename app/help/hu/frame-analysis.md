@@ -2,7 +2,7 @@
 title: A teherhordó váz elemzése
 summary: A modell gerendáinak, oszlopainak és merevítő rudainak igénybevételei, támaszreakciói és lehajlásai az Ön által megadott terhelési esetek és kombinációk alatt, az IFC-fájlban tárolva. Elemzési segédeszköz, nem szabványellenőrzés.
 keywords: elemzés, mértékegységek, láb és hüvelyk, megjelenítési egység, szerkezeti elemzés, tervezési ellenőrzések, kihasználtság, hengerelt, hegesztett, AISC 360, EN 1993-1-1, vázelemzés, analitikus modell, merevségi módszer, terhek, terhelési eset, kombináció, állandó teher, hasznos teher, saját súly, támaszreakciók, hajlítónyomaték, nyíróerő, normálerő, lehajlás, lehajlási alak, támaszok, csuklós, befogott, elengedés, jelentés, pdf, csv, craftscript, frame3d, gerendák, oszlopok, rudak
-from: b93b58c4
+from: 65507b1b
 ---
 
 A jobb oldali {{ui:Elemzés}} fül a megnyitott modell gerendáinak, oszlopainak és merevítő rudainak erőit, az oszloplábak támaszreakcióit és a rudak lehajlását határozza meg az Ön által megadott terhekre.

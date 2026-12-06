@@ -2,7 +2,7 @@
 title: Projektszakaszok: a megbízói programtól a helyszíni utasításokig
 summary: Kezdje egy programmal, amely célterületeket tartalmaz, és rajzolás közben nézze meg, hogy teljesül-e vagy kevés. Hasonlítsa össze a koncepcióváltozatokat a programmal, kapcsolja a műszaki leírásokat és a részleteket a típusokhoz, bírálja el a gyártmányterveket, és rögzítsen helyszíni utasításokat az elemekhez.
 keywords: program, megbízói program, helyiséglista, célterület, teljesül, kevés, helyiségek, koncepcióváltozatok, változatok, tömegvázlat, költségvetés, műszaki leírás, leírás, részlet, építési részlet, típus, gyártmányterv, bírálat, jóváhagyás, újra benyújtás, helyszíni utasítás, módosítás, ok, helyszín, szakasz
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## Mit fog csinálni

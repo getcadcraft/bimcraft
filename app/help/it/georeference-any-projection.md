@@ -2,7 +2,7 @@
 title: Georeferenziare con qualsiasi proiezione
 summary: Indicare a BimCraft in quale sistema cartografico sono le coordinate di un modello, dall'intera lista EPSG, da qualsiasi fuso UTM o da una proiezione definita dall'utente, e usarlo per Posizione, i layer cartografici e le nuvole di punti.
 keywords: proiezione, sistema di coordinate, crs, epsg, utm, fuso utm, proiezione personalizzata, proj4, stringa proj, prj, wkt, georeferenziazione, georeferenziare, conversione cartografica, ifcprojectedcrs, le mie proiezioni, latitudine, longitudine, est, nord, lambert, gauss-kruger, state plane, griglia nazionale
-from: 6894c1f2
+from: 4fd6c36f
 ---
 
 Alcuni piani sono disegnati in un sistema cartografico che non è nella lista breve: un fuso UTM, un reticolo nazionale, oppure una proiezione scritta come definizione testuale. {{ui:Misura}} › {{ui:Sistema di coordinate…}} consente di indicare quale sistema usa il modello.

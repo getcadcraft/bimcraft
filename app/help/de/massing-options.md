@@ -2,7 +2,7 @@
 title: Baukörpervarianten nebeneinander behalten
 summary: Mehrere Baukörpervarianten im selben Modell behalten, eine zur aktuellen Variante machen, sie gegen die Baufluchten und Dienstbarkeiten des Grundstücks prüfen, Baukörper aus ModelCraft übernehmen und die gewählte Variante zu Wänden und Decken ausarbeiten.
 keywords: Baukörper, Masse, Variante, Varianten, Variantensatz, Schema, Konzept, Konzeptentwurf, Leistungsphase 2, Alternativen, Varianten vergleichen, aktuelle Variante, Drücken/Ziehen, ModelCraft, CivilCraft, Bruttogeschossfläche, Grundfläche, Volumen, Masse ausarbeiten, Dienstbarkeit, Baugrenze, Abstand
-from: 69a01459
+from: 5cf06f59
 ---
 
 ## Was Sie tun

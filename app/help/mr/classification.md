@@ -2,7 +2,7 @@
 title: वर्गीकरण कोड (Uniclass, OmniClass, UniFormat)
 summary: प्रत्येक घटक आणि प्रकाराला वर्गीकरण कोड द्या, प्रकल्प कोणती प्रणाली वापरतो ते निवडा, अ‍ॅपसोबत येणारे Uniclass तक्ते शोधा, तुमच्या कार्यालयाचे स्वतःचे परवानाधारक तक्ते लोड करा, आणि अनुसूचींमध्ये कोड दाखवा. कोड इतर सॉफ्टवेअरसाठी IFC फाइलमध्ये लिहिले जातात.
 keywords: वर्गीकरण, वर्गीकृत करा, कोड, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, तक्ता, घटक कोड, प्रकार कोड, डीफॉल्ट कोड, IfcClassification, IfcClassificationReference, cobie, अनुसूची स्तंभ, csv, परवाना, licence, license
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## तुम्ही काय कराल

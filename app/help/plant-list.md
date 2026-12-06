@@ -18,7 +18,7 @@ Put plants in a building model. The {{ui:Plants}} source of the Library lists ab
 ## What you should see
 
 - The list comes from the Library when you are online, so plants added there show up. Offline, or if the Library cannot be reached, BimCraft shows the plant list it carries with it.
-- Each plant keeps its name, size and licence with it.
+- Each plant keeps its name, size and license with it.
 
 ## Next
 

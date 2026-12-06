@@ -2,7 +2,7 @@
 title: Verificar tubos e dutos contra a estrutura
 summary: Execute os conjuntos prontos de verificação de interferências de tubos e dutos contra paredes, lajes, vigas e pilares, encontre trechos mais próximos da estrutura do que o isolamento e uma folga, e liste os furos que os trechos precisam nas paredes e lajes como CSV e BCF.
 keywords: mep, interferência, verificação de interferências, coordenação, estrutura, paredes, lajes, vigas, pilares, folga, interferência leve, isolamento, espaçamento, furo, furos, passagem, luva, núcleo, serviços da obra, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## O que você vai fazer

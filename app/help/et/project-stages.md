@@ -2,7 +2,7 @@
 title: Projekti etapid lähteülesandest objektijuhisteni
 summary: Alusta lähteülesandest sihtpindadega ja vaata joonistamise ajal, kas need täituvad; võrdle selle järgi kontseptsioonivariante, seo spetsifikatsioonid ja detailid tüüpidega, vaata üle tootmisjoonised ning registreeri objektijuhised elementide kohta.
 keywords: lähteülesanne, ruumiloend, sihtpind, täidetud, puudu, ruumid, kontseptsioonivariandid, variandid, mahtlahendus, eelarve, spetsifikatsioon, spets, detail, ehitusdetail, tüüp, tootmisjoonis, ülevaatus, kinnita, esita uuesti, objektijuhis, redaktsioon, põhjus, objekt, etapp
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## Mida sa teed

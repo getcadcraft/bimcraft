@@ -2,7 +2,7 @@
 title: Etapas del proyecto, desde el brief hasta las instrucciones de obra
 summary: Comience con un brief con áreas objetivo y vea si se cumple o falta mientras dibuja, compare opciones de concepto contra él, vincule especificaciones y detalles a los tipos, revise planos de taller y registre instrucciones de obra en los elementos.
 keywords: brief, planilla de ambientes, área objetivo, cumple, falta, ambientes, opciones de concepto, opciones, volumetría, presupuesto, especificación, espec, detalle, detalle constructivo, tipo, plano de taller, revisión, aprobar, reenviar, instrucción de obra, revisión, causa, obra, etapa
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## Lo que hará

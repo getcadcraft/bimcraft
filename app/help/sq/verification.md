@@ -2,7 +2,7 @@
 title: Shëno elementët si të kontrolluar ose të verifikuar në terren
 summary: Një element i lexuar nga një PDF ose skanim është i paverifikuar derisa ta kontrolloni. Shënoni elementët si të kontrolluar, ose si të verifikuar në terren (LOD 500) me kë i ka matur, kur dhe si, dhe jepni një model as-built që thotë cili është cili.
 keywords: i paverifikuar, i verifikuar, i kontrolluar, i verifikuar në terren, as built, as-built, lod 500, mbyllje, dorëzim, i matur në vend, shirit mase, lazer, skanim, rilevim, ndërtesë ekzistuese, ndryshim, shëno si të kontrolluar, verifikim, faza 7
-from: df35d908
+from: a5c1e115
 ---
 
 ## Çfarë do të bëni

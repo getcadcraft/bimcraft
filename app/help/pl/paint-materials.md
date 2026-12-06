@@ -2,7 +2,7 @@
 title: Nakładaj materiały na ściany, podłogi i dachy
 summary: Nadaj elementom materiał, taki jak cegła, okładzina elewacyjna, gont, drewno lub płytka, na cały element albo na jedną stronę. Materiał jest zapisany w IFC i pokazany na renderach.
 keywords: maluj, materiał, materiały, wykończenie, wykończenia, tekstura, cegła, okładzina, gont, pokrycie dachowe, drewno, kamień, płytka, beton, tynk, trawa, żwir, szkło, metal, strona ściany, wewnątrz, na zewnątrz, wykończenie podłogi, pomieszczenie, styl powierzchni
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Maluj}} na pasku narzędzi otwiera bibliotekę materiałów nad widokiem 3D: cegła i bloczki, okładziny elewacyjne, pokrycia dachowe, drewno, kamień, płytki, beton, tynk, grunt, szkło i metal.

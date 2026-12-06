@@ -2,7 +2,7 @@
 title: Modificare una famiglia
 summary: Cambiare parametri, formule e solidi di una famiglia, mostrare parti tramite un parametro Sì / No, tagliare e unire solidi, dare alla famiglia dei connettori per tubi e canali, e vedere il risultato disegnato dall'IFC che verrà salvato.
 keywords: editor famiglia, modifica famiglia, parametro, parametri, formula, formule, visibilità, sì no, solido, solidi, box, estrusione, estrudi, rivoluzione, sweep, profilo, arco, booleana, booleane, taglia, unisci, differenza, unione, maniglia, maniglie, piano di lavoro, schizzo, nuova famiglia, connettore, connettori, punto di connessione, connettore di tubazione, connettore di canale, scarico, alimentazione idrica
-from: 1ab31c10
+from: ee52caf1
 ---
 
 ## Aprire l'editor

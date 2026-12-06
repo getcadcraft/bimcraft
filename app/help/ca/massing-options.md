@@ -2,7 +2,7 @@
 title: Opcions de volumetria conservades una al costat de l'altra
 summary: Conserva diverses opcions de volumetria al mateix model, fes-ne l'opció actual, comprova-la amb les alineacions de l'edifici i les servituds de l'emplaçament, incorpora volumetries de ModelCraft i desenvolupa l'opció escollida en murs i forjats.
 keywords: volumetria, massa, opció, opcions, conjunt d'opcions, esquema, concepte, disseny conceptual, fase 2, alternatives, compara opcions, opció actual, massa d'edifici, empeny i estira, modelcraft, civilcraft, superfície bruta de planta, petjada, volum, desenvolupa la massa, servitud, dret de pas, alineació de l'edifici, retirada
-from: 69a01459
+from: 5cf06f59
 ---
 
 ## Què faràs

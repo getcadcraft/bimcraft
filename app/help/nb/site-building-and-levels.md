@@ -2,7 +2,7 @@
 title: Tomten, bygningen på den og nivåene
 summary: Tegn tomtens kontur, plasser og vri bygningen på tomten, legg til nivåer i gitte høyder eller del opp bygningens høyde, og tegn på nivået du velger.
 keywords: tomt, situasjonsplan, byggelinje, tilbakeføring, servitutt, vegrett, eiendomsgrense, tomtegrense, eiendom, grense, plassering av bygning, rotere bygning, plassere bygning, nivåer, etasjer, legg til nivåer, del høyde, etasjehøyde, IfcSite, IfcBuilding, IfcBuildingStorey, romlig struktur
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Hva du gjør

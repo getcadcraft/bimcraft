@@ -2,7 +2,7 @@
 title: Type pack: magbahagi ng wall type bilang bukas na file
 summary: I-save ang mga wall type kasama ang kanilang layer, materyal, tag at classification code, at mga family, bilang isang bukas na file (simpleng JSON o IFC), at idagdag ang mga ito sa ibang project. Mababasa rin ang mga wall type ng isang IFC file mula sa ibang program.
 keywords: type pack, types, wall type, ibahagi, export, import, library, bukas na format, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, materyal, layer, template, office standard, families
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## Ang gagawin mo

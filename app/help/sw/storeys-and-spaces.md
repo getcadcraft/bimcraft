@@ -2,7 +2,7 @@
 title: Onyesha na ficha ghorofa, nafasi na kingo
 summary: Zima ghorofa ili kuona ndani ya jengo, onyesha vyumba na nafasi, na washa au zima mistari ya kingo.
 keywords: ghorofa, storeys, viwango, levels, sakafu, floors, ficha, hide, tenga, isolate, vyumba, rooms, nafasi, spaces, ifcspace, kingo, edges, mwonekano, visibility, sehemu, section
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## Utakachofanya

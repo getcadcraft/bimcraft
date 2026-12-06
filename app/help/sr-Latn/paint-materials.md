@@ -2,7 +2,7 @@
 title: Nanošenje materijala na zidove, podove i krovove
 summary: Dajte elementima materijal kao što su cigla, obloga, šindra, drvo ili pločica, na celom elementu ili na jednoj strani, sačuvan u IFC i prikazan na renderovanim slikama.
 keywords: boji, boja, materijal, materijali, završna obrada, završne obrade, tekstura, cigla, blok, obloga, šindra, krovni pokrivač, drvo, kamen, pločica, beton, malter, tlo, staklo, metal, strana zida, unutra, spolja, završna obrada poda, prostorija, stil površine
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Boji}} na traci sa alatkama otvara biblioteku materijala preko 3D prikaza: cigla i blok, obloga, krovni pokrivač, drvo, kamen, pločica, beton, malter, tlo, staklo i metal.

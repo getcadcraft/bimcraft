@@ -1,7 +1,7 @@
 {
   "id": "slicer-kiri",
   "name": "Kiri:Moto slicer",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "apps": [
     "bimcraft"
   ],

@@ -2,7 +2,7 @@
 title: Đặt cây từ Thư viện
 summary: Chọn một cây từ nguồn Cây của Thư viện, với ký hiệu mặt bằng và kích thước khi trưởng thành, rồi đặt nó vào mô hình.
 keywords: cây, plants, cây cảnh, trees, bụi cây, shrubs, cảnh quan, landscape, loài, species, danh sách cây, plant list, thư viện, library, cc0, ký hiệu, symbol, kích thước khi trưởng thành, mature size
-from: be597e59
+from: 68845002
 ---
 
 ## Bạn sẽ làm gì

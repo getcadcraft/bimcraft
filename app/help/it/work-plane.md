@@ -2,7 +2,7 @@
 title: Il piano di lavoro: impostarlo, mostrarlo, guardarlo di fronte
 summary: Il piano di lavoro è il piano usato dalle linee del modello, dal testo del modello e dal Visualizzatore piano di lavoro. Impostarlo a un livello, a una faccia, a un piano di riferimento con nome o a una linea; mostrarlo nelle viste; aprire il visualizzatore per disegnare su un piano verticale.
 keywords: piano di lavoro, imposta piano di lavoro, mostra piano di lavoro, piano di riferimento, visualizzatore piano di lavoro, piano con nome, faccia, livello, piano verticale, disegnare su una parete, disegno di prospetto, aggancio, allineamento, piano di rif
-from: 8aceee1d
+from: 0a10b5c2
 ---
 
 ## Cosa si farà

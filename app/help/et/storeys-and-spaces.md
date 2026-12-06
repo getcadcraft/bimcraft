@@ -2,7 +2,7 @@
 title: Korruste, ruumide ja servade näitamine ja peitmine
 summary: Lülita korrused välja, et näha hoone sisse, näita ruume ja ruume ning lülita servajooned sisse ja välja.
 keywords: korrused, tasandid, põrandad, peida, isoleeri, ruumid, toad, ifcspace, servad, nähtavus, lõige
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## Mida sa teed

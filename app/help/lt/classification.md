@@ -2,7 +2,7 @@
 title: Klasifikacijos kodai (Uniclass, OmniClass, UniFormat)
 summary: Suteikite kiekvienam elementui ir tipui klasifikacijos kodą, pasirinkite, kurias sistemas naudoja projektas, ieškokite programa pateiktose Uniclass lentelėse, įkelkite savo biuro licencijuotas lenteles ir rodykite kodus žiniaraščiuose. Kodai įrašomi į IFC failą kitai programinei įrangai.
 keywords: klasifikacija, klasifikuoti, kodas, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, lentelė, elemento kodas, tipo kodas, numatytasis kodas, IfcClassification, IfcClassificationReference, cobie, žiniaraščio stulpelis, csv, licencija, license
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## Ką darysite

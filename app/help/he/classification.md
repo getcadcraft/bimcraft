@@ -2,7 +2,7 @@
 title: "קודי סיווג (Uniclass, OmniClass, UniFormat)"
 summary: "תנו קוד סיווג לכל רכיב וטיפוס, בחרו אילו מערכות משמשות את הפרויקט, חפשו בטבלאות Uniclass שמגיעות עם האפליקציה, טענו טבלאות מורשות של המשרד והציגו את הקודים בטבלאות. הקודים נשמרים בקובץ IFC עבור תוכנות אחרות."
 keywords: "סיווג, לסווג, קוד, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, טבלה, קוד רכיב, קוד טיפוס, קוד ברירת מחדל, IfcClassification, IfcClassificationReference, cobie, עמודה בטבלה, csv, רישיון, licence, license"
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## מה תעשו

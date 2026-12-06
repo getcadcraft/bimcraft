@@ -204,5 +204,14 @@
   "ec.u.give.floor": "Usar U {si} W/m²K en el cálculo de pérdidas de calor ({n} losas de forjado, nivel más bajo)",
   "ec.u.env.note": "El botón de techo escribe la transmitancia U del conjunto de la tabla de desván en cada elemento de cubierta (IfcRoof y losas tipificadas como cubierta); el botón de suelo escribe la transmitancia U de la tabla de suelo elevado en las losas de forjado del nivel más bajo. Un paso de deshacer cada uno. Una losa de techo plana bajo un desván no se escribe: asígnele la cifra a mano si las cargas terminan en ella.",
   "ec.u.done.roof": "U {si} W/m²K ({u} Btu/h·ft²·°F) escrito en {n} elementos de cubierta.",
-  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) escrito en {n} losas de forjado."
+  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) escrito en {n} losas de forjado.",
+  "ec.err.no-model": "Abra primero un modelo.",
+  "ec.err.u-range": "El valor U está fuera de rango.",
+  "ec.err.pack": "No se pudo leer el paquete del código energético: {why}",
+  "ec.lib.ribd.empty": "vacío",
+  "ec.lib.ribd.stray_end": "línea {n}: un fin sin objeto",
+  "ec.lib.ribd.not_understood": "línea {n}: no se entiende",
+  "ec.lib.ribd.value": "línea {n}: valor no reconocido",
+  "ec.lib.ribd.not_closed": "el último objeto no está cerrado",
+  "ec.lib.ribd.no_ruleset": "falta la línea del conjunto de reglas"
 }

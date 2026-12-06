@@ -2,7 +2,7 @@
 title: Rodyti ir slėpti aukštus, erdves ir kraštines
 summary: Išjunkite aukštus, kad pamatytumėte pastato vidų, rodykite patalpas ir erdves bei įjunkite ar išjunkite kraštinių linijas.
 keywords: aukštai, lygiai, grindys, slėpti, izoliuoti, patalpos, erdvės, ifcspace, kraštinės, matomumas, pjūvis
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## Ką darysite

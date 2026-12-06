@@ -2,7 +2,7 @@
 title: Elemek elrejtése, elkülönítése és átlátszóvá tétele
 summary: Több elemet jelöljön ki, rejtse el őket, mutassa csak őket, vagy jelenítse meg őket úgy, hogy minden más átlátszó legyen, majd állítsa vissza mindet.
 keywords: elrejtés, elkülönítés, átlátszóság, átlátszó, szellemkép, röntgen, összes megjelenítése, láthatóvá tétel, több kijelölés, Ctrl-kattintás, Shift-kattintás, láthatóság
-from: 97e98b8c
+from: 08748fc5
 ---
 
 ## Mit fog csinálni

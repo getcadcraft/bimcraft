@@ -2,7 +2,7 @@
 title: Paleta symboli
 summary: Znajdź symbole elektryczne i wodno-kanalizacyjne po nazwie lub obrazku, oznaczaj gwiazdką te, których używasz, i wstawiaj je na plan jednym kliknięciem.
 keywords: paleta symboli, przycisk symboli na pasku, przyleganie do ściany, symbole, symbole elektryczne, symbole wodno-kanalizacyjne, plan wodno-kanalizacyjny, toaleta, umywalka, zlew, wanna, prysznic, wpust podłogowy, czyszczak, zawór do węża, podgrzewacz wody, zawór, zimna woda, ciepła woda, ściek, wentylacja, styl linii, ulubione, szukaj
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## Co zrobisz

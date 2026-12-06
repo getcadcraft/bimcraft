@@ -2,7 +2,7 @@
 title: Projectfasen, van programma van eisen tot instructies op de bouwplaats
 summary: Begin met een programma van eisen met streefoppervlakten en zie tijdens het tekenen of ze gehaald worden, vergelijk conceptvarianten daarmee, koppel specificaties en constructiedetails aan de types waartoe ze horen, beoordeel werkplaatstekeningen en leg bouwplaatsinstructies vast bij de elementen die ze wijzigen.
 keywords: programma van eisen, ruimtestaat, streefoppervlakte, voldaan, tekort, ruimten, conceptvarianten, varianten, massastudie, budget, specificatie, spec, detail, constructiedetail, type, werkplaatstekening, beoordelen, goedkeuren, opnieuw indienen, bouwplaatsinstructie, revisie, oorzaak, veld, fase
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## Wat u gaat doen

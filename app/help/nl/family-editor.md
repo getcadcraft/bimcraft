@@ -2,7 +2,7 @@
 title: Een familie bewerken
 summary: Wijzig de parameters, formules en volumes van een familie, toon onderdelen via een Ja / Nee-parameter, snijd en verbind volumes, geef ze aansluitingen voor leidingen en kanalen, en bekijk het resultaat als het IFC dat wordt opgeslagen.
 keywords: familie-editor, familie bewerken, parameter, parameters, formule, formules, zichtbaarheid, ja nee, volume, volumes, blok, extrusie, extruderen, omwentelen, uitvegen, profiel, boog, boolean, booleaans, snijden, samenvoegen, verschil, vereniging, handvat, handvatten, werkvlak, schets, nieuwe familie, aansluiting, aansluitingen, poort, poorten, leidingaansluiting, kanaalaansluiting, afvoer, watertoevoer
-from: 1ab31c10
+from: ee52caf1
 ---
 
 ## De editor openen

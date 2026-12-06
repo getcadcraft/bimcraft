@@ -2,7 +2,7 @@
 title: Pisos de qualquer forma, áreas elevadas e rebaixadas, aberturas e rampas
 summary: Desenhe um piso ou laje pelo seu contorno (uma sacada, um balanço, um patamar, uma cobertura plana), recorte aberturas nele e desenhe rampas com os seus patamares.
 keywords: piso elevado, piso rebaixado, rebaixado, poço de conversação, plataforma, estrado, degrau para baixo, área elevada, abertura de escada, abertura de rampa, pé-direito, rampa curva, rampa em espiral, rampa helicoidal, rampa ao redor de uma cúpula, piso, laje, cobertura plana, laje de cobertura, contorno, sacada, balanço, patamar, deck, abertura de piso, furo, poço, vazio, rampa, inclinação, rampa acessível, rampa para cadeira de rodas, 1:12, IfcRamp, IfcSlab
-from: af1979a5
+from: 5d1745d3
 ---
 
 ## O que você vai fazer

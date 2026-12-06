@@ -2,7 +2,7 @@
 title: Vergelyk 'n skandering met die model en die 4D-skedule
 summary: Beoordeel elke element van die model teen 'n oop puntwolk (gebou, gedeeltelik, ontbrekend, nie bereik nie), sien die persentasie gebou, kleur die model daarvolgens, en lys met 'n 4D-skedule gelaai wat agter of voor is op die 4D-dag.
 keywords: skandering, puntwolk, vordering, persentasie voltooi, gebou, ontbrekend, agter skedule, voor skedule, 4D, terreinvordering, afwyking, soos-gebou, laserskandering, hommeltuig, vergelyk
-from: 6fdc9003
+from: e1bb2ce0
 ---
 
 Open 'n IFC, open 'n puntwolk langs dit (sien [Puntwolke](topic:point-clouds)) en plaas dit op die model. Die {{ui:Vergelyk die skandering met die model}}-afdeling verskyn in die regterpaneel terwyl 'n wolk oop is.

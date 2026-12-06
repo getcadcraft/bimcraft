@@ -2,7 +2,7 @@
 title: Peringkat projek, dari brief hingga arahan tapak
 summary: Mulakan dengan brief yang mempunyai luas sasaran dan lihat sama ada dicapai atau kurang semasa anda melukis, bandingkan pilihan konsep dengan brief itu, pautkan spesifikasi dan perincian kepada jenis, semak lukisan bengkel dan rekod arahan tapak terhadap elemen.
 keywords: brief, jadual akomodasi, luas sasaran, dicapai, kurang, bilik, pilihan konsep, pilihan, jisim, bajet, spesifikasi, spec, perincian, perincian pembinaan, jenis, lukisan bengkel, semak, lulus, hantar semula, arahan tapak, semakan, punca, tapak, peringkat
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## Apa yang akan anda lakukan

@@ -2,7 +2,7 @@
 title: 将模型导出为USD
 summary: 将打开的IFC模型写为USD，用于渲染、场景组装及其他三维程序，并保留每个构件的IFC类、GlobalId和特性。
 keywords: usd, usda, usdc, usdz, openusd, 导出, ifc, globalid, 特性, 楼层, 专业, 场景组装, 建筑可视化, 渲染
-from: 2be5f7b8
+from: 579b7d32
 ---
 
 {{ui:USD}}工具栏按钮将当前打开的全部内容（每个模型，包括你已放置的联合模型）写为一个USD文件。

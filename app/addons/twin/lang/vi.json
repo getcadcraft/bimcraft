@@ -22,5 +22,7 @@
   "bt.fit.note": "Kiểm tra này xét các hộp thiết bị với khối đặc của tường, theo mặt bằng và theo chiều cao. Cửa đi và cửa sổ không được kiểm tra, và luồng vận chuyển không biết gì về tường.",
   "bt.carries": "Mô hình công trình chỉ chứa phòng, tường và tầng, không mô tả cách máy móc vận hành: tốc độ, thời gian và logic điều khiển là những gì đặt trong bố cục và bảng điều khiển bên dưới. Nội dung này không phải là kiểm định an toàn.",
   "bt.undo.layout": "Bố cục luồng",
-  "bt.undo.anchor": "Đặt vị trí bố cục luồng"
+  "bt.undo.anchor": "Đặt vị trí bố cục luồng",
+  "bt.x": "X (mm)",
+  "bt.y": "Y (mm)"
 }

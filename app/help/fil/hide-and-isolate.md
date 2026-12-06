@@ -2,7 +2,7 @@
 title: Itago, i-isolate at gawing transparent ang mga element
 summary: Pumili ng ilang element, itago ang mga ito, ipakita lang ang mga ito, o ipakita sila habang transparent ang lahat ng iba, pagkatapos ibalik ang lahat.
 keywords: itago, hide, isolate, see-through, transparent, ghost, x-ray, ipakita lahat, unhide, pumili ng ilan, multiple selection, ctrl click, shift click, visibility
-from: 97e98b8c
+from: 08748fc5
 ---
 
 ## Ang gagawin mo

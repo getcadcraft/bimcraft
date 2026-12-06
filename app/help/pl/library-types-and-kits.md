@@ -2,7 +2,7 @@
 title: Symbole, typy i zasoby, szablony projektów oraz Quick Kits
 summary: Biblioteka ma trzy rodzaje elementów: Symbole, Typy i Zasoby. Dodaj Typ do projektu, zacznij od wspólnego szablonu projektu, dodaj Quick Kit i udostępniaj własne przez stronę wysyłania Biblioteki.
 keywords: biblioteka, symbole, typy, zasoby, typ, typ ściany, typ podłogi, typ dachu, typ sufitu, szablon projektu, szablon, quick kit, zestaw, udostępnij, prześlij, wersja, dziennik zmian, LOD, klasyfikacja, licencja, uwagi z praktyki
-from: e13b0e67
+from: 52213d1f
 ---
 
 ## Co zrobisz

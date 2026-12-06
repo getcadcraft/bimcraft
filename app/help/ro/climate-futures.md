@@ -2,7 +2,7 @@
 title: "Scenarii climatice: inundații, căldură și incendii forestiere în 2050 și 2080"
 summary: Rulați din nou analiza inundațiilor, anul energetic și o evaluare de incendiu forestier cu clima viitoare (scenariile SSP2-4.5 și SSP5-8.5, anii 2050 și 2080) dintr-un pachet de date climatice, prezentate alături de situația actuală.
 keywords: climă, schimbare climatică, viitor, 2050, 2080, ssp, cmip6, scenariu, nivelul mării, inundație, căldură, fișier meteo, epw, morfare, energyplus, incendiu forestier, vreme de incendiu
-from: 224ecd08
+from: 2ca4d3c5
 ---
 
 Datele climatice vin dintr-un **pachet de date**, nu din aplicație. Activați suplimentul {{ui:Scenarii climatice}} din Setări › Suplimente sau încărcați un fișier de pachet propriu în blocul {{ui:Clima viitoare}}.

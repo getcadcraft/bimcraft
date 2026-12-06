@@ -2,7 +2,7 @@
 title: Lihat beberapa model IFC bersama
 summary: Tambah lebih banyak fail IFC ke dalam adegan, seperti senibina, struktur dan perkhidmatan, lihat dalam koordinat yang sama, alih satu, sembunyikan satu, dan pilih yang mana anda sunting.
 keywords: federasi, model federasi, beberapa model, berbilang fail, gabung, tindihan, koordinasi, disiplin, struktur, mep, perkhidmatan, ofset, alih model, model aktif, tambah model
-from: df0efbbf
+from: 39de34c6
 ---
 
 ## Apa yang akan anda lakukan

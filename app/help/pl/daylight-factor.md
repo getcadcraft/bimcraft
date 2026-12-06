@@ -2,7 +2,7 @@
 title: "Oszacuj światło dzienne w każdym pomieszczeniu"
 summary: "Średni współczynnik światła dziennego każdego pomieszczenia, wyliczony z jego okien, wewnętrznych powierzchni i nieba widzianego przez każde okno, z kątem nieba zmierzonym w modelu. Wstępny szacunek projektowy, nie symulacja ani kontrola zgodności z przepisami."
 keywords: światło dzienne, współczynnik światła dziennego, średni współczynnik światła dziennego, adf, składowa nieba pionowego, vsc, zysk słoneczny, słońce, współczynnik g, siatka, podział strumienia, składowa nieba, składowa odbita wewnętrznie, światło naturalne, okno, przeszklenie, kąt nieba, przesłonięcie, zacienienie, balkon, okap, współczynnik odbicia, przepuszczalność, wczesny projekt, analiza, pomieszczenia, przestrzenie
-from: 5f300a78
+from: e38556ad
 ---
 
 Karta {{ui:Światło dzienne}} w prawym panelu oblicza **średni współczynnik światła dziennego** każdego pomieszczenia: jaka średnio część światła pochmurnego nieba na zewnątrz dociera do pomieszczenia, wyrażona w procentach. Odczytuje pomieszczenia (przestrzenie) i okna z otwartego modelu IFC. Nic nie jest zmieniane w modelu i nic nie jest wysyłane.

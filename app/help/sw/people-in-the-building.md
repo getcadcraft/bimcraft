@@ -2,7 +2,7 @@
 title: Tembeza watu ndani ya jengo
 summary: Uokoaji au wageni wa kawaida wa siku kupitia vyumba, milango na ngazi zako, kukiwa na foleni pale jengo linapopungua, mwendo mrefu zaidi wa kutoka kutoka kila chumba, na matokeo kama Matatizo. Modeli ya jumla ya umati kwa maamuzi ya usanifu, si cheti cha usalama wa moto.
 keywords: watu, uokoaji, kutoka, njia ya kutoka, umbali wa kusafiri, foleni, umati, mtiririko, upana wa mlango, ngazi, wageni, msongamano, uigaji, wakazi, mtembea kwa miguu, itakuwaje, mlango uliofungwa
-from: 84aa8920
+from: 7edf7023
 ---
 
 Sehemu ya {{ui:Watu kwenye jengo}} ya paneli ya kushoto inatembeza watu kupitia vyumba, milango na ngazi za modeli iliyo wazi ya IFC. Hakuna kinachobadilika kwenye modeli na hakuna kinachopakiwa.

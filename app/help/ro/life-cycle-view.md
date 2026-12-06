@@ -2,7 +2,7 @@
 title: Vedeți ce se uzează în cincizeci de ani
 summary: Ferestrele, ușile, finisajele și acoperișul pe care le conține modelul, duratele lor de exploatare, anii în care fiecare este înlocuit și costul pe an, precum și valoarea sa actualizată atunci când introduceți un cost pe unitate.
 keywords: ciclu de viață, ciclul de viață, durată de exploatare, înlocuire, întreținere, cost, valoare actualizată, actualizare, rată de actualizare, inflație, 50 de ani, ferestre, vopsea, acoperiș, finisaje, cost pe durata de viață
-from: 1b849545
+from: 389136eb
 ---
 
 Secțiunea {{ui:Vedere pe ciclul de viață}} din panoul din stânga listează ce conține modelul și se uzează, precum și momentul în care este înlocuit pe durata studiului (50 de ani, la început). Nimic din model nu este modificat.

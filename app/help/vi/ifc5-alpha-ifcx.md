@@ -2,7 +2,7 @@
 title: Mở và xuất IFC5 alpha (tệp IFCX)
 summary: Tùy chọn thử nghiệm cho định dạng tệp IFC5 alpha (.ifcx): mở tệp cùng các lớp của nó, xem những gì việc đọc không kiểm tra được, và xuất các mô hình đang mở. Định dạng vẫn đang thay đổi, nên hãy đọc trước.
 keywords: ifc5, ifcx, alpha, buildingsmart, json, lớp, lược đồ, thử nghiệm, khối lượng, qto, xuất, nhập
-from: cffe1669
+from: 410b2b5e
 ---
 
 IFC5 alpha (tệp có đuôi {{ui:.ifcx}}) là định dạng tệp mà buildingSMART vẫn đang thiết kế. Định dạng này chưa hoàn chỉnh: các tệp, và cách BimCraft đọc chúng, có thể thay đổi. Đó là lý do đây là một tùy chọn thử nghiệm và phải đọc trước.

@@ -2,7 +2,7 @@
 title: Een afbeelding onder het plan zetten
 summary: Plaats een PNG-, JPEG- of WebP-afbeelding (een gescand plan, een schets, een foto van de bouwplaats, een luchtfoto) onder het plan van een verdieping of op een verticaal vlak, schaal hem aan de hand van twee punten, verplaats, draai, vervaag en vergrendel hem, bekijk hem in 3D en in de plan-PDF, en bewaar hem naast het model in een bundel.
 keywords: afbeelding, beeld, achtergrond, PNG, JPEG, WebP, scan, schets, foto, luchtfoto, situatietekening, schaal, doorzichtigheid, vergrendelen, onderlegger, overtrekken
-from: e3c78d1f
+from: 2f5ff5b4
 ---
 
 ## Een afbeelding plaatsen

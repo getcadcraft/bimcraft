@@ -2,7 +2,7 @@
 title: Étapes du projet, du programme aux instructions de chantier
 summary: Partez d'un programme avec des surfaces cibles et voyez si chaque pièce est atteinte ou insuffisante au fur et à mesure du dessin, comparez les options de conception au programme, reliez les spécifications et les détails aux types, vérifiez les plans d'atelier et consignez les instructions de chantier sur les éléments.
 keywords: programme, tableau des surfaces, surface cible, atteint, insuffisant, pièces, options de conception, options, volumétrie, budget, spécification, spec, détail, détail de construction, type, plan d'atelier, vérification, approuver, soumettre de nouveau, instruction de chantier, révision, cause, terrain, étape
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## Ce que vous allez faire

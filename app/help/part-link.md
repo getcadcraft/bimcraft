@@ -13,7 +13,7 @@ Design one element of the building in another app: send it to PartCraft (cut, ad
 ## Steps
 
 1. Pick one element in the model: a generic element, equipment, a column, a beam, a railing or furniture.
-2. Choose {{ui:Part links}} on the toolbar and then {{ui:Send to PartCraft}} or {{ui:Send to ModelCraft}}. The app opens in a new tab with the element in it (a part in PartCraft, a group in ModelCraft). The elements within 3 m are drawn grey beside it so you can design it in place. They cannot be changed there.
+2. Choose {{ui:Part links}} on the toolbar and then {{ui:Send to PartCraft}} or {{ui:Send to ModelCraft}}. The app opens in a new tab with the element in it (a part in PartCraft, a group in ModelCraft). The elements within 3 m are drawn gray beside it so you can design it in place. They cannot be changed there.
 3. Change it there, then choose {{ui:File}} › {{ui:Export}} › {{ui:Save back to BimCraft}} in that app. You can save back as often as you like.
 4. Back in BimCraft the {{ui:Part links}} button shows a count, and the card lists the element as {{ui:Changed in PartCraft}} (or {{ui:Changed in ModelCraft}}) with the size and volume change in words.
 5. Choose {{ui:Show}} to look at it, then {{ui:Accept}} to give the element the new shape, or {{ui:Keep mine}} to leave it as it was.

@@ -2,7 +2,7 @@
 title: Spela upp en översvämning, vind eller jordbävning i byggnaden
 summary: Vatten som stiger genom rummen, vindtryck på varje våning eller en jordbävning som skakar våningarna, uppspelat på ett plan eller en fasad med ett tidsreglage. Enkla modeller med sina antaganden listade; ingen normkontroll och ingen konstruktionsberäkning.
 keywords: fara, översvämning, vind, jordbävning, seismisk, drift, svaj, basskjuvkraft, vattennivå, klimat, scenario, havsnivå, uppspelning, våning, period
-from: ff0d34d1
+from: cf376286
 ---
 
 Avsnittet {{ui:Uppspelning av fara}} i den vänstra panelen spelar upp en fara på den öppna IFC-modellen. Inget i modellen ändras.

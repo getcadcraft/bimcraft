@@ -196,8 +196,8 @@ coats = 2
 coverage = 10 m^2/L
 waste = 1.1
 # results
-litres = wall_area * coats * waste / coverage to L
-tins = ceil(litres / 5 L)
+liters = wall_area * coats * waste / coverage to L
+tins = ceil(liters / 5 L)
 {{/calc}}
 
 The walls have {{sum IfcWall NetSideArea}} of net side area, so the estimate is {{calc [sum IfcWall NetSideArea] * 2 * 1.1 / 10 round 1 unit L}} before rounding up to whole tins.

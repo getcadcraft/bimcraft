@@ -13,7 +13,7 @@ keywords: vr, virtual reality, headset, webxr, xr, immersive, quest, oculus, viv
 - A headset the browser can drive (WebXR): a standalone headset's own browser, or Chrome or Edge on a PC with a headset connected.
 - An IFC model open, on a secure page (https), as it is on this site.
 
-When there is no headset, {{ui:VR}} is greyed out and says why.
+When there is no headset, {{ui:VR}} is grayed out and says why.
 
 ## Start
 
@@ -31,7 +31,7 @@ The menu is on the back of your left hand. Point at it with the right controller
 
 ## Measure
 
-Pick {{ui:Measure}}, then pull the trigger on two points. The distance shows between them, in metres. A point near a corner snaps to the corner.
+Pick {{ui:Measure}}, then pull the trigger on two points. The distance shows between them, in meters. A point near a corner snaps to the corner.
 
 ## Cut it open
 

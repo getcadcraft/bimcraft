@@ -2,7 +2,7 @@
 title: Suriin ang concrete member at gumawa ng seismic load
 summary: I-set up ang mga bar ng concrete beam at column ng bukas na model, suriin ang mga ito ayon sa ACI 318-19, gumawa ng equivalent lateral force ayon sa ASCE 7-22 sa rigid floor, at tingnan ang storey drift. Tulong para sa engineer na susuri.
 keywords: concrete, reinforced concrete, ACI 318, ACI 318-19, rebar, beam, column, shear, ties, seismic, earthquake, equivalent lateral force, ELF, ASCE 7-22, drift, storey drift, floors, rigid diaphragm, story weight, utilisation, structural, engineer, analysis, kongkreto, lindol
-from: 2f342e72
+from: 2b979335
 ---
 
 Ang mga block na {{ui:Concrete members}} at {{ui:Seismic loads}} sa {{ui:Analysis}} tab ay sumusuri sa reinforced concrete beam at column ng bukas na IFC, at gumagawa ng pahalang na puwersa ng lindol sa mga floor ng frame nito. Pareho sila ng mga block ng DetailCraft, pinapatakbo pagkatapos ng analysis ng {{ui:Analysis}} tab, at sine-save sa IFC kasama ng iba pang analysis setting.

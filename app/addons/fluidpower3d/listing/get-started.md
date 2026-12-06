@@ -1,0 +1,3 @@
+- In BimCraft, switch the add-on on in Settings, Add-ons, then open the Fluid power 3D tab.
+- Press Try the example circuit, then Place parts from the circuit.
+- Move a part with BimCraft's own Move, then press Make hoses. Read the hose table and the Hose schedule.

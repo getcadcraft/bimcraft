@@ -2,7 +2,7 @@
 title: Magn sent til TakeoffCraft
 summary: Einn smellur sendir magn líkansins til TakeoffCraft — veggi eftir gerð, þök eftir hallaflatarmáli, rjáfur, valmar og dali, undirstöður, hurðir og glugga, skápa, rafmagnstæki, gólfflatarmál og timburlista — merkt á grunnmynd af hverjum kóta, með samsetningum fagpakkanna á hlutunum.
 keywords: magntaka, magnútreikningur, kostnaðaráætlun, efnislisti, stykkjalisti, takeoffcraft, magn, veggflötur, þakflötur, squares, undirstaða, sökkull, steinsteypa, cubic yards, skurðarlisti, timbur, fagpakki, samsetning
-from: c5a745af
+from: 62170c53
 ---
 
 ## Það sem þú gerir

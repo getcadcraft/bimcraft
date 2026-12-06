@@ -2,7 +2,7 @@
 title: Mô hình từ bản quét
 summary: Hướng dẫn ngắn từ bản quét laser đến tường: mở đám điểm cạnh một công trình mới, căn nó với một tầng, rồi vẽ theo tường trên mặt bằng.
 keywords: quét, quét laser, đám điểm, as-built, công trình hiện có, khảo sát, vẽ theo, quét thành BIM, mô hình từ bản quét, lát cắt, căn chỉnh, vuông góc, LAS, LAZ, E57, PLY
-from: ce3b9b37
+from: 9a2fee62
 ---
 
 ## Bạn sẽ làm gì

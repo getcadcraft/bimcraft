@@ -2,7 +2,7 @@
 title: Tengeneza picha ya modeli
 summary: Tengeneza picha ya mchana ya mwonekano wa 3D: anga, jua kwa latitudo ya eneo lako, vivuli laini, madirisha ya kioo; kwa WebGPU, kwa ufuatiliaji wa njia kwenye kadi ya picha, pamoja na anga, kamera, kuchanganya taa, upangaji wa rangi, ukungu na foleni ya picha.
 keywords: tengeneza picha, preset, presets, seti ya tukio, mambo ya ndani, nje, mwonekano wa sehemu ya mkato, usiku, bofya moja, kutoa picha, ufuatiliaji wa njia, path traced, ufuatiliaji wa miale, mwanga wa kimataifa, mwakisho, kupinda kwa mwanga, ubora wa juu, taswira, picha halisi, halisi, picha, tulivu, anga, jua, mwanga wa mchana, vivuli, vivuli laini, kivuli cha mazingira, kioo, madirisha, chuma, nyenzo, mfiduo, mwangaza, mawingu, machweo, studio, uwasilishaji, webgpu, kuondoa kelele, anga halisi, hdri, ies, kina cha uwazi, panorama, usawazishaji wa nyeupe, kuchanganya taa, vipengele vya utoaji, exr, png ya biti 16, ukungu, kaustiki, foleni ya picha
-from: beb74cc7
+from: fe98df4c
 ---
 
 {{ui:Render}} kwenye upau wa zana hutengeneza picha ya mwonekano wa 3D inayoonekana kama mwanga wa mchana: anga, jua lilipo kwa latitudo ya eneo, vivuli laini, mwanga kutoka anga zima unaofanya pembe ziwe giza, na rangi zinazoweza kuonekana kama kioo au chuma. Modeli na faili hazibadilishwi.

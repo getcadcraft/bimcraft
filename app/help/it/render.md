@@ -2,7 +2,7 @@
 title: Generare un render del modello
 summary: Crea un'immagine in luce diurna della vista 3D: cielo, sole alla latitudine del sito, ombre morbide, finestre in vetro; con WebGPU, path tracing sulla scheda grafica con cieli, camera, miscelazione delle luci, correzione colore, nebbia e una coda di render.
 keywords: render, preimpostazione, preimpostazioni, preimpostazione di scena, interno, esterno, vista in sezione, notte, un clic, rendering, path tracing, ray tracing, illuminazione globale, riflessi, rifrazione, alta qualità, foto, fotorealistico, realistico, immagine, png, fisso, cielo, sole, luce diurna, ombre, ombre morbide, occlusione ambientale, vetro, finestre, metallo, materiali, esposizione, luminosità, nuvoloso, crepuscolo, studio, presentazione, visualizzazione, webgpu, riduzione rumore, cielo fisico, hdri, ies, profondità di campo, panorama, bilanciamento del bianco, miscelazione delle luci, elementi di render, exr, png a 16 bit, nebbia, caustiche, coda di render
-from: beb74cc7
+from: fe98df4c
 ---
 
 {{ui:Render}} sulla barra degli strumenti crea un'immagine della vista 3D che sembra la luce del giorno: un cielo, il sole dove la latitudine del sito lo colloca, ombre morbide, luce da tutta la volta celeste che scurisce gli angoli e colori che possono sembrare vetro o metallo. Il modello e il file non vengono modificati.

@@ -35,5 +35,6 @@
   "room.model": "Igumbi kusuka emodelini",
   "room.pick": "Khetha igumbi…",
   "room.none": "Akukakho gumbi emodelini okwamanje",
-  "err.noroom": "Leli gumbi aseselisekho emodelini."
+  "err.noroom": "Leli gumbi aseselisekho emodelini.",
+  "hazard.option": "{label} — {density} mm/min, indawo: {area} m²"
 }

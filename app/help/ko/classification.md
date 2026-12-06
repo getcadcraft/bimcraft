@@ -2,7 +2,7 @@
 title: 분류 코드(Uniclass, OmniClass, UniFormat)
 summary: 모든 요소와 유형에 분류 코드를 지정하고, 프로젝트가 사용할 체계를 고르며, 앱에 포함된 Uniclass 표를 검색하고, 사무실의 라이선스 표를 불러오며, 일람표에 코드를 표시합니다. 코드는 다른 소프트웨어가 읽을 수 있도록 IFC 파일에 기록됩니다.
 keywords: 분류, 분류하기, 코드, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, 표, 요소 코드, 유형 코드, 기본 코드, IfcClassification, IfcClassificationReference, cobie, 일람표 열, csv, 라이선스, 라이센스
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## 할 일

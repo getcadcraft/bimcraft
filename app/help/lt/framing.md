@@ -2,7 +2,7 @@
 title: Sienų, grindų ir stogų karkasas
 summary: Sukurkite iš modelio stovus, lentas, sijas, sparnus ar santvaras ir išsaugokite juos kartu su modeliu; jie vėl sukuriami, kai keičiasi sienos, angos, grindys ar stogas, o Medienos žiniaraštis yra pjovimo sąrašas.
 keywords: TJI, I formos sija, sijos tarpatramio lentelė, įkelti lentelę, karkasas, stovas, lenta, viršutinė lenta, sija virš angos, karaliaus stovas, tarpinis stovas, atraminis stovas, trumpas stovas, palangė, tarpinės lentos, kampas, Kalifornijos kampas, T jungtis, sija, krašto sija, juostinė sija, šoninė sija, sparnas, įstrižas sparnas, įžėlio sparnas, trumpas sparnas, kalentinė lenta, lubų sija, apkabinimo sija, santvara, medienos žiniaraštis, pjovimo sąrašas, board feet, 2x4, 2x6, žingsnis, ašių atstumas
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## Ką darysite

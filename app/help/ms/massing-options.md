@@ -2,7 +2,7 @@
 title: Pilihan jisim disimpan bersebelahan
 summary: Simpan beberapa pilihan jisim dalam model yang sama, jadikan satu sebagai pilihan semasa, semak dengan garis bangunan dan servitud tapak, ambil jisim daripada ModelCraft, dan bangunkan pilihan yang dipilih menjadi dinding dan lantai.
 keywords: jisim, pilihan jisim, pilihan, set pilihan, skema, konsep, reka bentuk konsep, peringkat 2, alternatif, bandingkan pilihan, pilihan semasa, jisim bangunan, tolak tarik, modelcraft, civilcraft, luas lantai kasar, jejak, isipadu, bangunkan jisim, servitud, hak laluan, garis bangunan, tetapan undur
-from: 69a01459
+from: 5cf06f59
 ---
 
 ## Apa yang anda akan lakukan

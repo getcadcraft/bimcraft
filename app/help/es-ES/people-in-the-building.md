@@ -2,7 +2,7 @@
 title: Hacer caminar a las personas por el edificio
 summary: Una evacuación o las llegadas normales de un día por sus habitaciones, puertas y escaleras, con colas donde el edificio se estrecha, el recorrido más largo hasta una salida desde cada habitación y los resultados como Problemas. Un modelo de multitudes aproximado para decisiones de diseño, no un certificado de protección contra incendios.
 keywords: personas, evacuación, salida de emergencia, escape, salida, distancia de recorrido, cola, multitud, flujo, ancho de puerta, escaleras, llegadas, cuello de botella, simulación, ocupantes, peatón, qué pasaría si, puerta bloqueada
-from: 84aa8920
+from: 7edf7023
 ---
 
 La sección {{ui:Personas en el edificio}} del panel izquierdo hace caminar a las personas por las habitaciones, puertas y escaleras del modelo IFC abierto. No se modifica nada del modelo y no se sube nada.

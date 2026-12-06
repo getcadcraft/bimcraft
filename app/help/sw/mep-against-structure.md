@@ -2,7 +2,7 @@
 title: Kagua mabomba na mifereji dhidi ya muundo
 summary: Endesha seti zilizotengenezwa tayari za migongano ya mabomba na mifereji dhidi ya kuta, bamba, mihimili na nguzo, tafuta njia zilizo karibu zaidi na muundo kuliko insulation yake pamoja na pengo, na orodhesha mashimo yanayohitajika kupitia kuta na bamba kama CSV na BCF.
 keywords: mep, mgongano, ukaguzi wa migongano, uratibu, muundo, kuta, bamba, mihimili, nguzo, nafasi ya kupita, mgongano laini, kuhami, pengo, shimo, mashimo, kupenya, sleeve, kiini, kazi ya mjenzi, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Utakachofanya

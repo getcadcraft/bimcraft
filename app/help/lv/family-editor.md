@@ -2,7 +2,7 @@
 title: Ģimenes rediģēšana
 summary: Mainiet ģimenes parametrus, formulas un cietos ķermeņus, rādiet daļas ar parametru Jā / Nē, griezt un savienot cietos ķermeņus, dodiet tiem savienotājus caurulēm un gaisa vadiem, un redziet rezultātu, kas zīmēts no IFC, ko tā saglabās.
 keywords: ģimenes redaktors, rediģēt ģimeni, parametrs, parametri, formula, formulas, redzamība, jā nē, cietais ķermenis, cietie ķermeņi, kaste, ekstrūzija, ekstrudēt, rotācija, pārvilkšana, profils, loks, bula, bulas, griezt, savienot, starpība, apvienība, rokturis, rokturi, darba plakne, skice, jauna ģimene, savienotājs, savienotāji, pieslēgvietas, caurules savienotājs, gaisa vada savienotājs, notekūdeņi, ūdens padeve
-from: 1ab31c10
+from: ee52caf1
 ---
 
 ## Redaktora atvēršana

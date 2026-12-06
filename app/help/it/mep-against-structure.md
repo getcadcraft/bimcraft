@@ -2,7 +2,7 @@
 title: Verifica tubazioni e canali rispetto alla struttura
 summary: Eseguire i set di interferenze predefiniti di tubazioni e canali rispetto a muri, solai, travi e pilastri, trovare i percorsi più vicini alla struttura di quanto consentano isolamento e spazio libero, ed elencare in CSV e BCF le aperture che i percorsi richiedono attraverso muri e solai.
 keywords: mep, interferenza, verifica interferenze, coordinamento, struttura, muri, solai, travi, pilastri, distanza libera, interferenza morbida, isolamento, spazio libero, apertura, aperture, penetrazione, guaina, carotaggio, opere murarie, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Cosa si farà

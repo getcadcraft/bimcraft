@@ -2,7 +2,7 @@
 title: Odhad tepelných a chladicích zátěží
 summary: Tepelná ztráta každé místnosti, její vytápění za rok podle denostupňů a její špička chlazení, z hranic místnosti v modelu a součinitelů prostupu tepla každého prvku, se všemi vstupy na očích. Pomůcka pro návrh, nikoli výpočet shody.
 keywords: energie, vytápění, chlazení, tepelná ztráta, tepelná zátěž, chladicí zátěž, součinitel U, součinitel prostupu tepla, denostupně, HDD, větrání, výměna vzduchu, vnitřní zisky, sluneční zisk, lambda, tepelná vodivost, izolace, předběžný návrh, analýza, místnosti, prostory
-from: ec312d20
+from: 28bcb3f6
 ---
 
 Na kartě {{ui:Denní světlo}} otevřete po {{ui:Vypočítat}} sekci {{ui:Tepelné a chladicí zátěže}} a klikněte na {{ui:Vypočítat zátěže}}. Každá místnost dostane svou **tepelnou ztrátu** v návrhový studený den, své **vytápění za rok** a svou **špičku chlazení** v horký den. Nic se nenahrává; v modelu se nic nezmění, pokud nezadáte součinitel U.

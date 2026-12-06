@@ -107,6 +107,7 @@
   "plates.loaded": "{n} pllaka u ngarkuan nga \"{label}\".",
   "plates.reset": "Kthehu te seria e vendmbajtësit.",
   "plates.reset.btn": "Përdor serinë e vendmbajtësit",
+  "plates.label": "Tabela juaj e pllakave",
   "ends": "Skajet e çatisë (kontura e shkruar)",
   "ends.gable": "Skaje trekëndëshe",
   "ends.hip": "Skaje të prera",
@@ -160,5 +161,27 @@
   "cad.col.force": "Forca më e madhe kN",
   "cad.col.plate": "Pllaka",
   "cad.col.source": "Tabela e pllakave",
-  "cad.beyond": "jashtë tabelës"
+  "cad.beyond": "jashtë tabelës",
+  "truss.mouth": {
+    "one": "Grup luginash: {n} kapriatë kryesore përfundon te goja e krahut. Ajo ka nevojë për një kapriatë mbajtëse ose një mur mbajtës përgjatë gojës: forcat e mbajtëses dhe një madhësi e parë trari janë listuar bashkë me grupin (mbështetëset e saj dhe muret ose shtyllat nën to NUK projektohen këtu).",
+    "other": "Grup luginash: {n} kapriata kryesore përfundojnë te goja e krahut. Ato kanë nevojë për një kapriatë mbajtëse ose një mur mbajtës përgjatë gojës: forcat e mbajtëses dhe një madhësi e parë trari janë listuar bashkë me grupin (mbështetëset e saj dhe muret ose shtyllat nën to NUK projektohen këtu)."
+  },
+  "truss.valleyload.main": "Grup luginash: {n} kapriata lugine qëndrojnë mbi çatinë kryesore (kulmi i krahut është {ridge} mm mbi pllakën). Reaksionet e tyre në skaje ngarkojnë rripat e sipërm të kapriatave kryesore, dhe ato kapriata projektohen me to.",
+  "truss.mouthgirder.note": {
+    "one": "Mbajtëse goje (kapriatë mbajtëse ose mur mbajtës përgjatë gojës së krahut), hapësira {span} mm, që mban {n} skaj kapriate kryesore: kombinimi sundues \"{name}\" jep M {M} kN·m, V {V} kN, reaksione mbështetëse {RA} kN dhe {RB} kN (D {dRA} / {dRB}, S {sRA} / {sRB} kN).",
+    "other": "Mbajtëse goje (kapriatë mbajtëse ose mur mbajtës përgjatë gojës së krahut), hapësira {span} mm, që mban {n} skaje kapriatash kryesore: kombinimi sundues \"{name}\" jep M {M} kN·m, V {V} kN, reaksione mbështetëse {RA} kN dhe {RB} kN (D {dRA} / {dRB}, S {sRA} / {sRB} kN)."
+  },
+  "truss.mouthsize.nofb": "Madhësia e mbajtëses së gojës: tabela e specieve nuk ka Fb (përkulje) për këtë specie, prandaj mbajtësja nuk dimensionohet. Shkruani një Fb për të marrë një madhësi të parë (kërkon një modul seksioni prej {M} kN·m ÷ Fb).",
+  "truss.mouthsize.toobig": "Madhësia e mbajtëses së gojës: edhe një trarë {id} ({b} × {d} mm) është mbi kufi (përkulja {pct} % e Fb{defl}). Përdorni një kapriatë mbajtëse, glulam ose LVL, ose një mur mbajtës: projektuesi i kapriatës e dimensionon.",
+  "truss.mouthsize.toobig.defl": ", shmangia {max} mm kundrejt {limit} mm",
+  "truss.mouthsize.first": "Madhësia e parë e mbajtëses së gojës, nëse është trarë: {id} ({b} × {d} mm), përkulja {pct} % e Fb {Fb} MPa × CD{defl}{bearing}. Prerja, mbajtja anësore, thumbimi i shtresave dhe shtyllat ose muret nën të nuk kontrollohen këtu: janë përgjegjësi e projektuesit të kapriatës.",
+  "truss.mouthsize.first.defl": ", shmangia nga pesha e vetme + bora {max} mm{limit}",
+  "truss.mouthsize.first.limit": " (kufiri {max} mm, hapësira / {span})",
+  "truss.mouthsize.first.nolimit": " (nuk u dha kufi, asnjë nuk kontrollohet)",
+  "truss.mouthsize.first.bearing": ", mbështetje të paktën {len} mm në secilin skaj për {R} kN (Fcp {Fcp} MPa)",
+  "truss.valleyload.onmain": {
+    "one": "Kapriata lugine mbi çatinë kryesore: {n} kapriatë kryesore merr reaksionet e skajeve si ngarkesa të përqendruara në rripin e sipërm (më e madhja te {id}: D {D} kN, S {S} kN rreth {x} mm nga fillimi i saj). Ajo kapriatë projektohet me to, te një nyje paneli të vetën.",
+    "other": "Kapriata lugine mbi çatinë kryesore: {n} kapriata kryesore marrin reaksionet e skajeve si ngarkesa të përqendruara në rripin e sipërm (më e madhja te {id}: D {D} kN, S {S} kN rreth {x} mm nga fillimi i saj). Ato kapriata projektohen me to, secila te një nyje paneli të vetën."
+  },
+  "truss.valleyload.lost": "Kapriata lugine mbi çatinë kryesore: te {ids} një skaj lugine bie aty ku rripi i sipërm nuk ka nyje (në konzolë ose përtej thembrës), prandaj ky ngarkim NUK është në projekt: kontrolloni ato kapriata për të."
 }

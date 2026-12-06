@@ -2,7 +2,7 @@
 title: Paketi tipov: deljenje tipov sten kot odprtih datotek
 summary: Shranite tipe sten z njihovimi sloji, materiali, oznakami in klasifikacijskimi kodami ter družinami kot eno odprto datoteko (navaden JSON ali IFC) in jih dodajte v drug projekt. Tipi sten iz datoteke IFC drugega programa se lahko preberejo.
 keywords: paket tipov, tipi, tip stene, deljenje, izvoz, uvoz, knjižnica, odprt format, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, materiali, sloji, predloga, pisarniški standard, družine
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## Kaj boste naredili

@@ -61,7 +61,7 @@ tins = ceil(litres / 5 L)
 
 - Each line is a **name**, an equals sign and a **formula**. A formula can use the names above it, numbers with units (`6 m`, `10 m^2/L`, `5 kN/m`), `+ - * / ^`, brackets, `to` to show the answer in another unit, and functions such as `sqrt`, `min`, `max`, `round`, `ceil`, `floor`, `if`.
 - **Terms in square brackets read the model**: `[count IfcDoor]`, `[sum IfcWall NetSideArea]`, with `where` as anywhere (`[count IfcDoor where Fire rating >= 60]`), and inside an `{{#each}}` the element's own `[qty Width]`. A quantity comes in with the unit the file uses. A `{{count IfcDoor}}` or `{{sum …}}` field inside the block is filled first and works too.
-- The table has the name, the formula as you wrote it and the result with its unit. Adding metres to kilonewtons, a name that does not exist or a quantity the model does not have prints `[?…]` in that row and appears in the warnings; the other rows still work.
+- The table has the name, the formula as you wrote it and the result with its unit. Adding meters to kilonewtons, a name that does not exist or a quantity the model does not have prints `[?…]` in that row and appears in the warnings; the other rows still work.
 - The title after `{{#calc` is optional and is printed above the table. A block never changes the model.
 
 The template {{ui:Calculation example}} has a paint estimate, door hardware and a per-door block you can change.

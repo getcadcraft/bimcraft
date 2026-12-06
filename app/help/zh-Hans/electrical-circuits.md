@@ -2,7 +2,7 @@
 title: 回路、配电箱明细表和电压降
 summary: 建立隶属于配电箱的回路，每个回路包含其断路器、电缆及所供电的设备；读取由此生成的配电箱明细表；按断路器、电压降和导线规格校核负荷；并将其作为真正的回路对象保存在 IFC 文件中。
 keywords: 回路, 电气回路, 断路器, 空气开关, 保护装置, 电缆, 导线规格, 导体, 电压降, 载流量, 配电箱明细表, 配电箱, 负荷, 安培, 相, IfcDistributionCircuit, IfcProtectiveDevice, IfcCableSegment, 铜, 铝, AWG, mm2
-from: 657f9313
+from: d6278e42
 ---
 
 ## 你将完成的工作

@@ -2,7 +2,7 @@
 title: Comprobar calefacción e refrixeración con EnergyPlus
 summary: Escriba o modelo como ficheiro de EnergyPlus, ou execute EnergyPlus versión 26.2.0 sobre el no navegador, e compare as súas cargas de deseño coa axuda rápida de calefacción e refrixeración. Unha segunda opinión para o deseño inicial, non un cálculo de cumprimento normativo.
 keywords: energyplus, simulación enerxética, día de deseño, carga de calefacción, carga de refrixeración, ficheiro meteorolóxico, epw, idf, masa térmica, enerxía anual, simular
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## Que vai facer

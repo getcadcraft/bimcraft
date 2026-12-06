@@ -108,6 +108,7 @@ export function cleanSpec(raw) {
   } };
 }
 export function newSpec(name, taken = []) {
+  // i18n-ignore: stored default name, saved in the model
   const c = cleanSpec({ name: name || 'New spec', sizes: [] });
   return { ...c.spec, id: freeId(c.spec.id, taken), check: true };
 }
@@ -160,8 +161,11 @@ function csvRows(src) {
   return out;
 }
 const COLS = {
+  // i18n-ignore: CSV header words read from imported files
   name: ['size', 'name', 'nominal', 'nominal size', 'nps', 'tube size'], dn: ['dn', 'nominal diameter'],
+  // i18n-ignore: CSV header words read from imported files
   od: ['od', 'outside diameter', 'outer diameter', 'o.d.', 'da', 'd'], wall: ['wall', 'wall thickness', 'wt', 't', 's', 'thickness'],
+  // i18n-ignore: CSV header words read from imported files
   id: ['id', 'inside diameter', 'inner diameter', 'i.d.', 'di'], pn: ['pressure', 'pn', 'rating', 'pressure rating', 'class'], weight: ['weight', 'kg/m', 'weight kg/m', 'mass'],
 };
 const META = { name: 'name', standard: 'standard', reference: 'standard', material: 'material', joint: 'joint', end: 'joint', service: 'service', colour: 'colour', color: 'colour',
@@ -206,6 +210,7 @@ export function specFromCsv(src, { unit = 'mm', name = '' } = {}) {
   }
   if (!cols) return err('mep.spec.err.columns');
   if (!raw.sizes.length) return err('mep.spec.err.norows');
+  // i18n-ignore: stored default name, saved in the model
   if (!raw.name) raw.name = 'Imported spec';
   const c = cleanSpec(raw);
   return c.error ? c : { spec: c.spec, notes };
@@ -216,6 +221,7 @@ export function specToCsv(spec) {
     ['roughness', spec.roughness === null ? '' : spec.roughness + ' mm'], ['insulation', spec.insulation ? spec.insulation + ' mm' : ''], ['elbow', spec.elbow], ['tees', spec.tees ? 'yes' : 'no'], ['reducers', spec.reducers ? 'yes' : 'no'],
     ['note', spec.note], ['source', spec.source.url], ['edition', spec.source.edition], ['fetched', spec.source.fetched]].filter(([, v]) => v !== '' && v !== null && v !== undefined);
   const lines = meta.map(([k, v]) => '# ' + k + ': ' + String(v).replace(/[\r\n]+/g, ' '));
+  // i18n-ignore: CSV header written to the spec file
   lines.push(['Size', 'DN', 'OD (mm)', 'Wall (mm)', 'ID (mm)', 'Pressure', 'Weight (kg/m)'].join(','));
   for (const s of spec.sizes) lines.push([s.name, s.dn ?? '', s.od, s.wall, s.id, s.pn, s.weight ?? ''].map(csvCell).join(','));
   return '﻿' + lines.join('\r\n') + '\r\n';

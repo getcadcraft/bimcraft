@@ -204,5 +204,14 @@
   "ec.u.give.floor": "Utiliser U {si} W/m²K dans le calcul des déperditions ({n} dalles de plancher, niveau le plus bas)",
   "ec.u.env.note": "Le bouton Plafond écrit le coefficient U de la table des combles, pour l’ensemble de la paroi, dans chaque élément de toiture (IfcRoof et dalles typées comme toiture) ; le bouton Plancher écrit le coefficient U de la table des planchers surélevés dans les dalles de plancher du niveau le plus bas. Une étape d’annulation chacun. Une dalle de plafond plate sous des combles n’est pas écrite : renseignez-lui la valeur à la main si les calculs s’arrêtent à elle.",
   "ec.u.done.roof": "U {si} W/m²K ({u} Btu/h·ft²·°F) écrit dans {n} éléments de toiture.",
-  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) écrit dans {n} dalles de plancher."
+  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) écrit dans {n} dalles de plancher.",
+  "ec.err.no-model": "Ouvrez d'abord un modèle.",
+  "ec.err.u-range": "Le coefficient U est hors plage.",
+  "ec.err.pack": "Le pack de code énergétique n'a pas pu être lu : {why}",
+  "ec.lib.ribd.empty": "vide",
+  "ec.lib.ribd.stray_end": "ligne {n} : une fin sans objet",
+  "ec.lib.ribd.not_understood": "ligne {n} : non comprise",
+  "ec.lib.ribd.value": "ligne {n} : valeur non comprise",
+  "ec.lib.ribd.not_closed": "le dernier objet n'est pas fermé",
+  "ec.lib.ribd.no_ruleset": "ligne de jeu de règles absente"
 }

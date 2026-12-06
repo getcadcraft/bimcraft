@@ -2,7 +2,7 @@
 title: Klipp en IFC-modell med ett sektionsplan
 summary: Skär 3D-modellen uppifrån, framifrån eller från sidan, eller behåll bara det som finns inne i en sektionsbox eller en volym av flera lådor med lutande ytor, för att se inuti. Flytta snittet genom att dra eller skriva, vänd det, och välj vad snittet visar.
 keywords: sektion, sektionsplan, sektionsbox, handtag, dra, marginal, markeringsbox, klippbox, snitt, urklippning, skiva, planritning, golvplan, fasad, inuti, interiör, vänd, förskjutning, sektionsvolym, trappstegad sektion, L-formad, luta, lutande snitt, sneddplan, extra plan
-from: 6315e71a
+from: 404982de
 ---
 
 ## Vad du gör

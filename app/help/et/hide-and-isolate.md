@@ -2,7 +2,7 @@
 title: Elementide peitmine, isoleerimine ja läbipaistvaks muutmine
 summary: Valige mitu elementi, peitke need, näidake ainult neid või näidake neid koos kõige muuga läbipaistvana, seejärel tooge kõik tagasi.
 keywords: peida, isoleeri, läbipaistev, läbipaistvus, varjuline, röntgen, näita kõiki, peitmise tühistamine, mitme valimine, Ctrl klõps, Shift klõps, nähtavus
-from: 97e98b8c
+from: 08748fc5
 ---
 
 ## Mida teete

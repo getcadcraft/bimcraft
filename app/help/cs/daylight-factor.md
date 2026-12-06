@@ -2,7 +2,7 @@
 title: Odhad denního světla v každé místnosti
 summary: Průměrný činitel denní osvětlenosti každé místnosti z jejích oken, vnitřních ploch a oblohy, kterou každé okno vidí, s úhlem oblohy změřeným v modelu. Odhad v rané fázi návrhu, ne simulace ani kontrola předpisů.
 keywords: denní světlo, činitel denní osvětlenosti, průměrný činitel denní osvětlenosti, adf, vertikální složka oblohy, vsc, solární zisk, slunce, g-hodnota, mřížka, rozdělený tok, složka oblohy, vnitřně odražená složka, přirozené světlo, okno, prosklení, úhel oblohy, zastínění, balkon, převis, odrazivost, propustnost, rané navrhování, analýza, místnosti, prostory
-from: 5f300a78
+from: e38556ad
 ---
 
 Karta {{ui:Denní světlo}} v pravém panelu vypočítá **průměrný činitel denní osvětlenosti** každé místnosti: kolik světla ze zataženého venkovního nebe se v průměru dostane do místnosti, v procentech. Čte místnosti (prostory) a okna otevřeného modelu IFC. V modelu se nic nemění a nic se nenahrává.

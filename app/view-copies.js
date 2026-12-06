@@ -34,10 +34,13 @@ import { readLevels } from './model-levels.js';
 import { readPlanViews, readTemplates, readCallouts, effectiveView, parseViewKey, cropOf, CALLOUTS_PSET, RANGE_DEFAULTS, RCP_DEFAULTS, nextViewId } from './views-model.js';
 import { readDrafting, addDraftingIn } from './drafting.js';
 import { readWallDimensions, saveWallDimensionIn } from './wall-dimensions.js';
+import { readPlanAnnos, savePlanAnnoIn } from './plan-annos.js';   // 0.12.2 FX.717
 import { readProjectedView } from './projected-views.js';
 import { readSectionLines } from './res-sheets.js';
 import { readViewPens, copyViewPensIn, VIEWPENS_PSET } from './pens.js';
 import { PLAN_DETAILS } from './wall-plan-graphics.js';
+import { cleanStairSettings } from './stair-plan-graphics.js';   // MW.81
+import { placeBesideIn, dropViewsIn } from './view-folders.js';   // MW.75
 
 export const COPY_MODES = ['own', 'linked'];
 const refuse = (key) => { throw Object.assign(new Error(key), { key }); };
@@ -56,7 +59,7 @@ function cleanPlanRange(r, kind) {
   const list = (a) => (Array.isArray(a) ? a.map(String).filter(Boolean).slice(0, 5000) : []);
   return {
     cut: fin(r?.cut, D.cut), top: fin(r?.top, 0), bottom: fin(r?.bottom, 0), depth: fin(r?.depth, D.depth), scale: Math.max(0, Math.min(10000, Math.round(fin(r?.scale, 0)))),
-    detail: PLAN_DETAILS.includes(r?.detail) ? r.detail : 'coarse', crop: cropOf(r?.crop), underlay: String(r?.underlay || '').slice(0, 22),
+    detail: PLAN_DETAILS.includes(r?.detail) ? r.detail : 'coarse', stairs: cleanStairSettings(r?.stairs), crop: cropOf(r?.crop), underlay: String(r?.underlay || '').slice(0, 22),
     hiddenClasses: list(r?.hiddenClasses).filter((c) => /^Ifc\w+$/.test(c)), hiddenGuids: list(r?.hiddenGuids), template: cleanName(r?.template || ''),
   };
 }
@@ -177,6 +180,12 @@ function copyAnnotationsIn(w, from, to) {
     if (!level) continue;
     try { saveWallDimensionIn(w, { version: 1, refs: d.refs, axis: d.axis, offset: d.offset, view: to, level }); dims++; } catch (e) { /* a dimension whose walls are gone is not copied */ }
   }
+  for (const d of readPlanAnnos(w).filter((x) => x.view === from && !x.issue)) {   // 0.12.2 FX.717: dimensions between any points, spot levels, text
+    const level = d.storey !== null ? w.guidOf(d.storey) : null;
+    if (!level) continue;
+    const { id, guid, storey, geometry, issue, ...spec } = d;
+    try { savePlanAnnoIn(w, { ...spec, view: to, level }); dims++; } catch (e) { /* an annotation whose element is gone is not copied */ }
+  }
   const pens = copyViewPensIn(w, from, to);
   return { drafting, dims, pens };
 }
@@ -205,6 +214,7 @@ export function duplicateView(spec) {
       copied = copyAnnotationsIn(w, from, 'callout:' + fixed);
     }
     writeEntry(w, fixed, entry);
+    placeBesideIn(w, S.of, 'callout:' + fixed);   // MW.75: the copy sits in its source's folder
     return { id: project(w), ids: [], copy: fixed, copied };
   });
 }
@@ -254,10 +264,11 @@ export function deleteCopy(id) {
     const c = readCopies(w).find((x) => x.id === id);
     if (!c) refuse('model.err.copy.gone');
     const key = 'callout:' + id;
-    const drop = [...readDrafting(w).filter((d) => d.view === key).map((d) => d.id), ...readWallDimensions(w).filter((d) => d.view === key).map((d) => d.id)];
+    const drop = [...readDrafting(w).filter((d) => d.view === key).map((d) => d.id), ...readWallDimensions(w).filter((d) => d.view === key).map((d) => d.id), ...readPlanAnnos(w).filter((d) => d.view === key).map((d) => d.id)];
     if (drop.length) w.dropProduct(drop);
     const pj = project(w);
     w.upsertPset(pj, CALLOUTS_PSET, [[id, 'IFCTEXT', '']]);
+    dropViewsIn(w, [key]);   // MW.75
     if (readViewPens(w).has(key)) w.upsertPset(pj, VIEWPENS_PSET, [[key, 'IFCTEXT', '']]);
     return { id: null, ids: [], removed: drop.length };
   });

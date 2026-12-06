@@ -36,6 +36,7 @@
 import { normalizeLayer, writeMaterialLayers } from './project-materials.js';
 import { ids, val, deleteLine } from './ifc-util.js';
 import { round } from './model-write.js';
+import { pinGuard } from './pin-core.js';
 import { readLevels } from './model-levels.js';
 import { planLoops } from './model-rooms.js';
 import { t as tr } from './i18n.js';
@@ -651,6 +652,7 @@ export function updateWall(w, guid, changes = {}, { carryJoined = true, previous
 }
 const dedupe = (rows) => [...new Map(rows.map((r) => [r[0], r])).values()];
 function setGeom(w, wall, a, b) {
+  pinGuard(w, wall.id);   // 0.12.2 FX.716: a pinned wall does not move, turn, stretch or trim, nor is it dragged by a joined wall's edit (pin.js)
   const ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI;
   const M = w.relMatrix(w.api.GetLine(w.mid, wall.storey, false).ObjectPlacement.value, wall.lp);
   w.movePlacement(wall.lp, a[0], a[1], M[14], ang);
@@ -853,6 +855,8 @@ export function writeWallShape(w, wall, poly, host = w.hostIndex()) {
   const foot = Math.abs(polyArea(local));
   let openArea = 0, openVol = 0;
   for (const op of host.voids.get(wall.id) || []) {
+    const nq = w.readPset(op, 'CadCraft_Niche');   // MW.46: a niche takes width × height × depth off the volume; the side area is unchanged
+    if (nq) { openVol += Number(nq.Width) * w.unitMm * Number(nq.Height) * w.unitMm * Number(nq.Depth) * w.unitMm; continue; }
     const q = w.readPset(op, 'CadCraft_Opening');
     if (!q) continue;
     const ow = Number(q.Width) * w.unitMm, oh = Number(q.Height) * w.unitMm;

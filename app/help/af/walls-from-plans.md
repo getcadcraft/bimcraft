@@ -2,7 +2,7 @@
 title: Mure uit 'n stel planne (PDF of skandering)
 summary: Verander die bladsye van 'n PDF, of 'n geskandeerde tekening, in mure, deure en vensters, een vlak vir elke bladsy, met die bladsy onder elke plan behou.
 keywords: pdf, planne, stel planne, skandering, geskandeerde tekening, tiff, traseer, mure uit 'n pdf, mure uit 'n skandering, vlakke, bladsye, skaal, deure, vensters, swaai, vensterbank, onderlaag
-from: b70d9db7
+from: 1939c396
 ---
 
 ## Wat jy sal doen

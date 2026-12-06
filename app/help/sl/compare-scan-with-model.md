@@ -2,7 +2,7 @@
 title: Primerjajte skeniranje z modelom in 4D-razporedom
 summary: Ocenite vsak element modela glede na odprt oblak točk (izdelan, delno, manjka, ni dosežen), oglejte si odstotek izdelave, pobarvajte model glede nanjo in ob naloženem 4D-razporedu izpišite, kaj zaostaja ali prehiteva na 4D-dnevu.
 keywords: skeniranje, oblak točk, napredek, odstotek dokončanja, izdelano, manjka, zaostanek za razporedom, pred razporedom, 4D, napredek na gradbišču, odstopanje, dejansko stanje, lasersko skeniranje, dron, primerjava
-from: 6fdc9003
+from: e1bb2ce0
 ---
 
 Odprite model IFC, odprite oblak točk poleg njega (glejte [Oblaki točk](topic:point-clouds)) in ga postavite na model. Razdelek {{ui:Primerjaj skeniranje z modelom}} se pojavi v desnem podoknu, ko je oblak odprt.

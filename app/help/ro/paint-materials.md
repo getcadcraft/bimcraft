@@ -2,7 +2,7 @@
 title: Aplicarea materialelor pe pereți, planșee și acoperișuri
 summary: Dați elementelor un material precum cărămidă, placare, șindrilă, lemn sau țiglă, pe întregul element sau pe o singură față, salvat în IFC și afișat în imaginile randate.
 keywords: vopsire, material, materiale, finisaj, finisaje, textură, cărămidă, placare, șindrilă, acoperiș, lemn, piatră, țiglă, beton, tencuială, iarbă, pietriș, sticlă, metal, față de perete, interior, exterior, finisaj de planșeu, cameră, stil de suprafață
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Vopsire}} din bara de instrumente deschide biblioteca de materiale peste vizualizarea 3D: cărămidă și bloc, placare, acoperiș, lemn, piatră, țiglă, beton, tencuială, teren, sticlă și metal.

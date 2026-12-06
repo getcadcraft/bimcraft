@@ -2,7 +2,7 @@
 title: "Sistemes de mur cortina: murs vidrats en una quadrícula, amb muntants"
 summary: Dibuixeu un sistema de mur cortina com un mur o situeu-lo sobre una cara, i després definiu-ne les línies de quadrícula i els muntants. Es desa com a IfcCurtainWall amb els seus panells i muntants.
 keywords: sistema de mur cortina, mur cortina, quadrícula de mur cortina, muntant, vidratge, aparador, mur de vidre, panell, vidre, per cara, cara, massa, línia de quadrícula, espaiat, perfil, travessany, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## Què farà

@@ -2,7 +2,7 @@
 title: Eneo la ujenzi, jengo lililomo na viwango vyake
 summary: Chora mstari wa nje wa eneo, weka na zungusha jengo kwenye eneo, ongeza viwango kwa urefu uliotolewa au gawanya urefu wa jengo, na chora kwenye kiwango unachochagua.
 keywords: eneo, mpango wa eneo, mstari wa jengo, kurudi nyuma, haki ya njia, mpaka wa mali, kiwanja, kipande cha ardhi, mpaka, uwekaji wa jengo, zungusha jengo, weka jengo, viwango, ghorofa, sakafu, ongeza viwango, gawanya urefu, umbali kutoka sakafu hadi sakafu, IfcSite, IfcBuilding, IfcBuildingStorey, muundo wa anga
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Utakachofanya

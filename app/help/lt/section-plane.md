@@ -2,7 +2,7 @@
 title: Iškirskite IFC modelį pjūvio plokštuma
 summary: Pjaustykite 3D modelį iš viršaus, priekio ar šono arba palikite tik tai, kas yra pjūvio dėžėje ar kelių dėžių tūryje su pasvirusiais paviršiais, kad pamatytumėte vidų; perkelkite pjūvį vilkdami ar įvesdami, apverskite jį ir pasirinkite, ką rodo pjūvis.
 keywords: pjūvis, pjūvio plokštuma, pjūvio dėžė, rankenėlės, vilkimas, paraštė, pasirinkimo dėžė, apkarpymas, pjaustymas, plano pjūvis, grindų planas, fasadas, viduje, interjeras, apversti, poslinkis, pjūvio tūris, laiptuotas pjūvis, L formos, pasvirimas, įstrižas pjūvis, papildoma plokštuma
-from: 6315e71a
+from: 404982de
 ---
 
 ## Ką darysite

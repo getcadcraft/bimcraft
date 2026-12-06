@@ -2,7 +2,7 @@
 title: Otvorenie a export IFC5 alpha (súbory IFCX)
 summary: Laboratórna možnosť pre formát súborov IFC5 alpha (.ifcx): otvorte súbor s jeho vrstvami, pozrite si, čo čítanie nedokázalo overiť, a exportujte otvorené modely. Formát sa ešte mení, preto si najprv prečítajte pokyny.
 keywords: ifc5, ifcx, alpha, buildingsmart, json, vrstvy, schéma, laboratórium, množstvá, qto, export, import
-from: cffe1669
+from: 410b2b5e
 ---
 
 IFC5 alpha (súbor s príponou {{ui:.ifcx}}) je formát, ktorý buildingSMART stále navrhuje. Nie je konečný: súbory aj naše čítanie sa môžu zmeniť. Preto je to laboratórna možnosť a preto je čítanie na prvom mieste.

@@ -2,7 +2,7 @@
 title: A modell exportálása Collada formátumban vagy Google Earth-höz
 summary: A megnyitott IFC-modelleket Collada (.dae) fájlként írja ki Blenderhez és más 3D-programokhoz, vagy Google Earth-csomagként (.kmz), a modell térképen elfoglalt helyén.
 keywords: collada, dae, kmz, kml, google earth, blender, exportálás, földrajzi helymeghatározás, georeferencia, szélesség, hosszúság, helyzet, 3D-programok
-from: 81cfec09
+from: a8e0d703
 ---
 
 {{ui:Collada}} az eszköztáron (vagy {{ui:Exportálás Collada formátumban (.dae, .kmz)…}} a menü- és szalagstílus Fájl menüjében) a megnyitott tartalmat Collada 1.4.1 formátumban írja ki: minden látható modellt, a federált modelleket ott, ahová elhelyezte.

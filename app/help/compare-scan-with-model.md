@@ -1,6 +1,6 @@
 ---
 title: Compare a scan with the model and the 4D schedule
-summary: Judge every element of the model against an open point cloud (built, partly, missing, not reached), see the percent built, colour the model by it, and with a 4D schedule loaded list what is behind or ahead on the 4D day.
+summary: Judge every element of the model against an open point cloud (built, partly, missing, not reached), see the percent built, color the model by it, and with a 4D schedule loaded list what is behind or ahead on the 4D day.
 section: tasks
 order: 63
 keywords: scan, point cloud, progress, percent complete, built, missing, behind schedule, ahead of schedule, 4D, site progress, deviation, as-built, laser scan, drone, compare
@@ -10,7 +10,7 @@ Open an IFC, open a point cloud beside it (see [Point clouds](topic:point-clouds
 
 ## What it does
 
-Press {{ui:Compare}}. Each element of the model is judged by its surface, because that is what a scanner sees. The six faces of its box are cut into cells of about 20 cm; a cell counts when a scan point lies within your {{ui:Tolerance}} (50 mm to start) of the face. The best large face counts, so a wall scanned from one side is not penalised for its other side.
+Press {{ui:Compare}}. Each element of the model is judged by its surface, because that is what a scanner sees. The six faces of its box are cut into cells of about 20 cm; a cell counts when a scan point lies within your {{ui:Tolerance}} (50 mm to start) of the face. The best large face counts, so a wall scanned from one side is not penalized for its other side.
 
 - **Built**: at least 40 % of the surface is seen.
 - **Partly**: 10 % to 40 %.
@@ -27,7 +27,7 @@ With a 4D schedule loaded (see [4D schedule](topic:4d-schedule)), the result als
 
 ## The table and the model
 
-Click a row to select the element. {{ui:Colour the model}} paints elements green (built), amber (partly), red (missing) or grey (not reached); {{ui:Own colours}} puts them back. {{ui:Save CSV}} writes the table. {{ui:Mark the matching elements as field-verified}} marks every element seen as built and within the tolerance as field-verified (LOD 500, method scan), in one step you can undo. See [Mark elements as checked or field-verified](topic:verification).
+Click a row to select the element. {{ui:Color the model}} paints elements green (built), amber (partly), red (missing) or gray (not reached); {{ui:Own colors}} puts them back. {{ui:Save CSV}} writes the table. {{ui:Mark the matching elements as field-verified}} marks every element seen as built and within the tolerance as field-verified (LOD 500, method scan), in one step you can undo. See [Mark elements as checked or field-verified](topic:verification).
 
 :::warning
 This compares the box of each element with scan points within a tolerance. It is **not a survey, a quantity take-off or a basis for payment**. An element hidden against a scanned one (a wall behind a lining, a slab under a floor finish) shares its surface and can read as built; a curved or sloping element has a box larger than its body and can read as partly or missing. Look at the list before you act on it. Permit comments and progress notes are not part of this: they stay in the columns you keep them in.

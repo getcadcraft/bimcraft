@@ -2,7 +2,7 @@
 title: Lihat apa yang aus selama lima puluh tahun
 summary: Jendela, pintu, finishing dan atap yang dimiliki model, umur layanannya, tahun saat masing-masing diganti, serta biaya per tahun dan nilai sekarangnya saat Anda mengetik biaya per satuan.
 keywords: siklus hidup, life cycle, lifecycle, umur layanan, service life, penggantian, pemeliharaan, biaya, nilai sekarang, present value, diskon, inflasi, 50 tahun, jendela, cat, atap, finishing, biaya seumur hidup
-from: 1b849545
+from: 389136eb
 ---
 
 Bagian {{ui:Tampilan siklus hidup}} pada panel kiri mencantumkan apa yang dimiliki model dan yang aus, serta kapan diganti selama periode studi (50 tahun sebagai awal). Tidak ada yang di dalam model yang diubah.

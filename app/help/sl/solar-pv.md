@@ -2,7 +2,7 @@
 title: Solarna PV polja, senčenje in donos
 summary: Namestite solarna polja na strehe ali na tla, jih zasenčite iz modela, ocenite letno energijo, določite dolžine verig in ustvarite podatke enočrtnega diagrama. Vsi vnosi so prikazani, začetni modul in izgube pa sta splošna.
 keywords: solar, pv, fotovoltaika, polje, modul, streha, senčenje, donos, kwh, kwp, dimenzioniranje verig, pretvornik, enočrtni, enočrtna shema, nagib, azimut, razmak vrst
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## Kaj boste naredili

@@ -2,7 +2,7 @@
 title: Presijecite IFC model ravninom presjeka
 summary: Prerežite 3D model odozgo, sprijeda ili sa strane, ili zadržite samo ono što je unutar kutije presjeka ili volumena od nekoliko kutija s nagnutim plohama, da vidite unutrašnjost; pomaknite rez povlačenjem ili upisivanjem, okrenite ga i odaberite što rez prikazuje.
 keywords: presjek, ravnina presjeka, kutija presjeka, ručke, povlačenje, razmak, okvir odabira, kutija za rezanje, rez, izrezivanje, rezanje, tlocrt, pročelje, unutrašnjost, obrni, odmak, volumen presjeka, stepenasti presjek, L-oblik, nagib, kosi rez, kosa ravnina, dodatna ravnina
-from: 6315e71a
+from: 404982de
 ---
 
 ## Što ćete učiniti

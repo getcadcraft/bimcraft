@@ -2,7 +2,7 @@
 title: Analysér bærende skelet
 summary: Kræfter, reaktioner og nedbøjninger i modellens bjælker, søjler og afstivninger under lasttilfælde og kombinationer, du angiver, gemt i IFC. Et analysehjælpemiddel, ikke en normkontrol.
 keywords: analyse, enheder, fod og tommer, visningsenhed, konstruktionsanalyse, dimensioneringskontrol, udnyttelse, valsede, svejsede, AISC 360, EN 1993-1-1, skeletanalyse, analytisk model, stivhedsmetode, laster, lasttilfælde, kombination, egenlast, nyttelast, egenvægt, reaktioner, bøjningsmoment, forskydning, normalkraft, nedbøjning, deformeret form, understøtninger, leddet, indspændt, frigørelse, rapport, pdf, csv, craftscript, frame3d, bjælker, søjler, elementer
-from: b93b58c4
+from: 65507b1b
 ---
 
 {{ui:Analyse}}-fanen til højre finder kræfterne i den åbne models bjælker, søjler og afstivninger, reaktionerne ved søjlefødderne og hvor meget elementerne bøjer, for de laster, du angiver.

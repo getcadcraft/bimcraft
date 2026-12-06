@@ -2,7 +2,7 @@
 title: Stavite sliku ispod plana
 summary: Postavite PNG, JPEG ili WebP sliku (skenirani plan, skicu, fotografiju lokacije, snimak iz zraka) ispod plana nivoa ili na vertikalnu ravan, razmjerite je sa dvije tačke, pomjerajte, okrećite, izbljeđujte i zaključavajte, vidite je u 3D i u PDF-u plana, i čuvajte je uz model u paketu.
 keywords: slika, pozadina, PNG, JPEG, WebP, sken, skica, fotografija, snimak iz zraka, situacioni plan, razmjera, neprovidnost, zaključavanje, podloga, prenos
-from: e3c78d1f
+from: 2f5ff5b4
 ---
 
 ## Postavljanje slike

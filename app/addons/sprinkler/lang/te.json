@@ -35,5 +35,6 @@
   "room.model": "మోడల్ నుండి గది",
   "room.pick": "గదిని ఎంచుకో…",
   "room.none": "మోడల్‌లో ఇంకా గది లేదు",
-  "err.noroom": "ఆ గది ఇకపై మోడల్‌లో లేదు."
+  "err.noroom": "ఆ గది ఇకపై మోడల్‌లో లేదు.",
+  "hazard.option": "{label} — {density} mm/min, {area} m² పై"
 }

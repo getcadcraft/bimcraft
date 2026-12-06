@@ -2,7 +2,7 @@
 title: Skanerdan model
 summary: Lazerli skanerdan devorgacha qisqa qoʻllanma: nuqtalar buluti yangi bino yonida ochiladi, sath bilan tekislanadi va devorlari rejada izlanadi.
 keywords: skanerlash, lazerli skanerlash, nuqtalar buluti, haqiqiy holat, mavjud bino, geodezik oʻlchash, izlash, skanerdan BIM gacha, skanerdan model, kesim, tekislash, toʻgʻri burchak, LAS, LAZ, E57, PLY
-from: ce3b9b37
+from: 9a2fee62
 ---
 
 ## Nima qilasiz

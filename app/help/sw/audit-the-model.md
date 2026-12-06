@@ -2,7 +2,7 @@
 title: Kagua modeli: vyumba, lebo, LOD, migongano na miunganisho
 summary: Endesha ukaguzi tayari kwa vyumba visivyo na jina, lebo zinazokosekana, vipengele vilivyo chini ya kiwango cha maendeleo (LOD) ambacho hatua ya mradi inakitaka, migongano kati ya taaluma na miunganisho ya LOD 350. Ni ushauri tu: hakuna kinachozuiwa.
 keywords: kagua, angalia, chumba kisicho na jina, lebo inayokosekana, alama, lod, kiwango cha maendeleo, hatua muhimu, hatua, mgongano, taaluma, uratibu, muunganisho, lod 350, tundu, lintel, header, kupenya, sleeve, bomba, mfereji, matatizo, ripoti ya ukaguzi, ushauri
-from: cc83a14d
+from: 89006c59
 ---
 
 ## Unachofanya

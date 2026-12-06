@@ -2,7 +2,7 @@
 title: Stahlrohr-Rohrstücke und Rohrstückblätter
 summary: Eine Stahl-Stumpfschweißleitung in Rohrstücke schneiden, höchstens so lang wie gewählt, an den Montageschweißnähten, die Sie setzen; sie nummerieren und je Rohrstück ein Rohrstückblatt (3D-Ansicht, Zuschnittlängen, Formteile, Schweißnähte, Stückliste) als PDF und CSV herunterladen. Luftkanäle erhalten eine Zuschnittliste gerader Stücke.
 keywords: Rohrstück, Rohrstücke, Rohrstückblatt, Isometrie, Fertigung, Vorfertigung, Montageschweißnaht, Werkstattschweißnaht, Stumpfschweißnaht, Zuschnittlänge, Zuschnittliste, Stückliste, Stahlrohr, Schedule 40, Leitungsnummer, Kanal-Zuschnittliste, Kanalstücke
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## Was Sie tun

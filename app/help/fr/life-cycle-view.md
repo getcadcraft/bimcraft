@@ -2,7 +2,7 @@
 title: Voir ce qui s'use en cinquante ans
 summary: Les fenêtres, portes, finitions et la toiture du modèle, leur durée de vie, les années de remplacement, et le coût par année ainsi que sa valeur actualisée lorsque vous saisissez un coût unitaire.
 keywords: cycle de vie, durée de vie, remplacement, maintenance, coût, valeur actualisée, actualisation, inflation, 50 ans, fenêtres, peinture, toiture, finitions, coût global
-from: 1b849545
+from: 389136eb
 ---
 
 La section {{ui:Vue sur le cycle de vie}} du panneau de gauche répertorie ce que contient le modèle et qui s'use, ainsi que le moment où chaque élément est remplacé pendant la période d'étude (50 ans au départ). Rien n'est modifié dans le modèle.

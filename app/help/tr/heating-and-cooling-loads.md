@@ -2,7 +2,7 @@
 title: Isıtma ve soğutma yüklerini tahmin edin
 summary: Her odanın ısı kaybı, derece-günlerine göre bir yıllık ısıtması ve soğutma tepe yükü; modeldeki sınırlarından ve her elemanın U değerinden, tüm girdiler gösterilerek. Bir tasarım yardımcısıdır, uygunluk hesabı değildir.
 keywords: enerji, ısıtma, soğutma, ısı kaybı, ısı yükü, soğutma yükü, U değeri, ısı geçirgenliği, derece-gün, hdd, havalandırma, hava değişimi, iç kazançlar, güneş kazancı, lambda, iletkenlik, yalıtım, erken tasarım, analiz, odalar, mekânlar
-from: ec312d20
+from: 28bcb3f6
 ---
 
 {{ui:Gün ışığı}} sekmesinde, {{ui:Hesapla}} seçeneğinden sonra {{ui:Isıtma ve soğutma yükleri}} bölümünü açın ve {{ui:Yükleri hesapla}} öğesine tıklayın. Her oda soğuk bir tasarım gününde **ısı kaybını**, sıcak bir günde **bir yıllık ısıtmasını** ve **soğutma tepe yükünü** alır. Hiçbir şey yüklenmez; modelde siz bir U değeri yazmadıkça hiçbir şey değişmez.

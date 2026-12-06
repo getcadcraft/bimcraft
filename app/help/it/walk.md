@@ -1,33 +1,37 @@
 ---
-title: Percorrere un modello
-summary: Percorrere un modello IFC all'altezza degli occhi con la tastiera, con la gravità che ti tiene sul pavimento e i muri che ti fermano.
-keywords: cammina, percorso, prima persona, vola, naviga, altezza degli occhi, gravità, collisione, wasd, dentro, visita guidata
-from: 0a22854a
+title: Cammina dentro un modello
+summary: Cammina dentro un modello IFC all'altezza degli occhi con la tastiera, con la gravità che ti tiene sul pavimento e i muri che ti fermano.
+keywords: cammina, percorso, prima persona, vola, naviga, altezza degli occhi, gravità, collisione, wasd, dentro, giro
+from: d8e169a4
 ---
 
 ## Cosa farai
 
-Vedere un modello come lo vede chi ci sta in piedi dentro: percorrere un corridoio, entrare in una stanza, salire una scala.
+Vedi un modello come lo vedrebbe qualcuno che vi sta in piedi: cammini in un corridoio, entri in un locale, sali una scala.
 
-## Passaggi
+## Passi
 
-1. Aprire un modello IFC e fare clic su {{ui:Cammina}} nella barra degli strumenti.
-2. Fare clic sul pavimento dove si vuole stare. Ci si ferma lì con gli occhi a {{ui:Altezza degli occhi}} (1.6 m all'inizio, mostrata e digitata nell'{{ui:Unità}} scelta: 5'-3" in piedi e pollici, 1600 in millimetri; un numero senza unità è in quella unità, oppure si può scrivere un'unità, come 1.8 m), guardando nella direzione in cui guardava la vista.
-3. Muoversi con {{key:W}} {{key:A}} {{key:S}} {{key:D}} oppure con i tasti freccia. Tenere premuto {{key:Shift}} per andare più veloci. Trascinare nella vista per guardarsi intorno.
-4. Premere {{key:Esc}} oppure fare clic su {{ui:Fine}} per fermarsi. La vista resta dove si era, pronta per orbitare.
+1. Apri un modello IFC e clicca {{ui:Walk}} nella barra degli strumenti.
+2. Clicca sul pavimento dove vuoi stare. Ti fermi lì con gli occhi all'altezza di {{ui:Eye height}} (1,6 m per cominciare, mostrata e digitata nelle {{ui:Units}} che hai scelto: 5'-3" in piedi e pollici, 1600 in millimetri; un numero semplice è in quella unità, oppure scrivi un'unità come 1.8 m), guardando nel verso in cui guardava la vista.
+3. Muoviti con {{key:W}} {{key:A}} {{key:S}} {{key:D}} oppure i tasti freccia. Tieni premuto {{key:Shift}} per andare più veloce. Trascina nella vista per guardarti intorno.
+4. Premi {{key:Esc}} oppure clicca {{ui:Done}} per fermarti. La vista resta dov'eri, pronta per essere ruotata.
 
-## Risultato
+## Cosa dovresti vedere
 
-- **Gravità** tiene sul pavimento sotto di sé e porta su gradini e scale. Per volare, disattivarla: {{key:E}} o {{key:PageUp}} salgono, {{key:Q}} o {{key:PageDown}} scendono.
-- **Arresto sui muri** ferma poco prima dei muri, delle porte e di qualunque altro ostacolo, e consente di scorrere lungo di essi. Disattivarlo per attraversare i muri.
-- Gli elementi nascosti e trasparenti, e ciò che una sezione taglia via, non fermano e non si può camminarci sopra.
+- La **gravità** ti tiene sul pavimento sotto di te e ti fa salire gradini e scale. Disattivala per volare: {{key:E}} oppure {{key:PageUp}} ti fa salire, {{key:Q}} oppure {{key:PageDown}} ti fa scendere.
+- **Stop at walls** ti ferma poco prima di muri, porte e qualunque altra cosa sia sulla strada, e ti lascia scivolare lungo di essi. Disattivalo per camminare attraverso.
+- **Doors open by themselves** (attivo all'inizio): una porta si apre quando le arrivi vicino, di fronte o appena oltre, e si richiude circa un secondo dopo che ti sei allontanato di più di 2 m. Una porta a un battente si apre nel verso in cui la disegna la pianta, una porta doppia apre entrambi i battenti, una porta scorrevole scorre lungo il muro, e ogni altra porta (pieghevole, girevole, a rullo, oppure una per cui il file non dà alcun modo di aprirla) sfuma e torna. La porta è l'intero pezzo di porta, telaio e battente insieme, quindi il telaio si muove con essa. Una porta aperta per più di quattro quinti non ti ferma; ti fermano il muro e ciò che resta del telaio.
+- Con **Doors open by themselves** disattivato, una porta chiusa ti ferma. Premi {{key:F}} per aprire la porta davanti a te, oppure cliccala. Allontanarti di nuovo la richiude.
+- Una porta la cui proprietà personalizzata **Locked** è Yes (oppure True, oppure 1; sulla porta o sul suo tipo, in un qualunque set di proprietà) resta chiusa, ti ferma, e lo dice quando premi {{key:F}} o la clicchi.
+- Le porte si muovono solo nella vista: il modello, il file e Undo non cambiano, e quando premi {{key:Esc}} ogni porta torna dove il file la pone. Un percorso salvato si riproduce con le porte che si aprono al tuo passaggio, una volta che hai camminato in questo modello; un video renderizzato di un percorso non mostra ancora le porte aperte. Finestre, portoni di garage e ascensori non si muovono.
+- Gli elementi nascosti e trasparenti, e ciò che una sezione taglia via, non ti fermano e non vi stai sopra.
 
 ## Errori comuni
 
-- **Alla pressione di W non succede nulla.** I tasti vanno a una casella in cui si sta scrivendo: fare prima clic nella vista.
-- **Si è caduti da molto in alto.** Non c'era pavimento sotto quel punto (un'apertura, oppure il pavimento è nascosto). Disattivare la gravità oppure iniziare da un piano.
+- **Premo W e non succede nulla.** I tasti vanno a una casella in cui stai scrivendo: clicca prima nella vista.
+- **Sono caduto da molto in alto.** Non c'era un pavimento sotto quel punto (un'apertura, oppure il pavimento è nascosto). Disattiva la gravità, oppure inizia su un pavimento.
 
-## Successivi
+## Avanti
 
-- [Nascondere, isolare e rendere trasparenti gli elementi](topic:hide-and-isolate)
-- [Tagliare un modello IFC con un piano di sezione](topic:section-plane)
+- [Nascondi, isola e rendi trasparenti elementi](topic:hide-and-isolate)
+- [Taglia un modello IFC con un piano di sezione](topic:section-plane)

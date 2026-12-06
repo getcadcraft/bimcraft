@@ -2,7 +2,7 @@
 title: Taškai užbrėžimui ir kaip pastatytų taškų patikra
 summary: Sunumeruokite vietas, kurias brigada užbrėžia iš modelio – kolonų centrus, sienų galus, inkarinius varžtus, movas, bet kurį pasirinktą elementą, – įrašykite jas tachimetrui, o tada nuskaitykite brigados kaip pastatytus taškus ir pamatykite, kas neatitinka.
 keywords: išdėstymo taškai, užbrėžimas, tachimetras, geodezija, taškų failas, csv, txt, pnezd, penzd, xyz, northing, easting, elevation, kaip pastatyta, patikra, nuokrypis, inkariniai varžtai, kolonų centrai, sienų galai, movos, geodezinės koordinatės, žemėlapio konvertavimas
-from: acea9606
+from: 00e14a8c
 ---
 
 Dešinėje esanti skiltis {{ui:Points}} sukuria taškus, kuriuos brigada užbrėžia vietoje iš atidaryto modelio, ir vėliau patikrina taškus, kuriuos jie išmatuoja.

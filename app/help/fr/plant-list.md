@@ -2,7 +2,7 @@
 title: Placer des plantes depuis la bibliothèque
 summary: Choisissez une plante dans la source Plantes de la Bibliothèque, avec son symbole de plan et sa taille à maturité, et placez-la dans le modèle.
 keywords: plantes, arbres, arbustes, paysage, espèces, liste de plantes, bibliothèque, cc0, symbole, taille à maturité
-from: be597e59
+from: 68845002
 ---
 
 ## Ce que vous allez faire

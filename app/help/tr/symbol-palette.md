@@ -2,7 +2,7 @@
 title: Sembol paleti
 summary: Elektrik ve tesisat sembollerini adına ya da resmine göre bulun, kullandıklarınızı yıldızlayın ve bir tıklamayla plana yerleştirin.
 keywords: sembol paleti, semboller araç çubuğu düğmesi, duvar takip eder, semboller, elektrik sembolleri, tesisat sembolleri, tesisat planı, klozet, tuvalet, lavabo, evye, küvet, duş, zemin gideri, temizleme ağzı, hortum çeşmesi, su ısıtıcısı, vana, kapı vanası, soğuk su, sıcak su, atık, havalandırma, hat stili, favoriler, arama
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## Ne yapacaksınız

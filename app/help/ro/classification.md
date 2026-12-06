@@ -2,7 +2,7 @@
 title: Coduri de clasificare (Uniclass, OmniClass, UniFormat)
 summary: Atribuiți fiecărui element și tip un cod de clasificare, alegeți ce sisteme folosește un proiect, căutați în tabelele Uniclass care vin cu aplicația, încărcați tabelele licențiate proprii ale biroului și afișați codurile în tabelele centralizatoare. Codurile sunt scrise în fișierul IFC pentru alt software.
 keywords: clasificare, clasifică, cod, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, tabel, cod element, cod tip, cod implicit, IfcClassification, IfcClassificationReference, cobie, coloană tabel, csv, licență
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## Ce veți face

@@ -2,7 +2,7 @@
 title: Satah kerja: tetapkan, tunjukkan, lihat tepat ke arahnya
 summary: Satah kerja ialah satah yang digunakan oleh garisan model, teks model dan Viewer Satah Kerja. Tetapkannya pada aras, muka, satah rujukan bernama atau garisan; tunjukkannya dalam pandangan; buka viewer untuk melukis pada satah tegak.
 keywords: satah kerja, tetapkan satah kerja, tunjuk satah kerja, satah rujukan, viewer satah kerja, satah bernama, muka, aras, satah tegak, satah menegak, lukis pada dinding, lukisan dongakan, snap, penjajaran, ref plane
-from: 8aceee1d
+from: 0a10b5c2
 ---
 
 ## Apa yang akan anda lakukan

@@ -204,5 +204,14 @@
   "ec.u.give.floor": "Bruk U {si} W/m²K i varmetapet ({n} gulvdekker, nederste etasje)",
   "ec.u.env.note": "Himlingsknappen skriver takkonstruksjonens U-verdi for hele konstruksjonen inn i hvert takelement (IfcRoof og dekker typet som tak); gulvknappen skriver U-verdien for hevet gulv inn i gulvdekkene i nederste etasje. Ett angrett trinn for hver. Et flatt himlingsdekke under loftet skrives ikke inn: gi det verdien manuelt hvis lastene stopper der.",
   "ec.u.done.roof": "U {si} W/m²K ({u} Btu/h·ft²·°F) skrevet til {n} takelementer.",
-  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) skrevet til {n} gulvdekker."
+  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) skrevet til {n} gulvdekker.",
+  "ec.err.no-model": "Åpne en modell først.",
+  "ec.err.u-range": "U-verdien er utenfor området.",
+  "ec.err.pack": "Energikodepakken kunne ikke leses: {why}",
+  "ec.lib.ribd.empty": "tom",
+  "ec.lib.ribd.stray_end": "linje {n}: en slutt uten objekt",
+  "ec.lib.ribd.not_understood": "linje {n}: ikke forstått",
+  "ec.lib.ribd.value": "linje {n}: verdien er ikke forstått",
+  "ec.lib.ribd.not_closed": "det siste objektet er ikke lukket",
+  "ec.lib.ribd.no_ruleset": "ingen regelsettlinje"
 }

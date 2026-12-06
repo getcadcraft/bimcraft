@@ -2,7 +2,7 @@
 title: Označte prvky jako zkontrolované nebo ověřené na stavbě
 summary: Prvek načtený z PDF nebo skenu je neověřený, dokud jej nezkontrolujete. Označte prvky jako zkontrolované, nebo jako ověřené na stavbě (LOD 500) s uvedením, kdo je změřil, kdy a jak, a předejte model skutečného provedení, který rozlišuje, které je které.
 keywords: neověřený, ověřený, zkontrolovaný, ověřený na stavbě, skutečné provedení, LOD 500, uzavření, předání, změřeno na místě, pásmo, laser, sken, zaměření, stávající budova, přestavba, označit jako zkontrolované, ověření, fáze 7
-from: df35d908
+from: a5c1e115
 ---
 
 ## Co provedete

@@ -2,7 +2,7 @@
 title: Arreglos solares fotovoltaicos, sombra y producción
 summary: Colocá arreglos solares en techos o en el suelo, calculá la sombra desde el modelo, estimá la energía anual, dimensioná las cadenas y generá los datos del diagrama unifilar. Todos los datos de entrada se muestran, y el módulo de referencia y las pérdidas son genéricos.
 keywords: solar, pv, fotovoltaico, arreglo, módulo, techo, sombra, producción, kwh, kwp, dimensionado de cadenas, inversor, unifilar, línea simple, inclinación, azimut, separación entre filas
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## Lo que vas a hacer

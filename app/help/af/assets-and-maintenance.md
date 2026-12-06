@@ -2,7 +2,7 @@
 title: Hou batedata en 'n onderhoudsrekord in die model
 summary: Gebruik die oorhandigde IFC-model om die gebou te bedryf: vervaardiger, model, serienommer, waarborg en diensleeftyd vir toerusting en toebehore, en 'n rekord van die onderhoud wat gedoen is, alles in die IFC geskryf.
 keywords: oorhandiging, voltooiingsertifikaat, besettingsertifikaat, soos gebou, oorhandigingspakket, bate, batereëister, fasiliteitsbestuur, fm, bedryf, onderhoud, diens, waarborg, serienommer, strepieskode, vervaardiger, model, diensleeftyd, oorhandiging, cobie, digitale tweeling, agterstallig, verskuldig, werksorder
-from: b84ac492
+from: ff3ac957
 ---
 
 Die {{ui:Bates}}-oortjie in die regterpaneel maak die oop IFC-model 'n rekord van die gebou se toerusting. Alles word in die IFC self geskryf, in IFC se eie eienskapstelle en take, sodat die volgende program wat die lêer oopmaak dit ook lees. Niks word opgelaai nie en geen bediener is nodig nie: stoor die IFC om dit te behou.

@@ -2,7 +2,7 @@
 title: Verwarmings- en koelbelastingen schatten
 summary: Het warmteverlies van elke ruimte, de verwarming over een jaar op basis van graaddagen en de koelpiek, op basis van wat de ruimte in het model begrenst en de U-waarde van elk element, met alle invoer zichtbaar. Een ontwerphulpmiddel, geen nalevingsberekening.
 keywords: energie, verwarming, koeling, warmteverlies, warmtebelasting, koelbelasting, u-waarde, warmtedoorgangscoëfficiënt, graaddagen, hdd, ventilatie, luchtverversingen, interne winsten, zonnewinst, lambda, geleidbaarheid, isolatie, vroeg ontwerp, analyse, ruimten, ruimte
-from: ec312d20
+from: 28bcb3f6
 ---
 
 In het tabblad {{ui:Daglicht}}, na {{ui:Berekenen}}, open {{ui:Verwarmings- en koelbelasting}} en klik op {{ui:De belastingen berekenen}}. Elke ruimte krijgt zijn **warmteverlies** op een koude ontwerpdag, zijn **verwarming over een jaar** en zijn **koelpiek** op een warme dag. Er wordt niets geüpload; er verandert niets in het model tenzij u een U-waarde typt.

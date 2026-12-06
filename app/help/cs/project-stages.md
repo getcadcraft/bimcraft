@@ -2,7 +2,7 @@
 title: Fáze projektu od zadání po pokyny na stavbě
 summary: Začněte od zadání s cílovými plochami a sledujte při kreslení, zda jsou splněny nebo zda chybí. Porovnejte varianty konceptu se zadáním, propojte specifikace a detaily s typy, kontrolujte dílenské výkresy a zaznamenávejte pokyny na stavbě k prvkům.
 keywords: zadání, rozpis ploch, cílová plocha, cílová, splněno, chybí, místnosti, varianty konceptu, varianty, hmota, rozpočet, specifikace, spec, detail, stavební detail, typ, dílenský výkres, revize, schválit, znovu odeslat, pokyn na stavbě, revize, příčina, stavba, fáze
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## Co uděláte

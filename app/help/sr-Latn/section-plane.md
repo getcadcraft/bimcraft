@@ -2,7 +2,7 @@
 title: Preseci IFC model ravni preseka
 summary: Preseci 3D model odozgo, sa napred ili sa strane, ili zadrži samo ono što je unutar kutije preseka ili zapremine od više kutija sa nagnutim stranama, da vidiš unutra; pomeraj rez prevlačenjem ili kucanjem, obrni ga i izaberi šta rez prikazuje.
 keywords: presek, ravan preseka, kutija preseka, hvatači, prevlačenje, razmak, kutija izbora, kutija za isecanje, rez, isecanje, kriška, rez plana, plan sprata, pogled sa strane, unutrašnjost, enterijer, obrni, pomeraj, zapremina preseka, stepenasti presek, L-oblik, nagib, kosi rez, kosa ravan, dodatna ravan
-from: 6315e71a
+from: 404982de
 ---
 
 ## Šta ćeš uraditi

@@ -2,7 +2,7 @@
 title: Balíčky typů: sdílení typů stěn jako otevřených souborů
 summary: Uložte typy stěn s jejich vrstvami, materiály, značkami a klasifikačními kódy a rodinami jako jeden otevřený soubor (prostý JSON nebo IFC) a přidejte je do jiného projektu. Lze číst i typy stěn z IFC souboru jiného programu.
 keywords: balíček typů, typy, typ stěny, sdílení, export, import, knihovna, otevřený formát, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, materiály, vrstvy, šablona, firemní standard, rodiny
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## Co uděláte

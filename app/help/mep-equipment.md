@@ -3,7 +3,7 @@ title: MEP equipment with ports
 summary: Place generic air handlers, fans, pumps, boilers, water heaters, terminal units, diffusers, grilles and tanks sized by the values you type, each with the pipe and duct connections other runs join.
 section: tasks
 order: 37
-keywords: mep, equipment, air handler, ahu, fan, inline fan, pump, boiler, water heater, terminal unit, vav, diffuser, grille, register, tank, port, ports, connection, nozzle, neck size, hvac, plumbing, mechanical, ifc, ifcpump, ifcairterminal, ifcunitaryequipment
+keywords: wall-hung boiler, wall boiler, combi boiler, manifold, distributor, underfloor heating manifold, build 3d from drawing, cadcraft drawing, mep, equipment, air handler, ahu, fan, inline fan, pump, boiler, water heater, terminal unit, vav, diffuser, grille, register, tank, port, ports, connection, nozzle, neck size, hvac, plumbing, mechanical, ifc, ifcpump, ifcairterminal, ifcunitaryequipment
 ---
 
 ## What you'll do
@@ -39,6 +39,14 @@ This is a drafting and coordination aid, sized by an engineer. The equipment is 
 5. Move the pointer over the plan: the footprint and its ports follow it. Press {{key:R}} to turn it 90°. Click where it goes.
 
 Pipe sizes are steel pipe sizes (ASME B36.10M). A pipe drawn from a pump in another material takes the same nominal size in its own material.
+
+## Wall-hung boiler and manifold
+
+**Wall-hung boiler:** a boiler that hangs on a wall. Its back is the wall face (turn it so the back is against the wall); it starts 1200 mm above the level (change Height) and has flow, return, gas, hot water cold in, hot water hot out, and a flue on top, all connected like any port. It is an IfcBoiler of type WATER with the object type "Wall-hung boiler". **Manifold:** a distributor with a flow bar and a return bar, 2 to 12 outlet pairs, and a main flow and return at one end; outlets are named flow-1, return-1 and so on. It is an IfcPipeFitting of type JUNCTION with the object type "Manifold", the class the refnet joint uses. Both are generic, sized by typed values; the engineer decides the real unit. Every piece of equipment, these two included, is listed in Schedules, MEP equipment.
+
+## Build 3D from a CadCraft drawing
+
+In the MEP ribbon, **Build 3D from drawing** reads a drawing made with CadCraft's MEP drafting add-on (a DXF, or a JSON list of its records) and places its equipment (radiator, boiler, wall-hung boiler, manifold, fan coil, air handler, chiller, tank, diffusers, grilles, registers) and its pipe and duct runs on the current level, in one {{ui:Undo}} step. Runs take the height the drawing stored, else the heights typed in the dialog (ducts 2700 mm, pipes 300 mm); run ends that were on an equipment port are joined to that port. The dialog lists what was left out and why: heat exchangers (no equivalent here), refrigerant and your own services (no system), and in-line valve or damper symbols. Check the result: it is a drafting aid.
 
 ## Change or remove it
 

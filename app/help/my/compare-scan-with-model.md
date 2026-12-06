@@ -2,7 +2,7 @@
 title: စကင်ကို မော်ဒယ်နှင့် 4D အချိန်ဇယားနှင့် နှိုင်းယှဉ်ရန်
 summary: မော်ဒယ်၏ ဒြပ်စင်တိုင်းကို ဖွင့်ထားသော point cloud နှင့် နှိုင်းယှဉ်ပါ (built၊ partly၊ missing၊ not reached)၊ built ရာခိုင်နှုန်းကို ကြည့်ပါ၊ ထို့အပြင် ၎င်းအလိုက် မော်ဒယ်ကို အရောင်ခွဲပါ။ 4D အချိန်ဇယား ဖွင့်ထားလျှင် 4D နေ့တွင် နောက်ကျ သို့မဟုတ် စောသော ဒြပ်စင်များကို စာရင်းပြုပါ။
 keywords: scan, point cloud, progress, percent complete, built, missing, behind schedule, ahead of schedule, 4D, site progress, deviation, as-built, laser scan, drone, compare, စကင်, တိုးတက်မှု, ရာခိုင်နှုန်း
-from: 6fdc9003
+from: e1bb2ce0
 ---
 
 IFC တစ်ခုကို ဖွင့်ပြီး ၎င်းနှင့်အတူ point cloud တစ်ခုကို ဖွင့်ပါ (see [Point clouds](topic:point-clouds)) ထို့နောက် မော်ဒယ်ပေါ်တွင် နေရာချပါ။ Cloud ဖွင့်ထားစဉ် ညာဘက် panel တွင် {{ui:Compare the scan with the model}} အပိုင်း ပေါ်လာသည်။

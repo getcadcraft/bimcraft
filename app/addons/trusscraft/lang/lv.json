@@ -107,6 +107,7 @@
   "plates.loaded": "Ielādētas plāksnes no \"{label}\": {n}.",
   "plates.reset": "Atpakaļ pie vietturu sērijas.",
   "plates.reset.btn": "Izmantot vietturu sēriju",
+  "plates.label": "Jūsu plākšņu tabula",
   "ends": "Jumta gali (ierakstītā kontūra)",
   "ends.gable": "Frontona gali",
   "ends.hip": "Valu gali",
@@ -160,5 +161,30 @@
   "cad.col.force": "Lielākais spēks kN",
   "cad.col.plate": "Plāksne",
   "cad.col.source": "Plākšņu tabula",
-  "cad.beyond": "ārpus tabulas"
+  "cad.beyond": "ārpus tabulas",
+  "truss.mouth": {
+    "zero": "Ieleju komplekts: {n} galveno fermu gali atrodas spārna mutē. Tiem gar mutes līniju nepieciešama balstsija vai nesošā siena: balstsijas spēki un sākotnējais sijas izmērs ir norādīti kopā ar komplektu (balsti un zem tiem esošās sienas vai stabi šeit NAV projektēti).",
+    "one": "Ieleju komplekts: {n} galvenās fermas gals atrodas spārna mutē. Tam gar mutes līniju nepieciešama balstsija vai nesošā siena: balstsijas spēki un sākotnējais sijas izmērs ir norādīti kopā ar komplektu (balsti un zem tiem esošās sienas vai stabi šeit NAV projektēti).",
+    "other": "Ieleju komplekts: {n} galveno fermu gali atrodas spārna mutē. Tiem gar mutes līniju nepieciešama balstsija vai nesošā siena: balstsijas spēki un sākotnējais sijas izmērs ir norādīti kopā ar komplektu (balsti un zem tiem esošās sienas vai stabi šeit NAV projektēti)."
+  },
+  "truss.valleyload.main": "Ieleju komplekts: {n} ieleju fermas stāv uz galvenā jumta (spārna kore ir {ridge} mm virs plāksnes). To galu reakcijas slogo galveno fermu augšējās joslas, un šīs galvenās fermas tiek projektētas ar tām.",
+  "truss.mouthgirder.note": {
+    "zero": "Mutes sija (balstsija vai nesošā siena gar spārna mutī), laidums {span} mm, nesot {n} galveno fermu galus: noteicošā kombinācija \"{name}\" dod M {M} kN·m, V {V} kN, balstu reakcijas {RA} kN un {RB} kN (D {dRA} / {dRB}, S {sRA} / {sRB} kN).",
+    "one": "Mutes sija (balstsija vai nesošā siena gar spārna mutī), laidums {span} mm, nesot {n} galvenās fermas galu: noteicošā kombinācija \"{name}\" dod M {M} kN·m, V {V} kN, balstu reakcijas {RA} kN un {RB} kN (D {dRA} / {dRB}, S {sRA} / {sRB} kN).",
+    "other": "Mutes sija (balstsija vai nesošā siena gar spārna mutī), laidums {span} mm, nesot {n} galveno fermu galus: noteicošā kombinācija \"{name}\" dod M {M} kN·m, V {V} kN, balstu reakcijas {RA} kN un {RB} kN (D {dRA} / {dRB}, S {sRA} / {sRB} kN)."
+  },
+  "truss.mouthsize.nofb": "Mutes sijas izmērs: sugas tabulā šai sugai nav Fb (lieces) vērtības, tāpēc sija netiek izmērīta. Ievadiet Fb, lai iegūtu sākotnējo izmēru (nepieciešamais pretestības moments ir {M} kN·m ÷ Fb).",
+  "truss.mouthsize.toobig": "Mutes sijas izmērs: pat {id} sija ({b} × {d} mm) ir par mazu (liece {pct} % no Fb{defl}). Izmantojiet balstsiju, līmkoku vai LVL, vai nesošo sienu: izmēru nosaka fermu projektētājs.",
+  "truss.mouthsize.toobig.defl": ", deformācija {max} mm pret {limit} mm",
+  "truss.mouthsize.first": "Mutes sijas sākotnējais izmērs, ja tā ir sija: {id} ({b} × {d} mm), liece {pct} % no Fb {Fb} MPa × CD{defl}{bearing}. Bīdes spriegums, sānu fiksējums, plākšņu sastiprinājums un zem tās esošie stabi vai sienas šeit NAV pārbaudīti: tie ir fermu projektētāja uzdevums.",
+  "truss.mouthsize.first.defl": ", deformācija no pastāvīgās slodzes un sniega {max} mm{limit}",
+  "truss.mouthsize.first.limit": " (robeža {max} mm, laidums / {span})",
+  "truss.mouthsize.first.nolimit": " (robeža nav ievadīta, nav pārbaudīta)",
+  "truss.mouthsize.first.bearing": ", balsta garums vismaz {len} mm katrā galā {R} kN slodzei (Fcp {Fcp} MPa)",
+  "truss.valleyload.onmain": {
+    "zero": "Ieleju fermas uz galvenā jumta: {n} galveno fermu ņem to galu reakcijas kā punktveida slodzes uz augšējās joslas (lielākā uz {id}: D {D} kN, S {S} kN apmēram {x} mm no tās sākuma). Šīs fermas tiek projektētas ar tām, katra savā paneļa mezglā.",
+    "one": "Ieleju fermas uz galvenā jumta: {n} galvenā ferma ņem to galu reakcijas kā punktveida slodzes uz augšējās joslas (lielākā uz {id}: D {D} kN, S {S} kN apmēram {x} mm no tās sākuma). Šī ferma tiek projektēta ar tām, savā paneļa mezglā.",
+    "other": "Ieleju fermas uz galvenā jumta: {n} galvenās fermas ņem to galu reakcijas kā punktveida slodzes uz augšējās joslas (lielākā uz {id}: D {D} kN, S {S} kN apmēram {x} mm no tās sākuma). Šīs fermas tiek projektētas ar tām, katra savā paneļa mezglā."
+  },
+  "truss.valleyload.lost": "Ieleju fermas uz galvenā jumta: uz {ids} ieleju gals atrodas vietā, kur augšējai joslai nav mezgla (uz konsoles vai aiz pakaļgala), tāpēc šī slodze NAV ietverta projektā: pārbaudiet šīs fermas attiecībā uz to."
 }

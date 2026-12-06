@@ -16,13 +16,13 @@ Choose {{ui:Scale}}, click two points on the picture whose real distance you kno
 
 ## Paste a copied area
 
-In MarkupCraft, {{ui:Copy area}} copies part of a PDF sheet as a picture. Back in BimCraft, with a level's plan showing, press {{key:Ctrl+V}} (or {{ui:Paste}} in the {{ui:Edit}} menu): the area lands on the plan as a picture, centred where the pointer is (or in the middle of the view). When the sheet had a drawing scale, it comes in at its true size, so a wall on it is as long as your walls. Without one it comes in at paper size and {{ui:Scale}} starts, so you can click two points and type their distance. An area copied as an overlay starts at the opacity it was copied with. It is one undo step and is kept like any other picture.
+In MarkupCraft, {{ui:Copy area}} copies part of a PDF sheet as a picture. Back in BimCraft, with a level's plan showing, press {{key:Ctrl+V}} (or {{ui:Paste}} in the {{ui:Edit}} menu): the area lands on the plan as a picture, centered where the pointer is (or in the middle of the view). When the sheet had a drawing scale, it comes in at its true size, so a wall on it is as long as your walls. Without one it comes in at paper size and {{ui:Scale}} starts, so you can click two points and type their distance. An area copied as an overlay starts at the opacity it was copied with. It is one undo step and is kept like any other picture.
 
 Paste takes whichever you copied last: a copied area, or something you copied in BimCraft. {{key:Ctrl+V}} also pastes any other PNG, JPEG or WebP picture on your clipboard, placed like {{ui:Insert picture…}} and not scaled yet. A copied area is remembered for six hours.
 
 ## Move, turn, fade, lock
 
-{{ui:Move}} takes a base point on the picture and then the place it should go. {{ui:Turn}} takes an angle in degrees, about the picture's centre. {{ui:Opacity}} fades it so your lines stand out. {{ui:Lock}} keeps it from moving while you draw; a locked picture still lets you change its opacity and hide it. Each change is one undo step.
+{{ui:Move}} takes a base point on the picture and then the place it should go. {{ui:Turn}} takes an angle in degrees, about the picture's center. {{ui:Opacity}} fades it so your lines stand out. {{ui:Lock}} keeps it from moving while you draw; a locked picture still lets you change its opacity and hide it. Each change is one undo step.
 
 ## Several pictures, several levels
 

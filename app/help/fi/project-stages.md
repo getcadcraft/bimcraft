@@ -2,7 +2,7 @@
 title: Hankkeen vaiheet, lähtötiedoista työmaaohjeisiin
 summary: Aloita lähtötiedoista tavoitealueineen ja näe piirtäessäsi, täyttyykö tavoite vai jääkö alle. Vertaa konseptivaihtoehtoja tavoitteeseen, liitä specifikaatiot ja detaljit tyyppeihin, tarkista valmistuspiirustukset ja kirjaa työmaaohjeet rakennusosiin.
 keywords: lähtötiedot, tilaohjelma, tavoitealue, täyttyy, alle, huoneet, konseptivaihtoehdot, vaihtoehdot, massoittelu, budjetti, specifikaatio, spec, detalj, rakennedetalj, tyyppi, valmistuspiirustus, tarkistus, hyväksy, uudelleen lähetys, työmaaohje, revisio, syy, työmaa, vaihe
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## Mitä teet

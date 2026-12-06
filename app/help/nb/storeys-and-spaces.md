@@ -2,7 +2,7 @@
 title: Vis og skjul etasjer, rom og kanter
 summary: Slå etasjer av for å se inn i en bygning, vis rom, og slå kantlinjene av og på.
 keywords: etasjer, nivåer, gulv, skjul, isoler, rom, ifcspace, kanter, synlighet, snitt
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## Hva du skal gjøre

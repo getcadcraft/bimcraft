@@ -2,7 +2,7 @@
 title: "Sistemas de muro cortina: muros acristalados en una retícula, con parteluces"
 summary: Dibuje un sistema de muro cortina como un muro o colóquelo sobre una cara, y después defina sus líneas de retícula y sus parteluces. Se guarda como IfcCurtainWall con sus paneles y parteluces.
 keywords: sistema de muro cortina, muro cortina, retícula de muro cortina, parteluz, acristalado, fachada de tienda, muro de vidrio, panel, paño, por cara, cara, masa, línea de retícula, separación, perfil, travesaño, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## Qué hará

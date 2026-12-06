@@ -2,7 +2,7 @@
 title: Legg til mål på et rutenett
 summary: Vis avstanden mellom nabolinjene i rutenettet og rutenettets samlede størrelse på planen for hvert nivå. Målene lagres i IFC-filen og følger rutenettet når linjene endres.
 keywords: rutenett, rutenettmål, mål, avstand, fag, samlet størrelse, bobler, søylerutenett, plan, ark
-from: aaea5d08
+from: 731c6299
 ---
 
 ## Hva du skal gjøre

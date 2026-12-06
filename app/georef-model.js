@@ -61,7 +61,7 @@ function mapUnit(w, unit) {
   if (unit === 'm') return si;
   const dim = w.make('IFCDIMENSIONALEXPONENTS', 1, 0, 0, 0, 0, 0, 0);
   const mwu = w.make('IFCMEASUREWITHUNIT', w.T('IFCLENGTHMEASURE', want / 1000), w.H(si));
-  return w.make('IFCCONVERSIONBASEDUNIT', w.H(dim), w.E('LENGTHUNIT'), w.L(unit === 'ft' ? 'foot' : 'US survey foot'), w.H(mwu));
+  return w.make('IFCCONVERSIONBASEDUNIT', w.H(dim), w.E('LENGTHUNIT'), w.L(unit === 'ft' ? 'foot' : 'US survey foot'), w.H(mwu)); // i18n-ignore: IFC file text (unit name)
 }
 const ident = (w, s) => (s === null || s === undefined || s === '' ? null : w.T('IFCIDENTIFIER', String(s).slice(0, 255)));
 const compound = (deg) => {
@@ -69,7 +69,7 @@ const compound = (deg) => {
   const d = Math.floor(a); a = (a - d) * 60; const m = Math.floor(a); a = (a - m) * 60; const s = Math.floor(a); const ms = Math.round((a - s) * 1e6);
   return [sgn * d, sgn * m, sgn * s, sgn * ms];
 };
-const MAPUNIT_WORD = { m: 'METRE', ft: 'FOOT', ftUS: 'US SURVEY FOOT' };
+const MAPUNIT_WORD = { m: 'METRE', ft: 'FOOT', ftUS: 'US SURVEY FOOT' }; // i18n-ignore: IFC file text (unit name)
 
 export function georefOp({ crs, conv, fields, trueNorth = null, lonlat = null }) {
   return (ed) => {

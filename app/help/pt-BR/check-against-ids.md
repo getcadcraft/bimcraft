@@ -2,7 +2,7 @@
 title: Verificar um modelo com o IDS do cliente
 summary: Carregue o arquivo .ids que você recebeu e veja em Problemas cada elemento que não atende a ele, antes de entregar o IFC.
 keywords: ids, especificação de entrega de informações, buildingsmart, requisitos, entrega, verificação, validação, garantia da qualidade, eir, bep, propriedade, classificação, material, aquisição
-from: 7b960222
+from: bfb7e801
 ---
 
 ## O que você vai fazer

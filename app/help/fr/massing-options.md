@@ -2,7 +2,7 @@
 title: Options de volumétrie conservées côte à côte
 summary: Conserver plusieurs options de volumétrie dans le même modèle, en faire l'option courante, la vérifier par rapport aux alignements et servitudes du site, intégrer des volumétries depuis ModelCraft et développer l'option retenue en murs et dalles.
 keywords: volumétrie, masse, option, options, ensemble d'options, schéma, concept, conception de concept, étape 2, alternatives, comparer les options, option courante, masse du bâtiment, pousser tirer, modelcraft, civilcraft, surface de plancher brute, emprise, volume, développer la masse, servitude, alignement de construction, retrait
-from: 69a01459
+from: 5cf06f59
 ---
 
 ## Ce que vous allez faire

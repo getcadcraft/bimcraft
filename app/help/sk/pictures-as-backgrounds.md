@@ -2,7 +2,7 @@
 title: Vloženie obrázka pod plán
 summary: Umiestnite obrázok PNG, JPEG alebo WebP (naskenovaný plán, náčrt, fotografiu lokality, letecký snímok) pod pôdorys podlažia alebo na zvislú rovinu, zmeňte jeho mierku podľa dvoch bodov, posuňte, otočte, zosvetlite a zamknite, pozrite ho v 3D a v PDF pôdorysu a uchovávajte ho spolu s modelom v balíku.
 keywords: obrázok, obraz, podklad, PNG, JPEG, WebP, sken, náčrt, fotografia, letecký snímok, situačný plán, mierka, nepriehľadnosť, zamknúť, pod plánom, obťahovanie
-from: e3c78d1f
+from: 2f5ff5b4
 ---
 
 ## Umiestnenie obrázka

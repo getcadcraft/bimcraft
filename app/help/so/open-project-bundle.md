@@ -2,7 +2,7 @@
 title: Fur bundle-ka mashruuca
 summary: Bundle-ka mashruuca waa zip keliya oo leh moodeel, aragtidiisa, habaynteeda iyo kooxaha sifooyinka. Furo, tus aragti oo leh dabaqeeda iyo lakabyadeeda, fur habayn, oo eeg sifooyinka kooxaha mashruuca.
 keywords: bundle, bundle-ka mashruuca, ccbundle, zip, aragtiyo, khariidadda aragtiyada, habayn, buugga habaynta, isku-dhafka lakabyada, kooxaha sifooyinka, heerarka, pln, qaab
-from: b5b86e8f
+from: f027c25d
 ---
 
 ## Waxa aad samayn doontid

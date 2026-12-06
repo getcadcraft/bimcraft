@@ -325,5 +325,6 @@
   "eul.c.SE": "스웨덴",
   "eul.c.CH": "스위스",
   "eul.c.TR": "튀르키예",
-  "eul.c.GB": "영국"
+  "eul.c.GB": "영국",
+  "eul.err.singular": "특이한 열수지"
 }

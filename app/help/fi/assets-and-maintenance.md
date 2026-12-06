@@ -2,7 +2,7 @@
 title: Pidä resurssitiedot ja huoltokirjaus mallissa
 summary: Käytä luovutettua IFC-mallia rakennuksen käyttöön: valmistaja, malli, sarjanumero, takuu ja käyttöikä laitteille ja kalusteille sekä tehdyn huollon kirjaus, kaikki kirjoitettuna IFC-tiedostoon.
 keywords: luovutus, käyttöönottotodistus, valmistumistodistus, toteutuneet piirustukset, luovutuspaketti, resurssit, resurssirekisteri, kiinteistönhallinta, fm, käyttö, huolto, palvelu, takuu, sarjanumero, viivakoodi, valmistaja, malli, käyttöikä, cobie, digitaalinen kaksonen, myöhässä, erääntyvä, työmääräys
-from: b84ac492
+from: ff3ac957
 ---
 
 Oikean paneelin {{ui:Resurssit}}-välilehti muuttaa avoimen IFC-mallin rakennuksen laitteiden luetteloksi. Kaikki kirjoitetaan IFC:hen itseensä, IFC:n omiin ominaisuusjoukkoihin ja tehtäviin, joten seuraava ohjelma, joka avaa tiedoston, lukee senkin. Mitään ei lähetetä eikä palvelinta tarvita: tallenna IFC säilyttääksesi sen.

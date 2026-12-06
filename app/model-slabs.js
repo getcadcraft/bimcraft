@@ -43,7 +43,7 @@ import { t as tr } from './i18n.js';
 import { ruleOf } from './quantity-method.js';   // 0.10 BK.42 (bk-measure-10): the project's measurement method; null under the default
 import { outlineArea } from './quantities/rules.js';   // BK.11 (bk-quantities-10): the one stated measuring rule, shared with the schedules and TakeoffCraft
 import { separatorLines } from './room-bounds.js';
-import { readFrame, writeFrame, bodyItems as frameItems, cleanFrame, FRAME_PSET } from './floor-frame.js';   // 0.12 DOME.30: a floor framed with joists
+import { readFrame, writeFrame, bodyItems as frameItems, cleanFrame, bbSettingRows, FRAME_PSET } from './floor-frame.js';   // 0.12 DOME.30: a floor framed with joists
 import { ensureTypeLine, assignType, releaseType, typeTotal } from './element-types.js';   // 0.10 BK.24 (bk-r3-types-10): floors, roofs and ceilings take a layered type   // 0.10 (bk-tools-a-10): room separators bound rooms like a wall with no thickness
 
 export const ROOM_PSET = 'CadCraft_Room', FLOOR_PSET = 'CadCraft_Floor', CEILING_PSET = 'CadCraft_Ceiling', ROOF_PSET = 'CadCraft_Roof';
@@ -99,7 +99,10 @@ export function readDerived(w) {
       height: Number(ps.Height) * w.unitMm, thickness: Number(ps.Thickness) * w.unitMm, key: ps.ShapeKey || '', typeKey: ps.TypeKey || '', pattern: CEILING_PATTERNS.some((x) => x.key === ps.Pattern) ? ps.Pattern : '',
       // 0.12 FX.612: a suspended grid of its own: custom panel size, an origin picked on the ceiling plan (null = the outline's centre), an angle (degrees)
       gridU: ps.GridU > 0 ? Number(ps.GridU) * w.unitMm : 0, gridV: ps.GridV > 0 ? Number(ps.GridV) * w.unitMm : 0,
-      gridX: ps.GridOrigin === 'set' ? Number(ps.GridX) * w.unitMm : null, gridY: ps.GridOrigin === 'set' ? Number(ps.GridY) * w.unitMm : null, gridAngle: Number(ps.GridAngle) || 0 });
+      gridX: ps.GridOrigin === 'set' ? Number(ps.GridX) * w.unitMm : null, gridY: ps.GridOrigin === 'set' ? Number(ps.GridY) * w.unitMm : null, gridAngle: Number(ps.GridAngle) || 0,
+      // MW.55: a stretch ceiling (Kind 'stretch'; absent on every other ceiling) with its film settings (mm; Shrink in percent) and the seam Direction ('u' | 'v' | '' = fewest strips)
+      ceilingKind: ps.Kind === 'stretch' ? 'stretch' : '', filmWidth: ps.FilmWidth > 0 ? Number(ps.FilmWidth) * w.unitMm : 0, shrink: Number.isFinite(Number(ps.Shrink)) && ps.Shrink !== undefined && ps.Shrink !== null ? Number(ps.Shrink) : null,
+      barLength: ps.BarLength > 0 ? Number(ps.BarLength) * w.unitMm : 0, drop: ps.Drop !== undefined && ps.Drop !== null && Number.isFinite(Number(ps.Drop)) ? Number(ps.Drop) * w.unitMm : null, direction: ps.Direction === 'u' || ps.Direction === 'v' ? ps.Direction : '' });
   }
   for (const id of safeIds(w, 'IFCROOF')) {
     const ps = w.readPset(id, ROOF_PSET);
@@ -216,7 +219,7 @@ export function addFloor(w, { storey, seed, mode = 'room', kind = 'wood', thickn
     ['SeedX', 'IFCLENGTHMEASURE', round(w.u(seed[0]))], ['SeedY', 'IFCLENGTHMEASURE', round(w.u(seed[1]))], ['ShapeKey', 'IFCIDENTIFIER', '']]);
   w.upsertPset(id, 'Pset_SlabCommon', [['IsExternal', 'IFCBOOLEAN', false], ['LoadBearing', 'IFCBOOLEAN', true]]);
   const fr = ty ? null : cleanFrame(frame);
-  if (fr) w.upsertPset(id, FRAME_PSET, [['Construction', 'IFCLABEL', 'framed']]);   // writeFloor reads it back from the frame given here
+  if (fr) w.upsertPset(id, FRAME_PSET, fr.construction === 'beamblock' ? bbSettingRows(w, fr) : [['Construction', 'IFCLABEL', 'framed']]);   // writeFloor reads it back from the frame given here
   writeFloor(w, { id, thickness: T, offset, key: '', frame: fr, typeKey: ty ? typeKey : '' }, loop);
   return { id, guid: g };
 }
@@ -367,6 +370,7 @@ const roomNumber = (levelIndex, n) => String((levelIndex + 1) * 100 + n);
 function writeFramePset(w, id, frame) {
   const f = cleanFrame(frame);
   if (!f) { if (w.readPset(id, FRAME_PSET)) w.upsertPset(id, FRAME_PSET, [['Construction', 'IFCLABEL', 'concrete']]); return; }
+  if (f.construction === 'beamblock') { w.upsertPset(id, FRAME_PSET, bbSettingRows(w, f)); return; }   // 0.13 MW.108
   w.upsertPset(id, FRAME_PSET, [['Construction', 'IFCLABEL', 'framed'], ['JoistSpacing', 'IFCPOSITIVELENGTHMEASURE', round(w.u(f.spacing))], ['JoistDirection', 'IFCREAL', round(f.direction, 4)],
     ['SheathingThickness', 'IFCPOSITIVELENGTHMEASURE', round(w.u(f.sheathing))], ['JoistWidth', 'IFCPOSITIVELENGTHMEASURE', round(w.u(f.width))], ['Joists3D', 'IFCBOOLEAN', f.joists3d]]);
 }
@@ -418,6 +422,16 @@ export function updateDerived(w, guid, ch = {}) {
     if (ch.gridX === null) rows.push(['GridOrigin', 'IFCLABEL', 'auto']);
     else if (Number.isFinite(ch.gridX) && Number.isFinite(ch.gridY)) rows.push(['GridOrigin', 'IFCLABEL', 'set'], L('GridX', ch.gridX), L('GridY', ch.gridY));
     if (Number.isFinite(ch.gridAngle)) rows.push(['GridAngle', 'IFCREAL', round(((ch.gridAngle % 180) + 180) % 180, 4)]);
+    // MW.55: the stretch ceiling's kind and film settings (plain properties, IFC-safe); Kind '' turns it back into a plain ceiling
+    if (ch.ceilingKind !== undefined) {
+      if (ch.ceilingKind !== '' && ch.ceilingKind !== 'stretch') throw Object.assign(new Error('model.err.ce.kind'), { key: 'model.err.ce.kind' });
+      rows.push(['Kind', 'IFCLABEL', ch.ceilingKind]);
+    }
+    if (Number.isFinite(ch.filmWidth)) { if (!(ch.filmWidth >= 300)) throw Object.assign(new Error('model.err.ce.film'), { key: 'model.err.ce.film' }); rows.push(PL('FilmWidth', ch.filmWidth)); }
+    if (Number.isFinite(ch.shrink)) { if (!(ch.shrink >= 0 && ch.shrink < 50)) throw Object.assign(new Error('model.err.ce.shrink'), { key: 'model.err.ce.shrink' }); rows.push(['Shrink', 'IFCREAL', round(ch.shrink, 4)]); }
+    if (Number.isFinite(ch.barLength)) { if (!(ch.barLength >= 300)) throw Object.assign(new Error('model.err.ce.bar'), { key: 'model.err.ce.bar' }); rows.push(PL('BarLength', ch.barLength)); }
+    if (Number.isFinite(ch.drop)) { if (!(ch.drop >= 0)) throw Object.assign(new Error('model.err.ce.drop'), { key: 'model.err.ce.drop' }); rows.push(L('Drop', ch.drop)); }
+    if (ch.direction !== undefined) { if (!['', 'u', 'v'].includes(ch.direction)) throw Object.assign(new Error('model.err.ce.dir'), { key: 'model.err.ce.dir' }); rows.push(['Direction', 'IFCLABEL', ch.direction]); }
     w.upsertPset(x.id, CEILING_PSET, rows);
   } else {
     if (ch.thickness > 0) rows.push(PL('Thickness', ch.thickness));

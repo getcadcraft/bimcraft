@@ -2,7 +2,7 @@
 title: Karbon terkandung dan kos pada jadual
 summary: Tambahkan karbon terkandung model daripada jadual faktor yang terbuka dan boleh disunting, dan agihkan harga merentasi jadual 4D kepada lengkung kos dan aliran tunai. Kedua-duanya bermula daripada nilai yang anda taip atau import.
 keywords: karbon terkandung, karbon, co2, kgco2e, pelepasan, jadual faktor, epd, 5d, kos, aliran tunai, lengkung s, kos jadual, harga, harga pengukuran kuantiti
-from: 83e82840
+from: bda60204
 ---
 
 ## Karbon terkandung

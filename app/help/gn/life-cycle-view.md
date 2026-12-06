@@ -2,7 +2,7 @@
 title: Ohecha mba'e oñehundi 50 años-pe
 summary: Modelo-pe oguereko ventana, puerta, terminación ha techo, umi vida en años, mbohapy jave ojereponéva ha costo año-pe; costo peteĩ unidad-pe emoĩ jave, valor presente ojehechauka.
 keywords: ciclo de vida, vida útil, reemplazo, mantenimiento, costo, valor presente, descuento, inflación, 50 años, ventanas, pintura, techo, terminaciones, vida completa
-from: 1b849545
+from: 389136eb
 ---
 
 El apartado {{ui:Vista del ciclo de vida}} del panel izquierdo ohechauka umi mba'e modelo-pe oguereko ojehundíva ha mbovy jave ojereponéva estudio tiempo-pe (50 años ojepyso). Ndaipórirí oñemoambuéi modelo-pe.

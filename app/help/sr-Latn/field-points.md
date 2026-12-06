@@ -2,7 +2,7 @@
 title: Tačke za obeležavanje i provere izvedenog stanja
 summary: Numerišite mesta koja ekipa obeležava na osnovu modela — centre stubova, krajeve zidova, ankerne zavrtnje, hilzne, bilo koji element koji izaberete — upišite ih za totalnu stanicu, pa pročitajte izmerene tačke izvedenog stanja i vidite šta odstupa.
 keywords: tačke obeležavanja, obeležavanje, totalna stanica, geodetsko snimanje, datoteka tačaka, csv, txt, pnezd, penzd, xyz, sever, istok, kota, izvedeno stanje, provera, tolerancija, odstupanje, ankerni zavrtnji, centri stubova, krajevi zidova, hilzne, koordinate snimanja, konverzija mape
-from: acea9606
+from: 00e14a8c
 ---
 
 Kartica {{ui:Tačke}} desno pravi tačke koje ekipa obeležava na terenu iz otvorenog modela, i proverava tačke koje ona izmeri posle.

@@ -24,7 +24,7 @@ export function gridSpecOf(c) {
   return { u, v, ox: Number.isFinite(c.gridX) ? c.gridX : null, oy: Number.isFinite(c.gridY) ? c.gridY : null, angle: Number(c.gridAngle) || 0 };
 }
 
-function inRings(x, y, rings) {   // even-odd over the outline and its holes
+export function inRings(x, y, rings) {   // even-odd over the outline and its holes
   let n = 0;
   for (const r of rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
     const a = r[i], b = r[j];
@@ -34,7 +34,7 @@ function inRings(x, y, rings) {   // even-odd over the outline and its holes
 }
 
 /** The pieces of segment a-b that lie inside the rings. */
-function clipSeg(a, b, rings) {
+export function clipSeg(a, b, rings) {
   const ts = [0, 1];
   const dx = b[0] - a[0], dy = b[1] - a[1];
   for (const r of rings) for (let i = 0; i < r.length; i++) {

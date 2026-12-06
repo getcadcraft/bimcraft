@@ -2,7 +2,7 @@
 title: Tingnan kung ano ang masisira sa loob ng limampung taon
 summary: Ang mga bintana, pinto, finish at bubong na taglay ng model, ang kanilang service life, ang taon ng bawat pagpapalit, at ang gastos kada taon at ang present value nito kapag nag-type ka ng cost kada unit.
 keywords: life cycle, lifecycle, service life, pagpapalit, maintenance, cost, present value, discount, inflation, 50 taon, bintana, pintura, bubong, finish, whole life
-from: 1b849545
+from: 389136eb
 ---
 
 Ipinapakita ng seksyong {{ui:Life-cycle view}} sa kaliwang panel ang mga bahagi ng model na nasisira at kung kailan ito pinapalitan sa loob ng study period (50 taon sa umpisa). Walang binabago sa model.

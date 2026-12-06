@@ -2,7 +2,7 @@
 title: Uhlelo lokusebenza: lusethe, lubonise, lubheke ngqo
 summary: Uhlelo lokusebenza yiphlani esetshenziswa imigqa yemodeli, umbhalo wemodeli kanye ne-Work Plane Viewer. Lusethe ezingeni, ebusweni, kuhlelo lwesethenjwa oluqanjiwe noma kumugqa; lubonise ezibukweni; vula isibuki ukuze udwebe kuhlelo oluma phezulu.
 keywords: uhlelo lokusebenza, setha uhlelo lokusebenza, bonisa uhlelo lokusebenza, uhlelo lwesethenjwa, isibuki sohlelo lokusebenza, uhlelo oluqanjiwe, ubuso, izinga, uhlelo oluma, uhlelo oluthe xaxa, dweba udonga, umdwebo wokubukeka kohlangothi, snap, ukuhlanganiswa, ref plane
-from: 8aceee1d
+from: 0a10b5c2
 ---
 
 ## Okuzokwenza

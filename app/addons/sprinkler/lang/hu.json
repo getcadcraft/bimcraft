@@ -35,5 +35,6 @@
   "room.model": "Helyiség a modellből",
   "room.pick": "Válasszon helyiséget…",
   "room.none": "A modellben még nincs helyiség",
-  "err.noroom": "Ez a helyiség már nincs a modellben."
+  "err.noroom": "Ez a helyiség már nincs a modellben.",
+  "hazard.option": "{label} — {density} mm/min, {area} m² területen"
 }

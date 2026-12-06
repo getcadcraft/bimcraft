@@ -2,7 +2,7 @@
 title: Karbonka ku jira iyo kharashka jadwalka
 summary: Ku dar karbonka ku jira moodeelka oo ka yimid miis caamil ah oo furan oo la tafatiri karo, kuna kala firi qiimayaasha jadwalka 4D kharash iyo khad dhaqaale. Labaduba waxay ka bilaabmaan qiyamka aad ku qortay ama soo dhoofisay.
 keywords: karbon ku jira, karbon, co2, kgco2e, hawo-sii-deynta, miiska caamilka, epd, 5d, kharash, dhaqaale, khadka dhaqaalaha, khadka S, kharashka jadwalka, qiimayaasha, qiimaha xisaabinta qadarka
-from: 83e82840
+from: bda60204
 ---
 
 ## Karbonka ku jira

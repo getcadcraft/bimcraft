@@ -2,7 +2,7 @@
 title: Especificacións de tubaxe, válvulas, rexistros e familias de fabricantes
 summary: Configure as súas propias especificacións de tubaxe (táboas de tamaños con material, unión e rugosidade), gardadas no ficheiro do modelo; coloque válvulas, un filtro e rexistros nas liñas; e importe un modelo de válvula ou de equipamento dun fabricante como familia con portos de conexión.
 keywords: especificación de tubaxe, especificacións de tubaxe, especificación de tubaxe industrial, clase de tubaxe, tubaxe personalizada, táboa de tamaños, tubo, tubo hixiénico, inoxidable, cédula, diámetro exterior, espesor de parede, diámetro interior, rugosidade, clase de presión, csv, json, importar, exportar, folla de cálculo, norma, bpe, din, en 10357, en 10255, válvula, válvulas, válvula de mariposa, válvula de equilibrado, válvula de control, filtro, rexistro, rexistro de volume, rexistro cortafogos, oem, fabricante, familia, familias, portos, conexión, step, obj, gltf, ifc, radiador, converxector, panel radiante, unidade de tratamento de aire, difusor, reixa
-from: bc2f7c4e
+from: 5ac7b7b4
 ---
 
 ## O que vai facer

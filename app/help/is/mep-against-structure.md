@@ -2,7 +2,7 @@
 title: Athuga pípur og loftstokka gegn burðarvirki
 summary: Keyrðu tilbúin árekstrasöfn pípa og loftstokka gegn veggjum, plötum, bitum og súlum, finndu lagnir sem eru nær burðarvirki en einangrun og bil leyfa, og listaðu göt sem lagnir þurfa í gegnum veggi og plötur sem CSV og BCF.
 keywords: mep, árekstur, árekstrarathugun, samhæfing, burðarvirki, veggir, plötur, bitar, súlur, fjarlægð, mjúkur árekstur, einangrun, bil, gat, göt, gegnumgangur, hylsa, kjarni, byggingarvinna, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Það sem þú gerir

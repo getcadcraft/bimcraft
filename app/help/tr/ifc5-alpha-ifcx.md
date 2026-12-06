@@ -2,7 +2,7 @@
 title: IFC5 alfa (IFCX) dosyalarını açın ve dışa aktarın
 summary: IFC5 alfa dosya biçimi (.ifcx) için deneysel bir seçenek - katmanlarıyla bir dosya açın, okumanın kontrol edemediği şeyleri görün ve açık modelleri dışa aktarın. Biçim hâlâ değiştiği için önce okuyun.
 keywords: ifc5, ifcx, alfa, buildingsmart, json, katmanlar, şema, deneysel, miktarlar, qto, dışa aktarma, içe aktarma
-from: cffe1669
+from: 410b2b5e
 ---
 
 IFC5 alfa ({{ui:.ifcx}} uzantılı dosya), buildingSMART'ın hâlâ tasarladığı bir dosya biçimidir. Nihai değildir: dosyalar ve bizim bunları okumamız değişebilir. Bu yüzden bu bir deneysel seçenektir ve okuma önce gelir.

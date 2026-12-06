@@ -2,7 +2,7 @@
 title: Úttekt á líkaninu: herbergi, merkingar, LOD, árekstrar og tengi
 summary: Keyrðu tilbúnar athuganir á óheitum herbergjum, vantandi merkingum, hlutum undir þróunarstigi (LOD) sem verkstigið krefst, árekstrum milli fagsviða og LOD 350-tengiflötum. Aðeins ráðgjöf: ekkert er hindrað.
 keywords: úttekt, athugun, óheitt herbergi, vantandi merking, merking, lod, þróunarstig, áfangi, stig, árekstur, fagsvið, samhæfing, tengiflötur, lod 350, op, yfirlit, bitar, gegnumstunga, hylki, pípa, loftstokkur, vandamál, athugunarskýrsla, ráðgefandi
-from: cc83a14d
+from: 89006c59
 ---
 
 ## Hvað þú gerir

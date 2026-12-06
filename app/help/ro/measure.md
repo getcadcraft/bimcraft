@@ -2,7 +2,7 @@
 title: Măsurarea distanțelor, a ariilor fețelor și a locațiilor în 3D
 summary: Măsurați între două puncte ale unui model IFC, cu agățare de colțuri și muchii, citiți diferența pe X, Y și Z și măsurați aria unei fețe plane.
 keywords: măsurare, măsurătoare, distanță, lungime, cotă, arie, aria feței, agățare, colț, muchie, ruletă, riglă, spațiu liber, locație, latitudine, longitudine, lat long, coordonate, georeferențiere, conversie cartografică, EPSG, topografie, Est, Nord, WGS 84, datum
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## Ce veți face

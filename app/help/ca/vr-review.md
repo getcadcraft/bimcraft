@@ -2,7 +2,7 @@
 title: Revisa el model amb un casc de RV
 summary: Passegeu pel model IFC a mida real amb un casc de RV: salteu, gireu, mesureu, talleu-lo obert, col·loqueu incidències amb una imatge, veieu-lo com un model de taula, i trobeu els altres d'una sessió en directe.
 keywords: vr, realitat virtual, casc, webxr, xr, immersiu, quest, oculus, vive, index, pico, passeig, recorregut, teletransport, revisió de disseny, coordinació, revisió, mesura, secció, tall, incidència, incidències, bcf, taula, model a escala, presència, avatars, en directe, junts
-from: 8994b36d
+from: 0c614a89
 ---
 
 {{ui:VR}} a la barra d'eines us posa dins del model amb un casc de RV, a mida real. Us situeu on és la càmera de la vista 3D, a terra sota ella, mirant cap a la mateixa banda. El casc mostra el que mostra la vista 3D: les plantes, els elements i els models amagats es queden amagats, i els materials pintats es porten. No es puja res: el navegador ho dibuixa en aquest ordinador (o al navegador del propi casc).

@@ -2,7 +2,7 @@
 title: Mainkan banjir, angin atau gempa bumi pada bangunan
 summary: Air yang naik melalui bilik, tekanan angin pada setiap tingkat, atau gempa bumi yang menggegarkan tingkat, dimainkan pada pelan atau dongakan dengan peluncur masa. Model ringkas dengan andaiannya disenaraikan; bukan semakan kod atau reka bentuk struktur.
 keywords: bahaya, banjir, angin, gempa bumi, seismik, anjakan sisi, ayunan, ricih tapak, paras air, iklim, senario, paras laut, main semula, tingkat, tempoh
-from: ff0d34d1
+from: cf376286
 ---
 
 Bahagian {{ui:Main semula bahaya}} pada panel kiri memainkan bahaya pada model IFC yang terbuka. Tiada apa-apa dalam model yang diubah.

@@ -2,7 +2,7 @@
 title: Hubi xubnaha kontaadada oo samee culeysyada jilicsanaanta
 summary: Dejiso birta beamada kontaadada iyo tiirarka moodelka furan, hubi sida ACI 318-19, samee xoogagga dhinaca ee ASCE 7-22 ee dabaqyada adag, oo eeg kala-gedgedka dabaqa. Caawin injineer oo hubiya.
 keywords: kontaado, kontaado birta ku xoogaysan, reinforced concrete, ACI 318, ACI 318-19, birta, beam, tiir, shear, ties, dhulgariir, jilicsanaan, ELF, xoog dhinac, ASCE 7-22, drift, kala-gedgedka dabaqa, dabaqyada, diaphragm adag, miisaanka dabaqa, utilisation, qaab-dhismeed, injineer, falanqayn
-from: 2f342e72
+from: 2b979335
 ---
 
 Qaybaha {{ui:Xubnaha kontaadada}} iyo {{ui:Culeysyada jilicsanaanta}} ee tab-ka {{ui:Falanqayn}} waxay hubiyaan beamada kontaadada ee birta ku xoogaysan iyo tiirarka IFC-ka furan, waxayna sameeyaan xoogagga dhinaca ee dhulgariirka ee dabaqyada qaab-dhismeedkiisa. Waa qaybaha isku mid ah ee DetailCraft, waxaa la socodsiiyaa kadib falanqaynta tab-ka {{ui:Falanqayn}}, waxaana lagu kaydiyaa IFC-ka oo ay weheliyaan dejinta falanqaynta kale.

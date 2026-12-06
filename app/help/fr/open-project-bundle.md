@@ -2,7 +2,7 @@
 title: Ouvrir un bundle de projet
 summary: Un bundle de projet est un seul zip qui contient un modèle, ses vues, ses présentations et ses groupes de propriétés. Ouvrez-le, affichez une vue avec son niveau et ses calques, ouvrez une présentation et consultez les propriétés dans les groupes propres au projet.
 keywords: bundle, bundle de projet, ccbundle, zip, vues, carte des vues, présentations, classeur de présentations, combinaison de calques, groupes de propriétés, normes, pln, gabarit
-from: b5b86e8f
+from: f027c25d
 ---
 
 ## Ce que vous allez faire

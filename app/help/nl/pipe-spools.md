@@ -2,7 +2,7 @@
 title: Stalen leidingspools en spoolbladen
 summary: Snijd een stalen stompgaslas-leidingtraject in spools op een langste lengte en bij de montagelassen die u plaatst, nummer ze, en download per spool een spoolblad (3D-weergave, snijlengten, fittingen, lassen, materiaalstaat) als pdf en csv; kanalen krijgen een snijlijst van rechte stukken.
 keywords: spool, spools, spoolblad, isometrie, fabricage, prefabricatie, montagelas, werkplaatslas, stompgaslas, snijlengte, snijlijst, materiaalstaat, stuklijst, bom, stalen leiding, schedule 40, lijnnummer, kanaalzaaglijst, kanaalstukken
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## Wat u gaat doen

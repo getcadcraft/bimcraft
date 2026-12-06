@@ -2,7 +2,7 @@
 title: Odprite projektni paket
 summary: Projektni paket je en zip z modelom, njegovimi pogledi, postavitvami in skupinami lastnosti. Odprite ga, prikažite pogled z njegovo etažo in sloji, odprite postavitev in si oglejte lastnosti v skupinah projekta.
 keywords: paket, projektni paket, ccbundle, zip, pogledi, zemljevid pogledov, postavitve, knjiga postavitev, kombinacija slojev, skupine lastnosti, standardi, pln, predloga
-from: b5b86e8f
+from: f027c25d
 ---
 
 ## Kaj boste naredili

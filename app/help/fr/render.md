@@ -2,7 +2,7 @@
 title: Calculer un rendu du modèle
 summary: "Faire une image en lumière du jour de la vue 3D : ciel, soleil à la latitude de votre site, ombres douces, vitrages ; avec WebGPU, calcul en path tracing sur la carte graphique avec ciels, caméra, mixage de lumière, étalonnage, brouillard et file de rendu."
 keywords: rendu, préréglage, préréglages, préréglage de scène, intérieur, extérieur, vue en coupe, nuit, un clic, rendu, path tracing, path tracé, lancer de rayons, illumination globale, reflets, réfraction, haute qualité, photo, photoréaliste, réaliste, image, png, fixe, ciel, soleil, lumière du jour, ombres, ombres douces, occlusion ambiante, verre, fenêtres, métal, matériaux, exposition, luminosité, couvert, crépuscule, studio, présentation, visualisation, webgpu, débruitage, ciel physique, hdri, ies, profondeur de champ, panorama, balance des blancs, mixage de lumière, éléments de rendu, exr, png 16 bits, brouillard, caustiques, file de rendu
-from: beb74cc7
+from: fe98df4c
 ---
 
 {{ui:Rendu}} de la barre d'outils fait une image de la vue 3D qui ressemble à la lumière du jour : un ciel, le soleil là où la latitude du site le place, des ombres douces, la lumière de tout le ciel qui assombrit les angles, et des couleurs qui peuvent rendre du verre ou du métal. Le modèle et le fichier ne sont pas modifiés.

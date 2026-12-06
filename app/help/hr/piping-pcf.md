@@ -2,7 +2,7 @@
 title: Slanje cjevovoda u program za naprezanja ili izometriju i čitanje natrag (PCF)
 summary: Zapišite dionice cjevovoda modela kao datoteku komponenti cjevovoda PCF ili pročitajte PCF datoteku iz programa za naprezanje cijevi ili izometrijskog programa te nacrtajte njezine cijevi kao dionice.
 keywords: pcf, datoteka komponenti cjevovoda, naprezanje cijevi, izometrija, izometrije, izvoz, uvoz, cjevovodi, postrojenje, čelična cijev, premještanje posla, drugi softver
-from: 24f91355
+from: 428995f1
 ---
 
 ## Što ćete raditi

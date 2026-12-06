@@ -2,7 +2,7 @@
 title: Vula futhi uthumele amafayela e-IFC5 alpha (IFCX)
 summary: Inketho yelabhu ye-ifomethi yefayela le-IFC5 alpha (.ifcx): vula ifayela nezendlalelo zalo, bone okungaxhunyiwe ukuhlolwa ngokufunda, futhi uthumele amamodeli avulekile. Ifomethi isashintsha, ngakho funda kuqala.
 keywords: ifc5, ifcx, alpha, buildingsmart, json, izingqimba, isikimu, ilabhu, izilinganiso, qto, thumela, ngenisa
-from: cffe1669
+from: 410b2b5e
 ---
 
 I-IFC5 alpha (ifayela elinesifaki {{ui:.ifcx}}) iyifomethi i-buildingSMART isaklama. Ayiphelele: amafayela, nendlela esiwafunda ngayo, angashintsha. Yingakho lokhu kuyinketho yelabhu futhi kudingeka ukufunda kuqala.

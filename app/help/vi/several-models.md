@@ -2,7 +2,7 @@
 title: Xem nhiều mô hình IFC cùng nhau
 summary: Thêm các tệp IFC khác vào cảnh, như kiến trúc, kết cấu và hệ thống kỹ thuật, xem chúng trong cùng tọa độ, di chuyển một mô hình, ẩn một mô hình, và chọn mô hình nào bạn chỉnh sửa.
 keywords: liên kết, liên kết mô hình, mô hình liên kết, nhiều mô hình, nhiều tệp, kết hợp, chồng lớp, phối hợp, bộ môn, kết cấu, mep, hệ thống kỹ thuật, khoảng lệch, di chuyển mô hình, mô hình đang hoạt động, thêm mô hình
-from: df0efbbf
+from: 39de34c6
 ---
 
 ## Bạn sẽ làm gì

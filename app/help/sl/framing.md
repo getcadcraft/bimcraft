@@ -2,7 +2,7 @@
 title: Ogrodje sten, tal in streh
 summary: Ustvarite stojke, vence, preklade, lege ali rogove iz modela in jih ohranite z njim; naredijo se znova, ko se zidovi, odprtine, tla ali streha spremenijo, seznam Les pa je rezalni seznam.
 keywords: TJI, I-nosilec, tabela razponov leg, naložite tabelo, ogrodje, okvir, stojka, stojke, venec, zgornji venec, preklada, glavna stojka, pomožna stojka, obrobna lega, kratka stojka, grobi prag, vogal, kalifornijski vogal, T-spoj, lega, obodna lega, obrobna lega, lata, streha, rog, čopni rog, dolinski rog, pomožni rog, slemenska letev, stropna lega, zatezna vez, paličje, les, rezalni seznam, board feet, 2x4, 2x6, razmik, od središča do središča
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## Kaj boste naredili

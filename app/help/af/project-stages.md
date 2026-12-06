@@ -2,7 +2,7 @@
 title: Projekfases, van die opdrag tot werfinstruksies
 summary: Begin met 'n opdrag met teikenoppervlaktes en sien voldoen of kort soos jy teken, vergelyk konseptopsies daarteen, koppel spesifikasies en detail aan tipes, hersien werkstekeninge en teken werfinstruksies teen elemente aan.
 keywords: opdrag, vertrekskedule, teikenoppervlakte, voldoen, kort, vertrekke, konseptopsies, opsies, massa, begroting, spesifikasie, spesifikasie, detail, konstruksiedetail, tipe, werkstekening, hersien, goedkeur, weer indien, werfinstruksie, hersiening, oorsaak, veld, fase
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## Wat jy sal doen

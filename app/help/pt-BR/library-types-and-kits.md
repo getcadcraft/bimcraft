@@ -2,7 +2,7 @@
 title: Símbolos, tipos e ativos, modelos de projeto e Quick Kits
 summary: A Biblioteca tem três tipos de item (Símbolos, Tipos, Ativos). Adicione um Tipo ao seu projeto, comece a partir de um modelo de projeto compartilhado, adicione um Quick Kit e compartilhe os seus pela página de envio da Biblioteca.
 keywords: biblioteca, símbolos, tipos, ativos, tipo, tipo de parede, tipo de piso, tipo de telhado, tipo de forro, modelo de projeto, modelo, quick kit, kit, compartilhar, enviar, versão, histórico de alterações, LOD, classificação, licença, notas da prática
-from: e13b0e67
+from: 52213d1f
 ---
 
 ## O que você vai fazer

@@ -2,7 +2,7 @@
 title: Kontrola potrubí a vzduchovodů vůči konstrukci
 summary: Spusťte připravené sady kolizí potrubí a vzduchovodů vůči stěnám, deskám, trámům a sloupům, najděte trasy blíž ke konstrukci, než je jejich izolace a vůle, a vypište prostupy, které trasy potřebují stěnami a deskami, jako CSV a BCF.
 keywords: mep, kolize, kontrola kolizí, koordinace, konstrukce, stěny, desky, trámy, sloupy, vůle, měkká kolize, izolace, mezera, prostup, prostupy, průchod, chránička, jádro, stavební práce, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Co provedete

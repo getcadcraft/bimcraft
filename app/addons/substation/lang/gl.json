@@ -1,5 +1,7 @@
 {
   "@locale": "gl",
+  "@name": "Galego",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "substation.name": "Raios, posta a terra e barras colectoras",
   "substation.aid": "Unha axuda para o seu propio cálculo, non unha aprobación nin un certificado. Un enxeñeiro debe comprobar cada resultado coa norma e coa obra.",
   "substation.report.title": "Raios, posta a terra e barras colectoras",

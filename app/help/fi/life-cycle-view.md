@@ -2,7 +2,7 @@
 title: Katso, mikä kuluu viidenkymmenen vuoden aikana
 summary: Mallin ikkunat, ovet, pintakäsittelyt ja katto, niiden käyttöiät, vuodet, jolloin kukin uusitaan, sekä kustannus vuosittain ja sen nykyarvo, kun kirjoitat yksikkökohtaisen kustannuksen.
 keywords: elinkaari, elinkaarinäkymä, käyttöikä, uusiminen, kunnossapito, kustannus, nykyarvo, diskonttaus, inflaatio, 50 vuotta, ikkunat, maali, katto, pintakäsittelyt, koko elinkaari
-from: 1b849545
+from: 389136eb
 ---
 
 Vasemman paneelin {{ui:Elinkaarinäkymä}}-osio luettelee mallin kuluvat osat ja ajankohdan, jolloin ne uusitaan tarkasteluajanjakson (aluksi 50 vuotta) aikana. Malliin ei tehdä muutoksia.

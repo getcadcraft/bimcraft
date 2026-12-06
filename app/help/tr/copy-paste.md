@@ -2,7 +2,7 @@
 title: Kütüphane öğelerini kopyalayın, yapıştırın ve çoğaltın
 summary: Yerleştirilmiş bir kütüphane öğesini kopyalayın ve tıkladığınız yere, orijinalin hemen yanına ya da başka bir modele yapıştırın; diğer öğelerin özelliklerini metin olarak kopyalayın; geri alın ve yineleyin.
 keywords: kopyala, yapıştır, çoğalt, pano, olduğu yere yapıştır, kes, sil, tümünü seç, geri al, yinele, düzenle menüsü, daha fazla, kütüphane öğesi, yerleştirme, tekrar, dizi
-from: 6ac15931
+from: ef5f171c
 ---
 
 ## Ne yapacaksınız

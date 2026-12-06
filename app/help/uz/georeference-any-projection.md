@@ -2,7 +2,7 @@
 title: Istalgan proyeksiya bilan georeferensiya
 summary: BimCraft’ga model koordinatalari qaysi xarita tizimida ekanini ayting: toʻliq EPSG roʻyxati, istalgan UTM zonasi yoki oʻzingiz aniqlagan proyeksiyadan tanlang va uni Joylashuv, xarita qatlamlari va nuqta bulutlari uchun ishlating.
 keywords: proyeksiya, koordinatalar tizimi, crs, epsg, utm, utm zonasi, maxsus proyeksiya, proj4, proj satri, prj, wkt, georeferensiya, xaritaga moslash, xarita konvertatsiyasi, IfcProjectedCRS, mening proyeksiyalarim, kenglik, uzunlik, sharqiy, shimoliy, lambert, gauss-kruger, shtat tekisligi, milliy toʻr
-from: 6894c1f2
+from: 4fd6c36f
 ---
 
 Ba’zi rejalar qisqa roʻyxatda boʻlmagan xarita tizimida chizilgan: UTM zonasi, milliy toʻr yoki matn taʼrifi sifatida yozilgan proyeksiya. {{ui:Oʻlchash}} › {{ui:Koordinatalar tizimi…}} sizga model qaysi tizimdan foydalanishini aytish imkonini beradi.

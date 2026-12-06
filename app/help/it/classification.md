@@ -2,7 +2,7 @@
 title: Codici di classificazione (Uniclass, OmniClass, UniFormat)
 summary: Assegnare a ogni elemento e tipo un codice di classificazione, scegliere quali sistemi usa un progetto, cercare nelle tabelle Uniclass fornite con l'app, caricare le tabelle con licenza del proprio studio e mostrare i codici negli abachi. I codici vengono scritti nel file IFC per gli altri software.
 keywords: classificazione, classificare, codice, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, tabella, codice dell'elemento, codice del tipo, codice predefinito, IfcClassification, IfcClassificationReference, cobie, colonna di abaco, csv, licenza
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## Cosa si fa

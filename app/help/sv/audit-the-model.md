@@ -2,7 +2,7 @@
 title: Granska modellen: rum, taggar, LOD, kollisioner och gränssnitt
 summary: Kör färdiga kontroller för namnlösa rum, saknade taggar, element under den utvecklingsnivå (LOD) som projektstadiet kräver, kollisioner mellan discipliner och LOD 350-gränssnitt. Endast råd: inget blockeras.
 keywords: granskning, kontroll, namnlöst rum, saknad tagg, markering, lod, utvecklingsnivå, milstolpe, stadium, kollision, disciplin, samordning, gränssnitt, lod 350, öppning, överliggare, balk, genomföring, hylsa, rör, kanal, problem, kontrollrapport, rådgivande
-from: cc83a14d
+from: 89006c59
 ---
 
 ## Vad du gör

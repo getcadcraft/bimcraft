@@ -49,6 +49,23 @@ Some buildings, such as a concrete shell dome from the Dome generator, are of a 
 
 This is a pointer, not a ruling: your local building department decides what it needs. The same finding is listed in {{ui:Problems}} under Design checks.
 
+## Living: is the furnished home comfortable?
+
+The group {{ui:Living}} reads the furniture you placed and the rooms the walls make, and asks five things. Every figure is **a comfort figure of ours, typed over by you**. None of it is a check against any regulation.
+
+- **Kitchen triangle.** Needs a sink, a hob and a fridge in the room. The legs are straight lines between the middles of the **fronts** of the three pieces, and the sum of the legs. A finding is raised for a leg shorter than 1,200 mm or longer than 2,700 mm, for a sum over 6,600 mm, and when another piece taller than 600 mm stands across a leg (Show selects it). With several of a kind, the nearest three are used, and the finding says so. If a room is a kitchen by name, or has one of the three, and one is missing, you get a {{ui:Look at}} line that names what is missing.
+- **Turning space.** The largest circle that fits in the room, clear of furniture and of the swing of the doors. It is looked for in rooms whose name says kitchen, bathroom, toilet or entrance, and found to 2 mm. The circle wanted is 1,500 mm to start. Show draws the circle found on the plan.
+- **Walking width.** The widest way from each door to the front of each piece that has a role (and to a wardrobe), and from door to door. The width is found on a grid of 10 mm in a bedroom and up to about 25 mm in a large hall, so it is good to one cell. The way wanted is 900 mm to start. Show marks the narrowest place on the plan.
+- **Beds, bathrooms and toilets for the number of people.** Type the number in {{ui:People living here}}. A single bed counts as one place and a bed 1,400 mm wide or more as two. A bathroom is a room with a bath or a shower in it. At 4 people or more to one bathroom, or to one toilet, a finding is raised (the figures can be changed). With 0 people nothing is counted. A home with no furniture says so in one line.
+
+**How a piece is recognized.** First by your mark ({{ui:Mark selected piece as}}), then by its family (sink, bed, toilet, bath, shower, basin), then by a whole word in its name, in English: sink, hob, cooktop, hotplate, stove, cooker, fridge, refrigerator, freezer, bed, bunk, toilet, wc, bath, bathtub, tub, shower, basin, washbasin, lavatory. There are no hob or fridge families, so a cabinet is a hob or a fridge by its name or by your mark.
+
+**Mark as.** Select one or more pieces in the model, then choose Sink, Hob, Fridge or Bed in {{ui:Mark selected piece as}}. {{ui:None (not this)}} says a piece is not any of them, and {{ui:Clear the mark}} lets the name decide again. Marks are kept in this browser, with the limits.
+
+Click {{ui:Show}} on a finding to select its pieces and draw what was measured on the plan (the triangle, the circle or the narrow place); the drawing is not part of the model and goes when the finding goes. The findings are also in {{ui:Problems}}.
+
+**Not built or not tried:** a fix made by itself; reach and counter heights; several homes in one building told apart; rooms joined over a stair; very large models; furniture from another program that has no family of ours (it is found only if it is in the furniture category).
+
 ## The limits are starting figures
 
 Every limit is a starting figure of ours, **not from a standard**. Type your own over it in the units you work in; leave a box empty to go back to the starting figure. They are kept in this browser. This is not a code check, a structural check or an approval. With a building regulations add-on on, its results are in {{ui:Problems}}, and a stair figure it already reports is not listed again here.

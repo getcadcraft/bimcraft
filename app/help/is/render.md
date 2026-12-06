@@ -2,7 +2,7 @@
 title: Mynda mynd af líkaninu
 summary: Gerðu dagsbirtumynd af þrívíðu sýninni: himinn, sólin á breiddargráðu staðarins, mjúkir skuggar, glerglugga; með WebGPU, geislarakning á skjákortinu með himnum, myndavél, ljósblöndun, litgreiningu, þoku og myndgerðarröð.
 keywords: myndgerð, forstilling, forstillingar, senuforstilling, innandyra, utandyra, sniðsýn, nótt, einn smellur, myndgerð, geislarakning, heildarlýsing, speglun, ljósbrot, hágæði, ljósmynd, ljósmyndaraunsæi, raunsætt, mynd, myndskrá, png, kyrrmynd, himinn, sól, dagsbirta, skuggar, mjúkir skuggar, umhverfisskuggun, gler, gluggar, málmur, efni, útsetning, birta, skýjað, rökkur, stúdíó, kynning, sjónmyndun, webgpu, hreinsun, eðlisfræðilegur himinn, hdri, ies, dýptarskerpa, víðmynd, hvítjöfnun, ljósblöndun, myndgerðarþættir, exr, 16 bita png, þoka, birtuhrif, myndgerðarröð
-from: beb74cc7
+from: fe98df4c
 ---
 
 {{ui:Render}} á tækjastikunni býr til mynd af 3D-sýninni sem lítur út eins og dagsbirta: himinn, sólin þar sem breiddargráða staðarins setur hana, mjúkir skuggar, ljós frá öllum himninum sem dökkvar horn, og litir sem geta litið út eins og gler eða málmur. Líkanið og skráin eru ekki breytt.

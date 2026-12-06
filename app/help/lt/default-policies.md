@@ -2,7 +2,7 @@
 title: "Numatytosios nuostatos: nustatykite, nuo ko prasideda naujas pastatas"
 summary: Vieną kartą nurodykite, nuo kokio sienos tipo, lygių, pirmojo lapo, LOD žymų, vienetų ir įrankio prasideda naujas pastatas, metriniams ir coliniams projektams, ir bendrinkite nuostatas biure kaip mažą failą.
 keywords: numatytieji, numatytosios nuostatos, nuostata, biuro standartas, biuro numatytieji, šablonas, naujas pastatas, pirmasis sienos tipas, metrinė siena, mūras, LOD, plėtros lygis, pirmasis lapas, popierius, mastelis, lygiai, aukšto aukštis, lygių pavadinimai, sienos įrankis, vienetai, bendrinimas, eksportas, importas, json
-from: 42379aa5
+from: eeeb6b51
 ---
 
 ## Ką darysite

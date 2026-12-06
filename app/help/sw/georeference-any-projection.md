@@ -2,7 +2,7 @@
 title: Georeferensi kwa makadirio yoyote
 summary: Mwambie BimCraft ni mfumo gani wa ramani unaotumika kwa kuratibu za modeli, kutoka orodha nzima ya EPSG, eneo lolote la UTM, au makadirio unayoyafafanua mwenyewe, kisha uutumie kwa Mahali, tabaka za ramani na wingu la nukta.
 keywords: makadirio, mfumo wa kuratibu, crs, epsg, utm, eneo la utm, makadirio maalum, proj4, kamba ya proj, prj, wkt, georeferensi, ramani, ifcprojectedcrs, makadirio yangu, latitudo, longitudo, easting, northing, lambert, gauss-kruger, state plane, gridi ya taifa
-from: 6894c1f2
+from: 4fd6c36f
 ---
 
 Baadhi ya mipango imechorwa kwenye mfumo wa ramani usio kwenye orodha fupi: eneo la UTM, gridi ya taifa, au makadirio ambayo mtu aliyaandika kama ufafanuzi wa maandishi. {{ui:Measure}} › {{ui:Coordinate system…}} inakuwezesha kusema modeli inatumia lipi.

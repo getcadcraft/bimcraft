@@ -2,7 +2,7 @@
 title: Modeli müştərinin IDS-inə görə yoxlayın
 summary: Sizə verilmiş .ids faylını yükləyin və IFC-ni təhvil verməzdən əvvəl ona cavab verməyən hər elementi Xəbərdarlıqlarda görün.
 keywords: ids, information delivery specification, buildingsmart, tələblər, təhvil, yoxlama, validasiya, keyfiyyət nəzarəti, eir, bep, xassə, təsnifat, material, satınalma
-from: 7b960222
+from: bfb7e801
 ---
 
 ## Nə edəcəksiniz

@@ -2,7 +2,7 @@
 title: Analitza l'entramat estructural
 summary: Esforços, reaccions i deformacions de les bigues, pilars i riostres del model sota les hipòtesis de càrrega i les combinacions que definiu, desats a l'IFC. Una eina d'anàlisi, no una comprovació normativa.
 keywords: anàlisi, unitats, peus i polzades, unitat de visualització, anàlisi estructural, comprovacions de disseny, utilització, laminat, soldat, AISC 360, EN 1993-1-1, anàlisi d'entramat, model analític, mètode de rigidesa, càrregues, hipòtesi de càrrega, combinació, càrrega permanent, sobrecàrrega, pes propi, reaccions, moment flector, tallant, esforç axial, deformació, forma deformada, suports, articulat, encastat, alliberament, informe, pdf, csv, craftscript, frame3d, bigues, pilars, barres
-from: b93b58c4
+from: 65507b1b
 ---
 
 La pestanya {{ui:Anàlisi}} de la dreta troba els esforços de les bigues, pilars i riostres del model obert, les reaccions als peus dels pilars i com es deformen les barres, per a les càrregues que hi doneu.

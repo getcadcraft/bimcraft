@@ -2,7 +2,7 @@
 title: Ontleed die strukturele raamwerk
 summary: Kragte, reaksies en defleksies van die model se balke, kolomme en bande onder lasgevalle en kombinasies wat jy stel, en dit word in die IFC gehou. 'n Ontledingshulpmiddel, nie 'n kodetoets nie.
 keywords: ontleding, eenhede, voete en duim, vertooneenheid, strukturele ontleding, ontwerpkontroles, benutting, gewalste, gelaste, AISC 360, EN 1993-1-1, raamwerkontleding, analitiese model, styfheidsmetode, laste, lasgeval, kombinasie, doodlas, lewendelas, eie gewig, reaksies, buigmoment, skuifkrag, normaalkrag, defleksie, vervormde vorm, steunpunte, skarnier, vrystelling, verslag, pdf, csv, craftscript, frame3d, balke, kolomme, lede
-from: b93b58c4
+from: 65507b1b
 ---
 
 Die {{ui:Ontleding}}-oortjie aan die regterkant vind die kragte in die oop model se balke, kolomme en bande, die reaksies by die kolomvoete, en hoe ver die lede buig, vir die laste wat jy gee.

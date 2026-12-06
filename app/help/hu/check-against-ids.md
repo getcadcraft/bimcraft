@@ -2,7 +2,7 @@
 title: Modell ellenőrzése az ügyfél IDS-e ellen
 summary: Töltse be a kapott .ids fájlt, és a Problémák listájában nézze meg az összes olyan elemet, amely nem felel meg neki, mielőtt átadja az IFC-t.
 keywords: ids, information delivery specification, buildingsmart, követelmények, átadás, ellenőrzés, validálás, minőség-ellenőrzés, eir, bep, tulajdonság, osztályozás, anyag, közbeszerzés
-from: 7b960222
+from: bfb7e801
 ---
 
 ## Mit fog csinálni

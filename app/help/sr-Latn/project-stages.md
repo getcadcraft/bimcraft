@@ -2,7 +2,7 @@
 title: Faze projekta, od zadatka do uputstava za gradilište
 summary: Počnite od zadatka sa ciljnim površinama i pratite da li su ispunjene ili manjkaju dok crtate, uporedite varijante koncepta sa njima, povežite specifikacije i detalje s tipovima, pregledajte radioničke crteže i beležite uputstva za gradilište uz elemente.
 keywords: zadatak, raspored smeštaja, ciljna površina, ispunjeno, manjak, prostorije, varijante koncepta, varijante, masa, budžet, specifikacija, spec, detalj, građevinski detalj, tip, radionički crtež, pregled, odobri, ponovo podnesi, uputstvo za gradilište, revizija, uzrok, teren, faza
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## Šta ćete uraditi

@@ -2,7 +2,7 @@
 title: Boru və kanalları konstruksiya ilə yoxlayın
 summary: Boru və kanalların hazır toqquşma dəstlərini divarlar, plitələr, tirlər və sütunlarla işə salın, izolyasiya və boşluqdan daha yaxın keçən boru və kanal xətlərini tapın və xətlərin divar və plitələrdə tələb etdiyi deşikləri CSV və BCF kimi siyahıya salın.
 keywords: mep, toqquşma, toqquşma yoxlaması, koordinasiya, konstruksiya, divarlar, plitələr, tirlər, sütunlar, təmizlik, yumşaq toqquşma, izolyasiya, boşluq, deşik, deşiklər, keçid, qoruyucu manşon, nüvə, tikinti işləri, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Nə edəcəksiniz

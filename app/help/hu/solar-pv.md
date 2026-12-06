@@ -2,7 +2,7 @@
 title: Napelemtáblák, árnyékolás és energiahozam
 summary: Napelemtáblák elhelyezése tetőkön vagy a talajon, árnyékolás a modellből, éves energiatermelés becslése, stringek méretezése és az egyvonalas rajz adatainak elkészítése. Minden bemenet látható, a kezdeti modul és a veszteségek általános értékek.
 keywords: napelem, pv, fotovoltaikus, tábla, modul, tető, árnyékolás, hozam, kwh, kwp, string-méretezés, inverter, egyvonalas, dőlésszög, azimut, sortávolság
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## Mit fog csinálni

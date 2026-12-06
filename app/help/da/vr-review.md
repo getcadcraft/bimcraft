@@ -2,7 +2,7 @@
 title: Gennemgå modellen i et VR-headset
 summary: Gå rundt i IFC-modellen i fuld størrelse i et VR-headset: hop rundt, drej, mål, skær den op, placér BCF-emner med et billede, se den som en bordmodel og mød de andre i en live-session.
 keywords: vr, virtual reality, headset, webxr, xr, immersiv, quest, oculus, vive, index, pico, gå igennem, rundtur, teleportér, designgennemgang, koordinering, gennemgang, mål, snit, udsnit, emne, emner, bcf, bordmodel, skalamodel, tilstedeværelse, avatarer, live, sammen
-from: 8994b36d
+from: 0c614a89
 ---
 
 {{ui:VR}} på værktøjslinjen sætter dig inde i modellen med et VR-headset, i fuld størrelse. Du står, hvor 3D-visningens kamera er, på gulvet under det, og vender samme vej. Headsettet viser det, 3D-visningen viser: skjulte etager, elementer og modeller forbliver skjult, og malede materialer følger med. Intet uploades: browseren tegner det på denne computer (eller i headsettets egen browser).

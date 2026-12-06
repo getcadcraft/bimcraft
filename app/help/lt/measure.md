@@ -2,7 +2,7 @@
 title: Atstumų, paviršių plotų ir vietų matavimas 3D
 summary: Matuokite tarp dviejų IFC modelio taškų su prisikabinimu prie kampų ir kraštų, skaitykite skirtumą pagal X, Y ir Z bei matuokite plokščio paviršiaus plotą.
 keywords: matuoti, matavimas, atstumas, ilgis, matmuo, plotas, paviršiaus plotas, prisikabinimas, kampas, kraštas, matuoklis, liniuotė, laisvas tarpas, vieta, platuma, ilguma, platuma ilguma, koordinatės, georeferencija, žemėlapio konvertavimas, EPSG, matavimas, rytinės koordinatės, šiaurinės koordinatės, WGS 84, datumas
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## Ką darysite

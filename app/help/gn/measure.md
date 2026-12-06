@@ -2,7 +2,7 @@
 title: Medir distancias, áreas de cara y ubicaciones 3D-pe
 summary: IFC modelo mokõi punto mbytépe medí, esquina ha borde ojeñemoĩ, X, Y ha Z diferencia ohechauka, ha plano cara área medí.
 keywords: medir, medición, distancia, largo, cota, área, área de cara, ajuste, esquina, borde, cinta, regla, holgura, ubicación, latitud, longitud, lat long, coordenadas, georreferencia, conversión de mapa, EPSG, relevamiento, este, norte, WGS 84, datum
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## Mba'e rejapóta

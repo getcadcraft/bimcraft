@@ -2,7 +2,7 @@
 title: Kopiranje, prilepljanje in podvajanje elementov knjižnice
 summary: Kopirajte postavljen element knjižnice in ga prilepite tja, kamor kliknete, na isto mesto ob izvirniku ali v drug model; kopirajte lastnosti katerega koli drugega elementa kot besedilo; razveljavite in uveljavite.
 keywords: kopiraj, prilepi, podvoji, odložišče, prilepi na isto mesto, izreži, izbriši, izberi vse, razveljavi, uveljavi, meni Uredi, več, element knjižnice, postavitev, ponovi, matrika
-from: 6ac15931
+from: ef5f171c
 ---
 
 ## Kaj boste naredili

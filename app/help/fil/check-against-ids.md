@@ -2,7 +2,7 @@
 title: "Suriin ang model laban sa IDS ng kliyente"
 summary: "I-load ang .ids file na ibinigay sa iyo at tingnan sa Problema ang bawat element na hindi tumutugon dito, bago mo ihatid ang IFC."
 keywords: "ids, information delivery specification, buildingsmart, kinakailangan, paghahatid, suriin, validation, qa, eir, bep, property, klasipikasyon, materyal, procurement"
-from: 7b960222
+from: bfb7e801
 ---
 
 ## Ano ang gagawin mo

@@ -2,7 +2,7 @@
 title: Masa opciones iñambuéva modelo-pe
 summary: Oñemoĩ hetave masa opción modelo mismo-pe, peteĩ oiko actual, lugar línea edificación ha servidumbre rehe ojechequea, ModelCraft-gui masa ojeikoha ha opción elegida pared ha piso-pe ojapo.
 keywords: masa, opción, opciones, conjunto de opciones, esquema, concepto, diseño conceptual, etapa 2, alternativas, comparar opciones, opción actual, masa de edificio, empujar tirar, modelcraft, civilcraft, área bruta de piso, huella, volumen, desarrollar masa, servidumbre, línea de edificación, retroceso
-from: 69a01459
+from: 5cf06f59
 ---
 
 ## Mba'e rejapóta

@@ -2,7 +2,7 @@
 title: Symboly, typy a assety, šablony projektů a rychlé sady
 summary: Knihovna má tři druhy položek (symboly, typy, assety). Přidejte typ do projektu, začněte od sdílené šablony projektu, přidejte rychlou sadu a sdílejte vlastní přes stránku pro nahrávání v knihovně.
 keywords: knihovna, symboly, typy, assety, typ, typ stěny, typ podlahy, typ střechy, typ stropu, šablona projektu, šablona, rychlá sada, sada, sdílet, nahrát, verze, changelog, LOD, klasifikace, licence, poznámky z praxe
-from: e13b0e67
+from: 52213d1f
 ---
 
 ## Co budete dělat

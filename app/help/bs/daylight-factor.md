@@ -2,7 +2,7 @@
 title: Procijeni dnevnu svjetlost u svakoj prostoriji
 summary: Prosječni faktor dnevne svjetlosti svake prostorije iz njenih prozora, unutrašnjih površina i neba koje svaki prozor vidi, s uglom neba izmjerenim u modelu. Procjena za rano projektovanje, a ne simulacija niti provjera propisa.
 keywords: dnevna svjetlost, faktor dnevne svjetlosti, prosječni faktor dnevne svjetlosti, adf, vertikalna komponenta neba, vsc, solarni dobitak, sunce, g-vrijednost, mreža, podijeljeni fluks, komponenta neba, unutrašnje reflektovana komponenta, prirodno svjetlo, prozor, zastakljenje, ugao neba, zaklanjanje, nadstrešnica, balkon, prepust, refleksija, transmitancija, rano projektovanje, analiza, prostorije, prostori
-from: 5f300a78
+from: e38556ad
 ---
 
 Kartica {{ui:Dnevna svjetlost}} u desnom panelu računa **prosječni faktor dnevne svjetlosti** svake prostorije: koliki dio svjetlosti oblačnog neba spolja prosječno dopire u prostoriju, u procentima. Čita prostorije (prostore) i prozore otvorenog IFC modela. Ništa se ne mijenja u modelu i ništa se ne šalje.

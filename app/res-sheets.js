@@ -5,6 +5,7 @@ import { documentItems } from './assembly-schedule-layout.js';
 import { layerPrimitives, colorRgb } from './wall-plan-graphics.js';
 import { cutFaceItems } from './wall-section-graphics.js';
 import { dimensionFootprint } from './dimension-geometry.js';
+import { annoItems } from './plan-annos-items.js';   // 0.12.2 FX.717
 import { penHex, penMm, penDash } from './pen-colors.js';
 import { parseTitleSvg, svgTitleItems } from './title-svg.js';   // 0.9 D8.17: a design of the person's own
 import { titleBlockItems } from './title-block.js';   // 0.9 SU.1123: title blocks from the library   // 0.9 D8.12-B: sheets print the view pens as shown
@@ -137,6 +138,7 @@ function planItems(scene, P, k) {
     const dg = 0.8 * annoK('dimension');   // 0.10 BK.10: the text's gap above the line grows with its paper height
     out.push({ t: 'text', s: d.text, x: mid[0] - Math.sin(rot) * dg, y: mid[1] + Math.cos(rot) * dg, size: annoPt('dimension'), rot });
   }
+  for (const a of scene.annos || []) out.push(...annoItems(a.prims, P, k));   // 0.12.2 FX.717: angular dimensions, spot levels, text and leaders
   for (const r of scene.rooms || []) {
     if (!r.at || !r.label) continue;
     const q = P(r.at);
@@ -232,18 +234,19 @@ function boundsOfScene(scene) {
   for (const x of scene.grids || []) { g(x.a[0], x.a[1]); g(x.b[0], x.b[1]); }   // 0.6 DF.16
   for (const d of scene.drafting || []) for (const l of d.lines || []) for (const q of l) g(q[0], q[1]);   // 0.6 DC.117 (d)
   for (const d of scene.dims || []) if (d.key) for (const q of dimensionFootprint(d)) g(q[0], q[1]);
+  for (const a of scene.annos || []) for (const sg of a.pick || []) { g(sg[0], sg[1]); g(sg[2], sg[3]); }   // FX.717
   if (!Number.isFinite(b.x0)) return null;
   const pad = Math.max(b.x1 - b.x0, b.y1 - b.y0) * 0.03 + 300;
   return { x0: b.x0 - pad, y0: b.y0 - pad, x1: b.x1 + pad, y1: b.y1 + pad };
 }
 /** A sheet: its frame, the title block along the bottom, its cells laid out left to right. */
-function sheet(number, title, cells, { paper, project, date, titleBlock = null, fields = {}, margin = null, strip: more = [] }) {   // strip: more texts for the built-in strip (client, drawn by, revision: SC.7)
+function sheet(number, title, cells, { paper, project, date, titleBlock = null, fields = {}, margin = null, strip: more = [], info = {} }) {   // strip: more texts for the built-in strip (client, drawn by, revision: SC.7)
   const [PW, PH] = PAPERS[paper] || PAPERS.tabloid;
   const m = margin ?? 10, strip = 18;
   let items = [];
   if (titleBlock) {   // 0.9 SU.1123: a title block from the library (sheet-formats.js); the strip below is the built-in 'strip'
     const labels = Object.fromEntries(['project', 'client', 'drawn', 'checked', 'scale', 'date', 'revision'].map((k) => [k, tr('sf.field.' + k)]));
-    items = titleBlockItems(titleBlock, { PW, PH, margin: m, number, title, project, date, fields, labels, madeWith: tr('res.sh.madewith') }).items;
+    items = titleBlockItems(titleBlock, { PW, PH, margin: m, number, title, project, date, fields, labels, madeWith: tr('res.sh.madewith'), info }).items;
   } else {
   items.push({ t: 'line', pts: [[m, m], [PW - m, m], [PW - m, PH - m], [m, PH - m], [m, m]], w: 0.5, g: 0 });
   items.push({ t: 'line', pts: [[m, m + strip], [PW - m, m + strip]], w: 0.35, g: 0 });
@@ -357,9 +360,9 @@ const pad = (b, p) => ({ x0: b.x0 - p, y0: b.y0 - p, x1: b.x1 + p, y1: b.y1 + p 
 /** 0.8 EG.56: where the keynote legend sits on a sheet: a column down the right margin, 66 mm wide (arrangeSheet keeps the views out of it). */
 export const LEGEND_W = 70;
 export const legendBlock = (paper) => { const [PW, PH] = PAPERS[paper] || PAPERS.tabloid; return { x: PW - 16 - LEGEND_W + 4, y: PH - 22 }; };
-export function composeSheet(spec, input, { paper = 'tabloid', units = 'ftin', project = '', date = '' } = {}) {
+export function composeSheet(spec, input, { paper = 'tabloid', units = 'ftin', project = '', date = '', info = {} } = {}) {
   const [PW, PH] = PAPERS[paper] || PAPERS.tabloid;
-  const s = sheet(spec.number || '', spec.title || '', [], { paper, project, date, titleBlock: spec.titleBlockSpec || null, fields: spec.fields || {}, margin: spec.margin ?? null });   // 0.9 SU.1123
+  const s = sheet(spec.number || '', spec.title || '', [], { paper, project, date, titleBlock: spec.titleBlockSpec || null, fields: spec.fields || {}, margin: spec.margin ?? null, info });   // 0.9 SU.1123   // 0.13 MW.83: info = the project's information words
   s.views = []; s.missing = [];
   const label = (r) => SCALES[isMetric(units) ? 'mm' : 'ftin'].find((x) => x[0] === r)?.[1] || '1:' + r;   // i18n-ignore: a scale ratio
   const find = (kind, ref) => ((kind === 'plan' ? input.plans : kind === 'rcp' ? input.rcps : kind === 'callout' ? input.callouts : kind === 'elevation' ? input.elevations : kind === 'interior' ? input.interiors : kind === 'section' ? input.sections : input.schedules) || []).find((x) => x.ref === ref);

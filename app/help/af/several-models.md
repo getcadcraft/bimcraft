@@ -2,7 +2,7 @@
 title: Sien verskeie IFC-modelle saam
 summary: Voeg meer IFC-lêers by die toneel, soos argitektuur, struktuur en dienste, sien hulle in dieselfde koördinate, skuif een, verberg een, en kies watter een jy wysig.
 keywords: federeer, federasie, gefedereerde model, verskeie modelle, meervoudige lêers, kombineer, oorlê, koördinasie, dissipline, struktuur, mep, dienste, verskuiwing, skuif model, aktiewe model, voeg 'n model by
-from: df0efbbf
+from: 39de34c6
 ---
 
 ## Wat jy gaan doen

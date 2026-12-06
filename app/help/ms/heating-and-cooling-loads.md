@@ -2,7 +2,7 @@
 title: Anggarkan beban pemanasan dan penyejukan
 summary: Kehilangan haba setiap bilik, pemanasannya sepanjang tahun mengikut hari-darjah dan puncak penyejukannya, daripada apa yang membataskannya dalam model dan nilai U setiap elemen, dengan setiap input ditunjukkan. Alat bantu reka bentuk, bukan pengiraan pematuhan.
 keywords: tenaga, pemanasan, penyejukan, kehilangan haba, beban haba, beban penyejukan, nilai-u, transmitan terma, hari-darjah, hdd, pengudaraan, pertukaran udara, gandaan dalaman, gandaan solar, lambda, kekonduksian, penebat, reka bentuk awal, analisis, bilik, ruang
-from: ec312d20
+from: 28bcb3f6
 ---
 
 Dalam tab {{ui:Cahaya siang}}, selepas {{ui:Kira}}, buka {{ui:Beban pemanasan dan penyejukan}} dan klik {{ui:Kira beban}}. Setiap bilik mendapat **kehilangan haba** pada hari reka bentuk sejuk, **pemanasan sepanjang tahun** dan **puncak penyejukan** pada hari panas. Tiada apa yang dimuat naik; tiada apa yang berubah dalam model melainkan anda menaip nilai-U.

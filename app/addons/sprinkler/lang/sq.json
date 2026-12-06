@@ -35,5 +35,6 @@
   "room.model": "Dhomë nga modeli",
   "room.pick": "Zgjidh një dhomë…",
   "room.none": "Ende nuk ka dhomë në model",
-  "err.noroom": "Kjo dhomë nuk është më në model."
+  "err.noroom": "Kjo dhomë nuk është më në model.",
+  "hazard.option": "{label} — {density} mm/min mbi {area} m²"
 }

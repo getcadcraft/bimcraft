@@ -28,6 +28,10 @@ Pick **Bars** under **Reinforcement** for a bar layout and a bar schedule: one l
 
 The pipes in the IFC file are one connected network: straight lengths, bends and junctions, with ports on every pipe, fitting, skimmer, inlet, drain, pump and filter, and each pair that meets connected. **Calculation page (.md)** saves the pool as one page; in SuperCad Studio the same page goes into the project's report binder under Calculations while the Pool generator tab is open.
 
+## The drawing sheet
+
+{{ui:Draw plan and section}} puts the plan, the long section under it and two tables to the right of the plan into the drawing. The **Pipes** table lists each line (skimmer suction, drain suction, return, jet supply, overflow) with its size (DN), flow in m3/h and speed in m/s. The **Equipment** table lists the filter (number and diameter), the pump (number, flow each and motor kW), and how many skimmers, inlets, main drains and jets there are. They carry the same figures as the Result and the CSV. Pipes longer than 600 mm on the plan also carry a DN label. The table lines are on the layer `POOL-TABLE` and the text on `POOL-TEXT`. When the sheet is drawn, the view zooms to the whole of it, tables included, so none of it is off screen.
+
 ## Where the figures come from
 
 Thicknesses, cover, steel, turnover time, filter rate, pipe velocities and skimmer spacing are set by norms. The generator holds **no norm values**. Leave those boxes empty and each one is filled:
@@ -43,4 +47,14 @@ Add **Pool spec: Europe** or **Pool spec: United States** in {{ui:Settings}} ›
 
 ## What it does not do
 
-It does not design the pool. Nothing is checked for strength, ground water, uplift, cracking, entrapment or electrical safety. The steel is an estimate from a ratio, or a simple bar schedule if you ask for bars, never a reinforcement design. The machine room pipes are laid out square by fixed offsets and not checked for clashes, and valves are not drawn. The pump head is your own figure unless you choose "Calculated from the routed pipes": then it is the friction in the routed pipes (Hazen-Williams), the bends and your filter-and-valves figure. The roughness, bend factor and equipment loss are starting figures, not from a standard, and the height of the pump above the water, a dirty filter and valve throttling are not counted. Filter, motor and pipe sizes are generic size steps, not a maker's catalogue. A licensed engineer must design and check the pool.
+It does not design the pool. Nothing is checked for strength, ground water, uplift, cracking, entrapment or electrical safety. The steel is an estimate from a ratio, or a simple bar schedule if you ask for bars, never a reinforcement design. The machine room pipes are laid out square by fixed offsets and not checked for clashes, and valves are not drawn. The pump head is your own figure unless you choose "Calculated from the routed pipes": then it is the friction in the routed pipes (Hazen-Williams), the bends and your filter-and-valves figure. The roughness, bend factor and equipment loss are starting figures, not from a standard, and the height of the pump above the water, a dirty filter and valve throttling are not counted. Filter, motor and pipe sizes are generic size steps, not a maker's catalog. A licensed engineer must design and check the pool.
+
+The CSV, the calculation page and the IFC file each say when they were made (date and time in UTC), which spec was in force, and the **figure set**: the key inputs in words and a short code that changes whenever any figure or the spec changes. Two files with the same code hold the same figures, so you can tell an older file from a newer one.
+
+## Start step by step, and when the drawing is out of date
+
+In the lab builds a short **Start step by step** form sits above the sections: size, shape and steps, circulation equipment, review. Each step has only its own boxes, a unit and an example on each, and a check under the box. {{ui:Back}} keeps what you typed, the less common boxes are under **Advanced settings**, and {{ui:Finish}} fills the same boxes in the sections below, which are the direct tool.
+
+After you draw the pool or place it in the model, changing any figure marks it **Out of date: the pool changed after this drawing was made.** The button on the notice makes it again from the current figures. Changing a figure and changing it back clears the notice.
+
+The round **What can I do here?** button lists these tools too: set up the pool, start step by step, pump head and pipe velocities, the equipment list, the report, the drawing.

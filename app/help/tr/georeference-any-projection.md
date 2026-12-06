@@ -2,7 +2,7 @@
 title: Herhangi bir projeksiyonla coğrafi referanslama
 summary: BimCraft'a bir modelin koordinatlarının hangi harita sisteminde olduğunu söyleyin: tüm EPSG listesinden, herhangi bir UTM dilimi ya da kendi tanımladığınız bir projeksiyondan; bunu Konum, harita katmanları ve nokta bulutları için kullanın.
 keywords: projeksiyon, koordinat sistemi, crs, epsg, utm, utm dilimi, özel projeksiyon, proj4, proj dizgisi, prj, wkt, coğrafi referanslama, harita dönüşümü, ifcprojectedcrs, projelerim, enlem, boylam, doğu, kuzey, lambert, gauss-kruger, state plane, ulusal ızgara
-from: 6894c1f2
+from: 4fd6c36f
 ---
 
 Bazı planlar kısa bir listede bulunmayan bir harita sisteminde çizilmiştir: bir UTM dilimi, ulusal bir ızgara ya da birinin metin tanımı olarak yazdığı bir projeksiyon. {{ui:Ölçüm}} › {{ui:Koordinat sistemi…}} modelin hangisini kullandığını söylemenize izin verir.

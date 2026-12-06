@@ -2,7 +2,7 @@
 title: IFC-mudeli lõikamine lõiketasandiga
 summary: Lõika 3D-mudelit ülevalt, eest või küljelt või säilita ainult lõikekasti või mitme kaldtahuga kasti sees olev osa, et näha sisse; liiguta lõiget lohistades või sisestades, pööra seda ja vali, mida lõige näitab.
 keywords: lõige, lõiketasand, lõikekast, käepidemed, lohista, varu, valikukast, lõikamine, lõikekast, viil, plaanilõige, põrandaplaan, vaade, sisemus, interjöör, pööra, nihe, lõikemaht, astmeline lõige, L-kujuline, kallutus, kaldlõige, kaldtasand, lisatasand
-from: 6315e71a
+from: 404982de
 ---
 
 ## Mida sa teed

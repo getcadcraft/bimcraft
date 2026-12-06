@@ -2,7 +2,7 @@
 title: Acota una graella
 summary: Mostra l'espaiat entre les línies veïnes de la graella i la mida total de la graella a la planta de cada nivell, desada a l'IFC i que segueix la graella quan les línies canvien.
 keywords: graella, cotes de graella, cota, espaiat, trams, mida total, cercles, graella de pilars, planta, full
-from: aaea5d08
+from: 731c6299
 ---
 
 ## Què cal fer

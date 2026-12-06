@@ -2,7 +2,7 @@
 title: Sumar cantidades, listar elementos e programar espazos
 summary: Conte elementos e sume as súas lonxitudes, superficies, volumes ou calquera propiedade numérica, agrupados por calquera propiedade; liste unha fila por elemento; ou faga un cadro dos espazos cos seus áreas e volumes. Cada un descárgase como CSV.
 keywords: cantidade, cantidades, medición, totais, suma, cadro, orzamento, lista de cantidades, boq, qto, csv, agrupar por, contar, lonxitude, superficie, volume, espazos, salas, cadro de salas, cadro de superficies, lista de elementos
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## Que farás

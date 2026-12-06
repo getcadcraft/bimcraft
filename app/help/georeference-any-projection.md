@@ -21,7 +21,7 @@ Some plans are drawn on a map system that is not in a short list: a UTM zone, a 
 
 The choice is saved in the model (a property set named `CadCraft_CRS` on the project), so it reopens with the model. Save the model to keep it. {{ui:Take it off the model}} goes back to what the file says.
 
-If your definition gives the same coordinates as a listed EPSG system, BimCraft says so and uses that code; when several listed systems share the same maths it names the others too.
+If your definition gives the same coordinates as a listed EPSG system, BimCraft says so and uses that code; when several listed systems share the same math it names the others too.
 
 ## My projections
 
@@ -39,7 +39,7 @@ If the file has no map conversion, picking a system opens {{ui:Place this model 
 
 1. Give the model's origin as eastings and northings in the system, or type a latitude and longitude and choose {{ui:Convert to eastings and northings}}.
 2. Give the rotation to grid north (degrees, counter-clockwise; 0 means the model's Y axis points to grid north) and the height of the origin.
-3. The scale starts at the unit difference between the model and the map (0.001 for a millimetre model on a metre grid). Change it only for a combined ground-to-grid factor.
+3. The scale starts at the unit difference between the model and the map (0.001 for a millimeter model on a meter grid). Change it only for a combined ground-to-grid factor.
 4. Choose {{ui:Place on the map}}. One undo step writes an IfcProjectedCRS and an IfcMapConversion (IFC4). The model itself does not move.
 
 An IFC2X3 file has neither entity. BimCraft writes the same numbers the way that standard allows: the buildingSMART property sets `ePSet_MapConversion` and `ePSet_ProjectedCRS` on the project, the site's latitude and longitude, and true north. The dialog says so. Save the model to keep it.
@@ -51,7 +51,7 @@ When the file already places itself on the map and you pick another system, BimC
 - {{ui:Only change what Location reports}} keeps the file's own georeference and uses your choice for {{ui:Location}}, the map layers and point clouds (the model's numbers are then read as being in the new system).
 - {{ui:Move the model to this system}} rewrites the georeference: the origin goes through the projection (eastings, northings, height, rotation and scale) and the IfcProjectedCRS (name, datum, projection, zone, unit) is rewritten, so the saved IFC says the new system. The place on the earth stays the same: the origin keeps its latitude and longitude. Elements inside the model never change; only the georeference does.
 
-The dialog shows the old and new origin before you choose. Moving there and back returns the origin to within a millimetre.
+The dialog shows the old and new origin before you choose. Moving there and back returns the origin to within a millimeter.
 
 ## Point clouds and terrain in another system
 
@@ -64,7 +64,7 @@ If the file names no system, BimCraft asks {{ui:Which system is this file in?}}:
 Problems are listed in the dialog and in the Problems panel, never silently:
 
 - A place outside the area the system is made for: the numbers work, but distortion grows.
-- Datum shifts that need a grid file (NADCON, NTv2 and the like) are not available. Systems on a different datum are moved with the grid-free shift the EPSG registry lists, and the result is approximate to the stated accuracy, which the message gives in metres.
+- Datum shifts that need a grid file (NADCON, NTv2 and the like) are not available. Systems on a different datum are moved with the grid-free shift the EPSG registry lists, and the result is approximate to the stated accuracy, which the message gives in meters.
 - A point that cannot be projected is left out and counted; a file over the size limit is refused with the limit stated.
 
 :::tip
@@ -72,5 +72,5 @@ Map coordinates need a map conversion. A file without one is placed on the map w
 :::
 
 :::note
-Moving between datums without a grid file is good to a few metres; the Location result says how far when the catalog knows.
+Moving between datums without a grid file is good to a few meters; the Location result says how far when the catalog knows.
 :::

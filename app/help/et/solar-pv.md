@@ -2,7 +2,7 @@
 title: Päikesepaneelide massiivid, varjutus ja toodang
 summary: Paiguta päikesepaneelide massiivid katustele või maapinnale, varjuta need mudelist, hinda aastast energiat, mõõda stringe ja tee ühejoonelise skeemi andmed. Kõik sisendid on näha ning algmoodul ja kaod on üldised.
 keywords: päike, pv, fotoelektriline, massiiv, moodul, katus, varjutus, toodang, kwh, kwp, stringide mõõtmine, inverter, ühejooneline, üks joon, kalle, asimuut, rea vahe
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## Mida sa teed

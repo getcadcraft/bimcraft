@@ -2,7 +2,7 @@
 title: Maak 'n projekbundel oop
 summary: 'n Projekbundel is een zip met 'n model, sy aansigte, sy uitlegte en sy eienskapgroepe. Maak dit oop, wys 'n aansig met sy verdieping en lae, maak 'n uitleg oop, en sien eienskappe in die projek se eie groepe.
 keywords: bundel, projekbundel, ccbundle, zip, aansigte, aansigkaart, uitlegte, uitlegboek, laagkombinasie, eienskapgroepe, standaarde, pln, sjabloon
-from: b5b86e8f
+from: f027c25d
 ---
 
 ## Wat jy gaan doen

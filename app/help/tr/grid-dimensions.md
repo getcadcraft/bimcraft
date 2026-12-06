@@ -2,7 +2,7 @@
 title: Aksı ölçülendirin
 summary: Her katın planında komşu aks çizgileri arasındaki aralığı ve aksın genel boyutunu gösterin; bunlar IFC'ye kaydedilir ve çizgiler değiştiğinde aksı izler.
 keywords: aks, aks ölçüleri, ölçü, aralık, açıklık, genel boyut, balonlar, kolon aksı, plan, sayfa
-from: aaea5d08
+from: 731c6299
 ---
 
 ## Ne yapacaksınız

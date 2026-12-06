@@ -23,6 +23,7 @@
  *   Errors: model.err.ramp.rise (no rise: no level above and none typed), model.err.ramp.width, model.err.ramp.short.
  */
 import { op } from './model-ops.js';
+import { pinGuardGuid } from './pin-core.js';
 import { readLevels } from './model-levels.js';
 import { ids, val } from './ifc-util.js';
 import { round } from './model-write.js';
@@ -188,6 +189,7 @@ export function writeRampIn(w, s) {
 export function changeRamp(guid, ch) {
   const c = { ...ch };
   return op((w) => {
+    pinGuardGuid(w, guid);
     const r = readRamps(w).find((x) => x.guid === guid);
     if (!r) refuse('model.err.ramp.none');
     writeRamp(w, { ...r, ...c });
@@ -195,6 +197,19 @@ export function changeRamp(guid, ch) {
   });
 }
 
+/** Turn or mirror a ramp (f = xform.js), or make a turned / mirrored copy under newGuid (model-xform.js). A curved ramp turns the other way
+ *  when mirrored. → { id, guid } */
+export function xformRampIn(w, guid, f, newGuid = null) {
+  const r = readRamps(w).find((x) => x.guid === guid);
+  if (!r) refuse('model.err.ramp.none');
+  const nx = { ...r, start: f.pt(r.start), angle: f.ang(r.angle || 0) };
+  if (f.flip) nx.dir = r.dir === 'cw' ? 'ccw' : 'cw';
+  if (!newGuid) { writeRamp(w, nx); return { id: r.id, guid }; }
+  const { id, parts, storey, ...rest } = nx;
+  void id; void parts;
+  const x = writeRampIn(w, { ...RAMP_DEFAULTS, ...rest, storey: w.guidOf(storey), guid: newGuid });
+  return { id: x.id, guid: newGuid };
+}
 /** Move a ramp by (dx, dy) inside a running writer (model-modify.js). */
 export function moveRampIn(w, guid, dx, dy) {
   const r = readRamps(w).find((x) => x.guid === guid);

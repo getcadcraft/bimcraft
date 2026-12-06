@@ -2,7 +2,7 @@
 title: Fases del proyecto, desde el programa de necesidades hasta las instrucciones de obra
 summary: Empiece con un programa de necesidades con superficies objetivo y vea si cumple o es insuficiente mientras dibuja, compare opciones de diseño con él, vincule especificaciones y detalles a los tipos, revise los planos de taller y registre instrucciones de obra sobre los elementos.
 keywords: programa de necesidades, cuadro de superficies, superficie objetivo, estancias, cumple, insuficiente, opciones de diseño, opciones, volumetría, presupuesto, especificación, detalle, detalle constructivo, tipo, plano de taller, revisión, aprobar, reenviar, instrucción de obra, revisión, causa, obra, fase
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## Qué va a hacer

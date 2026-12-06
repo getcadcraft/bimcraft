@@ -2,7 +2,7 @@
 title: Jämför en skanning med modellen och 4D-schemat
 summary: Bedöm varje element i modellen mot ett öppet punktmoln (byggt, delvis, saknas, inte nått), se procent byggt, färglägg modellen efter det, och med ett 4D-schema inläst lista vad som ligger efter eller före på 4D-dagen.
 keywords: skanning, punktmoln, framsteg, procent klart, byggt, saknas, efter schemat, före schemat, 4D, byggplatsens framsteg, avvikelse, som byggt, laserskanning, drönare, jämför
-from: 6fdc9003
+from: e1bb2ce0
 ---
 
 Öppna en IFC-modell, öppna ett punktmoln bredvid den (se [Punktmoln](topic:point-clouds)) och placera det på modellen. Avsnittet {{ui:Jämför skanningen med modellen}} visas i högerpanelen när ett moln är öppet.

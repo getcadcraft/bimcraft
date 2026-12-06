@@ -2,7 +2,7 @@
 title: Diện tích và ranh giới diện tích
 summary: Đo diện tích xây dựng tổng hoặc diện tích cho thuê bên trong các đường ranh giới bạn vẽ hoặc lấy từ tường, và liệt kê các diện tích trong bảng thống kê.
 keywords: diện tích, ranh giới diện tích, sơ đồ diện tích, diện tích xây dựng tổng, diện tích sàn tổng, GFA, cho thuê, mặt bằng diện tích, bảng thống kê diện tích, chọn tường, không khép kín
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## Bạn sẽ làm gì

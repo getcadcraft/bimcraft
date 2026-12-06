@@ -204,5 +204,14 @@
   "ec.u.give.floor": "Használja a hővesztesség-számításban: U {si} W/m²K ({n} padlólemez, legalsó szint)",
   "ec.u.env.note": "A mennyezet gomb a padlástér táblázatának teljes szerkezetre vonatkozó U-értékét minden tetőelemre (IfcRoof és tetőként típusozott lemezek) beírja; a padló gomb a megemelt padló táblázatának U-értékét a legalsó szint padlólemezeire írja. Mindkettő egy-egy visszavonási lépés. A padlástér alatti sík mennyezetlemez nem kap értéket; ha a terhelések ezen állnak meg, kézzel kell megadni.",
   "ec.u.done.roof": "U {si} W/m²K ({u} Btu/h·ft²·°F) beírva {n} tetőelemre.",
-  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) beírva {n} padlólemezre."
+  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) beírva {n} padlólemezre.",
+  "ec.err.no-model": "Előbb nyisson meg egy modellt.",
+  "ec.err.u-range": "Az U-érték tartományon kívül esik.",
+  "ec.err.pack": "Az energiakód-csomagot nem sikerült beolvasni: {why}",
+  "ec.lib.ribd.empty": "üres",
+  "ec.lib.ribd.stray_end": "{n}. sor: lezáró elem objektum nélkül",
+  "ec.lib.ribd.not_understood": "{n}. sor: nem értelmezhető",
+  "ec.lib.ribd.value": "{n}. sor: az érték nem értelmezhető",
+  "ec.lib.ribd.not_closed": "Az utolsó objektum nincs lezárva",
+  "ec.lib.ribd.no_ruleset": "nincs szabálykészlet-sor"
 }

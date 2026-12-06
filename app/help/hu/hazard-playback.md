@@ -2,7 +2,7 @@
 title: Árvíz, szél vagy földrengés lejátszása az épületen
 summary: Vízemelkedés a helyiségekben, szélnyomás minden szinten, vagy földrengés, amely rázza a szinteket, idősávos csúszkával lejátszva alaprajzon vagy homlokzaton. Egyszerű modellek, a feltételezéseik felsorolva; nem szabványos ellenőrzés és nem szerkezeti tervezés.
 keywords: veszély, árvíz, szél, földrengés, szeizmikus, szintenkénti elmozdulás (drift), kilengés (sway), alapnyíróerő, vízszint, éghajlat, forgatókönyv, tengerszint-emelkedés, lejátszás, szint, lengésidő
-from: ff0d34d1
+from: cf376286
 ---
 
 A {{ui:Veszélyhelyzet lejátszása}} szakasz a bal oldali panelen a megnyitott IFC-modellen játssza le a veszélyt. A modell semmilyen eleme nem változik.

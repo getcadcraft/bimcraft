@@ -2,7 +2,7 @@
 title: Mittaa etäisyydet, pinta-alat ja sijainnit 3D-mallissa
 summary: Mittaa etäisyys kahden IFC-mallin pisteen välillä tarttumalla kulmiin ja reunoihin, lue ero X-, Y- ja Z-suunnassa ja mittaa tasaisen pinnan pinta-ala.
 keywords: mittaa, mittaus, etäisyys, pituus, mitoitus, pinta-ala, pinnan ala, tartunta, kulma, reuna, mittanauha, viivain, selkeys, sijainti, leveysaste, pituusaste, lat long, koordinaatit, georeferointi, karttamuunnos, EPSG, maastomittaus, itä, pohjoinen, WGS 84, datum
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## Mitä teet

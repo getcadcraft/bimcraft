@@ -2,7 +2,7 @@
 title: Slanje cijevi programu za naprezanje ili izometriju i vraćanje (PCF)
 summary: Zapišite dionice cijevi modela kao PCF datoteku komponenti cjevovoda ili pročitajte PCF datoteku iz programa za naprezanje cijevi ili izometrije i nacrtajte njene cijevi kao dionice.
 keywords: pcf, datoteka komponenti cjevovoda, naprezanje cijevi, izometrija, izometrije, izvoz, uvoz, cjevovod, postrojenje, čelična cijev, premještanje posla, drugi softver
-from: 24f91355
+from: 428995f1
 ---
 
 ## Šta ćete raditi

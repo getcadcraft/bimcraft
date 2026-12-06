@@ -107,6 +107,7 @@
   "plates.loaded": "Įkelta {n} plokštelių iš \"{label}\".",
   "plates.reset": "Grįžti prie vietinės serijos.",
   "plates.reset.btn": "Naudoti vietinę seriją",
+  "plates.label": "Jūsų plokščių lentelė",
   "ends": "Stogo galai (įvestas kontūras)",
   "ends.gable": "Dvišlaičiai galai",
   "ends.hip": "Nuožulnūs galai",
@@ -160,5 +161,33 @@
   "cad.col.force": "Didžiausia jėga kN",
   "cad.col.plate": "Plokštelė",
   "cad.col.source": "Plokštelių lentelė",
-  "cad.beyond": "už lentelės ribų"
+  "cad.beyond": "už lentelės ribų",
+  "truss.mouth": {
+    "one": "Slėnio rinkinys: {n} pagrindinės santvaros galas įrėmintas į sparno žiotis. Joms reikia sijinės santvaros arba laikančiosios sienos palei žiotis: sijinės jėgos ir pirminis sijos dydis pateikiami kartu su rinkiniu (jos atramos bei po jomis esančios sienos ar stulpai čia NEprojektuojami).",
+    "few": "Slėnio rinkinys: {n} pagrindinių santvarų galai įrėminti į sparno žiotis. Joms reikia sijinės santvaros arba laikančiosios sienos palei žiotis: sijinės jėgos ir pirminis sijos dydis pateikiami kartu su rinkiniu (jos atramos bei po jomis esančios sienos ar stulpai čia NEprojektuojami).",
+    "many": "Slėnio rinkinys: {n} pagrindinių santvarų galų įrėmina į sparno žiotis. Joms reikia sijinės santvaros arba laikančiosios sienos palei žiotis: sijinės jėgos ir pirminis sijos dydis pateikiami kartu su rinkiniu (jos atramos bei po jomis esančios sienos ar stulpai čia NEprojektuojami).",
+    "other": "Slėnio rinkinys: {n} pagrindinių santvarų galai įrėminti į sparno žiotis. Joms reikia sijinės santvaros arba laikančiosios sienos palei žiotis: sijinės jėgos ir pirminis sijos dydis pateikiami kartu su rinkiniu (jos atramos bei po jomis esančios sienos ar stulpai čia NEprojektuojami)."
+  },
+  "truss.valleyload.main": "Slėnio rinkinys: {n} slėnio santvaros stovi ant pagrindinio stogo (sparno kraigas yra {ridge} mm virš mauerlato). Jų galinės reakcijos apkrauna pagrindinių santvarų viršutines juostas, o tos santvaros projektuojamos su šiomis apkrovomis.",
+  "truss.mouthgirder.note": {
+    "one": "Žiočių sijinė (sijinė santvara arba laikančioji siena palei sparno žiotis), tarpatramis {span} mm, laikanti {n} pagrindinės santvaros galą: lemiantis derinys „{name}“ duoda M {M} kN·m, V {V} kN, atramų reakcijas {RA} kN ir {RB} kN (D {dRA} / {dRB}, S {sRA} / {sRB} kN).",
+    "few": "Žiočių sijinė (sijinė santvara arba laikančioji siena palei sparno žiotis), tarpatramis {span} mm, laikanti {n} pagrindinių santvarų galus: lemiantis derinys „{name}“ duoda M {M} kN·m, V {V} kN, atramų reakcijas {RA} kN ir {RB} kN (D {dRA} / {dRB}, S {sRA} / {sRB} kN).",
+    "many": "Žiočių sijinė (sijinė santvara arba laikančioji siena palei sparno žiotis), tarpatramis {span} mm, laikanti {n} pagrindinių santvarų galų: lemiantis derinys „{name}“ duoda M {M} kN·m, V {V} kN, atramų reakcijas {RA} kN ir {RB} kN (D {dRA} / {dRB}, S {sRA} / {sRB} kN).",
+    "other": "Žiočių sijinė (sijinė santvara arba laikančioji siena palei sparno žiotis), tarpatramis {span} mm, laikanti {n} pagrindinių santvarų galus: lemiantis derinys „{name}“ duoda M {M} kN·m, V {V} kN, atramų reakcijas {RA} kN ir {RB} kN (D {dRA} / {dRB}, S {sRA} / {sRB} kN)."
+  },
+  "truss.mouthsize.nofb": "Žiočių sijos dydis: rūšies lentelėje šiai rūšiai nėra Fb (lenkimo), todėl sija nedimensionuojama. Įveskite Fb, kad gautumėte pirminį dydį (reikalingas skerspjūvio momentas {M} kN·m ÷ Fb).",
+  "truss.mouthsize.toobig": "Žiočių sijos dydis: net {id} sija ({b} × {d} mm) per maža (lenkimas {pct} % nuo Fb{defl}). Naudokite sijinę santvarą, klijuotą medieną ar LVL arba laikančiąją sieną: dydį nustato santvaros projektuotojas.",
+  "truss.mouthsize.toobig.defl": ", deformacija {max} mm, palyginti su {limit} mm",
+  "truss.mouthsize.first": "Žiočių sijos pirminis dydis, jei tai sija: {id} ({b} × {d} mm), lenkimas {pct} % nuo Fb {Fb} MPa × CD{defl}{bearing}. Skersinė jėga, šoninis tvirtinimas, sluoksnių vinių kalimas ir po ja esantys stulpai ar sienos čia netikrinami: tai santvaros projektuotojo reikalas.",
+  "truss.mouthsize.first.defl": ", nuolatinės + sniego apkrovos deformacija {max} mm{limit}",
+  "truss.mouthsize.first.limit": " (riba {max} mm, tarpatramis / {span})",
+  "truss.mouthsize.first.nolimit": " (riba neįvesta, netikrinama)",
+  "truss.mouthsize.first.bearing": ", atrama bent {len} mm kiekviename gale, kai {R} kN (Fcp {Fcp} MPa)",
+  "truss.valleyload.onmain": {
+    "one": "Slėnio santvaros ant pagrindinio stogo: {n} pagrindinė santvara priima jų galines reakcijas kaip sutelktas apkrovas viršutinėje juostoje (didžiausia ant {id}: D {D} kN, S {S} kN apie {x} mm nuo jos pradžios). Jos projektuojamos su šiomis apkrovomis, kiekviena prie savo mazgo taško.",
+    "few": "Slėnio santvaros ant pagrindinio stogo: {n} pagrindinės santvaros priima jų galines reakcijas kaip sutelktas apkrovas viršutinėje juostoje (didžiausia ant {id}: D {D} kN, S {S} kN apie {x} mm nuo jos pradžios). Jos projektuojamos su šiomis apkrovomis, kiekviena prie savo mazgo taško.",
+    "many": "Slėnio santvaros ant pagrindinio stogo: {n} pagrindinių santvarų priima jų galines reakcijas kaip sutelktas apkrovas viršutinėje juostoje (didžiausia ant {id}: D {D} kN, S {S} kN apie {x} mm nuo jos pradžios). Jos projektuojamos su šiomis apkrovomis, kiekviena prie savo mazgo taško.",
+    "other": "Slėnio santvaros ant pagrindinio stogo: {n} pagrindinių santvarų priima jų galines reakcijas kaip sutelktas apkrovas viršutinėje juostoje (didžiausia ant {id}: D {D} kN, S {S} kN apie {x} mm nuo jos pradžios). Jos projektuojamos su šiomis apkrovomis, kiekviena prie savo mazgo taško."
+  },
+  "truss.valleyload.lost": "Slėnio santvaros ant pagrindinio stogo: ant {ids} slėnio galas patenka ten, kur viršutinė juosta neturi mazgo (iškyšoje arba už kulno), todėl ši apkrova NĖRA projekte: patikrinkite tas santvaras dėl jos."
 }

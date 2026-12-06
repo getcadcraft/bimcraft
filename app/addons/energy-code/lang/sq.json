@@ -204,5 +204,14 @@
   "ec.u.give.floor": "Përdor U {si} W/m²K te humbja e ngrohtësisë ({n} soleta dyshemesh, niveli më i ulët)",
   "ec.u.env.note": "Butoni i tavanit shkruan koeficientin U të tabelës së tavanit me papafingo për të gjithë montimin te çdo element çatie (IfcRoof dhe soletat e tipit çati); butoni i dyshemesë shkruan koeficientin U të tabelës së dyshemesë së ngritur te soletat e dyshemesë të nivelit më të ulët. Një hap zhbërjeje për secilin. Një soletë e sheshtë tavani nën papafingo nuk shkruhet: jepni shifrën me dorë nëse ngarkesat ndalen aty.",
   "ec.u.done.roof": "U {si} W/m²K ({u} Btu/h·ft²·°F) u shkrua te {n} elemente çatie.",
-  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) u shkrua te {n} soleta dyshemesh."
+  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) u shkrua te {n} soleta dyshemesh.",
+  "ec.err.no-model": "Hap një model së pari.",
+  "ec.err.u-range": "Koeficienti U është jashtë intervalit.",
+  "ec.err.pack": "Paketa e kodit të energjisë nuk mund të lexohet: {why}",
+  "ec.lib.ribd.empty": "bosh",
+  "ec.lib.ribd.stray_end": "rreshti {n}: një fundi pa objekt",
+  "ec.lib.ribd.not_understood": "rreshti {n}: nuk kuptohet",
+  "ec.lib.ribd.value": "rreshti {n}: vlera nuk kuptohet",
+  "ec.lib.ribd.not_closed": "objekti i fundit nuk është i mbyllur",
+  "ec.lib.ribd.no_ruleset": "nuk ka rresht rregullash"
 }

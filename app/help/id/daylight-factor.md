@@ -2,7 +2,7 @@
 title: Perkirakan cahaya siang di setiap ruangan
 summary: Faktor cahaya siang rata-rata setiap ruangan dari jendelanya, permukaan dalamnya, dan langit yang terlihat dari setiap jendela, dengan sudut langit diukur di dalam model. Perkiraan tahap desain awal, bukan simulasi atau pemeriksaan kode.
 keywords: cahaya siang, faktor cahaya siang, faktor cahaya siang rata-rata, adf, komponen langit vertikal, vsc, perolehan panas matahari, matahari, nilai g, grid, split flux, komponen langit, komponen terpantul internal, cahaya alami, jendela, kaca, sudut langit, halangan, bayangan, balkon, overhang, reflektansi, transmitansi, desain awal, analisis, ruangan, space
-from: 5f300a78
+from: e38556ad
 ---
 
 Tab {{ui:Cahaya siang}} di panel kanan menghitung **faktor cahaya siang rata-rata** setiap ruangan: seberapa banyak cahaya dari langit mendung di luar yang mencapai ruangan, rata-rata, dalam persen. Tab ini membaca ruangan (space) dan jendela dari model IFC yang sedang terbuka. Tidak ada yang diubah di model dan tidak ada yang diunggah.

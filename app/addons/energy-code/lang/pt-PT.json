@@ -204,5 +204,14 @@
   "ec.u.give.floor": "Usar U {si} W/m²K nas perdas de calor ({n} lajes de piso, nível mais baixo)",
   "ec.u.env.note": "O botão do teto escreve o coeficiente U da tabela do sótão, para o conjunto inteiro, em cada elemento de cobertura (IfcRoof e lajes classificadas como cobertura); o botão do piso escreve o coeficiente U da tabela de piso elevado nas lajes de piso do nível mais baixo. Um passo de anulação cada. Uma laje de teto plana sob um sótão não é escrita: indique-lhe o valor manualmente se as cargas terminarem aí.",
   "ec.u.done.roof": "U {si} W/m²K ({u} Btu/h·ft²·°F) escrito em {n} elementos de cobertura.",
-  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) escrito em {n} lajes de piso."
+  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) escrito em {n} lajes de piso.",
+  "ec.err.no-model": "Abra primeiro um modelo.",
+  "ec.err.u-range": "O coeficiente U está fora do intervalo.",
+  "ec.err.pack": "Não foi possível ler o pacote de código energético: {why}",
+  "ec.lib.ribd.empty": "vazio",
+  "ec.lib.ribd.stray_end": "linha {n}: um fim sem objeto",
+  "ec.lib.ribd.not_understood": "linha {n}: não foi possível interpretar",
+  "ec.lib.ribd.value": "linha {n}: valor não reconhecido",
+  "ec.lib.ribd.not_closed": "o último objeto não está fechado",
+  "ec.lib.ribd.no_ruleset": "sem linha de conjunto de regras"
 }

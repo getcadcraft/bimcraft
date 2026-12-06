@@ -35,5 +35,6 @@
   "room.model": "Ruangan dari model",
   "room.pick": "Pilih ruangan…",
   "room.none": "Belum ada ruangan di model",
-  "err.noroom": "Ruangan itu tidak ada lagi di model."
+  "err.noroom": "Ruangan itu tidak ada lagi di model.",
+  "hazard.option": "{label} — {density} mm/min di atas {area} m²"
 }

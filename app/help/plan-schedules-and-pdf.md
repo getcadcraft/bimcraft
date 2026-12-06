@@ -18,11 +18,14 @@ With {{ui:Draw}} on, **Schedules** in the left panel shows one table at a time:
 - **Walls by type**: for each wall type, how many walls, their thickness, their total length and their side area as **Gross area**, **Deductions** and **Net area**, with a total.
 - **Rooms**: number, name, level, area and perimeter, with the total area.
 - **Floors**: each floor with its level, kind and thickness, and its gross area, deductions and net area.
+- **Stretch ceilings**: one row for each ceiling set to Stretch ceiling: level and room, film strips, seam length, film to order, profile length and bars, inside and outside corners, platforms and the finished height, with totals. How these are counted is in [Rooms, floors, ceilings and roofs](topic:floors-and-roofs).
+- **Beam-and-block floors**: one row for each floor set to Beam and block: level, area, beams, total beam length, blocks whole and cut and the topping in m3, with totals; and **Beams by length to order** for the whole project. It counts; it does not check span, load or deflection. See [Floors and roofs](topic:floors-and-roofs).
+- **Sunshades**: one row for each window that carries a sunshade: window mark, level, kind, width, projection or blade depth, the figure needed for full shade, shaded, and the sun height used. Worked out for solar noon on the longest day only; it is not an energy or daylight calculation. See [Doors and windows](topic:doors-and-windows).
 - **Finishes**: each finish layer of the wall types (by material and side of the wall) and the ceilings, with the number of faces and gross, deductions and net.
 - **Wall types: takeoff data**: what was entered once on each wall type (unit, mortar, rate), with the number of walls, their length and net area, and the rate times the measured quantity. See [Wall assemblies](topic:wall-assemblies).
 
 - **Finishes by room**, **Finishes by wall**, **Finishes by zone** and **Finish quantities**: what covers each room, with areas, tile counts including cuts and substrate volumes. See [Room finishes and finish schedules](topic:room-finishes).
-- Your own **set-ups**: a schedule you grouped, totalled and saved under a name. See [Lay out, save and export a schedule](topic:schedule-layouts).
+- Your own **set-ups**: a schedule you grouped, totaled and saved under a name. See [Lay out, save and export a schedule](topic:schedule-layouts).
 
 **A model from another program.** When you open an IFC file rather than draw the model, **Doors**, **Windows**, **Walls by type** and **Rooms** list the file's own doors, windows, walls and spaces too. Their sizes come from the element itself (a door's overall width and height), else from the file's quantity sets, else they are measured from the element's shape: a wall's length and thickness from the smallest rectangle round it in plan, its height from its shape. A room's area is the file's own net floor area when it states one, else measured from the space's outline. Mark is the element's tag, or its name.
 
@@ -43,11 +46,11 @@ Click a row to pick its elements. **Download CSV** saves the table.
 
 Every area is three numbers that add up: gross less deductions is the net. The rule is written above each of these tables, and it is one rule: the schedules, the quantities saved in the IFC file and the takeoff handed to TakeoffCraft all use it.
 
-- **A wall**: gross is one face of the wall, its length along the centre line times its height (the real face for a wall with a shaped top or base). Every door, window and other opening is deducted, width times height, each opening once.
+- **A wall**: gross is one face of the wall, its length along the center line times its height (the real face for a wall with a shaped top or base). Every door, window and other opening is deducted, width times height, each opening once.
 - **A floor or a ceiling**: gross is the area inside its outline. Every opening and cut-out inside it is deducted once.
 - **A wall finish**: each finish layer of the wall type covers one face of the wall, measured like the wall, with the same openings deducted. A finish is a layer of the wall: it is listed under Finishes and is not added to the wall area, so a wall with a door is never counted twice.
 
-That is the **CadCraft default**: every opening is deducted, whatever its size; wall lengths are along the centre line; reveals are not measured. It is what every project uses until you choose another method.
+That is the **CadCraft default**: every opening is deducted, whatever its size; wall lengths are along the center line; reveals are not measured. It is what every project uses until you choose another method.
 
 ## Choose a measurement method
 
@@ -56,7 +59,7 @@ Above the schedule, **Measurement method** lists the methods that come with BimC
 A method is a small file of facts, not program code. For each quantity it says:
 
 - **the smallest opening deducted**: for example, an opening of 0.5 m² or less stays in the wall area;
-- **how wall junctions are measured**: along the centre line; or with a wall that ends against another measured to the face of that wall; or with every wall end that meets another wall measured to the near face;
+- **how wall junctions are measured**: along the center line; or with a wall that ends against another measured to the face of that wall; or with every wall end that meets another wall measured to the near face;
 - **whether reveals are measured** for a finish (the returns of the finish into the openings), as an area or, when shallow, as a length. The depth of a reveal is taken as half the thickness of the wall;
 - **what it says about masonry**: how it is measured, and any waste or mortar allowance it states.
 

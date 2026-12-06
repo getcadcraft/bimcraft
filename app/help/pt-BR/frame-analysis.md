@@ -2,7 +2,7 @@
 title: Analisar o pórtico estrutural
 summary: Esforços, reações e deslocamentos das vigas, pilares e contraventamentos do modelo sob hipóteses e combinações de carga que você define, mantidos no IFC. Um auxílio à análise, não uma verificação normativa.
 keywords: análise, unidades, pés e polegadas, unidade de exibição, análise estrutural, verificações de dimensionamento, aproveitamento, laminado, soldado, AISC 360, EN 1993-1-1, análise de pórtico, modelo analítico, método da rigidez, cargas, hipótese de carga, combinação, carga permanente, sobrecarga, peso próprio, reações, momento fletor, cortante, força normal, flecha, forma deformada, apoios, rotulado, engastado, liberação, relatório, pdf, csv, craftscript, frame3d, vigas, pilares, barras
-from: b93b58c4
+from: 65507b1b
 ---
 
 A aba {{ui:Analysis}} à direita encontra os esforços nas vigas, pilares e contraventamentos do modelo aberto, as reações nas bases dos pilares e o quanto as barras se deformam, para as cargas que você informar.

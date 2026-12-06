@@ -2,7 +2,7 @@
 title: Carbone incorporé et coûts sur le planning
 summary: Additionnez le carbone incorporé du modèle à partir d'une table de facteurs ouverte et modifiable, et répartissez les prix sur le planning 4D en une courbe de coûts et de flux de trésorerie. Les deux partent de valeurs que vous saisissez ou importez.
 keywords: carbone incorporé, carbone, co2, kgco2e, émissions, table de facteurs, epd, fdes, 5d, coût, flux de trésorerie, courbe en S, coût du planning, prix, prix du métré
-from: 83e82840
+from: bda60204
 ---
 
 ## Carbone incorporé

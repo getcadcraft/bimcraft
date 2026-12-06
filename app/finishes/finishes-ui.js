@@ -144,7 +144,7 @@ export function mountWallFinishes(modelUi) {
         field(t('wfin.setout.start'), select('so.edge', ['left', 'right', 'top', 'bottom'].map((x) => [x, t('wfin.edge.' + x)]), k('edge', so.start.edge || 'right')))));
     }
     if (startKind === 'point') blk.push(el('div', { className: 'bc-wf-row' }, field(t('wfin.along'), input('so.s', k('s', len(so.start.s ?? row.rect.s0)))), field(t('wfin.up'), input('so.v', k('v', len(so.start.v ?? row.rect.v0))))));
-    blk.push(el('div', { className: 'bc-wf-row' }, field(t('wfin.dir'), select('so.dir', ['horizontal', 'vertical'].map((x) => [x, t('wfin.dir.' + x)]), k('dir', so.direction))), field(t('wfin.pattern'), select('so.pattern', ['grid', 'brick'].map((x) => [x, t('wfin.pattern.' + x)]), k('pattern', so.pattern)))));
+    blk.push(el('div', { className: 'bc-wf-row' }, field(t('wfin.dir'), select('so.dir', ['horizontal', 'vertical'].map((x) => [x, t('wfin.dir.' + x)]), k('dir', so.direction))), field(t('wfin.pattern'), select('so.pattern', ['grid', 'brick', 'diagonal'].map((x) => [x, t('wfin.pattern.' + x)]), k('pattern', so.pattern)))));
     if (k('pattern', so.pattern) === 'brick') blk.push(field(t('wfin.shift'), input('so.shift', k('shift', String(so.shift ?? 0.5)))));
     blk.push(btn(t('wfin.setout.apply'), () => {
       try {

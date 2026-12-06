@@ -27,7 +27,7 @@ Tag rooms and areas one by one or all at once, and move a tag where it reads wel
 
 - It says the number, the name and the area, in your display units.
 - It follows its room: rename the room, move a wall, and the tag's words and place change in the same step.
-- It is sized on paper: {{ui:Text height on paper}} is in millimetres (2.5 to start). At a view scale of 1:50 a 2.5 mm tag is 125 mm tall in the model; at 1:100 it is 250 mm.
+- It is sized on paper: {{ui:Text height on paper}} is in millimeters (2.5 to start). At a view scale of 1:50 a 2.5 mm tag is 125 mm tall in the model; at 1:100 it is 250 mm.
 - A room with a tag shows the tag instead of its plain label.
 - When its room or area is gone, the tag goes with it. Undo brings both back.
 
@@ -37,11 +37,11 @@ When you open an IFC file rather than draw the model, its rooms are the file's o
 
 ## In the IFC
 
-A tag is an IfcAnnotation (ObjectType ROOMTAG or AREATAG) with its text as a text literal, and the GlobalId of what it names. The text in the file gives the area in square metres.
+A tag is an IfcAnnotation (ObjectType ROOMTAG or AREATAG) with its text as a text literal, and the GlobalId of what it names. The text in the file gives the area in square meters.
 
 ## Not built yet
 
-- Tag shapes of your own, and a leader line.
-- Tags on doors, windows and walls are a separate tool (see the tag styles of the sheets).
+- Tag shapes drawn by you, and a leader line. Door and window tag shapes are built: box, circle, hexagon or pill, with a second line (see [Doors and windows](topic:doors-and-windows)). Room and area tag shapes stay as they are.
+- Tags on walls are a separate tool (see the tag styles of the sheets).
 
 See also [Rooms and room separators](topic:rooms-and-separators).

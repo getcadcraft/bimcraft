@@ -204,5 +204,14 @@
   "ec.u.give.floor": "Gunakan U {si} W/m²K dalam kehilangan panas ({n} pelat lantai, lantai terendah)",
   "ec.u.env.note": "Tombol plafon menulis U-factor tabel loteng untuk seluruh rakitan ke setiap elemen atap (IfcRoof dan pelat yang bertipe atap); tombol lantai menulis U-factor tabel lantai terangkat ke pelat lantai di lantai terendah. Masing-masing satu langkah urungkan. Pelat plafon datar di bawah loteng tidak ditulis: berikan angkanya secara manual jika beban berhenti di situ.",
   "ec.u.done.roof": "U {si} W/m²K ({u} Btu/h·ft²·°F) ditulis ke {n} elemen atap.",
-  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) ditulis ke {n} pelat lantai."
+  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) ditulis ke {n} pelat lantai.",
+  "ec.err.no-model": "Buka model terlebih dahulu.",
+  "ec.err.u-range": "Nilai U-factor di luar rentang.",
+  "ec.err.pack": "Paket kode energi tidak dapat dibaca: {why}",
+  "ec.lib.ribd.empty": "kosong",
+  "ec.lib.ribd.stray_end": "baris {n}: akhir tanpa objek",
+  "ec.lib.ribd.not_understood": "baris {n}: tidak dipahami",
+  "ec.lib.ribd.value": "baris {n}: nilai tidak dipahami",
+  "ec.lib.ribd.not_closed": "objek terakhir belum ditutup",
+  "ec.lib.ribd.no_ruleset": "tidak ada baris ruleset"
 }

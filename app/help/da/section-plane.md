@@ -2,7 +2,7 @@
 title: Skær en IFC-model med et snitplan
 summary: Skær 3D-modellen oppefra, forfra eller fra siden, eller behold kun det, der er inde i en snitboks eller en volumen af flere bokse med skrå flader, for at se ind; flyt snittet ved at trække eller skrive, vend det, og vælg, hvad snittet viser.
 keywords: snit, snitplan, snitboks, greb, træk, margen, markeringsboks, klipboks, skæring, klipning, udsnit, plansnit, etageplan, facade, indvendig, interiør, vend, forskydning, snitvolumen, trinvist snit, L-formet, hældning, skrå snit, skrånende plan, ekstra plan
-from: 6315e71a
+from: 404982de
 ---
 
 ## Hvad du skal gøre

@@ -2,7 +2,7 @@
 title: Åpne en prosjektpakke
 summary: En prosjektpakke er én zip-fil med en modell, dens visninger, layouter og egenskapsgrupper. Åpne den, vis en visning med etasje og layere, åpne en layout, og se egenskaper i prosjektets egne grupper.
 keywords: pakke, prosjektpakke, ccbundle, zip, visninger, visningskart, layouter, layoutbok, layerkombinasjon, egenskapsgrupper, standarder, pln, mal
-from: b5b86e8f
+from: f027c25d
 ---
 
 ## Hva du skal gjøre

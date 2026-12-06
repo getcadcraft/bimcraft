@@ -2,7 +2,7 @@
 title: Deschiderea unui pachet de proiect
 summary: Un pachet de proiect este un singur fișier zip cu un model, vizualizările, aranjările în pagină și grupurile de proprietăți. Deschideți-l, afișați o vizualizare cu etajul și straturile sale, deschideți o aranjare în pagină și vedeți proprietățile în grupurile proprii ale proiectului.
 keywords: pachet, pachet de proiect, ccbundle, zip, vizualizări, hartă a vizualizărilor, aranjări în pagină, carte de aranjări, combinație de straturi, grupuri de proprietăți, standarde, pln, șablon
-from: b5b86e8f
+from: f027c25d
 ---
 
 ## Ce veți face

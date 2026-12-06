@@ -2,7 +2,7 @@
 title: Doorashooyinka mugga dhismaha ee wada jira
 summary: Ku hay dhowr doorashooyin oo mug dhismaha ah moodel isku mid ah, mid ka dhig doorashada hadda jirta, u hubi khadka dhismaha iyo xuquuqda gudbinta, ka qaad mugga dhismaha ModelCraft, oo doorashada la doortay u horumari darbiyo iyo sagxado.
 keywords: mugga dhismaha, mass, doorasho, doorashooyin, set-ka doorashada, qorshe, fikrad, naqshadda fikradda, heer 2, beddelaad, barbardhigga doorashooyinka, doorashada hadda jirta, mugga dhismaha, horumari mugga, xuquuqda gudbinta, khadka dhismaha, dib-u-dhig, modelcraft, civilcraft, aagga sagxadda guud, bannaanka dhismaha, mugga, riix-jiid
-from: 69a01459
+from: 5cf06f59
 ---
 
 ## Waxa aad samayn doontid

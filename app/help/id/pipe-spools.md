@@ -2,7 +2,7 @@
 title: Spool pipa baja dan lembar spool
 summary: Potong lintasan pipa baja butt-weld menjadi spool dengan panjang terpanjang dan pada las lapangan yang Anda pasang, beri nomor, dan unduh lembar spool per spool (tampilan 3D, panjang potongan, fitting, las, daftar material) sebagai PDF dan CSV; duct mendapat daftar potong berupa potongan lurus.
 keywords: spool, lembar spool, isometrik, fabrikasi, prafabrikasi, las lapangan, las bengkel, las tumpul, panjang potongan, daftar potong, daftar material, bom, pipa baja, schedule 40, nomor jalur, daftar potong duct, potongan duct
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## Yang akan Anda lakukan

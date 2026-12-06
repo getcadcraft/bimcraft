@@ -2,7 +2,7 @@
 title: Izris slike z drugim programom
 summary: Naš lastni sledilnik žarkov nariše sliko Upodobitve; drug program jo lahko nariše le prek dodatka za upodobitveni pogon v CadCraft Studiu. Kaj se prenese in zakaj nekateri programi nikoli niso ponujeni.
 keywords: upodobitev, pogon, zunanji program, pogon dodatka, studio, ozadje, čakalna vrsta, usd, gltf, nariše, blender, gpl
-from: 652b413c
+from: d7eb620b
 ---
 
 Sliko v {{ui:Upodobitev}} rišejo **naši lastni pogoni**: Hitro in Sledilnik žarkov, v brskalniku in v CadCraft Studiu. Drug program jo lahko nariše le, če jo prinese **dodatek za upodobitveni pogon**: glejte [Dodajanje upodobitvenega pogona z dodatkom](topic:render-engine-addons). Za prenos prizora v drug program in za nadaljnje delo tam uporabite [Odprtje prizora v drugem programu](topic:render-open-in) ali [Pošiljanje prizora igralnemu pogonu](topic:render-unreal).

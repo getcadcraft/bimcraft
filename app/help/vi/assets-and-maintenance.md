@@ -2,7 +2,7 @@
 title: Lưu dữ liệu tài sản và nhật ký bảo trì trong mô hình
 summary: Dùng mô hình IFC đã bàn giao để vận hành công trình: hãng, kiểu máy, số seri, bảo hành và tuổi thọ cho thiết bị và thiết bị gắn cố định, cùng nhật ký các công việc bảo trì đã làm, tất cả được ghi vào IFC.
 keywords: bàn giao, chứng nhận hoàn thành, chứng nhận sử dụng, as-built, gói bàn giao, tài sản, sổ tài sản, quản lý cơ sở vật chất, fm, vận hành, bảo trì, dịch vụ, bảo hành, số seri, mã vạch, hãng sản xuất, kiểu máy, tuổi thọ, bàn giao, cobie, bản sao số, quá hạn, đến hạn, phiếu công việc
-from: b84ac492
+from: ff3ac957
 ---
 
 Thẻ {{ui:Tài nguyên}} trong bảng bên phải biến mô hình IFC đang mở thành bản ghi thiết bị của công trình. Mọi thứ được ghi vào chính tệp IFC, trong các tập thuộc tính và công việc của IFC, nên chương trình tiếp theo mở tệp cũng đọc được. Không có gì được tải lên và không cần máy chủ: lưu IFC để giữ lại.

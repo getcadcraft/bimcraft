@@ -3,7 +3,7 @@ title: Circuits, the panel schedule and voltage drop
 summary: Make circuits that belong to a panel, each with its breaker, its cable and the devices it feeds; read the panel schedule that comes from them; check the load against the breaker, the voltage drop and the wire size; and save them in the IFC file as real circuit objects.
 section: tasks
 order: 28
-keywords: circuit, electrical circuit, breaker, circuit breaker, protective device, cable, wire size, conductor, voltage drop, ampacity, current-carrying capacity, panel schedule, distribution board, load, amps, phase, IfcDistributionCircuit, IfcProtectiveDevice, IfcCableSegment, copper, aluminium, AWG, mm2
+keywords: circuit, electrical circuit, breaker, circuit breaker, protective device, cable, wire size, conductor, voltage drop, ampacity, current-carrying capacity, panel schedule, distribution board, load, amps, phase, IfcDistributionCircuit, IfcProtectiveDevice, IfcCableSegment, copper, aluminium, AWG, mm2, aluminum
 ---
 
 ## What you'll do
@@ -26,7 +26,7 @@ Click a circuit in the table. Below the table you can change:
 - its **name** and its **number** on the panel (the devices' own circuit label follows the number);
 - the **breaker rating** in amperes, the **poles** (3 poles is a three-phase circuit) and the **phase** it is on;
 - the **volts** (leave blank for the usual voltage of its devices);
-- the **conductor**: copper or aluminium, and its **size** in mm², as an AWG gauge (12 AWG, 1/0) or in kcmil;
+- the **conductor**: copper or aluminum, and its **size** in mm², as an AWG gauge (12 AWG, 1/0) or in kcmil;
 - the **cable length**. Leave it blank and BimCraft works it out from the plan: from the panel to the nearest device, on to the next nearest, and so on, measured square to the building and with the heights of the devices. Type a length to use yours.
 
 Tick or untick the devices the circuit feeds. A device is on one circuit at a time: ticking it here takes it off the other.
@@ -51,9 +51,9 @@ Problems are listed under the table and in the Problems panel. When a larger wir
 
 Nothing here comes from a code book's tables.
 
-- **Resistance** comes from the metal: copper 1.7241e-8 Ω·m and aluminium 2.8264e-8 Ω·m at 20 °C (the published standard values), corrected to the conductor temperature you set (75 °C to start with), over the conductor's nominal cross-section.
+- **Resistance** comes from the metal: copper 1.7241e-8 Ω·m and aluminum 2.8264e-8 Ω·m at 20 °C (the published standard values), corrected to the conductor temperature you set (75 °C to start with), over the conductor's nominal cross-section.
 - **Current** is the load divided by the voltage on one phase, and by √3 times the line voltage on three phases.
-- **Voltage drop** is 2 × current × length × resistance per metre on one phase (out and back), and √3 × current × length × resistance per metre on three. Each device takes its current where it stands along the cable, so a circuit with its load spread out drops less than one with everything at the far end. A typed cable length takes the whole load at its end.
+- **Voltage drop** is 2 × current × length × resistance per meter on one phase (out and back), and √3 × current × length × resistance per meter on three. Each device takes its current where it stands along the cable, so a circuit with its load spread out drops less than one with everything at the far end. A typed cable length takes the whole load at its end.
 - **AWG sizes** are worked out from the gauge's own definition, and metric sizes are the standard nominal cross-sections.
 
 The resistance is that of a solid conductor of the nominal size. Stranded cable has a few percent more: set **Resistance factor** under {{ui:Limits and capacity table}} if you need it. You can also set the power factor and a cable reactance there.

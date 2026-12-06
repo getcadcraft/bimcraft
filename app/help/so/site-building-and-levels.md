@@ -2,7 +2,7 @@
 title: Goobta, dhismaha ku yaal iyo heerarkiisa
 summary: Samee xuduudka goobta, dhig oo rog dhismaha goobta, ku dar heerarka heerarka la siiyay ama kala qaybi dhererka dhismaha, oo sawir heerka aad doorato.
 keywords: goobta, qorshaha goobta, khadka dhismaha, go'aanka ka fogaanta, xuquuqda dhulka, xuquuqda marin, xadka hantida, xadka, qaybta dhulka, xuduudka, dhigidda dhismaha, rogidda dhismaha, heerarka, dabaqyada, ku dar heerarka, kala qaybi dhererka, IfcSite, IfcBuilding, IfcBuildingStorey, qaab-dhismeedka meel-dhig
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Waxa aad samayn doontid

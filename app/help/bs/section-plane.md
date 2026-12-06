@@ -2,7 +2,7 @@
 title: Presijecanje IFC modela ravninom presjeka
 summary: Presijecite 3D model odozgo, sprijeda ili sa strane, ili zadržite samo ono što je unutar presječne kutije ili zapremine od više kutija s nakošenim stranama, da vidite unutra; pomjerite presjek prevlačenjem ili upisivanjem, okrenite ga i odaberite šta presjek prikazuje.
 keywords: presjek, ravan presjeka, presječna kutija, hvataljke, prevlačenje, margina, kutija za odabir, kutija za odsijecanje, rez, odsijecanje, rezanje, plan presjeka, tlocrt, izgled, unutrašnjost, enterijer, okreni, pomak, zapremina presjeka, stepenasti presjek, L-oblik, nagib, kosi presjek, kosa ravan, dodatna ravan
-from: 6315e71a
+from: 404982de
 ---
 
 ## Šta ćete uraditi

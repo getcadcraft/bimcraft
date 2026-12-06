@@ -1,5 +1,7 @@
 {
   "@locale": "gn",
+  "@name": "Avañeʼẽ",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Resina",
   "rs.h.settings": "Configuración de impresión de resina",
   "rs.h.preview": "Capas",

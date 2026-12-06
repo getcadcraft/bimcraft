@@ -2,7 +2,7 @@
 title: Preverite betonske elemente in ustvarite potresne obtežbe
 summary: Nastavite palice betonskih nosilcev in stebrov odprtega modela, jih preverite po ACI 318-19, ustvarite ekvivalentne bočne sile po ASCE 7-22 na togih etažnih ploščah in si oglejte zdrs etaž. Pomoč inženirju za pregled.
 keywords: beton, armirani beton, ACI 318, ACI 318-19, armatura, nosilec, steber, strig, stremena, potres, potresna obtežba, ekvivalentna bočna sila, ELF, ASCE 7-22, zdrs, zdrs etaže, etaže, toga diafragma, teža etaže, izkoriščenost, konstrukcija, inženir, analiza
-from: 2f342e72
+from: 2b979335
 ---
 
 Bloka {{ui:Betonski elementi}} in {{ui:Potresne obtežbe}} v zavihku {{ui:Analiza}} preverita armiranobetonske nosilce in stebre odprtega IFC ter ustvarita bočne sile potresa na etažah njegovega okvirja. Sta enaka blokoma kot v DetailCraftu, zaženeta se po analizi zavihka {{ui:Analiza}} in se shranita v IFC skupaj z drugimi nastavitvami analize.

@@ -2,7 +2,7 @@
 title: Család szerkesztése
 summary: Módosítsa a család paramétereit, képleteit és testeit, jelenítsen meg részeket Igen / Nem paraméterrel, vágjon és egyesítsen testeket, adjon csatlakozókat csövekhez és légcsatornákhoz, és lássa az eredményt a mentendő IFC alapján rajzolva.
 keywords: családszerkesztő, családszerkesztés, paraméter, paraméterek, képlet, képletek, láthatóság, igen nem, test, testek, doboz, kihúzás, extrude, forgatás, végigvezetés, profil, ív, logikai művelet, vágás, egyesítés, fogópont, munkasík, vázlat, új család, csatlakozó, csatlakozók, port, csőcsatlakozó, légcsatorna-csatlakozó, lefolyó, vízellátás
-from: 1ab31c10
+from: ee52caf1
 ---
 
 ## A szerkesztő megnyitása

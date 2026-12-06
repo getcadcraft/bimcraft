@@ -2,7 +2,7 @@
 title: Seinien, lattioiden ja kattojen runko
 summary: Luo mallista pystyrimat, pohjapuut, yläpuut, ylityspalkit, lattiapalkit, parret tai ristikot ja säilytä ne mallin mukana. Ne tehdään uudelleen, kun seinät, aukot, lattiat tai katto muuttuvat, ja Puutavara-taulukko on leikkuulista.
 keywords: TJI, I-palkki, palkin jänneväli, palkkitaulukko, lataa taulukko, runko, runkoaminen, pystyrima, rima, pohjapuu, yläpuu, ylityspalkki, kuningasrima, apurima, aukon reunapalkki, kynnys, tukipuu, nurkka, Kalifornian nurkka, T-liitos, lattiapalkki, reunapalkki, nauhapalkki, parsi, harjaparsi, laakson parsi, apuparsi, harjalauta, alakattopalkki, kurkkupuu, ristikko, puutavara, leikkuulista, board feet, 2x4, 2x6, jako, keskiöväli
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## Mitä teet

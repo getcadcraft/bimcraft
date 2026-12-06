@@ -2,7 +2,7 @@
 title: Mostrar e ocultar pisos, espaços e arestas
 summary: Desligue pisos para ver o interior de um edifício, mostre compartimentos e espaços, e ligue e desligue as linhas de aresta.
 keywords: pisos, níveis, andares, ocultar, isolar, compartimentos, espaços, ifcspace, arestas, visibilidade, corte
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## O que vai fazer

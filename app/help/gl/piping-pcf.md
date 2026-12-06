@@ -2,7 +2,7 @@
 title: Enviar tubaxe a un programa de tensións ou de isométricos, e lela de volta (PCF)
 summary: Escriba as liñas de tubaxe do modelo como ficheiro de compoñentes de tubaxe PCF, ou lea un ficheiro PCF dun programa de tensións ou de isométricos e debuxe a súa tubaxe como liñas.
 keywords: pcf, ficheiro de compoñentes de tubaxe, tensión de tubaxe, isométrico, isométricos, exportar, importar, tubaxe, planta, tubaxe de aceiro, mover un traballo, outro software
-from: 24f91355
+from: 428995f1
 ---
 
 ## O que vai facer

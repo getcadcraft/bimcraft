@@ -2,7 +2,7 @@
 title: "Climi futuri: alluvione, calore e incendi boschivi nel 2050 e nel 2080"
 summary: Rieseguire l'alluvione, l'anno energetico e una verifica preliminare degli incendi boschivi con clima futuro (scenari SSP2-4.5 e SSP5-8.5, anni 2050 e 2080) a partire da un pacchetto di dati climatici, mostrato affiancato al presente.
 keywords: clima, cambiamento climatico, futuro, 2050, 2080, ssp, cmip6, scenario, innalzamento del livello del mare, alluvione, calore, file meteo, epw, morph, energyplus, incendio boschivo, incendio di vegetazione, condizioni meteo di incendio
-from: 224ecd08
+from: 2ca4d3c5
 ---
 
 I dati climatici provengono da un **pacchetto di dati**, non dall'app. Attivare l'add-on {{ui:Climi futuri}} in Impostazioni › Add-on, oppure caricare un file pacchetto proprio nel blocco {{ui:Clima futuro}}.

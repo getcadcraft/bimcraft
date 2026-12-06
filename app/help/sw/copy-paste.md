@@ -2,7 +2,7 @@
 title: Nakili, bandika na rudufu vipengele vya maktaba
 summary: Nakili kipengele cha maktaba kilichowekwa na ukibandike mahali unapobofya, mahali pale pale karibu na cha asili, au kwenye modeli nyingine; nakili sifa za kipengele kingine chochote kama maandishi; tendua na urudie.
 keywords: nakili, bandika, rudufu, ubao wa kunakili, bandika mahali pale, kata, futa, chagua zote, tendua, rudia, menyu ya kuhariri, zaidi, kipengele cha maktaba, uwekaji, rudia, safu
-from: 6ac15931
+from: ef5f171c
 ---
 
 ## Utakachofanya

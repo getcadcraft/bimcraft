@@ -204,5 +204,14 @@
   "ec.u.give.floor": "Valor U {si} W/m²K per al càlcul de pèrdua de calor ({n} llosses de terra, nivell més baix)",
   "ec.u.env.note": "El botó del sostre escriu el valor U de la taula de la cambra de coberta, per a tot el conjunt, a cada element de coberta (IfcRoof i llosses tipificades com a coberta); el botó del terra escriu el valor U de la taula de terra elevat a les llosses de terra del nivell més baix. Un pas de desfer cada un. Una llosa plana de sostre sota una cambra de coberta no s'escriu: si les càrregues s'aturen en ella, introduïu la xifra manualment.",
   "ec.u.done.roof": "Valor U {si} W/m²K ({u} Btu/h·ft²·°F) escrit a {n} elements de coberta.",
-  "ec.u.done.floor": "Valor U {si} W/m²K ({u} Btu/h·ft²·°F) escrit a {n} llosses de terra."
+  "ec.u.done.floor": "Valor U {si} W/m²K ({u} Btu/h·ft²·°F) escrit a {n} llosses de terra.",
+  "ec.err.no-model": "Obriu primer un model.",
+  "ec.err.u-range": "El valor U està fora de rang.",
+  "ec.err.pack": "No s'ha pogut llegir el paquet del codi d'energia: {why}",
+  "ec.lib.ribd.empty": "buit",
+  "ec.lib.ribd.stray_end": "línia {n}: un final sense objecte",
+  "ec.lib.ribd.not_understood": "línia {n}: no es reconeix",
+  "ec.lib.ribd.value": "línia {n}: valor no reconegut",
+  "ec.lib.ribd.not_closed": "l'últim objecte no està tancat",
+  "ec.lib.ribd.no_ruleset": "no hi ha cap línia de conjunt de regles"
 }

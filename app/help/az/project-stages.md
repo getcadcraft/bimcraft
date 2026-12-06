@@ -2,7 +2,7 @@
 title: Layihə mərhələləri: brifdən sahə təlimatlarına qədər
 summary: Hədəf sahələri olan brifdən başlayın, çəkdikcə çatır və ya çatmır olduğunu görün, konsept variantlarını ona görə müqayisə edin, spesifikasiyaları və detalları tiplərlə əlaqələndirin, emal çertyojlarını nəzərdən keçirin və sahə təlimatlarını elementlərə görə qeyd edin.
 keywords: brif, məkan cədvəli, hədəf sahə, çatır, çatmır, otaqlar, konsept variantları, variantlar, kütlə, büdcə, spesifikasiya, spes, detal, konstruktiv detal, tip, emal çertyoju, nəzərdən keçirmə, təsdiqlə, yenidən təqdim, sahə təlimatı, düzəliş, səbəb, sahə, mərhələ
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## Nə edəcəksiniz

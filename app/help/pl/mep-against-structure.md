@@ -2,7 +2,7 @@
 title: Sprawdzanie rur i przewodów względem konstrukcji
 summary: Uruchom gotowe zestawy kolizji rur i przewodów ze ścianami, płytami, belkami i słupami, znajdź przebiegi bliżej konstrukcji niż ich izolacja i odstęp oraz wypisz otwory, jakich przebiegi potrzebują w ścianach i płytach, jako CSV i BCF.
 keywords: mep, kolizja, sprawdzanie kolizji, koordynacja, konstrukcja, ściany, płyty, belki, słupy, odstęp, kolizja miękka, izolacja, szczelina, otwór, otwory, przejście, tuleja, rdzeń, wiercenie rdzeniowe, roboty towarzyszące, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Co zrobisz

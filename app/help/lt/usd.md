@@ -2,7 +2,7 @@
 title: Modelio eksportavimas į USD
 summary: Atvirus IFC modelius įrašykite kaip USD, skirtą atvaizdavimui, scenos surinkimui ir kitoms 3D programoms, su kiekvieno elemento IFC klase, GlobalId ir savybėmis.
 keywords: usd, usda, usdc, usdz, openusd, eksportas, ifc, globalid, savybės, aukštai, disciplinos, scenos surinkimas, archviz, atvaizdavimas
-from: 2be5f7b8
+from: 579b7d32
 ---
 
 {{ui:USD}} įrankių juostoje įrašo viską, kas atverta (kiekvieną modelį, susietus modelius ten, kur juos įdėjote), kaip vieną USD failą.

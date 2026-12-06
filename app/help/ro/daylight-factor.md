@@ -2,7 +2,7 @@
 title: Estimarea luminii naturale din fiecare cameră
 summary: Factorul mediu de lumină naturală al fiecărei camere, din ferestrele ei, din suprafețele interioare și din cerul pe care îl vede fiecare fereastră, cu unghiul cerului măsurat în model. O estimare la început de proiect, nu o simulare și nu o verificare de cod.
 keywords: lumină naturală, factor de lumină naturală, factor mediu de lumină naturală, adf, componenta verticală a cerului, vsc, câștig solar, soare, valoare g, grilă, flux divizat, componenta cerului, componenta reflectată intern, fereastră, vitrare, unghi al cerului, obstrucție, umbrire, balcon, streașină, reflectanță, transmitanță, proiectare timpurie, analiză, camere, spații
-from: 5f300a78
+from: e38556ad
 ---
 
 Fila {{ui:Lumină naturală}} din panoul din dreapta calculează **factorul mediu de lumină naturală** al fiecărei camere: câtă din lumina unui cer acoperit de afară ajunge în cameră, în medie, ca procent. Citește camerele (spațiile) și ferestrele modelului IFC deschis. Nimic nu se modifică în model și nimic nu se încarcă.

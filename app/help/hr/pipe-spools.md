@@ -2,7 +2,7 @@
 title: Spoolovi čeličnih cijevi i listovi spoolova
 summary: Razrežite dionicu čelične cijevi sa sučeljenim zavarom na spoolove najveće duljine i na terenske zavare koje postavite, numerirajte ih i preuzmite list spoola za svaki spool (3D prikaz, duljine rezova, fitinzi, zavari, sastavnica) kao PDF i CSV; kanali dobivaju popis rezanja ravnih komada.
 keywords: spool, spoolovi, list spoola, izometrija, izrada, prefabrikacija, terenski zavar, radionički zavar, sučeljeni zavar, duljina reza, popis rezanja, sastavnica, bom, čelična cijev, raspored 40, broj linije, popis rezanja kanala, komadi kanala
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## Što ćete raditi

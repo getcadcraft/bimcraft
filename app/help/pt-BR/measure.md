@@ -2,7 +2,7 @@
 title: Medir distâncias, áreas de faces e localizações em 3D
 summary: Meça entre dois pontos de um modelo IFC com snap em cantos e arestas, leia a diferença ao longo de X, Y e Z e meça a área de uma face plana.
 keywords: medir, medição, distância, comprimento, cota, área, área da face, snap, canto, aresta, fita, régua, folga, localização, latitude, longitude, lat long, coordenadas, georreferência, conversão de mapa, EPSG, levantamento, leste, norte, WGS 84, datum
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## O que você vai fazer

@@ -2,7 +2,7 @@
 title: Zidovi iz nabora načrtov (PDF ali optični posnetek)
 summary: Spremenite strani PDF ali skenirane risbe v zidove, vrata in okna, en nivo za vsako stran, s stranjo, ohranjeno pod vsakim tlorisom.
 keywords: pdf, načrti, nabor načrtov, optični posnetek, skenirana risba, tiff, sled, zidovi iz pdf, zidovi iz optičnega posnetka, nivoji, strani, merilo, vrata, okna, zamah, polica, podlaga
-from: b70d9db7
+from: 1939c396
 ---
 
 ## Kaj boste naredili

@@ -154,7 +154,7 @@
   "ps.pc.flat.none": "{name} has no flat face to rest on. Turn it by hand.",
   "ps.pc.why.open": "it has {n} open edges, so its skin has holes",
   "ps.pc.why.nonmanifold": "it has {n} edges where three or more faces meet",
-  "ps.pc.why.flipped": "it has {n} places where neighbouring faces point opposite ways",
+  "ps.pc.why.flipped": "it has {n} places where neighboring faces point opposite ways",
   "ps.pc.why.inverted": "it is inside out",
   "ps.pc.why.selfintersect": "it passes through itself in {n} places",
   "ps.pc.why.empty": "it has no faces",

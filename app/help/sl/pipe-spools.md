@@ -2,7 +2,7 @@
 title: Jekleni cevni odseki in listi odsekov
 summary: Jekleni cevni vod razrežite na odseke, ki niso daljši od izbrane dolžine, in na montažne vare, ki jih postavite, oštevilčite jih in prenesite list za vsak odsek (3D pogled, dolžine rezov, fitingi, vari, kosovnik) kot PDF in CSV; kanali dobijo seznam rezanja ravnih kosov.
 keywords: odsek, odseki, list odseka, izometrija, izdelava, predizdelava, montažni var, delavniški var, stikovni var, dolžina reza, seznam rezanja, kosovnik, jeklena cev, razred 40, številka voda, seznam rezanja kanalov, kosi kanalov
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## Kaj boste naredili

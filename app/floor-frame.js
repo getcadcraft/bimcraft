@@ -24,6 +24,7 @@
  *   writeFrame(w, id, poly, holes, { offset, thickness, frame }) → figures             the pset and the quantities
  */
 import { round } from './model-write.js';
+import { cleanBB, bbLayout, bodyItems as bbItems, BB_PSET_KEYS } from './beam-block.js';   // 0.13 MW.108: the third construction (a cycle of imports that only meets inside functions)
 
 const IN = 25.4;
 export const FRAME_DEFAULTS = (metric = false) => (metric
@@ -34,6 +35,7 @@ const MIN_SPACING = 100, MAX_JOISTS = 600;
 
 const num = (v, d) => (Number.isFinite(Number(v)) && v !== '' && v !== null && v !== undefined ? Number(v) : d);
 export function cleanFrame(f) {
+  if (f && f.construction === 'beamblock') return cleanBB(f);   // 0.13 MW.108: beam and block (beam-block.js); an older build has no such branch and reads the floor as concrete
   if (!f || f.construction !== 'framed') return null;
   const d = FRAME_DEFAULTS(false);
   const spacing = num(f.spacing, d.spacing), sheathing = num(f.sheathing, d.sheathing), width = num(f.width, d.width);
@@ -52,7 +54,7 @@ export function shortSideDirection(poly) {
   return x1 - x0 <= y1 - y0 ? 0 : 90;   // joists run across the shorter way
 }
 /** The pieces of the line through point `o` with direction (c, s) that lie inside `rings` (an even-odd fill: the outer ring and its holes). [[t0, t1]…] along the line. */
-function clipLine(o, c, s, rings) {
+export function clipLine(o, c, s, rings) {
   const ts = [];
   for (const ring of rings) {
     for (let i = 0; i < ring.length; i++) {
@@ -101,6 +103,7 @@ const rect = (j, w) => {
 /** The solids of the body: the sheathing on top, the joist zone below (every joist, or one block). z from the level; `offset` = the floor's top. */
 export function bodyItems(w, poly, holes, { offset, thickness, frame }) {
   const f = cleanFrame(frame);
+  if (f.construction === 'beamblock') return bbItems(w, poly, holes, { offset, thickness, frame: f });
   const sh = Math.min(f.sheathing, thickness * 0.9), depth = thickness - sh;
   const items = [w.extrude(w.profileVoids(poly, holes || []), offset - sh, sh)];
   if (!f.joists3d) { items.push(w.extrude(w.profileVoids(poly, holes || []), offset - thickness, depth)); return items; }
@@ -110,6 +113,7 @@ export function bodyItems(w, poly, holes, { offset, thickness, frame }) {
 }
 export function readFrame(w, id) {
   const p = w.readPset(id, FRAME_PSET);
+  if (p && p.Construction === 'beamblock') return readBB(w, p);
   if (!p || p.Construction !== 'framed') return null;
   const mm = (k) => num(p[k], NaN) * w.unitMm;
   return cleanFrame({ construction: 'framed', spacing: mm('JoistSpacing'), direction: num(p.JoistDirection, 0), sheathing: mm('SheathingThickness'), width: mm('JoistWidth'),
@@ -118,6 +122,7 @@ export function readFrame(w, id) {
 /** The pset and the quantities for one floor; with no frame the pset says concrete (or is left alone when there never was one). */
 export function writeFrame(w, id, poly, holes, { offset, thickness, frame }) {
   const f = cleanFrame(frame);
+  if (f && f.construction === 'beamblock') return writeBB(w, id, poly, holes, { offset, thickness, frame: f });
   if (!f) {
     if (w.readPset(id, FRAME_PSET)) w.upsertPset(id, FRAME_PSET, [['Construction', 'IFCLABEL', 'concrete']]);
     return null;
@@ -128,4 +133,34 @@ export function writeFrame(w, id, poly, holes, { offset, thickness, frame }) {
     ['Joists3D', 'IFCBOOLEAN', f.joists3d], ['JoistCount', 'IFCCOUNTMEASURE', L.count], ['JoistLength', 'IFCLENGTHMEASURE', round(w.u(L.length))]]);
   w.upsertQto(id, FRAME_QTO, [['JoistCount', 'count', L.count], ['JoistLength', 'length', L.length], ['SheathingArea', 'area', L.sheathingArea], ['JoistVolume', 'volume', L.length * f.width * depth]]);
   return { ...L, depth, sheathing: sh };
+}
+
+// ---- 0.13 MW.108: beam and block in the same property set (Construction = beamblock; settings in the file's units, the counted figures beside them)
+const BB_NAMES = { beamWidth: 'BeamWidth', beamDepth: 'BeamDepth', bearing: 'Bearing', blockLength: 'BlockLength', blockWidth: 'BlockWidth', blockDepth: 'BlockDepth', topping: 'ToppingThickness', minGap: 'MinGap', lengthStep: 'LengthStep' };
+const BB_DENS = { beamDensity: 'BeamDensity', blockDensity: 'BlockDensity', toppingDensity: 'ToppingDensity' };
+function readBB(w, p) {
+  const o = { construction: 'beamblock', direction: num(p.BeamDirection, 0), start: p.BeamStart === undefined ? undefined : num(p.BeamStart, NaN) * w.unitMm, maxSpan: num(p.MaxSpan, 0) * w.unitMm,
+    beams3d: p.Beams3D === true || /^(\.?T\.?|true)$/i.test(String(p.Beams3D ?? '')), catalogue: p.CatalogueRow ? String(p.CatalogueRow) : '' };
+  for (const [k, n] of Object.entries(BB_NAMES)) o[k] = num(p[n], NaN) * w.unitMm;
+  for (const [k, n] of Object.entries(BB_DENS)) o[k] = num(p[n], NaN);
+  return cleanBB(o);
+}
+/** The settings rows of a beam-and-block floor (derived floors write these first; writeFloor then adds the counted figures). */
+export function bbSettingRows(w, f) {
+  const rows = [['Construction', 'IFCLABEL', 'beamblock']];
+  for (const [k, n] of Object.entries(BB_NAMES)) rows.push([n, 'IFCPOSITIVELENGTHMEASURE', round(w.u(f[k]))]);
+  for (const [k, n] of Object.entries(BB_DENS)) rows.push([n, 'IFCREAL', f[k]]);
+  rows.push(['BeamDirection', 'IFCREAL', round(f.direction, 4)], ['BeamStart', 'IFCLENGTHMEASURE', round(w.u(f.start))], ['Beams3D', 'IFCBOOLEAN', f.beams3d], ['CatalogueRow', 'IFCLABEL', f.catalogue || ''],
+    ['MaxSpan', 'IFCLENGTHMEASURE', round(w.u(f.maxSpan || 0))]);
+  return rows;
+}
+function writeBB(w, id, poly, holes, { offset, thickness, frame }) {
+  const f = cleanBB(frame), L = bbLayout(poly, holes, f);
+  const rows = bbSettingRows(w, f);
+  rows.push(['BeamCount', 'IFCCOUNTMEASURE', L.beamCount], ['BeamLength', 'IFCLENGTHMEASURE', round(w.u(L.beamLength))], ['BlocksWhole', 'IFCCOUNTMEASURE', L.blocksWhole], ['BlocksCut', 'IFCCOUNTMEASURE', L.blocksCut],
+    ['ToppingVolume', 'IFCVOLUMEMEASURE', round(L.toppingVolume / 1e9, 6)]);
+  w.upsertPset(id, FRAME_PSET, rows);
+  w.upsertQto(id, FRAME_QTO, [['BeamCount', 'count', L.beamCount], ['BeamLength', 'length', L.beamLength], ['BlocksWhole', 'count', L.blocksWhole], ['BlocksCut', 'count', L.blocksCut], ['ToppingVolume', 'volume', L.toppingVolume],
+    ['BeamVolume', 'volume', L.beamLength * f.beamWidth * f.beamDepth]]);
+  return { ...L, depth: thickness - Math.min(f.topping, thickness * 0.9), sheathing: Math.min(f.topping, thickness * 0.9) };
 }

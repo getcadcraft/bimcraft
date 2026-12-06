@@ -2,7 +2,7 @@
 title: I-sum ang mga dami, ilista ang mga elemento at i-schedule ang mga space
 summary: Bilangin ang mga elemento at i-sum ang kanilang haba, lawak, volume o anumang number property, nakapangkat ayon sa anumang property; ilista ang isang row bawat elemento; o i-schedule ang mga space kasama ang kanilang lawak at volume. Bawat isa ay nada-download bilang CSV.
 keywords: dami, quantity, quantities, takeoff, totals, sum, schedule, bill of quantities, boq, qto, csv, group by, count, haba, lawak, volume, mga space, mga kuwarto, room schedule, area schedule, listahan ng elemento
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## Ano ang gagawin mo

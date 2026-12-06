@@ -2,7 +2,7 @@
 title: Kutubxonadan oʻsimliklar joylashtirish
 summary: Kutubxonaning Plants manbasidan oʻsimlikni uning plan belgisi va voyaga yetgan oʻlchami bilan tanlang va modelga joylashtiring.
 keywords: oʻsimliklar, daraxtlar, butalar, landshaft, turlar, oʻsimliklar roʻyxati, kutubxona, cc0, belgi, voyaga yetgan oʻlcham
-from: be597e59
+from: 68845002
 ---
 
 ## Nima qilasiz

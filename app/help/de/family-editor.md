@@ -2,7 +2,7 @@
 title: Eine Familie bearbeiten
 summary: Ändern Sie Parameter, Formeln und Volumenkörper einer Familie, zeigen Sie Teile über einen Ja/Nein-Parameter an, schneiden und verbinden Sie Volumenkörper, geben Sie ihr Anschlüsse für Rohre und Kanäle und sehen Sie das Ergebnis aus der IFC-Datei, die sie speichern wird.
 keywords: Familieneditor, Familie bearbeiten, Parameter, Formel, Formeln, Sichtbarkeit, Ja Nein, Volumenkörper, Quader, Extrusion, extrudieren, Drehung, Sweep, Profil, Bogen, Boolesche Operation, Ausschneiden, Vereinigen, Differenz, Vereinigung, Griff, Griffe, Arbeitsebene, Skizze, neue Familie, Anschluss, Anschlüsse, Port, Ports, Rohranschluss, Kanalanschluss, Abfluss, Wasserversorgung
-from: 1ab31c10
+from: ee52caf1
 ---
 
 ## Den Editor öffnen

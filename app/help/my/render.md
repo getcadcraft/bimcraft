@@ -2,7 +2,7 @@
 title: မော်ဒယ်၏ ရုပ်ပုံကို render လုပ်ရန်
 summary: 3D view ၏ နေ့ရောင်ရုပ်ပုံ ထုတ်ရန်: ကောင်းကင်၊ site ၏ latitude တွင် နေ၊ နူးညံ့သော အရိပ်၊ ဖန်ပြတင်းများ; WebGPU ဖြင့် graphics card ပေါ်တွင် path traced၊ ကင်မရာ၊ အလင်းရောနှောခြင်း၊ grading၊ မြူနှင့် render queue ပါသည်။
 keywords: render, preset, presets, scene preset, အတွင်း, အပြင်, အပိုင်းဖြတ်ကြည့်ခြင်း, ည, one click, rendering, path tracing, path traced, ray tracing, global illumination, reflections, refraction, အရည်အသွေးမြင့်, photo, photoreal, realistic, ပုံ, image, png, still, ကောင်းကင်, နေ, နေ့ရောင်, အရိပ်, နူးညံ့သော အရိပ်, ambient occlusion, ဖန်, ပြတင်းပေါက်, သတ္တု, ပစ္စည်းများ, ထိတွေ့မှု, အလင်းရောင်, တိမ်ဖုံး, ညနေခင်း, studio, presentation, visualization, webgpu, denoise, ရုပ်ပိုင်း ကောင်းကင်, hdri, ies, အနက်အလင်းပိုင်း, ပန်ရမာ, အဖြူရောင် ချိန်ညှိမှု, အလင်းရောနှော်ခြင်း, render elements, exr, 16-bit png, မြူ, caustics, render တန်းစီစာရင်း
-from: beb74cc7
+from: fe98df4c
 ---
 
 toolbar ပေါ်ရှိ {{ui:Render}} က 3D view ၏ နေ့ရောင်ပုံဆင်တူသော ရုပ်ပုံကို ထုတ်သည်: ကောင်းကင်၊ site ၏ latitude က နေကို ထားသည့်နေရာ၊ နူးညံ့သော အရိပ်၊ ကောင်းကင်တစ်ခုလုံးမှ အလင်းကြောင့် မှောင်သော ထောင့်များ၊ နှင့် ဖန်သို့မဟုတ် သတ္တုကဲ့သို့ မြင်ရသော အရောင်များ။ မော်ဒယ်နှင့် ဖိုင်ကို ပြောင်းလဲမည် မဟုတ်ပါ။

@@ -2,7 +2,7 @@
 title: Revisar o modelo cun visor de RV
 summary: Percorre o modelo IFC a tamaño real nun visor de RV: salta, xira, mide, ábreo por corte, coloca incidencias BCF cunha imaxe, ve o modelo como maqueta de mesa e atende aos demais dunha sesión en directo.
 keywords: rv, realidade virtual, visor, webxr, xr, inmersivo, quest, oculus, vive, index, pico, percorrer, percorrido, teletransporte, revisión de deseño, coordinación, revisión, medir, sección, corte, incidencia, incidencias, bcf, sobre mesa, maqueta a escala, presenza, avatares, en directo, xuntos
-from: 8994b36d
+from: 0c614a89
 ---
 
 {{ui:VR}} na barra de ferramentas métete dentro do modelo cun visor de RV, a tamaño real. Estás de pé onde está a cámara da vista 3D, no chan baixo ela, mirando ao mesmo lado. O visor mostra o que mostra a vista 3D: os pisos, elementos e modelos ocultos seguen ocultos, e os materiais pintados veñen igualmente. Non se sube nada: o navegador o debuxa neste computador (ou no navegador do propio visor).

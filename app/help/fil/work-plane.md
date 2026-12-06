@@ -2,7 +2,7 @@
 title: Ang work plane: itakda, ipakita, tingnan nang tuwid dito
 summary: Ang work plane ang plane na ginagamit ng model lines, model text at ng Work Plane Viewer. Itakda ito sa isang level, face, named reference plane o linya; ipakita ito sa mga view; buksan ang viewer para gumuhit sa patayong plane.
 keywords: work plane, itakda ang work plane, ipakita ang work plane, reference plane, work plane viewer, named plane, face, level, patayong plane, vertical plane, gumuhit sa pader, elevation drawing, snap, alignment, ref plane
-from: 8aceee1d
+from: 0a10b5c2
 ---
 
 ## Ano ang gagawin mo

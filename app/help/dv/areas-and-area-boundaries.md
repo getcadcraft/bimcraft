@@ -2,7 +2,7 @@
 title: ބޮޑުމިންތަކާއި ބޮޑުމިންގެ ހައްދުތައް
 summary: ތިޔަ ގެންނަ ހައްދުގެ ލައިންތަކުގެ ތެރޭ ބިލްޑިންގ ބޮޑުމިން (gross) ނުވަތަ ކިރާޔަށްދޭ ބޮޑުމިން (rentable) ކުރާ، ފާރުތަކުން ނަގާ ހައްދުތަކާ ހަމައަށް ކުރާ، އަދި ބޮޑުމިންތައް ޝެޑިއުލްގައި ލިސްޓް ކުރާ.
 keywords: area, areas, area boundary, area scheme, gross building area, gross floor area, GFA, rentable, area plan, schedule of areas, pick walls, not enclosed, ބޮޑުމިން, ބޮޑުމިންގެ ހައްދު, ސްކީމް, ކިރާޔަށްދޭ, ފާރު ނަގާ, ބަންދު ނުވާ
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## ކުރާ ކަންތައް

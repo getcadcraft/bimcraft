@@ -48,7 +48,8 @@ import { KEY_SPAN } from './ifc-model.js';
 import { runOf, runEdges, faceRegion, snapTo } from './measure.js';
 import { cleanVolume, cellPlanes, polyhedron, modelSpec, capSpec, specKey, clipGlsl } from './section-volume.js';
 import { openAcross, stencilIndex } from './caps-closed.js';
-import { onMouse } from './input-mouse.js';   // 0.5 IP.1: the input profile's buttons and wheel
+import { onMouse } from './input-mouse.js';
+import { footprint, buildDoor, doorMotion, doorState, PASS } from './walk-doors.js';   // MW.70   // 0.5 IP.1: the input profile's buttons and wheel
 
 const CLIP_EPS = 0.0005;   // m: section planes sit this far outside the kept part (setClip)
 
@@ -59,9 +60,10 @@ const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 export const SECTION_AXES = { top: { i: 1, label: 'Top' }, front: { i: 2, label: 'Front' }, side: { i: 0, label: 'Side' } };
 
 export class Viewer3D {
-  constructor(canvas, { onPick = () => {} } = {}) {
+  constructor(canvas, { onPick = () => {}, onContext = null } = {}) {
     this.canvas = canvas;
     this.onPick = onPick;
+    this.onContext = onContext;   // FX.767: (event, key | null) a right-click (not a drag) in the view; the app shows its menu
     // stencil: filled cut faces (0.4 B5). Clipping is per material (localClippingEnabled): every material shares
     // `this.clip` (the section's planes), so the capping passes can be clipped by one plane only.
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, stencil: true });
@@ -931,7 +933,7 @@ export class Viewer3D {
       if (multi) { if (!fingers.size) multi = false; down = null; return; }
       if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > slack(e)) { down = null; return; }
       down = null;
-      if (this.walk) return;   // a drag looks round; clicks do nothing while walking
+      if (this.walk) { if (e.button === 0) this.clickDoor(this.hitAt(e.clientX, e.clientY, ray)?.id ?? null); return; }   // a drag looks round; a click opens the door it is on (MW.70), nothing else
       if (this.walkPick) { if (e.button === 0) { const h = this.hitAt(e.clientX, e.clientY, ray); this.walkPick(h ? h.point : null); } return; }
       if (this.measuring) { if (e.button === 0) this.measuring.click(e.clientX, e.clientY, e); return; }
       if (this.placing) {
@@ -947,6 +949,26 @@ export class Viewer3D {
         this.select([...next]);
       } else this.select(id);
       this.onPick(this.selected, { added: e.ctrlKey || e.metaKey || e.shiftKey, key: id });
+    });
+    // FX.767: a right-click without a drag (a right-button drag pans) asks the app for its menu, with the element under the pointer.
+    // Linux and macOS send `contextmenu` on the press, Windows on the release: the press waits for the release, a late one is checked against it.
+    let rdown = null, rlast = null;
+    const askMenu = (e) => {
+      if (!this.onContext || this.walk || this.walkPick || this.measuring || this.placing) return;
+      this.onContext(e, this.hitAt(e.clientX, e.clientY, ray)?.id ?? null);
+    };
+    this.canvas.addEventListener('pointerdown', (e) => { if (e.button === 2) { rdown = { x: e.clientX, y: e.clientY, moved: false, ev: null }; rlast = null; } });
+    this.canvas.addEventListener('pointermove', (e) => { if (rdown && Math.hypot(e.clientX - rdown.x, e.clientY - rdown.y) > slack(e)) rdown.moved = true; });
+    this.canvas.addEventListener('pointerup', (e) => {
+      if (e.button !== 2 || !rdown) return;
+      const d = rdown; rdown = null;
+      const moved = d.moved || Math.hypot(e.clientX - d.x, e.clientY - d.y) > slack(e);
+      if (d.ev) { if (!moved) askMenu(d.ev); } else rlast = { moved, t: Date.now() };
+    });
+    this.canvas.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      if (rdown) { rdown.ev = e; return; }
+      if (rlast && !rlast.moved && Date.now() - rlast.t < 400) { rlast = null; askMenu(e); }
     });
   }
 
@@ -1094,7 +1116,7 @@ export class Viewer3D {
    * Q / E or PageUp / PageDown up and down while gravity is off. A drag looks round.
    */
   startWalk(point, opts = {}) {
-    const o = { height: 1.6, speed: 1.4, gravity: true, collide: true, radius: 0.25, step: 0.4, ...opts };
+    const o = { height: 1.6, speed: 1.4, gravity: true, collide: true, doors: true, radius: 0.25, step: 0.4, ...opts };
     const d = new THREE.Vector3(); this.camera.getWorldDirection(d);
     const yaw = Math.atan2(-d.x, -d.z);
     this.walk = { o, pos: new THREE.Vector3(point[0], point[1] + o.height, point[2]), yaw, pitch: 0, vy: 0, keys: new Set(), last: 0 };
@@ -1102,11 +1124,13 @@ export class Viewer3D {
     this.walkFrom = { p: this.camera.position.clone(), t: this.controls.target.clone(), near: this.camera.near };
     this.camera.near = 0.05; this.camera.updateProjectionMatrix();
     this.settle();
+    this.setWalkDoors(this.walkDoorList?.() || []);
     this.applyWalk();
     if (!this._walkKeys) {
       const k = (e, on) => {
         if (!this.walk || e.target.closest?.('input, textarea, select')) return;   // i18n-ignore: a CSS selector
         const key = e.key.toLowerCase();
+        if (key === 'f' && on && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); this.pushDoor(); this.walkLoop(); return; }   // MW.70: open the door in front
         if (['w', 'a', 's', 'd', 'q', 'e', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'pageup', 'pagedown', 'shift'].includes(key)) {
           if (on) this.walk.keys.add(key); else this.walk.keys.delete(key);
           if (key !== 'shift') e.preventDefault();
@@ -1119,6 +1143,134 @@ export class Viewer3D {
       window.addEventListener('blur', this._walkKeys.blur);
     }
   }
+  // ---- MW.70: doors that open as you walk up to them (maths in walk-doors.js). The model, the file and undo are not touched: an opening door is
+  // drawn as a moving copy of its triangles (the original is left out through vis.proxied) and put back, exactly, when it shuts or Walk stops.
+  /** Give Walk the doors read from the file (walk-doors.js readDoors): each is measured from its own triangles. */
+  setWalkDoors(found) {
+    this.clearWalkDoors();
+    if (!found.length) return;
+    const by = new Map(found.map((d) => [d.key, d]));
+    const pts = new Map(), runs = new Map();
+    const v = new THREE.Vector3();
+    for (const m of this.meshes) {
+      const b = m.userData.batch, E = b.elems, P = b.positions;
+      m.updateMatrixWorld(true);
+      for (let r = 0; r < E.ids.length; r++) {
+        const key = E.ids[r];
+        if (!by.has(key)) continue;
+        if (!runs.has(key)) { runs.set(key, []); pts.set(key, { xz: [], y0: Infinity, y1: -Infinity }); }
+        runs.get(key).push({ m, r });
+        const q = pts.get(key);
+        for (let i = E.v0[r], end = E.v0[r] + E.vn[r]; i < end; i++) {
+          v.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]).applyMatrix4(m.matrixWorld);
+          q.xz.push(v.x, v.z); if (v.y < q.y0) q.y0 = v.y; if (v.y > q.y1) q.y1 = v.y;
+        }
+      }
+    }
+    const doors = [];
+    for (const [key, q] of pts) { const d = buildDoor(by.get(key), footprint(q.xz), q.y0, q.y1); if (d) doors.push(d); }
+    this.walkDoors = { doors, runs, proxies: new Map(), manual: new Set() };
+  }
+  clearWalkDoors() {
+    const W = this.walkDoors;
+    if (!W) return;
+    for (const p of W.proxies.values()) this.dropProxy(p);
+    W.proxies.clear();
+    this.walkDoors = null;
+    if (this.vis.proxied.size) { this.vis.proxied.clear(); this.vis.version++; this.applyVisibility(false); }
+  }
+  dropProxy(p) {
+    for (const g of p.groups) { g.group.removeFromParent(); g.mesh.geometry.dispose(); g.mesh.material.dispose(); }
+  }
+  makeProxy(door) {
+    const W = this.walkDoors, motion = doorMotion(door, door.s?.side), two = motion.kind === 'double';
+    const tris = [[], []], v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    let base = null;
+    for (const { m, r } of W.runs.get(door.key)) {
+      const b = m.userData.batch, E = b.elems, P = b.positions, I = b.indices;
+      base = base || m.material[0];
+      for (let t = E.t0[r], end = E.t0[r] + E.tn[r]; t < end; t++) {
+        let cu = 0;
+        for (let k = 0; k < 3; k++) { const i = I[t * 3 + k]; v[k].set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]).applyMatrix4(m.matrixWorld); cu += ((v[k].x - door.cx) * door.ux + (v[k].z - door.cz) * door.uz) / 3; }
+        const to = tris[two && cu > 0 ? 1 : 0];
+        for (let k = 0; k < 3; k++) to.push(v[k].x, v[k].y, v[k].z);
+      }
+    }
+    const groups = [];
+    for (let j = 0; j < (two ? 2 : 1); j++) {
+      if (!tris[j].length) continue;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(tris[j]), 3));
+      geo.computeVertexNormals();
+      const mat = base.clone();
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.userData.nSolid = tris[j].length / 9;
+      mesh.userData.walkDoor = door.key;
+      const group = new THREE.Group();
+      group.add(mesh);
+      this.scene.add(group);
+      groups.push({ group, mesh, leaf: two ? j : 0, base: { opacity: mat.opacity, transparent: mat.transparent, depthWrite: mat.depthWrite } });
+    }
+    return { door, groups, meshes: groups.map((g) => g.mesh), open: 0, motion };
+  }
+  /** One frame of every door. eye / forward default to the walker's. → true while a door still moves or waits to shut. */
+  stepWalkDoors(dt, eye = null, auto = null) {
+    const W = this.walkDoors;
+    if (!W || !W.doors.length) return false;
+    const w = this.walk;
+    const e = eye || { x: w.pos.x, y: w.pos.y, z: w.pos.z, fx: this.walkForward(false).x, fz: this.walkForward(false).z };
+    const opens = doorState(W.doors, e, dt, { auto: auto === null ? w?.o.doors !== false : auto, manual: W.manual });
+    let changed = false, busy = false;
+    W.doors.forEach((d, i) => {
+      const open = opens[i];
+      let p = W.proxies.get(d.key);
+      if (open > 0 && !p) { p = this.makeProxy(d); W.proxies.set(d.key, p); this.vis.proxied.add(d.key); changed = true; }
+      else if (open === 0 && p) { this.dropProxy(p); W.proxies.delete(d.key); this.vis.proxied.delete(d.key); changed = true; p = null; }
+      if (d.s && (d.s.p > 0 && d.s.p < 1 || (d.s.want && d.s.away > 0) || (!d.s.want && d.s.p > 0))) busy = true;
+      if (!p) return;
+      p.open = open;
+      const M = p.motion;
+      for (const g of p.groups) {
+        if (M.kind === 'swing' || M.kind === 'double') { const L = M.leaves[g.leaf]; g.group.position.set(L.hx, 0, L.hz); g.mesh.position.set(-L.hx, 0, -L.hz); g.group.rotation.y = L.angle * open; }
+        else if (M.kind === 'slide') g.group.position.set(M.slide.dx * open, 0, M.slide.dz * open);
+        else { g.mesh.material.transparent = true; g.mesh.material.depthWrite = false; g.mesh.material.opacity = g.base.opacity * (1 - 0.85 * open); }
+        g.group.updateMatrixWorld(true);
+      }
+    });
+    if (changed) { this.vis.version++; this.applyVisibility(false); }
+    return busy || changed;
+  }
+  /** A saved walk playing back: the doors open and shut for the eye it passes (pos, dir in view coordinates), the same as when it was walked. */
+  playDoorsAt(pos, dir, dt) {
+    if (!this.walkDoors) this.setWalkDoors(this.walkDoorList?.() || []);
+    if (this.walkDoors) this.stepWalkDoors(Math.min(0.1, dt), { x: pos[0], y: pos[1], z: pos[2], fx: dir[0], fz: dir[2] }, true);
+  }
+  /** F: open the unlocked door in front of the eye (within 1.5 m); a locked one says so. */
+  pushDoor() {
+    const W = this.walkDoors, w = this.walk;
+    if (!W || !w) return;
+    const f = this.walkForward(false);
+    let best = null, bd = 1.5;
+    for (const d of W.doors) {
+      if (d.y0 - 0.6 > w.pos.y || d.y1 + 1.2 < w.pos.y) continue;
+      const dx = d.cx - w.pos.x, dz = d.cz - w.pos.z, l = Math.hypot(dx, dz) || 1;
+      const dist = this.doorDist(d, w.pos.x, w.pos.z);
+      if (dist < bd && (dx * f.x + dz * f.z) / l > 0.34) { best = d; bd = dist; }
+    }
+    if (!best) return;
+    if (best.locked) { this.onWalkNote?.('locked'); return; }
+    W.manual.add(best.key);
+  }
+  doorDist(d, x, z) { const h = d.len / 2, t = Math.max(-h, Math.min(h, (x - d.cx) * d.ux + (z - d.cz) * d.uz)); return Math.hypot(x - d.cx - d.ux * t, z - d.cz - d.uz * t); }
+  /** A click while walking: the door under it (within 1.5 m) opens, or says it is locked. */
+  clickDoor(key) {
+    const W = this.walkDoors, w = this.walk;
+    const d = key !== null && W ? W.doors.find((x) => x.key === key) : null;
+    if (!d || !w || this.doorDist(d, w.pos.x, w.pos.z) > 1.5) return;
+    if (d.locked) { this.onWalkNote?.('locked'); return; }
+    W.manual.add(d.key);
+    this.walkLoop();
+  }
   /** A walk key held by an on-screen button (touch): 'w' 'a' 's' 'd' 'q' 'e', on = pressed. */
   walkKey(key, on) {
     if (!this.walk) return;
@@ -1130,6 +1282,7 @@ export class Viewer3D {
     const f = this.walkForward(true);
     this.controls.target.copy(this.walk.pos).addScaledVector(f, 3);
     this.camera.near = this.walkFrom?.near || this.camera.near; this.camera.updateProjectionMatrix();
+    this.clearWalkDoors();
     this.walk = null;
     this.controls.enabled = true;
     this.controls.update();
@@ -1155,7 +1308,9 @@ export class Viewer3D {
   /** The first solid surface a ray meets (what is drawn solid and kept by a section), or null. */
   walkRay(from, dir, far) {
     const ray = new THREE.Raycaster(from, dir, 0, far);
-    const h = ray.intersectObjects(this.meshes.filter((m) => this.isShown(m) && !m.userData.space), false).find((x) => x.faceIndex < x.object.userData.nSolid && this.keeps(x.point));
+    const list = this.meshes.filter((m) => this.isShown(m) && !m.userData.space);
+    if (this.walkDoors) for (const p of this.walkDoors.proxies.values()) if (p.open <= PASS) list.push(...p.meshes);   // MW.70: a door more than 80% open does not stop you
+    const h = ray.intersectObjects(list, false).find((x) => x.faceIndex < x.object.userData.nSolid && this.keeps(x.point));
     return h || null;
   }
   /** Gravity: the floor under the eye (looking down from just above the knees, so a step up is found too). */
@@ -1180,7 +1335,8 @@ export class Viewer3D {
       if (!w) return;
       const dt = Math.min(0.05, w.last ? (time - w.last) / 1000 : 0.016);
       w.last = time;
-      const moving = this.walkStep(dt);
+      const animating = this.stepWalkDoors(dt);
+      const moving = this.walkStep(dt) || animating;
       this.applyWalk();
       if (moving) this._walkRaf = requestAnimationFrame(tick); else w.last = 0;
     };

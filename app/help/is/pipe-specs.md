@@ -2,7 +2,7 @@
 title: Pípuforskriftir, lokar, stillar og fjölskyldur framleiðenda
 summary: Settu upp þínar eigin pípuforskriftir (stærðartöflur með efni, tengingu og grófleika), geymdar í líkanaskránni; settu lokar, síu og stilla á leiðslur; og fluttu inn loka- eða búnaðarlíkan framleiðanda sem fjölskyldu með tengipunktum.
 keywords: pípuforskrift, pípuforskriftir, pípulagnaforskrift, pípuflokkur, sérsniðin pípa, stærðartafla, rör, hreinlætisrör, ryðfrítt, listi, ytra þvermál, veggþykkt, innra þvermál, grófleiki, þrýstiflokkur, csv, json, innflutningur, útflutningur, töflureiknir, staðall, bpe, din, en 10357, en 10255, loki, lokar, hliðarloki, jöfnunarloki, stýriloki, sía, stillir, rúmmálsstillir, brunastillir, oem, framleiðandi, fjölskylda, fjölskyldur, tengi, tenging, step, obj, gltf, ifc, ofn, konvektor, plötuhitari, loftmeðhöndlunareining, dreifari, grind
-from: bc2f7c4e
+from: 5ac7b7b4
 ---
 
 ## Hvað þú gerir

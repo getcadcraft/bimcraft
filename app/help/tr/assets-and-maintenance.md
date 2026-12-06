@@ -2,7 +2,7 @@
 title: Varlık verilerini ve bakım kaydını modelde tutun
 summary: Teslim edilen IFC modelini binayı işletmek için kullanın: ekipman ve donanımlar için üretici, model, seri numarası, garanti ve servis ömrü ile yapılan bakımın kaydı; hepsi IFC'nin içine yazılır.
 keywords: teslim, iskan belgesi, tamamlanma belgesi, as-built, teslim paketi, varlıklar, varlık kaydı, tesis yönetimi, fm, işletme, bakım, servis, garanti, seri numarası, barkod, üretici, marka, model, servis ömrü, teslim, cobie, dijital ikiz, gecikmiş, vadesi gelen, iş emri
-from: b84ac492
+from: ff3ac957
 ---
 
 Sağ paneldeki {{ui:Varlıklar}} sekmesi, açık IFC modelini binanın ekipman kaydına dönüştürür. Her şey IFC'nin kendi özellik kümelerine ve görevlerine yazılır; böylece dosyayı açan bir sonraki program da onu okur. Hiçbir şey yüklenmez, sunucu gerekmez: saklamak için IFC'yi kaydedin.

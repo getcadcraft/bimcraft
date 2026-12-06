@@ -2,7 +2,7 @@
 title: Hudud, unda bino va uning sathlari
 summary: Hududning konturini chizing, binoni hududda joylashtiring va burang, sathlarni berilgan balandliklarda qoʻshing yoki bino balandligini boʻlib qoʻying va tanlagan sathda chizing.
 keywords: hudud, sayt rejasi, qurilish chizigʻi, chekinish, servitut, yoʻl huquqi, mulk chegarasi, uchastka, yer uchastkasi, chegara, binoni joylashtirish, binoni burish, sathlar, qavatlar, pollar, sathlar qoʻshish, balandlikni boʻlish, qavatdan qavatgacha, IfcSite, IfcBuilding, IfcBuildingStorey, fazoviy tuzilma
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Nima qilasiz

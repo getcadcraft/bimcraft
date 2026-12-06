@@ -2,7 +2,7 @@
 title: Semak model dalam set kepala VR
 summary: Berjalan dalam model IFC pada saiz penuh dalam set kepala VR: melompat, berpusing, mengukur, memotongnya terbuka, meletakkan isu BCF dengan gambar, lihat sebagai model atas meja, dan jumpa orang lain dalam sesi langsung.
 keywords: vr, realiti maya, set kepala, webxr, xr, mendalam, quest, oculus, vive, index, pico, berjalan melalui, panduan langkah demi langkah, teleport, semakan reka bentuk, penyelarasan, semak, ukur, keratan, potong, isu, bcf, atas meja, model skala, kehadiran, avatar, langsung, bersama
-from: 8994b36d
+from: 0c614a89
 ---
 
 {{ui:VR}} pada bar alat meletakkan anda di dalam model dengan set kepala VR, pada saiz penuh. Anda berdiri di tempat kamera pandangan 3D, di lantai di bawahnya, menghadap arah yang sama. Set kepala memaparkan apa yang dipaparkan oleh pandangan 3D: tingkat, elemen dan model yang tersembunyi kekal tersembunyi, dan bahan yang dicat dibawa bersama. Tiada apa-apa dimuat naik: pelayar melukisnya pada komputer ini (atau dalam pelayar set kepala itu).

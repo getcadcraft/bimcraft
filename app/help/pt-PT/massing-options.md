@@ -2,7 +2,7 @@
 title: Opções de volumetria lado a lado
 summary: Mantenha várias opções de volumetria no mesmo modelo, torne uma a opção atual, verifique-a contra as linhas de construção e as servidões do local, traga volumetria do ModelCraft e desenvolva a opção escolhida em paredes e pavimentos.
 keywords: volumetria, massa, opção, opções, conjunto de opções, esquema, conceito, desenho conceptual, fase 2, alternativas, comparar opções, opção atual, massa do edifício, push pull, modelcraft, civilcraft, área bruta de pavimento, implantação, volume, desenvolver massa, servidão, linha de construção, recuo
-from: 69a01459
+from: 5cf06f59
 ---
 
 ## Objetivo

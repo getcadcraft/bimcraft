@@ -2,7 +2,7 @@
 title: Estimer les charges de chauffage et de refroidissement
 summary: Pour chaque pièce : sa déperdition thermique, son chauffage sur une année en degrés-jours et son pic de refroidissement, à partir de ce qui la délimite dans le modèle et du coefficient U de chaque élément, avec toutes les données affichées. Outil d'aide à la conception, et non un calcul de conformité.
 keywords: énergie, chauffage, refroidissement, déperdition, charge thermique, charge de refroidissement, coefficient U, transmittance thermique, degrés-jours, hdd, ventilation, renouvellements d'air, apports internes, apport solaire, lambda, conductivité, isolation, avant-projet, analyse, pièces, espaces
-from: ec312d20
+from: 28bcb3f6
 ---
 
 Dans l'onglet {{ui:Éclairage naturel}}, après {{ui:Calculer}}, ouvrez {{ui:Charges de chauffage et de refroidissement}} et cliquez sur {{ui:Calculer les charges}}. Chaque pièce reçoit sa **déperdition thermique** par jour froid de référence, son **chauffage sur une année** et son **pic de refroidissement** par jour chaud. Rien n'est envoyé ; rien ne change dans le modèle, sauf si vous saisissez un coefficient U.

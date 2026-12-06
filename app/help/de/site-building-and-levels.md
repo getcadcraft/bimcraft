@@ -2,7 +2,7 @@
 title: Das Grundstück, das Gebäude darauf und seine Geschosse
 summary: Zeichnen Sie den Umriss des Grundstücks, platzieren und drehen Sie das Gebäude darauf, fügen Sie Geschosse in festgelegten Höhen hinzu oder teilen Sie die Gebäudehöhe auf, und zeichnen Sie auf dem gewählten Geschoss.
 keywords: Grundstück, Lageplan, Baulinie, Grenzabstand, Dienstbarkeit, Wegerecht, Grundstücksgrenze, Flurstück, Parzelle, Grenze, Gebäudeplatzierung, Gebäude drehen, Gebäude platzieren, Geschosse, Stockwerke, Etagen, Geschosse hinzufügen, Höhe aufteilen, Geschosshöhe, IfcSite, IfcBuilding, IfcBuildingStorey, räumliche Struktur
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Was Sie tun

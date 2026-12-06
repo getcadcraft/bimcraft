@@ -2,7 +2,7 @@
 title: Kagua modeli dhidi ya IDS ya mteja
 summary: Pakia faili la .ids ulilopewa na uone kila kipengele kisichokidhi katika Matatizo, kabla ya kuwasilisha IFC.
 keywords: ids, information delivery specification, buildingsmart, mahitaji, utoaji, kagua, uthibitishaji, qa, eir, bep, sifa, uainishaji, nyenzo, ununuzi
-from: 7b960222
+from: bfb7e801
 ---
 
 ## Utakachofanya

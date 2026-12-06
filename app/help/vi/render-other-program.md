@@ -2,7 +2,7 @@
 title: Vẽ ảnh bằng chương trình khác
 summary: Bộ dò đường tích hợp sẵn vẽ ảnh Kết xuất; chương trình khác chỉ vẽ được qua một tiện ích bổ sung công cụ kết xuất trong CadCraft Studio. Những gì được chuyển sang, và lý do một số chương trình không bao giờ được đề xuất.
 keywords: kết xuất, công cụ, chương trình bên ngoài, công cụ của tiện ích bổ sung, studio, nền, hàng đợi, usd, gltf, vẽ bởi, blender, gpl
-from: 652b413c
+from: d7eb620b
 ---
 
 Ảnh trong {{ui:Kết xuất}} được vẽ bởi **các công cụ tích hợp sẵn**: Nhanh và Bộ dò đường, trên trình duyệt và trong CadCraft Studio. Chương trình khác chỉ có thể vẽ ảnh khi một **tiện ích bổ sung công cụ kết xuất** đưa nó vào: xem [Thêm một công cụ kết xuất bằng tiện ích bổ sung](topic:render-engine-addons). Để chuyển cảnh sang chương trình khác và tiếp tục làm việc ở đó, dùng [Mở cảnh trong chương trình khác](topic:render-open-in) hoặc [Gửi cảnh tới công cụ trò chơi](topic:render-unreal).

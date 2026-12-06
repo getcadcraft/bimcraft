@@ -2,7 +2,7 @@
 title: Murs a partir d'un conjunt de plànols (PDF o escaneig)
 summary: Converteix les pàgines d'un PDF, o d'un plànol escanejat, en murs, portes i finestres, un nivell per cada pàgina, amb la pàgina guardada sota cada planta.
 keywords: pdf, plànols, conjunt de plànols, escaneig, plànol escanejat, tiff, calca, murs a partir d'un pdf, murs a partir d'un escaneig, nivells, pàgines, escala, portes, finestres, gir, ampit, subjacent
-from: b70d9db7
+from: 1939c396
 ---
 
 ## Què faràs

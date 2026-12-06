@@ -2,7 +2,7 @@
 title: Titik untuk penandaan tapak dan semakan seperti dibina
 summary: Nombor tempat kru menandakan tapak daripada model (pusat tiang, hujung dinding, bolt sauh, lubang tembus, mana-mana elemen yang anda pilih), tulis untuk stesen jumlah, kemudian baca titik seperti dibina yang diukur kru dan lihat apa yang terkeluar.
 keywords: titik penandaan, penandaan tapak, tandakan tapak, stesen jumlah, tinjauan, fail titik, csv, txt, pnezd, penzd, xyz, northing, easting, aras, seperti dibina, semak, toleransi, sisihan, bolt sauh, pusat tiang, hujung dinding, lubang tembus, koordinat tinjauan, penukaran peta
-from: acea9606
+from: 00e14a8c
 ---
 
 Tab {{ui:Points}} di sebelah kanan membuat titik yang akan ditandakan oleh kru di tapak daripada model terbuka, dan menyemak titik yang mereka ukur selepas itu.

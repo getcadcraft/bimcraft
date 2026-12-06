@@ -2,7 +2,7 @@
 title: Pintar materiales en paredes, pisos y techos
 summary: Emoĩ material brick, siding, shingles, madera, piedra, tile, hormigón, stucco, ground, glass térã metal peteĩ elemento opa-pe térã peteĩ lado-pe, IFC-pe oguarda ha render imagen-pe ohechauka.
 keywords: pintar, material, materiales, acabado, acabados, textura, ladrillo, siding, tejas, techado, madera, piedra, cerámica, hormigón, revoque, césped, grava, vidrio, metal, lado de pared, interior, exterior, acabado de piso, ambiente, estilo de superficie
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Pintar}} toolbar-pe oabri biblioteca material 3D vista-pe: ladrillo ha bloque, siding, techado, madera, piedra, cerámica, hormigón, stucco, suelo, vidrio ha metal.

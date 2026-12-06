@@ -2,7 +2,7 @@
 title: Prikaži i sakrij spratove, prostorije i ivice
 summary: Isključi spratove da vidiš unutrašnjost zgrade, prikaži sobe i prostorije, i uključuj i isključuj linije ivica.
 keywords: spratovi, nivoi, podovi, sakrij, izoluj, sobe, prostorije, ifcspace, ivice, vidljivost, presjek
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## Šta ćeš uraditi

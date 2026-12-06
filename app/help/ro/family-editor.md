@@ -2,7 +2,7 @@
 title: Editarea unei familii
 summary: Modificați parametrii, formulele și solidele unei familii, arătați piese printr-un parametru Da / Nu, tăiați și uniți solide, dați-le conectori pentru conducte și canale și vedeți rezultatul desenat din IFC-ul pe care îl va salva.
 keywords: editor de familii, editare familie, parametru, parametri, formulă, formule, vizibilitate, da nu, solid, solide, cutie, extrudare, revoluție, baleiere, profil, arc, boolean, booleene, tăiere, unire, diferență, reuniune, mâner, mânere, plan de lucru, schiță, familie nouă, conector, conectori, port, porturi, conector de țeavă, conector de canal, scurgere, alimentare cu apă
-from: 1ab31c10
+from: ee52caf1
 ---
 
 ## Deschiderea editorului

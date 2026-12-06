@@ -2,7 +2,7 @@
 title: Mal materialer på vegger, dekker og tak
 summary: Gi elementer et materiale som murstein, kledning, takstein, tre eller flis, på hele elementet eller på én side. Det lagres i IFC-en og vises i renderte bilder.
 keywords: mal, materiale, materialer, overflate, overflater, tekstur, murstein, kledning, takstein, takbelegg, tre, stein, flis, betong, puss, gress, grus, glass, metall, veggside, innside, utside, gulvoverflate, rom, overflatestil
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Mal}} på verktøylinjen åpner materialbiblioteket over 3D-visningen: murstein og blokk, kledning, takbelegg, tre, stein, flis, betong, puss, bakke, glass og metall.

@@ -2,7 +2,7 @@
 title: Hubi tuubooyinka iyo tuubada hawada qaab-dhismeedka ka dhan ah
 summary: Ku socodsii isku-dhacyada diyaar ah ee tuubooyinka iyo tuubada hawada ee darbiyada, sabka, biimaha iyo tiirarka, hel socodyada ka dhow qaab-dhismeedka intuu ka fogaan lahaa dahaarkooda iyo meel bannaan, oo liis qaybaha ay u baahan yihiin furitaannada darbiyada iyo sabka ah sida CSV iyo BCF.
 keywords: mep, isku-dhac, hubinta isku-dhaca, isku-duubni, qaab-dhismeedka, darbiyada, sabka, biimaha, tiirarka, masaafada, isku-dhac jilicsan, dahaar, meel bannaan, furitaan, furitaannada, gelinta, xudunta, shaqada dhisaha, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Waxaad samaynaysaa

@@ -2,7 +2,7 @@
 title: Modell fra en skanning
 summary: En kort veiledning fra en laserskanning til vegger: åpne punktskyen ved siden av en ny bygning, rett den inn mot et nivå, og tegn opp veggene på planen.
 keywords: skanning, laserskanning, punktsky, slik den er bygget, eksisterende bygning, oppmåling, spor opp, skanning til BIM, modell fra skanning, snitt, innrett, rett vinkel, LAS, LAZ, E57, PLY
-from: ce3b9b37
+from: 9a2fee62
 ---
 
 ## Hva du skal gjøre

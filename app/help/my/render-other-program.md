@@ -2,7 +2,7 @@
 title: အခြား program ဖြင့် ရုပ်ပုံဆွဲခြင်း
 summary: ကျွန်ုပ်တို့၏ကိုယ်ပိုင် path tracer က Render ရုပ်ပုံကို ဆွဲသည်; အခြား program တစ်ခုက CadCraft Studio ရှိ render-engine ထပ်ဆောင်းတစ်ခုမှတစ်ဆင့်သာ ဆွဲနိုင်သည်။ ဘာတွေ ယူဆောင်သွားသလဲ၊ ဘာကြောင့် program အချို့ကို ဘယ်တော့မှ မပေးသလဲ။
 keywords: render, engine, အပြင် program, ထပ်ဆောင်း engine, studio, background, queue, usd, gltf, ဆွဲသူ, blender, gpl
-from: 652b413c
+from: d7eb620b
 ---
 
 {{ui:Render}} ရှိ ရုပ်ပုံကို **ကိုယ်ပိုင် engine များ** က ဆွဲသည်: မြန်ဆန် နှင့် Path tracer၊ ဝဘ်နှင့် CadCraft Studio နှစ်ခုလုံးတွင်။ အခြား program က **render-engine ထပ်ဆောင်း** တစ်ခုက ယူဆောင်လာမှသာ ရုပ်ပုံကို ဆွဲနိုင်သည်: [render-engine ထပ်ဆောင်းဖြင့် engine ထည့်ခြင်း](topic:render-engine-addons) ကို ကြည့်ပါ။ ဇာတ်ကွင်းကို အခြား program သို့ ယူသွားပြီး ထိုနေရာတွင် ဆက်လုပ်လိုလျှင် [ဇာတ်ကွင်းကို အခြား program တွင် ဖွင့်ခြင်း](topic:render-open-in) သို့မဟုတ် [ဇာတ်ကွင်းကို game engine သို့ ပို့ခြင်း](topic:render-unreal) ကို သုံးပါ။

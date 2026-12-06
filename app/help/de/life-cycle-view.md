@@ -2,7 +2,7 @@
 title: Sehen, was sich über fünfzig Jahre abnutzt
 summary: Die Fenster, Türen, Oberflächen und das Dach des Modells, ihre Nutzungsdauern, die Jahre, in denen jedes ersetzt wird, und die Kosten je Jahr sowie ihr Barwert, sobald Sie je Einheit einen Preis eingeben.
 keywords: Lebenszyklus, Lebensdauer, Nutzungsdauer, Ersatz, Instandhaltung, Kosten, Barwert, Diskontierung, Inflation, 50 Jahre, Fenster, Anstrich, Dach, Oberflächen, Gesamtlebenszyklus
-from: 1b849545
+from: 389136eb
 ---
 
 Der Abschnitt {{ui:Lebenszyklusansicht}} im linken Bereich listet auf, was das Modell an Abnutzbarem enthält und wann es über den Betrachtungszeitraum (zunächst 50 Jahre) ersetzt wird. Am Modell wird nichts verändert.

@@ -2,7 +2,7 @@
 title: Miqdarları TakeoffCraft-a göndərin
 summary: Bir klik modelin miqdarlarını TakeoffCraft-a göndərir — divarlar növə görə, damlar əyilmiş sahəyə görə, dam zirvələri, künc qırları və oluqlar, bünövrələr, qapılar və pəncərələr, şkaflar, elektrik cihazları, mərtəbə sahəsi və taxta kəsim siyahısı — hər səviyyənin planında qeyd olunmuş, ticarət paketlərinin yığımları isə elementlərdə.
 keywords: takeoff, miqdar hesablaması, həcmlərin hesablanması, smeta, hesablama, materiallar siyahısı, materialların spesifikasiyası, takeoffcraft, miqdarlar, divar sahəsi, dam sahəsi, kvadratlar, bünövrə, beton, kub yard, kəsim siyahısı, taxta, ticarət paketi, yığım
-from: c5a745af
+from: 62170c53
 ---
 
 ## Nə edəcəksiniz

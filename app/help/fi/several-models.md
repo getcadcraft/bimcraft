@@ -2,7 +2,7 @@
 title: Useiden IFC-mallien tarkastelu yhdessä
 summary: Lisää kohtaukseen IFC-tiedostoja, kuten arkkitehtuuri-, rakenne- ja talotekniikkamalleja, katso ne samoissa koordinaateissa, siirrä yhtä, piilota yksi ja valitse, mitä muokkaat.
 keywords: liitä, liitos, liitetty malli, useat mallit, useat tiedostot, yhdistä, päällekkäin, koordinointi, ala, rakenne, talotekniikka, LVIS, siirtymä, siirrä malli, aktiivinen malli, lisää malli
-from: df0efbbf
+from: 39de34c6
 ---
 
 ## Mitä teet

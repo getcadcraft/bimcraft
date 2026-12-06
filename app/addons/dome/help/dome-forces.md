@@ -36,7 +36,7 @@ Type the loads you have from your standards and your engineer, and read the tabl
 ## What is and is not covered
 
 - Linear elastic theory, uncracked concrete except where you typed a tensile strength. Temperature and shrinkage are alone, never combined with other loads. The wind is a simple pattern (or your own table), not your code's coefficients, and the earthquake is a static sideways force. Anything your site or code adds is yours.
-- Oval, long and joined shapes: two sections are analysed as round domes and labelled as bounds; for the whole shape press **Run the shell analysis** (see [the shell analysis](topic:dome-shell-analysis)). The full analysis has no buckling and no cracking.
+- Oval, long and joined shapes: two sections are analyzed as round domes and labeled as bounds; for the whole shape press **Run the shell analysis** (see [the shell analysis](topic:dome-shell-analysis)). The full analysis has no buckling and no cracking.
 - Every result sits under the notice: a licensed engineer must design and check the dome.
 
 ## Next

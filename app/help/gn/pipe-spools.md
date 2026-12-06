@@ -2,7 +2,7 @@
 title: Spools de caño de acero y hojas de spool
 summary: Cortá un tramo de caño de acero a tope soldado en spools de una longitud máxima y en las soldaduras de obra que ubicás, numeralos, y descargá una hoja de spool por cada uno (vista 3D, longitudes de corte, accesorios, soldaduras, lista de materiales) en PDF y CSV; los conductos reciben una lista de corte de piezas rectas.
 keywords: spool, spools, hoja de spool, isométrico, fabricación, prefabricación, soldadura de obra, soldadura de taller, soldadura a tope, longitud de corte, lista de corte, lista de materiales, bom, caño de acero, planilla 40, número de línea, lista de corte de conductos, piezas de conductos
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## Mba'e pe ojapóta

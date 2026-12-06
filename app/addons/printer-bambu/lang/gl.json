@@ -1,5 +1,7 @@
 {
   "@locale": "gl",
+  "@name": "Galego",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Bambu Lab P2S (a través de Bambu Connect)",
   "step.orca": "Instale OrcaSlicer neste ordenador.",
   "step.orca.link": "Obter OrcaSlicer",

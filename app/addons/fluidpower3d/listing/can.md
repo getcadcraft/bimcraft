@@ -1,0 +1,7 @@
+- Link a circuit from a file and keep it in the model with the IFC file. Circuit panel. {#f3-engine}
+- Place a generic body with ports for every part of the circuit, or link an element that is already in the model by mapping its ports. Parts panel. {#f3-browser}
+- Make a hose for every connection, with an end fitting at each end that can be turned, an automatic or fixed length, a smallest-radius check and a cut length. Hoses panel. {#f3-hose}
+- Check a hose on a cylinder rod end at retracted, mid and extended positions and say when no single length works. Hoses panel. {#f3-hose}
+- Make bent tube with a bend list (feed, rotation, bend angle and the same as L, R, A), a developed and a cut length, and checks for bends that overlap. Bent tube panel. {#f3-tube}
+- Write a manifold block with drilled ports and galleries and check each net is joined, no drill crosses into another net, and the walls. Manifold panel. {#f3-manifold}
+- List hoses, tubes, drills, plugs and all parts as tables you can download as CSV or as a printable SVG sheet. Schedules panel. {#f3-browser}

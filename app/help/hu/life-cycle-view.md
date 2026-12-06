@@ -2,7 +2,7 @@
 title: Mi kopik el ötven év alatt
 summary: A modell ablakait, ajtóit, felületeit és tetőjét, azok élettartamát, az egyes cserék évét, valamint az évenkénti költséget és annak jelenértékét, ha egységárat ad meg.
 keywords: életciklus, életciklus, élettartam, csere, karbantartás, költség, jelenérték, diszkont, infláció, 50 év, ablakok, festés, tető, felületek, teljes élettartam
-from: 1b849545
+from: 389136eb
 ---
 
 A bal oldali panel {{ui:Életciklus-nézet}} szakasza felsorolja azokat a modellbeli elemeket, amelyek elhasználódnak, és megmutatja, mikor kell őket cserélni a vizsgálati időszak (kezdetben 50 év) alatt. A modellben semmi sem változik.

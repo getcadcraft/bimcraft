@@ -43,6 +43,13 @@ const SPEC = {
   // Layers (layer-quantities.js layerSchedule, bk-r3-types-10): per layer of each type in use. Only the volumes add up: the same area and the
   // same elements are on every layer of a type.
   layers: [C('element'), C('type', 'text', null, 'type'), C('lod'), C('layer'), C('material'), C('function'), C('thickness', 'length', 0, null, false), C('count', 'count', 1, null, false), C('net', 'area', 2, null, false), C('volume', 'volume', 3)],
+  // MW.55 stretch ceilings: level, room, strips, seam length, film to order, profile length, bars, corners, platforms, finished height
+  stretch: [C('level', 'text', null, 'level'), C('room', 'text', null, 'room'), C('strips', 'count', 0), C('seams', 'length', 1), C('film', 'area', 2), C('profile', 'length', 3), C('bars', 'count', 4), C('inside', 'count', 5), C('outside', 'count', 6), C('platforms', 'count', 7), C('finished', 'length', 8, null, false)],
+  // MW.108 beam-and-block floors: level, floor, area, beams, beam length, blocks whole, cut, topping m3; and beams by length to order
+  beamblock: [C('level', 'text', null, 'level'), C('floor', 'text', null, 'type'), C('area', 'area', 0), C('beams', 'count', 1), C('beamlength', 'length', 2), C('whole', 'count', 3), C('cut', 'count', 4), C('topping', 'volume', 5)],
+  // MW.113 sunshades: window, level, kind, width, projection or blade, needed, shaded, sun height
+  sunshades: [C('mark'), C('level', 'text', null, 'level'), C('kind'), C('width', 'length', 0, null, false), C('size', 'length', 1, null, false), C('needed', 'length', 2, null, false), C('shaded'), C('sun', 'text', null, null, false)],
+  beamlengths: [C('order', 'length', 0, null, false), C('count', 'count', 1), C('length', 'length', 2)],
   walltakeoff: [C('type', 'text', null, 'type'), C('unit'), C('mortar'), C('count', 'count', 0), C('length', 'length', 1), C('net', 'area', 2), C('rate'), C('amount'), C('per'), C('units'), C('mortarvolume')],
 };
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'col';
@@ -190,9 +197,9 @@ export function convertOf(units) {
   out.volume = (mm3) => Math.round(mm3 / (metric ? 1e9 : 28316846.592) * 1e4) / 1e4;
   return out;
 }
-export function layOut(table, layout, { units, t, project = '', standard = officeStandard() } = {}) {
+export function layOut(table, layout, { units, t, project = '', standard = officeStandard(), info = {} } = {}) {
   const s = withStandard(layout || {}, standard, table);
-  const laid = applyLayout(table, s.layout, { fmt: fmtOf(units), words: { total: t('model.sch.total'), subtotal: t('sched.subtotal'), none: t('sched.novalue') }, vars: { schedule: table.title, project } });
+  const laid = applyLayout(table, s.layout, { fmt: fmtOf(units), words: { total: t('model.sch.total'), subtotal: t('sched.subtotal'), none: t('sched.novalue') }, vars: { ...Object.fromEntries(Object.entries(info).map(([k, v]) => ['@' + k, v])), schedule: table.title, project } });
   return { laid, from: s.from, layout: s.layout };
 }
 /** A laid-out schedule in the shape the panel, the sheets and the CSV take. `laid` stays on it for the figure links. */

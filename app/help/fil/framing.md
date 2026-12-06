@@ -2,7 +2,7 @@
 title: Pag-frame ng mga pader, sahig at bubong
 summary: Gumawa ng stud, plate, header, joist, rafter o truss mula sa model at panatilihin ang mga ito kasama nito; muling ginagawa ang mga ito kapag nagbago ang mga pader, bukas, sahig o bubong, at ang iskedyul na Lumber ang cut list.
 keywords: TJI, I-joist, joist span table, load a table, framing, frame, stud, studs, plate, top plate, header, king stud, jack stud, trimmer, cripple, sill, blocking, corner, California corner, tee, joist, rim joist, band joist, trimmer, rafter, hip rafter, valley rafter, jack rafter, ridge board, ceiling joist, collar tie, truss, lumber, cut list, board feet, 2x4, 2x6, spacing, on center
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## Ano ang gagawin mo

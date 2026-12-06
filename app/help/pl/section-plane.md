@@ -2,7 +2,7 @@
 title: Przetnij model IFC płaszczyzną przekroju
 summary: Przetnij model 3D od góry, z przodu lub z boku albo zachowaj tylko to, co znajduje się wewnątrz pudła przekroju lub bryły z kilku pudeł o pochylonych ścianach, aby zajrzeć do środka; przesuwaj cięcie, przeciągając je lub wpisując wartość, odwracaj je i wybierz, co pokazuje przekrój.
 keywords: przekrój, płaszczyzna przekroju, pudło przekroju, uchwyty, przeciągnij, margines, pudło zaznaczenia, pudło przycinania, cięcie, przycinanie, rzut cięcia, rzut poziomy, elewacja, wnętrze, odwróć, przesunięcie, bryła przekroju, przekrój schodkowy, w kształcie L, pochylenie, skośne cięcie, płaszczyzna ukośna, dodatkowa płaszczyzna
-from: 6315e71a
+from: 404982de
 ---
 
 ## Co zrobisz

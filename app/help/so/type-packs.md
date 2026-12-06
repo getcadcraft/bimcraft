@@ -2,7 +2,7 @@
 title: Xirmooyinka nooca: wadaag noocyada darbiga iyo fayl furan
 summary: Kaydi noocyada darbiga oo leh lakabyadooda, alaabta, calaamadaha iyo koodhadhka kala-soocidda, iyo qoysaska, sida hal fayl furan (JSON caadi ah ama IFC), oo ku dar mashruuc kale. Noocyada darbiga ee faylka IFC ee barnaamij kale ayaa sidoo kale la akhrin karaa.
 keywords: xirmada nooca, noocyada, darbi nooc, wadaag, dhoofin, soo gelin, maktabad, furan, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, alaabta, lakabyada, template, heer xafiis, qoysaska
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## Waxa aad samayn doontid

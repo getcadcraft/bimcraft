@@ -2,7 +2,7 @@
 title: "Política predeterminada: edificio pyahu mbaʼépa oñepyrũ"
 summary: Peteĩ jey he'i mbaʼére muro tipo, nivel, primera hoja, LOD etiqueta-kuéra, unidades ha herramienta edificio pyahu oñepyrũ, métrico ha imperial proyecto-kuéra-pe, ha oñemboja oficina-pe política-kuéra archivo pequeño-pe.
 keywords: predeterminado, predeterminados, política predeterminada, política, estándar de oficina, predeterminados de oficina, plantilla, edificio nuevo, primer tipo de muro, muro métrico, mampostería, LOD, nivel de desarrollo, primera hoja, papel, escala, niveles, altura de piso, nombres de nivel, herramienta muro, unidades, compartir, exportar, importar, json
-from: 42379aa5
+from: eeeb6b51
 ---
 
 ## Mba'e reipuráta

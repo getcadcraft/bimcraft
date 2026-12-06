@@ -2,7 +2,7 @@
 title: Ossatura di muri, solai e coperture
 summary: Generare montanti, cordoli, architravi, travetti, puntoni o capriate dal modello e conservarli con esso; vengono rifatti quando cambiano i muri, le aperture, i solai o la copertura, e l'abaco Legname è l'elenco di taglio.
 keywords: TJI, travetto a I, tabella delle luci, carica una tabella, ossatura, telaio, montante, montanti, cordolo, cordolo superiore, architrave, montante di testa, montante di sostegno, trimmer, montante corto, soglia, traversine, angolo, angolo californiano, T, travetto, travetto di bordo, puntone, puntone di displuvio, puntone di compluvio, puntone corto, trave di colmo, travetto di controsoffitto, catena, capriata, legname, elenco di taglio, board feet, 2x4, 2x6, interasse
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## Obiettivo

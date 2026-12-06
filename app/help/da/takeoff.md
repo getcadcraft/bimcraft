@@ -2,7 +2,7 @@
 title: Mængder til TakeoffCraft
 summary: Ét klik sender modellens mængder til TakeoffCraft — vægge efter type, tage efter skråt areal, rygninger, valmhjørner og dalinger, fundamenter, døre og vinduer, skabe, el-enheder, gulvareal og tømmerets tilskæringsliste — markeret på en plan for hvert niveau, med fagpakkernes kalkulationsenheder på posterne.
 keywords: mængdeudtræk, mængdeoversigt, overslag, kalkulation, materialeliste, stykliste, takeoffcraft, mængder, vægareal, tagareal, kvadrat, fundament, beton, kubikyard, tilskæringsliste, tømmer, fagpakke, kalkulationsenhed
-from: c5a745af
+from: 62170c53
 ---
 
 ## Hvad du skal gøre

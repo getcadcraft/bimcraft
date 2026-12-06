@@ -2,7 +2,7 @@
 title: Sukatin ang distansya, lawak ng face at lokasyon sa 3D
 summary: Sukatin sa pagitan ng dalawang punto ng IFC model na may snap sa mga sulok at gilid, basahin ang pagkakaiba sa X, Y at Z, at sukatin ang lawak ng flat na face.
 keywords: measure, sukat, pagsukat, distansya, haba, dimension, lawak, face area, snap, sulok, gilid, tape, ruler, clearance, lokasyon, latitude, longitude, lat long, coordinates, georeference, map conversion, EPSG, survey, eastings, northings, WGS 84, datum
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## Ano ang gagawin mo

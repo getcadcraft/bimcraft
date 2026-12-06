@@ -21,6 +21,7 @@
  *   ganttSvg(planned, opts)   → an SVG string: bars by day, critical bars marked, dependency arrows, a day scale.
  */
 import { parseDay, dayText, csvRows } from './ifc-4d.js';
+import { parseNeeds, needsText } from './schedule-resources.js';   // 0.13 MW.114 (a call-time cycle: only functions are used)
 
 const TYPES = ['FF', 'FS', 'SF', 'SS'];                   // MSPDI Type 0..3
 const MINUTES_PER_DAY = 480;
@@ -152,7 +153,7 @@ export function readCsv(text) {
   const head = rows[0].cells.map((h) => h.trim().toLowerCase());
   const col = (...n) => head.findIndex((h) => n.includes(h));
   const ci = { task: col('task', 'task name', 'name'), start: col('start', 'start date'), finish: col('finish', 'end', 'finish date', 'end date'), field: col('field', 'property'), value: col('value'),
-    stage: col('stage', 'phase'), package: col('package', 'work package', 'wbs'), uid: col('uid', 'id'), preds: col('predecessors', 'predecessor') };
+    stage: col('stage', 'phase'), package: col('package', 'work package', 'wbs'), uid: col('uid', 'id'), preds: col('predecessors', 'predecessor'), needs: col('resources', 'needs') };
   const missing = ['task', 'start', 'finish'].filter((k) => ci[k] < 0);
   if (missing.length) return { tasks: [], errors: [{ line: rows[0].line, message: 'header', missing }] };
   const by = new Map();
@@ -167,6 +168,11 @@ export function readCsv(text) {
       const { preds, bad } = parsePreds(g('preds'));
       for (const b of bad) errors.push({ line: r.line, message: 'link', task: name, text: b });
       by.set(name, (t = { uid: g('uid') || String(by.size + 1), name, start, finish, stage: g('stage'), package: g('package'), rows: [], preds }));
+      if (ci.needs >= 0) {   // 0.13 MW.114: the optional Resources column, read on a task's first row
+        const nd = parseNeeds(g('needs'));
+        for (const b of nd.bad) errors.push({ line: r.line, message: 'need', task: name, text: b });
+        if (nd.needs.length) t.needs = nd.needs;
+      }
     } else if (t.start !== start || t.finish !== finish) { errors.push({ line: r.line, message: 'dates-differ', task: name }); continue; }
     if (g('field') && g('value')) t.rows.push({ field: g('field'), value: g('value'), line: r.line });
   }
@@ -176,11 +182,12 @@ export function readCsv(text) {
 
 const q = (s) => { s = String(s ?? ''); return /[",;\r\n]/.test(s) || /^[=+\-@]/.test(s) ? '"' + (/^[=+\-@]/.test(s) ? "'" : '') + s.replace(/"/g, '""') + '"' : s; };
 export function writeCsv(tasks) {
-  const lines = ['UID,Task,Start,Finish,Stage,Package,Predecessors,Field,Value'];
+  const withNeeds = tasks.some((t) => t.needs?.length);   // the Resources column only when a task has needs: a list without them is written as before
+  const lines = [withNeeds ? 'UID,Task,Start,Finish,Stage,Package,Predecessors,Resources,Field,Value' : 'UID,Task,Start,Finish,Stage,Package,Predecessors,Field,Value'];
   for (const t of tasks) {
     const preds = (t.preds || []).map((p) => `${p.uid}${p.type}${p.lag ? (p.lag > 0 ? '+' : '-') + Math.abs(p.lag) + 'd' : ''}`).join('|');
     const rows = t.rows?.length ? t.rows : [{ field: '', value: '' }];
-    rows.forEach((r, i) => lines.push([q(t.uid), q(t.name), dayText(t.start), dayText(t.finish), q(t.stage), q(t.package), i ? '' : q(preds), q(r.field), q(r.value)].join(',')));
+    rows.forEach((r, i) => lines.push([q(t.uid), q(t.name), dayText(t.start), dayText(t.finish), q(t.stage), q(t.package), i ? '' : q(preds), ...(withNeeds ? [i ? '' : q(needsText(t.needs))] : []), q(r.field), q(r.value)].join(',')));
   }
   return lines.join('\r\n') + '\r\n';
 }

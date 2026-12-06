@@ -2,7 +2,7 @@
 title: Falak tervsorozatból (PDF vagy szkennelés)
 summary: Alakítsa egy PDF lapjait vagy egy szkennelt rajzot falakká, ajtókká és ablakokká, minden lap egy szintnek felel meg, és a lap az alaprajza alatt marad.
 keywords: pdf, tervek, tervsorozat, szkennelés, szkennelt rajz, tiff, követés, falak PDF-ből, falak szkennelésből, szintek, lapok, méretarány, ajtók, ablakok, nyitási irány, párkány, alátét
-from: b70d9db7
+from: 1939c396
 ---
 
 ## Mit fog csinálni

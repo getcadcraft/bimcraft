@@ -2,7 +2,7 @@
 title: Märgista elemendid kontrollituks või objektil kontrollituks
 summary: PDF-ist või skaneeringust loetud element on kontrollimata, kuni sa selle kontrollid. Märgista elemendid kontrollituks või objektil kontrollituks (LOD 500), koos sellega, kes, millal ja kuidas nad mõõdeti, ning anna üle valminud mudel, mis ütleb, milline on milline.
 keywords: kontrollimata, kontrollitud, objektil kontrollitud, valminud, as-built, lod 500, sulgemine, üleandmine, objektil mõõdetud, mõõdulint, laser, skaneering, mõõdistus, olemasolev hoone, muutmine, märgi kontrollituks, kontrollimine, etapp 7
-from: df35d908
+from: a5c1e115
 ---
 
 ## Mida teed

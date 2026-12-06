@@ -2,7 +2,7 @@
 title: Ein Modell mit der IDS eines Auftraggebers prüfen
 summary: Laden Sie die erhaltene .ids-Datei und sehen Sie unter Probleme jedes Element, das sie nicht erfüllt, bevor Sie die IFC-Datei übergeben.
 keywords: IDS, Information Delivery Specification, buildingsmart, Anforderungen, Lieferung, prüfen, Validierung, QS, EIR, BAP, Eigenschaft, Klassifikation, Material, Vergabe
-from: 7b960222
+from: bfb7e801
 ---
 
 ## Was Sie tun

@@ -2,7 +2,7 @@
 title: Sprawdź model względem IDS klienta
 summary: Wczytaj otrzymany plik .ids i zobacz w Problemach każdy element, który go nie spełnia, zanim dostarczysz plik IFC.
 keywords: ids, specyfikacja dostarczania informacji, buildingsmart, wymagania, dostarczanie, sprawdzanie, walidacja, qa, eir, bep, właściwość, klasyfikacja, materiał, zamówienia publiczne
-from: 7b960222
+from: bfb7e801
 ---
 
 ## Co zrobisz

@@ -2,7 +2,7 @@
 title: Attēla renderēšana no modeļa
 summary: Izveidojiet dienas gaismas attēlu no 3D skata: debesis, saule jūsu vietas platuma grādā, mīkstas ēnas, stikla logi; ar WebGPU ceļu izsekots attēls grafikas kartē ar debesīm, kameru, gaismu sajaukšanu, krāsu korekciju, miglu un renderēšanas rindu.
 keywords: renderēt, iestatījums, iestatījumi, ainas iestatījums, interjers, eksterjers, griezuma skats, nakts, viens klikšķis, renderēšana, ceļu izsekošana, staru izsekošana, globālais apgaismojums, atspulgi, refrakcija, augsta kvalitāte, foto, fotoreālistisks, reālistisks, attēls, bilde, png, statisks, debesis, saule, dienas gaisma, ēnas, mīkstas ēnas, apkārtējās aizsegšanas ēnas, stikls, logi, metāls, materiāli, ekspozīcija, spilgtums, apmācies, krēsla, studija, prezentācija, vizualizācija, webgpu, trokšņu samazināšana, fiziskas debesis, hdri, ies, lauka dziļums, panorāma, baltās krāsas balanss, gaismas sajaukšana, renderēšanas elementi, exr, 16 bitu png, migla, kaustikas, renderēšanas rinda
-from: beb74cc7
+from: fe98df4c
 ---
 
 {{ui:Renderēt}} rīkjoslā izveido attēlu no 3D skata, kas izskatās pēc dienas gaismas: debesis, saule tur, kur to novieto vietas platums, mīkstas ēnas, gaisma no visām debesīm, kas tumšo stūrus, un krāsas, kas var izskatīties pēc stikla vai metāla. Modelis un fails netiek mainīti.

@@ -2,7 +2,7 @@
 title: Campos solares fotovoltaicos, sombreamento e produção
 summary: Instale campos solares em coberturas ou no solo, dê-lhes sombra a partir do modelo, estime a energia anual, dimensione as strings e gere os dados do esquema unifilar. Todos os dados de entrada são mostrados, e o módulo inicial e as perdas são genéricos.
 keywords: solar, fotovoltaico, FV, campo, módulo, cobertura, sombreamento, produção, kwh, kwp, dimensionamento de strings, inversor, unifilar, linha única, inclinação, azimute, espaçamento entre filas
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## O que vai fazer

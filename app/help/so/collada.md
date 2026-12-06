@@ -2,7 +2,7 @@
 title: Dhoofi moodelka sida Collada ama Google Earth
 summary: Qor moodelada IFC ee furan fayl Collada (.dae) oo loogu talagalay Blender iyo barnaamijyada 3D kale, ama xirmo Google Earth (.kmz) oo lagu dhigay meesha uu ku yaal khariidadda.
 keywords: collada, dae, kmz, kml, google earth, blender, dhoofin, geolocation, georeference, latitude, longitude, goob, barnaamijyada 3d
-from: 81cfec09
+from: a8e0d703
 ---
 
 {{ui:Collada}} ee qalabka (ama {{ui:Dhoofi Collada (.dae, .kmz)…}} ee liiska Fayl ee hababka menu iyo ribbon) wuxuu qoraa waxa furan oo ah Collada 1.4.1: moodel kasta oo la muujinayo, iyo moodelada isku xidhan meelaha aad dhigtay.

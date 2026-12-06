@@ -13,20 +13,53 @@
  *   ortho: only 0 / 90 / 180 / 270° from `from` (Shift); step: angle step when nothing else snaps (15°, held when within
  *   3°); round: length step for a free direction (1/2" or 10 mm), so typed-looking numbers come out of clicks.
  *   align: opt-in horizontal/vertical endpoint guides, including face corners; guides are [x0,y0,x1,y1].
+ *   0.12.2 FX.718 (snap-core.js): ONE list for every plan tool. Besides the kinds above: 'int' (two walls' centre lines or faces, or a wall and a grid
+ *   line, cross), 'perp' (the foot of the perpendicular from `from` on a wall line), and whatever an element's module adds as ctx.feats
+ *   [{ p, kind: 'end' | 'mid' | 'centre' | 'edge' }] (columns, doors and windows, drafting lines, beams, floors). Which kinds are on, the angle step
+ *   (when the caller passes no `step`) and the length step (when the setting is not Automatic) come from snap-core.js current(): defaults = as before.
  *   closesChain(points, p, tol) → true when p is back on the chain's first point (a room closes)
  *   loopSide(points) → 'right' | 'left': where the outside is for walls drawn along this closed loop (anticlockwise
  *   loop: outside on the right)
  */
 import { dist2 as dist } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 import { ringArea as loopArea } from './geom2d.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
+import { current as snapSettings, RANK } from './snap-core.js';   // 0.12.2 FX.718: which kinds are on, the angle and length steps
 export { loopArea };
 const D2R = Math.PI / 180;
 
-export function snapPoint(p, ctx = {}, { tol = 150, from = null, ortho = false, step = 15, round = 0, align = false } = {}) {
+/** Where two segments cross (null: parallel or apart). */
+function segCross(a, b, c, d) {
+  const r = [b[0] - a[0], b[1] - a[1]], s = [d[0] - c[0], d[1] - c[1]], den = r[0] * s[1] - r[1] * s[0];
+  if (Math.abs(den) < 1e-9 * Math.max(1, Math.hypot(...r) * Math.hypot(...s))) return null;
+  const t = ((c[0] - a[0]) * s[1] - (c[1] - a[1]) * s[0]) / den, u = ((c[0] - a[0]) * r[1] - (c[1] - a[1]) * r[0]) / den;
+  if (t < -1e-9 || t > 1 + 1e-9 || u < -1e-9 || u > 1 + 1e-9) return null;
+  return [a[0] + r[0] * t, a[1] + r[1] * t];
+}
+const nearSeg = (p, a, b, tol) => {
+  const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
+  const s = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0;
+  return Math.hypot(p[0] - a[0] - dx * s, p[1] - a[1] - dy * s) <= tol;
+};
+/** A wall's lines as segments: centre line and both faces (a grid line: just itself). */
+function segsOf(list) {
+  const out = [];
+  for (const w of list) {
+    const L = dist(w.a, w.b); if (!L) continue;
+    const n = [-(w.b[1] - w.a[1]) / L, (w.b[0] - w.a[0]) / L];
+    for (const off of w.grid ? [0] : (w.t > 0 ? [0, w.t / 2, -w.t / 2] : [0])) out.push({ a: [w.a[0] + n[0] * off, w.a[1] + n[1] * off], b: [w.b[0] + n[0] * off, w.b[1] + n[1] * off], w });
+  }
+  return out;
+}
+
+export function snapPoint(p, ctx = {}, { tol = 150, from = null, ortho = false, step, round = 0, align = false } = {}) {
   const walls = ctx.walls || [], extra = ctx.points || [], lines = (ctx.lines || []).map((l) => ({ a: l.a, b: l.b, t: 0, grid: true }));
+  const S = snapSettings(), kindOn = (k) => S.obj && S.kinds[k] !== false;
+  if (step === undefined) step = S.angle;   // a caller that names a step (the Alt drag's 90°) keeps it
+  if (!S.steps) { if (step < 90) step = 0; round = 0; } else if (round > 0 && S.length !== 'auto') round = S.length;
+  if (S.ortho) ortho = !ortho;   // the Ortho switch: Shift turns it off while it is held
   let best = null;
   const anchors = [];
-  const offer = (q, kind, rank, wall) => { if (align && kind === 'end') anchors.push(q); const d = dist(p, q); if (d <= tol && (!best || rank < best.rank || (rank === best.rank && d < best.d))) best = { p: q, kind, rank, d, wall }; };
+  const offer = (q, kind, rank, wall, always = false) => { if (!always && !kindOn(kind)) return; if (align && kind === 'end') anchors.push(q); const d = dist(p, q); if (d <= tol && (!best || rank < best.rank || (rank === best.rank && d < best.d))) best = { p: q, kind, rank, d, wall }; };
   for (const w of walls) {
     offer(w.a, 'end', 0, w); offer(w.b, 'end', 0, w);
     offer([(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2], 'mid', 1, w);
@@ -37,8 +70,31 @@ export function snapPoint(p, ctx = {}, { tol = 150, from = null, ortho = false, 
       for (const e of [w.a, w.b]) { offer([e[0] + n[0], e[1] + n[1]], 'end', 0, w); offer([e[0] - n[0], e[1] - n[1]], 'end', 0, w); }
     }
   }
-  for (const q of extra) offer(q, 'end', 0, null);
+  for (const q of extra) offer(q, 'end', 0, null, true);   // the chain being drawn: it must still close on its first point
   for (const q of ctx.gridPoints || []) offer(q, 'grid', 0, null);
+  for (const f of ctx.feats || []) offer(f.p, f.kind, RANK[f.kind] ?? 0.6, f.wall || null);   // 0.12.2 FX.718: columns, doors and windows, lines, beams, floors
+  // 0.12.2 FX.718: where two wall lines (centre lines, faces) or a wall and a grid line cross; the foot of the perpendicular from the last point
+  if (kindOn('int') || (from && kindOn('perp'))) {
+    const segs = segsOf([...walls, ...lines]).filter((sg) => nearSeg(p, sg.a, sg.b, tol));   // a crossing or a foot within reach is on a line within reach
+    if (kindOn('int')) {
+      const near = segs;
+      for (let i = 0; i < near.length; i++) for (let j = i + 1; j < near.length; j++) {
+        if (near[i].w === near[j].w) continue;
+        const q = segCross(near[i].a, near[i].b, near[j].a, near[j].b);
+        if (q) offer(q, 'int', RANK.int, near[i].w.grid ? null : near[i].w);
+      }
+    }
+    if (from && kindOn('perp')) {
+      for (const sg of segs) {
+        const L = dist(sg.a, sg.b), u = [(sg.b[0] - sg.a[0]) / L, (sg.b[1] - sg.a[1]) / L];
+        const s0 = (from[0] - sg.a[0]) * u[0] + (from[1] - sg.a[1]) * u[1];
+        if (s0 <= 1e-6 || s0 >= L - 1e-6) continue;   // the foot must lie on the wall itself
+        const q = [sg.a[0] + u[0] * s0, sg.a[1] + u[1] * s0];
+        if (dist(q, from) < 1) continue;   // the last point is on this line already
+        offer(q, 'perp', RANK.perp, sg.w.grid ? null : sg.w);
+      }
+    }
+  }
   // a point cloud's slice (0.6 DF.22): the scanned point nearest the pointer, after ends and middles
   if (ctx.nearest) { const q = ctx.nearest(p, tol); if (q) offer(q, 'cloud', 2, null); }
   if (best) return { p: best.p, kind: best.kind, wall: best.wall };
@@ -70,7 +126,7 @@ export function snapPoint(p, ctx = {}, { tol = 150, from = null, ortho = false, 
         // where this direction crosses a wall (its centre line or a face) near the pointer, stop there
         const dir = [Math.cos(ang * D2R), Math.sin(ang * D2R)];
         let hit = null;
-        for (const w of [...walls, ...lines]) {
+        for (const w of kindOn('on') ? [...walls, ...lines] : []) {
           for (const off of w.grid ? [0] : [0, w.t / 2, -w.t / 2]) {
             const L = dist(w.a, w.b); if (!L) continue;
             const u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], n = [-u[1], u[0]];
@@ -91,7 +147,7 @@ export function snapPoint(p, ctx = {}, { tol = 150, from = null, ortho = false, 
   }
   // on a wall: its centre line or a face, nearest point
   let on = null;
-  for (const w of [...walls, ...lines]) {
+  for (const w of kindOn('on') ? [...walls, ...lines] : []) {
     const L = dist(w.a, w.b); if (!L) continue;
     const u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], n = [-u[1], u[0]];
     for (const off of w.grid ? [0] : [0, w.t / 2, -w.t / 2]) {

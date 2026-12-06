@@ -2,7 +2,7 @@
 title: Divarlara, döşəmələrə və damlara material vurun
 summary: Elementlərə kərpic, siding, şifer, taxta, daş və ya kafel kimi material verin, bütün elementə və ya onun bir tərəfinə; IFC-də saxlanılsın və vizuallaşdırılmış şəkillərdə göstərilsin.
 keywords: boyamaq, material, materiallar, örtük, tekstura, kərpic, siding, şifer, dam örtüyü, taxta, daş, kafel, beton, suvaq, çəmən, çınqıl, şüşə, metal, divarın tərəfi, içəri, kənar, döşəmə örtüyü, otaq, səth üslubu
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Boya}} alətlər panelində 3D görünüşün üzərində material kitabxanasını açır: kərpic və bloklar, siding, dam örtükləri, taxta, daş, kafel, beton, suvaq, torpaq, şüşə və metal.

@@ -2,7 +2,7 @@
 title: Ein Bild des Modells rendern
 summary: Erstellen Sie ein Tageslichtbild der 3D-Ansicht: Himmel, Sonne am Breitengrad Ihres Standorts, weiche Schatten, Glasfenster; mit WebGPU pfadverfolgt auf der Grafikkarte, mit Himmeln, einer Kamera, Lichtmischung, Farbkorrektur, Nebel und einer Renderwarteschlange.
 keywords: rendern, Voreinstellung, Voreinstellungen, Szenenvoreinstellung, Innen, Außen, Schnittansicht, Nacht, ein Klick, Rendering, Path Tracing, pfadverfolgt, Raytracing, globale Beleuchtung, Spiegelungen, Brechung, hohe Qualität, Foto, fotorealistisch, realistisch, Bild, png, Standbild, Himmel, Sonne, Tageslicht, Schatten, weiche Schatten, Ambient Occlusion, Glas, Fenster, Metall, Materialien, Belichtung, Helligkeit, bedeckt, Dämmerung, Studio, Präsentation, Visualisierung, WebGPU, Entrauschen, physikalischer Himmel, HDRI, IES, Schärfentiefe, Panorama, Weißabgleich, Lichtmischung, Renderelemente, EXR, 16-Bit-PNG, Nebel, Kaustiken, Renderwarteschlange
-from: beb74cc7
+from: fe98df4c
 ---
 
 {{ui:Render}} in der Symbolleiste erstellt ein Bild der 3D-Ansicht, das wie Tageslicht aussieht: ein Himmel, die Sonne dort, wo der Breitengrad des Standorts sie hinsetzt, weiche Schatten, Licht vom ganzen Himmel, das Ecken abdunkelt, und Farben, die wie Glas oder Metall wirken können. Das Modell und die Datei werden nicht verändert.

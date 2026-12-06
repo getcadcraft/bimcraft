@@ -22,5 +22,7 @@
   "bt.fit.note": "Kontrolujú sa ohraničujúce boxy zariadení voči telesám stien, v pôdoryse aj vo výške. Dvere a okná sa nekontrolujú a trasa toku o stenách nevie.",
   "bt.carries": "Model budovy obsahuje miestnosti, steny a úrovne, nie správanie strojov: rýchlosti, časy a riadiaca logika sú nastavené v rozložení a na paneli nižšie. Toto nie je overenie bezpečnosti.",
   "bt.undo.layout": "Rozloženie toku",
-  "bt.undo.anchor": "Umiestnenie rozloženia toku"
+  "bt.undo.anchor": "Umiestnenie rozloženia toku",
+  "bt.x": "X (mm)",
+  "bt.y": "Y (mm)"
 }

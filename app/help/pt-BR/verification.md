@@ -2,7 +2,7 @@
 title: Marcar elementos como conferidos ou verificados em campo
 summary: Um elemento lido de um PDF ou de um escaneamento não é verificado até que você o confira. Marque elementos como conferidos, ou como verificados em campo (LOD 500) com quem mediu, quando e como, e entregue um modelo como construído que indique qual é qual.
 keywords: não verificado, verificado, conferido, verificado em campo, como construído, as-built, lod 500, encerramento, entrega, medido no local, trena, laser, escaneamento, levantamento, edifício existente, alteração, marcar como conferido, verificação, etapa 7
-from: df35d908
+from: a5c1e115
 ---
 
 ## O que você vai fazer

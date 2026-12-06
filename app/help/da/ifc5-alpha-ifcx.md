@@ -2,7 +2,7 @@
 title: Åbn og eksportér IFC5 alpha (IFCX-filer)
 summary: En eksperimentel indstilling til IFC5 alpha-filformatet (.ifcx): åbn en fil med dens lag, se hvad læsningen ikke kunne kontrollere, og eksportér de åbne modeller. Formatet ændrer sig stadig, så læs først.
 keywords: ifc5, ifcx, alpha, buildingsmart, json, lag, skema, eksperimentel, mængder, qto, eksport, import
-from: cffe1669
+from: 410b2b5e
 ---
 
 IFC5 alpha (filendelse {{ui:.ifcx}}) er det filformat, buildingSMART stadig er ved at designe. Det er ikke endeligt: filerne, og vores læsning af dem, kan ændre sig. Derfor er dette en eksperimentel indstilling, og læsning kommer først.

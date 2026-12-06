@@ -2,7 +2,7 @@
 title: Avaa malli toisessa ohjelmassa
 summary: Tallenna malli USD-tiedostona tai glTF-tiedostona mihin tahansa ohjelmaan, joka lukee niitä, tai avaa se Studiosta tällä tietokoneella olevassa ohjelmassa.
 keywords: avaa ohjelmassa, usd, gltf, glb, vienti, renderöintiohjelma, archviz, studio, usdview, lähetä, siirto, paketti, unreal-kansio
-from: 0a6559ee
+from: 8252d4d7
 ---
 
 Valitse Moottori-luettelosta kohta **Avaa ohjelmassa …** kohteessa {{ui:Renderöi}}, niin malli viedään toiseen ohjelmaan. Mitään ei palaa takaisin malliin.

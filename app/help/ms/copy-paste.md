@@ -2,7 +2,7 @@
 title: Salin, tampal dan pendua item pustaka
 summary: Salin item pustaka yang telah diletakkan dan tampalkannya di tempat anda klik, di tempat yang sama di sebelah asal, atau ke dalam model lain; salin mana-mana sifat elemen lain sebagai teks; buat asal dan buat semula.
 keywords: salin, tampal, pendua, papan keratan, tampal di tempat yang sama, potong, padam, pilih semua, buat asal, buat semula, menu edit, lagi, item pustaka, penempatan, ulang, tatasusunan
-from: 6ac15931
+from: ef5f171c
 ---
 
 ## Apa yang akan anda lakukan

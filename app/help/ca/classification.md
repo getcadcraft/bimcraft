@@ -2,7 +2,7 @@
 title: Codis de classificació (Uniclass, OmniClass, UniFormat)
 summary: Assigneu a cada element i tipus un codi de classificació, trieu quins sistemes fa servir el projecte, cerqueu a les taules d'Uniclass que venen amb l'aplicació, carregueu les taules llicenciades de la vostra oficina i mostreu els codis als quadres. Els codis s'escriuen al fitxer IFC perquè altres programes els llegeixin.
 keywords: classificació, classificar, codi, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, taula, codi d'element, codi de tipus, codi per defecte, IfcClassification, IfcClassificationReference, cobie, columna de quadre, csv, llicència
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## Què hi fareu

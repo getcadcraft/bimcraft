@@ -2,7 +2,7 @@
 title: Rendera en bild av modellen
 summary: Gör en dagsljusbild av 3D-vyn: himmel, solen på din platss latitud, mjuka skuggor och glasfönster; med WebGPU strålföljd på grafikkortet, med himlar, kamera, ljusblandning, gradering, dimma och en renderingskö.
 keywords: rendera, förinställning, förinställningar, scenförinställning, interiör, exteriör, sektionsvy, natt, ett klick, rendering, strålföljning, strålspårning, global belysning, reflektioner, refraktion, hög kvalitet, foto, fotorealistisk, realistisk, bild, png, stillbild, himmel, sol, dagsljus, skuggor, mjuka skuggor, ambient occlusion, glas, fönster, metall, material, exponering, ljusstyrka, mulet, skymning, studio, presentation, visualisering, webgpu, brusreducering, fysikalisk himmel, hdri, ies, skärpedjup, panorama, vitbalans, ljusblandning, renderingselement, exr, 16-bitars png, dimma, kaustik, renderingskö
-from: beb74cc7
+from: fe98df4c
 ---
 
 {{ui:Rendera}} på verktygsfältet gör en bild av 3D-vyn som liknar dagsljus: en himmel, solen där platsens latitud placerar den, mjuka skuggor, ljus från hela himlen som mörknar hörnen, och färger som kan se ut som glas eller metall. Modellen och filen ändras inte.

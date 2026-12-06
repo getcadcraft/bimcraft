@@ -107,6 +107,7 @@
   "plates.loaded": "{n} plate ang na-load mula sa \"{label}\".",
   "plates.reset": "Bumalik sa placeholder series.",
   "plates.reset.btn": "Gamitin ang placeholder series",
+  "plates.label": "Ang iyong talaan ng plato",
   "ends": "Roof ends (typed outline)",
   "ends.gable": "Gable ends",
   "ends.hip": "Hip ends",
@@ -160,5 +161,27 @@
   "cad.col.force": "Largest force kN",
   "cad.col.plate": "Plate",
   "cad.col.source": "Plate table",
-  "cad.beyond": "lampas sa table"
+  "cad.beyond": "lampas sa table",
+  "truss.mouth": {
+    "one": "Valley set: {n} main truss ang nagtatapos sa bibig ng pakpak. Kailangan nila ng girder truss o bearing wall sa kahabaan ng bibig: nakalista kasama ng set ang mga force ng girder at unang laki ng beam (HINDI dinisenyo rito ang mga bearing nito at ang mga wall o post sa ilalim nito).",
+    "other": "Valley set: {n} main truss ang nagtatapos sa bibig ng pakpak. Kailangan nila ng girder truss o bearing wall sa kahabaan ng bibig: nakalista kasama ng set ang mga force ng girder at unang laki ng beam (HINDI dinisenyo rito ang mga bearing nito at ang mga wall o post sa ilalim nito)."
+  },
+  "truss.valleyload.main": "Valley set: {n} valley truss ang nakatayo sa main roof (ang tagaytay ng pakpak ay {ridge} mm sa itaas ng plato). Ang mga end reaction nila ay nagdadala ng load sa top chord ng mga main truss, at dinisenyo ang mga main truss na iyon kasama nito.",
+  "truss.mouthgirder.note": {
+    "one": "Mouth girder (isang girder truss o bearing wall sa kahabaan ng bibig ng pakpak), span {span} mm, nagdadala ng {n} main truss end: ang namamayaning combination na \"{name}\" ay nagbibigay ng M {M} kN·m, V {V} kN, bearing reaction na {RA} kN at {RB} kN (D {dRA} / {dRB}, S {sRA} / {sRB} kN).",
+    "other": "Mouth girder (isang girder truss o bearing wall sa kahabaan ng bibig ng pakpak), span {span} mm, nagdadala ng {n} main truss end: ang namamayaning combination na \"{name}\" ay nagbibigay ng M {M} kN·m, V {V} kN, bearing reaction na {RA} kN at {RB} kN (D {dRA} / {dRB}, S {sRA} / {sRB} kN)."
+  },
+  "truss.mouthsize.nofb": "Laki ng mouth girder: walang Fb (bending) para sa species na ito sa species table, kaya hindi ito masusukat. Maglagay ng Fb para makakuha ng unang laki (kailangan ng section modulus na {M} kN·m ÷ Fb).",
+  "truss.mouthsize.toobig": "Laki ng mouth girder: kahit ang {id} beam ({b} × {d} mm) ay lampas na (bending {pct} % ng Fb{defl}). Gumamit ng girder truss, glulam o LVL, o bearing wall: sinusukat ito ng truss designer.",
+  "truss.mouthsize.toobig.defl": ", deflection {max} mm laban sa {limit} mm",
+  "truss.mouthsize.first": "Unang laki ng mouth girder, kung beam: {id} ({b} × {d} mm), bending {pct} % ng Fb {Fb} MPa × CD{defl}{bearing}. Hindi tinitingnan dito ang shear, lateral restraint, pagpapako ng mga ply, at ang mga post o wall sa ilalim nito: sa truss designer ang mga ito.",
+  "truss.mouthsize.first.defl": ", dead + snow deflection {max} mm{limit}",
+  "truss.mouthsize.first.limit": " (limit {max} mm, span / {span})",
+  "truss.mouthsize.first.nolimit": " (walang limit na nilagay, walang tinitingnan)",
+  "truss.mouthsize.first.bearing": ", bearing na at least {len} mm sa bawat dulo para sa {R} kN (Fcp {Fcp} MPa)",
+  "truss.valleyload.onmain": {
+    "one": "Valley truss sa main roof: {n} main truss ang tumatanggap ng kanilang end reaction bilang point load sa top chord (pinakamalaki sa {id}: D {D} kN, S {S} kN mga {x} mm mula sa simula nito). Dinisenyo ang mga truss na iyon kasama ng mga ito, bawat isa sa sarili nitong panel point.",
+    "other": "Valley truss sa main roof: {n} main truss ang tumatanggap ng kanilang end reaction bilang point load sa top chord (pinakamalaki sa {id}: D {D} kN, S {S} kN mga {x} mm mula sa simula nito). Dinisenyo ang mga truss na iyon kasama ng mga ito, bawat isa sa sarili nitong panel point."
+  },
+  "truss.valleyload.lost": "Valley truss sa main roof: sa {ids}, ang dulo ng valley ay bumabagsak kung saan walang joint ang top chord (sa overhang o lampas sa heel), kaya HINDI kasama sa disenyo ang load na iyon: suriin ang mga truss na iyon para dito."
 }

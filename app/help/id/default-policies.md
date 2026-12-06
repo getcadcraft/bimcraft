@@ -2,7 +2,7 @@
 title: "Kebijakan default: atur apa yang dimulai bangunan baru"
 summary: Tetapkan sekali jenis dinding, level, lembar pertama, tag LOD, satuan, dan alat yang dimulai bangunan baru, untuk proyek metrik maupun imperial, lalu bagikan kebijakan ke seluruh kantor sebagai file kecil.
 keywords: default, kebijakan default, kebijakan, standar kantor, default kantor, templat, bangunan baru, dinding pertama, dinding metrik, masonry, LOD, level of development, lembar pertama, kertas, skala, level, tinggi lantai, nama level, alat dinding, satuan, bagikan, ekspor, impor, json
-from: 42379aa5
+from: eeeb6b51
 ---
 
 ## Yang akan Anda lakukan

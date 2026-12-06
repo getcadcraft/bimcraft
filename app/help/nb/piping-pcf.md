@@ -2,7 +2,7 @@
 title: Send rør til et spennings- eller isometriprogram, og les det tilbake (PCF)
 summary: Skriv modellens rørstrekninger som en PCF-rørkomponentfil, eller les en PCF-fil fra et rørspennings- eller isometriprogram og tegn røret som strekninger.
 keywords: pcf, rørkomponentfil, rørspenning, isometri, isometrier, eksport, import, rørledninger, anlegg, stålrør, flytte et prosjekt, annen programvare
-from: 24f91355
+from: 428995f1
 ---
 
 ## Hva du gjør

@@ -2,7 +2,7 @@
 title: 按客户的 IDS 检查模型
 summary: 加载客户提供的 .ids 文件，并在问题面板中查看每个不符合要求的构件，然后再交付 IFC。
 keywords: IDS, 信息交付规范, buildingSMART, 要求, 交付, 检查, 验证, 质量保证, EIR, BEP, 属性, 分类, 材料, 采购
-from: 7b960222
+from: bfb7e801
 ---
 
 ## 操作内容

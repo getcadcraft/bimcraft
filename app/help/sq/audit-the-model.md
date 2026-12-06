@@ -2,7 +2,7 @@
 title: Audito modelin: dhoma, etiketa, LOD, përplasje dhe ndërfaqe
 summary: Ekzekuto kontrolle gati për dhoma pa emër, etiketa që mungojnë, elementë nën nivelin e zhvillimit që kërkon faza e projektit, përplasje mes disiplinave dhe ndërfaqe LOD 350. Vetëm këshillë: asgjë nuk bllokohet.
 keywords: audit, kontroll, dhomë pa emër, etiketë që mungon, shënim, lod, nivel zhvillimi, gur milje, fazë, përplasje, disiplinë, koordinim, ndërfaqe, lod 350, hapje, trarë mbi hapje, depërtim, mbrojtës tubi, tub, kanal ajri, probleme, raport kontrolli, këshillues
-from: cc83a14d
+from: 89006c59
 ---
 
 ## Çfarë do të bësh

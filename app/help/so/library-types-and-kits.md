@@ -2,7 +2,7 @@
 title: Calaamadaha, noocyada iyo hantida, qaababka mashruucyada iyo Quick Kits
 summary: Maktabadda waxay leedahay saddex nooc oo walax ah (Calaamado, Noocyo, Hanti). Ku dar Nooc mashruucaaga, ka bilow qaab mashruuc la wadaago, ku dar Quick Kit, oo la wadaag kuwaaga adiga ah boggaha soo-rarista maktabadda.
 keywords: maktabad, calaamado, noocyo, hanti, nooc, qaab mashruuc, qaab, quick kit, qalab, la wadaag, soo rar, nooc, changelog, LOD, kala-soocidda, liisan, waxyaabo ka timid dhaqanka
-from: e13b0e67
+from: 52213d1f
 ---
 
 ## Waxa aad samayn doontid

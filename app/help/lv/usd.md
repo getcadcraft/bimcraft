@@ -2,7 +2,7 @@
 title: Modela eksportēšana kā USD
 summary: Rakstiet atvērtos IFC modeļus kā USD renderēšanai, ainu salikšanai un citām 3D programmām, ar katra elementa IFC klasi, GlobalId un rekvizītiem.
 keywords: usd, usda, usdc, usdz, openusd, eksports, ifc, globalid, rekvizīti, stāvi, disciplīnas, ainas salikšana, archviz, renderēšana
-from: 2be5f7b8
+from: 579b7d32
 ---
 
 {{ui:USD}} rīkjoslā ieraksta to, kas ir atvērts (katru modeli, federētos tur, kur tos esat novietojis), vienā USD failā.

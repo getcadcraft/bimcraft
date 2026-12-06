@@ -83,6 +83,7 @@
   "wfin.pattern": "Pattern",
   "wfin.pattern.grid": "Straight grid",
   "wfin.pattern.brick": "Brick",
+  "wfin.pattern.diagonal": "Diagonal (turned 45 degrees, cut at the edges)",
   "wfin.shift": "Brick shift (0 to 1 of a tile)",
   "wfin.setout.apply": "Apply the set-out",
   "wfin.count": "{whole} whole, {cut} cut, {order} to order",

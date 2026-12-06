@@ -2,7 +2,7 @@
 title: Daudzumu summēšana, elementu saraksts un telpu specifikācija
 summary: Saskaitiet elementus un summējiet to garumus, laukumus, tilpumus vai jebkuru skaitlisku rekvizītu, grupētus pēc jebkura rekvizīta; vai saņemiet vienu rindu katram elementam; vai sastādiet telpu specifikāciju ar laukumiem un tilpumiem. Katru var lejupielādēt kā CSV.
 keywords: daudzums, daudzumi, apjomu aprēķins, kopsummas, summa, specifikācija, daudzumu saraksts, boq, qto, csv, grupēt pēc, skaits, garums, laukums, tilpums, telpas, telpu specifikācija, laukumu specifikācija, elementu saraksts
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## Ko jūs darīsiet

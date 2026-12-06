@@ -1,7 +1,7 @@
 {
   "id": "printer-resin-chitu",
   "name": "Resin files: Chitubox (CBDDLP, CTB 2 to 5)",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "apps": [
     "bimcraft"
   ],

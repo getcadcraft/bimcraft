@@ -2,7 +2,7 @@
 title: Acél csőelőgyártmányok és előgyártmány-lapok
 summary: Acél tompahegesztésű csőfutást darabolni előgyártmányokra a legnagyobb hossznál és az Ön által elhelyezett helyszíni hegesztéseknél, számozni őket, és minden előgyártmányhoz előgyártmány-lapot letölteni (3D-nézet, vágási hosszak, idomok, hegesztések, anyagjegyzék) PDF és CSV formátumban; a légcsatornák egyenes darabokból álló vágólistát kapnak.
 keywords: előgyártmány, előgyártmányok, előgyártmány-lap, izometrikus, gyártás, előgyártás, helyszíni hegesztés, gyári hegesztés, tompahegesztés, vágási hossz, vágólista, anyagjegyzék, bom, acélcső, schedule 40, vonalszám, légcsatorna-vágólista, légcsatorna-darabok
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## Mit fog tenni

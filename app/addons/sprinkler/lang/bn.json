@@ -35,5 +35,6 @@
   "room.model": "মডেল থেকে কক্ষ",
   "room.pick": "একটি কক্ষ বেছে নিন…",
   "room.none": "মডেলে এখনো কোনো কক্ষ নেই",
-  "err.noroom": "সেই কক্ষটি আর মডেলে নেই।"
+  "err.noroom": "সেই কক্ষটি আর মডেলে নেই।",
+  "hazard.option": "{label} — {area} m² এলাকায় {density} mm/min"
 }

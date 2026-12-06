@@ -2,7 +2,7 @@
 title: Gcina idatha yezimpahla nerekhodi lokulondolozwa emodelini
 summary: Sebenzisa imodeli ye-IFC enikezwe ukuze uphathe isakhiwo: umkhiqizi, imodeli, inombolo yochungechunge, iwaranti nesikhathi sokusebenza kwezinsiza nezinto ezifakiwe, kanye nerekhodi lomsebenzi wokulondolozwa, konke kubhalwe ku-IFC.
 keywords: ukunikezela, isitifiketi sokuqedwa, isitifiketi sokuhlala, njengokwakhiwe, iphakheji lokunikezela, izimpahla, irejista yezimpahla, ukuphatha izakhiwo, fm, ukusebenza, ukulondolozwa, isevisi, iwaranti, inombolo yochungechunge, ibhakhodi, umkhiqizi, imodeli, isikhathi sokusebenza, cobie, iphinde yakhe ngokudijithali, ephuzile, ifika, i-odolo yomsebenzi
-from: b84ac492
+from: ff3ac957
 ---
 
 Ithebhu {{ui:Assets}} kuphaneli yesokudla iguqula imodeli evulekile ibe irekhodi lezinsiza zesakhiwo. Konke kubhalwa ku-IFC ngokwayo, ngama-property set nemisebenzi yayo, ukuze uhlelo olulandelayo oluvula ifayela luyifunde nakho. Akukho okulayishwayo, futhi akudingeki iseva: londoloza i-IFC ukuze uyigcine.

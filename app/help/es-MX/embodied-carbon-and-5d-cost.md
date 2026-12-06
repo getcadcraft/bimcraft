@@ -2,7 +2,7 @@
 title: Carbono incorporado y costos en el programa
 summary: Sume el carbono incorporado del modelo a partir de una tabla de factores abierta y editable, y reparta los precios sobre el programa 4D en una curva de costo y de flujo de caja. Ambas partes de valores que usted escribe o importa.
 keywords: carbono incorporado, carbono, co2, kgCO2e, emisiones, tabla de factores, epd, 5d, costo, flujo de caja, curva s, costo del programa, precios, precios de cuantificación
-from: 83e82840
+from: bda60204
 ---
 
 ## Carbono incorporado

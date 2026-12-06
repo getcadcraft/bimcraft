@@ -8,7 +8,7 @@ keywords: TJI, I-joist, joist span table, load a table, framing, frame, stud, st
 
 ## What you'll do
 
-Frame the building from what you drew. BimCraft lays out the studs, plates and headers in the walls, the joists in the floors and the rafters (or trusses) in the roof, sizes them from labelled default tables, keeps them with the model and makes them again whenever what they frame changes. The **Lumber** schedule is the cut list.
+Frame the building from what you drew. BimCraft lays out the studs, plates and headers in the walls, the joists in the floors and the rafters (or trusses) in the roof, sizes them from labeled default tables, keeps them with the model and makes them again whenever what they frame changes. The **Lumber** schedule is the cut list.
 
 ## Frame it
 
@@ -37,17 +37,17 @@ BimCraft carries no joist maker's span tables (they are the maker's, and change 
 - BimCraft takes the **clear span** of the floor, picks the shallowest depth, and within it the series, whose listed span reaches it for the spacing and load case you chose, and frames the floor with it. If the span or spacing is outside the table it says so and changes nothing.
 - The loads, deflection limit, bearing length, the table and the sentence "Preliminary layout guidance; final selection needs the manufacturer's tables and the project loads" are printed on the Lumber schedule, written into the model with the framing and listed in the **Problems** panel as a note. A table marked as an example says so in a warning.
 - With the **Building regulations** add-on on, its floor-joist rule reads a loaded table too; without a table TJI joists are left out of that check, as before.
-- The table stays in this browser until you clear it or load another. The file: `format` (`cadcraft-tji-table`), `version` 1, `manufacturer`, `product`, `edition`, `source`, `units` (`imperial`: inches, feet, psf; or `metric`: mm, metres, kPa), `cases` (`id`, `live`, `dead`, `deflection`, `bearing`) and `rows` (`series`, `depth`, `spans`: for each case id, the spacing and the largest clear span, such as `"16": "15-6"`). In CSV the same facts are `# key = value` lines, then `series,depth,case,spacing,span`.
+- The table stays in this browser until you clear it or load another. The file: `format` (`cadcraft-tji-table`), `version` 1, `manufacturer`, `product`, `edition`, `source`, `units` (`imperial`: inches, feet, psf; or `metric`: mm, meters, kPa), `cases` (`id`, `live`, `dead`, `deflection`, `bearing`) and `rows` (`series`, `depth`, `spans`: for each case id, the spacing and the largest clear span, such as `"16": "15-6"`). In CSV the same facts are `# key = value` lines, then `series,depth,case,spacing,span`.
 - With no table loaded, a TJI layout is refused and nothing changes: **Load a TJI table: the manufacturer's tables are theirs and are not built in.** A model framed with the older built-in TJI table (before this change) keeps every joist it has; Properties and Problems say the table is needed, and the floor can be framed again once you load one. Solid-sawn joists work as before.
 
 This is layout guidance. The final joist selection needs the maker's tables, the project's loads and the engineer.
 
 ## The cut list
 
-In the Schedules panel choose **Lumber**: every framing piece grouped by size and by the stock length you'd buy (whole 2' lengths from 8'; 600 mm steps from 2400 in millimetres), with the number of pieces and the board feet. **CSV** downloads it.
+In the Schedules panel choose **Lumber**: every framing piece grouped by size and by the stock length you'd buy (whole 2' lengths from 8'; 600 mm steps from 2400 in millimeters), with the number of pieces and the board feet. **CSV** downloads it.
 
 :::warning
-Header, joist, rafter and ceiling joist sizes come from labelled default tables for a typical one- or two-story house, not engineering. **Properties** says when a span or an opening is beyond its table. A designer or engineer checks spans, loads and connections.
+Header, joist, rafter and ceiling joist sizes come from labeled default tables for a typical one- or two-story house, not engineering. **Properties** says when a span or an opening is beyond its table. A designer or engineer checks spans, loads and connections.
 
 TJI layouts use only a table you load, which you make from the maker's current span tables; BimCraft ships none. The suggestion does not check bearing, point loads, cantilevers, holes, stairwell headers or connections, and the model's I shape is schematic.
 :::

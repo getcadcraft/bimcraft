@@ -63,7 +63,7 @@ export function cleanSetup(o) {
   const style = typeof o.style === 'string' && NAME_RE.test(o.style.trim()) ? o.style.trim() : '';
   const pen = Number.isFinite(o.pen) && o.pen >= 0.01 && o.pen <= 5 ? r3(o.pen) : 0.25;
   return { name, paper: key, w: r3(Math.max(W, H)), h: r3(Math.min(W, H)), orient: o.orient === 'portrait' ? 'portrait' : 'landscape', area: area === 'window' && !win ? 'extents' : area,
-    ...(win ? { window: win } : {}), scale, center: o.center !== false, ox: r3(num(o.ox)), oy: r3(num(o.oy)), style, pen, ...(o.fromFile ? { fromFile: true } : {}) };
+    ...(win ? { window: win } : {}), scale, center: o.center !== false, ox: r3(num(o.ox)), oy: r3(num(o.oy)), style, pen, ...(scale && o.tile ? { tile: true, overlap: Number.isFinite(o.overlap) && o.overlap >= 0 && o.overlap <= 100 ? r3(o.overlap) : 10, ...(o.skipEmpty ? { skipEmpty: true } : {}) } : {}), ...(o.fromFile ? { fromFile: true } : {}) };   // MW.61: tile over pages keeps with the scale
 }
 
 export function cleanPageSetups(obj) {
@@ -173,7 +173,7 @@ export function setupFromState(name, st, ps) {
   const def = st.paper ? paperDefs(ps).find((p) => p.key === st.paper) : null;
   const k = def?.unit === 'in' ? 25.4 : 1;
   return cleanSetup({ name, paper: def ? def.key : '', w: def ? def.w * k : st.w, h: def ? def.h * k : st.h, orient: st.orient, area: st.area, window: st.window,
-    scale: st.scale ? +st.scale : null, center: st.center !== false, ox: st.ox, oy: st.oy, style: st.style, pen: +st.pen || 0.25 });
+    scale: st.scale ? +st.scale : null, center: st.center !== false, ox: st.ox, oy: st.oy, style: st.style, pen: +st.pen || 0.25, tile: !!st.tile, overlap: st.overlap, skipEmpty: !!st.skipEmpty });
 }
 
 // ---------------------------------------------------------------------------

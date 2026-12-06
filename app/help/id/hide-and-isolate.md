@@ -2,7 +2,7 @@
 title: Sembunyikan, isolasi, dan buat tembus pandang elemen
 summary: Pilih beberapa elemen, sembunyikan, tampilkan hanya elemen tersebut, atau tampilkan dengan semua yang lain tembus pandang, lalu kembalikan semuanya.
 keywords: sembunyikan, isolasi, tembus pandang, transparan, hantu, sinar-X, tampilkan semua, tampilkan lagi, pilih beberapa, pilihan ganda, ctrl klik, shift klik, visibilitas
-from: 97e98b8c
+from: 08748fc5
 ---
 
 ## Yang akan Anda lakukan

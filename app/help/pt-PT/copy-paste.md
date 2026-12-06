@@ -2,7 +2,7 @@
 title: Copiar, colar e duplicar itens da biblioteca
 summary: Copie um item da biblioteca já colocado e cole-o onde clicar, no mesmo sítio ao lado do original ou noutro modelo; copie as propriedades de qualquer outro elemento como texto; anular e refazer.
 keywords: copiar, colar, duplicar, área de transferência, colar no mesmo sítio, cortar, eliminar, selecionar tudo, anular, refazer, menu editar, mais, item da biblioteca, colocação, repetir, matriz
-from: 6ac15931
+from: ef5f171c
 ---
 
 ## O que vai fazer

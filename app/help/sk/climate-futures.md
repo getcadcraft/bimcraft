@@ -2,7 +2,7 @@
 title: "Klimatické scenáre: záplavy, teplo a lesné požiare v rokoch 2050 a 2080"
 summary: Znova spustite simuláciu záplav, ročnú energiu a orientačný odhad lesných požiarov s budúcou klímou (scenáre SSP2-4.5 a SSP5-8.5, roky 2050 a 2080) z dátového balíka klímy, zobrazené vedľa súčasnosti.
 keywords: klíma, klimatická zmena, budúcnosť, 2050, 2080, ssp, cmip6, scenár, hladina mora, záplava, teplo, súbor počasia, epw, morfovanie, energyplus, lesný požiar, požiar krovín, požiarne počasie
-from: 224ecd08
+from: 2ca4d3c5
 ---
 
 Klimatické údaje pochádzajú z **dátového balíka**, nie z aplikácie. Zapnite doplnok {{ui:Climate futures}} v Nastavenia › Doplnky, alebo načítajte vlastný súbor balíka v bloku {{ui:Climate future}}.

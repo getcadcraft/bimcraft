@@ -2,7 +2,7 @@
 title: Merkja frumefni sem yfirfarin eða staðfest á vettvangi
 summary: Frumefni sem er lesið úr PDF-skrá eða skönnun er óstaðfest þar til þú yfirferð það. Merktu frumefni sem yfirfarin, eða sem staðfest á vettvangi (LOD 500) með hver mældi þau, hvenær og hvernig, og skilaðu líkani eins og smíðað var sem sýnir hvað er hvað.
 keywords: óstaðfest, staðfest, yfirfarið, staðfest á vettvangi, eins og smíðað, as-built, lod 500, lokauppgjör, skil, mælt á vettvangi, málband, leysir, skönnun, mæling, núverandi bygging, breyting, merkja sem yfirfarið, staðfesting, stig 7
-from: df35d908
+from: a5c1e115
 ---
 
 ## Það sem þú gerir

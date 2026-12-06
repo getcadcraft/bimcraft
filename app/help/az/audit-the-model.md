@@ -2,7 +2,7 @@
 title: Modeli yoxlayın: otaqlar, etiketlər, LOD, toqquşmalar və interfeyslər
 summary: Adsız otaqlar, çatışmayan etiketlər, layihə mərhələsinin tələb etdiyi inkişaf səviyyəsindən (LOD) aşağı elementlər, ixtisaslar arasında toqquşmalar və LOD 350 interfeysləri üçün hazır yoxlamaları işə salın. Yalnız məsləhətdir: heç nə bloklanmır.
 keywords: audit, yoxlama, adsız otaq, çatışmayan etiket, işarə, lod, inkişaf səviyyəsi, mərhələ, əsas mərhələ, toqquşma, ixtisas, koordinasiya, interfeys, lod 350, açılış, üst tir, başlıq, keçid, qoruyucu manşon, boru, hava kanalı, problemlər, yoxlama hesabatı, məsləhət
-from: cc83a14d
+from: 89006c59
 ---
 
 ## Nə edəcəksiniz

@@ -272,7 +272,7 @@
  "eul.assumed.tall-rooms": "A room is 4 m high or more: the method's temperature correction for high rooms is not applied.",
  "eul.assumed.no-north": "The model has no true north: north was taken along +Y.",
  "eul.assumed.zone-per-room": "Each room is its own thermal zone in the hourly calculation.",
- "eul.assumed.adjacent-same": "Neighbouring rooms are taken at the same temperature in the hourly calculation: no heat passes between rooms, their walls and floors only store heat.",
+ "eul.assumed.adjacent-same": "Neighboring rooms are taken at the same temperature in the hourly calculation: no heat passes between rooms, their walls and floors only store heat.",
  "eul.assumed.no-shading": "No shading by overhangs, reveals or other buildings is counted; only the blind.",
  "eul.assumed.year-of-file": "Peaks and energy needs are those of the weather file's year. A typical year is not an extreme one.",
  "eul.assumed.ground-slab": "Every floor on the ground is treated as a slab on the ground (no basement, no suspended floor, no edge insulation).",

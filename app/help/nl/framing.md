@@ -2,7 +2,7 @@
 title: Wanden, vloeren en daken van constructie voorzien
 summary: Genereer stijlen, regels, lateien, vloerbalken, sparren of dakspanten uit het model en bewaar ze erbij; ze worden opnieuw gemaakt wanneer de wanden, openingen, vloeren of het dak veranderen, en de staat Hout is de snijlijst.
 keywords: TJI, I-balk, overspanningstabel vloerbalken, tabel laden, constructie, stijl, stijlen, regel, bovenregel, latei, koningsstijl, vulstijl, omranding, kortstijl, dorpel, blokkering, hoek, California-hoek, T-verbinding, vloerbalk, randbalk, spar, walmspar, dakdalspar, vulspar, nokbalk, plafondbalk, kepspanner, dakspant, hout, snijlijst, board feet, 2x4, 2x6, afstand, hart-op-hart
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## Wat u gaat doen

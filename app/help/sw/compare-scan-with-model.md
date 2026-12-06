@@ -2,7 +2,7 @@
 title: Linganisha skani na modeli na ratiba ya 4D
 summary: Pima kila kipengele cha modeli dhidi ya wingu la nukta lililofunguliwa (kimejengwa, kwa sehemu, hakipo, hakijafikiwa), ona asilimia iliyojengwa, pakazia modeli kwa hilo, na ukiwa na ratiba ya 4D, orodhesha kilichobaki nyuma au kilichotangulia siku ya 4D.
 keywords: skani, wingu la nukta, maendeleo, asilimia iliyokamilika, kimejengwa, kinakosekana, nyuma ya ratiba, mbele ya ratiba, 4D, maendeleo ya eneo, mkengeuko, kama kilivyojengwa, skani ya laser, drone, linganisha
-from: 6fdc9003
+from: e1bb2ce0
 ---
 
 Fungua IFC, fungua wingu la nukta kando yake (tazama [Wingu la nukta](topic:point-clouds)) na uliweke kwenye modeli. Sehemu ya {{ui:Linganisha skani na modeli}} inaonekana kwenye paneli ya kulia wakati wingu limefunguliwa.

@@ -2,7 +2,7 @@
 title: Talla un model IFC amb un pla de secció
 summary: Talleu el model 3D des de dalt, des de davant o des de costat, o mantingueu només el que hi ha dins d'una caixa de secció o d'un volum de diverses caixes amb cares inclinades, per veure'n l'interior; mogueu el tall arrossegant-lo o escrivint-hi, inverteixu-lo i trieu què mostra el tall.
 keywords: secció, pla de secció, caixa de secció, nanses, arrossega, marge, caixa de selecció, caixa de retall, tall, retall, llesca, tall en planta, planta, alçat, interior, inverteix, desplaçament, volum de secció, secció escalonada, en forma d'L, inclina, tall inclinat, pla oblic, pla addicional
-from: 6315e71a
+from: 404982de
 ---
 
 ## Què farà

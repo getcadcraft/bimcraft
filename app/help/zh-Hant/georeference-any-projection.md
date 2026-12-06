@@ -2,7 +2,7 @@
 title: 以任意投影進行地理參照
 summary: 告訴 BimCraft 模型的座標位於哪一個地圖座標系統，可從完整的 EPSG 清單、任一 UTM 分區或自行定義的投影中選擇，並用於位置、地圖圖層與點雲。
 keywords: 投影, 座標系統, crs, epsg, utm, utm 分區, 自訂投影, proj4, proj 字串, prj, wkt, 地理參照, 地圖轉換, ifcprojectedcrs, 我的投影, 緯度, 經度, 東距, 北距, lambert, gauss-kruger, state plane, 州平面座標, national grid, 國家方格網
-from: 6894c1f2
+from: 4fd6c36f
 ---
 
 有些圖說是以不在簡短清單中的地圖系統繪製的：UTM 分區、國家方格網，或某人以文字定義寫下的投影。{{ui:量測}} › {{ui:座標系統…}}可指定模型所使用的是哪一種系統。

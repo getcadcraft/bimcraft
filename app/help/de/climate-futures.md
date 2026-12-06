@@ -2,7 +2,7 @@
 title: "Klimazukünfte: Hochwasser, Hitze und Waldbrand 2050 und 2080"
 summary: Führen Sie Hochwasser, Energiejahr und Waldbrand-Vorprüfung mit künftigem Klima erneut aus (Szenarien SSP2-4.5 und SSP5-8.5, Jahre 2050 und 2080) aus einem Klimadatenpaket, dargestellt neben dem Heute.
 keywords: Klima, Klimawandel, Zukunft, 2050, 2080, ssp, cmip6, Szenario, Meeresspiegel, Hochwasser, Hitze, Wetterdatei, epw, morph, EnergyPlus, Waldbrand, Buschfeuer, Feuerwetter
-from: 224ecd08
+from: 2ca4d3c5
 ---
 
 Die Klimawerte stammen aus einem **Datenpaket**, nicht aus der App. Schalten Sie das Add-on {{ui:Klimazukünfte}} unter Einstellungen › Add-ons ein oder laden Sie in der Eingabe {{ui:Klimazukunft}} eine eigene Paketdatei.

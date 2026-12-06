@@ -2,7 +2,7 @@
 title: Layihə paketini açın
 summary: Layihə paketi modeli, onun görünüşlərini, tərtibatlarını və xassə qruplarını ehtiva edən bir zip faylıdır. Onu açın, görünüşü mərtəbəsi və qatları ilə göstərin, tərtibatı açın və xassələri layihənin öz qruplarında görün.
 keywords: paket, layihə paketi, ccbundle, zip, görünüşlər, görünüş xəritəsi, tərtibatlar, tərtibat kitabı, qat kombinasiyası, xassə qrupları, standartlar, pln, şablon
-from: b5b86e8f
+from: f027c25d
 ---
 
 ## Nə edəcəksiniz

@@ -2,7 +2,7 @@
 title: Structura pereților, planșeelor și acoperișurilor
 summary: Generați montanți, rigle, buiandrugi, grinzi, căpriori sau ferme din model și păstrați-le cu el; se refac când se schimbă pereții, golurile, planșeele sau acoperișul, iar tabelul Lemn este lista de tăiere.
 keywords: TJI, grindă I, tabel de deschideri pentru grinzi, încărcare tabel, structură, montant, rigle, rigla superioară, buiandrug, montant de susținere, montant scurt, prag, blocaj, colț, colț California, T, grindă de planșeu, grindă de contur, căprior, căprior de colț, căprior de vale, căprior scurt, grindă de coamă, grindă de tavan, contrafiș, fermă, lemn, listă de tăiere, board feet, 2x4, 2x6, distanță, de la axă la axă
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## Ce veți face

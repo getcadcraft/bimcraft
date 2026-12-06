@@ -2,7 +2,7 @@
 title: ሞዴሉን እንደ USD ላክ
 summary: የተከፈቱ IFC ሞዴሎችን ለማቅረብ፣ ለትዕይንት ስብሰባ እና ለሌሎች 3D ፕሮግራሞች እንደ USD ይጻፉ፤ የእያንዳንዱ ንጥል IFC ክፍል፣ GlobalId እና ባህሪያት ይኖራቸዋል።
 keywords: usd, usda, usdc, usdz, openusd, ላክ, ifc, globalid, ባህሪያት, ፎቆች, ዘርፎች, የትዕይንት ስብሰባ, archviz, ሬንደር
-from: 2be5f7b8
+from: 579b7d32
 ---
 
 በመሣሪያ አሞሌው ላይ {{ui:USD}} የተከፈተውን ሁሉ (እያንዳንዱን ሞዴል፣ የተዋሃዱ ሞዴሎችን እርስዎ በአስቀመጡበት ቦታ) እንደ አንድ USD ፋይል ይጽፋል።

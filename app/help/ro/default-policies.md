@@ -2,7 +2,7 @@
 title: "Politici implicite: stabiliți cu ce pornește o clădire nouă"
 summary: Stabiliți o dată ce tip de perete, niveluri, prima foaie, etichete LOD, unități și instrument are la început o clădire nouă, pentru proiecte metrice și imperiale, și distribuiți politicile în birou ca un fișier mic.
 keywords: implicit, implicite, politici implicite, politică, standard de birou, valori implicite de birou, șablon, clădire nouă, primul tip de perete, perete metric, zidărie, LOD, nivel de dezvoltare, prima foaie, hârtie, scară, niveluri, înălțime de etaj, nume de niveluri, instrument perete, unități, distribuire, export, import, json
-from: 42379aa5
+from: eeeb6b51
 ---
 
 ## Ce veți face

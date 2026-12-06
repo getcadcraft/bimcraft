@@ -2,7 +2,7 @@
 title: Punkter för utsättning och kontroll av som-byggt
 summary: Numrera de platser en besättning sätter ut från modellen, till exempel pelarcentrum, väggändar, ankarbultar, genomföringar och alla element du väljer. Skriv dem för en totalstation och läs sedan besättningens som-byggt-punkter tillbaka för att se vad som avviker.
 keywords: utsättningspunkter, utsättning, sätta ut, utstakning, totalstation, mätning, punktfil, csv, txt, pnezd, penzd, xyz, nordvärde, östvärde, höjd, som byggt, som-byggt, kontroll, tolerans, avvikelse, ankarbultar, pelarcentrum, väggändar, genomföringar, mätkoordinater, kartomvandling
-from: acea9606
+from: 00e14a8c
 ---
 
 Fliken {{ui:Punkter}} till höger gör de punkter som en besättning sätter ut på plats från den öppna modellen. Den kontrollerar också de punkter som de mäter efteråt.

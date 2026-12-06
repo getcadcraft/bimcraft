@@ -2,7 +2,7 @@
 title: Kiểm tra ống và ống gió so với kết cấu
 summary: Chạy các bộ va chạm có sẵn giữa ống và ống gió với tường, sàn, dầm và cột, tìm các đoạn nằm gần kết cấu hơn mức cho phép bởi lớp cách nhiệt cộng khe hở, và liệt kê các lỗ mở mà đoạn ống cần đi qua tường và sàn dưới dạng CSV và BCF.
 keywords: mep, va chạm, kiểm tra va chạm, phối hợp, kết cấu, tường, sàn, dầm, cột, khoảng hở, va chạm mềm, cách nhiệt, khe hở, lỗ mở, xuyên qua, ống bọc, lõi, công việc xây dựng, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Bạn sẽ làm gì

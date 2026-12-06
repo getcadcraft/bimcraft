@@ -204,5 +204,14 @@
   "ec.u.give.floor": "Isı kaybında U {si} W/m²K kullan ({n} döşeme, en alt kat)",
   "ec.u.env.note": "Tavan düğmesi, çatı arası tablosunun bütün-montaj U-değerini her çatı öğesine yazar (IfcRoof ve çatı olarak tiplenmiş döşemeler); döşeme düğmesi ise yükseltilmiş döşeme tablosunun U-değerini en alt katın döşemelerine yazar. Her biri tek geri alma adımıdır. Çatı arasının altındaki düz tavan döşemesine yazılmaz; yükler orada duruyorsa değeri elle verin.",
   "ec.u.done.roof": "U {si} W/m²K ({u} Btu/h·ft²·°F), {n} çatı öğesine yazıldı.",
-  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F), {n} döşemeye yazıldı."
+  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F), {n} döşemeye yazıldı.",
+  "ec.err.no-model": "Önce bir model açın.",
+  "ec.err.u-range": "U değeri aralık dışında.",
+  "ec.err.pack": "Enerji kodu paketi okunamadı: {why}",
+  "ec.lib.ribd.empty": "boş",
+  "ec.lib.ribd.stray_end": "satır {n}: nesnesi olmayan end",
+  "ec.lib.ribd.not_understood": "satır {n}: anlaşılamadı",
+  "ec.lib.ribd.value": "satır {n}: değer anlaşılamadı",
+  "ec.lib.ribd.not_closed": "son nesne kapatılmadı",
+  "ec.lib.ribd.no_ruleset": "kural seti satırı yok"
 }

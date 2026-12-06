@@ -2,7 +2,7 @@
 title: Sprehodite ljudi po stavbi
 summary: Evakuacija ali običajni prihodi ljudi skozi vaše prostore, vrata in stopnišča, s čakalnimi vrstami tam, kjer se stavba zoži, najdaljšo potjo do izhoda iz vsakega prostora in ugotovitvami kot Težave. Grob model množice za načrtovalske odločitve, ne potrdilo o požarni varnosti.
 keywords: ljudje, evakuacija, izhod, pobeg, pot do izhoda, čakalna vrsta, množica, tok, širina vrat, stopnišča, prihodi, ozko grlo, simulacija, uporabniki, pešec, kaj če, blokirana vrata
-from: 84aa8920
+from: 7edf7023
 ---
 
 Razdelek {{ui:Ljudje v stavbi}} levega podokna sprehodi ljudi skozi prostore, vrata in stopnišča odprtega modela IFC. V modelu se nič ne spremeni in nič se ne naloži.

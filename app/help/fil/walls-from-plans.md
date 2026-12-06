@@ -2,7 +2,7 @@
 title: Mga pader mula sa set ng plan (PDF o scan)
 summary: Gawing mga pader, pinto at bintana ang mga pahina ng PDF, o isang na-scan na drawing, na may isang level para sa bawat pahina, at nananatili ang pahina sa ilalim ng bawat plan.
 keywords: pdf, plans, set of plans, scan, scanned drawing, tiff, trace, pader mula sa pdf, pader mula sa scan, levels, pages, scale, doors, windows, swing, sill, underlay
-from: b70d9db7
+from: 1939c396
 ---
 
 ## Ano ang gagawin mo

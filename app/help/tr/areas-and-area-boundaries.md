@@ -2,7 +2,7 @@
 title: Alanlar ve alan sınırları
 summary: Çizdiğiniz sınır çizgilerinin içinde ya da duvarlardan alarak brüt yapı alanını veya kiralanabilir alanı ölçün ve alanları bir listede gösterin.
 keywords: alan, alanlar, alan sınırı, alan şeması, brüt yapı alanı, brüt kat alanı, GFA, kiralanabilir, alan planı, alan listesi, duvar seçme, kapalı değil
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## Ne yapacaksınız

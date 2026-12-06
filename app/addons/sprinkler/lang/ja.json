@@ -35,5 +35,6 @@
   "room.model": "モデルの部屋",
   "room.pick": "部屋を選択…",
   "room.none": "モデルにはまだ部屋がありません",
-  "err.noroom": "その部屋はもうモデルにありません。"
+  "err.noroom": "その部屋はもうモデルにありません。",
+  "hazard.option": "{label} — {density} mm/min、面積{area} m²"
 }

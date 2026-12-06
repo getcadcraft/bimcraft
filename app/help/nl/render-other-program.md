@@ -2,7 +2,7 @@
 title: De afbeelding tekenen met een ander programma
 summary: Onze eigen padtracer tekent de afbeelding van Renderen; een ander programma kan dat alleen doen via een render-engine-add-on in CadCraft Studio. Wat er wordt meegenomen, en waarom sommige programma's nooit worden aangeboden.
 keywords: render, engine, extern programma, add-on-engine, studio, achtergrond, wachtrij, usd, gltf, getekend door, blender, gpl
-from: 652b413c
+from: d7eb620b
 ---
 
 De afbeelding in {{ui:Renderen}} wordt getekend door **onze eigen engines**: Snel en de Padtracer, in de browser en in CadCraft Studio. Een ander programma kan hem alleen tekenen wanneer een **render-engine-add-on** dat mogelijk maakt: zie [Een renderengine toevoegen met een add-on](topic:render-engine-addons). Om de scène naar een ander programma te brengen en daar verder te werken, gebruikt u [De scène openen in een ander programma](topic:render-open-in) of [De scène naar een game-engine sturen](topic:render-unreal).

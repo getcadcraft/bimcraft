@@ -2,7 +2,7 @@
 title: Murs à partir d'un jeu de plans (PDF ou scan)
 summary: Transformez les pages d'un PDF, ou d'un dessin scanné, en murs, portes et fenêtres, un niveau par page, avec la page conservée sous chaque plan.
 keywords: pdf, plans, jeu de plans, scan, dessin scanné, tiff, tracer, murs à partir d'un pdf, murs à partir d'un scan, niveaux, pages, échelle, portes, fenêtres, sens d'ouverture, allège, fond de plan
-from: b70d9db7
+from: 1939c396
 ---
 
 ## Ce que vous allez faire

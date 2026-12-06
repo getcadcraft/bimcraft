@@ -46,4 +46,4 @@ Choose the kind {{ui:Wildfire exposure (screening only)}}: the nearest vegetatio
 
 - **Temperature, humidity, sunshine, rainfall, fire weather:** NASA NEX-GDDP-CMIP6, daily downscaled CMIP6 model output. Each model's output is under CC BY 4.0. The fire-weather change is the Canadian Fire Weather Index worked out day by day from the model's weather (with daily humidity in place of noon humidity).
 - **Sea-level rise:** the IPCC AR6 global mean (not local; land rising or sinking is not in it), unless a pack carries local figures.
-- The pack names its source, licence and date; the panel shows them.
+- The pack names its source, license and date; the panel shows them.

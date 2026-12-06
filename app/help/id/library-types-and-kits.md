@@ -2,7 +2,7 @@
 title: Simbol, Tipe dan Aset, templat proyek, dan Quick Kit
 summary: Pustaka memiliki tiga jenis item (Simbol, Tipe, Aset). Tambahkan Tipe ke proyek Anda, mulai dari templat proyek yang dibagikan, tambahkan Quick Kit, dan bagikan milik Anda sendiri melalui halaman unggah Pustaka.
 keywords: pustaka, simbol, tipe, aset, type, tipe dinding, tipe lantai, tipe atap, tipe plafon, templat proyek, templat, quick kit, kit, bagikan, unggah, versi, changelog, LOD, klasifikasi, lisensi, catatan dari praktik
-from: e13b0e67
+from: 52213d1f
 ---
 
 ## Yang akan Anda lakukan

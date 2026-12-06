@@ -2,7 +2,7 @@
 title: Maatvoering van een raster
 summary: Toon de afstand tussen naburige rasterlijnen en de totale rastermaat op de plattegrond van elke verdieping. Dit wordt opgeslagen in de IFC en volgt het raster wanneer lijnen veranderen.
 keywords: raster, rastermaatvoering, maatvoering, afstand, traveeën, totale afmeting, bolletjes, kolomraster, plattegrond, blad
-from: aaea5d08
+from: 731c6299
 ---
 
 ## Wat u gaat doen

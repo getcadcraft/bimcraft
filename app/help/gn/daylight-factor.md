@@ -2,7 +2,7 @@
 title: Luz natural peteĩ ambiente-pe oñemedi
 summary: Factor de luz diurna promedio ambiente-kuéra-gui, ventana-kuéra, ijyvy superficie-kuéra ha cielo ojehecháva ventana-kuéra, cielo ángulo modelo-pe oñemedíva. Diseño tempranopegua estimación, ndaha'éi simulación térã código-pe verificación.
 keywords: luz natural, factor de luz diurna, factor de luz diurna promedio, adf, componente de cielo vertical, vsc, ganancia solar, sol, valor g, grilla, flujo dividido, componente de cielo, componente reflejada internamente, luz natural, ventana, vidriado, ángulo de cielo, obstrucción, sombra, balcón, alero, reflectancia, transmitancia, diseño temprano, análisis, ambientes, espacios
-from: 5f300a78
+from: e38556ad
 ---
 
 Pestaña {{ui:Daylight}} panel derecho-pe oñemedi ambiente peteĩteĩ **factor de luz diurna promedio**: mbaʼeichagua luz cielo nublado ojeapytáva ambiente-pe, promedio-pe, porcentaje-pe. Modelo IFC ojehechaukáva ambiente (espacio) ha ventana-kuéra oléi. Modelo-pe ndaipóri oñemoambue ha ndoupi ojeguenohẽ.

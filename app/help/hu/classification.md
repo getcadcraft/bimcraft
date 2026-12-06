@@ -2,7 +2,7 @@
 title: Osztályozási kódok (Uniclass, OmniClass, UniFormat)
 summary: Adjon osztályozási kódot minden elemnek és típusnak, válassza ki, mely rendszereket használja a projekt, keressen az alkalmazással érkező Uniclass-táblázatokban, töltse be irodája saját, licencelt táblázatait, és jelenítse meg a kódokat a kimutatásokban. A kódok az IFC-fájlba íródnak más szoftverek számára.
 keywords: osztályozás, osztályozni, kód, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, táblázat, elemkód, típuskód, alapértelmezett kód, IfcClassification, IfcClassificationReference, cobie, kimutatás oszlop, csv, licenc, license
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## Mit fog csinálni

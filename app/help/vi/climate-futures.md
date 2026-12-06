@@ -2,7 +2,7 @@
 title: "Khí hậu tương lai: lũ lụt, nắng nóng và cháy rừng năm 2050 và 2080"
 summary: Chạy lại mô phỏng lũ, năm năng lượng và sàng lọc cháy rừng với khí hậu tương lai (kịch bản SSP2-4.5 và SSP5-8.5, năm 2050 và 2080) từ một gói dữ liệu khí hậu, hiển thị hiện tại cạnh tương lai.
 keywords: khí hậu, biến đổi khí hậu, tương lai, 2050, 2080, ssp, cmip6, kịch bản, mực nước biển, lũ lụt, nóng, tệp thời tiết, epw, morph, energyplus, cháy rừng, cháy rừng bụi, thời tiết cháy
-from: 224ecd08
+from: 2ca4d3c5
 ---
 
 Dữ liệu khí hậu đến từ một **gói dữ liệu**, không phải từ ứng dụng. Bật tiện ích bổ sung {{ui:Climate futures}} trong Cài đặt › Tiện ích bổ sung, hoặc tải một tệp gói của riêng bạn trong khối {{ui:Climate future}}.

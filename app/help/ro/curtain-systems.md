@@ -2,7 +2,7 @@
 title: "Sisteme de cortină: pereți vitrați pe o grilă, cu montanți"
 summary: Desenați un sistem de cortină ca pe un perete sau așezați-l pe o față, apoi stabiliți liniile grilei și montanții. Se salvează ca IfcCurtainWall, cu panourile și montanții lui.
 keywords: sistem de cortină, perete cortină, grilă cortină, montant, vitrare, vitrină comercială, perete de sticlă, panou, geam, pe față, față, masă, linie de grilă, distanță, profil, traversă, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## Ce veți face

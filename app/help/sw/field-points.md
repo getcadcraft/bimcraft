@@ -2,7 +2,7 @@
 title: Nukta za kuweka alama, na ukaguzi wa kilichojengwa
 summary: Pa namba maeneo ambayo timu ya uwekaji alama huweka kutoka modeli iliyo wazi — vituo vya nguzo, ncha za kuta, bolti za nanga, vifuniko vya bomba, kipengele chochote unachochagua — viandike kwa total station, kisha usome nukta zilizopimwa na timu na uone kilichotoka.
 keywords: nukta za upangaji, kuweka alama, weka alama, total station, upimaji, faili ya nukta, csv, txt, pnezd, penzd, xyz, kaskazini, mashariki, mwinuko, kilichojengwa, ukaguzi, uvumilivu, mkengeuko, bolti za nanga, vituo vya nguzo, ncha za kuta, vifuniko vya bomba, kuratibu za upimaji, ubadilishaji wa ramani
-from: acea9606
+from: 00e14a8c
 ---
 
 Kichupo cha {{ui:Points}} upande wa kulia kinatengeneza nukta ambazo timu huweka eneoni kutoka modeli iliyo wazi, na kukagua nukta ambazo wanapima baadaye.

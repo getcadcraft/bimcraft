@@ -2,7 +2,7 @@
 title: Model ze skanu
 summary: Krótki przewodnik od skanu laserowego do ścian: otwórz chmurę punktów obok nowego budynku, wyrównaj ją do poziomu i obrysuj jej ściany na planie.
 keywords: skan, skan laserowy, chmura punktów, stan istniejący, istniejący budynek, pomiar, obrys, skan do BIM, model ze skanu, przekrój, wyrównaj, prostopadle, LAS, LAZ, E57, PLY
-from: ce3b9b37
+from: 9a2fee62
 ---
 
 ## Co zrobisz

@@ -2,7 +2,7 @@
 title: Tapak, bangunan di atasnya, dan aras-arasnya
 summary: Lukis garis luar tapak, letakkan dan pusingkan bangunan di atas tapak, tambah aras pada ketinggian yang diberikan atau bahagikan ketinggian bangunan, dan lukis pada aras yang anda pilih.
 keywords: tapak, pelan tapak, garisan bangunan, sela undur, servitud, hak laluan, garis sempadan harta, lot, plot, sempadan, peletakan bangunan, pusing bangunan, letak bangunan, aras, tingkat, tambah aras, bahagi ketinggian, ketinggian lantai ke lantai, IfcSite, IfcBuilding, IfcBuildingStorey, struktur ruang
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Apa yang akan anda lakukan

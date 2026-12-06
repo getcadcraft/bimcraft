@@ -28,6 +28,7 @@
  */
 import { IfcPlacer, undoJournal } from './ifc-place.js';
 import { ids, val, inv4, mul4, deleteLine } from './ifc-util.js';
+import { PIN_PSET, isPinned, pinGuard } from './pin-core.js';
 
 const D2R = Math.PI / 180;
 const isH = (v) => v && typeof v === 'object' && v.type === 5 && typeof v.value === 'number';
@@ -56,7 +57,7 @@ export class ModelWriter extends IfcPlacer {
       return { ...r, journal };
     } catch (e) {
       if (this.journal) { const j = this.journal; this.journal = null; undoJournal(this.api, this.mid, j); }
-      this._guids = null; this._defs = null;
+      this._guids = null; this._anyGuids = null; this._defs = null;
       throw e;
     }
   }
@@ -73,6 +74,19 @@ export class ModelWriter extends IfcPlacer {
       }
     }
     return this._guids.get(guid) ?? null;
+  }
+  /** Any product by its GlobalId (byGuid knows only the classes the tools make; Pin works on every product, other programs' too). */
+  productByGuid(guid) {
+    if (!guid) return null;
+    const known = this.byGuid(guid);
+    if (known !== null && known !== undefined) return known;
+    if (!this._anyGuids) {
+      this._anyGuids = new Map();
+      let list = [];
+      try { list = ids(this.api, this.mid, 'IFCPRODUCT', true); } catch (e) { list = []; }
+      for (const id of list) { const g = this.guidOf(id); if (g) this._anyGuids.set(g, id); }
+    }
+    return this._anyGuids.get(guid) ?? null;
   }
   guidOf(id) { const l = this.api.GetLine(this.mid, id, false); return l ? val(l.GlobalId) : null; }
   /** Remember a line made here (make() of an IfcRoot with a known GlobalId). */
@@ -358,6 +372,7 @@ export class ModelWriter extends IfcPlacer {
   dropProduct(list) {
     const api = this.api, mid = this.mid;
     const gone = new Set(Array.isArray(list) ? list : [list]);
+    for (const id of gone) if (this.defNamed(id, PIN_PSET) && isPinned(this, id)) pinGuard(this, id);   // 0.12.2 FX.716: a pinned element is never deleted (pin.js)
     const own = [];
     for (const id of gone) for (const d of this.defs(id)) own.push(d.def);
     for (const rid of ids(api, mid, 'IFCRELATIONSHIP', true)) {
@@ -392,7 +407,7 @@ export class ModelWriter extends IfcPlacer {
       if (shape) this.dropTree(shape);
       if (lp) { const pl = api.GetLine(mid, lp, false); this.touch(lp); deleteLine(api, mid, lp); if (pl?.RelativePlacement?.value) this.dropTree(pl.RelativePlacement.value); }
     }
-    this._defs = null; this._guids = null;
+    this._defs = null; this._guids = null; this._anyGuids = null;
   }
 }
 

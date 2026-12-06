@@ -2,7 +2,7 @@
 title: Plan dəstindən divarlar (PDF və ya skan)
 summary: PDF-in səhifələrini və ya skan edilmiş çertyojları hər səhifə üçün bir mərtəbə olmaqla divarlara, qapılara və pəncərələrə çevirin, hər səhifə öz planının altında saxlanılır.
 keywords: pdf, planlar, plan dəsti, skan, skan edilmiş çertyoj, tiff, izləmə, pdf-dən divarlar, skandan divarlar, mərtəbələr, səhifələr, miqyas, qapılar, pəncərələr, fırlanma, astana, altlıq
-from: b70d9db7
+from: 1939c396
 ---
 
 ## Nə edəcəksiniz

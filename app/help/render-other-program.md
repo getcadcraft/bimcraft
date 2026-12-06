@@ -22,7 +22,7 @@ The engine gets a **package**: the model as a USD file (and a glTF file when it 
 
 ## Programs CadCraft never runs
 
-CadCraft never starts a program under the GNU GPL licence, and never lists one as an engine or an Open in target. Blender is one of them, so it is not in the Engine list. A USD or glTF file saved from {{ui:Render}} still opens in it like in any program that reads those files.
+CadCraft never starts a program under the GNU GPL license, and never lists one as an engine or an Open in target. Blender is one of them, so it is not in the Engine list. A USD or glTF file saved from {{ui:Render}} still opens in it like in any program that reads those files.
 
 :::note
 Panorama and stereo cameras and a sky picture (the sky's colors are used instead) are not carried over to another program. Nothing done in another program comes back to the model.

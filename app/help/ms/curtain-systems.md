@@ -2,7 +2,7 @@
 title: "Sistem tirai: dinding kaca pada grid, dengan mulion"
 summary: Lukis sistem tirai seperti dinding atau letakkannya pada satu muka, kemudian tetapkan garisan grid dan mulionnya. Ia disimpan sebagai IfcCurtainWall dengan panel dan mulionnya.
 keywords: sistem tirai, dinding tirai, grid tirai, mulion, kaca, storefront, dinding kaca, panel, panel kaca, mengikut muka, muka, jisim, garisan grid, jarak, profil, transom, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## Apa yang akan anda lakukan

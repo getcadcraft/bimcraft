@@ -2,7 +2,7 @@
 title: Typpaket: dela väggtyper som öppna filer
 summary: Spara väggtyper med deras lager, material, taggar och klassifikationskoder, samt familjer, som en öppen fil (vanlig JSON eller IFC), och lägg till dem i ett annat projekt. Väggtyper i en IFC-fil från ett annat program kan också läsas.
 keywords: typpaket, typer, väggtyp, dela, export, import, bibliotek, öppet format, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, material, lager, mall, kontorsstandard, familjer
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## Vad du gör

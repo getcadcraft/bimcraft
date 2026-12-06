@@ -2,7 +2,7 @@
 title: Edita una família
 summary: Canvia els paràmetres, les fórmules i els sòlids d'una família, mostra peces amb un paràmetre Sí / No, talla i uneix sòlids, dona-li connectors per a tubs i conductes, i veu el resultat dibuixat des de l'IFC que desarà.
 keywords: editor de famílies, edita família, paràmetre, paràmetres, fórmula, fórmules, visibilitat, sí no, sòlid, sòlids, caixa, extrusió, extrudeix, revolució, escombrat, perfil, arc, booleana, booleanes, talla, uneix, diferència, unió, maneta, manetes, pla de treball, croquis, nova família, connector, connectors, port, ports, connector de tub, connector de conducte, desguàs, subministrament d'aigua
-from: 1ab31c10
+from: ee52caf1
 ---
 
 ## Obre l'editor

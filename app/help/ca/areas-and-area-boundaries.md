@@ -2,7 +2,7 @@
 title: Àrees i límits d'àrea
 summary: Mesureu l'àrea bruta de l'edifici o l'àrea llogable dins de les línies límit que dibuixeu o preneu dels murs, i llisteu les àrees en un quadre.
 keywords: àrea, àrees, límit d'àrea, esquema d'àrees, àrea bruta de l'edifici, superfície bruta, GFA, llogable, plànol d'àrees, quadre d'àrees, triar murs, no tancada
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## Què fareu

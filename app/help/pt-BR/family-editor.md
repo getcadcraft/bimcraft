@@ -2,7 +2,7 @@
 title: Editar uma família
 summary: Altere os parâmetros, fórmulas e sólidos de uma família, mostre partes por um parâmetro Sim / Não, corte e una sólidos, dê conectores para tubulações e dutos, e veja o resultado desenhado a partir do IFC que será salvo.
 keywords: editor de família, editar família, parâmetro, parâmetros, fórmula, fórmulas, visibilidade, sim não, sólido, sólidos, caixa, extrusão, extrudar, revolução, varredura, perfil, arco, booleana, booleanas, cortar, unir, diferença, união, alça, alças, plano de trabalho, esboço, nova família, conector, conectores, porta, portas, conector de tubo, conector de duto, ralo, água de abastecimento
-from: 1ab31c10
+from: ee52caf1
 ---
 
 ## Abrir o editor

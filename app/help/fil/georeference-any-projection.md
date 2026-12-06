@@ -2,7 +2,7 @@
 title: I-georeference gamit ang anumang projection
 summary: Sabihin sa BimCraft kung aling map system ang nasa coordinates ng model, mula sa buong listahan ng EPSG, anumang UTM zone, o projection na ikaw mismo ang nagtakda, at gamitin ito para sa Location, map layer at point cloud.
 keywords: projection, coordinate system, crs, epsg, utm, utm zone, custom projection, proj4, proj string, prj, wkt, georeference, georeferencing, map conversion, ifcprojectedcrs, my projections, latitude, longitude, easting, northing, lambert, gauss-kruger, state plane, national grid
-from: 6894c1f2
+from: 4fd6c36f
 ---
 
 Ang ilang plano ay iginuhit sa map system na wala sa maikling listahan: isang UTM zone, isang national grid, o isang projection na isinulat ng iba bilang text definition. Sinasabi ng {{ui:Measure}} › {{ui:Coordinate system…}} kung alin ang gamit ng model.

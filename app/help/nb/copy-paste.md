@@ -2,7 +2,7 @@
 title: Kopier, lim inn og dupliser bibliotekselementer
 summary: Kopier et plassert bibliotekselement og lim det inn der du klikker, på samme sted ved siden av originalen, eller i en annen modell; kopier andre elementers egenskaper som tekst; angre og gjør om.
 keywords: kopier, lim inn, dupliser, utklippstavle, lim inn på samme sted, klipp ut, slett, velg alle, angre, gjør om, redigeringsmeny, mer, bibliotekselement, plassering, gjenta, matrise
-from: 6ac15931
+from: ef5f171c
 ---
 
 ## Hva du skal gjøre

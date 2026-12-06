@@ -2,7 +2,7 @@
 title: Pozemek, budova na něm a její podlaží
 summary: Nakreslete obrys pozemku, umístěte a natočte budovu na pozemku, přidejte podlaží v zadaných výškách nebo rozdělte výšku budovy a kreslete na podlaží, které zvolíte.
 keywords: pozemek, situace, stavební čára, odstup, služebnost, věcné břemeno, průchod, hranice pozemku, parcela, hranice, umístění budovy, otočit budovu, umístit budovu, podlaží, patra, přidat podlaží, rozdělit výšku, výška podlaží, IfcSite, IfcBuilding, IfcBuildingStorey, prostorová struktura
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Co uděláte

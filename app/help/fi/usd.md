@@ -2,7 +2,7 @@
 title: Vie malli USD-muodossa
 summary: Kirjoita avoimet IFC-mallit USD-muotoon renderöintiä, kohtauskokoonpanoa ja muita 3D-ohjelmia varten, jokaisen elementin IFC-luokka, GlobalId ja ominaisuudet mukana.
 keywords: usd, usda, usdc, usdz, openusd, vienti, ifc, globalid, ominaisuudet, kerrokset, erikoisalat, kohtauskokoonpano, archviz, renderöinti
-from: 2be5f7b8
+from: 579b7d32
 ---
 
 {{ui:USD}} työkalurivillä kirjoittaa kaiken, mikä on auki (jokaisen mallin, yhdistetyt mallit sijoitettuina), yhdeksi USD-tiedostoksi.

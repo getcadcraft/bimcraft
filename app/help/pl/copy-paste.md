@@ -2,7 +2,7 @@
 title: "Kopiowanie, wklejanie i duplikowanie elementów biblioteki"
 summary: "Skopiuj umieszczony element biblioteki i wklej go tam, gdzie klikniesz, w miejscu obok oryginału lub do innego modelu; skopiuj właściwości dowolnego innego elementu jako tekst; cofnij i ponów."
 keywords: kopiuj, wklej, duplikuj, schowek, wklej w miejscu, wytnij, usuń, zaznacz wszystko, cofnij, ponów, menu edycji, więcej, element biblioteki, umieszczanie, powtórz, macierz
-from: 6ac15931
+from: ef5f171c
 ---
 
 ## Co zrobisz

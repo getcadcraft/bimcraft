@@ -2,7 +2,7 @@
 title: Otevření scény v jiném programu
 summary: Uložte scénu jako soubor USD nebo glTF pro libovolný program, který je čte, nebo ji ze Studia otevřete v programu na tomto počítači.
 keywords: otevřít v, usd, gltf, glb, export, program pro vykreslování, archviz, studio, usdview, odeslat, předání, balíček, složka unreal
-from: 0a6559ee
+from: 8252d4d7
 ---
 
 Vyberte položku **Otevřít v** v seznamu Motor v {{ui:Vykreslit}}, abyste scénu převzali do jiného programu. Nic se nevrací do modelu.

@@ -2,7 +2,7 @@
 title: Otvorite projektni paket
 summary: Projektni paket je jedna zip-datoteka s modelom, njegovim pogledima, layoutima i grupama svojstava. Otvorite je, prikažite pogled s njegovom etažom i slojevima, otvorite layout i pogledajte svojstva u grupama samog projekta.
 keywords: paket, projektni paket, ccbundle, zip, pogledi, karta pogleda, layouti, knjiga layouta, kombinacija slojeva, grupe svojstava, standardi, pln, predložak
-from: b5b86e8f
+from: f027c25d
 ---
 
 ## Što ćete učiniti

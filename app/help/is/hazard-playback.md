@@ -2,7 +2,7 @@
 title: Spila flóð, vind eða jarðskjálfta á byggingunni
 summary: Vatn sem rís um herbergin, vindþrýstingur á hverja hæð, eða jarðskjálfti sem hristir hæðirnar, spilað á grunnmynd eða útliti með tímasleða. Einföld líkön með forsendum sínum skráðum; ekki staðlaprófun né burðarvirkishönnun.
 keywords: hætta, flóð, vindur, jarðskjálfti, jarðskjálftavirkni, hliðarvik, hliðarsveifla, grunnskúfkraftur, vatnshæð, loftslag, sviðsmynd, sjávarborð, afspilun, hæð, eiginsveiflutími
-from: ff0d34d1
+from: cf376286
 ---
 
 {{ui:Hazard playback}} kaflinn í vinstri spjaldinu spilar hættu á opna IFC-líkaninu. Ekkert í líkaninu er breytt.

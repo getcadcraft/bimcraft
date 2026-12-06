@@ -2,7 +2,7 @@
 title: Symboly, typy a aktíva, šablóny projektov a rýchle sady
 summary: Knižnica má tri druhy položiek (symboly, typy, aktíva). Pridajte typ do svojho projektu, začnite zo zdieľanej šablóny projektu, pridajte rýchlu sadu a zdieľajte vlastné cez stránku nahrávania knižnice.
 keywords: knižnica, symboly, typy, aktíva, typ, typ steny, typ podlahy, typ strechy, typ stropu, šablóna projektu, šablóna, rýchla sada, sada, zdieľať, nahrať, verzia, zmenový záznam, LOD, klasifikácia, licencia, poznámky z praxe
-from: e13b0e67
+from: 52213d1f
 ---
 
 ## Čo urobíte

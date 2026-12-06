@@ -2,7 +2,7 @@
 title: Zavesni sistemi: steklene stene na mreži, s pokončniki
 summary: Narišite zavesni sistem kot steno ali ga položite na ploskev, nato nastavite njegove osi mreže in pokončnike. Shrani se kot IfcCurtainWall s svojimi polji in pokončniki.
 keywords: zavesni sistem, zavesna stena, zavesna mreža, pokončnik, zasteklitev, izložbena fasada, steklena stena, plošča, polje, po ploskvi, ploskev, masa, os mreže, razmik, profil, prečka, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## Kaj boste naredili

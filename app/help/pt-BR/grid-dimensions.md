@@ -2,7 +2,7 @@
 title: Cotar os eixos
 summary: Mostrar o espaçamento entre linhas de eixo vizinhas e o tamanho total da grade na planta de cada pavimento, salvo no IFC e acompanhando o eixo quando as linhas mudam.
 keywords: eixos, cotas de eixos, cota, espaçamento, vãos, dimensão total, balões, grade de pilares, planta, folha
-from: aaea5d08
+from: 731c6299
 ---
 
 ## O que você vai fazer

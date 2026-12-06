@@ -2,7 +2,7 @@
 title: Jumlisha kiasi, orodhesha vipengele na panga nafasi
 summary: Hesabu vipengele na ujumlishe urefu, maeneo, ujazo au nambari yoyote ya sifa, vikipangwa kwa sifa yoyote; orodhesha safu moja kwa kila kipengele; au panga nafasi kwa maeneo na ujazo wake. Kila kimoja hupakuliwa kama CSV.
 keywords: kiasi, ukadiriaji wa kiasi, jumla, ratiba, orodha ya kiasi, boq, qto, csv, panga kwa, hesabu, urefu, eneo, ujazo, nafasi, vyumba, ratiba ya vyumba, ratiba ya maeneo, orodha ya vipengele
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## Utakachofanya

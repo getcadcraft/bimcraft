@@ -1,42 +1,46 @@
 ---
 title: Raum- und Flächenkennzeichnungen
-summary: Setzen Sie eine Kennzeichnung mit Nummer, Name und Fläche auf einen Raum oder eine Fläche. Die Kennzeichnung folgt ihm und wird über ihre Höhe auf dem Papier bemessen.
-keywords: Kennzeichnung, Raumkennzeichnung, Flächenkennzeichnung, Raum kennzeichnen, Fläche kennzeichnen, alle kennzeichnen, Beschriftung, Texthöhe, Papierhöhe, Annotation
-from: 67059d8a
+summary: Eine Kennzeichnung mit Nummer, Name und Fläche an einen Raum oder eine Fläche setzen. Die Kennzeichnung folgt ihm und ist über ihre Höhe auf dem Papier bemessen.
+keywords: Kennzeichnung, Raumkennzeichnung, Flächenkennzeichnung, Raum kennzeichnen, Fläche kennzeichnen, alle kennzeichnen, alle unbeschrifteten kennzeichnen, Beschriftung, Texthöhe, Papierhöhe, Beschriftung
+from: 83b52b07
 ---
 
 ## Was Sie tun
 
-Räume und Flächen einzeln oder alle auf einmal kennzeichnen und eine Kennzeichnung dorthin verschieben, wo sie gut lesbar ist.
+Kennzeichnen Sie Räume und Flächen einzeln oder alle auf einmal, und verschieben Sie eine Kennzeichnung dorthin, wo sie gut lesbar ist.
 
 ## Wo die Werkzeuge sind
 
-- Menüband-Layouts: {{ui:Architecture}} › **Raum und Fläche** › {{ui:Tag Room}} und {{ui:Tag Area}}.
-- Klassisches Layout: Leiste {{ui:Draw}} › Menü {{ui:Rooms}}.
-- Ein gewählter Raum oder eine Fläche: Eigenschaften › {{ui:Add a tag}}.
+- Menüband-Layouts: {{ui:Architektur}} › **Raum und Fläche** › {{ui:Raum kennzeichnen}} und {{ui:Fläche kennzeichnen}}.
+- Klassisches Layout: die Leiste Zeichnen › Menü {{ui:Räume}}.
+- Ein gewählter Raum oder eine gewählte Fläche: Eigenschaften › {{ui:Tag hinzufügen}}.
 
 ## Schritte
 
-1. Wählen Sie {{ui:Tag Room}} und klicken Sie in einen Raum, dort wo die Kennzeichnung stehen soll.
-2. Oder drücken Sie in der Zeile {{ui:Tag all untagged}}: Jeder Raum dieses Geschosses ohne Kennzeichnung erhält eine, in seiner Mitte. Es ist ein Schritt für Rückgängig.
-3. Um eine Kennzeichnung zu verschieben, wählen Sie sie mit Auswählen und ziehen Sie sie. Die Eigenschaften haben {{ui:Put it back in the middle}}.
-4. {{ui:Tag Area}} funktioniert für Flächen auf die gleiche Weise.
+1. Wählen Sie {{ui:Raum kennzeichnen}} und klicken Sie in einen Raum, dort, wo die Kennzeichnung stehen soll.
+2. Oder drücken Sie {{ui:Alle unbeschrifteten kennzeichnen}} in der Zeile: Jeder Raum auf diesem Geschoss, der keine Kennzeichnung hat, erhält eine in seiner Mitte. Es ist ein Rückgängig-Schritt.
+3. Um eine Kennzeichnung zu verschieben, wählen Sie sie mit Wählen und ziehen Sie sie. Die Eigenschaften haben {{ui:Zurück in die Mitte setzen}}.
+4. {{ui:Fläche kennzeichnen}} funktioniert für Flächen genauso.
 
-## Was eine Kennzeichnung bewirkt
+## Was eine Kennzeichnung tut
 
-- Sie zeigt Nummer, Name und Fläche, in Ihren Anzeigeeinheiten.
-- Sie folgt ihrem Raum: Benennen Sie den Raum um oder verschieben Sie eine Wand, dann ändern sich Worte und Ort der Kennzeichnung im selben Schritt.
-- Sie wird auf dem Papier bemessen: {{ui:Text height on paper}} ist in Millimetern (zum Start 2.5). Bei einem Ansichtsmaßstab von 1:50 ist eine 2.5 mm Kennzeichnung 125 mm hoch im Modell; bei 1:100 sind es 250 mm.
-- Ein Raum mit Kennzeichnung zeigt die Kennzeichnung statt seiner einfachen Beschriftung.
-- Wenn sein Raum oder seine Fläche verschwindet, geht die Kennzeichnung mit. Rückgängig holt beide zurück.
+- Sie nennt die Nummer, den Namen und die Fläche in Ihren Anzeigeeinheiten.
+- Sie folgt ihrem Raum: Benennen Sie den Raum um oder verschieben Sie eine Wand, dann ändern sich Wortlaut und Ort der Kennzeichnung im selben Schritt.
+- Sie ist auf dem Papier bemessen: {{ui:Texthöhe auf dem Papier}} ist in Millimetern (zunächst 2,5). Bei einem Ansichtsmaßstab von 1:50 ist eine Kennzeichnung von 2,5 mm im Modell 125 mm hoch; bei 1:100 sind es 250 mm.
+- Ein Raum mit Kennzeichnung zeigt die Kennzeichnung anstelle seiner einfachen Beschriftung.
+- Wenn sein Raum oder seine Fläche verschwindet, verschwindet die Kennzeichnung mit. Rückgängig stellt beides wieder her.
+
+## Bei einem Modell aus einem anderen Programm
+
+Wenn Sie eine IFC-Datei öffnen, statt das Modell zu zeichnen, sind ihre Räume die eigenen Räume der Datei. {{ui:Raum kennzeichnen}} und {{ui:Alle unbeschrifteten kennzeichnen}} kennzeichnen sie ebenfalls: Klicken Sie im Grundriss in einen Raum. Der Umriss des Raums wird aus seiner Form genommen, die Kennzeichnung steht in seiner Mitte, und die Fläche ist die eigene Nettobodenfläche der Datei, wenn sie eine angibt, sonst die Fläche dieses Umrisses. {{ui:Raum}} wählt einen solchen Raum und zeigt seine Fläche und seinen Umfang; sein Name und seine Nummer bleiben so, wie die Datei sie hat.
 
 ## Im IFC
 
-Eine Kennzeichnung ist ein IfcAnnotation (ObjectType ROOMTAG oder AREATAG) mit ihrem Text als Textliteral und dem GlobalId dessen, was sie benennt. Der Text in der Datei gibt die Fläche in Quadratmetern an.
+Eine Kennzeichnung ist ein IfcAnnotation (ObjectType ROOMTAG oder AREATAG) mit ihrem Text als Textliteral und der GlobalId dessen, was sie bezeichnet. Der Text in der Datei gibt die Fläche in Quadratmetern an.
 
 ## Noch nicht umgesetzt
 
-- Eigene Kennzeichnungsformen und eine Hinweislinie.
-- Kennzeichnungen an Türen, Fenstern und Wänden sind ein eigenes Werkzeug (siehe die Kennzeichnungsstile der Blätter).
+- Von Ihnen gezeichnete Kennzeichnungsformen und eine Führungslinie. Kennzeichnungsformen für Türen und Fenster sind umgesetzt: Rechteck, Kreis, Sechseck oder Kapsel, mit einer zweiten Zeile (siehe [Türen und Fenster](topic:doors-and-windows)). Kennzeichnungsformen für Räume und Flächen bleiben, wie sie sind.
+- Kennzeichnungen an Wänden sind ein eigenes Werkzeug (siehe die Kennzeichnungsstile der Blätter).
 
 Siehe auch [Räume und Raumtrennlinien](topic:rooms-and-separators).

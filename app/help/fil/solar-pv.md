@@ -2,7 +2,7 @@
 title: Solar PV array, shading at yield
 summary: Ilagay ang solar array sa bubong o sa lupa, lagyan ng anino mula sa model, tantyahin ang taunang enerhiya, sukatin ang mga string at gawin ang datos ng one-line diagram. Ipinapakita ang lahat ng input, at generic ang starter module at losses.
 keywords: solar, pv, photovoltaic, array, module, bubong, shading, yield, kwh, kwp, string sizing, inverter, one-line, single line, tilt, azimuth, row spacing
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## Ano ang gagawin mo

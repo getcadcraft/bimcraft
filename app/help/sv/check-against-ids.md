@@ -2,7 +2,7 @@
 title: Kontrollera en modell mot en kunds IDS
 summary: Läs in .ids-filen du fick och se varje element som inte uppfyller den i Problem, innan du levererar IFC-filen.
 keywords: ids, information delivery specification, buildingsmart, krav, leverans, kontroll, validering, qa, eir, bep, egenskap, klassificering, material, upphandling
-from: 7b960222
+from: bfb7e801
 ---
 
 ## Vad du gör

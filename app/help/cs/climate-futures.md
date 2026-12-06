@@ -2,7 +2,7 @@
 title: "Klimatické budoucnosti: povodeň, teplo a požár v letech 2050 a 2080"
 summary: Znovu spusťte výpočet povodně, energetického roku a orientační kontroly požáru s budoucím klimatem (scénáře SSP2-4.5 a SSP5-8.5, roky 2050 a 2080) z datového balíčku klimatu, zobrazený vedle současnosti.
 keywords: klima, klimatická změna, budoucnost, 2050, 2080, ssp, cmip6, scénář, hladina moře, povodeň, teplo, meteorologický soubor, epw, morph, energyplus, požár, lesní požár, požární počasí
-from: 224ecd08
+from: 2ca4d3c5
 ---
 
 Údaje o klimatu pocházejí z **datového balíčku**, ne z aplikace. Zapněte doplněk {{ui:Klimatické budoucnosti}} v Nastavení › Doplňky, nebo načtěte vlastní soubor balíčku v bloku {{ui:Klimatická budoucnost}}.

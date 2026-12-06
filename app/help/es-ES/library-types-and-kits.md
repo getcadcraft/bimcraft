@@ -2,7 +2,7 @@
 title: Símbolos, tipos y activos, plantillas de proyecto y Kits rápidos
 summary: La biblioteca tiene tres tipos de elemento (símbolos, tipos y activos). Añada un tipo a su proyecto, parta de una plantilla de proyecto compartida, añada un Kit rápido y comparta los suyos desde la página de subida de la biblioteca.
 keywords: biblioteca, símbolos, tipos, activos, tipo, tipo de muro, tipo de suelo, tipo de cubierta, tipo de techo, plantilla de proyecto, plantilla, kit rápido, kit, compartir, subir, versión, registro de cambios, LOD, clasificación, licencia, notas de la práctica
-from: e13b0e67
+from: 52213d1f
 ---
 
 ## Qué va a hacer

@@ -35,5 +35,6 @@
   "room.model": "Ruum mudelist",
   "room.pick": "Vali ruum…",
   "room.none": "Mudelis pole veel ruume",
-  "err.noroom": "Seda ruumi mudelis enam pole."
+  "err.noroom": "Seda ruumi mudelis enam pole.",
+  "hazard.option": "{label} — {density} mm/min üle {area} m²"
 }

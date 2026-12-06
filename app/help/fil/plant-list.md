@@ -2,7 +2,7 @@
 title: Ilagay ang mga halaman mula sa Library
 summary: Pumili ng halaman mula sa Plants source ng Library, kasama ang plan symbol at size nito kapag matanda na, at ilagay ito sa model.
 keywords: halaman, plants, trees, shrubs, landscape, species, listahan ng halaman, plant list, library, cc0, symbol, mature size
-from: be597e59
+from: 68845002
 ---
 
 ## Ano ang gagawin mo

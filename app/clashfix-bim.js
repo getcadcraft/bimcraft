@@ -128,7 +128,7 @@ export function mountClashFix(ctx) {
       const cols = [];
       for (const id of after.changed) {
         const m = S.model.made.get(id), e1 = byId.get(id), fr = F.of(m.storey);
-        if (!fr.back) throw new Error('storey placement');
+        if (!fr.back) throw new Error('storey placement'); // i18n-ignore: developer assertion (thrown error)
         if (m.kind === 'run') {
           const ch = { points: e1.path.map((q) => fr.back(q).map((x) => Math.round(x * 10) / 10)) };
           if (m.run.kind === 'duct' && (e1.section.w !== m.run.w || e1.section.h !== m.run.h)) { ch.w = e1.section.w; ch.h = e1.section.h; }

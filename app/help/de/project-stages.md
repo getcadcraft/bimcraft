@@ -2,7 +2,7 @@
 title: Projektphasen, vom Briefing bis zu den Bauanweisungen
 summary: Starten Sie mit einem Briefing mit Zielflächen und sehen Sie beim Zeichnen, ob die Vorgaben erfüllt oder unterschritten werden. Vergleichen Sie Konzeptoptionen damit, verknüpfen Sie Spezifikationen und Details mit Typen, prüfen Sie Werkstattzeichnungen und erfassen Sie Bauanweisungen zu Bauteilen.
 keywords: Briefing, Raumprogramm, Zielfläche, erfüllt, unterschritten, Räume, Konzeptoptionen, Optionen, Baukörper, Budget, Spezifikation, Spec, Detail, Konstruktionsdetail, Typ, Werkstattzeichnung, prüfen, genehmigen, erneut einreichen, Bauanweisung, Revision, Ursache, Baustelle, Phase
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## Was Sie tun

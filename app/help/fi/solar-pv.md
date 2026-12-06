@@ -2,7 +2,7 @@
 title: Aurinkosähkökentät, varjostus ja tuotto
 summary: Sovita aurinkopaneelikentät katoille tai maahan, varjosta ne mallista, arvioi vuotuinen energia, mitoita jonot ja tee yksiviivakaavion data. Kaikki lähtötiedot näytetään, ja esimerkkimoduuli ja häviöt ovat yleisiä.
 keywords: aurinkosähkö, aurinkopaneeli, PV, valosähkö, kenttä, moduuli, katto, varjostus, tuotto, kWh, kWp, jonomitoitus, vaihtosuuntaaja, yksiviiva, kallistus, atsimuutti, rivien väli
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## Mitä teet

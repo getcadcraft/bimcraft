@@ -2,7 +2,7 @@
 title: Das Modell mit einer VR-Brille prüfen
 summary: Das IFC-Modell in Originalgröße mit einer VR-Brille begehen: springen, sich drehen, messen, aufschneiden, BCF-Themen mit einem Bild platzieren, es als Tischmodell sehen und die anderen einer Live-Sitzung treffen.
 keywords: vr, virtuelle Realität, Brille, webxr, xr, immersiv, quest, oculus, vive, index, pico, durchgehen, Rundgang, teleportieren, Designprüfung, Koordination, Prüfung, messen, Schnitt, schneiden, Thema, Themen, bcf, Tischmodell, Maßstabsmodell, Präsenz, Avatare, live, gemeinsam
-from: 8994b36d
+from: 0c614a89
 ---
 
 {{ui:VR}} in der Symbolleiste setzt Sie mit einer VR-Brille in das Modell, in Originalgröße. Sie stehen dort, wo die Kamera der 3D-Ansicht ist, auf dem Boden darunter, und schauen in dieselbe Richtung. Die Brille zeigt, was die 3D-Ansicht zeigt: ausgeblendete Geschosse, Elemente und Modelle bleiben verborgen, und gefärbte Materialien kommen mit. Nichts wird hochgeladen: Der Browser zeichnet alles auf diesem Computer (oder im Browser der Brille).

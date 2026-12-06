@@ -99,11 +99,14 @@ export function readPorts(w) {
     out.push(port);
   }
   // fittings' ports joined to a part of another run: that run's size and system (a tee's branch outlet, a reducer's small end)
+  // FX.813: also an ELBOW of the other run (a transition at a corner: the elbow keeps the old size, the transition's far end is the new one)
   const byId = new Map(out.map((p) => [p.id, p]));
+  const KEYS = ['shape', 'size', 'w', 'h', 'nominal', 'system'];
+  const own = new Map(out.map((p) => [p.id, Object.fromEntries(KEYS.map((k) => [k, p[k]]))]));   // before any change, so the order does not matter
   for (const p of out) {
     if (!p.fitting || !p.connectedTo) continue;
     const q = byId.get(p.connectedTo);
-    if (q && q.role === 'run' && !q.fitting && q.run !== p.run) for (const k of ['shape', 'size', 'w', 'h', 'nominal', 'system']) p[k] = q[k];
+    if (q && q.role === 'run' && (!q.fitting || q.fitting === 'bend') && q.run !== p.run && !(q.fitting === 'bend' && p.fitting === 'bend')) Object.assign(p, own.get(q.id));
   }
   return out;
 }

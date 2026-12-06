@@ -2,7 +2,7 @@
 title: Simbolių paletė
 summary: Raskite elektros ir santechnikos simbolius pagal pavadinimą ar paveikslėlį, pažymėkite mėgstamiausius ir dėkite juos į planą vienu spustelėjimu.
 keywords: simbolių paletė, simbolių įrankių juostos mygtukas, sienos sekimas, simboliai, elektros simboliai, santechnikos simboliai, santechnikos planas, unitazas, praustuvas, vonia, dušas, grindų trapas, valymo anga, lauko čiaupas, vandens šildytuvas, vožtuvas, sklendė, šaltas vanduo, karštas vanduo, nuotekos, ventiliacija, linijos stilius, mėgstamiausi, paieška
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## Ką darysite

@@ -325,5 +325,6 @@
   "eul.c.SE": "瑞典",
   "eul.c.CH": "瑞士",
   "eul.c.TR": "土耳其",
-  "eul.c.GB": "英國"
+  "eul.c.GB": "英國",
+  "eul.err.singular": "熱平衡奇異"
 }

@@ -2,7 +2,7 @@
 title: Proveri model prema IDS-u klijenta
 summary: Učitaj .ids datoteku koju si dobio i u Problemima pogledaj svaki element koji ne ispunjava zahteve, pre nego što isporučiš IFC.
 keywords: ids, information delivery specification, buildingsmart, zahtevi, isporuka, provera, validacija, qa, eir, bep, svojstvo, klasifikacija, materijal, nabavka
-from: 7b960222
+from: bfb7e801
 ---
 
 ## Šta ćeš uraditi

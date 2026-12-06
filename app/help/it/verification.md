@@ -2,7 +2,7 @@
 title: Contrassegnare gli elementi come verificati o verificati in campo
 summary: Un elemento letto da un PDF o da una scansione non è verificato finché non viene controllato. Contrassegnare gli elementi come verificati, oppure come verificati in campo (LOD 500) indicando chi li ha misurati, quando e come, e consegnare un modello as-built che indica quale elemento è quale.
 keywords: non verificato, verificato, controllato, verificato in campo, as built, as-built, lod 500, chiusura lavori, consegna, misurato in cantiere, metro a nastro, laser, scansione, rilievo, edificio esistente, intervento, contrassegna come verificato, verifica, fase 7
-from: df35d908
+from: a5c1e115
 ---
 
 ## Cosa farai

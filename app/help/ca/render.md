@@ -2,7 +2,7 @@
 title: Renderitza una imatge del model
 summary: Fes una imatge amb llum de dia de la vista 3D: cel, el sol a la latitud del lloc, ombres suaus, finestres de vidre; amb WebGPU, traçat de camins a la targeta gràfica amb cels, càmera, mescla de llums, gradació, boira i una cua de renderitzat.
 keywords: renderitza, preestabliment, preestabliments, preestabliment d'escena, interior, exterior, vista de secció, nit, un clic, renderitzat, traçat de camins, traçat de raigs, il·luminació global, reflexions, refracció, alta qualitat, foto, fotorealista, realista, imatge, png, fixa, cel, sol, llum de dia, ombres, ombres suaus, oclusió ambiental, vidre, finestres, metall, materials, exposició, brillantor, cel cobert, crepuscle, estudi, presentació, visualització, webgpu, reducció del soroll, cel físic, hdri, ies, profunditat de camp, panoràmica, balanç de blancs, mescla de llums, elements de renderitzat, exr, png de 16 bits, boira, càustiques, cua de renderitzat
-from: beb74cc7
+from: fe98df4c
 ---
 
 {{ui:Renderitza}} de la barra d'eines fa una imatge de la vista 3D que sembla de llum del dia: un cel, el sol on el situa la latitud del lloc, ombres suaus, llum de tot el cel que enfosqueix els racons, i colors que poden semblar vidre o metall. El model i el fitxer no es modifiquen.

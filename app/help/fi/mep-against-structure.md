@@ -2,7 +2,7 @@
 title: Tarkista putket ja kanavat rakennetta vastaan
 summary: Aja valmiit törmäysjoukot putkille ja kanaville seiniä, laattoja, palkkeja ja pilareita vastaan, löydä reitit, jotka kulkevat lähempänä rakennetta kuin niiden eristys ja rako sallivat, ja listaa reittien tarvitsemat aukot seiniin ja laattoihin CSV- ja BCF-muodossa.
 keywords: mep, törmäys, törmäystarkastus, koordinointi, rakenne, seinät, laatat, palkit, pilarit, vapaa tila, pehmeä törmäys, eristys, rako, aukko, aukot, läpivienti, hylsy, ydinporaus, rakennustyö, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Mitä teet

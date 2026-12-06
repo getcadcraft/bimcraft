@@ -2,7 +2,7 @@
 title: Karboni i trupëzuar dhe kostot te tabela
 summary: Mblidh karbonin e trupëzuar të modelit nga një tabelë faktorësh e hapur dhe e redaktueshme, dhe shpërndaj çmimet mbi tabelën 4D në një kurbë kostosh dhe rrjedhe parash. Të dyja nisen nga vlerat që shkruan ose importon.
 keywords: karbon i trupëzuar, karbon, co2, kgco2e, emetime, tabelë faktorësh, epd, 5d, kosto, rrjedhë parash, kurbë S, kosto e tabelës, çmime, çmime llogaritjeje sasish
-from: 83e82840
+from: bda60204
 ---
 
 ## Karboni i trupëzuar

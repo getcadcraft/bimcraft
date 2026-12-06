@@ -2,7 +2,7 @@
 title: Ikhabhoni elisetshenzisiwe nezindleko kuhlelo
 summary: Engeza ikhabhoni elisetshenzisiwe lemodeli etafuleni elivulekile nelihleleka lezinto, bese usakaza amanani ohlelweni le-4D abe yiwhali yezindleko nokugeleza kwemali. Zombili ziqala ngamanani owabhalayo noma owangenisa.
 keywords: ikhabhoni elisetshenzisiwe, ikhabhoni, co2, kgco2e, ukukhishwa, ithebula lezinto, epd, 5d, izindleko, ukugeleza kwemali, ijika le-s, izindleko zohlelo, amanani, amanani okubala amanani
-from: 83e82840
+from: bda60204
 ---
 
 ## Ikhabhoni elisetshenzisiwe

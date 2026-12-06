@@ -2,7 +2,7 @@
 title: Izindawo nemikhawulo yezindawo
 summary: Linganisa indawo ephelele yesakhiwo noma indawo ethengiswayo ngaphakathi kwemigqa emikhawulo oyidwetshayo noma oyithatha kwizindonga, bese ulanda izindawo ohlwini lohlu.
 keywords: indawo, izindawo, umkhawulo wendawo, uhlelo lwendawo, indawo ephelele yesakhiwo, indawo ephelele yomgangatho, gfa, ethengiswayo, ipulani yendawo, uhlu lwezindawo, khetha izindonga, akuvalekile
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## Okuzokwenza

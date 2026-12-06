@@ -2,7 +2,7 @@
 title: Comprova un model amb l'IDS d'un client
 summary: Carregueu el fitxer .ids que us han donat i vegeu a Problemes tots els elements que no el compleixen, abans de lliurar l'IFC.
 keywords: ids, information delivery specification, buildingsmart, requisits, lliurament, comprovació, validació, qa, eir, bep, propietat, classificació, material, contractació
-from: 7b960222
+from: bfb7e801
 ---
 
 ## Què hi fareu

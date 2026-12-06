@@ -2,7 +2,7 @@
 title: Divarların, döşəmələrin və damların karkası
 summary: Modeldən dirəkləri, lövhələri, başlıqları, tirləri, sarıqları və ya fermaları yaradın və modellə saxlayın; divarlar, açılışlar, döşəmələr və ya dam dəyişəndə onlar yenidən yaranır, Taxta cədvəli isə kəsmə siyahısıdır.
 keywords: TJI, I-tir, tir açıqlıq cədvəli, cədvəli yüklə, karkas, karkaslamaq, dirək, dirəklər, lövhə, üst lövhə, başlıq, king dirəyi, jack dirəyi, trimmer, kiçik dirək, alt lövhə, bloklama, künc, Kaliforniya künci, T birləşmə, tir, kənar tir, bant tir, dam tiri, hip dam tiri, yarğan dam tiri, köməkçi dam tiri, konek lövhəsi, tavan tiri, sarıq, taxta, kəsmə siyahısı, board feet, 2x4, 2x6, addım, mərkəzdən mərkəzə
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## Nə edəcəksiniz

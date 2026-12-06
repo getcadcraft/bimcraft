@@ -2,7 +2,7 @@
 title: Voer die model uit as USD
 summary: Skryf die oop IFC-modelle as USD vir weergee, toneelsamestelling en ander 3D-programme, met elke element se IFC-klas, GlobalId en eienskappe.
 keywords: usd, usda, usdc, usdz, openusd, uitvoer, ifc, globalid, eienskappe, verdiepings, dissiplines, toneelsamestelling, argvis, weergee
-from: 2be5f7b8
+from: 579b7d32
 ---
 
 {{ui:USD}} op die nutsbalk skryf wat oop is (elke model, en gefedereerde modelle waar jy hulle geplaas het) as een USD-lêer.

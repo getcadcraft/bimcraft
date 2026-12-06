@@ -2,7 +2,7 @@
 title: Arbeidsplanet: angi det, vis det, se rett på det
 summary: Arbeidsplanet er planet som modelllinjer, modelltekst og arbeidsplanvisningen bruker. Angi det til en etasje, en flate, et navngitt referanseplan eller en linje; vis det i visningene; åpne arbeidsplanvisningen for å tegne på et loddrett plan.
 keywords: arbeidsplan, angi arbeidsplan, vis arbeidsplan, referanseplan, arbeidsplanvisning, navngitt plan, flate, etasje, loddrett plan, vertikalt plan, tegne på en vegg, fasadetegning, fang, justering, ref-plan
-from: 8aceee1d
+from: 0a10b5c2
 ---
 
 ## Hva du gjør

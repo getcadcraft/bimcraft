@@ -2,7 +2,7 @@
 title: "Loftslagsframtíðir: flóð, hiti og gróðureldar 2050 og 2080"
 summary: Keyrðu flóðið, orkuárið og skimun gróðurelda aftur með framtíðarloftslagi (sviðsmyndir SSP2-4.5 og SSP5-8.5, árin 2050 og 2080) úr loftslagsgagnapakka, birt við hlið nútíðar.
 keywords: loftslag, loftslagsbreytingar, framtíð, 2050, 2080, ssp, cmip6, sviðsmynd, sjávarborð, flóð, hiti, veðurskrá, epw, morph, energyplus, gróðureldur, kjarreldur, eldveður
-from: 224ecd08
+from: 2ca4d3c5
 ---
 
 Loftslagstölurnar koma úr **gagnapakka**, ekki úr forritinu. Kveiktu á viðbótinni {{ui:Loftslagsframtíðir}} í Stillingar › Viðbætur, eða hladdu inn eigin pakkaskrá í blokkinni {{ui:Loftslagsframtíð}}.

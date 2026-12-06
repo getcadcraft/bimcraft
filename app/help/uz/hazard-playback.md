@@ -2,7 +2,7 @@
 title: Binoda toshqin, shamol yoki zilzilani koʻrsatish
 summary: Xonalar orqali koʻtarilayotgan suv, har bir qavatdagi shamol bosimi yoki qavatlarni silkitayotgan zilzila vaqt surgʻichi bilan plan yoki fasadda koʻrsatiladi. Oddiy modellar, ularning taxminlari sanab oʻtilgan; kod tekshiruvi yoki konstruktiv loyiha emas.
 keywords: xavf, toshqin, shamol, zilzila, seysmik, siljish, tebranish, tayanch kesuvchi kuch, suv sathi, iqlim, stsenariy, dengiz sathi, koʻrsatish, qavat, davr
-from: ff0d34d1
+from: cf376286
 ---
 
 {{ui:Xavfni koʻrsatish}} boʻlimi ochiq IFC modelda xavfni koʻrsatadi. Modeldagi hech narsa oʻzgarmaydi.

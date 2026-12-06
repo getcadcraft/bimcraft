@@ -13,13 +13,14 @@
  *       flow in L/s (u 'mm', rate Pa/m) or cfm (u 'in', rate in. w.g. / 100 ft); h = the main's fixed height (mm), default
  *       the source port's. The main's pieces are sized by equal friction (mep-model.js ductForFlow); a branch takes its
  *       terminal's port size. Every end on a port is FIXED to it (CadCraft_MepRun.Ends).
- *   placeNetwork(specs) → op   every run in ONE undo step
+ *   placeNetwork(specs, loads?) → op   every run in ONE undo step; loads [{ guid, airflowLps }] write each terminal's airflow (FX.807) in the same step
+ *   loadsOf(terminals, flows, imperial) → loads (cfm → L/s)
  * Errors: mep.route.err.source, mep.route.err.terminal, mep.route.err.port (not a duct port), mep.route.err.none (no route).
  * A drafting aid: sizes come from the friction rate typed, not from a design; a person checks the network.
  */
 import { routeNetwork } from '../mep-route/network.js';
 import { readEquipment, portsAt } from './equipment.js';
-import { placeRun, ductForFlow } from '../mep-model.js';
+import { placeRun, ductForFlow, setCalcProps } from '../mep-model.js';
 import { SETS, MEP_CLASSES } from './structure.js';
 import { mergeJournals } from '../model-ui.js';
 
@@ -105,8 +106,12 @@ export function planDucts(w, { storey, source, terminals, obstacles = [], system
   return { ok: true, net, specs, failed: net.failed.map((f) => ({ ...f, terminal: f.id != null ? terminals[Number(f.id)] : null })) };
 }
 
-export function placeNetwork(specs) {
-  const ops = specs.map((s) => placeRun(s));
+/** FX.807: the airflow typed per terminal is KEPT on the terminal (CadCraft_MepCalc AirflowLps, L/s: what Calculations > Ducts reads, and the
+ *  IFC property a saved file carries), in the same undo step as the runs. `cfmOf` = the typed unit's factor to L/s (1 for L/s). */
+export const CFM_TO_LPS = 0.47194745;
+export const loadsOf = (terminals, flows, imperial) => terminals.map((t, i) => ({ guid: t.eq.guid, airflowLps: Math.round(flows[i] * (imperial ? CFM_TO_LPS : 1) * 1000) / 1000 }));
+export function placeNetwork(specs, loads = []) {
+  const ops = [...specs.map((s) => placeRun(s)), ...loads.filter((l) => l.airflowLps > 0).map((l) => setCalcProps(l.guid, [['AirflowLps', 'IFCREAL', l.airflowLps]]))];
   return (ed) => {
     let r = null;
     for (const o of ops) { const r2 = o(ed); r = r ? { ...r2, ids: [...r.ids, ...(r2.ids || [])], made: new Map([...(r.made || []), ...(r2.made || [])]), journal: mergeJournals(r.journal, r2.journal) } : r2; }

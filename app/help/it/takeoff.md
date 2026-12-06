@@ -2,7 +2,7 @@
 title: Quantità verso TakeoffCraft
 summary: Un clic invia le quantità del modello a TakeoffCraft — muri per tipo, tetti per superficie inclinata, colmi, displuvi e compluvi, fondazioni, porte e finestre, mobili bassi, dispositivi elettrici, superficie dei piani e la distinta di taglio del legname — segnate su una pianta di ogni livello, con le composizioni dei pacchetti di categoria sugli elementi.
 keywords: computo, computo metrico, preventivo, stima, distinta dei materiali, distinta base, takeoffcraft, quantità, superficie dei muri, superficie del tetto, quadrati, plinto, calcestruzzo, yard cubi, distinta di taglio, legname, pacchetto di categoria, composizione
-from: c5a745af
+from: 62170c53
 ---
 
 ## Cosa si fa

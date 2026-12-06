@@ -2,7 +2,7 @@
 title: Legg et bilde under planen
 summary: Plasser et PNG-, JPEG- eller WebP-bilde (en skannet plan, en skisse, et situasjonsfoto, et flyfoto) under et nivås plan eller på et vertikalt plan. Skaler det med to punkter, flytt, roter, dim og lås det, se det i 3D og i plan-PDF-en, og behold det sammen med modellen i en pakke.
 keywords: bilde, illustrasjon, bakgrunn, PNG, JPEG, WebP, skanning, skisse, foto, flyfoto, situasjonsplan, målestokk, dekkevne, lås, underlag, spore
-from: e3c78d1f
+from: 2f5ff5b4
 ---
 
 ## Plasser et bilde

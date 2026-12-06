@@ -2,7 +2,7 @@
 title: Määrät: TakeoffCraft
 summary: Yksi napsautus lähettää mallin määrät TakeoffCraft-ohjelmaan. Mukana ovat seinät tyypeittäin, katot kaltevan pinta-alan mukaan, harjat, lappeet ja laaksot, perustukset, ovet ja ikkunat, kaapistot, sähkölaitteet, kerrosten pinta-ala ja runkopuun leikkausluettelo. Ne merkitään kunkin kerroksen pohjapiirrokseen ja kauppapakettien kokoonpanot liitetään nimikkeisiin.
 keywords: määrälaskenta, määrien laskenta, kustannusarvio, arviointi, materiaaliluettelo, osaluettelo, takeoffcraft, määrät, seinäpinta-ala, kattopinta-ala, squares, anturat, betoni, cubic yards, leikkausluettelo, puutavara, ammattialapaketti, kokoonpano
-from: c5a745af
+from: 62170c53
 ---
 
 ## Mitä teet

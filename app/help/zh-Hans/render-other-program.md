@@ -2,7 +2,7 @@
 title: 用其他程序绘制图像
 summary: 我们自带的路径追踪器绘制渲染图像；其他程序只有通过 CadCraft Studio 中的渲染引擎插件才能绘制。说明会带过哪些内容，以及为何有些程序从不提供。
 keywords: 渲染, 引擎, 外部程序, 插件引擎, studio, 后台, 队列, usd, gltf, 绘制方, blender, gpl
-from: 652b413c
+from: d7eb620b
 ---
 
 {{ui:Render}} 中的图像由**我们自带的引擎**绘制：快速和路径追踪器，在浏览器和 CadCraft Studio 中均可使用。只有当**渲染引擎插件**提供时，其他程序才能绘制图像：见 [用插件添加渲染引擎](topic:render-engine-addons)。若要将场景交给其他程序并在那里继续工作，请使用 [在另一程序中打开场景](topic:render-open-in) 或 [将场景发送到游戏引擎](topic:render-unreal)。

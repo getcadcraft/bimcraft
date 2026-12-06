@@ -2,7 +2,7 @@
 title: Exporta el model com a USD
 summary: Escriu els models IFC oberts com a USD per a renderització, muntatge d'escenes i altres programes 3D, amb la classe IFC, el GlobalId i les propietats de cada element.
 keywords: usd, usda, usdc, usdz, openusd, exporta, ifc, globalid, propietats, plantes, disciplines, muntatge d'escenes, archviz, renderització
-from: 2be5f7b8
+from: 579b7d32
 ---
 
 {{ui:USD}} a la barra d'eines escriu el que és obert (tots els models, els federats on els heu col·locat) com un sol fitxer USD.

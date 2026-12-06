@@ -2,7 +2,7 @@
 title: La paleta de símbolos
 summary: Encontrá símbolos eléctricos y de plomería por nombre o imagen, marcá con estrella los que usás, y colocalos en el plano con un clic.
 keywords: paleta de símbolos, botón de símbolos de la barra, muro que sigue, símbolos, símbolos eléctricos, símbolos de plomería, plano de plomería, inodoro, WC, lavatorio, lavabo, pileta, bañera, ducha, desagüe de piso, registro, canilla de manguera, calefón, válvula, válvula de compuerta, agua fría, agua caliente, desagüe, ventilación, estilo de línea, favoritos, búsqueda
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## Mba'épa oñemboguáta

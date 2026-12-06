@@ -2,7 +2,7 @@
 title: Estimar a luz natural en cada cuarto
 summary: O factor medio de luz diurna de cada cuarto a partir das súas xanelas, das súas superficies interiores e do ceo que ve cada xanela, co ángulo do ceo medido no modelo. Unha estimación de deseño inicial, non unha simulación nin unha comprobación normativa.
 keywords: luz diurna, factor de luz diurna, factor medio de luz diurna, adf, componente vertical de ceo, vsc, ganancia solar, sol, valor g, cuadrícula, división do fluxo, componente de ceo, componente reflectida internamente, luz natural, xanela, acristalamento, ángulo do ceo, obstrución, sombra, balcón, voadizo, reflectancia, transmitancia, deseño inicial, análise, cuartos, espazos
-from: 5f300a78
+from: e38556ad
 ---
 
 A lapela {{ui:Luz natural}} do panel dereito calcula o **factor medio de luz diurna** de cada cuarto: canta parte da luz dun ceo nublado exterior chega ao cuarto, de media, en porcentaxe. Lee os cuartos (espazos) e as xanelas do modelo IFC aberto. Non se cambia nada no modelo e non se envía nada.

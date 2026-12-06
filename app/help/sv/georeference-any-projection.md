@@ -2,7 +2,7 @@
 title: Georeferera med valfri projektion
 summary: Tala om för BimCraft vilket kartsystem en modells koordinater är i, från hela EPSG-listan, valfri UTM-zon eller en projektion du definierar själv, och använd det för Plats, kartlager och punktmoln.
 keywords: projektion, koordinatsystem, crs, epsg, utm, utm-zon, egen projektion, proj4, proj-sträng, prj, wkt, georeferens, georeferering, kartkonvertering, ifcprojectedcrs, mina projektioner, latitud, longitud, östvärde, nordvärde, lambert, gauss-kruger, state plane, nationellt rutnät
-from: 6894c1f2
+from: 4fd6c36f
 ---
 
 Vissa planer är ritade i ett kartsystem som inte finns i en kort lista: en UTM-zon, ett nationellt rutnät eller en projektion som någon skrev ner som en textdefinition. {{ui:Mät}} › {{ui:Koordinatsystem…}} låter dig ange vilket system modellen använder.

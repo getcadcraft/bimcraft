@@ -2,7 +2,7 @@
 title: Verificarea elementelor din beton și generarea încărcărilor seismice
 summary: Configurați armăturile grinzilor și stâlpilor din beton ai modelului deschis, verificați-le conform ACI 318-19, generați forțele laterale echivalente conform ASCE 7-22 pe planșee rigide și vedeți deriva de nivel. Un instrument de ajutor pentru inginerul care verifică.
 keywords: beton, beton armat, ACI 318, ACI 318-19, armătură, grindă, stâlp, forfecare, etrieri, seismic, cutremur, forță laterală echivalentă, ELF, ASCE 7-22, derivă, derivă de nivel, planșee, diafragmă rigidă, greutate de nivel, utilizare, structural, inginer, analiză
-from: 2f342e72
+from: 2b979335
 ---
 
 Blocurile {{ui:Elemente din beton}} și {{ui:Încărcări seismice}} din fila {{ui:Analiză}} verifică grinzile și stâlpii de beton armat ai IFC-ului deschis și creează forțele laterale ale unui cutremur pe planșeele cadrului său. Sunt aceleași blocuri ca în DetailCraft, rulate după analiza din fila {{ui:Analiză}} și salvate în IFC împreună cu celelalte setări de analiză.

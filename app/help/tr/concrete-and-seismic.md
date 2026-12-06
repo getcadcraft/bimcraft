@@ -2,7 +2,7 @@
 title: Betonarme elemanları denetleyin ve deprem yükleri oluşturun
 summary: Açık modelin betonarme kiriş ve kolonlarının donatısını ayarlayın, ACI 318-19'a göre denetleyin, rijit döşemelerde ASCE 7-22'ye göre eşdeğer yanal kuvvetler oluşturun ve kat ötelemesini görün. Bir mühendisin denetlemesi için bir yardımcıdır.
 keywords: beton, betonarme, ACI 318, ACI 318-19, donatı, kiriş, kolon, kesme, etriye, deprem, eşdeğer yanal kuvvet, ELF, ASCE 7-22, öteleme, kat ötelemesi, döşemeler, rijit diyafram, kat ağırlığı, kapasite kullanımı, yapısal, mühendis, analiz
-from: 2f342e72
+from: 2b979335
 ---
 
 {{ui:Betonarme elemanlar}} ve {{ui:Deprem yükleri}} blokları, {{ui:Analiz}} sekmesinde açık IFC'nin betonarme kiriş ve kolonlarını denetler ve çerçevesinin döşemelerinde bir depremin yatay kuvvetlerini oluşturur. Bunlar DetailCraft'takiyle aynı bloklardır; {{ui:Analiz}} sekmesinin analizinden sonra çalışır ve diğer analiz ayarlarıyla birlikte IFC içinde kaydedilirler.

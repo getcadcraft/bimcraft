@@ -2,7 +2,7 @@
 title: Auditar el modelo: habitaciones, etiquetas, LOD, interferencias e interfaces
 summary: Ejecute verificaciones listas para habitaciones sin nombre, etiquetas faltantes, elementos por debajo del nivel de desarrollo que pide la etapa del proyecto, interferencias entre disciplinas e interfaces LOD 350. Solo son recomendaciones: no se bloquea nada.
 keywords: auditoría, verificación, habitación sin nombre, etiqueta faltante, marca, lod, nivel de desarrollo, hito, etapa, interferencia, disciplina, coordinación, interfaz, lod 350, abertura, dintel, cabezal, penetración, manguito, tubería, ducto, problemas, informe de revisión, asesoría
-from: cc83a14d
+from: 89006c59
 ---
 
 ## Lo que hará

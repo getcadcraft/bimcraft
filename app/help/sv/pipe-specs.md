@@ -2,7 +2,7 @@
 title: Rörspecifikationer, ventiler, spjäll och tillverkares familjer
 summary: Skapa egna rörspecifikationer (dimensionstabeller med material, skarv och grovhet) som sparas i modellfilen; placera ventiler, ett filter och spjäll på ledningar; och ta in en tillverkares ventil- eller utrustningsmodell som familj med anslutningsportar.
 keywords: rörspec, rörspecifikationer, rörspecifikation, rörklass, eget rör, dimensionstabell, rör, hygienrör, rostfritt, schema, ytterdiameter, väggtjocklek, innerdiameter, grovhet, tryckklass, csv, json, importera, exportera, kalkylblad, standard, bpe, din, en 10357, en 10255, ventil, ventiler, spjällventil, injusteringsventil, reglerventil, smutsfilter, spjäll, volymspjäll, brandspjäll, oem, tillverkare, leverantör, familj, familjer, portar, anslutning, step, obj, gltf, ifc, radiator, konvektor, panelvärmare, luftbehandlingsaggregat, diffusor, galler
-from: bc2f7c4e
+from: 5ac7b7b4
 ---
 
 ## Det här gör du

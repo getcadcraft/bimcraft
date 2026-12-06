@@ -2,7 +2,7 @@
 title: 從程式庫放置植物
 summary: 從程式庫的植物來源選取植物，連同其平面符號與成熟尺寸，將其放入模型。
 keywords: 植物, plants, 樹木, trees, 灌木, shrubs, 景觀, landscape, 物種, species, 植物清單, plant list, 程式庫, library, cc0, 符號, symbol, 成熟尺寸, mature size
-from: be597e59
+from: 68845002
 ---
 
 ## 工作內容

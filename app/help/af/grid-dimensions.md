@@ -2,7 +2,7 @@
 title: Plaas maatte op 'n rooster
 summary: Wys die afstand tussen naburige roosterlyne en die algehele roostergrootte op elke verdieping se plan, gestoor in die IFC en volg die rooster wanneer lyne verander.
 keywords: rooster, roostermaatte, maat, afstand, baaie, algehele grootte, merkers, kolomrooster, plan, blad
-from: aaea5d08
+from: 731c6299
 ---
 
 ## Wat jy gaan doen

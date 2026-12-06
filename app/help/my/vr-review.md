@@ -2,7 +2,7 @@
 title: မော်ဒယ်ကို VR headset ဖြင့် သုံးသပ်ရန်
 summary: IFC မော်ဒယ်ကို VR headset ဖြင့် အရွယ်အစားအပြည့်တွင် လျှောက်ကြည့်ပါ: ခုန်ခြင်း၊ လှည့်ခြင်း၊ တိုင်းတာခြင်း၊ ဖြတ်ဖွင့်ခြင်း၊ ဓာတ်ပုံဖြင့် BCF issue များ ထားခြင်း၊ စားပွဲထိပ်မော်ဒယ်အဖြစ် ကြည့်ခြင်းနှင့် တိုက်ရိုက် session ရှိ အခြားသူများနှင့် တွေ့ခြင်း။
 keywords: vr, virtual reality, headset, webxr, xr, immersive, quest, oculus, vive, index, pico, လမ်းလျှောက်, walkthrough, teleport, ဒီဇိုင်း သုံးသပ်ချက်, coordination, review, တိုင်းတာ, section, cut, issue, issues, bcf, စားပွဲထိပ်, scale model, presence, avatars, live, together
-from: 8994b36d
+from: 0c614a89
 ---
 
 toolbar ပေါ်ရှိ {{ui:VR}} သည် သင့်ကို VR headset ဖြင့် မော်ဒယ်အတွင်း အရွယ်အစားအပြည့်ဖြင့် ထားသည်။ 3D view ၏ camera ရှိရာ နေရာ၊ ၎င်းအောက်ရှိ ကြမ်းပြင်ပေါ်တွင် ရပ်ပြီး တူညီသော လမ်းကြောင်းကို မျက်နှာမူသည်။ headset က 3D view ပြသသည်ကို ပြသသည်: ဖျောက်ထားသော ထပ်များ၊ element များနှင့် မော်ဒယ်များ ဖျောက်ထားဆဲ ဖြစ်ပြီး အရောင်ချထားသော material များ လိုက်ပါလာသည်။ ဘာမျှ upload မလုပ်ပါ: browser က ဤကွန်ပျူတာပေါ်တွင် (သို့မဟုတ် headset ၏ ကိုယ်ပိုင် browser တွင်) ဆွဲသည်။

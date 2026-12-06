@@ -2,7 +2,7 @@
 title: Oglejte si, kaj se v petdesetih letih obrablja
 summary: Okna, vrata, obdelave in streha iz modela, njihova življenjska doba, leta zamenjave ter strošek po letih in njegova sedanja vrednost, ko vpišete strošek na enoto.
 keywords: življenjski cikel, življenjskega cikla, življenjska doba, zamenjava, vzdrževanje, strošek, sedanja vrednost, diskontna stopnja, inflacija, 50 let, okna, barva, streha, obdelave, celotna življenjska doba
-from: 1b849545
+from: 389136eb
 ---
 
 Razdelek {{ui:Pogled življenjskega cikla}} v levi plošči navaja, kaj ima model, kar se obrablja, in kdaj se to zamenja v obdobju študije (sprva 50 let). Nič v modelu se ne spremeni.

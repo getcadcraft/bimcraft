@@ -2,7 +2,7 @@
 title: "EnergyPlus bilan isitish va sovitishni tekshirish"
 summary: "Modelni EnergyPlus fayli sifatida yozing yoki brauzerda unda EnergyPlus 26.2.0 versiyasini ishga tushiring va uning loyiha yuklamalarini tezkor isitish va sovitish yordamchisi bilan solishtiring. Dastlabki loyihalash uchun ikkinchi fikr, muvofiqlik hisobi emas."
 keywords: energyplus, energiya simulyatsiyasi, loyiha kuni, isitish yuklamasi, sovitish yuklamasi, ob-havo fayli, epw, idf, issiqlik massasi, yillik energiya, simulyatsiya
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## Nima qilasiz

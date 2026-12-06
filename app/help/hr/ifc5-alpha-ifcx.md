@@ -2,7 +2,7 @@
 title: Otvaranje i izvoz IFC5 alfa (IFCX datoteka)
 summary: Laboratorijska opcija za format datoteke IFC5 alfa (.ifcx): otvorite datoteku sa slojevima, pogledajte što čitanje nije moglo provjeriti i izvezite otvorene modele. Format se još mijenja, zato prvo pročitajte.
 keywords: ifc5, ifcx, alfa, buildingsmart, json, slojevi, shema, laboratorij, količine, qto, izvoz, uvoz
-from: cffe1669
+from: 410b2b5e
 ---
 
 IFC5 alfa (datoteka s nastavkom {{ui:.ifcx}}) je format datoteke koji buildingSMART još oblikuje. Nije konačan: datoteke, kao ni naše tumačenje njih, mogu se promijeniti. Zato je ovo laboratorijska opcija i zato čitanje dolazi prvo.

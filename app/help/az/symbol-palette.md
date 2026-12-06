@@ -2,7 +2,7 @@
 title: Simvol palitrası
 summary: Elektrik və santexnika simvollarını ad və ya şəkilə görə tapın, istifadə etdiyinizi ulduzlayın və bir klikdə planda yerləşdirin.
 keywords: simvol palitrası, simvollar alət düyməsi, divar izləyir, simvollar, elektrik simvolları, santexnika simvolları, santexnika planı, water closet, tualet, WC, lavabo, qabyuyan, vanna, duş, döşəmə drenajı, təmizləmə lyuku, hortum kranı, su qızdırıcısı, klapan, şiber, soyuq su, isti su, tullantı, havalandırma, xətt üslubu, sevimlilər, axtarış
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## Nə edəcəksiniz

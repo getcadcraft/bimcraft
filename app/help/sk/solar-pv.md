@@ -2,7 +2,7 @@
 title: Polia solárnych PV, tieňovanie a výnos
 summary: Umiestnite solárne polia na strechy alebo na zem, tieňujte ich podľa modelu, odhadnite ročnú energiu, dimenzujte reťazce a vytvorte dáta jednočiarovej schémy. Všetky vstupy sú zobrazené a štartovací modul a straty sú generické.
 keywords: solárne, pv, fotovoltaika, pole, modul, strecha, tieňovanie, výnos, kwh, kwp, dimenzovanie reťazcov, invertor, jednočiarová, jednočiarová schéma, sklon, azimut, rozstup radov
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## Čo urobíte

@@ -2,7 +2,7 @@
 title: Odhad tepelných strát a chladiacich záťaží
 summary: Tepelná strata každej miestnosti, jej vykurovanie za rok podľa denostupňov a jej špičková chladiaca záťaž, z toho, čo miestnosť ohraničuje v modeli, a z hodnoty U každého prvku, pričom každý vstup je zobrazený. Pomôcka pri návrhu, nie výpočet dodržania predpisov.
 keywords: energia, vykurovanie, chladenie, tepelná strata, tepelná záťaž, chladiaca záťaž, hodnota U, súčiniteľ prechodu tepla, denostupne, hdd, vetranie, výmeny vzduchu, vnútorné zisky, solárny zisk, lambda, vodivosť, izolácia, včasný návrh, analýza, miestnosti, priestory
-from: ec312d20
+from: 28bcb3f6
 ---
 
 Na karte {{ui:Denné svetlo}} otvorte po {{ui:Vypočítať}} sekciu {{ui:Tepelné straty a chladiace záťaže}} a kliknite na {{ui:Vypočítať záťaže}}. Každá miestnosť dostane svoju **tepelnú stratu** pri navrhovanom chladnom dni, svoje **vykurovanie za rok** a svoju **špičku chladenia** pri horúcom dni. Nič sa nenahráva; v modeli sa nič nemení, pokiaľ nezadáte hodnotu U.

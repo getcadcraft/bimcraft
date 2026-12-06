@@ -2,7 +2,7 @@
 title: Buka bundel proyek
 summary: Bundel proyek adalah satu zip berisi model, tampilannya, layout-nya, dan grup properti. Buka, tampilkan tampilan dengan lantai dan layer-nya, buka layout, dan lihat properti dalam grup milik proyek.
 keywords: bundel, bundel proyek, ccbundle, zip, tampilan, peta tampilan, layout, buku layout, kombinasi layer, grup properti, standar, pln, template
-from: b5b86e8f
+from: f027c25d
 ---
 
 ## Yang akan Anda lakukan

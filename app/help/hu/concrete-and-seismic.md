@@ -2,7 +2,7 @@
 title: Betonelemek ellenőrzése és szeizmikus terhek készítése
 summary: Állítsa be a megnyitott modell betongerendáinak és -oszlopainak vasalását, ellenőrizze őket ACI 318-19 szerint, készítsen egyenértékű oldalirányú erőket ASCE 7-22 szerint merev födémekre, és nézze meg a szintenkénti elmozdulást. Mérnöki ellenőrzéshez készült segédeszköz.
 keywords: beton, vasbeton, ACI 318, ACI 318-19, betonacél, gerenda, oszlop, nyírás, kengyel, szeizmikus, földrengés, egyenértékű oldalirányú erő, ELF, ASCE 7-22, elmozdulás, szintenkénti elmozdulás, födém, merev lemez, szintsúly, kihasználtság, szerkezeti, mérnök, elemzés
-from: 2f342e72
+from: 2b979335
 ---
 
 A megnyitott IFC betongerendáit és -oszlopait ellenőrző, valamint a keret födémeire ható földrengés oldalirányú erőit kiszámító {{ui:Betonrudak}} és {{ui:Szeizmikus terhek}} blokk az {{ui:Elemzés}} lapon található. Ugyanezek a blokkok, mint a DetailCraftban, az {{ui:Elemzés}} lap elemzése után futnak, és az IFC-be mentődnek a többi elemzési beállítással együtt.

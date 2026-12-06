@@ -2,7 +2,7 @@
 title: I-edit ang family
 summary: Baguhin ang mga parameter, formula at solid ng family, ipakita ang mga bahagi sa pamamagitan ng Yes / No na parameter, putulin at pagsamahin ang mga solid, bigyan ito ng connector para sa tubo at duct, at makita ang resulta na iginuhit mula sa IFC na isesave nito.
 keywords: family editor, i-edit ang family, parameter, parameters, formula, formulas, visibility, yes no, solid, solids, box, extrusion, extrude, revolve, sweep, profile, arc, boolean, booleans, cut, join, difference, union, handle, handles, work plane, sketch, bagong family, connector, connectors, port, ports, pipe connector, duct connector, drain, suplay ng tubig
-from: 1ab31c10
+from: ee52caf1
 ---
 
 ## Buksan ang editor

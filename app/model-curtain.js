@@ -91,7 +91,7 @@ function writeCurtain(w, c) {
   const st = w.api.GetLine(w.mid, c.storey, false), lp = st.ObjectPlacement.value, F = c.frame, Lc = localOf(w, c.storey);
   const n = Lc.D(F.n), x = Lc.D(F.x), y = Lc.D(F.y);
   const glass = w.material(tr('curtain.mat.glass')), alu = w.material(tr('curtain.mat.aluminium'));
-  const glassStyle = w.surfaceStyle('Glass (CadCraft curtain system)', [0.62, 0.8, 0.9], 0.6), aluStyle = w.surfaceStyle('Aluminium (CadCraft curtain system)', [0.56, 0.58, 0.6], 0);   // i18n-ignore: style names kept in the IFC
+  const glassStyle = w.surfaceStyle('Glass (CadCraft curtain system)', [0.62, 0.8, 0.9], 0.6), aluStyle = w.surfaceStyle('Aluminum (CadCraft curtain system)', [0.56, 0.58, 0.6], 0);   // i18n-ignore: style names kept in the IFC
   const T = c.panel.thickness, MW = c.mullion.width, MD = c.mullion.depth;
   const made = [];
   for (const p of L.panels) {

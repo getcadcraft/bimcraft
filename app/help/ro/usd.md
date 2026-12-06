@@ -2,7 +2,7 @@
 title: Exportul modelului ca USD
 summary: Scrieți modelele IFC deschise ca USD pentru randare, asamblarea scenelor și alte programe 3D, cu clasa IFC, GlobalId și proprietățile fiecărui element.
 keywords: usd, usda, usdc, usdz, openusd, export, ifc, globalid, proprietăți, etaje, discipline, asamblare scene, archviz, randare
-from: 2be5f7b8
+from: 579b7d32
 ---
 
 {{ui:USD}} de pe bara de instrumente scrie tot ce este deschis (fiecare model, modelele federate acolo unde le-ați plasat) ca un singur fișier USD.

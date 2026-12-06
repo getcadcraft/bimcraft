@@ -1,5 +1,7 @@
 {
   "@locale": "gl",
+  "@name": "Galego",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "wx.name": "Ficheiros meteorolóxicos",
   "wx.notice": "Un ano meteorolóxico típico para unha estación próxima ao seu modelo. Indica como adoita ser o tempo, non unha previsión nin o peor caso. Un cálculo de cumprimento pode requirir o seu propio ficheiro meteorolóxico: use o que indique a súa autoridade.",
   "wx.sec.place": "Onde está o modelo",

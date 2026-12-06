@@ -2,7 +2,7 @@
 title: IFC5-alpha (IFCX-bestanden) openen en exporteren
 summary: Een laboptie voor het IFC5-alpha-bestandsformaat (.ifcx). Open een bestand met zijn lagen, zie wat het lezen niet kon controleren en exporteer de geopende modellen. Het formaat verandert nog, dus lees eerst.
 keywords: ifc5, ifcx, alpha, buildingsmart, json, lagen, schema, lab, hoeveelheden, qto, exporteren, importeren
-from: cffe1669
+from: 410b2b5e
 ---
 
 IFC5-alpha (bestandsextensie {{ui:.ifcx}}) is het bestandsformaat dat buildingSMART nog ontwerpt. Het is niet definitief: de bestanden, en onze lezing ervan, kunnen veranderen. Daarom is dit een laboptie, en komt lezen eerst.

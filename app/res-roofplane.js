@@ -18,6 +18,7 @@ import { ModelWriter, round } from './model-write.js';
 import { readLevels } from './model-levels.js';
 import { readWalls } from './model-walls.js';
 import { ids, val, inv4, mul4, apply4 } from './ifc-util.js';
+import { pinGuardGuid } from './pin-core.js';
 import { t as tr } from './i18n.js';
 import { ringArea as area } from './geom2d.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 
@@ -100,7 +101,11 @@ const op = (fn) => (ed) => new ModelWriter(ed.W, ed.api, ed.mid).run(fn);
 
 export function placeRoofPlane(spec) {
   const s = { thickness: 8 * IN, ...spec, points: spec.points.map((p) => [p[0], p[1]]) };
-  return op((w) => {
+  return op((w) => placeRoofPlaneIn(w, s));
+}
+/** The writer-level body of placeRoofPlane (0.12.2 FX.716: copies of a roof plane are made inside their own op). */
+export function placeRoofPlaneIn(w, s) {
+  {
     check(s.points, s.pitch);
     if (!s.guid) s.guid = val(w.guid());
     const levels = readLevels(w), i = levels.findIndex((l) => l.guid === s.level);
@@ -115,10 +120,11 @@ export function placeRoofPlane(spec) {
     w.upsertPset(id, PLANE_PSET, [['Level', 'IFCIDENTIFIER', s.level]]);
     writePlane(w, { id, storey: hostLv.id, level: s.level, points: s.points, pitch: s.pitch, base: s.base, thickness: s.thickness, parts: [] });
     return { id, ids: [id], made: new Map([[s.guid, id]]) };
-  });
+  }
 }
 export function changeRoofPlane(guid, ch) {
   return op((w) => {
+    pinGuardGuid(w, guid);
     const rp = readRoofPlanes(w).find((x) => x.guid === guid);
     if (!rp) throw Object.assign(new Error('model.err.gone'), { key: 'model.err.gone' });
     const nx = { ...rp };
@@ -130,6 +136,15 @@ export function changeRoofPlane(guid, ch) {
     writePlane(w, nx);
     return { id: rp.id, ids: [rp.id] };
   });
+}
+/** Turn or mirror a roof plane (f = xform.js), or make a turned / mirrored copy under newGuid (model-xform.js). → { id, guid } */
+export function xformRoofPlaneIn(w, guid, f, newGuid = null) {
+  const rp = readRoofPlanes(w).find((x) => x.guid === guid);
+  if (!rp) throw Object.assign(new Error('model.err.gone'), { key: 'model.err.gone' });
+  const points = rp.points.map((p) => f.pt(p));
+  if (!newGuid) { writePlane(w, { ...rp, points }); return { id: rp.id, guid }; }
+  const x = placeRoofPlaneIn(w, { level: rp.level, points, pitch: rp.pitch, base: rp.base, thickness: rp.thickness, guid: newGuid });
+  return { id: x.id, guid: newGuid };
 }
 /** Move a roof plane by (dx, dy) inside a running writer (model-modify.js). */
 export function moveRoofPlaneIn(w, guid, dx, dy) {

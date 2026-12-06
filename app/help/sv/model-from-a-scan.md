@@ -2,7 +2,7 @@
 title: Modell från en skanning
 summary: En kort genomgång från en laserskanning till väggar: öppna punktmolnet bredvid en ny byggnad, rikta in det mot en nivå och spåra dess väggar på planen.
 keywords: skanning, laserskanning, punktmoln, as-built, befintlig byggnad, mätning, spåra, skanning till BIM, modell från skanning, skiva, rikta in, rätvinkla, LAS, LAZ, E57, PLY
-from: ce3b9b37
+from: 9a2fee62
 ---
 
 ## Vad du ska göra

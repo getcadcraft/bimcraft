@@ -107,6 +107,7 @@
   "plates.loaded": "已从“{label}”加载 {n} 块板。",
   "plates.reset": "恢复为占位系列。",
   "plates.reset.btn": "使用占位系列",
+  "plates.label": "钢板表",
   "ends": "屋面端部（手动输入轮廓）",
   "ends.gable": "山墙端",
   "ends.hip": "四坡端",

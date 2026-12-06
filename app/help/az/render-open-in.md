@@ -2,7 +2,7 @@
 title: Səhnəni başqa proqramda açmaq
 summary: Səhnəni USD və ya glTF faylı kimi onu oxuyan istənilən proqram üçün saxlayın, və ya Studio-dan bu kompüterdəki proqramda açın.
 keywords: bununla aç, usd, gltf, glb, ixrac, vizuallaşdırma proqramı, arxviz, studio, usdview, göndər, təhvil, paket, unreal qovluğu
-from: 0a6559ee
+from: 8252d4d7
 ---
 
 Səhnəni başqa proqrama aparmaq üçün {{ui:Vizuallaşdırma}} dialoqunun Mühərrik siyahısında **Bununla aç** elementini seçin. Modelə heç nə geri qayıtmır.

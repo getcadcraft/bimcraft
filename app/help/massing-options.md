@@ -37,7 +37,7 @@ Choose {{ui:Make current}} on another option to change it.
 
 In ModelCraft, {{ui:Export}} › {{ui:Massing to BimCraft…}} sends each group or component as one option. BimCraft opens the file with the options listed.
 
-To bring them into a model that is already open, choose {{ui:Add massing options from a file}} and pick the `.ifc` file. Its masses come in as options of a set, in one undo step, standing where they were modelled. A file of building masses from CivilCraft works the same way.
+To bring them into a model that is already open, choose {{ui:Add massing options from a file}} and pick the `.ifc` file. Its masses come in as options of a set, in one undo step, standing where they were modeled. A file of building masses from CivilCraft works the same way.
 
 An option marked "(shape simplified)" was not a plain upright block in ModelCraft (it steps back, slopes or is not closed). Its mass here is the outline of its base raised to its height; its floor areas and its volume are the ones measured from the solid itself.
 

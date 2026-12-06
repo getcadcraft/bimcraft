@@ -2,7 +2,7 @@
 title: Cotarea axelor
 summary: Afișează distanța dintre axele vecine și dimensiunea totală a rețelei pe planul fiecărui nivel, salvate în IFC și urmând rețeaua când liniile se modifică.
 keywords: axe, cotarea axelor, cotare, distanță, deschideri, dimensiune totală, bule, rețea de stâlpi, plan, foaie
-from: aaea5d08
+from: 731c6299
 ---
 
 ## Ce veți face

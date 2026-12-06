@@ -2,7 +2,7 @@
 title: Táknaspjaldið
 summary: Finndu raf- og pípulagnatákn eftir heiti eða mynd, stjörnumerktu þau sem þú notar og settu þau á grunnmyndina með einum smelli.
 keywords: táknaspjald, tákn á tækjastiku, veggur fylgir, tákn, rafmagnstákn, pípulagnatákn, pípulagnagrunnmynd, salerni, handlaug, vaskur, baðkar, sturta, gólfniðurfall, hreinsilok, slönguteinn, vatnshitari, loki, hliðarloki, kalt vatn, heitt vatn, affall, loftun, línustíll, uppáhald, leit
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## Það sem þú gerir

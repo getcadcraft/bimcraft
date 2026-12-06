@@ -2,7 +2,7 @@
 title: Kotiranje mreže
 summary: Prikazuje razmak između susednih linija mreže i ukupnu veličinu mreže na osnovi svakog nivoa, čuva se u IFC-u i prati mrežu kada se linije menjaju.
 keywords: mreža, kotiranje mreže, kote, razmak, polja, ukupna veličina, oznake u krugu, mreža stubova, osnova, list
-from: aaea5d08
+from: 731c6299
 ---
 
 ## Šta ćete uraditi

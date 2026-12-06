@@ -2,7 +2,7 @@
 title: Spulovi čeličnih cevi i listovi spulova
 summary: Isecite deonicu čelične cevi za sučeono zavarivanje na spulove najveće dužine i na montažnim zavarima koje postavite, numerišite ih i preuzmite list za svaki spul (3D prikaz, dužine sečenja, fitinzi, zavari, spisak materijala) kao PDF i CSV; kanali dobijaju listu sečenja ravnih komada.
 keywords: spul, spulovi, list spula, izometrija, izrada, predfabrikacija, montažni var, radionički var, sučeoni var, dužina sečenja, lista sečenja, spisak materijala, bom, čelična cev, raspored 40, broj linije, lista sečenja kanala, komadi kanala
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## Šta ćete uraditi

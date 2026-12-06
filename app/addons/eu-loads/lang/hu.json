@@ -325,5 +325,6 @@
   "eul.c.SE": "Svédország",
   "eul.c.CH": "Svájc",
   "eul.c.TR": "Törökország",
-  "eul.c.GB": "Egyesült Királyság"
+  "eul.c.GB": "Egyesült Királyság",
+  "eul.err.singular": "szinguláris hőmérleg"
 }

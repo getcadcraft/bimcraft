@@ -37,7 +37,7 @@ Object.assign(EN, {
   'stages.nomodel': 'Open or start a model first.', 'stages.verb': 'Project stages', 'stages.cancel': 'Cancel', 'stages.level': 'Level {n}', 'stages.problems.src': 'Project stages',
   'brief.none': 'No brief yet. Paste the rooms your client asked for, with the area each should have, and the accommodation schedule will say whether what you draw meets them.',
   'brief.client': 'Client', 'brief.site': 'Site', 'brief.budget': 'Budget', 'brief.currency': 'Currency', 'brief.tolerance': 'Tolerance (%)', 'brief.efficiency': 'Rooms per floor area (0 to 1)',
-  'brief.programme': 'Programme (one "date | milestone" a line)', 'brief.notes': 'Notes', 'brief.save': 'Save the brief', 'brief.saved': 'The brief is saved.', 'brief.undo.save': 'Save the brief',
+  'brief.programme': 'Program (one "date | milestone" a line)', 'brief.notes': 'Notes', 'brief.save': 'Save the brief', 'brief.saved': 'The brief is saved.', 'brief.undo.save': 'Save the brief',
   'brief.rooms': 'Rooms', 'brief.rooms.help': 'One room a line: name; how many; area in m² each (the count may be left out). A line that cannot be read is skipped and counted.',
   'brief.rooms.add': 'Add the rooms', 'brief.rooms.none': 'No room could be read ({n} lines skipped).', 'brief.rooms.added': '{n} rooms added to the brief.', 'brief.rooms.skipped': '{n} lines skipped.', 'brief.undo.rooms': 'Add brief rooms', 'brief.undo.remove': 'Remove brief room {name}', 'brief.undo.start': 'Start the brief',
   'brief.accommodation': 'Accommodation schedule', 'brief.h.room': 'Room', 'brief.h.count': 'No.', 'brief.h.each': 'Each m²', 'brief.h.target': 'Target m²', 'brief.h.drawn': 'Drawn', 'brief.h.area': 'Drawn m²', 'brief.h.status': 'State',

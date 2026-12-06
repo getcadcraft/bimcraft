@@ -2,7 +2,7 @@
 title: Ku dar qadarka, liis walxaha, oo jadwal meelaha
 summary: Tiri walxaha oo ku dar dherarkooda, aagagooda, mugagooda ama lambar kasta oo sifo ah, oo kooxee sida sifo kasta; ama liis safaf kasta oo walax; ama jadwal meelaha iyo aagagooda iyo mugagooda. Mid kasta waxa lagu soo dejiyaa CSV.
 keywords: qadar, qadarka, qiyaas, wadar, isku geey, jadwal, bill of quantities, boq, qto, csv, kooxee sida, tiri, dherer, aag, mug, meelaha, qolalka, jadwalka qolalka, jadwalka aagga, liiska walxaha
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## Waxa aad samayn doontid

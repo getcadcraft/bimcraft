@@ -2,7 +2,7 @@
 title: Paketi tipova: deli tipove zidova kao otvorene datoteke
 summary: Sačuvaj tipove zidova sa njihovim slojevima, materijalima, oznakama i klasifikacionim kodovima, i porodicama, kao jednu otvorenu datoteku (običan JSON ili IFC), pa ih dodaj u drugi projekat. Tipovi zidova iz IFC datoteke drugog programa mogu se takođe pročitati.
 keywords: paket tipova, tipovi, tip zida, deljenje, izvoz, uvoz, biblioteka, otvoren format, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, materijali, slojevi, šablon, kancelarijski standard, porodice
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## Šta ćeš uraditi

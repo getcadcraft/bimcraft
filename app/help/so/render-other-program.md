@@ -2,7 +2,7 @@
 title: Sawirka barnaamij kale ku sameey
 summary: Path tracer-kayaga wuxuu sawirka Render sameeyaa; barnaamij kale wuxuu sawirka sameyn karaa kaliya kordhin injin rendar ah oo ku jira CadCraft Studio. Waxa la qaado iyo sababta barnaamijyada qaarkood aan waligood loo soo jeedin.
 keywords: render, injin, barnaamij kale, injinka kordhinka, studio, background, safka, usd, gltf, lagu sameeyay, blender, gpl
-from: 652b413c
+from: d7eb620b
 ---
 
 Sawirka {{ui:Render}} waxaa sameeya **injinadayada**: Degdeg iyo Path tracer, browser-ka iyo CadCraft Studio. Barnaamij kale wuxuu sawir sameyn karaa kaliya marka [kordhin injin rendar](topic:render-engine-addons) keeno: eeg [Ku dar injin rendar oo kordhin ah](topic:render-engine-addons). Si aad muuqaalka u gudbiso barnaamij kale oo aad halkaas ku sii shaqeyso, isticmaal [Muuqaalka ku fur barnaamij kale](topic:render-open-in) ama [Dir muuqaalka injinka ciyaarta](topic:render-unreal).

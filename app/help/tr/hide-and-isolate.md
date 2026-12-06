@@ -2,7 +2,7 @@
 title: Öğeleri gizleyin, izole edin ve geçirgen gösterin
 summary: Birkaç öğe seçin, bunları gizleyin, yalnızca onları gösterin ya da onları normal, diğer her şeyi geçirgen gösterin; sonra her şeyi geri getirin.
 keywords: gizle, izole et, geçirgen, saydam, hayalet, X-ışını, tümünü göster, gizlemeyi kaldır, birden çok seç, çoklu seçim, Ctrl tıklama, Shift tıklama, görünürlük
-from: 97e98b8c
+from: 08748fc5
 ---
 
 ## Ne yapacaksınız

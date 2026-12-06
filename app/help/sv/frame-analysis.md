@@ -2,7 +2,7 @@
 title: Analysera stommen
 summary: Krafter, reaktioner och nedböjningar för modellens balkar, pelare och stag under lastfall och kombinationer du anger, sparade i IFC. Ett analysstöd, inte en normkontroll.
 keywords: analys, enheter, fot och tum, visningsenhet, konstruktionsanalys, dimensioneringskontroller, utnyttjande, valsad, svetsad, AISC 360, EN 1993-1-1, stomanalys, analytisk modell, styvhetsmetoden, laster, lastfall, kombination, egen vikt, egentyngd, nyttig last, reaktioner, böjmoment, tvärkraft, normalkraft, nedböjning, deformerad form, upplag, ledad, fast, frigörelse, rapport, pdf, csv, craftscript, frame3d, balkar, pelare, stänger
-from: b93b58c4
+from: 65507b1b
 ---
 
 Fliken {{ui:Analys}} till höger hittar krafterna i den öppna modellens balkar, pelare och stag, reaktionerna vid pelarfötterna och hur mycket stängerna böjer sig, för de laster du anger.

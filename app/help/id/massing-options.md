@@ -2,7 +2,7 @@
 title: Opsi massa disimpan berdampingan
 summary: Simpan beberapa opsi massa di model yang sama, jadikan salah satunya opsi aktif, periksa terhadap garis bangunan dan servitut tapak, ambil massa dari ModelCraft, dan kembangkan opsi terpilih menjadi dinding dan lantai.
 keywords: massa, massing, mass, opsi, option, set opsi, skema, scheme, konsep, concept, desain konsep, tahap 2, alternatif, bandingkan opsi, opsi aktif, massa bangunan, dorong tarik, push pull, modelcraft, civilcraft, luas lantai bruto, jejak, volume, kembangkan massa, servitut, garis bangunan, batas mundur
-from: 69a01459
+from: 5cf06f59
 ---
 
 ## Yang akan Anda lakukan

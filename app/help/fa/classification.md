@@ -2,7 +2,7 @@
 title: کدهای طبقه‌بندی (Uniclass، OmniClass، UniFormat)
 summary: به هر عنصر و نوع یک کد طبقه‌بندی بدهید، سیستم‌هایی را که پروژه استفاده می‌کند انتخاب کنید، جدول‌های Uniclass همراه برنامه را جستجو کنید، جدول‌های دارای مجوز دفتر خودتان را بارگذاری کنید، و کدها را در جدول‌ها نشان دهید. کدها در فایل IFC برای نرم‌افزارهای دیگر نوشته می‌شوند.
 keywords: طبقه‌بندی, طبقه‌بندی کردن, کد, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, جدول, کد عنصر, کد نوع, کد پیش‌فرض, IfcClassification, IfcClassificationReference, cobie, ستون جدول, csv, مجوز, licence, license
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## کاری که انجام می‌دهید

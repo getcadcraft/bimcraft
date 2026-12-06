@@ -2,7 +2,7 @@
 title: "Climate futures: baha, init at wildfire sa 2050 at 2080"
 summary: "Patakbuhin muli ang baha, energy year at wildfire screening gamit ang future climate (mga scenario na SSP2-4.5 at SSP5-8.5, mga taon na 2050 at 2080) mula sa climate data pack, na ipinapakita sa tabi ng present."
 keywords: "klima, climate change, future, 2050, 2080, ssp, cmip6, scenario, antas ng dagat, baha, init, weather file, epw, morph, energyplus, wildfire, bushfire, panahon para sa sunog"
-from: 224ecd08
+from: 2ca4d3c5
 ---
 
 Galing ang mga figure ng klima sa **data pack**, hindi sa app. I-on ang {{ui:Climate futures}} add-on sa Settings › Add-ons, o mag-load ng sarili mong pack file sa {{ui:Kinabukasang klima}} block.

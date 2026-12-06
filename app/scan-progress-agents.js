@@ -14,7 +14,7 @@ export function scanProgressTools(env) {
   return [{
     name: 'scan_progress', group: 'read', untrusted: true, title: 'Compare the scan with the model',
     description: 'Judges every element of the open model against the open point cloud: built (the scan sees its surface), partly, missing (the scan is there, the element is not) or unseen (the scan never reached it), the percent built, and with a 4D schedule loaded which elements are behind or ahead on the 4D day. Changes nothing in the model. A comparison of element boxes with scan points inside a tolerance: not a survey, a quantity or a basis for payment; an element hidden against a scanned one can read as built.',
-    inputSchema: obj({ toleranceMm: { type: 'number', minimum: 10, maximum: 500, description: 'How far a scan point may lie from an element\'s surface to count, millimetres (default 50).' }, limit: { type: 'number', minimum: 1, maximum: 200, description: 'How many rows to return, behind-schedule first (default 50).' } }),
+    inputSchema: obj({ toleranceMm: { type: 'number', minimum: 10, maximum: 500, description: 'How far a scan point may lie from an element\'s surface to count, millimeters (default 50).' }, limit: { type: 'number', minimum: 1, maximum: 200, description: 'How many rows to return, behind-schedule first (default 50).' } }),
     outputSchema: obj({ totals: { type: 'object' }, plan: { type: 'object' }, rows: { type: 'array', maxItems: 200, items: { type: 'object' } }, notes: { type: 'array', maxItems: 5, items: { type: 'string' } } }),
     run: (a) => {
       const sp = env.progress?.();

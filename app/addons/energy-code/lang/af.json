@@ -204,5 +204,14 @@
   "ec.u.give.floor": "Gebruik U {si} W/m²K in die hitteverlies ({n} vloerblaaie, laagste vlak)",
   "ec.u.env.note": "Die plafonknoppie skryf die soldertabel se U-waarde vir die hele samestelling in elke dakelement (IfcRoof en blaaie getik as dak); die vloerknoppie skryf die verhoogde-vloertabel se U-waarde in die vloerblaaie van die laagste vlak. Een ontdoenstap elk. 'n Plat plafonblad onder 'n solder word nie ingeskryf nie: gee dit self die syfer as die laste daarby ophou.",
   "ec.u.done.roof": "U {si} W/m²K ({u} Btu/h·ft²·°F) na {n} dakelemente geskryf.",
-  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) na {n} vloerblaaie geskryf."
+  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) na {n} vloerblaaie geskryf.",
+  "ec.err.no-model": "Maak eers 'n model oop.",
+  "ec.err.u-range": "Die U-waarde is buite bereik.",
+  "ec.err.pack": "Die energiekode-pakket kon nie gelees word nie: {why}",
+  "ec.lib.ribd.empty": "leeg",
+  "ec.lib.ribd.stray_end": "lyn {n}: 'n einde sonder 'n voorwerp",
+  "ec.lib.ribd.not_understood": "lyn {n}: nie verstaan nie",
+  "ec.lib.ribd.value": "lyn {n}: waarde nie verstaan nie",
+  "ec.lib.ribd.not_closed": "die laaste voorwerp is nie gesluit nie",
+  "ec.lib.ribd.no_ruleset": "geen reëlstel-lyn nie"
 }

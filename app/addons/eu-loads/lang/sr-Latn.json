@@ -325,5 +325,6 @@
   "eul.c.SE": "Švedska",
   "eul.c.CH": "Švajcarska",
   "eul.c.TR": "Turska",
-  "eul.c.GB": "Ujedinjeno Kraljevstvo"
+  "eul.c.GB": "Ujedinjeno Kraljevstvo",
+  "eul.err.singular": "singularni toplotni bilans"
 }

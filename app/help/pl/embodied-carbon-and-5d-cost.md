@@ -2,7 +2,7 @@
 title: Ślad węglowy wbudowany i koszty na harmonogramie
 summary: Zsumuj ślad węglowy wbudowany modelu z otwartej, edytowalnej tabeli współczynników i rozłóż ceny na harmonogram 4D w postaci kosztu oraz krzywej przepływów pieniężnych. Oba działania zaczynają się od wartości, które wpiszesz lub zaimportujesz.
 keywords: ślad węglowy wbudowany, węgiel, co2, kgco2e, emisje, tabela współczynników, epd, 5d, koszt, przepływ pieniężny, krzywa s, koszt harmonogramu, ceny, ceny z przedmiaru
-from: 83e82840
+from: bda60204
 ---
 
 ## Ślad węglowy wbudowany

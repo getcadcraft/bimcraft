@@ -2,7 +2,7 @@
 title: Modelar a partir de un escaneo
 summary: Un recorrido breve desde un escaneo láser hasta los muros: abra la nube de puntos junto a un edificio nuevo, alinéela con una planta y trace sus muros en el plano.
 keywords: escaneo, escaneo láser, nube de puntos, as-built, edificio existente, levantamiento, trazar, escaneo a BIM, modelo desde escaneo, corte, alinear, escuadra, LAS, LAZ, E57, PLY, PCD, PTX, XYZ
-from: ce3b9b37
+from: 9a2fee62
 ---
 
 ## Qué va a hacer

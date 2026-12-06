@@ -2,7 +2,7 @@
 title: Mengen summieren, Elemente auflisten und Räume aufstellen
 summary: Bauteile zählen und ihre Längen, Flächen, Volumen oder beliebige Zahleneigenschaften summieren, gruppiert nach einer beliebigen Eigenschaft; jede Zeile als ein Element auflisten oder die Räume mit ihren Flächen und Volumen aufstellen. Jedes lässt sich als CSV herunterladen.
 keywords: Menge, Mengen, Mengenermittlung, Summen, Summe, Aufstellung, Leistungsverzeichnis, LV, qto, CSV, Gruppieren nach, zählen, Länge, Fläche, Volumen, Räume, Raumaufstellung, Flächenaufstellung, Elementliste
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## Was Sie tun werden

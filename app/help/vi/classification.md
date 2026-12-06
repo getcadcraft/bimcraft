@@ -2,7 +2,7 @@
 title: Mã phân loại (Uniclass, OmniClass, UniFormat)
 summary: Gán mã phân loại cho mọi cấu kiện và kiểu, chọn các hệ thống mà dự án dùng, tìm trong các bảng Uniclass đi kèm ứng dụng, tải bảng có giấy phép của văn phòng bạn, và hiển thị mã trong bảng thống kê. Mã được ghi vào tệp IFC cho phần mềm khác.
 keywords: phân loại, phân loại, mã, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, bảng, mã cấu kiện, mã kiểu, mã mặc định, IfcClassification, IfcClassificationReference, cobie, cột bảng thống kê, csv, giấy phép, license
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## Bạn sẽ làm gì

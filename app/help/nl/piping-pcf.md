@@ -2,7 +2,7 @@
 title: Leiding naar een spannings- of isometrieprogramma sturen, en terug inlezen (PCF)
 summary: Schrijf de leidingtrajecten van het model als PCF-bestand (piping component file), of lees een PCF-bestand van een leidingspannings- of isometrieprogramma in en teken de leiding als trajecten.
 keywords: pcf, piping component file, leidingspanning, pipe stress, isometrie, isometrieën, export, import, leidingwerk, installatie, stalen leiding, een project verplaatsen, andere software
-from: 24f91355
+from: 428995f1
 ---
 
 ## Wat u gaat doen

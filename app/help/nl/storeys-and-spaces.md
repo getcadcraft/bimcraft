@@ -2,7 +2,7 @@
 title: Verdiepingen, ruimten en randen tonen of verbergen
 summary: Zet verdiepingen uit om in een gebouw te kijken, toon ruimten en spaces, en zet de randlijnen aan en uit.
 keywords: verdiepingen, niveaus, vloeren, verbergen, isoleren, kamers, ruimten, ifcspace, randen, zichtbaarheid, doorsnede
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## Wat u gaat doen

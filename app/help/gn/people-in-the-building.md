@@ -2,7 +2,7 @@
 title: Ehai personas edificio-pe
 summary: Evacuación térã día normal llegadas ambiente, puerta ha escalera-pe, cola estrechamente edificio-pe, longest walk salida gui ambiente cada-pe, ha hallazgos Problemas-pe. Multitud modelo design decisión-pe, ndaha'éi certificado seguridad contra incendio.
 keywords: personas, evacuación, salida de emergencia, escape, salida, distancia de recorrido, cola, multitud, flujo, ancho de puerta, escaleras, llegadas, cuello de botella, simulación, ocupantes, peatón, qué pasa si, puerta bloqueada
-from: 84aa8920
+from: 7edf7023
 ---
 
 Sección {{ui:Personas en el edificio}} panel izquierdo-pe ehai personas ambiente, puerta ha escalera-pe IFC modelo abierto-pe. Modelo ndojeheka ha nada ndojeguerúi.

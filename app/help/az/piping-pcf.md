@@ -2,7 +2,7 @@
 title: Boru gərginlik və ya izometrik proqrama göndərin və geri oxuyun (PCF)
 summary: Modelin boru xətlərini PCF boru komponent faylı kimi yazın, və ya boru gərginlik və ya izometrik proqramdan PCF faylı oxuyun və onun borusunu xətlər kimi çəkin.
 keywords: pcf, boru komponent faylı, boru gərginliyi, izometrik, izometriklər, ixrac, idxal, boru, zavod, polad boru, işi köçürmək, başqa proqram
-from: 24f91355
+from: 428995f1
 ---
 
 ## Nə edəcəksiniz

@@ -2,7 +2,7 @@
 title: Miqdarları toplayın, elementləri siyahılayın və məkanların cədvəlini çıxarın
 summary: Elementləri sayın və onların uzunluqlarını, sahələrini, həcmlərini və ya istənilən ədəd xassəsini istənilən xassəyə görə qruplaşdırıb toplayın; hər elementi bir sətirdə siyahılayın və ya məkanları sahə və həcmləri ilə cədvələ salın. Hər biri CSV kimi yüklənir.
 keywords: miqdar, miqdarlar, miqdarların hesablanması, cəm, cədvəl, miqdar siyahısı, boq, qto, csv, qruplaşdır, say, uzunluq, sahə, həcm, məkanlar, otaqlar, otaq cədvəli, sahə cədvəli, element siyahısı
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## Nə edəcəksiniz

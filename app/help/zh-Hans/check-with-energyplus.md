@@ -2,7 +2,7 @@
 title: 用 EnergyPlus 检查供暖和制冷
 summary: 将模型写成 EnergyPlus 文件，或在浏览器中对其运行 EnergyPlus 26.2.0 版本，并将其设计负荷与快速供暖制冷辅助工具进行比较。这可作为早期设计的第二意见，而非合规计算。
 keywords: energyplus, 能耗模拟, 设计日, 供暖负荷, 制冷负荷, 气象文件, epw, idf, 热质量, 全年能耗, 模拟
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## 操作内容

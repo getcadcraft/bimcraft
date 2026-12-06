@@ -2,7 +2,7 @@
 title: Odtwarzanie powodzi, wiatru lub trzęsienia ziemi w budynku
 summary: Woda wznosząca się przez pomieszczenia, ciśnienie wiatru na każdej kondygnacji lub wstrząsy kondygnacji podczas trzęsienia ziemi, odtwarzane na rzucie lub elewacji z suwakiem czasu. Proste modele z wypisanymi założeniami; nie są sprawdzeniem przepisów ani projektem konstrukcyjnym.
 keywords: zagrożenie, powódź, wiatr, trzęsienie ziemi, sejsmika, dryf, kołysanie, siła podstawy, poziom wody, klimat, scenariusz, poziom morza, odtwarzanie, kondygnacja, okres
-from: ff0d34d1
+from: cf376286
 ---
 
 Sekcja {{ui:Odtwarzanie zagrożeń}} w lewym panelu odtwarza zagrożenie na otwartym modelu IFC. Nic w modelu nie zostaje zmienione.

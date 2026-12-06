@@ -2,7 +2,7 @@
 title: Oceľové potrubie, montážne celky a listy montážnych celkov
 summary: Rozrežte úsek oceľového potrubia so zvarom na tupo na montážne celky najviac do zvolenej dĺžky a na zvary na stavbe, ktoré umiestnite, očíslujte ich a stiahnite list montážneho celku pre každý z nich (3D pohľad, dĺžky rezov, tvarovky, zvary, kusovník) ako PDF a CSV; vzduchotechnické potrubia dostanú zoznam rezov rovných kusov.
 keywords: montážny celok, montážne celky, list montážneho celku, izometria, výroba, prefabrikácia, zvar na stavbe, dielenský zvar, zvar na tupo, dĺžka rezu, zoznam rezov, kusovník, bom, oceľové potrubie, schedule 40, číslo vedenia, zoznam rezov VZT potrubia, kusy vzduchotechnického potrubia
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## Čo urobíte

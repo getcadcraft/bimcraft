@@ -2,7 +2,7 @@
 title: Plasarea plantelor din Bibliotecă
 summary: Alegeți o plantă din sursa Plante a Bibliotecii, cu simbolul ei de plan și dimensiunea la maturitate, și plasați-o în model.
 keywords: plante, copaci, arbuști, peisagistică, specii, listă de plante, bibliotecă, cc0, simbol, dimensiune la maturitate
-from: be597e59
+from: 68845002
 ---
 
 ## Ce veți face

@@ -2,7 +2,7 @@
 title: Plochy a hranice ploch
 summary: Změřte hrubou plochu budovy nebo pronajímatelnou plochu uvnitř hranic, které nakreslíte nebo převezmete ze stěn, a vypište plochy do tabulky.
 keywords: plocha, plochy, hranice plochy, schéma ploch, hrubá plocha budovy, hrubá podlahová plocha, GFA, pronajímatelná, půdorys ploch, tabulka ploch, výběr stěn, neuzavřeno
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## Co provedete

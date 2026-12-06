@@ -2,7 +2,7 @@
 title: ပမာဏများကို TakeoffCraft သို့
 summary: တစ်ချက်နှိပ်ဖြင့် မော်ဒယ်၏ ပမာဏများကို TakeoffCraft သို့ ပို့ပါ။ နံရံများကို အမျိုးအစားအလိုက်၊ ခေါင်မိုးများကို စောက်ချိုင်းဧရိယာအလိုက်၊ ridge၊ hip နှင့် valley များ၊ အုတ်မြစ်များ၊ တံခါးနှင့် ပြတင်းပေါက်များ၊ ကက်ဘိနက်များ၊ လျှပ်စစ် device များ၊ ကြမ်းပြင်ဧရိယာနှင့် သစ်ထုတ် ဖြတ်စာရင်းတို့ကို အထပ်တစ်ခုစီ၏ plan ပေါ်တွင် မှတ်သားထားသည်။ trade pack များ၏ assembly များကို item များပေါ်တွင် ထည့်ထားသည်။
 keywords: takeoff, quantity takeoff, estimate, estimating, materials list, bill of materials, takeoffcraft, quantities, wall area, roof area, squares, footing, concrete, cubic yards, cut list, lumber, trade pack, assembly, ပမာဏထုတ်ယူခြင်း, ခန့်မှန်းခြင်း, ပစ္စည်းစာရင်း, ပမာဏများ, နံရံဧရိယာ, ခေါင်မိုးဧရိယာ, အုတ်မြစ်, ကွန်ကရစ်, ဖြတ်စာရင်း, သစ်ထုတ်, trade pack, အစုအဝေး
-from: c5a745af
+from: 62170c53
 ---
 
 ## သင်လုပ်မည့်အရာ

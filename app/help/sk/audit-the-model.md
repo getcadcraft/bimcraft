@@ -2,7 +2,7 @@
 title: Audit modelu: miestnosti, značky, LOD, kolízie a rozhrania
 summary: Spustite pripravené kontroly nepomenovaných miestností, chýbajúcich značiek, prvkov pod úrovňou vypracovania (LOD), ktorú žiada štádium projektu, kolízií medzi profesiami a rozhraní LOD 350. Iba odporúčanie: nič sa neblokuje.
 keywords: audit, kontrola, nepomenovaná miestnosť, chýbajúca značka, značka, lod, úroveň vypracovania, míľnik, štádium, kolízia, profesia, koordinácia, rozhranie, lod 350, otvor, preklad, nadpražie, prestup, chránička, potrubie, kanál, problémy, protokol o kontrole, odporúčanie
-from: cc83a14d
+from: 89006c59
 ---
 
 ## Čo budete robiť

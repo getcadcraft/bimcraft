@@ -12,10 +12,12 @@
  *
  *   readFinishes(w) → document (empty when the file has none) · saveFinishesOp(doc) → op (one undo step; refuses a wrong document)
  *   roomInputs(snap, loopsFor) → [{ key (GlobalId), id, number, name, storey, height, floor, ceiling, edges }…]
- *       an edge is one side of the room's outline: { wall: GlobalId | null, wallId, length, openings: [{ id, offset, width, sill, height, door }] }
+ *       an edge is one side of the room's outline: { wall: GlobalId | null, wallId, length, openings: [{ id, key (GlobalId), mark, offset, width, sill, height, door }] }
  *       (null wall: a room separator, or a face no straight wall was found for; it has no openings)
  *   finishData(doc, snap, loopsFor, measure) → { rooms, result: quantities/finishes.js roomFinishes }
- *   finishSchedules(doc, snap, loopsFor, { fmtLen, fmtArea, fmtVol, t, unit, measure }) → { roomfinishes, wallfinishes, zonefinishes, finishtotals }
+ *   finishSchedules(doc, snap, loopsFor, { fmtLen, fmtArea, fmtVol, t, unit, measure }) → { roomfinishes, wallfinishes, zonefinishes, finishtotals, wallpaper? }
+ *       wallpaper (0.13 MW.53, only when a finish is sold in rolls): strips, short pieces and rolls per room and finish, and
+ *       `cutplan` { head, rows } the plan piece by piece (the host writes it as CSV)
  *       each a table of tables/table.js (head, cols, rows, vals, ids, cellIds, total, note, title)
  */
 import { ids as idsOf } from './ifc-util.js';
@@ -23,6 +25,7 @@ import { ModelWriter } from './model-write.js';
 import { loopAt } from './model-rooms.js';
 import { wallType, typeName } from './model-walls.js';
 import { cleanFinishes, emptyFinishes, roomFinishes, FINISH_FORMAT } from './quantities/finishes.js';
+import { stripsFor, cutPlan } from './quantities/rolls.js';
 import { cross2 as cross, dot2 as dot, sub2 as sub } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 
 export const FINISH_PSET = 'CadCraft_Finishes';
@@ -107,7 +110,7 @@ export function roomInputs(snap, loopsFor) {
         const hit = wallOfEdge(a, b, walls);
         if (!hit) { edges.push({ wall: null, wallId: null, length: len, openings: [] }); continue; }
         const fwd = hit.sb >= hit.sa;
-        const openings = snap.openings.filter((o) => o.wall === hit.wall.id).map((o) => ({ id: o.id, offset: fwd ? o.offset - hit.sa : hit.sa - (o.offset + o.width), width: o.width, sill: o.kind === 'door' ? 0 : Math.max(0, o.sill || 0), height: o.height, door: o.kind === 'door' }))
+        const openings = snap.openings.filter((o) => o.wall === hit.wall.id).map((o) => ({ id: o.id, key: o.guid || null, mark: o.mark || o.name || '', offset: fwd ? o.offset - hit.sa : hit.sa - (o.offset + o.width), width: o.width, sill: o.kind === 'door' ? 0 : Math.max(0, o.sill || 0), height: o.height, door: o.kind === 'door' }))
           .filter((o) => o.offset < len - 1e-6 && o.offset + o.width > 1e-6);
         const last = edges[edges.length - 1];
         // two pieces of one wall in a row (the outline is split where another wall meets its far face): one stretch
@@ -211,5 +214,51 @@ export function finishSchedules(doc, snap, loopsFor, { fmtLen, fmtArea, fmtVol, 
     total: [TOTAL, '', fmtArea(sum(tot, (g) => g.net)), '', '', '', '', tot.some((g) => g.substrate) ? fmtVol(sum(tot, (g) => g.substrate?.volume)) : '', ''],
     note,
   };
-  return { roomfinishes, wallfinishes, zonefinishes, finishtotals, data: { rooms, result } };
+  const wallpaper = wallpaperSchedule(doc, rooms, { fmtLen, t, H, note, label, TOTAL, roomOf, wallName });
+  return { roomfinishes, wallfinishes, zonefinishes, finishtotals, ...(wallpaper ? { wallpaper } : {}), data: { rooms, result } };
+}
+
+// ---------------------------------------------------------------------------------------------- wallpaper in rolls (0.13 MW.53)
+/** The fifth finish schedule: per room and finish its strips, short pieces and rolls; per finish the waste. null when no finish has rolls. */
+function wallpaperSchedule(doc, rooms, { fmtLen, t, H, note, label, TOTAL, roomOf, wallName }) {
+  const papers = doc.finishes.filter((f) => f.kind === 'sheet' && f.rolls);
+  const rows = [], vals = [], ids = [], plan = [], errors = [];
+  const pct = (x) => (Math.round(x * 10) / 10).toFixed(1) + ' %';
+  for (const f of papers) {
+    const mine = [];
+    for (const room of rooms) {
+      const set = doc.rooms[room.key];
+      if (!set || set.walls !== f.id) continue;
+      const zones = doc.zones.filter((z) => z.room === room.key && z.surface === 'wall');
+      const r = stripsFor(room, f, { startEdge: set.start || 0, zones });
+      if (r.strips.length) mine.push({ room, r });
+    }
+    if (!mine.length) continue;
+    const all = mine.flatMap((x) => x.r.strips);
+    const cp = cutPlan(all, f.rolls);
+    if (!cp.ok) { errors.push(t('fin.wp.err.roll_short', { finish: f.name, need: fmtLen(cp.error.need), have: fmtLen(cp.error.have) })); }
+    for (const { room, r } of mine) {
+      const touched = cp.ok ? cp.rolls.filter((k) => k.pieces.some((p) => p.room === room.key)).length : null;
+      const used = r.strips.reduce((a, s) => a + s.length, 0);
+      rows.push([f.name, label(room), String(r.columns), String(r.short), fmtLen(used), touched === null ? '' : String(touched), '', '']);
+      vals.push([null, null, r.columns, r.short, used, touched, null, null]);
+      ids.push([room.id]);
+    }
+    const used = all.reduce((a, s) => a + s.length, 0);
+    rows.push([f.name, t('fin.wp.total'), String(mine.reduce((a, x) => a + x.r.columns, 0)), String(all.filter((s) => s.kind !== 'full').length), fmtLen(used), cp.ok ? String(cp.count) : '', cp.ok ? fmtLen(cp.waste) : '', cp.ok ? pct(cp.wastePct) : '']);
+    vals.push([null, null, null, null, null, null, null, null]);   // a total line: no number of it is added to the others
+    ids.push(mine.map((x) => x.room.id));
+    if (cp.ok) for (const k of cp.rolls) for (const p of k.pieces) plan.push([f.name, String(k.n), p.label, label(roomOf.get(p.room)), p.wall ? wallName(p.wall) : '', fmtLen(p.length), fmtLen(p.at)]);
+  }
+  if (!rows.length) return null;
+  const col = (id, kind = 'text', role = null) => ({ id, kind, ...(role ? { role } : {}) });
+  return {
+    title: t('fin.sch.wallpaper'),
+    head: [t('qty.sch.finish'), t('model.room.longname'), t('fin.wp.h.strips'), t('fin.wp.h.short'), H(t('fin.wp.h.length')), t('fin.wp.h.rolls'), H(t('fin.wp.h.waste')), t('fin.wp.h.wastepct')],
+    cols: [col('finish', 'text', 'type'), col('room', 'text', 'room'), col('strips', 'count'), col('short', 'count'), col('length', 'length'), col('rolls', 'count'), col('waste', 'length'), col('wastepct')],
+    rows, vals, ids,
+    total: [TOTAL, '', '', '', '', '', '', ''],
+    note: t('fin.wp.rule') + (errors.length ? ' ' + errors.join(' ') : '') + ' ' + note,
+    cutplan: { head: [t('qty.sch.finish'), t('fin.wp.c.roll'), t('fin.wp.c.piece'), t('model.room.longname'), t('model.sch.wall'), H(t('fin.wp.h.length')), H(t('fin.wp.c.start'))], rows: plan },
+  };
 }

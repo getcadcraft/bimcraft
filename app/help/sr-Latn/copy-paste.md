@@ -2,7 +2,7 @@
 title: Kopiranje, lepljenje i dupliranje stavki biblioteke
 summary: Kopiraj postavljenu stavku biblioteke i nalepi je tamo gde klikneš, na istom mestu pored originala ili u drugi model; kopiraj svojstva bilo kog drugog elementa kao tekst; opozovi i ponovi.
 keywords: kopiraj, nalepi, dupliraj, klipbord, nalepi na mestu, iseci, izbriši, izaberi sve, opozovi, ponovi, meni uređivanja, više, stavka biblioteke, postavljanje, ponavljanje, niz
-from: 6ac15931
+from: ef5f171c
 ---
 
 ## Šta ćete uraditi

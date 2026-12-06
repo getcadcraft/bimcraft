@@ -2,7 +2,7 @@
 title: Arealer og arealgrenser
 summary: Mål brutto bygningsareal eller utleieareal innenfor grenselinjer du tegner eller henter fra veggene, og list arealene i en tabell.
 keywords: areal, arealer, arealgrense, arealordning, brutto bygningsareal, bruttogulvareal, GFA, utleieareal, arealplan, arealtabell, velg vegger, ikke lukket
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## Hva du skal gjøre

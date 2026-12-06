@@ -2,7 +2,7 @@
 title: Settu mynd undir grunnmyndina
 summary: Settu PNG-, JPEG- eða WebP-mynd (skannaða grunnmynd, skissu, mynd af lóð, loftmynd) undir grunnmynd hæðar eða á lóðréttan flöt, skalaðu hana með tveimur punktum, færðu, snúðu, dofnaðu og læstu henni, sjáðu hana í 3D og í PDF-grunnmyndinni, og geymdu hana með líkaninu í pakka.
 keywords: mynd, myndir, bakgrunnur, PNG, JPEG, WebP, skönnun, skissa, ljósmynd, loftmynd, afstöðumynd, mælikvarði, ógegnsæi, læsa, undirlag, rekja
-from: e3c78d1f
+from: 2f5ff5b4
 ---
 
 ## Settu mynd

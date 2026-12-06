@@ -2,7 +2,7 @@
 title: Loop mense deur die gebou
 summary: 'n Ontruiming of 'n gewone dag se aankomste deur jou vertrekke, deure en trappe, met toue waar die gebou vernou, die langste pad na 'n uitgang uit elke vertrek, en die bevindinge as Probleme. 'n Growwe menigtemodel vir ontwerpbesluite, nie 'n brandveiligheidsertifikaat nie.
 keywords: mense, ontruiming, ontvlugting, uitgang, reisafstand, tou, menigte, vloei, deurwydte, trappe, aankomste, knelpunt, simulasie, bewoners, voetganger, wat as, geblokkeerde deur
-from: 84aa8920
+from: 7edf7023
 ---
 
 Die {{ui:Mense in die gebou}}-afdeling van die linkerpaneel loop mense deur die vertrekke, deure en trappe van die oop IFC-model. Niks in die model word verander nie en niks word opgelaai nie.

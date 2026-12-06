@@ -2,7 +2,7 @@
 title: Renderizar uma imagem do modelo
 summary: Criar uma imagem com luz do dia da vista 3D: céu, sol à latitude do local, sombras suaves, janelas de vidro; com WebGPU, com path tracing na placa gráfica, céus, câmara, mistura de luzes, gradação, nevoeiro e fila de renderização.
 keywords: render, predefinição, predefinições, predefinição de cena, interior, exterior, vista de corte, noite, um clique, renderização, path tracing, path traced, ray tracing, iluminação global, reflexos, refração, alta qualidade, foto, fotorrealista, realista, imagem, png, fixa, céu, sol, luz do dia, sombras, sombras suaves, oclusão ambiente, vidro, janelas, metal, materiais, exposição, luminosidade, encoberto, crepúsculo, estúdio, apresentação, visualização, webgpu, remoção de ruído, céu físico, hdri, ies, profundidade de campo, panorama, equilíbrio de brancos, mistura de luzes, elementos de renderização, exr, png 16 bits, nevoeiro, cáusticas, fila de renderização
-from: beb74cc7
+from: fe98df4c
 ---
 
 {{ui:Render}} na barra de ferramentas faz uma imagem da vista 3D com aspeto de luz do dia: um céu, o sol onde a latitude do local o coloca, sombras suaves, luz de todo o céu que escurece os cantos, e cores que podem parecer vidro ou metal. O modelo e o ficheiro não são alterados.

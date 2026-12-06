@@ -2,7 +2,7 @@
 title: Modelis no skenējuma
 summary: Īss ceļvedis no lāzerskenēšanas līdz sienām: atveriet punktu mākoni blakus jaunai ēkai, saskaņojiet to ar līmeni un uzzīmējiet tās sienas plānā.
 keywords: skenēšana, lāzerskenēšana, punktu mākonis, kā uzbūvēts, esoša ēka, uzmērījums, pārzīmēt, skenējums uz BIM, modelis no skenējuma, griezums, saskaņot, perpendikulāri, LAS, LAZ, E57, PLY
-from: ce3b9b37
+from: 9a2fee62
 ---
 
 ## Ko jūs darīsit

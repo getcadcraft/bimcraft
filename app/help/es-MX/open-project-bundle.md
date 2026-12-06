@@ -2,7 +2,7 @@
 title: Abrir un paquete de proyecto
 summary: Un paquete de proyecto es un zip con un modelo, sus vistas, sus presentaciones y sus grupos de propiedades. Ábralo, muestre una vista con su nivel y sus capas, abra una presentación y vea propiedades en los grupos propios del proyecto.
 keywords: paquete, paquete de proyecto, ccbundle, zip, vistas, mapa de vistas, presentaciones, libro de presentaciones, combinación de capas, grupos de propiedades, estándares, pln, plantilla
-from: b5b86e8f
+from: f027c25d
 ---
 
 ## Qué hará

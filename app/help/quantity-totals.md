@@ -23,7 +23,7 @@ Get totals out of a model: wall lengths per storey, door counts per type, slab v
 
 - A row per group with how many elements it has and each total, and a total row.
 - Elements without a value are counted but add nothing. When that happens, the CSV adds a "left out" column next to the total so you can see how many.
-- Numbers are in the file's own units, as the file stores them, often millimetres for lengths.
+- Numbers are in the file's own units, as the file stores them, often millimeters for lengths.
 
 ## One row per element, or the spaces
 
@@ -39,4 +39,4 @@ Change {{ui:Show}}:
 
 ## Infrastructure (IFC 4.3)
 
-Pick **Infrastructure (IFC 4.3)** in the view list to see roads, railways, bridges and marine works totalled per class and type, with the length, area and volume the file itself states. A quantity the file does not state is left blank, never worked out. **Send infrastructure quantities to TakeoffCraft** saves a `.quantities.json` file that TakeoffCraft opens as typed quantities.
+Pick **Infrastructure (IFC 4.3)** in the view list to see roads, railways, bridges and marine works totaled per class and type, with the length, area and volume the file itself states. A quantity the file does not state is left blank, never worked out. **Send infrastructure quantities to TakeoffCraft** saves a `.quantities.json` file that TakeoffCraft opens as typed quantities.

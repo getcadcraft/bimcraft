@@ -2,7 +2,7 @@
 title: Hlola imodeli ngokuya ku-IDS yeklayenti
 summary: Layisha ifayela le-.ids onikezwe lona bese ubona zonke izinto ezingahlangabezani nalo ku-Inkinga, ngaphambi kokuthumela i-IFC.
 keywords: ids, information delivery specification, buildingsmart, izidingo, ukulethwa, hlola, ukuqinisekisa, qa, eir, bep, ipropathi, ukuhlukaniswa, impahla yokwakha, ukuthenga
-from: 7b960222
+from: bfb7e801
 ---
 
 ## Okuzokwenza

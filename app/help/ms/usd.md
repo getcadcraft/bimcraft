@@ -2,7 +2,7 @@
 title: Eksport model sebagai USD
 summary: Tulis model IFC yang dibuka sebagai USD untuk pemaparan, pemasangan adegan dan program 3D lain, dengan kelas IFC, GlobalId dan sifat setiap elemen.
 keywords: usd, usda, usdc, usdz, openusd, eksport, ifc, globalid, sifat, tingkat, disiplin, pemasangan adegan, archviz, render
-from: 2be5f7b8
+from: 579b7d32
 ---
 
 {{ui:USD}} pada bar alat menulis apa yang dibuka (setiap model, termasuk model gabungan tempat anda meletakkannya) sebagai satu fail USD.

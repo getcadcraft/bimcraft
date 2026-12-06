@@ -2,7 +2,7 @@
 title: Revise miembros de concreto y genere cargas sísmicas
 summary: Prepare las varillas de vigas y columnas de concreto del modelo abierto, revíselas según ACI 318-19, genere fuerzas laterales equivalentes según ASCE 7-22 en losas rígidas, y vea la deriva de nivel. Una ayuda para que lo revise un ingeniero.
 keywords: concreto, concreto reforzado, ACI 318, ACI 318-19, varilla, viga, columna, cortante, estribos, sísmico, sismo, fuerza lateral equivalente, ELF, ASCE 7-22, deriva, deriva de nivel, losas, diafragma rígido, peso de nivel, utilización, estructural, ingeniero, análisis
-from: 2f342e72
+from: 2b979335
 ---
 
 Los bloques {{ui:Miembros de concreto}} y {{ui:Cargas sísmicas}} de la pestaña {{ui:Análisis}} revisan las vigas y columnas de concreto reforzado del IFC abierto, y generan las fuerzas laterales de un sismo sobre las losas de su marco. Son los mismos bloques de DetailCraft, ejecutados después del análisis de la pestaña {{ui:Análisis}}, y se guardan en el IFC junto con los demás ajustes de análisis.

@@ -2,7 +2,7 @@
 title: Vizato imazhin me një program tjetër
 summary: Renderuesi ynë i vetë me gjurmim shtegu vizaton imazhin e Renderimit; një program tjetër mund ta vizatojë vetëm nëpërmjet një shtojce motori renderimi në CadCraft Studio. Çfarë bartet dhe pse disa programe nuk ofrohen kurrë.
 keywords: renderim, motor, program i jashtëm, motor shtojce, studio, sfond, radhë, usd, gltf, vizatuar nga, blender, gpl
-from: 652b413c
+from: d7eb620b
 ---
 
 Imazhi në {{ui:Renderim}} vizatohet nga **motorët tanë**: Me shpejtësi dhe Gjurmim shtegu, në shfletues dhe në CadCraft Studio. Një program tjetër mund ta vizatojë vetëm kur e sjell një **shtojcë motori renderimi**: shih [Shto një motor renderimi me një shtojcë](topic:render-engine-addons). Për ta çuar skenën në një program tjetër dhe për të vazhduar punën atje, përdor [Hap skenën në një program tjetër](topic:render-open-in) ose [Dërgo skenën te një motor lojërash](topic:render-unreal).

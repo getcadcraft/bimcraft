@@ -2,7 +2,7 @@
 title: Verificar elementos de betão e criar ações sísmicas
 summary: Configurar as armaduras das vigas e pilares de betão do modelo IFC aberto, verificá-los segundo a ACI 318-19, calcular forças laterais equivalentes segundo a ASCE 7-22 em pisos rígidos e ver o deslocamento entre pisos. Um apoio para verificação por um engenheiro.
 keywords: betão, betão armado, ACI 318, ACI 318-19, armadura, viga, pilar, esforço transverso, cintas, sísmico, sismo, força lateral equivalente, ELF, ASCE 7-22, deslocamento, deslocamento entre pisos, pisos, diafragma rígido, peso do piso, taxa de utilização, estrutural, engenheiro, análise
-from: 2f342e72
+from: 2b979335
 ---
 
 Os blocos {{ui:Elementos de betão}} e {{ui:Ações sísmicas}} no separador {{ui:Análise}} verificam as vigas e pilares de betão armado do IFC aberto, e calculam as forças horizontais de um sismo nos pisos do seu pórtico. São os mesmos blocos do DetailCraft, executados após a análise do separador {{ui:Análise}}, e guardados no IFC com as restantes definições de análise.

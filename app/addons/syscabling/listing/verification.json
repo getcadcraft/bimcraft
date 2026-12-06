@@ -1,0 +1,49 @@
+{
+ "cases": [
+  {
+   "id": "syscabling-ports",
+   "name": "A device comes with its ports",
+   "result": "A 24-port PoE switch expands to 24 PoE+ ports named Port 1 to Port 24 and four uplinks; a cable takes the first free port that fits and never lands on a port of another kind (bin/test-syscabling.mjs)"
+  },
+  {
+   "id": "syscabling-poe-channel",
+   "name": "PoE channel against hand calculation",
+   "result": "25.5 W through 10 ohms from 50 V is 0.5765 A, 5.765 V lost, 44.235 V at the device, 3.323 W lost and 28.823 W at the switch; 100 m of 24 AWG over two pairs is 8.417 ohms and over four pairs 4.209 ohms (bin/test-syscabling.mjs)"
+  },
+  {
+   "id": "syscabling-poe-budget",
+   "name": "PoE budget per switch",
+   "result": "Four class 4 cameras on an 8-port switch with a 120 W budget are allocated 4 x 30 W = 100 % and warn; five are 125 % and fail; a typed draw of 10 W wins over the class; a class 6 device on a Type 2 port is an error (bin/test-syscabling.mjs)"
+  },
+  {
+   "id": "syscabling-dc-drop",
+   "name": "Voltage drop on a 12 V run",
+   "result": "A 0.5 A camera on 50 m of 1.5 mm2 copper loses 0.5747 V (4.79 %); on 0.75 mm2 it loses 1.149 V (9.58 %) and warns; on 100 m of 0.75 mm2 it loses 2.299 V, gets 9.70 V and fails against its 10.8 V minimum; copper at 70 C loses 1.1965 times what it loses at 20 C (bin/test-syscabling.mjs)"
+  },
+  {
+   "id": "syscabling-battery",
+   "name": "Battery standby",
+   "result": "Three 6 W devices at 12 V need (1.5 A x 24 h + 1.5 A x 0.5 h) x 1.25 = 45.94 Ah, so 7 Ah fails and 50 Ah passes; the hours and factor are marked as starting figures until typed (bin/test-syscabling.mjs)"
+  },
+  {
+   "id": "syscabling-route",
+   "name": "Routing through conduit and tray",
+   "result": "A device 500 mm under a straight tray and a cabinet 2500 mm below it, 6000 mm apart along it, get a 9000 mm drawn path and 11.0 m with 2 m of slack; round a loop of carriers the shorter way is taken and the carriers are listed in order (bin/test-syscabling.mjs)"
+  },
+  {
+   "id": "syscabling-fill",
+   "name": "Conduit fill against hand calculation",
+   "result": "Two, three and four Cat6 cables of 6.2 mm in a 17 mm conduit fill 26.6 %, 40.0 % and 53.3 % against limits of 31 %, 40 % and 40 %, so the fourth is flagged (bin/test-syscabling.mjs)"
+  },
+  {
+   "id": "syscabling-spare",
+   "name": "Spare ports per panel",
+   "result": "20 of 24 RJ45 ports used leaves 4 spare, 16.7 %, and warns against the 20 % kept; at 10 % it passes; a cabinet adds up the ports of the devices in it (bin/test-syscabling.mjs)"
+  },
+  {
+   "id": "syscabling-roundtrip",
+   "name": "IFC write and read round trip",
+   "result": "Devices, a rack, a tray, a conduit and four cables are written into a model, saved to bytes, opened in a fresh engine and read back with the same ports, positions, paths and connection list; renames, moves and removals update the file, and undo takes it all back in one step each (bin/test-syscabling.mjs)"
+  }
+ ]
+}

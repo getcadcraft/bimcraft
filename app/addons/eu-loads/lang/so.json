@@ -325,5 +325,6 @@
   "eul.c.SE": "Iswiidhan",
   "eul.c.CH": "Iswiisarka",
   "eul.c.TR": "Turkiga",
-  "eul.c.GB": "Boqortooyada Midowday"
+  "eul.c.GB": "Boqortooyada Midowday",
+  "eul.err.singular": "Miisaanka kulaylka ee gaarka ah"
 }

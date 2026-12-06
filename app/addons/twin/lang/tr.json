@@ -22,5 +22,7 @@
   "bt.fit.note": "Bu, ekipman kutularını duvarların katılarıyla plan ve yükseklikte karşılaştırır. Kapılar ve pencereler denetlenmez; akış hattı duvarlardan haberdar değildir.",
   "bt.carries": "Bir bina modeli odaları, duvarları ve katları taşır; makinelerin davranışını taşımaz: hızlar, süreler ve kontrol mantığı, düzende ve aşağıdaki panelde ayarlananlardır. Burada hiçbir güvenlik doğrulaması yapılmaz.",
   "bt.undo.layout": "Akış düzeni",
-  "bt.undo.anchor": "Akış düzeni yerleşimi"
+  "bt.undo.anchor": "Akış düzeni yerleşimi",
+  "bt.x": "X (mm)",
+  "bt.y": "Y (mm)"
 }

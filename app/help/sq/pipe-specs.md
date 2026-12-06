@@ -2,7 +2,7 @@
 title: Specifikimet e tubave, valvulat, damperët dhe familjet e prodhuesve
 summary: Krijoni specifikimet tuaja të tubave (tabela madhësish me material, bashkim dhe ashpërsi), të ruajtura në skedarin e modelit; vendosni valvula, një filtër dhe damperë në linja; dhe sillni një model valvule ose pajisjeje të prodhuesit si familje me porta lidhjeje.
 keywords: specifikim tubi, specifikime tubash, specifikim tubacioni, klasë tubacioni, tub i personalizuar, tabelë madhësish, tub, tub higjienik, inox, tabelë, diametër i jashtëm, trashësi muri, diametër i brendshëm, ashpërsi, klasë presioni, csv, json, import, eksport, fletëllogaritëse, standard, bpe, din, en 10357, en 10255, valvul, valvula, valvul flluture, valvul balancimi, valvul kontrolli, filtër, damper, damper vëllimi, damper zjarri, oem, prodhues, familje, familje, porta, lidhje, step, obj, gltf, ifc, radiator, konvektor, panel ngrohës, njësi trajtimi ajri, difuzor, rrjetë
-from: bc2f7c4e
+from: 5ac7b7b4
 ---
 
 ## Çfarë do të bëni

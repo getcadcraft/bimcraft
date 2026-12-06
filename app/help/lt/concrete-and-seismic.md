@@ -2,7 +2,7 @@
 title: Betoninių elementų tikrinimas ir seisminių apkrovų sudarymas
 summary: Nustatykite atidaryto modelio betoninių sijų ir kolonų armatūrą, patikrinkite pagal ACI 318-19, sudarykite ekvivalentines šonines jėgas pagal ASCE 7-22 standžiomis perdangomis ir matykite aukšto poslinkį. Pagalba inžinieriui tikrinti.
 keywords: betonas, gelžbetonis, ACI 318, ACI 318-19, armatūra, sija, kolona, šlyties, kilpos, seisminis, žemės drebėjimas, ekvivalenti šoninė jėga, ELF, ASCE 7-22, poslinkis, aukšto poslinkis, perdangos, standi diafragma, aukšto svoris, panaudojimas, konstrukcinis, inžinierius, analizė
-from: 2f342e72
+from: 2b979335
 ---
 
 Blokai {{ui:Betoniniai elementai}} ir {{ui:Seisminės apkrovos}} skirtuke {{ui:Analizė}} tikrina atidaryto IFC gelžbetonines sijas ir kolonas bei sudaro žemės drebėjimo šonines jėgas ant jo karkaso perdangų. Jie yra tie patys blokai kaip DetailCraft, paleidžiami po {{ui:Analizė}} skirtuko analizės ir įrašomi IFC kartu su kitais analizės nustatymais.

@@ -2,7 +2,7 @@
 title: Sümbolid, tüübid ja varad, projektimallid ja kiirkomplektid
 summary: Teegil on kolme liiki elemente (sümbolid, tüübid, varad). Lisa tüüp oma projektile, alusta jagatud projektimallist, lisa kiirkomplekt ja jaga oma mallid, tüübid ja komplektid teegi üleslaadimislehe kaudu.
 keywords: teek, sümbolid, tüübid, varad, tüüp, seinatüüp, põrandatüüp, katusetüüp, laetüüp, projektimall, mall, kiirkomplekt, komplekt, jagamine, üleslaadimine, versioon, muutuste logi, LOD, klassifikatsioon, litsents, märkmed praktikast
-from: e13b0e67
+from: 52213d1f
 ---
 
 ## Mida teed

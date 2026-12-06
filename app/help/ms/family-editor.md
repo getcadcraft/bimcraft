@@ -2,7 +2,7 @@
 title: Sunting keluarga
 summary: Ubah parameter, formula dan pepejal keluarga, tunjukkan bahagian melalui parameter Ya / Tidak, potong dan cantum pepejal, beri penyambung untuk paip dan saluran, dan lihat hasilnya dilukis daripada IFC yang akan disimpan.
 keywords: editor keluarga, sunting keluarga, parameter, formula, keterlihatan, ya tidak, pepejal, kotak, ekstrusi, ekstrud, putar, sweep, profil, lengkok, boolean, potong, cantum, pemegang, satah kerja, lakaran, keluarga baharu, penyambung, port, penyambung paip, penyambung saluran, saliran, bekalan air
-from: 1ab31c10
+from: ee52caf1
 ---
 
 ## Buka editor

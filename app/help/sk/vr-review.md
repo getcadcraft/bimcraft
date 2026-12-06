@@ -2,7 +2,7 @@
 title: Kontrola modelu vo VR okuliaroch
 summary: Prejdite model IFC v plnej veľkosti vo VR okuliaroch: skákajte, otáčajte sa, merajte, rezajte ho, umiestňujte problémy BCF s obrázkom, zobrazte ho ako model na stole a stretnite sa s ostatnými z živej relácie.
 keywords: vr, virtuálna realita, okuliare, webxr, xr, imerzívne, quest, oculus, vive, index, pico, prechádzka, teleport, kontrola návrhu, koordinácia, kontrola, meranie, rez, rezanie, problém, problémy, bcf, model na stole, mierkový model, prítomnosť, avatary, naživo, spolu
-from: 8994b36d
+from: 0c614a89
 ---
 
 {{ui:VR}} na lište vás dá do modelu s VR okuliarmi, v plnej veľkosti. Stojíte tam, kde je kamera 3D pohľadu, na podlahe pod ňou, a pozeráte rovnakým smerom. Okuliare zobrazujú to, čo 3D pohľad: skryté podlažia, prvky a modely zostávajú skryté a namaľované materiály sa prenesú. Nič sa nenahráva: prehliadač to kreslí na tomto počítači (alebo v prehliadači samotných okuliarov).

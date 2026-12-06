@@ -2,7 +2,7 @@
 title: Program üzerinde gömülü karbon ve maliyetler
 summary: Açık ve düzenlenebilir bir faktör tablosundan modelin gömülü karbonunu toplayın ve 4D programa yayılan fiyatlardan bir maliyet ve nakit akışı eğrisi çıkarın. İkisi de sizin girdiğiniz ya da içe aktardığınız değerlerle başlar.
 keywords: gömülü karbon, karbon, co2, kgco2e, emisyon, faktör tablosu, epd, 5d, maliyet, nakit akışı, s eğrisi, program maliyeti, fiyatlar, metraj fiyatları
-from: 83e82840
+from: bda60204
 ---
 
 ## Gömülü karbon

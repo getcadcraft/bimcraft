@@ -2,7 +2,7 @@
 title: Paiguta taimed teegist
 summary: Vali taim teegi Taimede allikast koos selle plaanisümboli ja täiskasvanud suurusega ning paiguta see mudelisse.
 keywords: taimed, puud, põõsad, maastik, liigid, taimenimekiri, teek, cc0, sümbol, täiskasvanud suurus
-from: be597e59
+from: 68845002
 ---
 
 ## Mida sa teed

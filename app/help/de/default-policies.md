@@ -2,7 +2,7 @@
 title: "Standardrichtlinien: festlegen, womit ein neues Gebäude beginnt"
 summary: "Legen Sie einmal fest, mit welchem Wandtyp, welchen Geschossen, welchem ersten Blatt, welchen LOD-Tags, Einheiten und welchem Werkzeug ein neues Gebäude beginnt, für metrische und imperiale Projekte, und teilen Sie die Richtlinien im Büro als kleine Datei."
 keywords: Standard, Standards, Standardrichtlinien, Richtlinie, Büronorm, Büro-Standardwerte, Vorlage, neues Gebäude, erster Wandtyp, metrische Wand, Mauerwerk, LOD, Level of Development, erstes Blatt, Papier, Maßstab, Geschosse, Geschosshöhe, Geschossnamen, Wandwerkzeug, Einheiten, teilen, exportieren, importieren, JSON
-from: 42379aa5
+from: eeeb6b51
 ---
 
 ## Was Sie tun

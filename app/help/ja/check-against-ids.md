@@ -2,7 +2,7 @@
 title: IFCモデルを依頼者のIDSで確認する
 summary: 受け取った.idsファイルを読み込み、IFCを納品する前に、基準を満たしていない要素をすべて問題で確認します。
 keywords: ids, 情報納品仕様, buildingsmart, 要件, 納品, チェック, 検証, qa, eir, bep, プロパティ, 分類, 材料, 調達
-from: 7b960222
+from: bfb7e801
 ---
 
 ## 実施内容

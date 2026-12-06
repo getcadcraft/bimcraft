@@ -35,5 +35,6 @@
   "room.model": "Miestnosť z modelu",
   "room.pick": "Vyberte miestnosť…",
   "room.none": "V modeli zatiaľ nie je žiadna miestnosť",
-  "err.noroom": "Táto miestnosť už nie je v modeli."
+  "err.noroom": "Táto miestnosť už nie je v modeli.",
+  "hazard.option": "{label} — {density} mm/min na ploche {area} m²"
 }

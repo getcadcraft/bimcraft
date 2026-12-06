@@ -2,7 +2,7 @@
 title: "Bibliothekselemente kopieren, einfügen und duplizieren"
 summary: "Ein platziertes Bibliothekselement kopieren und dort einfügen, wo Sie klicken, an gleicher Position neben dem Original oder in ein anderes Modell; die Eigenschaften anderer Bauteile als Text kopieren; rückgängig machen und wiederholen."
 keywords: kopieren, einfügen, duplizieren, Zwischenablage, an gleicher Position einfügen, ausschneiden, löschen, alles auswählen, rückgängig, wiederholen, Menü Bearbeiten, mehr, Bibliothekselement, Platzierung, Wiederholung, Anordnung
-from: 6ac15931
+from: ef5f171c
 ---
 
 ## Was Sie tun

@@ -2,7 +2,7 @@
 title: Įkūnytoji anglis ir sąnaudos tvarkaraštyje
 summary: Sudėkite modelio įkūnytąją anglį pagal atvirą, redaguojamą koeficientų lentelę ir paskirstykite kainas per 4D tvarkaraštį į sąnaudų ir pinigų srautų kreivę. Abu pradeda nuo jūsų įvestų ar importuotų verčių.
 keywords: įkūnytoji anglis, anglis, carbon, co2, kgco2e, išmetimai, koeficientų lentelė, epd, 5d, sąnaudos, pinigų srautas, S kreivė, tvarkaraščio sąnaudos, kainos, kiekių skaičiavimo kainos
-from: 83e82840
+from: bda60204
 ---
 
 ## Įkūnytoji anglis

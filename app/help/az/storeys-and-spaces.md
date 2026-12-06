@@ -2,7 +2,7 @@
 title: Mərtəbələri, məkanları və kənarları göstərin və gizlədin
 summary: Binanın içinə baxmaq üçün mərtəbələri söndürün, otaqları və məkanları göstərin, kənar xətləri açıb-bağlayın.
 keywords: mərtəbələr, səviyyələr, döşəmələr, gizlət, təcrid et, otaqlar, məkanlar, ifcspace, kənarlar, görünürlük, kəsik
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## Nə edəcəksiniz

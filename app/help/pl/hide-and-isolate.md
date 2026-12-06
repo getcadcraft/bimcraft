@@ -2,7 +2,7 @@
 title: Ukrywanie, izolowanie i przezroczystość elementów
 summary: Wybierz kilka elementów, ukryj je, pokaż tylko je albo pokaż je, a resztę jako przezroczystą, a następnie przywróć wszystko.
 keywords: ukryj, izoluj, przezroczystość, przezroczysty, duch, rentgen, pokaż wszystko, odkryj, wybór wielu, wiele zaznaczeń, Ctrl+klik, Shift+klik, widoczność
-from: 97e98b8c
+from: 08748fc5
 ---
 
 ## Co zrobisz

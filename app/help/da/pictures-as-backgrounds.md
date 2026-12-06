@@ -2,7 +2,7 @@
 title: Læg et billede under planen
 summary: Placér et PNG-, JPEG- eller WebP-billede (en skannet plan, en skitse, et foto af stedet, et luftfoto) under en etages plan eller på et lodret plan, skalér det ud fra to punkter, flyt, drej, dæmp og lås det, se det i 3D og i plan-PDF'en, og hold det sammen med modellen i et bundt.
 keywords: billede, baggrund, PNG, JPEG, WebP, scanning, skitse, foto, luftfoto, situationsplan, målestok, uigennemsigtighed, lås, underlag, spor
-from: e3c78d1f
+from: 2f5ff5b4
 ---
 
 ## Placér et billede

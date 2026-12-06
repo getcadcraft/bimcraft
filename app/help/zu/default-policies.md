@@ -2,7 +2,7 @@
 title: "Izinqubomgomo zokuzenzakalela: setha okuqala ngakho isakhiwo esisha"
 summary: Tshela kanye ukuthi yiluphi uhlobo lodonga, amazinga, ishidi lokuqala, amathegi e-LOD, amayunithi nethuluzi isakhiwo esisha okuqala ngalo, kokubili kumaphrojekthi e-metric nowe-imperial, bese wabelana ngezinqubomgomo ehhovisi njengefayela elincane.
 keywords: okuzenzakalelayo, izinqubomgomo zokuzenzakalela, inqubomgomo, izinqubomgomo zehhovisi, izindinganiso zehhovisi, ithempulethi, isakhiwo esisha, uhlobo lokuqala lodonga, metric, ukwakha ngamabhulokhi, LOD, izinga lokuthuthukiswa, ishidi lokuqala, iphepha, isikali, amazinga, ukuphakama kwesitezi, amagama ezitezi, ithuluzi lodonga, iyunithi, ukwabelana, ukuthumela, ukungenisa, json
-from: 42379aa5
+from: eeeb6b51
 ---
 
 ## Okuzokwenza

@@ -22,5 +22,7 @@
   "bt.fit.note": "Pemeriksaan ini membandingkan kotak peralatan dengan solid dinding, dalam denah dan dalam tinggi. Pintu dan jendela tidak diperiksa, dan lintasan alur tidak mengetahui dinding.",
   "bt.carries": "Model bangunan memuat ruang, dinding, dan level, bukan cara kerja mesin: kecepatan, waktu, dan logika kendali adalah yang diatur di tata letak dan panel di bawah. Tidak ada di sini yang merupakan validasi keselamatan.",
   "bt.undo.layout": "Tata letak alur",
-  "bt.undo.anchor": "Penempatan tata letak alur"
+  "bt.undo.anchor": "Penempatan tata letak alur",
+  "bt.x": "X (mm)",
+  "bt.y": "Y (mm)"
 }

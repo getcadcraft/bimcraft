@@ -2,7 +2,7 @@
 title: Revisar el modelo con un casco de RV
 summary: Recorrer el modelo IFC a tamaño real con un casco de RV: desplazarse, girar, medir, cortar el modelo, colocar incidencias BCF con una imagen, verlo como maqueta de mesa y encontrar a los demás de una sesión en vivo.
 keywords: rv, realidad virtual, casco, webxr, xr, inmersivo, quest, oculus, vive, index, pico, recorrer, recorrido, teletransporte, revisión de diseño, coordinación, revisión, medir, sección, corte, incidencia, incidencias, bcf, maqueta, modelo a escala, presencia, avatares, en vivo, juntos
-from: 8994b36d
+from: 0c614a89
 ---
 
 {{ui:VR}} de la barra de herramientas le pone dentro del modelo con un casco de RV, a tamaño real. Usted se sitúa donde está la cámara de la vista 3D, en el suelo bajo ella, mirando hacia el mismo lado. El casco muestra lo que muestra la vista 3D: las plantas, los elementos y los modelos ocultos siguen ocultos, y los materiales pintados se conservan. No se sube nada: el navegador lo dibuja en este equipo (o en el navegador del propio casco).

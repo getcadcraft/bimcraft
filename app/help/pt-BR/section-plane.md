@@ -2,7 +2,7 @@
 title: Corte um modelo IFC com um plano de corte
 summary: Fatie o modelo 3D a partir de cima, de frente ou de lado, ou mantenha apenas o que está dentro de uma caixa de corte ou de um volume de várias caixas com faces inclinadas, para ver o interior; mova o corte arrastando ou digitando, inverta-o e escolha o que o corte mostra.
 keywords: corte, plano de corte, caixa de corte, grips, arrastar, margem, caixa de seleção, caixa de recorte, recorte, fatiar, corte em planta, planta baixa, elevação, interior, inverter, deslocamento, volume de corte, corte escalonado, em L, inclinação, corte inclinado, plano oblíquo, plano extra
-from: 6315e71a
+from: 404982de
 ---
 
 ## O que você vai fazer

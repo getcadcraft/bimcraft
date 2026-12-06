@@ -2,7 +2,7 @@
 title: Barvanje materialov na stene, tla in strehe
 summary: Elementom dodelite material, kot so opeka, obloga, skodle, les ali ploščice, za ves element ali za eno stran; shranjen je v IFC in prikazan na upodobljenih slikah.
 keywords: barvanje, barvaj, material, materiali, zaključek, zaključki, tekstura, opeka, obloga, skodle, kritina, les, kamen, ploščica, beton, omet, trava, prod, steklo, kovina, stran stene, notranja, zunanja, zaključek tal, prostor, slog površine
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Barvaj}} na orodni vrstici odpre knjižnico materialov čez pogled 3D: opeka in bloki, obloge, kritine, les, kamen, ploščice, beton, omet, teren, steklo in kovina.

@@ -2,7 +2,7 @@
 title: Cauruļu specifikācijas, vārsti, aizvari un ražotāju ģimenes
 summary: Izveidojiet savas cauruļu specifikācijas (izmēru tabulas ar materiālu, savienojumu un raupjumu), kas glabājas modeļa failā; novietojiet uz trasēm vārstus, filtru un aizvarus; un ievietojiet ražotāja vārsta vai aprīkojuma modeli kā ģimeni ar savienojuma pieslēgvietām.
 keywords: cauruļu specifikācija, cauruļu specifikācijas, cauruļvada specifikācija, cauruļvada klase, pielāgota caurule, izmēru tabula, caurule, higiēniskā caurule, nerūsējošais tērauds, specifikācija, ārējais diametrs, sienas biezums, iekšējais diametrs, raupjums, spiediena klase, csv, json, imports, eksports, izklājlapa, standarts, bpe, din, en 10357, en 10255, vārsts, vārsti, tauriņvārsts, balansēšanas vārsts, regulējošais vārsts, filtrs, aizvars, tilpuma aizvars, ugunsaizvars, oem, ražotājs, izgatavotājs, ģimene, ģimenes, pieslēgvietas, savienojums, step, obj, gltf, ifc, radiators, konvektors, paneļsildītājs, gaisa apstrādes iekārta, difuzors, režģis
-from: bc2f7c4e
+from: 5ac7b7b4
 ---
 
 ## Ko jūs darīsiet

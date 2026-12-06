@@ -2,7 +2,7 @@
 title: 分類代碼（Uniclass、OmniClass、UniFormat）
 summary: 為每個元素與類型指定分類代碼，選擇專案使用的系統，搜尋應用程式隨附的 Uniclass 表格，載入事務所自有的授權表格，並在明細表中顯示代碼。代碼會寫入 IFC 檔案，供其他軟體使用。
 keywords: 分類, 分類代碼, 代碼, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, 表格, 元素代碼, 類型代碼, 預設代碼, IfcClassification, IfcClassificationReference, cobie, 明細表欄位, csv, 授權
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## 作業內容

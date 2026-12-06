@@ -2,7 +2,7 @@
 title: Etapele proiectului, de la tema de proiectare până la dispozițiile de șantier
 summary: Porniți de la o temă cu suprafețe țintă și vedeți pe măsură ce desenați dacă încăperile sunt atinse sau insuficiente, comparați variantele de concept cu aceasta, legați specificațiile și detaliile de tipuri, verificați desenele de execuție și înregistrați dispozițiile de șantier pe elemente.
 keywords: brief, tabel de spații, suprafață țintă, încăperi, variante de concept, variante, volumetrie, buget, specificație, spec, detaliu, detaliu de execuție, tip, desen de execuție, verificare, aprobare, retrimitere, dispoziție de șantier, revizie, cauză, teren, etapă
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## Ce veți face

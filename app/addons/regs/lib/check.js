@@ -49,6 +49,10 @@ export function stairRows(stairs, profile, { whereOf = () => '' } = {}) {
     put('stair.riser.max', st.layout.riser);
     put('stair.tread.min', st.layout.tread);
     put('stair.width.min', st.width);
+    // 0.13 FX.722: steepness. Pitch = the angle whose tangent is rise over going; 2R + G is twice the rise plus the going.
+    const R = Number(st.layout.riser), G = Number(st.layout.tread), okRG = R > 0 && G > 0;
+    put('stair.pitch.max', okRG ? Math.atan2(R, G) * 180 / Math.PI : null);
+    put('stair.rise2going.range', okRG ? 2 * R + G : null);
     if (st.railings !== 'none') put('stair.rail.height', st.railHeight);
   }
   return out;
@@ -162,6 +166,37 @@ export function doorRows(snap, loops, profile, { where = 'Egress door' } = {}) {
   return out;
 }
 
+/**
+ * 0.13 FX.722 — accessible access. EVERY door in the model (not only the egress door): clear width (leaf width less 2 in, 51 mm, as doorRows) against
+ * access.door.width.min, and the door's threshold against access.threshold.max. A door's sill in the model is its height above the floor it opens
+ * from: a sill over 600 mm means a door standing on an upper level's floor (a wall that runs up through levels), not a threshold, so that door is
+ * "not worked out" for the threshold rule rather than failed. Ramps (`ramps` = model-ramps.js readRamps): the steepest gradient of each ramp, in
+ * percent (100 / slope, slope = run per unit of rise; a curved ramp's inner edge counts) against access.ramp.gradient.max.
+ */
+export function accessRows(snap, ramps, profile, { doorWord = 'Door', rampWord = 'Ramp', levelName = () => '' } = {}) {
+  if (!profile) return [];
+  const rw = profile.rule('access.door.width.min'), rt = profile.rule('access.threshold.max'), rg = profile.rule('access.ramp.gradient.max');
+  const out = [];
+  if ((rw || rt) && snap) {
+    const wallOf = new Map((snap.walls || []).map((w) => [w.id, w]));
+    for (const o of snap.openings || []) {
+      if (o.kind !== 'door') continue;
+      const ref = o.guid || String(o.id ?? ''), w = wallOf.get(o.wall);
+      const where = [doorWord, w ? levelName(w.storey) : '', ref.slice(0, 8)].filter(Boolean).join(' ');
+      if (rw) out.push(row('door', where, rw, Number(o.width) > 0 ? Math.max(0, Number(o.width) - 50.8) : null, ref));
+      if (rt) { const s = Number(o.sill) || 0; out.push(row('door', where, rt, s <= 600 ? Math.max(0, s) : null, ref)); }
+    }
+  }
+  if (rg) {
+    for (const r of ramps || []) {
+      const slopes = [Number(r.slope), r.shape === 'curved' && Number(r.innerSlope) > 0 ? Number(r.innerSlope) : null].filter((v) => v > 0);
+      const steepest = slopes.length ? Math.min(...slopes) : null;
+      out.push(row('ramp', [rampWord, levelName(r.storey)].filter(Boolean).join(' '), rg, steepest ? 100 / steepest : null, r.guid || ''));
+    }
+  }
+  return out;
+}
+
 
 
 /**
@@ -171,7 +206,7 @@ export function doorRows(snap, loops, profile, { where = 'Egress door' } = {}) {
 export function regsSchedule(rows, profiles, { fmtLen, fmtArea = (m2) => (Math.round(m2 * 100) / 100) + ' m²', t }) {
   const list = (Array.isArray(profiles) ? profiles : [profiles]).filter(Boolean);
   const many = list.length > 1;
-  const fmt = (v, unit) => (unit === 'pct' ? (Math.round(v * 10) / 10).toLocaleString(undefined, { maximumFractionDigits: 1 }) + ' %' : unit === 'm2' ? fmtArea(v) : unit === 'count' ? String(Math.round(v)) : unit === 'ratio' ? String(Math.round(v * 100) / 100) : unit === 'r' ? 'R-' + (Math.round(v * 10) / 10) : unit === 'u' ? 'U-' + (Math.round(v * 100) / 100) : fmtLen(v));
+  const fmt = (v, unit) => (unit === 'pct' ? (Math.round(v * 10) / 10).toLocaleString(undefined, { maximumFractionDigits: 1 }) + ' %' : unit === 'm2' ? fmtArea(v) : unit === 'count' ? String(Math.round(v)) : unit === 'deg' ? (Math.round(v * 10) / 10) + '°' : unit === 'ratio' ? String(Math.round(v * 100) / 100) : unit === 'r' ? 'R-' + (Math.round(v * 10) / 10) : unit === 'u' ? 'U-' + (Math.round(v * 100) / 100) : fmtLen(v));
   const word = (ok) => t(ok === true ? 'regs.result.meets' : ok === false ? 'regs.result.fails' : 'regs.result.none');
   const sum = summary(rows);
   const states = [...new Set(list.map((p) => t('regs.state.' + p.review.state)))].join(' ');

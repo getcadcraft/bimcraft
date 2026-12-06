@@ -2,7 +2,7 @@
 title: Tampilkan dan sembunyikan lantai, ruang, dan tepi
 summary: Matikan lantai untuk melihat ke dalam bangunan, tampilkan ruangan dan ruang, serta nyalakan atau matikan garis tepi.
 keywords: lantai, level, lantai, sembunyikan, isolasi, ruangan, ruang, ifcspace, tepi, visibilitas, potongan
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## Yang akan Anda lakukan

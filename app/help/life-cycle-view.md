@@ -16,7 +16,7 @@ Each part shows its quantity (measured from the model: window area, outside and 
 
 ## Pipes, ducts, wiring and equipment
 
-- **Pipes and ducts** are the metres of every drawn run. **Equipment** (pumps, fans, valves, terminals, fixtures, outlets, switches, boards and the other things the Assets tab tracks) is counted by kind, each kind with a planning life. An item whose own *service life* is set in the Assets tab is its own line with that life, and if it has an install date it starts at its age: a pump that is 16 years old with a 10-year life is due now, then every ten years.
+- **Pipes and ducts** are the meters of every drawn run. **Equipment** (pumps, fans, valves, terminals, fixtures, outlets, switches, boards and the other things the Assets tab tracks) is counted by kind, each kind with a planning life. An item whose own *service life* is set in the Assets tab is its own line with that life, and if it has an install date it starts at its age: a pump that is 16 years old with a 10-year life is due now, then every ten years.
 - **Wiring** is an **estimate**: the plan distance from the board along the devices of each circuit, nearest first, times 1.25 for the routing. The model draws no cable, so check it against your own take-off.
 - Lives are planning figures to review, not a source.
 

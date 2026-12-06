@@ -2,7 +2,7 @@
 title: "Sera Chaguomsingi: weka kinachoanza nacho jengo jipya"
 summary: Sema mara moja aina ya ukuta, viwango, karatasi ya kwanza, lebo za LOD, vipimo na zana ambazo jengo jipya linaanza nazo, kwa miradi ya metriki na ya imperial, kisha shiriki sera ofisini kama faili dogo.
 keywords: chaguomsingi, sera chaguomsingi, sera, kiwango cha ofisi, chaguomsingi za ofisi, kiolezo, jengo jipya, aina ya kwanza ya ukuta, ukuta wa metriki, uashi, LOD, kiwango cha maendeleo, karatasi ya kwanza, karatasi, skeli, viwango, kimo cha ghorofa, majina ya viwango, zana ya ukuta, vipimo, shiriki, hamisha nje, ingiza, json
-from: 42379aa5
+from: eeeb6b51
 ---
 
 Mwambie BimCraft jengo jipya linapaswa kuanza na nini, ili hakuna mtu ofisini anayelazimika kubadilisha mambo yale yale kila mara. Hii ni programu-jalizi: imezimwa mpaka uiwashe, na sera usiyoweka huacha chaguomsingi la BimCraft kama lilivyo.

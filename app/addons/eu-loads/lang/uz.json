@@ -325,5 +325,6 @@
   "eul.c.SE": "Shvetsiya",
   "eul.c.CH": "Shveytsariya",
   "eul.c.TR": "Turkiya",
-  "eul.c.GB": "Birlashgan Qirollik"
+  "eul.c.GB": "Birlashgan Qirollik",
+  "eul.err.singular": "Singulyar issiqlik balansi"
 }

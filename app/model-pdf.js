@@ -3,6 +3,7 @@ import { layerPrimitives, colorRgb } from './wall-plan-graphics.js';
 import { PHASE_PLAN } from './phase-pens.js';   // 0.8 EG.59
 import { penDash } from './pen-colors.js';   // 0.9 D8.12-B
 import { dimensionFootprint } from './dimension-geometry.js';
+import { annoItems } from './plan-annos-items.js';   // 0.12.2 FX.717
 import * as PDF from './picture-pdf.js';   // 0.8 D8.8 round 3: image XObjects
 /**
  * model-pdf.js — the plan of a level as a vector PDF (0.5 part 3, BM.7). No DOM, no library: bin/test-bimcraft.mjs --model
@@ -195,6 +196,14 @@ export function planPdf(scene, { title = '', lines = [], paper = 'letter', units
     const mid = P([(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]), up = [-Math.sin(rot), Math.cos(rot)];
     if (width(d.text, 6) / PT * 1.1 < L * k) text(d.text, mid[0] + up[0] * 0.8, mid[1] + up[1] * 0.8, 6, { rot });
   }
+  // FX.717: angular dimensions, spot levels, plan text and leaders (plan-annos-items.js: one drawing code for screen, PDF, sheets and DXF)
+  for (const a of scene.annos || []) {
+    for (const it of annoItems(a.prims, P, k)) {
+      if (it.t === 'line') { pen(it.w, 0); it.pts.forEach((q, i) => ops.push(coord(q[0] * PT) + ' ' + coord(q[1] * PT) + (i ? ' l' : ' m'))); ops.push('S'); }
+      else if (it.t === 'fill') { ops.push('0 g'); for (const poly of it.polys) { poly.forEach((q, i) => ops.push(coord(q[0] * PT) + ' ' + coord(q[1] * PT) + (i ? ' l' : ' m'))); ops.push('h'); } ops.push('f'); }
+      else if (it.t === 'text') text(it.s, it.x, it.y, it.size, { align: it.align === 'left' ? 'left' : it.align === 'right' ? 'right' : 'center', rot: it.rot || 0, bold: !!it.bold });
+    }
+  }
   // room labels
   for (const r of scene.rooms || []) {
     if (!r.at || !r.label) continue;
@@ -233,6 +242,7 @@ function bounds(scene) {
   for (const c of [...(scene.cut || []), ...(scene.below || [])]) for (let i = 0; i + 1 < c.segs.length; i += 2) g(c.segs[i], c.segs[i + 1]);
   for (const s of scene.symbols || []) for (const q of s.poly || []) g(q[0], q[1]);
   for (const d of scene.dims || []) for (const q of dimensionFootprint(d)) g(q[0], q[1]);
+  for (const a of scene.annos || []) for (const sg of a.pick || []) { g(sg[0], sg[1]); g(sg[2], sg[3]); }   // FX.717
   for (const x of scene.grids || []) { g(x.a[0], x.a[1]); g(x.b[0], x.b[1]); }
   for (const d of scene.drafting || []) for (const l of d.lines || []) for (const q of l) g(q[0], q[1]);   // 0.6 DC.117 (d)
   if (!Number.isFinite(b.x0)) return { x0: 0, y0: 0, x1: 10000, y1: 10000 };

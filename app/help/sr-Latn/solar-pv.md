@@ -2,7 +2,7 @@
 title: Solarni PV nizovi, senčenje i prinos
 summary: Postavi solarne nizove na krovove ili na tlo, osenči ih iz modela, proceni godišnju energiju, odredi dimenzije stringova i napravi podatke za jednolinijski dijagram. Svi ulazi su prikazani, a početni modul i gubici su opšti.
 keywords: solar, pv, fotonaponski, niz, modul, krov, senčenje, prinos, kwh, kwp, dimenzionisanje stringova, invertor, jednolinijski, jednolinija, nagib, azimut, razmak redova
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## Šta ćeš raditi

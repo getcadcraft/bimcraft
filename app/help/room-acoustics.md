@@ -32,9 +32,9 @@ Under {{ui:Source and listener}}, press {{ui:Place the source}} or {{ui:Place th
 
 Under {{ui:Traced in the room's real shape}}, press {{ui:Trace this room}}. BimCraft builds a closed model of the room from its outline on the plan, the finish of each wall it stands along, and its doors and windows where they are, then traces rays from the source to the listener you placed (or two points across the room). An L-shaped or many-sided room keeps its shape here, where the table above treats every room as one even space.
 
-The table gives T30, EDT, C80 and D50 for each octave band, with two rows to compare: Sabine and Eyring on exactly the same surfaces, and the room's own figure with people and furniture. When the floor and ceiling absorb much more than the walls, the traced time is longer than Sabine and Eyring, because sound keeps travelling between the hard walls; Fitzroy and Arau-Puchades below show the same.
+The table gives T30, EDT, C80 and D50 for each octave band, with two rows to compare: Sabine and Eyring on exactly the same surfaces, and the room's own figure with people and furniture. When the floor and ceiling absorb much more than the walls, the traced time is longer than Sabine and Eyring, because sound keeps traveling between the hard walls; Fitzroy and Arau-Puchades below show the same.
 
-{{ui:Leave out corners closer than (mm)}} simplifies the model: a corner closer than that to the line of its neighbours, such as a shallow reveal or a pilaster, is left out, and a note says how much floor that changed. Use 0 to keep every corner. A source or listener placed on or past a wall is moved just inside the room, and a note says so.
+{{ui:Leave out corners closer than (mm)}} simplifies the model: a corner closer than that to the line of its neighbors, such as a shallow reveal or a pilaster, is left out, and a note says how much floor that changed. Use 0 to keep every corner. A source or listener placed on or past a wall is moved just inside the room, and a note says so.
 
 Tracing is a design aid; results are predictions, not measurements. It is not valid below the frequency the room-modes line gives, it does not model sound bending round corners, and it assumes 10 % scattering on every surface. People and furniture are not in the traced model.
 

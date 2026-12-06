@@ -2,7 +2,7 @@
 title: Heizen und Kühlen mit der Energiesimulation prüfen
 summary: Schreiben Sie das Modell als EnergyPlus-Datei oder führen Sie EnergyPlus in Version 26.2.0 im Browser darauf aus und vergleichen Sie die Auslegungslasten mit der schnellen Heiz- und Kühlhilfe. Eine Zweitmeinung für den frühen Entwurf, keine Nachweisberechnung.
 keywords: EnergyPlus, Energiesimulation, Auslegungstag, Heizlast, Kühllast, Wetterdatei, epw, idf, Wärmespeicherung, Jahresenergie, simulieren
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## Was Sie tun

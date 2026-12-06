@@ -2,7 +2,7 @@
 title: Kävele ihmiset rakennuksessa
 summary: Evakuointi tai tavallisen päivän saapumiset huoneiden, ovien ja portaiden läpi jonoineen rakennuksen kapenevissa kohdissa, pisin kävelymatka poistumiseen jokaisesta huoneesta ja löydökset Ongelmina. Karkea ihmisjoukkomalli suunnittelupäätöksiin, ei paloturvallisuustodistus.
 keywords: ihmiset, evakuointi, poistuminen, pako, uloskäynti, kulkumatka, jono, väkijoukko, virtaus, ovileveys, portaat, saapumiset, pullonkaula, simulointi, asukkaat, jalankulkija, mitä jos, tukittu ovi
-from: 84aa8920
+from: 7edf7023
 ---
 
 {{ui:Ihmiset rakennuksessa}}-osio vasemmassa paneelissa kävelyttää ihmisiä avoimen IFC-mallin huoneiden, ovien ja portaiden läpi. Mitään mallissa ei muuteta eikä mitään lähetetä.

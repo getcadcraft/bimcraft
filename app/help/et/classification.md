@@ -2,7 +2,7 @@
 title: Klassifikatsioonikoodid (Uniclass, OmniClass, UniFormat)
 summary: Anna igale elemendile ja tüübile klassifikatsioonikood, vali, milliseid süsteeme projekt kasutab, otsi rakendusega kaasas olevaid Uniclass-tabeleid, laadi oma kontori litsentseeritud tabelid ja näita koode loendites. Koodid kirjutatakse IFC-faili teistele programmidele.
 keywords: klassifikatsioon, klassifitseerimine, kood, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, tabel, elemendi kood, tüübi kood, vaikekood, IfcClassification, IfcClassificationReference, cobie, loendi veerg, csv, litsents, license
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## Mida sa teed

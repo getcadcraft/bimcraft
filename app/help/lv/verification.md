@@ -2,7 +2,7 @@
 title: Elementu atzīmēšana kā pārbaudītiem vai pārbaudītiem uz vietas
 summary: Elements, kas nolasīts no PDF vai skenējuma, ir nepārbaudīts, kamēr to nepārbaudāt. Atzīmējiet elementus kā pārbaudītus vai kā pārbaudītus uz vietas (LOD 500) ar to, kas, kad un kā tos izmērīja, un nododiet kā uzbūvētu modeli, kurā norādīts, kurš ir kurš.
 keywords: nepārbaudīts, pārbaudīts, pārbaudīts, pārbaudīts uz vietas, kā uzbūvēts, kā-uzbūvēts, lod 500, noslēgums, nodošana, izmērīts uz vietas, mērlente, lāzers, skenējums, uzmērījums, esoša ēka, pārbūve, atzīmēt kā pārbaudītu, verifikācija, 7. posms
-from: df35d908
+from: a5c1e115
 ---
 
 ## Ko darāt

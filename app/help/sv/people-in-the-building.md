@@ -2,7 +2,7 @@
 title: Låt personer gå genom byggnaden
 summary: En utrymning eller en vanlig dags ankomster genom dina rum, dörrar och trappor, med köer där byggnaden smalnar, den längsta gången till en utgång från varje rum, och fynden som Problem. En grov folkmodell för projekteringsbeslut, inte ett brandskyddsintyg.
 keywords: personer, utrymning, utrymningsväg, rymning, utgång, gångavstånd, kö, folkflöde, flöde, dörrbredd, trappor, ankomster, flaskhals, simulering, personer i byggnaden, fotgängare, vad händer om, blockerad dörr
-from: 84aa8920
+from: 7edf7023
 ---
 
 Avsnittet {{ui:Personer i byggnaden}} i vänster panel låter personer gå genom rummen, dörrarna och trapporna i den öppna IFC-modellen. Ingenting i modellen ändras och ingenting laddas upp.

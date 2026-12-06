@@ -2,7 +2,7 @@
 title: Dinding daripada set pelan (PDF atau imbasan)
 summary: Tukar halaman PDF, atau lukisan yang diimbas, kepada dinding, pintu dan tingkap, satu aras untuk setiap halaman, dengan halaman disimpan di bawah setiap pelan.
 keywords: pdf, pelan, set pelan, imbasan, lukisan diimbas, tiff, kesan, dinding daripada pdf, dinding daripada imbasan, aras, halaman, skala, pintu, tingkap, ayunan, ambang, underlay
-from: b70d9db7
+from: 1939c396
 ---
 
 ## Apa yang anda akan lakukan

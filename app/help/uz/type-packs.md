@@ -2,7 +2,7 @@
 title: Tur toʻplamlari: devor turlarini ochiq fayllar sifatida ulashish
 summary: Devor turlarini qatlamlari, materiallari, teglari va tasnif kodlari hamda oilalari bilan bitta ochiq fayl (oddiy JSON yoki IFC) sifatida saqlang va boshqa loyihaga qoʻshing. Boshqa dasturdagi IFC fayllarning devor turlarini ham oʻqish mumkin.
 keywords: tur toʻplami, turlar, devor turi, ulashish, eksport, import, kutubxona, ochiq format, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, materiallar, qatlamlar, shablon, ofis standarti, oilalar
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## Nima qilasiz

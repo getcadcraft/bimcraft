@@ -1,5 +1,7 @@
 {
   "@locale": "gl",
+  "@name": "Galego",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "ec.name": "Comprobación do código de enerxía",
   "ec.notice": "Unha guía para o deseñador, non un documento de conformidade. Compara o que vostede declara coas prescricións do código e cos mínimos obrigatorios. Non produce un certificado de conformidade e só comproba a envolvente do edificio. O consultor de enerxía e o departamento de edificación deciden o que cumpre.",
   "ec.pack": "Código: {name}. Cifras tomadas dos documentos da autoridade o {checked}.",
@@ -202,5 +204,14 @@
   "ec.u.give.floor": "Usar U {si} W/m²K na perda de calor ({n} laxes de chan, nivel máis baixo)",
   "ec.u.env.note": "O botón de teito escribe o valor U do conxunto completo da táboa do faiado en todos os elementos de cuberta (IfcRoof e laxes tipificadas como cuberta); o botón de chan escribe o valor U da táboa de chan elevado nas laxes de chan do nivel máis baixo. Un paso de desfacer cada un. Non se escribe a laxe plana de teito baixo un faiado: dálle a cifra manualmente se as cargas se detén aí.",
   "ec.u.done.roof": "U {si} W/m²K ({u} Btu/h·ft²·°F) escrito en {n} elementos de cuberta.",
-  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) escrito en {n} laxes de chan."
+  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) escrito en {n} laxes de chan.",
+  "ec.err.no-model": "Abra primeiro un modelo.",
+  "ec.err.u-range": "O factor U está fóra do intervalo.",
+  "ec.err.pack": "Non se puido ler o paquete do código enerxético: {why}",
+  "ec.lib.ribd.empty": "baleiro",
+  "ec.lib.ribd.stray_end": "liña {n}: un final sen obxecto",
+  "ec.lib.ribd.not_understood": "liña {n}: non se entendeu",
+  "ec.lib.ribd.value": "liña {n}: valor non comprendido",
+  "ec.lib.ribd.not_closed": "o último obxecto non está pechado",
+  "ec.lib.ribd.no_ruleset": "non hai liña de conxunto de regras"
 }

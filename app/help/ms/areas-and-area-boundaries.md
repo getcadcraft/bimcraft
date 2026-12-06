@@ -2,7 +2,7 @@
 title: Luas dan sempadan luas
 summary: Ukur luas bangunan kasar atau luas boleh disewa di dalam garis sempadan yang anda lukis atau ambil daripada dinding, dan senaraikan luas dalam jadual.
 keywords: luas, luas, sempadan luas, skim luas, luas bangunan kasar, luas lantai kasar, GFA, boleh disewa, pelan luas, jadual luas, pilih dinding, tidak tertutup
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## Apa yang anda akan lakukan

@@ -2,7 +2,7 @@
 title: Fazer pessoas circularem pelo edifício
 summary: Uma evacuação ou as chegadas de um dia normal pelos seus ambientes, portas e escadas, com filas onde o edifício se estreita, o trajeto mais longo até uma saída a partir de cada ambiente, e os achados como Problemas. Um modelo aproximado de multidão para decisões de projeto, não um certificado de segurança contra incêndio.
 keywords: pessoas, evacuação, rota de saída, saída, fuga, distância de percurso, fila, multidão, fluxo, largura de porta, escadas, chegadas, gargalo, simulação, ocupantes, pedestre, e se, porta bloqueada
-from: 84aa8920
+from: 7edf7023
 ---
 
 A seção {{ui:People in the building}} do painel esquerdo faz as pessoas circularem pelos ambientes, portas e escadas do modelo IFC aberto. Nada no modelo é alterado e nada é enviado.

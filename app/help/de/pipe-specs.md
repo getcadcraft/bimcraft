@@ -2,7 +2,7 @@
 title: Rohrspezifikationen, Armaturen, Klappen und Herstellerfamilien
 summary: Eigene Rohrspezifikationen einrichten (Größentabellen mit Werkstoff, Verbindung und Rauheit), die in der Modelldatei gespeichert bleiben; Armaturen, einen Schmutzfänger und Klappen in Leitungen setzen; und ein Armatur- oder Ausstattungsmodell eines Herstellers als Familie mit Anschlüssen einbinden.
 keywords: Rohrspezifikation, Rohrspezifikationen, Rohrvorgabe, Rohrklasse, eigenes Rohr, Größentabelle, Rohr, Hygienerohr, Edelstahl, Schedule, Außendurchmesser, Wandstärke, Innendurchmesser, Rauheit, Druckstufe, csv, json, Import, Export, Tabellenkalkulation, Norm, bpe, din, en 10357, en 10255, Armatur, Armaturen, Absperrklappe, Abgleichventil, Regelventil, Schmutzfänger, Klappe, Volumenstromklappe, Brandschutzklappe, OEM, Hersteller, Familie, Familien, Anschlüsse, Anschluss, step, obj, gltf, ifc, Heizkörper, Konvektor, Plattenheizkörper, Lüftungsgerät, Auslass, Gitter
-from: bc2f7c4e
+from: 5ac7b7b4
 ---
 
 ## Was Sie tun

@@ -2,7 +2,7 @@
 title: Şəkli planın altına qoyun
 summary: PNG, JPEG və ya WebP şəkli (skan edilmiş plan, eskiz, sahə fotosu, aeroşəkil) mərtəbə planının altına və ya şaquli müstəviyə yerləşdirin, iki nöqtə ilə miqyaslayın, köçürün, fırladın, solğunlaşdırın və kilidləyin, 3D-də və plan PDF-də görün və paketdə modelin yanında saxlayın.
 keywords: şəkil, təsvir, fon, PNG, JPEG, WebP, skan, eskiz, foto, aeroşəkil, situasiya planı, miqyas, şəffaflıq, kilid, altlıq, izləmə
-from: e3c78d1f
+from: 2f5ff5b4
 ---
 
 ## Şəkil yerləşdirin

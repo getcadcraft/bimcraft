@@ -35,5 +35,6 @@
   "room.model": "Rými úr líkani",
   "room.pick": "Veldu rými…",
   "room.none": "Ekkert rými í líkaninu enn",
-  "err.noroom": "Það rými er ekki lengur í líkaninu."
+  "err.noroom": "Það rými er ekki lengur í líkaninu.",
+  "hazard.option": "{label} — {density} mm/mín yfir {area} m²"
 }

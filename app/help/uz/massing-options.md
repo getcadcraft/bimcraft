@@ -2,7 +2,7 @@
 title: Massa variantlari yonma-yon saqlanadi
 summary: Bir modelda bir nechta massa variantini saqlang, bittasini joriy variant qiling, uni hudud qurilish chiziqlari va servitutlar bilan tekshiring, ModelCraft dan massa oling va tanlangan variantni devor va polga ishlab chiqing.
 keywords: massa, variant, variantlar, variantlar toʻplami, sxema, konsepsiya, konsepsiya loyihasi, 2-bosqich, muqobillar, variantlarni solishtirish, joriy variant, bino massasi, itarish tortish, modelcraft, civilcraft, yalpi qavat maydoni, iz, hajm, massani ishlab chiqish, servitut, qurilish chizigʻi, orqaga surish
-from: 69a01459
+from: 5cf06f59
 ---
 
 ## Nima qilasiz

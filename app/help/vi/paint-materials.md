@@ -2,7 +2,7 @@
 title: Tô vật liệu lên tường, sàn và mái
 summary: Gán cho phần tử một vật liệu như gạch, ốp vách, ngói, gỗ hoặc gạch lát, cho toàn bộ phần tử hoặc chỉ một mặt, được lưu trong IFC và hiển thị trong ảnh kết xuất.
 keywords: tô, vật liệu, lớp hoàn thiện, kết cấu, gạch, ốp vách, ngói, lợp mái, gỗ, đá, gạch lát, bê tông, vữa trát, cỏ, sỏi, kính, kim loại, mặt tường, bên trong, bên ngoài, lớp hoàn thiện sàn, phòng, kiểu bề mặt
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Tô vật liệu}} trên thanh công cụ mở thư viện vật liệu phủ lên khung nhìn 3D: gạch và khối xây, ốp vách, lợp mái, gỗ, đá, gạch lát, bê tông, vữa trát, mặt đất, kính và kim loại.

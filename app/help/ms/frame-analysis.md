@@ -2,7 +2,7 @@
 title: Analisis rangka struktur
 summary: Daya, tindak balas dan pesongan rasuk, tiang dan tupang model di bawah kes beban dan gabungan yang anda tetapkan, disimpan dalam IFC. Alat bantu analisis, bukan semakan kod.
 keywords: analisis, unit, kaki dan inci, unit paparan, analisis struktur, semakan reka bentuk, penggunaan, digelek, dikimpal, AISC 360, EN 1993-1-1, analisis rangka, model analisis, kaedah kekukuhan, beban, kes beban, gabungan, beban mati, beban hidup, berat sendiri, tindak balas, momen lentur, ricih, daya paksi, pesongan, bentuk pesongan, penyokong, berengsel, tetap, lepasan, laporan, pdf, csv, craftscript, frame3d, rasuk, tiang, anggota
-from: b93b58c4
+from: 65507b1b
 ---
 
 Tab {{ui:Analisis}} di sebelah kanan mencari daya dalam rasuk, tiang dan tupang model yang dibuka, tindak balas di kaki tiang dan sejauh mana anggota melentur, bagi beban yang anda berikan.

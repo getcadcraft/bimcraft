@@ -2,7 +2,7 @@
 title: Especificacions de canonades, vàlvules, comportes i famílies de fabricants
 summary: Definiu les vostres pròpies especificacions de canonades (taules de diàmetres amb material, unió i rugositat), desades al fitxer del model; poseu vàlvules, un filtre i comportes als recorreguts; i importeu un model de vàlvula o d'equip d'un fabricant com a família amb ports de connexió.
 keywords: especificació de canonades, especificacions de canonades, especificació de tubs, classe de canonada, canonada personalitzada, taula de diàmetres, tub, tub higiènic, inoxidable, schedule, diàmetre exterior, gruix de paret, diàmetre interior, rugositat, classe de pressió, csv, json, importa, exporta, full de càlcul, norma, bpe, din, en 10357, en 10255, vàlvula, vàlvules, vàlvula de papallona, vàlvula d'equilibrat, vàlvula de control, filtre, comporta, comporta de regulació, comporta tallafocs, oem, fabricant, família, famílies, ports, connexió, step, obj, gltf, ifc, radiador, convector, escalfador de panell, unitat de tractament d'aire, difusor, reixa
-from: bc2f7c4e
+from: 5ac7b7b4
 ---
 
 ## Què farà

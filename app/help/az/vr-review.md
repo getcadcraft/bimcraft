@@ -2,7 +2,7 @@
 title: Modeli VR qulaqlığında nəzərdən keçirin
 summary: IFC modelinə VR qulaqlığında tam ölçüdə gəzin: hərəkət edin, dönün, ölçün, kəsin, BCF problemlərini şəkil ilə yerləşdirin, onu masa üstü model kimi görün və canlı sessiyanın digər iştirakçıları ilə görüşün.
 keywords: vr, virtual reallıq, qulaqlıq, webxr, xr, immersiv, quest, oculus, vive, index, pico, binanı gəz, gəzinti, teleport, dizayn nəzərdən keçirmə, koordinasiya, nəzərdən keçirmə, ölç, kəsmə, kəs, problem, problemlər, bcf, masa üstü, miqyas modeli, iştirak, avatarlar, canlı, birlikdə
-from: 8994b36d
+from: 0c614a89
 ---
 
 {{ui:VR}} alətlər panelində sizi qulaqlıqla modelin içinə qoyur, tam ölçüdə. 3D görünüşün kamerasının olduğu yerdə, altındakı döşəmədə, eyni istiqamətə baxaraq durursunuz. Qulaqlıq 3D görünüşün göstərdiyini göstərir: gizlənmiş mərtəbələr, elementlər və modellər gizli qalır, boyanmış materiallar gəlir. Heç nə yüklənmir: brauzer bunu bu kompüterdə (və ya qulaqlığın öz brauzerində) çəkir.

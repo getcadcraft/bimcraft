@@ -2,7 +2,7 @@
 title: Kontroller rør og kanaler mot konstruksjonen
 summary: Kjør de ferdige kollisjonssettene for rør og kanaler mot vegger, dekker, bjelker og søyler, finn strekninger som er nærmere konstruksjonen enn isolasjonen og et mellomrom, og list opp åpningene strekningene trenger gjennom vegger og dekker, som CSV og BCF.
 keywords: mep, kollisjon, kollisjonskontroll, koordinering, konstruksjon, vegger, dekker, bjelker, søyler, klaring, myk kollisjon, isolasjon, mellomrom, åpning, åpninger, gjennomføring, hylse, kjerne, byggherrens arbeid, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Hva du skal gjøre

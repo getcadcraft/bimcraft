@@ -2,7 +2,7 @@
 title: Vložení obrázku pod půdorys
 summary: Umístěte obrázek PNG, JPEG nebo WebP (naskenovaný plán, náčrt, fotografii místa, letecký snímek) pod půdorys podlaží nebo na svislou rovinu, měřítko nastavte podle dvou bodů, posouvejte, otáčejte, ztlumte a uzamkněte jej, zobrazte ve 3D a v PDF půdorysu a uchovejte jej vedle modelu v balíku.
 keywords: obrázek, podklad, PNG, JPEG, WebP, sken, náčrt, fotografie, letecký snímek, situační plán, měřítko, krytí, zamknout, podložka, obtažení
-from: e3c78d1f
+from: 2f5ff5b4
 ---
 
 ## Vložení obrázku

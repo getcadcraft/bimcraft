@@ -2,7 +2,7 @@
 title: Xuất mô hình sang USD
 summary: Ghi các mô hình IFC đang mở thành USD để kết xuất, lắp ghép cảnh và các chương trình 3D khác, với lớp IFC, GlobalId và thuộc tính của mọi cấu kiện.
 keywords: usd, usda, usdc, usdz, openusd, xuất, ifc, globalid, thuộc tính, tầng, bộ môn, lắp ghép cảnh, archviz, kết xuất
-from: 2be5f7b8
+from: 579b7d32
 ---
 
 {{ui:USD}} trên thanh công cụ ghi mọi thứ đang mở (mọi mô hình, các mô hình liên kết nơi bạn đã đặt) thành một tệp USD.

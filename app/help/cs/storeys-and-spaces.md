@@ -2,7 +2,7 @@
 title: Zobrazení a skrytí podlaží, prostorů a hran
 summary: Vypněte podlaží, abyste viděli dovnitř budovy, zobrazte místnosti a prostory a zapínejte a vypínejte čáry hran.
 keywords: podlaží, úrovně, podlahy, skrýt, izolovat, místnosti, prostory, ifcspace, hrany, viditelnost, řez
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## Co provedete

@@ -2,7 +2,7 @@
 title: Teren, budynek na nim i jego kondygnacje
 summary: Narysuj kontur terenu, ustaw i obróć budynek na terenie, dodawaj poziomy o zadanych wysokościach lub podziel wysokość budynku oraz rysuj na wybranym poziomie.
 keywords: teren, plan terenu, linia zabudowy, odsunięcie, służebność, prawo drogi, granica, granica działki, działka, parcela, granica, rozmieszczenie budynku, obrót budynku, ustawienie budynku, poziomy, kondygnacje, piętra, dodaj poziomy, podział wysokości, wysokość kondygnacji, IfcSite, IfcBuilding, IfcBuildingStorey, struktura przestrzenna
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Co zrobisz

@@ -2,7 +2,7 @@
 title: Tempatkan tanaman dari Pustaka
 summary: Pilih tanaman dari sumber Tanaman di Pustaka, dengan simbol denahnya dan ukurannya saat dewasa, lalu tempatkan di model.
 keywords: tanaman, pohon, semak, lanskap, spesies, daftar tanaman, pustaka, cc0, simbol, ukuran dewasa
-from: be597e59
+from: 68845002
 ---
 
 ## Yang akan Anda lakukan

@@ -2,7 +2,7 @@
 title: Měření vzdáleností, ploch stěn a poloh v 3D
 summary: Měřte mezi dvěma body modelu IFC s přichytáváním k rohům a hranám, čtěte rozdíl podél X, Y a Z a měřte plochu rovné stěny.
 keywords: měření, délka, vzdálenost, kóta, plocha, plocha stěny, přichycení, roh, hrana, pásmo, pravítko, volná vzdálenost, poloha, zeměpisná šířka, zeměpisná délka, souřadnice, georeference, převod na mapu, EPSG, zaměření, souřadnice Y, souřadnice X, WGS 84, datum
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## Co uděláte

@@ -22,5 +22,7 @@
   "bt.fit.note": "Dette ser på utstyrsboksene mot veggenes volumlegemer, i plan og i høyde. Dører og vinduer kontrolleres ikke, og flytløpet kjenner ikke til veggene.",
   "bt.carries": "En bygningsmodell inneholder rom, vegger og nivåer, ikke hvordan maskiner oppfører seg: hastigheter, tider og styrelogikk er de som er satt i oppsettet og panelet nedenfor. Ingenting her er en sikkerhetsvalidering.",
   "bt.undo.layout": "Flytoppsett",
-  "bt.undo.anchor": "Plassering av flytoppsett"
+  "bt.undo.anchor": "Plassering av flytoppsett",
+  "bt.x": "X (mm)",
+  "bt.y": "Y (mm)"
 }

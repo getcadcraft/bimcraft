@@ -2,7 +2,7 @@
 title: Mostrar y ocultar pisos, espacios ha bordes
 summary: Apagá pisos para ver dentro de un edificio, mostrá ambientes y espacios, y activá o desactivá las líneas de borde.
 keywords: pisos, niveles, plantas, ocultar, aislar, ambientes, espacios, ifcspace, bordes, visibilidad, corte
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## Mba'épa oñemboguáta

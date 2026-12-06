@@ -2,7 +2,7 @@
 title: Gradilište, zgrada na njemu i njeni nivoi
 summary: Nacrtajte obris gradilišta, postavite i okrenite zgradu na gradilištu, dodajte nivoe na zadate visine ili podijelite visinu zgrade, i crtajte na nivou koji izaberete.
 keywords: gradilište, plan gradilišta, građevinska linija, povlačenje, služnost, pravo prolaza, međna linija, parcela, plac, granica, postavljanje zgrade, okretanje zgrade, nivoi, spratovi, etaže, podovi, dodaj nivoe, podijeli visinu, visina od poda do poda, IfcSite, IfcBuilding, IfcBuildingStorey, prostorna struktura
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Šta ćete uraditi

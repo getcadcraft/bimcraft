@@ -2,7 +2,7 @@
 title: Audytuj model: pomieszczenia, znaczniki, LOD, kolizje i interfejsy
 summary: Uruchom gotowe sprawdzenia dla nienazwanych pomieszczeń, brakujących znaczników, elementów poniżej poziomu szczegółowości wymaganego przez etap projektu, kolizji między branżami i interfejsów LOD 350. Tylko zalecenia: nic nie jest blokowane.
 keywords: audyt, sprawdzenie, nienazwane pomieszczenie, brakujący znacznik, oznaczenie, lod, poziom szczegółowości, kamień milowy, etap, kolizja, branża, koordynacja, interfejs, lod 350, otwór, nadproże, przejście instalacji, tuleja, rurociąg, problemy, raport z kontroli, doradczy
-from: cc83a14d
+from: 89006c59
 ---
 
 ## Co zrobisz

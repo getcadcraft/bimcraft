@@ -2,7 +2,7 @@
 title: Laske määrät yhteen, luettele elementit ja tee tilataulukko
 summary: Laske elementit ja summaa niiden pituudet, pinta-alat, tilavuudet tai mikä tahansa lukuominaisuus, ryhmiteltynä minkä tahansa ominaisuuden mukaan; luettele yksi rivi per elementti; tai tee tiloista taulukko pinta-aloineen ja tilavuuksineen. Kukin lataa CSV-tiedostona.
 keywords: määrä, määrät, määrälaskenta, summat, summa, taulukko, määräluettelo, boq, qto, csv, ryhmittele, laske, pituus, pinta-ala, tilavuus, tilat, huoneet, huonetaulukko, pinta-alataulukko, elementtiluettelo
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## Mitä teet

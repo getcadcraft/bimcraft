@@ -15,7 +15,7 @@ Only **steel butt-weld pipe** is cut into spools (pipe sizes ASME B36.10M, elbow
 ## Cut a run into spools
 
 1. Pick a steel pipe run. In Properties, tick **Cut into spools**.
-2. **Longest spool**: the most centre-line length one spool may have (6 m, about 20 ft, to start with).
+2. **Longest spool**: the most center-line length one spool may have (6 m, about 20 ft, to start with).
 3. **Line number**: part of every spool's number. A new spooled run gets the next free number of its system.
 
 The spools are numbered along the run from its first point: `CHW-12-S01`, `CHW-12-S02` … (the system, the line number, the spool). A spool grows part by part; the part that would make it too long starts the next one, and a straight length longer than a spool is cut where the spool is full.

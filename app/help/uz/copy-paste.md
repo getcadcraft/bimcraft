@@ -2,7 +2,7 @@
 title: Kutubxona elementlarini nusxalash, qoʻyish va nusxa olish
 summary: Joylashtirilgan kutubxona elementidan nusxa oling va uni bosgan joyingizga, asl nusxa yoniga yoki boshqa modelga qoʻying; boshqa elementlarning xususiyatlarini matn sifatida nusxalang; amallarni bekor qiling va qayta bajaring.
 keywords: nusxalash, qoʻyish, nusxa olish, bufer, joyida qoʻyish, kesish, oʻchirish, hammasini tanlash, ortga qaytarish, qayta bajarish, tahrirlash menyusi, qoʻshimcha, kutubxona elementi, joylashtirish, takrorlash, massiv
-from: 6ac15931
+from: ef5f171c
 ---
 
 ## Nima qilasiz

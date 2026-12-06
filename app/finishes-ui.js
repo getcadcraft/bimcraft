@@ -36,6 +36,21 @@ export function openFinishesDialog({ A, t, status, writer, selectedGuids }) {
   const N = (obj, key, attrs) => { const i = input(obj['_' + key] ?? (obj[key] ?? ''), { size: 5, inputmode: 'decimal', ...attrs }); i.addEventListener('input', () => { obj['_' + key] = i.value; }); return i; };
   const body = el('div', { className: 'bc-fin-body', style: 'max-height:70vh;overflow:auto' });
 
+  /** Sold in rolls (0.13 MW.53): a sheet finish counted in strips and rolls, with the pattern matched. */
+  function rollsRow(f) {
+    const sold = el('input', { type: 'checkbox', 'data-fin-rolls': f.id, 'aria-label': t('fin.f.rolls'), checked: !!f.rolls });
+    sold.addEventListener('change', () => { if (sold.checked) f.rolls = f.rolls || { match: 'none', repeat: 0 }; else delete f.rolls; render(); });
+    const cells = [el('td', {}, el('label', {}, sold, ' ', t('fin.f.rolls')))];
+    if (f.rolls) {
+      const R = f.rolls, match = pick(['none', 'straight', 'half'].map((m) => [m, t('fin.match.' + m)]), R.match || 'none', { 'data-fin-rolls-match': f.id, 'aria-label': t('fin.f.match') });
+      match.addEventListener('change', () => { R.match = match.value; });
+      cells.push(el('td', { colSpan: 9 }, el('span', { className: 'bc-muted' }, t('fin.f.rollwidth') + ' '), L(R, 'width', { style: 'width:7em;display:inline-block', 'data-fin-rw': f.id, 'aria-label': t('fin.f.rollwidth') }), ' ',
+        el('span', { className: 'bc-muted' }, t('fin.f.rolllength') + ' '), L(R, 'length', { style: 'width:7em;display:inline-block', 'data-fin-rl': f.id, 'aria-label': t('fin.f.rolllength') }), ' ',
+        el('span', { className: 'bc-muted' }, t('fin.f.repeat') + ' '), L(R, 'repeat', { style: 'width:7em;display:inline-block', 'data-fin-rr': f.id, 'aria-label': t('fin.f.repeat') }), ' ', match, ' ',
+        el('span', { className: 'bc-muted' }, t('fin.f.trim') + ' '), L(R, 'trim', { style: 'width:7em;display:inline-block', 'data-fin-rt': f.id, 'aria-label': t('fin.f.trim') })));
+    } else cells.push(el('td', { colSpan: 9, className: 'bc-muted' }, t('fin.f.rolls.hint')));
+    return el('tr', { 'data-fin-rollsrow': f.id }, cells);
+  }
   function render() {
     const types = el('table', { className: 'bc-fin-table', 'data-fin-types': '' },
       el('thead', {}, el('tr', {}, [t('fin.f.name'), t('fin.h.kind'), t('fin.f.thickness'), t('fin.f.tilelength'), t('fin.f.tilewidth'), t('fin.f.joint'), t('fin.f.waste'), t('fin.h.substrate'), t('fin.f.subthickness'), ''].map((h) => el('th', {}, h)))),
@@ -48,19 +63,24 @@ export function openFinishesDialog({ A, t, status, writer, selectedGuids }) {
         const sub = input(f.substrate.name, { 'data-fin-sub': f.id, maxLength: 80, size: 12, 'aria-label': t('fin.h.substrate') });
         sub.addEventListener('input', () => { f.substrate.name = sub.value; });
         const tile = f.kind === 'tile';
-        return el('tr', { 'data-fin-type': f.id }, el('td', {}, name), el('td', {}, kind), el('td', {}, L(f, 'thickness', { 'data-fin-th': f.id, 'aria-label': t('fin.f.thickness') })),
+        const rolled = f.kind === 'sheet' && !!f.rolls;
+        return [el('tr', { 'data-fin-type': f.id }, el('td', {}, name), el('td', {}, kind), el('td', {}, L(f, 'thickness', { 'data-fin-th': f.id, 'aria-label': t('fin.f.thickness') })),
           el('td', {}, tile ? L(f.tile, 'length', { 'data-fin-tl': f.id, 'aria-label': t('fin.f.tilelength') }) : ''), el('td', {}, tile ? L(f.tile, 'width', { 'data-fin-tw': f.id, 'aria-label': t('fin.f.tilewidth') }) : ''),
           el('td', {}, tile ? L(f.tile, 'joint', { 'data-fin-tj': f.id, 'aria-label': t('fin.f.joint') }) : ''), el('td', {}, tile ? N(f.tile, 'waste', { 'data-fin-waste': f.id, 'aria-label': t('fin.f.waste') }) : ''),
           el('td', {}, sub), el('td', {}, L(f.substrate, 'thickness', { 'data-fin-subth': f.id, 'aria-label': t('fin.f.subthickness') })),
-          el('td', {}, x(t('fin.remove.type'), () => { S.finishes.splice(i, 1); for (const r of Object.values(S.rooms)) for (const s of ['floor', 'walls', 'ceiling']) if (r[s] === f.id) delete r[s]; S.zones = S.zones.filter((z) => z.finish !== f.id); render(); })));
-      })));
+          el('td', {}, x(t('fin.remove.type'), () => { S.finishes.splice(i, 1); for (const r of Object.values(S.rooms)) for (const s of ['floor', 'walls', 'ceiling']) if (r[s] === f.id) delete r[s]; S.zones = S.zones.filter((z) => z.finish !== f.id); render(); }))),
+          ...(f.kind === 'sheet' ? [rollsRow(f)] : [])];
+      }).flat()));
     const roomRows = rooms.map((r) => {
       const set = S.rooms[r.key] || (S.rooms[r.key] = {});
       set.skirting = set.skirting || {};
-      const sel = (s) => { const p = pick(finishOptions(), set[s] || '', { ['data-fin-room-' + s]: r.key, 'aria-label': t('fin.h.' + (s === 'walls' ? 'walls' : s)) }); p.addEventListener('change', () => { if (p.value) set[s] = p.value; else delete set[s]; }); return p; };
+      const sel = (s) => { const p = pick(finishOptions(), set[s] || '', { ['data-fin-room-' + s]: r.key, 'aria-label': t('fin.h.' + (s === 'walls' ? 'walls' : s)) }); p.addEventListener('change', () => { if (p.value) set[s] = p.value; else delete set[s]; if (s === 'walls') { delete set.start; render(); } }); return p; };
       const sk = input(set.skirting.name, { 'data-fin-room-skirting': r.key, size: 12, maxLength: 80, 'aria-label': t('fin.h.skirting') });
       sk.addEventListener('input', () => { set.skirting.name = sk.value; });
-      return el('tr', { 'data-fin-room': r.key }, el('td', {}, roomLabel(r)), el('td', {}, sel('floor')), el('td', {}, sel('walls')), el('td', {}, sel('ceiling')), el('td', {}, sk), el('td', {}, L(set.skirting, 'height', { 'data-fin-room-skh': r.key, 'aria-label': t('fin.f.skheight') })));
+      const rolled = S.finishes.find((f) => f.id === set.walls)?.rolls;
+      const start = rolled ? pick(r.edges.map((e, i) => [String(i), t('fin.start.edge', { n: i + 1, len: len(e.length) })]), String(set.start || 0), { 'data-fin-room-start': r.key, 'aria-label': t('fin.f.start') }) : null;
+      if (start) start.addEventListener('change', () => { if (Number(start.value) > 0) set.start = Number(start.value); else delete set.start; });
+      return el('tr', { 'data-fin-room': r.key }, el('td', {}, roomLabel(r), start ? el('div', {}, el('span', { className: 'bc-muted' }, t('fin.f.start') + ' '), start) : null), el('td', {}, sel('floor')), el('td', {}, sel('walls')), el('td', {}, sel('ceiling')), el('td', {}, sk), el('td', {}, L(set.skirting, 'height', { 'data-fin-room-skh': r.key, 'aria-label': t('fin.f.skheight') })));
     });
     const roomsTable = el('table', { className: 'bc-fin-table', 'data-fin-rooms': '' }, el('thead', {}, el('tr', {}, [t('model.room.longname'), t('fin.h.floor'), t('fin.h.walls'), t('fin.h.ceiling'), t('fin.h.skirting'), t('fin.f.skheight')].map((h) => el('th', {}, h)))), el('tbody', {}, roomRows));
     const zones = el('table', { className: 'bc-fin-table', 'data-fin-zones': '' },
@@ -112,6 +132,7 @@ export function openFinishesDialog({ A, t, status, writer, selectedGuids }) {
       const o = { id: f.id, name: String(f.name || '').trim(), kind: f.kind, thickness: mm(f, 'thickness', name + ': ' + t('fin.f.thickness'), { zero: true }) ?? 0 };
       if (f.code) o.code = f.code;
       if (f.kind === 'tile') o.tile = { length: mm(f.tile, 'length', name + ': ' + t('fin.f.tilelength'), { need: true }), width: mm(f.tile, 'width', name + ': ' + t('fin.f.tilewidth'), { need: true }), joint: mm(f.tile, 'joint', name + ': ' + t('fin.f.joint'), { zero: true }) ?? 0, waste: num(f.tile, 'waste', name + ': ' + t('fin.f.waste')) ?? 0 };
+      if (f.kind === 'sheet' && f.rolls) o.rolls = { width: mm(f.rolls, 'width', name + ': ' + t('fin.f.rollwidth'), { need: true }), length: mm(f.rolls, 'length', name + ': ' + t('fin.f.rolllength'), { need: true }), repeat: mm(f.rolls, 'repeat', name + ': ' + t('fin.f.repeat'), { zero: true }) ?? 0, match: f.rolls.match || 'none', trim: mm(f.rolls, 'trim', name + ': ' + t('fin.f.trim'), { zero: true }) ?? 0 };
       const sn = String(f.substrate?.name || '').trim(), sth = mm(f.substrate || {}, 'thickness', name + ': ' + t('fin.f.subthickness'));
       if (sn || sth) o.substrate = { name: sn, thickness: sth };
       out.finishes.push(o);
@@ -121,6 +142,7 @@ export function openFinishesDialog({ A, t, status, writer, selectedGuids }) {
       for (const s of ['floor', 'walls', 'ceiling']) if (set[s]) o[s] = set[s];
       const sn = String(set.skirting?.name || '').trim(), sh = mm(set.skirting || {}, 'height', t('fin.f.skheight'));
       if (sn || sh) o.skirting = { name: sn, height: sh };
+      if (set.start > 0 && o.walls && S.finishes.find((f) => f.id === o.walls)?.rolls) o.start = set.start;
       if (Object.keys(o).length) out.rooms[k] = o;
     }
     for (const z of S.zones) {

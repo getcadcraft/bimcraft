@@ -2,7 +2,7 @@
 title: Mga massing option na magkatabi
 summary: Panatilihin ang ilang massing option sa iisang model, gawing kasalukuyang option ang isa, suriin ito laban sa building line at servitude ng site, kumuha ng massing mula sa ModelCraft, at i-develop ang napiling option sa mga pader at sahig.
 keywords: massing, mass, option, options, option set, scheme, concept, concept design, stage 2, mga alternatibo, ihambing ang mga option, kasalukuyang option, building mass, push pull, modelcraft, civilcraft, gross floor area, footprint, volume, i-develop ang mass, servitude, easement, building line, setback
-from: 69a01459
+from: 5cf06f59
 ---
 
 ## Ano ang gagawin mo

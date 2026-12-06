@@ -2,7 +2,7 @@
 title: 將管線送至應力或等角圖程式，並讀回（PCF）
 summary: 將模型的管線寫成 PCF 管件檔，供管線應力或等角圖程式使用；或讀取這類程式的 PCF 檔，並將其管線繪製為管段。
 keywords: pcf, 管件檔, piping component file, 管線應力, pipe stress, 等角圖, isometric, 等角, 匯出, export, 匯入, import, 管線, piping, 工廠, plant, 鋼管, steel pipe, 移轉案件, 其他軟體, other software
-from: 24f91355
+from: 428995f1
 ---
 
 ## 工作內容

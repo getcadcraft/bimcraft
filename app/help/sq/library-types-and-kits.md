@@ -2,7 +2,7 @@
 title: Simbole, tipe dhe asete, shabllone projektesh dhe komplete të shpejta
 summary: Biblioteka ka tre lloje artikujsh (Simbole, Tipe, Asete). Shto një Tip te projekti yt, nis nga një shabllon projekti i ndarë, shto një komplet të shpejtë, dhe ndaj të tuajat përmes faqes së ngarkimit të Bibliotekës.
 keywords: bibliotekë, simbole, tipe, asete, tip, tip muri, tip dyshemeje, tip çatie, tip tavani, shabllon projekti, shabllon, komplet i shpejtë, komplet, ndaj, ngarko, version, regjistri i ndryshimeve, LOD, klasifikim, licencë, shënime nga praktika
-from: e13b0e67
+from: 52213d1f
 ---
 
 ## Çfarë do të bëni

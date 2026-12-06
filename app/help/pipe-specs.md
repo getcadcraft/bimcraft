@@ -19,8 +19,8 @@ A drafting and coordination aid. A pipe spec holds the numbers you type or impor
 1. Turn on {{ui:Draw}}, open {{ui:Build}} and choose {{ui:Pipe specs}}. The same button is on the Pipe tool's bar.
 2. Choose {{ui:New}}, or start from a file, a paste or a starter spec (below).
 3. Type its name, the standard or reference it follows, the material and the end or joint type.
-4. Type one row per size: the size's name, the outside diameter and the wall, in millimetres. Type the inside diameter instead of the wall if that is what you have: the other is filled in. DN, pressure rating and weight are optional.
-5. Optional: the roughness in millimetres (the pressure-drop calculation uses it), an insulation thickness new runs start with, the elbow radius as a factor of the outside diameter, whether the spec has tees and reducers, and a colour of its own in 3D.
+4. Type one row per size: the size's name, the outside diameter and the wall, in millimeters. Type the inside diameter instead of the wall if that is what you have: the other is filled in. DN, pressure rating and weight are optional.
+5. Optional: the roughness in millimeters (the pressure-drop calculation uses it), an insulation thickness new runs start with, the elbow radius as a factor of the outside diameter, whether the spec has tees and reducers, and a color of its own in 3D.
 6. Tick the services whose new runs should start in this spec, for example chilled water.
 7. Choose {{ui:Save in the model}}.
 
@@ -32,7 +32,7 @@ A spec, or one of its sizes, cannot be deleted while a run is drawn in it. Chang
 
 - {{ui:Export .json}} saves the selected spec as a small file; {{ui:Export all}} saves every spec of the model. {{ui:Import a file}} reads them back.
 - {{ui:Export .csv}} saves the size table for a spreadsheet. {{ui:Import a file}} also reads a `.csv`.
-- {{ui:Paste rows}} takes a table copied from a spreadsheet. The first row names the columns: `Size`, `OD` and `Wall` (or `ID`), and optionally `DN`, `Pressure`, `Weight`. One row per size. Numbers are millimetres unless you choose inches or a cell writes its unit (`0.065 in`).
+- {{ui:Paste rows}} takes a table copied from a spreadsheet. The first row names the columns: `Size`, `OD` and `Wall` (or `ID`), and optionally `DN`, `Pressure`, `Weight`. One row per size. Numbers are millimeters unless you choose inches or a cell writes its unit (`0.065 in`).
 
 ## Starter specs
 
@@ -72,7 +72,7 @@ The pressure-drop calculation counts a fitting loss for gate, ball, globe and ch
 1. Open {{ui:Build}} and choose {{ui:Families}}, then {{ui:Import a model}}. IFC, STEP, OBJ, STL, glTF and Library item files are read. For OBJ and STL, set the file's units and up axis first.
 2. In the ports dialog, type the name, maker and model number.
 3. Choose whether it goes **On a run** (a valve, strainer or damper) or is **Equipment**, and what it is written as.
-4. Give it its ports. Each has a name, pipe or duct, the service, the size in millimetres (a pipe's outside diameter), the nominal size as your spec names it, the end type, its position and the way it faces. {{ui:On a face}} puts a port at the centre of a face of the model's box. The small top view shows the ports.
+4. Give it its ports. Each has a name, pipe or duct, the service, the size in millimeters (a pipe's outside diameter), the nominal size as your spec names it, the end type, its position and the way it faces. {{ui:On a face}} puts a port at the center of a face of the model's box. The small top view shows the ports.
 5. Choose {{ui:Save the family in the model}}.
 
 A family that goes on a run needs exactly two ports facing away from each other on one line. Pick it in the Valve tool's list and click on a run: it is placed at its own length and the pipes connect to its ports.

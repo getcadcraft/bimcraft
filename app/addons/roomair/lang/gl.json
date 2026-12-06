@@ -1,5 +1,7 @@
 {
   "@locale": "gl",
+  "@name": "Galego",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "name": "Aire do cuarto",
   "tab": "Aire do cuarto",
   "intro": "Velocidade do aire, temperatura e humidade nun cuarto, a partir das súas terminais de impulsión e retorno e dos ventiloconvectores, calculado co solver de fluxo de aire propio de CadCraft. Unha axuda de deseño: aínda non se comparou co aire medido dun cuarto.",

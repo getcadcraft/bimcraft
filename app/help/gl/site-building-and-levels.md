@@ -2,7 +2,7 @@
 title: O emprazamento, o edificio nel e os seus niveis
 summary: Debuxe o contorno do emprazamento, coloque e xire o edificio nel, engada niveis a alturas dadas ou reparta a altura do edificio, e debuxe no nivel que escolla.
 keywords: emprazamento, planta do emprazamento, liña de edificación, retranqueo, servidume, servidume de paso, dereito de paso, lindeiro, parcela, lote, límite, colocación do edificio, xirar edificio, colocar edificio, niveis, pisos, plantas, engadir niveis, dividir altura, altura entre pisos, IfcSite, IfcBuilding, IfcBuildingStorey, estrutura espacial
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Que vai facer

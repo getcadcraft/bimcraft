@@ -2,7 +2,7 @@
 title: "Oletuskäytännöt: määritä, mistä uusi rakennus alkaa"
 summary: Määritä kerran, mistä seinätyypistä, kerroksista, ensimmäisestä arkista, LOD-tunnisteista, yksiköistä ja työkalusta uusi rakennus alkaa metrisille ja tuumajärjestelmän projekteille, ja jaa käytännöt toimiston kesken pienenä tiedostona.
 keywords: oletus, oletukset, oletuskäytännöt, käytäntö, toimiston standardi, toimiston oletukset, mallipohja, uusi rakennus, ensimmäinen seinätyyppi, metrinen seinä, muuraus, LOD, kehitystaso, ensimmäinen arkki, paperi, mittakaava, kerrokset, kerroksen korkeus, kerrosten nimet, seinätyökalu, yksiköt, jakaminen, vienti, tuonti, json
-from: 42379aa5
+from: eeeb6b51
 ---
 
 ## Mitä teet

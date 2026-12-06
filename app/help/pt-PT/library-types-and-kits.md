@@ -2,7 +2,7 @@
 title: Símbolos, tipos e recursos, modelos de projeto e Quick Kits
 summary: A Biblioteca tem três tipos de item (Símbolos, Tipos, Recursos). Adicione um Tipo ao seu projeto, comece a partir de um modelo de projeto partilhado, adicione um Quick Kit e partilhe os seus próprios através da página de carregamento da Biblioteca.
 keywords: biblioteca, símbolos, tipos, recursos, tipo, tipo de parede, tipo de piso, tipo de cobertura, tipo de teto, modelo de projeto, modelo, quick kit, kit, partilhar, carregar, versão, registo de alterações, LOD, classificação, licença, notas da prática
-from: e13b0e67
+from: 52213d1f
 ---
 
 ## O que vai fazer

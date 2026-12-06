@@ -17,12 +17,14 @@ import { syncWallFinishCoverings } from './finishes/wall-finishes.js';   // 0.10
 import { writeAssembly, validateAssembly, assertAssembliesEditable } from './wall-assemblies.js';
 import { readMaterials } from './project-materials.js';
 import { syncWallDimensions } from './wall-dimensions.js';
+import { syncPlanAnnos } from './plan-annos.js';   // 0.12.2 FX.717: dimensions between any points, spot levels, text: they follow the elements
 import { syncClassDefaults } from './classify-model.js';   // 0.10 BK.94: default classification codes by class follow every change
 import { ModelWriter } from './model-write.js';
 import { readLevels, addLevel, setLevel } from './model-levels.js';
 import { loopAt, labelPoint, ceilingLoop } from './model-rooms.js';   // 0.12 DOME.28
 import { addWall, updateWall, deleteWalls, regenWalls, readWalls, wallLevelsPassed, regenAttached, wallShapeHooks } from './model-walls.js';
-import { addOpening, updateOpening, deleteOpenings, readOpenings, regenOpenings, adoptLibraryOpenings } from './model-openings.js';
+import { siteOf } from './daylight-bim-sky.js';   // 0.13 MW.113: the project's place, for a window's sunshade
+import { addOpening, updateOpening, deleteOpenings, readOpenings, regenOpenings, adoptLibraryOpenings, addNiche, updateNiche, deleteNiches, readNiches } from './model-openings.js';
 import { syncDerived, readDerived, storeyLoops, addFloor, addCeiling, addRoof, updateDerived, deleteDerived } from './model-slabs.js';
 import { wallPath } from './model-tools.js';
 import { val } from './ifc-util.js';
@@ -49,6 +51,7 @@ export function op(fn) {
       const took = adoptLibraryOpenings(writer);
       if (took.length) afterOpenings(writer, took);
       syncWallDimensions(writer);
+      syncPlanAnnos(writer);
       syncClassDefaults(writer);
       syncSpaces(writer);
       syncWallFinishCoverings(writer);   // 0.10 bim-finishes-10: the finish coverings follow a wall that moved, changed type or went (nothing when the file has none)
@@ -371,6 +374,25 @@ export function changeOpening(guid, changes) {
     return { id, ids: [id] };
   });
 }
+/** MW.46: a niche into a wall. → { id, ids, made, depth, held } (held: the depth was changed to fit the wall's back). */
+export function placeNiche(spec) {
+  const s = { ...spec };
+  return op((w) => {
+    if (!s.guid) s.guid = val(w.guid());
+    const r = addNiche(w, s);
+    afterOpenings(w, [s.wall]);
+    return { id: r.id, ids: [r.id], made: new Map([[r.guid, r.id]]), depth: r.depth, held: r.held };
+  });
+}
+/** MW.46: change a niche (offset, sizes, depth, face, wall). */
+export function changeNiche(guid, changes) {
+  return op((w) => {
+    const r = updateNiche(w, guid, changes);
+    afterOpenings(w, r.walls);
+    const id = w.byGuid(guid);
+    return { id, ids: [id], depth: r.depth, held: r.held };
+  });
+}
 /** The same change to several doors / windows (Properties with many picked): one undo step. */
 export function changeOpenings(guids, changes) {
   return op((w) => {
@@ -385,8 +407,8 @@ export function changeOpenings(guids, changes) {
 /** Delete doors and windows; their walls close up. */
 export function removeOpenings(guids) {
   return op((w) => {
-    const r = deleteOpenings(w, guids);
-    afterOpenings(w, r.walls);
+    const r = deleteOpenings(w, guids), rn = deleteNiches(w, guids);
+    afterOpenings(w, [...new Set([...r.walls, ...rn.walls])]);
     return { id: null, ids: [] };
   });
 }
@@ -395,7 +417,7 @@ export function removeElements({ walls = [], openings = [], derived = [] }) {
   return op((w) => {
     const storeys = new Set(), hosts = new Set();
     if (derived.length) for (const st of deleteDerived(w, derived)) storeys.add(st);   // 0.12 #1987: a room under a deleted ceiling grows back
-    if (openings.length) for (const g of deleteOpenings(w, openings).walls) hosts.add(g);
+    if (openings.length) { for (const g of deleteOpenings(w, openings).walls) hosts.add(g); for (const g of deleteNiches(w, openings).walls) hosts.add(g); }
     if (walls.length) for (const s of deleteWalls(w, walls).storeys) storeys.add(s);
     const all = readWalls(w);
     for (const g of hosts) { const x = all.find((y) => y.guid === g); if (x) storeys.add(x.storey); }
@@ -527,7 +549,7 @@ export function snapshotModel(ed) {
   const walls = readWalls(w);
   let reported = null;
   try { reported = readReportAs(ed.api, ed.mid); } catch (e) { reported = null; }   // 0.9 D8.12-C: elements reported as another class
-  return { levels: readLevels(w), walls, openings: readOpenings(w, null, walls), derived: readDerived(w), unitMm: w.unitMm, v4: w.v4, reported };
+  return { levels: readLevels(w), walls, openings: readOpenings(w, null, walls), niches: readNiches(w, null, walls), site: siteOf(ed.api, ed.mid), derived: readDerived(w), unitMm: w.unitMm, v4: w.v4, reported };
 }
 /** The rooms and building outlines of a level, from its walls now (the plan's labels and the tools' hover). */
 /** A level's room loops (storeyLoops), kept while the model's lines are unchanged (#1995: a set of sheets read every level's loops twice,

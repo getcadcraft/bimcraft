@@ -2,7 +2,7 @@
 title: Torude spetsifikatsioonid, ventiilid, klapid ja tootjate perekonnad
 summary: Koosta enda torude spetsifikatsioonid (mõõdutabelid materjali, ühenduse ja karedusega), mis jäävad mudelifaili; paiguta liinidele ventiilid, filter ja klapid ning too tootja ventiili- või seadmemudel perekonnana koos ühendusportidega.
 keywords: torude spetsifikatsioon, torude spetsifikatsioonid, torustiku spetsifikatsioon, torustiku klass, oma toru, mõõdutabel, toru, hügieeniline toru, roostevaba teras, loend, välisläbimõõt, seinapaksus, sisemine läbimõõt, karedus, survetase, csv, json, import, eksport, tabelarvutus, standard, bpe, din, en 10357, en 10255, ventiil, ventiilid, liblikventiil, tasakaalustusventiil, reguleerventiil, filter, klapp, mahuklapp, tuletõkkeklapp, oem, tootja, valmistaja, perekond, perekonnad, pordid, ühendus, step, obj, gltf, ifc, radiaator, konvektor, paneelküttekeha, õhutöötlusseade, õhujaotur, õhuava
-from: bc2f7c4e
+from: 5ac7b7b4
 ---
 
 ## Mida sa teed

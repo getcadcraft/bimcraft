@@ -2,7 +2,7 @@
 title: Procijenite opterećenja grijanja i hlađenja
 summary: Gubitak topline svake prostorije, njezino grijanje tijekom godine prema stupanj-danima i vršno hlađenje, iz onoga što je ograničava u modelu i U-vrijednosti svakog elementa, uz sve ulaze prikazane. Pomoćno sredstvo za projektiranje, a ne proračun usklađenosti.
 keywords: energija, grijanje, hlađenje, gubitak topline, toplinsko opterećenje, opterećenje hlađenja, U-vrijednost, koeficijent prolaza topline, stupanj-dani, hdd, ventilacija, izmjene zraka, unutarnji dobici, solarni dobitak, lambda, toplinska vodljivost, izolacija, rano projektiranje, analiza, prostorije, prostori
-from: ec312d20
+from: 28bcb3f6
 ---
 
 U kartici {{ui:Dnevno svjetlo}}, nakon {{ui:Izračunaj}}, otvorite {{ui:Opterećenja grijanja i hlađenja}} i kliknite {{ui:Izračunaj opterećenja}}. Svaka prostorija dobiva svoj **gubitak topline** za hladan projektni dan, svoje **grijanje tijekom godine** i svoj **vršni hlađenje** za vruć dan. Ništa se ne šalje na poslužitelj; ništa se u modelu ne mijenja osim ako ne upišete U-vrijednost.

@@ -2,7 +2,7 @@
 title: Líkan úr skanna
 summary: Stutt leiðsögn frá leysiskanna að veggjum: opnaðu punktskýið við hlið nýrrar byggingar, jafnaðu það við hæð og teiknaðu veggina á grunnmyndina.
 keywords: skanni, leysiskanni, punktský, eins og byggt, núverandi bygging, mæling, rekja, skanni í BIM, líkan úr skanna, sneið, jafna, ferningur, LAS, LAZ, E57, PLY
-from: ce3b9b37
+from: 9a2fee62
 ---
 
 ## Hvað þú gerir

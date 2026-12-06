@@ -2,7 +2,7 @@
 title: Mira què es gasta al llarg de cinquanta anys
 summary: Les finestres, portes, acabats i coberta que conté el model, la seva vida útil, els anys en què es reposa cada element, i el cost per any i el seu valor actual quan escrius un cost per unitat.
 keywords: cicle de vida, vida útil, reposició, manteniment, cost, valor actual, descompte, inflació, 50 anys, finestres, pintura, coberta, acabats, cost total del cicle de vida
-from: 1b849545
+from: 389136eb
 ---
 
 La secció {{ui:Vista del cicle de vida}} del panell de l'esquerra enumera el que conté el model i que es gasta, i quan es reposa durant el període d'estudi (50 anys, per començar). No es canvia res del model.

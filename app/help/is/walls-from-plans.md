@@ -2,7 +2,7 @@
 title: Veggir úr setti af grunnmyndum (PDF eða skanni)
 summary: Breyttu blaðsíðum PDF-skjals, eða skannaðrar teikningar, í veggi, hurðir og glugga, eitt kótastig fyrir hverja blaðsíðu, með blaðsíðunni geymdri undir hverri grunnmynd.
 keywords: pdf, grunnmyndir, sett af grunnmyndum, skanni, skönnuð teikning, tiff, rekja, veggir úr pdf, veggir úr skanna, kótar, blaðsíður, mælikvarði, hurðir, gluggar, opnunarstefna, stallhæð, undirlag
-from: b70d9db7
+from: 1939c396
 ---
 
 ## Það sem þú gerir

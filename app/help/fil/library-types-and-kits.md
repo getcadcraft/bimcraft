@@ -2,7 +2,7 @@
 title: Symbols, Types at Assets, project template at Quick Kits
 summary: May tatlong uri ng item ang Library (Symbols, Types, Assets). Magdagdag ng Type sa project mo, magsimula sa shared na project template, magdagdag ng Quick Kit, at ibahagi ang sarili mo sa upload page ng Library.
 keywords: library, symbols, types, assets, type, wall type, floor type, roof type, ceiling type, project template, template, quick kit, kit, ibahagi, upload, version, changelog, LOD, classification, licence, notes mula sa practice
-from: e13b0e67
+from: 52213d1f
 ---
 
 ## Ano ang gagawin mo

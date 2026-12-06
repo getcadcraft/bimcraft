@@ -2,7 +2,7 @@
 title: Sečtení množství, výpis prvků a tabulka prostorů
 summary: Spočítejte prvky a sečtěte jejich délky, plochy, objemy nebo libovolnou číselnou vlastnost, seskupenou podle libovolné vlastnosti; vypište jeden řádek na prvek; nebo vytvořte tabulku prostorů s jejich plochami a objemy. Každé se stáhne jako CSV.
 keywords: množství, množství, výkaz výměr, součty, součet, tabulka, soupis množství, boq, qto, csv, seskupit podle, počet, délka, plocha, objem, prostory, místnosti, tabulka místností, tabulka ploch, seznam prvků
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## Co uděláte

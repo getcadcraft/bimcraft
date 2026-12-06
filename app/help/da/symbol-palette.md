@@ -2,7 +2,7 @@
 title: Symbolpaletten
 summary: Find el- og VVS-symboler efter navn eller billede, marker dem du bruger med en stjerne, og placér dem i planen med ét klik.
 keywords: symbolpalette, symbolknap i værktøjslinjen, væg følger, symboler, elektriske symboler, VVS-symboler, VVS-plan, vandklosset, WC, toilet, håndvask, lavatory, vask, badekar, bruser, gulvafløb, rensning, slangehane, væghydrant, varmtvandsbeholder, ventil, spjældventil, koldt vand, varmt vand, spildevand, udluftning, linjestil, favoritter, søgning
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## Hvad du skal gøre

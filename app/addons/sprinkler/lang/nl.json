@@ -35,5 +35,6 @@
   "room.model": "Ruimte uit het model",
   "room.pick": "Kies een ruimte…",
   "room.none": "Nog geen ruimte in het model",
-  "err.noroom": "Die ruimte staat niet meer in het model."
+  "err.noroom": "Die ruimte staat niet meer in het model.",
+  "hazard.option": "{label} — {density} mm/min over {area} m²"
 }

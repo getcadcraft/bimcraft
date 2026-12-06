@@ -2,7 +2,7 @@
 title: Mảng pin mặt trời, bóng đổ và sản lượng
 summary: Lắp mảng pin mặt trời trên mái hoặc mặt đất, tính bóng đổ từ mô hình, ước tính năng lượng hằng năm, định cỡ chuỗi và tạo dữ liệu sơ đồ một sợi. Mọi đầu vào đều được hiển thị, còn tấm pin khởi đầu và các tổn thất là chung chung.
 keywords: năng lượng mặt trời, pv, quang điện, mảng, tấm pin, mái, bóng đổ, sản lượng, kwh, kwp, định cỡ chuỗi, biến tần, sơ đồ một sợi, sơ đồ đơn tuyến, độ nghiêng, góc phương vị, khoảng cách hàng
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## Bạn sẽ làm gì

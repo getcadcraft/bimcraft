@@ -2,7 +2,7 @@
 title: Comprobar tubaxes e condutos contra a estrutura
 summary: Execute os conxuntos de interferencias prefabricados de tubaxes e condutos contra muros, laxes, vigas e piares, localice os tramos máis próximos á estrutura do que permiten o seu illamento e unha separación, e liste os ocos que os tramos precisan a través de muros e laxes en CSV e BCF.
 keywords: mep, interferencia, comprobación de interferencias, coordinación, estrutura, muros, laxes, vigas, piares, distancia libre, interferencia branda, illamento, separación, oco, ocos, paso, manga, perforación, obra auxiliar, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Que vai facer

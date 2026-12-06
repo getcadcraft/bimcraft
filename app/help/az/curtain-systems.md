@@ -2,7 +2,7 @@
 title: "Pərdə sistemləri: şəbəkədə şüşəli divarlar, şaquli çərçivələrlə"
 summary: Pərdə sistemini divar kimi çəkin və ya üzə yerləşdirin, sonra onun şəbəkə xətlərini və şaquli çərçivələrini təyin edin. IfcCurtainWall kimi, panelləri və şaquli çərçivələri ilə birlikdə saxlanılır.
 keywords: pərdə sistemi, pərdə divar, şəbəkə, şaquli çərçivə, şüşələmə, vitrin, şüşə divar, panel, şüşə panel, üz üzrə, üz, kütlə, şəbəkə xətti, məsafə, profil, üfüqi çərçivə, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## Nə edəcəksiniz

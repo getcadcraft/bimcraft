@@ -2,7 +2,7 @@
 title: Lägg en bild under planen
 summary: Placera en PNG-, JPEG- eller WebP-bild (en inskannad plan, en skiss, ett platsfoto, ett flygfoto) under en nivås plan eller på ett vertikalt plan, skala den med två punkter, flytta, vrid, tona bort och lås den, se den i 3D och i planens PDF, och behåll den tillsammans med modellen i ett paket.
 keywords: bild, bakgrund, PNG, JPEG, WebP, skanning, skiss, foto, flygfoto, situationsplan, skala, opacitet, lås, underlägg, spåra
-from: e3c78d1f
+from: 2f5ff5b4
 ---
 
 ## Placera en bild

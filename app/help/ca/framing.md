@@ -2,7 +2,7 @@
 title: Entramat de murs, forjats i cobertes
 summary: Genera pals, rails, llindes, jàssers, cabirons o encavallades des del model i conserva-ho amb ell; es tornen a fer quan canvien els murs, les obertures, els forjats o la coberta, i el quadre Fusta és la llista de talls.
 keywords: TJI, biga en I, taula de llums de jàssers, carrega una taula, entramat, bastidor, pal, pals, rail, rail superior, llinda, pal principal, pal secundari, muntant, mitja llinda, ampit, bloc de fusta, cantonada, cantonada californiana, te, jàsser, jàsser de vora, jàsser de cua, cabiró, cabiró de remat, cabiró de vall, carener, jàsser de sostre, tirant, encavallada, fusta, llista de talls, board feet, 2x4, 2x6, separació, entre eixos
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## Què fareu

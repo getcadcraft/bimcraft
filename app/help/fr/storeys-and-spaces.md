@@ -2,7 +2,7 @@
 title: Afficher et masquer les niveaux, les espaces et les arêtes
 summary: Désactivez des niveaux pour voir l'intérieur d'un bâtiment, affichez les pièces et les espaces, et activez ou désactivez les lignes d'arêtes.
 keywords: niveaux, étages, planchers, masquer, isoler, pièces, espaces, ifcspace, arêtes, visibilité, coupe
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## Ce que vous allez faire

@@ -2,7 +2,7 @@
 title: Tákn, gerðir og eignir, verkefnissniðmát og Flýtisett
 summary: Safnið hefur þrjár gerðir hluta (tákn, gerðir, eignir). Bættu gerð við verkefnið þitt, byrjaðu á sameiginlegu verkefnissniðmáti, bættu við Flýtisetti og deildu þínu eigin í upphleðslusíðu safnsins.
 keywords: safn, tákn, gerðir, eignir, gerð, veggjagerð, gólfgerð, þakgerð, loftgerð, verkefnissniðmát, sniðmát, flýtisett, sett, deila, hlaða upp, útgáfa, breytingaskrá, LOD, flokkun, leyfi, athugasemdir úr verki
-from: e13b0e67
+from: 52213d1f
 ---
 
 ## Það sem þú gerir

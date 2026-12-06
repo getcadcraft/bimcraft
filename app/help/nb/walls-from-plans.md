@@ -2,7 +2,7 @@
 title: Vegger fra et sett med planer (PDF eller skanning)
 summary: Gjør sidene i en PDF, eller en innskannet tegning, til vegger, dører og vinduer, med ett nivå for hver side og siden beholdt under hver plan.
 keywords: pdf, planer, sett med planer, skanning, skannet tegning, tiff, spor, vegger fra en pdf, vegger fra en skanning, nivåer, sider, målestokk, dører, vinduer, sving, underkant, underlag
-from: b70d9db7
+from: 1939c396
 ---
 
 ## Det du skal gjøre

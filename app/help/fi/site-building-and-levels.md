@@ -2,7 +2,7 @@
 title: Tontti, sen rakennus ja sen tasot
 summary: Piirrä tontin ääriviiva, sijoita ja käännä rakennus tontille, lisää tasoja annettuihin korkeuksiin tai jaa rakennuksen korkeus, ja piirrä valitsemallesi tasolle.
 keywords: tontti, tonttikartta, rakennusviiva, etäisyys, servituutti, käyttöoikeus, tieoikeus, kiinteistöraja, kiinteistö, rajaus, rakennuksen sijoittaminen, kierrä rakennusta, sijoita rakennus, tasot, kerrokset, lisää tasoja, jaa korkeus, kerroskorkeus, IfcSite, IfcBuilding, IfcBuildingStorey, tilarakenne
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Mitä teet

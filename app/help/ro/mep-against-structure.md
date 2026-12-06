@@ -2,7 +2,7 @@
 title: Verificarea țevilor și conductelor de aer față de structură
 summary: Rulați seturile de conflicte gata făcute ale țevilor și conductelor de aer față de pereți, planșee, grinzi și stâlpi, găsiți traseele mai apropiate de structură decât izolația și un spațiu liber și listați golurile pe care le necesită traseele prin pereți și planșee, ca CSV și BCF.
 keywords: mep, conflict, verificare conflicte, coordonare, structură, pereți, planșee, grinzi, stâlpi, distanță liberă, conflict moale, izolație, spațiu, gol, goluri, penetrare, manșon, miez, lucrări de construcție, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Ce veți face

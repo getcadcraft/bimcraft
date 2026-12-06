@@ -204,5 +204,14 @@
   "ec.u.give.floor": "Brug U {si} W/m²K i varmetabet ({n} gulvplader, nederste etage)",
   "ec.u.env.note": "Loftknappen skriver tabellens U-værdi for hele konstruktionen på loftet ind i hvert tagelement (IfcRoof og plader typet som tag); gulvknappen skriver U-værdien fra tabellen for hævet gulv ind i gulvpladerne i nederste etage. Ét fortryd-trin hver. En flad loftplade under et loftrum skrives ikke: angiv værdien manuelt, hvis belastningerne stopper der.",
   "ec.u.done.roof": "U {si} W/m²K ({u} Btu/h·ft²·°F) skrevet til {n} tagelementer.",
-  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) skrevet til {n} gulvplader."
+  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) skrevet til {n} gulvplader.",
+  "ec.err.no-model": "Åbn først en model.",
+  "ec.err.u-range": "U-værdien er uden for området.",
+  "ec.err.pack": "Energikodepakken kunne ikke læses: {why}",
+  "ec.lib.ribd.empty": "tom",
+  "ec.lib.ribd.stray_end": "linje {n}: en slutning uden objekt",
+  "ec.lib.ribd.not_understood": "linje {n}: ikke forstået",
+  "ec.lib.ribd.value": "linje {n}: værdi ikke forstået",
+  "ec.lib.ribd.not_closed": "det sidste objekt er ikke lukket",
+  "ec.lib.ribd.no_ruleset": "ingen regelsætlinje"
 }

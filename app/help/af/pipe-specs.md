@@ -2,7 +2,7 @@
 title: Pypspesifikasies, kleppe, dempers en vervaardigers se gesinne
 summary: Stel jou eie pypspesifikasies op (groottetabelle met materiaal, verbinding en ruheid), wat in die modellêer bewaar word; plaas kleppe, 'n vuilvanger en dempers op pyplope; en bring 'n vervaardiger se klep- of toerustingmodel in as 'n gesin met verbindingspoorte.
 keywords: pypspesifikasie, pypspesifikasies, pypspesifikasie, pypklas, pasgemaakte pyp, groottetabel, buis, higiëniese buis, vlekvry, skedule, buitediameter, wanddikte, binnediameter, ruheid, drukgradering, csv, json, invoer, uitvoer, sigblad, standaard, bpe, din, en 10357, en 10255, klep, kleppe, vlinderklep, balanseerklep, beheerklep, vuilvanger, demper, volumedemper, brandklep, oem, vervaardiger, maker, gesin, gesinne, poorte, verbinding, step, obj, gltf, ifc, radiator, konvektor, paneelverwarmer, lughanteerder, diffusor, rooster
-from: bc2f7c4e
+from: 5ac7b7b4
 ---
 
 ## Wat jy gaan doen

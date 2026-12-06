@@ -2,7 +2,7 @@
 title: "Podnebna prihodnost: poplave, vročina in požar za 2050 in 2080"
 summary: Ponovno zaženite poplave, energijsko leto in presejalni pregled požara s prihodnjim podnebjem (scenarija SSP2-4.5 in SSP5-8.5, leti 2050 in 2080) iz paketa podnebnih podatkov, prikazano ob sedanjosti.
 keywords: podnebje, podnebne spremembe, prihodnost, 2050, 2080, ssp, cmip6, scenarij, dvig morske gladine, poplava, vročina, vremenska datoteka, epw, morph, energyplus, požar, gozdni požar, vremenski pogoji za požar
-from: 224ecd08
+from: 2ca4d3c5
 ---
 
 Podnebne številke prihajajo iz **paketa podatkov**, ne iz aplikacije. Vklopite dodatek {{ui:Climate futures}} v Nastavitvah pod Dodatki ali naložite lastno datoteko paketa v bloku Podnebna prihodnost.

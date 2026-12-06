@@ -2,7 +2,7 @@
 title: Dibujá imagen ambue programa ndive
 summary: Ñane trazador de rayos propio ojapo {{ui:Render}} imagen; ambue programa ikatu ojapo tenonde render-engine complemento rupive CadCraft Studio-pe. Mbaʼépa ojeguerú ha mbaʼerepa heta programa ndojeʼéi.
 keywords: render, motor, programa de afuera, motor complemento, studio, fondo, cola, usd, gltf, dibujado por, blender, gpl
-from: 652b413c
+from: d7eb620b
 ---
 
 {{ui:Render}} imagen ojapóva **ñane propio motor-kuéra**: Rápido ha Trazador de rayos, navegador ha CadCraft Studio-pe. Ambue programa ikatu ojapo ramo render-engine complemento omoĩ: ehecha [Motor de render complemento rupive ojapo](topic:render-engine-addons). Escena ambue programa-pe ogueraha ha upépe tembiapo tesũ, ehecha [Escena ambue programa-pe ojepe](topic:render-open-in) térã [Escena game engine-pe ogueraha](topic:render-unreal).

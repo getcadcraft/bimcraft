@@ -2,7 +2,7 @@
 title: Estrutura de paredes, pisos e coberturas
 summary: Gere montantes, travessas, vergas, barrotes, caibros ou tesouras a partir do modelo e mantenha-os com ele; são refeitos quando as paredes, aberturas, pisos ou a cobertura mudam, e a tabela Madeira é a lista de corte.
 keywords: TJI, viga I, tabela de vãos de barrotes, carregar uma tabela, estrutura, montante, travessa, verga, montante de vão, montante de apoio, travessa de vão, montante curto, peitoril, blocagem, canto, canto califórnia, junção em T, barrote, barrote de borda, barrote de cinta, caibro, caibro de espigão, caibro de vale, caibro curto, cumeeira, barrote de forro, linha de amarração, tesoura, madeira, lista de corte, board feet, 2x4, 2x6, espaçamento, entre eixos
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## O que você vai fazer

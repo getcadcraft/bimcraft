@@ -2,7 +2,7 @@
 title: Enviar caño a un programa de esfuerzos o isométricos, y leerlo de vuelta (PCF)
 summary: Escribí los tramos de caño del modelo como archivo de componentes de cañería PCF, o leé un archivo PCF de un programa de esfuerzos en tuberías o de isométricos y dibujá su caño como tramos.
 keywords: pcf, archivo de componentes de cañería, esfuerzos en caños, isométrico, isométricos, exportar, importar, cañería, planta, caño de acero, mover un trabajo, otro software
-from: 24f91355
+from: 428995f1
 ---
 
 ## Mba'e pe ojapóta

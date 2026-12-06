@@ -2,7 +2,7 @@
 title: 在另一程序中打开场景
 summary: 将场景保存为任何程序都能读取的 USD 或 glTF 文件，或在 Studio 中于本机的程序里打开它。
 keywords: 在…中打开, usd, gltf, glb, 导出, 渲染程序, archviz, studio, usdview, 发送, 交接, 打包, Unreal 文件夹
-from: 0a6559ee
+from: 8252d4d7
 ---
 
 在 {{ui:Render}} 的引擎列表中选择一个 **在…中打开** 条目，即可将场景交给其他程序。结果不会返回到模型中。

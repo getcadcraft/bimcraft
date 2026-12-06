@@ -2,7 +2,7 @@
 title: "Przyszłości klimatu: 2050 i 2080 – powódź, upał i pożar roślinności"
 summary: Uruchom ponownie powódź, rok energetyczny i wstępną ocenę pożaru z przyszłym klimatem (scenariusze SSP2-4.5 i SSP5-8.5, lata 2050 i 2080) z pakietu danych klimatycznych, przedstawione obok obecnego stanu.
 keywords: klimat, zmiana klimatu, przyszłość, 2050, 2080, ssp, cmip6, scenariusz, poziom morza, powódź, upał, plik pogodowy, epw, morfing, energyplus, pożar, pożar roślinności, pożar buszu, warunki pożarowe
-from: 224ecd08
+from: 2ca4d3c5
 ---
 
 Dane klimatyczne pochodzą z **pakietu danych**, a nie z aplikacji. Włącz dodatek {{ui:Climate futures}} w Ustawieniach › Dodatki albo wczytaj własny plik pakietu w bloku {{ui:Climate future}}.

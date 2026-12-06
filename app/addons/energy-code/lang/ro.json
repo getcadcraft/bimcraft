@@ -204,5 +204,14 @@
   "ec.u.give.floor": "Folosiți U {si} W/m²K în calculul pierderilor de căldură ({n} planșee, nivelul cel mai de jos)",
   "ec.u.env.note": "Butonul pentru tavan scrie coeficientul U al ansamblului din tabelul podului în fiecare element de acoperiș (IfcRoof și planșee tipizate ca acoperiș); butonul pentru planșeu scrie coeficientul U din tabelul planșeului ridicat în planșeele nivelului cel mai de jos. Câte un pas de anulare pentru fiecare. Un planșeu plat de tavan sub pod nu se scrie: dați-i cifra manual dacă sarcinile se opresc la el.",
   "ec.u.done.roof": "U {si} W/m²K ({u} Btu/h·ft²·°F) scris în {n} elemente de acoperiș.",
-  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) scris în {n} planșee."
+  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) scris în {n} planșee.",
+  "ec.err.no-model": "Deschideți mai întâi un model.",
+  "ec.err.u-range": "Coeficientul U este în afara intervalului.",
+  "ec.err.pack": "Pachetul de cod energetic nu a putut fi citit: {why}",
+  "ec.lib.ribd.empty": "gol",
+  "ec.lib.ribd.stray_end": "linia {n}: un sfârșit fără obiect",
+  "ec.lib.ribd.not_understood": "linia {n}: nerecunoscută",
+  "ec.lib.ribd.value": "linia {n}: valoare nerecunoscută",
+  "ec.lib.ribd.not_closed": "ultimul obiect nu este închis",
+  "ec.lib.ribd.no_ruleset": "lipsește linia setului de reguli"
 }

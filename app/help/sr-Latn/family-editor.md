@@ -2,7 +2,7 @@
 title: Uređivanje porodice
 summary: Menjajte parametre, formule i tela porodice, prikazujte delove parametrom Da / Ne, sečite i spajajte tela, dajte joj priključke za cevi i kanale i pogledajte rezultat nacrtan iz IFC-a koji će biti sačuvan.
 keywords: urednik porodica, uredi porodicu, parametar, parametri, formula, formule, vidljivost, da ne, telo, tela, kutija, ekstruzija, rotiranje, zamah, profil, luk, bulova operacija, bulove operacije, sečenje, spajanje, ručka, ručke, radna ravan, skica, nova porodica, priključak, priključci, port, portovi, priključak za cev, priključak za kanal, odvod, dovod vode
-from: 1ab31c10
+from: ee52caf1
 ---
 
 ## Otvaranje urednika

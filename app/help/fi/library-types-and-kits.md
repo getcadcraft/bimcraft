@@ -2,7 +2,7 @@
 title: Symbolit, tyypit ja esineet, projektipohjat ja pikasarjat
 summary: Kirjastossa on kolmenlaisia kohteita (symbolit, tyypit, esineet). Lisää tyyppi projektiisi, aloita projekti yhteisestä projektipohjasta, lisää pikasarja ja jaa omat projektipohjasi, tyyppisi ja sarjasi kirjaston lähetyssivun kautta.
 keywords: kirjasto, symbolit, tyypit, esineet, tyyppi, seinätyyppi, lattiatyyppi, kattotyyppi, alakattotyyppi, projektipohja, pohja, pikasarja, sarja, jakaminen, lähetys, versio, muutosloki, LOD, luokitus, lisenssi, käytännön kokemuksia
-from: e13b0e67
+from: 52213d1f
 ---
 
 ## Mitä teet

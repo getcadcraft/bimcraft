@@ -2,7 +2,7 @@
 title: Ang symbol palette
 summary: Hanapin ang electrical at plumbing na symbol sa pangalan o larawan, i-star ang mga ginagamit mo, at ilagay ang mga ito sa plan sa isang click.
 keywords: symbol palette, button ng symbols sa toolbar, sumusunod na pader, symbols, electrical symbols, plumbing symbols, plumbing plan, water closet, toilet, lavatory, sink, bathtub, shower, floor drain, cleanout, hose bib, water heater, valve, gate valve, cold water, hot water, waste, vent, line style, paborito, paghahanap
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## Ano ang gagawin mo

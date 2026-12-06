@@ -2,7 +2,7 @@
 title: Sienu, grīdu un jumtu karkass
 summary: Ģenerējiet stenderus, rievojumus, pārsedzes, balķus, spāres vai fermas no modeļa un saglabājiet tos kopā ar to; tie tiek veidoti no jauna, kad mainās sienas, atvērumi, grīdas vai jumts, un kokmateriālu specifikācija ir griezumu saraksts.
 keywords: TJI, I-joist, balku spriedzes tabula, tabulas ielāde, karkass, stenderis, stenderi, rievojums, augšējais rievojums, pārsedze, galvenais stenderis, palīgstenderis, apmale, īsais stenderis, palodze, bloķējumi, stūris, Kalifornijas stūris, T savienojums, balķis, apmales balķis, spāre, sīkspāre, ieleju spāre, kores dēlis, griestu balķis, saites, ferma, kokmateriāli, griezumu saraksts, dēļpēdas, 2x4, 2x6, solis, centru attālums
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## Ko jūs darīsiet

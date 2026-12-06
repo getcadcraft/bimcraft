@@ -2,7 +2,7 @@
 title: Postavite sliko pod tloris
 summary: Postavite sliko PNG, JPEG ali WebP (skeniran tloris, skica, fotografija lokacije, posnetek iz zraka) pod tloris etaže ali na navpično ravnino, merilo določite z dvema točkama, premikajte, zasukajte, zbledite in zaklenite, si jo oglejte v 3D in v PDF tlorisa ter jo hranite poleg modela v paketu.
 keywords: slika, podoba, podlaga, PNG, JPEG, WebP, skeniranje, skica, fotografija, posnetek iz zraka, situacijski načrt, merilo, neprosojnost, zaklep, podlaga, sledenje
-from: e3c78d1f
+from: 2f5ff5b4
 ---
 
 ## Postavitev slike

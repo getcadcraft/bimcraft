@@ -2,7 +2,7 @@
 title: Gem aktivdata og en vedligeholdelsesjournal i modellen
 summary: Brug den afleverede IFC-model til drift af bygningen: fabrikant, model, serienummer, garanti og levetid for udstyr og installationer, samt en journal over udført vedligeholdelse, alt skrevet ind i IFC'en.
 keywords: aflevering, færdigmeldingsbevis, ibrugtagningstilladelse, som-bygget, afleveringspakke, aktiver, aktivregister, facility management, fm, drift, vedligeholdelse, service, garanti, serienummer, stregkode, fabrikant, producent, model, levetid, aflevering, cobie, digital tvilling, forfalden, forfalder, arbejdsordre
-from: b84ac492
+from: ff3ac957
 ---
 
 Fanen {{ui:Aktiver}} i højre panel gør den åbne IFC-model til en fortegnelse over bygningens udstyr. Alt skrives ind i selve IFC'en, i IFC's egne egenskabssæt og opgaver, så det næste program, der åbner filen, også læser det. Intet uploades, og der kræves ingen server: gem IFC'en for at beholde den.

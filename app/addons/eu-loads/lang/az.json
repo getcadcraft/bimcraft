@@ -325,5 +325,6 @@
   "eul.c.SE": "İsveç",
   "eul.c.CH": "İsveçrə",
   "eul.c.TR": "Türkiyə",
-  "eul.c.GB": "Birləşmiş Krallıq"
+  "eul.c.GB": "Birləşmiş Krallıq",
+  "eul.err.singular": "təkil istilik balansı"
 }

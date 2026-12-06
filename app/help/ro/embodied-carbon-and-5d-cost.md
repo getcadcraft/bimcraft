@@ -2,7 +2,7 @@
 title: Carbonul încorporat și costurile pe grafic
 summary: Adunați carbonul încorporat al modelului dintr-un tabel de factori deschis și editabil și repartizați prețurile pe graficul 4D într-o curbă de cost și de flux de numerar. Ambele pornesc de la valori pe care le introduceți sau le importați.
 keywords: carbon încorporat, carbon, co2, kgco2e, emisii, tabel de factori, epd, 5d, cost, flux de numerar, curbă în S, cost de grafic, prețuri, prețuri din extragerea de cantități
-from: 83e82840
+from: bda60204
 ---
 
 ## Carbonul încorporat

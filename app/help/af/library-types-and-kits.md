@@ -2,7 +2,7 @@
 title: Simbole, tipes en bates, projeksjablone en Vinnige stelle
 summary: Die Biblioteek het drie soorte items (Simbole, Tipes, Bates). Voeg 'n tipe by jou projek, begin van 'n gedeelde projeksjabloon, voeg 'n Vinnige stel by, en deel jou eie deur die Biblioteek se oplaaibladsy.
 keywords: biblioteek, simbole, tipes, bates, tipe, muurtipe, vloertipe, dakstipe, plafontipe, projeksjabloon, sjabloon, vinnige stel, stel, deel, oplaai, weergawe, veranderingslogboek, LOD, klassifikasie, lisensie, notas uit die praktyk
-from: e13b0e67
+from: 52213d1f
 ---
 
 ## Wat jy gaan doen

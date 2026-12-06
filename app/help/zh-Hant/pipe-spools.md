@@ -2,7 +2,7 @@
 title: 鋼製管線預製段與預製段圖紙
 summary: 將鋼製對接焊管線依最長長度與放置的現場銲接點切成預製段，為每段編號，並為每段下載預製段圖紙（3D 視圖、切割長度、管件、銲接、材料表），格式為 PDF 與 CSV；風管則取得直段的切割清單。
 keywords: 預製段, spool, 預製段圖紙, spool sheet, 等角圖, isometric, 製造, 預製, 現場銲接, field weld, 工廠銲接, shop weld, 對接焊, butt weld, 切割長度, cut length, 切割清單, cut list, 材料表, bom, 鋼管, steel pipe, 管厚 40, schedule 40, 管線編號, line number, 風管切割清單, 風管段
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## 工作內容

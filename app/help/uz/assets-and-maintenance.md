@@ -2,7 +2,7 @@
 title: Resurslar maʼlumotlari va texnik xizmat yozuvini modelda saqlash
 summary: Topshirilgan IFC modelni binoni ishlatish uchun ishlating: jihozlar va qurilmalar uchun ishlab chiqaruvchi, model, seriya raqami, kafolat va xizmat muddati, hamda bajarilgan texnik xizmat yozuvi — barchasi IFC ga yoziladi.
 keywords: topshirish, foydalanishga qabul, bajarilgan holat, topshirish toʻplami, resurslar, resurslar reestri, obyektni boshqarish, fm, ekspluatatsiya, texnik xizmat, xizmat koʻrsatish, kafolat, seriya raqami, shtrixkod, ishlab chiqaruvchi, model, xizmat muddati, topshirish, cobie, raqamli egizak, muddati oʻtgan, muddati, ish buyurtmasi
-from: b84ac492
+from: ff3ac957
 ---
 
 {{ui:Resurslar}} yorligʻi oʻng panelda ochiq IFC modelni bino jihozlari qaydiga aylantiradi. Hammasi IFC ning oʻzida, IFC ning oʻz xususiyatlar toʻplamlari va vazifalarida yoziladi, shuning uchun faylni ochadigan keyingi dastur uni ham oʻqiydi. Hech narsa yuklanmaydi va server kerak emas: uni saqlash uchun IFC ni saqlang.

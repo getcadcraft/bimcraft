@@ -2,7 +2,7 @@
 title: Kiểm tra mô hình với IDS của khách hàng
 summary: Tải tệp .ids bạn được cung cấp và xem mọi cấu kiện không đáp ứng trong Mục cần xử lý, trước khi giao tệp IFC.
 keywords: ids, information delivery specification, buildingsmart, yêu cầu, giao nộp, kiểm tra, xác thực, qa, eir, bep, thuộc tính, phân loại, vật liệu, mua sắm
-from: 7b960222
+from: bfb7e801
 ---
 
 ## Bạn sẽ làm gì

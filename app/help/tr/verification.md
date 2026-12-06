@@ -2,7 +2,7 @@
 title: Öğeleri kontrol edildi veya sahada doğrulandı olarak işaretleyin
 summary: Bir PDF'den veya taramadan okunan bir öğe, siz kontrol edene kadar doğrulanmamıştır. Öğeleri kontrol edildi veya sahada doğrulandı (LOD 500) olarak işaretleyin; kimin, ne zaman ve nasıl ölçtüğünü de ekleyin ve hangisinin hangisi olduğunu gösteren bir as-built modeli teslim edin.
 keywords: doğrulanmamış, doğrulanmış, kontrol edildi, sahada doğrulandı, as-built, lod 500, kapanış, teslim, sahada ölçüldü, şerit metre, lazer, tarama, ölçüm, mevcut bina, tadilat, kontrol edildi olarak işaretle, doğrulama, aşama 7
-from: df35d908
+from: a5c1e115
 ---
 
 ## Ne yapacaksınız

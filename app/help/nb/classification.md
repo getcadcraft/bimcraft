@@ -2,7 +2,7 @@
 title: Klassifiseringskoder (Uniclass, OmniClass, UniFormat)
 summary: Gi hvert element og hver type en klassifiseringskode, velg hvilke systemer et prosjekt bruker, søk i Uniclass-tabellene som følger med appen, last inn kontorets egne lisensierte tabeller, og vis kodene i tabeller. Kodene skrives inn i IFC-filen for annen programvare.
 keywords: klassifisering, klassifiser, kode, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, tabell, elementkode, typekode, standardkode, IfcClassification, IfcClassificationReference, cobie, kolonne i tabell, csv, lisens
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## Hva du gjør

@@ -2,7 +2,7 @@
 title: Vægge fra et sæt planer (PDF eller skanning)
 summary: Lav siderne i en PDF eller en skannet tegning om til vægge, døre og vinduer, ét niveau for hver side, med siden liggende under hver plan.
 keywords: pdf, planer, sæt af planer, skanning, skannet tegning, tiff, optegn, vægge fra en pdf, vægge fra en skanning, niveauer, sider, skala, døre, vinduer, udslag, underkant, underlag
-from: b70d9db7
+from: 1939c396
 ---
 
 ## Det skal du gøre

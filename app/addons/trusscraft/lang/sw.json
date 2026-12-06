@@ -107,6 +107,7 @@
   "plates.loaded": "Bamba {n} zimepakiwa kutoka \"{label}\".",
   "plates.reset": "Rudi kwenye mfululizo wa bamba za mfano.",
   "plates.reset.btn": "Tumia mfululizo wa bamba za mfano",
+  "plates.label": "Jedwali lako la bamba",
   "ends": "Ncha za paa (umbo lililoandikwa)",
   "ends.gable": "Ncha za gable",
   "ends.hip": "Ncha za hip",
@@ -160,5 +161,27 @@
   "cad.col.force": "Nguvu kubwa zaidi kN",
   "cad.col.plate": "Bamba",
   "cad.col.source": "Jedwali la bamba",
-  "cad.beyond": "nje ya jedwali"
+  "cad.beyond": "nje ya jedwali",
+  "truss.mouth": {
+    "one": "Seti ya bonde: ncha {n} ya trasi kuu inaishia kwenye mdomo wa mrengo. Inahitaji trasi ya boriti au ukuta wa kubeba mzigo kando ya mdomo: nguvu za boriti na ukubwa wa kwanza wa boriti vimeorodheshwa pamoja na seti (msaada wake na kuta au nguzo chini yake HAZIBUNIWI hapa).",
+    "other": "Seti ya bonde: ncha {n} za trasi kuu zinaishia kwenye mdomo wa mrengo. Zinahitaji trasi ya boriti au ukuta wa kubeba mzigo kando ya mdomo: nguvu za boriti na ukubwa wa kwanza wa boriti vimeorodheshwa pamoja na seti (msaada wake na kuta au nguzo chini yake HAZIBUNIWI hapa)."
+  },
+  "truss.valleyload.main": "Seti ya bonde: trasi {n} za bonde zimesimama juu ya paa kuu (ukingo wa mrengo uko {ridge} mm juu ya bamba). Athari zao za mwisho zinapakia kamba za juu za trasi kuu, na trasi hizo kuu zinabuniwa nazo.",
+  "truss.mouthgirder.note": {
+    "one": "Boriti ya mdomo (trasi ya boriti au ukuta wa kubeba mzigo kando ya mdomo wa mrengo), urefu wa muda {span} mm, ikibeba ncha {n} ya trasi kuu: mchanganyiko unaotawala \"{name}\" unatoa M {M} kN·m, V {V} kN, athari za msaada {RA} kN na {RB} kN (D {dRA} / {dRB}, S {sRA} / {sRB} kN).",
+    "other": "Boriti ya mdomo (trasi ya boriti au ukuta wa kubeba mzigo kando ya mdomo wa mrengo), urefu wa muda {span} mm, ikibeba ncha {n} za trasi kuu: mchanganyiko unaotawala \"{name}\" unatoa M {M} kN·m, V {V} kN, athari za msaada {RA} kN na {RB} kN (D {dRA} / {dRB}, S {sRA} / {sRB} kN)."
+  },
+  "truss.mouthsize.nofb": "Ukubwa wa boriti ya mdomo: jedwali la aina ya mbao halina Fb (kupinda) kwa aina hii, kwa hiyo boriti haijapimwa. Ingiza Fb ili upate ukubwa wa kwanza (inahitaji moduli ya sehemu ya {M} kN·m ÷ Fb).",
+  "truss.mouthsize.toobig": "Ukubwa wa boriti ya mdomo: hata boriti ya {id} ({b} × {d} mm) ni kubwa mno (kupinda {pct} % ya Fb{defl}). Tumia trasi ya boriti, glulam au LVL, au ukuta wa kubeba mzigo: mbuni wa trasi ndiye hupima ukubwa wake.",
+  "truss.mouthsize.toobig.defl": ", mkengeuko {max} mm dhidi ya kikomo {limit} mm",
+  "truss.mouthsize.first": "Ukubwa wa kwanza wa boriti ya mdomo, ikiwa ni boriti: {id} ({b} × {d} mm), kupinda {pct} % ya Fb {Fb} MPa × CD{defl}{bearing}. Kukata (shear), kuzuiwa kando, kupigilia misumari kwa tabaka, na nguzo au kuta chini yake hakukaguliwi hapa: ni kazi ya mbuni wa trasi.",
+  "truss.mouthsize.first.defl": ", mkengeuko wa mzigo uliokufa + theluji {max} mm{limit}",
+  "truss.mouthsize.first.limit": " (kikomo {max} mm, span / {span})",
+  "truss.mouthsize.first.nolimit": " (hakuna kikomo kilichoingizwa, hakuna kinachokaguliwa)",
+  "truss.mouthsize.first.bearing": ", msaada wa angalau {len} mm kila ncha kwa {R} kN (Fcp {Fcp} MPa)",
+  "truss.valleyload.onmain": {
+    "one": "Trasi za bonde kwenye paa kuu: {n} trasi kuu inapokea athari zake za mwisho kama mizigo ya nukta kwenye kamba ya juu (kubwa zaidi kwenye {id}: D {D} kN, S {S} kN takriban {x} mm kutoka mwanzo wake). Trasi hizo zinabuniwa nazo, kila moja kwenye nukta yake ya paneli.",
+    "other": "Trasi za bonde kwenye paa kuu: {n} trasi kuu zinapokea athari zao za mwisho kama mizigo ya nukta kwenye kamba ya juu (kubwa zaidi kwenye {id}: D {D} kN, S {S} kN takriban {x} mm kutoka mwanzo wake). Trasi hizo zinabuniwa nazo, kila moja kwenye nukta yake ya paneli."
+  },
+  "truss.valleyload.lost": "Trasi za bonde kwenye paa kuu: kwenye {ids}, ncha ya bonde iko mahali ambapo kamba ya juu haina kiungo (kwenye sehemu inayojitokeza au zaidi ya kisigino), kwa hiyo mzigo huo HAUMO kwenye usanifu: zikague trasi hizo kwa ajili yake."
 }

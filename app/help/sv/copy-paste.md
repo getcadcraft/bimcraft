@@ -2,7 +2,7 @@
 title: Kopiera, klistra in och duplicera biblioteksobjekt
 summary: Kopiera ett placerat biblioteksobjekt och klistra in det där du klickar, på samma plats bredvid originalet eller i en annan modell; kopiera egenskaperna för andra element som text; ångra och gör om.
 keywords: kopiera, klistra in, duplicera, urklipp, klistra in på plats, klipp ut, ta bort, markera allt, ångra, gör om, redigeringsmeny, mer, biblioteksobjekt, placering, upprepa, matris
-from: 6ac15931
+from: ef5f171c
 ---
 
 ## Vad du gör

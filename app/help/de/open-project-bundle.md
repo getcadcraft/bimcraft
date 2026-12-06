@@ -2,7 +2,7 @@
 title: Ein Projekt-Bundle öffnen
 summary: Ein Projekt-Bundle ist eine ZIP-Datei mit einem Modell, seinen Ansichten, seinen Layouts und seinen Eigenschaftsgruppen. Öffnen Sie es, zeigen Sie eine Ansicht mit ihrem Geschoss und ihren Layern, öffnen Sie ein Layout und sehen Sie Eigenschaften in den Gruppen des Projekts.
 keywords: Bundle, Projekt-Bundle, ccbundle, ZIP, Ansichten, Ansichtsübersicht, Layouts, Layout-Buch, Layer-Kombination, Eigenschaftsgruppen, Standards, pln, Vorlage
-from: b5b86e8f
+from: f027c25d
 ---
 
 ## Was Sie tun

@@ -2,7 +2,7 @@
 title: Pusti poplavu, vjetar ili zemljotres na zgradi
 summary: Porast vode kroz prostorije, pritisak vjetra na svaki sprat ili zemljotres koji trese spratove, prikazani na osnovi ili izgledu uz klizač vremena. Jednostavni modeli s navedenim pretpostavkama; nije provjera propisa ni konstruktivni proračun.
 keywords: opasnost, poplava, vjetar, zemljotres, seizmički, pomak, njihanje, bazna posmična sila, nivo vode, klima, scenarij, nivo mora, reprodukcija, sprat, period
-from: ff0d34d1
+from: cf376286
 ---
 
 Odjeljak {{ui:Reprodukcija opasnosti}} lijevog panela pušta opasnost na otvorenom IFC modelu. Ništa u modelu se ne mijenja.

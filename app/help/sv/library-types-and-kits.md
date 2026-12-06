@@ -2,7 +2,7 @@
 title: Symboler, typer och tillgångar, projektmallar och Quick Kits
 summary: Biblioteket har tre slags objekt (symboler, typer, tillgångar). Lägg till en typ i ditt projekt, starta från en delad projektmall, lägg till ett Quick Kit, och dela dina egna via bibliotekets uppladdningssida.
 keywords: bibliotek, symboler, typer, tillgångar, typ, väggtyp, golvtyp, taktyp, undertakstyp, projektmall, mall, quick kit, paket, dela, ladda upp, version, ändringslogg, LOD, klassificering, licens, anteckningar från praktiken
-from: e13b0e67
+from: 52213d1f
 ---
 
 ## Vad du gör

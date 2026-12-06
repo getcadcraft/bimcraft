@@ -2,7 +2,7 @@
 title: Die terrein, die gebou daarop, en sy vlakke
 summary: Teken die terrein se omtrek, plaas en draai die gebou op die terrein, voeg vlakke by teen gegewe hoogtes of verdeel die gebou se hoogte, en teken op die vlak wat jy kies.
 keywords: terrein, terreinplan, boulyn, terugtrekking, serwituut, regte van weg, erfgrens, kavel, perseel, grens, gebouplasing, draai gebou, plaas gebou, vlakke, verdiepings, vloere, voeg vlakke by, verdeel hoogte, vloer-tot-vloer, IfcSite, IfcBuilding, IfcBuildingStorey, ruimtelike struktuur
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Wat jy gaan doen

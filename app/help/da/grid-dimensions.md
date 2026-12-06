@@ -2,7 +2,7 @@
 title: Angiv mål på et gitter
 summary: Vis afstanden mellem nabogitterlinjer og gitterets samlede størrelse på hver etages plan. Målene gemmes i IFC-filen og følger gitteret, når linjerne ændres.
 keywords: gitter, gittermål, mål, afstand, fag, samlet størrelse, bobler, søjlegitter, plan, ark
-from: aaea5d08
+from: 731c6299
 ---
 
 ## Hvad du skal gøre

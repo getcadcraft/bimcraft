@@ -2,7 +2,7 @@
 title: Fűtés és hűtés vizsgálata energetikai szimulációval
 summary: Írja ki a modellt EnergyPlus-fájlként, vagy futtassa rajta az EnergyPlus 26.2.0 verziót a böngészőben, és hasonlítsa össze tervezési terheléseit a gyors fűtési és hűtési segédlettel. Második vélemény a korai tervezéshez, nem megfelelőségi számítás.
 keywords: energyplus, energiaszimuláció, tervezési nap, fűtési terhelés, hűtési terhelés, időjárási fájl, epw, idf, hőtömeg, éves energia, szimuláció
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## Mit fog csinálni

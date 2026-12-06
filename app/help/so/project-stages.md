@@ -2,7 +2,7 @@
 title: Marxaladaha mashruuca, laga bilaabo baaqa ilaa tilmaamaha goobta
 summary: Ka bilow baaqa leh cabbirrada bartilmaameedka oo arag waa la gaadhay ama waa ka yar intaad naqshadeyso, ka barbardhig ikhtiyaarada fikradda baaqa, ku xidh shuruudaha iyo faahfaahinta noocyadooda, eeg naqshadaha warshadda oo diiwaan geli tilmaamaha goobta ee walxaha.
 keywords: baaqa, jadwalka qolalka, bartilmaameed, waa la gaadhay, ka yar, qolalka, doorashooyin, ikhtiyaarada qaabka dhismaha, qaabka dhismaha, miisaaniyad, shuruud, specification, spec, faahfaahin, faahfaahinta dhismaha, nooc, naqshadda warshadda, eegis, ansixi, dib-u-habayn, tilmaamaha goobta, sabab, goobta, marxalad
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## Waxa aad samayn doontid

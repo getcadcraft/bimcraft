@@ -2,7 +2,7 @@
 title: "Sistemi di facciata continua: pareti vetrate su una griglia, con montanti"
 summary: Disegnare un sistema di facciata continua come un muro oppure posizionarlo su una faccia, poi impostare le linee della sua griglia e i suoi montanti. Viene salvato come IfcCurtainWall con i suoi pannelli e montanti.
 keywords: sistema di facciata continua, facciata continua, griglia della facciata, montante, vetrazione, vetrina, parete vetrata, pannello, vetro, per faccia, faccia, massa, linea di griglia, interasse, profilo, traverso, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## Cosa si fa

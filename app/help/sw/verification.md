@@ -2,7 +2,7 @@
 title: Weka alama vipengele kuwa vimekaguliwa au vimethibitishwa shambani
 summary: Kipengele kilichosomwa kutoka PDF au skani hakijathibitishwa hadi ukikague. Weka alama vipengele kuwa vimekaguliwa, au vimethibitishwa shambani (LOD 500) pamoja na aliyevipima, lini na jinsi, kisha kabidhi modeli ya as-built inayosema kipi ni kipi.
 keywords: haijathibitishwa, imethibitishwa, imekaguliwa, imethibitishwa shambani, as built, as-built, lod 500, kufunga mradi, makabidhiano, kipimo shambani, tepu, leza, skani, upimaji, jengo lililopo, mabadiliko, weka alama kuwa imekaguliwa, uthibitisho, hatua 7
-from: df35d908
+from: a5c1e115
 ---
 
 ## Utakachofanya

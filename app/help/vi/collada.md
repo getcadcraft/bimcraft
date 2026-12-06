@@ -2,7 +2,7 @@
 title: Xuất mô hình dưới dạng Collada hoặc cho Google Earth
 summary: Ghi các mô hình IFC đang mở thành tệp Collada (.dae) cho Blender và các chương trình 3D khác, hoặc thành gói Google Earth (.kmz) đặt đúng vị trí của mô hình trên bản đồ.
 keywords: collada, dae, kmz, kml, google earth, blender, xuất, định vị địa lý, georeference, vĩ độ, kinh độ, vị trí, chương trình 3d
-from: 81cfec09
+from: a8e0d703
 ---
 
 {{ui:Collada}} trên thanh công cụ (hoặc {{ui:Xuất Collada (.dae, .kmz)…}} trong menu Tệp của kiểu menu và dải lệnh) ghi những gì đang mở dưới dạng Collada 1.4.1: mọi mô hình đang hiển thị, các mô hình liên kết nằm đúng vị trí bạn đã đặt.

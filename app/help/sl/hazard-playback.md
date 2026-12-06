@@ -2,7 +2,7 @@
 title: Predvajajte poplavo, veter ali potres na stavbi
 summary: Voda, ki se dviguje skozi sobe, tlak vetra na vsaki etaži ali potres, ki trese etaže, predvajano na tlorisu ali pogledu z drsnikom časa. Preprosti modeli z navedenimi predpostavkami; ne gre za preverjanje predpisov ali konstrukcijsko zasnovo.
 keywords: nevarnost, poplava, veter, potres, potresno, medetažni zamik, zibanje, bazna strižna sila, višina vode, podnebje, scenarij, dvig morske gladine, predvajanje, etaža, nihajni čas
-from: ff0d34d1
+from: cf376286
 ---
 
 Razdelek {{ui:Hazard playback}} levega podokna predvaja nevarnost na odprtem modelu IFC. Nič v modelu se ne spremeni.

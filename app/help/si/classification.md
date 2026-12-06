@@ -2,7 +2,7 @@
 title: වර්ගීකරණ කේත (Uniclass, OmniClass, UniFormat)
 summary: සෑම මූලිකාංගයකටම සහ වර්ගයකටම වර්ගීකරණ කේතයක් දෙන්න, ව්‍යාපෘතිය භාවිත කරන පද්ධති තෝරන්න, යෙදුම සමඟ පැමිණෙන Uniclass වගු සොයන්න, ඔබේ කාර්යාලයේ බලපත්‍රලාභී වගු පූරණය කරන්න, සහ කේත කාල සටහන්වල පෙන්වන්න. කේත වෙනත් මෘදුකාංග සඳහා IFC ගොනුවට ලියයි.
 keywords: වර්ගීකරණය, වර්ගීකරණය කරන්න, කේතය, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, වගුව, මූලිකාංග කේතය, වර්ග කේතය, පෙරනිමි කේතය, IfcClassification, IfcClassificationReference, cobie, කාල සටහන් තීරුව, csv, බලපත්‍රය, license
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## ඔබ කරන දේ

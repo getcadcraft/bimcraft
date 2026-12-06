@@ -2,7 +2,7 @@
 title: Emoĩ imagen plano rovape
 summary: Emoĩ PNG, JPEG térã WebP imagen (escaneo plano, bosquejo, sitio foto, aérea) nivel plano térã vertical plano rovape, escala dos punto-pe, mové, girá, desvanecé ha trabá; 3D-pe ha PDF plano-pe ehechá, paquete modelo rembyre.
 keywords: imagen, picture, fondo, PNG, JPEG, WebP, escaneo, bosquejo, foto, aérea, plano de sitio, escala, opacidad, bloquear, subyacente, calcar
-from: e3c78d1f
+from: 2f5ff5b4
 ---
 
 ## Emoĩ imagen

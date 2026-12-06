@@ -2,7 +2,7 @@
 title: Merajte vzdialenosti, plochy stien a polohy v 3D
 summary: Merajte medzi dvoma bodmi modelu IFC s prichytávaním k rohom a hranám, odčítajte rozdiel pozdĺž X, Y a Z a merajte plochu rovnej plochy.
 keywords: meranie, merať, vzdialenosť, dĺžka, kóta, plocha, plocha steny, prichytenie, roh, hrana, páska, pravítko, voľný priestor, poloha, zemepisná šírka, zemepisná dĺžka, súradnice, georeferencia, prevod na mapu, EPSG, zameranie, súradnice X a Y, WGS 84, dátum
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## Čo urobíte

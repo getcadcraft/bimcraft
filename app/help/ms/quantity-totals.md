@@ -2,7 +2,7 @@
 title: Tambah kuantiti, senaraikan elemen dan jadualkan ruang
 summary: Kira elemen dan tambah panjang, luas, isipadu atau mana-mana sifat nombornya, dikumpulkan mengikut mana-mana sifat; senaraikan satu baris bagi setiap elemen; atau jadualkan ruang dengan luas dan isipadunya. Setiap satu dimuat turun sebagai CSV.
 keywords: kuantiti, pengukuran kuantiti, jumlah, hasil tambah, jadual, bil kuantiti, boq, qto, csv, kumpulkan mengikut, kiraan, panjang, luas, isipadu, ruang, bilik, jadual bilik, jadual luas, senarai elemen
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## Apa yang anda akan lakukan

@@ -2,7 +2,7 @@
 title: 将模型导出为 Collada 或 Google Earth 包
 summary: 将打开的 IFC 模型写入为 Collada (.dae) 文件，供 Blender 等三维程序使用，或写入为放置在地图实际位置上的 Google Earth 包 (.kmz)。
 keywords: collada, dae, kmz, kml, Google Earth, blender, 导出, 地理定位, 地理配准, 纬度, 经度, 位置, 三维程序
-from: 81cfec09
+from: a8e0d703
 ---
 
 工具栏上的{{ui:Collada}}（或菜单和功能区样式中“文件”菜单里的{{ui:导出 Collada (.dae, .kmz)…}}）会将当前打开的内容写入为 Collada 1.4.1：所有显示的模型，联合的模型则按放置的位置写入。

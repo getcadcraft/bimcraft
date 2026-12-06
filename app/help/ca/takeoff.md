@@ -2,7 +2,7 @@
 title: Quantitats cap a TakeoffCraft
 summary: Un clic envia les quantitats del model a TakeoffCraft —murs per tipus, cobertes per àrea inclinada, cumeres, limatesses i valls, fonamentacions, portes i finestres, armaris, dispositius elèctrics, àrea de planta i la llista de talls de fusta—, marcades en un plànol de cada nivell, amb els conjunts dels paquets d'oficis als elements.
 keywords: amidament, amidament de quantitats, pressupost, pressupostació, llista de materials, takeoffcraft, quantitats, àrea de paret, àrea de coberta, quadrats, sabata, formigó, iardes cúbiques, llista de talls, fusta, paquet d'oficis, preu descompost
-from: c5a745af
+from: 62170c53
 ---
 
 ## Què hi fareu

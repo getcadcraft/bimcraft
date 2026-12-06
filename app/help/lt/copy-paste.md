@@ -2,7 +2,7 @@
 title: Bibliotekos elementų kopijavimas, įklijavimas ir dubliavimas
 summary: Nukopijuokite įdėtą bibliotekos elementą ir įklijuokite jį ten, kur spustelėsite, vietoje šalia originalo arba į kitą modelį; nukopijuokite bet kurio kito elemento savybes kaip tekstą; anuliuokite ir perdarykite.
 keywords: kopijuoti, įklijuoti, dubliuoti, iškarpinė, įklijuoti vietoje, iškirpti, naikinti, pasirinkti viską, anuliuoti, perdaryti, redagavimo meniu, daugiau, bibliotekos elementas, įdėjimas, kartoti, masyvas
-from: 6ac15931
+from: ef5f171c
 ---
 
 ## Ką darysite

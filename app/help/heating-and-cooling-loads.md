@@ -44,6 +44,6 @@ The **cooling peak** = the heat through the fabric and the air at the summer des
 ## What it leaves out
 
 - The ISO 52016-1 monthly and hourly methods (a paid standard), heat stored in the building's mass, thermal bridges, how heating and cooling systems perform, and climate files.
-- Rooms next to each other are taken at the same temperature; unheated spaces are not modelled.
+- Rooms next to each other are taken at the same temperature; unheated spaces are not modeled.
 
 See also [Estimate the daylight in each room](topic:daylight-factor).

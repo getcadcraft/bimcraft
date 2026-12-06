@@ -2,7 +2,7 @@
 title: Materiaal aanbrengen op wanden, vloeren en daken
 summary: Geef elementen een materiaal zoals baksteen, gevelbekleding, dakbedekking, hout of tegels, op het hele element of op één zijde, opgeslagen in het IFC en getoond in gerenderde afbeeldingen.
 keywords: verven, materiaal, materialen, afwerking, afwerkingen, textuur, baksteen, gevelbekleding, dakbedekking, hout, steen, tegel, beton, stucco, gras, grind, glas, metaal, wandzijde, binnenkant, buitenkant, vloerafwerking, ruimte, oppervlaktestijl
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Verven}} op de werkbalk opent de materiaalbibliotheek over de 3D-weergave: baksteen en blokken, gevelbekleding, dakbedekking, hout, steen, tegels, beton, stucco, grond, glas en metaal.

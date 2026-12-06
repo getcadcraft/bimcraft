@@ -17,17 +17,19 @@ import { ids as idsOf, val } from './ifc-util.js';
 import { snapshotModel, loopsOf } from './model-ops.js';
 import { fmtLen, fmtArea, unitMark, isMetric } from './model-units.js';
 import { schedules } from './model-schedule.js';
-import { quantitySchedules, floorInputs, ceilingInputs, grossSideReader, measureCtx } from './quantity-schedules.js';
+import { stretchTakeoff } from './stretch-read.js';   // MW.55
+import { quantitySchedules, floorInputs, ceilingInputs, beamblockInputs, grossSideReader, measureCtx } from './quantity-schedules.js';
 import { readMethodSetting } from './quantity-method.js';
 import { readMaterials } from './project-materials.js';
 import { readProjectClassification, effectiveCodes } from './classify-model.js';
 import { addClassificationColumns } from './classify-schedule.js';
 import { readFinishes, finishSchedules } from './finishes-model.js';
+import { readCurtains, curtainSchedule } from './curtains-model.js';   // 0.13 MW.54
 import { readWallFinishes, finishSchedules as wallFinishSchedules } from './finishes/wall-finishes.js';   // 0.10 BK.130
 import { layerInputs, layerQuantities, layerSchedule } from './layer-quantities.js';
 import { describeSchedule, withProps, layOut, flat, officeStandard, fmtVol } from './schedule-layouts.js';
 
-export const FINISH_KEYS = ['roomfinishes', 'wallfinishes', 'zonefinishes', 'finishtotals'];
+export const FINISH_KEYS = ['roomfinishes', 'wallfinishes', 'zonefinishes', 'finishtotals', 'wallpaper', 'curtains'];   // wallpaper (0.13 MW.53): only when a finish is sold in rolls; curtains (0.13 MW.54): only when a window has a curtain or blind
 /** 0.11 BK.130 (bim-core-11): the wall-face finish schedules (only present when the file has wall finishes). */
 export const WALLFACE_KEYS = ['wfaces', 'wfacetotals', 'wfacerooms'];
 
@@ -35,8 +37,9 @@ export const WALLFACE_KEYS = ['wfaces', 'wfacetotals', 'wfacerooms'];
 export function finishSet(w, snap, loopsFor, { units, t, measure = null }) {
   const doc = readFinishes(w);
   const r = finishSchedules(doc, snap, loopsFor, { fmtLen: (mm) => fmtLen(mm, units), fmtArea: (mm2) => fmtArea(mm2, units), fmtVol: (mm3) => fmtVol(mm3, units), t, unit: unitMark(units), measure });
+  try { const c = curtainSchedule(readCurtains(w), r.data.rooms, { fmtLen: (mm) => fmtLen(mm, units), t, unit: unitMark(units) }); if (c) r.curtains = c; } catch (e) { console.error(e); }
   const out = {};
-  for (const k of FINISH_KEYS) out[k] = r[k];
+  for (const k of FINISH_KEYS) if (r[k]) out[k] = r[k];
   Object.defineProperty(out, 'data', { value: r.data, enumerable: false });
   Object.defineProperty(out, 'doc', { value: doc, enumerable: false });
   return out;
@@ -55,7 +58,7 @@ export function modelSchedules(ed, { units = 'mm', t, countBy = 'reported' } = {
   const opts = { fmtLen: (mm) => fmtLen(mm, units), fmtArea: (mm2) => fmtArea(mm2, units), t, unit: unitMark(units), countBy, sideOf: grossSideReader(w), measure, metric: isMetric(units) };
   const all = schedules(snap, roomLoops, opts);
   for (const k of ['doors', 'windows', 'walls', 'rooms']) all[k].title = t('model.sch.' + k);
-  Object.assign(all, quantitySchedules(snap, { ...opts, floors: floorInputs(w, snap, loopsFor), ceilings: ceilingInputs(w, snap, loopsFor), matName: (l) => byId.get(l?.materialId) || null }));
+  Object.assign(all, quantitySchedules(snap, { ...opts, floors: floorInputs(w, snap, loopsFor), ceilings: ceilingInputs(w, snap, loopsFor), stretch: stretchTakeoff(w, snap, loopsFor), beamblock: beamblockInputs(w, snap, loopsFor), matName: (l) => byId.get(l?.materialId) || null }));
   Object.assign(all, finishSet(w, snap, loopsFor, { units, t, measure }));
   // 0.10 BK.130 (bim-finishes-10, landed by bim-core-10): the wall-face finishes (zones, totals by finish, by room), only when the file has wall finishes.
   // Under their own keys: wallfinishes / finishtotals are the room-finish schedules above.
@@ -85,6 +88,10 @@ export function withTables(all, snap) {
   }
   return all;
 }
+/** FX.643 (2026-12-05): the language key of a schedule's name when the schedule carries no title of its own. The structural and framing schedules
+ *  have their names under their own groups, so `'model.sch.' + kind` put the raw key on screen (Project Browser, sheets, the CSV file name). */
+const SCHED_NAME_KEYS = { lumber: 'res.fr.sch.lumber', columns: 'struct.sch.columns', beams: 'struct.sch.beams', footings: 'struct.sch.footings' };
+export const schedNameKey = (kind) => SCHED_NAME_KEYS[kind] || 'model.sch.' + kind;
 export const projectName = (w) => { try { const id = idsOf(w.api, w.mid, 'IFCPROJECT')[0]; const l = id ? w.api.GetLine(w.mid, id, false) : null; return String(val(l?.LongName) || val(l?.Name) || ''); } catch (e) { return ''; } };
 /** One saved set-up filled from the model: the laid-out lines, what the office standard set, and the property columns that found nothing. */
 export function fillSetup(all, setup, { w, units, t, project = '', standard = officeStandard() }) {

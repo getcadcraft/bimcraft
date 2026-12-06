@@ -2,7 +2,7 @@
 title: Rohre und Luftkanäle gegen das Tragwerk prüfen
 summary: Die fertigen Kollisionssätze von Rohren und Luftkanälen gegen Wände, Decken, Träger und Stützen laufen lassen, Führungen finden, die dem Tragwerk näher kommen als ihre Dämmung und ein Spiel, und die Öffnungen auflisten, die Führungen durch Wände und Decken brauchen, als CSV und BCF.
 keywords: mep, Kollision, Kollisionsprüfung, Koordination, Tragwerk, Wände, Decken, Träger, Stützen, Abstand, weiche Kollision, Dämmung, Spiel, Öffnung, Öffnungen, Durchdringung, Hülse, Kern, Bauleistung, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Was Sie tun

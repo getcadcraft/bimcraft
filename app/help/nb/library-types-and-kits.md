@@ -2,7 +2,7 @@
 title: Symboler, typer og eiendeler, prosjektmaler og Quick Kits
 summary: Biblioteket har tre slags elementer (symboler, typer, eiendeler). Legg en type til prosjektet ditt, start fra en delt prosjektmal, legg til en Quick Kit, og del dine egne via bibliotekets opplastingsside.
 keywords: bibliotek, symboler, typer, eiendeler, type, veggtype, gulvtype, takype, himlingstype, prosjektmal, mal, quick kit, sett, dele, last opp, versjon, endringslogg, LOD, klassifisering, lisens, erfaringer fra praksis
-from: e13b0e67
+from: 52213d1f
 ---
 
 ## Formål

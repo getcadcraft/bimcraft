@@ -32,3 +32,24 @@ A pack is a guide. The authority and the registered professional decide what is 
 - A city pack builds on its country's pack: its own steps, drawings and notes win, the country's stay.
 - Anything not read from an official page is marked as a sample or unverified in the pack and where it is shown.
 - You can write a pack for your place and add it in {{ui:Upload a regulations file}}; it is always shown as yours, never as reviewed.
+
+## UK packs
+
+There is one pack for each nation of the United Kingdom, all marked **unchecked** and written from the published documents:
+
+- **England:** Building Regulations (stairs, doors, ramps and escape distance), and a second pack for the planning application's national information requirements.
+- **Wales:** Building Regulations (stairs, doors, ramps and escape distance).
+- **Scotland:** Building Standards (stairs, doors and ramps, domestic).
+- **Northern Ireland:** Building Regulations (stairs, doors, ramps and escape distance).
+
+Tick the nation you build in under {{ui:Building regulations}}. The planning pack lists what an application needs to hold; it has no rules, so nothing is checked against it.
+
+## Write your own pack
+
+A pack is one JSON file: who and where it is for, how far to trust it (`review`), the document it was read from (`source`, with its web address and the day you read it), and a list of rules. Each rule has an `id`, an operator (`<=`, `>=` or `between`), a unit, a value, a label and the clause it comes from. A rule BimCraft knows keeps its own operator and unit, and a pack that writes another is refused with the reason. A pack never holds a standard's text.
+
+1. Write the file, with a clause on every rule.
+2. In {{ui:Settings}} › {{ui:Building regulations}}, choose it under {{ui:Upload a regulations file}}. If it is refused, the message lists every reason.
+3. It appears as {{ui:Your pack}}; tick it, open a model and read the checks in the Problems panel.
+
+Every field, each rule kind with an example, and how to send a pack to the Library are in [Write a regulation pack and test it](topic:write-a-regulation-pack).

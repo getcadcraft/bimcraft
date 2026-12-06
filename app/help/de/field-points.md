@@ -2,7 +2,7 @@
 title: Punkte für das Abstecken und für Bestandskontrollen
 summary: Nummerieren Sie die Stellen, die ein Trupp aus dem Modell absteckt – Stützenmitten, Wandenden, Ankerschrauben, Hülsen, jedes gewählte Element –, schreiben Sie sie für eine Totalstation und lesen Sie danach die gemessenen Bestandspunkte wieder ein, um zu sehen, was abweicht.
 keywords: Absteckpunkte, Abstecken, Absteckung, Totalstation, Vermessung, Punktdatei, csv, txt, pnezd, penzd, xyz, Hochwert, Rechtswert, Höhe, Bestand, Ist, Prüfung, Toleranz, Abweichung, Ankerschrauben, Stützenmitten, Wandenden, Hülsen, Vermessungskoordinaten, Kartenumrechnung
-from: acea9606
+from: 00e14a8c
 ---
 
 Die Registerkarte {{ui:Punkte}} rechts erstellt aus dem geöffneten Modell die Punkte, die ein Trupp auf der Baustelle absteckt, und prüft danach die Punkte, die er misst.

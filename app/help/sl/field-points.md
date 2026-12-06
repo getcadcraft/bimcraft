@@ -2,7 +2,7 @@
 title: Točke za zakoličbo in preverjanje izvedenega stanja
 summary: Oštevilčite mesta, ki jih ekipa zakoliči iz modela, kot so središča stebrov, konci sten, sidrni vijaki, rokavi ali katerikoli izbrani element. Zapišite jih za totalno postajo, nato preberite izmerjene točke izvedenega stanja in preverite, kaj odstopa.
 keywords: točke zakoličbe, zakoličba, zakoličiti, totalna postaja, geodetski posnetek, datoteka točk, csv, txt, pnezd, penzd, xyz, severna koordinata, vzhodna koordinata, višina, izvedeno stanje, preverjanje, odstopanje, toleranca, sidrni vijaki, središča stebrov, konci sten, rokavi, koordinate geodetskega posnetka, pretvorba karte
-from: acea9606
+from: 00e14a8c
 ---
 
 Zavihek {{ui:Točke}} na desni ustvari točke, ki jih ekipa zakoliči na gradbišču iz odprtega modela, in preveri točke, ki jih izmerijo kasneje.

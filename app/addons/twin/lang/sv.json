@@ -22,5 +22,7 @@
   "bt.fit.note": "Detta jämför utrustningens lådor mot väggarnas solider, i plan och i höjd. Dörrar och fönster kontrolleras inte, och flödeslinjen känner inte till väggarna.",
   "bt.carries": "En byggnadsmodell innehåller rum, väggar och nivåer, inte hur maskiner fungerar: hastigheter, tider och styrlogik är de som anges i layouten och panelen nedan. Detta är ingen säkerhetsvalidering.",
   "bt.undo.layout": "Flödeslayout",
-  "bt.undo.anchor": "Flödeslayoutens placering"
+  "bt.undo.anchor": "Flödeslayoutens placering",
+  "bt.x": "X (mm)",
+  "bt.y": "Y (mm)"
 }

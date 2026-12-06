@@ -204,5 +204,14 @@
   "ec.u.give.floor": "Użyj U {si} W/m²K w stratach ciepła ({n} płyt podłogowych, najniższa kondygnacja)",
   "ec.u.env.note": "Przycisk sufitu zapisuje współczynnik U dla całego zestawu z tabeli poddasza do każdego elementu dachu (IfcRoof oraz płyty typu dach); przycisk podłogi zapisuje współczynnik U z tabeli podniesionej podłogi do płyt podłogowych najniższej kondygnacji. Każdy to jeden krok cofnięcia. Płaski strop pod poddaszem nie jest zapisywany: jeśli obciążenia mają się na nim zatrzymywać, wpisz wartość ręcznie.",
   "ec.u.done.roof": "U {si} W/m²K ({u} Btu/h·ft²·°F) zapisano w {n} elementach dachu.",
-  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) zapisano w {n} płytach podłogowych."
+  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) zapisano w {n} płytach podłogowych.",
+  "ec.err.no-model": "Najpierw otwórz model.",
+  "ec.err.u-range": "Współczynnik U jest poza zakresem.",
+  "ec.err.pack": "Nie udało się odczytać pakietu kodu energetycznego: {why}",
+  "ec.lib.ribd.empty": "pusty",
+  "ec.lib.ribd.stray_end": "wiersz {n}: koniec bez obiektu",
+  "ec.lib.ribd.not_understood": "wiersz {n}: nie zrozumiano",
+  "ec.lib.ribd.value": "wiersz {n}: nie zrozumiano wartości",
+  "ec.lib.ribd.not_closed": "ostatni obiekt nie jest zamknięty",
+  "ec.lib.ribd.no_ruleset": "brak wiersza zestawu reguł"
 }

@@ -2,7 +2,7 @@
 title: Izvezi model kao Collada ili za Google Earth
 summary: Zapiši otvorene IFC modele kao Collada (.dae) datoteku za Blender i druge 3D programe ili kao Google Earth paket (.kmz) postavljen tamo gdje je model na karti.
 keywords: collada, dae, kmz, kml, google earth, blender, izvoz, geolokacija, georeferenca, geografska širina, geografska dužina, lokacija, 3D programi
-from: 81cfec09
+from: a8e0d703
 ---
 
 {{ui:Collada}} na traci sa alatima (ili {{ui:Izvezi Collada (.dae, .kmz)…}} u meniju Datoteka u stilovima menija i trake) zapisuje ono što je otvoreno kao Collada 1.4.1: svaki model koji je prikazan, a povezane modele tamo gdje ste ih postavili.

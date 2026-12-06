@@ -2,7 +2,7 @@
 title: Chaguo za wingi zilizowekwa kando kwa kando
 summary: Weka chaguo kadhaa za wingi katika modeli moja, fanya moja kuwa chaguo la sasa, ikague dhidi ya mistari ya ujenzi na haki za kupita za eneo, pokea wingi kutoka ModelCraft, na endeleza chaguo lililochaguliwa kuwa kuta na sakafu.
 keywords: wingi, misa, chaguo, seti ya chaguo, mpango, dhana, muundo wa dhana, hatua ya 2, mbadala, linganisha chaguo, chaguo la sasa, wingi wa jengo, msingi, ujazo, endeleza wingi, haki ya kupita, mstari wa jengo, kurudisha nyuma, modelcraft, civilcraft, eneo la sakafu jumla, push pull
-from: 69a01459
+from: 5cf06f59
 ---
 
 ## Utakachofanya

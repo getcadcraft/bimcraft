@@ -60,6 +60,8 @@
  * `line` (its line number); mepLayout takes `weldCuts` (mm along the drawn line) and cuts straight pipe there, and regenMep writes
  * each part's CadCraft_Spool.
  */
+import { follow as followRuns } from './mep/follow.js';
+import { networkOf, openEnds, planReroute } from './mep/reroute.js';
 import { op } from './model-ops.js';
 import { ids, val } from './ifc-util.js';
 import { round } from './model-write.js';
@@ -120,6 +122,11 @@ export function inlineFits(r, v) {
   return INLINE[v.kind]?.on === r.kind;
 }
 export const DUCT_SHAPES = ['round', 'rect', 'oval'];
+/** What a person picks when drawing a duct: the three shapes and (sg-2460) FLEXIBLE round duct. A flexible duct is stored as shape 'round' with `flex: true`
+ *  (so every size, port and loss rule of a round duct holds for it); the choice value 'flex' is that pair. */
+export const DUCT_TYPES = ['round', 'rect', 'oval', 'flex'];
+export const ductTypeOf = (r) => (r && r.flex && r.shape === 'round' ? 'flex' : r?.shape || 'rect');
+export const ductTypeFields = (v) => (v === 'flex' ? { shape: 'round', flex: true } : { shape: v, flex: false });
 const refuse = (key) => { throw Object.assign(new Error(key), { key }); };
 
 // ---- vectors ----
@@ -150,11 +157,13 @@ export function sectionOf(r) {
   const minDim = carrierOf(r) ? 10 : 50;   // a conduit is narrower than a duct
   if (!(w >= minDim) || !(h >= minDim) || !DUCT_SHAPES.includes(r.shape)) return null;
   if (r.shape === 'oval' && !(w > h)) return null;
-  return { kind: 'duct', round: r.shape === 'round', shape: r.shape, od: r.shape === 'round' ? w : null, w, h, label: r.shape === 'round' ? 'Ø' + Math.round(w) : Math.round(w) + '×' + Math.round(h) };   // i18n-ignore: size marks
+  const flex = !!r.flex && r.shape === 'round' && !carrierOf(r);   // sg-2460: flexible round duct
+  return { kind: 'duct', round: r.shape === 'round', shape: r.shape, ...(flex ? { flex: true } : {}), od: r.shape === 'round' ? w : null, w, h, label: r.shape === 'round' ? 'Ø' + Math.round(w) + (flex ? ' flex' : '') : Math.round(w) + '×' + Math.round(h) };   // i18n-ignore: size marks
 }
 /** The bend's centre-line radius for a turn from d1 to d2 (mm); wd = the width side of the section going into it. */
 function bendR(sec, d1, d2, wd) {
   if (sec.kind === 'pipe') return sec.R;
+  if (sec.flex) return 1.0 * sec.w;   // flexible duct bends at one diameter on the centre line (a smooth sweep, no rigid elbow)
   if (sec.round) return 1.5 * sec.w;
   // one of the side IN the bend's plane: the height when the width side lies along the bend's axis (a turn up or down, or any turn of
   // a riser over its height), else the width. #1988: a turn up of a 559 × 152 duct whose width lay in the plane was drawn at 152,
@@ -189,7 +198,7 @@ function bendAt(P, d1, d2, R) {
 /**
  * What the runs of one level make. runs: [{ guid, kind, system, sec, verts, valves: [{ s (mm along the run), kind }] }]
  * → { runs: Map(guid → { parts: [part] }), error } where a part is
- *   { kind: 'segment', a, b, d, wd }  { kind: 'bend', p0, p1, center, n, th, R, d1, d2, wd }  { kind: 'tee', at, d, bd, m, mb, wd, branch }
+ *   { kind: 'segment', a, b, d, wd }  { kind: 'bend', p0, p1, center, n, th, R, d1, d2, wd }   { kind: 'tee', at, d, bd, m, mb, wd, branch } (0.13 MEP.2: `form: 'wye', angle` too when the branch run is marked `junction: 'wye'` and leans with the flow; still a tee part for the IFC class, the spools and the PCF)
  *   { kind: 'reducer', a, b, d, wd, from, to }  { kind: 'valve', a, b, d, wd, valve }
  * and every part has `ports`: [{ p, out (unit, outward), flow: 'SINK' | 'SOURCE' }].
  */
@@ -215,11 +224,12 @@ export function mepLayout(runs) {
   for (const r of R) for (const e of [0, 1]) {
     const P = endAt(r, e), key = r.guid + ':' + e;
     if (used.has(key)) continue;
+    if (r.ends?.[e]) continue;   // FX.813: an end fixed to a port belongs to that port: never joined to another run's end or stood on a run's line (it was, when the two lay within a duct's width, and which run led then depended on the GUIDs)
     let done = false;
     for (const o of R) {
       if (o === r || o.kind !== r.kind) continue;
       for (const f of [0, 1]) {
-        if (used.has(o.guid + ':' + f)) continue;
+        if (used.has(o.guid + ':' + f) || o.ends?.[f]) continue;
         if (dist(P, endAt(o, f)) <= Math.max(tolOf(r), tolOf(o))) { joins.push({ a: { r, e }, b: { r: o, e: f } }); used.add(key); used.add(o.guid + ':' + f); done = true; break; }
       }
       if (done) break;
@@ -291,11 +301,20 @@ export function mepLayout(runs) {
   // tees: the host is split round the joint, the branch stops short of it
   for (const t of tees) {
     const h = t.host.sec, b = t.branch.sec;
-    const m = Math.max(25, 0.5 * Math.max(b.w, b.h) + 0.25 * Math.max(h.w, h.h)), mb = Math.max(25, 0.5 * Math.max(h.w, h.h) + 0.25 * Math.max(b.w, b.h));
-    t.host.cuts[t.leg].push({ s: t.s, half: m, kind: 'tee', tee: t, m, mb });
+    let m = Math.max(25, 0.5 * Math.max(b.w, b.h) + 0.25 * Math.max(h.w, h.h)), mb = Math.max(25, 0.5 * Math.max(h.w, h.h) + 0.25 * Math.max(b.w, b.h));
     const legB = t.e === 1 ? t.branch.legs.length - 1 : 0;
-    trimBy(t.branch, legB, t.e === 1 ? 1 : 0, mb, { kind: 'tee', at: t.at, other: t.host.guid });
     t.bd = norm(sub(t.e === 1 ? t.branch.verts[t.branch.verts.length - 2] : t.branch.verts[1], t.at));   // from the joint out along the branch
+    // 0.13 MEP.2: a branch marked as a wye that comes in leaning with the flow (at most 60 degrees from the drain's direction) is a WYE: the branch arm leans
+    // downstream, so the body is longer along the drain and along the arm than a square tee's. A square or backward branch stays a tee.
+    const hd = t.host.legs[t.leg].d, lean = dot(hd, mul(t.bd, -1));
+    if (t.branch.junction === 'wye' && lean >= 0.5 && lean < 0.9998) {
+      const th = Math.acos(Math.min(1, lean)), sn = Math.sin(th);
+      t.wye = { angle: th };
+      m = Math.max(25, 0.5 * Math.max(b.w, b.h) / sn + 0.25 * Math.max(h.w, h.h));
+      mb = Math.max(25, 0.5 * Math.max(h.w, h.h) / sn + 0.25 * Math.max(b.w, b.h));
+    }
+    t.host.cuts[t.leg].push({ s: t.s, half: m, kind: 'tee', tee: t, m, mb });
+    trimBy(t.branch, legB, t.e === 1 ? 1 : 0, mb, { kind: 'tee', at: t.at, other: t.host.guid });
   }
   // 0.7: welds that cut straight pipe (spools), by distance along the run
   for (const r of R) for (const s of r.weldCuts || []) {
@@ -336,7 +355,7 @@ export function mepLayout(runs) {
         push({ kind: 'segment', a: add(l.a, mul(l.d, s0)), b: add(l.a, mul(l.d, s1)), d: l.d, wd });
         if (c.kind === 'weld') { s0 = c.s; continue; }
         const a = add(l.a, mul(l.d, c.s - c.half)), b = add(l.a, mul(l.d, c.s + c.half));
-        if (c.kind === 'tee') push({ kind: 'tee', at: c.tee.at, d: l.d, bd: c.tee.bd, m: c.m, mb: c.mb, wd, branchGuid: c.tee.branch.guid, branchSec: c.tee.branch.sec, a, b });
+        if (c.kind === 'tee') push({ kind: 'tee', ...(c.tee.wye ? { form: 'wye', angle: c.tee.wye.angle } : {}), at: c.tee.at, d: l.d, bd: c.tee.bd, m: c.m, mb: c.mb, wd, branchGuid: c.tee.branch.guid, branchSec: c.tee.branch.sec, a, b });
         else push({ kind: 'valve', a, b, d: l.d, wd, valve: c.valve });
         s0 = c.s + c.half;
       }
@@ -401,13 +420,13 @@ export function readRuns(w) {
     out.push({
       id, guid: val(w.api.GetLine(w.mid, id, false).GlobalId), storey: so.get(id), kind, system: String(ps.System || (kind === 'pipe' ? 'cw' : 'supply')),
       points: points.map((q) => [q[0], q[1], q[2] || 0]), mat: String(ps.Material || ''), cls: String(ps.Class || ''), size: String(ps.Size || ''),
-      shape: DUCT_SHAPES.includes(ps.Shape) ? ps.Shape : 'rect', w: mmOf(w, ps.Width), h: mmOf(w, ps.Height), slope: Number(ps.Slope) || 0, flow: Number(ps.Flow) || 0,
-      role: ps.DrainRole === 'main' ? 'main' : 'branch',
+      shape: DUCT_SHAPES.includes(ps.Shape) ? ps.Shape : 'rect', flex: ps.Flex === '1' && ps.Shape === 'round', w: mmOf(w, ps.Width), h: mmOf(w, ps.Height), slope: Number(ps.Slope) || 0, flow: Number(ps.Flow) || 0,
+      role: ps.DrainRole === 'main' ? 'main' : 'branch', junction: ps.Junction === 'wye' ? 'wye' : null,   // 0.13 MEP.2: a branch that joins a drain with a wye
       valves: Array.isArray(valves) ? valves.filter((v) => v && Number.isFinite(v.s) && (VALVE_KINDS[v.kind] || (v.kind === OEM_KIND && typeof v.fam === 'string'))).map((v) => (v.kind === OEM_KIND ? { s: v.s, kind: v.kind, fam: v.fam.slice(0, 40) } : { s: v.s, kind: v.kind })) : [],
       ends: okEnds(readJson(ps.Ends, null)),
       instruments: kind === 'pipe' ? okInstruments(readJson(ps.Instruments, [])) : [], instrumentsSet: ps.Instruments !== undefined,   // 0.11 SU.1561
       insulation: Math.max(0, mmOf(w, ps.Insulation)),   // 0.7 LC.9: insulation thickness (mm), for the soft clearance and openings
-      spoolMax: Math.max(0, Number(ps.SpoolMaxMm) || 0), line: String(ps.Line || ''),
+      spoolMax: Math.max(0, Number(ps.SpoolMaxMm) || 0), line: String(ps.Line || ''), openWhy: String(ps.OpenWhy || ''), openWhySet: ps.OpenWhy !== undefined,   // FX.813: why an end was left open by a move
       fieldWelds: (() => { const f = readJson(ps.FieldWelds, []); return Array.isArray(f) ? f.filter((s) => Number.isFinite(s) && s >= 0 && s < 1e8).slice(0, 500) : []; })(),
       parts: aggKids(w, id),
     });
@@ -427,7 +446,7 @@ function writeDef(w, id, r) {
     ['Valves', 'IFCTEXT', JSON.stringify((r.valves || []).map((v) => (v.fam ? { s: round(v.s, 3), kind: v.kind, fam: v.fam } : { s: round(v.s, 3), kind: v.kind })))],
     ['Ends', 'IFCTEXT', JSON.stringify(okEnds(r.ends || [null, null]))], Lm('Insulation', Math.max(0, Number(r.insulation) || 0)),
     ['SpoolMaxMm', 'IFCREAL', round(Math.max(0, Number(r.spoolMax) || 0), 3)], ['FieldWelds', 'IFCTEXT', JSON.stringify((r.fieldWelds || []).map((s) => round(s, 3)))], ['Line', 'IFCLABEL', String(r.line || '').slice(0, 20)],
-    ['DrainRole', 'IFCLABEL', r.role === 'main' ? 'main' : 'branch'], ['Instruments', 'IFCTEXT', instText(r)]]);
+    ['DrainRole', 'IFCLABEL', r.role === 'main' ? 'main' : 'branch'], ...(r.openWhy || r.openWhySet ? [['OpenWhy', 'IFCLABEL', String(r.openWhy || '')]] : []), ['Instruments', 'IFCTEXT', instText(r)], ...(r.junction === 'wye' ? [['Junction', 'IFCLABEL', 'wye']] : []), ...(r.kind === 'duct' && r.flex && r.shape === 'round' ? [['Flex', 'IFCLABEL', '1']] : [])]);
 }
 /** A run that never had instruments gets no Instruments property (files stay as they were); one that had them keeps '[]' when they are all gone. */
 function instText(r) {
@@ -658,24 +677,27 @@ function specSegmentType(w, spec, sec, rows) {
 /** One part: the element, its shape, type, material, colour, sets and ports (returned for connecting). */
 function writePart(w, r, sec, part, lp) {
   const inl = part.kind === 'valve' ? inlineDef(part.valve) : null;   // 0.9.1: valves, a strainer, dampers, families
-  const [cls4, pre, tcls] = inl ? [inl.cls, inl.pre, inl.tcls] : PART_CLASS[carrierOf(r) || r.kind][part.kind];
+  // sg-2460: a flexible duct is IfcDuctSegment FLEXIBLESEGMENT all the way, its curved pieces too (no rigid elbow, no fitting)
+  const flexSeg = !!sec.flex && (part.kind === 'segment' || part.kind === 'bend'), pk = flexSeg ? 'segment' : part.kind;
+  const [cls4, pre0, tcls] = inl ? [inl.cls, inl.pre, inl.tcls] : PART_CLASS[carrierOf(r) || r.kind][pk];
+  const pre = flexSeg ? 'FLEXIBLESEGMENT' : pre0;
   const predefined = pre;
   const spec = r.kind === 'pipe' ? specOfMaterial(r.mat) : null;   // 0.9.1 #1499: a run drawn in a person's pipe spec
   const sysName = systemLabel(r.kind, r.system);
   const sizeText = part.kind === 'tee' && !sameSec(sec, part.branchSec) ? sec.label + ' × ' + part.branchSec.label : part.kind === 'reducer' ? part.from.label + ' × ' + part.to.label : sec.label;
-  const what = part.kind === 'segment' ? tr(r.kind === 'pipe' ? 'mep.part.pipe' : carrierOf(r) ? 'mep.part.' + carrierOf(r) : 'mep.part.duct') : part.kind === 'valve' ? (inl.fam ? inl.fam.name : tr('mep.valve.' + part.valve.kind)) : tr('mep.fit.' + part.kind + (r.kind === 'duct' && part.kind === 'reducer' ? '.duct' : ''));
+  const what = flexSeg ? tr('mep.part.flex') : part.kind === 'segment' ? tr(r.kind === 'pipe' ? 'mep.part.pipe' : carrierOf(r) ? 'mep.part.' + carrierOf(r) : 'mep.part.duct') : part.kind === 'valve' ? (inl.fam ? inl.fam.name : tr('mep.valve.' + part.valve.kind)) : tr('mep.fit.' + (part.form === 'wye' ? 'wye' : part.kind) + (r.kind === 'duct' && part.kind === 'reducer' ? '.duct' : ''));
   const name = w.L(what + ' ' + sizeText + ' ' + sysName);
   const place = w.H(w.placeAt(lp, 0, 0, 0, 0));
   const objType = part.kind === 'valve' ? w.L(what) : null;
-  const id = w.v4 ? w.make(cls4, w.guid(), w.ownerHistory(), name, null, objType, place, null, null, predefined) : w.make(inl ? inl.x3 : X3_CLASS[part.kind], w.guid(), w.ownerHistory(), name, null, objType || w.L(what), place, null, null);
+  const id = w.v4 ? w.make(cls4, w.guid(), w.ownerHistory(), name, null, objType, place, null, null, predefined) : w.make(inl ? inl.x3 : X3_CLASS[pk], w.guid(), w.ownerHistory(), name, null, objType || w.L(what), place, null, null);
   const body = bodyOf(w, part, sec);
   const reps = [w.rep('body', 'Body', body.type, body.items)];
   if (part.kind === 'segment') reps.push(w.rep('axis', 'Axis', 'Curve3D', [w.polyline3([part.a, part.b])]));
   w.setShape(id, reps);
-  const S = sysOf(r), style = spec?.colour ? w.surfaceStyle('CadCraft MEP spec ' + spec.id, hexRgb(spec.colour)) : w.surfaceStyle('CadCraft MEP ' + r.kind + ' ' + r.system, S.rgb); // i18n-ignore: surface style name written into the model file
+  const S = sysOf(r), style = spec?.colour ? w.surfaceStyle('CadCraft MEP spec ' + spec.id, hexRgb(spec.colour)) : w.surfaceStyle('CadCraft MEP ' + r.kind + ' ' + r.system + (sec.flex ? ' flex' : ''), sec.flex ? S.rgb.map((c) => 0.45 + 0.4 * c) : S.rgb); // i18n-ignore: surface style name written into the model file
   for (const it of body.items) w.styleItem(it, style);
   // type: segments by material and class (or duct shape), fittings and valves by kind
-  const tname = part.kind === 'segment' ? (r.kind === 'pipe' ? tr('mep.type.pipe', { cls: tr('mep.cls.' + (MAT_NAMES[r.mat] ? r.mat : 'steel'), { c: r.cls }) }) : (carrierOf(r) ? tr('mep.part.' + carrierOf(r)) : tr('mep.type.duct.' + sec.shape))) : what;
+  const tname = flexSeg ? tr('mep.type.duct.flex') : part.kind === 'segment' ? (r.kind === 'pipe' ? tr('mep.type.pipe', { cls: tr('mep.cls.' + (MAT_NAMES[r.mat] ? r.mat : 'steel'), { c: r.cls }) }) : (carrierOf(r) ? tr('mep.part.' + carrierOf(r)) : tr('mep.type.duct.' + sec.shape))) : what;
   const run = w.guidOf(r.id), Lm = (k, v) => [k, 'IFCLENGTHMEASURE', round(w.u(v))];
   const Pm = (k, v) => [k, 'IFCPOSITIVELENGTHMEASURE', round(w.u(v))];
   const commonRows = () => [Pm('NominalDiameter', sec.nps * IN), Pm('InnerDiameter', sec.id), Pm('OuterDiameter', sec.od)];
@@ -683,9 +705,9 @@ function writePart(w, r, sec, part, lp) {
     Lm('OuterDiameter', sec.od), Lm('WallThickness', sec.wall), Lm('InnerDiameter', sec.id), ['PressureRating', 'IFCLABEL', sec.p.pn || ''], ['RoughnessMm', 'IFCREAL', spec.roughness], ['WeightKgPerMetre', 'IFCREAL', sec.p.weight],
     ['CheckAgainstProjectStandard', 'IFCBOOLEAN', !!spec.check], ['Source', 'IFCTEXT', spec.source.url]].filter((x) => x[2] !== null && x[2] !== undefined);
   w.relateType(id, spec && part.kind === 'segment' ? specSegmentType(w, spec, sec, { common: commonRows(), spec: specRows() }) : typeOf(w, tcls, tname, predefined));
-  w.associateMaterial(id, w.material(spec ? spec.material || spec.name : r.kind === 'pipe' ? tr(MAT_NAMES[r.mat] || 'mep.mat.steel') : tr('mep.mat.galv')));
-  if (part.kind === 'segment') {
-    const L = dist(part.a, part.b);
+  w.associateMaterial(id, w.material(spec ? spec.material || spec.name : r.kind === 'pipe' ? tr(MAT_NAMES[r.mat] || 'mep.mat.steel') : tr(sec.flex ? 'mep.mat.flex' : 'mep.mat.galv')));
+  if (part.kind === 'segment' || flexSeg) {
+    const L = part.kind === 'bend' ? part.th * part.R : dist(part.a, part.b);   // a flexible duct's curved piece is counted by its arc
     if (r.kind === 'pipe') {
       w.upsertPset(id, 'CadCraft_Pipe', [['Run', 'IFCLABEL', run], ['System', 'IFCLABEL', r.system], ['Material', 'IFCLABEL', r.mat], ['Class', 'IFCLABEL', r.cls], ['NominalSize', 'IFCLABEL', r.size], Lm('OuterDiameter', sec.od), Lm('WallThickness', sec.wall), ['Slope', 'IFCREAL', round(r.slope || 0, 9)], Lm('Length', L)]);
       w.upsertPset(id, 'Pset_PipeSegmentTypeCommon', commonRows());
@@ -693,7 +715,7 @@ function writePart(w, r, sec, part, lp) {
       w.upsertQto(id, 'Qto_PipeSegmentBaseQuantities', [['Length', 'length', L]]);
     } else {
       const per = sec.round ? Math.PI * sec.w : sec.shape === 'oval' ? Math.PI * sec.h + 2 * (sec.w - sec.h) : 2 * (sec.w + sec.h);
-      w.upsertPset(id, 'CadCraft_Duct', [['Run', 'IFCLABEL', run], ['System', 'IFCLABEL', r.system], ['Shape', 'IFCLABEL', sec.shape], Lm('Width', sec.w), Lm('Height', sec.h), Lm('Length', L), ['Flow', 'IFCREAL', round(r.flow || 0, 6)]]);
+      w.upsertPset(id, 'CadCraft_Duct', [['Run', 'IFCLABEL', run], ['System', 'IFCLABEL', r.system], ['Shape', 'IFCLABEL', sec.shape], Lm('Width', sec.w), Lm('Height', sec.h), Lm('Length', L), ['Flow', 'IFCREAL', round(r.flow || 0, 6)], ...(sec.flex ? [['Flexible', 'IFCLABEL', '1']] : [])]);
       w.upsertQto(id, 'Qto_DuctSegmentBaseQuantities', [['Length', 'length', L], ['OuterSurfaceArea', 'area', per * L]]);
     }
   } else if (part.kind === 'valve') {
@@ -719,22 +741,74 @@ function writePart(w, r, sec, part, lp) {
 }
 const sameSec = (a, b) => a.shape === b.shape && Math.abs(a.w - b.w) < 0.5 && Math.abs(a.h - b.h) < 0.5;
 
+/** FX.813: what the last move of equipment did to its network, for the status line: [{ key, fill }] (the equipment panel shows them and empties the list). */
+export const mepNotes = [];
+/** A host may say what is in the way of a re-route (boxes in the storey's plan mm: [{ min, max }]); none by default. */
+let obstacleHook = null;
+export function setMepObstacles(fn) { obstacleHook = fn; }
+export function takeMepNotes() { return mepNotes.splice(0); }
 /** Every run of a level made again: the old parts and ports go, the layout is written, touching ports connected. */
 export function regenMep(w, storey) {
-  const runs = readRuns(w).filter((r) => r.storey === storey);
+  let runs = readRuns(w).filter((r) => r.storey === storey);
   // 0.7: equipment on this level and where its ports are now; fixed run ends go there
   const eqs = readEquipment(w).filter((e) => e.storey === storey);
   const eqPorts = new Map();
   for (const e of eqs) for (const p of portsAt(e)) eqPorts.set(e.guid + '#' + p.name, p);
-  for (const r of runs) {
-    let moved = false;
-    r.ends.forEach((f, k) => {
-      const p = f && eqPorts.get(f.eq + '#' + f.port);
-      if (!p) return;
-      const i = k ? r.points.length - 1 : 0, q = r.points[i];
-      if (dist(q, p.at) > 0.05) { r.points[i] = p.at.map((x) => round(x, 3)); moved = true; }
-    });
-    if (moved) writeDef(w, r.id, r);
+  // FX.813: a run end fixed to a port goes where the port now is, and the rest of the network follows square (mep/follow.js); where that
+  // cannot be done (or the layout would refuse it) the ends alone move, as before
+  const moves = [];
+  for (const r of runs) r.ends.forEach((f, k) => {
+    const p = f && eqPorts.get(f.eq + '#' + f.port);
+    if (!p) return;
+    const i = k ? r.points.length - 1 : 0;
+    if (dist(r.points[i], p.at) > 0.05) moves.push({ run: r, end: k, to: p.at.map((x) => round(x, 3)) });
+  });
+  if (moves.length) {
+    mepNotes.length = 0;
+    const before = new Map(runs.map((r) => [r, r.points]));
+    const net = networkOf(runs, [...new Set(moves.map((m) => m.run))]);
+    const openBefore = openEnds(net, runs);
+    const ok = (rs) => { const L = mepLayout(rs.map((r) => ({ ...r, sec: sectionOf(r), verts: runVertices(r) }))); if (L.error) return L.detail?.run || L.error; return null; };   // the run it refuses, or null
+    const restore = () => { for (const [r, pts] of before) r.points = pts; };
+    let touched = null;
+    try { touched = followRuns(runs, moves, { check: ok }); } catch (e) { touched = null; }
+    // FX.813: stretching the legs must leave nothing open that was not open before; else the network is routed again between its fixed ends
+    if (touched && [...openEnds(net, runs)].some((k) => !openBefore.has(k))) touched = null;
+    if (touched) { for (const r of touched) writeDef(w, r.id, r); }
+    else {
+      restore();
+      let plan = null;
+      try { plan = openBefore.size ? { ok: false, why: 'unsupported' } : planReroute({ net, runs, ports: eqPorts, ok, obstacles: obstacleHook?.(w, storey) || [] }); } catch (e) { plan = { ok: false, why: 'no-route' }; }
+      if (plan.ok) {
+        for (const it of plan.items) {
+          const next = { ...it.run, points: it.points, ends: it.ends, flow: it.flow, shape: it.section.shape, w: it.section.w, h: it.section.h, valves: it.valves, openWhy: '' };
+          if (it.reuse) { writeDef(w, it.run.id, next); relabel(w, it.run.id, next); }
+          else { next.guid = undefined; makeRunElement(w, storey, next); }
+        }
+        const gone = plan.drop.flatMap((r) => r.parts);
+        if (plan.drop.length) w.dropProduct([...plan.drop.map((r) => r.id), ...gone, ...portsOfParts(w, gone)]);
+        runs = readRuns(w).filter((r) => r.storey === storey);
+        const src = plan.items.find((i) => i.ends[0])?.ends[0];
+        mepNotes.push({ key: 'mep.move.rerouted', fill: { n: plan.items.length, tag: eqs.find((e) => e.guid === src?.eq)?.tag || '' } });
+      } else {
+        // joined as far as it goes: the ends move, and every end left open says which branch and why
+        for (const m of moves) m.run.points[m.end ? m.run.points.length - 1 : 0] = m.to;
+        // not even the ends alone can move without breaking the layout: the move is refused, with the reason (nothing is changed)
+        if (ok(runs)) throw Object.assign(new Error('mep.err.move.noroute'), { key: 'mep.err.move.noroute', fill: { why: tr('mep.why.' + (plan.why || 'no-route')) } });
+        const open = openEnds(net, runs), list = [];
+        for (const r of net) {
+          const bad = [0, 1].some((k) => open.has(r.guid + ':' + k) && !openBefore.has(r.guid + ':' + k));
+          const why = bad ? plan.why || 'no-route' : '';
+          if (bad || r.openWhy) { writeDef(w, r.id, { ...r, openWhy: why }); }
+          if (bad) {
+            const f = r.ends.find((x) => x), tag = f && eqs.find((e) => e.guid === f.eq)?.tag;
+            list.push((tag || tr('mep.move.abranch')) + ' (' + tr('mep.why.' + why) + ')');
+          }
+        }
+        for (const m of moves) writeDef(w, m.run.id, m.run);
+        if (list.length) mepNotes.push({ key: 'mep.move.open', fill: { n: list.length, list: list.join('; ') } });
+      }
+    }
   }
   const fresh = [];
   let n = 0;
@@ -893,7 +967,7 @@ export function readFixturePorts(w) {
 function fingerprint(r, lay) {
   const R3 = (q) => q.map((x) => Math.round(x * 10) / 10);
   const sp = r.kind === 'pipe' ? specOfMaterial(r.mat) : null, fams = (r.valves || []).filter((v) => v.fam).map((v) => { const f = familyById(v.fam); return f ? f.id + '@' + f.rev : ''; });
-  const s = JSON.stringify([r.kind, r.system, r.mat, r.cls, r.size, r.shape, Math.round(r.w), Math.round(r.h), round(r.slope || 0, 9), r.flow || 0, r.valves,
+  const s = JSON.stringify([r.kind, r.system, r.mat, r.cls, r.size, r.shape, ...(r.flex ? ['flex'] : []), Math.round(r.w), Math.round(r.h), round(r.slope || 0, 9), r.flow || 0, r.valves,
     ...(sp ? [specStamp(sp.id), sp.standard, sp.joint, sp.roughness, sp.check] : []), ...(fams.length ? [fams] : []),   // 0.9.1: a spec's numbers or a family's ports changed = written again (other runs hash as before)
     ...(spooled(r) ? [r.spoolMax, r.line, (r.breaks || []).map((b) => [Math.round(b.s * 10), b.kind])] : []),
     (lay?.parts || []).map((p) => [p.kind, ...(p.ports || []).map((q) => R3(q.p)), p.kind === 'tee' ? p.branchSec?.label : p.kind === 'reducer' ? [p.from.label, p.to.label] : p.valve?.kind || ''])]);
@@ -940,20 +1014,26 @@ export function drainMinimum(r) {
   return drainSlope(pipeSize(r.mat, r.cls, r.size));
 }
 
+/** The run's assembly element (its definition written; no parts yet): → its express id. regenMep lays the parts out. */
+function makeRunElement(w, storey, s) {
+  const st = w.api.GetLine(w.mid, storey, false);
+  const g = w.gid(s.guid); s.guid = g;
+  const label = tr(s.kind === 'duct' ? 'mep.run.duct' : 'mep.run.pipe');
+  const id = w.make('IFCELEMENTASSEMBLY', g, w.ownerHistory(), w.L(label + ' ' + (sectionOf(s)?.label || '') + ' ' + systemLabel(s.kind, s.system)), null, w.L(s.kind === 'duct' ? 'Duct run' : 'Pipe run'),   // i18n-ignore: IFC ObjectType
+    w.H(w.placeAt(st.ObjectPlacement.value, 0, 0, 0, 0)), null, null, 'NOTDEFINED', 'USERDEFINED');
+  w.noteGuid(g, id);
+  // its own containment (a storey may have several): two people's new runs never write one line
+  w.make('IFCRELCONTAINEDINSPATIALSTRUCTURE', w.guid(), w.ownerHistory(), null, null, [w.H(id)], w.H(storey));
+  writeDef(w, id, s);
+  return id;
+}
 export function placeRun(spec) {
   const s = { ...spec, points: spec.points.map((q) => [q[0], q[1], q[2] || 0]), valves: (spec.valves || []).slice() };
   return op((w) => {
     const storey = w.byGuid(s.storey);
     if (!storey) refuse('model.err.nolevel');
-    const st = w.api.GetLine(w.mid, storey, false);
-    const g = w.gid(s.guid); s.guid = g;
-    const label = tr(s.kind === 'duct' ? 'mep.run.duct' : 'mep.run.pipe');
-    const id = w.make('IFCELEMENTASSEMBLY', g, w.ownerHistory(), w.L(label + ' ' + (sectionOf(s)?.label || '') + ' ' + systemLabel(s.kind, s.system)), null, w.L(s.kind === 'duct' ? 'Duct run' : 'Pipe run'),   // i18n-ignore: IFC ObjectType
-      w.H(w.placeAt(st.ObjectPlacement.value, 0, 0, 0, 0)), null, null, 'NOTDEFINED', 'USERDEFINED');
-    w.noteGuid(g, id);
-    // its own containment (a storey may have several): two people's new runs never write one line
-    w.make('IFCRELCONTAINEDINSPATIALSTRUCTURE', w.guid(), w.ownerHistory(), null, null, [w.H(id)], w.H(storey));
-    writeDef(w, id, s);
+    const id = makeRunElement(w, storey, s);
+    const g = s.guid;
     regenMep(w, storey);
     const r = readRuns(w).find((x) => x.guid === g);
     return { id: r?.parts[0] ?? id, ids: r?.parts || [id], made: new Map([[g, id]]) };
@@ -1096,8 +1176,8 @@ export function pipeForFlow(mat, cls, q, vmax, u = 'in') {
 }
 /** A duct sized by equal friction (the HVAC add-on's sizeSection), in mm: { w, h, v, rate, note } or null. q cfm ('in') or
  *  L/s ('mm'), rate in. w.g./100 ft or Pa/m; shape round | rect | oval with the fixed side h (mm). */
-export function ductForFlow({ q, rate, shape, h, u = 'in' }) {
-  const s = sizeSection({ q, rate, shape, h: h ? (u === 'in' ? h / IN : h) : null, u });
+export function ductForFlow({ q, rate, shape, h, u = 'in', flex = false }) {
+  const s = sizeSection({ q, rate, shape, mat: flex ? 'flex' : 'galv', h: h ? (u === 'in' ? h / IN : h) : null, u });
   if (!s) return null;
   const k = u === 'in' ? IN : 1;
   return { w: s.w * k, h: s.h * k, v: s.V, rate: s.rate, note: s.note };
@@ -1106,7 +1186,7 @@ export function ductForFlow({ q, rate, shape, h, u = 'in' }) {
 export function ductLoss(r, u = 'in') {
   if (r.kind !== 'duct' || !(r.flow > 0)) return null;
   const k = u === 'in' ? IN : 1;
-  return sectionLoss({ q: r.flow, shape: r.shape, w: r.w / k, h: (r.shape === 'round' ? r.w : r.h) / k, u });
+  return sectionLoss({ q: r.flow, mat: r.flex && r.shape === 'round' ? 'flex' : 'galv', shape: r.shape, w: r.w / k, h: (r.shape === 'round' ? r.w : r.h) / k, u });
 }
 
 /** 0.8 EG.1/EG.2 (mep_PART_2): sizes for several runs in ONE undo step — `changes` [{ guid, size?, w?, h? }] (a pipe's size name, a duct's or carrier's width / height in mm). */
@@ -1174,7 +1254,7 @@ export function runSchedules(w) {
       if (ps) {
         const L = (Number(ps.Length) || 0) * w.unitMm;
         if (r.kind === 'pipe') bump(pipes, [r.system, r.mat, r.cls, r.size].join('|'), { system: r.system, mat: r.mat, cls: r.cls, size: r.size, label: sec.label, od: sec.od, p: sec.p }, { length: L, id });
-        else { const per = sec.round ? Math.PI * sec.w : sec.shape === 'oval' ? Math.PI * sec.h + 2 * (sec.w - sec.h) : 2 * (sec.w + sec.h); bump(ducts, [r.system, sec.shape, sec.w, sec.h].join('|'), { system: r.system, shape: sec.shape, label: sec.label, w: sec.w, h: sec.h }, { length: L, area: per * L, id }); }
+        else { const per = sec.round ? Math.PI * sec.w : sec.shape === 'oval' ? Math.PI * sec.h + 2 * (sec.w - sec.h) : 2 * (sec.w + sec.h); bump(ducts, [r.system, sec.flex ? 'flex' : sec.shape, sec.w, sec.h].join('|'), { system: r.system, shape: sec.shape, flex: !!sec.flex, label: sec.label, w: sec.w, h: sec.h }, { length: L, area: per * L, id }); }
         continue;
       }
       const f = w.readPset(id, 'CadCraft_MepFitting') || w.readPset(id, 'CadCraft_Valve');

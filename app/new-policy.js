@@ -38,6 +38,12 @@ export function startSystem({ metricOwn = false, unitsNow = '' } = {}) {
   return { metric: !!metricOwn, units: undefined, from: false };
 }
 
+/** 0.13 sg-2462: the unit a Default Policy fixes (bimcraft.units), or '' when none does (all.system alone leaves the unit free). */
+export function unitsLocked() {
+  const u = policy('bimcraft.units');
+  return METRIC_UNITS.includes(u) || IMPERIAL_UNITS.includes(u) ? u : '';
+}
+
 export function startPolicy({ metricOwn = false, unitsNow = '', wallKeys = [], papers = START_PAPERS, scaleLabel = null } = {}) {
   const sys = startSystem({ metricOwn, unitsNow }), system = sys.metric ? 'metric' : 'imperial', ctx = { system };
   const d = startDefaults({ metric: sys.metric }), from = {};

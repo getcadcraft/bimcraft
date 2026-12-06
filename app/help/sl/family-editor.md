@@ -2,7 +2,7 @@
 title: Uredi družino
 summary: Spremenite parametre, formule in telesa družine, prikažite dele s parametrom Da / Ne, režite in združujte telesa, dodajte priključke za cevi in kanale ter si oglejte rezultat, narisan iz IFC, ki ga bo shranil.
 keywords: urejevalnik družin, uredi družino, parameter, parametri, formula, formule, vidnost, da ne, telo, telesa, kvader, iztisnina, iztisni, zavrti, potegni po poti, profil, lok, boolove operacije, odreži, združi, razlika, unija, ročaj, ročaji, delovna ravnina, skica, nova družina, priključek, priključki, vrata, odtok, vodovod, zračni kanal
-from: 1ab31c10
+from: ee52caf1
 ---
 
 ## Odprite urejevalnik

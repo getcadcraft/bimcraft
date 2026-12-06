@@ -2,7 +2,7 @@
 title: မော်ဒယ်ကို Collada သို့မဟုတ် Google Earth အတွက် ထုတ်ရန်
 summary: ဖွင့်ထားသော IFC မော်ဒယ်များကို Blender နှင့် အခြား 3D ပရိုဂရမ်များအတွက် Collada (.dae) ဖိုင်အဖြစ်၊ သို့မဟုတ် မြေပုံပေါ်ရှိ နေရာတွင် ထားသော Google Earth အထုပ် (.kmz) အဖြစ် ရေးသားပါ။
 keywords: collada, dae, kmz, kml, google earth, blender, ထုတ်ရန်, geolocation, georeference, လတ္တီတွဒ်, လောင်ဂျီတွဒ်, တည်နေရာ, 3D ပရိုဂရမ်များ
-from: 81cfec09
+from: a8e0d703
 ---
 
 {{ui:Collada}} toolbar ခလုတ် (သို့မဟုတ် menu နှင့် ribbon ပုံစံများရှိ File menu ထဲမှ {{ui:Export Collada (.dae, .kmz)…}}) က ဖွင့်ထားသည့်အရာများကို Collada 1.4.1 အဖြစ် ရေးသားသည်။ ပြနေသော မော်ဒယ်အားလုံး၊ ပေါင်းစပ်ထားသော မော်ဒယ်များကို သင်နေရာချထားသည့်အတိုင်း ရေးသည်။

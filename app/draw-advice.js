@@ -98,7 +98,7 @@ export function modelAdvice(m, cap = 40) {
   for (const w of m.walls || []) put('wall', wallAdvice(w.len), w.guid, 'Wall');
   for (const l of m.levels || []) put('level', levelAdvice(l.height), l.guid, l.name || 'Level');
   for (const d of m.dormers || []) put('dormer', dormerAdvice(d), d.guid, 'Dormer');
-  for (const p of m.pads || []) put('pad', padAdvice(p), p.guid, 'Building pad');
+  for (const p of m.pads || []) put('pad', padAdvice(p), p.guid, 'Building pad'); // i18n-ignore: fallback label of an element with no name, like Stair and Wall beside it
   return out;
 }
 

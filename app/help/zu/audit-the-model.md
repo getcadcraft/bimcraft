@@ -2,7 +2,7 @@
 title: Hlola imodeli: amagumbi, amathegi, i-LOD, ukungqubuzana nezixhumanisi
 summary: Qalisa izinhlolo ezilungele amagumbi angaqanjwanga, amathegi alahlekile, izinto ezingaphansi kwe-level of development esicelwa yisigaba sephrojekthi, ukungqubuzana phakathi kwezizinda nezixhumanisi ze-LOD 350. Iseluleko kuphela: akukho okuvinjelwayo.
 keywords: ukuhlola, ukuhlola, igumbi elingaqanjwanga, ithegi elilahlekile, mark, lod, level of development, milestone, isigaba, ukungqubuzana, isizinda, ukuxhumana, ixhumano, lod 350, ukuvulwa, ilintel, ikhanda, ukungena, isleeve, ipayipi, umoya, izinkinga, umbiko wokuhlola, iseluleko
-from: cc83a14d
+from: 89006c59
 ---
 
 ## Okuzokwenza

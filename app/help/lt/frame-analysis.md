@@ -2,7 +2,7 @@
 title: Konstrukcinio karkaso analizė
 summary: Modelio sijų, kolonų ir įstrižainių jėgos, atramų reakcijos ir deformacijos pagal jūsų nustatytus apkrovų atvejus ir derinius, išsaugoti IFC faile. Analizės priemonė, o ne normos patikra.
 keywords: analizė, vienetai, pėdos ir coliai, rodomas vienetas, konstrukcinė analizė, projektavimo patikrinimai, panaudojimas, valcuotas, suvirintas, AISC 360, EN 1993-1-1, karkaso analizė, analitinis modelis, standumo metodas, apkrovos, apkrovos atvejis, derinys, nuolatinė apkrova, kintama apkrova, savasvoris, atramų reakcijos, lenkimo momentas, skersinė jėga, ašinė jėga, poslinkis, deformuota forma, atramos, įtvirtinta, laisvai atremta, atlaisvinimas, ataskaita, pdf, csv, craftscript, frame3d, sijos, kolonos, elementai
-from: b93b58c4
+from: 65507b1b
 ---
 
 Dešinėje esantis skirtukas {{ui:Analizė}} randa atviro modelio sijų, kolonų ir įstrižainių jėgas, kolonų pagrindų reakcijas ir tai, kiek lenkiasi elementai, pagal jūsų nurodytas apkrovas.

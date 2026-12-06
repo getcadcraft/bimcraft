@@ -2,7 +2,7 @@
 title: Darba plakne: iestatīt, parādīt, skatīties tieši uz to
 summary: Darba plakne ir plakne, ko izmanto modeļa līnijas, modeļa teksts un Darba plaknes skatītājs. Iestatiet to uz līmeni, virsmu, nosauktu atsauces plakni vai līniju; parādiet to skatos; atveriet skatītāju, lai zīmētu uz vertikālas plaknes.
 keywords: darba plakne, iestatīt darba plakni, rādīt darba plakni, atsauces plakne, darba plaknes skatītājs, nosaukta plakne, virsma, līmenis, vertikāla plakne, zīmēt uz sienas, fasādes rasējums, piesaiste, izlīdzināšana, atsauces plakne
-from: 8aceee1d
+from: 0a10b5c2
 ---
 
 ## Ko jūs darīsiet

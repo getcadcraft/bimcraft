@@ -10,7 +10,7 @@ keywords: unverified, verified, checked, field verified, as built, as-built, lod
 
 Keep track of what in the model somebody has actually looked at. An element has one of three marks, or none:
 
-- **Unverified**: the program recognised it from a PDF, a scanned drawing, a traced drawing or a point cloud scan. Nobody has checked it yet.
+- **Unverified**: the program recognized it from a PDF, a scanned drawing, a traced drawing or a point cloud scan. Nobody has checked it yet.
 - **Checked**: a person compared it with the drawing it came from.
 - **Field-verified (LOD 500)**: a person measured it on site. Who, when and how are kept with it.
 - **No mark**: drawn by a person. The model makes no claim about it.

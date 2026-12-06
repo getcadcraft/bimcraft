@@ -2,7 +2,7 @@
 title: د پیرودونکي IDS سره د ماډل کتنه
 summary: هغه .ids فایل پورته کړئ چې تاسو ته راکړل شوی و، او د IFC وړاندې کولو دمخه په ستونزو کې هر هغه عنصر وګورئ چې پرې نه رسي.
 keywords: ids, information delivery specification, buildingsmart, اړتیاوې, سپارنه, کتنه, اعتبار, qa, eir, bep, ځانګړتیا, طبقه بندي, مواد, پیرود
-from: 7b960222
+from: bfb7e801
 ---
 
 ## تاسو به څه وکړئ

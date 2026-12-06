@@ -2,7 +2,7 @@
 title: Enviar tubagem para um programa de tensões ou isométricos, e ler de volta (PCF)
 summary: Escreva os troços de tubagem do modelo como ficheiro de componentes de tubagem PCF, ou leia um ficheiro PCF de um programa de análise de tensões ou de isométricos e desenhe a sua tubagem como troços.
 keywords: pcf, ficheiro de componentes de tubagem, análise de tensões, isométrico, isométricos, exportar, importar, tubagem, instalação industrial, tubo de aço, transferir um trabalho, outro software
-from: 24f91355
+from: 428995f1
 ---
 
 ## O que vai fazer

@@ -35,5 +35,6 @@
   "room.model": "Pomieszczenie z modelu",
   "room.pick": "Wybierz pomieszczenie…",
   "room.none": "W modelu nie ma jeszcze pomieszczeń",
-  "err.noroom": "Tego pomieszczenia nie ma już w modelu."
+  "err.noroom": "Tego pomieszczenia nie ma już w modelu.",
+  "hazard.option": "{label} — {density} mm/min na {area} m²"
 }

@@ -2,7 +2,7 @@
 title: Sien wat oor vyftig jaar slyt
 summary: Die vensters, deure, afwerkings en die dak wat die model bevat, hul diensleeftye, die jare waarin elk vervang word, en die koste per jaar en die huidige waarde daarvan wanneer jy 'n koste per eenheid intik.
 keywords: lewensiklus, lewenssiklus, diensleeftyd, vervanging, instandhouding, koste, huidige waarde, diskonto, inflasie, 50 jaar, vensters, verf, dak, afwerkings, hele lewensduur
-from: 1b849545
+from: 389136eb
 ---
 
 Die {{ui:Lewensiklusaansig}}-afdeling van die linkerpaneel lys wat die model bevat wat slyt, en wanneer dit oor die studietydperk (aanvanklik 50 jaar) vervang word. Niks in die model word verander nie.

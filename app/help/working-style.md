@@ -38,7 +38,7 @@ Copies of elevations and sections go on your own sheets like the views they came
 3. {{ui:Apply}} keeps the pen in the IFC with the view shown: a plan, a ceiling plan, a callout or a duplicated view. Pens made before 0.9 were kept in the browser; {{ui:Keep these in the file}} moves them.
 4. Sheets and the PDF draw every pen as the screen shows it.
 
-To print through a pen table instead, set {{ui:Print}} in the Pens row to {{ui:Through a pen table}}, then pick a table (colour, monochrome, grayscale) or {{ui:Edit pen table…}}: each colour gets the colour, weight and screening it prints with. The table is CadCraft's plot style file, so {{ui:Import…}} takes a table made in the CadCraft app and {{ui:Export}} gives one back. The model keeps its choice; with none, the working style decides.
+To print through a pen table instead, set {{ui:Print}} in the Pens row to {{ui:Through a pen table}}, then pick a table (color, monochrome, grayscale) or {{ui:Edit pen table…}}: each color gets the color, weight and screening it prints with. The table is CadCraft's plot style file, so {{ui:Import…}} takes a table made in the CadCraft app and {{ui:Export}} gives one back. The model keeps its choice; with none, the working style decides.
 
 ## Report an element as another class
 

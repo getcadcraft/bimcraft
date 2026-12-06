@@ -2,7 +2,7 @@
 title: Špecifikácie potrubia, ventily, klapky a rodiny výrobcov
 summary: Nastavte si vlastné špecifikácie potrubia (tabuľky rozmerov s materiálom, spojom a drsnosťou), uložené v súbore modelu; na trasy umiestnite ventily, sitko a klapky; a vložte model ventilu alebo zariadenia od výrobcu ako rodinu s prípojnými portami.
 keywords: špecifikácia potrubia, špecifikácie potrubia, špecifikácia potrubia podľa triedy, trieda potrubia, vlastné potrubie, tabuľka rozmerov, rúrka, hygienická rúrka, nerezová oceľ, tabuľka, vonkajší priemer, hrúbka steny, vnútorný priemer, drsnosť, menovitý tlak, csv, json, import, export, tabuľkový hárok, norma, bpe, din, en 10357, en 10255, ventil, ventily, motýľový ventil, vyvažovací ventil, regulačný ventil, sitko, klapka, objemová klapka, požiarna klapka, oem, výrobca, rodina, rodiny, porty, pripojenie, step, obj, gltf, ifc, radiátor, konvektor, panelové vykurovacie teleso, vzduchotechnická jednotka, difúzor, mriežka
-from: bc2f7c4e
+from: 5ac7b7b4
 ---
 
 ## Čo urobíte

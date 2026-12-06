@@ -9,13 +9,14 @@ import { designSvg, parseTitleSvg } from './title-svg.js';
 const NS = 'http://www.w3.org/2000/svg';
 const FIELDS = ['title', 'number', 'project', 'company', 'name', 'date', 'drawn-by', 'checked-by', 'revision', 'scale', 'client'];
 
-export function openTitleDesigner({ el, dialog, btn, field, t, save, papers }) {
+export function openTitleDesigner({ el, dialog, btn, field, t, save, papers, groups = [] }) {   // 0.13 MW.83: groups = the project information's groups [{ name, fields: [{ key, name }] }], listed by group in the field pick
   let [pw, ph] = papers[0].size, shapes = [], tool = 'rect', draft = null;
   const stage = el('div', { className: 'bc-sh-stage bc-td-stage', 'data-td-stage': '' });
   const name = el('input', { type: 'text', className: 'bc-input', 'data-td-name': '', maxLength: 60, placeholder: t('sf.tname.ph') });
   const paper = el('select', { className: 'select-cc', 'data-td-paper': '' }, ...papers.map((p, i) => el('option', { value: String(i) }, p.label)));
   const words = el('input', { type: 'text', className: 'bc-input', 'data-td-words': '', maxLength: 80, value: '' });
-  const pick = el('select', { className: 'select-cc', 'data-td-field': '' }, el('option', { value: '' }, t('sf.d.ownwords')), ...FIELDS.map((k) => el('option', { value: k }, t('sf.d.f.' + k))));
+  const pick = el('select', { className: 'select-cc', 'data-td-field': '' }, el('option', { value: '' }, t('sf.d.ownwords')), ...FIELDS.map((k) => el('option', { value: k }, t('sf.d.f.' + k))),
+    ...groups.filter((g) => g.fields.length).map((g) => el('optgroup', { label: g.name, 'data-td-group': g.name }, ...g.fields.map((f) => el('option', { value: '@' + f.key }, f.name)))));
   pick.addEventListener('change', () => { if (pick.value) words.value = '{{' + pick.value + '}}'; });
   const size = el('input', { type: 'text', className: 'bc-input bc-num', 'data-td-size': '', value: '3.5' });
   const hint = el('p', { className: 'bc-muted', 'data-td-hint': '' });

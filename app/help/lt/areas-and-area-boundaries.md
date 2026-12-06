@@ -2,7 +2,7 @@
 title: Plotai ir ploto ribos
 summary: Matuokite bendrą pastato plotą arba nuomojamą plotą ribų viduje, kurias nubrėžiate arba paimate iš sienų, ir išvardykite plotus žiniaraštyje.
 keywords: plotas, plotai, ploto riba, ploto schema, bendras pastato plotas, bendras grindų plotas, GFA, nuomojamas, ploto planas, plotų žiniaraštis, sienų pasirinkimas, neuždarytas
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## Ką darysite

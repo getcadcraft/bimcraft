@@ -2,7 +2,7 @@
 title: Työtaso: aseta, näytä, katso suoraan siihen
 summary: Työtaso on taso, jota mallin viivat, mallin teksti ja Työtason katselija käyttävät. Aseta se tasolle, pinnalle, nimetylle viitetasolle tai viivalle; näytä se näkymissä; avaa katselija piirtääksesi pystysuoralle tasolle.
 keywords: työtaso, aseta työtaso, näytä työtaso, viitetaso, työtason katselija, nimetty taso, pinta, taso, pystysuora taso, piirrä seinälle, julkisivupiirros, tartunta, kohdistus, ref plane
-from: 8aceee1d
+from: 0a10b5c2
 ---
 
 ## Mitä teet

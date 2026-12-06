@@ -2,7 +2,7 @@
 title: 帷幕系統：格線上的玻璃牆與豎框
 summary: 像牆一樣繪製帷幕系統，或將其放在一個面上，然後設定其格線與豎框。它會儲存為含有窗格與豎框的 IfcCurtainWall。
 keywords: 帷幕系統, 帷幕牆, 帷幕格線, 豎框, 玻璃, 店面, 玻璃牆, 面板, 窗格, 依面, 面, 量體, 格線, 間距, 斷面, 橫框, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## 操作目標

@@ -2,7 +2,7 @@
 title: Bindingsverk i vegger, dekker og tak
 summary: Lag stendere, svill, overliggere, bjelkelag, sperrer eller takstoler fra modellen og behold dem med den; de lages på nytt når veggene, åpningene, dekkene eller taket endres, og tabellen Trelast er kappelisten.
 keywords: TJI, I-bjelke, spennetabell for bjelkelag, last inn en tabell, bindingsverk, binding, ramme, stender, stendere, svill, toppsvill, undersvill, overligger, kongestender, jackstender, trimmer, korte stendere, blokking, hjørne, California-hjørne, T-skjøt, bjelkelag, randbjelke, sperre, valmsperre, rennesperre, kortsperre, mønebjelke, takbjelke, bindebjelke, takstol, trelast, kappeliste, board feet, 2x4, 2x6, senteravstand
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## Hva du skal gjøre

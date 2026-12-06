@@ -2,7 +2,7 @@
 title: Verificare il modello: locali, etichette, LOD, interferenze e interfacce
 summary: Eseguire controlli pronti su locali senza nome, etichette mancanti, elementi sotto il livello di sviluppo richiesto dalla fase di progetto, interferenze tra discipline e interfacce LOD 350. Solo consigli: nulla viene bloccato.
 keywords: audit, controllo, locale senza nome, etichetta mancante, marcatura, lod, livello di sviluppo, milestone, fase, interferenza, disciplina, coordinamento, interfaccia, lod 350, apertura, architrave, cordolo, penetrazione, guaina, tubazione, canale, problemi, rapporto di controllo, consultivo
-from: cc83a14d
+from: 89006c59
 ---
 
 ## Cosa farai

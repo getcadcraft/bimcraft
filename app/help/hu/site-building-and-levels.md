@@ -2,7 +2,7 @@
 title: A telek, az rajta álló épület és szintjei
 summary: Rajzolja meg a telek körvonalát, helyezze el és forgassa el az épületet a telken, adjon hozzá szinteket megadott magasságokban vagy ossza fel az épület magasságát, és rajzoljon a kiválasztott szinten.
 keywords: telek, telekterv, építési vonal, hátrálás, szolgalmi jog, átjárási jog, telekhatár, telek, parcella, határ, épület elhelyezése, épület forgatása, szintek, emeletek, szintek hozzáadása, magasság felosztása, szintmagasság, IfcSite, IfcBuilding, IfcBuildingStorey, térbeli szerkezet
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Mit fog csinálni

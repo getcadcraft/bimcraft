@@ -20,7 +20,7 @@ Draw the boundaries of an area scheme, place areas inside them, and read the tot
 1. Choose {{ui:Area Boundary}}. In the row choose the {{ui:Scheme}}: Gross building or Rentable. Each scheme has its own boundaries.
 2. Choose how to make the lines in {{ui:Make by}}:
    - **Draw**: click point after point.
-   - **Pick walls: centre line**: click a wall, and its centre line is a boundary.
+   - **Pick walls: center line**: click a wall, and its center line is a boundary.
    - **Pick walls: the face clicked**: click a wall on the side you want; that face is the boundary. For gross building area click the outside of the outer walls.
 3. Choose {{ui:Area}}. Choose the same scheme, type a name, number or type if you like, and click inside the boundaries.
 4. The area is measured at once. Pick it to change its name, number or type in Properties.
@@ -47,7 +47,7 @@ An area is an IfcSpace with no body: PredefinedType GFA for the gross building s
 ## Not built yet
 
 - Schemes of your own (only Gross building and Rentable).
-- Colour fills by area type.
+- Color fills by area type.
 - Rules that place the boundary for you, such as "to the glass line".
 
 See also [Rooms and room separators](topic:rooms-and-separators), [Room and area tags](topic:room-and-area-tags).

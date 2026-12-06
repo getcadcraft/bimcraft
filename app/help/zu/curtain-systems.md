@@ -2,7 +2,7 @@
 title: Uhlelo lwekhethini: izindonga zengilazi ngegridi, nemiqamelo
 summary: Donsa uhlelo lwekhethini njengodonga noma ulibeke ebusweni, bese usetha imigqa yegridi nemiqamelo yalo. Lulondolozwa njenge-IfcCurtainWall namapaneli ayo nemiqamelo.
 keywords: uhlelo lwekhethini, udonga lwekhethini, igridi yekhethini, umqamelo, ukugcwaliswa ngengilazi, ifasiteli lesitolo, udonga lwengilazi, ipaneli, ifasiteli, ngobuso, ubuso, ubuningi, umugqa wegridi, ubude, iprofayili, umphezulu ophansi, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## Okuzokwenza

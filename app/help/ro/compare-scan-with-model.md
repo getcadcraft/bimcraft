@@ -2,7 +2,7 @@
 title: Compararea unei scanări cu modelul și cu programul 4D
 summary: Judecați fiecare element al modelului față de un nor de puncte deschis (construit, parțial, lipsă, neatins), vedeți procentul construit, colorați modelul după acesta și, cu un program 4D încărcat, listați ce este în urma sau în avansul zilei 4D.
 keywords: scanare, nor de puncte, progres, procent finalizat, construit, lipsă, în urma programului, în avans, 4D, progres pe șantier, abatere, as-built, scanare laser, dronă, comparare
-from: 6fdc9003
+from: e1bb2ce0
 ---
 
 Deschideți un IFC, deschideți un nor de puncte lângă el (vedeți [Nori de puncte](topic:point-clouds)) și plasați-l pe model. Secțiunea {{ui:Compararea scanării cu modelul}} apare în panoul din dreapta cât timp un nor este deschis.

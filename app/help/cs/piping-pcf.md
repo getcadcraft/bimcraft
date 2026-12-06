@@ -2,7 +2,7 @@
 title: Odeslání potrubí do programu pro pevnostní výpočty nebo izometrie a načtení zpět (PCF)
 summary: Zapište trasy potrubí modelu jako soubor komponent potrubí PCF, nebo načtěte soubor PCF z programu pro pevnostní výpočty nebo izometrie a nakreslete jeho potrubí jako trasy.
 keywords: pcf, soubor komponent potrubí, pevnostní analýza, izometrie, izometrie, export, import, potrubí, zařízení, ocelové potrubí, přenos zakázky, jiný software
-from: 24f91355
+from: 428995f1
 ---
 
 ## Co uděláte

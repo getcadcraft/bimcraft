@@ -2,7 +2,7 @@
 title: 유형 팩: 벽 유형을 열린 파일로 공유
 summary: 벽 유형을 레이어, 재료, 태그, 분류 코드, 패밀리와 함께 열린 파일 하나(일반 JSON 또는 IFC)로 저장하고 다른 프로젝트에 추가합니다. 다른 프로그램의 IFC 파일에 든 벽 유형도 읽을 수 있습니다.
 keywords: 유형 팩, 유형, 벽 유형, 공유, 내보내기, 가져오기, 라이브러리, 열린 형식, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, 재료, 레이어, 템플릿, 사무소 표준, 패밀리
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## 할 일

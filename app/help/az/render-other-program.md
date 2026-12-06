@@ -2,7 +2,7 @@
 title: Şəkli başqa proqramla çəkmək
 summary: Öz yol izləyicimiz Vizuallaşdırma şəklini çəkir; başqa proqram bunu yalnız CadCraft Studio-da vizuallaşdırma mühərriki əlavəsi vasitəsilə edə bilər. Nə ötürülür və niyə bəzi proqramlar heç vaxt təklif olunmur.
 keywords: vizuallaşdırma, mühərrik, xarici proqram, əlavə mühərriki, studio, fon, növbə, usd, gltf, çəkilən, blender, gpl
-from: 652b413c
+from: d7eb620b
 ---
 
 {{ui:Vizuallaşdırma}} şəklini **öz mühərriklərimiz** çəkir: Sürətli və Yol izləyici, brauzerdə və CadCraft Studio-da. Başqa proqram şəkli yalnız **vizuallaşdırma mühərriki əlavəsi** gətirdikdə çəkə bilər: bax [Əlavə ilə vizuallaşdırma mühərriki əlavə etmək](topic:render-engine-addons). Səhnəni başqa proqrama aparıb orada işləmək üçün [Səhnəni başqa proqramda açmaq](topic:render-open-in) və ya [Səhnəni oyun mühərrikinə göndərmək](topic:render-unreal) istifadə edin.

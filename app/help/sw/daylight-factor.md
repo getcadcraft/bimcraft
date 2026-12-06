@@ -2,7 +2,7 @@
 title: Kadiria mwanga wa mchana katika kila chumba
 summary: Kipengele cha wastani cha mwanga wa mchana cha kila chumba kutokana na madirisha yake, nyuso zake za ndani na anga ambalo kila dirisha linaona, huku pembe ya anga ikipimwa kwenye modeli. Ni kadirio la awali la usanifu, si uigaji wala ukaguzi wa kanuni.
 keywords: mwanga wa mchana, kipengele cha mwanga wa mchana, wastani wa kipengele cha mwanga wa mchana, adf, sehemu wima ya anga, vsc, faida ya jua, jua, thamani g, gridi, mtiririko uliogawanywa, sehemu ya anga, sehemu inayoakisiwa ndani, mwanga wa asili, dirisha, uwekaji wa vioo, pembe ya anga, kizuizi, kivuli, varanda, ukingo wa paa, uakisi, upitishaji, usanifu wa awali, uchambuzi, vyumba, nafasi
-from: 5f300a78
+from: e38556ad
 ---
 
 Kichupo cha {{ui:Mwanga wa mchana}} katika paneli ya kulia hukokotoa **wastani wa kipengele cha mwanga wa mchana** wa kila chumba: ni kiasi gani cha mwanga wa anga lenye mawingu nje kinachofika chumbani, kwa wastani, kama asilimia. Kinasoma vyumba (nafasi) na madirisha ya modeli ya IFC iliyofunguliwa. Hakuna kinachobadilishwa kwenye modeli na hakuna kinachopakiwa.

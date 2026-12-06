@@ -204,5 +204,14 @@
   "ec.u.give.floor": "Usar U {si} W/m²K en la pérdida de calor ({n} losas de piso, nivel más bajo)",
   "ec.u.env.note": "El botón de techo escribe el valor U de la tabla de ático (ensamblaje completo) en cada elemento de cubierta (IfcRoof y losas tipificadas como cubierta); el botón de piso escribe el valor U de la tabla de piso elevado en las losas de piso del nivel más bajo. Un paso de deshacer cada uno. Una losa de techo plana bajo un ático no se escribe: asígnele la cifra a mano si las cargas se detienen allí.",
   "ec.u.done.roof": "U {si} W/m²K ({u} Btu/h·ft²·°F) escrito en {n} elementos de cubierta.",
-  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) escrito en {n} losas de piso."
+  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) escrito en {n} losas de piso.",
+  "ec.err.no-model": "Abra primero un modelo.",
+  "ec.err.u-range": "El valor U está fuera de rango.",
+  "ec.err.pack": "No se pudo leer el paquete de código de energía: {why}",
+  "ec.lib.ribd.empty": "vacío",
+  "ec.lib.ribd.stray_end": "línea {n}: un final sin objeto",
+  "ec.lib.ribd.not_understood": "línea {n}: no reconocido",
+  "ec.lib.ribd.value": "línea {n}: valor no reconocido",
+  "ec.lib.ribd.not_closed": "el último objeto no está cerrado",
+  "ec.lib.ribd.no_ruleset": "no hay línea de conjunto de reglas"
 }

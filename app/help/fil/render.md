@@ -2,7 +2,7 @@
 title: Mag-render ng larawan ng modelo
 summary: Gumawa ng larawan ng 3D view na parang liwanag ng araw: langit, araw sa latitude ng site, malambot na anino, salamin na bintana; sa WebGPU, path traced sa graphics card, may langit, camera, paghahalo ng ilaw, grading, fog at render queue.
 keywords: render, preset, presets, scene preset, panloob, panlabas, section view, gabi, isang click, rendering, path tracing, path traced, ray tracing, global illumination, reflections, refraction, high quality, litrato, photoreal, realistic, larawan, image, png, still, langit, araw, liwanag ng araw, anino, malambot na anino, ambient occlusion, salamin, bintana, metal, materyal, exposure, liwanag, maulap, takipsilim, studio, presentation, visualization, webgpu, denoise, physical sky, hdri, ies, depth of field, panorama, white balance, paghahalo ng ilaw, render elements, exr, 16-bit png, fog, caustics, render queue
-from: beb74cc7
+from: fe98df4c
 ---
 
 Ang {{ui:Render}} sa toolbar ay gumagawa ng larawan ng 3D view na mukhang liwanag ng araw: langit, ang araw sa posisyong ibinibigay ng latitude ng site, malambot na anino, liwanag mula sa buong langit na nagpapadilim sa mga sulok, at mga kulay na mukhang salamin o metal. Hindi binabago ang modelo at ang file.

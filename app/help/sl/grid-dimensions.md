@@ -2,7 +2,7 @@
 title: Kotiranje mreže
 summary: Prikaz razmika med sosednjimi osmi mreže in skupne velikosti mreže na tlorisu vsake etaže, shranjeno v IFC in sledi mreži, ko se osi spremenijo.
 keywords: mreža, dimenzije mreže, kota, razmik, polja, skupna velikost, mehurčki, stebrna mreža, tloris, list
-from: aaea5d08
+from: 731c6299
 ---
 
 ## Kaj boste naredili

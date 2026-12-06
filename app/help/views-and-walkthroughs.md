@@ -28,7 +28,7 @@ The arrows change the order, the pencil renames, the bin deletes. Each change is
 3. Walk with {{key:W}} {{key:A}} {{key:S}} {{key:D}} and look round with the mouse.
 4. Click {{ui:Stop recording}}. The walk is saved as "Walk 1", with its length.
 
-Click a walk to play it back as you walked it. {{key:Esc}} stops it.
+Click a walk to play it back as you walked it. {{key:Esc}} stops it. Doors open for the walker as you [walked](topic:walk) them (the video below does not show them open yet).
 
 ## Render a walkthrough as a video
 

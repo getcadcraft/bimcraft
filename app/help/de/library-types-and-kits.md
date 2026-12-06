@@ -2,7 +2,7 @@
 title: Symbole, Typen und Assets, Projektvorlagen und Quick Kits
 summary: Die Bibliothek hat drei Arten von Elementen (Symbole, Typen, Assets). Fügen Sie einem Projekt einen Typ hinzu, beginnen Sie mit einer geteilten Projektvorlage, fügen Sie ein Quick Kit hinzu und teilen Sie eigene über die Upload-Seite der Bibliothek.
 keywords: Bibliothek, Symbole, Typen, Assets, Typ, Wandtyp, Bodentyp, Dachtyp, Deckentyp, Projektvorlage, Vorlage, Quick Kit, Kit, teilen, hochladen, Version, Änderungsprotokoll, LOD, Klassifikation, Lizenz, Notizen aus der Praxis
-from: e13b0e67
+from: 52213d1f
 ---
 
 ## Was Sie tun

@@ -2,7 +2,7 @@
 title: "Klimafremtider: oversvømmelse, hede og skovbrand i 2050 og 2080"
 summary: Kør oversvømmelsen, energiåret og en skovbrandsscreening igen med fremtidigt klima (scenarierne SSP2-4.5 og SSP5-8.5, årene 2050 og 2080) fra en klimadatapakke, vist ved siden af nutiden.
 keywords: klima, klimaforandringer, fremtid, 2050, 2080, ssp, cmip6, scenarie, havniveau, oversvømmelse, hede, vejrfil, epw, morph, energyplus, skovbrand, buskbrand, brandvejr
-from: 224ecd08
+from: 2ca4d3c5
 ---
 
 De klimatiske tal kommer fra en **datapakke**, ikke fra appen. Slå add-on'en {{ui:Klimafremtider}} til under Indstillinger › Add-ons, eller indlæs en datapakkefil, du selv har, i blokken {{ui:Klimafremtid}}.

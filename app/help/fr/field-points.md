@@ -2,7 +2,7 @@
 title: Points d'implantation et contrôles de récolement
 summary: Numérotez les emplacements à implanter sur le chantier à partir du modèle — axes de poteaux, extrémités de murs, tiges d'ancrage, fourreaux, tout élément que vous sélectionnez — écrivez-les pour une station totale, puis relevez les points récolés par l'équipe et voyez ce qui est hors tolérance.
 keywords: points d'implantation, implantation, implanter, piquetage, station totale, levé, fichier de points, csv, txt, pnezd, penzd, xyz, nord, est, altitude, récolement, récolé, contrôle, tolérance, écart, tiges d'ancrage, axes de poteaux, extrémités de murs, fourreaux, coordonnées topographiques, conversion cartographique
-from: acea9606
+from: 00e14a8c
 ---
 
 L'onglet {{ui:Points}}, à droite, crée les points qu'une équipe implante sur le chantier à partir du modèle ouvert, et contrôle les points qu'elle mesure ensuite.

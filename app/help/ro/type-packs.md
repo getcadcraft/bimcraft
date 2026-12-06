@@ -2,7 +2,7 @@
 title: Pachete de tipuri: partajarea tipurilor de pereți ca fișiere deschise
 summary: Salvați tipurile de pereți cu straturile, materialele, etichetele și codurile de clasificare, și familiile, ca un singur fișier deschis (JSON simplu sau IFC), și adăugați-le în alt proiect. Tipurile de pereți dintr-un fișier IFC de la alt program pot fi citite și ele.
 keywords: pachet de tipuri, tipuri, tip de perete, partajare, export, import, bibliotecă, format deschis, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, materiale, straturi, șablon, standard de birou, familii
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## Ce veți face

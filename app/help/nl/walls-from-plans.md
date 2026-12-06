@@ -2,7 +2,7 @@
 title: Wanden uit een set plattegronden (PDF of scan)
 summary: Maak van de pagina's van een PDF, of van een gescande tekening, wanden, deuren en ramen, met één niveau per pagina en de pagina bewaard onder elke plattegrond.
 keywords: pdf, plattegronden, set plattegronden, scan, gescande tekening, tiff, overtrekken, wanden uit een pdf, wanden uit een scan, niveaus, pagina's, schaal, deuren, ramen, draairichting, dorpel, onderlegger
-from: b70d9db7
+from: 1939c396
 ---
 
 ## Wat u gaat doen

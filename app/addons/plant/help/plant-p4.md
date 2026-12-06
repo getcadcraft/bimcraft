@@ -20,4 +20,4 @@ The recipe is JSON (steps with a duration and the class of equipment, and the eq
 
 ## Live values
 
-Paste readings as CSV with the header `tag,time,value,quality` and press **Show the values**: the equipment whose Tag matches is tinted in the 3D view by its state (green ok, red high or bad, blue low, grey stale). **Clear the tint** takes it off. Read only: nothing here controls equipment, and nothing here is an alarm system.
+Paste readings as CSV with the header `tag,time,value,quality` and press **Show the values**: the equipment whose Tag matches is tinted in the 3D view by its state (green ok, red high or bad, blue low, gray stale). **Clear the tint** takes it off. Read only: nothing here controls equipment, and nothing here is an alarm system.

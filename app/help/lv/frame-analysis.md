@@ -2,7 +2,7 @@
 title: Konstrukcijas karkasa aprēķins
 summary: Modeļa sijas, kolonnas un saites — spēki, reakcijas un pārvietojumi zem jūsu iestatītajiem slodžu gadījumiem un kombinācijām, saglabāti IFC failā. Aprēķina palīglīdzeklis, nevis normatīvu pārbaude.
 keywords: aprēķins, vienības, pēdas un collas, attēlošanas vienība, konstrukcijas aprēķins, projektēšanas pārbaudes, izmantojums, valcēts, metināts, AISC 360, EN 1993-1-1, karkasa aprēķins, analītiskais modelis, stingumu metode, slodzes, slodzes gadījums, kombinācija, pastāvīgā slodze, mainīgā slodze, pašsvars, reakcijas, lieces moments, bīde, normālspēks, pārvietojums, deformētā forma, balsti, šarnīrveida, iestiprināts, atbrīvojums, pārskats, pdf, csv, craftscript, frame3d, sijas, kolonnas, elementi
-from: b93b58c4
+from: 65507b1b
 ---
 
 Cilne {{ui:Aprēķins}} labajā pusē atrod spēkus atvērtā modeļa sijās, kolonnās un saitēs, reakcijas kolonnu pamatos un to, cik stipri elementi liecas, jūsu ievadītajām slodzēm.

@@ -2,7 +2,7 @@
 title: Reproducí una inundación, viento o terremoto en el edificio
 summary: Agua que sube por los ambientes, presión del viento en cada piso, o un terremoto que sacude los pisos, reproducidos en un plano o una elevación con un deslizador de tiempo. Modelos simples con sus supuestos listados; no es una verificación de norma ni un diseño estructural.
 keywords: peligro, inundación, viento, terremoto, sísmico, deriva, balanceo, cortante basal, nivel de agua, clima, escenario, nivel del mar, reproducción, piso, periodo
-from: ff0d34d1
+from: cf376286
 ---
 
 La sección {{ui:Reproducción de peligro}} del panel izquierdo reproduce un peligro en el modelo IFC abierto. Nada del modelo se cambia.

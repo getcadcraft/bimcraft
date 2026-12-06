@@ -204,5 +204,14 @@
   "ec.u.give.floor": "Sebenzisa i-U {si} W/m²K emthwalweni wokushisa (amaslebhu ezitezi ayi-{n}, izinga eliphansi kakhulu)",
   "ec.u.env.note": "Inkinobho yesiling ibhala i-U-factor yethebula lesicabha esiphelele kuwo wonke ama-roof element (i-IfcRoof namaslebhu ahlelwe njengophahla); inkinobho yesitezi ibhala i-U-factor yethebula lesitezi esiphakanyisiwe kumaslebhu ezitezi ezingaphansi kakhulu. Kokubili kuyisenzo esisodwa sokuhlehlisa ngasinye. Isiling seslebhu esiphansi ngaphansi kwesicabha asibhalwa: nikeza inani ngesandla uma imithwalo imi lapho.",
   "ec.u.done.roof": "I-U {si} W/m²K ({u} Btu/h·ft²·°F) ibhalwe kuma-roof element angu-{n}.",
-  "ec.u.done.floor": "I-U {si} W/m²K ({u} Btu/h·ft²·°F) ibhalwe kumaslebhu ezitezi angu-{n}."
+  "ec.u.done.floor": "I-U {si} W/m²K ({u} Btu/h·ft²·°F) ibhalwe kumaslebhu ezitezi angu-{n}.",
+  "ec.err.no-model": "Vula imodeli kuqala.",
+  "ec.err.u-range": "I-U-factor ingaphandle kobubanzi.",
+  "ec.err.pack": "Iphakheji yekhodi yamandla alikwazanga ukufundwa: {why}",
+  "ec.lib.ribd.empty": "okungenalutho",
+  "ec.lib.ribd.stray_end": "umugqa {n}: isiphetho esingenayo into",
+  "ec.lib.ribd.not_understood": "umugqa {n}: akuqondakali",
+  "ec.lib.ribd.value": "umugqa {n}: inani aliqondakali",
+  "ec.lib.ribd.not_closed": "into yokugcina ayivalwanga",
+  "ec.lib.ribd.no_ruleset": "akukho mugqa wemithetho"
 }

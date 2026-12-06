@@ -2,7 +2,7 @@
 title: Beton elementlərini yoxlayın və seysmik yükləri hesablayın
 summary: Açıq modelin beton tirlərini və sütunlarını təyin edin, ACI 318-19-a görə yoxlayın, sərt döşəmələrdə ASCE 7-22-yə görə ekvivalent üfüqi qüvvələr yaradın və mərtəbə sürüşməsinə baxın. Mühəndis üçün yoxlama vasitəsi.
 keywords: beton, armaturlu beton, ACI 318, ACI 318-19, armatur, tir, sütun, kəsmə, bağlar, seysmik, zəlzələ, ekvivalent üfüqi qüvvə, ELF, ASCE 7-22, sürüşmə, mərtəbə sürüşməsi, döşəmələr, sərt diafraqma, mərtəbə çəkisi, istifadə dərəcəsi, konstruktiv, mühəndis, təhlil
-from: 2f342e72
+from: 2b979335
 ---
 
 {{ui:Analiz}} sekmәsindәki {{ui:Beton elementləri}} və {{ui:Seysmik yüklər}} blokları açıq IFC-nin armaturlu beton tirlərini və sütunlarını yoxlayır və onun çərçivəsinin döşəmələrində zəlzələnin yanal qüvvələrini yaradır. Onlar DetailCraft-ın eyni blokları ilə eynidir, {{ui:Analiz}} sekmәsinin təhlilindən sonra işə düşür və digər təhlil parametrləri ilə birlikdə IFC-də saxlanılır.

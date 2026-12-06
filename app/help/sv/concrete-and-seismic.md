@@ -2,7 +2,7 @@
 title: Kontrollera betongelement och skapa seismiska laster
 summary: Ställ in armeringsjärnen i betongbalkar och pelare i den öppna modellen, kontrollera dem enligt ACI 318-19, beräkna ekvivalenta horisontella krafter enligt ASCE 7-22 på styva bjälklag, och se våningsdrift. Ett hjälpmedel för en ingenjör att granska.
 keywords: betong, armerad betong, ACI 318, ACI 318-19, armering, balk, pelare, skjuvning, bygel, seismisk, jordbävning, ekvivalent horisontell kraft, ELF, ASCE 7-22, drift, våningsdrift, bjälklag, styvt membran, våningsvikt, utnyttjande, konstruktion, ingenjör, analys
-from: 2f342e72
+from: 2b979335
 ---
 
 Blocken {{ui:Betongelement}} och {{ui:Seismiska laster}} i fliken {{ui:Analys}} kontrollerar armerade betongbalkar och pelare i den öppna IFC-modellen, och beräknar jordbävningens sidokrafter på modellens bjälklag. De är samma block som i DetailCraft, körs efter analysen i fliken {{ui:Analys}} och sparas i IFC-filen tillsammans med de andra analysinställningarna.

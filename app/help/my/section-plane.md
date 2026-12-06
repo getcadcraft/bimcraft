@@ -2,7 +2,7 @@
 title: IFC မော်ဒယ်ကို section plane ဖြင့် ဖြတ်ခြင်း
 summary: 3D မော်ဒယ်ကို အပေါ်၊ ရှေ့ သို့မဟုတ် ဘေးမှ ဖြတ်ပါ၊ သို့မဟုတ် section box သို့မဟုတ် စောင်းမျက်နှာများပါသော ထုထည်အတွင်းရှိသာ ထားပါ၊ အတွင်းကို ကြည့်ရန်။ ဖြတ်ချက်ကို ဆွဲ သို့မဟုတ် ရိုက်၍ ရွှေ့ပါ၊ လှန်ပါ၊ ဖြတ်ချက်က ပြသမည့်အရာကို ရွေးပါ။
 keywords: ဖြတ်ပိုင်း, section plane, section box, grips, ဆွဲရန်, margin, selection box, clip box, ဖြတ်ခြင်း, clipping, slice, plan cut, floor plan, elevation, အတွင်း, interior, လှန်ရန်, offset, section volume, stepped section, L-shaped, စောင်းခြင်း, sloping cut, oblique plane, extra plane
-from: 6315e71a
+from: 404982de
 ---
 
 ## ဘာလုပ်ရမလဲ

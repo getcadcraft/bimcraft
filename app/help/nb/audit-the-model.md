@@ -2,7 +2,7 @@
 title: Kontroller modellen: rom, merkelapper, LOD, kollisjoner og grensesnitt
 summary: Kjør ferdige kontroller for rom uten navn, manglende merkelapper, elementer under utviklingsnivået prosjektetappen krever, kollisjoner mellom fag og LOD 350-grensesnitt. Kun råd: ingenting blokkeres.
 keywords: kontroll, sjekk, rom uten navn, manglende merkelapp, merke, lod, utviklingsnivå, milepæl, etappe, kollisjon, fag, koordinering, grensesnitt, lod 350, åpning, overligger, bjelke, gjennomføring, hylse, rør, kanal, problemer, kontrollrapport, rådgivende
-from: cc83a14d
+from: 89006c59
 ---
 
 ## Hva du skal gjøre

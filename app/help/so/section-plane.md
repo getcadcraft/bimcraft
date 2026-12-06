@@ -2,7 +2,7 @@
 title: Ka goy moodelka IFC qorshe goyn
 summary: Ka goy moodelka 3D sare, hore ama dhinac, ama ku hay oo keliya waxa ku jira sanduuqa goynta ama mug sanduuqyo badan oo wejiyo janjeersan leh, si aad dhex u aragto; dhaqaajiso goynta adigoo jiidaya ama qorayo, rog, oo dooro waxa goynta muujiyo.
 keywords: goyn, qorshe goyn, sanduuqa goynta, qabsashada, jiid, margin, sanduuqa dooridda, sanduuqa jarista, goy, jarista, qorshaha goynta, qorshe dhul, muuqaal dhinac, dhex, gudaha, rog, offset, mugga goynta, goyn tallaabo leh, qaab L, janjeer, goyn janjeersan, qorshe dheeri ah
-from: 6315e71a
+from: 404982de
 ---
 
 ## Waxa aad samayn doontid

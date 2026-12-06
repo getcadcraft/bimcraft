@@ -2,7 +2,7 @@
 title: Verwarming en koeling controleren met EnergyPlus
 summary: Schrijf het model als EnergyPlus-bestand, of voer EnergyPlus versie 26.2.0 erop uit in de browser, en vergelijk de ontwerpbelastingen met de snelle hulp voor verwarming en koeling. Een tweede mening voor het vroege ontwerp, geen berekening voor naleving.
 keywords: energyplus, energiesimulatie, ontwerpdag, verwarmingsbelasting, koelbelasting, weerbestand, epw, idf, thermische massa, jaarlijkse energie, simuleren
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## Wat u gaat doen

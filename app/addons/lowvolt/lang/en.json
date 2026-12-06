@@ -581,5 +581,19 @@
  "ccnet.stab.singularfault": "The network cannot be reduced during or after the fault: opening those branches islands it.",
  "ccnet.stab.lost": "Machines pull more than 180° apart {t} s after the start: synchronism is lost for this clearing time.",
  "ccnet.cdf.busline": "bus line {n}",
- "ccnet.cdf.branchline": "branch line {n}"
+ "ccnet.cdf.branchline": "branch line {n}",
+ "lowvolt.sample.project": "Workshop",
+ "lowvolt.sample.source": "Transformer T1",
+ "lowvolt.sample.main": "Main board",
+ "lowvolt.sample.workshop": "Workshop board",
+ "lowvolt.sample.feeder": "Feeder to workshop board",
+ "lowvolt.sample.charging": "Vehicle charging",
+ "lowvolt.sample.chargepoints": "Charging points",
+ "lowvolt.sample.compressor": "Compressor",
+ "lowvolt.sample.compmotor": "Compressor motor",
+ "lowvolt.sample.sockets": "Sockets",
+ "lowvolt.sample.outlets": "Socket outlets",
+ "lowvolt.sample.lighting": "Lighting",
+ "lowvolt.sample.luminaires": "Luminaires",
+ "lowvolt.lib.project": "Low-voltage calculation"
 }

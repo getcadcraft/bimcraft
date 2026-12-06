@@ -58,12 +58,12 @@ export function readPack(text) {
 
 // ------------------------------------------------------------------------------------------------ a CSV from a factor database or a cost book
 const SYN = {
-  name: ['name', 'material', 'description', 'product', 'item', 'material name', 'item description', 'component'],
-  unit: ['unit', 'declared unit', 'uom', 'units', 'functional unit', 'u m'],
-  gwp: ['gwp', 'gwp total', 'gwp a1 a3', 'a1 a3', 'a1a3', 'embodied carbon', 'ec', 'kgco2e', 'carbon', 'co2e', 'gwp kgco2e', 'embodied carbon kgco2e'],
-  density: ['density', 'density kg m3', 'density kg/m3'],
-  mat: ['material', 'material cost', 'mat', 'material unit cost', 'bare material', 'unit cost', 'price', 'cost'],
-  lab: ['labor', 'labour', 'labor cost', 'labour cost', 'bare labor', 'lab'],
+  name: ['name', 'material', 'description', 'product', 'item', 'material name', 'item description', 'component'], // i18n-ignore: matching words of a CSV header, units and a source citation, not UI text
+  unit: ['unit', 'declared unit', 'uom', 'units', 'functional unit', 'u m'], // i18n-ignore: matching words of a CSV header, units and a source citation, not UI text
+  gwp: ['gwp', 'gwp total', 'gwp a1 a3', 'a1 a3', 'a1a3', 'embodied carbon', 'ec', 'kgco2e', 'carbon', 'co2e', 'gwp kgco2e', 'embodied carbon kgco2e'], // i18n-ignore: matching words of a CSV header, units and a source citation, not UI text
+  density: ['density', 'density kg m3', 'density kg/m3'], // i18n-ignore: matching words of a CSV header, units and a source citation, not UI text
+  mat: ['material', 'material cost', 'mat', 'material unit cost', 'bare material', 'unit cost', 'price', 'cost'], // i18n-ignore: matching words of a CSV header, units and a source citation, not UI text
+  lab: ['labor', 'labour', 'labor cost', 'labor cost', 'bare labor', 'lab'], // i18n-ignore: matching words of a CSV header, units and a source citation, not UI text
 };
 function pickCols(head, map, want, syn) {
   const h = head.map((x) => norm(x));
@@ -97,27 +97,27 @@ export function carbonFromFile(text, opts = {}) {
     let id = slug(g(c.name)); for (let n = 2; seen.has(id); n++) id = slug(g(c.name)).slice(0, 44) + '-' + n; seen.add(id);
     // a per-kg figure needs a density to meet the model's volumes: the file's, the caller's, else the starter table's for that name (said in the note)
     let dens = num(g(c.density)) ?? opts.density ?? null, dnote = '';
-    if (u[0] === 'kg' && dens === null) { const m = matchRow(STARTER, { material: g(c.name), name: g(c.name) }); if (m) { dens = m.density; dnote = ' Density ' + m.density + ' kg/m³ from the starter table.'; } }
-    const cl = cleanRow({ id, match: [g(c.name)], classes: [], basis: u[0], density: dens, a1a3: gwp * u[1], source: opts.source || 'your file', checked: false, note: IMPORT_LABEL + dnote });
+    if (u[0] === 'kg' && dens === null) { const m = matchRow(STARTER, { material: g(c.name), name: g(c.name) }); if (m) { dens = m.density; dnote = ' Density ' + m.density + ' kg/m³ from the starter table.'; } } // i18n-ignore: text stored in the imported row (note, source label)
+    const cl = cleanRow({ id, match: [g(c.name)], classes: [], basis: u[0], density: dens, a1a3: gwp * u[1], source: opts.source || 'your file', checked: false, note: IMPORT_LABEL + dnote }); // i18n-ignore: text stored in the imported row (note, source label)
     if (!cl.row) { errors.push({ line: r.line, code: cl.errors[0] }); continue; }
     rows.push({ ...cl.row, origin: 'yours' });
   }
   return { rows, errors, columns: c };
 }
 
-const PRICE_UNITS = { m3: 'm3', m2: 'm2', m: 'm', kg: 'kg', item: 'item', ea: 'item', each: 'item', cy: 'cy', cf: 'cf', sf: 'sf', lf: 'lf', 'cu yd': 'cy', 'cu ft': 'cf', 'sq ft': 'sf', 'l f': 'lf', 's f': 'sf', 'c y': 'cy', 'c f': 'cf', e: 'item', 'e a': 'item' };
+const PRICE_UNITS = { m3: 'm3', m2: 'm2', m: 'm', kg: 'kg', item: 'item', ea: 'item', each: 'item', cy: 'cy', cf: 'cf', sf: 'sf', lf: 'lf', 'cu yd': 'cy', 'cu ft': 'cf', 'sq ft': 'sf', 'l f': 'lf', 's f': 'sf', 'c y': 'cy', 'c f': 'cf', e: 'item', 'e a': 'item' }; // i18n-ignore: matching words of a CSV header, units and a source citation, not UI text
 export function priceFromCostBook(text, opts = {}) {
   const all = parseCsv(text);
   if (all.length < 2) return { rows: [], errors: [{ line: 0, code: 'empty' }], columns: {} };
   const head = all[0].cells.map((x) => x.trim());
-  const c = pickCols(head, opts.map, ['name', 'unit', 'mat', 'lab', 'density'], { ...SYN, name: ['description', 'item description', 'item', 'name'], mat: ['material cost', 'bare material', 'material', 'mat', 'unit cost', 'price', 'cost'] });
+  const c = pickCols(head, opts.map, ['name', 'unit', 'mat', 'lab', 'density'], { ...SYN, name: ['description', 'item description', 'item', 'name'], mat: ['material cost', 'bare material', 'material', 'mat', 'unit cost', 'price', 'cost'] }); // i18n-ignore: matching words of a CSV header, units and a source citation, not UI text
   if (c.name < 0 || c.unit < 0 || (c.mat < 0 && c.lab < 0)) return { rows: [], errors: [{ line: all[0].line, code: 'header' }], columns: c };
   const rows = [], errors = [], seen = new Set();
   for (const r of all.slice(1, 5001)) {
     const g = (i) => (i >= 0 ? unguard(String(r.cells[i] ?? '')) : '');
     const unit = PRICE_UNITS[norm(g(c.unit))] || PRICE_UNITS[g(c.unit).trim().toLowerCase()];
     let id = slug(g(c.name)); for (let n = 2; seen.has(id); n++) id = slug(g(c.name)).slice(0, 44) + '-' + n; seen.add(id);
-    const cl = cleanPriceRow({ id, match: [g(c.name)], classes: [], unit, density: num(g(c.density)), mat: num(g(c.mat)) ?? 0, lab: num(g(c.lab)) ?? 0, waste: opts.waste ?? 0, source: opts.source || 'your cost book', note: IMPORT_LABEL });
+    const cl = cleanPriceRow({ id, match: [g(c.name)], classes: [], unit, density: num(g(c.density)), mat: num(g(c.mat)) ?? 0, lab: num(g(c.lab)) ?? 0, waste: opts.waste ?? 0, source: opts.source || 'your cost book', note: IMPORT_LABEL }); // i18n-ignore: text stored in the imported row (note, source label)
     if (!cl.row) { errors.push({ line: r.line, code: cl.errors[0] }); continue; }
     rows.push(cl.row);
   }
@@ -156,7 +156,7 @@ export function parsePvgis(j) {
   if (n.some((x) => !x)) return null;
   const ghi = sum.map((s, m) => r2(s / n[m] / DIM[m])), tAmb = ts.map((s, m) => r2(s / n[m]));
   if (ghi.some((x) => x < 0 || x > 12) || tAmb.some((x) => !Number.isFinite(x))) return null;
-  return { ghi, tAmb, source: 'PVGIS MRcalc monthly (H(h)_m kWh/m²/month ÷ days, T2m °C)' };
+  return { ghi, tAmb, source: 'PVGIS MRcalc monthly (H(h)_m kWh/m²/month ÷ days, T2m °C)' }; // i18n-ignore: matching words of a CSV header, units and a source citation, not UI text
 }
 // `direct`: can a web page read the answer? Measured from a page on getcadcraft.com on 2026-10-30 (browser-pvclimate.mjs): NASA POWER answers with
 // open CORS headers (12 monthly values); PVGIS answers without them and the browser refuses to hand the page the reply, so its link is opened

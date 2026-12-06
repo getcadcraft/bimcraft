@@ -2,7 +2,7 @@
 title: Ruudustiku mõõtmine
 summary: Näita naabruses olevate ruudustikujoonte vahet ja ruudustiku üldmõõtu iga korruse plaanil. Mõõdud salvestatakse IFC-sse ning järgivad ruudustikku, kui jooni muudetakse.
 keywords: ruudustik, ruudustiku mõõdud, mõõt, vahe, sammud, üldmõõt, ringid, postiruudustik, plaan, leht
-from: aaea5d08
+from: 731c6299
 ---
 
 ## Mida teete

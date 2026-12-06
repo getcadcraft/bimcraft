@@ -2,7 +2,7 @@
 title: Áreas y límites de área
 summary: Mida el área bruta de edificación o el área rentable dentro de las líneas de límite que dibuje o tome de los muros, y liste las áreas en un cuadro.
 keywords: área, áreas, límite de área, esquema de área, área bruta de edificación, área bruta de piso, GFA, rentable, plano de áreas, cuadro de áreas, seleccionar muros, sin cerrar
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## Qué hará

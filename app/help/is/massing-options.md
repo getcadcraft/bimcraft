@@ -2,7 +2,7 @@
 title: Rúmmálsvalkostir hlið við hlið
 summary: Geymdu nokkra rúmmálsvalkosti í sama líkani, veldu einn sem núverandi valkost, athugaðu hann við byggingarlínur og kvaðir lóðarinnar, taktu inn rúmmál úr ModelCraft og þróaðu valinn valkost í veggi og gólf.
 keywords: rúmmál, massi, valkostur, valkostir, valkostasafn, tillaga, hugmynd, hugmyndahönnun, stig 2, aðrir kostir, bera saman valkosti, núverandi valkostur, byggingarrúmmál, ýta toga, modelcraft, civilcraft, brúttóflatarmál gólfs, grunnflötur, rúmmál, þróa rúmmál, kvöð, afturdráttur, byggingarlína
-from: 69a01459
+from: 5cf06f59
 ---
 
 ## Hvað þú gerir

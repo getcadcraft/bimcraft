@@ -2,7 +2,7 @@
 title: Vizualizarea mai multor modele IFC împreună
 summary: Adăugați mai multe fișiere IFC în scenă, de exemplu de arhitectură, structură și instalații, vedeți-le în aceleași coordonate, mutați unul, ascundeți unul și alegeți care se editează.
 keywords: federare, model federat, mai multe modele, mai multe fișiere, combinare, suprapunere, coordonare, disciplină, structură, mep, instalații, decalaj, mutare model, model activ, adăugare model
-from: df0efbbf
+from: 39de34c6
 ---
 
 ## Ce veți face

@@ -2,7 +2,7 @@
 title: "Klimatframtider: 2050 och 2080 översvämning, värme och skogsbrand"
 summary: Kör översvämningen, energiåret och en skogsbrandsscreening igen med framtida klimat (scenarierna SSP2-4.5 och SSP5-8.5, åren 2050 och 2080) från ett klimatdatapaket, visat bredvid nutid.
 keywords: klimat, klimatförändring, framtid, 2050, 2080, ssp, cmip6, scenario, havsnivåhöjning, översvämning, värme, väderfil, epw, morph, energyplus, skogsbrand, brandväder
-from: 224ecd08
+from: 2ca4d3c5
 ---
 
 Klimatsiffrorna kommer från ett **datapaket**, inte från appen. Slå på tillägget {{ui:Climate futures}} i Inställningar › Tillägg, eller läs in en egen paketfil i blocket {{ui:Klimatframtid}}.

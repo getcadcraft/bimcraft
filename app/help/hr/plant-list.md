@@ -2,7 +2,7 @@
 title: Postavljanje biljaka iz knjižnice
 summary: Odaberite biljku iz izvora Biljke u knjižnici, s njezinim simbolom u tlocrtu i veličinom u zreloj dobi, te je postavite u model.
 keywords: biljke, drveće, grmlje, krajobraz, vrste, popis biljaka, knjižnica, cc0, simbol, zrela veličina
-from: be597e59
+from: 68845002
 ---
 
 ## Što ćete raditi

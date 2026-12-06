@@ -2,7 +2,7 @@
 title: Het terrein, het gebouw erop en de niveaus
 summary: Teken de contour van het terrein, plaats en draai het gebouw op het terrein, voeg niveaus toe op opgegeven hoogten of splits de gebouwhoogte, en teken op het niveau dat u kiest.
 keywords: terrein, terreinplan, bouwlijn, terugligging, erfdienstbaarheid, doorgangsrecht, perceelgrens, perceel, kavel, grens, gebouwplaatsing, gebouw draaien, gebouw plaatsen, niveaus, verdiepingen, niveaus toevoegen, hoogte splitsen, verdieping tot verdieping, IfcSite, IfcBuilding, IfcBuildingStorey, ruimtelijke structuur
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Wat u gaat doen

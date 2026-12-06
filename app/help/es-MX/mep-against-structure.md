@@ -2,7 +2,7 @@
 title: Revisar tuberías y ductos contra la estructura
 summary: Ejecute los conjuntos de interferencias predefinidos de tuberías y ductos contra muros, losas, vigas y columnas, encuentre tramos más cerca de la estructura de lo que permiten su aislamiento y una separación, y liste los pasos que necesitan los tramos a través de muros y losas en CSV y BCF.
 keywords: mep, interferencia, detección de interferencias, coordinación, estructura, muros, losas, vigas, columnas, holgura, interferencia blanda, aislamiento, separación, paso, pasos, penetración, manguito, núcleo, trabajo de obra civil, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Qué hará

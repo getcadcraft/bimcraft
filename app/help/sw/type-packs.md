@@ -2,7 +2,7 @@
 title: Vifurushi vya aina: shiriki aina za kuta kama faili huria
 summary: Hifadhi aina za kuta pamoja na tabaka zao, vifaa, lebo na misimbo ya uainishaji, na familia, kama faili moja huria (JSON ya kawaida au IFC), kisha ziongeze kwenye mradi mwingine. Aina za kuta za faili la IFC kutoka programu nyingine nazo zinaweza kusomwa.
 keywords: kifurushi cha aina, aina, aina ya ukuta, shiriki, hamisha, ingiza, maktaba, umbizo huria, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, vifaa, tabaka, kiolezo, kiwango cha ofisi, familia
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## Utakachofanya

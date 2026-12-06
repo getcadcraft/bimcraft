@@ -2,7 +2,7 @@
 title: Massa-opsies langs mekaar gehou
 summary: Hou verskeie massa-opsies in dieselfde model, maak een die huidige opsie, kontroleer dit teen die terrein se boulyne en serwitute, neem massa van ModelCraft oor, en ontwikkel die gekose opsie in mure en vloere.
 keywords: massa, massa-opsie, opsie, opsies, opsiestel, skema, konsep, konseptontwerp, fase 2, alternatiewe, vergelyk opsies, huidige opsie, gebou-massa, druk-trek, modelcraft, civilcraft, bruto vloeroppervlakte, voetspoor, volume, ontwikkel massa, serwituut, boulyn, terugsprong
-from: 69a01459
+from: 5cf06f59
 ---
 
 ## Wat jy gaan doen

@@ -2,7 +2,7 @@
 title: Elementen markeren als gecontroleerd of veldgecontroleerd
 summary: Een element dat uit een PDF of een scan is gelezen, is niet gecontroleerd totdat u het controleert. Markeer elementen als gecontroleerd, of als veldgecontroleerd (LOD 500) met wie ze hebben opgemeten, wanneer en hoe, en lever een as-built-model op dat aangeeft welke is welke.
 keywords: niet gecontroleerd, gecontroleerd, veldgecontroleerd, as built, as-built, lod 500, afsluiting, oplevering, op de bouwplaats opgemeten, meetlint, laser, scan, opmeting, bestaand gebouw, verbouwing, markeren als gecontroleerd, verificatie, fase 7
-from: df35d908
+from: a5c1e115
 ---
 
 ## Wat u gaat doen

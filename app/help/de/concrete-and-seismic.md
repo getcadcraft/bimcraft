@@ -2,7 +2,7 @@
 title: Betonbauteile prüfen und Erdbebenlasten erzeugen
 summary: Die Bewehrung der Betonträger und Betonstützen des geöffneten Modells einrichten, sie nach ACI 318-19 prüfen, äquivalente Horizontalkräfte nach ASCE 7-22 auf starren Scheiben erzeugen und die Geschossverschiebung sehen. Eine Hilfe für einen Ingenieur zur Prüfung.
 keywords: Beton, Stahlbeton, ACI 318, ACI 318-19, Bewehrung, Träger, Stütze, Querkraft, Bügel, Erdbeben, seismisch, ELF, ASCE 7-22, Verschiebung, Geschossverschiebung, Geschosse, starre Scheibe, Geschossgewicht, Auslastung, Tragwerk, Ingenieur, Berechnung
-from: 2f342e72
+from: 2b979335
 ---
 
 Die Blöcke {{ui:Betonbauteile}} und {{ui:Erdbebenlasten}} im Reiter {{ui:Berechnung}} prüfen Stahlbetonträger und Stützen des geöffneten IFC und erzeugen die seitlichen Kräfte eines Erdbebens auf die Geschosse seines Rahmens. Es sind dieselben Blöcke wie in DetailCraft, nach der Berechnung des Reiters {{ui:Berechnung}} ausgeführt und mit den anderen Berechnungseinstellungen im IFC gespeichert.

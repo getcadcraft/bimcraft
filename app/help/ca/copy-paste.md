@@ -2,7 +2,7 @@
 title: Copia, enganxa i duplica elements de la biblioteca
 summary: Copia un element de biblioteca col·locat i enganxa'l on facis clic, al mateix lloc al costat de l'original, o en un altre model; copia les propietats de qualsevol altre element com a text; desfés i refés.
 keywords: copia, enganxa, duplica, porta-retalls, enganxa al mateix lloc, retalla, suprimeix, selecciona-ho tot, desfés, refés, menú Edita, més, element de biblioteca, col·locació, repeteix, matriu
-from: 6ac15931
+from: ef5f171c
 ---
 
 ## Què fareu

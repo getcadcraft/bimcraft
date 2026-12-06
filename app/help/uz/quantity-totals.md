@@ -2,7 +2,7 @@
 title: Miqdorlarni qoʻshish, elementlarni roʻyxatga olish va boʻshliqlar jadvalini tuzish
 summary: Elementlarni sanang va ularning uzunliklari, maydonlari, hajmlari yoki istalgan raqamli xossasini qoʻshing, istalgan xossa boʻyicha guruhlang; har bir elementni alohida qatorda roʻyxatga oling yoki boʻshliqlarni maydon va hajmlari bilan jadvalga kiriting. Har biri CSV sifatida yuklab olinadi.
 keywords: miqdor, miqdorlar, hajmlarni hisoblash, yigʻindi, jadval, miqdorlar roʻyxati, boq, qto, csv, guruhlash, sanash, uzunlik, maydon, hajm, boʻshliqlar, xonalar, xonalar jadvali, maydonlar jadvali, element roʻyxati
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## Nima qilasiz

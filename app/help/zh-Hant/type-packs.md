@@ -2,7 +2,7 @@
 title: 類型套件：以開放檔案分享牆類型
 summary: 將牆類型連同其層、材料、標籤與分類代碼，以及族，儲存為一個開放檔案（純 JSON 或 IFC），並加入另一個專案。其他程式之 IFC 檔案中的牆類型也可以讀取。
 keywords: 類型套件, 類型, 牆類型, 分享, 匯出, 匯入, 程式庫, 開放格式, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, 材料, 層, 範本, 事務所標準, 族
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## 操作內容

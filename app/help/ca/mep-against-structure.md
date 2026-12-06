@@ -2,7 +2,7 @@
 title: Comprova les canonades i els conductes contra l'estructura
 summary: Executa els conjunts de col·lisions preparats de canonades i conductes contra murs, forjats, bigues i pilars, troba els trams més a prop de l'estructura que el seu aïllament i una separació, i llista les obertures que els trams necessiten pels murs i forjats en CSV i BCF.
 keywords: mep, col·lisió, comprovació de col·lisions, coordinació, estructura, murs, forjats, bigues, pilars, distància lliure, col·lisió tova, aïllament, separació, obertura, obertures, penetració, manega, nucli, obra auxiliar, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Què faràs

@@ -2,7 +2,7 @@
 title: Exportera modellen som USD
 summary: Skriv de öppna IFC-modellerna som USD för rendering, scenmontering och andra 3D-program, med varje elements IFC-klass, GlobalId och egenskaper.
 keywords: usd, usda, usdc, usdz, openusd, export, ifc, globalid, egenskaper, våningsplan, discipliner, scenmontering, archviz, rendering
-from: 2be5f7b8
+from: 579b7d32
 ---
 
 {{ui:USD}} på verktygsfältet skriver det som är öppet (varje modell, sammanslagna modeller där du placerade dem) som en USD-fil.

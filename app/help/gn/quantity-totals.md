@@ -2,7 +2,7 @@
 title: Cantidadkuéra mbohapy, elementokuéra lista ha espacio planilla
 summary: Elemento mboyve ha longitud, superficie, volumen térã número propiedad mbohapy, propiedad peve grupo; elemento peteĩ fila-pe lista; térã espacio planilla superficie ha volumen ndive. Cada uno CSV-pe ojejuhu.
 keywords: cantidad, cantidades, cómputo, totales, suma, planilla, lista de cantidades, boq, qto, csv, agrupar por, contar, longitud, superficie, volumen, espacios, habitación, planilla de habitaciones, planilla de superficies, lista de elementos
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## Mba'épa ojapóta

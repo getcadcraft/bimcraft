@@ -2,7 +2,7 @@
 title: Mudel skaneeringust
 summary: Lühike juhend laserskaneeringust seinteni: ava punktipilv uue hoone kõrval, joonda see korrusega ja jälgi selle seinad plaanil.
 keywords: skaneering, laserskaneering, punktipilv, tegelik ehitis, olemasolev hoone, mõõdistus, jälgimine, skaneeringust BIM-ini, mudel skaneeringust, lõige, joondamine, risti, LAS, LAZ, E57, PLY
-from: ce3b9b37
+from: 9a2fee62
 ---
 
 ## Mida sa teed

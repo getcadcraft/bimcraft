@@ -2,7 +2,7 @@
 title: မိသားစုကို တည်းဖြတ်ခြင်း
 summary: မိသားစု၏ parameter, formula နှင့် solid များကို ပြောင်းပါ၊ Yes / No parameter ဖြင့် အပိုင်းများကို ပြပါ၊ solid များကို ဖြတ်ပြီး ပေါင်းပါ၊ ပိုက်နှင့် duct အတွက် connector များ ပေးပါ၊ သိမ်းမည့် IFC မှ ဆွဲထားသော ရလဒ်ကို ကြည့်ပါ။
 keywords: မိသားစု editor, မိသားစု တည်းဖြတ်ခြင်း, parameter, parameters, formula, formulas, visibility, yes no, solid, solids, box, extrusion, extrude, revolve, sweep, profile, arc, boolean, booleans, cut, join, difference, union, handle, handles, work plane, sketch, မိသားစုအသစ်, connector, connectors, port, ports, pipe connector, duct connector, drain, water supply
-from: 1ab31c10
+from: ee52caf1
 ---
 
 ## editor ဖွင့်ခြင်း

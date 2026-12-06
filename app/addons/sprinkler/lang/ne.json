@@ -35,5 +35,6 @@
   "room.model": "मोडेलबाट कोठा",
   "room.pick": "कोठा छान्नुहोस्…",
   "room.none": "मोडेलमा अहिलेसम्म कुनै कोठा छैन",
-  "err.noroom": "त्यो कोठा अब मोडेलमा छैन।"
+  "err.noroom": "त्यो कोठा अब मोडेलमा छैन।",
+  "hazard.option": "{label} — {density} mm/min, क्षेत्र {area} m²"
 }

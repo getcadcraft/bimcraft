@@ -2,7 +2,7 @@
 title: "Standart siyasətlər: yeni bina nə ilə başlayır"
 summary: Bir dəfə təyin edin ki, yeni bina hansı divar növü, səviyyələr, ilk vərəq, LOD etiketləri, vahidlər və alət ilə başlasın, həm metrik, həm də imperial layihələr üçün, və siyasətləri ofis üzrə kiçik fayl kimi paylaşın.
 keywords: defolt, defoltlar, standart siyasətlər, siyasət, ofis standartı, ofis defoltları, şablon, yeni bina, ilk divar növü, metrik divar, hörgü, LOD, inkişaf səviyyəsi, ilk vərəq, kağız, miqyas, səviyyələr, mərtəbə hündürlüyü, səviyyə adları, divar aləti, vahidlər, paylaşma, ixrac, idxal, json
-from: 42379aa5
+from: eeeb6b51
 ---
 
 ## Nə edəcəksiniz

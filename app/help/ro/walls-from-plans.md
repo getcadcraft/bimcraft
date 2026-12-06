@@ -2,7 +2,7 @@
 title: Pereți dintr-un set de planuri (PDF sau scanare)
 summary: Transformați paginile unui PDF sau ale unui desen scanat în pereți, uși și ferestre, câte un nivel pentru fiecare pagină, cu pagina păstrată sub fiecare plan.
 keywords: pdf, planuri, set de planuri, scanare, desen scanat, tiff, calchiere, pereți dintr-un PDF, pereți dintr-o scanare, niveluri, pagini, scară, uși, ferestre, sens de deschidere, pervaz, fundal
-from: b70d9db7
+from: 1939c396
 ---
 
 ## Ce veți face

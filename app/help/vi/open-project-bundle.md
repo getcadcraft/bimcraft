@@ -2,7 +2,7 @@
 title: Mở gói dự án
 summary: Gói dự án là một tệp zip chứa mô hình, các khung nhìn, các bố cục và nhóm thuộc tính của nó. Mở gói, hiển thị một khung nhìn với tầng và lớp của nó, mở một bố cục, và xem thuộc tính trong các nhóm riêng của dự án.
 keywords: gói, gói dự án, ccbundle, zip, khung nhìn, bản đồ khung nhìn, bố cục, sổ bố cục, tổ hợp lớp, nhóm thuộc tính, tiêu chuẩn, pln, mẫu
-from: b5b86e8f
+from: f027c25d
 ---
 
 ## Bạn sẽ làm gì

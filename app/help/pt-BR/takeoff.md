@@ -2,7 +2,7 @@
 title: Quantitativos para o TakeoffCraft
 summary: Um clique envia os quantitativos do modelo ao TakeoffCraft — paredes por tipo, telhados por área inclinada, cumeeiras, espigões e rincões, fundações, portas e janelas, armários, dispositivos elétricos, área de piso e a lista de corte de madeira — marcados em uma planta de cada pavimento, com as composições dos pacotes de serviço nos itens.
 keywords: levantamento de quantitativos, quantitativo, orçamento, orçar, lista de materiais, lista de materiais, takeoffcraft, quantitativos, área de parede, área de telhado, quadrados, sapata, concreto, cubic yards, lista de corte, madeira, pacote de serviço, composição
-from: c5a745af
+from: 62170c53
 ---
 
 ## O que você vai fazer

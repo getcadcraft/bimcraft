@@ -2,7 +2,7 @@
 title: Hoia varaandmed ja hoolduse kirje mudelis
 summary: Kasuta üleantud IFC-mudelit hoone haldamiseks: seadmete ja kinnistute tootja, mudel, seerianumber, garantii ja kasutusiga ning tehtud hoolduse kirje, kõik kirjutatud IFC-sse.
 keywords: üleandmine, valmimisakt, kasutusluba, tegelik ehitus, üleandmispakett, varad, vararegister, kinnisvarahaldus, fm, haldus, hooldus, teenindus, garantii, seerianumber, vöötkood, tootja, mudel, kasutusiga, üleandmine, cobie, digitaalne kaksik, tähtaeg ületatud, tähtaeg, tööorder
-from: b84ac492
+from: ff3ac957
 ---
 
 Vahekaart {{ui:Varad}} paremal paneelil muudab avatud IFC-mudeli hoone seadmete registriks. Kõik kirjutatakse IFC-sse endasse, IFC enda omaduste hulkadesse ja ülesannetesse, nii et järgmine programm, mis faili avab, loeb seda ka. Midagi ei laadita üles ega ole vaja serverit: salvesta IFC, et see säiliks.

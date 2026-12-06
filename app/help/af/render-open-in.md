@@ -2,7 +2,7 @@
 title: Maak die toneel oop in 'n ander program
 summary: Stoor die toneel as 'n USD-lêer of 'n glTF-lêer vir enige program wat hulle lees, of maak dit vanaf Studio oop in 'n program op hierdie rekenaar.
 keywords: maak oop in, usd, gltf, glb, uitvoer, weergeerprogram, archviz, studio, usdview, stuur, oorhandiging, pakket, Unreal-vouer
-from: 0a6559ee
+from: 8252d4d7
 ---
 
 Kies 'n **Maak oop in**-inskrywing in die Enjin-lys van {{ui:Weergee}} om die toneel na 'n ander program te neem. Niks kom terug na die model nie.

@@ -2,7 +2,7 @@
 title: Modelni USD sifatida eksport qilish
 summary: Ochiq IFC modellarini render qilish, sahna yigʻish va boshqa 3D dasturlar uchun USD sifatida yozing, har bir elementning IFC sinfi, GlobalId va xossalari bilan.
 keywords: usd, usda, usdc, usdz, openusd, eksport, ifc, globalid, xossalar, qavatlar, sohalar, sahna yigʻish, archviz, render qilish
-from: 2be5f7b8
+from: 579b7d32
 ---
 
 {{ui:USD}} asboblar panelida ochiq boʻlgan hamma narsani (barcha modellar, siz joylashtirgan federativ modellar ham) bitta USD fayl sifatida yozadi.

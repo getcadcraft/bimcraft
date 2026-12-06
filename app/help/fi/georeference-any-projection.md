@@ -2,7 +2,7 @@
 title: Georeferointi mielivaltaisella projektiolla
 summary: Kerro BimCraftille, mitä karttajärjestelmää mallin koordinaatit käyttävät. Valitse se koko EPSG-luettelosta, mistä tahansa UTM-vyöhykkeestä tai itse määrittelemästäsi projektiosta, ja käytä sitä sijainnille, karttatasoille ja pistepilville.
 keywords: projektio, koordinaattijärjestelmä, crs, epsg, utm, utm-vyöhyke, mukautettu projektio, proj4, proj-merkkijono, prj, wkt, georeferointi, karttamuunnos, ifcprojectedcrs, omat projektiot, leveysaste, pituusaste, itäkoordinaatti, pohjoiskoordinaatti, lambert, gauss-kruger, state plane, kansallinen ruudukko
-from: 6894c1f2
+from: 4fd6c36f
 ---
 
 Joitakin piirustuksia on piirretty karttajärjestelmällä, jota ei ole lyhyessä luettelossa: UTM-vyöhykkeellä, kansallisella ruudukolla tai projektiolla, jonka joku on kirjoittanut tekstimuotoiseksi määritelmäksi. {{ui:Mittaa}} › {{ui:Koordinaattijärjestelmä…}} kertoo, mitä järjestelmää malli käyttää.

@@ -2,7 +2,7 @@
 title: Posizionare piante dalla libreria
 summary: Scegliere una pianta dalla fonte Piante della Libreria, con il suo simbolo di pianta e la dimensione a maturità, e posizionarla nel modello.
 keywords: piante, alberi, arbusti, paesaggio, specie, elenco delle piante, libreria, cc0, simbolo, dimensione a maturità
-from: be597e59
+from: 68845002
 ---
 
 ## Cosa si fa

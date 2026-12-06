@@ -2,7 +2,7 @@
 title: Sjá hvað slitnar á fimmtíu árum
 summary: Gluggar, hurðir, frágangar og þak sem líkanið inniheldur, endingartími þeirra, árin sem hvert er endurnýjað, og kostnaðurinn eftir árum ásamt núvirði hans þegar þú slærð inn kostnað á einingu.
 keywords: lífsferill, líftími, endingartími, endurnýjun, viðhald, kostnaður, núvirði, afvöxtun, verðbólga, 50 ár, gluggar, málning, þak, frágangur, heildarlíftími
-from: 1b849545
+from: 389136eb
 ---
 
 Hlutinn {{ui:Yfirlit yfir líftíma}} í vinstri spjaldinu sýnir það sem líkanið inniheldur og slitnar, og hvenær það er endurnýjað á rannsóknartímabilinu (50 ár til að byrja með). Ekkert í líkaninu er breytt.

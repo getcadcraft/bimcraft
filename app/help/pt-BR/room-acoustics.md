@@ -2,7 +2,7 @@
 title: Verifique a reverberação de um ambiente e ouça-o
 summary: Tempo de reverberação por banda de oitava para cada ambiente (Sabine e Eyring) a partir do seu tamanho e dos seus acabamentos, uma meta própria, e uma voz, uma palma ou música reproduzida por uma resposta ao impulso calculada do ambiente.
 keywords: acústica, traçado de raios, traçado, forma do ambiente, ambiente em L, c80, d50, edt, reverberação, tempo de reverberação, rt60, sabine, eyring, absorção, eco, som, ouvir, resposta ao impulso, fala, sala de aula, escritório, carpete, forro de placas, ruído
-from: 0d878db9
+from: 4e737c10
 ---
 
 A seção {{ui:Acústica de ambientes}} do painel esquerdo calcula quanto tempo o som permanece em cada ambiente. Ela lê a área de piso, a altura, as paredes, as portas e as janelas de cada ambiente a partir do modelo IFC aberto. Nada no modelo é alterado.

@@ -2,7 +2,7 @@
 title: Opsione masash të mbajtura krah për krah
 summary: Mban disa opsione masash në të njëjtin model, bën një prej tyre opsionin aktual, kontrollon me kufijtë e ndërtimit dhe servitutet e vendit, merr masa nga ModelCraft, dhe zhvillon opsionin e zgjedhur në mure dhe dysheme.
 keywords: masë, masa, opsion, opsione, grup opsionesh, skemë, koncept, projektim koncepti, faza 2, alternativa, krahaso opsionet, opsion aktual, masë ndërtese, shtyj tërhiq, modelcraft, civilcraft, sipërfaqe bruto e dyshemesë, gjurmë, vëllim, zhvillo masën, servitut, kufi ndërtimi, largësi prapa
-from: 69a01459
+from: 5cf06f59
 ---
 
 ## Çfarë do të bësh

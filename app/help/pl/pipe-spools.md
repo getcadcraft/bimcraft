@@ -2,7 +2,7 @@
 title: Spoole rur stalowych i arkusze spoolów
 summary: Podziel trasę rurociągu stalowego na spoole o największej długości i w spoinach montażowych, które umieścisz; ponumeruj je i pobierz arkusz każdego spoolu (widok 3D, długości cięcia, kształtki, spoiny, zestawienie materiałów) jako PDF i CSV; kanały dostają listę cięcia prostych odcinków.
 keywords: spool, spoole, arkusz spoolu, izometria, produkcja, prefabrykacja, spoina montażowa, spoina warsztatowa, spoina doczołowa, długość cięcia, lista cięcia, zestawienie materiałów, bom, rura stalowa, schedule 40, numer linii, lista cięcia kanałów, elementy przewodów
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## Co zrobisz

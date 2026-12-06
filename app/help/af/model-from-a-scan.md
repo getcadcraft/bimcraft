@@ -2,7 +2,7 @@
 title: Model uit 'n skandering
 summary: 'n Kort stap-vir-stap van 'n laserskandering na mure: maak die puntwolk langs 'n nuwe gebou oop, belyn dit met 'n vlak, en traseer sy mure op die plan.
 keywords: skandeer, laserskandering, puntwolk, soos-gebou, bestaande gebou, opmeting, traseer, skandeer na BIM, model uit skandering, snit, belyn, reguit, LAS, LAZ, E57, PLY
-from: ce3b9b37
+from: 9a2fee62
 ---
 
 ## Wat jy sal doen

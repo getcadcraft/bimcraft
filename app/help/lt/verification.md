@@ -2,7 +2,7 @@
 title: Elementų pažymėjimas kaip patikrintų arba patikrintų vietoje (LOD 500)
 summary: Elementas, nuskaitytas iš PDF ar skenavimo, lieka nepatikrintas, kol jo nepatikrinate. Pažymėkite elementus kaip patikrintus arba kaip patikrintus vietoje (LOD 500) su tuo, kas, kada ir kaip juos išmatavo, ir perduokite tikrovės modelį (as-built), kuriame aišku, kas yra kas.
 keywords: nepatikrinta, patikrinta, patikrinta vietoje, kaip pastatyta, as-built, lod 500, uždarymas, perdavimas, išmatuota vietoje, ruletė, lazeris, skenavimas, geodezija, esamas pastatas, pakeitimas, pažymėti kaip patikrintą, patikrinimas, 7 etapas
-from: df35d908
+from: a5c1e115
 ---
 
 ## Ką darysite

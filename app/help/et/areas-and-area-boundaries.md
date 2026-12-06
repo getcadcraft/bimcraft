@@ -2,7 +2,7 @@
 title: Pindalad ja pindala piirid
 summary: Mõõda brutoehitis- või renditavat pinda piirjoonte sees, mille joonistad või võtad seintest, ja loetle pindalad loendis.
 keywords: pindala, pindalad, pindala piir, pindala skeem, brutoehitisepindala, brutopõrandapind, GFA, renditav pind, pindalaplaan, pindalade loend, seinte valimine, pole suletud
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## Mida teed

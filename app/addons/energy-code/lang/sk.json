@@ -204,5 +204,14 @@
   "ec.u.give.floor": "Použiť U {si} W/m²K pri tepelnej strate (počet dosiek podlahy, najnižšia úroveň: {n})",
   "ec.u.env.note": "Tlačidlo stropu zapíše súčiniteľ U tabuľky pre podkrovie (celá konštrukcia) do každého prvku strechy (IfcRoof a dosky typu strecha); tlačidlo podlahy zapíše súčiniteľ U tabuľky pre zdvihnutú podlahu do dosiek podlahy najnižšej úrovne. Každé z nich je jeden krok späť. Plochá stropná doska pod podkrovím sa nezapisuje: ak výpočty tepelných strát v nej končia, zadajte jej hodnotu ručne.",
   "ec.u.done.roof": "U {si} W/m²K ({u} Btu/h·ft²·°F) zapísané do prvkov strechy: {n}.",
-  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) zapísané do dosiek podlahy: {n}."
+  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) zapísané do dosiek podlahy: {n}.",
+  "ec.err.no-model": "Najprv otvorte model.",
+  "ec.err.u-range": "Súčiniteľ prechodu tepla U je mimo rozsahu.",
+  "ec.err.pack": "Balík energetického predpisu sa nepodarilo načítať: {why}",
+  "ec.lib.ribd.empty": "prázdne",
+  "ec.lib.ribd.stray_end": "riadok {n}: koniec bez objektu",
+  "ec.lib.ribd.not_understood": "riadok {n}: nerozpoznané",
+  "ec.lib.ribd.value": "riadok {n}: nerozpoznaná hodnota",
+  "ec.lib.ribd.not_closed": "posledný objekt nie je uzavretý",
+  "ec.lib.ribd.no_ruleset": "chýba riadok pravidiel"
 }

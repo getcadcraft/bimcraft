@@ -2,7 +2,7 @@
 title: Geo-tixgelinta projection kasta
 summary: U sheeg BimCraft nidaamka khariidadda ee isku xirka moodelka, liiska EPSG oo dhan, aagga UTM kasta, ama projection aad naftaadu qeexdo, oo isticmaal Booska, lakabyada khariidadda iyo daruuraha dhibcaha.
 keywords: projection, nidaamka isku xirka, crs, epsg, utm, aagga utm, projection gaar ah, proj4, proj string, prj, wkt, geo-tixgelin, geo-tixgelinta, beddelka khariidadda, ifcprojectedcrs, dhigistayda, latitude, longitude, easting, northing, lambert, gauss-kruger, state plane, gridka qaranka
-from: 6894c1f2
+from: 4fd6c36f
 ---
 
 Qorshooyin qaarkood waxaa lagu sawiraa nidaam khariidad oo aan ku jirin liiska gaaban: aag UTM, gridka qaranka, ama projection qof qoray sida qeexid qoraal. {{ui:Qiyaas}} › {{ui:Nidaamka isku xirka…}} wuxuu kuu ogolaanayaa inaad sheegto nidaamka moodelku isticmaalo.

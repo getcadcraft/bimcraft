@@ -2,7 +2,7 @@
 title: Bir neçə IFC modelini birlikdə görün
 summary: Səhnəyə daha çox IFC faylı əlavə edin, məsələn memarlıq, konstruksiya və xidmətlər, onları eyni koordinatlarda görün, birini köçürün, birini gizlədin və hansını redaktə edəcəyinizi seçin.
 keywords: federasiya, federativ model, bir neçə model, çoxsaylı fayllar, birləşdir, üst-üstə, koordinasiya, intizam, konstruksiya, mep, xidmətlər, ofset, modeli köçür, aktiv model, model əlavə et
-from: df0efbbf
+from: 39de34c6
 ---
 
 ## Nə edəcəksiniz

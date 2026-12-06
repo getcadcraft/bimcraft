@@ -2,7 +2,7 @@
 title: Masės variantai šalia vienas kito
 summary: Laikykite kelis masės variantus tame pačiame modelyje, vieną padarykite dabartiniu, patikrinkite jį pagal vietovės statybos linijas ir servitutus, įtraukite masę iš ModelCraft ir išplėtokite pasirinktą variantą į sienas ir grindis.
 keywords: masė, masės, variantas, variantai, variantų rinkinys, schema, koncepcija, koncepcijos projektavimas, 2 etapas, alternatyvos, palyginti variantus, dabartinis variantas, pastato masė, stumti traukti, modelcraft, civilcraft, bendras grindų plotas, pėdsakas, tūris, išplėtoti masę, servitutas, statybos linija, atitraukimas
-from: 69a01459
+from: 5cf06f59
 ---
 
 ## Ką darysite

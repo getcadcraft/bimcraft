@@ -2,7 +2,7 @@
 title: Een projectbundel openen
 summary: Een projectbundel is één zip met een model, de weergaven, de indelingen en de eigenschapsgroepen. Open hem, toon een weergave met de verdieping en de lagen, open een indeling en bekijk eigenschappen in de eigen groepen van het project.
 keywords: bundel, projectbundel, ccbundle, zip, weergaven, weergavekaart, indelingen, indelingenboek, laagcombinatie, eigenschapsgroepen, normen, pln, sjabloon
-from: b5b86e8f
+from: f027c25d
 ---
 
 ## Wat u gaat doen

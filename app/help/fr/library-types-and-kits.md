@@ -2,7 +2,7 @@
 title: Symboles, types et ressources, modèles de projet et Quick Kits
 summary: La bibliothèque comporte trois sortes d'éléments (Symboles, Types, Ressources). Ajoutez un Type à votre projet, partez d'un modèle de projet partagé, ajoutez un Quick Kit, et partagez les vôtres via la page de téléversement de la bibliothèque.
 keywords: bibliothèque, symboles, types, ressources, type, type de mur, type de sol, type de toiture, type de plafond, modèle de projet, modèle, quick kit, kit, partager, téléverser, version, journal des modifications, LOD, classification, licence, retours d'expérience
-from: e13b0e67
+from: 52213d1f
 ---
 
 ## Ce que vous allez faire

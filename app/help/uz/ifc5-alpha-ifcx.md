@@ -2,7 +2,7 @@
 title: IFC5 alfa (IFCX) fayllarini ochish va eksport qilish
 summary: IFC5 alfa fayl formati (.ifcx) uchun laboratoriya varianti — faylni uning qatlamlari bilan ochish, oʻqish tekshira olmagan narsalarni koʻrish va ochiq modellarni eksport qilish. Format hali oʻzgarmoqda, shuning uchun avval oʻqing.
 keywords: ifc5, ifcx, alfa, buildingsmart, json, qatlamlar, sxema, laboratoriya, miqdorlar, qto, eksport, import
-from: cffe1669
+from: 410b2b5e
 ---
 
 IFC5 alfa (fayl kengaytmasi {{ui:.ifcx}}) — buildingSMART hali ishlab chiqayotgan fayl formati. U yakuniy emas: fayllar va ularni bizning oʻqishimiz oʻzgarishi mumkin. Shuning uchun bu laboratoriya varianti va avval oʻqish kerak.

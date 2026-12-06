@@ -2,7 +2,7 @@
 title: Muros a partir dun conxunto de planos (PDF ou escaneado)
 summary: Convirta as páxinas dun PDF, ou dun debuxo escaneado, en muros, portas e xanelas, cun nivel por cada páxina, coa páxina conservada debaixo de cada planta.
 keywords: pdf, planos, conxunto de planos, escaneado, debuxo escaneado, tiff, calcar, muros a partir dun pdf, muros a partir dun escaneado, niveis, páxinas, escala, portas, xanelas, sentido de apertura, peitoril, subxacente
-from: b70d9db7
+from: 1939c396
 ---
 
 ## Que vai facer

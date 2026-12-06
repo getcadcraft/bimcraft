@@ -2,7 +2,7 @@
 title: Tirooyinka loo gudbiyo TakeoffCraft
 summary: Hal riix ayaa tirooyinka moodelka u dira TakeoffCraft — darbiyada nooca iyo bedka saqafka, xagasha sare, aasaaska, albaabbada iyo daaqadaha, kabadhka, aaladaha korontada, bedka sagxadda iyo liistada goynta alwaaxa — oo lagu calaamadiyay qorshe heer kasta, isku-dhisyada xirmooyinka shaqada oo shayada lagu daray.
 keywords: xisaabinta qadarka, tirinta qadarka, qiyaas kharash, liistada alaabta, biilka alaabta, TakeoffCraft, tirooyinka, bedka darbiga, bedka saqafka, squares, aasaas, kongareet, cubic yards, liistada goynta, alwaax, xirmada shaqada, isku-dhis
-from: c5a745af
+from: 62170c53
 ---
 
 ## Waxa aad samayn doontid

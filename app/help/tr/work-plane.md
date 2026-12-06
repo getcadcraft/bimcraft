@@ -2,7 +2,7 @@
 title: Çalışma düzlemi: ayarlayın, gösterin, doğrudan üzerine bakın
 summary: Çalışma düzlemi, model çizgilerinin, model metninin ve Çalışma Düzlemi Görüntüleyicisi'nin kullandığı düzlemdir. Bir kata, bir yüzeye, adlandırılmış bir referans düzlemine veya bir çizgiye ayarlayın; görünümlerde gösterin; dik bir düzlemde çizim yapmak için görüntüleyiciyi açın.
 keywords: çalışma düzlemi, çalışma düzlemini ayarla, çalışma düzlemini göster, referans düzlemi, çalışma düzlemi görüntüleyicisi, adlandırılmış düzlem, yüzey, kat, dik düzlem, düşey düzlem, duvara çizim, görünüş çizimi, yakalama, hizalama, ref düzlemi
-from: 8aceee1d
+from: 0a10b5c2
 ---
 
 ## Ne yapacaksınız

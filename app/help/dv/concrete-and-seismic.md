@@ -2,7 +2,7 @@
 title: ކޮންކްރީޓް އެއްޗެހި ޗެކްކޮށް ބިމް ހިލަވުމުގެ ބާރު ހަދާ
 summary: ހުޅުވާ މޮޑެލުގެ ކޮންކްރީޓް ބީމް އަދި ކޮލަމް ރޮޑްތައް ސެޓްއަޕްކޮށް، ACI 318-19 ގެ ރަނގަޅު ނިންމުން ޗެކްކޮށް، ASCE 7-22 ގެ ގޮތުން ރިޖިޑް ފްލޯރ މަތީގައި ފަހުން ދެއްކޭ ބިމް ހިލަވުމުގެ ޢަދަދު ހަދައި، ސްޓޯރީ ޑްރިފްޓް ފެނޭ. އިންޖިނިއަރަކު ޗެކްކުރުމަށް ފުރިހަމަ ކުރާ ގޮތް.
 keywords: concrete, reinforced concrete, ACI 318, ACI 318-19, rebar, beam, column, shear, ties, seismic, earthquake, equivalent lateral force, ELF, ASCE 7-22, drift, storey drift, floors, rigid diaphragm, story weight, utilisation, structural, engineer, analysis
-from: 2f342e72
+from: 2b979335
 ---
 
 {{ui:Analysis}} ޓެބުގައި {{ui:Concrete members}} އަދި {{ui:Seismic loads}} ބްލޮކްތައް ހުޅުވާފައިވާ IFC ގެ ކޮންކްރީޓް ބީމް އަދި ކޮލަމް ޗެކް ކުރައި، ފްރޭމުގެ ފްލޯރ މަތީގައި ބިމުގެ ހިލަވުމުން އައި ހިތާމަކަށް ފަދަ ފޯސް ހަދައެވެ. އެތަކެތި DetailCraft ގެ ބްލޮކްތައް ފަދައިން، {{ui:Analysis}} ޓެބުގެ ޝޮއިސްކޮށް ފަހުން ދަށްވެ، އަދި އަނެއް އެނަލިސިސް ސެޓިންގްސްތަކާއެކު IFC ގައި ރައްކާކުރެވޭ.

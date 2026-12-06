@@ -2,7 +2,7 @@
 title: Tarkasta malli VR-laseilla
 summary: Kävele IFC-mallissa täysikokoisena VR-laseilla: liiku, käänny, mittaa, leikkaa auki, aseta BCF-havaintoja kuvan kanssa, katso se pöytämallina ja tapaa reaaliaikaisen istunnon muut.
 keywords: vr, virtuaalitodellisuus, lasit, webxr, xr, immersiivinen, quest, oculus, vive, index, pico, kävele läpi, kävelykierros, teleportti, suunnittelun tarkastus, koordinaatio, tarkastus, mittaa, leikkaus, havainto, havainnot, bcf, pöytämalli, mittakaavamalli, läsnäolo, avatarit, live, yhdessä
-from: 8994b36d
+from: 0c614a89
 ---
 
 {{ui:VR}} työkalurivillä siirtää katselijan malliin VR-laseilla täysikokoisena. Katselija seisoo siinä, missä 3D-näkymän kamera on, lattialla sen alapuolella, samaan suuntaan. Näkymä vastaa 3D-näkymää: piilotetut kerrokset, elementit ja mallit pysyvät piilossa, ja maalatut materiaalit tulevat mukaan. Mitään ei ladata: selain piirtää mallin tällä tietokoneella (tai lasien omassa selaimessa).

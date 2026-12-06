@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file: starter spec data stored into the model: names, standard citations and supplier notes as written */
 /**
  * mep/pipe-specs-data.js — starter pipe specs a person can add to their model (0.9.1, suggestion #1499). Import-free data.
  *

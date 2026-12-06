@@ -2,7 +2,7 @@
 title: Penda izakhi zodonga, amaphansi namaphahla ngempahla yokwakha
 summary: Nikeza izakhi impahla yokwakha efana nebhulokhi, ukugoqa, izinhlanga zophahla, izinkuni noma ithayela, phezu kwento yonke noma ohlangothini olulodwa, egcinwe ku-IFC futhi ibonakale ezithombeni ezinemibala.
 keywords: penda, impahla yokwakha, impahla, ukuqeda, ukuthungwa, ibhulokhi, ukugoqa, izinhlanga zophahla, izinkuni, itshe, ithayela, ukhonkolo, utshani, igravel, ingilazi, insimbi, uhlangothi lodonga, ngaphakathi, ngaphandle, ukuqedwa kwephansi, igumbi, isitayela sendawo
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Penda}} ku-toolbar ivula umtapo wempahla yokwakha ngaphezu kwe-3D view: ibhulokhi nezitoko, ukugoqa, izinhlanga zophahla, izinkuni, itshe, ithayela, ukhonkolo, umhlabathi, ingilazi nensimbi.

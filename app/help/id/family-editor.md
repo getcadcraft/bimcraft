@@ -2,7 +2,7 @@
 title: Sunting family
 summary: Ubah parameter, rumus, dan solid family, tampilkan bagian dengan parameter Yes / No, potong dan gabungkan solid, beri konektor untuk pipa dan duct, dan lihat hasilnya digambar dari IFC yang akan disimpan.
 keywords: editor family, sunting family, parameter, parameter, rumus, rumus, visibilitas, ya tidak, solid, solid, box, ekstrusi, extrude, revolusi, sweep, profil, busur, boolean, boolean, potong, gabung, selisih, union, handle, handle, bidang kerja, sketsa, family baru, konektor, konektor, port, port, konektor pipa, konektor duct, drain, pasokan air
-from: 1ab31c10
+from: ee52caf1
 ---
 
 ## Buka editor

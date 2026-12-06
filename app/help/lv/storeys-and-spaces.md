@@ -2,7 +2,7 @@
 title: Stāvu, telpu un malu rādīšana un paslēpšana
 summary: Izslēdziet stāvus, lai redzētu ēkas iekšpusi, parādiet istabas un telpas un ieslēdziet vai izslēdziet malu līnijas.
 keywords: stāvi, līmeņi, grīdas, paslēpt, izolēt, istabas, telpas, ifcspace, malas, redzamība, griezums
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## Ko jūs darīsiet

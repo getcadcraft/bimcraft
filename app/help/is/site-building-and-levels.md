@@ -2,7 +2,7 @@
 title: Lóðin, byggingin á henni og kótar hennar
 summary: Teiknaðu útlínu lóðarinnar, settu bygginguna á lóðina og snúðu henni, bættu hæðum við í gefnum hæðum eða skiptu hæð byggingarinnar, og teiknaðu á þá hæð sem þú velur.
 keywords: lóð, lóðarskipulag, byggingarlína, fjarlægð frá lóðamörkum, kvöð, réttindi um veg, lóðamörk, reitur, staðsetning byggingar, snúa byggingu, setja byggingu, hæðir, kótar, bæta við hæðum, skipta hæð, hæð milli gólfa, IfcSite, IfcBuilding, IfcBuildingStorey, skipulag byggingar
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Hvað þú gerir

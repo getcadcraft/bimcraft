@@ -2,7 +2,7 @@
 title: Uždangos sistemos: stiklinės sienos tinkleliu su impostais
 summary: Nubrėžkite uždangos sistemą kaip sieną arba uždėkite ją ant paviršiaus, tada nustatykite jos tinklelio linijas ir impostus. Ji išsaugoma kaip IfcCurtainWall su stiklais ir impostais.
 keywords: uždangos sistema, uždangos siena, uždangos tinklelis, impostas, stiklinimas, parduotuvės fasadas, stiklinė siena, plokštė, stiklas, pagal paviršių, paviršius, pastato tūris, tinklelio linija, atstumas, profilis, skersinis, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## Ką darysite

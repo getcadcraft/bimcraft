@@ -33,6 +33,7 @@
  * deleting the wall moves or deletes all of it (placements are relative; model-walls.js deleteWalls).
  */
 import { ids, val, deleteLine } from './ifc-util.js';
+import { pinGuard } from './pin-core.js';
 import { round } from './model-write.js';
 import { readWalls, WALL_PSET, wallLevelsPassed } from './model-walls.js';
 import { readLevels } from './model-levels.js';
@@ -41,6 +42,7 @@ import { FLOOR, openingAdvice, advise } from './draw-advice.js';   // 0.10 BK.73
 import { DOOR_TYPES, WINDOW_TYPES, openingType, openingTypeName, handKind } from './opening-types.js';
 import { familyFor, familyIndex, sizeTypeFor, evaluateFamily, bodyItems, sizeValues, evalCtx, readInstance, writeInstance, instanceValues } from './family-model.js';
 import { hostFrame, hostOffset, openingCut, wallGeom } from './model-arcs.js';
+import { SUNSHADE_PSET, cleanShade, shadeSolids, shadePlan } from './sunshade.js';   // 0.13 MW.113: a sunshade on a window
 import { typeFrame } from './ifc-place.js';   // 0.6 round 2 (bim-comforts_PART_2): openings in curved walls
 
 const IN = 25.4;
@@ -85,10 +87,52 @@ export function readOpenings(w, storey = null, walls = readWalls(w)) {
         family: String(ps.Family || size?.family || ps.TypeKey || ''), typeId, sizeName: size?.name || '', values: size?.values || {},
         instance: (() => { if (library) return {}; const f0 = familyFor(w, String(ps.Family || size?.family || '')); return f0 ? readInstance(w, id, f0) : {}; })(),   // 0.7 BIM-FAM-MORE (7): what this element sets itself
         library,   // 2026-11-02: a Library door / window (its type and frame), else null
+        shade: cls === 'IFCWINDOW' && !library ? readShade(w, id) : null,   // 0.13 MW.113: the sunshade of a window, else null
       });
     }
   }
   return out;
+}
+
+/** 0.13 MW.113: the sunshade a window carries (CadCraft_Sunshade, lengths in the file's unit), cleaned, or null. */
+const SHADE_LEN = { projection: 'Projection', thickness: 'Thickness', above: 'Above', past: 'Past', depth: 'Depth', blade: 'Blade', spacing: 'Spacing', standoff: 'Standoff' };
+function readShade(w, id) {
+  const ps = w.readPset(id, SUNSHADE_PSET);
+  if (!ps || !ps.Kind) return null;
+  const raw = { kind: String(ps.Kind), count: ps.Count, tilt: ps.Tilt, latitude: ps.Latitude };
+  for (const [k, n] of Object.entries(SHADE_LEN)) if (ps[n] !== undefined && ps[n] !== null) raw[k] = Number(ps[n]) * w.unitMm;
+  return cleanShade(raw);
+}
+/** Replace the window's sunshade set: gone when there is none. */
+function writeShade(w, id, shade) {
+  const d = w.defNamed(id, SUNSHADE_PSET);
+  if (d) {
+    const props = (d.line.HasProperties || []).map((h) => h.value);
+    w.touch(d.rel); deleteLine(w.api, w.mid, d.rel); w.dropTree(d.def); for (const p of props) w.dropTree(p);
+    w._defs = null;
+  }
+  if (!shade) return;
+  const L = (v) => round(w.u(v));
+  const rows = [['Kind', 'IFCLABEL', shade.kind]];
+  for (const [k, n] of Object.entries(SHADE_LEN)) if (shade[k] !== undefined) rows.push([n, 'IFCPOSITIVELENGTHMEASURE', L(shade[k])]);
+  if (shade.count !== undefined) rows.push(['Count', 'IFCINTEGER', shade.count]);
+  if (shade.tilt !== undefined) rows.push(['Tilt', 'IFCREAL', shade.tilt]);
+  if (Number.isFinite(shade.latitude)) rows.push(['Latitude', 'IFCREAL', shade.latitude]);
+  w.upsertPset(id, SUNSHADE_PSET, rows);
+}
+/** The sunshade's solids added to a window's body items (styled one grey). */
+function shadeItems(w, op, host) {
+  const items = [];
+  const sols = shadeSolids(op.shade, op, host);
+  if (!sols.length) return items;
+  const st = w.surfaceStyle(tr('shade.style'), [0.62, 0.64, 0.66], 0);
+  for (const q of sols) {
+    const frame = w.axisFrame([q.x0, 0, 0], [1, 0, 0], [0, 1, 0]);   // its X = the wall's across, its Y = up, its Z = along
+    const it = w.extrudeAt(w.profile(q.pts), frame, q.x1 - q.x0);
+    w.styleItem(it, st);
+    items.push(it);
+  }
+  return items;
 }
 
 /** Where an opening of `width` can go in `wall` (length len): the offset clamped to [gap, len − width − gap]; null if it can't fit. */
@@ -302,8 +346,10 @@ function writeOpening(w, { id, opening }, op, host) {
     const ev = evaluateFamily(fam, { ...(op.values || {}), ...(op.instance || {}), Width: op.width, Height: op.height }, { wallThickness: t, face: op.face === 'right' ? -1 : 1, ...evalCtx(w) });
     if (!ev.ok) throw Object.assign(new Error(ev.error.key), { key: ev.error.key, fill: ev.error.fill });
     const body = bodyItems(w, ev);
-    w.setShape(id, [w.rep('body', 'Body', body.type, body.items)]);
+    const shade = op.kind === 'window' && op.shade ? shadeItems(w, op, host) : [];   // 0.13 MW.113
+    w.setShape(id, [w.rep('body', 'Body', shade.length && body.type === 'SweptSolid' ? 'SolidModel' : body.type, [...body.items, ...shade])]);
   }
+  if (op.kind === 'window' && !op.library) writeShade(w, id, op.shade || null);
   const door = op.kind === 'door';
   const external = !!w.readPset(host.id, 'Pset_WallCommon')?.IsExternal;
   w.upsertPset(id, door ? DOOR_PSET : WINDOW_PSET, [['TypeKey', 'IFCIDENTIFIER', op.typeKey], ['Family', 'IFCIDENTIFIER', fam ? fam.key : ''], ...(op.library ? [['Library', 'IFCIDENTIFIER', op.library.key]] : []), ['Width', 'IFCPOSITIVELENGTHMEASURE', round(w.u(op.width))], ['Height', 'IFCPOSITIVELENGTHMEASURE', round(w.u(op.height))],
@@ -393,6 +439,7 @@ export function updateOpening(w, guid, ch = {}) {
   let host = walls.find((x) => x.id === cur.wall);
   const touched = new Set([host.guid]);
   const op = { ...cur };
+  if ((Number.isFinite(ch.offset) && Math.abs(ch.offset - cur.offset) > 1e-6) || (ch.wall && ch.wall !== host.guid)) pinGuard(w, cur.id);   // 0.12.2 FX.716: a pinned door or window does not slide or change wall
   for (const k of ['width', 'height', 'sill']) if (Number.isFinite(ch[k]) && ch[k] >= 0) op[k] = ch[k];
   if (cur.library) {   // a Library door / window keeps its own size along any axis the Library does not let it be stretched
     const st = cur.library.frame.stretch || [];
@@ -408,6 +455,7 @@ export function updateOpening(w, guid, ch = {}) {
   }
   if (ch.values && typeof ch.values === 'object') { op.values = { ...op.values, ...ch.values }; if (Number.isFinite(ch.values.Width) && !(ch.width > 0)) op.width = ch.values.Width; if (Number.isFinite(ch.values.Height) && !(ch.height > 0)) op.height = ch.values.Height; }
   if (ch.hand === 'a' || ch.hand === 'b') op.hand = ch.hand;
+  if ('shade' in ch && op.kind === 'window' && !cur.library) op.shade = ch.shade ? cleanShade(ch.shade) : null;   // 0.13 MW.113
   if (ch.face === 'left' || ch.face === 'right') op.face = ch.face;
   if (!(op.width >= FLOOR && op.height >= FLOOR)) throw Object.assign(new Error('model.err.small'), { key: 'model.err.small' });   // 0.10 BK.73: under 100 mm is unusual, not impossible
   advise('opening', openingAdvice(op), op.guid ? { id: op.guid, label: op.kind === 'window' ? 'Window' : 'Door' } : null);   // i18n-ignore: IFC names
@@ -474,7 +522,11 @@ export function deleteOpenings(w, guids) {
 export function regenOpenings(w, wall, all = null) {
   const list = (all || readOpenings(w)).filter((o) => o.wall === wall.id);
   for (const o of list) writeOpening(w, { id: o.id, opening: o.openingId }, o, wall);
-  return list.length;
+  let nn = 0;
+  for (const n of readNiches(w).filter((x) => x.wall === wall.id)) {   // MW.46: a niche keeps its back when the wall's thickness changes
+    try { writeNiche(w, n.id, { ...n, depth: clampDepth(wall.t, n.depth).depth }, wall); nn++; } catch (e) { /* too thin now: left as it was */ }
+  }
+  return list.length + nn;
 }
 
 /** Hosted openings follow a wall whose start moved along its own line: offsets keep their place in the world. */
@@ -565,6 +617,9 @@ export function openingSymbol(op, wall) {
       out.thin.push(seg(H, open));
     }
   }
+  if (op.kind === 'window' && op.shade) {   // 0.13 MW.113: the sunshade, dashed outside the wall
+    for (const ring of shadePlan(op.shade, { ...op, offset: x0 }, wall).map((r) => r.map(([a, b]) => [a - x0, b]))) for (let i = 0; i < ring.length; i++) { const p = P(x0 + ring[i][0], ring[i][1]), q = P(x0 + ring[(i + 1) % ring.length][0], ring[(i + 1) % ring.length][1]); out.dashed.push(seg(p, q)); }
+  }
   if (type.well) {
     const well = windowWell(op, t), a = P(x0 + well.x0, s * well.near), b = P(x0 + well.x0, s * well.far), c = P(x0 + well.x1, s * well.far), d = P(x0 + well.x1, s * well.near);
     out.dashed.push(seg(a, b), seg(b, c), seg(c, d));
@@ -574,3 +629,168 @@ export function openingSymbol(op, wall) {
 
 /** Delete a relationship line alone (never what it points at), journaled. */
 function dropRel(w, rid) { w.touch(rid); deleteLine(w.api, w.mid, rid); }
+
+// ---------------------------------------------------------------------------------------------------------------- niches (MW.46)
+/**
+ * A niche: a recess in ONE face of a wall, placed like a door or window but with no filling element.
+ *   readNiches(w, storey?) → [{ id, guid, kind: 'niche', typeKey: 'niche', openingId (= id), wall (id), wallGuid, storey, offset, width, height, sill, depth, face, name }]
+ *   addNiche(w, { wall, offset, width, height, sill, depth, face, guid }) → { id, guid, opening, depth, held }
+ *   updateNiche(w, guid, { offset, width, height, sill, depth, face, wall }) → { walls, depth, held }
+ *   fitNiche(wall, width, height, sill, offset, others, { from }) → the offset kept inside the wall and clear of doors, windows and other niches, or null
+ *   clampDepth(thickness, depth) → { depth, held }   depth within [NICHE_MIN_DEPTH, thickness − NICHE_MIN_BACK]; held = it was changed
+ * Written as an IfcOpeningElement, PredefinedType .RECESS. (IFC4; IFC2X3 has none), a box from the named face `depth` into the
+ * wall (10 mm proud of the face), IfcRelVoidsElement to the wall; CadCraft_Niche (Width, Height, Sill, Depth, Face) marks it as
+ * ours. NOT written to CadCraft_Opening: the wall's net volume takes off width × height × depth, its net side area is unchanged
+ * (the niche's inner faces are a finishes question; gross and net side area both stay the wall's own).
+ * Recesses written by other programs (a .RECESS. without CadCraft_Niche) are left as they are. A curved wall takes none.
+ */
+export const NICHE_PSET = 'CadCraft_Niche';
+export const NICHE_MIN_DEPTH = 20;   // mm
+export const NICHE_MIN_BACK = 40;    // mm: the smallest wall left behind a niche
+export const NICHE_DEFAULT = { width: 600, height: 300, sill: 1200, depth: 90 };
+
+export function clampDepth(thickness, depth) {
+  const max = thickness - NICHE_MIN_BACK;
+  if (!(max >= NICHE_MIN_DEPTH)) throw Object.assign(new Error('model.err.nichethin'), { key: 'model.err.nichethin' });
+  const d = Number.isFinite(depth) ? depth : NICHE_DEFAULT.depth;
+  const v = Math.max(NICHE_MIN_DEPTH, Math.min(max, d));
+  return { depth: v, held: Math.abs(v - d) > 1e-9 };
+}
+
+export function readNiches(w, storey = null, walls = readWalls(w)) {
+  const R = w.hostIndex(), out = [], byId = new Map(walls.map((x) => [x.id, x]));
+  let list = [];
+  try { list = ids(w.api, w.mid, 'IFCOPENINGELEMENT'); } catch (e) { return out; }
+  for (const id of list) {
+    const ps = w.readPset(id, NICHE_PSET);
+    if (!ps) continue;
+    const wallId = R.voidHost.get(id), wall = byId.get(wallId);
+    if (!wall || (storey !== null && wall.storey !== storey)) continue;
+    const line = w.api.GetLine(w.mid, id, false);
+    const M = w.relMatrix(wall.lp, line.ObjectPlacement.value);
+    const width = Number(ps.Width) * w.unitMm;
+    out.push({
+      id, guid: val(line.GlobalId), kind: 'niche', typeKey: 'niche', typeName: 'Niche', openingId: id, opening: val(line.GlobalId), wall: wallId, wallGuid: wall.guid, storey: wall.storey,
+      offset: hostOffset(wall, M, width), width, height: Number(ps.Height) * w.unitMm, sill: M[14] + wall.baseOffset, depth: Number(ps.Depth) * w.unitMm,
+      face: ps.Face === 'right' ? 'right' : 'left', name: val(line.Name) || '',   // i18n-ignore: IFC name
+    });
+  }
+  return out;
+}
+
+/** The overlapping spans (along the wall) a niche must stay clear of: doors, windows and other niches that share its heights. */
+function blockers(walls, wall, height, sill, others) {
+  return others.filter((o) => (o.wall === wall.id) && o.sill < sill + height && o.sill + o.height > sill).map((o) => [o.offset, o.offset + o.width]).sort((a, b) => a[0] - b[0]);
+}
+/**
+ * Where a niche `width` wide can go: inside [0, wall.len], outside every blocker. `from` (its present offset) keeps it in the gap
+ * it is in, so a dragged niche stops at a door; without it the nearest gap that is wide enough takes it. null: none does.
+ */
+export function fitNiche(wall, width, height, sill, offset, others = [], { from = null } = {}) {
+  const spans = blockers(null, wall, height, sill, others);
+  const gaps = [];
+  let x = 0;
+  for (const [a, b] of spans) { if (a > x) gaps.push([x, a]); x = Math.max(x, b); }
+  if (x < wall.len) gaps.push([x, wall.len]);
+  const ok = gaps.filter(([a, b]) => b - a >= width - 1e-6);
+  if (!ok.length) return null;
+  const clamp = ([a, b]) => Math.max(a, Math.min(b - width, offset));
+  let pick = null;
+  if (from !== null) pick = ok.find(([a, b]) => from >= a - 1e-6 && from + width <= b + 1e-6) || null;
+  if (!pick) {
+    let best = Infinity;
+    for (const g of ok) { const d = Math.abs(clamp(g) - offset); if (d < best) { best = d; pick = g; } }
+  }
+  return clamp(pick);
+}
+
+function othersOn(w, walls, host, except) {
+  const ops = readOpenings(w, null, walls).filter((o) => o.wall === host.id);
+  return [...ops, ...readNiches(w, null, walls).filter((n) => n.wall === host.id && n.guid !== except)];
+}
+
+function writeNiche(w, opening, n, host) {
+  const t = host.t, s = n.face === 'right' ? -1 : 1;
+  const y0 = s > 0 ? t / 2 - n.depth : -t / 2 - PROUD, y1 = s > 0 ? t / 2 + PROUD : -t / 2 + n.depth;
+  w.setShape(opening, [w.rep('body', 'Body', 'SweptSolid', [w.box(0, y0, 0, n.width, y1, n.height)])]);
+  w.upsertPset(opening, NICHE_PSET, [['Width', 'IFCPOSITIVELENGTHMEASURE', round(w.u(n.width))], ['Height', 'IFCPOSITIVELENGTHMEASURE', round(w.u(n.height))],
+    ['Sill', 'IFCLENGTHMEASURE', round(w.u(n.sill))], ['Depth', 'IFCPOSITIVELENGTHMEASURE', round(w.u(n.depth))], ['Face', 'IFCLABEL', n.face]]);
+}
+
+export function addNiche(w, { wall, offset, width, height, sill, depth, face = 'left', guid } = {}) {
+  const host = readWalls(w).find((x) => x.guid === wall);
+  if (!host) throw Object.assign(new Error('model.err.nowall'), { key: 'model.err.nowall' });
+  if (host.bulge) throw Object.assign(new Error('model.err.nichecurved'), { key: 'model.err.nichecurved' });
+  const W = width > 0 ? width : NICHE_DEFAULT.width, H = height > 0 ? height : NICHE_DEFAULT.height, S = Number.isFinite(sill) && sill >= 0 ? sill : NICHE_DEFAULT.sill;
+  if (!(W >= 50 && H >= 50)) throw Object.assign(new Error('model.err.small'), { key: 'model.err.small' });
+  if (S + H > host.height + 1) throw Object.assign(new Error('model.err.tootall'), { key: 'model.err.tootall' });
+  const cd = clampDepth(host.t, depth);
+  const walls = readWalls(w);
+  const off = fitNiche(host, W, H, S, Number.isFinite(offset) ? offset : (host.len - W) / 2, othersOn(w, walls, host, null));
+  if (off === null) throw Object.assign(new Error('model.err.nofit'), { key: 'model.err.nofit' });
+  const g = w.gid(guid);
+  const olp = w.placeAt(host.lp, off, 0, S - host.baseOffset, 0);
+  const opening = w.make('IFCOPENINGELEMENT', g, w.ownerHistory(), w.L(tr('model.niche')), null, 'CadCraft_Niche', w.H(olp), null, null, ...(w.v4 ? ['RECESS'] : []));   // i18n-ignore: ObjectType marker
+  w.noteGuid(g, opening);
+  w.make('IFCRELVOIDSELEMENT', w.guid(), w.ownerHistory(), null, null, w.H(host.id), w.H(opening));
+  writeNiche(w, opening, { width: W, height: H, sill: S, depth: cd.depth, face: face === 'right' ? 'right' : 'left' }, host);
+  return { id: opening, guid: val(w.api.GetLine(w.mid, opening, false).GlobalId), opening: val(w.api.GetLine(w.mid, opening, false).GlobalId), depth: cd.depth, held: cd.held };
+}
+
+export function updateNiche(w, guid, ch = {}) {
+  const walls = readWalls(w), cur = readNiches(w, null, walls).find((x) => x.guid === guid);
+  if (!cur) throw Object.assign(new Error('model.err.noopening'), { key: 'model.err.noopening' });
+  let host = walls.find((x) => x.id === cur.wall);
+  const touched = new Set([host.guid]);
+  const moved = (Number.isFinite(ch.offset) && Math.abs(ch.offset - cur.offset) > 1e-6) || (ch.wall && ch.wall !== host.guid);
+  if (moved) pinGuard(w, cur.id);
+  const n = { ...cur };
+  for (const k of ['width', 'height', 'sill']) if (Number.isFinite(ch[k]) && ch[k] >= 0) n[k] = ch[k];
+  if (Number.isFinite(ch.depth)) n.depth = ch.depth;
+  if (ch.face === 'left' || ch.face === 'right') n.face = ch.face;
+  if (!(n.width >= 50 && n.height >= 50)) throw Object.assign(new Error('model.err.small'), { key: 'model.err.small' });
+  if (ch.wall && ch.wall !== host.guid) {
+    const to = walls.find((x) => x.guid === ch.wall);
+    if (!to) throw Object.assign(new Error('model.err.nowall'), { key: 'model.err.nowall' });
+    if (to.bulge) throw Object.assign(new Error('model.err.nichecurved'), { key: 'model.err.nichecurved' });
+    for (const rid of ids(w.api, w.mid, 'IFCRELVOIDSELEMENT')) {
+      const r = w.api.GetLine(w.mid, rid, false);
+      if (r.RelatedOpeningElement?.value !== cur.id) continue;
+      const l = w.touch(rid); l.RelatingBuildingElement = w.H(to.id); w.write(l);
+    }
+    const pl = w.touch(w.api.GetLine(w.mid, cur.id, false).ObjectPlacement.value);
+    pl.PlacementRelTo = w.H(to.lp); w.write(pl);
+    host = to; touched.add(to.guid);
+  }
+  if (n.sill + n.height > host.height + 1) throw Object.assign(new Error('model.err.tootall'), { key: 'model.err.tootall' });
+  const cd = clampDepth(host.t, n.depth);
+  n.depth = cd.depth;
+  const onSame = host.id === cur.wall;
+  const off = fitNiche(host, n.width, n.height, n.sill, Number.isFinite(ch.offset) ? ch.offset : cur.offset, othersOn(w, walls, host, guid), { from: onSame && !(ch.width || ch.height || ch.sill) ? cur.offset : null });
+  if (off === null) throw Object.assign(new Error('model.err.nofit'), { key: 'model.err.nofit' });
+  n.offset = off;
+  w.movePlacement(w.api.GetLine(w.mid, cur.id, false).ObjectPlacement.value, off, 0, n.sill - host.baseOffset, 0);
+  writeNiche(w, cur.id, n, host);
+  return { walls: [...touched], depth: cd.depth, held: cd.held };
+}
+
+export function deleteNiches(w, guids) {
+  const all = readNiches(w), list = [], walls = new Set();
+  for (const g of guids) { const o = all.find((x) => x.guid === g); if (o) { list.push(o.id); walls.add(o.wallGuid); } }
+  if (list.length) w.dropProduct(list);
+  return { walls: [...walls] };
+}
+
+/** The niche's plan symbol: its outline on the wall face, dashed (the cut outline itself steps in, model-plan.js wallPieces), and the pick area. */
+export function nicheSymbol(n, wall) {
+  const L = Math.hypot(wall.b[0] - wall.a[0], wall.b[1] - wall.a[1]) || 1;
+  const u = [(wall.b[0] - wall.a[0]) / L, (wall.b[1] - wall.a[1]) / L], nn = [-u[1], u[0]];
+  const P = (x, y) => [wall.a[0] + u[0] * x + nn[0] * y, wall.a[1] + u[1] * x + nn[1] * y];
+  const seg = (p, q) => [p[0], p[1], q[0], q[1]];
+  const s = n.face === 'right' ? -1 : 1, x0 = n.offset, x1 = n.offset + n.width, yf = s * wall.t / 2, yb = s * (wall.t / 2 - n.depth);
+  const out = { lines: [], arcs: [], thin: [], dashed: [], poly: [P(x0, yb), P(x1, yb), P(x1, yf), P(x0, yf)] };
+  const cut = n.cutZ;
+  if (Number.isFinite(cut) && cut >= n.sill && cut <= n.sill + n.height) out.thin.push(seg(P(x0, yf), P(x1, yf)));   // the cut passes through: the step shows, the opening of it is a thin line
+  else out.dashed.push(seg(P(x0, yb), P(x1, yb)), seg(P(x1, yb), P(x1, yf)), seg(P(x1, yf), P(x0, yf)), seg(P(x0, yf), P(x0, yb)));
+  return out;
+}

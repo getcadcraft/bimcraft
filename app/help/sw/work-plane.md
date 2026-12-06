@@ -2,7 +2,7 @@
 title: Ndege ya kazi: iweke, ionyeshe, uitazame moja kwa moja
 summary: Ndege ya kazi ndiyo ndege ambayo mistari ya modeli, maandishi ya modeli na Kitazamaji cha Ndege ya Kazi hutumia. Iweke kwenye ghorofa, uso, ndege ya marejeo yenye jina au mstari; ionyeshe kwenye michoro; fungua kitazamaji ili kuchora kwenye ndege wima.
 keywords: ndege ya kazi, weka ndege ya kazi, onyesha ndege ya kazi, ndege ya marejeo, kitazamaji cha ndege ya kazi, ndege yenye jina, uso, ghorofa, ndege wima, ndege ya ukuta, chora kwenye ukuta, mchoro wa mwinuko, nasa, mpangilio, ref plane
-from: 8aceee1d
+from: 0a10b5c2
 ---
 
 ## Utafanya nini

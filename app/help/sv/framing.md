@@ -2,7 +2,7 @@
 title: Stomma väggar, golv och tak
 summary: Generera reglar, syllar, överliggare, bjälkar, sparrar eller takstolar från modellen och behåll dem med den. De görs på nytt när väggarna, öppningarna, golven eller taket ändras, och förteckningen Virke är kaplistan.
 keywords: TJI, I-bjälke, spännviddstabell, läs in en tabell, stomme, stomma, regel, reglar, syll, överstycke, överliggare, huvudregel, underregel, omslutningsbjälke, korta reglar, fönsterbänk, förstyvning, hörn, kalifornisk hörn, T-förband, bjälke, randbjälke, öppningsbjälke, sparre, valmsparre, vattsparre, kortsparre, nockbräda, innertakbjälke, hanbjälke, takstol, virke, kaplista, board feet, 2x4, 2x6, centrumavstånd, c/c
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## Vad du gör

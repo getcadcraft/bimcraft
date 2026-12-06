@@ -2,7 +2,7 @@
 title: Vendos një figurë nën plan
 summary: Vendos një imazh PNG, JPEG ose WebP (një plan i skanuar, një skicë, një foto e vendit, një pamje nga ajri) nën planin e një niveli ose mbi një plan vertikal, shkalloje me dy pika, lëviz, rrotullo, zbeh dhe kyç, shiko në 3D dhe në PDF-në e planit, dhe mbaje pranë modelit në një paketë.
 keywords: figurë, imazh, sfond, PNG, JPEG, WebP, skanim, skicë, foto, pamje nga ajri, planimetri vendi, shkallë, errësi, kyçje, nënshtresë, gjurmim
-from: e3c78d1f
+from: 2f5ff5b4
 ---
 
 ## Vendos një figurë

@@ -1,7 +1,7 @@
 {
   "id": "printer-resin-anycubic",
   "name": "Resin files: Anycubic Photon Workshop",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "apps": [
     "bimcraft"
   ],

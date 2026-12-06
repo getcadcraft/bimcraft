@@ -2,7 +2,7 @@
 title: Maalaa materiaaleja seinille, lattioille ja katoille
 summary: Anna elementeille materiaali, kuten tiili, verhous, kattomateriaali, puu tai laatta, koko elementille tai yhdelle puolelle. Materiaali tallentuu IFC-tiedostoon ja näkyy renderöidyissä kuvissa.
 keywords: maalaa, materiaali, materiaalit, pintakäsittely, tekstuuri, tiili, verhous, kattomateriaali, puu, kivi, laatta, betoni, rappaus, maanpinta, lasi, metalli, seinän puoli, sisäpuoli, ulkopuoli, lattian pinta, huone, pintatyyli
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Maalaa}}-painike työkalurivillä avaa materiaalikirjaston 3D-näkymän päälle: tiili ja tiiliseinät, verhous, kattomateriaalit, puu, kivi, laatta, betoni, rappaus, maanpinta, lasi ja metalli.

@@ -2,7 +2,7 @@
 title: O terreno, a edificação sobre ele e seus níveis
 summary: Desenhe o contorno do terreno, posicione e gire a edificação no terreno, adicione níveis em alturas dadas ou divida a altura da edificação, e desenhe no nível que você escolher.
 keywords: terreno, planta do terreno, linha de recuo, recuo, servidão, servidão de passagem, direito de passagem, linha de propriedade, lote, divisa, limite, posicionamento da edificação, girar edificação, posicionar edificação, níveis, pavimentos, andares, adicionar níveis, dividir altura, pé-direito, IfcSite, IfcBuilding, IfcBuildingStorey, estrutura espacial
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## O que você vai fazer

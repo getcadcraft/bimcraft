@@ -2,7 +2,7 @@
 title: Quvur va havo kanallarini konstruksiya bilan tekshirish
 summary: Quvur va havo kanallarining tayyor toʻqnashuv toʻplamlarini devor, plita, balka va ustunlarga qarshi ishga tushiring, izolyatsiya va boʻshliqdan kamroq masofada konstruksiyaga yaqin yoʻlaklarni toping va yoʻlaklar devor va plitalardan oʻtishi uchun kerak boʻlgan teshiklarni CSV va BCF koʻrinishida roʻyxatlang.
 keywords: mep, toʻqnashuv, toʻqnashuvni tekshirish, muvofiqlashtirish, konstruksiya, devorlar, plitalar, balkalar, ustunlar, oraliq, yumshoq toʻqnashuv, izolyatsiya, boʻshliq, teshik, teshiklar, oʻtish, gilza, yadro, quruvchi ishlari, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Nima qilasiz

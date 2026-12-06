@@ -2,7 +2,7 @@
 title: Rediger en familie
 summary: Endre en families parametere, formler og legemer, vis deler med en Ja / Nei-parameter, kutt og slå sammen legemer, gi den koblinger for rør og kanaler, og se resultatet tegnet fra IFC-filen den lagres til.
 keywords: familieredigering, rediger familie, parameter, parametere, formel, formler, synlighet, ja nei, legeme, legemer, boks, ekstrudering, ekstrudere, roter, sveip, profil, bue, boolsk, boolske, kutt, slå sammen, differanse, union, håndtak, arbeidsplan, skisse, ny familie, kobling, koblinger, port, porter, rørkobling, kanalkobling, avløp, vanntilførsel
-from: 1ab31c10
+from: ee52caf1
 ---
 
 ## Åpne redigeringsprogrammet

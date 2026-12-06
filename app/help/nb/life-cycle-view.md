@@ -2,7 +2,7 @@
 title: Se hva som slites ut i løpet av femti år
 summary: Vinduene, dørene, overflatene og taket i modellen, deres levetid, årene hver del skiftes ut, og kostnaden per år og nåverdien når du skriver inn en kostnad per enhet.
 keywords: livssyklus, levetid, brukstid, utskifting, vedlikehold, kostnad, nåverdi, diskonto, inflasjon, 50 år, vinduer, maling, tak, overflater, hele livsløpet
-from: 1b849545
+from: 389136eb
 ---
 
 Delen {{ui:Livssyklusvisning}} i venstre panel lister opp det i modellen som slites ut, og når det skiftes ut i studieperioden (50 år til å begynne med). Ingenting i modellen endres.

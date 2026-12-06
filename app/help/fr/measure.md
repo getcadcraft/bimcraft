@@ -2,7 +2,7 @@
 title: Mesurer les distances, aires de faces et positions en 3D
 summary: Mesurer entre deux points d'un modèle IFC avec accrochage aux angles et aux arêtes, lire l'écart selon X, Y et Z, et mesurer l'aire d'une face plane.
 keywords: mesure, mesurage, distance, longueur, cote, aire, aire de face, accrochage, angle, arête, mètre ruban, règle, dégagement, position, latitude, longitude, lat long, coordonnées, géoréférencement, conversion cartographique, EPSG, levé, coordonnées est et nord, WGS 84, référentiel
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## Ce que vous allez faire

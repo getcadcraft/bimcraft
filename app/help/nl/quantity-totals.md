@@ -2,7 +2,7 @@
 title: Hoeveelheden optellen, elementen lijsten en ruimten in een staat zetten
 summary: Tel elementen en tel hun lengten, oppervlakten, volumes of elk getalseigenschap op, gegroepeerd op elke eigenschap; geef per element één rij; of zet de ruimten in een staat met hun oppervlakten en volumes. Elk wordt als CSV gedownload.
 keywords: hoeveelheid, hoeveelheden, opmeting, totalen, optellen, staat, hoeveelheidsstaat, csv, groeperen op, tellen, lengte, oppervlakte, volume, ruimten, kamers, ruimtestaat, oppervlaktestaat, elementlijst, boq, qto
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## Wat u gaat doen

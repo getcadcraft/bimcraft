@@ -63,6 +63,8 @@ import { mountMuiWalls } from './mui-walls.js';
 import { mountMuiChanges } from './mui-changes.js';
 import { mountMuiKeys } from './mui-keys.js';
 import { mountMuiProps } from './mui-props.js';
+import { schedNameKey } from './schedule-data.js';   // FX.643: a schedule's name key
+import { mountCreateSimilar } from './create-similar-ui.js';   // MW.45: Create similar
 import { makeTracker } from './bim-track.js';   // 0.12 (suggestion #1976): object snap tracking on the plan
 const lodTag = (type) => (isLod(type?.lod) ? ' [' + lodLabel(type.lod) + ']' : '');
 
@@ -159,7 +161,7 @@ export function mountModel(host) {
     get gripsOf() { return gripsOf; },
     get SNAP_PX() { return SNAP_PX; },
   });
-  const { setTool, drawTop, fillWallOpts, fillOpeningOpts, famW, projectWallType, sizeName, fillSlabOpts, hoverSlab, slabPreview, placeSlab, placeFree, libraryPlaced, placeLibrary, flipHand } = mountMuiTools({
+  const { setTool, drawTop, fillWallOpts, fillOpeningOpts, famW, projectWallType, sizeName, fillSlabOpts, hoverSlab, slabPreview, placeSlab, placeFree, libraryPlaced, placeLibrary, flipHand, openingPictureFor } = mountMuiTools({
     MS, root, ui, S, exts, extTool, ed, kb, endChain, drawOverlay, commit, host,
     get level() { return level; },
     get selectedKeys() { return selectedKeys; },
@@ -183,7 +185,7 @@ export function mountModel(host) {
     get wallsHere() { return wallsHere; },
     get wallsOn() { return wallsOn; },
   });
-  const { refresh, level, levelAbove, wallsHere, wallsOn, throughHere, riseOver, viewRange, cutPlan, storeyWorldMm, makeScene, buildScene, selectedKeys } = mountMuiData({
+  const { refresh, level, levelAbove, wallsHere, wallsOn, throughHere, riseOver, viewRange, cutPlan, storeyWorldMm, makeScene, buildScene, selectedKeys, annoKey } = mountMuiData({
     MS, S, exts, PR, ed, kb, renderSchedule, fillLevelSelect, renderLevels, fillWallOpts, fillOpeningOpts, projectWallType, fillSlabOpts, drawOverlay, host,
     get fitPlan() { return fitPlan; },
     get CUT() { return CUT; },
@@ -194,8 +196,8 @@ export function mountModel(host) {
     get round() { return round; },
     get SNAP_PX() { return SNAP_PX; },
   });
-  const { canDraw, show, stackSplit, syncLayoutGroup, applyLayout, viewMode, splitAt, fitPlan } = mountMuiLayout({
-    MS, ui, S, ed, refresh, viewRange, setTool, onDown, onUp, onMove, onClick, onDbl, endChain, applyTyped, drawOverlay, host,
+  const { canDraw, show, stackSplit, syncLayoutGroup, applyLayout, viewMode, splitAt, fitPlan, onContext } = mountMuiLayout({
+    MS, ui, S, ed, refresh, viewRange, setTool, onDown, onUp, onMove, onClick, onDbl, endChain, applyTyped, drawOverlay, host, selectedKeys, kb,
     get level() { return level; },
   });
   if (ui.stageEl) new ResizeObserver(() => { if (stackSplit()) requestAnimationFrame(() => { host.viewer()?.resize?.(); MS.pv?.resize(); }); }).observe(ui.stageEl);
@@ -239,11 +241,15 @@ export function mountModel(host) {
     const sc = scheduleData()[S.sched];
     const base = String(host.fileName?.() || 'model').replace(/\.ifc$/i, '');
     const laidCsv = exts.map((x) => x.scheduleCsv?.(S.sched, sc)).find((v) => typeof v === 'string') || null;   // 0.10 BK.149: the CSV follows the layout shown (schedule-layouts-ui.js)
-    host.download(base + ' ' + (sc.title || t('model.sch.' + S.sched)).toLowerCase() + '.csv', '\ufeff' + withSignoffLine(laidCsv ?? scheduleCsv(sc), signoffLine(window.ccDocInfo?.info, t)), 'text/csv');   // 0.12 BK.144: unsigned says so   // i18n-ignore: a file name
+    host.download(base + ' ' + (sc.title || t(schedNameKey(S.sched))).toLowerCase() + '.csv', '\ufeff' + withSignoffLine(laidCsv ?? scheduleCsv(sc), signoffLine(window.ccDocInfo?.info, t)), 'text/csv');   // 0.12 BK.144: unsigned says so   // i18n-ignore: a file name
   });
   ui.print?.addEventListener('click', async () => {
     if (!MS.pv || !S.data) return;
-    const sc = { ...MS.pv.scene, dims: (MS.pv.scene.dims || []).map((d) => ({ ...d, offPx: undefined })) };
+    // MW.77: with Annotations only on, ask: print as shown, or the full view
+    const asked = await api.ask('annoPrintChoice');
+    if (asked === null) return;
+    const shown = asked === 'full' ? api.sceneFor(S.level, S.kind, S.callout) : MS.pv.scene;
+    const sc = { ...shown, dims: (shown.dims || []).map((d) => ({ ...d, offPx: undefined })) };
     const lv = level(), when = new Date().toISOString().slice(0, 10);
     const base = String(host.fileName?.() || 'model').replace(/\.ifc$/i, '');
     const pdfOpts = { title: api.ask('viewTitle') || t(S.kind === 'rcp' ? 'model.print.rcpof' : 'model.print.titleof', { level: lv?.name || '' }), lines: [base, t('model.print.cut', { h: fmtLen(viewRange().cut, S.units) }), when], units: S.units, paper: isMetric(S.units) ? 'a4' : 'letter', scale: viewRange().scale || null };
@@ -310,7 +316,8 @@ export function mountModel(host) {
 
   // ---- keys (capture: the plan's own keys win while Draw is on) ----
   document.addEventListener('keydown', (e) => {
-    if (!S.on || root.classList.contains('ws-active') || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    const wsOn = root.classList.contains('ws-active');   // the ribbon layouts have their own keys; a wall grip being dragged still takes a typed distance (FX.730)
+    if (!S.on || (wsOn && S.drag?.kind !== 'grip') || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
     const tgt = e.target;
     if (tgt.closest?.('dialog, [data-help-panel], [data-app-settings]') || document.querySelector('dialog[open]')) return;   // i18n-ignore: CSS selectors
     if (tgt === ui.typed) return;
@@ -328,6 +335,7 @@ export function mountModel(host) {
       e.preventDefault(); e.stopImmediatePropagation();
       return;
     }
+    if (wsOn) return;
     if (k === 'Escape') {
       if (exts.some((x) => x.escape?.())) { e.preventDefault(); e.stopImmediatePropagation(); drawOverlay(); return; }
       if (S.chain) { e.preventDefault(); e.stopImmediatePropagation(); endChain(); host.status(t('model.chain.ended')); return; }
@@ -338,6 +346,7 @@ export function mountModel(host) {
     if (k === 'Enter' && S.chain) { e.preventDefault(); e.stopImmediatePropagation(); endChain(); return; }
     const low = k.toLowerCase();
     if (exts.some((x) => x.key?.(e, low))) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+    if (low === 'c' && e.shiftKey && MS.createSimilar) { e.preventDefault(); e.stopImmediatePropagation(); MS.createSimilar(); return; }   // MW.45: Create similar (the ribbon layouts get Shift+C from the input engine)
     if (low === 'w' && !e.shiftKey) { e.preventDefault(); e.stopImmediatePropagation(); setTool('wall'); return; }
     if (low === 'v' && !e.shiftKey) { e.preventDefault(); e.stopImmediatePropagation(); setTool('select'); return; }
     if (low === 'd' && !e.shiftKey) { e.preventDefault(); e.stopImmediatePropagation(); setTool('door'); return; }
@@ -383,12 +392,14 @@ export function mountModel(host) {
     get lodTag() { return lodTag; },
   });
   MS.propsHost = null;
+  mountCreateSimilar({ MS, S, ui, root, exts, host, setTool, endChain, fillWallOpts, fillOpeningOpts, fillSlabOpts, picked, pickSnapshot, selectedKeys });
 
   setTool('select');
   /** What an extension (extend()) may use. */
   const api = {
-    S, root, host, t, ed, kb, commit, refresh, buildScene, drawOverlay, setTool, level, levelAbove, wallsHere, wallsOn, snapAt,
+    S, root, host, t, ed, kb, commit, refresh, buildScene, annoKey, drawOverlay, setTool, level, levelAbove, wallsHere, wallsOn, snapAt,
     drawTop, projectWallType, snapCtx: () => snapCtx(), extTool, gripWall: () => gripWall(),   // 0.9 WT.2-WT.7 (wall-tools-ui.js)
+    openingPictureFor,   // MW.86 (2026-12-04): the next door / window's clickable picture, for the Properties palette while placing
     workspaceWallControls: () => ({ row: ui.wallOpts, type: ui.wallType, reference: ui.wallRef, side: ui.wallSide, shape: ui.wallShape, top: ui.wallTop, height: ui.wallH, typedRow: ui.typedRow, typed: ui.typed, units: ui.units }),
     workspaceCancel(finishOnly = false) { if (S.chain) { endChain(); host.status(t('model.chain.ended')); } else if (!finishOnly) setTool('select'); for (const x of exts) x.toolChanged?.(S.tool); },
     workspaceTyped(key) { ui.typed.focus(); ui.typed.value += key; },
@@ -399,11 +410,12 @@ export function mountModel(host) {
       for (const x of exts) x.refresh?.();
     },
     /** F28: a floor plan uses the existing PlanView and picking transform; a restored camera is in model mm. */
-    activateWorkspaceView(levelId, camera = null) {
+    activateWorkspaceView(levelId, camera = null, kind = 'plan') {   // 0.13 BV.2: kind 'rcp' = the level's ceiling plan, in its own tab
+      api.ask('elevationClose');   // FX.731: an elevation or section shown in the plan pane gives the pane back when any view tab or browser row is opened
       if (levelId === null) { show(false); return; }
-      const same = S.on && S.level === levelId && S.kind === 'plan' && !S.callout;
+      const same = S.on && S.level === levelId && S.kind === kind && !S.callout;
       S.layout = 'plan';
-      if (!same) showKind(levelId, 'plan');
+      if (!same) showKind(levelId, kind);
       applyLayout();
       requestAnimationFrame(() => {
         if (!MS.pv || !S.on || S.level !== levelId) return;
@@ -413,14 +425,14 @@ export function mountModel(host) {
       });
     },
     /** Snap as the Wall tool does, from a point of the extension's own (0.6: outlines drawn by hand): angles, Shift, lengths. */
-    snapFrom: (p, e, from) => TR.snap(p, snapPoint(p, snapCtx(), { tol: MS.pv.pxToMm(SNAP_PX), from, ortho: !!e?.shiftKey, step: 15, round: from ? round() : 0 }), { from, tol: MS.pv.pxToMm(SNAP_PX), shift: !!e?.shiftKey }),
+    snapFrom: (p, e, from) => TR.snap(p, snapPoint(p, snapCtx(), { tol: MS.pv.pxToMm(SNAP_PX), from, ortho: !!e?.shiftKey, round: from ? round() : 0 }), { from, tol: MS.pv.pxToMm(SNAP_PX), shift: !!e?.shiftKey }),
     /** 0.12 (#1976): a typed length along the tracking line the pointer is on, from its acquired point → [x, y] | null */
     trackAlong: (len) => TR.along(len),
     pv: () => MS.pv, units: () => S.units, round, selectedKeys, renderProps: () => renderProps(), loopsOf: (st) => loopsOf(ed(), st), fitPlan, mergeJournals,
     /** The plan scene of any level (the sheets' plans), the level shown left as it was. */
     sceneFor(levelId, kind = 'plan', callout = null) {
       const keep = { level: S.level, kind: S.kind, callout: S.callout, loops: S.loops, outlines: S.outlines, cut: S.cut, cutFor: S.cutFor };
-      try { S.level = levelId; S.kind = kind === 'rcp' ? 'rcp' : 'plan'; S.callout = callout || null; S.loops = loopsOf(ed(), levelId); S.cutFor = null; cutPlan(); return makeScene(); }
+      try { S.level = levelId; S.kind = kind === 'rcp' ? 'rcp' : 'plan'; S.callout = callout || null; S.loops = loopsOf(ed(), levelId); S.cutFor = null; cutPlan(); return makeScene({ full: true }); }
       finally { Object.assign(S, keep); setAnnoRatio(viewRange().scale || 0); }
     },
     schedules: () => scheduleData(),
@@ -436,6 +448,8 @@ export function mountModel(host) {
   };
   return {
     decorate,
+    /** FX.767: a right-click in the 3D view (viewer3d.js onContext): key = the element under the pointer or null → the model menu (mui-layout.js). */
+    context: (e, where, key) => onContext(e, where, key),
     /** 0.7.1 → 0.8: the plan's keys of a stair or room the regulations check named by GlobalId ([] when not drawn). */
     problemKeys: (guid) => PR.keys.get(guid) || [],
     // another file: its 3D view first (Draw off); New building turns Draw on again right after

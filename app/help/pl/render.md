@@ -2,7 +2,7 @@
 title: Wyrenderuj obraz modelu
 summary: Zrób obraz w świetle dziennym z widoku 3D: niebo, słońce na szerokości geograficznej działki, miękkie cienie, szklane okna; z WebGPU śledzenie promieni na karcie graficznej z niebem, kamerą, mieszaniem świateł, korekcją barw, mgłą i kolejką renderowania.
 keywords: renderowanie, preset, presety, preset sceny, wnętrze, zewnętrze, widok przekroju, noc, jednym kliknięciem, renderowanie, śledzenie ścieżek, śledzenie promieni, globalne oświetlenie, odbicia, załamanie, wysoka jakość, zdjęcie, fotorealistyczny, realistyczny, obraz, png, nieruchomy, niebo, słońce, światło dzienne, cienie, miękkie cienie, okluzja otoczenia, szkło, okna, metal, materiały, ekspozycja, jasność, pochmurnie, zmierzch, studio, prezentacja, wizualizacja, webgpu, redukcja szumu, fizyczne niebo, hdri, ies, głębia ostrości, panorama, balans bieli, mieszanie świateł, elementy renderu, exr, png 16-bitowy, mgła, kaustyka, kolejka renderowania
-from: beb74cc7
+from: fe98df4c
 ---
 
 {{ui:Renderuj}} na pasku narzędzi tworzy obraz widoku 3D wyglądający jak światło dzienne: niebo, słońce tam, gdzie wyznacza je szerokość geograficzna działki, miękkie cienie, światło z całego nieba, które przyciemnia narożniki, oraz kolory, które mogą wyglądać jak szkło lub metal. Model i plik nie są zmieniane.

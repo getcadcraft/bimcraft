@@ -2,7 +2,7 @@
 title: Sahələr və sahə sərhədləri
 summary: Çəkdiyiniz sərhəd xətlərinin içində ümumi tikinti sahəsini və ya icarəyə verilə bilən sahəni ölçün, sərhədləri divarlardan da götürün və sahələri cədvəldə sadalayın.
 keywords: sahə, sahələr, sahə sərhədi, sahə sxemi, ümumi tikinti sahəsi, ümumi mərtəbə sahəsi, GFA, icarəyə verilə bilən, sahə planı, sahələrin cədvəli, divarları seç, qapalı deyil
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## Nə edəcəksiniz

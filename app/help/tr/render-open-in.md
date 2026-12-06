@@ -2,7 +2,7 @@
 title: Sahneyi başka bir programda açın
 summary: Sahneyi okuyabilen herhangi bir program için USD ya da glTF dosyası olarak kaydedin ya da Studio'dan bu bilgisayardaki bir programda açın.
 keywords: … içinde aç, usd, gltf, glb, dışa aktar, render programı, archviz, studio, usdview, gönder, devir, paket, unreal klasörü
-from: 0a6559ee
+from: 8252d4d7
 ---
 
 {{ui:Render}} iletişim kutusunun Motor listesinden bir **… içinde aç** seçeneği seçerek sahneyi başka bir programa götürün. Modele hiçbir şey geri dönmez.

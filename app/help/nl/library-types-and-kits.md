@@ -2,7 +2,7 @@
 title: Symbolen, typen en assets, projectsjablonen en Quick Kits
 summary: De bibliotheek heeft drie soorten items (Symbolen, Typen, Assets). Voeg een type toe aan uw project, begin met een gedeeld projectsjabloon, voeg een Quick Kit toe en deel uw eigen items via de uploadpagina van de bibliotheek.
 keywords: bibliotheek, symbolen, typen, assets, type, wandtype, vloertype, daktype, plafondtype, projectsjabloon, sjabloon, quick kit, kit, delen, uploaden, versie, wijzigingslog, LOD, classificatie, licentie, notities uit de praktijk
-from: e13b0e67
+from: 52213d1f
 ---
 
 ## Wat u gaat doen

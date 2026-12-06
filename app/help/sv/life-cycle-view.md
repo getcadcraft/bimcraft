@@ -2,7 +2,7 @@
 title: Se vad som slits ut under femtio år
 summary: Fönstren, dörrarna, ytskikten och taket i modellen, deras livslängd, vilka år de byts ut och kostnaden per år samt nuvärdet när du skriver in en kostnad per enhet.
 keywords: livscykel, livscykelvy, livslängd, utbyte, underhåll, kostnad, nuvärde, diskontering, inflation, 50 år, fönster, målning, tak, ytskikt, totalkostnad
-from: 1b849545
+from: 389136eb
 ---
 
 Avsnittet {{ui:Livscykelvy}} i den vänstra panelen listar det i modellen som slits ut och när det byts ut under studieperioden (50 år från början). Inget i modellen ändras.

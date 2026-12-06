@@ -2,7 +2,7 @@
 title: Vstavljanje rastlin iz knjižnice
 summary: Izberite rastlino iz vira Rastline v Knjižnici, z njenim simbolom v tlorisu in dimenzijo ob zrelosti, ter jo vstavite v model.
 keywords: rastline, drevesa, grmovnice, krajinska ureditev, vrste, seznam rastlin, knjižnica, cc0, simbol, zrela velikost
-from: be597e59
+from: 68845002
 ---
 
 ## Kaj boste naredili

@@ -2,7 +2,7 @@
 title: Spool-et e tubave të çelikut dhe fletët e spool-eve
 summary: Ndani një linjë tubi çeliku me saldim tip butt në spool-e me gjatësinë më të madhe që zgjidhni dhe te saldimet në terren që vendosni, numërojini dhe shkarkoni një fletë spool-i për secilin spool (pamja 3D, gjatësitë e prera, pjesët lidhëse, saldimet, lista e materialeve) si PDF dhe CSV; kanalet marrin një listë prerjesh të copave të drejta.
 keywords: spool, spool-e, fletë spool-i, izometrik, prodhim, parafabrikim, saldim në terren, saldim në punëtori, saldim butt, gjatësi prerjeje, listë prerjesh, listë materialesh, bom, tub çeliku, schedule 40, numër linje, listë prerjesh kanali, copa kanali
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## Çfarë do të bëni

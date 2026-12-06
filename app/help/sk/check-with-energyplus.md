@@ -2,7 +2,7 @@
 title: Kontrola vykurovania a chladenia v EnergyPlus
 summary: Zapíšte model ako súbor EnergyPlus alebo na ňom spustite EnergyPlus verzie 26.2.0 v prehliadači a porovnajte jeho návrhové zaťaženia s rýchlou pomôckou pre vykurovanie a chladenie. Druhý názor na skorý návrh, nie výpočet na účely súladu.
 keywords: energyplus, energetická simulácia, návrhový deň, zaťaženie vykurovaním, zaťaženie chladením, súbor počasia, epw, idf, tepelná zotrvačnosť, ročná energia, simulovať
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## Čo budete robiť

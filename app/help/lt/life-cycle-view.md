@@ -2,7 +2,7 @@
 title: Pažiūrėkite, kas nusidėvi per penkiasdešimt metų
 summary: Langai, durys, apdaila ir stogas, esantys modelyje, jų tarnavimo laikas, metai, kada kiekvienas keičiamas, ir kaina pagal metus bei jos dabartinė vertė, kai įvedate kainą už vienetą.
 keywords: gyvavimo ciklas, lifecycle, tarnavimo laikas, keitimas, priežiūra, kaina, dabartinė vertė, diskontas, infliacija, 50 metų, langai, dažai, stogas, apdaila, visas gyvavimo ciklas
-from: 1b849545
+from: 389136eb
 ---
 
 Skyriuje {{ui:Gyvavimo ciklo vaizdas}} kairiajame skydelyje išvardijama, kas modelyje nusidėvi ir kada keičiama per studijos laikotarpį (iš pradžių 50 metų). Modelyje nieko nekeičiama.

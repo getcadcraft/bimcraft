@@ -2,7 +2,7 @@
 title: Fela, einangra og sjá í gegnum hluti
 summary: Veldu nokkra hluti, feldu þá, sýndu aðeins þá, eða sýndu þá með öllu öðru gegnsæju, og komdu síðan öllu aftur fram.
 keywords: fela, einangra, gegnsætt, gegnsæi, draugur, röntgen, sýna allt, birta aftur, velja marga, margval, ctrl smellur, shift smellur, sýnileiki
-from: 97e98b8c
+from: 08748fc5
 ---
 
 ## Hvað þú gerir

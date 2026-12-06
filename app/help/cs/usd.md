@@ -2,7 +2,7 @@
 title: Export modelu jako USD
 summary: Zapište otevřené modely IFC jako USD pro vykreslování, sestavení scény a další 3D programy, se třídou každého prvku IFC, GlobalId a vlastnostmi.
 keywords: usd, usda, usdc, usdz, openusd, export, ifc, globalid, vlastnosti, podlaží, obory, sestavení scény, archviz, vykreslování
-from: 2be5f7b8
+from: 579b7d32
 ---
 
 {{ui:USD}} na panelu nástrojů zapíše, co je otevřeno (každý model, federované tam, kde jste je umístili), jako jeden soubor USD.

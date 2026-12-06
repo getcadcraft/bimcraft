@@ -2,7 +2,7 @@
 title: รหัสการจัดประเภท (Uniclass, OmniClass, UniFormat)
 summary: กำหนดรหัสการจัดประเภทให้ทุกองค์ประกอบและประเภท เลือกระบบที่โครงการใช้ ค้นหาในตาราง Uniclass ที่มาพร้อมแอป โหลดตารางที่ได้รับอนุญาตของสำนักงาน และแสดงรหัสในตาราง รหัสจะถูกเขียนลงในไฟล์ IFC เพื่อใช้กับซอฟต์แวร์อื่น
 keywords: การจัดประเภท, จัดประเภท, รหัส, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, ตาราง, รหัสองค์ประกอบ, รหัสประเภท, รหัสเริ่มต้น, IfcClassification, IfcClassificationReference, cobie, คอลัมน์ตาราง, csv, ใบอนุญาต, license, licence
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## สิ่งที่จะทำ

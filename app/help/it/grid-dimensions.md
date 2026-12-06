@@ -2,7 +2,7 @@
 title: Quotatura di una griglia
 summary: Mostra la spaziatura tra le linee della griglia vicine e la dimensione complessiva della griglia sulla pianta di ogni piano, salvata nell'IFC e che segue la griglia quando le linee cambiano.
 keywords: griglia, quote della griglia, quota, spaziatura, campate, dimensione complessiva, cerchietti, griglia dei pilastri, pianta, tavola
-from: aaea5d08
+from: 731c6299
 ---
 
 ## Cosa si ottiene

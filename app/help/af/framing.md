@@ -2,7 +2,7 @@
 title: Raamwerk van mure, vloere en dakke
 summary: Genereer stiele, plate, lateie, balke, spare of vakwerke uit die model en hou dit daarmee; hulle word weer gemaak wanneer die mure, openings, vloere of dak verander, en die Hout-skedule is die snylys.
 keywords: TJI, I-balk, spanwydtetabel, laai 'n tabel, raamwerk, raam, styl, stiele, plaat, boonste plaat, latei, koningstyl, jakkiestyl, omraamstuk, kruppelstyl, onderdorpel, blokkering, hoek, Kaliforniese hoek, T-aansluiting, balk, randbalk, bandbalk, spar, walmspar, valleispar, jakspar, nokplank, plafonbalk, kraagband, vakwerk, hout, snylys, bordvoet, 2x4, 2x6, afstand, hart-tot-hart
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## Wat jy gaan doen

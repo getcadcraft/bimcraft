@@ -65,6 +65,7 @@ import { readMethodSetting } from './quantity-method.js';   // 0.10 BK.42 (bk-me
 import { newHandoffId, putHandoff } from './handoff.js';
 import { loadTin, readTerrain, readPads, readHardscape, finishedSurface, existingSurface, placeTerrain, changeTerrain, removeTerrain, placePad, changePad, removePads, placeHardscape, changeHardscape, removeHardscape,
   parsePointText, drawingContours, thinToGrid, toModel, autoOffset, landXml, readLandXmlSurfaces, padShape, PAD_DEFAULTS, HARD_KINDS } from './res-terrain.js';
+import { readRegions, removeRegions, REGION_DEFAULTS } from './res-terrain-regions.js';   // 0.13 FX.719 P2
 import { modelTriangles, projectView, elevationDirs } from './res-views.js';
 import { sectionModel, straightElevationWidth } from './wall-section-graphics.js';
 import { readProjectedView, projectedBox } from './projected-views.js';
@@ -107,7 +108,7 @@ export const creditsSchedule = (items, t) => ({ ref: 'credits', title: t('res.sh
 
 export function mountRes(modelUi) {
   if (!modelUi?.extend) return null;
-  const R = { planes: [], plane: { pitch: Math.atan(4 / 12) / D2R, base: null, pts: null, at: null }, founds: [], found: { kind: 'slab', hover: null }, stairs: [], stair: { ...STAIR_DEFAULTS, start: null, at: null, rule: 'us-ibc-2021', treadType: 'folded' }, rails: [], caps: [], rail: { kind: 'guard', height: RAIL_DEFAULTS.height, thickness: HALF_DEFAULTS.thickness, cap: HALF_DEFAULTS.cap, bounds: HALF_DEFAULTS.bounds, pts: null, at: null, style: 'panel', item: null, types: null }, frames: [], frame: { ...FRAME_DEFAULTS, show: true, see: false, hover: null }, terrain: null, pads: [], hards: [], tr: { spots: [], z: 0, unit: 'ft', tinReady: false, fin: null, finKey: null, contours: null, pad: { ...PAD_DEFAULTS }, hard: { kind: 'walk', pts: null, at: null } }, devs: [], el: { kind: 'socket.double', circuit: '', height: null, at: null, link: null }, secs: [], sec: { a: null, at: null }, elv: { a: null, at: null }, sheets: null, counters: [], counter: { overhang: COUNTER_DEFAULTS.overhang, thickness: COUNTER_DEFAULTS.thickness, hover: null }, cabinets: [] };
+  const R = { planes: [], plane: { pitch: Math.atan(4 / 12) / D2R, base: null, pts: null, at: null }, founds: [], found: { kind: 'slab', hover: null }, stairs: [], stair: { ...STAIR_DEFAULTS, start: null, at: null, rule: 'us-ibc-2021', treadType: 'folded' }, rails: [], caps: [], rail: { kind: 'guard', height: RAIL_DEFAULTS.height, thickness: HALF_DEFAULTS.thickness, cap: HALF_DEFAULTS.cap, bounds: HALF_DEFAULTS.bounds, pts: null, at: null, style: 'panel', item: null, types: null }, frames: [], frame: { ...FRAME_DEFAULTS, show: true, see: false, hover: null }, terrain: null, pads: [], hards: [], regions: [], tr: { region: { ...REGION_DEFAULTS, pts: null, at: null }, spots: [], z: 0, unit: 'ft', tinReady: false, fin: null, finKey: null, contours: null, pad: { ...PAD_DEFAULTS }, hard: { kind: 'walk', pts: null, at: null } }, devs: [], el: { kind: 'socket.double', circuit: '', height: null, at: null, link: null }, secs: [], sec: { a: null, at: null }, elv: { a: null, at: null }, sheets: null, counters: [], counter: { overhang: COUNTER_DEFAULTS.overhang, thickness: COUNTER_DEFAULTS.thickness, hover: null }, cabinets: [] };
   let A = null;   // the plan's API (model-ui.js extend)
   let tjiBar = null;   // GH.3-E: refreshes the Framing tool's TJI table row
   const t = (k, v) => A.t(k, v);
@@ -120,7 +121,7 @@ export function mountRes(modelUi) {
   function snap(p, e, pts = []) {
     const walls = A.wallsHere().map((w) => ({ a: w.a, b: w.b, t: w.t }));
     const from = pts.length ? pts[pts.length - 1] : null;
-    return snapPoint(p, { walls, points: pts }, { tol: A.pv().pxToMm(12), from, ortho: !!e?.shiftKey, step: 15, round: from ? A.round() : 0 });
+    return snapPoint(p, { walls, points: pts }, { tol: A.pv().pxToMm(12), from, ortho: !!e?.shiftKey, round: from ? A.round() : 0 });
   }
 
   const { stairSpecAt, packStair, stairScene, bandOf, stairOverlay, fillFenceTypes, useFenceType, finishRailing, regsTag, stairProps, railProps } = mountRsuStairs({
@@ -140,7 +141,7 @@ export function mountRes(modelUi) {
     get tjiBar() { return tjiBar; },
     get tjiSrc() { return tjiSrc; }, set tjiSrc(v) { tjiSrc = v; },
   });
-  const { groundLevel, toWorld, ensureTin, makeFromSpots, groundFromFile, exportLandXml, terrainScene, terrainOverlay, finishPaving, terrainProps } = mountRsuTerrain({
+  const { groundLevel, toWorld, ensureTin, makeFromSpots, groundFromFile, exportLandXml, terrainScene, terrainOverlay, finishPaving, finishRegion, terrainProps } = mountRsuTerrain({
     R, t, L, writer, levelGuid, inv4m,
     get A() { return A; },
     get UNIT_MM() { return UNIT_MM; },
@@ -207,7 +208,7 @@ export function mountRes(modelUi) {
 
   // ---- the extension ----
   const ext = {
-    tools: ['roofplane', 'foundation', 'countertop', 'stair', 'railing', 'framing', 'terrain', 'pad', 'paving', 'section', 'elevation', 'electrical', 'ellink'],
+    tools: ['roofplane', 'foundation', 'countertop', 'stair', 'railing', 'framing', 'terrain', 'pad', 'paving', 'region', 'section', 'elevation', 'electrical', 'ellink'],
     hint: (name) => (name === 'stair' && R.stair.kind === 'spiral' ? 'comforts.hint.spiral' : 'res.hint.' + name),   // 0.6 round 2: the spiral stair's own
     typed: () => false,
     classes: /^Ifc(Roof|Slab|ElementAssembly|Footing|Wall|Furniture|FurnishingElement|Stair|StairFlight|Railing|Member|Beam|GeographicElement|Annotation|Outlet|SwitchingDevice|LightFixture|Sensor|JunctionBox|ElectricDistributionBoard|FlowTerminal|FlowController|FlowFitting)$/,
@@ -280,6 +281,7 @@ export function mountRes(modelUi) {
       R.terrain = w ? readTerrain(w) : null;
       R.pads = w ? readPads(w) : [];
       R.hards = w ? readHardscape(w) : [];
+      R.regions = w ? readRegions(w) : [];
       if (R.terrain && !R.tr.tinReady) ensureTin().then(() => { A.refresh(); }).catch(() => {});
       if (R.terrain && R.tr.tinReady) {
         if (R.tr.finKey !== R.terrain.key) { R.tr.fin = finishedSurface(w, R.terrain); R.tr.finKey = R.terrain.key; R.tr.contours = R.tr.fin?.contours(R.terrain.interval) || null; }
@@ -298,6 +300,7 @@ export function mountRes(modelUi) {
       for (const fr of R.frames) for (const p of fr.parts) set.add(k + p);
       if (R.terrain) set.add(k + R.terrain.id);
       for (const h of R.hards) set.add(k + h.id);
+      for (const rg of R.regions) set.add(k + rg.id);
     },
     scene(scene) { terrainScene(scene); planesScene(scene); foundScene(scene); counterScene(scene); stairScene(scene); frameScene(scene); sectionScene(scene); elScene(scene); },
     overlay(o) { planeOverlay(o); foundOverlay(o); counterOverlay(o); stairOverlay(o); frameOverlay(o); terrainOverlay(o); sectionOverlay(o); elOverlay(o); },
@@ -313,6 +316,7 @@ export function mountRes(modelUi) {
       if (A.S.tool === 'elevation') R.elv.at = snap(p, e, R.elv.a ? [R.elv.a] : []);
       if (A.S.tool === 'electrical' || A.S.tool === 'ellink') R.el.at = p;
       if (A.S.tool === 'paving') R.tr.hard.at = snap(p, e, R.tr.hard.pts || []);
+      if (A.S.tool === 'region') R.tr.region.at = snap(p, e, R.tr.region.pts || []);
       if (A.S.tool === 'pad') { const o = A.S.loops && loopAt(A.S.loops.outlines, p); R.tr.padHover = o ? o.poly : null; }
     },
     click(p, e) {
@@ -389,6 +393,14 @@ export function mountRes(modelUi) {
         pts.push(q);
         return;
       }
+      if (A.S.tool === 'region') {
+        if (!R.terrain) { A.host.status(t('res.err.noterrain'), true); return; }
+        const pts = R.tr.region.pts || (R.tr.region.pts = []);
+        const q = snap(p, e, pts).p;
+        if (pts.length >= 3 && Math.hypot(q[0] - pts[0][0], q[1] - pts[0][1]) <= A.pv().pxToMm(10)) { finishRegion(); return; }
+        pts.push(q);
+        return;
+      }
       if (A.S.tool === 'framing') {
         const h = frameHostAt(p);
         if (!h) { A.host.status(t('res.err.noframe'), true); return; }
@@ -406,6 +418,7 @@ export function mountRes(modelUi) {
       if (A.S.tool === 'roofplane' && R.plane.pts) { R.plane.pts.pop(); finishPlane(); }
       if (A.S.tool === 'railing' && R.rail.pts) { R.rail.pts.pop(); finishRailing(); }
       if (A.S.tool === 'paving' && R.tr.hard.pts) { R.tr.hard.pts.pop(); finishPaving(); }
+      if (A.S.tool === 'region' && R.tr.region.pts) { R.tr.region.pts.pop(); finishRegion(); }
     },
     escape() {
       if (R.plane.pts) { R.plane.pts = null; return true; }
@@ -421,11 +434,12 @@ export function mountRes(modelUi) {
       if (e.key === 'Enter' && A.S.tool === 'roofplane' && R.plane.pts) { finishPlane(); A.drawOverlay(); return true; }
       if (e.key === 'Enter' && A.S.tool === 'railing' && R.rail.pts) { finishRailing(); A.drawOverlay(); return true; }
       if (e.key === 'Enter' && A.S.tool === 'paving' && R.tr.hard.pts) { finishPaving(); A.drawOverlay(); return true; }
+      if (e.key === 'Enter' && A.S.tool === 'region' && R.tr.region.pts) { finishRegion(); A.drawOverlay(); return true; }
       if (e.key === 'Enter' && A.S.tool === 'terrain' && R.tr.spots.length) { makeFromSpots(); return true; }
       if (e.key === 'Enter' && A.S.tool === 'ellink') { const g = R.el.link; endLink(); const d = R.devs.find((x) => x.guid === g); if (d) A.host.select([A.kb() + d.id]); return true; }
       return false;
     },
-    toolChanged(name) { if (name === 'terrain' || name === 'pad' || name === 'paving') ensureTin().catch(() => {}); R.tr.hard.pts = null; R.tr.padHover = null; R.plane.pts = null; R.plane.at = null; R.found.hover = null; R.counter.hover = null; R.stair.start = null; R.stair.spec = null; R.rail.pts = null; R.el.at = null; if (name !== 'ellink') R.el.link = null; bindRows(); bindElecRow(); const m = A.root.querySelector('[data-res-tools]'); if (m?.open) m.open = false; },
+    toolChanged(name) { if (name === 'terrain' || name === 'pad' || name === 'paving' || name === 'region') ensureTin().catch(() => {}); R.tr.hard.pts = null; R.tr.region.pts = null; R.tr.padHover = null; R.plane.pts = null; R.plane.at = null; R.found.hover = null; R.counter.hover = null; R.stair.start = null; R.stair.spec = null; R.rail.pts = null; R.el.at = null; if (name !== 'ellink') R.el.link = null; bindRows(); bindElecRow(); const m = A.root.querySelector('[data-res-tools]'); if (m?.open) m.open = false; },
     pick(key) {
       const k = A.kb();
       const rp = R.planes.find((x) => k + x.id === key || x.parts.some((p) => k + p === key));
@@ -449,6 +463,8 @@ export function mountRes(modelUi) {
       if (pdx) return { kind: 'pad', guid: pdx.guid, label: t('res.pad') };
       const hdx = R.hards.find((x) => k + x.id === key);
       if (hdx) return { kind: 'paving', guid: hdx.guid, label: t('res.hard.' + hdx.kind) };
+      const rgx = R.regions.find((x) => k + x.id === key);
+      if (rgx) return { kind: 'region', guid: rgx.guid, label: rgx.name || t('res.rg.name.' + rgx.kind) };
       const fr = R.frames.find((x) => x.parts.some((p) => k + p === key) || k + x.id === key);
       if (fr) {
         const pid = fr.parts.find((p) => k + p === key), w = writer(), ps = pid && w ? w.readPset(pid, 'CadCraft_Lumber') : null;
@@ -470,7 +486,7 @@ export function mountRes(modelUi) {
         return { title: t('model.hw.cap') };
       }
       if (items.length === 1 && items[0].kind === 'framing') return frameProps(items, kit);
-      if (items.length === 1 && ['terrain', 'pad', 'paving'].includes(items[0].kind)) return terrainProps(items, kit);
+      if (items.length === 1 && ['terrain', 'pad', 'paving', 'region'].includes(items[0].kind)) return terrainProps(items, kit);
       if (items.length === 1 && items[0].kind === 'section') return sectionProps(items, kit);
       if (items.every((x) => x.kind === 'device')) return elProps(items, kit);
       return null;
@@ -491,9 +507,9 @@ export function mountRes(modelUi) {
     remove(items) {
       const of = (kind) => items.filter((x) => x.kind === kind).map((x) => x.guid);
       const planes = of('roofplane'), founds = of('foundation'), counters = of('countertop'), stairs = of('stair'), rails = of('railing'), frames = [...new Set(of('framing'))];
-      const terr = of('terrain'), pads2 = of('pad'), hards = of('paving'), secs = of('section'), devs = of('device');
+      const terr = of('terrain'), pads2 = of('pad'), hards = of('paving'), regs = of('region'), secs = of('section'), devs = of('device');
       const ops = [planes.length && removeRoofPlanes(planes), founds.length && removeFoundations(founds), counters.length && removeCountertops(counters), stairs.length && removeStairs(stairs), rails.length && removeRailings(rails), frames.length && removeFraming(frames),
-        hards.length && removeHardscape(hards), pads2.length && removePads(pads2), terr.length && removeTerrain(terr[0]), secs.length && removeSectionLines(secs), devs.length && removeDevices(devs)].filter(Boolean);
+        hards.length && removeHardscape(hards), regs.length && removeRegions(regs), pads2.length && removePads(pads2), terr.length && removeTerrain(terr[0]), secs.length && removeSectionLines(secs), devs.length && removeDevices(devs)].filter(Boolean);
       return (editor) => { let r = null; for (const o of ops) { const r2 = o(editor); r = r ? { ...r2, journal: A.mergeJournals(r.journal, r2.journal) } : r2; } return r || { id: null, ids: [] }; };
     },
   };

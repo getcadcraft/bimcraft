@@ -2,7 +2,7 @@
 title: Die simboolpalet
 summary: Vind elektriese en loodgieter-simbole volgens naam of prent, merk die wat jy gebruik met 'n ster, en plaas hulle op die plan met een klik.
 keywords: simboolpalet, simbole-werkbalkknoppie, muur volg, simbole, elektriese simbole, loodgieter-simbole, loodgieterplan, watertoilet, toilet, handewasbak, bad, stort, vloerdreineerder, skoonmaakpunt, slangkraan, warmwaterstoor, klep, sluitklep, koue water, warm water, afvoer, ontlugting, lynstyl, gunstelinge, soek
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## Wat jy sal doen

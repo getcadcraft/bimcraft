@@ -35,5 +35,6 @@
   "room.model": "Rom fra modellen",
   "room.pick": "Velg et rom…",
   "room.none": "Ingen rom i modellen ennå",
-  "err.noroom": "Rommet finnes ikke lenger i modellen."
+  "err.noroom": "Rommet finnes ikke lenger i modellen.",
+  "hazard.option": "{label} — {density} mm/min over {area} m²"
 }

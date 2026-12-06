@@ -2,7 +2,7 @@
 title: Specificații de țevi, robinete, clapete și familii de la producători
 summary: Configurați propriile specificații de instalații cu tabele de dimensiuni (material, tip de îmbinare și rugozitate), păstrate în fișierul modelului; plasați robinete, un filtru și clapete pe trasee; și aduceți un model de robinet sau de echipament de la un producător ca familie cu porturi de conectare.
 keywords: specificație de țevi, specificații de țevi, specificație de instalație de conducte, clasă de conducte, țeavă personalizată, tabel de dimensiuni, tub, tub igienic, inox, tabel, diametru exterior, grosime de perete, diametru interior, rugozitate, clasă de presiune, csv, json, import, export, foaie de calcul, standard, bpe, din, en 10357, en 10255, robinet, robinete, robinet cu clapet fluture, robinet de echilibrare, robinet de reglare, filtru, clapetă, clapetă de volum, clapetă antifoc, oem, producător, fabricant, familie, familii, porturi, conexiune, step, obj, gltf, ifc, radiator, convector, încălzitor cu panou, unitate de tratare a aerului, difuzor, grilă
-from: bc2f7c4e
+from: 5ac7b7b4
 ---
 
 ## Ce veți face

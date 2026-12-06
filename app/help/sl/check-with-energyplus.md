@@ -2,7 +2,7 @@
 title: Preverjanje ogrevanja in hlajenja z EnergyPlus
 summary: Zapišite model kot datoteko EnergyPlus ali nanj v brskalniku zaženite EnergyPlus različice 26.2.0 in primerjajte njegove projektne obremenitve s hitrim pripomočkom za ogrevanje in hlajenje. Drugo mnenje za zgodnje načrtovanje, ne izračun skladnosti.
 keywords: energyplus, energijska simulacija, projektni dan, obremenitev ogrevanja, obremenitev hlajenja, vremenska datoteka, epw, idf, toplotna masa, letna energija, simulacija
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## Kaj boste naredili

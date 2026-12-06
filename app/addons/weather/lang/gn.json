@@ -1,5 +1,7 @@
 {
   "@locale": "gn",
+  "@name": "Avañeʼẽ",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "wx.name": "Archivo meteorológico",
   "wx.notice": "Ary típico meteorológico ko modelo rehegua oĩva estación-pe. Ha'e mba'éichapa ordinariamente oiko tiempo, ndaha'éi pronóstico ni peor caso. Peteĩ cálculo de cumplimiento oikotevẽ ijeʼẽva archivo meteorológico: eje upe ojerure tembiporu ha'e.",
   "wx.sec.place": "Mba'éichapa oĩ modelo",

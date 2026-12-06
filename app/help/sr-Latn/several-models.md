@@ -2,7 +2,7 @@
 title: Pregled više IFC modela zajedno
 summary: Dodaj još IFC datoteka u scenu, na primer arhitekturu, konstrukciju i instalacije, vidi ih u istim koordinatama, pomeri jedan, sakrij jedan i izaberi koji uređuješ.
 keywords: federisanje, federisani model, više modela, više datoteka, spajanje, preklapanje, koordinacija, disciplina, konstrukcija, MEP, instalacije, pomak, pomeri model, aktivni model, dodaj model
-from: df0efbbf
+from: 39de34c6
 ---
 
 ## Šta ćeš raditi

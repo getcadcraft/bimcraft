@@ -2,7 +2,7 @@
 title: Kép elhelyezése az alaprajz alatt
 summary: Helyezzen el PNG-, JPEG- vagy WebP-képet (szkennelt alaprajz, vázlat, helyszíni fénykép, légifotó) egy szint alaprajza alatt vagy függőleges síkon, méretezze két pont alapján, mozgassa, forgassa, halványítsa és zárolja, nézze meg 3D-ben és az alaprajz PDF-ben, és tartsa a modell mellett egy csomagban.
 keywords: kép, képfájl, háttér, PNG, JPEG, WebP, szkennelés, vázlat, fénykép, légifotó, helyszínrajz, méretarány, átlátszatlanság, zárolás, alátét, nyomkövetés
-from: e3c78d1f
+from: 2f5ff5b4
 ---
 
 ## Kép elhelyezése

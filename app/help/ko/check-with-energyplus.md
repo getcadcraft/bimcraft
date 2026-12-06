@@ -2,7 +2,7 @@
 title: EnergyPlus로 난방 및 냉방 확인
 summary: 모델을 EnergyPlus 파일로 작성하거나 브라우저에서 EnergyPlus 버전 26.2.0을 실행하여, 설계 부하를 빠른 난방 및 냉방 도구와 비교합니다. 초기 설계를 위한 두 번째 의견이며 법규 준수 계산이 아닙니다.
 keywords: energyplus, 에너지 시뮬레이션, 설계일, 난방 부하, 냉방 부하, 기상 파일, epw, idf, 열용량, 연간 에너지, 시뮬레이션
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## 할 일

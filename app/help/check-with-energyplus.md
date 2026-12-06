@@ -21,7 +21,7 @@ BimCraft does not carry EnergyPlus. It is a large WebAssembly build (about 6 MB 
 ## Design days or a year
 
 - **Simulate design days** needs no weather file. It runs a cold winter day with no sun and a hot clear summer day at the temperatures in the heating and cooling inputs of the Daylight tab, and reports each room's load in watts.
-- **Simulate a year** needs a weather file in EPW format that you pick. It adds people, lights and equipment from the same inputs (always on, since no schedule is invented) and reports the heating and cooling energy of each room in kWh. Weather files carry their own licences, so use one you may use.
+- **Simulate a year** needs a weather file in EPW format that you pick. It adds people, lights and equipment from the same inputs (always on, since no schedule is invented) and reports the heating and cooling energy of each room in kWh. Weather files carry their own licenses, so use one you may use.
 
 ## Thermal mass
 

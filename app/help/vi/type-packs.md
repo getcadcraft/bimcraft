@@ -2,7 +2,7 @@
 title: Gói kiểu: chia sẻ kiểu tường dưới dạng tệp mở
 summary: Lưu kiểu tường cùng các lớp, vật liệu, thẻ và mã phân loại, và họ, thành một tệp mở (JSON thuần túy hoặc IFC), rồi thêm chúng vào dự án khác. Kiểu tường của một tệp IFC từ chương trình khác cũng có thể đọc được.
 keywords: gói kiểu, kiểu, kiểu tường, chia sẻ, xuất, nhập, thư viện, định dạng mở, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, vật liệu, lớp, mẫu, tiêu chuẩn văn phòng, họ
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## Mục bạn sẽ làm

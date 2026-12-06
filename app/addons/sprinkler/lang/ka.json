@@ -35,5 +35,6 @@
   "room.model": "ოთახი მოდელიდან",
   "room.pick": "აირჩიეთ ოთახი…",
   "room.none": "მოდელში ჯერ ოთახი არ არის",
-  "err.noroom": "ეს ოთახი აღარ არის მოდელში."
+  "err.noroom": "ეს ოთახი აღარ არის მოდელში.",
+  "hazard.option": "{label} — {density} mm/min, ფართობი: {area} m²"
 }

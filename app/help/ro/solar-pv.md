@@ -2,7 +2,7 @@
 title: Panouri fotovoltaice solare, umbrire și producție
 summary: Montați câmpuri de panouri solare pe acoperișuri sau la sol, umbriți-le din model, estimați energia anuală, dimensionați șirurile și faceți datele schemei monofilare. Toate datele de intrare sunt afișate, iar modulul de pornire și pierderile sunt generice.
 keywords: solar, pv, fotovoltaic, câmp, modul, acoperiș, umbrire, producție, kwh, kwp, dimensionare șiruri, invertor, schemă monofilară, înclinare, azimut, distanță între rânduri
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## Ce veți face

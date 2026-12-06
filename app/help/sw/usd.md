@@ -2,7 +2,7 @@
 title: Hamisha modeli kama USD
 summary: Andika modeli za IFC zilizo wazi kama USD kwa ajili ya uonyeshaji, kukusanya eneo na programu nyingine za 3D, zikiwa na darasa la IFC la kila kipengele, GlobalId na sifa zake.
 keywords: usd, usda, usdc, usdz, openusd, hamisha, ifc, globalid, sifa, ghorofa, taaluma, kukusanya eneo, archviz, kutengeneza picha
-from: 2be5f7b8
+from: 579b7d32
 ---
 
 {{ui:USD}} kwenye upau wa zana huandika kile kilicho wazi (kila modeli, zile zilizoshirikishwa mahali ulipoziweka) kama faili moja ya USD.

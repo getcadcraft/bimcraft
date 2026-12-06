@@ -204,5 +204,14 @@
   "ec.u.give.floor": "İstilik itkisində U {si} W/m²K istifadə edilsin ({n} döşəmə plitəsi, ən aşağı mərtəbə)",
   "ec.u.env.note": "Tavan düyməsi çardaq cədvəlinin bütün-yığım U-əmsalını hər dam elementinə (IfcRoof və dam kimi yazılmış plitələrə) yazır; döşəmə düyməsi qaldırılmış döşəmə cədvəlinin U-əmsalını ən aşağı mərtəbənin döşəmə plitələrinə yazır. Hər biri üçün bir geri qaytarma addımı. Çardağın altındakı düz tavan plitəsinə yazılmır: yüklər ona çatırsa, rəqəmi əl ilə verin.",
   "ec.u.done.roof": "U {si} W/m²K ({u} Btu/h·ft²·°F) {n} dam elementinə yazıldı.",
-  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) {n} döşəmə plitəsinə yazıldı."
+  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) {n} döşəmə plitəsinə yazıldı.",
+  "ec.err.no-model": "Əvvəlcə model açın.",
+  "ec.err.u-range": "U-əmsalı diapazondan kənardadır.",
+  "ec.err.pack": "Enerji kodu paketi oxuna bilmədi: {why}",
+  "ec.lib.ribd.empty": "boş",
+  "ec.lib.ribd.stray_end": "sətir {n}: obyekti olmayan bitmə",
+  "ec.lib.ribd.not_understood": "sətir {n}: başa düşülmədi",
+  "ec.lib.ribd.value": "sətir {n}: qiymət başa düşülmədi",
+  "ec.lib.ribd.not_closed": "son obyekt bağlanmayıb",
+  "ec.lib.ribd.no_ruleset": "qayda dəsti sətri yoxdur"
 }

@@ -2,7 +2,7 @@
 title: Arealer og arealgrænser
 summary: Mål bruttobygningsareal eller udlejeligt areal inden for grænselinjer, du tegner eller henter fra væggene, og list arealerne i en liste.
 keywords: areal, arealer, arealgrænse, arealordning, bruttobygningsareal, bruttoetageareal, GFA, udlejelig, arealplan, arealliste, vælg vægge, ikke lukket
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## Hvad du skal gøre

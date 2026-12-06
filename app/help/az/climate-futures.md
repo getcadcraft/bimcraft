@@ -2,7 +2,7 @@
 title: "İqlim gələcəkləri: 2050 və 2080 daşqın, istilik və meşə yanğını"
 summary: Daşqını, enerji ilini və meşə yanğını skrininqini gələcək iqlimlə (ssenarilər SSP2-4.5 və SSP5-8.5, 2050 və 2080 illəri) iqlim məlumat paketindən yenidən işlədin; gələcək indiki yanında göstərilir.
 keywords: iqlim, iqlim dəyişikliyi, gələcək, 2050, 2080, ssp, cmip6, ssenari, dəniz səviyyəsi, daşqın, istilik, hava məlumat faylı, epw, morfinq, energyplus, meşə yanğını, yanğın, yanğın havası
-from: 224ecd08
+from: 2ca4d3c5
 ---
 
 İqlim rəqəmləri tətbiqdən deyil, **məlumat paketindən** gəlir. Parametrlər › Əlavələr bölməsində {{ui:İqlim gələcəkləri}} əlavəsini açın və ya {{ui:Gələcək iqlim}} blokunda öz paket faylınızı yükləyin.

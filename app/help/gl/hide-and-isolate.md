@@ -2,7 +2,7 @@
 title: Ocultar, illar e ver a través de elementos
 summary: Seleccione varios elementos, ocúltelos, mostre só eles, ou mostre cos demais vistos a través, e logo devolva todo á vista.
 keywords: ocultar, illar, ver a través, transparente, fantasma, raios X, mostrar todo, volver mostrar, seleccionar varios, selección múltiple, Ctrl clic, Shift clic, visibilidade
-from: 97e98b8c
+from: 08748fc5
 ---
 
 ## Que vai facer

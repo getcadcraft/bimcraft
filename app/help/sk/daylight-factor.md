@@ -2,7 +2,7 @@
 title: Odhadnite denné svetlo v každej miestnosti
 summary: Priemerný činiteľ dennej osvetlenosti každej miestnosti z jej okien, jej vnútorných plôch a oblohy, ktorú každé okno vidí, s uhlom oblohy meraným v modeli. Odhad v ranej fáze návrhu, nie simulácia ani kontrola predpisov.
 keywords: denné svetlo, činiteľ dennej osvetlenosti, priemerný činiteľ dennej osvetlenosti, adf, vertikálna zložka oblohy, vsc, solárny zisk, slnko, g-hodnota, mriežka, rozdelený tok, zložka oblohy, vnútorne odrazená zložka, prirodzené svetlo, okno, zasklenie, uhol oblohy, zatienenie, balkón, presah, odrazivosť, priepustnosť, skorý návrh, analýza, miestnosti, priestory
-from: 5f300a78
+from: e38556ad
 ---
 
 Karta {{ui:Denné svetlo}} na pravom paneli vypočíta **priemerný činiteľ dennej osvetlenosti** každej miestnosti: aký podiel svetla zamračenej oblohy vonku sa v priemere dostane do miestnosti, v percentách. Číta miestnosti (priestory) a okná otvoreného modelu IFC. V modeli sa nič nemení a nič sa neodosiela.

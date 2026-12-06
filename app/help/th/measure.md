@@ -2,7 +2,7 @@
 title: วัดระยะทาง พื้นที่หน้า และตำแหน่งใน 3D
 summary: วัดระหว่างสองจุดของโมเดล IFC โดยสแนปไปยังมุมและขอบ อ่านค่าต่างตามแกน X, Y และ Z และวัดพื้นที่ของหน้าที่แบน
 keywords: วัด, measure, measurement, การวัด, ระยะทาง, distance, ความยาว, length, ไดเมนชัน, dimension, พื้นที่, area, พื้นที่หน้า, face area, สแนป, snap, มุม, corner, ขอบ, edge, เทป, tape, ไม้บรรทัด, ruler, ระยะห่างเคลียร์, clearance, ตำแหน่ง, location, ละติจูด, latitude, ลองจิจูด, longitude, lat long, พิกัด, coordinates, การอ้างอิงพิกัด, georeference, การแปลงแผนที่, map conversion, EPSG, การสำรวจ, survey, eastings, northings, WGS 84, datum
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## สิ่งที่คุณจะทำ

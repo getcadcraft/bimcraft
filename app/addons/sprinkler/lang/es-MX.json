@@ -35,5 +35,6 @@
   "room.model": "Recinto del modelo",
   "room.pick": "Elija un recinto…",
   "room.none": "Aún no hay recintos en el modelo",
-  "err.noroom": "Ese recinto ya no está en el modelo."
+  "err.noroom": "Ese recinto ya no está en el modelo.",
+  "hazard.option": "{label} — {density} mm/min sobre {area} m²"
 }

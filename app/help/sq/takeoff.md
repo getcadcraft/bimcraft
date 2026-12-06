@@ -2,7 +2,7 @@
 title: Sasitë te TakeoffCraft
 summary: Një klik dërgon sasitë e modelit te TakeoffCraft — muret sipas tipit, çatitë sipas sipërfaqes me pjerrësi, kulmet, brinjët e jashtme dhe të brendshme, themelet, dyert dhe dritaret, kabinetet, pajisjet elektrike, sipërfaqja e dyshemesë dhe lista e prerjes së drurit — të shënuara në një plan të çdo niveli, me montimet e paketave të profesioneve mbi elementet.
 keywords: llogaritje sasish, sasi, parashikim, parashikim kostosh, listë materialesh, listë e materialeve, takeoffcraft, sasi, sipërfaqe muri, sipërfaqe çatie, katrorë, themel, beton, jardë kub, listë prerjesh, dru, paketë profesionale, montim
-from: c5a745af
+from: 62170c53
 ---
 
 ## Çfarë do të bësh

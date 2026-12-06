@@ -2,7 +2,7 @@
 title: Csőspecifikációk, szelepek, csappantyúk és gyártói családok
 summary: Saját csőspecifikációk beállítása (anyaggal, kötéssel és érdességgel megadott méretáblázatok), amelyek a modell fájljában maradnak; szelepek, szűrő és csappantyúk elhelyezése a futásokon; gyártói szelep- vagy berendezésmodell behozása csatlakozóportokkal rendelkező családként.
 keywords: csőspecifikáció, csőspecifikációk, csővezeték-specifikáció, csőosztály, egyedi cső, méretáblázat, cső, higiénikus cső, rozsdamentes, schedule, külső átmérő, falvastagság, belső átmérő, érdesség, nyomásfokozat, csv, json, importálás, exportálás, táblázatkezelő, szabvány, bpe, din, en 10357, en 10255, szelep, szelepek, pillangószelep, beszabályozó szelep, szabályozószelep, szűrő, csappantyú, légszabályozó, tűzcsappantyú, oem, gyártó, gyártmány, család, családok, portok, csatlakozás, step, obj, gltf, ifc, radiátor, konvektor, panelfűtő, légkezelő, légbefúvó, rács
-from: bc2f7c4e
+from: 5ac7b7b4
 ---
 
 ## Mit fog tenni

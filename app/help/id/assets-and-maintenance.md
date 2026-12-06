@@ -2,7 +2,7 @@
 title: Simpan data aset dan catatan perawatan di dalam model
 summary: Gunakan model IFC yang diserahterimakan untuk menjalankan gedung: pembuat, model, nomor seri, garansi, dan umur layanan untuk peralatan dan perlengkapan, serta catatan perawatan yang dilakukan, semuanya ditulis ke dalam IFC.
 keywords: serah terima, sertifikat penyelesaian, sertifikat hunian, as-built, paket serah terima, aset, daftar aset, facility management, fm, operasi, perawatan, layanan, garansi, nomor seri, barcode, pembuat, produsen, model, umur layanan, serah terima, cobie, kembaran digital, terlambat, jatuh tempo, perintah kerja
-from: b84ac492
+from: ff3ac957
 ---
 
 Tab {{ui:Aset}} di panel kanan mengubah model IFC yang terbuka menjadi catatan peralatan gedung. Semuanya ditulis ke dalam IFC itu sendiri, dalam set properti dan tugas milik IFC, sehingga program berikutnya yang membuka file itu juga membacanya. Tidak ada yang diunggah dan tidak ada server yang diperlukan: simpan IFC untuk menyimpannya.

@@ -2,7 +2,7 @@
 title: Greining á burðargrind
 summary: Kraftar, viðbrögð og aflögun bita, súlna og skástífa líkansins undir álagstilvikum og samsetningum sem þú stillir, geymt í IFC-skránni. Greiningarhjálp, ekki kóðaathugun.
 keywords: greining, einingar, fet og tommur, birtingareining, burðargreining, hönnunarathuganir, nýting, valsað, soðið, AISC 360, EN 1993-1-1, rammagreining, greiningarlíkan, stífleikaaðferð, álag, álagstilvik, samsetning, eigin þyngd, fast álag, breytilegt álag, viðbrögð, beygjumóment, skerkraftur, normálkraftur, durgur, aflöguð lögun, stuðningar, liðaður, innspenntur, losun, skýrsla, PDF, CSV, CraftScript, frame3d, bitar, súlur, burðarstykki
-from: b93b58c4
+from: 65507b1b
 ---
 
 {{ui:Greining}}-flipinn hægra megin finnur kraftana í bitum, súlum og skástífum opna líkansins, viðbrögðin við súlufætur og hversu mikið stykkin beygjast, fyrir þau álag sem þú gefur.

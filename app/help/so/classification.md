@@ -2,7 +2,7 @@
 title: Koodhka kala saarista (Uniclass, OmniClass, UniFormat)
 summary: Ku dheji koodh kala saarista walx kasta iyo nooc kasta, dooro nidaamyada uu mashruucu isticmaalo, raadi miisaska Uniclass ee la socda app-ka, rar miisaska xafiiskaaga ee liisanka leh, oo muuji koodhadka jadwallada. Koodhadka waxa lagu qoraa faylka IFC si barnaamijyada kale u akhriyaan.
 keywords: kala saarista, kala saar, koodh, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, miis, koodhka walxa, koodhka nooca, koodhka caadiga ah, IfcClassification, IfcClassificationReference, cobie, tiirka jadwalka, csv, liisan, licence
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## Waxa aad samaynaysaa

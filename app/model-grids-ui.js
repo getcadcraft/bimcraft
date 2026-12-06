@@ -17,6 +17,7 @@
  * ([data-col-material]) and takes a base offset ([data-col-base]; negative = the column starts below its level). Properties
  * shows the same, with the top offset of a column that runs to the level above.
  */
+import { registerTempDims } from './tempdims-ui.js';
 import { gridLayout, gridSnap, gridDims, gridSpacing, gridSpacingMove, readGrids, toPlan, placeGrid, changeGridAxis, moveGridAxes, removeGridAxes, changeGrid, BUBBLES } from './model-grids.js';
 import { COLUMN_DEFAULTS, readColumns, placeColumns, changeColumn, removeColumns } from './model-columns.js';
 import { ModelWriter } from './model-write.js';
@@ -86,12 +87,20 @@ export function mountGrids(modelUi) {
       const e = unit(x);
       if (Math.abs(e[0] * d[1] - e[1] * d[0]) >= 0.01) continue;
       const sx = x.a[0] * n[0] + x.a[1] * n[1];
-      if (sx < s0 - 0.5 && (!lo || sx > lo.s)) lo = { s: sx };
-      if (sx > s0 + 0.5 && (!hi || sx < hi.s)) hi = { s: sx };
+      if (sx < s0 - 0.5 && (!lo || sx > lo.s)) lo = { s: sx, side: -1 };
+      if (sx > s0 + 0.5 && (!hi || sx < hi.s)) hi = { s: sx, side: 1 };
     }
-    for (const q of [lo, hi]) if (q) { const k = q.s - s0, b = [mid[0] + n[0] * k, mid[1] + n[1] * k]; out.push({ a: mid, b, off: A.pv().pxToMm(16), text: L(Math.abs(k)) }); }
+    for (const q of [lo, hi]) if (q) { const k = q.s - s0, b = [mid[0] + n[0] * k, mid[1] + n[1] * k]; out.push({ a: mid, b, off: A.pv().pxToMm(16), text: L(Math.abs(k)), value: Math.abs(k), side: q.side, n }); }
     return out;
   }
+  // FX.732: the picked line's two distances are figures to click and type (tempdims-ui.js): the line moves square to itself, the other lines stay,
+  // the walls locked to it follow (changeGridAxis)
+  registerTempDims(() => {
+    const ax = A.S.tool === 'select' && A.S.on && A.S.kind !== 'rcp' && !D ? oneAxis() : null;
+    if (!ax) return [];
+    return neighbourDims(ax, null).map((q) => ({ id: 'grid' + q.side, a: q.a, b: q.b, off: q.off, text: q.text, value: q.value, min: 1,
+      apply: (mm) => { const k = -q.side * (mm - q.value); A.commit(changeGridAxis(ax.tag, { a: [ax.a[0] + q.n[0] * k, ax.a[1] + q.n[1] * k], b: [ax.b[0] + q.n[0] * k, ax.b[1] + q.n[1] * k], storey: A.level().guid }), { label: t('model.grid'), verb: t('model.verb.moved') }); } }));
+  });
   const segHitsBox = (a, b, x0, y0, x1, y1) => {
     const inside = (q) => q[0] >= x0 && q[0] <= x1 && q[1] >= y0 && q[1] <= y1;
     if (inside(a) || inside(b)) return true;
@@ -351,7 +360,7 @@ export function mountGrids(modelUi) {
           const at = D?.kind === 'grip' ? D.at : null, shown = at ? { ...ax, a: at.a, b: at.b } : ax;
           o.grips = [{ p: shown.a, kind: 'end' }, { p: shown.b, kind: 'end' }, { p: midOf(shown), kind: 'mid' }];
           if (at) { o.dashed.push([at.a[0], at.a[1], at.b[0], at.b[1]]); o.hud = { p: midOf(shown), text: L(Math.hypot(at.b[0] - at.a[0], at.b[1] - at.a[1])) }; }
-          o.dims.push(...neighbourDims(ax, shown));
+          if (at) o.dims.push(...neighbourDims(ax, shown));   // dragged: these are the moving figures; picked: tempdims-ui.js draws them, clickable
         }
         if (D?.kind === 'window') {
           const [a, b] = [D.from, D.to];
@@ -379,6 +388,9 @@ export function mountGrids(modelUi) {
         o.snap = A.snapAt(p, null);
       }
     },
+    /** MW.45 Create similar: the picked column as the reader gives it, and the Column tool taking a column's settings. */
+    similarSource(it) { const c = it?.kind === 'column' ? R.cols.find((x) => x.guid === it.guid) : null; return c ? { ...c, kind: 'column' } : null; },
+    applySimilar(s) { Object.assign(R.col, s); bindRows(); A.drawOverlay(); },
     pick(key) {
       const gx = axisByKey(key);
       if (gx) return { kind: 'grid', guid: 'grid:' + gx.tag, tag: gx.tag, label: t('model.grid.line', { tag: gx.tag }) };

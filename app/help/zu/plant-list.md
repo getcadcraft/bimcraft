@@ -2,7 +2,7 @@
 title: Faka izitshalo kusuka ku-Library
 summary: Khetha isitshalo kumthombo we-Library ethi Plants, nesimpawu saso sepulani nosayizi ekuvuthweni, bese usibeka emodelini.
 keywords: izitshalo, izihlahla, izihlahlana, ukuhlobiswa kwezindawo, izinhlobo, uhlu lwezitshalo, library, cc0, isimpawu, usayizi ekuvuthweni
-from: be597e59
+from: 68845002
 ---
 
 ## Okuzokwenza

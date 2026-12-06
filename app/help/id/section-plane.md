@@ -2,7 +2,7 @@
 title: Potong model IFC dengan bidang potong
 summary: Iris model 3D dari atas, depan, atau samping, atau hanya simpan apa yang ada di dalam kotak potongan atau volume beberapa kotak dengan sisi miring, untuk melihat ke dalam; pindahkan potongan dengan menyeret atau mengetik, balikkan, dan pilih apa yang ditampilkan potongan.
 keywords: potongan, bidang potong, kotak potong, grip, seret, margin, kotak pilihan, kotak pemotong, potong, pemotongan, iris, potongan denah, denah lantai, tampak, dalam, interior, balik, offset, volume potongan, potongan bertangga, berbentuk L, kemiringan, potongan miring, bidang miring, bidang tambahan
-from: 6315e71a
+from: 404982de
 ---
 
 ## Yang akan Anda lakukan

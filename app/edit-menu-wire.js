@@ -47,7 +47,7 @@ export function mountEditMenuWire(ctx) {
     const t = e.target;
     if (t.closest?.('input, textarea, select, [contenteditable="true"], dialog, [data-help-panel], [data-app-settings]')) return;
     if (document.querySelector('dialog[open]')) return;
-    if (ST.workspace?.active) return;   // F28-A exposes only its bounded commands; no hidden wall delete/copy.
+    if (ST.workspace?.active && !(e.key === 'Delete' && !e.shiftKey && !e.ctrlKey && !e.metaKey)) return;   // F28-A exposes only its bounded commands; no hidden wall copy. FX.728: the Delete key does what the ribbon's Delete button does (it was dead in the ribbon layout)
     const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
     if (ST.mode === 'dwg' && !ui.dwg.hidden && mod && k === 'c' && !e.shiftKey) {
       if (String(window.getSelection?.() || '')) return;   // copying text selected on the page: the browser's own copy

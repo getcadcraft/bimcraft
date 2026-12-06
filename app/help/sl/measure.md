@@ -2,7 +2,7 @@
 title: Merjenje razdalj, površin ploskev in lokacij v 3D
 summary: Merite med dvema točkama modela IFC s prilepljanjem na oglišča in robove, preberite razliko vzdolž X, Y in Z ter izmerite površino ravne ploskve.
 keywords: meri, merjenje, razdalja, dolžina, kota, površina, površina ploskve, lovljenje, oglišče, rob, merilni trak, ravnilo, odmik, lokacija, zemljepisna širina, zemljepisna dolžina, lat long, koordinate, georeferenca, pretvorba v karto, EPSG, geodetski posnetek, vzhodne koordinate, severne koordinate, WGS 84, datum
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## Kaj boste naredili

@@ -2,7 +2,7 @@
 title: Tagliare un modello IFC con un piano di sezione
 summary: Tagliare il modello 3D dall'alto, dal fronte o dal lato, oppure mantenere solo ciò che si trova dentro un box di sezione o un volume di più box con facce inclinate, per vedere all'interno; spostare il taglio trascinandolo o digitando, invertirlo e scegliere cosa mostra il taglio.
 keywords: sezione, piano di sezione, box di sezione, grip, trascina, margine, riquadro di selezione, box di ritaglio, taglio, ritaglio, affettare, taglio in pianta, pianta, prospetto, interno, inverti, distanza, volume di sezione, sezione a gradini, a L, inclinazione, taglio inclinato, piano obliquo, piano aggiuntivo
-from: 6315e71a
+from: 404982de
 ---
 
 ## Cosa si fa

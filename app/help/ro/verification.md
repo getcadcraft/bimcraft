@@ -2,7 +2,7 @@
 title: Marcarea elementelor ca verificate sau verificate pe teren
 summary: Un element citit dintr-un PDF sau dintr-o scanare este neverificat până îl verificați. Marcați elementele ca verificate sau ca verificate pe teren (LOD 500), cu cine le-a măsurat, când și cum, și predați un model as-built care arată care este care.
 keywords: neverificat, verificat, verificat pe teren, as-built, lod 500, închidere lucrare, predare, măsurat pe șantier, ruletă, laser, scanare, ridicare topografică, clădire existentă, modificare, marcare ca verificat, verificare, etapa 7
-from: df35d908
+from: a5c1e115
 ---
 
 ## Ce veți face

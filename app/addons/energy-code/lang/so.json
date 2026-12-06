@@ -204,5 +204,14 @@
   "ec.u.give.floor": "Isticmaal U {si} W/m²K lumitaanka kulaylka ({n} sagxad shub, heerka ugu hooseeya)",
   "ec.u.env.note": "Badhanka saqafka waxa uu qorayaa U-factor-ka miiska dabaqa saqafka ee dhammaan qaybta saqafka kasta (IfcRoof iyo sagxad shubyada loo qoro saqaf); badhanka sagxaddu waxa uu qorayaa U-factor-ka miiska sagxadda kor loo qaaday sagxad shubyada heerka ugu hooseeya. Mid kasta waa hal jeex dib-u-noqod. Sagxad shub saqaf sare oo siman oo dabaqa saqafka hoostiisa ku jirta looma qorayo: qiimaha gacanta ku geli haddii xisaabinta ku dhammaysa halkaas.",
   "ec.u.done.roof": "U {si} W/m²K ({u} Btu/h·ft²·°F) waa la qoray {n} qayb saqaf.",
-  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) waa la qoray {n} sagxad shub."
+  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) waa la qoray {n} sagxad shub.",
+  "ec.err.no-model": "Marka hore furo moodeel.",
+  "ec.err.u-range": "Qiimaha U-factor waa ka baxsan xadka.",
+  "ec.err.pack": "Baakadka koodka tamarta ma akhriyi karo: {why}",
+  "ec.lib.ribd.empty": "madhan",
+  "ec.lib.ribd.stray_end": "saf {n}: dhamaad aan shay lahayn",
+  "ec.lib.ribd.not_understood": "saf {n}: lama fahmin",
+  "ec.lib.ribd.value": "saf {n}: qiimaha lama fahmin",
+  "ec.lib.ribd.not_closed": "shayga ugu dambeeya lama xirin",
+  "ec.lib.ribd.no_ruleset": "safka xeerka ma jiro"
 }

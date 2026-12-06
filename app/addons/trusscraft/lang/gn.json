@@ -1,5 +1,7 @@
 {
   "@locale": "gn",
+  "@name": "Avañeʼẽ",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "name": "TrussCraft",
   "tab": "Cerchas",
   "intro": "Cerchas de madera para techo a partir de un techo del modelo: cerchas comunes, juegos de cadera (cerchas escalonadas, o una viga maestra que sostiene cerchas de gato y de esquina), juegos de valle sobre un techo principal, las listas de piezas, cortes y uniones, las cargas y combinaciones que usted ingresa, y una primera verificación de piezas. Una ayuda de diseño, no un diseño.",
@@ -105,6 +107,7 @@
   "plates.loaded": "{n} placas cargadas desde \"{label}\".",
   "plates.reset": "Volver a la serie de marcador.",
   "plates.reset.btn": "Usar la serie de marcador",
+  "plates.label": "Nde tabla de placas",
   "ends": "Extremos del techo (contorno escrito)",
   "ends.gable": "Extremos a frontón",
   "ends.hip": "Extremos a cadera",
@@ -158,5 +161,27 @@
   "cad.col.force": "Esfuerzo mayor kN",
   "cad.col.plate": "Placa",
   "cad.col.source": "Tabla de placas",
-  "cad.beyond": "fuera de la tabla"
+  "cad.beyond": "fuera de la tabla",
+  "truss.mouth": {
+    "one": "Juego de valle: {n} cercha principal termina en la boca del ala. Necesitan una cercha viga o un muro portante a lo largo de la boca: los esfuerzos de la viga y un primer tamaño de viga van listados con el juego (sus apoyos y los muros o postes debajo NO se diseñan aquí).",
+    "other": "Juego de valle: {n} cerchas principales terminan en la boca del ala. Necesitan una cercha viga o un muro portante a lo largo de la boca: los esfuerzos de la viga y un primer tamaño de viga van listados con el juego (sus apoyos y los muros o postes debajo NO se diseñan aquí)."
+  },
+  "truss.valleyload.main": "Juego de valle: {n} cerchas de valle se apoyan sobre el techo principal (la cumbrera del ala está {ridge} mm por encima de la solera). Sus reacciones en los extremos cargan los cordones superiores de las cerchas principales, y esas cerchas se diseñan con ellas.",
+  "truss.mouthgirder.note": {
+    "one": "Viga de boca (una cercha viga o un muro portante a lo largo de la boca del ala), luz {span} mm, que soporta {n} extremo de cercha principal: la combinación determinante \"{name}\" da M {M} kN·m, V {V} kN, reacciones de apoyo {RA} kN y {RB} kN (D {dRA} / {dRB}, S {sRA} / {sRB} kN).",
+    "other": "Viga de boca (una cercha viga o un muro portante a lo largo de la boca del ala), luz {span} mm, que soporta {n} extremos de cerchas principales: la combinación determinante \"{name}\" da M {M} kN·m, V {V} kN, reacciones de apoyo {RA} kN y {RB} kN (D {dRA} / {dRB}, S {sRA} / {sRB} kN)."
+  },
+  "truss.mouthsize.nofb": "Tamaño de la viga de boca: la tabla de especies no tiene Fb (flexión) para esta especie, por eso la viga no se dimensiona. Ingrese un Fb para obtener un primer tamaño (hace falta un módulo resistente de {M} kN·m ÷ Fb).",
+  "truss.mouthsize.toobig": "Tamaño de la viga de boca: incluso una viga {id} ({b} × {d} mm) está excedida (flexión {pct} % de Fb{defl}). Use una cercha viga, laminado encolado o LVL, o un muro portante: el diseñador de cerchas la dimensiona.",
+  "truss.mouthsize.toobig.defl": ", deflexión {max} mm contra {limit} mm",
+  "truss.mouthsize.first": "Primer tamaño de la viga de boca, si es una viga: {id} ({b} × {d} mm), flexión {pct} % de Fb {Fb} MPa × CD{defl}{bearing}. El corte, el arriostramiento lateral, el clavado de las piezas y los postes o muros debajo no se verifican aquí: corresponden al diseñador de cerchas.",
+  "truss.mouthsize.first.defl": ", deflexión por carga muerta + nieve {max} mm{limit}",
+  "truss.mouthsize.first.limit": " (límite {max} mm, luz / {span})",
+  "truss.mouthsize.first.nolimit": " (no se ingresó límite, no se verifica ninguno)",
+  "truss.mouthsize.first.bearing": ", apoyo de al menos {len} mm en cada extremo para {R} kN (Fcp {Fcp} MPa)",
+  "truss.valleyload.onmain": {
+    "one": "Cerchas de valle sobre el techo principal: {n} cercha principal toma sus reacciones de extremo como cargas puntuales en el cordón superior (la mayor en {id}: D {D} kN, S {S} kN a unos {x} mm de su inicio). Esa cercha se diseña con ellas, en un nudo de su propio panel.",
+    "other": "Cerchas de valle sobre el techo principal: {n} cerchas principales toman sus reacciones de extremo como cargas puntuales en el cordón superior (la mayor en {id}: D {D} kN, S {S} kN a unos {x} mm de su inicio). Esas cerchas se diseñan con ellas, cada una en un nudo de su propio panel."
+  },
+  "truss.valleyload.lost": "Cerchas de valle sobre el techo principal: en {ids} un extremo de valle cae donde el cordón superior no tiene nudo (en el voladizo o más allá del talón), así que esa carga NO está en el diseño: verifique esas cerchas por ello."
 }

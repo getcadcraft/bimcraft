@@ -2,7 +2,7 @@
 title: Uređivanje obitelji
 summary: Mijenjajte parametre, formule i tijela obitelji, prikazujte dijelove pomoću parametra Da / Ne, režite i spajajte tijela, dodajte priključke za cijevi i kanale te pogledajte rezultat iz IFC-a koji će se spremiti.
 keywords: uređivač obitelji, uredi obitelj, parametar, parametri, formula, formule, vidljivost, da ne, tijelo, tijela, kutija, ekstruzija, rotacija, provlačenje, profil, luk, booleova operacija, booleove operacije, izreži, spoji, razlika, unija, ručka, ručice, radna ravnina, skica, nova obitelj, priključak, priključci, port, priključak cijevi, priključak kanala, odvod, vodovod
-from: 1ab31c10
+from: ee52caf1
 ---
 
 ## Otvaranje uređivača

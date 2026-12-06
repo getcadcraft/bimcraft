@@ -2,7 +2,7 @@
 title: モデルをUSDとして書き出す
 summary: 開いているIFCモデルを、レンダリング、シーンの組み立て、その他の3Dプログラム用にUSDとして書き出します。各要素のIFCクラス、GlobalId、プロパティを含みます。
 keywords: usd, usda, usdc, usdz, openusd, 書き出し, ifc, globalid, プロパティ, 階, 分野, シーンの組み立て, archviz, レンダリング
-from: 2be5f7b8
+from: 579b7d32
 ---
 
 ツールバーの{{ui:USD}}は、開いているもの（すべてのモデル、統合モデルは配置したとおり）を1つのUSDファイルとして書き出します。

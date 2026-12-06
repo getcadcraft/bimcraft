@@ -2,7 +2,7 @@
 title: Sisseehitatud süsinik ja kulud ajagraafikul
 summary: Liitke mudeli sisseehitatud süsinik kokku avatud, muudetavast teguritabelist ning jaotage hinnad 4D-ajagraafiku peale kulu- ja rahavoogude kõveraks. Mõlemad lähtuvad väärtustest, mille sisestate või impordite.
 keywords: sisseehitatud süsinik, süsinik, co2, kgco2e, heitmed, teguritabel, epd, 5d, kulu, rahavoog, s-kõver, ajagraafiku kulu, hinnad, koguste arvestuse hinnad
-from: 83e82840
+from: bda60204
 ---
 
 ## Sisseehitatud süsinik

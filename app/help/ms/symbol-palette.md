@@ -2,7 +2,7 @@
 title: Palet simbol
 summary: Cari simbol elektrik dan paip mengikut nama atau gambar, tandakan bintang pada yang anda gunakan, dan letakkannya pada pelan dengan satu klik.
 keywords: palet simbol, butang bar simbol, dinding mengikut, simbol, simbol elektrik, simbol paip, pelan paip, mangkuk tandas, tandas, lavatori, singki, tab mandi, pancuran, saliran lantai, pembersihan, paip hos, pemanas air, injap, injap get, air sejuk, air panas, buangan, salur udara, gaya garisan, kegemaran, cari
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## Apa yang anda akan lakukan

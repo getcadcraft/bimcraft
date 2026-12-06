@@ -2,7 +2,7 @@
 title: Linganisa ukukhanya kwemini kwigumbi ngalinye
 summary: Isilinganiso sesici sokukhanya kwemini esiphakathi kwigumbi ngalinye, kusuka emawindini alo, izindawo zangaphakathi nesibhakabhaka ngasinye elibona iwindi, kanye nengonya lesibhakabhaka elilinganiswe emodelini. Isilinganiso sokuqala sokwakha, hhayi ukulingisa noma ukuhlolwa kwekhodi.
 keywords: ukukhanya kwemini, isici sokukhanya kwemini, isici sokukhanya kwemini esiphakathi, adf, isici sesibhakabhaka esiqondile, vsc, ukuthola kwelanga, ilanga, g-value, igridi, ukuhlukaniswa kwesibhakabhaka, isici sesibhakabhaka, ukukhanya kwemvelo, iwindi, ingilazi, ingonya lesibhakabhaka, isithiyo, ukufiphala, ibhalkhoni, ukuphuma kophahla, ukubuya kokukhanya, ukudlulisa, ukuklama kokuqala, ukuhlaziya, amagumbi, izindawo
-from: 5f300a78
+from: e38556ad
 ---
 
 Ithebhu ye-{{ui:Ukukhanya kwemini}} ngakwesokunxele ibala **isici sokukhanya kwemini esiphakathi** kwigumbi ngalinye: ukukhanya kwesibhakabhaka esimpunga esingaphandle okungafinyelela kukho igumbi, esilinganiswe ngephesenti. Ifunda amagumbi (izindawo) nemawindi ye-IFC emodelini evuliwe. Akukho okushintshwa emodelini futhi akukho okulayishwa.

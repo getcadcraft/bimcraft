@@ -2,7 +2,7 @@
 title: "Skenarë klimatikë: përmbytje, nxehtësi dhe zjarr pyjor në 2050 dhe 2080"
 summary: Ekzekutoni përsëri përmbytjen, vitin energjetik dhe një ekran paraprak të zjarrit pyjor me klimën e ardhshme (skenarët SSP2-4.5 dhe SSP5-8.5, vitet 2050 dhe 2080) nga një paketë të dhënash klimatike, e paraqitur krah së tashmes.
 keywords: klimë, ndryshim klimatik, e ardhme, 2050, 2080, ssp, cmip6, skenar, nivel deti, përmbytje, nxehtësi, skedar moti, epw, morph, energyplus, zjarr pyjor, zjarr, moti i zjarrit
-from: 224ecd08
+from: 2ca4d3c5
 ---
 
 Të dhënat klimatike vijnë nga një **paketë të dhënash**, jo nga aplikacioni. Aktivizoni shtesën {{ui:Climate futures}} te Cilësimet › Shtesat, ose ngarkoni një skedar paketë të vetin te blloku {{ui:Climate future}}.

@@ -2,7 +2,7 @@
 title: Semak paip dan saluran terhadap struktur
 summary: Jalankan set pertembungan siap sedia bagi paip dan saluran terhadap dinding, papak, rasuk dan tiang, cari laluan yang lebih dekat dengan struktur daripada penebatnya dan jurang, dan senaraikan bukaan yang diperlukan laluan melalui dinding dan papak sebagai CSV dan BCF.
 keywords: mep, pertembungan, semakan pertembungan, koordinasi, struktur, dinding, papak, rasuk, tiang, ruang bebas, pertembungan lembut, penebat, jurang, bukaan, penembusan, sarung, teras, kerja pembinaan, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Apa yang anda akan lakukan

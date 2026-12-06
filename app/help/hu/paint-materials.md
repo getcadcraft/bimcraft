@@ -2,7 +2,7 @@
 title: Anyagok festése falakra, padlókra és tetőkre
 summary: Adjon elemeknek anyagot, például téglát, homlokzati burkolatot, zsindelyt, fát vagy csempét, az egész elemre vagy annak egyik oldalára. Az IFC-ben mentődik, és a renderelt képeken látszik.
 keywords: festés, anyag, anyagok, felület, textúra, tégla, homlokzati burkolat, zsindely, tetőfedés, fa, kő, csempe, beton, vakolat, fű, kavics, üveg, fém, fal oldala, belső, külső, padlóburkolat, helyiség, felületstílus
-from: fbfed676
+from: a9537dc6
 ---
 
 Az eszköztáron a {{ui:Festés}} gomb a 3D-nézet fölött megnyitja az anyagtárat: tégla és blokk, homlokzati burkolat, tetőfedés, fa, kő, csempe, beton, vakolat, talaj, üveg és fém.

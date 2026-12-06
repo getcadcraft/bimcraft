@@ -2,7 +2,7 @@
 title: Mála efni á veggi, gólf og þök
 summary: Gefðu þáttum efni eins og múrsteini, klæðningu, þakspóna, við, stein eða flísar, á allan þáttinn eða á aðra hliðina; það er vistað í IFC og sýnt í myndgerðum myndum.
 keywords: mála, efni, áferð, áferðir, múrsteinn, klæðning, þakspónn, þakefni, viður, steinn, flís, steinsteypa, steypuhúð, gras, möl, gler, málmur, veggjahlið, innan, utan, gólfáferð, rými, yfirborðsstíll
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Mála}} á tækjastikunni opnar efnissafnið yfir 3D-sýninni: múrstein og blokk, klæðningu, þakefni, við, stein, flísar, steinsteypu, steypuhúð, jörð, gler og málm.

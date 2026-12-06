@@ -2,7 +2,7 @@
 title: Elli yıl içinde neyin eskidiğine bakın
 summary: Modelin tuttuğu pencereler, kapılar, yüzey kaplamaları ve çatı, bunların kullanım ömürleri, her birinin değiştirildiği yıllar ve birim başına bir maliyet girdiğinizde yıla göre maliyet ile bugünkü değeri.
 keywords: yaşam döngüsü, yaşamdöngüsü, kullanım ömrü, değişim, bakım, maliyet, bugünkü değer, iskonto, enflasyon, 50 yıl, pencereler, boya, çatı, yüzey kaplamaları, tüm yaşam
-from: 1b849545
+from: 389136eb
 ---
 
 Sol paneldeki {{ui:Yaşam döngüsü görünümü}} bölümü, çalışma süresi boyunca (başlangıçta 50 yıl) modelin içerdiği ve eskiyen şeyleri ve ne zaman değiştirildiklerini listeler. Modelde hiçbir şey değiştirilmez.

@@ -2,7 +2,7 @@
 title: Georeference s libovolnou projekcí
 summary: Řekněte BimCraftu, v jakém mapovém systému jsou souřadnice modelu, z celého seznamu EPSG, z libovolné zóny UTM nebo z projekce, kterou si sami definujete, a použijte jej pro Polohu, mapové vrstvy a mračna bodů.
 keywords: projekce, souřadnicový systém, crs, epsg, utm, zóna utm, vlastní projekce, proj4, řetězec proj, prj, wkt, georeference, georeferencování, převod do mapy, ifcprojectedcrs, moje projekce, zeměpisná šířka, zeměpisná délka, východ, sever, lambert, gauss-kruger, státní rovinná soustava, státní síť
-from: 6894c1f2
+from: 4fd6c36f
 ---
 
 Některé plány jsou nakresleny v mapovém systému, který není v krátkém seznamu: zóna UTM, státní síť, nebo projekce, kterou někdo zapsal jako textovou definici. {{ui:Měřit}} › {{ui:Souřadnicový systém…}} vám umožní určit, který systém model používá.

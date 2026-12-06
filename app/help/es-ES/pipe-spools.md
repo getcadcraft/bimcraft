@@ -2,7 +2,7 @@
 title: Carretes de tubería de acero y hojas de carretes
 summary: Corte un tramo de tubería de acero soldada a tope en carretes de una longitud máxima y en las soldaduras en obra que coloque, numérelos y descargue una hoja de carrete por cada uno (vista 3D, longitudes de corte, accesorios, soldaduras, lista de materiales) en PDF y CSV; los conductos obtienen una lista de corte de piezas rectas.
 keywords: carrete, carretes, hoja de carrete, isométrico, fabricación, prefabricación, soldadura en obra, soldadura en taller, soldadura a tope, longitud de corte, lista de corte, lista de materiales, bom, tubería de acero, schedule 40, número de línea, lista de corte de conductos, piezas de conductos
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## Qué hará

@@ -2,7 +2,7 @@
 title: Mudeli kontrollimine kliendi IDS-i vastu
 summary: Laadi sulle antud .ids-fail ja vaata enne IFC-faili üleandmist vahekaardil Probleemid kõiki elemente, mis sellele ei vasta.
 keywords: ids, teabe edastamise spetsifikatsioon, buildingsmart, nõuded, üleandmine, kontroll, valideerimine, qa, eir, bep, omadus, klassifikatsioon, materjal, hankimine
-from: 7b960222
+from: bfb7e801
 ---
 
 ## Mida sa teed

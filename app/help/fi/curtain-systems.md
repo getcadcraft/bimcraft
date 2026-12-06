@@ -2,7 +2,7 @@
 title: "Verhoseinäjärjestelmät: lasiseinät ruudukolla ja pystypuilla"
 summary: Piirrä verhoseinäjärjestelmä kuten seinä tai aseta se pinnalle, ja määritä sitten sen ruudukkolinjat ja pystypuut. Se tallennetaan IfcCurtainWall-elementtinä, jossa ovat sen ruudut ja pystypuut.
 keywords: verhoseinäjärjestelmä, verhoseinä, verhoseinän ruudukko, pystypuu, lasitus, myymäläjulkisivu, lasiseinä, paneeli, ruutu, pinnan mukaan, pinta, massa, ruudukkolinja, väli, profiili, vaakapuu, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## Mitä teet

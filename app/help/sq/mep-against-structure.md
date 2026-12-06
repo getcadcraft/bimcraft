@@ -2,7 +2,7 @@
 title: Kontrollo tubat dhe kanalet ndaj strukturës
 summary: Nis grupet e gatshme të përplasjeve të tubave dhe kanaleve ndaj mureve, soletave, trarëve dhe kolonave, gjej vargjet më afër strukturës sesa izolimi dhe një hapësirë, dhe listo hapjet që u nevojiten vargjeve nëpër mure dhe soleta si CSV dhe BCF.
 keywords: mep, përplasje, kontroll përplasjesh, koordinim, struktura, muret, soletat, trarët, kolonat, distanca, përplasje e butë, izolim, hapësirë, hapje, hapjet, depërtim, mëngë, bërthamë, punë ndërtimi, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Çfarë do të bësh

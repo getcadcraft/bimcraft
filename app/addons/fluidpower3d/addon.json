@@ -1,0 +1,25 @@
+{
+  "id": "fluidpower3d",
+  "name": "Fluid power 3D",
+  "version": "0.13.1",
+  "apps": [
+    "bimcraft",
+    "cadcraft"
+  ],
+  "api": "1.4",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": [
+    "commands",
+    "panel",
+    "files",
+    "problems",
+    "storage"
+  ],
+  "description": "Take a hydraulic or pneumatic circuit into the 3D model: place its parts, run hoses between the ports with a bend radius check and an exact cut length, and list them in a hose schedule. A drafting aid, not an engineering approval. In CadCraft it sends the circuit drawn with the Fluid power add-on to BimCraft in the same browser.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "help": "./help/help.js",
+  "default": "off",
+  "honesty": "Our own geometry and tables. Hose, fitting and tube values shipped here are generic examples, not any maker's data. The hose shape is a drawn curve of the chosen length, not a computed sag under gravity. Not checked against SAE J517, ISO 18752, SAE J1273 or ISO 1219. A drafting aid, not an engineering approval: have the design reviewed by an engineer."
+}

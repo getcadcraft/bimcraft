@@ -2,7 +2,7 @@
 title: Trams d'acer per a canonades i fulls de trams
 summary: Talleu un recorregut de tub d'acer amb soldadura a topall en trams, amb una longitud màxima i a les soldadures de obra que col·loqueu; numereu els trams i baixeu un full de tram per a cada un (vista 3D, longituds de tall, accessoris, soldadures, llista de materials) en PDF i CSV; els conductes obtenen una llista de talls de peces rectes.
 keywords: tram, trams, full de tram, isomètric, fabricació, prefabricació, soldadura de obra, soldadura de taller, soldadura a topall, longitud de tall, llista de talls, llista de materials, bom, tub d'acer, schedule 40, número de línia, llista de talls de conductes, peces de conducte
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## Què farà

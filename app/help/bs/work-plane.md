@@ -2,7 +2,7 @@
 title: Radna ravan: postavite je, prikažite, pogledajte je ravno
 summary: Radna ravan je ravan koju koriste linije modela, tekst modela i Pregledač radne ravni. Postavite je na nivo, plohu, imenovanu referentnu ravan ili liniju; prikažite je u pogledima; otvorite pregledač da crtate na uspravnoj ravni.
 keywords: radna ravan, postavi radnu ravan, prikaži radnu ravan, referentna ravan, pregledač radne ravni, imenovana ravan, ploha, nivo, uspravna ravan, vertikalna ravan, crtanje na zidu, crtež izgleda, hvatanje, poravnanje, ref ravan
-from: 8aceee1d
+from: 0a10b5c2
 ---
 
 ## Šta ćete raditi

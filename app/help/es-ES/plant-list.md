@@ -2,7 +2,7 @@
 title: Colocar plantas desde la Biblioteca
 summary: Elija una planta del origen Plantas de la Biblioteca, con su símbolo de planta y su tamaño adulto, y colóquela en el modelo.
 keywords: plantas, árboles, arbustos, paisajismo, especies, lista de plantas, biblioteca, cc0, símbolo, tamaño adulto
-from: be597e59
+from: 68845002
 ---
 
 ## Qué hará

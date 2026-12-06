@@ -2,7 +2,7 @@
 title: Cotas de cuadrícula
 summary: Mostrá la separación entre líneas vecinas de cuadrícula y el tamaño total de la cuadrícula en el plano de cada nivel, guardado en el IFC y que sigue a la cuadrícula cuando cambian las líneas.
 keywords: cuadrícula, cotas de cuadrícula, cota, separación, tramos, tamaño total, burbujas, cuadrícula de columnas, plano, hoja
-from: aaea5d08
+from: 731c6299
 ---
 
 ## Mba'épa reipapáta

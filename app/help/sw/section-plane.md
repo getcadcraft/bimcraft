@@ -2,7 +2,7 @@
 title: Kata modeli ya IFC kwa ndege ya sehemu ya mkato
 summary: Kata modeli ya 3D kutoka juu, mbele au upande, au weka tu kilichomo ndani ya kisanduku cha sehemu au ujazo wa visanduku kadhaa vyenye nyuso zilizoinama, ili kuona ndani; sogeza ukataji kwa kuburuta au kuandika, geuza, na chagua kile ukataji unachoonyesha.
 keywords: sehemu, ndege ya sehemu ya mkato, kisanduku cha sehemu, vishikio, buruta, ukingo, kisanduku cha uteuzi, kisanduku cha kukatia, kata, kukata, mpango wa kukata, mpango wa sakafu, mwinuko, ndani, mambo ya ndani, geuza, kukabiliana, ujazo wa sehemu, sehemu yenye ngazi, umbo la L, kuinama, ukataji wa mteremko, ndege ya mviringo, ndege ya ziada
-from: 6315e71a
+from: 404982de
 ---
 
 ## Utakachofanya

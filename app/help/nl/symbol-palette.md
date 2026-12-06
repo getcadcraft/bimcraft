@@ -2,7 +2,7 @@
 title: Het symboolpalet
 summary: Zoek elektrische en sanitaire symbolen op naam of afbeelding, markeer de symbolen die u gebruikt als favoriet en plaats ze met één klik op de plattegrond.
 keywords: symboolpalet, symbolen werkbalkknop, wand volgt, symbolen, elektrische symbolen, sanitaire symbolen, sanitair plan, toilet, wc, wastafel, spoelbak, bad, douche, vloerput, reinigingsopening, buitenkraan, boiler, klep, schuifklep, koud water, warm water, afvoer, ventilatie, lijnstijl, favorieten, zoeken
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## Wat u gaat doen

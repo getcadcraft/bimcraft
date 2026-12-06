@@ -1,0 +1,4 @@
+- Switch the add-on on in Settings, Add-ons, then open the Systems cabling tab beside the model.
+- On the Devices tab place a cabinet or rack, then devices: pick a type, a level and a position, or use the selected element's position.
+- On the Cables tab add conduit and tray as points, then route a cable from a device to the cabinet.
+- On the Checks tab read the PoE budgets, the voltage drops, the battery sizes and the spare ports; type your own figures where the starting ones do not fit.

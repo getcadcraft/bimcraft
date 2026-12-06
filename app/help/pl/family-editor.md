@@ -2,7 +2,7 @@
 title: Edycja rodziny
 summary: Zmieniaj parametry, formuły i bryły rodziny, pokazuj części za pomocą parametru Tak / Nie, przycinaj i łącz bryły, dodawaj złącza dla rur i kanałów oraz oglądaj wynik narysowany z IFC, który zostanie zapisany.
 keywords: edytor rodzin, edytuj rodzinę, parametr, parametry, formuła, formuły, widoczność, tak nie, bryła, bryły, pudełko, wyciągnięcie, wyciągnij, obrót, profil, łuk, operacja logiczna, operacje logiczne, przecięcie, suma, uchwyt, uchwyty, płaszczyzna robocza, szkic, nowa rodzina, złącze, złącza, port, porty, złącze rury, złącze kanału, odpływ, zasilanie wodą
-from: 1ab31c10
+from: ee52caf1
 ---
 
 ## Otwieranie edytora

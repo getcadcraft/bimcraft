@@ -2,7 +2,7 @@
 title: Bojenje materijala na zidove, podove i krovove
 summary: Dajte elementima materijal kao što su cigla, fasadna obloga, šindra, drvo ili pločica, na cijelom elementu ili na jednoj strani, sačuvan u IFC-u i prikazan u renderovanim slikama.
 keywords: boja, bojenje, materijal, materijali, završna obrada, završne obrade, tekstura, cigla, fasadna obloga, šindra, krovni pokrivač, drvo, kamen, pločica, beton, štuk, trava, šljunak, staklo, metal, strana zida, unutra, spolja, završna obrada poda, prostorija, stil površine
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Boji}} na alatnoj traci otvara biblioteku materijala preko 3D prikaza: cigla i blok, fasadna obloga, krovni pokrivač, drvo, kamen, pločica, beton, štuk, teren, staklo i metal.

@@ -2,7 +2,7 @@
 title: މޮޑެލް އޯޑިޓްކުރޭ: ކޮޓަރި، ޓެގްތައް، LOD، ކްލެޝް އަދި އިންޓަފޭސް
 summary: ނަމެއް ނެތް ކޮޓަރިތަކާއި، ޓެގް ނެތް ތަންތަން، ޕްރޮޖެކްޓް ސްޓޭޖް ބޭނުންވާ LOD އަށް ނުފޫޅޭ އެލެމަންޓްތަކާއި، ޑިސިޕްލިން ކުރުން ކްލެޝްތަކާއި LOD 350 އިންޓަފޭސް ވަންދެން ރެޑީ ބެލުންތައް ރަން ކުރޭ. ރަހުނު ނޫން: އެއްވެސް ކަމެއް ބްލޮކް ނުވޭ.
 keywords: audit, check, unnamed room, missing tag, mark, lod, level of development, milestone, stage, clash, discipline, coordination, interface, lod 350, opening, lintel, header, penetration, sleeve, pipe, duct, problems, check report, advisory, އޯޑިޓް, ބެލުން, ނަމެއް ނެތް ކޮޓަރި, ޓެގް ނެތް, ސްޓޭޖް, ކްލެޝް, ޑިސިޕްލިން, އިންޓަފޭސް, ރިޕޯޓް
-from: cc83a14d
+from: 89006c59
 ---
 
 ## ކުރާނެ ކަންތައް

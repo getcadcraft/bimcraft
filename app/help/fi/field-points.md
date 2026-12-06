@@ -2,7 +2,7 @@
 title: Asettamispisteet ja toteumatarkistukset
 summary: Numeroi kohdat, jotka työryhmä merkitsee maastoon mallista (pilarien keskipisteet, seinien päät, ankkuripultit, holkit tai mikä tahansa valitsemasi rakennusosa), kirjoita ne kokoasemalle, lue työryhmän toteumapisteet takaisin ja katso, mikä ei täsmää.
 keywords: asettamispisteet, asettaminen, maastoon merkintä, kokoasema, mittaus, pistetiedosto, csv, txt, pnezd, penzd, xyz, pohjoinen, itä, korkeus, toteuma, tarkistus, toleranssi, poikkeama, ankkuripultit, pilarien keskipisteet, seinien päät, holkit, mittauskoordinaatit, karttamuunnos
-from: acea9606
+from: 00e14a8c
 ---
 
 Oikealla oleva {{ui:Points}}-välilehti tekee pisteet, jotka työryhmä merkitsee maastoon avoimesta mallista, ja tarkistaa pisteet, jotka he mittaavat jälkikäteen.

@@ -1,0 +1,482 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/**
+ * plan-annos-ui.js: the tools of the Annotate menu on the plan (0.12.2 FX.717, lane `dims`): Dimension between any two points, Chain,
+ * Dimension this wall, Angular dimension, Spot level, Text and Leader. The model and the drawing are plan-annos.js; this is the pointer.
+ *
+ *   dimPts      click a point, click a second point, click where the line goes
+ *   dimChain    click point after point, Enter or a double click ends the row, click where the line goes
+ *   dimWall     click a wall, click on the side the chain goes (its ends, door and window edges, and the overall length)
+ *   dimAngle    click two walls (or three points), click where the arc goes
+ *   spot        click a point
+ *   noteText    click where the text starts, type it
+ *   noteLeader  click what it points at, click where the text starts, type it
+ * Each end picks up what is under the pointer and remembers it: a door or window edge, a wall face or end, a column, a grid line.
+ */
+import { el } from './ui-util.js';
+import { ModelWriter } from './model-write.js';
+import { WALL_REFERENCES, referencePoint } from './wall-dimensions.js';
+import { wallGeom } from './model-arcs.js';
+import { locationOffset } from './model-walls.js';
+import { fmtLen, parseLen, parseTyped, UNITS } from './model-units.js';
+import { readAllDims, setDimUnits, mixedNote, dimFmt } from './dim-units.js';   // 0.13 MU.1: units per dimension
+import { planSymbolScale } from './anno-scale-bim.js';
+import { kindOn } from './snap-core.js';   // 0.12.2 FX.718
+import './plan-annos-ctx.js';
+import {
+  readPlanAnnos, extraContext, refPoint, annoGeometry, columnPoints, lineCross, savePlanAnno, removePlanAnnos,
+  fmtDeg, fmtSpot,
+} from './plan-annos.js';
+
+const TOOLS = ['dimPts', 'dimChain', 'dimWall', 'dimAngle', 'spot', 'noteText', 'noteLeader'];
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
+const len = (a) => Math.hypot(a[0], a[1]);
+const unit = (a) => { const l = len(a); return l > 1e-9 ? [a[0] / l, a[1] / l] : null; };
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
+const REFS_AUTO = ['exterior', 'interior', 'center', 'coreExterior', 'coreInterior', 'coreCenter'];
+
+// 0.12.2 FX.718: which snap kind (snap-core.js) each thing a dimension end can be picked on belongs to: the markers and the on / off switches are the plan's
+const SNAP_OF = { wallend: 'end', wallface: 'on', openedge: 'edge', opencentre: 'centre', colcentre: 'centre', colcorner: 'end', gridcross: 'grid', gridline: 'on' };
+export function mountPlanAnnos(modelUi) {
+  let A, items = [];
+  const ctxCache = new Map();
+  const opt = { axis: 'aligned', ref: 'auto', overall: true, openings: true, spotZ: 0, spotRel: false, prefix: '', suffix: '', side: 1 };
+  let st = null;   // the tool's pending picks
+  const resetSt = () => { st = { refs: [], phase: 'points', wall: null, angle: [], pts: [], hover: null, at: null, tip: null, drag: null }; };
+  resetSt();
+  const t = (k, v) => A.t('annos.' + k, v), L = (mm) => fmtLen(mm, A.units());
+  const level = () => A.S.data?.levels.find((l) => l.id === A.S.level);
+  const view = () => globalThis.bimcraftViews?.api?.viewKey?.() || (A.S.callout ? 'callout:' + A.S.callout : (A.S.kind === 'rcp' ? 'rcp:' : 'plan:') + level()?.guid);
+  const writer = () => { const ed = A.ed(); if (!ed || ed.mid === null || ed.mid === undefined) return null; try { return new ModelWriter(ed.W, ed.api, ed.mid); } catch (e) { return null; } };
+  const ratio = () => A.viewRange?.()?.scale || planSymbolScale(A.units());
+  const ctxFor = (storey) => {
+    if (!ctxCache.has(storey)) {
+      const w = writer(), D = A.S.data;
+      ctxCache.set(storey, w && D ? { storey, walls: D.walls || [], openings: D.openings || [], levels: D.levels || [], ...extraContext(w, storey) } : { storey, walls: [], openings: [], levels: [], columns: [], grids: [] });
+    }
+    return ctxCache.get(storey);
+  };
+  const hiddenClass = () => [...(A.viewRange()?.hiddenClasses || [])].some((c) => c.toLowerCase() === 'ifcannotation');
+  const specOf = (d) => { const { id, guid, storey, geometry, issue, ...spec } = d; return spec; };
+  const resave = (d, patch, label) => A.commit(savePlanAnno({ ...specOf(d), ...patch, guid: d.guid, level: level().guid }), { label: label || t('title.' + d.kind), verb: A.t('model.verb.changed') });
+  const geomOf = (rec, extra = {}) => annoGeometry({ ...rec, storey: rec.storey ?? A.S.level }, ctxFor(rec.storey ?? A.S.level), { ratio: ratio(), units: A.units(), fmt: L, ...extra });
+
+  // ---------------------------------------------------------------------------------------------------------- what is under the pointer
+  const wallsHere = () => (A.S.data?.walls || []).filter((w) => w.storey === A.S.level);
+  const refsFor = () => (opt.ref === 'auto' ? REFS_AUTO : [opt.ref]);
+  const label = (kind, extra) => t('pick.' + kind, extra);
+  /** The best thing at p: { ref, p, kind } — features (an edge, an end, a centre) before lines, lines before a free point. */
+  function pickAt(p, e, { free = true } = {}) {
+    const ctx = ctxFor(A.S.level), pv = A.pv(), tol = pv.pxToMm(12), level0 = A.S.level;
+    let best = null;
+    const consider = (ref, q, kind, pri, extra) => {
+      if (!q || !kindOn(SNAP_OF[kind] || 'end')) return;   // 0.12.2 FX.718: the same on / off switches as every tool
+      const d = len(sub(q, p));
+      if (d > tol) return;
+      if (!best || pri < best.pri || (pri === best.pri && d < best.d)) best = { ref, p: q, kind, snapKind: SNAP_OF[kind] || 'end', d, pri, ...extra };
+    };
+    const near = (w) => { const m = w.t / 2 + tol; return p[0] >= Math.min(w.a[0], w.b[0]) - m - Math.abs(w.bulge || 0) * len(sub(w.b, w.a)) && p[0] <= Math.max(w.a[0], w.b[0]) + m + Math.abs(w.bulge || 0) * len(sub(w.b, w.a)) && p[1] >= Math.min(w.a[1], w.b[1]) - m - Math.abs(w.bulge || 0) * len(sub(w.b, w.a)) && p[1] <= Math.max(w.a[1], w.b[1]) + m + Math.abs(w.bulge || 0) * len(sub(w.b, w.a)); };
+    const walls = wallsHere();
+    for (const w of walls) {
+      if (!near(w)) continue;
+      for (const reference of refsFor()) {
+        for (const station of [0, 1]) { const R = { k: 'w', wall: w.guid, reference, station }; consider(R, referencePoint(R, ctx.walls, level0), 'wallend', 1, { reference }); }
+        let st1 = 0.5;
+        try { const g = wallGeom(w); st1 = Math.max(0, Math.min(1, g.param(p).s / g.L)); } catch (err) { st1 = 0.5; }
+        const R = { k: 'w', wall: w.guid, reference, station: st1 }, q = referencePoint(R, ctx.walls, level0);
+        consider(R, q, 'wallface', 2, { reference });
+      }
+    }
+    if (opt.openings !== false) {
+      for (const o of ctx.openings) {
+        if (o.storey !== level0) continue;
+        const wl = ctx.walls.find((x) => x.guid === o.wallGuid);
+        if (!wl || !near({ ...wl, a: wl.a, b: wl.b, t: wl.t + o.width, bulge: wl.bulge })) continue;
+        for (const edge of ['s', 'c', 'e']) for (const reference of refsFor().slice(0, 3)) { const R = { k: 'o', open: o.guid, edge, reference }; consider(R, refPoint(R, ctx, level0)?.p, edge === 'c' ? 'opencentre' : 'openedge', 1, { open: o.kind }); }
+      }
+    }
+    for (const c of ctx.columns) {
+      if (c.storey !== level0 || len(sub(c.at, p)) > Math.max(c.width, c.depth || 0) + tol) continue;
+      const pts = columnPoints(c);
+      pts.forEach((q, i) => { const R = { k: 'c', col: c.guid, at: i === 0 ? 'c' : String(i - 1) }; consider(R, q, i === 0 ? 'colcentre' : 'colcorner', 1); });
+    }
+    const gr = ctx.grids;
+    for (let i = 0; i < gr.length; i++) for (let j = i + 1; j < gr.length; j++) { const X = lineCross(gr[i].a, gr[i].b, gr[j].a, gr[j].b); if (X) consider({ k: 'x', grids: [gr[i].tag, gr[j].tag] }, X, 'gridcross', 1, { tags: gr[i].tag + ' / ' + gr[j].tag }); }
+    for (const g of gr) {
+      const d = sub(g.b, g.a), l2 = dot(d, d);
+      if (l2 < 1) continue;
+      const s = Math.max(0, Math.min(1, dot(sub(p, g.a), d) / l2));
+      consider({ k: 'g', grid: g.tag, s }, [g.a[0] + d[0] * s, g.a[1] + d[1] * s], 'gridline', 2, { tag: g.tag });
+    }
+    if (best) return best;
+    if (!free) return null;
+    const sn = A.snapAt(p, e), q = sn?.p || p;
+    return { ref: { k: 'p', p: [Math.round(q[0] * 100) / 100, Math.round(q[1] * 100) / 100] }, p: q, kind: 'free', snapKind: sn?.kind || 'free', d: 0, pri: 3 };
+  }
+  const withCache = (r) => ({ ...r.ref, ...(r.ref.k === 'p' ? {} : { c: r.p.map((v) => Math.round(v * 100) / 100) }) });
+  const hudText = (r) => label(r.kind, { ref: r.reference ? A.t('dimension.ref.' + r.reference.toLowerCase()) : '', tag: r.tag || r.tags || '', what: r.open ? t('open.' + r.open) : '' });
+  const wallAt = (p) => {
+    const tol = A.pv().pxToMm(12);
+    let best = null;
+    for (const w of wallsHere()) {
+      if (w.bulge) continue;
+      const d = len(sub(w.b, w.a)); if (d < 1) continue;
+      const s = Math.max(0, Math.min(1, dot(sub(p, w.a), sub(w.b, w.a)) / (d * d)));
+      const q = [w.a[0] + (w.b[0] - w.a[0]) * s, w.a[1] + (w.b[1] - w.a[1]) * s], dist = len(sub(p, q));
+      if (dist <= Math.max(tol, w.t / 2) && (!best || dist < best.dist)) best = { wall: w, dist };
+    }
+    return best?.wall || null;
+  };
+  
+  // ---------------------------------------------------------------------------------------------------------- building a record
+  const base = () => ({ view: view(), level: level()?.guid });
+  /** The offset that puts a dimension line through `p`, for a record with the line at 0. */
+  function offsetThrough(rec, p) {
+    const g = geomOf({ ...rec, offset: 0, overall: false });
+    const d = g?.dims?.[0];
+    if (!d) return 0;
+    const u = unit(sub(d.b, d.a)) || [1, 0], n = [-u[1], u[0]];
+    let off = dot(sub(p, d.a), n);
+    const min = 2 * ratio();
+    if (Math.abs(off) < min) off = off < 0 ? -min : min;
+    return Math.round(off * 10) / 10;
+  }
+  const pseudo = () => {
+    if (st.tool === 'dimPts' && st.refs.length === 2) return { kind: 'dim', ...base(), axis: opt.axis, refs: st.refs, offset: 0 };
+    if (st.tool === 'dimChain' && st.refs.length >= 2) return { kind: 'chain', ...base(), axis: opt.axis, refs: st.refs, offset: 0, overall: opt.overall };
+    return null;
+  };
+  function wallChain(wall, p) {
+    const ctx = ctxFor(A.S.level);
+    const g = wallGeom(wall), u = unit(sub(wall.b, wall.a)), n = [-u[1], u[0]];
+    const side = dot(sub(p, wall.a), n) >= 0 ? 1 : -1;
+    // the face on the side clicked
+    let reference = 'center', bestOff = null;
+    for (const r of ['exterior', 'interior']) { const off = locationOffset(r, wall.t, wall.extSide, wall.assembly); if (Number.isFinite(off) && off * side > 0 && (bestOff === null || Math.abs(off) > Math.abs(bestOff))) { reference = r; bestOff = off; } }
+    const refs = [{ k: 'w', wall: wall.guid, reference, station: 0 }];
+    const ops = opt.openings ? ctx.openings.filter((o) => o.wallGuid === wall.guid).sort((a, b) => a.offset - b.offset) : [];
+    for (const o of ops) { refs.push({ k: 'o', open: o.guid, edge: 's', reference }, { k: 'o', open: o.guid, edge: 'e', reference }); }
+    refs.push({ k: 'w', wall: wall.guid, reference, station: 1 });
+    const cached = refs.map((r) => ({ ...r, c: (refPoint(r, ctx, A.S.level)?.p || [0, 0]).map((v) => Math.round(v * 100) / 100) }));
+    const rec = { kind: 'chain', ...base(), axis: 'aligned', refs: cached, offset: 0, overall: opt.overall };
+    return { rec, reference, side, g };
+  }
+
+  // ---------------------------------------------------------------------------------------------------------- committing
+  function commitRec(rec, labelKey) { A.commit(savePlanAnno(rec), { label: t('title.' + labelKey), verb: A.t('model.verb.drew') }); }
+  function placeAt(p) {   // the last click of a dimension tool: where the line goes
+    const rec = pseudo();
+    if (!rec) return;
+    commitRec({ ...rec, offset: offsetThrough(rec, p) }, rec.kind === 'dim' ? 'dim' : 'chain');
+    resetSt(); st.tool = A.S.tool; hint();
+  }
+  function askText(initial, done) {
+    const area = el('textarea', { rows: 4, className: 'bc-input', 'data-anno-text': '', 'aria-label': t('text.label') }); area.value = initial || '';
+    const ok = el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-anno-text-ok': '' }, t('text.ok'));
+    const no = el('button', { type: 'button', className: 'btn-line btn-sm-cc' }, t('text.cancel'));
+    const dlg = el('dialog', { className: 'bc-dialog', 'aria-label': t('text.title') }, el('h2', {}, t('text.title')), el('p', {}, t('text.lede')), area, el('p', {}, ok, ' ', no));
+    let result = null;
+    ok.addEventListener('click', () => { result = area.value.trim(); dlg.close(); });
+    no.addEventListener('click', () => dlg.close());
+    area.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ok.click(); } });
+    dlg.addEventListener('close', () => { dlg.remove(); done(result); });
+    A.root.append(dlg); dlg.showModal(); area.focus();
+  }
+  function hint() { const h = A.root.querySelector('[data-model-hint]'); if (h && TOOLS.includes(A.S.tool)) h.textContent = t(('hint.' + A.S.tool + (st.step || '')).toLowerCase()); }
+  const step = (s) => { st.step = s ? '.' + s : ''; hint(); };
+
+  // ---------------------------------------------------------------------------------------------------------- the tools
+  function click(p, e) {
+    const tool = A.S.tool; st.tool = tool;
+    if (tool === 'dimPts' || tool === 'dimChain') {
+      if (st.phase === 'place') { placeAt(p); return; }
+      const r = pickAt(p, e);
+      const last = st.refs[st.refs.length - 1], lp = last ? refPoint(last, ctxFor(A.S.level), A.S.level)?.p : null;
+      if (lp && len(sub(lp, r.p)) < 0.5) { if (tool === 'dimChain' && st.refs.length >= 2) endPoints(); return; }   // the second click of a double click
+      st.refs.push(withCache(r));
+      if (tool === 'dimPts' && st.refs.length === 2) {
+        const g = geomOf({ ...pseudo(), offset: 0 });
+        if (!g) { st.refs.pop(); A.host.status(t('coincident'), true); return; }
+        st.phase = 'place'; step('place');
+      } else step(st.refs.length ? 'next' : '');
+      return;
+    }
+    if (tool === 'dimWall') {
+      if (st.wall) { const { rec } = wallChain(st.wall, p); commitRec({ ...rec, offset: offsetThrough(rec, p) }, 'chain'); resetSt(); st.tool = tool; step(''); return; }
+      const w = wallAt(p);
+      if (!w) { A.host.status(t('pickwall'), true); return; }
+      st.wall = w; step('place'); return;
+    }
+    if (tool === 'dimAngle') { angleClick(p, e); return; }
+    if (tool === 'spot') {
+      const r = pickAt(p, e);
+      commitRec({ kind: 'spot', ...base(), ref: withCache(r), z: opt.spotZ, rel: opt.spotRel, prefix: opt.prefix, suffix: opt.suffix, side: opt.side }, 'spot');
+      return;
+    }
+    if (tool === 'noteText') { const q = A.snapAt(p, e)?.p || p; askText('', (txt) => { if (txt) commitRec({ kind: 'text', ...base(), p: q, text: txt, rot: 0 }, 'text'); }); return; }
+    if (tool === 'noteLeader') {
+      if (!st.tip) { st.tip = withCache(pickAt(p, e)); step('place'); return; }
+      const q = A.snapAt(p, e)?.p || p, tip = st.tip; st.tip = null; step('');
+      askText('', (txt) => { if (txt) commitRec({ kind: 'text', ...base(), p: q, text: txt, rot: 0, ref: tip }, 'leader'); });
+    }
+  }
+  function endPoints() {
+    if (st.refs.length < 2) { A.host.status(t('chain.few'), true); return; }
+    st.phase = 'place'; step('place');
+  }
+  function angleClick(p, e) {
+    const ctx = ctxFor(A.S.level);
+    if (st.phase === 'place') {
+      const rec = anglePseudo(p);
+      if (!rec) { A.host.status(t('angle.parallel'), true); return; }
+      commitRec(rec, 'angle'); resetSt(); st.tool = 'dimAngle'; step(''); return;
+    }
+    if (!st.pts.length) {
+      const w = wallAt(p);
+      if (w && st.angle.length < 2) {
+        if (st.angle[0]?.guid === w.guid) return;
+        st.angle.push(w);
+        if (st.angle.length === 2) { if (!lineCross(st.angle[0].a, st.angle[0].b, w.a, w.b)) { st.angle.pop(); A.host.status(t('angle.parallel'), true); return; } st.phase = 'place'; step('place'); } else step('wall2');
+        return;
+      }
+      if (st.angle.length) return;
+    }
+    const r = pickAt(p, e); st.pts.push(withCache(r));
+    if (st.pts.length === 3) { st.phase = 'place'; step('place'); } else step('pts' + st.pts.length);
+    void ctx;
+  }
+  function anglePseudo(p) {
+    if (st.angle.length === 2) {
+      const [w1, w2] = st.angle, V = lineCross(w1.a, w1.b, w2.a, w2.b);
+      if (!V) return null;
+      const u1 = unit(sub(w1.b, w1.a)), u2 = unit(sub(w2.b, w2.a));
+      const d = sub(p, V);
+      return { kind: 'angle', ...base(), mode: 'walls', walls: [w1.guid, w2.guid], signs: [dot(d, u1) >= 0 ? 1 : -1, dot(d, u2) >= 0 ? 1 : -1], r: Math.max(len(d), 3 * ratio()) };
+    }
+    if (st.pts.length === 3) { const V = refPoint(st.pts[0], ctxFor(A.S.level), A.S.level)?.p; if (!V) return null; return { kind: 'angle', ...base(), mode: 'pts', refs: st.pts, r: Math.max(len(sub(p, V)), 3 * ratio()) }; }
+    return null;
+  }
+  const reset = () => { const had = st.refs.length || st.wall || st.angle.length || st.pts.length || st.tip; resetSt(); st.tool = A.S.tool; step(''); return !!had; };
+
+  // ---------------------------------------------------------------------------------------------------------- overlay
+  function overlay(o) {
+    const tool = A.S.tool, at = st.at;
+    const sel = single();
+    if (sel && A.S.tool === 'select') showGrips(o, sel);
+    if (st.drag) { const patch = dragPatch(st.drag); const g = geomOf({ ...st.drag.d, ...patch }); if (g) { o.dims.push(...g.dims); (o.annos ||= []).push({ prims: g.prims }); } return; }
+    if (!TOOLS.includes(tool)) return;
+    const ctx = ctxFor(A.S.level);
+    for (const r of st.refs) { const q = refPoint(r, ctx, A.S.level)?.p; if (q) o.points.push(q); }
+    for (const r of st.pts) { const q = refPoint(r, ctx, A.S.level)?.p; if (q) o.points.push(q); }
+    if (st.tip) { const q = refPoint(st.tip, ctx, A.S.level)?.p; if (q) o.points.push(q); }
+    for (const w of st.angle) o.lines.push([...w.a, ...w.b]);
+    if (!at) return;
+    const place = st.phase === 'place' || (tool === 'dimWall' && st.wall) || (tool === 'noteLeader' && st.tip);
+    if (!place || tool === 'dimAngle') {
+      if (tool === 'dimWall') { const w = wallAt(at); if (w) { o.lines.push([...w.a, ...w.b]); o.hud = { p: at, text: t('pick.wall') }; } return; }
+      if (tool === 'dimAngle' && st.phase !== 'place') {
+        const w = !st.pts.length ? wallAt(at) : null;
+        if (w) { o.lines.push([...w.a, ...w.b]); o.hud = { p: at, text: t('pick.wall') }; return; }
+      }
+      if (tool !== 'dimAngle' || st.phase !== 'place') {
+        const r = pickAt(at, null);
+        if (r) { o.snap = { p: r.p, kind: r.snapKind || 'free' }; o.hud = { p: r.p, text: hudText(r) }; }
+        const last = st.refs[st.refs.length - 1];
+        const lp = last ? refPoint(last, ctx, A.S.level)?.p : null;
+        if (lp && r) o.dashed.push([...lp, ...r.p]);
+        return;
+      }
+    }
+    if (tool === 'dimPts' || tool === 'dimChain') {
+      const rec = pseudo();
+      if (rec) { const g = geomOf({ ...rec, offset: offsetThrough(rec, at) }); if (g) o.dims.push(...g.dims); }
+    } else if (tool === 'dimWall' && st.wall) {
+      const { rec } = wallChain(st.wall, at), g = geomOf({ ...rec, offset: offsetThrough(rec, at) });
+      if (g) o.dims.push(...g.dims);
+    } else if (tool === 'dimAngle') {
+      const rec = anglePseudo(at), g = rec && geomOf(rec);
+      if (g) (o.annos ||= []).push({ prims: g.prims });
+    } else if (tool === 'noteLeader' && st.tip) {
+      const q = A.snapAt(at, null)?.p || at, g = geomOf({ kind: 'text', ...base(), p: q, text: t('text.preview'), rot: 0, ref: st.tip });
+      if (g) (o.annos ||= []).push({ prims: g.prims });
+    }
+  }
+  function move(p, e) {
+    st.at = p; st.tool = A.S.tool;
+    if (A.S.tool === 'spot' || A.S.tool === 'noteText') {
+      const r = pickAt(p, e);
+      A.S.hover = null; st.preview = r;
+    }
+  }
+  const spotText = (r) => { const lv = level(); return (opt.prefix ? opt.prefix + ' ' : '') + fmtSpot((opt.spotRel ? 0 : lv?.elevation || 0) + opt.spotZ, A.units()) + (opt.suffix ? ' ' + opt.suffix : ''); };
+  // a preview for the one-click tools
+  const baseOverlay = overlay;
+  function overlayAll(o) {
+    baseOverlay(o);
+    const tool = A.S.tool;
+    if ((tool === 'spot' || tool === 'noteText') && st.at) {
+      const r = pickAt(st.at, null);
+      if (r) { o.snap = { p: r.p, kind: r.snapKind || 'free' }; o.hud = { p: r.p, text: tool === 'spot' ? spotText(r) + ' · ' + hudText(r) : hudText(r) }; }
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------------------------- selecting, grips, properties
+  const keyOf = (d) => A.kb() + d.id;
+  const single = () => { const keys = A.selectedKeys(); if (keys.length !== 1) return null; return items.find((d) => keyOf(d) === keys[0] && d.view === view()) || null; };
+  function gripsOf(d) {
+    const g = geomOf(d); if (!g) return [];
+    if (d.kind === 'dim' || d.kind === 'chain') { const e0 = g.dims.find((x) => !x.overall) || g.dims[0]; const u = unit(sub(e0.b, e0.a)) || [1, 0], n = [-u[1], u[0]]; return [{ p: [(e0.a[0] + e0.b[0]) / 2 + n[0] * e0.off, (e0.a[1] + e0.b[1]) / 2 + n[1] * e0.off], kind: 'mid', what: 'off' }]; }
+    if (d.kind === 'angle') return [{ p: g.handle, kind: 'mid', what: 'r' }];
+    if (d.kind === 'spot') return [{ p: g.P, kind: 'end', what: 'ref' }];
+    if (d.kind === 'text') return [{ p: d.p, kind: 'end', what: 'p' }, ...(g.tip ? [{ p: g.tip, kind: 'end', what: 'tip' }] : [])];
+    return [];
+  }
+  function showGrips(o, d) { (o.grips ||= []).push(...gripsOf(d)); }
+  function dragPatch(dr) {
+    const { d, what, cur } = dr;
+    if (what === 'off') return { offset: offsetThrough({ ...specOf(d), storey: d.storey }, cur) };
+    if (what === 'r') { const V = geomOf(d)?.V; return V ? { r: Math.max(len(sub(cur, V)), 2 * ratio()) } : {}; }
+    if (what === 'p') return { p: dr.snap || cur };
+    if (what === 'ref' || what === 'tip') return what === 'ref' ? { ref: withCache(dr.pick) } : { ref: withCache(dr.pick) };
+    return {};
+  }
+  function down(p, e) {
+    const d = single();
+    if (!d || A.S.tool !== 'select') return false;
+    const tol = A.pv().pxToMm(9);
+    const gr = gripsOf(d).find((x) => len(sub(x.p, p)) <= tol);
+    if (!gr) return false;
+    st.drag = { d, what: gr.what, cur: p, moved: false };
+    return true;
+  }
+  function drag(p, e) {
+    const dr = st.drag; if (!dr) return;
+    dr.cur = p; dr.moved = true;
+    if (dr.what === 'p') dr.snap = A.snapAt(p, e)?.p || p;
+    if (dr.what === 'ref' || dr.what === 'tip') dr.pick = pickAt(p, e);
+  }
+  function up(p, e, { moved, cancel } = {}) {
+    const dr = st.drag; st.drag = null;
+    if (!dr || cancel || !(moved ?? dr.moved)) return;
+    drag(p, e);
+    resave(dr.d, dragPatch(dr));
+  }
+  function describe(r) {
+    if (!r) return '';
+    if (r.k === 'p') return t('ref.free');
+    if (r.k === 'w') return A.t('dimension.ref.' + String(r.reference).toLowerCase()) + (r.station === 0 || r.station === 1 ? ' · ' + t('ref.end') : '');
+    if (r.k === 'o') return t('ref.open.' + r.edge) + ' · ' + A.t('dimension.ref.' + String(r.reference).toLowerCase());
+    if (r.k === 'c') return t(r.at === 'c' ? 'ref.colcentre' : 'ref.colcorner');
+    if (r.k === 'g') return t('ref.grid', { tag: r.grid });
+    if (r.k === 'x') return t('ref.gridcross', { tag: r.grids.join(' / ') });
+    return '';
+  }
+  /** 0.13 MU.1: Units for one dimension (asks first when the drawing would start mixing units) and the drawing's mixed-units line. */
+  function unitsFields(d, k) {
+    const w = writer(); const recs = w ? readAllDims(w) : [];
+    const opts = [['', A.t('mixu.drawing', { u: A.t('model.units.' + A.units()) })], ...UNITS.map((u) => [u, A.t('model.units.' + u)])];
+    k.field(A.t('mixu.units'), k.select(opts, UNITS.includes(d.units) ? d.units : '', 'data-pa-units', (v) => setDimUnits({ A, t: A.t, recs, rec: d, units: v, save: (u) => resave(d, { units: u || undefined }) })));
+    const note = mixedNote({ A, t: A.t, el, recs });
+    if (note) k.field('', note);
+  }
+  function props(selected, k) {
+    const ds = selected.map((s) => items.find((d) => d.guid === s.guid)).filter(Boolean);
+    if (ds.length !== 1) return ds.length ? { title: t('title.many', { n: ds.length }) } : null;
+    const d = ds[0], g = geomOf(d), title = t('title.' + d.kind);
+    const text = (attr, value, onChange, tag = 'input') => { const i = el(tag, { className: 'bc-input', [attr]: '' }); if (tag === 'textarea') i.rows = 3; i.value = value; i.addEventListener('change', () => onChange(i.value)); return i; };
+    if (!g) { k.field(t('prop.value'), el('span', {}, t('prop.missing'))); return { title }; }
+    if (d.kind === 'dim' || d.kind === 'chain') {
+      const segs = g.dims.filter((x) => !x.overall);
+      const F = dimFmt(d.units, A.units());   // 0.13 MU.1: in the dimension's own units
+      k.field(t('prop.value'), el('span', {}, d.kind === 'dim' ? F(g.dims[0].value) : segs.map((x) => F(x.value)).join(' + ')));
+      if (d.kind === 'chain' && g.dims.some((x) => x.overall)) k.field(t('prop.overall'), el('span', {}, F(g.dims.find((x) => x.overall).value)));
+      unitsFields(d, k);
+      k.field(t('prop.offset'), k.lenInput(d.offset, 'data-pa-offset', (mm) => resave(d, { offset: mm }), { any: true }));
+      k.field(t('prop.direction'), k.select(['aligned', 'x', 'y'].map((v) => [v, A.t('dimension.axis.' + v)]), d.axis, 'data-pa-axis', (v) => resave(d, { axis: v })));
+      if (d.kind === 'chain') { const c = el('input', { type: 'checkbox', checked: !!d.overall, 'data-pa-overall': '' }); c.addEventListener('change', () => resave(d, { overall: c.checked })); k.field('', el('label', {}, c, ' ' + t('prop.overall.on'))); }
+      for (let i = 0; i < d.refs.length && i < 8; i++) k.field(t('prop.end', { n: i + 1 }), el('span', {}, describe(d.refs[i])));
+    } else if (d.kind === 'angle') {
+      k.field(t('prop.value'), el('span', {}, fmtDeg(g.value)));
+      k.field(t('prop.radius'), k.lenInput(d.r, 'data-pa-radius', (mm) => resave(d, { r: mm })));
+      k.field(t('prop.between'), el('span', {}, d.mode === 'walls' ? t('prop.walls') : t('prop.points')));
+    } else if (d.kind === 'spot') {
+      k.field(t('prop.value'), el('span', {}, g.text));
+      unitsFields(d, k);
+      k.field(t('prop.spotz'), k.lenInput(d.z || 0, 'data-pa-z', (mm) => resave(d, { z: mm }), { any: true }));
+      k.field(t('prop.from'), k.select([['abs', t('spot.abs')], ['rel', t('spot.rel')]], d.rel ? 'rel' : 'abs', 'data-pa-rel', (v) => resave(d, { rel: v === 'rel' })));
+      k.field(t('prop.prefix'), text('data-pa-prefix', d.prefix || '', (v) => resave(d, { prefix: v })));
+      k.field(t('prop.suffix'), text('data-pa-suffix', d.suffix || '', (v) => resave(d, { suffix: v })));
+      k.field(t('prop.side'), k.select([['1', t('side.right')], ['-1', t('side.left')]], String(d.side === -1 ? -1 : 1), 'data-pa-side', (v) => resave(d, { side: Number(v) })));
+      k.field(t('prop.at'), el('span', {}, describe(d.ref)));
+    } else if (d.kind === 'text') {
+      k.field(t('prop.text'), text('data-pa-text', d.text, (v) => { if (v.trim()) resave(d, { text: v.trim() }); }, 'textarea'));
+      k.field(t('prop.rotation'), text('data-pa-rot', String(d.rot || 0), (v) => { const n = Number(v); if (Number.isFinite(n)) resave(d, { rot: n }); }));
+      if (d.ref) { k.field(t('prop.points'), el('span', {}, describe(d.ref))); k.field('', k.button(t('prop.noleader'), 'data-pa-noleader', () => { const { ref, ...rest } = specOf(d); A.commit(savePlanAnno({ ...rest, guid: d.guid, level: level().guid }), { label: title, verb: A.t('model.verb.changed') }); })); }
+    }
+    return { title };
+  }
+
+  // ---------------------------------------------------------------------------------------------------------- the extension
+  const extension = {
+    tools: TOOLS, classes: /^IfcAnnotation$/i,
+    hint: (name) => ('annos.hint.' + name).toLowerCase(),
+    typed: (name, text) => {
+      if (text === undefined) return name !== 'noteText';
+      const q = parseTyped(text, A.units());
+      if (q?.kind !== 'abs') { A.host.status(t('coordinates'), true); return false; }
+      click([q.x, q.y], null); A.drawOverlay(); return true;
+    },
+    refresh() { ctxCache.clear(); const w = writer(); items = w ? readPlanAnnos(w) : []; },
+    ownKeys(set, k) { for (const d of items) set.add(k + d.id); },
+    scene(scene) {
+      if (hiddenClass()) return;
+      const sc = ratio(), kb = A.kb();
+      scene.annoRatio = sc;
+      for (const d of items.filter((x) => !x.issue && x.view === view())) {
+        const g = geomOf(d, { key: kb + d.id });
+        if (!g) continue;
+        (scene.dims ||= []).push(...g.dims.map((x) => ({ ...x, anno: true })));   // MW.77: a drawn dimension (Annotations only picks these, not the wall's own)
+        if (g.prims.length) (scene.annos ||= []).push({ key: kb + d.id, guid: d.guid, kind: d.kind, prims: g.prims, pick: g.pick });
+      }
+    },
+    pick(key) { const d = items.find((x) => keyOf(x) === key); return d ? { guid: d.guid, label: t('title.' + d.kind) } : null; },
+    props,
+    remove(selected) { return removePlanAnnos(selected.map((s) => s.guid)); },
+    move, click, down, drag, up,
+    dbl() { if (A.S.tool === 'dimChain' && st.phase === 'points') endPoints(); },
+    key(e, low) { if (e.key === 'Enter' && A.S.tool === 'dimChain' && st.phase === 'points' && st.refs.length) { endPoints(); return true; } return false; },
+    escape() { if (!TOOLS.includes(A.S.tool)) return false; return reset(); },
+    toolChanged(name) { resetSt(); st.tool = name; if (TOOLS.includes(name)) hint(); },
+    overlay: overlayAll,
+  };
+  A = modelUi.extend(extension);
+
+  // ---------------------------------------------------------------------------------------------------------- the options rows
+  const select = (choices, value, change) => { const s = el('select', { className: 'bc-mb-select' }, ...choices.map(([v, text]) => el('option', { value: v, selected: v === value }, text))); s.addEventListener('change', () => change(s.value)); return s; };
+  const axisSel = () => { const s = select(['aligned', 'x', 'y'].map((v) => [v, A.t('dimension.axis.' + v)]), opt.axis, (v) => { opt.axis = v; reset(); }); s.setAttribute('aria-label', A.t('dimension.direction')); return s; };
+  const refSel = () => { const s = select([['auto', t('opt.auto')], ...WALL_REFERENCES.map((r) => [r, A.t('dimension.ref.' + r.toLowerCase())])], opt.ref, (v) => { opt.ref = v; }); s.setAttribute('aria-label', t('opt.measure')); return s; };
+  const check = (key, label) => { const c = el('input', { type: 'checkbox', checked: !!opt[key] }); c.addEventListener('change', () => { opt[key] = c.checked; }); return el('label', {}, c, ' ' + label); };
+  const field = (label, input) => el('label', {}, label + ' ', input);
+  const row = (tool, ...kids) => el('div', { className: 'bc-modelbar-row', 'data-mopts': tool, hidden: true }, ...kids);
+  const rows = [
+    row('dimPts', field(A.t('dimension.direction'), axisSel()), field(t('opt.measure'), refSel())),
+    row('dimChain', field(A.t('dimension.direction'), axisSel()), field(t('opt.measure'), refSel()), check('overall', t('opt.overall'))),
+    row('dimWall', check('overall', t('opt.overall')), check('openings', t('opt.openings'))),
+    row('dimAngle'),
+    row('spot',
+      field(t('opt.spotz'), (() => { const i = el('input', { type: 'text', className: 'bc-input bc-num', size: 8, value: L(opt.spotZ), 'data-pa-spotz': '' }); i.addEventListener('change', () => { const mm = parseLen(i.value, A.units()); if (Number.isFinite(mm)) opt.spotZ = mm; i.value = L(opt.spotZ); }); return i; })()),
+      field(t('prop.from'), select([['abs', t('spot.abs')], ['rel', t('spot.rel')]], opt.spotRel ? 'rel' : 'abs', (v) => { opt.spotRel = v === 'rel'; })),
+      field(t('prop.prefix'), (() => { const i = el('input', { type: 'text', className: 'bc-input', size: 6, 'data-pa-prefix-opt': '' }); i.addEventListener('change', () => { opt.prefix = i.value.trim(); }); return i; })()),
+      field(t('prop.suffix'), (() => { const i = el('input', { type: 'text', className: 'bc-input', size: 6, 'data-pa-suffix-opt': '' }); i.addEventListener('change', () => { opt.suffix = i.value.trim(); }); return i; })()),
+      field(t('prop.side'), select([['1', t('side.right')], ['-1', t('side.left')]], '1', (v) => { opt.side = Number(v); }))),
+    row('noteText'), row('noteLeader'),
+  ];
+  const anchor = A.root.querySelector('[data-mopts="wallDimension"]') || A.root.querySelector('[data-mopts="wall"]');
+  for (const r of rows.reverse()) anchor?.after(r);
+  // the tool buttons: ui.inc has them (default toolbar); close the menu after a pick, as the other Annotate buttons do
+  const menu = A.root.querySelector('[data-annot-tools] .bc-mb-menu');
+  for (const b of A.root.querySelectorAll('[data-annot-tools] [data-mtool]')) b.addEventListener('click', () => { const d = b.closest('details'); if (d) d.open = false; });
+  void menu;
+  modelUi.extend({});
+  globalThis.bimcraftAnnos = { items: () => items.map((a) => ({ kind: a.kind, guid: a.guid, n: (a.refs || []).length, text: a.text || null, mode: a.mode || null, offset: a.offset ?? null, refs: a.refs || null })), grips: () => { const d = single(); return d ? gripsOf(d).map((g) => g.p) : []; }, state: () => st, opt };   // for the browser tests
+  return { state: () => st, opt, pickAt };
+}

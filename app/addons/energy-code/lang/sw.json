@@ -204,5 +204,14 @@
   "ec.u.give.floor": "Tumia U {si} W/m²K katika upotevu wa joto ({n} bamba za sakafu, ngazi ya chini kabisa)",
   "ec.u.env.note": "Kitufe cha dari huandika kipimo cha U cha jedwali la dari ya juu ya paa (attic) kwenye kila kipengele cha paa (IfcRoof na bamba zilizoainishwa kama paa); kitufe cha sakafu huandika kipimo cha U cha jedwali la sakafu iliyoinuliwa kwenye bamba za sakafu za ngazi ya chini kabisa. Hatua moja ya Tendua kila kimoja. Bamba tambarare ya dari chini ya attic haiandikwi: ipe takwimu hiyo kwa mkono ikiwa mizigo itaishia hapo.",
   "ec.u.done.roof": "U {si} W/m²K ({u} Btu/h·ft²·°F) imeandikwa kwenye vipengele {n} vya paa.",
-  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) imeandikwa kwenye bamba {n} za sakafu."
+  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) imeandikwa kwenye bamba {n} za sakafu.",
+  "ec.err.no-model": "Fungua modeli kwanza.",
+  "ec.err.u-range": "Thamani ya U-factor iko nje ya kiwango.",
+  "ec.err.pack": "Kifurushi cha kanuni za nishati hakikuweza kusomwa: {why}",
+  "ec.lib.ribd.empty": "tupu",
+  "ec.lib.ribd.stray_end": "mstari {n}: mwisho bila kitu",
+  "ec.lib.ribd.not_understood": "mstari {n}: haijaeleweka",
+  "ec.lib.ribd.value": "mstari {n}: thamani haijaeleweka",
+  "ec.lib.ribd.not_closed": "kitu cha mwisho hakijafungwa",
+  "ec.lib.ribd.no_ruleset": "hakuna mstari wa seti ya kanuni"
 }

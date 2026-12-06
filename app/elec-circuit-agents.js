@@ -44,7 +44,7 @@ const CIRCUIT_FIELDS = {
   breaker_a: num('Breaker rating in amperes.', 0, 10000),
   material: { type: 'string', enum: ['cu', 'al'], description: 'Conductor material: cu (copper) or al (aluminium).' },
   size: { type: 'string', description: 'Conductor size: mm² such as "2.5", AWG such as "12 AWG" or "1/0", or "250 kcmil"; an empty string clears it.', maxLength: 20 },
-  length_m: num('A typed cable length in metres; 0 = work it out from where the panel and the devices stand.', 0, 100000),
+  length_m: num('A typed cable length in meters; 0 = work it out from where the panel and the devices stand.', 0, 100000),
 };
 const specOf = (a) => ({ name: a.name, number: a.number, poles: a.poles, phase: a.phase, volts: a.volts, breakerA: a.breaker_a, material: a.material, size: a.size, lengthM: a.length_m });
 const rowOut = (c) => ({ guid: c.guid, name: c.name, number: c.number, panel: c.panel, panel_tag: c.panelTag, poles: c.poles, phase: c.phase, volts: r1(c.volts), load_w: r1(c.watts), amps: r2(c.amps), breaker_a: c.breakerA || null, material: c.material,
@@ -57,7 +57,7 @@ export function circuitTools(env) {
   const circuit = (guid) => { const c = readCircuits(W()).find((x) => x.guid === guid); if (!c) throw new ToolError('not_found', 'No circuit with GlobalId ' + guid + '.', { next: ['Call circuits_list to get the circuits\' ids.'] }); return c; };
   const settingsOut = (S) => ({ max_drop_pct: S.maxDropPct, conductor_temp_c: S.tempC, load_factor: S.loadFactor, power_factor: S.pf, resistance_factor: S.factor, reactance_mohm_per_m: S.xMohmPerM, sizes: S.sizes,
     capacity_table: S.ampacityRows ? { name: S.ampacityName.trim(), rows: S.ampacityRows } : null });
-  const method = 'Resistance from resistivity (copper 1.7241e-8, aluminium 2.8264e-8 ohm metre at 20 C, corrected to the conductor temperature) and the nominal cross-section; drop = 2 I L R (one phase) or 1.732 I L R (three phase), each device taking its current where it stands along the cable. Current-carrying capacity is checked only against the table the person entered.';
+  const method = 'Resistance from resistivity (copper 1.7241e-8, aluminum 2.8264e-8 ohm meter at 20 C, corrected to the conductor temperature) and the nominal cross-section; drop = 2 I L R (one phase) or 1.732 I L R (three phase), each device taking its current where it stands along the cable. Current-carrying capacity is checked only against the table the person entered.';
   const checked = (r) => ({ load_against_breaker: true, voltage_drop: true, capacity: r.settings.ampacityRows > 0 });
 
   return [
@@ -158,7 +158,7 @@ export function circuitTools(env) {
       inputSchema: obj({
         max_drop_pct: num('Highest voltage drop allowed, percent of the circuit voltage.', 0.1, 50), conductor_temp_c: num('Conductor temperature the resistance is taken at, degrees Celsius.', -50, 250),
         load_factor: num('The share of the breaker\'s rating a load may use, 0.1 to 1 (0.8 = 80 %).', 0.1, 1), power_factor: num('Power factor of the loads, 0.1 to 1.', 0.1, 1),
-        resistance_factor: num('Multiplies the nominal resistance, for stranding and lay (1 = a solid conductor of the nominal area).', 0.5, 3), reactance_mohm_per_m: num('Cable reactance per conductor, milliohms per metre (0 = resistive only).', 0, 10),
+        resistance_factor: num('Multiplies the nominal resistance, for stranding and lay (1 = a solid conductor of the nominal area).', 0.5, 3), reactance_mohm_per_m: num('Cable reactance per conductor, milliohms per meter (0 = resistive only).', 0, 10),
         sizes: { type: 'string', enum: ['metric', 'awg'], description: 'Which sizes a proposed size is picked from when no capacity table is entered.' },
         capacity_name: { type: 'string', description: 'What the table is, e.g. the standard, table number and installation method.', maxLength: 120 },
         capacity_table: { type: 'string', description: 'The table as text, one line per size: "size, amps" (e.g. "2.5, 24" or "12 AWG, 20"). An empty string removes it.', maxLength: 20000 },

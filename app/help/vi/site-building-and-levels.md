@@ -2,7 +2,7 @@
 title: Khu đất, công trình trên đó và các cốt
 summary: Vẽ đường viền khu đất, đặt và xoay công trình trên khu đất, thêm cốt theo độ cao đã cho hoặc chia chiều cao công trình, và vẽ trên cốt bạn chọn.
 keywords: khu đất, mặt bằng khu đất, đường giới hạn xây dựng, khoảng lùi, hành lang, quyền lối đi, đường ranh giới, lô đất, thửa đất, ranh giới, đặt công trình, xoay công trình, cốt, tầng, sàn, thêm cốt, chia chiều cao, cao độ từ sàn đến sàn, IfcSite, IfcBuilding, IfcBuildingStorey, cấu trúc không gian
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Bạn sẽ làm gì

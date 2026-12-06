@@ -2,7 +2,7 @@
 title: Qhathanisa ukuskena nemodeli nohlelo lwe-4D
 summary: Hlola yonke into yemodeli ngokumelene nebhulu lamaphoyinti elivulekile (yakhiwe, ingxenye, ilahlekile, akufinyelelwe), bona iphesenti elakhiwe, udwebe imodeli ngalo, futhi nohlelo lwe-4D oluloyiwe, ubale okusemuva noma okusemberi kusuku lwe-4D.
 keywords: ukuskena, point cloud, progress, percent complete, built, missing, behind schedule, ahead of schedule, 4D, site progress, deviation, as-built, laser scan, drone, qhathanisa
-from: 6fdc9003
+from: e1bb2ce0
 ---
 
 Vula i-IFC, vula ibhulu lamaphoyinti ngaseceleni (bona [Amabhulu wamaphoyinti](topic:point-clouds)) bese uyibeka emodelini. Isigaba {{ui:Qhathanisa ukuskena nemodeli}} sivela ngakwesokudla lapho ibhulu livulekile.

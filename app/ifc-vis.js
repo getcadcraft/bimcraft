@@ -25,6 +25,7 @@ export class Visibility {
     this.isolated = null;        // null = no isolation; else the only elements shown solid
     this.ghost = false;          // with isolation: the others are drawn see-through instead of hidden
     this.version = 0;            // bumps on every change (callers cache by it)
+    this.proxied = new Set();    // MW.70: doors Walk draws as moving copies for now (viewer only: not saved, not part of any Hide / Isolate)
     this.off = new Set();        // switched off by a host's model layers (Super, BK.128): apart from the person's own Hide, untouched by showAll and isolate
   }
 
@@ -32,10 +33,10 @@ export class Visibility {
   setOff(keys) { const next = new Set(keys); if (next.size === this.off.size && [...next].every((k) => this.off.has(k))) return false; this.off = next; this.version++; return true; }
 
   /** Nothing hidden, nothing isolated. */
-  get plain() { return this.hidden.size === 0 && this.isolated === null && this.off.size === 0; }
+  get plain() { return this.hidden.size === 0 && this.isolated === null && this.off.size === 0 && this.proxied.size === 0; }
 
   state(key) {
-    if (this.hidden.has(key) || this.off.has(key)) return HIDDEN;
+    if (this.hidden.has(key) || this.off.has(key) || this.proxied.has(key)) return HIDDEN;
     if (this.isolated === null || this.isolated.has(key)) return SOLID;
     return this.ghost ? GHOST : HIDDEN;
   }

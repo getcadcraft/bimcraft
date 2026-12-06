@@ -2,7 +2,7 @@
 title: Mierz odległości, pola ścian i położenia w 3D
 summary: Mierz między dwoma punktami modelu IFC z przyciąganiem do narożników i krawędzi, odczytuj różnicę wzdłuż X, Y i Z oraz mierz pole płaskiej ściany.
 keywords: zmierz, pomiar, odległość, długość, wymiar, pole, pole ściany, przyciąganie, narożnik, krawędź, taśma, linijka, prześwit, położenie, szerokość geograficzna, długość geograficzna, lat long, współrzędne, georeferencja, konwersja na mapę, EPSG, geodezja, współrzędne wschodnie, współrzędne północne, WGS 84, datum
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## Czego dokonasz

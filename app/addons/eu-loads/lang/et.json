@@ -325,5 +325,6 @@
   "eul.c.SE": "Rootsi",
   "eul.c.CH": "Šveits",
   "eul.c.TR": "Türgi",
-  "eul.c.GB": "Suurbritannia"
+  "eul.c.GB": "Suurbritannia",
+  "eul.err.singular": "Singulaarne soojusbilanss"
 }

@@ -2,7 +2,7 @@
 title: Periksa model terhadap IDS klien
 summary: Muat file .ids yang Anda terima dan lihat setiap elemen yang tidak memenuhinya di Masalah, sebelum Anda menyerahkan IFC.
 keywords: ids, information delivery specification, buildingsmart, persyaratan, serah terima, periksa, validasi, qa, eir, bep, properti, klasifikasi, material, pengadaan
-from: 7b960222
+from: bfb7e801
 ---
 
 ## Yang akan Anda lakukan

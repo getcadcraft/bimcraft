@@ -2,7 +2,7 @@
 title: Uppskatta värme- och kyllaster
 summary: Varje rums värmeförlust, uppvärmning under ett år med graddagar och kyltopp, utifrån vad som avgränsar det i modellen och varje elements U-värde, med alla indata visade. Ett projekteringsstöd, inte en efterlevnadsberäkning.
 keywords: energi, uppvärmning, kyla, värmeförlust, värmelast, kyllast, u-värde, värmegenomgångskoefficient, graddagar, hdd, ventilation, luftomsättning, interna värmetillskott, solvärme, lambda, värmeledningsförmåga, isolering, tidig projektering, analys, rum, utrymmen
-from: ec312d20
+from: 28bcb3f6
 ---
 
 Under fliken {{ui:Dagsljus}}, efter {{ui:Beräkna}}, öppnar du {{ui:Värme- och kyllaster}} och klickar på {{ui:Beräkna lasterna}}. Varje rum får sin **värmeförlust** en kall dimensionerande dag, sin **uppvärmning under ett år** och sin **kyltopp** en varm dag. Inget laddas upp; inget i modellen ändras om du inte skriver in ett U-värde.

@@ -2,7 +2,7 @@
 title: Otwieranie i eksport IFC5 alfa (plików IFCX)
 summary: Opcja laboratoryjna dla formatu pliku IFC5 alfa (.ifcx): otwórz plik wraz z jego warstwami, zobacz, czego odczyt nie mógł sprawdzić, i eksportuj otwarte modele. Format wciąż się zmienia, więc najpierw przeczytaj.
 keywords: ifc5, ifcx, alfa, buildingsmart, json, warstwy, schemat, laboratorium, ilości, qto, eksport, import
-from: cffe1669
+from: 410b2b5e
 ---
 
 IFC5 alfa (plik z rozszerzeniem {{ui:.ifcx}}) to format pliku, który buildingSMART wciąż projektuje. Nie jest ostateczny: pliki oraz nasz sposób ich odczytu mogą się zmienić. Dlatego to opcja laboratoryjna i dlatego najpierw trzeba przeczytać.

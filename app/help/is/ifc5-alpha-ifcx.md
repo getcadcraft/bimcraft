@@ -2,7 +2,7 @@
 title: Opna og flytja út IFC5 alfa (IFCX-skrár)
 summary: Tilraunavalkostur fyrir IFC5 alfa skráarsniðið (.ifcx): opnaðu skrá með lögum hennar, sjáðu hvað lesturinn gat ekki athugað, og fluttu út opnu líkönin. Sniðið er enn að breytast, svo lestu fyrst.
 keywords: ifc5, ifcx, alfa, buildingsmart, json, lög, skema, tilraun, magntölur, qto, útflutningur, innflutningur
-from: cffe1669
+from: 410b2b5e
 ---
 
 IFC5 alfa (skráarending {{ui:.ifcx}}) er skráarsniðið sem buildingSMART er enn að hanna. Það er ekki endanlegt: skrárnar, og túlkun okkar á þeim, geta breyst. Þess vegna er þetta tilraunavalkostur og af hverju lestur kemur fyrst.

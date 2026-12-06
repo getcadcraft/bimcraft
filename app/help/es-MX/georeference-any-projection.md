@@ -2,7 +2,7 @@
 title: Georreferenciar con cualquier proyección
 summary: Indique a BimCraft en qué sistema de mapa están las coordenadas de un modelo, desde la lista completa de EPSG, cualquier zona UTM o una proyección que usted defina, y úselo para Ubicación, las capas de mapa y las nubes de puntos.
 keywords: proyección, sistema de coordenadas, crs, epsg, utm, zona utm, proyección personalizada, proj4, cadena proj, prj, wkt, georreferenciar, georreferenciación, conversión de mapa, ifcprojectedcrs, mis proyecciones, latitud, longitud, este, norte, lambert, gauss-kruger, state plane, cuadrícula nacional
-from: 6894c1f2
+from: 4fd6c36f
 ---
 
 Algunos planos se dibujan en un sistema de mapa que no está en una lista corta: una zona UTM, una cuadrícula nacional, o una proyección que alguien anotó como definición de texto. {{ui:Medir}} › {{ui:Sistema de coordenadas…}} le permite indicar cuál usa el modelo.

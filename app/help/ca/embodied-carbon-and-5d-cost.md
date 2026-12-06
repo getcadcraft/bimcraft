@@ -2,7 +2,7 @@
 title: Carboni incorporat i costos a la programació
 summary: Suma el carboni incorporat del model a partir d'una taula de factors oberta i editable, i reparteix els preus de la programació 4D en una corba de costos i de flux de caixa. Tots dos parteixen de valors que escrius o importes.
 keywords: carboni incorporat, carboni, CO2, kgCO2e, emissions, taula de factors, EPD, 5D, cost, flux de caixa, corba en S, cost de la programació, preus, preus de l'amidament
-from: 83e82840
+from: bda60204
 ---
 
 ## Carboni incorporat

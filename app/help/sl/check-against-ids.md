@@ -2,7 +2,7 @@
 title: Preverjanje modela glede na IDS naročnika
 summary: Naložite datoteko .ids, ki ste jo prejeli, in v težavah poiščite vsak element, ki ji ne ustreza, preden oddate datoteko IFC.
 keywords: ids, specifikacija posredovanja informacij, buildingsmart, zahteve, dostava, preverjanje, kakovost, qa, eir, bep, lastnost, klasifikacija, material, javno naročanje
-from: 7b960222
+from: bfb7e801
 ---
 
 ## Kaj boste naredili

@@ -2,7 +2,7 @@
 title: Mitoita akselisto
 summary: Näytä vierekkäisten akselilinjojen väli ja akseliston kokonaiskoko jokaisen kerroksen pohjakuvassa. Mitat tallentuvat IFC-tiedostoon ja seuraavat akselistoa, kun linjoja muutetaan.
 keywords: mitoitus, akselisto, akselit, väli, jänneväli, kokonaiskoko, kuplat, pilariakselisto, pohjakuva, arkki
-from: aaea5d08
+from: 731c6299
 ---
 
 ## Mitä teet

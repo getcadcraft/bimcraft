@@ -2,7 +2,7 @@
 title: Engeza ndawonye izinani, uhlu lwezinto nezindawo zohlelo
 summary: Bala izinto futhi wengeze ubude, izindawo, amavolumu noma noma iyiphi inombolo yezici, uhlelwe ngayo noma yiyiphi isici; uhlu lomugqa owodwa ngento; noma uhlele izindawo ngezindawo nevolumu zazo. Ngayinye ilandwa njenge-CSV.
 keywords: izinani, quantity, quantities, takeoff, amanani aphelele, isamba, uhlelo, bill of quantities, boq, qto, csv, hlanganisa ngo, bala, ubude, indawo, ivolumu, izindawo, amagumbi, uhlelo lwamagumbi, uhlelo lwezindawo, uhlu lwezinto
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## Okuzokwenziwa

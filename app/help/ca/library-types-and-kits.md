@@ -2,7 +2,7 @@
 title: Símbols, tipus i recursos, plantilles de projecte i Quick Kits
 summary: La biblioteca té tres classes d'element (símbols, tipus, recursos). Afegeix un tipus al teu projecte, comença des d'una plantilla de projecte compartida, afegeix un Quick Kit, i comparteix els teus propis a la pàgina de pujada de la biblioteca.
 keywords: biblioteca, símbols, tipus, recursos, tipus de mur, tipus de forjat, tipus de coberta, tipus de sostre, plantilla de projecte, plantilla, quick kit, kit, compartir, pujada, versió, historial de canvis, LOD, classificació, llicència, notes de la pràctica
-from: e13b0e67
+from: 52213d1f
 ---
 
 ## Què faràs

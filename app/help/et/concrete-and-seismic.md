@@ -2,7 +2,7 @@
 title: Betoonelementide kontroll ja seismiliste koormuste arvutamine
 summary: Seadista avatud mudeli betoontalade ja -postide armatuur, kontrolli neid standardi ACI 318-19 järgi, arvuta jäigadel põrandatel ekvivalentsed horisontaaljõud standardi ASCE 7-22 järgi ja vaata korruse nihet. Abivahend insenerile kontrollimiseks.
 keywords: betoon, raudbetoon, ACI 318, ACI 318-19, armatuur, tala, post, nihe, seismiline, maavärin, ekvivalentne horisontaaljõud, ELF, ASCE 7-22, korruse nihe, põrandad, jäik diafragma, korruse kaal, kasutusaste, konstruktsiooniline, insener, analüüs
-from: 2f342e72
+from: 2b979335
 ---
 
 Plokid {{ui:Betoonelemendid}} ja {{ui:Seismilised koormused}} sakis {{ui:Analüüs}} kontrollivad avatud IFC raudbetoontalasid ja -poste ning arvutavad maavärina külgjõud raami põrandatel. Need on samad plokid, mis DetailCrafti omad; need käivitatakse pärast sakki {{ui:Analüüs}} analüüsi ja salvestatakse IFC-sse koos teiste analüüsi seadetega.

@@ -2,7 +2,7 @@
 title: Redigera en familj
 summary: Ändra en familjs parametrar, formler och solider, visa delar med en Ja / Nej-parameter, skär och foga solider, ge den kopplingar för rör och kanaler, och se resultatet ritat från den IFC som sparas.
 keywords: familjeredigerare, redigera familj, parameter, parametrar, formel, formler, synlighet, ja nej, solid, solider, låda, extrudering, extrudera, revolvera, svep, profil, båge, boolesk, booleska operationer, skär, foga, handtag, arbetsplan, skiss, ny familj, koppling, kopplingar, port, portar, rörkoppling, kanalkoppling, avlopp, vattenförsörjning
-from: 1ab31c10
+from: ee52caf1
 ---
 
 ## Öppna redigeraren

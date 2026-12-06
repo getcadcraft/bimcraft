@@ -2,7 +2,7 @@
 title: Shëtit njerëzit nëpër ndërtesë
 summary: Një evakuim ose hyrjet e zakonshme të një dite përmes dhomave, dyerve dhe shkallëve të tua, me radhë aty ku ndërtesa ngushtohet, shëtitja më e gjatë drejt një dalje nga çdo dhomë, dhe gjetjet si Problemet. Një model i përafërt turmash për vendime projektimi, jo një certifikatë sigurie zjarri.
 keywords: njerëz, evakuim, dalje, shpëtim, largësi udhëtimi, radhë, turmë, rrjedhë, gjerësi dere, shkallë, hyrje, pengesë, simulim, banorë, këmbësor, çfarë nëse, derë e bllokuar
-from: 84aa8920
+from: 7edf7023
 ---
 
 Seksioni {{ui:Njerëzit në ndërtesë}} i panelit të majtë shëtit njerëz nëpër dhomat, dyert dhe shkallët e modelit IFC të hapur. Asgjë në model nuk ndryshohet dhe asgjë nuk ngarkohet.

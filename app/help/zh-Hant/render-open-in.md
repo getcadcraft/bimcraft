@@ -2,7 +2,7 @@
 title: 在其他程式中開啟場景
 summary: 將場景儲存為 USD 或 glTF 檔案，供任何可讀取這些格式的程式使用；或從 Studio 在此電腦的程式中開啟。
 keywords: 開啟於, usd, gltf, glb, 匯出, 算圖程式, 建築視覺化, studio, usdview, 傳送, 交接, 封裝檔, unreal 資料夾
-from: 0a6559ee
+from: 8252d4d7
 ---
 
 在{{ui:算圖}}的引擎清單中選擇一個**開啟於…**項目，即可將場景帶到其他程式。不會有任何內容傳回模型。

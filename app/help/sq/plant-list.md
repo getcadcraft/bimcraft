@@ -2,7 +2,7 @@
 title: Vendosni bimë nga Biblioteka
 summary: Zgjidhni një bimë nga burimi Bimët i Bibliotekës, me simbolin e saj të planimetrisë dhe madhësinë e saj në maturim, dhe vendoseni në model.
 keywords: bimë, pemë, shkurre, peizazh, specie, listë bimësh, bibliotekë, cc0, simbol, madhësi në maturim
-from: be597e59
+from: 68845002
 ---
 
 ## Çfarë do të bëni

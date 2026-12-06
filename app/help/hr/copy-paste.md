@@ -2,7 +2,7 @@
 title: Kopiranje, lijepljenje i dupliciranje stavki knjižnice
 summary: Kopirajte postavljenu stavku knjižnice i zalijepite je tamo gdje kliknete, na isto mjesto uz original ili u drugi model; kopirajte svojstva bilo kojeg drugog elementa kao tekst; poništite i ponovite.
 keywords: kopiraj, zalijepi, dupliciraj, međuspremnik, zalijepi na isto mjesto, izreži, izbriši, odaberi sve, poništi, ponovi, izbornik uređivanja, više, stavka knjižnice, postavljanje, ponavljanje, niz
-from: 6ac15931
+from: ef5f171c
 ---
 
 ## Što ćete napraviti

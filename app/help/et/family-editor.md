@@ -2,7 +2,7 @@
 title: Perekonna redigeerimine
 summary: Muutke perekonna parameetreid, valemeid ja tahkekehi, näidake osi jah/ei-parameetri järgi, lõigake ja ühendage tahkekehi, andke neile torude ja kanalite ühendused ning vaadake tulemust IFC-st, mis see salvestab.
 keywords: perekonnaredaktor, perekonna redigeerimine, parameeter, parameetrid, valem, valemid, nähtavus, jah ei, tahkekeha, tahkekehad, kast, ekstrusioon, väljapressimine, pööramine, nihutamine, profiil, kaar, bool, booleanid, lõigata, ühendada, erinevus, ühend, käepide, käepidemed, töötasapind, visand, uus perekond, ühendus, ühendused, port, pordid, torude ühendus, kanali ühendus, äravool, veevarustus
-from: 1ab31c10
+from: ee52caf1
 ---
 
 ## Redaktori avamine

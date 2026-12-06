@@ -2,7 +2,7 @@
 title: Жіктеу кодтары (Uniclass, OmniClass, UniFormat)
 summary: Әр элементке және түріне жіктеу коды беріңіз, жоба қандай жүйелерді қолданатынын таңдаңыз, қолданбамен келген Uniclass кестелерінен іздеңіз, өз кеңсеңіздің лицензияланған кестелерін жүктеңіз және кодтарды кестелерде көрсетіңіз. Кодтар басқа бағдарламалар үшін IFC файлына жазылады.
 keywords: жіктелу, жіктеу, код, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, кесте, элемент коды, түр коды, әдепкі код, IfcClassification, IfcClassificationReference, cobie, кесте бағаны, csv, лицензия, licence, license
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## Не істейсіз

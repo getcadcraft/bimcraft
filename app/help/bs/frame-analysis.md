@@ -2,7 +2,7 @@
 title: Analiza konstruktivnog okvira
 summary: Sile, reakcije i progibi greda, stubova i dijagonala modela pod opterećenjima i kombinacijama koje postavite, sačuvani u IFC-u. Pomoć pri analizi, a ne provjera po propisu.
 keywords: analiza, jedinice, stope i inči, jedinica prikaza, konstruktivna analiza, provjere projekta, iskorištenost, valjani, zavareni, AISC 360, EN 1993-1-1, analiza okvira, analitički model, metoda krutosti, opterećenja, slučaj opterećenja, kombinacija, stalno opterećenje, korisno opterećenje, vlastita težina, reakcije, moment savijanja, poprečna sila, normalna sila, progib, deformisani oblik, oslonci, zglobno, uklješteno, otpuštanje, izvještaj, pdf, csv, craftscript, frame3d, grede, stubovi, elementi
-from: b93b58c4
+from: 65507b1b
 ---
 
 Kartica {{ui:Analiza}} s desne strane nalazi sile u gredama, stubovima i dijagonalama otvorenog IFC modela, reakcije u podnožjima stubova i koliko se elementi savijaju, za opterećenja koja zadate.

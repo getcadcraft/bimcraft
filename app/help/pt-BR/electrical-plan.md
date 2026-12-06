@@ -2,7 +2,7 @@
 title: A planta elétrica
 summary: Posicione tomadas, interruptores, luzes, sensores, caixas de passagem e quadros na planta com os mesmos símbolos do complemento Elétrica do CadCraft, ligue interruptores às luzes que eles acendem e liste dispositivos e circuitos nas tabelas.
 keywords: elétrica, planta elétrica, tomada, ponto de tomada, tomada dupla, interruptor, three-way, paralelo, dimmer, luz, luminária de teto, luz embutida, spot, sensor de presença, caixa de passagem, quadro, quadro de distribuição, circuito, carga, watts, amperes, retorno do interruptor, tabela de dispositivos, tabela de quadro
-from: 1cd8debd
+from: d42cd070
 ---
 
 ## O que você vai fazer

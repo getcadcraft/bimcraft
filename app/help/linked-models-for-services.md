@@ -35,7 +35,7 @@ A light placed with the Electrical tool shines from its mounting height.
 
 ## Add up the load in each room
 
-In the {{ui:Calculations}} tab choose {{ui:Circuits}}, open **Load in each room**, choose **Rooms from** and click {{ui:Add up the loads}}. Each room shows its devices, their connected load in watts and the watts per square metre. Devices in no room are counted on their own line. No diversity is applied.
+In the {{ui:Calculations}} tab choose {{ui:Circuits}}, open **Load in each room**, choose **Rooms from** and click {{ui:Add up the loads}}. Each room shows its devices, their connected load in watts and the watts per square meter. Devices in no room are counted on their own line. No diversity is applied.
 
 ## Which rooms and walls are read
 

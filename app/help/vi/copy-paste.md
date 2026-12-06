@@ -2,7 +2,7 @@
 title: Sao chép, dán và nhân bản mục thư viện
 summary: Sao chép một mục thư viện đã đặt và dán nó nơi bạn nhấp, ngay bên cạnh bản gốc, hoặc vào mô hình khác; sao chép thuộc tính của phần tử khác dưới dạng văn bản; hoàn tác và làm lại.
 keywords: sao chép, dán, nhân bản, bộ nhớ tạm, dán tại chỗ, cắt, xóa, chọn tất cả, hoàn tác, làm lại, menu chỉnh sửa, thêm, mục thư viện, đặt, lặp lại, mảng
-from: 6ac15931
+from: ef5f171c
 ---
 
 ## Bạn sẽ làm gì

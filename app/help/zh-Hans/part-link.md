@@ -2,7 +2,7 @@
 title: 将构件发送到 PartCraft 或 ModelCraft 并取回
 summary: 选取一个支撑、托架、栏杆或设备，在 PartCraft 或 ModelCraft 中围绕建筑进行设计，并将新形状接受回模型。
 keywords: partcraft, modelcraft, 零件, 拉伸, 实体, csg, 发送, 链接, 构件, 支撑, 托架, 围栏, 栏杆, 设备, 设计, 往返, 接受, 已更改, 零件链接
-from: 3796d81c
+from: 2c329bbe
 ---
 
 ## 你将完成的工作

@@ -2,7 +2,7 @@
 title: Weka data ya rasilimali na rekodi ya matengenezo kwenye modeli
 summary: Tumia modeli ya IFC iliyokabidhiwa kuendesha jengo: mtengenezaji, modeli, nambari ya serial, dhamana na muda wa huduma kwa vifaa na vifaa vilivyowekwa, pamoja na rekodi ya matengenezo yaliyofanyika, yote yakiandikwa kwenye IFC.
 keywords: makabidhiano, cheti cha kukamilika, cheti cha matumizi, kama ilivyojengwa, kifurushi cha makabidhiano, rasilimali, rejista ya rasilimali, usimamizi wa kituo, fm, uendeshaji, matengenezo, huduma, dhamana, nambari ya serial, msimbopau, mtengenezaji, modeli, muda wa huduma, cobie, pacha ya kidijitali, imechelewa, inahitajika, agizo la kazi
-from: b84ac492
+from: ff3ac957
 ---
 
 Kichupo cha {{ui:Assets}} kwenye paneli ya kulia kinageuza modeli ya IFC iliyo wazi kuwa rekodi ya vifaa vya jengo. Kila kitu kinaandikwa kwenye IFC yenyewe, katika seti za sifa na kazi za IFC, kwa hiyo programu inayofuata itakayofungua faili itaisoma pia. Hakuna kinachopakiwa na hakuna seva inayohitajika: hifadhi IFC ili kuihifadhi.

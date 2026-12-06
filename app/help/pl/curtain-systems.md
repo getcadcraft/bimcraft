@@ -2,7 +2,7 @@
 title: "Systemy ścian osłonowych: przeszklone ściany na siatce, ze słupkami"
 summary: "Narysuj system ściany osłonowej jak ścianę albo ułóż go na płaskiej ścianie (face), a potem ustaw jego linie siatki i słupki. Zapisuje się jako IfcCurtainWall z taflami i słupkami."
 keywords: system ściany osłonowej, ściana osłonowa, siatka ściany osłonowej, słupek, przeszklenie, witryna, szklana ściana, panel, tafla, według ściany, face, bryła, linia siatki, rozstaw, profil, rygiel, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## Co zrobisz

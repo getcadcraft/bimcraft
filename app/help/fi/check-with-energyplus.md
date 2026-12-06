@@ -2,7 +2,7 @@
 title: Tarkista lämmitys ja jäähdytys EnergyPlus-ohjelmalla
 summary: Kirjoita malli EnergyPlus-tiedostona tai aja siitä selaimessa EnergyPlus-versio 26.2.0 ja vertaa sen mitoituskuormia pikaapuun lämmitykselle ja jäähdytykselle. Toinen mielipide varhaiseen suunnitteluun, ei määräystenmukaisuuslaskenta.
 keywords: energyplus, energiasimulointi, mitoituspäivä, lämmityskuorma, jäähdytyskuorma, säätiedosto, epw, idf, lämpömassa, vuosienergia, simuloi
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## Mitä teet

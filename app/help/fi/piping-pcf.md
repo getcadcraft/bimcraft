@@ -2,7 +2,7 @@
 title: Lähetä putki jännitys- tai isometriaohjelmaan ja lue se takaisin (PCF)
 summary: Kirjoita mallin putkilinjat PCF-putkikomponenttitiedostoon tai lue PCF-tiedosto jännitys- tai isometriaohjelmasta ja piirrä sen putki linjoina.
 keywords: pcf, putkikomponenttitiedosto, putkijännitys, isometria, isometriat, vienti, tuonti, putkisto, laitos, teräsputki, siirrä työ, muu ohjelmisto
-from: 24f91355
+from: 428995f1
 ---
 
 ## Mitä teet

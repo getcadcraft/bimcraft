@@ -2,7 +2,7 @@
 title: Granska modellen i ett VR-headset
 summary: Gå runt i IFC-modellen i full storlek i ett VR-headset: hoppa, vrid dig, mät, skär upp den, placera BCF-ärenden med en bild, se den som en bordsmodell och möt de andra i en live-session.
 keywords: vr, virtuell verklighet, vr-glasögon, webxr, xr, uppslukande, quest, oculus, vive, index, pico, gå igenom, genomgång, teleportera, designgranskning, samordning, granskning, mät, sektion, skär, ärende, ärenden, bcf, bordsmodell, skalmodell, närvaro, avatarer, live, tillsammans
-from: 8994b36d
+from: 0c614a89
 ---
 
 {{ui:VR}} i verktygsfältet placerar dig inne i modellen med VR-glasögon, i full storlek. Du står där 3D-vyns kamera är, på golvet under den, och tittar åt samma håll. VR-glasögonen visar det 3D-vyn visar: dolda våningsplan, element och modeller förblir dolda, och målade material följer med. Inget laddas upp: webbläsaren ritar upp den på den här datorn (eller i VR-glasögonens egen webbläsare).

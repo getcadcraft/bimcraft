@@ -2,7 +2,7 @@
 title: Før personer gjennom bygningen
 summary: En evakuering eller en vanlig dags ankomster gjennom rommene, dørene og trappene dine, med køer der bygningen smalner, den lengste gangveien til en utgang fra hvert rom, og funnene som Problemer. En grov folkemodell for designbeslutninger, ikke et brannsikkerhetssertifikat.
 keywords: personer, evakuering, rømning, flukt, utgang, gangavstand, kø, folkestrøm, flyt, dørbredde, trapper, ankomster, flaskehals, simulering, beboere, fotgjenger, hva hvis, blokkert dør
-from: 84aa8920
+from: 7edf7023
 ---
 
 {{ui:Personer i bygningen}}-seksjonen i venstre panel fører personer gjennom rommene, dørene og trappene i den åpne IFC-modellen. Ingenting i modellen endres, og ingenting lastes opp.

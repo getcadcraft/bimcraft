@@ -34,7 +34,7 @@ The file is a compound file of another kind (old office documents use the same c
 **"Still working on the last one…"**
 BimCraft is still busy with the previous file or folder. Wait for the status line to finish, then try again.
 
-**The file chooser greys out my file.**
+**The file chooser grays out my file.**
 The chooser only offers `.ifc`, `.rvt`, `.rfa`, `.rte`, `.rft`, `.dwg` and `.dxf`. Drag other files onto the page instead, and BimCraft will tell you whether it can read them.
 
 ## Opening folders
@@ -91,7 +91,7 @@ Press {{key:F}} or click {{ui:Fit}}. Fit always frames everything in the model, 
 **Clicking does not pick anything.**
 Hold the mouse still while you click: a small drag orbits. Elements on unticked storeys cannot be picked. With {{ui:Spaces}} on, the see-through spaces are picked before what is inside them.
 
-**The {{ui:Edges}} button is greyed out: "Edges are off for very large models".**
+**The {{ui:Edges}} button is grayed out: "Edges are off for very large models".**
 The model has more than 1.5 million triangles. Edges are left off to save memory.
 
 **The tab turns slow, white, or shows the browser's crash page.**

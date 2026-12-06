@@ -2,7 +2,7 @@
 title: Kiasi kwenda TakeoffCraft
 summary: Bofya mara moja kutuma kiasi cha modeli kwenda TakeoffCraft — kuta kwa aina, paa kwa eneo lenye mteremko, matuta, pembe na mabonde, misingi, milango na madirisha, kabati, vifaa vya umeme, eneo la sakafu na orodha ya kukata mbao — yote yakiwekwa alama kwenye mpango wa kila kiwango, pamoja na mikusanyiko ya vifurushi vya biashara kwenye vipengee.
 keywords: ukadiriaji wa kiasi, kukadiria kiasi, makadirio, kukadiria, orodha ya vifaa, orodha ya nyenzo, takeoffcraft, kiasi, eneo la ukuta, eneo la paa, miraba, msingi, zege, yadi za ujazo, orodha ya kukata, mbao, kifurushi cha biashara, mkusanyiko
-from: c5a745af
+from: 62170c53
 ---
 
 ## Utakachofanya

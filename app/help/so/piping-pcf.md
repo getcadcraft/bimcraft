@@ -2,7 +2,7 @@
 title: U dir tuubada cadaadiska ama isometric-ka, oo dib u akhri (PCF)
 summary: Qor xariiqyada tuubada moodeelka sida faylka PCF ee qaybaha tuubada, ama akhri fayl PCF ah oo ka yimid barnaamij cadaadiska tuubada ama isometric, oo rasm tuubadiisa sida xariiqyo.
 keywords: pcf, faylka qaybaha tuubada, cadaadiska tuubada, isometric, isometrics, u dhoof, soo geli, tuubo, dhir, tuubo birta, wareejinta mashruuca, barnaamijyo kale
-from: 24f91355
+from: 428995f1
 ---
 
 ## Waxa aad samayn doontid

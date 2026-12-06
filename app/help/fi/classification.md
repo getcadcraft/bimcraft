@@ -2,7 +2,7 @@
 title: Luokituskoodit (Uniclass, OmniClass, UniFormat)
 summary: Anna jokaiselle elementille ja tyypille luokituskoodi, valitse projektin käyttämät järjestelmät, hae sovelluksen mukana tulevista Uniclass-taulukoista, lataa oman toimistosi lisensoidut taulukot ja näytä koodit luetteloissa. Koodit kirjoitetaan IFC-tiedostoon muille ohjelmille.
 keywords: luokitus, luokittele, koodi, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, taulukko, elementtikoodi, tyyppikoodi, oletuskoodi, IfcClassification, IfcClassificationReference, cobie, luettelosarake, csv, lisenssi
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## Mitä teet

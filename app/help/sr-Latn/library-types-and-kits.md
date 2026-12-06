@@ -2,7 +2,7 @@
 title: Simboli, tipovi i sredstva, šabloni projekata i brzi kompleti
 summary: Biblioteka ima tri vrste stavki (simboli, tipovi, sredstva). Dodajte tip u svoj projekat, počnite od zajedničkog šablona projekta, dodajte brzi komplet, a svoje delite preko stranice za otpremanje u biblioteku.
 keywords: biblioteka, simboli, tipovi, sredstva, tip, tip zida, tip poda, tip krova, tip plafona, šablon projekta, šablon, brzi komplet, komplet, deljenje, otpremanje, verzija, dnevnik promena, LOD, klasifikacija, licenca, beleške iz prakse
-from: e13b0e67
+from: 52213d1f
 ---
 
 ## Šta ćete uraditi

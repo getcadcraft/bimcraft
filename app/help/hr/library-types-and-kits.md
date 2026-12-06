@@ -2,7 +2,7 @@
 title: Simboli, tipovi i resursi, predlošci projekata i Quick Kit-ovi
 summary: Knjižnica ima tri vrste stavki (simbole, tipove i resurse). Dodajte tip u projekt, započnite projekt iz zajedničkog predloška, dodajte Quick Kit i podijelite vlastite predloške putem stranice za učitavanje knjižnice.
 keywords: knjižnica, simboli, tipovi, resursi, tip, tip zida, tip poda, tip krova, tip stropa, predložak projekta, predložak, Quick Kit, komplet, dijeljenje, učitavanje, verzija, dnevnik promjena, LOD, klasifikacija, licenca, bilješke iz prakse
-from: e13b0e67
+from: 52213d1f
 ---
 
 ## Što ćete napraviti

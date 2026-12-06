@@ -35,5 +35,6 @@
   "room.model": "来自模型的房间",
   "room.pick": "选择房间…",
   "room.none": "模型中暂无房间",
-  "err.noroom": "该房间已不在模型中。"
+  "err.noroom": "该房间已不在模型中。",
+  "hazard.option": "{label} — {density} mm/min，覆盖{area} m²"
 }

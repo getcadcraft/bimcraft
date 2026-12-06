@@ -2,7 +2,7 @@
 title: Ver qué se desgasta en cincuenta años
 summary: Las ventanas, puertas, acabados y cubierta del modelo, su vida útil, los años en que se sustituye cada uno, y el coste por año y su valor actual cuando introduce un coste por unidad.
 keywords: ciclo de vida, vida útil, sustitución, mantenimiento, coste, valor actual, descuento, inflación, 50 años, ventanas, pintura, cubierta, acabados, coste total del ciclo de vida
-from: 1b849545
+from: 389136eb
 ---
 
 La sección {{ui:Vista del ciclo de vida}} del panel izquierdo enumera lo que contiene el modelo y se desgasta, y cuándo se sustituye durante el periodo de estudio (50 años como punto de partida). No se modifica nada del modelo.

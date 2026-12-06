@@ -2,7 +2,7 @@
 title: Een scan vergelijken met het model en de 4D-planning
 summary: Beoordeel elk element van het model tegen een geopende puntenwolk (gebouwd, deels, ontbrekend, niet bereikt), zie het percentage gebouwd, kleur het model erop in, en laat bij een geladen 4D-planning zien wat er achter of voor ligt op de 4D-dag.
 keywords: scan, puntenwolk, voortgang, percentage voltooid, gebouwd, ontbrekend, achter op schema, voor op schema, 4D, voortgang op de bouwplaats, afwijking, as-built, laserscan, drone, vergelijken
-from: 6fdc9003
+from: e1bb2ce0
 ---
 
 Open een IFC, open er naast een puntenwolk (zie [Puntenwolken](topic:point-clouds)) en plaats die op het model. De sectie {{ui:Scan vergelijken met het model}} verschijnt in het rechterpaneel zolang een wolk geopend is.

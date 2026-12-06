@@ -2,7 +2,7 @@
 title: "Sistemas de muro cortina: muro vidriado grilla-pe, parteluz ndive"
 summary: Dibujá peteĩ sistema de muro cortina muro-icha, térã emoĩ peteĩ cara-pe, upéi emoĩ grilla línea-kuéra ha parteluz-kuéra. Oñeñongatu IfcCurtainWall paño-kuéra ha parteluz-kuéra ndive.
 keywords: sistema de muro cortina, muro cortina, grilla de muro cortina, parteluz, vidriado, frente de tienda, muro de vidrio, panel, paño, por cara, cara, masa, línea de grilla, espaciado, perfil, travesaño, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## Mba'e reipuráta

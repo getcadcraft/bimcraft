@@ -2,7 +2,7 @@
 title: Marcar elementos como comprobados o verificados en obra
 summary: Un elemento leído de un PDF o de un escaneado está sin verificar hasta que lo comprueba. Marcar elementos como comprobados, o como verificados en obra (LOD 500) con quién los midió, cuándo y cómo, y entregar un modelo como construido que indique cuál es cuál.
 keywords: sin verificar, verificado, comprobado, verificado en obra, como construido, as-built, lod 500, cierre, entrega, medido en obra, cinta, láser, escaneado, levantamiento, edificio existente, reforma, marcar como comprobado, verificación, fase 7
-from: df35d908
+from: a5c1e115
 ---
 
 ## Qué hará

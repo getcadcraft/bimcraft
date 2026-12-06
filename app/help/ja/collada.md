@@ -2,7 +2,7 @@
 title: モデルを Collada または KMZ として書き出す
 summary: 開いている IFC モデルを、Blender などの 3D プログラム用の Collada (.dae) ファイルとして書き出します。または、地図上の現在の位置に配置した KMZ パッケージ (.kmz) として書き出します。
 keywords: collada, dae, kmz, kml, Google Earth, Blender, 書き出し, 位置情報, 地理参照, 緯度, 経度, 場所, 3Dプログラム
-from: 81cfec09
+from: a8e0d703
 ---
 
 ツールバーの {{ui:Collada}} (メニューとリボンのスタイルでは、[ファイル] メニューの {{ui:Collada (.dae, .kmz)を書き出し…}}) を使うと、開いている内容を Collada 1.4.1 形式で書き出します。表示されているすべてのモデルが対象になり、統合されたモデルは配置したとおりの位置で書き出されます。

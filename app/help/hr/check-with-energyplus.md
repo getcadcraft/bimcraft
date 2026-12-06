@@ -2,7 +2,7 @@
 title: Provjera grijanja i hlađenja s EnergyPlusom
 summary: Zapišite model kao EnergyPlus datoteku ili pokrenite EnergyPlus verzije 26.2.0 nad njim u pregledniku i usporedite projektna opterećenja s brzim pomagalom za grijanje i hlađenje. Drugo mišljenje za rani projekt, a ne proračun usklađenosti.
 keywords: energyplus, energetska simulacija, projektni dan, opterećenje grijanja, opterećenje hlađenja, vremenska datoteka, epw, idf, toplinska masa, godišnja energija, simulacija
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## Što ćete napraviti

@@ -2,7 +2,7 @@
 title: Kopisha, namathisela futhi phinda izinto zomtapo
 summary: Kopisha into yomtapo ebekiwe bese unamathisela lapho ucofa khona, endaweni eseduze nomthombo, noma kwenye imodeli; kopisha izici zanoma yiziphi ezinye izakhi njengombhalo; hlehlisa nophinde wenze.
 keywords: kopisha, namathisela, phinda, iklipiboodi, namathisela endaweni, sika, susa, khetha konke, hlehlisa, phinda wenze, imenyu yokuhlela, okuningi, into yomtapo, ukubekwa, phindaphinda, uhlu lwezinto
-from: 6ac15931
+from: ef5f171c
 ---
 
 ## Okuzokwenza

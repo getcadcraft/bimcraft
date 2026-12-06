@@ -2,7 +2,7 @@
 title: Faire circuler des personnes dans le bâtiment
 summary: Une évacuation ou les arrivées d'une journée ordinaire à travers vos pièces, portes et escaliers, avec des files d'attente là où le bâtiment se rétrécit, le plus long trajet vers une sortie depuis chaque pièce, et les constats dans Problèmes. Un modèle de foule grossier pour les choix de conception, et non un certificat de sécurité incendie.
 keywords: personnes, évacuation, issue de secours, sortie, distance de parcours, file d'attente, foule, flux, largeur de porte, escaliers, arrivées, goulot d'étranglement, simulation, occupants, piéton, et si, porte bloquée
-from: 84aa8920
+from: 7edf7023
 ---
 
 La section {{ui:Personnes dans le bâtiment}} du panneau de gauche fait circuler des personnes dans les pièces, portes et escaliers du modèle IFC ouvert. Rien n'est modifié dans le modèle et rien n'est téléversé.

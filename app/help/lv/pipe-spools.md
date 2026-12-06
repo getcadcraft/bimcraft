@@ -2,7 +2,7 @@
 title: Tērauda cauruļu spoles un spoļu lapas
 summary: Sagrieziet tērauda cauruļvadu ar sastumjamo metinājumu spolēs līdz garākajam garumam un montāžas metinājumos, ko izvietojat, sanumurējiet tās un lejupielādējiet spoļu lapu katrai spolei (3D skats, griezuma garumi, veidgabali, metinājumi, materiālu saraksts) kā PDF un CSV; gaisa vadiem tiek izveidots griešanas saraksts ar taisniem gabaliem.
 keywords: spole, spoles, spoļu lapa, izometrija, izgatavošana, iepriekšēja ražošana, montāžas metinājums, ceha metinājums, sastumjamais metinājums, griezuma garums, griešanas saraksts, materiālu saraksts, bom, tērauda caurule, schedule 40, līnijas numurs, gaisa vadu griešanas saraksts, gaisa vadu gabali
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## Ko jūs darīsiet

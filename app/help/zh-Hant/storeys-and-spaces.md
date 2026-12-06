@@ -2,7 +2,7 @@
 title: 顯示與隱藏樓層、空間與邊線
 summary: 關閉樓層以看見建築內部,顯示房間與空間,並開啟或關閉邊線。
 keywords: 樓層, levels, 樓板, 隱藏, 隔離, 房間, 空間, ifcspace, 邊線, 可見性, 剖面
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## 作業內容

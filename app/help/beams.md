@@ -1,6 +1,6 @@
 ---
 title: Beams
-summary: Draw concrete, steel and timber beams between two points, pick steel sizes from the section catalogue, set the top of the beam, and get typed beams in the IFC file.
+summary: Draw concrete, steel and timber beams between two points, pick steel sizes from the section catalog, set the top of the beam, and get typed beams in the IFC file.
 section: tasks
 order: 32
 keywords: beam, beams, girder, joist, lintel, steel beam, concrete beam, timber beam, glulam, steel section, I beam, W shape, IPE, HEA, HEB, UB, UC, channel, angle, hollow section, HSS, structural frame, framing, IfcBeam, IfcBeamType, profile

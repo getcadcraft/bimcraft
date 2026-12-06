@@ -1,5 +1,7 @@
 {
   "@locale": "gn",
+  "@name": "Avañeʼẽ",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "name": "Aire del ambiente",
   "tab": "Aire del ambiente",
   "intro": "Velocidad del aire, temperatura y humedad en un ambiente, a partir de sus terminales de impulsión y retorno y de los fan coils, calculadas con el solver de flujo de aire propio de CadCraft. Es una ayuda de diseño: todavía no se ha comparado con aire medido en un ambiente.",

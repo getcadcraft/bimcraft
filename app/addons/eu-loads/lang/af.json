@@ -325,5 +325,6 @@
   "eul.c.SE": "Swede",
   "eul.c.CH": "Switserland",
   "eul.c.TR": "Turkye",
-  "eul.c.GB": "Verenigde Koninkryk"
+  "eul.c.GB": "Verenigde Koninkryk",
+  "eul.err.singular": "singuliere hitte-balans"
 }

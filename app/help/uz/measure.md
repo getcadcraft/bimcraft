@@ -2,7 +2,7 @@
 title: 3D da masofa, yuz maydoni va joylarni oʻlchash
 summary: IFC modelning ikki nuqtasi orasidagi masofani burchak va qirralarga tutilgan holda oʻlchang, X, Y va Z boʻylab farqni oʻqing hamda tekis yuzning maydonini oʻlchang.
 keywords: oʻlchash, oʻlchov, masofa, uzunlik, oʻlcham, maydon, yuz maydoni, tutish, burchak, qirra, lenta, chizgʻich, erkin masofa, joy, latitude, longitude, lat long, koordinatalar, geomaʼlumotnoma, xarita konversiyasi, EPSG, geodezik oʻlchash, sharqiy koordinata, shimoliy koordinata, WGS 84, datum
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## Nima qilasiz

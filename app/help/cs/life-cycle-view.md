@@ -2,7 +2,7 @@
 title: Co se za padesát let opotřebuje
 summary: Okna, dveře, povrchové úpravy a střecha, které model obsahuje, jejich životnost, roky, v nichž se každý prvek vymění, a náklady podle roku i jejich současná hodnota, když zadáte cenu za jednotku.
 keywords: životní cyklus, lifecycle, životnost, výměna, údržba, náklady, současná hodnota, diskontní sazba, inflace, 50 let, okna, nátěr, střecha, povrchové úpravy, celková životnost
-from: 1b849545
+from: 389136eb
 ---
 
 Část {{ui:Pohled na životní cyklus}} v levém panelu uvádí, co model obsahuje a co se opotřebovává, a kdy se to během studijního období (zpočátku 50 let) vymění. V modelu se nic nemění.

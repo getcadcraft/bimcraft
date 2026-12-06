@@ -2,7 +2,7 @@
 title: Matrices solares fotovoltaicas, sombreado e produción
 summary: Coloque matrices solares en cubertas ou no terreo, dea sombra desde o modelo, estime a enerxía anual, dimensione as cadeas e cree os datos do diagrama unifilar. Todos os datos de entrada se amosan e o módulo inicial e as perdas son xenéricos.
 keywords: solar, fv, fotovoltaico, matriz, módulo, cuberta, sombreado, produción, kwh, kwp, dimensionamento de cadeas, inversor, unifilar, liña simple, inclinación, azimut, separación entre filas
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## Que vai facer

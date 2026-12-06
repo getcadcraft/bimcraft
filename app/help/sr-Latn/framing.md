@@ -2,7 +2,7 @@
 title: Uokvirivanje zidova, podova i krovova
 summary: Napravite stubove, rožnjače, nadvratnike, grede, krovne rogove ili rešetke iz modela i zadržite ih uz njega; prave se ponovo kad se zidovi, otvori, podovi ili krov promene, a specifikacija Građa je spisak za sečenje.
 keywords: TJI, I-nosač, tablica raspona greda, učitaj tablicu, uokvirivanje, okvir, stub, stubovi, rožnjača, gornja rožnjača, nadvratnik, glavni stub, pomoćni stub, nosač otvora, dopuna, donji venac, prag, blokada, ugao, kalifornijski ugao, T spoj, greda, podna greda, obodna greda, rog, ugaoni rog, ulučni rog, pomoćni rog, sljemenjača, plafonska greda, vezna greda, rešetka, građa, spisak za sečenje, bord-stopa, 2x4, 2x6, razmak, osno rastojanje
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## Šta ćete uraditi

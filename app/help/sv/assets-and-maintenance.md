@@ -2,7 +2,7 @@
 title: Behåll tillgångsdata och en underhållslogg i modellen
 summary: Använd den överlämnade IFC-modellen för att driva byggnaden: tillverkare, modell, serienummer, garanti och livslängd för utrustning och inredning, samt en logg över utfört underhåll, allt skrivet i IFC-filen.
 keywords: överlämning, färdigställandeintyg, slutbesked, som byggt, överlämningspaket, tillgångar, tillgångsregister, fastighetsförvaltning, fm, drift, underhåll, service, garanti, serienummer, streckkod, tillverkare, modell, livslängd, överlämning, cobie, digital tvilling, försenad, förfaller, arbetsorder
-from: b84ac492
+from: ff3ac957
 ---
 
 Fliken {{ui:Assets}} i högerpanelen gör den öppna IFC-modellen till en förteckning över byggnadens utrustning. Allt skrivs in i IFC-filen själv, i IFC:s egna egenskapsuppsättningar och uppgifter, så att nästa program som öppnar filen läser det också. Inget laddas upp och ingen server behövs: spara IFC-filen för att behålla den.

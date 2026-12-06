@@ -221,8 +221,8 @@ export function mountCurtain(modelUi, wpUi) {
     const chk = (attr, text, put) => { const i = el('input', { type: 'checkbox', [attr]: '' }); i.addEventListener('change', () => { put(i.checked); syncRows(); }); return el('label', { className: 'bc-mb-field' }, i, ' ' + text); };
     const profiles = MULLION_PROFILES.map((p) => [p.key, t('profile.name', { w: p.width, d: p.depth })]);
     const O = R.opts;
-    const gridOpts = (pre) => [lab(t('row.su'), len(`data-${pre}-su`, (mm) => { O.su = mm || 0; }, { empty: true })), lab(t('row.sv'), len(`data-${pre}-sv`, (mm) => { O.sv = mm || 0; }, { empty: true })),
-      chk(`data-${pre}-mull`, t('row.mullions'), (on) => { O.mullions = on; }), lab(t('row.profile'), sel(`data-${pre}-profile`, profiles, (v) => { O.profile = v; }))];
+    const gridOpts = (pre) => [lab(t('row.su'), len(`data-${pre}-su`, (mm) => { O.su = mm || 0; }, { empty: true })), lab(t('row.sv'), len(`data-${pre}-sv`, (mm) => { O.sv = mm || 0; }, { empty: true })), // i18n-ignore: data- attribute name
+      chk(`data-${pre}-mull`, t('row.mullions'), (on) => { O.mullions = on; }), lab(t('row.profile'), sel(`data-${pre}-profile`, profiles, (v) => { O.profile = v; }))]; // i18n-ignore: data- attribute name
     bar.append(
       row('curtain', lab(t('row.top'), sel('data-cw-top', [['level', A.t('model.ramp.top.level')], ['fixed', t('row.top.fixed')]], (v) => { O.top = v; })), lab(t('row.height'), len('data-cw-height', (mm) => { O.height = mm; })),
         lab(t('row.base'), len('data-cw-base', (mm) => { O.base = mm; }, { any: true })), ...gridOpts('cw')),

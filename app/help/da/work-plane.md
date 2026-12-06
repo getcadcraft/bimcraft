@@ -2,7 +2,7 @@
 title: Arbejdsplanet: angiv det, vis det, se direkte på det
 summary: Arbejdsplanet er det plan, som modellinjer, modeltekst og Arbejdsplanviseren bruger. Angiv det til et niveau, en flade, et navngivet referenceplan eller en linje; vis det i visningerne; åbn viseren for at tegne på et lodret plan.
 keywords: arbejdsplan, angiv arbejdsplan, vis arbejdsplan, referenceplan, arbejdsplanviser, navngivet plan, flade, niveau, lodret plan, vertikalt plan, tegn på en væg, facadetegning, fangst, justering, ref plan
-from: 8aceee1d
+from: 0a10b5c2
 ---
 
 ## Hvad du gør

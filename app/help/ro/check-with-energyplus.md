@@ -2,7 +2,7 @@
 title: Verificarea încălzirii și a răcirii cu EnergyPlus
 summary: Scrieți modelul ca fișier EnergyPlus sau rulați pe el EnergyPlus versiunea 26.2.0 în browser și comparați sarcinile de proiectare cu ajutorul rapid pentru încălzire și răcire. O a doua opinie pentru faza incipientă de proiectare, nu un calcul de conformitate.
 keywords: energyplus, simulare energetică, zi de proiectare, sarcină de încălzire, sarcină de răcire, fișier meteo, epw, idf, masă termică, energie anuală, simulare
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## Ce veți face

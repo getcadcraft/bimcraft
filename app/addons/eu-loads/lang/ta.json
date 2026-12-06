@@ -325,5 +325,6 @@
   "eul.c.SE": "சுவீடன்",
   "eul.c.CH": "சுவிட்சர்லாந்து",
   "eul.c.TR": "Türkiye",
-  "eul.c.GB": "ஐக்கிய இராச்சியம்"
+  "eul.c.GB": "ஐக்கிய இராச்சியம்",
+  "eul.err.singular": "singular வெப்பச் சமநிலை"
 }

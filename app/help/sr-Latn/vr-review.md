@@ -2,7 +2,7 @@
 title: Pregled modela u VR slušalicama
 summary: Šetajte kroz IFC model u punoj veličini u VR slušalicama: skačite, okrećite se, merite, presecite ga, postavljajte BCF probleme sa slikom, pogledajte ga kao model na stolu i sretnite ostale u živoj sesiji.
 keywords: vr, virtuelna stvarnost, slušalice, webxr, xr, imerzivno, quest, oculus, vive, index, pico, šetnja, teleportovanje, pregled dizajna, koordinacija, pregled, merenje, presek, sečenje, problem, problemi, bcf, gornja ploča stola, model u razmeri, prisustvo, avatari, uživo, zajedno
-from: 8994b36d
+from: 0c614a89
 ---
 
 {{ui:VR}} na traci vas stavlja unutar modela sa VR slušalicama, u punoj veličini. Stojite tamo gde je kamera 3D pogleda, na podu ispod nje, okrenuti u istom smeru. Slušalice prikazuju ono što prikazuje 3D pogled: skriveni spratovi, elementi i modeli ostaju skriveni, a obojeni materijali dolaze sa njima. Ništa se ne otprema: pregledač to crta na ovom računaru (ili u pregledaču same slušalice).

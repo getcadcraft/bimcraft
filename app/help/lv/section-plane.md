@@ -2,7 +2,7 @@
 title: Izgrieziet IFC modeli ar griezuma plakni
 summary: Sagrieziet 3D modeli no augšas, priekšpuses vai sāna, vai paturiet tikai to, kas atrodas griezuma kastē vai vairāku kastu tilpumā ar slīpām virsmām, lai redzētu iekšpusi; pārvietojiet griezumu, velkot vai ierakstot, apgrieziet to un izvēlieties, ko griezums rāda.
 keywords: griezums, griezuma plakne, griezuma kaste, rokturi, vilkt, robeža, atlases kaste, griezuma kaste (clip), sagriešana, plāna griezums, stāva plāns, fasāde, iekšpuse, iekštelpa, apgriezt, nobīde, griezuma tilpums, kāpņveida griezums, L-veida, slīpums, slīps griezums, slīpa plakne, papildu plakne
-from: 6315e71a
+from: 404982de
 ---
 
 ## Ko jūs darīsiet

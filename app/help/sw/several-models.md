@@ -2,7 +2,7 @@
 title: Ona modeli kadhaa za IFC pamoja
 summary: Ongeza faili zaidi za IFC kwenye eneo, kama za usanifu, muundo na huduma, zione katika viwianishi vilevile, sogeza moja, ficha moja, na chagua moja unayohariri.
 keywords: kuunganisha, muunganiko, modeli iliyounganishwa, modeli kadhaa, faili nyingi, changanya, kuweka juu, uratibu, taaluma, muundo, mep, huduma, kukabiliana, sogeza modeli, modeli hai, ongeza modeli
-from: df0efbbf
+from: 39de34c6
 ---
 
 ## Utakachofanya

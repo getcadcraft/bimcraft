@@ -32,7 +32,7 @@ In a sheet, {{ui:Standard notes}} lets you place notes from a regulation pack (b
 
 ## What is on the sheets
 
-- **Plans** show walls, doors, windows, rooms with their areas, dimensions and section lines, at the largest standard scale that fits: 1/4" = 1'-0" or smaller (1:50 or smaller in millimetres).
+- **Plans** show walls, doors, windows, rooms with their areas, dimensions and section lines, at the largest standard scale that fits: 1/4" = 1'-0" or smaller (1:50 or smaller in millimeters).
 - **Elevations** are drawn from the 3D model with hidden lines removed, two to a sheet, all at the same scale, with a ground line under them. The roof, the foundations and the ground show as they are modeled.
 - **Sections** fill what the cut passes through (walls, floors, the roof) and draw what is seen beyond it.
 - **Elevations and sections carry their notes:** a mark for each level with its name and height on the right, the height between levels on the left, and on an elevation the building's width under it and a tag (D1, W1) on each door and window in a wall facing you. For a room's own walls see [Interior elevations](topic:interior-elevations).
@@ -43,10 +43,16 @@ In a sheet, {{ui:Standard notes}} lets you place notes from a regulation pack (b
 
 Each sheet has a title block with its number, its title, the file's name and the date.
 
+On a sheet of your own, double-click a placed view to open it, and use {{ui:On sheet}} above an open view to come back (help topic: Views and sheets).
+
 :::tip
 Sheets come from the model: to change a drawing, change the model and open {{ui:Sheets}} again.
 :::
 
 :::note
 Elevations and sections show lines and fills only: dimensions, level marks and notes on them are not built yet.
+:::
+
+:::tip
+A title block you draw can print the project's own fields, such as the client or the permit number, with the same fields in every sheet (help topic: Project information, with fields and groups of your own).
 :::

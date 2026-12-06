@@ -8,7 +8,7 @@ keywords: equipment, vessel, tank, pump, exchanger, column, nozzle, port, ifc, l
 
 ## Equipment with nozzles
 
-The {{ui:Plant}} tab keeps a table of equipment in this browser: vertical and horizontal vessel, storage tank, column, centrifugal pump, shell and tube exchanger and plate exchanger. Choose a type, give it a tag, a place (X, Y, Z in millimetres), a turn about Z and, if you know it, a weight, and press {{ui:Add}}.
+The {{ui:Plant}} tab keeps a table of equipment in this browser: vertical and horizontal vessel, storage tank, column, centrifugal pump, shell and tube exchanger and plate exchanger. Choose a type, give it a tag, a place (X, Y, Z in millimeters), a turn about Z and, if you know it, a weight, and press {{ui:Add}}.
 
 Each is drawn in closed solids of the right proportions and has **nozzles**: where a pipe meets it, with a position, the direction the pipe leaves in, a size and a flow direction. They are generic shapes — no maker's dimensions — so use your vendor's figures where they matter.
 
@@ -20,7 +20,7 @@ Each is drawn in closed solids of the right proportions and has **nozzles**: whe
 
 ## Route a pipe
 
-{{ui:Route a pipe}} lists the ports of the model. Choose two, a spec and a size and press {{ui:Find a route}}: the router leaves each nozzle straight out, runs only along X, Y and Z, keeps clear of the equipment you placed, never bends twice within two pipe diameters (150 mm at least) and prefers few bends and few climbs. The result is its length, its bends and its corners, in the storey's own millimetres. Press {{ui:Draw this run}} to put it into the model as a pipe run, in the spec's material and class and in the pipe system you choose (BimCraft has no process system of its own: chilled water, heating water, cold water, hot water, gas or fire protection). It is one undo step, and its two ends are joined to the nozzles they touch. Both ports must be on the same level.
+{{ui:Route a pipe}} lists the ports of the model. Choose two, a spec and a size and press {{ui:Find a route}}: the router leaves each nozzle straight out, runs only along X, Y and Z, keeps clear of the equipment you placed, never bends twice within two pipe diameters (150 mm at least) and prefers few bends and few climbs. The result is its length, its bends and its corners, in the storey's own millimeters. Press {{ui:Draw this run}} to put it into the model as a pipe run, in the spec's material and class and in the pipe system you choose (BimCraft has no process system of its own: chilled water, heating water, cold water, hot water, gas or fire protection). It is one undo step, and its two ends are joined to the nozzles they touch. Both ports must be on the same level.
 
 ## Layout check
 

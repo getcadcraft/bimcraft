@@ -28,6 +28,7 @@ import { ModelWriter, round } from './model-write.js';
 import { readLevels } from './model-levels.js';
 import { readWalls } from './model-walls.js';
 import { ids, val } from './ifc-util.js';
+import { pinGuardGuid } from './pin-core.js';
 import { t as tr } from './i18n.js';
 import { SYMBOLS } from './res-elec-symbols.js';
 import { isMetric } from './model-units.js';
@@ -242,6 +243,7 @@ export function placeDevices(specs) {
 }
 export function changeDevice(guid, ch) {
   return op((w) => {
+    if (Array.isArray(ch.at) || Number.isFinite(ch.angle)) pinGuardGuid(w, guid);
     const d = readDevices(w).find((x) => x.guid === guid);
     if (!d) fail('model.err.gone');
     const rows = [];
@@ -282,6 +284,32 @@ export function changeDevice(guid, ch) {
     if (nx.height !== d.height || moved) writeDevice(w, nx, linkedHost ? [linkedHost] : readWalls(w, d.storey));
     return { id: d.id, ids: [d.id] };
   });
+}
+/** Turn or mirror a free-standing device (f = xform.js), or make a copy under newGuid. A device on a wall is not turned by itself: it
+ *  follows its wall (xformWallDevicesIn). → { id, guid } */
+export function xformDeviceIn(w, guid, f, newGuid = null) {
+  const d = readDevices(w).find((x) => x.guid === guid);
+  if (!d) fail('model.err.gone');
+  if (d.wall) fail('model.xform.err.walldevice');
+  const at = f.pt(d.at), angle = f.ang(d.angle * 180 / Math.PI) * Math.PI / 180;
+  if (!newGuid) { writeDevice(w, { ...d, at, angle }, readWalls(w, d.storey)); return { id: d.id, guid }; }
+  const r = placeIn(w, { kind: d.kind, level: d.level, at, angle, height: d.height, circuit: d.circuit, load: d.load, guid: newGuid });
+  return { id: r.id, guid: newGuid };
+}
+/** The devices on these walls written again after the walls moved (the walls already hold their new place); a mirror puts a device on the
+ *  other face (side -1 / 1) so it stays on the same side of the room. → the number rewritten */
+export function xformWallDevicesIn(w, wallGuids, f) {
+  const set = new Set(wallGuids);
+  let n = 0;
+  const walls = readWalls(w);
+  for (const d of readDevices(w)) {
+    if (!d.wall || !set.has(d.wall)) continue;
+    const side = f.flip ? -d.side : d.side;
+    if (side !== d.side) w.upsertPset(d.id, ELEC_PSET, [['Side', 'IFCINTEGER', side]]);
+    writeDevice(w, { ...d, side }, walls.filter((x) => x.storey === d.storey));
+    n++;
+  }
+  return n;
 }
 /** Move a free-standing device by (dx, dy) inside a running writer (model-modify.js); one on a wall follows its wall. */
 export function moveDeviceIn(w, guid, dx, dy) {

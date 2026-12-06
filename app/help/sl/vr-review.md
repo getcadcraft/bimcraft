@@ -2,7 +2,7 @@
 title: Pregled modela v VR naglavniku
 summary: Hodite po modelu IFC v polni velikosti v VR naglavniku: skakajte, obračajte se, merite, ga prerežite, postavite zadeve BCF s sliko, si ga oglejte kot model na mizi in srečajte druge v seji v živo.
 keywords: vr, virtualna resničnost, naglavnik, webxr, xr, poglobljeno, quest, oculus, vive, index, pico, sprehod, teleport, pregled zasnove, usklajevanje, pregled, meri, prerez, odreži, zadeva, zadeve, bcf, model na mizi, model v merilu, prisotnost, avatarji, v živo, skupaj
-from: 8994b36d
+from: 0c614a89
 ---
 
 {{ui:VR}} na orodni vrstici vas postavi v model z VR naglavnikom, v polni velikosti. Stojite tam, kjer je kamera 3D pogleda, na tleh pod njo, obrnjeni v isto smer. Naglavnik prikazuje, kar prikazuje 3D pogled: skrite etaže, elementi in modeli ostanejo skriti, poslikani materiali pa ostanejo. Nič se ne naloži: brskalnik riše na tem računalniku (ali v brskalniku naglavnika).

@@ -2,7 +2,7 @@
 title: Geymdu eignagögn og viðhaldsskrá í líkaninu
 summary: Notaðu afhenta IFC-líkanið til að reka bygginguna: framleiðandi, líkan, raðnúmer, ábyrgð og endingartími búnaðar og innréttinga, og skrá yfir framkvæmt viðhald, allt skrifað inn í IFC.
 keywords: afhending, lokavottorð, notkunarvottorð, eins og byggt, afhendingarpakki, eignir, eignaskrá, rekstur húsnæðis, fm, rekstur, viðhald, þjónusta, ábyrgð, raðnúmer, strikamerki, framleiðandi, líkan, endingartími, afhending, cobie, stafrænn tvíburi, á eftir tíma, á gjalddaga, verkbeiðni
-from: b84ac492
+from: ff3ac957
 ---
 
 Flipinn {{ui:Eignir}} í hægra spjaldinu breytir opna IFC-líkaninu í skrá yfir búnað byggingarinnar. Allt er skrifað í IFC-skrána sjálfa, í eigin eiginleikasöfnum og verkefnum IFC, þannig að næsta forrit sem opnar skrána les það líka. Ekkert er hlaðið upp og enginn netþjónn er nauðsynlegur: vistaðu IFC-skrána til að geyma hana.

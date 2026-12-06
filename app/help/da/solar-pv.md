@@ -2,7 +2,7 @@
 title: Solcelleanlæg, skygge og udbytte
 summary: Placér solcelleanlæg på tage eller på jorden, beregn skygge fra modellen, anslå årlig energi, dimensionér strenge og lav data til énlinjediagrammet. Alle input vises, og startmodulet og tabene er generiske.
 keywords: solar, pv, fotovoltaisk, anlæg, modul, tag, skygge, udbytte, kwh, kwp, strengdimensionering, vekselretter, énlinje, hældning, azimut, rækkeafstand
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## Hvad du skal gøre

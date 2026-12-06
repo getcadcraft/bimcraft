@@ -2,7 +2,7 @@
 title: Grupe paneli diellor PV, hijëzimi dhe prodhimi
 summary: Vendos grupe diellore mbi çati ose në tokë, hijëzoji nga modeli, vlerëso energjinë vjetore, dimensiono vargjet dhe bëj të dhënat e diagramës një-linjëshe. Të gjitha hyrjet shfaqen, dhe modulet dhe humbjet e fillimit janë të përgjithshme.
 keywords: diellor, pv, fotovoltaik, grup, modul, çati, hijëzim, prodhim, kwh, kwp, dimensionim vargu, invertues, një-linjë, një vijë, pjerrësi, azimut, distancë midis rreshtave
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## Çfarë do të bëni

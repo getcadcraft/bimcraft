@@ -2,7 +2,7 @@
 title: Qaababka tuubada, faalfooyinka, damperrada iyo qoysaska soo saaraha
 summary: Samee qaababkaaga tuubada (miisaska cabbirka oo leh agabka, xidhka iyo caarnimada), oo lagu kaydiyo faylka moodeelka; dhig faalfooyin, shaandhe iyo damperro xariiqyada; oo keenso faalfo ama qalab soo saare oo qoys ah oo leh dekedo xidhiidh.
 keywords: qaabka tuubada, qaababka tuubada, qaabka xariiqa, fasalka tuubada, tuubo gaar ah, miisaska cabbirka, tuubo, tuubo nadiif ah, bir alaab, jadwal, dibadda dhexroorka, qaro darbiga, dhexroorka gudaha, caarnimo, cadaadis qiimo, csv, json, soo geli, u dhoof, miis, xaashi, bpe, din, en 10357, en 10255, faalfo, faalfooyin, faalfo kala goysa, faalfo dheelitir, faalfo xakameyn, shaandhe, damper, damper mugga, damper dabka, oem, soo saare, qoys, qoysas, dekedo, xidhiidh, step, obj, gltf, ifc, radiyaatar, konvektor, kulaykeeye panel, qaybiye hawada, faafiye, dhegle
-from: bc2f7c4e
+from: 5ac7b7b4
 ---
 
 ## Waxa aad samayn doontid

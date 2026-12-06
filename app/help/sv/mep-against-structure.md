@@ -2,7 +2,7 @@
 title: Kontrollera rör och kanaler mot stommen
 summary: Kör de färdiga kollisionsuppsättningarna för rör och kanaler mot väggar, bjälklag, balkar och pelare, hitta sträckor som ligger närmare stommen än sin isolering och ett mellanrum, och lista de håltagningar som sträckorna behöver genom väggar och bjälklag, som CSV och BCF.
 keywords: mep, kollision, kollisionskontroll, samordning, stomme, väggar, bjälklag, balkar, pelare, fria avstånd, mjuk kollision, isolering, mellanrum, håltagning, håltagningar, genomföring, hylsa, kärna, byggarbete, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Vad du gör

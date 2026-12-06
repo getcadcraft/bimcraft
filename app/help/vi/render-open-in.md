@@ -2,7 +2,7 @@
 title: Mở cảnh trong chương trình khác
 summary: Lưu cảnh dưới dạng tệp USD hoặc glTF cho mọi chương trình đọc được chúng, hoặc mở nó từ Studio trong một chương trình trên máy tính này.
 keywords: mở bằng, usd, gltf, glb, xuất, chương trình kết xuất, archviz, studio, usdview, gửi, bàn giao, gói, thư mục unreal
-from: 0a6559ee
+from: 8252d4d7
 ---
 
 Chọn một mục **Mở bằng …** trong danh sách công cụ của {{ui:Kết xuất}} để chuyển cảnh sang chương trình khác. Không có gì được trả về mô hình.

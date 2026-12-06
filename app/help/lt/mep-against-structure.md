@@ -2,7 +2,7 @@
 title: Vamzdžių ir ortakių patikrinimas pagal konstrukciją
 summary: Paleiskite paruoštus vamzdžių ir ortakių susidūrimų rinkinius su sienomis, perdangomis, sijomis ir kolonomis, raskite linijas, kurios eina per arti konstrukcijos nei leidžia jų izoliacija ir tarpas, ir išvardykite linijoms reikalingas angas per sienas ir perdangas CSV ir BCF formatais.
 keywords: mep, susidūrimas, susidūrimų patikra, koordinavimas, konstrukcija, sienos, perdangos, sijos, kolonos, atstumas, minkštas susidūrimas, izoliacija, tarpas, anga, angos, įvadas, gaubtas, šerdies gręžimas, statybiniai darbai, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Ką darysite

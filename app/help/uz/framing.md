@@ -2,7 +2,7 @@
 title: Devorlar, pollar va tomlarni karkaslash
 summary: Modeldan stoykalar, yuqori va pastki plitalar, peremichkalar, balkalar, stropilalar yoki fermalar yarating va ularni model bilan saqlang; devorlar, teshiklar, pollar yoki tom oʻzgarganda ular qayta yasaladi, Yogʻoch materiallar jadvali esa kesish roʻyxatidir.
 keywords: TJI, I-balka, balka oraliq jadvali, jadval yuklash, karkas, stoyka, plita, yuqori plita, peremichka, asosiy stoyka, qoʻshimcha stoyka, trimmer, qisqa stoyka, ostona, burchak, Kaliforniya burchagi, tavr, balka, rim balka, chet balka, stropila, choʻkma stropila, vodiy stropilasi, qoʻshimcha stropila, tizma taxtasi, shift balkasi, bogʻlovchi, ferma, yogʻoch materiallar, kesish roʻyxati, taxta futi, 2x4, 2x6, oraliq, markaz boʻyicha
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## Nima qilasiz

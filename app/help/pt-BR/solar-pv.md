@@ -2,7 +2,7 @@
 title: Arranjos fotovoltaicos, sombreamento e produção de energia
 summary: Posicione arranjos solares em telhados ou no solo, calcule o sombreamento a partir do modelo, estime a energia anual, dimensione as strings e gere os dados do diagrama unifilar. Todas as entradas são mostradas, e o módulo inicial e as perdas são genéricos.
 keywords: solar, fv, fotovoltaico, arranjo, módulo, telhado, sombreamento, produção, kwh, kwp, dimensionamento de strings, inversor, unifilar, diagrama unifilar, inclinação, azimute, espaçamento entre fileiras
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## O que você vai fazer

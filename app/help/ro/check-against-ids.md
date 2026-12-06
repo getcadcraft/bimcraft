@@ -2,7 +2,7 @@
 title: Verificarea unui model față de IDS-ul unui client
 summary: Încărcați fișierul .ids primit și vedeți în Probleme fiecare element care nu îl respectă, înainte de a livra fișierul IFC.
 keywords: ids, information delivery specification, buildingsmart, cerințe, livrare, verificare, validare, asigurarea calității, eir, bep, proprietate, clasificare, material, achiziții
-from: 7b960222
+from: bfb7e801
 ---
 
 ## Ce veți face

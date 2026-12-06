@@ -2,7 +2,7 @@
 title: Paquetes de tipos: comparta tipos de muro como archivos abiertos
 summary: Guarde tipos de muro con sus capas, materiales, etiquetas y códigos de clasificación, y familias, como un solo archivo abierto (JSON de texto plano o IFC), y agréguelos a otro proyecto. También se pueden leer los tipos de muro de un archivo IFC de otro programa.
 keywords: paquete de tipos, tipos, tipo de muro, compartir, exportar, importar, biblioteca, formato abierto, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, materiales, capas, plantilla, estándar de oficina, familias
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## Lo que hará

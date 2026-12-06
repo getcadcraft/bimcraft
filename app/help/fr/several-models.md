@@ -2,7 +2,7 @@
 title: Voir plusieurs modèles IFC ensemble
 summary: Ajoutez d'autres fichiers IFC à la scène, par exemple l'architecture, la structure et les réseaux, voyez-les dans les mêmes coordonnées, déplacez-en un, masquez-en un et choisissez celui que vous modifiez.
 keywords: fédérer, fédération, modèle fédéré, plusieurs modèles, fichiers multiples, combiner, superposition, coordination, discipline, structure, mep, réseaux, décalage, déplacer le modèle, modèle actif, ajouter un modèle
-from: df0efbbf
+from: 39de34c6
 ---
 
 ## Ce que vous allez faire

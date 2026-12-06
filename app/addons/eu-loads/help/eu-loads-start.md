@@ -48,7 +48,7 @@ Any change to the model or to an input marks the results **out of date**. They s
 ## Limits
 
 - The whole model is one building and one ventilation zone.
-- In the hourly run each room is its own zone, and neighbouring rooms are taken at the same temperature.
+- In the hourly run each room is its own zone, and neighboring rooms are taken at the same temperature.
 - Floors on the ground are treated as slabs on the ground.
 - No shading by overhangs or other buildings is counted, only a blind.
 - Thermal mass is one figure for outside constructions and one for inside ones.

@@ -127,7 +127,7 @@ export function activate(api) {
     const pick = el('select', { class: 'form-select form-select-sm', 'data-spk-rooms': '' }, el('option', { value: '' }, fromModel.length ? t('room.pick') : t('room.none')),
       ...fromModel.map((r) => el('option', { value: String(r.i) }, (r.level ? r.level + ' — ' : '') + r.name + ' (' + fmt(r.area, 1) + ' m²)')));
     pick.addEventListener('change', () => { if (pick.value === '') return; try { useRoom(Number(pick.value)); again(); } catch (e) { say.textContent = e.message; } });
-    const hz = el('select', { class: 'form-select form-select-sm' }, ...hazards().map((h) => el('option', { value: h.id, selected: h.id === S.hazard }, `${h.label} — ${h.density} mm/min over ${h.area} m²`)));
+    const hz = el('select', { class: 'form-select form-select-sm' }, ...hazards().map((h) => el('option', { value: h.id, selected: h.id === S.hazard }, t('hazard.option', { label: h.label, density: h.density, area: h.area }))));
     hz.addEventListener('change', () => { S.hazard = hz.value; save(); });
     const lv = levels();
     const lvl = el('select', { class: 'form-select form-select-sm' }, ...lv.map((l) => el('option', { value: l.guid, selected: l.guid === S.level }, l.name)));

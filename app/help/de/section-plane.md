@@ -2,7 +2,7 @@
 title: Ein IFC-Modell mit einer Schnittebene schneiden
 summary: Schneiden Sie das 3D-Modell von oben, vorne oder seitlich, oder behalten Sie nur, was in einer Schnittbox oder einem Volumen aus mehreren Boxen mit geneigten Flächen liegt, um ins Innere zu sehen. Verschieben Sie den Schnitt durch Ziehen oder Eintippen, kehren Sie ihn um und wählen Sie, was der Schnitt zeigt.
 keywords: Schnitt, Schnittebene, Schnittbox, Griffe, ziehen, Abstand, Auswahlbox, Clipbox, schneiden, Abschneiden, Scheibe, Grundrissschnitt, Grundriss, Ansicht, innen, Innenraum, umkehren, Versatz, Schnittvolumen, gestufter Schnitt, L-förmig, neigen, schräger Schnitt, schiefe Ebene, zusätzliche Ebene
-from: 6315e71a
+from: 404982de
 ---
 
 ## Was Sie tun

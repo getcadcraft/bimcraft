@@ -2,7 +2,7 @@
 title: Har bir xonadagi kunduzgi yorugʻlikni baholash
 summary: Har bir xonaning oʻrtacha kunduzgi yorugʻlik koeffitsiyenti: uning derazalari, ichki yuzalari va har bir deraza koʻradigan osmon, osmon burchagi model ichida oʻlchanadi. Dastlabki loyihalash bahosi, simulyatsiya yoki kodga muvofiqlik tekshiruvi emas.
 keywords: kunduzgi yorugʻlik, kunduzgi yorugʻlik koeffitsiyenti, oʻrtacha kunduzgi yorugʻlik koeffitsiyenti, adf, vertikal osmon komponenti, vsc, quyosh issiqligi, quyosh, g-qiymat, toʻr, boʻlingan oqim, osmon komponenti, ichki aks etgan komponent, tabiiy yorugʻlik, deraza, oynalash, osmon burchagi, toʻsiq, soyalash, balkon, soyabon, aks ettirish, oʻtkazuvchanlik, dastlabki loyihalash, tahlil, xonalar, boʻshliqlar
-from: 5f300a78
+from: e38556ad
 ---
 
 Modelning {{ui:Kunduzgi yorugʻlik}} yorligʻi oʻng panelda har bir xonaning **oʻrtacha kunduzgi yorugʻlik koeffitsiyentini** hisoblaydi: bulutli osmonning yorugʻligidan xonaga oʻrtacha qancha, foizda, yetib borishi. U ochiq IFC modelining xonalarini (boʻshliqlarni) va derazalarini oʻqiydi. Modelda hech narsa oʻzgarmaydi va hech narsa yuklanmaydi.

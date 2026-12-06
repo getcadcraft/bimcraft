@@ -35,5 +35,6 @@
   "room.model": "Modeldən otaq",
   "room.pick": "Otaq seçin…",
   "room.none": "Modeldə hələ otaq yoxdur",
-  "err.noroom": "Bu otaq artıq modeldə yoxdur."
+  "err.noroom": "Bu otaq artıq modeldə yoxdur.",
+  "hazard.option": "{label} — {area} m² sahə üzərində {density} mm/dəq"
 }

@@ -2,7 +2,7 @@
 title: Toista tulva, tuuli tai maanjäristys rakennuksella
 summary: Veden nousu huoneiden läpi, tuulen paine kussakin kerroksessa tai maanjäristys, joka ravistelee kerroksia, toistettuna pohjakuvassa tai julkisivussa aikaliukusäätimellä. Yksinkertaisia malleja, joiden oletukset on lueteltu; ei määräystarkistus eikä rakennesuunnittelu.
 keywords: vaara, tulva, tuuli, maanjäristys, seismiikka, siirtymä, heilunta, pohjaleikkausvoima, vedenpinta, ilmasto, skenaario, merenpinta, toisto, kerros, jaksonaika
-from: ff0d34d1
+from: cf376286
 ---
 
 Vasemman paneelin osio {{ui:Vaaran toisto}} toistaa vaaran avoimessa IFC-mallissa. Mallissa ei muuteta mitään.

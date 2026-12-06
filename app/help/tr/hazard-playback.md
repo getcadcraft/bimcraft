@@ -2,7 +2,7 @@
 title: Binada sel, rüzgâr veya deprem oynatın
 summary: Odalara yükselen su, her kata etki eden rüzgâr basıncı ya da katları sallayan bir deprem; bir plan ya da görünüş üzerinde zaman kaydırıcısıyla oynatılır. Varsayımları listelenmiş basit modeller; bir yönetmelik kontrolü ya da yapısal tasarım değildir.
 keywords: tehlike, sel, rüzgâr, deprem, sismik, ötelenme, yan salınım, taban kesme kuvveti, su seviyesi, iklim, senaryo, deniz seviyesi yükselmesi, oynatma, kat, periyot
-from: ff0d34d1
+from: cf376286
 ---
 
 Sol paneldeki {{ui:Tehlike oynatma}} bölümü, açık IFC modeli üzerinde bir tehlikeyi oynatır. Modelde hiçbir şey değişmez.

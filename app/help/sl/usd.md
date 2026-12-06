@@ -2,7 +2,7 @@
 title: Izvoz modela kot USD
 summary: Odprte modele IFC zapišite kot USD za upodobitev, sestavljanje prizorov in druge 3D programe, z razredom IFC, GlobalId in lastnostmi vsakega elementa.
 keywords: usd, usda, usdc, usdz, openusd, izvoz, ifc, globalid, lastnosti, etaže, discipline, sestavljanje prizora, archviz, upodobitev
-from: 2be5f7b8
+from: 579b7d32
 ---
 
 {{ui:USD}} na orodni vrstici zapiše, kar je odprto (vsak model, povezani modeli tam, kjer ste jih postavili), kot eno datoteko USD.

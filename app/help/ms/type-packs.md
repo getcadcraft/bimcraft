@@ -2,7 +2,7 @@
 title: Pek jenis: kongsi jenis dinding sebagai fail terbuka
 summary: Simpan jenis dinding bersama lapisan, bahan, tag dan kod pengelasan, serta keluarga, sebagai satu fail terbuka (JSON biasa atau IFC), dan tambahkannya ke projek lain. Jenis dinding bagi fail IFC daripada program lain juga boleh dibaca.
 keywords: pek jenis, jenis, jenis dinding, kongsi, eksport, import, pustaka, format terbuka, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, bahan, lapisan, templat, standard pejabat, keluarga
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## Apa yang anda akan lakukan

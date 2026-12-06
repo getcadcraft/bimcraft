@@ -151,6 +151,8 @@ if (args.includes('--walls')) {
   const r = spawnSync(process.execPath, ['--test', path.join(ROOT, 'tools/bimcraft-test/wall-precision.test.mjs'), path.join(ROOT, 'tools/bimcraft-test/material-library.test.mjs')], { stdio: 'inherit' });
   process.exit(r.status ?? 1);
 }
+// MW.45: Create similar (picked element -> drawing tool and settings) — tools/bimcraft-test/create-similar-test.mjs
+if (args.includes('--createsimilar')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/create-similar-test.mjs'))).createSimilarMode({ APP, ROOT, quiet }));
 // 0.8 D8.9 (session d89_PART_3): any projection — UTM, EPSG codes and your own — tools/bimcraft-test/crs-pick-test.mjs
 if (args.includes('--crspick')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/crs-pick-test.mjs'))).crsPickMode({ APP, ROOT, WebIFC, IfcModel, quiet }));
 // 0.8 D8.9 round 3 (session d89b_PART_3): place a model on the map, rewrite its projected system, reproject files — tools/bimcraft-test/georef-test.mjs
@@ -173,10 +175,14 @@ if (args.includes('--fammore')) process.exit(await (await import(path.join(ROOT,
 // 0.7 SU.878 (session bim-07): the I shape of BimCraft's analytical sections — tools/bimcraft-test/su878-test.mjs
 if (args.includes('--su878')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/su878-test.mjs'))).su878Mode({ APP, ROOT, WebIFC, IfcModel, quiet }));
 if (args.includes('--sx-tags')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/tags-test.mjs'))).sxTagsMode({ APP, ROOT, WebIFC, IfcModel, quiet, args }));   // 0.8 SU.915 + SU.889 (session sx-tags)
+if (args.includes('--project-info')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/project-info-test.mjs'))).projectInfoMode({ APP, ROOT, WebIFC, IfcModel, quiet, args }));   // 0.13 MW.83 (lane 1)
 if (args.includes('--ask')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/ask-test.mjs'))).askMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.8 AC.8 ★ (session bim_PART_2)
 if (args.includes('--clash-ids')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/checks-test.mjs'))).checksMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.12 AC.22 (lane bim-checks): clash_check, ids_check
+if (args.includes('--clash-sets')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/clash-sets-test.mjs'))).clashSetsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // ORS5.3 (lane mw-clash): clash groups, saved results, rule sets
 if (args.includes('--design')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/design-test.mjs'))).designMode({ APP, WebIFC, IfcModel, quiet }));   // 0.12 DOME.22: the Design checks
 if (args.includes('--furnish')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/furnish-test.mjs'))).furnishMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.8 EG.60 (session bim_PART_2)
+if (args.includes('--fit-check')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/fit-check-test.mjs'))).fitCheckMode({ ROOT, quiet }));   // 0.13 MW.64
+if (args.includes('--living')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/living-test.mjs'))).livingMode({ ROOT, quiet }));   // 0.13 MW.100: Living checks
 if (args.includes('--program-mass')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/program-mass-test.mjs'))).programMassMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.8 EG.58 (session bim_PART_2)
 if (args.includes('--permit')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/permit-test.mjs'))).permitMode({ APP, ROOT }));   // 0.8 EG.44 (session bim_PART_2)
 if (args.includes('--scan-walls')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/scan-walls-test.mjs'))).scanWallsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.8 EG.37 spike (session bim_PART_2)
@@ -191,9 +197,13 @@ if (args.includes('--people')) process.exit(await (await import(path.join(ROOT, 
 if (args.includes('--phases')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/phases-test.mjs'))).phasesMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.8 EG.59 (session bim_PART_2)
 if (args.includes('--ifcsolids')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/ifc-solids-test.mjs'))).ifcSolidsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.8 DC.115 (session ifc_PART_3)
 if (args.includes('--schedule')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/schedule-test.mjs'))).scheduleMode({ APP, ROOT, quiet }));   // 0.8 SU.931 (session ifc-08)
+if (args.includes('--schedule-resources')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/schedule-resources-test.mjs'))).scheduleResourcesMode({ APP, ROOT, quiet }));   // 0.13 MW.114: crews, equipment and formwork on the 4D schedule
+if (args.includes('--fee-time')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/fee-time-test.mjs'))).feeTimeMode({ APP, ROOT, quiet }));   // 0.13 MW.115: time against the fee
 // 0.5 part 3 track BM (session bim-model): the building tools — tools/bimcraft-test/model-test.mjs
 if (args.includes('--gh3ui')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/gh3ui-test.mjs'))).gh3uiMode({ APP, ROOT, quiet }));   // 0.8 GH.3 A/C (gh3ui_PART_3)
 if (args.includes('--units09')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/units-gh3a-09-test.mjs'))).units09Mode({ APP, ROOT, quiet }));   // 0.9 GH.3-A frame tab, Problems, Points (units-gh3a-09)
+if (args.includes('--opening-preview')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/opening-preview-test.mjs'))).openingPreviewMode({ APP, ROOT, quiet }));   // MW.86: the clickable door and window picture
+if (args.includes('--niche')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/niche-test.mjs'))).nicheMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));
 if (args.includes('--lib-openings')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/library-openings-test.mjs'))).libOpeningsMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));
 if (args.includes('--addbuilding')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/addbuilding-test.mjs'))).addBuildingMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.12 FX.573 (dome23 wizard): a second building in the open model
 if (args.includes('--model')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/model-test.mjs'))).modelMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));
@@ -208,6 +218,12 @@ if (args.includes('--make-regs-sample')) {
   console.log(`${out}: ${r.bytes} bytes, ${r.rooms} rooms, ${r.stairs} stairs; ${r.sum.meets} meet, ${r.sum.fails} fail`);
   process.exit(0);
 }
+if (args.includes('--make-uk-sample')) {   // 0.13 FX.722: the small model for the England draft pack (tools/bimcraft-test/make-uk-sample.mjs)
+  const out = path.resolve(args[args.indexOf('--make-uk-sample') + 1] || 'uk-pack-sample.ifc');
+  const r = await (await import(path.join(ROOT, 'tools/bimcraft-test/make-uk-sample.mjs'))).makeUkSample({ APP, WebIFC, IfcModel, quiet, out });
+  console.log(`${out}: ${r.bytes} bytes, ${r.doors} doors`);
+  process.exit(0);
+}
 if (args.includes('--regs')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/regs-test.mjs'))).regsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));
 // 0.6 (session bim-draw): the 0.6 drawing work — tools/bimcraft-test/draw06-test.mjs
 // 0.7 (session massing): CivilCraft's building masses developed in BimCraft — tools/bimcraft-test/mass07-test.mjs
@@ -215,6 +231,10 @@ if (args.includes('--mass07')) process.exit(await (await import(path.join(ROOT, 
 // 0.12.1 DOME.20 / DOME.21: raised and sunk floor areas, stair and ramp cuts, half walls — tools/bimcraft-test/dome20-test.mjs
 if (args.includes('--dome20')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/dome20-test.mjs'))).dome20Mode({ APP, WebIFC, IfcModel, quiet }));
 // 0.12 DOME.28-DOME.30 (lane draw): framed floors, ceilings by outline, access hatches — tools/bimcraft-test/dome23draw-test.mjs
+// 0.13 MW.108: beam-and-block floors — tools/bimcraft-test/beam-block-test.mjs
+if (args.includes('--beamblock')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/beam-block-test.mjs'))).beamBlockMode({ APP, WebIFC, IfcModel, quiet }));
+// 0.13 MW.113: sunshades on windows — tools/bimcraft-test/sunshade-test.mjs
+if (args.includes('--sunshade')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/sunshade-test.mjs'))).sunshadeMode({ APP, WebIFC, IfcModel, quiet }));
 if (args.includes('--dome23draw')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/dome23draw-test.mjs'))).dome23drawMode({ APP, WebIFC, IfcModel, quiet }));
 if (args.includes('--draw06')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/draw06-test.mjs'))).draw06Mode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));
 // 0.6 DF.29 (session bim-draw): pipes and ducts — tools/bimcraft-test/mep-test.mjs
@@ -266,6 +286,8 @@ if (args.includes('--picture')) process.exit(await (await import(path.join(ROOT,
 if (args.includes('--views09')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/views09-test.mjs'))).views09Mode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));
 // 0.8 SU.1055 (session bim-08): pen overrides — tools/bimcraft-test/pens-test.mjs
 if (args.includes('--pens')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/pens-test.mjs'))).pensMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));
+// MW.70: doors that open as you walk up to them — tools/bimcraft-test/walkdoors-test.mjs
+if (args.includes('--walkdoors')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/walkdoors-test.mjs'))).walkDoorsMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));
 // 0.8 SU.1055 (session bim-08): a stair from a sketch — tools/bimcraft-test/stairsketch-test.mjs
 if (args.includes('--stairsketch')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/stairsketch-test.mjs'))).stairSketchMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));
 // 0.11 SU.1807 (bim-inbox-11): the pen reads into the stair sketch — tools/bimcraft-test/pen-bim-test.mjs
@@ -302,6 +324,7 @@ if (args.includes('--libkinds')) process.exit(await (await import(path.join(ROOT
 if (args.includes('--typepack')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/type-pack-test.mjs'))).typePackMode({ APP, ROOT, WebIFC, IfcModel, quiet }));
 if (args.includes('--joinstyle')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/wall-joinstyle-test.mjs'))).joinStyleMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // 0.9 WT.5 (walls-join-10): join style, layer priority
 if (args.includes('--schedules')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/schedules-test.mjs'))).schedulesMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // 0.10 BK.39 / BK.29 / BK.149 / BK.61 / BK.142 / BK.47 (bk-r3-schedules-10): schedule set-ups, the office standard, finishes, exports, specifications
+if (args.includes('--stretch')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/stretch-ceiling-test.mjs'))).stretchMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // MW.55: stretch ceiling take-off
 if (args.includes('--typeswap')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/wall-typeswap-test.mjs'))).typeSwapMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // 0.10 BK.7 / BK.16 (bk-typeswap-10): type swap, the what-moved report, LOD tag
 if (args.includes('--joins')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/wall-joins-test.mjs'))).joinsMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // 0.9 FX.60: the stored join record
 if (args.includes('--wallshape')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/wall-shape-test.mjs'))).wallShapeMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.9 WT.6: attach, profile, slant, wall openings
@@ -325,6 +348,8 @@ if (args.includes('--dayone')) process.exit(await (await import(path.join(ROOT, 
 if (args.includes('--addonapi16')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/addon-api16-test.mjs'))).addonApi16Mode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.12 #1997: add-on API 1.6 (equipment, fixtures, devices, line sets, tools behind a kept grant)
 if (args.includes('--placeagents')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/place-agents-test.mjs'))).placeAgentsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.12 #1981: the placing tools for assistants and scripts (place-agents.js)
 if (args.includes('--assistsame'))process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/assist-same-test.mjs'))).assistSameMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // 0.10 BK.83: assistant tools = the person's commands, one undo step each; no AI in the apps
+if (args.includes('--snap')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/snap-test.mjs'))).snapMode({ APP, ROOT, quiet, args }));   // 0.12.2 FX.718: the one snap list, its settings and the Studio default
+if (args.includes('--dims')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/dims-test.mjs'))).dimsMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // 0.12.2 FX.717: dimensions, chains, angles, spot levels, text
 if (args.includes('--modify')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/modify-test.mjs'))).modifyMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));
 if (args.includes('--ops')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/ops-test.mjs'))).opsMode({ APP, ROOT, WebIFC, IfcModel, quiet, args }));   // 0.7 LC.12 / LC.20 (bim-ops)
 if (args.includes('--extra2')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/extra2-test.mjs'))).extra2Mode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // 0.6 DC.22 / LC.12 / LC.20 (bim-extra_PART_2)
@@ -2233,6 +2258,44 @@ async function colorMode() {
     ok(pix.fields.length > 10 && c.colorOf.size === mm.elements, path.basename(file) + ': ' + pix.fields.length + ' fields for ' + mm.elements + ' elements in ' + ms.toFixed(0) + ' ms; by class ' + c.legend.length + ' legend rows');
   }
   ifcm.close();
+  console.log('== ready looks (MW.63)');
+  const L = await import(path.join(APP, 'looks.js'));
+  const lum = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  const blackContrast = (h) => (lum(h) + 0.05) / 0.05;
+  const wh = L.lookBy(ix, 'white'), whAll = L.lookBy(ix, 'white', { keepGlass: false }), pa = L.lookBy(ix, 'pastel');
+  ok(wh.kind === 'category' && wh.legend.length === 1 && wh.legend[0].color === L.WHITE.light && wh.legend[0].count === wh.colorOf.size && wh.keepGlass === true, 'white: one legend row, one colour, colorBy\'s shape');
+  ok(whAll.colorOf.size === ix.keys.length && [...whAll.colorOf.values()].every((c) => c === L.WHITE.light), 'white with Keep glass off: every element white (' + whAll.colorOf.size + ')');
+  ok(L.lookBy(ix, 'white', { theme: 'dark' }).legend[0].color === L.WHITE.dark && L.WHITE.dark !== L.WHITE.light, 'white on Model is a light grey, so it stays visible');
+  ok(pa.legend.map((l) => l.kind + ':' + l.count).join() === 'wall:6,floor:1,door:1,furniture:1,stair:2' || pa.legend.reduce((a, l) => a + l.count, 0) === ix.keys.length, 'pastel: ' + pa.legend.map((l) => l.kind + ':' + l.count).join(', ') + '; every element in one kind');
+  ok(pa.legend.every((l) => l.keys.length === l.count && l.color === L.PASTEL.light[l.kind]) && pa.colorOf.get(ids['W-101']) === L.PASTEL.light.wall && pa.colorOf.get(ids['D-101']) === L.PASTEL.light.door, 'pastel: wall and door get their own kind colour');
+  const creatable = ['IfcWall', 'IfcWallStandardCase', 'IfcCurtainWall', 'IfcSlab', 'IfcCovering', 'IfcRoof', 'IfcDoor', 'IfcWindow', 'IfcStair', 'IfcStairFlight', 'IfcRamp', 'IfcRailing', 'IfcFurniture', 'IfcFurnishingElement',
+    'IfcColumn', 'IfcBeam', 'IfcMember', 'IfcFooting', 'IfcPipeSegment', 'IfcDuctSegment', 'IfcFlowTerminal', 'IfcLightFixture', 'IfcSanitaryTerminal', 'IfcAirTerminal', 'IfcOutlet', 'IfcAlarm', 'IfcFireSuppressionTerminal', 'IfcElectricAppliance',
+    'IfcElectricDistributionBoard', 'IfcPump', 'IfcBoiler', 'IfcGeographicElement', 'IfcSign', 'IfcBuildingElementProxy'];
+  const kindsSeen = new Set(creatable.map(L.kindOf));
+  ok(creatable.every((c) => L.KINDS.includes(L.kindOf(c))) && L.kindOf('IfcSomethingNew') === 'other' && L.kindOf('') === 'other' && L.kindOf(undefined) === 'other', 'every class the app can create falls in a kind; an unknown one in Other');
+  ok(L.KINDS.length === 11 && L.KINDS.every((k) => kindsSeen.has(k)), 'eleven kinds, each reached by a class: ' + [...kindsSeen].join());
+  ok(L.kindOf('IfcWallStandardCase') === 'wall' && L.kindOf('IfcStairFlight') === 'stair' && L.kindOf('IfcFooting') === 'structure' && L.kindOf('IfcPipeSegment') === 'services' && L.kindOf('IfcSlab') === 'floor', 'subtypes follow their group');
+  for (const th of ['light', 'dark']) {
+    const cols = L.KINDS.map((k) => L.PASTEL[th][k]);
+    const minC = Math.min(...cols.map(blackContrast));
+    ok(cols.length === 11 && cols.every((c) => /^#[0-9a-f]{6}$/i.test(c)) && minC >= 7, th + ': 11 colours; black text contrast at least ' + minC.toFixed(1) + ' (needs 7)');
+    const dist = (a, b) => Math.hypot(...[1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)));
+    let minD = 999; for (let i = 0; i < cols.length; i++) for (let j = i + 1; j < cols.length; j++) minD = Math.min(minD, dist(cols[i], cols[j]));
+    ok(minD >= 30, th + ': every two kinds differ (smallest colour distance ' + minD.toFixed(0) + ', needs 30)');
+  }
+  ok(blackContrast(L.WHITE.light) >= 7 && blackContrast(L.WHITE.dark) >= 7, 'white model colours read with black text');
+  const lsc = L.lookSchemeOf({ ...pa, legend: pa.legend.map((l) => (l.kind === 'wall' ? { ...l, color: '#112233' } : l)) });
+  const lrs = P.readScheme(JSON.stringify(lsc));
+  const lap = lrs.ok && L.applyLookScheme(ix, lrs.scheme);
+  ok(lrs.ok && lrs.scheme.look === 'pastel' && lap.colorOf.get(ids['W-101']) === '#112233' && lap.colorOf.get(ids['D-101']) === L.PASTEL.light.door.toLowerCase(), 'scheme round trip with a look: the changed wall colour is kept, the rest as before');
+  const wsc = P.readScheme(JSON.stringify(L.lookSchemeOf(wh)));
+  ok(wsc.ok && wsc.scheme.look === 'white' && wsc.scheme.keepGlass === true && L.applyLookScheme(ix, wsc.scheme).colorOf.size === wh.colorOf.size, 'white scheme round trip keeps Keep glass');
+  ok(!P.readScheme({ format: 'bimcraft-color-scheme', version: 1, look: 'neon', kinds: [] }).ok && P.readScheme({ format: 'bimcraft-color-scheme', version: 1, look: 'neon' }).error === 'look', 'an unknown look is refused (error look: the app says "not a BimCraft color scheme")');
+  ok(!P.readScheme({ format: 'bimcraft-color-scheme', version: 1, look: 'pastel', kinds: [{ kind: 'wall', color: 'red' }] }).ok === false && P.readScheme({ format: 'bimcraft-color-scheme', version: 1, look: 'pastel', kinds: [{ kind: 'wall', color: 'red' }] }).scheme.kinds[0].color === L.PASTEL.light.wall, 'a bad colour in a look scheme falls back to the default');
+  const gl = { keyBase: 0, ids: [1, 2, 3], keys: [1, 2, 3], value: (f, id) => ['IfcWall', 'IfcWindow', 'IfcCurtainWall'][id - 1] };
+  ok(L.lookBy(gl, 'white').colorOf.size === 1 && !L.lookBy(gl, 'white').colorOf.has(2) && L.lookBy(gl, 'white', { keepGlass: false }).colorOf.size === 3, 'Keep glass: windows and curtain walls keep their own look; off, they are white too');
+  const oldShape = { ...lsc }; delete oldShape.look;
+  ok(P.readScheme(JSON.stringify(oldShape)).error === 'field', 'the same file without the look key (what an older build would see) has no field: refused as a bad scheme, not a crash');
   console.log(bad ? '\n' + bad + ' FAILED, ' + good + ' passed' : '\nall ' + good + ' color checks passed');
   return bad ? 1 : 0;
 }

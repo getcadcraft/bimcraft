@@ -2,7 +2,7 @@
 title: Het werkvlak: instellen, tonen, recht erop kijken
 summary: Het werkvlak is het vlak dat modellijnen, modeltekst en de Werkvlakviewer gebruiken. Stel het in op een verdieping, een vlak, een benoemd referentievlak of een lijn; toon het in de weergaven; open de viewer om op een rechtopstaand vlak te tekenen.
 keywords: werkvlak, werkvlak instellen, werkvlak tonen, referentievlak, werkvlakviewer, benoemd vlak, vlak, verdieping, rechtopstaand vlak, verticaal vlak, tekenen op een wand, geveltekening, snap, uitlijning, ref-vlak
-from: 8aceee1d
+from: 0a10b5c2
 ---
 
 ## Wat u gaat doen

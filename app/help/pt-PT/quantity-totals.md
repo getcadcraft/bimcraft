@@ -2,7 +2,7 @@
 title: Somar quantidades, listar elementos e agendar espaços
 summary: Contar elementos e somar os seus comprimentos, áreas, volumes ou qualquer propriedade numérica, agrupados por qualquer propriedade; listar uma linha por elemento; ou agendar os espaços com as suas áreas e volumes. Cada um se transfere como CSV.
 keywords: quantidade, quantidades, medição, totais, soma, mapa, mapa de quantidades, boq, qto, csv, agrupar por, contar, comprimento, área, volume, espaços, salas, mapa de salas, mapa de áreas, lista de elementos
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## O que vai fazer

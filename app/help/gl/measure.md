@@ -2,7 +2,7 @@
 title: Medir distancias, áreas das caras e localizacións en 3D
 summary: Medir entre dous puntos dun modelo IFC con axuste ás esquinas e aos bordos, ler a diferenza en X, Y e Z, e medir a área dunha cara plana.
 keywords: medir, medición, distancia, lonxitude, cota, área, área da cara, axuste, esquina, bordo, cinta, regra, espazo libre, localización, latitude, lonxitude xeográfica, coordenadas, xeorreferencia, conversión de mapa, EPSG, levantamento, este, norte, WGS 84, datum
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## O que vai facer

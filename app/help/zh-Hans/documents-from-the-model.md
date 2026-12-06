@@ -2,7 +2,7 @@
 title: 由模型生成文档
 summary: 将规格说明或描述写成一个模板，其中包含工程量、属性和标记字段以及带单位的计算块，然后用打开的 IFC 文件填充，生成 PDF 或 Word 文档。
 keywords: 计算, 计算书, 计算块, 公式, 单位, mathcad, 文档, 规格说明, 说明, 描述, 模板, markdown, 报告, word, docx, pdf, 工程量, 明细表, 装修, 门表, 五金, documentcad
-from: 6a53226e
+from: 0f9cd450
 ---
 
 ## 你将完成的工作

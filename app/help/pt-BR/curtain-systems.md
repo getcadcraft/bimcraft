@@ -2,7 +2,7 @@
 title: "Sistemas de fachada-cortina: paredes envidraçadas em grade, com montantes"
 summary: Desenhe um sistema de fachada-cortina como uma parede ou aplique-o sobre uma face, depois defina suas linhas de grade e seus montantes. Ele é salvo como um IfcCurtainWall com seus painéis e montantes.
 keywords: sistema de fachada-cortina, parede-cortina, grade de fachada, montante, envidraçamento, vitrine, parede de vidro, painel, vidro, por face, face, volume, linha de grade, espaçamento, perfil, travessa, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## O que você vai fazer

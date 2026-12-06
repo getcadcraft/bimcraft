@@ -2,7 +2,7 @@
 title: Kaboni iliyomo na gharama kwenye ratiba
 summary: Jumlisha kaboni iliyomo ya modeli kutoka jedwali la vigezo wazi na linaloweza kuhaririwa, na gawanya bei kwenye ratiba ya 4D kuwa curve ya gharama na mtiririko wa fedha. Zote mbili zinaanzia thamani unazoandika au kuingiza.
 keywords: kaboni iliyomo, kaboni, co2, kgco2e, uzalishaji, jedwali la vigezo, epd, 5d, gharama, mtiririko wa fedha, curve ya s, gharama ya ratiba, bei, bei za ukadiriaji wa kiasi
-from: 83e82840
+from: bda60204
 ---
 
 ## Kaboni iliyomo

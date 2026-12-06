@@ -107,6 +107,7 @@
   "plates.loaded": "{n} bir ayaa laga soo rariyay \"{label}\".",
   "plates.reset": "Ku noqo taxanaha birta meel-hayaha.",
   "plates.reset.btn": "Isticmaal taxanaha birta meel-hayaha",
+  "plates.label": "Miiskaaga saxanka",
   "ends": "Dhammaadka saqafka (qaabka la qoray)",
   "ends.gable": "Dhammaadka gable",
   "ends.hip": "Dhammaadka hip",
@@ -160,5 +161,27 @@
   "cad.col.force": "Xoogga ugu weyn kN",
   "cad.col.plate": "Bir",
   "cad.col.source": "Miiska birta",
-  "cad.beyond": "ka baxsan miiska"
+  "cad.beyond": "ka baxsan miiska",
+  "truss.mouth": {
+    "one": "Qaybta xaraafka: {n} truss weyn oo ku dhammaanaya afka dhinaca. Waxay u baahan yihiin giridar truss ama darbi xamuul ah oo u qaadaya afka: xoogagga giridarka iyo cabbirka biimka ugu horreeya waxaa lagu soo daray qaybta (saldhigyadiisa iyo darbiyada ama tiirarka hoostooda LAMA NAQSHADEYNO halkan).",
+    "other": "Qaybta xaraafka: {n} truss weyn oo ku dhammaanaya afka dhinaca. Waxay u baahan yihiin giridar truss ama darbi xamuul ah oo u qaadaya afka: xoogagga giridarka iyo cabbirka biimka ugu horreeya waxaa lagu soo daray qaybta (saldhigyadiisa iyo darbiyada ama tiirarka hoostooda LAMA NAQSHADEYNO halkan)."
+  },
+  "truss.valleyload.main": "Qaybta xaraafka: {n} truss xaraaf ah ayaa saaran saqafka weyn (dhabarka dhinaca waa {ridge} mm kor ka sarreeya saxanka). Falcelinta dhammaadkooda waxay culeyska ku saaraan xarkaha sare ee trussyada weyn, trussyadaasna waa lagu naqshadeeyay iyaga.",
+  "truss.mouthgirder.note": {
+    "one": "Giridarka afka (giridar truss ama darbi u qaadaya dhinaca afka), fidinta {span} mm, oo u qaada {n} dhammaadka truss weyn: isku-darka ugu awoodda badan \"{name}\" wuxuu siinayaa M {M} kN·m, V {V} kN, falcelinta saldhigga {RA} kN iyo {RB} kN (D {dRA} / {dRB}, S {sRA} / {sRB} kN).",
+    "other": "Giridarka afka (giridar truss ama darbi u qaadaya dhinaca afka), fidinta {span} mm, oo u qaada {n} dhammaadka truss weyn: isku-darka ugu awoodda badan \"{name}\" wuxuu siinayaa M {M} kN·m, V {V} kN, falcelinta saldhigga {RA} kN iyo {RB} kN (D {dRA} / {dRB}, S {sRA} / {sRB} kN)."
+  },
+  "truss.mouthsize.nofb": "Cabbirka giridarka afka: miiska xoogagga noocan ma leh Fb (adkaynta foorarka), sidaas darteed giridarka lama cabbirin. Geli Fb si aad u hesho cabbir koowaad (waxay u baahan tahay modulus-ka qaybta {M} kN·m ÷ Fb).",
+  "truss.mouthsize.toobig": "Cabbirka giridarka afka: xitaa biim {id} ah ({b} × {d} mm) way ka weyn tahay (foorarka {pct} % Fb{defl}). Isticmaal giridar truss, glulam ama LVL, ama darbi xamuul ah: naqshadeeyaha truss-ka ayaa cabbirka sameeya.",
+  "truss.mouthsize.toobig.defl": ", hoos u dhaca {max} mm oo ka badan {limit} mm",
+  "truss.mouthsize.first": "Cabbirka koowaad ee giridarka afka, haddii uu yahay biim: {id} ({b} × {d} mm), foorarka {pct} % Fb {Fb} MPa × CD{defl}{bearing}. Jilicsanaanta, xirnaanta dhinacyada, ku xidhka lakabyada iyo tiirarka ama darbiyada hoostooda halkan lama hubinayo: waa shaqada naqshadeeyaha truss-ka.",
+  "truss.mouthsize.first.defl": ", hoos u dhaca dhimashada + barafka {max} mm{limit}",
+  "truss.mouthsize.first.limit": " (xadka {max} mm, fidin / {span})",
+  "truss.mouthsize.first.nolimit": " (xad lama geliyay, lama hubin)",
+  "truss.mouthsize.first.bearing": ", saldhig ugu yaraan {len} mm dhammaadkiiba {R} kN (Fcp {Fcp} MPa)",
+  "truss.valleyload.onmain": {
+    "one": "Trussyada xaraafka ee saqafka weyn: {n} truss weyn waxay qaadaan falcelinta dhammaadkooda sida culeys dhibic ah xarka sare (ugu weyn {id}: D {D} kN, S {S} kN, qiyaastii {x} mm ka fogaan bilowgiisa). Trussyadaas waa lagu naqshadeeyay, mid kasta barta panel-ka ee u gaarka ah.",
+    "other": "Trussyada xaraafka ee saqafka weyn: {n} truss weyn waxay qaadaan falcelinta dhammaadkooda sida culeys dhibic ah xarka sare (ugu weyn {id}: D {D} kN, S {S} kN, qiyaastii {x} mm ka fogaan bilowgiisa). Trussyadaas waa lagu naqshadeeyay, mid kasta barta panel-ka ee u gaarka ah."
+  },
+  "truss.valleyload.lost": "Trussyada xaraafka ee saqafka weyn: {ids} dhexdooda dhammaadka xaraafku wuxuu ku dhacaa meel uusan xarka sare lahayn (dusha ama ka dambeeya saldhigga), sidaas darteed culeyskaas LAMA JIRO naqshadeynta: hubi trussyadaas."
 }

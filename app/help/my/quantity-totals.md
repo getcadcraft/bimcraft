@@ -2,7 +2,7 @@
 title: ပမာဏများ စုပေါင်းခြင်း၊ element များ စာရင်းပြုခြင်းနှင့် space များ ဇယားဆွဲခြင်း
 summary: Element များကို ရေတွက်ပြီး ၎င်းတို့၏ အရှည်၊ ဧရိယာ၊ ထုထည် သို့မဟုတ် မည်သည့် နံပါတ် property ကိုမဆို ပေါင်းပါ၊ မည်သည့် property ဖြင့်မဆို အုပ်စုဖွဲ့ပါ; element တစ်ခုချင်းစီကို row တစ်ခုစီ စာရင်းပြုပါ; သို့မဟုတ် space များကို ၎င်းတို့၏ ဧရိယာနှင့် ထုထည်ဖြင့် ဇယားဆွဲပါ။ တစ်ခုစီကို CSV အဖြစ် ဒေါင်းလုဒ် လုပ်နိုင်သည်။
 keywords: quantity, quantities, takeoff, totals, sum, schedule, bill of quantities, boq, qto, csv, group by, count, length, area, volume, spaces, rooms, room schedule, area schedule, element list
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## လုပ်ဆောင်မည့်အရာ

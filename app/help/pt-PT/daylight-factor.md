@@ -2,7 +2,7 @@
 title: Estimar a luz natural em cada compartimento
 summary: O fator médio de luz natural de cada compartimento a partir das suas janelas, das suas superfícies interiores e do céu que cada janela vê, com o ângulo do céu medido no modelo. Uma estimativa de fase inicial de projeto, não uma simulação nem uma verificação regulamentar.
 keywords: luz natural, fator de luz natural, fator médio de luz natural, adf, componente vertical do céu, vsc, ganho solar, sol, valor g, grelha, fluxo dividido, componente do céu, componente refletida internamente, janela, envidraçamento, ângulo do céu, obstrução, sombreamento, varanda, beiral, refletância, transmitância, projeto inicial, análise, compartimentos, espaços
-from: 5f300a78
+from: e38556ad
 ---
 
 O separador {{ui:Luz natural}} do painel direito calcula o **fator médio de luz natural** de cada compartimento: quanta da luz de um céu encoberto no exterior chega ao compartimento, em média, como percentagem. Lê os compartimentos (espaços) e as janelas do modelo IFC aberto. Nada é alterado no modelo e nada é enviado para fora.

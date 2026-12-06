@@ -2,7 +2,7 @@
 title: Mennyiségek összegzése, elemek listázása és terek kimutatása
 summary: Elemek számlálása, hosszúságaik, területeik, térfogataik vagy bármely számtulajdonságuk összegzése bármely tulajdonság szerinti csoportosítással; elemenkénti sor listázása; vagy a terek kimutatása a területükkel és térfogatukkal. Mindegyik CSV-ként tölthető le.
 keywords: mennyiség, mennyiségek, mennyiségkimutatás, mennyiségi kiírás, összesítés, összeg, kimutatás, boq, qto, csv, csoportosítás, darabszám, hosszúság, terület, térfogat, terek, helyiségek, helyiségkimutatás, területkimutatás, elemlista
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## Mit fog tenni

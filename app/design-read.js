@@ -22,6 +22,7 @@ import { readDrawnFloors } from './model-floors.js';
 import { readRailings } from './res-railing.js';
 import { separatorLines } from './room-bounds.js';
 import { segDist, ringDist, inPoly, wallPoint } from './design-checks.js';
+import { placedFurniture, roomOpenings } from './furnish-model.js';   // 0.13 MW.100: the furniture and doors the fit check reads, read the same way
 
 const safe = (fn, dflt) => { try { return fn(); } catch (e) { console.error(e); return dflt; } };
 const list = (w, cls) => { try { return ids(w.api, w.mid, cls); } catch (e) { return []; } };
@@ -221,6 +222,15 @@ export function readDesignInput(ed, { t = (k) => k } = {}) {
       }
     }, null);
   }
+  // 0.13 MW.100 Living: the furniture standing in each room and the doors of its walls (furnish-model.js's reading, the one the fit check uses)
+  const pieces = [], doorsOf = new Map();
+  rooms.forEach((r, ri) => safe(() => {
+    const sg = lvById.get(r.storey)?.guid;   // furnish-model.js takes the level's GlobalId
+    if (!sg) return;
+    if (!doorsOf.has(r.storey)) doorsOf.set(r.storey, roomOpenings(ed, sg).doors);
+    r.doors = doorsOf.get(r.storey).filter((o) => inPoly([o.x, o.y], r.poly) || ringDist([o.x, o.y], r.poly) < 400);
+    for (const p of placedFurniture(ed, sg, r)) pieces.push({ guid: p.id, room: ri, family: p.family, name: [p.name, p.label].filter(Boolean).join(' '), x: p.x, y: p.y, rot: p.rot, w: p.w, d: p.d, h: p.h });
+  }, null));
   // what stops a fall: guard railings (not handrails), and walls as barriers
   const guards = safe(() => readRailings(w), []).filter((r) => r.kind === 'guard' && r.storey !== null).map((r) => ({ points: r.points.map((q) => { const p = toWorld(r.storey, q); return [p[0], p[1]]; }), z: toWorld(r.storey, r.points[0] || [0, 0], r.base)[2], height: r.height }));
   const solids = [];
@@ -231,5 +241,5 @@ export function readDesignInput(ed, { t = (k) => k } = {}) {
     for (let i = 0; i <= n; i++) { const q = wallPoint(x, x.len * i / n), p = toWorld(x.storey, q); pts.push([p[0], p[1]]); }
     for (let i = 0; i < n; i++) solids.push({ a: pts[i], b: pts[i + 1], t: x.t, z0: base, z1: base + x.height });
   }
-  return { levels, walls: wallList, openings, doorPoints, rooms, stairs, ramps, slabs, guards, solids, covered: new Set() };
+  return { levels, walls: wallList, openings, doorPoints, rooms, pieces, stairs, ramps, slabs, guards, solids, covered: new Set() };
 }

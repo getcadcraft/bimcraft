@@ -2,7 +2,7 @@
 title: Sümbolipalett
 summary: Leia elektri- ja santehnikasümbolid nime või pildi järgi, märgi tähega need, mida kasutad, ja paiguta need plaanile ühe klõpsuga.
 keywords: sümbolipalett, sümbolite tööriistariba nupp, sein järgib, sümbolid, elektrisümbolid, santehnikasümbolid, santehnikaplaan, WC-pott, tualett, pesukauss, valamu, vann, dušš, põrandakaev, puhastusava, aiakraan, boiler, ventiil, siiberventiil, külm vesi, soe vesi, heitvesi, õhutus, joonestiil, lemmikud, otsing
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## Mida sa teed

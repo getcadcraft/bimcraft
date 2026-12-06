@@ -2,7 +2,7 @@
 title: Tafatir qoys
 summary: Beddel parameters, qaacidooyin iyo solids qoys, muuji qaybaha parameter Haa / Maya, goo oo isku xidh solids, siiso xidhiidhiyayaal biyaha iyo tuubooyinka hawada, oo arag natiijada loo sawiray IFC ee kaydin doonta.
 keywords: tafatiraha qoysaska, tafatir qoys, parameter, parameters, qaacido, qaacidooyin, muuqaal, haa maya, solid, solids, sanduuq, extrusion, extrude, revolve, sweep, profile, arc, boolean, booleans, cut, join, difference, union, handle, handles, work plane, sketch, qoys cusub, xidhiidhiye, xidhiidhiyayaal, port, ports, xidhiidhiyaha tuubada, xidhiidhiyaha tuubada hawada, biyo-dhigga, biyo-gelinta
-from: 1ab31c10
+from: ee52caf1
 ---
 
 ## Fur tafatiraha

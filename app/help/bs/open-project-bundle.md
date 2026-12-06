@@ -2,7 +2,7 @@
 title: Otvaranje paketa projekta
 summary: Paket projekta je jedan zip sa modelom, njegovim pogledima, listovima i grupama svojstava. Otvorite ga, prikažite pogled sa njegovim spratom i slojevima, otvorite list i pogledajte svojstva u grupama samog projekta.
 keywords: paket, paket projekta, ccbundle, zip, pogledi, mapa pogleda, listovi, knjiga listova, kombinacija slojeva, grupe svojstava, standardi, pln, šablon
-from: b5b86e8f
+from: f027c25d
 ---
 
 ## Šta ćete uraditi

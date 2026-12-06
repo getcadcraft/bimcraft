@@ -2,7 +2,7 @@
 title: Unidades split, VRF e fan coils
 summary: Posicione unidades internas de parede, cassete e dutadas, unidades externas split simples e VRF (bomba de calor ou recuperação de calor), juntas refnet, fan coils de 2 ou 4 tubos, chillers refrigerados a ar e a água e bombas de calor ar-água, cada um com as suas conexões de refrigerante, água, condensado e duto, e desenhe os conjuntos de linhas e as tubulações de água entre eles.
 keywords: chiller, chiller refrigerado a ar, chiller refrigerado a água, chiller hidrônico, bomba de calor ar-água, monobloco, recuperação de calor, vrv, água de condensação, água gelada, ifcchiller, split, mini split, multi split, vrf, vrv, fluxo de refrigerante variável, bomba de calor, unidade interna, unidade externa, unidade condensadora, parede, cassete, dutada, embutida, fan coil, fcu, 2 tubos, 4 tubos, refnet, junta de derivação, junta em Y, conjunto de linhas, refrigerante, linha de líquido, linha de gás, linha de sucção, acr, cobre, condensado, hvac, ifcunitaryequipment, splitsystem, ifcpipefitting
-from: a2a0bd02
+from: 5090bed4
 ---
 
 ## O que você vai fazer

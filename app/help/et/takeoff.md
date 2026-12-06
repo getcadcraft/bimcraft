@@ -2,7 +2,7 @@
 title: Kogused TakeoffCraft-ile
 summary: Ühe klõpsuga saadab mudeli kogused TakeoffCraft-ile – seinad tüübi järgi, katused kaldpinna järgi, harjad, nõod ja orud, vundamendid, uksed ja aknad, kapid, elektriseadmed, korruste pindala ning saematerjali lõikenimekiri – märgituna iga korruse plaanil, erialapakettide koostetega üksustel.
 keywords: koguste arvestus, kogusehinnang, hinnang, hindamine, materjalinimekiri, materjalide loend, takeoffcraft, kogused, seinapindala, katuse pindala, katusruudud, vundamendi tald, betoon, kuupjardid, lõikeloend, saematerjal, erialapakett, koost
-from: c5a745af
+from: 62170c53
 ---
 
 ## Mida sa teed

@@ -2,7 +2,7 @@
 title: Markera element som kontrollerade eller fältverifierade
 summary: Ett element som lästs från en PDF eller en skanning är ej verifierat tills du kontrollerar det. Markera element som kontrollerade, eller som fältverifierade (LOD 500) med vem som mätte, när och hur, och lämna över en as-built-modell som säger vilket som är vilket.
 keywords: ej verifierad, verifierad, kontrollerad, fältverifierad, as built, as-built, lod 500, avslutning, överlämning, uppmätt på plats, måttband, laser, skanning, mätning, befintlig byggnad, ändring, markera som kontrollerad, verifiering, steg 7
-from: df35d908
+from: a5c1e115
 ---
 
 ## Vad du gör

@@ -2,7 +2,7 @@
 title: Merkitse elementit tarkistetuiksi tai työmaalla vahvistetuiksi
 summary: PDF:stä tai skannauksesta luettu elementti on vahvistamaton, kunnes se tarkistetaan. Merkitse elementit tarkistetuiksi tai työmaalla vahvistetuiksi (LOD 500) ja kirjaa, kuka mittasi, milloin ja miten. Luovuta toteutusmalli, josta näkyy, mikä on mitä.
 keywords: vahvistamaton, vahvistettu, tarkistettu, työmaalla vahvistettu, toteutusmalli, LOD 500, luovutus, mitattu työmaalla, mittanauha, laser, skannaus, mittaus, olemassa oleva rakennus, muutos, merkitse tarkistetuksi, varmennus, vaihe 7
-from: df35d908
+from: a5c1e115
 ---
 
 ## Mitä teet

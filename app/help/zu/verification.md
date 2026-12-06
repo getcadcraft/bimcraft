@@ -2,7 +2,7 @@
 title: Maka izinto njengezihloliwe noma eziqinisekiswe endaweni
 summary: Into efundwe kwi-PDF noma eskenwe ayiqinisekisiwe kuze uyihlole. Maka izinto njengezihloliwe, noma njengeziqinisekisiwe endaweni (LOD 500) ngokuthi ubani, nini nangaphi, bese unikeza imodeli ye-as-built esho okuyiyo.
 keywords: akuqinisekisiwe, kuqinisekisiwe, kuhloliwe, eziqinisekiswe endaweni, as built, as-built, lod 500, ukuvala, ukunikezela, kulinganiswe endaweni, ithepi, ilaser, ukuskena, ukuhlola umhlaba, isakhiwo esikhona, ukushintsha, maka njengokuhlolwe, ukuqinisekiswa, isigaba 7
-from: df35d908
+from: a5c1e115
 ---
 
 ## Okuzokwenza

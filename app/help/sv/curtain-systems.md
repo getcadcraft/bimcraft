@@ -2,7 +2,7 @@
 title: "Gardinväggssystem: glasväggar på ett rutnät, med poster"
 summary: Rita ett gardinväggssystem som en vägg eller lägg det på en yta, och ange sedan dess rutnätslinjer och poster. Det sparas som en IfcCurtainWall med sina glasfält och poster.
 keywords: gardinväggssystem, gardinvägg, gardinrutnät, post, glasning, butiksfasad, glasvägg, panel, glasfält, på yta, yta, massa, rutnätslinje, avstånd, profil, rigel, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## Vad du gör

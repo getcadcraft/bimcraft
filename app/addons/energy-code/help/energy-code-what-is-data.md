@@ -12,7 +12,7 @@ A pack holds **numbers, units, clause numbers and short labels written by us**, 
 
 ## What it never holds
 
-- **The code's text.** California's building standards are thirteen parts (Title 24). They are published by the International Code Council, the National Fire Protection Association and IAPMO under their own copyright claims, and are free to read only on their own viewers. We list the parts and link to those viewers; we do not copy, summarise or host the text, and the add-on is never a copy of the code.
+- **The code's text.** California's building standards are thirteen parts (Title 24). They are published by the International Code Council, the National Fire Protection Association and IAPMO under their own copyright claims, and are free to read only on their own viewers. We list the parts and link to those viewers; we do not copy, summarize or host the text, and the add-on is never a copy of the code.
 - **A result that counts as compliance.** The 2025 Energy Code has no Energy Design Rating. Its performance path works in source energy and long-term system cost and must be run in software the Energy Commission has approved. The Energy code check does the prescriptive package and the mandatory minimums only, and says so.
 - **Local amendments.** A city or county can amend the code. The California pack is the state's.
 

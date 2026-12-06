@@ -2,7 +2,7 @@
 title: Čelični spulovi cijevi i listovi spulova
 summary: Razrežite čeličnu sučeono zavarenu cijev na najduži spul i na montažne varove koje postavite, numerišite ih i preuzmite list za svaki spul (3D prikaz, dužine rezanja, fitinzi, varovi, spisak materijala) kao PDF i CSV; kanali dobijaju listu rezanja pravih komada.
 keywords: spul, spulovi, list spula, izometrija, izrada, prefabrikacija, montažni var, radionički var, sučeoni var, dužina rezanja, lista rezanja, spisak materijala, bom, čelična cijev, specifikacija 40, broj linije, lista rezanja zračnih kanala, komadi kanala
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## Šta ćete raditi

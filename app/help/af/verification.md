@@ -2,7 +2,7 @@
 title: Merk elemente as nagegaan of veldgeverifieer
 summary: 'n Element wat uit 'n PDF of 'n skandering gelees word, is ongeverifieer totdat jy dit nagaan. Merk elemente as nagegaan, of as veldgeverifieer (LOD 500) met wie dit gemeet het, wanneer en hoe, en lewer 'n as-gebou-model wat sê watter is watter.
 keywords: ongeverifieer, geverifieer, nagegaan, veldgeverifieer, as gebou, as-gebou, lod 500, afsluiting, oorhandiging, op terrein gemeet, meetband, laser, skandering, opmeting, bestaande gebou, verandering, merk as nagegaan, verifikasie, fase 7
-from: df35d908
+from: a5c1e115
 ---
 
 ## Wat jy sal doen

@@ -1,5 +1,7 @@
 {
   "@locale": "gl",
+  "@name": "Galego",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "ui.printstage": "Escenario de impresión",
   "ui.printstage.title": "Dispoña as pezas na mesa da impresora e envíeas á impresora",
   "ps.title": "Escenario de impresión",

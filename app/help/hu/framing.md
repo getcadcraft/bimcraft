@@ -2,7 +2,7 @@
 title: Falak, padlók és tetők vázolása
 summary: Fal-állórudakat, pászmákat, áthidalókat, gerendákat, szarufákat vagy rácsos tartókat készít a modellből, és a modellel együtt tartja meg; a falak, nyílások, padlók vagy a tető változásakor újra elkészülnek, a Faanyag kimutatás pedig a vágólista.
 keywords: TJI, I-gerenda, gerenda-fesztávtáblázat, táblázat betöltése, vázolás, váz, állórúd, pászma, felső pászma, áthidaló, főállórúd, pótállórúd, nyílás szélső állórúdja, rövid állórúd, küszöb, merevítő elem, sarok, kaliforniai sarok, T-csatlakozás, gerenda, peremgerenda, szegélygerenda, szarufa, gerincszarufa, völgyszarufa, pótszarufa, gerincgerenda, mennyezeti gerenda, kötőgerenda, rácsos tartó, faanyag, vágólista, deszkaláb, 2x4, 2x6, távolság, tengelytáv
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## Mit fog csinálni

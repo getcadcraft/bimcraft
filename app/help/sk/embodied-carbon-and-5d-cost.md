@@ -2,7 +2,7 @@
 title: Vtelený uhlík a náklady v harmonograme
 summary: Sčítajte vtelený uhlík modelu z otvorenej, upraviteľnej tabuľky faktorov a rozložte ceny do 4D harmonogramu na krivku nákladov a peňažných tokov. Oboje vychádza z hodnôt, ktoré zadáte alebo importujete.
 keywords: vtelený uhlík, uhlík, embodied carbon, co2, kgco2e, emisie, tabuľka faktorov, epd, 5d, náklady, peňažný tok, s-krivka, náklady harmonogramu, ceny, ceny výkazu výmer
-from: 83e82840
+from: bda60204
 ---
 
 ## Vtelený uhlík

@@ -2,7 +2,7 @@
 title: Desenarea imaginii cu alt program
 summary: Trasorul nostru de cale desenează imaginea Randare; un alt program o poate desena doar printr-un supliment de motor de randare în CadCraft Studio. Ce se transmite și de ce unele programe nu sunt oferite niciodată.
 keywords: randare, motor, program extern, motor din supliment, studio, fundal, coadă, usd, gltf, desenată de, blender, gpl
-from: 652b413c
+from: d7eb620b
 ---
 
 Imaginea din {{ui:Randare}} este desenată de **motoarele noastre**: Rapid și Trasorul de cale, în browser și în CadCraft Studio. Un alt program o poate desena doar când un **supliment de motor de randare** o aduce: vezi [Adăugarea unui motor de randare cu un supliment](topic:render-engine-addons). Pentru a duce scena într-un alt program și a continua lucrul acolo, folosiți [Deschiderea scenei într-un alt program](topic:render-open-in) sau [Trimiterea scenei către un motor de joc](topic:render-unreal).

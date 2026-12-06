@@ -2,7 +2,7 @@
 title: Renderda mudeli pilt
 summary: Tee 3D-vaatest päevavalguslik pilt: taevas, päike sinu asukoha laiuskraadil, pehmed varjud, klaasist aknad; WebGPU-ga kiirte jälgimine graafikakaardil koos taevade, kaamera, valguse segamise, toonimise, udu ja renderdamise järjekorraga.
 keywords: renderda, eelseade, eelseaded, stseenieelseade, sisemine, väline, lõikevaade, öö, ühe klõpsuga, renderdamine, kiirte jälgimine, globaalne valgustus, peegeldused, murdumine, kvaliteetne, foto, fotorealistlik, realistlik, pilt, kujutis, png, taevas, päike, päevavalgus, varjud, pehmed varjud, ümbritsev okluusioon, klaas, aknad, metall, materjalid, säritus, heledus, pilves, hämarik, stuudio, esitlus, visualiseerimine, webgpu, müra vähendamine, füüsikaline taevas, hdri, ies, terava ala sügavus, panoraam, valgebalanss, valguse segamine, renderdamise elemendid, exr, 16-bitine png, udu, valguskiired, renderdamise järjekord
-from: beb74cc7
+from: fe98df4c
 ---
 
 {{ui:Renderda}} tööriistaribal teeb 3D-vaatest pildi, mis näeb välja nagu päevavalgus: taevas, päike seal, kus asub sinu asukoha laiuskraad, pehmed varjud, valgus kogu taevast, mis tumedamaks teeb nurgad, ja värvid, mis võivad näida nagu klaas või metall. Mudelit ega faili ei muudeta.

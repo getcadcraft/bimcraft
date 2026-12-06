@@ -2,7 +2,7 @@
 title: I-analyze ang structural frame
 summary: Mga puwersa, reaksyon at deflection ng mga beam, column at brace ng model sa ilalim ng mga load case at combination na itinakda mo, nakatago sa IFC. Pantulong sa analysis, hindi code check.
 keywords: analysis, units, feet and inches, display unit, structural analysis, design checks, utilisation, rolled, welded, AISC 360, EN 1993-1-1, frame analysis, analytical model, stiffness method, loads, load case, combination, dead load, live load, self weight, own weight, reactions, bending moment, shear, axial force, deflection, deflected shape, supports, pinned, fixed, release, report, pdf, csv, craftscript, frame3d, beams, columns, members
-from: b93b58c4
+from: 65507b1b
 ---
 
 Hinahanap ng tab na {{ui:Analysis}} sa kanan ang mga puwersa sa mga beam, column at brace ng bukas na model, ang mga reaksyon sa paanan ng column, at kung gaano kabaluktot ang mga member, para sa mga load na ibibigay mo.

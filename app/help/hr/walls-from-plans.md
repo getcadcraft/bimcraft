@@ -2,7 +2,7 @@
 title: Zidovi iz skupa tlocrta (PDF ili skeniranje)
 summary: Pretvorite stranice PDF-a ili skenirani crtež u zidove, vrata i prozore, jedna razina za svaku stranicu, uz stranicu zadržanu ispod svakog tlocrta.
 keywords: pdf, tlocrti, skup tlocrta, skeniranje, skenirani crtež, tiff, ucrtavanje, zidovi iz PDF-a, zidovi iz skeniranja, razine, stranice, mjerilo, vrata, prozori, zamah, podprozornik, podloga
-from: b70d9db7
+from: 1939c396
 ---
 
 ## Što ćete učiniti

@@ -2,7 +2,7 @@
 title: Indawo yokwakha, isakhiwo kuyo namazinga
 summary: Dweba umumo wendawo yokwakha, mise futhi uphendule isakhiwo endaweni, engeza amazinga ngobude obunikeziwe noma wehlukanise ubude besakhiwo, futhi udwebe esitezini oyikhethile.
 keywords: indawo yokwakha, ipulani yendawo, umugqa wesakhiwo, ukuhlehla, ilungelo lokusebenzisa, ilungelo lendlela, umkhawulo wepropathi, ipulazi, isiza, umkhawulo, ukumiswa kwesakhiwo, phendula isakhiwo, misa isakhiwo, amazinga, izitezi, amaphansi, engeza amazinga, ukuhlukanisa ubude, ubude phakathi kwamazinga, IfcSite, IfcBuilding, IfcBuildingStorey, isakhiwo sendawo
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Okuzokwenza

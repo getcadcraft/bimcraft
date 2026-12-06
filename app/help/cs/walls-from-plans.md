@@ -2,7 +2,7 @@
 title: Stěny z sady výkresů (PDF nebo sken)
 summary: Převeďte stránky PDF nebo naskenovaného výkresu na stěny, dveře a okna, jedno podlaží pro každou stránku, s ponechanou stránkou pod každým půdorysem.
 keywords: pdf, výkresy, sada výkresů, sken, naskenovaný výkres, tiff, obkreslení, stěny z pdf, stěny ze skenu, podlaží, stránky, měřítko, dveře, okna, otvírání, parapet, podklad
-from: b70d9db7
+from: 1939c396
 ---
 
 ## Co uděláte

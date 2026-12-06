@@ -53,7 +53,7 @@ export function yieldProblems(res, { arrays = [] } = {}) {
       'pv.note.clear': 'The sky is the clear-sky ceiling: an upper bound, not a yield forecast. Type your own monthly totals for an estimate.',
       'pv.note.starter': 'The module, losses or inverter are starter values. Replace them with the maker\'s datasheet and your project\'s figures.',
       'pv.note.diffuse': 'Cast shadows reduce the direct sunlight only; the diffuse light is not reduced by what blocks part of the sky.',
-      'pv.note.linear': 'A shaded part of an array loses power in proportion; bypass diodes, string mismatch and optimizers are not modelled.',
+      'pv.note.linear': 'A shaded part of an array loses power in proportion; bypass diodes, string mismatch and optimizers are not modeled.',
       'pv.note.temp': 'The air temperature is one daytime value for each month, not an hourly series.',
     }[n.key];
     if (text) out.push(P(n.key.replace(/^pv\./, ''), 'note', text));

@@ -2,7 +2,7 @@
 title: Analiza konstrukcijskega okvirja
 summary: Sile, reakcije in pomiki nosilcev, stebrov in diagonal modela pod obtežnimi primeri in kombinacijami, ki jih nastavite, shranjeni v IFC. Pripomoček za analizo, ne preverjanje po predpisu.
 keywords: analiza, enote, čevlji in palci, prikazna enota, konstrukcijska analiza, preverjanja dimenzioniranja, izkoriščenost, valjano, varjeno, AISC 360, EN 1993-1-1, analiza okvirja, analitični model, metoda togosti, obtežbe, obtežni primer, kombinacija, stalna obtežba, koristna obtežba, lastna teža, reakcije, upogibni moment, strig, osna sila, pomik, deformirana oblika, podpore, členkasto, vpeto, sprostitev, poročilo, pdf, csv, craftscript, frame3d, nosilci, stebri, elementi
-from: b93b58c4
+from: 65507b1b
 ---
 
 Zavihek {{ui:Analiza}} na desni poišče sile v nosilcih, stebrih in diagonalah odprtega modela, reakcije v podnožjih stebrov in to, kako močno se elementi upognejo, za obtežbe, ki jih vnesete.

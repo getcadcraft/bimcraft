@@ -89,7 +89,7 @@ export function toSourceAttrs(p) {
 /** What a maker's file calls these things (IFC property names, COBie columns, spreadsheet headings), lower-case without spaces. */
 const ALIASES = {
   supplier: ['supplier', 'vendor', 'distributor', 'seller', 'manufacturer.supplier', 'cobie.supplier'],
-  partNo: ['partnumber', 'partno', 'articlenumber', 'articleno', 'article', 'ordercode', 'ordernumber', 'catalognumber', 'catalogue number', 'sku', 'productcode', 'modelreference', 'itemnumber.supplier'], // i18n-ignore: column-name synonyms read from supplier files
+  partNo: ['partnumber', 'partno', 'articlenumber', 'articleno', 'article', 'ordercode', 'ordernumber', 'catalognumber', 'catalog number', 'sku', 'productcode', 'modelreference', 'itemnumber.supplier'], // i18n-ignore: column-name synonyms read from supplier files
   price: ['unitprice', 'price', 'listprice', 'cost', 'unitcost', 'replacementcost'],
   currency: ['currency', 'pricecurrency'],
   leadDays: ['leadtimedays', 'leadtime', 'deliverytime', 'delivery'],

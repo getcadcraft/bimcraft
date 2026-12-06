@@ -12,18 +12,18 @@ This is what changed in BimCraft 0.9, compared with 0.8.1. The two big themes ar
 
 ### Walls
 
-- **Draw whole shapes.** In {{ui:Draw}}, open {{ui:Shapes}} (or pick a shape in the Shape list of the Wall row) for a rectangle, a rotated rectangle, a polygon of 3 to 64 sides, an arc by centre, a tangent arc, walls on picked lines, or walls round a closed area you click inside. A rectangle is four walls with four joined corners and one undo step. See [Wall shapes, split, offset, stretch and lock](topic:wall-tools).
+- **Draw whole shapes.** In {{ui:Draw}}, open {{ui:Shapes}} (or pick a shape in the Shape list of the Wall row) for a rectangle, a rotated rectangle, a polygon of 3 to 64 sides, an arc by center, a tangent arc, walls on picked lines, or walls round a closed area you click inside. A rectangle is four walls with four joined corners and one undo step. See [Wall shapes, split, offset, stretch and lock](topic:wall-tools).
 - **Set before you draw, change after.** The Wall row has {{ui:Offset}} and {{ui:Join}} (untick to draw free-standing walls). Afterwards use {{ui:Offset}}, {{ui:Box stretch}} and {{ui:Align and lock}} on drawn walls. A moved or stretched wall keeps its doors, windows and dimensions. Every recipe is one undo step.
 - **Cut walls.** {{ui:Split}}, {{ui:Gap}}, {{ui:Free ends}}, {{ui:Delete segment}} and {{ui:Rejoin}} cut a wall at a click or where another wall crosses it. A cut through a door is refused. See [Wall shapes, split, offset, stretch and lock](topic:wall-tools).
 - **Lock walls to grid lines.** Select a wall along a grid line and tick {{ui:Lock to grid}} in {{ui:Properties}}. With the Grid tool on, type a distance in {{ui:Move by}} for a picked line, and the locked walls follow in one undo step.
 - **Shape one wall.** In {{ui:Properties}} of one wall you can attach its top or base to a roof, floor or ceiling, edit its elevation outline, lean it, or cut a wall opening with no door or window. See [Wall shape](topic:wall-shape).
-- **Length says which end holds.** {{ui:Grow from}} sets whether the start, the end or the centre stays put when you change the length.
-- **Length and the plan dimension agree.** {{ui:Measure from}} (centre line, inside face or outside face) drives both the Length field and the plan's wall dimensions. It starts on the centre line, so the plan's wall dimensions now read the centre line where they read the outside face before. Change it in the Wall row, in {{ui:Properties}} or in {{ui:Settings}} › {{ui:BimCraft}} › {{ui:Walls}}.
+- **Length says which end holds.** {{ui:Grow from}} sets whether the start, the end or the center stays put when you change the length.
+- **Length and the plan dimension agree.** {{ui:Measure from}} (center line, inside face or outside face) drives both the Length field and the plan's wall dimensions. It starts on the center line, so the plan's wall dimensions now read the center line where they read the outside face before. Change it in the Wall row, in {{ui:Properties}} or in {{ui:Settings}} › {{ui:BimCraft}} › {{ui:Walls}}.
 
 ### Levels, grids and measuring
 
 - **Add a level below.** {{ui:Add a level below}} in the {{ui:Levels}} panel adds a level under the lowest one, as tall as it, at a negative elevation (Level -1, Level -2). Nothing else moves. {{ui:Add levels…}} now accepts negative heights. Typing LEVEL, LEVELS, STOREY or STOREYS on the command line opens {{ui:Add levels…}}, and there is a {{ui:Levels}} button in the menus and ribbon tabs. See [Sites, buildings and levels](topic:site-building-and-levels).
-- **Grid dimensions on the plan.** With the {{ui:Grid}} tool on, tick {{ui:Dimensions}} to draw the spacing between neighbouring lines and the overall size past the bubbles on every level's plan. See [Dimension a grid](topic:grid-dimensions).
+- **Grid dimensions on the plan.** With the {{ui:Grid}} tool on, tick {{ui:Dimensions}} to draw the spacing between neighboring lines and the overall size past the bubbles on every level's plan. See [Dimension a grid](topic:grid-dimensions).
 - **Measure on the plan.** {{ui:Measure}} in the {{ui:Draw}} group gives a distance with the X and Y differences between two clicks. Nothing is saved in the model. See [Measure on the plan](topic:measure-on-the-plan).
 - **Change several columns at once.** Pick columns together with a wall and the pick lists each kind with {{ui:Keep only these}}. One click keeps the columns and shows their shared fields.
 - **One display unit everywhere.** Coordinates, measurements, sections, sheet scales, the frame tab's loads and results and the Problems text follow the unit you pick. Exports stay SI.
@@ -72,14 +72,14 @@ This is what changed in BimCraft 0.9, compared with 0.8.1. The two big themes ar
 ## Fixed
 
 - **Move works on stairs,** and on ramps, railings, roof planes, free-standing devices, pictures and paths.
-- **Dragging a wall no longer skews the room.** The centre grip moves the wall square to itself and its corners slide along the joined walls. Hold {{key:Mod}} for the old free move; {{ui:Square up}} brings 90 degrees back.
+- **Dragging a wall no longer skews the room.** The center grip moves the wall square to itself and its corners slide along the joined walls. Hold {{key:Mod}} for the old free move; {{ui:Square up}} brings 90 degrees back.
 - **A thickness or type change at a joined node** now keeps the corner closed at an L, a T, a three-wall node and next to a curved wall.
 - **Moving or copying a group of rooms** keeps joined walls outside the group joined.
 - **Redo keeps a wall dimension's identity.**
 - **Picking a wall with Draw off** no longer throws an error in Properties.
 - **Render falls back to WebGL** when the GPU cannot start, instead of stopping.
 - **The EnergyPlus check can be switched on** again.
-- **Documents opens as a centred dialog.** {{key:Esc}}, the X or a click on the dimmed page closes it.
+- **Documents opens as a centered dialog.** {{key:Esc}}, the X or a click on the dimmed page closes it.
 - **The {{ui:Plan}}, {{ui:Split}} and {{ui:3D}} buttons show** as soon as a model is open, not only after Draw had been turned on once.
 
 ## Honest limits
@@ -90,7 +90,7 @@ This is what changed in BimCraft 0.9, compared with 0.8.1. The two big themes ar
 - Collada has not been opened in Blender or Google Earth here.
 - The lighting estimate is checked against our own trace, not against other lighting programs.
 - The South African numbers are unverified.
-- Wall join styles (butt, mitre, square off) and layer priority are not built; corners are mitred.
+- Wall join styles (butt, miter, square off) and layer priority are not built; corners are mitered.
 - Languages other than English are machine drafts.
 
 Everything else is in [What is not built yet](topic:not-built-yet). Earlier changes are in the 0.8 and 0.8.1 notes further down this page.
@@ -161,7 +161,7 @@ This is what changed in BimCraft 0.8 (2026-11-01) and 0.8.1 (2026-11-02), compar
 
 - **Safety and design aids.** People in the building has no travel-distance limit from a building code (you type the limit) and has not been checked by hand on a real plan. The acoustics, life-cycle and hazard figures are planning values, not a code check.
 - **Climate futures and EnergyPlus.** No built-in climate futures: you can load a scenario file for the flood run. The EnergyPlus run in the browser is not part of this release.
-- **Ribbon layout.** Material Takeoff stays "Not built" because BimCraft has no material quantity list, and 54 other greyed ribbon tools have no BimCraft tool behind them yet.
+- **Ribbon layout.** Material Takeoff stays "Not built" because BimCraft has no material quantity list, and 54 other grayed ribbon tools have no BimCraft tool behind them yet.
 - **Signing and platforms.** Windows installers and the macOS .dmg are unsigned, so SmartScreen shows {{ui:More info}}, then {{ui:Run anyway}}, and macOS needs right-click then {{ui:Open}}. The iPad and iPhone build was not rebuilt for 0.8.1.
 - **Real-page tests.** Some older BimCraft browser tests still fail in our test page, as they did before 0.8.1.
 

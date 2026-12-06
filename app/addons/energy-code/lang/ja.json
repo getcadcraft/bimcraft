@@ -204,5 +204,14 @@
   "ec.u.give.floor": "熱損失計算にU {si} W/m²Kを使用({n}個の床スラブ、最下階)",
   "ec.u.env.note": "天井ボタンは、小屋裏の表の組立全体のU値を、すべての屋根要素(IfcRoofおよび屋根として型指定されたスラブ)に書き込みます。床ボタンは、上げ床の表のU値を最下階の床スラブに書き込みます。どちらも元に戻す操作1回分です。小屋裏の下にある平らな天井スラブには書き込まれません。荷重計算がそこで止まる場合は、手動で値を入力してください。",
   "ec.u.done.roof": "U {si} W/m²K({u} Btu/h·ft²·°F)を{n}個の屋根要素に書き込みました。",
-  "ec.u.done.floor": "U {si} W/m²K({u} Btu/h·ft²·°F)を{n}個の床スラブに書き込みました。"
+  "ec.u.done.floor": "U {si} W/m²K({u} Btu/h·ft²·°F)を{n}個の床スラブに書き込みました。",
+  "ec.err.no-model": "先にモデルを開いてください。",
+  "ec.err.u-range": "U値が範囲外です。",
+  "ec.err.pack": "エネルギーコード・パックを読み込めませんでした: {why}",
+  "ec.lib.ribd.empty": "空",
+  "ec.lib.ribd.stray_end": "{n}行目: オブジェクトのない端",
+  "ec.lib.ribd.not_understood": "{n}行目: 解釈できません",
+  "ec.lib.ribd.value": "{n}行目: 値を解釈できません",
+  "ec.lib.ribd.not_closed": "最後のオブジェクトが閉じられていません",
+  "ec.lib.ribd.no_ruleset": "ルールセットの行がありません"
 }

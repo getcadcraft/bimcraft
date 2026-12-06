@@ -2,7 +2,7 @@
 title: Qiyaas iftiinka maalinta qol kasta
 summary: Celceliska factor-ka iftiinka maalinta qol kasta oo ka timid daaqadihiisa, dusha gudaha iyo cirka ay arkayaan daaqad kasta, iyada oo xagalka cirka lagu cabbiray moodelka. Qiyaas hore oo naqshadeed, ma aha simulation ama hubin xeer.
 keywords: iftiinka maalinta, factor-ka iftiinka maalinta, celceliska factor-ka iftiinka maalinta, adf, qaybta cirka toosan, vsc, kulaylka qorraxda, qorraxda, g-value, shabakad, split flux, qaybta cirka, dib-u-ibsasho gudaha, iftiin dabiici ah, daaqad, isbiir, xagalka cirka, hortaag, dedaal, balkoon, overhang, ibsasho, gudbin, naqshadeynta hore, falanqayn, qolal, spaces
-from: 5f300a78
+from: e38556ad
 ---
 
 Tab-ka {{ui:Iftiinka maalinta}} ee panel-ka midig wuxuu xisaabiyaa **celceliska factor-ka iftiinka maalinta** qol kasta: inta ka mid ah iftiinka cirka daruufka leh ee dibadda ayaa gaarta qolka, celceliska ahaan, boqolkiiba. Wuxuu akhrinayaa qolalka (spaces) iyo daaqadaha moodelka IFC ee furan. Wax ma beddelayo moodelka, wax lagama soo dirayo.

@@ -2,7 +2,7 @@
 title: "Futurs climàtics: inundació, calor i incendi forestal el 2050 i el 2080"
 summary: Torneu a executar la inundació, l'any d'energia i un cribratge d'incendi forestal amb un clima futur (escenaris SSP2-4.5 i SSP5-8.5, anys 2050 i 2080) des d'un paquet de dades climàtiques, i presenteu el present al costat del futur.
 keywords: clima, canvi climàtic, futur, 2050, 2080, ssp, cmip6, escenari, nivell del mar, inundació, calor, fitxer meteorològic, epw, morph, energyplus, incendi forestal, incendi de vegetació, temps d'incendi
-from: 224ecd08
+from: 2ca4d3c5
 ---
 
 Les xifres climàtiques vénen d'un **paquet de dades**, no de l'aplicació. Activeu el complement {{ui:Futurs climàtics}} a Configuració › Complements, o carregueu un fitxer de paquet propi al bloc {{ui:Clima futur}}.

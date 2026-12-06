@@ -2,7 +2,7 @@
 title: Het constructieve raamwerk analyseren
 summary: Krachten, reacties en doorbuigingen van de balken, kolommen en verbanden van het model onder de belastinggevallen en combinaties die u instelt, bewaard in de IFC. Een analysehulpmiddel, geen normcontrole.
 keywords: analyse, eenheden, voeten en inches, weergave-eenheid, constructieve analyse, ontwerpcontroles, benuttingsgraad, gewalst, gelast, AISC 360, EN 1993-1-1, raamanalyse, analytisch model, stijfheidsmethode, belastingen, belastinggeval, combinatie, eigen gewicht, permanente belasting, veranderlijke belasting, reacties, buigend moment, dwarskracht, normaalkracht, doorbuiging, vervormde vorm, opleggingen, scharnierend, ingeklemd, vrijlating, rapport, pdf, csv, craftscript, frame3d, balken, kolommen, staven
-from: b93b58c4
+from: 65507b1b
 ---
 
 Het tabblad {{ui:Analyse}} aan de rechterkant zoekt de krachten in de balken, kolommen en verbanden van het geopende model, de reacties aan de kolomvoeten en hoe ver de staven buigen, voor de belastingen die u opgeeft.

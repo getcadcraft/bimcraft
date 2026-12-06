@@ -2,7 +2,7 @@
 title: Hər otaqda gündüz işığını qiymətləndirin
 summary: Hər otağın orta gündüz işığı əmsalı, onun pəncərələrindən, daxili səthlərindən və hər pəncərənin gördüyü səma əsasında, modeldə ölçülmüş səma bucağı ilə. Erkən layihə qiymətləndirməsi, simulyasiya və ya norma yoxlanışı deyil.
 keywords: gündüz işığı, gündüz işığı əmsalı, orta gündüz işığı əmsalı, adf, şaquli səma komponenti, vsc, günəş istiliyi, günəş, g-value, şəbəkə, bölünmüş axın, səma komponenti, daxili əks olunan komponent, təbii işıq, pəncərə, şüşələmə, səma bucağı, maneə, üst-üstə düşmə, balkon, çıxıntı, əks olunma, buraxılma, erkən layihə, analiz, otaqlar, məkanlar
-from: 5f300a78
+from: e38556ad
 ---
 
 Sağ paneldəki {{ui:Gündüz işığı}} sekmesi hər otağın **orta gündüz işığı əmsalını** hesablayır: xaricdəki buludlu səmanın işığının orta hesabla otağa faizlə nə qədər çatdığını. Açıq IFC modelinin otaqlarını (məkanları) və pəncərələrini oxuyur. Modelə heç nə dəyişdirilmir və heç nə yüklənmir.

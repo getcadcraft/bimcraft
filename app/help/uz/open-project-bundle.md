@@ -2,7 +2,7 @@
 title: Loyiha toʻplamini ochish
 summary: Loyiha toʻplami bitta zip boʻlib, model, uning koʻrinishlari, varaqlari va xossalar guruhlarini oʻz ichiga oladi. Uni oching, koʻrinishni qavat va qatlamlar bilan koʻrsating, varaqni oching va xossalarni loyihaning oʻz guruhlarida koʻring.
 keywords: toʻplam, loyiha toʻplami, ccbundle, zip, koʻrinishlar, koʻrinishlar xaritasi, varaqlar, varaqlar kitobi, qatlamlar birikmasi, xossalar guruhlari, standartlar, pln, shablon
-from: b5b86e8f
+from: f027c25d
 ---
 
 ## Nima qilasiz

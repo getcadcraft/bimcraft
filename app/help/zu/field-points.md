@@ -2,7 +2,7 @@
 title: Amaphoyinti okumaka nokuhlola okwakhiwe
 summary: Nombolela izindawo ibhodi elimisa kuzo kusuka kumodeli: amaphakathi wezinsika, izinhlangothi zezindonga, izikulufo ezibambayo, izimbobo, noma yinoma iyiphi into oyikhethayo, bese uzibhala ukuze i-total station, bese ufunda amaphoyinti okwakhiwe ibhodi elawabuyisela bese ubona okuphambukile.
 keywords: amaphoyinti okumaka, ukumisa, ukumaka, isiteshi esiphelele, total station, ukuhlola, ifayela lamaphoyinti, csv, txt, pnezd, penzd, xyz, northing, easting, ukuphakama, njengokwakhiwe, hlola, ukubekezelela, ukuphambuka, izikulufo ezibambayo, amaphakathi wezinsika, izinhlangothi zezindonga, izimbobo, izixhumanisi zokuhlola, ukuguqulwa kwemephu
-from: acea9606
+from: 00e14a8c
 ---
 
 I-{{ui:Points}} ithebhu esohlangothini lwesokudla yenza amaphoyinti ibhodi limisa esiza kusuka kumodeli evulekile, futhi ihlola amaphoyinti ibhodi elawalinganisa ngemva kwalokho.

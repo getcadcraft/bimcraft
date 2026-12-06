@@ -2,7 +2,7 @@
 title: Fases do projeto, do programa às instruções de obra
 summary: Comece por um programa com áreas-alvo e veja se cumpre ou fica insuficiente à medida que desenha, compare opções de conceito com ele, associe especificações e detalhes aos tipos, reveja desenhos de oficina e registe instruções de obra nos elementos.
 keywords: programa, mapa de áreas, área-alvo, cumprido, insuficiente, espaços, opções de conceito, opções, volumetria, orçamento, especificação, spec, detalhe, detalhe construtivo, tipo, desenho de oficina, revisão, aprovar, reenviar, instrução de obra, revisão, causa, obra, fase
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## O que vai fazer

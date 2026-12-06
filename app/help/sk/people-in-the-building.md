@@ -2,7 +2,7 @@
 title: Previesť ľudí budovou
 summary: Evakuácia alebo bežné denné príchody cez vaše miestnosti, dvere a schody, s radmi tam, kde sa budova zužuje, najdlhšou cestou k východu z každej miestnosti a zisteniami ako Problémy. Hrubý model davu pre návrhové rozhodnutia, nie certifikát požiarnej bezpečnosti.
 keywords: ľudia, evakuácia, únik, úniková cesta, východ, vzdialenosť, rad, dav, tok, šírka dverí, schody, príchody, úzke miesto, simulácia, osoby, chodec, čo ak, zablokované dvere
-from: 84aa8920
+from: 7edf7023
 ---
 
 Sekcia {{ui:Ľudia v budove}} na ľavom paneli prevedie ľudí cez miestnosti, dvere a schody otvoreného modelu IFC. V modeli sa nič nemení a nič sa nenahráva.

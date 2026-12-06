@@ -2,7 +2,7 @@
 title: Entramar muros, pisos y cubiertas
 summary: Genere montantes, soleras, dinteles, viguetas, pares o cerchas a partir del modelo y consérvelos con él; se vuelven a generar cuando cambian los muros, las aberturas, los pisos o la cubierta, y la tabla Madera es la lista de corte.
 keywords: TJI, vigueta en I, tabla de luces de viguetas, cargar una tabla, entramado, estructura, montante, montantes, solera, solera superior, dintel, montante principal, montante de apoyo, montante corto, alféizar, bloqueo, esquina, esquina californiana, encuentro en T, vigueta, vigueta de borde, vigueta de cierre, par, par de limatesa, par de limahoya, par suelto, cumbrera, tirante, riostra, cercha, madera, lista de corte, pies tablares, 2x4, 2x6, separación, entre ejes
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## Qué hará

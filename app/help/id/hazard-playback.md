@@ -2,7 +2,7 @@
 title: Mainkan banjir, angin, atau gempa pada bangunan
 summary: Air yang naik melalui ruangan, tekanan angin pada setiap lantai, atau gempa yang mengguncang lantai, dimainkan pada denah atau tampak dengan penggeser waktu. Model sederhana dengan asumsinya dicantumkan; bukan pemeriksaan kode atau desain struktur.
 keywords: bahaya, banjir, angin, gempa, seismik, drift, goyangan, gaya geser dasar, ketinggian air, iklim, skenario, kenaikan muka laut, pemutaran, lantai, periode
-from: ff0d34d1
+from: cf376286
 ---
 
 Bagian {{ui:Pemutaran bahaya}} pada panel kiri memutar satu bahaya pada model IFC yang terbuka. Tidak ada yang diubah pada model.

@@ -2,7 +2,7 @@
 title: Mostra diversos models IFC junts
 summary: Afegiu més fitxers IFC a l'escena, com ara arquitectura, estructura i instal·lacions, vegeu-los en les mateixes coordenades, mogueu-ne un, amagueu-ne un i trieu quin editeu.
 keywords: federar, federació, model federat, diversos models, diversos fitxers, combinar, superposar, coordinació, disciplina, estructura, mep, instal·lacions, desplaçament, mou model, model actiu, afegeix un model
-from: df0efbbf
+from: 39de34c6
 ---
 
 ## Què hi fareu

@@ -2,7 +2,7 @@
 title: Kontrollera värme och kyla med EnergyPlus
 summary: Skriv modellen som en EnergyPlus-fil, eller kör EnergyPlus version 26.2.0 på den i webbläsaren, och jämför dess dimensionerande laster med det snabba värme- och kylhjälpmedlet. En andra åsikt för tidig projektering, inte en efterlevnadsberäkning.
 keywords: energyplus, energisimulering, dimensionerande dag, värmelast, kyllast, väderfil, epw, idf, termisk massa, årsenergi, simulera
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## Vad du gör

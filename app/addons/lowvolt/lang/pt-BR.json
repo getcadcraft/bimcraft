@@ -584,5 +584,19 @@
   "ccnet.stab.singularfault": "A rede não pode ser reduzida durante ou após a falta: abrir esses ramos a deixa ilhada.",
   "ccnet.stab.lost": "As máquinas se afastam mais de 180° {t} s após o início: o sincronismo é perdido para este tempo de eliminação.",
   "ccnet.cdf.busline": "linha de barra {n}",
-  "ccnet.cdf.branchline": "linha de ramo {n}"
+  "ccnet.cdf.branchline": "linha de ramo {n}",
+  "lowvolt.sample.project": "Oficina",
+  "lowvolt.sample.source": "Transformador T1",
+  "lowvolt.sample.main": "Quadro principal",
+  "lowvolt.sample.workshop": "Quadro da oficina",
+  "lowvolt.sample.feeder": "Alimentador para o quadro da oficina",
+  "lowvolt.sample.charging": "Recarga de veículos",
+  "lowvolt.sample.chargepoints": "Pontos de recarga",
+  "lowvolt.sample.compressor": "Compressor",
+  "lowvolt.sample.compmotor": "Motor do compressor",
+  "lowvolt.sample.sockets": "Tomadas",
+  "lowvolt.sample.outlets": "Tomadas de uso geral",
+  "lowvolt.sample.lighting": "Iluminação",
+  "lowvolt.sample.luminaires": "Luminárias",
+  "lowvolt.lib.project": "Cálculo de baixa tensão"
 }

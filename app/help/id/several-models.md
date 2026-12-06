@@ -2,7 +2,7 @@
 title: Melihat beberapa model IFC bersama
 summary: Tambahkan lebih banyak file IFC ke adegan, seperti arsitektur, struktur, dan utilitas, lihat semuanya dalam koordinat yang sama, pindahkan satu, sembunyikan satu, dan pilih model mana yang Anda sunting.
 keywords: federasi, federated, model gabungan, beberapa model, banyak file, gabung, overlay, koordinasi, disiplin, struktur, mep, utilitas, offset, pindahkan model, model aktif, tambahkan model
-from: df0efbbf
+from: 39de34c6
 ---
 
 ## Yang akan Anda lakukan

@@ -52,6 +52,12 @@
 .ws-wall-options input { font: 0.6875rem var(--font); border: 1px solid var(--ws-line); border-radius: 0; min-width: 4.0625rem; width: 5rem; max-width: 6.5625rem; padding: 2px 0.1875rem; background: var(--ws-panel-bg); color: var(--ws-ink); }
 .ws-wall-options select { max-width: 10rem; min-width: 3.75rem; }
 .ws-placement-props { padding: 0.4375rem; }
+/* MW.86 (owner 2026-12-04): the next door / window's picture while the Door or Window tool is on */
+.ws-opening-props { padding: 0.4375rem; }
+.ws-opening-props[hidden] { display: none; }
+.ws-opening-props .bc-h { margin: 0 0 0.375rem; }
+.ws-opening-props .opv-props { max-height: 13rem; }
+.ws-opening-props .ws-note { margin: 0.375rem 0 0; }
 .ws-placement-props > .ws-native-field { display: flex; flex-direction: column; align-items: stretch; margin: 0.5rem 0; white-space: normal; }
 .ws-placement-props [data-ws-command="assembly"] { display: block; margin: 0.3125rem 0 0.625rem; width: 100%; border-color: var(--ws-line); text-align: right; }
 :is(body.ws-on, :where(.shell-pw:has(.ws-palettes))) [data-assembly-editor] { max-height: 92dvh; overflow: auto; box-sizing: border-box; background: var(--ws-panel-bg); color: var(--ws-ink); border: 1px solid var(--ws-line); padding: 0.9375rem; font: 0.75rem var(--font); }

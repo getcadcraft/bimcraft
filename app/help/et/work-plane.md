@@ -2,7 +2,7 @@
 title: Töötasand: määra, näita, vaata otse sellele
 summary: Töötasand on tasand, millel joonistavad mudelijooned, mudelitekst ja Töötasandi vaataja. Määra see korrusele, pinnale, nimega referentstasandile või joonele; näita seda vaadetes; ava vaataja, et joonistada püstisele tasandile.
 keywords: töötasand, määra töötasand, näita töötasandit, referentstasand, töötasandi vaataja, nimega tasand, pind, korrus, püstine tasand, vertikaaltasand, joonista seinale, fassaadijoonis, haakumine, joondus, ref-tasand
-from: 8aceee1d
+from: 0a10b5c2
 ---
 
 ## Mida sa teed

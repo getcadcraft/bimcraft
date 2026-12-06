@@ -36,7 +36,7 @@ Spaces are hidden when a model opens because they would otherwise cover the wall
 1. Click {{ui:Edges}} to turn the thin edge lines off.
 2. Click it again to turn them back on.
 
-On very large models (over 1.5 million triangles) the button is greyed out with the tip "Edges are off for very large models". This saves memory.
+On very large models (over 1.5 million triangles) the button is grayed out with the tip "Edges are off for very large models". This saves memory.
 
 ## Common mistakes
 

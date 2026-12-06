@@ -2,7 +2,7 @@
 title: Analisis rangka struktur
 summary: Gaya, reaksi, dan lendutan balok, kolom, dan bresing model di bawah kasus beban dan kombinasi yang Anda atur, disimpan dalam IFC. Alat bantu analisis, bukan pemeriksaan kode.
 keywords: analisis, satuan, kaki dan inci, satuan tampilan, analisis struktur, pemeriksaan desain, utilisasi, digulung, dilas, AISC 360, EN 1993-1-1, analisis rangka, model analitis, metode kekakuan, beban, kasus beban, kombinasi, beban mati, beban hidup, berat sendiri, reaksi, momen lentur, geser, gaya aksial, lendutan, bentuk melendut, tumpuan, sendi, jepit, pelepasan, laporan, pdf, csv, craftscript, frame3d, balok, kolom, batang
-from: b93b58c4
+from: 65507b1b
 ---
 
 Tab {{ui:Analisis}} di sisi kanan mencari gaya dalam batang balok, kolom, dan bresing model yang terbuka, reaksi di kaki kolom, dan seberapa jauh batang melentur, untuk beban yang Anda berikan.

@@ -2,7 +2,7 @@
 title: Modéliser à partir d'un scan
 summary: Un court parcours depuis un scan laser jusqu'aux murs : ouvrez le nuage de points à côté d'un nouveau bâtiment, alignez-le sur un niveau et tracez ses murs sur le plan.
 keywords: scan, scan laser, nuage de points, tel que construit, bâtiment existant, relevé, tracer, scan vers BIM, modèle à partir d'un scan, tranche, aligner, équerre, LAS, LAZ, E57, PLY
-from: ce3b9b37
+from: 9a2fee62
 ---
 
 ## Ce que vous allez faire

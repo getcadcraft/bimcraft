@@ -35,5 +35,6 @@
   "room.model": "Telpa no modeļa",
   "room.pick": "Izvēlieties telpu…",
   "room.none": "Modelī vēl nav telpas",
-  "err.noroom": "Šīs telpas modelī vairs nav."
+  "err.noroom": "Šīs telpas modelī vairs nav.",
+  "hazard.option": "{label} — {density} mm/min virs {area} m²"
 }

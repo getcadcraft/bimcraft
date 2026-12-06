@@ -2,7 +2,7 @@
 title: Pintar materiais sobre muros, chans e cubertas
 summary: Dea aos elementos un material como ladrillo, revestimento, tellas, madeira ou azulexo, no elemento completo ou nunha soa cara, gardado no IFC e amosado nas imaxes renderizadas.
 keywords: pintar, material, materiais, acabado, acabados, textura, ladrillo, revestimento, tellas, cuberta, madeira, pedra, azulexo, formigón, estuco, herba, cascallo, vidro, metal, cara do muro, interior, exterior, acabado de chan, cuarto, estilo de superficie
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Pintar}} na barra de ferramentas abre a biblioteca de materiais sobre a vista 3D: ladrillo e bloque, revestimento, cubertas, madeira, pedra, azulexo, formigón, estuco, terreo, vidro e metal.

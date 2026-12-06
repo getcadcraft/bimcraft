@@ -31,7 +31,7 @@ Clear the view down to what you are looking at: hide elements that are in the wa
 
 ## Common mistakes
 
-- **The menu items are greyed out.** Nothing is picked. Click an element first; point at an item to read why it cannot act.
+- **The menu items are grayed out.** Nothing is picked. Click an element first; point at an item to read why it cannot act.
 - **Isolate showed a wall I had hidden.** Isolating shows exactly what you picked, hidden or not.
 - **A whole storey is missing.** That is the {{ui:Storeys}} list, not {{ui:Show all}}: tick the storey again.
 

@@ -2,7 +2,7 @@
 title: Revisá caños y conductos contra la estructura
 summary: Emoñepyrũ listo kuéra clash set pipe ha conducto kuéra muro, losa, viga ha columna ndive, eheka mávape oĩ hasyeteve iaislación ha peteĩ separación, ha emoĩ oporomba'e abertura CSV ha BCF-pe.
 keywords: mep, clash, control de interferencias, coordinación, estructura, muros, losas, vigas, columnas, holgura, clash blando, aislación, separación, abertura, aberturas, pasaje, manga, builder's work, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Mba'épa rejapóta

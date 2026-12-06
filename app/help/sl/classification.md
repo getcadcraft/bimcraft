@@ -2,7 +2,7 @@
 title: Klasifikacijske šifre (Uniclass, OmniClass, UniFormat)
 summary: Dajte vsakemu elementu in tipu klasifikacijsko šifro, izberite, katere sisteme projekt uporablja, iščite po tabelah Uniclass, ki so priložene aplikaciji, naložite lastne licencirane tabele pisarne in prikažite šifre v razpredelnicah. Šifre se zapišejo v datoteko IFC za drugo programsko opremo.
 keywords: klasifikacija, razvrščanje, šifra, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, tabela, šifra elementa, šifra tipa, privzeta šifra, IfcClassification, IfcClassificationReference, cobie, stolpec razpredelnice, csv, licenca, license
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## Kaj boste naredili

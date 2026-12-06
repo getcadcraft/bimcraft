@@ -2,7 +2,7 @@
 title: Küte ja jahutuse kontroll EnergyPlusiga
 summary: Kirjuta mudel EnergyPlusi failina või käivita EnergyPlus versioon 26.2.0 sellel brauseris ja võrdle selle projekteerimiskoormusi kiire küte- ja jahutusabiga. Teine arvamus varajasele projekteerimisele, mitte nõuetele vastavuse arvutus.
 keywords: energyplus, energiasimulatsioon, projekteerimispäev, küttekoormus, jahutuskoormus, ilmafail, epw, idf, soojusmahtuvus, aastane energia, simuleeri
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## Mida sa teed

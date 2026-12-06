@@ -2,7 +2,7 @@
 title: Kontrola betónových prvkov a tvorba seizmických zaťažení
 summary: Nastavte výstuž betónových nosníkov a stĺpov otvoreného modelu, skontrolujte ich podľa ACI 318-19, vytvorte ekvivalentné bočné sily podľa ASCE 7-22 pre tuhé stropy a pozrite si posun podlaží. Pomôcka pre inžiniera na kontrolu.
 keywords: betón, železobetón, ACI 318, ACI 318-19, výstuž, nosník, stĺp, šmyk, strmene, seizmický, zemetrasenie, ekvivalentná bočná sila, ELF, ASCE 7-22, posun, posun podlažia, stropy, tuhá membrána, hmotnosť podlažia, využitie, konštrukčný, inžinier, analýza
-from: 2f342e72
+from: 2b979335
 ---
 
 Bloky {{ui:Betónové prvky}} a {{ui:Seizmické zaťaženia}} na karte {{ui:Analýza}} kontrolujú železobetónové nosníky a stĺpy otvoreného IFC a vytvárajú bočné sily zemetrasenia na podlažiach jeho rámu. Sú to tie isté bloky ako v DetailCraft, spúšťajú sa po analýze na karte {{ui:Analýza}} a ukladajú sa do IFC spolu s ostatnými nastaveniami analýzy.

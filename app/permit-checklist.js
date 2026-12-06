@@ -64,7 +64,7 @@ export function cleanChecklist(o) {
     if (!src.title) bad('a source has no title');
     if (!/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/|$)/i.test(src.url)) bad('source "' + src.title.slice(0, 40) + '": url must be an https address');
     if (!DAY.test(src.fetched)) bad('source "' + src.title.slice(0, 40) + '": fetched must be a date (YYYY-MM-DD)');
-    if (!src.licence) bad('source "' + src.title.slice(0, 40) + '": licence is missing');
+    if (!src.licence) bad('source "' + src.title.slice(0, 40) + '": license is missing');
     pack.sources.push(src);
   }
   if (!generic && !pack.sources.length) bad('an authority\'s list must cite at least one source');

@@ -2,7 +2,7 @@
 title: Vendos përmasat e një rrjete
 summary: Shfaq hapësirën midis vijave të afërta të rrjetës dhe madhësinë e përgjithshme të rrjetës në planimetrinë e çdo kati, të ruajtura në IFC dhe që ndjekin rrjetën kur ndryshojnë vijat.
 keywords: rrjetë, përmasa të rrjetës, përmasë, hapësirë, kaptina, madhësi e përgjithshme, rrathë, rrjetë kolonash, planimetri, fletë
-from: aaea5d08
+from: 731c6299
 ---
 
 ## Çfarë do të bësh

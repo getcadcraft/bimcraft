@@ -24,13 +24,13 @@ Tick {{ui:Shut}} on a door in the table and run again: people find another way, 
 
 ## How it works
 
-Each room is a grid, so people walk round corners, not through walls. Speed falls as a room fills (S = 1.4 (1 − 0.266 D) m/s, D in people per m²). A door lets 1.3 people per second through each metre of its width, less 150 mm each side; a stair 1.0 and slower walking. People wait in a first-come queue. A run number repeats the same run exactly.
+Each room is a grid, so people walk round corners, not through walls. Speed falls as a room fills (S = 1.4 (1 − 0.266 D) m/s, D in people per m²). A door lets 1.3 people per second through each meter of its width, less 150 mm each side; a stair 1.0 and slower walking. People wait in a first-come queue. A run number repeats the same run exactly.
 
 The assistant can run the same thing: ask for an evacuation, or the longest walk to an exit from each room.
 
 ## People in each room
 
-Open {{ui:People in each room}} to type a number for any room. A blank box uses the floor-area figure (shown in grey); 0 empties a room. Your numbers are used for the run and are kept in this browser.
+Open {{ui:People in each room}} to type a number for any room. A blank box uses the floor-area figure (shown in gray); 0 empties a room. Your numbers are used for the run and are kept in this browser.
 
 ## Counter-flow at doors
 
@@ -42,4 +42,4 @@ Each landing of a stair costs a walker one second to turn (an assumption). A str
 
 ## In the 3D view
 
-Tick {{ui:Show the people in the 3D view}} and the walkers appear as figures in the model, coloured by what they are doing, and move as you play the run. Nothing is added to the model.
+Tick {{ui:Show the people in the 3D view}} and the walkers appear as figures in the model, colored by what they are doing, and move as you play the run. Nothing is added to the model.

@@ -2,7 +2,7 @@
 title: Tronsoane de țeavă din oțel și planșe de tronsoane
 summary: Tăiați un traseu de țeavă din oțel cu sudură cap la cap în tronsoane de lungime maximă și la sudurile de șantier pe care le plasați, numerotați-le și descărcați o planșă de tronson pentru fiecare tronson (vedere 3D, lungimi tăiate, racorduri, sudură, listă de materiale) ca PDF și CSV; conductele de aer primesc o listă de tăiere a segmentelor drepte.
 keywords: tronson, tronsoane, planșă de tronson, izometrie, fabricație, prefabricare, sudură de șantier, sudură de atelier, sudură cap la cap, lungime tăiată, listă de tăiere, listă de materiale, bom, țeavă din oțel, schedule 40, număr de linie, listă de tăiere conducte, piese de conductă de aer
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## Ce veți face

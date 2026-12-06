@@ -2,7 +2,7 @@
 title: Falanqee qaab-dhismeedka
 summary: Xoogagga, falcelinta iyo foorarka biimaha, tiirarka iyo xidhayaasha moodelka ee hoos culeysyada iyo isku-darka aad dejisay, oo lagu kaydiyay IFC. Caawiye falanqayn, ma aha hubin xeer.
 keywords: falanqayn, cutubyada, feet iyo inches, cutubka muuqda, falanqaynta qaab-dhismeedka, hubinta naqshadda, isticmaalka, la rogay, la alxamay, AISC 360, EN 1993-1-1, falanqaynta qaab-dhismeedka, moodeelka falanqaynta, habka adkaynta, culeysyo, xaaladda culeysyada, isku-darka, culeyska joogtada, culeyska kala duwan, culeyska naftiisa, falcelin, xoogga bend (bending moment), xoogga jeexa (shear), xoogga toosan (axial force), foorarka, qaabka foorarka, taageerayaasha, pinned, fixed, sii-deyn, warbixin, pdf, csv, craftscript, frame3d, biimaha, tiirarka, xubnaha
-from: b93b58c4
+from: 65507b1b
 ---
 
 {{ui:Falanqayn}} ee tabka midig wuxuu helaa xoogagga biimaha, tiirarka iyo xidhayaasha moodelka furan, falcelinta cagaha tiirarka, iyo intee ka foorarta xubnaha, culeysyada aad siisay.

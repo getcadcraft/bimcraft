@@ -2,7 +2,7 @@
 title: Comparar uma digitalização com o modelo e a programação 4D
 summary: Avaliar cada elemento do modelo contra uma nuvem de pontos aberta (construído, parcial, em falta, não atingido), ver a percentagem construída, colorir o modelo com ela e, com uma programação 4D carregada, listar o que está atrasado ou adiantado no dia 4D.
 keywords: digitalização, nuvem de pontos, progresso, percentagem concluída, construído, em falta, atrasado, adiantado, 4D, progresso em obra, desvio, como construído, digitalização a laser, drone, comparar
-from: 6fdc9003
+from: e1bb2ce0
 ---
 
 Abra um modelo IFC, abra uma nuvem de pontos ao lado (ver [Nuvens de pontos](topic:point-clouds)) e coloque-a sobre o modelo. A secção {{ui:Comparar a digitalização com o modelo}} aparece no painel direito enquanto uma nuvem estiver aberta.

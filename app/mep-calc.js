@@ -123,7 +123,7 @@ export function calcDucts(w, o = {}) {
   const graph = graphFromRuns(runs.map((x) => ({ id: x.id, verts: x.verts })), points, { tol: o.tol || 80 });
   if (graph.nodeOf.src == null) return { ok: false, key: 'calc.sourceoff', notes };
   const attrs = {};
-  for (const x of runs) attrs[x.id] = { shape: x.r.shape, wMm: x.sec.w, hMm: x.sec.h, label: x.sec.label, mat: 'galv' };
+  for (const x of runs) attrs[x.id] = { shape: x.r.shape, wMm: x.sec.w, hMm: x.sec.h, label: x.sec.label, mat: x.sec.flex ? 'flex' : 'galv' };
   const nodeTerms = terminals.filter((t) => graph.nodeOf[t.key] != null).map((t) => ({ ...t, node: graph.nodeOf[t.key] }));
   for (const t of terminals) if (graph.nodeOf[t.key] == null) notes.push({ key: 'calc.loadoff', vars: { load: t.label } });
   const res = analyzeDucts({ graph, source: graph.nodeOf.src, terminals: nodeTerms, runAttrs: attrs, opts: o.opts || {} });
@@ -134,7 +134,7 @@ export function calcDucts(w, o = {}) {
   const proposals = [];
   for (const [guid, Q] of byRun) {
     const x = runs.find((r) => r.id === guid), rate = res.opts.method === 'friction' ? res.opts.rate : roundRate(Q, res.opts.vmax);
-    const d = ductForFlow({ q: Q * 1000, rate, shape: x.r.shape, h: x.r.shape === 'round' ? null : x.sec.h, u: 'mm' });
+    const d = ductForFlow({ q: Q * 1000, rate, shape: x.r.shape, flex: !!x.sec.flex, h: x.r.shape === 'round' ? null : x.sec.h, u: 'mm' });
     if (d) proposals.push({ guid, w: Math.round(d.w), h: x.r.shape === 'round' ? Math.round(d.w) : Math.round(d.h) });
   }
   return { ok: true, res, problems, proposals, notes, graph };

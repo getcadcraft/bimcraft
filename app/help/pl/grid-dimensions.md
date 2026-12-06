@@ -2,7 +2,7 @@
 title: Dodawanie wymiarów do siatki
 summary: Pokaż rozstaw sąsiednich linii siatki i wymiar gabarytowy siatki na rzucie każdej kondygnacji. Wymiary są zapisywane w IFC i podążają za siatką, gdy linie się zmieniają.
 keywords: siatka, wymiary siatki, wymiar, rozstaw, przęsła, wymiar gabarytowy, oznaczenia, siatka słupów, rzut, arkusz
-from: aaea5d08
+from: 731c6299
 ---
 
 ## Co zrobisz

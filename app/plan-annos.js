@@ -1,0 +1,436 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/**
+ * plan-annos.js: dimensions between any two points, chained dimensions, angular dimensions, spot levels, plan text and leaders
+ * (0.12.2 FX.717, lane `dims`). DOM-free: the model layer and the drawing geometry; plan-annos-ui.js is the tools.
+ *
+ * One IfcAnnotation per annotation, in its level, with the set CadCraft_PlanAnno { Spec (JSON), Geometry, Status, Text }:
+ *   Spec = { version: 1, kind: 'dim' | 'chain' | 'angle' | 'spot' | 'text', view: 'plan:<level guid>' | 'rcp:<level guid>' | 'callout:<id>', ... }
+ *     dim    refs [A, B], axis 'x' | 'y' | 'aligned', offset (mm, signed: the line's distance from the measured points)
+ *     chain  refs [A, B, C, …], axis, offset, overall (true: a second line with the whole length)
+ *     angle  mode 'walls': walls [guid, guid], signs [±1, ±1] (which way along each wall the angle opens), r (arc radius, mm)
+ *            mode 'pts':   refs [vertex, A, B], r
+ *     spot   ref P, z (mm above the level's floor), rel (true: read from the level, false: from the project's zero), prefix, suffix, side ±1
+ *     text   p [x, y] (the text's left end, on its first baseline), text, rot (degrees), ref P | null (a leader to that point)
+ *   dim, chain and spot may carry units (0.13 MU.1): one of display-units.js UNITS; none = the drawing's units. Other units than the
+ *   drawing's always print their mark (dim-units.js).
+ * A point ("end") remembers what it was picked on and follows it:
+ *   { k: 'p', p }                                  a free point
+ *   { k: 'w', wall, reference, station }           a wall's reference line (face, centre line, core), station 0..1 along it (0 and 1: its ends)
+ *   { k: 'o', open, edge: 's' | 'c' | 'e', reference }   a door or window: its start edge, centre or end edge, on a wall reference line
+ *   { k: 'c', col, at: 'c' | '0'..'3' }            a column: its centre or a corner
+ *   { k: 'g', grid: tag, s }                       a grid line, s 0..1 along it
+ *   { k: 'x', grids: [tag, tag] }                  where two grid lines cross
+ * Each also carries `c`, the point it was last at: when the element it was picked on is deleted the annotation keeps that point
+ * (it turns free: syncPlanAnnos writes it as a free point on the next change), exactly as nothing else about the drawing moves.
+ *
+ * Nothing here moves an element: an annotation only reads. A pinned element is never touched by one.
+ *
+ *   readPlanAnnos(w) · planContext(w, storey) · refPoint(R, ctx, storey) → { p, live } | null
+ *   annoGeometry(rec, ctx, o) → { dims: [...], prims: [...], pick: [[x1,y1,x2,y2]…], text, value } | null     (plan mm, paper sizes in prims)
+ *   annoItems(prims, P, k, o) → sheet items [{ t: 'line' | 'fill' | 'text', … }]                              (the renderers' one drawing code)
+ *   savePlanAnno(spec) · savePlanAnnos([spec]) · removePlanAnnos([guid]) → ops · syncPlanAnnos(w)
+ */
+import { ids, val } from './ifc-util.js';
+import { ModelWriter } from './model-write.js';
+import { readWalls, locationOffset } from './model-walls.js';
+import { readOpenings } from './model-openings.js';
+import { readLevels } from './model-levels.js';
+import { wallGeom, BULGE_MAX } from './model-arcs.js';
+import { WALL_REFERENCES, referencePoint } from './wall-dimensions.js';
+import { annoMm } from './anno-scale-bim.js';
+import { annoItems } from './plan-annos-items.js';
+import { fmtLen, isMetric, lenMark, UNITS } from './model-units.js';
+import { t as tr } from './i18n.js';
+
+export const ANNO_PSET = 'CadCraft_PlanAnno';
+export const ANNO_TYPE = 'CadCraft_PlanAnno';
+export const ANNO_KINDS = ['dim', 'chain', 'angle', 'spot', 'text'];
+const VIEW_RE = /^(plan:|rcp:|callout:).+/;
+const DEG = Math.PI / 180;
+
+// Columns and grids are read by modules that import model-ops (which calls syncPlanAnnos): they are handed in, not imported, so the
+// import graph stays a tree. plan-annos-ui.js (and the tests) call setReaders once.
+const readers = { columns: () => [], grids: () => [] };
+export function setReaders(r) { Object.assign(readers, r); }
+
+// ---------------------------------------------------------------------------------------------------------------- the points
+export const near = (a, b, e = 0.01) => Math.abs(a - b) <= e;
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
+const len = (a) => Math.hypot(a[0], a[1]);
+const unit = (a) => { const l = len(a); return l > 1e-9 ? [a[0] / l, a[1] / l] : null; };
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
+const finite = (p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
+
+/** The corner / centre points of a column on its level: [centre, c0, c1, c2, c3]. */
+export function columnPoints(c) {
+  const a = (c.angle || 0) * DEG, ca = Math.cos(a), sa = Math.sin(a), hw = (c.width || 0) / 2, hd = (c.depth || c.width || 0) / 2;
+  const at = (x, y) => [c.at[0] + x * ca - y * sa, c.at[1] + x * sa + y * ca];
+  if (c.shape === 'round') return [c.at, at(hw, 0), at(0, hw), at(-hw, 0), at(0, -hw)];
+  return [c.at, at(-hw, -hd), at(hw, -hd), at(hw, hd), at(-hw, hd)];
+}
+/** Where two infinite lines through (a1, b1) and (a2, b2) cross, or null when they are parallel. */
+export function lineCross(a1, b1, a2, b2) {
+  const r = sub(b1, a1), s = sub(b2, a2), den = r[0] * s[1] - r[1] * s[0];
+  if (Math.abs(den) < 1e-9 * Math.max(1, len(r) * len(s))) return null;
+  const tt = ((a2[0] - a1[0]) * s[1] - (a2[1] - a1[1]) * s[0]) / den;
+  return [a1[0] + r[0] * tt, a1[1] + r[1] * tt];
+}
+function gridAxis(ctx, tag) { return (ctx.grids || []).find((g) => g.tag === tag) || null; }
+
+/** The point of one end now: { p, live } (live false: the element is gone and the last known point stands) or null. */
+export function refPoint(R, ctx, storey) {
+  if (!R || typeof R !== 'object') return null;
+  let p = null;
+  switch (R.k) {
+    case 'p': p = finite(R.p) ? R.p : null; return p ? { p, live: true } : null;
+    case 'w': p = referencePoint({ wall: R.wall, reference: R.reference, station: R.station }, ctx.walls, storey); break;
+    case 'o': {
+      const o = (ctx.openings || []).find((x) => x.guid === R.open), wall = o && ctx.walls.find((x) => x.guid === o.wallGuid);
+      if (!wall || wall.storey !== storey || !WALL_REFERENCES.includes(R.reference) || wall.referenceIssue) break;
+      const g = wallGeom(wall), s = o.offset + (R.edge === 's' ? 0 : R.edge === 'e' ? o.width : o.width / 2);
+      const off = locationOffset(R.reference, wall.t, wall.extSide, wall.assembly);
+      const q = Number.isFinite(off) ? g.at(s, off) : null;
+      p = q && q.every(Number.isFinite) ? q : null;
+      break;
+    }
+    case 'c': {
+      const c = (ctx.columns || []).find((x) => x.guid === R.col);
+      if (!c || c.storey !== storey) break;
+      const pts = columnPoints(c), i = R.at === 'c' ? 0 : Number(R.at) + 1;
+      p = pts[i] || null;
+      break;
+    }
+    case 'g': {
+      const g = gridAxis(ctx, R.grid);
+      if (g && Number.isFinite(R.s)) p = [g.a[0] + (g.b[0] - g.a[0]) * R.s, g.a[1] + (g.b[1] - g.a[1]) * R.s];
+      break;
+    }
+    case 'x': {
+      const g1 = gridAxis(ctx, R.grids?.[0]), g2 = gridAxis(ctx, R.grids?.[1]);
+      if (g1 && g2) p = lineCross(g1.a, g1.b, g2.a, g2.b);
+      break;
+    }
+    default: return null;
+  }
+  if (finite(p)) return { p, live: true };
+  return finite(R.c) ? { p: R.c, live: false } : null;
+}
+const asPoint = (R, ctx, storey) => refPoint(R, ctx, storey)?.p || null;
+
+// ---------------------------------------------------------------------------------------------------------------- reading
+export function validSpec(d) {
+  if (!d || d.version !== 1 || !ANNO_KINDS.includes(d.kind) || !VIEW_RE.test(d.view || '')) return false;
+  const refsOk = (n, max = 64) => Array.isArray(d.refs) && d.refs.length >= n && d.refs.length <= max && d.refs.every((r) => r && ['p', 'w', 'o', 'c', 'g', 'x'].includes(r.k));
+  switch (d.kind) {
+    case 'dim': return refsOk(2, 2) && ['x', 'y', 'aligned'].includes(d.axis) && Number.isFinite(d.offset);
+    case 'chain': return refsOk(2) && ['x', 'y', 'aligned'].includes(d.axis) && Number.isFinite(d.offset);
+    case 'angle': return Number.isFinite(d.r) && d.r > 0 && (d.mode === 'walls' ? Array.isArray(d.walls) && d.walls.length === 2 && Array.isArray(d.signs) && d.signs.length === 2 : d.mode === 'pts' && refsOk(3, 3));
+    case 'spot': return !!d.ref && ['p', 'w', 'o', 'c', 'g', 'x'].includes(d.ref.k) && Number.isFinite(d.z ?? 0);
+    case 'text': return finite(d.p) && typeof d.text === 'string' && d.text.length > 0 && (!d.ref || ['p', 'w', 'o', 'c', 'g', 'x'].includes(d.ref.k));
+    default: return false;
+  }
+}
+export function readPlanAnnos(w) {
+  const out = [];
+  let list = [];
+  try { list = ids(w.api, w.mid, 'IFCANNOTATION'); } catch (e) { return out; }
+  let so = null;
+  for (const id of list) {
+    const ps = w.readPset(id, ANNO_PSET);
+    if (!ps) continue;
+    so ??= w.storeyOf();
+    let spec = null;
+    try { spec = JSON.parse(ps.Spec); } catch (e) { spec = null; }
+    const base = { id, guid: w.guidOf(id), storey: so.get(id) ?? null, geometry: ps.Geometry || '' };
+    out.push(spec && validSpec(spec) ? { ...spec, ...base } : { ...base, kind: 'broken', view: null, issue: 'invalid' });
+  }
+  return out;
+}
+/** Columns and grid lines for a level (the readers plan-annos-ctx.js hands in). */
+export function extraContext(w, storey) {
+  let columns = [], grids = [];
+  try { columns = readers.columns(w) || []; } catch (e) { columns = []; }
+  try { grids = readers.grids(w, storey) || []; } catch (e) { grids = []; }
+  return { columns, grids };
+}
+/** What the annotations resolve against: the walls (all levels), doors and windows, columns and the level's grid lines. */
+export function planContext(w, storey) {
+  const walls = readWalls(w), levels = readLevels(w);
+  let columns = [], grids = [];
+  try { columns = readers.columns(w) || []; } catch (e) { columns = []; }
+  try { grids = readers.grids(w, storey) || []; } catch (e) { grids = []; }
+  return { storey, walls, openings: readOpenings(w, null, walls), columns, grids, levels };
+}
+
+// ---------------------------------------------------------------------------------------------------------------- the numbers
+/** 1 decimal at most, no trailing zero: 90°, 33.7°. */
+export function fmtDeg(deg) { const r = Math.round(deg * 10) / 10; return (Number.isInteger(r) ? String(r) : r.toFixed(1)) + '°'; }
+/** A level the way a section reads it: metric in metres to the millimetre with its sign (+2.700, ±0.000, -0.150); feet and inches otherwise. */
+export function fmtSpot(mm, units) {
+  const v = Math.abs(mm) < 0.5 ? 0 : mm;
+  if (isMetric(units)) return (v === 0 ? '±' : v > 0 ? '+' : '-') + (Math.abs(v) / 1000).toFixed(3);
+  return (v === 0 ? '±' : v > 0 ? '+' : '-') + fmtLen(Math.abs(v), units);
+}
+/** The height a spot level reads: the level's floor (+ its offset), from the project's zero, or relative to the level. */
+export function spotValue(spec, ctx, storey) {
+  const lv = (ctx.levels || []).find((l) => l.id === storey);
+  const z = Number(spec.z) || 0;
+  return (spec.rel ? 0 : lv?.elevation || 0) + z;
+}
+
+// ---------------------------------------------------------------------------------------------------------------- geometry
+export function dimLine(P0, P1, axis) {
+  const a = P0, end = P1, b = axis === 'x' ? [end[0], a[1]] : axis === 'y' ? [a[0], end[1]] : end;
+  return { a, b, witnesses: [a, end], value: len(sub(b, a)) };
+}
+export function chainDims(points, axis, offset, overall, gap) {
+  const origin = points[0];
+  let u = axis === 'x' ? [1, 0] : axis === 'y' ? [0, 1] : unit(sub(points[points.length - 1], origin)) || [1, 0];
+  const rows = points.map((p) => ({ p, s: dot(sub(p, origin), u) })).sort((x, y) => x.s - y.s);
+  const at = (s) => [origin[0] + u[0] * s, origin[1] + u[1] * s];
+  const out = [];
+  for (let i = 0; i + 1 < rows.length; i++) {
+    const d = rows[i + 1].s - rows[i].s;
+    if (d < 0.5) continue;
+    out.push({ a: at(rows[i].s), b: at(rows[i + 1].s), witnesses: [rows[i].p, rows[i + 1].p], value: d, off: offset });
+  }
+  if (overall && out.length > 1) {
+    const first = rows[0], last = rows[rows.length - 1], d = last.s - first.s;
+    out.push({ a: at(first.s), b: at(last.s), witnesses: [first.p, last.p], value: d, off: offset + (offset < 0 ? -gap : gap), overall: true });
+  }
+  return out;
+}
+/** The wall as a line for an angle: its centre line (a → b), or null for a curved wall. */
+const wallLine = (ctx, guid, storey) => { const w = ctx.walls.find((x) => x.guid === guid); return w && w.storey === storey && !w.bulge && len(sub(w.b, w.a)) > 0.001 ? w : null; };
+/** The three things an angle needs: vertex and the two ray directions (unit), or null. */
+export function angleBasis(spec, ctx, storey) {
+  if (spec.mode === 'walls') {
+    const w1 = wallLine(ctx, spec.walls[0], storey), w2 = wallLine(ctx, spec.walls[1], storey);
+    if (!w1 || !w2) return null;
+    const V = lineCross(w1.a, w1.b, w2.a, w2.b);
+    if (!V) return null;
+    const u1 = unit(sub(w1.b, w1.a)), u2 = unit(sub(w2.b, w2.a));
+    return { V, u1: [u1[0] * spec.signs[0], u1[1] * spec.signs[0]], u2: [u2[0] * spec.signs[1], u2[1] * spec.signs[1]], free: false };
+  }
+  const V = asPoint(spec.refs[0], ctx, storey), A = asPoint(spec.refs[1], ctx, storey), B = asPoint(spec.refs[2], ctx, storey);
+  if (!V || !A || !B) return null;
+  const u1 = unit(sub(A, V)), u2 = unit(sub(B, V));
+  return u1 && u2 ? { V, u1, u2, free: true } : null;
+}
+/** The angle as a sweep: { V, a0, a1 (radians, a1 = a0 + sweep), deg }, or null when the rays lie on one line. */
+export function angleSweep(spec, ctx, storey) {
+  const b = angleBasis(spec, ctx, storey);
+  if (!b) return null;
+  const a0 = Math.atan2(b.u1[1], b.u1[0]);
+  let d = Math.atan2(b.u2[1], b.u2[0]) - a0;
+  while (d > Math.PI) d -= 2 * Math.PI;
+  while (d <= -Math.PI) d += 2 * Math.PI;
+  const deg = Math.abs(d) / DEG;
+  if (deg < 0.05 || deg > 179.95) return null;
+  return { V: b.V, a0, a1: a0 + d, deg, u1: b.u1, u2: b.u2 };
+}
+const approxWidth = (s, mm) => String(s).length * mm * 0.58;
+const textLines = (s) => String(s).split(/\r?\n/);
+
+/**
+ * The drawing of one annotation, in plan mm, with paper sizes kept apart so a screen, a sheet and a DXF size it alike.
+ * o = { view, ratio (plan mm per paper mm), fmt (mm → text), units, key, guid, gap? } → null when it cannot be resolved.
+ *   dims   entries for the plan's dimension drawing: { a, b, witnesses, off, text, key }
+ *   prims  [{ t: 'poly', pts, w?, dash? } | { t: 'arc', c, r, a0, a1, w? } | { t: 'sym', at, off: [[dx, dy]…], rot?, fill?, closed?, w? }
+ *          | { t: 'text', at, dx?, dy?, s, kind, rot?, align?, mid?, bold? }]  (sym / text offsets in paper mm)
+ *   pick   segments [[x1, y1, x2, y2]] a click can land on
+ */
+export function annoGeometry(rec, ctx, o) {
+  // 0.13 MU.1: a dimension with units of its own writes them, with their mark; else the drawing's words as before
+  const own = UNITS.includes(rec.units) && rec.units !== o.units ? rec.units : null;
+  const storey = rec.storey, ratio = o.ratio > 0 ? o.ratio : 50, fmt = own ? (mm) => lenMark(mm, own) : o.fmt || ((mm) => fmtLen(mm, o.units));
+  const key = o.key;
+  const cap = (kind) => annoMm(kind) * ratio;   // a text's cap height in plan mm
+  if (rec.kind === 'dim') {
+    const A = asPoint(rec.refs[0], ctx, storey), B = asPoint(rec.refs[1], ctx, storey);
+    if (!A || !B) return null;
+    const g = dimLine(A, B, rec.axis);
+    if (g.value < 0.5) return null;
+    return { dims: [{ ...g, off: rec.offset, text: fmt(g.value), key }], prims: [], pick: [], value: g.value };
+  }
+  if (rec.kind === 'chain') {
+    const pts = rec.refs.map((r) => asPoint(r, ctx, storey));
+    if (pts.some((p) => !p)) return null;
+    const gap = (o.gap ?? 7) * ratio;
+    const dims = chainDims(pts, rec.axis, rec.offset, !!rec.overall, gap).map((d) => ({ ...d, text: fmt(d.value), key }));
+    return dims.length ? { dims, prims: [], pick: [], value: dims.reduce((s, d) => s + (d.overall ? 0 : d.value), 0) } : null;
+  }
+  if (rec.kind === 'angle') {
+    const sw = angleSweep(rec, ctx, storey);
+    if (!sw) return null;
+    const r = rec.r, mid = (sw.a0 + sw.a1) / 2, ext = 2.5 * ratio, text = fmtDeg(sw.deg), dirm = [Math.cos(mid), Math.sin(mid)];
+    const prims = [{ t: 'arc', c: sw.V, r, a0: Math.min(sw.a0, sw.a1), a1: Math.max(sw.a0, sw.a1), w: 0.13 }];
+    for (const u of [sw.u1, sw.u2]) {   // each ray: a short extension past the arc, and a tick across the arc's end
+      prims.push({ t: 'poly', pts: [[sw.V[0] + u[0] * (r - 1.2 * ratio), sw.V[1] + u[1] * (r - 1.2 * ratio)], [sw.V[0] + u[0] * (r + ext), sw.V[1] + u[1] * (r + ext)]], w: 0.13 });
+      prims.push({ t: 'sym', at: [sw.V[0] + u[0] * r, sw.V[1] + u[1] * r], off: [[-1, -1], [1, 1]], rot: Math.atan2(u[1], u[0]), w: 0.13 });
+    }
+    const gapT = 1.6 * ratio, tp = [sw.V[0] + dirm[0] * (r + gapT), sw.V[1] + dirm[1] * (r + gapT)];
+    const al = dirm[0] > 0.35 ? 'left' : dirm[0] < -0.35 ? 'right' : 'center';
+    prims.push({ t: 'text', at: tp, s: text, kind: 'dimension', align: al, mid: true });
+    const pick = [], N = 24;
+    for (let i = 0; i < N; i++) { const q0 = sw.a0 + (sw.a1 - sw.a0) * i / N, q1 = sw.a0 + (sw.a1 - sw.a0) * (i + 1) / N; pick.push([sw.V[0] + Math.cos(q0) * r, sw.V[1] + Math.sin(q0) * r, sw.V[0] + Math.cos(q1) * r, sw.V[1] + Math.sin(q1) * r]); }
+    const tw = approxWidth(text, cap('dimension') * 1.4), th = cap('dimension') * 1.2;
+    const x0 = al === 'left' ? tp[0] : al === 'right' ? tp[0] - tw : tp[0] - tw / 2;
+    pick.push([x0, tp[1], x0 + tw, tp[1]], [x0, tp[1] - th / 2, x0 + tw, tp[1] - th / 2], [x0, tp[1] + th / 2, x0 + tw, tp[1] + th / 2]);
+    return { dims: [], prims, pick, value: sw.deg, text, handle: [sw.V[0] + Math.cos(mid) * r, sw.V[1] + Math.sin(mid) * r], V: sw.V, mid };
+  }
+  if (rec.kind === 'spot') {
+    const P = asPoint(rec.ref, ctx, storey);
+    if (!P) return null;
+    const v = spotValue(rec, ctx, storey), side = rec.side === -1 ? -1 : 1;
+    const text = (rec.prefix ? rec.prefix + ' ' : '') + (own ? fmtSpot(v, own) + (isMetric(own) ? ' m' : own === 'ftin' ? '' : ' ' + (own === 'ftdec' ? 'ft' : own)) : fmtSpot(v, o.units)) + (rec.suffix ? ' ' + rec.suffix : '');
+    const prims = [
+      { t: 'sym', at: P, off: [[-2, 0], [2, 0]], w: 0.13 }, { t: 'sym', at: P, off: [[0, -2], [0, 2]], w: 0.13 },
+      { t: 'sym', at: P, off: [[0, 0], [-1.5, 2.6], [1.5, 2.6]], closed: true, fill: true, w: 0.13 },
+    ];
+    const tw = approxWidth(text, annoMm('dimension') * 1.45);   // paper mm: the leg under the text
+    prims.push({ t: 'sym', at: P, off: [[0, 2.6], [side * 2.2, 2.6], [side * (2.2 + tw), 2.6]], w: 0.13 });
+    prims.push({ t: 'text', at: P, dx: side * 2.4, dy: 3.1, s: text, kind: 'dimension', align: side > 0 ? 'left' : 'right' });
+    const pw = (tw + 2.4) * ratio, ph = 6 * ratio;
+    const x0 = side > 0 ? P[0] - 2 * ratio : P[0] - pw, x1 = side > 0 ? P[0] + pw : P[0] + 2 * ratio;
+    return { dims: [], prims, pick: [[P[0] - 2 * ratio, P[1], P[0] + 2 * ratio, P[1]], [P[0], P[1] - 2 * ratio, P[0], P[1] + 2 * ratio], [x0, P[1] + 2.6 * ratio, x1, P[1] + 2.6 * ratio], [x0, P[1] + 4 * ratio, x1, P[1] + 4 * ratio]], value: v, text, P, ph };
+  }
+  if (rec.kind === 'text') {
+    const lines = textLines(rec.text), capMm = cap('text'), lineH = capMm * 1.45, rot = (rec.rot || 0) * DEG;
+    const ca = Math.cos(rot), sa = Math.sin(rot);
+    const to = (x, y) => [rec.p[0] + x * ca - y * sa, rec.p[1] + x * sa + y * ca];
+    const tw = Math.max(...lines.map((l) => approxWidth(l, capMm * 1.4))), th = capMm + (lines.length - 1) * lineH;
+    const prims = lines.map((s, i) => ({ t: 'text', at: to(0, -i * lineH), s, kind: 'text', rot, align: 'left' }));
+    const box = [to(-0.4 * capMm, -(lines.length - 1) * lineH - 0.4 * capMm), to(tw + 0.4 * capMm, -(lines.length - 1) * lineH - 0.4 * capMm), to(tw + 0.4 * capMm, capMm + 0.4 * capMm), to(-0.4 * capMm, capMm + 0.4 * capMm)];
+    const pick = [[...to(0, 0), ...to(tw, 0)], [...to(0, th / 2 - (lines.length - 1) * lineH), ...to(tw, th / 2 - (lines.length - 1) * lineH)], [...to(0, th), ...to(tw, th)], [...to(0, -(lines.length - 1) * lineH), ...to(tw, -(lines.length - 1) * lineH)]];
+    let tip = null, from = null;
+    if (rec.ref) {
+      tip = asPoint(rec.ref, ctx, storey);
+      if (tip) {   // the leader leaves the text box where it is nearest the point it points at: middle of a side
+        const sides = [to(-0.4 * capMm, th / 2 - (lines.length - 1) * lineH / 2 - th / 2 + (lines.length - 1) * lineH / 2), to(tw + 0.4 * capMm, th / 2 - (lines.length - 1) * lineH / 2 - th / 2 + (lines.length - 1) * lineH / 2), to(tw / 2, capMm + 0.4 * capMm), to(tw / 2, -(lines.length - 1) * lineH - 0.4 * capMm)];
+        // the vertical middle of the whole block, not of its first line
+        const midY = (capMm - (lines.length - 1) * lineH) / 2;
+        sides[0] = to(-0.4 * capMm, midY); sides[1] = to(tw + 0.4 * capMm, midY);
+        from = sides.reduce((best, q) => (len(sub(q, tip)) < len(sub(best, tip)) ? q : best), sides[0]);
+        const d = unit(sub(tip, from));
+        if (d) {
+          prims.push({ t: 'poly', pts: [from, tip], w: 0.18 });
+          prims.push({ t: 'sym', at: tip, off: [[0, 0], [-2.6, 0.9], [-2.6, -0.9]], rot: Math.atan2(d[1], d[0]), closed: true, fill: true, w: 0.13 });
+          pick.push([from[0], from[1], tip[0], tip[1]]);
+        }
+      }
+    }
+    return { dims: [], prims, pick, value: 0, text: rec.text, box, tip, from, capMm };
+  }
+  return null;
+}
+
+/** The same primitives as lines in PLAN mm for the IFC (an annotation's curves): the paper-sized marks at `ratio`. */
+export function annoCurves(g, ratio = 50) {
+  const out = [];
+  for (const d of g.dims || []) {
+    const L = len(sub(d.b, d.a)); if (L < 0.5) continue;
+    const u = [(d.b[0] - d.a[0]) / L, (d.b[1] - d.a[1]) / L], n = [-u[1], u[0]], off = d.off || 0;
+    const A = [d.a[0] + n[0] * off, d.a[1] + n[1] * off], B = [d.b[0] + n[0] * off, d.b[1] + n[1] * off];
+    out.push([A, B]);
+    if (d.witnesses) { out.push([d.witnesses[0], A]); out.push([d.witnesses[1], B]); }
+  }
+  const P = (p) => p;
+  for (const it of annoItems(g.prims || [], P, 1)) if (it.t === 'line' && it.pts.length > 1) out.push(it.pts);
+  return out.filter((l) => l.every(finite));
+}
+
+// ---------------------------------------------------------------------------------------------------------------- writing
+function cleanRef(r) {
+  const o = { k: r.k };
+  if (r.k === 'p') o.p = r.p.map((v) => Math.round(v * 1000) / 1000);
+  if (r.k === 'w') Object.assign(o, { wall: r.wall, reference: r.reference, station: Math.round(r.station * 1e6) / 1e6 });
+  if (r.k === 'o') Object.assign(o, { open: r.open, edge: r.edge, reference: r.reference });
+  if (r.k === 'c') Object.assign(o, { col: r.col, at: r.at });
+  if (r.k === 'g') Object.assign(o, { grid: r.grid, s: Math.round(r.s * 1e6) / 1e6 });
+  if (r.k === 'x') o.grids = [...r.grids];
+  if (finite(r.c)) o.c = r.c.map((v) => Math.round(v * 100) / 100);
+  return o;
+}
+export function cleanSpec(input) {
+  const s = { version: 1, kind: input.kind, view: input.view };
+  const refs = (list) => list.map(cleanRef);
+  if (input.kind === 'dim') Object.assign(s, { refs: refs(input.refs), axis: input.axis || 'aligned', offset: Number(input.offset) || 0 });
+  if (input.kind === 'chain') Object.assign(s, { refs: refs(input.refs), axis: input.axis || 'aligned', offset: Number(input.offset) || 0, overall: !!input.overall });
+  if (input.kind === 'angle') { Object.assign(s, { mode: input.mode, r: Number(input.r) }); if (input.mode === 'walls') Object.assign(s, { walls: [...input.walls], signs: input.signs.map((v) => (v < 0 ? -1 : 1)) }); else s.refs = refs(input.refs); }
+  if (input.kind === 'spot') Object.assign(s, { ref: cleanRef(input.ref), z: Number(input.z) || 0, rel: !!input.rel, prefix: String(input.prefix || ''), suffix: String(input.suffix || ''), side: input.side === -1 ? -1 : 1 });
+  if (input.kind === 'text') { Object.assign(s, { p: input.p.map((v) => Math.round(v * 100) / 100), text: String(input.text), rot: Number(input.rot) || 0 }); if (input.ref) s.ref = cleanRef(input.ref); }
+  if (['dim', 'chain', 'spot'].includes(input.kind) && UNITS.includes(input.units)) s.units = input.units;   // 0.13 MU.1: this dimension's own units
+  if (!validSpec(s)) throw new Error(tr('annos.err.invalid'));
+  return s;
+}
+const nameOf = (s) => (s.kind === 'text' ? s.text.split(/\r?\n/)[0].slice(0, 60) : s.kind === 'spot' ? 'Spot level' : s.kind === 'angle' ? 'Angular dimension' : s.kind === 'chain' ? 'Chained dimension' : 'Dimension');   // i18n-ignore: the annotation's name written into the IFC
+
+/** After every change: each annotation's remembered points follow, a gone element's point turns free, the IFC curves follow. */
+export function syncPlanAnnos(w) {
+  const list = readPlanAnnos(w).filter((a) => !a.issue);
+  if (!list.length) return;
+  const ctxFor = new Map();
+  const ctxOf = (st) => { if (!ctxFor.has(st)) ctxFor.set(st, planContext(w, st)); return ctxFor.get(st); };
+  for (const a of list) {
+    if (a.storey === null) continue;
+    const ctx = ctxOf(a.storey);
+    const spec = JSON.parse(JSON.stringify({ ...a, id: undefined, guid: undefined, storey: undefined, geometry: undefined }));
+    let changed = false;
+    const fix = (R) => {
+      if (!R) return R;
+      const r = refPoint(R, ctx, a.storey);
+      if (!r) return R;
+      if (!r.live) { changed = true; return { k: 'p', p: r.p.map((v) => Math.round(v * 100) / 100) }; }   // the element is gone: the point stays, free
+      if (R.k !== 'p' && (!finite(R.c) || len(sub(R.c, r.p)) > 0.4)) { changed = true; return { ...R, c: r.p.map((v) => Math.round(v * 100) / 100) }; }
+      return R;
+    };
+    if (spec.refs) spec.refs = spec.refs.map(fix);
+    if (spec.ref) spec.ref = fix(spec.ref);
+    const g = annoGeometry({ ...spec, storey: a.storey }, ctx, { ratio: 50, units: 'mm', fmt: (mm) => String(Math.round(mm * 10) / 10) });
+    const signature = JSON.stringify(g ? [g.dims.map((d) => [d.a, d.b, d.witnesses, d.off]), g.prims.length, g.value, g.text || ''] : ['missing']);
+    if (changed) w.upsertPset(a.id, ANNO_PSET, [['Spec', 'IFCTEXT', JSON.stringify(cleanSpecKeep(spec))]]);
+    if (signature === a.geometry && !changed) continue;
+    if (g) {
+      const curves = annoCurves(g).slice(0, 400);
+      if (curves.length) w.setShape(a.id, [w.rep('foot', 'FootPrint', 'GeometricCurveSet', [w.make('IFCGEOMETRICCURVESET', curves.map((p) => w.H(w.polyline2(p))))])]);
+    } else { const line = w.touch(a.id), old = line.Representation?.value; line.Representation = null; w.write(line); if (old) w.dropTree(old); }
+    w.upsertPset(a.id, ANNO_PSET, [['Geometry', 'IFCTEXT', signature], ['Status', 'IFCLABEL', g ? 'ok' : 'missing']]);
+  }
+}
+const cleanSpecKeep = (s) => { const o = { ...s }; delete o.id; delete o.guid; delete o.storey; delete o.geometry; return o; };
+
+// A redone annotation keeps its GlobalId: the ids a run hands out are handed out again, in order (as wall-dimensions.js does)
+const operation = (fn) => { const seq = []; return (ed) => { const w0 = new ModelWriter(ed.W, ed.api, ed.mid); let n = 0; const fresh = w0.guid.bind(w0); w0.guid = () => { if (n < seq.length) return seq[n++]; const g = fresh(); seq.push(g); n++; return g; }; return w0.run((w) => { const r = fn(w); syncPlanAnnos(w); return r; }); }; };
+function saveInto(w, input) {
+  const spec = cleanSpec(input);
+  const st = w.byGuid(input.level);
+  if (!st) throw new Error(tr('annos.err.level'));
+  const existing = readPlanAnnos(w).filter((d) => d.guid === input.guid);
+  if (input.guid && (existing.length !== 1 || existing[0].storey !== st)) throw new Error(tr('annos.err.gone'));
+  let id = existing[0]?.id || null, guid = input.guid || null;
+  if (!id) {
+    guid ||= val(w.guid());
+    const sl = w.api.GetLine(w.mid, st, false);
+    // i18n-ignore: the annotation's name as written into the IFC
+    id = w.make('IFCANNOTATION', guid, w.ownerHistory(), w.L(nameOf(spec)), null, w.L(ANNO_TYPE), w.H(w.placeAt(sl.ObjectPlacement.value, 0, 0, 0, 0)), null, ...(/^IFC4X3/i.test(w.schema || '') ? ['USERDEFINED'] : []));
+    w.noteGuid(guid, id); w.contain(id, st);
+  } else if (spec.kind === 'text') { const line = w.touch(id); line.Name = w.L(nameOf(spec)); w.write(line); }
+  w.upsertPset(id, ANNO_PSET, [['Spec', 'IFCTEXT', JSON.stringify(spec)], ['Text', 'IFCTEXT', spec.kind === 'text' ? spec.text : null]]);
+  return { id, ids: [id], guid, made: new Map([[guid, id]]) };
+}
+export const savePlanAnno = (input) => operation((w) => saveInto(w, input));
+/** The same inside another op (view-copies.js copies a view's annotations onto its copy). */
+export const savePlanAnnoIn = (w, input) => saveInto(w, input);
+/** Many in ONE undo step. */
+export const savePlanAnnos = (inputs) => operation((w) => {
+  const made = new Map(), idl = [];
+  for (const input of inputs) { const r = saveInto(w, input); idl.push(r.id); for (const [g, i] of r.made) made.set(g, i); }
+  return { id: idl[idl.length - 1] ?? null, ids: idl, made };
+});
+export const removePlanAnnos = (guids) => operation((w) => {
+  const list = readPlanAnnos(w).filter((d) => guids.includes(d.guid));
+  if (list.length) w.dropProduct(list.map((d) => d.id));
+  return { id: null, ids: [] };
+});
+export { BULGE_MAX, annoItems };

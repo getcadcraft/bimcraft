@@ -2,7 +2,7 @@
 title: Het daglicht in elke ruimte inschatten
 summary: De gemiddelde daglichtfactor van elke ruimte op basis van de ramen, de binnenoppervlakken en de hemel die elk raam ziet, met de hemelhoek gemeten in het model. Een schatting in de vroege ontwerpfase, geen simulatie en geen bouwcontrole.
 keywords: daglicht, daglichtfactor, gemiddelde daglichtfactor, adf, verticale hemelcomponent, vsc, zonnewinst, zon, g-waarde, raster, split flux, hemelcomponent, intern gereflecteerde component, natuurlijk licht, raam, beglazing, hemelhoek, obstructie, overschaduwing, balkon, overstek, reflectie, transmissie, vroege ontwerpfase, analyse, ruimten, spaces
-from: 5f300a78
+from: e38556ad
 ---
 
 Het tabblad {{ui:Daglicht}} in het rechterpaneel berekent de **gemiddelde daglichtfactor** van elke ruimte: hoeveel van het licht van een bewolkte hemel buiten, gemiddeld, de ruimte bereikt, als percentage. Het leest de ruimten (spaces) en ramen van het geopende IFC-model. Er wordt niets in het model gewijzigd en niets geüpload.

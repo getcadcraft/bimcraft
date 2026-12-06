@@ -2,7 +2,7 @@
 title: Rita bilden med ett annat program
 summary: Vår egna strålföljare ritar bilden i Rendera; ett annat program kan bara rita den via ett renderingsmotortillägg i CadCraft Studio. Vad som förs över, och varför vissa program aldrig erbjuds.
 keywords: rendera, motor, externt program, tilläggsmotor, studio, bakgrund, kö, usd, gltf, ritad av, blender, gpl
-from: 652b413c
+from: d7eb620b
 ---
 
 Bilden i {{ui:Rendera}} ritas av **våra egna motorer**: Snabbt och Strålföljare, i webbläsaren och i CadCraft Studio. Ett annat program kan bara rita den när ett **renderingsmotortillägg** tar hand om det: se [Lägg till en renderingsmotor med ett tillägg](topic:render-engine-addons). För att ta scenen till ett annat program och fortsätta arbeta där, använd [Öppna scenen i ett annat program](topic:render-open-in) eller [Skicka scenen till en spelmotor](topic:render-unreal).

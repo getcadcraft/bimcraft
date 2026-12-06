@@ -204,5 +204,14 @@
   "ec.u.give.floor": "Upotrebi U {si} W/m²K u gubitku toplote (ploča poda: {n}, najniži nivo)",
   "ec.u.env.note": "Dugme za plafon upisuje U-faktor tabele za tavanski sklop u svaki element krova (IfcRoof i ploče određene kao krov); dugme za pod upisuje U-faktor tabele za podignuti pod u ploče poda najnižeg nivoa. Svako ima po jedan korak opoziva. Ravna plafonska ploča ispod tavana se ne upisuje: ručno joj zadajte vrednost ako se gubici zaustavljaju na njoj.",
   "ec.u.done.roof": "U {si} W/m²K ({u} Btu/h·ft²·°F) upisano u {n} elemenata krova.",
-  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) upisano u {n} ploča poda."
+  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) upisano u {n} ploča poda.",
+  "ec.err.no-model": "Prvo otvori model.",
+  "ec.err.u-range": "Vrednost U-faktora je van opsega.",
+  "ec.err.pack": "Paket energetskog propisa nije mogao da se pročita: {why}",
+  "ec.lib.ribd.empty": "prazno",
+  "ec.lib.ribd.stray_end": "linija {n}: kraj bez objekta",
+  "ec.lib.ribd.not_understood": "linija {n}: nije razumljivo",
+  "ec.lib.ribd.value": "linija {n}: vrednost nije razumljiva",
+  "ec.lib.ribd.not_closed": "poslednji objekat nije zatvoren",
+  "ec.lib.ribd.no_ruleset": "nema reda sa skupom pravila"
 }

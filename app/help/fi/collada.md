@@ -2,7 +2,7 @@
 title: Vie malli Collada-muodossa tai Google Earthia varten
 summary: Kirjoita avoimet IFC-mallit Collada-tiedostoksi (.dae) Blenderiin ja muihin 3D-ohjelmiin tai Google Earth -paketiksi (.kmz), joka sijoittuu karttaan siihen kohtaan, jossa malli on.
 keywords: collada, dae, kmz, kml, google earth, blender, vienti, geosijainti, georeferointi, leveyspiiri, pituuspiiri, sijainti, 3d-ohjelmat
-from: 81cfec09
+from: a8e0d703
 ---
 
 {{ui:Collada}} työkalurivillä (tai {{ui:Vie Collada (.dae, .kmz)…}} Tiedosto-valikossa valikko- ja valintanauhatyyleissä) kirjoittaa auki olevan sisällön Collada 1.4.1 -muodossa: jokaisen näkyvän mallin, ja liitetyt mallit siihen kohtaan, johon ne on sijoitettu.

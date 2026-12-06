@@ -2,7 +2,7 @@
 title: Cabbir shabakadda
 summary: Muuji masaafada u dhexaysa khadadka shabakadda deriska ah iyo cabbirka guud ee shabakadda qorshaha dabaq kasta, oo lagu kaydiyo IFC-ga oo raacda shabakadda marka khadadku isbeddelaan.
 keywords: shabakad, cabbirka shabakadda, cabbir, masaafo, qaybaha, cabbirka guud, goobooyin, shabakadda tiirarka, qorshe, xaashi
-from: aaea5d08
+from: 731c6299
 ---
 
 ## Waxa aad samayn doontid

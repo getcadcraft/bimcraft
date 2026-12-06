@@ -2,7 +2,7 @@
 title: Paquets de tipus: compartir tipus de mur com a fitxers oberts
 summary: Deseu tipus de mur amb les seves capes, materials, etiquetes i codis de classificació, i famílies, com un sol fitxer obert (JSON pla o IFC), i afegiu-los a un altre projecte. També es poden llegir els tipus de mur d'un fitxer IFC d'un altre programa.
 keywords: paquet de tipus, tipus, tipus de mur, compartir, exportar, importar, biblioteca, format obert, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, materials, capes, plantilla, estàndard d'oficina, famílies
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## Què fareu

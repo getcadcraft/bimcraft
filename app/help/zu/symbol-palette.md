@@ -2,7 +2,7 @@
 title: Iphalethi yezimpawu
 summary: Thola izimpawu zikagesi nezepayipi ngegama noma ngesithombe, ngamagama ozisebenzisayo, bese uzibeka epulanini ngokuchofoza kanye.
 keywords: iphalethi yezimpawu, inkinobho yezimpawu emugqeni wamathuluzi, odonga abalandelayo, izimpawu, izimpawu zikagesi, izimpawu zepayipi, ipulani lepayipi, ibhodwe langasese, ibhodwe, ilavatri, isinki, ibhavu, ishawa, idrenishi yomhlabathi, ihlanzo, ipayipi lamanzi, ivalvu, ivalvu yesango, amanzi abandayo, amanzi ashisayo, udoti, ukuphefumula, isitayela somugqa, izintandokazi, sesha
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## Okuzokwenza

@@ -2,7 +2,7 @@
 title: Projekta posmi, no uzdevuma līdz norādījumiem objektā
 summary: Sāciet ar uzdevumu, kurā norādītas mērķa platības, un redziet, vai izpildīts vai par maz, kamēr zīmējat. Salīdziniet koncepcijas variantus ar to, saistiet specifikācijas un mezglus ar tipiem, pārskatiet darbarasējumus un reģistrējiet norādījumus objektā pret elementiem.
 keywords: uzdevums, telpu specifikācija, mērķa platība, izpildīts, par maz, telpas, koncepcijas variants, variants, masas, budžets, specifikācija, spec, mezgls, konstrukcijas mezgls, tips, darbarasējums, pārskatīt, apstiprināt, iesniegt atkārtoti, norādījums objektā, revīzija, iemesls, objekts, posms
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## Ko jūs darīsiet

@@ -2,7 +2,7 @@
 title: Tăierea unui model IFC cu un plan de secțiune
 summary: Tăiați modelul 3D de sus, din față sau din lateral, sau păstrați doar ce se află într-o casetă de secțiune sau într-un volum din mai multe casete cu fețe înclinate, ca să vedeți înăuntru; mutați tăietura trăgând sau scriind, inversați-o și alegeți ce arată tăietura.
 keywords: secțiune, plan de secțiune, casetă de secțiune, mânere, tragere, margine, casetă de selecție, casetă de tăiere, tăiere, decupare, felie, tăietură în plan, plan de etaj, elevație, interior, inversare, decalare, volum de secțiune, secțiune în trepte, în formă de L, înclinare, tăietură înclinată, plan oblic, plan suplimentar
-from: 6315e71a
+from: 404982de
 ---
 
 ## Ce veți face

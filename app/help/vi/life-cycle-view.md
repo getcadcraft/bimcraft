@@ -2,7 +2,7 @@
 title: Xem những gì hao mòn sau năm mươi năm
 summary: Các cửa sổ, cửa đi, lớp hoàn thiện và mái mà mô hình có, tuổi thọ sử dụng, các năm mỗi bộ phận được thay thế, và chi phí theo năm cùng giá trị hiện tại khi bạn nhập chi phí trên mỗi đơn vị.
 keywords: vòng đời, chu kỳ sống, tuổi thọ sử dụng, thay thế, bảo trì, chi phí, giá trị hiện tại, chiết khấu, lạm phát, 50 năm, cửa sổ, sơn, mái, hoàn thiện, toàn vòng đời
-from: 1b849545
+from: 389136eb
 ---
 
 Mục {{ui:Góc nhìn vòng đời}} trong bảng bên trái liệt kê những gì mô hình có và hao mòn, cùng thời điểm thay thế trong giai đoạn nghiên cứu (ban đầu là 50 năm). Không có gì trong mô hình bị thay đổi.

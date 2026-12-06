@@ -2,7 +2,7 @@
 title: Izinketho zokwakheka ezigcinwe ngokuhlangana
 summary: Gcina izinketho eziningi zokwakheka emodelini efanayo, yenze enye ibe yinketho yamanje, uyihlole ngokumelene nemigqa yokwakha nezilungelo zesayithi, uthathe ukwakheka okuvela ku-ModelCraft, futhi uthuthukise inketho ekhethiwe ibe izindonga nezendawo.
 keywords: ukwakheka, isisindo, inketho, izinketho, iseti yezinketho, isikimu, umqondo, ukuklama komqondo, isigaba 2, ezinye izinketho, qhathanisa izinketho, inketho yamanje, isisindo sesakhiwo, ukuthatha isisekelo, ModelCraft, CivilCraft, indawo yesakhiwo, umthamo, ukuthuthukisa isisindo, ilungelo lokusebenzisa umhlaba, umugqa wokwakha, ukubuyela emuva
-from: 69a01459
+from: 5cf06f59
 ---
 
 ## Okuzokwenza

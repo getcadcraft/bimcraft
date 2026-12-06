@@ -317,6 +317,17 @@ export function readEquipment(w) {
   return out;
 }
 
+/** sg-2460/2461: the equipment schedule: placed pieces grouped by kind and values → [{ kind, values, w, d, h (mm), ports, n, ids }], kind order of the table. */
+export function equipmentSchedule(w) {
+  const rows = new Map();
+  for (const e of readEquipment(w)) {
+    const key = e.kind + '|' + JSON.stringify(e.values);
+    if (!rows.has(key)) { let b = null; try { b = buildEquipment(e.kind, e.values).built; } catch (x) { b = null; } rows.set(key, { kind: e.kind, values: e.values, w: b?.w || 0, d: b?.d || 0, h: b?.h || 0, ports: b?.ports.length || 0, n: 0, ids: [] }); }
+    const r = rows.get(key); r.n++; r.ids.push(e.id);
+  }
+  return [...rows.values()].sort((a, b) => a.kind.localeCompare(b.kind) || JSON.stringify(a.values).localeCompare(JSON.stringify(b.values)));
+}
+
 // ---- writing ----
 const FLOW = { in: 'SINK', out: 'SOURCE', both: 'SOURCEANDSINK' };
 const sysType = (kind, system) => ((kind === 'duct' ? DUCT_SYSTEMS : PIPE_SYSTEMS)[system]?.ifc) || 'NOTDEFINED';

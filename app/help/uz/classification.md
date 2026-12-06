@@ -2,7 +2,7 @@
 title: "Tasnif kodlari (Uniclass, OmniClass, UniFormat)"
 summary: "Har bir element va turga tasnif kodi bering, loyiha qaysi tizimlardan foydalanishini tanlang, ilova bilan kelgan Uniclass jadvallaridan qidiring, oʻz ofisingizning litsenziyali jadvallarini yuklang va kodlarni jadvallarda koʻrsating. Kodlar boshqa dasturlar uchun IFC faylga yoziladi."
 keywords: tasnif, tasniflash, kod, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, jadval, element kodi, tur kodi, standart kod, IfcClassification, IfcClassificationReference, cobie, jadval ustuni, csv, litsenziya, licence
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## Nima qilasiz

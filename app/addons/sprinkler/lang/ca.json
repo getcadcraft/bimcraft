@@ -35,5 +35,6 @@
   "room.model": "Sala del model",
   "room.pick": "Selecciona una sala…",
   "room.none": "Encara no hi ha cap sala al model",
-  "err.noroom": "Aquesta sala ja no és al model."
+  "err.noroom": "Aquesta sala ja no és al model.",
+  "hazard.option": "{label} — {density} mm/min sobre {area} m²"
 }

@@ -2,7 +2,7 @@
 title: Eszközadatok és karbantartási napló a modellben
 summary: Használja az átadott IFC-modellt az épület üzemeltetéséhez: gyártó, modell, sorozatszám, garancia és élettartam a berendezésekhez és szerelvényekhez, valamint az elvégzett karbantartások nyilvántartása, mindez az IFC-be írva.
 keywords: átadás, használatbavételi engedély, megfelelőségi igazolás, as-built, átadási csomag, eszközök, eszköznyilvántartás, facility management, fm, üzemeltetés, karbantartás, szerviz, garancia, sorozatszám, vonalkód, gyártó, modell, élettartam, átadás, cobie, digitális iker, lejárt, esedékes, munkalap
-from: b84ac492
+from: ff3ac957
 ---
 
 A jobb oldali panel {{ui:Eszközök}} lapja a megnyitott IFC-modellt az épület berendezéseinek nyilvántartásává alakítja. Minden az IFC-be íródik, annak saját tulajdonságkészleteiben és feladataiban, így a fájlt legközelebb megnyitó program is olvassa. Semmi nem töltődik fel, és nincs szükség szerverre: a mentés az IFC-fájl mentésével történik.

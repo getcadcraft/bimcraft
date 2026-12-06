@@ -2,7 +2,7 @@
 title: Betonnen staven controleren en seismische belastingen maken
 summary: Stel de wapeningsstaven van betonnen balken en kolommen van het open model in, controleer ze volgens ACI 318-19, maak equivalente horizontale krachten volgens ASCE 7-22 op stijve vloeren en bekijk de verdiepingsdrift. Een hulpmiddel om door een ingenieur te laten controleren.
 keywords: beton, gewapend beton, ACI 318, ACI 318-19, wapening, balk, kolom, dwarskracht, beugels, seismisch, aardbeving, equivalente horizontale kracht, ELF, ASCE 7-22, drift, verdiepingsdrift, vloeren, stijve schijf, verdiepingsgewicht, benutting, constructief, ingenieur, analyse
-from: 2f342e72
+from: 2b979335
 ---
 
 De blokken {{ui:Betonnen staven}} en {{ui:Seismische belastingen}} in het tabblad {{ui:Analyse}} controleren gewapende betonbalken en -kolommen van het open IFC, en maken de zijdelingse krachten van een aardbeving op de vloeren van het raamwerk. Het zijn dezelfde blokken als die van DetailCraft, uitgevoerd na de analyse van het tabblad {{ui:Analyse}} en opgeslagen in het IFC met de andere analyse-instellingen.

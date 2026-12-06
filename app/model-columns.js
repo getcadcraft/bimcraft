@@ -26,6 +26,7 @@
 import { op } from './model-ops.js';
 import { readLevels, levelAbove } from './model-levels.js';
 import { ids, val } from './ifc-util.js';
+import { pinGuard } from './pin-core.js';
 import { round } from './model-write.js';
 import { FLOOR, columnAdvice, advise } from './draw-advice.js';   // 0.10 BK.73
 import { MATERIALS, memberSpec, profileDef, setTyping, setWeight } from './struct-types.js';   // 0.12 FX.478
@@ -138,6 +139,7 @@ export function changeColumn(guid, ch) {
   return op((w) => {
     const cur = readColumns(w).find((x) => x.guid === guid);
     if (!cur) refuse('model.err.nowall');
+    if (c.at || Number.isFinite(c.angle)) pinGuard(w, cur.id);   // 0.12.2 FX.716: a pinned column does not move or turn
     const id = writeColumn(w, { ...cur, ...c, id: cur.id });
     return { id, ids: [id] };
   });

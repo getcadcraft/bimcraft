@@ -2,7 +2,7 @@
 title: Modeli USD olarak dışa aktarın
 summary: Açık IFC modellerini render, sahne birleştirme ve diğer 3B programlar için USD olarak yazın; her öğenin IFC sınıfı, GlobalId ve özellikleriyle birlikte.
 keywords: usd, usda, usdc, usdz, openusd, dışa aktarma, ifc, globalid, özellikler, katlar, disiplinler, sahne birleştirme, archviz, render
-from: 2be5f7b8
+from: 579b7d32
 ---
 
 {{ui:USD}} araç çubuğunda açık olanı (her model, yerleştirdiğiniz yerde birleştirilmiş modeller dahil) tek bir USD dosyası olarak yazar.

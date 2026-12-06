@@ -2,7 +2,7 @@
 title: Augu novietošana no bibliotēkas
 summary: Izvēlieties augu no bibliotēkas avota Augi, ar tā plāna simbolu un izmēru brieduma stadijā, un novietojiet to modelī.
 keywords: augi, koki, krūmi, ainavu veidošana, sugas, augu saraksts, bibliotēka, cc0, simbols, brieduma izmērs
-from: be597e59
+from: 68845002
 ---
 
 ## Ko jūs darīsiet

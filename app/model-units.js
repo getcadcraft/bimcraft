@@ -63,6 +63,8 @@ export function fillUnitSelect(select, current) {
   select.value = current;
   return fillSelect(select, 'length', { offer: UNITS.map((u) => [u, TABLE_ID[u]]), keep: [current], label: (id, v) => words.get(v) || v });
 }
+/** 0.13 sg-2462: the units on offer (Settings › General › Units) in the table's order, plus `keep` always (the New building dialog's picker). */
+export const offeredUnits = (keep = '') => UNITS.filter((u) => u === keep || offered(u));
 export function setDisplayUnits(unit) {
   if (!UNITS.includes(unit)) return;
   displayUnits = unit;

@@ -2,7 +2,7 @@
 title: Uchovávejte údaje o majetku a záznam údržby v modelu
 summary: Použijte předaný model IFC pro provoz budovy: výrobce, model, sériové číslo, záruku a životnost zařízení a vybavení, plus záznam o provedené údržbě, to vše zapsané do IFC.
 keywords: předání, kolaudace, kolaudační souhlas, skutečné provedení, předávací balíček, majetek, evidence majetku, facility management, fm, provoz, údržba, servis, záruka, sériové číslo, čárový kód, výrobce, producent, model, životnost, předání, cobie, digitální dvojče, po termínu, termín, pracovní příkaz
-from: b84ac492
+from: ff3ac957
 ---
 
 Záložka {{ui:Podklady}} v pravém panelu promění otevřený model IFC v záznam vybavení budovy. Vše se zapisuje přímo do IFC, do vlastních sad vlastností a úkolů IFC, takže je přečte i další program, který soubor otevře. Nic se nenahrává a žádný server není potřeba: stačí soubor IFC uložit.

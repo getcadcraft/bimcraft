@@ -2,7 +2,7 @@
 title: कंक्रिट सदस्यहरू जाँच्नुहोस् र भूकम्पीय भार बनाउनुहोस्
 summary: खुला मोडेलका कंक्रिट बिम र स्तम्भहरूको बार सेटअप गर्नुहोस्, ACI 318-19 अनुसार जाँच गर्नुहोस्, कडा फ्लोरमा ASCE 7-22 अनुसार समतुल्य पार्श्व बलहरू बनाउनुहोस्, र तला ड्रिफ्ट हेर्नुहोस्। इन्जिनियरले जाँच्नका लागि सहायक।
 keywords: concrete, reinforced concrete, ACI 318, ACI 318-19, rebar, beam, column, shear, ties, seismic, earthquake, equivalent lateral force, ELF, ASCE 7-22, drift, storey drift, floors, rigid diaphragm, story weight, utilisation, structural, engineer, analysis
-from: 2f342e72
+from: 2b979335
 ---
 
 {{ui:कंक्रिट सदस्यहरू}} र {{ui:भूकम्पीय भार}} ब्लकहरूले {{ui:विश्लेषण}} ट्याबमा खुला IFC का कंक्रिट बिम र स्तम्भहरू जाँच्छन्, र त्यसको फ्रेमका फ्लोरहरूमा भूकम्पका पार्श्व बलहरू बनाउँछन्। ती DetailCraft का ब्लकहरूकै हुन्, {{ui:विश्लेषण}} ट्याबको विश्लेषण पछि चल्छन्, र IFC मा अन्य विश्लेषण सेटिङहरूसँगै बचत हुन्छन्।

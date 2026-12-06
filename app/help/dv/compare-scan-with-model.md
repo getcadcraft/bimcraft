@@ -2,7 +2,7 @@
 title: ސްކޭނެއް މޮޑެލާއި 4D ޝެޑިއުލާ ތުލަންކުރޭ
 summary: ހުޅުވާފައިވާ ޕޮއިންޓް ކްލައުޑަކާ މޮޑެލްގެ ކޮންމެ އެއްޗެއް ހަދައިފި، ބައިން ހެދިފައި، ނެތް، ނުލިބޭ ގޮތުން ޗެކްކުރޭ، ފީޑް ޕަސެންޓް ފެންނާނެ، މޮޑެލް އެ ރަންގުން ރަން ކުރޭ، އަދި 4D ޝެޑިއުލް ލޯޑު ކުރެވުނީ ނަމަ 4D ދުވަހުން ފަހަށް ނުވަތަ ކުރިއަށް ހުރި ހުރިހާ އެއްޗެއް ލިސްޓް ކުރޭ.
 keywords: scan, point cloud, progress, percent complete, built, missing, behind schedule, ahead of schedule, 4D, site progress, deviation, as-built, laser scan, drone, compare
-from: 6fdc9003
+from: e1bb2ce0
 ---
 
 ޕޮއިންޓް ކްލައުޑެއް ހުޅުވާ IFC އަކާ ކައިރީގައި ހުޅުވާ (ފާހަގަ [Point clouds](topic:point-clouds))، އަދި މޮޑެލުގެ މައްޗަށް ޑޭސަވާ. {{ui:Compare the scan with the model}} ސެކްޝަން ވަށަފަރާތުގެ ޕެނަލުގައި ފެނޭ ކްލައުޑް ހުޅުވާ ވަގުތު.

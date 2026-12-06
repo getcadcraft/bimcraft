@@ -2,7 +2,7 @@
 title: Estimar cargas de aquecimento e resfriamento
 summary: Perda de calor de cada ambiente, seu aquecimento ao longo de um ano por graus-dia e seu pico de resfriamento, a partir do que o delimita no modelo e do valor U de cada elemento, com todas as entradas mostradas. Um auxílio de projeto, não um cálculo de conformidade.
 keywords: energia, aquecimento, resfriamento, perda de calor, carga de aquecimento, carga de resfriamento, valor u, transmitância térmica, graus-dia, hdd, ventilação, trocas de ar, ganhos internos, ganho solar, lambda, condutividade, isolamento, projeto preliminar, análise, ambientes, espaços
-from: ec312d20
+from: 28bcb3f6
 ---
 
 Na aba {{ui:Luz natural}}, depois de {{ui:Calcular}}, abra {{ui:Cargas de aquecimento e resfriamento}} e clique em {{ui:Calcular as cargas}}. Cada ambiente recebe sua **perda de calor** em um dia de projeto frio, seu **aquecimento ao longo do ano** e seu **pico de resfriamento** em um dia quente. Nada é enviado; nada muda no modelo a menos que você digite um valor U.

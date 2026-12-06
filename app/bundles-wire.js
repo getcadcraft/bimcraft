@@ -28,7 +28,7 @@ import { mountCost5d } from './cost5d-ui.js';
 import { mountPv } from './pv-ui.js';
 import { carbonTotal } from './carbon-calc.js';
 import { scheduleHours } from './shell-mount.js';
-import { mountFurnish, mountProgram } from './design-ui.js';
+import { mountFurnish, mountFitCheck, mountProgram } from './design-ui.js';
 import { mountMassOptions } from './mass-options-ui.js';
 import { mountPeople } from './people-ui.js';
 import { mountAcoustics } from './acoustics-ui.js';
@@ -211,6 +211,7 @@ export function mountBundlesWire(ctx) {
   // 0.8 EG.60 + EG.58 (bim_PART_2; design-ui.js): furnish a room by rules; a room program into massing options, built as levels, walls and slabs
   const designHost = { root, editor: () => (ST.mode === 'ifc' ? ST.editor : null), frameModel: () => ST.analysisUi?.frameModel?.() || null, viewer: () => ST.viewer, place: (p) => toWorld(toViewer(coordMatrix(), p)), status: (text, isError) => status(text, isError), download, fileName: () => ST.ifcName, afterEdit: () => { ST.propIx = null; afterEdit(); renderQto(); } };
   const furnishUi = mountFurnish(designHost), programUi = mountProgram(designHost);
+  window.bimcraftFitCheck = mountFitCheck({ ...designHost, plan: () => window.bimcraftPlan?.view || null, select: (ids) => { try { const kb = ST.model?.keyBase || 0; ST.viewer?.select([].concat(ids).map((i) => i + kb)); } catch (e) { /* nothing to pick */ } }, problems: window.ccProblems });   // 0.13 MW.64 (tests: window.bimcraftFitCheck)
   mountMassOptions({ ...designHost, programUi, keyBase: () => (ST.mode === 'ifc' && ST.model ? ST.model.keyBase || 0 : 0), afterEdit: () => { ST.propIx = null; return guard(() => rebuild(null)); } });   // 0.10 BK.44: the list under the program's options (mass-options-ui.js)
   root.querySelector('[data-eg60-details]')?.addEventListener('toggle', (e) => { if (e.target.open) furnishUi?.render(); });
   window.bimcraftFurnish = furnishUi;

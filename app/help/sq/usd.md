@@ -2,7 +2,7 @@
 title: Eksporto modelin si USD
 summary: Shkruan modelet IFC të hapura si USD për render, montim skenash dhe programe të tjera 3D, me klasën IFC, GlobalId dhe vetitë e çdo elementi.
 keywords: usd, usda, usdc, usdz, openusd, eksport, ifc, globalid, veti, katet, disiplinat, montim skene, archviz, render
-from: 2be5f7b8
+from: 579b7d32
 ---
 
 {{ui:USD}} në shirit shkruan atë që është hapur (çdo model, modelet e federuara aty ku i keni vendosur) si një skedar të vetëm USD.

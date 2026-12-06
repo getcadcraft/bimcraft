@@ -2,7 +2,7 @@
 title: Specifiche tubazioni, valvole, serrande e famiglie dei produttori
 summary: Impostare proprie specifiche di tubazione (tabelle dei diametri con materiale, giunzione e scabrezza), salvate nel file del modello; inserire valvole, un filtro e serrande sulle tratte; e importare il modello di una valvola o di un'apparecchiatura di un produttore come famiglia con bocchettoni di collegamento.
 keywords: specifica tubazione, specifiche tubazioni, specifica di tubazione, classe di tubazione, tubazione personalizzata, tabella dei diametri, tubo, tubo igienico, inox, schedule, diametro esterno, spessore di parete, diametro interno, scabrezza, classe di pressione, csv, json, importa, esporta, foglio di calcolo, standard, bpe, din, en 10357, en 10255, valvola, valvole, valvola a farfalla, valvola di bilanciamento, valvola di regolazione, filtro, serranda, serranda di regolazione, serranda tagliafuoco, oem, produttore, costruttore, famiglia, famiglie, bocchettoni, connessioni, step, obj, gltf, ifc, radiatore, convettore, pannello radiante, unità di trattamento aria, diffusore, griglia
-from: bc2f7c4e
+from: 5ac7b7b4
 ---
 
 ## Cosa si fa

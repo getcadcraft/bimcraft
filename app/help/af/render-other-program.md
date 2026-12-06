@@ -2,7 +2,7 @@
 title: Teken die prent met 'n ander program
 summary: Ons eie padvolger teken die Weergee-prent; 'n ander program kan dit net teken deur 'n weergee-byvoeging in CadCraft Studio. Wat oorgedra word, en waarom sommige programme nooit aangebied word nie.
 keywords: weergee, enjin, buite-program, byvoegingsenjin, studio, agtergrond, reeks, usd, gltf, geteken deur, blender, gpl
-from: 652b413c
+from: d7eb620b
 ---
 
 Die prent in {{ui:Weergee}} word geteken deur **ons eie enjins**: Vinnig en die Padvolger, in die blaaier en in CadCraft Studio. 'n Ander program kan dit net teken wanneer 'n **weergee-enjin-byvoeging** dit bring: sien [Voeg 'n weergee-enjin by met 'n byvoeging](topic:render-engine-addons). Om die toneel na 'n ander program te neem en daar aan te hou werk, gebruik [Maak die toneel oop in 'n ander program](topic:render-open-in) of [Stuur die toneel na 'n speletjie-enjin](topic:render-unreal).

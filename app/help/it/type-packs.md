@@ -2,7 +2,7 @@
 title: Pacchetti di tipi: condividere tipi di muro come file aperti
 summary: Salvare tipi di muro con i loro strati, materiali, tag e codici di classificazione, e le famiglie, come un unico file aperto (JSON semplice oppure IFC), e aggiungerli a un altro progetto. Anche i tipi di muro di un file IFC di un altro programma possono essere letti.
 keywords: pacchetto di tipi, tipi, tipo di muro, condividere, esportare, importare, libreria, formato aperto, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, materiali, strati, modello, standard di studio, famiglie
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## Cosa si fa

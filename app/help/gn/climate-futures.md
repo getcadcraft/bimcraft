@@ -2,7 +2,7 @@
 title: "Escenarios climáticos: inundación, calor e incendio forestal en 2050 y 2080"
 summary: Vuelva a correr la inundación, el año de energía y una evaluación preliminar de incendio forestal con clima futuro (escenarios SSP2-4.5 y SSP5-8.5, años 2050 y 2080) desde un paquete de datos climáticos, presentado junto al presente.
 keywords: clima, cambio climático, futuro, 2050, 2080, ssp, cmip6, escenario, nivel del mar, inundación, calor, archivo meteorológico, epw, morph, energyplus, incendio forestal, fuego, clima de incendio
-from: 224ecd08
+from: 2ca4d3c5
 ---
 
 Las cifras climáticas vienen de un **paquete de datos**, no de la aplicación. Active el complemento {{ui:Escenarios climáticos}} en Configuración › Complementos, o cargue un archivo de paquete propio en el bloque {{ui:Clima futuro}}.

@@ -2,7 +2,7 @@
 title: Måttsätt ett rutnät
 summary: Visa avståndet mellan närliggande rutnätslinjer och rutnätets totala storlek på varje nivås plan. Sparas i IFC och följer rutnätet när linjerna ändras.
 keywords: rutnät, rutnätsmått, mått, avstånd, spann, totalstorlek, bubblor, pelarrutnät, plan, blad
-from: aaea5d08
+from: 731c6299
 ---
 
 ## Vad du gör

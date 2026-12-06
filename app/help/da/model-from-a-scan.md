@@ -2,7 +2,7 @@
 title: Model fra en scanning
 summary: En kort gennemgang fra en laserscanning til vægge: åbn punktskyen ved siden af en ny bygning, justér den efter et niveau, og spor bygningens vægge på planen.
 keywords: scanning, laserscanning, punktsky, som bygget, eksisterende bygning, opmåling, spor, scanning til BIM, model fra scanning, udsnit, justér, retvinklet, LAS, LAZ, E57, PLY
-from: ce3b9b37
+from: 9a2fee62
 ---
 
 ## Hvad du gør

@@ -2,7 +2,7 @@
 title: A paleta de símbolos
 summary: Busque símbolos eléctricos e de fontanería por nome ou imaxe, marque cunha estrela os que usa e colóqueos na planta cun clic.
 keywords: paleta de símbolos, botón de símbolos na barra, seguir o muro, símbolos, símbolos eléctricos, símbolos de fontanería, planta de fontanería, inodoro, WC, lavabo, pía, bañeira, ducha, desaugadoiro de chan, rexistro, billa de manga, quentador de auga, válvula, válvula de compuerta, auga fría, auga quente, residuos, ventilación, estilo de liña, favoritos, busca
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## Que vai facer

@@ -2,7 +2,7 @@
 title: Kitabxana elementlərini kopyalayın, yapışdırın və surətini çıxarın
 summary: Yerləşdirilmiş kitabxana elementini kopyalayın və klik etdiyiniz yerə, yerində (orijinalın yanına) ya da başqa modelə yapışdırın; hər hansı digər elementin xüsusiyyətlərini mətn kimi kopyalayın; geri qaytarın və təkrarlayın.
 keywords: kopyala, yapışdır, surət çıxar, mübadilə buferi, yerində yapışdır, kəs, sil, hamısını seç, geri qaytar, təkrarla, redaktə menyusu, daha çox, kitabxana elementi, yerləşdirmə, təkrar, massiv
-from: 6ac15931
+from: ef5f171c
 ---
 
 ## Nə edəcəksiniz

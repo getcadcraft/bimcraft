@@ -2,7 +2,7 @@
 title: Mbaj të dhënat e aseteve dhe regjistrin e mirëmbajtjes në model
 summary: Përdor modelin IFC të dorëzuar për drejtimin e ndërtesës: prodhuesi, modeli, numri serial, garancia dhe jetëgjatësia për pajisjet dhe armaturat, dhe një regjistër i punës së mirëmbajtjes, të gjitha të shkruara në IFC.
 keywords: dorëzim, certifikatë përfundimi, certifikatë banimi, siç është ndërtuar, paketë dorëzimi, asete, regjistër aseti, menaxhim objektesh, fm, operacione, mirëmbajtje, shërbim, garanci, numër serial, barkod, prodhues, model, jetëgjatësi, dorëzim, cobie, binjak digjital, me vonesë, afat, urdhër pune
-from: b84ac492
+from: ff3ac957
 ---
 
 Skeda {{ui:Asete}} në panelin e djathtë e kthen modelin IFC të hapur në një regjistër të pajisjeve të ndërtesës. Gjithçka shkruhet në vetë IFC, në grupet e vetive dhe detyrat e IFC, kështu që programi tjetër që hap skedarin e lexon edhe ai. Asgjë nuk ngarkohet dhe nuk nevojitet server: ruaj IFC për ta mbajtur.

@@ -2,7 +2,7 @@
 title: Saules PV masīvi, ēnojums un ražība
 summary: Uzstādiet saules masīvus uz jumtiem vai zemes, nosedziet tos no modeļa, novērtējiet gada enerģiju, izmēriet stringus un izveidojiet vienas līnijas diagrammas datus. Visi ievadi ir parādīti, un sākuma modulis un zudumi ir vispārīgi.
 keywords: saule, pv, fotoelektrisks, masīvs, modulis, jumts, ēnojums, ražība, kwh, kwp, stringu izmēri, invertors, vienas līnijas, slīpums, azimuts, rindu atstarpe
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## Ko jūs darīsiet

@@ -2,7 +2,7 @@
 title: ސިމްބޮލް ޕެލެޓް
 summary: ނަމާ ނުވަތަ ފޮޓޯއިން އެލެކްޓްރިކަލް އަދި ޕްލަމްބިންގ ސިމްބޮލްތައް ހޯދާ، ބޭނުން ކުރާތައް ސްޓާރ ކުރޭ، އަދި ޕްލޭނުގައި އެއް ކްލިކުން ޖައްސާ.
 keywords: symbol palette, symbols toolbar button, wall follows, symbols, electrical symbols, plumbing symbols, plumbing plan, water closet, toilet, lavatory, sink, bathtub, shower, floor drain, cleanout, hose bib, water heater, valve, gate valve, cold water, hot water, waste, vent, line style, favourites, search, ސިމްބޮލް, ސިމްބޮލް ޕެލެޓް, އެލެކްޓްރިކަލް, ޕްލަމްބިންގ, ޓޮއިލެޓް, ސިންކް, ޕައިޕު, ވާލްވް, ކޯލްޑް ވޮޓަރު, ހޮޓް ވޮޓަރު, ފޭވަރިޓް, ހޯދާ
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## ތިބާ ކުރާނެ ކަންތައް

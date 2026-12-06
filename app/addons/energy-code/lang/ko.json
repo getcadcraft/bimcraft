@@ -204,5 +204,14 @@
   "ec.u.give.floor": "열손실 계산에 사용: U {si} W/m²K (최하층 바닥 슬래브 {n}개)",
   "ec.u.env.note": "천장 버튼은 다락 표의 전체 조립체 U값을 모든 지붕 요소(IfcRoof 및 지붕으로 유형이 지정된 슬래브)에 기록합니다. 바닥 버튼은 띄움 바닥 표의 U값을 최하층 바닥 슬래브에 기록합니다. 각각 실행 취소 한 단계입니다. 다락 아래의 평평한 천장 슬래브는 기록되지 않으므로, 부하 계산이 그 슬래브에서 끝나야 한다면 직접 값을 입력하십시오.",
   "ec.u.done.roof": "기록 완료: U {si} W/m²K ({u} Btu/h·ft²·°F), 지붕 요소 {n}개.",
-  "ec.u.done.floor": "기록 완료: U {si} W/m²K ({u} Btu/h·ft²·°F), 바닥 슬래브 {n}개."
+  "ec.u.done.floor": "기록 완료: U {si} W/m²K ({u} Btu/h·ft²·°F), 바닥 슬래브 {n}개.",
+  "ec.err.no-model": "먼저 모델을 여십시오.",
+  "ec.err.u-range": "U 계수가 범위를 벗어났습니다.",
+  "ec.err.pack": "에너지 코드 팩을 읽을 수 없습니다: {why}",
+  "ec.lib.ribd.empty": "비어 있음",
+  "ec.lib.ribd.stray_end": "{n}번째 줄: 객체가 없는 끝 표시",
+  "ec.lib.ribd.not_understood": "{n}번째 줄: 이해할 수 없음",
+  "ec.lib.ribd.value": "{n}번째 줄: 값을 이해할 수 없음",
+  "ec.lib.ribd.not_closed": "마지막 객체가 닫히지 않았습니다.",
+  "ec.lib.ribd.no_ruleset": "규칙 세트 줄이 없습니다."
 }

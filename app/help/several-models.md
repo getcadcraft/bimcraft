@@ -15,7 +15,7 @@ Look at models from different disciplines in one place: the architect's model wi
 1. Open the first IFC model as usual.
 2. In {{ui:Models}} on the left, click {{ui:Add a model…}} and choose one or more IFC files. Each appears in the list and in the 3D view.
 3. Untick a model to hide it; tick it to show it again.
-4. If a model comes in at the wrong place (a different survey point), click {{ui:Move}} under it, type how far to move it along X, Y and Z in metres, and click {{ui:Apply}}.
+4. If a model comes in at the wrong place (a different survey point), click {{ui:Move}} under it, type how far to move it along X, Y and Z in meters, and click {{ui:Apply}}.
 5. The model with the dot is the one you edit. Click another model's dot to edit that one.
 6. Click × beside a model to take it out of the scene.
 
@@ -33,7 +33,7 @@ When the open model is a cloud file in a team project, {{ui:Open the team's mode
 ## Common mistakes
 
 - **A model is far away or missing.** Its file uses other coordinates. Use {{ui:Fit}} to find it, then {{ui:Move}} it into place.
-- **Delete or Copy is greyed out on a picked element.** It belongs to another model: switch to it first.
+- **Delete or Copy is grayed out on a picked element.** It belongs to another model: switch to it first.
 - **Opening a file with Choose a file replaced everything.** That starts a new scene. Use {{ui:Add a model…}} to add files to the one you have.
 
 ## Next

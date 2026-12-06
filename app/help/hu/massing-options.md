@@ -2,7 +2,7 @@
 title: Tömegvázlat-változatok egymás mellett
 summary: Több tömegvázlat-változat tartása ugyanabban a modellben, egy aktuális változat kijelölése, ellenőrzése a telek építési vonalaival és szolgalmaival, a ModelCraftból érkező tömegvázlat átvétele, és a kiválasztott változat falakká és födémekké való kidolgozása.
 keywords: tömegvázlat, tömeg, változat, változatok, változatkészlet, koncepció, koncepciótervezés, 2. szakasz, alternatívák, változatok összehasonlítása, aktuális változat, épülettömeg, tolás húzás, modelcraft, civilcraft, bruttó alapterület, alapterület, térfogat, tömeg kidolgozása, szolgalom, szolgalmi jog, építési vonal, hátrahúzás
-from: 69a01459
+from: 5cf06f59
 ---
 
 ## Mit fog csinálni

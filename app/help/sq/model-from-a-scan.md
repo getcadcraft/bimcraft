@@ -2,7 +2,7 @@
 title: Model nga një skanim
 summary: Një udhëzues i shkurtër nga një skanim me lazer deri te muret: hap re pikash pranë një ndërtese të re, rreshtoje me një nivel dhe gjurmo muret e saj në planimetri.
 keywords: skanim, skanim me lazer, re pikash, si u ndërtua, ndërtesë ekzistuese, rilevim, gjurmim, skanim në BIM, model nga skanimi, prerje, rreshto, drejto, LAS, LAZ, E57, PLY
-from: ce3b9b37
+from: 9a2fee62
 ---
 
 ## Çfarë do të bësh

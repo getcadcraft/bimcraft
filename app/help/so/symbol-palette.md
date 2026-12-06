@@ -2,7 +2,7 @@
 title: Palettada calaamadaha
 summary: Hel calaamadaha korontada iyo biyo-dhigista magacyada ama sawirrada, xulo kuwa aad isticmaasho, oo ku dhig khariitada hal riix.
 keywords: symbol palette, symbols toolbar button, wall follows, symbols, electrical symbols, plumbing symbols, plumbing plan, water closet, toilet, lavatory, sink, bathtub, shower, floor drain, cleanout, hose bib, water heater, valve, gate valve, cold water, hot water, waste, vent, line style, favourites, search, palette, calaamad, korontada, biyo-dhigista, musha, biyo qabow, biyo kulul, qashin, hawo-bixin
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## Waxa aad samayn doontaa

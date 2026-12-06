@@ -2,7 +2,7 @@
 title: Arvioi päivänvalo kussakin huoneessa
 summary: Jokaisen huoneen keskimääräinen päivänvalokerroin ikkunoistaan, sisäpinnoistaan ja niiden näkemästä taivaasta, taivaan kulma mitattuna mallista. Varhaisen suunnittelun arvio, ei simulaatio eikä määräysten tarkistus.
 keywords: päivänvalo, päivänvalokerroin, keskimääräinen päivänvalokerroin, ADF, pystysuuntainen taivaskomponentti, VSC, lämpökuorma, aurinko, g-arvo, ruudukko, jaettu vuo, taivaskomponentti, sisäisesti heijastunut komponentti, luonnonvalo, ikkuna, lasitus, taivaskulma, varjostus, parveke, räystäs, heijastavuus, läpäisevyys, varhainen suunnittelu, analyysi, huoneet, tilat
-from: 5f300a78
+from: e38556ad
 ---
 
 Välilehti {{ui:Päivänvalo}} oikeassa paneelissa laskee jokaisen huoneen **keskimääräisen päivänvalokertoimen**: kuinka suuri osa ulkona olevan pilvisen taivaan valosta saavuttaa huoneen keskimäärin, prosentteina. Se lukee avoimen IFC-mallin huoneet (tilat) ja ikkunat. Mallia ei muuteta eikä mitään lähetetä.

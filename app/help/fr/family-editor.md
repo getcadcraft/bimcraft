@@ -2,7 +2,7 @@
 title: Modifier une famille
 summary: Modifiez les paramètres, formules et solides d'une famille, affichez des parties selon un paramètre Oui / Non, découpez et joignez des solides, dotez-la de connecteurs pour tuyaux et gaines, et visualisez le résultat à partir de l'IFC qui sera enregistré.
 keywords: éditeur de famille, modifier une famille, paramètre, paramètres, formule, formules, visibilité, oui non, solide, solides, boîte, extrusion, extruder, révolution, balayage, profil, arc, booléen, booléens, découpe, union, différence, poignée, poignées, plan de travail, esquisse, nouvelle famille, connecteur, connecteurs, port, ports, connecteur de tuyau, connecteur de gaine, évacuation, alimentation en eau
-from: 1ab31c10
+from: ee52caf1
 ---
 
 ## Ouvrir l'éditeur

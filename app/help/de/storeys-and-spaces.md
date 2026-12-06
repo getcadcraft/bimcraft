@@ -2,7 +2,7 @@
 title: Geschosse, Räume und Kanten anzeigen und ausblenden
 summary: Schalten Sie Geschosse aus, um in ein Gebäude hineinzusehen, zeigen Sie Räume und Flächen und schalten Sie die Kantenlinien ein und aus.
 keywords: Geschosse, Ebenen, Böden, ausblenden, isolieren, Räume, Flächen, ifcspace, Kanten, Sichtbarkeit, Schnitt
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## Was Sie hier tun

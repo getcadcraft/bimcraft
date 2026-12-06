@@ -8,11 +8,15 @@ keywords: trace reference, ghost, underlay, pen, line weight, line type, overrid
 
 ## Trace a level
 
-Choose {{ui:Trace}} in the {{ui:Build}} menu, then a view in the list: another level's plan, a level's ceiling plan or a callout (cut to its crop). Its walls, columns and floors show dashed under the plan you are drawing on. Move it by clicking a base point on the reference and then where that point should go, or type X, Y and an angle (it turns about its own centre). {{ui:Reset}} puts it back, {{ui:Hide}} removes it. It is a reference only: nothing picks it, it is not printed and not saved in the IFC. BimCraft remembers it for each level in this browser.
+Choose {{ui:Trace}} in the {{ui:Build}} menu, then a view in the list: another level's plan, a level's ceiling plan or a callout (cut to its crop). Its walls, columns and floors show dashed under the plan you are drawing on. Move it by clicking a base point on the reference and then where that point should go, or type X, Y and an angle (it turns about its own center). {{ui:Reset}} puts it back, {{ui:Hide}} removes it. It is a reference only: nothing picks it, it is not printed and not saved in the IFC. BimCraft remembers it for each level in this browser.
 
 ## Pens per view
 
-Choose {{ui:Pens}}. Say what the pen is for: all walls, all doors, all windows, the type of the picked element, or the picked elements. Choose a weight, a line (solid, dashed, dotted) and a colour, then {{ui:Apply}}. The change is only for this level's plan. A pick beats a type, and a type beats a whole category. {{ui:Clear all}} removes them. They are kept in this browser. Tick **Pen colours in 3D** to paint the colour pens on the model in the 3D view (a weight or a dash is a line's, so only the colour shows there); untick it to go back. {{ui:Print}} draws them on the PDF of the plan: the weight scales from the screen (the default wall pen of 1.75 pixels is 0.5 mm), dashes stay dashes and a colour prints in its paper-theme value.
+Choose {{ui:Pens}}. Say what the pen is for: all walls, all doors, all windows, the type of the picked element, or the picked elements. Choose a weight, a line (solid, dashed, dotted) and a color, then {{ui:Apply}}. The change is only for this level's plan. A pick beats a type, and a type beats a whole category. {{ui:Clear all}} removes them. They are kept in this browser. Tick **Pen colors in 3D** to paint the color pens on the model in the 3D view (a weight or a dash is a line's, so only the color shows there); untick it to go back. {{ui:Print}} draws them on the PDF of the plan: the weight scales from the screen (the default wall pen of 1.75 pixels is 0.5 mm), dashes stay dashes and a color prints in its paper-theme value.
+
+### Line style
+
+In the Pens row, **Line style** turns a plan's ruled lines into a hand-drawn look: Steady hand, Loose, Pencil or Ink. **Strength** sets how uneven the lines are; at 0 the drawing is the ruled one. Walls, doors and windows, drafting lines and cut elements waver a little and overshoot at the corners; room names and dimension figures stay sharp. The waver is sized in millimeters on paper, so 1:50 and 1:200 look alike, and a line is drawn the same way on every redraw. The style is kept in the model with the view, one undo step, and Duplicate carries it. Weight, dash and color still come from the pens. Picking, snapping and measuring use the true lines. Built so far for the floor plan on screen only; sections, elevations, sheets, the PDF and SVG draw ruled, and DWG and DXF always write ruled lines.
 
 ## A stair from a sketch
 
@@ -24,6 +28,6 @@ Tick **Make it a family** in the tool's row (or press {{key:F}}) before {{key:En
 
 ## Open an OBJ
 
-Open a `.obj` file like any other file. An OBJ has no units, so BimCraft reads metres with Y up, as most programs write it. Every object or group becomes one mesh element on a single level, and you can then view, measure, section, place it in a model and save it as IFC. Lines, curves and surfaces are left out, and the status line says so.
+Open a `.obj` file like any other file. An OBJ has no units, so BimCraft reads meters with Y up, as most programs write it. Every object or group becomes one mesh element on a single level, and you can then view, measure, section, place it in a model and save it as IFC. Lines, curves and surfaces are left out, and the status line says so.
 
 An object that is exactly a straight prism (a closed mesh with two parallel, identical end faces and flat sides square to them: a slab, a post, a wall block, a plate with holes) is saved in the IFC as IFC's own extruded solid with its outline and depth, not as a list of triangles. Other programs read it as a real solid, it stays small, and its depth and outline can be edited later. The status line says how many objects were kept that way. Anything that is not exactly a prism (a tapered shape, a mesh with one vertex moved, a mesh with a gap) stays as triangles. A STEP file is read the same way.

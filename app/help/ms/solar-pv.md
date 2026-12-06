@@ -2,7 +2,7 @@
 title: Tatasusunan Solar PV, teduhan dan hasil
 summary: Pasang tatasusunan solar pada bumbung atau tanah, teduhkannya daripada model, anggarkan tenaga tahunan, saiz rentetan dan hasilkan data gambar rajah satu garisan. Semua input dipaparkan dan modul permulaan serta kehilangan adalah generik.
 keywords: solar, pv, photovoltaic, tatasusunan, modul, bumbung, teduhan, hasil, kwh, kwp, saiz rentetan, invertor, satu garisan, kecondongan, azimut, jarak baris
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## Apa yang akan anda lakukan

@@ -2,7 +2,7 @@
 title: کلائنٹ کے IDS کے خلاف ماڈل کی جانچ کریں
 summary: وہ .ids فائل لوڈ کریں جو آپ کو دی گئی ہے، اور IFC دینے سے پہلے مسائل میں ہر وہ عنصر دیکھیں جو اس پر پورا نہیں اترتا۔
 keywords: ids, information delivery specification, buildingsmart, تقاضے, ترسیل, جانچ, توثیق, qa, eir, bep, خصوصیت, درجہ بندی, مواد, خریداری
-from: 7b960222
+from: bfb7e801
 ---
 
 ## آپ کیا کریں گے

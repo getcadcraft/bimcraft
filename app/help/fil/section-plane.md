@@ -2,7 +2,7 @@
 title: Hiwain ang IFC model gamit ang section plane
 summary: Hiwain ang 3D model mula sa itaas, harap o gilid, o panatilihin lamang ang nasa loob ng section box o ng volume ng ilang box na may mga nakahilig na mukha, para makita ang loob; ilipat ang hiwa sa pamamagitan ng pag-drag o pag-type, i-flip ito, at piliin kung ano ang ipinapakita ng hiwa.
 keywords: section, section plane, section box, grips, drag, margin, selection box, clip box, cut, clipping, slice, plan cut, floor plan, elevation, loob, interior, flip, offset, section volume, stepped section, L-shaped, tilt, sloping cut, oblique plane, extra plane
-from: 6315e71a
+from: 404982de
 ---
 
 ## Ang gagawin mo

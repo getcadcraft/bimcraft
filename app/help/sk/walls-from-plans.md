@@ -2,7 +2,7 @@
 title: Steny zo sady plánov (PDF alebo sken)
 summary: Premeňte strany PDF alebo naskenovaného výkresu na steny, dvere a okná, jedna úroveň pre každú stranu, so stranou ponechanou pod každým plánom.
 keywords: pdf, plány, sada plánov, sken, naskenovaný výkres, tiff, obkres, steny z PDF, steny zo skenu, úrovne, strany, mierka, dvere, okná, smer otvárania, parapet, podklad
-from: b70d9db7
+from: 1939c396
 ---
 
 ## Čo urobíte

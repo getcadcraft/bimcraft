@@ -2,7 +2,7 @@
 title: Radna ravnina: postavite je, prikažite je, pogledajte je izravno
 summary: Radna ravnina je ravnina koju koriste linije modela, tekst modela i Preglednik radne ravnine. Postavite je na razinu, plohu, imenovanu referentnu ravninu ili liniju; prikažite je u prikazima; otvorite preglednik da crtate na uspravnoj ravnini.
 keywords: radna ravnina, postavi radnu ravninu, prikaži radnu ravninu, referentna ravnina, preglednik radne ravnine, imenovana ravnina, ploha, razina, uspravna ravnina, okomita ravnina, crtanje na zidu, crtež pročelja, hvatanje, poravnanje, ref ravnina
-from: 8aceee1d
+from: 0a10b5c2
 ---
 
 ## Što ćete učiniti

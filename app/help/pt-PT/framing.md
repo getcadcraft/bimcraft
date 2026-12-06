@@ -2,7 +2,7 @@
 title: Estruturar paredes, pisos e coberturas
 summary: Gere montantes, soleiras, vergas, vigotas, varedos ou asnas a partir do modelo e mantenha-os com ele; são refeitos quando as paredes, as aberturas, os pisos ou a cobertura mudam, e o mapa Madeira é a lista de corte.
 keywords: TJI, viga I, tabela de vãos de vigotas, carregar uma tabela, estrutura, montante, soleira, soleira superior, verga, montante principal, montante secundário, vigota de remate, montante curto, peitoril, travamento, canto, canto californiano, encontro em T, vigota, vigota de bordo, vigota de cinta, varedo, varedo de espigão, varedo de rincão, varedo curto, cumeeira, vigota de teto, linha de travamento, asna, madeira, lista de corte, board feet, 2x4, 2x6, espaçamento, entre eixos
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## O que vai fazer

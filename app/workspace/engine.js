@@ -47,6 +47,14 @@ export const ENGINE = {
   modeltext: { tool: 'modeltext' }, modelline: { tool: 'modelline' },
   // 0.10 BT.10 / BT.11 (owner 2026-11-12): the View tab's Elevation (an elevation marker, res-ui.js) and Tile Views (the plan and the 3D view side by side)
   elevation: { tool: 'elevation' }, tile: { sel: '[data-model-layout="split"]', draw: true },
+  // 0.12.2 FX.716 (message fixes, suggestion 2350): the Modify tab's greyed buttons whose tools exist, and the new ones
+  rotate: { tool: 'rotate' }, mirror: { tool: 'mirror' }, array: { tool: 'array' },
+  pin: { sel: '[data-mod-pin="pin"]' }, unpin: { sel: '[data-mod-pin="unpin"]' },
+  offset: { tool: 'woffset' }, split: { tool: 'wsplit' },     // Offset and Split Element: the wall tools
+  endjoin: { tool: 'wjoinstyle' },                            // Wall Joins
+  attach: { tool: 'wsattach' }, editprofile: { tool: 'wsprofile' },   // Attach Top/Base and Edit Profile (wall-shape-view-ui.js)
+  dimension: { tool: 'dimPts' }, chain: { tool: 'dimChain' }, dimwall: { tool: 'dimWall' }, angular: { tool: 'dimAngle' },   // 0.12.2 FX.717 (plan-annos-ui.js): Aligned Dimension between any two points, Chained Dimension, Dimension this wall, Angular Dimension
+  spot: { tool: 'spot' }, text: { tool: 'noteText' }, leader: { tool: 'noteLeader' },   // Spot Level, Text, Leader
   rcp: { kind: 'rcp' },   // the level's reflected ceiling plan: the Draw bar's plan-kind choice ([data-model-viewkind])
 };
 

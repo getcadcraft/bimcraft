@@ -2,7 +2,7 @@
 title: Növ paketləri: divar növlərini açıq fayllar kimi paylaşın
 summary: Divar növlərini qatları, materialları, etiketləri və təsnifat kodları, həmçinin ailələr ilə bir açıq fayl kimi (sadə JSON və ya IFC) saxlayın və başqa layihəyə əlavə edin. Başqa proqramın IFC faylındakı divar növləri də oxuna bilər.
 keywords: növ paketi, növlər, divar növü, paylaşmaq, ixrac, idxal, kitabxana, açıq format, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, materiallar, qatlar, şablon, ofis standartı, ailələr
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## Nə edəcəksiniz

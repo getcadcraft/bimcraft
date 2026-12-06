@@ -2,7 +2,7 @@
 title: Iegultais ogleklis un izmaksas specifikācijā
 summary: Saskaitiet modeļa iegulto oglekli no atvērtas, rediģējamas koeficientu tabulas un sadaliet cenas 4D grafikā izmaksu un naudas plūsmas līknē. Abi sākas no vērtībām, ko ievadāt vai importējat.
 keywords: iegultais ogleklis, ogleklis, co2, kgco2e, emisijas, koeficientu tabula, epd, 5d, izmaksas, naudas plūsma, S līkne, grafika izmaksas, cenas, apjomu cenas
-from: 83e82840
+from: bda60204
 ---
 
 ## Iegultais ogleklis

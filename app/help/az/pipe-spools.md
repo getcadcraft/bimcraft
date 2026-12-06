@@ -2,7 +2,7 @@
 title: Polad boru spulları və spul vərəqləri
 summary: Polad butt-qaynaqlı boru xəttini ən uzun uzunluqda və yerləşdirdiyiniz yerində qaynaq nöqtələrində spullara bölün, nömrələyin və hər spul üçün spul vərəqini PDF və CSV kimi yükləyin (3D görünüş, kəsim uzunluqları, fitinqlər, qaynaqlar, materialların siyahısı); hava kanallarında düz parçaların kəsim siyahısı alınır.
 keywords: spul, spullar, spul vərəqi, izometrik, istehsal, prefabrikasiya, yerində qaynaq, emalatxana qaynağı, butt qaynaq, kəsim uzunluğu, kəsim siyahısı, materialların siyahısı, bom, polad boru, schedule 40, xətt nömrəsi, kanal kəsim siyahısı, kanal hissələri
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## Nə edəcəksiniz

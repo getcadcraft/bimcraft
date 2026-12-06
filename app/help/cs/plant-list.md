@@ -2,7 +2,7 @@
 title: Výsadba rostlin z knihovny
 summary: Vyberte rostlinu ze zdroje Rostliny v knihovně, s jejím symbolem pro půdorys a velikostí v dospělosti, a umístěte ji do modelu.
 keywords: rostliny, stromy, keře, krajinářství, druhy, seznam rostlin, knihovna, cc0, symbol, velikost v dospělosti
-from: be597e59
+from: 68845002
 ---
 
 ## Co uděláte

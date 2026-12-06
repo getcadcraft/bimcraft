@@ -13,11 +13,11 @@ Join the runs to the equipment so the model is one connected system: a pump's ou
 ## Draw from a port
 
 1. Choose {{ui:Pipe}} or {{ui:Duct}}.
-2. Move the pointer onto a port of a piece of equipment (the small circles; an open port is drawn in the warning colour). The pointer snaps to it and says **on a port**.
+2. Move the pointer onto a port of a piece of equipment (the small circles; an open port is drawn in the warning color). The pointer snaps to it and says **on a port**.
 3. Click: the run starts at the port's height and **takes its size and system** (a pipe also takes the system's usual material). The status line says what it took.
 4. Draw on as usual. Ending a run on another port fixes that end too.
 
-A run's end on a port is **fixed** to it: move or turn the equipment (in Properties) and the run's end goes with it; edit the run and that end stays on the port. The run's other corners stay where they are, so after a big move the first leg may come off the port at an angle: move the next corner too.
+A run's end on a port is **fixed** to it: move or turn the equipment (in Properties) and the run's end goes with it; edit the run and that end stays on the port. Where a duct network was routed from the equipment, the rest of it follows: the main's corners stay square, the pieces of the main move together, and the branches that stand on the main go with it, with a short jog put into a leg where a diffuser has to stay put. When stretching the legs cannot keep every branch joined (a sideways move bigger than a leg can take up, a leg left too short for its fittings, or a move past a tee), the duct network between the equipment and its diffusers is routed again with the same router as Route ducts automatically. Sizes, system, insulation and the other settings of each run are kept, the status line says that the network was re-routed, and one Undo puts the move and the new routes back together. If no route can be found, the move still happens and the ducts stay joined as far as they can; the status line names each branch left open and why, and Check connections lists the same open ends with the reason. If even that would leave a leg too short for its fittings, the move is refused and nothing changes. Ducts re-route only when the whole network has one source; pipes and hand-drawn runs with their own open ends follow as before.
 
 ## Check the connections
 

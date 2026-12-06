@@ -7,6 +7,7 @@
  */
 import { mountPanel } from './lib/panel.js';
 import { makeHost } from './host.js';
+import { registerWhatCan } from './whatcan.js';   // SG-2463: entries for the "What can I do here?" bubble (dev builds with the shell's whatcan flag)
 
 function download(name, text, type = 'text/plain') {
   const a = document.createElement('a');
@@ -20,7 +21,7 @@ export function activate(api) {
   let source = null;
   try { if (api.problems && typeof api.problems.source === 'function') source = api.problems.source({ id: 'pool', label: api.t('pool.name') }); } catch { source = null; }
   const ctx = { api, host, panel: null };
-  api.ui.panelTab({
+  ctx.tab = api.ui.panelTab({
     id: 'pool', title: api.t('pool.name'),
     render: (body) => {
       const root = document.createElement('div');
@@ -30,5 +31,6 @@ export function activate(api) {
     },
   });
   window.ccPool = ctx;   // the tests and a lab pass reach the add-on here
-  api.onDeactivate(() => { try { ctx.panel && ctx.panel.unmount(); } catch { /* the tab is gone already */ } if (window.ccPool === ctx) delete window.ccPool; });
+  const offWhatCan = registerWhatCan(ctx);
+  api.onDeactivate(() => { try { offWhatCan(); } catch { /* none */ } try { ctx.panel && ctx.panel.unmount(); } catch { /* the tab is gone already */ } if (window.ccPool === ctx) delete window.ccPool; });
 }

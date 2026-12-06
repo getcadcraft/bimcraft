@@ -30,12 +30,12 @@ Building lines and servitudes (easements, rights of way) are drawn on the site a
 
 - **Building line from setbacks.** {{ui:Build}} › {{ui:Building line}}, then {{ui:Setbacks}}: type how far the line stands in from each boundary of the site. The boundaries are numbered on the plan while the tool is on. The line is worked out from those distances and follows the site outline if you draw it again with as many boundaries. The distances are yours, read from your title deed or zoning scheme; BimCraft fills in none.
 - **A drawn building line.** With {{ui:Building line}} on, click its points and finish by double-click or {{key:Enter}}. Finish on the first point for a closed line: the area inside is where one may build, and a wall with any part outside it is warned about. An open line warns only about a wall that crosses it.
-- **A servitude.** {{ui:Build}} › {{ui:Servitude}}: choose its kind, type its name, its registered reference and its width, then click its centre line and finish (a strip), or close it on its first point (an area). A wall with any part on it is warned about, on every level.
+- **A servitude.** {{ui:Build}} › {{ui:Servitude}}: choose its kind, type its name, its registered reference and its width, then click its center line and finish (a strip), or close it on its first point (an area). A wall with any part on it is warned about, on every level.
 - A face exactly on a line is touching, not crossing (the tolerance is 1 mm).
 - The current massing option of each option set is checked the same way as the walls: a mass outside the boundary, over a building line or on a servitude gets a warning. See [Massing options kept side by side](topic:massing-options).
 - Pick one with {{ui:Select}} to change its name, reference, kind or width, move it, or delete it.
 
-They are drawn on every level's plan, on sheets and in the plan PDF: building lines dashed, servitudes dotted, each with its label. In the IFC file each is an annotation (IfcAnnotation, type BuildingLine or Servitude) on the site, with its line as a plain curve other programs can read. The check uses each wall's real outline on the plan, with its joins as drawn; a curved wall is checked by its own thickness about its centre line.
+They are drawn on every level's plan, on sheets and in the plan PDF: building lines dashed, servitudes dotted, each with its label. In the IFC file each is an annotation (IfcAnnotation, type BuildingLine or Servitude) on the site, with its line as a plain curve other programs can read. The check uses each wall's real outline on the plan, with its joins as drawn; a curved wall is checked by its own thickness about its center line.
 
 ## Add levels
 

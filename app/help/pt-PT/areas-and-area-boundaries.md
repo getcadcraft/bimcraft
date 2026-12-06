@@ -2,7 +2,7 @@
 title: Áreas e limites de área
 summary: Meça a área bruta de construção ou a área arrendável dentro de linhas de limite que desenha ou que tira das paredes, e liste as áreas num mapa.
 keywords: área, áreas, limite de área, esquema de área, área bruta de construção, área bruta de pavimento, GFA, arrendável, plano de áreas, mapa de áreas, selecionar paredes, não fechado
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## O que vai fazer

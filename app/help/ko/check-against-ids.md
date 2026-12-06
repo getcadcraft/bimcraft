@@ -2,7 +2,7 @@
 title: 모델을 고객의 IDS와 비교
 summary: 받은 .ids 파일을 불러와 IFC를 전달하기 전에, 기준을 충족하지 않는 모든 요소를 문제 패널에서 확인합니다.
 keywords: ids, information delivery specification, buildingsmart, 요구 사항, 전달, 검사, 검증, 품질 관리, eir, bep, 속성, 분류, 재료, 조달
-from: 7b960222
+from: bfb7e801
 ---
 
 ## 할 일

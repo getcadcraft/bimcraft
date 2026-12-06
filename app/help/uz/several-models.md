@@ -2,7 +2,7 @@
 title: Bir nechta IFC modelni birga koʻrish
 summary: Sahnaga boshqa IFC fayllarni qoʻshing, masalan arxitektura, konstruksiya va muhandislik tizimlari, ularni bir xil koordinatalarda koʻring, birini siljiting, birini yashiring va qaysi birini tahrirlashni tanlang.
 keywords: federatsiya, federativ model, bir nechta model, bir nechta fayl, birlashtirish, ustma-ust qoʻyish, muvofiqlashtirish, intizom, konstruksiya, muhandislik tizimlari, siljish, modelni siljitish, faol model, model qoʻshish
-from: df0efbbf
+from: 39de34c6
 ---
 
 ## Nima qilasiz

@@ -2,7 +2,7 @@
 title: Campos solares fotovoltaicos, sombreado y producción
 summary: Coloque campos solares en cubiertas o en el suelo, calcule su sombreado a partir del modelo, estime la energía anual, dimensione las cadenas y genere los datos del esquema unifilar. Todas las entradas se muestran, y el módulo inicial y las pérdidas son genéricos.
 keywords: solar, fv, fotovoltaico, campo, módulo, cubierta, sombreado, producción, kwh, kwp, dimensionado de cadenas, inversor, unifilar, esquema unifilar, inclinación, azimut, separación entre filas
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## Qué hará

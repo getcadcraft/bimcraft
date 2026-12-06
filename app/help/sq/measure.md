@@ -2,7 +2,7 @@
 title: Mas distancat, sipërfaqet e fytyrave dhe vendndodhjet në 3D
 summary: Mas midis dy pikave të një modeli IFC me kapje te kthesat dhe skajet, lexo ndryshimin përgjatë X, Y dhe Z, dhe mas sipërfaqen e një fytyre të sheshtë.
 keywords: mas, matje, distancë, gjatësi, përmasë, sipërfaqe, sipërfaqe fytyre, kapje, kthesë, skaj, shirit, vizore, hapësirë e lirë, vendndodhje, gjerësi gjeografike, gjatësi gjeografike, lat long, koordinata, georeferencë, konvertim hartës, EPSG, rilevim, eastings, northings, WGS 84, datum
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## Çfarë do të bësh

@@ -325,5 +325,6 @@
   "eul.c.SE": "İsveç",
   "eul.c.CH": "İsviçre",
   "eul.c.TR": "Türkiye",
-  "eul.c.GB": "Birleşik Krallık"
+  "eul.c.GB": "Birleşik Krallık",
+  "eul.err.singular": "tekil ısı dengesi"
 }

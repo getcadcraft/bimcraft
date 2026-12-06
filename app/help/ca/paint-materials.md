@@ -2,7 +2,7 @@
 title: Pinta materials a murs, forjats i cobertes
 summary: Doneu als elements un material com maó, revestiment, teula, fusta o rajola, al conjunt de l'element o només en una cara, que es desa a l'IFC i es mostra en les imatges renderitzades.
 keywords: pintar, material, materials, acabat, acabats, textura, maó, revestiment, teula, fusta, pedra, rajola, formigó, estucat, herba, grava, vidre, metall, cara del mur, interior, exterior, acabat de forjat, sala, estil de superfície
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Pinta}} a la barra d'eines obre la biblioteca de materials sobre la vista 3D: maó i blocs, revestiments, cobertes, fusta, pedra, rajola, formigó, estucat, terreny, vidre i metall.

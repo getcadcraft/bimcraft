@@ -2,7 +2,7 @@
 title: work plane- သတ်မှတ်ခြင်း၊ ပြခြင်း၊ တည့်တည့် ကြည့်ခြင်း
 summary: work plane သည် model line၊ model text နှင့် Work Plane Viewer တို့ အသုံးပြုသော မျက်နှာပြင်ဖြစ်သည်။ ၎င်းကို အထပ်၊ face၊ အမည်ပေးထားသော reference plane သို့မဟုတ် လိုင်းတစ်ခုသို့ သတ်မှတ်ပါ၊ views တွင် ပြပါ၊ ထောင်ရပ်သော မျက်နှာပြင်ပေါ်တွင် ဆွဲရန် viewer ကို ဖွင့်ပါ။
 keywords: work plane, work plane သတ်မှတ်ရန်, work plane ပြရန်, reference plane, work plane viewer, အမည်ပေးထားသော plane, face, အထပ်, ထောင်ရပ် plane, ဒေါင်လိုက် plane, နံရံပေါ်တွင် ဆွဲရန်, elevation ပုံဆွဲခြင်း, snap, alignment, ref plane
-from: 8aceee1d
+from: 0a10b5c2
 ---
 
 ## သင်လုပ်ရမည့်အရာ

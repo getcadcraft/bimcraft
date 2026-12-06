@@ -35,5 +35,6 @@
   "room.model": "Modelden oda",
   "room.pick": "Bir oda seçin…",
   "room.none": "Modelde henüz oda yok",
-  "err.noroom": "Bu oda artık modelde yok."
+  "err.noroom": "Bu oda artık modelde yok.",
+  "hazard.option": "{label} — {area} m² üzerinde {density} mm/min"
 }

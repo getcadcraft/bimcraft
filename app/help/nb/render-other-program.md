@@ -2,7 +2,7 @@
 title: Tegn bildet med et annet program
 summary: Vår egen stråleføringsmotor tegner Render-bildet. Et annet program kan bare tegne det gjennom et rendermotor-tillegg i CadCraft Studio. Her står hva som overføres, og hvorfor noen programmer aldri tilbys.
 keywords: render, motor, eksternt program, tillegg-motor, studio, bakgrunn, kø, usd, gltf, tegnet av, blender, gpl
-from: 652b413c
+from: d7eb620b
 ---
 
 Bildet i {{ui:Render}} tegnes av **våre egne motorer**: Rask og Stråleføring, i nettleseren og i CadCraft Studio. Et annet program kan bare tegne det når et **rendermotor-tillegg** leverer det. Se [Legg til en rendermotor med et tillegg](topic:render-engine-addons). For å ta scenen med til et annet program og fortsette arbeidet der, bruk [Åpne scenen i et annet program](topic:render-open-in) eller [Send scenen til en spillmotor](topic:render-unreal).

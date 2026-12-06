@@ -2,7 +2,7 @@
 title: Amakhodi okuhlukaniswa (Uniclass, OmniClass, UniFormat)
 summary: Nika yonke into nohlobo ikhodi yokuhlukaniswa, khetha izinhlelo ephrojekthi esetshenziswa, sesha amathebula e-Uniclass afika ne-app, layisha amathebula asemtapweni wakho alayisensiwe, bese ubonisa amakhodi kumashejuli. Amakhodi abhalwa ku-IFC ukuze asetshenziswe ezinye izinhlelo.
 keywords: ukuhlukaniswa, hlukanisa, ikhodi, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, ithebula, ikhodi yento, ikhodi yohlobo, ikhodi ezenzakalelayo, IfcClassification, IfcClassificationReference, cobie, ikholomu yeshedyuli, csv, ilayisensi, licence
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## Okuzokwenza

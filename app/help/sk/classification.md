@@ -2,7 +2,7 @@
 title: Klasifikačné kódy (Uniclass, OmniClass, UniFormat)
 summary: Priraďte každému prvku a typu klasifikačný kód, vyberte, ktoré systémy projekt používa, vyhľadajte v tabuľkách Uniclass dodaných s aplikáciou, načítajte vlastné licencované tabuľky vašej kancelárie a zobrazte kódy v tabuľkách. Kódy sa zapisujú do súboru IFC pre iný softvér.
 keywords: klasifikácia, klasifikovať, kód, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, tabuľka, kód prvku, kód typu, predvolený kód, IfcClassification, IfcClassificationReference, cobie, stĺpec tabuľky, csv, licencia
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## Čo budete robiť

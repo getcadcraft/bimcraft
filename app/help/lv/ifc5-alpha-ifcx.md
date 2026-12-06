@@ -2,7 +2,7 @@
 title: IFC5 alpha (IFCX failu) atvēršana un eksportēšana
 summary: Laboratorijas opcija IFC5 alpha failu formātam (.ifcx): atveriet failu ar tā slāņiem, skatiet, ko nolasīšana nevarēja pārbaudīt, un eksportējiet atvērtos modeļus. Formāts vēl mainās, tāpēc vispirms izlasiet.
 keywords: ifc5, ifcx, alpha, buildingsmart, json, slāņi, shēma, laboratorija, daudzumi, qto, eksportēt, importēt
-from: cffe1669
+from: 410b2b5e
 ---
 
 IFC5 alpha (faila paplašinājums {{ui:.ifcx}}) ir failu formāts, ko buildingSMART joprojām izstrādā. Tas nav galīgs: faili un mūsu to nolasīšana var mainīties. Tāpēc tā ir laboratorijas opcija un tāpēc vispirms jāizlasa.

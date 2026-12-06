@@ -2,7 +2,7 @@
 title: Porovnání skenu s modelem a harmonogramem 4D
 summary: Posuďte každý prvek modelu proti otevřenému oblaku bodů (postaveno, zčásti, chybí, nedosaženo), zobrazte procento dokončení a model podle něj obarvěte; s načteným harmonogramem 4D vypište, co je za plánem nebo před ním v daný den 4D.
 keywords: sken, oblak bodů, postup, procento dokončení, postaveno, chybí, za harmonogramem, před harmonogramem, 4D, postup na staveništi, odchylka, skutečné provedení, laserový sken, dron, porovnání
-from: 6fdc9003
+from: e1bb2ce0
 ---
 
 Otevřete IFC, vedle něj otevřete oblak bodů (viz [Oblaky bodů](topic:point-clouds)) a umístěte jej na model. Sekce {{ui:Porovnat sken s modelem}} se objeví v pravém panelu, dokud je oblak otevřen.

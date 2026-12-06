@@ -2,7 +2,7 @@
 title: Wände aus einem Satz Pläne (PDF oder Scan)
 summary: Die Seiten eines PDFs oder einer gescannten Zeichnung in Wände, Türen und Fenster umwandeln, ein Geschoss für jede Seite, wobei die Seite unter jedem Grundriss erhalten bleibt.
 keywords: pdf, Pläne, Plansatz, Scan, gescannte Zeichnung, tiff, nachzeichnen, Wände aus einem PDF, Wände aus einem Scan, Geschosse, Seiten, Maßstab, Türen, Fenster, Schwenkrichtung, Brüstung, Unterlage
-from: b70d9db7
+from: 1939c396
 ---
 
 ## Was Sie tun

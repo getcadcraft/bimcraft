@@ -3,7 +3,7 @@ title: BimCraft settings
 summary: Choose whether rooms and spaces show, whether edges are drawn and which view a model opens in, and start placing with wall snap on.
 section: reference
 order: 5
-keywords: settings, preferences, options, spaces, rooms, ifcspace, edges, lines, performance, large model, opening view, camera, top view, wall snap, snapping
+keywords: settings, preferences, options, spaces, rooms, ifcspace, edges, lines, performance, large model, opening view, camera, top view, wall snap, snapping, search settings, find a setting
 ---
 
 Open {{ui:Settings}} with the gear in the app bar or {{key:Mod+,}}. The first tab, {{ui:BimCraft}}, holds the settings that belong to this app; {{ui:General}} holds the ones every CadCraft app shares (theme, toolbar, panels). BimCraft's settings exist only in the app: you change them here, and this browser remembers them. {{ui:Reset BimCraft settings}} at the bottom of the dialog puts them, and the shared ones, back to the start.
@@ -27,13 +27,17 @@ The camera a model opens with: {{ui:Fit}} (the start, the whole model from a cor
 
 **A building turned in its site**: many models arrive with the building at an angle to the file's axes (on survey or shared coordinates). {{ui:Square to the building}} (the start) shows such a building square: {{ui:Fit}}, {{ui:Top}}, {{ui:Front}}, {{ui:Side}}, the view cube's faces and every new section follow its walls, and the view cube's compass still points to the model's north. {{ui:As placed in the site}} keeps the file's axes. A building whose walls run along the axes looks the same either way.
 
+## Snapping
+
+{{ui:Snapping}} sets what the pointer snaps to in the plan, in every tool: each snap kind (ends, middles, centers, crossings, perpendicular, nearest, door and window edges, grid, scanned points) on or off, the angle step, the length step, the kind names beside the markers, and starting with tracking on. Each row can **Use the Studio setting** (from {{ui:Global}}, {{ui:Snapping}}) or hold its own value. See [Snapping](topic:snapping).
+
 ## Placing library items
 
 **Start with wall snap on** (off at the start): when placing or pasting a library item starts, its back snaps to the nearest wall, facing the room. {{key:Tab}} or {{ui:Wall snap}} in the placing bar turns it off for the moment. A storey with no walls starts without it.
 
 ## Section box
 
-{{ui:Room round the pick}} is how much space {{ui:Section box round the pick}} leaves on every side of the picked elements, in millimetres: 300 to start, up to 5000. See [Cut an IFC model with a section plane](topic:section-plane).
+{{ui:Room round the pick}} is how much space {{ui:Section box round the pick}} leaves on every side of the picked elements, in millimeters: 300 to start, up to 5000. See [Cut an IFC model with a section plane](topic:section-plane).
 
 ## Location
 
@@ -56,6 +60,10 @@ Signed in, issues carry your account's name and BimCraft asks for nothing: this 
 :::note
 The other settings apply when a model opens or placing starts. A model already open keeps how it looks until you use the toolbar buttons or open it again.
 :::
+
+## Search the settings
+
+Type in the **Search settings** box at the top of {{ui:Settings}} (or press {{key:Ctrl+F}} while Settings is open) to find a setting without knowing which tab or section it is in. The search looks at the setting's name, its help text and the name of the section it sits in, on both tabs. Each word you type narrows the list; a section whose own name matches shows everything in it. While you search, the list of sections steps aside and every match is shown one after the other, with folded parts that hold a match opened. If nothing matches, Settings says "No settings match". Press {{key:Esc}} to clear the box (press it again to close Settings), or pick a tab to go back to the normal view.
 
 ## Related
 

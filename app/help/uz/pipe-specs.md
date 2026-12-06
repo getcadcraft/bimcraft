@@ -2,7 +2,7 @@
 title: Quvur spetsifikatsiyalari, klapanlar, zaslonkalar va ishlab chiqaruvchi oilalari
 summary: Oʻz quvur spetsifikatsiyalaringizni tuzing (material, birikma va gʻadir-budurlik bilan oʻlcham jadvallari), ular model faylida saqlanadi; trassalarga klapanlar, filtr va zaslonkalar qoʻying; ishlab chiqaruvchining klapan yoki jihoz modelini ulanish portlari bilan oila sifatida kiriting.
 keywords: quvur spetsifikatsiyasi, quvur spetsifikatsiyalari, quvur spetsifikatsiyasi sinfi, maxsus quvur, oʻlcham jadvali, truba, gigiyenik truba, zanglamas poʻlat, jadval, tashqi diametr, devor qalinligi, ichki diametr, gʻadir-budurlik, bosim klassi, csv, json, import, eksport, elektron jadval, standart, bpe, din, en 10357, en 10255, klapan, klapanlar, qopqoqli klapan, balanslovchi klapan, boshqaruv klapani, filtr, zaslonka, hajm zaslonkasi, yongʻin zaslonkasi, oem, ishlab chiqaruvchi, zavod, oila, oilalar, portlar, ulanish, step, obj, gltf, ifc, radiator, konvektor, panelli isitgich, havo ishlov berish qurilmasi, diffuzor, panjara
-from: bc2f7c4e
+from: 5ac7b7b4
 ---
 
 ## Nima qilasiz

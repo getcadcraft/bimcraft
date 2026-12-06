@@ -2,7 +2,7 @@
 title: "Klimata nākotne: 2050. un 2080. gada plūdi, karstums un meža ugunsgrēki"
 summary: Atkārtoti palaidiet plūdu, enerģijas gada un meža ugunsgrēka izvērtējumu ar nākotnes klimatu (scenāriji SSP2-4.5 un SSP5-8.5, gadi 2050 un 2080) no klimata datu paketes, rādot tagadni blakus nākotnei.
 keywords: klimats, klimata izmaiņas, nākotne, 2050, 2080, ssp, cmip6, scenārijs, jūras līmenis, plūdi, karstums, laika fails, epw, morph, energyplus, meža ugunsgrēks, savvaļas ugunsgrēks, ugunsgrēka laika apstākļi
-from: 224ecd08
+from: 2ca4d3c5
 ---
 
 Klimata skaitļi nāk no **datu paketes**, nevis no lietotnes. Ieslēdziet papildinājumu {{ui:Klimata nākotne}} sadaļā Iestatījumi › Papildinājumi vai ielādējiet savu paketes failu blokā {{ui:Klimata nākotne}}.

@@ -111,7 +111,7 @@ export function mountCost5d(pane, app) {
       el('label', { style: 'display:grid;gap:0.1rem;margin:0.25rem 0' }, el('span', {}, tr('cost5d.import')), ta),
       el('div', { style: 'display:flex;gap:0.25rem;flex-wrap:wrap' }, button(tr('cost5d.import.go'), imp(false), { 'data-cost5d-import': true }), button(tr('cost5d.import.takeoff'), imp(true), { 'data-cost5d-takeoff': true }),
         button(tr('cost5d.import.book'), () => {
-          const r = priceFromCostBook(S.paste, { source: 'your cost book' });
+          const r = priceFromCostBook(S.paste, { source: 'your cost book' }); // i18n-ignore: source label stored in the imported price rows
           if (!r.rows.length) { S.said = tr('cost5d.err.import', { why: r.errors[0]?.code || 'empty' }); return; }
           const by = new Map((S.rows || []).map((x) => [x.id, x]));
           for (const x of r.rows) by.set(x.id, x);

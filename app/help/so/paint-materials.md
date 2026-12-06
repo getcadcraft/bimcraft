@@ -2,7 +2,7 @@
 title: Rinji agabka darbiyada, sagxadaha iyo saqafyada
 summary: Ku sii agab sida dubeed, siding, shingles, alwaax, dhagax, tayil ama kongareeto unsuriyada, dhammaantood ama hal dhinac, oo lagu kaydiyo IFC-ga oo lagu muujiyo sawirrada rendered.
 keywords: rinji, agab, agabyo, dhammeystir, dhammeystiro, tekstuur, dubeed, siding, shingles, saqaf, alwaax, dhagax, tayil, kongareeto, istukoo, dhul, muraayad, bir, dhinaca darbiga, gudaha, dibedda, dhammeystirka sagxadda, qol, nooca dusha
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Paint}} qalabka sare wuxuu furaa maktabadda agabka oo ku korraysa aragtida 3D: dubeed iyo block, siding, saqaf, alwaax, dhagax, tayil, kongareeto, istukoo, dhul, dhalaalo iyo bir.

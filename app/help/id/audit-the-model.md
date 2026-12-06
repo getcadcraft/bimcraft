@@ -2,7 +2,7 @@
 title: "Audit model: ruang, tag, LOD, benturan, dan antarmuka"
 summary: Jalankan pemeriksaan siap pakai untuk ruang tanpa nama, tag yang hilang, elemen di bawah tingkat pengembangan yang diminta tahap proyek, benturan antar disiplin, dan antarmuka LOD 350. Hanya saran: tidak ada yang diblokir.
 keywords: audit, pemeriksaan, ruang tanpa nama, tag hilang, tanda, lod, tingkat pengembangan, tonggak, tahap, benturan, disiplin, koordinasi, antarmuka, lod 350, bukaan, lintel, header, penetrasi, sleeve, pipa, duct, masalah, laporan pemeriksaan, saran
-from: cc83a14d
+from: 89006c59
 ---
 
 ## Yang akan Anda lakukan

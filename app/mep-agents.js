@@ -69,15 +69,15 @@ export function mepTools(env) {
   return [
     {
       name: 'pipes_check', group: 'read', untrusted: true, title: 'Check supply pipe sizes',
-      description: 'Sizes the supply pipes of one system by fixture units and pressure drop: demand per pipe, velocity, friction, fittings, static head and the pressure left at each load, with Problems and the sizes that fix them. Loads are fixtures with units, equipment with a typed flow (loads_set) or extraLoads. The demand curve: curveTable "hunter-1940-valves" (Hunter\'s published curve 1, NBS BMS65, public domain), or the table of the code in force as curve; with neither, a labelled example curve.',
+      description: 'Sizes the supply pipes of one system by fixture units and pressure drop: demand per pipe, velocity, friction, fittings, static head and the pressure left at each load, with Problems and the sizes that fix them. Loads are fixtures with units, equipment with a typed flow (loads_set) or extraLoads. The demand curve: curveTable "hunter-1940-valves" (Hunter\'s published curve 1, NBS BMS65, public domain), or the table of the code in force as curve; with neither, a labeled example curve.',
       inputSchema: obj({
         system: SYSTEM('Pipe system key: cw (cold water), hw (hot water), hwr, chw, hhw, gas or fire.'),
-        source: { description: 'Where the water enters, a point [x, y, z] in millimetres; default an equipment port that makes the system.', ...XYZ },
-        extraLoads: { type: 'array', maxItems: 200, description: 'Loads not in the model: each { key, p: [x, y, z] mm, fu: fixture units, lps: fixed flow in litres per second }.',
-          items: obj({ key: { type: 'string', description: 'A short name.', maxLength: 40 }, p: { description: 'Where it draws water, millimetres.', ...XYZ }, fu: num('Fixture units (a number from the code table).', 0, 100000), lps: num('Fixed flow in litres per second.', 0, 10000) }, ['key', 'p']) },
+        source: { description: 'Where the water enters, a point [x, y, z] in millimeters; default an equipment port that makes the system.', ...XYZ },
+        extraLoads: { type: 'array', maxItems: 200, description: 'Loads not in the model: each { key, p: [x, y, z] mm, fu: fixture units, lps: fixed flow in liters per second }.',
+          items: obj({ key: { type: 'string', description: 'A short name.', maxLength: 40 }, p: { description: 'Where it draws water, millimetres.', ...XYZ }, fu: num('Fixture units (a number from the code table).', 0, 100000), lps: num('Fixed flow in liters per second.', 0, 10000) }, ['key', 'p']) },
         curve: obj({ unit: { type: 'string', enum: ['gpm', 'lps'], description: 'The unit of the second number of each point.' }, points: { type: 'array', minItems: 2, maxItems: 60, description: 'Rising points [fixture units, flow] from the code table in force.', items: { type: 'array', items: { type: 'number', minimum: 0, maximum: 1e6 }, minItems: 2, maxItems: 2 } } }, ['points'], 'The demand curve of the code in force, from fixture units to flow; the built-in curve is only an example.'),
         curveTable: { type: 'string', enum: Object.keys(CURVES), description: 'A built-in demand curve by name: hunter-1940-valves (Hunter 1940 curve 1, flush valves; conservative for flush-tank systems) or example. Ignored when curve is given.' },
-        vmax: num('Highest water velocity allowed, metres per second.', 0.3, 10, { default: 2.4 }),
+        vmax: num('Highest water velocity allowed, meters per second.', 0.3, 10, { default: 2.4 }),
         availKpa: num('Pressure at the source, kilopascals.', 0, 5000), minKpa: num('Least pressure wanted at a fixture, kilopascals.', 0, 1000),
         limit: { type: 'integer', description: 'Most pipe pieces to return.', minimum: 1, maximum: 1000, default: LIMIT },
       }, ['system']),
@@ -96,11 +96,11 @@ export function mepTools(env) {
       description: 'Sizes a duct network by equal friction or velocity: airflow per piece from the terminals, velocity, friction, fitting losses, the critical path, the damper excess at each terminal and the fan pressure, with Problems and proposed sizes. Terminal airflows come from loads_set on diffusers and grilles or from terminals. On return, exhaust and outside-air systems the source is found at the fan or air handler inlet and the grilles are the terminals.',
       inputSchema: obj({
         system: SYSTEM('Duct system key: supply, return, exhaust or outside.'),
-        source: { description: 'Where air enters the network, a point [x, y, z] in millimetres; default an equipment port that makes the system.', ...XYZ },
-        terminals: { type: 'array', maxItems: 500, description: 'Terminals not in the model: each { key, p: [x, y, z] mm, lps: airflow in litres per second }.',
-          items: obj({ key: { type: 'string', description: 'A short name.', maxLength: 40 }, p: { description: 'Where air leaves, millimetres.', ...XYZ }, lps: num('Airflow in litres per second.', 0.1, 100000) }, ['key', 'p', 'lps']) },
+        source: { description: 'Where air enters the network, a point [x, y, z] in millimeters; default an equipment port that makes the system.', ...XYZ },
+        terminals: { type: 'array', maxItems: 500, description: 'Terminals not in the model: each { key, p: [x, y, z] mm, lps: airflow in liters per second }.',
+          items: obj({ key: { type: 'string', description: 'A short name.', maxLength: 40 }, p: { description: 'Where air leaves, millimetres.', ...XYZ }, lps: num('Airflow in liters per second.', 0.1, 100000) }, ['key', 'p', 'lps']) },
         method: { type: 'string', enum: ['friction', 'velocity'], description: 'Equal friction (default) or a velocity limit.' },
-        ratePaPerM: num('Friction rate for equal friction, pascals per metre.', 0.05, 10, { default: 0.8 }), vmaxMs: num('Velocity limit, metres per second.', 1, 25, { default: 7.5 }),
+        ratePaPerM: num('Friction rate for equal friction, pascals per meter.', 0.05, 10, { default: 0.8 }), vmaxMs: num('Velocity limit, meters per second.', 1, 25, { default: 7.5 }),
         equipPa: num('Pressure lost in coils, filters and silencers, pascals.', 0, 5000, { default: 0 }),
         limit: { type: 'integer', description: 'Most duct pieces to return.', minimum: 1, maximum: 1000, default: LIMIT },
       }, ['system']),
@@ -115,7 +115,7 @@ export function mepTools(env) {
     },
     {
       name: 'carriers_check', group: 'read', untrusted: true, title: 'Check tray and conduit fill',
-      description: 'Routes cables through the cable trays and conduits drawn in the model and reports fill per run against the limits, the cable schedule as CSV text, and Problems. Give cables as CSV text (tag, od in mm, n, from, to; from and to are x,y,z in millimetres or the tag of equipment). Limits are percentages from the code in force.',
+      description: 'Routes cables through the cable trays and conduits drawn in the model and reports fill per run against the limits, the cable schedule as CSV text, and Problems. Give cables as CSV text (tag, od in mm, n, from, to; from and to are x,y,z in millimeters or the tag of equipment). Limits are percentages from the code in force.',
       inputSchema: obj({
         cablesCsv: { type: 'string', description: 'Cables as CSV with a header: tag, circuit, type, size, od (outside diameter, millimetres), n (count), from, to.', minLength: 10, maxLength: 200000 },
         conduitLimits: obj({ one: num('Fill limit for one cable, percent.', 1, 100), two: num('Fill limit for two cables, percent.', 1, 100), many: num('Fill limit for more than two, percent.', 1, 100) }, [], 'Conduit fill limits from the code in force; all three together, or leave out for the defaults.'),
@@ -133,10 +133,10 @@ export function mepTools(env) {
     },
     {
       name: 'lighting_check', group: 'read', untrusted: true, title: 'Check illuminance in rooms',
-      description: 'Computes direct illuminance on a grid in each room from the luminaires that have a photometric file (photometry_set): minimum, average, maximum, uniformity and watts per square metre, checked against the targets you give. No inter-reflection and no shadows: a lower bound. Returns Problems for failed targets. Rooms come from the open model or, when its architecture is a linked model, from the loaded links (rooms_from).',
+      description: 'Computes direct illuminance on a grid in each room from the luminaires that have a photometric file (photometry_set): minimum, average, maximum, uniformity and watts per square meter, checked against the targets you give. No inter-reflection and no shadows: a lower bound. Returns Problems for failed targets. Rooms come from the open model or, when its architecture is a linked model, from the loaded links (rooms_from).',
       inputSchema: obj({
-        targets: obj({ avgLux: num('Required average illuminance, lux.', 0, 100000), minLux: num('Required lowest illuminance, lux.', 0, 100000), uniformity: num('Required lowest ÷ average, a ratio.', 0, 1), lpd: num('Highest power density, watts per square metre.', 0, 1000) }, [], 'Targets from the standard or the brief; leave out any you do not want checked.'),
-        spacingMm: num('Grid spacing, millimetres.', 100, 5000, { default: 500 }), heightMm: num('Workplane height above the floor, millimetres.', 0, 5000, { default: 800 }),
+        targets: obj({ avgLux: num('Required average illuminance, lux.', 0, 100000), minLux: num('Required lowest illuminance, lux.', 0, 100000), uniformity: num('Required lowest ÷ average, a ratio.', 0, 1), lpd: num('Highest power density, watts per square meter.', 0, 1000) }, [], 'Targets from the standard or the brief; leave out any you do not want checked.'),
+        spacingMm: num('Grid spacing, millimetres.', 100, 5000, { default: 500 }), heightMm: num('Workplane height above the floor, millimeters.', 0, 5000, { default: 800 }),
         lightLossFactor: num('Light loss factor (maintenance), a ratio.', 0.1, 1, { default: 0.8 }),
         rooms_from: ROOMS_FROM,
       }),
@@ -151,11 +151,11 @@ export function mepTools(env) {
     },
     {
       name: 'runs_sizes_set', group: 'edit', rollbackPreview: true, title: 'Set run sizes',
-      description: 'Sets sizes on pipe, duct, cable tray and conduit runs in one undo step: a pipe or conduit size name, or a duct or tray width and height in millimetres. Use the proposals from pipes_check, ducts_check or carriers_check. Refuses a size the run cannot have.',
+      description: 'Sets sizes on pipe, duct, cable tray and conduit runs in one undo step: a pipe or conduit size name, or a duct or tray width and height in millimeters. Use the proposals from pipes_check, ducts_check or carriers_check. Refuses a size the run cannot have.',
       inputSchema: obj({ changes: { type: 'array', minItems: 1, maxItems: 200, description: 'One entry per run.', items: obj({
         run: { type: 'string', description: 'The run\'s GlobalId, from a check\'s proposals.', minLength: 1, maxLength: 64 },
         size: { type: 'string', description: 'A pipe size name such as "3/4" or "1-1/2", or a conduit trade size.', maxLength: 12 },
-        w: num('Width in millimetres (duct or tray; a round duct\'s diameter).', 10, 5000), h: num('Height in millimetres (duct or tray).', 10, 5000) }, ['run']) } }, ['changes']),
+        w: num('Width in millimeters (duct or tray; a round duct\'s diameter).', 10, 5000), h: num('Height in millimetres (duct or tray).', 10, 5000) }, ['run']) } }, ['changes']),
       outputSchema: obj({ changed: { type: 'integer', description: 'How many runs were changed.', minimum: 0, maximum: 1000 } }),
       run: async (a) => {
         const have = new Set(readRuns(W()).map((r) => r.guid));
@@ -168,8 +168,8 @@ export function mepTools(env) {
     },
     {
       name: 'loads_set', group: 'edit', rollbackPreview: true, title: 'Set loads on elements',
-      description: 'Keeps a calculation input on an element: a fixture\'s fixture units, equipment\'s water flow in litres per second, or a diffuser\'s airflow in litres per second. Read by pipes_check and ducts_check. Use the element\'s GlobalId.',
-      inputSchema: obj({ element: { type: 'string', description: 'The element\'s GlobalId.', minLength: 1, maxLength: 64 }, fixtureUnits: num('Fixture units from the code table.', 0, 100000), flowLps: num('Water flow in litres per second.', 0, 10000), airflowLps: num('Airflow in litres per second.', 0, 100000) }, ['element']),
+      description: 'Keeps a calculation input on an element: a fixture\'s fixture units, equipment\'s water flow in liters per second, or a diffuser\'s airflow in liters per second. Read by pipes_check and ducts_check. Use the element\'s GlobalId.',
+      inputSchema: obj({ element: { type: 'string', description: 'The element\'s GlobalId.', minLength: 1, maxLength: 64 }, fixtureUnits: num('Fixture units from the code table.', 0, 100000), flowLps: num('Water flow in liters per second.', 0, 10000), airflowLps: num('Airflow in liters per second.', 0, 100000) }, ['element']),
       outputSchema: obj({ element: { type: 'string', description: 'The element changed.', maxLength: 64 } }),
       run: async (a) => {
         if (!elementByGuid(W(), a.element)) throw new ToolError('not_found', 'No element with GlobalId ' + a.element + '.', { next: ['Use element_properties or elements_find to get the id.'] });
@@ -196,7 +196,7 @@ export function mepTools(env) {
     },
     {
       name: 'carrier_add', group: 'edit', rollbackPreview: true, title: 'Add a cable tray or conduit',
-      description: 'Draws a cable tray or a conduit through points on a level as a run (tray or conduit system, saved as IfcCableCarrierSegment), joined to others it touches, one undo step. A tray has a width and depth in millimetres; a conduit a type and trade size. Points are millimetres in the level\'s plan with z the height.',
+      description: 'Draws a cable tray or a conduit through points on a level as a run (tray or conduit system, saved as IfcCableCarrierSegment), joined to others it touches, one undo step. A tray has a width and depth in millimeters; a conduit a type and trade size. Points are millimeters in the level\'s plan with z the height.',
       inputSchema: obj({ level: { type: 'string', description: 'A level\'s GlobalId, from model_describe.', minLength: 1, maxLength: 64 }, kind: { type: 'string', enum: ['tray', 'conduit'], description: 'tray or conduit.' },
         points: { type: 'array', minItems: 2, maxItems: 200, description: 'Centre-line points [x, y, z] in millimetres in the level\'s plan.', items: XYZ },
         widthMm: num('Tray width in millimetres.', 50, 1200, { default: 300 }), depthMm: num('Tray depth in millimetres.', 25, 300, { default: 100 }),

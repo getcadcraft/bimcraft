@@ -2,7 +2,7 @@
 title: Ojeexporta modelo Collada térã Google Earth-pe
 summary: Ojeexporta modelo IFC ojeabrivaꞌỹva Collada (.dae) archivo-pe Blender ha ambue 3D programa-kuérape, térã Google Earth paquete (.kmz) mapa-pe modelo oĩva háicha.
 keywords: collada, dae, kmz, kml, google earth, blender, exportar, geolocalización, georreferencia, latitud, longitud, ubicación, programas 3d
-from: 81cfec09
+from: a8e0d703
 ---
 
 {{ui:Collada}} tembipapo mbovy-pe (térã {{ui:Exportar Collada (.dae, .kmz)…}} menú Archivo-pe, menú ha cinta estilo-kuérape) ojeexporta oñemoĩva Collada 1.4.1-pe: opa modelo ojehechaukáva, federado-kuéra oñemoĩva jave hendápe.

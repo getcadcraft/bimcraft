@@ -2,7 +2,7 @@
 title: Symbolpaletten
 summary: Finn elektriske symboler og VVS-plansymboler etter navn eller bilde, merk dem du bruker med stjerne, og plasser dem i planen med ett klikk.
 keywords: symbolpalett, symboler, symboler i verktøylinjen, veggen følger, elektriske symboler, VVS-symboler, VVS-plan, WC, toalett, servant, vask, badekar, dusj, gulvsluk, renseluke, slangekran, varmtvannsbereder, ventil, sluseventil, kaldtvann, varmtvann, avløp, ventilasjon, linjestil, favoritter, søk
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## Hva du skal gjøre

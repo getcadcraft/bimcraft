@@ -2,7 +2,7 @@
 title: Gjeoreferenco me çdo projeksion
 summary: Tregoje BimCraft në cilin sistem hartë janë koordinatat e një modeli, nga lista e plotë EPSG, çdo zonë UTM, ose një projeksion që përcakton vetë, dhe përdore për Vendndodhjen, shtresat e hartës dhe retë e pikave.
 keywords: projeksion, sistem koordinativ, crs, epsg, utm, zonë utm, projeksion i personalizuar, proj4, varg proj, prj, wkt, gjeoreferencë, gjeoreferencim, konvertim harte, ifcprojectedcrs, projeksionet e mia, gjerësi gjeografike, gjatësi gjeografike, koordinata lindore, koordinata veriore, lambert, gauss-kruger, rrjetë shtetërore, rrjetë kombëtare
-from: 6894c1f2
+from: 4fd6c36f
 ---
 
 Disa plane vizatohen në një sistem hartë që nuk është në një listë të shkurtër: një zonë UTM, një rrjetë kombëtare, ose një projeksion që dikush e ka shkruar si përkufizim tekst. {{ui:Mas}} › {{ui:Sistemi koordinativ…}} të lejon të thuash cilin përdor modeli.

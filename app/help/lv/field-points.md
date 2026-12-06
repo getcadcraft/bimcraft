@@ -2,7 +2,7 @@
 title: Punkti izvietošanai un izpildījuma pārbaudēm
 summary: Numurējiet vietas, ko brigāde izvieto no atvērta modeļa — kolonnu centri, sienu gali, enkurbultas, caurules, jebkurš izvēlēts elements —, ierakstiet tos totālajai stacijai un pēc tam nolasiet brigādes izpildītos punktus un redziet, kas ir novirzē.
 keywords: izvietošanas punkti, izvietošana, izvietot, totālā stacija, uzmērīšana, punktu fails, csv, txt, pnezd, penzd, xyz, ziemeļi, austrumi, augstums, izpildīts, pārbaude, pieļaujamā novirze, novirze, enkurbultas, kolonnu centri, sienu gali, caurules, uzmērījumu koordinātas, kartes pārveidošana
-from: acea9606
+from: 00e14a8c
 ---
 
 Cilne {{ui:Points}} labajā pusē izveido punktus, ko brigāde izvieto uz vietas no atvērta modeļa, un pēc tam pārbauda punktus, ko tie izmēra.

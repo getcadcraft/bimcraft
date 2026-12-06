@@ -2,7 +2,7 @@
 title: Body na vytýčenie a kontrolu skutočného stavu
 summary: Očíslujte miesta, ktoré posádka vytyčuje z modelu — stredy stĺpov, konce stien, kotevné skrutky, chráničky, ľubovoľný vybraný prvok — zapíšte ich pre totálnu stanicu a potom načítajte body zamerané posádkou a zistite, čo je mimo.
 keywords: body vytýčenia, vytyčovanie, vytýčiť, totálna stanica, geodézia, súbor bodov, csv, txt, pnezd, penzd, xyz, sever, východ, výška, skutočný stav, kontrola, tolerancia, odchýlka, kotevné skrutky, stredy stĺpov, konce stien, chráničky, geodetické súradnice, prevod mapy
-from: acea9606
+from: 00e14a8c
 ---
 
 Karta {{ui:Points}} vpravo vytvára body, ktoré posádka vytyčuje na stavenisku z otvoreného modelu, a kontroluje body, ktoré potom zmerajú.

@@ -147,7 +147,7 @@ export function mountComforts(modelUi) {
     const pl = w.placements(), its = placedItems(w, lv.id).map((p) => { const r = pl.find((x) => x.id === p.id); return { tag: p.itemNumber, at: [p.x, p.y], z: p.z, h: Number(r?.equipment?.Height || 0) * w.unitMm || 900 }; });
     const fmt = (mm) => fmtLen(mm, A.units());
     const name = [room.number, room.name].filter(Boolean).join(' ');
-    const views = ROOM_SIDES.map((side) => { const view = interiorView(els, { poly: loop.poly, name }, side, { height }); return { side, view, notes: viewNotes(view, { kind: 'interior', openings: facts, items: its, fmt }) }; });
+    const views = ROOM_SIDES.map((side) => { const view = interiorView(els, { poly: loop.poly, name }, side, { height }); return { side, view, notes: viewNotes(view, { kind: 'interior', openings: facts, items: its, fmt, unit: A.units() }) }; });
     const paper = isMetric(A.units()) ? 'a3' : 'tabloid';
     const sheet = interiorSheet({ name }, views, { paper, units: A.units(), project: String(A.host.fileName?.() || '').replace(/\.ifc$/i, ''), date: new Date().toISOString().slice(0, 10) });
     return { sheet, paper, name, views };

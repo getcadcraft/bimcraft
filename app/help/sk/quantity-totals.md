@@ -2,7 +2,7 @@
 title: Sčítať množstvá, vypísať prvky a zostaviť tabuľku priestorov
 summary: Spočítajte prvky a sčítajte ich dĺžky, plochy, objemy alebo ľubovoľnú číselnú vlastnosť, zoskupené podľa ľubovoľnej vlastnosti; vypíšte zoznam s jedným riadkom na prvok; alebo zostavte tabuľku priestorov s ich plochami a objemami. Každé sa stiahne ako CSV.
 keywords: množstvo, množstvá, výkaz výmer, súčty, sčítanie, rozpočet, výkaz množstiev, boq, qto, csv, zoskupiť podľa, počet, dĺžka, plocha, objem, priestory, miestnosti, tabuľka miestností, tabuľka plôch, zoznam prvkov
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## Čo urobíte

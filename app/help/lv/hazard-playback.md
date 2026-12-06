@@ -2,7 +2,7 @@
 title: Plūdu, vēja vai zemestrīces atskaņošana ēkā
 summary: Ūdens, kas paceļas pa telpām, vēja spiediens katram stāvam vai zemestrīce, kas sakrata stāvus, atskaņota plānā vai fasādē ar laika slīdni. Vienkārši modeļi ar uzskaitītiem pieņēmumiem; nav normu pārbaude un nav konstrukcijas projekts.
 keywords: apdraudējums, plūdi, vējš, zemestrīce, seismisks, nobīde, šūpošanās, bāzes bīdes spēks, ūdens līmenis, klimats, scenārijs, jūras līmenis, atskaņošana, stāvs, periods
-from: ff0d34d1
+from: cf376286
 ---
 
 Sadaļa {{ui:Apdraudējuma atskaņošana}} kreisajā panelī atskaņo apdraudējumu atvērtajā IFC modelī. Modelī nekas netiek mainīts.

@@ -2,7 +2,7 @@
 title: Renderovanje slike modela
 summary: Napravi dnevnu sliku 3D pogleda: nebo, sunce na geografskoj širini tvog mesta, meke senke, staklene prozore; uz WebGPU, praćenje putanje na grafičkoj kartici sa nebom, kamerom, mešanjem svetla, gradiranjem, maglom i redom za renderovanje.
 keywords: renderovanje, preset, presets, gotova scena, unutrašnjost, spoljašnost, pogled preseka, noć, jedan klik, renderovanje, praćenje putanje zraka, praćenje zraka, globalno osvetljenje, refleksije, refrakcija, visok kvalitet, fotografija, fotorealistično, realistično, slika, image, png, nepokretna slika, nebo, sunce, dnevna svetlost, senke, meke senke, ambijentalna okluzija, staklo, prozori, metal, materijali, izloženost, svetlina, oblačno, sumrak, studio, prezentacija, vizuelizacija, webgpu, uklanjanje šuma, fizičko nebo, hdri, ies, dubina oštrine, panorama, balans bele, mešanje svetla, elementi renderovanja, exr, 16-bitni png, magla, kaustika, red za renderovanje
-from: beb74cc7
+from: fe98df4c
 ---
 
 {{ui:Render}} na traci alata pravi sliku 3D pogleda koja izgleda kao dnevna svetlost: nebo, sunce tamo gde ga stavlja geografska širina mesta, meke senke, svetlo sa celog neba koje tamni uglove i boje koje mogu izgledati kao staklo ili metal. Model i datoteka se ne menjaju.

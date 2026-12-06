@@ -2,7 +2,7 @@
 title: Projektcsomag megnyitása
 summary: A projektcsomag egyetlen zip-fájl egy modellel, a nézeteivel, elrendezéseivel és tulajdonságcsoportjaival. Nyissa meg, jelenítsen meg egy nézetet a szintjével és rétegeivel, nyisson meg egy elrendezést, és tekintse meg a tulajdonságokat a projekt saját csoportjaiban.
 keywords: csomag, projektcsomag, ccbundle, zip, nézetek, nézettérkép, elrendezések, elrendezéskönyv, rétegkombináció, tulajdonságcsoportok, szabványok, pln, sablon
-from: b5b86e8f
+from: f027c25d
 ---
 
 ## Mit fog tenni

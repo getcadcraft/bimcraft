@@ -2,7 +2,7 @@
 title: "Masa depan iklim: banjir, panas, dan kebakaran hutan 2050 dan 2080"
 summary: Jalankan ulang analisis banjir, tahun energi, dan penyaringan kebakaran hutan dengan iklim masa depan (skenario SSP2-4.5 dan SSP5-8.5, tahun 2050 dan 2080) dari paket data iklim, ditampilkan berdampingan dengan kondisi masa kini.
 keywords: iklim, perubahan iklim, masa depan, 2050, 2080, ssp, cmip6, skenario, kenaikan muka laut, banjir, panas, file cuaca, epw, morph, energyplus, kebakaran hutan, kebakaran semak, cuaca kebakaran
-from: 224ecd08
+from: 2ca4d3c5
 ---
 
 Angka iklim berasal dari **paket data**, bukan dari aplikasi. Nyalakan add-on {{ui:Masa depan iklim}} di Pengaturan › Add-on, atau muat file paket milik Anda sendiri di blok {{ui:Masa depan iklim}}.

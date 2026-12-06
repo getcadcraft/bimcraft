@@ -2,7 +2,7 @@
 title: Vykreslenie obrazu iným programom
 summary: Náš vlastný path tracer vykreslí obraz pre dialóg Vykresliť; iný program ho môže vykresliť iba cez doplnok vykresľovacieho motora v CadCraft Studio. Čo sa prenesie a prečo niektoré programy nikdy nie sú ponúkané.
 keywords: vykreslenie, motor, externý program, motor doplnku, studio, pozadie, rad, usd, gltf, vykreslené programom, blender, gpl
-from: 652b413c
+from: d7eb620b
 ---
 
 Obraz v {{ui:Vykresliť}} vykresľujú **naše vlastné motory**: Rýchly a Path tracer, v prehliadači aj v CadCraft Studio. Iný program ho môže vykresliť, iba ak ho prinesie **doplnok vykresľovacieho motora**: pozri [Pridanie vykresľovacieho motora pomocou doplnku](topic:render-engine-addons). Ak chcete scénu preniesť do iného programu a pokračovať v práci tam, použite [Otvorenie scény v inom programe](topic:render-open-in) alebo [Odoslanie scény do herného motora](topic:render-unreal).

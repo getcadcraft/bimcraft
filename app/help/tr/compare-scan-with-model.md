@@ -2,7 +2,7 @@
 title: Taramayı modelle ve 4B takvimiyle karşılaştırın
 summary: Açık bir nokta bulutundaki her model öğesini (yapılmış, kısmen yapılmış, eksik, ulaşılmamış) yargılayın, yapılma yüzdesini görün, modeli buna göre renklendirin ve bir 4B takvimi yüklüyse 4B gününde programın gerisinde ya da önünde kalanları listeleyin.
 keywords: tarama, nokta bulutu, ilerleme, tamamlanma yüzdesi, yapılmış, eksik, programın gerisinde, programın önünde, 4B, saha ilerlemesi, sapma, yapım sonrası, lazer tarama, dron, karşılaştır
-from: 6fdc9003
+from: e1bb2ce0
 ---
 
 Bir IFC açın, yanına bir nokta bulutu açın (bkz. [Nokta bulutları](topic:point-clouds)) ve modelin üstüne yerleştirin. Bir bulut açıkken sağ panelde {{ui:Taramayı modelle karşılaştır}} bölümü görünür.

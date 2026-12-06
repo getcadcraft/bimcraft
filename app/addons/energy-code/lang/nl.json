@@ -204,5 +204,14 @@
   "ec.u.give.floor": "Gebruik U {si} W/m²K in het warmteverlies ({n} vloerplaten, laagste niveau)",
   "ec.u.env.note": "De plafondknop schrijft de U-waarde van de tabel voor de zolderopbouw (het hele pakket) naar elk dakelement (IfcRoof en vloerplaten die als dak zijn getypeerd); de vloerknop schrijft de U-waarde van de tabel voor de verhoogde vloer naar de vloerplaten van het laagste niveau. Elk is één stap ongedaan maken. Een vlakke plafondplaat onder een zolder wordt niet geschreven: geef die zelf de waarde als de belastingen daar stoppen.",
   "ec.u.done.roof": "U {si} W/m²K ({u} Btu/h·ft²·°F) geschreven naar {n} dakelementen.",
-  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) geschreven naar {n} vloerplaten."
+  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) geschreven naar {n} vloerplaten.",
+  "ec.err.no-model": "Open eerst een model.",
+  "ec.err.u-range": "De U-waarde is buiten het bereik.",
+  "ec.err.pack": "Het energiecodepakket kon niet worden gelezen: {why}",
+  "ec.lib.ribd.empty": "leeg",
+  "ec.lib.ribd.stray_end": "regel {n}: een einde zonder object",
+  "ec.lib.ribd.not_understood": "regel {n}: niet begrepen",
+  "ec.lib.ribd.value": "regel {n}: waarde niet begrepen",
+  "ec.lib.ribd.not_closed": "het laatste object is niet gesloten",
+  "ec.lib.ribd.no_ruleset": "geen regelsetregel"
 }

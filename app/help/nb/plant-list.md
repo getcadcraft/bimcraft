@@ -2,7 +2,7 @@
 title: Plasser planter fra biblioteket
 summary: Velg en plante fra bibliotekets kilde Plants, med dens plansymbol og størrelse ved modenhet, og plasser den i modellen.
 keywords: planter, trær, busker, landskap, arter, plantelist, bibliotek, cc0, symbol, størrelse ved modenhet
-from: be597e59
+from: 68845002
 ---
 
 ## Hva du gjør

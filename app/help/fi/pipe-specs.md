@@ -2,7 +2,7 @@
 title: Putkimääritykset, venttiilit, pellit ja valmistajien perheet
 summary: Luo omat putkimääritykset (kokotaulukot materiaalin, liitoksen ja karheuden kanssa), jotka säilytetään mallitiedostossa; sijoita venttiilit, suodatin ja pellit linjoille; ja tuo valmistajan venttiili- tai laitemalli perheenä liitäntäportteineen.
 keywords: putkimääritys, putkimääritykset, putkiston määritys, putkiluokka, oma putki, kokotaulukko, tuubi, hygieeninen tuubi, ruostumaton, schedule, ulkohalkaisija, seinämänpaksuus, sisähalkaisija, karheus, paineluokka, csv, json, tuonti, vienti, taulukkolaskenta, standardi, bpe, din, en 10357, en 10255, venttiili, venttiilit, läppäventtiili, tasapainotusventtiili, säätöventtiili, suodatin, pelti, tilavuussäätöpelti, palopelti, oem, valmistaja, perhe, perheet, portit, liitäntä, step, obj, gltf, ifc, patteri, konvektori, paneelilämmitin, ilmanvaihtokone, diffuusori, ritilä
-from: bc2f7c4e
+from: 5ac7b7b4
 ---
 
 ## Mitä teet

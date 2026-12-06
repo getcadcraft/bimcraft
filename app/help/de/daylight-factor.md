@@ -2,7 +2,7 @@
 title: "Tageslicht in jedem Raum abschätzen"
 summary: "Der mittlere Tageslichtquotient jedes Raums aus seinen Fenstern, seinen Innenflächen und dem Himmelsausschnitt, den jedes Fenster sieht, mit dem im Modell gemessenen Himmelswinkel. Eine Abschätzung für den frühen Entwurf, keine Simulation und keine Normprüfung."
 keywords: Tageslicht, Tageslichtquotient, mittlerer Tageslichtquotient, ADF, vertikale Himmelskomponente, VSC, solare Gewinne, Sonne, g-Wert, Raster, Split-Flux, Himmelskomponente, intern reflektierte Komponente, natürliches Licht, Fenster, Verglasung, Himmelswinkel, Verschattung, Überschattung, Balkon, Vordach, Reflexionsgrad, Transmissionsgrad, frühe Planung, Analyse, Räume, Flächen
-from: 5f300a78
+from: e38556ad
 ---
 
 Die Registerkarte {{ui:Tageslicht}} im rechten Bereich ermittelt den **mittleren Tageslichtquotienten** jedes Raums: wie viel des Lichts eines bedeckten Himmels draußen im Mittel den Raum erreicht, in Prozent. Sie liest die Räume (Flächen) und Fenster des geöffneten IFC-Modells. Am Modell wird nichts geändert, und nichts wird hochgeladen.

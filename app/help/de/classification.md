@@ -2,7 +2,7 @@
 title: Klassifikationscodes (Uniclass, OmniClass, UniFormat)
 summary: Geben Sie jedem Element und jedem Typ einen Klassifikationscode, wählen Sie, welche Systeme ein Projekt nutzt, durchsuchen Sie die mit der App gelieferten Uniclass-Tabellen, laden Sie die eigenen lizenzierten Tabellen Ihres Büros und zeigen Sie die Codes in Bauteillisten. Die Codes werden für andere Software in die IFC-Datei geschrieben.
 keywords: Klassifikation, klassifizieren, Code, Uniclass, OmniClass, UniFormat, NBS, CSI, EF, Ss, Pr, Tabelle, Elementcode, Typcode, Standardcode, IfcClassification, IfcClassificationReference, COBie, Listenspalte, CSV, Lizenz
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## Was Sie tun

@@ -2,7 +2,7 @@
 title: Marcar elementos como verificados ou verificados no local
 summary: Um elemento lido de um PDF ou de uma digitalização não está verificado até o verificar. Marque elementos como verificados, ou como verificados no local (LOD 500) com quem os mediu, quando e como, e entregue um modelo como construído que indique qual é qual.
 keywords: não verificado, verificado, verificado, verificado no local, como construído, as-built, lod 500, encerramento, entrega, medido no local, fita métrica, laser, digitalização, levantamento, edifício existente, alteração, marcar como verificado, verificação, fase 7
-from: df35d908
+from: a5c1e115
 ---
 
 ## O que vai fazer

@@ -2,7 +2,7 @@
 title: Analisar a estrutura reticulada
 summary: Esforços, reações e deslocamentos das vigas, pilares e contraventamentos do modelo, sob hipóteses de carga e combinações que define, mantidos no IFC. Um auxiliar de análise, não uma verificação normativa.
 keywords: análise, unidades, pés e polegadas, unidade de visualização, análise estrutural, verificações de dimensionamento, utilização, laminado, soldado, AISC 360, EN 1993-1-1, análise de estrutura reticulada, modelo analítico, método da rigidez, cargas, caso de carga, combinação, carga permanente, sobrecarga, peso próprio, peso do elemento, reações, momento fletor, esforço transverso, esforço normal, flecha, deformada, apoios, rotulado, encastrado, libertação, relatório, pdf, csv, craftscript, frame3d, vigas, pilares, barras
-from: b93b58c4
+from: 65507b1b
 ---
 
 O separador {{ui:Análise}} à direita encontra os esforços nas vigas, pilares e contraventamentos do modelo aberto, as reações nos pés dos pilares e a flexão das barras, para as cargas que lhe indicar.

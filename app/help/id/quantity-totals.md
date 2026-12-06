@@ -2,7 +2,7 @@
 title: Jumlahkan kuantitas, daftarkan elemen, dan jadwalkan ruang
 summary: Hitung elemen dan jumlahkan panjang, luas, volume, atau properti angka apa pun, dikelompokkan menurut properti apa pun; daftar satu baris per elemen; atau jadwalkan ruang beserta luas dan volumenya. Masing-masing diunduh sebagai CSV.
 keywords: kuantitas, quantity, takeoff, total, jumlah, jadwal, bill of quantities, boq, qto, csv, kelompokkan menurut, hitung, panjang, luas, volume, ruang, ruangan, jadwal ruang, jadwal luas, daftar elemen
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## Yang akan Anda lakukan

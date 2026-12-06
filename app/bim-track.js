@@ -21,7 +21,7 @@
  *     .overlay(o, pxToMm, fmt)       adds the dotted lines, a small cross on each acquired point and a line to the hud
  */
 
-export const TRACK_FROM = Object.freeze(['end', 'mid', 'grid', 'cloud']);
+export const TRACK_FROM = Object.freeze(['end', 'mid', 'grid', 'cloud', 'int', 'centre', 'edge']);   // 0.12.2 FX.718: the new kinds can be tracked from too
 const QUARTER = Math.PI / 2;
 const same = (a, b) => Math.abs(a[0] - b[0]) < 1e-6 && Math.abs(a[1] - b[1]) < 1e-6;
 

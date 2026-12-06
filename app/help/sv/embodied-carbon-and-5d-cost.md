@@ -2,7 +2,7 @@
 title: Inbäddad koldioxid och kostnader i tidplanen
 summary: Summera modellens inbäddade koldioxid från en öppen, redigerbar faktortabell, och fördela priser över 4D-tidplanen till en kostnads- och kassaflödeskurva. Båda utgår från värden du skriver in eller importerar.
 keywords: inbäddad koldioxid, koldioxid, co2, kgco2e, utsläpp, faktortabell, epd, 5d, kostnad, kassaflöde, s-kurva, tidplanskostnad, priser, mängdavtagningspriser
-from: 83e82840
+from: bda60204
 ---
 
 ## Inbäddad koldioxid

@@ -30,6 +30,8 @@
  *   groupState(tasks, day)      → { done, now, todo } task counts on that day
  */
 
+import { parseNeeds } from './schedule-resources.js';   // 0.13 MW.114 (a call-time cycle: only functions are used)
+
 const FIELDS = { class: 'cls', cls: 'cls', storey: 'storey', name: 'name', type: 'type', material: 'material', tag: 'tag', globalid: 'guid', guid: 'guid', 'object type': 'objtype', objtype: 'objtype', 'long name': 'longname', longname: 'longname', 'predefined type': 'predefined', predefined: 'predefined' };   // i18n-ignore: field names of the file format
 const MAX_ROWS = 20000;
 
@@ -75,7 +77,7 @@ export function parseTasks(text) {
   const col = (...names) => head.findIndex((h) => names.includes(h));
   const ci = { task: col('task', 'task name', 'name'), start: col('start', 'start date'), finish: col('finish', 'end', 'finish date', 'end date'), field: col('field', 'property'), value: col('value') };   // i18n-ignore: column names of the file format
   const missing = Object.entries(ci).filter(([, i]) => i < 0).map(([k]) => k);
-  const gi = { stage: col('stage', 'phase'), package: col('package', 'work package', 'wbs') };   // i18n-ignore: column names of the file format (0.6 WL.6, optional)
+  const gi = { stage: col('stage', 'phase'), package: col('package', 'work package', 'wbs'), needs: col('resources', 'needs') };   // i18n-ignore: column names of the file format (0.6 WL.6, optional)
   if (missing.length) return { tasks: [], errors: [{ line: rows[0].line, message: 'header', missing }] };
   const byName = new Map();
   for (const r of rows.slice(1)) {
@@ -91,6 +93,11 @@ export function parseTasks(text) {
     else if (t.start !== start || t.finish !== finish) { errors.push({ line: r.line, message: 'dates-differ', task: name }); continue; }
     else if ((stage && t.stage && stage !== t.stage) || (pkg && t.package && pkg !== t.package)) { errors.push({ line: r.line, message: 'group-differs', task: name }); continue; }
     else { t.stage ||= stage; t.package ||= pkg; }   // a later row may fill in a group the first left blank
+    if (gi.needs >= 0 && !t.needs && gg(gi.needs)) {   // 0.13 MW.114: the optional Resources column, read on a task's first row
+      const nd = parseNeeds(gg(gi.needs));
+      for (const b of nd.bad) errors.push({ line: r.line, message: 'need', task: name, text: b });
+      if (nd.needs.length) t.needs = nd.needs;
+    }
     if (field && value) t.rows.push({ field: field.slice(0, 300), value: value.slice(0, 300), line: r.line });
     else if (field || value) errors.push({ line: r.line, message: 'half', task: name });
   }

@@ -2,7 +2,7 @@
 title: Spécifications de tuyauteries, vannes, registres et familles des fabricants
 summary: Définissez vos propres spécifications de tuyauteries (tableaux de dimensions avec matériau, assemblage et rugosité), conservées dans le fichier du modèle ; placez des vannes, un filtre et des registres sur les tronçons ; et importez le modèle d'une vanne ou d'un équipement de fabricant comme famille, avec des ports de raccordement.
 keywords: spécification de tuyauterie, spécifications de tuyauteries, classe de tuyauterie, tuyau personnalisé, tableau de dimensions, tube, tube hygiénique, inox, schedule, diamètre extérieur, épaisseur de paroi, diamètre intérieur, rugosité, pression nominale, csv, json, importer, exporter, tableur, norme, bpe, din, en 10357, en 10255, vanne, vannes, vanne papillon, vanne d'équilibrage, vanne de régulation, filtre, registre, registre de volume, registre coupe-feu, oem, fabricant, constructeur, famille, familles, ports, raccordement, step, obj, gltf, ifc, radiateur, convecteur, panneau rayonnant, centrale de traitement d'air, diffuseur, grille
-from: bc2f7c4e
+from: 5ac7b7b4
 ---
 
 ## Ce que vous allez faire

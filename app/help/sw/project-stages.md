@@ -2,7 +2,7 @@
 title: Hatua za mradi, kuanzia muhtasari hadi maelekezo ya eneo la kazi
 summary: Anza na muhtasari wenye maeneo lengwa na uone kama yametimia au yamepungua unapochora, linganisha chaguo za dhana nazo, unganisha vipimo na maelezo ya kina na aina, pitia michoro ya warsha na urekodi maelekezo ya eneo la kazi dhidi ya vipengele.
 keywords: muhtasari, jedwali la vyumba, eneo lengwa, chumba, chaguo, chaguo za dhana, wingi, bajeti, vipimo, kipimo, maelezo ya kina, aina, mchoro wa warsha, pitia, idhinisha, wasilisha tena, maelekezo ya eneo la kazi, marekebisho, sababu, eneo la kazi, hatua, imetimia, pungufu
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## Utakachofanya

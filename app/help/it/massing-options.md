@@ -2,7 +2,7 @@
 title: Opzioni di volumetria affiancate
 summary: Mantenere più opzioni di volumetria nello stesso modello, rendere corrente una di esse, verificarla rispetto alle linee di edificazione e alle servitù del sito, importare volumetrie da ModelCraft e sviluppare l'opzione scelta in pareti e solai.
 keywords: volumetria, massa, opzione, opzioni, set di opzioni, schema, concept, progettazione concettuale, fase 2, alternative, confronta opzioni, opzione corrente, massa dell'edificio, spingi tira, modelcraft, civilcraft, superficie lorda di pavimento, impronta, volume, sviluppa massa, servitù, diritto di passaggio, linea di edificazione, arretramento
-from: 69a01459
+from: 5cf06f59
 ---
 
 ## Cosa si fa

@@ -21,6 +21,7 @@
  */
 import { op } from './model-ops.js';
 import { ids } from './ifc-util.js';
+import { normHand } from './hand-lines.js';
 
 export const WEIGHTS = [0.5, 1, 1.75, 2.5, 4, 6];
 export const DASHES = ['solid', 'dash', 'dot'];
@@ -87,19 +88,41 @@ export function readViewPens(w) {
   }
   return out;
 }
-const penText = (list) => JSON.stringify({ format: 'cadcraft-viewpens', version: 1, pens: list.map((o) => ({ id: o.id, scope: o.scope, weight: o.weight, dash: o.dash, color: o.color })) });
+const penText = (list, hand) => { const h = normHand(hand); return JSON.stringify({ format: 'cadcraft-viewpens', version: 1, pens: list.map((o) => ({ id: o.id, scope: o.scope, weight: o.weight, dash: o.dash, color: o.color })), ...(h ? { hand: h } : {}) }); };
+// MW.69: a view's line style { hand, strength } rides in the same text as its pens (key `hand`). An older build reads only `format` and
+// `pens` and ignores the key; it also drops it the next time it saves that view's pens (the view is then ruled again).
+const readView = (w, key) => {
+  const pj = projectOf(w), ps = pj === undefined ? null : w.readPset(pj, VIEWPENS_PSET), v = ps?.[key];
+  let o = null; try { o = v ? JSON.parse(v) : null; } catch (e) { o = null; }
+  return o && o.format === 'cadcraft-viewpens' ? o : null;
+};
+/** readViewHands(w) → Map(view key → { hand, strength }) for the views drawn by hand. */
+export function readViewHands(w) {
+  const out = new Map(), pj = projectOf(w), ps = pj === undefined ? null : w.readPset(pj, VIEWPENS_PSET);
+  for (const k of Object.keys(ps || {})) { if (!isPenViewKey(k)) continue; const h = normHand(readView(w, k)?.hand); if (h) out.set(k, h); }
+  return out;
+}
 export function setViewPens(key, list) {
   const L = (list || []).map(cleanOverride).filter(Boolean);
   return op((w) => {
     if (!isPenViewKey(key)) throw Object.assign(new Error('model.err.pens.view'), { key: 'model.err.pens.view' });
-    const pj = projectOf(w);
-    w.upsertPset(pj, VIEWPENS_PSET, [[key, 'IFCTEXT', L.length ? penText(L) : '']]);
+    const pj = projectOf(w), h = readViewHands(w).get(key);
+    w.upsertPset(pj, VIEWPENS_PSET, [[key, 'IFCTEXT', L.length || h ? penText(L, h) : '']]);
+    return { id: pj, ids: [] };
+  });
+}
+/** setViewHand(key, { hand, strength } | null) → op (one undo step): the view's line style; null or strength 0 = ruled. */
+export function setViewHand(key, hand) {
+  return op((w) => {
+    if (!isPenViewKey(key)) throw Object.assign(new Error('model.err.pens.view'), { key: 'model.err.pens.view' });
+    const pj = projectOf(w), L = (readViewPens(w).get(key) || []), h = normHand(hand);
+    w.upsertPset(pj, VIEWPENS_PSET, [[key, 'IFCTEXT', L.length || h ? penText(L, h) : '']]);
     return { id: pj, ids: [] };
   });
 }
 export function copyViewPensIn(w, from, to) {
-  const list = readViewPens(w).get(from);
-  if (!list?.length || !isPenViewKey(to)) return 0;
-  w.upsertPset(projectOf(w), VIEWPENS_PSET, [[to, 'IFCTEXT', penText(list)]]);
-  return list.length;
+  const list = readViewPens(w).get(from) || [], h = readViewHands(w).get(from);
+  if ((!list.length && !h) || !isPenViewKey(to)) return 0;
+  w.upsertPset(projectOf(w), VIEWPENS_PSET, [[to, 'IFCTEXT', penText(list, h)]]);
+  return list.length || 1;
 }

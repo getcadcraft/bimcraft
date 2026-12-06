@@ -2,7 +2,7 @@
 title: Posa una imatge sota el plànol
 summary: Col·loqueu una imatge PNG, JPEG o WebP (un plànol escanejat, un croquis, una foto de l'emplaçament, una vista aèria) sota el plànol d'un nivell o en un pla vertical, escaleu-la per dos punts, moveu-la, gireu-la, esvaïu-la i bloquegeu-la, vegeu-la en 3D i al PDF del plànol, i conserveu-la al costat del model en un paquet.
 keywords: imatge, fons, PNG, JPEG, WebP, escaneig, croquis, foto, vista aèria, plànol de situació, escala, opacitat, bloqueig, sota, calc
-from: e3c78d1f
+from: 2f5ff5b4
 ---
 
 ## Col·loca una imatge

@@ -53,7 +53,7 @@ export function planDrain(w, o) {
     vent: o.vent, ventLimit: o.ventLimit });
   if (!plan.runs.length) return { ok: false, specs: [], plan, failed: plan.failed, std, fixtures: fixtures.length };
   const at = (r) => r.storey || guids[0];
-  const specs = plan.runs.map((r) => ({ storey: at(r), kind: 'pipe', system: 'san', mat, cls, size: r.size, slope: r.slope, role: r.role === 'main' ? 'main' : r.role, points: r.points.map((q) => q.slice()), flow: 0 }));
+  const specs = plan.runs.map((r) => ({ storey: at(r), kind: 'pipe', system: 'san', mat, cls, size: r.size, slope: r.slope, role: r.role === 'main' ? 'main' : r.role, junction: r.wye ? 'wye' : null, points: r.points.map((q) => q.slice()), flow: 0 }));
   // vent stubs: the smallest size at least as big as the ventSize asked (a drafting default 1-1/4 in or DN 40)
   const vd = runDefaults('pipe', 'vent', null, std), vs = sizeTable(vd.mat, vd.cls), want = o.ventSize ?? (std === 'br' ? 40 : 1.25);
   const vsize = vs.find((s) => s.nominal + 1e-9 >= want) || vs[vs.length - 1];

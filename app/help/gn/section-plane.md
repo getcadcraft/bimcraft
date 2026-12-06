@@ -2,7 +2,7 @@
 title: Cortar un modelo IFC con un plano de sección
 summary: Cortá el modelo 3D desde arriba, de frente o de lado, o conservá solo lo que está dentro de una caja de sección o de un volumen de varias cajas con caras inclinadas, para ver el interior; mové el corte arrastrando o escribiendo, invertilo, y elegí lo que muestra el corte.
 keywords: sección, plano de sección, caja de sección, agarraderas, arrastrar, margen, cuadro de selección, caja de recorte, corte, recorte, rebanada, corte de planta, planta, elevación, interior, invertir, desplazamiento, volumen de sección, sección escalonada, en L, inclinación, corte oblicuo, plano adicional
-from: 6315e71a
+from: 404982de
 ---
 
 ## Lo que vas a hacer

@@ -2,7 +2,7 @@
 title: Skrijte, izolirajte in prikažite elemente prosojno
 summary: Izberite več elementov, skrijte jih, prikažite samo njih ali jih prikažite skupaj z vsem drugim prosojno, nato vse vrnite nazaj.
 keywords: skrij, izoliraj, prosojno, prozorno, duh, rentgen, pokaži vse, razkrij, izberi več, več izbir, ctrl klik, shift klik, vidnost
-from: 97e98b8c
+from: 08748fc5
 ---
 
 ## Kaj boste naredili

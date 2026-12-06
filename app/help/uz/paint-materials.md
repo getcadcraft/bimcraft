@@ -2,7 +2,7 @@
 title: Devorlar, pollar va tomlarga material boʻyash
 summary: Elementlarga gʻisht, siding, shifer, yogʻoch yoki plitka kabi material bering — butun elementga yoki uning bir tomoniga — IFC da saqlanadi va renderlangan rasmlarda koʻrsatiladi.
 keywords: boʻyash, material, materiallar, pardoz, pardozlar, tekstura, gʻisht, siding, shifer, tomqoplama, yogʻoch, tosh, plitka, beton, shtukatur, oʻt, shagʻal, shisha, metall, devor tomoni, ichki, tashqi, pol pardozi, xona, sirt uslubi
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Boʻyash}} asboblar panelida 3D koʻrinish ustida material kutubxonasini ochadi: gʻisht va blok, siding, tomqoplama, yogʻoch, tosh, plitka, beton, shtukatur, yer, shisha va metall.

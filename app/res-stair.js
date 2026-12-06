@@ -27,6 +27,7 @@ import { readLevels } from './model-levels.js';
 import { planLoops } from './model-rooms.js';
 import { railingParts, railingItems } from './res-railing.js';
 import { ids, val } from './ifc-util.js';
+import { pinGuardGuid } from './pin-core.js';
 import { syncCut, floorsAbove } from './headroom-cut.js';
 import { t as tr } from './i18n.js';
 import { FLOOR, CEIL, stairAdvice, spiralAdvice, advise } from './draw-advice.js';   // 0.10 BK.73: unusual sizes are advised, not refused
@@ -376,6 +377,7 @@ export function writeStairNew(w, spec) {
 }
 export function changeStair(guid, ch) {
   return op((w) => {
+    pinGuardGuid(w, guid);
     const st = readStairs(w).find((x) => x.guid === guid);
     if (!st) fail('model.err.gone');
     const nx = { ...st };
@@ -394,6 +396,23 @@ export function changeStair(guid, ch) {
     writeStair(w, { ...nx, key: '' });
     return { id: st.id, ids: [st.id] };
   });
+}
+/** Turn or mirror a stair (f = xform.js), or make a turned / mirrored copy under newGuid (model-xform.js). A mirrored stair goes up the
+ *  mirrored way: its turn and its railing side swap. → { id, guid } */
+export function xformStairIn(w, guid, f, newGuid = null) {
+  const st = readStairs(w).find((x) => x.guid === guid);
+  if (!st) fail('model.err.gone');
+  const nx = { ...st, start: f.pt(st.start), angle: f.ang(st.angle || 0) };
+  if (f.flip) { nx.turn = st.turn === 'right' ? 'left' : 'right'; nx.railings = st.railings === 'left' ? 'right' : st.railings === 'right' ? 'left' : st.railings; }
+  if (newGuid) {
+    const spec = { level: w.guidOf(st.storey), guid: newGuid };
+    for (const k of ['kind', 'turn', 'start', 'angle', 'width', 'riserMax', 'tread', 'split', 'gap', 'railings', 'railHeight', 'well', 'fixedHeight', 'topLevel', 'top', 'rise', 'post']) spec[k] = nx[k];
+    const r = writeStairNew(w, spec);
+    return { id: r.id, guid: newGuid };
+  }
+  w.upsertPset(st.id, STAIR_PSET, rowsOf(w, nx));
+  writeStair(w, { ...nx, key: '' });
+  return { id: st.id, guid };
 }
 /** Move a stair by (dx, dy) in its level's plan, inside a writer that is already running (model-modify.js): start point shifts, geometry is made again. */
 export function moveStairIn(w, guid, dx, dy) {

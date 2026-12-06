@@ -1,5 +1,7 @@
 {
   "@locale": "gl",
+  "@name": "Galego",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "name": "Aspersores contra incendios",
   "tab": "Aspersores",
   "intro": "Cabezales nunha cuadrícula segundo a clase de risco, a tubaxe que os alimenta e un cálculo hidráulico. Os criterios de deseño son a súa táboa; os valores por defecto son para revisión profesional. Unha axuda de deseño, non unha aprobación.",
@@ -33,5 +35,6 @@
   "room.model": "Cuarto do modelo",
   "room.pick": "Escoller un cuarto…",
   "room.none": "Aínda non hai ningún cuarto no modelo",
-  "err.noroom": "Ese cuarto xa non está no modelo."
+  "err.noroom": "Ese cuarto xa non está no modelo.",
+  "hazard.option": "{label} — {density} mm/min sobre {area} m²"
 }

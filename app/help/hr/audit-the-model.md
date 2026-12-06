@@ -2,7 +2,7 @@
 title: Revizija modela: prostorije, oznake, LOD, sudari i sučelja
 summary: Pokrenite gotove provjere za prostorije bez naziva, nedostajuće oznake, elemente ispod razine razvoja koju traži faza projekta, sudare između disciplina i LOD 350 sučelja. Samo savjet: ništa se ne blokira.
 keywords: revizija, provjera, prostorija bez naziva, nedostajuća oznaka, oznaka, lod, razina razvoja, prekretnica, faza, sudar, disciplina, koordinacija, sučelje, lod 350, otvor, nadvoj, greda, prolaz, zaštitna cijev, cijev, kanal, problemi, izvještaj o provjeri, savjetodavno
-from: cc83a14d
+from: 89006c59
 ---
 
 ## Što ćete učiniti

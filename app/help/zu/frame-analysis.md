@@ -2,7 +2,7 @@
 title: Hlaziya uhlaka lwesakhiwo
 summary: Amandla, okuphendula nokuphambuka kwamabhimu, amakholomu nezikhwepha zemodeli ngaphansi kwamacala womthwalo nezinhlanganisela ozisethayo, okugcinwa ku-IFC. Usizo lokuhlaziya, hhayi ukuhlola ikhodi.
 keywords: ukuhlaziya, amayunithi, amafidi namayintshi, iyunithi yokubonisa, ukuhlaziya kwesakhiwo, izinhlolo zedizayini, ukusetshenziswa, rolled, welded, AISC 360, EN 1993-1-1, ukuhlaziya kohlaka, imodeli yokuhlaziya, indlela yokuqina, imithwalo, icala lomthwalo, inhlanganisela, isisindo sakho, umthwalo ophilayo, ukuphendula, ukugoba kwebhimu, amandla e-axial, ukuphambuka, ukubukeka kokuphambuka, izinsimbi, izikhwepha, okuqinile, okukhululekile, umbiko, pdf, csv, craftscript, frame3d, amabhimu, amakholomu, izingxenye
-from: b93b58c4
+from: 65507b1b
 ---
 
 Ithebhu {{ui:Ukuhlaziya}} ngakwesokudla itholakala amandla emabhimini, amakholomu nezikhwepha emodeli evuliwe, izinhlanganisela ezisezinyaweni zamakholomu nokuthi izingxenye zigoba kangakanani, ngemithwalo oyinikezayo.

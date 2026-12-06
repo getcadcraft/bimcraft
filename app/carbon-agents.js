@@ -30,7 +30,7 @@ const ROW = obj({
   match: { type: 'array', items: { type: 'string', maxLength: 60 }, minItems: 1, maxItems: 20, description: 'Words of a material or element name that pick this row (a phrase like "mineral wool" is fine).' },
   classes: { type: 'array', items: { type: 'string', maxLength: 64 }, maxItems: 10, description: 'Optional IFC classes this row is limited to, e.g. IFCWALL.' },
   basis: { type: 'string', enum: [...BASES], description: 'What the figure is per: kg, m3, m2, m (length) or item.' },
-  density: num('kg per cubic metre; needed when basis is kg.', 0.1, 30000),
+  density: num('kg per cubic meter; needed when basis is kg.', 0.1, 30000),
   a1a3: num('kgCO2e per basis unit, product stage.', -10000, 1000000), a4: num('Optional: transport, kgCO2e per basis unit.', -10000, 1000000), a5: num('Optional: site waste, kgCO2e per basis unit.', -10000, 1000000),
   source: { type: 'string', description: 'Where the figure comes from (your source).', maxLength: 200 }, checked: { type: 'boolean', description: 'true only if someone checked the figure against its source.' }, note: { type: 'string', maxLength: 300 },
 }, ['id', 'match', 'basis', 'a1a3']);
@@ -44,8 +44,8 @@ export function carbonTools(env) {
   return [
     {
       name: 'carbon_check', group: 'read', untrusted: true, title: 'Check embodied carbon',
-      description: 'Adds up the embodied carbon (kgCO2e) of every building element in the open model from its quantities and material: totals by module, material, class and storey, kg per square metre of floor, the parts with no factor or no quantity, and Problems. Starter factors are generic and unverified; say so when quoting a figure. An estimate, not an assessment.',
-      inputSchema: obj({ modules: MODS, floorAreaM2: num('Floor area in square metres for kg per m2; default from the spaces or floor slabs.', 1, 1e7), limit: { type: 'integer', description: 'Most groups per list to return.', minimum: 1, maximum: 1000, default: LIMIT } }),
+      description: 'Adds up the embodied carbon (kgCO2e) of every building element in the open model from its quantities and material: totals by module, material, class and storey, kg per square meter of floor, the parts with no factor or no quantity, and Problems. Starter factors are generic and unverified; say so when quoting a figure. An estimate, not an assessment.',
+      inputSchema: obj({ modules: MODS, floorAreaM2: num('Floor area in square meters for kg per m2; default from the spaces or floor slabs.', 1, 1e7), limit: { type: 'integer', description: 'Most groups per list to return.', minimum: 1, maximum: 1000, default: LIMIT } }),
       run: (a) => {
         const r = calcCarbonModel(W(), { modules: a.modules, floorArea: a.floorAreaM2 });
         if (!r.ok) throw new ToolError('not_found', 'The model has no building elements to count.', { next: ['Draw or open a model with walls, slabs or other elements.'] });
@@ -68,7 +68,7 @@ export function carbonTools(env) {
     {
       name: 'carbon_factors_set', group: 'edit', rollbackPreview: true, title: 'Set carbon factors',
       description: 'Adds or replaces factor rows (the same id as a starter row replaces it), removes rows by id, sets the life-cycle modules to count and a floor area, kept in the file in one undo step. Give figures from the person\'s own source and name it in each row; never mark a row checked unless the person says it was. Refuses a row with a bad id, no keyword, no density for kg, or a figure out of range.',
-      inputSchema: obj({ rows: { type: 'array', maxItems: 500, items: ROW, description: 'Rows to add or replace.' }, remove: { type: 'array', maxItems: 500, items: { type: 'string', maxLength: 64 }, description: 'Ids of the person\'s rows to remove (a starter row cannot be removed; replace it).' }, modules: MODS, floorAreaM2: num('Floor area in square metres; 0 = take it from the model.', 0, 1e7) }),
+      inputSchema: obj({ rows: { type: 'array', maxItems: 500, items: ROW, description: 'Rows to add or replace.' }, remove: { type: 'array', maxItems: 500, items: { type: 'string', maxLength: 64 }, description: 'Ids of the person\'s rows to remove (a starter row cannot be removed; replace it).' }, modules: MODS, floorAreaM2: num('Floor area in square meters; 0 = take it from the model.', 0, 1e7) }),
       outputSchema: obj({ rows: { type: 'integer', description: 'How many of the person\'s own rows are now kept in the file.', minimum: 0, maximum: 10000 } }),
       run: async (a) => {
         const have = readSettings(W()).user.map((u) => cleanRow(u).row).filter(Boolean);

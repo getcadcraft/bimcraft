@@ -2,7 +2,7 @@
 title: Pošljite cevovod v program za analizo napetosti ali izometrijo in ga preberite nazaj (PCF)
 summary: Vode cevovoda modela zapišite kot datoteko komponent cevovoda PCF ali preberite datoteko PCF iz programa za analizo napetosti ali izometrijo ter njeno cev narišite kot vode.
 keywords: pcf, datoteka komponent cevovoda, analiza napetosti, izometrija, izometrije, izvoz, uvoz, cevovod, obrat, jeklena cev, premik projekta, drugi programi
-from: 24f91355
+from: 428995f1
 ---
 
 ## Kaj boste naredili

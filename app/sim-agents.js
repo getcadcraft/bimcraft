@@ -47,11 +47,11 @@ export function simTools(env) {
       inputSchema: obj({
         scenario: { type: 'string', enum: ['evacuate', 'arrive', 'exchange'], description: 'evacuate (default), arrive, or exchange (the people in the rooms leave while as many come in: counter-flow at the doors).', default: 'evacuate' },
         people: { type: 'object', description: 'People per room: room id (level GlobalId:n, from escape_check) → a count, replacing the area factor for that room (0 empties it).', additionalProperties: num('People.', 0, 100000) },
-        m2PerPerson: num('Floor area per person in square metres (default 10). Rooms named like a corridor, stair or toilet hold nobody.', 0.5, 200, { default: 10 }),
+        m2PerPerson: num('Floor area per person in square meters (default 10). Rooms named like a corridor, stair or toilet hold nobody.', 0.5, 200, { default: 10 }),
         premoveS: { type: 'array', items: { type: 'number', minimum: 0, maximum: 3600 }, minItems: 2, maxItems: 2, description: 'Evacuation: shortest and longest time in seconds from the alarm to the first step, [10, 60] by default.' },
         windowS: num('Arrivals: seconds over which people arrive (default 600).', 1, 7200, { default: 600 }),
         shut: { type: 'array', items: { type: 'string', minLength: 1, maxLength: 64 }, maxItems: 200, description: 'GlobalIds of doors to treat as blocked: a what-if.' },
-        travelLimitM: num('The longest walk to an exit the person allows, metres; rooms over it become warnings. Leave out when there is no limit.', 1, 1000),
+        travelLimitM: num('The longest walk to an exit the person allows, meters; rooms over it become warnings. Leave out when there is no limit.', 1, 1000),
         availableS: num('Time available to get out, seconds; a run that takes longer is a warning.', 1, 36000),
         seed: num('Run number: the same number gives the same run (default 1).', 1, 1e6, { default: 1 }),
         untilS: num('Longest run in seconds (default 1800).', 10, 14400, { default: 1800 }),
@@ -74,7 +74,7 @@ export function simTools(env) {
           openings: R.openings.filter((x) => x.passed > 0).slice(0, LIMIT).map((x) => ({ guid: x.id, name: nm.get(x.id), kind: x.kind, people: x.passed, directionChanges: x.switches, peakQueue: x.peakQueue, longestWaitS: x.maxWait, capacityPerS: x.capacity })),
           rooms: R.rooms.filter((x) => x.people > 0).slice(0, LIMIT).map((x) => ({ room: x.id, name: x.name, people: x.people, allOutByS: x.clearT, longestWalkM: x.maxWalked, farthestFromExitM: far.get(x.id)?.maxM ?? null })),
           problems: problemsOut(r.problems), notes: r.notes.map((n) => n.key),
-          assumptions: 'Speed S = 1.4 (1 − 0.266 D) m/s by crowd density D; doors pass 1.3 people per second per metre of width less 150 mm each side; stairs 1.0 and 0.75 of walking speed. Seeded: the same run number repeats exactly.',
+          assumptions: 'Speed S = 1.4 (1 − 0.266 D) m/s by crowd density D; doors pass 1.3 people per second per meter of width less 150 mm each side; stairs 1.0 and 0.75 of walking speed. Seeded: the same run number repeats exactly.',
         };
       },
     },
@@ -83,7 +83,7 @@ export function simTools(env) {
       description: 'The longest walk to an exit from each room, along the walls and through doors and stairs, with the opening it leaves by and where the farthest point is. Doors to outside are the exits. Close doors for a what-if. The limit is the person\'s (travelLimitM); none is assumed.',
       inputSchema: obj({
         shut: { type: 'array', items: { type: 'string', minLength: 1, maxLength: 64 }, maxItems: 200, description: 'GlobalIds of doors to treat as blocked.' },
-        travelLimitM: num('A limit in metres; rooms over it are listed in over.', 1, 1000),
+        travelLimitM: num('A limit in meters; rooms over it are listed in over.', 1, 1000),
       }),
       run: (a) => {
         const ed = E(), { scene } = peopleScene(ed);
@@ -99,12 +99,12 @@ export function simTools(env) {
       description: 'Runs one hazard on the model and returns the numbers. flood: a hydrograph rising to peakM above the lowest floor; rooms wet by openings and stairs, when and how deep. wind: pressure by storey from the 10 m wind speed; shear, overturning moment and sway. quake: a shear building (one mass per floor, one stiffness per storey) shaken by a made ground motion; drift, floor acceleration, base shear. Simple models with their assumptions returned; not a code check.',
       inputSchema: obj({
         hazard: { type: 'string', enum: ['flood', 'wind', 'quake'], description: 'Which hazard.' },
-        peakM: num('flood: the highest water level above the lowest floor, metres (default 1).', 0.05, 30, { default: 1 }), riseMin: num('flood: minutes to rise (default 60).', 1, 14400, { default: 60 }), holdMin: num('flood: minutes at the peak (default 0).', 0, 14400), fallMin: num('flood: minutes to fall (default 0: no fall).', 0, 14400),
-        windMs: num('wind: mean wind speed at 10 m in metres per second (default 35).', 1, 100, { default: 35 }), exponent: num('wind: height power-law exponent (default 0.143, open country).', 0.05, 0.5), gust: num('wind: gust factor (default 1.2).', 1, 3), direction: { type: 'string', enum: ['x', 'y'], description: 'wind: the direction the wind blows along (default x).' },
+        peakM: num('flood: the highest water level above the lowest floor, meters (default 1).', 0.05, 30, { default: 1 }), riseMin: num('flood: minutes to rise (default 60).', 1, 14400, { default: 60 }), holdMin: num('flood: minutes at the peak (default 0).', 0, 14400), fallMin: num('flood: minutes to fall (default 0: no fall).', 0, 14400),
+        windMs: num('wind: mean wind speed at 10 m in meters per second (default 35).', 1, 100, { default: 35 }), exponent: num('wind: height power-law exponent (default 0.143, open country).', 0.05, 0.5), gust: num('wind: gust factor (default 1.2).', 1, 3), direction: { type: 'string', enum: ['x', 'y'], description: 'wind: the direction the wind blows along (default x).' },
         pgaG: num('quake: peak ground acceleration in g (default 0.3).', 0.01, 2, { default: 0.3 }), periodS: num('quake and wind sway: the first period of the building in seconds; without it 0.1 s a storey.', 0.05, 10), dampingPct: num('quake: damping in percent of critical (default 5).', 0.5, 30, { default: 5 }),
         motion: { type: 'string', enum: ['ricker', 'noise'], description: 'quake: a Ricker pulse or filtered noise (default ricker).' }, motionHz: num('quake: the pulse\'s peak frequency or the ground\'s dominant frequency in Hz (default 2).', 0.2, 20), durationS: num('quake: length of the record in seconds (default 20).', 5, 120), seed: num('quake noise: run number.', 1, 1e6),
         source: { type: 'string', enum: ['period', 'frame'], description: 'quake and wind: where the floor stiffness comes from. period (default): one stiffness per storey fitted to periodS. frame: the Analysis tab\'s frame (beams, columns, bracing, slabs) is solved with a sideways load on each floor and its condensed stiffness is used; needs an IFC with a readable frame; periodS is ignored and the real period is returned.' },
-        massKgM2: num('quake and wind sway: floor mass per square metre of footprint in kilograms (default 500: set it for the construction).', 50, 5000, { default: 500 }),
+        massKgM2: num('quake and wind sway: floor mass per square meter of footprint in kilograms (default 500: set it for the construction).', 50, 5000, { default: 500 }),
         driftLimit: num('quake: a storey drift ratio the person allows (drift ÷ storey height); storeys over it are listed.', 0.001, 0.2),
       }, ['hazard']),
       run: (a) => {

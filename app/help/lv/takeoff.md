@@ -2,7 +2,7 @@
 title: Daudzumi programmai TakeoffCraft
 summary: Viens klikšķis nosūta modeļa daudzumus programmai TakeoffCraft — sienas pēc tipa, jumti pēc slīpā laukuma, kores, stūra kores un ieloki, pamati, durvis un logi, skapji, elektriskās ierīces, grīdas laukums un kokmateriālu griezumu saraksts — atzīmēti katra līmeņa plānā, ar amatu paku mezgliem uz vienumiem.
 keywords: apjomu aprēķins, daudzumu apjomu aprēķins, tāme, tāmēšana, materiālu saraksts, materiālu specifikācija, takeoffcraft, daudzumi, sienu laukums, jumta laukums, kvadrāti, pamatne, betons, kubikjardi, griezumu saraksts, kokmateriāli, amatu pakas, mezgls
-from: c5a745af
+from: 62170c53
 ---
 
 ## Ko jūs darīsiet

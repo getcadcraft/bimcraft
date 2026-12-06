@@ -38,7 +38,7 @@ Make a glazed wall of panes between mullions, change where its grid lines are, a
 
 - **Gross area** is the system's outline.
 - **Glass area** is the panes as made: each pane loses half a mullion width on a side with a grid mullion and a whole width at a border mullion.
-- An upright mullion runs through from border to border. A level mullion stops at every upright mullion and at the border. Border mullions lie inside the outline; where two meet, the more upright one runs through. Joints are cut square, not mitred.
+- An upright mullion runs through from border to border. A level mullion stops at every upright mullion and at the border. Border mullions lie inside the outline; where two meet, the more upright one runs through. Joints are cut square, not mitered.
 - **Schedules** has a **Curtain systems** list with these numbers once the model has one.
 
 ## In the IFC file

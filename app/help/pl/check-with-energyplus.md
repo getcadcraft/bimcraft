@@ -2,7 +2,7 @@
 title: Sprawdź ogrzewanie i chłodzenie w EnergyPlus
 summary: Zapisz model jako plik EnergyPlus albo uruchom na nim EnergyPlus w wersji 26.2.0 w przeglądarce i porównaj jego obciążenia projektowe z szybką pomocą do ogrzewania i chłodzenia. Druga opinia na wczesnym etapie projektu, a nie obliczenie zgodności z przepisami.
 keywords: energyplus, symulacja energetyczna, dzień projektowy, obciążenie grzewcze, obciążenie chłodnicze, plik pogodowy, epw, idf, masa termiczna, roczne zużycie energii, symulacja
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## Co zrobisz

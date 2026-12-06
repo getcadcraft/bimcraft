@@ -2,7 +2,7 @@
 title: Projektetapper, från kravspecifikationen till arbetsinstruktioner
 summary: Börja från en kravspecifikation med målareor och se uppfyllt eller för lite medan du ritar, jämför konceptalternativ mot den, koppla specifikationer och detaljer till typer, granska verkstadsritningar och registrera arbetsinstruktioner mot element.
 keywords: kravspecifikation, rumsförteckning, målarea, uppfyllt, för lite, rum, konceptalternativ, alternativ, volymstudie, budget, specifikation, spec, detalj, konstruktionsdetalj, typ, verkstadsritning, granska, godkänn, skicka in igen, arbetsinstruktion, revision, orsak, fält, etapp
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## Vad du gör

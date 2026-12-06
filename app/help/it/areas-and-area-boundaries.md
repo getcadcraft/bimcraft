@@ -2,7 +2,7 @@
 title: Aree e contorni delle aree
 summary: Misurare la superficie lorda o la superficie affittabile all'interno di linee di contorno che si disegnano o si prendono dai muri, ed elencare le aree in un abaco.
 keywords: area, aree, contorno area, schema area, superficie lorda, superficie lorda di piano, GFA, affittabile, pianta delle aree, abaco delle aree, selezione dei muri, non chiusa
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## Cosa farai

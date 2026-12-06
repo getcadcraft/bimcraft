@@ -2,7 +2,7 @@
 title: Hold ressursdata og en vedlikeholdslogg i modellen
 summary: Bruk den overleverte IFC-modellen til å drive bygningen: produsent, modell, serienummer, garanti og levetid for utstyr og armatur, og en logg over utført vedlikehold, alt skrevet inn i IFC-filen.
 keywords: overlevering, ferdigattest, brukstillatelse, som bygget, as-built, overleveringspakke, ressurser, ressursregister, eiendomsforvaltning, fm, drift, vedlikehold, service, garanti, serienummer, strekkode, produsent, modell, levetid, overlevering, cobie, digital tvilling, forfalt, forfaller, arbeidsordre
-from: b84ac492
+from: ff3ac957
 ---
 
 Fanen {{ui:Ressurser}} i høyre panel gjør den åpne IFC-modellen om til en oversikt over bygningens utstyr. Alt skrives inn i selve IFC-filen, i IFCs egne egenskapssett og oppgaver, slik at neste program som åpner filen også leser det. Ingenting lastes opp, og ingen server trengs: lagre IFC-filen for å beholde den.

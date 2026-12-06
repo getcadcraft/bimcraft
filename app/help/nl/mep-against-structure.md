@@ -2,7 +2,7 @@
 title: Leidingen en kanalen controleren tegen de draagconstructie
 summary: Voer de kant-en-klare botsingssets van leidingen en kanalen uit tegen wanden, vloeren, balken en kolommen, zoek leidingen die dichter bij de constructie liggen dan hun isolatie plus een ruimte, en maak een lijst van de sparingen die leidingen nodig hebben door wanden en vloeren, als CSV en BCF.
 keywords: mep, botsing, botsingscontrole, coördinatie, constructie, wanden, vloeren, balken, kolommen, vrije ruimte, zachte botsing, isolatie, ruimte, sparing, sparingen, doorvoer, mantel, kern, bouwkundig werk, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Wat u gaat doen

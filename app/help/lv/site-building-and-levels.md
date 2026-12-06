@@ -2,7 +2,7 @@
 title: Zemesgabals, ēka uz tā un tās līmeņi
 summary: Zīmējiet zemesgabala kontūru, novietojiet un pagrieziet ēku zemesgabalā, pievienojiet līmeņus norādītos augstumos vai sadaliet ēkas augstumu un zīmējiet izvēlētajā līmenī.
 keywords: zemesgabals, zemes gabala plāns, būvlīnija, atkāpe, servitūts, ceļa servitūts, īpašuma robeža, zemes gabals, robeža, ēkas novietojums, pagriezt ēku, novietot ēku, līmeņi, stāvi, grīdas, pievienot līmeņus, sadalīt augstumu, grīda līdz grīdai, IfcSite, IfcBuilding, IfcBuildingStorey, telpiskā struktūra
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Ko jūs darīsiet

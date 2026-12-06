@@ -2,7 +2,7 @@
 title: Het model bekijken met een VR-headset
 summary: Loop door het IFC-model op ware grootte in een VR-headset: spring rond, draai, meet, snij het open, plaats BCF-issues met een afbeelding, bekijk het als tafelmodel en ontmoet de anderen van een live-sessie.
 keywords: vr, virtual reality, headset, webxr, xr, meeslepend, quest, oculus, vive, index, pico, doorlopen, stap-voor-stap-gids, teleporteren, ontwerpbeoordeling, coördinatie, beoordeling, meten, doorsnede, snijden, issue, issues, bcf, tafelblad, schaalmodel, aanwezigheid, avatars, live, samen
-from: 8994b36d
+from: 0c614a89
 ---
 
 {{ui:VR}} op de werkbalk zet u in het model met een VR-headset, op ware grootte. U staat waar de camera van de 3D-weergave staat, op de vloer eronder, en kijkt dezelfde kant op. De headset toont wat de 3D-weergave toont: verborgen verdiepingen, elementen en modellen blijven verborgen, en geschilderde materialen komen mee. Er wordt niets geüpload: de browser tekent het op deze computer (of in de eigen browser van de headset).

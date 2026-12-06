@@ -2,7 +2,7 @@
 title: Binada insanları yürütün
 summary: Odalarınızdan, kapılarınızdan ve merdivenlerinizden geçen bir tahliye veya normal bir günün girişleri; bina daraldığı yerlerde kuyruklar, her odadan bir çıkışa en uzun yürüyüş ve bulgular Sorunlar olarak. Tasarım kararları için kaba bir kalabalık modeli, bir yangın güvenliği belgesi değil.
 keywords: insanlar, tahliye, kaçış, çıkış, seyahat mesafesi, kuyruk, kalabalık, akış, kapı genişliği, merdivenler, girişler, darboğaz, simülasyon, kullanıcılar, yaya, ya olursa, kapalı kapı
-from: 84aa8920
+from: 7edf7023
 ---
 
 {{ui:Binadaki insanlar}} bölümü sol panelde, açık IFC modelinin odalarından, kapılarından ve merdivenlerinden insanları geçirir. Modelde hiçbir şey değiştirilmez ve hiçbir şey yüklenmez.

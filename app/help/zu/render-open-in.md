@@ -2,7 +2,7 @@
 title: Vula isimo kolunye uhlelo
 summary: Londoloza isimo njengefayela le-USD noma le-glTF noma yikuphi uhlelo olukufundayo, noma uvule usuka ku-Studio kuhlelo oluselikhompyutha.
 keywords: vula ku, usd, gltf, glb, ukuthumela, uhlelo lokurenda, archviz, studio, usdview, thumela, ukudlulisa, ipakethe, ifolda ye-unreal
-from: 0a6559ee
+from: 8252d4d7
 ---
 
 Khetha okuthi **Vula ku…** ohlwini lwe-Injini engxoxweni {{ui:Renda}} ukuthatha isimo siye kolunye uhlelo. Akukho okubuyela kumodeli.

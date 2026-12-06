@@ -2,7 +2,7 @@
 title: Belgilar, turlar va aktivlar, loyiha shablonlari va Tez toʻplamlar
 summary: Kutubxonada uch turdagi element bor (Belgilar, Turlar, Aktivlar). Loyihangizga Tur qoʻshing, umumiy loyiha shablonidan boshlang, Tez toʻplam qoʻshing va oʻz shablon hamda turlaringizni kutubxonaning yuklash sahifasi orqali ulashing.
 keywords: kutubxona, belgilar, turlar, aktivlar, tur, devor turi, pol turi, tom turi, shift turi, loyiha shabloni, shablon, tez toʻplam, toʻplam, ulashish, yuklash, versiya, oʻzgarishlar jurnali, LOD, tasniflash, litsenziya, amaliyotdan eslatmalar
-from: e13b0e67
+from: 52213d1f
 ---
 
 ## Nima qilasiz

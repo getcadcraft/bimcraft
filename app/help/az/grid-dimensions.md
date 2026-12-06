@@ -2,7 +2,7 @@
 title: Şəbəkəyə ölçü qoymaq
 summary: Hər mərtəbənin planında qonşu şəbəkə xətləri arasındakı məsafəni və şəbəkənin ümumi ölçüsünü göstərin; IFC-də saxlanılır və xətlər dəyişdikdə şəbəkəni izləyir.
 keywords: şəbəkə, şəbəkə ölçüləri, ölçü, məsafə, göz, ümumi ölçü, dairələr, sütun şəbəkəsi, plan, vərəq
-from: aaea5d08
+from: 731c6299
 ---
 
 ## Nə edəcəksiniz

@@ -2,7 +2,7 @@
 title: Atvaizduokite modelio vaizdą
 summary: Padarykite 3D vaizdo dienos šviesos nuotrauką: dangus, saulė pagal vietovės platumą, minkšti šešėliai, stiklo langai; su WebGPU – spindulių trajektorijos sekimas grafikos plokštėje su dangumi, kamera, šviesų maišymu, tonavimu, rūku ir atvaizdavimo eile.
 keywords: atvaizdavimas, išankstinis nustatymas, išankstiniai nustatymai, scenos nustatymas, vidus, išorė, pjūvio vaizdas, naktis, vienu paspaudimu, atvaizdavimas, spindulių trajektorijos sekimas, sekama spindulių trajektorija, spindulių sekimas, bendrasis apšvietimas, atspindžiai, lūžis, aukšta kokybė, nuotrauka, fotorealistinis, realistiškas, vaizdas, paveikslėlis, png, statinis vaizdas, dangus, saulė, dienos šviesa, šešėliai, minkšti šešėliai, aplinkos okliuzija, stiklas, langai, metalas, medžiagos, ekspozicija, ryškumas, debesuota, prieblanda, studija, pristatymas, vizualizacija, webgpu, triukšmo mažinimas, fizikinis dangus, hdri, ies, lauko gylis, panorama, baltos spalvos balansas, šviesų maišymas, atvaizdavimo elementai, exr, 16 bitų png, rūkas, kaustikos, atvaizdavimo eilė
-from: beb74cc7
+from: fe98df4c
 ---
 
 {{ui:Atvaizduoti}} įrankių juostoje padaro 3D vaizdo nuotrauką, panašią į dienos šviesą: dangų, saulę ten, kur ją padeda vietovės platuma, minkšti šešėliai, šviesa iš viso dangaus, kuri patamsina kampus, ir spalvos, kurios gali atrodyti kaip stiklas ar metalas. Modelis ir failas nekeičiami.

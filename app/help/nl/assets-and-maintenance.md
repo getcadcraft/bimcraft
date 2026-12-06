@@ -2,7 +2,7 @@
 title: Assetgegevens en een onderhoudsregistratie in het model bewaren
 summary: Gebruik het opgeleverde IFC-model voor het beheer van het gebouw: fabrikant, model, serienummer, garantie en levensduur van apparatuur en voorzieningen, en een registratie van het uitgevoerde onderhoud, alles geschreven in het IFC.
 keywords: oplevering, oplevercertificaat, gebruiksvergunning, as-built, opleveringspakket, assets, assetregister, facility management, fm, beheer, onderhoud, service, garantie, serienummer, barcode, fabrikant, model, levensduur, cobie, digital twin, verlopen, vervalt, werkorder
-from: b84ac492
+from: ff3ac957
 ---
 
 Het tabblad {{ui:Assets}} in het rechterpaneel maakt van het geopende IFC-model een registratie van de apparatuur van het gebouw. Alles wordt in het IFC zelf geschreven, in de eigen eigenschapssets en taken van IFC, zodat het volgende programma dat het bestand opent het ook leest. Er wordt niets geüpload en er is geen server nodig: sla het IFC op om het te bewaren.

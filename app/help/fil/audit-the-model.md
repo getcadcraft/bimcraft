@@ -2,7 +2,7 @@
 title: "I-audit ang model: mga silid, tag, LOD, clash at interface"
 summary: Magpatakbo ng mga handang tseke para sa mga hindi pinangalanang silid, nawawalang tag, mga elementong mas mababa sa level of development na hinihingi ng yugto ng proyekto, mga clash sa pagitan ng mga disiplina, at mga LOD 350 na interface. Payo lang ito: walang hinaharangan.
 keywords: audit, tseke, hindi pinangalanang silid, nawawalang tag, mark, lod, level of development, milestone, stage, clash, discipline, coordination, interface, lod 350, opening, lintel, header, penetration, sleeve, pipe, duct, problema, ulat ng tseke, payo
-from: cc83a14d
+from: 89006c59
 ---
 
 ## Ano ang gagawin mo

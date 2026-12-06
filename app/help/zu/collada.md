@@ -2,7 +2,7 @@
 title: Thumela imodeli njenge-Collada noma yephakheji ye-Google Earth
 summary: Bhala amamodeli e-IFC avulekile njengefayela le-Collada (.dae) lebhulauza nezinye izinhlelo ze-3D, noma njengephakheji ye-Google Earth (.kmz) ebekwe lapho imodeli ikhona kumephu.
 keywords: collada, dae, kmz, kml, google earth, blender, thumela, geolocation, georeference, latitude, longitude, indawo, izinhlelo ze-3d
-from: 81cfec09
+from: a8e0d703
 ---
 
 {{ui:Collada}} ethulini lamathuluzi (noma {{ui:Thumela i-Collada (.dae, .kmz)…}} kumenyu Ifayela kumitlolo yemenyu nebha yeribhoni) ibhala okuvuliwe njenge-Collada 1.4.1: yonke imodeli eboniswayo, nemodeli ezixhunyiwe lapho uzibeke khona.

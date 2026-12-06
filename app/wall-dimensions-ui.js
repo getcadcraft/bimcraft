@@ -4,7 +4,8 @@ import { ModelWriter } from './model-write.js';
 import { WALL_REFERENCES, readWallDimensions, referencePoint, resolveDimension, squareDimension, saveWallDimension, saveWallDimensions, removeWallDimensions } from './wall-dimensions.js';
 import { planAutoDimensions } from './autodim.js';   // 0.8 EG.20
 import { wallGeom } from './model-arcs.js';
-import { fmtLen, parseTyped } from './model-units.js';
+import { fmtLen, parseTyped, UNITS } from './model-units.js';
+import { readAllDims, setDimUnits, mixedNote, dimFmt } from './dim-units.js';   // 0.13 MU.1: units per dimension
 import { dimensionMove } from './walls/modify.js';   // 0.9 WT.3 (walls-09): edit by dimension
 import { addHold, removeHolds, readHolds } from './wall-tools.js';   // 0.9 WT.3: Lock dimension
 import { changeWallsBy } from './model-ops.js';
@@ -78,6 +79,12 @@ export function mountWallDimensions(modelUi) {
       if(d.issue || ['unsupported','corrupt'].includes(r.status)){k.field('',el('p',{role:'alert'},A.t('contract.recovery')));return {title:t('title')};}
       for(let i=0;i<2;i++)k.field(t(i?'second':'first'),el('span',{},label(d.refs[i].reference)+' · '+(walls().find(w=>w.guid===d.refs[i].wall)?.typeName || t('missingwall'))));
       k.field(t('offset'),k.lenInput(d.offset,'data-mp-dimoffset',mm=>A.commit(saveWallDimension({...d,offset:mm,level:level().guid}),k.one(t('title'))),{any:true}));
+      { // 0.13 MU.1: this dimension's own units; asks first when the drawing would start mixing units
+        const ed=A.ed(), recs=ed?readAllDims(new ModelWriter(ed.W,ed.api,ed.mid)):[];
+        const opts=[['',A.t('mixu.drawing',{u:A.t('model.units.'+A.units())})],...UNITS.map(u=>[u,A.t('model.units.'+u)])];
+        k.field(A.t('mixu.units'),k.select(opts,UNITS.includes(d.units)?d.units:'','data-mp-dimunits',v=>setDimUnits({A,t:A.t,recs,rec:d,units:v,save:u=>{const n={...d,level:level().guid};if(u)n.units=u;else delete n.units;A.commit(saveWallDimension(n),k.one(t('title')));}})));
+        const note=mixedNote({A,t:A.t,el,recs}); if(note) k.field('',note);
+      }
       k.field('',k.button(t('rebind'),'data-mp-dimrebind',()=>startEdit(d)));
     }
     return {title:t('title')};
@@ -91,7 +98,7 @@ export function mountWallDimensions(modelUi) {
     refresh(){const context=A.ed()?.model; if(currentContext!==context || currentView!==view()){reset();currentContext=context;currentView=view();}const ed=A.ed();items=ed?readWallDimensions(new ModelWriter(ed.W,ed.api,ed.mid)):[];},
     ownKeys(set,k){for(const d of items)set.add(k+d.id);},
     scene(scene){if([...(A.viewRange()?.hiddenClasses||[])].some(c=>c.toLowerCase()==='ifcannotation'))return;
-      for(const d of items.filter(d=>d.view===view())){const r=resolveDimension(d,walls());if(r.status==='ok')(scene.dims ||= []).push({...r,key:A.kb()+d.id,text:L(r.value)});}
+      for(const d of items.filter(d=>d.view===view())){const r=resolveDimension(d,walls());if(r.status==='ok')(scene.dims ||= []).push({...r,key:A.kb()+d.id,text:dimFmt(d.units,A.units())(r.value)});}
       // Missing hosts remain discoverable in the list; never display a stale numeric measurement.
     },
     pick(key){const d=items.find(d=>A.kb()+d.id===key);return d?{guid:d.guid,label:t('title')}:null;},props,

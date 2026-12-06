@@ -2,7 +2,7 @@
 title: Summera mängder, lista element och förteckna utrymmen
 summary: Räkna element och summera deras längder, areor, volymer eller valfri talegenskap, grupperat efter valfri egenskap; lista en rad per element; eller förteckna utrymmena med deras areor och volymer. Varje alternativ blir en CSV-nedladdning.
 keywords: mängd, mängder, mängdavtagning, summor, summering, förteckning, mängdförteckning, boq, qto, csv, gruppera efter, räkna, längd, area, volym, utrymmen, rum, rumsförteckning, areaförteckning, elementlista
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## Vad du gör

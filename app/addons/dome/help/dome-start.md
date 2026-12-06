@@ -37,7 +37,7 @@ Type your own figure in a box to overrule either. The result then says when your
 
 ## Specs are side add-ons
 
-Add **Dome spec: United States**, **Europe**, **United Kingdom**, **Australia** or **India** in {{ui:Settings}} › {{ui:Add-ons}}, then pick it under **Spec**. The table under the picker lists every rule in the spec with its standard, its clause and how we read it: in the standard itself, in a document that quotes the standard, or not at all. Many rules are sentences, not numbers (buckling, how a shell may be analysed, wind and snow on domes, sprayed concrete testing, foam and fire, frost): they are there for you and your engineer to read, and the ones that most need a decision come up as notes under Checks. Check each value against the current edition and your local amendments before you rely on it. Each spec also gives the shell thickness rule, the live-load factor and the lap, bend and hook rules where its code states them. Some packs are thin (the first lines of the pack's own listing say how many rules were read and from what kind of document). The link **Where to read the codes and data sheets** under Spec opens a Library list of regulations by region and where each can be read, and a second list of makers' data sheets for foam, sprayed concrete and bars.
+Add **Dome spec: United States**, **Europe**, **United Kingdom**, **Australia** or **India** in {{ui:Settings}} › {{ui:Add-ons}}, then pick it under **Spec**. The table under the picker lists every rule in the spec with its standard, its clause and how we read it: in the standard itself, in a document that quotes the standard, or not at all. Many rules are sentences, not numbers (buckling, how a shell may be analyzed, wind and snow on domes, sprayed concrete testing, foam and fire, frost): they are there for you and your engineer to read, and the ones that most need a decision come up as notes under Checks. Check each value against the current edition and your local amendments before you rely on it. Each spec also gives the shell thickness rule, the live-load factor and the lap, bend and hook rules where its code states them. Some packs are thin (the first lines of the pack's own listing say how many rules were read and from what kind of document). The link **Where to read the codes and data sheets** under Spec opens a Library list of regulations by region and where each can be read, and a second list of makers' data sheets for foam, sprayed concrete and bars.
 
 ## Reading the drawing
 
@@ -45,7 +45,7 @@ The plan and sections have one short label for each part (Door 1, Floor 1, Headr
 
 ## Units
 
-Under **Shape**, **Units** switches every box and every result between millimetres and kilonewtons, and feet, inches and pounds. The dome does not change: only how it is shown.
+Under **Shape**, **Units** switches every box and every result between millimeters and kilonewtons, and feet, inches and pounds. The dome does not change: only how it is shown.
 
 ## Openings with frames, and bars
 
@@ -61,4 +61,4 @@ Under **Loads for the first forces** you set the snow load, a wind pressure, an 
 
 ## What it does not do
 
-It does not design the dome. The forces are linear elastic theory for uncracked concrete (cracked stiffness only where you type a tensile strength) under simple load patterns, and the wind is a textbook pattern, not your code's coefficients. For oval, long and joined shapes there is no closed analysis: two sections are analysed as round domes and printed as bounds, and **Run the shell analysis** solves the whole shape on a mesh (see [the shell analysis](topic:dome-shell-analysis)), still linear and uncracked. Bends and hooks are only as you type them, and no lap, hook or bend rule is built in. Nothing is checked against your site, your soil or your local code. A licensed engineer must design and check the dome.
+It does not design the dome. The forces are linear elastic theory for uncracked concrete (cracked stiffness only where you type a tensile strength) under simple load patterns, and the wind is a textbook pattern, not your code's coefficients. For oval, long and joined shapes there is no closed analysis: two sections are analyzed as round domes and printed as bounds, and **Run the shell analysis** solves the whole shape on a mesh (see [the shell analysis](topic:dome-shell-analysis)), still linear and uncracked. Bends and hooks are only as you type them, and no lap, hook or bend rule is built in. Nothing is checked against your site, your soil or your local code. A licensed engineer must design and check the dome.

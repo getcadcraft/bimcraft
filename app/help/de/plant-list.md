@@ -2,7 +2,7 @@
 title: Pflanzen aus der Bibliothek platzieren
 summary: Eine Pflanze aus der Quelle Pflanzen der Bibliothek wählen, mit ihrem Planzeichen und ihrer Größe im ausgewachsenen Zustand, und im Modell platzieren.
 keywords: Pflanzen, Bäume, Sträucher, Landschaft, Art, Pflanzenliste, Bibliothek, CC0, Symbol, ausgewachsene Größe
-from: be597e59
+from: 68845002
 ---
 
 ## Was Sie tun

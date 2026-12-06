@@ -1,6 +1,9 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+import { handPath, handArc, handPoly, passLook } from './hand-lines.js';
 import { layerPrimitives } from './wall-plan-graphics.js';
 import { dimensionFootprint } from './dimension-geometry.js';
+import { pickScene, FADE_GREY } from './anno-only.js';   // MW.77
+import { annoItems } from './plan-annos-items.js';   // 0.12.2 FX.717: angular dimensions, spot levels, plan text and leaders
 /**
  * model-planview.js — the plan view of one level (0.5 part 3, BM.2): a 2D canvas beside the 3D view, where the building
  * tools draw. Plan millimetres, x right, y up (model-plan.js builds what it shows). Colours from the page's tokens, so
@@ -46,7 +49,7 @@ export class PlanView {
     this.h = handlers;
     this.ctx = canvas.getContext('2d');
     this.scene = { walls: [], symbols: [], cut: [], below: [], rooms: [], dims: [] };
-    this.overlay = null;
+    this.overlay = null; this.fitZones = null; this.fitGhost = null; this.livingDraw = null;
     this.markers = [];   // 0.6 DF.15: [{ p, kind: 'origin' | 'survey' | 'both', label }] (coords-ui.js planMarkers)
     this.selection = new Set();
     this.hover = null;
@@ -100,6 +103,7 @@ export class PlanView {
     for (const x of this.scene.grids || []) { g(x.a[0], x.a[1]); g(x.b[0], x.b[1]); }
     for (const d of this.scene.drafting || []) for (const l of d.lines || []) for (const q of l) g(q[0], q[1]);   // 0.6 DC.117 (d)
     for (const d of this.scene.dims || []) if (d.key) for (const q of dimensionFootprint(d)) g(q[0], q[1]);
+    for (const a of this.scene.annos || []) for (const sg of a.pick || []) { g(sg[0], sg[1]); g(sg[2], sg[3]); }   // FX.717
     return Number.isFinite(bb.x0) ? bb : null;
   }
   /** Fit the drawing (or a 12 m square round the origin when there is nothing yet). Room is left for the bars on top. */
@@ -144,7 +148,13 @@ export class PlanView {
       const r = c.getBoundingClientRect();
       this.zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015) * (e.ctrlKey ? 1 : wheelFactor())));
     }, { passive: false });
-    c.addEventListener('contextmenu', (e) => { e.preventDefault(); if (!this._panned) this.h.contextmenu?.(this.toPlan(e.clientX, e.clientY), e); });
+    // FX.767: a right-click is told from a right-button drag. Linux and macOS send `contextmenu` on the press, Windows on the release:
+    // while the right button is still down the answer waits for the release (pointerup below), and a drag (a pan) never asks.
+    c.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      if (this._press && this._press.button === 2) { this._press.menuAt = e; return; }
+      if (!this._panned) this.h.contextmenu?.(this.toPlan(e.clientX, e.clientY), e);
+    });
     c.addEventListener('pointerdown', (e) => {
       c.setPointerCapture?.(e.pointerId);
       this._pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -178,6 +188,7 @@ export class PlanView {
       this._press = null;
       if (!p || p.panning) return;
       const moved = Math.hypot(e.clientX - p.x, e.clientY - p.y);
+      if (e.type === 'pointerup' && p.button === 2 && p.menuAt) { if (moved <= 4) this.h.contextmenu?.(this.toPlan(p.menuAt.clientX, p.menuAt.clientY), p.menuAt); return; }   // FX.767
       if (p.claimed) this.h.up?.(this.toPlan(e.clientX, e.clientY), e, { moved, cancel: e.type !== 'pointerup' });
       if (e.type === 'pointerup' && p.button === 0 && Math.hypot(e.clientX - p.x, e.clientY - p.y) <= (p.touch ? 10 : 4)) this.h.click?.(this.toPlan(e.clientX, e.clientY), e);
     };
@@ -209,37 +220,39 @@ export class PlanView {
   // ---- picking ----
   hit(clientX, clientY, tolPx = 6) {
     const [x, y] = this.toPlan(clientX, clientY), tol = tolPx / this.scale;
+    const SC = pickScene(this.scene);   // MW.77: with Annotations only on, a click takes annotations only
     // 0.6 DC.117 (d): drafting first (it is drawn over the building): near a line, or inside a hatch region
-    for (const d of this.scene.drafting || []) {
+    for (const d of SC.drafting || []) {
       for (const l of d.lines || []) for (let i = 0; i + 1 < l.length + (d.closed ? 1 : 0); i++) { const a = l[i], b = l[(i + 1) % l.length]; if (segD(x, y, a[0], a[1], b[0], b[1]) <= tol) return d.key; }
       if (d.rings && d.rings.reduce((n, r) => n + (inPoly(x, y, r) ? 1 : 0), 0) % 2) return d.key;
     }
-    for (const s of this.scene.symbols) {
+    for (const s of SC.symbols) {
       if (s.roof || s.under || s.mark) continue;   // a roof's outline covers everything under it: it picks last; an elevation mark (FX.612) after the grid lines
       if (s.poly) { if (inPoly(x, y, s.poly) || near(x, y, s.poly, tol)) return s.key; continue; }
       const b = s.box;
       if (b && x >= Math.min(b[0], b[2]) - tol && x <= Math.max(b[0], b[2]) + tol && y >= Math.min(b[1], b[3]) - tol && y <= Math.max(b[1], b[3]) + tol) return s.key;
     }
     // 0.7 SU.751: dimension lines come after doors and windows (zoomed out, a wall's own dimension line lay within reach of the door in it and took the click)
-    for (const d of this.scene.dims || []) {
+    for (const d of SC.dims || []) {
       if (!d.key) continue;
       const L = Math.hypot(d.b[0]-d.a[0],d.b[1]-d.a[1]); if (L < 0.001) continue;
       const n = [-(d.b[1]-d.a[1])/L,(d.b[0]-d.a[0])/L], off = d.offPx !== undefined ? d.offPx / this.scale : d.off || 0;   // 0.10 BK.33: where the line is DRAWN (drawDim), not on the wall's face
       if (segD(x,y,d.a[0]+n[0]*off,d.a[1]+n[1]*off,d.b[0]+n[0]*off,d.b[1]+n[1]*off)<=tol) return d.key;
     }
-    for (const w of this.scene.walls) if ((w.pieces || [w.poly]).some((p) => inPoly(x, y, p))) return w.key;
-    for (const w of this.scene.walls) if (w.poly && near(x, y, w.poly, tol)) return w.key;
-    for (const c of this.scene.cut) {
+    for (const a of SC.annos || []) if (a.key && (a.pick || []).some((sg) => segD(x, y, sg[0], sg[1], sg[2], sg[3]) <= tol)) return a.key;   // FX.717
+    for (const w of SC.walls) if ((w.pieces || [w.poly]).some((p) => inPoly(x, y, p))) return w.key;
+    for (const w of SC.walls) if (w.poly && near(x, y, w.poly, tol)) return w.key;
+    for (const c of SC.cut) {
       if ((c.loops || []).some((l) => inLoop(x, y, l))) return c.key;
       for (let i = 0; i < c.segs.length; i += 4) if (segD(x, y, c.segs[i], c.segs[i + 1], c.segs[i + 2], c.segs[i + 3]) <= tol) return c.key;
     }
     // FX.611: a grid line of ours (it carries a key) is picked by its line, before the room and floor it runs over
-    for (const gl of this.scene.grids || []) if (gl.key !== undefined && gl.key !== null && segD(x, y, gl.a[0], gl.a[1], gl.b[0], gl.b[1]) <= tol) return gl.key;
+    for (const gl of SC.grids || []) if (gl.key !== undefined && gl.key !== null && segD(x, y, gl.a[0], gl.a[1], gl.b[0], gl.b[1]) <= tol) return gl.key;
     // m-1711: the default elevation marks stand on the building's centre lines, where grid lines run: a grid line under the cursor wins, the mark takes the rest of its box
-    for (const s of this.scene.symbols) if (s.mark && s.poly && (inPoly(x, y, s.poly) || near(x, y, s.poly, tol))) return s.key;
-    for (const s of this.scene.symbols) if (s.under && s.poly && (inPoly(x, y, s.poly) || near(x, y, s.poly, tol))) return s.key;   // 0.12.1 DOME.20: a raised or sunk area is picked before the room and the floor under it
-    for (const r of this.scene.rooms || []) if (r.poly && inPoly(x, y, r.poly)) return r.key;
-    for (const s of this.scene.symbols) if (s.roof && s.poly && inPoly(x, y, s.poly)) return s.key;
+    for (const s of SC.symbols) if (s.mark && s.poly && (inPoly(x, y, s.poly) || near(x, y, s.poly, tol))) return s.key;
+    for (const s of SC.symbols) if (s.under && s.poly && (inPoly(x, y, s.poly) || near(x, y, s.poly, tol))) return s.key;   // 0.12.1 DOME.20: a raised or sunk area is picked before the room and the floor under it
+    for (const r of SC.rooms || []) if (r.poly && inPoly(x, y, r.poly)) return r.key;
+    for (const s of SC.symbols) if (s.roof && s.poly && inPoly(x, y, s.poly)) return s.key;
     return null;
   }
 
@@ -255,8 +268,10 @@ export class PlanView {
   }
   draw() {
     const g = this.ctx, C = this.colors(), dpr = this.dpr || 1;
-    const ink = C['--ink'] || '#111', ink2 = C['--ink-2'] || '#666', line = C['--line'] || '#ccc', sheet = C['--sheet'] || '#fff', action = C['--action'] || '#2563eb';
-    const poche = C['--poche'] || C['--line'] || '#bbb';
+    // MW.77: Annotations only, faded: the model pass is drawn in one light grey; annotations keep their own inks (inkA, ink2A)
+    const inkA = C['--ink'] || '#111', ink2A = C['--ink-2'] || '#666', fadeM = this.scene.annoOnly === 'fade' ? FADE_GREY : null;
+    const ink = fadeM || inkA, ink2 = fadeM || ink2A, line = C['--line'] || '#ccc', sheet = C['--sheet'] || '#fff', action = C['--action'] || '#2563eb';
+    const poche = fadeM || C['--poche'] || C['--line'] || '#bbb';
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.fillStyle = sheet; g.fillRect(0, 0, this.w, this.h2);
     this.drawGrid(g, C['--grid-minor'] || C['--grid'] || line);
@@ -265,6 +280,10 @@ export class PlanView {
     const flat = (l) => { g.beginPath(); for (let i = 0; i < l.length; i += 2) { const s = S([l[i], l[i + 1]]); if (i) g.lineTo(s.x, s.y); else g.moveTo(s.x, s.y); } g.closePath(); };
     const segs = (a) => { g.beginPath(); for (let i = 0; i < a.length; i += 4) { const p = S([a[i], a[i + 1]]), q = S([a[i + 2], a[i + 3]]); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); } g.stroke(); };
     const sel = (k) => this.selection.has(k), hov = (k) => this.hover === k;
+    // MW.69: a view drawn by hand (scene.hand: { hand, strength, key, ratio }): its outlines go through handPoly at draw time, after the pens;
+    // the model's lines are not moved (picking and snapping read the true ones). Waver is sized on the sheet through the ratio, so zoom does not change it.
+    const HD = this.scene.hand ? { ...this.scene.hand, paper: 1 / (this.scene.hand.ratio > 0 ? this.scene.hand.ratio : this.scene.annoRatio > 0 ? this.scene.annoRatio : 50) } : null;
+    this._hand = HD;
     // 0.8 D8.8: pictures placed as backgrounds (picture.js matrix: picture pixels -> plan mm), under everything else; the one being worked on gets an outline
     for (const pic of this.scene.pictures || []) {
       const m = pic.m, sc = this.scale;
@@ -305,7 +324,8 @@ export class PlanView {
       // 0.9 D8.12-B: a view's pen override on a cut element (any category): its weight, line and colour
       g.strokeStyle = sel(c.key) || hov(c.key) ? action : (c.pen?.color && C[c.pen.color]) || ink; g.lineWidth = c.pen?.w || 1.5;
       if (c.pen?.dash && c.pen.dash !== 'solid') g.setLineDash(c.pen.dash === 'dash' ? [8, 4] : [2, 3]);
-      segs(c.segs); g.setLineDash([]);
+      if (HD) this.strokeHandSegs(g, S, c.segs); else segs(c.segs);
+      g.setLineDash([]);
     }
     // 0.7 BIM-MLWALL: walls of other levels that run up through this one: lighter, never picked (edited on their own level)
     for (const w of this.scene.through || []) {
@@ -327,12 +347,12 @@ export class PlanView {
       }
       for (const p of w.pieces || [w.poly]) {
         path(p); if (!w.layers) { g.fillStyle = sel(w.key) ? action : poche; g.globalAlpha = sel(w.key) ? 0.45 : 1; g.fill(); g.globalAlpha = 1; }
-        if (!joint) { g.strokeStyle = sel(w.key) || hov(w.key) ? action : ink; g.lineWidth = sel(w.key) ? 2.5 : 1.75; g.stroke(); }
+        if (!joint) { g.strokeStyle = sel(w.key) || hov(w.key) ? action : ink; g.lineWidth = sel(w.key) ? 2.5 : 1.75; if (HD) this.strokeHand(g, S, [p], true); else g.stroke(); }
       }
     }
     if (joint) {
       g.strokeStyle = ink; g.lineWidth = 1.75;
-      for (const p of this.scene.wallEdges) { path(p); g.stroke(); }
+      for (const p of this.scene.wallEdges) { if (HD) this.strokeHand(g, S, [p], true); else { path(p); g.stroke(); } }
       for (const w of this.scene.walls) if (sel(w.key) || hov(w.key)) for (const p of w.pieces || [w.poly]) { path(p); g.strokeStyle = action; g.lineWidth = sel(w.key) ? 2.5 : 1.75; g.stroke(); }
     }
     // 0.8 EG.59: a wall's renovation phase on the plan: existing light grey, to demolish red dashed over a sheet-coloured gap, new heavy ink (phases.js PHASE_STYLE)
@@ -350,27 +370,51 @@ export class PlanView {
     for (const w of this.scene.walls) {
       if (!w.pen) continue;
       g.strokeStyle = (w.pen.color && C[w.pen.color]) || ink; g.lineWidth = w.pen.w || 1.75; g.setLineDash(w.pen.dash === 'dash' ? [8, 4] : w.pen.dash === 'dot' ? [2, 3] : []);
-      for (const p of w.pieces || [w.poly]) { path(p); g.stroke(); }
+      for (const p of w.pieces || [w.poly]) { if (HD) this.strokeHand(g, S, [p], true); else { path(p); g.stroke(); } }
       g.setLineDash([]);
     }
     // doors and windows
-    for (const s of this.scene.symbols) this.drawSymbol(g, s, sel(s.key) || hov(s.key) ? action : (s.color && C[s.color]) || ink, S);   // s.color: a token name (0.6 DF.29)
+    for (const s of this.scene.symbols) this.drawSymbol(g, s, sel(s.key) || hov(s.key) ? action : (s.color && C[s.color]) || (s.mark || s.callout ? inkA : ink), S);   // s.color: a token name (0.6 DF.29)
     this.drawDrafting(g, C, S, sel, hov);   // 0.6 DC.117 (d)
     // dimensions
     g.font = '600 11px system-ui, sans-serif';
-    for (const d of this.scene.dims || []) this.drawDim(g, d, d.key && (this.selection.has(d.key) || this.hover === d.key) ? action : (d.pen?.color && C[d.pen.color]) || ink2, S);   // 0.9 D8.12-B: a dimension pen's colour
+    for (const d of this.scene.dims || []) this.drawDim(g, d, d.key && (this.selection.has(d.key) || this.hover === d.key) ? action : (d.pen?.color && C[d.pen.color]) || ink2A, S);   // 0.9 D8.12-B: a dimension pen's colour
+    this.drawAnnos(g, this.scene.annos || [], (a) => (a.key && (this.selection.has(a.key) || this.hover === a.key) ? action : ink2A), S);   // FX.717
     // room labels on top
     g.textAlign = 'center'; g.textBaseline = 'middle';
     for (const r of this.scene.rooms || []) {
       if (!r.at || !r.label) continue;
       const s = S(r.at);
       const p0 = this.annoPx('room', 12), p1 = this.annoPx('tag', 11);   // 0.10 BK.10: at the view's scale the label is its printed size
-      r.label.forEach((t, i) => { g.font = (i ? '500 ' + p1 + 'px ' : '700 ' + p0 + 'px ') + 'system-ui, sans-serif'; g.fillStyle = sel(r.key) ? action : ink; g.fillText(t, s.x, s.y + (i - (r.label.length - 1) / 2) * p0 * 1.25); });
+      r.label.forEach((t, i) => { g.font = (i ? '500 ' + p1 + 'px ' : '700 ' + p0 + 'px ') + 'system-ui, sans-serif'; g.fillStyle = sel(r.key) ? action : inkA; g.fillText(t, s.x, s.y + (i - (r.label.length - 1) / 2) * p0 * 1.25); });
     }
     this.drawGridBubbles(g, C, S);
     this.drawCrop(g, sheet, ink2, S);
     this.drawMarkers(g, C, S);
     this.drawOverlay(g, { ink, ink2, action, poche }, S, path);
+  }
+  /** MW.69: the current pen's stroke as a hand-drawn polygon / polyline (model points); a second pass lighter. */
+  strokeHand(g, S, polys, closed) {
+    const H = this._hand; if (!H) return;
+    const a0 = g.globalAlpha, w0 = g.lineWidth;
+    for (const poly of polys) for (const pl of handPoly(poly, closed, H.hand, H.strength, H)) this._plot(g, S, pl, a0, w0, 0);
+    g.globalAlpha = a0; g.lineWidth = w0;
+  }
+  strokeHandSegs(g, S, a) {
+    const H = this._hand; if (!H) return;
+    const a0 = g.globalAlpha, w0 = g.lineWidth;
+    for (let i = 0; i + 3 < a.length; i += 4) handPath([a[i], a[i + 1], a[i + 2], a[i + 3]], H.hand, H.strength, H).forEach((pl, k) => this._plot(g, S, pl, a0, w0, k));
+    g.globalAlpha = a0; g.lineWidth = w0;
+  }
+  strokeHandArc(g, S, a) {
+    const H = this._hand, a0 = g.globalAlpha, w0 = g.lineWidth;
+    handArc(a.c[0], a.c[1], a.r, Math.min(a.a0, a.a1), Math.max(a.a0, a.a1), H.hand, H.strength, H).forEach((pl, k) => this._plot(g, S, pl, a0, w0, k));
+    g.globalAlpha = a0; g.lineWidth = w0;
+  }
+  _plot(g, S, pl, alpha, w, pass) {
+    const L = passLook(this._hand.hand, pass);
+    g.globalAlpha = alpha * L.alpha; g.lineWidth = w * L.wMul;
+    g.beginPath(); pl.forEach((q, j) => { const t = S(q); if (j) g.lineTo(t.x, t.y); else g.moveTo(t.x, t.y); }); g.stroke();
   }
   /** 0.6 DC.117 (d): drafting lines and hatch regions of this view — solid fills light, hatch strokes thin, outlines over them. */
   drawDrafting(g, C, S, sel, hov) {
@@ -383,7 +427,7 @@ export class PlanView {
       if (d.segs?.length) { g.strokeStyle = col; g.lineWidth = 0.75; g.beginPath(); const a = d.segs; for (let i = 0; i < a.length; i += 4) { const p = S([a[i], a[i + 1]]), q = S([a[i + 2], a[i + 3]]); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); } g.stroke(); }
       g.strokeStyle = col; g.lineWidth = d.pen?.w || (d.kind === 'hatch' ? 1 : (sel(d.key) ? 2 : 1.25));
       if (d.pen?.dash && d.pen.dash !== 'solid') g.setLineDash(d.pen.dash === 'dash' ? [8, 4] : [2, 3]);
-      for (const l of d.lines || []) { g.beginPath(); l.forEach((q, i) => { const s = S(q); if (i) g.lineTo(s.x, s.y); else g.moveTo(s.x, s.y); }); if (d.closed) g.closePath(); g.stroke(); }
+      for (const l of d.lines || []) { if (this._hand) { this.strokeHand(g, S, [l], !!d.closed); continue; } g.beginPath(); l.forEach((q, i) => { const s = S(q); if (i) g.lineTo(s.x, s.y); else g.moveTo(s.x, s.y); }); if (d.closed) g.closePath(); g.stroke(); }
       g.setLineDash([]);
     }
   }
@@ -473,13 +517,17 @@ export class PlanView {
   drawSymbol(g, s, color, S) {
     g.strokeStyle = color; g.lineWidth = s.lw || 1.25;   // lw: a family symbol's pen (0.7 BIM-FAM-MORE)
     if (s.solid?.length) { g.fillStyle = color; for (const p of s.solid) { g.beginPath(); p.forEach((q, i) => { const t = S(q); if (i) g.lineTo(t.x, t.y); else g.moveTo(t.x, t.y); }); g.closePath(); g.fill(); } }
-    g.beginPath();
-    for (const l of s.lines || []) { const p = S([l[0], l[1]]), q = S([l[2], l[3]]); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); }
-    g.stroke();
+    if (this._hand) this.strokeHandSegs(g, S, (s.lines || []).flat());
+    else {
+      g.beginPath();
+      for (const l of s.lines || []) { const p = S([l[0], l[1]]), q = S([l[2], l[3]]); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); }
+      g.stroke();
+    }
     if (s.fill) { for (const p of s.fill) { g.beginPath(); p.forEach((q, i) => { const t = S(q); if (i) g.lineTo(t.x, t.y); else g.moveTo(t.x, t.y); }); g.closePath(); g.fillStyle = this.colors()['--sheet'] || '#fff'; g.fill(); g.stroke(); } }
     g.lineWidth = 0.75;
     g.beginPath();
     for (const a of s.arcs || []) {
+      if (this._hand) { this.strokeHandArc(g, S, a); continue; }
       const c = S(a.c);
       // plan y is up, canvas y is down: angles flip
       g.moveTo(c.x + Math.cos(-a.a0) * a.r * this.scale, c.y + Math.sin(-a.a0) * a.r * this.scale);
@@ -497,6 +545,24 @@ export class PlanView {
       for (const tx of s.texts) {
         const p = S(tx.p), px = Math.max(7, tx.h * this.scale);
         g.save(); g.translate(p.x, p.y); g.rotate(-(tx.rot || 0) * Math.PI / 180); g.font = `${px}px system-ui, sans-serif`; g.fillText(tx.text, 0, 0); g.restore();   // i18n-ignore: a CSS font
+      }
+    }
+  }
+  /** FX.717: plan annotations (angular dimensions, spot levels, text, leaders) from their primitives: paper sizes at the scene's ratio. */
+  drawAnnos(g, annos, colorOf, S) {
+    const ratio = this.scene.annoRatio || 50, f = Math.max(this.scale * ratio, 2.8), k = this.scale / f;   // f: screen px per paper mm (printed size; never under 2.8 px so it can be read zoomed out)
+    const P = (p) => [p[0] * k, p[1] * k], back = (q) => S([q[0] / k, q[1] / k]);
+    for (const a of annos) {
+      const color = colorOf(a);
+      g.strokeStyle = color; g.fillStyle = color;
+      for (const it of annoItems(a.prims, P, k)) {
+        if (it.t === 'line') { g.lineWidth = Math.max(0.8, it.w * f * 0.6); g.beginPath(); it.pts.forEach((q, i) => { const s = back(q); if (i) g.lineTo(s.x, s.y); else g.moveTo(s.x, s.y); }); g.stroke(); }
+        else if (it.t === 'fill') { for (const poly of it.polys) { g.beginPath(); poly.forEach((q, i) => { const s = back(q); if (i) g.lineTo(s.x, s.y); else g.moveTo(s.x, s.y); }); g.closePath(); g.fill(); } }
+        else if (it.t === 'text') {
+          const s = back([it.x, it.y]), px = Math.max(8, it.size * 0.3528 * f);
+          g.save(); g.translate(s.x, s.y); g.rotate(-(it.rot || 0)); g.font = (it.bold ? '700 ' : '500 ') + px + 'px system-ui, sans-serif'; g.textAlign = it.align || 'center'; g.textBaseline = 'alphabetic';   // i18n-ignore: a CSS font
+          g.fillText(it.s, 0, 0); g.restore();
+        }
       }
     }
   }
@@ -527,6 +593,25 @@ export class PlanView {
     g.restore();
   }
   drawOverlay(g, C, S, path) {
+    // 0.13 MW.64: the fit check's zones (green passes, red does not) and the "Will it fit?" ghost; a drawing only, never part of the model
+    for (const z of this.fitZones || []) { path(z.poly); g.fillStyle = z.ok ? '#2f9e44' : '#e03131'; g.globalAlpha = 0.28; g.fill(); g.globalAlpha = 1; g.strokeStyle = z.ok ? '#2f9e44' : '#e03131'; g.lineWidth = 1.2; g.stroke(); }
+    if (this.fitGhost) { path(this.fitGhost); g.setLineDash([6, 4]); g.strokeStyle = C.action; g.lineWidth = 2; g.stroke(); g.setLineDash([]); }
+    // 0.13 MW.100: what a Living finding measured (the kitchen triangle, the free turning circle, the narrow place); a drawing only
+    const ld = this.livingDraw;
+    if (ld) {
+      const red = '#e03131', mk = (p) => S(p);
+      g.save(); g.lineWidth = 2.5; g.strokeStyle = red; g.fillStyle = red;
+      if (ld.kind === 'triangle' && ld.points?.length === 3) {
+        g.globalAlpha = 0.12; g.beginPath(); ld.points.forEach((q, i) => { const s = mk(q); if (i) g.lineTo(s.x, s.y); else g.moveTo(s.x, s.y); }); g.closePath(); g.fill(); g.globalAlpha = 1;
+        ld.points.forEach((q, i) => { const a = mk(q), b = mk(ld.points[(i + 1) % 3]); g.setLineDash(ld.crossed && ld.leg === i ? [6, 4] : []); g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); });
+        g.setLineDash([]); for (const q of ld.points) { const s = mk(q); g.beginPath(); g.arc(s.x, s.y, 4, 0, Math.PI * 2); g.fill(); }
+      } else if (ld.kind === 'circle') {
+        const c = mk([ld.x, ld.y]); g.globalAlpha = 0.15; g.beginPath(); g.arc(c.x, c.y, ld.r * this.scale, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1; g.beginPath(); g.arc(c.x, c.y, ld.r * this.scale, 0, Math.PI * 2); g.stroke();
+      } else if (ld.kind === 'point') {
+        const c = mk([ld.x, ld.y]); g.beginPath(); g.arc(c.x, c.y, 9, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.arc(c.x, c.y, 3, 0, Math.PI * 2); g.fill();
+      }
+      g.restore();
+    }
     const o = this.overlay;
     if (!o) return;
     for (const p of o.walls || []) { path(p); g.fillStyle = C.action; g.globalAlpha = 0.18; g.fill(); g.globalAlpha = 1; g.strokeStyle = C.action; g.lineWidth = 1.5; g.stroke(); }
@@ -536,6 +621,7 @@ export class PlanView {
     if (o.dashed?.length) { g.setLineDash([5, 4]); g.beginPath(); for (const l of o.dashed) { const p = S([l[0], l[1]]), q = S([l[2], l[3]]); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); } g.stroke(); g.setLineDash([]); }
     g.font = '600 11px system-ui, sans-serif';
     for (const d of o.dims || []) this.drawDim(g, d, C.action, S);
+    if (o.annos?.length) this.drawAnnos(g, o.annos, () => C.action, S);   // FX.717
     for (const q of o.points || []) { const s = S(q); g.beginPath(); g.arc(s.x, s.y, 3, 0, Math.PI * 2); g.fillStyle = C.action; g.fill(); }
     // grips: filled squares at a wall's ends, a circle at its middle (drag to move)
     for (const gp of o.grips || []) {
@@ -550,8 +636,15 @@ export class PlanView {
       else if (o.snap.kind === 'grid') { g.arc(s.x, s.y, 6, 0, Math.PI * 2); g.moveTo(s.x - 9, s.y); g.lineTo(s.x + 9, s.y); g.moveTo(s.x, s.y - 9); g.lineTo(s.x, s.y + 9); }
       else if (o.snap.kind === 'mid') { g.moveTo(s.x, s.y - 6); g.lineTo(s.x + 6, s.y + 5); g.lineTo(s.x - 6, s.y + 5); g.closePath(); }
       else if (o.snap.kind === 'on') { g.moveTo(s.x - 5, s.y - 5); g.lineTo(s.x + 5, s.y + 5); g.moveTo(s.x + 5, s.y - 5); g.lineTo(s.x - 5, s.y + 5); }
+      // 0.12.2 FX.718 (snap-core.js): a marker of its own for each new kind
+      else if (o.snap.kind === 'int') { g.moveTo(s.x - 6, s.y - 6); g.lineTo(s.x + 6, s.y + 6); g.moveTo(s.x + 6, s.y - 6); g.lineTo(s.x - 6, s.y + 6); g.rect(s.x - 6, s.y - 6, 12, 12); }   // a cross in a square
+      else if (o.snap.kind === 'perp') { g.moveTo(s.x - 6, s.y - 6); g.lineTo(s.x - 6, s.y + 6); g.lineTo(s.x + 6, s.y + 6); g.moveTo(s.x - 6, s.y); g.lineTo(s.x, s.y); g.lineTo(s.x, s.y + 6); }   // a right angle
+      else if (o.snap.kind === 'centre') { g.arc(s.x, s.y, 6, 0, Math.PI * 2); g.moveTo(s.x + 1.5, s.y); g.arc(s.x, s.y, 1.5, 0, Math.PI * 2); }   // a circle round a dot
+      else if (o.snap.kind === 'edge') { g.moveTo(s.x - 6, s.y - 6); g.lineTo(s.x - 6, s.y + 6); g.moveTo(s.x + 6, s.y - 6); g.lineTo(s.x + 6, s.y + 6); g.moveTo(s.x - 6, s.y); g.lineTo(s.x + 6, s.y); }   // an opening's edge: two jambs and a line
       else { g.moveTo(s.x - 7, s.y); g.lineTo(s.x + 7, s.y); g.moveTo(s.x, s.y - 7); g.lineTo(s.x, s.y + 7); }
       g.stroke();
+      const sl = this.snapLabels && this.snapLabels[o.snap.kind];   // the kind's name beside the marker (Settings › Snapping › Show the kind's name)
+      if (sl) { g.font = '600 10px system-ui, sans-serif'; g.fillStyle = C.action; g.textAlign = 'left'; g.textBaseline = 'bottom'; g.fillText(sl, Math.min(this.w - g.measureText(sl).width - 2, s.x + 9), Math.max(12, s.y - 7)); }
     }
     if (o.hud?.text) {
       const s = S(o.hud.p);
@@ -566,19 +659,19 @@ export class PlanView {
   /** The plan as a picture (print / PDF): the same drawing at a scale, on a white sheet. → canvas */
   snapshot(widthPx = 2400) {
     const bb = this.bounds() || { x0: 0, y0: 0, x1: 10000, y1: 10000 };
-    const keep = { cx: this.cx, cy: this.cy, scale: this.scale, w: this.w, h2: this.h2, dpr: this.dpr, ctx: this.ctx, overlay: this.overlay, sel: this.selection, hover: this.hover, markers: this.markers };
+    const keep = { ld: this.livingDraw, cx: this.cx, cy: this.cy, scale: this.scale, w: this.w, h2: this.h2, dpr: this.dpr, ctx: this.ctx, overlay: this.overlay, sel: this.selection, hover: this.hover, markers: this.markers, fz: this.fitZones, fg: this.fitGhost };
     const pad = 0.06, W = bb.x1 - bb.x0, H = bb.y1 - bb.y0;
     const c = document.createElement('canvas');
     c.width = widthPx; c.height = Math.round(widthPx * (H + 2 * pad * W) / (W * (1 + 2 * pad)));
     this.ctx = c.getContext('2d'); this.w = c.width; this.h2 = c.height; this.dpr = 1;
     this.scale = Math.min(c.width / (W * (1 + 2 * pad)), c.height / (H + 2 * pad * W));
     this.cx = (bb.x0 + bb.x1) / 2; this.cy = (bb.y0 + bb.y1) / 2;
-    this.overlay = null; this.selection = new Set(); this.hover = null; this.markers = [];
+    this.overlay = null; this.fitZones = null; this.fitGhost = null; this.livingDraw = null; this.selection = new Set(); this.hover = null; this.markers = [];   // MW.64: a print never carries the fit check's zones
     const grid = this.gridUnit; this.gridUnit = 1e12;
     this.draw();
     const pxPerMm = this.scale;
     this.gridUnit = grid;
-    Object.assign(this, { cx: keep.cx, cy: keep.cy, scale: keep.scale, w: keep.w, h2: keep.h2, dpr: keep.dpr, ctx: keep.ctx, overlay: keep.overlay, selection: keep.sel, hover: keep.hover, markers: keep.markers });
+    Object.assign(this, { cx: keep.cx, cy: keep.cy, scale: keep.scale, w: keep.w, h2: keep.h2, dpr: keep.dpr, ctx: keep.ctx, overlay: keep.overlay, selection: keep.sel, hover: keep.hover, markers: keep.markers, fitZones: keep.fz, fitGhost: keep.fg, livingDraw: keep.ld });
     this.render();
     return { canvas: c, pxPerMm };
   }

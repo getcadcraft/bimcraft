@@ -2,7 +2,7 @@
 title: Copier, coller et dupliquer des éléments de bibliothèque
 summary: Copiez un élément de bibliothèque placé et collez-le à l'endroit de votre choix, à la même position à côté de l'original, ou dans un autre modèle ; copiez les propriétés de tout autre élément sous forme de texte ; annuler et rétablir.
 keywords: copier, coller, dupliquer, presse-papiers, coller à la même position, couper, supprimer, tout sélectionner, annuler, rétablir, menu Édition, plus, élément de bibliothèque, placement, répéter, réseau
-from: 6ac15931
+from: ef5f171c
 ---
 
 ## Ce que vous allez faire

@@ -2,7 +2,7 @@
 title: Punkter til udsætning og kontrol af udført arbejde
 summary: Nummerér de steder et hold sætter ud fra modellen — søjlecentre, vægenders ender, ankerbolte, gennemføringer, ethvert element du vælger — skriv dem til en totalstation, læs holdets udførte punkter tilbage og se hvad der er ude.
 keywords: udsætningspunkter, udsætning, afsætning, totalstation, opmåling, punktfil, csv, txt, pnezd, penzd, xyz, nord, øst, kote, udført, kontrol, tolerance, afvigelse, ankerbolte, søjlecentre, vægender, gennemføringer, opmålingskoordinater, kortkonvertering
-from: acea9606
+from: 00e14a8c
 ---
 
 Fanen {{ui:Points}} til højre laver de punkter et hold sætter ud på pladsen ud fra den åbne model, og kontrollerer de punkter holdet måler bagefter.

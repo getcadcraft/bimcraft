@@ -2,7 +2,7 @@
 title: Misimbo ya uainishaji (Uniclass, OmniClass, UniFormat)
 summary: Weka msimbo wa uainishaji kwa kila kipengele na aina, chagua mifumo ambayo mradi unatumia, tafuta majedwali ya Uniclass yanayokuja na programu, pakia majedwali yenye leseni ya ofisi yako, na onyesha misimbo kwenye majedwali. Misimbo huandikwa ndani ya faili la IFC kwa programu nyingine.
 keywords: uainishaji, mainisha, msimbo, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, jedwali, msimbo wa kipengele, msimbo wa aina, msimbo chaguo-msingi, IfcClassification, IfcClassificationReference, cobie, safu ya jedwali, csv, leseni, license
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## Utakachofanya

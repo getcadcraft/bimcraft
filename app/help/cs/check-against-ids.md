@@ -2,7 +2,7 @@
 title: Kontrola modelu proti IDS zadavatele
 summary: Načtěte soubor .ids, který jste dostali, a v Problémech uvidíte každý prvek, který mu nevyhovuje, dříve než IFC předáte.
 keywords: ids, specifikace pro doručování informací, buildingsmart, požadavky, předání, kontrola, validace, qa, eir, bep, vlastnost, klasifikace, materiál, zadávání
-from: 7b960222
+from: bfb7e801
 ---
 
 ## Co uděláte

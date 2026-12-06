@@ -22,5 +22,7 @@
   "bt.fit.note": "Lokhu kubheka amabhokisi ezinto ngokumelene nezinqe zezindonga, ebhulukwini nasebude. Iminyango namawindi akubhekwa, futhi umzila wokugeleza awazi ngezindonga.",
   "bt.carries": "Imodeli yesakhiwo iphethe amakamelo, izindonga nezinga, hhayi ukuthi imishini iziphatha kanjani: isivinini, izikhathi kanye nengqondo yokulawula kubekwa ekwakhekeni nasepanele elingezansi. Lapha akukho ukuhlolwa kokuphepha.",
   "bt.undo.layout": "Ukwakheka kokugeleza",
-  "bt.undo.anchor": "Indawo yokwakheka kokugeleza"
+  "bt.undo.anchor": "Indawo yokwakheka kokugeleza",
+  "bt.x": "X (mm)",
+  "bt.y": "Y (mm)"
 }

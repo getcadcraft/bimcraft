@@ -2,7 +2,7 @@
 title: Codes de classification (Uniclass, OmniClass, UniFormat)
 summary: Attribuez un code de classification à chaque élément et type, choisissez les systèmes qu'utilise un projet, cherchez dans les tables Uniclass fournies avec l'application, chargez les tables sous licence de votre bureau et affichez les codes dans les nomenclatures. Les codes sont écrits dans le fichier IFC pour les autres logiciels.
 keywords: classification, classer, code, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, table, code d'élément, code de type, code par défaut, IfcClassification, IfcClassificationReference, cobie, colonne de nomenclature, csv, licence, license
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## Ce que vous allez faire

@@ -2,7 +2,7 @@
 title: Kontrollo ngrohjen dhe ftohjen me EnergyPlus
 summary: Shkruani modelin si skedar EnergyPlus, ose ekzekutoni EnergyPlus versioni 26.2.0 mbi të në shfletues, dhe krahasoni ngarkesat e projektimit me ndihmësin e shpejtë të ngrohjes dhe ftohjes. Një mendim i dytë për projektimin e hershëm, jo një llogaritje përputhshmërie.
 keywords: energyplus, simulim energjie, ditë projektimi, ngarkesë ngrohjeje, ngarkesë ftohjeje, skedar moti, epw, idf, masë termike, energji vjetore, simulo
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## Çfarë do të bëni

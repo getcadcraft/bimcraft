@@ -4,14 +4,16 @@
  * the left panel (ui.inc data-eg60, data-eg58). The cores are furnish-model.js / furnish.js and program-mass.js (DOM-free, tools/bimcraft-test/
  * furnish-test.mjs and program-mass-test.mjs); every change is one undo step through IfcEditor.modelChange.
  *
- *   mountFurnish(host) → { render() } | null          mountProgram(host) → { render(), options() } | null
+ *   mountFurnish(host) → { render() } | null          mountFitCheck(host) → { render(), state } | null (0.13 MW.64)          mountProgram(host) → { render(), options() } | null
  *   host = { root, editor(), status(text, isError), download(name, data, type), fileName(), afterEdit() }
  */
 import { el } from './ui-util.js';
 import { t } from './i18n.js';
 import { snapshotModel } from './model-ops.js';
 import { KINDS } from './furnish.js';
-import { levelRooms, furnishPlan, furnishOp } from './furnish-model.js';
+import { levelRooms, furnishPlan, furnishOp, fitCheckRoom, fitWhatIf } from './furnish-model.js';
+import { PIECES } from './furnish.js';
+import { GENERIC_CLEAR } from './fit-check.js';
 import { getDisplayUnits, localizeQuantities } from './model-units.js';   // GH.3-A: results in the picked unit
 const Q = (s) => localizeQuantities(s, getDisplayUnits());
 import { massingOptions, buildOption, civilMass, parseProgram } from './program-mass.js';
@@ -61,6 +63,134 @@ export function mountFurnish(host) {
   }
   window.addEventListener('bimcraft-units', () => { try { render(); } catch (e) { /* GH.3-A: the tab has nothing to show yet */ } });   // results follow the display unit
   return { render };
+}
+
+/**
+ * 0.13 MW.64 Fit check: the section under Furnish a room. Measures the room around the furniture already placed (fit-check.js through
+ * furnish-model.js fitCheckRoom) and answers "Will it fit?" for a piece typed in. Reads the model, never writes it: the zones and the ghost are
+ * drawn on the plan while the section is open (PlanView.fitZones / fitGhost) and no undo step is made. The free depth wanted in front per kind
+ * is kept per project name in localStorage. The failed rows go to the shared Problems as notes (nothing blocks).
+ *   host = { root, editor(), status(), download(), fileName(), plan(): PlanView | null, select(ids), problems? }
+ */
+export function mountFitCheck(host) {
+  const box = host.root?.querySelector('[data-mw64]');
+  if (!box) return null;
+  const det = host.root.querySelector('[data-mw64-details]');
+  const S = { level: '', room: '0', walk: '800', res: null, wif: { w: '2000', d: '600', h: '2200', kind: 'fam-wardrobe' }, wifRes: null, clear: null, src: null };
+  const ckey = () => 'bimcraft.fitclear.' + (host.fileName() || 'untitled');
+  const loadClear = () => { if (S.clear && S.clearFor === ckey()) return S.clear; let c = {}; try { c = JSON.parse(localStorage.getItem(ckey()) || '{}') || {}; } catch (e) { c = {}; } S.clear = c; S.clearFor = ckey(); return c; };
+  const saveClear = () => { try { localStorage.setItem(ckey(), JSON.stringify(S.clear)); } catch (e) { /* private window: this session only */ } };
+  const mm = (v) => Q(Math.round(v) + ' mm');
+  const walk = () => (num(S.walk) > 0 ? num(S.walk) : 800);
+  const clearances = () => { const o = {}; for (const [k, v] of Object.entries(loadClear())) if (Number.isFinite(v)) o[k] = v; return o; };
+  const pieceName = (row) => { const p = S.res?.pieces.find((x) => x.id === row.id); if (!p) return String(row.id); return p.label || (PIECES[p.family] ? t('fam.starter.' + p.family) : p.family); };
+  const post = (list) => { try { S.src ||= (host.problems || window.ccProblems)?.source?.({ id: 'bimcraft.fitcheck', kind: 'engine', label: t('mw64.title') }); S.src?.set(list); } catch { /* the shell's Problems are not loaded */ } };
+  const draw = () => {
+    const pv = host.plan?.();
+    if (!pv) return;
+    const open = det?.open;
+    pv.fitZones = open && S.res?.rows ? S.res.rows.filter((r) => r.zone && r.check !== 'way').map((r) => ({ poly: r.zone, ok: r.ok })) : null;
+    pv.fitGhost = open && S.wifRes?.place?.rect ? S.wifRes.place.rect : null;
+    pv.render?.();
+  };
+  const run = () => {
+    const ed = host.editor();
+    if (!ed || !S.level) { S.res = null; return; }
+    const r = fitCheckRoom(ed, { storey: S.level, room: Number(S.room), walk: walk(), clearances: clearances() });
+    S.res = r.error ? null : r;
+    if (S.res) post(S.res.problems.map((p) => ({ ...p, text: Q(t(p.msg.key, { ...p.msg.vars, piece: pieceName({ id: p.about[0].id }) })) })));
+    else post([]);
+  };
+  const kindsHere = () => [...new Set((S.res?.pieces || []).filter((p) => !PIECES[p.family] || (PIECES[p.family].at !== 'free' && PIECES[p.family].at !== 'tuck')).map((p) => p.kind))];
+  const rowText = (r) => {
+    const c = t('mw64.check.' + r.check), piece = pieceName(r);
+    if (r.check === 'door') return Q(t('mw64.row.door', { piece, check: c, door: r.door, got: mm(r.got) }));
+    if (r.check === 'overlap') return Q(t('mw64.row.other', { piece, check: c, got: mm(r.got), other: pieceName({ id: r.other }) }));
+    if (r.need > 0) return Q(t('mw64.row.need', { piece, check: c, need: mm(r.need), got: mm(r.got) }));
+    return Q(t('mw64.row.depth', { piece, check: c, got: mm(r.got) }));
+  };
+  function zoomTo(r) {
+    const pv = host.plan?.();
+    const p = S.res?.pieces.find((x) => x.id === r.id);
+    if (pv?.fit && r.at) { pv.fit({ x0: r.at[0] - 1800, y0: r.at[1] - 1800, x1: r.at[0] + 1800, y1: r.at[1] + 1800 }); pv.userMoved = true; }
+    if (p) host.select?.(p.ids);
+  }
+  function csv() {
+    if (!S.res) return;
+    const q = (v) => '"' + String(v).replace(/"/g, '""') + '"';
+    const lines = [t('mw64.csv.head'), ...S.res.rows.map((r) => [q(pieceName(r)), q(t('mw64.check.' + r.check)), r.need, r.got, t(r.ok ? 'mw64.yes' : 'mw64.no'), q(r.other ? pieceName({ id: r.other }) : r.door ? 'door ' + r.door : '')].join(','))];
+    host.download((host.fileName() || 'model').replace(/\.ifc$/i, '') + '-fit-check.csv', lines.join('\r\n') + '\r\n', 'text/csv');
+  }
+  function ask() {
+    const ed = host.editor(), w = num(S.wif.w), d = num(S.wif.d), h = num(S.wif.h);
+    if (!ed || !(w > 0 && d > 0 && h > 0)) { S.wifRes = { need: true }; return; }
+    S.wifRes = fitWhatIf(ed, { storey: S.level, room: Number(S.room), walk: walk(), clearances: clearances(), w, d, h, family: S.wif.kind === 'generic' ? null : S.wif.kind });
+  }
+  function answer() {
+    const a = S.wifRes;
+    if (!a) return [];
+    if (a.need) return [el('p', { className: 'bc-note', 'data-mw64-answer': 'need' }, t('mw64.wif.need'))];
+    if (a.error) return [el('p', { className: 'bc-note', 'data-mw64-answer': 'error' }, t('eg60.norooms'))];
+    const out = [], fr = a.rows?.find((x) => x.check === 'front');
+    if (a.ok) out.push(el('p', { 'data-mw64-answer': 'yes' }, Q(t('mw64.wif.yes', { where: a.place.why, front: fr ? mm(fr.got) : '-', need: fr ? mm(fr.need) : '-' }))));
+    else if (a.miss?.check === 'wall') out.push(el('p', { 'data-mw64-answer': 'no' }, Q(t('mw64.wif.nowall', { need: mm(a.miss.need), got: mm(a.miss.got) }))));
+    else if (a.miss) {
+      const m = a.miss, c = t('mw64.check.' + m.check);
+      out.push(el('p', { 'data-mw64-answer': 'no' }, Q(t('mw64.wif.no', { miss: c + ': ' + (m.need > 0 ? t('mw64.miss.need', { need: mm(m.need), got: mm(m.got) }) : t('mw64.miss.depth', { got: mm(m.got) })) }))));
+    }
+    if (a.place) out.push(el('p', { className: 'bc-muted' }, t('mw64.wif.ghost')));
+    const d = a.passesDoor;
+    if (d?.none) out.push(el('p', { className: 'bc-muted', 'data-mw64-door': 'none' }, t('mw64.door.none')));
+    else if (d) out.push(el('p', { 'data-mw64-door': d.ok ? d.how : 'no' }, Q(t(d.ok ? (d.how === 'upright' ? 'mw64.door.upright' : 'mw64.door.side') : 'mw64.door.no', { w: mm(d.w), h: mm(d.h), over: mm(d.over || 0) }))));
+    out.push(el('p', { className: 'bc-muted', 'data-mw64-noplace': '' }, t('mw64.wif.noplace')));
+    return out;
+  }
+  function render() {
+    const ed = host.editor();
+    if (!ed) { box.replaceChildren(el('p', { className: 'bc-muted' }, t('mw64.nomodel'))); draw(); return; }
+    const levels = snapshotModel(ed).levels;
+    if (!levels.find((l) => l.guid === S.level)) S.level = levels[0]?.guid || '';
+    const rooms = S.level ? levelRooms(ed, S.level) : [];
+    if (!rooms.find((r) => String(r.index) === S.room)) S.room = rooms[0] ? String(rooms[0].index) : '';
+    const lv = sel({ 'data-mw64-level': '' }, levels.map((l) => [l.guid, l.name]), S.level);
+    const rm = sel({ 'data-mw64-room': '' }, rooms.map((r) => [r.index, Q(t('eg60.room', { n: r.index + 1, area: Math.round(r.area / 1e4) / 100 }))]), S.room);
+    lv.addEventListener('change', () => { S.level = lv.value; S.res = null; S.wifRes = null; render(); });
+    rm.addEventListener('change', () => { S.room = rm.value; S.res = null; S.wifRes = null; render(); });
+    const wk = el('input', { className: 'bc-input', value: S.walk, 'data-mw64-walk': '', 'aria-label': t('mw64.walk') });
+    wk.addEventListener('change', () => { S.walk = wk.value; if (S.res) { run(); render(); } });
+    const rows = [el('p', { className: 'bc-muted' }, t('mw64.intro')), label(t('eg60.level'), lv), rooms.length ? label(t('eg60.roomlabel'), rm) : el('p', { className: 'bc-muted' }, t('eg60.norooms')), label(t('mw64.walk'), wk)];
+    if (S.res) {
+      const c = loadClear(), kinds = kindsHere();
+      if (kinds.length) {
+        rows.push(el('p', { className: 'bc-h2' }, t('mw64.clear.title')));
+        for (const k of kinds) {
+          const base = PIECES[k] ? PIECES[k].clear : GENERIC_CLEAR, name = PIECES[k] ? t('fam.starter.' + k) : t('mw64.clear.generic');
+          const inp = el('input', { className: 'bc-input', value: String(c[k] ?? base), 'data-mw64-clear': k, 'aria-label': name });
+          inp.addEventListener('change', () => { const v = num(inp.value); if (v >= 0) S.clear[k] = v; else delete S.clear[k]; saveClear(); run(); render(); });
+          rows.push(label(name, inp));
+        }
+      }
+      if (!S.res.pieces.length) rows.push(el('p', { className: 'bc-muted', 'data-mw64-none': '' }, t('mw64.none')));
+      else {
+        const bad = S.res.rows.filter((r) => !r.ok).length;
+        rows.push(el('p', { 'data-mw64-sum': bad ? 'bad' : 'ok' }, bad ? t('mw64.sum.bad', { bad, n: S.res.rows.length }) : t('mw64.sum.ok', { n: S.res.rows.length })));
+        rows.push(el('ul', { className: 'bc-checks-res', 'data-mw64-rows': '' }, S.res.rows.map((r) => el('li', { className: r.ok ? '' : 'is-bad', 'data-mw64-row': r.check, 'data-mw64-ok': r.ok ? '1' : '0', 'data-mw64-piece': String(r.id), 'data-mw64-need': String(r.need), 'data-mw64-got': String(r.got) },
+          el('button', { type: 'button', className: 'btn-line btn-sm-cc', onClick: () => zoomTo(r) }, (r.ok ? '✓ ' : '✗ ') + rowText(r))))));
+        rows.push(el('div', { className: 'bc-find-row' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-mw64-csv': '', onClick: () => csv() }, t('mw64.csv'))));
+      }
+    }
+    rows.push(el('div', { className: 'bc-find-row' }, el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-mw64-run': '', disabled: !rooms.length, onClick: () => { run(); render(); } }, t('mw64.run'))));
+    const f = (k, text) => { const i = el('input', { className: 'bc-input', value: S.wif[k], 'data-mw64-wif': k, 'aria-label': text }); i.addEventListener('input', () => { S.wif[k] = i.value; }); return label(text, i); };
+    const kd = sel({ 'data-mw64-wif': 'kind' }, [['generic', t('mw64.clear.generic')], ...Object.keys(PIECES).filter((k) => PIECES[k].at !== 'free' && PIECES[k].at !== 'tuck').map((k) => [k, t('fam.starter.' + k)])], S.wif.kind);
+    kd.addEventListener('change', () => { S.wif.kind = kd.value; });
+    rows.push(el('p', { className: 'bc-h2' }, t('mw64.wif.title')), f('w', t('mw64.wif.w')), f('d', t('mw64.wif.d')), f('h', t('mw64.wif.h')), label(t('mw64.wif.kind'), kd),
+      el('div', { className: 'bc-find-row' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-mw64-ask': '', disabled: !rooms.length, onClick: () => { ask(); render(); } }, t('mw64.wif.go'))), ...answer());
+    box.replaceChildren(...rows);
+    draw();
+  }
+  det?.addEventListener('toggle', () => { if (det.open) { render(); if (S.level && !S.res) { run(); render(); } } else draw(); });
+  window.addEventListener('bimcraft-units', () => { try { if (det?.open) render(); } catch (e) { /* no tab yet */ } });
+  return { render, run: () => { run(); render(); }, ask: () => { ask(); render(); }, state: S, editor: () => host.editor() };
 }
 
 const SAMPLE = 'Office, 20, 25\nLobby, 1, 100, ground\nMeeting room, 2, 30';

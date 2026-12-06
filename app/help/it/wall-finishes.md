@@ -1,30 +1,30 @@
 ---
-title: Finiture dei muri, posa delle piastrelle e supporti
-summary: Applicare finiture alle due facce di un muro, disporre le piastrelle a partire da un punto di inizio, impostare gli strati di supporto dietro di esse e leggere le quantità negli abachi delle finiture dei muri.
-keywords: finitura muro, finiture, piastrella, piastrelle, posa, paraschizzi, parete doccia, impermeabilizzazione, supporto, adesivo, fuga, sfrido, rivestimento, abaco, quantità
-from: 2791c626
+title: Finiture di parete, tracciamento delle piastrelle e supporti
+summary: Applica finiture sulle due facce di un muro, traccia le piastrelle a partire da un punto di inizio, imposta gli strati di supporto dietro di esse, e leggi le quantità negli abachi delle finiture di parete.
+keywords: finitura di parete, finiture, piastrella, piastrelle, tracciamento, zoccolatura, rivestimento doccia, impermeabilizzazione, supporto, adesivo, giunto, scarto, rivestimento, abaco, quantità
+from: d67d8ad5
 ---
 
-## Obiettivo
+## Cosa farai
 
-Rifinire le facce dei muri (pittura, pannello, piastrelle) e leggere quanto di ciascuna finitura serve all'edificio.
+Finisci le facce dei muri (pittura, pannello, piastrelle) e leggi quanto di ogni finitura serve all'edificio.
 
-## Passaggi
+## Passi
 
-1. Aprire {{ui:Disegna}} › {{ui:Muri}} › {{ui:Finiture muri…}}. Un pannello si apre sopra il disegno.
-2. Selezionare un muro. Nella scheda {{ui:Faccia}} scegliere la faccia sinistra o destra, quindi aggiungere una finitura: {{ui:Altezza intera}}, {{ui:Paraschizzi}}, {{ui:Parete doccia}} o {{ui:Per angoli}}.
-3. Per una finitura a piastrelle, scegliere da dove inizia la posa (un angolo, il centro, il bordo di un vano o un punto), la direzione delle piastrelle e una posa retta o a mattoni. Il conteggio delle piastrelle intere e tagliate viene mostrato subito.
-4. In {{ui:Tipi di finitura}} creare o modificare un tipo: nome, tipo, dimensione della piastrella e della fuga, sfrido, e la stratigrafia dal muro verso l'esterno (supporto, impermeabilizzazione, adesivo, finitura).
-5. In {{ui:Supporti}} modificare i singoli strati di supporto e leggere le dimensioni del muro a finitura completata.
-6. In {{ui:Abachi}} leggere le finiture dei muri per zona, per finitura e per locale.
+1. Apri {{ui:Draw}} › {{ui:Walls}} › {{ui:Wall finishes…}}. Un pannello si apre sopra il disegno.
+2. Scegli un muro. Nella scheda {{ui:Face}} scegli la sua faccia sinistra o destra, poi aggiungi una finitura: {{ui:Full height}}, {{ui:Splash-back}}, {{ui:Shower wall}} oppure {{ui:By corners}}.
+3. Per una finitura a piastrelle, scegli da dove parte il tracciamento (un angolo, il centro, il bordo di un'apertura o un punto), la direzione delle piastrelle e un disegno dritto, a corsi sfalsati o diagonale (la diagonale ruota la griglia di 45 gradi attorno al punto di inizio e taglia le piastrelle ai bordi, alle aperture e alle zone sopra di essa). Per scegliere gli angoli di una zona sul muro stesso, apri il prospetto che guarda il muro e usa lì {{ui:Finish zone}} (vedi Modifica in prospetti e sezioni); il tracciamento delle piastrelle è disegnato su quella vista. Il conteggio delle piastrelle intere e tagliate appare subito.
+4. In {{ui:Finish types}} crea o cambia un tipo: nome, tipo, dimensione della piastrella e giunto, scarto e la stratigrafia dal muro verso l'esterno (supporto, impermeabilizzazione, adesivo, finitura).
+5. In {{ui:Substrates}} cambia gli strati di supporto da soli e leggi quanto misura la parete finita.
+6. In {{ui:Schedules}} leggi le finiture di parete per zona, per finitura e per locale.
 
-## Risultato atteso
+## Cosa dovresti vedere
 
-- Le finiture sono disegnate nella pianta e come rivestimenti nel modello; spostando un muro o cambiandone il tipo, le sue finiture si spostano con esso.
-- Ogni modifica è un unico passaggio di annulla.
-- Quantità al netto delle aperture. I conteggi delle piastrelle contrassegnati con ≈ sono stime.
+- Le finiture disegnate in pianta e come rivestimenti nel modello; spostare o riscrivere un muro sposta con esso le sue finiture.
+- Ogni modifica è un passo di annullamento.
+- Quantità al netto delle aperture. I conteggi di piastrelle contrassegnati con ≈ sono stime.
 
-## Da sapere
+## Buono a sapersi
 
-- Il pannello fornisce suggerimenti e non blocca mai l'operazione.
-- Le finiture dei muri compaiono anche in {{ui:Abachi}} come Finiture dei muri per zona, per finitura e per locale.
+- Il pannello consiglia e non blocca mai nulla.
+- Le finiture di parete compaiono anche in {{ui:Schedules}} come Wall finishes per zona, per finitura e per locale.

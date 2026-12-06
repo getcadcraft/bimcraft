@@ -2,7 +2,7 @@
 title: Verificar calefacción y refrigeración con EnergyPlus
 summary: Guarde el modelo como archivo de EnergyPlus, o ejecute EnergyPlus versión 26.2.0 sobre él en el navegador, y compare sus cargas de diseño con la ayuda rápida de calefacción y refrigeración. Una segunda opinión para el diseño preliminar, no un cálculo de cumplimiento.
 keywords: energyplus, simulación energética, día de diseño, carga de calefacción, carga de refrigeración, archivo meteorológico, epw, idf, masa térmica, energía anual, simular
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## Mba'e rejapóta

@@ -2,7 +2,7 @@
 title: Mga lawak at hangganan ng lawak
 summary: Sukatin ang gross building area o rentable area sa loob ng mga linya ng hangganan na iginuhit mo o kinuha mula sa mga pader, at ilista ang mga lawak sa isang schedule.
 keywords: area, lawak, area boundary, hangganan ng lawak, area scheme, gross building area, gross floor area, GFA, rentable, area plan, schedule of areas, pumili ng pader, hindi nakapaloob
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## Ano ang gagawin mo

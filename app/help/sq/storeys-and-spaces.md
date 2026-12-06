@@ -2,7 +2,7 @@
 title: Shfaq dhe fshih katet, hapësirat dhe skajet
 summary: Fik katet për të parë brenda një ndërtese, shfaq dhomat dhe hapësirat, dhe ndiz ose fik vijat e skajeve.
 keywords: katet, nivele, dysheme, fshih, izolo, dhoma, hapësira, ifcspace, skajet, dukshmëri, prerje
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## Çfarë do të bësh

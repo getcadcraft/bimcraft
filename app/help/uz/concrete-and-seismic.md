@@ -2,7 +2,7 @@
 title: Beton elementlarni tekshirish va seysmik yuklarni hisoblash
 summary: Ochiq modelning beton balkalari va ustunlarini sozlang, ularni ACI 318-19 boʻyicha tekshiring, qattiq qavatlarda ASCE 7-22 boʻyicha ekvivalent yon kuchlarni hisoblang va qavat siljishini koʻring. Muhandis tekshiruvi uchun yordam.
 keywords: beton, temirbeton, ACI 318, ACI 318-19, armatura, balka, ustun, kesish, bogʻlamlar, seysmik, zilzila, ekvivalent yon kuch, ELF, ASCE 7-22, siljish, qavat siljishi, qattiq diafragma, qavat ogʻirligi, yuklanish holati, foydalanish darajasi, konstruktiv, muhandis, tahlil
-from: 2f342e72
+from: 2b979335
 ---
 
 {{ui:Tahlil}} yorligʻidagi {{ui:Beton elementlar}} va {{ui:Seysmik yuklar}} boʻlimlari ochiq IFC ning temirbeton balkalari va ustunlarini tekshiradi hamda ramaning qavatlariga zilzilaning yon kuchlarini hisoblaydi. Ular DetailCraft dagi bilan bir xil boʻlimlar; {{ui:Tahlil}} yorligʻidagi tahlildan keyin ishlaydi va boshqa tahlil sozlamalari bilan IFC da saqlanadi.

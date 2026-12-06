@@ -2,7 +2,7 @@
 title: Simuler une inondation, du vent ou un séisme sur le bâtiment
 summary: Montée de l'eau dans les pièces, pression du vent sur chaque niveau ou secousse sismique des niveaux, jouées sur un plan ou une élévation avec un curseur de temps. Modèles simples dont les hypothèses sont listées ; ni vérification réglementaire ni calcul de structure.
 keywords: risque, inondation, vent, séisme, sismique, déplacement relatif, balancement, effort tranchant à la base, niveau d'eau, climat, scénario, élévation du niveau de la mer, lecture, niveau, période
-from: ff0d34d1
+from: cf376286
 ---
 
 La section {{ui:Simulation de risque}} du panneau de gauche joue un risque sur le modèle IFC ouvert. Rien du modèle n'est modifié.

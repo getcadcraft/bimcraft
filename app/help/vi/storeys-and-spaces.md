@@ -2,7 +2,7 @@
 title: Ẩn và hiện tầng, không gian và cạnh
 summary: Tắt tầng để nhìn vào bên trong công trình, hiện phòng và không gian, và bật hoặc tắt các đường cạnh.
 keywords: tầng, mức, sàn, ẩn, cô lập, phòng, không gian, ifcspace, cạnh, hiển thị, mặt cắt
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## Bạn sẽ làm gì

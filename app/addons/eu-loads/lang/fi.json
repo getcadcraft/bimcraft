@@ -325,5 +325,6 @@
   "eul.c.SE": "Ruotsi",
   "eul.c.CH": "Sveitsi",
   "eul.c.TR": "Turkki",
-  "eul.c.GB": "Yhdistynyt kuningaskunta"
+  "eul.c.GB": "Yhdistynyt kuningaskunta",
+  "eul.err.singular": "singulaarinen lämpötase"
 }

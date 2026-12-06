@@ -2,7 +2,7 @@
 title: Dib-u-eeg moodelka madasha VR
 summary: Ku soco moodelka IFC cabbirka buuxa madasha VR: ku dhaqaaq, wareeg, qiyaas, goyso, geli dhibaatooyin sawir leh, eeg sida moodel miis-sare ah, oo la kulan kuwa kale ee kalfadhiga toosan.
 keywords: vr, virtual reality, madas, webxr, xr, dareen-gelin, quest, oculus, vive, index, pico, ku soco, soco dhexdeeda, teleport, dib-u-eegis naqshadeed, isku-duubid, dib-u-eegis, qiyaas, goyn, dhibaato, dhibaatooyin, bcf, miis-sare, moodel miisaan, joogitaan, avatars, toos ah, wada
-from: 8994b36d
+from: 0c614a89
 ---
 
 {{ui:VR}} ee qalabka sare ayaa kugu geliya moodelka adigoo wata madasha VR, cabbirka buuxa. Waxaad taagan tahay meesha kamarada muuqaalka 3D ku taal, dhulka hoosteeda, adigoo u jeedda isla dhinaca. Madasku wuxuu tusayaa waxa muuqaalka 3D tusayo: dabaqyada, walxaha iyo moodelada qarsoon ayey qarsoon yihiin, agabka la rinjiyeeyay ayaa la socda. Waxba lama soo rarin: browser-ku wuxuu ku sawiraa kombiyuutarkan (ama browser-ka madasha laftiisa).

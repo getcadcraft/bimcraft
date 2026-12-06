@@ -2,7 +2,7 @@
 title: Specyfikacje rur, zawory, przepustnice i rodziny producentów
 summary: Ustaw własne specyfikacje rur (tabele rozmiarów z materiałem, połączeniem i chropowatością), zapisywane w pliku modelu; umieść na trasach zawory, filtr (strainer) i przepustnice; wczytaj model zaworu lub urządzenia producenta jako rodzinę z portami przyłączeniowymi.
 keywords: specyfikacja rury, specyfikacje rur, specyfikacja rurociągu, klasa rurociągu, rura niestandardowa, tabela rozmiarów, rura, rura higieniczna, stal nierdzewna, zestawienie, średnica zewnętrzna, grubość ścianki, średnica wewnętrzna, chropowatość, klasa ciśnieniowa, csv, json, import, eksport, arkusz kalkulacyjny, norma, bpe, din, en 10357, en 10255, zawór, zawory, zawór motylkowy, zawór równoważący, zawór regulacyjny, filtr, przepustnica, przepustnica objętościowa, przepustnica przeciwpożarowa, producent, rodzina, rodziny, porty, przyłącze, step, obj, gltf, ifc, grzejnik, konwektor, grzejnik płytowy, centrala wentylacyjna, anemostat, kratka
-from: bc2f7c4e
+from: 5ac7b7b4
 ---
 
 ## Co zrobisz

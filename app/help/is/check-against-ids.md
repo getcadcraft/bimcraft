@@ -2,7 +2,7 @@
 title: Athuga líkan gegn IDS viðskiptavinar
 summary: Hlaðið inn .ids-skránni sem þér var afhent og sjáið hvern hlut sem uppfyllir hana ekki undir Vandamál, áður en þið afhendið IFC-skrána.
 keywords: ids, upplýsingaforskrift um afhendingu upplýsinga, buildingsmart, kröfur, afhending, athugun, staðfesting, gæðaeftirlit, eir, bep, eiginleiki, flokkun, efni, innkaup
-from: 7b960222
+from: bfb7e801
 ---
 
 ## Hvað þú gerir

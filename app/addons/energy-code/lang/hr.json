@@ -204,5 +204,14 @@
   "ec.u.give.floor": "Upotrijebite U {si} W/m²K u proračunu gubitaka (ploča poda: {n}, najniža etaža)",
   "ec.u.env.note": "Gumb za strop upisuje U-faktor cijelog sklopa iz tablice za potkrovlje u svaki element krova (IfcRoof i ploče tipizirane kao krov); gumb za pod upisuje U-faktor iz tablice za podignuti pod u ploče poda najniže etaže. Svaki je jedan korak poništavanja. Ravna stropna ploča ispod potkrovlja se ne upisuje: ručno joj unesite vrijednost ako proračun staje na njoj.",
   "ec.u.done.roof": "U {si} W/m²K ({u} Btu/h·ft²·°F) upisano u elemente krova: {n}.",
-  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) upisano u ploče poda: {n}."
+  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) upisano u ploče poda: {n}.",
+  "ec.err.no-model": "Najprije otvorite model.",
+  "ec.err.u-range": "Vrijednost U-faktora je izvan dopuštenog raspona.",
+  "ec.err.pack": "Paket energetskog propisa nije moguće učitati: {why}",
+  "ec.lib.ribd.empty": "prazno",
+  "ec.lib.ribd.stray_end": "redak {n}: kraj bez objekta",
+  "ec.lib.ribd.not_understood": "redak {n}: nije razumljivo",
+  "ec.lib.ribd.value": "redak {n}: vrijednost nije razumljiva",
+  "ec.lib.ribd.not_closed": "posljednji objekt nije zatvoren",
+  "ec.lib.ribd.no_ruleset": "nema retka sa skupom pravila"
 }

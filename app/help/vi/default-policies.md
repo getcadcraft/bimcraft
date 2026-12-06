@@ -2,7 +2,7 @@
 title: "Chính sách mặc định: đặt những gì một công trình mới bắt đầu với"
 summary: Khai báo một lần loại tường, các tầng, tờ đầu tiên, nhãn LOD, đơn vị và công cụ mà một công trình mới bắt đầu với, cho dự án hệ mét và dự án đơn vị Anh, và chia sẻ các chính sách trong văn phòng dưới dạng một tệp nhỏ.
 keywords: mặc định, chính sách mặc định, chính sách, tiêu chuẩn văn phòng, mặc định văn phòng, mẫu, công trình mới, loại tường đầu tiên, tường hệ mét, xây gạch, LOD, mức độ phát triển, tờ đầu tiên, giấy, tỷ lệ, tầng, chiều cao tầng, tên tầng, công cụ tường, đơn vị, chia sẻ, xuất, nhập, json
-from: 42379aa5
+from: eeeb6b51
 ---
 
 ## Bạn sẽ làm gì

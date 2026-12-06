@@ -2,7 +2,7 @@
 title: Fungua kifurushi cha mradi
 summary: Kifurushi cha mradi ni zip moja lenye modeli, mionekano yake, mipangilio yake na vikundi vyake vya sifa. Ifungue, onyesha mwonekano pamoja na ghorofa na tabaka zake, fungua mpangilio, na uone sifa katika vikundi vya mradi wenyewe.
 keywords: kifurushi, kifurushi cha mradi, ccbundle, zip, mionekano, ramani ya mionekano, mipangilio, kitabu cha mipangilio, mchanganyiko wa tabaka, vikundi vya sifa, viwango, pln, kiolezo
-from: b5b86e8f
+from: f027c25d
 ---
 
 ## Unachofanya

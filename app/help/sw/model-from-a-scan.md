@@ -2,7 +2,7 @@
 title: Modeli kutoka kwenye changanuo
 summary: Mwongozo mfupi kutoka changanuo ya leza hadi kuta: fungua wingu la pointi kando ya jengo jipya, lipangilie na kiwango, kisha ufuatilie kuta zake kwenye mpango.
 keywords: changanua, changanuo ya leza, wingu la pointi, kama ilivyojengwa, jengo lililopo, upimaji, fuatilia, changanuo hadi BIM, modeli kutoka changanuo, kipande, pangilia, mraba, LAS, LAZ, E57, PLY
-from: ce3b9b37
+from: 9a2fee62
 ---
 
 ## Utakachofanya

@@ -2,7 +2,7 @@
 title: Suma quantitats, llista elements i fes el quadre d'espais
 summary: Compteu elements i sumeu les seves longituds, àrees, volums o qualsevol propietat numèrica, agrupats per qualsevol propietat; o llisteu una fila per element; o feu el quadre dels espais amb les seves àrees i volums. Cadascun es baixa com a CSV.
 keywords: quantitat, quantitats, amidament, totals, suma, quadre, quadre d'amidaments, qto, csv, agrupa per, recompte, longitud, àrea, volum, espais, sales, quadre de sales, quadre d'àrees, llista d'elements
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## Què farà

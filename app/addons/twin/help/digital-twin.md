@@ -10,7 +10,7 @@ keywords: digital twin, material flow, conveyor, plc, layout, throughput, commis
 
 1. Switch on the {{ui:Digital twin}} add-on and open its tab in the right panel.
 2. Under {{ui:Start from a cell}} choose a ready cell and press {{ui:Use this cell}}, or press {{ui:Open a layout file}} to load one made in Material flow (ModelCraft). The layout is kept in your IFC file, so saving the model saves it, and Undo takes it back.
-3. Choose the {{ui:Level}} it stands on, its X and Y in millimetres and its turn. The equipment is drawn in the 3D view there.
+3. Choose the {{ui:Level}} it stands on, its X and Y in millimeters and its turn. The equipment is drawn in the 3D view there.
 4. {{ui:Check against the walls}} puts every box of the equipment against the level's walls, in plan and in height, and names the items that touch one.
 5. The rest of the panel is the same as in ModelCraft: show a run, test the controls with a soft PLC and faults, compare layouts, read a measured line, and get a bill of materials.
 

@@ -2,7 +2,7 @@
 title: Georeferálás tetszőleges vetülettel
 summary: Adja meg a BimCraftnak, hogy a modell koordinátái melyik térképi rendszerben vannak: az EPSG-lista teljes egészéből, bármely UTM-zónából vagy az Ön által meghatározott vetületből, és ezt használja a Helyhez, a térképi rétegekhez és a pontfelhőkhöz.
 keywords: vetület, koordináta-rendszer, crs, epsg, utm, utm-zóna, egyéni vetület, proj4, proj-karakterlánc, prj, wkt, georeferálás, térképi átalakítás, ifcprojectedcrs, saját vetületek, földrajzi szélesség, földrajzi hosszúság, keleti koordináta, északi koordináta, lambert, gauss-kruger, állami vetület, nemzeti rács
-from: 6894c1f2
+from: 4fd6c36f
 ---
 
 Néhány terv olyan térképi rendszerben készült, amely nincs benne a rövid listában: egy UTM-zóna, egy nemzeti rács vagy egy szöveges definícióval leírt vetület. A {{ui:Mérés}} › {{ui:Koordináta-rendszer…}} lehetővé teszi, hogy megadja, melyiket használja a modell.

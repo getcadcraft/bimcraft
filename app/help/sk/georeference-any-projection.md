@@ -2,7 +2,7 @@
 title: Georeferencovanie s ľubovoľným zobrazením
 summary: Povedzte BimCraft, v akom mapovom systéme sú súradnice modelu — zo celého zoznamu EPSG, z ľubovoľného pásma UTM alebo zo zobrazenia, ktoré definujete sami — a použite ho pre Polohu, mapové vrstvy a mračná bodov.
 keywords: zobrazenie, súradnicový systém, crs, epsg, utm, pásmo utm, vlastné zobrazenie, proj4, reťazec proj, prj, wkt, georeferencovanie, prevod na mapu, ifcprojectedcrs, moje projekcie, zemepisná šírka, zemepisná dĺžka, súradnica východu, súradnica severu, lambert, gauss-kruger, štátna rovina, národná sieť
-from: 6894c1f2
+from: 4fd6c36f
 ---
 
 Niektoré plány sú nakreslené v mapovom systéme, ktorý nie je v krátkom zozname: v pásme UTM, v národnej sieti alebo v zobrazení, ktoré niekto zapísal ako textovú definíciu. {{ui:Merať}} › {{ui:Súradnicový systém…}} vám umožní určiť, ktorý systém model používa.

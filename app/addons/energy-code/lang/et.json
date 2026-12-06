@@ -204,5 +204,14 @@
   "ec.u.give.floor": "Kasuta U {si} W/m²K soojuskaos ({n} põrandaplaati, madalaim korrus)",
   "ec.u.env.note": "Laenupp kirjutab pööningu tabeli kogu konstruktsiooni U-teguri igale katuseelemendile (IfcRoof ja katuseks tüübitud plaadid); põrandanupp kirjutab tõstetud põranda tabeli U-teguri madalaima korruse põrandaplaatidele. Kumbki on üks tagasivõtmise samm. Pööninguga kaetud lame laeplaat jääb kirjutamata: kui koormused sellele peatuvad, anna näitaja käsitsi.",
   "ec.u.done.roof": "U {si} W/m²K ({u} Btu/h·ft²·°F) kirjutati {n} katuseelemendile.",
-  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) kirjutati {n} põrandaplaadile."
+  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) kirjutati {n} põrandaplaadile.",
+  "ec.err.no-model": "Ava esmalt mudel.",
+  "ec.err.u-range": "U-koefitsient on vahemikust väljas.",
+  "ec.err.pack": "Energiakoodi paketti ei saanud lugeda: {why}",
+  "ec.lib.ribd.empty": "tühi",
+  "ec.lib.ribd.stray_end": "rida {n}: lõpp ilma objektita",
+  "ec.lib.ribd.not_understood": "rida {n}: ei saanud aru",
+  "ec.lib.ribd.value": "rida {n}: väärtust ei saanud aru",
+  "ec.lib.ribd.not_closed": "viimane objekt ei ole suletud",
+  "ec.lib.ribd.no_ruleset": "reeglistiku rida puudub"
 }

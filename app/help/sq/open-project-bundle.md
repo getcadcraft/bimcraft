@@ -2,7 +2,7 @@
 title: Hap një paketë projekti
 summary: Një paketë projekti është një zip me një model, pamjet, fletët dhe grupet e vetive të tij. Hape, shfaq një pamje me katin dhe shtresat e saj, hap një fletë dhe shiko vetitë te grupet e vetë projektit.
 keywords: paketë, paketë projekti, ccbundle, zip, pamje, hartë pamjesh, fletë, libër fletësh, kombinim shtresash, grupe vetish, standarde, pln, shabllon
-from: b5b86e8f
+from: f027c25d
 ---
 
 ## Çfarë do të bësh

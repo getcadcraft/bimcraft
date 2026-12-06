@@ -2,7 +2,7 @@
 title: Ang site, ang gusali dito at ang mga level nito
 summary: Gumuhit ng outline ng site, ilagay at paikutin ang gusali sa site, magdagdag ng level sa tinukoy na taas o hatiin ang taas ng gusali, at gumuhit sa level na pipiliin mo.
 keywords: site, site plan, building line, setback, servitude, easement, right of way, property line, lote, plot, hangganan, paglalagay ng gusali, paikutin ang gusali, ilagay ang gusali, mga level, mga palapag, stories, mga sahig, magdagdag ng level, hatiin ang taas, floor to floor, IfcSite, IfcBuilding, IfcBuildingStorey, spatial structure
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Ano ang gagawin mo

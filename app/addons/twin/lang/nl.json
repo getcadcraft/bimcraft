@@ -22,5 +22,7 @@
   "bt.fit.note": "Hierbij worden de apparatuurdozen vergeleken met de volumes van de wanden, in plattegrond en in hoogte. Deuren en ramen worden niet gecontroleerd, en de stroomloop kent de wanden niet.",
   "bt.carries": "Een gebouwmodel bevat de ruimten, wanden en niveaus, maar niet hoe machines zich gedragen: snelheden, tijden en besturingslogica zijn die welke zijn ingesteld in de indeling en het paneel hieronder. Dit is geen veiligheidscontrole.",
   "bt.undo.layout": "Stroomindeling",
-  "bt.undo.anchor": "Plaatsing stroomindeling"
+  "bt.undo.anchor": "Plaatsing stroomindeling",
+  "bt.x": "X (mm)",
+  "bt.y": "Y (mm)"
 }

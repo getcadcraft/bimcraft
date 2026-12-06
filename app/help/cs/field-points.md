@@ -2,7 +2,7 @@
 title: Body pro vytyčení a kontrola skutečného provedení
 summary: Očíslujte místa, podle nichž partie vytyčují z modelu – středy sloupů, konce stěn, kotevní šrouby, prostupy, libovolný vybraný prvek –, zapište je pro totální stanici, pak načtěte změřené body partie zpět a zjistěte, co je mimo toleranci.
 keywords: body pro vytyčení, vytyčení, vytyčit, totální stanice, zaměření, bodový soubor, csv, txt, pnezd, penzd, xyz, Y, X, výška, skutečné provedení, kontrola, tolerance, odchylka, kotevní šrouby, středy sloupů, konce stěn, prostupy, souřadnice zaměření, převod mapy
-from: acea9606
+from: 00e14a8c
 ---
 
 Záložka {{ui:Points}} vpravo vytváří body, podle nichž partie na stavbě vytyčují z otevřeného modelu, a kontroluje body, které pak změří.

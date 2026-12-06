@@ -2,7 +2,7 @@
 title: Letakkan gambar di bawah pelan
 summary: Letakkan gambar PNG, JPEG atau WebP (pelan yang discan, lakaran, foto tapak, pandangan udara) di bawah pelan tingkat atau pada satah tegak, skalakannya mengikut dua titik, alih, pusing, pudarkan dan kunci, lihat dalam 3D dan dalam PDF pelan, serta simpan bersama model dalam bundel.
 keywords: gambar, imej, latar belakang, PNG, JPEG, WebP, imbasan, lakaran, foto, pandangan udara, pelan tapak, skala, kelegapan, kunci, alas, jejak
-from: e3c78d1f
+from: 2f5ff5b4
 ---
 
 ## Letakkan gambar

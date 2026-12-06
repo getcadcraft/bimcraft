@@ -35,5 +35,6 @@
   "room.model": "Modeldan xona",
   "room.pick": "Xonani tanlang…",
   "room.none": "Modelda hali xona yoʻq",
-  "err.noroom": "Bu xona endi modelda yoʻq."
+  "err.noroom": "Bu xona endi modelda yoʻq.",
+  "hazard.option": "{label} — {density} mm/min, {area} m² maydon ustida"
 }

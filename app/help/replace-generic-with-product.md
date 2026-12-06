@@ -52,4 +52,4 @@ When a product's own file already carries a price, part number, lead time or pro
 
 - **"A connection would be left open".** The product has fewer connections than the generic, or none of the same kind. Replace anyway only if you will reconnect the runs.
 - **A run comes loose after Replace.** Runs stay fixed to a connection with the same name. Name the family's connections like the generic's (`in`, `out`) when you set up its ports.
-- **Totals that do not add up across suppliers.** Different currencies are totalled apart. Use one currency if you want one total.
+- **Totals that do not add up across suppliers.** Different currencies are totaled apart. Use one currency if you want one total.

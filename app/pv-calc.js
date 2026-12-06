@@ -151,7 +151,7 @@ export function placeArray(spec) {
     const M = A.module, hw = A.across / 2, hh = A.along / 2;
     const items = [];
     let style = null;
-    try { style = w.surfaceStyle('PV module', [0.07, 0.12, 0.3], 0); } catch { style = null; }
+    try { style = w.surfaceStyle('PV module', [0.07, 0.12, 0.3], 0); } catch { style = null; } // i18n-ignore: IFC file text (element name)
     for (const m of A.modules) {
       const frame = w.axisFrame(toL(m.c), zL, xL);
       const solid = w.extrudeAt(w.profile([[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]]), frame, M.thicknessMm || 30);
@@ -161,9 +161,9 @@ export function placeArray(spec) {
     const rep = w.rep('body', 'Body', 'SweptSolid', items);
     const pds = w.make('IFCPRODUCTDEFINITIONSHAPE', null, null, [w.H(rep)]);
     const lp = w.placeAt(stLine.ObjectPlacement.value, 0, 0, 0, 0);
-    const name = w.L(A.name || 'PV array');
-    const id = w.v4 ? w.make('IFCSOLARDEVICE', g, w.ownerHistory(), name, null, w.L('PV array'), w.H(lp), w.H(pds), null, 'SOLARPANEL')
-      : w.make('IFCBUILDINGELEMENTPROXY', g, w.ownerHistory(), name, null, w.L('PV array'), w.H(lp), w.H(pds), null, 'ELEMENT');
+    const name = w.L(A.name || 'PV array'); // i18n-ignore: IFC file text (element name)
+    const id = w.v4 ? w.make('IFCSOLARDEVICE', g, w.ownerHistory(), name, null, w.L('PV array'), w.H(lp), w.H(pds), null, 'SOLARPANEL') // i18n-ignore: IFC file text (element name)
+      : w.make('IFCBUILDINGELEMENTPROXY', g, w.ownerHistory(), name, null, w.L('PV array'), w.H(lp), w.H(pds), null, 'ELEMENT'); // i18n-ignore: IFC file text (element name)
     w.noteGuid(g, id);
     w.contain(id, st);
     w.upsertPset(id, PV_PSET, [['Definition', 'IFCTEXT', defOf(A)], ['ModuleCount', 'IFCINTEGER', A.modules.length], ['DcKwp', 'IFCREAL', r2(A.modules.length * M.wp / 1000)], ['Mount', 'IFCLABEL', A.mount],
@@ -243,7 +243,7 @@ export function calcOneline(w, o = {}) {
   const inverter = o.inverter || STARTER_INVERTER, nInv = o.inverters || 1;
   if (!arrays.length) return { ok: false, key: 'pv.err.noarray' };
   const module = arrays[0].module;
-  const plan = { name: o.name || 'PV system', module, inverter, inverters: nInv, ac: o.ac, panel: o.panel, code: o.code, arrays: [] };
+  const plan = { name: o.name || 'PV system', module, inverter, inverters: nInv, ac: o.ac, panel: o.panel, code: o.code, arrays: [] }; // i18n-ignore: default plan name stored in the saved plan
   const problems = [];
   arrays.forEach((a, i) => {
     const d = designStrings({ modules: a.modules.length, module: a.module, inverter, inverters: 1, ...(o.limits || {}) });

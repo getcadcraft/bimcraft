@@ -2,7 +2,7 @@
 title: Katları, mekânları ve kenarları gösterme ve gizleme
 summary: Bir binanın içini görmek için katları kapatın, odaları ve mekânları gösterin ve kenar çizgilerini açıp kapatın.
 keywords: katlar, seviyeler, döşemeler, gizle, izole et, odalar, mekânlar, ifcspace, kenarlar, görünürlük, kesit
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## Ne yapacaksınız

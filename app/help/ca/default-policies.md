@@ -2,7 +2,7 @@
 title: "Polítiques per defecte: definiu amb què comença un edifici nou"
 summary: Indiqueu una vegada quin tipus de mur, nivells, primer full, etiquetes LOD, unitats i eina té un edifici nou en començar, per a projectes mètrics i imperials, i compartiu les polítiques a tota l'oficina com un fitxer petit.
 keywords: per defecte, valors per defecte, polítiques per defecte, política, estàndard de l'oficina, valors per defecte de l'oficina, plantilla, edifici nou, primer tipus de mur, mur mètric, obra, LOD, nivell de desenvolupament, primer full, paper, escala, nivells, alçada de planta, noms de nivell, eina Mur, unitats, compartir, exportar, importar, json
-from: 42379aa5
+from: eeeb6b51
 ---
 
 ## Què farà

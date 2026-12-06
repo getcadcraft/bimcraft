@@ -2,7 +2,7 @@
 title: Revizija modela: prostorije, oznake, LOD, kolizije i interfejsi
 summary: Pokrenite gotove provjere za neimenovane prostorije, nedostajuće oznake, elemente ispod nivoa razvoja koji traži faza projekta, kolizije između disciplina i interfejse LOD 350. Samo savjet: ništa se ne blokira.
 keywords: revizija, provjera, neimenovana prostorija, nedostajuća oznaka, oznaka, lod, nivo razvoja, prekretnica, faza, kolizija, disciplina, koordinacija, interfejs, lod 350, otvor, nadvoj, greda, prodor, zaštitna cijev, cijev, kanal, problemi, izvještaj o provjeri, savjetodavno
-from: cc83a14d
+from: 89006c59
 ---
 
 ## Šta ćete raditi

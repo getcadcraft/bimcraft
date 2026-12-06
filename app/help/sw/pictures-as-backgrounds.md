@@ -2,7 +2,7 @@
 title: Weka picha chini ya mpango
 summary: Weka picha ya PNG, JPEG au WebP (mpango uliochanganuliwa, mchoro wa mkono, picha ya eneo, picha ya angani) chini ya mpango wa kiwango au kwenye ndege wima, pima kwa pointi mbili, sogeza, geuza, fifisha na funga, ione kwenye 3D na kwenye PDF ya mpango, na uiweke pamoja na modeli kwenye kifurushi.
 keywords: picha, mandharinyuma, PNG, JPEG, WebP, changanuzi, mchoro wa mkono, picha, angani, mpango wa eneo, skeli, uwazi, funga, mkeka chini, fuatilia
-from: e3c78d1f
+from: 2f5ff5b4
 ---
 
 ## Weka picha

@@ -2,7 +2,7 @@
 title: Shiko disa modele IFC së bashku
 summary: Shto skedarë IFC të tjerë në skenë, si arkitektura, struktura dhe shërbimet, shiheni ata në të njëjtat koordinata, zhvendos njërin, fshih njërin dhe zgjidh cilin redakton.
 keywords: federim, federatë, model i federuar, disa modele, skedarë të shumtë, kombino, mbivendos, koordinim, disiplinë, strukturë, mep, shërbime, zhvendosje, zhvendos modelin, modeli aktiv, shto një model
-from: df0efbbf
+from: 39de34c6
 ---
 
 ## Çfarë do të bëni

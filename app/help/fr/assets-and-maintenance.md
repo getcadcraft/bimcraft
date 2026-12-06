@@ -2,7 +2,7 @@
 title: Conserver les données des équipements et un registre de maintenance dans le modèle
 summary: Utilisez le modèle IFC remis pour exploiter le bâtiment : fabricant, modèle, numéro de série, garantie et durée de vie des équipements et appareillages, et un registre des travaux de maintenance effectués, le tout écrit dans l'IFC.
 keywords: remise, certificat d'achèvement, certificat de conformité, récolement, dossier de remise, ressources, registre des ressources, gestion des installations, fm, exploitation, maintenance, service, garantie, numéro de série, code-barres, fabricant, constructeur, modèle, durée de vie, cobie, jumeau numérique, en retard, échéance, ordre de travail
-from: b84ac492
+from: ff3ac957
 ---
 
 L'onglet {{ui:Ressources}} du panneau de droite transforme le modèle IFC ouvert en registre des équipements du bâtiment. Tout est écrit dans l'IFC lui-même, dans les ensembles de propriétés et les tâches propres à IFC, de sorte que le prochain programme qui ouvrira le fichier les lira aussi. Rien n'est téléversé et aucun serveur n'est nécessaire : enregistrez l'IFC pour le conserver.

@@ -1,43 +1,43 @@
 ---
 title: Innenwandansichten
-summary: Erstellen Sie ein Blatt, das die vier Wände eines Raums von innen zeigt, mit Bemaßung und Tags, und speichern Sie es als PDF.
-keywords: Innenwandansicht, Raum, Wand, Schrank, Küche, Ansicht, Blatt, PDF, Bemaßung, Tag, Raum (Space), A-501
-from: 1e3a70a8
+summary: Ein Blatt erstellen, das die vier Wände eines Raums von innen zeigt, mit Maßen und Kennzeichnungen, und es als PDF speichern.
+keywords: Innenwandansicht, Raum, Wand, Schrank, Küche, Ansicht, Blatt, PDF, Bemaßung, Kennzeichnung, Raum, A-501
+from: 4dc3e4c3
 ---
 
 ## Was Sie tun
 
-Wählen Sie einen Raum und erhalten Sie ein Blatt, das seine vier Wände so zeigt, wie Sie sie von innen sehen. Es ist für Küchen, Bäder und alle Räume gedacht, in denen Sie die Schränke, Türen und Fenster an jeder Wand sehen müssen.
+Wählen Sie einen Raum und erhalten Sie ein Blatt, das seine vier Wände so zeigt, wie Sie sie von innen sehen würden. Es ist für Küchen, Bäder und jeden Raum gemacht, in dem Sie die Schränke, Türen und Fenster an jeder Wand sehen müssen.
 
-## Blatt erstellen
+## Das Blatt erstellen
 
-1. Raum wählen. Im Plan bei eingeschaltetem {{ui:Zeichnen}} im Raum klicken. In der 3D-Ansicht oder der Modellstruktur den Raum (einen IfcSpace) wählen.
-2. Unter **Eigenschaften** auf {{ui:Innenwandansichten…}} klicken.
-3. Das Dialogfeld öffnet sich mit dem Blatt.
-4. Auf {{ui:PDF herunterladen}} klicken, um es zu speichern. Die Datei heißt „<file> — Interior elevations — <room>.pdf“ und ist ein Vektor-PDF.
-5. Wenn Sie fertig sind, auf {{ui:Schließen}} klicken.
+1. Wählen Sie den Raum. Im Grundriss klicken Sie bei eingeschaltetem {{ui:Zeichnen}} innerhalb des Raums. In der 3D-Ansicht oder im Modellbaum wählen Sie den Raum (einen IfcSpace).
+2. Klicken Sie in den **Eigenschaften** auf {{ui:Innenwandansichten…}}.
+3. Der Dialog öffnet sich mit dem Blatt.
+4. Klicken Sie auf {{ui:PDF herunterladen}}, um es zu speichern. Die Datei heißt „<Datei> — Innenwandansichten — <Raum>.pdf“ und ist ein Vektor-PDF.
+5. Klicken Sie auf {{ui:Schließen}}, wenn Sie fertig sind.
 
 ## Was das Blatt zeigt
 
-Das Blatt hat vier Ansichten, zwei mal zwei, im selben Maßstab: dem größten Standardmaßstab, der passt. Sie heißen **Nordwand**, **Ostwand**, **Südwand** und **Westwand**. Ein Schriftfeld trägt die Blattnummer A-501, den Titel „Innenwandansichten — “ mit der Raumnummer und dem Raumnamen, das Projekt und das Datum.
+Das Blatt hat vier Ansichten, zwei mal zwei, in einem Maßstab: dem größten Standardmaßstab, der passt. Sie heißen **Nordwand**, **Ostwand**, **Südwand** und **Westwand**. Ein Schriftfeld trägt die Blattnummer A-501, den Titel „Innenwandansichten — “ mit der Raumnummer und dem Namen, das Projekt und das Datum.
 
-Jede Ansicht ist mitten durch den Raum geschnitten und zeigt die Wand auf dieser Seite. Die Seitenwände und alles, was in ihnen ausgeschnitten ist, etwa ein Fenster, erscheinen als graue Schnittfläche um die Ansicht. Die Ansicht endet kurz hinter der Wandfläche, sodass nichts hinter der Wand sichtbar wird.
+Jede Ansicht wird durch die Mitte des Raums geschnitten und blickt auf die Wand dieser Seite. Die Seitenwände und alles, was in ihnen geschnitten ist, etwa ein Fenster, erscheinen als graue Schnittflächen um die Ansicht herum. Die Ansicht endet kurz hinter der Wandfläche, sodass nichts hinter der Wand zu sehen ist.
 
-Jede Ansicht enthält:
+Jede Ansicht zeigt:
 
-- die Breite des Raums darunter, von Innenseite zu Innenseite;
-- die Höhe des Raums daneben, vom Boden bis zur darüberliegenden Ebene;
-- ein quadratisches Tag an jeder Tür und ein sechseckiges Tag an jedem Fenster in dieser Wand, mit ihrer Kennung (D1, W1 usw.);
-- ein kreisförmiges Tag mit der Positionsnummer an jedem Bibliothekselement, das vor dieser Wand platziert ist: Schränke, Armaturen und Geräte.
+- die Breite des Raums darunter, von Innenfläche zu Innenfläche;
+- die Höhe des Raums daneben, vom Boden bis zum darüberliegenden Geschoss;
+- eine Kennzeichnung an jeder Tür und jedem Fenster in dieser Wand, mit ihrer Marke (D1, W1 und so weiter): ein Rechteck bei Türen und ein Sechseck bei Fenstern, sofern das Projekt nichts anderes sagt (siehe [Türen und Fenster](topic:doors-and-windows), Kennzeichnungsformen);
+- eine kreisförmige Kennzeichnung mit der Positionsnummer an jedem Bibliothekselement, das vor dieser Wand platziert ist: Schränke, Armaturen und Geräte.
 
 :::note
-Die Ansichten werden bei jedem Öffnen des Dialogfelds aus dem Modell erstellt und stimmen daher immer mit ihm überein. Verschieben Sie einen Schrank und öffnen Sie das Dialogfeld erneut.
+Die Ansichten werden jedes Mal aus dem Modell erstellt, wenn Sie den Dialog öffnen, sodass sie immer dazu passen. Verschieben Sie einen Schrank und öffnen Sie den Dialog danach erneut.
 :::
 
 ## Auf Ihren eigenen Blättern
 
-Jede Wand jedes Raums ist außerdem eine Ansicht, die Sie auf einem eigenen Blatt platzieren können: Klicken Sie im Projektbrowser auf {{ui:Neues Blatt}} und fügen Sie dann unter **Innenwandansichten** „101 Küche — Nordwand“ und die übrigen hinzu. Sie kommt mit denselben Bemaßungen und Tags.
+Jede Wand jedes Raums ist auch eine Ansicht, die Sie auf ein selbst erstelltes Blatt setzen können: Klicken Sie im Projektbrowser auf {{ui:Neues Blatt}} und fügen Sie dann unter **Innenwandansichten** „101 Küche — Nordwand“ und die anderen hinzu. Sie kommt mit denselben Maßen und Kennzeichnungen.
 
 ## Noch nicht umgesetzt
 
-Innenwandansichten im erzeugten Zeichnungssatz (sie kommen aus den **Eigenschaften** des Raums oder aus Ihren eigenen Blättern), Räume, die nicht überwiegend rechteckig sind (die Ansicht zeigt an jeder Seite des Raumkastens ein Quadrat), Zeichnen, Notizen oder eigene Bemaßungen darauf sowie die Auswahl, welche Wände gezeigt werden. Siehe [Was noch nicht umgesetzt ist](topic:not-built-yet).
+Innenwandansichten im erzeugten Zeichnungssatz (sie entstehen aus den **Eigenschaften** eines Raums oder auf Ihren eigenen Blättern), Räume, die nicht überwiegend rechteckig sind (die Ansicht zeigt an jeder Seite des Raumkastens ein Quadrat), Zeichnen, Hinweise oder eigene Bemaßungen darauf und die Auswahl, welche Wände gezeigt werden. Siehe [Was noch nicht umgesetzt ist](topic:not-built-yet).

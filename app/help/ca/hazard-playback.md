@@ -2,7 +2,7 @@
 title: Reprodueix una inundació, un vent o un terratrèmol a l'edifici
 summary: Aigua que puja per les sales, pressió del vent a cada planta o un terratrèmol que sacseja les plantes, reproduïts en una planta o un alçat amb un control lliscant de temps. Models simples amb les hipòtesis llistades; no és una comprovació normativa ni un disseny estructural.
 keywords: risc, inundació, vent, terratrèmol, sísmic, deriva, balanceig, cortant de base, nivell de l'aigua, clima, escenari, nivell del mar, reproducció, planta, període
-from: ff0d34d1
+from: cf376286
 ---
 
 La secció {{ui:Reproducció de risc}} del tauler de l'esquerra reprodueix un risc sobre el model IFC obert. No es canvia res del model.

@@ -20,6 +20,7 @@ import { memberSpec, sectionFamilies, sectionNames, sectionLabel, sectionRecord 
 import { ModelWriter } from './model-write.js';
 import { fmtLen, parseLen, isMetric } from './model-units.js';
 import { el } from './ui-util.js';
+import { mountRack } from './plantsteel-bim-ui.js';   // 0.13 FX.745 P6a: Structure > Pipe rack
 
 /** The section selects (a family, then its sizes), shared with the Column tool (model-grids-ui.js). */
 export function fillFamilies(sel, cur) {
@@ -181,7 +182,7 @@ export function mountStructure(modelUi) {
     hint: (name) => (name === 'footing' ? 'struct.hint.footing' : 'struct.hint.beam'),
     typed: () => false,
     classes: /^Ifc(Beam|Footing|Pile)$/,
-    snapCtx(ctx) { if (A.S.tool === 'beam' || A.S.tool === 'footing') ctx.gridPoints = [...(ctx.gridPoints || []), ...R.cols.filter((c) => c.storey === A.S.level).map((c) => c.at)]; },
+    // 0.12.2 FX.718: column centres (and corners) are in every tool's snap list now (snap-feats-ui.js); no beam / footing-only list any more
     move(p, e) { R.hover = (A.S.tool === 'beam' && R.a ? A.snapFrom(p, e, R.a) : A.snapAt(p, e)).p; },
     click(p, e) {
       if (A.S.tool === 'footing') { placeAt([A.snapAt(p, e).p]); return; }
@@ -224,6 +225,9 @@ export function mountStructure(modelUi) {
         o.hud = { p, text: t('struct.ft.hud', { top: L(f.top) }) };
       }
     },
+    /** MW.45 Create similar: the picked beam as the reader gives it, and the Beam tool taking a beam's settings. */
+    similarSource(it) { const b = it?.kind === 'beam' ? R.beams.find((x) => x.guid === it.guid) : null; return b ? { ...b, kind: 'beam' } : null; },
+    applySimilar(s) { Object.assign(R.beam, s); bindRows(); A.drawOverlay(); },
     pick(key) {
       const k = A.kb();
       const b = R.beams.find((x) => k + x.id === key);
@@ -330,6 +334,7 @@ export function mountStructure(modelUi) {
   // the Schedules list: three more tables
   const schedSel = A.root.querySelector('[data-msched-kind]');
   for (const [key, label] of [['columns', 'struct.sch.columns'], ['beams', 'struct.sch.beams'], ['footings', 'struct.sch.footings']]) if (schedSel && !schedSel.querySelector('option[value="' + key + '"]')) schedSel.append(el('option', { value: key }, t(label)));
+  mountRack(A);   // 0.13 FX.745 P6a: the Pipe rack button beside Footing (plantsteel-bim-ui.js)
   if (typeof window !== 'undefined') window.bimcraftStructure = { state: R, api: A };   // for tests
   return { state: R };
 }

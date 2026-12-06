@@ -2,7 +2,7 @@
 title: Escena ojepe ambue programa-pe
 summary: Guardar escena USD archivo térã glTF archivo ambue programa-pe ojeporúva, térã ojepe Studio-gui peteĩ programa ko computadora-pe.
 keywords: abrir en, usd, gltf, glb, exportar, programa de render, archviz, studio, usdview, enviar, traspaso, paquete, carpeta unreal
-from: 0a6559ee
+from: 8252d4d7
 ---
 
 Ojerovia **Abrir en** entrada Motor lísta-gui de {{ui:Render}} escena ambue programa-pe ogueraha haguã. Ndoguerúi nada modelo-pe.

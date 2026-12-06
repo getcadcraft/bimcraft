@@ -2,7 +2,7 @@
 title: Model iz skeniranja
 summary: Kratki vodič od laserskog skena do zidova: otvorite oblak točaka uz novu zgradu, poravnajte ga s razinom i ocrtajte njegove zidove na tlocrtu.
 keywords: skeniranje, lasersko skeniranje, oblak točaka, izvedeno stanje, postojeća zgrada, snimanje, ocrtavanje, skeniranje u BIM, model iz skeniranja, isječak, poravnaj, okomito, LAS, LAZ, E57, PLY
-from: ce3b9b37
+from: 9a2fee62
 ---
 
 ## Što ćete učiniti

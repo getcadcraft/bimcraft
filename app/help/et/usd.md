@@ -2,7 +2,7 @@
 title: Mudeli eksportimine USD-na
 summary: Kirjuta avatud IFC-mudelid USD-na renderdamiseks, stseenide kokkupanekuks ja teistele 3D-programmidele, iga elemendi IFC-klassi, GlobalId ja omadustega.
 keywords: usd, usda, usdc, usdz, openusd, eksport, ifc, globalid, omadused, korrused, erialad, stseeni kokkupanek, archviz, renderdamine
-from: 2be5f7b8
+from: 579b7d32
 ---
 
 {{ui:USD}} tööriistaribal kirjutab avatud oleva (kõik mudelid, seotud mudelid seal, kus need paigutasid) ühe USD-failina.

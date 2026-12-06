@@ -2,7 +2,7 @@
 title: Kopiëren, plakken en dupliceren van bibliotheekitems
 summary: Kopieer een geplaatst bibliotheekitem en plak het waar u klikt, op dezelfde plaats naast het origineel, of in een ander model; kopieer de eigenschappen van andere elementen als tekst; ongedaan maken en opnieuw.
 keywords: kopiëren, plakken, dupliceren, klembord, plakken op dezelfde plaats, knippen, verwijderen, alles selecteren, ongedaan maken, opnieuw, menu Bewerken, meer, bibliotheekitem, plaatsing, herhalen, array
-from: 6ac15931
+from: ef5f171c
 ---
 
 ## Wat u gaat doen

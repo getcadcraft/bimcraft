@@ -2,7 +2,7 @@
 title: Điểm bố trí và kiểm tra hoàn công
 summary: Đánh số các vị trí tổ thi công bố trí từ mô hình — tâm cột, đầu tường, bulông neo, ống xuyên, bất kỳ phần tử nào bạn chọn — ghi chúng cho máy toàn đạc, rồi đọc lại các điểm hoàn công của tổ và xem chỗ nào sai lệch.
 keywords: điểm bố trí, bố trí, đóng cọc, máy toàn đạc, khảo sát, tệp điểm, csv, txt, pnezd, penzd, xyz, bắc, đông, cao độ, hoàn công, kiểm tra, dung sai, sai lệch, bulông neo, tâm cột, đầu tường, ống xuyên, tọa độ khảo sát, chuyển đổi bản đồ
-from: acea9606
+from: 00e14a8c
 ---
 
 Thẻ {{ui:Điểm}} bên phải tạo các điểm mà tổ thi công bố trí ngoài công trường từ mô hình đang mở, và kiểm tra các điểm họ đo sau đó.

@@ -2,7 +2,7 @@
 title: Guardar datos de recursos y un registro de mantenimiento en el modelo
 summary: Usá el modelo IFC entregado para operar el edificio: fabricante, modelo, número de serie, garantía y vida útil de equipos y artefactos, y un registro de los mantenimientos hechos, todo escrito en el IFC.
 keywords: entrega, certificado de finalización, certificado de ocupación, as-built, paquete de entrega, recursos, registro de activos, gestión de instalaciones, fm, operación, mantenimiento, servicio, garantía, número de serie, código de barras, fabricante, marca, modelo, vida útil, entrega, cobie, gemelo digital, vencido, por vencer, orden de trabajo
-from: b84ac492
+from: ff3ac957
 ---
 
 La pestaña {{ui:Assets}} del panel derecho convierte el modelo IFC abierto en un registro de los equipos del edificio. Todo se escribe en el propio IFC, en conjuntos de propiedades y tareas propias de IFC, así que el próximo programa que abra el archivo también lo lee. No se sube nada y no hace falta ningún servidor: guardá el IFC para conservarlo.

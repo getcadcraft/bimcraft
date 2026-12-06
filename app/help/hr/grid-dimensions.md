@@ -2,7 +2,7 @@
 title: Kotiranje mreže osi
 summary: Prikaži razmak između susjednih linija mreže osi i ukupnu veličinu mreže na planu svake etaže; sprema se u IFC i prati mrežu kad se linije promijene.
 keywords: mreža osi, kote mreže osi, kota, razmak, polja, ukupna veličina, oznake osi, stupna mreža, tlocrt, list
-from: aaea5d08
+from: 731c6299
 ---
 
 ## Što ćete učiniti

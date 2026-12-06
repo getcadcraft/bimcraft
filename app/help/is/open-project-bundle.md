@@ -2,7 +2,7 @@
 title: Opna verkefnapakka
 summary: Verkefnapakki er ein zip-skrá með líkani, sýnum þess, blöðum og eiginleikahópum. Opnaðu hann, sýndu sýn með hæð og lögum, opnaðu blað og sjáðu eiginleika í hópum verkefnisins.
 keywords: pakki, verkefnapakki, ccbundle, zip, sýnir, sýnakort, blöð, blaðabók, lagasamsetning, eiginleikahópar, staðlar, pln, sniðmát
-from: b5b86e8f
+from: f027c25d
 ---
 
 ## Það sem þú gerir

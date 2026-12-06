@@ -2,7 +2,7 @@
 title: Suriin ang mga tubo at duct laban sa istruktura
 summary: Patakbuhin ang mga handang clash set ng mga tubo at duct laban sa mga pader, slab, biga at haligi, hanapin ang mga run na mas malapit sa istruktura kaysa sa insulation at gap nila, at ilista ang mga opening na kailangan ng mga run sa mga pader at slab bilang CSV at BCF.
 keywords: mep, clash, clash check, coordination, istruktura, pader, slab, biga, haligi, clearance, soft clash, insulation, gap, opening, openings, penetration, sleeve, core, builder's work, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Ano ang gagawin mo

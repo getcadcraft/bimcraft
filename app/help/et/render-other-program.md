@@ -2,7 +2,7 @@
 title: Joonista pilt teise programmiga
 summary: Meie enda kiirte jälgija joonistab Renderda pildi; teine programm saab seda joonistada ainult renderdusmootori lisandmooduli kaudu CadCraft Studios. Mis kaasa läheb ja miks mõned programmid kunagi ei ole pakutud.
 keywords: renderda, mootor, väline programm, lisandmooduli mootor, studio, taust, järjekord, usd, gltf, joonistatud, blender, gpl
-from: 652b413c
+from: d7eb620b
 ---
 
 Pildi {{ui:Renderda}} dialoogis joonistavad **meie enda mootorid**: Kiire ja Kiirte jälgija, brauseris ja CadCraft Studios. Teine programm saab seda joonistada ainult siis, kui seda toob **renderdusmootori lisandmoodul**: vt [Renderdusmootori lisamine lisandmooduliga](topic:render-engine-addons). Stseeni viimiseks teise programmi ja töö jätkamiseks seal kasuta [Ava stseen teises programmis](topic:render-open-in) või [Saada stseen mängumootorisse](topic:render-unreal).

@@ -2,7 +2,7 @@
 title: Etapas do projeto, do briefing às instruções de obra
 summary: Comece com um briefing com áreas-alvo e veja Atende ou Falta conforme você desenha, compare opções de concepção com ele, vincule especificações e detalhes aos tipos, revise desenhos de fabricação e registre instruções de obra nos elementos.
 keywords: briefing, quadro de áreas, área-alvo, ambientes, opções de concepção, opções, volumetria, orçamento, especificação, spec, detalhe, detalhe construtivo, tipo, desenho de fabricação, revisão, aprovar, reenviar, instrução de obra, revisão, causa, campo, etapa
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## O que você vai fazer

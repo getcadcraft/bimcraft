@@ -2,7 +2,7 @@
 title: Plaas 'n prent onder die plan
 summary: Plaas 'n PNG-, JPEG- of WebP-prent ('n geskandeerde plan, 'n skets, 'n terreinfoto, 'n lugfoto) onder 'n vlak se plan of op 'n vertikale vlak, skaal dit deur twee punte, skuif, draai, vervaag en sluit dit vas, sien dit in 3D en in die plan-PDF, en hou dit langs die model in 'n bundel.
 keywords: prent, beeld, agtergrond, PNG, JPEG, WebP, skandeer, skets, foto, lugfoto, terreinplan, skaal, ondeursigtigheid, sluit vas, onderlaag, naspoor
-from: e3c78d1f
+from: 2f5ff5b4
 ---
 
 ## Plaas 'n prent

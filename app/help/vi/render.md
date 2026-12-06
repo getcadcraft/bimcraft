@@ -2,7 +2,7 @@
 title: Kết xuất ảnh của mô hình
 summary: Tạo một ảnh ban ngày của khung nhìn 3D: bầu trời, mặt trời ở vĩ độ của công trình, bóng mềm, cửa kính; với WebGPU, dò đường trên card đồ họa với bầu trời, camera, trộn ánh sáng, chỉnh màu, sương mù và hàng đợi kết xuất.
 keywords: kết xuất, cài đặt sẵn, cài đặt sẵn cảnh, nội thất, ngoại thất, khung nhìn mặt cắt, ban đêm, một cú nhấp, dò đường, dò tia, chiếu sáng toàn cục, phản xạ, khúc xạ, chất lượng cao, ảnh, ảnh chân thực, thực tế, hình ảnh, png, ảnh tĩnh, bầu trời, mặt trời, ánh sáng ban ngày, bóng, bóng mềm, che khuất môi trường, kính, cửa sổ, kim loại, vật liệu, độ phơi sáng, độ sáng, trời âm u, hoàng hôn, studio, trình bày, trực quan hóa, webgpu, khử nhiễu, bầu trời vật lý, hdri, ies, độ sâu trường ảnh, toàn cảnh, cân bằng trắng, trộn ánh sáng, lớp kết xuất, exr, png 16 bit, sương mù, caustics, hàng đợi kết xuất
-from: beb74cc7
+from: fe98df4c
 ---
 
 {{ui:Kết xuất}} trên thanh công cụ tạo một ảnh của khung nhìn 3D trông như ánh sáng ban ngày: bầu trời, mặt trời ở vị trí mà vĩ độ của công trình đặt nó, bóng mềm, ánh sáng từ toàn bộ bầu trời làm tối các góc, và màu sắc có thể trông như kính hoặc kim loại. Mô hình và tệp không bị thay đổi.

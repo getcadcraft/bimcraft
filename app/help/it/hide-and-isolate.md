@@ -2,7 +2,7 @@
 title: Nascondere, isolare e rendere trasparenti gli elementi
 summary: Selezionare più elementi, nasconderli, mostrare solo quelli, oppure mostrarli con tutto il resto trasparente, e poi riportare tutto visibile.
 keywords: nascondi, isola, trasparenza, trasparente, fantasma, raggi X, mostra tutto, rendi visibile, selezione multipla, selezione di più elementi, clic con Ctrl, clic con Shift, visibilità
-from: 97e98b8c
+from: 08748fc5
 ---
 
 ## Cosa si ottiene

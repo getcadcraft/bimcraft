@@ -2,7 +2,7 @@
 title: Pikat për vendosje dhe kontrollet si të ndërtuar
 summary: Numëro vendet nga të cilat ekipi vendos nyjet nga modeli — qendrat e kolonave, skajet e mureve, bulonat e ankorimit, manikat, çdo element që zgjedh — shkruaji për një stacion total, dhe lexo pastaj pikat si të ndërtuara të ekipit dhe shiko çfarë është jashtë.
 keywords: pika vendosjeje, vendosje, vendos, shënim në terren, stacion total, rilevim, skedar pikash, csv, txt, pnezd, penzd, xyz, veri, lindje, kotë, si e ndërtuar, si-ndërtuar, kontroll, tolerancë, devijim, bulona ankorimi, qendrat e kolonave, skajet e mureve, manika, koordinatat e rilevimit, konvertim harte
-from: acea9606
+from: 00e14a8c
 ---
 
 Tab-i {{ui:Pikat}} në të djathtë krijon pikat që një ekip i vendos në terren nga modeli i hapur, dhe kontrollon pikat që mat më pas.

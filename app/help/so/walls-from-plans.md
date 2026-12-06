@@ -2,7 +2,7 @@
 title: Darbiyada qorshayaasha (PDF ama skaan)
 summary: Bogagga PDF, ama naqshad skaan la sameeyay, u beddel darbiyo, albaabyo iyo daaqado, heer kasta bog kasta, oo bogga hoosta qorshe kasta lagu hayo.
 keywords: pdf, qorshayaasha, qorshayaal, skaan, naqshad skaan la sameeyay, tiff, raad, darbiyo PDF-ka ka, darbiyo skaanka ka, heerarka, bogagga, miisaan, albaabyo, daaqado, furitaan, sill, hoosta
-from: b70d9db7
+from: 1939c396
 ---
 
 ## Waxa aad samayn doontid

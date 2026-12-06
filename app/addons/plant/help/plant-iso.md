@@ -12,8 +12,8 @@ Select one or more pipe runs in the model, then {{ui:Export}} › **Isometric of
 
 ## What is on it
 
-- The pipe on its centre line in the usual 30° projection: east to the right and up, north to the left and up, up stays up. The north arrow shows the plant's north.
-- A dimension on every leg: its true length along the pipe, in millimetres, or feet and inches for a drawing in inches.
+- The pipe on its center line in the usual 30° projection: east to the right and up, north to the left and up, up stays up. The north arrow shows the plant's north.
+- A dimension on every leg: its true length along the pipe, in millimeters, or feet and inches for a drawing in inches.
 - The elevation at each end and where the run changes level; the run's tag.
 - A weld dot at each elbow, valves as symbols turned along the pipe, a flow arrow.
 - Spool balloons with the numbers BimCraft gave a steel run when it was cut into spools (Pipes and ducts › Spools); nothing is numbered twice.

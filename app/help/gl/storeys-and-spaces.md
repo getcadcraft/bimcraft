@@ -2,7 +2,7 @@
 title: Mostrar e ocultar pisos, espazos e arestas
 summary: Desactive pisos para ver o interior dun edificio, mostre cuartos e espazos e active ou desactive as liñas das arestas.
 keywords: pisos, niveis, andares, ocultar, illar, cuartos, espazos, ifcspace, arestas, visibilidade, sección
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## Que vai facer

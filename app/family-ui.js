@@ -41,6 +41,7 @@ const CSS = `
 .bc-fam-dlg th, .bc-fam-dlg td { text-align: left; padding: .2rem .35rem; border-bottom: var(--pen-1, 1px) solid var(--line); vertical-align: middle; }
 .bc-fam-dlg td.bc-fam-n { text-align: right; font-variant-numeric: tabular-nums; }
 .bc-fam-dlg .bc-fam-acts { display: flex; flex-wrap: wrap; gap: .3rem; }
+.bc-fam-dlg .bc-fam-acts > .bc-dlg-field { margin-bottom: 0; }   /* 2026-12-04: so Make the size sits on the Size name field's line */
 .bc-fam-dlg .bc-fam-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: .3rem .75rem; margin: .3rem 0; }
 .bc-fam-dlg .bc-fam-grid label { display: grid; gap: .1rem; font-size: var(--fs-sm, .875rem); }
 .bc-fam-dlg .bc-fam-grid label.bc-fam-yn { display: flex; gap: .35rem; align-items: center; }

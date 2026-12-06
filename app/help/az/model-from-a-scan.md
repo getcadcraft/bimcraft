@@ -2,7 +2,7 @@
 title: Skan əsasında model
 summary: Lazer skanından divarlara qısa təlimat: yeni binanın yanında nöqtə buludunu açın, onu səviyyə ilə düzləşdirin və divarlarını planda izləyin.
 keywords: skan, lazer skanı, nöqtə buludu, tikildiyi kimi, mövcud bina, planalma, izləmə, skandan BIM-ə, skan əsasında model, kəsik, düzləşdir, düzbucaqlı, LAS, LAZ, E57, PLY
-from: ce3b9b37
+from: 9a2fee62
 ---
 
 ## Nə edəcəksiniz

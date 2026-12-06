@@ -2,7 +2,7 @@
 title: Georefereerimine mis tahes projektsiooniga
 summary: Ütle BimCraftile, millises kaardisüsteemis mudeli koordinaadid on — täieliku EPSG loendi, mis tahes UTM-tsooni või sinu määratletud projektsiooni järgi — ja kasuta seda asukoha, kaardikihtide ja punktipilvede jaoks.
 keywords: projektsioon, koordinaatsüsteem, crs, epsg, utm, utm tsoon, oma projektsioon, proj4, proj-string, prj, wkt, georefereerimine, georefereerimine, kaardi teisendus, ifcprojectedcrs, minu projektsioonid, laiuskraad, pikkuskraad, idakoordinaat, põhjakoordinaat, lambert, gauss-kruger, riigi koordinaatvõrk, riigi ruudustik
-from: 6894c1f2
+from: 4fd6c36f
 ---
 
 Mõned plaanid on joonistatud kaardisüsteemis, mis ei ole lühikeses loendis: UTM-tsoon, riigi võrk või projektsioon, mille keegi on kirja pannud tekstilise definitsioonina. {{ui:Mõõda}} › {{ui:Koordinaatsüsteem…}} võimaldab sul öelda, millist mudel kasutab.

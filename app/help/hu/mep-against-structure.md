@@ -2,7 +2,7 @@
 title: Csövek és légcsatornák ellenőrzése a szerkezettel
 summary: Futtassa a csövek és légcsatornák kész ütközéshalmazait a falakkal, födémekkel, gerendákkal és oszlopokkal, keresse meg azokat a vezetékeket, amelyek a szigetelésüknél és a megadott résnél közelebb futnak a szerkezethez, és sorolja fel a vezetékekhez szükséges nyílásokat CSV-ben és BCF-ben.
 keywords: mep, ütközés, ütközésvizsgálat, koordináció, szerkezet, falak, födémek, gerendák, oszlopok, szabad távolság, puha ütközés, szigetelés, rés, nyílás, áttörés, védőcső, magfúrás, építési munka, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Mit fog tenni

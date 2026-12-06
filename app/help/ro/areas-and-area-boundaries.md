@@ -2,7 +2,7 @@
 title: Arii și limite de arie
 summary: Măsurați aria brută a clădirii sau aria închiriabilă în interiorul liniilor de limită pe care le desenați sau le luați din pereți și enumerați ariile într-un tabel.
 keywords: arie, arii, limită de arie, schemă de arii, arie brută a clădirii, suprafață brută de planșeu, GFA, închiriabilă, plan de arii, tabel de arii, selectare pereți, neînchisă
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## Ce veți face

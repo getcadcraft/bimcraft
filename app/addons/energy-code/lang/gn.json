@@ -1,5 +1,7 @@
 {
   "@locale": "gn",
+  "@name": "Avañeʼẽ",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "ec.name": "Verificación del código de energía",
   "ec.notice": "Una guía para el diseñador, no un documento de cumplimiento. Compara lo que usted declara con el paquete prescriptivo del código y los mínimos obligatorios. No produce un certificado de cumplimiento y verifica solo la envolvente del edificio. El consultor de energía y la oficina de obras deciden qué cumple.",
   "ec.pack": "Código: {name}. Cifras tomadas de los documentos de la autoridad el {checked}.",
@@ -202,5 +204,14 @@
   "ec.u.give.floor": "Usar U {si} W/m²K en la pérdida de calor ({n} losas de piso, nivel más bajo)",
   "ec.u.env.note": "El botón de cielorraso escribe el U-factor de la tabla de ático, de todo el conjunto, en cada elemento de techo (IfcRoof y losas tipo techo); el botón de piso escribe el U-factor de la tabla de piso elevado en las losas de piso del nivel más bajo. Un paso de deshacer cada uno. Una losa de cielorraso plana bajo un ático no se escribe: cargue la cifra a mano si las cargas se detienen ahí.",
   "ec.u.done.roof": "U {si} W/m²K ({u} Btu/h·ft²·°F) escrito en {n} elementos de techo.",
-  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) escrito en {n} losas de piso."
+  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) escrito en {n} losas de piso.",
+  "ec.err.no-model": "Abrir primero un modelo.",
+  "ec.err.u-range": "El factor U está fuera de rango.",
+  "ec.err.pack": "Ndaikatúi leer el paquete de código energético: {why}",
+  "ec.lib.ribd.empty": "vacío",
+  "ec.lib.ribd.stray_end": "línea {n}: un fin sin objeto",
+  "ec.lib.ribd.not_understood": "línea {n}: no reconocido",
+  "ec.lib.ribd.value": "línea {n}: valor no reconocido",
+  "ec.lib.ribd.not_closed": "el último objeto no está cerrado",
+  "ec.lib.ribd.no_ruleset": "no hay línea de reglas"
 }

@@ -2,7 +2,7 @@
 title: Oppervlakten en oppervlaktegrenzen
 summary: Meet de bruto bouwoppervlakte of de verhuurbare oppervlakte binnen grenslijnen die u tekent of uit de wanden neemt, en zet de oppervlakten in een staat.
 keywords: oppervlakte, oppervlakten, oppervlaktegrens, oppervlakteschema, bruto bouwoppervlakte, GFA, verhuurbaar, oppervlakteplan, staat van oppervlakten, wanden kiezen, niet omsloten
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## Wat u gaat doen

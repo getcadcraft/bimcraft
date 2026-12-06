@@ -22,5 +22,7 @@
   "bt.fit.note": "Ini menyemak kotak peralatan terhadap pepejal dinding, dalam pelan dan dalam ketinggian. Pintu dan tingkap tidak disemak, dan larian aliran tidak mengetahui tentang dinding.",
   "bt.carries": "Model bangunan membawa bilik, dinding dan aras, bukan cara mesin berfungsi: kelajuan, masa dan logik kawalan ialah yang ditetapkan dalam layout dan panel di bawah. Tiada apa di sini ialah pengesahan keselamatan.",
   "bt.undo.layout": "Layout aliran",
-  "bt.undo.anchor": "Penempatan layout aliran"
+  "bt.undo.anchor": "Penempatan layout aliran",
+  "bt.x": "X (mm)",
+  "bt.y": "Y (mm)"
 }

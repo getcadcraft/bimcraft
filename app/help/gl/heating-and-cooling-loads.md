@@ -2,7 +2,7 @@
 title: Estimar cargas de calefacción e refrixeración
 summary: A perda de calor de cada cuarto, a súa calefacción ao longo dun ano por graos-día e o seu pico de refrixeración, a partir do que o delimita no modelo e do valor U de cada elemento, con cada entrada á vista. Unha axuda para o deseño, non un cálculo de cumprimento normativo.
 keywords: enerxía, calefacción, refrixeración, perda de calor, carga de calor, carga de refrixeración, valor u, transmitancia térmica, graos-día, hdd, ventilación, renovacións de aire, ganancias internas, ganancia solar, lambda, condutividade, illamento, deseño preliminar, análise, cuartos, espazos
-from: ec312d20
+from: 28bcb3f6
 ---
 
 Na lapela {{ui:Daylight}}, despois de {{ui:Calculate}}, abra {{ui:Heating and cooling loads}} e prema {{ui:Work out the loads}}. Cada cuarto recibe a súa **perda de calor** nun día de deseño frío, a súa **calefacción ao longo dun ano** e o seu **pico de refrixeración** nun día cálido. Non se sube nada; non cambia nada no modelo a menos que escriba un valor U.

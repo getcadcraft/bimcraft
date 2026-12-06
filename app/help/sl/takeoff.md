@@ -2,7 +2,7 @@
 title: Količine v TakeoffCraft
 summary: En klik pošlje količine modela v TakeoffCraft — stene po tipu, strehe po nagnjeni površini, slemena, poševne grebene in žlebove, temelje, vrata in okna, omarice, električne naprave, tlorisno površino in rezalni seznam lesa — označene na tlorisu vsake etaže, s sestavami paketov za stroke na postavkah.
 keywords: predizmera, količinska predizmera, ocena, ocenjevanje, seznam materialov, kosovnica, takeoffcraft, količine, površina stene, površina strehe, kvadrati, temelj, beton, kubični metri, rezalni seznam, les, paket za stroko, sestava
-from: c5a745af
+from: 62170c53
 ---
 
 ## Kaj boste naredili

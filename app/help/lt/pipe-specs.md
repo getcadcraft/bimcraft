@@ -2,7 +2,7 @@
 title: Vamzdžių specifikacijos, vožtuvai, dempferiai ir gamintojų šeimos
 summary: Sukurkite savo vamzdžių specifikacijas (dydžių lentelės su medžiaga, sujungimu ir šiurkštumu), saugomas modelio faile; įdėkite į trasas vožtuvus, filtrą ir dempferius; įkelkite gamintojo vožtuvo ar įrangos modelį kaip šeimą su jungiamaisiais prievadais.
 keywords: vamzdžio specifikacija, vamzdžių specifikacijos, vamzdynų specifikacija, vamzdynų klasė, pasirinktinis vamzdis, dydžių lentelė, vamzdelis, higieninis vamzdelis, nerūdijantis plienas, žiniaraštis, išorinis skersmuo, sienelės storis, vidinis skersmuo, šiurkštumas, slėgio klasė, csv, json, importas, eksportas, skaičiuoklė, standartas, bpe, din, en 10357, en 10255, vožtuvas, vožtuvai, drosselinė sklendė, balansavimo vožtuvas, reguliavimo vožtuvas, filtras, dempferis, tūrio dempferis, gaisro dempferis, oem, gamintojas, gamintojo modelis, šeima, šeimos, prievadai, jungtis, step, obj, gltf, ifc, radiatorius, konvektorius, skydelinis šildytuvas, oro apdorojimo įrenginys, difuzorius, grotelės
-from: bc2f7c4e
+from: 5ac7b7b4
 ---
 
 ## Ką darysite

@@ -2,7 +2,7 @@
 title: Ký hiệu, Kiểu và Tài sản, mẫu dự án và Quick Kit
 summary: Thư viện có ba loại mục (Ký hiệu, Kiểu, Tài sản). Thêm một Kiểu vào dự án, bắt đầu từ một mẫu dự án được chia sẻ, thêm một Quick Kit, và chia sẻ mẫu, kiểu và bộ của riêng bạn qua trang tải lên của Thư viện.
 keywords: thư viện, ký hiệu, kiểu, tài sản, kiểu tường, kiểu sàn, kiểu mái, kiểu trần, mẫu dự án, mẫu, quick kit, bộ, chia sẻ, tải lên, phiên bản, nhật ký thay đổi, LOD, phân loại, giấy phép, ghi chú từ thực tế
-from: e13b0e67
+from: 52213d1f
 ---
 
 ## Bạn sẽ làm gì

@@ -2,7 +2,7 @@
 title: Sijoita kasveja kirjastosta
 summary: Valitse kasvi kirjaston Kasvit-lähteestä sen pohjakuvasymbolin ja kypsän koon kanssa, ja sijoita se malliin.
 keywords: kasvit, puut, pensaat, maisemointi, lajit, kasviluettelo, kirjasto, cc0, symboli, kypsä koko
-from: be597e59
+from: 68845002
 ---
 
 ## Mitä teet

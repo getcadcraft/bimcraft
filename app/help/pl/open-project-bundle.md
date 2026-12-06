@@ -2,7 +2,7 @@
 title: Otwórz pakiet projektu
 summary: Pakiet projektu to jeden plik zip z modelem, jego widokami, arkuszami i grupami właściwości. Otwórz go, pokaż widok wraz z jego kondygnacją i warstwami, otwórz arkusz i zobacz właściwości w grupach projektu.
 keywords: pakiet, pakiet projektu, ccbundle, zip, widoki, mapa widoków, arkusze, książka arkuszy, kombinacja warstw, grupy właściwości, standardy, pln, szablon
-from: b5b86e8f
+from: f027c25d
 ---
 
 ## Co zrobisz

@@ -2,7 +2,7 @@
 title: Sprawdź elementy betonowe i utwórz obciążenia sejsmiczne
 summary: Ustaw pręty belek i słupów betonowych otwartego modelu, sprawdź je według ACI 318-19, wyznacz zastępcze siły poziome według ASCE 7-22 na sztywnych stropach oraz zobacz dryf kondygnacji. Pomoc dla inżyniera do sprawdzenia.
 keywords: beton, żelbet, ACI 318, ACI 318-19, zbrojenie, belka, słup, ścinanie, strzemiona, sejsmika, trzęsienie ziemi, zastępcza siła boczna, ELF, ASCE 7-22, dryf, dryf kondygnacji, stropy, sztywna tarcza, ciężar kondygnacji, wykorzystanie, konstrukcja, inżynier, analiza
-from: 2f342e72
+from: 2b979335
 ---
 
 Bloki {{ui:Elementy betonowe}} i {{ui:Obciążenia sejsmiczne}} w karcie {{ui:Analiza}} sprawdzają żelbetowe belki i słupy otwartego modelu IFC oraz wyznaczają poziome siły trzęsienia ziemi działające na stropy jego ramy. Są to te same bloki co w DetailCraft; uruchamiane są po analizie z karty {{ui:Analiza}} i zapisywane w IFC razem z pozostałymi ustawieniami analizy.

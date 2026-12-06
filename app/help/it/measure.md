@@ -2,7 +2,7 @@
 title: Misurare distanze, aree delle facce e posizioni in 3D
 summary: Misurare tra due punti di un modello IFC con aggancio ad angoli e spigoli, leggere la differenza lungo X, Y e Z e misurare l'area di una faccia piana.
 keywords: misura, misurazione, distanza, lunghezza, quota, area, area della faccia, aggancio, angolo, spigolo, metro a nastro, righello, distanza di sicurezza, posizione, latitudine, longitudine, lat long, coordinate, georeferenziazione, conversione cartografica, EPSG, rilievo, coordinate est, coordinate nord, WGS 84, datum
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## Cosa si fa

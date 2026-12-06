@@ -2,7 +2,7 @@
 title: İstənilən proyeksiya ilə georeferanslaşdırma
 summary: BimCraft-a modelin koordinatlarının hansı xəritə sistemində olduğunu bildirin — tam EPSG siyahısından, istənilən UTM zonasından və ya özünüzün təyin etdiyiniz proyeksiyadan — və onu Yer, xəritə qatları və nöqtə buludları üçün istifadə edin.
 keywords: proyeksiya, koordinat sistemi, crs, epsg, utm, utm zonası, xüsusi proyeksiya, proj4, proj sətri, prj, wkt, georeferans, georeferanslaşdırma, xəritə çevrilməsi, ifcprojectedcrs, mənim proyeksiyalarım, enlik, uzunluq, şərq koordinatı, şimal koordinatı, lambert, gauss-kruger, dövlət müstəvi koordinatları, milli şəbəkə
-from: 6894c1f2
+from: 4fd6c36f
 ---
 
 Bəzi planlar qısa siyahıda olmayan xəritə sistemində çəkilir: UTM zonası, milli şəbəkə və ya kimsənin mətn təsviri kimi yazdığı proyeksiya. {{ui:Ölç}} › {{ui:Koordinat sistemi…}} modelin hansını istifadə etdiyini bildirməyə imkan verir.

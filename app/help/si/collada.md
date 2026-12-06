@@ -2,7 +2,7 @@
 title: ආකෘතිය Collada ලෙස හෝ Google Earth සඳහා අපනයනය කරන්න
 summary: විවෘත IFC ආකෘති Blender සහ අනෙකුත් 3D වැඩසටහන් සඳහා Collada (.dae) ගොනුවක් ලෙස, හෝ සිතියමේ ආකෘතිය පිහිටි ස්ථානයේ තබන Google Earth පැකේජයක් (.kmz) ලෙස ලියන්න.
 keywords: collada, dae, kmz, kml, google earth, blender, අපනයනය, භූගෝලීය ස්ථානය, භූගෝලීය යොමුව, අක්ෂාංශ, දේශාංශ, ස්ථානය, 3D වැඩසටහන්
-from: 81cfec09
+from: a8e0d703
 ---
 
 {{ui:Collada}} මෙවලම් තීරුවේ (හෝ මෙනු සහ රිබන් විලාසවල ගොනු මෙනුවේ {{ui:Export Collada (.dae, .kmz)…}}) විවෘතව ඇති දේ Collada 1.4.1 ලෙස ලියයි: පෙන්වන සෑම ආකෘතියක්ම, ඔබ ඒවා තැබූ ස්ථානවල ඇති එක්ව සම්බන්ධ කළ (federated) ඒවා ද ඇතුළුව.

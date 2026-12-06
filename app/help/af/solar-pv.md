@@ -2,7 +2,7 @@
 title: PV-sonkragskikkings, skaduwee en opbrengs
 summary: Pas sonkragskikkings op dakke of die grond, skadu hulle uit die model, skat jaarlikse energie, bepaal stringgroottes en maak die enkellyndiagram-data. Alle insette word gewys en die beginmodule en verliese is generies.
 keywords: sonkrag, pv, fotovoltaïes, skikking, module, dak, skaduwee, opbrengs, kwh, kwp, stringgrootte, omsetter, enkellyn, enkele lyn, helling, asimut, ryafstand
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## Wat jy gaan doen

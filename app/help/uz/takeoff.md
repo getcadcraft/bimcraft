@@ -2,7 +2,7 @@
 title: Miqdorlarni TakeoffCraftʼga uzatish
 summary: Bir bosishda modelning miqdorlari TakeoffCraftʼga yuboriladi — turlari boʻyicha devorlar, qiya maydoni boʻyicha tomlar, tom qirralari, qiya qirralar va vodiylar, poydevorlar, eshiklar va derazalar, shkaflar, elektr qurilmalari, qavat maydoni hamda yogʻoch kesish roʻyxati — har bir qavat rejasida belgilangan holda, elementlarda savdo toʻplamlarining yigʻmalari bilan.
 keywords: hajmlarni hisoblash, miqdor boʻyicha hisoblash, smeta, smeta tuzish, materiallar roʻyxati, materiallar spetsifikatsiyasi, takeoffcraft, miqdorlar, devor maydoni, tom maydoni, kvadratlar, poydevor, beton, kub yard, kesish roʻyxati, yogʻoch, savdo toʻplami, yigʻma
-from: c5a745af
+from: 62170c53
 ---
 
 ## Nima qilasiz

@@ -2,7 +2,7 @@
 title: မော်ဒယ်ကို USD အဖြစ် တင်ပို့ရန်
 summary: ဖွင့်ထားသော IFC မော်ဒယ်များကို rendering၊ scene assembly နှင့် အခြား 3D programs အတွက် USD အဖြစ် ရေးပေးသည်၊ element တစ်ခုစီ၏ IFC class၊ GlobalId နှင့် ဂုဏ်သတ္တိများ အပါအဝင်။
 keywords: usd, usda, usdc, usdz, openusd, တင်ပို့ရန်, ifc, globalid, ဂုဏ်သတ္တိများ, ထပ်များ, ဘာသာရပ်, scene assembly, archviz, ရုပ်ပုံဖန်တီးခြင်း
-from: 2be5f7b8
+from: 579b7d32
 ---
 
 toolbar ပေါ်ရှိ {{ui:USD}} သည် ဖွင့်ထားသောအရာအားလုံး (မော်ဒယ်အားလုံး၊ သင်နေရာချထားသော federated မော်ဒယ်များ အပါအဝင်) ကို USD ဖိုင်တစ်ခုအဖြစ် ရေးပေးသည်။

@@ -2,7 +2,7 @@
 title: Symbolipaletti
 summary: Etsi sähkö- ja LVI-symbolit nimen tai kuvan perusteella, merkitse käyttämäsi suosikeiksi ja sijoita ne pohjapiirrokseen yhdellä napsautuksella.
 keywords: symbolipaletti, symbolipalkin painike, seinään kiinnittyminen, symbolit, sähkösymbolit, LVI-symbolit, LVI-pohjapiirros, WC, wc-istuin, käsienpesuallas, allas, kylpyamme, suihku, lattiakaivo, puhdistusaukko, letkuhana, vedenlämmitin, venttiili, porttiventtiili, kylmä vesi, lämmin vesi, jätevesi, tuuletus, viivatyyli, suosikit, haku
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## Mitä teet

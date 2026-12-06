@@ -2,7 +2,7 @@
 title: Spill av en flom, vind eller et jordskjelv på bygningen
 summary: Vann som stiger gjennom rommene, vindtrykk på hver etasje eller et jordskjelv som rister etasjene, spilt av på et plan eller en fasade med en tidsglider. Enkle modeller med antakelsene listet opp; ikke en normkontroll eller en konstruksjonsprosjektering.
 keywords: fare, flom, vind, jordskjelv, seismisk, etasjeforskyvning, sidesvai, grunnskjærkraft, vannstand, klima, scenario, havnivå, avspilling, etasje, egenperiode
-from: ff0d34d1
+from: cf376286
 ---
 
 Delen {{ui:Farefremvisning}} i venstre panel spiller av en fare på den åpne IFC-modellen. Ingenting i modellen endres.

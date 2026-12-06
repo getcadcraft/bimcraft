@@ -13,7 +13,7 @@
  */
 import { readEquipment, portsAt } from './equipment.js';
 import { mountRouteSystems } from './route-systems-ui.js';   // 0.10 MEP.2-4: drainage, water, refrigerant, under the duct router
-import { planDucts, placeNetwork, obstaclesFrom, toPlanOf } from './autoroute.js';
+import { planDucts, placeNetwork, loadsOf, obstaclesFrom, toPlanOf } from './autoroute.js';
 import { DUCT_SYSTEMS } from '../mep-model.js';
 import { ModelWriter } from '../model-write.js';
 import { val } from '../ifc-util.js';
@@ -56,7 +56,8 @@ export function mountAutoroute(ctx) {
       const plan = planDucts(w, { storey: storeyGuid, source: { eq: src.eq.guid, port: src.p.name }, terminals: terms.map((x, i) => ({ eq: x.eq.guid, port: x.p.name, flow: flows[i] })),
         obstacles, system, clearance: clear, rate, h, u: imperial() ? 'in' : 'mm' });
       if (!plan.ok) { S.msg = t('mep.ar.none', { why: t('mep.ar.why.' + (plan.failed?.[0]?.error || 'no-route')) }); return; }
-      await ctx.apply(placeNetwork(plan.specs), t('mep.ar.undo'));
+      const reached = terms.filter((x, i) => !plan.failed.some((f) => Number(f.id) === i));   // only a terminal the network reaches keeps its airflow
+      await ctx.apply(placeNetwork(plan.specs, loadsOf(reached, flows.filter((f, i) => !plan.failed.some((g) => Number(g.id) === i)), imperial())), t('mep.ar.undo'));
       const missed = plan.failed.map((f) => { const x = terms[Number(f.id)]; return (x ? x.label : '?') + ': ' + t('mep.ar.why.' + f.error); });
       S.msg = t('mep.ar.done', { runs: plan.specs.length, terms: terms.length - plan.failed.length, of: terms.length }) + (missed.length ? ' ' + t('mep.ar.missed', { list: missed.join('; ') }) : '');
     } catch (e) {

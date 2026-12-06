@@ -2,7 +2,7 @@
 title: Zbir količina, lista elemenata i specifikacija prostora
 summary: Prebrojte elemente i saberite njihove dužine, površine, zapremine ili bilo koje numeričko svojstvo, grupisano po bilo kom svojstvu; ili prikažite jedan red po elementu; ili napravite specifikaciju prostora sa površinama i zapreminama. Svako se preuzima kao CSV.
 keywords: količina, količine, predmer, zbirovi, zbir, specifikacija, predmer radova, boq, qto, csv, grupiši po, broj, dužina, površina, zapremina, prostori, prostorije, specifikacija prostorija, specifikacija površina, lista elemenata
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## Šta ćete uraditi

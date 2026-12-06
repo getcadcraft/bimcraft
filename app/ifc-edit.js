@@ -44,6 +44,8 @@
 import { withReportedClasses, restoreDrawnClasses } from './report-as-core.js';   // 0.9 D8.12-C
 import { IfcPlacer, undoJournal } from './ifc-place.js';
 import { IfcElements } from './ifc-elements.js';
+import { ModelWriter } from './model-write.js';
+import { pinGuard } from './pin-core.js';
 import { ids } from './ifc-util.js';
 import { t } from "./i18n.js";
 
@@ -71,6 +73,15 @@ export class IfcEditor {
 
   /** A new change: recorded, and what could be redone is gone. */
   record(c) { this.changes.push(c); this.undone = []; return c; }
+
+  /** PY.1: fold every change recorded since `mark` (the length of `changes` then) into ONE undo step, so a script's edits undo and redo together. → the step. */
+  group(mark, label) {
+    const kids = this.changes.splice(mark);
+    if (kids.length < 2) { this.changes.push(...kids); return kids[0] || null; }
+    const g = { kind: 'group', label, verb: '', id: null, journal: [], children: kids };   // journal: [] = "rebuild the view" for the app's undo
+    this.changes.push(g);
+    return g;
+  }
 
   setAttribute(id, attr, value, { record = true } = {}) {
     if (!EDITABLE_ATTRS.includes(attr)) throw new Error(attr + ' cannot be edited.');   // i18n-ignore: developer error (the UI offers only editable attributes)
@@ -150,6 +161,8 @@ export class IfcEditor {
 
   /** Delete elements (with their parts and openings): one change. Refused ones (spatial structure) are listed. */
   removeElements(list, { record = true, label = '' } = {}) {
+    // 0.12.2 FX.716: a pinned element is not deleted, whatever program drew it (pin.js)
+    { const w = new ModelWriter(this.W, this.api, this.mid); for (const id of list) pinGuard(w, this.now(id)); }
     const r = this.elements().remove(list.map((id) => this.now(id)));
     if (!r.removed.length) return r;
     this.reindex();
@@ -202,6 +215,13 @@ export class IfcEditor {
   undo() {
     const c = this.changes.pop();
     if (!c) return null;
+    if (c.kind === 'group') {   // PY.1: a script's changes undo together, newest first
+      const n = c.children.length;
+      this.changes.push(...c.children);
+      for (let i = 0; i < n; i++) this.undo();
+      this.undone.push({ ...c, children: this.undone.splice(this.undone.length - n).reverse() });
+      return c;
+    }
     this.undone.push(c);
     if (c.journal) { undoJournal(this.api, this.mid, c.journal); this.reindex(); return c; }
     if (c.kind === 'attr') this.setAttribute(c.id, c.attr, c.old, { record: false });
@@ -214,6 +234,15 @@ export class IfcEditor {
     const c = this.undone.pop();
     if (!c) return null;
     const keep = this.undone;   // record() would clear the rest of the redo list
+    if (c.kind === 'group') {   // PY.1: the script's changes come back together, oldest first (each as redo() does for one)
+      const n = c.children.length;
+      this.undone.push(...c.children.slice().reverse());
+      for (let i = 0; i < n; i++) this.redo();
+      const n2 = { ...c, children: this.changes.splice(this.changes.length - n) };
+      this.changes.push(n2);
+      this.undone = keep;
+      return n2;
+    }
     const id = this.now(c.id);
     let n;
     try {

@@ -2,7 +2,7 @@
 title: Kontrolli torusid ja kanaleid konstruktsiooni suhtes
 summary: Käivita torude ja kanalite valmis põrkekomplektid seinte, plaatide, talade ja postide vastu, leia lõigud, mis on konstruktsioonile liiga lähedal oma isolatsiooni ja vahe järgi, ning loetle avad, mida lõigud seinte ja plaatide kaudu vajavad, CSV-na ja BCF-na.
 keywords: mep, põrge, põrkekontroll, koordineerimine, konstruktsioon, seinad, plaadid, talad, postid, vahekaugus, pehme põrge, isolatsioon, vahe, ava, avad, läbiviik, hülss, südamik, ehitaja töö, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Mida teed

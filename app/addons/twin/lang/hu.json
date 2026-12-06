@@ -22,5 +22,7 @@
   "bt.fit.note": "Ez a berendezésdobozokat a falak testeivel veti össze, alaprajzban és magasságban. Ajtók és ablakok nincsenek vizsgálva, az anyagáramlás-futtatás pedig nem ismeri a falakat.",
   "bt.carries": "Az épületmodell a helyiségeket, falakat és szinteket tartalmazza, nem a gépek működését: a sebességeket, az időket és a vezérlési logikát az elrendezés és az alábbi panel határozza meg. Ez nem biztonsági ellenőrzés.",
   "bt.undo.layout": "Anyagáramlás-elrendezés",
-  "bt.undo.anchor": "Anyagáramlás-elrendezés helye"
+  "bt.undo.anchor": "Anyagáramlás-elrendezés helye",
+  "bt.x": "X (mm)",
+  "bt.y": "Y (mm)"
 }

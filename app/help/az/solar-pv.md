@@ -2,7 +2,7 @@
 title: Günəş PV massivləri, kölgələnmə və məhsuldarlıq
 summary: Günəş massivlərini damlara və ya yerə quraşdırın, modeldən kölgələndirin, illik enerjini qiymətləndirin, stringləri ölçün və bir xətli diaqram məlumatı yaradın. Bütün girişlər göstərilir, başlanğıc modul və itkilər isə ümumidir.
 keywords: günəş, pv, fotovoltaik, massiv, modul, dam, kölgə, məhsuldarlıq, kWh, kWp, string ölçüsü, invertor, bir xətt, tək xətt, əyilmə, azimut, sıra aralığı
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## Nə edəcəksiniz

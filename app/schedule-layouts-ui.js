@@ -16,6 +16,7 @@
  *   mountScheduleLayouts(modelUi, { status }) → { state(), laid(), openFinishes() }
  */
 import { el } from './ui-util.js';
+import { csvCell } from './util.js';   // the one CSV cell writer: a cell starting with = + - @ gets its guard
 import { ModelWriter } from './model-write.js';
 import { tableCsv } from './ifc-qto.js';
 import { onDefaults } from './defaults-hook.js';
@@ -26,11 +27,13 @@ import { writeXlsx } from './tables/xlsx.js';
 import { readSetups, saveSetupsOp, setupId, withProps, layOut, officeStandard, sheetOf, elementsOf } from './schedule-layouts.js';
 import { finishSet, FINISH_KEYS, WALLFACE_KEYS, withTables, withSetups, underStandard, projectName } from './schedule-data.js';
 import { openFinishesDialog } from './finishes-ui.js';
+import { openCurtainsDialog } from './curtains-ui.js';   // 0.13 MW.54
 import { openSpecDialog } from './spec-ui.js';
 import { specSections, specMarkdown } from './spec-model.js';
 import { grossSideReader } from './quantity-schedules.js';
 import { readMaterials } from './project-materials.js';
 import { fmtArea, fmtFine } from './model-units.js';
+import { readProjectInfo, infoMap } from './project-info.js';
 import { registerDocField, noteFigures, mdTable, mdEscape } from './doc-fields.js';
 
 export function mountScheduleLayouts(modelUi, { status = () => {} } = {}) {
@@ -38,7 +41,7 @@ export function mountScheduleLayouts(modelUi, { status = () => {} } = {}) {
   const P = { panel: new Map(), props: new Map(), all: null, last: null, pending: null, controls: null, memo: null };
   const t = (k, v) => A.t(k, v);
   const W = () => { const ed = A.ed(); return ed ? new ModelWriter(ed.W, ed.api, ed.mid) : null; };
-  const ctx = () => ({ w: W(), units: A.units(), t: A.t, project: projectName(W()), standard: officeStandard() });
+  const ctx = () => { const w = W(); let info = {}; try { info = infoMap(readProjectInfo(w), { yes: A.t('pi.yes'), no: A.t('pi.no') }); } catch (e) { /* no project */ } return { w, units: A.units(), t: A.t, project: projectName(w), standard: officeStandard(), info }; };   // 0.13 MW.83: info = project information words for a heading {@client.name}
   onDefaults(() => { P.memo = null; try { if (A?.S.on) A.refresh(); } catch (e) { /* the plan is not up yet */ } });
 
   // the four finish schedules: one reading per model change
@@ -102,16 +105,21 @@ export function mountScheduleLayouts(modelUi, { status = () => {} } = {}) {
     name.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
     prop.addEventListener('keydown', (e) => { if (e.key === 'Enter') addProp(); });
     // Group by and Totals sit above the table; the rest goes under Download CSV, so the schedule itself stays at the top of the panel
-    const top = el('div', { className: 'bc-sched-layout', 'data-sched-top': '' }, el('div', { className: 'bc-sched-row' }, sel('group', t('sched.group')), sel('totals', t('sched.totals'))));
+    const top = el('div', { className: 'bc-sched-layout', 'data-sched-top': '' }, el('div', { className: 'bc-sched-row' }, sel('group', t('sched.group')), sel('totals', t('sched.totals'))),
+      // 0.13 MW.83: a heading line, with fields of the project information put in by a pick ({@client.name} in the text)
+      el('div', { className: 'bc-sched-row' }, el('label', { className: 'bc-sched-ctl' }, el('span', {}, t('pi.sched.heading')), el('input', { type: 'text', className: 'bc-input', 'data-sched-heading': '', maxLength: 120, placeholder: t('pi.sched.heading.ph'), 'aria-label': t('pi.sched.heading'), autocomplete: 'off' })), sel('headfield', t('pi.sched.addfield'))));
     const root = el('div', { className: 'bc-sched-layout', 'data-sched-layout': '' },
       el('div', { className: 'bc-sched-row' }, prop, btn('prop-add', 'plus-lg', t('sched.prop.add'), () => addProp())),
       el('div', { className: 'bc-sched-row' }, name, btn('save', 'bookmark-plus', t('sched.save'), () => save()), btn('remove', 'x-lg', t('sched.remove'), () => remove())),
       el('div', { className: 'bc-sched-row' }, btn('xlsx', 'file-earmark-spreadsheet', t('sched.xlsx'), () => exportXlsx()), btn('sheets', 'clipboard', t('sched.sheets'), () => copySheets()),
         el('a', { className: 'btn-line btn-sm-cc', href: 'https://sheets.new', target: '_blank', rel: 'noopener noreferrer', 'data-sched-sheets-new': '' }, t('sched.sheets.new'))),   // i18n-ignore: link attributes
       el('p', { className: 'bc-muted', 'data-sched-sheets-note': '' }, t('sched.sheets.note')),
-      el('div', { className: 'bc-sched-row' }, btn('finishes', 'bricks', t('fin.open'), () => openFinishes()), btn('spec', 'card-text', t('spec.open'), () => openSpec())));
+      el('div', { className: 'bc-sched-row' }, btn('finishes', 'bricks', t('fin.open'), () => openFinishes()), btn('curtains', 'layout-sidebar', t('cur.open'), () => openCurtains()), btn('cutplan', 'scissors', t('fin.wp.csv'), () => exportCutPlan()), btn('spec', 'card-text', t('spec.open'), () => openSpec())));
     top.querySelector('[data-sched-group]').addEventListener('change', (e) => setPanel('groupBy', e.target.value));
     top.querySelector('[data-sched-totals]').addEventListener('change', (e) => setPanel('totals', e.target.value));
+    const head = top.querySelector('[data-sched-heading]'), pickf = top.querySelector('[data-sched-headfield]');
+    head.addEventListener('change', () => setPanel('title', head.value.trim()));
+    pickf.addEventListener('change', () => { if (!pickf.value) return; head.value = (head.value + ' {@' + pickf.value + '}').trim(); pickf.value = ''; setPanel('title', head.value); });
     box.before(top);
     (A.root.querySelector('[data-msched-csv]') || box).after(root);
     P.controls = root; P.top = top;
@@ -144,6 +152,13 @@ export function mountScheduleLayouts(modelUi, { status = () => {} } = {}) {
     g.value = !('groupBy' in own) ? '' : own.groupBy === null ? 'none' : own.groupBy;
     tt.replaceChildren(opt('', t('sched.asset')), opt('none', t('sched.totals.none')), opt('grand', t('sched.totals.grand')), opt('groups', t('sched.totals.groups')));
     tt.value = own.totals || '';
+    {   // 0.13 MW.83: the heading line and the project's fields to put in it
+      const hd = P.top.querySelector('[data-sched-heading]'), pf = P.top.querySelector('[data-sched-headfield]');
+      hd.value = own.title || '';
+      let groups = [];
+      try { groups = readProjectInfo(W()).groups; } catch (e) { groups = []; }
+      pf.replaceChildren(opt('', t('pi.sched.pick')), ...groups.flatMap((gr) => gr.fields.map((f) => opt(f.key, gr.name + ' › ' + f.name))));
+    }
     const name = C.querySelector('[data-sched-name]');
     if (document.activeElement !== name && name.dataset.for !== L.kind) { name.value = sc.setup ? sc.setup.name : ''; name.dataset.for = L.kind; }
     C.querySelector('[data-sched-remove]').hidden = !sc.setup;
@@ -187,6 +202,17 @@ export function mountScheduleLayouts(modelUi, { status = () => {} } = {}) {
     try { await navigator.clipboard.writeText(text); status(t('sched.sheets.copied', { n: P.last.laid.lines.length })); }
     catch (e) { A.host.download(fileBase() + '.tsv', text, 'text/tab-separated-values'); status(t('sched.sheets.file', { file: fileBase() + '.tsv' })); }
   }
+  /** 0.13 MW.53: the wallpaper cutting plan, one line a piece: finish, roll, piece, room, wall, length, start mark on the roll. */
+  function exportCutPlan() {
+    const plan = P.all?.wallpaper?.cutplan;
+    if (!plan || !plan.rows.length) { status(t('fin.wp.csv.none')); return; }
+    const text = '\ufeff' + [plan.head, ...plan.rows].map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+    P.lastCutPlan = text;
+    const name = String(A.host.fileName?.() || 'model').replace(/\.ifc$/i, '') + ' ' + t('fin.wp.csv.file') + '.csv';
+    A.host.download(name, text, 'text/csv;charset=utf-8');
+    status(t('fin.wp.csv.done', { file: name }));
+  }
+  function openCurtains() { openCurtainsDialog({ A, t: A.t, status, writer: W }); }
   function openFinishes() {
     openFinishesDialog({ A, t: A.t, status, writer: W, selectedGuids: () => { const w = W(), k = A.kb(); return A.selectedKeys().map((key) => { try { return w.guidOf(key - k); } catch (e) { return null; } }).filter(Boolean); } });
   }
@@ -220,6 +246,8 @@ export function mountScheduleLayouts(modelUi, { status = () => {} } = {}) {
   function syncOptions() {
     const sel = A.root.querySelector('[data-msched-kind]');
     if (!sel || !P.all) return;
+    const cut = A.root.querySelector('[data-sched-cutplan]'); if (cut) cut.hidden = !P.all.wallpaper;
+    for (const k of FINISH_KEYS) if (!P.all[k]) sel.querySelector('option[data-finishes][value="' + k + '"]')?.remove();   // 0.13 MW.54: a schedule with no lines leaves the list
     for (const k of [...FINISH_KEYS, ...WALLFACE_KEYS]) if (P.all[k] && !sel.querySelector('option[value="' + k + '"]')) sel.append(el('option', { value: k, 'data-finishes': '' }, P.all[k].title));
     const want = Object.keys(P.all).filter((k) => k.startsWith('setup:'));
     for (const o of [...sel.querySelectorAll('option[data-sched-setup]')]) if (!want.includes(o.value)) o.remove();
@@ -257,5 +285,5 @@ export function mountScheduleLayouts(modelUi, { status = () => {} } = {}) {
     scheduleCsv(kind) { return P.last && P.last.kind === kind && P.last.active ? toCsv(P.last.laid, tableCsv) : null; },
     refresh() { const box = A.root.querySelector('[data-msched]'); if (box) controls(box); syncOptions(); },
   });
-  return { sections, openSpec, state: () => ({ panel: Object.fromEntries(P.panel), props: Object.fromEntries(P.props), setups: W() ? readSetups(W()) : [], standard: officeStandard(), tsv: P.lastTsv || null }), laid: () => P.last?.laid || null, openFinishes };
+  return { sections, openSpec, state: () => ({ panel: Object.fromEntries(P.panel), props: Object.fromEntries(P.props), setups: W() ? readSetups(W()) : [], standard: officeStandard(), tsv: P.lastTsv || null, cutplan: P.lastCutPlan || null }), laid: () => P.last?.laid || null, openFinishes };
 }

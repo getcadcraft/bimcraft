@@ -2,7 +2,7 @@
 title: Kuta kutoka seti ya mipango (PDF au skani)
 summary: Geuza kurasa za PDF, au mchoro uliopigwa skani, kuwa kuta, milango na madirisha, ngazi moja kwa kila ukurasa, huku ukurasa ukibaki chini ya kila mpango.
 keywords: pdf, mipango, seti ya mipango, skani, mchoro uliopigwa skani, tiff, fuatilia, kuta kutoka pdf, kuta kutoka skani, ngazi, kurasa, mizani, milango, madirisha, mwelekeo wa mlango, sili, chini
-from: b70d9db7
+from: 1939c396
 ---
 
 ## Utakachofanya

@@ -2,7 +2,7 @@
 title: Dựng khung tường, sàn và mái
 summary: Tạo các thanh đứng, thanh ngang, dầm đầu cửa, đà, xà gồ hoặc vì kèo từ mô hình và giữ chúng cùng mô hình; chúng được tạo lại khi tường, lỗ mở, sàn hoặc mái thay đổi, và bảng Gỗ xẻ là danh sách cắt.
 keywords: TJI, dầm chữ I, bảng nhịp đà, tải bảng, khung, thanh đứng, thanh ngang, dầm đầu cửa, thanh đứng chính, thanh đứng phụ, dầm viền, thanh đứng ngắn, ngạch cửa, thanh chèn, góc, góc California, chữ T, đà, đà biên, xà gồ, xà gồ chóp, xà gồ rãnh, xà gồ phụ, ván nóc, đà trần, thanh căng, vì kèo, gỗ xẻ, danh sách cắt, board feet, 2x4, 2x6, khoảng cách, tâm đến tâm
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## Bạn sẽ làm gì

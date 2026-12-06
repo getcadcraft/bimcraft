@@ -2,7 +2,7 @@
 title: Hersien die model in 'n VR-koptelefoon
 summary: Loop deur die IFC-model op volle grootte in 'n VR-koptelefoon: spring rond, draai, meet, sny dit oop, plaas BCF-kwessies met 'n prent, sien dit as 'n tafelblad-model, en ontmoet die ander van 'n lewendige sessie.
 keywords: vr, virtuele realiteit, koptelefoon, webxr, xr, immersief, quest, oculus, vive, index, pico, deurwandel, wandeling, teleporteer, ontwerpbeoordeling, koördinasie, hersiening, meet, snit, sny, kwessie, kwessies, bcf, tafelblad, skaalmodel, teenwoordigheid, avatars, lewendig, saam
-from: 8994b36d
+from: 0c614a89
 ---
 
 {{ui:VR}} op die nutsbalk plaas jou binne die model met 'n VR-koptelefoon, op volle grootte. Jy staan waar die 3D-aansig se kamera is, op die vloer onder dit, en kyk na dieselfde rigting. Die koptelefoon wys wat die 3D-aansig wys: versteekte verdiepings, elemente en modelle bly versteek, en geverfde materiale kom saam. Niks word opgelaai nie: die blaaier teken dit op hierdie rekenaar (of in die koptelefoon se eie blaaier).

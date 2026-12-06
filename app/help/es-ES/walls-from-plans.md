@@ -2,7 +2,7 @@
 title: Muros a partir de un juego de planos (PDF o escaneo)
 summary: Convierta las páginas de un PDF, o un dibujo escaneado, en muros, puertas y ventanas, un nivel por cada página, con la página conservada bajo cada planta.
 keywords: pdf, planos, juego de planos, escaneo, dibujo escaneado, tiff, calcar, muros desde un pdf, muros desde un escaneo, niveles, páginas, escala, puertas, ventanas, giro, antepecho, subyacente
-from: b70d9db7
+from: 1939c396
 ---
 
 ## Qué hará

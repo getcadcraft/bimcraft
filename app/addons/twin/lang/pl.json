@@ -22,5 +22,7 @@
   "bt.fit.note": "Sprawdzane są pudła urządzeń względem brył ścian, w rzucie i w wysokości. Drzwi i okna nie są sprawdzane, a przebieg przepływu nie zna ścian.",
   "bt.carries": "Model budynku zawiera pomieszczenia, ściany i poziomy, ale nie opisuje działania maszyn: prędkości, czasy i logikę sterowania określają układ i panel poniżej. Nic tutaj nie jest walidacją bezpieczeństwa.",
   "bt.undo.layout": "Układ przepływu",
-  "bt.undo.anchor": "Umieszczenie układu przepływu"
+  "bt.undo.anchor": "Umieszczenie układu przepływu",
+  "bt.x": "X (mm)",
+  "bt.y": "Y (mm)"
 }

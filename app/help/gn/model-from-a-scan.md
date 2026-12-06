@@ -2,7 +2,7 @@
 title: Modelo desde un escaneo
 summary: Peteĩ tembiapo mbyky laser escaneo-gui paredes-pe: ejejapo nube de puntos peteĩ edificio pyahu rapykue, ejoavasa ipiso peteĩ nivel-pe ha emboguete paredes planta-pe.
 keywords: escaneo, escaneo láser, nube de puntos, as-built, edificio existente, relevamiento, trazar, escaneo a BIM, modelo desde escaneo, corte, alinear, escuadra, LAS, LAZ, E57, PLY
-from: ce3b9b37
+from: 9a2fee62
 ---
 
 ## Mba'épa rejapóta

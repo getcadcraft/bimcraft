@@ -2,7 +2,7 @@
 title: Ipadala ang pipe sa stress o isometric program, at basahin ulit (PCF)
 summary: Isulat ang mga pipe run ng model bilang PCF piping component file, o basahin ang PCF file mula sa pipe-stress o isometric program at iguhit ang pipe nito bilang mga run.
 keywords: pcf, piping component file, pipe stress, isometric, isometrics, export, import, piping, plant, steel pipe, ilipat ang trabaho, ibang software
-from: 24f91355
+from: 428995f1
 ---
 
 ## Ano ang gagawin mo

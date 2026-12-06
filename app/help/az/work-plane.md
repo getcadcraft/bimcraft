@@ -2,7 +2,7 @@
 title: İş müstəvisi: təyin edin, göstərin, düz ona baxın
 summary: İş müstəvisi model xətləri, model mətni və İş Müstəvisi Baxıcısı tərəfindən istifadə olunan müstəvidir. Onu səviyyəyə, üzə, adlandırılmış istinad müstəvisinə və ya xəttə təyin edin; görünüşlərdə göstərin; şaquli müstəvidə çəkmək üçün baxıcını açın.
 keywords: iş müstəvisi, iş müstəvisini təyin et, iş müstəvisini göstər, istinad müstəvisi, iş müstəvisi baxıcısı, adlandırılmış müstəvi, üz, səviyyə, şaquli müstəvi, divarda çək, fasad çertyoju, tutma, hizalama, istinad müstəvisi
-from: 8aceee1d
+from: 0a10b5c2
 ---
 
 ## Nə edəcəksiniz

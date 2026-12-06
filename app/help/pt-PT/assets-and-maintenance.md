@@ -2,7 +2,7 @@
 title: Guardar dados de equipamentos e um registo de manutenção no modelo
 summary: Use o modelo IFC entregue para gerir o edifício em utilização: fabricante, modelo, número de série, garantia e vida útil dos equipamentos e aparelhos, e um registo das manutenções feitas, tudo escrito no IFC.
 keywords: entrega, certificado de conclusão, certificado de utilização, as-built, pacote de entrega, recursos, registo de equipamentos, gestão de instalações, fm, operação, manutenção, serviço, garantia, número de série, código de barras, fabricante, modelo, vida útil, cobie, gémeo digital, em atraso, prazo, ordem de trabalho
-from: b84ac492
+from: ff3ac957
 ---
 
 O separador {{ui:Recursos}} no painel direito transforma o modelo IFC aberto num registo dos equipamentos do edifício. Tudo fica escrito no próprio IFC, em conjuntos de propriedades e tarefas do próprio IFC, para que o próximo programa que abra o ficheiro também o leia. Nada é enviado e não é preciso nenhum servidor: guarde o IFC para o manter.

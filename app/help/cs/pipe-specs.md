@@ -2,7 +2,7 @@
 title: Specifikace potrubí, armatury, klapky a rodiny výrobců
 summary: Nastavte si vlastní specifikace potrubí (tabulky velikostí s materiálem, spojem a drsností), uložené v souboru modelu; na trasy umisťujte armatury, filtr a klapky; a vložte model armatury nebo zařízení výrobce jako rodinu s připojovacími body.
 keywords: specifikace potrubí, specifikace rozvodů, třída potrubí, vlastní potrubí, tabulka velikostí, trubka, hygienická trubka, nerez, rozpis, vnější průměr, tloušťka stěny, vnitřní průměr, drsnost, jmenovitý tlak, csv, json, import, export, tabulka, norma, bpe, din, en 10357, en 10255, armatura, armatury, motýlková armatura, vyvažovací armatura, regulační armatura, filtr, klapka, objemová klapka, požární klapka, oem, výrobce, rodina, rodiny, body, připojení, step, obj, gltf, ifc, radiátor, konvektor, panelové topidlo, vzduchotechnická jednotka, difuzor, mřížka
-from: bc2f7c4e
+from: 5ac7b7b4
 ---
 
 ## Co uděláte

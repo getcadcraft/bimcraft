@@ -2,7 +2,7 @@
 title: Kütüphaneden bitki yerleştirin
 summary: Kütüphanenin Bitkiler kaynağından, plan sembolü ve olgunluktaki boyutuyla bir bitki seçin ve modele yerleştirin.
 keywords: bitkiler, ağaçlar, çalılar, peyzaj, tür, bitki listesi, kütüphane, cc0, sembol, olgun boyut
-from: be597e59
+from: 68845002
 ---
 
 ## Neler yapacaksınız

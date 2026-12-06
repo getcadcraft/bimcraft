@@ -2,7 +2,7 @@
 title: Fihla, hlukanisa futhi ubone ngokusobala izinto
 summary: Khetha izinto eziningi, uzifihle, ubonise zona kuphela, noma ubonise zona ngokusobala nakokunye konke, bese ubuyisela konke.
 keywords: fihla, hlukanisa, ngokusobala, okusobala, ghost, x-ray, bonisa konke, veza futhi, khetha okuningi, ukukhetha okuningi, ctrl click, shift click, ukubonakala
-from: 97e98b8c
+from: 08748fc5
 ---
 
 ## Okuzokwenza

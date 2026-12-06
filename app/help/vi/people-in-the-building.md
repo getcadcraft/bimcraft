@@ -2,7 +2,7 @@
 title: Cho người đi qua tòa nhà
 summary: Mô phỏng sơ tán hoặc lượng người đến trong một ngày bình thường qua các phòng, cửa và cầu thang của bạn, có hàng đợi ở nơi tòa nhà thu hẹp, quãng đường dài nhất đến lối thoát từ mỗi phòng, và các phát hiện hiển thị trong Vấn đề. Một mô hình đám đông thô phục vụ quyết định thiết kế, không phải chứng nhận an toàn cháy.
 keywords: người, sơ tán, thoát hiểm, lối thoát, quãng đường, hàng đợi, đám đông, lưu lượng, chiều rộng cửa, cầu thang, người đến, nút thắt, mô phỏng, người ở, người đi bộ, nếu thì sao, cửa bị chặn
-from: 84aa8920
+from: 7edf7023
 ---
 
 Mục {{ui:Người trong tòa nhà}} của bảng bên trái cho người đi qua các phòng, cửa và cầu thang của mô hình IFC đang mở. Không có gì trong mô hình bị thay đổi và không có gì được tải lên.

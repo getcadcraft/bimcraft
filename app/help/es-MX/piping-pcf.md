@@ -2,7 +2,7 @@
 title: Enviar tubería a un programa de esfuerzos o isométricos, y leerla de nuevo (PCF)
 summary: Escriba los tramos de tubería del modelo como archivo de componentes de tubería PCF, o lea un archivo PCF de un programa de análisis de esfuerzos o de isométricos y dibuje su tubería como tramos.
 keywords: pcf, archivo de componentes de tubería, esfuerzos en tubería, isométrico, isométricos, exportar, importar, tubería, planta industrial, tubería de acero, mover un trabajo, otro software
-from: 24f91355
+from: 428995f1
 ---
 
 ## Qué hará

@@ -2,7 +2,7 @@
 title: Parcela, stavba na njej in njeni nivoji
 summary: Narišite obris parcele, postavite in zasukajte stavbo na parceli, dodajte nivoje pri danih višinah ali razdelite višino stavbe, ter rišite na izbranem nivoju.
 keywords: parcela, tloris parcele, linija gradbene meje, odmik, služnost, pravica prehoda, lastninska meja, parcela, zemljišče, meja, postavitev stavbe, zasuk stavbe, postavi stavbo, nivoji, etaže, nadstropja, dodaj nivoje, razdelitev višine, višina od etaže do etaže, IfcSite, IfcBuilding, IfcBuildingStorey, prostorska struktura
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Kaj boste naredili

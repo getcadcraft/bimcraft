@@ -2,7 +2,7 @@
 title: Hochwasser, Wind oder Erdbeben am Gebäude abspielen
 summary: Eindringendes Wasser in den Räumen, Winddruck auf jedem Geschoss oder ein Erdbeben, das die Geschosse erschüttert, abgespielt in einem Plan oder einer Ansicht mit einem Zeitschieber. Einfache Modelle mit aufgelisteten Annahmen; keine Normprüfung und kein Tragwerksentwurf.
 keywords: Gefahr, Hochwasser, Wind, Erdbeben, seismisch, Geschossverschiebung, Seitenauslenkung, Basisschub, Wasserstand, Klima, Szenario, Meeresspiegel, Wiedergabe, Geschoss, Periode
-from: ff0d34d1
+from: cf376286
 ---
 
 Der Bereich {{ui:Gefahrenwiedergabe}} im linken Bedienfeld spielt eine Gefahr am geöffneten IFC-Modell ab. Am Modell wird nichts verändert.

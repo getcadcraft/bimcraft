@@ -2,7 +2,7 @@
 title: Pokazywanie i ukrywanie kondygnacji, przestrzeni i krawędzi
 summary: Wyłączaj kondygnacje, aby zajrzeć do wnętrza budynku, pokazuj pomieszczenia i przestrzenie oraz włączaj i wyłączaj linie krawędzi.
 keywords: kondygnacje, poziomy, piętra, ukryj, izoluj, pomieszczenia, przestrzenie, ifcspace, krawędzie, widoczność, przekrój
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## Co zrobisz

@@ -2,7 +2,7 @@
 title: Amanani aya ku-TakeoffCraft
 summary: Ukuchofoza okukodwa kuthumela amanani emodelini ku-TakeoffCraft — izindonga ngohlobo, uphahla ngendawo epheqile, imiphezulu, izinhlangothi nezigodi, izisekelo, iminyango namawindi, amakhabethi, amadivayisi kagesi, indawo yephansi nohlu lokusika izinkuni — kumakisiwe ephlanini lezinga ngalinye, nezinhlanganisela zamaphakheji omsebenzi kulezi zinto.
 keywords: ukubala amanani, ukubala amanani okuhlolwayo, isilinganiso, ukuhlola izindleko, uhlu lwezinto, uhlu lwempahla, takeoffcraft, amanani, indawo yodonga, indawo yophahla, izikwele, isisekelo, ukhonkolo, amayadi ekhyubhu, uhlu lokusika, izinkuni, iphakheji lomsebenzi, inhlanganisela
-from: c5a745af
+from: 62170c53
 ---
 
 ## Okuzokwenza

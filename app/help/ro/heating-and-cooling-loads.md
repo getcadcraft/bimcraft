@@ -2,7 +2,7 @@
 title: Estimarea sarcinilor de încălzire și răcire
 summary: Pierderea de căldură a fiecărei încăperi, încălzirea pe un an în grade-zile și vârful de răcire, din ceea ce o mărginește în model și din valoarea U a fiecărui element, cu fiecare intrare afișată. Un instrument de proiectare, nu un calcul de conformitate.
 keywords: energie, încălzire, răcire, pierdere de căldură, sarcină de căldură, sarcină de răcire, valoare U, coeficient de transfer termic, grade-zile, hdd, ventilație, schimburi de aer, câștiguri interne, câștig solar, lambda, conductivitate, izolație, proiectare timpurie, analiză, încăperi, spații
-from: ec312d20
+from: 28bcb3f6
 ---
 
 În fila {{ui:Lumină naturală}}, după {{ui:Calculare}}, deschideți {{ui:Sarcini de încălzire și răcire}} și faceți clic pe {{ui:Calculare sarcini}}. Fiecare încăpere primește **pierderea de căldură** într-o zi rece de proiectare, **încălzirea pe un an** și **vârful de răcire** într-o zi caldă. Nimic nu este încărcat în altă parte; nimic nu se modifică în model decât dacă tastați o valoare U.

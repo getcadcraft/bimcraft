@@ -2,7 +2,7 @@
 title: Punktar fyrir útsetningu og athuganir eins og reist
 summary: Númeraðu staðina sem áhöfn setur út úr líkaninu — súlumiðjur, veggenda, akkerisbolta, hylsur, hvaða hlut sem þú velur — skrifaðu þá fyrir heildarstöð, og lestu síðan mældu punktana aftur og sjáðu hvað er út af.
 keywords: útsetningarpunktar, útsetning, setja út, merkja út, merking, heildarstöð, mæling, punktaskrá, csv, txt, pnezd, penzd, xyz, norðurhnit, austurhnit, hæð, eins-og-reist, athugun, vikmörk, frávik, akkerisboltar, súlumiðjur, veggendar, hylsur, mæld hnit, kortaumreikningur
-from: acea9606
+from: 00e14a8c
 ---
 
 Flipinn {{ui:Punktar}} hægra megin býr til punktana sem áhöfn setur út á staðnum úr opna líkaninu, og athugar punktana sem þeir mæla eftir á.

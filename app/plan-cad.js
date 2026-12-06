@@ -31,6 +31,7 @@ import { PHASE_PLAN } from './phase-pens.js';
 import { penMm, penRgb, sheetFor } from './model-pdf.js';
 import { annoMm, annoPt, annoK } from './anno-scale-bim.js';
 import { isMetric } from './model-units.js';
+import { annoItems } from './plan-annos-items.js';   // 0.12.2 FX.717
 
 /** The formats offered: key → { version (DWG), label, ext }. 'dwg' is the default. */
 export const CAD_FORMATS = {
@@ -283,6 +284,7 @@ function drawPlan(out, scene, { kindOf = null } = {}) {
     const off = d.offMm !== undefined ? d.offMm * out.view : d.offPx !== undefined ? d.offPx * 0.3 * out.view : d.off || 0;
     out.dim({ a: d.a, b: d.b, off, witnesses: d.witnesses, text: d.text }, 'A-ANNO-DIMS', annoMm('dimension'), d.pen?.color ? { rgb: rgbInt(penRgb(d.pen.color)) } : {});
   }
+  for (const a of sc.annos || []) { const k = 1 / out.view; for (const it of annoItems(a.prims, (p) => [p[0] * k, p[1] * k], k)) out.item(it, 'A-ANNO-DIMS', 'A-ANNO-TEXT'); }   // 0.12.2 FX.717: angular dimensions, spot levels, text, leaders
   for (const r of sc.rooms || []) {
     if (!r.at || !r.label) continue;
     r.label.forEach((s, i) => out.text(s, [r.at[0], r.at[1] - out.view * (i - (r.label.length - 1) / 2) * 3.4 * annoK('room')], i ? annoMm('tag') : annoMm('room'), 'A-AREA-IDEN', { bold: !i }));

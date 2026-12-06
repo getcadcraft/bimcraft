@@ -2,7 +2,7 @@
 title: ပိုက်ကို စတရက်ဆ် သို့မဟုတ် isometric ပရိုဂရမ်သို့ ပို့ပြီး ပြန်ဖတ်ခြင်း (PCF)
 summary: မော်ဒယ်၏ ပိုက်လမ်းကြောင်းများကို PCF piping component ဖိုင်အဖြစ် ရေးပါ၊ သို့မဟုတ် pipe-stress သို့မဟုတ် isometric ပရိုဂရမ်မှ PCF ဖိုင်ကို ဖတ်ပြီး ၎င်း၏ ပိုက်ကို လမ်းကြောင်းများအဖြစ် ဆွဲပါ။
 keywords: pcf, piping component file, pipe stress, isometric, isometrics, export, import, piping, plant, သံမဏိပိုက်, ပို့ခြင်း, ထည့်သွင်းခြင်း, ပိုက်လိုင်း, အလုပ် ရွှေ့ခြင်း, အခြား software
-from: 24f91355
+from: 428995f1
 ---
 
 ## ဘာလုပ်ရမလဲ

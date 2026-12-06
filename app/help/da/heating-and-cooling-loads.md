@@ -2,7 +2,7 @@
 title: Anslå varme- og køleeffekt
 summary: Hvert rums varmetab, dets opvarmning over et år i graddage og dets kølespids, ud fra det, der afgrænser det i modellen, og hvert elements U-værdi, med alle indtastede værdier vist. Et designhjælpemiddel, ikke en overensstemmelsesberegning.
 keywords: energi, opvarmning, køling, varmetab, varmebelastning, kølebelastning, u-værdi, varmegennemgangstal, graddage, hdd, ventilation, luftskifte, interne varmetilskud, solvarmetilskud, lambda, ledningsevne, isolering, tidlig projektering, analyse, rum, zoner
-from: ec312d20
+from: 28bcb3f6
 ---
 
 På fanen {{ui:Dagslys}} åbner du, når du har klikket på {{ui:Beregn}}, {{ui:Varme- og køleeffekt}} og klikker på {{ui:Beregn effekterne}}. Hvert rum får sit **varmetab** på en kold dimensioneringsdag, sin **opvarmning over et år** og sin **kølespids** på en varm dag. Intet uploades, og intet i modellen ændres, medmindre du skriver en U-værdi.

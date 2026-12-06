@@ -2,7 +2,7 @@
 title: Salīdzināt skenējumu ar modeli un 4D grafiku
 summary: Novērtēt katru modeļa elementu pret atvērtu punktu mākoni (uzbūvēts, daļēji, trūkst, nav sasniegts), redzēt uzbūvēto procentu, krāsot modeli pēc tā un, ielādējot 4D grafiku, uzskaitīt, kas atpaliek vai ir priekšlaicīgs 4D dienā.
 keywords: skenējums, punktu mākonis, progress, pabeigtības procents, uzbūvēts, trūkst, atpaliek no grafika, priekšlaicīgs, 4D, vietas progress, novirze, as-built, lāzera skenējums, drons, salīdzināt
-from: 6fdc9003
+from: e1bb2ce0
 ---
 
 Atveriet IFC, atveriet blakus punktu mākoni (skatiet [Punktu mākoņi](topic:point-clouds)) un novietojiet to uz modeļa. Sadaļa {{ui:Salīdzināt skenējumu ar modeli}} parādās labajā panelī, kamēr mākonis ir atvērts.

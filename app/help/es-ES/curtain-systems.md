@@ -2,7 +2,7 @@
 title: "Sistemas de muro cortina: muros acristalados en una cuadrícula, con montantes"
 summary: "Dibuje un sistema de muro cortina como un muro o colóquelo sobre una cara, y después defina sus líneas de cuadrícula y sus montantes. Se guarda como IfcCurtainWall con sus paños y montantes."
 keywords: sistema de muro cortina, muro cortina, cuadrícula de muro cortina, montante, acristalamiento, escaparate, muro de vidrio, panel, paño, por cara, cara, volumen, línea de cuadrícula, separación, perfil, travesaño, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## Qué va a hacer

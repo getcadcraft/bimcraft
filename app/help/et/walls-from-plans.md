@@ -2,7 +2,7 @@
 title: Seinad plaanikomplektist (PDF või skann)
 summary: Muuda PDF-i lehed või skannitud joonis seinteks, ustes ja akendes, üks tasand iga lehe kohta, leht hoitud iga plaani all.
 keywords: pdf, plaanid, plaanikomplekt, skann, skannitud joonis, tiff, jälgi, seinad PDF-ist, seinad skannist, tasandid, lehed, mõõtkava, uksed, aknad, avanemine, aknalaud, alusjoonis
-from: b70d9db7
+from: 1939c396
 ---
 
 ## Mida sa teed

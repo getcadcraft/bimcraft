@@ -2,7 +2,7 @@
 title: Confronta una scansione con il modello e il cronoprogramma 4D
 summary: Verificare ogni elemento del modello rispetto a una nuvola di punti aperta (realizzato, parzialmente realizzato, mancante, non raggiunto), mostrare la percentuale realizzata, colorare il modello di conseguenza e, con un cronoprogramma 4D caricato, elencare ciò che è in ritardo o in anticipo nel giorno 4D.
 keywords: scansione, nuvola di punti, avanzamento, percentuale completata, realizzato, mancante, in ritardo, in anticipo, 4D, avanzamento di cantiere, scostamento, come costruito, scansione laser, drone, confronto
-from: 6fdc9003
+from: e1bb2ce0
 ---
 
 Aprire un IFC, aprire accanto una nuvola di punti e posizionarla sul modello (vedere [Nuvole di punti](topic:point-clouds)). La sezione {{ui:Confronta la scansione con il modello}} compare nel pannello di destra mentre una nuvola è aperta.

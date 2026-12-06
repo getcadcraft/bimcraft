@@ -2,7 +2,7 @@
 title: Vairāku IFC modeļu skatīšana kopā
 summary: Pievienojiet scēnai citus IFC failus, piemēram, arhitektūru, konstrukcijas un inženiertīklus, skatiet tos vienās koordinātēs, pārvietojiet vienu, paslēpiet vienu un izvēlieties, kuru rediģēt.
 keywords: federēt, federācija, federēts modelis, vairāki modeļi, vairāki faili, apvienot, pārklāt, koordinācija, disciplīna, konstrukcija, mep, inženiertīkli, nobīde, pārvietot modeli, aktīvais modelis, pievienot modeli
-from: df0efbbf
+from: 39de34c6
 ---
 
 ## Ko jūs darīsiet

@@ -1,5 +1,7 @@
 {
   "@locale": "gn",
+  "@name": "Avañeʼẽ",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "name": "Rociadores contra incendio",
   "tab": "Rociadores",
   "intro": "Cabezales en una cuadrícula según la clase de riesgo, el caño que los alimenta y un cálculo hidráulico. Los criterios de diseño son su tabla; los valores por defecto son para revisión profesional. Una ayuda de diseño, no una aprobación.",
@@ -33,5 +35,6 @@
   "room.model": "Ambiente del modelo",
   "room.pick": "Elija un ambiente…",
   "room.none": "Todavía no hay ambiente en el modelo",
-  "err.noroom": "Ese ambiente ya no está en el modelo."
+  "err.noroom": "Ese ambiente ya no está en el modelo.",
+  "hazard.option": "{label} — {density} mm/min, {area} m²"
 }

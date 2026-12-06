@@ -2,7 +2,7 @@
 title: Model maken van een scan
 summary: Een korte handleiding van een laserscan naar muren: open de puntenwolk naast een nieuw gebouw, lijn die uit met een verdieping en teken de muren op de plattegrond over.
 keywords: scan, laserscan, puntenwolk, as-built, bestaand gebouw, opmeting, traceren, scan naar BIM, model van scan, snede, uitlijnen, haaks, LAS, LAZ, E57, PLY
-from: ce3b9b37
+from: 9a2fee62
 ---
 
 ## Wat u gaat doen

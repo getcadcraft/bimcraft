@@ -2,7 +2,7 @@
 title: A szkennelés összevetése a modellel és a 4D-ütemtervvel
 summary: Minden modellelemet összevet egy megnyitott pontfelhővel (megépült, részben megépült, hiányzik, nem érte el), megmutatja a megépült százalékot, ennek megfelelően színezi a modellt, és 4D-ütemterv betöltése esetén felsorolja, mi van lemaradásban vagy előrehaladásban a 4D-nap szerint.
 keywords: szkennelés, pontfelhő, előrehaladás, készültségi százalék, megépült, hiányzik, ütemterv szerint lemaradt, ütemterv előtt, 4D, helyszíni előrehaladás, eltérés, kivitelezés szerinti, lézeres szkennelés, drón, összevetés
-from: 6fdc9003
+from: e1bb2ce0
 ---
 
 Nyissa meg az IFC-modellt, nyisson mellé egy pontfelhőt (lásd: [Pontfelhők](topic:point-clouds)), és helyezze el a modellen. A {{ui:A szkennelés összevetése a modellel}} szakasz a jobb oldali panelen jelenik meg, amíg pontfelhő van megnyitva.

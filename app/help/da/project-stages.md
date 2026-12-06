@@ -2,7 +2,7 @@
 title: Projektfaser, fra byggeprogram til instrukser på byggepladsen
 summary: Start fra et byggeprogram med målarealer, og se om rummene er opfyldt eller for små, mens du tegner. Sammenlign konceptvarianter med det, knyt specifikationer og konstruktionsdetaljer til typer, gennemgå værkstedstegninger og registrér instrukser på byggepladsen mod elementer.
 keywords: byggeprogram, rumskema, målareal, opfyldt, for lille, rum, konceptvarianter, varianter, massing, budget, specifikation, spec, detalje, konstruktionsdetalje, type, værkstedstegning, gennemgang, godkend, send igen, instruks på byggepladsen, revision, årsag, felt, fase
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## Hvad du skal gøre

@@ -2,7 +2,7 @@
 title: Audita el model: sales, etiquetes, LOD, col·lisions i interfícies
 summary: Executeu comprovacions preparades per a sales sense nom, etiquetes que falten, elements per sota del nivell de desenvolupament que demana l'etapa del projecte, col·lisions entre disciplines i interfícies LOD 350. Només consell: no es bloqueja res.
 keywords: auditoria, comprovació, sala sense nom, etiqueta que falta, marca, lod, nivell de desenvolupament, fita, etapa, col·lisió, disciplina, coordinació, interfície, lod 350, obertura, llinda, capçal, passatge, manega, tub, conducte, problemes, informe de comprovació, consultiu
-from: cc83a14d
+from: 89006c59
 ---
 
 ## Què fareu

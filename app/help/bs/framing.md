@@ -2,7 +2,7 @@
 title: Konstrukcija zidova, podova i krovova
 summary: Generišite stubove, ramu, nadvoje, grede, rogove ili rešetke iz modela i čuvajte ih uz njega; prave se iznova kad se zidovi, otvori, podovi ili krov promijene, a specifikacija građe je lista za rezanje.
 keywords: TJI, I-greda, tabela raspona greda, učitaj tabelu, konstrukcija, okvir, stub, rama, gornja rama, nadvoj, glavni stub, pomoćni stub, okvirna greda, kratki stub, podprozornik, blokiranje, ugao, kalifornijski ugao, T-spoj, greda, obodna greda, rog, ugaoni rog, dolinski rog, sljeme, greda plafona, vezna greda, rešetka, građa, lista za rezanje, board feet, razmak, osni razmak, 2x4, 2x6
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## Šta ćete uraditi

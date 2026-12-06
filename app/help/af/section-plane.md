@@ -2,7 +2,7 @@
 title: Snit 'n IFC-model met 'n snitvlak
 summary: Sny die 3D-model van bo, voor of kant, of hou net wat binne 'n snitboks of 'n volume van verskeie bokse met skuins vlakke is, om binne te sien; skuif die snit deur te sleep of te tik, draai dit om, en kies wat die snit wys.
 keywords: snit, snitvlak, snitboks, handvatsels, sleep, marge, seleksieboks, knipboks, knip, skyf, planknip, vloerplan, aansig, binne, interieur, omdraai, verskuiwing, snitvolume, trapsnit, L-vormig, kantel, skuins snit, skuins vlak, ekstra vlak
-from: 6315e71a
+from: 404982de
 ---
 
 ## Wat jy sal doen

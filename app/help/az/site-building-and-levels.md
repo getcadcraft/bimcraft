@@ -2,7 +2,7 @@
 title: Sahə, sahədəki bina və səviyyələr
 summary: Sahənin konturunu çəkin, binanı sahədə yerləşdirin və fırladın, verilmiş hündürlüklərdə səviyyə əlavə edin və ya binanın hündürlüyünü bölün və seçdiyiniz səviyyədə çəkin.
 keywords: sahə, sahə planı, tikinti xətti, geri çəkilmə, servitut, keçid hüququ, mülkiyyət xətti, parsel, sərhəd, binanın yerləşdirilməsi, binanı fırlat, binanı yerləşdir, səviyyələr, mərtəbələr, səviyyə əlavə et, hündürlüyü böl, döşəmədən döşəməyə, IfcSite, IfcBuilding, IfcBuildingStorey, məkan strukturu
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Nə edəcəksiniz

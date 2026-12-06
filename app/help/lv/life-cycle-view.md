@@ -2,7 +2,7 @@
 title: Redzēt, kas nolietojas piecdesmit gadu laikā
 summary: Modelī esošie logi, durvis, apdares un jumts, to kalpošanas laiks, gadi, kad katrs tiek nomainīts, un izmaksas pa gadiem, kā arī to tagadnes vērtība, kad ievadāt izmaksas par vienību.
 keywords: dzīves cikls, dzīvescikls, kalpošanas laiks, nomaiņa, uzturēšana, izmaksas, tagadnes vērtība, diskonts, inflācija, 50 gadi, logi, krāsa, jumts, apdares, pilns dzīves cikls
-from: 1b849545
+from: 389136eb
 ---
 
 Sadaļa {{ui:Dzīves cikla skats}} kreisajā panelī uzskaita, kas modelī ir un nolietojas, un kad tas tiek nomainīts izpētes periodā (sākotnēji 50 gadi). Modelī nekas netiek mainīts.

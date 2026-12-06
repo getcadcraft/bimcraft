@@ -2,7 +2,7 @@
 title: Kuantitas ke TakeoffCraft
 summary: Satu klik mengirim kuantitas model ke TakeoffCraft — dinding menurut tipe, atap menurut luas miring, nok, hip dan lembah, pondasi, pintu dan jendela, kabinet, perangkat listrik, luas lantai dan daftar potong kayu — ditandai pada denah setiap level, dengan rakitan paket keahlian pada item-itemnya.
 keywords: takeoff, perhitungan volume kuantitas, estimasi, estimasi biaya, daftar material, bill of materials, takeoffcraft, kuantitas, luas dinding, luas atap, squares, pondasi telapak, beton, yard kubik, daftar potong, kayu gergajian, paket keahlian, rakitan
-from: c5a745af
+from: 62170c53
 ---
 
 ## Yang akan Anda lakukan

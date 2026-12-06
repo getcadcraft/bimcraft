@@ -2,7 +2,7 @@
 title: Dažyti medžiagas ant sienų, grindų ir stogų
 summary: Suteikite elementams medžiagą, pavyzdžiui, plytas, apkalimą, čerpes, medieną ar plyteles, visam elementui arba vienai jo pusei; ji išsaugoma IFC ir rodoma atvaizdavimo paveikslėliuose.
 keywords: dažymas, medžiaga, medžiagos, apdaila, apdailos, tekstūra, plytos, apkalimas, čerpės, stogo dengimas, mediena, akmuo, plytelė, betonas, tinkas, žolė, žvyras, stiklas, metalas, sienos pusė, vidus, išorė, grindų apdaila, patalpa, paviršiaus stilius
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Dažyti}} įrankių juostoje atveria medžiagų biblioteką virš 3D vaizdo: plytos ir blokeliai, apkalimas, stogo dengimas, mediena, akmuo, plytelės, betonas, tinkas, žemė, stiklas ir metalas.

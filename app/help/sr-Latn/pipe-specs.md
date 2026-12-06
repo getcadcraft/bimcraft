@@ -2,7 +2,7 @@
 title: Specifikacije cevi, ventili, prigušivači i porodice proizvođača
 summary: Napravite sopstvene specifikacije cevi (tabele dimenzija s materijalom, spojem i hrapavošću) koje se čuvaju u datoteci modela; postavite ventile, filter i prigušivače na deonice; i uvezite model ventila ili opreme proizvođača kao porodicu s priključnim tačkama.
 keywords: specifikacija cevi, specifikacije cevi, specifikacija cevovoda, klasa cevovoda, prilagođena cev, tabela dimenzija, cevčica, higijenska cevčica, nerđajući čelik, specifikacija, spoljašnji prečnik, debljina zida, unutrašnji prečnik, hrapavost, pritisna klasa, csv, json, uvoz, izvoz, tabela, standard, bpe, din, en 10357, en 10255, ventil, ventili, leptirasti ventil, balansni ventil, regulacioni ventil, filter, prigušivač, zapreminski prigušivač, protivpožarni prigušivač, oem, proizvođač, porodica, porodice, priključne tačke, priključak, step, obj, gltf, ifc, radijator, konvektor, panelni grejač, klima komora, difuzor, rešetka
-from: bc2f7c4e
+from: 5ac7b7b4
 ---
 
 ## Šta ćete uraditi

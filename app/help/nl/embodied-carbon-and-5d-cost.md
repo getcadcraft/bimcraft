@@ -2,7 +2,7 @@
 title: Ingebedde koolstof en kosten in de planning
 summary: Tel de ingebedde CO2 van het model op uit een open, bewerkbare factorentabel, en verdeel prijzen over de 4D-planning in een kosten- en kasstroomcurve. Beide beginnen bij waarden die u typt of importeert.
 keywords: ingebedde koolstof, koolstof, co2, kgco2e, emissies, factorentabel, epd, 5d, kosten, kasstroom, s-curve, plankosten, prijzen, hoeveelheidsprijzen
-from: 83e82840
+from: bda60204
 ---
 
 ## Ingebedde koolstof

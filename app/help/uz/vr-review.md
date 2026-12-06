@@ -2,7 +2,7 @@
 title: Modelni VR shlemida koʻrib chiqish
 summary: IFC modelini VR shlemida real oʻlchamda koʻring: aylanib yuring, burilib koʻring, oʻlchang, kesib oching, rasmli BCF muammolarini qoʻying, uni stol usti modeli sifatida koʻring va jonli seansdagi boshqalar bilan uchrashing.
 keywords: vr, virtual haqiqat, shlem, webxr, xr, immersive, quest, oculus, vive, index, pico, sayr, walkthrough, teleport, loyihani koʻrib chiqish, muvofiqlashtirish, review, oʻlchash, kesim, muammo, issues, bcf, stol usti, masshtabli model, ishtirok, avatarlar, jonli, birgalikda
-from: 8994b36d
+from: 0c614a89
 ---
 
 {{ui:VR}} asboblar panelida IFC modeli ichiga VR shlem bilan real oʻlchamda kirish imkonini beradi. Siz 3D koʻrinish kamerasi turgan joyda, undan pastdagi qavatda, xuddi oʻsha tomonga qarab turasiz. Shlem 3D koʻrinishda koʻrinadigan narsani koʻrsatadi: yashirin qavatlar, elementlar va modellar yashirin qoladi, boʻyalgan materiallar esa saqlanadi. Hech narsa yuklanmaydi: brauzer buni shu kompyuterda (yoki shlemning oʻz brauzerida) chizadi.

@@ -2,7 +2,7 @@
 title: Punte vir uitsetting, en soos-gebou-kontroles
 summary: Nommer die plekke wat 'n span vanaf die model uitsit — kolomsentrums, muureindes, ankerbouten, mofstukke, enige element wat jy kies — skryf hulle vir 'n totaalstasie, lees dan die span se soos-gebou-punte terug en sien wat uit is.
 keywords: uitsetpunte, uitsetting, uitsit, pen uit, uitsetwerk, totaalstasie, opmeting, puntlêer, csv, txt, pnezd, penzd, xyz, noordwaarts, oostwaarts, hoogte, soos gebou, soos-gebou, kontrole, toleransie, afwyking, ankerbouten, kolomsentrums, muureindes, mofstukke, opmetingskoördinate, kaartomskakeling
-from: acea9606
+from: 00e14a8c
 ---
 
 Die {{ui:Points}}-oortjie aan die regterkant maak die punte wat 'n span op die terrein uitsit vanaf die oop model, en kontroleer die punte wat hulle daarna meet.

@@ -2,7 +2,7 @@
 title: Famílias e os seus tamanhos
 summary: Portas, janelas e móveis vêm em famílias. Cada tamanho de uma família é um tipo no arquivo IFC, então a lista de tipos fica curta no BimCraft enquanto outros programas leem tipos simples.
 keywords: família, famílias, tipo, tipos, tamanho, tamanhos, tipo de porta, tipo de janela, mobiliário, mesa, prateleira, armário, novo tamanho, duplicar, posicionar família, arquivo de família, ccfamily, biblioteca IFC, biblioteca do projeto, grupo, visibilidade, IfcDoorType, IfcWindowType, IfcGroup
-from: d39c4274
+from: 15adb031
 ---
 
 ## O que é uma família

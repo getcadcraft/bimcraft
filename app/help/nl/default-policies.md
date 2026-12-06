@@ -2,7 +2,7 @@
 title: "Standaardbeleid: instellen waarmee een nieuw gebouw begint"
 summary: Stel één keer in met welk wandtype, welke niveaus, welk eerste blad, welke LOD-tags, eenheden en gereedschap een nieuw gebouw begint, voor metrische en voor imperiale projecten, en deel het beleid binnen het kantoor als een klein bestand.
 keywords: standaard, standaardwaarden, standaardbeleid, beleid, kantoorstandaard, kantoorstandaardwaarden, sjabloon, nieuw gebouw, eerste wandtype, metrische wand, metselwerk, LOD, ontwikkelingsniveau, eerste blad, papier, schaal, niveaus, verdiepingshoogte, niveaunamen, wandgereedschap, eenheden, delen, exporteren, importeren, json
-from: 42379aa5
+from: eeeb6b51
 ---
 
 ## Wat u gaat doen

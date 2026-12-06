@@ -2,7 +2,7 @@
 title: Sistemi zavjesnih zidova: stakleni zidovi na mreži, sa štokovima
 summary: Nacrtaj sistem zavjesnog zida kao zid ili ga postavi na površinu, zatim podesi linije mreže i štokove. Sprema se kao IfcCurtainWall s poljima i štokovima.
 keywords: sistem zavjesnog zida, zavjesni zid, mreža zavjesnog zida, štok, staklo, staklena fasada, stakleni zid, panel, polje, po površini, površina, masa, linija mreže, razmak, profil, prečka, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## Šta ćete uraditi

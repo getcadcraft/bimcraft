@@ -2,7 +2,7 @@
 title: Analizzare il telaio strutturale
 summary: Forze, reazioni e frecce di travi, pilastri e controventi del modello sotto i casi di carico e le combinazioni impostati, conservati nel file IFC. Un supporto all'analisi, non una verifica normativa.
 keywords: analisi, unità, piedi e pollici, unità di visualizzazione, analisi strutturale, verifiche di progetto, sfruttamento, laminato, saldato, AISC 360, EN 1993-1-1, analisi del telaio, modello analitico, metodo di rigidezza, carichi, caso di carico, combinazione, carico permanente, carico variabile, peso proprio, reazioni, momento flettente, taglio, sforzo normale, freccia, configurazione deformata, appoggi, cerniera, incastro, svincolo, rapporto, pdf, csv, craftscript, frame3d, travi, pilastri, aste
-from: b93b58c4
+from: 65507b1b
 ---
 
 La scheda {{ui:Analisi}} a destra trova le forze nelle travi, nei pilastri e nei controventi del modello aperto, le reazioni alla base dei pilastri e quanto le aste si inflettono, per i carichi che si inseriscono.

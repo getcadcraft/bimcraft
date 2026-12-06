@@ -2,7 +2,7 @@
 title: Tüübipaketid: seinatüüpide jagamine avatud failidena
 summary: Salvesta seinatüübid oma kihtide, materjalide, siltide ja klassifikatsioonikoodidega ning perekonnad ühe avatud failina (lihtne JSON või IFC) ja lisa need teise projekti. Ka teise programmi IFC-failide seinatüübid saab lugeda.
 keywords: tüübipakett, tüübid, seinatüüp, jagamine, eksport, import, teek, avatud vorming, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, materjalid, kihid, mall, kontori standard, perekonnad
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## Mida sa teed

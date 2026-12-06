@@ -2,7 +2,7 @@
 title: Ước tính ánh sáng ban ngày trong từng phòng
 summary: Hệ số ánh sáng ban ngày trung bình của mỗi phòng, tính từ các cửa sổ, bề mặt bên trong và phần bầu trời mà mỗi cửa sổ nhìn thấy, với góc trời được đo trong mô hình. Đây là ước tính giai đoạn thiết kế sơ bộ, không phải mô phỏng hay kiểm tra quy chuẩn.
 keywords: ánh sáng ban ngày, hệ số ánh sáng ban ngày, hệ số ánh sáng ban ngày trung bình, ADF, thành phần trời thẳng đứng, VSC, độ lợi nhiệt mặt trời, mặt trời, g-value, lưới, chia thông lượng, thành phần trời, thành phần phản xạ bên trong, ánh sáng tự nhiên, cửa sổ, lắp kính, góc trời, vật cản, che bóng, ban công, mái hiên, hệ số phản xạ, hệ số truyền sáng, thiết kế sơ bộ, phân tích, phòng, không gian
-from: 5f300a78
+from: e38556ad
 ---
 
 Thẻ {{ui:Ánh sáng ban ngày}} trong bảng bên phải tính **hệ số ánh sáng ban ngày trung bình** của từng phòng: bao nhiêu phần trăm ánh sáng của bầu trời u ám bên ngoài đến được phòng, tính trung bình. Nó đọc các phòng (không gian) và cửa sổ của mô hình IFC đang mở. Không có gì trong mô hình bị thay đổi và không có gì được tải lên.

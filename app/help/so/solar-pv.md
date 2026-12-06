@@ -2,7 +2,7 @@
 title: Safafka qorraxda PV, hiifka iyo wax soo saarka
 summary: Ku rakib safafka qorraxda saqafyada ama dhulka, u hiifi moodelka, qiyaas tamarta sanadlaha ah, cabbir xadhkaha iyo samee xogta sawirka hal-khadka. Dhammaan geliyada waa la muujiyaa, moodelka bilowgii iyo khasaaraha waa guud.
 keywords: qorrax, pv, photovoltaic, safka, moodel, saqaf, hiifka, wax soo saarka, kwh, kwp, cabbirka xadhkaha, inverter, hal-khad, janjeerada, xagalka, masaafada safka
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## Waxa aad samayn doontid

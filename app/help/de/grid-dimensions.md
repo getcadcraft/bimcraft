@@ -2,7 +2,7 @@
 title: Raster bemaßen
 summary: Den Abstand zwischen benachbarten Rasterlinien und die Gesamtgröße des Rasters auf dem Plan jedes Geschosses anzeigen; wird in der IFC-Datei gespeichert und folgt dem Raster, wenn sich Linien ändern.
 keywords: Raster, Rasterbemaßung, Bemaßung, Abstand, Felder, Gesamtgröße, Rasterköpfe, Stützenraster, Plan, Blatt
-from: aaea5d08
+from: 731c6299
 ---
 
 ## Was Sie tun

@@ -2,7 +2,7 @@
 title: Mengen an TakeoffCraft übergeben
 summary: Ein Klick übergibt die Mengen des Modells an TakeoffCraft – Wände nach Typ, Dächer nach geneigter Fläche, Firste, Grate und Kehlen, Fundamente, Türen und Fenster, Unterschränke, elektrische Geräte, Bodenfläche und die Holz-Zuschnittliste –, markiert auf einem Plan jedes Geschosses, mit den Kalkulationsbausteinen der Gewerkepakete an den Positionen.
 keywords: Mengenermittlung, Massenermittlung, Kalkulation, Schätzung, Materialliste, Stückliste, takeoffcraft, Mengen, Wandfläche, Dachfläche, Dachquadrate, Fundament, Beton, Kubikmeter, Kubikyards, Zuschnittliste, Holz, Gewerkepaket, Kalkulationsbaustein
-from: c5a745af
+from: 62170c53
 ---
 
 ## Was Sie hier tun

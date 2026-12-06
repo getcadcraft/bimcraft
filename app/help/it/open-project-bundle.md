@@ -2,7 +2,7 @@
 title: Apri un pacchetto di progetto
 summary: Un pacchetto di progetto è un unico zip con un modello, le sue viste, i suoi layout e i suoi gruppi di proprietà. Aprirlo, mostrare una vista con il suo piano e i suoi layer, aprire un layout e vedere le proprietà nei gruppi del progetto.
 keywords: pacchetto, pacchetto di progetto, ccbundle, zip, viste, mappa delle viste, layout, libro dei layout, combinazione di layer, gruppi di proprietà, standard, pln, template
-from: b5b86e8f
+from: f027c25d
 ---
 
 ## Obiettivo

@@ -2,7 +2,7 @@
 title: Comprobar elementos de formigón e xerar cargas sísmicas
 summary: Configure as barras de vigas e piares de formigón do modelo IFC aberto, compróbeos segundo ACI 318-19, xere forzas laterais equivalentes segundo ASCE 7-22 en pisos rixidos e vexa a deriva entre pisos. Unha axuda para que un enxeñeiro a revise.
 keywords: formigón, formigón armado, ACI 318, ACI 318-19, armadura, viga, piar, cortante, estribos, sísmico, terremoto, forza lateral equivalente, ELF, ASCE 7-22, deriva, deriva entre pisos, pisos, diafragma rixido, peso do piso, aproveitamento, estrutural, enxeñeiro, análise
-from: 2f342e72
+from: 2b979335
 ---
 
 Os bloques {{ui:Elementos de formigón}} e {{ui:Cargas sísmicas}} da lapela {{ui:Análise}} comprobán as vigas e piares de formigón armado do IFC aberto, e xeran as forzas laterais dun terremoto sobre os pisos da súa estrutura. Son os mesmos bloques que os de DetailCraft, executados despois da análise da lapela {{ui:Análise}}, e gardados no IFC cos demais axustes de análise.

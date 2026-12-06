@@ -2,7 +2,7 @@
 title: Modeļa pārskatīšana VR austiņās
 summary: Staigājiet pa IFC modeli pilnā izmērā VR austiņās: lēkājiet, grieziet, mēriet, atveriet griezumu, novietojiet BCF problēmas ar attēlu, skatiet to kā galda modeli un satieciet tiešsaistes sesijas pārējos dalībniekus.
 keywords: vr, virtuālā realitāte, austiņas, webxr, xr, immersīvs, quest, oculus, vive, index, pico, staigāt, staigājums, teleportēties, dizaina pārskatīšana, koordinācija, pārskatīšana, mērīt, griezums, griezt, problēma, problēmas, bcf, galda modelis, mērogota maketa, klātbūtne, avatari, tiešraide, kopā
-from: 8994b36d
+from: 0c614a89
 ---
 
 {{ui:VR}} rīkjoslā ievieto jūs modelī ar VR austiņām pilnā izmērā. Jūs stāvat tur, kur atrodas 3D skata kamera, grīdā zem tās, skatoties tajā pašā virzienā. Austiņas rāda to, ko rāda 3D skats: paslēptie stāvi, elementi un modeļi paliek paslēpti, un krāsotie materiāli tiek līdzi. Nekas netiek augšupielādēts: pārlūkprogramma to zīmē šajā datorā (vai austiņu pašas pārlūkprogrammā).

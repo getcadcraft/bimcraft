@@ -2,7 +2,7 @@
 title: Simbolu paleta
 summary: Atrodiet elektriskos un santehnikas simbolus pēc nosaukuma vai attēla, atzīmējiet ar zvaigznīti tos, ko lietojat, un novietojiet tos plānā ar vienu klikšķi.
 keywords: simbolu paleta, simbolu rīkjoslas poga, sienai seko, simboli, elektriskie simboli, santehnikas simboli, santehnikas plāns, ūdens klozets, tualete, umivalnis, izlietne, vanna, duša, grīdas notekcaurule, tīrīšanas lūka, šļūtenes krāns, ūdens sildītājs, vārsts, vārtu vārsts, aukstais ūdens, karstais ūdens, notekūdeņi, ventilācija, līniju stils, izlase, meklēšana
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## Ko jūs darīsiet

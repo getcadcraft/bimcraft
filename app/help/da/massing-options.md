@@ -2,7 +2,7 @@
 title: Massestudier side om side
 summary: Behold flere massestudier i den samme model, gør et til den aktuelle variant, kontrollér den mod grundens byggelinjer og servitutter, hent masser fra ModelCraft, og udvikl den valgte variant til vægge og gulve.
 keywords: masse, massestudie, variant, varianter, variantsæt, skema, koncept, konceptdesign, fase 2, alternativer, sammenlign varianter, aktuel variant, bygningsmasse, skub træk, modelcraft, civilcraft, bruttogulvareal, fodaftryk, volumen, udvikl masse, servitut, byggelinje, tilbagerykning
-from: 69a01459
+from: 5cf06f59
 ---
 
 ## Hvad du skal gøre

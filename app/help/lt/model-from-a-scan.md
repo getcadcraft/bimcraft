@@ -2,7 +2,7 @@
 title: Modelio kūrimas iš skenavimo
 summary: Trumpas vadovas nuo lazerinio skenavimo iki sienų: atidarykite taškų debesį šalia naujo pastato, sulygiuokite jį su aukštu ir nubrėžkite jo sienas plane.
 keywords: skenavimas, lazerinis skenavimas, taškų debesis, kaip pastatyta, esamas pastatas, geodezinė nuotrauka, atsekti, skenavimas į BIM, modelis iš skenavimo, pjūvis, lygiuoti, statmenai, LAS, LAZ, E57, PLY, PCD, PTX, XYZ
-from: ce3b9b37
+from: 9a2fee62
 ---
 
 ## Ką darysite

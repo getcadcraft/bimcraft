@@ -2,7 +2,7 @@
 title: Modeli denetleyin: odalar, etiketler, LOD, çakışmalar ve arayüzler
 summary: Adı verilmemiş odalar, eksik etiketler, proje aşamasının istediği geliştirme düzeyinin altındaki öğeler, disiplinler arası çakışmalar ve LOD 350 arayüzleri için hazır kontroller çalıştırın. Yalnızca öneri: hiçbir şey engellenmez.
 keywords: denetim, kontrol, adı verilmemiş oda, eksik etiket, işaret, lod, geliştirme düzeyi, kilometre taşı, aşama, çakışma, disiplin, koordinasyon, arayüz, lod 350, açıklık, lento, başlık, geçiş, kılıf, boru, kanal, sorunlar, kontrol raporu, öneri
-from: cc83a14d
+from: 89006c59
 ---
 
 ## Ne yapacaksınız

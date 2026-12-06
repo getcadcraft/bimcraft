@@ -2,7 +2,7 @@
 title: Gửi khối lượng sang TakeoffCraft
 summary: Một cú nhấp gửi khối lượng của mô hình sang TakeoffCraft — tường theo kiểu, mái theo diện tích dốc, sống mái, sống chéo và rãnh, móng, cửa đi và cửa sổ, tủ, thiết bị điện, diện tích sàn và danh sách cắt gỗ — được đánh dấu trên mặt bằng của mỗi tầng, với định mức của các gói công việc gắn vào hạng mục.
 keywords: bóc tách khối lượng, dự toán, ước tính, danh sách vật liệu, bảng vật tư, takeoffcraft, khối lượng, diện tích tường, diện tích mái, móng, bê tông, cubic yards, danh sách cắt, gỗ xẻ, gói công việc, định mức
-from: c5a745af
+from: 62170c53
 ---
 
 ## Mục bạn sẽ làm

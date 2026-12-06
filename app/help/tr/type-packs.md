@@ -2,7 +2,7 @@
 title: Tip paketleri: duvar tiplerini açık dosyalar olarak paylaşın
 summary: Duvar tiplerini katmanları, malzemeleri, etiketleri, sınıflandırma kodları ve aileleriyle birlikte tek bir açık dosya olarak (düz JSON ya da IFC) kaydedin ve başka bir projeye ekleyin. Başka bir programdan gelen bir IFC dosyasındaki duvar tipleri de okunabilir.
 keywords: tip paketi, tipler, duvar tipi, paylaş, dışa aktar, içe aktar, kütüphane, açık biçim, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, malzemeler, katmanlar, şablon, ofis standardı, aileler
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## Ne yapacaksınız

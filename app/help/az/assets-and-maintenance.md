@@ -2,7 +2,7 @@
 title: Aktiv məlumatlarını və texniki xidmət qeydini modeldə saxlayın
 summary: Təhvil verilmiş IFC modelindən binanı idarə etmək üçün istifadə edin: avadanlıq və qurğular üçün istehsalçı, model, seriya nömrəsi, zəmanət və xidmət müddəti, həmçinin görülən texniki xidmət qeydi — hamısı IFC-yə yazılır.
 keywords: təhvil, tamamlanma sertifikatı, istifadəyə qəbul sertifikatı, as-built, təhvil paketi, aktivlər, aktivlər reyestri, obyektin idarə edilməsi, fm, əməliyyat, texniki xidmət, xidmət, zəmanət, seriya nömrəsi, barkod, istehsalçı, model, xidmət müddəti, təhvil, cobie, rəqəmsal əkiz, vaxtı keçmiş, vaxtı çatan, iş sifarişi
-from: b84ac492
+from: ff3ac957
 ---
 
 {{ui:Aktivlər}} bölməsi sağ paneldə açıq IFC modelini binanın avadanlığının qeydinə çevirir. Hər şey IFC-nin öz xassə çoxluqlarına və tapşırıqlarına yazılır, belə ki, faylı açan növbəti proqram da onu oxuyur. Heç nə yüklənmir və server lazım deyil: saxlamaq üçün IFC-ni yadda saxlayın.

@@ -36,3 +36,4 @@ The types are the same list as family parameters: Length (millimeters), Angle (d
 - `IfcWall` in a tag's classes also takes standard-case and elemented walls.
 - Renaming a tag renames its values on every element in the same step. Removing a tag removes only its definition: values already set stay on the elements as plain properties. Clear them first (choose {{ui:Clear}}) to take them off.
 - Tags in the CadCraft drafting app (block attributes) are not built yet.
+- A schedule's heading line can carry fields of the project, such as the job number (help topic: Project information, with fields and groups of your own).

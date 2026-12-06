@@ -2,7 +2,7 @@
 title: Řez IFC modelem řeznou rovinou
 summary: Řežte 3D model shora, zepředu nebo z boku, nebo ponechte jen to, co je uvnitř řezného kvádru či objemu z více kvádrů se šikmými stěnami, abyste viděli dovnitř. Řez posouvejte tažením nebo psaním, otočte jej a vyberte, co řez ukazuje.
 keywords: řez, řezná rovina, řezný kvádr, úchyty, tažení, okraj, výběrový kvádr, ořezový kvádr, řez, ořezání, půdorys, pohled, uvnitř, interiér, otočit, odsazení, řezný objem, schodovitý řez, L-tvar, náklon, šikmý řez, šikmá rovina, dodatečná rovina
-from: 6315e71a
+from: 404982de
 ---
 
 ## Co budete dělat

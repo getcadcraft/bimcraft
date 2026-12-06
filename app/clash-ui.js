@@ -10,10 +10,15 @@ import { el } from './ui-util.js';
 import { fmtLength } from './measure.js';
 import { parseLen, getDisplayUnits } from './model-units.js';
 import { clashes } from './clash.js';
+import { mountClashResults } from './clash-results-ui.js';   // ORS5.3: groups, saved results, rule sets
 import { layerMatrices, prepareClash, pickSet } from './clash-run.js';   // 0.12 AC.22: the set-up shared with the assistant's clash_check (check-tools.js)
 
 export function mountClash(ctx) {
   const { ST, ui, status, frame, treeView, afterPick, readSets, keysOfGuids, nameOfKey, index, showMany, entryOf, showTab } = ctx;
+
+  // ORS5.3: groups, saved results (compared with the last run, kept in the file) and rule sets; this panel calls it at the marked places
+  const CR = mountClashResults({ ST, status, entryOf, nameOfKey, keysOfGuids, models: () => ctx.models, afterEdit: (...a) => ctx.afterEdit?.(...a), afterPick, showMany, download: (...a) => ctx.download(...a), renderIssues: () => ctx.renderIssues?.(),
+    sources: () => clashSources(), matrices: () => layerMatrices(ST.viewer.layers.values()), render: () => renderClash() });
 
   function clashSources() {
     const out = [{ value: 'pick', label: t('clash.src.pick', { n: ST.viewer.selection.size }), keys: () => [...ST.viewer.selection] }, { value: 'all', label: t('clash.src.all'), keys: () => [...ST.viewer.allKeys()].filter((k) => { const e = entryOf(k); return !e || e.model.classOf.get(k - e.model.keyBase) !== 'IfcSpace'; }) }];   // rooms are not clash objects (pick Class: Space to check them)
@@ -41,19 +46,23 @@ export function mountClash(ctx) {
     tol.addEventListener('input', () => { ST.clashTol = tol.value; });
     const joined = el('input', { type: 'checkbox', checked: ST.clashJoined !== false, 'data-clash-joined': '' });
     joined.addEventListener('change', () => { ST.clashJoined = joined.checked; });
-    const kids = [pick(ST.clashA, (v) => { ST.clashA = v; }, t('clash.a'), 'data-clash-a'), pick(ST.clashB, (v) => { ST.clashB = v; }, t('clash.b'), 'data-clash-b'), el('label', {}, t('clash.tolerance'), tol),
-      el('label', { className: 'bc-check' }, joined, ' ', t('clash.skipjoined')),
+    const byRules = CR.rulesActive();   // ORS5.3: a rule set names the categories, tolerance and ignore rules; the choices below are for a run without one
+    const kids = [...CR.rulePick(), ...(byRules ? [] : [pick(ST.clashA, (v) => { ST.clashA = v; }, t('clash.a'), 'data-clash-a'), pick(ST.clashB, (v) => { ST.clashB = v; }, t('clash.b'), 'data-clash-b'), el('label', {}, t('clash.tolerance'), tol),
+      el('label', { className: 'bc-check' }, joined, ' ', t('clash.skipjoined'))]),
       el('div', { className: 'bc-find-row' }, ST.clashRun
         ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-clash-cancel': '', onClick: () => { ST.clashRun?.stop(); } }, t('clash.cancel'))
-        : el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-clash-run': '', onClick: runClash }, t('clash.run')))];
+        : el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-clash-run': '', onClick: byRules ? CR.runRules : runClash }, t('clash.run')))];
     if (ST.clashRun) kids.push(el('progress', { className: 'bc-clash-progress', max: String(ST.clashRun.total || 1), value: String(ST.clashRun.done || 0), 'data-clash-progress': '' }));
     if (ST.clashMsg) kids.push(el('p', { className: 'bc-muted', 'data-clash-msg': '' }, ST.clashMsg));
     if (ST.clashRes && ST.clashRes.length && ST.clashFix) kids.push(el('div', { className: 'bc-find-row' }, ST.clashFix.button()));   // 0.9 EG.42 (clashfix-bim.js): Propose fixes
     if (ST.clashRes && ST.clashRes.length) kids.push(el('ul', { className: 'bc-clash-results', 'data-clash-results': '' }, ST.clashRes.map((c, i) => el('li', {},
       el('button', { type: 'button', className: 'bc-clash-row', 'aria-pressed': i === ST.clashAt ? 'true' : 'false', 'data-clash-row': String(i), onClick: () => showClash(i) },
         el('span', {}, t('clash.row', { a: nameOfKey(c.a), b: nameOfKey(c.b) })), el('span', { className: 'n' }, fmtLength(c.depth))),
-      i === ST.clashAt ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-clash-issue': '', onClick: () => clashIssue(c) }, t('clash.issue')) : null))));
-    ui.clash.replaceChildren(el('div', { className: 'bc-clash' }, ...kids), ctx.mepStruct.node((a, b) => { ST.clashA = a; ST.clashB = b; renderClash(); runClash(); }), ctx.mepRoute.node());
+      ...CR.rowExtras(i),   // ORS5.3: tick box and the new / still active / approved chips
+      i === ST.clashAt ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-clash-issue': '', onClick: () => clashIssue(c) }, t('clash.issue')) : null,
+      i === ST.clashAt ? CR.approveButton(i) : null))));
+    kids.push(CR.node());   // ORS5.3: the last run's numbers, the groups, what was resolved
+    ui.clash.replaceChildren(el('div', { className: 'bc-clash' }, ...kids.filter(Boolean)), ctx.mepStruct.node((a, b) => { ST.clashA = a; ST.clashB = b; renderClash(); runClash(); }), ctx.mepRoute.node());
   }
   async function runClash() {
     const tolText = String(ST.clashTol).trim().replace(',', '.');   // GH.3-A: a bare number is metres (the label says so); a unit mark (2 cm, 1/2") is read in that unit
@@ -72,7 +81,7 @@ export function mountClash(ctx) {
     const finish = (res, why) => {
       if (ST.clashRun !== run) return;
       ST.clashRun = null;
-      if (res) { ST.clashRes = res; ST.clashMsg = t('clash.found', { n: res.length }); status(ST.clashMsg); }
+      if (res) { ST.clashRes = res; ST.clashMsg = t('clash.found', { n: res.length }); status(ST.clashMsg); CR.afterRun(res, { tol }); }   // ORS5.3: compared with the saved run, kept in the file
       else { ST.clashMsg = why ? t('clash.failed', { why }) : t('clash.stopped'); status(ST.clashMsg, !!why); }
       renderClash();
     };

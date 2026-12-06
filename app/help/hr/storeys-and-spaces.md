@@ -2,7 +2,7 @@
 title: Prikaz i skrivanje etaža, prostora i bridova
 summary: Isključite etaže da vidite unutrašnjost zgrade, prikažite sobe i prostore te uključite i isključite linije bridova.
 keywords: etaže, razine, podovi, sakrij, izoliraj, sobe, prostori, ifcspace, bridovi, vidljivost, presjek
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## Što ćete napraviti

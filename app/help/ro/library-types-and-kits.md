@@ -2,7 +2,7 @@
 title: Simboluri, tipuri și active, șabloane de proiect și Quick Kits
 summary: Biblioteca are trei tipuri de elemente (Simboluri, Tipuri, Active). Adăugați un tip la proiect, porniți de la un șablon de proiect partajat, adăugați un Quick Kit și partajați propriile șabloane, tipuri și kituri prin pagina de încărcare a bibliotecii.
 keywords: bibliotecă, simboluri, tipuri, active, tip, tip de perete, tip de pardoseală, tip de acoperiș, tip de tavan, șablon de proiect, șablon, Quick Kit, kit, partajare, încărcare, versiune, jurnal de modificări, LOD, clasificare, licență, note din practică
-from: e13b0e67
+from: 52213d1f
 ---
 
 ## Ce veți face

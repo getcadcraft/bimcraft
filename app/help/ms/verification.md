@@ -2,7 +2,7 @@
 title: Tanda elemen sebagai telah disemak atau disahkan di tapak
 summary: Elemen yang dibaca daripada PDF atau imbasan adalah belum disahkan sehingga anda menyemaknya. Tandakan elemen sebagai telah disemak, atau sebagai disahkan di tapak (LOD 500) dengan siapa yang mengukurnya, bila dan bagaimana, dan serahkan model seperti dibina yang menyatakan yang mana satu.
 keywords: belum disahkan, disemak, disahkan, disahkan di tapak, seperti dibina, lod 500, penutupan, serahan, diukur di tapak, pita, laser, imbasan, tinjauan, bangunan sedia ada, pengubahsuaian, tanda sebagai disemak, pengesahan, peringkat 7
-from: df35d908
+from: a5c1e115
 ---
 
 ## Apa yang anda lakukan

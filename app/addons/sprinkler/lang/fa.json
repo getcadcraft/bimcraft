@@ -35,5 +35,6 @@
   "room.model": "اتاق از مدل",
   "room.pick": "انتخاب اتاق…",
   "room.none": "هنوز اتاقی در مدل نیست",
-  "err.noroom": "آن اتاق دیگر در مدل نیست."
+  "err.noroom": "آن اتاق دیگر در مدل نیست.",
+  "hazard.option": "{label} — {density} mm/min روی {area} m²"
 }

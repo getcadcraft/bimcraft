@@ -2,7 +2,7 @@
 title: Mesura distàncies, àrees de cara i ubicacions en 3D
 summary: Mesura entre dos punts d'un model IFC amb ajust als cantons i les arestes, llegeix la diferència en X, Y i Z, i mesura l'àrea d'una cara plana.
 keywords: mesura, mesurament, distància, longitud, cota, àrea, àrea de cara, ajust, cantó, aresta, cinta, regle, separació lliure, ubicació, latitud, longitud, coordenades, georeferència, conversió de mapa, EPSG, topografia, coordenades est, coordenades nord, WGS 84, datum
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## Què faràs

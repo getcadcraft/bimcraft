@@ -2,7 +2,7 @@
 title: Mal materialer på vægge, gulve og tage
 summary: Giv elementer et materiale såsom murværk, facadebeklædning, tagdækning, træ eller flise, på hele elementet eller på én side, gemt i IFC og vist i renderede billeder.
 keywords: mal, materiale, materialer, overflade, overflader, tekstur, murværk, facadebeklædning, tagdækning, træ, sten, flise, beton, puds, terræn, glas, metal, vægside, indvendig, udvendig, gulvbelægning, rum, overfladestil
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Mal}} på værktøjslinjen åbner materialebiblioteket over 3D-visningen: murværk og blokke, facadebeklædning, tagdækning, træ, sten, flise, beton, puds, terræn, glas og metal.

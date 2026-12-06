@@ -2,7 +2,7 @@
 title: Rendre et bilde av modellen
 summary: Lag et dagslysbilde av 3D-visningen med himmel, sol på stedets breddegrad, myke skygger og glassvinduer. Med WebGPU blir bildet stråleført på grafikkortet, med himler, kamera, lysblanding, gradering, tåke og en renderkø.
 keywords: render, forhåndsinnstilling, scenevalg, interiør, eksteriør, snittvisning, natt, ett klikk, rendering, stråleføring, stråleført, strålesporing, global belysning, refleksjoner, brytning, høy kvalitet, foto, fotorealistisk, realistisk, bilde, image, png, stillbilde, himmel, sol, dagslys, skygger, myke skygger, ambient occlusion, glass, vinduer, metall, materialer, eksponering, lysstyrke, overskyet, skumring, studio, presentasjon, visualisering, webgpu, støyfjerning, fysisk himmel, hdri, ies, skarphetsdybde, panorama, hvitbalanse, lysblanding, renderelementer, exr, 16-bit png, tåke, kaustikker, renderkø
-from: beb74cc7
+from: fe98df4c
 ---
 
 {{ui:Render}} på verktøylinjen lager et bilde av 3D-visningen som ser ut som dagslys: en himmel, solen der stedets breddegrad plasserer den, myke skygger, lys fra hele himmelen som mørkner hjørner, og farger som kan se ut som glass eller metall. Modellen og filen endres ikke.

@@ -2,7 +2,7 @@
 title: Ehitusala, sellel olev hoone ja selle tasandid
 summary: Joonista ehitusala kontuur, aseta ja pööra hoone alal, lisa tasandeid antud kõrgustel või jaga hoone kõrgus ning joonista valitud tasandil.
 keywords: ehitusala, ehitusala plaan, ehitusjoon, tagasihoidmine, servituut, kasutusõigus, sõidukoridor, kinnistupiir, kinnistu, krunt, piir, hoone paigutus, hoone pööramine, hoone paigutamine, tasandid, korrused, lisa tasandeid, jaga kõrgust, korrusekõrgus, IfcSite, IfcBuilding, IfcBuildingStorey, ruumistruktuur
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Mida sa teed

@@ -2,7 +2,7 @@
 title: Revisar o modelo em um headset de VR
 summary: Percorra o modelo IFC em tamanho real em um headset de VR: pule, gire, meça, abra-o em corte, posicione problemas BCF com uma imagem, veja-o como um modelo sobre a mesa e encontre os outros participantes de uma sessão ao vivo.
 keywords: vr, realidade virtual, headset, webxr, xr, imersivo, quest, oculus, vive, index, pico, percorrer, percurso, teletransporte, revisão de projeto, coordenação, revisão, medir, seção, corte, problema, problemas, bcf, sobre a mesa, modelo em escala, presença, avatares, ao vivo, juntos
-from: 8994b36d
+from: 0c614a89
 ---
 
 {{ui:VR}} na barra de ferramentas coloca você dentro do modelo com um headset de VR, em tamanho real. Você fica onde está a câmera da vista 3D, no piso abaixo dela, voltado para o mesmo lado. O headset mostra o que a vista 3D mostra: pavimentos, elementos e modelos ocultos continuam ocultos, e os materiais pintados vêm junto. Nada é enviado: o navegador desenha tudo neste computador (ou no navegador do próprio headset).

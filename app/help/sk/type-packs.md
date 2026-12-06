@@ -2,7 +2,7 @@
 title: Balíčky typov: zdieľanie typov múrov ako otvorené súbory
 summary: Uložte typy múrov s ich vrstvami, materiálmi, značkami a klasifikačnými kódmi a rodinami ako jeden otvorený súbor (obyčajný JSON alebo IFC) a pridajte ich do iného projektu. Typy múrov zo súboru IFC z iného programu sa dajú načítať tiež.
 keywords: balíček typov, typy, typ múru, zdieľanie, export, import, knižnica, otvorený formát, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, materiály, vrstvy, šablóna, kancelárske štandardy, rodiny
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## Čo urobíte

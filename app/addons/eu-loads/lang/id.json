@@ -325,5 +325,6 @@
   "eul.c.SE": "Swedia",
   "eul.c.CH": "Swiss",
   "eul.c.TR": "Turki",
-  "eul.c.GB": "Inggris Raya"
+  "eul.c.GB": "Inggris Raya",
+  "eul.err.singular": "keseimbangan panas singular"
 }

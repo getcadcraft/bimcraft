@@ -2,7 +2,7 @@
 title: Ascunderea, izolarea și transparența elementelor
 summary: Alegeți mai multe elemente, ascundeți-le, afișați doar pe ele sau afișați-le în timp ce restul devine transparent, apoi readuceți totul.
 keywords: ascundere, izolare, transparent, fantomă, raze X, afișare totală, reafișare, selectare multiplă, ctrl clic, shift clic, vizibilitate
-from: 97e98b8c
+from: 08748fc5
 ---
 
 ## Ce veți face

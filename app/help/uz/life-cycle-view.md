@@ -2,7 +2,7 @@
 title: Ellik yil davomida nima eskirishini koʻring
 summary: Modeldagi derazalar, eshiklar, pardozlar va tom, ularning xizmat muddati, har bir narsa almashtiriladigan yillar hamda birlik narxini kiritganingizda yil boʻyicha xarajat va uning joriy qiymati.
 keywords: hayot sikli, lifecycle, xizmat muddati, almashtirish, texnik xizmat koʻrsatish, xarajat, joriy qiymat, chegirma, inflyatsiya, 50 yil, derazalar, boʻyoq, tom, pardozlar, butun hayot davri
-from: 1b849545
+from: 389136eb
 ---
 
 Chap panelning {{ui:Hayot sikli koʻrinishi}} boʻlimi modelda bor va tadqiqot davri (dastlab 50 yil) davomida eskiradigan hamda almashtiriladigan narsalarni sanab beradi. Modeldagi hech narsa oʻzgartirilmaydi.

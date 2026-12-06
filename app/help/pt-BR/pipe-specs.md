@@ -2,7 +2,7 @@
 title: Especificações de tubulação, válvulas, dampers e famílias de fabricantes
 summary: Crie suas próprias especificações de tubulação (tabelas de diâmetros com material, junta e rugosidade), guardadas no arquivo do modelo; coloque válvulas, um filtro e dampers nos trechos; e importe o modelo de uma válvula ou equipamento de um fabricante como família com portas de conexão.
 keywords: especificação de tubulação, especificações de tubulação, classe de tubulação, tubulação personalizada, tabela de diâmetros, tubo, tubo higiênico, aço inoxidável, schedule, diâmetro externo, espessura de parede, diâmetro interno, rugosidade, classe de pressão, csv, json, importar, exportar, planilha, norma, bpe, din, en 10357, en 10255, válvula, válvulas, válvula borboleta, válvula de balanceamento, válvula de controle, filtro, damper, damper de volume, damper corta-fogo, oem, fabricante, marca, família, famílias, portas, conexão, step, obj, gltf, ifc, radiador, convector, aquecedor de painel, unidade de tratamento de ar, difusor, grelha
-from: bc2f7c4e
+from: 5ac7b7b4
 ---
 
 ## O que você vai fazer

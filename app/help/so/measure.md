@@ -2,7 +2,7 @@
 title: Qiyaas masaafooyinka, aagagga bannaanka iyo meelaha 3D
 summary: Qiyaas inta u dhexaysa laba dhibcood oo moodel IFC ah oo lagu xidho geesaha iyo xagalka, akhri farqiga dhinaca X, Y iyo Z, oo qiyaas aagga wejiga siman.
 keywords: qiyaas, qiyaasid, masaafo, dherer, cabbir, aagga, aagga wejiga, xidh, geesta, xagal, qiyaasle, xadka, booska, latitude, longitude, lat long, isku-dhafka, georeference, beddelka khariidadda, EPSG, sahan, eastings, northings, WGS 84, datum
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## Waxa aad samayn doontid

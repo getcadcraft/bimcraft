@@ -18,7 +18,7 @@ Choose the plane you draw on, see where it is, and draw on a plane that stands u
    - pick a named reference plane in the list beside it;
    - click a line in the plan: a wall, a grid line, a reference plane, a model line or a curtain system. The work plane becomes the upright plane through that line;
    - click a flat face in the 3D view. The work plane lies on that face.
-3. Choose **Show Work Plane** to see it: a tinted sheet with a metre grid in the 3D view, a dashed outline or line in the plan, and a dashed outline in the elevation and section panel. Choose it again to hide it.
+3. Choose **Show Work Plane** to see it: a tinted sheet with a meter grid in the 3D view, a dashed outline or line in the plan, and a dashed outline in the elevation and section panel. Choose it again to hide it.
 4. Choose **Work Plane Viewer** to look straight at the plane. The black lines are the model cut by the plane. Use its tools to draw a model line, a model text or a reference plane on the plane. **Look at it in 3D** turns the 3D view to face the plane.
 
 ## Reference planes

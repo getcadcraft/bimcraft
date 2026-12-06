@@ -2,7 +2,7 @@
 title: Zsumuj ilości, wypisz elementy i sporządź zestawienie przestrzeni
 summary: Policz elementy i zsumuj ich długości, pola, objętości lub dowolną właściwość liczbową, pogrupowane według dowolnej właściwości; wypisz jeden wiersz na element albo sporządź zestawienie przestrzeni z ich polami i objętościami. Każde pobiera się jako CSV.
 keywords: ilość, ilości, przedmiar, suma, sumy, zestawienie, wykaz ilości, boq, qto, csv, grupuj według, liczenie, długość, pole, objętość, przestrzenie, pomieszczenia, zestawienie pomieszczeń, zestawienie pól, lista elementów
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## Co zrobisz

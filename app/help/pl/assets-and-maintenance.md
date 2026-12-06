@@ -2,7 +2,7 @@
 title: Zachowaj dane zasobów i zapis konserwacji w modelu
 summary: Używaj przekazanego modelu IFC do zarządzania budynkiem: producent, model, numer seryjny, gwarancja i okres eksploatacji wyposażenia i instalacji oraz zapis wykonanych przeglądów, wszystko zapisane w IFC.
 keywords: przekazanie, zaświadczenie o zakończeniu budowy, pozwolenie na użytkowanie, powykonawczy, pakiet odbiorowy, zasoby, rejestr zasobów, facility management, fm, eksploatacja, konserwacja, serwis, gwarancja, numer seryjny, kod kreskowy, producent, model, okres eksploatacji, cobie, bliźniak cyfrowy, po terminie, termin, zlecenie pracy
-from: b84ac492
+from: ff3ac957
 ---
 
 Karta {{ui:Zasoby}} w prawym panelu zamienia otwarty model IFC w zapis wyposażenia budynku. Wszystko jest zapisywane w samym IFC, we własnych zestawach właściwości i zadaniach IFC, więc następny program, który otworzy plik, również to odczyta. Nic nie jest przesyłane i nie jest potrzebny serwer: zapisz IFC, aby to zachować.

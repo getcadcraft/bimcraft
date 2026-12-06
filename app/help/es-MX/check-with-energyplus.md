@@ -2,7 +2,7 @@
 title: Comprobar calefacción y enfriamiento con EnergyPlus
 summary: Escriba el modelo como archivo de EnergyPlus, o ejecute EnergyPlus versión 26.2.0 sobre él en el navegador, y compare sus cargas de diseño con la ayuda rápida de calefacción y enfriamiento. Una segunda opinión para el diseño preliminar, no un cálculo de cumplimiento.
 keywords: energyplus, simulación de energía, día de diseño, carga de calefacción, carga de enfriamiento, archivo de clima, epw, idf, masa térmica, energía anual, simular
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## Qué hará

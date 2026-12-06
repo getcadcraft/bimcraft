@@ -2,7 +2,7 @@
 title: Modelio patikrinimas pagal kliento IDS
 summary: Įkelkite gautą .ids failą ir prieš pateikdami IFC skiltyje Problemos peržiūrėkite kiekvieną elementą, kuris neatitinka reikalavimų.
 keywords: ids, information delivery specification, buildingsmart, reikalavimai, pateikimas, patikra, validavimas, kokybė, eir, bep, savybė, klasifikacija, medžiaga, pirkimas
-from: 7b960222
+from: bfb7e801
 ---
 
 ## Ką darysite

@@ -5,6 +5,7 @@ import { readWalls, locationOffset } from './model-walls.js';
 import { wallGeom, BULGE_MAX } from './model-arcs.js';
 import { ModelWriter } from './model-write.js';
 import { t as tr } from './i18n.js';
+import { UNITS } from './display-units.js';
 import { checkRecordVersion, parseRecord, recordError, readRecordPset } from './record-contract.js';
 export const DIMENSION_PSET = 'CadCraft_WallDimension';
 export const WALL_REFERENCES = ['exterior', 'interior', 'center', 'coreExterior', 'coreInterior', 'coreCenter'];
@@ -115,6 +116,7 @@ function saveInto(w, input) {
   const spec=structuredClone(input); let guid=spec.guid || null;
   checkRecordVersion(spec,'dimension');
   const d={version:1,refs:spec.refs,axis:spec.axis || 'aligned',offset:spec.offset ?? 300,view:spec.view}; validateSpec(d);
+  if(UNITS.includes(spec.units)) d.units=spec.units;   // 0.13 MU.1: this dimension's own units (none = the drawing's)
   const st=w.byGuid(spec.level); if(!st) throw new Error(tr('wall.err.dimension_level_is_missing'));
   const r=resolveDimension({...d,storey:st},readWalls(w));
   if(['unsupported','corrupt'].includes(r.status)) throw recordError('assembly',r.status);

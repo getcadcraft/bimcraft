@@ -2,7 +2,7 @@
 title: Oudit die model: vertrekke, etikette, LOD, botsings en koppelvlakke
 summary: Voer gereedheidskontroles uit vir onbenoemde vertrekke, ontbrekende etikette, elemente onder die ontwikkelingsvlak wat die projekfase vra, botsings tussen dissiplines en LOD 350-koppelvlakke. Net advies: niks word geblokkeer nie.
 keywords: oudit, kontrole, onbenoemde vertrek, ontbrekende etiket, merk, lod, ontwikkelingsvlak, mylpaal, fase, botsing, dissipline, koordinasie, koppelvlak, lod 350, opening, latei, kopbalk, deurvoering, mof, pyp, kanaal, probleme, kontrolleverslag, advies
-from: cc83a14d
+from: 89006c59
 ---
 
 ## Wat jy gaan doen

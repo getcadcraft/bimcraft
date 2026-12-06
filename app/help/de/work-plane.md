@@ -2,7 +2,7 @@
 title: Die Arbeitsebene: festlegen, anzeigen, senkrecht darauf blicken
 summary: Die Arbeitsebene ist die Ebene, die Modelllinien, Modelltext und der Arbeitsebenen-Viewer verwenden. Legen Sie sie auf ein Geschoss, eine Fläche, eine benannte Bezugsebene oder eine Linie fest; zeigen Sie sie in den Ansichten an; öffnen Sie den Viewer, um auf einer senkrechten Ebene zu zeichnen.
 keywords: Arbeitsebene, Arbeitsebene festlegen, Arbeitsebene anzeigen, Bezugsebene, Arbeitsebenen-Viewer, benannte Ebene, Fläche, Geschoss, senkrechte Ebene, vertikale Ebene, an einer Wand zeichnen, Ansichtszeichnung, Fang, Ausrichtung, Bezugsebene
-from: 8aceee1d
+from: 0a10b5c2
 ---
 
 ## Was Sie tun

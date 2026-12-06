@@ -2,7 +2,7 @@
 title: Modelin şəklini vizuallaşdırmaq
 summary: 3D baxışın gün işığına bənzər şəklini çəkin: səma, saytın enliyinə görə günəş, yumşaq kölgələr, şüşə pəncərələr; WebGPU ilə qrafik kartında yol izləmə, səmalar, kamera, işıq qarışdırması, rəng düzəlişi, duman və vizuallaşdırma növbəsi.
 keywords: vizuallaşdırma, hazır quraşdırma, səhnə hazır quraşdırması, interyer, eksterer, kəsik görünüşü, gecə, bir klik, vizuallaşdırma, yol izləmə, şüa izləmə, qlobal işıqlandırma, əks olunmalar, sınma, yüksək keyfiyyət, foto, fotorealist, realistik, şəkil, image, png, statik, səma, günəş, gün işığı, kölgələr, yumşaq kölgələr, ətraf okklüziya, şüşə, pəncərələr, metal, materiallar, ekspozisiya, parlaqlıq, buludlu, alatoranlıq, studiya, təqdimat, webgpu, denoise, fiziki səma, hdri, ies, sahənin dərinliyi, panorama, ağ balans, işıq qarışdırması, render elementləri, exr, 16 bit png, duman, kaustika, vizuallaşdırma növbəsi
-from: beb74cc7
+from: fe98df4c
 ---
 
 Alətlər panelindəki {{ui:Vizuallaşdırma}} 3D baxışın gün işığına bənzər şəklini çəkir: səma, saytın enliyinin günəşi harada qoyursa orada günəş, yumşaq kölgələr, bütün səmadan gələn və küncləri qaraldan işıq, və şüşəyə və ya metala bənzəyə bilən rənglər. Model və fayl dəyişdirilmir.

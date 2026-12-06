@@ -2,7 +2,7 @@
 title: Puneți o imagine sub plan
 summary: Plasați o imagine PNG, JPEG sau WebP (un plan scanat, un crochiu, o fotografie a amplasamentului, o imagine aeriană) sub planul unui nivel sau pe un plan vertical, scalați-o după două puncte, mutați-o, rotiți-o, estompați-o și blocați-o, vedeți-o în 3D și în PDF-ul planului și păstrați-o alături de model, într-un pachet.
 keywords: imagine, poză, fundal, PNG, JPEG, WebP, scanare, crochiu, fotografie, aerian, plan de situație, scară, opacitate, blocare, suport, calc
-from: e3c78d1f
+from: 2f5ff5b4
 ---
 
 ## Plasați o imagine

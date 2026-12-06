@@ -2,7 +2,7 @@
 title: IFC-modell átvágása metszősíkkal
 summary: Vágja szeletekre a 3D-modellt felülről, elölről vagy oldalról, vagy tartsa meg csak a metszetdobozon belüli részeket, illetve több, megdöntött lapú doboz együttes térfogatán belülieket, hogy belülre lásson; a vágást húzással vagy beírással mozgassa, fordítsa meg, és válassza ki, mit mutasson a vágás.
 keywords: metszet, metszősík, metszetdoboz, fogópontok, húzás, margó, kijelölődoboz, vágódoboz, vágás, levágás, szeletelés, alaprajzi vágás, alaprajz, homlokzat, belső, belső tér, megfordítás, eltolás, metszettérfogat, lépcsős metszet, L-alakú, döntés, ferde vágás, ferde sík, extra sík
-from: 6315e71a
+from: 404982de
 ---
 
 ## Mit fog tenni

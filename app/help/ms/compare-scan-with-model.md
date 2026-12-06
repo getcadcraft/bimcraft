@@ -2,7 +2,7 @@
 title: Bandingkan imbasan dengan model dan jadual 4D
 summary: Nilai setiap elemen model berbanding awan titik yang terbuka (dibina, sebahagian, hilang, tidak dicapai), lihat peratus yang dibina, warnakan model mengikutnya, dan dengan jadual 4D dimuatkan senaraikan apa yang tertinggal atau mendahului pada hari 4D.
 keywords: imbasan, awan titik, kemajuan, peratus siap, dibina, hilang, tertinggal jadual, mendahului jadual, 4D, kemajuan tapak, sisihan, seperti dibina, imbasan laser, dron, bandingkan
-from: 6fdc9003
+from: e1bb2ce0
 ---
 
 Buka IFC, buka awan titik di sebelahnya (lihat [Awan titik](topic:point-clouds)) dan letakkannya pada model. Bahagian {{ui:Bandingkan imbasan dengan model}} muncul dalam panel kanan semasa awan titik dibuka.

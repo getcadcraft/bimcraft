@@ -2,7 +2,7 @@
 title: "Standart siyosatlar: yangi bino nimadan boshlanishini belgilash"
 summary: Bir marta belgilang: yangi bino qaysi devor turi, sathlar, birinchi varaq, LOD teglari, birliklar va asbob bilan boshlanadi, metrik va dyuymli loyihalar uchun, va siyosatlarni ofis boʻylab kichik fayl sifatida ulashing.
 keywords: standart, standartlar, standart siyosatlar, siyosat, ofis standarti, ofis standartlari, shablon, yangi bino, birinchi devor turi, metrik devor, gʻisht, LOD, rivojlanish darajasi, birinchi varaq, qogʻoz, masshtab, sathlar, sath nomlari, sath balandligi, qavat balandligi, devor asbobi, birliklar, ulashish, eksport, import, json
-from: 42379aa5
+from: eeeb6b51
 ---
 
 ## Nima qilasiz

@@ -194,7 +194,7 @@ export function alignPoints(model, world) {
   const [m1, m2] = model, [w1, w2] = world;
   const dm = [m2[0] - m1[0], m2[2] - m1[2]], dw = [w2[0] - w1[0], w2[2] - w1[2]];
   const lm = Math.hypot(dm[0], dm[1]), lw = Math.hypot(dw[0], dw[1]);
-  if (lm < 0.5 || lw < 0.5) throw Object.assign(new Error('The two points are too close to give a direction (under 0.5 m).'), { code: 'close' });
+  if (lm < 0.5 || lw < 0.5) throw Object.assign(new Error('The two points are too close to give a direction (under 0.5 m).'), { code: 'close' }); // i18n-ignore: error message of a coded error; the page shows its own key for the code (xr.ar.close)
   const yaw = Math.atan2(dw[1], dw[0]) - Math.atan2(dm[1], dm[0]);
   const c = Math.cos(yaw), s = Math.sin(yaw);
   const rot = (p) => [p[0] * c - p[2] * s, p[0] * s + p[2] * c];
@@ -221,7 +221,7 @@ export function arSupport({ ua = '', secure = true, xr = null, standalone = fals
 }
 
 export function saveAlignment(a, day = new Date().toISOString().slice(0, 10)) {
-  for (const k of ['yaw', 'tx', 'tz', 'residual']) if (!Number.isFinite(a?.[k])) throw Object.assign(new Error('The alignment is not numbers.'), { code: 'bad' });
+  for (const k of ['yaw', 'tx', 'tz', 'residual']) if (!Number.isFinite(a?.[k])) throw Object.assign(new Error('The alignment is not numbers.'), { code: 'bad' }); // i18n-ignore: developer assertion (coded error)
   return { format: 'cadcraft-ar-alignment', yaw: a.yaw, tx: a.tx, tz: a.tz, ty: Number.isFinite(a.ty) ? a.ty : 0, residual: a.residual, day };
 }
 export function loadAlignment(o) {

@@ -2,7 +2,7 @@
 title: Send rør til et spændingsanalyse- eller isometriprogram, og læs det tilbage (PCF)
 summary: Skriv modellens rørforløb som en PCF-rørkomponentfil, eller læs en PCF-fil fra et rørspændingsprogram eller isometriprogram og tegn dets rør som forløb.
 keywords: pcf, rørkomponentfil, rørspænding, isometri, isometrier, eksport, import, rør, anlæg, stålrør, flyt et job, andre programmer
-from: 24f91355
+from: 428995f1
 ---
 
 ## Hvad du skal gøre

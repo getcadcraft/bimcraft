@@ -2,7 +2,7 @@
 title: "Függönyfal-rendszerek: üvegezett falak rácson, osztólécekkel"
 summary: Rajzoljon függönyfal-rendszert falként, vagy helyezze egy felületre, majd állítsa be a rácsvonalait és az osztóléceit. IfcCurtainWall elemként mentődik az üvegtábláival és osztólécekkel együtt.
 keywords: függönyfal-rendszer, függönyfal, függönyfal-rács, osztóléc, üvegezés, üzlethomlokzat, üvegfal, panel, üvegtábla, felület szerint, felület, tömeg, rácsvonal, távolság, profil, keresztléc, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## Mit fog csinálni

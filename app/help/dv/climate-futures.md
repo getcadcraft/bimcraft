@@ -2,7 +2,7 @@
 title: ކްލައިމެޓް ފިއުޗަރުތައް: 2050 އަދި 2080 ގެ ވިހުން، ހީޓް އަދި ޖަންގަލީ އަލިފާން
 summary: ވިހުން، އެނަރޖީ އަހަރު އަދި ޖަންގަލީ އަލިފާން ސްކްރީނިންގ އަލުން ރަން ކުރޭ ފިއުޗަރު ކްލައިމެޓް (ސިނާރިއޯ SSP2-4.5 އަދި SSP5-8.5، އަހަރު 2050 އަދި 2080) ކްލައިމެޓް ޑޭޓާ ޕެކުން، ފިއުޗަރު ފަރާތުން ކުރިއަށް ދައްކާ.
 keywords: climate, climate change, future, 2050, 2080, ssp, cmip6, scenario, sea level, flood, heat, weather file, epw, morph, energyplus, wildfire, bushfire, fire weather
-from: 224ecd08
+from: 2ca4d3c5
 ---
 
 ކްލައިމެޓް އަދަދުތައް ލިބެނީ **ޑޭޓާ ޕެކް** އިން، އެޕުން ނޫން. Settings › Add-ons ގައި {{ui:Climate futures}} އެޑް-އޮން ހުޅުވާ، ނުވަތަ {{ui:Climate future}} ބްލޮކުގައި ތިބާގެ އަމިއްލަ ޕެކް ފައިލެއް ލޯޑު ކުރޭ.

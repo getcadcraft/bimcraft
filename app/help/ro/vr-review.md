@@ -2,7 +2,7 @@
 title: Revizuirea modelului într-o cască VR
 summary: Parcurgeți modelul IFC la scară reală într-o cască VR: săriți, întoarceți-vă, măsurați, tăiați modelul, plasați probleme BCF cu o imagine, vedeți-l ca model pe masă și întâlniți pe ceilalți din sesiunea live.
 keywords: vr, realitate virtuală, cască, webxr, xr, imersiv, quest, oculus, vive, index, pico, plimbare prin, plimbare, teleportare, revizuire de proiect, coordonare, revizuire, măsurare, secțiune, tăiere, problemă, probleme, bcf, pe masă, model la scară, prezență, avatare, live, împreună
-from: 8994b36d
+from: 0c614a89
 ---
 
 {{ui:VR}} de pe bara de instrumente vă pune în interiorul modelului cu o cască VR, la scară reală. Poziția de start este cea a camerei din vizualizarea 3D, pe podeaua de sub ea, orientată la fel. Casca afișează ce afișează vizualizarea 3D: etajele, elementele și modelele ascunse rămân ascunse, iar materialele pictate vin odată cu ele. Nimic nu se încarcă: browserul îl desenează pe acest calculator (sau în browserul căștii).

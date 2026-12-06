@@ -8,6 +8,7 @@ import { inGroup, groupsOf, span, statusAt, groupState, groupKeys, dayText, pars
 import { el } from './ui-util.js';
 import { t } from './i18n.js';
 import { CATEGORICAL } from './ifc-props.js';
+import { resourcesPanel } from './fourd-res-ui.js';   // 0.13 MW.114
 import { plan as planTasks, ganttSvg, readMspdi, readCsv, writeMspdi, writeCsv } from './schedule-io.js';
 
 export function mountFourD(ctx) {
@@ -33,7 +34,7 @@ export function mountFourD(ctx) {
         ST.fdTasks && ST.fdTasks.length ? el('button', { type: 'button', className: 'bc-linkbtn', 'data-4d-save-xml': '', onClick: () => fdSave('xml') }, t('fd.save.xml')) : null,
         ST.fdTasks && ST.fdTasks.length ? el('button', { type: 'button', className: 'bc-linkbtn', 'data-4d-save-csv': '', onClick: () => fdSave('csv') }, t('fd.save.csv')) : null)];
     if (ST.fdErrors.length) kids.push(el('p', { className: 'bc-muted' }, t('fd.problems', { n: ST.fdErrors.length })),
-      el('ul', { className: 'bc-4d-errors', 'data-4d-errors': '' }, ST.fdErrors.slice(0, 20).map((e) => el('li', {}, t('fd.err.' + e.message, { line: e.line, task: e.task ?? '', field: e.field ?? '', value: e.value ?? '' })))));
+      el('ul', { className: 'bc-4d-errors', 'data-4d-errors': '' }, ST.fdErrors.slice(0, 20).map((e) => el('li', {}, t('fd.err.' + e.message, { line: e.line, task: e.task ?? '', field: e.field ?? '', value: e.value ?? '', text: e.text ?? '' })))));
     if (ST.fdTasks && ST.fdTasks.length) {
       const view = fdView(), groups = groupsOf(ST.fdTasks);
       const sp = span(view) || span(ST.fdTasks), st = statusAt(view, ST.fdDay);
@@ -71,8 +72,10 @@ export function mountFourD(ctx) {
       const pl = planTasks(view);   // critical path on calendar days (schedule-io.js); the SVG's text is escaped there
       for (const e of pl.errors) kids.push(el('p', { className: 'bc-muted', 'data-4d-plan-error': '' }, t('fd.err.' + e.message, { line: 0, task: e.task ?? '', uid: e.uid ?? '' })));
       const gantt = el('div', { className: 'bc-4d-gantt', 'data-4d-gantt': '', style: 'overflow:auto' });
-      gantt.innerHTML = ganttSvg(pl, { width: 760 });
-      kids.push(el('p', { className: 'bc-muted' }, t('fd.gantt', { n: pl.critical.length })), gantt);
+      const all = view === ST.fdTasks ? pl : planTasks(ST.fdTasks), scale = { from: Math.min(...all.tasks.map((x) => x.start)), to: Math.max(...all.tasks.map((x) => Math.max(x.finish, x.ef ?? x.finish))) + 1 };   // the Gantt chart's day scale, shared with the demand charts
+      gantt.innerHTML = ganttSvg(pl, { width: 760, ...scale });
+      kids.push(el('p', { className: 'bc-muted' }, t('fd.gantt', { n: pl.critical.length })), gantt,
+        ...resourcesPanel({ ST, download, status, rerender: renderFd, apply: fdApply, range: scale, width: 760 }));   // 0.13 MW.114
     } else if (ST.fdTasks) kids.push(el('p', { className: 'bc-muted' }, t('fd.none')));
     ui.fd.replaceChildren(...kids);
   }
@@ -80,12 +83,13 @@ export function mountFourD(ctx) {
     let text = '';
     try { text = await file.text(); } catch (e) { status(t('fd.none'), true); return; }
     const isXml = /\.(xml|mspdi)$/i.test(file.name) || /^\s*(<\?xml|<Project)/.test(text);
-    const p = isXml ? readMspdi(text) : /(^|,)\s*predecessors?\s*(,|\r|\n|$)/im.test(text.split(/\r?\n/)[0]) ? readCsv(text) : parseTasks(text);
+    const p = isXml ? readMspdi(text) : /(^|[,;])\s*(predecessors?|resources)\s*([,;]|\r|\n|$)/im.test(text.split(/\r?\n/)[0]) ? readCsv(text) : parseTasks(text);
     const m = matchTasks(index(), p.tasks);
     ST.fdErrors = [...p.errors, ...m.flatMap((tk) => tk.unmatched.map((r) => ({ line: r.line, message: r.unknownField ? 'nofield' : 'nomatch', field: r.field, value: r.value, task: tk.name })))].sort((a, b) => a.line - b.line);
     ST.fdTasks = m;
     ST.bimTotalsInvalidate();
     ST.fdGroup = '';
+    ST.fdLevel = null; ST.fdUndo = [];   // 0.13 MW.114: a proposal or undo belongs to the list it was made on
     ST.fdFile = file.name;
     if (!m.length) { ST.fdOn = false; renderFd(); status(t('fd.none'), true); return; }
     ST.fdDay = span(m).first;
@@ -127,7 +131,7 @@ export function mountFourD(ctx) {
   function fdClear(quiet = false) {
     if (ST.fdPlay) { clearInterval(ST.fdPlay); ST.fdPlay = 0; }
     const was = ST.fdOn;
-    ST.fdOn = false; ST.fdTasks = null; ST.fdErrors = []; ST.fdDay = null; ST.fdGroup = '';
+    ST.fdOn = false; ST.fdTasks = null; ST.fdErrors = []; ST.fdDay = null; ST.fdGroup = ''; ST.fdLevel = null; ST.fdUndo = [];
     ST.bimTotalsInvalidate();
     if (was && ST.viewer) { ST.viewer.setColors(null); ST.viewer.vis.showAll(); ST.viewer.applyVisibility(); treeView.sync(); syncVis(); }
     renderFd();

@@ -2,7 +2,7 @@
 title: Teräsputkien putkiosat ja putkiosa-arkit
 summary: Leikkaa teräksinen tuppihitsattu putkilinja putkiosiin enimmäispituuden ja sijoittamiesi työmaahitsien mukaan, numeroi ne ja lataa putkiosa-arkki jokaisesta (3D-näkymä, leikkauspituudet, liitososat, hitsit, materiaaliluettelo) PDF- ja CSV-muodossa; kanavat saavat suorien osien katkaisuluettelon.
 keywords: putkiosa, putkiosat, putkiosa-arkki, isometrinen, valmistus, esivalmistus, työmaahitsi, tehdashitsi, tuppihitsi, leikkauspituus, katkaisuluettelo, materiaaliluettelo, bom, teräsputki, schedule 40, linjanumero, kanavan katkaisuluettelo, kanavaosat
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## Mitä teet

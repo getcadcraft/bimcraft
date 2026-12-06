@@ -2,7 +2,7 @@
 title: "Sjálfgefnar stefnur: ákveðið hverju nýtt bygging byrjar með"
 summary: Segðu einu sinni hvaða veggtegund, kótar, fyrsta blað, LOD-merki, einingar og verkfæri nýtt bygging byrjar með, fyrir mæligildi og enska verkefni, og deildu stefnunum innan skrifstofunnar sem lítilli skrá.
 keywords: sjálfgefið, sjálfgefnar stefnur, stefna, skrifstofustaðall, skrifstofusjálfgefin gildi, sniðmát, ný bygging, fyrsta veggtegund, mæligildi veggur, múrverk, LOD, þróunarstig, fyrsta blað, pappír, mælikvarði, kótar, hæð kóta, heiti kóta, veggverkfæri, einingar, deila, flytja út, flytja inn, json
-from: 42379aa5
+from: eeeb6b51
 ---
 
 ## Hvað þú gerir

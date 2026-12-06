@@ -2,7 +2,7 @@
 title: အမျိုးအစား အစုအဝေးများ: wall type များကို ဖွင့်ဖိုင်များအဖြစ် မျှဝေခြင်း
 summary: wall type များကို ၎င်းတို့၏ layer များ၊ material များ၊ tag များနှင့် classification ကုဒ်များ၊ နှင့် family များနှင့်အတူ ဖွင့်ဖိုင်တစ်ခု (plain JSON သို့မဟုတ် IFC) အဖြစ် သိမ်းပြီး အခြားပရောဂျက်သို့ ထည့်ပါ။ အခြားပရိုဂရမ်မှ IFC ဖိုင်၏ wall type များကိုလည်း ဖတ်နိုင်သည်။
 keywords: အမျိုးအစား အစုအဝေး, အမျိုးအစားများ, wall type, မျှဝေ, ထုတ်ရန်, သွင်းရန်, စာကြည့်တိုက်, ဖွင့်ဖော်မတ်, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, ပစ္စည်းများ, layer များ, template, office standard, family များ
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## ဘာလုပ်မလဲ

@@ -2,7 +2,7 @@
 title: Ingebedde koolstof en koste op die skedule
 summary: Tel die ingebedde koolstof van die model op uit 'n oop, wysigbare faktortabel, en versprei pryse oor die 4D-skedule in 'n koste- en kontantvloeikurwe. Albei begin by waardes wat jy tik of invoer.
 keywords: ingebedde koolstof, koolstof, co2, kgco2e, emissies, faktortabel, epd, 5d, koste, kontantvloei, s-kurwe, skedulekoste, pryse, hoeveelheidsopname-pryse
-from: 83e82840
+from: bda60204
 ---
 
 ## Ingebedde koolstof

@@ -2,7 +2,7 @@
 title: Bir IFC modelini kesit düzlemiyle kesin
 summary: Üç boyutlu modeli üstten, önden veya yandan dilimleyin ya da içi görmek için yalnızca bir kesit kutusunun veya eğimli yüzlere sahip birkaç kutudan oluşan hacmin içinde kalanı tutun; kesimi sürükleyerek veya yazarak taşıyın, çevirin ve kesitin neyi göstereceğini seçin.
 keywords: kesit, kesit düzlemi, kesit kutusu, tutamaçlar, sürükle, pay, seçim kutusu, kesim kutusu, kırpma, dilimleme, kat planı kesimi, kat planı, görünüş, iç, içerisi, iç mekân, çevir, uzaklık, kesit hacmi, basamaklı kesit, L biçimli, eğim, eğik kesim, eğik düzlem, ek düzlem
-from: 6315e71a
+from: 404982de
 ---
 
 ## Ne yapacaksınız

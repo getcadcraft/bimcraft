@@ -2,7 +2,7 @@
 title: Ein Bild unter den Grundriss legen
 summary: Platzieren Sie ein PNG-, JPEG- oder WebP-Bild (einen gescannten Plan, eine Skizze, ein Foto des Geländes, ein Luftbild) unter dem Grundriss eines Geschosses oder auf einer vertikalen Ebene. Skalieren Sie es über zwei Punkte, verschieben, drehen, abblenden und sperren Sie es, sehen Sie es in 3D und im PDF des Plans, und bewahren Sie es zusammen mit dem Modell in einem Bundle auf.
 keywords: Bild, Abbildung, Hintergrund, PNG, JPEG, WebP, Scan, Skizze, Foto, Luftbild, Lageplan, Maßstab, Deckkraft, Sperren, Unterlage, nachzeichnen
-from: e3c78d1f
+from: 2f5ff5b4
 ---
 
 ## Ein Bild platzieren

@@ -2,7 +2,7 @@
 title: Elementlarni tekshirilgan yoki dalada tasdiqlangan deb belgilash
 summary: PDF yoki skanerdan oʻqilgan element siz tekshirmaguningizcha tekshirilmagan hisoblanadi. Elementlarni tekshirilgan deb yoki kim, qachon va qanday oʻlchagani bilan dalada tasdiqlangan (LOD 500) deb belgilang, va qaysi biri qaysi ekanini koʻrsatadigan haqiqiy holatdagi modelni topshiring.
 keywords: tekshirilmagan, tekshirilgan, tasdiqlangan, dalada tasdiqlangan, haqiqiy holat, lod 500, yakuniy topshirish, joyida oʻlchangan, lenta, lazer, skan, geodezik oʻlchash, mavjud bino, oʻzgartirish, tekshirilgan deb belgilash, tekshiruv, 7-bosqich
-from: df35d908
+from: a5c1e115
 ---
 
 ## Nima qilasiz

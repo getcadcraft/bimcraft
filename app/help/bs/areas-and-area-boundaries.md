@@ -2,7 +2,7 @@
 title: Površine i granice površina
 summary: Mjerite bruto površinu zgrade ili iznajmljivu površinu unutar graničnih linija koje nacrtate ili uzmete iz zidova, i navedite površine u specifikaciji.
 keywords: površina, granica površine, shema površine, bruto površina zgrade, bruto površina poda, GFA, iznajmljivo, plan površina, specifikacija površina, odabir zidova, nije zatvoreno
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## Šta ćete raditi

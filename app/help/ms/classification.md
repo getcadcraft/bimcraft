@@ -2,7 +2,7 @@
 title: Kod pengelasan (Uniclass, OmniClass, UniFormat)
 summary: Beri setiap elemen dan jenis kod pengelasan, pilih sistem yang digunakan projek, cari dalam jadual Uniclass yang disertakan dengan aplikasi, muat jadual berlesen pejabat anda sendiri, dan tunjukkan kod dalam jadual. Kod ditulis ke dalam fail IFC untuk perisian lain.
 keywords: pengelasan, mengelaskan, kod, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, jadual, kod elemen, kod jenis, kod lalai, IfcClassification, IfcClassificationReference, cobie, lajur jadual, csv, lesen
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## Apa yang akan anda lakukan

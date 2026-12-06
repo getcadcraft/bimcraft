@@ -2,7 +2,7 @@
 title: "Alapértelmezett szabályzatok: adja meg, mivel induljon egy új épület"
 summary: Egyszer adja meg, milyen falfajtával, szintekkel, első rajzlappal, LOD-címkékkel, mértékegységekkel és eszközzel induljon egy új épület, metrikus és angolszász projekthez egyaránt, és ossza meg a szabályzatokat az irodában egy kis fájlban.
 keywords: alapértelmezés, alapértelmezések, alapértelmezett szabályzatok, szabályzat, irodai szabvány, irodai alapértelmezések, sablon, új épület, első falfajta, metrikus fal, falazat, LOD, fejlesztési szint, első rajzlap, papír, lépték, szintek, szintmagasság, szintnevek, falszerszám, mértékegységek, megosztás, export, import, json
-from: 42379aa5
+from: eeeb6b51
 ---
 
 ## Mit fog csinálni

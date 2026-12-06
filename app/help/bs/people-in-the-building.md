@@ -2,7 +2,7 @@
 title: Kretanje ljudi kroz zgradu
 summary: Evakuacija ili uobičajeni dolasci kroz vaše prostorije, vrata i stepeništa, sa redovima tamo gdje se zgrada sužava, najdužim putem do izlaza iz svake prostorije, i nalazima kao Problemi. Gruby model gomile za odluke u projektovanju, a ne certifikat protivpožarne sigurnosti.
 keywords: ljudi, evakuacija, izlaz, bijeg, izlaz, put do izlaza, red, gomila, protok, širina vrata, stepenice, dolasci, usko grlo, simulacija, stanari, pješak, šta ako, blokirana vrata
-from: 84aa8920
+from: 7edf7023
 ---
 
 Odjeljak {{ui:Ljudi u zgradi}} lijevog panela kreće ljude kroz prostorije, vrata i stepeništa otvorenog IFC modela. Ništa u modelu se ne mijenja i ništa se ne otprema.

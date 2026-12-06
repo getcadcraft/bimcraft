@@ -2,7 +2,7 @@
 title: Lokacija, zgrada na njoj i njeni nivoi
 summary: Nacrtaj obris lokacije, postavi i okreni zgradu na lokaciji, dodaj nivoe na zadatim visinama ili podeli visinu zgrade, i crtaj na nivou koji izabereš.
 keywords: lokacija, situacioni plan, građevinska linija, odstojanje, služnost, pravo prolaza, granica parcele, parcela, granica, postavljanje zgrade, okretanje zgrade, postavi zgradu, nivoi, spratovi, podovi, dodaj nivoe, podeli visinu, visina između podova, IfcSite, IfcBuilding, IfcBuildingStorey, prostorna struktura
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Šta ćeš raditi

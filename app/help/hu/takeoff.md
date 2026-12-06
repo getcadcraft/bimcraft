@@ -2,7 +2,7 @@
 title: Mennyiségek küldése a TakeoffCraft-ba
 summary: Egy kattintással a modell mennyiségei a TakeoffCraft-ba kerülnek — falak típus szerint, tetők lejtős felület szerint, gerincek, élgerincek és völgyek, alapozások, ajtók és ablakok, szekrények, villamos eszközök, alapterület és a fa vágólista —, minden szint alaprajzán megjelölve, a szakági csomagok összetett tételeivel.
 keywords: mennyiségkimutatás, mennyiségi felmérés, költségbecslés, becslés, anyagjegyzék, anyagkimutatás, takeoffcraft, mennyiségek, falfelület, tetőfelület, négyzetek, alapozás, beton, köbyard, vágólista, fa, szakági csomag, összetett tétel
-from: c5a745af
+from: 62170c53
 ---
 
 ## Mit fog csinálni

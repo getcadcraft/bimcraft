@@ -2,7 +2,7 @@
 title: Cat material pada dinding, lantai, dan atap
 summary: Beri elemen material seperti bata, siding, sirap, kayu, atau ubin, pada seluruh elemen atau pada salah satu sisinya, disimpan dalam IFC dan ditampilkan di gambar render.
 keywords: cat, material, materials, finis, finishes, tekstur, bata, siding, sirap, atap, kayu, batu, ubin, beton, plester, rumput, kerikil, kaca, logam, sisi dinding, dalam, luar, finis lantai, ruang, gaya permukaan
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Cat}} di bilah alat membuka pustaka material di atas tampilan 3D: bata dan blok, siding, atap, kayu, batu, ubin, beton, plester, tanah, kaca, dan logam.

@@ -204,5 +204,14 @@
   "ec.u.give.floor": "Käytä U-arvoa {si} W/m²K lämpöhäviölaskennassa ({n} lattialaattaa, alin kerros)",
   "ec.u.env.note": "Yläpohjapainike kirjoittaa ullakkotaulukon koko rakenteen U-arvon jokaiseen kattoelementtiin (IfcRoof ja kattotyypiksi merkityt laatat). Lattiapainike kirjoittaa kohotetun lattian taulukon U-arvon alimman kerroksen lattialaattoihin. Kummallakin on yksi kumoamisvaihe. Ullakon alla olevaa tasaista yläpohjalaattaa ei kirjoiteta: anna sille luku käsin, jos kuormat pysähtyvät siihen.",
   "ec.u.done.roof": "U {si} W/m²K ({u} Btu/h·ft²·°F) kirjoitettu {n} kattoelementtiin.",
-  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) kirjoitettu {n} lattialaattaan."
+  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) kirjoitettu {n} lattialaattaan.",
+  "ec.err.no-model": "Avaa ensin malli.",
+  "ec.err.u-range": "U-arvo on alueen ulkopuolella.",
+  "ec.err.pack": "Energiamääräysten pakettia ei voitu lukea: {why}",
+  "ec.lib.ribd.empty": "tyhjä",
+  "ec.lib.ribd.stray_end": "rivi {n}: loppu ilman kohdetta",
+  "ec.lib.ribd.not_understood": "rivi {n}: ei ymmärretty",
+  "ec.lib.ribd.value": "rivi {n}: arvoa ei ymmärretty",
+  "ec.lib.ribd.not_closed": "viimeistä kohdetta ei ole suljettu",
+  "ec.lib.ribd.no_ruleset": "sääntörivi puuttuu"
 }

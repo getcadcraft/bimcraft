@@ -16,6 +16,9 @@ import { ModelWriter } from './model-write.js';
 import { KINDS, MIN_MM, MAX_MM, paperMm } from './annoscale.js';
 import { annoStandard, setAnnoStandard, officeStandard } from './anno-scale-bim.js';
 import { readAnnoStandard, saveAnnoStandard } from './anno-standard.js';
+import { TAG_SHAPES, SECOND_KINDS, tagStyle, setTagStyle, setTagProps, sameTagStyle } from './tag-style.js';   // MW.47: door and window tag shapes
+import { readTagStyleW, saveTagStyle, propsFor } from './tag-style-store.js';
+import { readProjectDefs, tagField } from './tags.js';
 import { packSizes, packNote } from './anno-from-packs.js';   // BK.157: a regulation pack's text heights, offered
 
 export function mountAnnoScale(modelUi) {
@@ -28,6 +31,12 @@ export function mountAnnoScale(modelUi) {
     catch (e) { why = e.key ? t(e.key, { min: MIN_MM, max: MAX_MM }) : String(e.message || e); }
     return why;
   }
+  function saveStyle(style) {
+    let why = null;
+    try { A.commit(saveTagStyle(style), { label: t('model.tagstyle.h'), verb: t('model.verb.changed'), onError: (e, w) => { why = w; } }); }
+    catch (e) { why = String(e.message || e); }
+    return why;
+  }
   function open() {
     if (!A?.ed()) return;
     const std = annoStandard(), office = officeStandard();
@@ -37,12 +46,26 @@ export function mountAnnoScale(modelUi) {
       boxes.set(k, inp);
       return el('label', { className: 'bc-dlg-field' }, el('span', {}, t('model.anno.k.' + k)), inp);
     });
+    // MW.47: door and window tags, each a Shape and a Second line (the tag definitions offer the properties)
+    const defs = (() => { try { const w = writer(); return w ? readProjectDefs(w) : []; } catch (e) { return []; } })();
+    const cur = tagStyle(), pick = new Map();
+    const tagRows = ['door', 'window'].map((kind) => {
+      const shape = el('select', { className: 'form-select', 'data-tag-shape': kind }, ...TAG_SHAPES.map((v) => el('option', { value: v, selected: cur[kind].shape === v }, t('model.tagstyle.shape.' + v))));
+      const fields = [...defs.map((d) => tagField(d.name))];
+      if (cur[kind].second.startsWith('p:') && !fields.includes(cur[kind].second)) fields.push(cur[kind].second);
+      const second = el('select', { className: 'form-select', 'data-tag-second': kind },
+        ...SECOND_KINDS.map((v) => el('option', { value: v, selected: cur[kind].second === v }, t('model.tagstyle.second.' + (v || 'none')))),
+        ...fields.map((f) => el('option', { value: f, selected: cur[kind].second === f }, t('model.tagstyle.second.prop', { name: f.slice(f.indexOf('.') + 1) }))));
+      pick.set(kind, { shape, second });
+      return el('div', { className: 'bc-pv-grid' }, el('label', { className: 'bc-dlg-field' }, el('span', {}, t('model.tagstyle.' + kind)), shape), el('label', { className: 'bc-dlg-field' }, el('span', {}, t('model.tagstyle.secondline')), second));
+    });
     const err = el('p', { className: 'bc-input-err', role: 'alert' });
     const btn = (value, label, attrs = {}, primary = false) => el('button', { type: 'submit', className: (primary ? 'btn-plot' : 'btn-line') + ' btn-sm-cc', value, ...attrs }, label);
     const hasOffice = Object.keys(office.heights).length > 0, pk = packSizes();   // BK.157
     const dlg = el('dialog', { className: 'bc-dialog', 'aria-labelledby': 'bc-anno-h', 'data-anno-dialog': '' },
       el('form', { method: 'dialog', noValidate: true }, el('h2', { className: 'bc-h', id: 'bc-anno-h' }, t('model.anno.title')),
-        el('p', {}, t('model.anno.lede')), el('div', { className: 'bc-pv-grid' }, ...rows), el('p', { className: 'bc-muted' }, t('model.anno.note')), err,
+        el('p', {}, t('model.anno.lede')), el('div', { className: 'bc-pv-grid' }, ...rows), el('p', { className: 'bc-muted' }, t('model.anno.note')),
+        el('h3', { className: 'bc-h' }, t('model.tagstyle.h')), ...tagRows, el('p', { className: 'bc-muted' }, t('model.tagstyle.note')), err,
         el('p', { className: 'bc-lib-actions' }, btn('ok', t('model.anno.ok'), { 'data-anno-ok': '' }, true), hasOffice ? btn('office', t('model.anno.office'), { 'data-anno-office': '' }) : null, pk ? btn('pack', t('model.anno.pack'), { 'data-anno-pack': '', title: packNote(pk, t) }) : null, btn('own', t('model.anno.own'), { 'data-anno-own': '' }), btn('cancel', t('model.gp.cancel')))));
     dlg.querySelector('form').addEventListener('submit', (e) => {
       const v = e.submitter?.value;
@@ -58,7 +81,8 @@ export function mountAnnoScale(modelUi) {
         if (!(Number.isFinite(n) && n >= MIN_MM && n <= MAX_MM)) { e.preventDefault(); err.textContent = t('model.err.anno.height', { min: MIN_MM, max: MAX_MM }); boxes.get(k).focus(); return; }
         heights[k] = n;
       }
-      const why = save(heights);
+      const next = { door: { shape: pick.get('door').shape.value, second: pick.get('door').second.value }, window: { shape: pick.get('window').shape.value, second: pick.get('window').second.value } };
+      const why = save(heights) || (sameTagStyle(next, tagStyle()) ? null : saveStyle(next));
       if (why) { e.preventDefault(); err.textContent = why; return; }
       A.host.status(t('model.anno.saved'));
     });
@@ -67,7 +91,11 @@ export function mountAnnoScale(modelUi) {
     dlg.showModal();
   }
   A = modelUi.extend({
-    refresh() { const w = writer(); setAnnoStandard(w ? readAnnoStandard(w) : null); },
+    refresh() {
+      const w = writer(); setAnnoStandard(w ? readAnnoStandard(w) : null);
+      const st = w ? readTagStyleW(w) : null; setTagStyle(st);   // MW.47
+      try { setTagProps(w ? propsFor(w, tagStyle()) : null); } catch (e) { setTagProps(null); }
+    },
     openAnnoSizes: open,
   });
   return {

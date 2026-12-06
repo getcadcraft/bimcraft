@@ -2,7 +2,7 @@
 title: Kopírování, vkládání a duplikování položek knihovny
 summary: Zkopírujte umístěnou položku knihovny a vložte ji tam, kam kliknete, na stejné místo vedle originálu nebo do jiného modelu; vlastnosti jiného prvku zkopírujte jako text; zpět a znovu.
 keywords: kopírovat, vložit, duplikovat, schránka, vložit na stejné místo, vyjmout, smazat, vybrat vše, zpět, znovu, nabídka úprav, více, položka knihovny, umístění, opakovat, pole
-from: 6ac15931
+from: ef5f171c
 ---
 
 ## Co provedete

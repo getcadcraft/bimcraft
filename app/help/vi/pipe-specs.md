@@ -2,7 +2,7 @@
 title: Thông số ống, van, van điều tiết và họ của nhà sản xuất
 summary: Thiết lập thông số ống riêng (bảng kích thước kèm vật liệu, kiểu nối và độ nhám), lưu trong tệp mô hình; đặt van, lọc và van điều tiết lên các tuyến ống; và đưa mô hình van hoặc thiết bị của nhà sản xuất vào dưới dạng họ có cổng kết nối.
 keywords: thông số ống, pipe spec, pipe specs, piping specification, cấp ống, piping class, ống tùy chỉnh, custom pipe, bảng kích thước, size table, ống (tube), ống vệ sinh, hygienic tube, inox, stainless, schedule, đường kính ngoài, outside diameter, độ dày thành, wall thickness, đường kính trong, inside diameter, độ nhám, roughness, áp suất định mức, pressure rating, csv, json, nhập, import, xuất, export, bảng tính, spreadsheet, tiêu chuẩn, standard, bpe, din, en 10357, en 10255, van, valve, valves, van bướm, butterfly valve, van cân bằng, balancing valve, van điều khiển, control valve, lọc, strainer, van điều tiết, damper, van điều tiết lưu lượng, volume damper, van chống cháy, fire damper, oem, nhà sản xuất, manufacturer, hãng, maker, họ, family, families, cổng, ports, kết nối, connection, step, obj, gltf, ifc, lò sưởi, radiator, bộ đối lưu, convector, tấm sưởi, panel heater, tổ xử lý khí, air handler, miệng gió, diffuser, lưới gió, grille
-from: bc2f7c4e
+from: 5ac7b7b4
 ---
 
 ## Bạn sẽ làm gì

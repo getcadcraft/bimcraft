@@ -2,7 +2,7 @@
 title: "Vaikimisi reeglid: määra, millega uus hoone algab"
 summary: Ütle üks kord, millise seinatüübi, korruste, esimese lehe, LOD-siltide, ühikute ja tööriistaga uus hoone algab, nii meetermõõdus kui tollides projektidele, ning jaga reegleid kontoris väikese failina.
 keywords: vaikimisi, vaikimisi reeglid, reegel, kontori standard, kontori vaikeseaded, mall, uus hoone, esimene seinatüüp, meetermõõdu sein, müür, LOD, arendustase, esimene leht, paber, mõõtkava, korrused, korruse kõrgus, korruste nimed, seinatööriist, ühikud, jagamine, eksport, import, json
-from: 42379aa5
+from: eeeb6b51
 ---
 
 ## Mida teed

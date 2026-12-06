@@ -2,7 +2,7 @@
 title: Pritja e një modeli IFC me një plan prerjeje
 summary: Prit modelin 3D nga sipër, përpara ose anash, ose mbaj vetëm atë që është brenda një kutie prerjeje ose një vëllimi me disa kuti me faqe të pjerrëta, për të parë brenda; zhvendos prerjen me tërheqje ose shkrim, kthe, dhe zgjidh çfarë tregon prerja.
 keywords: prerje, plan prerjeje, kuti prerjeje, doreza, tërheqje, zgjerim, kuti përzgjedhjeje, pritje, plan pritjeje, planimetri, fasadë, brenda, e brendshme, kthe, zhvendosje, vëllim prerjeje, prerje me shkallë, në formë L, pjerrësi, prerje e pjerrët, plan i pjerrët, plan shtesë
-from: 6315e71a
+from: 404982de
 ---
 
 ## Çfarë do të bësh

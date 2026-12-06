@@ -2,7 +2,7 @@
 title: Modelio peržiūra VR ausinėse
 summary: Vaikščiokite IFC modeliu natūraliu dydžiu VR ausinėse: šokinėkite, sukitės, matuokite, pjaukite, dėkite BCF problemas su paveikslėliu, žiūrėkite kaip stalviršio modelį ir susitikite su kitais gyvos sesijos dalyviais.
 keywords: vr, virtuali realybė, ausinės, webxr, xr, įtraukiantis, quest, oculus, vive, index, pico, vaikščioti, pasivaikščiojimas, teleportacija, projekto peržiūra, koordinavimas, peržiūra, matuoti, pjūvis, pjauti, problema, problemos, bcf, stalviršis, mastelio modelis, buvimas, avatarai, gyvai, kartu
-from: 8994b36d
+from: 0c614a89
 ---
 
 {{ui:VR}} įrankių juostoje įdeda jus į modelį VR ausinėse, natūraliu dydžiu. Stovite ten, kur yra 3D vaizdo kamera, ant grindų žemiau jos, žiūrėdami ta pačia kryptimi. Ausinės rodo tai, ką rodo 3D vaizdas: paslėpti aukštai, elementai ir modeliai lieka paslėpti, o nudažytos medžiagos atsineša. Nieko neįkeliama: naršyklė piešia šiame kompiuteryje (arba ausinių naršyklėje).

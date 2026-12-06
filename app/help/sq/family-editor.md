@@ -2,7 +2,7 @@
 title: Redakto një familje
 summary: Ndrysho parametrat, formulat dhe trupat e një familjeje, shfaq pjesët me një parametër Po / Jo, pres dhe bashko trupat, jepi lidhës për tuba dhe kanale, dhe shiko rezultatin e vizatuar nga IFC që do të ruajë.
 keywords: redaktues familjeje, redakto familjen, parametër, parametra, formulë, formula, dukshmëri, po jo, trup, trupa, kuti, ekstrudim, ekstrudo, rrotullim, lëvizje, profil, hark, boolean, booleanet, prerje, bashkim, diferencë, dorezë, doreza, plan pune, skicë, familje e re, lidhës, porta, lidhës tubi, lidhës kanali, kullim, furnizim uji
-from: 1ab31c10
+from: ee52caf1
 ---
 
 ## Hap redaktuesin

@@ -2,7 +2,7 @@
 title: Təsnifat kodları (Uniclass, OmniClass, UniFormat)
 summary: Hər elementə və tipə təsnifat kodu verin, layihənin hansı sistemlərdən istifadə etdiyini seçin, tətbiqlə gələn Uniclass cədvəllərində axtarın, ofisinizin öz lisenziyalı cədvəllərini yükləyin və kodları cədvəllərdə göstərin. Kodlar digər proqramlar üçün IFC faylına yazılır.
 keywords: təsnifat, təsnifatlaşdırma, kod, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, cədvəl, element kodu, tip kodu, defolt kod, IfcClassification, IfcClassificationReference, cobie, cədvəl sütunu, csv, lisenziya
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## Nə edəcəksiniz

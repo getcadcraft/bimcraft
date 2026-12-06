@@ -22,5 +22,7 @@
   "bt.fit.note": "Kjo shikon kutitë e pajisjeve me trupat e mureve, në plan dhe në lartësi. Dyert dhe dritaret nuk shikohen, dhe rruga e rrjedhës nuk di për muret.",
   "bt.carries": "Një model ndërtese mban dhomat, muret dhe nivelet, jo sjelljen e makinerive: shpejtësitë, kohët dhe logjika e kontrollit janë ato të vendosura te vendosja dhe paneli më poshtë. Asgjë këtu nuk është validim sigurie.",
   "bt.undo.layout": "Vendosja e rrjedhës",
-  "bt.undo.anchor": "Vendi i vendosjes së rrjedhës"
+  "bt.undo.anchor": "Vendi i vendosjes së rrjedhës",
+  "bt.x": "X (mm)",
+  "bt.y": "Y (mm)"
 }

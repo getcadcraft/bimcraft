@@ -2,7 +2,7 @@
 title: Grind fyrir veggi, gólf og þök
 summary: Búðu til stoðir, spelkur, yfirliggjara, bita, sperrur eða fagverk úr líkaninu og geymdu þau með því; þau eru búin til aftur þegar veggirnir, opin, gólfið eða þakið breytist, og Timburlistinn er skurðarlistinn.
 keywords: TJI, I-bitar, spannartafla gólfbita, hlaða inn töflu, grind, stoð, stoðir, spelka, efri spelka, yfirliggjari, aðalstoð, hjálparstoð, rammabiti, stubbur, þröskuldur, millibitar, horn, T-tenging, gólfbiti, kantbiti, sperra, valmasperra, dalasperra, hjálparsperra, mænisbretti, loftbiti, spennuband, fagverk, timbur, skurðarlisti, board feet, 2x4, 2x6, bil, frá miðju til miðju
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## Hvað þú gerir

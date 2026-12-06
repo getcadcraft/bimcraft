@@ -2,7 +2,7 @@
 title: Colocar uma imagem por baixo da planta
 summary: Coloque uma imagem PNG, JPEG ou WebP (uma planta digitalizada, um esboço, uma fotografia do local, uma vista aérea) por baixo da planta de um piso ou num plano vertical, escale-a com dois pontos, mova, rode, esbata e bloqueie-a, veja-a em 3D e no PDF da planta, e mantenha-a junto do modelo num pacote.
 keywords: imagem, figura, fundo, PNG, JPEG, WebP, digitalização, esboço, fotografia, vista aérea, planta do local, escala, opacidade, bloquear, base, traçar
-from: e3c78d1f
+from: 2f5ff5b4
 ---
 
 ## Colocar uma imagem

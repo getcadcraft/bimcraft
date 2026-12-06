@@ -2,7 +2,7 @@
 title: Modeli Collada olarak veya Google Earth için dışa aktarın
 summary: Açık IFC modellerini Blender ve diğer 3B programlar için bir Collada (.dae) dosyası olarak ya da modelin haritadaki yerine yerleştirilmiş bir Google Earth paketi (.kmz) olarak yazın.
 keywords: collada, dae, kmz, kml, google earth, blender, dışa aktar, coğrafi konum, georeference, enlem, boylam, konum, 3B programlar
-from: 81cfec09
+from: a8e0d703
 ---
 
 {{ui:Collada}} araç çubuğunda (ya da menü ve şerit stillerinde Dosya menüsündeki {{ui:Collada (.dae, .kmz) dışa aktar…}}) açık olanı Collada 1.4.1 olarak yazar: gösterilen her model ve birleştirilmiş modeller de yerleştirdiğiniz yerde.

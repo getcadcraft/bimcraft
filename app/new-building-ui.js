@@ -4,8 +4,8 @@
  * mountNewBuilding(ctx) is called once by init(); ctx carries what the closure shared with this code: values by name, and
  * accessors for the variables init() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
-import { getDisplayUnits } from './model-units.js';
-import { startFor, policyMark, startBlock, startSheet } from './new-defaults-ui.js';
+import { getDisplayUnits, setDisplayUnits, offeredUnits, isMetric } from './model-units.js';
+import { startFor, policyMark, startBlock, startSheet, startForUnits, unitsLocked } from './new-defaults-ui.js';
 import { el, num } from './ui-util.js';
 import { t } from './i18n.js';
 import { getHost } from "./host.js";   // openHost: host.recent.refused
@@ -65,8 +65,13 @@ export function mountNewBuilding(ctx) {
   async function askNewBuilding() {
     const model = openModel();   // 0.12 FX.573: with a model open the choice is "Add to this model" (the default) or "Start a new file"; the unsaved-work question waits for the second
     // 0.10 DP.1: what the person's Default Policies set (levels, height, names, wall type, sheet, tool, units); with none set `start` is new-defaults.js as before
-    const start = startFor({ metricOwn: metricNow(), unitsNow: getDisplayUnits() });
-    const metricDefault = start.metric;
+    const start0 = startFor({ metricOwn: metricNow(), unitsNow: getDisplayUnits() });
+    const metricDefault = start0.metric;
+    // 0.13 sg-2462: the unit of the new file is a choice in the dialog (default: the policy's, else the one in use); `start` follows it (sheet, level height)
+    const lock = unitsLocked();
+    let unitSel = start0.units || getDisplayUnits();
+    let start = startForUnits(start0, unitSel);
+    let heightTouched = false;
     let adding = !!model;   // 0.12 FX.573: true = the new building is added to the open model
     const field = (label, input, hint, mark) => el('label', { className: 'bc-new-field' }, el('span', {}, label), input, hint ? el('span', { className: 'bc-sub' }, hint) : null, mark || null);
     const defaultName = (add) => (add && model ? uniqueBuildingName(model.names, t('new.default.name')) : t('new.default.name'));
@@ -75,17 +80,31 @@ export function mountNewBuilding(ctx) {
     name.addEventListener('input', () => { nameTouched = true; });
     const count = el('input', { type: 'number', value: String(start.levels), min: '1', max: '200', step: '1', required: true, 'data-new-levels': '' });
     const height = el('input', { type: 'text', value: start.heightText, required: true, 'data-new-height': '' });   // i18n-ignore: a length
+    height.addEventListener('input', () => { heightTouched = true; });
     const err = el('p', { className: 'bc-new-err', role: 'alert' });
     // 0.9 D8.12-D: start from a blank building or one of your templates (template-ui.js); a template brings its own levels
     const levelFields = [field(t('new.levels'), count, null, policyMark(el, start, 'levels') || policyMark(el, start, 'levelName')), field(t('new.height'), height, t('new.height.hint'), policyMark(el, start, 'height'))];
     // 0.10 BK.74: what it starts with, said before Create: the units, the Wall tool's type (a list to change it), the first sheet
-    const starts = startBlock({ el, t, metric: metricDefault, units: start.units || getDisplayUnits(), wallKey: ST.modelUi?.wallDefault?.(), start });
+    const starts = startBlock({ el, t, metric: metricDefault, units: unitSel, wallKey: ST.modelUi?.wallDefault?.(), start: start0 });
+    // 0.13 sg-2462: the Units control (new file only): the units Settings > General > Units offers, metric and imperial grouped; a policy on bimcraft.units fixes it
+    const unitOpt = (u) => el('option', { value: u, selected: u === unitSel }, t('model.units.' + u));
+    const pickable = offeredUnits(unitSel);
+    const unitPick = el('select', { className: 'select-cc', 'data-new-unitpick': '', disabled: !!lock },
+      ...[['new.units.metric', pickable.filter((u) => isMetric(u))], ['new.units.imperial', pickable.filter((u) => !isMetric(u))]].filter(([, l]) => l.length).map(([k, l]) => el('optgroup', { label: t(k) }, ...l.map(unitOpt))));
+    unitPick.value = unitSel;
+    const unitsRow = field(t('new.units'), unitPick, t('new.units.hint'), lock ? policyMark(el, start0, 'units') : null);
+    unitsRow.setAttribute('data-new-unitsrow', '');
+    unitPick.addEventListener('change', () => {
+      unitSel = unitPick.value; start = startForUnits(start0, unitSel);
+      if (!heightTouched && !start.from.height) height.value = start.heightText;   // a height the person typed, or a policy set, stays
+      starts.update(unitSel, start);
+    });
     const from = await ctx.templates.startField((on) => { for (const f of levelFields) { f.hidden = on; f.style.display = on ? 'none' : ''; } starts.show(!on); });
     // 0.12 DOME.13: a "Building method" row, only when an add-on provides one (api.wizard.provide); with none the dialog is exactly what it was. Choosing a method hides the level boxes and the
     // template row (the method makes the levels) and makes a one-level building that the method then starts on.
     const provided = buildingMethods();
     let methodId = '';
-    const applyMethod = () => { const on = !!methodId, tpl = !on && !!from.choice(); for (const f of levelFields) { f.hidden = on || tpl; f.style.display = on || tpl ? 'none' : ''; } const noTpl = on || adding; from.row.hidden = noTpl; from.row.style.display = noTpl ? 'none' : ''; starts.show(!tpl && !adding); const okBtn = methodRow?.closest('dialog')?.querySelector('[data-new-ok]'); if (okBtn) okBtn.textContent = t(provided.some((m) => m.id === methodId && m.next) ? 'new.next' : 'new.create'); };
+    const applyMethod = () => { const on = !!methodId, tpl = !on && !!from.choice(); for (const f of levelFields) { f.hidden = on || tpl; f.style.display = on || tpl ? 'none' : ''; } unitsRow.hidden = adding; unitsRow.style.display = adding ? 'none' : ''; const noTpl = on || adding; from.row.hidden = noTpl; from.row.style.display = noTpl ? 'none' : ''; starts.show(!tpl && !adding); const okBtn = methodRow?.closest('dialog')?.querySelector('[data-new-ok]'); if (okBtn) okBtn.textContent = t(provided.some((m) => m.id === methodId && m.next) ? 'new.next' : 'new.create'); };
     const methodRow = provided.length ? el('fieldset', { className: 'bc-new-methods', 'data-new-methods': '' }, el('legend', {}, t('new.method')),
       ...[{ id: '', name: t('new.method.conventional'), summary: t('new.method.conventional.sum'), addon: '' }, ...provided].map((m) => el('label', { className: 'bc-new-method', 'data-new-method': m.id || 'conventional' },
         el('input', { type: 'radio', name: 'bc-new-method', value: m.id, checked: m.id === '', onClick: () => { methodId = m.id; applyMethod(); } }),
@@ -103,6 +122,7 @@ export function mountNewBuilding(ctx) {
     // adding: no template (a template is a whole file), the level boxes are always shown, and what a NEW file starts with (units, sheet) is not said: the model has its own
     const applyWhere = () => {
       posRow.hidden = !adding; posRow.style.display = adding ? '' : 'none';
+      unitsRow.hidden = adding; unitsRow.style.display = adding ? 'none' : '';
       if (!nameTouched) name.value = defaultName(adding);
       if (adding) { for (const f of levelFields) { f.hidden = !!methodId; f.style.display = methodId ? 'none' : ''; } from.row.hidden = true; from.row.style.display = 'none'; starts.show(false); }
       else applyMethod();
@@ -118,6 +138,7 @@ export function mountNewBuilding(ctx) {
           model ? posRow : null,
           methodRow,
           from.row,
+          unitsRow,
           ...levelFields,
           ...starts.rows,
           err,
@@ -142,12 +163,13 @@ export function mountNewBuilding(ctx) {
       };
       const read0 = () => {
         const choice = methodId || adding ? null : from.choice();
-        if (methodId) { const h1 = start.from.height && height.value === start.heightText ? start.height : parseLength(height.value, metricDefault ? 1 : 304.8), lv = stackLevels(1, h1, (i) => (start.levelName ? start.levelName(i) : t('new.level', { n: i + 1 }))); return { bad: !name.value.trim() ? 'new.err.name' : levelsProblem(lv), levels: lv, name: name.value.trim(), wallType: starts.wallType(), method: methodId }; }
-        if (choice) return { bad: !name.value.trim() ? 'new.err.name' : choice.missing ? 'new.from.pick' : null, levels: [], name: name.value.trim(), choice, wallType: starts.wallType() };
-        const n = Math.round(Number(count.value)), h = start.from.height && height.value === start.heightText ? start.height : parseLength(height.value, metricDefault ? 1 : 304.8);   // an untouched policy height is used exactly (no trip through text)
+        const metricSel = isMetric(unitSel);   // the height's plain numbers are in the chosen system
+        if (methodId) { const h1 = start.from.height && height.value === start.heightText ? start.height : parseLength(height.value, metricSel ? 1 : 304.8), lv = stackLevels(1, h1, (i) => (start.levelName ? start.levelName(i) : t('new.level', { n: i + 1 }))); return { bad: !name.value.trim() ? 'new.err.name' : levelsProblem(lv), levels: lv, name: name.value.trim(), wallType: starts.wallType(), method: methodId, units: unitSel, metric: metricSel }; }
+        if (choice) return { bad: !name.value.trim() ? 'new.err.name' : choice.missing ? 'new.from.pick' : null, levels: [], name: name.value.trim(), choice, wallType: starts.wallType(), units: unitSel, metric: metricSel };
+        const n = Math.round(Number(count.value)), h = start.from.height && height.value === start.heightText ? start.height : parseLength(height.value, metricSel ? 1 : 304.8);   // an untouched policy height is used exactly (no trip through text)
         const levels = Number.isFinite(n) && n >= 1 ? stackLevels(n, h, (i) => (start.levelName ? start.levelName(i) : t('new.level', { n: i + 1 }))) : [];
         const bad = !name.value.trim() ? 'new.err.name' : levelsProblem(levels);
-        return { bad, levels, name: name.value.trim(), wallType: starts.wallType() };
+        return { bad, levels, name: name.value.trim(), wallType: starts.wallType(), units: unitSel, metric: metricSel };
       };
       dlg.querySelector('form').addEventListener('submit', (e) => {
         if (e.submitter?.value !== 'ok') return;
@@ -164,7 +186,8 @@ export function mountNewBuilding(ctx) {
     if (result.adding) { await addToModel(result, metricDefault); return; }
     if (await ctx.keepEdits()) return;   // 0.12 FX.573: a NEW file replaces the open one: the unsaved-work question is asked here, after the choice, and only for this choice
     ST.modelUi?.setWallDefault?.(result.wallType);   // the Wall tool starts on the type the dialog showed
-    if (start.units) { const us = root.querySelector('[data-model-units]'); if (us && us.value !== start.units && [...us.options].some((o) => o.value === start.units)) { us.value = start.units; us.dispatchEvent(new Event('change')); } }   // 0.10 DP.1: the units policy of a new project
+    // 0.10 DP.1 + 0.13 sg-2462: the unit the dialog showed (the policy's, or the one picked) becomes the display unit: toolbar select and stored
+    { const us = root.querySelector('[data-model-units]'); if (us && us.value !== result.units && [...us.options].some((o) => o.value === result.units)) { us.value = result.units; us.dispatchEvent(new Event('change')); } if (getDisplayUnits() !== result.units) setDisplayUnits(result.units); }
     const fileName = result.name.replace(/[\\/:*?"<>|]+/g, '-') + '.ifc';   // i18n-ignore: a file name
     if (result.choice) {   // 0.9 D8.12-D
       const made = await ctx.templates.build(result.choice, result.name);
@@ -176,6 +199,7 @@ export function mountNewBuilding(ctx) {
       renderChanges();
       status(t('new.from.done', { name: result.name, from: made.from || '' }) + (made.style ? ' ' + t('new.from.style') : ''));
       ST.modelUi?.show(true);
+      if (ST.workspace?.active) ST.workspace.activatePlanWhenReady();   // owner 2026-12-04: as a blank new building, open on the floor plan
       return;
     }
     const text = newBuilding({ name: result.name, siteName: t('new.site'), levels: result.levels, fileName, version: document.querySelector('[data-bimcraft]')?.dataset.version || '',
@@ -187,11 +211,12 @@ export function mountNewBuilding(ctx) {
     renderChanges();
     status(t('new.done', { name: result.name, n: result.levels.length }));
     ST.modelUi?.show(true);   // a new building opens with its plan, ready to draw
+    if (ST.workspace?.active) ST.workspace.activatePlanWhenReady();   // owner 2026-12-04: the ribbon layouts open a file on its 3D view; a NEW building opens on its lowest floor plan, ready for walls
     try { if (ST.annoUi?.startFromOffice()) status(t('new.done', { name: result.name, n: result.levels.length })); } catch (e) { /* the building keeps BimCraft's own sizes */ }   // 0.10 BK.10: the office's paper heights (Default Policies), when set
     if (start.tool === 'wall') ST.modelUi?.useTool?.('wall');   // 0.10 DP.1: the "tool after Create" policy (not set: Select, as before)
     if (result.method) {   // 0.12 DOME.13: the building method an add-on offered takes over from here (it makes the other levels, opens its own tab, places its parts)
       const m = buildingMethods().find((x) => x.id === result.method);
-      try { if (m) await m.start({ name: result.name, metric: metricDefault, units: getDisplayUnits(), levels: result.levels.map((l) => ({ name: l.name, elevation: l.elevation })), status: (text) => status(String(text)) }); }
+      try { if (m) await m.start({ name: result.name, metric: result.metric, units: result.units, levels: result.levels.map((l) => ({ name: l.name, elevation: l.elevation })), status: (text) => status(String(text)) }); }
       catch (e) { status(t('new.method.failed', { name: m ? m.name : result.method, why: String((e && e.message) || e) }), true); }
     }
   }
@@ -209,12 +234,16 @@ export function mountNewBuilding(ctx) {
   /** 0.11 PERF.24: the copy is the opened IFC's bytes + the edit map once, then only the lines that changed (history/ifc-journal.js).
    *  perf-finish-11: a model with pictures no longer falls back to the whole IFC: the picture lines are journaled as any edit and their bytes
    *  (picture-store.js, by Location) ride beside the copy as files, a picture again only when it changed (autosave-pictures.js). */
+  const modelOpen = (ed) => { try { const mid = ed.mid; return mid !== null && mid !== undefined && ed.api.IsModelOpen(mid); } catch (e) { return false; } };
   function autosaveJournal(m) {
     const file = () => { try { return m.editor?.api?.file?.(m.editor.mid) || null; } catch (e) { return null; } };
     const meta = () => ({ name: m.name, changes: m.editor.changes.length });
     const pictures = () => (m.editor ? bundleFiles(new ModelWriter(m.editor.W, m.editor.api, m.editor.mid)) : []);
     const j = withPictures(ifcJournal({ file, whole: async () => m.editor.save(), meta }), { files: pictures, meta });
-    return { epoch: () => j.epoch(), base: async () => (ctx.unsavedIn(m.editor) ? j.base() : null), delta: async () => (ctx.unsavedIn(m.editor) ? j.delta() : null) };
+    // 0.13 FX.775: a terrain with ~158,000 points takes seconds to reload; the model is closed and reopened meanwhile (editor.mid is null), and a write
+    // that fires in that window used to die with "No IFC model is open" and raise "Autosave could not keep a recovery copy". Wait for the model instead.
+    const ready = async () => { for (let i = 0; i < 480 && m.editor && !modelOpen(m.editor); i++) await new Promise((r) => setTimeout(r, 250)); return !!m.editor && modelOpen(m.editor); };
+    return { epoch: () => j.epoch(), base: async () => ((await ready()) && ctx.unsavedIn(m.editor) ? j.base() : null), delta: async () => ((await ready()) && ctx.unsavedIn(m.editor) ? j.delta() : null) };
   }
   function syncAutosave() {
     for (const m of ctx.models) {

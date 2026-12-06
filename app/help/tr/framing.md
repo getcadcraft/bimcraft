@@ -2,7 +2,7 @@
 title: Duvarları, döşemeleri ve çatıları karkaslayın
 summary: Modelden dikmeleri, plakaları, lentoları, kirişleri, makasları ya da kafesleri oluşturun ve modelde tutun; duvarlar, açıklıklar, döşemeler ya da çatı değiştiğinde yeniden oluşturulur ve Kereste listesi kesim listesidir.
 keywords: TJI, I-kiriş, kiriş açıklık tablosu, tablo yükleme, karkas, dikme, alt plaka, üst plaka, lento, kral dikme, yardımcı dikme, kenar dikme, kısa dikme, eşik, bloklama, köşe, California köşesi, T bağlantı, kiriş, kenar kiriş, makas, kırma makası, vadi makası, yardımcı makas, sırt tahtası, tavan kirişi, bağ kirişi, kafes, kereste, kesim listesi, board feet, 2x4, 2x6, aralık, merkezler arası
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## Ne yapacaksınız

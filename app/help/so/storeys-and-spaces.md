@@ -2,7 +2,7 @@
 title: Muuji oo qari dabaqyada, meelaha iyo xuduudaha
 summary: Dabaqyada demi si aad u aragto gudaha dhismaha, muuji qolalka iyo meelaha, oo dami ama fur xariiqyada xuduudaha.
 keywords: storeys, levels, floors, hide, isolate, rooms, spaces, ifcspace, edges, visibility, section, dabaqyada, heerarka, dabqyo, qari, qolalka, meelaha, xuduudaha, muuqaal, goyn
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## Waxa aad samayn doontaa

@@ -2,7 +2,7 @@
 title: Spesifikasi pipa, valve, damper, dan famili pabrikan
 summary: Atur spesifikasi pipa Anda sendiri (tabel ukuran dengan material, sambungan, dan kekasaran), yang disimpan di dalam file model; pasang valve, strainer, dan damper pada lintasan; dan masukkan model valve atau peralatan pabrikan sebagai famili dengan port sambungan.
 keywords: spec pipa, spesifikasi pipa, spesifikasi perpipaan, kelas perpipaan, pipa khusus, tabel ukuran, tabung, tabung higienis, stainless, jadwal, diameter luar, tebal dinding, diameter dalam, kekasaran, peringkat tekanan, csv, json, impor, ekspor, spreadsheet, standar, bpe, din, en 10357, en 10255, valve, katup, butterfly valve, balancing valve, control valve, strainer, damper, volume damper, fire damper, oem, pabrikan, pembuat, famili, keluarga, port, sambungan, step, obj, gltf, ifc, radiator, konvektor, pemanas panel, air handler, difuser, grille
-from: bc2f7c4e
+from: 5ac7b7b4
 ---
 
 ## Yang akan Anda lakukan

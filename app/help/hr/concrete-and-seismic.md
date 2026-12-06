@@ -2,7 +2,7 @@
 title: Provjerite betonske štapove i izradite potresna opterećenja
 summary: Postavite šipke betonskih greda i stupova otvorenog modela, provjerite ih prema ACI 318-19, izradite ekvivalentne bočne sile prema ASCE 7-22 na krutim etažama i pogledajte pomak etaže. Pomoć inženjeru za provjeru.
 keywords: beton, armirani beton, ACI 318, ACI 318-19, armatura, greda, stup, poprečna sila, uzengije, potres, ekvivalentna bočna sila, ELF, ASCE 7-22, pomak, pomak etaže, kruta dijafragma, težina etaže, iskorištenost, konstrukcija, inženjer, analiza
-from: 2f342e72
+from: 2b979335
 ---
 
 Blokovi {{ui:Betonski štapovi}} i {{ui:Potresna opterećenja}} u kartici {{ui:Analiza}} provjeravaju armiranobetonske grede i stupove otvorenog IFC-a i izrađuju bočne sile potresa na etažama njegova okvira. To su isti blokovi kao u DetailCraftu, pokrenuti nakon analize kartice {{ui:Analiza}}, i spremljeni u IFC zajedno s ostalim postavkama analize.

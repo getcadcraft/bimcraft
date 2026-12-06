@@ -2,7 +2,7 @@
 title: Piirrä kuva toisella ohjelmalla
 summary: Oma polunseurantamme piirtää Renderöi-kuvan; toinen ohjelma voi piirtää sen vain renderöintimoottorin lisäosan kautta CadCraft Studiossa. Mikä siirtyy mukana ja miksi joitakin ohjelmia ei koskaan tarjota.
 keywords: renderöinti, moottori, ulkoinen ohjelma, lisäosan moottori, studio, tausta, jono, usd, gltf, piirtää, blender, gpl
-from: 652b413c
+from: d7eb620b
 ---
 
 Kuvan {{ui:Renderöi}}-valintaikkunassa piirtävät **omat moottorimme**: Nopea ja Polunseuranta, selaimessa ja CadCraft Studiossa. Toinen ohjelma voi piirtää kuvan vain silloin, kun **renderöintimoottorin lisäosa** tuo sen: katso [Lisää renderöintimoottori lisäosalla](topic:render-engine-addons). Jos haluat viedä mallin toiseen ohjelmaan ja jatkaa työtä siellä, käytä [Avaa malli toisessa ohjelmassa](topic:render-open-in) tai [Lähetä malli pelimoottoriin](topic:render-unreal).

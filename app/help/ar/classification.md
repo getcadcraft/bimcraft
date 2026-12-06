@@ -2,7 +2,7 @@
 title: رموز التصنيف (Uniclass وOmniClass وUniFormat)
 summary: أعطِ كل عنصر ونوع رمز تصنيف، واختر الأنظمة التي يستخدمها المشروع، وابحث في جداول Uniclass المرفقة مع التطبيق، وحمّل جداول مكتبك المرخصة، واعرض الرموز في الجداول. تُكتب الرموز في ملف IFC لتقرأها البرامج الأخرى.
 keywords: تصنيف, صنّف, رمز, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, جدول, رمز العنصر, رمز النوع, الرمز الافتراضي, IfcClassification, IfcClassificationReference, cobie, عمود الجدول, csv, ترخيص, رخصة
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## ما ستفعله

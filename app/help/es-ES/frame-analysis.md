@@ -2,7 +2,7 @@
 title: Analizar el pórtico estructural
 summary: Fuerzas, reacciones y flechas de las vigas, pilares y diagonales del modelo bajo los casos y combinaciones de carga que usted fije, guardadas en el IFC. Es una ayuda para el análisis, no una comprobación normativa.
 keywords: análisis, unidades, pies y pulgadas, unidad de visualización, análisis estructural, comprobaciones de diseño, aprovechamiento, laminado, soldado, AISC 360, EN 1993-1-1, análisis de pórtico, modelo analítico, método de la rigidez, cargas, caso de carga, combinación, carga permanente, sobrecarga de uso, peso propio, reacciones, momento flector, cortante, esfuerzo axil, flecha, deformada, apoyos, articulado, empotrado, liberación, informe, pdf, csv, craftscript, frame3d, vigas, pilares, barras
-from: b93b58c4
+from: 65507b1b
 ---
 
 La pestaña {{ui:Análisis}} de la derecha halla los esfuerzos en las vigas, pilares y diagonales del modelo abierto, las reacciones en los pies de los pilares y cuánto se flectan las barras, para las cargas que usted indique.

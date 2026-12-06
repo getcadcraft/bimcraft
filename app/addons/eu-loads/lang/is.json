@@ -325,5 +325,6 @@
   "eul.c.SE": "Svíþjóð",
   "eul.c.CH": "Sviss",
   "eul.c.TR": "Tyrkland",
-  "eul.c.GB": "Bretland"
+  "eul.c.GB": "Bretland",
+  "eul.err.singular": "Ógildur varmajöfnuður"
 }

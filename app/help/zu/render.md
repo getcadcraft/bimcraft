@@ -2,7 +2,7 @@
 title: Renda isithombe semodeli
 summary: Yenza isithombe semini sombono we-3D: isibhakabhaka, ilanga ngokolatitudi wesayithi, izithunzi ezithambile, amawindi engilazi; nge-WebGPU, ilandelwa indlela ekhadini lezithombe ngesibhakabhaka, ikhamera, ukuxuba ukukhanya, ukuhlela imibala, umsi nohlu lokurenda.
 keywords: renda, preset, presets, scene preset, ingaphakathi, ingaphandle, umbono wokusika, ubusuku, ukuchofoza kanye, ukurenda, ukulandelela indlela, ukulandelela okuqhubekayo, ubukhazimulo, ukukhanya kwelanga, izithunzi, izithunzi ezithambile, ukubonakala, ingilazi, amawindi, insimbi, izimpahla, ukuvezwa, ukukhanya, umsindo, ukukhanya okusabalele, ukhohlo, umsi, caustics, uhlu lokurenda, webgpu, hdri, ies, ukujula kokugxila, ipanorama, ibhalansi yombala, ukuxuba ukukhanya, izakhi zokurenda, exr, png amabhithi 16, ukhohlo, uhlu lokurenda
-from: beb74cc7
+from: fe98df4c
 ---
 
 {{ui:Renda}} ebhareni lamathuluzi yenza isithombe sombono we-3D esibukeka njengosuku: isibhakabhaka, ilanga lapho indawo yesayithi libeka khona, izithunzi ezithambile, ukukhanya okuvela esibhakabhakeni sonke okufiphaza amakhona, nemibala engabukeka njengengilazi noma insimbi. Imodeli nefayela akushintshwa.

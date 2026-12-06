@@ -48,11 +48,11 @@ export function checkTools(app) {
   return [
     {
       name: 'clash_check', group: 'read', title: 'Check for clashes', untrusted: true,
-      description: 'Runs BimCraft\'s Clash check on the open model with the Clash panel\'s options (set A, set B, tolerance, skip parts joined at a port): elements whose surfaces cross. Returns the count, a summary by pair of classes and the clashes deepest first (both elements with GlobalId, name, class, storey, a point in millimetres, depth). Changes nothing and leaves the panel alone. Big sets are capped and time-limited: the result says truncated and what to narrow. clashes_list reads the last panel run; this runs one.',
+      description: 'Runs BimCraft\'s Clash check on the open model with the Clash panel\'s options (set A, set B, tolerance, skip parts joined at a port): elements whose surfaces cross. Returns the count, a summary by pair of classes and the clashes deepest first (both elements with GlobalId, name, class, storey, a point in millimeters, depth). Changes nothing and leaves the panel alone. Big sets are capped and time-limited: the result says truncated and what to narrow. clashes_list reads the last panel run; this runs one.',
       inputSchema: obj({
         a: { type: 'string', minLength: 1, maxLength: 200, default: 'all', description: 'Set A, as the Clash panel names its sets: all (default), pick (what the person selected), cls:IfcWall (every element of an IFC class), set:<name> (a saved search set), or a ready-made set such as the pipes and ducts. An unknown value is refused with the list of values this model offers.' },
         b: { type: 'string', minLength: 1, maxLength: 200, default: 'all', description: 'Set B, same values as a (default all). A against the same set checks it against itself; an element is never checked against itself.' },
-        toleranceMm: { type: 'number', minimum: 0, maximum: 1000, default: 10, description: 'Elements must overlap by more than this, in millimetres, on every axis (default 10, the panel\'s 0.01 m). A larger tolerance drops shallow overlaps such as walls meeting at a corner.' },
+        toleranceMm: { type: 'number', minimum: 0, maximum: 1000, default: 10, description: 'Elements must overlap by more than this, in millimeters, on every axis (default 10, the panel\'s 0.01 m). A larger tolerance drops shallow overlaps such as walls meeting at a corner.' },
         skipJoined: { type: 'boolean', default: true, description: 'Leave out parts joined at a port (a fitting and its pipe meet there by design). The panel\'s box "skip joined parts", on by default.' },
         maxElements: { type: 'integer', minimum: 10, maximum: 20000, default: 5000, description: 'The most elements to take from each set (default 5000). A bigger set is cut to its first elements and the result says truncated; narrow the set instead (a class, a storey\'s set, pick).' },
         maxSeconds: { type: 'number', minimum: 1, maximum: 120, default: 15, description: 'Time budget in seconds for finding the crossings (default 15). When it runs out, what was found so far is returned with stopped: "time".' },
@@ -113,7 +113,7 @@ export function checkTools(app) {
           toleranceMm: args.toleranceMm ?? 10, skipJoined: args.skipJoined !== false, truncated, stopped,
           byPair: [...pairs.values()].sort((x, y) => y.count - x.count || (x.pair < y.pair ? -1 : 1)).slice(0, 50).map((p) => ({ ...p, deepestMm: r1(p.deepestMm) })),
           clashes: page, ms: Date.now() - t0,
-          how: 'Hard clashes by the Clash panel\'s own check: two elements, one from each set, whose boxes overlap by more than the tolerance on every axis and whose surfaces cross (touching faces and an element wholly inside another are not found). Depth is the smallest overlap of the two boxes. Points are in millimetres in the model\'s world. There is no separate clearance mode in the Clash panel.',
+          how: 'Hard clashes by the Clash panel\'s own check: two elements, one from each set, whose boxes overlap by more than the tolerance on every axis and whose surfaces cross (touching faces and an element wholly inside another are not found). Depth is the smallest overlap of the two boxes. Points are in millimeters in the model\'s world. There is no separate clearance mode in the Clash panel.',
           notes,
         };
       },
@@ -150,7 +150,7 @@ export function checkTools(app) {
           s.use(rec);
         }
         if (s.state.error) throw bad('The IDS could not be read: ' + clip(s.state.error, 300), ['Ask the person for a valid .ids file, or pass the text as idsText.']);
-        if (ctx?.signal?.aborted) throw new ToolError('cancelled', 'Cancelled before the check began.', { next: [] });
+        if (ctx?.signal?.aborted) throw new ToolError('cancelled', 'Canceled before the check began.', { next: [] });
         ctx?.progress?.(0, 1);
         const t0 = Date.now();
         await s.run();

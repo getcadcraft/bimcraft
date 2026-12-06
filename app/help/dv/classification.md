@@ -2,7 +2,7 @@
 title: ކްލާސިފިކޭޝަން ކޯޑު (Uniclass, OmniClass, UniFormat)
 summary: ކޮންމެ އެލިމެންޓަކަށް އަދި ޓައިޕަކަށް ކްލާސިފިކޭޝަން ކޯޑެއް ދޭ، ޕްރޮޖެކްޓް ބޭނުން ކުރާ ސިސްޓަމްތައް ހޮވާ، އެޕް ދެއްވާ Uniclass ޓޭބަލްތަކުން ހޯދާ، ކޮމްޕެނީގެ ލައިސަންސް ހުރި ޓޭބަލްތައް ލޯޑު ކުރެވޭ، އަދި ސްކެޑިއުލްތަކުގައި ކޯޑު ދައްކާ. ކޯޑުތައް IFC ފައިލްގައި ލިޔެވެއެވެ.
 keywords: classification, classify, code, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, table, element code, type code, default code, IfcClassification, IfcClassificationReference, cobie, schedule column, csv, licence, license
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## ކުރާނީ ކޮން ކަމެއް

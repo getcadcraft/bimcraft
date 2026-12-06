@@ -2,7 +2,7 @@
 title: Surfaces et limites de surface
 summary: Mesurez la surface brute du bâtiment ou la surface locative à l'intérieur de limites que vous dessinez ou que vous prenez sur les murs, et listez les surfaces dans une nomenclature.
 keywords: surface, surfaces, limite de surface, référentiel de surface, surface brute de bâtiment, surface brute de plancher, GFA, locative, plan des surfaces, nomenclature des surfaces, choisir des murs, non fermée
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## Ce que vous allez faire

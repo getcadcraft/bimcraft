@@ -2,7 +2,7 @@
 title: Avaa ja vie IFC5 alpha (IFCX-tiedostot)
 summary: Kokeiluvalinta IFC5 alpha -tiedostomuotoon (.ifcx): avaa tiedosto kerroksineen, katso, mitä lukeminen ei voinut tarkistaa, ja vie avoimet mallit. Muoto on yhä muuttumassa, joten lue ensin.
 keywords: ifc5, ifcx, alfa, buildingsmart, json, tasot, skeema, kokeilu, määrät, qto, vienti, tuonti
-from: cffe1669
+from: 410b2b5e
 ---
 
 IFC5 alpha (tiedostopääte {{ui:.ifcx}}) on tiedostomuoto, jota buildingSMART yhä suunnittelee. Se ei ole lopullinen: tiedostot ja meidän tulkintamme niistä voivat muuttua. Siksi tämä on kokeiluvalinta ja siksi lukeminen tulee ensin.

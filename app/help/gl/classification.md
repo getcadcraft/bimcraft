@@ -2,7 +2,7 @@
 title: Códigos de clasificación (Uniclass, OmniClass, UniFormat)
 summary: Dé a cada elemento e tipo un código de clasificación, escolla que sistemas usa o proxecto, busque nas táboas Uniclass que trae a aplicación, cargue as táboas con licenza propia da súa oficina e amose os códigos nos cuadros. Os códigos escríbense no ficheiro IFC para outro software.
 keywords: clasificación, clasificar, código, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, táboa, código de elemento, código de tipo, código predeterminado, IfcClassification, IfcClassificationReference, cobie, columna de cuadro, csv, licenza, license
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## Que vai facer

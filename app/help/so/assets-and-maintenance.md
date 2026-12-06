@@ -2,7 +2,7 @@
 title: Ku hay xogta hantida iyo diiwaanka dayactirka moodelka
 summary: Isticmaal moodelka IFC ee la wareejiyay si aad dhismaha u shaqeyso: soo saaraha, moodelka, lambarka taxanaha, damaanadda iyo nolosha adeegga qalabka iyo qalabka guriga, iyo diiwaan shaqada dayactirka la sameeyay, oo dhan lagu qoro IFC.
 keywords: wareejin, shahaadada dhammaystirka, shahaadada isticmaalka, as-built, xirmada wareejinta, hanti, diiwaanka hantida, maareynta guryaha, fm, hawlgal, dayactir, adeeg, damaanad, lambarka taxanaha, barcode, soo saaraha, moodel, nolosha adeegga, cobie, mataanaha dhijitaalka, dib u dhacay, waqtigu gaaray, shaqo-amar
-from: b84ac492
+from: ff3ac957
 ---
 
 Tab-ka {{ui:Hantida}} ee panel-ka midig ayaa furaha moodelka IFC u beddela diiwaan qalabka dhismaha. Wax kasta waxaa lagu qoraa IFC laftiisa, set-yada sifada iyo hawlaha IFC ee u gaarka ah, sidaas darteed barnaamijka xiga ee furaya faylka ayaa akhrinaya. Waxba lama soo rarin, server looma baahna: kaydi IFC-ga si aad u hayso.

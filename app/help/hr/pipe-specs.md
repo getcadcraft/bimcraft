@@ -2,7 +2,7 @@
 title: Specifikacije cijevi, ventili, zaklopke i obitelji proizvođača
 summary: Postavite vlastite specifikacije cijevi (tablice dimenzija s materijalom, spojem i hrapavošću), koje se spremaju u datoteku modela; postavite ventile, filtar i zaklopke na dionice te uvezite model ventila ili opreme proizvođača kao obitelj s priključnim točkama.
 keywords: specifikacija cijevi, specifikacije cijevi, specifikacija cjevovoda, klasa cjevovoda, prilagođena cijev, tablica dimenzija, cijev, higijenska cijev, nehrđajući, tablica, vanjski promjer, debljina stijenke, unutarnji promjer, hrapavost, nazivni tlak, csv, json, uvoz, izvoz, proračunska tablica, standard, bpe, din, en 10357, en 10255, ventil, ventili, leptirasti ventil, balansirni ventil, regulacijski ventil, filtar, zaklopka, regulacijska zaklopka, protupožarna zaklopka, oem, proizvođač, izrađivač, obitelj, obitelji, priključci, veza, step, obj, gltf, ifc, radijator, konvektor, panelni grijač, klima-komora, difuzor, rešetka
-from: bc2f7c4e
+from: 5ac7b7b4
 ---
 
 ## Što ćete raditi

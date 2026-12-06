@@ -2,7 +2,7 @@
 title: Additionner les quantités, lister les éléments et établir la nomenclature des espaces
 summary: Comptez les éléments et additionnez leurs longueurs, surfaces, volumes ou toute propriété numérique, regroupés par n'importe quelle propriété ; listez une ligne par élément ; ou établissez la nomenclature des espaces avec leurs surfaces et volumes. Chacun se télécharge en CSV.
 keywords: quantité, quantités, métré, totaux, somme, nomenclature, bordereau des quantités, boq, qto, csv, regrouper par, comptage, longueur, surface, volume, espaces, pièces, nomenclature des pièces, nomenclature des surfaces, liste des éléments
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## Ce que vous allez faire

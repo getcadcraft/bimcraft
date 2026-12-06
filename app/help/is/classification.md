@@ -2,7 +2,7 @@
 title: Flokkunarkóðar (Uniclass, OmniClass, UniFormat)
 summary: Gefðu hverjum hlut og tegund flokkunarkóða, veldu hvaða kerfi verkefnið notar, leitaðu í Uniclass-töflunum sem fylgja forritinu, hlaðið inn eigin leyfisbundnum töflum skrifstofunnar og sýndu kóðana í listum. Kóðarnir eru skrifaðir í IFC-skrána fyrir annan hugbúnað.
 keywords: flokkun, flokka, kóði, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, tafla, hlutakóði, tegundakóði, sjálfgefinn kóði, IfcClassification, IfcClassificationReference, cobie, listadálkur, csv, leyfi, license
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## Hvað þú gerir

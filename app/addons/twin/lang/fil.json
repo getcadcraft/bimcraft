@@ -22,5 +22,7 @@
   "bt.fit.note": "Tinitingnan dito ang mga kahon ng kagamitan laban sa solids ng mga pader, sa plano at sa taas. Hindi tinitingnan ang mga pinto at bintana, at hindi alam ng flow run ang mga pader.",
   "bt.carries": "Ang building model ay may dalang mga kuwarto, pader at level, hindi kung paano kumilos ang mga makina: ang bilis, oras at control logic ay ang nakatakda sa layout at sa panel sa ibaba. Walang safety validation dito.",
   "bt.undo.layout": "Layout ng Material flow",
-  "bt.undo.anchor": "Lugar ng Material flow layout"
+  "bt.undo.anchor": "Lugar ng Material flow layout",
+  "bt.x": "X (mm)",
+  "bt.y": "Y (mm)"
 }

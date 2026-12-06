@@ -2,7 +2,7 @@
 title: Revisar el modelo con un visor de VR
 summary: Recorré el modelo IFC a tamaño real con un visor de VR: saltá, girá, medí, cortalo para abrirlo, colocá incidencias BCF con una imagen, vélo como maqueta de mesa y encontrá a los otros de una sesión en vivo.
 keywords: vr, realidad virtual, visor, webxr, xr, inmersivo, quest, oculus, vive, pico, recorrer, recorrido, teletransporte, revisión de diseño, coordinación, revisión, medir, sección, corte, incidencia, incidencias, bcf, mesa, maqueta, presencia, avatares, en vivo, juntos
-from: 8994b36d
+from: 0c614a89
 ---
 
 {{ui:VR}} en la barra de herramientas te pone dentro del modelo con un visor de VR, a tamaño real. Estás parado donde está la cámara de la vista 3D, en el piso debajo de ella, mirando hacia el mismo lado. El visor muestra lo que muestra la vista 3D: los pisos, elementos y modelos ocultos siguen ocultos, y los materiales pintados vienen igual. No se sube nada: el navegador lo dibuja en esta computadora (o en el navegador del propio visor).

@@ -2,7 +2,7 @@
 title: Inimeste liikumine läbi hoone
 summary: Evakuatsioon või tavapärane päeva saabumine läbi su ruumide, uste ja trepide, järjekordadega kohtades, kus hoone kitseneb, iga ruumi pikim tee väljapääsuni ja tulemused jaotises Probleemid. Jämedat rahvamassi mudel projekteerimisotsuste jaoks, mitte tuletõrjeohutuse tunnistus.
 keywords: inimesed, evakuatsioon, väljapääs, pääs, läbitee pikkus, järjekord, rahvahulk, voog, ukse laius, trepp, saabumised, kitsaskoht, simulatsioon, viibijad, jalakäija, mis-kui, blokeeritud uks
-from: 84aa8920
+from: 7edf7023
 ---
 
 Jaotis {{ui:Inimesed hoones}} vasakul paneelil viib inimesed läbi avatud IFC-mudeli ruumide, uste ja trepi. Mudelis ei muudeta midagi ja midagi ei laadita üles.

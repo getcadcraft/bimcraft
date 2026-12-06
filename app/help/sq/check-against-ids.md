@@ -2,7 +2,7 @@
 title: Kontrollo një model sipas IDS-së së klientit
 summary: Ngarkoni skedarin .ids që ju është dhënë dhe shihni në Problemet çdo element që nuk e plotëson, përpara se të dorëzoni IFC-në.
 keywords: ids, specifikim i dorëzimit të informacionit, buildingsmart, kërkesa, dorëzim, kontroll, validim, qa, eir, bep, veti, klasifikim, material, prokurim
-from: 7b960222
+from: bfb7e801
 ---
 
 ## Çfarë do të bëni

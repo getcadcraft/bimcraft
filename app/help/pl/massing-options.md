@@ -2,7 +2,7 @@
 title: Warianty bryły obok siebie
 summary: Przechowuj kilka wariantów bryły w tym samym modelu, ustaw jeden jako bieżący, sprawdź go względem linii zabudowy i służebności działki, pobierz bryły z ModelCraft i opracuj wybrany wariant w ściany i stropy.
 keywords: bryła, masa, wariant, warianty, zestaw wariantów, schemat, koncepcja, projekt koncepcyjny, etap 2, alternatywy, porównanie wariantów, bieżący wariant, bryła budynku, push pull, modelcraft, civilcraft, powierzchnia brutto, rzut, kubatura, opracowanie bryły, służebność, linia zabudowy, odsunięcie od granicy
-from: 69a01459
+from: 5cf06f59
 ---
 
 ## Czego dokonasz

@@ -2,7 +2,7 @@
 title: Projekto etapai: nuo užduoties iki nurodymų statybvietei
 summary: Pradėkite nuo užduoties su tiksliniais plotais ir braižydami matykite, ar atitinka, ar trūksta; palyginkite koncepcijos variantus su ja, susiekite specifikacijas ir mazgus su tipais, peržiūrėkite dirbtuvių brėžinius ir įrašykite nurodymus statybvietei prie elementų.
 keywords: užduotis, patalpų žiniaraštis, tikslinis plotas, atitinka, trūksta, patalpos, koncepcijos variantai, variantai, tūrio modelis, biudžetas, specifikacija, spec, mazgas, konstrukcinis mazgas, tipas, dirbtuvių brėžinys, peržiūra, patvirtinti, pakartotinai pateikti, nurodymas statybvietei, revizija, priežastis, laukas, etapas
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## Ką darysite

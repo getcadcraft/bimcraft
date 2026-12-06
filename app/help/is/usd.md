@@ -2,7 +2,7 @@
 title: Flytja líkanið út sem USD
 summary: Skrifa opnu IFC-líkönin sem USD fyrir myndgerð, sviðssamsetningu og önnur þrívíddarforrit, með IFC-flokki, GlobalId og eiginleikum hvers frumefnis.
 keywords: usd, usda, usdc, usdz, openusd, útflutningur, ifc, globalid, eiginleikar, hæðir, greinar, sviðssamsetning, archviz, myndgerð
-from: 2be5f7b8
+from: 579b7d32
 ---
 
 {{ui:USD}} á tækjastikunni skrifar það sem er opið (hvert líkan, tengd líkön þar sem þú settir þau) sem eina USD-skrá.

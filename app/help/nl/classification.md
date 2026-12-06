@@ -2,7 +2,7 @@
 title: Classificatiecodes (Uniclass, OmniClass, UniFormat)
 summary: Geef elk element en elk type een classificatiecode, kies welke systemen een project gebruikt, zoek in de Uniclass-tabellen die bij de app komen, laad de eigen gelicentieerde tabellen van uw kantoor, en toon de codes in staten. De codes worden in het IFC-bestand geschreven voor andere software.
 keywords: classificatie, classificeren, code, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, tabel, elementcode, typecode, standaardcode, IfcClassification, IfcClassificationReference, cobie, staatkolom, csv, licentie, license
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## Wat u gaat doen

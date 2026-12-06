@@ -30,7 +30,7 @@ An IDS (Information Delivery Specification, a buildingSMART standard) is the lis
 - Opened on another computer or in another browser, Problems shows a note that the IDS was not found: load it again to re-check.
 - To send the IDS along with the IFC, turn on {{ui:Keep the IDS inside the IFC}} in Settings, on the BimCraft tab, before you load it.
 - Every edit, undo and redo is checked again a moment later.
-- Values are compared the IDS way: text exactly (case counts), numbers in SI units with a small tolerance (lengths in metres, so a model in millimetres is converted first).
+- Values are compared the IDS way: text exactly (case counts), numbers in SI units with a small tolerance (lengths in meters, so a model in millimeters is converted first).
 - A specification written for another IFC version (say IFC2X3 when the model is IFC4) is still checked; the result says so.
 - If the IDS file has faults an IDS audit would flag, the dialog lists them; the specifications they are in fail.
 - You can accept a failure with a reason, like any problem. It stays accepted while the element's values stay the same.

@@ -2,7 +2,7 @@
 title: Sklypas, jame esantis pastatas ir jo lygiai
 summary: Braižykite sklypo kontūrą, dėkite ir sukite pastatą sklype, pridėkite lygius nurodytais aukščiais arba padalykite pastato aukštį ir braižykite pasirinktame lygyje.
 keywords: sklypas, sklypo planas, statybos linija, atitraukimas, servitutas, servitutas, važiavimo teisė, nuosavybės riba, parcela, sklypo riba, pastato padėtis, pastato sukimas, pastato dėjimas, lygiai, aukštai, pridėti lygius, padalyti aukštį, aukštis tarp grindų, IfcSite, IfcBuilding, IfcBuildingStorey, erdvinė struktūra
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Ką darysite

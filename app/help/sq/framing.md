@@ -2,7 +2,7 @@
 title: Skeletimi i mureve, dyshemeve dhe çative
 summary: Gjenero stendat, rrasat, trarët mbi hapje, trarët e dyshemesë, kallamat ose kapriatat nga modeli dhe mbaji me të; ribëhen kur ndryshojnë muret, hapjet, dyshemetë ose çatia, dhe tabela Lëndë druri është lista e prerjeve.
 keywords: TJI, I-joist, tabelë e shtrirjes së trarëve, ngarko një tabelë, skeletim, kornizë, stendë, rrasë, rrasë e sipërme, trarë mbi hapje, stendë kryesore, stendë mbajtëse, trarë kornize, stendë e shkurtër, rrasë poshtë dritares, bllokim, qoshe, qoshe California, T, trar, trar kufiri, trar brezi, kallam, kallam i katër ujërave, kallam lugine, kallam mbajtës, dërrasë kulmi, trar tavani, lidhje qafe, kapriatë, lëndë druri, listë prerjesh, këmbë dërrase, 2x4, 2x6, distancë, në qendër
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## Çfarë do të bësh

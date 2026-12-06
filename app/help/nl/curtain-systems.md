@@ -2,7 +2,7 @@
 title: "Gordijngevelsystemen: beglaasde wanden op een raster, met stijlen"
 summary: Teken een gordijngevelsysteem als een wand of leg het op een vlak, en stel daarna de rasterlijnen en de stijlen in. Het wordt opgeslagen als een IfcCurtainWall met zijn ruiten en stijlen.
 keywords: gordijngevelsysteem, gordijngevel, gordijngevelraster, stijl, beglazing, winkelgevel, glazen wand, paneel, ruit, op vlak, vlak, massa, rasterlijn, afstand, profiel, bovenlicht, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## Wat u gaat doen

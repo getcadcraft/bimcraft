@@ -2,7 +2,7 @@
 title: Wys en verberg verdiepings, ruimtes en rante
 summary: Skakel verdiepings af om binne 'n gebou te sien, wys vertrekke en ruimtes, en skakel die randlyne aan en af.
 keywords: verdiepings, vlakke, vloere, verberg, isoleer, vertrekke, ruimtes, ifcspace, rante, sigbaarheid, snit
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## Wat jy sal doen

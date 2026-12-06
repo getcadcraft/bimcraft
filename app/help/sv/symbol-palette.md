@@ -2,7 +2,7 @@
 title: Symbolpaletten
 summary: Hitta el- och VVS-symboler efter namn eller bild, stjärnmärk de du använder och placera dem på planen med ett klick.
 keywords: symbolpalett, symbolknapp i verktygsfältet, väggen följer, symboler, elsymboler, VVS-symboler, VVS-plan, vattenklosett, toalett, handfat, diskbänk, badkar, dusch, golvbrunn, rengöringslucka, slangkran, varmvattenberedare, ventil, skiberventil, kallvatten, varmvatten, avlopp, ventilation, linjestil, favoriter, sök
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## Vad du gör

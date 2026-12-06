@@ -2,7 +2,7 @@
 title: "Hali ya hewa ya baadaye: mafuriko, joto na moto wa nyikani mwaka 2050 na 2080"
 summary: Endesha tena mafuriko, mwaka wa nishati na uchunguzi wa awali wa moto wa nyikani kwa hali ya hewa ya baadaye (mikakati SSP2-4.5 na SSP5-8.5, miaka 2050 na 2080) kutoka kwenye kifurushi cha data ya hali ya hewa, ukiyawasilisha kando ya ya sasa.
 keywords: hali ya hewa, mabadiliko ya tabianchi, baadaye, 2050, 2080, ssp, cmip6, mkakati, usawa wa bahari, mafuriko, joto, faili la hali ya hewa, epw, morph, energyplus, moto wa nyikani, moto wa vichaka, hali ya moto
-from: 224ecd08
+from: 2ca4d3c5
 ---
 
 Takwimu za hali ya hewa zinatoka kwenye **kifurushi cha data**, si kwenye programu. Washa nyongeza ya {{ui:Hali ya hewa ya baadaye}} kwenye Mipangilio › Viongezi, au pakia faili lako la kifurushi kwenye kizuizi cha {{ui:Hali ya hewa ya baadaye}}.

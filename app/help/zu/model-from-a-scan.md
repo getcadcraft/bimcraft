@@ -2,7 +2,7 @@
 title: Yakha imodeli kusukeni
 summary: Uhambo olufushane kusuka ku-laser scan kuya kodonga: vula ifu lamaphoyinti eduze kwesakhiwo esisha, uliqondanise nezinga, bese uwulandela udonga epulanini.
 keywords: skena, skena nge-laser, ifu lamaphoyinti, njengoba kwakhiwa, isakhiwo esikhona, ukuhlola umhlaba, landela, skena kuya ku-BIM, imodeli kusukeni, isendlalelo, qondanisa, ngqo, LAS, LAZ, E57, PLY
-from: ce3b9b37
+from: 9a2fee62
 ---
 
 ## Okuzokwenza

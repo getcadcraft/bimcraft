@@ -2,7 +2,7 @@
 title: ဇာတ်ကွင်းကို အခြား program တွင် ဖွင့်ရန်
 summary: ဇာတ်ကွင်းကို ဖတ်နိုင်သော မည်သည့် program အတွက်မဆို USD ဖိုင် သို့မဟုတ် glTF ဖိုင်အဖြစ် သိမ်းပါ၊ ၎င်းမဟုတ် Studio မှ ဤကွန်ပျူတာပေါ်ရှိ program တွင် ဖွင့်ပါ။
 keywords: ဖြင့်ဖွင့်ရန်, usd, gltf, glb, export, rendering program, archviz, studio, usdview, ပို့ရန်, hand-off, package, unreal folder
-from: 0a6559ee
+from: 8252d4d7
 ---
 
 ဇာတ်ကွင်းကို အခြား program သို့ ယူသွားရန် {{ui:Render}} ၏ Engine စာရင်းမှ **Open in** အရာတစ်ခုကို ရွေးပါ။ မော်ဒယ်သို့ တစ်စုံတစ်ခုမျှ ပြန်မလာပါ။

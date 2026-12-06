@@ -2,7 +2,7 @@
 title: ပိုက်နှင့် လေပိုက်များကို ဖွဲ့စည်းပုံနှင့် စစ်ဆေးခြင်း
 summary: ပိုက်နှင့် လေပိုက်များ၏ ကြိုတင်သတ်မှတ်ထားသော clash set များကို နံရံ၊ slab၊ beam နှင့် column များနှင့် run ပါ၊ ၎င်းတို့၏ insulation နှင့် gap ထက် ဖွဲ့စည်းပုံနှင့် နီးကပ်သော run များကို ရှာပါ၊ run များ လိုအပ်သော နံရံနှင့် slab အပေါက်များကို CSV နှင့် BCF အဖြစ် စာရင်းပြုပါ။
 keywords: mep, clash, clash check, ညှိနှိုင်းမှု, ဖွဲ့စည်းပုံ, နံရံ, slab, beam, column, ခွာချိန်, soft clash, insulation, gap, အပေါက်, openings, penetration, sleeve, core, builder's work, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## သင်လုပ်ဆောင်မည့်အရာ

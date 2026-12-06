@@ -2,7 +2,7 @@
 title: Amaphakheji ohlobo: yabelana ngezinhlobo zodonga njengamafayela avulekile
 summary: Gcina izinhlobo zodonga nezingqimba zazo, izimpahla, amathegi nezikhodi zokuhlukaniswa, nemindeni njengefayela elivulekile elilodwa (umbhalo we-JSON ojwayelekile noma i-IFC), bese uyengeza kwenye iphrojekthi. Izinhlobo zodonga zefayela le-IFC evela kwenye inhlelo nazo zingafundwa.
 keywords: iphakheji lohlobo, izinhlobo, uhlobo lodonga, yabelana, thumela, ngenisa, umtapo, ifomethi evulekile, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, izimpahla, izingqimba, isifanekiso, umgomo wehhovisi, imindeni
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## Okuzokwenza

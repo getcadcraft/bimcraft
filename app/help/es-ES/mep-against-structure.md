@@ -2,7 +2,7 @@
 title: Comprobar tuberías y conductos contra la estructura
 summary: Ejecute los conjuntos de interferencias prefabricados de tuberías y conductos contra muros, forjados, vigas y pilares, encuentre tramos más cerca de la estructura que su aislamiento y una separación, y liste los huecos que necesitan los tramos en muros y forjados como CSV y BCF.
 keywords: mep, interferencia, detección de interferencias, interferencia blanda, coordinación, estructura, muros, forjados, vigas, pilares, holgura, aislamiento, separación, hueco, huecos, paso, pasamuros, núcleo, obra de albañilería, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Qué hará

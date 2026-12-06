@@ -2,7 +2,7 @@
 title: Coter une grille
 summary: Afficher l'écart entre les lignes de grille voisines et la taille globale de la grille sur le plan de chaque niveau, enregistré dans l'IFC et suivant la grille lorsque les lignes changent.
 keywords: grille, cotes de grille, cote, écart, travées, taille globale, bulles, trame de poteaux, plan, feuille
-from: aaea5d08
+from: 731c6299
 ---
 
 ## Ce que vous allez faire

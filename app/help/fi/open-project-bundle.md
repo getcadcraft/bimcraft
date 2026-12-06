@@ -2,7 +2,7 @@
 title: Avaa projektikimppu
 summary: Projektikimppu on yksi zip-tiedosto, jossa ovat malli, sen näkymät, asettelut ja ominaisuusryhmät. Avaa se, näytä näkymä kerroksineen ja tasoineen, avaa asettelu ja katso ominaisuudet projektin omissa ryhmissä.
 keywords: kimppu, projektikimppu, ccbundle, zip, näkymät, näkymäkartta, asettelut, asettelukirja, tasoyhdistelmä, ominaisuusryhmät, standardit, pln, mallipohja
-from: b5b86e8f
+from: f027c25d
 ---
 
 ## Mitä teet

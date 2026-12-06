@@ -2,7 +2,7 @@
 title: Otvorite scenu u drugom programu
 summary: Spremite scenu kao USD ili glTF datoteku za bilo koji program koji ih čita ili je iz Studija otvorite u programu na ovom računalu.
 keywords: otvori u, usd, gltf, glb, izvoz, program za render, archviz, studio, usdview, pošalji, predaja, paket, mapa unreal
-from: 0a6559ee
+from: 8252d4d7
 ---
 
 Odaberite stavku **Otvori u** na popisu Motor u {{ui:Render}} da odnesete scenu u drugi program. Ništa se ne vraća u model.

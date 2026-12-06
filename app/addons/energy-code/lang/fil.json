@@ -28,7 +28,7 @@
   "ec.no": "Hindi",
   "ec.f.framing": "Studs",
   "ec.f.spacing": "Stud spacing",
-  "ec.spacing": "{n} in. on centre",
+  "ec.spacing": "{n} in. on center",
   "ec.f.cavity": "Insulation sa pagitan ng studs",
   "ec.cavity.none": "Wala",
   "ec.cavity.dense": "(high density batt)",
@@ -204,5 +204,14 @@
   "ec.u.give.floor": "Gamitin ang U {si} W/m²K sa heat loss ({n} floor slabs, pinakamababang level)",
   "ec.u.env.note": "Isinusulat ng ceiling button ang whole-assembly U-factor ng attic table sa bawat roof element (IfcRoof at mga slab na typed bilang roof); isinusulat ng floor button ang U-factor ng raised-floor table sa mga floor slab ng pinakamababang level. Tig-isang undo step. Hindi isinusulat ang flat ceiling slab sa ilalim ng attic: bigyan ito ng figure nang manwal kung doon humihinto ang loads.",
   "ec.u.done.roof": "U {si} W/m²K ({u} Btu/h·ft²·°F) naisulat sa {n} roof elements.",
-  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) naisulat sa {n} floor slabs."
+  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) naisulat sa {n} floor slabs.",
+  "ec.err.no-model": "Magbukas muna ng model.",
+  "ec.err.u-range": "Wala sa saklaw ang U-factor.",
+  "ec.err.pack": "Hindi mabasa ang energy code pack: {why}",
+  "ec.lib.ribd.empty": "walang laman",
+  "ec.lib.ribd.stray_end": "linya {n}: may end na walang object",
+  "ec.lib.ribd.not_understood": "linya {n}: hindi maintindihan",
+  "ec.lib.ribd.value": "linya {n}: hindi maintindihan ang value",
+  "ec.lib.ribd.not_closed": "hindi sarado ang huling object",
+  "ec.lib.ribd.no_ruleset": "walang ruleset na linya"
 }

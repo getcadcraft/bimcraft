@@ -1,0 +1,11 @@
+- Place a device from a list of generic types (cameras, readers, locks, intercoms, speakers, amplifiers, switches, patch panels, recorders, power supplies, controllers, sensors, sirens, alarm panels); it comes with its ports. Devices tab, Place a device. {#syscabling-ports}
+- Place a cabinet or a network rack, put devices in it, add terminals or jacks. Devices tab. {#sc-cabinet}
+- Make your own device type from lines such as "24 rj45 Port {n}". Devices tab, Your own device types. {#sc-types}
+- Draw conduit and tray as points and see how full each one is. Cables tab, Conduit and tray. {#syscabling-fill}
+- Route a cable from a device to a cabinet through the carriers by the shortest way, with its length, and see the voltage that arrives. Cables tab, Route a cable to a cabinet. {#syscabling-route}
+- Wire a terminal or jack of a cabinet to a port of a device in it, so the checks follow a run from the field to the switch or the supply. Cables tab, Wire inside a cabinet. {#sc-inside}
+- Read the PoE budget of each switch against the power its devices are allocated, with the volts and watts that arrive over each cable. Checks tab. {#syscabling-poe-budget}
+- Read the voltage drop of each DC run against the device's lowest working voltage. Checks tab. {#syscabling-dc-drop}
+- Read the battery each power supply needs for the standby and alarm hours you set. Checks tab. {#syscabling-battery}
+- Read the ports and points of each panel, how many are used and how many are spare. Checks tab. {#syscabling-spare}
+- Save the model and open it again: the devices, ports, cables and connections are in the IFC file. {#syscabling-roundtrip}

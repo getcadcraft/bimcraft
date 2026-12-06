@@ -29,7 +29,7 @@ Name the rooms the walls make, and divide an open room into two without a wall.
 - It bounds rooms like a wall with no thickness. The two rooms' areas add up exactly to the room they were.
 - The room that holds the old room's middle keeps its name and number. The other is new.
 - A separator that stops in the open, touching nothing at one end, divides nothing. Extend it and it will.
-- The part of a separator that lies inside a wall is ignored, so you can snap to wall centre lines.
+- The part of a separator that lies inside a wall is ignored, so you can snap to wall center lines.
 - Pick a separator and press Delete to remove it: the two rooms become one again. Undo puts it back.
 
 ## If there is no room where you click

@@ -2,7 +2,7 @@
 title: Senda pípu í álagsgreiningar- eða samsætuforrit og lesa hana til baka (PCF)
 summary: Skrifaðu pípuleiðslur líkansins sem PCF-skrá fyrir lagnaíhluti, eða lestu PCF-skrá frá álagsgreiningar- eða samsætuforriti og teiknaðu pípur hennar sem leiðslur.
 keywords: pcf, skrá fyrir lagnaíhluti, álagsgreining lagna, samsætur, samsæta, útflutningur, innflutningur, lagnir, verksmiðja, stálpípa, flytja verk, annar hugbúnaður
-from: 24f91355
+from: 428995f1
 ---
 
 ## Hvað þú gerir

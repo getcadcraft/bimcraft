@@ -2,7 +2,7 @@
 title: Speel 'n vloed, wind of 'n aardbewing op die gebou
 summary: Water wat deur die vertrekke styg, winddruk op elke verdieping, of 'n aardbewing wat die verdiepings skud, gespeel op 'n plan of 'n aansig met 'n tydskuif. Eenvoudige modelle met hul aannames gelys; nie 'n kodetoets of 'n strukturele ontwerp nie.
 keywords: gevaar, vloed, wind, aardbewing, seismies, verplasing, swaai, basisskuifkrag, watervlak, klimaat, scenario, seevlak, afspeel, verdieping, periode
-from: ff0d34d1
+from: cf376286
 ---
 
 Die {{ui:Gevaarspeel}}-afdeling van die linkerpaneel speel 'n gevaar op die oop IFC-model. Niks in die model word verander nie.

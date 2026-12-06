@@ -2,7 +2,7 @@
 title: Copiar, pegar e duplicar elementos da biblioteca
 summary: Copie un elemento da biblioteca xa colocado e péguello onde faga clic, no mesmo sitio xunto ao orixinal ou noutro modelo; copie as propiedades de calquera outro elemento como texto; desfacer e refacer.
 keywords: copiar, pegar, duplicar, portapapeis, pegar no mesmo sitio, cortar, eliminar, seleccionar todo, desfacer, refacer, menú editar, máis, elemento da biblioteca, colocación, repetir, matriz
-from: 6ac15931
+from: ef5f171c
 ---
 
 ## Que vai facer

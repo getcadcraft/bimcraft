@@ -2,7 +2,7 @@
 title: Mblidh sasitë, listo elementët dhe planifiko hapësirat
 summary: Numëro elementët dhe mblidh gjatësitë, sipërfaqet, vëllimet ose çdo vlerë numerike, të grupuara sipas çdo vetie; listo një rresht për element; ose planifiko hapësirat me sipërfaqet dhe vëllimet e tyre. Secili shkarkohet si CSV.
 keywords: sasi, sasitë, llogaritje sasish, totale, shumë, planifikim, tabelë, lista e materialeve, boq, qto, csv, grupo sipas, numëro, gjatësi, sipërfaqe, vëllim, hapësira, dhoma, tabelë dhomash, tabelë sipërfaqesh, listë elementesh
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## Çfarë do të bësh

@@ -2,7 +2,7 @@
 title: A nappali fény becslése minden helyiségben
 summary: Minden helyiség átlagos nappali fényfaktora az ablakaiból, belső felületeiből és az ablakok által látott égboltból, a modellben mért égboltszöggel. Korai tervezési becslés, nem szimuláció és nem előírás-ellenőrzés.
 keywords: nappali fény, nappali fényfaktor, átlagos nappali fényfaktor, adf, függőleges égboltkomponens, vsc, napenergia-nyereség, nap, g-érték, rács, osztott fluxus, égboltkomponens, belsőleg visszavert komponens, természetes fény, ablak, üvegezés, égboltszög, akadály, árnyékolás, erkély, túlnyúlás, visszaverődés, áteresztés, korai tervezés, elemzés, helyiségek, terek
-from: 5f300a78
+from: e38556ad
 ---
 
 A jobb oldali panel {{ui:Természetes fény}} lapja minden helyiség **átlagos nappali fényfaktorát** számítja ki: a borús égboltról érkező fény mekkora része jut át átlagosan a helyiségbe, százalékban. A nyitott IFC-modell helyiségeit (tereit) és ablakait olvassa be. A modell nem változik, és semmi sem kerül feltöltésre.

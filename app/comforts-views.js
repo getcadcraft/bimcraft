@@ -16,7 +16,8 @@
  *   viewNotes(view, ctx) → [note]   in view coordinates (x along the view's right, y = z):
  *        { t: 'dim', a: [x, y], b: [x, y], off (mm on paper, + = above / left), text }
  *        { t: 'level', y, x0, x1, name, text }    a level mark: the line and its name and height at the right end
- *        { t: 'tag', x, y, s, shape: 'hex' | 'box' }   a door / window mark (D1, W3) or a library item's number
+ *        { t: 'tag', x, y, s, shape: 'hex' | 'box' | 'circle' | 'pill', s2? }   a door / window mark (D1, W3) or a library item's number;
+ *            s2 = a second line under the mark (size, type or a property: tag-style.js), drawn in a second tier
  *      ctx { kind: 'elevation' | 'section' | 'interior', dir, levels: [{ name, elevation }] (mm, the view's z = elevation − base),
  *            base (the view's z 0 as an elevation), openings: [{ mark, kind, at: [x, y] (plan), z0, z1, face: [nx, ny] (outward) }],
  *            items: [{ tag, at: [x, y], z }], fmt(mm) → text, d0, d1 (depth range for interiors) }
@@ -31,6 +32,7 @@ import { cutFaceItems } from './wall-section-graphics.js';
 import { PAPERS, scaleFor } from './res-sheets.js';   // read only: the papers and scales every sheet uses
 import { t as tr } from './i18n.js';
 import { annoPt, annoK } from './anno-scale-bim.js';   // 0.10 BK.10: notes on elevations and sections sized by the same rule as the plan's
+import { tagStyle, secondText, tagProps } from './tag-style.js';   // MW.47: the project's door and window tag shapes and second line
 import { dot2 as dot } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 
 export const ROOM_SIDES = ['north', 'east', 'south', 'west'];
@@ -57,6 +59,15 @@ export function interiorView(elements, room, side, { height = 2438.4, past = 50,
   return { ...v, side, dir, d0, d1, frame: { x0, x1, y0: 0, y1: height }, ground: true, room: room.name || '' };
 }
 
+/** The tag note of a door or window: its shape and second line come from the project's tag style (ctx.style, else tag-style.js). */
+function openingTag(o, x, y, ctx) {
+  const all = ctx.style || tagStyle(), st = o.kind === 'door' ? all.door : all.window;
+  const note = { t: 'tag', x, y, s: o.mark, shape: st.shape };
+  const s2 = secondText({ width: o.width, height: o.height, typeName: o.typeName, props: o.props || (o.guid ? tagProps(o.guid) : null) }, st, ctx.unit || 'mm');
+  if (s2) note.s2 = s2;
+  return note;
+}
+
 /** The notes a view carries (see the header). Never throws on what it can't place: it leaves that note out. */
 export function viewNotes(view, ctx = {}) {
   const out = [], b = view?.bounds;
@@ -75,7 +86,7 @@ export function viewNotes(view, ctx = {}) {
       if (!o.mark || !inRange(o.at, 400) || (o.face && dot(o.face, dir) > -0.5 && dot(o.face, dir) < 0.5)) continue;
       const x = X(o.at);
       if (x < f.x0 - 1 || x > f.x1 + 1) continue;
-      out.push({ t: 'tag', x, y: (o.z0 + o.z1) / 2, s: o.mark, shape: o.kind === 'door' ? 'box' : 'hex' });
+      out.push(openingTag(o, x, (o.z0 + o.z1) / 2, ctx));
     }
     for (const it of ctx.items || []) {
       if (!it.tag || !inRange(it.at)) continue;
@@ -97,7 +108,7 @@ export function viewNotes(view, ctx = {}) {
     for (const o of ctx.openings || []) {
       // tags only on the walls that face the viewer (an elevation shows those)
       if (!o.mark || !o.face || dot(o.face, dir) > -0.7) continue;
-      out.push({ t: 'tag', x: X(o.at), y: (o.z0 + o.z1) / 2, s: o.mark, shape: o.kind === 'door' ? 'box' : 'hex' });
+      out.push(openingTag(o, X(o.at), (o.z0 + o.z1) / 2, ctx));
     }
   }
   return out;
@@ -111,7 +122,7 @@ export function openingFacts(openings, walls, geom) {
     if (!w) continue;
     const g = geom(w), s = o.offset + o.width / 2, at = g.at(s, 0), n = g.normal(s);
     const ext = w.extSide === 'right' ? -1 : 1;   // the wall's outside: its left (+n) or its right
-    out.push({ mark: o.mark, kind: o.kind, at, z0: o.sill, z1: o.sill + o.height, face: [n[0] * ext, n[1] * ext], storey: w.storey, wall: w.guid, base: w.baseOffset || 0 });
+    out.push({ guid: o.guid, width: o.width, height: o.height, typeName: o.typeName || '', mark: o.mark, kind: o.kind, at, z0: o.sill, z1: o.sill + o.height, face: [n[0] * ext, n[1] * ext], storey: w.storey, wall: w.guid, base: w.baseOffset || 0 });
   }
   return out;
 }
@@ -124,6 +135,70 @@ export function viewItems(view, P) {
   for (const c of view.cuts || []) for (const it of cutFaceItems(c,P)) out.push(it);   // #1995: a loop, not push(...a): a view of a big model has more items than a call takes arguments ("Maximum call stack size exceeded")
   return out;
 }
+// ------------------------------------------------------------------------------------------------------------- tag shapes
+const PT_MM = 25.4 / 72, CHAR_W = 0.62;   // a point in mm; the width of a (bold) character in em, a little over what we draw so text stays inside
+const textW = (s, pt) => String(s).length * CHAR_W * pt * PT_MM;
+/** The outline (closed point list, paper mm) of a tag: half width a, half height b round c; a circle and a hexagon by radius. */
+function shapePts(shape, c, a, b) {
+  const pts = [];
+  if (shape === 'circle' || shape === 'hex') {
+    const sides = shape === 'hex' ? 6 : 24, R = shape === 'hex' ? Math.max(b * 2 / Math.sqrt(3), a + b / Math.sqrt(3)) : Math.hypot(a, b);
+    for (let i = 0; i <= sides; i++) { const an = i / sides * Math.PI * 2; pts.push([c[0] + R * Math.cos(an), c[1] + R * Math.sin(an)]); }
+  } else if (shape === 'pill') {
+    const cx = Math.max(0, a - b);   // the straight part runs from c-cx to c+cx, a half circle of radius b at each end
+    for (let i = 0; i <= 12; i++) { const an = -Math.PI / 2 + i / 12 * Math.PI; pts.push([c[0] + cx + b * Math.cos(an), c[1] + b * Math.sin(an)]); }
+    for (let i = 0; i <= 12; i++) { const an = Math.PI / 2 + i / 12 * Math.PI; pts.push([c[0] - cx + b * Math.cos(an), c[1] + b * Math.sin(an)]); }
+    pts.push(pts[0]);
+  } else pts.push([c[0] - a, c[1] - b], [c[0] + a, c[1] - b], [c[0] + a, c[1] + b], [c[0] - a, c[1] + b], [c[0] - a, c[1] - b]);
+  return pts;
+}
+/** Where a horizontal line at height y crosses a closed outline: [left, right]. */
+function chord(pts, y) {
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const p = pts[i], q = pts[i + 1];
+    if ((p[1] - y) * (q[1] - y) > 0 || p[1] === q[1]) continue;
+    const x = p[0] + (q[0] - p[0]) * (y - p[1]) / (q[1] - p[1]);
+    lo = Math.min(lo, x); hi = Math.max(hi, x);
+  }
+  return lo <= hi ? [lo, hi] : null;
+}
+const MAX_SECOND = 24;   // the widest a second line gets, in tag units (annoK('tag') paper mm)
+/** A tag as sheet items: the mark in its shape; with n.s2 two tiers (mark, a thin rule, the second line smaller). The shape grows to
+ *  hold both; the second line shrinks (down to 45 % of the mark's size) and then is cut with an ellipsis, so it never leaves the shape. */
+export function tagItems(n, P) {
+  const tk = annoK('tag'), c = P([n.x, n.y]), s = String(n.s), long = s.length > 2;
+  const r = (long ? 2.8 : 2.2) * tk, pt1 = annoPt('tag') * (long ? 4.5 : 5.5) / 6.5, mm1 = pt1 * PT_MM;
+  const shape = TAG_SET.has(n.shape) ? n.shape : 'circle';
+  const w1 = textW(s, pt1);
+  if (!n.s2) {
+    let pts;
+    if (shape === 'pill') pts = shapePts('pill', c, Math.max(r, w1 / 2 + r * 0.6), r);
+    else if (shape === 'box') pts = shapePts('box', c, r, r);
+    else if (shape === 'hex') { pts = []; for (let i = 0; i <= 6; i++) { const a = i / 6 * Math.PI * 2; pts.push([c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)]); } }
+    else { pts = []; for (let i = 0; i <= 24; i++) { const a = i / 24 * Math.PI * 2; pts.push([c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)]); } }
+    return [{ t: 'fill', polys: [pts], g: 1 }, { t: 'line', pts, w: 0.2, g: 0 }, { t: 'text', s, x: c[0], y: c[1] - 0.9 * tk, size: pt1, bold: true }];
+  }
+  // two tiers
+  let pt2 = pt1 * 0.7, s2 = String(n.s2);
+  const maxW = MAX_SECOND * tk;
+  if (textW(s2, pt2) > maxW) pt2 = Math.max(pt1 * 0.45, pt2 * maxW / textW(s2, pt2));
+  if (textW(s2, pt2) > maxW) {
+    const keep = Math.max(1, Math.floor(maxW / (CHAR_W * pt2 * PT_MM)) - 1);
+    s2 = s2.slice(0, keep).trimEnd() + '…';
+  }
+  const mm2 = pt2 * PT_MM, h1 = mm1 * 1.15, h2 = mm2 * 1.15, gap = 0.3 * tk, Hc = h1 + h2 + 2 * gap;
+  const a = Math.max(r, Math.max(w1, textW(s2, pt2)) / 2 + 0.5 * tk), b = Math.max(r, Hc / 2 + 0.3 * tk);
+  const pts = shapePts(shape, c, a, b), top = c[1] + Hc / 2;
+  const yMark = top - h1 / 2, yRule = top - h1 - gap, y2 = yRule - gap - h2 / 2;
+  const out = [{ t: 'fill', polys: [pts], g: 1 }, { t: 'line', pts, w: 0.2, g: 0 }];
+  const ch = chord(pts, yRule);
+  if (ch) out.push({ t: 'line', pts: [[ch[0], yRule], [ch[1], yRule]], w: 0.1, g: 0 });
+  out.push({ t: 'text', s, x: c[0], y: yMark - 0.46 * mm1, size: pt1, bold: true }, { t: 'text', s: s2, x: c[0], y: y2 - 0.46 * mm2, size: pt2 });
+  return out;
+}
+const TAG_SET = new Set(['box', 'circle', 'hex', 'pill']);
+
 /** Sheet items for notes: dimensions (a line with ticks and its text, `off` mm of paper out from what it measures), level marks
  *  (a dash-dot line, a small triangle and the level's name and height at its right end) and tags (the mark in a box, a hexagon or a
  *  circle). Text is 6 pt, as the plan's dimensions. */
@@ -152,11 +227,7 @@ export function noteItems(notes, P, k) {
       const q = P([n.x, n.y]);
       String(n.s).split('\n').slice(0, 8).forEach((line, i) => out.push({ t: 'text', s: line, x: q[0], y: q[1] - i * 3 * annoK('text'), size: annoPt('text') * 6.5 / 6, align: 'left' }));
     } else if (n.t === 'tag') {
-      const tk = annoK('tag'), c = P([n.x, n.y]), r = (String(n.s).length > 2 ? 2.8 : 2.2) * tk, pts = [];
-      const sides = n.shape === 'hex' ? 6 : n.shape === 'box' ? 4 : 24, turn = n.shape === 'box' ? Math.PI / 4 : 0;
-      const rr = n.shape === 'box' ? r * Math.SQRT2 : r;
-      for (let i = 0; i <= sides; i++) { const a = turn + i / sides * Math.PI * 2; pts.push([c[0] + rr * Math.cos(a), c[1] + rr * Math.sin(a)]); }
-      out.push({ t: 'fill', polys: [pts], g: 1 }, { t: 'line', pts, w: 0.2, g: 0 }, { t: 'text', s: String(n.s), x: c[0], y: c[1] - 0.9 * tk, size: annoPt('tag') * (String(n.s).length > 2 ? 4.5 : 5.5) / 6.5, bold: true });
+      for (const it of tagItems(n, P)) out.push(it);
     }
   }
   return out;

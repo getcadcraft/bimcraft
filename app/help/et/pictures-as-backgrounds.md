@@ -2,7 +2,7 @@
 title: Pildi paigutamine plaani alla
 summary: Aseta PNG-, JPEG- või WebP-pilt (skannitud plaan, visand, saidifoto, aerofoto) tasandi plaani alla või vertikaaltasandile, mõõtkava kahe punktiga, teisalda, pööra, tuhmenda ja lukusta, vaata 3D-s ja plaani PDF-is ning hoia see mudeli kõrval paketis.
 keywords: pilt, kujutis, taust, PNG, JPEG, WebP, skannimine, visand, foto, aerofoto, asukohaplaan, mõõtkava, läbipaistmatus, lukusta, alusjoon, jälgimine
-from: e3c78d1f
+from: 2f5ff5b4
 ---
 
 ## Pildi paigutamine

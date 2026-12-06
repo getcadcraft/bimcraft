@@ -2,7 +2,7 @@
 title: Čuvajte podatke o resursima i zapis održavanja u modelu
 summary: Koristite predati IFC model za rad zgrade: proizvođač, model, serijski broj, garancija i vijek trajanja za opremu i instalacije, te zapis urađenog održavanja, sve upisano u IFC.
 keywords: predaja, potvrda o završetku, upotrebna dozvola, izvedeno stanje, paket za predaju, resursi, registar resursa, upravljanje objektom, fm, rad, održavanje, servis, garancija, serijski broj, barkod, proizvođač, model, vijek trajanja, cobie, digitalni blizanac, zakasnio, rok, radni nalog
-from: b84ac492
+from: ff3ac957
 ---
 
 Kartica {{ui:Resursi}} u desnom panelu pretvara otvoreni IFC model u zapis opreme zgrade. Sve se upisuje u sam IFC, u IFC-ove vlastite skupove svojstava i zadatke, pa ga čita i sljedeći program koji otvori datoteku. Ništa se ne šalje i nije potreban server: spasite IFC da ga sačuvate.

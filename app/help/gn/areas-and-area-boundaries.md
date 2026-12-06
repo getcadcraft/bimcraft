@@ -2,7 +2,7 @@
 title: Superficies y límites de superficie
 summary: Medí la superficie bruta del edificio o la superficie alquilable dentro de líneas límite que dibujás o tomás de los muros, y listá las superficies en una planilla.
 keywords: superficie, superficies, límite de superficie, esquema de superficie, superficie bruta del edificio, superficie bruta de piso, GFA, alquilable, plano de superficies, planilla de superficies, elegir muros, sin cerrar
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## Mba'e ejapóta

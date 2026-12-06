@@ -2,7 +2,7 @@
 title: Ściany z zestawu rzutów (PDF lub skan)
 summary: Zamień strony PDF albo zeskanowany rysunek w ściany, drzwi i okna, jedna kondygnacja na każdą stronę, ze stroną zachowaną pod każdym planem.
 keywords: pdf, rzuty, zestaw rzutów, skan, zeskanowany rysunek, tiff, obrys, ściany z pdf, ściany ze skanu, kondygnacje, strony, skala, drzwi, okna, kierunek otwarcia, parapet, podkład
-from: b70d9db7
+from: 1939c396
 ---
 
 ## Co zrobisz

@@ -2,7 +2,7 @@
 title: Kopieer, plak en dupliseer biblioteekitems
 summary: Kopieer 'n geplaaste biblioteekitem en plak dit waar jy klik, op dieselfde plek langs die oorspronklike, of in 'n ander model; kopieer enige ander element se eienskappe as teks; ontdoen en herdoen.
 keywords: kopieer, plak, dupliseer, knipbord, plak op dieselfde plek, sny, skrap, kies alles, ontdoen, herdoen, wysig-kieslys, meer, biblioteekitem, plasing, herhaal, skikking
-from: 6ac15931
+from: ef5f171c
 ---
 
 ## Wat jy gaan doen

@@ -2,7 +2,7 @@
 title: Mjerenje udaljenosti, površina ploha i lokacija u 3D
 summary: Mjerite između dviju točaka IFC modela uz hvatanje za kutove i rubove, pročitajte razliku duž X, Y i Z te izmjerite površinu ravne plohe.
 keywords: mjerenje, mjera, udaljenost, duljina, kota, površina, površina plohe, hvatanje, kut, rub, vrpca, ravnalo, razmak, lokacija, geografska širina, geografska dužina, koordinate, georeferenciranje, pretvorba karte, EPSG, premjer, istočni, sjeverni, WGS 84, datum
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## Što ćete raditi

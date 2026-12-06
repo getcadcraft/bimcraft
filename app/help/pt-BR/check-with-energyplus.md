@@ -2,7 +2,7 @@
 title: Verificar aquecimento e resfriamento com EnergyPlus
 summary: Grave o modelo como arquivo EnergyPlus, ou execute o EnergyPlus versão 26.2.0 nele no navegador, e compare suas cargas de projeto com a ajuda rápida de aquecimento e resfriamento. Uma segunda opinião para o início do projeto, não um cálculo de conformidade.
 keywords: energyplus, simulação de energia, dia de projeto, carga de aquecimento, carga de resfriamento, arquivo climático, epw, idf, massa térmica, energia anual, simular
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## O que você vai fazer

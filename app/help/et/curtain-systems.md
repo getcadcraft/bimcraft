@@ -2,7 +2,7 @@
 title: "Kardinseinasüsteemid: klaasseinad ruudustikul vahepostidega"
 summary: Joonista kardinseinasüsteem nagu sein või aseta see pinnale, seejärel määra selle ruudustiku jooned ja vahepostid. See salvestatakse IfcCurtainWall'ina koos paneelide ja vahepostidega.
 keywords: kardinseinasüsteem, kardinsein, kardinseina ruudustik, vahepost, klaasistus, vitriin, klaassein, paneel, klaasipaneel, pinna järgi, pind, mass, ruudustiku joon, vahe, profiil, rist-vahepost, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## Mida teed

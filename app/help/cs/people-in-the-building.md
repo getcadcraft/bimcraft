@@ -2,7 +2,7 @@
 title: Procházení lidí budovou
 summary: Evakuace nebo běžný příchod lidí přes vaše místnosti, dveře a schody, s frontami tam, kde se budova zužuje, nejdelší cestou k východu z každé místnosti a zjištěními v Problémech. Hrubý model davu pro projektová rozhodnutí, ne osvědčení o požární bezpečnosti.
 keywords: lidé, evakuace, únik, východ, únikový východ, délka cesty, fronta, dav, tok, šířka dveří, schody, příchody, úzké místo, simulace, osoby, chodec, co kdyby, zablokované dveře
-from: 84aa8920
+from: 7edf7023
 ---
 
 Sekce {{ui:Lidé v budově}} levého panelu prochází lidmi místnostmi, dveřmi a schody otevřeného IFC modelu. Do modelu se nic nemění a nic se nenahrává.

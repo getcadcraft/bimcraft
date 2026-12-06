@@ -2,7 +2,7 @@
 title: Verificare riscaldamento e raffrescamento con la simulazione energetica
 summary: Scrivere il modello come file EnergyPlus, oppure eseguire EnergyPlus versione 26.2.0 sul modello nel browser, e confrontare i suoi carichi di progetto con l'ausilio rapido per riscaldamento e raffrescamento. Un secondo parere per la progettazione preliminare, non un calcolo di conformità.
 keywords: energyplus, simulazione energetica, giorno di progetto, carico di riscaldamento, carico di raffrescamento, file meteo, epw, idf, massa termica, energia annua, simulare
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## Cosa si fa

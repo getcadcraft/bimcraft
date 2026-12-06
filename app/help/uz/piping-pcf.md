@@ -2,7 +2,7 @@
 title: Quvurni kuchlanish yoki izometrik dasturiga yuborish va qaytarib oʻqish (PCF)
 summary: Modelning quvur trassalarini PCF quvur komponent fayli sifatida yozing yoki quvur kuchlanish yoki izometrik dasturidan PCF faylni oʻqing va uning quvurini trassalar sifatida chizing.
 keywords: pcf, quvur komponent fayli, quvur kuchlanishi, izometrik, izometriklar, eksport, import, quvur, zavod, poʻlat quvur, loyihani koʻchirish, boshqa dasturlar
-from: 24f91355
+from: 428995f1
 ---
 
 ## Nima qilasiz

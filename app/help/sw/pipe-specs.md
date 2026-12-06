@@ -2,7 +2,7 @@
 title: Vipimo vya mabomba, vali, vidhibiti vya hewa na familia za watengenezaji
 summary: Sanidi vipimo vyako vya mabomba (jedwali la ukubwa lenye nyenzo, aina ya kiungio na ukwaru), vinavyohifadhiwa kwenye faili la modeli; weka vali, chujio na vidhibiti vya hewa kwenye njia; na leta modeli ya vali au kifaa cha mtengenezaji kama familia yenye bandari za kuunganisha.
 keywords: vipimo vya bomba, pipe spec, pipe specs, piping specification, darasa la bomba, bomba maalum, jedwali la ukubwa, tube, bomba la usafi, chuma cha pua, ratiba, kipenyo cha nje, unene wa ukuta, kipenyo cha ndani, ukwaru, kiwango cha shinikizo, csv, json, leta, hamisha, lahajedwali, kiwango, bpe, din, en 10357, en 10255, vali, valves, vali ya kipepeo, vali ya kusawazisha, vali ya udhibiti, chujio, kidhibiti cha hewa, kidhibiti cha hewa cha ujazo, kidhibiti cha moto, oem, mtengenezaji, mtengenezaji, familia, familia, bandari, kuunganisha, step, obj, gltf, ifc, radiator, convector, panel heater, air handler, diffuser, grille
-from: bc2f7c4e
+from: 5ac7b7b4
 ---
 
 ## Utakachofanya

@@ -2,7 +2,7 @@
 title: Gumuhit ng larawan gamit ang ibang programa
 summary: Ang sarili nating path tracer ang gumuguhit ng larawan ng Render; ang ibang programa ay makakagawa nito sa pamamagitan lamang ng render-engine add-on sa CadCraft Studio. Ano ang naidadala at bakit may ilang programang hindi kailanman inaalok.
 keywords: render, engine, panlabas na programa, add-on engine, studio, background, queue, usd, gltf, iginuhit ng, blender, gpl
-from: 652b413c
+from: d7eb620b
 ---
 
 Ang larawan sa {{ui:Render}} ay iginuguhit ng **sarili nating engine**: ang Fast at ang Path tracer, sa browser at sa CadCraft Studio. Maaaring iguhit ng ibang programa ang larawan lamang kapag may dalang **render-engine add-on**: tingnan ang [Magdagdag ng render engine gamit ang add-on](topic:render-engine-addons). Para dalhin ang eksena sa ibang programa at magpatuloy doon, gamitin ang [Buksan ang eksena sa ibang programa](topic:render-open-in) o [Ipadala ang eksena sa game engine](topic:render-unreal).

@@ -2,7 +2,7 @@
 title: Punti di picchettamento e verifiche come costruito
 summary: Numerare i punti in cui una squadra picchetta dal modello — centri dei pilastri, estremità dei muri, tirafondi, guaine, qualsiasi elemento selezionato — scriverli per una stazione totale, poi rileggere i punti misurati dalla squadra come costruiti e vedere cosa è fuori.
 keywords: punti di tracciamento, picchettamento, picchettare, stazione totale, rilievo, file di punti, csv, txt, pnezd, penzd, xyz, nord, est, quota, come costruito, verifica, tolleranza, scostamento, tirafondi, centri dei pilastri, estremità dei muri, guaine, coordinate di rilievo, conversione cartografica
-from: acea9606
+from: 00e14a8c
 ---
 
 La scheda {{ui:Punti}} a destra crea i punti che una squadra picchetta in cantiere dal modello aperto, e verifica i punti che la squadra misura dopo.

@@ -325,5 +325,6 @@
   "eul.c.SE": "Sverige",
   "eul.c.CH": "Schweiz",
   "eul.c.TR": "Turkiet",
-  "eul.c.GB": "Storbritannien"
+  "eul.c.GB": "Storbritannien",
+  "eul.err.singular": "singulär värmebalans"
 }

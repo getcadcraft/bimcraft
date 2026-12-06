@@ -2,7 +2,7 @@
 title: Analiza ramy konstrukcyjnej
 summary: Siły, reakcje i ugięcia belek, słupów i stężeń modelu przy przypadkach obciążeń i kombinacjach, które ustawiasz, zapisane w IFC. Pomoc analityczna, a nie sprawdzenie zgodności z normą.
 keywords: analiza, jednostki, stopy i cale, jednostka wyświetlania, analiza konstrukcji, sprawdzenia projektowe, wykorzystanie, walcowane, spawane, AISC 360, EN 1993-1-1, analiza ramy, model analityczny, metoda sztywności, obciążenia, przypadek obciążenia, kombinacja, obciążenie stałe, obciążenie użytkowe, ciężar własny, reakcje, moment zginający, ścinanie, siła osiowa, ugięcie, kształt ugięty, podpory, przegubowe, utwierdzone, zwolnienie, raport, pdf, csv, craftscript, frame3d, belki, słupy, pręty
-from: b93b58c4
+from: 65507b1b
 ---
 
 Karta {{ui:Analiza}} po prawej stronie znajduje siły w belkach, słupach i stężeniach otwartego modelu, reakcje u stóp słupów oraz to, jak bardzo pręty się uginają, dla obciążeń, które podasz.

@@ -20,7 +20,7 @@
   "result.calc": "Remote area of {n} heads; {flow} L/min with the hose allowance ({hose} L/min); {need} bar needed at the source; the supply gives {have} bar.",
   "result.calc.nosupply": "Remote area of {n} heads; {flow} L/min with the hose allowance ({hose} L/min); {need} bar needed at the source.",
   "result.placed": "{n} heads and {runs} pipe runs placed.",
-  "label.criteria": "Design criteria are labelled defaults for professional review.",
+  "label.criteria": "Design criteria are labeled defaults for professional review.",
   "err.room": "The room needs at least three corners.",
   "err.norun": "Lay out the heads first.",
   "err.write": "This version of BimCraft cannot write into the model for add-ons (needs add-on API 1.1).",
@@ -32,5 +32,6 @@
   "room.model": "Room from the model",
   "room.pick": "Choose a room…",
   "room.none": "No room in the model yet",
-  "err.noroom": "That room is not in the model any more."
+  "err.noroom": "That room is not in the model any more.",
+  "hazard.option": "{label} — {density} mm/min over {area} m²"
 }

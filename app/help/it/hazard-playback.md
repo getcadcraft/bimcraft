@@ -2,7 +2,7 @@
 title: Riproduzione di alluvione, vento o terremoto sull'edificio
 summary: Acqua che sale attraverso i locali, pressione del vento su ciascun piano o terremoto che scuote i piani, riprodotti su una pianta o un prospetto con un cursore temporale. Modelli semplici con le ipotesi elencate; non una verifica normativa né un progetto strutturale.
 keywords: rischio, alluvione, vento, terremoto, sismico, drift, oscillazione, taglio alla base, livello dell'acqua, clima, scenario, innalzamento del livello del mare, riproduzione, piano, periodo
-from: ff0d34d1
+from: cf376286
 ---
 
 La sezione {{ui:Riproduzione di un evento pericoloso}} del pannello sinistro riproduce un evento pericoloso sul modello IFC aperto. Nulla nel modello viene modificato.

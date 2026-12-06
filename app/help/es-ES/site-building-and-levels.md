@@ -2,7 +2,7 @@
 title: El terreno, el edificio sobre él y sus plantas
 summary: Dibuje el contorno del terreno, coloque y gire el edificio en el terreno, añada plantas a alturas indicadas o reparta la altura del edificio, y dibuje en la planta que elija.
 keywords: terreno, plano de situación, línea de edificación, retranqueo, servidumbre, servidumbre de paso, linde, parcela, lote, límite, colocación del edificio, girar edificio, colocar edificio, niveles, plantas, pisos, añadir niveles, repartir altura, altura entre forjados, IfcSite, IfcBuilding, IfcBuildingStorey, estructura espacial
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Qué hará

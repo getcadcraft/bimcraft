@@ -2,7 +2,7 @@
 title: Stimare la luce naturale in ogni locale
 summary: Il fattore medio di luce diurna di ogni locale in base alle sue finestre, alle superfici interne e al cielo visto da ciascuna finestra, con l'angolo del cielo misurato nel modello. Una stima in fase di progettazione preliminare, non una simulazione né una verifica normativa.
 keywords: luce diurna, fattore di luce diurna, fattore medio di luce diurna, adf, componente di cielo verticale, vsc, guadagno solare, sole, valore g, griglia, flusso suddiviso, componente di cielo, componente riflessa internamente, luce naturale, finestra, vetrazione, angolo del cielo, ostruzione, ombreggiamento, balcone, aggetto, riflettanza, trasmittanza, progettazione preliminare, analisi, locali, spazi
-from: 5f300a78
+from: e38556ad
 ---
 
 La scheda {{ui:Luce naturale}} nel pannello di destra calcola il **fattore medio di luce diurna** di ogni locale: quanta parte della luce di un cielo coperto esterno raggiunge il locale, in media, in percentuale. Legge i locali (spazi) e le finestre del modello IFC aperto. Nel modello non viene cambiato nulla e non viene caricato nulla.

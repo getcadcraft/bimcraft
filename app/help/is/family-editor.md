@@ -2,7 +2,7 @@
 title: Breyta fjölskyldu
 summary: Breyttu breytum, formúlum og búkum fjölskyldu, sýndu hluta eftir Já / Nei breytu, skerðu og tengdu búka, gefðu henni tengipunkta fyrir pípur og loftstokka, og sjáðu niðurstöðuna teiknaða úr IFC-skránni sem hún verður vistuð í.
 keywords: ritill fjölskyldu, breyta fjölskyldu, breyta, breytur, formúla, formúlur, sýnileiki, já nei, búkur, búkar, kassi, útdráttur, draga út, snúningur, braut, prófíll, bogi, boole-aðgerð, skera, sameina, mismunur, sameining, handfang, handföng, vinnuflötur, skissa, ný fjölskylda, tengipunktur, tengipunktar, tengi, píputengipunktur, loftstokkstengipunktur, frárennsli, vatnsveita
-from: 1ab31c10
+from: ee52caf1
 ---
 
 ## Opna ritilinn

@@ -2,7 +2,7 @@
 title: Qari, kaliya muuji iyo muuqaal daahsan walxaha
 summary: Dooro walxo badan, qari, ama kaliya muuji, ama muuji iyo wax kasta oo kale muuqaal daahsan, kadibna dib u soo celi wax walba.
 keywords: qari, kaliya muuji, muuqaal daahsan, daahsan, ghost, x-ray, muuji dhammaan, dib u muuji, dooro badan, dooro dhowr, ctrl guji, shift guji, muuqaal
-from: 97e98b8c
+from: 08748fc5
 ---
 
 ## Waxa aad samayn doontid

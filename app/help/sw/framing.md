@@ -2,7 +2,7 @@
 title: Kuweka fremu kwenye kuta, sakafu na paa
 summary: Tengeneza vijiti, bamba, vichwa, viunzi, miti ya paa au trasi kutoka modeli na uvihifadhe nayo; vinatengenezwa upya kuta, matundu, sakafu au paa zinapobadilika, na jedwali la Mbao ni orodha ya kukata.
 keywords: TJI, I-joist, jedwali la span, pakia jedwali, fremu, kijiti, vijiti, bamba, bamba ya juu, kichwa, kijiti cha mfalme, kijiti cha jack, kiunzi cha tundu, kijiti kifupi, sili, vizuizi, kona, kona ya California, tee, viunzi, boriti ya mzunguko, boriti ya bendi, mti wa paa, mti wa nyonga, mti wa bonde, mti wa jack, ubao wa kilele, viunzi vya dari, tai ya mhimili, trasi, mbao, orodha ya kukata, futi za ubao, 2x4, 2x6, nafasi, katikati
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## Utakachofanya

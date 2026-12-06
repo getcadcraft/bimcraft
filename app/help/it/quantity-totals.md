@@ -2,7 +2,7 @@
 title: Sommare quantità, elencare elementi e creare l'abaco degli spazi
 summary: Contare gli elementi e sommarne lunghezze, aree, volumi o qualsiasi proprietà numerica, raggruppati per qualsiasi proprietà; elencare una riga per elemento; oppure creare l'abaco degli spazi con aree e volumi. Ciascuno si scarica come CSV.
 keywords: quantità, computo, totali, somma, abaco, computo metrico, boq, qto, csv, raggruppa per, conteggio, lunghezza, area, volume, spazi, stanze, abaco delle stanze, abaco delle aree, elenco elementi
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## Cosa farai

@@ -2,7 +2,7 @@
 title: A modell exportálása USD-ként
 summary: A megnyitott IFC-modelleket USD-ként írja ki renderelésre, jelenetösszeállításra és más 3D-s programokhoz, minden elem IFC-osztályával, GlobalId-jával és tulajdonságaival.
 keywords: usd, usda, usdc, usdz, openusd, exportálás, ifc, globalid, tulajdonságok, szintek, szakágak, jelenetösszeállítás, archviz, renderelés
-from: 2be5f7b8
+from: 579b7d32
 ---
 
 A {{ui:USD}} gomb az eszköztáron egyetlen USD-fájlba írja ki, ami meg van nyitva (minden modellt, a föderált modelleket is ott, ahová elhelyezte).

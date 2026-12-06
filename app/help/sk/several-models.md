@@ -2,7 +2,7 @@
 title: Zobrazenie viacerých modelov IFC spolu
 summary: Pridajte do scény ďalšie súbory IFC, napríklad architektúru, konštrukcie a inštalácie, zobrazte ich v rovnakých súradniciach, presuňte jeden, skryte jeden a vyberte, ktorý upravujete.
 keywords: federovanie, federovaný model, viac modelov, viac súborov, kombinovať, prekrytie, koordinácia, branža, konštrukcia, mep, inštalácie, odsadenie, presunúť model, aktívny model, pridať model
-from: df0efbbf
+from: 39de34c6
 ---
 
 ## Čo urobíte

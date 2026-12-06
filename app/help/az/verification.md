@@ -2,7 +2,7 @@
 title: Elementləri yoxlanılıb və ya sahədə təsdiqlənib kimi işarələyin
 summary: PDF-dən və ya skanerdən oxunan element siz yoxlayana qədər təsdiqlənməyib. Elementləri yoxlanılıb və ya kim, nə vaxt və necə ölçdüyü qeyd olunmaqla sahədə təsdiqlənib (LOD 500) kimi işarələyin və tikildiyi kimi (as-built) modeli hansının hansı olduğunu bildirərək təhvil verin.
 keywords: təsdiqlənməyib, təsdiqlənib, yoxlanılıb, sahədə təsdiqlənib, tikildiyi kimi, as-built, lod 500, bağlanış, təhvil, sahədə ölçülüb, lent, lazer, skan, planalma, mövcud bina, dəyişiklik, yoxlanılıb kimi işarələ, yoxlama, mərhələ 7
-from: df35d908
+from: a5c1e115
 ---
 
 ## Nə edəcəksiniz

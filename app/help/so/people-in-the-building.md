@@ -2,7 +2,7 @@
 title: Dadka dhismaha ku socodsii
 summary: Ka bixid degdeg ah ama imaanshaha maalinta caadiga ah ee qolalkaaga, albaabyadaaga iyo jiidaha, iyadoo isku-socodka laga helo meelaha dhismuhu yaraado, safarka ugu dheer ee ilaa ka bixid qol kasta, iyo natiijooyinka sida Dhibaatooyin. Qalab naqshadayn dadka ah oo go'aannada loogu talo galay, ma aha shahaado amniga dabka.
 keywords: dad, ka bixid, ka baxid, dhoof, masaafada safarka, isku-soco, ballac albaab, jid, jiid, imaansho, xannibaad, dhibaatooyin, waa maxaa haddii, qolal, albaab xidhan
-from: 84aa8920
+from: 7edf7023
 ---
 
 {{ui:People in the building}} qaybta bidix wuxuu dadka ku socodsiiyaa qolalka, albaabyada iyo jiidaha moodelka IFC ee furan. Waxba ma beddelmo moodelka oo waxba lama soo rarin.

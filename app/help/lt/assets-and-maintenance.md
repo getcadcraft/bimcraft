@@ -2,7 +2,7 @@
 title: Saugokite turto duomenis ir priežiūros įrašą modelyje
 summary: Naudokite perduotą IFC modelį pastatui eksploatuoti: gamintojas, modelis, serijos numeris, garantija ir tarnavimo laikas įrangai bei įrenginiams, taip pat atliktos priežiūros įrašas, viskas įrašyta į IFC.
 keywords: perdavimas, užbaigimo pažymėjimas, naudojimo leidimas, kaip pastatyta, perdavimo paketas, turtas, turto registras, pastato eksploatacija, fm, eksploatacija, priežiūra, aptarnavimas, garantija, serijos numeris, brūkšninis kodas, gamintojas, modelis, tarnavimo laikas, perdavimas, cobie, skaitmeninis dvynys, pradelsta, artėjanti, darbo nurodymas
-from: b84ac492
+from: ff3ac957
 ---
 
 Skirtuke {{ui:Ištekliai}} dešinėje juostoje atidarytas IFC modelis tampa pastato įrangos įrašu. Viskas įrašoma į pačią IFC, IFC savo savybių rinkiniuose ir užduotyse, todėl ją perskaito ir kita programa, kuri atidaro failą. Nieko neįkeliama ir serveris nereikalingas: išsaugokite IFC, kad jį išlaikytumėte.

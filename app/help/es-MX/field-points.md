@@ -2,7 +2,7 @@
 title: Puntos para replanteo y verificación de lo construido
 summary: Numere los lugares que una cuadrilla replantea desde el modelo —centros de columnas, extremos de muros, anclajes, pasamuros, cualquier elemento que elija—, escríbalos para una estación total, y luego lea los puntos medidos en obra por la cuadrilla y vea qué está fuera de lugar.
 keywords: puntos de replanteo, replanteo, replantear, estación total, levantamiento, archivo de puntos, csv, txt, pnezd, penzd, xyz, norte, este, elevación, como construido, verificación, tolerancia, desviación, anclajes, centros de columnas, extremos de muros, pasamuros, coordenadas de levantamiento, conversión de mapa
-from: acea9606
+from: 00e14a8c
 ---
 
 La pestaña {{ui:Points}} de la derecha crea los puntos que una cuadrilla replantea en obra desde el modelo abierto, y verifica los puntos que mide después.

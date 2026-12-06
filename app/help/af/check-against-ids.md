@@ -2,7 +2,7 @@
 title: Kontroleer 'n model teen 'n kliënt se IDS
 summary: Laai die .ids-lêer wat jy ontvang het en sien elke element wat nie daaraan voldoen nie onder Probleme, voordat jy die IFC lewer.
 keywords: ids, afleweringspesifikasie van inligting, buildingsmart, vereistes, lewering, kontrole, validering, qa, eir, bep, eienskap, klassifikasie, materiaal, aankoop
-from: 7b960222
+from: bfb7e801
 ---
 
 ## Wat jy gaan doen

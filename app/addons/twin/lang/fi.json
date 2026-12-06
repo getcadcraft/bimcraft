@@ -22,5 +22,7 @@
   "bt.fit.note": "Tässä tarkistetaan laitteiden laatikot seinien kiintokappaleita vasten, pohja- ja korkeussuunnassa. Ovia ja ikkunoita ei tarkisteta, eikä virtausajo tiedä seinistä mitään.",
   "bt.carries": "Rakennusmalli sisältää huoneet, seinät ja kerrokset, mutta ei kuvaa koneiden toimintaa: nopeudet, ajat ja ohjauslogiikka ovat asettelussa ja alla olevassa paneelissa määritetyt. Tämä ei ole turvallisuusvalidointi.",
   "bt.undo.layout": "Virtausasettelu",
-  "bt.undo.anchor": "Virtausasettelun paikka"
+  "bt.undo.anchor": "Virtausasettelun paikka",
+  "bt.x": "X (mm)",
+  "bt.y": "Y (mm)"
 }

@@ -2,7 +2,7 @@
 title: Fes passar persones per l'edifici
 summary: Una evacuació o les arribades d'un dia normal pels vostres sales, portes i escales, amb cues on l'edifici s'estreny, el recorregut més llarg fins a una sortida des de cada sala, i les troballes com a Problemes. Un model de multitud aproximat per a decisions de disseny, no un certificat de seguretat contra incendis.
 keywords: persones, evacuació, egress, fuga, sortida, distància de recorregut, cua, multitud, flux, amplada de porta, escales, arribades, coll d'ampolla, simulació, ocupants, vianant, què passaria si, porta bloquejada
-from: 84aa8920
+from: 7edf7023
 ---
 
 La secció {{ui:Persones a l'edifici}} del tauler de l'esquerra fa passar persones per les sales, portes i escales del model IFC obert. No es canvia res del model i no es puja res.

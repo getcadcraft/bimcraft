@@ -2,7 +2,7 @@
 title: Hoeveelhede na TakeoffCraft
 summary: Een klik stuur die model se hoeveelhede na TakeoffCraft — mure volgens tipe, dakke volgens hellende oppervlakte, nokke, walmlyne en valleie, fondasies, deure en vensters, kaste, elektriese toestelle, vloeroppervlakte en die houtsnylys — gemerk op 'n plan van elke vlak, met die handelspakkette se samestellings op die items.
 keywords: hoeveelheidsopname, hoeveelhede, beraming, materiaallys, takeoffcraft, muuroppervlakte, dakoppervlakte, vierkante, vastevoet, beton, kubieke yard, snylys, hout, handelspakket, samestelling
-from: c5a745af
+from: 62170c53
 ---
 
 ## Wat jy sal doen

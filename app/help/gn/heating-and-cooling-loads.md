@@ -2,7 +2,7 @@
 title: Estimar cargas de calefacción y refrigeración
 summary: La pérdida de calor de cada ambiente, su calefacción a lo largo de un año por grados-día y su pico de refrigeración, a partir de lo que lo limita en el modelo y del valor U de cada elemento, con cada dato mostrado. Una ayuda de diseño, no un cálculo de cumplimiento.
 keywords: energía, calefacción, refrigeración, pérdida de calor, carga de calor, carga de refrigeración, valor u, transmitancia térmica, grados-día, hdd, ventilación, renovaciones de aire, ganancias internas, ganancia solar, lambda, conductividad, aislación, diseño temprano, análisis, ambientes, espacios
-from: ec312d20
+from: 28bcb3f6
 ---
 
 En la pestaña {{ui:Luz natural}}, después de {{ui:Calcular}}, abrí {{ui:Cargas de calefacción y refrigeración}} y clickeá {{ui:Calcular las cargas}}. Cada ambiente obtiene su **pérdida de calor** en un día de diseño frío, su **calefacción a lo largo de un año** y su **pico de refrigeración** en un día caluroso. Nada se sube; nada del modelo cambia salvo que escribas un valor U.

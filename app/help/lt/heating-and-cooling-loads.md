@@ -2,7 +2,7 @@
 title: Įvertinti šildymo ir vėsinimo apkrovas
 summary: Kiekvienos patalpos šilumos nuostoliai, jos šildymas per metus pagal laipsnių dienas ir vėsinimo smailė pagal tai, kas ją riboja modelyje, ir kiekvieno elemento U vertę, su visais įvedamais duomenimis. Projektavimo pagalba, o ne atitikties skaičiavimas.
 keywords: energija, šildymas, vėsinimas, šilumos nuostoliai, šilumos apkrova, vėsinimo apkrova, U vertė, šilumos perdavimo koeficientas, laipsnių dienos, HDD, vėdinimas, oro kaita, vidaus šilumos šaltiniai, saulės šiluma, lambda, šilumos laidumas, izoliacija, ankstyvas projektavimas, analizė, patalpos, erdvės
-from: ec312d20
+from: 28bcb3f6
 ---
 
 Skirtuke {{ui:Dienos šviesa}}, po {{ui:Skaičiuoti}}, atidarykite {{ui:Šildymo ir vėsinimo apkrovos}} ir spustelėkite {{ui:Apskaičiuoti apkrovas}}. Kiekviena patalpa gauna savo **šilumos nuostolius** šaltą projektinę dieną, savo **šildymą per metus** ir savo **vėsinimo smailę** karštą dieną. Nieko neįkeliama; modelyje nieko nekeičiama, nebent įvedate U vertę.

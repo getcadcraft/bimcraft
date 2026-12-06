@@ -2,7 +2,7 @@
 title: Mæla vegalengdir, flatarmál fleta og staðsetningar í þrívídd
 summary: Mældu á milli tveggja punkta í IFC-líkani með smellingu á horn og brúnir, lestu mismuninn eftir X, Y og Z, og mældu flatarmál flatrar flatar.
 keywords: mæla, mæling, vegalengd, lengd, málsetning, flatarmál, flatarmál flatar, smella, horn, brún, málband, mælistika, bil, staðsetning, breiddargráða, lengdargráða, lat long, hnit, landfræðileg tilvísun, kortaumbreyting, EPSG, mæling, austur, norður, WGS 84, viðmiðunarflötur
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## Hvað þú gerir

@@ -2,7 +2,7 @@
 title: ตัวเลือกมวลอาคารวางเคียงกัน
 summary: เก็บตัวเลือกมวลอาคารหลายแบบไว้ในโมเดลเดียว ทำให้แบบหนึ่งเป็นตัวเลือกปัจจุบัน ตรวจสอบกับแนวอาคารและภาระจำยอมของสถานที่ นำมวลอาคารจาก ModelCraft เข้ามา และพัฒนาตัวเลือกที่เลือกเป็นผนังและพื้น
 keywords: มวลอาคาร, massing, มวล, mass, ตัวเลือก, option, options, ชุดตัวเลือก, option set, แผน, scheme, แนวคิด, concept, concept design, ขั้นที่ 2, stage 2, ทางเลือก, alternatives, เปรียบเทียบตัวเลือก, compare options, ตัวเลือกปัจจุบัน, current option, มวลอาคาร, building mass, ดัน-ดึง, push pull, modelcraft, civilcraft, พื้นที่อาคารรวม, gross floor area, พื้นที่ฐาน, footprint, ปริมาตร, volume, พัฒนามวล, develop mass, ภาระจำยอม, servitude, easement, แนวอาคาร, building line, ระยะร่น, setback
-from: 69a01459
+from: 5cf06f59
 ---
 
 ## สิ่งที่คุณจะทำ

@@ -325,5 +325,6 @@
   "eul.c.SE": "i-Sweden",
   "eul.c.CH": "i-Switzerland",
   "eul.c.TR": "i-Türkiye",
-  "eul.c.GB": "i-United Kingdom"
+  "eul.c.GB": "i-United Kingdom",
+  "eul.err.singular": "ibhalansi yokushisa engajwayelekile"
 }

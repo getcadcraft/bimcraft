@@ -2,7 +2,7 @@
 title: Ipinta ang materyal sa mga pader, sahig at bubong
 summary: Bigyan ang mga elemento ng materyal gaya ng brick, siding, shingles, kahoy o tile, sa buong elemento o sa isang gilid, na sine-save sa IFC at ipinapakita sa mga rendered na larawan.
 keywords: paint, material, materials, finish, finishes, texture, brick, siding, shingles, roofing, kahoy, bato, tile, concrete, stucco, damo, graba, salamin, metal, gilid ng pader, loob, labas, floor finish, silid, surface style
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Paint}} sa toolbar ay nagbubukas ng library ng materyal sa ibabaw ng 3D view: brick at block, siding, roofing, kahoy, bato, tile, concrete, stucco, lupa, salamin at metal.

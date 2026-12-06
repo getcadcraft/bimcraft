@@ -2,7 +2,7 @@
 title: Solcellsanläggningar, skuggning och energiutbyte
 summary: Placera solcellsfält på tak eller mark, skugga dem från modellen, uppskatta årsenergi, dimensionera strängar och ta fram data för enlinjeschemat. Alla indata visas och startmodulen och förlusterna är generiska.
 keywords: sol, solenergi, solceller, pv, fotovoltaisk, fält, modul, tak, skuggning, energiutbyte, kwh, kwp, strängdimensionering, växelriktare, enlinje, enlinjeschema, lutning, azimut, radavstånd
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## Vad du gör

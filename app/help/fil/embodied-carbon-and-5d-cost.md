@@ -2,7 +2,7 @@
 title: Embodied carbon at mga gastos sa schedule
 summary: Pagsamahin ang embodied carbon ng model mula sa bukas at maaaring i-edit na factor table, at ikalat ang mga presyo sa 4D schedule bilang kurba ng cost at cash flow. Pareho itong nagsisimula sa mga halagang tina-type mo o ina-import.
 keywords: embodied carbon, carbon, co2, kgco2e, emissions, factor table, epd, 5d, cost, cash flow, s curve, cost ng schedule, presyo, presyo ng takeoff
-from: 83e82840
+from: bda60204
 ---
 
 ## Embodied carbon

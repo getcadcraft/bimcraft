@@ -2,7 +2,7 @@
 title: Puntos para o replanteo e comprobacións do construído
 summary: Numere os lugares que unha cuadrilla replantea a partir do modelo (centros de piares, extremos de muros, pernos de anclaxe, pasamuros, calquera elemento que escolla), escríbaos para unha estación total, e logo lea de volta os puntos construídos pola cuadrilla e vexa o que está fóra.
 keywords: puntos de replanteo, replanteo, replantear, estaca, estacado, estación total, levantamento, ficheiro de puntos, csv, txt, pnezd, penzd, xyz, norte, leste, cota, construído, comprobación, tolerancia, desviación, pernos de anclaxe, centros de piares, extremos de muros, pasamuros, coordenadas de levantamento, conversión cartográfica
-from: acea9606
+from: 00e14a8c
 ---
 
 A lapela {{ui:Puntos}} á dereita fai os puntos que unha cuadrilla replanta en obra a partir do modelo aberto, e comproba os puntos que mide despois.

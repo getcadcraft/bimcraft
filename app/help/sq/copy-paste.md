@@ -2,7 +2,7 @@
 title: Kopjo, ngjit dhe dyfisho elementët e bibliotekës
 summary: Kopjo një element bibliotekë të vendosur dhe ngjite aty ku klikon, në vend pranë origjinalit ose në një model tjetër; kopjo vetitë e çdo elementi tjetër si tekst; zhbëj dhe ribëj.
 keywords: kopjo, ngjit, dyfisho, kujtesa e ndërmjetme, ngjit në vend, prit, fshi, përzgjidh të gjitha, zhbëj, ribëj, menyja Redakto, më shumë, element bibliotekë, vendosje, përsërit, grup
-from: 6ac15931
+from: ef5f171c
 ---
 
 ## Çfarë do të bësh

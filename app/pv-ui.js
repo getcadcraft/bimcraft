@@ -116,7 +116,7 @@ export function mountPv(pane, app) {
     if (S.kind === 'strings') {
       const s = S.strings;
       return el('div', {}, field(tr('pv.modules'), 'modules', 'strings'), field(tr('pv.tmin'), 'tMin', 'strings'), field(tr('pv.thot'), 'tHot', 'strings'), field(tr('pv.vsys'), 'vSys', 'strings'), field(tr('pv.vocfactor'), 'vocFactor', 'strings'),
-        el('p', { style: 'opacity:0.8' }, tr('pv.inverter.starter')), field('P AC (kW)', 'pacKw', 'strings'), field('V DC max', 'vdcMax', 'strings'), field('MPPT min (V)', 'mpptMin', 'strings'), field('MPPT max (V)', 'mpptMax', 'strings'), field('MPPT inputs', 'mppts', 'strings'), field('I DC max (A)', 'idcMax', 'strings'), field('I sc max (A)', 'iscMax', 'strings'),
+        el('p', { style: 'opacity:0.8' }, tr('pv.inverter.starter')), field(tr('pv.inv.pac'), 'pacKw', 'strings'), field(tr('pv.inv.vdc'), 'vdcMax', 'strings'), field(tr('pv.inv.mpptmin'), 'mpptMin', 'strings'), field(tr('pv.inv.mpptmax'), 'mpptMax', 'strings'), field(tr('pv.inv.mppts'), 'mppts', 'strings'), field(tr('pv.inv.idc'), 'idcMax', 'strings'), field(tr('pv.inv.isc'), 'iscMax', 'strings'),
         el('p', { style: 'opacity:0.8' }, DEFAULT_STRING.label),
         button(tr('pv.check'), () => {
           const r = calcStrings(app.w(), { modules: s.modules > 0 ? s.modules : undefined, module: module(), inverter: { ...STARTER_INVERTER, ...pick(s, ['pacKw', 'vdcMax', 'mpptMin', 'mpptMax', 'mppts', 'idcMax', 'iscMax']), starter: true }, limits: { tMin: s.tMin, tHot: s.tHot, vSys: s.vSys, vocFactor: s.vocFactor } });

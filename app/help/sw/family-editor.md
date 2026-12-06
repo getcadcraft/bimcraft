@@ -2,7 +2,7 @@
 title: Hariri familia
 summary: Badilisha vigezo, fomula na miili imara vya familia, onyesha sehemu kwa kigezo cha Ndiyo / Hapana, kata na unganisha miili, ipe viunganishi vya mabomba na mifereji, na uone matokeo yakichorwa kutoka IFC itakayohifadhiwa.
 keywords: mhariri wa familia, hariri familia, kigezo, vigezo, fomula, mwonekano, ndiyo hapana, mwili imara, kisanduku, kutoa, kuzungusha, kupitisha, wasifu, upinde, boolean, kata, unganisha, tofauti, muungano, mpini, ndege ya kazi, mchoro wa awali, familia mpya, kiunganishi, bandari, kiunganishi cha bomba, kiunganishi cha mfereji, mfereji wa maji, usambazaji wa maji
-from: 1ab31c10
+from: ee52caf1
 ---
 
 ## Fungua mhariri

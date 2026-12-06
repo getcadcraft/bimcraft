@@ -2,7 +2,7 @@
 title: Karkasni tuzilmaviy tahlil qilish
 summary: Siz belgilagan yuklama holatlari va kombinatsiyalar ostida modelning toʻsin, ustun va diagonallarining kuchlari, tayanch reaksiyalari va egilishlari; IFC da saqlanadi. Tahlil vositasi, normaga tekshiruv emas.
 keywords: tahlil, birliklar, futlar va dyuymlar, koʻrsatish birligi, tuzilmaviy tahlil, loyihalash tekshiruvlari, foydalanish darajasi, prokat, payvandlangan, AISC 360, EN 1993-1-1, karkas tahlili, analitik model, bikrlik usuli, yuklamalar, yuklama holati, kombinatsiya, doimiy yuklama, vaqtinchalik yuklama, oʻz ogʻirligi, reaksiyalar, egilish momenti, kesuvchi kuch, boʻylama kuch, egilish, egilgan shakl, tayanchlar, sharnirli, qistirilgan, boʻshatish, hisobot, pdf, csv, craftscript, frame3d, toʻsinlar, ustunlar, elementlar
-from: b93b58c4
+from: 65507b1b
 ---
 
 O‘ngdagi {{ui:Tahlil}} yorlig‘i ochiq modelning toʻsin, ustun va diagonallaridagi kuchlarni, ustun poydevorlaridagi reaksiyalarni va elementlarning qanchalik egilishini siz bergan yuklamalar uchun topadi.

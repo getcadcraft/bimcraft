@@ -2,7 +2,7 @@
 title: Bona amamodeli e-IFC amaningi ndawonye
 summary: Engeza amafayela e-IFC amaningi esithombeni, njengezakhiwo, izakhiwo nezinsiza, uwabone endaweni eyodwa ngokuhlelwa okufanayo, uhambise elilodwa, ufihle elilodwa, futhi ukhethe elihlelwayo.
 keywords: federate, federation, imodeli exhunyiwe, amamodeli amaningi, amafayela amaningi, hlanganisa, ukuhlanganiswa, ukuhlelwa, isigaba, imodeli yezakhiwo, izinsiza, ukuhlukana, hambisa imodeli, imodeli esebenzayo, engeza imodeli
-from: df0efbbf
+from: 39de34c6
 ---
 
 ## Okuzokwenza

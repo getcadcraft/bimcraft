@@ -2,7 +2,7 @@
 title: Loyiha bosqichlari: topshiriqdan obyekt koʻrsatmalarigacha
 summary: Maqsadli maydonlari bilan topshiriqdan boshlang va chizish davomida erishilganini yoki kamligini koʻring, konsepsiya variantlarini unga nisbatan solishtiring, spetsifikatsiyalar va detallarni turlarga bogʻlang, ishlab chiqarish chizmalarini koʻrib chiqing hamda obyekt koʻrsatmalarini elementlarga qayd eting.
 keywords: topshiriq, xonalar jadvali, maqsadli maydon, erishilgan, kam, xonalar, konsepsiya variantlari, variantlar, massa, byudjet, spetsifikatsiya, spec, detal, qurilish detali, tur, ishlab chiqarish chizmasi, koʻrib chiqish, tasdiqlash, qayta topshirish, obyekt koʻrsatmasi, qayta koʻrib chiqish, sabab, dala, bosqich
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## Nima qilasiz

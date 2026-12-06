@@ -204,5 +204,14 @@
   "ec.u.give.floor": "Dùng U {si} W/m²K trong tính thất nhiệt ({n} sàn của tầng thấp nhất)",
   "ec.u.env.note": "Nút trần ghi hệ số U toàn cấu kiện của bảng gác mái vào mọi cấu kiện mái (IfcRoof và sàn được gán kiểu mái); nút sàn ghi hệ số U của bảng sàn nâng vào các sàn của tầng thấp nhất. Mỗi nút là một bước hoàn tác. Sàn trần phẳng nằm dưới gác mái không được ghi: nếu tải dừng ở đó, hãy nhập giá trị này bằng tay.",
   "ec.u.done.roof": "Đã ghi U {si} W/m²K ({u} Btu/h·ft²·°F) vào {n} cấu kiện mái.",
-  "ec.u.done.floor": "Đã ghi U {si} W/m²K ({u} Btu/h·ft²·°F) vào {n} sàn."
+  "ec.u.done.floor": "Đã ghi U {si} W/m²K ({u} Btu/h·ft²·°F) vào {n} sàn.",
+  "ec.err.no-model": "Hãy mở một mô hình trước.",
+  "ec.err.u-range": "Hệ số U nằm ngoài phạm vi.",
+  "ec.err.pack": "Không thể đọc gói mã năng lượng: {why}",
+  "ec.lib.ribd.empty": "trống",
+  "ec.lib.ribd.stray_end": "dòng {n}: có điểm kết thúc không có đối tượng",
+  "ec.lib.ribd.not_understood": "dòng {n}: không hiểu",
+  "ec.lib.ribd.value": "dòng {n}: không hiểu giá trị",
+  "ec.lib.ribd.not_closed": "đối tượng cuối cùng chưa được đóng",
+  "ec.lib.ribd.no_ruleset": "không có dòng bộ quy tắc"
 }

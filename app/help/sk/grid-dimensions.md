@@ -2,7 +2,7 @@
 title: Okótovanie osí
 summary: Zobrazte rozstup medzi susednými osami a celkovú veľkosť siete osí na pôdoryse každého podlažia. Uloží sa do IFC a pri zmene osí sa prispôsobí.
 keywords: os, okótovanie osí, kóta, rozstup, polia, celková veľkosť, bubliny, stĺpcová sieť, pôdorys, list
-from: aaea5d08
+from: 731c6299
 ---
 
 ## Čo budete robiť

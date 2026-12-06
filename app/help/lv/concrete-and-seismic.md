@@ -2,7 +2,7 @@
 title: Pārbaudīt betona elementus un izveidot seismiskās slodzes
 summary: Iestatīt atvērtā modeļa betona sijas un kolonnas, pārbaudīt tās pēc ACI 318-19, izveidot ekvivalentos sānu spēkus pēc ASCE 7-22 uz stingrām stāvu segām un redzēt stāvu nobīdi. Palīglīdzeklis inženierim pārbaudei.
 keywords: betons, dzelzsbetons, ACI 318, ACI 318-19, armatūra, sija, kolonna, bīde, saites, seismika, zemestrīce, ekvivalents sānu spēks, ELF, ASCE 7-22, nobīde, stāvu nobīde, stāvu segas, stingra diafragma, stāva svars, izmantojums, konstrukcija, inženieris, aprēķins
-from: 2f342e72
+from: 2b979335
 ---
 
 Blokos {{ui:Betona elementi}} un {{ui:Seismiskās slodzes}} cilnē {{ui:Aprēķins}} pārbauda atvērtā IFC dzelzsbetona sijas un kolonnas un izveido zemestrīces sānu spēkus uz tā rāmja stāvu segām. Tie ir tie paši bloki kā DetailCraft, palaisti pēc cilnes {{ui:Aprēķins}} aprēķina, un saglabāti IFC kopā ar citiem aprēķina iestatījumiem.

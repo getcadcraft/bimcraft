@@ -2,7 +2,7 @@
 title: Abstände, Flächeninhalte und Positionen in 3D messen
 summary: Messen Sie zwischen zwei Punkten eines IFC-Modells mit Einrasten an Ecken und Kanten, lesen Sie die Differenz entlang X, Y und Z ab und messen Sie die Fläche einer ebenen Fläche.
 keywords: messen, Messung, Abstand, Länge, Bemaßung, Fläche, Flächeninhalt, Fang, Ecke, Kante, Maßband, Lineal, Freiraum, Position, Breitengrad, Längengrad, Breite/Länge, Koordinaten, Georeferenzierung, Kartenumrechnung, EPSG, Vermessung, Rechtswert, Hochwert, WGS 84, Datum
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## Was Sie tun

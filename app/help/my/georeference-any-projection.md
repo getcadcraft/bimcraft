@@ -2,7 +2,7 @@
 title: မည်သည့် projection နှင့်မဆို georeference လုပ်ခြင်း
 summary: မော်ဒယ်၏ coordinate များ မည်သည့် မြေပုံစနစ်တွင် ရှိသည်ကို BimCraft အား ပြောပါ။ EPSG စာရင်းတစ်ခုလုံး၊ UTM zone မည်သည့်တစ်ခု သို့မဟုတ် သင်ကိုယ်တိုင် သတ်မှတ်သော projection မှ ရွေးပြီး Location၊ မြေပုံအလွှာနှင့် point cloud များအတွက် သုံးပါ။
 keywords: projection, coordinate system, crs, epsg, utm, utm zone, custom projection, proj4, proj string, prj, wkt, georeference, georeferencing, map conversion, ifcprojectedcrs, my projections, latitude, longitude, easting, northing, lambert, gauss-kruger, state plane, national grid
-from: 6894c1f2
+from: 4fd6c36f
 ---
 
 မြေပုံပေါ် ဆွဲထားသော plan အချို့သည် တိုတောင်းသော စာရင်းတွင် မပါသော မြေပုံစနစ်တစ်ခုပေါ်တွင် ရှိသည်။ ဥပမာ UTM zone၊ အမျိုးသား grid၊ သို့မဟုတ် တစ်စုံတစ်ဦးက စာသား သတ်မှတ်ချက်အဖြစ် ရေးထားသော projection။ {{ui:Measure}} › {{ui:Coordinate system…}} က မော်ဒယ်သုံးထားသော စနစ်ကို သင် ပြောနိုင်စေသည်။

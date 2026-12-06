@@ -2,7 +2,7 @@
 title: Zobacz kilka modeli IFC razem
 summary: Dodaj kolejne pliki IFC do sceny, np. architektury, konstrukcji i instalacji, zobacz je we wspólnych współrzędnych, przesuwaj i ukrywaj pojedyncze modele oraz wybierz, który edytujesz.
 keywords: federacja, sfederowany model, kilka modeli, wiele plików, połącz, nakładka, koordynacja, branża, konstrukcja, instalacje, przesunięcie, przesuń model, aktywny model, dodaj model
-from: df0efbbf
+from: 39de34c6
 ---
 
 ## Co zrobisz

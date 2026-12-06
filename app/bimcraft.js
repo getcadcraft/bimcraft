@@ -266,6 +266,7 @@ import { mountPropsPanel } from './props-panel-ui.js';
 import { mountBcfIssues } from './bcf-issues-ui.js';
 import { mountClash } from './clash-ui.js';
 import { mountFourD } from './fourd-ui.js';
+import { mountFeeTime } from './fee-time-ui.js';   // 0.13 MW.115: the hours of each work stage against its fee, kept in this browser
 import { mountIfcOpen } from './ifc-open-ui.js';
 import { mountSettingsFiles } from './settings-files-ui.js';
 import { mountNewBuilding } from './new-building-ui.js';
@@ -282,6 +283,7 @@ import { mountWalkMeasure } from './walk-measure-ui.js';
 import { mountLocation } from './location-ui.js';
 import { mountRenderExport } from './render-export-ui.js';
 import { mountCrsModel } from './crs-model-ui.js';
+import { mountProjectInfo } from './project-info-ui.js';   // 0.13 MW.83
 import { mountVisAgents } from './vis-agents-ui.js';
 import { mountStageBar } from './stage-ui.js';
 import { mountLibraryPlace } from './library-place-ui.js';
@@ -714,6 +716,12 @@ function init(root) {
   }
   // 0.9 D8.12-D: Save as template (template-ui.js)
   const templates = mountTemplates({ el, t, status, WebIFC, IfcModel, currentBytes: () => (ST.mode === 'ifc' && ST.editor ? ST.editor.save() : null), fileName: () => ST.ifcName, download });
+  {   // 0.13 MW.83: File › Project information (project-info-ui.js)
+    const pi = mountProjectInfo({ ST, el, t, status, afterEdit, renderChanges, download });
+    ST.projectInfoUi = pi;
+    window.bimcraftProjectInfo = pi;   // test hook: open(), read()
+    root.querySelectorAll('[data-pi-open]').forEach((b) => b.addEventListener('click', () => guard(() => pi.open())));
+  }
   root.querySelectorAll('[data-tpl-save]').forEach((b) => b.addEventListener('click', () => guard(() => templates.saveDialog())));
   // Files through the host adapter (host.js, W2.19): on the desktop the picker is the native dialog (the file keeps its
   // path), a double-clicked file opens at launch or while running; in the browser the same input as before.
@@ -1069,6 +1077,8 @@ function init(root) {
       ST.viewer.frameKeys(keys);
       return keys.length;
     },
+    selected: () => { const sel = ST.viewer?.selection; if (!sel || !sel.size) return []; const out = []; for (const [g, k] of guidIndex()) if (sel.has(k)) out.push(g); return out; },   // 0.13 MW.100: Mark as
+    plan: () => window.bimcraftPlan?.view || null,
     openClash: () => openLeft(ui.clashDetails, () => renderClash()),
     openModelChecks: () => openLeft(ui.checksDetails, () => renderChecks()),
     openHelp: () => window.cadcraftHelp?.open('design-checks'),
@@ -1077,6 +1087,7 @@ function init(root) {
     coverage: () => { try { return designRules()?.coverage?.() || null; } catch (e) { return null; } },   // 0.12 DOME.31
     openPlaces: () => { try { return !!designRules()?.openPlaces?.(); } catch (e) { return false; } },
   });
+  window.bimcraftDesignUi = ST.designUi;   // test hook (0.13 MW.100)
   // 0.12 DOME.23: the Design checks tab may be hidden (the findings are in the Problems flag either way); kept in this browser
   ST.designTab = (() => {
     const KEY = 'bimcraft.designtab';
@@ -1088,6 +1099,7 @@ function init(root) {
   function keysOfGuids(guids) { const ix = guidIndex(), out = []; for (const g of guids || []) { const k = ix.get(g); if (k !== undefined) out.push(k); } return out; }
   const { renderClash, runClash } = mountClash({
     ST, ui, status, frame, treeView, afterPick, readSets, keysOfGuids, nameOfKey, index, showMany, entryOf, showTab,
+    afterEdit, download,   // ORS5.3: the clash result and rule sets are kept in the IFC
     get models() { return models; },
     get mepStruct() { return mepStruct; },
     get mepRoute() { return mepRoute; },
@@ -1107,6 +1119,7 @@ function init(root) {
   });
   // 0.10 UI.17: declared here, ahead of the Part links card, which reads it while it mounts (it was declared further down: "Cannot access 'models' before initialization" on every page load)
   const models = [];   // { mi, ifc, model, editor, name, tag, offset [x, y, z] metres (IFC axes), visible }
+  mountFeeTime({ root, status, project: () => { const m = ST.mode === 'ifc' ? models.find((x) => x.editor && x.name) : null; return m ? { id: m.name, name: m.name, fromFile: !!m.file } : null; } });   // 0.13 MW.115
   mountClashWire2({
     ST, status, rebuild, afterEdit, cur, afterPick, showProps, models, root,
     get undoHook() { return undoHook; },
@@ -1329,7 +1342,7 @@ function init(root) {
   });
 
   // ---- Walk (0.4 B18; viewer3d.js startWalk) ----
-  const uw = { bar: $('[data-walkbar]'), out: $('[data-walk-out]'), height: $('[data-walk-height]'), gravity: $('[data-walk-gravity]'), collide: $('[data-walk-collide]') };
+  const uw = { bar: $('[data-walkbar]'), out: $('[data-walk-out]'), height: $('[data-walk-height]'), gravity: $('[data-walk-gravity]'), collide: $('[data-walk-collide]'), doors: $('[data-walk-doors]') };
   mountWalkWire({
     ST, status, walkOpts, eyeShow, eyeBad, walkOff, walkOn, uw,
   });
@@ -1351,7 +1364,7 @@ function init(root) {
   // tools/rt/sync.mjs; BimCraft's adapter rt/rt-bim.js); the same scene, paints, lamps and sun as Render ----
   ST.liveView = null;
   window.bimcraftRt = { open: openLive, get view() { return ST.liveView; } };   // for tests
-  const { exportDae, openVr, openPaint, openViews } = mountXrPaint({
+  const { exportDae, exportFbx, openVr, openPaint, openViews } = mountXrPaint({   // exportFbx: 0.13 ORS5.2
     ui, status, fileHost, models, nameOfKey, authorOf, frameC, renderIssues, cur, entryOf, renderChanges, walkOff, measureOff, renderHooks, rebuild, root,
     get viewer() { return ST.viewer; },
     get mode() { return ST.mode; },
@@ -1369,6 +1382,7 @@ function init(root) {
     get walking() { return ST.walking; },
   });
   window.bimcraftDae = { open: () => guard(exportDae), last: null };   // for tests
+  window.bimcraftFbx = { open: () => guard(exportFbx), last: null };   // 0.13 ORS5.2, for tests
   // ---- Review in VR (0.6 LC.19, session lc-model): the shared xr/ (a copy of ModelCraft's, tools/xr/sync.mjs) on the same scene
   // as Render (render-bim.js). Issues placed in the headset join the Issues tab as BCF topics (the model's own coordinates). ----
   const xrBtn = root.querySelector('[data-xr-enter]');
@@ -1410,7 +1424,7 @@ function init(root) {
 
 
   mountShortStagesWire({
-    ST, ui, status, guard, act, toggleIfcEquipment, checkUpdates, showCredits, revealRightPanel, revealPaletteOf, showTab, stopPlacing, syncPlacebar, moveGhost, toggleSnap, toggleSection, setPressed, toolButton, syncDisplayButtons, exportIfcx, ensureMaps, cloudPressed, openRender, openLive, exportGlb, exportUsd, visAct, measureOff, measureOn, walkOff, walkOn, redrawMeasure, togglePrint, toggle3d, pick3d, openVr, exportDae, openPaint, openViews, visMenu, root,
+    ST, ui, status, guard, act, toggleIfcEquipment, checkUpdates, showCredits, revealRightPanel, revealPaletteOf, showTab, stopPlacing, syncPlacebar, moveGhost, toggleSnap, toggleSection, setPressed, toolButton, syncDisplayButtons, exportIfcx, ensureMaps, cloudPressed, openRender, openLive, exportGlb, exportUsd, visAct, measureOff, measureOn, walkOff, walkOn, redrawMeasure, togglePrint, toggle3d, pick3d, openVr, exportDae, openPaint, openViews, exportFbx, visMenu, root,
     get rPanel() { return rPanel; },
     get libraryOn() { return libraryOn; },
   });

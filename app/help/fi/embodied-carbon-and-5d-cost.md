@@ -2,7 +2,7 @@
 title: Upotettu hiili ja kustannukset aikataulussa
 summary: Laske mallin upotettu hiili avoimesta, muokattavasta kerrointaulukosta ja jaa hinnat 4D-aikataulun yli kustannus- ja kassavirtakäyräksi. Molemmat lähtevät arvoista, jotka kirjoitat tai tuot.
 keywords: upotettu hiili, hiili, co2, kgCO2e, päästöt, kerrointaulukko, EPD, 5D, kustannus, kassavirta, s-käyrä, aikataulukustannus, hinnat, määrälaskennan hinnat
-from: 83e82840
+from: bda60204
 ---
 
 ## Upotettu hiili

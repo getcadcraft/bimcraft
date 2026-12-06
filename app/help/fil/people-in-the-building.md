@@ -2,7 +2,7 @@
 title: Ilakad ang mga tao sa gusali
 summary: Paglikas o karaniwang pagdating ng mga tao sa iyong mga silid, pinto at hagdan, na may pila kung saan lumiliit ang gusali, ang pinakamahabang lakad papunta sa labasan mula sa bawat silid, at ang mga natuklasan bilang Problema. Magaspang na crowd model para sa mga desisyon sa disenyo, hindi sertipiko ng fire safety.
 keywords: tao, evacuation, egress, escape, exit, travel distance, pila, crowd, flow, lapad ng pinto, hagdan, arrivals, bottleneck, simulation, occupants, pedestrian, what if, nakaharang na pinto
-from: 84aa8920
+from: 7edf7023
 ---
 
 Ang seksyong {{ui:People in the building}} ng kaliwang panel ay naglalakad ng mga tao sa mga silid, pinto at hagdan ng bukas na IFC model. Walang nababago sa model at walang ina-upload.

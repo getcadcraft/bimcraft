@@ -2,7 +2,7 @@
 title: Appliquer des matériaux sur les murs, les planchers et les toitures
 summary: Donnez aux éléments un matériau comme brique, bardage, bardeaux, bois ou carrelage, sur l'élément entier ou sur une seule face, enregistré dans l'IFC et visible dans les images rendues.
 keywords: peinture, matériau, matériaux, finition, finitions, texture, brique, bardage, bardeaux, couverture, bois, pierre, carrelage, béton, crépi, herbe, gravier, verre, métal, face du mur, intérieur, extérieur, finition de sol, pièce, style de surface
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Peinture}} dans la barre d'outils ouvre la bibliothèque de matériaux par-dessus la vue 3D : brique et parpaing, bardage, couverture, bois, pierre, carrelage, béton, crépi, sol, verre et métal.

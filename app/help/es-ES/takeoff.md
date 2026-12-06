@@ -2,7 +2,7 @@
 title: Cantidades a TakeoffCraft
 summary: Un clic envía las cantidades del modelo a TakeoffCraft: muros por tipo, cubiertas por superficie inclinada, cumbreras, limatesas y limahoyas, cimentaciones, puertas y ventanas, muebles bajos, dispositivos eléctricos, superficie de planta y la lista de corte de madera, marcadas en un plano de cada nivel, con los conjuntos de partidas de los paquetes de oficios en los elementos.
 keywords: cuantificación, cuantificación de cantidades, estimación, estimar, presupuesto, lista de materiales, lista de materiales de obra, takeoffcraft, cantidades, superficie de muro, superficie de cubierta, cuadros de tejado, cimentación, hormigón, metros cúbicos, lista de corte, madera, paquete de oficio, conjunto de partidas
-from: c5a745af
+from: 62170c53
 ---
 
 ## Qué hará

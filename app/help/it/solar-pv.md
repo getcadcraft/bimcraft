@@ -2,7 +2,7 @@
 title: Campi fotovoltaici, ombreggiamento e produzione
 summary: Posizionare campi solari su tetti o a terra, calcolare l'ombreggiamento dal modello, stimare l'energia annua, dimensionare le stringhe e produrre i dati dello schema unifilare. Tutti i dati di input sono mostrati; il modulo di esempio e le perdite sono generici.
 keywords: solare, fotovoltaico, pv, campo, modulo, tetto, ombreggiamento, produzione, kwh, kwp, dimensionamento stringhe, inverter, unifilare, schema unifilare, inclinazione, azimut, distanza tra le file
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## Obiettivo

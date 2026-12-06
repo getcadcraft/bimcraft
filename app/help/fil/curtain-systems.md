@@ -2,7 +2,7 @@
 title: Curtain systems: mga salaming pader sa grid, na may mullion
 summary: Iguhit ang curtain system tulad ng pader, o ilagay ito sa isang face, saka itakda ang grid lines at mullion nito. Sine-save ito bilang IfcCurtainWall na may mga pane at mullion nito.
 keywords: curtain system, curtain wall, curtain grid, mullion, glazing, storefront, glass wall, panel, pane, by face, face, mass, grid line, spacing, profile, transom, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## Ano ang gagawin mo

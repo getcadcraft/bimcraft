@@ -2,7 +2,7 @@
 title: Beraam verwarmings- en verkoellaste
 summary: Elke vertrek se hitteverlies, sy verwarming oor 'n jaar volgens graad-dae en sy verkoelingspiek, uit wat dit in die model begrens en elke element se U-waarde, met elke invoer gewys. 'n Ontwerphulpmiddel, nie 'n nakomingsberekening nie.
 keywords: energie, verwarming, verkoeling, hitteverlies, hitte-las, verkoellas, u-waarde, termiese oordragkoëffisiënt, graad-dae, hdd, ventilasie, lugverversings, interne winste, sonwins, lambda, geleidingsvermoë, isolasie, vroeë ontwerp, analise, vertrekke, ruimtes
-from: ec312d20
+from: 28bcb3f6
 ---
 
 In die {{ui:Dagligte}}-oortjie, na {{ui:Bereken}}, maak {{ui:Verwarmings- en verkoellaste}} oop en klik op {{ui:Werk die laste uit}}. Elke vertrek kry sy **hitteverlies** op 'n koue ontwerpdag, sy **verwarming oor 'n jaar** en sy **verkoelingspiek** op 'n warm een. Niks word opgelaai nie; niks in die model verander nie tensy jy 'n U-waarde tik.

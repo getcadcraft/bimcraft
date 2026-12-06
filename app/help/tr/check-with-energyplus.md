@@ -2,7 +2,7 @@
 title: "Isıtma ve soğutmayı EnergyPlus ile denetle"
 summary: "Modeli bir EnergyPlus dosyası olarak yazın ya da tarayıcıda EnergyPlus 26.2.0 sürümünü çalıştırın ve tasarım yüklerini hızlı ısıtma ve soğutma yardımcısıyla karşılaştırın. Erken tasarım için ikinci bir görüş; bir uygunluk hesabı değil."
 keywords: energyplus, enerji simülasyonu, tasarım günü, ısıtma yükü, soğutma yükü, hava durumu dosyası, epw, idf, termal kütle, yıllık enerji, simüle et
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## Ne yapacaksınız

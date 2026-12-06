@@ -2,7 +2,7 @@
 title: Titik untuk setting out, dan pemeriksaan as-built
 summary: Beri nomor pada titik-titik yang akan dipatok kru di lapangan dari model yang terbuka, seperti pusat kolom, ujung dinding, baut angkur, sleeve, atau elemen apa pun yang Anda pilih, tulis untuk total station, lalu baca kembali titik as-built kru dan lihat mana yang meleset.
 keywords: titik layout, setting out, pematokan, total station, survei, file titik, csv, txt, pnezd, penzd, xyz, northing, easting, elevasi, as built, as-built, pemeriksaan, toleransi, deviasi, baut angkur, pusat kolom, ujung dinding, sleeve, koordinat survei, konversi peta
-from: acea9606
+from: 00e14a8c
 ---
 
 Tab {{ui:Points}} di sisi kanan membuat titik yang akan dipatok kru di lapangan dari model yang terbuka, dan memeriksa titik yang mereka ukur setelahnya.

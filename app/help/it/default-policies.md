@@ -2,7 +2,7 @@
 title: "Criteri predefiniti: impostare con cosa parte un nuovo edificio"
 summary: Indicare una volta quale tipo di muro, livelli, primo foglio, tag LOD, unità e strumento usa un nuovo edificio, per progetti metrici e imperiali, e condividere i criteri in ufficio come un piccolo file.
 keywords: predefinito, predefiniti, criteri predefiniti, criterio, standard di ufficio, impostazioni predefinite di ufficio, modello, nuovo edificio, primo tipo di muro, muro metrico, muratura, LOD, livello di sviluppo, primo foglio, foglio, scala, livelli, altezza di piano, nomi dei livelli, strumento muro, unità, condivisione, esportazione, importazione, json
-from: 42379aa5
+from: eeeb6b51
 ---
 
 ## Cosa si fa

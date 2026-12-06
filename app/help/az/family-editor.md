@@ -2,7 +2,7 @@
 title: Ailəni redaktə edin
 summary: Ailənin parametrlərini, düsturlarını və cisimlərini dəyişdirin, parçaları Bəli / Xeyr parametri ilə göstərin, cisimləri kəsib birləşdirin, boru və kanallar üçün birləşdiricilər verin və nəticəni saxlanacaq IFC-dən çəkilmiş şəkildə görün.
 keywords: ailə redaktoru, ailəni redaktə et, parametr, parametrlər, düstur, düsturlar, görünürlük, bəli xeyr, cisim, cisimlər, qutu, ekstruziya, ekstrude, fırlatma, sürüşdürmə, profil, qövs, bul, bul əməlləri, kəsmək, birləşdirmək, fərq, birləşmə, tutacaq, tutacaqlar, iş müstəvisi, eskiz, yeni ailə, birləşdirici, birləşdiricilər, port, portlar, boru birləşdiricisi, kanal birləşdiricisi, drenaj, su təchizatı
-from: 1ab31c10
+from: ee52caf1
 ---
 
 ## Redaktoru açın

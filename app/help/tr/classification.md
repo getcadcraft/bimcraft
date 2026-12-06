@@ -2,7 +2,7 @@
 title: "Sınıflandırma kodları (Uniclass, OmniClass, UniFormat)"
 summary: "Her öğeye ve tipe bir sınıflandırma kodu verin, projenin hangi sistemleri kullandığını seçin, uygulamayla gelen Uniclass tablolarında arama yapın, ofisinizin kendi lisanslı tablolarını yükleyin ve kodları listelerde gösterin. Kodlar, diğer yazılımlar için IFC dosyasına yazılır."
 keywords: sınıflandırma, sınıflandır, kod, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, tablo, öğe kodu, tip kodu, varsayılan kod, IfcClassification, IfcClassificationReference, cobie, liste sütunu, csv, lisans, license
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## Ne yapacaksınız

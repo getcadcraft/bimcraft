@@ -2,7 +2,7 @@
 title: Areor och areagränser
 summary: Mät bruttoarea eller uthyrbar area inom gränslinjer du ritar eller hämtar från väggarna, och lista areorna i en förteckning.
 keywords: area, areor, areagräns, areaschema, bruttoarea, GFA, uthyrbar, areaplan, areaförteckning, välj väggar, inte omsluten
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## Vad du gör

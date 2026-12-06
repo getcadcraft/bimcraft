@@ -2,7 +2,7 @@
 title: Modell ellenőrzése: helyiségek, címkék, LOD, ütközések és csatlakozások
 summary: Futtasson kész ellenőrzéseket elnevezetlen helyiségekre, hiányzó címkékre, a projektszakasz által megkövetelt fejlesztési szintnél (LOD) alacsonyabb elemekre, szakágak közötti ütközésekre és LOD 350 csatlakozásokra. Csak tanács: semmit nem tilt meg.
 keywords: audit, ellenőrzés, névtelen helyiség, hiányzó címke, jelölés, lod, fejlesztési szint, mérföldkő, szakasz, ütközés, szakág, koordináció, csatlakozás, lod 350, nyílás, áthidaló, koszorú, átvezetés, hüvely, csővezeték, légcsatorna, problémák, ellenőrzési jelentés, tanácsadó
-from: cc83a14d
+from: 89006c59
 ---
 
 ## Mit fog csinálni

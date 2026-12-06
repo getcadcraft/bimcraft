@@ -25,6 +25,7 @@
  *   covered:  Set of 'guid|topic' that a regulations add-on already reports     topics: riser, tread, width
  * }
  */
+import { LIVING_START, LIVING_RANGE, LIVING_UNITS } from './living-checks.js';   // 0.13 MW.100: the Living group's limits join ours
 export const DESIGN_START = {
   endRoom: 50,        // mm of wall left between an opening and the end of its wall, or the face of the wall it meets
   topRoom: 100,       // mm of wall left over the head of an opening
@@ -35,11 +36,12 @@ export const DESIGN_START = {
   rampWidth: 900,     // mm
   guardDrop: 600,     // mm: a floor edge with a bigger drop than this wants a guard
   guardHeight: 900,   // mm: what counts as a guard
+  ...LIVING_START,    // 0.13 MW.100: people, legShort, legLong, sumMax, turnDia, walkMin, perBath, perWc
 };
 export const DESIGN_FIELDS = Object.keys(DESIGN_START);
-const LIMITS = { endRoom: [0, 2000], topRoom: [0, 2000], roomMin: [0.1, 100], stairWidth: [300, 5000], stairRiser: [50, 500], stairTread: [100, 800], headroom: [1000, 4000], rampSlope: [2, 50], rampWidth: [300, 5000], guardDrop: [50, 5000], guardHeight: [300, 2500] };
+const LIMITS = { endRoom: [0, 2000], topRoom: [0, 2000], roomMin: [0.1, 100], stairWidth: [300, 5000], stairRiser: [50, 500], stairTread: [100, 800], headroom: [1000, 4000], rampSlope: [2, 50], rampWidth: [300, 5000], guardDrop: [50, 5000], guardHeight: [300, 2500] , ...LIVING_RANGE};
 /** What each box measures: 'mm' (shown in the person's length unit), 'm2', 'ratio' (1 : n). */
-export const DESIGN_UNITS = { roomMin: 'm2', rampSlope: 'ratio' };
+export const DESIGN_UNITS = { roomMin: 'm2', rampSlope: 'ratio', ...LIVING_UNITS };
 
 /** The typed limits over the starting figures. → { values, from: { field: 'yours' | 'start' }, problems: [{ field, lo, hi }] }. Never throws. */
 export function cleanLimits(raw = {}) {

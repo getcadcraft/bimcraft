@@ -584,5 +584,19 @@
   "ccnet.stab.singularfault": "故障期间或故障后网络无法简化：断开这些支路会形成孤岛。",
   "ccnet.stab.lost": "起始后{t} s，发电机之间的相位差超过180°：在此切除时间下失去同步。",
   "ccnet.cdf.busline": "母线行{n}",
-  "ccnet.cdf.branchline": "支路行{n}"
+  "ccnet.cdf.branchline": "支路行{n}",
+  "lowvolt.sample.project": "车间",
+  "lowvolt.sample.source": "变压器T1",
+  "lowvolt.sample.main": "总配电箱",
+  "lowvolt.sample.workshop": "车间配电箱",
+  "lowvolt.sample.feeder": "至车间配电箱的馈电线路",
+  "lowvolt.sample.charging": "车辆充电",
+  "lowvolt.sample.chargepoints": "充电点",
+  "lowvolt.sample.compressor": "压缩机",
+  "lowvolt.sample.compmotor": "压缩机电机",
+  "lowvolt.sample.sockets": "插座",
+  "lowvolt.sample.outlets": "插座出线口",
+  "lowvolt.sample.lighting": "照明",
+  "lowvolt.sample.luminaires": "灯具",
+  "lowvolt.lib.project": "低压计算"
 }

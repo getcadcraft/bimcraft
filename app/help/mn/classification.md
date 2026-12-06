@@ -2,7 +2,7 @@
 title: Ангиллын кодууд (Uniclass, OmniClass, UniFormat)
 summary: Элемент, төрөл бүрт ангиллын код өгөх, төсөлд ямар системүүдийг ашиглахаа сонгох, програмтай хамт ирдэг Uniclass хүснэгтээс хайх, оффисынхоо лицензтэй хүснэгтийг ачаалах, кодуудыг хүснэгтэд харуулах. Кодууд IFC файлд бусад програм уншихаар бичигддэг.
 keywords: ангилал, ангилах, код, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, хүснэгт, элементийн код, төрлийн код, анхдагч код, IfcClassification, IfcClassificationReference, cobie, хүснэгтийн багана, csv, лиценз, license
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## Та юу хийх вэ

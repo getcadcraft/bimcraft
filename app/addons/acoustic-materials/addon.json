@@ -1,7 +1,7 @@
 {
   "id": "acoustic.materials",
   "name": "Acoustic materials",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "apps": ["bimcraft"],
   "api": "1.0",
   "license": "Apache-2.0",

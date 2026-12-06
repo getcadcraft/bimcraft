@@ -2,7 +2,7 @@
 title: Kiểm tra cấu kiện bê tông và tạo tải trọng động đất
 summary: Thiết lập các thanh của dầm và cột bê tông của mô hình đang mở, kiểm tra theo ACI 318-19, tạo lực ngang tương đương theo ASCE 7-22 trên sàn cứng, và xem chuyển vị tầng. Công cụ hỗ trợ kỹ sư kiểm tra.
 keywords: bê tông, bê tông cốt thép, ACI 318, ACI 318-19, thép thanh, dầm, cột, lực cắt, đai, động đất, lực ngang tương đương, ELF, ASCE 7-22, chuyển vị, chuyển vị tầng, sàn, màng cứng, trọng lượng tầng, tỷ số sử dụng, kết cấu, kỹ sư, phân tích
-from: 2f342e72
+from: 2b979335
 ---
 
 Các khối {{ui:Cấu kiện bê tông}} và {{ui:Tải trọng động đất}} trong thẻ {{ui:Phân tích}} kiểm tra dầm và cột bê tông cốt thép của IFC đang mở, và tạo các lực ngang của động đất tác dụng lên các sàn của khung. Chúng là cùng các khối với DetailCraft, chạy sau phân tích của thẻ {{ui:Phân tích}}, và được lưu trong IFC cùng các thiết lập phân tích khác.

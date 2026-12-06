@@ -2,7 +2,7 @@
 title: Əlli il ərzində nələrin köhnəldiyini görün
 summary: Modeldəki pəncərələr, qapılar, səthlər və dam, onların xidmət müddətləri, hər birinin dəyişdiriləcəyi illər, vahid başına qiymət yazdıqda isə illər üzrə xərc və onun cari dəyəri.
 keywords: həyat dövrü, lifecycle, xidmət müddəti, dəyişdirmə, təmir, xərc, cari dəyər, diskont, inflyasiya, 50 il, pəncərələr, boya, dam, səthlər, bütün həyat dövrü
-from: 1b849545
+from: 389136eb
 ---
 
 Sol panelin {{ui:Həyat dövrü görünüşü}} bölməsi modeldə köhnələn elementləri və tədqiqat dövrü ərzində (əvvəlcə 50 il) onların nə vaxt dəyişdirildiyini siyahılayır. Modeldə heç nə dəyişdirilmir.

@@ -2,7 +2,7 @@
 title: Cheza mafuriko, upepo au tetemeko kwenye jengo
 summary: Maji yanayopanda kupitia vyumba, shinikizo la upepo kwenye kila ghorofa, au tetemeko linalotikisa ghorofa, vinavyochezwa kwenye mpango au mwinuko wenye kitelezi cha muda. Modeli rahisi zenye dhana zake zimeorodheshwa; si ukaguzi wa kanuni wala usanifu wa muundo.
 keywords: hatari, mafuriko, upepo, tetemeko, mtetemo, mteremko, kuyumba, nguvu ya msingi, kiwango cha maji, hali ya hewa, mazingira, kiwango cha bahari, uchezaji, ghorofa, kipindi
-from: ff0d34d1
+from: cf376286
 ---
 
 Sehemu ya {{ui:Hazard playback}} ya kidirisha cha kushoto inacheza hatari kwenye modeli ya IFC iliyofunguliwa. Hakuna kinachobadilishwa kwenye modeli.

@@ -2,7 +2,7 @@
 title: Mặt phẳng làm việc: đặt, hiện, nhìn thẳng vào nó
 summary: Mặt phẳng làm việc là mặt phẳng mà đường mô hình, văn bản mô hình và Trình xem mặt phẳng làm việc sử dụng. Đặt nó theo một cốt, một mặt, một mặt phẳng tham chiếu đã đặt tên hoặc một đường; hiện nó trong các khung nhìn; mở trình xem để vẽ trên mặt phẳng đứng.
 keywords: mặt phẳng làm việc, đặt mặt phẳng làm việc, hiện mặt phẳng làm việc, mặt phẳng tham chiếu, trình xem mặt phẳng làm việc, mặt phẳng đã đặt tên, mặt, cốt, mặt phẳng đứng, mặt phẳng thẳng đứng, vẽ trên tường, bản vẽ mặt đứng, bắt điểm, căn chỉnh, ref plane
-from: 8aceee1d
+from: 0a10b5c2
 ---
 
 ## Bạn sẽ làm gì

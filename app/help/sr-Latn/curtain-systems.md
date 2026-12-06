@@ -2,7 +2,7 @@
 title: "Zavesni sistemi: staklene zidne površine na mreži, sa ukrućenjima"
 summary: Nacrtajte zavesni sistem kao zid ili ga postavite na površinu, zatim podesite linije mreže i ukrućenja. Čuva se kao IfcCurtainWall sa svojim tablama i ukrućenjima.
 keywords: zavesni sistem, zavesni zid, mreža zavese, ukrućenje, staklarija, izložbena vitrina, stakleni zid, panel, tabla, po površini, površina, masa, linija mreže, razmak, profil, poprečnik, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## Šta ćete uraditi

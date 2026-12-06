@@ -2,7 +2,7 @@
 title: Suriin ang model sa VR headset
 summary: Lakaran ang IFC model sa full size gamit ang VR headset: tumalon, lumingon, sumukat, hiwain ito, maglagay ng BCF issues na may larawan, tingnan ito bilang table-top model, at makilala ang iba sa live na session.
 keywords: vr, virtual reality, headset, webxr, xr, immersive, quest, oculus, vive, index, pico, walk through, walkthrough, teleport, design review, coordination, review, measure, section, cut, issue, issues, bcf, table top, scale model, presence, avatars, live, magkasama
-from: 8994b36d
+from: 0c614a89
 ---
 
 {{ui:VR}} sa toolbar ay naglalagay sa iyo sa loob ng model gamit ang VR headset, sa full size. Nakatayo ka kung nasaan ang camera ng 3D view, sa sahig sa ilalim nito, nakaharap sa parehong direksyon. Ipinapakita ng headset ang ipinapakita ng 3D view: nananatiling nakatago ang mga nakatagong palapag, elemento at model, at kasama ang mga pininturahang material. Walang ina-upload: iginuguhit ito ng browser sa computer na ito (o sa browser ng headset).

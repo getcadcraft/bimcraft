@@ -2,7 +2,7 @@
 title: Siltuma un dzesēšanas slodžu aplēse
 summary: Katras telpas siltumzudumi, tās apsilde gadā pēc dienu grādiem un dzesēšanas maksimums, no tā, kas to ierobežo modelī, un katra elementa U-vērtības, ar visiem ievades datiem redzamiem. Projektēšanas palīglīdzeklis, nevis atbilstības aprēķins.
 keywords: enerģija, apsilde, dzesēšana, siltumzudumi, siltuma slodze, dzesēšanas slodze, U-vērtība, siltumcaurlaidība, dienu grādi, HDD, ventilācija, gaisa maiņas, iekšējie ieguvumi, saules ieguvums, lambda, siltumvadītspēja, siltumizolācija, agrīnā projektēšana, analīze, telpas, zonas
-from: ec312d20
+from: 28bcb3f6
 ---
 
 Cilnē {{ui:Dienasgaisma}}, pēc {{ui:Aprēķināt}}, atveriet {{ui:Siltuma un dzesēšanas slodzes}} un noklikšķiniet uz {{ui:Aprēķināt slodzes}}. Katra telpa iegūst savus **siltumzudumus** aukstā projektēšanas dienā, savu **apsildi gadā** un savu **dzesēšanas maksimumu** karstā dienā. Nekas netiek augšupielādēts; modelī nekas nemainās, ja vien neierakstāt U-vērtību.

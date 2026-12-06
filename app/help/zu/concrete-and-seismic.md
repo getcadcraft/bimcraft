@@ -2,7 +2,7 @@
 title: Hlola izakhi zekhonkrithi nenza imithwalo yokuzamazama
 summary: Setha izinduku zamabhimu ekhonkrithi nezinsika zemodeli evulekile, uzihlole ngokwe-ACI 318-19, wenze amandla ansundu alinganayo ngokwe-ASCE 7-22 emasiteji aqinile, bese ubona ukuhamba kwesitezi. Isisiza umnjiniyela ukuthi ahlole.
 keywords: ikhonkrithi, reinforced concrete, ACI 318, ACI 318-19, rebar, beam, column, shear, ties, seismic, earthquake, equivalent lateral force, ELF, ASCE 7-22, drift, storey drift, floors, rigid diaphragm, story weight, utilisation, structural, engineer, analysis
-from: 2f342e72
+from: 2b979335
 ---
 
 Amabhlogo {{ui:Izakhi zekhonkrithi}} no {{ui:Imithwalo yokuzamazama}} ethebhu {{ui:Ukuhlaziya}} ahlola amabhimu nezinsika zekhonkrithi ye-IFC evulekile, futhi enza amandla okuzamazama aqondile emaphansini wesakhiwo sayo. Ngamabhlogo afanayo ne-DetailCraft, asebenza ngemva kokuhlaziya kwethebhu {{ui:Ukuhlaziya}}, futhi agcinwa ku-IFC ndawonye nezinye izilungiselelo zokuhlaziya.

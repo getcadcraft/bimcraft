@@ -2,7 +2,7 @@
 title: Plani i punës: caktoje, shfaqe, shiheje drejt
 summary: Plani i punës është plani që përdorin vijat e modelit, teksti i modelit dhe Shfaqësi i planit të punës. Caktoje në një nivel, një sipërfaqe, një plan referimi të emëruar ose një vijë; shfaqe në pamjet; hap shfaqësin për të vizatuar në një plan vertikal.
 keywords: plani i punës, cakto planin e punës, shfaq planin e punës, plan referimi, shfaqësi i planit të punës, plan i emëruar, sipërfaqe, nivel, plan vertikal, plan i drejtuar, vizato mbi mur, vizatim fasade, kapje, aks, plan ref
-from: 8aceee1d
+from: 0a10b5c2
 ---
 
 ## Çfarë do të bësh

@@ -2,7 +2,7 @@
 title: Emberek sétáltatása az épületben
 summary: Evakuálás vagy egy átlagos nap érkezői a helyiségein, ajtóin és lépcsőin keresztül, a szűkülő pontoknál sorokkal, minden helyiségből a kijárathoz vezető leghosszabb úttal, és az eredmények a Problémák között. Durva tömegmodell tervezési döntésekhez, nem tűzvédelmi tanúsítvány.
 keywords: emberek, evakuálás, menekülés, kijárat, utazási távolság, sor, tömeg, áramlás, ajtószélesség, lépcsők, érkezők, szűk keresztmetszet, szimuláció, lakók, gyalogos, mi lenne ha, lezárt ajtó
-from: 84aa8920
+from: 7edf7023
 ---
 
 A bal oldali panel {{ui:Emberek az épületben}} szakasza sétáltatja az embereket a nyitott IFC-modell helyiségein, ajtóin és lépcsőin keresztül. A modell egyetlen eleme sem változik, és semmi sem töltődik fel.

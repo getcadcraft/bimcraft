@@ -2,7 +2,7 @@
 title: Mag-model mula sa scan
 summary: Maikling gabay mula sa laser scan papunta sa mga pader: buksan ang point cloud sa tabi ng bagong building, i-align ito sa isang level, at i-trace ang mga pader nito sa plano.
 keywords: scan, laser scan, point cloud, as-built, umiiral na building, survey, trace, scan papuntang BIM, model mula sa scan, slice, align, square, LAS, LAZ, E57, PLY
-from: ce3b9b37
+from: 9a2fee62
 ---
 
 ## Ano ang gagawin mo

@@ -2,7 +2,7 @@
 title: Kontroleer verhitting en verkoeling met EnergyPlus
 summary: Skryf die model as 'n EnergyPlus-lêer, of laat EnergyPlus weergawe 26.2.0 daarop in die blaaier loop, en vergelyk die ontwerplading met die vinnige verhittings- en verkoelingshulpmiddel. 'n Tweede opinie vir vroeë ontwerp, nie 'n nakomingsberekening nie.
 keywords: energyplus, energiesimulasie, ontwerpdag, verhittingslading, verkoelingslading, weerlêer, epw, idf, termiese massa, jaarlikse energie, simuleer
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## Wat jy gaan doen

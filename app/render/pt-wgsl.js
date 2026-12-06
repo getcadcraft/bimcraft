@@ -80,7 +80,7 @@ const STRUCTS = `
 // a path in a queue: origin + pixel, direction + MIS pdf of the last BSDF sample, throughput + flags (depth | delta 256),
 // the last non-delta vertex, and the surface the intersect stage found: (t, material bits | NONE = missed, u, v),
 // the geometric and shading normals in world space
-// RN.6: pp.w = the distance travelled from the camera; cat = (the first bounce's category ratio rgb, bits: bounces so far 0–7 |
+// RN.6: pp.w = the distance traveled from the camera; cat = (the first bounce's category ratio rgb, bits: bounces so far 0–7 |
 // category 8–10 | guides recorded 11); ns.w = the hit's object (bits: instance index | 0x80000000, else the triangle's e1.w).
 // A shadow ray carries its light group and where its light goes in the render elements: c.w bits = group 0–7 | direct split 8 |
 // indirect element slot 9–12; e0..e2 = the diffuse / specular / transmission parts (direct), or e0 = the category's (indirect)
@@ -88,7 +88,7 @@ struct Path { o: vec4f, d: vec4f, beta: vec4f, pp: vec4f, hit: vec4f, ng: vec4f,
 struct Shadow { o: vec4f, d: vec4f, c: vec4f, e0: vec4f, e1: vec4f, e2: vec4f }
 struct Pass { x0: u32, y0: u32, tw: u32, th: u32, s: u32, w: u32, h: u32, pad: u32 }
 // RN.7: a light-path vertex that connects to the camera: a = (point, flags: front 1 | channel << 1), b = (geometric normal, material),
-// c = (shading normal, u), d = (the way the light was travelling, v), e = (the throughput, 1 = this slot is used). A path owns the
+// c = (shading normal, u), d = (the way the light was traveling, v), e = (the throughput, 1 = this slot is used). A path owns the
 // slots path · maxBounces … + maxBounces − 1, one a vertex (no atomics: they hang SwiftShader's compiler inside the traversal loop)
 struct CQrec { a: vec4f, b: vec4f, c: vec4f, d: vec4f, e: vec4f }
 const PI = 3.14159265358979;
@@ -1566,7 +1566,7 @@ const TEXMAT = `
 fn texBase(layer: f32, uv: vec2f) -> vec4f {
   return textureSampleLevel(TEX, SMP, uv, i32(layer), 0.0);
 }
-// a material at a surface point: its record, with the base colour (and roughness) taken from the texture where it has one
+// a material at a surface point: its record, with the base color (and roughness) taken from the texture where it has one
 fn toAp1(tx: vec4f) -> vec3f {
   let lin = vec3f(srgbToLinear(tx.x), srgbToLinear(tx.y), srgbToLinear(tx.z));
   return vec3f(dot(vec3f(0.6130973, 0.3395229, 0.0473793), lin), dot(vec3f(0.0701942, 0.9163556, 0.0134526), lin), dot(vec3f(0.0206156, 0.1095698, 0.8698151), lin));
@@ -1582,7 +1582,7 @@ fn matAt(mi: u32, uv: vec2f) -> Mat {
     p.base = toAp1(tx) * MAT[mo].w;
     if ((mflags & ${MAT_FLAG.ROUGH_TEX}u) != 0u) { p.rough = clamp(tx.w * MAT[mo + 2u].x, 0.0, 1.0); }
   }
-  // MT.1 (§ 6.6): the data layer's metalness and opacity, the emission layer's colour, replacing the record's words
+  // MT.1 (§ 6.6): the data layer's metalness and opacity, the emission layer's color, replacing the record's words
   let r16 = MAT[mo + 16u];
   if ((mflags & ${MAT_FLAG.METAL_TEX | MAT_FLAG.OPACITY_TEX}u) != 0u) {
     let td = texBase(r16.x, tuv);
@@ -1910,7 +1910,7 @@ fn contrib(pix: u32, c: vec3f, g: u32, bounces: u32, catv: u32, ratio: vec3f) {
     }
     return;
   }
-  let travelled = P.pp.w + P.hit.x;
+  let traveled = P.pp.w + P.hit.x;
   // the surface (found by the intersect stage)
   let sp = ro + rd * P.hit.x;
   let ng = P.ng.xyz;
@@ -1920,13 +1920,13 @@ fn contrib(pix: u32, c: vec3f, g: u32, bounces: u32, catv: u32, ratio: vec3f) {
   var p = matAt(mi, uv);
   let front = dot(ng, rd) < 0.0;
   let eps = 1e-4 * max(1.0, max(abs(sp.x), max(abs(sp.y), abs(sp.z))));
-  // leaving a coloured solid: Beer–Lambert over the segment just travelled inside it
+  // leaving a colored solid: Beer–Lambert over the segment just traveled inside it
   if (!front && !p.thin && p.beer) { beta = beta * exp(-p.extinct * P.hit.x); }
   // a cut-out (geometry_opacity): the path passes straight through, its MIS state kept
   if (p.opacity < 1.0 && smp(px, py, s, dim + ${DIMS.OPACITY}u) >= p.opacity) {
     let gs0 = select(-1.0, 1.0, dot(ng, rd) >= 0.0);
     let k0 = atomicAdd(&CNT[1u - par], 1u);
-    ROUT[k0] = Path(vec4f(sp + ng * eps * gs0, bitcast<f32>(pix)), P.d, vec4f(beta, bitcast<f32>((depth + 1u) | (flags & 0xffffff00u))), vec4f(P.pp.xyz, travelled), vec4f(INF, bitcast<f32>(NONE), 0.0, 0.0), vec4f(0.0), vec4f(0.0), P.cat);
+    ROUT[k0] = Path(vec4f(sp + ng * eps * gs0, bitcast<f32>(pix)), P.d, vec4f(beta, bitcast<f32>((depth + 1u) | (flags & 0xffffff00u))), vec4f(P.pp.xyz, traveled), vec4f(INF, bitcast<f32>(NONE), 0.0, 0.0), vec4f(0.0), vec4f(0.0), P.cat);
     return;
   }
   // emission (camera and BSDF rays; the emitter's front, or both sides of a thin sheet)
@@ -1958,7 +1958,7 @@ fn contrib(pix: u32, c: vec3f, g: u32, bounces: u32, catv: u32, ratio: vec3f) {
     recorded = true;
     auxAdd(pix, 0u, min(vec3f(1.0), (1.0 - p.trans) * p.base + p.trans * p.tcol));
     AUX[pix * (nGroups() + nE)].w += 1.0;
-    AUX[pix * (nGroups() + nE) + 1u] += vec4f(n, travelled);
+    AUX[pix * (nGroups() + nE) + 1u] += vec4f(n, traveled);
     if (s == 0u && nE >= ${ELEMENT_COUNT}u) {
       let raw = bitcast<u32>(P.ns.w);
       let inst = (raw & 0x80000000u) != 0u;
@@ -2045,7 +2045,7 @@ fn contrib(pix: u32, c: vec3f, g: u32, bounces: u32, catv: u32, ratio: vec3f) {
   var spec2 = specBefore;
   if (!straight) { if (bs.delta) { if (!sawND2) { spec2 = true; } } else { sawND2 = true; } }
   let cb = min(scat, 255u) | (catv << 8u) | select(0u, 2048u, recorded) | select(0u, 4096u, sawND2) | select(0u, 8192u, spec2);
-  ROUT[k] = Path(vec4f(sp + ng * eps * gs, bitcast<f32>(pix)), vec4f(nd, npdf), vec4f(beta, bitcast<f32>(nf)), vec4f(npp, travelled), vec4f(INF, bitcast<f32>(NONE), 0.0, 0.0), vec4f(0.0), vec4f(0.0), vec4f(ratio, bitcast<f32>(cb)));
+  ROUT[k] = Path(vec4f(sp + ng * eps * gs, bitcast<f32>(pix)), vec4f(nd, npdf), vec4f(beta, bitcast<f32>(nf)), vec4f(npp, traveled), vec4f(INF, bitcast<f32>(NONE), 0.0, 0.0), vec4f(0.0), vec4f(0.0), vec4f(ratio, bitcast<f32>(cb)));
 }`,
   shadow: `
 @compute @workgroup_size(${WG}) fn main(@builtin(global_invocation_id) g: vec3u) {

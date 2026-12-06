@@ -2,7 +2,7 @@
 title: Tunjuk dan sembunyikan tingkat, ruang dan tepi
 summary: Matikan tingkat untuk melihat ke dalam bangunan, tunjukkan bilik dan ruang, dan hidupkan atau matikan garisan tepi.
 keywords: tingkat, aras, lantai, sembunyi, asingkan, bilik, ruang, ifcspace, tepi, keterlihatan, keratan
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## Apa yang anda akan lakukan

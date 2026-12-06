@@ -2,7 +2,7 @@
 title: Dweba isithombe ngolunye uhlelo
 summary: Isilandeli sendlela sethu sidweba isithombe sokurenda; olunye uhlelo lungadweba kuphela uma kulethwa yi-add-on yenjini yokurenda ku-CadCraft Studio. Yini edluliselwayo, nokuthi kungani ezinye izinhlelo zingakaze zinikezwe.
 keywords: render, injini, uhlelo lwangaphandle, injini ye-add-on, studio, ngemuva, uhlu lokurenda, usd, gltf, kudwetshwe ngu, blender, gpl
-from: 652b413c
+from: d7eb620b
 ---
 
 Isithombe ku-{{ui:Renda}} sidwetshwa **yizinjini zethu**: Ngokushesha nesilandeli sendlela, kwiwebhu nasku-CadCraft Studio. Olunye uhlelo lungadweba kuphela uma kuletha **i-add-on yenjini yokurenda**: bona [Engeza injini yokurenda nge-add-on](topic:render-engine-addons). Ukuthatha isimo siye kolunye uhlelo nokuqhubeka usebenza kulo, sebenzisa [Vula isimo kolunye uhlelo](topic:render-open-in) noma [Thumela isimo kwinjini yomdlalo](topic:render-unreal).

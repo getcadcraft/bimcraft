@@ -22,5 +22,7 @@
   "bt.fit.note": "Kontrollitakse seadmete kaste seinte tahkude suhtes plaanis ja kõrguses. Uksi ja aknaid ei kontrollita ning voo käik ei tea seintest midagi.",
   "bt.carries": "Hoonemudel sisaldab ruume, seinu ja tasandeid, mitte seadmete käitumist: kiirused, ajad ja juhtloogika on need, mis on paigutuses ja allpool olevas paneelis. Siin ei ole ohutuse kinnitust.",
   "bt.undo.layout": "Voo paigutus",
-  "bt.undo.anchor": "Voo paigutuse asukoht"
+  "bt.undo.anchor": "Voo paigutuse asukoht",
+  "bt.x": "X (mm)",
+  "bt.y": "Y (mm)"
 }

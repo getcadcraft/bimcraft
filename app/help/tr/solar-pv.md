@@ -2,7 +2,7 @@
 title: Güneş PV dizileri, gölgeleme ve verim
 summary: Güneş dizilerini çatılara ya da zemine yerleştirin, modelden gölgeleyin, yıllık enerjiyi tahmin edin, dizeleri boyutlandırın ve tek hat diyagramı verisini oluşturun. Tüm girdiler gösterilir; başlangıç modülü ve kayıplar genel niteliktedir.
 keywords: güneş, pv, fotovoltaik, dizi, modül, çatı, gölgeleme, verim, kwh, kwp, dize boyutlandırma, invertör, tek hat, tek çizgi, eğim, azimut, sıra aralığı
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## Ne yapacaksınız

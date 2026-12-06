@@ -2,7 +2,7 @@
 title: Näytä ja piilota kerrokset, tilat ja särmät
 summary: Kytke kerrokset pois päältä nähdäksesi rakennuksen sisälle, näytä huoneet ja tilat sekä kytke särmäviivat päälle ja pois.
 keywords: kerrokset, tasot, lattiat, piilota, eristä, huoneet, tilat, ifcspace, särmät, näkyvyys, leikkaus
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## Mitä teet

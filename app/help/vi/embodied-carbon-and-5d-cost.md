@@ -2,7 +2,7 @@
 title: Carbon hàm chứa và chi phí trên lịch biểu
 summary: Cộng carbon hàm chứa của mô hình từ một bảng hệ số mở, có thể chỉnh sửa, và trải chi phí trên lịch 4D thành đường cong chi phí và dòng tiền. Cả hai đều bắt đầu từ các giá trị bạn nhập hoặc nhập vào.
 keywords: carbon hàm chứa, carbon, co2, kgco2e, phát thải, bảng hệ số, epd, 5d, chi phí, dòng tiền, đường cong S, chi phí lịch biểu, đơn giá, đơn giá bóc tách
-from: 83e82840
+from: bda60204
 ---
 
 ## Carbon hàm chứa

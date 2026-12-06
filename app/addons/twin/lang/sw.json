@@ -22,5 +22,7 @@
   "bt.fit.note": "Hii inakagua masanduku ya vifaa dhidi ya miili thabiti ya kuta, katika mpango na kwa urefu. Milango na madirisha havikaguliwi, na mtiririko hauijui kuta.",
   "bt.carries": "Modeli ya jengo hubeba vyumba, kuta na viwango, si jinsi mashine zinavyofanya kazi: kasi, muda na mantiki ya udhibiti ni zile zilizowekwa kwenye mpangilio na paneli iliyo hapa chini. Hakuna hapa ni uthibitisho wa usalama.",
   "bt.undo.layout": "Mpangilio wa mtiririko",
-  "bt.undo.anchor": "Mahali pa mpangilio wa mtiririko"
+  "bt.undo.anchor": "Mahali pa mpangilio wa mtiririko",
+  "bt.x": "X (mm)",
+  "bt.y": "Y (mm)"
 }

@@ -2,7 +2,7 @@
 title: Obre i exporta fitxers IFC5 alfa (fitxers IFCX)
 summary: Una opció de laboratori per al format de fitxer IFC5 alfa (.ifcx): obriu un fitxer amb les seves capes, veieu què no ha pogut comprovar la lectura i exporteu els models oberts. El format encara canvia, així que llegiu-ho primer.
 keywords: ifc5, ifcx, alfa, buildingsmart, json, capes, esquema, laboratori, quantitats, qto, exporta, importa
-from: cffe1669
+from: 410b2b5e
 ---
 
 IFC5 alfa (fitxer que acaba en {{ui:.ifcx}}) és el format de fitxer que buildingSMART encara està dissenyant. No és definitiu: els fitxers, i la nostra lectura d'ells, poden canviar. Per això és una opció de laboratori i per això la lectura va primer.

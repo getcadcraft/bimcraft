@@ -2,7 +2,7 @@
 title: Tapak, bangunan di atasnya, dan level-nya
 summary: Gambar garis batas tapak, letakkan dan putar bangunan di tapak, tambahkan level pada ketinggian yang ditentukan atau bagi tinggi bangunan, dan gambar pada level yang Anda pilih.
 keywords: tapak, denah tapak, garis bangunan, jarak mundur, servitut, easement, hak jalan, batas properti, kavling, plot, batas, penempatan bangunan, putar bangunan, tempatkan bangunan, level, lantai, tambah level, bagi tinggi, tinggi antarlantai, IfcSite, IfcBuilding, IfcBuildingStorey, struktur spasial
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Yang akan Anda lakukan

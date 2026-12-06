@@ -2,7 +2,7 @@
 title: Tyyppipaketit: seinätyyppien jakaminen avoimina tiedostoina
 summary: Tallenna seinätyypit kerroksineen, materiaaleineen, tunnisteineen ja luokituskoodeineen sekä perheineen yhdeksi avoimeksi tiedostoksi (tavallinen JSON tai IFC) ja lisää ne toiseen projektiin. Myös toisen ohjelman IFC-tiedoston seinätyypit voi lukea.
 keywords: tyyppipaketti, tyypit, seinätyyppi, jakaminen, vienti, tuonti, kirjasto, avoin muoto, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, materiaalit, kerrokset, mallipohja, toimistostandardi, perheet
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## Mitä teet

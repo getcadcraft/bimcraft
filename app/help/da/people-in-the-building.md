@@ -2,7 +2,7 @@
 title: Lad personer gå gennem bygningen
 summary: En evakuering eller en almindelig dags ankomster gennem dine rum, døre og trapper, med køer, hvor bygningen smalner, den længste gang til en udgang fra hvert rum, og resultaterne under Problemer. En grov menneskemodel til designbeslutninger, ikke et brandsikkerhedscertifikat.
 keywords: personer, evakuering, flugt, udgang, flugtvej, gangafstand, kø, menneskemængde, strøm, dørbredde, trapper, ankomster, flaskehals, simulering, beboere, fodgænger, hvad hvis, blokeret dør
-from: 84aa8920
+from: 7edf7023
 ---
 
 {{ui:Personer i bygningen}}-afsnittet i venstre panel lader personer gå gennem rummene, dørene og trapperne i den åbne IFC-model. Intet i modellen ændres, og intet uploades.

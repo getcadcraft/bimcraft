@@ -2,7 +2,7 @@
 title: Možnosti mas stavbe, shranjene druga ob drugi
 summary: Hranite več možnosti mas stavbe v istem modelu, eno določite kot trenutno možnost, jo preverite glede na gradbene linije in služnosti parcele, uvozite maso iz ModelCraft in izbrano možnost razvijete v zidove in plošče.
 keywords: masa, mase, možnost, možnosti, niz možnosti, shema, koncept, koncepcijska zasnova, faza 2, alternative, primerjaj možnosti, trenutna možnost, masa stavbe, potisni povleci, modelcraft, civilcraft, bruto tlorisna površina, tlorisni obris, prostornina, razvij maso, služnost, gradbena linija, odmik
-from: 69a01459
+from: 5cf06f59
 ---
 
 ## Kaj boste naredili

@@ -20,7 +20,7 @@ It is off by default. While it is off, an .ifcx file is refused with a sentence 
 - Choose a .ifcx file with {{ui:Open a file or folder}} (it replaces the open model, after the usual question about edits), or
 - choose {{ui:Open IFC5 alpha (.ifcx)…}} and pick several files together: the file, its layers, and the schema files it imports. With a model already open, the file is **added beside it**; the x in the model list removes it again, which is the undo.
 
-An IFCX file lists nodes (a path, its children, what it inherits, its attributes). Several files can describe the same node: a later file (a layer) overrides the attributes of an earlier one, and a null child removes a child. BimCraft composes them, then draws the result as a small IFC4 model: project, site, building, storeys and elements with names, classes, properties, quantities, colours and meshes.
+An IFCX file lists nodes (a path, its children, what it inherits, its attributes). Several files can describe the same node: a later file (a layer) overrides the attributes of an earlier one, and a null child removes a child. BimCraft composes them, then draws the result as a small IFC4 model: project, site, building, storeys and elements with names, classes, properties, quantities, colors and meshes.
 
 Nothing is fetched from the network. The schema files a file imports (for example `ifc@v5a.ifcx`) are used only if you picked them with the file; otherwise the report says so and the attributes are read without a type check.
 
@@ -37,13 +37,13 @@ After opening, a report lists what the reading found: data that does not match i
 | Attributes with a quantity kind (Length, Area, Volume, Mass …) | An IFC4 quantity set called `Qto_IFCX` (IFC4 quantities stay IFC4 `Qto_*` sets) |
 | Other property attributes | A property set called `Pset_IFCX` |
 | Mesh and transform attributes | The element's triangles and placement; invisible meshes are not drawn |
-| Colour, opacity, material, classification | Surface style, material and classification of the element |
+| Color, opacity, material, classification | Surface style, material and classification of the element |
 
-Units are taken as metres, with Z up: the alpha says units will be documented later.
+Units are taken as meters, with Z up: the alpha says units will be documented later.
 
 ## Export
 
-Choose {{ui:IFC5 alpha}} on the toolbar, read the note, then {{ui:Export .ifcx}}. The file has our own header (author CadCraft, version ifcx_alpha) and says in itself that it is the alpha format. Each model is written in its own file coordinates, in metres, with names, classes, property sets, quantities (as attributes with their kind), colours and triangles. Layers and inheritance are written flattened. Check the file in the program you send it to.
+Choose {{ui:IFC5 alpha}} on the toolbar, read the note, then {{ui:Export .ifcx}}. The file has our own header (author CadCraft, version ifcx_alpha) and says in itself that it is the alpha format. Each model is written in its own file coordinates, in meters, with names, classes, property sets, quantities (as attributes with their kind), colors and triangles. Layers and inheritance are written flattened. Check the file in the program you send it to.
 
 ## Limits
 

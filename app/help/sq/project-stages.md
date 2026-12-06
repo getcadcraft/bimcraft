@@ -2,7 +2,7 @@
 title: Fazat e projektit, nga kërkesa te udhëzimet në terren
 summary: Fillo nga një kërkesë me sipërfaqet synim dhe shiko nëse plotësohen ose mungojnë ndërsa vizaton, krahaso opsionet e konceptit me të, lidh specifikimet dhe detajet me llojet, shqyrto vizatimet e punishtores dhe regjistro udhëzimet e terrenit për elementët.
 keywords: kërkesë, tabela e hapësirave, sipërfaqe synim, plotësuar, mungon, dhoma, opsione koncepti, opsione, masa, buxhet, specifikim, specifikime, detaj, detaj ndërtimi, lloj, vizatim punishtores, shqyrtim, miro, rishiko, udhëzim në terren, rishikim, shkak, terren, fazë
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## Çfarë do të bësh

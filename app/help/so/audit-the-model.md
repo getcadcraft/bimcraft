@@ -2,7 +2,7 @@
 title: Hubi moodelka: qolalka, tags, LOD, isku dhacyada iyo interfaces-ka
 summary: Ku orod hubinta diyaarka ah ee qolalka aan magac lahayn, tags-ka maqan, walxaha ka hooseeya heerka horumarinta ee marxaladda mashruucu weydiisanayo, isku dhacyada u dhexeeya takhasusyada iyo interfaces-ka LOD 350. Talo oo keliya: waxba lama joojiyo.
 keywords: hubin, hubi, qol aan magac lahayn, tag maqan, calaamad, lod, heerka horumarinta, marxalad, isku dhac, takhasus, isku-xidhnaan, interface, lod 350, furan, lintel, header, dhex-galka, sleeve, tuubo, duct, dhibaatooyin, warbixinta hubinta, talo
-from: cc83a14d
+from: 89006c59
 ---
 
 ## Waxa aad samayn doontid

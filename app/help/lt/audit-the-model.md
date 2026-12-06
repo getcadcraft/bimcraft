@@ -2,7 +2,7 @@
 title: Auditas: kambariai, žymos, LOD, susikirtimai ir sąsajos
 summary: Paleiskite paruoštas patikras neįvardytiems kambariams, trūkstamoms žymoms, elementams, žemesniems už projekto etapo reikalaujamą vystymo lygį, skirtingų disciplinų susikirtimams ir LOD 350 sąsajoms. Tik patarimai: niekas neblokuojama.
 keywords: auditas, patikra, neįvardytas kambarys, trūkstama žyma, žymėjimas, lod, vystymo lygis, tarpinis etapas, etapas, susikirtimas, disciplina, koordinavimas, sąsaja, lod 350, anga, perbraukas, antsparnis, įvedimas, vamzdis, ortakis, problemos, patikros ataskaita, patariamasis
-from: cc83a14d
+from: 89006c59
 ---
 
 ## Ką darysite

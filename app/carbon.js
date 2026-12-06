@@ -16,6 +16,20 @@
  * The basis picks the quantity: kg = volume × density (or a mass), m3 = volume, m2 = area, m = length, item = count (default 1).
  */
 import { matchRow } from './carbon-factors.js';
+import { makeMsg } from './words.js';
+
+/* i18n-ignore-start: the English source of the keys below (docs/LANG.md, Shared libraries) */
+export const MESSAGES = {
+  'carbon.text.unmatched.one': '{n} part has no factor, so it is not in the total. Add a row whose keywords match the material name, or set the factor on the element.',
+  'carbon.text.unmatched.many': '{n} parts have no factor, so they are not in the total. Add a row whose keywords match the material name, or set the factor on the element.',
+  'carbon.fix.factor': 'Add a factor row for it in the table',
+  'carbon.text.noqty.one': '{n} part has a factor but no {need} to multiply it by, so it is left out.',
+  'carbon.text.noqty.many': '{n} parts have a factor but no {need} to multiply it by, so they are left out.',
+  'carbon.text.unchecked': '{n} of {of} lines use factors nobody has marked checked (the shipped starter values are generic and unverified). Load the figures of your own source before relying on this total.',
+  'carbon.text.gap': '{n} lines have no {module} figure in their factor row, so that module counts as zero for them.',
+};
+/* i18n-ignore-end */
+const msg = makeMsg(MESSAGES);
 
 const CONV = { m3: ['volume', 1], 'm³': ['volume', 1], cy: ['volume', 0.764554858], cf: ['volume', 0.0283168466], m2: ['area', 1], 'm²': ['area', 1], sf: ['area', 0.09290304], sqft: ['area', 0.09290304],
   m: ['length', 1], lf: ['length', 0.3048], ft: ['length', 0.3048], kg: ['mass', 1], t: ['mass', 1000], each: ['count', 1], ea: ['count', 1], count: ['count', 1], item: ['count', 1] };
@@ -81,12 +95,12 @@ function P(code, severity, text, extra = {}) {
 }
 export function carbonProblems(res) {
   const out = [];
-  if (res.unmatched.length) out.push(P('unmatched', 'warning', `${res.unmatched.length} part${res.unmatched.length > 1 ? 's have' : ' has'} no factor, so ${res.unmatched.length > 1 ? 'they are' : 'it is'} not in the total. Add a row whose keywords match the material name, or set the factor on the element.`,
-    { part: 'unmatched', about: res.unmatched.slice(0, 50).filter((u) => !String(u.guid).startsWith('line:')).map(el), vars: { n: res.unmatched.length }, fixes: [{ id: 'factor', text: 'Add a factor row for it in the table' }] }));
-  if (res.missing.length) out.push(P('noqty', 'warning', `${res.missing.length} part${res.missing.length > 1 ? 's have' : ' has'} a factor but no ${res.missing[0].need} to multiply it by, so ${res.missing.length > 1 ? 'they are' : 'it is'} left out.`,
+  if (res.unmatched.length) out.push(P('unmatched', 'warning', msg(res.unmatched.length > 1 ? 'carbon.text.unmatched.many' : 'carbon.text.unmatched.one', { n: res.unmatched.length }),
+    { part: 'unmatched', about: res.unmatched.slice(0, 50).filter((u) => !String(u.guid).startsWith('line:')).map(el), vars: { n: res.unmatched.length }, fixes: [{ id: 'factor', text: msg('carbon.fix.factor') }] }));
+  if (res.missing.length) out.push(P('noqty', 'warning', msg(res.missing.length > 1 ? 'carbon.text.noqty.many' : 'carbon.text.noqty.one', { n: res.missing.length, need: res.missing[0].need }),
     { part: 'noqty', about: res.missing.slice(0, 50).filter((u) => !String(u.guid).startsWith('line:')).map(el), vars: { n: res.missing.length } }));
-  if (res.unchecked && res.rows.length) out.push(P('unchecked', 'note', `${res.unchecked} of ${res.rows.length} lines use factors nobody has marked checked (the shipped starter values are generic and unverified). Load the figures of your own source before relying on this total.`, { part: 'unchecked', vars: { n: res.unchecked, of: res.rows.length } }));
-  for (const m of ['a4', 'a5']) if (res.modules.includes(m) && res.gaps[m]) out.push(P('gap.' + m, 'note', `${res.gaps[m]} lines have no ${m.toUpperCase()} figure in their factor row, so that module counts as zero for them.`, { part: 'gap.' + m, vars: { n: res.gaps[m] } }));
+  if (res.unchecked && res.rows.length) out.push(P('unchecked', 'note', msg('carbon.text.unchecked', { n: res.unchecked, of: res.rows.length }), { part: 'unchecked', vars: { n: res.unchecked, of: res.rows.length } }));
+  for (const m of ['a4', 'a5']) if (res.modules.includes(m) && res.gaps[m]) out.push(P('gap.' + m, 'note', msg('carbon.text.gap', { n: res.gaps[m], module: m.toUpperCase() }), { part: 'gap.' + m, vars: { n: res.gaps[m] } }));
   return out;
 }
 

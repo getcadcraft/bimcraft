@@ -8,7 +8,7 @@ keywords: bundle, project bundle, ccbundle, zip, views, view map, layouts, layou
 
 ## What you'll do
 
-Open a **project bundle** (`.ccbundle.zip`) and work with the project the way it was organised: its views, its layouts and its property groups, on top of the model.
+Open a **project bundle** (`.ccbundle.zip`) and work with the project the way it was organized: its views, its layouts and its property groups, on top of the model.
 
 A bundle holds:
 

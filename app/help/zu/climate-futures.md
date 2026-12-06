@@ -2,7 +2,7 @@
 title: "Izimo zesimo sezulu sesikhathi esizayo: izikhukhula, ukushisa nomlilo wehlathi ngo-2050 no-2080"
 summary: Phinda uqalise izikhukhula, unyaka wamandla nokuhlola komlilo wehlathi ngesimo sezulu sesikhathi esizayo (izimo SSP2-4.5 ne-SSP5-8.5, iminyaka 2050 no-2080) kusuka kuphakheji yedatha yesimo sezulu, kubonisiwe ngaseceleni: okwamanje nesikhathi esizayo.
 keywords: isimo sezulu, ukushintsha kwesimo sezulu, isikhathi esizayo, 2050, 2080, ssp, cmip6, isimo, izinga lolwandle, izikhukhula, ukushisa, ifayela lesimo sezulu, epw, morph, energyplus, umlilo wehlathi, bushfire, isimo somlilo
-from: 224ecd08
+from: 2ca4d3c5
 ---
 
 Izibalo zesimo sezulu zivela kuphakheji yedatha (**data pack**), hhayi ku-app. Vula i-add-on ethi {{ui:Climate futures}} ku-Izilungiselelo › Okwengeziwe, noma layisha ifayela lephakheji lakho ku-block ethi {{ui:Climate future}}.

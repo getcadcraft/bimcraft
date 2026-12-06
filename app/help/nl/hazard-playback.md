@@ -2,7 +2,7 @@
 title: Een overstroming, wind of aardbeving op het gebouw afspelen
 summary: Water dat door de kamers stijgt, winddruk op elke verdieping of een aardbeving die de verdiepingen doet trillen, afgespeeld op een plattegrond of gevel met een tijdschuifregelaar. Eenvoudige modellen met hun aannames vermeld; geen normcontrole en geen constructief ontwerp.
 keywords: gevaar, overstroming, wind, aardbeving, seismisch, drift, zwaai, basisschuifkracht, waterpeil, klimaat, scenario, zeespiegel, afspelen, verdieping, periode
-from: ff0d34d1
+from: cf376286
 ---
 
 De sectie {{ui:Gevarenweergave}} van het linkerpaneel speelt een gevaar af op het geopende IFC-model. Er wordt niets in het model gewijzigd.

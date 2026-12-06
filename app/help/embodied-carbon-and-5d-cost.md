@@ -8,7 +8,7 @@ keywords: embodied carbon, carbon, co2, kgco2e, emissions, factor table, epd, 5d
 
 ## Embodied carbon
 
-Open the **Carbon** pane. Each element's quantity (volume, area or length) is multiplied by a factor from the table, by life-cycle module: the product stage is required, transport and waste are optional. Totals come by material, class and storey, and per square metre of floor.
+Open the **Carbon** pane. Each element's quantity (volume, area or length) is multiplied by a factor from the table, by life-cycle module: the product stage is required, transport and waste are optional. Totals come by material, class and storey, and per square meter of floor.
 
 **The factor table is yours.** The rows that come with BimCraft are generic starter values of the right order of magnitude. They are not from a database, are marked unchecked, and need replacing with the source you use (an EPD, a national database, or your firm's figures). Edit rows in the pane, or import and export the table as CSV or JSON. Rows you add override the starter row with the same id. The table is saved in the model.
 

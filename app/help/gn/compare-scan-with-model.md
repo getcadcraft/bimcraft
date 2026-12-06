@@ -2,7 +2,7 @@
 title: Escaneo ha modelo ha 4D cronograma ojeporandu
 summary: Opa modelo elemento ojeporandu nube de puntos abierta-ndive (construido, parcial, faltante, ndojeguerekói), ojehecha porcentaje construido, ojekolorea modelo upe ramo, ha 4D cronograma ojeguereko jave, ojeikuaauka mba'e atrasado térã adelantado 4D día-pe.
 keywords: scan, point cloud, progress, percent complete, built, missing, behind schedule, ahead of schedule, 4D, site progress, deviation, as-built, laser scan, drone, compare
-from: 6fdc9003
+from: e1bb2ce0
 ---
 
 Eabri IFC, eabri nube de puntos ojuehe ([Nubes de puntos](topic:point-clouds)) ha emoĩ modelo ári. {{ui:Escaneo ha modelo ojeporandu}} sección ojehechaukáta panel derecho-pe nube ojepyrũ jave.

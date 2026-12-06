@@ -325,5 +325,6 @@
   "eul.c.SE": "Uswidi",
   "eul.c.CH": "Uswisi",
   "eul.c.TR": "Uturuki",
-  "eul.c.GB": "Uingereza"
+  "eul.c.GB": "Uingereza",
+  "eul.err.singular": "Mizani ya joto ni singular"
 }

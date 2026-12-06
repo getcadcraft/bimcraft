@@ -2,7 +2,7 @@
 title: Byggegrunden, bygningen på den og dens niveauer
 summary: Tegn byggegrundens kontur, placér og drej bygningen på grunden, tilføj niveauer i givne højder eller del bygningens højde, og tegn på det niveau, du vælger.
 keywords: byggegrund, situationsplan, byggelinje, tilbagerykning, servitut, færdselsret, ejendomsgrænse, grund, parcel, skel, afgrænsning, placering af bygning, drej bygning, placér bygning, niveauer, etager, gulve, tilføj niveauer, del højde, gulv til gulv, IfcSite, IfcBuilding, IfcBuildingStorey, rumlig struktur
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Hvad du skal gøre

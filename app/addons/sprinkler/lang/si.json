@@ -35,5 +35,6 @@
   "room.model": "ආකෘතියෙන් කාමරය",
   "room.pick": "කාමරයක් තෝරන්න…",
   "room.none": "ආකෘතියේ තවම කාමරයක් නැත",
-  "err.noroom": "එම කාමරය තවමත් ආකෘතියේ නැත."
+  "err.noroom": "එම කාමරය තවමත් ආකෘතියේ නැත.",
+  "hazard.option": "{label} — {density} mm/min, ප්‍රදේශය {area} m²"
 }

@@ -2,7 +2,7 @@
 title: Mostrare e nascondere piani, spazi e spigoli
 summary: Disattivare piani per vedere l'interno di un edificio, mostrare locali e spazi, e attivare o disattivare le linee degli spigoli.
 keywords: piani, livelli, solai, nascondi, isola, locali, spazi, ifcspace, spigoli, visibilità, sezione
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## Cosa si fa

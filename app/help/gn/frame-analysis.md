@@ -2,7 +2,7 @@
 title: Analizar marco estructural
 summary: Fuerzas, reacciones y deflexiones de vigas, columnas y riostras del modelo bajo casos y combinaciones de carga que vos fijás, guardadas en el IFC. Ayuda para el análisis, no verificación de norma.
 keywords: análisis, unidades, pies y pulgadas, unidad de visualización, análisis estructural, verificaciones de diseño, utilización, laminado, soldado, AISC 360, EN 1993-1-1, análisis de marco, modelo analítico, método de rigidez, cargas, caso de carga, combinación, carga muerta, carga viva, peso propio, reacciones, momento flector, cortante, fuerza axial, deflexión, forma deformada, apoyos, articulado, empotrado, liberación, informe, pdf, csv, craftscript, frame3d, vigas, columnas, piezas
-from: b93b58c4
+from: 65507b1b
 ---
 
 La pestaña {{ui:Análisis}} a la derecha ojuhu fuerzas viga, columna ha riostra modelo abierto-pe, reacciones columna pie-pe ha mba'éichapa oñemboguejy viga, ojeporavo carga rupi.

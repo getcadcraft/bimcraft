@@ -2,7 +2,7 @@
 title: Model daripada imbasan
 summary: Panduan ringkas daripada imbasan laser kepada dinding: buka awan titik di sebelah bangunan baharu, jajarkannya dengan aras, dan jejak dindingnya pada pelan.
 keywords: imbasan, imbasan laser, awan titik, as-built, bangunan sedia ada, tinjauan, jejak, imbasan ke BIM, model daripada imbasan, hirisan, jajar, sudut tegak, LAS, LAZ, E57, PLY
-from: ce3b9b37
+from: 9a2fee62
 ---
 
 ## Apa yang anda akan lakukan

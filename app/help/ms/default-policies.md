@@ -2,7 +2,7 @@
 title: "Dasar lalai: tetapkan apa yang dimulakan oleh bangunan baharu"
 summary: Nyatakan sekali jenis dinding, aras, helaian pertama, tag LOD, unit dan alat yang dimulakan oleh bangunan baharu, untuk projek metrik dan imperial, dan kongsi dasar merentasi pejabat sebagai fail kecil.
 keywords: lalai, dasar lalai, dasar, piawaian pejabat, templat, bangunan baharu, jenis dinding pertama, dinding metrik, masonri, LOD, tahap pembangunan, helaian pertama, kertas, skala, aras, ketinggian tingkat, nama aras, alat dinding, unit, kongsi, eksport, import, json
-from: 42379aa5
+from: eeeb6b51
 ---
 
 ## Apa yang akan anda lakukan

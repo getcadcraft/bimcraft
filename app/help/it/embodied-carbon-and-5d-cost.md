@@ -2,7 +2,7 @@
 title: Carbonio incorporato e costi sul cronoprogramma
 summary: Sommare il carbonio incorporato del modello da una tabella di fattori aperta e modificabile, e distribuire i prezzi sul cronoprogramma 4D in una curva di costi e di flusso di cassa. Entrambi partono da valori digitati o importati.
 keywords: carbonio incorporato, carbonio, co2, kgco2e, emissioni, tabella dei fattori, epd, 5d, costo, flusso di cassa, curva a S, costo del cronoprogramma, prezzi, prezzi del computo
-from: 83e82840
+from: bda60204
 ---
 
 ## Carbonio incorporato

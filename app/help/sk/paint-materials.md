@@ -2,7 +2,7 @@
 title: Maľovanie materiálov na steny, podlahy a strechy
 summary: Priraďte prvkom materiál, ako je tehla, obklad, šindeľ, drevo alebo dlažba, na celý prvok alebo na jednu jeho stranu; uloží sa do IFC a zobrazí sa na vykreslených obrázkoch.
 keywords: maľovať, materiál, materiály, úprava, úpravy povrchu, textúra, tehla, obklad, šindeľ, strešná krytina, drevo, kameň, dlažba, betón, omietka, tráva, štrk, sklo, kov, strana steny, vnútro, vonku, povrch podlahy, miestnosť, štýl povrchu
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Maľovať}} na paneli nástrojov otvorí knižnicu materiálov nad 3D pohľadom: tehla a tvárnice, obklad, strešná krytina, drevo, kameň, dlažba, betón, omietka, terén, sklo a kov.

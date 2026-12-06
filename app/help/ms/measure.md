@@ -2,7 +2,7 @@
 title: Ukur jarak, luas permukaan dan lokasi dalam 3D
 summary: Ukur antara dua titik model IFC dengan snap ke bucu dan tepi, baca perbezaan sepanjang X, Y dan Z, dan ukur luas permukaan rata.
 keywords: ukur, pengukuran, jarak, panjang, dimensi, luas, luas permukaan, snap, bucu, tepi, pita, pembaris, kelegaan, lokasi, latitud, longitud, latitud longitud, koordinat, rujukan geografi, penukaran peta, EPSG, tinjauan, eastings, northings, WGS 84, datum
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## Apa yang anda akan lakukan

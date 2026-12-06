@@ -2,7 +2,7 @@
 title: Meerdere IFC-modellen samen bekijken
 summary: Voeg meer IFC-bestanden toe aan de scène, zoals architectuur, constructie en installaties, bekijk ze in dezelfde coördinaten, verplaats er één, verberg er één en kies welke u bewerkt.
 keywords: federeren, federatie, gefedereerd model, meerdere modellen, meerdere bestanden, combineren, overlay, coördinatie, discipline, constructie, mep, installaties, offset, model verplaatsen, actief model, model toevoegen
-from: df0efbbf
+from: 39de34c6
 ---
 
 ## Wat u gaat doen

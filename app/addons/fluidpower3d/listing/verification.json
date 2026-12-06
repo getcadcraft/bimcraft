@@ -1,0 +1,9 @@
+{
+ "cases": [
+  { "id": "f3-engine", "name": "The engine against closed forms", "result": "Circuit reading and hashing, hose shape length to 1e-6 mm, curvature against the analytic curve, automatic length, cut length, the bend list round trip below 1e-9 mm on 300 random tubes, drill and wall distances against closed forms, the link between the diagram and the model (bin/test-fluidpower3d.mjs, 245 checks)" },
+  { "id": "f3-hose", "name": "Hoses", "result": "A hose that cannot meet its minimum bend radius returns the best shape and an error, a too-short fixed length is refused, a moving cylinder end is checked at retracted, mid and extended (bin/test-fluidpower3d.mjs, 245 checks)" },
+  { "id": "f3-tube", "name": "Bent tube", "result": "Developed length against hand-worked 90 degree and compound bends, rotation sign toggle, overlap and clamp-length checks (bin/test-fluidpower3d.mjs, 245 checks)" },
+  { "id": "f3-manifold", "name": "Manifold blocks", "result": "Cylinder and cone intersection and distance cases with known answers, nets joined by union-find, cross-drill and wall checks (bin/test-fluidpower3d.mjs, 245 checks)" },
+  { "id": "f3-browser", "name": "In the lab build, in a real browser", "result": "The browser check switches the add-on on in BimCraft, links the example circuit, places parts with ports, makes seven hoses (IfcPipeSegment with CadCraft_Hose and IfcRelConnectsPorts at both ends), reads the hose schedule and CSV header, finds the error for a too-short fixed length and its removal, saves the model, makes a bent tube with a bend list, writes a manifold block with a drill list, and finds no console error (tools/fluidpower3d/browser.mjs, 24 checks)" }
+ ]
+}

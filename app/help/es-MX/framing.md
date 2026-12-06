@@ -2,7 +2,7 @@
 title: Estructura de madera en muros, pisos y cubiertas
 summary: Genere montantes, soleras, dinteles, viguetas, cabios o armaduras a partir del modelo y consérvelos con él; se vuelven a generar cuando cambian los muros, las aberturas, los pisos o la cubierta, y la lista Madera es la lista de cortes.
 keywords: TJI, vigueta I, tabla de claros de vigueta, cargar una tabla, estructura, entramado, montante, solera, solera superior, dintel, montante de rey, montante de jamba, montante corto, alféizar, bloqueo, esquina, esquina California, te, vigueta, vigueta de borde, vigueta de cierre, vigueta de remate, cabio, cabio de limatesa, cabio de limahoya, cabio jack, cumbrera, vigueta de techo, tirante, armadura, madera, lista de cortes, board feet, 2x4, 2x6, separación, entre ejes
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## Qué va a hacer

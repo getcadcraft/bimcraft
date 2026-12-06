@@ -2,7 +2,7 @@
 title: Dienos šviesos įvertinimas kiekviename kambaryje
 summary: Vidutinis dienos šviesos koeficientas kiekvienam kambariui pagal jo langus, vidinius paviršius ir dangų, kurį mato kiekvienas langas, su dangaus kampu, išmatuotu modelyje. Ankstyvo projektavimo įvertinimas, ne modeliavimas ir ne normų patikra.
 keywords: dienos šviesa, dienos šviesos koeficientas, vidutinis dienos šviesos koeficientas, adf, vertikalus dangaus komponentas, vsc, saulės šiluma, saulė, g-vertė, tinklelis, split flux, dangaus komponentas, vidinis atsispindėjęs komponentas, natūralus apšvietimas, langas, stiklinimas, dangaus kampas, kliūtis, užstojimas, balkonas, išsikišimas, atspindys, pralaidumas, ankstyvas projektavimas, analizė, kambariai, erdvės
-from: 5f300a78
+from: e38556ad
 ---
 
 {{ui:Dienos šviesa}} skirtukas dešinėje srityje apskaičiuoja kiekvieno kambario **vidutinį dienos šviesos koeficientą**: kokia dalis debesuoto dangaus šviesos, esančios lauke, vidutiniškai pasiekia kambarį, procentais. Skaitomi atidaryto IFC modelio kambariai (erdvės) ir langai. Modelis nekeičiamas ir niekur nieko neįkeliama.

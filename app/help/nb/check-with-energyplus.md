@@ -2,7 +2,7 @@
 title: Sjekk oppvarming og kjøling med EnergyPlus
 summary: Skriv modellen som en EnergyPlus-fil, eller kjør EnergyPlus versjon 26.2.0 på den i nettleseren, og sammenlign dimensjonerende laster med det raske varme- og kjølehjelpemiddelet. En annen vurdering for tidlig prosjektering, ikke en beregning for samsvar.
 keywords: energyplus, energisimulering, dimensjonerende dag, varmelast, kjølelast, værfil, epw, idf, termisk masse, årlig energi, simulere
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## Hva du gjør

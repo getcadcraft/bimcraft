@@ -2,7 +2,7 @@
 title: IFC5 alfa (IFCX-fájlok) megnyitása és exportálása
 summary: Laboratóriumi beállítás az IFC5 alfa fájlformátumhoz (.ifcx): fájl megnyitása a rétegeivel, annak megtekintése, amit az olvasás nem tudott ellenőrizni, és a megnyitott modellek exportálása. A formátum még változik, ezért előbb olvassa el.
 keywords: ifc5, ifcx, alfa, buildingsmart, json, rétegek, séma, laboratórium, mennyiségek, qto, exportálás, importálás
-from: cffe1669
+from: 410b2b5e
 ---
 
 Az IFC5 alfa (a fájl kiterjesztése {{ui:.ifcx}}) a buildingSMART által tervezett fájlformátum. Nem végleges: a fájlok és a mi olvasatunk megváltozhat. Ezért ez laboratóriumi beállítás, és az olvasással kell kezdeni.

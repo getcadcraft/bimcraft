@@ -2,7 +2,7 @@
 title: Se hvad der slides over halvtreds år
 summary: Vinduer, døre, overflader og tag i modellen, deres levetid, hvilke år hver enkelt udskiftes, og omkostningen pr. år samt nutidsværdien, når du skriver en pris pr. enhed.
 keywords: livscyklus, levetid, serviceliv, udskiftning, vedligeholdelse, omkostning, nutidsværdi, diskontering, inflation, 50 år, vinduer, maling, tag, overflader, hele levetiden
-from: 1b849545
+from: 389136eb
 ---
 
 Sektionen {{ui:Livscyklusvisning}} i venstre panel viser det, modellen indeholder, som slides op, og hvornår det udskiftes i studieperioden (50 år til at begynde med). Intet i modellen ændres.

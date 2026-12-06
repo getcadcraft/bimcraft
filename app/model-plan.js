@@ -147,6 +147,21 @@ export function wallPieces(wall, poly, openings = [], cutZ = 1200) {
   let pieces = [poly.map(toL)];
   for (const o of openings) {
     if (!(o.width > 0) || cutZ < o.sill || cutZ > o.sill + o.height) continue;   // both above the level's floor
+    if (o.kind === 'niche') {   // MW.46: the outline steps in by the depth over the niche's width (a straight wall only)
+      if (wall.bulge) continue;
+      const next = [];
+      for (const p of pieces) {
+        const l = clipX(p, o.offset, -1), r = clipX(p, o.offset + o.width, 1);
+        let m = clipX(clipX(p, o.offset, 1), o.offset + o.width, -1);
+        if (m.length >= 3) {
+          const ys = m.map((q) => q[1]), face = o.face === 'right' ? Math.min(...ys) : Math.max(...ys);
+          m = clipY(m, o.face === 'right' ? face + o.depth : face - o.depth, o.face === 'right' ? 1 : -1);
+        }
+        for (const q of [l, m, r]) if (q.length >= 3) next.push(q);
+      }
+      pieces = next;
+      continue;
+    }
     const next = [];
     for (const p of pieces) {
       const l = clipX(p, o.offset, -1), r = clipX(p, o.offset + o.width, 1);
@@ -156,6 +171,18 @@ export function wallPieces(wall, poly, openings = [], cutZ = 1200) {
     pieces = next;
   }
   return pieces.map((p) => p.map(toW));
+}
+/** The same against a line y = k: side −1 keeps y ≤ k, side 1 keeps y ≥ k. */
+function clipY(p, k, side) {
+  const inside = (q) => (side < 0 ? q[1] <= k + 1e-9 : q[1] >= k - 1e-9);
+  const out = [];
+  for (let i = 0; i < p.length; i++) {
+    const a = p[i], b = p[(i + 1) % p.length];
+    const ia = inside(a), ib = inside(b);
+    if (ia) out.push(a);
+    if (ia !== ib) { const t = (k - a[1]) / (b[1] - a[1]); out.push([a[0] + (b[0] - a[0]) * t, k]); }
+  }
+  return out;
 }
 /** Keep the part of a polygon with x ≤ k (side −1) or x ≥ k (side 1): Sutherland–Hodgman against one line. */
 function clipX(p, k, side) {

@@ -2,7 +2,7 @@
 title: Planteu plantes des de la Biblioteca
 summary: Trieu una planta de la font Plantes de la Biblioteca, amb el seu símbol de planta i la mida a la maduresa, i col·loqueu-la al model.
 keywords: plantes, arbres, arbustos, paisatgisme, espècies, llista de plantes, biblioteca, cc0, símbol, mida a la maduresa
-from: be597e59
+from: 68845002
 ---
 
 ## Què farà

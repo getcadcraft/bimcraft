@@ -2,7 +2,7 @@
 title: Vinnuflöturinn: stilltu hann, sýndu hann, horfðu beint á hann
 summary: Vinnuflöturinn er flöturinn sem líkanalínur, líkantexti og Skoðari vinnuflatar nota. Stilltu hann á hæð, flöt, nefndan viðmiðunarflöt eða línu; sýndu hann í sýnunum; opnaðu skoðarann til að teikna á lóðréttan flöt.
 keywords: vinnuflötur, stilla vinnuflöt, sýna vinnuflöt, viðmiðunarflötur, skoðari vinnuflatar, nefndur flötur, flötur, hæð, lóðréttur flötur, teikna á vegg, útlitsteikning, smella, röðun, viðmiðunarflötur
-from: 8aceee1d
+from: 0a10b5c2
 ---
 
 ## Það sem þú gerir

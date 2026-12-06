@@ -2,7 +2,7 @@
 title: Skicka rör till ett spännings- eller isometriprogram och läs tillbaka det (PCF)
 summary: Skriv modellens rörledningar som en PCF-rörkomponentfil, eller läs en PCF-fil från ett rörspännings- eller isometriprogram och rita dess rör som ledningar.
 keywords: pcf, rörkomponentfil, rörspänning, isometri, isometrier, export, import, rör, anläggning, stålrör, flytta ett jobb, annan programvara
-from: 24f91355
+from: 428995f1
 ---
 
 ## Det här gör du

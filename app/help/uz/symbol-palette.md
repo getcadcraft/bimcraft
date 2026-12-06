@@ -2,7 +2,7 @@
 title: Belgilar palitrasi
 summary: Elektr va santexnika belgilarini nomi yoki rasmi boʻyicha toping, tez-tez ishlatganlarini yulduzcha bilan belgilang va planga bir bosishda joylashtiring.
 keywords: belgilar palitrasi, belgilar asboblar paneli tugmasi, devor kuzatadi, belgilar, elektr belgilari, santexnika belgilari, santexnika plani, hojatxona, WC, unitaz, lavabo, rakovina, vanna, dush, pol drenaji, tozalash lyuki, shlang krani, suv isitgich, klapan, darvozali klapan, sovuq suv, issiq suv, chiqindi, shamollatish, chiziq uslubi, sevimlilar, qidiruv
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## Nima qilasiz

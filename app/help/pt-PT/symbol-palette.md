@@ -2,7 +2,7 @@
 title: A paleta de símbolos
 summary: Encontre símbolos elétricos e de canalização pelo nome ou pela imagem, marque com estrela os que usa e coloque-os na planta com um clique.
 keywords: paleta de símbolos, botão de símbolos na barra, parede segue, símbolos, símbolos elétricos, símbolos de canalização, planta de canalização, sanita, lavatório, lava-loiça, banheira, chuveiro, ralo de piso, tampão de limpeza, torneira de mangueira, termoacumulador, válvula, válvula de cunha, água fria, água quente, residual, ventilação, estilo de linha, favoritos, pesquisa
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## O que vai fazer

@@ -2,7 +2,7 @@
 title: Sahnani boshqa dasturda ochish
 summary: Sahnani USD yoki glTF fayl sifatida har qanday oʻqiydigan dastur uchun saqlang yoki Studio dan shu kompyuterdagi dasturda oching.
 keywords: ochish, usd, gltf, glb, eksport, render dasturi, archviz, studio, usdview, yuborish, uzatish, paket, unreal jildi
-from: 0a6559ee
+from: 8252d4d7
 ---
 
 {{ui:Render}} ning Dvigatellar roʻyxatidagi **… da ochish** yozuvlaridan birini tanlang, sahnani boshqa dasturga olib borish uchun. Modelga hech narsa qaytmaydi.

@@ -2,7 +2,7 @@
 title: Mitme IFC-mudeli vaatamine koos
 summary: Lisa stseenile rohkem IFC-faile, näiteks arhitektuuri-, konstruktsiooni- ja tehnosüsteemide omad, vaata neid samades koordinaatides, teisalda üks, peida üks ja vali, millist muudad.
 keywords: ühendamine, föderatsioon, ühendatud mudel, mitu mudelit, mitu faili, kombineerimine, ülekate, koordineerimine, eriala, konstruktsioon, mep, tehnosüsteemid, nihe, teisalda mudel, aktiivne mudel, lisa mudel
-from: df0efbbf
+from: 39de34c6
 ---
 
 ## Mida sa teed

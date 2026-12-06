@@ -2,7 +2,7 @@
 title: Opcións de volumetría colocadas lado a lado
 summary: Conserve varias opcións de volumetría no mesmo modelo, faga unha delas a opción actual, compróbea contra as liñas de edificación e as servidumes do emprazamento, importe volumetría de ModelCraft e desenvolva a opción escollida en muros e lousas.
 keywords: volumetría, masa, opción, opcións, conxunto de opcións, esquema, deseño conceptual, fase 2, alternativas, comparar opcións, opción actual, volumetría do edificio, empurrar tirar, modelcraft, civilcraft, superficie bruta construída, pegada, volume, desenvolver volumetría, servidume, liña de edificación, retranqueo
-from: 69a01459
+from: 5cf06f59
 ---
 
 ## O que vai facer

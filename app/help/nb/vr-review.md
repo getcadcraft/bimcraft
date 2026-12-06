@@ -2,7 +2,7 @@
 title: Gjennomgå modellen i VR-briller
 summary: Gå gjennom IFC-modellen i full størrelse med VR-briller: hopp rundt, snu deg, mål, kutt den opp, plasser BCF-saker med et bilde, se den som en bordmodell, og møt de andre i en live-økt.
 keywords: vr, virtuell virkelighet, briller, webxr, xr, oppslukende, quest, oculus, vive, index, pico, gå gjennom, gjennomgang, teleportering, designgjennomgang, koordinering, mål, snitt, kutt, sak, saker, bcf, bordmodell, skalamodell, tilstedeværelse, avatarer, live, sammen
-from: 8994b36d
+from: 0c614a89
 ---
 
 {{ui:VR}} på verktøylinjen setter deg inne i modellen med VR-briller, i full størrelse. Du står der 3D-visningens kamera er, på gulvet under det, og vender samme vei. Brillene viser det 3D-visningen viser: skjulte etasjer, elementer og modeller forblir skjult, og malte materialer følger med. Ingenting lastes opp: nettleseren tegner det på denne datamaskinen (eller i brillenes egen nettleser).

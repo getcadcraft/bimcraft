@@ -2,7 +2,7 @@
 title: Bera skönnun saman við líkanið og 4D-áætlunina
 summary: Metið sérhvern hlut líkansins gagnvart opnu punktaskýi (byggt, að hluta, vantar, ekki náð), sjáðu hlutfall byggt, litaðu líkanið eftir því, og listaðu með 4D-áætlun hlaðna hvað er á eftir eða á undan á 4D-deginum.
 keywords: skönnun, punktaský, framvinda, hlutfall lokið, byggt, vantar, á eftir áætlun, á undan áætlun, 4D, framvinda á lóð, frávik, eins byggt, leysiskönnun, dróni, bera saman
-from: 6fdc9003
+from: e1bb2ce0
 ---
 
 Opnaðu IFC, opnaðu punktaský við hlið þess (sjá [Punktaský](topic:point-clouds)) og settu það á líkanið. Hlutinn {{ui:Bera skönnunina saman við líkanið}} birtist í hægri spjaldinu meðan ský er opið.

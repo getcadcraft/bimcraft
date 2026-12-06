@@ -2,7 +2,7 @@
 title: Uppskatta dagsljuset i varje rum
 summary: Medeldagsljusfaktorn för varje rum utifrån dess fönster, dess innerytor och den himmel varje fönster ser, med himmelsvinkeln mätt i modellen. En uppskattning i ett tidigt designskede, inte en simulering eller en kontroll mot regler.
 keywords: dagsljus, dagsljusfaktor, medeldagsljusfaktor, adf, vertikal himmelskomponent, vsc, solvärmetillskott, sol, g-värde, rutnät, delat flöde, himmelskomponent, internt reflekterad komponent, naturligt ljus, fönster, glasning, himmelsvinkel, hinder, överskuggning, balkong, överhäng, reflektans, transmittans, tidig design, analys, rum, utrymmen
-from: 5f300a78
+from: e38556ad
 ---
 
 Fliken {{ui:Dagsljus}} i den högra panelen räknar ut varje rums **medeldagsljusfaktor**: hur stor andel av ljuset från en mulen himmel utanför som i genomsnitt når rummet, i procent. Den läser öppen IFC-modells rum (utrymmen) och fönster. Ingenting ändras i modellen och inget laddas upp.

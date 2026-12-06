@@ -2,7 +2,7 @@
 title: Abrir paquete de proyecto
 summary: Paquete de proyecto ha'e peteĩ zip modelo, hi'a vista, hi'a presentación ha hi'a grupo de propiedades. Eabri, ehechauka vista piso ha capa-nguéva, eabri presentación, ha ehecha propiedades proyecto-pe.
 keywords: paquete, paquete de proyecto, ccbundle, zip, vistas, mapa de vistas, presentaciones, libro de presentaciones, combinación de capas, grupos de propiedades, normas, pln, plantilla
-from: b5b86e8f
+from: f027c25d
 ---
 
 ## Mba'épa reñapo

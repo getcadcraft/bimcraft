@@ -2,7 +2,7 @@
 title: Georeferenzierung mit jeder Projektion
 summary: Legen Sie fest, in welchem Kartensystem die Koordinaten eines Modells liegen – aus der gesamten EPSG-Liste, jeder UTM-Zone oder einer selbst definierten Projektion – und verwenden Sie es für Standort, Kartenebenen und Punktwolken.
 keywords: Projektion, Koordinatensystem, CRS, EPSG, UTM, UTM-Zone, eigene Projektion, proj4, proj-Zeichenkette, prj, WKT, Georeferenzierung, Kartenumrechnung, IfcProjectedCRS, Meine Projektionen, Breitengrad, Längengrad, Rechtswert, Hochwert, Lambert, Gauß-Krüger, State Plane, nationales Gitter
-from: 6894c1f2
+from: 4fd6c36f
 ---
 
 Manche Pläne sind in einem Kartensystem gezeichnet, das nicht in einer kurzen Liste steht: eine UTM-Zone, ein nationales Gitter oder eine Projektion, die jemand als Textdefinition festgehalten hat. Mit {{ui:Messen}} › {{ui:Koordinatensystem…}} legen Sie fest, welches das Modell verwendet.

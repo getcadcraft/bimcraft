@@ -41,4 +41,4 @@ Tick exactly one type and choose **Save as a Library item…**. It saves a `.cct
 - A type that walls use is never replaced from a pack. Change it in the wall type editor, which moves its walls properly.
 - A code set on one wall does not travel: it belongs to that wall. A code set on the type does.
 - A file with a field the format does not have, a layer whose material is missing, or anything that is not plain text is refused, and the message says where and why.
-- Not built: floor, roof and ceiling types (they have no types in this version: each has its own thickness), door and window types other than families, and hatches or colours from another program's file.
+- Not built: floor, roof and ceiling types (they have no types in this version: each has its own thickness), door and window types other than families, and hatches or colors from another program's file.

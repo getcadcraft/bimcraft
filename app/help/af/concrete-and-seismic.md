@@ -2,7 +2,7 @@
 title: Kontroleer betonlede en maak seismiese laste
 summary: Stel die stawe van betonbalke en -kolomme van die oop model op, kontroleer hulle volgens ACI 318-19, maak gelykwaardige laterale kragte volgens ASCE 7-22 op starre vloere, en sien verdiepingsdrywing. 'n Hulpmiddel vir 'n ingenieur om na te gaan.
 keywords: beton, gewapende beton, ACI 318, ACI 318-19, wapening, balk, kolom, skuif, bande, seismies, aardbewing, gelykwaardige laterale krag, ELF, ASCE 7-22, drywing, verdiepingsdrywing, vloere, starre diafragma, verdiepingsgewig, benutting, struktureel, ingenieur, ontleding
-from: 2f342e72
+from: 2b979335
 ---
 
 Die {{ui:Betonlede}}- en {{ui:Seismiese laste}}-blokke in die {{ui:Ontleding}}-oortjie kontroleer gewapende betonbalke en -kolomme van die oop IFC, en maak die sywaartse kragte van 'n aardbewing op die vloere van sy raamwerk. Hulle is dieselfde blokke as DetailCraft se, uitgevoer ná die {{ui:Ontleding}}-oortjie se ontleding, en in die IFC gestoor saam met die ander ontledingsinstellings.

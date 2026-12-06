@@ -2,7 +2,7 @@
 title: Summer mengder, list elementer og lag en romtabell
 summary: Tell elementer og summer lengder, arealer, volumer eller et hvilket som helst tallfelt, gruppert etter en hvilken som helst egenskap; list én rad per element; eller lag en tabell over rommene med arealer og volumer. Hver laster ned som en CSV.
 keywords: mengde, mengder, mengdeuttak, summer, tabell, mengdebeskrivelse, boq, qto, csv, grupper etter, tell, lengde, areal, volum, rom, romtabell, arealtabell, elementliste
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## Hva du skal gjøre

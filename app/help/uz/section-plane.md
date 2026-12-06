@@ -2,7 +2,7 @@
 title: IFC modelni kesim tekisligi bilan kesish
 summary: 3D modelni yuqoridan, oldindan yoki yondan kesing, yoki faqat kesim qutisi ichidagini yoki qiyshiq yuzli bir nechta qutidan iborat hajm ichidagini qoldiring; ichkarini koʻrish uchun. Kesimni sudrab yoki yozib siljiting, uni teskari qiling va kesimda nima koʻrinishini tanlang.
 keywords: kesim, kesim tekisligi, kesim qutisi, ushlagichlar, sudrash, chekka, tanlov qutisi, kesish qutisi, kesish, kesim qatlami, qavat rejasi, reja kesimi, fasad, ichki, ichki boʻshliq, teskari, siljish, kesim hajmi, pogʻonali kesim, L shaklli, egish, qiya kesim, qiya tekislik, qoʻshimcha tekislik
-from: 6315e71a
+from: 404982de
 ---
 
 ## Nima qilasiz

@@ -2,7 +2,7 @@
 title: Afrita, líma og tvöfalda safnhluti
 summary: Afrita staðsettan safnhlut og líma hann þangað sem smellt er, á sama stað við hliðina á upprunalega eða inn í annað líkan; afrita eiginleika hvers annars frumefnis sem texta; afturkalla og endurgera.
 keywords: afrita, líma, tvöfalda, klippiborð, líma á sama stað, klippa, eyða, velja allt, afturkalla, endurgera, breytivalmynd, meira, safnhlutur, staðsetning, endurtaka, fylki
-from: 6ac15931
+from: ef5f171c
 ---
 
 ## Hvað þú gerir

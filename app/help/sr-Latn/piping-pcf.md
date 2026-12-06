@@ -2,7 +2,7 @@
 title: Pošaljite cevovod programu za naprezanje ili izometriju, i vratite ga (PCF)
 summary: Upišite deonice cevovoda modela kao PCF datoteku sa komponentama cevovoda, ili pročitajte PCF datoteku iz programa za naprezanje cevi ili izometrije i nacrtajte njenu cev kao deonice.
 keywords: pcf, datoteka komponenti cevovoda, naprezanje cevi, izometrija, izometrije, izvoz, uvoz, cevovod, postrojenje, čelična cev, premeštanje posla, drugi softver
-from: 24f91355
+from: 428995f1
 ---
 
 ## Šta ćete uraditi

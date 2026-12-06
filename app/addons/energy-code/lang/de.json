@@ -204,5 +204,14 @@
   "ec.u.give.floor": "U {si} W/m²K in der Wärmeverlustberechnung verwenden ({n} Bodenplatten, unterstes Geschoss)",
   "ec.u.env.note": "Die Deckenschaltfläche schreibt den U-Wert der Dachbodentabelle für den Gesamtaufbau in jedes Dachelement (IfcRoof und als Dach typisierte Platten). Die Bodenschaltfläche schreibt den U-Wert der Tabelle für angehobene Böden in die Bodenplatten des untersten Geschosses. Je ein Rückgängig-Schritt. Eine flache Deckenplatte unter einem Dachboden wird nicht geschrieben. Tragen Sie den Wert von Hand ein, wenn die Lasten dort enden sollen.",
   "ec.u.done.roof": "U {si} W/m²K ({u} Btu/h·ft²·°F) in {n} Dachelemente geschrieben.",
-  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) in {n} Bodenplatten geschrieben."
+  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) in {n} Bodenplatten geschrieben.",
+  "ec.err.no-model": "Zuerst ein Modell öffnen.",
+  "ec.err.u-range": "Der U-Wert liegt außerhalb des Bereichs.",
+  "ec.err.pack": "Das Energiecode-Paket konnte nicht gelesen werden: {why}",
+  "ec.lib.ribd.empty": "leer",
+  "ec.lib.ribd.stray_end": "Zeile {n}: ein Ende ohne Objekt",
+  "ec.lib.ribd.not_understood": "Zeile {n}: nicht erkannt",
+  "ec.lib.ribd.value": "Zeile {n}: Wert nicht erkannt",
+  "ec.lib.ribd.not_closed": "das letzte Objekt ist nicht geschlossen",
+  "ec.lib.ribd.no_ruleset": "keine Regelsatzzeile"
 }

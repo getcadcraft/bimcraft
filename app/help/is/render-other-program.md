@@ -2,7 +2,7 @@
 title: Teikna myndina með öðru forriti
 summary: Okkar eigin geislarakning teiknar Myndgerðarmyndina; annað forrit getur það aðeins í gegnum myndgerðarviðbót í CadCraft Studio. Hvað berst með og af hverju sum forrit eru aldrei boðin.
 keywords: myndgerð, vél, utanaðkomandi forrit, vél úr viðbót, studio, bakgrunnur, röð, usd, gltf, teiknað af, blender, gpl
-from: 652b413c
+from: d7eb620b
 ---
 
 Myndin í {{ui:Render}} er teiknuð af **okkar eigin vélum**: Hröð og Geislarakning, í vafranum og í CadCraft Studio. Annað forrit getur teiknað hana aðeins þegar **myndgerðarviðbót** kemur með það: sjá [Bæta við myndgerðarvél með viðbót](topic:render-engine-addons). Til að fara með senuna í annað forrit og halda áfram þar, notaðu [Opna senuna í öðru forriti](topic:render-open-in) eða [Senda senuna í leikjavél](topic:render-unreal).

@@ -26,9 +26,9 @@ A part that passes through a wall or slab is an opening, not a clearance, and is
 
 ## Openings needed
 
-Click {{ui:Openings needed}}. Where a run's centre line passes through a wall or a slab, BimCraft lists the opening it needs: round for a round pipe or duct, otherwise rectangular, as big as the run's outside size plus twice its insulation plus twice the gap, centred where the run crosses. Click a line to see the run and the wall or slab.
+Click {{ui:Openings needed}}. Where a run's center line passes through a wall or a slab, BimCraft lists the opening it needs: round for a round pipe or duct, otherwise rectangular, as big as the run's outside size plus twice its insulation plus twice the gap, centered where the run crosses. Click a line to see the run and the wall or slab.
 
-- {{ui:Openings as CSV}}: one line per opening with the run, its size and insulation, the opening's size, the element it passes through and its GlobalId, the level, the centre's X, Y and Z, and how far the run goes through.
+- {{ui:Openings as CSV}}: one line per opening with the run, its size and insulation, the opening's size, the element it passes through and its GlobalId, the level, the center's X, Y and Z, and how far the run goes through.
 - {{ui:Openings as BCF issues}}: one issue per opening, with a camera looking at it and the run and the element picked, for the structural engineer's program.
 
 :::note

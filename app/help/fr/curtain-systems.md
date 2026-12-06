@@ -2,7 +2,7 @@
 title: Systèmes de murs-rideaux : façades vitrées sur une trame, avec meneaux
 summary: Dessinez un système de mur-rideau comme un mur ou posez-le sur une face, puis réglez ses lignes de trame et ses meneaux. Il est enregistré comme un IfcCurtainWall avec ses panneaux vitrés et ses meneaux.
 keywords: système de mur-rideau, mur-rideau, trame de mur-rideau, meneau, vitrage, vitrine, mur de verre, panneau, vitrage (panneau vitré), par face, face, masse, ligne de trame, espacement, profil, imposte, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## Ce que vous allez faire

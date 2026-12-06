@@ -2,7 +2,7 @@
 title: Mål avstander, flateareal og posisjoner i 3D
 summary: Mål mellom to punkter i en IFC-modell med fangst til hjørner og kanter, les forskjellen langs X, Y og Z, og mål arealet av en plan flate.
 keywords: mål, måling, avstand, lengde, måltilsetning, areal, flateareal, fang, hjørne, kant, målebånd, linjal, klaring, posisjon, breddegrad, lengdegrad, bredde lengde, koordinater, georeferering, kartkonvertering, EPSG, oppmåling, øst, nord, WGS 84, datum
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## Hva du gjør

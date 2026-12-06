@@ -2,7 +2,7 @@
 title: သတ်မှတ်ရန် အမှတ်များနှင့် as-built စစ်ဆေးမှုများ
 summary: ပြင်ဆင်ထားသော model မှ crew သတ်မှတ်မည့် နေရာများ (ကော်လံ ဗဟိုများ၊ နံရံအဆုံးများ၊ anchor bolt များ၊ sleeve များ၊ ရွေးထားသော element မည်သည့်တစ်ခုမဆို) ကို နံပါတ်ပေးပါ၊ total station အတွက် ရေးပါ၊ ပြီးလျှင် crew ၏ as-built အမှတ်များကို ပြန်ဖတ်ပြီး ဘာမှားနေသည်ကို ကြည့်ပါ။
 keywords: layout အမှတ်များ, setting out, set out, stake out, staking, total station, survey, point file, csv, txt, pnezd, penzd, xyz, northing, easting, elevation, as built, as-built, စစ်ဆေး, tolerance, deviation, anchor bolts, ကော်လံ ဗဟိုများ, နံရံအဆုံးများ, sleeves, survey coordinates, map conversion
-from: acea9606
+from: 00e14a8c
 ---
 
 ပြင်ဆင်ထားသော model မှ crew သတ်မှတ်မည့် အမှတ်များကို ပြုလုပ်ရန်နှင့် ၎င်းတို့ တိုင်းတာပြီးနောက် အမှတ်များကို စစ်ဆေးရန် {{ui:Points}} tab ကို ညာဘက်တွင် သုံးပါ။

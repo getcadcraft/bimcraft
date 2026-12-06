@@ -2,7 +2,7 @@
 title: Konstruktsioonikarkassi analüüs
 summary: Mudeli talade, postide ja diagonaalide jõud, toereaktsioonid ja läbindid koormusjuhtude ja kombinatsioonide järgi, mille seadistad; salvestatud IFC-sse. Analüüsiabi, mitte normikontroll.
 keywords: analüüs, ühikud, jalad ja tollid, kuvamisühik, konstruktsioonianalüüs, kujunduskontrollid, kasutusaste, valtsitud, keevitatud, AISC 360, EN 1993-1-1, karkassianalüüs, analüütiline mudel, jäikusmeetod, koormused, koormusjuht, kombinatsioon, alaline koormus, muutuv koormus, omakaal, reaktsioonid, paindemoment, põikjõud, normaaljõud, läbindi, deformeerunud kuju, toed, liigendtoe, jäigastus, aruanne, pdf, csv, craftscript, frame3d, talad, postid, elemendid
-from: b93b58c4
+from: 65507b1b
 ---
 
 Vahekaart {{ui:Analüüs}} paremal leiab avatud mudeli talade, postide ja diagonaalide jõud, postide jalgade reaktsioonid ja selle, kui palju elemendid painduvad, sinu antud koormustele.

@@ -2,7 +2,7 @@
 title: Skrytí, izolace a průhledné zobrazení prvků
 summary: Vyberte několik prvků a skryjte je, zobrazte jen je, nebo zobrazte je se vším ostatním průhledným, a poté vraťte vše zpět.
 keywords: skrýt, izolovat, průhledně, průhledný, duch, rentgen, zobrazit vše, zrušit skrytí, vybrat několik, vícenásobný výběr, Ctrl klik, Shift klik, viditelnost
-from: 97e98b8c
+from: 08748fc5
 ---
 
 ## Co uděláte

@@ -2,7 +2,7 @@
 title: "Modeli müşteri IDS'sine göre denetle"
 summary: "Size verilen .ids dosyasını yükleyin ve IFC'yi teslim etmeden önce bu şartı karşılamayan her öğeyi Problemler bölümünde görün."
 keywords: ids, bilgi teslim şartnamesi, buildingsmart, gereksinimler, teslim, denetim, doğrulama, qa, eir, bep, özellik, sınıflandırma, malzeme, satın alma
-from: 7b960222
+from: bfb7e801
 ---
 
 ## Ne yapacaksınız

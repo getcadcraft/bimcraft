@@ -2,7 +2,7 @@
 title: Copia, incolla e duplica elementi della libreria
 summary: Copiare un elemento della libreria posizionato e incollarlo dove si fa clic, nella stessa posizione accanto all'originale o in un altro modello; copiare le proprietà di qualsiasi altro elemento come testo; annullare e ripristinare.
 keywords: copia, incolla, duplica, appunti, incolla nella stessa posizione, taglia, elimina, seleziona tutto, annulla, ripristina, menu modifica, altro, elemento della libreria, posizionamento, ripeti, serie
-from: 6ac15931
+from: ef5f171c
 ---
 
 ## Cosa si fa

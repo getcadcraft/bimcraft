@@ -35,5 +35,6 @@
   "room.model": "Prostorija iz modela",
   "room.pick": "Odaberi prostoriju…",
   "room.none": "U modelu još nema prostorije",
-  "err.noroom": "Ta prostorija više nije u modelu."
+  "err.noroom": "Ta prostorija više nije u modelu.",
+  "hazard.option": "{label} — {density} mm/min preko {area} m²"
 }

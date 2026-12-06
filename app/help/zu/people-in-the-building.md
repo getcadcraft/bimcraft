@@ -2,7 +2,7 @@
 title: Hambisa abantu esakhiweni
 summary: Ukuphuma kwabantu noma ukufika kwabantu bosuku olujwayelekile kumagumbi, emasivalweni nasezitebhisini, nemigqa lapho isakhiwo sincipha khona, ukuhamba okude kakhulu kuphuma kwigumbi ngalinye, nokutholakele njengezinkinga. Umfanekiso omncane wesixuku sezinqumo zokuklama, hhayi isitifiketi sokuvikela umlilo.
 keywords: abantu, ukuphuma, ukuphuma kwesakhiwo, ukuhamba okude, umugqa, isixuku, ukugeleza, ububanzi besivalo, izitebhisi, ukufika, ukuvimbeka, ukulingisa, abahlali, abahambi, yini uma, isivalo esivaliwe
-from: 84aa8920
+from: 7edf7023
 ---
 
 {{ui:Abantu esakhiweni}} ocezwini lwesobunxele luhamba abantu ngamagumbi, ngamasivalo nangezitebhisi zemodeli ye-IFC evulekile. Akukho okushintshwa emodelini futhi akukho okulayishwayo.

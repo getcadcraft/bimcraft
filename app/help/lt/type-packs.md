@@ -2,7 +2,7 @@
 title: Tipų paketai: sienų tipų bendrinimas kaip atviri failai
 summary: Įrašykite sienų tipus su jų sluoksniais, medžiagomis, žymomis, klasifikacijos kodais ir šeimomis kaip vieną atvirą failą (paprastą JSON ar IFC) ir pridėkite jį į kitą projektą. Galima skaityti ir kitos programos IFC failų sienų tipus.
 keywords: tipų paketas, tipai, sienos tipas, bendrinti, eksportas, importas, biblioteka, atvirasis formatas, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, medžiagos, sluoksniai, šablonas, įmonės standartas, šeimos
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## Ką darysite

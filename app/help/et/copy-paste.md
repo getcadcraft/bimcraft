@@ -2,7 +2,7 @@
 title: Teegi üksuste kopeerimine, kleepimine ja dubleerimine
 summary: Kopeeri paigutatud teegi üksus ja kleebi see sinna, kuhu klõpsad, originaali kõrvale samasse kohta või teise mudelisse; kopeeri mis tahes muu elemendi omadused tekstina; võta tagasi ja tee uuesti.
 keywords: kopeeri, kleebi, dubleeri, lõikepuhver, kleebi samasse kohta, lõika, kustuta, vali kõik, võta tagasi, tee uuesti, redigeerimise menüü, veel, teegi üksus, paigutus, korda, massiiv
-from: 6ac15931
+from: ef5f171c
 ---
 
 ## Mida teed

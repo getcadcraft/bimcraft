@@ -2,7 +2,7 @@
 title: Sammenlign en scanning med modellen og 4D-tidsplanen
 summary: Vurdér hvert element i modellen mod en åben punktsky (bygget, delvist, mangler, ikke nået), se den procentvise udførelse, farvelæg modellen efter den, og læs med en indlæst 4D-tidsplan, hvad der er bagud eller foran på 4D-dagen.
 keywords: scanning, punktsky, fremdrift, procent færdig, bygget, mangler, bagud i tidsplanen, foran tidsplanen, 4D, byggepladsfremdrift, afvigelse, som bygget, laserscanning, drone, sammenlign
-from: 6fdc9003
+from: e1bb2ce0
 ---
 
 Åbn en IFC, åbn en punktsky ved siden af (se [Punktskyer](topic:point-clouds)) og placér den på modellen. Sektionen {{ui:Sammenlign scanningen med modellen}} vises i højre panel, mens en sky er åben.

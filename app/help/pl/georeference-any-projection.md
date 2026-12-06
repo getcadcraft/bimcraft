@@ -2,7 +2,7 @@
 title: Georeferencja w dowolnej projekcji
 summary: Określ, w jakim układzie mapy są współrzędne modelu — z pełnej listy EPSG, dowolnej strefy UTM lub projekcji zdefiniowanej przez ciebie — i użyj go dla Położenia, warstw mapy i chmur punktów.
 keywords: projekcja, układ współrzędnych, crs, epsg, utm, strefa utm, własna projekcja, proj4, ciąg proj, prj, wkt, georeferencja, konwersja mapy, ifcprojectedcrs, moje projekcje, szerokość geograficzna, długość geograficzna, wschodnie, północne, lambert, gauss-kruger, płaszczyzna stanowa, siatka krajowa
-from: 6894c1f2
+from: 4fd6c36f
 ---
 
 Niektóre plany są narysowane w układzie mapy, którego nie ma na krótkiej liście: w strefie UTM, w siatce krajowej albo w projekcji zapisanej jako tekstowa definicja. {{ui:Zmierz}} › {{ui:Układ współrzędnych…}} pozwala określić, którego układu używa model.

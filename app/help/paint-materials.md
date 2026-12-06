@@ -45,4 +45,4 @@ The textures are drawn by BimCraft itself: they work offline and are free to use
 
 ## Textures in the 3D view
 
-A painted brick wall shows its bricks, a wood floor its boards, at their real size, as soon as the paint is on. Untick **Show the textures in the 3D view** in the Paint palette to see flat colours instead (a very large model switches them off by itself and says so). Colour by property always shows its own colours. The textures are drawn by the program, so nothing is downloaded, and the renders and the glTF file carry them either way.
+A painted brick wall shows its bricks, a wood floor its boards, at their real size, as soon as the paint is on. Untick **Show the textures in the 3D view** in the Paint palette to see flat colors instead (a very large model switches them off by itself and says so). Color by property always shows its own colors. The textures are drawn by the program, so nothing is downloaded, and the renders and the glTF file carry them either way.

@@ -2,7 +2,7 @@
 title: Beri dimensi pada grid
 summary: Tampilkan jarak antar garis grid yang berdampingan dan ukuran grid keseluruhan pada denah setiap lantai, disimpan dalam IFC dan mengikuti grid saat garis berubah.
 keywords: grid, dimensi grid, dimensi, jarak, bentang, ukuran keseluruhan, gelembung, grid kolom, denah, lembar
-from: aaea5d08
+from: 731c6299
 ---
 
 ## Yang akan Anda lakukan

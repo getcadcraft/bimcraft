@@ -2,7 +2,7 @@
 title: Punktid rajamiseks ja teostatud kontrollideks
 summary: Nummerdage kohad, kuhu meeskond rajab mudelist (pilarite keskpunktid, seinte otsad, ankruplaadid, läbiviigud, mis tahes valitud element), kirjutage need koordinaatmõõtjale ja lugege meeskonna teostatud punktid tagasi ning vaadake, mis on kõrvale kaldunud.
 keywords: rajapunktid, rajamine, maha märkimine, märkimine, koordinaatmõõtja, mõõdistus, punktifail, csv, txt, pnezd, penzd, xyz, põhjakoordinaat, idakoordinaat, kõrgus, teostatud, kontroll, tolerants, kõrvalekalle, ankruplaadid, pilarite keskpunktid, seinte otsad, läbiviigud, mõõdistuskoordinaadid, kaardi teisendus
-from: acea9606
+from: 00e14a8c
 ---
 
 Vahekaart {{ui:Punktid}} paremal teeb punktid, mille meeskond rajab kohapeal avatud mudelist, ja kontrollib punkte, mille nad hiljem mõõdavad.

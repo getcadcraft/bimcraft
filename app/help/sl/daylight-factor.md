@@ -2,7 +2,7 @@
 title: Ocena dnevne svetlobe v vsaki sobi
 summary: Povprečni faktor dnevne svetlobe vsakega prostora iz njegovih oken, njegovih notranjih površin in neba, ki ga vsako okno vidi, s kotom neba, izmerjenim v modelu. Zgodnja ocena zasnove, ne simulacija in ne preverjanje skladnosti.
 keywords: dnevna svetloba, faktor dnevne svetlobe, povprečni faktor dnevne svetlobe, adf, navpična komponenta neba, vsc, sončni dobiček, sonce, g-vrednost, mreža, razcepljeni tok, komponenta neba, notranje odbita komponenta, naravna svetloba, okno, zasteklitev, kot neba, zakritje, senčenje, balkon, napušč, odbojnost, prepustnost, zgodnja zasnova, analiza, sobe, prostori
-from: 5f300a78
+from: e38556ad
 ---
 
 Zavihek {{ui:Dnevna svetloba}} v desnem podoknu izračuna **povprečni faktor dnevne svetlobe** vsake sobe: kolikšen delež svetlobe oblačnega neba zunaj doseže sobo, v povprečju, v odstotkih. Bere sobe (prostore) in okna odprtega modela IFC. Model se ne spremeni in ničesar se ne naloži.

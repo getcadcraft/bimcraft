@@ -2,7 +2,7 @@
 title: Far camminare le persone nell'edificio
 summary: Un'evacuazione o l'arrivo normale di una giornata attraverso locali, porte e scale, con code dove l'edificio si restringe, il percorso più lungo verso un'uscita da ogni locale e i risultati come Problemi. Un modello di folla approssimativo per decisioni progettuali, non un certificato antincendio.
 keywords: persone, evacuazione, esodo, fuga, uscita, distanza di percorrenza, coda, folla, flusso, larghezza della porta, scale, arrivi, collo di bottiglia, simulazione, occupanti, pedoni, cosa succede se, porta bloccata
-from: 84aa8920
+from: 7edf7023
 ---
 
 La sezione {{ui:Persone nell'edificio}} del pannello a sinistra fa camminare le persone attraverso locali, porte e scale del modello IFC aperto. Nel modello non viene modificato nulla e nulla viene caricato.

@@ -2,7 +2,7 @@
 title: Tel hoeveelhede op, lys elemente en skedule ruimtes
 summary: Tel elemente en tel hul lengtes, oppervlaktes, volumes of enige getalseienskap op, gegroepeer volgens enige eienskap; lys een ry per element; of skedule die ruimtes met hul oppervlaktes en volumes. Elkeen laai as 'n CSV af.
 keywords: hoeveelheid, hoeveelhede, hoeveelheidsopname, totale, som, skedule, hoeveelheidslys, boq, qto, csv, groepeer volgens, tel, lengte, oppervlakte, volume, ruimtes, kamers, kamerskedule, oppervlakteskedule, elementlys
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## Wat jy gaan doen

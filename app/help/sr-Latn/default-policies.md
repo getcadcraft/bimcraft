@@ -2,7 +2,7 @@
 title: "Podrazumevane politike: odredite čime počinje nova zgrada"
 summary: Jednom kažite koji tip zida, spratove, prvi list, LOD oznake, jedinice i alat počinje nova zgrada, za metričke i za imperijalne projekte, i delite politike u kancelariji kao malu datoteku.
 keywords: podrazumevano, podrazumevane politike, politika, standard kancelarije, podrazumevano u kancelariji, šablon, nova zgrada, prvi tip zida, metrički, zidanje, LOD, nivo razrade, prvi list, papir, razmera, nivoi, visina sprata, nazivi nivoa, alat za zid, jedinice, deljenje, izvoz, uvoz, json
-from: 42379aa5
+from: eeeb6b51
 ---
 
 ## Šta ćete uraditi

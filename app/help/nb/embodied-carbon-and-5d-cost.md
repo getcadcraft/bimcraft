@@ -2,7 +2,7 @@
 title: Innebygd karbon og kostnader på tidsplanen
 summary: Legg sammen modellens innebygde karbon fra en åpen, redigerbar faktortabell, og fordel priser over 4D-tidsplanen til en kostnads- og kontantstrømkurve. Begge starter fra verdier du skriver inn eller importerer.
 keywords: innebygd karbon, karbon, co2, kgco2e, utslipp, faktortabell, epd, 5d, kostnad, kontantstrøm, s-kurve, tidsplankostnad, priser, mengdeuttakspriser
-from: 83e82840
+from: bda60204
 ---
 
 ## Innebygd karbon

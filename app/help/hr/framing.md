@@ -2,7 +2,7 @@
 title: Okvirna konstrukcija zidova, podova i krovova
 summary: Generirajte stupiće, rubnike, nadvoje, podne nosače, rogove ili rešetke iz modela i zadržite ih s njim; ponovno se izrađuju kada se zidovi, otvori, podovi ili krov promijene, a popis građe je popis za rezanje.
 keywords: TJI, I-nosač, tablica raspona nosača, učitavanje tablice, okvirna konstrukcija, okvir, stupić, stupići, rubnik, gornji rubnik, nadvoj, kraljevski stupić, jednostruki stupić, dovratnik, kratki stupić, prag, podupiranje, kut, kalifornijski kut, T-spoj, nosač, obrubni nosač, obrubna greda, rog, rog krova, sljemenski rog, ljevak, kratki rog, sljemenjak, stropni nosač, vezna greda, građa, popis za rezanje, board feet, 2x4, 2x6, razmak, osni razmak
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## Što ćete učiniti

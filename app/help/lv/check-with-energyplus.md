@@ -2,7 +2,7 @@
 title: Apkures un dzesēšanas pārbaude ar EnergyPlus
 summary: Ierakstiet modeli kā EnergyPlus failu vai palaidiet tam EnergyPlus versiju 26.2.0 pārlūkprogrammā un salīdziniet tā projektēšanas slodzes ar ātro apkures un dzesēšanas palīgu. Otrs viedoklis agrīnai projektēšanai, nevis atbilstības aprēķins.
 keywords: energyplus, energosimulācija, projektēšanas diena, apkures slodze, dzesēšanas slodze, laika fails, epw, idf, termiskā masa, gada enerģija, simulēt
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## Ko jūs darīsiet

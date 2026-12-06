@@ -2,7 +2,7 @@
 title: Atvērt projekta kopu
 summary: Projekta kopa ir viens zip fails ar modeli, tā skatiem, izkārtojumiem un rekvizītu grupām. Atveriet to, parādiet skatu kopā ar tā stāvu un slāņiem, atveriet izkārtojumu un skatiet rekvizītus projekta pašās grupās.
 keywords: kopa, projekta kopa, ccbundle, zip, skati, skatu karte, izkārtojumi, izkārtojumu grāmata, slāņu kombinācija, rekvizītu grupas, standarti, pln, veidne
-from: b5b86e8f
+from: f027c25d
 ---
 
 ## Ko jūs darīsiet

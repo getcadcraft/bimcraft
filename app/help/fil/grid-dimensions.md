@@ -2,7 +2,7 @@
 title: Maglagay ng dimension sa grid
 summary: Ipakita ang spacing sa pagitan ng mga katabing grid line at ang kabuuang laki ng grid sa plano ng bawat level, nakaimbak sa IFC at sumusunod sa grid kapag nagbago ang mga linya.
 keywords: grid, mga dimension, dimension, spacing, bays, kabuuang laki, bubble, column grid, plano, sheet
-from: aaea5d08
+from: 731c6299
 ---
 
 ## Ang gagawin mo

@@ -2,7 +2,7 @@
 title: Boru spesifikasiyaları, klapanlar, dempferlər və istehsalçı ailələri
 summary: Öz boru spesifikasiyalarınızı qurun (material, birləşmə və pürüzlülük ilə ölçü cədvəlləri), modelin faylında saxlanılır; xətlərə klapanlar, süzgəc və dempferlər qoyun; istehsalçının klapan və ya avadanlıq modelini birləşmə portları olan ailə kimi gətirin.
 keywords: boru spesifikasiyası, boru spesifikasiyaları, boru standartı, boru sinfi, xüsusi boru, ölçü cədvəli, boru, gigiyenik boru, paslanmayan polad, cədvəl, xarici diametr, divar qalınlığı, daxili diametr, pürüzlülük, təzyiq dərəcəsi, csv, json, idxal, ixrac, elektron cədvəl, standart, bpe, din, en 10357, en 10255, klapan, klapanlar, kəpənək klapan, balanslaşdırma klapanı, tənzimləmə klapanı, süzgəc, dempfer, həcm dempferi, yanğın dempferi, oem, istehsalçı, ailə, ailələr, portlar, birləşmə, step, obj, gltf, ifc, radiator, konvektor, panel qızdırıcı, hava emalı qurğusu, diffuzor, barmaqlıq
-from: bc2f7c4e
+from: 5ac7b7b4
 ---
 
 ## Nə edəcəksiniz

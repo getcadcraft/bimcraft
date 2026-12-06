@@ -2,7 +2,7 @@
 title: Spool di tubazioni in acciaio e tavole degli spool
 summary: Suddividere una tratta di tubazione in acciaio saldata testa a testa in spool di lunghezza massima e nelle saldature di cantiere posizionate, numerarli, e scaricare una tavola per ogni spool (vista 3D, lunghezze di taglio, raccordi, saldature, distinta dei materiali) in PDF e CSV; i canali ottengono una distinta di taglio dei tratti diritti.
 keywords: spool, spool, tavola dello spool, isometrica, fabbricazione, prefabbricazione, saldatura di cantiere, saldatura in officina, saldatura di testa, lunghezza di taglio, distinta di taglio, distinta dei materiali, bom, tubo d'acciaio, schedule 40, numero di linea, distinta di taglio dei canali, pezzi di canalizzazione
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## Cosa si fa

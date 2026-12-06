@@ -2,7 +2,7 @@
 title: Alama, Aina na Mali, violezo vya mradi na Quick Kits
 summary: Maktaba ina aina tatu za kipengele (Alama, Aina, Mali). Ongeza Aina kwenye mradi wako, anza kutoka kiolezo cha mradi kilichoshirikiwa, ongeza Quick Kit, na ushiriki yako mwenyewe kupitia ukurasa wa kupakia wa Maktaba.
 keywords: maktaba, alama, aina, mali, aina ya ukuta, aina ya sakafu, aina ya paa, aina ya dari, kiolezo cha mradi, kiolezo, quick kit, kit, shiriki, pakia, toleo, kumbukumbu ya mabadiliko, LOD, uainishaji, leseni, noti kutoka mazoezi
-from: e13b0e67
+from: 52213d1f
 ---
 
 ## Utakachofanya

@@ -2,7 +2,7 @@
 title: Konštrukcia stien, podláh a striech
 summary: Vytvorte stojky, pásnice, preklady, trámy, krokvy alebo väzníky z modelu a ponechajte ich v ňom; vytvoria sa znova, keď sa zmenia steny, otvory, podlahy alebo strecha, a výkaz Rezivo je rezný zoznam.
 keywords: TJI, I-trám, tabuľka rozpätí trámov, načítať tabuľku, konštrukcia, rám, stojka, pásnica, horná pásnica, preklad, hlavná stojka, pomocná stojka, lemovanie, krátka stojka, parapet, blokovanie, roh, kalifornský roh, T-spoj, trám, obvodový trám, lemovací trám, krokva, valbová krokva, údolová krokva, pomocná krokva, hrebeňová doska, stropný trám, kliešte, väzník, rezivo, rezný zoznam, board feet, 2x4, 2x6, rozostup, osová vzdialenosť
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## Čo urobíte

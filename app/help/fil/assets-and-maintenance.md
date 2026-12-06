@@ -2,7 +2,7 @@
 title: Itago ang asset data at maintenance record sa model
 summary: Gamitin ang IFC model na naipasa para sa pagpapatakbo ng gusali: maker, model, serial number, warranty at service life ng kagamitan at fixture, at tala ng maintenance na ginawa, lahat ay nakasulat sa IFC.
 keywords: handover, sertipiko ng pagkumpleto, sertipiko ng occupancy, as-built, handover package, assets, asset register, facility management, fm, operations, maintenance, service, warranty, serial number, barcode, maker, manufacturer, model, service life, handover, cobie, digital twin, overdue, due, work order
-from: b84ac492
+from: ff3ac957
 ---
 
 Ang tab na {{ui:Assets}} sa kanang panel ang nagiging talaan ng kagamitan ng gusali ang bukas na IFC model. Lahat ay isinusulat sa mismong IFC, sa sariling property set at task ng IFC, kaya mababasa rin ito ng susunod na program na magbubukas ng file. Walang ina-upload at walang server na kailangan: i-save ang IFC para itago ito.

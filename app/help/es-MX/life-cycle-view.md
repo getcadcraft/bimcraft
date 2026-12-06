@@ -2,7 +2,7 @@
 title: Vea qué se desgasta en cincuenta años
 summary: Las ventanas, puertas, acabados y techo que contiene el modelo, su vida útil, los años en que se reemplaza cada uno, y el costo por año y su valor presente cuando escriba un costo por unidad.
 keywords: ciclo de vida, vida del ciclo, vida útil, reemplazo, mantenimiento, costo, valor presente, descuento, inflación, 50 años, ventanas, pintura, techo, acabados, costo total de vida
-from: 1b849545
+from: 389136eb
 ---
 
 La sección {{ui:Vista del ciclo de vida}} del panel izquierdo enumera lo que contiene el modelo y que se desgasta, y cuándo se reemplaza durante el periodo de estudio (50 años para empezar). No se cambia nada en el modelo.

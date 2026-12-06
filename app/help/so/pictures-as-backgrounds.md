@@ -2,7 +2,7 @@
 title: Sawir ku dhig hoosta qorshaha
 summary: Ku dhig sawir PNG, JPEG ama WebP (scan qorshe, sawir-gacmeed, sawirka goobta, sawir hawada laga qaaday) hoosta qorshaha dabaqa ama diyaarad toosan, cabbirka ku qiyaas laba dhibcood, u rog, u wareeji, ifi iyo quful, eeg 3D iyo PDF-ka qorshaha, oo ku hay bundle-ka oo la socda moodelka.
 keywords: sawir, sawirka, asal, PNG, JPEG, WebP, scan, sawir-gacmeed, sawirka hawada, qorshe goobta, miisaan, iftiin, quful, hoos, raad
-from: e3c78d1f
+from: 2f5ff5b4
 ---
 
 ## Ku dhig sawir

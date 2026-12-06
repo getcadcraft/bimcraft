@@ -29,7 +29,7 @@ The plan cuts the level 4'-0" (1200 mm) above its floor, as a floor plan does. S
 6. Click the first point again to close the room. The status line says how many walls the room has, and in centerline mode every wall gets its outside layer on the outside of the room.
 7. Press {{key:Esc}} (or right-click, or double-click) to stop without closing.
 
-The corners join by themselves: two walls meet at a mitre, a wall that ends on another one stops at its face (a T), and three or more walls at one point share the corner. Walls that cross are left as they are.
+The corners join by themselves: two walls meet at a miter, a wall that ends on another one stops at its face (a T), and three or more walls at one point share the corner. Walls that cross are left as they are.
 
 A whole room at once: open {{ui:Shapes}} for a rectangle, a rotated rectangle, a polygon, arcs, walls on picked lines or round an outline (see [Wall shapes, split, offset, stretch and lock](topic:wall-tools)).
 
@@ -37,7 +37,7 @@ A whole room at once: open {{ui:Shapes}} for a rectangle, a rotated rectangle, a
 
 Choose **Centerline**, **Inside face** or **Outside face** before the first click. With a face selected, your clicks and typed lengths describe that face; BimCraft offsets the wall centerline by half the total thickness and joins consecutive corners. Choose **Outside on left** or **Outside on right** relative to the direction you draw. For a closed outline drawn counterclockwise, the outside is on the right; clockwise, on the left. With **Inside face** the wall's body goes to the outside side of your line; with **Outside face**, to the other side. Face drawing keeps your chosen outside side when you close the loop. On the centerline, walls that do not close a room take the outside side you chose; closing a room sets every wall's outside to the outside of the room by itself, whichever way you drew it.
 
-Changing the wall type, reference or outside side ends the current chain. Near a reversing corner, long mitres are capped by leaving square ends.
+Changing the wall type, reference or outside side ends the current chain. Near a reversing corner, long miters are capped by leaving square ends.
 
 While drawing, an endpoint across empty space can align horizontally or vertically with a wall endpoint or an earlier corner. A dashed guide joins that point to the snapped pointer. Shift keeps the drawing direction square; alignment then stops along that direction. Nearby endpoints, midpoints and wall intersections keep priority over distant alignment.
 
@@ -81,10 +81,14 @@ Typing a number while the Wall tool is on goes straight into the {{ui:Length}} b
 
 ## Snaps
 
-- Wall ends, their face corners and wall midpoints snap when the pointer is near them (a square, a triangle).
+Every tool that picks a point on the plan (Wall, {{ui:Move}}, {{ui:Rotate}}, {{ui:Mirror}}, {{ui:Array}}, the dimension and text tools, drafting lines, columns, beams, floors) snaps by one list. See [Snapping](topic:snapping) for every kind, its marker and the settings. For walls:
+
+- Wall ends and face corners, and the middle of a wall, snap when the pointer is near them (a square, a triangle).
+- Where two walls cross, center line to center line or face to face, the pointer snaps to the crossing (a cross in a square). The crossing wins over a wall's middle and over the nearest point on a wall.
+- From the last point, the pointer snaps to the foot of the perpendicular on a wall, so a new wall meets it at 90 degrees (a right angle).
 - The pointer snaps to a wall's center line or either face (a cross).
-- From the last point, the direction holds at every 15° when it is close; hold {{key:Shift}} to keep it at 0°, 90°, 180° or 270°.
-- Free directions round the length to 1/2" (or 10 mm).
+- From the last point, the direction holds at every 15 degrees when it is close (change the step in {{ui:Settings}}, {{ui:Snapping}}); hold {{key:Shift}} to keep it at 0, 90, 180 or 270 degrees.
+- Free directions round the length to 1/2" (or 10 mm); set your own step in {{ui:Settings}}, {{ui:Snapping}}.
 
 ## Change, undo, delete
 

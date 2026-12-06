@@ -13,7 +13,8 @@
  * What moves with what: a wall takes its doors and windows (they sit in the wall's own frame) and the rooms, floors and ceilings that
  * follow the walls are brought up to date; a drawn floor takes its openings; a column and a placed library item move by their
  * insertion point. Doors and windows alone are not moved here (they slide along their wall: model-openings.js). Copy makes new
- * walls (with their doors and windows), floors and columns; a placed library item is copied by the Edit menu's Copy and Paste.
+ * walls (with their doors and windows), floors, columns, and (0.12.2 FX.716, model-xform.js) stairs, ramps, railings, roof planes, devices
+ * not on walls, paving and placed library items; a picture is not copied. A pinned element does not move (pin.js).
  */
 import { ModelWriter } from './model-write.js';
 import { readWalls, updateWall, addWall } from './model-walls.js';
@@ -32,6 +33,9 @@ import { readPictures, movePictureIn } from './model-picture.js';
 import { op, settleFor, afterWallMove } from './model-ops.js';
 import { holdPlan } from './wall-tools.js';   // 0.9 WT.3 / WT.7: walls locked to others or to grid lines
 import { val } from './ifc-util.js';
+import { pinGuard } from './pin-core.js';
+import { copyKindIn, kindWord } from './model-xform.js';
+import { translation } from './xform.js';
 
 const fail = (key) => { throw Object.assign(new Error(key), { key }); };
 const boxOfPts = (pts) => ({ minX: Math.min(...pts.map((p) => p[0])), minY: Math.min(...pts.map((p) => p[1])), maxX: Math.max(...pts.map((p) => p[0])), maxY: Math.max(...pts.map((p) => p[1])) });
@@ -116,6 +120,7 @@ export function moveElements(moves, { copy = false } = {}) {
       const e = kinds.get(m.guid);
       if (!e) fail('model.move.err.kind');
       if (!(Math.abs(m.dx) + Math.abs(m.dy) > 0)) continue;
+      if (!copy) pinGuard(w, w.productByGuid(m.guid));   // 0.12.2 FX.716: a pinned element does not move (pin.js)
       storeys.add(e.storey);
       if (e.kind === 'wall') {
         const x = walls.find((y) => y.guid === m.guid), a = [x.a[0] + m.dx, x.a[1] + m.dy], b = [x.b[0] + m.dx, x.b[1] + m.dy];
@@ -135,14 +140,17 @@ export function moveElements(moves, { copy = false } = {}) {
         const c = cols.find((y) => y.guid === m.guid);
         if (!copy) { moveColumn(w, c, m.dx, m.dy); continue; }
         made.set(gid(m.guid), copyColumn(w, c, m.dx, m.dy, gid(m.guid)));
+      } else if (copy && e.kind !== 'picture') {
+        // 0.12.2 FX.716: stairs, ramps, railings, roof planes, devices, paving and placed library items copy too (model-xform.js)
+        const id = copyKindIn(w, e, translation(m.dx, m.dy), gid(m.guid));
+        gids.set(m.guid, w.guidOf(id)); made.set(w.guidOf(id), id);
+      } else if (copy) {
+        fail('model.xform.err.kind', { kind: kindWord(e.kind) });
       } else if (e.kind === 'stair') {
-        if (copy) fail('model.move.err.copyitem');
         moveStairIn(w, m.guid, m.dx, m.dy);
       } else if (SPEC_MOVERS[e.kind]) {
-        if (copy) fail('model.move.err.copyitem');
         SPEC_MOVERS[e.kind](w, m.guid, m.dx, m.dy);
       } else if (e.kind === 'item') {
-        if (copy) fail('model.move.err.copyitem');
         items.push({ guid: m.guid, dx: m.dx, dy: m.dy });
       }
     }

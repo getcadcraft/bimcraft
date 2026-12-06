@@ -2,7 +2,7 @@
 title: Merk elementer som kontrollert eller kontrollert på stedet
 summary: Et element lest fra en PDF eller en skanning er ikke verifisert før du kontrollerer det. Merk elementer som kontrollert, eller som kontrollert på stedet (LOD 500) med hvem som målte dem, når og hvordan, og lever en som-bygget-modell som viser hvilke som er hvilke.
 keywords: ikke verifisert, verifisert, kontrollert, kontrollert på stedet, som bygget, as-built, lod 500, avslutning, overlevering, målt på stedet, målebånd, laser, skanning, oppmåling, eksisterende bygg, endring, merk som kontrollert, verifisering, fase 7
-from: df35d908
+from: a5c1e115
 ---
 
 ## Det du skal gjøre

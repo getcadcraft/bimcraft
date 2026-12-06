@@ -2,7 +2,7 @@
 title: Opțiuni de volumetrie păstrate alăturat
 summary: Păstrați mai multe opțiuni de volumetrie în același model, faceți una opțiune curentă, verificați-o față de liniile de construcție și servituțile amplasamentului, aduceți volumetrii din ModelCraft și dezvoltați opțiunea aleasă în pereți și planșee.
 keywords: volumetrie, masă, opțiune, opțiuni, set de opțiuni, schemă, concept, proiectare conceptuală, etapa 2, alternative, comparare opțiuni, opțiune curentă, volumetrie clădire, împingere tragere, modelcraft, civilcraft, suprafață construită desfășurată, amprentă, volum, dezvoltare volumetrie, servitute, linie de construcție, retragere
-from: 69a01459
+from: 5cf06f59
 ---
 
 ## Ce veți face

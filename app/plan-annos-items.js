@@ -1,0 +1,27 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+// plan-annos-items.js: the one drawing code for plan annotations (DOM-free; the screen, the PDF, the sheets and DXF all use it). See plan-annos.js.
+import { annoMm, annoPt } from './anno-scale-bim.js';
+// ---------------------------------------------------------------------------------------------------------------- one drawing code
+/**
+ * The primitives as sheet items (paper mm, y up): P maps plan mm → sheet mm, k = sheet mm per plan mm (= 1 / the view's ratio).
+ * Items: { t: 'line', pts, w, g, dash? } · { t: 'fill', polys, g } · { t: 'text', s, x, y, size (pt), rot, align, bold }.
+ */
+export function annoItems(prims, P, k, o = {}) {
+  const out = [];
+  const arcPts = (c, r, a0, a1) => { const n = Math.max(6, Math.ceil(Math.abs(a1 - a0) / (Math.PI / 36))), pts = []; for (let i = 0; i <= n; i++) { const t = a0 + (a1 - a0) * i / n; pts.push(P([c[0] + r * Math.cos(t), c[1] + r * Math.sin(t)])); } return pts; };
+  for (const pr of prims || []) {
+    if (pr.t === 'poly') out.push({ t: 'line', pts: pr.pts.map(P), w: pr.w || 0.13, g: 0, ...(pr.dash ? { dash: pr.dash } : {}) });
+    else if (pr.t === 'arc') out.push({ t: 'line', pts: arcPts(pr.c, pr.r, pr.a0, pr.a1), w: pr.w || 0.13, g: 0 });
+    else if (pr.t === 'sym') {
+      const c = P(pr.at), ca = Math.cos(pr.rot || 0), sa = Math.sin(pr.rot || 0);
+      const pts = pr.off.map(([dx, dy]) => [c[0] + dx * ca - dy * sa, c[1] + dx * sa + dy * ca]);
+      if (pr.closed) pts.push(pts[0]);
+      if (pr.fill) out.push({ t: 'fill', polys: [pts.slice(0, -1)], g: 0 });
+      else out.push({ t: 'line', pts, w: pr.w || 0.13, g: 0 });
+    } else if (pr.t === 'text') {
+      const c = P(pr.at), ca = Math.cos(pr.rot || 0), sa = Math.sin(pr.rot || 0), dx = pr.dx || 0, dy = (pr.dy || 0) - (pr.mid ? annoMm(pr.kind) / 2 : 0);
+      out.push({ t: 'text', s: pr.s, x: c[0] + dx * ca - dy * sa, y: c[1] + dx * sa + dy * ca, size: annoPt(pr.kind), rot: pr.rot || 0, align: pr.align || 'center', bold: !!pr.bold });
+    }
+  }
+  return out;
+}

@@ -2,7 +2,7 @@
 title: "Standaardbeleide: stel waarmee 'n nuwe gebou begin"
 summary: Sê een keer watter muurtipe, vlakke, eerste blad, LOD-etikette, eenhede en gereedskap 'n nuwe gebou mee begin, vir metriese en imperiale projekte, en deel die beleide regoor die kantoor as 'n klein lêer.
 keywords: standaard, standaarde, standaardbeleide, beleid, kantoorstandaard, kantoorstandaarde, sjabloon, nuwe gebou, eerste muurtipe, metriese muur, messelwerk, LOD, ontwikkelingsvlak, eerste blad, papier, skaal, vlakke, vlakhoogte, vlaknaam, muurgereedskap, eenhede, deel, uitvoer, invoer, json
-from: 42379aa5
+from: eeeb6b51
 ---
 
 ## Wat jy gaan doen

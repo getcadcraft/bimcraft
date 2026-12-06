@@ -42,7 +42,7 @@ The starter doors and windows are generic kinds too (a size and a way of opening
 
 ## Give a type its takeoff data
 
-In the wall type editor, **Takeoff data** takes what an estimator needs to know about the wall, once for the type: the **unit** it is built of (a brick or a block: its name, length, height and width), the **mortar** (name and joint thickness) and a **rate** with its currency code (three letters, such as USD, EUR or ZAR) and what it is per: a square metre or square foot of net wall area, a metre or foot of wall length, or each wall. All of it is optional.
+In the wall type editor, **Takeoff data** takes what an estimator needs to know about the wall, once for the type: the **unit** it is built of (a brick or a block: its name, length, height and width), the **mortar** (name and joint thickness) and a **rate** with its currency code (three letters, such as USD, EUR or ZAR) and what it is per: a square meter or square foot of net wall area, a meter or foot of wall length, or each wall. All of it is optional.
 
 It is saved with the type in the file. Every wall of the type then reports it: {{ui:Schedules}} › **Wall types: takeoff data** lists the unit, the mortar, the rate and the rate times the measured quantity, and the takeoff handed to TakeoffCraft carries it on that wall type's item. Change it on the type and every wall follows.
 
@@ -63,6 +63,8 @@ In **Properties**, set a wall's **Location line** to a core face or the core cen
 {{ui:Material library…}} lists the project's materials: name, category, the thickness a layer starts with, display color, cut fill pattern and notes. The library is saved in the IFC with the project. Choosing a material for a layer gives that layer the material's default thickness, which you can then change; editing the library later never resizes walls you already drew. You can also make a material from the layer's material list with {{ui:+ New material…}}.
 
 ## Reference dimensions
+
+For a dimension between any two points (a door edge, a column, a grid line), a chain, an angle, a spot level or text, see [Dimensions and notes on the plan](topic:plan-dimensions).
 
 {{ui:Annotate}} › {{ui:Reference dimension}}: choose horizontal, vertical or aligned, and a reference: the exterior or interior finish face, the exterior or interior core face, the wall centerline or the core centerline. Pick the first wall, change the reference if you want, pick the second, then click where the dimension line goes. Two references on one wall measure its total or its core thickness. {{ui:Reference dimensions…}} lists the view's dimensions, including any that lost a wall, with Properties, Rebind references and Delete.
 

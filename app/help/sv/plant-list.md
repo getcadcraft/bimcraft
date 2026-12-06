@@ -2,7 +2,7 @@
 title: Placera växter från biblioteket
 summary: Välj en växt från bibliotekskällan Växter, med dess planssymbol och storlek när den är fullvuxen, och placera den i modellen.
 keywords: växter, träd, buskar, landskap, arter, växtlista, bibliotek, cc0, symbol, mognadsstorlek
-from: be597e59
+from: 68845002
 ---
 
 ## Det här gör du

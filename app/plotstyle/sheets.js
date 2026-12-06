@@ -2,7 +2,7 @@
 // plotstyle/sheets.js — the standard papers and unit helpers of cadcraft/dev/sheets.js, cut unchanged by tools/bimcraft-test/plotstyle-sync.mjs. Never edit.
 
 import { t as tr } from '../i18n.js';
-const EN = {"sheets.paper.letter":"Letter (11 × 8.5 in)","sheets.paper.legal":"Legal (14 × 8.5 in)","sheets.paper.ansi_b":"Tabloid / ANSI B (17 × 11 in)"};
+const EN = {"sheets.paper.letter":"Letter (11 × 8.5 in)","sheets.paper.legal":"Legal (14 × 8.5 in)","sheets.paper.ansi_b":"Tabloid / ANSI B (17 × 11 in)"}; // i18n-ignore: standard paper size names
 const t = (k) => { const s = tr(k); return s === k && EN[k] ? EN[k] : s; };
 
 /** Landscape sizes (w ≥ h). ISO in millimetres, ANSI and ARCH in inches. */

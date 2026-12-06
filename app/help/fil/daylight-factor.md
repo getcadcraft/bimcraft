@@ -2,7 +2,7 @@
 title: Tantyahin ang daylight sa bawat silid
 summary: Ang average daylight factor ng bawat silid mula sa mga bintana nito, mga panloob na surface nito, at ang langit na nakikita ng bawat bintana, na may sky angle na sinusukat sa model. Isang maagang tantya sa disenyo, hindi simulation o code check.
 keywords: daylight, daylight factor, average daylight factor, adf, vertical sky component, vsc, solar gain, araw, g-value, grid, split flux, sky component, internally reflected component, natural light, bintana, glazing, sky angle, obstruction, overshadowing, balkonahe, overhang, reflectance, transmittance, maagang disenyo, analysis, silid, spaces
-from: 5f300a78
+from: e38556ad
 ---
 
 Kinukuwenta ng tab na {{ui:Daylight}} sa kanang panel ang **average daylight factor** ng bawat silid: gaano karaming liwanag ng maulap na langit sa labas ang umaabot sa silid, sa karaniwan, bilang porsyento. Binabasa nito ang mga silid (spaces) at bintana ng bukas na IFC model. Walang binabago sa model at walang ina-upload.

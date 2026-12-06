@@ -3,7 +3,7 @@ title: Wall shapes, split, offset, stretch and lock
 summary: Draw walls as a rectangle, polygon, arc, on picked lines or round an outline; split them, take a piece out, offset, box stretch, line them up and lock them to each other, to a dimension or to a grid line. Every change keeps the walls joined and is one undo step.
 section: tasks
 order: 17
-keywords: swap type, change type, retype, what moved, lod, level of development, join style, mitre, miter, butt, square off, wall joins, next, runs through, disallow join, allow join, layer priority, core, priority, junction, rectangle, rotated rectangle, polygon, inscribed, circumscribed, arc, centre, center, tangent arc, pick lines, tab, trace, outline, magic wand, split, split with gap, gap, delete segment, rejoin, offset, copy, box stretch, marquee, stretch, align, lock, padlock, constraint, lock dimension, edit dimension, grid, lock to grid, move grid line, placement offset, join off, free-standing, grow from, measure from, centre line, inside face, outside face, disjoin, alt
+keywords: swap type, change type, retype, what moved, lod, level of development, join style, mitre, miter, butt, square off, wall joins, next, runs through, disallow join, allow join, layer priority, core, priority, junction, rectangle, rotated rectangle, polygon, inscribed, circumscribed, arc, centre, center, tangent arc, pick lines, tab, trace, outline, magic wand, split, split with gap, gap, delete segment, rejoin, offset, copy, box stretch, marquee, stretch, align, lock, padlock, constraint, lock dimension, edit dimension, grid, lock to grid, move grid line, placement offset, join off, free-standing, grow from, measure from, centre line, inside face, outside face, disjoin, alt, center line
 ---
 
 ## What you'll do
@@ -16,8 +16,8 @@ With {{ui:Draw}} on, open {{ui:Shapes}} in the Draw group (or pick a shape in th
 
 - **Rectangle**: two opposite corners. Four walls, four corner joins, one step.
 - **Rotated rectangle**: where the first side starts and ends (that sets its turn and length), then a third click for the other side.
-- **Polygon**: the centre, then a corner (**Inscribed**) or the middle of a side (**Circumscribed**). Set **Sides** (3 to 64) first.
-- **Arc, centre**: the centre, the start (that sets the radius), the end. **Way round**: the shorter way, anticlockwise or clockwise. A sweep over three quarters of a circle is drawn as two walls.
+- **Polygon**: the center, then a corner (**Inscribed**) or the middle of a side (**Circumscribed**). Set **Sides** (3 to 64) first.
+- **Arc, center**: the center, the start (that sets the radius), the end. **Way round**: the shorter way, anticlockwise or clockwise. A sweep over three quarters of a circle is drawn as two walls.
 - **Tangent arc**: click the end of a wall, then where the arc ends. The arc leaves the wall's end in the wall's own direction.
 
 A closed shape gets its outside outward. Drawn on the **Outside face** or **Inside face**, the face you click is the face that stays put.
@@ -34,11 +34,15 @@ The Wall row has two more fields, used by the {{ui:Wall}} tool and the shapes:
 - **Offset**: the walls are drawn this far from the line you click: + to its left, − to its right, seen the way you draw.
 - **Join**: untick it to draw free-standing walls. Their ends get **Disallow join** and stay free wherever they go (see [Change a wall](topic:change-a-wall-or-door)).
 
+## The same tools in the docked ribbon
+
+In the docked ribbon the {{ui:Modify}} tab has {{ui:Offset}} and {{ui:Split Element}} beside {{ui:Move}}, {{ui:Rotate}}, {{ui:Mirror}}, {{ui:Align}} and {{ui:Pin}}. They start the wall tools of this topic: {{ui:Offset}} is the Offset recipe below and {{ui:Split Element}} is Split. When a wall is picked, the {{ui:Modify | Walls}} tab also shows {{ui:Wall Joins}} in its geometry group, which starts the Join style tool (click a corner to step through Miter, Butt and the other styles), and {{ui:Attach Top/Base}} and {{ui:Edit Profile}}. The {{ui:Dimension}} button in the {{ui:Annotate}} tab places an aligned dimension between any two points: see [Dimensions on the plan](topic:plan-dimensions).
+
 ## Split, take a piece out, rejoin
 
 Open {{ui:Walls}} in the Edit group.
 
-- **Split**: click a wall where it should be cut, or type the distance from its start. Near a wall that crosses it, the cut snaps to where they meet. The two parts have the same type and stay joined end to end. **Gap** leaves a space of that length centred on the cut. **Free ends** gives the cut ends Disallow join instead (Settings › BimCraft › Walls › **When a wall is split** sets which one is ticked to begin with). A door or window goes with the part it stands in; a cut through one is refused.
+- **Split**: click a wall where it should be cut, or type the distance from its start. Near a wall that crosses it, the cut snaps to where they meet. The two parts have the same type and stay joined end to end. **Gap** leaves a space of that length centered on the cut. **Free ends** gives the cut ends Disallow join instead (Settings › BimCraft › Walls › **When a wall is split** sets which one is ticked to begin with). A door or window goes with the part it stands in; a cut through one is refused.
 - **Delete segment**: click where the piece starts and where it ends. A door in the piece goes with it.
 - **Rejoin**: click the two parts of one wall (in line, the same type). They become one wall again, the first one you clicked, with the doors of both.
 
@@ -46,9 +50,9 @@ Open {{ui:Walls}} in the Edit group.
 
 Open {{ui:Walls}} in the Edit group.
 
-- **Join style**: click a corner where two straight walls end. Each click goes to the next style: **Mitre** (both ends cut on the line from the inner to the outer corner, what every corner starts as), **Butt** (one wall runs through to the outer face of the other, which stops against its side) and **Square off** (as butt, and the wall that runs through ends square; at a right angle it looks like butt). **Next**, or {{key:Tab}}, makes the other wall the one that runs through. The **Style** list in the bar shows the corner you clicked last. The same two choices are in **Properties** of one wall: **Join style at start / at end** and **Runs through**. Each change is one step in **Changes**. The plan, the 3D body, the rooms and the quantities follow.
+- **Join style**: click a corner where two straight walls end. Each click goes to the next style: **Miter** (both ends cut on the line from the inner to the outer corner, what every corner starts as), **Butt** (one wall runs through to the outer face of the other, which stops against its side) and **Square off** (as butt, and the wall that runs through ends square; at a right angle it looks like butt). **Next**, or {{key:Tab}}, makes the other wall the one that runs through. The **Style** list in the bar shows the corner you clicked last. The same two choices are in **Properties** of one wall: **Join style at start / at end** and **Runs through**. Each change is one step in **Changes**. The plan, the 3D body, the rooms and the quantities follow.
 - At a T the wall whose side is met always runs through. Where two walls cross, a click (or **Continuous where it crosses** in Properties) says which of the two is continuous; that decides which wall's layers are drawn through the crossing.
-- The style belongs to the join: it stays when the walls move and goes only when the join goes (the wall is deleted, split at that end, or the end gets Disallow join). A corner with a curved wall, or where three or more walls meet, keeps the mitre. A corner sharper than about 30 degrees, or flatter than about 150, also falls back to the mitre.
+- The style belongs to the join: it stays when the walls move and goes only when the join goes (the wall is deleted, split at that end, or the end gets Disallow join). A corner with a curved wall, or where three or more walls meet, keeps the miter. A corner sharper than about 30 degrees, or flatter than about 150, also falls back to the miter.
 - **Disallow join**: click near a wall end. That end is freed: it joins nothing, wherever the wall goes, until you click it again. Free ends are marked with a cross while the tool is on. The same switch is **Join at start / Join at end** in Properties.
 - **Layer priority**: where walls with layers meet, the stronger layer cuts the weaker, so cores join to cores and a finish stops against the stronger layer. Each layer has a priority from 0 to 999; by default it comes from the layer's function (structure 800, substrate 600, insulation 400, membrane 300, finish 200, a cavity 100). {{ui:Layer priority}} opens the wall assembly, where the **Priority** column sets a layer's own number. Layers of equal priority stop against each other, and a line is drawn only between different materials. You see it on plans with **Medium** or **Fine** detail, at corners, T joins and crossings of two straight walls; Settings › BimCraft › Walls › **Clean wall layers where walls meet** switches it off. It changes what is drawn inside the walls only: the walls' outlines and quantities stay as the join style gives them.
 
@@ -61,11 +65,11 @@ Going from sketch plans to working drawings is mostly a change of type: a generi
 3. The list shows every wall type with its thickness and its LOD tag, for example "Wall 230 generic, LOD 200" and "230 clay brick, plastered both sides, LOD 300". The types the picked walls have now are marked. Type in **Find** to narrow it: a name, a thickness, or `lod 300`.
 4. Click a type. Every picked wall changes to it in one step, so one {{ui:Undo}} takes the whole swap back. The small x closes the list.
 
-Each wall keeps its location line. A wall on its centre line grows to both sides; a wall whose location line is a face keeps that face and grows the other way, and the walls joined to it follow at the corners. Walls locked to a swapped wall follow it too. Doors and windows stay in their walls and are cut again for the new thickness.
+Each wall keeps its location line. A wall on its center line grows to both sides; a wall whose location line is a face keeps that face and grows the other way, and the walls joined to it follow at the corners. Walls locked to a swapped wall follow it too. Doors and windows stay in their walls and are cut again for the new thickness.
 
 After the swap the list shows **What moved**: how many walls changed and to what, the thickness and LOD before and after, the walls that moved sideways to keep their location line, the joined walls that followed, the doors and windows hosted again, and each room whose area changed with its area before and after. The status bar says the same in one line. The report only tells you; it never stops a swap. Choosing a type in **Properties › Wall type** does the same swap and gives the same report.
 
-Two things do stop a swap, and then nothing is changed at all: a door or window that would no longer fit in its wall (a wall gets shorter where a corner follows; make the door narrower or move it away from the corner first), and a lock the swap would break (a wall locked to a grid line by its centre line while its location line is a face; unlock it or put its location line back on the centre line).
+Two things do stop a swap, and then nothing is changed at all: a door or window that would no longer fit in its wall (a wall gets shorter where a corner follows; make the door narrower or move it away from the corner first), and a lock the swap would break (a wall locked to a grid line by its center line while its location line is a face; unlock it or put its location line back on the center line).
 
 An assistant connected to BimCraft can do the same swap (tools `wall_types_list` and `walls_swap_type`) and gets the same report back.
 
@@ -82,7 +86,7 @@ Pick a reference dimension (Annotate › {{ui:Reference dimension}}) and type it
 
 ## Align and lock
 
-**Align and lock**: click a wall face (or the centre line, near the middle of the wall) or a grid line, then the face of the wall to bring onto that line. The wall moves square onto it. Tick **Lock** first to keep them lined up: a padlock shows on the plan, and when one wall moves the other follows. **Properties** of a wall lists its **Locks**, each with **Unlock**.
+**Align and lock**: click a wall face (or the center line, near the middle of the wall) or a grid line, then the face of the wall to bring onto that line. The wall moves square onto it. Tick **Lock** first to keep them lined up: a padlock shows on the plan, and when one wall moves the other follows. **Properties** of a wall lists its **Locks**, each with **Unlock**.
 
 ## Lock walls to grid lines
 
@@ -90,14 +94,14 @@ Pick a wall that runs along a grid line, or whose end sits on one, and choose th
 
 ## Length: which side holds, and what it measures
 
-- **Grow from** (Properties of one wall): **Start holds** (the end moves), **End holds** (the start moves) or **Centre holds** (both ends move by half). While you type the Length, the plan marks the point that holds. The wall joined at the end that moves moves square to itself and keeps its angle.
-- **Measure from** (beside Dimensions on the plan, in Properties, and in Settings › BimCraft › Walls): the centre line, the inside face or the outside face. The Length field and the plan's wall dimensions read the same one, so they agree. It starts on the centre line.
+- **Grow from** (Properties of one wall): **Start holds** (the end moves), **End holds** (the start moves) or **Center holds** (both ends move by half). While you type the Length, the plan marks the point that holds. The wall joined at the end that moves moves square to itself and keeps its angle.
+- **Measure from** (beside Dimensions on the plan, in Properties, and in Settings › BimCraft › Walls): the center line, the inside face or the outside face. The Length field and the plan's wall dimensions read the same one, so they agree. It starts on the center line.
 - To move a wall free of its joins (they break, the wall keeps its identity), hold {{key:Alt}} while you drag its middle grip.
 
 ## Good to know
 
 - These recipes are the wall tool specification's (pages 4 to 9). Join style and layer priority are built for straight walls; layer priority shows on the plan only (not in sections, elevations or 3D, where a wall is one body), not at nodes of three walls or more, and membranes are not carried on.
-- A join's style is stored in its record in the IFC file (the name of the `IfcRelConnectsPathElements`, for example `CadCraft join L butt 1`), so other programs still read the join and an older file opens with mitres.
+- A join's style is stored in its record in the IFC file (the name of the `IfcRelConnectsPathElements`, for example `CadCraft join L butt 1`), so other programs still read the join and an older file opens with miters.
 - The locks and the joins are stored in the IFC file (the locks as `CadCraft_WallHolds` on the project, the joins as `IfcRelConnectsPathElements`), so they are there when you open the file again.
 - Curved walls can be split, rejoined and have a piece taken out; they are not offset or locked.
 - See also [Draw walls](topic:draw-walls), [Change a wall, door or window](topic:change-a-wall-or-door) and [Shape a wall](topic:wall-shape).

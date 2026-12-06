@@ -2,7 +2,7 @@
 title: Renderim i një imazhi të modelit
 summary: Bëj një imazh me dritë ditore të pamjes 3D: qiell, dielli sipas gjerësisë gjeografike të vendit, hije të buta, dritare xhami; me WebGPU, me gjurmim shtegu në kartën grafike, me qiej, kamerë, përzierje drite, gradim, mjegull dhe radhë renderimi.
 keywords: renderim, parapërcaktim, parapërcaktime, parapërcaktim skene, brenda, jashtë, pamje prerjeje, natë, një klik, renderim, gjurmim shtegu, gjurmim rrezesh, ndriçim global, pasqyrime, thyerje, cilësi e lartë, foto, fotorealist, realist, imazh, png, qiell, diell, dritë ditore, hije, hije të buta, okluzion ambjental, xhami, dritare, metal, materiale, ekspozim, ndriçim, me re, muzg, studio, prezantim, vizualizim, webgpu, pastrim zhurmash, qiell fizik, hdri, ies, thellësi fushe, panoramë, balancë e bardhë, përzierje drite, elemente renderimi, exr, png 16 bit, mjegull, kaustikë, radhë renderimi
-from: beb74cc7
+from: fe98df4c
 ---
 
 {{ui:Renderim}} në shiritin e veglave bën një imazh të pamjes 3D që duket si dritë ditore: një qiell, dielli aty ku e vendos gjerësia e vendit, hije të buta, dritë nga e gjithë qielli që errëson qoshet, dhe ngjyra që mund të duken si xhami ose metal. Modeli dhe skedari nuk ndryshohen.

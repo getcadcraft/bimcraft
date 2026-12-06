@@ -51,7 +51,7 @@ A note at the top of the right panel says which assistant is connected and what 
 **Activity**, under **Assistants** in Settings, lists every call the assistant made, newest first, with whether it worked.
 
 :::tip
-Ask in plain words, for example "isolate the external walls on Level 1", "which doors have no fire rating?" or "draw a 6 by 4 metre room on Level 1 with a door in the south wall". The assistant finds the elements and shows them in your view, or draws them.
+Ask in plain words, for example "isolate the external walls on Level 1", "which doors have no fire rating?" or "draw a 6 by 4 meter room on Level 1 with a door in the south wall". The assistant finds the elements and shows them in your view, or draws them.
 :::
 
 ## Without a window: scripts and the command line
@@ -71,7 +71,7 @@ await ask('tools/call', { name: 'columns_add', arguments: { points: [[0, 0], [60
 - `tools/list` is the contract for the version you run: each tool's name, what it does and the arguments it takes. Read it when your script starts rather than keeping a copy, because tools are added from version to version. The same names and arguments work in CadCraft's MCP server and command line.
 - What the permissions allow is the same as for an assistant: **Read**, **Change the view and draw**, **Save**, **Export**.
 - Each call is one step in **Changes** named "Assistant: …", and it is listed under **Activity**.
-- Units are millimetres; points are `[x, y]` in the level's plan, heights above the level.
+- Units are millimeters; points are `[x, y]` in the level's plan, heights above the level.
 
 ## Turn it off
 

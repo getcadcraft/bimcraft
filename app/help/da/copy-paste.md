@@ -2,7 +2,7 @@
 title: "Kopiér, sæt ind og duplikér biblioteksemner"
 summary: "Kopiér et placeret biblioteksemne og sæt det ind, hvor du klikker, på samme sted ved siden af originalen eller i en anden model; kopiér andre elementers egenskaber som tekst; fortryd og gentag."
 keywords: kopiér, sæt ind, duplikér, udklipsholder, sæt ind på samme sted, klip, slet, vælg alle, fortryd, gentag, redigeringsmenu, mere, biblioteksemne, placering, array
-from: 6ac15931
+from: ef5f171c
 ---
 
 ## Hvad du gør

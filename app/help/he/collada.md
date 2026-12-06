@@ -2,7 +2,7 @@
 title: ייצוא המודל כ-Collada או עבור Google Earth
 summary: כתיבת מודלי ה-IFC הפתוחים כקובץ Collada (.dae) ל-Blender ולתוכנות תלת-ממד אחרות, או כחבילת Google Earth (.kmz) הממוקמת במקומה על המפה.
 keywords: collada, dae, kmz, kml, google earth, blender, ייצוא, מיקום גאוגרפי, גיאורפרנס, קו רוחב, קו אורך, מיקום, תוכנות תלת-ממד
-from: 81cfec09
+from: a8e0d703
 ---
 
 {{ui:Collada}} בסרגל הכלים (או {{ui:Export Collada (.dae, .kmz)…}} בתפריט קובץ בסגנונות התפריט והרצועה) כותב את מה שפתוח כ-Collada 1.4.1: כל מודל שמוצג, ומודלים נוספים במקום שבו מיקמתם אותם.

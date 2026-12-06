@@ -2,7 +2,7 @@
 title: Analýza konstrukčního rámu
 summary: Síly, reakce a průhyby nosníků, sloupů a ztužidel modelu pod zatěžovacími stavy a kombinacemi, které nastavíte, uložené v IFC. Pomůcka pro analýzu, ne kontrola podle normy.
 keywords: analýza, jednotky, stopy a palce, zobrazovaná jednotka, statická analýza, návrhové kontroly, využití, válcovaný, svařovaný, AISC 360, EN 1993-1-1, analýza rámu, analytický model, metoda tuhosti, zatížení, zatěžovací stav, kombinace, stálé zatížení, proměnné zatížení, vlastní tíha, reakce, ohybový moment, posouvající síla, normálová síla, průhyb, deformovaný tvar, podpory, kloubově, vetknutí, uvolnění, zpráva, pdf, csv, craftscript, frame3d, nosníky, sloupy, prvky
-from: b93b58c4
+from: 65507b1b
 ---
 
 Karta {{ui:Analýza}} vpravo najde síly v nosnících, sloupech a ztužidlech otevřeného modelu, reakce v patách sloupů a to, jak moc se prvky ohýbají, pro zatížení, která zadáte.

@@ -2,7 +2,7 @@
 title: Sýna og fela hæðir, rými og brúnir
 summary: Slökktu á hæðum til að sjá inn í byggingu, sýndu herbergi og rými og kveiktu og slökktu á brúnalínunum.
 keywords: hæðir, kótar, gólf, fela, einangra, herbergi, rými, ifcspace, brúnir, sýnileiki, snið
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## Það sem þú gerir

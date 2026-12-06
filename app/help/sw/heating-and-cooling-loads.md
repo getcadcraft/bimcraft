@@ -2,7 +2,7 @@
 title: Kadiria mizigo ya joto na upoezaji
 summary: Upotevu wa joto wa kila chumba, joto lake kwa mwaka kwa siku-digrii na kilele chake cha upoezaji, kutoka kinachokifunga kwenye modeli na U-value ya kila kipengele, huku kila pembejeo ikionyeshwa. Ni msaada wa usanifu, si hesabu ya kufuata kanuni.
 keywords: nishati, joto, upoezaji, upotevu wa joto, mzigo wa joto, mzigo wa upoezaji, u-value, upitishaji wa joto, siku-digrii, hdd, uingizaji hewa, mabadiliko ya hewa, faida za ndani, faida ya jua, lambda, upitishaji, insulation, usanifu wa awali, uchambuzi, vyumba, nafasi
-from: ec312d20
+from: 28bcb3f6
 ---
 
 Kwenye kichupo cha {{ui:Daylight}}, baada ya {{ui:Calculate}}, fungua {{ui:Heating and cooling loads}} kisha ubofye {{ui:Work out the loads}}. Kila chumba kinapata **upotevu wake wa joto** siku ya baridi ya usanifu, **joto lake kwa mwaka** na **kilele chake cha upoezaji** siku ya joto. Hakuna kinachopakiwa; hakuna kinachobadilika kwenye modeli isipokuwa uandike U-value.

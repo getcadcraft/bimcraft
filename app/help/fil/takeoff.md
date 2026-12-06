@@ -2,7 +2,7 @@
 title: Quantities papuntang TakeoffCraft
 summary: Isang click lang para ipadala ang mga quantity ng model sa TakeoffCraft — mga pader ayon sa uri, bubong ayon sa sloped area, ridges, hips at valleys, pundasyon, pinto at bintana, cabinet, electrical device, floor area at lumber cut list — nakamarkahan sa plan ng bawat level, kasama ang mga assembly ng trade pack sa mga item.
 keywords: takeoff, quantity takeoff, tantya, pagtantya, listahan ng materyal, bill of materials, takeoffcraft, quantities, lawak ng pader, lawak ng bubong, squares, footing, kongkreto, cubic yards, cut list, lumber, trade pack, assembly
-from: c5a745af
+from: 62170c53
 ---
 
 ## Ano ang gagawin mo

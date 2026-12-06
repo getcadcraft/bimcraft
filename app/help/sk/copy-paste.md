@@ -2,7 +2,7 @@
 title: Kopírovanie, prilepenie a duplikovanie položiek knižnice
 summary: Skopírujte umiestnenú položku knižnice a prilepte ju tam, kam kliknete, priamo vedľa originálu alebo do iného modelu; vlastnosti akéhokoľvek iného prvku skopírujte ako text; vráťte späť a znova vykonajte zmenu.
 keywords: kopírovať, prilepiť, duplikovať, schránka, prilepiť na rovnaké miesto, vystrihnúť, zmazať, vybrať všetko, späť, znova, ponuka úprav, viac, položka knižnice, umiestnenie, opakovanie, pole
-from: 6ac15931
+from: ef5f171c
 ---
 
 ## Čo budete robiť

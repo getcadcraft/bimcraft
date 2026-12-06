@@ -2,7 +2,7 @@
 title: Mērīt attālumus, virsmu laukumus un atrašanās vietas 3D
 summary: Mēriet starp diviem IFC modeļa punktiem ar piesaisti stūriem un malām, nolasiet starpību pa X, Y un Z un izmēriet plakanas virsmas laukumu.
 keywords: mērīt, mērījums, attālums, garums, izmērs, laukums, virsmas laukums, piesaistīt, stūris, mala, mērlente, lineāls, atstarpe, atrašanās vieta, ģeogrāfiskais platums, ģeogrāfiskais garums, lat long, koordinātes, georeferencēšana, kartes pārveidojums, EPSG, uzmērījums, austrumu koordinātes, ziemeļu koordinātes, WGS 84, datums
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## Ko jūs darīsiet

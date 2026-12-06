@@ -2,7 +2,7 @@
 title: Mga punto para sa setting out, at mga as-built check
 summary: Bilangan ang mga lugar na ise-set out ng crew mula sa model — gitna ng column, dulo ng pader, anchor bolt, sleeve, anumang element na pipiliin mo — isulat ang mga ito para sa total station, pagkatapos basahin pabalik ang as-built na mga punto ng crew at tingnan kung ano ang lumihis.
 keywords: layout points, setting out, set out, stake out, staking, total station, survey, point file, csv, txt, pnezd, penzd, xyz, northing, easting, elevation, as built, as-built, check, tolerance, paglihis, anchor bolts, gitna ng column, dulo ng pader, sleeves, survey coordinates, map conversion
-from: acea9606
+from: 00e14a8c
 ---
 
 Ginagawa ng tab na {{ui:Points}} sa kanan ang mga punto na ise-set out ng crew sa site mula sa bukas na model, at sinusuri ang mga punto na sinusukat nila pagkatapos.

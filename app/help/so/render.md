@@ -2,7 +2,7 @@
 title: Samee sawir moodelka
 summary: Samee sawir maalinta ah oo ka mid ah muuqaalka 3D: samada, qorrax meeshii latitude-ka goobtu ka dhigayso, hooska jilicsan, daaqadaha muraayadda; WebGPU-ga, path traced kaarka garaafyada oo leh samooyin, kamarad, isku-darka iftiinka, grading, hoos iyo safka rendarka.
 keywords: render, preset, presets, scene preset, gudaha, dibadda, muuqaalka goynta, habeen, hal riix, rendering, path tracing, path traced, ray tracing, global illumination, reflections, refraction, tayo sare, sawir, photo, photoreal, realistic, picture, image, png, still, sky, sun, daylight, shadows, soft shadows, ambient occlusion, glass, windows, metal, materials, exposure, brightness, overcast, dusk, studio, presentation, visualization, webgpu, denoise, physical sky, hdri, ies, depth of field, panorama, white balance, light mixing, render elements, exr, 16-bit png, fog, caustics, render queue
-from: beb74cc7
+from: fe98df4c
 ---
 
 {{ui:Render}} toolbar-ka ku jira wuxuu sameeyaa sawir muuqaalka 3D ah oo u eg maalinta: samada, qorrax meeshii latitude-ka goobtu ka dhigayso, hooska jilicsan, iftiin ka yimaada samada oo dhan oo xoogsada geeska, iyo midab u eg muraayad ama bir. Moodelka iyo faylka lama beddelo.

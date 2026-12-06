@@ -2,7 +2,7 @@
 title: "İklim gelecekleri: 2050 ve 2080 sel, sıcak ve orman yangını"
 summary: "Sel, enerji yılı ve orman yangını taramasını bir iklim veri paketinden gelen gelecek iklimle yeniden çalıştırın (SSP2-4.5 ve SSP5-8.5 senaryoları, 2050 ve 2080 yılları); sonuçları mevcut durumla yan yana sunun."
 keywords: iklim, iklim değişikliği, gelecek, 2050, 2080, ssp, cmip6, senaryo, deniz seviyesi, sel, sıcak, hava durumu dosyası, epw, morph, energyplus, orman yangını, çalı yangını, yangın hava durumu
-from: 224ecd08
+from: 2ca4d3c5
 ---
 
 İklim rakamları uygulamadan değil, bir **veri paketinden** gelir. {{ui:İklim gelecekleri}} eklentisini Ayarlar › Eklentiler bölümünden açın ya da {{ui:İklim geleceği}} bloğunda kendi paket dosyanızı yükleyin.

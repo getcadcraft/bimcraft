@@ -2,7 +2,7 @@
 title: Het model exporteren als Collada of voor Google Earth
 summary: Schrijf de geopende IFC-modellen als Collada-bestand (.dae) voor Blender en andere 3D-programma's, of als Google Earth-pakket (.kmz) geplaatst waar het model op de kaart staat.
 keywords: collada, dae, kmz, kml, google earth, blender, exporteren, geolocatie, georeferentie, breedtegraad, lengtegraad, locatie, 3D-programma's
-from: 81cfec09
+from: a8e0d703
 ---
 
 {{ui:Collada}} op de werkbalk (of {{ui:Collada exporteren (.dae, .kmz)…}} in het menu Bestand van de menu- en lintstijlen) schrijft wat open is als Collada 1.4.1: elk model dat getoond wordt, samengevoegde modellen op de plaats waar u ze hebt gezet.

@@ -2,7 +2,7 @@
 title: Voer die model uit as Collada of vir Google Earth
 summary: Skryf die oop IFC-modelle as 'n Collada-lêer (.dae) vir Blender en ander 3D-programme, of as 'n Google Earth-pakket (.kmz) wat geplaas is waar die model op die kaart is.
 keywords: collada, dae, kmz, kml, google earth, blender, voer uit, geolokasie, georeferensie, breedtegraad, lengtegraad, ligging, 3D-programme
-from: 81cfec09
+from: a8e0d703
 ---
 
 {{ui:Collada}} op die werkbalk (of {{ui:Voer Collada uit (.dae, .kmz)…}} in die Lêer-kieslys van die kieslys- en lintstyle) skryf wat oop is as Collada 1.4.1: elke model wat gewys word, gekoppelde modelle waar jy hulle geplaas het.

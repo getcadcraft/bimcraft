@@ -2,7 +2,7 @@
 title: Fur oo dhoofi faylasha IFC5 alpha (IFCX)
 summary: Ikhtiyaar tijaabo ah oo ku saabsan qaabka faylka IFC5 alpha (.ifcx): fur fayl oo leh lakabyadiisa, arag waxa akhrintu aysan hubin karin, oo dhoofi moodeelada furan. Qaabku weli waa isbeddelayaa, marka hore akhri.
 keywords: ifc5, ifcx, alpha, buildingsmart, json, lakab, schema, tijaabo, tirooyin, qto, dhoofin, soo gelin
-from: cffe1669
+from: 410b2b5e
 ---
 
 IFC5 alpha (faylka dhamaadkiisu yahay {{ui:.ifcx}}) waa qaabka faylka buildingSMART weli naqshadaysa. Ma aha mid dhammaystiran: faylasha, iyo sida aannu u akhrinno, way isbedeli karaan. Taasi waa sababta tani u tahay ikhtiyaar tijaabo iyo sababta akhrintu marka hore timaado.

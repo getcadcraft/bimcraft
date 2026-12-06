@@ -2,7 +2,7 @@
 title: Giai đoạn dự án, từ bản yêu cầu đến chỉ thị hiện trường
 summary: Bắt đầu từ bản yêu cầu với diện tích mục tiêu và xem các phòng đạt hoặc thiếu khi bạn vẽ, so sánh các phương án ý tưởng với bản yêu cầu, liên kết đặc tả kỹ thuật và chi tiết với các kiểu, xem xét bản vẽ thi công xưởng và ghi chỉ thị hiện trường theo cấu kiện.
 keywords: bản yêu cầu, bảng thống kê không gian, diện tích mục tiêu, đạt, thiếu, phòng, phương án ý tưởng, phương án, khối tích, ngân sách, đặc tả kỹ thuật, đặc tả, chi tiết, chi tiết thi công, kiểu, bản vẽ thi công xưởng, xem xét, phê duyệt, nộp lại, chỉ thị hiện trường, bản sửa đổi, nguyên nhân, hiện trường, giai đoạn
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## Bạn sẽ làm gì

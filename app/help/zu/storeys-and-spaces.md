@@ -2,7 +2,7 @@
 title: Bonisa futhi ufihle izitezi, izindawo kanye nemiphetho
 summary: Vala izitezi ukuze ubone ngaphakathi kwesakhiwo, bonisa amagumbi nezindawo, bese uvula noma uvale imigqa yemiphetho.
 keywords: izitezi, amaleveli, amafloor, fihla, hlukanisa, amagumbi, izindawo, ifcspace, imiphetho, ukubonakala, isigaba
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## Okuzokwenza

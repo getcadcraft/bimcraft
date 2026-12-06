@@ -2,7 +2,7 @@
 title: Hlinzeka imodeli njenge-USD
 summary: Bhala amamodeli e-IFC avulekile njenge-USD ukuze kurenderwe, kuhlanganiswe isimo nezinye izinhlelo ze-3D, kugcinwe ikilasi le-IFC, i-GlobalId nezici zento ngayinye.
 keywords: usd, usda, usdc, usdz, openusd, hlinzeka, ifc, globalid, izici, izitezi, izinkambu, ukuhlanganiswa kwesimo, ukurenda, archviz
-from: 2be5f7b8
+from: 579b7d32
 ---
 
 Ebhalini lamathuluzi, {{ui:USD}} ibhala lokho okuvuliwe (zonke izimodeli, ezihlanganisiwe lapho uzibeke khona) njengefayela elilodwa le-USD.

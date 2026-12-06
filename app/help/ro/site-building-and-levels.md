@@ -2,7 +2,7 @@
 title: Amplasamentul, clădirea de pe el și nivelurile ei
 summary: Desenați conturul amplasamentului, plasați și rotiți clădirea pe amplasament, adăugați niveluri la înălțimi date sau împărțiți înălțimea clădirii, și desenați pe nivelul ales.
 keywords: amplasament, plan de amplasament, linie de retragere, retragere, servitute, drept de trecere, limită de proprietate, lot, parcelă, limită, amplasare clădire, rotire clădire, plasare clădire, niveluri, etaje, adăugare niveluri, împărțire înălțime, cotă de la etaj la etaj, IfcSite, IfcBuilding, IfcBuildingStorey, structură spațială
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Ce veți face

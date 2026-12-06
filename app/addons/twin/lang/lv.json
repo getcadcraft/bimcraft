@@ -22,5 +22,7 @@
   "bt.fit.note": "Šeit tiek pārbaudītas iekārtu kastes pret sienu cietajām daļām plānā un augstumā. Durvis un logi netiek pārbaudīti, un plūsmas maršruts neņem vērā sienas.",
   "bt.carries": "Ēkas modelis satur telpas, sienas un līmeņus, bet ne to, kā darbojas mašīnas: ātrumi, laiki un vadības loģika ir tie, kas iestatīti izkārtojumā un zemāk esošajā panelī. Šeit nekas nav drošības validācija.",
   "bt.undo.layout": "Plūsmas izkārtojums",
-  "bt.undo.anchor": "Plūsmas izkārtojuma vieta"
+  "bt.undo.anchor": "Plūsmas izkārtojuma vieta",
+  "bt.x": "X (mm)",
+  "bt.y": "Y (mm)"
 }

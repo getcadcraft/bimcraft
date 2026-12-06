@@ -1,6 +1,6 @@
 ---
 title: Draw at full size, annotate by scale
-summary: The building is always drawn at full size. Text, dimensions, tags, room names, grid bubbles and symbols are sized on paper, in millimetres as printed, and keep that size when a drawing's scale changes from 1:100 to 1:50.
+summary: The building is always drawn at full size. Text, dimensions, tags, room names, grid bubbles and symbols are sized on paper, in millimeters as printed, and keep that size when a drawing's scale changes from 1:100 to 1:50.
 section: tasks
 order: 27
 keywords: annotation scale, annotative, text size, text height, paper height, dimension text size, tag size, room name size, grid bubble, symbol size, drawing scale, 1:50, 1:100, office standard, lettering, draw at 1:1, full size, sheet text
@@ -13,15 +13,17 @@ Set how tall the lettering of your drawings is on paper, once for the building. 
 ## How it works
 
 - The model is full size. A wall 10 m long is 10 000 mm long at every scale.
-- An annotation has a **paper height**: the height of a capital letter on the printed sheet, in millimetres.
+- An annotation has a **paper height**: the height of a capital letter on the printed sheet, in millimeters.
 - At a scale of 1:100 a 2.5 mm text is 250 mm tall in the model; at 1:50 it is 125 mm. On paper it is 2.5 mm both times.
-- Plan symbols (electrical, plumbing) are drawn in paper millimetres and follow the same rule.
+- Plan symbols (electrical, plumbing) are drawn in paper millimeters and follow the same rule.
 
 ## Steps
 
 1. Open the project browser. Under {{ui:Sheets}} click {{ui:Annotation sizes…}}.
-2. Type a height in millimetres for the kinds you want to set: {{ui:Notes and labels}}, {{ui:Dimension text}}, {{ui:Tags and level names}}, {{ui:Room names}}, {{ui:Grid bubble letters}}, {{ui:View titles on sheets}} and {{ui:Schedule text}}. An empty box keeps BimCraft's own size, shown in grey.
+2. Type a height in millimeters for the kinds you want to set: {{ui:Notes and labels}}, {{ui:Dimension text}}, {{ui:Tags and level names}}, {{ui:Room names}}, {{ui:Grid bubble letters}}, {{ui:View titles on sheets}} and {{ui:Schedule text}}. An empty box keeps BimCraft's own size, shown in gray.
 3. Click {{ui:Save}}. It is one step you can undo.
+
+The same dialog sets the shape and second line of door and window tags: see [Doors and windows](topic:doors-and-windows), Tag shapes.
 
 Every sheet, the drawing set, the plan PDF and the elevations and sections use the sizes from then on. The gap between a dimension line and its text, the size of a grid bubble and the height of a schedule row grow with their text.
 
@@ -44,7 +46,7 @@ A regulation pack can give the text heights its place asks for (the Building reg
 
 ## What you should see
 
-- The same text height in millimetres on a sheet at 1:100 and on a sheet at 1:50, while the plan itself is twice as large at 1:50.
+- The same text height in millimeters on a sheet at 1:100 and on a sheet at 1:50, while the plan itself is twice as large at 1:50.
 - The sizes travel with the building: they are saved in its IFC file.
 
 ## Good to know

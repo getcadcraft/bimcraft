@@ -2,7 +2,7 @@
 title: Fűtési és hűtési terhelések becslése
 summary: Minden helyiség hővesztesége, éves fűtése fokosnapokkal és hűtési csúcsa, a modellben őt határoló elemekből és minden elem U-értékéből, a bemenetek láthatóan megjelenítve. Tervezési segédeszköz, nem megfelelőségi számítás.
 keywords: energia, fűtés, hűtés, hőveszteség, hőterhelés, hűtési terhelés, u-érték, hőátbocsátási tényező, fokosnap, hdd, szellőzés, légcsere, belső nyereség, napenergia-nyereség, lambda, hővezetési tényező, szigetelés, korai tervezés, elemzés, helyiségek, terek
-from: ec312d20
+from: 28bcb3f6
 ---
 
 A {{ui:Természetes fény}} lapon, a {{ui:Számítás}} után nyissa meg a {{ui:Fűtési és hűtési terhelések}} részt, és kattintson a {{ui:A terhelések kiszámítása}} gombra. Minden helyiség megkapja a **hőveszteségét** egy hideg tervezési napon, az **éves fűtését** és a **hűtési csúcsát** egy meleg napon. Semmi sem kerül feltöltésre; a modellben semmi sem változik, hacsak nem ír be U-értéket.

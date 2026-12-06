@@ -2,7 +2,7 @@
 title: 依 IDS 檢查模型是否符合客戶要求
 summary: 載入收到的 .ids 檔案，交付 IFC 前在問題清單中查看每個不符合規範的元素。
 keywords: ids, 資訊交付規範, buildingSMART, 要求, 交付, 檢查, 驗證, 品質保證, eir, bep, 屬性, 分類, 材料, 採購
-from: 7b960222
+from: bfb7e801
 ---
 
 ## 作業內容

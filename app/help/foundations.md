@@ -29,7 +29,7 @@ Pick the foundation (click inside the building with {{ui:Foundation}}, or click 
 Sizes marked **auto** come from the walls: footings 12", 15" or 23" wide for one, two or three stories on a slab or stem walls, 18", 22" or 27" over a crawlspace or basement, and 4" wider under masonry or concrete walls. Type a size to set your own; type `0` to go back to auto.
 
 :::warning
-The automatic sizes are labelled defaults for typical light-frame houses, not engineering. A designer or engineer checks footings, depths and walls for the soil, the frost depth and the loads.
+The automatic sizes are labeled defaults for typical light-frame houses, not engineering. A designer or engineer checks footings, depths and walls for the soil, the frost depth and the loads.
 :::
 
 ## What's saved

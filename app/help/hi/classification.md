@@ -2,7 +2,7 @@
 title: वर्गीकरण कोड (Uniclass, OmniClass, UniFormat)
 summary: हर एलिमेंट और टाइप को वर्गीकरण कोड दें, चुनें कि प्रोजेक्ट कौन सी प्रणालियाँ उपयोग करता है, ऐप के साथ आई Uniclass तालिकाएँ खोजें, अपने दफ़्तर की लाइसेंस वाली तालिकाएँ लोड करें, और कोड शेड्यूल में दिखाएँ। कोड दूसरे सॉफ़्टवेयर के लिए IFC फ़ाइल में लिखे जाते हैं।
 keywords: वर्गीकरण, वर्गीकृत करें, कोड, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, तालिका, एलिमेंट कोड, टाइप कोड, डिफ़ॉल्ट कोड, IfcClassification, IfcClassificationReference, cobie, शेड्यूल कॉलम, csv, लाइसेंस, license
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## आप क्या करेंगे

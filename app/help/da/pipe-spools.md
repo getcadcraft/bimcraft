@@ -2,7 +2,7 @@
 title: Stålrørsspools og spoolark
 summary: Skær et stålrør med stumpsvejsning i spools med en længste længde og ved de feltsvejsninger, du placerer, nummerér dem, og hent et spoolark pr. spool (3D-visning, skærelængder, fittings, svejsninger, stykliste) som PDF og CSV; kanaler får en skæreliste med lige stykker.
 keywords: spool, spools, spoolark, isometrisk, fremstilling, præfabrikation, feltsvejsning, værkstedssvejsning, stumpsvejsning, skærelængde, skæreliste, stykliste, bom, stålrør, schedule 40, linjenummer, kanalskæreliste, kanaldele
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## Hvad du skal gøre

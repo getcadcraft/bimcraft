@@ -2,7 +2,7 @@
 title: Marquer les éléments comme contrôlés ou vérifiés sur chantier
 summary: Un élément lu depuis un PDF ou un scan n'est pas vérifié tant que vous ne l'avez pas contrôlé. Marquez les éléments comme contrôlés, ou comme vérifiés sur chantier (LOD 500) avec la personne qui les a mesurés, quand et comment, puis remettez un modèle tel que construit qui indique lequel est lequel.
 keywords: non vérifié, vérifié, contrôlé, vérifié sur chantier, tel que construit, as-built, lod 500, clôture, remise, mesuré sur site, mètre ruban, laser, scan, relevé, bâtiment existant, transformation, marquer comme contrôlé, vérification, étape 7
-from: df35d908
+from: a5c1e115
 ---
 
 ## Ce que vous allez faire

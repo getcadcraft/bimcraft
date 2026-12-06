@@ -2,7 +2,7 @@
 title: Kotiraj mrežu
 summary: Prikaži razmak između susjednih linija mreže i ukupnu veličinu mreže na osnovi svakog sprata, sačuvano u IFC-u i prati mrežu kad se linije promijene.
 keywords: mreža, dimenzije mreže, kota, razmak, polja, ukupna veličina, oznake, stupna mreža, osnova, list
-from: aaea5d08
+from: 731c6299
 ---
 
 ## Šta ćeš uraditi

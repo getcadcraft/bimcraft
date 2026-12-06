@@ -2,7 +2,7 @@
 title: Vlerëso dritën e ditës në çdo dhomë
 summary: Faktori mesatar i dritës së ditës për çdo dhomë nga dritaret e saj, sipërfaqet e brendshme dhe qielli që sheh çdo dritare, me këndin e qiellit të matur në model. Një vlerësim i hershëm i projektimit, jo një simulim apo kontroll kodi.
 keywords: dritë dite, faktor i dritës së ditës, faktor mesatar i dritës së ditës, adf, komponentja vertikale e qiellit, vsc, fitim diellor, diell, g-value, rrjetë, ndarje e fluksit, komponentja e qiellit, komponentja e reflektuar brenda, dritë natyrale, dritare, xhami, kënd qielli, pengesë, mbivendosje, ballkon, streh, reflektancë, transmetancë, projektim i hershëm, analizë, dhoma, hapësira
-from: 5f300a78
+from: e38556ad
 ---
 
 Skeda {{ui:Drita e ditës}} në panelin e djathtë llogarit **faktorin mesatar të dritës së ditës** të çdo dhome: sa nga drita e një qielli me re jashtë arrin në dhomë, në mesatare, si përqindje. Lexon dhomat (hapësirat) dhe dritaret e modelit IFC të hapur. Asgjë nuk ndryshohet në model dhe asgjë nuk ngarkohet.

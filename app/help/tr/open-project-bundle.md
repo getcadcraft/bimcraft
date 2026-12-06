@@ -2,7 +2,7 @@
 title: Proje paketini açın
 summary: Proje paketi, bir modeli, görünümlerini, düzenlerini ve özellik gruplarını içeren tek bir zip dosyasıdır. Açın, bir görünümü katı ve katmanlarıyla gösterin, bir düzeni açın ve özellikleri projenin kendi gruplarında görün.
 keywords: paket, proje paketi, ccbundle, zip, görünümler, görünüm haritası, düzenler, düzen kitabı, katman kombinasyonu, özellik grupları, standartlar, pln, şablon
-from: b5b86e8f
+from: f027c25d
 ---
 
 ## Ne yapacaksınız

@@ -2,7 +2,7 @@
 title: İnsanları binada gəzdirin
 summary: Otaqlarınız, qapılarınız və pilləkənlərinizlə təxliyə və ya normal günün gəlişləri; bina daraldığı yerdə növbələr, hər otaqdan çıxışa ən uzun yol və nəticələr Problemlər kimi. Dizayn qərarları üçün kobud izdiham modeli, yanğın təhlükəsizliyi sertifikatı deyil.
 keywords: insanlar, təxliyə, çıxış, qaçış, gediş məsafəsi, növbə, izdiham, axın, qapı eni, pilləkənlər, gəlişlər, darboğaz, simulyasiya, sakinlər, piyada, nə olar, bloklanmış qapı
-from: 84aa8920
+from: 7edf7023
 ---
 
 {{ui:Binadakı insanlar}} bölməsi sol paneldə açıq IFC modelinin otaqlarından, qapılarından və pilləkənlərindən insanları keçirir. Modeldə heç nə dəyişmir və heç nə yüklənmir.

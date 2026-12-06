@@ -2,7 +2,7 @@
 title: Etapas del proyecto, desde el resumen hasta las instrucciones de obra
 summary: Empiece con un resumen que tenga áreas objetivo y vea si se cumplen o faltan mientras dibuja, compare opciones de concepto contra él, vincule especificaciones y detalles a los tipos, revise planos de taller y registre instrucciones de obra en los elementos.
 keywords: resumen, cuadro de áreas, área objetivo, cumple, falta, espacios, opciones de concepto, opciones, volumetría, presupuesto, especificación, especificación, detalle, detalle constructivo, tipo, plano de taller, revisar, aprobar, reenviar, instrucción de obra, revisión, causa, obra, etapa
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## Lo que hará

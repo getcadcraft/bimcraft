@@ -35,5 +35,6 @@
   "room.model": "ماڈل سے کمرہ",
   "room.pick": "کمرہ منتخب کریں…",
   "room.none": "ماڈل میں ابھی کوئی کمرہ نہیں",
-  "err.noroom": "وہ کمرہ اب ماڈل میں نہیں ہے۔"
+  "err.noroom": "وہ کمرہ اب ماڈل میں نہیں ہے۔",
+  "hazard.option": "{label} — {area} m² پر {density} mm/min"
 }

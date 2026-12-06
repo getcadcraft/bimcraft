@@ -2,7 +2,7 @@
 title: Isbarbardhig scan-ka moodelka iyo jadwalka 4D
 summary: Xukun ku bixi walax kasta oo moodelka ah marka la barbardhigo daruuro dhibcood oo furan (la dhisay, qayb ahaan, la waayay, aan la gaarin), eeg boqolkiiba la dhisay, midabka moodelka iyada oo loo eegayo, iyo marka jadwal 4D la soo rogo, liis walxaha ka dambeeya ama ka horreeya maalinta 4D.
 keywords: scan, daruuro dhibcood, horumar, boqolkiiba dhammaystiran, la dhisay, la waayay, dambeeya jadwalka, horreeya jadwalka, 4D, horumarka goobta, kala duwanaansho, as-built, scanka laser, drone, isbarbardhig
-from: 6fdc9003
+from: e1bb2ce0
 ---
 
 Fur IFC, fur daruuro dhibcood oo ku dhinac ah (eeg [Daruuraha dhibcaha](topic:point-clouds)) oo dhig moodelka. Qaybta {{ui:Isbarbardhig scan-ka moodeelka}} waxay ka muuqataa panelka midig inta daruurta la furan tahay.

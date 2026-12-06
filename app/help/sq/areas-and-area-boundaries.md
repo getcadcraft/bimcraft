@@ -2,7 +2,7 @@
 title: Sipërfaqet dhe kufijtë e sipërfaqeve
 summary: Mat sipërfaqen bruto të ndërtesës ose sipërfaqen me qira brenda vijave kufi që vizaton ose i merr nga muret, dhe listo sipërfaqet në një tabelë.
 keywords: sipërfaqe, kufi sipërfaqeje, skemë sipërfaqeje, sipërfaqe bruto e ndërtesës, sipërfaqe bruto e dyshemesë, GFA, me qira, plan sipërfaqesh, tabelë sipërfaqesh, zgjidh muret, nuk është e mbyllur
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## Çfarë do të bësh

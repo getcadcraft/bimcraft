@@ -2,7 +2,7 @@
 title: Stima dei carichi di riscaldamento e raffrescamento
 summary: La dispersione termica di ciascun locale, il suo riscaldamento annuo in gradi giorno e il picco di raffrescamento, a partire da ciò che lo delimita nel modello e dalla trasmittanza termica U di ciascun elemento, con ogni dato in ingresso mostrato. Uno strumento di progetto, non un calcolo di conformità.
 keywords: energia, riscaldamento, raffrescamento, dispersione termica, carico termico, carico di raffrescamento, trasmittanza termica, U-value, gradi giorno, hdd, ventilazione, ricambi d'aria, apporti interni, apporti solari, lambda, conducibilità, isolamento, progettazione preliminare, analisi, locali, spazi
-from: ec312d20
+from: 28bcb3f6
 ---
 
 Nella scheda {{ui:Luce naturale}}, dopo {{ui:Calcola}}, aprire {{ui:Carichi di riscaldamento e raffrescamento}} e fare clic su {{ui:Calcola i carichi}}. Ogni locale riceve la sua **dispersione termica** in una giornata fredda di progetto, il suo **riscaldamento annuo** e il suo **picco di raffrescamento** in una giornata calda. Nulla viene caricato in rete; nulla nel modello cambia, salvo che si digiti una trasmittanza U.

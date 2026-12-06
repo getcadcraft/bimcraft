@@ -2,7 +2,7 @@
 title: Eksporto modelin si Collada ose për Google Earth
 summary: Shkruaj modelet IFC të hapura si skedar Collada (.dae) për Blender dhe programe të tjera 3D, ose si paketë Google Earth (.kmz) të vendosur aty ku është modeli në hartë.
 keywords: collada, dae, kmz, kml, google earth, blender, eksporto, gjeolokacion, georeferencë, gjerësi gjeografike, gjatësi gjeografike, vendndodhje, programe 3d
-from: 81cfec09
+from: a8e0d703
 ---
 
 {{ui:Collada}} në shiritin e veglave (ose {{ui:Export Collada (.dae, .kmz)…}} te menyja Skedar e stileve me menu dhe shirit) shkruan atë që është hapur si Collada 1.4.1: çdo model që shfaqet, modelet e federuara aty ku i keni vendosur.

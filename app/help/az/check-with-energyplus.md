@@ -2,7 +2,7 @@
 title: EnergyPlus ilə istilik və soyutmanı yoxlayın
 summary: Modeli EnergyPlus faylı kimi yazın və ya brauzerdə EnergyPlus 26.2.0 versiyasını işlədin, onun layihə yüklərini sürətli istilik və soyutma köməkçisi ilə müqayisə edin. Erkən layihə mərhələsi üçün ikinci fikirdir, uyğunluq hesablaması deyil.
 keywords: energyplus, enerji simulyasiyası, layihə günü, istilik yükü, soyutma yükü, hava məlumatı faylı, epw, idf, istilik kütləsi, illik enerji, simulyasiya
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## Nə edəcəksiniz

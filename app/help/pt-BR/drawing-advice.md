@@ -2,7 +2,7 @@
 title: Dicas de desenho: tamanhos fora do usual são feitos, com um aviso
 summary: O BimCraft faz o que você pede. Um tamanho fora do usual vira um aviso em Problemas; ele nunca impede você de desenhar ou salvar.
 keywords: dica, aviso, problemas, recusado, não desenha, muito pequeno, muito estreito, mínimo, limite, largura de escada, espelho, piso, pilar, rampa, tamanho de porta, linha de eixo, altura de nível, água-furtada, escada em caracol, declividade de plataforma, parede curta, sem bloqueios
-from: e94bac6e
+from: 2755dfe2
 ---
 
 ## O que você vai fazer

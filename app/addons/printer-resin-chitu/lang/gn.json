@@ -1,5 +1,7 @@
 {
   "@locale": "gn",
+  "@name": "Avañeʼẽ",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Chitubox CBDDLP ha CTB (versiones 2 a 5)",
   "opt.aa": "Niveles de suavizado de bordes",
   "opt.aa.1": "1 (ninguno)",

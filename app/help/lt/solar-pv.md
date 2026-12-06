@@ -2,7 +2,7 @@
 title: Saulės PV moduliai, šešėliavimas ir išeiga
 summary: Montuokite saulės modulius ant stogų arba ant žemės, apskaičiuokite jų šešėliavimą pagal modelį, įvertinkite metinę energiją, parinkite grandinių dydį ir sudarykite vienlinijės schemos duomenis. Visi įvesties duomenys rodomi, o pradinis modulis ir nuostoliai yra bendriniai.
 keywords: saulė, pv, fotovoltinis, masyvas, modulis, stogas, šešėliavimas, išeiga, kwh, kwp, grandinių dydis, keitiklis, vienlinijė, vienlinijė schema, polinkis, azimutas, eilių tarpas
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## Ką darysite

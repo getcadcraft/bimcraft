@@ -2,7 +2,7 @@
 title: Ver o que se desgasta ao longo de cincuenta anos
 summary: As xanelas, portas, acabados e cuberta que contén o modelo, a súa vida útil, os anos en que se substitúe cada un e o custo por ano, e o seu valor actual cando se indica un custo por unidade.
 keywords: ciclo de vida, vida útil, substitución, mantemento, custo, valor actual, desconto, inflación, 50 anos, xanelas, pintura, cuberta, acabados, custo total
-from: 1b849545
+from: 389136eb
 ---
 
 A sección {{ui:Life-cycle view}} do panel esquerdo lista o que contén o modelo e que se desgasta, e cando se substitúe durante o período de estudo (50 anos para comezar). Non se muda nada do modelo.

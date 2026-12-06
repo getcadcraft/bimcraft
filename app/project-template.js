@@ -25,6 +25,7 @@ import { ModelWriter } from './model-write.js';
 import { op } from './model-ops.js';
 import { ids, val } from './ifc-util.js';
 import { readLevels } from './model-levels.js';
+import { clearValuesOp } from './project-info.js';
 
 export const TEMPLATE_PSET = 'CadCraft_Template';
 export const FORMAT = 'cadcraft-bim-template 1';
@@ -62,6 +63,7 @@ export async function templateBytes(bytes, { WebIFC, IfcModel, name, style = nul
       if (!list.length) break;
       ie.remove(list);
     }
+    ed.modelChange(clearValuesOp());   // MW.83: project information keeps its groups and fields, not the values
     ed.modelChange(op((wr) => {
       // rooms and wall dimensions go too; drafting, section lines and grids stay (they belong to the views)
       const drop = [...ids(wr.api, wr.mid, 'IFCSPACE')];

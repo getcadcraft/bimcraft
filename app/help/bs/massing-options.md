@@ -2,7 +2,7 @@
 title: Varijante mase uporedo
 summary: Čuvajte nekoliko varijanti mase u istom modelu, jednu učinite tekućom, provjerite je prema građevinskim linijama i služnostima lokacije, uvezite masu iz ModelCraft i razradite izabranu varijantu u zidove i podove.
 keywords: masa, varijanta, varijante, skup varijanti, shema, koncept, koncepcijski dizajn, faza 2, alternative, uporedi varijante, tekuća varijanta, masa zgrade, guranje i povlačenje, modelcraft, civilcraft, bruto površina poda, tlocrt, zapremina, razrada mase, služnost, građevinska linija, povlačenje
-from: 69a01459
+from: 5cf06f59
 ---
 
 ## Šta ćete uraditi

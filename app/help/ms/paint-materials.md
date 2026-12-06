@@ -2,7 +2,7 @@
 title: Cat bahan pada dinding, lantai dan bumbung
 summary: Berikan elemen bahan seperti bata, papan dinding, sirap, kayu atau jubin, pada keseluruhan elemen atau pada satu sisi, disimpan dalam IFC dan dipaparkan dalam gambar yang dirender.
 keywords: cat, bahan, kemasan, kemasan permukaan, tekstur, bata, papan dinding, sirap, bumbung, kayu, batu, jubin, konkrit, stuko, rumput, kerikil, kaca, logam, sisi dinding, dalam, luar, kemasan lantai, bilik, gaya permukaan
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Cat}} pada bar alat membuka perpustakaan bahan di atas paparan 3D: bata dan blok, papan dinding, bumbung, kayu, batu, jubin, konkrit, stuko, tanah, kaca dan logam.

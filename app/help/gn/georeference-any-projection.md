@@ -2,7 +2,7 @@
 title: Georreferenciar con cualquier proyección
 summary: Omombe'u BimCraft-pe mba'e mapa sistema modelo coordenadas oiko, EPSG lista hetãva, UTM zona ojoguáva térã peteĩ proyección nde ojapóva, ha ojeporavo Ubicación, mapa capas ha nube de puntos-pe.
 keywords: proyección, sistema de coordenadas, crs, epsg, utm, zona utm, proyección personalizada, proj4, cadena proj, prj, wkt, georreferenciar, georreferenciación, conversión de mapa, ifcprojectedcrs, mis proyecciones, latitud, longitud, este, norte, lambert, gauss-kruger, state plane, red nacional
-from: 6894c1f2
+from: 4fd6c36f
 ---
 
 Plano hetave oñemoĩ mapa sistema-pe ndaha lista pyahúpe: UTM zona, red nacional, térã proyección peteĩ texto definición oñemboguaáva. {{ui:Medir}} › {{ui:Sistema de coordenadas…}} oheka nde sistema modelo ojeporavo.

@@ -2,7 +2,7 @@
 title: Guardeu les dades dels recursos i un registre de manteniment al model
 summary: Useu el model IFC lliurat per gestionar l'edifici: fabricant, model, número de sèrie, garantia i vida útil dels equips i els accessoris, i un registre del manteniment fet, tot escrit a l'IFC.
 keywords: lliurament, certificat de finalització, certificat d'ocupació, as-built, paquet de lliurament, recursos, inventari de recursos, gestió d'instal·lacions, fm, operacions, manteniment, servei, garantia, número de sèrie, codi de barres, fabricant, model, vida útil, lliurament, cobie, bessó digital, vençut, venciment, ordre de treball
-from: b84ac492
+from: ff3ac957
 ---
 
 La pestanya {{ui:Recursos}} del panell dret converteix el model IFC obert en un registre dels equips de l'edifici. Tot s'escriu al mateix IFC, en els conjunts de propietats i tasques propis de l'IFC, de manera que el següent programa que obri el fitxer també el llegeix. No es puja res i no cal cap servidor: deseu l'IFC per conservar-ho.

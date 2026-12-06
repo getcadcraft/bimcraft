@@ -2,7 +2,7 @@
 title: Isitish va sovutish yuklamalarini baholash
 summary: Har bir xonaning issiqlik yoʻqotishi, yil davomida isitishi (daraja-kunlar boʻyicha) va sovutish choʻqqisi — modeldagi chegaralar hamda har bir elementning U-qiymatidan, har bir kirish qiymati koʻrsatilgan holda. Loyihalash yordamchisi, muvofiqlik hisobi emas.
 keywords: energiya, isitish, sovutish, issiqlik yoʻqotishi, issiqlik yuklamasi, sovutish yuklamasi, u-qiymat, issiqlik oʻtkazuvchanlik, daraja-kunlar, hdd, shamollatish, havo almashinuvi, ichki tushumlar, quyosh issiqligi, lambda, oʻtkazuvchanlik, izolyatsiya, dastlabki loyihalash, tahlil, xonalar, boʻshliqlar
-from: ec312d20
+from: 28bcb3f6
 ---
 
 {{ui:Kunduzgi yorugʻlik}} yorligʻida, {{ui:Hisoblash}} dan keyin {{ui:Isitish va sovutish yuklamalari}} ni oching va {{ui:Yuklamalarni hisoblash}} ni bosing. Har bir xona sovuq loyiha kunida **issiqlik yoʻqotishi**ni, issiq kunda esa **yil davomidagi isitishi** va **sovutish choʻqqisini** oladi. Hech narsa yuborilmaydi; modeldagi hech narsa oʻzgarmaydi, faqat siz U-qiymat kiritsangina oʻzgaradi.

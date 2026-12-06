@@ -204,5 +204,14 @@
   "ec.u.give.floor": "Issiqlik yoʻqotishida {si} W/m²K U qiymatini qoʻllash ({n} ta pol plitasi, eng pastki qavat)",
   "ec.u.env.note": "Shift tugmasi cherdak jadvalining butun yigʻma U-koeffitsientini har bir tom elementiga (IfcRoof va tom sifatida belgilangan plitalar) yozadi; pol tugmasi koʻtarilgan pol jadvalining U-koeffitsientini eng pastki qavatning pol plitalariga yozadi. Har biri bitta ortga qaytarish qadami. Cherdak ostidagi tekis shift plitasi yozilmaydi: agar yuklamalar shu yerda toʻxtasa, qiymatni qoʻlda kiriting.",
   "ec.u.done.roof": "U {si} W/m²K ({u} Btu/h·ft²·°F) {n} ta tom elementiga yozildi.",
-  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) {n} ta pol plitasiga yozildi."
+  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) {n} ta pol plitasiga yozildi.",
+  "ec.err.no-model": "Avval modelni oching.",
+  "ec.err.u-range": "U-koeffitsiyent diapazondan tashqarida.",
+  "ec.err.pack": "Energiya kodi paketini oʻqib boʻlmadi: {why}",
+  "ec.lib.ribd.empty": "boʻsh",
+  "ec.lib.ribd.stray_end": "qator {n}: obyektsiz tugash",
+  "ec.lib.ribd.not_understood": "qator {n}: tushunarsiz",
+  "ec.lib.ribd.value": "qator {n}: qiymat tushunarsiz",
+  "ec.lib.ribd.not_closed": "oxirgi obyekt yopilmagan",
+  "ec.lib.ribd.no_ruleset": "qoidalar qatori yoʻq"
 }

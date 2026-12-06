@@ -2,7 +2,7 @@
 title: Meet afstande, vlakoppervlaktes en liggings in 3D
 summary: Meet tussen twee punte van 'n IFC-model met vasvang aan hoeke en rande, lees die verskil langs X, Y en Z, en meet die oppervlakte van 'n plat vlak.
 keywords: meet, meting, afstand, lengte, maat, oppervlakte, vlakoppervlakte, vasvang, hoek, rand, meetband, liniaal, speling, ligging, breedtegraad, lengtegraad, lat long, koördinate, georefereer, kaartomskakeling, EPSG, opmeting, ooskoördinate, noordkoördinate, WGS 84, datum
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## Wat jy gaan doen

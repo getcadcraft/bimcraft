@@ -2,7 +2,7 @@
 title: Reproducir una inundación, un viento o un sismo en el edificio
 summary: Agua que sube por las habitaciones, presión del viento en cada nivel o un sismo que sacude los niveles, reproducidos en una planta o un alzado con un control deslizante de tiempo. Modelos simples con sus supuestos enumerados; no es una verificación de normativa ni un diseño estructural.
 keywords: amenaza, inundación, viento, sismo, sísmico, deriva, balanceo, cortante basal, nivel de agua, clima, escenario, nivel del mar, reproducción, nivel, periodo
-from: ff0d34d1
+from: cf376286
 ---
 
 La sección {{ui:Reproducción de amenazas}} del panel izquierdo reproduce una amenaza sobre el modelo IFC abierto. No se cambia nada del modelo.

@@ -2,7 +2,7 @@
 title: Anggarkan cahaya siang dalam setiap bilik
 summary: Purata faktor cahaya siang bagi setiap bilik daripada tingkapnya, permukaan dalamannya dan langit yang dilihat setiap tingkap, dengan sudut langit diukur dalam model. Anggaran reka bentuk awal, bukan simulasi atau semakan kod.
 keywords: cahaya siang, faktor cahaya siang, purata faktor cahaya siang, adf, komponen langit menegak, vsc, perolehan suria, matahari, nilai-g, grid, fluks terbahagi, komponen langit, komponen pantulan dalaman, cahaya semula jadi, tingkap, kaca, sudut langit, halangan, bayang bertindih, balkoni, julur, pantulan, kebolehtelusan, reka bentuk awal, analisis, bilik, ruang
-from: 5f300a78
+from: e38556ad
 ---
 
 Tab {{ui:Cahaya siang}} dalam panel kanan mengira **purata faktor cahaya siang** setiap bilik: berapa banyak cahaya langit mendung di luar yang sampai ke bilik, secara purata, sebagai peratusan. Ia membaca bilik (ruang) dan tingkap model IFC yang dibuka. Tiada apa diubah dalam model dan tiada apa dimuat naik.

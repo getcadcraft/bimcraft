@@ -2,7 +2,7 @@
 title: Meta dagsbirtuna í hverju rými
 summary: Meðaldagsbirtustuðull hvers rýmis út frá gluggum þess, innri yfirborðum og himninum sem hver gluggi sér, með himinhorninu mælt í líkaninu. Frumhönnunarmat, ekki hermun eða athugun á reglum.
 keywords: dagsbirta, dagsbirtustuðull, meðaldagsbirtustuðull, adf, lóðrétt himinhluti, vsc, sólarhitun, sól, g-gildi, net, skipt flæði, himinhluti, innri endurkast, náttúrulegt ljós, gluggi, gler, himinhorn, hindrun, skuggi frá öðru, svalir, skyggni, endurkast, gegnumstreymi, frumhönnun, greining, rými, herbergi
-from: 5f300a78
+from: e38556ad
 ---
 
 {{ui:Dagsbirta}}-flipinn í hægra spjaldinu reiknar út **meðaldagsbirtustuðul** hvers rýmis: hversu stór hluti af ljósi himins í skýjuðu veðri nær inn í rýmið, að meðaltali, sem prósenta. Hann les rými (svæði) og glugga í opna IFC-líkaninu. Ekkert er breytt í líkaninu og engu er hlaðið upp.

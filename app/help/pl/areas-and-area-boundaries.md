@@ -2,7 +2,7 @@
 title: Pola i granice pól
 summary: Mierz powierzchnię brutto budynku lub powierzchnię najmu w granicach, które narysujesz albo wskażesz na ścianach, i wypisz pola w zestawieniu.
 keywords: pole, pola, granica pola, schemat pól, powierzchnia brutto budynku, powierzchnia brutto kondygnacji, GFA, najem, plan pól, zestawienie pól, wskaż ściany, nie zamknięte, pomieszczenia
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## Co zrobisz

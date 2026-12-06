@@ -2,7 +2,7 @@
 title: "Iqlim kelajagi: 2050 va 2080 yillardagi suv toshqini, issiqlik va oʻrmon yongʻini"
 summary: "Kelajakdagi iqlim bilan (SSP2-4.5 va SSP5-8.5 stsenariylari, 2050 va 2080 yillar) iqlim maʼlumotlar toʻplamidan suv toshqini, energiya yili va oʻrmon yongʻini skriningini qayta ishga tushiring, hozirgi holat bilan yonma-yon."
 keywords: iqlim, iqlim oʻzgarishi, kelajak, 2050, 2080, ssp, cmip6, stsenariy, dengiz sathi, suv toshqini, issiqlik, ob-havo fayli, epw, morph, energyplus, oʻrmon yongʻini, bushfayr, yongʻin ob-havosi
-from: 224ecd08
+from: 2ca4d3c5
 ---
 
 Iqlim raqamlari ilovadan emas, **maʼlumotlar toʻplamidan** keladi. Sozlamalar › Qoʻshimchalar boʻlimida {{ui:Iqlim kelajagi}} qoʻshimchasini yoqing yoki {{ui:Kelajakdagi iqlim}} blokida oʻz toʻplam faylingizni yuklang.

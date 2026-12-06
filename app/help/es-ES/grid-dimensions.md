@@ -2,7 +2,7 @@
 title: Acotar una retícula
 summary: Muestre la separación entre ejes contiguos y el tamaño total de la retícula en la planta de cada nivel, guardados en el IFC y siguiendo la retícula cuando cambian los ejes.
 keywords: retícula, cotas de retícula, cota, separación, crujías, tamaño total, círculos, retícula de pilares, planta, hoja
-from: aaea5d08
+from: 731c6299
 ---
 
 ## Qué va a hacer

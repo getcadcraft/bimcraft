@@ -2,7 +2,7 @@
 title: Scan mit dem Modell und dem 4D-Zeitplan vergleichen
 summary: Jedes Element des Modells gegen eine geöffnete Punktwolke prüfen (fertig, teilweise, fehlend, nicht erreicht), den Fertigstellungsgrad in Prozent sehen, das Modell danach einfärben und mit geladenem 4D-Zeitplan am 4D-Tag auflisten, was zurückliegt oder voraus ist.
 keywords: Scan, Punktwolke, Fortschritt, Fertigstellungsgrad, fertig, fehlend, hinter dem Zeitplan, vor dem Zeitplan, 4D, Baufortschritt, Abweichung, Ist-Zustand, Laserscan, Drohne, vergleichen
-from: 6fdc9003
+from: e1bb2ce0
 ---
 
 Öffnen Sie ein IFC-Modell, öffnen Sie daneben eine Punktwolke (siehe [Punktwolken](topic:point-clouds)) und legen Sie sie auf das Modell. Der Abschnitt {{ui:Scan mit dem Modell vergleichen}} erscheint im rechten Bereich, solange eine Punktwolke geöffnet ist.

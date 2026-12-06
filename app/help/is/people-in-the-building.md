@@ -2,7 +2,7 @@
 title: Láttu fólk ganga um bygginguna
 summary: Rýming eða venjulegur dagur með komu fólks í gegnum herbergi, dyr og stiga, með biðröðum þar sem byggingin þrengist, lengstu göngu að útgangi úr hverju herbergi og niðurstöðunum sem Vandamál. Gróft mannfjöldalíkan fyrir hönnunarákvarðanir, ekki brunaöryggisvottorð.
 keywords: fólk, rýming, flótti, útgangur, göngufjarlægð, röð, mannfjöldi, flæði, dyrabreidd, stigar, komur, flöskuháls, hermun, íbúar, gangandi, hvað ef, lokaðar dyr
-from: 84aa8920
+from: 7edf7023
 ---
 
 {{ui:Fólk í byggingunni}} hluti vinstra spjaldsins lætur fólk ganga um herbergi, dyr og stiga í opnu IFC-líkani. Engu í líkaninu er breytt og engu er hlaðið upp.

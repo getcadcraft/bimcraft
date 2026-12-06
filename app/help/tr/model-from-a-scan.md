@@ -2,7 +2,7 @@
 title: Taramadan model
 summary: "Lazer taramadan duvarlara kısa bir adım adım rehber: nokta bulutunu yeni bir yapının yanında açın, bir kata hizalayın ve duvarlarını planda izleyin."
 keywords: tarama, lazer tarama, nokta bulutu, as-built, mevcut yapı, röleve, duvar izleme, taramadan BIM, taramadan model, dilim, hizalama, dik, LAS, LAZ, E57, PLY
-from: ce3b9b37
+from: 9a2fee62
 ---
 
 ## Ne yapacaksınız

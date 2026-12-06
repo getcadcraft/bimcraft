@@ -2,7 +2,7 @@
 title: Qiyaas culeyska kulaylka iyo qaboojinta
 summary: Luminta kulaylka qol kasta, kulaylkeeda sannadka oo dhan iyada oo loo marayo degree-days, iyo kor-jeedka qaboojintooda, oo laga bilaabo wixii xuddunaysa moodeelka iyo U-value kasta oo walax kasta, iyo dhammaan geliyeyaashaba oo la muujiyey. Qalab naqshadeed, ma aha xisaab u hogaansan qawaaniin.
 keywords: tamar, kulaylka, qaboojinta, luminta kulaylka, culeyska kulaylka, u-value, gudbinta kulaylka, degree-days, hdd, hawo-marinta, isbedelka hawada, dhalaalaha gudaha, kulaylka qorraxda, lambda, awoodda gudbinta, dahaarka kulaylka, naqshadda hore, falanqayn, qolal, meelaha
-from: ec312d20
+from: 28bcb3f6
 ---
 
 Qaybta {{ui:Iftiinka maalinta}}, kadib {{ui:Xisaabi}}, fur {{ui:Culeyska kulaylka iyo qaboojinta}} oo guji {{ui:Soo saar culeyska}}. Qol kasta wuxuu helaa **luminta kulaylka** maalinta qabow ee naqshadda, **kulaylkiisa sannadka oo dhan** iyo **kor-jeedka qaboojintiisa** maalin kulul. Waxba lama soo dirayo; waxba moodeelka kama beddelo, mooyaane haddii aad U-value ku qortid.

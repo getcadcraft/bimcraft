@@ -2,7 +2,7 @@
 title: Ihambing ang scan sa model at sa 4D schedule
 summary: Hatulan ang bawat element ng model laban sa bukas na point cloud (natapos na, bahagya, kulang, hindi naabot), tingnan ang porsyento ng natapos, kulayan ang model ayon dito, at kapag may nakalagay na 4D schedule, ilista kung ano ang nahuhuli o nauuna sa 4D day.
 keywords: scan, point cloud, progress, percent complete, built, missing, behind schedule, ahead of schedule, 4D, site progress, deviation, as-built, laser scan, drone, compare, ihambing, progreso
-from: 6fdc9003
+from: e1bb2ce0
 ---
 
 Magbukas ng IFC, magbukas ng point cloud sa tabi nito (tingnan ang [Point cloud](topic:point-clouds)), at ilagay ito sa model. Lalabas ang seksyong {{ui:Compare the scan with the model}} sa kanang panel habang bukas ang isang cloud.

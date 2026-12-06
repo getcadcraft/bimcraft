@@ -35,5 +35,6 @@
   "room.model": "Vertrek uit die model",
   "room.pick": "Kies 'n vertrek…",
   "room.none": "Nog geen vertrek in die model nie",
-  "err.noroom": "Daardie vertrek is nie meer in die model nie."
+  "err.noroom": "Daardie vertrek is nie meer in die model nie.",
+  "hazard.option": "{label} — {density} mm/min oor {area} m²"
 }

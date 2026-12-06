@@ -107,6 +107,7 @@
   "plates.loaded": "{n} plate gelaai uit \"{label}\".",
   "plates.reset": "Terug na die plaashouerreeks.",
   "plates.reset.btn": "Gebruik die plaashouerreeks",
+  "plates.label": "Jou plaattabel",
   "ends": "Dakeindes (ingetikte omtrek)",
   "ends.gable": "Gewelpunte",
   "ends.hip": "Walmeindes",
@@ -160,5 +161,27 @@
   "cad.col.force": "Grootste krag kN",
   "cad.col.plate": "Plaat",
   "cad.col.source": "Platetabel",
-  "cad.beyond": "buite die tabel"
+  "cad.beyond": "buite die tabel",
+  "truss.mouth": {
+    "one": "Dakdal-stel: {n} hoofvakwerkeinde eindig by die vleuel se monding. Hulle benodig 'n balkvakwerk of draermuur langs die monding: die balk se kragte en 'n eerste balkgrootte word saam met die stel gelys (sy steunpunte en die mure of pale daaronder word HIER NIE ontwerp NIE).",
+    "other": "Dakdal-stel: {n} hoofvakwerkeinde eindig by die vleuel se monding. Hulle benodig 'n balkvakwerk of draermuur langs die monding: die balk se kragte en 'n eerste balkgrootte word saam met die stel gelys (sy steunpunte en die mure of pale daaronder word HIER NIE ontwerp NIE)."
+  },
+  "truss.valleyload.main": "Dakdal-stel: {n} dakdalvakwerke staan op die hoofdak (die vleuelnok is {ridge} mm bo die plaat). Hul eindreaksies belas die hoofvakwerke se boonste akkoorde, en daardie hoofvakwerke word met hulle ontwerp.",
+  "truss.mouthgirder.note": {
+    "one": "Monding-balk ('n balkvakwerk of draermuur langs die vleuel se monding), spanwydte {span} mm, dra {n} hoofvakwerkeinde: bepalende kombinasie \"{name}\" gee M {M} kN·m, V {V} kN, steunpuntreaksies {RA} kN en {RB} kN (D {dRA} / {dRB}, S {sRA} / {sRB} kN).",
+    "other": "Monding-balk ('n balkvakwerk of draermuur langs die vleuel se monding), spanwydte {span} mm, dra {n} hoofvakwerkeinde: bepalende kombinasie \"{name}\" gee M {M} kN·m, V {V} kN, steunpuntreaksies {RA} kN en {RB} kN (D {dRA} / {dRB}, S {sRA} / {sRB} kN)."
+  },
+  "truss.mouthsize.nofb": "Monding-balkgrootte: die spesietabel het geen Fb (buiging) vir hierdie spesie nie, so die balk word nie gedimensioneer nie. Voer 'n Fb in om 'n eerste grootte te kry (dit benodig 'n weerstandsmoment van {M} kN·m ÷ Fb).",
+  "truss.mouthsize.toobig": "Monding-balkgrootte: selfs 'n {id}-balk ({b} × {d} mm) is te groot (buiging {pct} % van Fb{defl}). Gebruik 'n balkvakwerk, gelamineerde hout of LVL, of 'n draermuur: die vakwerkontwerper dimensioneer dit.",
+  "truss.mouthsize.toobig.defl": ", defleksie {max} mm teen {limit} mm",
+  "truss.mouthsize.first": "Eerste grootte van monding-balk, as dit 'n balk is: {id} ({b} × {d} mm), buiging {pct} % van Fb {Fb} MPa × CD{defl}{bearing}. Skuifkrag, sytlike steun, die lae se spykering en die pale of mure daaronder word hier nie nagegaan nie: dit is die vakwerkontwerper s'n.",
+  "truss.mouthsize.first.defl": ", dooie + sneeulas-defleksie {max} mm{limit}",
+  "truss.mouthsize.first.limit": " (limiet {max} mm, spanwydte / {span})",
+  "truss.mouthsize.first.nolimit": " (geen limiet ingevoer nie, niks nagegaan nie)",
+  "truss.mouthsize.first.bearing": ", steun minstens {len} mm by elke einde vir {R} kN (Fcp {Fcp} MPa)",
+  "truss.valleyload.onmain": {
+    "one": "Dakdalvakwerke op die hoofdak: {n} hoofvakwerk neem hul eindreaksies as puntlaste op die boonste akkoord (grootste op {id}: D {D} kN, S {S} kN ongeveer {x} mm vanaf sy begin). Daardie vakwerke word met hulle ontwerp, elk by 'n paneelpunt van sy eie.",
+    "other": "Dakdalvakwerke op die hoofdak: {n} hoofvakwerke neem hul eindreaksies as puntlaste op die boonste akkoord (grootste op {id}: D {D} kN, S {S} kN ongeveer {x} mm vanaf sy begin). Daardie vakwerke word met hulle ontwerp, elk by 'n paneelpunt van sy eie."
+  },
+  "truss.valleyload.lost": "Dakdalvakwerke op die hoofdak: op {ids} val 'n dakdal-einde waar die boonste akkoord geen knoop het nie (op die oorhang of verby die hak), so daardie las is NIE in die ontwerp nie: kontroleer daardie vakwerke daarvoor."
 }

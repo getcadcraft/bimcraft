@@ -2,7 +2,7 @@
 title: Auditarea modelului: camere, etichete, LOD, conflicte și interfețe
 summary: Rulați verificări gata făcute pentru camerele fără nume, etichetele lipsă, elementele sub nivelul de dezvoltare cerut de etapa proiectului, conflictele dintre discipline și interfețele LOD 350. Doar sfaturi: nimic nu este blocat.
 keywords: audit, verificare, cameră fără nume, etichetă lipsă, marcaj, lod, nivel de dezvoltare, etapă de proiect, conflict, disciplină, coordonare, interfață, lod 350, gol, buiandrug, grindă, penetrare, manșon, conductă, canal, probleme, raport de verificare, consultativ
-from: cc83a14d
+from: 89006c59
 ---
 
 ## Ce veți face

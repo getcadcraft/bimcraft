@@ -2,7 +2,7 @@
 title: Vaata, mis kulub 50 aasta jooksul
 summary: Mudelis olevad aknad, uksed, viimistlused ja katus, nende kasutusiga, aastad, mil iga osa asendatakse, ning kulu aasta kaupa ja selle nüüdisväärtus, kui sisestad ühiku hinna.
 keywords: elutsükkel, kasutusiga, asendamine, hooldus, maksumus, nüüdisväärtus, diskonto, inflatsioon, 50 aastat, aknad, värv, katus, viimistlused, kogu eluiga
-from: 1b849545
+from: 389136eb
 ---
 
 Vasakpaneeli jaotis {{ui:Elutsükli vaade}} loetleb, mis mudelis on ja mis kulub, ning millal see uuendatakse uuringuperioodi jooksul (esialgu 50 aastat). Mudelit ei muudeta.

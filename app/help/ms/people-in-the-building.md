@@ -2,7 +2,7 @@
 title: Bawa orang melalui bangunan
 summary: Pemindahan keluar atau ketibaan biasa pada satu hari melalui bilik, pintu dan tangga anda, dengan barisan di tempat bangunan menyempit, laluan terpanjang ke pintu keluar dari setiap bilik, dan dapatan sebagai Masalah. Model orang ramai yang kasar untuk keputusan reka bentuk, bukan sijil keselamatan kebakaran.
 keywords: orang, pemindahan keluar, egress, melarikan diri, pintu keluar, jarak perjalanan, barisan, orang ramai, aliran, lebar pintu, tangga, ketibaan, kesesakan, simulasi, penghuni, pejalan kaki, bagaimana jika, pintu disekat
-from: 84aa8920
+from: 7edf7023
 ---
 
 Bahagian {{ui:Orang dalam bangunan}} pada panel kiri membawa orang melalui bilik, pintu dan tangga model IFC yang dibuka. Tiada apa-apa dalam model diubah dan tiada apa-apa dimuat naik.

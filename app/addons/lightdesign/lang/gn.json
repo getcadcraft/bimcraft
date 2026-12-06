@@ -1,5 +1,7 @@
 {
   "@locale": "gn",
+  "@name": "Avañeʼẽ",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "name": "Diseño de iluminación interior",
   "tab": "Diseño de iluminación",
   "intro": "Iluminá un ambiente con los archivos de fotometría de las luminarias: el lux medio, mínimo y máximo en el plano de trabajo, la uniformidad, el deslumbramiento, los muros y el techo, y los vatios por metro cuadrado, con la luz rebotada en las superficies del ambiente. Es una ayuda de diseño: verifíquelo con la norma y con su propio criterio.",

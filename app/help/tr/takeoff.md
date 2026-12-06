@@ -2,7 +2,7 @@
 title: Miktarları TakeoffCraft'a gönderin
 summary: Tek tıklamayla modelin miktarları TakeoffCraft'a gider — türüne göre duvarlar, eğimli alana göre çatılar, mahyalar, kırma çatı kenarları ve vadiler, temeller, kapılar ve pencereler, dolaplar, elektrik cihazları, kat alanı ve kereste kesim listesi — her katın planında işaretlenir ve kalemlerde meslek paketlerinin birim maliyetleri yer alır.
 keywords: metraj, miktar metrajı, keşif, tahmin, malzeme listesi, malzeme dökümü, takeoffcraft, miktarlar, duvar alanı, çatı alanı, squares, temel, beton, cubic yards, kesim listesi, kereste, meslek paketi, birim maliyet
-from: c5a745af
+from: 62170c53
 ---
 
 ## Ne yapacaksınız

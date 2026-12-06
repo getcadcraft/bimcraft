@@ -2,7 +2,7 @@
 title: Zobrazenie a skrytie podlaží, priestorov a hrán
 summary: Vypnite podlažia, aby ste videli dovnútra budovy, zobrazte miestnosti a priestory a zapínajte a vypínajte čiary hrán.
 keywords: podlažia, úrovne, podlahy, skryť, izolovať, miestnosti, priestory, ifcspace, hrany, viditeľnosť, rez
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## Čo urobíte

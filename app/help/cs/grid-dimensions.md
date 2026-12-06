@@ -2,7 +2,7 @@
 title: Kótování mřížky
 summary: Zobrazí rozteč sousedních os mřížky a celkovou velikost mřížky na půdorysu každého podlaží; uloží se do IFC a při změně os se přizpůsobí.
 keywords: mřížka, kóty mřížky, kóta, rozteč, pole, celková velikost, bubliny, sloupová mřížka, půdorys, list
-from: aaea5d08
+from: 731c6299
 ---
 
 ## Co uděláte

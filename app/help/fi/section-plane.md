@@ -2,7 +2,7 @@
 title: Leikkaa IFC-malli leikkaustasolla
 summary: Leikkaa 3D-malli ylhäältä, edestä tai sivulta tai pidä vain se, mikä on leikkauslaatikon tai useista kallistetuin pinnoin varustetun tilavuuden sisällä, nähdäksesi sisään. Siirrä leikkausta vetämällä tai kirjoittamalla, käännä sitä ja valitse, mitä leikkaus näyttää.
 keywords: leikkaus, leikkaustaso, leikkauslaatikko, kahvat, vetäminen, marginaali, valintalaatikko, leikkausrajaus, leikkaus, rajaus, viipale, pohjaleikkaus, pohjakuva, julkisivu, sisältä, sisätila, käännä, siirtymä, leikkaustilavuus, portaittainen leikkaus, L-muotoinen, kallistus, vino leikkaus, vino taso, lisätaso
-from: 6315e71a
+from: 404982de
 ---
 
 ## Mitä teet

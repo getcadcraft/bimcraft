@@ -2,7 +2,7 @@
 title: Oʻrnatilgan uglerod va jadvaldagi xarajatlar
 summary: Ochiq, tahrirlanadigan koeffitsiyentlar jadvalidan modelning oʻrnatilgan uglerodini hisoblang va 4D jadvali boʻylab narxlarni xarajat va pul oqimi egri chizigʻiga taqsimlang. Ikkalasi ham siz kiritgan yoki import qilgan qiymatlardan boshlanadi.
 keywords: oʻrnatilgan uglerod, uglerod, co2, kgco2e, emissiya, koeffitsiyentlar jadvali, epd, 5d, xarajat, pul oqimi, s egri chizigʻi, jadval xarajati, narxlar, hajmlarni hisoblash narxlari
-from: 83e82840
+from: bda60204
 ---
 
 ## Oʻrnatilgan uglerod

@@ -2,7 +2,7 @@
 title: Odoslanie potrubia do programu pre pevnosť alebo izometriu a jeho načítanie späť (PCF)
 summary: Zapíšte trasy potrubia modelu ako súbor PCF pre potrubné komponenty alebo načítajte súbor PCF z programu pre pevnosť potrubia alebo izometrie a nakreslite jeho potrubie ako trasy.
 keywords: pcf, súbor potrubných komponentov, pevnosť potrubia, izometria, izometrie, export, import, potrubie, zariadenie, oceľové potrubie, presun zákazky, iný softvér
-from: 24f91355
+from: 428995f1
 ---
 
 ## Čo urobíte

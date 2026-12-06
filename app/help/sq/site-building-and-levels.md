@@ -2,7 +2,7 @@
 title: Terreni, ndërtesa mbi të dhe nivelet e saj
 summary: Vizato konturin e terrenit, vendos dhe rrotullo ndërtesën mbi terren, shto nivele me lartësi të dhëna ose ndaj lartësinë e ndërtesës, dhe vizato në nivelin që zgjedh.
 keywords: terren, plan terreni, vijë ndërtimi, prapambetje, servitut, e drejtë kalimi, vijë pronësie, lot, parcelë, kufi, vendosje ndërtese, rrotullo ndërtesën, vendos ndërtesën, nivele, katet, dysheme, shto nivele, ndaj lartësinë, lartësi nga dysheme në dysheme, IfcSite, IfcBuilding, IfcBuildingStorey, strukturë hapësinore
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Çfarë do të bëni

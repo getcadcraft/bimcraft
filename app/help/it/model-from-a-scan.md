@@ -2,7 +2,7 @@
 title: Modello da una scansione
 summary: Breve guida dalla scansione laser alle pareti: aprire la nuvola di punti accanto a un nuovo edificio, allinearla a un livello e tracciare le sue pareti in pianta.
 keywords: scansione, scansione laser, nuvola di punti, as-built, edificio esistente, rilievo, tracciare, dalla scansione a BIM, modello da scansione, sezione, allinea, squadra, LAS, LAZ, E57, PLY
-from: ce3b9b37
+from: 9a2fee62
 ---
 
 ## Obiettivo

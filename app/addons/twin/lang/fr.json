@@ -22,5 +22,7 @@
   "bt.fit.note": "Cette vérification compare les boîtes des équipements aux solides des murs, en plan et en hauteur. Les portes et fenêtres ne sont pas contrôlées, et le tronçon de flux ne connaît pas les murs.",
   "bt.carries": "Un modèle de bâtiment contient les pièces, les murs et les niveaux, mais pas le comportement des machines : vitesses, durées et logique de commande sont ceux définis dans l'implantation et le panneau ci-dessous. Ceci n'est en aucun cas une validation de sécurité.",
   "bt.undo.layout": "Implantation de flux",
-  "bt.undo.anchor": "Emplacement de l'implantation de flux"
+  "bt.undo.anchor": "Emplacement de l'implantation de flux",
+  "bt.x": "X (mm)",
+  "bt.y": "Y (mm)"
 }

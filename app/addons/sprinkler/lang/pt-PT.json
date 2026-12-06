@@ -35,5 +35,6 @@
   "room.model": "Divisão do modelo",
   "room.pick": "Escolha uma divisão…",
   "room.none": "Ainda não há nenhuma divisão no modelo",
-  "err.noroom": "Essa divisão já não está no modelo."
+  "err.noroom": "Essa divisão já não está no modelo.",
+  "hazard.option": "{label} — {density} mm/min sobre {area} m²"
 }

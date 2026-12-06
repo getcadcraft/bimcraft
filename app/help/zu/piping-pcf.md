@@ -2,7 +2,7 @@
 title: Thumela ipayipi kuhlelo lwesitres noma le-isometric, bese ulifunda (PCF)
 summary: Bhala imigqa yamapayipi emodeli njengefayela lezingxenye zepayipi le-PCF, noma funda ifayela le-PCF kuhlelo lwesitres lwepayipi noma le-isometric bese udweba ipayipi lalo njengemigqa.
 keywords: pcf, piping component file, pipe stress, isometric, isometrics, hambisa, ngenisa, ukuxhuma kwamapayipi, izitshalo, ipayipi lensimbi, ukuhambisa umsebenzi, amanye amasoftware
-from: 24f91355
+from: 428995f1
 ---
 
 ## Okuzokwenza

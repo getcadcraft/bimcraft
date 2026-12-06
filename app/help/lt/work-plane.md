@@ -2,7 +2,7 @@
 title: Darbo plokštuma: nustatyti, rodyti, žiūrėti tiesiai į ją
 summary: Darbo plokštuma – tai plokštuma, kurią naudoja modelio linijos, modelio tekstas ir Darbo plokštumos žiūryklė. Nustatykite ją lygiui, paviršiui, pavadintai atskaitos plokštumai ar linijai; rodykite ją vaizduose; atidarykite žiūryklę, kad piešti ant vertikaliai stovinčios plokštumos.
 keywords: darbo plokštuma, nustatyti darbo plokštumą, rodyti darbo plokštumą, atskaitos plokštuma, darbo plokštumos žiūryklė, pavadinta plokštuma, paviršius, lygis, vertikali plokštuma, piešti ant sienos, fasado brėžinys, lygiavimas, prisegimas, atskaitos plokštuma
-from: 8aceee1d
+from: 0a10b5c2
 ---
 
 ## Ką darysite

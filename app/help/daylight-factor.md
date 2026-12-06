@@ -35,7 +35,7 @@ Average daylight factor (%) = T × Ag × θ × M ÷ (A × (1 − R²)), added up
 
 For each window BimCraft cuts the model with an upright plane square to the window, from the outside face of the glass, and looks from the horizon straight up: everything the cut meets in front of the window (a building opposite, a balcony or an overhang above, the eaves) hides part of that 90°. θ is what is left. The window itself and the wall it sits in are left out. It does this at five places across the window's width and takes the mean, so a thin post in front of the middle takes its share, not the whole sky.
 
-A building 8.5 m above the window's centre and 9.9 m away hides 40.65° (the angle whose tangent is 8.5 ÷ 9.9), leaving θ = 49.35°.
+A building 8.5 m above the window's center and 9.9 m away hides 40.65° (the angle whose tangent is 8.5 ÷ 9.9), leaving θ = 49.35°.
 
 ## Vertical sky component of each window
 
@@ -58,13 +58,13 @@ What it leaves out: clouds (it is a clear day), the glass letting in less at low
 
 ## The daylight factor on a grid
 
-Open {{ui:Daylight factor on a grid}} and {{ui:Work out the grid}}: BimCraft lays a grid over each room's floor at the working-plane height (0.85 m to start), half a metre in from the walls, and works out the daylight factor at every point by the **BRE split-flux method**:
+Open {{ui:Daylight factor on a grid}} and {{ui:Work out the grid}}: BimCraft lays a grid over each room's floor at the working-plane height (0.85 m to start), half a meter in from the walls, and works out the daylight factor at every point by the **BRE split-flux method**:
 
 - the **sky component**: the overcast sky seen from the point through each window's opening, less the frames;
 - the **externally reflected component**: what the point sees of buildings outside through the window, shining at a tenth of the sky behind them (change the obstruction brightness if they are much lighter or darker);
 - the **internally reflected component**: the light bouncing around the room, from the room's surfaces and reflectances, the windows' area and how much is outside them (the BRE formula, with the glass's transmittance in place of the clear glass it assumed).
 
-Each room shows its mean, its lowest point and how much of it gets 2 % or more; a room's detail draws its plan with every point coloured by its daylight factor and the windows in red. To keep it quick on any computer a room gets at most **400 points**: in a big room the spacing grows to fit (type a spacing to choose your own).
+Each room shows its mean, its lowest point and how much of it gets 2 % or more; a room's detail draws its plan with every point colored by its daylight factor and the windows in red. To keep it quick on any computer a room gets at most **400 points**: in a big room the spacing grows to fit (type a spacing to choose your own).
 
 ## What it leaves out
 

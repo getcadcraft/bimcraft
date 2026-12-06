@@ -35,5 +35,6 @@
   "room.model": "Huone mallista",
   "room.pick": "Valitse huone…",
   "room.none": "Mallissa ei vielä ole huonetta",
-  "err.noroom": "Tätä huonetta ei enää ole mallissa."
+  "err.noroom": "Tätä huonetta ei enää ole mallissa.",
+  "hazard.option": "{label} — {density} mm/min, alue {area} m²"
 }

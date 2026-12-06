@@ -2,7 +2,7 @@
 title: "Klimato ateitis: 2050 ir 2080 potvynis, karštis ir gaisras"
 summary: Iš naujo paleiskite potvynį, energijos metus ir gaisro orientacinį vertinimą su būsimu klimatu (scenarijai SSP2-4.5 ir SSP5-8.5, 2050 ir 2080 metai) iš klimato duomenų paketo, rodydami dabartį šalia ateities.
 keywords: klimatas, klimato kaita, ateitis, 2050, 2080, ssp, cmip6, scenarijus, jūros lygis, potvynis, karštis, orų failas, epw, morfavimas, energyplus, gaisras, miškų gaisras, gaisro oras
-from: 224ecd08
+from: 2ca4d3c5
 ---
 
 Klimato skaičiai ateina iš **duomenų paketo**, o ne iš programos. Įjunkite priedą {{ui:Klimato ateitis}} skiltyje Parametrai › Priedai arba įkelkite savo paketo failą bloke {{ui:Klimato ateitis}}.

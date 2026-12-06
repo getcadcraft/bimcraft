@@ -2,7 +2,7 @@
 title: Tipu komplekti: kopīgojiet sienu tipus kā atvērtus failus
 summary: Saglabājiet sienu tipus ar to slāņiem, materiāliem, birkām un klasifikācijas kodiem, kā arī ģimenēm, kā vienu atvērtu failu (vienkāršs JSON vai IFC) un pievienojiet tos citam projektam. Sienu tipus no IFC faila, kas izveidots citā programmā, var nolasīt arī.
 keywords: tipu komplekts, tipi, sienas tips, kopīgot, eksportēt, importēt, bibliotēka, atvērts formāts, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, materiāli, slāņi, sagatave, biroja standarts, ģimenes
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## Ko jūs darīsiet

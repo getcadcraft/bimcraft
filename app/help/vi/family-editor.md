@@ -2,7 +2,7 @@
 title: Chỉnh sửa family
 summary: Đổi tham số, công thức và khối đặc của family, hiển thị các phần theo tham số Yes / No, cắt và ghép khối đặc, gắn đầu nối cho ống và ống dẫn, và xem kết quả được vẽ từ IFC mà nó sẽ lưu.
 keywords: trình chỉnh sửa family, chỉnh sửa family, tham số, công thức, hiển thị, yes no, khối đặc, hộp, đùn, quay tròn, quét, biên dạng, cung tròn, boolean, cắt, ghép, hiệu, hợp, tay nắm, phác thảo, family mới, đầu nối, cổng, đầu nối ống, đầu nối ống dẫn, thoát nước, cấp nước
-from: 1ab31c10
+from: ee52caf1
 ---
 
 ## Mở trình chỉnh sửa

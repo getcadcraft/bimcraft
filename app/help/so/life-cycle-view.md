@@ -2,7 +2,7 @@
 title: Arag waxa daahsanaya muddo konton sano gudahood
 summary: Daaqadaha, albaabbada, dhamaystirrada iyo saqafka uu moodelku hayo, nolosha adeegga ee kasta, sannadaha la beddelo, iyo kharashka sannad kasta iyo qiimihiisa hadda marka aad qiimo unug kasta gelisid.
 keywords: nolosha dhismaha, nolosha adeegga, beddel, dayactir, kharash, qiimaha hadda, dhimis, kor u kac qiimaha, 50 sano, daaqadaha, midabka, saqaf, dhamaystirrada, nolosha oo dhan
-from: 1b849545
+from: 389136eb
 ---
 
 Qaybta {{ui:Aragtida nolosha}} ee dhinaca bidix waxay liisteysaa waxa moodelku hayo ee daahsanaya iyo goorta la beddelo muddada daraasadda (50 sano marka hore). Waxba ma bedelo moodelka.

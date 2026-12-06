@@ -2,7 +2,7 @@
 title: Spools de tubulação de aço e folhas de spool
 summary: Corte um trecho de tubulação de aço com solda de topo em spools de comprimento máximo e nas soldas de campo que você posicionar, numere-os e baixe uma folha de spool por spool (vista 3D, comprimentos de corte, conexões, soldas, lista de materiais) em PDF e CSV; os dutos recebem uma lista de corte de peças retas.
 keywords: spool, spools, folha de spool, isométrico, fabricação, pré-fabricação, solda de campo, solda de oficina, solda de topo, comprimento de corte, lista de corte, lista de materiais, bom, tubo de aço, schedule 40, número da linha, lista de corte de dutos, peças de duto
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## O que você vai fazer

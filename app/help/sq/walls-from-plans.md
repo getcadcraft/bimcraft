@@ -2,7 +2,7 @@
 title: Mure nga një grup planesh (PDF ose skanim)
 summary: Kthe faqet e një PDF, ose të një vizatimi të skanuar, në mure, dyer dhe dritare, një nivel për çdo faqe, me faqen e mbajtur nën çdo plan.
 keywords: pdf, plane, grup planesh, skanim, vizatim i skanuar, tiff, gjurmim, mure nga një pdf, mure nga një skanim, nivele, faqe, shkallë, dyer, dritare, lëkundje, prag, nënshtresë
-from: b70d9db7
+from: 1939c396
 ---
 
 ## Çfarë do të bësh

@@ -2,7 +2,7 @@
 title: Wände, Böden und Dächer mit Holzrahmen ausbilden
 summary: Ständer, Schwellen, Stürze, Balken, Sparren oder Dachbinder aus dem Modell erzeugen und mit ihm behalten; sie werden neu erstellt, wenn sich Wände, Öffnungen, Böden oder das Dach ändern, und die Schnittholzliste ist die Zuschnittliste.
 keywords: TJI, I-Träger, Spannweitentabelle, Tabelle laden, Holzrahmen, Rahmen, Ständer, Schwelle, Oberschwelle, Sturz, Königsständer, Stützständer, Kurzständer, Ecke, kalifornische Ecke, Abzweig, Balken, Randbalken, Auswechslung, Sparren, Kehlsparren, Gratsparren, Kehlbalken, Zuschnittliste, Board Feet, 2x4, 2x6, Abstand, Achsabstand
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## Ziel

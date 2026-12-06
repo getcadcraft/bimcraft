@@ -2,7 +2,7 @@
 title: Paslēpt, izolēt un padarīt caurspīdīgus elementus
 summary: Atlasiet vairākus elementus, paslēpiet tos, rādiet tikai tos vai rādiet tos kopā ar pārējiem caurspīdīgiem, un pēc tam atgrieziet visu.
 keywords: paslēpt, izolēt, caurspīdīgs, caurspīdīgums, spoks, rentgens, rādīt visu, atkal rādīt, vairāku atlase, vairāku izvēle, ctrl klikšķis, shift klikšķis, redzamība
-from: 97e98b8c
+from: 08748fc5
 ---
 
 ## Ko jūs darīsiet

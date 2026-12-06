@@ -2,7 +2,7 @@
 title: Símbolos, tipos y activos, plantillas de proyecto y Quick Kits
 summary: Biblioteca-pe oguereko mbohapy ítem tipo (Símbolos, Tipos, Activos). Proyecto-pe tipo ome'ẽ, plantilla compartida-gui proyecto oñepyrũ, Quick Kit ome'ẽ, ha nde kuéra compartí biblioteca-pe carga página rupive.
 keywords: biblioteca, símbolos, tipos, activos, tipo, tipo de muro, tipo de piso, tipo de techo, tipo de cielorraso, plantilla de proyecto, plantilla, quick kit, kit, compartir, cargar, versión, registro de cambios, LOD, clasificación, licencia, notas de práctica
-from: e13b0e67
+from: 52213d1f
 ---
 
 ## Mba'épa ndejapóta

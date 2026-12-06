@@ -2,7 +2,7 @@
 title: Estimeu la llum natural de cada sala
 summary: El factor mitjà de llum natural de cada sala a partir de les seves finestres, de les seves superfícies interiors i del cel que veu cada finestra, amb l'angle de cel mesurat al model. Una estimació de disseny inicial, no una simulació ni una comprovació normativa.
 keywords: llum natural, factor de llum natural, factor mitjà de llum natural, adf, component vertical de cel, vsc, guany solar, sol, valor g, quadrícula, flux dividit, component de cel, component reflectit internament, llum natural, finestra, vidratge, angle de cel, obstrucció, ombra projectada, balcó, voladís, reflectància, transmitància, disseny inicial, anàlisi, sales, espais
-from: 5f300a78
+from: e38556ad
 ---
 
 La pestanya {{ui:Llum natural}} del panell de la dreta calcula el **factor mitjà de llum natural** de cada sala: quanta de la llum d'un cel cobert exterior arriba a la sala, de mitjana, com a percentatge. Llegeix les sales (espais) i les finestres del model IFC obert. No es canvia res al model i no es puja res.

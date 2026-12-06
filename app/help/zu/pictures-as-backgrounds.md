@@ -2,7 +2,7 @@
 title: Faka isithombe ngaphansi kwepulani
 summary: Beka isithombe se-PNG, JPEG noma WebP (isikena sepulani, isikisela, isithombe sesayithi, isithombe esivela phezulu) ngaphansi kwepulani lezinga noma endizeni eme, sisikalise ngamaphoyinti amabili, sihambise, sijikeleze, sifiphaze futhi sikhiye, sibone ku-3D nasepulanini ye-PDF, bese usigcina eduze kwemodeli esethini.
 keywords: isithombe, umfanekiso, isisekelo, PNG, JPEG, WebP, iskena, isikisela, isithombe sesayithi, isithombe esivela phezulu, ipulani lesayithi, isikali, ukuqina, ukukhiya, ingaphansi, ukulandela
-from: e3c78d1f
+from: 2f5ff5b4
 ---
 
 ## Beka isithombe

@@ -1,5 +1,7 @@
 {
   "@locale": "gl",
+  "@name": "Galego",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "name": "TrussCraft",
   "tab": "Cerchas",
   "intro": "Cerchas de madeira para cuberta a partir dunha cuberta do modelo: cerchas comúns, conxuntos de faldón (cerchas de altura reducida, ou unha viga mestra que leva cerchas de faldón e de esquina), conxuntos de vale sobre unha cuberta principal, as listas de barras, cortes e nodos, as cargas e combinacións que introduza e unha primeira comprobación de barras. Unha axuda de deseño, non un deseño.",
@@ -105,6 +107,7 @@
   "plates.loaded": "{n} placas cargadas desde «{label}».",
   "plates.reset": "Volver á serie de marcador de posición.",
   "plates.reset.btn": "Usar a serie de marcador de posición",
+  "plates.label": "A túa táboa de placas",
   "ends": "Testeiros da cuberta (contorno escrito)",
   "ends.gable": "Testeiros a dúas augas",
   "ends.hip": "Testeiros de faldón",
@@ -158,5 +161,27 @@
   "cad.col.force": "Maior esforzo kN",
   "cad.col.plate": "Placa",
   "cad.col.source": "Táboa de placas",
-  "cad.beyond": "fóra da táboa"
+  "cad.beyond": "fóra da táboa",
+  "truss.mouth": {
+    "one": "Conxunto de vale: {n} cercha principal remata na boca do faldón. Precisa unha cercha vigadeira ou un muro portante ao longo da boca: os esforzos da vigadeira e un primeiro tamaño de viga inclúense co conxunto (os seus apoios e os muros ou piares baixo eles NON se deseñan aquí).",
+    "other": "Conxunto de vale: {n} cerchas principais rematan na boca do faldón. Precisan unha cercha vigadeira ou un muro portante ao longo da boca: os esforzos da vigadeira e un primeiro tamaño de viga inclúense co conxunto (os seus apoios e os muros ou piares baixo eles NON se deseñan aquí)."
+  },
+  "truss.valleyload.main": "Conxunto de vale: {n} cerchas de vale apóianse sobre a cuberta principal (o cume do faldón está a {ridge} mm por riba da solera). As súas reaccións nos extremos cargan os cordóns superiores das cerchas principais, e esas cerchas deséñanse con elas.",
+  "truss.mouthgirder.note": {
+    "one": "Vigadeira da boca (unha cercha vigadeira ou un muro portante ao longo da boca do faldón), ván {span} mm, que soporta {n} extremo de cercha principal: a combinación determinante «{name}» dá M {M} kN·m, V {V} kN, reaccións nos apoios {RA} kN e {RB} kN (D {dRA} / {dRB}, S {sRA} / {sRB} kN).",
+    "other": "Vigadeira da boca (unha cercha vigadeira ou un muro portante ao longo da boca do faldón), ván {span} mm, que soporta {n} extremos de cerchas principais: a combinación determinante «{name}» dá M {M} kN·m, V {V} kN, reaccións nos apoios {RA} kN e {RB} kN (D {dRA} / {dRB}, S {sRA} / {sRB} kN)."
+  },
+  "truss.mouthsize.nofb": "Tamaño da vigadeira da boca: a táboa de especies non ten Fb (flexión) para esta especie, polo que a vigadeira non se dimensiona. Introduza un Fb para obter un primeiro tamaño (fai falta un módulo resistente de {M} kN·m ÷ Fb).",
+  "truss.mouthsize.toobig": "Tamaño da vigadeira da boca: incluso unha viga {id} ({b} × {d} mm) queda por riba do límite (flexión {pct} % de Fb{defl}). Use unha cercha vigadeira, madeira laminada encolada ou LVL, ou un muro portante: o deseñador de cerchas dimensiónao.",
+  "truss.mouthsize.toobig.defl": ", frecha {max} mm fronte a {limit} mm",
+  "truss.mouthsize.first": "Primeiro tamaño da vigadeira da boca, se é unha viga: {id} ({b} × {d} mm), flexión {pct} % de Fb {Fb} MPa × CD{defl}{bearing}. O cortante, a contención lateral, o cravado das capas e os piares ou muros baixo ela non se comprobam aquí: é tarefa do deseñador de cerchas.",
+  "truss.mouthsize.first.defl": ", frecha por carga permanente e de neve {max} mm{limit}",
+  "truss.mouthsize.first.limit": " (límite {max} mm, ván / {span})",
+  "truss.mouthsize.first.nolimit": " (non se introduciu límite, non se comproba ningún)",
+  "truss.mouthsize.first.bearing": ", apoio de polo menos {len} mm en cada extremo para {R} kN (Fcp {Fcp} MPa)",
+  "truss.valleyload.onmain": {
+    "one": "Cerchas de vale sobre a cuberta principal: {n} cercha principal toma as súas reaccións nos extremos como cargas puntuais no cordón superior (a maior sobre {id}: D {D} kN, S {S} kN a uns {x} mm do seu inicio). Esas cerchas deséñanse con elas, cada unha nun punto de panel propio.",
+    "other": "Cerchas de vale sobre a cuberta principal: {n} cerchas principais toman as súas reaccións nos extremos como cargas puntuais no cordón superior (a maior sobre {id}: D {D} kN, S {S} kN a uns {x} mm do seu inicio). Esas cerchas deséñanse con elas, cada unha nun punto de panel propio."
+  },
+  "truss.valleyload.lost": "Cerchas de vale sobre a cuberta principal: en {ids} un extremo de vale cae onde o cordón superior non ten nó (no voadizo ou despois do talón), polo que esa carga NON está no deseño: comprobe esas cerchas para ela."
 }

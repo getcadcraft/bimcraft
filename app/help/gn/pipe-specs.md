@@ -2,7 +2,7 @@
 title: Especificaciones de caño, válvulas, compuertas y familias de fabricantes
 summary: Ojapo ñane propia especificación de caño (tablas de tamaños con material, unión y rugosidad), ojeguardava en el archivo del modelo; omoĩ válvulas, un filtro y compuertas en los tramos; ha ombohasa válvula o equipo de fabricante como familia con puertos de conexión.
 keywords: especificación de caño, especificaciones de caño, especificación de cañería, clase de caño, caño personalizado, tabla de tamaños, tubo, tubo higiénico, inoxidable, planilla, diámetro exterior, espesor de pared, diámetro interior, rugosidad, presión nominal, csv, json, importar, exportar, planilla de cálculo, estándar, bpe, din, en 10357, en 10255, válvula, válvulas, válvula de mariposa, válvula de equilibrado, válvula de control, filtro, compuerta, compuerta de volumen, compuerta cortafuego, oem, fabricante, familia, familias, puertos, conexión, step, obj, gltf, ifc, radiador, convector, calefactor de panel, unidad de aire, difusor, rejilla
-from: bc2f7c4e
+from: 5ac7b7b4
 ---
 
 ## Mba'e pe ojapóta

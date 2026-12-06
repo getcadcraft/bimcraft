@@ -2,7 +2,7 @@
 title: Izindonga kusuka kumasethi wamapulani (PDF noma isikena)
 summary: Guqula amakhasi e-PDF, noma umdwebo oskeniwe, ube yizindonga, izinmnyango nezifasiteli, izitezi ezingu-isitezi esisodwa ngekhasi ngalinye, nekhasi lihlala ngaphansi kwepulani ngayinye.
 keywords: pdf, amapulani, isethi yamapulani, skena, umdwebo oskeniwe, tiff, landela, izindonga kusuka ku-pdf, izindonga kusuka kusikena, izitezi, amakhasi, isikali, izinmnyango, amawindi, ukuvuleka, isile, underlay
-from: b70d9db7
+from: 1939c396
 ---
 
 ## Okuzokwenza

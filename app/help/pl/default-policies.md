@@ -2,7 +2,7 @@
 title: "Domyślne zasady: ustaw, od czego zaczyna się nowy budynek"
 summary: "Raz określ, jaki typ ściany, poziomy, pierwszy arkusz, etykiety LOD, jednostki i narzędzie ma nowy budynek, osobno dla projektów metrycznych i imperialnych, i udostępniaj zasady w biurze jako mały plik."
 keywords: domyślne, ustawienia domyślne, domyślne zasady, zasada, standard biura, domyślne ustawienia biura, szablon, nowy budynek, pierwszy typ ściany, ściana metryczna, murowana, LOD, poziom rozwinięcia, pierwszy arkusz, papier, skala, poziomy, wysokość kondygnacji, nazwy poziomów, narzędzie ściany, jednostki, udostępnij, eksport, import, json
-from: 42379aa5
+from: eeeb6b51
 ---
 
 ## Co zrobisz

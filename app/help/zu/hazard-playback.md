@@ -2,7 +2,7 @@
 title: Dlala izikhukhula, umoya noma ukuzamazama komhlaba esakhiweni
 summary: Amanzi akhuphuka ngamagumbi, ingcindezi yomoya kwisitezi ngasinye, noma ukuzamazama komhlaba okuzamazamisa izitezi, kudlalwe epulanini noma ku-elevation ngesilayidi sesikhathi. Imodeli elula nezimo zayo zibhalwe; akuwona ukuhlolwa kwekhodi noma ukuklanywa kwesakhiwo.
 keywords: ingozi, izikhukhula, umoya, ukuzamazama komhlaba, ukuzamazama, ukuhamba, izinga lamanzi, isimo sezulu, isimo, izinga lolwandle, ukudlala, isitezi, isikhathi
-from: ff0d34d1
+from: cf376286
 ---
 
 Ingxenye ethi {{ui:Hazard playback}} yephaneli elisekhohlo idlala ingozi kumodeli ye-IFC evulekile. Akukho okushintshwa kumodeli.

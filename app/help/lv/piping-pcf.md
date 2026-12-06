@@ -2,7 +2,7 @@
 title: Nosūtīt cauruļvadu uz spriegumu vai izometrijas programmu un nolasīt atpakaļ (PCF)
 summary: Ierakstiet modeļa cauruļu trases kā PCF cauruļvadu komponentu failu vai nolasiet PCF failu no cauruļu spriegumu vai izometrijas programmas un zīmējiet tā cauruļvadu kā trases.
 keywords: pcf, cauruļvadu komponentu fails, cauruļvadu spriegums, izometrija, izometrijas, eksports, imports, cauruļvadi, rūpnīca, tērauda caurule, darba pārvietošana, cita programmatūra
-from: 24f91355
+from: 428995f1
 ---
 
 ## Ko jūs darīsiet

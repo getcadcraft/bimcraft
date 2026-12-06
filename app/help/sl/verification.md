@@ -2,7 +2,7 @@
 title: Označite elemente kot preverjene ali preverjene na terenu
 summary: Element, prebran iz PDF-ja ali skeniranja, je nepreverjen, dokler ga ne preverite. Označite elemente kot preverjene ali kot preverjene na terenu (LOD 500) z navedbo, kdo jih je izmeril, kdaj in kako, ter predajte model kot zgrajen, ki pove, kateri je kateri.
 keywords: nepreverjeno, preverjeno, preverjeno na terenu, kot zgrajeno, kot-zgrajeno, lod 500, zaključek, primopredaja, izmerjeno na terenu, meter, laser, skeniranje, geodetski posnetek, obstoječa stavba, sprememba, označi kot preverjeno, preverjanje, faza 7
-from: df35d908
+from: a5c1e115
 ---
 
 ## Kaj boste naredili

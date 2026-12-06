@@ -34,6 +34,7 @@ import * as CALC from '../../process/calc.js';
 import { planRuns, batchCsv, liveMarkers } from './lib/layoutrun.js';   // 0.8 chem-draw_PART_4: the layout placed with pipes (CH.29), the batch schedule in 4D (CH.6), live values in 3D (XE.9)
 import { mountOptimise } from './lib/optimise-ui.js';   // 0.8 CH.31: optimise overnight, variants solved on other computers
 import { PidLink, describe3d, describeModelEquipment } from './lib/pid-link.js';   // 0.10 SU.1561: one plant graph under the 3D model and the P&ID
+import { makeSupports, mountSupports } from './lib/supports-ui.js';   // 0.13 FX.746: pipe supports on a run, into the stress check
 import { mountEngineering, zoneEquip } from './lib/engineering.js';   // 0.8 CH.9/11/12/16/17: the vessel, pipe stress, relief, consequence and area calculators (not engineer-reviewed)
 
 const FIELD = 40;
@@ -143,6 +144,13 @@ export function activate(api) {
 
   // ---------------------------------------------------------------------------------------------- commands
   const say = (s) => api.status(s);
+  const supProblems = (() => { try { return api.problems?.available?.() ? api.problems.source({ id: 'supports', kind: 'engine', label: t('sup.legend') }) : null; } catch { return null; } })();
+  const SUP = makeSupports(api, (s) => api.status(s), supProblems);   // 0.13 FX.746
+  // SG-2463: what the "What can I do here?" bubble asks before offering a stress check (read only: the supports and runs of the open model)
+  const hook = { supports: () => SUP.list(), runs: () => SUP.runs() };
+  globalThis.ccPlantHook = hook;
+  api.onDeactivate(() => { if (globalThis.ccPlantHook === hook) delete globalThis.ccPlantHook; });
+  api.files.exporter({ id: 'support-schedule', label: t('export.support.schedule'), extension: 'csv', mime: 'text/csv', write: async () => { const d = SUP.drawings(); if (!d.n) throw new Error(t('sup.draw.none')); return '\ufeff' + d.csv; } });
   const needWrite = () => { say(t('need.write')); return false; };
   api.commands.add('spec-check', async () => {
     const runs = await selectedRuns();
@@ -166,6 +174,10 @@ export function activate(api) {
     return todo.length;
   }
   api.commands.add('place-equipment', () => placeRows(), { label: t('cmd.place-equipment') });
+  api.commands.add('place-supports', async () => { try { const r = await SUP.place(); say(t('sup.placed', { n: r.added, steel: r.steel })); } catch (e) { say(e.message); } }, { label: t('cmd.place-supports') });
+  api.commands.add('check-supports', () => { try { const p = SUP.check(); say(p.length ? t('sup.check.found', { n: p.length }) : t('sup.check.clean')); } catch (e) { say(e.message); } }, { label: t('cmd.check-supports') });
+  api.commands.add('push-support-loads', async () => { try { const r = await SUP.pushLoads(); say(t('sup.loads.done', { placed: r.placed, loads: r.loads })); } catch (e) { say(e.message); } }, { label: t('cmd.push-support-loads') });
+  api.commands.add('update-supports', async () => { try { const r = await SUP.update(); say(t('sup.updated', { moved: r.moved, orphans: r.orphans })); } catch (e) { say(e.message); } }, { label: t('cmd.update-supports') });
   /** Safety zones (consequence and area calculators, metres) as closed solids in the open model: one undo step. → how many, or null when this BimCraft cannot write. */
   function writeZones(volumes) {
     if (typeof api.model.write !== 'function' || !api.model.current()) return null;
@@ -260,6 +272,9 @@ export function activate(api) {
     say(t('wire.out', { ln: first.ln || first.stream, size: first.size }));
     return r;
   }
+  // 0.13 FX.746: a run that moved takes its supports with it (only when the run lines changed; our own write leaves them as they were)
+  let supTimer = 0;
+  api.model?.onChange?.(() => { try { SUP.refreshStale(); } catch { /* panel not drawn yet */ } clearTimeout(supTimer); supTimer = setTimeout(() => { try { if (SUP.runsChanged()) SUP.update().catch((e) => api.log('supports update failed', e)); } catch (e) { api.log('supports update failed', e); } }, 500); });   // i18n-ignore (developer log)
   // i18n-ignore: log text for the developer console, never shown (words-11)
   api.model?.onChange?.(() => { clearTimeout(wireTimer); wireTimer = setTimeout(() => { threeDChanged().catch((e) => api.log('process 3D change failed', e)); }, 400); });
   plantDesc().then((d) => { if (!lastDesc) lastDesc = d; }).catch(() => {});
@@ -509,7 +524,7 @@ export function activate(api) {
     // engineering checks (0.8 CH.9/11/12/16/17): the calculators with what only BimCraft can do with their results
     // i18n-ignore: English shown only when the catalog is not loaded; the key is in lang/en.json (words-11)
     const engSec = el('details', { class: 'plant-sec', 'data-plant-eng': '' }, el('summary', {}, t('eng.title') === 'eng.title' ? 'Engineering checks' : t('eng.title')));
-    mountEngineering(engSec, { t, runs: () => { try { return typeof api.mep?.runs === 'function' ? api.mep.runs() : []; } catch { return []; } },
+    mountEngineering(engSec, { t, runs: () => { try { return typeof api.mep?.runs === 'function' ? api.mep.runs() : []; } catch { return []; } }, supports: () => SUP.list(), load: () => SUP.load(), picked: (p) => SUP.picked(p), writeReactions: (r) => SUP.writeReactions(r),
       addEquipment: (it) => { saveEquipment([...equipment(), cleanItem(it)].filter(Boolean)); again(); }, writeZones });
     // Connect to a device + the tag map (XE.9, chem-mount_PART_5): the same panel as the P&ID add-on; readings tint the elements of the equipment table by Tag
     const liveSource = (() => { try { return api.problems?.available?.() ? api.problems.source({ id: 'live', kind: 'engine', label: t('live.source') }) : null; } catch { return null; } })();
@@ -528,7 +543,7 @@ export function activate(api) {
     }).catch((e) => { connBody.textContent = String(e && e.message || e); });
     // Optimise overnight (CH.31, chem-mount_PART_5)
     // i18n-ignore: English shown only when the catalog is not loaded; the key is in lang/en.json (words-11)
-    const optLabel = t('ui.optimise'), optSec = el('details', { class: 'plant-sec', 'data-plant-optimise': '' }, el('summary', {}, optLabel === 'ui.optimise' ? 'Optimise overnight' : optLabel)), optBody = el('div');
+    const optLabel = t('ui.optimise'), optSec = el('details', { class: 'plant-sec', 'data-plant-optimise': '' }, el('summary', {}, optLabel === 'ui.optimise' ? 'Optimize overnight' : optLabel)), optBody = el('div');
     optSec.append(optBody); mountOptimise(optBody, { t, model: processModel });
     // P&ID from the model (SU.1561)
     const pidBody = el('div', {});
@@ -582,7 +597,8 @@ export function activate(api) {
       } catch (e) { pidBody.append(el('p', {}, /schematic/.test(String(e && e.message)) || /import/i.test(String(e && e.message)) ? t('pid.noengine') : String(e && e.message || e))); }
     };
     pidShow(false);
-    pane.append(el('p', {}, t('plant.intro')), eqSec, pidSec, ...(routeSec ? [routeSec] : []), specSec, isoSec, procSec, p4Sec, layoutSec, connSec, optSec, engSec, out, writeNote);
+    const supSec = mountSupports({ el, section, list, C: SUP, say, again, out, download });
+    pane.append(el('p', {}, t('plant.intro')), eqSec, pidSec, ...(routeSec ? [routeSec] : []), supSec, specSec, isoSec, procSec, p4Sec, layoutSec, connSec, optSec, engSec, out, writeNote);
   }
 
   api.log('Plant ready');   // i18n-ignore (developer log)

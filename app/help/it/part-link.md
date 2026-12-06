@@ -1,33 +1,35 @@
 ---
-title: Invia un elemento a PartCraft e riportalo nel modello
-summary: Scegliere un supporto, una staffa, un parapetto o un pezzo di attrezzatura, progettarlo come parte in PartCraft con l'edificio intorno e accettare la nuova forma nel modello.
-keywords: PartCraft, parte, invia, collegamento, elemento, supporto, staffa, recinzione, parapetto, attrezzatura, progetta, andata e ritorno, accetta, modificato, collegamenti parti
-from: 4ce2f449
+title: Invia un elemento a PartCraft o ModelCraft e riprendilo
+summary: Scegli un supporto, una staffa, una ringhiera o un pezzo di apparecchiatura, progettalo in PartCraft o ModelCraft con l'edificio attorno, e accetta la nuova forma nel modello.
+keywords: partcraft, modelcraft, parte, estrusione, solido, csg, invia, collega, elemento, supporto, staffa, recinzione, ringhiera, apparecchiatura, progetta, andata e ritorno, accetta, modificato, collegamenti parti
+from: 2c329bbe
 ---
 
-## Cosa si fa
+## Cosa farai
 
-Progettare un elemento dell'edificio come parte: inviarlo a PartCraft, modificarlo lì (tagliare, aggiungere, forare, ridimensionare) e riportare la nuova forma nel modello.
+Progetti un elemento dell'edificio in un'altra app: lo invii a PartCraft (tagliare, aggiungere, forare, ridimensionare) o a ModelCraft (spingere, tirare, disegnare su di esso), lo modifichi lì, e riporti la nuova forma nel modello.
 
-## Passaggi
+## Passi
 
-1. Scegliere un elemento nel modello: un elemento generico, un'attrezzatura, un pilastro, una trave, un parapetto o un arredo.
-2. Scegliere {{ui:Collegamenti parti}} nella barra degli strumenti, poi {{ui:Invia a PartCraft}}. PartCraft si apre in una nuova scheda con l'elemento come parte. Gli elementi entro 3 m sono disegnati in grigio accanto a esso, così da progettarlo nel suo contesto. Lì non possono essere modificati.
-3. Modificare la parte in PartCraft. In PartCraft scegliere {{ui:File}} › {{ui:Esporta}} › {{ui:Salva in BimCraft}}. Si può salvare in BimCraft tutte le volte che serve.
-4. Tornando in BimCraft, il pulsante {{ui:Collegamenti parti}} mostra un conteggio, e la scheda dell'elemento lo elenca come {{ui:Modificato in PartCraft}} con la variazione di dimensioni e volume espressa a parole.
-5. Scegliere {{ui:Mostra}} per guardarlo, poi {{ui:Accetta}} per dare all'elemento la nuova forma, oppure {{ui:Mantieni la mia}} per lasciarlo com'era.
+1. Scegli un elemento nel modello: un elemento generico, un'apparecchiatura, un pilastro, una trave, una ringhiera o un arredo.
+2. Scegli {{ui:Part links}} sulla barra degli strumenti, poi {{ui:Send to PartCraft}} oppure {{ui:Send to ModelCraft}}. L'app si apre in una nuova scheda con l'elemento dentro (una parte in PartCraft, un gruppo in ModelCraft). Gli elementi entro 3 m sono disegnati in grigio accanto ad esso, così puoi progettarlo al suo posto. Lì non possono essere modificati.
+3. Modificalo lì, poi scegli {{ui:File}} › {{ui:Export}} › {{ui:Save back to BimCraft}} in quell'app. Puoi salvare di ritorno quante volte vuoi.
+4. Tornato in BimCraft, il pulsante {{ui:Part links}} mostra un conteggio, e la scheda elenca l'elemento come {{ui:Changed in PartCraft}} (oppure {{ui:Changed in ModelCraft}}) con la variazione di dimensione e volume descritta a parole.
+5. Scegli {{ui:Show}} per guardarlo, poi {{ui:Accept}} per dare all'elemento la nuova forma, oppure {{ui:Keep mine}} per lasciarlo com'era.
 
-## Cosa si vede
+## Cosa dovresti vedere
 
-- Accettare è un solo passaggio di annullamento. L'elemento mantiene posto, GlobalId, tipo, materiale e proprietà. Viene sostituito solo il suo corpo.
-- L'elemento riceve un set di proprietà {{ui:CadCraft_PartLink}} con il collegamento, il suo stato e la revisione.
-- {{ui:Invia di nuovo}} apre di nuovo lo stesso elemento in PartCraft, sullo stesso collegamento.
+- Accettare è un solo passo di annullamento. L'elemento mantiene il suo posto, il suo GlobalId, il suo tipo, il suo materiale e le sue proprietà. Viene sostituito solo il suo corpo.
+- L'elemento riceve un insieme di proprietà {{ui:CadCraft_PartLink}} con il collegamento, il suo stato e la revisione.
+- {{ui:Send again}} apre di nuovo lo stesso elemento, sullo stesso collegamento, nell'app da cui è tornato l'ultima volta.
 
 ## Da sapere
 
-- I muri, i pavimenti, i tetti, le porte, le finestre, le scale, le rampe e gli spazi sono disegnati dagli strumenti di costruzione a partire da un contorno e vengono ricostruiti dopo ogni modifica. Un corpo proveniente da un'altra applicazione verrebbe sovrascritto, perciò questi elementi vengono rifiutati, con il motivo indicato.
-- La forma torna come mesh (una tassellazione IFC), non come caratteristiche della parte. La cronologia della parte resta in PartCraft.
-- Se l'elemento è cambiato nel modello dopo averlo inviato, la scheda lo segnala prima di accettare: accettando si sostituiscono anche quelle modifiche.
-- Non viene caricato nulla. Le due applicazioni sono pagine dello stesso sito e si passano l'elemento in questo browser. Entrambe devono essere aperte nello stesso browser.
-- L'elemento deve chiudersi in un solido in PartCraft. Un elemento con ampi vuoti aperti viene rifiutato lì, con il numero di spigoli aperti.
-- Per accettare, rendere attivo il modello che contiene l'elemento.
+- Muri, solai, coperture, porte, finestre, scale, rampe e spazi sono disegnati dagli strumenti dell'edificio a partire da un contorno e ricostruiti dopo ogni modifica. Un corpo proveniente da un'altra app verrebbe sovrascritto, quindi questi vengono rifiutati, con il motivo.
+- La forma torna come solidi IFC propri quando lo è. Una parte fatta in PartCraft a partire da un elemento dritto con estrusioni e fori torna come un'estrusione con ogni elemento aggiunto o tagliato ({{ui:CSG}}). Una forma che è un unico prisma dritto, da una delle due app, torna come un'estrusione ({{ui:SweptSolid}}). Tutto il resto (raccordi, forme curve o scolpite) torna come mesh (una tassellazione IFC). La riga di stato dopo {{ui:Accept}} dice quale.
+- BimCraft verifica che i solidi si costruiscano nella forma inviata (volume e dimensioni). Se non è così, scrive invece la mesh e lo dice.
+- I raccordi, i pattern e il resto della storia della parte restano in PartCraft.
+- Se l'elemento è cambiato nel modello dopo che lo hai inviato, la scheda lo dice prima che tu accetti: accettare sostituisce quelle modifiche.
+- Nulla viene caricato. Le due app sono pagine dello stesso sito e si passano l'elemento in questo browser. Entrambe devono essere aperte nello stesso browser.
+- L'elemento deve chiudersi in un solido in PartCraft. Un elemento la cui forma ha grandi interstizi aperti viene rifiutato lì, con il numero di spigoli aperti.
+- Per accettare, rendi attivo il modello che contiene l'elemento.

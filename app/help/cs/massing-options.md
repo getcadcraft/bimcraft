@@ -2,7 +2,7 @@
 title: Varianty hmoty vedle sebe
 summary: Uchovejte více variant hmoty ve stejném modelu, nastavte jednu jako aktuální, ověřte ji proti stavebním čarám a věcným břemenům pozemku, převezměte hmotu z ModelCraft a rozpracujte zvolenou variantu na stěny a podlahy.
 keywords: hmota, varianta, varianty, sada variant, schéma, koncept, konceptní návrh, etapa 2, alternativy, porovnání variant, aktuální varianta, hmota budovy, tlač/tah, modelcraft, civilcraft, hrubá podlahová plocha, půdorysná plocha, objem, rozpracovat hmotu, věcné břemeno, stavební čára, odstup
-from: 69a01459
+from: 5cf06f59
 ---
 
 ## Co uděláte

@@ -2,7 +2,7 @@
 title: Rörspolar och rörspolblad i stål
 summary: Dela upp en stålledning med svetsändar i spolar efter en längsta längd och vid de montagesvetsar du placerar, numrera dem, och ladda ner ett spolblad per spole (3D-vy, kapmått, kopplingsdelar, svetsar, materialförteckning) som PDF och CSV; kanaler får en kapplista med raka bitar.
 keywords: spole, spolar, spolblad, isometrisk, tillverkning, förtillverkning, montagesvets, verkstadssvets, stumsvets, kapmått, kapplista, materialförteckning, stycklista, stålrör, schema 40, linjenummer, kanalkapplista, kanaldelar
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## Det här gör du

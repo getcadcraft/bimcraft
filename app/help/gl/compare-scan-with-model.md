@@ -2,7 +2,7 @@
 title: Comparar unha nube de puntos co modelo e o calendario 4D
 summary: Xulgue cada elemento do modelo contra unha nube de puntos aberta (construído, en parte, falta, non alcanzado), vexa a porcentaxe construída, coloreae o modelo segundo iso e, cun calendario 4D cargado, liste o que vai atrasado ou adiantado no día 4D.
 keywords: nube de puntos, escaneo, progreso, porcentaxe completada, construído, falta, atrasado, adiantado, 4D, progreso en obra, desviación, como construído, escaneo láser, dron, comparar
-from: 6fdc9003
+from: e1bb2ce0
 ---
 
 Abra un IFC, abra unha nube de puntos xunto a el (vexa [Nubes de puntos](topic:point-clouds)) e colóquea sobre o modelo. A sección {{ui:Comparar a nube de puntos co modelo}} aparece no panel da dereita mentres estea aberta unha nube.

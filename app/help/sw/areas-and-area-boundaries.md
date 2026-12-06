@@ -2,7 +2,7 @@
 title: Maeneo na mipaka ya maeneo
 summary: Pima eneo la jumla la jengo au eneo linaloweza kukodishwa ndani ya mistari ya mipaka unayochora au unayochukua kutoka kwenye kuta, kisha orodhesha maeneo kwenye jedwali.
 keywords: eneo, maeneo, mpaka wa eneo, mpango wa eneo, eneo la jumla la jengo, eneo la jumla la sakafu, GFA, linaloweza kukodishwa, mpango wa maeneo, jedwali la maeneo, chagua kuta, haijafungwa
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## Unachofanya

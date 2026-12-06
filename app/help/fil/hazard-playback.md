@@ -2,7 +2,7 @@
 title: Magpatakbo ng baha, hangin o lindol sa gusali
 summary: Tubig na tumataas sa mga silid, presyon ng hangin sa bawat palapag, o lindol na yumayanig sa mga palapag, pinatatakbo sa plano o elevation na may time slider. Simpleng model na nakalista ang mga assumption; hindi ito code check o structural design.
 keywords: hazard, baha, hangin, lindol, seismic, drift, sway, base shear, water level, klima, scenario, sea level, playback, palapag, period
-from: ff0d34d1
+from: cf376286
 ---
 
 Pinatatakbo ng seksyong {{ui:Hazard playback}} ng kaliwang panel ang isang hazard sa bukas na IFC model. Walang nababago sa model.

@@ -2,7 +2,7 @@
 title: Buksan ang eksena sa ibang programa
 summary: I-save ang eksena bilang USD file o glTF file para sa anumang programang bumabasa nito, o buksan ito mula sa Studio sa isang programa sa computer na ito.
 keywords: buksan sa, usd, gltf, glb, export, rendering program, archviz, studio, usdview, ipadala, hand-off, package, unreal folder
-from: 0a6559ee
+from: 8252d4d7
 ---
 
 Pumili ng entry na **Buksan sa …** sa listahan ng Engine ng {{ui:Render}} para dalhin ang eksena sa ibang programa. Walang ibinabalik sa modelo.

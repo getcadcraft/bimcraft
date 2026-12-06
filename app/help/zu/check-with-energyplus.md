@@ -2,7 +2,7 @@
 title: Hlola ukushisa nokupholisa nge-EnergyPlus
 summary: Bhala imodeli njengefayela le-EnergyPlus, noma qhuba i-EnergyPlus inguqulo 26.2.0 kuyo ebhrawuzeni, bese uqhathanisa imithwalo yayo yokuklama nosizo olusheshayo lokushisa nokupholisa. Ukubheka kwesibili kokuklama kokuqala, hhayi ukubala ukuthobela.
 keywords: energyplus, ukulingisa amandla, usuku lokuklama, umthwalo wokushisa, umthwalo wokupholisa, ifayela lesimo sezulu, epw, idf, ubukhulu bokushisa, amandla onyaka, lingisa
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## Okuzokwenza

@@ -2,7 +2,7 @@
 title: Audit model: bilik, tag, LOD, pertembungan dan antara muka
 summary: Jalankan semakan sedia untuk bilik tanpa nama, tag yang hilang, elemen di bawah tahap pembangunan yang diminta oleh peringkat projek, pertembungan antara disiplin dan antara muka LOD 350. Nasihat sahaja: tiada apa yang disekat.
 keywords: audit, semak, bilik tanpa nama, tag hilang, tanda, lod, tahap pembangunan, titik utama, peringkat, pertembungan, disiplin, koordinasi, antara muka, lod 350, bukaan, lintel, header, penembusan, sarung, paip, saluran, masalah, laporan semakan, nasihat
-from: cc83a14d
+from: 89006c59
 ---
 
 ## Apa yang anda akan lakukan

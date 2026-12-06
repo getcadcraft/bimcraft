@@ -2,7 +2,7 @@
 title: Đặt hình ảnh dưới mặt bằng
 summary: Đặt ảnh PNG, JPEG hoặc WebP (bản quét mặt bằng, phác thảo, ảnh hiện trường, ảnh chụp từ trên cao) dưới mặt bằng của một tầng hoặc trên một mặt phẳng đứng, chia tỷ lệ theo hai điểm, di chuyển, xoay, làm mờ và khóa, xem trong 3D và trong PDF mặt bằng, và giữ bên cạnh mô hình trong một gói.
 keywords: hình ảnh, ảnh, nền, PNG, JPEG, WebP, bản quét, phác thảo, ảnh chụp, ảnh trên cao, mặt bằng tổng thể, tỷ lệ, độ mờ, khóa, lớp nền, vẽ theo
-from: e3c78d1f
+from: 2f5ff5b4
 ---
 
 ## Đặt một hình ảnh

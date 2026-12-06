@@ -2,7 +2,7 @@
 title: Szintek, terek és élek megjelenítése és elrejtése
 summary: Kapcsolja ki a szinteket, hogy belelásson az épületbe, jelenítse meg a helyiségeket és tereket, és kapcsolja be vagy ki az élvonalakat.
 keywords: szintek, padlók, elrejtés, izolálás, helyiségek, terek, ifcspace, élek, láthatóság, metszet
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## Mit fog csinálni

@@ -2,7 +2,7 @@
 title: Binada daşqını, küləyi və ya zəlzələni oxutmaq
 summary: Otaqlarda qalxan su, hər mərtəbəyə külək təzyiqi və ya mərtəbələri silkələyən zəlzələ — plan və ya fasadda zaman sürgüsü ilə oxudulur. Sadə modellər, siyahıda göstərilən fərziyyələrlə; normativ yoxlama və ya struktur layihə deyil.
 keywords: təhlükə, daşqın, külək, zəlzələ, seysmik, sürüşmə, yanal tərəddüd, təməl kəsici qüvvə, su səviyyəsi, iqlim, ssenari, dəniz səviyyəsi, oxutma, mərtəbə, dövr
-from: ff0d34d1
+from: cf376286
 ---
 
 {{ui:Təhlükə oxutması}} bölməsi sol paneldə açıq IFC modelində təhlükəni oxudur. Modeldə heç nə dəyişmir.

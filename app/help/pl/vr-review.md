@@ -2,7 +2,7 @@
 title: Przegląd modelu w gogle VR
 summary: Przejdź przez model IFC w pełnej skali w gogle VR: skacz, obracaj się, mierz, przecinaj, umieszczaj problemy BCF ze zdjęciem, oglądaj go jako model na stole i spotkaj innych z sesji na żywo.
 keywords: vr, wirtualna rzeczywistość, gogle, webxr, xr, immersyjny, quest, oculus, vive, index, pico, przejście, teleport, przegląd projektu, koordynacja, przegląd, mierz, przekrój, przecięcie, problem, problemy, bcf, blat stołu, model w skali, obecność, awatary, na żywo, razem
-from: 8994b36d
+from: 0c614a89
 ---
 
 {{ui:VR}} na pasku narzędzi umieszcza Cię w modelu w goglach VR, w pełnej skali. Stoisz tam, gdzie jest kamera widoku 3D, na podłodze pod nią, twarzą w tę samą stronę. Gogle pokazują to, co widok 3D: ukryte kondygnacje, elementy i modele pozostają ukryte, a malowane materiały zostają. Nic nie jest wysyłane: przeglądarka rysuje to na tym komputerze (albo w przeglądarce samych gogli).

@@ -2,7 +2,7 @@
 title: Volumalternativer side om side
 summary: Behold flere volumalternativer i samme modell, gjør ett til gjeldende alternativ, kontroller det mot tomtens byggegrenser og servitutter, hent volum fra ModelCraft, og utvikle det valgte alternativet til vegger og dekker.
 keywords: volum, masse, alternativ, alternativer, alternativsett, konsept, konseptdesign, trinn 2, sammenlign alternativer, gjeldende alternativ, bygningsvolum, trekk og skyv, modelcraft, civilcraft, bruttoareal, fotavtrykk, volum, utvikle volum, servitutt, byggegrense, tilbaketrekning
-from: 69a01459
+from: 5cf06f59
 ---
 
 ## Hva du gjør

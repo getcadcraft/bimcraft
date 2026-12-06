@@ -2,7 +2,7 @@
 title: Eeg moodeelo IFC badan oo wada jir ah
 summary: Ku dar faylal IFC oo dheeraad ah sida naqshadda, qaab-dhismeedka iyo adeegyada, ku arag isku-koorsoonaanta isla iskuxirnaanta, guuri mid, qari mid, oo dooro kan aad tafatirayso.
 keywords: isku-dhis, moodelo badan, faylal badan, isku-darin, moodel isku-dhafan, isku-xirnaan, takhasus, qaab-dhismeed, adeegyada, kala-guur, guuri moodel, moodel firfircoon, ku dar moodel
-from: df0efbbf
+from: 39de34c6
 ---
 
 ## Waxa aad samayn doontid

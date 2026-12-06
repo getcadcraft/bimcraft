@@ -2,7 +2,7 @@
 title: Render gambar model
 summary: Hasilkan gambar cahaya siang bagi paparan 3D: langit, matahari pada latitud tapak anda, bayang lembut, tingkap kaca; dengan WebGPU, penjejakan laluan pada kad grafik dengan langit, kamera, campuran cahaya, gred, kabus dan barisan gilir render.
 keywords: render, pratetap, pratetap adegan, dalaman, luaran, pandangan keratan, malam, satu klik, rendering, penjejakan laluan, penjejakan sinar, pencahayaan global, pantulan, biasan, kualiti tinggi, foto, fotorealistik, realistik, gambar, image, png, pegun, langit, matahari, cahaya siang, bayang, bayang lembut, oklusi ambien, kaca, tingkap, logam, bahan, pendedahan, kecerahan, mendung, senja, studio, pembentangan, visualisasi, webgpu, nyahhingar, langit fizikal, hdri, ies, kedalaman medan, panorama, imbangan putih, campuran cahaya, elemen render, exr, png 16-bit, kabus, kaustik, barisan gilir render
-from: beb74cc7
+from: fe98df4c
 ---
 
 {{ui:Render}} pada bar alat membuat gambar pandangan 3D yang kelihatan seperti cahaya siang: langit, matahari di tempat latitud tapak meletakkannya, bayang lembut, cahaya dari seluruh langit yang menggelapkan sudut, dan warna yang boleh kelihatan seperti kaca atau logam. Model dan fail tidak diubah.

@@ -2,7 +2,7 @@
 title: Georeferering med en hvilken som helst projeksjon
 summary: Si fra til BimCraft hvilket kartsystem en modells koordinater er i, fra hele EPSG-listen, enhver UTM-sone eller en projeksjon du definerer selv, og bruk det til posisjon, kartlag og punktskyer.
 keywords: projeksjon, koordinatsystem, crs, epsg, utm, utm-sone, egendefinert projeksjon, proj4, proj-streng, prj, wkt, georeferering, kartkonvertering, ifcprojectedcrs, mine projeksjoner, breddegrad, lengdegrad, østkoordinat, nordkoordinat, lambert, gauss-kruger, statsplan, nasjonalt rutenett
-from: 6894c1f2
+from: 4fd6c36f
 ---
 
 Noen planer er tegnet i et kartsystem som ikke står i en kort liste: en UTM-sone, et nasjonalt rutenett, eller en projeksjon som noen har skrevet ned som en tekstdefinisjon. {{ui:Mål}} › {{ui:Koordinatsystem…}} lar deg angi hvilket en modell bruker.

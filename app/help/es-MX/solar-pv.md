@@ -2,7 +2,7 @@
 title: Arreglos solares FV, sombreado y producción
 summary: Coloque arreglos solares en techos o en el terreno, calcule sus sombras a partir del modelo, estime la energía anual, dimensione las cadenas y genere los datos del diagrama unifilar. Todas las entradas se muestran y el módulo de ejemplo y las pérdidas son genéricos.
 keywords: solar, fv, fotovoltaico, arreglo, módulo, techo, sombreado, producción, kwh, kwp, dimensionamiento de cadenas, inversor, unifilar, diagrama de una línea, inclinación, azimut, separación entre filas
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## Lo que hará

@@ -2,7 +2,7 @@
 title: Masquer, isoler et rendre transparents des éléments
 summary: Sélectionnez plusieurs éléments, masquez-les, n'affichez que ceux-là, ou affichez-les avec tout le reste en transparence, puis tout rétablir.
 keywords: masquer, isoler, transparence, fantôme, rayons X, tout afficher, réafficher, sélection multiple, Ctrl+clic, Maj+clic, visibilité
-from: 97e98b8c
+from: 08748fc5
 ---
 
 ## Ce que vous allez faire

@@ -22,5 +22,7 @@
   "bt.fit.note": "Þetta skoðar kassa tækjanna gegn föstum efnum veggjanna, í grunnmynd og í hæð. Hurðir og gluggar eru ekki skoðaðir og flæðikeyrslan þekkir ekki veggina.",
   "bt.carries": "Byggingarlíkan geymir herbergi, veggi og kóta, ekki hvernig vélar haga sér: hraði, tímar og stýrirökfræði eru þau sem sett eru í uppröðuninni og spjaldinu hér að neðan. Þetta er ekki öryggisprófun.",
   "bt.undo.layout": "Flæðiuppröðun",
-  "bt.undo.anchor": "Staðsetning flæðiuppröðunar"
+  "bt.undo.anchor": "Staðsetning flæðiuppröðunar",
+  "bt.x": "X (mm)",
+  "bt.y": "Y (mm)"
 }

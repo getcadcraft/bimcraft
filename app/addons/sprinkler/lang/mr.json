@@ -35,5 +35,6 @@
   "room.model": "मॉडेलमधील खोली",
   "room.pick": "खोली निवडा…",
   "room.none": "मॉडेलमध्ये अजून खोली नाही",
-  "err.noroom": "ती खोली आता मॉडेलमध्ये नाही."
+  "err.noroom": "ती खोली आता मॉडेलमध्ये नाही.",
+  "hazard.option": "{label} — {density} mm/min, {area} m² क्षेत्रावर"
 }

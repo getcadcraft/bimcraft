@@ -2,7 +2,7 @@
 title: Auditar el modelo: ambientes, etiquetas, LOD, interferencias e interfaces
 summary: Ejecutá controles listos para ambientes sin nombre, etiquetas faltantes, elementos por debajo del nivel de desarrollo que pide la etapa del proyecto, interferencias entre disciplinas e interfaces LOD 350. Solo son avisos: no se bloquea nada.
 keywords: auditoría, control, ambiente sin nombre, etiqueta faltante, marca, lod, nivel de desarrollo, hito, etapa, interferencia, disciplina, coordinación, interfaz, lod 350, abertura, dintel, encuentro, pasamuros, caño, conducto, problemas, informe de control, aviso
-from: cc83a14d
+from: 89006c59
 ---
 
 ## Mba'e ejapóta

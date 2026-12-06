@@ -2,7 +2,7 @@
 title: Kontroleer pype en lugkanale teen die struktuur
 summary: Laat die voorafgemaakte botsingstelle van pype en lugkanale teen mure, plate, balke en kolomme loop, vind lope wat nader aan die struktuur is as hul isolasie en 'n speling, en lys die openings wat lope deur mure en plate nodig het as CSV en BCF.
 keywords: mep, botsing, botsingstoets, koördinasie, struktuur, mure, plate, balke, kolomme, vrye ruimte, sagte botsing, isolasie, speling, opening, openings, deurdringing, mou, kern, bouwerk, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Wat jy gaan doen

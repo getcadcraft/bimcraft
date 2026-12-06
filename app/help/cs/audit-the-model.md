@@ -2,7 +2,7 @@
 title: Audit modelu: místnosti, značky, LOD, kolize a rozhraní
 summary: Spusťte hotové kontroly neoznačených místností, chybějících značek, prvků pod úrovní rozpracování, kterou vyžaduje fáze projektu, kolizí mezi profesemi a rozhraní LOD 350. Pouze rady: nic se neblokuje.
 keywords: audit, kontrola, neoznačená místnost, chybějící značka, označení, lod, úroveň rozpracování, milník, fáze, kolize, profese, koordinace, rozhraní, lod 350, otvor, překlad, záhlaví, prostup, chránička, potrubí, vzduchotechnika, problémy, protokol kontroly, poradní
-from: cc83a14d
+from: 89006c59
 ---
 
 ## Co provedete

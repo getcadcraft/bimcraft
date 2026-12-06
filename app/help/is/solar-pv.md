@@ -2,7 +2,7 @@
 title: Sólarrafhlöðufylki, skuggi og afköst
 summary: Settu sólarfylki á þök eða á jörðina, skyggðu þau úr líkaninu, áætlaðu orkuframleiðslu á ári, stærðu strengi og búðu til gögn fyrir einlínumynd. Allar inntök eru sýnd og upphafseiningin og tapið eru almenn.
 keywords: sól, pv, ljósvaki, fylki, eining, þak, skuggi, afköst, kwh, kwp, strengjastærð, invertari, einlína, halli, asimút, bil milli raða
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## Hvað þú gerir

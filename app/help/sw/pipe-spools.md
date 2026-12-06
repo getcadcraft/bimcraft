@@ -2,7 +2,7 @@
 title: Spuli za mabomba ya chuma na karatasi za spuli
 summary: Kata njia ya bomba la chuma la uchomeleaji wa ncha kwa ncha kuwa spuli kwa urefu mrefu zaidi na kwenye uchomeleaji wa eneo la kazi unaouweka, zipe namba, na pakua karatasi ya spuli kwa kila spuli (mwonekano wa 3D, urefu wa kukata, viunganio, uchomeleaji, orodha ya vifaa) kama PDF na CSV; mifereji hupata orodha ya kukata ya vipande vilivyonyooka.
 keywords: spuli, spool, karatasi ya spuli, isometriki, utengenezaji, utayarishaji wa awali, uchomeleaji wa eneo la kazi, field weld, uchomeleaji wa kiwandani, shop weld, uchomeleaji wa ncha kwa ncha, butt weld, urefu wa kukata, orodha ya kukata, orodha ya vifaa, bom, bomba la chuma, schedule 40, namba ya mstari, orodha ya kukata mifereji, vipande vya mifereji
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## Utakachofanya

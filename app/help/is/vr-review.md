@@ -2,7 +2,7 @@
 title: Yfirfara líkanið í VR-heyrnartóli
 summary: Gakktu um IFC-líkanið í fullri stærð í VR-heyrnartóli: stökktu um, snúðu, mældu, skerðu það opið, settu BCF-atriði með mynd, sjáðu það sem borðplötulíkan og hittu hina í lifandi lotu.
 keywords: vr, sýndarveruleiki, heyrnartól, webxr, xr, sökkt, quest, oculus, vive, index, pico, ganga í gegn, gönguferð, flytja sig, hönnunaryfirferð, samhæfing, yfirferð, mæla, snið, skurður, vandamál, atriði, bcf, borðplata, skalalíkan, viðvera, lifandi, saman
-from: 8994b36d
+from: 0c614a89
 ---
 
 {{ui:VR}} á tækjastikunni setur þig inn í líkanið með VR-heyrnartóli, í fullri stærð. Þú stendur þar sem myndavél þrívíddarsýnarinnar er, á gólfinu fyrir neðan hana, og snýrð í sömu átt. Heyrnartólið sýnir það sem þrívíddarsýnin sýnir: faldar hæðir, frumefni og líkön haldast falin, og málaðar efnisgerðir fylgja með. Ekkert er hlaðið upp: vafrinn teiknar það á þessari tölvu (eða í vafra heyrnartólsins sjálfs).

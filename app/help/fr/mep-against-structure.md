@@ -2,7 +2,7 @@
 title: Vérifier les tuyaux et gaines par rapport à la structure
 summary: Lancez les jeux de détection de conflits prêts à l'emploi entre tuyaux et gaines, d'une part, et murs, dalles, poutres et poteaux, d'autre part ; repérez les tronçons plus proches de la structure que leur isolation et un jeu ne le permettent, et listez les réservations nécessaires à travers murs et dalles, en CSV et en BCF.
 keywords: mep, conflit, détection de conflits, coordination, structure, murs, dalles, poutres, poteaux, dégagement, conflit mou, isolation, jeu, réservation, réservations, traversée, fourreau, carottage, travaux de gros œuvre, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Ce que vous allez faire

@@ -3,7 +3,7 @@ title: The symbol palette
 summary: Find electrical and plumbing symbols by name or picture, star the ones you use, and place them on the plan with one click.
 section: tasks
 order: 28
-keywords: symbol palette, symbols toolbar button, wall follows, symbols, electrical symbols, plumbing symbols, plumbing plan, water closet, toilet, lavatory, sink, bathtub, shower, floor drain, cleanout, hose bib, water heater, valve, gate valve, cold water, hot water, waste, vent, line style, favourites, search
+keywords: symbol palette, symbols toolbar button, wall follows, symbols, electrical symbols, plumbing symbols, plumbing plan, water closet, toilet, lavatory, sink, bathtub, shower, floor drain, cleanout, hose bib, water heater, valve, gate valve, cold water, hot water, waste, vent, line style, favourites, search, favorites
 ---
 
 ## What you'll do
@@ -31,9 +31,9 @@ Fixtures (water closet, urinal, lavatory, bathtub, shower, kitchen sink, single 
 These are common plumbing plan conventions, drawn by us; not certified to ISO 4067-1 or ASME Y32.4. They were compared with public drawing legends and training manuals (the list is in the set's sources note, which says where we match them and where we differ), not copied from any product, and they are free to use (Apache-2.0). Drawing sets differ, so check the legend of your own project. They are plan symbols, not a plumbing design: they do not size pipes or check codes.
 :::
 
-## Favourites and keyboard
+## Favorites and keyboard
 
-- Click the star on a symbol (or press {{key:F}} on it) to keep it as a favourite. Favourites are listed first and stay in this browser. **Only favourites** shows just those.
+- Click the star on a symbol (or press {{key:F}} on it) to keep it as a favorite. Favorites are listed first and stay in this browser. **Only favorites** shows just those.
 - {{key:Down}} from the search box moves into the symbols; the arrow keys, {{key:Home}} and {{key:End}} move between them; {{key:Enter}} picks the focused one; {{key:Esc}} closes the palette.
 - On a phone the palette is a sheet at the bottom of the screen; it steps aside when you pick a symbol so you can see the plan. Open it again from the Build menu or the **Palette** button in the options bar.
 

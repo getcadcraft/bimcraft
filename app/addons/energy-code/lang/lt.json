@@ -204,5 +204,14 @@
   "ec.u.give.floor": "Naudoti U {si} W/m²K šilumos nuostoliuose ({n} grindų perdangų, žemiausias aukštas)",
   "ec.u.env.note": "Lubų mygtukas įrašo palėpės lentelės viso surinkimo U koeficientą į kiekvieną stogo elementą (IfcRoof ir perdangas, pažymėtas kaip stogas); grindų mygtukas įrašo pakeltų grindų lentelės U koeficientą į žemiausio aukšto grindų perdangas. Kiekvienas – vienas anuliavimo žingsnis. Plokščia lubų perdanga po palėpe neįrašoma: jei apkrovos ja baigiasi, vertę įveskite rankiniu būdu.",
   "ec.u.done.roof": "U {si} W/m²K ({u} Btu/h·ft²·°F) įrašytas į {n} stogo elementų.",
-  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) įrašytas į {n} grindų perdangų."
+  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) įrašytas į {n} grindų perdangų.",
+  "ec.err.no-model": "Pirmiausia atidarykite modelį.",
+  "ec.err.u-range": "U koeficientas yra už leistinų ribų.",
+  "ec.err.pack": "Energijos kodo paketo nepavyko nuskaityti: {why}",
+  "ec.lib.ribd.empty": "tuščia",
+  "ec.lib.ribd.stray_end": "eilutė {n}: pabaiga be objekto",
+  "ec.lib.ribd.not_understood": "eilutė {n}: nesuprasta",
+  "ec.lib.ribd.value": "eilutė {n}: reikšmė nesuprasta",
+  "ec.lib.ribd.not_closed": "paskutinis objektas neuždarytas",
+  "ec.lib.ribd.no_ruleset": "nėra taisyklių rinkinio eilutės"
 }

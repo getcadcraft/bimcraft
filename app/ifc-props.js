@@ -28,6 +28,7 @@
  */
 
 import { readReportAs } from './report-as-core.js';   // 0.9 D8.12-C
+import { readLookScheme } from './looks.js';
 export const CATEGORICAL = {
   light: ['#B3122E', '#1E48C8', '#8A6200', '#9A1F86', '#17703A', '#5B3CC4', '#A84A00'],
   dark: ['#EF5467', '#688CF0', '#B78B00', '#D65AC4', '#25AD5C', '#987DE5', '#D47713'],
@@ -212,6 +213,7 @@ export function readScheme(json) {
   if (typeof o === 'string') { try { o = JSON.parse(o); } catch (e) { return { ok: false, error: 'json' }; } }
   if (!o || typeof o !== 'object' || o.format !== SCHEME_FORMAT) return { ok: false, error: 'format' };
   if (o.version !== 1) return { ok: false, error: 'version' };
+  if (o.look !== undefined) return readLookScheme(o);   // MW.63: a ready look (White model, Pastel by kind) saved as a scheme
   const f = o.field;
   if (!f || typeof f.id !== 'string' || !f.id || f.id.length > 300) return { ok: false, error: 'field' };
   const str = (v, n = 300) => (typeof v === 'string' ? v.slice(0, n) : '');

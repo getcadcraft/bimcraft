@@ -2,7 +2,7 @@
 title: Pārbaudīt modeli: telpas, marķējumi, LOD, sadursmes un saskarnes
 summary: Palaidiet gatavas pārbaudes nenosauktām telpām, trūkstošiem marķējumiem, elementiem zem projekta stadijai prasītā attīstības līmeņa, sadursmēm starp disciplīnām un LOD 350 saskarnēm. Tikai padomi: nekas netiek bloķēts.
 keywords: pārbaude, pārbaudīt, nenosaukta telpa, trūkstošs marķējums, marķēt, lod, attīstības līmenis, pagrieziena punkts, stadija, sadursme, disciplīna, koordinācija, saskarne, lod 350, atvere, pārsedze, galvsija, caurejas, apvalks, caurule, gaisa vads, problēmas, pārbaudes atskaite, ieteikums
-from: cc83a14d
+from: 89006c59
 ---
 
 ## Ko jūs darīsiet

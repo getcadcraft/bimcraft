@@ -2,7 +2,7 @@
 title: Otevření projektového balíku
 summary: Projektový balík je jeden zip s modelem, jeho pohledy, rozvrženími a skupinami vlastností. Otevřete ho, zobrazte pohled s jeho podlažím a vrstvami, otevřete rozvržení a prohlédněte si vlastnosti ve skupinách projektu.
 keywords: balík, projektový balík, ccbundle, zip, pohledy, mapa pohledů, rozvržení, kniha rozvržení, kombinace vrstev, skupiny vlastností, normy, pln, šablona
-from: b5b86e8f
+from: f027c25d
 ---
 
 ## Co uděláte

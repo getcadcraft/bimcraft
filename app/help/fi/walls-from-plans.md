@@ -2,7 +2,7 @@
 title: Seinät pohjapiirrossarjasta (PDF tai skannaus)
 summary: Muuta PDF:n sivut tai skannattu piirustus seinäksi, oviksi ja ikkunoiksi, yksi taso kullekin sivulle, ja sivu säilyy kunkin tason pohjapiirroksen alla.
 keywords: pdf, pohjapiirrokset, pohjapiirrossarja, skannaus, skannattu piirustus, tiff, jäljitys, seinät PDF:stä, seinät skannauksesta, tasot, sivut, mittakaava, ovet, ikkunat, aukeaminen, alakarmi, alustapiirros
-from: b70d9db7
+from: 1939c396
 ---
 
 ## Mitä teet

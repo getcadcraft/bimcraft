@@ -2,7 +2,7 @@
 title: Tomten, byggnaden på den och dess nivåer
 summary: Rita tomtens kontur, placera och vrid byggnaden på tomten, lägg till nivåer på angivna höjder eller dela byggnadens höjd, och rita på den nivå du väljer.
 keywords: tomt, situationsplan, byggnadslinje, avstånd, servitut, väg- och ledningsrätt, fastighetsgräns, gräns, placering, rotera byggnad, placera byggnad, nivåer, våningsplan, våningar, golv, lägg till nivåer, dela höjd, golv till golv, IfcSite, IfcBuilding, IfcBuildingStorey, rumslig struktur
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Vad du gör

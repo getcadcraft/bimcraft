@@ -2,7 +2,7 @@
 title: Oilani tahrirlash
 summary: Oila parametrlarini, formulalarini va qattiq jismlarini oʻzgartiring, qismlarni Ha / Yoʻq parametri bilan koʻrsating, jismlarni kesing va biriktiring, quvurlar va havo kanallari uchun ulagich bering va natijani saqlanadigan IFC dan chizilgan holda koʻring.
 keywords: oila tahrirlovchisi, oilani tahrirlash, parametr, parametrlar, formula, formulalar, koʻrinuvchanlik, ha yoʻq, jism, jismlar, quti, ekstruziya, extrude, aylantirish, sweep, profil, yoy, boolean, booleanlar, kesish, birlashtirish, difference, union, dastak, dastaklar, ish tekisligi, eskiz, yangi oila, ulagich, ulagichlar, port, portlar, quvur ulagichi, havo kanali ulagichi, drenaj, suv taʼminoti
-from: 1ab31c10
+from: ee52caf1
 ---
 
 ## Tahrirlovchini ochish

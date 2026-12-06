@@ -7,6 +7,14 @@
  * --addonapi16 runs it in Node. bimcraft-api.js merges it into each add-on's api; the reference for authors is the help topic
  * `addon-api` (help/addon-api.md).
  *
+ * 1.7 (0.13 FX.746; an addition for add-ons that feature-test `typeof api.analysis`): the structural analysis the person runs in Analysis, for an add-on that makes loads:
+ *   api.analysis.read()                              → { settings, elements: [{ gid, cls, type, name, a, b, size, section }] }   settings = the project's CadCraft_Analysis (or null);
+ *                                                      elements = the beams, columns and members the analysis reads, axis ends a → b in the model's world mm (Z up), size = the section's largest side
+ *   api.analysis.provideLoads(owner, cases)          → Promise<{ cases, loads }>   ONE undo step. owner = the add-on's short id (kept in the label); cases [{ id (≤ 20 characters),
+ *                                                      name, kind dead|live|…, selfWeight?, loads: [{ type: 'node', at: [x, y, z] (world mm), F: [Fx, Fy, Fz, Mx, My, Mz] (N, N·mm) }] }]. The cases are
+ *                                                      MERGED into the settings by id: a case with the same id is replaced whole, nothing else is touched (a model with no settings starts from
+ *                                                      the Analysis panel's own Dead and Live). Member loads (udl, point) are accepted as the Analysis stores them. The add-on owns the ids it sends.
+ *
  * Every write is ONE undo step labelled "<add-on name>: <what>", through the same ops the person's tools commit (no second copy):
  *   api.mep.equipmentKinds()                         → [{ kind, values: [{ name, type, default, choices? }] }]
  *   api.mep.placeEquipment({ storey, kind, values?, x, y, z?, rot?, tag?, name? }) → Promise<{ guid, created }>   (mep/equipment.js placeEquipment)
@@ -40,6 +48,8 @@ import { placeFamily, readFamilyElements, unhostedFamilies } from '../family-ops
 import { familyFor } from '../family-model.js';
 import { DEVICES, KINDS as DEVICE_KINDS, wallSpot, readDevices, placeDevices, changeDevice, removeDevices } from '../res-elec.js';
 import { readWalls } from '../model-walls.js';
+import { readFrameElements, readAnalysis, writeAnalysis } from '../analysis-bim.js';   // 1.7 (0.13 FX.746): analysis.read / provideLoads
+import { defaultAnalysis, cleanAnalysis } from '../frame/frame-panel.js';
 import { ModelWriter } from '../model-write.js';
 import { val } from '../ifc-util.js';
 import { makeGrants as sharedGrants, makeToolHub as sharedToolHub, makeToolsApi } from './tool-hub.js';   // AC.23: one implementation for BimCraft and CadCraft (canonical public_html/assets/js/addons-tool-hub.js)
@@ -179,8 +189,36 @@ export function moreApi(h) {
     },
   };
 
+  const analysis = {
+    read() {
+      const w = h.writer();
+      const settings = readAnalysis(w.W, w.api, w.mid);
+      const r = readFrameElements(w.W, w.api, w.mid);
+      return clone({ settings, elements: r.elements.map((e) => ({ gid: e.gid, cls: e.cls, type: e.type, name: e.name, a: e.a, b: e.b, size: e.size, section: e.sec?.name || '' })) });
+    },
+    async provideLoads(owner, cases) {
+      if (!/^[a-z0-9][a-z0-9-]{0,40}$/.test(String(owner))) throw new Error('analysis.provideLoads: owner is the add-on\'s short id');
+      if (!Array.isArray(cases) || !cases.length || cases.length > 10) throw new Error('analysis.provideLoads: 1 to 10 cases');
+      h.needEditor();
+      const w = h.writer();
+      const english = { 'frame.case.dead': 'Dead', 'frame.case.live': 'Live', 'frame.case.dl': 'Dead + Live' };
+      const have = readAnalysis(w.W, w.api, w.mid) || defaultAnalysis((k) => english[k] || k);
+      const mine = cases.map((c) => ({ id: String(c && c.id || '').slice(0, 20), name: String(c && c.name || c && c.id || ''), kind: c && c.kind, selfWeight: Number(c && c.selfWeight) || 0, loads: Array.isArray(c && c.loads) ? c.loads : [] }));
+      if (mine.some((c) => !c.id)) throw new Error('analysis.provideLoads: every case needs an id');
+      const ids = new Set(mine.map((c) => c.id));
+      const byId = new Map(mine.map((c) => [c.id, c])), seen = new Set();
+      const next = have.cases.map((c) => { if (!byId.has(c.id)) return c; seen.add(c.id); return byId.get(c.id); });   // a case with the same id is replaced where it stands
+      const merged = cleanAnalysis({ ...have, cases: [...next, ...mine.filter((c) => !seen.has(c.id))] });
+      if (!merged) throw new Error('analysis.provideLoads: the analysis settings could not be read');
+      const kept = new Set(merged.cases.map((c) => c.id));
+      if (mine.some((c) => !kept.has(c.id))) throw new Error('analysis.provideLoads: too many cases in the analysis (50)');
+      await h.commit(writeAnalysis(JSON.stringify(merged)), label('loads from ' + owner));
+      return { cases: mine.length, loads: merged.cases.filter((c) => ids.has(c.id)).reduce((n, c) => n + c.loads.length, 0) };
+    },
+  };
+
   const tools = makeToolsApi(h);
-  return { mep, fixtures, elec, tools };
+  return { mep, fixtures, elec, tools, analysis };
 }
 
 /** The app's registry of add-on tools (addons-tool-hub.js makeToolHub), with BimCraft's grants key. */

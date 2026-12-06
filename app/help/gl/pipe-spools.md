@@ -2,7 +2,7 @@
 title: Tramos de tubaxe de aceiro e follas de tramos
 summary: Corte unha liña de tubaxe de aceiro con soldadura a tope en tramos dunha lonxitude máxima e nas soldaduras en obra que coloque, numere cada tramo e descargue unha folla por tramo (vista 3D, lonxitudes de corte, accesorios, soldaduras, lista de materiais) en PDF e CSV; os condutos reciben unha lista de cortes de pezas rectas.
 keywords: tramo, tramos, folla de tramo, isométrico, fabricación, prefabricación, soldadura en obra, soldadura en taller, soldadura a tope, lonxitude de corte, lista de cortes, lista de materiais, bom, tubaxe de aceiro, cédula 40, número de liña, lista de cortes de conduto, pezas de conduto
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## O que vai facer

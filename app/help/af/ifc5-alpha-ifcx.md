@@ -2,7 +2,7 @@
 title: Maak IFC5 alpha (IFCX)-lêers oop en voer dit uit
 summary: 'n Laboratoriumopsie vir die IFC5 alpha-lêerformaat (.ifcx): maak 'n lêer met sy lae oop, sien wat die lees nie kon nagaan nie, en voer die oop modelle uit. Die formaat verander steeds, so lees eers.
 keywords: ifc5, ifcx, alpha, buildingsmart, json, lae, skema, laboratorium, hoeveelhede, qto, uitvoer, invoer
-from: cffe1669
+from: 410b2b5e
 ---
 
 IFC5 alpha (lêers met die uitbreiding {{ui:.ifcx}}) is die lêerformaat wat buildingSMART steeds ontwerp. Dit is nie finaal nie: die lêers, en ons lees daarvan, kan verander. Daarom is dit 'n laboratoriumopsie en kom lees eerste.

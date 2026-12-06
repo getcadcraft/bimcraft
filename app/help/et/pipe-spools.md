@@ -2,7 +2,7 @@
 title: Terastorude spoolid ja spoolilehed
 summary: Lõika terastoru liin otsekeevisega spoolideks pikima lubatud pikkusega ja sinu paigutatud montaažikeevisega kohtades, nummerda spoolid ja laadi iga spooli kohta alla spoolileht (3D-vaade, lõikepikkused, liitmikud, keevised, materjalinimekiri) PDF- ja CSV-vormingus; kanalid saavad sirgete tükkide lõikenimekirja.
 keywords: spool, spoolid, spoolileht, isomeetria, valmistamine, eeltootmine, montaažikeevis, töökoja keevis, otskeevis, lõikepikkus, lõikenimekiri, materjalinimekiri, bom, terastoru, schedule 40, liininumber, õhukanali lõikenimekiri, kanaliosad
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## Mida sa teed

@@ -8,6 +8,7 @@ import { getDisplayUnits, fmtLen, unitMark, lenMark, parseLen } from './model-un
 import { t } from './i18n.js';
 import { fmtLength, fmtArea, ifcDelta, distance, orthoPoint, axisSnap } from './measure.js';
 import { el } from './ui-util.js';
+import { readDoors } from './walk-doors.js';
 
 export function mountWalkMeasure(ctx) {
   const { ST, ui, status, guard, locatePoint, locateCloudPoint, stopPlacing, root } = ctx;
@@ -22,7 +23,7 @@ export function mountWalkMeasure(ctx) {
   const walkOpts = () => {
     const h = parseLen(String(ctx.uw.height.value).replace(',', '.'), getDisplayUnits()) / 1000;
     if (h > 0 && h < 10) ctx.uw.height.dataset.eyeM = String(h);
-    return { height: h, gravity: ctx.uw.gravity.checked, collide: ctx.uw.collide.checked };
+    return { height: h, gravity: ctx.uw.gravity.checked, collide: ctx.uw.collide.checked, doors: ctx.uw.doors ? ctx.uw.doors.checked : true };
   };
 
   function walkOn() {
@@ -39,6 +40,14 @@ export function mountWalkMeasure(ctx) {
       const o = walkOpts();
       if (!(o.height > 0 && o.height < 10)) { eyeBad(); return; }
       ST.viewer.walkPick = null;
+      // MW.70: the doors of every open model, read from the file(s) (nothing is written); Walk draws them moving, for the view only
+      ST.viewer.walkDoorList = () => {
+        const out = [];
+        const list = ctx.models.length ? ctx.models : ST.model && ST.ifc ? [{ ifc: ST.ifc, model: ST.model }] : [];
+        for (const m of list) { try { out.push(...readDoors(m.ifc.api, m.model.modelID, m.model)); } catch (e) { /* a file with no readable doors */ } }
+        return out;
+      };
+      ST.viewer.onWalkNote = (k) => { if (k === 'locked') status(t('walk.locked')); };
       ST.viewer.startWalk(pt, o);
       const msg = t(root.classList.contains('is-touch') ? 'walk.on.touch' : 'walk.on');
       ctx.uw.out.textContent = msg;

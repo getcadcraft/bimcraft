@@ -2,7 +2,7 @@
 title: Modell áttekintése VR-headsetben
 summary: Járja be az IFC-modellt valós méretben VR-headsetben: ugorjon, forduljon, mérjen, vágja fel, helyezzen el BCF-problémákat képpel, nézze asztali modellként, és találkozzon az élő munkamenet többi résztvevőjével.
 keywords: vr, virtuális valóság, headset, webxr, xr, immerzív, quest, oculus, vive, index, pico, bejárás, teleportálás, tervezési áttekintés, koordináció, áttekintés, mérés, metszet, vágás, probléma, problémák, bcf, asztali modell, léptékmodell, jelenlét, avatarok, élő, együtt
-from: 8994b36d
+from: 0c614a89
 ---
 
 A {{ui:VR}} gomb az eszköztáron VR-headsettel a modell belsejébe helyez, valós méretben. A kamera helyén, a lenti padlón állva, ugyanabba az irányba néz. A headset azt mutatja, amit a 3D-nézet: a rejtett szintek, elemek és modellek rejtve maradnak, és a festett anyagok megmaradnak. Semmi nem töltődik fel: a böngésző ezen a számítógépen (vagy a headset saját böngészőjében) rajzolja ki.

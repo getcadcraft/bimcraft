@@ -2,7 +2,7 @@
 title: 族及其尺寸
 summary: 门、窗和家具以族的形式存在。族的每种尺寸在 IFC 文件中为一个类型，因此 BimCraft 中的类型列表保持简洁，而其他程序读取的则是普通类型。
 keywords: 族, 类型, 尺寸, 门类型, 窗类型, 家具, 桌子, 搁架, 柜子, 新尺寸, 创建副本, 放置族, 族文件, ccfamily, IFC 库, 项目库, 组, 可见性, IfcDoorType, IfcWindowType, IfcGroup
-from: d39c4274
+from: 15adb031
 ---
 
 ## 什么是族

@@ -2,7 +2,7 @@
 title: 將模型匯出為USD
 summary: 將開啟的IFC模型寫成USD，用於算圖、場景組合與其他3D程式，並保留每個元素的IFC類別、GlobalId與特性。
 keywords: usd, usda, usdc, usdz, openusd, 匯出, ifc, globalid, 特性, 樓層, 專業, 場景組合, 建築視覺化, 算圖
-from: 2be5f7b8
+from: 579b7d32
 ---
 
 工具列上的{{ui:USD}}會將目前開啟的所有內容（每個模型，包括你放置的聯合模型）寫成一個USD檔案。

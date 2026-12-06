@@ -2,7 +2,7 @@
 title: Aprire ed esportare file IFC5 alpha (IFCX)
 summary: Un'opzione di laboratorio per il formato file IFC5 alpha (.ifcx): aprire un file con i suoi layer, vedere ciò che la lettura non ha potuto verificare, ed esportare i modelli aperti. Il formato è ancora in evoluzione, quindi leggere prima.
 keywords: ifc5, ifcx, alpha, buildingsmart, json, layer, schema, laboratorio, quantità, qto, esportazione, importazione
-from: cffe1669
+from: 410b2b5e
 ---
 
 IFC5 alpha (file con estensione {{ui:.ifcx}}) è il formato di file che buildingSMART sta ancora progettando. Non è definitivo: i file, e la nostra lettura di essi, possono cambiare. Per questo è un'opzione di laboratorio e la lettura viene prima di tutto.

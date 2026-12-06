@@ -1,5 +1,7 @@
 {
   "@locale": "gn",
+  "@name": "Avañeʼẽ",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "ui.printstage": "Etapa de impresión",
   "ui.printstage.title": "Ubicá las piezas sobre la mesa de tu impresora y enviálas a la impresora",
   "ps.title": "Etapa de impresión",

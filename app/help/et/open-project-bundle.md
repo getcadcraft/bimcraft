@@ -2,7 +2,7 @@
 title: Projektipaketi avamine
 summary: Projektipakett on üks zip-fail, mis sisaldab mudelit, selle vaateid, paigutusi ja omaduste rühmi. Ava see, näita vaadet koos korruse ja kihtidega, ava paigutus ning vaata omadusi projekti enda rühmades.
 keywords: pakett, projektipakett, ccbundle, zip, vaated, vaadete kaart, paigutused, paigutusraamat, kihtide kombinatsioon, omaduste rühmad, standardid, pln, mall
-from: b5b86e8f
+from: f027c25d
 ---
 
 ## Mida sa teed

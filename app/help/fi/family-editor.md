@@ -2,7 +2,7 @@
 title: Perheen muokkaaminen
 summary: Muuta perheen parametreja, kaavoja ja kappaleita, näytä osia kyllä/ei-parametrilla, leikkaa ja yhdistä kappaleita, anna perheelle liittimet putkille ja kanaville ja katso tulos IFC:stä, johon se tallennetaan.
 keywords: perhe-editori, muokkaa perhettä, parametri, parametrit, kaava, kaavat, näkyvyys, kyllä ei, kappale, kappaleet, laatikko, pursotus, pyöräytys, pyyhkäisy, profiili, kaari, boolen operaatio, leikkaus, yhdistäminen, kahva, kahvat, työtaso, luonnos, uusi perhe, liitin, liittimet, portti, portit, putkiliitin, kanavaliitin, viemäri, vesijohto
-from: 1ab31c10
+from: ee52caf1
 ---
 
 ## Avaa editori

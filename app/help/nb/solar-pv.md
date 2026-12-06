@@ -2,7 +2,7 @@
 title: Solcellefelt, skygge og energiutbytte
 summary: Plasser solcellefelt på tak eller bakken, skyggelegg dem fra modellen, beregn årlig energi, dimensjoner strenger og lag enlinjedata. Alle inndata vises, og startmodulen og tapene er generiske.
 keywords: sol, solceller, pv, fotovoltaisk, felt, modul, tak, skygge, utbytte, kwh, kwp, dimensjonering av strenger, omformer, enlinjeskjema, enkel linje, helning, asimut, radavstand
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## Hva du gjør

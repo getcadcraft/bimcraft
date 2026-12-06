@@ -2,7 +2,7 @@
 title: Mõõda vahemaid, pindu ja asukohti 3D-s
 summary: Mõõda kahe punkti vahel IFC-mudelis, püüdes nurkadele ja servadele, loe erinevus mööda X-, Y- ja Z-telge ning mõõda lameda pinna pindala.
 keywords: mõõda, mõõtmine, vahemaa, pikkus, mõõde, pindala, pinna pindala, püüd, nurk, serv, mõõdulint, joonlaud, vabaruum, asukoht, laiuskraad, pikkuskraad, lat long, koordinaadid, georeferents, kaarditeisendus, EPSG, mõõdistus, idakoordinaat, põhjakoordinaat, WGS 84, datum
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## Mida sa teed

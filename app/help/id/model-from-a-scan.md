@@ -2,7 +2,7 @@
 title: Membuat model dari pemindaian
 summary: Panduan singkat dari pemindaian laser ke dinding: buka point cloud di samping bangunan baru, sejajarkan dengan sebuah level, lalu telusuri dindingnya di denah.
 keywords: pemindaian, pemindaian laser, scan, point cloud, as-built, bangunan yang ada, survei, telusuri, scan ke BIM, model dari pemindaian, irisan, sejajarkan, siku, LAS, LAZ, E57, PLY
-from: ce3b9b37
+from: 9a2fee62
 ---
 
 ## Yang akan Anda lakukan

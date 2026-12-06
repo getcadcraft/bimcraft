@@ -2,7 +2,7 @@
 title: Colocar una imagen bajo el plano
 summary: Coloque una imagen PNG, JPEG o WebP (un plano escaneado, un croquis, una foto del sitio, una vista aérea) bajo el plano de un nivel o en un plano vertical, escálela con dos puntos, muévala, gírela, atenúela y bloquéela, véala en 3D y en el PDF del plano, y guárdela junto al modelo en un paquete.
 keywords: imagen, picture, fondo, PNG, JPEG, WebP, escaneo, croquis, foto, vista aérea, plano de sitio, escala, opacidad, bloquear, subyacente, calcar
-from: e3c78d1f
+from: 2f5ff5b4
 ---
 
 ## Colocar una imagen

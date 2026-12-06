@@ -2,7 +2,7 @@
 title: Simboli, tipi e asset, modelli di progetto e Quick Kit
 summary: La libreria ha tre tipi di elemento (Simboli, Tipi, Asset). Aggiungere un Tipo al progetto, partire da un modello di progetto condiviso, aggiungere un Quick Kit, e condividere i propri tramite la pagina di caricamento della libreria.
 keywords: libreria, simboli, tipi, asset, tipo, tipo di parete, tipo di pavimento, tipo di copertura, tipo di soffitto, modello di progetto, modello, Quick Kit, kit, condivisione, caricamento, versione, registro delle modifiche, LOD, classificazione, licenza, note dalla pratica
-from: e13b0e67
+from: 52213d1f
 ---
 
 ## Cosa farai

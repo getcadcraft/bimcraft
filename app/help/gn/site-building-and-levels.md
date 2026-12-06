@@ -2,7 +2,7 @@
 title: El sitio, el edificio en él y sus niveles
 summary: Dibujá el contorno del sitio, colocá y girá el edificio en el sitio, agregá niveles a alturas dadas o dividí la altura del edificio, y dibujá en el nivel que elijas.
 keywords: sitio, plan del sitio, línea de edificación, retiro, servidumbre, servidumbre de paso, derecho de paso, línea de propiedad, lote, parcela, límite, ubicación del edificio, girar edificio, colocar edificio, niveles, pisos, agregar niveles, dividir altura, altura de piso a piso, IfcSite, IfcBuilding, IfcBuildingStorey, estructura espacial
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Lo que vas a hacer

@@ -2,7 +2,7 @@
 title: Nanesite materijale na zidove, podove i krovove
 summary: Dodijelite elementima materijal kao što su opeka, obloga, šindra, drvo ili pločica, na cijeli element ili na jednu stranu, spremljen u IFC i prikazan u renderiranim slikama.
 keywords: boja, bojanje, materijal, materijali, završna obrada, tekstura, opeka, obloga, šindra, krovni pokrov, drvo, kamen, pločica, beton, žbuka, trava, šljunak, staklo, metal, strana zida, unutra, izvana, završna podna obrada, prostorija, stil površine
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Boja}} na alatnoj traci otvara biblioteku materijala preko 3D prikaza: opeka i blok, obloga, krovni pokrov, drvo, kamen, pločica, beton, žbuka, teren, staklo i metal.

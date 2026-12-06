@@ -2,7 +2,7 @@
 title: Reproduciraj poplavu, vjetar ili potres na zgradi
 summary: Voda koja se diže kroz prostorije, tlak vjetra na svakoj etaži ili potres koji trese etaže, prikazano na planu ili pročelju s klizačem vremena. Jednostavni modeli s popisanim pretpostavkama; nije provjera propisa ni konstrukcijski proračun.
 keywords: opasnost, poplava, vjetar, potres, potresni, pomak, njihanje, posmična sila, razina vode, klima, scenarij, porast razine mora, reprodukcija, etaža, period
-from: ff0d34d1
+from: cf376286
 ---
 
 Odjeljak {{ui:Reprodukcija opasnosti}} lijevog okna pušta opasnost na otvorenom IFC modelu. Ništa u modelu se ne mijenja.

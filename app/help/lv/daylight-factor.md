@@ -2,7 +2,7 @@
 title: "Novērtējiet dienasgaismu katrā telpā"
 summary: "Katras telpas vidējais dienasgaismas koeficients no tās logiem, tās iekšējām virsmām un debesu daļas, ko redz katrs logs, ar debesu leņķi, izmērītu modelī. Agrīns projektēšanas novērtējums, nevis simulācija vai normatīvu pārbaude."
 keywords: "dienasgaisma, dienasgaismas koeficients, vidējais dienasgaismas koeficients, adf, vertikālā debesu komponente, vsc, saules siltuma ieguve, saule, g-vērtība, režģis, sadalītā plūsma, debesu komponente, iekšēji atstarotā komponente, dabiskā gaisma, logs, stiklojums, debesu leņķis, aizsegs, aizēnojums, balkons, pārkare, atstarošana, caurlaidība, agrīna projektēšana, analīze, telpas, zonas"
-from: 5f300a78
+from: e38556ad
 ---
 
 Cilnē {{ui:Daylight}} labajā panelī tiek aprēķināts katras telpas **vidējais dienasgaismas koeficients**: cik no mākoņainās debess gaismas ārpusē vidēji sasniedz telpu, procentos. Tā nolasa atvērtā IFC modeļa telpas (zonas) un logus. Modelī nekas netiek mainīts un nekas netiek augšupielādēts.

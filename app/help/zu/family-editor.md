@@ -2,7 +2,7 @@
 title: Hlela umndeni
 summary: Shintsha amapharamitha omndeni, amafomula nezinhlanganyelo, bonisa izingxenye ngephrameter ye-Yes / No, sika futhi uhlanganise izinto eziqinile, unike izixhumi zamapayipi namadakhithi, bese ubona umphumela udwetshwe kusuka ku-IFC ozoyigcina.
 keywords: umhleli womndeni, hlela umndeni, iphrameter, amapharamitha, ifomula, amafomula, ukubonakala, yes no, into eqinile, izinto eziqinile, ibhokisi, ukuphuma, ukuphuma, ukuzungeza, iphrofayili, i-arc, boolean, ama-boolean, sika, hlanganisa, umphathi, izibambo, indawo yomsebenzi, isikethi, umndeni omusha, isixhumi, izixhumi, uxhumano, ipayipi, idakhithi, ukukhipha, amanzi okuhlinzeka
-from: 1ab31c10
+from: ee52caf1
 ---
 
 ## Vula umhleli

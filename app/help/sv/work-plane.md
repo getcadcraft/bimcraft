@@ -2,7 +2,7 @@
 title: Arbetsplanet: ställ in det, visa det, titta rakt på det
 summary: Arbetsplanet är planet som modellinjer, modelltext och Arbetsplansvisaren använder. Ställ in det till en nivå, en yta, ett namngivet referensplan eller en linje; visa det i vyerna; öppna visaren för att rita på ett lodrätt plan.
 keywords: arbetsplan, ställ in arbetsplan, visa arbetsplan, referensplan, arbetsplansvisare, namngivet plan, yta, nivå, lodrätt plan, vertikalt plan, rita på en vägg, fasadritning, fångst, justering, referensplan
-from: 8aceee1d
+from: 0a10b5c2
 ---
 
 ## Vad du gör

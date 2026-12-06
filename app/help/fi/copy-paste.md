@@ -2,7 +2,7 @@
 title: Kopioi, liitä ja monista kirjaston kohteet
 summary: Kopioi sijoitettu kirjaston kohde ja liitä se napsautettuun paikkaan, alkuperäisen viereen tai toiseen malliin; kopioi muiden elementtien ominaisuudet tekstinä; kumoa ja tee uudelleen.
 keywords: kopioi, liitä, monista, leikepöytä, liitä samaan paikkaan, leikkaa, poista, valitse kaikki, kumoa, tee uudelleen, muokkausvalikko, lisää, kirjaston kohde, sijoitus, toisto, matriisi
-from: 6ac15931
+from: ef5f171c
 ---
 
 ## Mitä teet

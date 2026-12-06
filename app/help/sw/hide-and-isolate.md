@@ -2,7 +2,7 @@
 title: Ficha, tenga na uone vipengele kwa uwazi
 summary: Chagua vipengele kadhaa, vifiche, onyesha vile tu, au onyesha navyo pamoja na vingine vyote kwa uwazi, kisha rudisha kila kitu.
 keywords: ficha, tenga, uwazi, wazi, kivuli, x-ray, onyesha yote, onyesha tena, chagua kadhaa, uchaguzi mwingi, ctrl bofya, shift bofya, mwonekano
-from: 97e98b8c
+from: 08748fc5
 ---
 
 ## Utakachofanya

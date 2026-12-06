@@ -2,7 +2,7 @@
 title: Mudeli ülevaatamine VR-peakomplektis
 summary: Kõnni IFC-mudelis täissuuruses VR-peakomplektis: hüppa ringi, pöördu, mõõda, lõika lahti, pane BCF-probleeme koos pildiga, vaata mudelit lauaplaadina ja kohtu reaalajas seansi teistega.
 keywords: vr, virtuaalreaalsus, peakomplekt, webxr, xr, immersiivne, quest, oculus, vive, index, pico, läbi kõndimine, läbikäik, teleporteerumine, disainiülevaatus, koordineerimine, ülevaatus, mõõda, lõige, probleem, probleemid, bcf, lauaplaat, mõõtkavaline mudel, kohalolek, avatarid, reaalajas, koos
-from: 8994b36d
+from: 0c614a89
 ---
 
 {{ui:VR}} tööriistaribal paneb sind VR-peakomplektiga mudelisse täissuuruses. Seisad seal, kus on 3D-vaate kaamera, põranda peal selle all, ja vaatad samas suunas. Peakomplekt näitab seda, mida näitab 3D-vaade: peidetud korrused, elemendid ja mudelid jäävad peidetuks ning värvitud materjalid tulevad kaasa. Midagi ei laadita üles: brauser joonistab selle sellel arvutil (või peakomplekti enda brauseris).

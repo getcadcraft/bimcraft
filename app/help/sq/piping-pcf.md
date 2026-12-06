@@ -2,7 +2,7 @@
 title: Dërgoni tubacionin te një program stresi ose izometrik, dhe lexojeni përsëri (PCF)
 summary: Shkruani linjat e tubave të modelit si skedar përbërësish tubacioni PCF, ose lexoni një skedar PCF nga një program i stresit të tubave ose izometrik dhe vizatoni tubin e tij si linja.
 keywords: pcf, skedar përbërësish tubacioni, stres tubi, izometrik, izometrikë, eksport, import, tubacion, instalim industrial, tub çeliku, zhvendos një punë, programe të tjera
-from: 24f91355
+from: 428995f1
 ---
 
 ## Çfarë do të bëni

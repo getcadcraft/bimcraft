@@ -2,7 +2,7 @@
 title: Eksport modelu do USD
 summary: Zapisz otwarte modele IFC jako USD do renderowania, składania scen i innych programów 3D, z klasą IFC, GlobalId i właściwościami każdego elementu.
 keywords: usd, usda, usdc, usdz, openusd, eksport, ifc, globalid, właściwości, kondygnacje, dyscypliny, składanie scen, archviz, renderowanie
-from: 2be5f7b8
+from: 579b7d32
 ---
 
 {{ui:USD}} na pasku narzędzi zapisuje to, co jest otwarte (każdy model, a modele federacyjne tam, gdzie je umieściłeś), jako jeden plik USD.

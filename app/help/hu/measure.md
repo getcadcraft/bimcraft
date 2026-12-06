@@ -2,7 +2,7 @@
 title: Távolságok, lapterületek és helyek mérése 3D-ben
 summary: Mérés egy IFC-modell két pontja között, sarkokra és élekre illesztéssel, az X, Y és Z szerinti különbség leolvasásával, és egy sík lap területének mérésével.
 keywords: mérés, mérési, távolság, hossz, méretezés, terület, lapterület, fogás, sarok, él, mérőszalag, vonalzó, szabad távolság, hely, szélességi, hosszúsági, koordináták, georeferencia, térképi átalakítás, EPSG, felmérés, keleti, északi, WGS 84, dátum
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## Mit fog csinálni

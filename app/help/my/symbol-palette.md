@@ -2,7 +2,7 @@
 title: သင်္ကေတပြား
 summary: လျှပ်စစ်နှင့် ရေပိုက်သင်္ကေတများကို အမည် သို့မဟုတ် ပုံဖြင့် ရှာပါ၊ သင်သုံးသည်များကို ကြယ်ပွင့်ပေးပါ၊ တစ်ချက်နှိပ်ဖြင့် plan ပေါ်တွင် ထားပါ။
 keywords: symbol palette, symbols toolbar button, wall follows, symbols, electrical symbols, plumbing symbols, plumbing plan, water closet, toilet, lavatory, sink, bathtub, shower, floor drain, cleanout, hose bib, water heater, valve, gate valve, cold water, hot water, waste, vent, line style, favourites, search, သင်္ကေတများ, လျှပ်စစ်သင်္ကေတ, ရေပိုက်သင်္ကေတ, အကြိုက်ဆုံးများ, ရှာဖွေခြင်း
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## သင်လုပ်မည့်အရာ

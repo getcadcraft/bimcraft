@@ -2,7 +2,7 @@
 title: Il terreno, l'edificio su di esso e i suoi piani
 summary: Disegnare il perimetro del terreno, posizionare e ruotare l'edificio sul terreno, aggiungere piani a quote date o dividere l'altezza dell'edificio, e disegnare sul piano scelto.
 keywords: terreno, planimetria del sito, linea di edificazione, arretramento, servitù, diritto di passaggio, linea di proprietà, lotto, particella, confine, posizionamento dell'edificio, ruotare edificio, posizionare edificio, piani, livelli, aggiungi livelli, dividi altezza, da piano a piano, IfcSite, IfcBuilding, IfcBuildingStorey, struttura spaziale
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Obiettivo

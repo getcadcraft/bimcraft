@@ -7,6 +7,7 @@
  *   bcSpaces  show rooms and spaces (IfcSpace) when a model opens            default off
  *   bcEdges   edges when a model opens: on / small models only / off          default on
  *   bcView    the view a model opens in: Fit / Top / Front / Side            default Fit
+ *   Snapping (0.12.2 FX.718): [data-snap-settings], snap-settings-ui.js (localStorage bimcraft.snap; the Studio's defaults cc-snap-studio, Global tab)
  *   bcSnap    wall snap is on when placing or pasting a library item starts   default off
  *   bcPanelFocus  opening a panel section closes the others; a lock keeps one open (0.9 FX.55)   default off
  *   bcCorner  the corner indicator in the 3D views: view cube / axis icon / none   default view cube
@@ -29,7 +30,7 @@
 ?>
 <?php /* 0.9 D8.12 (bim-views-09): the working style — a preset of D8.12-A…D's defaults, each still changeable (work-style.js, work-style-ui.js).
    Names describe the way of working, never a product. Stored in localStorage bimcraft.workstyle; not reset by "cc-settings-reset" (as the layout). */ ?>
-<fieldset class="shell-set bc-set-wide" data-bc-workstyle-set>
+<fieldset data-sec-group="model" data-sec-group-label="<?= Lang::e('set.group.model') ?>" class="shell-set bc-set-wide" data-bc-workstyle-set>
   <legend><?= Lang::e('ws9.legend') ?></legend>
   <div class="shell-seg" role="radiogroup" aria-label="<?= Lang::e('ws9.preset') ?>">
     <label><input type="radio" name="bcWorkStyle" value="own" data-ws9-preset="own"> <i class="bi bi-files" aria-hidden="true"></i> <?= Lang::e('ws9.own') ?></label>
@@ -47,63 +48,8 @@
     <select id="bc-ws9-start" class="select-cc" data-ws9="start"><option value="blank"><?= Lang::e('ws9.start.blank') ?></option><option value="template"><?= Lang::e('ws9.start.template') ?></option></select></div>
   <p class="shell-hint-text"><?= Lang::e('ws9.note') ?></p>
 </fieldset>
-<fieldset class="shell-set" data-bc-settings>
-  <legend><?= Lang::e('set.open.legend') ?></legend>
-  <label class="shell-check"><input type="checkbox" name="bcSpaces"> <?= Lang::e('ui.spaces.title') ?></label>
-  <p class="shell-hint-text"><?= Lang::e('set.spaces.hint') ?></p>
-  <div class="shell-seg" role="radiogroup" aria-label="<?= Lang::e('set.edges.label') ?>">
-    <label><input type="radio" name="bcEdges" value="on"> <i class="bi bi-bounding-box" aria-hidden="true"></i> <?= Lang::e('set.edges.on') ?></label>
-    <label><input type="radio" name="bcEdges" value="small"> <i class="bi bi-speedometer2" aria-hidden="true"></i> <?= Lang::e('set.edges.small') ?></label>
-    <label><input type="radio" name="bcEdges" value="off"> <i class="bi bi-square" aria-hidden="true"></i> <?= Lang::e('set.edges.off') ?></label>
-  </div>
-  <p class="shell-hint-text"><?= Lang::e('set.edges.hint') ?></p>
-</fieldset>
-<fieldset class="shell-set" data-bc-ids-settings>
-  <legend><?= Lang::e('ids.set.legend') ?></legend>
-  <label class="shell-check"><input type="checkbox" name="bcIdsEmbed"> <?= Lang::e('ids.set.embed') ?></label>
-  <p class="shell-hint-text"><?= Lang::e('ids.set.embed.hint') ?></p>
-</fieldset>
-<?php /* IFC5 alpha (IFCX), a lab option (0.9 SU.882): bimcraft.js applyIfcxOption shows Open IFC5 alpha and Export › IFC5 alpha. Default off. */ ?>
-<fieldset class="shell-set" data-bc-ifcx-settings>
-  <legend><?= Lang::e('ifcx.dialog.title') ?></legend>
-  <label class="shell-check"><input type="checkbox" name="bcIfcx"> <?= Lang::e('ifcx.set.label') ?></label>
-  <p class="shell-hint-text"><?= Lang::e('ifcx.set.hint') ?></p>
-</fieldset>
-<fieldset class="shell-set">
-  <legend><?= Lang::e('set.dwgstart') ?></legend>
-  <div class="shell-seg" role="radiogroup" aria-label="<?= Lang::e('set.dwgstart') ?>">
-    <label><input type="radio" name="bcDwgStart" value="3d"> <i class="bi bi-badge-3d" aria-hidden="true"></i> <?= Lang::e('set.dwgstart.3d') ?></label>
-    <label><input type="radio" name="bcDwgStart" value="2d"> <i class="bi bi-bounding-box-circles" aria-hidden="true"></i> <?= Lang::e('set.dwgstart.2d') ?></label>
-  </div>
-  <p class="shell-hint-text"><?= Lang::e('set.dwgstart.hint') ?></p>
-</fieldset>
-<?php /* m-1711 (owner 2026-11-29): what a left drag on empty space does in the plan with Select; bimcraft.js stores it (planDrag) */ ?>
-<fieldset class="shell-set">
-  <legend><?= Lang::e('set.plandrag') ?></legend>
-  <div class="shell-seg" role="radiogroup" aria-label="<?= Lang::e('set.plandrag') ?>">
-    <label><input type="radio" name="bcPlanDrag" value="pan"> <i class="bi bi-arrows-move" aria-hidden="true"></i> <?= Lang::e('set.plandrag.pan') ?></label>
-    <label><input type="radio" name="bcPlanDrag" value="select"> <i class="bi bi-bounding-box" aria-hidden="true"></i> <?= Lang::e('set.plandrag.select') ?></label>
-  </div>
-  <p class="shell-hint-text"><?= Lang::e('set.plandrag.hint') ?></p>
-</fieldset>
-<fieldset class="shell-set">
-  <legend><?= Lang::e('set.view') ?></legend>
-  <div class="shell-seg bc-set-seg4" role="radiogroup" aria-label="<?= Lang::e('set.view') ?>">
-    <label><input type="radio" name="bcView" value="iso"> <i class="bi bi-box" aria-hidden="true"></i> <?= Lang::e('ui.view.fit') ?></label>
-    <label><input type="radio" name="bcView" value="top"> <i class="bi bi-square" aria-hidden="true"></i> <?= Lang::e('viewcube.face.top') ?></label>
-    <label><input type="radio" name="bcView" value="front"> <i class="bi bi-layout-sidebar-inset" aria-hidden="true"></i> <?= Lang::e('viewcube.face.front') ?></label>
-    <label><input type="radio" name="bcView" value="side"> <i class="bi bi-layout-sidebar-inset-reverse" aria-hidden="true"></i> <?= Lang::e('ui.view.side') ?></label>
-  </div>
-  <p class="shell-hint-text"><?= Lang::e('set.view.hint') ?></p>
-  <p class="shell-hint-text" id="bc-set-turned-label"><strong><?= Lang::e('set.turned') ?></strong></p>
-  <div class="shell-seg" role="radiogroup" aria-labelledby="bc-set-turned-label">
-    <label><input type="radio" name="bcTurned" value="square"> <i class="bi bi-bounding-box-circles" aria-hidden="true"></i> <?= Lang::e('set.turned.square') ?></label>
-    <label><input type="radio" name="bcTurned" value="placed"> <i class="bi bi-compass" aria-hidden="true"></i> <?= Lang::e('set.turned.placed') ?></label>
-  </div>
-  <p class="shell-hint-text"><?= Lang::e('set.turned.hint') ?></p>
-</fieldset>
 <?php /* 0.9 walls-09: the wall tool's open decisions D2 and D3, as settings (wall-tools-ui.js; localStorage bimcraft.walls, per viewer) */ ?>
-<fieldset class="shell-set" data-walls-settings>
+<fieldset data-sec-group="model" class="shell-set" data-walls-settings>
   <legend><?= Lang::e('walls.set.legend') ?></legend>
   <p class="shell-hint-text" id="bc-set-wsplit-label"><strong><?= Lang::e('walls.set.split') ?></strong></p>
   <div class="shell-seg" role="radiogroup" aria-labelledby="bc-set-wsplit-label">
@@ -127,17 +73,67 @@
   <label class="shell-check"><input type="checkbox" name="bcWallLodSketch" checked> <?= Lang::e('eltype.set.sketch') ?></label>
   <p class="shell-hint-text"><?= Lang::e('eltype.set.sketch.hint') ?></p>
 </fieldset>
-<fieldset class="shell-set">
+<?php /* 0.12.2 FX.718 (snap-settings-ui.js; localStorage bimcraft.snap, and the Studio's cc-snap-studio): what the pointer snaps to in the plan, one list for every tool */ ?>
+<fieldset data-sec-group="model" class="shell-set bc-set-wide" data-snap-settings>
+  <legend><?= Lang::e('snap.set.legend') ?></legend>
+  <p class="shell-hint-text"><?= Lang::e('snap.set.lede') ?></p>
+  <label class="shell-check"><input type="checkbox" data-snap-obj> <?= Lang::e('snap.obj') ?></label>
+  <p class="shell-hint-text"><?= Lang::e('snap.obj.hint') ?></p>
+  <label class="shell-check"><input type="checkbox" data-snap-steps> <?= Lang::e('snap.steps') ?></label>
+  <p class="shell-hint-text"><?= Lang::e('snap.steps.hint') ?></p>
+  <label class="shell-check"><input type="checkbox" data-snap-ortho> <?= Lang::e('snap.ortho') ?></label>
+  <p class="shell-hint-text"><?= Lang::e('snap.ortho.hint') ?></p>
+  <label class="shell-check"><input type="checkbox" data-snap-labels> <?= Lang::e('snap.labels') ?></label>
+  <p class="shell-hint-text"><?= Lang::e('snap.labels.hint') ?></p>
+  <div class="shell-row"><label for="bc-snap-angle"><?= Lang::e('snap.angle') ?></label>
+    <select id="bc-snap-angle" class="select-cc" data-snap-angle><option value="studio"></option><?php foreach ([0, 5, 10, 15, 22.5, 30, 45, 90] as $__a): ?><option value="<?= $__a ?>"><?= $__a > 0 ? $__a . '°' : Lang::e('snap.set.off') ?></option><?php endforeach; ?><option value="custom"><?= Lang::e('snap.set.custom') ?></option></select>
+    <input type="text" class="bc-input" size="6" data-snap-angle-custom hidden aria-label="<?= Lang::e('snap.angle.custom') ?>"></div>
+  <p class="shell-hint-text"><?= Lang::e('snap.angle.hint') ?></p>
+  <div class="shell-row"><label for="bc-snap-length"><?= Lang::e('snap.length') ?></label>
+    <select id="bc-snap-length" class="select-cc" data-snap-length><option value="auto"><?= Lang::e('snap.length.auto') ?></option><option value="off"><?= Lang::e('snap.set.off') ?></option><option value="custom"><?= Lang::e('snap.length.custom') ?></option></select>
+    <input type="text" class="bc-input" size="10" data-snap-length-custom hidden aria-label="<?= Lang::e('snap.length.field') ?>"></div>
+  <p class="shell-hint-text"><?= Lang::e('snap.length.hint') ?></p>
+  <div class="shell-row"><label for="bc-snap-track"><?= Lang::e('snap.track') ?></label>
+    <select id="bc-snap-track" class="select-cc" data-snap-track><option value="studio"></option><option value="on"><?= Lang::e('snap.set.on') ?></option><option value="off"><?= Lang::e('snap.set.off') ?></option></select></div>
+  <p class="shell-hint-text"><?= Lang::e('snap.track.hint') ?></p>
+  <p class="shell-hint-text"><strong><?= Lang::e('snap.set.kinds') ?></strong></p>
+  <?php foreach (['end', 'mid', 'centre', 'int', 'perp', 'on', 'edge', 'grid', 'cloud'] as $__k): ?>
+  <div class="shell-row"><label for="bc-snap-k-<?= $__k ?>"><?= Lang::e('snap.kind.' . $__k) ?></label>
+    <select id="bc-snap-k-<?= $__k ?>" class="select-cc" data-snap-kind="<?= $__k ?>"><option value="studio"></option><option value="on"><?= Lang::e('snap.set.on') ?></option><option value="off"><?= Lang::e('snap.set.off') ?></option></select></div>
+  <p class="shell-hint-text"><?= Lang::e('snap.kind.' . $__k . '.hint') ?></p>
+  <?php endforeach; ?>
+</fieldset>
+<fieldset data-sec-group="model" class="shell-set">
   <legend><?= Lang::e('set.snap.legend') ?></legend>
   <label class="shell-check"><input type="checkbox" name="bcSnap"> <?= Lang::e('set.snap') ?></label>
   <p class="shell-hint-text"><?= Lang::e('set.snap.hint') ?></p>
 </fieldset>
-<fieldset class="shell-set">
-  <legend><?= Lang::e('set.panelfocus.legend') ?></legend>
-  <label class="shell-check"><input type="checkbox" name="bcPanelFocus"> <?= Lang::e('set.panelfocus') ?></label>
-  <p class="shell-hint-text"><?= Lang::e('set.panelfocus.hint') ?></p>
+<?php /* m-1711 (owner 2026-11-29): what a left drag on empty space does in the plan with Select; bimcraft.js stores it (planDrag) */ ?>
+<fieldset data-sec-group="model" class="shell-set">
+  <legend><?= Lang::e('set.plandrag') ?></legend>
+  <div class="shell-seg" role="radiogroup" aria-label="<?= Lang::e('set.plandrag') ?>">
+    <label><input type="radio" name="bcPlanDrag" value="pan"> <i class="bi bi-arrows-move" aria-hidden="true"></i> <?= Lang::e('set.plandrag.pan') ?></label>
+    <label><input type="radio" name="bcPlanDrag" value="select"> <i class="bi bi-bounding-box" aria-hidden="true"></i> <?= Lang::e('set.plandrag.select') ?></label>
+  </div>
+  <p class="shell-hint-text"><?= Lang::e('set.plandrag.hint') ?></p>
 </fieldset>
-<fieldset class="shell-set">
+<fieldset data-sec-group="views" data-sec-group-label="<?= Lang::e('set.group.views') ?>" class="shell-set">
+  <legend><?= Lang::e('set.view') ?></legend>
+  <div class="shell-seg bc-set-seg4" role="radiogroup" aria-label="<?= Lang::e('set.view') ?>">
+    <label><input type="radio" name="bcView" value="iso"> <i class="bi bi-box" aria-hidden="true"></i> <?= Lang::e('ui.view.fit') ?></label>
+    <label><input type="radio" name="bcView" value="top"> <i class="bi bi-square" aria-hidden="true"></i> <?= Lang::e('viewcube.face.top') ?></label>
+    <label><input type="radio" name="bcView" value="front"> <i class="bi bi-layout-sidebar-inset" aria-hidden="true"></i> <?= Lang::e('viewcube.face.front') ?></label>
+    <label><input type="radio" name="bcView" value="side"> <i class="bi bi-layout-sidebar-inset-reverse" aria-hidden="true"></i> <?= Lang::e('ui.view.side') ?></label>
+  </div>
+  <p class="shell-hint-text"><?= Lang::e('set.view.hint') ?></p>
+  <p class="shell-hint-text" id="bc-set-turned-label"><strong><?= Lang::e('set.turned') ?></strong></p>
+  <div class="shell-seg" role="radiogroup" aria-labelledby="bc-set-turned-label">
+    <label><input type="radio" name="bcTurned" value="square"> <i class="bi bi-bounding-box-circles" aria-hidden="true"></i> <?= Lang::e('set.turned.square') ?></label>
+    <label><input type="radio" name="bcTurned" value="placed"> <i class="bi bi-compass" aria-hidden="true"></i> <?= Lang::e('set.turned.placed') ?></label>
+  </div>
+  <p class="shell-hint-text"><?= Lang::e('set.turned.hint') ?></p>
+</fieldset>
+<fieldset data-sec-group="views" class="shell-set">
   <legend><?= Lang::e('set.corner') ?></legend>
   <div class="shell-seg" role="radiogroup" aria-label="<?= Lang::e('set.corner') ?>">
     <label><input type="radio" name="bcCorner" value="cube"> <i class="bi bi-box" aria-hidden="true"></i> <?= Lang::e('viewcube.group') ?></label>
@@ -146,7 +142,7 @@
   </div>
   <p class="shell-hint-text"><?= Lang::e('set.corner.hint') ?></p>
 </fieldset>
-<fieldset class="shell-set">
+<fieldset data-sec-group="views" class="shell-set">
   <legend><?= Lang::e('set.box.legend') ?></legend>
   <div class="shell-row">
     <label for="bc-set-box-margin"><?= Lang::e('set.box.margin') ?></label>
@@ -154,7 +150,12 @@
   </div>
   <p class="shell-hint-text"><?= Lang::e('set.box.hint') ?></p>
 </fieldset>
-<fieldset class="shell-set">
+<fieldset data-sec-group="views" class="shell-set">
+  <legend><?= Lang::e('set.panelfocus.legend') ?></legend>
+  <label class="shell-check"><input type="checkbox" name="bcPanelFocus"> <?= Lang::e('set.panelfocus') ?></label>
+  <p class="shell-hint-text"><?= Lang::e('set.panelfocus.hint') ?></p>
+</fieldset>
+<fieldset data-sec-group="views" class="shell-set">
   <legend><?= Lang::e('set.geo.legend') ?></legend>
   <div class="shell-row">
     <label for="bc-set-geo-crs"><?= Lang::e('set.geo.crs') ?></label>
@@ -175,7 +176,45 @@
   </div>
   <p class="shell-hint-text"><?= Lang::e('set.geo.hint') ?></p>
 </fieldset>
-<fieldset class="shell-set" data-bc-author-set>
+<?php /* 0.7 CU.1 (session compute): what this machine can render with; compute-bim.js fills it from compute/probe.js */ ?>
+<fieldset data-sec-group="views" class="shell-set" data-compute-set>
+  <legend><?= Lang::e('compute.set.title') ?></legend>
+  <p class="shell-hint-text"><strong><?= Lang::e('compute.card.title') ?></strong><br><?= Lang::e('compute.card.lede') ?></p>
+  <div data-compute-card><p class="shell-hint-text"><?= Lang::e('compute.card.wait') ?></p></div>
+  <?php /* 0.7 CU.7: other computers on the network — filled only inside CadCraft Studio, which can find them (lan-ui.js) */ ?>
+  <div data-compute-lan hidden></div>
+</fieldset>
+<fieldset data-sec-group="files" data-sec-group-label="<?= Lang::e('set.group.files') ?>" class="shell-set" data-bc-settings>
+  <legend><?= Lang::e('set.open.legend') ?></legend>
+  <label class="shell-check"><input type="checkbox" name="bcSpaces"> <?= Lang::e('ui.spaces.title') ?></label>
+  <p class="shell-hint-text"><?= Lang::e('set.spaces.hint') ?></p>
+  <div class="shell-seg" role="radiogroup" aria-label="<?= Lang::e('set.edges.label') ?>">
+    <label><input type="radio" name="bcEdges" value="on"> <i class="bi bi-bounding-box" aria-hidden="true"></i> <?= Lang::e('set.edges.on') ?></label>
+    <label><input type="radio" name="bcEdges" value="small"> <i class="bi bi-speedometer2" aria-hidden="true"></i> <?= Lang::e('set.edges.small') ?></label>
+    <label><input type="radio" name="bcEdges" value="off"> <i class="bi bi-square" aria-hidden="true"></i> <?= Lang::e('set.edges.off') ?></label>
+  </div>
+  <p class="shell-hint-text"><?= Lang::e('set.edges.hint') ?></p>
+</fieldset>
+<fieldset data-sec-group="files" class="shell-set">
+  <legend><?= Lang::e('set.dwgstart') ?></legend>
+  <div class="shell-seg" role="radiogroup" aria-label="<?= Lang::e('set.dwgstart') ?>">
+    <label><input type="radio" name="bcDwgStart" value="3d"> <i class="bi bi-badge-3d" aria-hidden="true"></i> <?= Lang::e('set.dwgstart.3d') ?></label>
+    <label><input type="radio" name="bcDwgStart" value="2d"> <i class="bi bi-bounding-box-circles" aria-hidden="true"></i> <?= Lang::e('set.dwgstart.2d') ?></label>
+  </div>
+  <p class="shell-hint-text"><?= Lang::e('set.dwgstart.hint') ?></p>
+</fieldset>
+<fieldset data-sec-group="files" class="shell-set" data-bc-ids-settings>
+  <legend><?= Lang::e('ids.set.legend') ?></legend>
+  <label class="shell-check"><input type="checkbox" name="bcIdsEmbed"> <?= Lang::e('ids.set.embed') ?></label>
+  <p class="shell-hint-text"><?= Lang::e('ids.set.embed.hint') ?></p>
+</fieldset>
+<?php /* IFC5 alpha (IFCX), a lab option (0.9 SU.882): bimcraft.js applyIfcxOption shows Open IFC5 alpha and Export › IFC5 alpha. Default off. */ ?>
+<fieldset data-sec-group="files" class="shell-set" data-bc-ifcx-settings>
+  <legend><?= Lang::e('ifcx.dialog.title') ?></legend>
+  <label class="shell-check"><input type="checkbox" name="bcIfcx"> <?= Lang::e('ifcx.set.label') ?></label>
+  <p class="shell-hint-text"><?= Lang::e('ifcx.set.hint') ?></p>
+</fieldset>
+<fieldset data-sec-group="team" data-sec-group-label="<?= Lang::e('set.group.team') ?>" class="shell-set" data-bc-author-set>
   <legend><?= Lang::e('set.author.legend') ?></legend>
   <div data-bc-author-account hidden>
     <p class="shell-hint-text" data-bc-author-from></p>
@@ -188,7 +227,7 @@
   </div>
   <p class="shell-hint-text"><?= Lang::e('set.author.hint') ?></p>
 </fieldset>
-<fieldset class="shell-set bc-set-wide" data-bc-assist-set>
+<fieldset data-sec-group="team" class="shell-set bc-set-wide" data-bc-assist-set>
   <legend><?= Lang::e('set.assist.legend') ?></legend>
   <label class="shell-check"><input type="checkbox" name="bcAssist"> <?= Lang::e('set.assist.on') ?></label>
   <p class="shell-hint-text"><?= Lang::e('set.assist.hint') ?></p>
@@ -200,12 +239,4 @@
     <summary><?= Lang::e('set.assist.activity') ?></summary>
     <ol></ol>
   </details>
-</fieldset>
-<?php /* 0.7 CU.1 (session compute): what this machine can render with; compute-bim.js fills it from compute/probe.js */ ?>
-<fieldset class="shell-set" data-compute-set>
-  <legend><?= Lang::e('compute.set.title') ?></legend>
-  <p class="shell-hint-text"><strong><?= Lang::e('compute.card.title') ?></strong><br><?= Lang::e('compute.card.lede') ?></p>
-  <div data-compute-card><p class="shell-hint-text"><?= Lang::e('compute.card.wait') ?></p></div>
-  <?php /* 0.7 CU.7: other computers on the network — filled only inside CadCraft Studio, which can find them (lan-ui.js) */ ?>
-  <div data-compute-lan hidden></div>
 </fieldset>

@@ -2,7 +2,7 @@
 title: Točke za iskolčenje i provjere izvedenog stanja
 summary: Numerirajte mjesta koja ekipa iskolčuje iz modela (središta stupova, krajeve zidova, sidrene vijke, čahure, bilo koji element koji odaberete), zapišite ih za totalnu stanicu, zatim očitajte izmjerene točke ekipe i vidite što odstupa.
 keywords: točke za iskolčenje, iskolčenje, iskolčiti, totalna stanica, geodezija, datoteka točaka, csv, txt, pnezd, penzd, xyz, sjever, istok, kota, izvedeno stanje, provjera, tolerancija, odstupanje, sidreni vijci, središta stupova, krajevi zidova, čahure, geodetske koordinate, kartografska pretvorba
-from: acea9606
+from: 00e14a8c
 ---
 
 Kartica {{ui:Točke}} s desne strane izrađuje točke koje ekipa iskolčuje na gradilištu iz otvorenog modela i provjerava točke koje izmjeri poslije.

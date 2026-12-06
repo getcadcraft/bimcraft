@@ -2,7 +2,7 @@
 title: 分類コード（Uniclass、OmniClass、UniFormat）
 summary: すべての要素と種類に分類コードを付け、プロジェクトで使うシステムを選び、アプリ付属のUniclass表を検索し、事務所独自のライセンス済み表を読み込み、集計表にコードを表示します。コードは、他のソフトウェア向けにIFCファイルへ書き込まれます。
 keywords: 分類, 分類する, コード, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, 表, 要素コード, 種類コード, 既定コード, IfcClassification, IfcClassificationReference, cobie, 集計表の列, csv, ライセンス, licence, license
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## 実施内容

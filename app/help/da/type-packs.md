@@ -2,7 +2,7 @@
 title: Typepakker: del vægtyper som åbne filer
 summary: Gem vægtyper med deres lag, materialer, tags, klassifikationskoder og familier som én åben fil (almindelig JSON eller IFC), og tilføj dem til et andet projekt. Vægtyper i en IFC-fil fra et andet program kan også læses.
 keywords: typepakke, typer, vægtype, del, eksport, import, bibliotek, åbent format, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, materialer, lag, skabelon, kontorstandard, familier
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## Hvad du laver

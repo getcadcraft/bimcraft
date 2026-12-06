@@ -2,7 +2,7 @@
 title: Mål afstande, fladeareal og placeringer i 3D
 summary: Mål mellem to punkter i en IFC-model med fangst til hjørner og kanter, læs forskellen langs X, Y og Z, og mål arealet af en plan flade.
 keywords: mål, måling, afstand, længde, målsætning, areal, fladeareal, fang, hjørne, kant, målebånd, lineal, frirum, placering, breddegrad, længdegrad, lat long, koordinater, georeferering, kortkonvertering, EPSG, opmåling, øst, nord, WGS 84, datum
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## Hvad du skal gøre

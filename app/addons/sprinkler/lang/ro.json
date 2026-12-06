@@ -35,5 +35,6 @@
   "room.model": "Cameră din model",
   "room.pick": "Alegeți o cameră…",
   "room.none": "Încă nu există nicio cameră în model",
-  "err.noroom": "Această cameră nu mai există în model."
+  "err.noroom": "Această cameră nu mai există în model.",
+  "hazard.option": "{label} — {density} mm/min pe {area} m²"
 }

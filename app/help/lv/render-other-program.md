@@ -2,7 +2,7 @@
 title: Zīmēt attēlu ar citu programmu
 summary: Mūsu pašu ceļu izsekotājs zīmē renderēšanas attēlu; cita programma to var zīmēt tikai caur renderēšanas dzinēja papildinājumu programmā CadCraft Studio. Kas tiek pārnests un kāpēc dažas programmas nekad netiek piedāvātas.
 keywords: renderēt, dzinējs, ārējā programma, papildinājuma dzinējs, studio, fons, rinda, usd, gltf, zīmē, blender, gpl
-from: 652b413c
+from: d7eb620b
 ---
 
 Attēlu {{ui:Renderēt}} zīmē **mūsu pašu dzinēji**: Ātrais un Ceļu izsekotājs pārlūkā un CadCraft Studio. Cita programma to var zīmēt tikai tad, ja to nodrošina **renderēšanas dzinēja papildinājums**: skatiet [Renderēšanas dzinēja pievienošana ar papildinājumu](topic:render-engine-addons). Lai nogādātu ainu citā programmā un turpinātu darbu tur, izmantojiet [Atvērt ainu citā programmā](topic:render-open-in) vai [Sūtīt ainu spēļu dzinējam](topic:render-unreal).

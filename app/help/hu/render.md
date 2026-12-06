@@ -2,7 +2,7 @@
 title: A modell képének renderelése
 summary: Nappali fényű kép készítése a 3D nézetről: égbolt, a nap a telek szélességi fokán, lágy árnyékok, üveges ablakok; WebGPU-val útkövetés a grafikus kártyán, kamera, fénykeverés, színkorrekció, köd és renderelési sor.
 keywords: render, előbeállítás, jelenetelőbeállítás, belső, külső, metszeti nézet, éjszaka, egy kattintás, renderelés, útkövetés, sugárkövetés, globális megvilágítás, tükröződés, törés, jó minőség, fotó, fotórealisztikus, valósághű, kép, png, állókép, égbolt, nap, nappali fény, árnyék, lágy árnyék, környezeti takarás, üveg, ablak, fém, anyag, expozíció, fényerő, borult, szürkület, stúdió, bemutató, megjelenítés, webgpu, zajmentesítés, fizikai égbolt, hdri, ies, mélységélesség, panoráma, fehéregyensúly, fénykeverés, renderelési elemek, exr, 16 bites png, köd, kaustika, renderelési sor
-from: beb74cc7
+from: fe98df4c
 ---
 
 A {{ui:Render}} az eszköztáron a 3D nézetről olyan képet készít, amely nappali fénynek néz ki: égbolt, a nap ott, ahová a telek szélességi foka helyezi, lágy árnyékok, a teljes égboltból érkező fény, amely sötétíti a sarkokat, és üvegre vagy fémre emlékeztető színek. A modell és a fájl nem változik.

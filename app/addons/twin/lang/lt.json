@@ -22,5 +22,7 @@
   "bt.fit.note": "Tikrinamos įrangos dėžės su sienų kietaisiais kūnais plane ir aukštyje. Durys ir langai netikrinami, o srauto trasa nežino apie sienas.",
   "bt.carries": "Pastato modelyje yra patalpos, sienos ir lygiai, bet ne tai, kaip veikia mašinos: greičiai, laikai ir valdymo logika nustatomi išdėstyme ir žemiau esančiame skydelyje. Tai nėra saugos patikra.",
   "bt.undo.layout": "Srauto išdėstymas",
-  "bt.undo.anchor": "Srauto išdėstymo vieta"
+  "bt.undo.anchor": "Srauto išdėstymo vieta",
+  "bt.x": "X (mm)",
+  "bt.y": "Y (mm)"
 }

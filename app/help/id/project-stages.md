@@ -2,7 +2,7 @@
 title: Tahap proyek, dari brief hingga instruksi lapangan
 summary: Mulai dari brief dengan area target dan lihat terpenuhi atau kurang saat Anda menggambar, bandingkan opsi konsep terhadap brief, tautkan spesifikasi dan detail ke tipe, tinjau gambar kerja, dan catat instruksi lapangan terhadap elemen.
 keywords: brief, jadwal akomodasi, area target, terpenuhi, kurang, ruang, opsi konsep, opsi, massing, anggaran, spesifikasi, spes, detail, detail konstruksi, tipe, gambar kerja, tinjau, setujui, kirim ulang, instruksi lapangan, revisi, penyebab, lapangan, tahap
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## Yang akan Anda lakukan

@@ -2,7 +2,7 @@
 title: Pipe specs, valve, damper at mga family ng manufacturer
 summary: Mag-set up ng sarili mong pipe specification (mga size table na may material, joint at roughness), na nakalagay sa model file; maglagay ng valve, strainer at damper sa mga run; at mag-import ng valve o equipment model ng manufacturer bilang family na may connection port.
 keywords: pipe spec, pipe specs, piping specification, piping class, custom pipe, size table, tube, hygienic tube, stainless, schedule, outside diameter, wall thickness, inside diameter, roughness, pressure rating, csv, json, mag-import, i-export, spreadsheet, standard, bpe, din, en 10357, en 10255, valve, valves, butterfly valve, balancing valve, control valve, strainer, damper, volume damper, fire damper, oem, manufacturer, maker, family, families, port, koneksyon, step, obj, gltf, ifc, radiator, convector, panel heater, air handler, diffuser, grille
-from: bc2f7c4e
+from: 5ac7b7b4
 ---
 
 ## Ano ang gagawin mo

@@ -2,7 +2,7 @@
 title: Stuur pyp na 'n spanningsprogram of isometriese program, en lees dit terug (PCF)
 summary: Skryf die model se pyplope as 'n PCF-pypkomponentlêer, of lees 'n PCF-lêer van 'n pypspanning- of isometriese program en teken sy pyp as lope.
 keywords: pcf, pypkomponentlêer, pypspanning, isometries, isometriese, uitvoer, invoer, pypwerk, aanleg, staalpyp, 'n projek skuif, ander sagteware
-from: 24f91355
+from: 428995f1
 ---
 
 ## Wat jy gaan doen

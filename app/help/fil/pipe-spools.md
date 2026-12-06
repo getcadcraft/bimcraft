@@ -2,7 +2,7 @@
 title: Mga spool ng steel pipe at mga spool sheet
 summary: Hiwain ang isang steel butt-weld pipe run sa mga spool na may pinakamahabang haba at sa mga field weld na ilalagay mo, bilangin ang mga ito, at mag-download ng spool sheet bawat spool (3D view, cut length, fitting, weld, listahan ng materyales) bilang PDF at CSV; ang mga duct ay may cut list ng mga tuwid na piraso.
 keywords: spool, spools, spool sheet, isometric, fabrication, prefabrication, field weld, shop weld, butt weld, cut length, cut list, bill of materials, bom, steel pipe, schedule 40, line number, duct cut list, mga piraso ng ductwork
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## Ano ang gagawin mo

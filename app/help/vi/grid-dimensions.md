@@ -2,7 +2,7 @@
 title: Ghi kích thước lưới
 summary: Hiển thị khoảng cách giữa các đường lưới liền kề và kích thước tổng thể của lưới trên mặt bằng của mọi tầng, được lưu trong IFC và tự theo lưới khi các đường thay đổi.
 keywords: lưới, kích thước lưới, kích thước, khoảng cách, nhịp, kích thước tổng thể, nhãn tròn, lưới cột, mặt bằng, tờ
-from: aaea5d08
+from: 731c6299
 ---
 
 ## Bạn sẽ làm gì

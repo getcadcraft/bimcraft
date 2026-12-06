@@ -1,20 +1,20 @@
 ---
 title: Pipes and ducts
-summary: Draw pipe and duct runs on the plan by their centre lines; the elbows, tees, reducers and transitions are made for you, the runs belong to systems with connected ports in the IFC file, and they show in plans, schedules and the takeoff.
+summary: Draw pipe and duct runs on the plan by their center lines; the elbows, tees, reducers and transitions are made for you, the runs belong to systems with connected ports in the IFC file, and they show in plans, schedules and the takeoff.
 section: tasks
 order: 36
-keywords: pipe, pipes, piping, plumbing, duct, ducts, ductwork, hvac, mep, mechanical, elbow, tee, reducer, transition, fitting, fittings, valve, valves, gate valve, ball valve, globe valve, check valve, riser, slope, drain, sanitary, storm, vent, cold water, hot water, chilled water, heating, gas, fire protection, supply air, return air, exhaust, system, systems, port, ports, connector, connectors, fixture, fixtures, plumbing fixture, basin, sink, toilet, water closet, lavatory, kitchen sink, shower, laundry tub, fixture units, uhc, dfu, size the drains, drain sizing, building drain, branch, ramal, coletor, airflow, cfm, friction, equal friction, sizing, schedule, takeoff, nbr, nbr 5648, nbr 5688, nbr 8160, pvc soldável, esgoto, dn
+keywords: flexible duct, flex duct, round duct, duct type, pipe, pipes, piping, plumbing, duct, ducts, ductwork, hvac, mep, mechanical, elbow, tee, reducer, transition, fitting, fittings, valve, valves, gate valve, ball valve, globe valve, check valve, riser, slope, drain, sanitary, storm, vent, cold water, hot water, chilled water, heating, gas, fire protection, supply air, return air, exhaust, system, systems, port, ports, connector, connectors, fixture, fixtures, plumbing fixture, basin, sink, toilet, water closet, lavatory, kitchen sink, shower, laundry tub, fixture units, uhc, dfu, size the drains, drain sizing, building drain, branch, ramal, coletor, airflow, cfm, friction, equal friction, sizing, schedule, takeoff, nbr, nbr 5648, nbr 5688, nbr 8160, pvc soldável, esgoto, dn
 ---
 
 ## What you'll do
 
-Draw the pipes and ducts of a building the way you draw walls: click the corners of a run's centre line at the height you set. BimCraft makes the fittings, puts each part in its system and connects them, so other programs read the run as one connected system.
+Draw the pipes and ducts of a building the way you draw walls: click the corners of a run's center line at the height you set. BimCraft makes the fittings, puts each part in its system and connects them, so other programs read the run as one connected system.
 
 ## Draw a pipe
 
 1. Turn on {{ui:Draw}}, open {{ui:Build}} and choose {{ui:Pipe}}.
 2. In the bar, pick the **system** (cold water, hot water, sanitary drain, gas…). It sets a usual material: copper for water, PVC for drains and vents, steel for heating, chilled water, gas and fire protection. Change the **material**, **class** and **size** if you need to. Sizes and walls come from public standards: steel pipe ASME B36.10M, copper tube ASTM B88, PVC ASTM D1785 and PEX ASTM F876. Brazilian projects can use **PVC water pipe (NBR 5648)**, the solvent-weld PVC for cold water, and **PVC drain pipe (NBR 5688)**, série normal or reforçada, for drains and vents: their sizes are named by DN (DN 25, DN 100). Once you pick one of them, choosing another system keeps to the Brazilian pipes (PVC drain pipe for a sanitary drain after PVC water pipe).
-3. Set **At**: the height of the pipe's centre line above the level.
+3. Set **At**: the height of the pipe's center line above the level.
 4. Click where the pipe starts, then each corner. Double-click, or press {{key:Enter}}, at the last point. {{key:Backspace}} takes back the last corner; {{key:Esc}} drops the run.
 
 The pipe snaps like walls do, and to other runs: start on a pipe's end to carry on from it, or end on a pipe's line to branch off it. A new run takes the height of the pipe it snaps to.
@@ -28,9 +28,13 @@ The first list in the pipe bar is the model's **plumbing standard**: **US (IPC, 
 ## Draw a duct
 
 1. Choose {{ui:Duct}}. Pick the system (supply, return, exhaust or outside air) and the shape: round, rectangular or flat oval.
-2. Type the width and height (a round duct's width is its diameter), and **At** for the centre line's height.
+2. Type the width and height (a round duct's width is its diameter), and **At** for the center line's height.
 3. To size it from the airflow, type the **Airflow** and the **Friction** rate and click {{ui:Size it}}. The duct is sized by equal friction, the method in the duct design chapter of the ASHRAE Handbook, and rounded up to a stocked size, so the friction comes out at or under the rate you typed. With no rate typed it uses 0.08 in. of water per 100 ft (0.8 Pa/m). A rectangular duct keeps the height you typed and gets a width; BimCraft says so when its sides are more than 4 to 1.
 4. Click the corners as for a pipe.
+
+## Flexible duct
+
+In the Duct tool's bar, the Shape list now has **Flexible round** next to Round, Rectangular and Flat oval. Pick it, type the diameter and click the run as for any duct; a run that starts on a diffuser or grille neck takes the neck's size and stays flexible when the neck is round. The turns are smooth sweeps at one diameter of radius, not rigid elbows, and the body is drawn lighter than a rigid duct so you can tell them apart in 3D. Flexible duct has its own roughness (3 mm, fully extended) in the pressure-loss figures and in Size it, so it loses more pressure than the same size in sheet metal. It is listed as Flexible in the duct schedule with its length, and the duct cut list counts each run as one length instead of 1.5 m pieces. In the IFC file it is an IfcDuctSegment of type FLEXIBLESEGMENT.
 
 ## Plumbing fixtures
 
@@ -52,14 +56,14 @@ The run is connected to the element in the IFC file, so other programs see the f
 | Where | What BimCraft makes |
 |---|---|
 | A run turns | An elbow. Steel pipe at the long radius of ASME B16.9 (1.5 × the size), other pipe at one outside diameter, round duct at 1.5 diameters, rectangular duct at the side that lies in the turn: its width for a turn in plan, its height for a turn up or down, its width again when a riser turns across its wide side |
-| A run ends on another run's line, or inside it | A tee; the other run is split there. An end that only comes near a run (beside or under it) is not joined to it |
+| A run ends on another run's line, or inside it | A tee; the other run is split there. A drain branch that the automatic routing marked as a **wye** and that comes in leaning with the flow, at 60 degrees or less to the drain, gets a longer wye body instead. An end that only comes near a run (beside or under it) is not joined to it |
 | Two runs meet end to end at different sizes | A reducer (pipes) or a transition (ducts); the straight piece is shortened by its length. At a corner: an elbow of the first size, then the reducer on the run it turns into |
 | Two runs of one size meet end to end at an angle | An elbow |
 
 When you change, move or delete a run, every fitting on that level is made again. If a leg is too short for the fittings at its ends, BimCraft says so and changes nothing. The message names the leg, the fittings (tees, elbows, reducers, valves) and how much room they need, and the plan marks the leg and each of those fittings in red: move a corner or a tee further away.
 
 :::note
-The fittings and valves are generic: drawn from the pipe or duct size, not from a maker's catalogue. Socket, press and grooved fittings, valve bodies and equipment have makers' own sizes; check them with your supplier before you order.
+The fittings and valves are generic: drawn from the pipe or duct size, not from a maker's catalog. Socket, press and grooved fittings, valve bodies and equipment have makers' own sizes; check them with your supplier before you order.
 :::
 
 ## Risers
@@ -108,9 +112,9 @@ Each change is one step of {{ui:Undo}}. {{key:Delete}} removes the whole run.
 
 ## Plans
 
-- Pipes smaller than 150 mm (about 6 in.) are drawn as one line on their centre line, larger pipes and all ducts as two lines at their width.
-- Each system has its own colour; the plan PDF prints them in black.
-- Each run is labelled with its size and system (for example `2" CW` or `16×10 SA`).
+- Pipes smaller than 150 mm (about 6 in.) are drawn as one line on their center line, larger pipes and all ducts as two lines at their width.
+- Each system has its own color; the plan PDF prints them in black.
+- Each run is labeled with its size and system (for example `2" CW` or `16×10 SA`).
 - A plan's view range decides which runs it shows, and {{ui:Shown in this plan}} can leave out **Pipes** or **Ducts**: see [Views, view ranges and your own sheets](topic:views-and-sheets).
 
 ## Schedules and the takeoff
@@ -121,4 +125,4 @@ The {{ui:Schedules}} panel adds **Pipes** (by system, material and size, with th
 
 ## In the IFC file
 
-Each run is an assembly holding its parts: pipe and duct segments, fittings and valves, each with its type, material, a colour for its system and its ports. Touching ports are connected, and every part belongs to its distribution system (IFC2X3 files get the same as flow segments, fittings and controllers in a system). Other programs that read IFC systems see one connected run per system. The run's own definition is kept with it, so BimCraft makes it again the same way when you change it.
+Each run is an assembly holding its parts: pipe and duct segments, fittings and valves, each with its type, material, a color for its system and its ports. Touching ports are connected, and every part belongs to its distribution system (IFC2X3 files get the same as flow segments, fittings and controllers in a system). Other programs that read IFC systems see one connected run per system. The run's own definition is kept with it, so BimCraft makes it again the same way when you change it.

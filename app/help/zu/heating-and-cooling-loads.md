@@ -2,7 +2,7 @@
 title: Linganisa izidingo zokushisa nokupholisa
 summary: Ukulahlekelwa kukashisa kwegumbi ngalinye, ukushisa konyaka ngamasosha ezinsuku nesikhathi sokupholisa esiphezulu, kusuka kokuthi lingamelwe yini emodelini nakwi-U-value yento ngayinye, nazo zonke izigaba zokufaka zibonakala. Iyinsiza yokuklama, hhayi ukubala okuhambisana nemithetho.
 keywords: amandla, ukushisa, ukupholisa, ukulahlekelwa kukashisa, isidingo sokushisa, isidingo sokupholisa, u-value, ukudluliswa kukashisa, amasosha ezinsuku, hdd, ukuvuthwa komoya, izinguquko zomoya ngehora, ukushisa kwangaphakathi, ukushisa kwelanga, lambda, ukuqhuba, ukugoqwa, ukuklama kuqala, ukuhlaziya, amagumbi, izindawo
-from: ec312d20
+from: 28bcb3f6
 ---
 
 Kuthebhu ethi {{ui:Daylight}}, ngemva kwe-{{ui:Calculate}}, vula {{ui:Heating and cooling loads}} bese uchofoza {{ui:Work out the loads}}. Igumbi ngalinye lithola **ukulahlekelwa kukashisa** losuku olubandayo lokuklama, **ukushisa konyaka** kanye **nesikhathi sokupholisa esiphezulu** ngosuku olushisayo. Akukho okulayishwa; akukho okushintshwa emodelini ngaphandle kokuthi uthayipha i-U-value.

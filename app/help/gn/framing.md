@@ -2,7 +2,7 @@
 title: Estructura de paredes, pisos y techos
 summary: Generá montantes, soleras, dinteles, viguetas, cabios o cerchas desde el modelo y guardalos con él; se rehacen cuando cambian paredes, aberturas, pisos o techo, y la planilla Madera es la lista de cortes.
 keywords: TJI, vigueta I, tabla de luces de vigueta, cargar una tabla, estructura, marco, montante, solera, solera superior, dintel, montante de rey, montante de apoyo, trimmer, montante corto, umbral, blocking, esquina, esquina californiana, te, vigueta, viga de borde, trimmer, cabio, cabio de cadera, cabio de valle, cabio intermedio, cumbrera, viguetas de cielorraso, tirante, cercha, madera, lista de cortes, pie tablar, 2x4, 2x6, separación, entre ejes
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## Mba'épa ndejapóta

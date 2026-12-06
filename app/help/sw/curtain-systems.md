@@ -2,7 +2,7 @@
 title: "Mifumo ya ukuta wa pazia: kuta za kioo kwenye gridi, zenye fito"
 summary: Chora mfumo wa ukuta wa pazia kama ukuta au uweke kwenye uso, kisha weka mistari yake ya gridi na fito zake. Unahifadhiwa kama IfcCurtainWall pamoja na vioo vyake na fito zake.
 keywords: mfumo wa pazia, ukuta wa pazia, gridi ya pazia, fito, uwekaji wa vioo, duka la mbele, ukuta wa kioo, paneli, kioo, kwa uso, uso, ujazo, mstari wa gridi, nafasi, wasifu, transomu, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## Utakachofanya

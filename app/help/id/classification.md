@@ -2,7 +2,7 @@
 title: Kode klasifikasi (Uniclass, OmniClass, UniFormat)
 summary: Beri setiap elemen dan tipe kode klasifikasi, pilih sistem yang dipakai proyek, cari tabel Uniclass yang disertakan aplikasi, muat tabel berlisensi milik kantor Anda sendiri, dan tampilkan kode di jadwal. Kode ditulis ke dalam file IFC untuk perangkat lunak lain.
 keywords: klasifikasi, mengklasifikasi, kode, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, tabel, kode elemen, kode tipe, kode default, IfcClassification, IfcClassificationReference, cobie, kolom jadwal, csv, lisensi, license
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## Yang akan Anda lakukan

@@ -325,5 +325,6 @@
   "eul.c.SE": "Sweden",
   "eul.c.CH": "Switzerland",
   "eul.c.TR": "Türkiye",
-  "eul.c.GB": "United Kingdom"
+  "eul.c.GB": "United Kingdom",
+  "eul.err.singular": "keseimbangan haba singular"
 }

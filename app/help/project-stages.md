@@ -13,7 +13,7 @@ Work through a project's stages in one panel: write the client's brief as rooms 
 ## Steps
 
 1. In the left panel open **Project stages**, then **Brief**.
-2. Paste the rooms, one a line: `Living; 1; 30` means one room of 30 m². The count can be left out. Choose **Add the rooms**. Fill in the client, site, budget, tolerance and programme, then **Save the brief**.
+2. Paste the rooms, one a line: `Living; 1; 30` means one room of 30 m². The count can be left out. Choose **Add the rooms**. Fill in the client, site, budget, tolerance and program, then **Save the brief**.
 3. Draw walls. Each room the walls make that has the brief room's name (a number after it, such as "Bedroom 2", is ignored) is counted. The **Accommodation schedule** says **Met**, **Short**, **Over** or **Not drawn**, with the difference in m².
 4. To begin a new project this way choose **Start a new project from a brief**. It opens a new model, from one of your saved templates if you pick one, and puts the brief in as its first step.
 5. Open **Options against the brief**. Every massing option kept in the model is drawn on one scale with its gross area, what the brief asks for, and how many of the brief's rooms fit. **Stack the brief here** puts the rooms into the option's floors, lowest first, and says what does not fit. Cost comes only from the project's price table; with no matching row it says "No rate".

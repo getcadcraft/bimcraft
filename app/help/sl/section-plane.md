@@ -2,7 +2,7 @@
 title: Prerežite model IFC z ravnino reza
 summary: Prerežite 3D model z vrha, sprednje ali stranske strani ali ohranite le, kar je znotraj kvadra prereza ali prostornine iz več kvadrov z nagnjenimi ploskvami, da vidite notranjost; reza premaknete z vlečenjem ali vpisom, ga obrnete in izberete, kaj reza prikaže.
 keywords: prerez, ravnina prereza, kvader prereza, ročice, vlečenje, odmik, izbirni kvader, kvader za rezanje, rez, obrezovanje, rezina, tloris, tloris prereza, pogled, notranjost, obrni, prostornina prereza, stopničasti prerez, L-oblika, nagib, poševni rez, dodatna ravnina
-from: 6315e71a
+from: 404982de
 ---
 
 ## Kaj boste naredili

@@ -2,7 +2,7 @@
 title: Kép rajzolása másik programmal
 summary: A saját útkövetőnk rajzolja a Renderelés képet; másik program csak egy renderelőmotor-bővítményen keresztül rajzolhat a CadCraft Studióban. Mi kerül át, és miért nem kínálunk néhány programot soha.
 keywords: render, motor, külső program, bővítménymotor, studio, háttér, renderelési sor, usd, gltf, rajzolja, blender, gpl
-from: 652b413c
+from: d7eb620b
 ---
 
 A {{ui:Render}} képét a **saját motorjaink** rajzolják: a Gyors és az Útkövető, a böngészőben és a CadCraft Studióban. Másik program csak akkor tud rajzolni, ha egy **renderelőmotor-bővítmény** hozza: lásd [Renderelőmotor hozzáadása bővítménnyel](topic:render-engine-addons). A jelenetet másik programba vinni és ott tovább dolgozni a [jelenet megnyitása másik programban](topic:render-open-in) vagy a [jelenet küldése játékmotornak](topic:render-unreal) lehetőséggel lehet.

@@ -2,7 +2,7 @@
 title: Etapas do proxecto, desde o encargo ata as instrucións de obra
 summary: Comece cun encargo con áreas obxectivo e vexa, mentres debuxa, se se cumpre ou se queda curto; compare opcións de concepto con el, vincule especificacións e detalles aos tipos, revise planos de taller e rexistre instrucións de obra sobre os elementos.
 keywords: encargo, cadro de accesos, área obxectivo, obxectivo, cuartos, cumprido, por baixo, por riba, opcións de concepto, opcións, volumetría, orzamento, especificación, detalle, detalle construtivo, tipo, plano de taller, revisión, aprobar, reenviar, instrución de obra, causa, campo, etapa
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## Que fará

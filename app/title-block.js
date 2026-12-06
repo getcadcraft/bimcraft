@@ -5,7 +5,11 @@ import { svgTitleItems, parseTitleSvg, fieldKey } from './title-svg.js';
  * A title block's lines and words on a sheet, and the room left for the views. `fields` = the values a sheet holds ({ key: text });
  * `labels` (key → words) names the built-in fields in the page's language.
  */
-export function titleBlockItems(tb, { PW, PH, margin = 10, number = '', title = '', project: pj = '', date = '', fields = {}, labels = {}, madeWith = '' }) {
+export function titleBlockItems(tb, { PW, PH, margin = 10, number = '', title = '', project: pj = '', date = '', fields = {}, labels = {}, madeWith = '', info = {} }) {
+  // 0.13 MW.83: `info` = the project's information as printed ({ 'client.name': text }, project-info.js infoMap); a title block word {{@client.name}} takes it
+  // unless the sheet typed its own value under that key (a sheet's own value wins, so no existing sheet changes)
+  const typed = (k, v) => k[0] !== '@' || (v !== '' && v !== null && v !== undefined);   // only the project's own words fall back; every other field is as before
+  fields = { ...Object.fromEntries(Object.entries(info).map(([k, v]) => ['@' + k, v])), ...Object.fromEntries(Object.entries(fields).filter(([k, v]) => typed(k, v))) };
   const m = margin, items = [];
   if (tb?.place === 'svg') {   // 0.9 D8.17: the design is the whole frame and block; {{drawing-name}} / {{number}} are the sheet's own, the rest the words typed per sheet
     const p = parseTitleSvg(tb.svg);

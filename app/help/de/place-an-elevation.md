@@ -1,70 +1,70 @@
 ---
-title: Eine Ansicht platzieren und öffnen
-summary: Platzieren Sie eine Höhenmarkierung auf dem Grundriss, richten Sie sie so aus, wie sie blicken soll, suchen Sie dann ihre Zeichnung im Projektbrowser, bearbeiten Sie sie dort und setzen Sie sie auf ein Blatt. Schritte für die Menüband-Layouts und für das klassische Layout.
-keywords: Höhe, Ansicht, Höhenansicht, Höhenmarkierung, Höhenkennzeichnung, Höhe platzieren, neue Höhe, Höhe erstellen, Außenansicht, Seitenansicht, Vorderansicht, Ansicht von einem Punkt, wo ist meine Höhe, Höhe öffnen, Höhe auf einem Blatt, Ansicht umkehren, Höhe umbenennen, Nordansicht, Ansichten kacheln, Ansicht teilen, Grundriss und 3D nebeneinander
-from: a7cfd2b9
+title: Eine Ansicht platzieren und ihre Zeichnung öffnen
+summary: Eine Ansichtsmarke im Grundriss setzen, in die Richtung zeigen, in der sie aussehen soll, dann ihre Zeichnung im Projektbrowser finden, darin bearbeiten und auf ein Blatt setzen. Schritte für die Menüband-Layouts und das klassische Layout.
+keywords: Ansicht, Ansichtsfenster, Ansichtsmarke, Ansichtsmarkierung, Ansicht platzieren, neue Ansicht, Ansicht erstellen, Außenansicht, Seitenansicht, Vorderansicht, Blick von einem Punkt, wo ist meine Ansicht, Ansicht öffnen, Ansicht auf einem Blatt, Ansicht wenden, Ansicht umbenennen, Nordansicht, Ansichten kacheln, geteilte Ansicht, Grundriss und 3D nebeneinander
+from: 17e1f7ee
 ---
 
-## Was Sie tun werden
+## Was Sie tun
 
-Sie erstellen eine eigene Ansicht: eine Zeichnung des Gebäudes, gesehen von einem Punkt Ihrer Wahl, mit der Blickrichtung, die Sie wählen. Dafür genügen zwei Klicks auf einem Grundriss. Die Zeichnung wird danach mit den anderen Ansichten des Gebäudes aufgelistet.
+Erstellen Sie eine eigene Ansicht: eine Zeichnung des Gebäudes, von einem Punkt aus gesehen, den Sie wählen, in die Richtung, die Sie wählen. Es braucht zwei Klicks auf einen Grundriss. Die Zeichnung wird dann mit den übrigen Ansichten des Gebäudes aufgeführt.
 
 :::note
-Die vier Seiten sind bereits vorhanden. Jedes Gebäude hat eine Nord-, Ost-, Süd- und West-Ansicht im {{ui:Project browser}} unter {{ui:Elevations}}, ohne dass Sie etwas platzieren müssen. Platzieren Sie eine eigene, wenn Sie eine Ansicht von einem anderen Standpunkt brauchen: rechtwinklig zu einem abgewinkelten Gebäudeflügel, aus einem Innenhof oder auf eine einzelne Wand innerhalb eines Raums.
+Die vier Seiten sind schon da. Jedes Gebäude hat die Ansichten Nord, Ost, Süd und West im {{ui:Projektbrowser}} unter {{ui:Ansichten}}, ohne dass Sie etwas platzieren, und jeder Grundriss zeigt außerhalb des Gebäudes eine Marke für jede von ihnen (ein Kreis mit seinem Buchstaben und einem ausgefüllten Zeiger zur Fläche). Klicken Sie auf eine Marke, um diese Ansicht als Ansichtsfenster zu öffnen. Die Marken wandern nach außen, wenn das Gebäude wächst. Platzieren Sie eine eigene, wenn Sie eine Ansicht von woanders wollen: rechtwinklig zu einem schrägen Flügel, aus einem Innenhof oder eine einzelne Wand innerhalb eines Raums.
 :::
 
 ## Wo das Werkzeug ist
 
-- Menüband-Layouts: {{ui:View}} › **Erstellen** › {{ui:Elevation}}.
-- Klassisches Layout: {{ui:Draw}} einschalten, dann {{ui:Build}} › {{ui:Elevation}}.
-- Beliebiger Menüstil: Der Befehl heißt Höhe. Die Befehlspalette findet ihn, und die Befehlszeile nimmt ELEVATION an.
+- Menüband-Layouts: {{ui:Ansicht}} › **Erstellen** › {{ui:Ansicht}}.
+- Klassisches Layout: Schalten Sie {{ui:Zeichnen}} ein. {{ui:Ansicht}} und {{ui:Schnitt}} sind Schaltflächen in der Zeile Zeichnen, neben {{ui:Decke}} und {{ui:Dach}}.
+- Jeder Menüstil: Der Befehl heißt Ansicht; die Befehlsübersicht findet ihn, und die Befehlszeile nimmt ANSICHT.
 
 ## Schritte
 
-1. Wählen Sie {{ui:Elevation}}. Eine Ansicht wird auf einem Grundriss platziert. Waren Sie in der 3D-Ansicht, zeigt BimCraft deshalb den Grundriss der Ebene, auf der Sie sich befanden. Der Zeiger zeigt **Standort der Ansicht angeben**.
-2. Klicken Sie auf den Punkt, von dem aus die Ansicht genommen wird. Für eine Außenansicht klicken Sie außerhalb des Gebäudes, ein Stück entfernt von der Wand, die Sie sehen möchten.
-3. Der Zeiger zeigt nun **Blickrichtung angeben**. Bewegen Sie sich zum Gebäude hin: Ein Pfeil zeigt die Richtung, und die kurze Linie quer zu Ihrem ersten Klick ist die Kante, von der aus die Ansicht blickt. Klicken Sie.
-4. Auf dem Grundriss erscheint ein Kreis mit einer Nummer und einem Zeiger. Das ist die Höhenmarkierung. Die erste ist 1, die nächste 2.
-5. Drücken Sie Esc, um abzuschließen, oder fahren Sie fort und platzieren Sie eine weitere.
+1. Wählen Sie {{ui:Ansicht}}. Eine Ansicht wird in einem Grundriss platziert; wenn Sie in der 3D-Ansicht waren, zeigt BimCraft den Grundriss des Geschosses, auf dem Sie waren. Der Zeiger sagt **Klicken Sie, wo die Ansicht steht**.
+2. Klicken Sie, wo die Ansicht aufgenommen wird. Für eine Außenansicht klicken Sie außerhalb des Gebäudes, ein Stück von der Wand entfernt, die Sie sehen wollen.
+3. Der Zeiger sagt nun **Klicken Sie auf die Blickrichtung**. Bewegen Sie sich auf das Gebäude zu: Ein Pfeil zeigt die Richtung, und die kurze Linie quer zu Ihrem ersten Klick ist die Kante, von der die Ansicht blickt. Klicken Sie.
+4. Auf dem Grundriss erscheint ein Kreis mit einer Nummer und einem Zeiger. Das ist die Ansichtsmarke. Die erste ist 1, die nächste 2.
+5. Drücken Sie Esc, um abzuschließen, oder machen Sie weiter und platzieren Sie eine weitere.
 
-Das Platzieren einer Markierung ist ein einziger Schritt: {{key:Mod+Z}} nimmt sie zurück.
+Eine Marke zu platzieren ist ein Schritt: {{key:Mod+Z}} nimmt sie zurück.
 
-## Zeichnung öffnen
+## Die Zeichnung öffnen
 
-Der Grundriss bleibt nach dem zweiten Klick vor Ihnen. Die Zeichnung finden Sie im {{ui:Project browser}}:
+Der Grundriss bleibt nach dem zweiten Klick vor Ihnen. Die Zeichnung ist im {{ui:Projektbrowser}}:
 
-1. Öffnen Sie {{ui:Elevations}}. Ihre Ansicht steht nach den vier Seiten als **Höhe 1**.
-2. Klicken Sie in der Zeile auf die Stift-Schaltfläche {{ui:Edit in this view}}, um die Zeichnung zu sehen und darin zu arbeiten: Wände, Türen, Fenster und Ebenen verschieben, Notizen und Bemaßungen hinzufügen. Siehe [In Ansichten und Schnitten bearbeiten](topic:edit-in-elevations).
-3. Klicken Sie auf die Zeile selbst, um den Zeichnungssatz zu öffnen, oder fügen Sie die Ansicht einem eigenen Blatt hinzu. Siehe [Ansichten und Blätter](topic:views-and-sheets).
+1. Klicken Sie auf die Marke im Grundriss oder öffnen Sie {{ui:Ansichten}}. Ihre steht nach den vier Seiten als **Ansicht 1**.
+2. Klicken Sie auf ihre Zeile (oder den Stiftknopf {{ui:In dieser Ansicht bearbeiten}}), um die Zeichnung im Grundrissbereich zu sehen und darin zu arbeiten: Wände, Türen, Fenster und Geschosse verschieben, Hinweise und Bemaßungen hinzufügen. Siehe [In Ansichten und Schnitten bearbeiten](topic:edit-in-elevations).
+3. Eine Grundrisszeile bringt Sie zurück in den Grundriss. Um die Ansicht auf ein eigenes Blatt zu setzen, siehe [Ansichten und Blätter](topic:views-and-sheets).
 
-Im klassischen Layout befindet sich der Projektbrowser im linken Bereich, solange {{ui:Draw}} eingeschaltet ist. In den Menüband-Layouts ist er die Registerkarte {{ui:Project Browser}} unter Eigenschaften.
+Im klassischen Layout ist der Projektbrowser im linken Bereich, während {{ui:Zeichnen}} eingeschaltet ist. In den Menüband-Layouts ist er der Reiter {{ui:Projektbrowser}} unter Eigenschaften.
 
 ## Was die Ansicht zeigt
 
-- Alles vor der Markierung, soweit das Gebäude reicht. Nichts dahinter.
-- Die Ebenen mit ihren Namen und Höhen.
-- Steht die Markierung innerhalb des Gebäudes, wird dort alles geschnitten, worin sie steht, so wie ein Schnitt es täte. Für eine saubere Außenansicht stellen Sie sich außerhalb des Gebäudes.
+- Alles vor der Marke, so weit das Gebäude reicht. Nichts dahinter.
+- Die Geschosse mit ihren Namen und Höhen.
+- Steht die Marke innerhalb des Gebäudes, wird, was dort steht, geschnitten, wie ein Schnitt es tut. Für eine saubere Außenansicht stehen Sie außerhalb.
 
-## Ändern
+## Sie ändern
 
-Wählen Sie die Markierung im Grundriss (klicken Sie mit {{ui:Select}} auf ihren Kreis). Die Eigenschaften bieten:
+Wählen Sie die Marke im Grundriss (halten Sie Strg oder Umschalt und klicken Sie mit {{ui:Wählen}} auf ihren Kreis; ein einfacher Klick öffnet ihre Ansicht). Die Eigenschaften haben:
 
-- {{ui:Label}}: ihre Nummer oder ein eigener Name mit bis zu 8 Zeichen.
-- {{ui:Flip the view}}: Blick in die entgegengesetzte Richtung vom selben Standort aus.
-- {{ui:Look as far as}}: wie weit vor der Markierung die Ansicht reicht. 0 zeigt alles.
+- {{ui:Bezeichnung}}: ihre Nummer oder ein eigener Name, bis zu 8 Zeichen.
+- {{ui:Die Ansicht umkehren}}: von derselben Stelle aus in die entgegengesetzte Richtung blicken.
+- {{ui:Blickweite bis}}: wie weit vor der Marke die Ansicht reicht. 0 zeigt alles.
 
-Drücken Sie Delete, um die Markierung und ihre Zeichnung zu entfernen. Rückgängig stellt beides wieder her.
+Drücken Sie Entf, um die Marke und ihre Zeichnung zu entfernen. Rückgängig stellt beides wieder her.
 
 :::tip
-Um während der Arbeit den Grundriss und die 3D-Ansicht gleichzeitig zu sehen, verwenden Sie in den Menüband-Layouts {{ui:View}} › **Fenster** › {{ui:Tile Views}}, im klassischen Layout {{ui:Split}}. Ein Klick auf einen Ansichtsreiter kehrt zu einer einzigen Ansicht zurück.
+Um während der Arbeit den Grundriss und die 3D-Ansicht gleichzeitig zu sehen, verwenden Sie {{ui:Ansicht}} › **Fenster** › {{ui:Ansichten kacheln}} in den Menüband-Layouts oder {{ui:Teilen}} im klassischen Layout. Ein Klick auf einen Ansichtsreiter führt zu einer Ansicht zurück.
 :::
 
 ## Grenzen
 
-- Eine Markierung kann im Grundriss noch nicht verschoben oder gedreht werden. Löschen Sie sie und platzieren Sie sie erneut, oder verwenden Sie {{ui:Flip the view}}.
-- In der Liste der Ansichten, die Sie einem Blatt hinzufügen können, wird eine eigene Ansicht zusammen mit den Schnitten aufgeführt.
-- Tür- und Fenster-Kennzeichnungen werden auf den vier Seitenansichten gezeichnet, nicht auf einer Ansicht, die Sie platziert haben.
+- Eine Marke kann im Grundriss noch nicht gezogen oder gedreht werden. Löschen Sie sie und platzieren Sie sie erneut, oder verwenden Sie {{ui:Die Ansicht umkehren}}.
+- In der Liste der Ansichten, die Sie einem Blatt hinzufügen können, wird eine eigene Ansicht bei den Schnitten aufgeführt.
+- Tür- und Fenstermarken werden auf den vier Seitenansichten gezeichnet, nicht auf einer, die Sie platziert haben.
 
 ## Im IFC
 
-Die Markierung wird in der Datei als IfcAnnotation mit dem Namen "Elevation 1" und dem Objekttyp "Elevation marker" gespeichert, und zwar in der Ebene, auf der sie platziert wurde. Ein anderes Programm zeigt sie als Annotation; die Zeichnung selbst erstellt BimCraft jedes Mal neu aus dem Modell.
+Die Marke wird in der Datei als IfcAnnotation gespeichert, mit dem Namen „Ansicht 1“ und dem Objekttyp „Ansichtsmarke“, im Geschoss, auf dem sie platziert wurde. Ein anderes Programm zeigt sie als Beschriftung; die Zeichnung selbst erstellt BimCraft jedes Mal neu aus dem Modell.

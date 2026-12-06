@@ -2,7 +2,7 @@
 title: Sumar cantidades, listar elementos y planificar espacios
 summary: Cuente elementos y sume sus longitudes, áreas, volúmenes o cualquier propiedad numérica, agrupados por cualquier propiedad; liste una fila por elemento; o planifique los espacios con sus áreas y volúmenes. Cada uno se descarga como CSV.
 keywords: cantidad, cantidades, mediciones, totales, suma, planificación, presupuesto de cantidades, boq, qto, csv, agrupar por, contar, longitud, área, volumen, espacios, habitaciones, planificación de habitaciones, planificación de áreas, lista de elementos
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## Qué va a hacer

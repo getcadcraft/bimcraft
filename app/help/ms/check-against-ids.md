@@ -2,7 +2,7 @@
 title: Semak model terhadap IDS pelanggan
 summary: Muat fail .ids yang diberikan kepada anda dan lihat setiap elemen yang tidak memenuhinya dalam Masalah, sebelum anda menyerahkan IFC.
 keywords: ids, information delivery specification, buildingsmart, keperluan, penyerahan, semak, pengesahan, qa, eir, bep, sifat, pengelasan, bahan, perolehan
-from: 7b960222
+from: bfb7e801
 ---
 
 ## Apa yang akan anda lakukan

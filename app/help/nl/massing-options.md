@@ -2,7 +2,7 @@
 title: Massastudie-opties naast elkaar bewaard
 summary: Bewaar meerdere massastudie-opties in hetzelfde model, maak er één de huidige optie, controleer die tegen de bouwgrenzen en erfdienstbaarheden van de locatie, neem massa's over uit ModelCraft, en werk de gekozen optie uit tot muren en vloeren.
 keywords: massastudie, massa, optie, opties, optieset, schema, concept, conceptontwerp, fase 2, alternatieven, opties vergelijken, huidige optie, bouwmassa, duwen en trekken, modelcraft, civilcraft, bruto vloeroppervlak, voetafdruk, volume, massa uitwerken, erfdienstbaarheid, bouwgrens, terugligging
-from: 69a01459
+from: 5cf06f59
 ---
 
 ## Wat u gaat doen

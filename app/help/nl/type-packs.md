@@ -2,7 +2,7 @@
 title: Typepakketten: wandtypen delen als open bestanden
 summary: Bewaar wandtypen met hun lagen, materialen, tags en classificatiecodes, en families, als één open bestand (gewone JSON of IFC), en voeg ze toe aan een ander project. Wandtypen van een IFC-bestand van een ander programma kunnen ook worden gelezen.
 keywords: typepakket, typen, wandtype, delen, exporteren, importeren, bibliotheek, open formaat, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, materialen, lagen, sjabloon, kantoorstandaard, families
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## Wat u gaat doen

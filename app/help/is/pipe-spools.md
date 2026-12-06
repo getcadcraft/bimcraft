@@ -2,7 +2,7 @@
 title: Stálpípuspólur og spólublöð
 summary: Skerðu stálpípuleiðslu með stúfsuðu í spólur með hámarkslengd og á þeim stöðum á staðnum sem þú setur suðu, númeraðu þær og sæktu spólublað fyrir hverja spólu (þrívíddarmynd, skurðarlengdir, tengistykki, suður, efnislisti) sem PDF og CSV; loftstokkar fá skurðarlista beinna búta.
 keywords: spóla, spólur, spólublað, samsætt, smíði, forsmíði, suða á staðnum, verksmiðjusuða, stúfsuða, skurðarlengd, skurðarlisti, efnislisti, bom, stálpípa, gerð 40, línunúmer, skurðarlisti loftstokka, loftstokkahlutar
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## Hvað þú gerir

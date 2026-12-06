@@ -2,7 +2,7 @@
 title: Paredes a partir de um conjunto de plantas (PDF ou digitalização)
 summary: Transforme as páginas de um PDF, ou de um desenho digitalizado, em paredes, portas e janelas, um nível por página, com a página mantida sob cada planta.
 keywords: pdf, plantas, conjunto de plantas, digitalização, desenho digitalizado, tiff, traçar, paredes a partir de um pdf, paredes a partir de uma digitalização, níveis, páginas, escala, portas, janelas, sentido de abertura, peitoril, subjacente
-from: b70d9db7
+from: 1939c396
 ---
 
 ## O que você vai fazer

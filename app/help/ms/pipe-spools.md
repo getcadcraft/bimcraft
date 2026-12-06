@@ -2,7 +2,7 @@
 title: Spul paip keluli dan helaian spul
 summary: Potong laluan paip keluli kimpalan hujung kepada spul pada panjang terpanjang dan pada kimpalan tapak yang anda letakkan, nomborkannya, dan muat turun helaian spul bagi setiap spul (paparan 3D, panjang potongan, sambungan, kimpalan, bil bahan) sebagai PDF dan CSV; saluran mendapat senarai potongan bagi bahagian lurus.
 keywords: spul, helaian spul, isometrik, fabrikasi, prafabrikasi, kimpalan tapak, kimpalan bengkel, kimpalan hujung, panjang potongan, senarai potongan, bil bahan, bom, paip keluli, jadual 40, nombor talian, senarai potongan saluran, bahagian saluran
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## Apa yang anda akan lakukan

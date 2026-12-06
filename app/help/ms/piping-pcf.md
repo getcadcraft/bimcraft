@@ -2,7 +2,7 @@
 title: Hantar paip ke program tegasan atau isometrik, dan baca semula (PCF)
 summary: Tulis laluan paip model sebagai fail komponen perpaipan PCF, atau baca fail PCF daripada program tegasan paip atau isometrik dan lukis paipnya sebagai laluan.
 keywords: pcf, fail komponen perpaipan, tegasan paip, isometrik, isometrik, eksport, import, perpaipan, loji, paip keluli, pindahkan kerja, perisian lain
-from: 24f91355
+from: 428995f1
 ---
 
 ## Apa yang anda akan lakukan

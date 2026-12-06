@@ -325,5 +325,6 @@
   "eul.c.SE": "スウェーデン",
   "eul.c.CH": "スイス",
   "eul.c.TR": "トルコ",
-  "eul.c.GB": "イギリス"
+  "eul.c.GB": "イギリス",
+  "eul.err.singular": "熱収支が特異です"
 }

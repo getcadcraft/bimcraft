@@ -2,7 +2,7 @@
 title: Envie um elemento para o PartCraft ou o ModelCraft e traga-o de volta
 summary: Escolha um apoio, suporte, guarda-corpo ou peça de equipamento, projete-o no PartCraft ou no ModelCraft com a edificação em volta e aceite a nova forma de volta no modelo.
 keywords: partcraft, modelcraft, peça, extrusão, sólido, csg, enviar, vínculo, elemento, apoio, suporte, guarda-corpo, equipamento, projeto, ida e volta, aceitar, alterado, vínculos de peça
-from: 3796d81c
+from: 2c329bbe
 ---
 
 ## O que você vai fazer

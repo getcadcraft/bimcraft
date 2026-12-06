@@ -2,7 +2,7 @@
 title: Simvollar, Növlər və Aktivlər, layihə şablonları və Sürətli dəstlər
 summary: Kitabxanada üç növ element var (Simvollar, Növlər, Aktivlər). Layihənizə Növ əlavə edin, paylaşılmış layihə şablonundan başlayın, Sürətli dəst əlavə edin və öz şablonlarınızı kitabxananın yükləmə səhifəsi ilə paylaşın.
 keywords: kitabxana, simvollar, növlər, aktivlər, növ, divar növü, döşəmə növü, dam növü, tavan növü, layihə şablonu, şablon, sürətli dəst, dəst, paylaşma, yükləmə, versiya, dəyişiklik jurnalı, LOD, təsnifat, lisenziya, təcrübədən qeydlər
-from: e13b0e67
+from: 52213d1f
 ---
 
 ## Nə edəcəksiniz

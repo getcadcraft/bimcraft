@@ -2,7 +2,7 @@
 title: Pakiety typów: udostępniaj typy ścian jako otwarte pliki
 summary: Zapisz typy ścian wraz z warstwami, materiałami, znacznikami i kodami klasyfikacji oraz rodzinami jako jeden otwarty plik (zwykły JSON lub IFC) i dodaj je do innego projektu. Można też odczytać typy ścian z pliku IFC z innego programu.
 keywords: pakiet typów, typy, typ ściany, udostępnianie, eksport, import, biblioteka, otwarty format, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, materiały, warstwy, szablon, standard biura, rodziny
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## Co zrobisz

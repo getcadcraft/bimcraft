@@ -2,7 +2,7 @@
 title: Atidaryti projekto paketą
 summary: Projekto paketas – tai vienas zip failas su modeliu, jo vaizdais, maketais ir savybių grupėmis. Atidarykite jį, rodykite vaizdą su jo aukštu ir sluoksniais, atidarykite maketą ir peržiūrėkite savybes projekto grupėse.
 keywords: paketas, projekto paketas, ccbundle, zip, vaizdai, vaizdų žemėlapis, maketai, maketų knyga, sluoksnių derinys, savybių grupės, standartai, pln, šablonas
-from: b5b86e8f
+from: f027c25d
 ---
 
 ## Ką darysite

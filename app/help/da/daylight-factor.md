@@ -2,7 +2,7 @@
 title: "Estimér dagslyset i hvert rum"
 summary: "Den gennemsnitlige dagslysfaktor for hvert rum ud fra dets vinduer, dets indvendige flader og den himmel, hvert vindue ser, med himmelvinklen målt i modellen. Et tidligt designestimat, ikke en simulering og ikke en kontrol mod regler."
 keywords: dagslys, dagslysfaktor, gennemsnitlig dagslysfaktor, adf, vertikal himmelkomponent, vsc, solvarme, sol, g-værdi, gitter, split flux, himmelkomponent, internt reflekteret komponent, naturligt lys, vindue, verglasning, himmelvinkel, forhindring, overskygning, altan, udhæng, refleksion, transmission, tidligt design, analyse, rum, zoner
-from: 5f300a78
+from: e38556ad
 ---
 
 Fanen {{ui:Dagslys}} i højre panel beregner hvert rums **gennemsnitlige dagslysfaktor**: hvor meget af lyset fra en overskyet himmel udenfor, der i gennemsnit når rummet, angivet i procent. Den læser den åbne IFC-models rum (zoner) og vinduer. Intet ændres i modellen, og intet uploades.

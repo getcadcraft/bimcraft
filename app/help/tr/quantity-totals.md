@@ -2,7 +2,7 @@
 title: Miktarları toplayın, öğeleri listeleyin ve mekânları listeleyin
 summary: Öğeleri sayın ve uzunluklarını, alanlarını, hacimlerini ya da herhangi bir sayısal özelliğini herhangi bir özelliğe göre gruplayarak toplayın; her öğeyi tek satır olarak listeleyin ya da mekânları alanları ve hacimleriyle listeleyin. Her biri CSV olarak indirilir.
 keywords: miktar, miktarlar, metraj, toplamlar, toplam, liste, metraj cetveli, boq, qto, csv, gruplama, sayma, uzunluk, alan, hacim, mekânlar, oda, oda listesi, alan listesi, öğe listesi
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## Ne yaparsınız

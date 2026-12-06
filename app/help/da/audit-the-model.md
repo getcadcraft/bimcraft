@@ -2,7 +2,7 @@
 title: Audit modellen: rum, mærker, LOD, kollisioner og grænseflader
 summary: Kør klar-kontroller for unavngivne rum, manglende mærker, elementer under det udviklingsniveau, som projektfasen kræver, kollisioner mellem fag og LOD 350-grænseflader. Kun vejledning: intet blokeres.
 keywords: audit, kontrol, unavngivet rum, manglende mærke, markering, lod, udviklingsniveau, milepæl, fase, kollision, fag, koordinering, grænseflade, lod 350, åbning, overligger, gennemføring, hylster, rør, kanal, problemer, kontrolrapport, vejledende
-from: cc83a14d
+from: 89006c59
 ---
 
 ## Hvad du skal gøre

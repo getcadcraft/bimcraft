@@ -2,7 +2,7 @@
 title: Tarkasta betonisauvat ja laske seismiset kuormat
 summary: Aseta avatun IFC-mallin betonipalkkien ja -pilarien raudoitus, tarkasta ne ACI 318-19 -standardin mukaan, laske jäykillä lattioilla ekvivalentit vaakavoimat ASCE 7-22 -standardin mukaan ja näe kerroksen siirtymä. Apuväline insinöörin tarkistettavaksi.
 keywords: betoni, raudoitettu betoni, ACI 318, ACI 318-19, raudoitus, palkki, pilari, leikkaus, sidokset, seisminen, maanjäristys, ekvivalentti vaakavoima, ELF, ASCE 7-22, siirtymä, kerroksen siirtymä, lattiat, jäykkä levy, kerrospaino, käyttöaste, rakenteellinen, insinööri, analyysi
-from: 2f342e72
+from: 2b979335
 ---
 
 {{ui:Betonisauvat}}- ja {{ui:Seismiset kuormat}}-lohkot {{ui:Analyysi}}-välilehdellä tarkastavat avoimen IFC-mallin raudoitetut betonipalkit ja -pilarit sekä laskevat maanjäristyksen sivuttaisvoimat rungon lattioille. Ne ovat samat lohkot kuin DetailCraft-ohjelmassa, ajettuna {{ui:Analyysi}}-välilehden analyysin jälkeen, ja ne tallennetaan IFC-tiedostoon muiden analyysiasetusten kanssa.

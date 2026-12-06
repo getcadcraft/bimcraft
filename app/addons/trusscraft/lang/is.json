@@ -107,6 +107,7 @@
   "plates.loaded": "{n} plötur hlaðnar úr „{label}“.",
   "plates.reset": "Aftur í tilbúna plöturöð.",
   "plates.reset.btn": "Nota tilbúnu plöturöðina",
+  "plates.label": "Platatafla þín",
   "ends": "Endar þaks (slegin útlína)",
   "ends.gable": "Gaflendar",
   "ends.hip": "Mjaðmarendar",
@@ -160,5 +161,27 @@
   "cad.col.force": "Mesti kraftur kN",
   "cad.col.plate": "Plata",
   "cad.col.source": "Plötutafla",
-  "cad.beyond": "utan töflunnar"
+  "cad.beyond": "utan töflunnar",
+  "truss.mouth": {
+    "one": "Dalsett: {n} aðalsperra endar við munna álmunnar. Þær þurfa bitasperru eða burðarvegg meðfram munnanum: krafta bitans og fyrstu stærð bita fylgir settinu (legur þess og veggir eða stoðir undir þeim eru EKKI hönnuð hér).",
+    "other": "Dalsett: {n} aðalsperrur enda við munna álmunnar. Þær þurfa bitasperru eða burðarvegg meðfram munnanum: krafta bitans og fyrstu stærð bita fylgir settinu (legur þess og veggir eða stoðir undir þeim eru EKKI hönnuð hér)."
+  },
+  "truss.valleyload.main": "Dalsett: {n} dalsperrur standa á aðalþakinu (mænir álmunnar er {ridge} mm yfir plötunni). Endaviðbrögð þeirra álag efri strengi aðalsperranna og þær aðalsperrur eru hannaðar með þeim.",
+  "truss.mouthgirder.note": {
+    "one": "Munnbitinn (bitasperra eða burðarveggur meðfram munna álmunnar), spönn {span} mm, ber {n} endi aðalsperru: ráðandi samsetning „{name}“ gefur M {M} kN·m, V {V} kN, legukrafta {RA} kN og {RB} kN (D {dRA} / {dRB}, S {sRA} / {sRB} kN).",
+    "other": "Munnbitinn (bitasperra eða burðarveggur meðfram munna álmunnar), spönn {span} mm, ber {n} enda aðalsperra: ráðandi samsetning „{name}“ gefur M {M} kN·m, V {V} kN, legukrafta {RA} kN og {RB} kN (D {dRA} / {dRB}, S {sRA} / {sRB} kN)."
+  },
+  "truss.mouthsize.nofb": "Stærð munnbita: í efnistöflunni er enginn Fb (beygja) fyrir þessa tegund, þannig að bitinn er ekki mældur. Settu inn Fb til að fá fyrstu stærð (hún þarf viðnámsvægi {M} kN·m ÷ Fb).",
+  "truss.mouthsize.toobig": "Stærð munnbita: jafnvel {id} bitinn ({b} × {d} mm) er of lítill (beygja {pct} % af Fb{defl}). Notaðu bitasperru, límtré eða LVL, eða burðarvegg: sperruhönnuðurinn mælir stærðina.",
+  "truss.mouthsize.toobig.defl": ", sveigja {max} mm miðað við {limit} mm",
+  "truss.mouthsize.first": "Fyrsta stærð munnbitans, ef hann er bjálki: {id} ({b} × {d} mm), beygja {pct} % af Fb {Fb} MPa × CD{defl}{bearing}. Skurður, hliðarstuðningur, naglun lagskiptinga og stoðir eða veggir undir honum eru ekki prófuð hér: það er á ábyrgð sperruhönnuðarins.",
+  "truss.mouthsize.first.defl": ", sveigja vegna eigin þunga og snjóa {max} mm{limit}",
+  "truss.mouthsize.first.limit": " (mörk {max} mm, spönn / {span})",
+  "truss.mouthsize.first.nolimit": " (engin mörk slegin inn, ekki prófað)",
+  "truss.mouthsize.first.bearing": ", lega að minnsta kosti {len} mm á hvorum enda fyrir {R} kN (Fcp {Fcp} MPa)",
+  "truss.valleyload.onmain": {
+    "one": "Dalsperrur á aðalþakinu: {n} aðalsperra tekur endaviðbrögð sín sem punktálag á efri streng (mest á {id}: D {D} kN, S {S} kN um {x} mm frá upphafi hennar). Þær sperrur eru hannaðar með þeim, hver í sínum hnútpunkti.",
+    "other": "Dalsperrur á aðalþakinu: {n} aðalsperrur taka endaviðbrögð sín sem punktálag á efri streng (mest á {id}: D {D} kN, S {S} kN um {x} mm frá upphafi hennar). Þær sperrur eru hannaðar með þeim, hver í sínum hnútpunkti."
+  },
+  "truss.valleyload.lost": "Dalsperrur á aðalþakinu: á {ids} lendir dalsendi þar sem efri strengurinn hefur engan hnút (á útskotinu eða handan hælsins), þannig að það álag er EKKI í hönnuninni: athugaðu þær sperrur með tilliti til þess."
 }

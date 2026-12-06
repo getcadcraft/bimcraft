@@ -35,5 +35,6 @@
   "room.model": "모델의 실",
   "room.pick": "실 선택…",
   "room.none": "모델에 아직 실이 없습니다",
-  "err.noroom": "해당 실이 모델에 더 이상 없습니다."
+  "err.noroom": "해당 실이 모델에 더 이상 없습니다.",
+  "hazard.option": "{label} — {area} m² 기준 {density} mm/min"
 }

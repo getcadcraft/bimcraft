@@ -2,7 +2,7 @@
 title: Proverite cevi i kanale u odnosu na konstrukciju
 summary: Pokrenite gotove skupove sudara cevi i kanala sa zidovima, pločama, gredama i stubovima, pronađite trase bliže konstrukciji nego što su njihova izolacija i zazor, i izlistajte otvore koje trase zahtevaju kroz zidove i ploče kao CSV i BCF.
 keywords: mep, sudar, provera sudara, koordinacija, konstrukcija, zidovi, ploče, grede, stubovi, slobodan prostor, meki sudar, izolacija, zazor, otvor, otvori, prodor, čaura, jezgro, radovi za građevinu, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Šta ćete uraditi

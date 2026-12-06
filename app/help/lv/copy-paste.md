@@ -2,7 +2,7 @@
 title: "Bibliotēkas vienumu kopēšana, ielīmēšana un dublēšana"
 summary: "Kopējiet novietotu bibliotēkas vienumu un ielīmējiet to tur, kur noklikšķināt, vietā blakus oriģinālam vai citā modelī; kopējiet jebkura cita elementa īpašības kā tekstu; atsaukt un atkārtot."
 keywords: "kopēt, ielīmēt, dublēt, starpliktuve, ielīmēt vietā, izgriezt, dzēst, atlasīt visu, atsaukt, atkārtot, rediģēšanas izvēlne, vairāk, bibliotēkas vienums, novietojums, atkārtot, masīvs"
-from: 6ac15931
+from: ef5f171c
 ---
 
 ## Ko jūs darīsiet

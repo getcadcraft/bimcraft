@@ -2,7 +2,7 @@
 title: Periksa pemanasan dan pendinginan dengan EnergyPlus
 summary: Tulis model sebagai file EnergyPlus, atau jalankan EnergyPlus versi 26.2.0 pada model di peramban, lalu bandingkan beban desainnya dengan alat bantu pemanasan dan pendinginan cepat. Pendapat kedua untuk desain awal, bukan perhitungan kepatuhan.
 keywords: energyplus, simulasi energi, hari desain, beban pemanasan, beban pendinginan, file cuaca, epw, idf, massa termal, energi tahunan, simulasi
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## Yang akan Anda lakukan

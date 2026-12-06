@@ -3,7 +3,7 @@ title: Symbols, Types and Assets, project templates and Quick Kits
 summary: The Library has three kinds of item (Symbols, Types, Assets). Add a Type to your project, start from a shared project template, add a Quick Kit, and share your own through the Library's upload page.
 section: tasks
 order: 20
-keywords: library, symbols, types, assets, type, wall type, floor type, roof type, ceiling type, project template, template, quick kit, kit, share, upload, version, changelog, LOD, classification, licence, notes from practice
+keywords: library, symbols, types, assets, type, wall type, floor type, roof type, ceiling type, project template, template, quick kit, kit, share, upload, version, changelog, LOD, classification, licence, notes from practice, license
 ---
 
 ## What you'll do
@@ -38,7 +38,7 @@ Choose {{ui:Kits}} to see what people shared.
 - **A Quick Kit:** in {{ui:Kits}}, choose {{ui:Make a Quick Kit from this project}}. It lists the Library items the project uses.
 - **A Type:** in {{ui:Type packs}}, tick one type and choose {{ui:Save as a Library item…}}.
 
-Upload the file on the Library's upload page. It goes through the same review as any item, and you choose the licence there: every item states its licence. Items are asked for their LOD, an IFC class and a classification code (a code, not just a name).
+Upload the file on the Library's upload page. It goes through the same review as any item, and you choose the license there: every item states its license. Items are asked for their LOD, an IFC class and a classification code (a code, not just a name).
 
 ## Notes from practice
 

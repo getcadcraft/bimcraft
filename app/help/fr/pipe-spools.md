@@ -2,7 +2,7 @@
 title: Tronçons de fabrication en tuyauterie acier et feuilles de tronçons
 summary: Découpez un tronçon de tuyauterie acier à souder bout à bout en tronçons de fabrication, de longueur maximale choisie et aux soudures sur site que vous placez, numérotez-les, et téléchargez une feuille par tronçon de fabrication (vue 3D, longueurs de coupe, raccords, soudures, nomenclature des matériaux) en PDF et CSV ; les gaines reçoivent une liste de coupe de morceaux droits.
 keywords: tronçon de fabrication, tronçons de fabrication, feuille de tronçon, isométrique, fabrication, préfabrication, soudure sur site, soudure en atelier, soudure bout à bout, longueur de coupe, liste de coupe, nomenclature des matériaux, bom, tuyau acier, schedule 40, numéro de ligne, liste de coupe des gaines, pièces de gainage
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## Ce que vous allez faire

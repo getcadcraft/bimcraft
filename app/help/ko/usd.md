@@ -2,7 +2,7 @@
 title: 모델을 USD로 내보내기
 summary: 열린 IFC 모델을 렌더링, 장면 조립 및 기타 3D 프로그램용 USD로 씁니다. 모든 요소의 IFC 클래스, GlobalId, 속성을 함께 씁니다.
 keywords: usd, usda, usdc, usdz, openusd, 내보내기, ifc, globalid, 속성, 층, 분야, 장면 조립, 건축 시각화, 렌더링
-from: 2be5f7b8
+from: 579b7d32
 ---
 
 도구 모음의 {{ui:USD}} 버튼은 열려 있는 모든 것(모든 모델, 배치한 연합 모델 포함)을 하나의 USD 파일로 씁니다.

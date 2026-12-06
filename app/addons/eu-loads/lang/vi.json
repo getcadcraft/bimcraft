@@ -325,5 +325,6 @@
   "eul.c.SE": "Thụy Điển",
   "eul.c.CH": "Thụy Sĩ",
   "eul.c.TR": "Thổ Nhĩ Kỳ",
-  "eul.c.GB": "Vương quốc Anh"
+  "eul.c.GB": "Vương quốc Anh",
+  "eul.err.singular": "cân bằng nhiệt suy biến"
 }

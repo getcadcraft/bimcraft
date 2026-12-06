@@ -2,7 +2,7 @@
 title: Examiner le modèle avec un casque VR
 summary: Parcourez le modèle IFC en grandeur réelle avec un casque VR : déplacez-vous, tournez, mesurez, coupez-le, placez des problèmes BCF avec une image, voyez-le comme une maquette de table et retrouvez les autres participants d'une session Live.
 keywords: vr, réalité virtuelle, casque, webxr, xr, immersif, quest, oculus, vive, index, pico, parcourir, pas à pas, téléportation, revue de conception, coordination, revue, mesure, coupe, problème, problèmes, bcf, maquette, modèle réduit, présence, avatars, live, ensemble
-from: 8994b36d
+from: 0c614a89
 ---
 
 {{ui:VR}} sur la barre d'outils vous place dans le modèle avec un casque VR, en grandeur réelle. Vous vous tenez là où se trouve la caméra de la vue 3D, sur le sol situé en dessous, face dans la même direction. Le casque affiche ce que montre la vue 3D : les niveaux, éléments et modèles masqués restent cachés, et les matériaux peints sont repris. Rien n'est envoyé : le navigateur dessine sur cet ordinateur (ou dans le navigateur du casque).

@@ -2,7 +2,7 @@
 title: Sumar cantidades, listar elementos y generar el cuadro de espacios
 summary: Cuente elementos y sume sus longitudes, áreas, volúmenes o cualquier propiedad numérica, agrupados por cualquier propiedad; liste una fila por elemento; o genere el cuadro de espacios con sus áreas y volúmenes. Cada uno se descarga como CSV.
 keywords: cantidad, cantidades, cuantificación, totales, suma, cuadro, lista de cantidades, qto, csv, agrupar por, contar, longitud, área, volumen, espacios, habitaciones, cuadro de habitaciones, cuadro de áreas, lista de elementos
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## Qué hará

@@ -2,7 +2,7 @@
 title: Åbn et projektbundt
 summary: Et projektbundt er én zip-fil med en model, dens visninger, layouts og egenskabsgrupper. Åbn det, vis en visning med dens etage og lag, åbn et layout, og se egenskaber i projektets egne grupper.
 keywords: bundt, projektbundt, ccbundle, zip, visninger, visningskort, layouts, layoutbog, lagkombination, egenskabsgrupper, standarder, pln, skabelon
-from: b5b86e8f
+from: f027c25d
 ---
 
 ## Hvad du gør

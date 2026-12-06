@@ -2,7 +2,7 @@
 title: Klassifikasiekodes (Uniclass, OmniClass, UniFormat)
 summary: Gee elke element en tipe 'n klassifikasiekode, kies watter stelsels 'n projek gebruik, soek die Uniclass-tabelle wat saam met die program kom, laai jou kantoor se eie gelisensieerde tabelle, en wys die kodes in skedules. Die kodes word in die IFC-lêer geskryf vir ander sagteware.
 keywords: klassifikasie, klassifiseer, kode, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, tabel, elementkode, tipekode, standaardkode, IfcClassification, IfcClassificationReference, cobie, skedulekolom, csv, lisensie
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## Wat jy gaan doen

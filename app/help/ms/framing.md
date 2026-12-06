@@ -2,7 +2,7 @@
 title: Rangka dinding, lantai dan bumbung
 summary: Jana stud, plat, header, gelegar, kasau atau kekuda daripada model dan simpan bersamanya; ia dibuat semula apabila dinding, bukaan, lantai atau bumbung berubah, dan jadual Lumber ialah senarai potongan.
 keywords: TJI, I-joist, jadual rentang gelegar, muat naik jadual, rangka, stud, plat, plat atas, header, stud raja, stud jack, trimmer, cripple, ambang, pengisi, sudut, sudut California, tee, gelegar, gelegar rim, gelegar band, kasau, kasau pinggul, kasau lembah, kasau jack, papan rabung, gelegar siling, tali leher, kekuda, lumber, senarai potongan, papan kaki, 2x4, 2x6, jarak, mengikut pusat
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## Apa yang anda akan lakukan

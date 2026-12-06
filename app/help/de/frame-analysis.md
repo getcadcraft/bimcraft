@@ -2,7 +2,7 @@
 title: Den Tragwerksrahmen berechnen
 summary: Kräfte, Auflagerreaktionen und Verformungen der Träger, Stützen und Aussteifungen des Modells unter von Ihnen festgelegten Lastfällen und Kombinationen, im IFC gespeichert. Eine Berechnungshilfe, kein Nachweis nach Norm.
 keywords: Berechnung, Einheiten, Fuß und Zoll, Anzeigeeinheit, Tragwerksberechnung, Bemessungsnachweise, Ausnutzung, gewalzt, geschweißt, AISC 360, EN 1993-1-1, Rahmenberechnung, analytisches Modell, Steifigkeitsverfahren, Lasten, Lastfall, Kombination, Eigenlast, Verkehrslast, Eigengewicht, Auflagerkräfte, Biegemoment, Querkraft, Normalkraft, Durchbiegung, verformte Form, Auflager, gelenkig, eingespannt, Lösung, Bericht, PDF, CSV, CraftScript, frame3d, Träger, Stützen, Stäbe
-from: b93b58c4
+from: 65507b1b
 ---
 
 Die Registerkarte {{ui:Berechnung}} rechts findet die Kräfte in den Trägern, Stützen und Aussteifungen des geöffneten Modells, die Auflagerkräfte an den Stützenfüßen und wie stark sich die Stäbe biegen, für die Lasten, die Sie angeben.

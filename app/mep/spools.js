@@ -188,10 +188,11 @@ export function ductCutList(runs, layouts, pieceMm = DUCT_PIECE_DEFAULT) {
     if (r.kind !== 'duct') continue;
     const parts = layouts.get(r.guid) || [];
     for (const p of parts) {
-      if (p.kind !== 'segment') continue;
-      const L = dist(p.a, p.b);
-      const full = Math.floor((L + 0.5) / pieceMm), rest = L - full * pieceMm;
-      const add = (length, qty) => { const key = [r.system, r.shape, Math.round(r.w), Math.round(r.h), Math.round(length)].join('|'); const x = rows.get(key) || { system: r.system, shape: r.shape, w: r.w, h: r.h, length: Math.round(length), qty: 0 }; x.qty += qty; rows.set(key, x); };
+      if (p.kind !== 'segment' && !(r.flex && p.kind === 'bend')) continue;
+      const L = p.kind === 'bend' ? p.th * p.R : dist(p.a, p.b);
+      // sg-2460: a flexible duct is not cut into rigid pieces: each run of it is one length (its curved pieces by their arc)
+      const full = r.flex ? 0 : Math.floor((L + 0.5) / pieceMm), rest = L - full * pieceMm;
+      const add = (length, qty) => { const key = [r.system, r.shape, r.flex ? 'flex' : '', Math.round(r.w), Math.round(r.h), Math.round(length)].join('|'); const x = rows.get(key) || { system: r.system, shape: r.shape, flex: !!r.flex, w: r.w, h: r.h, length: Math.round(length), qty: 0 }; x.qty += qty; rows.set(key, x); };
       if (full) add(pieceMm, full);
       if (rest > 0.5) add(rest, 1);
     }

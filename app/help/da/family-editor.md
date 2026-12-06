@@ -2,7 +2,7 @@
 title: Rediger en family
 summary: Ændr en families parametre, formler og legemer, vis dele med en Ja / Nej-parameter, skær og forbind legemer, giv den stik til rør og kanaler, og se resultatet tegnet ud fra den IFC den gemmes som.
 keywords: family-editor, rediger family, parameter, parametre, formel, formler, synlighed, ja nej, legeme, legemer, boks, udtrækning, ekstrudering, drej, sweep, profil, bue, boolean, booleans, skær, forbind, håndtag, arbejdsplan, skitse, ny family, stik, port, rørstik, kanalstik, afløb, vandforsyning
-from: 1ab31c10
+from: ee52caf1
 ---
 
 ## Åbn editoren

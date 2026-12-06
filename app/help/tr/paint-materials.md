@@ -2,7 +2,7 @@
 title: Duvarlara, döşemelere ve çatılara malzeme boyayın
 summary: Öğelere tuğla, dış cephe kaplaması, kiremit, ahşap veya fayans gibi bir malzeme verin; ya bütün öğeye ya da tek bir yüzüne; IFC'ye kaydedilir ve render edilmiş resimlerde gösterilir.
 keywords: boya, malzeme, malzemeler, kaplama, yüzey kaplaması, doku, tuğla, dış cephe kaplaması, kiremit, çatı kaplaması, ahşap, taş, fayans, beton, sıva, çim, çakıl, cam, metal, duvar yüzü, iç, dış, döşeme kaplaması, oda, yüzey stili
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Boya}} araç çubuğunda malzeme kütüphanesini 3B görünümün üzerinde açar: tuğla ve blok, dış cephe kaplaması, çatı kaplaması, ahşap, taş, fayans, beton, sıva, zemin, cam ve metal.

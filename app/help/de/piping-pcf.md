@@ -2,7 +2,7 @@
 title: Rohrleitung an ein Spannungs- oder Isometrieprogramm senden und zurücklesen (PCF)
 summary: Die Rohrleitungen des Modells als PCF-Rohrkomponentendatei schreiben oder eine PCF-Datei aus einem Rohrspannungs- oder Isometrieprogramm lesen und deren Rohr als Leitungen zeichnen.
 keywords: pcf, Rohrkomponentendatei, Rohrspannung, Isometrie, Isometrien, Export, Import, Rohrleitung, Anlage, Stahlrohr, Projekt übertragen, andere Software
-from: 24f91355
+from: 428995f1
 ---
 
 ## Was Sie tun

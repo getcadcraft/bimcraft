@@ -2,7 +2,7 @@
 title: Tarkista malli asiakkaan IDS:ää vasten
 summary: Lataa saamasi .ids-tiedosto ja näet Ongelmat-luettelossa jokaisen elementin, joka ei täytä sitä, ennen kuin toimitat IFC-tiedoston.
 keywords: ids, information delivery specification, buildingsmart, vaatimukset, toimitus, tarkistus, validointi, laadunvarmistus, eir, bep, ominaisuus, luokitus, materiaali, hankinta
-from: 7b960222
+from: bfb7e801
 ---
 
 ## Mitä teet

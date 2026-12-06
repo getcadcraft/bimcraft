@@ -2,7 +2,7 @@
 title: Típuscsomagok – falak típusainak megosztása nyílt fájlként
 summary: Falak típusainak mentése rétegeikkel, anyagaikkal, címkéikkel és osztályozási kódjaikkal, valamint családokkal együtt egyetlen nyílt fájlba (sima JSON vagy IFC), majd hozzáadásuk egy másik projekthez. Más programtól származó IFC-fájl falátípusai is beolvashatók.
 keywords: típuscsomag, típusok, falátípus, megosztás, exportálás, importálás, könyvtár, nyílt formátum, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, anyagok, rétegek, sablon, irodai szabvány, családok
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## Mit fog csinálni

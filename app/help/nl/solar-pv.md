@@ -2,7 +2,7 @@
 title: Zonnepaneelvelden, schaduw en opbrengst
 summary: Plaats zonnepaneelvelden op daken of op de grond, bereken de schaduw uit het model, schat de jaarlijkse energie, bepaal de stringdimensionering en maak de gegevens voor het enkellijnschema. Alle invoer wordt getoond, en de startmodule en de verliezen zijn generiek.
 keywords: zonne-energie, solar, pv, fotovoltaïsch, veld, module, dak, schaduw, opbrengst, kwh, kwp, stringdimensionering, string, omvormer, enkellijn, hellingshoek, azimut, rijafstand
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## Wat u gaat doen

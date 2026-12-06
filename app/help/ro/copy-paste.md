@@ -2,7 +2,7 @@
 title: Copiere, lipire și duplicare elemente de bibliotecă
 summary: Copiați un element de bibliotecă plasat și lipiți-l acolo unde faceți clic, în aceeași poziție lângă original sau într-un alt model; copiați proprietățile oricărui alt element ca text; anulați și refaceți.
 keywords: copiere, lipire, duplicare, clipboard, lipire în aceeași poziție, decupare, ștergere, selectare totală, anulare, refacere, meniu editare, mai multe, element de bibliotecă, plasare, repetare, matrice
-from: 6ac15931
+from: ef5f171c
 ---
 
 ## Ce veți face

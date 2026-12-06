@@ -2,7 +2,7 @@
 title: Označte prvky ako skontrolované alebo overené na stavbe
 summary: Prvok načítaný z PDF alebo skenu je neoverený, kým ho neskontrolujete. Označte prvky ako skontrolované, alebo ako overené na stavbe (LOD 500) s tým, kto ich zmeral, kedy a ako, a odovzdajte model podľa skutočného vyhotovenia, ktorý hovorí, čo je čo.
 keywords: neoverené, overené, skontrolované, overené na stavbe, podľa skutočného vyhotovenia, as-built, lod 500, uzavretie, odovzdanie, zmerané na stavbe, meracia páska, laser, sken, zameranie, existujúca budova, úprava, označiť ako skontrolované, overenie, fáza 7
-from: df35d908
+from: a5c1e115
 ---
 
 ## Čo urobíte

@@ -2,7 +2,7 @@
 title: Documentos a partir do modelo
 summary: Escreva uma especificação ou uma descrição uma vez como modelo de documento, com campos para quantidades, propriedades e etiquetas e blocos de cálculo com unidades, e preencha-o a partir do IFC aberto como PDF ou documento do Word.
 keywords: cálculo, cálculos, bloco de cálculo, fórmula, unidades, mathcad, documento, documentos, especificação, descrição, modelo de documento, markdown, relatório, word, docx, pdf, quantidades, tabela, porta, acabamentos, documentcad
-from: 6a53226e
+from: 0f9cd450
 ---
 
 ## O que você vai fazer

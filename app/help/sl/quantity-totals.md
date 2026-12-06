@@ -2,7 +2,7 @@
 title: Seštejte količine, izpišite elemente in razpredelite prostore
 summary: Preštejte elemente in seštejte njihove dolžine, površine, prostornine ali katero koli številsko lastnost, združeno po poljubni lastnosti; izpišite eno vrstico na element ali razpredelite prostore z njihovimi površinami in prostorninami. Vsaka možnost se prenese kot CSV.
 keywords: količina, količine, predizmere, seštevki, vsota, razpredelnica, popis del, boq, qto, csv, združi po, štetje, dolžina, površina, prostornina, prostori, sobe, razpredelnica sob, razpredelnica površin, seznam elementov
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## Kaj boste naredili

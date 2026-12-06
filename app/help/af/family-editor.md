@@ -2,7 +2,7 @@
 title: Redigeer 'n familie
 summary: Verander 'n familie se parameters, formules en massiewe liggame, wys dele volgens 'n Ja / Nee-parameter, sny en verbind massiewe liggame, gee hulle verbindings vir pype en lugkanale, en sien die resultaat geteken uit die IFC wat dit sal stoor.
 keywords: familie-redigeerder, redigeer familie, parameter, parameters, formule, formules, sigbaarheid, ja nee, massiewe liggaam, massiewe liggame, boks, ekstrusie, rotasie, swaai, profiel, boog, booleaans, booleaans, sny, verbind, verskil, unie, handvatsel, handvatsels, werkvlak, skets, nuwe familie, verbinding, verbindings, poort, poorte, pyp-verbinding, lugkanaal-verbinding, afvoer, watertoevoer
-from: 1ab31c10
+from: ee52caf1
 ---
 
 ## Maak die redigeerder oop

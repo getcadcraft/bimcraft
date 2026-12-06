@@ -2,7 +2,7 @@
 title: Render gambar model
 summary: Buat gambar cahaya siang dari tampilan 3D: langit, matahari sesuai lintang lokasi, bayangan lembut, kaca jendela; dengan WebGPU, path tracing pada kartu grafis dengan langit, kamera, pencampuran cahaya, grading, kabut, dan antrean render.
 keywords: render, preset, preset adegan, interior, eksterior, tampilan potongan, malam, satu klik, rendering, path tracing, path traced, ray tracing, iluminasi global, pantulan, refraksi, kualitas tinggi, foto, fotorealistik, realistis, gambar, image, png, diam, langit, matahari, cahaya siang, bayangan, bayangan lembut, ambient occlusion, kaca, jendela, logam, material, paparan, kecerahan, mendung, senja, studio, presentasi, visualisasi, webgpu, denoise, langit fisik, hdri, ies, kedalaman bidang, panorama, keseimbangan putih, pencampuran cahaya, elemen render, exr, png 16-bit, kabut, kaustik, antrean render
-from: beb74cc7
+from: fe98df4c
 ---
 
 {{ui:Render}} di toolbar membuat gambar dari tampilan 3D yang terlihat seperti cahaya siang: langit, matahari di posisi yang ditentukan lintang lokasi, bayangan lembut, cahaya dari seluruh langit yang membuat sudut menjadi gelap, dan warna yang dapat tampak seperti kaca atau logam. Model dan berkas tidak diubah.

@@ -1,5 +1,7 @@
 {
   "@locale": "gl",
+  "@name": "Galego",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "name": "Escanear a BIM",
   "tab": "Escanear a BIM",
   "intro": "Propón os pisos, muros, portas e xanelas dun edificio a partir dunha nube de puntos que teña aberta. Cada proposta mostra a distancia que ten respecto dos puntos escaneados. Acepta, edita ou rexeita; non se debuxa nada ata que acepte.",

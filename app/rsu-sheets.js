@@ -7,7 +7,8 @@
 import { elevationMarkerOf, sectionDir, changeSectionLine, sectionTitle, PAPERS, buildSet, setPdf, sheetSvg } from './res-sheets.js';
 import { el } from './ui-util.js';
 import { isMetric } from './model-units.js';
-import { projectName } from './schedule-data.js';
+import { projectName, schedNameKey } from './schedule-data.js';
+import { readProjectInfo, infoMap } from './project-info.js';   // 0.13 MW.83: the project's information words for title blocks
 import { officeStrip } from './office-bim.js';
 import { viewerToPlan } from './model-plan.js';
 import { modelTriangles, elevationDirs, projectView } from './res-views.js';
@@ -116,7 +117,8 @@ export function mountRsuSheets(mc) {
   const withProject = (o, tb) => (!tb ? o : { ...o, project: (tb.use ? tb.project || o.project : o.project || tb.project) || '', date: (tb.use && tb.date) || o.date,
     strip: [...(o.strip || []), tb.client && `${tb.labels?.client || ''}: ${tb.client}`, tb.drawnBy && `${tb.labels?.drawn_by || ''}: ${tb.drawnBy}`, tb.revision && `${tb.labels?.revision || ''}: ${tb.revision}`].filter(Boolean) });
   // 0.10 BK.4 (the small-house run): the title block names the PROJECT (IfcProject's long name or name), as a new building's does; the file's name only when the project has none
-  const setOpts = (paper) => ({ paper, units: mc.A.units(), project: (() => { try { const w = writer(); return (w && projectName(w)) || ''; } catch (e) { return ''; } })() || String(mc.A.host.fileName?.() || '').replace(/\.ifc$/i, ''), date: new Date().toISOString().slice(0, 10), strip: (() => { try { const w = writer(); return w ? officeStrip(w) : []; } catch (e) { return []; } })() });
+  const infoWords = () => { try { const w = writer(); const t = mc.A.t; return w ? infoMap(readProjectInfo(w, { t: (k, en) => (t ? t(k) : en) }), { yes: t ? t('pi.yes') : 'Yes', no: t ? t('pi.no') : 'No' }) : {}; } catch (e) { return {}; } };
+  const setOpts = (paper) => ({ info: infoWords(), paper, units: mc.A.units(), project: (() => { try { const w = writer(); return (w && projectName(w)) || ''; } catch (e) { return ''; } })() || String(mc.A.host.fileName?.() || '').replace(/\.ifc$/i, ''), date: new Date().toISOString().slice(0, 10), strip: (() => { try { const w = writer(); return w ? officeStrip(w) : []; } catch (e) { return []; } })() });
   /** What the sheets draw, from the model as it is now (refs: a level's / section line's GlobalId, a side, a schedule kind:
    *  0.6 DF.19's own sheets find their views by them). */
   /** 0.8 D8.8 round 5: the vertical pictures that face a view (picture-ui.js forView; their images are made by prepareSheet before the set is built). */
@@ -177,7 +179,7 @@ export function mountRsuSheets(mc) {
     const facts = (() => { try { return openingFacts(mc.A.S.data.openings || [], mc.A.S.data.walls || [], wallGeom).map((o) => { const lv = levels.find((l) => l.id === o.storey), dz = lv ? lv.elevation - g.elevation : 0; return { ...o, z0: o.z0 + dz, z1: o.z1 + dz }; }); } catch (e) { return []; } })();
     const widthOn = (dir) => { const r = [dir[1], -dir[0]], xs = []; for (const x of mc.A.S.data.walls || []) for (const q of [x.a, x.b]) xs.push(q[0] * r[0] + q[1] * r[1] - x.t / 2, q[0] * r[0] + q[1] * r[1] + x.t / 2); /* the outside faces (square walls exactly) */ return xs.length ? { x0: Math.min(...xs), x1: Math.max(...xs) } : null; };
     const ownNotes = (key) => { try { return [...readViewNotes(w, key).map((n) => ({ t: 'text', x: n.x, y: n.y, s: n.text })), ...readViewDims(w, key).map((d) => ({ t: 'dim', a: d.a, b: d.b, off: d.off, text: fmtN(d.len) }))]; } catch (e) { return []; } };   // 0.9 SU.1123: notes and dimensions written in the view
-    const noted = (view, ctx) => { try { return viewNotes(view, { ...ctx, levels: lvls, fmt: fmtN }); } catch (e) { console.error(e); return []; } };
+    const noted = (view, ctx) => { try { return viewNotes(view, { ...ctx, levels: lvls, fmt: fmtN, unit: mc.A.units() }); } catch (e) { console.error(e); return []; } };
     for (const [side, dir] of Object.entries(elevationDirs)) {
       const settings=readProjectedView(w,'elevation:'+side);
       const view = { ...projectView(els, { dir, box:projectedBox(settings), ...sectionModel(w,g.id,k) }), scale:settings.scale, grids: gridsInView(gAxes, dir) };
@@ -251,7 +253,7 @@ export function mountRsuSheets(mc) {
     yield { done: ++done, total };
     const schTitle = { lumber: t('res.fr.sch.lumber'), devices: t('res.el.sch.devicesched'), circuits: t('res.el.sch.circuitsched'), panels: t('res.el.sch.panelsched') };
     for (const kind of ['doors', 'windows', 'walls', 'rooms', 'devices', 'circuits', 'panels', 'lumber']) if (sch[kind]?.rows?.length)   // 0.10 BK.129: Walls by type too, so a sheet's wall lengths and areas follow the model like its plan
-      input.schedules.push({ ref: kind, ...sch[kind], title: sch[kind].title || schTitle[kind] || t('model.sch.' + kind) });   // 0.10 BK.4 (the small-house run): a schedule that comes with an empty title still gets its heading on the sheet
+      input.schedules.push({ ref: kind, ...sch[kind], title: sch[kind].title || schTitle[kind] || t(schedNameKey(kind)) });   // 0.10 BK.4 (the small-house run): a schedule that comes with an empty title still gets its heading on the sheet
     for (const [kind,key] of [['assemblies','assemblies'],['materialLegend','materials']]) if(sch[kind]) input.schedules.push(...documentPages(sch[kind],key));
     // the Library credits: a schedule like the others, so it is on the set's schedule sheet and can be placed on any sheet, and it is made again from the model each time
     try {

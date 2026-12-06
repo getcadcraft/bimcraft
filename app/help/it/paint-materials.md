@@ -2,7 +2,7 @@
 title: Applica materiali a pareti, solai e tetti
 summary: Assegna agli elementi un materiale come mattone, rivestimento, tegole, legno o piastrelle, sull'intero elemento o su un solo lato, salvato nell'IFC e mostrato nelle immagini renderizzate.
 keywords: dipingi, materiale, materiali, finitura, finiture, texture, mattone, rivestimento, tegole, copertura, legno, pietra, piastrella, calcestruzzo, intonaco, erba, ghiaia, vetro, metallo, lato della parete, interno, esterno, finitura del pavimento, locale, stile di superficie
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Dipingi}} sulla barra degli strumenti apre la libreria dei materiali sopra la vista 3D: mattoni e blocchi, rivestimenti, coperture, legno, pietra, piastrelle, calcestruzzo, intonaco, terreno, vetro e metallo.

@@ -2,7 +2,7 @@
 title: Yapısal çerçeveyi analiz edin
 summary: Modelin kirişlerinin, kolonlarının ve çaprazlarının, sizin belirlediğiniz yük durumları ve kombinasyonları altındaki kuvvetleri, mesnet tepkilerini ve sehimlerini; IFC içinde saklanır. Bir analiz yardımcısıdır, bir yönetmelik kontrolü değildir.
 keywords: analiz, birimler, fit ve inç, görüntüleme birimi, yapısal analiz, tasarım denetimleri, kullanım oranı, haddelenmiş, kaynaklı, AISC 360, EN 1993-1-1, çerçeve analizi, analitik model, rijitlik yöntemi, yükler, yük durumu, kombinasyon, ölü yük, hareketli yük, öz ağırlık, mesnet tepkileri, eğilme momenti, kesme kuvveti, eksenel kuvvet, sehim, sehim şekli, mesnetler, mafsallı, ankastre, serbest bırakma, rapor, pdf, csv, craftscript, frame3d, kirişler, kolonlar, elemanlar
-from: b93b58c4
+from: 65507b1b
 ---
 
 Sağdaki {{ui:Analiz}} sekmesi, açık modelin kirişlerindeki, kolonlarındaki ve çaprazlarındaki kuvvetleri, kolon ayaklarındaki tepkileri ve elemanların ne kadar büküldüğünü, verdiğiniz yükler için bulur.

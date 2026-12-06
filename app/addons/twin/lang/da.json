@@ -22,5 +22,7 @@
   "bt.fit.note": "Dette tjekker udstyrets bokse mod væggenes massive legemer, i plan og i højde. Døre og vinduer tjekkes ikke, og flowforløbet kender ikke væggene.",
   "bt.carries": "En bygningsmodel indeholder rum, vægge og niveauer, men ikke hvordan maskiner fungerer: hastigheder, tider og styrelogik er dem, der er sat i layoutet og panelet nedenfor. Intet her er en sikkerhedsvalidering.",
   "bt.undo.layout": "Flowlayout",
-  "bt.undo.anchor": "Flowlayoutplacering"
+  "bt.undo.anchor": "Flowlayoutplacering",
+  "bt.x": "X (mm)",
+  "bt.y": "Y (mm)"
 }

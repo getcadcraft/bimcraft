@@ -2,7 +2,7 @@
 title: "Politiques par défaut : définir avec quoi un nouveau bâtiment commence"
 summary: Indiquez une fois le type de mur, les niveaux, la première feuille, les étiquettes LOD, les unités et l'outil avec lesquels un nouveau bâtiment commence, pour les projets métriques et impériaux, et partagez ces politiques dans l'agence sous forme de petit fichier.
 keywords: par défaut, valeurs par défaut, politiques par défaut, politique, norme d'agence, valeurs par défaut d'agence, gabarit, nouveau bâtiment, premier type de mur, mur métrique, maçonnerie, LOD, niveau de développement, première feuille, papier, échelle, niveaux, hauteur d'étage, noms de niveaux, outil mur, unités, partager, exporter, importer, json
-from: 42379aa5
+from: eeeb6b51
 ---
 
 ## Ce que vous allez faire

@@ -2,7 +2,7 @@
 title: Leiskite žmonėms pereiti pastatą
 summary: Evakuacija ar įprasti dienos atvykimai per jūsų patalpas, duris ir laiptus, su eilėmis ten, kur pastatas susiaurėja, ilgiausias kelias iš kiekvienos patalpos į išėjimą ir rezultatai kaip Problemos. Bendras minios modelis projektavimo sprendimams, o ne gaisrinės saugos sertifikatas.
 keywords: žmonės, evakuacija, evakuacijos kelias, išėjimas, pabėgimas, kelionės atstumas, eilė, minia, srautas, durų plotis, laiptai, atvykimai, siaurėjimas, simuliacija, gyventojai, pėstieji, kas jei, užblokuotos durys
-from: 84aa8920
+from: 7edf7023
 ---
 
 {{ui:Žmonės pastate}} kairiojo skydelio skyrius leidžia žmonėms pereiti atidaryto IFC modelio patalpas, duris ir laiptus. Modelyje nieko nekeičiama ir nieko neįkeliama.

@@ -2,7 +2,7 @@
 title: Odamlarni bino boʻylab yurgizish
 summary: Xonalar, eshiklar va zinalar orqali evakuatsiya yoki odatdagi kunning kelishi: bino torayadigan joylarda navbatlar, har bir xonadan chiqishgacha eng uzun yoʻl va topilmalar Muammolar sifatida. Loyihalash qarorlari uchun taxminiy olomon modeli, yongʻin xavfsizligi sertifikati emas.
 keywords: odamlar, evakuatsiya, chiqish yoʻli, chiqish, qochish, yurish masofasi, navbat, olomon, oqim, eshik kengligi, zinalar, kelish, toʻsiq, tor joy, simulyatsiya, aholi, piyoda, nima boʻlsa, toʻsilgan eshik
-from: 84aa8920
+from: 7edf7023
 ---
 
 {{ui:Binodagi odamlar}} boʻlimi chap panelda ochiq IFC modelning xonalari, eshiklari va zinalari boʻylab odamlarni yuritadi. Modeldagi hech narsa oʻzgarmaydi va hech narsa yuklanmaydi.

@@ -2,7 +2,7 @@
 title: Piešti vaizdą kita programa
 summary: Mūsų pačių spindulių sekiklis nupiešia atvaizdavimo vaizdą; kita programa gali jį nupiešti tik per atvaizdavimo variklio priedą CadCraft Studio. Kas perduodama ir kodėl kai kurios programos niekada nesiūlomos.
 keywords: atvaizdavimas, variklis, išorinė programa, priedo variklis, studio, fonas, eilė, usd, gltf, nupiešta, blender, gpl
-from: 652b413c
+from: d7eb620b
 ---
 
 Vaizdą {{ui:Atvaizduoti}} piešia **mūsų pačių varikliai**: Greitas ir spindulių sekiklis naršyklėje bei CadCraft Studio. Kita programa gali jį nupiešti tik tada, kai jį atneša **atvaizdavimo variklio priedas**: žr. [Atvaizdavimo variklio pridėjimas priedu](topic:render-engine-addons). Norėdami nuvesti sceną į kitą programą ir toliau dirbti joje, naudokite [Atidaryti sceną kitoje programoje](topic:render-open-in) arba [Siųsti sceną žaidimų varikliui](topic:render-unreal).

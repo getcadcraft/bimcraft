@@ -2,7 +2,7 @@
 title: Proje aşamaları: brifden saha talimatlarına
 summary: Hedef alanları olan bir brifle başlayın; çizim yaparken karşılandığını ya da eksik kaldığını görün, konsept seçeneklerini brife göre karşılaştırın, şartname ve detayları tiplerine bağlayın, imalat çizimlerini inceleyin ve saha talimatlarını öğelere kaydedin.
 keywords: brif, mekân listesi, hedef alan, karşılandı, eksik, mekânlar, konsept seçenekleri, seçenekler, kütle, bütçe, şartname, şartname metni, detay, yapı detayı, tip, imalat çizimi, inceleme, onayla, yeniden sun, saha talimatı, revizyon, neden, saha, aşama
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## Yapacaklarınız

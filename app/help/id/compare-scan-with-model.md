@@ -2,7 +2,7 @@
 title: Bandingkan pemindaian dengan model dan jadwal 4D
 summary: Nilai setiap elemen model terhadap point cloud yang terbuka (terbangun, sebagian, hilang, belum terjangkau), lihat persen yang sudah terbangun, beri warna model menurut hasil itu, dan dengan jadwal 4D yang dimuat, daftar apa yang tertinggal atau mendahului pada hari 4D.
 keywords: pemindaian, point cloud, kemajuan, persen selesai, terbangun, hilang, terlambat dari jadwal, mendahului jadwal, 4D, kemajuan lapangan, deviasi, as-built, pemindaian laser, drone, bandingkan
-from: 6fdc9003
+from: e1bb2ce0
 ---
 
 Buka IFC, buka point cloud di sebelahnya (lihat [Point cloud](topic:point-clouds)) dan tempatkan di atas model. Bagian {{ui:Bandingkan pemindaian dengan model}} muncul di panel kanan selama sebuah cloud terbuka.

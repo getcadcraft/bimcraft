@@ -2,7 +2,7 @@
 title: Fotovoltaické sestavy, stínění a výnos
 summary: Umístěte fotovoltaické sestavy na střechy nebo na zem, zastiňte je z modelu, odhadněte roční výrobu, navrhněte řetězce a vytvořte data jednopólového schématu. Všechny vstupy jsou zobrazeny a výchozí moduly a ztráty jsou obecné.
 keywords: solár, fotovoltaika, pv, sestava, modul, střecha, stínění, výnos, kwh, kwp, návrh řetězců, střídač, jednopólové schéma, sklon, azimut, rozestup řad
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## Co uděláte

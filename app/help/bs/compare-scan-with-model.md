@@ -2,7 +2,7 @@
 title: Uporedi sken sa modelom i 4D rasporedom
 summary: Ocijeni svaki element modela u odnosu na otvoreni oblak tačaka (izgrađen, djelimično, nedostaje, nije dosegnut), pogledaj procenat izgrađenosti, oboji model prema tome, i uz učitan 4D raspored navedi šta kasni ili ide ispred na 4D dan.
 keywords: sken, oblak tačaka, napredak, procenat završenosti, izgrađeno, nedostaje, kasni, ispred rasporeda, 4D, napredak na terenu, odstupanje, kako izgrađeno, lasersko skeniranje, dron, uporedi
-from: 6fdc9003
+from: e1bb2ce0
 ---
 
 Otvorite IFC, otvorite oblak tačaka pored njega (pogledajte [Oblaci tačaka](topic:point-clouds)) i postavite ga na model. Odjeljak {{ui:Uporedi sken sa modelom}} pojavljuje se u desnom panelu dok je oblak otvoren.

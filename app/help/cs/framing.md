@@ -2,7 +2,7 @@
 title: Konstrukce stěn, podlah a střech
 summary: Vytvořte sloupky, vodorovné prahy, překlady, trámy, krokve nebo vazníky z modelu a uchovejte je s ním; vytvoří se znovu, když se změní stěny, otvory, podlahy nebo střecha, a výkaz Řezivo je řezný seznam.
 keywords: TJI, I-nosník, tabulka rozpětí trámů, načtení tabulky, konstrukce, rám, sloupek, sloupky, vodorovný práh, horní práh, překlad, krajní sloupek, podpěrný sloupek, lemovací trám, krátký sloupek, parapet, příčné vyztužení, roh, kalifornský roh, T-spoj, trám, obvodový trám, krokev, nárožní krokev, úžlabní krokev, krátká krokev, hřebenová pálka, stropní trám, kleštiny, vazník, řezivo, řezný seznam, board feet, 2x4, 2x6, rozteč, osová vzdálenost
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## Co uděláte

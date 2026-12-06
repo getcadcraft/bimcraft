@@ -2,7 +2,7 @@
 title: Piilota, eristä ja tee kohteet läpinäkyviksi
 summary: Valitse useita kohteita, piilota ne, näytä vain ne tai näytä ne siten, että kaikki muu on läpinäkyvää, ja palauta sitten kaikki näkyviin.
 keywords: piilota, eristä, läpinäkyvä, läpinäkyvyys, haamu, röntgen, näytä kaikki, näytä piilotetut, valitse useita, monivalinta, Ctrl-napsautus, Shift-napsautus, näkyvyys
-from: 97e98b8c
+from: 08748fc5
 ---
 
 ## Mitä teet

@@ -1,35 +1,35 @@
 ---
-title: Collega tubazioni e canali alle apparecchiature
-summary: Iniziare o terminare una tubazione o un canale su un attacco, in modo che ne assuma la dimensione e il sistema e rimanga fissato ad esso, poi verificare le connessioni: attacchi aperti, dimensioni e sistemi non corrispondenti, percorsi senza sorgente.
-keywords: mep, collega, connessione, connessioni, attacco, attacchi, attacco aperto, dimensione non corrispondente, sistema non corrispondente, sorgente, verifica connessioni, fissato, segue, sposta apparecchiatura, ifcrelconnectsports, coordinamento
-from: 29144fb0
+title: Collega tubi e canali alle apparecchiature
+summary: Inizia o termina un tubo o un canale su una bocca in modo che prenda la sua dimensione e il suo sistema e resti fissato ad essa, poi verifica le connessioni: bocche aperte, dimensioni e sistemi non corrispondenti, tratte senza sorgente.
+keywords: mep, collega, connessione, connessioni, bocca, bocche, bocca aperta, dimensione non corrispondente, sistema non corrispondente, sorgente, verifica connessioni, fissato, segue, sposta apparecchiatura, ifcrelconnectsports, coordinamento
+from: 6e37ca65
 ---
 
-## Cosa si farà
+## Cosa farai
 
-Unire i percorsi alle apparecchiature in modo che il modello sia un unico sistema collegato: l'uscita di una pompa con la tubazione che ne esce, il collo di un diffusore con il suo canale di derivazione. Poi far elencare a BimCraft ciò che non è unito.
+Unisci le tratte alle apparecchiature così il modello è un unico sistema connesso: l'uscita di una pompa al tubo che ne parte, il collo di un diffusore al suo canale di diramazione. Poi lascia che BimCraft elenchi ciò che non è collegato.
 
-## Disegnare da un attacco
+## Disegna da una bocca
 
-1. Scegliere {{ui:Tubazione}} o {{ui:Canale}}.
-2. Spostare il puntatore su un attacco di un'apparecchiatura (i piccoli cerchi; un attacco aperto è disegnato nel colore di avviso). Il puntatore vi si aggancia e indica **su un attacco**.
-3. Fare clic: il percorso parte all'altezza dell'attacco e **assume la sua dimensione e il suo sistema** (una tubazione assume anche il materiale abituale del sistema). La riga di stato indica cosa ha assunto.
-4. Continuare a disegnare come di consueto. Terminare un percorso su un altro attacco fissa anche quell'estremità.
+1. Scegli {{ui:Pipe}} oppure {{ui:Duct}}.
+2. Porta il puntatore su una bocca di un'apparecchiatura (i piccoli cerchi; una bocca aperta è disegnata con il colore di avviso). Il puntatore vi si aggancia e dice **on a port**.
+3. Clicca: la tratta parte all'altezza della bocca e **prende la sua dimensione e il suo sistema** (un tubo prende anche il materiale usuale del sistema). La riga di stato dice cosa ha preso.
+4. Disegna come al solito. Terminare una tratta su un'altra bocca fissa anche quell'estremità.
 
-L'estremità di un percorso su un attacco è **fissata** ad esso: spostando o ruotando l'apparecchiatura (nelle Proprietà), l'estremità del percorso la segue; modificando il percorso, quell'estremità resta sull'attacco. Gli altri angoli del percorso restano dove sono, quindi dopo uno spostamento ampio il primo tratto può staccarsi dall'attacco con un'angolazione: spostare anche l'angolo successivo.
+L'estremità di una tratta su una bocca è **fissata** ad essa: sposta o ruota l'apparecchiatura (in Properties) e l'estremità della tratta la segue; modifica la tratta e quell'estremità resta sulla bocca. Quando una rete di canali è stata instradata a partire dall'apparecchiatura, il resto segue: gli angoli della dorsale restano squadrati, i pezzi della dorsale si spostano insieme, e le diramazioni che poggiano sulla dorsale vanno con essa, con un piccolo scarto inserito in una gamba dove un diffusore deve restare fermo. Quando allungare le gambe non può mantenere ogni diramazione unita (uno spostamento laterale maggiore di quanto una gamba possa assorbire, una gamba troppo corta per i suoi raccordi, oppure uno spostamento oltre un tee), la rete di canali tra l'apparecchiatura e i suoi diffusori viene ri-instradata con lo stesso router di Route ducts automatically. Dimensioni, sistema, isolamento e le altre impostazioni di ogni tratta vengono mantenute, la riga di stato dice che la rete è stata ri-instradata, e un solo Undo riporta indietro lo spostamento e i vecchi percorsi insieme. Se non si trova un percorso, lo spostamento avviene comunque e i canali restano uniti per quanto possibile; la riga di stato indica ogni diramazione lasciata aperta e il perché, e Check connections elenca le stesse estremità aperte con il motivo. Se anche così una gamba risultasse troppo corta per i suoi raccordi, lo spostamento viene rifiutato e non cambia nulla. I canali vengono ri-instradati solo quando l'intera rete ha una sola sorgente; i tubi e le tratte disegnate a mano con le proprie estremità aperte seguono come prima.
 
-## Verificare le connessioni
+## Verifica le connessioni
 
-Aprire {{ui:Build}} e fare clic su {{ui:Verifica le connessioni}}. L'elenco sotto la barra mostra:
+Apri {{ui:Build}} e clicca su {{ui:Check connections}}. L'elenco sotto la barra mostra:
 
 | Riga | Cosa significa |
 |---|---|
-| Un attacco non è collegato | Un'apparecchiatura ha una connessione a cui non è disegnato nulla |
-| Nulla alla sua estremità | Un percorso termina nel vuoto |
-| Attacchi uniti di dimensioni diverse | Un percorso di una dimensione incontra un attacco o un percorso di un'altra senza un riduttore (dimensione nominale di una tubazione, forma e lati di un canale) |
-| Attacchi uniti di sistemi diversi | Ad esempio un canale di ripresa su un diffusore di mandata |
-| Una tubazione unita a un canale | Due connessioni di tipo diverso si incontrano |
-| Nessuna apparecchiatura nella sua rete la alimenta | Nulla di ciò a cui un percorso è unito, per quanto lontano lungo la rete, ha un'uscita. Scarichi, acque meteoriche e sfiati non vengono verificati in questo senso: la loro acqua arriva dagli apparecchi sanitari |
-| Fissato a un attacco di un'apparecchiatura non più nel modello | L'apparecchiatura è stata eliminata; disegnare di nuovo l'estremità oppure eliminare il percorso |
+| A port is not connected | Un'apparecchiatura ha una connessione a cui non è collegato nulla |
+| Nothing on its end | Una tratta finisce nel vuoto |
+| Joined ports of different sizes | Una tratta di una dimensione incontra una bocca o una tratta di un'altra senza un riduttore (diametro nominale di un tubo, forma e lati di un canale) |
+| Joined ports of different systems | Per esempio un canale di ripresa su un diffusore di mandata |
+| A pipe joined to a duct | Due connessioni di tipo diverso si incontrano |
+| No equipment in its network supplies it | Nulla di ciò a cui una tratta è unita, per quanto lontano, ha un'uscita. Gli scarichi, le acque meteoriche e gli sfiati non vengono verificati: la loro acqua arriva dagli apparecchi sanitari |
+| Fixed to a port of equipment that is not in the model any more | L'apparecchiatura è stata eliminata; ridisegna l'estremità o elimina la tratta |
 
-Gli errori vengono prima. Fare clic su una riga per selezionare ciò che indica. {{ui:Chiudi}} nasconde l'elenco. La verifica legge il modello così come è disegnato: controlla connessioni e dimensioni, mai portate, pressioni o bilanciamenti.
+Gli errori vengono prima. Clicca su una riga per selezionare ciò che nomina. {{ui:Close}} nasconde l'elenco. Il controllo legge il modello così come è disegnato: verifica connessioni e dimensioni, mai portate, pressioni o bilanciamenti.

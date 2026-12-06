@@ -2,7 +2,7 @@
 title: Auditar el modelo: espacios, etiquetas, LOD, interferencias e interfaces
 summary: Ejecute comprobaciones listas sobre espacios sin nombre, etiquetas que faltan, elementos por debajo del nivel de desarrollo que exige la fase del proyecto, interferencias entre disciplinas e interfaces LOD 350. Solo son avisos: no se bloquea nada.
 keywords: auditoría, comprobación, espacio sin nombre, etiqueta que falta, marca, lod, nivel de desarrollo, hito, fase, interferencia, disciplina, coordinación, interfaz, lod 350, hueco, dintel, cargadero, paso, manguito, tubería, conducto, problemas, informe de comprobación, aviso
-from: cc83a14d
+from: 89006c59
 ---
 
 ## Qué hará

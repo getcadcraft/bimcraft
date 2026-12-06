@@ -2,7 +2,7 @@
 title: Koobiyee, dhaji iyo laabi shayada maktabadda
 summary: Koobiyee shay maktabad ah oo la dhigay oo ku dhaji meesha aad riixdo, meel ku dhow asalka, ama moodel kale; koobiyee guryaha walxaha kale qoraal ahaan; ka noqo iyo samee mar kale.
 keywords: koobiyee, dhaji, laabi, clipboard, ku dhaji meeshii, jar, tirtir, dooro dhammaan, ka noqo, samee mar kale, menu tafatir, wax badan, shay maktabad, dhigis, ku celi, array
-from: 6ac15931
+from: ef5f171c
 ---
 
 ## Waxa aad samayn doontaa

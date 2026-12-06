@@ -2,7 +2,7 @@
 title: Periksa pipa dan duct terhadap struktur
 summary: Jalankan kumpulan benturan siap pakai dari pipa dan duct terhadap dinding, pelat, balok, dan kolom; temukan jalur yang lebih dekat ke struktur daripada isolasi dan celahnya, serta daftar bukaan yang dibutuhkan jalur melalui dinding dan pelat sebagai CSV dan BCF.
 keywords: mep, benturan, pemeriksaan benturan, koordinasi, struktur, dinding, pelat, balok, kolom, jarak bebas, benturan lunak, isolasi, celah, bukaan, penetrasi, selongsong, inti, builder's work, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Yang akan Anda lakukan

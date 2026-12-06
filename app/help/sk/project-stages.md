@@ -2,7 +2,7 @@
 title: Etapy projektu od zadania po pokyny na stavbe
 summary: Začnite so zadaním s cieľovými plochami a počas kreslenia sledujte, či sú splnené alebo chýbajú. Porovnajte koncepčné varianty so zadaním, prepojte špecifikácie a detaily s typmi, skontrolujte dielenské výkresy a zaznamenajte pokyny na stavbe k prvkom.
 keywords: zadanie, rozpis priestorov, cieľová plocha, splnené, chýba, miestnosti, koncepčné varianty, varianty, hmotový návrh, rozpočet, špecifikácia, špec, detail, konštrukčný detail, typ, dielenský výkres, kontrola, schváliť, znova predložiť, pokyn na stavbe, revízia, príčina, teren, etapa
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## Čo budete robiť

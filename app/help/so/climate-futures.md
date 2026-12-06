@@ -2,7 +2,7 @@
 title: "Mustaqbalka cimilada: 2050 iyo 2080 daadad, kulayl iyo dab-baadi"
 summary: Dib u socodsii daadadka, sannadka tamarta iyo hubinta dab-baadiga iyadoo cimilada mustaqbalka la adeegsanayo (qaababka SSP2-4.5 iyo SSP5-8.5, sannadaha 2050 iyo 2080) xirmo xog cimilo, oo lagu soo bandhigo isku dhinac hadda iyo mustaqbal.
 keywords: cimilada, isbeddelka cimilada, mustaqbal, 2050, 2080, ssp, cmip6, qaab, heerka badda, daad, kulayl, faylka cimilada, epw, morph, energyplus, dab-baadi, dab, cimilada dabka
-from: 224ecd08
+from: 2ca4d3c5
 ---
 
 Xogta cimilada waxa ka timid **xirmo xog**, ma aha app-ka. Ku shid add-on-ka {{ui:Mustaqbalka cimilada}} Dejinta › Add-ons, ama rar faylka xirmo aad leedahay block-ka {{ui:Mustaqbal cimilo}}.

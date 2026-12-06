@@ -2,7 +2,7 @@
 title: Ver varios modelos IFC juntos
 summary: Añada más archivos IFC a la escena, como los de arquitectura, estructura e instalaciones, véalos en las mismas coordenadas, desplace uno, oculte otro y elija cuál edita.
 keywords: federar, federación, modelo federado, varios modelos, varios archivos, combinar, superponer, coordinación, disciplina, estructura, mep, instalaciones, desplazamiento, mover modelo, modelo activo, añadir un modelo
-from: df0efbbf
+from: 39de34c6
 ---
 
 ## Qué hará

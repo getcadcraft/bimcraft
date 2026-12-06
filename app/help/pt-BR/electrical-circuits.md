@@ -2,7 +2,7 @@
 title: Circuitos, a tabela do quadro e a queda de tensão
 summary: Crie circuitos que pertencem a um quadro, cada um com o seu disjuntor, o seu cabo e os dispositivos que alimenta; leia a tabela do quadro que resulta deles; verifique a carga contra o disjuntor, a queda de tensão e a bitola do fio; e salve-os no arquivo IFC como objetos de circuito reais.
 keywords: circuito, circuito elétrico, disjuntor, dispositivo de proteção, cabo, bitola, condutor, queda de tensão, ampacidade, capacidade de condução de corrente, tabela do quadro, quadro de distribuição, carga, amperes, fase, IfcDistributionCircuit, IfcProtectiveDevice, IfcCableSegment, cobre, alumínio, AWG, mm2
-from: 657f9313
+from: d6278e42
 ---
 
 ## O que você vai fazer

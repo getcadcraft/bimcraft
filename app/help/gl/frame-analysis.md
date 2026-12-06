@@ -2,7 +2,7 @@
 title: Analizar o pórtico estrutural
 summary: Esforzos, reaccións e frechas das vigas, piares e contraventos do modelo baixo as hipóteses de carga e as combinacións que fixe, gardadas no IFC. Unha axuda para a análise, non unha comprobación normativa.
 keywords: análise, unidades, pés e polgadas, unidade de visualización, análise estrutural, comprobacións de deseño, aproveitamento, laminado, soldado, AISC 360, EN 1993-1-1, análise do pórtico, modelo analítico, método da rixidez, cargas, hipótese de carga, combinación, carga permanente, sobrecarga de uso, peso propio, reaccións, momento flector, cortante, esforzo axil, frecha, forma deformada, apoios, articulado, empotrado, liberación, informe, pdf, csv, craftscript, frame3d, vigas, piares, barras
-from: b93b58c4
+from: 65507b1b
 ---
 
 A lapela {{ui:Análise}} á dereita atopa os esforzos nas vigas, piares e contraventos do modelo aberto, as reaccións nos pés dos piares e canto se dobran as barras, para as cargas que lle dea.

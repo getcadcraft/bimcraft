@@ -2,7 +2,7 @@
 title: Modeļa pārbaude pret klienta IDS
 summary: Ielādējiet saņemto .ids failu un sadaļā Problēmas skatiet visus elementus, kas tam neatbilst, pirms nododat IFC.
 keywords: ids, informācijas piegādes specifikācija, buildingsmart, prasības, nodošana, pārbaude, validācija, kvalitāte, eir, bep, īpašība, klasifikācija, materiāls, iepirkums
-from: 7b960222
+from: bfb7e801
 ---
 
 ## Ko jūs darīsiet

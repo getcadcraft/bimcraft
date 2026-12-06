@@ -2,7 +2,7 @@
 title: Ciyaari daadka, dabaysha ama dhulgariirka dhismaha
 summary: Biyaha oo kor u kacaya qolalka, cadaadiska dabaysha dabaq kasta, ama dhulgariir dabaqyada gariraya, oo lagu ciyaaro qorshe ama muuqaal dhinac oo leh jiid-wakhti. Moodeelo fudud oo liiska male-awaalkooda ku qoran; ma aha hubin koodh ama naqshad qaab-dhismeed.
 keywords: khatar, daad, dabayl, dhulgariir, seismic, drift, sway, base shear, heerka biyaha, cimilada, sanaryo, heerka badda, ciyaarin, dabaq, xilli
-from: ff0d34d1
+from: cf376286
 ---
 
 Qaybta {{ui:Ciyaarinta khatarta}} ee panel-ka bidix ayaa khatar ciyaaraysa moodeelka IFC ee furan. Waxba ma beddelmo moodeelka.

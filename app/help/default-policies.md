@@ -30,7 +30,7 @@ These are defaults for **new** buildings and **new** things. A project you alrea
 - **LOD tag on the starter wall types**: the level of development (LOD 100 to 500) the nine starter types show wherever a type is listed. See [Build wall assemblies](topic:wall-assemblies).
 - **LOD of a newly made wall type**: the tag a new type starts with in the type editor. You can change it there.
 - **First sheet**: its paper, scale, sheet number and name (use `{level}` for the lowest level's name), or no first sheet at all.
-- **Annotation sizes on paper** (Settings › Global › Default Policies): the office's heights, in millimetres as printed, for notes, dimension text, tags, room names, grid bubble letters, view titles and schedule text. A new building takes them on Create and keeps them in its file. See [Draw at full size, annotate by scale](topic:annotation-sizes).
+- **Annotation sizes on paper** (Settings › Global › Default Policies): the office's heights, in millimeters as printed, for notes, dimension text, tags, room names, grid bubble letters, view titles and schedule text. A new building takes them on Create and keeps them in its file. See [Draw at full size, annotate by scale](topic:annotation-sizes).
 - **Tool that is active after Create**: Select, as BimCraft does on its own, or Wall, so the first two clicks on the plan already draw a wall.
 
 ## Schedule layout: the office standard

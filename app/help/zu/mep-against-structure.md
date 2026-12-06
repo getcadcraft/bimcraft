@@ -2,7 +2,7 @@
 title: Hlola amapayipi nemisele yomoya ngokuhlangana nesakhiwo
 summary: Qalisa amasethi okuhlangana ahlelwe ngaphambili amapayipi nemisele yomoya namadonga, amasilabhu, amabhimu namakholomu, uthole izintambo ezisondele esakhiweni kunokugoqwa kwazo negebe, bese uhlu lwezimbobo ezidingwa yizintambo ngamadonga nangamasilabhu njenge-CSV ne-BCF.
 keywords: mep, ukungqubuzana, ukuhlola ukungqubuzana, ukuhlanganisa, isakhiwo, amadonga, amasilabhu, amabhimu, amakholomu, amabanga, ukungqubuzana okuthambile, ukugoqa, igebe, imbobo, ukudlula, isleve, ukubhoboza, umsebenzi womakhi, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Okufanele ukwenze

@@ -2,7 +2,7 @@
 title: La palette de symboles
 summary: Trouvez des symboles électriques et de plomberie par leur nom ou leur image, marquez ceux que vous utilisez et placez-les sur le plan d'un seul clic.
 keywords: palette de symboles, bouton de la barre des symboles, mur suivi, symboles, symboles électriques, symboles de plomberie, plan de plomberie, cuvette, WC, lavabo, évier, baignoire, douche, siphon de sol, regard de nettoyage, robinet de puisage, chauffe-eau, vanne, eau froide, eau chaude, évacuation, ventilation, style de ligne, favoris, recherche
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## Ce que vous allez faire

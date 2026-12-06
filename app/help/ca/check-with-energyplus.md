@@ -2,7 +2,7 @@
 title: Comprova la calefacció i la refrigeració amb EnergyPlus
 summary: Escriviu el model com a fitxer d'EnergyPlus, o executeu-hi EnergyPlus versió 26.2.0 al navegador, i compareu-ne les càrregues de disseny amb l'ajuda ràpida de calefacció i refrigeració. Una segona opinió per al disseny inicial, no un càlcul de compliment.
 keywords: energyplus, simulació energètica, dia de disseny, càrrega de calefacció, càrrega de refrigeració, fitxer meteorològic, epw, idf, massa tèrmica, energia anual, simula
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## Què hi fareu

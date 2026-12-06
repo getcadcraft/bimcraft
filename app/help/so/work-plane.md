@@ -2,7 +2,7 @@
 title: Dusha shaqada: deji, muuji, ku eeg si toos ah
 summary: Dusha shaqada waa dusha ay khadadka moodelka, qoraalka moodelka iyo Daawaha Dusha Shaqada isticmaalaan. Dejiso heer, wejiga, dusha tixraac ee magac leh ama khad; muuji muuqaalada; fur daawaha si aad dusha taagan ugu sawirto.
 keywords: dusha shaqada, dejiso dusha shaqada, muuji dusha shaqada, dusha tixraac, daawaha dusha shaqada, dusha magac leh, wejiga, heer, dusha taagan, dusha toosan, dusha darbiga, sawir dhinac, goyn, isku xidh, isku-toosin, ref plane
-from: 8aceee1d
+from: 0a10b5c2
 ---
 
 ## Waxa aad samayn doontaa

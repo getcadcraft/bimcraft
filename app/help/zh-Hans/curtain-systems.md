@@ -2,7 +2,7 @@
 title: 幕墙系统：网格中带竖梃的玻璃墙
 summary: 像绘制墙一样绘制幕墙系统，或将其铺设在一个面上，然后设置其网格线和竖梃。保存为带有嵌板和竖梃的 IfcCurtainWall。
 keywords: 幕墙系统, 幕墙, 幕墙网格, 竖梃, 玻璃幕墙, 店面, 玻璃墙, 嵌板, 玻璃板, 按面, 面, 体量, 网格线, 间距, 型材, 横档, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## 操作目标

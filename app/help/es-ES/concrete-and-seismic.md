@@ -2,7 +2,7 @@
 title: Comprobar elementos de hormigón y generar cargas sísmicas
 summary: Configure las barras de vigas y pilares de hormigón del modelo IFC abierto, compruébelos según ACI 318-19, genere fuerzas laterales equivalentes según ASCE 7-22 en forjados rígidos y vea la deriva de planta. Una ayuda para que un ingeniero lo revise.
 keywords: hormigón, hormigón armado, ACI 318, ACI 318-19, armadura, viga, pilar, cortante, estribos, sísmico, terremoto, fuerza lateral equivalente, ELF, ASCE 7-22, deriva, deriva de planta, forjados, diafragma rígido, peso de planta, aprovechamiento, estructural, ingeniero, análisis
-from: 2f342e72
+from: 2b979335
 ---
 
 Los bloques {{ui:Concrete members}} y {{ui:Seismic loads}} de la pestaña {{ui:Analysis}} comprueban las vigas y los pilares de hormigón armado del IFC abierto, y generan las fuerzas horizontales de un terremoto sobre los forjados de su pórtico. Son los mismos bloques que los de DetailCraft, ejecutados tras el análisis de la pestaña {{ui:Analysis}}, y se guardan en el IFC junto con los demás ajustes de análisis.

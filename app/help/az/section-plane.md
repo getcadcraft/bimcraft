@@ -2,7 +2,7 @@
 title: IFC modelini kəsik müstəvisi ilə kəsmək
 summary: 3D modeli üstdən, önündən və ya yanından kəsin, ya da kəsik qutusunun və ya əyilmiş üzləri olan bir neçə qutunun içində olanları saxlayın; kəsiyi sürükləmə və ya yazmaqla köçürün, çevirin və kəsiyin nəyi göstərdiyini seçin.
 keywords: kəsik, kəsik müstəvisi, kəsik qutusu, tutacaqlar, sürükləmə, boşluq, seçim qutusu, kəsmə qutusu, kəsmə, dilimləmə, plan kəsiyi, mərtəbə planı, fasad, daxili, çevirmə, sürüşmə, kəsik həcmi, pilləli kəsik, L-formalı, əyilmə, meyilli kəsik, maili müstəvi, əlavə müstəvi
-from: 6315e71a
+from: 404982de
 ---
 
 ## Nə edəcəksiniz

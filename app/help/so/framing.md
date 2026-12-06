@@ -2,7 +2,7 @@
 title: Qaab dhismeedka derbiyada, sagxadaha iyo saqafyada
 summary: Soo saar studs, plates, headers, joists, rafters ama trusses moodelka ka, oo la kaydi isaga; mar kale ayaa la sameeyaa marka derbiyada, furyaha, sagxadaha ama saqafku isbeddelaan, jadwalka Alwaaxa waa liiska jarista.
 keywords: TJI, I-joist, miiska fidinta joist, soo rar miis, qaab dhismeed, stud, studs, plate, plate sare, header, king stud, jack stud, trimmer, cripple, sill, blocking, geesta, geesta California, tee, joist, rim joist, band joist, rafter, hip rafter, valley rafter, jack rafter, ridge board, ceiling joist, collar tie, truss, alwaax, liiska jarista, board feet, 2x4, 2x6, dhexaad, on center
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## Waxa aad samayn doontid

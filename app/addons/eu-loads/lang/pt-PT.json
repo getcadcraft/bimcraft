@@ -325,5 +325,6 @@
   "eul.c.SE": "Suécia",
   "eul.c.CH": "Suíça",
   "eul.c.TR": "Turquia",
-  "eul.c.GB": "Reino Unido"
+  "eul.c.GB": "Reino Unido",
+  "eul.err.singular": "balanço térmico singular"
 }

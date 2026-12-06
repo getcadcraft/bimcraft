@@ -2,7 +2,7 @@
 title: Umieść obraz pod rzutem
 summary: Umieść obraz PNG, JPEG lub WebP (skan rzutu, szkic, zdjęcie terenu, zdjęcie lotnicze) pod rzutem poziomu albo na pionowej płaszczyźnie, przeskaluj go za pomocą dwóch punktów, przesuń, obróć, rozjaśnij i zablokuj, zobacz w 3D i w PDF rzutu oraz zachowaj obok modelu w pakiecie.
 keywords: obraz, zdjęcie, tło, PNG, JPEG, WebP, skan, szkic, fotografia, zdjęcie lotnicze, plan sytuacyjny, skala, krycie, blokada, podkład, obrys
-from: e3c78d1f
+from: 2f5ff5b4
 ---
 
 ## Umieść obraz

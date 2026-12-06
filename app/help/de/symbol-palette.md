@@ -2,7 +2,7 @@
 title: Die Symbolpalette
 summary: Finden Sie Elektro- und Sanitärsymbole nach Name oder Bild, markieren Sie die, die Sie verwenden, mit einem Stern, und platzieren Sie sie mit einem Klick im Plan.
 keywords: Symbolpalette, Symbole, Symbol-Schaltfläche, Wand folgt, Elektrosymbole, Sanitärsymbole, Sanitärplan, WC, Toilette, Waschbecken, Spüle, Badewanne, Dusche, Bodenablauf, Reinigungsöffnung, Schlauchanschluss, Warmwasserbereiter, Ventil, Absperrschieber, Kaltwasser, Warmwasser, Abwasser, Entlüftung, Linienstil, Favoriten, Suche
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## Was Sie hier tun

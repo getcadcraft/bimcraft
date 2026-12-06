@@ -2,7 +2,7 @@
 title: Mehrere IFC-Modelle gemeinsam ansehen
 summary: Fügen Sie weitere IFC-Dateien zur Szene hinzu, etwa Architektur, Tragwerk und Technik, sehen Sie sie in denselben Koordinaten, verschieben oder verbergen Sie eines und wählen Sie, welches Sie bearbeiten.
 keywords: föderieren, Föderation, föderiertes Modell, mehrere Modelle, mehrere Dateien, kombinieren, überlagern, Koordination, Fachdisziplin, Tragwerk, TGA, Technik, Versatz, Modell verschieben, aktives Modell, Modell hinzufügen
-from: df0efbbf
+from: 39de34c6
 ---
 
 ## Was Sie tun

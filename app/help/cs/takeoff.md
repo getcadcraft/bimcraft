@@ -2,7 +2,7 @@
 title: Množství do TakeoffCraft
 summary: Jedním kliknutím pošlete množství modelu do TakeoffCraft — stěny podle typu, střechy podle plochy sklonu, hřebeny, nároží a údolí, základy, dveře a okna, skříňky, elektrická zařízení, podlahová plocha a řezný seznam řeziva — vyznačené na půdorysu každého podlaží, s sestavami z balíčků profesí u položek.
 keywords: výkaz výměr, odečet množství, kalkulace, odhad, seznam materiálu, kusovník, takeoffcraft, množství, plocha stěn, plocha střechy, čtverce, základová patka, beton, kubické yardy, řezný seznam, řezivo, balíček profese, sestava
-from: c5a745af
+from: 62170c53
 ---
 
 ## Co provedete

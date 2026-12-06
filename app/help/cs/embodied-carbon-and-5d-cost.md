@@ -2,7 +2,7 @@
 title: Vtělené uhlíkové emise a náklady v harmonogramu
 summary: Sečtěte vtělené uhlíkové emise modelu z otevřené a upravitelné tabulky faktorů a rozložte ceny přes harmonogram 4D do křivky nákladů a peněžních toků. Obojí vychází z hodnot, které zadáte nebo importujete.
 keywords: vtělené uhlíkové emise, uhlík, carbon, co2, kgCO2e, emise, tabulka faktorů, epd, 5d, náklady, peněžní tok, křivka S, náklady harmonogramu, ceny, ceny z výkazu výměr
-from: 83e82840
+from: bda60204
 ---
 
 ## Vtělené uhlíkové emise

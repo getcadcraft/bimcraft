@@ -2,7 +2,7 @@
 title: Magbukas ng project bundle
 summary: Ang project bundle ay isang zip na may model, mga view, mga layout at mga property group nito. Buksan ito, ipakita ang isang view kasama ang palapag at mga layer nito, buksan ang isang layout, at tingnan ang mga property sa mga group ng project.
 keywords: bundle, project bundle, ccbundle, zip, views, mapa ng view, layouts, layout book, layer combination, property groups, standards, pln, template
-from: b5b86e8f
+from: f027c25d
 ---
 
 ## Ang gagawin mo

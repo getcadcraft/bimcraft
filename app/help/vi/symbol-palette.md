@@ -2,7 +2,7 @@
 title: Bảng ký hiệu
 summary: Tìm ký hiệu điện và cấp thoát nước theo tên hoặc hình, đánh dấu sao các ký hiệu bạn dùng, và đặt chúng lên mặt bằng chỉ với một lần nhấp.
 keywords: bảng ký hiệu, nút thanh ký hiệu, theo tường, ký hiệu, ký hiệu điện, ký hiệu cấp thoát nước, mặt bằng cấp thoát nước, bồn cầu, toilet, chậu rửa mặt, chậu rửa, bồn tắm, vòi sen, phễu thoát sàn, cửa vệ sinh, vòi nước ngoài nhà, bình nóng lạnh, van, van cổng, nước lạnh, nước nóng, nước thải, ống thông hơi, kiểu đường, yêu thích, tìm kiếm
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## Bạn sẽ làm gì

@@ -2,7 +2,7 @@
 title: Enviar tubulação a um programa de análise de tensões ou isométricos, e ler de volta (PCF)
 summary: Grave os trechos de tubulação do modelo como um arquivo de componentes de tubulação PCF, ou leia um arquivo PCF de um programa de análise de tensões ou de isométricos e desenhe a tubulação dele como trechos.
 keywords: pcf, arquivo de componentes de tubulação, análise de tensão em tubulações, isométrico, isométricos, exportar, importar, tubulação, planta, tubo de aço, mover um trabalho, outro software
-from: 24f91355
+from: 428995f1
 ---
 
 ## O que você vai fazer

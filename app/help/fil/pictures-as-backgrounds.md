@@ -2,7 +2,7 @@
 title: Maglagay ng larawan sa ilalim ng plano
 summary: Maglagay ng PNG, JPEG o WebP na larawan (scanned plano, sketch, litrato ng site, aerial) sa ilalim ng plano ng isang level o sa vertical plane, i-scale ito gamit ang dalawang punto, ilipat, pihitin, palabuin at i-lock, makita ito sa 3D at sa plano PDF, at panatilihin itong kasama ng model sa isang bundle.
 keywords: larawan, picture, image, background, PNG, JPEG, WebP, scan, sketch, litrato, aerial, site plan, scale, opacity, lock, underlay, trace
-from: e3c78d1f
+from: 2f5ff5b4
 ---
 
 ## Maglagay ng larawan

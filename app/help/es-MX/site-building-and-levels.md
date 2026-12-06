@@ -2,7 +2,7 @@
 title: El terreno, el edificio sobre él y sus niveles
 summary: Dibuje el contorno del terreno, coloque y gire el edificio en el terreno, agregue niveles a alturas indicadas o divida la altura del edificio, y dibuje en el nivel que elija.
 keywords: terreno, sitio, plano del sitio, línea de construcción, retiro, servidumbre, derecho de paso, línea de propiedad, lote, predio, colindancia, colocación del edificio, girar edificio, colocar edificio, niveles, pisos, plantas, agregar niveles, dividir altura, altura de piso a piso, IfcSite, IfcBuilding, IfcBuildingStorey, estructura espacial
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Lo que hará

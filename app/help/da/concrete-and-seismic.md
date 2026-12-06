@@ -2,7 +2,7 @@
 title: Kontrollér betonelementer og lav jordskælvslaster
 summary: Opsæt armeringen i bjælker og søjler af beton i den åbne model, kontrollér dem efter ACI 318-19, lav ækvivalente sidelæggende kræfter efter ASCE 7-22 på stive etager, og se etagedrift. Et hjælpemiddel for en ingeniør til kontrol.
 keywords: beton, armeret beton, ACI 318, ACI 318-19, armering, bjælke, søjle, forskydning, bøjler, jordskælv, ækvivalent sidelast, ELF, ASCE 7-22, drift, etagedrift, etager, stiv skive, etagevægt, udnyttelse, konstruktion, ingeniør, analyse
-from: 2f342e72
+from: 2b979335
 ---
 
 Blokkene {{ui:Betonelementer}} og {{ui:Jordskælvslaster}} under fanen {{ui:Analyse}} kontrollerer armerede betonbjælker og -søjler i den åbne IFC og laver jordskælvets sidelæggende kræfter på modellens etager i dens ramme. De er de samme blokke som i DetailCraft, kørt efter analysen under fanen {{ui:Analyse}}, og gemt i IFC'en sammen med de andre analyseindstillinger.

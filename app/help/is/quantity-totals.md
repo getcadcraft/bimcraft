@@ -2,7 +2,7 @@
 title: Leggja saman magn, skrá hluti og skipuleggja rými
 summary: Telja hluti og leggja saman lengdir þeirra, flatarmál, rúmmál eða hvaða talnaeiginleika sem er, hópað eftir hvaða eiginleika sem er; skrá eina röð fyrir hvern hlut; eða skipuleggja rýmin með flatarmáli og rúmmáli. Hvert þeirra sækist sem CSV.
 keywords: magn, magnskrá, magntaka, summur, samtala, listi, qto, csv, hópa eftir, fjöldi, lengd, flatarmál, rúmmál, rými, herbergi, rýmalisti, flatarmálslisti, hlutalisti
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## Hvað þú gerir

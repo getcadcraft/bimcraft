@@ -2,7 +2,7 @@
 title: Ka hubi kulaynta iyo qabowga EnergyPlus-ka
 summary: Qor moodelka fayl EnergyPlus ah, ama ku socodsii EnergyPlus nooca 26.2.0 browser-ka, oo isku barbardhig culayska naqshadeynta iyo caawiyaha degdega ah ee kulaynta iyo qabowga. Fikrad labaad oo naqshadeynta hore, ma aha xisaabinta waafaqsanaanta.
 keywords: energyplus, simulation tamarta, maalinta naqshadeynta, culaynta kulaynta, culaynta qabowga, faylka cimilada, epw, idf, cufnaanta kulaynta, tamarta sannadlaha, simulate
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## Waxa aad samaynaysaa

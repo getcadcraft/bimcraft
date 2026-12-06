@@ -2,7 +2,7 @@
 title: Oppervlaktes en oppervlaktegrense
 summary: Meet bruto gebougebied of verhuurbare oppervlakte binne grenslyne wat jy teken of uit die mure neem, en lys die oppervlaktes in 'n skedule.
 keywords: oppervlakte, oppervlaktes, oppervlaktegrens, oppervlakteskema, bruto gebougebied, bruto vloeroppervlakte, GFA, verhuurbaar, oppervlakteplan, skedule van oppervlaktes, mure kies, nie omhein nie
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## Wat jy gaan doen

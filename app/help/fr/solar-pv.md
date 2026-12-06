@@ -2,7 +2,7 @@
 title: Champs photovoltaïques, ombrage et production
 summary: Implantez des champs solaires sur les toitures ou au sol, calculez leur ombrage à partir du modèle, estimez la production annuelle d'énergie, dimensionnez les chaînes et produisez les données du schéma unifilaire. Toutes les données d'entrée sont affichées, et le module de départ ainsi que les pertes sont génériques.
 keywords: solaire, pv, photovoltaïque, champ, module, toiture, ombrage, production, kwh, kwp, dimensionnement des chaînes, onduleur, unifilaire, schéma unifilaire, inclinaison, azimut, espacement des rangées
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## Ce que vous allez faire

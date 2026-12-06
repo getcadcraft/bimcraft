@@ -2,7 +2,7 @@
 title: Aplikasyon noktaları ve uygulanmış kontroller
 summary: Ekibin sahada aplikasyon yaptığı yerleri modelden numaralandırın (kolon merkezleri, duvar uçları, ankraj cıvataları, kılıflar, seçtiğiniz her öğe), bunları bir toplam istasyon için yazın, sonra ekibin ölçtüğü uygulanmış noktaları geri okuyun ve neyin sapmada olduğunu görün.
 keywords: aplikasyon noktaları, aplikasyon, aplikasyon yapma, kazık çakma, toplam istasyon, ölçü, nokta dosyası, csv, txt, pnezd, penzd, xyz, kuzey, doğu, kot, uygulanmış, kontrol, tolerans, sapma, ankraj cıvataları, kolon merkezleri, duvar uçları, kılıflar, ölçü koordinatları, harita dönüşümü
-from: acea9606
+from: 00e14a8c
 ---
 
 {{ui:Noktalar}} sekmesi, sağda, açık modelden ekibin sahada aplikasyon yaptığı noktaları oluşturur ve ölçtükleri noktaları sonradan kontrol eder.

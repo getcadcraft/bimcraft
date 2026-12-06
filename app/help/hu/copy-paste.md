@@ -2,7 +2,7 @@
 title: Könyvtári elemek másolása, beillesztése és kettőzése
 summary: Másoljon egy elhelyezett könyvtári elemet, és illessze be oda, ahová kattint, az eredeti mellé helyben, vagy másik modellbe; más elemek tulajdonságait szövegként másolja; visszavonás és ismétlés.
 keywords: másolás, beillesztés, kettőzés, vágólap, beillesztés helyben, kivágás, törlés, összes kijelölése, visszavonás, ismétlés, szerkesztés menü, továbbiak, könyvtári elem, elhelyezés, ismétlés, sokszorozás
-from: 6ac15931
+from: ef5f171c
 ---
 
 ## Mit fog csinálni

@@ -31,6 +31,51 @@ import { fieldsIn } from 'cc-workspace';
 import { createViewports } from './viewports-bimcraft.js';   // 0.12 FX.306
 import { COMMANDS } from './input-bimcraft.js';   // ORS4 menu: the File, Edit and View tools are the registry's commands
 
+// FX.750: every registry command the curated ribbon / toolbox has no tool of its own for sits under the arrow (ribbon) or More button
+// (toolbox, tool rows, tool palettes) of its own family. The ids are the input registry's; the adapter runs them through ccInput.
+const WALL_DRAW = ['wall.rect', 'wall.rectrot', 'wall.polygon', 'wall.arccentre', 'wall.arctangent', 'wall.pick', 'wall.trace'];
+const WALL_EDIT = ['wall.split', 'wall.delsegment', 'wall.connect', 'wall.boxstretch', 'wall.alignlock', 'wall.joinstyle', 'wall.disallow', 'wall.layerpriority', 'wall.swaptype', 'wall.attach', 'wall.profile', 'wall.slant'];
+const RIBBON_MORE = {
+  'architecture/select': ['model.select', 'model.draw'],
+  'architecture/build': [...WALL_DRAW, 'model.niche', 'model.family', 'model.floorbyoutline', 'model.ceilingbyoutline', 'build.roofplane', 'build.countertop'],
+  'architecture/circulation': ['build.stairsketch', 'build.railing'],
+  'architecture/datum': ['model.levels'],
+  'architecture/work-plane': ['workplane.show', 'workplane.viewer'],
+  'structure/structure': ['model.beam', 'model.footing'],
+  'systems/electrical': ['build.electrical'],
+  'systems/plumbing-and-piping': ['mep.valve', 'mep.weld'],
+  'systems/hvac': ['mep.equipment'],
+  'insert/import': ['model.picture', 'model.traceref'],
+  'insert/load-from-library': ['build.symbols', 'build.symbollink', 'library.equipment', 'library.updates', 'library.credits'],
+  'insert/project-libraries': ['build.panels'],
+  'annotate/dimension': ['wall.refdimension'],
+  'annotate/detail': ['draft.line', 'draft.polyline', 'draft.rectangle', 'draft.hatch', 'model.hatch'],
+  'massing-and-site/model-site': ['build.pad', 'build.paving', 'site.outline', 'site.buildingline', 'site.servitude'],
+  'view/graphics': ['vis.hide', 'vis.isolate', 'vis.ghost', 'vis.all', 'view.edges', 'view.spaces', 'view.secbox', 'view.dims', 'view.cloud', 'view.maps', 'tools.paint', 'model.pens'],
+  'view/create': ['view.plan', 'view.split', 'view.3d', 'view.top', 'view.front', 'view.side', 'view.planfit', 'view.walk', 'view.views', 'view.render', 'build.section'],
+  'view/windows': ['view.live', 'view.livewindow', 'view.vr'],
+  'manage/inquiry': ['tools.measure', 'tools.pmeasure'],
+  'manage/project-resources': ['model.classification', 'model.typepacks'],
+  'quantification/quantities': ['tools.takeoff', 'tools.fee-time'],   // 0.13 MW.115 time against the fee
+  'collaborate/coordinate': ['tools.handoff', 'tools.part-link'],
+  'modify/select': ['edit.select-all', 'edit.select-none'],
+  'modify/clipboard': ['edit.cut', 'edit.paste', 'edit.paste-in-place', 'edit.duplicate', 'edit.create-similar'],   // 0.13 MW.45 create similar
+  'modify/modify': ['modify.trim', 'modify.corner', 'modify.distribute', 'modify.unpin', 'modify.unpinall'],
+  'modify/geometry': WALL_EDIT,
+  'modify-walls/geometry': WALL_EDIT,
+};
+const TOOLBOX_MORE = {
+  design: ['model.select', 'model.draw', ...WALL_DRAW, ...WALL_EDIT, 'model.niche', 'model.family', 'model.floorbyoutline', 'model.ceilingbyoutline', 'model.beam', 'model.footing', 'build.roofplane', 'build.countertop', 'build.stairsketch', 'build.railing'],
+  systems: ['build.electrical', 'mep.valve', 'mep.weld', 'mep.equipment'],
+  site: ['build.pad', 'build.paving', 'site.outline', 'site.buildingline', 'site.servitude'],
+  document: ['build.section', 'draft.line', 'draft.polyline', 'draft.rectangle', 'draft.hatch', 'model.hatch', 'wall.refdimension', 'model.pens', 'model.traceref', 'model.picture', 'model.levels', 'model.classification', 'model.typepacks', 'build.symbols', 'build.symbollink', 'build.panels', 'workplane.show', 'workplane.viewer'],
+  modify: ['modify.trim', 'modify.corner', 'modify.distribute', 'modify.unpin', 'modify.unpinall'],
+  edit: ['edit.paste-in-place', 'edit.duplicate', 'edit.create-similar', 'edit.select-all', 'edit.select-none'],
+  view: ['view.plan', 'view.split', 'view.3d', 'view.front', 'view.side', 'view.planfit', 'view.dims', 'view.edges', 'view.spaces', 'view.secbox', 'view.walk', 'view.views', 'view.render', 'view.live', 'view.livewindow', 'view.vr', 'vis.hide', 'vis.isolate', 'vis.ghost', 'vis.all', 'view.cloud', 'view.maps'],
+  tools: ['tools.takeoff', 'tools.fee-time', 'tools.paint', 'tools.measure', 'tools.pmeasure', 'tools.handoff', 'tools.part-link'],
+  library: ['library.equipment', 'library.updates', 'library.credits'],
+};
+
 const GROUPS = [
   ['design', ['select', 'wall', 'door', 'window', 'column', 'floor', 'ceiling', 'roof', 'roofplane', 'stair', 'railing', 'ramp', 'family', 'countertop', 'dormer', 'foundation', 'framing']],
   ['systems', ['pipe', 'duct', 'valve', 'equip', 'electrical', 'weld']],
@@ -54,23 +99,39 @@ export function createBimcraftWorkspace({ root, modelUi, views, commands, props,
   // ---- the document and the views ----
   let documentToken = null, browserView = null, propertyMode = 'view', lastView = null, viewPropsSig = '';
   const cameras = new Map();
+  let inGo = false;
   const planView = (l) => ({ id: 'plan:' + l.guid, kind: 'plan', levelId: l.id, guid: l.guid, name: l.name, icon: 'bi-square' });
   const threeView = () => ({ id: '3d:default', kind: '3d', name: mode() === 'all' ? T('tbx.tab.3d') : T('ws.view3d'), icon: 'bi-box' });
   const levels = () => (current().editor && (current().editor === documentToken || !docked()) ? A.S.data?.levels || [] : []);
-  const listViews = () => (current().editor ? [...levels().map(planView), threeView()] : []);
+  // 0.13 BV.2: with open view tabs every view of the building has a tab of its own: each floor plan, each ceiling plan, each elevation and section, the 3D view
+  const rcpView = (l) => ({ id: 'rcp:' + l.guid, kind: 'rcp', levelId: l.id, guid: l.guid, name: T('ws.view.rcp', { name: l.name }), icon: 'bi-grid-3x3' });
+  const elevView = (e) => ({ id: e.key, kind: e.kind, key: e.key, name: e.name, icon: e.kind === 'section' ? 'bi-slash-square' : 'bi-house' });
+  const listViews = () => {
+    if (!current().editor) return [];
+    const ls = levels();
+    if (mode() !== 'open') return [...ls.map(planView), threeView()];   // 'all' tabs mirror the Draw bar: plans and 3D
+    let ev = [];
+    try { ev = ls.length ? views.elevationViews() : []; } catch (e) { ev = []; }
+    return [...ls.map(planView), ...ls.map(rcpView), ...ev.map(elevView), threeView()];
+  };
   const viewOf = (id) => listViews().find((v) => v.id === id) || null;
   const drawOn = () => root.querySelector('[data-model-toggle]')?.getAttribute('aria-pressed') === 'true';
   function needDraw() { if (current().editor && !drawOn()) root.querySelector('[data-model-toggle]')?.click(); }
   function rememberCamera() {
     const v = viewOf(lastView), pv = A.pv();
-    if (v?.kind === 'plan' && pv) cameras.set(v.id, { cx: pv.cx, cy: pv.cy, scale: pv.scale, fitted: pv.fitted });
+    if ((v?.kind === 'plan' || v?.kind === 'rcp') && pv && !A.ask('elevationKey')) cameras.set(v.id, { cx: pv.cx, cy: pv.cy, scale: pv.scale, fitted: pv.fitted });
   }
   function go(id, how) {
     const v = viewOf(id); if (!v || !current().editor || snapshot().busy) return;
     if (how === 'open') {   // Doc's: a tab per opened view, each plan keeps its camera
       rememberCamera(); lastView = id; browserView = v; propertyMode = 'view';
       A.setTool('select');
-      A.activateWorkspaceView(v.kind === 'plan' ? v.levelId : null, cameras.get(v.id));
+      inGo = true;
+      try {
+        if (v.kind === 'elevation' || v.kind === 'section') {   // 0.13 BV.2: a view of its own in the plan pane, edited there (elev-edit-ui.js)
+          if (A.ask('elevationKey') !== v.key) { A.activateWorkspaceView(A.S.level ?? levels()[0]?.id ?? null); A.ask('elevationOpen', v.key); }
+        } else A.activateWorkspaceView(v.kind === 'plan' || v.kind === 'rcp' ? v.levelId : null, cameras.get(v.id), v.kind === 'rcp' ? 'rcp' : 'plan');
+      } finally { inGo = false; }
       views.render();
     } else {   // a tab for every view: the Draw bar's own level and plan / 3D buttons
       if (v.kind === '3d') { needDraw(); root.querySelector('[data-model-layout="3d"]')?.click(); }
@@ -99,9 +160,19 @@ export function createBimcraftWorkspace({ root, modelUi, views, commands, props,
   const elementProps = node('div', { className: 'ws-element-props' });
   const placementProps = node('div', { className: 'ws-placement-props', 'data-ws-placement-props': '', hidden: true });
   const viewProps = node('div', { className: 'ws-view-props' });
+  // MW.86 (owner 2026-12-04): placing a door or window, Properties shows the next one's clickable picture (the options bar keeps a thumbnail)
+  const openingProps = node('div', { className: 'ws-opening-props', 'data-ws-opening-props': '', hidden: true });
+  const openingPics = {};
+  function renderOpeningProps(kind) {
+    if (openingProps.dataset.kind === kind) return;
+    openingProps.dataset.kind = kind;
+    if (!openingPics[kind]) openingPics[kind] = A.openingPictureFor(kind, 'props');
+    openingPics[kind].refresh();
+    openingProps.replaceChildren(node('h3', { className: 'bc-h' }, T('ws.props.opening.head')), openingPics[kind].root, node('p', { className: 'ws-note' }, T('ws.props.opening.note')));
+  }
   const propHeading = node('span', {}, T('ws.props'));
   const unitsSlot = node('div', { className: 'ws-props-units', 'data-ws-units-slot': '' });
-  const propsBody = node('div', { className: 'ws-props-body' }, viewProps, elementProps, placementProps);
+  const propsBody = node('div', { className: 'ws-props-body' }, viewProps, elementProps, placementProps, openingProps);
   const optionsExtra = node('div', { className: 'ws-bc-options' });
   const propsHome = document.createComment('workspace: Properties home');   // i18n-ignore: a comment node
   props.before(propsHome);
@@ -145,7 +216,7 @@ export function createBimcraftWorkspace({ root, modelUi, views, commands, props,
   // command of its own keeps running through it; one without (Grid, Column, Ramp, Trim, Pipe, Duct and the rest of the Draw bar) is the Draw bar's own button.
   const viaBar = (id, block) => block === 'toolbox' || (block === 'toolrows' && !works(id) && !!src(id));
   const ribbon = () => catalog.ribbon.map((r) => ({ tab: r.tab, label: T('ws.tab.' + r.tab), context: !!r.context,
-    groups: r.groups.map((g) => ({ id: g.group, label: T('ws.grp.' + g.group), large: g.large, stacks: g.stacks })) }));
+    groups: r.groups.map((g) => ({ id: g.group, label: T('ws.grp.' + g.group), large: g.large, stacks: g.stacks, more: RIBBON_MORE[r.tab + '/' + g.group] || [] })) }));   // FX.750: more = the group's arrow
   const isWall = () => snapshot().selection.length === 1 && !!props.querySelector('[data-mp-height]');
 
   const vp3 = createViewports({ stage, getView: () => current().viewer, getCanvas: () => current().viewer?.canvas.parentElement || null, t: T });
@@ -170,11 +241,14 @@ export function createBimcraftWorkspace({ root, modelUi, views, commands, props,
     reveal: (ids) => !!current().pick?.(window.ccState?.refs(ids) || [], true),
     highlight: (ids) => !!current().pick?.(window.ccState?.refs(ids) || [], false),
     endTool() { if (A.S.tool && A.S.tool !== 'select') A.setTool('select'); },
+    rowsMore: true,   // FX.750: tool rows add a group's `more` list to the group's More button
     ribbon, contextTab: () => (docked() && isWall() ? 'modify-walls' : null),
     toolbox: () => {
       const extra = [...new Set([...root.querySelectorAll('[data-modelbar] [data-mtool]')].map((b) => b.dataset.mtool))].filter((k) => !known.has(k));
       const first = FIRST.map(([g, ids]) => [g, ids.filter((id) => regCmd(id))]);   // ORS4 menu
-      return [...first, ...GROUPS, ['more', extra]].map(([g, tools]) => ({ id: g, label: T('tbx.grp.' + g), tools }));
+      // FX.750: the registry commands with no tool of their own go under their family's More button (tool columns, tool rows, tool palettes)
+      const more = (g) => (g === 'file' ? COMMANDS.filter((c) => c.id.startsWith('file.') && !c.keyOnly && !FIRST[0][1].includes(c.id)).map((c) => c.id) : TOOLBOX_MORE[g] || []).filter(regCmd);
+      return [...first.map(([g, t]) => [g, t]), ...GROUPS, ['tools', more('tools')], ['library', more('library')], ['more', extra]].map(([g, tools]) => ({ id: g, label: T('tbx.grp.' + g), tools, ...(more(g).length && !['tools', 'library'].includes(g) ? { more: more(g) } : {}) }));
     },
     source: (id) => (regCmd(id) ? regEl(regCmd(id)) : src(id) || null),   // 0.10 BK.33: the Draw bar's own button behind a layout tool (two-stage tooltips read its command)
     tool(id, block) {
@@ -249,7 +323,8 @@ export function createBimcraftWorkspace({ root, modelUi, views, commands, props,
     },
     toolbar: () => stage.querySelector(':scope > [data-toolbar]') || root.querySelector('[data-toolbar]'),
     escape() {   // Doc's keys turn Esc into "clear the selection": with his ribbon on, Esc first ends a running Draw tool, as in classic
-      if (!docked() || !A.S.tool || A.S.tool === 'select' || A.S.tool === 'wall') return false;
+      // FX.774: not only with the ribbon (docked()): a layout with palettes but no ribbon (PRO-cad3) has the engine on (main.ws-active), which switches the app's own classic Esc off (model-ui.js), so nothing ended a running Draw tool there
+      if ((!docked() && !engine?.has('palettes')) || !A.S.tool || A.S.tool === 'select' || A.S.tool === 'wall') return false;
       A.workspaceCancel(false); return true;
     },
     entered(c) {
@@ -277,10 +352,13 @@ export function createBimcraftWorkspace({ root, modelUi, views, commands, props,
       if (!c.has('palettes')) return;
       const s = snapshot();
       decorateBrowser();
-      elementProps.hidden = s.wall.placing || propertyMode !== 'element' || !s.selection.length;
-      viewProps.hidden = s.wall.placing || !elementProps.hidden;
+      const opening = !adapter.state().other && (A.S.tool === 'door' || A.S.tool === 'window') && !(propertyMode === 'element' && s.selection.length) ? A.S.tool : null;
+      elementProps.hidden = s.wall.placing || !!opening || propertyMode !== 'element' || !s.selection.length;
+      viewProps.hidden = s.wall.placing || !!opening || !elementProps.hidden;
+      openingProps.hidden = !opening;
+      if (opening) renderOpeningProps(opening); else delete openingProps.dataset.kind;
       if (adapter.state().other) { elementProps.hidden = false; viewProps.hidden = true; }
-      propHeading.textContent = adapter.state().other ? T('ws.props') : s.wall.placing ? T('ws.props.newwall') : viewProps.hidden ? T('ws.props.element') : T('ws.props.viewh');
+      propHeading.textContent = adapter.state().other ? T('ws.props') : s.wall.placing ? T('ws.props.newwall') : opening ? T('ws.props.new' + opening) : viewProps.hidden ? T('ws.props.element') : T('ws.props.viewh');
       if (!viewProps.hidden) renderViewProperties();
       syncSelect(detailSelect, s.settings?.detail || 'coarse'); syncSelect(scaleSelect, s.settings?.scale || 0);
       for (const sel of [detailSelect, scaleSelect, ...viewProps.querySelectorAll('[data-ws-setting]')]) {
@@ -307,7 +385,7 @@ export function createBimcraftWorkspace({ root, modelUi, views, commands, props,
     const row = (label, value) => dl.append(node('dt', {}, label), node('dd', {}, value));
     if (!s.document) { viewProps.replaceChildren(node('p', { className: 'ws-note' }, T('ws.vp.open')), ctx.tool('open', 'properties')); return; }
     if (!v) { viewProps.replaceChildren(node('p', { className: 'ws-note' }, T('ws.vp.pick'))); return; }
-    row(T('ws.vp.name'), v.name); row(T('ws.vp.type'), v.kind === 'plan' ? T('ws.vp.plan') : T('ws.vp.3d'));
+    row(T('ws.vp.name'), v.name); row(T('ws.vp.type'), { plan: T('ws.vp.plan'), rcp: T('ws.vp.rcp'), elevation: T('ws.vp.elev'), section: T('ws.vp.section') }[v.kind] || T('ws.vp.3d'));
     row(T('ws.vp.document'), s.name);
     if (v.kind === 'plan') {
       const isActive = engine?.view()?.id === v.id;
@@ -319,8 +397,8 @@ export function createBimcraftWorkspace({ root, modelUi, views, commands, props,
       row(T('ws.vp.bottom'), fmtLen(setting?.bottom ?? 0, A.units())); row(T('ws.vp.depth'), fmtLen(setting?.depth ?? 50, A.units()));
       if (setting?.template) row(T('ws.vp.template'), setting.template);
       if (!isActive) for (const control of dl.querySelectorAll('select, button')) { control.disabled = true; control.title = T('ws.vp.openit'); }
-    } else row(T('ws.tool.range'), T('ws.vp.no3d'));
-    viewProps.replaceChildren(node('div', { className: 'ws-prop-identity' }, icon(v.kind === 'plan' ? 'plan' : 'cube'), node('strong', {}, v.name)), dl, node('p', { className: 'ws-note' }, T('ws.vp.note')));
+    } else if (v.kind === '3d') row(T('ws.tool.range'), T('ws.vp.no3d'));
+    viewProps.replaceChildren(node('div', { className: 'ws-prop-identity' }, icon(v.kind === '3d' ? 'cube' : 'plan'), node('strong', {}, v.name)), dl, node('p', { className: 'ws-note' }, T('ws.vp.note')));
   }
   /** The Project Browser in the palette: a {3D} entry, the selected view marked, its summary counting it. */
   function decorateBrowser() {
@@ -362,10 +440,17 @@ export function createBimcraftWorkspace({ root, modelUi, views, commands, props,
     if (e.target.closest?.('[data-ws-view-props]') && ctx?.has('palettes')) { if (A.S.tool === 'wall') A.setTool('select'); browserView = engine?.view(); propertyMode = 'view'; viewPropsSig = ''; soon(); return; }
     // the navigator (toolbox layout): plans open as in classic; the {3D} entry the palette adds opens the 3D view
     if (!docked() && ctx?.has('palettes') && e.target.closest?.('[data-ws-browser-3d]') && browserEl()?.contains(e.target)) { e.preventDefault(); ctx.open('3d:default'); return; }
+    // 0.13 BV.2 / BV.3: with open view tabs a click on a ceiling plan, elevation or section row of the Project browser opens it in a tab of its own, for editing
+    const vb = e.target.closest?.('button[data-pb-rcp], button[data-pb-elev], button[data-pb-section]'); // i18n-ignore: CSS selector
+    if (vb && ctx && mode() === 'open' && !snapshot().busy && browserEl()?.contains(vb)) {
+      const id = vb.dataset.pbRcp ? 'rcp:' + vb.dataset.pbRcp : vb.dataset.pbElev ? 'elevation:' + vb.dataset.pbElev : 'section:' + vb.dataset.pbSection;
+      if (viewOf(id)) { e.preventDefault(); e.stopImmediatePropagation(); ctx.open(id); return; }
+    }
     if (!inBrowser(e)) return;
     const b = e.target.closest('button'); if (!b || !(b.dataset.pbPlan || b.hasAttribute('data-ws-browser-3d') || b.dataset.pbRange)) return;
     e.preventDefault(); e.stopImmediatePropagation();
     if (b.dataset.pbRange) { if (!snapshot().busy) views.openRange(b.dataset.pbRange); return; }
+    if (b.dataset.pbPlan && A.ask('elevationKey')) { openFromBrowser(b); return; }   // FX.731: an elevation covers the plan pane: a click on a floor plan row opens that plan (the pane has nothing else to show)
     browserView = b.hasAttribute('data-ws-browser-3d') ? threeView() : levels().map(planView).find((v) => v.guid === b.dataset.pbPlan);
     propertyMode = 'view'; viewPropsSig = ''; soon();
   }, true);
@@ -373,6 +458,21 @@ export function createBimcraftWorkspace({ root, modelUi, views, commands, props,
   root.addEventListener('dblclick', (e) => { if (!inBrowser(e)) return; const b = e.target.closest('[data-pb-plan], [data-ws-browser-3d]'); if (!b) return; e.preventDefault(); e.stopImmediatePropagation(); openFromBrowser(b); }, true);
   root.addEventListener('keydown', (e) => { if (e.key !== 'Enter' || !inBrowser(e)) return; const b = e.target.closest('[data-pb-plan], [data-ws-browser-3d]'); if (!b) return; e.preventDefault(); e.stopImmediatePropagation(); openFromBrowser(b); }, true);
   new MutationObserver(() => soon()).observe(props, { childList: true });
+  // 0.13 BV.2: an elevation opened from a mark on the plan (or closed with "Back to the plan") and the Draw bar's plan / ceiling plan switch keep the tabs in step
+  const levelGuid = () => (A.S.data?.levels || []).find((x) => x.id === A.S.level)?.guid || null;
+  // MW.73: views-ui.js asks whether view tabs are on (opening several placed views of a sheet: a tab each, or the first only)
+  A.root.addEventListener('bc-views-tabs', (e) => { if (e.detail) e.detail.open = !!ctx && mode() === 'open' && !!documentToken; });
+  A.root.addEventListener('bc-elev-view', (e) => {
+    if (inGo || !ctx || mode() !== 'open' || !documentToken) return;
+    const key = e.detail?.key;
+    if (key) { if (lastView !== key && viewOf(key)) ctx.open(key); }
+    else if (/^(elevation|section):/.test(lastView || '')) { const g = levelGuid(); if (g) ctx.open((A.S.kind === 'rcp' ? 'rcp:' : 'plan:') + g); }
+  });
+  A.root.addEventListener('change', (e) => {
+    if (!e.target.matches?.('[data-model-viewkind]') || inGo || !ctx || mode() !== 'open' || !/^(plan|rcp):/.test(lastView || '')) return;
+    const g = levelGuid(), id = g ? (A.S.kind === 'rcp' ? 'rcp:' : 'plan:') + g : null;
+    if (id && id !== lastView) setTimeout(() => { if (viewOf(id)) ctx?.open(id); }, 0);
+  });
 
   const api = {
     get active() { return docked(); },
@@ -387,10 +487,16 @@ export function createBimcraftWorkspace({ root, modelUi, views, commands, props,
       const level = ls.find((l) => l.guid === levelGuid) || ls.find((l) => l.id === A.S.level) || ls.find((l) => Math.abs(l.elevation) < 1) || ls[0];
       if (level) ctx?.open('plan:' + level.guid);
     },
+    // owner 2026-12-04: a NEW building opens on its floor plan. New runs inside the busy guard, and go() ignores a view while busy, so wait for it to end (10 s at most)
+    activatePlanWhenReady() {
+      const doc = current().editor; let n = 0;
+      const tryIt = () => { if (!doc || current().editor !== doc) return; if (snapshot().busy || !levels().length) { if (++n < 100) setTimeout(tryIt, 100); return; } api.activatePlan(); };
+      setTimeout(tryIt, 0);
+    },
     activate3d: () => ctx?.open('3d:default'),
-    openRange: () => { const v = engine?.view(); if (v?.kind === 'plan') views.openRange(v.guid); },
+    openRange: () => { const v = engine?.view(); if (v?.kind === 'plan') views.openRange(v.guid); else if (v?.kind === 'rcp') views.openRange(v.guid, 'rcp'); },
     setSettings: (patch) => { const why = views.setWorkspaceSettings(patch); if (why) status(why, true); soon(); },
-    fit: () => { if (engine?.view()?.kind === 'plan') A.fitPlan(); else current().viewer?.view('iso'); },
+    fit: () => { const k = engine?.view()?.kind; if (k === 'plan' || k === 'rcp') A.fitPlan(); else if (k === '3d' || !k) current().viewer?.view('iso'); },
     startWall: () => walls.start(), editType: () => walls.editType(), editStructure: () => walls.editStructure(),
     cancelWall: (finish) => { A.workspaceCancel(finish); soon(); },
   };

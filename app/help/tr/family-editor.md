@@ -2,7 +2,7 @@
 title: Bir aileyi düzenleme
 summary: Bir ailenin parametrelerini, formüllerini ve katılarını değiştirin, parçaları Evet / Hayır parametresiyle gösterin, katıları kesip birleştirin, borular ve kanallar için bağlantı noktaları verin ve sonucu kaydedeceği IFC'den çizilmiş olarak görün.
 keywords: aile düzenleyicisi, aileyi düzenle, parametre, parametreler, formül, formüller, görünürlük, evet hayır, katı, katılar, kutu, ekstrüzyon, ekstrüde et, döndürme, süpürme, profil, yay, boole, boole işlemleri, kes, birleştir, fark, birleşim, tutamaç, tutamaçlar, çalışma düzlemi, eskiz, yeni aile, bağlantı noktası, bağlantı noktaları, port, boru bağlantısı, kanal bağlantısı, dren, su beslemesi
-from: 1ab31c10
+from: ee52caf1
 ---
 
 ## Düzenleyiciyi açma

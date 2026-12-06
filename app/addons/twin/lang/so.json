@@ -22,5 +22,7 @@
   "bt.fit.note": "Tani waxay eegaysaa sanduuqyada qalabka marka la barbardhigo jirmaha darbiyada, qorshe iyo dherer. Albaabyada iyo daaqadaha looma eegin, socodka ayaana darbiyada ma garanayo.",
   "bt.carries": "Moodeelka dhismuhu wuxuu qabaa qolalka, darbiyada iyo dabaqyada, ma aha sida mashiinnadu u shaqeeyaan: xawaaraha, waqtiyada iyo habka xakameynta waa kuwa lagu dejiyay habaynta iyo guddiga hoose. Waxan oo dhan ma aha hubin amni.",
   "bt.undo.layout": "Habaynta socodka",
-  "bt.undo.anchor": "Meesha habaynta socodka"
+  "bt.undo.anchor": "Meesha habaynta socodka",
+  "bt.x": "X (mm)",
+  "bt.y": "Y (mm)"
 }

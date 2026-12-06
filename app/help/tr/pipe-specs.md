@@ -2,7 +2,7 @@
 title: Boru özellikleri, vanalar, damperler ve üretici aileleri
 summary: Kendi boru özelliklerinizi kurun (malzeme, bağlantı ve pürüzlülük içeren boyut tabloları), modelin dosyasında saklanacak şekilde; hatlara vana, süzgeç ve damper yerleştirin; bir üreticinin vana ya da ekipman modelini bağlantı noktalarıyla bir aile olarak getirin.
 keywords: boru özelliği, boru özellikleri, boru spesifikasyonu, boru sınıfı, özel boru, boyut tablosu, tüp, hijyenik tüp, paslanmaz, liste, dış çap, et kalınlığı, iç çap, pürüzlülük, basınç sınıfı, csv, json, içe aktar, dışa aktar, elektronik tablo, standart, bpe, din, en 10357, en 10255, vana, vanalar, kelebek vana, dengeleme vanası, kontrol vanası, süzgeç, damper, hacim damperi, yangın damperi, oem, üretici, imalatçı, aile, aileler, bağlantı noktaları, bağlantı, step, obj, gltf, ifc, radyatör, konvektör, panel ısıtıcı, klima santrali, difüzör, panjur
-from: bc2f7c4e
+from: 5ac7b7b4
 ---
 
 ## Neler yapacaksınız

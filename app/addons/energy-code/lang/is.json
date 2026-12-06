@@ -204,5 +204,14 @@
   "ec.u.give.floor": "Nota U {si} W/m²K í hitatapi ({n} gólfplötur, lægsta hæð)",
   "ec.u.env.note": "Loftahnappurinn skrifar heildar-U-stuðul háaloftstöflunnar í sérhverja þakeiningu (IfcRoof og plötur skilgreindar sem þak); gólfhnappurinn skrifar U-stuðul töflunnar fyrir upphækkað gólf í gólfplötur lægstu hæðar. Ein afturköllun hvor um sig. Flöt loftplata undir háalofti er ekki skrifuð: gefðu henni töluna handvirkt ef álagið stoppar við hana.",
   "ec.u.done.roof": "U {si} W/m²K ({u} Btu/h·ft²·°F) skrifað í {n} þakeiningar.",
-  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) skrifað í {n} gólfplötur."
+  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) skrifað í {n} gólfplötur.",
+  "ec.err.no-model": "Opnaðu líkan fyrst.",
+  "ec.err.u-range": "U-gildi er utan marka.",
+  "ec.err.pack": "Ekki tókst að lesa orkukóðapakkann: {why}",
+  "ec.lib.ribd.empty": "tómt",
+  "ec.lib.ribd.stray_end": "lína {n}: endir án hlutar",
+  "ec.lib.ribd.not_understood": "lína {n}: ekki skilið",
+  "ec.lib.ribd.value": "lína {n}: gildi ekki skilið",
+  "ec.lib.ribd.not_closed": "síðasti hluturinn er ekki lokaður",
+  "ec.lib.ribd.no_ruleset": "engin reglulína"
 }

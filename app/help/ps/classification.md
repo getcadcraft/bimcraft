@@ -2,7 +2,7 @@
 title: د طبقه بندۍ کوډونه (Uniclass، OmniClass، UniFormat)
 summary: هر عنصر او ټایپ ته طبقه بندي کوډ ورکړئ، هغه سیستمونه وټاکئ چې پروژه یې کاروي، د Uniclass جدولونو کې لټون وکړئ چې د اپلیکیشن سره راځي، د خپل دفتر جوازلرونکي جدولونه پورته کړئ، او کوډونه په جدولونو کې وښایاست. کوډونه د IFC فایل کې د نورو سافټویرونو لپاره ليکل کېږي.
 keywords: طبقه بندي, طبقه کول, کوډ, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, جدول, د عنصر کوډ, د ټایپ کوډ, اصلي کوډ, IfcClassification, IfcClassificationReference, cobie, د جدول ستون, csv, جواز, license
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## تاسو به څه وکړئ

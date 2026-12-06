@@ -2,7 +2,7 @@
 title: Bona okuzoguga iminyaka engamashumi amahlanu
 summary: Amawindi, iminyango, izinhlangothi zokuqeda, uphahla nezinto emodelini, izikhathi zazo zokusebenza, iminyaka lapho ngayinye ishintshwa, nezindleko ngonyaka nenani lazo lamanje uma uthayipha indleko ngeyunithi.
 keywords: impilo yonke, impilo, isikhathi sokusebenza, ukushintshwa, ukugcinwa, izindleko, inani lamanje, ukunciphisa, ukwanda kwentengo, iminyaka engama-50, amawindi, upende, uphahla, izinhlangothi zokuqeda, impilo yonke yesakhiwo
-from: 1b849545
+from: 389136eb
 ---
 
 Isigaba {{ui:Umbono wempilo yonke}} esingakhashana kwesokunxele sidweba okuqukethwe imodeli okuguguka nokuthi kushintshwa nini phakathi nesikhathi sokufunda (iminyaka engama-50 ekuqaleni). Akukho okushintshwa emodelini.

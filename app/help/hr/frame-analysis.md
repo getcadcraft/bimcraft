@@ -2,7 +2,7 @@
 title: Analiza nosive konstrukcije okvira
 summary: Sile, reakcije i progibi greda, stupova i dijagonala modela pod opterećenjima i kombinacijama koje postavite, spremljeni u IFC. Pomoćno sredstvo za analizu, a ne provjera prema normi.
 keywords: analiza, jedinice, stope i palci, jedinica prikaza, analiza konstrukcije, provjere proračuna, iskoristivost, valjani, zavareni, AISC 360, EN 1993-1-1, analiza okvira, analitički model, metoda krutosti, opterećenja, slučaj opterećenja, kombinacija, stalno opterećenje, korisno opterećenje, vlastita težina, reakcije, moment savijanja, poprečna sila, uzdužna sila, progib, deformirani oblik, oslonci, zglob, uklještenje, otpuštanje, izvješće, pdf, csv, craftscript, frame3d, grede, stupovi, štapovi
-from: b93b58c4
+from: 65507b1b
 ---
 
 Kartica {{ui:Analiza}} s desne strane pronalazi sile u gredama, stupovima i dijagonalama otvorenog modela, reakcije u podnožjima stupova i koliko se štapovi savijaju, za opterećenja koja zadate.

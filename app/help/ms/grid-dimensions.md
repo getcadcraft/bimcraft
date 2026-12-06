@@ -2,7 +2,7 @@
 title: Dimensikan grid
 summary: Tunjukkan jarak antara garisan grid bersebelahan dan saiz keseluruhan grid pada pelan setiap aras, disimpan dalam IFC dan mengikut grid apabila garisan berubah.
 keywords: grid, dimensi grid, dimensi, jarak, bay, saiz keseluruhan, gelembung, grid tiang, pelan, helaian
-from: aaea5d08
+from: 731c6299
 ---
 
 ## Apa yang anda akan lakukan

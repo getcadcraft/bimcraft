@@ -204,5 +204,14 @@
   "ec.u.give.floor": "Izmantot U {si} W/m²K siltuma zudumos ({n} grīdas plāksnes, zemākais līmenis)",
   "ec.u.env.note": "Griestu poga ieraksta bēniņu tabulas kopējo konstrukcijas U koeficientu visos jumta elementos (IfcRoof un jumta tipa plāksnēs). Grīdas poga ieraksta paaugstinātās grīdas tabulas U koeficientu zemākā līmeņa grīdas plāksnēs. Katrai ir viena atsaukšanas darbība. Plakanas griestu plāksne zem bēniņiem netiek ierakstīta: ja zudumi uz tās apstājas, vērtība jāievada ar roku.",
   "ec.u.done.roof": "U {si} W/m²K ({u} Btu/h·ft²·°F) ierakstīts {n} jumta elementos.",
-  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) ierakstīts {n} grīdas plāksnēs."
+  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) ierakstīts {n} grīdas plāksnēs.",
+  "ec.err.no-model": "Vispirms atveriet modeli.",
+  "ec.err.u-range": "U koeficients ir ārpus diapazona.",
+  "ec.err.pack": "Enerģijas koda pakotni nevar nolasīt: {why}",
+  "ec.lib.ribd.empty": "tukšs",
+  "ec.lib.ribd.stray_end": "rinda {n}: beigas bez objekta",
+  "ec.lib.ribd.not_understood": "rinda {n}: nav saprotams",
+  "ec.lib.ribd.value": "rinda {n}: vērtība nav saprotama",
+  "ec.lib.ribd.not_closed": "pēdējais objekts nav noslēgts",
+  "ec.lib.ribd.no_ruleset": "nav noteikumu kopas rindas"
 }

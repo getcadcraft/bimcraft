@@ -45,6 +45,10 @@
     "lightdesign-catalogue-generic",
     "panelbuild",
     "waterworks",
-    "dome-spec-se"
+    "dome-spec-se",
+    "fluidpower3d",
+    "python",
+    "type-naming",
+    "syscabling"
   ]
 }

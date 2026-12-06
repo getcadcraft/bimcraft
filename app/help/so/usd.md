@@ -2,7 +2,7 @@
 title: U dhoofi moodeelka USD
 summary: Qor IFC-yada furan sida USD si loogu isticmaalo rendarka, isku dhigista goobta iyo barnaamijyada 3D kale, iyadoo walax kasta ay ku jirto IFC class, GlobalId iyo sifooyinkeeda.
 keywords: usd, usda, usdc, usdz, openusd, dhoofin, ifc, globalid, sifooyinka, dabaqyada, takhasusyada, isku dhigista goobta, archviz, rendarka
-from: 2be5f7b8
+from: 579b7d32
 ---
 
 {{ui:USD}} qalabka sare wuxuu qoraa waxa furan oo dhan (dhammaan moodeelada, kuwa federated ah ee meesha ku dhigtay) hal fayl USD ah.

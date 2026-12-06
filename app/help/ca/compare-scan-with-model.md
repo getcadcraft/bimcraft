@@ -2,7 +2,7 @@
 title: Compara un escaneig amb el model i la planificació 4D
 summary: Jutja cada element del model contra un núvol de punts obert (construït, en part, absent, no assolit), vegeu el percentatge construït, acoloreix el model segons això i, amb una planificació 4D carregada, llista què va endarrere o endavant en el dia 4D.
 keywords: escaneig, núvol de punts, progrés, percentatge completat, construït, absent, endarrerit, avançat, 4D, progrés d'obra, desviació, tal com construït, escaneig làser, dron, compara
-from: 6fdc9003
+from: e1bb2ce0
 ---
 
 Obriu un IFC, obriu un núvol de punts al costat (vegeu [Núvols de punts](topic:point-clouds)) i col·loqueu-lo sobre el model. La secció {{ui:Compara l'escaneig amb el model}} apareix al tauler de la dreta mentre hi ha un núvol obert.

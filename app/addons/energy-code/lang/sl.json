@@ -204,5 +204,14 @@
   "ec.u.give.floor": "Uporabi U {si} W/m²K pri toplotnih izgubah (plošče tal: {n}, najnižja etaža)",
   "ec.u.env.note": "Gumb za strop vpiše vrednost U celotnega sklopa iz tabele za podstrešje v vsak element strehe (IfcRoof in plošče, določene kot streha); gumb za tla vpiše vrednost U iz tabele za dvignjena tla v plošče tal najnižje etaže. Vsak ima en korak razveljavitve. Ravna stropna plošča pod podstrešjem ni vpisana: če obremenitve tam obstanejo, ji vrednost vnesite ročno.",
   "ec.u.done.roof": "U {si} W/m²K ({u} Btu/h·ft²·°F) vpisano v elemente strehe: {n}.",
-  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) vpisano v plošče tal: {n}."
+  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) vpisano v plošče tal: {n}.",
+  "ec.err.no-model": "Najprej odprite model.",
+  "ec.err.u-range": "Vrednost U-faktorja je izven območja.",
+  "ec.err.pack": "Paketa energijskega predpisa ni mogoče prebrati: {why}",
+  "ec.lib.ribd.empty": "prazno",
+  "ec.lib.ribd.stray_end": "vrstica {n}: konec brez objekta",
+  "ec.lib.ribd.not_understood": "vrstica {n}: ni razumljivo",
+  "ec.lib.ribd.value": "vrstica {n}: vrednost ni razumljiva",
+  "ec.lib.ribd.not_closed": "zadnji objekt ni zaprt",
+  "ec.lib.ribd.no_ruleset": "ni vrstice s pravili"
 }

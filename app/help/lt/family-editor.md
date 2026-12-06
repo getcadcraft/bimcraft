@@ -2,7 +2,7 @@
 title: Redaguoti šeimą
 summary: Keiskite šeimos parametrus, formules ir kūnus, rodykite dalis pagal Yes / No parametrą, pjaukite ir junkite kūnus, suteikite jai jungtis vamzdžiams ir kanalams bei matykite rezultatą pagal IFC, kurį ji įrašys.
 keywords: šeimos redaktorius, redaguoti šeimą, parametras, parametrai, formulė, formulės, matomumas, yes no, kūnas, kūnai, dėžė, ištraukimas, ištraukti, sukimas, profilis, lankas, būlio operacijos, pjauti, jungti, skirtumas, sąjunga, rankenėlė, rankenėlės, darbo plokštuma, eskizas, nauja šeima, jungtis, jungtys, prievadas, prievadai, vamzdžio jungtis, kanalo jungtis, nuotekos, vandens tiekimas
-from: 1ab31c10
+from: ee52caf1
 ---
 
 ## Atidaryti redaktorių

@@ -41,7 +41,7 @@ Under the documents, {{ui:Record work done}}: the day it was done, the work, who
 
 - Maker and model in `Pset_ManufacturerTypeInformation`, serial number, barcode and the installed day in `Pset_ManufacturerOccurrence`, the warranty in `Pset_Warranty`, the service life in `Pset_ServiceLife`, on the element itself. When the element's type already carries a maker or model, it shows until you type your own.
 - Each maintenance entry is an IFC **task** of the maintenance kind, tied to the element, with its dates (in IFC4 also as the task's own times) and a `CadCraft_Maintenance` set with the day, who did it and the next due day.
-- Values another element shares are copied first: changing one asset never changes its neighbours.
+- Values another element shares are copied first: changing one asset never changes its neighbors.
 - In older IFC2X3 files the dates are written as text (YYYY-MM-DD); that version wants a separate date record there, which BimCraft does not write.
 
 ## Sensor readings
@@ -63,7 +63,7 @@ The latest reading shows in the list's {{ui:Reading}} column and in the asset's 
 - **MQTT over WebSockets**: the address of your broker's WebSocket listener (`wss://broker.example.com:8884/mqtt`), and one or more topics with `{tag}` where the asset's tag goes, for example `site/{tag}/temperature` (BimCraft subscribes to `site/+/temperature` and reads the tag from each message's topic). Topics without `{tag}` name the sensor themselves. A message is either a plain number (`21.5`) or JSON such as `{"value": 21.5, "time": "2026-10-23T14:05:00Z"}` (set {{ui:Value field in JSON}} if yours is called something else).
 - **Ask an address (HTTP)**: a web address your building management system or a small script of yours answers, asked every so many seconds (5 at the least). It may answer with JSON keyed by tag (`{"AHU-1": 21.5}`), a JSON list (`[{"tag": "AHU-1", "value": 21.5}]`), or a CSV of readings like the one above. If it does not answer, BimCraft waits twice as long before asking again, up to five minutes.
 
-Each reading goes to the asset whose tag, name or GlobalId it names, exactly as a CSV column would; names that match no asset are listed. The readings join the {{ui:Sensor values}}: the list, the charts, the limits and the colours on the model work the same.
+Each reading goes to the asset whose tag, name or GlobalId it names, exactly as a CSV column would; names that match no asset are listed. The readings join the {{ui:Sensor values}}: the list, the charts, the limits and the colors on the model work the same.
 
 **Your password or token** is typed for one connection: it is handed to the connection and the box is emptied; it is never saved in this browser or in the IFC. A token goes as a standard `Authorization: Bearer` header, and no cookies are sent.
 
@@ -103,7 +103,7 @@ The model in the package is the **as-built model**: it states which elements wer
 
 - In the IFC file each document is an IfcDocumentInformation tied to the project (IfcRelAssociatesDocument), with its title, reference, date, issuer and place, so other programs list it.
 - An attached file is recorded by name, size and SHA-256. To keep the file itself with the project, use {{ui:Save the project as a bundle}} (a .ccbundle holds the model and the attached files; opening it gives them back, each checked against its record). An ordinary save asks which you want.
-- A plain .ifc keeps the record, not the file: after opening it, use {{ui:Attach the file again}}. The same file is recognised; a different one replaces the record.
+- A plain .ifc keeps the record, not the file: after opening it, use {{ui:Attach the file again}}. The same file is recognized; a different one replaces the record.
 
 ## CSV
 

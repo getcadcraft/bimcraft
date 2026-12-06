@@ -204,5 +204,14 @@
   "ec.u.give.floor": "Použít U {si} W/m²K pro tepelné ztráty (počet podlahových desek nejnižšího podlaží: {n})",
   "ec.u.env.note": "Tlačítko stropu zapíše celkový součinitel U tabulky podkroví do každého prvku střechy (IfcRoof a desky typu střecha); tlačítko podlahy zapíše součinitel U tabulky zvýšené podlahy do podlahových desek nejnižšího podlaží. Každé je jeden krok zpět. Plochá stropní deska pod podkrovím se nezapisuje: pokud se zatížení na ní zastaví, zadejte jí hodnotu ručně.",
   "ec.u.done.roof": "U {si} W/m²K ({u} Btu/h·ft²·°F) zapsáno do prvků střechy: {n}.",
-  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) zapsáno do podlahových desek: {n}."
+  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) zapsáno do podlahových desek: {n}.",
+  "ec.err.no-model": "Nejprve otevřete model.",
+  "ec.err.u-range": "Součinitel prostupu tepla U je mimo rozsah.",
+  "ec.err.pack": "Balíček energetického kódu nelze načíst: {why}",
+  "ec.lib.ribd.empty": "prázdné",
+  "ec.lib.ribd.stray_end": "řádek {n}: konec bez objektu",
+  "ec.lib.ribd.not_understood": "řádek {n}: nebylo rozpoznáno",
+  "ec.lib.ribd.value": "řádek {n}: hodnota nebyla rozpoznána",
+  "ec.lib.ribd.not_closed": "poslední objekt není uzavřen",
+  "ec.lib.ribd.no_ruleset": "chybí řádek pravidel"
 }

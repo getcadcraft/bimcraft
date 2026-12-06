@@ -2,7 +2,7 @@
 title: Esaminare il modello con un visore VR
 summary: Percorrere il modello IFC a grandezza reale con un visore VR: spostarsi, girarsi, misurare, sezionarlo, posizionare segnalazioni BCF con un'immagine, vederlo come modello da tavolo e incontrare gli altri partecipanti di una sessione live.
 keywords: vr, realtà virtuale, visore, webxr, xr, immersivo, quest, oculus, vive, index, pico, percorrere, percorso, teletrasporto, revisione di progetto, coordinamento, revisione, misura, sezione, taglio, segnalazione, segnalazioni, bcf, tavolo, modello in scala, presenza, avatar, live, insieme
-from: 8994b36d
+from: 0c614a89
 ---
 
 {{ui:VR}} sulla barra degli strumenti porta dentro il modello con un visore VR, a grandezza reale. Si sta nel punto in cui si trova la camera della vista 3D, sul pavimento sotto di essa, rivolti nella stessa direzione. Il visore mostra ciò che mostra la vista 3D: piani, elementi e modelli nascosti restano nascosti, e i materiali colorati vengono mantenuti. Nulla viene caricato: il browser disegna tutto su questo computer (o nel browser del visore).

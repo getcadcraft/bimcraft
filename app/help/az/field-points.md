@@ -2,7 +2,7 @@
 title: Quraşdırma üçün nöqtələr və icradan sonrakı yoxlama
 summary: Qrupun modeldən quraşdıracağı yerləri — sütun mərkəzləri, divar ucları, lövbər boltları, keçidlər, seçdiyiniz istənilən elementi — nömrələyin, tam stansiya üçün yazın, sonra qrupun icradan sonrakı nöqtələrini oxuyun və nəyin kənarda olduğunu görün.
 keywords: təyinat nöqtələri, quraşdırma, yerini müəyyənləşdirmək, kazıq, tam stansiya, planalma, nöqtə faylı, csv, txt, pnezd, penzd, xyz, şimal, şərq, yüksəklik, icra-sonu, yoxlama, tolerantlıq, kənarlaşma, lövbər boltları, sütun mərkəzləri, divar ucları, keçidlər, planalma koordinatları, xəritə çevrilməsi
-from: acea9606
+from: 00e14a8c
 ---
 
 Sağdakı {{ui:Points}} nişanı açıq modeldən qrupun sahədə quraşdıracağı nöqtələri yaradır və qrupun sonradan ölçdüyü nöqtələri yoxlayır.

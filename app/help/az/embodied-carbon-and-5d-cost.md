@@ -2,7 +2,7 @@
 title: Cədvəldə təcəssüm olunmuş karbon və xərclər
 summary: Modelin təcəssüm olunmuş karbonunu açıq, redaktə edilə bilən əmsal cədvəlindən toplayın və qiymətləri 4D cədvəl üzrə xərc və pul axını əyrisinə bölün. Hər ikisi sizin yazdığınız və ya idxal etdiyiniz dəyərlərdən başlayır.
 keywords: təcəssüm olunmuş karbon, karbon, co2, kgCO2e, emissiya, əmsal cədvəli, epd, 5d, xərc, pul axını, s əyrisi, cədvəl xərci, qiymətlər, həcmlərin hesablanması qiymətləri
-from: 83e82840
+from: bda60204
 ---
 
 ## Təcəssüm olunmuş karbon

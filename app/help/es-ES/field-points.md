@@ -2,7 +2,7 @@
 title: Puntos de replanteo y comprobaciones tal como construido
 summary: Numere los lugares que una cuadrilla replantea desde el modelo —centros de pilares, extremos de muros, pernos de anclaje, pasatubos, cualquier elemento que elija—, escríbalos para una estación total y luego lea los puntos medidos por la cuadrilla y vea qué está fuera.
 keywords: puntos de replanteo, replanteo, replantear, estacado, estación total, topografía, archivo de puntos, csv, txt, pnezd, penzd, xyz, norte, este, cota, tal como construido, tolerancia, desviación, pernos de anclaje, centros de pilares, extremos de muros, pasatubos, coordenadas topográficas, conversión cartográfica
-from: acea9606
+from: 00e14a8c
 ---
 
 La pestaña {{ui:Puntos}} de la derecha crea los puntos que una cuadrilla replantea en obra a partir del modelo abierto, y comprueba los puntos que mide después.

@@ -2,7 +2,7 @@
 title: Ugrađeni ugljik i troškovi na rasporedu
 summary: Zbrojite ugrađeni ugljik modela iz otvorene tablice faktora koju možete uređivati i raspodijelite cijene na 4D raspored u krivulju troškova i novčanog toka. Oboje polazi od vrijednosti koje upišete ili uvezete.
 keywords: ugrađeni ugljik, ugljik, co2, kgco2e, emisije, tablica faktora, epd, 5d, trošak, novčani tok, s-krivulja, trošak rasporeda, cijene, cijene iz predmjera
-from: 83e82840
+from: bda60204
 ---
 
 ## Ugrađeni ugljik

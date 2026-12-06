@@ -2,7 +2,7 @@
 title: Klasifikācijas kodi (Uniclass, OmniClass, UniFormat)
 summary: Piešķiriet katram elementam un tipam klasifikācijas kodu, izvēlieties, kuras sistēmas izmanto projekts, meklējiet Uniclass tabulās, kas nāk kopā ar lietotni, ielādējiet sava biroja licencētās tabulas un rādiet kodus specifikācijās. Kodi tiek ierakstīti IFC failā citai programmatūrai.
 keywords: klasifikācija, klasificēt, kods, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, tabula, elementa kods, tipa kods, noklusējuma kods, IfcClassification, IfcClassificationReference, cobie, specifikācijas kolonna, csv, licence, license
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## Ko jūs darīsiet

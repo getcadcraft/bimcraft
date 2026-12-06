@@ -2,7 +2,7 @@
 title: Przeprowadź ludzi przez budynek
 summary: Ewakuacja albo zwykły dzień przybyć przez twoje pomieszczenia, drzwi i schody, z kolejkami tam, gdzie budynek się zwęża, najdłuższą drogą do wyjścia z każdego pomieszczenia i wynikami jako Problemy. Zgrubny model tłumu do decyzji projektowych, a nie certyfikat bezpieczeństwa pożarowego.
 keywords: ludzie, ewakuacja, wyjście ewakuacyjne, ucieczka, wyjście, długość drogi, kolejka, tłum, przepływ, szerokość drzwi, schody, przyjazdy, wąskie gardło, symulacja, użytkownicy, pieszy, co jeśli, zablokowane drzwi
-from: 84aa8920
+from: 7edf7023
 ---
 
 Sekcja {{ui:Ludzie w budynku}} lewego panelu przeprowadza ludzi przez pomieszczenia, drzwi i schody otwartego modelu IFC. Nic w modelu nie jest zmieniane i nic nie jest przesyłane.

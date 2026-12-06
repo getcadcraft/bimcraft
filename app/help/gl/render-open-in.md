@@ -2,7 +2,7 @@
 title: Abrir a escena noutro programa
 summary: Gardar a escena como ficheiro USD ou glTF para calquera programa que os lea, ou abrila desde Studio nun programa deste computador.
 keywords: abrir en, usd, gltf, glb, exportar, programa de renderizado, archviz, studio, usdview, enviar, entrega, paquete, cartafol unreal
-from: 0a6559ee
+from: 8252d4d7
 ---
 
 Escolla unha entrada **Abrir en** na lista Motor de {{ui:Render}} para levar a escena a outro programa. Non volve nada ao modelo.

@@ -2,7 +2,7 @@
 title: Skjul, isoler og gjør elementer gjennomsiktige
 summary: Velg flere elementer, og skjul dem, vis bare dem, eller vis dem sammen med alt annet gjennomsiktig. Gå deretter tilbake til alt.
 keywords: skjul, isoler, gjennomsiktig, transparent, spøkelse, røntgen, vis alle, vis igjen, velg flere, flervalg, ctrl click, shift click, synlighet
-from: 97e98b8c
+from: 08748fc5
 ---
 
 ## Hva du skal gjøre

@@ -2,7 +2,7 @@
 title: Sijoita kuva pohjakuvan alle
 summary: Aseta PNG-, JPEG- tai WebP-kuva (skannattu pohjakuva, luonnos, työmaakuva, ilmakuva) tason pohjakuvan alle tai pystytasolle, skaalaa se kahdella pisteellä, siirrä, käännä, häivytä ja lukitse. Katso se 3D-näkymässä ja pohjakuvan PDF-tiedostossa, ja säilytä se mallin rinnalla kimpussa.
 keywords: kuva, kuvat, tausta, PNG, JPEG, WebP, skannaus, luonnos, valokuva, ilmakuva, asemapiirros, mittakaava, läpinäkymättömyys, lukitse, alustakuva, jäljitys
-from: e3c78d1f
+from: 2f5ff5b4
 ---
 
 ## Sijoita kuva

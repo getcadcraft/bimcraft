@@ -2,7 +2,7 @@
 title: Personen durch das Gebäude führen
 summary: Eine Evakuierung oder die normalen Ankünfte eines Tages durch Ihre Räume, Türen und Treppen, mit Warteschlangen, wo das Gebäude enger wird, dem längsten Weg zu einem Ausgang aus jedem Raum und den Ergebnissen als Probleme. Ein grobes Menschenmodell für Entwurfsentscheidungen, kein Brandschutznachweis.
 keywords: Personen, Evakuierung, Rettungsweg, Flucht, Ausgang, Fluchtweglänge, Warteschlange, Menschenmenge, Strom, Türbreite, Treppen, Ankunft, Engpass, Simulation, Belegung, Fußgänger, Was-wäre-wenn, gesperrte Tür
-from: 84aa8920
+from: 7edf7023
 ---
 
 Der Abschnitt {{ui:Personen im Gebäude}} im linken Panel führt Personen durch die Räume, Türen und Treppen des geöffneten IFC-Modells. Am Modell wird nichts verändert, und nichts wird hochgeladen.

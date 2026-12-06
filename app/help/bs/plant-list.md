@@ -2,7 +2,7 @@
 title: Sadnja biljaka iz biblioteke
 summary: Izaberite biljku iz izvora Biljke u biblioteci, s njenim simbolom za plan i veličinom pri zrelosti, i postavite je u model.
 keywords: biljke, drveće, grmlje, pejzaž, vrste, spisak biljaka, biblioteka, cc0, simbol, zrela veličina
-from: be597e59
+from: 68845002
 ---
 
 ## Šta ćete raditi

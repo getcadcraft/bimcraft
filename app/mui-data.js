@@ -9,14 +9,18 @@ import { t } from './i18n.js';
 import { wallsThrough, wallOutlines } from './model-walls.js';
 import { viewerToPlan, planCut, chainLoops, wallDims, wallPieces } from './model-plan.js';
 import { setAnnoRatio, sceneAnno } from './anno-scale-bim.js';
+import { annoState, applyAnnoOnly } from './anno-only.js';
 import { readMaterials } from './project-materials.js';
 import { ModelWriter } from './model-write.js';
+import { inv4, apply4 } from './ifc-util.js';
 import { wallPlanGraphics, wallPlanEdges } from './wall-plan-graphics.js';
 import { openingSymbol } from './model-openings.js';
 import { fmtLen, isMetric, fmtArea } from './model-units.js';
 import { MEASURE_FROM } from './wall-square.js';
 import { loopAt, labelPoint } from './model-rooms.js';
 import { roofGeometry, edgeKinds } from './res-roof.js';
+import { readStairs } from './res-stair.js';
+import { stairDetailFor, cleanStairSettings } from './stair-plan-graphics.js';   // MW.81: a stair drawn to suit each view
 
 export function mountMuiData(ctx) {
   const { MS, S, exts, PR, ed, kb, renderSchedule, fillLevelSelect, renderLevels, fillWallOpts, fillOpeningOpts, projectWallType, fillSlabOpts, drawOverlay, host } = ctx;
@@ -67,6 +71,13 @@ export function mountMuiData(ctx) {
   const riseOver = (storey) => { const a = S.data.levels.find((l) => l.id === storey), b = level(); return a && b ? Math.max(0, b.elevation - a.elevation) : 0; };
   /** 0.6 DF.19: the plan's view range and what it hides (views-ui.js asks views-model.js); else the cut at CUT. */
   function viewRange() {
+    const r = viewRangeOwn();
+    // MW.77: Annotations only, "show them for the check": a view that leaves out annotations shows them while the switch is on (what is saved is not touched)
+    const st = annoState(annoKey());
+    if (st.mode !== 'off' && st.leftOut && [...(r.hiddenClasses || [])].some((c) => c.toLowerCase() === 'ifcannotation')) return { ...r, hiddenClasses: new Set([...r.hiddenClasses].filter((c) => c.toLowerCase() !== 'ifcannotation')) };
+    return r;
+  }
+  function viewRangeOwn() {
     for (const x of exts) { const r = x.viewRange?.(S.level, S.kind, S.callout); if (r) return r; }
     // 0.6 DC.117: a ceiling plan with no settings of its own looks up from 2300 mm to the level's height
     if (S.kind === 'rcp') return { kind: 'rcp', cut: ctx.RCP_CUT, top: level()?.height || 3000, bottom: 0, depth: 0, hiddenClasses: new Set(), hiddenGuids: new Set() };
@@ -101,6 +112,19 @@ export function mountMuiData(ctx) {
     // a ceiling plan (0.6 DC.117) looks up: nothing below the cut, what is above it up to the top
     const c = S.kind === 'rcp' ? planCut(model, { M, storey: S.level, cutZ: r.cut, skip, bottom: r.cut, depth: 0, top: r.top || level()?.height || 3000 })
       : planCut(model, { M, storey: S.level, cutZ: r.cut, skip, bottom: r.bottom, depth: r.depth, top: r.top });
+    // owner 2026-12-04: a library item wholly below the cut draws its own plan symbol (its FootPrint: a sink's bowl and taps), not the edges of its box
+    if (S.kind !== 'rcp' && w.footprints) {
+      try {
+        const P = inv4(storeyWorldMm(w, S.level));
+        for (const [id, s3] of w.footprints(S.level)) {
+          const key = model.keyBase + id;
+          if (!c.below.has(key)) continue;
+          const segs = new Float64Array(s3.length / 3 * 2);
+          for (let i = 0, j = 0; i < s3.length; i += 3, j += 2) { const p = apply4(P, s3[i], s3[i + 1], s3[i + 2]); segs[j] = p[0]; segs[j + 1] = p[1]; }
+          c.below.set(key, segs);
+        }
+      } catch (e) { console.warn('library plan symbols:', e); }   // i18n-ignore: a console note
+    }
     S.cut = { cut: [...c.cut].map(([key, segs]) => ({ key, segs, loops: chainLoops(segs) })), below: [...c.below].map(([key, segs]) => ({ key, segs })), above: [...c.above].map(([key, segs]) => ({ key, segs })), own };
     S.cutFor = tag;
   }
@@ -119,7 +143,7 @@ export function mountMuiData(ctx) {
     return s;
   }
   /** The plan scene of the level shown (also for the sheets: api.sceneFor). */
-  function makeScene() {
+  function makeScene(o = {}) {
     const vr = viewRange();
     setAnnoRatio(vr.scale || 0);   // 0.10 BK.10: plan symbols and tags of this view are sized for its scale
     const walls = wallsHere().filter((w) => !hiddenOwn(vr, 'IfcWall', w.guid));
@@ -131,7 +155,7 @@ export function mountMuiData(ctx) {
     try { materials = readMaterials(new ModelWriter(ed().W, ed().api, ed().mid)); } catch { /* F02: preserve unsupported library; envelope only. */ }
     const scene = {
       through,
-      walls: wallPlanGraphics(walls, S.outlines, allOps, materials, { detail: vr.detail || 'coarse', cutZ: vr.cut, scale: vr.scale || 50, keyBase: k, priority: S.layerPriority !== false, sketch: S.lodSketch !== false }),   // 0.9 WT.5: layer priority at junctions (Settings › BimCraft › Walls)
+      walls: wallPlanGraphics(walls, S.outlines, [...allOps, ...(S.data?.niches || []).filter((n) => n.storey === S.level)], materials, { detail: vr.detail || 'coarse', cutZ: vr.cut, scale: vr.scale || 50, keyBase: k, priority: S.layerPriority !== false, sketch: S.lodSketch !== false }),   // 0.9 WT.5: layer priority at junctions (Settings › BimCraft › Walls)
       symbols: ops.filter((o) => byWall.has(o.wall) && (!S.drag || S.drag.op.guid !== o.guid)).map((o) => ({ key: k + o.id, guid: o.guid, ...openingSymbol(o, byWall.get(o.wall)) })),
       rooms: hiddenOwn(vr, 'IfcSpace', '') ? [] : roomsScene(), dims: [],
       cut: (S.cut?.cut || []).filter((c) => !own.has(c.key)),
@@ -150,9 +174,32 @@ export function mountMuiData(ctx) {
     const pieces = scene.walls.flatMap((w) => w.pieces || []);
     if (pieces.length) scene.wallEdges = wallPlanEdges(scene.walls);
     if (S.dims && S.kind !== 'rcp') scene.dims = wallDims(walls, S.outlines, ops, (mm) => fmtLen(mm, S.units), { exteriorOf: (w) => (w.assembly || projectWallType(w.typeKey))?.exterior ?? true, from: MEASURE_FROM.includes(S.wallFrom) ? S.wallFrom : 'center' });   // 0.9 D3: what the Length field reads
+    stairsInfo(scene, vr);   // MW.81
     for (const x of exts) x.scene?.(scene);
+    // MW.77: Annotations only, per open view and session only (anno-only.js): the model pass faded or out; sheets and exports ask for the full view
+    if (!o.full) { const st = annoState(annoKey()); if (st.mode !== 'off') return applyAnnoOnly(scene, st); }
     return scene;
   }
+  /**
+   * MW.81: what the view says about stairs goes on the scene (scene.stairs); rsu-stairs.js stairScene draws each stair from it. The
+   * view settings read S.stairInfo: how many stairs have no tread data (read from another program as a plain solid) and so stay as the model draws them.
+   */
+  function stairsInfo(scene, vr) {
+    scene.stairs = cleanStairSettings(vr.stairs);
+    S.stairInfo = { mode: stairDetailFor({ stairs: scene.stairs, scale: vr.scale }), noData: stairsNoData() };
+  }
+  /** Stairs in the model with no tread data (read from another program as a plain solid): the view's settings say they are drawn as the model has them. */
+  function stairsNoData() {
+    const model = host.model();
+    if (!model?.classOf) return 0;
+    const own = new Set();
+    try { const w = ed().placer(); for (const st of readStairs(w)) { own.add(st.id); for (const p of st.parts || []) own.add(p); } } catch (e) { return 0; }
+    let n = 0;
+    for (const [id, cls] of model.classOf) if (/^ifcstair/i.test(String(cls)) && !own.has(id)) n++;
+    return n;
+  }
+  /** MW.77: the key the view's Annotations only state is kept under (this session only). */
+  const annoKey = () => (S.callout ? 'callout:' + S.callout : (S.kind === 'rcp' ? 'rcp:' : 'plan:') + S.level);
   /**
    * 0.7 BIM-MLWALL: walls of other levels that this plan cuts (a wall that starts below and runs up past this floor), drawn
    * in the same poché but lighter and never picked: they are edited on the level they start on. Joined outlines come from
@@ -206,5 +253,5 @@ export function mountMuiData(ctx) {
     return out;
   }
 
-  return { refresh, level, levelAbove, wallsHere, wallsOn, throughHere, riseOver, viewRange, cutPlan, storeyWorldMm, makeScene, buildScene, selectedKeys };
+  return { annoKey, refresh, level, levelAbove, wallsHere, wallsOn, throughHere, riseOver, viewRange, cutPlan, storeyWorldMm, makeScene, buildScene, selectedKeys, stairsNoData };
 }

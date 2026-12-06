@@ -478,6 +478,50 @@ export class IfcPlacer {
   pset(name, rows) { return this.make('IFCPROPERTYSET', this.guid(), this.ownerHistory(), this.L(name), null, this.propLines(rows)); }
   relate(objId, psetId) { return this.make('IFCRELDEFINESBYPROPERTIES', this.guid(), this.ownerHistory(), null, null, [this.H(objId)], this.H(psetId)); }
 
+  /**
+   * Owner 2026-12-04: the plan drawing of the library items placed on `storey`: their type's FootPrint (the item's own plan symbol: a sink's
+   * bowl and taps), placed as each occurrence is. → Map(expressID → Float64Array segs [x1, y1, z1, x2, y2, z2, …], model mm, Z up, file axes).
+   * Items with no FootPrint (a plain box, a mesh from a file) are left out: the plan draws their mesh as before.
+   */
+  footprints(storey) {
+    const out = new Map(), so = this.storeyOf(), rt = this.relTypeOf(), byType = new Map(), u = this.unitMm;
+    const local = (typeId) => {
+      if (byType.has(typeId)) return byType.get(typeId);
+      const lines = [];
+      try {
+        const ty = this.api.GetLine(this.mid, typeId, false);
+        for (const h of ty?.RepresentationMaps || []) {
+          const map = this.api.GetLine(this.mid, h.value, false), rep = map && this.api.GetLine(this.mid, map.MappedRepresentation.value, false);
+          if (!rep || String(val(rep.RepresentationIdentifier) || '') !== 'FootPrint') continue;
+          for (const ih of rep.Items || []) {
+            const set = this.api.GetLine(this.mid, ih.value, false);
+            for (const eh of set?.Elements || []) {
+              const pl = this.api.GetLine(this.mid, eh.value, false);
+              const pts = (pl?.Points || []).map((ph) => (this.api.GetLine(this.mid, ph.value, false)?.Coordinates || []).map((c) => Number(val(c)) || 0));
+              if (pts.length > 1) lines.push(pts);
+            }
+          }
+        }
+      } catch (e) { /* no drawing: the mesh is drawn */ }
+      byType.set(typeId, lines);
+      return lines;
+    };
+    for (const [id] of [...(this._psetIndexAll() || [])]) {
+      if (so.get(id) !== storey || !this.psetsOf(id)[PSETS.placement]) continue;
+      const typeId = rt.get(id)?.type; if (!typeId) continue;
+      const lines = local(typeId); if (!lines.length) continue;
+      const line = this.api.GetLine(this.mid, id, false);
+      const W = line?.ObjectPlacement ? this.api.GetWorldTransformMatrix(this.mid, line.ObjectPlacement.value) : [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+      const segs = [];
+      for (const pts of lines) {
+        const wp = pts.map(([x, y, z = 0]) => apply4(W, x, y, z).map((v) => v * u));
+        for (let i = 1; i < wp.length; i++) segs.push(...wp[i - 1], ...wp[i]);
+      }
+      if (segs.length) out.set(id, new Float64Array(segs));
+    }
+    return out;
+  }
+
   /** Shape of an occurrence: mapped items of each of the type's maps. */
   shapeFor(typeId) {
     const t = this.api.GetLine(this.mid, typeId, false);

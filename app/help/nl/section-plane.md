@@ -2,7 +2,7 @@
 title: Een IFC-model doorsnijden met een snijvlak
 summary: Snijd het 3D-model van boven, voor of opzij, of houd alleen wat binnen een snijkader of een volume van meerdere kaders met schuine vlakken ligt, om binnen te kijken. Verplaats de snede door te slepen of te typen, draai hem om, en kies wat de snede toont.
 keywords: doorsnede, snijvlak, snijkader, grips, slepen, marge, selectiekader, knipkader, snede, doorsnijden, plattegrondsnede, plattegrond, gevel, binnenkant, interieur, omdraaien, verschuiving, snijvolume, getrapte doorsnede, L-vormig, kantelen, schuine snede, schuin vlak, extra vlak
-from: 6315e71a
+from: 404982de
 ---
 
 ## Wat u gaat doen

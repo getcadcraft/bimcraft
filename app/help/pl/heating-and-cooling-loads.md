@@ -2,7 +2,7 @@
 title: Oszacowanie obciążeń grzewczych i chłodniczych
 summary: Strata ciepła każdego pomieszczenia, jego ogrzewanie w ciągu roku według stopniodni oraz szczyt chłodzenia, wyliczone z tego, co je ogranicza w modelu, i ze współczynnika U każdego elementu, z pokazanymi wszystkimi danymi wejściowymi. Narzędzie pomocnicze projektanta, a nie obliczenie zgodności z przepisami.
 keywords: energia, ogrzewanie, chłodzenie, strata ciepła, obciążenie cieplne, obciążenie chłodnicze, współczynnik U, przenikalność cieplna, stopniodni, HDD, wentylacja, wymiany powietrza, zyski wewnętrzne, zysk słoneczny, lambda, przewodność, izolacja, wstępny projekt, analiza, pomieszczenia, przestrzenie
-from: ec312d20
+from: 28bcb3f6
 ---
 
 Na karcie {{ui:Światło dzienne}}, po kliknięciu {{ui:Oblicz}}, otwórz {{ui:Obciążenia grzewcze i chłodnicze}} i kliknij {{ui:Oblicz obciążenia}}. Każde pomieszczenie dostaje swoją **stratę ciepła** w zimowy dzień projektowy, **ogrzewanie w ciągu roku** oraz **szczyt chłodzenia** w gorący dzień. Nic nie jest przesyłane; nic w modelu się nie zmienia, chyba że wpiszesz współczynnik U.

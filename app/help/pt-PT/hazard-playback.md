@@ -2,7 +2,7 @@
 title: Reproduzir uma inundação, vento ou sismo no edifício
 summary: Água a subir pelos compartimentos, pressão do vento em cada piso ou um sismo a abanar os pisos, reproduzidos numa planta ou num alçado com uma barra de tempo. Modelos simples com as suas pressuposições listadas; não é uma verificação regulamentar nem um dimensionamento estrutural.
 keywords: perigo, inundação, vento, sismo, sísmico, deriva, balanço, esforço transverso na base, nível da água, clima, cenário, nível do mar, reprodução, piso, período
-from: ff0d34d1
+from: cf376286
 ---
 
 A secção {{ui:Reprodução de perigos}} do painel esquerdo reproduz um perigo no modelo IFC aberto. Nada no modelo é alterado.

@@ -2,7 +2,7 @@
 title: Symboler, typer og aktiver, projektskabeloner og Quick Kits
 summary: Biblioteket har tre slags emner (Symboler, Typer, Aktiver). Tilføj en type til dit projekt, start fra en delt projektskabelon, tilføj et Quick Kit, og del dine egne via bibliotekets uploadside.
 keywords: bibliotek, symboler, typer, aktiver, type, vægtype, gulvtype, taktype, loftstype, projektskabelon, skabelon, quick kit, sæt, del, upload, version, ændringslog, LOD, klassifikation, licens, noter fra praksis
-from: e13b0e67
+from: 52213d1f
 ---
 
 ## Hvad du gør

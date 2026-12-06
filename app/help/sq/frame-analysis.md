@@ -2,7 +2,7 @@
 title: Analizo skeletin strukturor
 summary: Forcat, reaksionet dhe deformimet e trarëve, kolonave dhe mbajtëseve të modelit nën ngarkesat dhe kombinimet që vendos, të ruajtura në IFC. Një ndihmë analize, jo një kontroll kodi.
 keywords: analizë, njësi, këmbë dhe inç, njësi shfaqjeje, analizë strukturore, kontrolle projektimi, shfrytëzim, i valsuar, i saldueshëm, AISC 360, EN 1993-1-1, analizë skeleti, model analitik, metoda e ngurtësisë, ngarkesa, rast ngarkese, kombinim, ngarkesë e vdekur, ngarkesë e gjallë, pesha vetjake, reaksione, moment përkulës, prerje, forcë aksiale, deformim, formë e deformuar, mbajtëse, e ngulitur, e mbërthyer, çlirim, raport, pdf, csv, craftscript, frame3d, trarë, kolona, elementë
-from: b93b58c4
+from: 65507b1b
 ---
 
 Skeda {{ui:Analiza}} në të djathtë gjen forcat te trarët, kolonat dhe mbajtëset e modelit të hapur, reaksionet te bazat e kolonave dhe sa përkulen elementët, për ngarkesat që i jep.

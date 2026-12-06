@@ -2,7 +2,7 @@
 title: Envoyer une tuyauterie à un logiciel de calcul de contraintes ou d'isométries, et la relire (PCF)
 summary: Écrivez les tronçons de tuyauterie du modèle dans un fichier de composants de tuyauterie PCF, ou lisez un fichier PCF issu d'un logiciel de calcul de contraintes ou d'isométries, et dessinez sa tuyauterie sous forme de tronçons.
 keywords: pcf, fichier de composants de tuyauterie, calcul de contraintes, isométrie, isométries, export, import, tuyauterie, installation, tuyau acier, déplacer un projet, autre logiciel
-from: 24f91355
+from: 428995f1
 ---
 
 ## Ce que vous allez faire

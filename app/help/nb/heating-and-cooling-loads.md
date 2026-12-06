@@ -2,7 +2,7 @@
 title: Beregn varme- og kjølelaster
 summary: Varmetapet til hvert rom, oppvarmingen over et år etter graddager og kjøletoppen, fra det som avgrenser rommet i modellen og hvert elements U-verdi, med alle inndata vist. Et dimensjoneringshjelpemiddel, ikke en samsvarsberegning.
 keywords: energi, oppvarming, kjøling, varmetap, varmelast, kjølelast, U-verdi, varmegjennomgang, graddager, hdd, ventilasjon, luftvekslinger, interne varmetilskudd, solvarme, lambda, varmeledningsevne, isolasjon, tidlig prosjektering, analyse, rom
-from: ec312d20
+from: 28bcb3f6
 ---
 
 I fanen {{ui:Dagslys}}, etter {{ui:Beregn}}, åpner du {{ui:Varme- og kjølelaster}} og klikker på {{ui:Beregn lastene}}. Hvert rom får sitt **varmetap** på en kald dimensjonerende dag, sin **oppvarming over et år** og sin **kjøletopp** på en varm dag. Ingenting lastes opp, og ingenting i modellen endres med mindre du skriver inn en U-verdi.

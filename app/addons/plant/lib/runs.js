@@ -59,7 +59,7 @@ export function fromMep(r) {
   if (points.length < 2) return null;
   const ps = pipeSize(String(r.mat), String(r.cls), String(r.size));
   return {
-    guid: String(r.guid), id: r.id, tag: '', kind: 'pipe', system: String(r.system || ''), mat: String(r.mat || ''), cls: String(r.cls || ''), size: String(r.size || ''),
+    guid: String(r.guid), id: r.id, storey: r.storey || null, tag: '', kind: 'pipe', system: String(r.system || ''), mat: String(r.mat || ''), cls: String(r.cls || ''), size: String(r.size || ''),
     od: ps ? ps.od * 25.4 : 60, points, slope, parts: Array.isArray(r.parts) ? r.parts : [],
     valves: Array.isArray(r.valves) ? r.valves.filter((v) => v && Number.isFinite(Number(v.s)) && typeof v.kind === 'string').map((v) => ({ s: Number(v.s), kind: v.kind })) : [],
   };

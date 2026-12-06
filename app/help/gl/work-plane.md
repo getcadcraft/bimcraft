@@ -2,7 +2,7 @@
 title: O plano de traballo: definilo, mostralo, miralo de fronte
 summary: O plano de traballo é o plano que usan as liñas do modelo, o texto do modelo e o Visor do plano de traballo. Defínao nun nivel, nunha cara, nun plano de referencia con nome ou nunha liña; móstreo nas vistas; abra o visor para debuxar sobre un plano vertical.
 keywords: plano de traballo, definir plano de traballo, mostrar plano de traballo, plano de referencia, visor do plano de traballo, plano con nome, cara, nivel, plano vertical, plano en pé, debuxar sobre un muro, alzado, axustar, aliñamento, plano de ref
-from: 8aceee1d
+from: 0a10b5c2
 ---
 
 ## O que vai facer

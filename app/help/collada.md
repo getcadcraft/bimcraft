@@ -30,8 +30,8 @@ keywords: collada, dae, kmz, kml, google earth, blender, export, geolocation, ge
 | Building, storeys | Nested nodes, storeys in order of elevation; elements on no storey under "Unplaced" |
 | Each element | One node with its own mesh, named as in the model (its name, else its class and tag) |
 | Class, GlobalId, predefined type | In the node's extra data (profile IFC), with the exact name (profile ModelCraft) |
-| Colours | Materials, with transparency |
-| Units and axes | Metres, Z up. Level 0 of the model in front is at height 0 |
+| Colors | Materials, with transparency |
+| Units and axes | Meters, Z up. Level 0 of the model in front is at height 0 |
 
 The model stays near the origin across the ground, so programs that work in single precision show it without jitter. ModelCraft writes its Collada files with the same writer, and opens these files with their element names.
 

@@ -33,7 +33,7 @@ Every plan, the four elevations and every section go into one drawing, each with
 | Layer | What is on it |
 |---|---|
 | A-WALL | Wall outlines (0.50 mm) |
-| A-WALL-PATT | Wall fills and the hatching of wall layers, in their material colours |
+| A-WALL-PATT | Wall fills and the hatching of wall layers, in their material colors |
 | A-WALL-PHAS | Renovation phases: existing, to demolish (dashed), new |
 | A-CUT, A-CUT-PATT | Other elements the cut passes through, such as columns, slabs and stairs, and their fills |
 | A-BELOW | What is seen below the cut |
@@ -51,7 +51,7 @@ Every plan, the four elevations and every section go into one drawing, each with
 | A-SECT, A-SECT-PATT | What a section cuts, and its fills |
 | A-VIEW-TITL | View titles in a drawing set |
 
-- **Lines keep their weight, dash and colour.** A pen you set for the view (see [Pens](topic:trace-pens-stairs-obj)) keeps its weight, dash and colour on that object. Solid fills are solid hatches.
+- **Lines keep their weight, dash and color.** A pen you set for the view (see [Pens](topic:trace-pens-stairs-obj)) keeps its weight, dash and color on that object. Solid fills are solid hatches.
 - **Door swings are arcs** and grid bubbles are circles, not short straight lines.
 - **Text is text** (Arial, and Arial Bold for room names and grid tags), as high as it prints on paper times the scale. At 1:100, text 2 mm high on paper is 200 mm high in the drawing.
 - **Dimensions are dimensions.** Each one keeps its two points, where its line sits and the text BimCraft shows. The drawing's Standard dimension style is set for the same scale, with ticks.

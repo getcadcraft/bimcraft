@@ -2,7 +2,7 @@
 title: Pasang gambar raster di bawah denah
 summary: Tempatkan gambar raster PNG, JPEG, atau WebP (denah hasil pindai, sketsa, foto lokasi, foto udara) di bawah denah sebuah level atau pada bidang vertikal, skalakan dengan dua titik, pindahkan, putar, pudarkan, dan kunci, lihat dalam 3D dan dalam PDF denah, serta simpan bersama model dalam bundel.
 keywords: gambar, citra, latar belakang, PNG, JPEG, WebP, pindai, sketsa, foto, udara, denah tapak, skala, opasitas, kunci, alas, jiplak
-from: e3c78d1f
+from: 2f5ff5b4
 ---
 
 ## Tempatkan gambar raster

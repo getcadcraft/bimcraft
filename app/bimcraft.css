@@ -723,6 +723,18 @@ body:not([data-shell-tb="labels"]) .bc.bc-fit-compact :is(.bc-toolbar[data-toolb
 .bc-dialog { max-width: min(30rem, calc(100vw - 2rem)); padding: 1.1rem 1.25rem; color: var(--ink); background: var(--sheet); border: var(--pen-2) solid var(--ink); border-radius: var(--radius); }
 .bc-dialog-wide { max-width: min(60rem, calc(100vw - 2rem)); width: 100%; }
 .bc-dialog::backdrop { background: rgb(0 0 0 / .35); }
+/* Compact type in every dialog, the shell Settings size (owner 2026-12-03, after CivilCraft FX.806): labels, fields and buttons
+   took the page's base size (up to 125% on wide screens). Touch screens keep finger-sized buttons. */
+.bc-dialog { font-size: .8125rem; line-height: 1.4; }
+.bc-dialog :is(label, input, select, textarea) { font-size: .8125rem; }
+.bc-dialog .bc-dlg-field { font-size: .8125rem; font-weight: 500; }
+@media (pointer: fine) { .bc-dialog .btn-sm-cc { min-height: 2rem; padding: .3rem .75rem; font-size: .8125rem; } }
+/* One close button size in every dialog's title bar (owner 2026-12-03: "not consistent ... the same universal size"):
+   a 1.5rem square with a .8125rem x (owner: "large and ugly", made smaller), wherever the app drew it; finger-sized on touch screens. */
+.bc-dialog [class*="-head"] button:has(> .bi-x-lg:only-child, > .bi-x:only-child) { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 1.5rem; height: 1.5rem; min-width: 1.5rem; min-height: 1.5rem; padding: 0; margin: 0 -.25rem 0 auto; font-size: .8125rem; line-height: 1; color: var(--ink); background: transparent; border: var(--pen-1) solid transparent; border-radius: var(--radius); cursor: pointer; }
+.bc-dialog [class*="-head"] button:has(> .bi-x-lg:only-child, > .bi-x:only-child):hover { border-color: var(--line); background: var(--sheet); }
+.bc-dialog [class*="-head"] button:has(> .bi-x-lg:only-child, > .bi-x:only-child) > .bi { font-size: .8125rem; line-height: 1; }
+@media (pointer: coarse) { .bc-dialog [class*="-head"] button:has(> .bi-x-lg:only-child, > .bi-x:only-child) { width: 2.25rem; height: 2.25rem; min-width: 2.25rem; min-height: 2.25rem; } }
 .bc-dialog form { margin: 0; }
 /* SU.1994: Save as DWG or DXF (cad-export-ui.js): a shadow like every overlay, a white field */
 .bc-cad-dlg { width: min(26rem, calc(100vw - 2rem)); box-shadow: 0 .6rem 1.8rem rgb(0 0 0 / .28); }
@@ -1214,6 +1226,7 @@ dialog.bc-recover-float { position: fixed; inset: auto 1rem 1rem auto; margin: 0
 .bc-design-limitsec { margin-top: 1.2rem; }
 .bc-design-limits { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: .5rem .6rem; align-items: end; margin-top: .4rem; }
 .bc-design-limit { display: flex; flex-direction: column; gap: .15rem; font-size: var(--fs-sm); margin: 0; }
+.bc-design-living-head { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .5rem .6rem; align-items: end; margin: .4rem 0 .6rem; }
 .bc-design-limit input.form-control { background: var(--bs-body-bg, #fff); color: var(--bs-body-color, inherit); }
 
 /* 0.12 FX.306: the Multi-view style's four views (viewports-bimcraft.js): the real canvas sits in one quadrant, the other three are plain canvases */
@@ -1225,3 +1238,111 @@ dialog.bc-recover-float { position: fixed; inset: auto 1rem 1rem auto; margin: 0
 .vp3-label { position: absolute; z-index: 4; pointer-events: none; font-size: .78rem; line-height: 1; padding: .2rem .4rem; background: color-mix(in srgb, var(--sheet) 80%, transparent); color: var(--ink-2, #34404e); border-radius: 2px; }
 .vp3-label.is-active { color: var(--action, #1e48c8); font-weight: 600; }
 .vp3-four { background: var(--line, #8a949e); }
+
+/* 0.12.2 FX.718: the object snap list beside OBJ on the plan bar (snap-settings-ui.js) */
+.bc-mb-right > .bc-tool.bc-snap-caret { min-width: 0; width: 1.1rem; padding-inline: 0; margin-left: -.35rem; }
+.bc-mb-right > .bc-tool.bc-snap-caret .bi { font-size: .7rem; }
+.bc-snap-menu { position: fixed; z-index: 2100; min-width: 15rem; max-width: calc(100vw - 8px); max-height: calc(100vh - 8px); overflow: auto; padding: .4rem .55rem .5rem; background: var(--sheet, #fff); color: var(--ink, #111); border: 1px solid var(--line, #ccc); border-radius: 6px; box-shadow: 0 6px 22px rgba(0, 0, 0, .22); font-size: .85rem; }
+.bc-snap-menu-head { margin: 0 0 .3rem; font-weight: 600; }
+.bc-snap-menu-row { display: flex; align-items: center; gap: .4rem; padding: .15rem 0; cursor: pointer; }
+.bc-snap-menu .btn-line { margin-top: .4rem; }
+
+/* ---- Clash groups, saved results, rule sets (0.13 ORS5.3) ---- */
+.bc-clash-results li { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; }
+.bc-clash-results li > .bc-clash-row { flex: 1 1 12rem; }
+.bc-chip { display: inline-block; padding: 0 .4rem; border: var(--pen-1) solid var(--line); background: var(--sheet-2); color: var(--ink-2); font-size: var(--fs-sm); line-height: 1.5; white-space: nowrap; }
+.bc-chip-new { border-color: var(--ink); color: var(--ink); font-weight: 600; }
+.bc-chip-approved { font-style: italic; }
+.bc-chip-group { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; }
+.bc-clash-groups { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
+.bc-clash-groups li { padding: .3rem; border: var(--pen-1) solid var(--grid); display: grid; gap: .25rem; }
+.bc-clash-counts { display: flex; flex-wrap: wrap; gap: .25rem; margin: 0; }
+.bc-rules-edit { padding: .4rem; border: var(--pen-1) solid var(--line); background: var(--sheet-2); }
+/* MW.86: the clickable picture of a door or window in its wall */
+.opv { margin: 0; display: grid; gap: .2rem; justify-items: start; }
+.opv[hidden] { display: none; }
+.opv-svg { display: block; background: var(--sheet-2); border: var(--pen-1) solid var(--line); cursor: pointer; }
+.opv-svg:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 1px; }
+.opv-props { width: 100%; max-height: 15rem; }
+.opv-bar-wrap, .opv-bar { display: inline-block; }
+/* 2026-12-04 (owner): in the options bar a thumbnail the bar's height and a FIXED width (Flip beside it never moves); a click opens .opv-popout */
+.opv-tbtn { display: inline-flex; align-items: center; padding: 0; margin: 0; border: 0; background: none; cursor: pointer; vertical-align: middle; color: inherit; }
+.opv-tbtn[hidden] { display: none; }
+.opv-tbtn .opv { display: block; }
+.opv-thumb { width: 3.5rem; height: 1.625rem; pointer-events: none; }   /* the plan strip only (opening-preview-ui.js size 'thumb') */
+button.opv-tbtn { padding: 0; border: 0; background: none; min-height: 0; }
+.opv-tbtn .opv-cap { display: none; }
+.opv-tbtn:hover .opv-svg, .opv-tbtn[aria-expanded="true"] .opv-svg { border-color: var(--accent, #36c); }
+.opv-tbtn:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 1px; }
+.opv-popout { position: fixed; z-index: 1080; padding: .5rem; background: var(--sheet, Canvas); color: var(--ink, CanvasText); border: var(--pen-1) solid var(--line); box-shadow: 0 .4rem 1.2rem rgba(0, 0, 0, .18); }
+.opv-popout[hidden] { display: none; }
+.opv-pop { width: 16rem; height: auto; max-height: 18rem; }
+.opv-cap { font-size: .75rem; color: var(--muted, inherit); min-height: 1.1em; }
+.opv-wall { fill: var(--grid, #ccc); opacity: .55; }
+.opv-gap { fill: var(--sheet-2, #fff); }
+.opv-out { stroke: var(--accent, #36c); stroke-width: 6; vector-effect: non-scaling-stroke; }
+.opv-l, .opv-fr { stroke: currentColor; stroke-width: 1.6; vector-effect: non-scaling-stroke; fill: none; }
+.opv-thin, .opv-mark { stroke: currentColor; stroke-width: 1; vector-effect: non-scaling-stroke; fill: none; }
+.opv-dash { stroke: currentColor; stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.opv-arrow { stroke: currentColor; stroke-width: 2; vector-effect: non-scaling-stroke; marker-end: none; }
+.opv-ghost .opv-l, .opv-ghost .opv-thin, .opv-ghost .opv-dash { stroke: var(--accent, #36c); opacity: .75; stroke-width: 2; }
+.opv-ghost .opv-l { stroke-dasharray: 5 3; }
+.opv-zone { fill: transparent; stroke: none; }
+.opv-zone.cur { fill: var(--accent, #36c); fill-opacity: .06; }
+.opv-zone.on { fill: var(--accent, #36c); fill-opacity: .14; stroke: var(--accent, #36c); stroke-width: 1; vector-effect: non-scaling-stroke; }
+
+/* 0.13 MW.83: Project information (project-info-ui.js) */
+.bc-pi-dialog { width: min(64rem, 96vw); max-width: 96vw; max-height: 92vh; }
+.bc-pi-scroll { max-height: 58vh; overflow: auto; padding-right: .25rem; }
+.bc-pi-group { border: var(--pen-1) solid var(--line); border-radius: var(--radius); padding: .5rem; margin: 0 0 .6rem; background: var(--sheet-2); }
+.bc-pi-ghead, .bc-pi-add { display: flex; gap: .35rem; align-items: center; flex-wrap: wrap; margin: 0 0 .35rem; }
+.bc-pi-gname { font-weight: 600; flex: 1 1 12rem; }
+.bc-pi-field { display: grid; grid-template-columns: 1.2rem minmax(7rem, 12rem) 7.5rem minmax(9rem, 1fr) auto; gap: .3rem; align-items: center; padding: .15rem 0; border-top: var(--pen-1) solid transparent; }
+.bc-pi-field.is-over { border-top-color: var(--action); }
+.bc-pi-field.is-drag { opacity: .5; }
+.bc-pi-field[draggable="true"] .bc-pi-grip { cursor: grab; }
+.bc-pi-grip { text-align: center; color: var(--ink-2); user-select: none; }
+.bc-pi-acts { display: flex; gap: .25rem; align-items: center; }
+.bc-pi-row { margin: .5rem 0 0; }
+html.cc-phone .bc-pi-field { grid-template-columns: 1.2rem 1fr 1fr; }
+html.cc-phone .bc-pi-acts { grid-column: 1 / -1; flex-wrap: wrap; }
+
+/* 0.13 MW.114: crews, equipment and formwork on the 4D schedule */
+.bc-4d-hist .hb { fill: var(--ink-2); }
+.bc-4d-hist .hb.is-over { fill: var(--danger, #b3261e); }
+.bc-4d-hist .hl { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.bc-4d-h { margin: .6rem 0 .2rem; font-size: var(--fs-sm); }
+.bc-res-list, .bc-res-needs, .bc-res-short { list-style: none; margin: 0; padding: 0; }
+.bc-res-row { display: grid; grid-template-columns: minmax(0, 1fr) 4rem minmax(0, 1fr); gap: .2rem .4rem; align-items: end; padding: .3rem 0; font-size: var(--fs-sm); }
+.bc-res-row + .bc-res-row { border-top: var(--pen-1) solid var(--grid); }
+.bc-res-f { display: grid; gap: .1rem; min-width: 0; color: var(--ink-2); }
+.bc-res-f.is-name { grid-column: 1 / -1; }
+.bc-res-row .bc-input, .bc-res-row .select-cc { width: 100%; min-width: 0; }
+.bc-res-row .bc-linkbtn { justify-self: end; grid-column: 1 / -1; }
+.bc-res-needs { max-height: 12rem; overflow: auto; }
+.bc-res-needs li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: .1rem .4rem; padding: .15rem 0; align-items: center; }
+.bc-res-needs li .bc-muted { grid-column: 1 / -1; }
+.bc-res-needs input[aria-invalid="true"] { outline: var(--pen-1) solid var(--danger, #b3261e); }
+.bc-res-task { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); }
+.bc-res-moves { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.bc-res-moves th, .bc-res-moves td { text-align: left; padding: .1rem .3rem; border-bottom: var(--pen-1) solid var(--grid); }
+/* 0.13 MW.115: Time against the fee */
+.bc-fee-panel { position: fixed; z-index: 30; right: .75rem; bottom: 3.6rem; width: min(52rem, calc(100vw - 1.5rem)); max-height: 70vh; overflow: auto; display: grid; gap: .5rem; padding: .6rem .75rem; background: var(--sheet); color: var(--ink); border: var(--pen-1) solid var(--ink); border-radius: var(--radius); }
+.bc-fee-panel[hidden] { display: none; }
+.bc-fee-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.bc-fee-state { margin: 0; font-weight: 600; }
+.bc-fee-state.is-stopped { color: var(--ink-2); }
+.bc-fee-scroll { overflow-x: auto; }
+.bc-fee-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.bc-fee-table th, .bc-fee-table td { text-align: left; padding: .15rem .3rem; border-bottom: var(--pen-1) solid var(--grid); white-space: nowrap; }
+.bc-fee-table td.n { text-align: right; }
+.bc-fee-table tr.is-current { background: var(--sheet-2); }
+.bc-fee-in { font: inherit; width: 6rem; padding: .1rem .25rem; color: var(--ink); background: var(--sheet); border: var(--pen-1) solid var(--line); border-radius: var(--radius); }
+.bc-fee-name { width: 11rem; }
+.bc-fee-short { width: 4.5rem; }
+.bc-fee-in[aria-invalid="true"] { outline: var(--pen-1) solid var(--danger, #b3261e); }
+.bc-fee-bar { display: inline-block; width: 5rem; height: .6rem; background: var(--grid); border-radius: var(--radius); overflow: hidden; vertical-align: middle; }
+.bc-fee-fill { display: block; height: 100%; width: 0; background: var(--action); }
+.bc-fee-bar.is-over .bc-fee-fill { background: var(--warn, #b3261e); }
+.bc-fee-edit { border: var(--pen-1) solid var(--line); border-radius: var(--radius); }
+.bc-fee-days { margin: .3rem 0 0; padding-left: 1rem; font-size: var(--fs-sm); max-height: 9rem; overflow: auto; }

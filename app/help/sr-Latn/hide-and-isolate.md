@@ -2,7 +2,7 @@
 title: Sakrij, izoluj i prikaži providno elemente
 summary: Izaberite nekoliko elemenata, sakrijte ih, prikažite samo njih ili prikažite njih sa svim ostalim providnim, pa vratite sve na mesto.
 keywords: sakrij, izoluj, providno, providnost, duh, rendgen, prikaži sve, otkrij, izbor više elemenata, višestruki izbor, Ctrl klik, Shift klik, vidljivost
-from: 97e98b8c
+from: 08748fc5
 ---
 
 ## Šta ćete uraditi

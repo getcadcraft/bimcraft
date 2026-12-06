@@ -2,7 +2,7 @@
 title: Superficies e límites de superficie
 summary: Mida a superficie bruta do edificio ou a superficie alugable dentro de liñas de límite que debuxa ou toma dos muros, e liste as superficies nun cadro.
 keywords: superficie, superficies, límite de superficie, esquema de superficie, superficie bruta do edificio, GFA, alugable, planta de superficies, cadro de superficies, escoller muros, sen pechar
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## O que vai facer

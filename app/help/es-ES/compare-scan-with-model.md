@@ -2,7 +2,7 @@
 title: Comparar un escaneo con el modelo y el cronograma 4D
 summary: Juzgue cada elemento del modelo frente a una nube de puntos abierta (construido, en parte, falta, no alcanzado), vea el porcentaje construido, coloree el modelo según ello y, con un cronograma 4D cargado, liste lo que va con retraso o adelantado en el día 4D.
 keywords: escaneo, nube de puntos, avance, porcentaje completado, construido, falta, retrasado, adelantado, 4D, avance de obra, desviación, tal como construido, escaneo láser, dron, comparar
-from: 6fdc9003
+from: e1bb2ce0
 ---
 
 Abra un IFC, abra una nube de puntos junto a él (vea [Nubes de puntos](topic:point-clouds)) y colóquela sobre el modelo. La sección {{ui:Compare the scan with the model}} aparece en el panel derecho mientras haya una nube abierta.

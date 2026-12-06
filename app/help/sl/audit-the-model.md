@@ -2,7 +2,7 @@
 title: Preglejte model: prostori, oznake, LOD, kolizije in vmesniki
 summary: Zaženite pripravljene preglede za neimenovane prostore, manjkajoče oznake, elemente pod stopnjo razvoja, ki jo zahteva faza projekta, kolizije med strokami in vmesnike LOD 350. Samo nasveti: nič ni blokirano.
 keywords: revizija, pregled, neimenovan prostor, manjkajoča oznaka, oznaka, lod, stopnja razvoja, mejnik, faza, kolizija, stroka, koordinacija, vmesnik, lod 350, odprtina, nadpraga, naglavnik, prehod, zaščitna cev, cev, kanal, težave, poročilo o pregledu, svetovanje
-from: cc83a14d
+from: 89006c59
 ---
 
 ## Kaj boste naredili

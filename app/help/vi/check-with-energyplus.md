@@ -2,7 +2,7 @@
 title: Kiểm tra sưởi và làm mát bằng mô phỏng năng lượng
 summary: Ghi mô hình thành tệp EnergyPlus, hoặc chạy EnergyPlus phiên bản 26.2.0 trên đó trong trình duyệt, và so sánh tải thiết kế với công cụ ước tính nhanh về sưởi và làm mát. Đây là đánh giá thứ hai cho giai đoạn thiết kế sơ bộ, không phải tính toán tuân thủ.
 keywords: energyplus, mô phỏng năng lượng, ngày thiết kế, tải sưởi, tải làm mát, tệp thời tiết, epw, idf, khối nhiệt, năng lượng hằng năm, mô phỏng
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## Bạn sẽ làm gì

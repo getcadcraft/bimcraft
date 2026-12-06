@@ -2,7 +2,7 @@
 title: Prosjektfaser fra oppdragsbeskrivelse til byggeplassinstrukser
 summary: Start fra en oppdragsbeskrivelse med målarealer, og se om de er oppfylt eller mangler mens du tegner, sammenlign konseptalternativer mot den, koble spesifikasjoner og detaljer til typene, gjennomgå verkstedtegninger og registrer byggeplassinstrukser mot elementer.
 keywords: oppdragsbeskrivelse, romprogram, målareal, oppfylt, mangler, rom, konseptalternativer, alternativer, volumstudie, budsjett, spesifikasjon, spek, detalj, konstruksjonsdetalj, type, verkstedtegning, gjennomgang, godkjenn, send inn på nytt, byggeplassinstruks, revisjon, årsak, felt, fase
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## Hva du gjør

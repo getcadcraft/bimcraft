@@ -2,7 +2,7 @@
 title: "Aizkaru sistēmas: stiklotas sienas režģī ar stāvprofiliem"
 summary: "Zīmējiet aizkaru sistēmu kā sienu vai novietojiet to uz virsmas, pēc tam iestatiet tās režģa līnijas un stāvprofilus. Tā tiek saglabāta kā IfcCurtainWall ar saviem stikla laukiem un stāvprofiliem."
 keywords: "aizkaru sistēma, aizkaru siena, aizkaru režģis, stāvprofils, stiklojums, veikala fasāde, stikla siena, panelis, stikla lauks, pēc virsmas, virsma, masa, režģa līnija, solis, profils, šķērsprofils, IfcCurtainWall, IfcPlate, IfcMember"
-from: 99d6219c
+from: a67683ca
 ---
 
 ## Ko jūs darīsiet

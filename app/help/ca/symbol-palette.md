@@ -2,7 +2,7 @@
 title: La paleta de símbols
 summary: Trobeu símbols elèctrics i de fontaneria pel nom o pel dibuix, marqueu amb una estrella els que feu servir i col·loqueu-los al plànol amb un sol clic.
 keywords: paleta de símbols, botó de símbols de la barra d'eines, segueix el mur, símbols, símbols elèctrics, símbols de fontaneria, plànol de fontaneria, vàter, WC, lavabo, pica, banyera, dutxa, desguàs de terra, registre de neteja, aixeta de mànega, escalfador d'aigua, vàlvula, vàlvula de comporta, aigua freda, aigua calenta, desguàs, ventilació, estil de línia, preferits, cerca
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## Què hi fareu

@@ -2,7 +2,7 @@
 title: Pozrite si, čo sa opotrebúva za päťdesiat rokov
 summary: Okná, dvere, povrchové úpravy a strecha, ktoré model obsahuje, ich životnosť, roky výmeny a náklady podľa roka a ich súčasná hodnota, keď zadáte náklad na jednotku.
 keywords: životný cyklus, lifecycle, životnosť, výmena, údržba, náklady, súčasná hodnota, diskontná sadzba, inflácia, 50 rokov, okná, náter, strecha, povrchové úpravy, celý životný cyklus
-from: 1b849545
+from: 389136eb
 ---
 
 Sekcia {{ui:Pohľad na životný cyklus}} na ľavom paneli uvádza, čo model obsahuje a čo sa opotrebúva, a kedy sa to vymieňa počas študijného obdobia (zatiaľ 50 rokov). Nič v modeli sa nemení.

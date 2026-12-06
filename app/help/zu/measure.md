@@ -2,7 +2,7 @@
 title: Linganisa amabanga, izindawo zobuso nezindawo ku-3D
 summary: Linganisa phakathi kwamaphoyinti amabili emodelini ye-IFC ngokubamba izikhonwa nemiphetho, funda umehluko ngo-X, Y no-Z, futhi ulinganise indawo yobuso obuqondile.
 keywords: linganisa, ukulinganisa, ibanga, ubude, isilinganiso, indawo, indawo yobuso, ukubamba, isikhonwa, umphetho, ithephu, umbusi, ukukhululeka, indawo, ukuphakama, ilongithudi, ilathithudi, lat long, ukuhlangana, ukuguqulwa kwemephu, EPSG, ukuhlola umhlaba, eastings, northings, WGS 84, idatamu
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## Okuzokwenza

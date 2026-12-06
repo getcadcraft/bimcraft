@@ -2,7 +2,7 @@
 title: Verf materiaal op muure, vloere en dakke
 summary: Gee elemente 'n materiaal soos baksteen, sye, dakspaan, hout of teël, op die hele element of op een kant, gestoor in die IFC en gewys in weergegewe prente.
 keywords: verf, materiaal, materiale, afwerking, afwerkings, tekstuur, baksteen, sye, dakspaan, dakbedekking, hout, klip, teël, beton, pleister, gras, gruis, glas, metaal, muurkant, binne, buite, vloerafwerking, vertrek, oppervlakstyl
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Verf}} op die werkbalk maak die materiaalbiblioteek oor die 3D-aansig oop: baksteen en blok, sye, dakbedekking, hout, klip, teël, beton, pleister, grond, glas en metaal.

@@ -2,7 +2,7 @@
 title: နံရံများ၊ ကြမ်းပြင်များနှင့် ခေါင်မိုးများကို ဘောင်ခတ်ခြင်း
 summary: မော်ဒယ်မှ studs၊ plate များ၊ header များ၊ joist များ၊ rafter များ သို့မဟုတ် truss များ ဖန်တီးပြီး မော်ဒယ်နှင့်အတူ ထိန်းထားပါ။ နံရံများ၊ အပေါက်များ၊ ကြမ်းပြင် သို့မဟုတ် ခေါင်မိုး ပြောင်းသည့်အခါ ပြန်ဖန်တီးပြီး Lumber ဇယားသည် ဖြတ်ထားသော စာရင်း ဖြစ်သည်။
 keywords: TJI, I-joist, joist span table, ဇယား တင်ခြင်း, ဘောင်ခတ်ခြင်း, frame, stud, studs, plate, top plate, header, king stud, jack stud, trimmer, cripple, sill, blocking, corner, California corner, tee, joist, rim joist, band joist, trimmer, rafter, hip rafter, valley rafter, jack rafter, ridge board, ceiling joist, collar tie, truss, lumber, ဖြတ်စာရင်း, board feet, 2x4, 2x6, အကွာအဝေး, on center
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## လုပ်ဆောင်မည့်အရာ

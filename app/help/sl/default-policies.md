@@ -2,7 +2,7 @@
 title: "Privzete politike: nastavite, s čim se začne nova stavba"
 summary: Enkrat povejte, s katero vrsto zidu, etažami, prvim listom, oznakami LOD, enotami in orodjem se začne nova stavba, za metrske in imperialne projekte, ter delite politike v pisarni kot majhno datoteko.
 keywords: privzeto, privzete, privzete politike, politika, pisarniški standard, pisarniške privzete nastavitve, predloga, nova stavba, prva vrsta zidu, metrski zid, zidovina, LOD, raven razvoja, prvi list, papir, merilo, etaže, imena etaž, višina etaže, orodje za zid, enote, deljenje, izvoz, uvoz, json
-from: 42379aa5
+from: eeeb6b51
 ---
 
 ## Kaj boste naredili

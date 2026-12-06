@@ -2,7 +2,7 @@
 title: ລະຫັດການຈັດປະເພດ (Uniclass, OmniClass, UniFormat)
 summary: ໃຫ້ທຸກອົງປະກອບ ແລະ ປະເພດມີລະຫັດການຈັດປະເພດ, ເລືອກວ່າໂຄງການໃຊ້ລະບົບໃດ, ຊອກຕາຕະລາງ Uniclass ທີ່ມາພ້ອມແອັບ, ໂຫຼດຕາຕະລາງທີ່ມີໃບອະນຸຍາດຂອງສຳນັກງານທ່ານເອງ, ແລະ ສະແດງລະຫັດໃນຕາຕະລາງ. ລະຫັດຖືກຂຽນລົງໃນໄຟລ໌ IFC ສຳລັບຊອບແວອື່ນ.
 keywords: ການຈັດປະເພດ, ຈັດປະເພດ, ລະຫັດ, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, ຕາຕະລາງ, ລະຫັດອົງປະກອບ, ລະຫັດປະເພດ, ຄ່າເລີ່ມຕົ້ນ, IfcClassification, IfcClassificationReference, cobie, ຖັນຕາຕະລາງ, csv, ໃບອະນຸຍາດ, license
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## ສິ່ງທີ່ທ່ານຈະເຮັດ

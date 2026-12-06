@@ -2,7 +2,7 @@
 title: "Standardprinciper: ange vad en ny byggnad startar med"
 summary: Ange en gång vilken väggtyp, vilka nivåer, vilket första ritblad, vilka LOD-taggar, vilka enheter och vilket verktyg en ny byggnad startar med, för metriska och imperiska projekt, och dela principerna inom kontoret som en liten fil.
 keywords: standard, standardvärden, standardprinciper, princip, kontorsstandard, kontorsstandardvärden, mall, ny byggnad, första väggtyp, metrisk vägg, murverk, LOD, detaljeringsnivå, första ritblad, papper, skala, nivåer, våningshöjd, nivånamn, väggverktyg, enheter, dela, exportera, importera, json
-from: 42379aa5
+from: eeeb6b51
 ---
 
 ## Vad du gör

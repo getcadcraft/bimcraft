@@ -2,7 +2,7 @@
 title: Pintar materiales en muros, suelos y cubiertas
 summary: Dé a los elementos un material como ladrillo, revestimiento, tejas, madera o baldosa, en todo el elemento o en una cara, guardado en el IFC y mostrado en las imágenes renderizadas.
 keywords: pintar, material, materiales, acabado, acabados, textura, ladrillo, revestimiento, tejas, cubierta, madera, piedra, baldosa, hormigón, estuco, hierba, grava, vidrio, metal, cara de muro, interior, exterior, acabado de suelo, habitación, estilo de superficie
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Pintar}} de la barra de herramientas abre la biblioteca de materiales sobre la vista 3D: ladrillo y bloque, revestimientos, cubiertas, madera, piedra, baldosa, hormigón, estuco, terreno, vidrio y metal.

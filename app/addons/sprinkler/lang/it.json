@@ -35,5 +35,6 @@
   "room.model": "Locale dal modello",
   "room.pick": "Scegliere un locale…",
   "room.none": "Nessun locale nel modello",
-  "err.noroom": "Il locale non è più presente nel modello."
+  "err.noroom": "Il locale non è più presente nel modello.",
+  "hazard.option": "{label} — {density} mm/min su {area} m²"
 }

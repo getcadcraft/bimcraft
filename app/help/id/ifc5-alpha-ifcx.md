@@ -2,7 +2,7 @@
 title: Buka dan ekspor IFC5 alfa (file IFCX)
 summary: Opsi laboratorium untuk format file IFC5 alfa (.ifcx): buka file dengan lapisannya, lihat apa yang tidak dapat diperiksa oleh pembacaan, dan ekspor model yang terbuka. Formatnya masih berubah, jadi baca dulu.
 keywords: ifc5, ifcx, alfa, buildingsmart, json, lapisan, skema, laboratorium, kuantitas, qto, ekspor, impor
-from: cffe1669
+from: 410b2b5e
 ---
 
 IFC5 alfa (file berakhiran {{ui:.ifcx}}) adalah format file yang masih dirancang oleh buildingSMART. Formatnya belum final: file-filenya, dan cara kami membacanya, dapat berubah. Itulah sebabnya ini adalah opsi laboratorium dan membaca perlu dilakukan terlebih dahulu.

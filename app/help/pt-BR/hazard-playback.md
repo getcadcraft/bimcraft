@@ -2,7 +2,7 @@
 title: Reproduzir uma inundação, vento ou terremoto no edifício
 summary: Água subindo pelos ambientes, pressão do vento em cada pavimento ou um terremoto sacudindo os pavimentos, reproduzidos em uma planta ou elevação com um controle de tempo. Modelos simples, com suas premissas listadas; não são uma verificação de norma nem um projeto estrutural.
 keywords: risco, inundação, vento, terremoto, sísmico, deriva, deslocamento lateral, cortante na base, nível da água, clima, cenário, nível do mar, reprodução, pavimento, período
-from: ff0d34d1
+from: cf376286
 ---
 
 A seção {{ui:Reprodução de risco}} do painel esquerdo reproduz um risco no modelo IFC aberto. Nada no modelo é alterado.

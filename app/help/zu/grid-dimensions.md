@@ -2,7 +2,7 @@
 title: Linganisa igridi
 summary: Bonisa ibanga phakathi kwemigqa yegridi eseduze nosayizi jikelele wegridi kupulani walo lonke izinga, egcinwa ku-IFC futhi ilandela igridi uma imigqa ishintsha.
 keywords: igridi, izilinganiso zegridi, ilinganiso, ibanga, amabheyi, usayizi jikelele, amabhamuza, igridi yensika, ipulani, ishidi
-from: aaea5d08
+from: 731c6299
 ---
 
 ## Okuzokwenza

@@ -2,7 +2,7 @@
 title: Le plan de travail : le définir, l'afficher, le regarder de face
 summary: Le plan de travail est le plan qu'utilisent les lignes de modèle, le texte de modèle et la visionneuse du plan de travail. Définissez-le sur un niveau, une face, un plan de référence nommé ou une ligne ; affichez-le dans les vues ; ouvrez la visionneuse pour dessiner sur un plan vertical.
 keywords: plan de travail, définir plan de travail, afficher plan de travail, plan de référence, visionneuse plan de travail, plan nommé, face, niveau, plan vertical, dessiner sur un mur, dessin d'élévation, accrochage, alignement, plan de réf
-from: 8aceee1d
+from: 0a10b5c2
 ---
 
 ## Ce que vous allez faire

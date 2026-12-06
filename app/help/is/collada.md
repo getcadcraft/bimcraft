@@ -2,7 +2,7 @@
 title: Flytja líkanið út sem Collada eða fyrir Google Earth
 summary: Skrifaðu opnu IFC-líkönin sem Collada-skrá (.dae) fyrir Blender og önnur þrívíddarforrit, eða sem Google Earth pakka (.kmz) staðsettan þar sem líkanið er á kortinu.
 keywords: collada, dae, kmz, kml, google earth, blender, útflutningur, landstaðsetning, landtenging, breiddargráða, lengdargráða, staðsetning, þrívíddarforrit
-from: 81cfec09
+from: a8e0d703
 ---
 
 {{ui:Collada}} á verkfæraslánni (eða {{ui:Flytja út Collada (.dae, .kmz)…}} í {{ui:Skrá}}-valmyndinni í valmynda- og borðastílunum) skrifar það sem er opið sem Collada 1.4.1: sérhvert líkan sem er sýnt, þar með talin tengd líkön þar sem þú settir þau.

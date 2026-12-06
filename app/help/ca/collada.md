@@ -2,7 +2,7 @@
 title: Exporta el model com a Collada o per a Google Earth
 summary: Escriu els models IFC oberts com a fitxer Collada (.dae) per a Blender i altres programes 3D, o com a paquet de Google Earth (.kmz) col·locat on és el model al mapa.
 keywords: collada, dae, kmz, kml, google earth, blender, exporta, geolocalització, georeferència, latitud, longitud, ubicació, programes 3d
-from: 81cfec09
+from: a8e0d703
 ---
 
 {{ui:Collada}} a la barra d'eines (o {{ui:Exporta Collada (.dae, .kmz)…}} al menú Fitxer dels estils de menú i de cinta) escriu el que hi ha obert com a Collada 1.4.1: cada model que es mostra, els federats on els heu col·locat.

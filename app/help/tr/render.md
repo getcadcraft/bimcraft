@@ -2,7 +2,7 @@
 title: Modelin bir resmini render edin
 summary: 3B görünümün gün ışığı gibi bir resmini yapın: gökyüzü, sitenizin enlemindeki güneş, yumuşak gölgeler, cam pencereler; WebGPU ile grafik kartında ışın izlemeli, gökyüzü, kamera, ışık karıştırma, derecelendirme, sis ve bir render kuyruğuyla.
 keywords: render, ön ayar, sahne ön ayarı, iç mekân, dış mekân, kesit görünümü, gece, tek tıkla, render etme, ışın izleme, küresel aydınlatma, yansımalar, kırılma, yüksek kalite, fotogerçekçi, gerçekçi, resim, görüntü, png, durağan, gökyüzü, güneş, gün ışığı, gölgeler, yumuşak gölgeler, ortam kapanması, cam, pencereler, metal, malzemeler, pozlama, parlaklık, bulutlu, alacakaranlık, stüdyo, sunum, görselleştirme, webgpu, gürültü giderme, fiziksel gökyüzü, hdri, ies, alan derinliği, panorama, beyaz dengesi, ışık karıştırma, render öğeleri, exr, 16 bit png, sis, kostik, render kuyruğu
-from: beb74cc7
+from: fe98df4c
 ---
 
 {{ui:Render}} araç çubuğundaki düğme, 3B görünümün gün ışığı gibi bir resmini yapar: bir gökyüzü, sitenin enleminin güneşi nereye koyuyorsa orada güneş, yumuşak gölgeler, köşeleri karartan tüm gökyüzünden gelen ışık ve cam ya da metal gibi görünebilen renkler. Model ve dosya değiştirilmez.

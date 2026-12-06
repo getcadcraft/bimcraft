@@ -12,6 +12,7 @@
 import { mountCalc } from '../../../process/calc-ui.js';
 import * as CALC from '../../../process/calc.js';
 import { volumeMesh, volumesOf } from '../../../process/safety/zones.js';
+import { toStress, cleanSupport, TYPES } from './supports.js';
 
 export const IDS = ['vessel', 'pipestress', 'relief', 'consequence', 'area', 'bell', 'vessel2', 'pumptrip', 'pipestress2', 'relief2', 'blast', 'heavygas', 'packs', 'fittingk', 'compressor', 'npsh', 'network'];   // chem-draw_PART_4 added the round-4 engines (lib/process/calc4.js)
 const registry = { list: () => CALC.list().filter((c) => IDS.includes(c.id)), get: CALC.get, run: CALC.run, toCsv: CALC.toCsv, pickerOf: CALC.pickerOf };
@@ -25,13 +26,31 @@ export function zoneEquip(vol) {
   const m = volumeMesh(vol, { sides: 24 });
   return { type: 'zone', params: {}, ifc: { cls: 'IFCBUILDINGELEMENTPROXY', predefined: 'USERDEFINED' }, mesh: { verts: m.verts.map(([x, y, z]) => [x * 1000, y * 1000, z * 1000]), tris: m.tris }, nozzles: [], capacityM3: null, bbox: null };
 }
-/** A pipe run of the model ({ points mm, size, tag }) → the pipe stress input fields to merge: points (3-D, mm) and size; the rest stays the person's. */
-export function pickRun(runs) {
-  const r = (runs || []).filter((x) => x && Array.isArray(x.points) && x.points.length >= 2 && x.kind !== 'duct').sort((a, b) => b.points.length - a.points.length)[0];
+/**
+ * A pipe run of the model ({ points mm, size, tag, guid }) → the pipe stress input fields to merge: points (3-D, mm), size and supports.
+ * `supports` (0.13 FX.746) = the model's pipe supports as [{ run (GlobalId), s, type, params, guid }]: the run with the most of them is taken and they
+ * go in as the restraints ({ s, type anchor|rest|guide|spring, k?, mu? }); with none the run has two end anchors, as before.
+ * `load` (FX.809) = { contentsRho kg/m3, insulationKgPerM kg/m } from the supports' settings: the contents and insulation weigh on the supports, so they go into the stress input too.
+ * → { tag, guid, merge, picked: [support guids in the order of merge.supports] }
+ */
+export function pickRun(runs, supports = [], load = null) {
+  const ok = (runs || []).filter((x) => x && Array.isArray(x.points) && x.points.length >= 2 && x.kind !== 'duct');
+  const count = (r) => (supports || []).filter((q) => q.run === r.guid && !q.orphan).length;
+  const r = ok.sort((a, b) => count(b) - count(a) || b.points.length - a.points.length)[0];
   if (!r) return null;
   const pts = r.points.map((p) => [Number(p[0]) || 0, Number(p[1]) || 0, Number(p[2]) || 0]);
   const len = pts.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1], p[2] - pts[i - 1][2]) : 0), 0);
-  return { tag: r.tag || r.guid || 'run', merge: { points: pts, size: String(r.size || '4'), supports: [{ s: 0, type: 'anchor' }, { s: len, type: 'anchor' }] } };
+  const mine = (supports || []).filter((q) => q.run === r.guid && !q.orphan).sort((a, b) => a.s - b.s);
+  const stress = mine.length ? toStress(mine.map((q) => ({ ...q, params: cleanSupport(q)?.params || {}, type: q.type })).filter((q) => TYPES.includes(q.type))) : [{ s: 0, type: 'anchor' }, { s: len, type: 'anchor' }];
+  return { tag: r.tag || r.guid || 'run', guid: r.guid || '', picked: mine.map((q) => q.guid), merge: { points: pts, size: String(r.size || '4'), supports: stress, ...(load ? { contentsRho: Math.max(0, Number(load.contentsRho) || 0), insulationKgPerM: Math.max(0, Number(load.insulationKgPerM) || 0) } : {}) } };
+}
+/** A pipe stress result + the supports it was run with → the reactions each support got: [{ guid, weight [6], thermal [6], lifted }] (N and N·mm, on the pipe). */
+export function reactionsOf(result, picked) {
+  if (!result || !Array.isArray(result.supportNodes) || !result.reactions || !Array.isArray(picked) || result.supportNodes.length !== picked.length) return null;
+  return picked.map((guid, i) => {
+    const node = result.supportNodes[i], w = node && result.reactions.weight ? result.reactions.weight[node] : null, t = node && result.reactions.thermal ? result.reactions.thermal[node] : null;
+    return { guid, node, weight: w || [0, 0, 0, 0, 0, 0], thermal: t || [0, 0, 0, 0, 0, 0], lifted: !!node && !w };
+  });
 }
 /** The vessel calculator's result → a row for the equipment table: { type, params } from its `plant.*` lines. */
 export function vesselItem(result, tag = 'V-101') {
@@ -57,7 +76,8 @@ export function mountEngineering(el, ctx) {
   const actions = [
     { id: 'vessel', label: t('eng.add'), show: (id, last) => id === 'vessel' && !!last, run: (last) => { const it = vesselItem(last); if (!it) throw new Error(t('eng.novessel')); ctx.addEquipment(it); return { say: t('eng.added', { tag: it.tag }) }; } },
     { id: 'body', label: t('eng.body'), show: (id) => id === 'vessel2', run: (last, cur) => { const it = vessel2Item(cur); if (!it) throw new Error(t('eng.nobody')); ctx.addEquipment(it); return { say: t('eng.added', { tag: it.tag }) }; } },
-    { id: 'run', label: t('eng.run'), show: (id) => id === 'pipestress', run: () => { const p = pickRun(ctx.runs()); if (!p) throw new Error(t('eng.norun')); return { merge: p.merge, say: t('eng.filled', { tag: p.tag }) }; } },
+    { id: 'run', label: t('eng.run'), show: (id) => id === 'pipestress', run: () => { const p = pickRun(ctx.runs(), ctx.supports ? ctx.supports() : [], ctx.load ? ctx.load() : null); if (!p) throw new Error(t('eng.norun')); if (ctx.picked) ctx.picked(p); return { merge: p.merge, say: t(p.picked.length ? 'eng.filled.supports' : 'eng.filled', { tag: p.tag, n: p.picked.length }) }; } },
+    { id: 'reactions', label: t('eng.reactions'), show: (id, last) => id === 'pipestress' && !!(last && Array.isArray(last.lines) && last.lines.some((l) => /^supportNodes\[/.test(l.k))), run: (last, cur) => { const n = ctx.writeReactions ? ctx.writeReactions(cur) : null; return { say: n === null ? t('eng.reactions.none') : t('eng.reactions.working', { n }) }; } },
     { id: 'zones', label: t('eng.zones'), show: (id, last) => (id === 'consequence' || id === 'area') && !!(last && last.zones && last.zones.length), run: (last) => {
       const vols = volumesOf(last && last.zones); if (!vols.length) throw new Error(t('eng.nozones'));
       const n = ctx.writeZones(vols); return { say: n === null ? t('eng.nowrite') : t('eng.placed', { n }) };

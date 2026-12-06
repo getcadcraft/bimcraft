@@ -2,7 +2,7 @@
 title: Solarni PV nizovi, zasjenjenje i proizvodnja
 summary: Postavite solarne nizove na krovove ili na tlo, zasjenite ih prema modelu, procijenite godišnju energiju, dimenzionirajte stringove i izradite podatke jednopolne sheme. Sve ulazne vrijednosti su prikazane, a početni modul i gubici su generički.
 keywords: solar, pv, fotonaponski, niz, modul, krov, zasjenjenje, proizvodnja, kwh, kwp, dimenzioniranje stringova, izmjenjivač, jednopolna, jednopolni prikaz, nagib, azimut, razmak redova
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## Što ćete napraviti

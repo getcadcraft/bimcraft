@@ -2,7 +2,7 @@
 title: Mängder till TakeoffCraft
 summary: Ett klick skickar modellens mängder till TakeoffCraft — väggar per typ, tak efter lutad area, åsar, valmar och dalar, grunder, dörrar och fönster, skåp, elapparater, golvarea och kapplistan för virke — markerade på en plan av varje nivå, med yrkespaketens kalkylsammansättningar på posterna.
 keywords: mängdavtagning, mängder, kalkyl, kalkylering, materialförteckning, stycklista, takeoffcraft, väggarea, takarea, takrutor, grund, betong, kubikmeter, kubikyard, kapplista, virke, yrkespaket, kalkylsammansättning
-from: c5a745af
+from: 62170c53
 ---
 
 ## Vad du gör

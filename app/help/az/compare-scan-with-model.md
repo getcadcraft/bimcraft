@@ -2,7 +2,7 @@
 title: Skaneri modellə və 4D cədvəli ilə müqayisə edin
 summary: Modelin hər elementini açıq nöqtə buludu ilə müqayisə edin (qurulub, qismən, çatışmır, çatılmayıb), qurulma faizini görün, modeli buna görə rəngləyin və 4D cədvəl yüklənəndə 4D günündə nə geridə, nə qabaqda olduğunu siyahılayın.
 keywords: skan, nöqtə buludu, irəliləyiş, tamamlanma faizi, qurulub, çatışmır, cədvəldən geridə, cədvəldən qabaqda, 4D, sahə irəliləyişi, kənarlaşma, tikilmiş kimi, lazer skan, dron, müqayisə
-from: 6fdc9003
+from: e1bb2ce0
 ---
 
 IFC açın, yanında nöqtə buludunu açın (bax: [Nöqtə buludları](topic:point-clouds)) və onu modelin üzərinə yerləşdirin. Bulud açıq olduqda sağ paneldə {{ui:Skaneri modellə müqayisə et}} bölməsi görünür.

@@ -2,7 +2,7 @@
 title: Vertaa skannausta malliin ja 4D-aikatauluun
 summary: Arvioi jokainen mallin kohde suhteessa avoimeen pistepilveen (rakennettu, osittain, puuttuu, ei tavoitettu), näe rakennettu prosentti, väritä malli sen mukaan ja kun 4D-aikataulu on ladattu, listaa, mikä on jäljessä tai edellä 4D-päivänä.
 keywords: skannaus, pistepilvi, edistyminen, valmiusaste, rakennettu, puuttuu, aikataulusta jäljessä, aikataulun edellä, 4D, työmaan edistyminen, poikkeama, toteutunut, laserskannaus, drooni, vertaa
-from: 6fdc9003
+from: e1bb2ce0
 ---
 
 Avaa IFC, avaa pistepilvi sen viereen (katso [Pistepilvet](topic:point-clouds)) ja aseta se mallin päälle. Osio {{ui:Vertaa skannausta malliin}} ilmestyy oikeaan paneeliin, kun pistepilvi on auki.

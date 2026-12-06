@@ -2,7 +2,7 @@
 title: Kirim pipa ke program tegangan atau isometrik, dan membacanya kembali (PCF)
 summary: Tulis lintasan pipa model sebagai file komponen perpipaan PCF, atau baca file PCF dari program tegangan pipa atau isometrik dan gambar pipanya sebagai lintasan.
 keywords: pcf, file komponen perpipaan, tegangan pipa, isometrik, ekspor, impor, perpipaan, pabrik, pipa baja, pindahkan pekerjaan, perangkat lunak lain
-from: 24f91355
+from: 428995f1
 ---
 
 ## Yang akan Anda lakukan

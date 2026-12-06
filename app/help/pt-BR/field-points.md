@@ -2,7 +2,7 @@
 title: Pontos para locação e verificações as built
 summary: Numere os locais que uma equipe de campo vai locar a partir do modelo — centros de pilares, extremidades de paredes, chumbadores, luvas, qualquer elemento que você escolher — grave-os para uma estação total e depois leia de volta os pontos as built da equipe e veja o que está fora.
 keywords: pontos de layout, locação, locar, estação total, levantamento, arquivo de pontos, csv, txt, pnezd, penzd, xyz, norte, leste, cota, as built, verificação, tolerância, desvio, chumbadores, centros de pilares, extremidades de paredes, luvas, coordenadas topográficas, conversão cartográfica
-from: acea9606
+from: 00e14a8c
 ---
 
 O grupo {{ui:Points}} à direita cria os pontos que uma equipe loca em campo a partir do modelo aberto, e verifica os pontos que ela mede depois.

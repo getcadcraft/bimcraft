@@ -2,7 +2,7 @@
 title: Prehrajte povodeň, vietor alebo zemetrasenie na budove
 summary: Stúpanie vody cez miestnosti, tlak vetra na každé podlažie alebo otrasy podlaží pri zemetrasení, prehrávané na pôdoryse alebo pohľade s časovým posúvačom. Jednoduché modely so zoznamom predpokladov; nie kontrola normy ani statický návrh.
 keywords: riziko, povodeň, vietor, zemetrasenie, seizmický, odchýlka podlažia, kývanie, základová šmyková sila, hladina vody, klíma, scenár, hladina mora, prehrávanie, podlažie, perióda
-from: ff0d34d1
+from: cf376286
 ---
 
 Sekcia {{ui:Prehrávanie rizika}} v ľavom paneli prehráva riziko na otvorenom modeli IFC. Nič v modeli sa nemení.

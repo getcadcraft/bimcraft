@@ -2,7 +2,7 @@
 title: Atkurti potvynį, vėją ar žemės drebėjimą pastate
 summary: Vanduo kyla per patalpas, vėjo slėgis kiekviename aukšte arba žemės drebėjimas, drebinantis aukštus, atkuriami plane arba fasade su laiko slankikliu. Paprasti modeliai su išvardytomis prielaidomis; tai nėra kodo patikra ar konstrukcijos projektas.
 keywords: pavojus, potvynis, vėjas, žemės drebėjimas, seisminis, poslinkis, svyravimas, bazinė jėga, vandens lygis, klimatas, scenarijus, jūros lygis, atkūrimas, aukštas, periodas
-from: ff0d34d1
+from: cf376286
 ---
 
 Skyrius {{ui:Pavojaus atkūrimas}} kairiajame skydelyje atkuria pavojų atidarytame IFC modelyje. Modelyje nieko nekeičiama.

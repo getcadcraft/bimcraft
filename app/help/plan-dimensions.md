@@ -1,0 +1,63 @@
+---
+title: Dimensions and notes on the plan
+summary: Dimension between any two points, in a chain or around an angle, put a spot level on the plan, and write text with an arrow. Each one remembers what it was picked on and follows it when that moves.
+section: tasks
+order: 28
+keywords: dimension, dimension between two points, aligned dimension, horizontal dimension, vertical dimension, chain, chained dimension, continuous dimension, dimension this wall, angle, angular dimension, spot level, spot height, level mark, text, note, leader, arrow, annotate, dim, dimchain, dimangle, spot, text, leader, grid line, column centre, window edge, door edge, wall face, column center
+---
+
+## What you'll do
+
+Put the figures a builder needs on a floor plan: the distance from a wall face to a window edge, from a grid line to a column center, a whole wall's openings in one row, the angle of a slanted wall, the height of a floor, a note with an arrow to what it is about. They are all in {{ui:Annotate}} (the {{ui:Annotate}} menu of the toolbar, the {{ui:Annotate}} tab of the docked ribbon, the {{ui:Annotate}} menu or tab of the other layouts). Turn on {{ui:Draw}} and open a floor plan first.
+
+## They follow what they were picked on
+
+Each end of a dimension remembers what it was picked on: a wall face, center line or end, a door or window edge or center, a column center or corner, a grid line, the crossing of two grid lines, or a free point. Move, turn or mirror the wall, window or column and the dimension follows and its figure changes. If you delete what an end was picked on, that end stays where it was and becomes a free point, and the dimension is kept. A dimension only reads the model: changing one never moves a wall, and a pinned element is never touched by one.
+
+They are drawn on floor plans, ceiling plans and callouts, saved in the file and in the IFC export, printed on sheets and written to DWG and DXF. Text, figures and arrows are sized on paper, like every other annotation: see [Draw at full size, annotate by scale](topic:annotation-sizes). Each one is one undo step.
+
+## Dimension: between any two points
+
+1. Choose {{ui:Dimension}} (type `DIM`). Pick the direction in the bar: {{ui:Aligned}}, {{ui:Horizontal}} or {{ui:Vertical}}, and what to measure to ({{ui:Nearest}} takes the wall face nearest the pointer; or fix the finish face, core face or center line).
+2. Click the first point and the second. The pointer names what it is on: wall end, wall face, door edge, window center, column corner, grid line, free point.
+3. Click where the dimension line goes.
+
+## Chained dimension
+
+Choose {{ui:Chained dimension}} (`DIMCHAIN`), click point after point along one direction, press {{key:Enter}} or double-click to end the row, then click where the line goes. It is one dimension line with every part its own figure; tick {{ui:Overall line}} for a second line with the whole length.
+
+## Dimension this wall
+
+Choose {{ui:Dimension this wall}} (`DIMWALL`), click a wall, then click on the side of it where the chain goes. You get the wall's ends and the edges of each door and window in it as one chain on the face on that side, and a second line with its overall length. It works for interior walls and walls at an angle: the chain runs along the wall.
+
+## Angular dimension
+
+Choose {{ui:Angular dimension}} (`DIMANGLE`), click two walls, then click inside the angle you want: the figure is in degrees and follows the walls when they turn. Click away from walls to dimension three points instead (the corner, then a point on each side).
+
+## Spot level
+
+Choose {{ui:Spot level}} (`SPOT`) and click a point. The mark reads the floor height of the level the plan is on plus the {{ui:Offset}} you typed in the bar, from the project's zero or from the level ({{ui:Read from}}), with any text before and after it, in the project's units: metric reads +2.700, ±0.000, -0.150 in meters. Change any of it later in {{ui:Properties}}. (A spot level that reads the height of a stair landing or the ground is not built, and none can be put in an elevation or a section yet.)
+
+## Units on one dimension
+
+By default every dimension shows the drawing's units. To show one in other units, pick it (a {{ui:Dimension}}, {{ui:Chained dimension}}, {{ui:Spot level}}, or a wall's own dimension) and choose from the {{ui:Units}} list in {{ui:Properties}}: {{ui:Drawing units}} (the default), Feet and inches, Inches, Decimal feet, Millimeters, Centimeters or Meters. A dimension in other units than the drawing always prints its unit (for example 600 cm or 20'-1"), so nobody misreads a mixed sheet. The model stays in millimeters and the scale does not change. The choice is saved with the dimension, in the IFC file.
+
+When a change would make the drawing show a second unit, BimCraft asks {{ui:Use more than one unit on this drawing?}} with three answers:
+
+- **Use <unit> for all N dimensions**: every dimension takes that unit, and the drawing's units ({{ui:Entry units}}) switch to it so the view's own wall dimensions follow.
+- {{ui:Yes, mix units}}: keep the mix. It is not asked again until you open the file again.
+- {{ui:Leave it as it was}}: the change is not made.
+
+While a drawing mixes units, {{ui:Properties}} says "This drawing shows dimensions in N units" and lists them, with a unit list and {{ui:Unify units}}. {{ui:Unify units}} takes every per-dimension setting off in one undo step, so all dimensions show the drawing's units again (or the unit you picked in that list, which also becomes the drawing's {{ui:Entry units}}).
+
+## Text and leader
+
+{{ui:Text}} (`TEXT`): click where the text starts and write it in the box; a new line starts a new line. {{ui:Leader}} (`LEADER`): click what the arrow points at, then where the text starts, then write it. Edit the words, turn the text, or take the arrow off in {{ui:Properties}}.
+
+## Change one
+
+Click it with {{ui:Select}}. {{ui:Properties}} shows the figure, the line offset, the direction and what each end is on. Drag the round grip on the line to move a dimension line or an angle's arc; the square grips move text, the arrow's tip, or a spot level's point. {{key:Delete}} removes it.
+
+## Not built
+
+Dimension styles beyond what is here (arrows instead of ticks, fonts), radius and arc-length dimensions (they need an arc to measure and a place to put the figure; the plan has no arc element but the curved wall), and editing a figure to move the walls (use {{ui:Reference dimension}} for that: see [Wall assemblies and reference dimensions](topic:wall-assemblies)). The older {{ui:Reference dimension}} tool still works and old files read as before.

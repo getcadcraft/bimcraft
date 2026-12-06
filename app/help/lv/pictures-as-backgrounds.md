@@ -2,7 +2,7 @@
 title: Ievietot attēlu zem plāna
 summary: Novietojiet PNG, JPEG vai WebP attēlu (skenētu plānu, skici, objekta fotogrāfiju, aerofotogrāfiju) zem stāva plāna vai uz vertikālas plaknes, mērogu iestatiet pēc diviem punktiem, pārvietojiet, pagrieziet, mainiet caurspīdīgumu un bloķējiet, skatiet 3D un plāna PDF, un glabājiet to kopā ar modeli kopā.
 keywords: attēls, bilde, fons, PNG, JPEG, WebP, skenējums, skice, fotogrāfija, aerofotogrāfija, situācijas plāns, mērogs, caurspīdīgums, bloķēt, pamatne, izsekot
-from: e3c78d1f
+from: 2f5ff5b4
 ---
 
 ## Novietot attēlu

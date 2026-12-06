@@ -2,7 +2,7 @@
 title: Kagua joto na ubaridi kwa EnergyPlus
 summary: Andika modeli kama faili la EnergyPlus, au endesha EnergyPlus toleo 26.2.0 juu yake kwenye kivinjari, kisha linganisha mizigo yake ya usanifu na msaada wa haraka wa joto na ubaridi. Maoni ya pili kwa usanifu wa awali, si hesabu ya kufuata kanuni.
 keywords: energyplus, uigaji wa nishati, siku ya usanifu, mzigo wa joto, mzigo wa ubaridi, faili la hali ya hewa, epw, idf, uzito wa joto, nishati ya mwaka, igiza
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## Utakachofanya

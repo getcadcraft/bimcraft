@@ -2,7 +2,7 @@
 title: Caurules un gaisa vadi pret konstrukciju
 summary: Palaidiet gatavās sadursmju kopas, kurās caurules un gaisa vadi tiek salīdzināti ar sienām, plātnēm, sijām un kolonnām, atrodiet posmus, kas atrodas pārāk tuvu konstrukcijai salīdzinājumā ar to izolāciju un atstarpi, un uzskaitiet atveres, kas posmiem nepieciešamas caur sienām un plātnēm, kā CSV un BCF.
 keywords: mep, sadursme, sadursmju pārbaude, koordinācija, konstrukcija, sienas, plātnes, sijas, kolonnas, attālums, mīkstā sadursme, izolācija, atstarpe, atvere, caurejas, čaula, kodols, būvdarbi, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Ko darīsiet

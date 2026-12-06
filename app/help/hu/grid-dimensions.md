@@ -2,7 +2,7 @@
 title: Rács méretezése
 summary: A szomszédos rácsvonalak távolságának és a teljes rácsméretnek a megjelenítése minden szint alaprajzán, az IFC-ben mentve, és a vonalak változásakor a rácsot követve.
 keywords: rács, rácsméretek, méretezés, távolság, mezők, teljes méret, buborékok, oszlopháló, alaprajz, rajzlap
-from: aaea5d08
+from: 731c6299
 ---
 
 ## Mit fog csinálni

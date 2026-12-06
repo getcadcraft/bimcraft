@@ -325,5 +325,6 @@
   "eul.c.SE": "Zviedrija",
   "eul.c.CH": "Šveice",
   "eul.c.TR": "Turcija",
-  "eul.c.GB": "Apvienotā Karaliste"
+  "eul.c.GB": "Apvienotā Karaliste",
+  "eul.err.singular": "singulārs siltuma bilanss"
 }

@@ -2,7 +2,7 @@
 title: Buka dan eksport fail IFC5 alpha (IFCX)
 summary: Pilihan makmal untuk format fail IFC5 alpha (.ifcx): buka fail dengan lapisannya, lihat apa yang tidak dapat disemak oleh pembacaan, dan eksport model yang dibuka. Format ini masih berubah, jadi baca dahulu.
 keywords: ifc5, ifcx, alpha, buildingsmart, json, lapisan, skema, makmal, kuantiti, qto, eksport, import
-from: cffe1669
+from: 410b2b5e
 ---
 
 IFC5 alpha (fail berakhir dengan {{ui:.ifcx}}) ialah format fail yang masih direka oleh buildingSMART. Ia belum muktamad: fail, dan tafsiran kami terhadapnya, boleh berubah. Sebab itulah ini ialah pilihan makmal dan mengapa pembacaan perlu didahulukan.

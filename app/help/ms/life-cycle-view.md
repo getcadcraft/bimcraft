@@ -2,7 +2,7 @@
 title: Lihat apa yang usang dalam lima puluh tahun
 summary: Tingkap, pintu, kemasan dan bumbung yang dimiliki model, hayat perkhidmatannya, tahun setiap satu diganti, dan kos mengikut tahun serta nilai kininya apabila anda taip kos seunit.
 keywords: kitar hayat, hayat perkhidmatan, penggantian, penyelenggaraan, kos, nilai kini, diskaun, inflasi, 50 tahun, tingkap, cat, bumbung, kemasan, kos sepanjang hayat
-from: 1b849545
+from: 389136eb
 ---
 
 Bahagian {{ui:Life-cycle view}} dalam panel kiri menyenaraikan perkara dalam model yang akan usang dan bila ia diganti sepanjang tempoh kajian (50 tahun untuk permulaan). Tiada apa dalam model diubah.

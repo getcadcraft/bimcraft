@@ -2,7 +2,7 @@
 title: "Zadane politike: postavi s čim počinje nova zgrada"
 summary: Jednom kaži koji tip zida, nivoi, prvi list, LOD oznake, jedinice i alat nova zgrada počinje, za metričke i za imperijalne projekte, i dijeli politike u kancelariji kao mali fajl.
 keywords: zadano, zadane, zadane politike, politika, kancelarijski standard, kancelarijske zadane vrijednosti, šablon, nova zgrada, prvi tip zida, metrički zid, zidarija, LOD, nivo razvoja, prvi list, papir, razmjera, nivoi, visina sprata, nazivi nivoa, alat za zid, jedinice, dijeljenje, izvoz, uvoz, json
-from: 42379aa5
+from: eeeb6b51
 ---
 
 ## Šta ćete uraditi

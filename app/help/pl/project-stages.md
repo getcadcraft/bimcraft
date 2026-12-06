@@ -2,7 +2,7 @@
 title: Etapy projektu, od założeń do poleceń na budowie
 summary: Zacznij od założeń z powierzchniami docelowymi i sprawdzaj, czy są spełnione podczas rysowania, porównuj warianty koncepcji z założeniami, łącz specyfikacje i szczegóły z typami, przeglądaj rysunki warsztatowe i zapisuj polecenia na budowie przy elementach.
 keywords: założenia, zestawienie powierzchni, powierzchnia docelowa, spełniono, za mało, pomieszczenia, warianty koncepcji, warianty, bryła kubaturowa, budżet, specyfikacja, specyfikacja, szczegół, szczegół konstrukcyjny, typ, rysunek warsztatowy, przegląd, zatwierdź, ponowne złożenie, polecenie na budowie, rewizja, przyczyna, budowa, etap
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## Co zrobisz

@@ -2,7 +2,7 @@
 title: Układy paneli PV, zacienienie i uzysk
 summary: Umieść układy paneli słonecznych na dachach lub na gruncie, oblicz ich zacienienie z modelu, oszacuj roczną energię, dobierz stringi i przygotuj dane schematu jednokreskowego. Wszystkie dane wejściowe są pokazane, a moduł startowy i straty są ogólne.
 keywords: solar, fotowoltaika, pv, układ, moduł, dach, zacienienie, uzysk, kwh, kwp, dobór stringów, falownik, schemat jednokreskowy, jednokreskowy, nachylenie, azymut, odstęp między rzędami
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## Co zrobisz

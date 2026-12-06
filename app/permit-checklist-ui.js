@@ -33,7 +33,7 @@ export function mountChecklist(host, { changed = () => {} } = {}) {   // `change
     const ent = S.index.find((p) => p.id === id);
     if (!ent) {
       const raw = fromRegs(id);
-      if (raw) { const r = cleanChecklist(raw); S.packs.set(id, r.pack && r.pack.id === id ? r.pack : { bad: r.problems.length ? r.problems : ['its id is not ' + id] }); changed(); }
+      if (raw) { const r = cleanChecklist(raw); S.packs.set(id, r.pack && r.pack.id === id ? r.pack : { bad: r.problems.length ? r.problems : ['its id is not ' + id] }); changed(); } // i18n-ignore: a pack maker's validation reason (as line 40)
       return;
     }
     S.loading.add(id);

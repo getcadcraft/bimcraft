@@ -2,7 +2,7 @@
 title: Pintar materiais em paredes, pavimentos e coberturas
 summary: Dê aos elementos um material como tijolo, revestimento, telhas, madeira ou ladrilho, em todo o elemento ou só num lado, guardado no IFC e mostrado nas imagens renderizadas.
 keywords: pintar, material, materiais, acabamento, acabamentos, textura, tijolo, revestimento, telhas, cobertura, madeira, pedra, ladrilho, betão, reboco, relva, cascalho, vidro, metal, lado da parede, interior, exterior, acabamento de pavimento, compartimento, estilo de superfície
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Pintar}} na barra de ferramentas abre a biblioteca de materiais sobre a vista 3D: tijolo e bloco, revestimento, cobertura, madeira, pedra, ladrilho, betão, reboco, terreno, vidro e metal.

@@ -2,7 +2,7 @@
 title: Karbon terkandung dan biaya pada jadwal
 summary: Jumlahkan karbon terkandung model dari tabel faktor yang terbuka dan dapat disunting, dan sebarkan harga pada jadwal 4D menjadi kurva biaya dan arus kas. Keduanya dimulai dari nilai yang Anda ketik atau impor.
 keywords: karbon terkandung, karbon, co2, kgco2e, emisi, tabel faktor, epd, 5d, biaya, arus kas, kurva s, biaya jadwal, harga, harga takeoff
-from: 83e82840
+from: bda60204
 ---
 
 ## Karbon terkandung

@@ -168,7 +168,7 @@ export function importPcf(model) {
   }
   const P = (code, severity, n, text) => n && problems.push({ code, severity, vars: { n }, text: n + ' ' + text });
   P('pcf.import.reducer', 'note', reduced, 'reducer(s) are not carried: a size change starts a new run and the model lays its own reducer where two runs of different sizes meet.');
-  P('pcf.import.tee', 'note', tees, 'tee(s) or branch connection(s) became a branch run starting at the tee centre; the model lays its own tee.');
+  P('pcf.import.tee', 'note', tees, 'tee(s) or branch connection(s) became a branch run starting at the tee center; the model lays its own tee.');
   P('pcf.import.type', 'warning', unk, 'component(s) of a type this step does not turn into pipe runs were left out.');
   P('pcf.import.size', 'warning', sizes, 'run(s) have a bore that is not a standard pipe size; the nearest size was used.');
   if (!runs.length) problems.push({ code: 'pcf.import.none', severity: 'error', vars: {}, text: 'No straight pipe was found to build runs from.' });

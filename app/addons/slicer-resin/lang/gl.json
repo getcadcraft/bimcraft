@@ -1,5 +1,7 @@
 {
   "@locale": "gl",
+  "@name": "Galego",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Resina",
   "rs.h.settings": "Configuración de impresión en resina",
   "rs.h.preview": "Capas",

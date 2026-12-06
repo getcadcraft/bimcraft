@@ -2,7 +2,7 @@
 title: Wysyłanie rurociągu do programu wytrzymałościowego lub izometrii i odczyt z powrotem (PCF)
 summary: Zapisz trasy rurociągów modelu jako plik komponentów rurociągów PCF albo odczytaj plik PCF z programu do analizy naprężeń lub izometrii i narysuj jego rury jako trasy.
 keywords: pcf, plik komponentów rurociągów, analiza naprężeń, izometria, izometrie, eksport, import, rurociągi, instalacja, rura stalowa, przeniesienie zlecenia, inne oprogramowanie
-from: 24f91355
+from: 428995f1
 ---
 
 ## Co zrobisz

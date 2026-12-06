@@ -2,7 +2,7 @@
 title: ሞዴሉን እንደ Collada ወይም ለ Google Earth ላክ
 summary: ክፍት የሆኑ IFC ሞዴሎችን ለ Blender እና ለሌሎች 3D ፕሮግራሞች እንደ Collada (.dae) ፋይል፣ ወይም ሞዴሉ በካርታው ላይ ባለበት ቦታ የተቀመጠ እንደ Google Earth ጥቅል (.kmz) ይጻፉ።
 keywords: collada፣ dae፣ kmz፣ kml፣ google earth፣ blender፣ ላክ፣ ጂኦሎኬሽን፣ ጂኦ-ማጣቀሻ፣ ኬክሮስ፣ ኬንትሮስ፣ አድራሻ፣ 3d ፕሮግራሞች
-from: 81cfec09
+from: a8e0d703
 ---
 
 {{ui:Collada}} በመሳሪያ አሞሌው ላይ (ወይም በምናሌና ሪባን ስልቶች ውስጥ በ ፋይል ምናሌ ላይ {{ui:Export Collada (.dae, .kmz)…}}) ክፍት ያለውን ሁሉ እንደ Collada 1.4.1 ይጽፋል፦ የሚታየውን እያንዳንዱን ሞዴል፣ የተዋሃዱ ፌዴሬትድ ሞዴሎችን ደግሞ ባስቀመጡበት ቦታ።

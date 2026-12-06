@@ -407,6 +407,6 @@ export function writeMaterialX(list, { flavor = 'open_pbr' } = {}) {
     body.push(`  <surfacematerial name="${M}" type="material">\n    <input name="surfaceshader" type="surfaceshader" nodename="${SH}" />${dispRef}\n  </surfacematerial>`);
   }
   // i18n-ignore: a comment written into the .mtlx file (the MaterialX shader names)
-  const xml = `<?xml version="1.0"?>\n<!-- Written by CadCraft ModelCraft (MaterialX, ${flavor === 'standard_surface' ? 'Standard Surface' : 'OpenPBR Surface'}); textures are PNG beside this file, UVs in metres. -->\n<materialx version="${flavor === 'standard_surface' ? '1.38' : '1.39'}" colorspace="lin_rec709">\n${body.join('\n')}\n</materialx>\n`;
+  const xml = `<?xml version="1.0"?>\n<!-- Written by CadCraft ModelCraft (MaterialX, ${flavor === 'standard_surface' ? 'Standard Surface' : 'OpenPBR Surface'}); textures are PNG beside this file, UVs in meters. -->\n<materialx version="${flavor === 'standard_surface' ? '1.38' : '1.39'}" colorspace="lin_rec709">\n${body.join('\n')}\n</materialx>\n`;
   return { xml, files, notes };
 }

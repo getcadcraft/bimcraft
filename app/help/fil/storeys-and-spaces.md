@@ -2,7 +2,7 @@
 title: Ipakita at itago ang mga palapag, space at edge
 summary: I-off ang mga palapag para makita ang loob ng building, ipakita ang mga kuwarto at space, at i-on o i-off ang mga edge line.
 keywords: palapag, levels, sahig, itago, isolate, kuwarto, spaces, ifcspace, edges, visibility, section
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## Ano ang gagawin mo

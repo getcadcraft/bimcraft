@@ -2,7 +2,7 @@
 title: Luaj një përmbytje, erë ose tërmet mbi ndërtesën
 summary: Uji që ngrihet nëpër dhoma, presioni i erës mbi çdo kat, ose një tërmet që tund katet, luajtur në një planimetri ose fasadë me rrëshqitës kohor. Modele të thjeshta me supozimet e tyre të listuara; jo kontroll kodi ose projektim strukturor.
 keywords: rrezik, përmbytje, erë, tërmet, sizmik, zhvendosje ndërkatore, lëkundje, prerje bazë, nivel uji, klimë, skenar, nivel deti, luajtje, kat, periudhë
-from: ff0d34d1
+from: cf376286
 ---
 
 Seksioni {{ui:Luajtja e rrezikut}} i panelit të majtë luan një rrezik mbi modelin IFC të hapur. Asgjë në model nuk ndryshohet.

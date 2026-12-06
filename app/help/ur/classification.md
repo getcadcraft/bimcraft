@@ -2,7 +2,7 @@
 title: درجہ بندی کے کوڈز (Uniclass, OmniClass, UniFormat)
 summary: ہر عنصر اور قسم کو درجہ بندی کا کوڈ دیں، طے کریں کہ پروجیکٹ کون سے سسٹم استعمال کرتا ہے، ایپ کے ساتھ آنے والی Uniclass ٹیبلز میں تلاش کریں، اپنے دفتر کی لائسنس شدہ ٹیبلز لوڈ کریں، اور شیڈولز میں کوڈ دکھائیں۔ کوڈز دوسرے سافٹ ویئر کے لیے IFC فائل میں لکھے جاتے ہیں۔
 keywords: درجہ بندی, درجہ بند کریں, کوڈ, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, ٹیبل, عنصر کا کوڈ, قسم کا کوڈ, ڈیفالٹ کوڈ, IfcClassification, IfcClassificationReference, cobie, شیڈول کالم, csv, لائسنس, licence
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## آپ کیا کریں گے

@@ -2,7 +2,7 @@
 title: Arvioi lämmitys- ja jäähdytystehot
 summary: Jokaisen huoneen lämpöhäviö, vuotuinen lämmitys astepäivien mukaan ja jäähdytyshuippu mallissa sen rajaavista kohteista ja kunkin rakennusosan U-arvosta; kaikki lähtötiedot näytetään. Suunnittelun apuväline, ei vaatimustenmukaisuuslaskelma.
 keywords: energia, lämmitys, jäähdytys, lämpöhäviö, lämpökuorma, jäähdytyskuorma, U-arvo, lämmönläpäisykerroin, astepäivät, hdd, ilmanvaihto, ilmanvaihtokerrat, sisäiset lämpökuormat, auringonlämpö, lambda, lämmönjohtavuus, eristys, varhainen suunnittelu, analyysi, huoneet, tilat
-from: ec312d20
+from: 28bcb3f6
 ---
 
 Valitse välilehdessä {{ui:Päivänvalo}} ensin {{ui:Laske}}, avaa sen jälkeen {{ui:Lämmitys- ja jäähdytystehot}} ja napsauta {{ui:Laske tehot}}. Kullekin huoneelle saadaan **lämpöhäviö** kylmänä mitoituspäivänä, **vuotuinen lämmitys** ja **jäähdytyshuippu** kuumana päivänä. Mitään ei lähetetä, eikä mallissa muuteta mitään, ellet kirjoita U-arvoa.

@@ -2,7 +2,7 @@
 title: Deschiderea și exportul fișierelor IFC5 alpha (IFCX)
 summary: O opțiune de laborator pentru formatul de fișier IFC5 alpha (.ifcx): deschideți un fișier cu straturile sale, vedeți ce nu a putut verifica citirea și exportați modelele deschise. Formatul încă se schimbă, deci citiți mai întâi.
 keywords: ifc5, ifcx, alpha, buildingsmart, json, straturi, schemă, laborator, cantități, qto, export, import
-from: cffe1669
+from: 410b2b5e
 ---
 
 IFC5 alpha (fișier cu extensia {{ui:.ifcx}}) este formatul de fișier pe care buildingSMART îl proiectează încă. Nu este final: fișierele, și înțelegerea noastră a lor, se pot schimba. De aceea aceasta este o opțiune de laborator și de aceea citirea vine prima.

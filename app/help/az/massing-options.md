@@ -2,7 +2,7 @@
 title: Həcm variantları yan-yana saxlanılır
 summary: Eyni modeldə bir neçə həcm variantı saxlayın, birini cari variant edin, onu saytın tikinti xətləri və servitutları ilə yoxlayın, ModelCraft-dan həcm gətirin və seçilmiş variantı divar və döşəmələrə çevirin.
 keywords: həcm, kütlə, variant, variantlar, variantlar dəsti, sxem, konsept, konsept dizayn, mərhələ 2, alternativlər, variantları müqayisə et, cari variant, bina kütləsi, itələ çək, modelcraft, civilcraft, ümumi döşəmə sahəsi, oturacaq, həcm, kütləni inkişaf etdir, servitut, tikinti xətti, geri çəkilmə
-from: 69a01459
+from: 5cf06f59
 ---
 
 ## Nə edəcəksiniz

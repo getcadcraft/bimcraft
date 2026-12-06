@@ -2,7 +2,7 @@
 title: Semboller, tipler ve varlıklar, proje şablonları ve Hızlı Kitler
 summary: Kütüphanede üç tür öğe vardır (semboller, tipler, varlıklar). Projenize bir tip ekleyin, paylaşılan bir proje şablonuyla başlayın, bir Hızlı Kit ekleyin ve kendi öğelerinizi kütüphanenin yükleme sayfasından paylaşın.
 keywords: kütüphane, semboller, tipler, varlıklar, tip, duvar tipi, döşeme tipi, çatı tipi, tavan tipi, proje şablonu, şablon, hızlı kit, kit, paylaş, yükle, sürüm, değişiklik günlüğü, LOD, sınıflandırma, lisans, uygulamadan notlar
-from: e13b0e67
+from: 52213d1f
 ---
 
 ## Ne yapacaksınız

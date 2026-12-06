@@ -2,7 +2,7 @@
 title: Verberg, isoleer en sien deur elemente
 summary: Kies verskeie elemente, verberg hulle, wys net hulle, of wys hulle met alles anders deursigtig, en bring dan alles terug.
 keywords: verberg, isoleer, deursigtig, deurskynend, spook, x-straal, wys alles, weer wys, verskeie kies, meervoudige keuse, ctrl-klik, shift-klik, sigbaarheid
-from: 97e98b8c
+from: 08748fc5
 ---
 
 ## Wat jy gaan doen

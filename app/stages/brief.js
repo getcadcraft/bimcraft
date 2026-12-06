@@ -135,7 +135,7 @@ function writeProject(w, f) {
   if (f.site !== undefined) rows.push(['Site', 'IFCTEXT', cleanText(f.site, 300)]);
   if (f.budget !== undefined) { const b = num(f.budget, -1); if (!(b >= 0) || b > LIMITS.budget) refuse('brief.err.budget'); rows.push(['Budget', 'IFCREAL', b]); }
   if (f.currency !== undefined) rows.push(['Currency', 'IFCLABEL', clean(f.currency, 8)]);
-  if (f.programme !== undefined) rows.push(['Programme', 'IFCTEXT', cleanText(f.programme, 3000)]);
+  if (f.programme !== undefined) rows.push(['Program', 'IFCTEXT', cleanText(f.programme, 3000)]);
   if (f.notes !== undefined) rows.push(['Notes', 'IFCTEXT', cleanText(f.notes, 3000)]);
   if (f.tolerance !== undefined) { const t = num(f.tolerance, -1); if (!(t >= 0 && t <= 50)) refuse('brief.err.tolerance'); rows.push(['Tolerance', 'IFCREAL', t]); }
   if (f.efficiency !== undefined) { const e = num(f.efficiency); if (!(e > 0 && e <= 1)) refuse('brief.err.efficiency'); rows.push(['Efficiency', 'IFCREAL', e]); }

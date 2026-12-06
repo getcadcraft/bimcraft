@@ -22,5 +22,7 @@
   "bt.fit.note": "Provjeravaju se kutije opreme u odnosu na čvrsta tijela zidova, u tlocrtu i po visini. Vrata i prozori se ne provjeravaju, a tok ne zna za zidove.",
   "bt.carries": "Model zgrade sadrži prostorije, zidove i nivoe, ali ne i ponašanje mašina: brzine, vremena i logiku upravljanja određuju postavke u rasporedu i panel ispod. Ovo nije sigurnosna provjera.",
   "bt.undo.layout": "Raspored toka",
-  "bt.undo.anchor": "Mjesto rasporeda toka"
+  "bt.undo.anchor": "Mjesto rasporeda toka",
+  "bt.x": "X (mm)",
+  "bt.y": "Y (mm)"
 }

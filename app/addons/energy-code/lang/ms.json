@@ -204,5 +204,14 @@
   "ec.u.give.floor": "Guna U {si} W/m²K dalam kehilangan haba ({n} papak lantai, aras terendah)",
   "ec.u.env.note": "Butang siling menulis faktor-U jadual loteng bagi keseluruhan pemasangan ke setiap elemen bumbung (IfcRoof dan papak yang ditaip sebagai bumbung); butang lantai menulis faktor-U jadual lantai tinggi ke papak lantai aras terendah. Satu langkah buat asal bagi setiap satu. Papak siling rata di bawah loteng tidak ditulis: beri nilainya secara manual jika beban berhenti di situ.",
   "ec.u.done.roof": "U {si} W/m²K ({u} Btu/h·ft²·°F) ditulis ke {n} elemen bumbung.",
-  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) ditulis ke {n} papak lantai."
+  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) ditulis ke {n} papak lantai.",
+  "ec.err.no-model": "Buka model dahulu.",
+  "ec.err.u-range": "Faktor-U di luar julat.",
+  "ec.err.pack": "Pek kod tenaga tidak dapat dibaca: {why}",
+  "ec.lib.ribd.empty": "kosong",
+  "ec.lib.ribd.stray_end": "baris {n}: hujung tanpa objek",
+  "ec.lib.ribd.not_understood": "baris {n}: tidak difahami",
+  "ec.lib.ribd.value": "baris {n}: nilai tidak difahami",
+  "ec.lib.ribd.not_closed": "objek terakhir tidak ditutup",
+  "ec.lib.ribd.no_ruleset": "tiada baris peraturan"
 }

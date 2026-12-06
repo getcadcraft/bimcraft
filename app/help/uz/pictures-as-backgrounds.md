@@ -2,7 +2,7 @@
 title: Rasmni reja ostiga qoʻyish
 summary: PNG, JPEG yoki WebP rasmni (skanerlangan reja, eskiz, obyekt fotosurati, aerofoto) qavat rejasi ostiga yoki tik tekislikka joylashtiring, ikki nuqta bilan masshtablang, siljiting, buring, xiralashtiring va qulflang, uni 3D da va reja PDF da koʻring, hamda toʻplamda modelning yonida saqlang.
 keywords: rasm, tasvir, fon, PNG, JPEG, WebP, skan, eskiz, fotosurat, aerofoto, situatsion reja, masshtab, shaffoflik, qulflash, tagqatlam, kuzatish
-from: e3c78d1f
+from: 2f5ff5b4
 ---
 
 ## Rasmni joylashtirish

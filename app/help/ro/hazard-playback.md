@@ -2,7 +2,7 @@
 title: Redarea unei inundații, a vântului sau a unui cutremur asupra clădirii
 summary: Apa care urcă prin încăperi, presiunea vântului pe fiecare nivel sau un cutremur care zguduie nivelurile, redate pe un plan sau o elevație cu un glisor de timp. Modele simple, cu ipotezele enumerate; nu este o verificare normativă și nici un proiect structural.
 keywords: pericol, inundație, vânt, cutremur, seismic, deriva nivelului, balans, forță tăietoare de bază, nivel al apei, climă, scenariu, nivelul mării, redare, nivel, perioadă
-from: ff0d34d1
+from: cf376286
 ---
 
 Secțiunea {{ui:Redare a hazardului}} din panoul din stânga redă un pericol pe modelul IFC deschis. Nimic din model nu este modificat.

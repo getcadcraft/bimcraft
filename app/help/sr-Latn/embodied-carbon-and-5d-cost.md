@@ -2,7 +2,7 @@
 title: Ugrađeni ugljenik i troškovi na rasporedu
 summary: Zbrojite ugrađeni ugljenik modela iz otvorene tabele faktora koju možete menjati i rasporedite cene po 4D rasporedu u krivu troška i novčanog toka. Oba polaze od vrednosti koje ukucate ili uvezete.
 keywords: ugrađeni ugljenik, ugljenik, co2, kgco2e, emisije, tabela faktora, epd, 5d, trošak, novčani tok, s kriva, trošak rasporeda, cene, cene iz predmera
-from: 83e82840
+from: bda60204
 ---
 
 ## Ugrađeni ugljenik

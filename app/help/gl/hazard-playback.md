@@ -2,7 +2,7 @@
 title: Reproducir unha inundación, un vento ou un terremoto no edificio
 summary: Auga que sobe polas salas, presión do vento en cada piso ou un terremoto que sacode os pisos, reproducidos nunha planta ou nun alzado cun control de tempo. Modelos simples cos seus supostos listados; non é unha comprobación normativa nin un deseño estrutural.
 keywords: perigo, inundación, vento, terremoto, sísmico, deriva, balance, cortante na base, nivel da auga, clima, escenario, nivel do mar, reprodución, piso, período
-from: ff0d34d1
+from: cf376286
 ---
 
 A sección {{ui:Hazard playback}} do panel esquerdo reproduce un perigo sobre o modelo IFC aberto. Non se muda nada no modelo.

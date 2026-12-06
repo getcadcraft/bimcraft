@@ -2,7 +2,7 @@
 title: Adunarea cantităților, listarea elementelor și programarea spațiilor
 summary: Numărați elemente și adunați lungimile, ariile, volumele sau orice proprietate numerică, grupate după orice proprietate; listați câte un rând pe element; sau faceți un tabel centralizator al spațiilor cu ariile și volumele lor. Fiecare se descarcă ca CSV.
 keywords: cantitate, cantități, antemăsurătoare, totaluri, sumă, tabel centralizator, listă de cantități, boq, qto, csv, grupare după, numărare, lungime, arie, volum, spații, încăperi, tabel centralizator al încăperilor, tabel centralizator al ariilor, listă de elemente
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## Ce urmează să faceți

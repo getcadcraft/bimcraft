@@ -2,7 +2,7 @@
 title: "Gordynstelsels: glasmure op 'n rooster, met sprosse"
 summary: Teken 'n gordynstelsel soos 'n muur of lê een op 'n oppervlak, en stel dan die roosterlyne en sprosse. Dit word gestoor as 'n IfcCurtainWall met sy ruite en sprosse.
 keywords: gordynstelsel, gordynmuur, gordynrooster, spros, sprosse, beglazing, winkelfront, glasmuur, paneel, ruit, volgens oppervlak, oppervlak, massa, roosterlyn, spasiëring, profiel, dwarslyn, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## Wat jy gaan doen

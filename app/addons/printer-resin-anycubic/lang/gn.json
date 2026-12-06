@@ -1,5 +1,7 @@
 {
   "@locale": "gn",
+  "@name": "Avañeʼẽ",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX and PWS",
   "opt.flip": "Espejar la imagen",
   "opt.flip.off": "Nahániri",

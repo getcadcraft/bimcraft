@@ -2,7 +2,7 @@
 title: Verificar aquecimento e arrefecimento com EnergyPlus
 summary: Escrever o modelo como ficheiro EnergyPlus, ou executar o EnergyPlus versão 26.2.0 sobre ele no navegador, e comparar as cargas de projeto com a ajuda rápida de aquecimento e arrefecimento. Uma segunda opinião para o projeto inicial, e não um cálculo de conformidade.
 keywords: energyplus, simulação energética, dia de projeto, carga de aquecimento, carga de arrefecimento, ficheiro meteorológico, epw, idf, massa térmica, energia anual, simular
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## O que vai fazer

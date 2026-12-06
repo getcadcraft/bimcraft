@@ -14,7 +14,7 @@
 import { EQUIPMENT, EQUIPMENT_KINDS, equipmentDefaults, equipmentValues, buildEquipment, portsAt, readEquipment, placeEquipment, changeEquipment, removeEquipment, npsOd } from './equipment.js';
 import { checkConnections } from './connections.js';
 import { readPorts } from './ports.js';
-import { PIPE_SYSTEMS, DUCT_SYSTEMS, systemLabel } from '../mep-model.js';
+import { PIPE_SYSTEMS, DUCT_SYSTEMS, systemLabel, takeMepNotes } from '../mep-model.js';
 import { STEEL } from './tables.js';
 import { ModelWriter } from '../model-write.js';
 import { fmtLen, parseLen } from '../model-units.js';
@@ -264,6 +264,7 @@ export function mountEquipment(modelUi) {
     escape() { return false; },
     toolChanged() { Q.hover = null; bindRow(); },
     refresh() { read(); bindRow(); if (Q.issues) check(); },
+    settled() { for (const n of takeMepNotes()) A.host.status(t(n.key, n.fill), n.key === 'mep.move.open'); },   // FX.813: what a move of equipment did to its ducts
     ownKeys(set, k) { for (const e of Q.eqs) set.add(k + e.id); },
     snapCtx(ctx) { ctx.points = [...(ctx.points || []), ...here().flatMap((e) => e.ports.map((q) => [q.at[0], q.at[1]]))]; },
     scene,

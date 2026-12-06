@@ -2,7 +2,7 @@
 title: "Ilmastotulevaisuudet: tulva, kuumuus ja metsäpalo vuosina 2050 ja 2080"
 summary: Aja tulva, energiavuosi ja metsäpalon seulonta uudelleen tulevalla ilmastolla (skenaariot SSP2-4.5 ja SSP5-8.5, vuodet 2050 ja 2080) ilmastodatapaketista, esitettynä nykyhetken rinnalla.
 keywords: ilmasto, ilmastonmuutos, tulevaisuus, 2050, 2080, ssp, cmip6, skenaario, merenpinnan nousu, tulva, kuumuus, säätiedosto, epw, morph, energyplus, metsäpalo, maastopalo, palosää
-from: 224ecd08
+from: 2ca4d3c5
 ---
 
 Ilmastoluvut tulevat **datapaketista**, eivät itse sovelluksesta. Kytke {{ui:Ilmastotulevaisuudet}}-lisäosa päälle kohdassa Asetukset › Lisäosat tai lataa oma paketti tiedostona {{ui:Ilmastotulevaisuus}}-lohkossa.

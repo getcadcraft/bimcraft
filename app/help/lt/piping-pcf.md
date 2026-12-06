@@ -2,7 +2,7 @@
 title: Siuntimas į vamzdžių įtempių ar izometrijos programą ir nuskaitymas atgal (PCF)
 summary: Įrašykite modelio vamzdžių trasas kaip PCF vamzdynų komponentų failą arba nuskaitykite PCF failą iš vamzdžių įtempių ar izometrijos programos ir nubraižykite jo vamzdį kaip trasas.
 keywords: pcf, vamzdynų komponentų failas, vamzdžių įtempiai, izometrija, izometrijos, eksportas, importas, vamzdynai, įrenginys, plieninis vamzdis, darbo perkėlimas, kita programinė įranga
-from: 24f91355
+from: 428995f1
 ---
 
 ## Ką darysite

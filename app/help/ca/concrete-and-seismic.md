@@ -2,7 +2,7 @@
 title: Comprova elements de formigó i fes càrregues sísmiques
 summary: Configura les barres de bigues i pilars de formigó del model obert, comprova'ls segons ACI 318-19, calcula les forces laterals equivalents segons ASCE 7-22 en forjats rígids i vegeu la deriva de planta. Una ajuda perquè un enginyer ho comprovi.
 keywords: formigó, formigó armat, ACI 318, ACI 318-19, armadura, biga, pilar, tallant, estreps, sísmic, terratrèmol, força lateral equivalent, ELF, ASCE 7-22, deriva, deriva de planta, forjats, diafragma rígid, pes de planta, utilització, estructural, enginyer, anàlisi
-from: 2f342e72
+from: 2b979335
 ---
 
 Els blocs {{ui:Elements de formigó}} i {{ui:Càrregues sísmiques}} de la pestanya {{ui:Anàlisi}} comproven les bigues i els pilars de formigó armat de l'IFC obert, i calculen les forces horitzontals d'un terratrèmol sobre els forjats de la seva estructura. Són els mateixos blocs del DetailCraft, executats després de l'anàlisi de la pestanya {{ui:Anàlisi}}, i es desen a l'IFC amb la resta de configuracions d'anàlisi.

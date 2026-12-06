@@ -18,8 +18,10 @@
  *   Bricks or blocks and mortar (quantities/masonry.js) are counted for every wall type whose takeoff data has a unit length and
  *   height, under any method: `masonry` on a wallTypeAmounts row, three more columns in the takeoff schedule.
  */
-import { loopAt, ceilingLoop, area as loopArea } from './model-rooms.js';
+import { loopAt, ceilingLoop, inPoly, area as loopArea } from './model-rooms.js';
 import { readDrawnFloors } from './model-floors.js';
+import { bbLayout } from './beam-block.js';   // 0.13 MW.108
+import { noonSun, needed as shadeNeeded, wallOutAzimuth } from './sunshade.js';   // 0.13 MW.113
 import { wallType, typeName } from './model-walls.js';
 import { val } from './ifc-util.js';
 import { wallSideOf } from './model-schedule.js';
@@ -60,6 +62,18 @@ export function floorInputs(w, snap, loopsFor) {
     out.push({ id: f.id, storey: f.storey, kind: f.kind, source: f.mode === 'building' ? 'building' : 'room', thickness: f.thickness, outer: absArea(loop.poly), holes: [...(loop.holes || []).map(absArea), ...deductionsOf(w, f.id)] });
   }
   for (const f of readDrawnFloors(w)) out.push({ id: f.id, storey: f.storey, kind: f.kind, source: 'drawn', use: f.use, thickness: f.thickness, outer: absArea(f.points), holes: [...(f.openings || []).map((o) => absArea(o.points)), ...deductionsOf(w, f.id)] });
+  return out;
+}
+/** 0.13 MW.108: the beam-and-block floors (derived and drawn) with their layout: [{ id, storey, name, area, lay, frame }]. */
+export function beamblockInputs(w, snap, loopsFor) {
+  const out = [];
+  const add = (id, storey, name, poly, holes, frame) => { const lay = bbLayout(poly, holes, frame); if (!lay.error) out.push({ id, storey, name, frame, lay, area: lay.area }); };
+  for (const f of snap.derived?.floors || []) {
+    if (f.frame?.construction !== 'beamblock') continue;
+    const L = loopsFor(f.storey), loop = L && loopAt(f.mode === 'building' ? L.outlines : L.rooms, f.seed);
+    if (loop) add(f.id, f.storey, '', loop.poly, loop.holes || [], f.frame);
+  }
+  for (const f of readDrawnFloors(w)) if (f.frame?.construction === 'beamblock') add(f.id, f.storey, '', f.points, f.openings.map((o) => o.points), f.frame);
   return out;
 }
 export function ceilingInputs(w, snap, loopsFor) {
@@ -118,7 +132,7 @@ export function wallTypeAmounts(snap, { sideOf = null, countBy = 'reported', mea
   }).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export function quantitySchedules(snap, { floors = [], ceilings = [], sideOf = null, matName = null, fmtLen, fmtArea, t, unit = '', countBy = 'reported', measure = null, metric = true }) {
+export function quantitySchedules(snap, { floors = [], ceilings = [], stretch = [], beamblock = [], sideOf = null, matName = null, fmtLen, fmtArea, t, unit = '', countBy = 'reported', measure = null, metric = true }) {
   const R = (q) => measure?.rules?.[q] || null;
   const noteOf = (q) => (measure ? measure.note(q) : t('qty.rule.' + q));
   const H = (s) => (unit ? s + ' (' + unit + ')' : s);
@@ -194,5 +208,69 @@ export function quantitySchedules(snap, { floors = [], ceilings = [], sideOf = n
       '', anyMs.length ? whole(anyMs.reduce((s, r) => s + r.masonry.unitsOrder, 0)) : '', anyMs.some((r) => r.masonry.mortar !== null) ? fmtVol(anyMs.reduce((s, r) => s + (r.masonry.mortar || 0), 0)) : ''],
     note: t('qty.to.note') + ' ' + t('qty.ms.note') + (anyMs.some((r) => r.masonry.assumedLeaves) ? ' ' + t('qty.ms.assumed') : '') + ' ' + (measure ? measure.masonryNote : t('qty.m.masonry.count')) + ' ' + noteOf('wall.side'), rule: 'wall.side',
   };
-  return { floors: floorSch, finishes: finSch, walltakeoff: takeoffSch };
+  // ---- MW.55 stretch ceilings: one row a ceiling (stretch-read.js stretchTakeoff); the rules are in stretch-ceiling.js
+  const st = stretch.filter((x) => x.lay).sort((a, b) => levelIx(a.c.storey) - levelIx(b.c.storey) || a.c.id - b.c.id);
+  const roomOf = (x) => (snap.derived?.spaces || []).find((r) => r.storey === x.c.storey && Array.isArray(r.seed) && inPoly(r.seed[0], r.seed[1], x.loop.poly));
+  const roomName = (x) => { const r = roomOf(x); return r ? [r.number, r.name].filter(Boolean).join(' ') : ''; };
+  const sNums = st.map((x) => [x.lay.strips.length, x.lay.seamLength, x.lay.filmArea, x.lay.perimeter, x.lay.bars, x.lay.inside, x.lay.outside, x.platforms, x.finished]);
+  const sSum = (j) => sNums.reduce((n, r) => n + r[j], 0);
+  const stretchSch = {
+    title: t('qty.sch.stretch'),
+    head: [t('model.level'), t('qty.st.room'), t('qty.st.strips'), H(t('qty.st.seams')), t('qty.st.film'), H(t('qty.st.profile')), t('qty.st.bars'), t('qty.st.inside'), t('qty.st.outside'), t('qty.st.platforms'), H(t('qty.st.finished'))],
+    rows: st.map((x, i) => [levelName(x.c.storey), roomName(x), String(sNums[i][0]), fmtLen(sNums[i][1]), fmtArea(sNums[i][2]), fmtLen(sNums[i][3]), String(sNums[i][4]), String(sNums[i][5]), String(sNums[i][6]), String(sNums[i][7]), fmtLen(sNums[i][8])]),
+    nums: sNums,
+    ids: st.map((x) => x.c.id),
+    total: [TOTAL, '', String(sSum(0)), fmtLen(sSum(1)), fmtArea(sSum(2)), fmtLen(sSum(3)), String(sSum(4)), String(sSum(5)), String(sSum(6)), String(sSum(7)), ''],
+    note: t('qty.st.note'), rule: 'stretch',
+  };
+  // ---- MW.108 beam-and-block floors: one row a floor; a second table of beams by length to order over the project (beam-block.js)
+  const bb = beamblock.slice().sort((a, b) => levelIx(a.storey) - levelIx(b.storey) || a.id - b.id);
+  const m3 = (v) => (Math.round(v / 1e6) / 1000).toFixed(3);
+  const bNums = bb.map((x) => [x.area, x.lay.beamCount, x.lay.beamLength, x.lay.blocksWhole, x.lay.blocksCut, x.lay.toppingVolume]);
+  const bSum = (j) => bNums.reduce((n, r) => n + r[j], 0);
+  const beamblockSch = {
+    title: t('qty.sch.beamblock'),
+    head: [t('model.level'), t('qty.sch.floor'), N, t('qty.bb.col.beams'), H(t('qty.bb.col.beamlen')), t('qty.bb.col.whole'), t('qty.bb.col.cut'), t('qty.bb.col.top')],
+    rows: bb.map((x, i) => [levelName(x.storey), t('floorframe.cons.beamblock'), fmtArea(bNums[i][0]), String(bNums[i][1]), fmtLen(bNums[i][2]), String(bNums[i][3]), String(bNums[i][4]), m3(bNums[i][5])]),
+    nums: bNums, ids: bb.map((x) => x.id),
+    total: [TOTAL, '', fmtArea(bSum(0)), String(bSum(1)), fmtLen(bSum(2)), String(bSum(3)), String(bSum(4)), m3(bSum(5))],
+    note: t('qty.bb.note'), rule: 'beamblock',
+  };
+  const byLen = new Map();
+  for (const x of bb) for (const b of x.lay.beamLengths) byLen.set(b.orderLength, (byLen.get(b.orderLength) || 0) + b.count);
+  const lens = [...byLen.entries()].sort((a, b) => a[0] - b[0]);
+  const beamLensSch = {
+    title: t('qty.bb.lengths'),
+    head: [H(t('qty.bb.col.len')), t('qty.bb.col.count'), H(t('qty.bb.col.beamlen'))],
+    rows: lens.map(([len, n]) => [fmtLen(len), String(n), fmtLen(len * n)]),
+    nums: lens.map(([len, n]) => [len, n, len * n]), ids: lens.map(([len]) => bb.filter((x) => x.lay.beamLengths.some((b) => b.orderLength === len)).map((x) => x.id)),
+    total: [TOTAL, String(lens.reduce((n, [, c]) => n + c, 0)), fmtLen(lens.reduce((n, [l, c]) => n + l * c, 0))],
+    note: t('qty.bb.note'), rule: 'beamblock',
+  };
+  // ---- MW.113 sunshades: one row for each window that carries one (noon of the longest day, sunshade.js)
+  const shaded = (snap.openings || []).filter((o) => o.kind === 'window' && o.shade).sort((a, b) => levelIx(a.storey) - levelIx(b.storey) || a.wall - b.wall || a.offset - b.offset);
+  const sunNums = [], sunInfo = shaded.map((o) => {
+    const lat = Number.isFinite(o.shade.latitude) ? o.shade.latitude : snap.site?.lat;
+    const wall = (snap.walls || []).find((x) => x.id === o.wall);
+    if (!Number.isFinite(lat) || !wall) return null;
+    const site = { lat, lon: snap.site?.lon ?? 0, north: snap.site?.north };
+    const sun = noonSun(site);
+    return { sun, need: shadeNeeded(o.shade, o, sun, wallOutAzimuth(wall, o.face, site)) };
+  });
+  const size = (o) => (o.shade.kind === 'canopy' ? o.shade.projection : o.shade.kind === 'louvres' ? o.shade.blade : o.shade.depth);
+  const sunRows = shaded.map((o, i) => {
+    const inf = sunInfo[i], n = inf?.need;
+    const fill = n && n.fill !== undefined ? n.fill : null;
+    sunNums.push([o.width, size(o), fill, inf ? inf.sun.altitude : null]);
+    const yn = !n ? '' : n.reaches === null ? '' : n.reaches ? t('shade.yes') : t('shade.no');
+    return [o.mark || o.name || '', levelName(o.storey), t('shade.kind.' + o.shade.kind), fmtLen(o.width), fmtLen(size(o)), fill !== null ? fmtLen(fill) : (n && n.why === 'not-lit' ? t('shade.sch.notlit') : ''), yn, inf ? Math.round(inf.sun.altitude * 10) / 10 + '°' : ''];
+  });
+  const sunshadeSch = {
+    title: t('shade.sch.title'),
+    head: [t('shade.sch.mark'), t('model.level'), t('shade.kind'), H(t('model.ot.width')), H(t('shade.sch.size')), H(t('shade.sch.needed')), t('shade.sch.shaded'), t('shade.sch.sun')],
+    rows: sunRows, nums: sunNums, ids: shaded.map((o) => o.id),
+    total: [t('model.sch.count', { n: sunRows.length }), '', '', '', '', '', '', ''],
+    note: t('shade.note'), rule: 'sunshades',
+  };
+  return { floors: floorSch, finishes: finSch, walltakeoff: takeoffSch, stretch: stretchSch, beamblock: beamblockSch, beamlengths: beamLensSch, sunshades: sunshadeSch };
 }

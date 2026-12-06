@@ -22,7 +22,7 @@ Check a clearance, a wall length or the size of a face straight from the model, 
 ## What you should see
 
 - A line between the two points with its length on it, and in the bar the length with how far it goes along X, Y and Z (in the model's axes, Z up), all in the {{ui:Units}} chosen on the toolbar.
-- A face's area in square metres, on the face and in the bar.
+- A face's area in square meters, on the face and in the bar.
 - Labels stay on their measurements while you orbit, pan and zoom.
 - While you measure, clicks do not pick elements. A section plane or box still cuts the model, and you can measure what it shows, cut faces included.
 
@@ -39,7 +39,7 @@ Click {{ui:Location}} in the measure bar, then click a point on the model (it sn
 This needs a georeferenced model: one exported with map coordinates (a map conversion to a projected system with an EPSG code). A model that only has a site latitude and longitude gets an approximate position, worked out from the site's point and its true north, and the bar says so. With several models open, each point uses the georeference of its own model.
 
 :::note
-Moving between datums (for example GDA94 to WGS 84) is done without grid files, so it is good to a few metres; the status line says how good. The map coordinates themselves are exact.
+Moving between datums (for example GDA94 to WGS 84) is done without grid files, so it is good to a few meters; the status line says how good. The map coordinates themselves are exact.
 :::
 
 ## Common mistakes

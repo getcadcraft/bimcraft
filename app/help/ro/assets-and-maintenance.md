@@ -2,7 +2,7 @@
 title: Păstrarea datelor despre resurse și a unei evidențe de întreținere în model
 summary: Folosiți modelul IFC predat pentru exploatarea clădirii: producător, model, număr de serie, garanție și durată de viață pentru echipamente și corpuri, plus o evidență a lucrărilor de întreținere efectuate, toate scrise în IFC.
 keywords: predare, certificat de terminare, certificat de ocupare, as-built, pachet de predare, resurse, registru de resurse, administrarea facilității, fm, exploatare, întreținere, service, garanție, număr de serie, cod de bare, producător, model, durată de viață, cobie, geamăn digital, întârziat, scadent, comandă de lucru
-from: b84ac492
+from: ff3ac957
 ---
 
 Fila {{ui:Resurse}} din panoul din dreapta transformă modelul IFC deschis într-o evidență a echipamentelor clădirii. Totul este scris în IFC însuși, în seturile de proprietăți și sarcinile proprii IFC, astfel încât următorul program care deschide fișierul le citește și el. Nu se încarcă nimic și nu este nevoie de server: salvați IFC-ul pentru a-l păstra.

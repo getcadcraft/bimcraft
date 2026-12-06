@@ -2,7 +2,7 @@
 title: Comparer un scan avec le modèle et le planning 4D
 summary: Évaluez chaque élément du modèle par rapport à un nuage de points ouvert (construit, en partie, manquant, non atteint), voyez le pourcentage construit, colorez le modèle en conséquence et, avec un planning 4D chargé, listez ce qui est en retard ou en avance au jour 4D.
 keywords: scan, nuage de points, avancement, pourcentage d'achèvement, construit, manquant, en retard, en avance, 4D, avancement sur chantier, écart, tel que construit, scan laser, drone, comparer
-from: 6fdc9003
+from: e1bb2ce0
 ---
 
 Ouvrez un IFC, ouvrez un nuage de points à côté (voir [Nuages de points](topic:point-clouds)) et placez-le sur le modèle. La section {{ui:Comparer le scan avec le modèle}} apparaît dans le panneau de droite pendant qu'un nuage est ouvert.

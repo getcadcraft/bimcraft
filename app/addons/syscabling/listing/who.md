@@ -1,0 +1,4 @@
+- An electronic or electrical engineer designing security cameras, access control, networks, sound or automation in a building and wanting it in the BIM model rather than a drawing.
+- A systems integrator who needs the device locations, the cable runs and the cabinet connections in one model to hand to the installer.
+- A designer checking PoE budgets, voltage drops, battery sizes and spare ports before ordering equipment.
+- A student learning how devices, cables, carriers and cabinets join up.

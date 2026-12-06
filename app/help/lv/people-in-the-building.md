@@ -2,7 +2,7 @@
 title: Virzīt cilvēkus caur ēku
 summary: Evakuācija vai parastas dienas ierašanās caur jūsu telpām, durvīm un kāpnēm, ar rindām tur, kur ēka sašaurinās, garākais gājiens līdz izejai no katras telpas un atradumi kā Problēmas. Rupjs pūļa modelis projektēšanas lēmumiem, nevis ugunsdrošības sertifikāts.
 keywords: cilvēki, evakuēšanās, izeja, izbēgšana, gājiena attālums, rinda, plūsma, durvju platums, kāpnes, ierašanās, sašaurinājums, simulācija, iemītnieki, gājējs, kas būtu, ja, bloķētas durvis
-from: 84aa8920
+from: 7edf7023
 ---
 
 Sadaļa {{ui:Cilvēki ēkā}} kreisajā panelī virza cilvēkus caur atvērtā IFC modeļa telpām, durvīm un kāpnēm. Modelī nekas netiek mainīts un nekas netiek augšupielādēts.

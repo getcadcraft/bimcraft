@@ -2,7 +2,7 @@
 title: Küte- ja jahutuskoormuste hindamine
 summary: Iga ruumi soojuskadu, tema küte aasta jooksul kraadpäevade järgi ja jahutuse tipp, mudeli piirete ja iga elemendi U-väärtuse järgi, kõik sisendid nähtaval. Projekteerimisabivahend, mitte vastavusarvutus.
 keywords: energia, küte, jahutus, soojuskadu, soojuskoormus, jahutuskoormus, U-väärtus, soojusläbivuskoefitsient, kraadpäevad, hdd, ventilatsioon, õhuvahetus, sisemised soojusvood, päikesesoojus, lambda, soojusjuhtivus, soojustus, esialgne projekteerimine, analüüs, ruumid
-from: ec312d20
+from: 28bcb3f6
 ---
 
 Vahekaardil {{ui:Päevavalgus}} avage pärast {{ui:Arvuta}} jaotis {{ui:Küttekoormused ja jahutuskoormused}} ja klõpsake {{ui:Arvuta koormused}}. Iga ruum saab oma **soojuskao** külmal projekteerimispäeval, oma **küte aasta jooksul** ja oma **jahutuse tipu** kuumal päeval. Midagi ei laadita üles; mudelis midagi ei muutu, kui just ei sisesta U-väärtust.

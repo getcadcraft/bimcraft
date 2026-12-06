@@ -2,7 +2,7 @@
 title: Pintar materiales en muros, pisos y techos
 summary: Asigne a los elementos un material como ladrillo, revestimiento, tejas, madera o azulejo, en todo el elemento o en un solo lado, guardado en el IFC y visible en las imágenes renderizadas.
 keywords: pintar, material, materiales, acabado, acabados, textura, ladrillo, revestimiento, tejas, cubierta, madera, piedra, azulejo, concreto, estuco, pasto, grava, vidrio, metal, lado del muro, interior, exterior, acabado de piso, habitación, estilo de superficie
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Pintar}} en la barra de herramientas abre la biblioteca de materiales sobre la vista 3D: ladrillo y bloque, revestimientos, cubiertas, madera, piedra, azulejo, concreto, estuco, terreno, vidrio y metal.

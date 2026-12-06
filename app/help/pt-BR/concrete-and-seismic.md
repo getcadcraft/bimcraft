@@ -2,7 +2,7 @@
 title: Verificar elementos de concreto e criar cargas sísmicas
 summary: Configure as barras de vigas e pilares de concreto do modelo aberto, verifique-os pela ACI 318-19, gere forças laterais equivalentes pela ASCE 7-22 em pisos rígidos e veja a deriva entre pavimentos. Um auxílio para um engenheiro verificar.
 keywords: concreto, concreto armado, ACI 318, ACI 318-19, armadura, viga, pilar, cisalhamento, estribos, sísmico, terremoto, força lateral equivalente, ELF, ASCE 7-22, deriva, deriva entre pavimentos, pisos, diafragma rígido, peso do pavimento, utilização, estrutural, engenheiro, análise
-from: 2f342e72
+from: 2b979335
 ---
 
 Os blocos {{ui:Elementos de concreto}} e {{ui:Cargas sísmicas}} na guia {{ui:Análise}} verificam as vigas e os pilares de concreto armado do IFC aberto, e geram as forças horizontais de um terremoto sobre os pisos do seu pórtico. São os mesmos blocos do DetailCraft, executados depois da análise da guia {{ui:Análise}}, e salvos no IFC junto com as outras configurações de análise.

@@ -2,7 +2,7 @@
 title: Vykreslenie obrazu modelu
 summary: Vytvorte denný obraz 3D pohľadu: oblohu, slnko vo výške podľa zemepisnej šírky lokality, mäkké tiene, sklenené okná; s WebGPU sledovanie lúčov (path tracing) na grafickej karte, s oblohami, kamerou, miešaním svetiel, úpravou tónov, hmlou a radom vykresľovania.
 keywords: vykreslenie, predvoľba, predvoľby, predvoľba scény, interiér, exteriér, pohľad na rez, noc, jedno kliknutie, vykresľovanie, sledovanie lúčov, path tracing, ray tracing, globálne osvetlenie, odrazy, lom svetla, vysoká kvalita, fotografia, fotorealistický, realistický, obraz, obrázok, png, statický, obloha, slnko, denné svetlo, tiene, mäkké tiene, ambientná okluzia, sklo, okná, kov, materiály, expozícia, jas, zamračené, súmrak, štúdio, prezentácia, vizualizácia, webgpu, odšumenie, fyzikálna obloha, hdri, ies, hĺbka ostrosti, panoráma, vyváženie bielej, miešanie svetiel, prvky vykreslenia, exr, 16-bitový png, hmla, kaustiky, rad vykresľovania
-from: beb74cc7
+from: fe98df4c
 ---
 
 {{ui:Vykresliť}} na paneli nástrojov vytvorí obraz 3D pohľadu, ktorý vyzerá ako denné svetlo: oblohu, slnko tam, kde ho podľa zemepisnej šírky lokality postaví, mäkké tiene, svetlo z celej oblohy, ktoré stmavuje rohy, a farby, ktoré môžu pôsobiť ako sklo alebo kov. Model ani súbor sa nemenia.

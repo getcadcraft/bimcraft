@@ -2,7 +2,7 @@
 title: Paleta simbola
 summary: Pronađite električne i vodovodne simbole po nazivu ili slici, označite zvjezdicom one koje koristite i postavite ih u tlocrt jednim klikom.
 keywords: paleta simbola, gumb trake simbola, zid slijedi, simboli, električni simboli, vodovodni simboli, vodovodni tlocrt, WC školjka, WC, umivaonik, sudopera, kada, tuš, podni slivnik, revizijski otvor, slavina za crijevo, bojler, ventil, zasunski ventil, hladna voda, topla voda, otpad, odzračnik, stil linije, favoriti, pretraga
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## Što ćete napraviti

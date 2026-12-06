@@ -2,7 +2,7 @@
 title: Mahuvariandid kõrvuti
 summary: Hoia mitut mahuvarianti samas mudelis, määra üks praegiseks, kontrolli seda koha ehitusjoonte ja servituutide vastu, too mahud ModelCraftist ja arenda valitud variant seinteks ja põrandateks.
 keywords: mahud, mass, variant, variandid, variantide komplekt, skeem, kontseptsioon, kontseptsiooni disain, 2. etapp, alternatiivid, variantide võrdlus, praegune variant, hoone maht, lükka tõmba, modelcraft, civilcraft, brutopind, jalajälg, maht, arenda mahtu, servituut, kasutusõigus, ehitusjoon, tagasiaste
-from: 69a01459
+from: 5cf06f59
 ---
 
 ## Mida sa teed

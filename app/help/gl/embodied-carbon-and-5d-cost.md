@@ -2,7 +2,7 @@
 title: Carbono incorporado e custos no cronograma
 summary: Sume o carbono incorporado do modelo a partir dunha táboa de factores aberta e editable, e reparta os prezos sobre o cronograma 4D nunha curva de custo e de fluxo de caixa. Ambos parten de valores que escribe ou importa.
 keywords: carbono incorporado, carbono, co2, kgco2e, emisións, táboa de factores, epd, 5d, custo, fluxo de caixa, curva en S, custo do cronograma, prezos, prezos da medición
-from: 83e82840
+from: bda60204
 ---
 
 ## Carbono incorporado

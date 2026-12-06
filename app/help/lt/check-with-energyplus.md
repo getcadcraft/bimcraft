@@ -2,7 +2,7 @@
 title: Šildymo ir vėsinimo patikra su EnergyPlus
 summary: Įrašykite modelį kaip EnergyPlus failą arba paleiskite EnergyPlus 26.2.0 versiją naršyklėje ir palyginkite jos projektines apkrovas su greitąja šildymo ir vėsinimo pagalba. Antroji nuomonė ankstyvam projektavimui, o ne atitikties skaičiavimas.
 keywords: energyplus, energijos modeliavimas, projektinė diena, šilumos apkrova, vėsos apkrova, orų failas, epw, idf, šiluminė masė, metinė energija, modeliuoti
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## Ką darysite

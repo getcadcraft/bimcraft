@@ -2,7 +2,7 @@
 title: Porównaj skan z modelem i harmonogramem 4D
 summary: Oceń każdy element modelu względem otwartej chmury punktów (wykonany, częściowo, brakuje, nieosiągnięty), zobacz procent wykonania, pokoloruj model według tego i przy wczytanym harmonogramie 4D wypisz, co jest opóźnione lub przed harmonogramem w dniu 4D.
 keywords: skan, chmura punktów, postęp, procent ukończenia, wykonany, brakujący, opóźnienie, przed harmonogramem, 4D, postęp na budowie, odchylenie, as-built, skan laserowy, dron, porównanie
-from: 6fdc9003
+from: e1bb2ce0
 ---
 
 Otwórz plik IFC, otwórz obok niego chmurę punktów (zob. [Chmury punktów](topic:point-clouds)) i umieść ją na modelu. Sekcja {{ui:Porównaj skan z modelem}} pojawia się w prawym panelu, gdy chmura jest otwarta.

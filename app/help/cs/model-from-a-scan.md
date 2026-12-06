@@ -2,7 +2,7 @@
 title: Model ze skenu
 summary: Krátký postup od laserového skenu ke stěnám: otevřete mračno bodů vedle nové budovy, zarovnejte ho s úrovní a obtáhněte jeho stěny na půdorysu.
 keywords: sken, laserový sken, mračno bodů, skutečné provedení, stávající budova, zaměření, obtahování, sken do BIM, model ze skenu, řez, zarovnat, kolmo, LAS, LAZ, E57, PLY
-from: ce3b9b37
+from: 9a2fee62
 ---
 
 ## Co uděláte

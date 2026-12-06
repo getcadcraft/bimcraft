@@ -2,7 +2,7 @@
 title: Kontrola betonových prvků a tvorba seismických zatížení
 summary: Nastavte výztuž betonových trámů a sloupů otevřeného modelu, zkontrolujte je podle ACI 318-19, vytvořte ekvivalentní vodorovné síly podle ASCE 7-22 pro tuhá podlaží a sledujte mezipodlažní posun. Pomůcka pro kontrolu inženýrem.
 keywords: beton, železobeton, ACI 318, ACI 318-19, výztuž, trám, sloup, smyk, třmínky, seismický, zemětřesení, ekvivalentní vodorovná síla, ELF, ASCE 7-22, posun, mezipodlažní posun, podlaží, tuhá deska, tíha podlaží, vytížení, konstrukční, inženýr, analýza
-from: 2f342e72
+from: 2b979335
 ---
 
 Bloky {{ui:Betonové prvky}} a {{ui:Seismická zatížení}} na kartě {{ui:Analýza}} kontrolují železobetonové trámy a sloupy otevřeného IFC a vytvářejí vodorovné síly zemětřesení na podlažích jeho rámu. Jsou to tytéž bloky jako v DetailCraftu, spouštějí se po analýze z karty {{ui:Analýza}} a ukládají se do IFC spolu s ostatním nastavením analýzy.

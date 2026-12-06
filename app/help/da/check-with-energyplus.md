@@ -2,7 +2,7 @@
 title: Kontrollér opvarmning og køling med EnergyPlus
 summary: Skriv modellen som en EnergyPlus-fil, eller kør EnergyPlus version 26.2.0 på den i browseren, og sammenlign dens dimensionerende laster med den hurtige hjælp til opvarmning og køling. Et andet blik i det tidlige design, ikke en overholdelsesberegning.
 keywords: energyplus, energisimulering, dimensionerende dag, varmelast, kølelast, vejrfil, epw, idf, termisk masse, årlig energi, simulér
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## Hvad du skal gøre

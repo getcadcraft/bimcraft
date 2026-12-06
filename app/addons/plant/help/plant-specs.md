@@ -26,4 +26,4 @@ Select a pipe run: {{ui:Properties}} shows a {{ui:Pipe spec}} section — the sp
 
 ## Branches and bends
 
-A branch up to a quarter of its header's size is a stub-in on the steel specs; larger ones are reducing tees; equal sizes are tees. A branch larger than its header is not a branch. A long-radius elbow's centre line is 1.5 × the nominal size; a short one is one nominal size (at least the outside diameter).
+A branch up to a quarter of its header's size is a stub-in on the steel specs; larger ones are reducing tees; equal sizes are tees. A branch larger than its header is not a branch. A long-radius elbow's center line is 1.5 × the nominal size; a short one is one nominal size (at least the outside diameter).

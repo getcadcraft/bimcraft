@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 import { PLAN_DETAILS } from './wall-plan-graphics.js';
+import { cleanStairSettings, STAIR_SETTINGS } from './stair-plan-graphics.js';   // MW.81: how stairs are drawn in the view
 /**
  * views-model.js — views the BIM way (0.6 DF.19, session `bim-draw`): each plan's view range and what it shows, view templates
  * that carry those settings, and sheets you arrange yourself. No DOM: bin/test-bimcraft.mjs --draw06 runs it in Node.
@@ -47,10 +48,11 @@ import { cleanSheetNotes } from './sheet-notes.js';   // 0.10 BK.157
 import { readLevels } from './model-levels.js';
 import { ids, val } from './ifc-util.js';
 import { round } from './model-write.js';
+import { dropViewsIn } from './view-folders.js';   // MW.75
 import { removeDraftingInViews } from './drafting.js';   // 0.6 DC.117 (d): a callout deleted takes its drafting with it
 
 export const PLANVIEW_PSET = 'CadCraft_PlanView', TEMPLATES_PSET = 'CadCraft_ViewTemplates', SHEETS_PSET = 'CadCraft_Sheets';
-export const RANGE_DEFAULTS = { cut: 1200, top: 0, bottom: 0, depth: 50, scale: 0, detail: 'coarse' };
+export const RANGE_DEFAULTS = { cut: 1200, top: 0, bottom: 0, depth: 50, scale: 0, detail: 'coarse', stairs: STAIR_SETTINGS };
 export const CEILINGPLAN_PSET = 'CadCraft_CeilingPlan';
 export const RCP_DEFAULTS = { cut: 2300, top: 0, bottom: 0, depth: 0, scale: 0, detail: 'coarse' };   // 0.6 DC.117: looks up from 2300 mm (about 7'-6")
 const PSET_OF = { plan: PLANVIEW_PSET, rcp: CEILINGPLAN_PSET };
@@ -72,6 +74,12 @@ export function cropOf(c) {
 }
 const cleanName = (s) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
 
+/** MW.81: a view's stairs setting from its property set; a file from before the build has none and reads as the start value (by scale). */
+const flag = (v, d) => (v === undefined || v === null || v === '' ? d : v === true || /^(\.?T\.?|true)$/i.test(String(v)));
+function readStairSettings(ps) {
+  return cleanStairSettings({ detail: ps.StairDetail, text: flag(ps.StairText, false), numbers: ps.StairNumbers, breakLine: flag(ps.StairBreak, true), above: flag(ps.StairAbove, true) });
+}
+const stairRows = (st) => { const c = cleanStairSettings(st); return [['StairDetail', 'IFCLABEL', c.detail], ['StairText', 'IFCBOOLEAN', c.text], ['StairNumbers', 'IFCLABEL', c.numbers], ['StairBreak', 'IFCBOOLEAN', c.breakLine], ['StairAbove', 'IFCBOOLEAN', c.above]]; };
 export function readPlanViews(w, kind = 'plan') {
   const out = new Map(), D = kind === 'rcp' ? RCP_DEFAULTS : RANGE_DEFAULTS;
   for (const l of readLevels(w)) {
@@ -81,6 +89,7 @@ export function readPlanViews(w, kind = 'plan') {
       level: l.guid, kind, cut: fin(ps.Cut, D.cut / w.unitMm) * w.unitMm, top: fin(ps.Top, 0) * w.unitMm, bottom: fin(ps.Bottom, 0) * w.unitMm, depth: fin(ps.Depth, D.depth / w.unitMm) * w.unitMm,
       hiddenClasses: list(ps.HiddenClasses), hiddenGuids: list(ps.HiddenElements), template: String(ps.Template || ''),
       detail: PLAN_DETAILS.includes(ps.Detail) ? ps.Detail : 'coarse', scale: scaleOf(ps.Scale), crop: cropOf([ps.CropX0, ps.CropY0, ps.CropX1, ps.CropY1].map((v) => fin(v, 0) * w.unitMm)), underlay: String(ps.Underlay || ''),
+      stairs: readStairSettings(ps),
     });
   }
   return out;
@@ -90,7 +99,7 @@ export function readTemplates(w) {
   for (const [name, v] of Object.entries(ps || {})) {
     const t = json(v);
     if (!t) continue;
-    out.push({ name, cut: fin(t.cut, RANGE_DEFAULTS.cut), top: fin(t.top, 0), bottom: fin(t.bottom, 0), depth: fin(t.depth, RANGE_DEFAULTS.depth), hidden: Array.isArray(t.hidden) ? t.hidden.filter((c) => /^Ifc\w+$/.test(c)) : [], scale: scaleOf(t.scale), detail: PLAN_DETAILS.includes(t.detail) ? t.detail : 'coarse' });
+    out.push({ name, cut: fin(t.cut, RANGE_DEFAULTS.cut), top: fin(t.top, 0), bottom: fin(t.bottom, 0), depth: fin(t.depth, RANGE_DEFAULTS.depth), hidden: Array.isArray(t.hidden) ? t.hidden.filter((c) => /^Ifc\w+$/.test(c)) : [], scale: scaleOf(t.scale), detail: PLAN_DETAILS.includes(t.detail) ? t.detail : 'coarse', stairs: cleanStairSettings(t.stairs) });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -105,10 +114,36 @@ export function readSheets(w) {
       views: (Array.isArray(s.views) ? s.views : []).filter((x) => SHEET_KINDS.includes(x.kind) && typeof x.ref === 'string').map((x) => ({ kind: x.kind, ref: x.ref.slice(0, 64), x: fin(x.x, 0), y: fin(x.y, 0), ratio: ratioOf(x.ratio) })),
       // 0.9 SU.1123: the sheet's title block (sheet-formats.js: 'strip', 'side' or a model's own 'titleblock-<n>') and its field words
       titleBlock: /^(strip|side|titleblock-\d+)$/.test(String(s.titleBlock || '')) ? s.titleBlock : '',
-      fields: Object.fromEntries(Object.entries(s.fields && typeof s.fields === 'object' ? s.fields : {}).slice(0, 30).map(([k, v]) => [String(k).slice(0, 30), String(v ?? '').slice(0, 120)]).filter(([k, v]) => /^[a-z0-9-]+$/.test(k) && v)),
+      fields: Object.fromEntries(Object.entries(s.fields && typeof s.fields === 'object' ? s.fields : {}).slice(0, 30).map(([k, v]) => [String(k).slice(0, 52), String(v ?? '').slice(0, 120)]).filter(([k, v]) => (/^[a-z0-9-]+$/.test(k) || /^@[a-z0-9]+\.[a-z0-9]+$/.test(k)) && v)),
       legend: (Array.isArray(s.legend) ? s.legend : []).slice(0, 60).map((e, i) => ({ n: i + 1, kind: e.kind === 'classification' ? 'classification' : 'layer', key: String(e.key || '').slice(0, 80), text: String(e.text || e.key || '').slice(0, 160), count: Math.max(0, Math.round(fin(e.count, 0))) })).filter((e) => e.key), notes: cleanSheetNotes(s.notes) });   // 0.10 BK.157: standard notes from a regulation pack
   }
   return out.sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true }) || a.id.localeCompare(b.id));
+}
+
+/** MW.73: what a view placed on a sheet opens. sheet: a read sheet; placedId: the place in sheet.views (a number, or 'titleblock' | 'picture' | 'note').
+ *  → { kind: 'plan' | 'rcp' | 'section' | 'elevation' | 'callout' | '3d' | 'schedule' | null, key, why } — key is the key the browser rows and view tabs use
+ *  ('plan:<guid>', 'elevation:north', 'section:<guid>', 'callout:<id>', a schedule's own key); kind null has a why: 'titleblock' | 'picture' | 'note' | 'none' | 'copy'. No DOM, no change. */
+export function placedViewTarget(sheet, placedId) {
+  if (typeof placedId === 'string' && /^(titleblock|picture|note)$/.test(placedId)) return { kind: null, key: null, why: placedId };
+  const i = typeof placedId === 'number' ? placedId : /^\d+$/.test(String(placedId)) ? Number(placedId) : -1;
+  const v = Array.isArray(sheet?.views) && i >= 0 ? sheet.views[i] : null;
+  if (!v || typeof v.ref !== 'string' || !v.ref) return { kind: null, key: null, why: 'none' };
+  const sides = ['north', 'east', 'south', 'west'];
+  switch (v.kind) {
+    case 'plan': case 'rcp': case 'callout': return { kind: v.kind, key: v.kind + ':' + v.ref, why: '' };
+    case 'section': return /^callout-\d+$/.test(v.ref) ? { kind: null, key: null, why: 'copy' } : { kind: 'section', key: 'section:' + v.ref, why: '' };   // a copy's own id is not a section line
+    case 'elevation': return sides.includes(v.ref) ? { kind: 'elevation', key: 'elevation:' + v.ref, why: '' } : /^callout-\d+$/.test(v.ref) ? { kind: null, key: null, why: 'copy' } : { kind: 'elevation', key: 'section:' + v.ref, why: '' };
+    case '3d': return { kind: '3d', key: '3d:' + v.ref, why: '' };
+    case 'schedule': return { kind: 'schedule', key: v.ref, why: '' };
+    default: return { kind: null, key: null, why: 'none' };
+  }
+}
+/** MW.73: the sheets a view is placed on. model: { sheets: [read sheets] } (or the list itself); viewKey as placedViewTarget gives it. → [{ sheetId, number, name, placedId }] in sheet order. */
+export function sheetsOfView(model, viewKey) {
+  const list = Array.isArray(model) ? model : Array.isArray(model?.sheets) ? model.sheets : [], out = [];
+  if (!viewKey) return out;
+  for (const s of list) (s.views || []).forEach((v, i) => { if (placedViewTarget(s, i).key === viewKey) out.push({ sheetId: s.id, number: s.number || '', name: s.title || '', placedId: i }); });
+  return out;
 }
 
 export function effectiveView(view, templates, levelHeight = 3000, kind = view?.kind || 'plan') {
@@ -117,7 +152,7 @@ export function effectiveView(view, templates, levelHeight = 3000, kind = view?.
   const src = t || view || D;
   const top = (src.top || 0) > 0 ? src.top : levelHeight;
   return {
-    kind, detail: src.detail || 'coarse', cut: src.cut ?? D.cut, top, bottom: src.bottom ?? 0, depth: src.depth ?? RANGE_DEFAULTS.depth, scale: src.scale || 0,
+    kind, detail: src.detail || 'coarse', stairs: cleanStairSettings(src.stairs), cut: src.cut ?? D.cut, top, bottom: src.bottom ?? 0, depth: src.depth ?? RANGE_DEFAULTS.depth, scale: src.scale || 0,
     crop: view?.crop || null, underlay: view?.underlay || '',
     hiddenClasses: new Set(t ? t.hidden : view?.hiddenClasses || []), hiddenGuids: new Set(view?.hiddenGuids || []), template: t ? t.name : '',
   };
@@ -139,6 +174,8 @@ export function setPlanView(levelGuid, ch, kind = 'plan') {
     if (kind === 'rcp' && !(nv.cut > 0)) refuse('model.err.vr.order');
     checkRange(nv, L.height);
     if (!PLAN_DETAILS.includes(nv.detail)) refuse('model.err.vr.detail');
+    if (c.stairs !== undefined && !(c.stairs && typeof c.stairs === 'object')) refuse('model.err.vr.detail');
+    nv.stairs = cleanStairSettings({ ...cur.stairs, ...(c.stairs || {}) });
     if ('crop' in c && c.crop !== null && !cropOf(c.crop)) refuse('model.err.vr.crop');
     if ('scale' in c && !(Number.isFinite(Number(c.scale)) && Number(c.scale) >= 0 && Number(c.scale) <= 10000)) refuse('model.err.vr.scale');
     if (nv.underlay && (nv.underlay === levelGuid || !readLevels(w).some((l) => l.guid === nv.underlay))) refuse('model.err.vr.underlay');
@@ -148,7 +185,7 @@ export function setPlanView(levelGuid, ch, kind = 'plan') {
       ['Depth', 'IFCLENGTHMEASURE', round(w.u(nv.depth))], ['HiddenClasses', 'IFCTEXT', [...new Set(nv.hiddenClasses)].filter((x) => /^Ifc\w+$/.test(x)).join(',')],
       ['HiddenElements', 'IFCTEXT', [...new Set(nv.hiddenGuids)].join(',')], ['Template', 'IFCLABEL', nv.template || ''],
       ['Scale', 'IFCINTEGER', scaleOf(nv.scale)], ...['CropX0', 'CropY0', 'CropX1', 'CropY1'].map((k, i) => [k, 'IFCLENGTHMEASURE', round(w.u(crop[i]))]),
-      ['Underlay', 'IFCLABEL', nv.underlay || ''], ['Detail', 'IFCLABEL', nv.detail],
+      ['Underlay', 'IFCLABEL', nv.underlay || ''], ['Detail', 'IFCLABEL', nv.detail], ...stairRows(nv.stairs),
     ]);
     return { id: L.id, ids: [] };
   });
@@ -163,7 +200,7 @@ export function saveTemplate(t, oldName = null) {
     if (all.some((x) => x.name === T.name && x.name !== oldName)) refuse('model.err.vr.name');
     checkRange({ cut: fin(T.cut, 1200), top: fin(T.top, 0), bottom: fin(T.bottom, 0), depth: fin(T.depth, 50) });
     const pj = project(w);
-    const rows = [[T.name, 'IFCTEXT', JSON.stringify({ cut: fin(T.cut, 1200), top: fin(T.top, 0), bottom: fin(T.bottom, 0), depth: fin(T.depth, 50), hidden: (T.hidden || []).filter((c) => /^Ifc\w+$/.test(c)), scale: scaleOf(T.scale), detail: T.detail || 'coarse' })]];
+    const rows = [[T.name, 'IFCTEXT', JSON.stringify({ cut: fin(T.cut, 1200), top: fin(T.top, 0), bottom: fin(T.bottom, 0), depth: fin(T.depth, 50), hidden: (T.hidden || []).filter((c) => /^Ifc\w+$/.test(c)), scale: scaleOf(T.scale), detail: T.detail || 'coarse', stairs: cleanStairSettings(T.stairs) })]];
     if (oldName && oldName !== T.name) {
       rows.push([oldName, 'IFCTEXT', '']);
       // views that used the old name follow the new one
@@ -181,7 +218,7 @@ export function deleteTemplate(name) {
     // views that used it keep its settings as their own
     for (const [lid, v] of readPlanViews(w)) if (v.template === name) {
       w.upsertPset(lid, PLANVIEW_PSET, [['Cut', 'IFCLENGTHMEASURE', round(w.u(t.cut))], ['Top', 'IFCLENGTHMEASURE', round(w.u(t.top))], ['Bottom', 'IFCLENGTHMEASURE', round(w.u(t.bottom))],
-        ['Depth', 'IFCLENGTHMEASURE', round(w.u(t.depth))], ['HiddenClasses', 'IFCTEXT', t.hidden.join(',')], ['Scale', 'IFCINTEGER', t.scale || 0], ['Template', 'IFCLABEL', ''], ['Detail', 'IFCLABEL', t.detail || 'coarse']]);
+        ['Depth', 'IFCLENGTHMEASURE', round(w.u(t.depth))], ['HiddenClasses', 'IFCTEXT', t.hidden.join(',')], ['Scale', 'IFCINTEGER', t.scale || 0], ['Template', 'IFCLABEL', ''], ['Detail', 'IFCLABEL', t.detail || 'coarse'], ...stairRows(t.stairs)]);
     }
     w.upsertPset(project(w), TEMPLATES_PSET, [[name, 'IFCTEXT', '']]);
     return { id: null, ids: [] };
@@ -275,6 +312,7 @@ export function deleteCallout(id) {
     const gone = [id, ...calloutsInside(all, id)];
     w.upsertPset(project(w), CALLOUTS_PSET, gone.map((g) => [g, 'IFCTEXT', '']));
     const drafting = removeDraftingInViews(w, new Set(gone.map((g) => 'callout:' + g)));
+    dropViewsIn(w, gone.map((g) => 'callout:' + g));   // MW.75
     return { id: null, ids: [], callouts: gone, drafting };
   });
 }

@@ -2,7 +2,7 @@
 title: Tipe-pakkies: deel muurtipes as oop lêers
 summary: Stoor muurtipes met hul lae, materiale, etikette en klassifikasiekodes, en families, as een oop lêer (gewone JSON of IFC), en voeg dit by 'n ander projek. Muurtipes van 'n IFC-lêer van 'n ander program kan ook gelees word.
 keywords: tipe-pakkie, tipes, muurtipe, deel, uitvoer, invoer, biblioteek, oop formaat, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, materiale, lae, sjabloon, kantoorstandaard, families
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## Wat jy sal doen

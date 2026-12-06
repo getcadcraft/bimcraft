@@ -2,7 +2,7 @@
 title: Modell készítése letapogatásból
 summary: Rövid útmutató a lézeres letapogatástól a falakig: nyissa meg a pontfelhőt egy új épület mellett, igazítsa egy szinthez, és rajzolja át a falait az alaprajzon.
 keywords: letapogatás, lézeres letapogatás, pontfelhő, megvalósult állapot (as-built), meglévő épület, felmérés, átrajzolás, letapogatásból BIM, modell letapogatásból, szelet, igazítás, derékszögbe állítás, LAS, LAZ, E57, PLY
-from: ce3b9b37
+from: 9a2fee62
 ---
 
 ## Amit el fog végezni

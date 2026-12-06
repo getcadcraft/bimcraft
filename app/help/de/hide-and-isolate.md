@@ -2,7 +2,7 @@
 title: Bauteile ausblenden, isolieren und transparent darstellen
 summary: Mehrere Bauteile wählen, sie ausblenden, nur sie anzeigen oder sie anzeigen, während alles andere transparent ist, und danach alles wieder einblenden.
 keywords: ausblenden, isolieren, transparent, Geist, Röntgen, alle einblenden, einblenden, mehrere auswählen, Mehrfachauswahl, Ctrl-Klick, Shift-Klick, Sichtbarkeit
-from: 97e98b8c
+from: 08748fc5
 ---
 
 ## Was Sie tun

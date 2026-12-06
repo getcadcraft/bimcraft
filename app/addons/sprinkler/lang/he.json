@@ -35,5 +35,6 @@
   "room.model": "חדר מהמודל",
   "room.pick": "בחרו חדר…",
   "room.none": "אין עדיין חדר במודל",
-  "err.noroom": "החדר הזה כבר לא נמצא במודל."
+  "err.noroom": "החדר הזה כבר לא נמצא במודל.",
+  "hazard.option": "{label} — {density} mm/min על פני {area} m²"
 }

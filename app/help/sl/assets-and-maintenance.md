@@ -2,7 +2,7 @@
 title: Hranite podatke o sredstvih in evidenco vzdrževanja v modelu
 summary: Uporabite predan IFC model za upravljanje stavbe: proizvajalec, model, serijska številka, garancija in življenjska doba opreme ter inventarja ter evidenca opravljenega vzdrževanja, vse zapisano v IFC.
 keywords: primopredaja, potrdilo o dokončanju, potrdilo o uporabi, kot grajeno, paket za primopredajo, sredstva, register sredstev, upravljanje objektov, fm, obratovanje, vzdrževanje, servis, garancija, serijska številka, črtna koda, proizvajalec, model, življenjska doba, cobie, digitalni dvojček, zamujeno, rok, delovni nalog
-from: b84ac492
+from: ff3ac957
 ---
 
 Zavihek {{ui:Assets}} v desnem podoknu spremeni odprt IFC model v evidenco opreme stavbe. Vse je zapisano v samem IFC, v lastnih naborih lastnosti in opravilih IFC, zato jo prebere tudi naslednji program, ki odpre datoteko. Ničesar se ne naloži in strežnik ni potreben: datoteko IFC shranite, da ohranite spremembe.

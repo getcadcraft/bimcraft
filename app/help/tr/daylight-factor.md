@@ -2,7 +2,7 @@
 title: Her odadaki gün ışığını tahmin edin
 summary: Her odanın ortalama gün ışığı faktörü; pencerelerinden, iç yüzeylerinden ve her pencerenin gördüğü gökyüzünden, modelde ölçülen gökyüzü açısıyla hesaplanır. Bir tasarım başlangıcı tahmini; simülasyon ya da yönetmelik denetimi değildir.
 keywords: gün ışığı, gün ışığı faktörü, ortalama gün ışığı faktörü, adf, dikey gökyüzü bileşeni, vsc, güneş kazancı, güneş, g-değeri, ızgara, bölünmüş akı, gökyüzü bileşeni, iç yansıyan bileşen, doğal ışık, pencere, camlama, gökyüzü açısı, engel, gölgelenme, balkon, çıkma, yansıma oranı, geçirgenlik, erken tasarım, analiz, odalar, mekânlar
-from: 5f300a78
+from: e38556ad
 ---
 
 Sağ paneldeki {{ui:Daylight}} sekmesi her odanın **ortalama gün ışığı faktörünü** hesaplar: kapalı bir gökyüzünün ışığının, ortalama olarak yüzde kaçının odaya ulaştığını. Açık IFC modelinin odalarını (mekânlarını) ve pencerelerini okur. Modelde hiçbir şey değiştirilmez, hiçbir şey yüklenmez.

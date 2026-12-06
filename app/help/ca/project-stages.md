@@ -2,7 +2,7 @@
 title: Fases del projecte, des del programa fins a les instruccions d'obra
 summary: Comenceu amb un programa amb superfícies objectiu i veieu si es compleix o si falta espai mentre dibuixeu, compareu opcions de concepte amb ell, enllaceu especificacions i detalls als tipus, reviseu plànols de taller i registreu instruccions d'obra sobre els elements.
 keywords: programa, quadre de superfícies, superfície objectiu, assolit, insuficient, sales, opcions de concepte, opcions, volumetria, pressupost, especificació, spec, detall, detall constructiu, tipus, plànol de taller, revisió, aprova, torna a presentar, instrucció d'obra, revisió, causa, obra, fase
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## Què farà

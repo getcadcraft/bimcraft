@@ -155,14 +155,17 @@ export function mountViews(o) {
     renderPanel();
     v.controls.enabled = false;
     const start = performance.now(), end = walk.pts[walk.pts.length - 1].t;
+    let lastNow = start;
     narrator.stop();
     o.status(t('views.walk.playing', { name: walk.name }));
     const step = (now) => {
       const s = (now - start) / 1000;
       const at = viewAt(walk, s), pos = fromIfcPoint(C, at.pos), dir = fromIfcDir(C, at.dir);
       narrator.tick(walk, s, end);
+      v.playDoorsAt?.(pos, dir, (now - lastNow) / 1000); lastNow = now;   // MW.70: the doors open for the walker, as they did
       v.camera.position.set(...pos); v.camera.lookAt(pos[0] + dir[0], pos[1] + dir[1], pos[2] + dir[2]); v.render();
       if (playing && !playing.stop && s < end) { requestAnimationFrame(step); return; }
+      v.clearWalkDoors?.();
       narrator.stop();
       v.controls.enabled = true;
       v.controls.target.set(pos[0] + dir[0] * 3, pos[1] + dir[1] * 3, pos[2] + dir[2] * 3); v.controls.update(); v.render();

@@ -107,6 +107,7 @@
   "plates.loaded": "Broj ploča učitanih iz „{label}“: {n}.",
   "plates.reset": "Nazad na probni niz.",
   "plates.reset.btn": "Koristi probni niz",
+  "plates.label": "Vaša tabela spojnih ploča",
   "ends": "Krajevi krova (uneseni obris)",
   "ends.gable": "Zabatni krajevi",
   "ends.hip": "Čeoni krajevi",
@@ -160,5 +161,30 @@
   "cad.col.force": "Najveća sila kN",
   "cad.col.plate": "Ploča",
   "cad.col.source": "Tabela ploča",
-  "cad.beyond": "van tabele"
+  "cad.beyond": "van tabele",
+  "truss.mouth": {
+    "one": "Žlebna grupa: {n} glavna rešetka se završava na ušću krila. Potrebna je nosiva rešetka-greda ili nosivi zid duž ušća: sile grede i prva dimenzija nosača navedeni su uz grupu (oslonci i zidovi ili stubovi ispod njih ovde NISU proračunati).",
+    "few": "Žlebna grupa: {n} glavne rešetke se završavaju na ušću krila. Potrebna je nosiva rešetka-greda ili nosivi zid duž ušća: sile grede i prva dimenzija nosača navedeni su uz grupu (oslonci i zidovi ili stubovi ispod njih ovde NISU proračunati).",
+    "other": "Žlebna grupa: {n} glavnih rešetki se završava na ušću krila. Potrebna je nosiva rešetka-greda ili nosivi zid duž ušća: sile grede i prva dimenzija nosača navedeni su uz grupu (oslonci i zidovi ili stubovi ispod njih ovde NISU proračunati)."
+  },
+  "truss.valleyload.main": "Žlebna grupa: {n} žlebnih rešetki stoji na glavnom krovu (slemene krila je {ridge} mm iznad rema). Njihove krajnje reakcije opterećuju gornje pojaseve glavnih rešetki, a te glavne rešetke se proračunavaju s njima.",
+  "truss.mouthgirder.note": {
+    "one": "Greda na ušću krila (rešetka-greda ili nosivi zid duž ušća), raspon {span} mm, nosi {n} krajnju glavnu rešetku: merodavna kombinacija „{name}“ daje M {M} kN·m, V {V} kN, reakcije oslonaca {RA} kN i {RB} kN (D {dRA} / {dRB}, S {sRA} / {sRB} kN).",
+    "few": "Greda na ušću krila (rešetka-greda ili nosivi zid duž ušća), raspon {span} mm, nosi {n} krajnje glavne rešetke: merodavna kombinacija „{name}“ daje M {M} kN·m, V {V} kN, reakcije oslonaca {RA} kN i {RB} kN (D {dRA} / {dRB}, S {sRA} / {sRB} kN).",
+    "other": "Greda na ušću krila (rešetka-greda ili nosivi zid duž ušća), raspon {span} mm, nosi {n} krajnjih glavnih rešetki: merodavna kombinacija „{name}“ daje M {M} kN·m, V {V} kN, reakcije oslonaca {RA} kN i {RB} kN (D {dRA} / {dRB}, S {sRA} / {sRB} kN)."
+  },
+  "truss.mouthsize.nofb": "Dimenzija grede na ušću: tabela vrsta drveta nema Fb (savijanje) za ovu vrstu, pa greda nije dimenzionisana. Unesite Fb da dobijete prvu dimenziju (potreban je modul preseka {M} kN·m ÷ Fb).",
+  "truss.mouthsize.toobig": "Dimenzija grede na ušću: ni {id} greda ({b} × {d} mm) nije dovoljna (savijanje {pct} % od Fb{defl}). Upotrebite rešetku-gredu, lepljeno lamelirano drvo ili LVL, ili nosivi zid: dimenzioniše projektant rešetke.",
+  "truss.mouthsize.toobig.defl": ", progib {max} mm naspram {limit} mm",
+  "truss.mouthsize.first": "Prva dimenzija grede na ušću, ako je greda: {id} ({b} × {d} mm), savijanje {pct} % od Fb {Fb} MPa × CD{defl}{bearing}. Smicanje, bočno pridržavanje, kucanje slojeva i stubovi ili zidovi ispod nisu ovde proveravani: to radi projektant rešetke.",
+  "truss.mouthsize.first.defl": ", progib od stalnog i snežnog opterećenja {max} mm{limit}",
+  "truss.mouthsize.first.limit": " (granica {max} mm, raspon / {span})",
+  "truss.mouthsize.first.nolimit": " (granica nije unesena, nije proveravana)",
+  "truss.mouthsize.first.bearing": ", oslonac najmanje {len} mm na svakom kraju za {R} kN (Fcp {Fcp} MPa)",
+  "truss.valleyload.onmain": {
+    "one": "Žlebne rešetke na glavnom krovu: {n} glavna rešetka prima krajnje reakcije kao koncentrisana opterećenja na gornjem pojasu (najveće na {id}: D {D} kN, S {S} kN na oko {x} mm od njenog početka). Te rešetke se proračunavaju s njima, svaka u sopstvenom čvoru.",
+    "few": "Žlebne rešetke na glavnom krovu: {n} glavne rešetke primaju krajnje reakcije kao koncentrisana opterećenja na gornjem pojasu (najveće na {id}: D {D} kN, S {S} kN na oko {x} mm od njenog početka). Te rešetke se proračunavaju s njima, svaka u sopstvenom čvoru.",
+    "other": "Žlebne rešetke na glavnom krovu: {n} glavnih rešetki primaju krajnje reakcije kao koncentrisana opterećenja na gornjem pojasu (najveće na {id}: D {D} kN, S {S} kN na oko {x} mm od njenog početka). Te rešetke se proračunavaju s njima, svaka u sopstvenom čvoru."
+  },
+  "truss.valleyload.lost": "Žlebne rešetke na glavnom krovu: na {ids} kraj žlebne rešetke pada tamo gde gornji pojas nema čvor (na konzoli ili iza pete), pa to opterećenje NIJE u proračunu: proverite te rešetke na njega."
 }

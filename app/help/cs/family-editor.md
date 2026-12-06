@@ -2,7 +2,7 @@
 title: Úprava rodiny
 summary: Měňte parametry, vzorce a tělesa rodiny, zobrazujte části podle parametru Ano / Ne, řežte a spojujte tělesa, dejte rodině konektory pro potrubí a vzduchotechniku a sledujte výsledek nakreslený z IFC, které se uloží.
 keywords: editor rodiny, úprava rodiny, parametr, parametry, vzorec, vzorce, viditelnost, ano ne, těleso, tělesa, kvádr, vytažení, extrude, rotační těleso, revolve, tažení po dráze, sweep, profil, oblouk, booleovská operace, řez, spojení, rozdíl, sjednocení, úchyt, úchyty, pracovní rovina, skica, nová rodina, konektor, konektory, port, porty, konektor potrubí, konektor vzduchotechniky, odtok, přívod vody
-from: 1ab31c10
+from: ee52caf1
 ---
 
 ## Otevření editoru

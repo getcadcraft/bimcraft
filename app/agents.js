@@ -200,14 +200,14 @@ const movePlacements = (list, d) => op((w) => {
   return { id: moved[0] ?? null, ids: moved };
 });
 
-const PROGRAM = { type: 'array', minItems: 1, maxItems: 200, description: 'The room program: rows of name, count and area_m2 (square metres per room); ground: true puts those rooms on the ground floor.',
+const PROGRAM = { type: 'array', minItems: 1, maxItems: 200, description: 'The room program: rows of name, count and area_m2 (square meters per room); ground: true puts those rooms on the ground floor.',
   items: { type: 'object', additionalProperties: false, required: ['area_m2'], properties: { name: { type: 'string', maxLength: 60, description: 'Room name, for example Office.' }, count: { type: 'integer', minimum: 1, maximum: 1000, description: 'How many of this room (default 1).' },
     area_m2: { type: 'number', minimum: 0.5, maximum: 100000, description: 'Area of one room in square metres.' }, ground: { type: 'boolean', description: 'Keep these rooms on the ground floor.' } } } };
 const MASSING_ARGS = {
   program: PROGRAM,
-  envelope: { type: 'array', minItems: 3, maxItems: 1000, description: 'The buildable outline: points [x, y] in millimetres (the setback polygon from the zoning study). Or give width_m and depth_m.', items: { ...XY, description: 'A corner [x, y] in millimetres.' } },
-  width_m: { type: 'number', minimum: 1, maximum: 10000, description: 'Or a rectangle of this width in metres, from the origin.' }, depth_m: { type: 'number', minimum: 1, maximum: 10000, description: 'and this depth in metres.' },
-  floor_height_mm: { type: 'number', minimum: 2000, maximum: 8000, description: 'Floor-to-floor height in millimetres (default 3200).' }, height_cap_mm: { type: 'number', minimum: 0, maximum: 1000000, description: 'The tallest the building may be, in millimetres; 0 or none = no cap.' },
+  envelope: { type: 'array', minItems: 3, maxItems: 1000, description: 'The buildable outline: points [x, y] in millimeters (the setback polygon from the zoning study). Or give width_m and depth_m.', items: { ...XY, description: 'A corner [x, y] in millimetres.' } },
+  width_m: { type: 'number', minimum: 1, maximum: 10000, description: 'Or a rectangle of this width in meters, from the origin.' }, depth_m: { type: 'number', minimum: 1, maximum: 10000, description: 'and this depth in metres.' },
+  floor_height_mm: { type: 'number', minimum: 2000, maximum: 8000, description: 'Floor-to-floor height in millimetres (default 3200).' }, height_cap_mm: { type: 'number', minimum: 0, maximum: 1000000, description: 'The tallest the building may be, in millimeters; 0 or none = no cap.' },
   efficiency: { type: 'number', minimum: 0.4, maximum: 1, description: 'The share of a floor that is usable rooms; the rest is walls, stairs and corridors (default 0.8).' },
 };
 const massingEnvelope = (a) => (a.envelope || (a.width_m && a.depth_m ? [[0, 0], [a.width_m * 1000, 0], [a.width_m * 1000, a.depth_m * 1000], [0, a.depth_m * 1000]] : null));
@@ -258,7 +258,7 @@ export function modelTools(env) {
     {
       name: 'opening_add', group: 'edit', rollbackPreview: true, title: 'Add a door or window',
       description: 'A door or window in a wall (its GlobalId from walls_list or walls_add): type from model_describe (default a single door / a fixed window), offset = mm from the wall\'s start to the opening\'s near edge (default: the middle), width and height in mm (default: the type\'s), sill for windows. Refused if it does not fit. One undo step.',
-      inputSchema: obj({ wall: { description: 'The wall\'s GlobalId, from walls_list or walls_add.', type: 'string', minLength: 1, maxLength: 64 }, kind: { description: 'door or window.', type: 'string', enum: ['door', 'window'] }, type: { description: 'Opening type key (door-single, door-double, door-sliding … or a window type).', type: 'string', enum: [...DOOR_TYPES, ...WINDOW_TYPES].map((x) => x.key) }, offset: { description: 'Millimetres from the wall\'s start to the opening\'s near edge.', type: 'number', minimum: 0 }, width: { description: 'Opening width in millimetres.', type: 'number', minimum: 100, maximum: 20000 }, height: { description: 'Opening height in millimetres.', type: 'number', minimum: 100, maximum: 20000 }, sill: { description: 'Sill height above the floor in millimetres (windows).', type: 'number', minimum: 0, maximum: 20000 } }, ['wall', 'kind']),
+      inputSchema: obj({ wall: { description: 'The wall\'s GlobalId, from walls_list or walls_add.', type: 'string', minLength: 1, maxLength: 64 }, kind: { description: 'door or window.', type: 'string', enum: ['door', 'window'] }, type: { description: 'Opening type key (door-single, door-double, door-sliding … or a window type).', type: 'string', enum: [...DOOR_TYPES, ...WINDOW_TYPES].map((x) => x.key) }, offset: { description: 'Millimeters from the wall\'s start to the opening\'s near edge.', type: 'number', minimum: 0 }, width: { description: 'Opening width in millimetres.', type: 'number', minimum: 100, maximum: 20000 }, height: { description: 'Opening height in millimetres.', type: 'number', minimum: 100, maximum: 20000 }, sill: { description: 'Sill height above the floor in millimeters (windows).', type: 'number', minimum: 0, maximum: 20000 } }, ['wall', 'kind']),
       run: async (a) => {
         const ed = E();
         if (!readWalls(writer(ed)).some((x) => x.guid === a.wall)) throw new Error('No wall with GlobalId ' + a.wall + ' that the Draw tools know (see walls_list).');
@@ -272,7 +272,7 @@ export function modelTools(env) {
     {
       name: 'floor_add', group: 'edit', rollbackPreview: true, title: 'Add a floor',
       description: 'A floor or slab of any outline (mm, in the level\'s plan; at least three corners, not crossing itself) on a level: kind concrete | wood, use floor | slab, thickness in mm (default the kind\'s), offset = its top above the level (mm). One undo step.',
-      inputSchema: obj({ level: LEVEL, points: { description: 'Outline corners [x, y] in millimetres, in the level\'s plan (at least 3).', type: 'array', items: XY, minItems: 3, maxItems: 500 }, kind: { description: 'concrete or wood.', type: 'string', enum: ['concrete', 'wood'] }, use: { description: 'floor or slab.', type: 'string', enum: ['floor', 'slab'] }, thickness: { description: 'Thickness in millimetres.', type: 'number', minimum: 10, maximum: 3000 }, offset: { description: 'Vertical offset from the level in millimetres (negative = below).', type: 'number', minimum: -10000, maximum: 10000 } }, ['points']),
+      inputSchema: obj({ level: LEVEL, points: { description: 'Outline corners [x, y] in millimetres, in the level\'s plan (at least 3).', type: 'array', items: XY, minItems: 3, maxItems: 500 }, kind: { description: 'concrete or wood.', type: 'string', enum: ['concrete', 'wood'] }, use: { description: 'floor or slab.', type: 'string', enum: ['floor', 'slab'] }, thickness: { description: 'Thickness in millimetres.', type: 'number', minimum: 10, maximum: 3000 }, offset: { description: 'Vertical offset from the level in millimeters (negative = below).', type: 'number', minimum: -10000, maximum: 10000 } }, ['points']),
       run: async (a) => {
         const ed = E(), l = levelRef(ed, a.level);
         const pr = polyProblem(a.points);
@@ -284,7 +284,7 @@ export function modelTools(env) {
     {
       name: 'levels_add', group: 'edit', rollbackPreview: true, title: 'Add levels',
       description: 'Levels at these heights above the lowest level (mm); a height a level already has is skipped. Names follow the model\'s ("Level 3"). One undo step.',
-      inputSchema: obj({ elevations: { description: 'Heights above the lowest level, in millimetres.', type: 'array', items: { type: 'number', minimum: -100000, maximum: 1000000 }, minItems: 1, maxItems: 200 } }, ['elevations']),
+      inputSchema: obj({ elevations: { description: 'Heights above the lowest level, in millimeters.', type: 'array', items: { type: 'number', minimum: -100000, maximum: 1000000 }, minItems: 1, maxItems: 200 } }, ['elevations']),
       run: async (a) => {
         const r = await edit('add levels', addLevels({ elevations: a.elevations }));
         return { levels: snapshotModel(E()).levels.map((l) => ({ name: l.name, guid: l.guid, elevation: r1(l.elevation) })), made: guidsOf(r) };
@@ -293,10 +293,10 @@ export function modelTools(env) {
     {
       name: 'grid_add', group: 'edit', rollbackPreview: true, title: 'Add grid lines',
       description: 'Grid lines laid out as Build › Grid does: numbered lines (u: count and spacing in mm, a number or one per bay) and lettered lines (v), from an origin (mm, in the level\'s plan), turned by angle (degrees), each running extend mm past the last crossing. Added to the model\'s grid (one per building). One undo step.',
-      inputSchema: obj({ level: LEVEL, origin: { ...XY, description: 'Where the grid starts [x, y], in millimetres.' }, angle: { description: 'Rotation of the grid in degrees.', type: 'number', minimum: -360, maximum: 360 },
-        u: { ...obj({ count: { type: 'integer', minimum: 0, maximum: 100 }, spacing: { anyOf: [{ type: 'number', minimum: 100 }, { type: 'array', items: { type: 'number', minimum: 100 }, maxItems: 100 }] } }, ['count']), description: 'Lines in the first direction: count and spacing (millimetres, one value or a list).' },
-        v: { ...obj({ count: { type: 'integer', minimum: 0, maximum: 100 }, spacing: { anyOf: [{ type: 'number', minimum: 100 }, { type: 'array', items: { type: 'number', minimum: 100 }, maxItems: 100 }] } }, ['count']), description: 'Lines in the second direction: count and spacing (millimetres, one value or a list).' },
-        extend: { description: 'How far the lines run past the last crossing, in millimetres.', type: 'number', minimum: 0, maximum: 20000 } }),
+      inputSchema: obj({ level: LEVEL, origin: { ...XY, description: 'Where the grid starts [x, y], in millimeters.' }, angle: { description: 'Rotation of the grid in degrees.', type: 'number', minimum: -360, maximum: 360 },
+        u: { ...obj({ count: { type: 'integer', minimum: 0, maximum: 100 }, spacing: { anyOf: [{ type: 'number', minimum: 100 }, { type: 'array', items: { type: 'number', minimum: 100 }, maxItems: 100 }] } }, ['count']), description: 'Lines in the first direction: count and spacing (millimeters, one value or a list).' },
+        v: { ...obj({ count: { type: 'integer', minimum: 0, maximum: 100 }, spacing: { anyOf: [{ type: 'number', minimum: 100 }, { type: 'array', items: { type: 'number', minimum: 100 }, maxItems: 100 }] } }, ['count']), description: 'Lines in the second direction: count and spacing (millimeters, one value or a list).' },
+        extend: { description: 'How far the lines run past the last crossing, in millimeters.', type: 'number', minimum: 0, maximum: 20000 } }),
       run: async (a) => {
         const ed = E(), l = levelRef(ed, a.level);
         const axes = gridLayout({ origin: a.origin || [0, 0], angle: a.angle || 0, u: a.u || {}, v: a.v || {}, extend: a.extend ?? 1500 });
@@ -329,7 +329,7 @@ export function modelTools(env) {
       name: 'furniture_add', group: 'edit', rollbackPreview: true, title: 'Furnish a room',
       description: 'Places starter furniture in a room by rules (beds, sofas, wardrobes, desks with their chairs, tables, kitchen and bathroom pieces against the walls, clear of doors and windows) for renderings. Returns what was placed and what did not fit. The layout is a default for the person to review, not a design.',
       outputSchema: { type: 'object', properties: { room: {}, kind: { type: 'string' }, guessedKind: { type: ['boolean', 'null'] }, area_m2: { type: ['number', 'null'] }, placed: { type: 'array', items: { type: 'object', properties: { family: { type: 'string' }, x: { type: 'number' }, y: { type: 'number' }, rot: { type: 'number' } } } }, skipped: { type: 'array', items: { type: 'object', properties: { family: { type: 'string' }, why: { type: 'string' } } } }, note: { type: 'string' } } },
-      inputSchema: obj({ level: LEVEL, room: { type: 'integer', minimum: 0, maximum: 10000, description: 'The room by its index in the model_describe rooms list of the level.' }, at: { ...XY, description: 'Or a point [x, y] inside the room, in millimetres in the level\'s plan.' }, kind: { type: 'string', enum: FURNISH_KINDS, description: 'What the room is for; without it the kind is guessed from the size and the result says so.' } }),
+      inputSchema: obj({ level: LEVEL, room: { type: 'integer', minimum: 0, maximum: 10000, description: 'The room by its index in the model_describe rooms list of the level.' }, at: { ...XY, description: 'Or a point [x, y] inside the room, in millimeters in the level\'s plan.' }, kind: { type: 'string', enum: FURNISH_KINDS, description: 'What the room is for; without it the kind is guessed from the size and the result says so.' } }),
       run: async (a) => {
         const ed = E(), l = levelRef(ed, a.level);
         if (a.room === undefined && !a.at) throw new Error('Say which room: room (its index from model_describe) or at [x, y] inside it, in mm.');
@@ -443,7 +443,7 @@ export function modelTools(env) {
     },
     {
       name: 'elements_move', group: 'edit', rollbackPreview: true, title: 'Move elements',
-      description: 'Move elements (by GlobalId) by [dx, dy, dz] millimetres in the model\'s axes (x east, y north, z up on an unturned model), as one undo step; what is hosted on them or placed relative to them moves along. A floor, stair, ramp, railing or other element drawn with BimCraft\'s tools moves as the Move tool moves it, in its level\'s plan ([dx, dy] only). A wall drawn with BimCraft\'s tools moves with wall_change (its ends), a door or window along its wall with opening_change.',
+      description: 'Move elements (by GlobalId) by [dx, dy, dz] millimeters in the model\'s axes (x east, y north, z up on an unturned model), as one undo step; what is hosted on them or placed relative to them moves along. A floor, stair, ramp, railing or other element drawn with BimCraft\'s tools moves as the Move tool moves it, in its level\'s plan ([dx, dy] only). A wall drawn with BimCraft\'s tools moves with wall_change (its ends), a door or window along its wall with opening_change.',
       inputSchema: obj({ guids: { description: 'GlobalIds of the elements to move.', type: 'array', items: { type: 'string', minLength: 1, maxLength: 64 }, minItems: 1, maxItems: 10000 }, by: { description: 'Movement [dx, dy] or [dx, dy, dz] in millimetres.', type: 'array', items: { type: 'number', minimum: -1e7, maximum: 1e7 }, minItems: 2, maxItems: 3 } }, ['guids', 'by']),
       run: async (a) => {
         const ed = E(), k = drawnKinds(ed);
@@ -481,7 +481,7 @@ export function modelTools(env) {
     {
       name: 'opening_change', group: 'edit', rollbackPreview: true, title: 'Change a door or window',
       description: 'Change a door or window (GlobalId): offset = mm from its wall\'s start to its near edge, width, height, sill (windows), type (of the same kind), or wall = another wall\'s GlobalId to move it there. Refused if it does not fit. One undo step.',
-      inputSchema: obj({ guid: { description: 'The door or window\'s GlobalId.', type: 'string', minLength: 1, maxLength: 64 }, offset: { description: 'Millimetres from its wall\'s start to the opening\'s near edge.', type: 'number', minimum: 0 }, width: { description: 'New width in millimetres.', type: 'number', minimum: 100, maximum: 20000 }, height: { description: 'New height in millimetres.', type: 'number', minimum: 100, maximum: 20000 }, sill: { description: 'New sill height in millimetres.', type: 'number', minimum: 0, maximum: 20000 }, type: { description: 'New opening type key.', type: 'string', enum: [...DOOR_TYPES, ...WINDOW_TYPES].map((x) => x.key) }, wall: { description: 'GlobalId of another wall to move the opening to.', type: 'string', minLength: 1, maxLength: 64 } }, ['guid']),
+      inputSchema: obj({ guid: { description: 'The door or window\'s GlobalId.', type: 'string', minLength: 1, maxLength: 64 }, offset: { description: 'Millimeters from its wall\'s start to the opening\'s near edge.', type: 'number', minimum: 0 }, width: { description: 'New width in millimetres.', type: 'number', minimum: 100, maximum: 20000 }, height: { description: 'New height in millimetres.', type: 'number', minimum: 100, maximum: 20000 }, sill: { description: 'New sill height in millimetres.', type: 'number', minimum: 0, maximum: 20000 }, type: { description: 'New opening type key.', type: 'string', enum: [...DOOR_TYPES, ...WINDOW_TYPES].map((x) => x.key) }, wall: { description: 'GlobalId of another wall to move the opening to.', type: 'string', minLength: 1, maxLength: 64 } }, ['guid']),
       run: async (a) => {
         const { guid, type, ...rest } = a;
         if (!Object.keys(rest).length && !type) throw new Error('Say what changes: offset, width, height, sill, type or wall.');
@@ -500,6 +500,7 @@ export function installAgents(modelUi, app) {
   const ed = () => A.ed();
   const settle = async (ms = 60000) => { const t0 = Date.now(); while ((A.S.busy || A.S.reloading || A.S.queue?.length) && Date.now() - t0 < ms) await new Promise((r) => setTimeout(r, 50)); };
   C.configure({ rollback: undoRollback(async () => { await settle(); await app.undo(); await settle(); }) });   // previews of edit tools: the step the tool made is undone (AI-CONNECT-SPEC § 2.3)
+  C.configure({ undo: async (label, fn) => { await settle(); const e0 = ed(), mark = e0 ? e0.changes.length : 0; try { return await fn(); } finally { await settle(); if (e0 && ed() === e0) e0.group(mark, label); } } });   // PY.1: host.control.step(label, fn) = every edit fn makes is one undo step (the Python add-on)
   /** One undo step through the Draw module (the plan and the 3D view follow), labelled as the assistant's. */
   const apply0 = async (label, op) => {
     const why = app.busy?.() || (A.S.chain?.points?.length ? 'drawing walls' : null);
@@ -524,7 +525,7 @@ export function installAgents(modelUi, app) {
     { name: 'app_info', group: 'read', title: 'About this window', description: 'BimCraft\'s window: the IFC file open, unsaved changes, whether Draw is on, levels and elements, and what the person is in the middle of.', run: () => info() },
     {
       name: 'frame_break', group: 'read', title: 'What breaks first',
-      description: 'Finds what gives way first in the analysed frame of the open model: the strength combination that governs, the weakest beam, column or brace, and how far the loads can grow before the first one reaches its limit. Changes nothing; the findings also go to Problems. Needs a design code and its combinations chosen in the Analysis tab (Design checks).',
+      description: 'Finds what gives way first in the analyzed frame of the open model: the strength combination that governs, the weakest beam, column or brace, and how far the loads can grow before the first one reaches its limit. Changes nothing; the findings also go to Problems. Needs a design code and its combinations chosen in the Analysis tab (Design checks).',
       inputSchema: obj({}),
       run: async () => {
         const an = app.analysis ? app.analysis() : null;
@@ -558,7 +559,7 @@ export function installAgents(modelUi, app) {
     },
     {
       name: 'undo', group: 'edit', title: 'Undo',
-      description: 'Undo the assistant\'s last steps (labelled "Assistant: …"); steps the person made are only undone with any: true.',
+      description: 'Undo the assistant\'s last steps (labeled "Assistant: …"); steps the person made are only undone with any: true.',
       inputSchema: obj({ steps: { description: 'How many steps to undo (default 1).', type: 'integer', minimum: 1, maximum: 50 }, any: { description: 'true also undoes steps the person made, not only the assistant\'s (default false).', type: 'boolean' } }),
       preview: (a) => ({ wouldUndo: peekUndo(ed()?.changes || [], a.steps || 1, a.any) }),
       run: async (a) => {
@@ -576,7 +577,7 @@ export function installAgents(modelUi, app) {
         return { undone };
       },
     },
-    { name: 'usd_export', group: 'export', title: 'Export USD', description: 'The open models as OpenUSD (storeys, disciplines and elements as prims, with their IFC data and colours), .usda (default), .usdc or .usdz, as Export › USD writes it. With a path (Studio) it is written there, else it downloads. Needs the 3D view of an IFC model.',
+    { name: 'usd_export', group: 'export', title: 'Export USD', description: 'The open models as OpenUSD (storeys, disciplines and elements as prims, with their IFC data and colors), .usda (default), .usdc or .usdz, as Export › USD writes it. With a path (Studio) it is written there, else it downloads. Needs the 3D view of an IFC model.',
       inputSchema: obj({ format: { description: 'usda (text, default), usdc (binary) or usdz (packed with its textures).', type: 'string', enum: ['usda', 'usdc', 'usdz'] }, path: { type: 'string', minLength: 1, maxLength: 4096, description: 'Studio: a file inside the folders the person allowed (Settings › Assistants › Folders); without it the file downloads.' }, overwrite: { description: 'true replaces an existing file at the path (default false: an existing file is never overwritten).', type: 'boolean', default: false } }),
       run: async (a) => {
         const fmt = a.format || (a.path && /\.(usd[acz])$/i.exec(a.path)?.[1].toLowerCase()) || 'usda';
@@ -590,8 +591,9 @@ export function installAgents(modelUi, app) {
       } },
     { name: 'model_save', group: 'save', title: 'Save the model', description: 'BimCraft\'s own Save as IFC: a new file with every change (desktop: the save dialog; browser: a download). The original file is never changed.', run: async () => ({ saved: await app.save(), ...info() }) },
   ];
-  // after an edit outside the Draw module (element_set): the Properties panel shows the new value
-  const refresh = () => { try { app.select([...(app.selection() || [])]); } catch (e) { /* nothing selected */ } };
+  // after an edit outside the Draw module (element_set): the Changes list, Save as IFC and the Properties panel follow it, as a person's edit does
+  // (2026-12-02 FX: re-selecting alone left Save off and the list empty). app.edited = the page's afterEdit; without it (headless core) a re-select.
+  const refresh = () => { try { if (app.edited) app.edited(); else app.select([...(app.selection() || [])]); } catch (e) { /* nothing open */ } };
   for (const def of [...live.slice(0, 1), ...modelTools({ ed, apply, refresh, busy: () => app.busy?.() || null, index: () => app.ask?.index?.() ?? null, tasks: () => app.tasks?.() || [], frameModel: () => app.frameModel?.() || null,
     schedules: () => A.schedules(), units: () => A.units(), download: app.download ? (name, data, type) => app.download(new Blob([data], { type }), name, type) : null }), ...live.slice(1)]) C.tool(def);   // schedules / units / download: bk-r3-schedules-10 (schedule-agents.js)
   // 0.8 AC.8 ★ (bim_PART_2; ask-tools.js): "show me every 2-hour wall", "rooms under 70 sq ft", "what's above this ceiling". `app.ask` brings the model, the

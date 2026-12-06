@@ -2,7 +2,7 @@
 title: Karkas konstruksiyasının analizi
 summary: Modelin tirlərinin, sütunlarının və çarpaz bağlarının qüvvələri, reaksiyaları və əyilmələri, sizin təyin etdiyiniz yük halları və birləşmələr üzrə, IFC-də saxlanılır. Analiz vasitəsidir, norma yoxlaması deyil.
 keywords: analiz, vahidlər, fut və inç, göstərmə vahidi, konstruktiv analiz, layihə yoxlamaları, istifadə nisbəti, prokat, qaynaqlı, AISC 360, EN 1993-1-1, karkas analizi, analitik model, sərtlik üsulu, yüklər, yük halı, birləşmə, daimi yük, dəyişən yük, öz çəkisi, reaksiyalar, əyici moment, kəsici qüvvə, eksenel qüvvə, əyilmə, deformasiya forması, dayaqlar, mafsallı, bərkidilmiş, azad etmə, hesabat, pdf, csv, craftscript, frame3d, tirlər, sütunlar, elementlər
-from: b93b58c4
+from: 65507b1b
 ---
 
 Sağdakı {{ui:Analiz}} sekmesi açıq modelin tirlərində, sütunlarında və çarpaz bağlarında qüvvələri, sütun ayaqlarındakı reaksiyaları və elementlərin nə qədər əydiyini, verdiyiniz yüklər üçün tapır.

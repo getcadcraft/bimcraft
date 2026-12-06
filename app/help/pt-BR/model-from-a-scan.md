@@ -2,7 +2,7 @@
 title: Modelar a partir de uma varredura
 summary: Um roteiro curto, da varredura a laser até as paredes: abra a nuvem de pontos ao lado de uma nova edificação, alinhe-a a um nível e trace as paredes na planta.
 keywords: varredura, varredura a laser, nuvem de pontos, como construído, edificação existente, levantamento, traçar, da varredura ao BIM, modelo a partir de varredura, fatia, alinhar, esquadro, LAS, LAZ, E57, PLY
-from: ce3b9b37
+from: 9a2fee62
 ---
 
 ## O que você vai fazer

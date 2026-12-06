@@ -2,7 +2,7 @@
 title: Géoréférencement avec n'importe quelle projection
 summary: Indiquez à BimCraft dans quel système cartographique sont les coordonnées d'un modèle, à partir de la liste EPSG complète, de n'importe quelle zone UTM ou d'une projection que vous définissez vous-même, et utilisez-le pour la position, les couches cartographiques et les nuages de points.
 keywords: projection, système de coordonnées, crs, epsg, utm, zone utm, projection personnalisée, proj4, chaîne proj, prj, wkt, géoréférencement, géoréférencer, conversion cartographique, ifcprojectedcrs, mes projections, latitude, longitude, est, nord, lambert, gauss-kruger, state plane, grille nationale
-from: 6894c1f2
+from: 4fd6c36f
 ---
 
 Certains plans sont dessinés dans un système cartographique absent d'une courte liste : une zone UTM, une grille nationale, ou une projection consignée sous forme de définition en texte. {{ui:Mesurer}} › {{ui:Système de coordonnées…}} vous permet d'indiquer lequel utilise le modèle.

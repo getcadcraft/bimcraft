@@ -25,6 +25,23 @@
 import { INPUTS, gatherEnergy, uValues, loads } from './energy-bim.js';
 import { gatherRooms } from './daylight-bim.js';
 import { siteOf } from './daylight-bim-sky.js';
+import { makeMsg } from './words.js';
+
+/* i18n-ignore-start: the English source of the keys below (docs/LANG.md, Shared libraries) */
+export const MESSAGES = {
+  'ep.skip.room': 'room {name}: no geometry',
+  'ep.skip.face': '{zone}: a face kept as {n} triangles',
+  'ep.skip.window': 'window {name}: no outside wall of its room faces it',
+  'ep.text.failed': '{engine} did not finish.',
+  'ep.text.failed.why': '{engine} did not finish: {why}.',
+  'ep.text.severe.one': '{engine} finished with {n} severe message.',
+  'ep.text.severe.one.why': '{engine} finished with {n} severe message: {why}.',
+  'ep.text.severe.many': '{engine} finished with {n} severe messages.',
+  'ep.text.severe.many.why': '{engine} finished with {n} severe messages: {why}.',
+  'ep.text.heat.differs': '{name}: the two methods differ in design heating by {pct} % ({ep} W against {ours} W).',
+};
+/* i18n-ignore-end */
+const msg = makeMsg(MESSAGES);
 
 export const EP_VERSION = '26.2.0';
 /** The words the help may use for the engine; the name is DOE's (clause 4 of its licence): "EnergyPlus version X", never in marketing without consent. */
@@ -105,7 +122,7 @@ export function idfFromModel(W, api, mid, { g, e, uMap, inputs = {}, site = null
     return layered.get(key).name;
   };
   if (mass) notes.push('ep.note.layers');
-  let text = '! EnergyPlus input written by BimCraft (0.8 EG.13): ' + nm(name) + '\n! A design aid\'s second opinion, not a code-compliance calculation.\n\n';
+  let text = '! EnergyPlus input written by BimCraft (0.8 EG.13): ' + nm(name) + '\n! A design aid\'s second opinion, not a code-compliance calculation.\n\n'; // i18n-ignore: EnergyPlus input file text
   text += obj('Version', [EP_VERSION.split('.').slice(0, 2).join('.')]);
   // run for design days only (sizing), or sizing and a weather-file run period
   text += obj('SimulationControl', ['Yes', 'No', 'No', 'Yes', mode === 'year' ? 'Yes' : 'No', 'No', '1']);
@@ -120,17 +137,17 @@ export function idfFromModel(W, api, mid, { g, e, uMap, inputs = {}, site = null
   // SizingPeriod:DesignDay, field by field as the v26.2 IDD has them: 1 name … 5 max dry-bulb, 6 range, 9 humidity type, 10 wet-bulb,
   // 15 pressure, 16 wind, 17 direction, 18–20 rain / snow / DST, 21 solar model, 26 sky clearness (0 = no sun: the heating day)
   const dd = (nmx, month, day, type, tMax, range, wb, clear) => obj('SizingPeriod:DesignDay', [nmx, month, day, type, f(tMax, 1), f(range, 1), '', '', 'WetBulb', f(wb, 1), '', '', '', '', '101325', '3', '0', 'No', 'No', 'No', 'ASHRAEClearSky', '', '', '', '', f(clear, 2)]);
-  text += dd('Heating design day', 1, 21, 'WinterDesignDay', I.te, 0, I.te, 0);
-  text += dd('Cooling design day', 7, 21, 'SummerDesignDay', I.teSummer, 8, I.teSummer - 8, 1);
+  text += dd('Heating design day', 1, 21, 'WinterDesignDay', I.te, 0, I.te, 0); // i18n-ignore: EnergyPlus input file text
+  text += dd('Cooling design day', 7, 21, 'SummerDesignDay', I.teSummer, 8, I.teSummer - 8, 1); // i18n-ignore: EnergyPlus input file text
   if (mode === 'year') text += obj('RunPeriod', ['Year', '1', '1', '', '12', '31', '', 'UseWeatherFile', 'Yes', 'Yes', 'No', 'Yes', 'Yes']);
   text += obj('GlobalGeometryRules', ['UpperLeftCorner', 'Counterclockwise', 'World']);
   text += obj('ScheduleTypeLimits', ['Any', '', '', 'Continuous']);
-  text += obj('Schedule:Constant', ['Always on', 'Any', '1']);
-  text += obj('Schedule:Constant', ['Heating setpoint', 'Any', f(I.ti, 1)]);
-  text += obj('Schedule:Constant', ['Cooling setpoint', 'Any', f(I.tiCool, 1)]);
-  text += obj('Schedule:Constant', ['Control type', 'Any', '4']);   // 4 = dual setpoint
-  text += obj('Schedule:Constant', ['People activity', 'Any', f(I.wPerson, 1)]);
-  text += obj('ThermostatSetpoint:DualSetpoint', ['Setpoints', 'Heating setpoint', 'Cooling setpoint']);
+  text += obj('Schedule:Constant', ['Always on', 'Any', '1']); // i18n-ignore: EnergyPlus input file text
+  text += obj('Schedule:Constant', ['Heating setpoint', 'Any', f(I.ti, 1)]); // i18n-ignore: EnergyPlus input file text
+  text += obj('Schedule:Constant', ['Cooling setpoint', 'Any', f(I.tiCool, 1)]); // i18n-ignore: EnergyPlus input file text
+  text += obj('Schedule:Constant', ['Control type', 'Any', '4']);   // 4 = dual setpoint /* i18n-ignore: EnergyPlus input file text */
+  text += obj('Schedule:Constant', ['People activity', 'Any', f(I.wPerson, 1)]); // i18n-ignore: EnergyPlus input file text
+  text += obj('ThermostatSetpoint:DualSetpoint', ['Setpoints', 'Heating setpoint', 'Cooling setpoint']); // i18n-ignore: EnergyPlus input file text
   let surfaces = 0, windows = 0;
   const zoneOf = new Map(), ideal = [];
   const lowestZ = Math.min(...spaces.map(([, p]) => p.box.lo[2]));
@@ -138,7 +155,7 @@ export function idfFromModel(W, api, mid, { g, e, uMap, inputs = {}, site = null
   let body = '';
   for (const r of g.rooms) {
     const er = roomById.get(r.id), sp = prods.get(r.id);
-    if (!er || !sp) { skipped.push('room ' + (r.name || r.id) + ': no geometry'); continue; }
+    if (!er || !sp) { skipped.push(msg('ep.skip.room', { name: r.name || r.id })); continue; }
     const zone = nm('Zone ' + (r.name || r.id) + ' ' + r.id);
     zoneOf.set(zone.toUpperCase(), { id: r.id, name: r.name || String(r.id) });
     body += obj('Zone', [zone, '0', '0', '0', '0', '1', '1', 'autocalculate', 'autocalculate']);
@@ -155,7 +172,7 @@ export function idfFromModel(W, api, mid, { g, e, uMap, inputs = {}, site = null
       if ((p0[0] - c[0]) * n[0] + (p0[1] - c[1]) * n[1] + (p0[2] - c[2]) * n[2] < 0) n = n.map((v) => -v);
       const L = loop(pl.tris);
       const polys = L && L.length >= 3 ? [L] : pl.tris;
-      if (!L) skipped.push(zone + ': a face kept as ' + pl.tris.length + ' triangles');
+      if (!L) skipped.push(msg('ep.skip.face', { zone, n: pl.tris.length }));
       for (const P0 of polys) {
         const P = ccwAbout(P0, n);
         const kind = n[2] > 0.7 ? 'Roof' : n[2] < -0.7 ? 'Floor' : 'Wall';
@@ -174,7 +191,7 @@ export function idfFromModel(W, api, mid, { g, e, uMap, inputs = {}, site = null
     // windows on the outside wall they face (projected onto that wall's plane)
     for (const w of r.windows) {
       const wall = wallSurfaces.filter((s) => s.n[0] * w.n[0] + s.n[1] * w.n[1] > 0.99).map((s) => ({ s, dist: Math.abs(s.n[0] * w.origin[0] + s.n[1] * w.origin[1] + s.n[2] * w.origin[2] - s.d) })).sort((a, b) => a.dist - b.dist)[0];
-      if (!wall || wall.dist > 0.8) { skipped.push('window ' + (w.name || w.id) + ': no outside wall of its room faces it'); continue; }
+      if (!wall || wall.dist > 0.8) { skipped.push(msg('ep.skip.window', { name: w.name || w.id })); continue; }
       const k = Math.sqrt(w.area / Math.max(1e-9, (w.span[1] - w.span[0]) * w.hz)), mid2 = (w.span[0] + w.span[1]) / 2, hw = (w.span[1] - w.span[0]) * k / 2, hh = w.hz * k / 2;
       const cc = [w.origin[0] + w.s[0] * mid2, w.origin[1] + w.s[1] * mid2, w.origin[2]];
       const onWall = (p) => { const t = wall.s.n[0] * p[0] + wall.s.n[1] * p[1] + wall.s.n[2] * p[2] - wall.s.d; return p.map((v, j) => v - wall.s.n[j] * t); };
@@ -182,16 +199,16 @@ export function idfFromModel(W, api, mid, { g, e, uMap, inputs = {}, site = null
       const P = ccwAbout(corners, wall.s.n);
       body += obj('FenestrationSurface:Detailed', [nm(zone + ' Window ' + (++windows)), 'Window', 'C window', wall.s.name, '', 'autocalculate', '', '1', 4, ...P.flatMap((q) => [f(q[0]), f(q[1]), f(q[2])])]);
     }
-    body += obj('ZoneInfiltration:DesignFlowRate', [nm(zone + ' air'), zone, 'Always on', 'AirChanges/Hour', '', '', '', f(I.ach, 3), '1', '0', '0', '0']);
+    body += obj('ZoneInfiltration:DesignFlowRate', [nm(zone + ' air'), zone, 'Always on', 'AirChanges/Hour', '', '', '', f(I.ach, 3), '1', '0', '0', '0']); // i18n-ignore: EnergyPlus input file text
     if (gains && er.floorArea > 0) {
-      body += obj('People', [nm(zone + ' people'), zone, 'Always on', 'Area/Person', '', '', f(I.perPerson, 2), '0.3', 'autocalculate', 'People activity']);
-      body += obj('Lights', [nm(zone + ' lights'), zone, 'Always on', 'Watts/Area', '', f(I.wLights, 2), '', '0', '0.2', '0.6', '0']);
-      body += obj('ElectricEquipment', [nm(zone + ' equipment'), zone, 'Always on', 'Watts/Area', '', f(I.wEquip, 2), '', '0', '0.3', '0']);
+      body += obj('People', [nm(zone + ' people'), zone, 'Always on', 'Area/Person', '', '', f(I.perPerson, 2), '0.3', 'autocalculate', 'People activity']); // i18n-ignore: EnergyPlus input file text
+      body += obj('Lights', [nm(zone + ' lights'), zone, 'Always on', 'Watts/Area', '', f(I.wLights, 2), '', '0', '0.2', '0.6', '0']); // i18n-ignore: EnergyPlus input file text
+      body += obj('ElectricEquipment', [nm(zone + ' equipment'), zone, 'Always on', 'Watts/Area', '', f(I.wEquip, 2), '', '0', '0.3', '0']); // i18n-ignore: EnergyPlus input file text
     }
-    body += obj('ZoneControl:Thermostat', [nm(zone + ' thermostat'), zone, 'Control type', 'ThermostatSetpoint:DualSetpoint', 'Setpoints']);
+    body += obj('ZoneControl:Thermostat', [nm(zone + ' thermostat'), zone, 'Control type', 'ThermostatSetpoint:DualSetpoint', 'Setpoints']); // i18n-ignore: EnergyPlus input file text
     body += obj('Sizing:Zone', [zone, 'SupplyAirTemperature', '14', '', 'SupplyAirTemperature', '50', '', '0.009', '0.004', '', '1.0', '1.0']);
-    body += obj('ZoneHVAC:EquipmentConnections', [zone, nm(zone + ' equipment list'), nm(zone + ' supply'), '', nm(zone + ' node'), nm(zone + ' return')]);
-    body += obj('ZoneHVAC:EquipmentList', [nm(zone + ' equipment list'), 'SequentialLoad', 'ZoneHVAC:IdealLoadsAirSystem', nm(zone + ' ideal'), '1', '1', '', '']);
+    body += obj('ZoneHVAC:EquipmentConnections', [zone, nm(zone + ' equipment list'), nm(zone + ' supply'), '', nm(zone + ' node'), nm(zone + ' return')]); // i18n-ignore: EnergyPlus input file text
+    body += obj('ZoneHVAC:EquipmentList', [nm(zone + ' equipment list'), 'SequentialLoad', 'ZoneHVAC:IdealLoadsAirSystem', nm(zone + ' ideal'), '1', '1', '', '']); // i18n-ignore: EnergyPlus input file text
     body += obj('ZoneHVAC:IdealLoadsAirSystem', [nm(zone + ' ideal'), '', nm(zone + ' supply'), '', '', '50', '13', '0.0156', '0.0077', 'NoLimit', '', '', 'NoLimit', '', '', '', '', 'ConstantSupplyHumidityRatio', '', 'ConstantSupplyHumidityRatio']);
     ideal.push(nm(zone + ' ideal'));
   }
@@ -203,8 +220,8 @@ export function idfFromModel(W, api, mid, { g, e, uMap, inputs = {}, site = null
   text += obj('OutputControl:Table:Style', ['CommaAndHTML']);
   if (mode === 'year') {
     for (const id of ideal) {
-      text += obj('Output:Variable', [id, 'Zone Ideal Loads Zone Total Heating Energy', 'RunPeriod']);
-      text += obj('Output:Variable', [id, 'Zone Ideal Loads Zone Total Cooling Energy', 'RunPeriod']);
+      text += obj('Output:Variable', [id, 'Zone Ideal Loads Zone Total Heating Energy', 'RunPeriod']); // i18n-ignore: EnergyPlus input file text
+      text += obj('Output:Variable', [id, 'Zone Ideal Loads Zone Total Cooling Energy', 'RunPeriod']); // i18n-ignore: EnergyPlus input file text
     }
   }
   return { text, zones: zoneOf.size, surfaces, windows, skipped, zoneOf, notes, ideal };
@@ -293,10 +310,10 @@ export function compareDesign(ep, ours, zoneOf) {
 export function problemsEp(cmp, err, { tolerance = 0.15 } = {}) {
   const P = (code, severity, text, extra = {}) => ({ code, severity, part: extra.part || '', msg: { key: 'ep.' + code, vars: extra.vars || {} }, text, about: extra.about || [], source: { name: 'bimcraft.energy.ep' }, ...(extra.req ? { req: extra.req } : {}), ...(extra.found ? { found: extra.found } : {}) });
   const out = [];
-  if (err && !err.completed) out.push(P('run.failed', 'error', `${EP_NAME} did not finish${err.messages?.[0] ? ': ' + err.messages[0] : ''}.`));
-  else if (err?.severe) out.push(P('run.severe', 'warning', `${EP_NAME} finished with ${err.severe} severe message${err.severe > 1 ? 's' : ''}${err.messages?.[0] ? ': ' + err.messages[0] : ''}.`));
+  if (err && !err.completed) out.push(P('run.failed', 'error', err.messages?.[0] ? msg('ep.text.failed.why', { engine: EP_NAME, why: err.messages[0] }) : msg('ep.text.failed', { engine: EP_NAME })));
+  else if (err?.severe) out.push(P('run.severe', 'warning', msg('ep.text.severe.' + (err.severe > 1 ? 'many' : 'one') + (err.messages?.[0] ? '.why' : ''), { engine: EP_NAME, n: err.severe, why: err.messages?.[0] })));
   for (const r of cmp || []) {
-    if (r.dHeating !== null && Math.abs(r.dHeating) > tolerance) out.push(P('heat.differs', 'note', `${r.name}: the two methods differ in design heating by ${Math.round(r.dHeating * 100)} % (${Math.round(r.ep.heating)} W against ${Math.round(r.ours.heating)} W).`, { part: 'room:' + r.room, about: [{ kind: 'room', id: String(r.room), label: r.name }], req: { op: '<=', value: Math.round(tolerance * 100), unit: '%' }, found: { value: Math.round(Math.abs(r.dHeating) * 100), unit: '%' } }));
+    if (r.dHeating !== null && Math.abs(r.dHeating) > tolerance) out.push(P('heat.differs', 'note', msg('ep.text.heat.differs', { name: r.name, pct: Math.round(r.dHeating * 100), ep: Math.round(r.ep.heating), ours: Math.round(r.ours.heating) }), { part: 'room:' + r.room, about: [{ kind: 'room', id: String(r.room), label: r.name }], req: { op: '<=', value: Math.round(tolerance * 100), unit: '%' }, found: { value: Math.round(Math.abs(r.dHeating) * 100), unit: '%' } }));
   }
   return out;
 }

@@ -2,7 +2,7 @@
 title: Arsa, üzerindeki bina ve katları
 summary: Arsanın sınırını çizin, binayı arsaya yerleştirip döndürün, verilen yüksekliklerde seviye ekleyin ya da bina yüksekliğini bölün ve seçtiğiniz seviyede çizim yapın.
 keywords: arsa, arsa planı, yapı hattı, geri çekme, irtifak hakkı, geçit hakkı, mülkiyet sınırı, parsel, arsa sınırı, sınır, bina yerleşimi, binayı döndür, binayı yerleştir, seviyeler, katlar, kat, seviye ekle, yükseklik bölme, kat yüksekliği, IfcSite, IfcBuilding, IfcBuildingStorey, mekânsal yapı
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Ne yapacaksınız

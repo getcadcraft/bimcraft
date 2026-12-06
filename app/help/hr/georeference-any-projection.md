@@ -2,7 +2,7 @@
 title: Georeferenciranje s bilo kojom projekcijom
 summary: Recite BimCraftu u kojem su kartografskom sustavu koordinate modela, s cijelog popisa EPSG-a, bilo koje UTM zone ili projekcije koju sami definirate, te ga koristite za Lokaciju, slojeve karte i oblake točaka.
 keywords: projekcija, koordinatni sustav, crs, epsg, utm, utm zona, prilagođena projekcija, proj4, proj niz, prj, wkt, georeferenciranje, georeferenca, pretvorba karte, ifcprojectedcrs, moje projekcije, geografska širina, geografska dužina, istok, sjever, lambert, gauss-kruger, državna ravninska projekcija, državna mreža
-from: 6894c1f2
+from: 4fd6c36f
 ---
 
 Neki se planovi crtaju u kartografskom sustavu koji nije na kratkom popisu: UTM zona, državna mreža ili projekcija koju je netko zapisao kao tekstualnu definiciju. {{ui:Mjeri}} › {{ui:Koordinatni sustav…}} omogućuje vam da kažete koji sustav model koristi.

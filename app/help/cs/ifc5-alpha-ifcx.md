@@ -2,7 +2,7 @@
 title: Otevření a export souborů IFC5 alfa (IFCX)
 summary: Laboratorní volba pro formát souborů IFC5 alfa (.ifcx): otevřete soubor s jeho vrstvami, zjistěte, co čtení nemohlo ověřit, a exportujte otevřené modely. Formát se stále mění, proto si nejprve přečtěte.
 keywords: ifc5, ifcx, alfa, buildingsmart, json, vrstvy, schéma, laboratoř, množství, qto, export, import
-from: cffe1669
+from: 410b2b5e
 ---
 
 IFC5 alfa (soubor s příponou {{ui:.ifcx}}) je formát souborů, který buildingSMART stále navrhuje. Není konečný: soubory i náš výklad se mohou měnit. Proto je to laboratorní volba a proto je potřeba nejprve si přečíst, jak to funguje.

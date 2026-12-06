@@ -2,7 +2,7 @@
 title: Öppna ett projektpaket
 summary: Ett projektpaket är en zip-fil med en modell, dess vyer, sina blad och sina egenskapsgrupper. Öppna det, visa en vy med dess våningsplan och lager, öppna ett blad och se egenskaper i projektets egna grupper.
 keywords: paket, projektpaket, ccbundle, zip, vyer, vykarta, blad, bladbok, lagerkombination, egenskapsgrupper, standarder, pln, mall
-from: b5b86e8f
+from: f027c25d
 ---
 
 ## Vad du gör

@@ -2,7 +2,7 @@
 title: Safu za sola za PV, kivuli na mavuno ya nishati
 summary: Weka safu za sola kwenye paa au ardhini, zitie kivuli kutoka modeli, kadiria nishati ya kila mwaka, pima mifuatano na tengeneza data ya mchoro wa mstari mmoja. Ingizo zote zinaonyeshwa, na moduli ya mwanzo na hasara ni za jumla.
 keywords: sola, pv, photovoltaic, safu, moduli, paa, kivuli, mavuno, kwh, kwp, upimaji wa mifuatano, kibadilishaji, mchoro wa mstari mmoja, mstari mmoja, mwinamo, azimuth, nafasi kati ya safu
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## Utakachofanya

@@ -2,7 +2,7 @@
 title: "Modelni mijozning IDS talabi boʻyicha tekshirish"
 summary: "Sizga berilgan .ids faylini yuklang va IFC ni topshirishdan oldin unga javob bermaydigan har bir elementni Muammolarda koʻring."
 keywords: ids, axborot yetkazish spetsifikatsiyasi, buildingsmart, talablar, topshirish, tekshirish, validatsiya, sifat nazorati, eir, bep, xususiyat, tasnif, material, xarid
-from: 7b960222
+from: bfb7e801
 ---
 
 ## Nima qilasiz

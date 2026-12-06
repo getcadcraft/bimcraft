@@ -2,7 +2,7 @@
 title: Đoạn ống thép (spool) và bản vẽ đoạn ống
 summary: Cắt một tuyến ống thép hàn đối đầu thành các đoạn ống theo chiều dài tối đa và tại các mối hàn tại công trường bạn đặt, đánh số chúng, và tải bản vẽ đoạn ống cho từng đoạn (khung nhìn 3D, chiều dài cắt, phụ kiện, mối hàn, bảng vật tư) dưới dạng PDF và CSV; ống gió nhận một danh sách cắt các đoạn thẳng.
 keywords: spool, spools, bản vẽ đoạn ống, spool sheet, isometric, chế tạo, fabrication, gia công trước, prefabrication, mối hàn tại công trường, field weld, mối hàn xưởng, shop weld, mối hàn đối đầu, butt weld, chiều dài cắt, cut length, danh sách cắt, cut list, bảng vật tư, bill of materials, bom, ống thép, steel pipe, schedule 40, số tuyến, line number, danh sách cắt ống gió, duct cut list, các đoạn ống gió, ductwork pieces
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## Bạn sẽ làm gì

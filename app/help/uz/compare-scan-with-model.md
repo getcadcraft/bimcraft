@@ -2,7 +2,7 @@
 title: Skanerni model va 4D jadval bilan solishtirish
 summary: Ochiq nuqtalar buluti bilan modelning har bir elementini baholang (qurilgan, qisman, yoʻq, yetib kelinmagan), qurilish foizini koʻring, modelni shu boʻyicha ranglang va 4D jadval yuklangan boʻlsa, 4D kunida orqada yoki oldinda qolgan narsalarni roʻyxatlang.
 keywords: skaner, nuqtalar buluti, bajarilish, foiz bajarilishi, qurilgan, yoʻq, jadvaldan orqada, jadvaldan oldinda, 4D, saytdagi bajarilish, chetga chiqish, as-built, lazerli skanerlash, dron, solishtirish
-from: 6fdc9003
+from: e1bb2ce0
 ---
 
 Ochiq IFC ni oching, uning yoniga nuqtalar buluti oching (qarang: [Nuqtalar buluti](topic:point-clouds)) va uni modelga joylashtiring. {{ui:Skanerni model bilan solishtirish}} boʻlimi bulut ochiq boʻlganda oʻng panelda paydo boʻladi.

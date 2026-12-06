@@ -325,5 +325,6 @@
   "eul.c.SE": "Suedia",
   "eul.c.CH": "Zvicra",
   "eul.c.TR": "Turqia",
-  "eul.c.GB": "Mbretëria e Bashkuar"
+  "eul.c.GB": "Mbretëria e Bashkuar",
+  "eul.err.singular": "bilanc termik singular"
 }

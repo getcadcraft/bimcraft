@@ -2,7 +2,7 @@
 title: Plieninių vamzdžių ruošos ir ruošų brėžiniai
 summary: Supjaukite plieninio sandūrinio suvirinimo vamzdžio trasą į ruošas pagal ilgiausią leidžiamą ilgį ir pagal jūsų nustatytas montažinio suvirinimo vietas, sunumeruokite jas ir atsisiųskite ruošos brėžinį kiekvienai ruošai (3D vaizdas, pjovimo ilgiai, jungiamosios detalės, suvirinimai, medžiagų sąrašas) PDF ir CSV formatais; orkliams gaunamas tiesių gabalų pjovimo sąrašas.
 keywords: ruoša, ruošos, ruošos brėžinys, izometrija, gamyba, paruošimas, montažinis suvirinimas, gamyklinis suvirinimas, sandūrinis suvirinimas, pjovimo ilgis, pjovimo sąrašas, medžiagų sąrašas, bom, plieninis vamzdis, schedule 40, linijos numeris, orklių pjovimo sąrašas, orklių gabalai
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## Ką darysite

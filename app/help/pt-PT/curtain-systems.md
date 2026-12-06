@@ -2,7 +2,7 @@
 title: "Sistemas de parede-cortina: paredes envidraçadas numa grelha, com montantes"
 summary: Desenhe um sistema de parede-cortina como uma parede ou coloque-o numa face, depois defina as suas linhas de grelha e os seus montantes. É guardado como IfcCurtainWall com os seus painéis e montantes.
 keywords: sistema de parede-cortina, parede-cortina, grelha de parede-cortina, montante, envidraçamento, montra, parede de vidro, painel, vidro, por face, face, massa, linha de grelha, espaçamento, perfil, travessa, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## O que vai fazer

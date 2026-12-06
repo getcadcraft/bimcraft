@@ -2,7 +2,7 @@
 title: Estime la luz natural de cada habitación
 summary: El factor medio de luz natural de cada habitación a partir de sus ventanas, sus superficies interiores y el cielo que ve cada ventana, con el ángulo de cielo medido en el modelo. Una estimación de diseño temprano, no una simulación ni una verificación normativa.
 keywords: luz natural, factor de luz natural, factor medio de luz natural, adf, componente vertical de cielo, vsc, ganancia solar, sol, valor g, retícula, flujo dividido, componente de cielo, componente reflejada internamente, iluminación natural, ventana, acristalamiento, ángulo de cielo, obstrucción, sombra, balcón, voladizo, reflectancia, transmitancia, diseño temprano, análisis, habitaciones, espacios
-from: 5f300a78
+from: e38556ad
 ---
 
 La pestaña {{ui:Luz natural}} del panel derecho calcula el **factor medio de luz natural** de cada habitación: qué parte de la luz de un cielo nublado exterior llega a la habitación, en promedio, como porcentaje. Lee las habitaciones (espacios) y las ventanas del modelo IFC abierto. No se cambia nada en el modelo y no se sube nada.

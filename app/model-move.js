@@ -17,6 +17,7 @@
  */
 import { ModelWriter, scaleT } from './model-write.js';
 import { val } from './ifc-util.js';
+import { pinGuard } from './pin-core.js';
 
 const D2R = Math.PI / 180;
 const fail = (key) => { throw Object.assign(new Error(key), { key }); };
@@ -48,6 +49,7 @@ export function moveItemsIn(w, moves) {
     for (const m of moves) {
       const it = all.find((x) => x.guid === m.guid);
       if (!it) fail('comforts.err.noitem');
+      pinGuard(w, it.id);   // 0.12.2 FX.716: a pinned item does not move or turn (pin.js)
       let x = Number.isFinite(m.x) ? m.x : it.x + (Number(m.dx) || 0), y = Number.isFinite(m.y) ? m.y : it.y + (Number(m.dy) || 0);
       const drot = Number(m.drot) || 0;
       let rot = Number.isFinite(m.rot) ? m.rot : it.rot + drot;

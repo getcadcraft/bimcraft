@@ -37,12 +37,12 @@ const MODULE = obj({
   wp: num('Rated power, watts.', 50, 1000), voc: num('Open-circuit voltage, volts.', 5, 200), vmp: num('Voltage at maximum power, volts.', 5, 200), isc: num('Short-circuit current, amps.', 0.5, 30), imp: num('Current at maximum power, amps.', 0.5, 30),
   betaVocPctPerK: num('Voc temperature coefficient, percent per kelvin (negative).', -1, 0), betaVmpPctPerK: num('Vmp temperature coefficient, percent per kelvin (negative).', -1, 0), gammaPmaxPctPerK: num('Power temperature coefficient, percent per kelvin (negative).', -1, 0),
   noct: num('Nominal operating cell temperature, °C.', 30, 70), lengthMm: num('Long side, millimetres.', 300, 3000), widthMm: num('Short side, millimetres.', 300, 2000), thicknessMm: num('Thickness, millimetres.', 10, 100),
-}, ['wp', 'voc', 'vmp', 'isc', 'imp', 'lengthMm', 'widthMm'], 'A module from its datasheet. Leave it out to use the labelled generic 400 Wp starter module.');
+}, ['wp', 'voc', 'vmp', 'isc', 'imp', 'lengthMm', 'widthMm'], 'A module from its datasheet. Leave it out to use the labeled generic 400 Wp starter module.');
 const INVERTER = obj({
   name: { type: 'string', description: 'A label.', maxLength: 120 }, pacKw: num('AC rating, kilowatts.', 0.1, 5000), vdcMax: num('Highest DC voltage, volts.', 50, 1500), mpptMin: num('Lowest MPPT voltage, volts.', 10, 1500), mpptMax: num('Highest MPPT voltage, volts.', 10, 1500),
   mppts: { type: 'integer', description: 'MPPT inputs.', minimum: 1, maximum: 20 }, idcMax: num('Operating current per input, amps.', 1, 500), iscMax: num('Short-circuit current per input, amps.', 1, 500), eta: num('Efficiency, a ratio.', 0.8, 1),
   vac: num('AC voltage, volts.', 100, 1000), phases: { type: 'integer', enum: [1, 3], description: 'AC phases.' },
-}, ['pacKw', 'vdcMax', 'mpptMin', 'mpptMax'], 'An inverter from its datasheet. Leave it out to use the labelled generic 5 kW starter inverter.');
+}, ['pacKw', 'vdcMax', 'mpptMin', 'mpptMax'], 'An inverter from its datasheet. Leave it out to use the labeled generic 5 kW starter inverter.');
 
 const moduleFrom = (m) => {
   if (!m) return STARTER_MODULE;
@@ -67,7 +67,7 @@ const tempsFrom = (t) => {
   throw new ToolError('invalid_argument', 'airTempC takes one number or twelve (January first), not ' + t.length + '.', { next: ['Give one value for the whole year, or twelve monthly values.'] });
 };
 const SKY = obj({ mode: { type: 'string', enum: ['clear', 'monthly'], description: 'clear: the clear-sky ceiling (an upper bound, not a forecast). monthly: your own monthly horizontal totals.' },
-  ghiKwhPerDay: { type: 'array', items: num('Mean daily global horizontal irradiation, kWh per square metre per day.', 0, 12), minItems: 12, maxItems: 12, description: 'Twelve monthly means, January first.' },
+  ghiKwhPerDay: { type: 'array', items: num('Mean daily global horizontal irradiation, kWh per square meter per day.', 0, 12), minItems: 12, maxItems: 12, description: 'Twelve monthly means, January first.' },
   factor: num('For mode clear: a share of the clear-sky light, a ratio.', 0.05, 1, { default: 1 }) }, ['mode'], 'The light: the clear-sky ceiling or your own monthly totals.');
 const LOSSES = obj({ soiling: num('Soiling loss, a ratio.', 0, 0.5), wiring: num('Wiring loss, a ratio.', 0, 0.5), mismatch: num('Mismatch loss, a ratio.', 0, 0.5), availability: num('Downtime loss, a ratio.', 0, 0.5), inverter: num('Inverter efficiency, a ratio.', 0.8, 1) }, [], 'System losses as ratios; the defaults are starter values.');
 
@@ -101,7 +101,7 @@ export function pvTools(env) {
     },
     {
       name: 'pv_yield_estimate', group: 'read', untrusted: true, title: 'Estimate PV energy per year',
-      description: 'Estimates the energy of the PV arrays in the model: plane-of-array light from the sky you give, shadows cast by the model on the direct sunlight, cell temperature, losses and an inverter limit; monthly and annual per array and in total, with the specific yield and performance ratio. Every input is returned. The clear-sky mode is a ceiling, not a forecast; the starter module and losses are labelled.',
+      description: 'Estimates the energy of the PV arrays in the model: plane-of-array light from the sky you give, shadows cast by the model on the direct sunlight, cell temperature, losses and an inverter limit; monthly and annual per array and in total, with the specific yield and performance ratio. Every input is returned. The clear-sky mode is a ceiling, not a forecast; the starter module and losses are labeled.',
       inputSchema: obj({ site: SITE, sky: SKY, airTempC: { type: 'array', items: num('A temperature in °C.', -50, 60), minItems: 1, maxItems: 12, description: 'Daytime air temperature in °C: one number for the year, or twelve (January first).' },
         albedo: num('Ground reflectance, a ratio.', 0, 1, { default: 0.2 }), losses: LOSSES, inverterKw: num('Total AC rating that clips the output, kilowatts (leave out for no clipping).', 0.1, 100000), shading: { type: 'boolean', description: 'Cast shadows from the model (default true).' } }),
       run: (a) => {
@@ -115,7 +115,7 @@ export function pvTools(env) {
     },
     {
       name: 'pv_strings_check', group: 'read', untrusted: true, title: 'Check PV string sizing',
-      description: 'Finds the modules per string and strings per inverter input for a module and inverter: cold-day open-circuit voltage against the inverter and system limits, hot-day voltage against the MPPT window, current per input, and DC-to-AC ratio. Returns Problems when out of window. Temperatures and safety factors are yours; the starter module and inverter are labelled.',
+      description: 'Finds the modules per string and strings per inverter input for a module and inverter: cold-day open-circuit voltage against the inverter and system limits, hot-day voltage against the MPPT window, current per input, and DC-to-AC ratio. Returns Problems when out of window. Temperatures and safety factors are yours; the starter module and inverter are labeled.',
       inputSchema: obj({ modules: { type: 'integer', description: 'How many modules to connect; default all modules of the arrays in the model.', minimum: 1, maximum: 100000 }, module: MODULE, inverter: INVERTER, inverters: { type: 'integer', description: 'Identical inverters.', minimum: 1, maximum: 100, default: 1 },
         coldestC: num('Lowest air temperature of record at the site, °C.', -60, 40, { default: -10 }), hotCellC: num('Hottest cell temperature, °C.', 30, 100, { default: 70 }), systemVoltage: num('System voltage limit of the code you design to, volts.', 100, 1500, { default: 1000 }),
         vocFactor: num('Safety factor on the cold open-circuit voltage.', 1, 2, { default: 1 }), dcAcMin: num('Lowest DC to AC ratio you accept.', 0.5, 2, { default: 1 }), dcAcMax: num('Highest DC to AC ratio you accept.', 0.8, 3, { default: 1.5 }) }),
@@ -146,9 +146,9 @@ export function pvTools(env) {
       name: 'pv_array_add', group: 'edit', rollbackPreview: true, title: 'Add a PV array',
       description: 'Places a PV array in the model as one IfcSolarDevice (IFC2X3: IfcBuildingElementProxy) holding every module, one undo step. mount "roof" fits modules inside a roof face from pv_arrays_check with a setback from every edge; "ground" lays rows of tables at a tilt and azimuth with the row spacing that leaves no shade at the winter-solstice sun (or a pitch you give).',
       inputSchema: obj({ level: { type: 'string', description: 'The level (GlobalId, from model_describe) the array belongs to.', minLength: 1, maxLength: 64 }, mount: { type: 'string', enum: ['roof', 'ground'], description: 'roof or ground.' }, site: SITE, module: MODULE,
-        face: { type: 'string', description: 'Roof face id from pv_arrays_check (mount roof).', maxLength: 12 }, orientation: { type: 'string', enum: ['portrait', 'landscape'], description: 'Module orientation.' }, setbackMm: num('Setback from every roof edge, millimetres.', 0, 3000, { default: 300 }), gapMm: num('Gap between modules, millimetres.', 0, 100, { default: 20 }),
-        name: { type: 'string', description: 'The array\'s name.', maxLength: 80 }, origin: { description: 'Ground: the middle of the first table\'s lower edge on the ground, millimetres.', ...XYZ }, rows: { type: 'integer', description: 'Ground: number of rows.', minimum: 1, maximum: 100, default: 1 }, modulesPerRow: { type: 'integer', description: 'Ground: modules across a table.', minimum: 1, maximum: 200, default: 10 },
-        modulesHigh: { type: 'integer', description: 'Ground: modules up the slope of a table.', minimum: 1, maximum: 6, default: 1 }, tiltDeg: num('Ground: tilt from horizontal.', 0, 80, { default: 30 }), azimuthDeg: num('Ground: bearing the array faces, degrees from true north clockwise.', 0, 360), rowPitchMm: num('Ground: row spacing, millimetres (leave out for the winter-solstice rule).', 500, 50000),
+        face: { type: 'string', description: 'Roof face id from pv_arrays_check (mount roof).', maxLength: 12 }, orientation: { type: 'string', enum: ['portrait', 'landscape'], description: 'Module orientation.' }, setbackMm: num('Setback from every roof edge, millimeters.', 0, 3000, { default: 300 }), gapMm: num('Gap between modules, millimetres.', 0, 100, { default: 20 }),
+        name: { type: 'string', description: 'The array\'s name.', maxLength: 80 }, origin: { description: 'Ground: the middle of the first table\'s lower edge on the ground, millimeters.', ...XYZ }, rows: { type: 'integer', description: 'Ground: number of rows.', minimum: 1, maximum: 100, default: 1 }, modulesPerRow: { type: 'integer', description: 'Ground: modules across a table.', minimum: 1, maximum: 200, default: 10 },
+        modulesHigh: { type: 'integer', description: 'Ground: modules up the slope of a table.', minimum: 1, maximum: 6, default: 1 }, tiltDeg: num('Ground: tilt from horizontal.', 0, 80, { default: 30 }), azimuthDeg: num('Ground: bearing the array faces, degrees from true north clockwise.', 0, 360), rowPitchMm: num('Ground: row spacing, millimeters (leave out for the winter-solstice rule).', 500, 50000),
         winterHours: num('Ground: hours from solar noon the no-shade rule covers.', 0, 5, { default: 0 }) }, ['level', 'mount']),
       outputSchema: obj({ array: { type: 'string', description: 'The array\'s id.', maxLength: 20 }, guid: { type: 'string', description: 'The device\'s GlobalId.', maxLength: 64 }, modules: { type: 'integer', description: 'Modules placed.', minimum: 0, maximum: 100000 }, kwp: { type: 'number', description: 'DC power, kWp.' }, undo: { type: 'string', description: 'The undo label.', maxLength: 80 } }),
       run: async (a) => {

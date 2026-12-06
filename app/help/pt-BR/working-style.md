@@ -2,7 +2,7 @@
 title: Estilo de trabalho, vistas duplicadas, canetas no papel, Reportar como e modelos
 summary: Escolha como o BimCraft se comporta para a forma como você trabalha, duplique qualquer vista como cópia própria ou vinculada, mantenha as substituições de caneta no arquivo e imprima como mostrado ou por uma tabela de canetas, informe um elemento como outra classe IFC, e comece projetos a partir dos seus próprios modelos.
 keywords: estilo de trabalho, vista duplicada, duplicar, copiar vista, vista dependente, vista vinculada, cópia própria, cópia de vista, substituições de caneta, canetas, espessuras de linha, imprimir como mostrado, tabela de canetas, plot style, ctb, monocromático, escala de cinza, reportar como, classe IFC, reclassificar, tipo predefinido, modelo genérico, laje como estrada, parede como painel, telhado como rampa, modelo de projeto, modelo, novo a partir de modelo, salvar como modelo, padrão do escritório
-from: 4fa0816b
+from: 07c04d2b
 ---
 
 ## O que você vai fazer

@@ -2,7 +2,7 @@
 title: Sika imodeli ye-IFC ngendiza yesigaba
 summary: Sika imodeli ye-3D kusuka phezulu, ngaphambili noma ngohlangothi, noma gcina kuphela lokho okungaphakathi kwebhokisi lesigaba noma kwevolumu yamabhokisi amaningi anezinhlangothi ezithambekile, ukuze ubone ngaphakathi; hambisa ukusika ngokudonsa noma ngokuthayipha, uyiphendule, bese ukhetha lokho ukusika okubonisa.
 keywords: isigaba, indiza yesigaba, ibhokisi lesigaba, amabanga, donsa, umkhawulo, ibhokisi lokukhetha, ibhokisi lokusika, sika, ukusikwa, ukusika, ipulani yokusika, ipulani yefloor, ukubukeka kohlangothi, ngaphakathi, indawo yangaphakathi, phendula, ukuhlukana, ivolumu yesigaba, isigaba esinezinyathelo, esinesimo se-L, ukuthambeka, ukusika okuthambekile, indiza ethambekile, indiza eyengeziwe
-from: 6315e71a
+from: 404982de
 ---
 
 ## Okuzokwenza

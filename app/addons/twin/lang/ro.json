@@ -22,5 +22,7 @@
   "bt.fit.note": "Se verifică cutiile echipamentelor față de solidele pereților, în plan și în înălțime. Ușile și ferestrele nu sunt verificate, iar traseul fluxului nu cunoaște pereții.",
   "bt.carries": "Un model de clădire conține camerele, pereții și nivelurile, nu și comportamentul mașinilor: vitezele, duratele și logica de comandă sunt cele setate în aranjament și în panoul de mai jos. Nimic de aici nu reprezintă o validare de siguranță.",
   "bt.undo.layout": "Aranjament de flux",
-  "bt.undo.anchor": "Poziționare aranjament de flux"
+  "bt.undo.anchor": "Poziționare aranjament de flux",
+  "bt.x": "X (mm)",
+  "bt.y": "Y (mm)"
 }

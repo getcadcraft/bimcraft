@@ -1,5 +1,7 @@
 {
   "@locale": "gn",
+  "@name": "Avañeʼẽ",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "substation.name": "Rayo, puesta a tierra y barras colectoras",
   "substation.aid": "Una ayuda para su propio cálculo, no una aprobación ni un certificado. Un ingeniero debe verificar cada resultado contra la norma y el sitio.",
   "substation.report.title": "Rayo, puesta a tierra y barras colectoras",

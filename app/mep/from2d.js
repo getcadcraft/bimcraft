@@ -1,0 +1,314 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/**
+ * mep/from2d.js — Build 3D from a CadCraft MEP drawing (sg-2461, suggestion "select in 2d, generate schematics or 3d model"). No DOM:
+ * bin/test-bimcraft.mjs --mep runs it in Node. A drawing made with CadCraft's MEP drafting add-on (`mepdraft`, library `lib/mep2d`)
+ * keeps a small record on each object, `e.mep`; this reads those records and places 3D equipment and runs on a level.
+ *
+ * Input: a list of NORMALISED 2D objects, each with its record:
+ *   { type: 'insert', x, y, rot (radians), mep: { role: 'equip', eq, p: { a, b }, svc, size, [z], [uid] } }          equipment
+ *   { type: 'poly', pts: [{ x, y, b? }] | [[x, y, b?]…], mep: { role: 'cl', r, k, mode, svc, size, [kind], [z], [ends] } }  a run drawn single-line or flexible
+ *   { type: 'line', x1, y1, x2, y2, mep: { role: 'edge', o: ±1, w, r, k, mode: 'double', svc, size, … } }                  a double-line run's edges
+ * (arcs and joints of a double-line run, flow arrows and in-line symbols are not read: the run is rebuilt from its straight edges.)
+ * `entitiesFromModel(model)` makes that list from a DXF read by dxf-model.js (the add-on's record is the xdata of the object under
+ * the application name MEPDRAFT: its 1000 strings joined are the record's JSON; also read when it already sits as `e.mep` or as
+ * `e.xd.mepdraft = { data }`), `entitiesFromJson(text)` from a JSON list of the form above ({ entities: [...] } or a bare list).
+ * Checked against a DXF written by the add-on (tools/bimcraft-test/browser-mep-from-cad.mjs); format note docs/apps/mepdraft-format.md.
+ *
+ *   planFrom2d(entities, { unitsMm = 1, zDuct = 2700, zPipe = 300, zEquip = {} }) → { equipment: [spec], runs: [spec], skipped: [{ what, why, n }], summary }
+ *     equipment spec = placeEquipment's, plus `tag2d`, `eq2d`; run spec = placeRun's (without `storey`), `joined` = [bool, bool]
+ *     z: the record's own `z` (mm) when it has one, else zDuct / zPipe for runs and each kind's usual height for equipment
+ *     (wall-hung boiler 1200, radiator 150, manifold 1200 here, ceiling terminals 2700, grille / register 2100, fan coil 2400).
+ *   buildFrom2d(plan, storeyGuid) → op   every piece in ONE undo step
+ *   MAP_EQ · SERVICE_SYSTEM
+ */
+import './hvac.js';   // registers fan coil and the chillers; equip-more.js (radiators, wall-hung boiler, manifold) comes with mep-ui.js, imported here too
+import './equip-more.js';
+import { EQUIPMENT, equipmentDefaults, portsAt, placeEquipment } from './equipment.js';
+import { runDefaults, planLayout, placeRun, sectionOf, DUCT_SYSTEMS, PIPE_SYSTEMS } from '../mep-model.js';
+import { sizesFor, pipeSize } from './pipes.js';
+import { mergeJournals } from '../model-ui.js';
+
+const IN = 25.4, R2D = 180 / Math.PI;
+
+/** CadCraft's service tags (lib/mep2d/services.js) → BimCraft systems. Refrigerant has no one system (liquid or gas line), so it is skipped. */
+export const SERVICE_SYSTEM = { HF: 'hhw', HR: 'hhw', CHF: 'chw', CHR: 'chw', DCW: 'cw', DHW: 'hw', DHC: 'hwr', W: 'san', S: 'san', G: 'gas', F: 'fire', CD: 'cond', SA: 'supply', RA: 'return', EA: 'exhaust' };
+/** Height of the underside above the floor when the record has no z (CadCraft's equipMount, lib/mep2d/equipment.js). */
+const MOUNT = { boiler_wall: 1200, radiator: 150, manifold: 1200, diffuser: 2700, diffuser_round: 2700, linear: 2700, register: 2100, grille: 2100, fancoil: 2400 };
+
+/**
+ * The 2D key → BimCraft kind, its values from the 2D sizes (a, b in mm), where the 3D origin sits against the 2D insert point, and the
+ * 2D port names → BimCraft port names. `at` = [local x, local y] of the 3D origin in the 2D symbol's frame; `turn` = extra degrees.
+ */
+export const MAP_EQ = {
+  radiator: { kind: 'radiator', values: (a, b) => ({ length: a, depth: b }), ports: { flow: 'flow', return: 'return' }, half: (a, b) => [a / 2, 0, b] },
+  boiler: { kind: 'boiler', values: (a, b) => ({ length: a, width: b }), ports: { flow: 'supply', return: 'return' }, half: (a, b) => [a / 2, -b / 2, b / 2] },
+  // the wall is the top (+y) edge of the 2D outline: the 3D back (y = 0) goes there, so the body turns 180 degrees
+  boiler_wall: { kind: 'boiler_wall', values: (a, b) => ({ width: a, depth: b }), at: (a, b) => [0, b / 2], turn: 180, ports: { flow: 'flow', return: 'return', gas: 'gas', cold: 'dhw-cold', hot: 'dhw-hot' }, half: (a, b) => [a / 2, -b / 2, b / 2] },
+  manifold: { kind: 'manifold', values: (n) => ({ outlets: String(Math.max(2, Math.min(12, Math.round(n)))), pitch: 100 }), at: () => [0, -100 + 0], ports: 'manifold', half: (n) => [(n * 100 + 140) / 2, -80, 60] },
+  fancoil: { kind: 'fancoil', values: (a, b) => ({ length: a, width: b }), ports: { flow: 'coil-in', return: 'coil-out', air: 'supply' }, half: (a, b) => [a / 2, -b / 2, b / 2] },
+  // i18n-ignore: 2D add-on port names, matched against the drawn file's text
+  ahu: { kind: 'ahu', values: (a, b) => ({ length: a, width: b }), ports: { 'air in': 'return', 'air out': 'supply', 'coil flow': 'coil-in', 'coil return': 'coil-out' }, half: (a, b) => [a / 2, -b / 2, b / 2] },
+  chiller: { kind: 'chiller-air', values: (a, b) => ({ length: a, width: b }), ports: { flow: 'chw-out', return: 'chw-in' }, half: (a, b) => [a / 2, -b / 2, b / 2] },
+  tank: { kind: 'tank', values: (a) => ({ diameter: a }), ports: { a: 'inlet', b: 'outlet', c: 'inlet', d: 'outlet' }, half: (a) => [a / 2, -a / 2, a / 2] },
+  diffuser: { kind: 'diffuser', values: (a) => ({ face: a, neck: Math.max(100, Math.min(Math.round(a * 0.45), a - 60)) }), ports: { neck: 'neck', side: 'neck' }, half: (a) => [a / 2, -a / 2, a / 2] },
+  diffuser_round: { kind: 'diffuser_round', values: (a) => ({ diameter: a, neck: Math.max(100, Math.min(Math.round(a * 0.6), a - 60)) }), ports: { neck: 'neck', side: 'neck' }, half: (a) => [a / 2, -a / 2, a / 2] },
+  linear: { kind: 'grille', values: (a, b) => ({ faceW: a, faceH: b, neckW: Math.max(50, a - 100), neckH: Math.max(50, b - 40) }), ports: { neck: 'neck', side: 'neck' }, half: (a, b) => [a / 2, -b / 2, b / 2] },
+  grille: { kind: 'grille', values: (a, b) => ({ faceW: a, faceH: b, neckW: Math.max(50, a - 100), neckH: Math.max(50, b - 100) }), ports: { neck: 'neck', side: 'neck' }, half: (a, b) => [a / 2, -b / 2, b / 2] },
+  register: { kind: 'grille', values: (a, b) => ({ faceW: a, faceH: b, neckW: Math.max(50, a - 100), neckH: Math.max(50, b - 100) }), ports: { neck: 'neck', side: 'neck' }, half: (a, b) => [a / 2, -b / 2, b / 2] },
+};
+// the 2D manifold's port names: 'flow in', 'return out', 'flow 3', 'return 3'
+// i18n-ignore: 2D add-on port names, matched against the drawn file's text
+const manifoldPort = (n) => { const s = String(n); if (s === 'flow in') return 'main-flow'; if (s === 'return out') return 'main-return'; const m = /^(flow|return) (\d+)$/.exec(s); return m ? m[1] + '-' + m[2] : null; };
+const portName = (map, n) => (map.ports === 'manifold' ? manifoldPort(n) : map.ports[n] ?? null);
+
+// ---- reading a file ----
+const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
+/** The add-on's record on a DXF object: xdata under MEPDRAFT (strings joined = JSON), `xd.mepdraft.data`, or `mep` itself. */
+export function recordOf(e) {
+  if (e.mep && typeof e.mep === 'object') return e.mep;
+  const app = (o) => (o && typeof o === 'object' ? Object.entries(o).find(([k]) => /^(cc_)?mepdraft$/i.test(k)) : null);
+  const xd = app(e.xd);
+  if (xd && xd[1] && typeof xd[1] === 'object' && !Array.isArray(xd[1])) return xd[1].data && typeof xd[1].data === 'object' ? xd[1].data : null;
+  const items = Array.isArray(xd?.[1]) ? xd[1] : app(e.xdata)?.[1];
+  if (!Array.isArray(items)) return null;
+  // what CadCraft writes: application CC_MEPDRAFT = 1000 "CCDATA", 1070 kind, 1070 data version, then the record's JSON as 1000 strings (cut at 250 characters)
+  const text = items.filter(([c, v]) => c === 1000 && v !== 'CCDATA').map(([, v]) => String(v)).join('');
+  try { const d = JSON.parse(text); return d && typeof d === 'object' && typeof d.role === 'string' ? d : null; } catch (x) { return null; }
+}
+/** A DXF model (dxf-model.js readDxfModel) → the normalised list; `unitsMm` from $INSUNITS. */
+export function entitiesFromModel(model) {
+  const ms = (model.blocks || []).find((b) => b.name === '*Model_Space');
+  const out = [];
+  for (const e of ms?.entities || []) {
+    const mep = recordOf(e);
+    if (!mep) continue;
+    if (e.type === 'LINE') out.push({ type: 'line', x1: e.start.x, y1: e.start.y, x2: e.end.x, y2: e.end.y, mep });
+    else if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE_2D' || e.type === 'POLYLINE_3D') out.push({ type: 'poly', pts: (e.vertices || []).map((v) => ({ x: v.x ?? 0, y: v.y ?? 0, b: v.bulge || 0 })), mep });
+    else if (e.type === 'INSERT') out.push({ type: 'insert', x: e.insert.x, y: e.insert.y, rot: e.rotation || 0, mep });
+  }
+  return out;
+}
+export const unitsMmOf = (model) => ({ 1: 25.4, 2: 304.8, 4: 1, 5: 10, 6: 1000 }[model?.header?.INSUNITS | 0] ?? 1);
+export function entitiesFromJson(text) {
+  let v;
+  try { v = JSON.parse(String(text || '')); } catch (e) { return null; }
+  const list = Array.isArray(v) ? v : Array.isArray(v?.entities) ? v.entities : null;
+  if (!list) return null;
+  return list.filter((e) => e && typeof e === 'object').map((e) => ({ ...e, mep: recordOf(e) })).filter((e) => e.mep);
+}
+
+// ---- geometry ----
+const ptsOf = (pts) => (pts || []).map((q) => (Array.isArray(q) ? [num(q[0]), num(q[1])] : [num(q?.x), num(q?.y)]));
+const dedupe = (p) => p.filter((q, i) => !i || Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) > 1e-6);
+/** Drop vertices that lie on the line between their neighbours (a flexible duct's sampled path, a double run's tangent joins). */
+function simplify(p, tol = 0.5) {
+  const out = [p[0]];
+  for (let i = 1; i < p.length - 1; i++) {
+    const a = out[out.length - 1], b = p[i], c = p[i + 1];
+    const L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1;
+    if (Math.abs((c[0] - a[0]) * (a[1] - b[1]) - (a[0] - b[0]) * (c[1] - a[1])) / L > tol) out.push(b);
+  }
+  out.push(p[p.length - 1]);
+  return out;
+}
+/** The centre line of a double-line run from its straight edges on the +1 side, in drawing order (the engine writes them along the run). */
+function centreFromEdges(lines, w) {
+  const segs = lines.map((l) => {
+    const dx = l.x2 - l.x1, dy = l.y2 - l.y1, L = Math.hypot(dx, dy);
+    if (!(L > 1e-9)) return null;
+    const d = [dx / L, dy / L], n = [-d[1], d[0]];   // the edge was drawn at +w along the left normal: the centre is w to its right
+    return { a: [l.x1 - n[0] * w, l.y1 - n[1] * w], b: [l.x2 - n[0] * w, l.y2 - n[1] * w], d };
+  }).filter(Boolean);
+  if (!segs.length) return null;
+  const pts = [segs[0].a];
+  for (let i = 0; i + 1 < segs.length; i++) {
+    const s = segs[i], t = segs[i + 1], den = s.d[0] * t.d[1] - s.d[1] * t.d[0];
+    if (Math.abs(den) < 1e-9) { pts.push(s.b, t.a); continue; }   // straight on, or doubled back: both ends stay
+    const k = ((t.a[0] - s.a[0]) * t.d[1] - (t.a[1] - s.a[1]) * t.d[0]) / den;
+    pts.push([s.a[0] + s.d[0] * k, s.a[1] + s.d[1] * k]);
+  }
+  pts.push(segs[segs.length - 1].b);
+  return pts;
+}
+
+// ---- sizes ----
+function pipeSizeFor(label, system) {
+  const d = runDefaults('pipe', system), sizes = sizesFor(d.mat, d.cls);
+  const s = String(label ?? '').trim().replace(/[”"]/g, '').replace(/\s*in\.?$/i, '').replace(/^(\d+)\s+(\d+\/\d+)$/, '$1-$2');
+  if (sizes.includes(s)) return { ...d, size: s };
+  const dn = /^dn\s*(\d+)$/i.exec(s);
+  if (dn) { const hit = sizes.find((x) => pipeSize(d.mat, d.cls, x)?.dn === Number(dn[1])); if (hit) return { ...d, size: hit }; }
+  const od = /^(?:ø|Ø|od)\s*(\d+(?:\.\d+)?)\s*(?:mm)?$/i.exec(s) || /^(\d+(?:\.\d+)?)\s*mm$/i.exec(s);
+  if (od) {
+    const want = Number(od[1]);
+    const best = sizes.reduce((b, x) => (Math.abs((pipeSize(d.mat, d.cls, x)?.od || 0) * IN - want) < Math.abs((pipeSize(d.mat, d.cls, b)?.od || 0) * IN - want) ? x : b), sizes[0]);
+    if (Math.abs((pipeSize(d.mat, d.cls, best)?.od || 0) * IN - want) <= 3) return { ...d, size: best };
+  }
+  return { ...d, size: null };
+}
+function ductSizeFor(rec) {
+  const s = String(rec.size ?? '').trim().replace(/\s*(mm|in|")$/i, '');
+  const rect = /^(\d+(?:\.\d+)?)\s*[x×*]\s*(\d+(?:\.\d+)?)$/i.exec(s);
+  const round = /^(?:ø|Ø|d|dia\.?)?\s*(\d+(?:\.\d+)?)$/i.exec(s);
+  const kind = rec.kind || (rec.mode === 'flex' ? 'flex' : rect ? 'rect' : 'round');
+  if (kind === 'rect') return rect ? { shape: 'rect', flex: false, w: Number(rect[1]), h: Number(rect[2]) } : null;
+  const d = round ? Number(round[1]) : rect ? null : null;
+  return d ? { shape: 'round', flex: kind === 'flex', w: d, h: d } : null;
+}
+
+// ---- the plan ----
+const ALPHA = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$';
+/** A fresh IFC GlobalId (22 characters). */
+export function ifcGuid() {
+  const b = new Uint8Array(16);
+  (globalThis.crypto || { getRandomValues: (a) => a.map(() => Math.floor(Math.random() * 256)) }).getRandomValues(b);
+  let n = 0n;
+  for (const x of b) n = (n << 8n) | BigInt(x);
+  let s = '';
+  for (let i = 0; i < 22; i++) { s = ALPHA[Number(n & 63n)] + s; n >>= 6n; }
+  return (Number(ALPHA.indexOf(s[0])) > 3 ? ALPHA[ALPHA.indexOf(s[0]) & 3] : s[0]) + s.slice(1);
+}
+
+export function planFrom2d(entities, o = {}) {
+  const k = num(o.unitsMm, 1) || 1, zDuct = num(o.zDuct, 2700), zPipe = num(o.zPipe, 300), zEquip = o.zEquip || {};
+  const skipped = new Map();
+  const skip = (what, why) => { const key = what + '|' + why; if (!skipped.has(key)) skipped.set(key, { what, why, n: 0 }); skipped.get(key).n++; };
+  const equipment = [], byUid = new Map(), runsIn = new Map();
+  for (const e of entities || []) {
+    const m = e.mep;
+    if (!m) continue;
+    if (m.role === 'equip') {
+      const map = MAP_EQ[m.eq];
+      if (!map) { skip(String(m.eq || '?'), 'mep.f2d.why.nokind'); continue; }
+      const a = num(m.p?.a ?? m.params?.length ?? m.params?.width ?? m.params?.outlets ?? m.params?.diameter), b = num(m.p?.b ?? m.params?.depth ?? m.params?.width);
+      let values;
+      try { values = map.values(a, b); } catch (x) { skip(m.eq, 'mep.f2d.why.size'); continue; }
+      const rot = num(e.rot), c = Math.cos(rot), s = Math.sin(rot);
+      const at = map.at ? map.at(a, b) : [0, 0];
+      const x = num(e.x) * k + (at[0] * c - at[1] * s), y = num(e.y) * k + (at[0] * s + at[1] * c);
+      const spec = { kind: map.kind, values: { ...equipmentDefaults(map.kind), ...values }, x, y, rot: rot * R2D + (map.turn || 0), z: Number.isFinite(Number(m.z)) && m.z !== '' && m.z !== null ? Number(m.z) : (zEquip[m.eq] ?? EQUIPMENT[map.kind].z ?? MOUNT[m.eq] ?? 0), tag: String(m.tag || '').slice(0, 40), guid: ifcGuid(), eq2d: m.eq, map, c2d: [num(e.x) * k, num(e.y) * k], rot2d: rot, ab: [a, b] };
+      if (!(spec.kind in EQUIPMENT)) { skip(m.eq, 'mep.f2d.why.nokind'); continue; }
+      try { spec.ports = portsAt(spec); } catch (x) { skip(m.eq, 'mep.f2d.why.size'); continue; }
+      equipment.push(spec);
+      for (const key of [m.uid, m.id, m.u, e.id, e.key, e.handle]) if (key !== undefined && key !== null && key !== '') byUid.set(String(key), spec);
+    } else if (m.role === 'cl' || m.role === 'edge') {
+      const id = String(m.r ?? '');
+      if (!runsIn.has(id)) runsIn.set(id, { rec: m, cl: null, edges: [] });
+      const g = runsIn.get(id);
+      if (m.role === 'cl') g.cl = e; else if (e.type === 'line' && m.o > 0) g.edges.push(e);
+    } else if (m.role === 'sym') skip(String(m.sym || 'symbol'), 'mep.f2d.why.sym');
+    // elbows, joints, run ends, flow arrows, tags: part of how a run is drawn, not read
+  }
+
+  // 2D footprint test: is a point (mm, drawing) on or beside this piece of equipment?
+  const near = (q, eq) => {
+    const dx = q[0] - eq.c2d[0], dy = q[1] - eq.c2d[1], c = Math.cos(-eq.rot2d), s = Math.sin(-eq.rot2d), lx = dx * c - dy * s, ly = dx * s + dy * c;
+    const [hx, y0, y1] = eq.map.half(eq.ab[0], eq.ab[1]);
+    return Math.abs(lx) <= hx + 130 && ly >= Math.min(y0, y1) - 130 && ly <= Math.max(y0, y1) + 130;
+  };
+  const taken = new Set();
+  const runs = [];
+  for (const [id, g] of runsIn) {
+    const m = g.rec, isDuct = m.k === 'duct', label = isDuct ? 'duct' : 'pipe';
+    let p2 = null;
+    if (g.cl && g.cl.type === 'poly') p2 = ptsOf(g.cl.pts);
+    else if (g.cl && g.cl.type === 'line') p2 = [[num(g.cl.x1), num(g.cl.y1)], [num(g.cl.x2), num(g.cl.y2)]];
+    else if (g.edges.length) p2 = centreFromEdges(g.edges, num(m.w) * 1);
+    p2 = p2 ? dedupe(p2) : null;
+    if (!p2 || p2.length < 2) { skip(label + ' ' + (m.svc || ''), 'mep.f2d.why.geometry'); continue; }
+    p2 = simplify(p2).map((q) => [q[0] * k, q[1] * k]);
+    const system = SERVICE_SYSTEM[String(m.svc || '').toUpperCase()];
+    if (!system || (isDuct ? !DUCT_SYSTEMS[system] : !PIPE_SYSTEMS[system])) { skip(label + ' ' + (m.svc || '?'), 'mep.f2d.why.service'); continue; }
+    const z = Number.isFinite(Number(m.z)) && m.z !== '' && m.z !== null ? Number(m.z) : isDuct ? zDuct : zPipe;
+    const spec = { kind: isDuct ? 'duct' : 'pipe', system, points: p2.map((q) => [q[0], q[1], z]), ends: [null, null], joined: [false, false], r2d: id };
+    if (isDuct) {
+      const ds = ductSizeFor(m);
+      if (!ds || ds.w < 50 || ds.h < 50) { skip('duct ' + (m.size || ''), 'mep.f2d.why.size'); continue; }
+      Object.assign(spec, ds, { flow: 0 });
+    } else {
+      const d = pipeSizeFor(m.size, system);
+      if (!d.size) { skip('pipe ' + (m.size || ''), 'mep.f2d.why.size'); continue; }
+      Object.assign(spec, { mat: d.mat, cls: d.cls, size: d.size, slope: d.slope || 0 });
+    }
+    // joined to the equipment port it ended on: the port the record names, else the nearest free one of the right kind within the piece
+    for (const e of [0, 1]) {
+      const rec = Array.isArray(m.ends) ? m.ends[e] : null, P = e === 0 ? p2[0] : p2[p2.length - 1];
+      let eq = rec?.eq !== undefined && rec?.eq !== null ? byUid.get(String(rec.eq)) : null, port = null;
+      if (eq && rec.port) { const nm = portName(eq.map, rec.port); port = eq.ports.find((q) => q.name === nm) || null; }
+      if (!port) {
+        if (!eq || !port) eq = equipment.find((x) => near(P, x) && x.ports.some((q) => q.kind === spec.kind && !taken.has(x.guid + '#' + q.name))) || null;
+        if (eq) {
+          const prefer = (q) => (q.system === system ? 0 : 1);
+          const cand = eq.ports.filter((q) => q.kind === spec.kind && !taken.has(eq.guid + '#' + q.name)).sort((a, b) => prefer(a) - prefer(b) || Math.hypot(a.at[0] - P[0], a.at[1] - P[1]) - Math.hypot(b.at[0] - P[0], b.at[1] - P[1]));
+          port = cand[0] || null;
+        }
+      }
+      if (eq && port && port.kind === spec.kind) { spec.ends[e] = { eq: eq.guid, port: port.name }; spec.joined[e] = true; taken.add(eq.guid + '#' + port.name); spec.portAt ??= []; spec.portAt[e] = port.at.slice(); }
+    }
+    runs.push(spec);
+  }
+  // each run, with the jog to its ports, must lay out: else the jog goes and the run stays where it was drawn (not joined)
+  const withJog = (r) => {
+    const pts = r.points.map((q) => q.slice());
+    if (r.portAt?.[0]) pts.unshift(r.portAt[0].slice());
+    if (r.portAt?.[1]) pts.push(r.portAt[1].slice());
+    return pts.filter((q, i) => !i || Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1], q[2] - pts[i - 1][2]) > 2);
+  };
+  // a run that starts or ends right under / over its port (a ceiling diffuser) takes the port as its end point instead of a short vertical jog
+  const snapEnds = (r) => {
+    const pts = r.points.map((q) => q.slice());
+    if (r.portAt?.[0] && Math.hypot(pts[0][0] - r.portAt[0][0], pts[0][1] - r.portAt[0][1]) < 5) pts[0] = r.portAt[0].slice();
+    const n = pts.length - 1;
+    if (r.portAt?.[1] && Math.hypot(pts[n][0] - r.portAt[1][0], pts[n][1] - r.portAt[1][1]) < 5) pts[n] = r.portAt[1].slice();
+    return pts;
+  };
+  const okAlone = (r) => { try { planLayout([{ ...r, guid: 'x', valves: [] }]); return true; } catch (e) { return e.key || String(e.message); } };
+  const final = [];
+  for (const r of runs) {
+    const plain = { ...r, points: r.points };
+    const jog = { ...r, points: withJog(r) };
+    let use = null, why = null;
+    const snap = { ...r, points: snapEnds(r) };
+    if (jog.points.length >= 2 && okAlone(jog) === true) use = jog;
+    else if (okAlone(snap) === true) use = snap;
+    else if (okAlone(plain) === true) { why = 'jog'; use = { ...plain, ends: [null, null], joined: [false, false] }; }
+    if (!use) { skip((r.kind === 'duct' ? 'duct ' : 'pipe ') + r.system, 'mep.f2d.why.layout'); continue; }
+    if (why) skip((r.kind === 'duct' ? 'duct ' : 'pipe ') + r.system, 'mep.f2d.why.notjoined');
+    delete use.portAt;
+    final.push(use);
+  }
+  // all together: a run that makes the whole fail goes (one at a time, at most the number of runs)
+  let all = final.slice();
+  for (let i = 0; i < final.length && all.length; i++) {
+    try { planLayout(all.map((r) => ({ ...r, guid: r.r2d, valves: [] }))); break; } catch (e) {
+      const bad = e.detail?.run ? all.find((r) => r.r2d === e.detail.run) : null;
+      if (!bad) { skip('runs', 'mep.f2d.why.layout'); all = []; break; }
+      all = all.filter((r) => r !== bad); skip((bad.kind === 'duct' ? 'duct ' : 'pipe ') + bad.system, 'mep.f2d.why.layout');
+    }
+  }
+  // a terminal's round neck takes the size of the duct run that ends on it (the diffuser's neck follows the drawing's duct)
+  for (const e of equipment) {
+    if (e.kind !== 'diffuser_round' && e.kind !== 'diffuser') continue;
+    const r = all.find((x) => x.kind === 'duct' && x.shape === 'round' && x.ends.some((en) => en && en.eq === e.guid && en.port === 'neck'));
+    const lim = e.kind === 'diffuser' ? e.values.face : e.values.diameter;
+    if (r && r.w + 50 <= lim) e.values = { ...e.values, neck: r.w };
+  }
+  const joined = all.reduce((n, r) => n + r.joined.filter(Boolean).length, 0);
+  return {
+    equipment: equipment.map(({ map, c2d, rot2d, ab, ports, ...s }) => s), runs: all.map(({ r2d, joined: j, ...s }) => ({ ...s, joined: j })), skipped: [...skipped.values()],
+    summary: { equipment: equipment.length, runs: all.length, joined, flex: all.filter((r) => r.flex).length, pipes: all.filter((r) => r.kind === 'pipe').length, ducts: all.filter((r) => r.kind === 'duct').length, skipped: [...skipped.values()].reduce((n, x) => n + x.n, 0) },
+  };
+}
+
+/** The plan as ONE undo step: the equipment first (their GlobalIds fixed in the plan), then the runs fixed to their ports. */
+export function buildFrom2d(plan, storey) {
+  const ops = [
+    ...plan.equipment.map((e) => placeEquipment({ storey, kind: e.kind, values: e.values, x: e.x, y: e.y, z: e.z, rot: e.rot, tag: e.tag, guid: e.guid })),
+    ...plan.runs.map((r) => { const { joined, ...spec } = r; return placeRun({ ...spec, storey, flow: spec.flow || 0, ends: spec.ends, valves: [] }); }),
+  ];
+  return (ed) => {
+    let r = null;
+    for (const o of ops) { const r2 = o(ed); r = r ? { ...r2, ids: [...r.ids, ...(r2.ids || [])], made: new Map([...(r.made || []), ...(r2.made || [])]), journal: mergeJournals(r.journal, r2.journal) } : r2; }
+    return r || { id: null, ids: [] };
+  };
+}

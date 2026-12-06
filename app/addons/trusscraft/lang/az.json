@@ -107,6 +107,7 @@
   "plates.loaded": "\"{label}\" cədvəlindən {n} lövhə yükləndi.",
   "plates.reset": "Yer tutucu seriyasına qayıt.",
   "plates.reset.btn": "Yer tutucu seriyasından istifadə et",
+  "plates.label": "Lövhə cədvəliniz",
   "ends": "Dam ucları (yazılmış kontur)",
   "ends.gable": "Üçbucaqlı uclar",
   "ends.hip": "Künc uclar",
@@ -160,5 +161,27 @@
   "cad.col.force": "Ən böyük qüvvə kN",
   "cad.col.plate": "Lövhə",
   "cad.col.source": "Lövhə cədvəli",
-  "cad.beyond": "cədvəldən kənarda"
+  "cad.beyond": "cədvəldən kənarda",
+  "truss.mouth": {
+    "one": "Vadi dəsti: qanadın ağzında {n} əsas ferma ucu bitir. Bu ağız boyunca bağlayıcı ferma və ya daşıyıcı divar lazımdır: bağlayıcının qüvvələri və ilkin tir ölçüsü dəst ilə birlikdə verilir (onun dayaqları və altındakı divar və ya dirəklər burada LAYİHƏLƏNMİR).",
+    "other": "Vadi dəsti: qanadın ağzında {n} əsas ferma ucu bitir. Bu ağız boyunca bağlayıcı ferma və ya daşıyıcı divar lazımdır: bağlayıcının qüvvələri və ilkin tir ölçüsü dəst ilə birlikdə verilir (onun dayaqları və altındakı divar və ya dirəklər burada LAYİHƏLƏNMİR)."
+  },
+  "truss.valleyload.main": "Vadi dəsti: {n} vadi fermasi əsas damın üzərində durur (qanad zirvəsi lövhədən {ridge} mm yüksəkdədir). Onların ucluq reaksiyaları əsas fermaların yuxarı akkordlarına yüklənir və həmin əsas fermalar bunlarla birlikdə layihələnir.",
+  "truss.mouthgirder.note": {
+    "one": "Ağız bağlayıcısı (qanadın ağzı boyunca bağlayıcı ferma və ya daşıyıcı divar), açıqlıq {span} mm, {n} əsas ferma ucunu daşıyır: idarəedici kombinasiya \"{name}\" M {M} kN·m, V {V} kN, dayaq reaksiyaları {RA} kN və {RB} kN verir (D {dRA} / {dRB}, S {sRA} / {sRB} kN).",
+    "other": "Ağız bağlayıcısı (qanadın ağzı boyunca bağlayıcı ferma və ya daşıyıcı divar), açıqlıq {span} mm, {n} əsas ferma ucunu daşıyır: idarəedici kombinasiya \"{name}\" M {M} kN·m, V {V} kN, dayaq reaksiyaları {RA} kN və {RB} kN verir (D {dRA} / {dRB}, S {sRA} / {sRB} kN)."
+  },
+  "truss.mouthsize.nofb": "Ağız bağlayıcısının ölçüsü: bu növ üçün növ cədvəlində Fb (əyilmə) yoxdur, ona görə bağlayıcının ölçüsü hesablanmır. İlkin ölçü almaq üçün Fb daxil edin (bu, {M} kN·m ÷ Fb müqavimət momenti tələb edir).",
+  "truss.mouthsize.toobig": "Ağız bağlayıcısının ölçüsü: hətta {id} tir ({b} × {d} mm) kifayət etmir (əyilmə Fb-nin {pct} %-i{defl}). Bağlayıcı ferma, glulam və ya LVL istifadə edin, ya da daşıyıcı divar: ölçünü ferma layihəçisi müəyyən edir.",
+  "truss.mouthsize.toobig.defl": ", çökmə {max} mm, həd {limit} mm",
+  "truss.mouthsize.first": "Ağız bağlayıcısının ilkin ölçüsü, əgər tirdirsə: {id} ({b} × {d} mm), əyilmə Fb {Fb} MPa əsasında CD ilə {pct} %{defl}{bearing}. Kəsmə, yanal bərkitmə, təbəqələrin mıxlanması və altındakı dirəklər və ya divarlar burada yoxlanılmır: bunlar ferma layihəçisinin işidir.",
+  "truss.mouthsize.first.defl": ", bütöv yük və qar altında çökmə {max} mm{limit}",
+  "truss.mouthsize.first.limit": " (həd {max} mm, açıqlıq / {span})",
+  "truss.mouthsize.first.nolimit": " (həd daxil edilməyib, yoxlanılmır)",
+  "truss.mouthsize.first.bearing": ", hər ucda ən azı {len} mm dayaq, {R} kN üçün (Fcp {Fcp} MPa)",
+  "truss.valleyload.onmain": {
+    "one": "Əsas damın üzərindəki vadi fermaları: {n} əsas ferma ucluq reaksiyalarını yuxarı akkordda nöqtəvi yük kimi qəbul edir (ən böyük yük {id} üzərində: D {D} kN, S {S} kN, başlanğıcdan təxminən {x} mm məsafədə). Bu fermalar bunlarla, hər biri öz panel nöqtəsində layihələnir.",
+    "other": "Əsas damın üzərindəki vadi fermaları: {n} əsas ferma ucluq reaksiyalarını yuxarı akkordda nöqtəvi yük kimi qəbul edir (ən böyük yük {id} üzərində: D {D} kN, S {S} kN, başlanğıcdan təxminən {x} mm məsafədə). Bu fermalar bunlarla, hər biri öz panel nöqtəsində layihələnir."
+  },
+  "truss.valleyload.lost": "Əsas damın üzərindəki vadi fermaları: {ids} fermalarında vadi ucu yuxarı akkordda birləşmə olmayan yerə düşür (çıxıntıda və ya dabanın arxasında), ona görə bu yük layihəyə DAXİL DEYİL: həmin fermaları bu yük üçün yoxlayın."
 }

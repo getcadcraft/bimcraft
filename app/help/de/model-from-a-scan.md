@@ -2,7 +2,7 @@
 title: Modell aus einem Scan erstellen
 summary: Eine kurze Anleitung vom Laserscan zu Wänden: Punktwolke neben einem neuen Gebäude öffnen, an einem Geschoss ausrichten und ihre Wände im Grundriss nachzeichnen.
 keywords: Scan, Laserscan, Punktwolke, Ist-Zustand, bestehendes Gebäude, Vermessung, nachzeichnen, Scan zu BIM, Modell aus Scan, Schnittscheibe, ausrichten, rechtwinklig, LAS, LAZ, E57, PLY, PCD
-from: ce3b9b37
+from: 9a2fee62
 ---
 
 ## Was Sie tun

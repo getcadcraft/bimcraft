@@ -2,7 +2,7 @@
 title: Auditeeri mudel: ruumid, sildid, LOD, kokkupõrked ja liidesed
 summary: Käivita valmis kontrollid märgistamata ruumide, puuduvate siltide, elementide kohta, mis on alla projektietapi nõutava arendustaseme (LOD), erialade vaheliste kokkupõrgete ja LOD 350 liideste kohta. Ainult soovitus: midagi ei blokeerita.
 keywords: audit, kontroll, märgistamata ruum, puuduv silt, märgis, lod, arendustase, verstapost, etapp, kokkupõrge, eriala, koordineerimine, liides, lod 350, ava, ülepakk, päis, läbiviik, hülss, toru, kanal, probleemid, kontrollaruanne, soovituslik
-from: cc83a14d
+from: 89006c59
 ---
 
 ## Mida teed

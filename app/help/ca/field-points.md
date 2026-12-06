@@ -2,7 +2,7 @@
 title: Punts de replanteig i comprovacions as-built
 summary: Numera els llocs que una quadrilla replanteja a partir del model —centres de pilars, extrems de murs, cargols d'ancoratge, passamurs, qualsevol element que triïs—, escriu-los per a una estació total i, després, llegeix els punts as-built que mesura la quadrilla i mira què està fora.
 keywords: punts de replanteig, replanteig, replantejar, estació total, topografia, fitxer de punts, CSV, TXT, pnezd, penzd, xyz, nord, est, cota, as-built, comprovació, tolerància, desviació, cargols d'ancoratge, centres de pilars, extrems de murs, passamurs, coordenades topogràfiques, conversió de mapa
-from: acea9606
+from: 00e14a8c
 ---
 
 La pestanya {{ui:Punts}} de la dreta fa els punts que una quadrilla replanteja a l'obra a partir del model obert, i comprova els punts que mesura després.

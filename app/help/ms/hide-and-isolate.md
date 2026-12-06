@@ -2,7 +2,7 @@
 title: Sembunyi, asingkan dan lut sinar elemen
 summary: Pilih beberapa elemen, sembunyikannya, tunjukkan hanya elemen tersebut, atau tunjukkan elemen itu bersama semua yang lain lut sinar, kemudian kembalikan semuanya.
 keywords: sembunyi, asingkan, lut sinar, lutsinar, hantu, sinar-X, tunjuk semua, nyahsembunyi, pilih beberapa, pilihan berganda, klik Ctrl, klik Shift, keterlihatan
-from: 97e98b8c
+from: 08748fc5
 ---
 
 ## Apa yang anda akan lakukan

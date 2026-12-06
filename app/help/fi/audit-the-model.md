@@ -2,7 +2,7 @@
 title: Tarkasta malli: huoneet, tunnisteet, LOD, törmäykset ja liittymät
 summary: Suorita valmiit tarkistukset nimettömille huoneille, puuttuville tunnisteille, elementeille, jotka ovat alle projektivaiheen vaatiman LOD-tason, eri alojen törmäyksille ja LOD 350 -liittymille. Pelkkä neuvo: mitään ei estetä.
 keywords: tarkastus, tarkistus, nimetön huone, puuttuva tunniste, merkintä, lod, kehitystaso, virstanpylväs, vaihe, törmäys, ala, koordinointi, liittymä, lod 350, aukko, ylipalkki, pääty, läpivienti, holkki, putki, kanava, ongelmat, tarkistusraportti, neuvoa antava
-from: cc83a14d
+from: 89006c59
 ---
 
 ## Mitä teet

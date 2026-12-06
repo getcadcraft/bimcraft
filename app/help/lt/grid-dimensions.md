@@ -2,7 +2,7 @@
 title: Matuoti tinklelį
 summary: Rodyti gretimų tinklelio linijų tarpus ir bendrą tinklelio dydį kiekvieno aukšto plane, įrašomus į IFC, kurie keičiasi kartu su tinkleliu, kai linijos keičiamos.
 keywords: tinklelis, tinklelio matmenys, matmenys, tarpas, tarpai, bendras dydis, žymės, kolonų tinklelis, planas, lapas
-from: aaea5d08
+from: 731c6299
 ---
 
 ## Ką atliksite

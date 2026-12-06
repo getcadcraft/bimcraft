@@ -107,6 +107,7 @@
   "plates.loaded": "{n} chapas carregadas de \"{label}\".",
   "plates.reset": "Voltar à série provisória.",
   "plates.reset.btn": "Usar a série provisória",
+  "plates.label": "Sua tabela de chapas",
   "ends": "Extremidades do telhado (contorno digitado)",
   "ends.gable": "Extremidades em empena",
   "ends.hip": "Extremidades em quatro águas",

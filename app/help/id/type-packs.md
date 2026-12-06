@@ -2,7 +2,7 @@
 title: Paket tipe: bagikan tipe dinding sebagai file terbuka
 summary: Simpan tipe dinding beserta lapisan, material, tag, dan kode klasifikasinya, serta famili, sebagai satu file terbuka (JSON biasa atau IFC), lalu tambahkan ke proyek lain. Tipe dinding dari file IFC program lain juga dapat dibaca.
 keywords: paket tipe, tipe, tipe dinding, bagikan, ekspor, impor, pustaka, format terbuka, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, material, lapisan, templat, standar kantor, famili
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## Yang akan Anda lakukan

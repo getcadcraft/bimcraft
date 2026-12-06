@@ -2,7 +2,7 @@
 title: Hamisha modeli kama Collada au kwa Google Earth
 summary: Andika modeli zilizofunguliwa za IFC kama faili la Collada (.dae) kwa Blender na programu nyingine za 3D, au kama kifurushi cha Google Earth (.kmz) kilichowekwa mahali ilipo kwenye ramani.
 keywords: collada, dae, kmz, kml, google earth, blender, hamisha, kuweka kwenye ramani, latitudo, longitudo, mahali, programu za 3d
-from: 81cfec09
+from: a8e0d703
 ---
 
 {{ui:Collada}} kwenye upau wa zana (au {{ui:Hamisha Collada (.dae, .kmz)…}} kwenye menyu ya Faili katika mitindo ya menyu na utepe) huandika kilichofunguliwa kama Collada 1.4.1: kila modeli inayoonekana, zile zilizounganishwa zikiwa mahali ulipoziweka.

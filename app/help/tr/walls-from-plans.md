@@ -2,7 +2,7 @@
 title: Bir plan setinden duvarlar (PDF ya da tarama)
 summary: Bir PDF'in sayfalarını ya da taranmış bir çizimi, her sayfa için bir kat olmak üzere, sayfa her planın altında tutularak duvarlara, kapılara ve pencerelere dönüştürün.
 keywords: pdf, planlar, plan seti, tarama, taranmış çizim, tiff, izle, pdf'den duvarlar, taramadan duvarlar, katlar, sayfalar, ölçek, kapılar, pencereler, salınım, eşik, altlık
-from: b70d9db7
+from: 1939c396
 ---
 
 ## Ne yapacaksınız

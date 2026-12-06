@@ -2,7 +2,7 @@
 title: Kodet e klasifikimit (Uniclass, OmniClass, UniFormat)
 summary: Jepni një kod klasifikimi çdo elementi dhe tipi, zgjidhni cilat sisteme përdor një projekt, kërkoni tabelat Uniclass që vijnë me aplikacionin, ngarkoni tabelat e licencuara të zyrës suaj, dhe shfaqni kodet në tabela. Kodet shkruhen në skedarin IFC për softuerë të tjerë.
 keywords: klasifikim, klasifiko, kod, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, tabelë, kod elementi, kod tipi, kod parazgjedhje, IfcClassification, IfcClassificationReference, cobie, kolonë tabele, csv, licencë, license
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## Çfarë do të bëni

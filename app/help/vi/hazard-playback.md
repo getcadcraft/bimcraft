@@ -2,7 +2,7 @@
 title: Mô phỏng lũ, gió hoặc động đất trên công trình
 summary: Nước dâng qua các phòng, áp lực gió lên từng tầng, hoặc động đất làm rung các tầng, được phát trên mặt bằng hoặc mặt đứng với thanh trượt thời gian. Mô hình đơn giản, liệt kê các giả định của chúng; không phải kiểm tra theo quy chuẩn hay thiết kế kết cấu.
 keywords: nguy cơ, lũ, gió, động đất, địa chấn, trôi, lắc, lực cắt đáy, mực nước, khí hậu, kịch bản, mực nước biển, phát lại, tầng, chu kỳ
-from: ff0d34d1
+from: cf376286
 ---
 
 Mục {{ui:Hazard playback}} của bảng bên trái phát một nguy cơ trên mô hình IFC đang mở. Không có gì trong mô hình bị thay đổi.

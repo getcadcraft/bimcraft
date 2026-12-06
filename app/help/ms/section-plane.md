@@ -2,7 +2,7 @@
 title: Potong model IFC dengan satah keratan
 summary: Hiris model 3D dari atas, depan atau sisi, atau simpan hanya apa yang berada dalam kotak keratan atau isipadu beberapa kotak dengan muka condong, untuk melihat ke dalam; alihkan potongan dengan menyeret atau menaip, balikkannya, dan pilih apa yang ditunjukkan oleh potongan.
 keywords: keratan, satah keratan, kotak keratan, grip, seret, margin, kotak pilihan, kotak klip, potong, pemotongan, hiris, potongan pelan, pelan lantai, dongakan, dalam, bahagian dalam, balik, ofset, isipadu keratan, keratan bertangga, berbentuk L, condong, potongan condong, satah serong, satah tambahan
-from: 6315e71a
+from: 404982de
 ---
 
 ## Apa yang akan anda lakukan

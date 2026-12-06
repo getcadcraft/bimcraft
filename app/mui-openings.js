@@ -40,7 +40,7 @@ export function mountMuiOpenings(ctx) {
     if (Math.abs(best.s - w.len / 2) <= tol) offset = (w.len - width) / 2;   // the middle of the wall snaps
     else offset = Math.round(offset / step) * step;
     const fit = fitOffset(w, width, offset);
-    const face = kind === 'door' ? (best.d >= 0 ? 'left' : 'right') : w.extSide;
+    const face = S.open[kind]?.face || (kind === 'door' ? (best.d >= 0 ? 'left' : 'right') : w.extSide);   // MW.86: a side clicked in the options picture holds until "Follow the pointer"
     return { wall: w, offset: fit ?? offset, face, ok: fit !== null, ends: faceEnds(w, face), s: best.s };
   }
   /** Where the given face of a wall starts and ends along it (its joined outline), mm from the wall's start. */
@@ -108,6 +108,7 @@ export function mountMuiOpenings(ctx) {
   function gripMove(d, p, e) {
     const w = d.wall;
     const others = snapWalls(wallsHere().filter((x) => x.guid !== w.guid), []);
+    for (const x of exts) x.snapCtx?.(others);   // 0.12.2 FX.718: the same list as every tool (grid lines, columns, door and window points …)
     if (d.end === 'bend') {
       const s0 = snapPoint(p, others, { tol: MS.pv.pxToMm(ctx.SNAP_PX) });
       const bg = Math.max(-BULGE_MAX, Math.min(BULGE_MAX, bulgeThrough(w.a, s0.p, w.b)));
@@ -121,7 +122,7 @@ export function mountMuiOpenings(ctx) {
       return { a: [w.a[0] + dx, w.a[1] + dy], b: [w.b[0] + dx, w.b[1] + dy], snap: s0 };
     }
     const fixed = d.end === 'a' ? w.b : w.a;
-    let s1 = snapPoint(p, others, { tol: MS.pv.pxToMm(ctx.SNAP_PX), from: fixed, ortho: !!e?.shiftKey, step: 15, round: ctx.round() });
+    let s1 = snapPoint(p, others, { tol: MS.pv.pxToMm(ctx.SNAP_PX), from: fixed, ortho: !!e?.shiftKey, round: ctx.round() });
     if (!e?.shiftKey && (s1.kind === 'free' || s1.kind === 'angle')) s1 = squareSnap(S.data.walls, w, fixed, p, { round: ctx.round() }) || s1;   // 0.9 FX.22: square to the wall it is joined to, whatever way the building turns
     const free = d.end === 'a' ? { a: s1.p, b: w.b, snap: s1 } : { a: w.a, b: s1.p, snap: s1 };
     if (e?.altKey) return { ...free, disjoin: true };   // Alt: the joins at this wall break, as on the middle grip (FX.67)

@@ -2,7 +2,7 @@
 title: Dhibcaha lagu dhigayo, iyo hubinta sida la dhisay
 summary: Lambar u sii dhibcaha uu kooxda dhigayso moodeelka — dhexaadka tiirarka, dhammaadka darbiyada, boolalka dhegta, sleeves, iyo qalab kasta oo aad doorato — qor ku dhex dhigaya total station, kadibna akhri dhibcaha kooxda ay cabbirtay oo arag wixii ka baxay.
 keywords: dhibcaha lagu dhigayo, dhigid, total station, sahan, faylka dhibcaha, csv, txt, pnezd, penzd, xyz, northing, easting, elevation, sida la dhisay, hubin, dulqaad, farqi, boolalka dhegta, dhexaadka tiirarka, dhammaadka darbiyada, sleeves, isku-xirka sahanka, beddelka khariidadda
-from: acea9606
+from: 00e14a8c
 ---
 
 Tab-ka {{ui:Dhibcaha}} ee midig wuxuu sameeyaa dhibcaha kooxda ku dhigtaa goobta moodeelka furan, wuxuuna hubiyaa dhibcaha ay cabbiraan kadib.

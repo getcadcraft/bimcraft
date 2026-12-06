@@ -229,7 +229,7 @@ export function calcCost5d(items, rows, matched, { keyBase = 0, profile = 'even'
 export function costCsv(res, currency = '') {
   const lines = ['stage,package,task,start,finish,cost' + (cleanCurrency(currency) ? ' (' + cleanCurrency(currency) + ')' : '')];
   for (const t of res.tasks) lines.push([cell(t.stage), cell(t.package), cell(t.name), dayText(t.start), dayText(t.finish), t.cost.toFixed(2)].join(','));
-  lines.push(['', '', 'scheduled', '', '', res.scheduled.toFixed(2)].join(','), ['', '', 'not in any task', '', '', res.unscheduled.toFixed(2)].join(','), '', 'period,cost,cumulative');
+  lines.push(['', '', 'scheduled', '', '', res.scheduled.toFixed(2)].join(','), ['', '', 'not in any task', '', '', res.unscheduled.toFixed(2)].join(','), '', 'period,cost,cumulative'); // i18n-ignore: CSV file text
   for (const p of res.flow.points) lines.push([p.label, p.cost.toFixed(2), p.cum.toFixed(2)].join(','));
   return lines.join('\r\n') + '\r\n';
 }

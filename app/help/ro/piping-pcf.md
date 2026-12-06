@@ -2,7 +2,7 @@
 title: Trimiterea țevilor către un program de tensiune sau de izometrii și citirea lor înapoi (PCF)
 summary: Scrieți traseele de țevi ale modelului ca fișier de componente de țevi PCF sau citiți un fișier PCF de la un program de tensiune pe țevi sau de izometrii și desenați țevile lui ca trasee.
 keywords: pcf, fișier de componente de țevi, tensiune pe țevi, izometrie, izometrii, export, import, instalații de țevi, instalație, țeavă din oțel, mutarea unei lucrări, alt software
-from: 24f91355
+from: 428995f1
 ---
 
 ## Ce veți face

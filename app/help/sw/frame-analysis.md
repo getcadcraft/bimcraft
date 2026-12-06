@@ -2,7 +2,7 @@
 title: Chambua fremu ya muundo
 summary: Nguvu, miitikio na mikengeuko ya mihimili, nguzo na mabano ya modeli chini ya kesi za mizigo na michanganyiko unayoweka, zikihifadhiwa kwenye IFC. Ni msaada wa uchanganuzi, si ukaguzi wa kanuni.
 keywords: uchanganuzi, vipimo, futi na inchi, kitengo cha kuonyesha, uchanganuzi wa muundo, ukaguzi wa muundo, matumizi, iliyoviringishwa, iliyochomelewa, AISC 360, EN 1993-1-1, uchanganuzi wa fremu, modeli ya uchanganuzi, mbinu ya ugumu, mizigo, kesi ya mzigo, mchanganyiko, mzigo wa kudumu, mzigo hai, uzito binafsi, miitikio, wakati wa kupinda, kukata, nguvu ya axial, mkengeuko, umbo lililopinda, vishikilizi, imebanwa, imefungwa, kuachia, ripoti, pdf, csv, craftscript, frame3d, mihimili, nguzo, vipengele
-from: b93b58c4
+from: 65507b1b
 ---
 
 Kichupo cha {{ui:Analysis}} upande wa kulia kinatafuta nguvu kwenye mihimili, nguzo na mabano ya modeli iliyofunguliwa, miitikio kwenye miguu ya nguzo, na kiasi ambacho vipengele vinapinda, kwa mizigo unayoitoa.

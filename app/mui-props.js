@@ -12,10 +12,15 @@ import { changeWalls, changeWall, changeWallsBy, changeOpenings, changeOpening, 
 import { MEASURE_FROM, GROW, lengthFrom, setLengthGrow, fixedPoint, roomSize, setRoomSize, moveOutward, angleOf, setAngle, squareUp } from './wall-square.js';
 import { arcHeight, bulgeFromHeight, BULGE_MAX, wallGeom } from './model-arcs.js';
 import { DOOR_TYPES, WINDOW_TYPES, openingTypeName, openingType, handKind } from './model-openings.js';
+import { previewModel, mixedZone } from './opening-preview.js';   // MW.86: the clickable picture
+import { openingPicture } from './opening-preview-ui.js';
 import { openingFamilies, readFamilies, setFamilySize } from './family-ops.js';
 import { loopAt, ceilingLoop } from './model-rooms.js';
 import { ceilingPanels, gridSpecOf } from './ceiling-grid.js';   // 0.12 FX.612
 import { FLOOR_KINDS, CEILING_PATTERNS } from './model-slabs.js';
+import { STRETCH_DEFAULTS } from './stretch-ceiling.js';   // MW.55
+import { stretchTakeoff } from './stretch-read.js';
+import { ModelWriter } from './model-write.js';
 import { formatEdges, parseEdges, edgeKinds, presetEdges, edgeWalls } from './res-roof.js';
 
 export function mountMuiProps(ctx) {
@@ -179,6 +184,11 @@ export function mountMuiProps(ctx) {
       field(t('model.ot.width'), lenInput(same('width') ? o0.width : NaN, 'data-mp-ow', (mm) => sized({ width: mm }), { min: 100 }));
       field(t('model.ot.height'), lenInput(same('height') ? o0.height : NaN, 'data-mp-oh', (mm) => sized({ height: mm }), { min: 100 }));
       if (!door) field(t('model.ot.sill'), lenInput(same('sill') ? o0.sill : NaN, 'data-mp-osill', (mm) => run({ sill: mm }), { allowZero: true }));
+      {   // MW.86: the door or window in its wall: point at where the hinges and the swing go, click to set them (the Flip rows below stay)
+        const pw = data.walls.find((w) => w.id === o0.wall);
+        const pic = pw && !ops.some((o) => o.library) ? openingPicture({ size: 'props', model: () => previewModel(o0, pw), pick: (z) => { const ch = mixedZone(ops, z); if (ch) run(ch); } }) : null;
+        if (pic?.root && !pic.root.hidden) rows.push(el('dt', {}, t('opv.title')), el('dd', {}, pic.root));
+      }
       if (!many) {
         const wall = data.walls.find((w) => w.id === o0.wall);
         const [e0, e1] = wall ? faceEndsOf(wall, o0.face) : [0, o0.offset + o0.width];
@@ -187,6 +197,7 @@ export function mountMuiProps(ctx) {
         const hk = handKind(openingType(o0.typeKey));   // 0.6 BIM-F2: only types that have a hand
         if (hk) field(t(hk === 'hinges' ? 'model.prop.hinges' : 'model.prop.opensto'), button(t('model.ot.flip'), 'data-mp-hand', () => run({ hand: o0.hand === 'b' ? 'a' : 'b' })));
         field(t(door ? 'model.prop.swing' : 'model.prop.wface'), button(t('model.ot.flip'), 'data-mp-face', () => run({ face: o0.face === 'right' ? 'left' : 'right' })));
+        for (const x of exts) { try { x.openingProps?.(o0, { rows, field, select, button, el, run, lenInput }); } catch (e) { console.error(e); } }   // 0.13 MW.113: the Sunshade part (sunshade-ui.js)
       }
     } else if (p.derived.length === 1 && !walls.length && !ops.length) {
       const d = p.derived[0];
@@ -220,10 +231,12 @@ export function mountMuiProps(ctx) {
         title = t('model.ceiling');
         field(t('model.ce.height'), lenInput(d.height, 'data-mp-ceh', (mm) => run({ height: mm }), { min: 500 }));
         field(t('model.prop.thickness'), lenInput(d.thickness, 'data-mp-cet', (mm) => run({ thickness: mm }), { min: 1 }));
+        // MW.55: plain / panel-grid ceiling or stretch ceiling (film strips, seams, profile, corners, platforms)
+        field(t('model.ce.kind'), select([['', t('model.ce.kind.panel')], ['stretch', t('model.ce.kind.stretch')]], d.ceilingKind || '', 'data-mp-cekind', (v) => run({ ceilingKind: v })));
         // 0.6 DC.117: the grid a ceiling plan draws on it
-        field(t('model.ce.pattern'), select(CEILING_PATTERNS.map((p) => [p.key, t('model.ce.pattern.' + (p.key || 'none'))]), d.pattern || '', 'data-mp-cepat', (v) => run(v === 'custom' && !(d.gridU > 0 && d.gridV > 0) ? { pattern: v, gridU: 600, gridV: 600 } : { pattern: v })));
+        if (d.ceilingKind !== 'stretch') field(t('model.ce.pattern'), select(CEILING_PATTERNS.map((p) => [p.key, t('model.ce.pattern.' + (p.key || 'none'))]), d.pattern || '', 'data-mp-cepat', (v) => run(v === 'custom' && !(d.gridU > 0 && d.gridV > 0) ? { pattern: v, gridU: 600, gridV: 600 } : { pattern: v })));
         // 0.12 FX.612: the suspended grid: custom panel size, angle, origin (picked on the ceiling plan), and the panel count
-        if (d.pattern) {
+        if (d.pattern && d.ceilingKind !== 'stretch') {
           const gu = d.gridU > 0 ? d.gridU : 600, gv = d.gridV > 0 ? d.gridV : 600;
           if (d.pattern === 'custom') {
             field(t('model.ce.panelw'), lenInput(gu, 'data-mp-cegu', (mm) => run({ gridU: mm, gridV: gv }), { min: 50 }));
@@ -237,6 +250,33 @@ export function mountMuiProps(ctx) {
           try {
             const lp = ceilingLoop(d, loopsOf(ed(), d.storey)), pn = lp ? ceilingPanels(lp.poly, lp.holes || [], gridSpecOf(d)) : null;
             if (pn) rows.push(el('dt', {}, t('model.ce.panels')), el('dd', { 'data-mp-cepanels': '' }, t('model.ce.panels.n', { full: pn.full, cut: pn.cut })));
+          } catch (e) { /* no loops yet */ }
+        }
+        if (d.ceilingKind === 'stretch') {
+          // MW.55: the film's settings, then what the layout counts (stretch-ceiling.js says how)
+          const fw = d.filmWidth > 0 ? d.filmWidth : STRETCH_DEFAULTS.filmWidth, sh = Number.isFinite(d.shrink) ? d.shrink : STRETCH_DEFAULTS.shrink;
+          const bl = d.barLength > 0 ? d.barLength : STRETCH_DEFAULTS.barLength, dp = Number.isFinite(d.drop) ? d.drop : STRETCH_DEFAULTS.drop;
+          field(t('model.ce.film'), lenInput(fw, 'data-mp-cefilm', (mm) => run({ filmWidth: mm }), { min: 300 }));
+          const si = el('input', { type: 'text', className: 'bc-input bc-num', value: String(Math.round(sh * 1000) / 1000), 'data-mp-ceshrink': '' });
+          si.addEventListener('change', () => { const v = parseFloat(si.value); if (Number.isFinite(v) && v >= 0 && v < 50) run({ shrink: v }); else { host.status(t('model.err.ce.shrink'), true); si.value = si.defaultValue; } });
+          si.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); si.blur(); } });
+          field(t('model.ce.shrink'), si);
+          field(t('model.ce.bar'), lenInput(bl, 'data-mp-cebar', (mm) => run({ barLength: mm }), { min: 300 }));
+          field(t('model.ce.drop'), lenInput(dp, 'data-mp-cedrop', (mm) => run({ drop: mm }), { allowZero: true }));
+          field(t('model.ce.dir'), select([['', t('model.ce.dir.auto')], ['u', t('model.ce.dir.u')], ['v', t('model.ce.dir.v')]], d.direction || '', 'data-mp-cedir', (v) => run({ direction: v })));
+          try {
+            const e0 = ed(), snap = snapshotModel(e0);
+            const sr = stretchTakeoff(new ModelWriter(e0.W, e0.api, e0.mid), snap, (st) => loopsOf(e0, st)).find((x) => x.c.guid === d.guid);
+            if (sr?.lay) {
+              const y = sr.lay, M2 = (mm2) => fmtArea(mm2, S.units);
+              rows.push(el('dt', {}, t('model.st.strips')), el('dd', { 'data-mp-ststrips': '' }, t('model.st.strips.n', { n: y.strips.length, dir: y.dir === 'u' ? t('model.st.dir.u') : t('model.st.dir.v') })));
+              rows.push(el('dt', {}, t('model.st.seams')), el('dd', { 'data-mp-stseams': '' }, y.seamLength > 0 ? L(y.seamLength) : t('model.st.noseam')));
+              rows.push(el('dt', {}, t('model.st.film')), el('dd', { 'data-mp-stfilm': '' }, t('model.st.film.v', { area: M2(y.filmArea), rect: M2(y.rectArea), pct: String(Math.round(sh * 1000) / 1000) })));
+              rows.push(el('dt', {}, t('model.st.profile')), el('dd', { 'data-mp-stprofile': '' }, t('model.st.profile.v', { len: L(y.perimeter), bars: y.bars })));
+              rows.push(el('dt', {}, t('model.st.corners')), el('dd', { 'data-mp-stcorners': '' }, t('model.st.corners.v', { inside: y.inside, outside: y.outside })));
+              rows.push(el('dt', {}, t('model.st.platforms')), el('dd', { 'data-mp-stplat': '' }, String(sr.platforms)));
+              rows.push(el('dt', {}, t('model.st.finished')), el('dd', { 'data-mp-stfin': '' }, L(sr.finished)));
+            }
           } catch (e) { /* no loops yet */ }
         }
       } else {
@@ -324,8 +364,30 @@ export function mountMuiProps(ctx) {
     container.querySelector('[data-model-props]')?.remove();
     let block = null;
     try { block = propsBlock(); } catch (e) { console.error(e); }
+    // 0.12.2 FX.716: Pinned, for anything picked (modify-ui.js pinState / pinPicked): inside the tools' own block when there is one
+    container.querySelector('[data-model-pin]')?.remove();
+    try {
+      const ps = window.bimcraftModify?.pinState?.();
+      if (ps && ps.n) {
+        const box = el('input', { type: 'checkbox', 'data-model-pin-box': '' });
+        box.checked = ps.pinned === ps.n; box.indeterminate = ps.pinned > 0 && ps.pinned < ps.n;
+        box.addEventListener('change', () => window.bimcraftModify.pinPicked(box.checked));
+        const row = el('label', { className: 'bc-check', 'data-model-pin': '', title: t('model.pin.prop.title'), style: 'display:flex;gap:.5rem;align-items:center;margin:.5rem 0' }, box, el('span', {}, t('model.pin.prop')));
+        if (block) block.append(row);
+        else { const at = container.querySelector('.bc-prop-name, [data-pick-count]'); if (at) at.after(row); else container.prepend(row); }
+      }
+    } catch (e) { console.error(e); }
+    // MW.45: Create similar: the Wall, Door, ... tool with this element's type and sizes
+    container.querySelector('[data-model-similar-row]')?.remove();
+    if (S.on && MS.createSimilar && selectedKeys().length) {
+      const b = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-model-similar-btn': '', title: t('similar.title') }, t('similar.button'));
+      b.addEventListener('click', () => MS.createSimilar());
+      const row = el('p', { 'data-model-similar-row': '', style: 'margin:.5rem 0' }, b); // i18n-ignore: CSS
+      const at = container.querySelector('.bc-prop-name, [data-pick-count]');
+      if (at) at.after(row); else container.prepend(row);
+    }
     if (!block) return;
-    const after = container.querySelector('.bc-prop-name, [data-pick-count]');
+    const after = container.querySelector('[data-model-similar-row], .bc-prop-name, [data-pick-count]');
     if (after) after.after(block); else container.prepend(block);
   }
 

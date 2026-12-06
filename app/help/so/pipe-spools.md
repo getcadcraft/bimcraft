@@ -2,7 +2,7 @@
 title: Spool-yada tuubada birta iyo xaashiyada spool-ka
 summary: Jar xariiq tuubo birta oo butt-weld ah spool-yo aan ka dheerayn dherer aad dooratay, iyo alxanka goobta ee aad dhigto; lambarka sii, oo soo deji xaashi spool kasta (muuqaal 3D, dherer jarista, fittings, alxanka, liiska alaabta) PDF iyo CSV; tuubada hawada waxay helaan liis jarista qaybaha toosan.
 keywords: spool, spool-yo, xaashiga spool, isometric, soo saarid, prefabrication, field weld, shop weld, butt weld, dherer jarista, liiska jarista, liiska alaabta, bom, tuubo birta, schedule 40, lambarka khadka, liiska jarista tuubada hawada, qaybaha tuubada hawada
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## Waxa aad samayn doontid

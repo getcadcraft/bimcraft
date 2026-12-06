@@ -2,7 +2,7 @@
 title: Marca els elements com a comprovats o verificats in situ
 summary: Un element llegit d'un PDF o d'un escaneig no està verificat fins que el comproveu. Marqueu els elements com a comprovats, o com a verificats in situ (LOD 500) amb qui els ha mesurat, quan i com, i lliureu un model as-built que indiqui quin és quin.
 keywords: no verificat, verificat, comprovat, verificat in situ, as-built, lod 500, tancament, lliurament, mesurat in situ, cinta, làser, escaneig, topografia, edifici existent, alteració, marca com a comprovat, verificació, etapa 7
-from: df35d908
+from: a5c1e115
 ---
 
 ## Què hi fareu

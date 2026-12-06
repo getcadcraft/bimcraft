@@ -2,7 +2,7 @@
 title: Læg mængder sammen, list elementer og opgør zonerne
 summary: Tæl elementer og læg deres længder, arealer, volumener eller ethvert talegenskab sammen, grupperet efter en vilkårlig egenskab; list én række pr. element; eller opgør zonerne med deres arealer og volumener. Hver downloades som en CSV.
 keywords: mængde, mængder, mængdeudtræk, summer, opgørelse, tilbudsliste, boq, qto, csv, gruppér efter, tæl, længde, areal, volumen, zoner, rum, rumliste, arealliste, elementliste
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## Hvad du gør

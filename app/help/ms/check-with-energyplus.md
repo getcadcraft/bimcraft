@@ -2,7 +2,7 @@
 title: Semak pemanasan dan penyejukan dengan EnergyPlus
 summary: Tulis model sebagai fail EnergyPlus, atau jalankan EnergyPlus versi 26.2.0 ke atasnya dalam pelayar, dan bandingkan beban reka bentuknya dengan alat bantuan pemanasan dan penyejukan pantas. Pendapat kedua untuk reka bentuk awal, bukan pengiraan pematuhan.
 keywords: energyplus, simulasi tenaga, hari reka bentuk, beban pemanasan, beban penyejukan, fail cuaca, epw, idf, jisim terma, tenaga tahunan, simulasi
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## Apa yang akan anda lakukan

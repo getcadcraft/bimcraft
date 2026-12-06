@@ -2,7 +2,7 @@
 title: Laukumi un laukumu robežas
 summary: Izmēriet bruto ēkas platību vai nomājamo platību robežlīniju iekšienē, ko zīmējat vai ņemat no sienām, un uzskaitiet laukumus specifikācijā.
 keywords: laukums, laukumi, laukuma robeža, laukuma shēma, bruto ēkas platība, bruto stāvu platība, GFA, nomājamā, laukumu plāns, laukumu specifikācija, sienu atlase, nav noslēgts
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## Ko jūs darīsiet

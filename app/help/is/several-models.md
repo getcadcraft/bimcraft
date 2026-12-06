@@ -2,7 +2,7 @@
 title: Sjá nokkur IFC-líkön saman
 summary: Bættu fleiri IFC-skrám við senuna, svo sem arkitektúr, burðarvirki og lagnir, sjáðu þær í sömu hnitum, færðu eina, feldu eina og veldu hverja þú breytir.
 keywords: sameina, samtengt líkan, nokkur líkön, margar skrár, sameina, yfirlögn, samræming, fag, burðarvirki, lagnir, þjónustur, frávik, færa líkan, virkt líkan, bæta við líkani
-from: df0efbbf
+from: 39de34c6
 ---
 
 ## Hvað þú gerir

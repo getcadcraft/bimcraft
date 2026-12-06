@@ -2,7 +2,7 @@
 title: "Mga Default Policy: itakda kung ano ang sisimulan ng bagong building"
 summary: Sabihin nang isang beses kung aling wall type, mga palapag, unang sheet, LOD tag, units at tool ang sisimulan ng bagong building, para sa metric at imperial na project, at ibahagi ang mga policy sa buong opisina bilang maliit na file.
 keywords: default, mga default, default policies, policy, pamantayan ng opisina, office defaults, template, bagong building, unang wall type, metric wall, masonry, LOD, level of development, unang sheet, paper, scale, levels, taas ng palapag, pangalan ng level, wall tool, units, ibahagi, export, import, json
-from: 42379aa5
+from: eeeb6b51
 ---
 
 ## Ano ang gagawin mo

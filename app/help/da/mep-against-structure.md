@@ -2,7 +2,7 @@
 title: Kontrollér rør og kanaler mod konstruktionen
 summary: Kør de færdige kollisionssæt for rør og kanaler mod vægge, dæk, bjælker og søjler, find føringer, der ligger tættere på konstruktionen end deres isolering og et mellemrum, og list de åbninger, føringerne kræver gennem vægge og dæk, som CSV og BCF.
 keywords: mep, kollision, kollisionskontrol, koordinering, konstruktion, vægge, dæk, bjælker, søjler, frihøjde, blød kollision, isolering, mellemrum, åbning, åbninger, gennemføring, kappe, kerne, byggearbejde, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Hvad du gør

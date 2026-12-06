@@ -2,7 +2,7 @@
 title: Paleta symbolov
 summary: Nájdite elektrické a inštalatérske symboly podľa názvu alebo obrázka, označte hviezdičkou tie, ktoré používate, a umiestnite ich na pôdorys jedným kliknutím.
 keywords: paleta symbolov, tlačidlo panela symbolov, stena nasleduje, symboly, elektrické symboly, inštalatérske symboly, inštalatérsky pôdorys, záchod, splachovací záchod, umývadlo, drez, vaňa, sprcha, podlahová vpusť, čistiaci otvor, vonkajší kohútik, hydrant, ohrievač vody, ventil, hradiaci ventil, studená voda, teplá voda, odpad, odvetranie, štýl čiary, obľúbené, hľadanie
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## Čo urobíte

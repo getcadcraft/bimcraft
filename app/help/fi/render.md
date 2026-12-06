@@ -2,7 +2,7 @@
 title: Renderöi mallista kuva
 summary: Tee päivänvalokuva 3D-näkymästä: taivas, aurinko kohteen leveyspiirin mukaan, pehmeät varjot, lasi-ikkunat; korkealla laadulla WebGPU:lla polunseurannalla näytönohjaimella, taivaineen, kameroineen, valojen sekoituksella, sävytyksellä, sumulla ja renderöintijonolla.
 keywords: renderöinti, esiasetus, esiasetukset, näkymän esiasetus, sisätila, ulkotila, leikkausnäkymä, yö, yksi napsautus, renderöinti, polunseuranta, säteenseuranta, globaali valaistus, heijastukset, taittuminen, korkea laatu, valokuva, fotorealistinen, realistinen, kuva, kuva, png, still, taivas, aurinko, päivänvalo, varjot, pehmeät varjot, ympäristön okkluusio, lasi, ikkunat, metalli, materiaalit, valotus, kirkkaus, pilvinen, hämärä, studio, esitys, visualisointi, webgpu, kohinanpoisto, fyysinen taivas, hdri, ies, syväterävyys, panoraama, valkotasapaino, valojen sekoitus, renderointielementit, exr, 16-bittinen png, sumu, kaustikat, renderointijono
-from: beb74cc7
+from: fe98df4c
 ---
 
 {{ui:Renderöi}}-painike työkalupalkissa tekee 3D-näkymästä kuvan, joka näyttää päivänvalolta: taivas, aurinko siinä, missä kohteen leveyspiiri sen asettaa, pehmeät varjot, koko taivaasta tuleva valo, joka tummentaa nurkat, ja värit, jotka voivat näyttää lasilta tai metallilta. Mallia ja tiedostoa ei muuteta.

@@ -2,7 +2,7 @@
 title: Cantidades para TakeoffCraft
 summary: Un clic envía as cantidades do modelo a TakeoffCraft — muros por tipo, cubertas por superficie inclinada, cumieiras, cadeiras e regueiros, cimentacións, portas e xanelas, armarios, dispositivos eléctricos, superficie dos pisos e a lista de corte de madeira — marcadas nunha planta de cada nivel, cos conxuntos dos paquetes de oficios nos elementos.
 keywords: medición, cuantificación, orzamento, estimación, lista de materiais, takeoffcraft, cantidades, superficie de muro, superficie de cuberta, cadrados, zapata, formigón, metros cúbicos, lista de corte, madeira, paquete de oficio, conxunto
-from: c5a745af
+from: 62170c53
 ---
 
 ## Que vai facer

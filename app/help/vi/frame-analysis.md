@@ -2,7 +2,7 @@
 title: Phân tích khung kết cấu
 summary: Lực, phản lực và độ võng của dầm, cột và giằng của mô hình dưới các trường hợp tải và tổ hợp bạn đặt, được giữ trong IFC. Một công cụ hỗ trợ phân tích, không phải kiểm tra theo quy chuẩn.
 keywords: phân tích, đơn vị, feet và inch, đơn vị hiển thị, phân tích kết cấu, kiểm tra thiết kế, mức sử dụng, cán nóng, hàn, AISC 360, EN 1993-1-1, phân tích khung, mô hình phân tích, phương pháp độ cứng, tải trọng, trường hợp tải, tổ hợp, trường hợp tải trọng thường xuyên, hoạt tải, trọng lượng bản thân, phản lực, mômen uốn, lực cắt, lực dọc trục, độ võng, dạng biến dạng, gối tựa, khớp, ngàm, giải phóng, báo cáo, pdf, csv, craftscript, frame3d, dầm, cột, thanh
-from: b93b58c4
+from: 65507b1b
 ---
 
 Thẻ {{ui:Phân tích}} ở bên phải tìm các lực trong dầm, cột và giằng của mô hình đang mở, các phản lực tại chân cột và mức độ cong vênh của các thanh, theo các tải bạn cung cấp.

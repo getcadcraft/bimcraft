@@ -2,7 +2,7 @@
 title: Gluggatjaldakerfi: glerveggir á neti, með milliprófílum
 summary: Teiknaðu gluggatjaldakerfi eins og vegg eða leggðu það á flöt, og stilltu síðan netlínurnar og milliprófílana. Það er vistað sem IfcCurtainWall með rúðum sínum og milliprófílum.
 keywords: gluggatjaldakerfi, gluggatjaldaveggur, gluggatjaldanet, milliprófíll, gleruppsetning, verslunarframhlið, glervegg, spjald, rúða, eftir fleti, flötur, massi, netlína, bil, prófíll, þverprófíll, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## Hvað þú gerir

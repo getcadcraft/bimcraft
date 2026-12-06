@@ -2,7 +2,7 @@
 title: Planul de lucru: setați-l, afișați-l, priviți-l direct
 summary: Planul de lucru este planul pe care folosesc liniile modelului, textul modelului și Vizualizatorul planului de lucru. Setați-l la un nivel, o față, un plan de referință numit sau o linie; afișați-l în vederi; deschideți vizualizatorul pentru a desena pe un plan vertical.
 keywords: plan de lucru, setare plan de lucru, afișare plan de lucru, plan de referință, vizualizator plan de lucru, plan numit, față, nivel, plan vertical, desenare pe perete, vedere de elevație, agățare, aliniere, plan de referință
-from: 8aceee1d
+from: 0a10b5c2
 ---
 
 ## Ce veți face

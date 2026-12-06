@@ -2,7 +2,7 @@
 title: Přehrát povodeň, vítr nebo zemětřesení na budově
 summary: Voda stoupající místnostmi, tlak větru na každé podlaží nebo zemětřesení otřásající podlažími, přehrané na půdorysu nebo pohledu s posuvníkem času. Jednoduché modely s uvedenými předpoklady; nejde o kontrolu norem ani o statický návrh.
 keywords: nebezpečí, povodeň, vítr, zemětřesení, seismický, drift, vodorovné posunutí, základní smyková síla, hladina vody, klima, scénář, hladina moře, přehrání, podlaží, perioda
-from: ff0d34d1
+from: cf376286
 ---
 
 Sekce {{ui:Přehrání nebezpečí}} levého panelu přehraje nebezpečí na otevřeném modelu IFC. Nic v modelu se nemění.

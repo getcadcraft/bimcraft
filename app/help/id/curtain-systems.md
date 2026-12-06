@@ -2,7 +2,7 @@
 title: "Sistem curtain wall: dinding kaca pada grid, dengan mullion"
 summary: Gambar sistem curtain wall seperti dinding, atau letakkan pada sebuah muka, lalu atur garis grid dan mullion-nya. Disimpan sebagai IfcCurtainWall dengan panel kaca dan mullion-nya.
 keywords: sistem curtain wall, curtain wall, grid curtain, mullion, kaca, storefront, dinding kaca, panel, kaca panel, berdasarkan muka, muka, massa, garis grid, jarak, profil, transom, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## Yang akan Anda lakukan

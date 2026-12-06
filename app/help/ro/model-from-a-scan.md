@@ -2,7 +2,7 @@
 title: Model dintr-o scanare
 summary: Un scurt ghid de la o scanare laser la pereți: deschideți un nor de puncte lângă o clădire nouă, aliniați-l cu un nivel și conturați-i pereții pe plan.
 keywords: scanare, scanare laser, nor de puncte, conform execuției, clădire existentă, releveu, conturare, scanare în BIM, model dintr-o scanare, felie, aliniere, ortogonal, LAS, LAZ, E57, PLY
-from: ce3b9b37
+from: 9a2fee62
 ---
 
 ## Ce veți face

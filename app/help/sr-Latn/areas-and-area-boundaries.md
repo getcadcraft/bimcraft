@@ -2,7 +2,7 @@
 title: Površine i granice površina
 summary: Merite bruto površinu zgrade ili iznajmljivu površinu unutar graničnih linija koje nacrtate ili preuzmete sa zidova i izlistajte površine u specifikaciji.
 keywords: površina, površine, granica površine, šema površina, bruto površina zgrade, bruto površina poda, BPP, iznajmljiva, plan površina, specifikacija površina, izaberi zidove, nije zatvoreno
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## Šta ćete uraditi

@@ -11,7 +11,11 @@
  */
 const OWN = new Set(['number', 'title']);
 const ALIAS = { 'drawing-name': 'title', drawing: 'title', 'sheet-title': 'title', 'drawing-title': 'title', 'sheet-number': 'number', 'sheet-no': 'number', sheet: 'number', 'drawing-number': 'number', 'project-name': 'project' };
-export const fieldKey = (word) => { const k = String(word).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30); return ALIAS[k] || k; };
+export const fieldKey = (word) => {
+  if (/^\s*@/.test(word)) return '@' + String(word).toLowerCase().replace(/[^a-z0-9.]+/g, '').slice(0, 50);   // 0.13 MW.83: {{@group.field}} = a project information field by its stable key (project-info.js)
+  const k = String(word).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30);
+  return ALIAS[k] || k;
+};
 const PT = 72 / 25.4;
 const UNIT = { mm: 1, cm: 10, in: 25.4, pt: 25.4 / 72, pc: 25.4 / 6, px: 25.4 / 96 };
 
@@ -120,7 +124,7 @@ function parse(src) {
   const shapes = [], found = new Set(), fields = [];
   let w = 0, h = 0, root = null, area = null, skip = 0, text = null, count = 0;
   const stack = [];
-  const note = (s) => { for (const m of s.matchAll(/\{\{\s*([^{}]{1,40}?)\s*\}\}/g)) { const k = fieldKey(m[1]); if (k && !found.has(k)) { found.add(k); if (!OWN.has(k)) fields.push({ key: k, label: m[1].trim().replace(/^./, (c) => c.toUpperCase()).slice(0, 40), size: 'normal' }); } } };
+  const note = (s) => { for (const m of s.matchAll(/\{\{\s*([^{}]{1,60}?)\s*\}\}/g)) { const k = fieldKey(m[1]); if (k && !found.has(k)) { found.add(k); if (!OWN.has(k)) fields.push({ key: k, label: m[1].trim().replace(/^@/, '').replace(/^./, (c) => c.toUpperCase()).slice(0, 40), size: 'normal' }); } } };
   for (const part of parts) {
     if (!part) continue;
     if (part[0] !== '<') { if (text && !skip) text.s += part.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&'); continue; }
@@ -187,7 +191,7 @@ function parse(src) {
 export function svgTitleItems(p, { PW, PH, margin = 10, vals = {} }) {
   const s = Math.min(PW / p.w, PH / p.h), ox = (PW - p.w * s) / 2, oy = (PH - p.h * s) / 2;
   const X = (x) => ox + x * s, Y = (y) => oy + (p.h - y) * s;
-  const fill = (str) => str.replace(/\{\{\s*([^{}]{1,40}?)\s*\}\}/g, (_, k) => String(vals[fieldKey(k)] ?? ''));
+  const fill = (str) => str.replace(/\{\{\s*([^{}]{1,60}?)\s*\}\}/g, (_, k) => String(vals[fieldKey(k)] ?? ''));
   const items = [];
   for (const it of p.shapes) {
     if (it.t === 'line') items.push({ t: 'line', pts: it.pts.map((q) => [X(q[0]), Y(q[1])]), w: Math.max(0.1, it.w * s), g: it.g });

@@ -2,7 +2,7 @@
 title: Måla material på väggar, golv och tak
 summary: Ge element ett material som tegel, fasadpanel, takpannor, trä eller kakel, på hela elementet eller på en sida, sparat i IFC och visat i renderade bilder.
 keywords: måla, material, ytskikt, yta, textur, tegel, fasadpanel, takbeläggning, trä, sten, kakel, betong, puts, gräs, grus, glas, metall, väggsida, insida, utsida, golvytskikt, rum, ytstil
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Måla}} på verktygsfältet öppnar materialbiblioteket över 3D-vyn: tegel och block, fasadpanel, takbeläggning, trä, sten, kakel, betong, puts, mark, glas och metall.

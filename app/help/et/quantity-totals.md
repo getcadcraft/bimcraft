@@ -2,7 +2,7 @@
 title: Koguste liitmine, elementide loend ja ruumide tabel
 summary: Loenda elemente ja liida kokku nende pikkused, pindalad, mahud või mis tahes arvuomadus, rühmitatuna mis tahes omaduse järgi; loetle üks rida elemendi kohta või koosta ruumide tabel pindalade ja mahtudega. Igaüks laaditakse alla CSV-na.
 keywords: kogus, kogused, koguste arvestus, summa, loend, eelarve, csv, rühmita, loenda, pikkus, pindala, maht, ruumid, ruumide loend, pindalade loend, elementide loend, BOQ, QTO
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## Mida sa teed

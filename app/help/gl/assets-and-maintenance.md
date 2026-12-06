@@ -2,7 +2,7 @@
 title: Gardar os datos dos activos e un rexistro de mantemento no modelo
 summary: Use o modelo IFC entregado para xestionar o edificio: fabricante, modelo, número de serie, garantía e vida útil de equipos e accesorios, e un rexistro do mantemento feito, todo escrito no IFC.
 keywords: entrega, certificado de finalización, certificado de ocupación, as-built, paquete de entrega, activos, rexistro de activos, xestión de instalacións, fm, operacións, mantemento, servizo, garantía, número de serie, código de barras, fabricante, modelo, vida útil, cobie, xemelgo dixital, vencido, vence, orde de traballo
-from: b84ac492
+from: ff3ac957
 ---
 
 A lapela {{ui:Activos}} do panel dereito converte o modelo IFC aberto nun rexistro dos equipos do edificio. Todo se escribe no propio IFC, en conxuntos de propiedades e tarefas propios de IFC, así que o seguinte programa que abra o ficheiro tamén o lerá. Non se sube nada e non fai falta servidor: garde o IFC para conservalo.

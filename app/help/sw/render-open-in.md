@@ -2,7 +2,7 @@
 title: Fungua tukio kwenye programu nyingine
 summary: Hifadhi tukio kama faili la USD au glTF kwa programu yoyote inayovisoma, au lifungue kutoka Studio kwenye programu iliyo kwenye kompyuta hii.
 keywords: fungua kwenye, usd, gltf, glb, hamisha, programu ya kutoa picha, archviz, studio, usdview, tuma, kukabidhi, kifurushi, folda ya unreal
-from: 0a6559ee
+from: 8252d4d7
 ---
 
 Chagua kipengele cha **Fungua kwenye** kwenye orodha ya Injini ya {{ui:Render}} ili kupeleka tukio kwenye programu nyingine. Hakuna kinachorudi kwenye modeli.

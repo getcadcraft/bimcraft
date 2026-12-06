@@ -2,7 +2,7 @@
 title: Skelet til vægge, gulve og tage
 summary: Generér stendere, remme, overliggere, bjælker, spær eller fagværk ud fra modellen og behold dem med den; de laves igen, når væggene, åbningerne, gulvene eller taget ændres, og Træliste er tilskæringslisten.
 keywords: TJI, I-bjælke, bjælketabel, indlæs en tabel, skelet, ramme, stender, rem, øvre rem, overligger, kongestender, jackstender, trimmer, kort stender, bundrem, afstivning, hjørne, kalifornisk hjørne, T-samling, bjælke, randbjælke, båndbjælke, spær, valmspær, dalspær, jackspær, rygbjælke, loftsbjælke, bindebjælke, fagværk, træliste, tilskæringsliste, board feet, 2x4, 2x6, afstand, centerafstand
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## Hvad du skal gøre

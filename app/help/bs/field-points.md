@@ -2,7 +2,7 @@
 title: Tačke za obilježavanje i provjere stvarno izvedenog stanja
 summary: Numerišite mjesta koja ekipa obilježava iz modela — centre stubova, krajeve zidova, sidrene vijke, čaure, bilo koji element koji odaberete — zapišite ih za totalnu stanicu, zatim pročitajte izmjerene tačke ekipe nazad i vidite šta odstupa.
 keywords: tačke obilježavanja, obilježavanje, totalna stanica, geodetsko snimanje, datoteka tačaka, csv, txt, pnezd, penzd, xyz, sjeverna koordinata, istočna koordinata, kota, stvarno izvedeno, provjera, tolerancija, odstupanje, sidreni vijci, centri stubova, krajevi zidova, čaure, geodetske koordinate, pretvorba karte
-from: acea9606
+from: 00e14a8c
 ---
 
 Kartica {{ui:Points}} desno pravi tačke koje ekipa obilježava na terenu iz otvorenog modela, i provjerava tačke koje izmjeri poslije.

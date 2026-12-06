@@ -2,7 +2,7 @@
 title: Umiestnenie rastlín z knižnice
 summary: Vyberte rastlinu zo zdroja Rastliny v knižnici, s jej symbolom pre pôdorys a veľkosťou v dospelosti, a umiestnite ju do modelu.
 keywords: rastliny, stromy, kríky, krajinná architektúra, druhy, zoznam rastlín, knižnica, cc0, symbol, veľkosť v dospelosti
-from: be597e59
+from: 68845002
 ---
 
 ## Čo urobíte

@@ -204,5 +204,14 @@
   "ec.u.give.floor": "Använd U {si} W/m²K i värmeförlusten ({n} golvplattor, lägsta nivån)",
   "ec.u.env.note": "Takknappen skriver attiktabellens U-värde för hela konstruktionen till varje takelement (IfcRoof och plattor typade som tak). Golvknappen skriver det upphöjda golvets tabellvärde till golvplattorna på den lägsta nivån. Ett steg i Ångra vardera. En plan takplatta under en vind skrivs inte; ange värdet för hand om lasterna stannar där.",
   "ec.u.done.roof": "U {si} W/m²K ({u} Btu/h·ft²·°F) skrevs till {n} takelement.",
-  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) skrevs till {n} golvplattor."
+  "ec.u.done.floor": "U {si} W/m²K ({u} Btu/h·ft²·°F) skrevs till {n} golvplattor.",
+  "ec.err.no-model": "Öppna en modell först.",
+  "ec.err.u-range": "U-värdet ligger utanför intervallet.",
+  "ec.err.pack": "Energikodpaketet kunde inte läsas: {why}",
+  "ec.lib.ribd.empty": "tom",
+  "ec.lib.ribd.stray_end": "rad {n}: ett slut utan objekt",
+  "ec.lib.ribd.not_understood": "rad {n}: kunde inte tolkas",
+  "ec.lib.ribd.value": "rad {n}: värdet kunde inte tolkas",
+  "ec.lib.ribd.not_closed": "det sista objektet är inte stängt",
+  "ec.lib.ribd.no_ruleset": "ingen regeluppsättningsrad"
 }

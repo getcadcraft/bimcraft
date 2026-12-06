@@ -2,7 +2,7 @@
 title: Abrir y exportar IFC5 alfa (archivos IFCX)
 summary: Una opción de laboratorio para el formato de archivo IFC5 alfa (.ifcx): abra un archivo con sus capas, vea lo que la lectura no pudo comprobar y exporte los modelos abiertos. El formato sigue cambiando, así que lea antes.
 keywords: ifc5, ifcx, alfa, buildingsmart, json, capas, esquema, laboratorio, cantidades, qto, exportar, importar
-from: cffe1669
+from: 410b2b5e
 ---
 
 IFC5 alfa (archivo con extensión {{ui:.ifcx}}) es el formato de archivo que buildingSMART sigue diseñando. No es definitivo: los archivos, y nuestra interpretación de ellos, pueden cambiar. Por eso es una opción de laboratorio y por eso conviene leer primero.

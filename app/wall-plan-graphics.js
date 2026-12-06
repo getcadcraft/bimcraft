@@ -110,6 +110,12 @@ export function wallPlanGraphics(walls, outlines, openings, materials, { detail 
     let pieces = [local];
     for (const o of ops) {
       if (!(o.width > 0) || cutZ < o.sill || cutZ > o.sill + o.height) continue;
+      if (o.kind === 'niche') {   // MW.46: a recess in one face: the outline steps in by its depth over its width, the rest of the wall stays
+        if (wall.bulge) continue;
+        const face = o.face === 'right' ? -wall.t / 2 : wall.t / 2, back = o.face === 'right' ? face + o.depth : face - o.depth;
+        pieces = pieces.flatMap(p => [clip(p, 0, o.offset, -1), clip(clip(clip(p, 0, o.offset, 1), 0, o.offset + o.width, -1), 1, back, o.face === 'right' ? 1 : -1), clip(p, 0, o.offset + o.width, 1)]).filter(p => p.length >= 3);
+        continue;
+      }
       pieces = pieces.flatMap(p => [clip(p, 0, o.offset, -1), clip(p, 0, o.offset + o.width, 1)]).filter(p => p.length >= 3);
     }
     // Refine the same analytic envelope for the visible outline, including in PDF.

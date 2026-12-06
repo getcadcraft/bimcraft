@@ -2,7 +2,7 @@
 title: Markér elementer som kontrolleret eller kontrolleret på stedet
 summary: Et element, der er læst fra en PDF eller en scanning, er ukontrolleret, indtil du kontrollerer det. Markér elementer som kontrolleret eller som kontrolleret på stedet (LOD 500) med hvem der målte dem, hvornår og hvordan, og aflever en as-built-model, der viser, hvilke der er hvilke.
 keywords: ukontrolleret, kontrolleret, tjekket, kontrolleret på stedet, as built, as-built, lod 500, afslutning, aflevering, målt på stedet, målebånd, laser, scanning, opmåling, eksisterende bygning, ombygning, markér som kontrolleret, verifikation, fase 7
-from: df35d908
+from: a5c1e115
 ---
 
 ## Hvad du gør

@@ -2,7 +2,7 @@
 title: A szimbólumpaletta
 summary: Keressen villamos és vízvezeték-szimbólumokat név vagy kép alapján, jelölje meg kedvencként a használtakat, és egy kattintással helyezze el őket az alaprajzon.
 keywords: szimbólumpaletta, szimbólumok eszköztár gomb, falkövetés, szimbólumok, villamos szimbólumok, vízvezeték-szimbólumok, vízvezeték alaprajz, WC, vízöblítéses WC, mosdó, mosogató, kád, zuhany, padlólefolyó, tisztítónyílás, kerti csap, vízmelegítő, szelep, hidegvíz, melegvíz, szennyvíz, szellőzés, vonalstílus, kedvencek, keresés
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## Mit fog csinálni

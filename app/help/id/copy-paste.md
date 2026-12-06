@@ -2,7 +2,7 @@
 title: Salin, tempel dan duplikat item pustaka
 summary: Salin item pustaka yang sudah ditempatkan dan tempel di tempat yang Anda klik, tepat di sebelah aslinya, atau ke model lain; salin properti elemen lain sebagai teks; urungkan dan ulangi.
 keywords: salin, tempel, duplikat, papan klip, tempel di tempat yang sama, potong, hapus, pilih semua, urungkan, ulangi, menu edit, lainnya, item pustaka, penempatan, ulang, array
-from: 6ac15931
+from: ef5f171c
 ---
 
 ## Yang akan Anda lakukan

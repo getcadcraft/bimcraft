@@ -2,7 +2,7 @@
 title: Le site, le bâtiment et ses niveaux
 summary: Tracez le contour du site, placez et tournez le bâtiment sur le site, ajoutez des niveaux à des hauteurs données ou répartissez la hauteur du bâtiment, puis dessinez sur le niveau de votre choix.
 keywords: site, plan de site, ligne d'implantation, recul, servitude, droit de passage, limite de propriété, lot, parcelle, limite, implantation, placement du bâtiment, faire pivoter le bâtiment, placer le bâtiment, niveaux, étages, planchers, ajouter des niveaux, répartir la hauteur, hauteur d'étage à étage, IfcSite, IfcBuilding, IfcBuildingStorey, structure spatiale
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Ce que vous allez faire

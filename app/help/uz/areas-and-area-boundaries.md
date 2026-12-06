@@ -2,7 +2,7 @@
 title: Maydonlar va maydon chegaralari
 summary: Chizgan yoki devorlardan olingan chegara chiziqlari ichida yalpi bino maydonini yoki ijaraga beriladigan maydonni oʻlchang va maydonlarni jadvalda sanab chiqing.
 keywords: maydon, maydonlar, maydon chegarasi, maydon sxemasi, yalpi bino maydoni, yalpi qavat maydoni, GFA, ijaraga beriladigan, maydon rejasi, maydonlar jadvali, devorlarni tanlash, yopiq emas
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## Nima qilasiz

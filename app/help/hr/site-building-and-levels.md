@@ -2,7 +2,7 @@
 title: Lokacija, zgrada na njoj i njezine razine
 summary: Nacrtajte obris lokacije, postavite i zakrenite zgradu na lokaciji, dodajte razine na zadanim visinama ili podijelite visinu zgrade, te crtajte na razini koju odaberete.
 keywords: lokacija, situacijski plan, građevinska linija, odmak, služnost, pravo prolaza, granica čestice, granica, katastarska čestica, parcela, međa, postavljanje zgrade, zakretanje zgrade, razine, etaže, katovi, podovi, dodaj razine, podijeli visinu, visina od poda do poda, IfcSite, IfcBuilding, IfcBuildingStorey, prostorna struktura
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Što ćete napraviti

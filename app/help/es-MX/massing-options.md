@@ -2,7 +2,7 @@
 title: Opciones de volumetría una al lado de otra
 summary: Conserve varias opciones de volumetría en el mismo modelo, haga actual una de ellas, verifíquela contra las líneas de edificación y servidumbres del sitio, incorpore volumetría desde ModelCraft y desarrolle la opción elegida en muros y pisos.
 keywords: volumetría, volumen, opción, opciones, conjunto de opciones, esquema, concepto, diseño conceptual, etapa 2, alternativas, comparar opciones, opción actual, volumen de edificación, empujar y jalar, modelcraft, civilcraft, área bruta de piso, huella, volumen, desarrollar volumen, servidumbre, línea de edificación, retiro
-from: 69a01459
+from: 5cf06f59
 ---
 
 ## Qué hará

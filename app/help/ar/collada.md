@@ -2,7 +2,7 @@
 title: تصدير النموذج بصيغة Collada أو لـ Google Earth
 summary: كتابة النماذج المفتوحة من IFC كملف Collada (.dae) لـ Blender وبرامج ثلاثية الأبعاد الأخرى، أو كحزمة Google Earth (.kmz) موضوعة في مكانها على الخريطة.
 keywords: collada, dae, kmz, kml, google earth, blender, تصدير, الموقع, الإحداثيات الجغرافية, خط العرض, خط الطول, برامج ثلاثية الأبعاد
-from: 81cfec09
+from: a8e0d703
 ---
 
 {{ui:Collada}} في شريط الأدوات (أو {{ui:Export Collada (.dae, .kmz)…}} في قائمة ملف في نمطي القائمة والشريط) يكتب ما هو مفتوح بصيغة Collada 1.4.1: كل نموذج معروض، والنماذج المجمّعة في المواضع التي وضعتها فيها.

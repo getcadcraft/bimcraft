@@ -2,7 +2,7 @@
 title: ສົ່ງອອກໂມເດວເປັນ Collada ຫຼື ສຳລັບ Google Earth
 summary: ບັນທຶກໂມເດວ IFC ທີ່ເປີດຢູ່ເປັນໄຟລ໌ Collada (.dae) ສຳລັບ Blender ແລະ ໂປຣແກຣມ 3D ອື່ນໆ ຫຼື ເປັນແພັກເກຈ Google Earth (.kmz) ທີ່ວາງຕາມບ່ອນທີ່ໂມເດວຢູ່ເທິງແຜນທີ່.
 keywords: collada, dae, kmz, kml, google earth, blender, ສົ່ງອອກ, ການກຳນົດສະຖານທີ່, georeference, ລະຕິຈູດ, ລອງຈິຈູດ, ສະຖານທີ່, ໂປຣແກຣມ 3D
-from: 81cfec09
+from: a8e0d703
 ---
 
 {{ui:Collada}} ຢູ່ແຖບເຄື່ອງມື (ຫຼື {{ui:Export Collada (.dae, .kmz)…}} ໃນເມນູໄຟລ໌ຂອງຮູບແບບເມນູ ແລະ ແຖບ) ຈະບັນທຶກສິ່ງທີ່ເປີດຢູ່ເປັນ Collada 1.4.1: ທຸກໂມເດວທີ່ສະແດງຢູ່, ໂດຍໂມເດວທີ່ລວມກັນຈະຢູ່ບ່ອນທີ່ທ່ານວາງໄວ້.

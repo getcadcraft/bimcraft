@@ -2,7 +2,7 @@
 title: Typpakete: Wandtypen als offene Dateien teilen
 summary: Wandtypen mit ihren Schichten, Materialien, Tags und Klassifikationscodes sowie Familien als eine offene Datei (einfaches JSON oder IFC) speichern und in ein anderes Projekt hinzufügen. Wandtypen aus einer IFC-Datei eines anderen Programms lassen sich ebenfalls lesen.
 keywords: Typpaket, Typen, Wandtyp, teilen, exportieren, importieren, Bibliothek, offenes Format, JSON, IFC, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, Materialien, Schichten, Vorlage, Büronorm, Familien
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## Was Sie erreichen

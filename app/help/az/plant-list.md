@@ -2,7 +2,7 @@
 title: Kitabxanadan bitkilər yerləşdirin
 summary: Kitabxananın Bitkilər mənbəsindən bitkini onun plan simvolu və yetkinlik ölçüsü ilə seçin və modelə yerləşdirin.
 keywords: bitkilər, ağaclar, kollar, landşaft, növlər, bitki siyahısı, kitabxana, cc0, simvol, yetkin ölçü
-from: be597e59
+from: 68845002
 ---
 
 ## Nə edəcəksiniz

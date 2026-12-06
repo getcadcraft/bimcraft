@@ -2,7 +2,7 @@
 title: Seinte, põrandate ja katuste karkass
 summary: Loo mudelist vahepostid, rõhttalad, ülalatid, talad, sarikad või fermid ja hoia need koos mudeliga; need tehakse uuesti, kui seinad, avad, põrandad või katus muutuvad, ja puitmaterjali loend on lõikenimekiri.
 keywords: TJI, I-talad, talade ulatuste tabel, tabeli laadimine, karkass, vahepost, vahepostid, ülemine rõhttala, ülalatt, nurkpost, kõrvalpost, aknalaud, blokeerimine, nurk, California nurk, T-liide, talad, serv, servatala, sarikas, pooleldi sarikas, oru sarikas, lühike sarikas, harjalaud, lae talad, kinnitusvarras, fermid, puitmaterjal, lõikenimekiri, 2x4, 2x6, vahe, keskelt keskele
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## Mida teete

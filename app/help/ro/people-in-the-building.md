@@ -2,7 +2,7 @@
 title: Plimbarea persoanelor prin clădire
 summary: O evacuare sau sosirile dintr-o zi obișnuită prin camere, uși și scări, cu cozi acolo unde clădirea se îngustează, cel mai lung drum până la o ieșire din fiecare cameră și constatările ca Probleme. Un model grosier de mulțime pentru decizii de proiectare, nu un certificat de siguranță la incendiu.
 keywords: persoane, evacuare, evadare, ieșire, distanță de parcurs, coadă, mulțime, flux, lățimea ușii, scări, sosiri, blocaj, simulare, ocupanți, pieton, ce-ar-fi-dacă, ușă blocată
-from: 84aa8920
+from: 7edf7023
 ---
 
 Secțiunea {{ui:Persoane în clădire}} din panoul din stânga plimbă persoane prin camerele, ușile și scările modelului IFC deschis. Nimic din model nu este modificat și nimic nu este încărcat.

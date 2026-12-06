@@ -2,7 +2,7 @@
 title: Ein Bild mit einem anderen Programm rendern
 summary: Unser eigener Path Tracer rendert das Bild im Dialog Rendern; ein anderes Programm kann es nur über ein Render-Engine-Add-on in CadCraft Studio rendern. Was übertragen wird und warum manche Programme nie angeboten werden.
 keywords: rendern, Engine, externes Programm, Add-on-Engine, Studio, Hintergrund, Warteschlange, usd, gltf, gerendert von, Blender, GPL
-from: 652b413c
+from: d7eb620b
 ---
 
 Das Bild in {{ui:Render}} wird von **unseren eigenen Engines** gerendert: Fast und dem Path Tracer, im Browser und in CadCraft Studio. Ein anderes Programm kann es nur dann rendern, wenn ein **Render-Engine-Add-on** es einbringt: siehe [Eine Render-Engine mit einem Add-on hinzufügen](topic:render-engine-addons). Um die Szene in ein anderes Programm zu bringen und dort weiterzuarbeiten, nutzen Sie [Die Szene in einem anderen Programm öffnen](topic:render-open-in) oder [Die Szene an eine Game-Engine senden](topic:render-unreal).

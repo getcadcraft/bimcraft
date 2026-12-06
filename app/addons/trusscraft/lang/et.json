@@ -107,6 +107,7 @@
   "plates.loaded": "{n} plaati laaditud tabelist „{label}“.",
   "plates.reset": "Tagasi kohatäitja-rea juurde.",
   "plates.reset.btn": "Kasuta kohatäitja-rida",
+  "plates.label": "Sinu plaatide tabel",
   "ends": "Katuse otsad (sisestatud äärejoon)",
   "ends.gable": "Viilu otsad",
   "ends.hip": "Valjaotsad",
@@ -160,5 +161,27 @@
   "cad.col.force": "Suurim jõud kN",
   "cad.col.plate": "Plaat",
   "cad.col.source": "Plaaditabel",
-  "cad.beyond": "väljaspool tabelit"
+  "cad.beyond": "väljaspool tabelit",
+  "truss.mouth": {
+    "one": "Rännekomplekt: {n} peatala ots jookseb tiiva suudme juurde. Suudme äärde on vaja kandetala või kandvat seina: kompleti juures on loetletud kandetala jõud ja esialgne talamõõt (selle toetusi ning nende all olevaid seinu või poste siin ei arvutata).",
+    "other": "Rännekomplekt: {n} peatala otsa jooksevad tiiva suudme juurde. Suudme äärde on vaja kandetala või kandvat seina: kompleti juures on loetletud kandetala jõud ja esialgne talamõõt (selle toetusi ning nende all olevaid seinu või poste siin ei arvutata)."
+  },
+  "truss.valleyload.main": "Rännekomplekt: {n} rännetala seisab põhikatusel (tiiva hari on plaadist {ridge} mm kõrgemal). Nende toereaktsioonid koormavad peatalade ülemisi vöösid ning need peatalad arvutatakse nende koormuste järgi.",
+  "truss.mouthgirder.note": {
+    "one": "Suudme kandetala (kandetala või kandev sein tiiva suudme äärde), ava {span} mm, kannab {n} peatala otsa: määrav koormuskombinatsioon „{name}“ annab M {M} kN·m, V {V} kN, toereaktsioonid {RA} kN ja {RB} kN (D {dRA} / {dRB}, S {sRA} / {sRB} kN).",
+    "other": "Suudme kandetala (kandetala või kandev sein tiiva suudme äärde), ava {span} mm, kannab {n} peatala otsa: määrav koormuskombinatsioon „{name}“ annab M {M} kN·m, V {V} kN, toereaktsioonid {RA} kN ja {RB} kN (D {dRA} / {dRB}, S {sRA} / {sRB} kN)."
+  },
+  "truss.mouthsize.nofb": "Suudme kandetala suurus: liigi tabelis puudub sellele liigile Fb (painutus), seega kandetalale suurust ei määrata. Sisesta Fb, et saada esialgne suurus (vaja on takistusmomenti {M} kN·m ÷ Fb).",
+  "truss.mouthsize.toobig": "Suudme kandetala suurus: isegi {id} tala ({b} × {d} mm) ületab piirid (paindumine {pct} % Fb-st{defl}). Kasuta kandetala, liimpuitu, LVL-i või kandvat seina: suuruse määrab taladisainer.",
+  "truss.mouthsize.toobig.defl": ", läbivajumine {max} mm, piirväärtus {limit} mm",
+  "truss.mouthsize.first": "Suudme kandetala esialgne suurus, kui see on tala: {id} ({b} × {d} mm), painutus {pct} % Fb {Fb} MPa × CD{defl}{bearing}. Nihet, külgtuge, kihtide naelutust ega nende all olevaid poste või seinu siin ei kontrollita: need on taladisaineri.",
+  "truss.mouthsize.first.defl": ", püsi- + lumekoormusest läbivajumine {max} mm{limit}",
+  "truss.mouthsize.first.limit": " (piirväärtus {max} mm, ava / {span})",
+  "truss.mouthsize.first.nolimit": " (piirväärtust ei sisestatud, seda ei kontrollita)",
+  "truss.mouthsize.first.bearing": ", toetus vähemalt {len} mm mõlemas otsas koormusele {R} kN (Fcp {Fcp} MPa)",
+  "truss.valleyload.onmain": {
+    "one": "Rännetalad põhikatusel: {n} peatala võtab oma toereaktsioonid vastu punktkoormustena ülemisele vööle (suurim tala {id}-l: D {D} kN, S {S} kN, umbes {x} mm kaugusel selle algusest). Need talad on arvutatud nende koormuste järgi, igaüks oma paneelisõlme juures.",
+    "other": "Rännetalad põhikatusel: {n} peatala võtavad oma toereaktsioonid vastu punktkoormustena ülemisele vööle (suurim tala {id}-l: D {D} kN, S {S} kN, umbes {x} mm kaugusel selle algusest). Need talad on arvutatud nende koormuste järgi, igaüks oma paneelisõlme juures."
+  },
+  "truss.valleyload.lost": "Rännetalad põhikatusel: talade {ids} puhul ei ole rännetala ots ülemise vöö sõlmes (ulatub üle või jääb kanna taha), seega seda koormust arvutusse ei arvestatud: kontrolli neid talasid selle koormuse suhtes."
 }

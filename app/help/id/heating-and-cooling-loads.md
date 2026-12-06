@@ -2,7 +2,7 @@
 title: Perkirakan beban pemanasan dan pendinginan
 summary: Kehilangan panas setiap ruangan, pemanasannya selama setahun berdasarkan degree-day, dan puncak pendinginannya, dari batas-batas ruangan dalam model dan nilai U setiap elemen, dengan setiap masukan ditampilkan. Alat bantu desain, bukan perhitungan kepatuhan.
 keywords: energi, pemanasan, pendinginan, kehilangan panas, beban panas, beban pendinginan, nilai u, transmitansi termal, degree-day, hdd, ventilasi, pertukaran udara, beban internal, panas matahari, lambda, konduktivitas, insulasi, desain awal, analisis, ruangan, ruang
-from: ec312d20
+from: 28bcb3f6
 ---
 
 Pada tab {{ui:Cahaya siang}}, setelah {{ui:Hitung}}, buka {{ui:Beban pemanasan dan pendinginan}} lalu klik {{ui:Hitung beban}}. Setiap ruangan mendapat **kehilangan panas** pada hari desain yang dingin, **pemanasan selama setahun**, dan **puncak pendinginannya** pada hari yang panas. Tidak ada yang diunggah; tidak ada yang berubah di model kecuali Anda mengetik nilai U.

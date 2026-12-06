@@ -2,7 +2,7 @@
 title: Pima umbali, maeneo ya nyuso na maeneo katika 3D
 summary: Pima kati ya pointi mbili za modeli ya IFC ukishika kona na kingo, soma tofauti kwenye X, Y na Z, na pima eneo la uso tambarare.
 keywords: pima, kipimo, umbali, urefu, eneo, eneo la uso, shika, kona, kingo, kanda, rula, kibali, mahali, latitudo, longitudo, lat long, viwianishi, marejeo ya kijiografia, ubadilishaji wa ramani, EPSG, upimaji, eastings, northings, WGS 84, datum
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## Utakachofanya

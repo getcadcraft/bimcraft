@@ -2,7 +2,7 @@
 title: Simboli, tipi un aktīvi, projektu veidnes un ātrie komplekti
 summary: Bibliotēkai ir trīs veidu vienumi (simboli, tipi, aktīvi). Pievienojiet tipu projektam, sāciet no kopīgas projekta veidnes, pievienojiet ātro komplektu un kopīgojiet savas veidnes caur bibliotēkas augšupielādes lapu.
 keywords: bibliotēka, simboli, tipi, aktīvi, tips, sienas tips, grīdas tips, jumta tips, griestu tips, projekta veidne, veidne, ātrais komplekts, komplekts, kopīgot, augšupielādēt, versija, izmaiņu žurnāls, LOD, klasifikācija, licence, piezīmes no prakses
-from: e13b0e67
+from: 52213d1f
 ---
 
 ## Ko jūs darīsiet

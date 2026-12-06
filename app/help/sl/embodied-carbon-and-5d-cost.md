@@ -2,7 +2,7 @@
 title: Vgrajeni ogljik in stroški na 4D urniku
 summary: Seštejte vgrajeni ogljik modela iz odprte, urejljive tabele faktorjev ter razporedite cene po 4D urniku v krivuljo stroškov in denarnega toka. Oboje začne z vrednostmi, ki jih vnesete ali uvozite.
 keywords: vgrajeni ogljik, ogljik, co2, kgco2e, emisije, tabela faktorjev, epd, 5d, stroški, denarni tok, S-krivulja, stroški urnika, cene, cene predizmer
-from: 83e82840
+from: bda60204
 ---
 
 ## Vgrajeni ogljik

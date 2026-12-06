@@ -2,7 +2,7 @@
 title: Slėpti, izoliuoti ir padaryti elementus permatomus
 summary: Pasirinkite kelis elementus, paslėpkite juos, rodykite tik juos arba rodykite juos kartu su visais kitais permatomais, tada atkurkite viską.
 keywords: slėpti, izoliuoti, permatomumas, permatomas, šablonas, rentgenas, rodyti visus, atslėpti, kelių pasirinkimas, pasirinkti kelis, Ctrl spustelėjimas, Shift spustelėjimas, matomumas
-from: 97e98b8c
+from: 08748fc5
 ---
 
 ## Ką atliksite

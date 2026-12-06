@@ -2,7 +2,7 @@
 title: Elementlarni yashirish, ajratish va shaffof qilish
 summary: Bir nechta elementni tanlang, ularni yashiring, faqat ularni koʻrsating yoki ularni koʻrsatib, qolganlarini shaffof qiling, soʻng hammasini qaytaring.
 keywords: yashirish, ajratish, shaffof, shaffoflik, xira, rentgen, hammasini koʻrsatish, yashirinlikni olib tashlash, bir nechtasini tanlash, koʻp tanlash, ctrl bosish, shift bosish, koʻrinish
-from: 97e98b8c
+from: 08748fc5
 ---
 
 ## Nima qilasiz

@@ -21,7 +21,7 @@ export const STRINGS = {
   'carbon.title': 'Embodied carbon', 'carbon.intro': 'Adds up kgCO2e from each element\'s quantity and material. An early-design estimate from the factors below, not an assessment.',
   'carbon.starter': STARTER_LABEL, 'carbon.check': 'Check carbon', 'carbon.modules': 'Count', 'carbon.m.a1a3': 'A1–A3 product', 'carbon.m.a4': 'A4 transport', 'carbon.m.a5': 'A5 site waste',
   'carbon.floor': 'Floor area (m²), 0 = from the model', 'carbon.total': 'Total', 'carbon.perm2': 'kgCO2e per m² of floor', 'carbon.mass': 'Mass counted', 'carbon.kg': 'kgCO2e',
-  'carbon.bymaterial': 'By material', 'carbon.byclass': 'By class', 'carbon.bystorey': 'By storey', 'carbon.factors': 'Factor table', 'carbon.col.id': 'Id', 'carbon.col.match': 'Keywords', 'carbon.col.basis': 'Per', 'carbon.col.density': 'kg/m³',
+  'carbon.bymaterial': 'By material', 'carbon.byclass': 'By class', 'carbon.bystorey': 'By storey', 'carbon.factors': 'Factor table', 'carbon.apply.label': 'carbon factors', 'carbon.col.id': 'Id', 'carbon.col.match': 'Keywords', 'carbon.col.basis': 'Per', 'carbon.col.density': 'kg/m³',
   'carbon.col.a1a3': 'A1–A3', 'carbon.col.a4': 'A4', 'carbon.col.a5': 'A5', 'carbon.col.source': 'Source', 'carbon.col.checked': 'Checked', 'carbon.col.from': 'From',
   'carbon.add': 'Add a row', 'carbon.save': 'Save table in the file', 'carbon.saved': 'Saved in the file.', 'carbon.csv.out': 'Export table (CSV)', 'carbon.json.out': 'Export table (JSON)', 'carbon.csv.result': 'Export result (CSV)',
   'carbon.import': 'Paste a CSV or JSON table, then Import', 'carbon.import.go': 'Import', 'carbon.import.file': 'Import a factor file (ICE or EC3 style CSV)', 'carbon.import.source': 'Name of the source (kept on every row)', 'carbon.import.label': IMPORT_LABEL, 'carbon.imported': 'Imported {n} rows.', 'carbon.err.import': 'Not imported: {why}.',
@@ -107,7 +107,7 @@ export function mountCarbon(pane, app) {
       grid([tr('carbon.col.id'), tr('carbon.col.match'), tr('carbon.col.basis'), tr('carbon.col.density'), tr('carbon.col.a1a3'), tr('carbon.col.a4'), tr('carbon.col.a5'), tr('carbon.col.source'), tr('carbon.col.checked'), tr('carbon.col.from')], rows),
       el('div', { style: 'display:flex;gap:0.25rem;flex-wrap:wrap' },
         button(tr('carbon.add'), () => { S.rows.push({ id: 'new-' + (S.rows.length + 1), match: ['material'], classes: [], basis: 'kg', density: 1000, a1a3: 1, a4: null, a5: null, source: 'yours', checked: false, note: '', origin: 'yours' }); }, { 'data-carbon-add': true }),
-        button(tr('carbon.save'), async () => { await app.apply('carbon factors', setCarbonSettings({ rows: S.rows.filter((r) => r.origin !== 'starter'), modules: S.modules, floorArea: S.floor })); S.said = tr('carbon.saved'); }, { 'data-carbon-save': true }),
+        button(tr('carbon.save'), async () => { await app.apply(tr('carbon.apply.label'), setCarbonSettings({ rows: S.rows.filter((r) => r.origin !== 'starter'), modules: S.modules, floorArea: S.floor })); S.said = tr('carbon.saved'); }, { 'data-carbon-save': true }),
         button(tr('carbon.csv.out'), () => app.save?.('carbon-factors.csv', tableCsv(S.rows)), { 'data-carbon-csv': true }),
         button(tr('carbon.json.out'), () => app.save?.('carbon-factors.json', tableJson(S.rows)), { 'data-carbon-json': true })),
       el('label', { style: 'display:grid;gap:0.1rem;margin:0.25rem 0' }, el('span', {}, tr('carbon.import')), ta),
@@ -120,7 +120,7 @@ export function mountCarbon(pane, app) {
       }, { 'data-carbon-import': true }),
       el('label', { style: 'display:grid;gap:0.1rem;margin:0.25rem 0' }, el('span', {}, tr('carbon.import.source')), (() => { const i = el('input', { type: 'text', value: S.source || '', class: 'form-control form-control-sm', 'data-carbon-source': true }); i.addEventListener('change', () => { S.source = i.value; }); return i; })()),
       button(tr('carbon.import.file'), () => {
-        const r = carbonFromFile(S.paste, { source: S.source || 'your file' });
+        const r = carbonFromFile(S.paste, { source: S.source || 'your file' }); // i18n-ignore: source label stored in the imported factor rows
         if (!r.rows.length) { S.said = tr('carbon.err.import', { why: r.errors[0]?.code || 'empty' }); return; }
         const by = new Map(S.rows.map((x) => [x.id, x]));
         for (const x of r.rows) by.set(x.id, { ...x, origin: by.has(x.id) ? 'edited' : 'yours' });

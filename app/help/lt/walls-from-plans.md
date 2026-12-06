@@ -2,7 +2,7 @@
 title: Sienos iš planų rinkinio (PDF ar skenavimas)
 summary: Paverskite PDF puslapius ar nuskenuotą brėžinį sienomis, durimis ir langais, po vieną aukštą kiekvienam puslapiui, puslapį laikant po kiekvienu planu.
 keywords: pdf, planai, planų rinkinys, skenavimas, nuskenuotas brėžinys, tiff, sekimas, sienos iš pdf, sienos iš skenavimo, aukštai, puslapiai, mastelis, durys, langai, atsidarymas, palanga, pagrindas
-from: b70d9db7
+from: 1939c396
 ---
 
 ## Ką darysite

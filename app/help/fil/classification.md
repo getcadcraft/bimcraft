@@ -2,7 +2,7 @@
 title: "Mga classification code (Uniclass, OmniClass, UniFormat)"
 summary: "Bigyan ang bawat element at type ng classification code, piliin kung aling mga sistema ang gamit ng proyekto, maghanap sa mga Uniclass table na kasama ng app, mag-load ng sariling lisensyadong table ng opisina, at ipakita ang mga code sa mga iskedyul. Isinusulat ang mga code sa IFC file para sa ibang software."
 keywords: "klasipikasyon, classify, code, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, table, element code, type code, default code, IfcClassification, IfcClassificationReference, cobie, column ng iskedyul, csv, lisensya, license"
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## Ano ang gagawin mo

@@ -2,7 +2,7 @@
 title: Hnitsetning með hvaða vörpun sem er
 summary: Segðu BimCraft í hvaða kortakerfi hnit líkansins eru, úr öllum EPSG-listanum, hvaða UTM-belti sem er, eða vörpun sem þú skilgreinir sjálfur, og notaðu það fyrir Staðsetningu, kortalög og punktaský.
 keywords: vörpun, hnitakerfi, crs, epsg, utm, utm-belti, sérsniðin vörpun, proj4, proj-strengur, prj, wkt, hnitsetning, kortabreyting, ifcprojectedcrs, mínar vörpanir, breiddargráða, lengdargráða, austurhnit, norðurhnit, lambert, gauss-kruger, state plane, þjóðnet
-from: 6894c1f2
+from: 4fd6c36f
 ---
 
 Sumar teikningar eru gerðar í kortakerfi sem er ekki á stuttum lista: UTM-belti, þjóðneti eða vörpun sem einhver skrifaði niður sem textaskilgreiningu. {{ui:Mæla}} › {{ui:Hnitakerfi…}} gerir þér kleift að segja hvaða kerfi líkanið notar.

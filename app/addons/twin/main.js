@@ -144,7 +144,7 @@ export function activate(api) {
       h('strong', { text: t('bt.h') }),
       h('p', { class: 'bt-note', text: t('bt.note') }),
       h('div', {}, h('label', {}, t('bt.level'), h('select', { 'data-bt': 'level', onchange: (e) => setAnchor({ level: e.target.value }) }, ls.map((l) => h('option', { value: l.guid, selected: l.guid === cur.level, text: l.name })))),
-        h('label', {}, 'X (mm)', num('x', anchor.x)), h('label', {}, 'Y (mm)', num('y', anchor.y)), h('label', {}, t('bt.rot'), num('rot', anchor.rot, 1))),
+        h('label', {}, t('bt.x'), num('x', anchor.x)), h('label', {}, t('bt.y'), num('y', anchor.y)), h('label', {}, t('bt.rot'), num('rot', anchor.rot, 1))),
       h('div', {}, h('button', { type: 'button', 'data-bt': 'open', onclick: openFile, text: t('bt.file.open') }), ' ',
         h('button', { type: 'button', 'data-bt': 'save', disabled: !layout || !layout.items.length, onclick: () => host.download('flow-layout.json', JSON.stringify(layout, null, 1), 'application/json'), text: t('bt.file.save') }), ' ',
         h('button', { type: 'button', 'data-bt': 'fit', onclick: () => { fit(); redraw(); }, text: t('bt.fit.run') })),

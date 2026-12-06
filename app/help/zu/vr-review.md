@@ -2,7 +2,7 @@
 title: Hlola imodeli nge-VR headset
 summary: Hamba ngemodeli ye-IFC ngobukhulu obuphelele nge-VR headset: dlula, phendukela, linganisa, uyisike uyivule, beka izinkinga ze-BCF ngesithombe, ubone njengemodeli etafuleni, uhlangane nabanye besikhathi esiphilayo.
 keywords: vr, virtual reality, headset, webxr, xr, immersive, quest, oculus, vive, index, pico, hamba ngaphakathi, uhambo, thelepoti, ukubuka kwedizayini, ukuhlelwa, ukubuka, linganisa, isigaba, sika, inkinga, izinkinga, bcf, etafula, imodeli yesikali, ukuba khona, ama-avatar, okuphilayo, ndawonye
-from: 8994b36d
+from: 0c614a89
 ---
 
 {{ui:VR}} kwithuluzi lokusebenza lapho uzothola ukuthi ungena kumodeli nge-VR headset, ngobukhulu obuphelele. Umi lapho kamera yombono we-3D ikhona, phansi kwayo, ubheke ohlangothini olufanayo. Ibuka okubonisa imbono ye-3D: izinga, izinto kanye namamodeli afihliwe akusalokothi avele, nezinto ezipendiwe ziyaphinde zifike. Akukho lutho oluthunyelwayo: isiphequluli sidweba lokhu kulesi sikhombisi (noma kusiphequluli se-headset).

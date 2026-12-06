@@ -17,6 +17,7 @@
  *                                         floor's other property sets (the Dome generator's marks) stay as they are
  */
 import { op } from './model-ops.js';
+import { pinGuard } from './pin-core.js';
 import { changeDrawnFloorIn, readDrawnFloors, polyProblem, inside } from './model-floors.js';
 import { ringArea as area } from './geom2d.js';
 
@@ -106,6 +107,7 @@ export function reshapeDrawnFloor(guid, points) {
   return op((w) => {
     const f = readDrawnFloors(w).find((x) => x.guid === guid);
     if (!f) refuse('model.err.fl.none');
+    pinGuard(w, f.id);   // 0.12.2 FX.716: a pinned floor is not reshaped
     const pr = outlineProblem(pts, f.points, f.openings);
     if (pr) refuse(pr);
     return changeDrawnFloorIn(w, guid, { points: pts });

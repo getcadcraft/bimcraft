@@ -1,5 +1,7 @@
 {
   "@locale": "gn",
+  "@name": "Avañeʼẽ",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Bambu Lab P2S (a través de Bambu Connect)",
   "step.orca": "Instalá OrcaSlicer ko computadora pe.",
   "step.orca.link": "Obtené OrcaSlicer",

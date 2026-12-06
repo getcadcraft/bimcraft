@@ -2,7 +2,7 @@
 title: Aprire la scena in un altro programma
 summary: Salvare la scena come file USD o glTF per qualsiasi programma che li legge, oppure aprirla da Studio in un programma su questo computer.
 keywords: apri in, usd, gltf, glb, esporta, programma di rendering, archviz, studio, usdview, invia, passaggio, pacchetto, cartella unreal
-from: 0a6559ee
+from: 8252d4d7
 ---
 
 Scegliere una voce **Apri in** nell'elenco Motore di {{ui:Render}} per portare la scena in un altro programma. Nulla torna al modello.

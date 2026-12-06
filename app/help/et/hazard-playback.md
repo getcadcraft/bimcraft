@@ -2,7 +2,7 @@
 title: Üleujutuse, tuule või maavärina esitamine hoones
 summary: Vesi tõuseb läbi ruumide, tuulerõhk mõjub igale korrusele või maavärin raputab korruseid. Esitus käib plaanil või vaatel ajaliuguri abil. Lihtsad mudelid, kus on loetletud eeldused; need ei ole koodikontroll ega konstruktsioonilahendus.
 keywords: oht, üleujutus, tuul, maavärin, seismiline, triiv, kõikumine, baaslõikejõud, veetase, kliima, stsenaarium, merepinna tõus, esitus, korrus, periood
-from: ff0d34d1
+from: cf376286
 ---
 
 Jaotis {{ui:Ohu esitus}} vasakpoolsel paneelil esitab avatud IFC-mudelil ohu. Mudelis midagi ei muudeta.

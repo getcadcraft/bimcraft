@@ -2,7 +2,7 @@
 title: Skryť, izolovať a zobraziť prvky priehľadne
 summary: Vyberte viac prvkov a skryte ich, zobrazte len ich, alebo zobrazte ich s ostatnými prvkami priehľadnými, potom všetko vráťte späť.
 keywords: skryť, izolovať, priehľad, priehľadný, duch, röntgen, zobraziť všetko, zobraziť späť, výber viacerých, ctrl klik, shift klik, viditeľnosť
-from: 97e98b8c
+from: 08748fc5
 ---
 
 ## Čo budete robiť

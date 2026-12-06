@@ -35,5 +35,6 @@
   "room.model": "له ماډل څخه کوټه",
   "room.pick": "یوه کوټه وټاکئ…",
   "room.none": "تر اوسه په ماډل کې کوټه نشته",
-  "err.noroom": "هغه کوټه نور په ماډل کې نده."
+  "err.noroom": "هغه کوټه نور په ماډل کې نده.",
+  "hazard.option": "{label} — {density} mm/min په {area} m²"
 }

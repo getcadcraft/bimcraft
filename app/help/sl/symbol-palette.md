@@ -2,7 +2,7 @@
 title: Paleta simbolov
 summary: Poiščite električne in vodovodne simbole po imenu ali sliki, označite tiste, ki jih uporabljate, in jih z enim klikom postavite na tloris.
 keywords: paleta simbolov, gumb simbolov v orodni vrstici, stena sledi, simboli, električni simboli, vodovodni simboli, vodovodni tloris, stranišče, WC, umivalnik, pomivalno korito, kad, prha, talni odtok, čistilna odprtina, zunanja pipa, grelnik vode, ventil, zaporni ventil, hladna voda, topla voda, odpadna voda, prezračevanje, slog črte, priljubljene, iskanje
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## Kaj boste naredili

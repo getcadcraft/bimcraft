@@ -2,7 +2,7 @@
 title: "Éghajlati jövőkép: árvíz, hőség és erdőtűz 2050-ben és 2080-ban"
 summary: Futtassa újra az árvíz-, az energiaéves és az erdőtűz-szűrő vizsgálatot jövőbeli éghajlattal (SSP2-4.5 és SSP5-8.5 forgatókönyvek, 2050 és 2080 évek) egy éghajlati adatcsomagból, a jelen és a jövő egymás mellett megjelenítésével.
 keywords: éghajlat, éghajlatváltozás, jövő, 2050, 2080, ssp, cmip6, forgatókönyv, tengerszint-emelkedés, árvíz, hőség, időjárási fájl, epw, morfing, energyplus, erdőtűz, tűzveszélyes időjárás
-from: 224ecd08
+from: 2ca4d3c5
 ---
 
 Az éghajlati adatok egy **adatcsomagból** származnak, nem magából az alkalmazásból. Kapcsolja be a {{ui:Éghajlati jövőképek}} bővítményt a Beállítások › Bővítmények menüben, vagy töltsön be saját csomagfájlt az {{ui:Éghajlati jövőkép}} blokkban.

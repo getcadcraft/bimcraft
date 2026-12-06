@@ -2,7 +2,7 @@
 title: Ona kinachochakaa katika miaka hamsini
 summary: Madirisha, milango, faini na paa ambavyo modeli inavyo, muda wa huduma wa kila kimoja, miaka ambayo kila kimoja hubadilishwa, na gharama kwa mwaka pamoja na thamani yake ya sasa unapoandika gharama kwa kila kipimo.
 keywords: mzunguko wa maisha, lifecycle, muda wa huduma, kubadilisha, matengenezo, gharama, thamani ya sasa, punguzo, mfumuko wa bei, miaka 50, madirisha, rangi, paa, faini, gharama ya maisha yote
-from: 1b849545
+from: 389136eb
 ---
 
 Sehemu ya {{ui:Mtazamo wa mzunguko wa maisha}} ya paneli ya kushoto inaorodhesha kile ambacho modeli inacho na kinachochakaa, na wakati kinapobadilishwa katika kipindi cha utafiti (miaka 50 kwa kuanzia). Hakuna kitu katika modeli kinachobadilishwa.

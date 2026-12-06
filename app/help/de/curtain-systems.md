@@ -2,7 +2,7 @@
 title: "Vorhangsysteme: verglaste Wände auf einem Raster, mit Pfosten"
 summary: "Zeichnen Sie ein Vorhangsystem wie eine Wand oder legen Sie es auf eine Fläche, und stellen Sie dann seine Rasterlinien und Pfosten ein. Es wird als IfcCurtainWall mit seinen Feldern und Pfosten gespeichert."
 keywords: Vorhangsystem, Vorhangwand, Vorhangraster, Pfosten, Verglasung, Schaufensterfront, Glaswand, Paneel, Feld, nach Fläche, Fläche, Masse, Rasterlinie, Abstand, Profil, Riegel, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## Was Sie tun

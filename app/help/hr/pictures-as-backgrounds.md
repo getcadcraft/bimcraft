@@ -2,7 +2,7 @@
 title: Postavite sliku ispod tlocrta
 summary: Postavite PNG, JPEG ili WebP sliku (skenirani tlocrt, skicu, fotografiju lokacije, zračni snimak) ispod tlocrta razine ili na okomitu ravninu, izmjerite je prema dvije točke, pomičite, zakrećite, prigušite i zaključajte, pogledajte je u 3D i u PDF-u tlocrta te je čuvajte uz model u paketu.
 keywords: slika, podloga, PNG, JPEG, WebP, skeniranje, skica, fotografija, zračni snimak, situacija, mjerilo, neprozirnost, zaključaj, podloga za crtanje, ocrtavanje
-from: e3c78d1f
+from: 2f5ff5b4
 ---
 
 ## Postavite sliku

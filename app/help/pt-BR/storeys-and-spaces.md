@@ -2,7 +2,7 @@
 title: Mostrar e ocultar pavimentos, espaços e arestas
 summary: Desative pavimentos para ver o interior de uma edificação, mostre ambientes e espaços, e ligue e desligue as linhas de aresta.
 keywords: pavimentos, níveis, andares, ocultar, isolar, ambientes, espaços, ifcspace, arestas, visibilidade, corte
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## O que você vai fazer

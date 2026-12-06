@@ -116,7 +116,7 @@ export function placeTools(env) {
     },
     {
       name: 'footings_add', group: 'edit', rollbackPreview: true, title: 'Add pad footings or pile caps',
-      description: 'Pad footings or pile caps at points (mm, in the level\'s plan), as Structure › Footing places them (placeFootings): kind pad (default) or pilecap; width × length × thickness mm, top mm from the level\'s floor (default −300); a pile cap makes its own piles under it (piles = 0 to 9). columns_onto: true puts the base of columns standing over a new footing on its top. One undo step. Labelled defaults, not engineering.',
+      description: 'Pad footings or pile caps at points (mm, in the level\'s plan), as Structure › Footing places them (placeFootings): kind pad (default) or pilecap; width × length × thickness mm, top mm from the level\'s floor (default −300); a pile cap makes its own piles under it (piles = 0 to 9). columns_onto: true puts the base of columns standing over a new footing on its top. One undo step. Labeled defaults, not engineering.',
       inputSchema: obj({ level: LEVEL, points: { type: 'array', items: XY, minItems: 1, maxItems: 500, description: 'Footing centres [x, y] mm.' }, kind: { type: 'string', enum: FOOTING_KINDS, description: 'pad or pilecap.' },
         width: MM(100, 20000, 'Width in mm (default 1200).'), length: MM(100, 20000, 'Length in mm (default 1200).'), thickness: MM(50, 5000, 'Thickness in mm (default 400).'), top: MM(-20000, 20000, 'Top from the level\'s floor in mm (default −300).'),
         piles: { type: 'integer', enum: PILE_COUNTS, description: 'Piles under a pile cap (default 4).' }, pile_diameter: MM(100, 3000, 'Pile diameter, mm (default 450).'), pile_length: MM(500, 100000, 'Pile length, mm (default 9000).'),
@@ -141,7 +141,7 @@ export function placeTools(env) {
     },
     {
       name: 'stair_add', group: 'edit', rollbackPreview: true, title: 'Add a stair',
-      description: 'A stair as the Stair tool places it (placeStair): kind straight | l | u | winder | spiral, from start (mm, the middle of the bottom step\'s front edge; a spiral: the post\'s centre) going up along angle (degrees). It climbs to the level above (or height mm); risers and treads are worked out from the height within the labelled code limits, railings on the open sides, and the stairwell is cut in the floor above. One undo step.',
+      description: 'A stair as the Stair tool places it (placeStair): kind straight | l | u | winder | spiral, from start (mm, the middle of the bottom step\'s front edge; a spiral: the post\'s center) going up along angle (degrees). It climbs to the level above (or height mm); risers and treads are worked out from the height within the labeled code limits, railings on the open sides, and the stairwell is cut in the floor above. One undo step.',
       inputSchema: obj({ level: LEVEL, start: { ...XY, description: 'Start point [x, y] in millimetres.' }, angle: MM(-360, 360, 'The way up, in degrees (0 = east).'),
         kind: { type: 'string', enum: STAIR_KINDS, description: 'straight (default), l, u, winder or spiral.' }, turn: { type: 'string', enum: ['left', 'right'], description: 'Which way an L, U, winder or spiral stair turns going up (default left).' },
         width: MM(500, 5000, 'Clear width in mm (default 914; spiral 762).'), height: MM(300, 20000, 'Floor-to-floor height in mm when there is no level above.'),
@@ -181,7 +181,7 @@ export function placeTools(env) {
     },
     {
       name: 'foundation_add', group: 'edit', rollbackPreview: true, title: 'Add a foundation',
-      description: 'A foundation under the walls of a level, as the Foundation tool places it (placeFoundation): kind slab (slab on grade with thickened edges, default), stemslab (stem walls on footings with a slab), crawl (crawlspace) or basement; footings sized from the walls and the number of stories (labelled defaults, not engineering). at = a point inside the building outline (default: the first). It is made again when the walls move. One undo step.',
+      description: 'A foundation under the walls of a level, as the Foundation tool places it (placeFoundation): kind slab (slab on grade with thickened edges, default), stemslab (stem walls on footings with a slab), crawl (crawlspace) or basement; footings sized from the walls and the number of stories (labeled defaults, not engineering). at = a point inside the building outline (default: the first). It is made again when the walls move. One undo step.',
       inputSchema: obj({ level: LEVEL, at: { ...XY, description: 'A point inside the building outline [x, y] mm.' }, kind: { type: 'string', enum: FOUNDATION_KINDS, description: 'slab, stemslab, crawl or basement.' } }),
       run: async (a) => {
         const ed = E(), l = levelOf(ed, a.level), o = outlineAt(ed, l, a.at);
@@ -225,7 +225,7 @@ export function placeTools(env) {
     },
     {
       name: 'railing_add', group: 'edit', rollbackPreview: true, title: 'Add a railing',
-      description: 'A railing along points (mm, in the level\'s plan) as the Railing tool draws it (placeRailing): kind guard (default) or handrail, height mm (default 914), base mm above the level; posts at ends and corners, balusters under the 4" gap rule (labelled defaults). One undo step.',
+      description: 'A railing along points (mm, in the level\'s plan) as the Railing tool draws it (placeRailing): kind guard (default) or handrail, height mm (default 914), base mm above the level; posts at ends and corners, balusters under the 4" gap rule (labeled defaults). One undo step.',
       inputSchema: obj({ level: LEVEL, points: { type: 'array', items: XY, minItems: 2, maxItems: 500, description: 'Path [x, y] mm.' }, kind: { type: 'string', enum: ['guard', 'handrail'], description: 'guard (default) or handrail.' },
         height: MM(300, 3000, 'Height in mm.'), base: MM(-10000, 100000, 'Walking surface above the level in mm (default 0).') }, ['points']),
       run: async (a) => {
@@ -236,7 +236,7 @@ export function placeTools(env) {
     },
     {
       name: 'mep_run_add', group: 'edit', rollbackPreview: true, title: 'Add a pipe or duct run',
-      description: 'A pipe or duct run along points [x, y, z] (mm, level plan; z = centre line above the level), as the Pipe and Duct tools draw it (placeRun): fittings are made by themselves, the run joins its system. Pipe: system ' + PIPE_SYS.join(', ') + '; material, class and size default to the system\'s (size = a nominal size name such as "3/4", "2" or a DN); drains start at their code\'s smallest slope. Duct: system ' + DUCT_SYS.join(', ') + '; shape rect (w × h mm) or round (w = diameter). Trays and conduit: carrier_add. One undo step.',
+      description: 'A pipe or duct run along points [x, y, z] (mm, level plan; z = center line above the level), as the Pipe and Duct tools draw it (placeRun): fittings are made by themselves, the run joins its system. Pipe: system ' + PIPE_SYS.join(', ') + '; material, class and size default to the system\'s (size = a nominal size name such as "3/4", "2" or a DN); drains start at their code\'s smallest slope. Duct: system ' + DUCT_SYS.join(', ') + '; shape rect (w × h mm) or round (w = diameter). Trays and conduit: carrier_add. One undo step.',
       inputSchema: obj({ level: LEVEL, kind: { type: 'string', enum: ['pipe', 'duct'], description: 'pipe or duct.' }, system: { type: 'string', enum: [...new Set([...PIPE_SYS, ...DUCT_SYS])], description: 'The system (a pipe or a duct one, as kind says).' },
         points: { type: 'array', items: XYZ, minItems: 2, maxItems: 500, description: 'Centre line [x, y, z] mm.' }, size: { type: 'string', maxLength: 20, description: 'Pipe size name (default: the system\'s usual).' },
         material: { type: 'string', maxLength: 40, description: 'Pipe material key (default: the system\'s).' }, shape: { type: 'string', enum: ['rect', 'round'], description: 'Duct shape: rect (default) or round.' }, w: MM(25, 5000, 'Duct width or diameter, mm (default 300).'), h: MM(25, 5000, 'Duct height, mm (default 200).') }, ['kind', 'system', 'points']),

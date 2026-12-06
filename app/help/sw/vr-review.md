@@ -2,7 +2,7 @@
 title: Kagua modeli kwa kifaa cha kichwani cha VR
 summary: Tembea kwenye modeli ya IFC kwa ukubwa kamili ukiwa na kifaa cha kichwani cha VR: ruka, geuka, pima, kata ili uone ndani, weka matatizo kwa picha, ona modeli kama ya juu ya meza, na kutana na wengine katika kikao cha moja kwa moja.
 keywords: vr, uhalisia pepe, kifaa cha kichwani, webxr, xr, kuzamishwa, quest, oculus, vive, index, pico, tembea ndani, ziara ya kutembea, kusogea, kagua muundo, uratibu, kagua, pima, sehemu, kata, tatizo, masuala, bcf, juu ya meza, modeli ya mizani, uwepo, avatari, moja kwa moja, pamoja
-from: 8994b36d
+from: 0c614a89
 ---
 
 {{ui:VR}} kwenye upau wa zana inakuweka ndani ya modeli ukiwa na kifaa cha kichwani cha VR, kwa ukubwa kamili. Unasimama pale kamera ya mwonekano wa 3D ilipo, kwenye sakafu iliyo chini yake, ukitazama upande uleule. Kifaa cha kichwani kinaonyesha kile ambacho mwonekano wa 3D unaonyesha: ghorofa, vipengele na modeli zilizofichwa zinabaki zimefichwa, na nyenzo zilizopakwa rangi zinakuja nazo. Hakuna kinachopakiwa: kivinjari ndicho kinachochora kwenye kompyuta hii (au kwenye kivinjari cha kifaa cha kichwani chenyewe).

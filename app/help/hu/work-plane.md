@@ -2,7 +2,7 @@
 title: A munkasík: beállítás, megjelenítés, szemből nézet
 summary: A munkasík az a sík, amelyet a modellvonalak, a modellszöveg és a Munkasík-nézegető használ. Állítsa szintre, felületre, elnevezett referenciasíkra vagy vonalra; jelenítse meg a nézetekben; nyissa meg a nézegetőt a függőleges síkra rajzoláshoz.
 keywords: munkasík, munkasík beállítása, munkasík megjelenítése, referenciasík, munkasík-nézegető, elnevezett sík, felület, szint, függőleges sík, falra rajzolás, homlokzati rajz, fogás, illesztés, ref sík
-from: 8aceee1d
+from: 0a10b5c2
 ---
 
 ## Mit fog tenni

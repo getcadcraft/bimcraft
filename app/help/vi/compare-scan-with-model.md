@@ -2,7 +2,7 @@
 title: So sánh bản quét với mô hình và lịch tiến độ 4D
 summary: Đánh giá từng cấu kiện của mô hình so với một đám điểm đang mở (đã xây, xây một phần, thiếu, chưa tới), xem phần trăm đã xây, tô màu mô hình theo đó, và với lịch tiến độ 4D đã tải, liệt kê những gì đang chậm hoặc nhanh hơn so với ngày 4D.
 keywords: bản quét, đám điểm, tiến độ, phần trăm hoàn thành, đã xây, thiếu, chậm tiến độ, nhanh tiến độ, 4D, tiến độ công trường, độ lệch, hoàn công, quét laser, drone, so sánh
-from: 6fdc9003
+from: e1bb2ce0
 ---
 
 Mở một IFC, mở một đám điểm bên cạnh (xem [Đám điểm](topic:point-clouds)) và đặt nó lên mô hình. Mục {{ui:So sánh bản quét với mô hình}} xuất hiện trong bảng bên phải khi có đám điểm đang mở.

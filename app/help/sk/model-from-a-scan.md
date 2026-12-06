@@ -2,7 +2,7 @@
 title: Model zo skenu
 summary: Krátky postup od laserového skenu po steny: otvorte mračno bodov vedľa novej budovy, zarovnajte ho s úrovňou a obkreslite jeho steny na pôdoryse.
 keywords: sken, laserový sken, mračno bodov, skutočný stav, existujúca budova, zameranie, trasovať, sken do BIM, model zo skenu, rez, zarovnať, kolmo, LAS, LAZ, E57, PLY
-from: ce3b9b37
+from: 9a2fee62
 ---
 
 ## Čo urobíte

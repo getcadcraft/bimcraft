@@ -2,7 +2,7 @@
 title: Estimer la lumière du jour dans chaque pièce
 summary: Le facteur moyen de lumière du jour de chaque pièce, calculé à partir de ses fenêtres, de ses surfaces intérieures et du ciel que voit chaque fenêtre, avec l'angle du ciel mesuré dans le modèle. Une estimation de début de conception, pas une simulation ni une vérification réglementaire.
 keywords: lumière du jour, facteur de lumière du jour, facteur moyen de lumière du jour, adf, composante verticale du ciel, vsc, apport solaire, soleil, valeur g, grille, flux partagé, composante du ciel, composante réfléchie internement, lumière naturelle, fenêtre, vitrage, angle de ciel, obstruction, ombrage, balcon, débord de toiture, réflectance, transmittance, début de conception, analyse, pièces, espaces
-from: 5f300a78
+from: e38556ad
 ---
 
 L'onglet {{ui:Éclairage naturel}} du panneau de droite calcule le **facteur moyen de lumière du jour** de chaque pièce : la part de la lumière d'un ciel couvert, à l'extérieur, qui atteint la pièce, en moyenne, en pourcentage. Il lit les pièces (espaces) et les fenêtres du modèle IFC ouvert. Rien n'est modifié dans le modèle et rien n'est envoyé.

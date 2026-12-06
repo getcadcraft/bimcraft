@@ -2,7 +2,7 @@
 title: Modelar a partir de uma digitalização
 summary: Um percurso breve desde uma digitalização a laser até às paredes: abrir a nuvem de pontos ao lado de um novo edifício, alinhá-la com um nível e traçar as suas paredes na planta.
 keywords: digitalização, digitalização a laser, nuvem de pontos, as-built, edifício existente, levantamento, traçar, digitalização para BIM, modelo a partir de digitalização, fatia, alinhar, esquadria, LAS, LAZ, E57, PLY, PCD
-from: ce3b9b37
+from: 9a2fee62
 ---
 
 ## O que vai fazer

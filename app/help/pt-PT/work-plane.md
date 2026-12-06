@@ -2,7 +2,7 @@
 title: O plano de trabalho: defini-lo, mostrá-lo, olhar diretamente para ele
 summary: O plano de trabalho é o plano usado pelas linhas do modelo, pelo texto do modelo e pelo Visualizador do Plano de Trabalho. Defina-o para um piso, uma face, um plano de referência com nome ou uma linha; mostre-o nas vistas; abra o visualizador para desenhar num plano vertical.
 keywords: plano de trabalho, definir plano de trabalho, mostrar plano de trabalho, plano de referência, visualizador do plano de trabalho, plano com nome, face, piso, plano vertical, plano na vertical, desenhar numa parede, desenho de alçado, snap, alinhamento, plano de ref.
-from: 8aceee1d
+from: 0a10b5c2
 ---
 
 ## O que vai fazer

@@ -2,7 +2,7 @@
 title: Rørspesifikasjoner, ventiler, spjeld og produsentfamilier
 summary: Sett opp egne rørspesifikasjoner (størrelsestabeller med materiale, skjøt og ruhet), lagret i modellfilen; plasser ventiler, filter og spjeld på strekninger; og hent inn en produsents ventil- eller utstyrsmodell som familie med tilkoblingsporter.
 keywords: rørspesifikasjon, rørspesifikasjoner, rørspesifikasjon for rørledning, rørklasse, egendefinert rør, størrelsestabell, rør, hygienerør, rustfritt stål, tabell, utvendig diameter, veggtykkelse, innvendig diameter, ruhet, trykkklasse, csv, json, importer, eksporter, regneark, standard, bpe, din, en 10357, en 10255, ventil, ventiler, sommerfuglventil, balanseventil, reguleringsventil, filter, spjeld, volumspjeld, brannspjeld, oem, produsent, leverandør, familie, familier, porter, tilkobling, step, obj, gltf, ifc, radiator, konvektor, panelvarmer, luftbehandlingsaggregat, luftdyse, rist
-from: bc2f7c4e
+from: 5ac7b7b4
 ---
 
 ## Hva du gjør

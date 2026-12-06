@@ -29,7 +29,7 @@ export function scanTools(env) {
     {
       name: 'scan_walls_propose', group: 'read', untrusted: true, title: 'Propose walls and doors from the open scan',
       description: 'Finds the walls, doors and closed rooms in the plan slice of the open phone or laser scan (rectilinear rooms only). Changes nothing: it returns proposals to accept, and Problems for walls that do not close. Tuned on generated scans, not yet on real phone scans.',
-      inputSchema: obj({ thicknessMm: num('Wall thickness to assume, millimetres (default 150).', 50, 600), snapMm: num('How far an end may be moved to meet another wall, millimetres (default 350).', 50, 1000) }),
+      inputSchema: obj({ thicknessMm: num('Wall thickness to assume, millimetres (default 150).', 50, 600), snapMm: num('How far an end may be moved to meet another wall, millimeters (default 350).', 50, 1000) }),
       outputSchema: obj({ walls: { type: 'array', maxItems: 200, items: { type: 'object' } }, doors: { type: 'array', maxItems: 200, items: { type: 'object' } }, rooms: { type: 'array', maxItems: 100, items: { type: 'object' } }, problems: { type: 'array', maxItems: 200, items: { type: 'object' } }, notes: { type: 'array', maxItems: 20, items: { type: 'string' } } }),
       run: (a) => {
         const s = got();

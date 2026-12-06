@@ -2,7 +2,7 @@
 title: Asset-Daten und ein Wartungsprotokoll im Modell führen
 summary: Nutzen Sie das übergebene IFC-Modell für den Betrieb des Gebäudes: Hersteller, Modell, Seriennummer, Garantie und Nutzungsdauer für Geräte und Ausstattung sowie ein Protokoll der ausgeführten Wartung, alles in die IFC geschrieben.
 keywords: Übergabe, Fertigstellungsbescheinigung, Nutzungsbescheinigung, Ist-Zustand, Übergabepaket, Assets, Asset-Register, Facility Management, FM, Betrieb, Wartung, Service, Garantie, Seriennummer, Barcode, Hersteller, Modell, Nutzungsdauer, COBie, digitaler Zwilling, überfällig, fällig, Arbeitsauftrag
-from: b84ac492
+from: ff3ac957
 ---
 
 Der Reiter {{ui:Assets}} im rechten Bereich macht aus dem geöffneten IFC-Modell ein Verzeichnis der Ausstattung des Gebäudes. Alles wird in die IFC selbst geschrieben, in die Eigenschaftssätze und Aufgaben von IFC, sodass auch das nächste Programm, das die Datei öffnet, es liest. Nichts wird hochgeladen und kein Server ist nötig: Speichern Sie die IFC, um sie zu behalten.

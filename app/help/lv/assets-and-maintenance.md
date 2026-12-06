@@ -2,7 +2,7 @@
 title: Glabājiet aktīvu datus un apkopes ierakstu modelī
 summary: Izmantojiet nodoto IFC modeli ēkas ekspluatācijai: ražotājs, modelis, sērijas numurs, garantija un kalpošanas laiks iekārtām un armatūrai, kā arī veikto apkopju ieraksts — viss ierakstīts IFC.
 keywords: nodošana, pabeigšanas sertifikāts, lietošanas atļauja, izpildrasējums, nodošanas pakotne, aktīvi, aktīvu reģistrs, objektu pārvaldība, fm, ekspluatācija, apkope, serviss, garantija, sērijas numurs, svītrkods, ražotājs, modelis, kalpošanas laiks, nodošana, cobie, digitālais dvīnis, kavēts, jāizpilda, darba uzdevums
-from: b84ac492
+from: ff3ac957
 ---
 
 Cilne {{ui:Resursi}} labajā panelī pārvērš atvērto IFC modeli par ēkas iekārtu reģistru. Viss tiek ierakstīts pašā IFC, IFC savās rekvizītu kopās un uzdevumos, tāpēc nākamā programma, kas atvērs failu, to nolasīs arī. Nekas netiek augšupielādēts, un serveris nav vajadzīgs: saglabājiet IFC, lai to paturētu.

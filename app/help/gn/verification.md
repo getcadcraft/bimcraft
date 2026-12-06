@@ -2,7 +2,7 @@
 title: Marcar elementos como revisados o verificados en obra
 summary: Un elemento leído de un PDF o de un escaneo está sin verificar hasta que lo revises. Marcá elementos como revisados, o como verificados en obra (LOD 500) con quién los midió, cuándo y cómo, y entregá un modelo as-built que indique cuál es cuál.
 keywords: sin verificar, verificado, revisado, verificado en obra, as built, as-built, lod 500, cierre, entrega, medido en obra, cinta, láser, escaneo, relevamiento, edificio existente, modificación, marcar como revisado, verificación, etapa 7
-from: df35d908
+from: a5c1e115
 ---
 
 ## Lo que vas a hacer

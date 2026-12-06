@@ -2,7 +2,7 @@
 title: Simboliai, tipai ir objektai, projektų šablonai ir greitieji rinkiniai
 summary: Bibliotekoje yra trijų rūšių elementai (Simboliai, Tipai, Objektai). Pridėkite Tipą prie projekto, pradėkite nuo bendrinamo projekto šablono, pridėkite greitąjį rinkinį ir bendrinkite savo sukurtus per bibliotekos įkėlimo puslapį.
 keywords: biblioteka, simboliai, tipai, objektai, tipas, sienos tipas, grindų tipas, stogo tipas, lubų tipas, projekto šablonas, šablonas, greitasis rinkinys, rinkinys, bendrinti, įkelti, versija, pakeitimų žurnalas, LOD, klasifikacija, licencija, pastabos iš praktikos
-from: e13b0e67
+from: 52213d1f
 ---
 
 ## Ką darysite

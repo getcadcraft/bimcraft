@@ -35,5 +35,6 @@
   "room.model": "Phòng từ mô hình",
   "room.pick": "Chọn phòng…",
   "room.none": "Mô hình chưa có phòng nào",
-  "err.noroom": "Phòng đó không còn trong mô hình."
+  "err.noroom": "Phòng đó không còn trong mô hình.",
+  "hazard.option": "{label} — {density} mm/min trên {area} m²"
 }

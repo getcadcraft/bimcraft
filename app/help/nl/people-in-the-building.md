@@ -2,7 +2,7 @@
 title: Mensen door het gebouw laten lopen
 summary: Een evacuatie of een gewone dag met aankomsten door uw ruimten, deuren en trappen, met wachtrijen waar het gebouw smaller wordt, de langste looproute naar een uitgang vanuit elke ruimte, en de bevindingen als Problemen. Een grof menigtemodel voor ontwerpkeuzes, geen brandveiligheidscertificaat.
 keywords: mensen, evacuatie, vluchtweg, ontvluchting, uitgang, loopafstand, wachtrij, menigte, stroom, deurbreedte, trappen, aankomsten, knelpunt, simulatie, gebruikers, voetganger, wat-als, geblokkeerde deur
-from: 84aa8920
+from: 7edf7023
 ---
 
 De sectie {{ui:Mensen in het gebouw}} van het linkerpaneel laat mensen door de ruimten, deuren en trappen van het geopende IFC-model lopen. Er wordt niets in het model veranderd en er wordt niets geüpload.

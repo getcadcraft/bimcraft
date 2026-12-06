@@ -2,7 +2,7 @@
 title: Vis og skjul etager, zoner og kanter
 summary: Slå etager fra for at se ind i en bygning, vis rum og zoner, og slå kantlinjerne til og fra.
 keywords: etager, niveauer, gulve, skjul, isolér, rum, zoner, ifcspace, kanter, synlighed, snit
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## Hvad du skal gøre

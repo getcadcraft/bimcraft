@@ -2,7 +2,7 @@
 title: Boru ve kanalları yapıyla karşılaştırın
 summary: Boru ve kanalların hazır çakışma kümelerini duvarlar, döşemeler, kirişler ve kolonlara karşı çalıştırın; yalıtımından ve bir aralıktan daha yakın geçen koşuları bulun ve koşuların duvar ve döşemelerden geçmek için ihtiyaç duyduğu boşlukları CSV ve BCF olarak listeleyin.
 keywords: mep, çakışma, çakışma denetimi, koordinasyon, yapı, duvarlar, döşemeler, kirişler, kolonlar, açıklık, yumuşak çakışma, yalıtım, aralık, boşluk, geçiş, kılıf, çekirdek, yapı işleri, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Ne yapacaksınız

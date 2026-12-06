@@ -2,7 +2,7 @@
 title: Áreas y contornos de superficie
 summary: Mida la superficie bruta construida o la superficie alquilable dentro de contornos que dibuje o tome de los muros, y liste las superficies en una tabla.
 keywords: área, áreas, contorno de área, esquema de áreas, superficie bruta construida, superficie bruta, GFA, alquilable, plano de áreas, tabla de áreas, elegir muros, no cerrada
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## Qué hará

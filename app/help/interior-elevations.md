@@ -22,13 +22,13 @@ Pick a room and get one sheet that shows its four walls as you would see them st
 
 The sheet has four views, two by two, at one scale: the largest standard scale that fits. They are **North wall**, **East wall**, **South wall** and **West wall**. A title block carries the sheet number A-501, the title "Interior elevations — " with the room number and name, the project and the date.
 
-Each view is cut through the middle of the room and looks at the wall on that side. The side walls, and anything cut in them such as a window, show as grey cut poché round the view. The view stops just past the face of the wall, so nothing behind the wall shows.
+Each view is cut through the middle of the room and looks at the wall on that side. The side walls, and anything cut in them such as a window, show as gray cut poché round the view. The view stops just past the face of the wall, so nothing behind the wall shows.
 
 Each view carries:
 
 - the room's width under it, from inside face to inside face;
 - the room's height beside it, from the floor to the level above;
-- a square tag on each door and a hexagon tag on each window in that wall, with its mark (D1, W1 and so on);
+- a tag on each door and each window in that wall, with its mark (D1, W1 and so on): a box on doors and a hexagon on windows unless the project says otherwise (see [Doors and windows](topic:doors-and-windows), Tag shapes);
 - a circle tag with the item number on each library item placed in front of that wall: cabinets, fixtures and equipment.
 
 :::note

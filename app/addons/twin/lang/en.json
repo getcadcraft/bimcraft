@@ -19,5 +19,7 @@
  "bt.fit.note": "This looks at the equipment boxes against the walls' solids, in plan and in height. Doors and windows are not looked at, and the flow run does not know about the walls.",
  "bt.carries": "A building model carries the rooms, walls and levels, not how machines behave: speeds, times and control logic are the ones set in the layout and the panel below. Nothing here is a safety validation.",
  "bt.undo.layout": "Flow layout",
- "bt.undo.anchor": "Flow layout place"
+ "bt.undo.anchor": "Flow layout place",
+ "bt.x": "X (mm)",
+ "bt.y": "Y (mm)"
 }

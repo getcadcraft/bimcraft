@@ -2,7 +2,7 @@
 title: Hinda päevavalgust igas ruumis
 summary: Iga ruumi keskmine päevavalguse faktor tema akende, sisepindade ja iga akna nähtava taeva järgi, taeva nurk mõõdetud mudelis. Varajase projekteerimise hinnang, mitte simulatsioon ega nõuete kontroll.
 keywords: päevavalgus, päevavalguse faktor, keskmine päevavalguse faktor, adf, vertikaalne taevakomponent, vsc, päikesesoojus, päike, g-väärtus, ruudustik, jagatud voog, taevakomponent, siseselt peegeldunud komponent, loomulik valgus, aken, klaasistus, taeva nurk, takistus, varjutamine, rõdu, räästas, peegeldus, läbilaskvus, varajane projekteerimine, analüüs, ruumid, alad
-from: 5f300a78
+from: e38556ad
 ---
 
 Paremal paneelil asuv vahekaart {{ui:Päevavalgus}} arvutab iga ruumi **keskmise päevavalguse faktori**: kui suur osa pilves taeva valgusest jõuab keskmiselt ruumi, protsendina. See loeb avatud IFC-mudeli ruume (alasid) ja aknaid. Mudelit ei muudeta ja midagi ei laadita üles.

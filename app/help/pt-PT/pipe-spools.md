@@ -2,7 +2,7 @@
 title: Tubos de aço em spools e folhas de spool
 summary: Corte um troço de tubo de aço soldado de topo em spools, com um comprimento máximo e nas soldaduras em obra que coloca, numere-os e transfira uma folha por spool (vista 3D, comprimentos de corte, acessórios, soldaduras, lista de materiais) em PDF e CSV; as condutas recebem uma lista de corte de peças retas.
 keywords: spool, spools, folha de spool, isométrico, fabrico, pré-fabricação, soldadura em obra, soldadura em oficina, soldadura de topo, comprimento de corte, lista de corte, lista de materiais, bom, tubo de aço, schedule 40, número de linha, lista de corte de condutas, peças de conduta
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## O que vai fazer

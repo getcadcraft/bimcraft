@@ -31,19 +31,30 @@ A stair normally climbs from its level to the level above. To climb a height of 
 
 It starts 30" wide (the tread, from the post to the outside), with a 4½" post. The risers are worked out from the floor-to-floor height, at most 9½" by default. Treads are 7½" deep on the walk line, 12" out from the post. The handrail runs on the outside.
 
-In **Properties** a spiral stair adds **Center post**, its diameter. The **Tread** field is measured on the walk line. Its checks are labelled defaults for spiral stairs: 26" clear width, at least 6¾" of tread on the walk line, risers at most 9½" and handrails 34"–38". They are not engineering; the building official decides.
+In **Properties** a spiral stair adds **Center post**, its diameter. The **Tread** field is measured on the walk line. Its checks are labeled defaults for spiral stairs: 26" clear width, at least 6¾" of tread on the walk line, risers at most 9½" and handrails 34"–38". They are not engineering; the building official decides.
 
 ## How the steps are worked out
 
 The height between the level's floor and the level above is split into equal risers no higher than 7¾", and each tread is 10" deep (both can be changed in **Properties**). A landing counts as one step; winders are three steps fanned around the inside corner. Change a level's height and every stair that climbs to the level above is worked out again; a stair that goes **up a rise** keeps its rise.
 
 :::warning
-7¾" risers, 10" treads, 36" width, 6'-8" headroom and 34"–38" handrails are labelled defaults after the usual residential code, not engineering. **Properties** says which are met; your building official decides what applies.
+7¾" risers, 10" treads, 36" width, 6'-8" headroom and 34"–38" handrails are labeled defaults after the usual residential code, not engineering. **Properties** says which are met; your building official decides what applies.
 :::
 
 ## Change a stair
 
 Pick it (click it on the plan or in the 3D view) and change in **Properties**: its kind and turn, width, highest riser, tread depth, handrails and their height, and **Cut the floor above** for the stairwell. The risers and treads it ended up with are shown underneath.
+
+## How stairs are drawn in a view
+
+One stair can be drawn to suit each view: a footprint with an arrow on a 1:200 overview, nosings, the dashed part above the cut and the stringers on a 1:20 detail. Open the view's settings (the sliders next to its row in the plan list) and choose under **Stairs in this view**:
+
+- **Outline**: the footprint and the arrow.
+- **Simple**: the treads (the ones above the cut dashed), the arrow and a break line where the cut passes through the stair.
+- **Full**: the same, with a nosing line on every tread, stringers along the flights and the railing's lines.
+- **By scale**: outline at 1:200 and smaller, simple from 1:75 to 1:200, full below 1:75. A view with no scale of its own keeps the stairs exactly as they were drawn before you chose anything.
+
+Under the choice, **Tread numbers** can be none, every tread, every fifth or the first and last; **Text beside the arrow** prints UP; **Break line** and **Part above the cut, dashed** can be ticked off. The setting is kept with the view, in a duplicate of it, in a view template and in the file; a project saved before this existed opens with **By scale**. Plans on sheets, PDF and DXF show what the view shows. A stair read from another program as one plain solid has no treads to draw from: it stays as the model draws it, and the settings say how many there are. Spiral, winder and sketched stairs draw their treads and footprint in Full but no nosings or stringers.
 
 ## The stairwell
 
@@ -67,7 +78,7 @@ A half wall separates spaces the way a rail does, and it is drawn the same way.
 
 It starts 36" high and 4½" thick, with a 1½" cap standing out ¾" each side. These are starting figures of ours, not from a standard: type your own. A half wall is a real wall: it is in the wall schedule, the quantities and the IFC file, and you can pick it, move it, trim it and change its height and thickness in {{ui:Properties}} like any wall. Its {{ui:Properties}} add **Bounds rooms**, **Cap**, **Cap thickness** and **Cap overhang each side**; these apply to every stretch drawn in the same path. The cap stays on the wall when the wall changes and is deleted with it. Where an end of the path starts at the end of a full-height wall, that end is left square, so the tall wall keeps its corner.
 
-A path you draw is made of one wall for each straight stretch, so height and thickness are changed stretch by stretch (pick several to change their height together). The cap is a separate part: it is not mitred at corners, where two caps overlap. Nothing here says that a half wall is a guard that is strong or high enough.
+A path you draw is made of one wall for each straight stretch, so height and thickness are changed stretch by stretch (pick several to change their height together). The cap is a separate part: it is not mitered at corners, where two caps overlap. Nothing here says that a half wall is a guard that is strong or high enough.
 
 ## Draw a fence
 

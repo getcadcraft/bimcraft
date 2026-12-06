@@ -2,7 +2,7 @@
 title: Georeferencēšana ar jebkuru projekciju
 summary: Norādiet BimCraft, kurā kartes sistēmā ir modeļa koordinātes — no pilna EPSG saraksta, jebkuras UTM zonas vai pašu definētas projekcijas — un izmantojiet to Atrašanās vietai, kartes slāņiem un punktu mākoņiem.
 keywords: projekcija, koordinātu sistēma, crs, epsg, utm, utm zona, pielāgota projekcija, proj4, proj virkne, prj, wkt, georeferencēt, georeferencēšana, kartes konvertācija, ifcprojectedcrs, manas projekcijas, ģeogrāfiskais platums, ģeogrāfiskais garums, austrumu koordināte, ziemeļu koordināte, Lamberts, Gauss-Krīgers, valsts plaknes sistēma, nacionālais režģis
-from: 6894c1f2
+from: 4fd6c36f
 ---
 
 Daži plāni ir zīmēti kartes sistēmā, kas nav īsajā sarakstā: UTM zona, valsts režģis vai projekcija, ko kāds ierakstījis kā teksta definīciju. {{ui:Mērīt}} › {{ui:Koordinātu sistēma…}} ļauj norādīt, kuru modelis izmanto.

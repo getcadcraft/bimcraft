@@ -2,7 +2,7 @@
 title: Georeferentie met elke projectie
 summary: Vertel BimCraft in welk kaartstelsel de coördinaten van een model zijn, uit de volledige EPSG-lijst, uit elke UTM-zone of uit een projectie die u zelf definieert, en gebruik dat voor Locatie, kaartlagen en puntenwolken.
 keywords: projectie, coördinatenstelsel, crs, epsg, utm, utm-zone, eigen projectie, proj4, proj-string, prj, wkt, georeferentie, georefereren, kaartconversie, ifcprojectedcrs, mijn projecties, breedtegraad, lengtegraad, easting, northing, lambert, gauss-kruger, state plane, nationaal raster
-from: 6894c1f2
+from: 4fd6c36f
 ---
 
 Sommige plannen zijn getekend op een kaartstelsel dat niet in een korte lijst staat: een UTM-zone, een nationaal raster, of een projectie die iemand als tekstdefinitie heeft opgeschreven. {{ui:Meten}} › {{ui:Coördinatenstelsel…}} laat u kiezen welk stelsel het model gebruikt.

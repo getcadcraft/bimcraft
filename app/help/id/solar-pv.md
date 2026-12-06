@@ -2,7 +2,7 @@
 title: Array PV surya, bayangan, dan hasil tahunan
 summary: Pasang array surya di atap atau di tanah, beri bayangan dari model, perkirakan energi tahunan, ukur string, dan buat data diagram satu garis. Semua masukan ditampilkan, dan modul awal serta kerugiannya bersifat umum.
 keywords: surya, pv, photovoltaic, array, modul, atap, bayangan, hasil, kwh, kwp, ukuran string, inverter, satu garis, single line, kemiringan, azimut, jarak baris
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## Yang akan Anda lakukan

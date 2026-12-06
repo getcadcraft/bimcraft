@@ -2,7 +2,7 @@
 title: Định vị địa lý với mọi phép chiếu
 summary: Cho BimCraft biết mô hình có tọa độ thuộc hệ bản đồ nào, từ toàn bộ danh sách EPSG, mọi múi UTM, hoặc một phép chiếu bạn tự định nghĩa, và dùng nó cho Vị trí, các lớp bản đồ và đám điểm.
 keywords: phép chiếu, hệ tọa độ, crs, epsg, utm, múi utm, phép chiếu tùy chỉnh, proj4, chuỗi proj, prj, wkt, định vị địa lý, chuyển đổi bản đồ, ifcprojectedcrs, phép chiếu của tôi, vĩ độ, kinh độ, đông, bắc, lambert, gauss-kruger, state plane, lưới quốc gia
-from: 6894c1f2
+from: 4fd6c36f
 ---
 
 Một số bản vẽ mặt bằng được vẽ trên một hệ bản đồ không nằm trong danh sách ngắn: một múi UTM, một lưới quốc gia, hoặc một phép chiếu nào đó được viết thành một định nghĩa văn bản. {{ui:Đo}} › {{ui:Hệ tọa độ…}} cho phép bạn chỉ ra mô hình dùng hệ nào.

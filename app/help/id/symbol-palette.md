@@ -2,7 +2,7 @@
 title: Palet simbol
 summary: Temukan simbol listrik dan plambing berdasarkan nama atau gambar, beri bintang pada yang sering Anda pakai, dan tempatkan di denah dengan satu klik.
 keywords: palet simbol, tombol bilah simbol, dinding mengikuti, simbol, simbol listrik, simbol plambing, denah plambing, kloset, toilet, lavatory, wastafel, bak mandi, shower, drain lantai, cleanout, keran selang, pemanas air, katup, katup gerbang, air dingin, air panas, buangan, ventilasi, gaya garis, favorit, cari
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## Yang akan Anda lakukan

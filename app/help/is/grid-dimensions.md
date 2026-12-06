@@ -2,7 +2,7 @@
 title: Málsetja rist
 summary: Sýna bilið milli næstu ristarlína og heildarstærð ristarinnar á grunnmynd hverrar hæðar, vistað í IFC og fylgir ristinni þegar línur breytast.
 keywords: rist, ristarmálsetning, málsetning, bil, höf, heildarstærð, hringir, súlurist, grunnmynd, blað
-from: aaea5d08
+from: 731c6299
 ---
 
 ## Hvað þú gerir

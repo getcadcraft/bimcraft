@@ -2,7 +2,7 @@
 title: Resmi planın altına koyun
 summary: Bir PNG, JPEG veya WebP resmi (taranmış bir plan, bir eskiz, bir arsa fotoğrafı, bir hava fotoğrafı) bir katın planının altına veya dikey bir düzleme yerleştirin; iki noktayla ölçekleyin, taşıyın, döndürün, soldurun ve kilitleyin; 3B'de ve plan PDF'inde görün ve bir pakette modelin yanında saklayın.
 keywords: resim, görüntü, arka plan, PNG, JPEG, WebP, tarama, eskiz, fotoğraf, hava fotoğrafı, arsa planı, ölçek, saydamlık, kilit, altlık, izleme
-from: e3c78d1f
+from: 2f5ff5b4
 ---
 
 ## Bir resim yerleştirin

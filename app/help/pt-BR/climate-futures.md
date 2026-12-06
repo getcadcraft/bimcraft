@@ -2,7 +2,7 @@
 title: "Climas futuros: inundação, calor e incêndio florestal em 2050 e 2080"
 summary: Refaça a inundação, o ano de energia e uma triagem de incêndio florestal com clima futuro (cenários SSP2-4.5 e SSP5-8.5, anos 2050 e 2080) a partir de um pacote de dados climáticos, apresentado ao lado do presente.
 keywords: clima, mudança climática, futuro, 2050, 2080, ssp, cmip6, cenário, elevação do nível do mar, inundação, calor, arquivo climático, epw, morph, energyplus, incêndio florestal, queimada, clima de incêndio
-from: 224ecd08
+from: 2ca4d3c5
 ---
 
 Os números climáticos vêm de um **pacote de dados**, não do aplicativo. Ative o complemento {{ui:Climas futuros}} em Configurações › Complementos, ou carregue um arquivo de pacote próprio no bloco {{ui:Clima futuro}}.

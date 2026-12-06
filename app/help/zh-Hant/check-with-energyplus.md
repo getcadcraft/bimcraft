@@ -2,7 +2,7 @@
 title: 以 EnergyPlus 檢查暖氣與冷氣負荷
 summary: 將模型寫成 EnergyPlus 檔案，或在瀏覽器中以 EnergyPlus 26.2.0 版執行模擬，並將其設計負荷與快速估算工具比較。適用於初期設計的第二意見，並非法規計算。
 keywords: energyplus, 能源模擬, 設計日, 供暖負荷, 冷氣負荷, 氣象檔案, epw, idf, 熱容量, 全年能源, 模擬
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## 作業內容

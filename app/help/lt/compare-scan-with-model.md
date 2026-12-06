@@ -2,7 +2,7 @@
 title: Skenavimo palyginimas su modeliu ir 4D grafiku
 summary: Įvertinkite kiekvieną modelio elementą pagal atidarytą taškų debesį (pastatyta, iš dalies, trūksta, nepasiekta), matykite pastatytą procentą, nudažykite modelį pagal tai, o įkėlus 4D grafiką išvardykite, kas atsilieka ar lenkia 4D dieną.
 keywords: skenavimas, taškų debesis, eiga, procentas baigta, pastatyta, trūksta, atsilieka nuo grafiko, lenkia grafiką, 4D, statybvietės eiga, nuokrypis, kaip pastatyta, lazerinis skenavimas, dronas, palyginti
-from: 6fdc9003
+from: e1bb2ce0
 ---
 
 Atidarykite IFC, šalia atidarykite taškų debesį (žr. [Taškų debesys](topic:point-clouds)) ir įdėkite jį į modelį. Skiltis {{ui:Palyginti skenavimą su modeliu}} atsiranda dešiniajame skydelyje, kol atidarytas debesis.

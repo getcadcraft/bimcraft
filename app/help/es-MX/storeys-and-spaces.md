@@ -2,7 +2,7 @@
 title: Mostrar y ocultar niveles, espacios y aristas
 summary: Desactive niveles para ver el interior de un edificio, muestre habitaciones y espacios, y active o desactive las líneas de arista.
 keywords: niveles, pisos, ocultar, aislar, habitaciones, espacios, ifcspace, aristas, visibilidad, sección
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## Qué hará

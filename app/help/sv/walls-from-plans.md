@@ -2,7 +2,7 @@
 title: Väggar från en uppsättning planer (PDF eller skanning)
 summary: Gör sidorna i en PDF, eller en skannad ritning, till väggar, dörrar och fönster, en nivå för varje sida, med sidan kvar under varje plan.
 keywords: pdf, planer, uppsättning planer, skanning, skannad ritning, tiff, spåra, väggar från en pdf, väggar från en skanning, nivåer, sidor, skala, dörrar, fönster, svängning, fönsterbänk, underlägg
-from: b70d9db7
+from: 1939c396
 ---
 
 ## Vad du gör

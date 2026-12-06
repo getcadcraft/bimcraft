@@ -29,6 +29,7 @@
 import { t, locale } from "../i18n.js";
 import { QUALITY, SIZES, SKIES, LOOK_KEYS, MODES, MINUTES, IES_MAX_TEXT, IES_MAX_LAMPS, CAM_FSTOPS, CAM_SHUTTERS, CAM_ISOS, CAM_BLADES, PROJECTIONS, cleanSettings, sizeFor, SCENE_KEYS, applyScene, sceneOf, viewHints, defaultScene } from "./looks.js";
 import { ev100 } from "./pt-camera.js";
+import { buildCompare, copyPicture } from './compare.js';   // 0.13 ORS4.44: keep a picture, compare, copy
 import { BUILTIN, sharedRegistry, engineFor, modeFor, cleanEngineOpts, defaultEngine, saveDefaultEngine } from "./engines.js";
 import { compose, mixKey, cleanMix, SHOW, MAX_PRESETS } from "./pt-mix.js";
 import { VIEWS, STREAKS, cleanPost } from "./pt-post.js";
@@ -69,6 +70,10 @@ const CSS = `
 .cc-render input[type=range] { width: 100%; }
 .cc-render-scenes { display: flex; flex-wrap: wrap; gap: .35rem; }
 .cc-render-scenes button[aria-pressed=true] { background: var(--ink); color: var(--sheet-2); border-color: var(--ink); }
+.cc-render-compare-box { position: relative; width: 100%; background: var(--sheet); border: var(--pen-1, 1px) solid var(--line); overflow: hidden; }
+.cc-render-compare-bar { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--ink); pointer-events: none; }
+.cc-render-compare-tag { position: absolute; top: .4rem; padding: .1rem .4rem; background: var(--sheet-2); color: var(--ink); border: var(--pen-1, 1px) solid var(--ink); font-size: var(--fs-sm, .875rem); pointer-events: none; }
+.cc-render-compare-slider { margin-top: .4rem; }
 @media (max-width: 760px) { .cc-render-body { grid-template-columns: 1fr; } }
 `;
 
@@ -428,6 +433,11 @@ export function openRenderDialog(o) {
   let lastSamples = 0;
   const syncFormats = () => { for (const op of fmtSel.options) op.disabled = NEEDS_LAYERS.has(op.value) && !layers; if (fmtSel.selectedOptions[0]?.disabled) fmtSel.value = 'png'; };
   const closeBtn = el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { renderClose: '' } }, t('render.close'));
+  // 0.13 ORS4.44: keep a finished picture, compare it with the next with a sliding divider, copy it to the clipboard
+  const keepBtn = el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { renderKeep: '' }, disabled: true }, t('render.keep'));
+  const compareBtn = el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { renderCompareBtn: '' }, disabled: true, 'aria-pressed': 'false' }, t('render.compare'));
+  const copyBtn = el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { renderCopy: '' }, disabled: true }, t('render.copy'));
+  let kept = null;   // { blob, url, w, h }
 
   // 0.10 BK.12: scene presets. One click sets the sky, brightness, ground, edge lines, quality and sun; every setting stays below.
   const sceneBtns = SCENE_KEYS.map((k) => el('button', { type: 'button', className: 'btn-line btn-sm-cc', title: t('render.scene.' + k + '.tip'), 'aria-pressed': 'false', dataset: { renderScene: k } }, t('render.scene.' + k)));
@@ -465,7 +475,7 @@ export function openRenderDialog(o) {
   const dlg = el('dialog', { className: 'cc-render', 'aria-labelledby': 'cc-render-h', dataset: { renderDialog: '' } },
     el('div', { className: 'cc-render-head' }, el('h2', { id: 'cc-render-h' }, t('render.title'))),
     el('div', { className: 'cc-render-body' }, pic, form),
-    el('div', { className: 'cc-render-foot' }, status, goBtn, resumeBtn, fmtSel, saveBtn, openBtn, openFile, closeBtn));
+    el('div', { className: 'cc-render-foot' }, status, goBtn, resumeBtn, fmtSel, saveBtn, copyBtn, keepBtn, compareBtn, openBtn, openFile, closeBtn));
 
   /** The outside engine's own fields (its `settings` list) → {engineId: {key: value}} for the engine now chosen. */
   function readEngineOpts() {
@@ -623,6 +633,7 @@ export function openRenderDialog(o) {
     goBtn.textContent = on ? t('render.stop') : goLabel();
     goBtn.className = (on ? 'btn-line' : 'btn-plot') + ' btn-sm-cc';
     saveBtn.disabled = on || !lastBlob;
+    syncKeep(on);
     fmtSel.disabled = on; openBtn.disabled = on;
     resumeBtn.disabled = on;
     if (on) resumeBtn.hidden = true;
@@ -654,6 +665,7 @@ export function openRenderDialog(o) {
       : r.stopped ? (r.passes ? t(hq ? 'render.hq.stopped' : 'render.stopped', { passes: r.passes, s }) : t('render.stopped.none'))
       : t(hq ? 'render.hq.done' : 'render.done', { w: r.w, h: r.h, passes: r.passes, s })) + (hq ? engineLine(r) : '') + (sunUp ? '' : ' ' + t('render.sun.down')) + (hq && SKIES[settings.sky]?.hdri && !SESSION.hdri ? ' ' + t('render.hdri.missing') : '') + adNote + dnNote;
     if (r.resume) { resumable = r; resumeBtn.hidden = false; }
+    single = null; syncKeep(false);
   };
   const progressTo = (w, h, n, hq) => {
     let shown = null;
@@ -774,13 +786,53 @@ export function openRenderDialog(o) {
   goBtn.addEventListener('click', go);
   resumeBtn.addEventListener('click', resume);
   const shownCanvas = () => {
-    const x = pic.querySelector('canvas, img');
+    const x = pic.querySelector(':scope > canvas, :scope > img');
     if (!x || x.tagName === 'CANVAS') return x;
     const c = el('canvas', { width: x.naturalWidth, height: x.naturalHeight });
     c.getContext('2d').drawImage(x, 0, 0);
     return c;
   };
+  const inCompare = () => !!pic.querySelector(':scope > .cc-render-compare');
+  let single = null;   // what the picture area held before comparing
+  const canvasBlob = (c) => new Promise((res) => c.toBlob(res, 'image/png'));   // i18n-ignore: a media type
+  function syncKeep(on = !!running) {
+    const have = !!shownCanvas() || inCompare();
+    keepBtn.disabled = on || !have; copyBtn.disabled = on || !have;
+    compareBtn.disabled = on || !kept || !have;
+    const c = inCompare();
+    compareBtn.setAttribute('aria-pressed', String(c));
+    compareBtn.textContent = c ? t('render.compare.stop') : t('render.compare');
+    keepBtn.textContent = kept ? t('render.keep.again') : t('render.keep');
+  }
+  function leaveCompare() { if (inCompare() && single) { pic.replaceChildren(...single); single = null; } syncKeep(); }
+  keepBtn.addEventListener('click', async () => {
+    leaveCompare();
+    const c = shownCanvas(); if (!c) return;
+    const blob = await canvasBlob(c); if (!blob) return;
+    if (kept) URL.revokeObjectURL(kept.url);
+    kept = { blob, url: URL.createObjectURL(blob), w: c.width, h: c.height };
+    status.textContent = t('render.keep.done', { w: kept.w, h: kept.h });
+    syncKeep();
+  });
+  compareBtn.addEventListener('click', async () => {
+    if (inCompare()) { leaveCompare(); return; }
+    const c = shownCanvas(); if (!kept || !c) return;
+    const blob = await canvasBlob(c); if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const cmp = buildCompare({ el, t, kept, now: { url, w: c.width, h: c.height } });
+    single = [...pic.childNodes];
+    pic.replaceChildren(cmp.node);
+    status.textContent = t('render.compare.on');
+    syncKeep();
+  });
+  copyBtn.addEventListener('click', async () => {
+    leaveCompare();
+    const c = shownCanvas(); if (!c) return;
+    const blob = await canvasBlob(c);
+    status.textContent = (await copyPicture(blob)) ? t('render.copy.done') : t('render.copy.failed');
+  });
   saveBtn.addEventListener('click', async () => {
+    leaveCompare();
     if (!lastBlob) return;
     const fmt = fmtSel.value, base = (o.fileBase ? o.fileBase() : 'render') + ' render';
     const MIME = { png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp' };   // i18n-ignore: media types
@@ -835,7 +887,7 @@ export function openRenderDialog(o) {
   // Esc while rendering stops the render and keeps the dialog (handled on keydown: a prevented cancel is not reliable)
   dlg.addEventListener('keydown', (e) => { if (e.key === 'Escape' && running) { e.preventDefault(); e.stopPropagation(); running.abort(); } });
   dlg.addEventListener('cancel', (e) => { if (running) { e.preventDefault(); running.abort(); } });
-  dlg.addEventListener('close', () => { queueUi?.dispose(); dropResume(); if (lastPic) URL.revokeObjectURL(lastPic); dlg.remove(); o.onClose?.(); });
+  dlg.addEventListener('close', () => { queueUi?.dispose(); dropResume(); if (lastPic) URL.revokeObjectURL(lastPic); if (kept) URL.revokeObjectURL(kept.url); dlg.remove(); o.onClose?.(); });
   (o.parent || document.body).append(dlg);
   dlg.showModal();
   (gl.ok ? goBtn : closeBtn).focus();

@@ -35,5 +35,6 @@
   "room.model": "Սենյակ մոդելից",
   "room.pick": "Ընտրեք սենյակ…",
   "room.none": "Մոդելում դեռ սենյակ չկա",
-  "err.noroom": "Այդ սենյակն այլևս մոդելում չէ։"
+  "err.noroom": "Այդ սենյակն այլևս մոդելում չէ։",
+  "hazard.option": "{label} — {density} mm/min՝ {area} m² մակերեսի վրա"
 }

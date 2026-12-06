@@ -2,7 +2,7 @@
 title: Joyni belgilash nuqtalari va haqiqiy holatni tekshirish
 summary: Model asosida qurilish brigadasi joyda belgilaydigan joylarni — ustun markazlari, devor uchlari, langar boltlari, gilzalar, tanlagan har qanday elementni — raqamlang, ularni umumiy stansiya uchun yozing, keyin brigada oʻlchagan haqiqiy nuqtalarni oʻqib, nima noto'gʻri ekanini koʻring.
 keywords: joylashtirish nuqtalari, joyni belgilash, belgilash, umumiy stansiya, geodezik oʻlchash, nuqtalar fayli, csv, txt, pnezd, penzd, xyz, shimol, sharq, balandlik, haqiqiy holat, tekshiruv, ogʻish, langar boltlari, ustun markazlari, devor uchlari, gilzalar, geodezik koordinatalar, xarita konvertatsiyasi
-from: acea9606
+from: 00e14a8c
 ---
 
 Oʻngdagi {{ui:Nuqtalar}} yorligʻi ochiq modeldan brigada joyda belgilaydigan nuqtalarni yaratadi va ular oʻlchagan nuqtalarni keyin tekshiradi.

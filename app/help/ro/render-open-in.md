@@ -2,7 +2,7 @@
 title: Deschiderea scenei într-un alt program
 summary: Salvați scena ca fișier USD sau glTF pentru orice program care le citește sau deschideți-o din Studio într-un program de pe acest calculator.
 keywords: deschidere în, usd, gltf, glb, export, program de randare, archviz, studio, usdview, trimitere, predare, pachet, dosar unreal
-from: 0a6559ee
+from: 8252d4d7
 ---
 
 Alegeți o intrare **Deschidere în** din lista Motor a {{ui:Randare}} pentru a duce scena la alt program. Nimic nu revine în model.

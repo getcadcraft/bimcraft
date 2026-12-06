@@ -2,7 +2,7 @@
 title: Skontrolovať potrubia a VZT potrubia voči konštrukcii
 summary: Spustite hotové sady kolízií potrubí a VZT potrubí voči stenám, doskám, nosníkom a stĺpom, nájdite úseky bližšie ku konštrukcii, než je ich izolácia a odstup, a vypíšte otvory, ktoré úseky potrebujú cez steny a dosky, ako CSV a BCF.
 keywords: mep, kolízia, kontrola kolízií, koordinácia, konštrukcia, steny, dosky, nosníky, stĺpy, odstup, mäkká kolízia, izolácia, medzera, otvor, otvory, prestup, chránička, jadro, stavebné práce, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Čo budete robiť

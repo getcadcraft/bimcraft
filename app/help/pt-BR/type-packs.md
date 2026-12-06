@@ -2,7 +2,7 @@
 title: Pacotes de tipos: compartilhe tipos de parede como arquivos abertos
 summary: Salve tipos de parede com suas camadas, materiais, etiquetas e códigos de classificação, e famílias, como um único arquivo aberto (JSON simples ou IFC), e adicione-os a outro projeto. Tipos de parede de um arquivo IFC de outro programa também podem ser lidos.
 keywords: pacote de tipos, tipos, tipo de parede, compartilhar, exportar, importar, biblioteca, formato aberto, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, materiais, camadas, modelo padrão, padrão de escritório, famílias
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## O que você vai fazer

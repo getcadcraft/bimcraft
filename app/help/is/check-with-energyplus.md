@@ -2,7 +2,7 @@
 title: Athuga hita og kælingu með EnergyPlus
 summary: Skrifaðu líkanið sem EnergyPlus-skrá, eða keyrðu EnergyPlus 26.2.0 á því í vafranum, og berðu hönnunarálag þess saman við fljótlegu hita- og kælihjálpina. Önnur skoðun fyrir snemma hönnun, ekki útreikningur til samræmis.
 keywords: energyplus, orkuhermun, hönnunardagur, hitaálag, kælingarálag, veðurskrá, epw, idf, varmamassi, árleg orka, hermun
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## Hvað þú gerir

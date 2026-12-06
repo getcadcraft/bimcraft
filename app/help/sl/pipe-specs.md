@@ -2,7 +2,7 @@
 title: Specifikacije cevi, ventili, zračne lopute in družine proizvajalcev
 summary: Nastavite lastne specifikacije cevi (tabele dimenzij z materialom, spojem in hrapavostjo), shranjene v datoteki modela; na vode postavite ventile, filter in zračne lopute; iz modela proizvajalca ventila ali opreme uvozite kot družino s priključnimi mesti.
 keywords: specifikacija cevi, specifikacije cevi, specifikacija cevovoda, razred cevovoda, cev po meri, tabela dimenzij, cevka, higienska cevka, nerjavno jeklo, razpredelnica, zunanji premer, debelina stene, notranji premer, hrapavost, tlačni razred, csv, json, uvoz, izvoz, preglednica, standard, bpe, din, en 10357, en 10255, ventil, ventili, metuljični ventil, uravnoteženjski ventil, regulacijski ventil, filter, zračna loputa, regulacijska loputa, požarna loputa, oem, proizvajalec, izdelovalec, družina, družine, priključna mesta, priključek, step, obj, gltf, ifc, radiator, konvektor, panelni grelnik, zračni agregat, difuzor, rešetka
-from: bc2f7c4e
+from: 5ac7b7b4
 ---
 
 ## Kaj boste naredili

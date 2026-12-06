@@ -2,7 +2,7 @@
 title: Rez modelu IFC rezovou rovinou
 summary: Prerežte 3D model zhora, spredu alebo zboku, alebo ponechajte len to, čo je vo vnútri rezného boxu alebo objemu z viacerých boxov so šikmými plochami, aby ste videli dovnútra; posúvajte rez ťahaním alebo zadaním, prevráťte ho a vyberte, čo rez zobrazí.
 keywords: rez, rezová rovina, rezný box, úchyty, ťahanie, okraj, výberový box, orezový box, orezanie, pôdorysný rez, pôdorys, pohľad, vnútro, interiér, prevrátiť, odsadenie, rezný objem, schodovitý rez, tvar L, naklonenie, šikmý rez, šikmá rovina, dodatočná rovina
-from: 6315e71a
+from: 404982de
 ---
 
 ## Čo urobíte

@@ -2,7 +2,7 @@
 title: Simpan data aset dan rekod penyelenggaraan dalam model
 summary: Gunakan model IFC yang diserahkan untuk mengurus bangunan: pengeluar, model, nombor siri, jaminan dan jangka hayat perkhidmatan untuk peralatan dan lekapan, serta rekod kerja penyelenggaraan yang dilakukan, semuanya ditulis ke dalam IFC.
 keywords: serahan, sijil siap, sijil pendudukan, seperti dibina, pakej serahan, aset, daftar aset, pengurusan kemudahan, fm, operasi, penyelenggaraan, servis, jaminan, nombor siri, kod bar, pengeluar, model, jangka hayat, serahan, cobie, kembar digital, lewat tarikh, tamat tempoh, perintah kerja
-from: b84ac492
+from: ff3ac957
 ---
 
 Tab {{ui:Aset}} dalam panel kanan menukar model IFC yang dibuka kepada rekod peralatan bangunan. Semuanya ditulis ke dalam IFC itu sendiri, dalam set sifat dan tugasan IFC sendiri, supaya program seterusnya yang membuka fail itu turut membacanya. Tiada apa yang dimuat naik dan tiada pelayan diperlukan: simpan IFC untuk menyimpannya.

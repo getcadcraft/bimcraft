@@ -2,7 +2,7 @@
 title: Typepakker: del vegg-typer som åpne filer
 summary: Lagre vegg-typer med deres lag, materialer, etiketter og klassifiseringskoder, og familier, som én åpen fil (vanlig JSON eller IFC), og legg dem til i et annet prosjekt. Vegg-typer i en IFC-fil fra et annet program kan også leses.
 keywords: typepakke, typer, vegg-type, dele, eksport, import, bibliotek, åpent format, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, materialer, lag, mal, kontorstandard, familier
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## Hva du skal gjøre

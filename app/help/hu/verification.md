@@ -2,7 +2,7 @@
 title: Elemek megjelölése ellenőrzöttként vagy helyszínen ellenőrzöttként
 summary: A PDF-ből vagy szkennelésből olvasott elem addig ellenőrizetlen, amíg valaki nem ellenőrzi. Jelölje meg az elemeket ellenőrzöttként, vagy helyszínen ellenőrzöttként (LOD 500), megadva, ki, mikor és hogyan mérte, és adjon át egy as-built modellt, amely jelzi, melyik melyik.
 keywords: ellenőrizetlen, ellenőrzött, helyszínen ellenőrzött, as built, as-built, lod 500, lezárás, átadás, helyszínen mért, mérőszalag, lézer, szkennelés, felmérés, meglévő épület, átalakítás, ellenőrzöttként megjelölés, ellenőrzés, 7. szakasz
-from: df35d908
+from: a5c1e115
 ---
 
 ## Mit fog csinálni

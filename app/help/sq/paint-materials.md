@@ -2,7 +2,7 @@
 title: Lyej materiale mbi muret, dyshemetë dhe çatitë
 summary: Jepu elementeve një material si tullë, sidinë, shingjë, dru ose pllakë, mbi të gjithë elementin ose mbi një anë, i ruajtur në IFC dhe i shfaqur në imazhet e renderuara.
 keywords: lyerje, material, materiale, përfundim, përfundime, teksturë, tullë, sidinë, shingjë, çati, dru, gur, pllakë, beton, stuko, bar, zhavorr, qelq, metal, anë muri, brenda, jashtë, përfundim dyshemeje, dhomë, stil sipërfaqeje
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Lyej}} te shiriti i veglave hap bibliotekën e materialeve mbi pamjen 3D: tullë dhe blloqe, sidinë, çati, dru, gur, pllakë, beton, stuko, tokë, qelq dhe metal.

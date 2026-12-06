@@ -2,7 +2,7 @@
 title: Kopyahin, i-paste at i-duplicate ang mga library item
 summary: Kopyahin ang nailagay na library item at i-paste ito kung saan ka mag-click, sa mismong lugar sa tabi ng orihinal, o sa ibang model; kopyahin ang properties ng ibang element bilang text; i-undo at i-redo.
 keywords: kopyahin, copy, paste, duplicate, clipboard, i-paste sa mismong lugar, cut, burahin, piliin lahat, i-undo, i-redo, menu ng edit, higit pa, library item, placement, ulitin, array
-from: 6ac15931
+from: ef5f171c
 ---
 
 ## Ano ang gagawin mo

@@ -2,7 +2,7 @@
 title: Několik modelů IFC najednou
 summary: Přidejte do scény další soubory IFC, například architekturu, konstrukci a instalace, zobrazte je ve stejných souřadnicích, posuňte jeden, skryjte jeden a zvolte, který upravujete.
 keywords: federace, federovaný model, několik modelů, více souborů, spojit, překrytí, koordinace, profese, konstrukce, mep, instalace, posun, posunout model, aktivní model, přidat model
-from: df0efbbf
+from: 39de34c6
 ---
 
 ## Co uděláte

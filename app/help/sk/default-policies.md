@@ -2,7 +2,7 @@
 title: "Predvolené pravidlá: nastavte, s čím sa nová budova začína"
 summary: Raz povedzte, s akým typom steny, podlažiami, prvým listom, značkami LOD, jednotkami a nástrojom sa začína nová budova, pre metrické aj palcové projekty, a zdieľajte pravidlá v kancelárii ako malý súbor.
 keywords: predvolené, predvolené hodnoty, predvolené pravidlá, pravidlo, kancelárska norma, kancelárske predvolené hodnoty, šablóna, nová budova, prvý typ steny, metrická stena, murivo, LOD, úroveň vypracovania, prvý list, papier, mierka, podlažia, výška podlažia, názvy podlaží, nástroj stena, jednotky, zdieľanie, export, import, json
-from: 42379aa5
+from: eeeb6b51
 ---
 
 ## Čo budete robiť

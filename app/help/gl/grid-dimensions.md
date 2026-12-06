@@ -2,7 +2,7 @@
 title: Acotar unha cuadrícula
 summary: Mostre a distancia entre liñas contiguas da cuadrícula e o tamaño total da cuadrícula en cada planta de piso, gardadas no IFC e que seguen a cuadrícula cando cambian as liñas.
 keywords: cuadrícula, cuadrícula de cotas, cota, espazamento, vans, tamaño total, círculos, cuadrícula de piares, planta, folla
-from: aaea5d08
+from: 731c6299
 ---
 
 ## Que vai facer

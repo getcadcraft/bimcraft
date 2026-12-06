@@ -2,7 +2,7 @@
 title: I-export ang model bilang USD
 summary: Isulat ang mga bukas na IFC model bilang USD para sa rendering, scene assembly at iba pang 3D na programa, kasama ang IFC class, GlobalId at properties ng bawat elemento.
 keywords: usd, usda, usdc, usdz, openusd, export, ifc, globalid, properties, palapag, disiplina, scene assembly, archviz, pag-render
-from: 2be5f7b8
+from: 579b7d32
 ---
 
 {{ui:USD}} sa toolbar ay sumusulat ng kung ano ang bukas (bawat model, pati ang mga federated na inilagay mo) bilang iisang USD file.

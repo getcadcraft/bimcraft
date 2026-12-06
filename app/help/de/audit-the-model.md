@@ -2,7 +2,7 @@
 title: "Modell prüfen: Räume, Kennzeichnungen, LOD, Kollisionen und Schnittstellen"
 summary: Führen Sie fertige Prüfungen aus für unbenannte Räume, fehlende Kennzeichnungen, Bauteile unter dem Detaillierungsgrad (LOD), den die Projektphase verlangt, Kollisionen zwischen Fachdisziplinen und Schnittstellen nach LOD 350. Nur Hinweise: Nichts wird blockiert.
 keywords: Prüfung, Kontrolle, unbenannter Raum, fehlende Kennzeichnung, Kennzeichnung, LOD, Detaillierungsgrad, Meilenstein, Phase, Kollision, Disziplin, Koordination, Schnittstelle, LOD 350, Öffnung, Sturz, Unterzug, Durchdringung, Hülse, Rohr, Kanal, Probleme, Prüfbericht, Hinweis
-from: cc83a14d
+from: 89006c59
 ---
 
 ## Was Sie tun

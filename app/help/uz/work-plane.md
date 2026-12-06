@@ -2,7 +2,7 @@
 title: Ish tekisligi: uni oʻrnatish, koʻrsatish, unga toʻgʻridan qarash
 summary: Ish tekisligi model chiziqlari, model matni va Ish tekisligi koʻruvchisi ishlatadigan tekislik. Uni qavatga, yuzaga, nomlangan yordamchi tekislikka yoki chiziqqa oʻrnating; koʻrinishlarda koʻrsating; vertikal tekislikda chizish uchun koʻruvchini oching.
 keywords: ish tekisligi, ish tekisligini oʻrnatish, ish tekisligini koʻrsatish, yordamchi tekislik, ish tekisligi koʻruvchisi, nomlangan tekislik, yuza, qavat, vertikal tekislik, devorga chizish, fasad chizmasi, tutish, tekislash, ref plane
-from: 8aceee1d
+from: 0a10b5c2
 ---
 
 ## Nima qilasiz

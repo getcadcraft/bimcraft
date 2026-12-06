@@ -2,7 +2,7 @@
 title: Georeferensi dengan proyeksi apa pun
 summary: Beri tahu BimCraft sistem peta mana yang dipakai koordinat sebuah model, dari seluruh daftar EPSG, zona UTM mana pun, atau proyeksi yang Anda definisikan sendiri, dan gunakan untuk Lokasi, layer peta, dan point cloud.
 keywords: proyeksi, sistem koordinat, crs, epsg, utm, zona utm, proyeksi kustom, proj4, string proj, prj, wkt, georeferensi, konversi peta, ifcprojectedcrs, proyeksi saya, lintang, bujur, easting, northing, lambert, gauss-kruger, state plane, grid nasional
-from: 6894c1f2
+from: 4fd6c36f
 ---
 
 Beberapa denah digambar dalam sistem peta yang tidak ada dalam daftar pendek: zona UTM, grid nasional, atau proyeksi yang seseorang tuliskan sebagai definisi teks. {{ui:Ukur}} › {{ui:Sistem koordinat…}} memungkinkan Anda menyatakan sistem mana yang dipakai model.

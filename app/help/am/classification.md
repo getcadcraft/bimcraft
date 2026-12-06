@@ -2,7 +2,7 @@
 title: የምደባ ኮዶች (Uniclass፣ OmniClass፣ UniFormat)
 summary: ለእያንዳንዱ ኤለመንትና ዓይነት የምደባ ኮድ ስጥ፤ ፕሮጀክቱ የሚጠቀምባቸውን ስርዓቶች ምረጥ፤ አብሮ በሚመጣው የ Uniclass ሰንጠረዦች ውስጥ ፈልግ፤ የቢሮህን የራሱን ፈቃድ ያለው ሰንጠረዥ ጫን፤ ኮዶቹን በሰንጠረዦች አሳይ። ኮዶቹ ለሌላ ሶፍትዌር በ IFC ፋይሉ ውስጥ ይጻፋሉ።
 keywords: ምደባ, መመደብ, ኮድ, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, ሰንጠረዥ, የኤለመንት ኮድ, የዓይነት ኮድ, ነባሪ ኮድ, IfcClassification, IfcClassificationReference, cobie, የሰንጠረዥ ዓምድ, csv, ፈቃድ, licence, license
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## ምን ያደርጋሉ

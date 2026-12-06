@@ -2,7 +2,7 @@
 title: Ukur jarak, luas muka dan lokasi dalam 3D
 summary: Ukur antara dua titik model IFC dengan penangkapan ke sudut dan tepi, baca selisih sepanjang X, Y dan Z, serta ukur luas muka datar.
 keywords: ukur, measure, measurement, pengukuran, jarak, distance, panjang, dimensi, luas, area, luas muka, face area, snap, sudut, corner, tepi, edge, meteran, penggaris, jarak bebas, lokasi, location, lintang, bujur, lat long, koordinat, georeferensi, konversi peta, EPSG, survei, easting, northing, WGS 84, datum
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## Yang akan Anda lakukan

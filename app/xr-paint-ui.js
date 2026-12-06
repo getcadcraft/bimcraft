@@ -244,5 +244,27 @@ export function mountXrPaint(ctx) {
     ctx.setPressed('views', true, 'saved-views');
   }
 
-  return { exportDae, openVr, openPaint, openViews };
+  // ---- Export › FBX (0.13 ORS5.2, lane mw-fbx): fbx-bim.js on cc-fbx (fbx-write.js = lib/fbx). Every element named, in its storey and
+  // building, with its colours, in metres, Y up; hidden elements and spaces are left out. No dialog: one click, one file. ----
+  async function exportFbx() {
+    const shown = models.filter((m) => m.visible !== false);
+    if (!ctx.viewer || ctx.mode !== 'ifc' || !shown.length) { status(t('fbx.none'), true); return; }
+    ctx.modelUi?.need3d();
+    status(t('fbx.making'));
+    try {
+      const F = await import('./fbx-bim.js');
+      const base = (ctx.ifcName || 'model').replace(/\.ifc$/i, '');
+      const { bytes, report } = await F.bimFbx(models, {
+        name: base, matrixOf: (mi) => ctx.viewer.modelMatrix(mi),
+        isHidden: (key) => ctx.viewer.vis.state(key) === HIDDEN,
+        progress: (d, n) => status(t('dae.progress', { done: d.toLocaleString(), total: n.toLocaleString() })),
+      });
+      const file = base + '.fbx';
+      fileHost.download(new Blob([bytes], { type: 'application/octet-stream' }), file, 'application/octet-stream');
+      window.bimcraftFbx.last = { file, report, bytes: bytes.length };
+      status(t('fbx.done', { name: file, n: report.elements, storeys: report.storeys, mats: report.materials, tris: report.triangles.toLocaleString() }));
+    } catch (err) { status(t('fbx.failed', { why: String(err.message || err) }), true); }
+  }
+
+  return { exportDae, exportFbx, openVr, openPaint, openViews };
 }

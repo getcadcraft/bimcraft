@@ -1,0 +1,20 @@
+{
+  "id": "syscabling",
+  "name": "Systems cabling",
+  "version": "0.13.1",
+  "apps": [
+    "bimcraft"
+  ],
+  "api": "1.4",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": [
+    "panel",
+    "storage"
+  ],
+  "description": "Low-voltage systems in the IFC model: place cameras, readers, switches, speakers and controllers with their ports, route each cable to its cabinet through conduit and tray, and check PoE budget, voltage drop, battery standby and spare ports. Everything is written into the model. An aid, not an approval.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "help": "./help/help.js",
+  "default": "off"
+}

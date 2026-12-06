@@ -1,7 +1,7 @@
 {
   "id": "dome-spec-eu",
   "name": "Dome spec: Europe",
-  "version": "0.12.1",
+  "version": "0.12.2",
   "apps": [
     "bimcraft",
     "cadcraft",

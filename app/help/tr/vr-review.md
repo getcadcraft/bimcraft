@@ -2,7 +2,7 @@
 title: Modeli bir VR kulaklığıyla inceleyin
 summary: IFC modelinde tam boyutta VR kulaklığıyla gezinin: etrafta hareket edin, dönün, ölçün, modeli kesip açın, resimli BCF sorunları yerleştirin, modeli masa üstü model olarak görün ve canlı bir oturumdaki diğer kişilerle buluşun.
 keywords: vr, sanal gerçeklik, kulaklık, webxr, xr, sürükleyici, quest, oculus, vive, index, pico, içinde gezin, gezinti, ışınlan, tasarım incelemesi, koordinasyon, inceleme, ölçüm, kesit, kes, sorun, sorunlar, bcf, masa üstü, ölçek maketi, varlık, avatar, canlı, birlikte
-from: 8994b36d
+from: 0c614a89
 ---
 
 {{ui:VR}} araç çubuğunda, modelin içine bir VR kulaklığıyla tam boyutta girmenizi sağlar. 3B görünümün kamerasının bulunduğu yerde, onun altındaki zeminde ve aynı yöne bakarak durursunuz. Kulaklık, 3B görünümde ne gösteriliyorsa onu gösterir: gizli katlar, öğeler ve modeller gizli kalır, boyanmış malzemeler de gelir. Hiçbir şey yüklenmez: tarayıcı bunu bu bilgisayarda (ya da kulaklığın kendi tarayıcısında) çizer.

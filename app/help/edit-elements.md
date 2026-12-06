@@ -22,6 +22,10 @@ Change what is in an IFC model: take out elements you do not want, copy a wall o
 5. Or press {{key:Mod+Shift+V}} ({{ui:More}}, {{ui:Paste in place}}): after a cut the elements go back exactly where they were; after a copy the copy goes right beside the originals.
 6. Click {{ui:Save as IFC}} to download the edited model.
 
+## Right-click for the same tools
+
+Right-click an element in the plan or the 3D view and a menu opens at the pointer: {{ui:Move}}, {{ui:Copy}}, {{ui:Rotate}}, {{ui:Mirror}}, {{ui:Align}}, {{ui:Array}}, {{ui:Delete}}, {{ui:Duplicate}} and {{ui:Pin}} or {{ui:Unpin}}, and {{ui:Split wall}} when the element is a wall. The element under the pointer is picked first. Each entry starts the same tool as the toolbar. Right-click on empty space for {{ui:Paste}}, {{ui:Paste in place}}, {{ui:Select all}} and {{ui:Fit}}. While a tool is running, a right-click works as before (in the plan it ends the wall you are drawing), and dragging with the right button still pans where your mouse style says so. {{key:Esc}} closes the menu.
+
 ## What goes with an element
 
 - **Parts:** a stair takes its flights, a curtain wall its panels, anything made of parts takes them all.
@@ -45,7 +49,7 @@ Change what is in an IFC model: take out elements you do not want, copy a wall o
 
 ## Common mistakes
 
-- **{{ui:Delete}} is greyed out.** Nothing is picked, or only storeys or spaces are. Point at it to read why.
+- **{{ui:Delete}} is grayed out.** Nothing is picked, or only storeys or spaces are. Point at it to read why.
 - **Paste says the elements came from another model.** You opened another model since you copied them. Open the first model again and copy them there.
 - **The pasted copy is on another floor.** The placing bar's {{ui:Storey}} decides where it goes; pick the storey before you click.
 

@@ -25,6 +25,6 @@ export function designProblems(r, hazard, { vmax = 6 } = {}) {
   if (r.ok === false) out.push(P('spk.supply', 'error', `The supply gives ${f2(r.availableBar)} bar at ${Math.round(r.qTotalLmin)} L/min; the system needs ${f2(r.requiredWithMarginBar)} bar.`, { part: 'supply', req: { op: '>=', value: f2(r.requiredWithMarginBar), unit: 'bar' }, found: { value: f2(r.availableBar), unit: 'bar' } }));
   if (r.minDensity < hazard.density - 0.02) out.push(P('spk.density', 'error', `The least served head gets ${f2(r.minDensity)} mm/min; the design density is ${hazard.density}.`, { part: 'density', req: { op: '>=', value: hazard.density, unit: 'mm/min' }, found: { value: f2(r.minDensity), unit: 'mm/min' } }));
   if (r.maxV > vmax) out.push(P('spk.velocity', 'warning', `Water moves at ${f1(r.maxV)} m/s in the fastest pipe; ${vmax} m/s is the limit set.`, { part: 'velocity', req: { op: '<=', value: vmax, unit: 'm/s' }, found: { value: f1(r.maxV), unit: 'm/s' } }));
-  out.push(P('spk.defaults', 'note', 'The design density, area, spacing and hose allowance are labelled defaults, and fitting losses are equivalent lengths in pipe diameters. Type the table of the standard in force and have the result reviewed.', { part: 'defaults' }));
+  out.push(P('spk.defaults', 'note', 'The design density, area, spacing and hose allowance are labeled defaults, and fitting losses are equivalent lengths in pipe diameters. Type the table of the standard in force and have the result reviewed.', { part: 'defaults' }));
   return out;
 }

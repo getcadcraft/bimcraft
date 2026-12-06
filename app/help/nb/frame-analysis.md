@@ -2,7 +2,7 @@
 title: Analyser den bærende rammen
 summary: Krefter, reaksjoner og nedbøyninger i modellens bjelker, søyler og avstivninger under lasttilfeller og kombinasjoner du angir, lagret i IFC. Et analysehjelpemiddel, ikke en normkontroll.
 keywords: analyse, enheter, fot og tommer, visningsenhet, konstruksjonsanalyse, dimensjoneringskontroller, utnyttelse, valset, sveiset, AISC 360, EN 1993-1-1, rammeanalyse, analytisk modell, stivhetsmetoden, laster, lasttilfelle, kombinasjon, egenlast, nyttelast, egenvekt, reaksjoner, bøyemoment, skjærkraft, normalkraft, nedbøyning, deformert form, opplager, leddet, innspent, frigjøring, rapport, pdf, csv, craftscript, frame3d, bjelker, søyler, staver
-from: b93b58c4
+from: 65507b1b
 ---
 
 Fanen {{ui:Analyse}} til høyre finner kreftene i den åpne modellens bjelker, søyler og avstivninger, reaksjonene ved søylefotene og hvor mye stavene bøyer seg, for lastene du gir den.

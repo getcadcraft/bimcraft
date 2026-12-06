@@ -2,7 +2,7 @@
 title: Massningsalternativ sida vid sida
 summary: Behåll flera massningsalternativ i samma modell, gör ett till aktuellt alternativ, kontrollera det mot tomtens byggnadsgränser och servitut, ta in massor från ModelCraft och utveckla det valda alternativet till väggar och bjälklag.
 keywords: massning, massa, alternativ, alternativuppsättning, skiss, koncept, konceptdesign, skede 2, alternativ, jämför alternativ, aktuellt alternativ, byggnadsmassa, tryck/dra, ModelCraft, CivilCraft, bruttoarea, fotavtryck, volym, utveckla massa, servitut, byggnadsgräns, avstånd från gräns
-from: 69a01459
+from: 5cf06f59
 ---
 
 ## Vad du gör

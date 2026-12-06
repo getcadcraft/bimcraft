@@ -1,5 +1,7 @@
 {
   "@locale": "gl",
+  "@name": "Galego",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "h": "Proba de exposición",
   "note": "As resinas e as impresoras difiren. Imprima a peza de proba unha vez en cada exposición da escaleira e quede coa exposición que conserve os piares finos e os buratos abertos máis nítidos.",
   "part": "Coloque a peza de proba na mesa",

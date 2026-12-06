@@ -2,7 +2,7 @@
 title: İsitmə və soyutma yüklərinin qiymətləndirilməsi
 summary: Hər otağın istilik itkisi, il ərzində dərəcə-günlər üzrə istiləşməsi və soyuducu pik yükü — modeldə onu məhdudlaşdıran elementlərdən və hər elementin U-dəyərindən, bütün girişləri göstərməklə. Layihə yardımçısıdır, uyğunluq hesablaması deyil.
 keywords: enerji, istilik, soyutma, istilik itkisi, istilik yükü, soyutma yükü, U-dəyəri, istilikkeçirmə əmsalı, dərəcə-günlər, hdd, ventilyasiya, hava dəyişməsi, daxili qazanclar, günəş qazancı, lambda, istilikkeçirmə, izolyasiya, ilkin layihə, analiz, otaqlar, məkanlar
-from: ec312d20
+from: 28bcb3f6
 ---
 
 {{ui:Gündüz işığı}} nişanında, {{ui:Hesabla}} düyməsindən sonra {{ui:İsitmə və soyutma yükləri}} bölməsini açın və {{ui:Yükləri hesablayın}} düyməsini basın. Hər otaq soyuq layihə günündə öz **istilik itkisini**, il ərzində **istiləşməsini** və isti gündə **soyuducu pik yükünü** alır. Heç nə göndərilmir; modeldə heç nə dəyişmir, yalnız U-dəyərini yazsanız.

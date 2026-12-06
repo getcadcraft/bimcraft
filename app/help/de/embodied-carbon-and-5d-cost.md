@@ -2,7 +2,7 @@
 title: Graue Emissionen und Kosten im Terminplan
 summary: Summieren Sie die grauen Emissionen des Modells aus einer offenen, bearbeitbaren Faktortabelle und verteilen Sie Preise über den 4D-Terminplan zu einer Kosten- und Cashflow-Kurve. Beides beginnt mit Werten, die Sie eingeben oder importieren.
 keywords: graue Emissionen, Carbon, CO2, kgCO2e, Emissionen, Faktortabelle, EPD, 5D, Kosten, Cashflow, S-Kurve, Terminkosten, Preise, Preise aus der Mengenermittlung
-from: 83e82840
+from: bda60204
 ---
 
 ## Graue Emissionen

@@ -2,7 +2,7 @@
 title: Területek és területhatárok
 summary: Mérje az épület bruttó vagy bérbe adható területét az Ön által rajzolt vagy a falakból átvett határvonalakon belül, és sorolja fel a területeket kimutatásban.
 keywords: terület, területek, területhatár, területséma, bruttó épületterület, GFA, bérbe adható, területalaprajz, területek kimutatása, falak kijelölése, nem zárt
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## Mit fog csinálni

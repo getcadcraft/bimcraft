@@ -39,6 +39,22 @@ With the ground in the model, stem walls and crawlspace footings follow it: alon
 
 **LandXML for CivilCraft** (in the Terrain row, or the ground's **Properties**) downloads the existing ground and the finished grade as a LandXML file. Open it in CivilCraft for real grading, drainage and earthwork.
 
+## From a point cloud or CivilCraft to editable ground
+
+The ground does not have to be rebuilt by hand between the apps. Pick the way that matches what you have.
+
+**From a scan, in one flow.** In the Point clouds add-on, open the cloud (LAS, LAZ, E57, PLY, PCD, XYZ or PTS) and run {{ui:Classify}} to find the ground points. In the {{ui:Make terrain}} section choose the {{ui:Ground detail}} and the {{ui:Body}}, then press {{ui:Make terrain}}. The terrain is made from the ground points of the cloud, and BimCraft says how many it kept and how far the cloud's ground points lie from the surface. The Terrain tool then asks about unit, system and datum as it does for any file. If the model has its ground already you are asked before it is replaced; the pad, the paving and the regions stay. See [Show a point cloud beside the model](topic:point-clouds).
+
+**From a file.** The Terrain tool's {{ui:Open a survey file…}} also opens E57, PLY, PCD, XYZ and PTS scans, and an IFC model that holds a ground surface (a terrain with a triangulated body, such as CivilCraft's IFC ground).
+
+**Ground detail.** Choose how many points the ground keeps: 20,000, 50,000, 100,000 (the start) or 200,000 (marked slower). A file with more points is thinned to the lowest point in each cell, and the result says how many it kept of how many were read and how far the points left out sit from the ground (typical and largest). More points follow the ground more closely and make each grading change slower.
+
+**Body.** The ground is a solid. Under {{ui:Body}} choose {{ui:Down to a level under the lowest point}} and type the {{ui:Depth under the lowest point}}, or {{ui:Constant thickness}} and type the {{ui:Ground thickness}}: the underside then follows the ground at that thickness. A constant thickness has to be above zero.
+
+**Sub-regions.** Choose {{ui:Region}} in the terrain tools and click its corners to mark a named area of the ground: {{ui:Lawn}}, {{ui:Gravel}}, {{ui:Planting}}, {{ui:Topsoil strip}}, {{ui:Paving base}} or {{ui:Other}}, each with its own {{ui:Name}} and {{ui:Depth}} (above zero). It needs at least three corners and has to lie over the ground. The region follows the grade, and {{ui:Properties}} gives its {{ui:Area (plan)}}, {{ui:Area on the slope}} and {{ui:Volume}}. Regions are kept when you save and open the file again.
+
+**From CivilCraft.** CivilCraft's ground comes across the site link (see [Neighboring buildings and the parcel from CivilCraft](topic:site-from-civilcraft)) as editable terrain. When it arrives it replaces the terrain in place and keeps your pads, paving and regions; one undo step puts the previous ground back.
+
 ## Good to know
 
 - The ground needs an IFC4 model, like every new building.

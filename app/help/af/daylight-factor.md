@@ -2,7 +2,7 @@
 title: Skat die dagligte in elke vertrek
 summary: Die gemiddelde dagligfaktor van elke vertrek uit sy vensters, sy binneoppervlakke en die lug wat elke venster sien, met die lughoek gemeet in die model. 'n Vroeë ontwerpskatting, nie 'n simulasie of 'n kodetoets nie.
 keywords: dagligte, dagligfaktor, gemiddelde dagligfaktor, adf, vertikale lugkomponent, vsc, sonwins, son, g-waarde, rooster, gesplete vloei, lugkomponent, intern gereflekteerde komponent, natuurlike lig, venster, beglazing, lughoek, versperring, oorskaduwing, balkon, oorhang, reflektansie, deurlaatbaarheid, vroeë ontwerp, ontleding, vertrekke, ruimtes
-from: 5f300a78
+from: e38556ad
 ---
 
 Die {{ui:Daylight}}-oortjie in die regterpaneel bereken elke vertrek se **gemiddelde dagligfaktor**: hoeveel van die lig van 'n bewolkte lug buite gemiddeld die vertrek bereik, as 'n persentasie. Dit lees die oop IFC-model se vertrekke (ruimtes) en vensters. Niks in die model word verander nie en niks word opgelaai nie.

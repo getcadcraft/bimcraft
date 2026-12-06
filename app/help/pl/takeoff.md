@@ -2,7 +2,7 @@
 title: Ilości do TakeoffCraft
 summary: Jedno kliknięcie wysyła ilości z modelu do TakeoffCraft — ściany według typu, dachy według powierzchni nachylonej, kalenice, naroża i doliny, fundamenty, drzwi i okna, szafki, urządzenia elektryczne, powierzchnię podłogi i listę cięcia tarcicy — zaznaczone na planie każdego poziomu, z zestawami kosztorysowymi pakietów branżowych przypisanymi do pozycji.
 keywords: przedmiar, obmiar, kosztorys, szacowanie, lista materiałów, zestawienie materiałów, takeoffcraft, ilości, powierzchnia ściany, powierzchnia dachu, kwadraty, ława fundamentowa, beton, cubic yards, lista cięcia, tarcica, pakiet branżowy, zestaw kosztorysowy
-from: c5a745af
+from: 62170c53
 ---
 
 ## Co zrobisz

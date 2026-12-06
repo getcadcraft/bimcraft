@@ -2,7 +2,7 @@
 title: Sistemet me perde: mure xhami në rrjetë, me shtylla ndarëse
 summary: Vizato një sistem perde si një mur ose vendose mbi një sipërfaqe, pastaj cakto vijat e rrjetës dhe shtyllat ndarëse. Ruhet si IfcCurtainWall me panelet dhe shtyllat e veta.
 keywords: sistem perde, mur perde, rrjetë perde, shtyllë ndarëse, xhami, vitrinë, mur xhami, panel, panel xhami, sipas sipërfaqes, sipërfaqe, masë, vijë rrjete, distancë, profil, traversë, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## Çfarë do të bësh

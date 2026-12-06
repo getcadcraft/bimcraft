@@ -2,7 +2,7 @@
 title: "Klimaattoekomsten: overstroming, hitte en natuurbrand in 2050 en 2080"
 summary: Draai de overstroming, het energiejaar en een natuurbrandscreening opnieuw met toekomstig klimaat (scenario's SSP2-4.5 en SSP5-8.5, jaren 2050 en 2080) uit een klimaatdatapakket, naast elkaar gepresenteerd als heden en toekomst.
 keywords: klimaat, klimaatverandering, toekomst, 2050, 2080, ssp, cmip6, scenario, zeespiegelstijging, overstroming, hitte, weerbestand, epw, morph, energyplus, natuurbrand, bosbrand, brandgevaarweer
-from: 224ecd08
+from: 2ca4d3c5
 ---
 
 De klimaatcijfers komen uit een **datapakket**, niet uit de app. Zet de add-on {{ui:Climate futures}} aan in Instellingen › Add-ons, of laad een eigen pakketbestand in het blok {{ui:Klimaattoekomst}}.

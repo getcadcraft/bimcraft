@@ -2,7 +2,7 @@
 title: Georujukan dengan sebarang unjuran
 summary: Beritahu BimCraft sistem peta mana koordinat model berada, daripada senarai EPSG penuh, mana-mana zon UTM, atau unjuran yang anda takrifkan sendiri, dan gunakannya untuk Lokasi, lapisan peta dan awan titik.
 keywords: unjuran, sistem koordinat, crs, epsg, utm, zon utm, unjuran tersuai, proj4, rentetan proj, prj, wkt, georujukan, georujuk, penukaran peta, ifcprojectedcrs, unjuran saya, latitud, longitud, easting, northing, lambert, gauss-kruger, state plane, grid nasional
-from: 6894c1f2
+from: 4fd6c36f
 ---
 
 Sesetengah pelan dilukis pada sistem peta yang tiada dalam senarai pendek: zon UTM, grid nasional, atau unjuran yang seseorang tuliskan sebagai takrifan teks. {{ui:Ukur}} › {{ui:Sistem koordinat…}} membolehkan anda menyatakan sistem yang digunakan oleh model.

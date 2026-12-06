@@ -35,5 +35,6 @@
   "room.model": "Patalpa iš modelio",
   "room.pick": "Pasirinkite patalpą…",
   "room.none": "Modelyje dar nėra patalpos",
-  "err.noroom": "Tos patalpos modelyje nebėra."
+  "err.noroom": "Tos patalpos modelyje nebėra.",
+  "hazard.option": "{label} — {density} mm/min virš {area} m²"
 }

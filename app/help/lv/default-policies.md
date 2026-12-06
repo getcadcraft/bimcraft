@@ -2,7 +2,7 @@
 title: "Noklusējuma politikas: iestatiet, ar ko sākas jauna ēka"
 summary: "Vienreiz norādiet, ar kādu sienas tipu, līmeņiem, pirmo lapu, LOD birkām, mērvienībām un rīku sākas jauna ēka metriskiem un imperiālajiem projektiem, un kopīgojiet politikas visā birojā kā mazu failu."
 keywords: "noklusējums, noklusējumi, noklusējuma politikas, politika, biroja standarts, biroja noklusējumi, veidne, jauna ēka, pirmais sienas tips, metriskā siena, mūris, LOD, attīstības līmenis, pirmā lapa, papīrs, mērogs, līmeņi, stāva augstums, līmeņu nosaukumi, sienas rīks, mērvienības, kopīgot, eksportēt, importēt, json"
-from: 42379aa5
+from: eeeb6b51
 ---
 
 ## Ko jūs darīsiet

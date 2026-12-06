@@ -2,7 +2,7 @@
 title: "Siyaasadaha caadiga ah: deji waxa dhismo cusub ku bilaabmo"
 summary: Mar hal mar sheeg nooca darbiga, dabaqyada, xaashida ugu horreysa, calaamadaha LOD, unugyada iyo qalabka dhismo cusub uu ku bilaabmo, mashaariicda metric iyo imperial, oo la wadaago siyaasadaha xafiiska sida fayl yar.
 keywords: caadi, default, siyaasadaha caadiga ah, siyaasad, heerka xafiiska, caadiyada xafiiska, qaab, dhismo cusub, darbiga ugu horreeya, metric, masonry, LOD, heerka horumarinta, xaashida ugu horreysa, paper, miisaan, dabaqyada, magacyada dabaqa, qalabka darbiga, unugyada, joogga dabaqa, wadaag, export, import, json
-from: 42379aa5
+from: eeeb6b51
 ---
 
 ## Waxa aad samayn doontaa

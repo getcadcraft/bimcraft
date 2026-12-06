@@ -2,7 +2,7 @@
 title: Estime a luz natural em cada ambiente
 summary: O fator médio de luz natural de cada ambiente a partir das suas janelas, das superfícies internas e do céu que cada janela vê, com o ângulo do céu medido no modelo. Uma estimativa de projeto inicial, não uma simulação nem uma verificação de norma.
 keywords: luz natural, fator de luz natural, fator médio de luz natural, adf, componente vertical de céu, vsc, ganho solar, sol, valor g, grade, fluxo dividido, componente de céu, componente refletido internamente, janela, envidraçamento, ângulo do céu, obstrução, sombreamento, sacada, beiral, refletância, transmitância, projeto inicial, análise, ambientes, espaços
-from: 5f300a78
+from: e38556ad
 ---
 
 A aba {{ui:Luz natural}} no painel direito calcula o **fator médio de luz natural** de cada ambiente: quanto da luz de um céu nublado lá fora chega ao ambiente, em média, em porcentagem. Ela lê os ambientes (espaços) e as janelas do modelo IFC aberto. Nada é alterado no modelo e nada é enviado.

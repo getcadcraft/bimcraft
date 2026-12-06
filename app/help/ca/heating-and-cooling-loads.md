@@ -2,7 +2,7 @@
 title: Estima les càrregues de calefacció i refrigeració
 summary: La pèrdua de calor de cada sala, la seva calefacció durant un any segons els graus-dia i el seu pic de refrigeració, a partir del que la limita al model i del valor U de cada element, amb totes les dades a la vista. Una eina de disseny, no un càlcul de conformitat.
 keywords: energia, calefacció, refrigeració, pèrdua de calor, càrrega de calor, càrrega de refrigeració, valor u, transmitància tèrmica, graus-dia, hdd, ventilació, renovacions d'aire, guanys interns, guany solar, lambda, conductivitat, aïllament, disseny inicial, anàlisi, sales, espais
-from: ec312d20
+from: 28bcb3f6
 ---
 
 A la pestanya {{ui:Llum natural}}, després de {{ui:Calcula}}, obriu {{ui:Càrregues de calefacció i refrigeració}} i feu clic a {{ui:Calcula les càrregues}}. Cada sala obté la seva **pèrdua de calor** en un dia de disseny fred, la seva **calefacció durant un any** i el seu **pic de refrigeració** en un de calorós. No es puja res; no canvia res al model tret que escriviu un valor U.

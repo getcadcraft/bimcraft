@@ -2,7 +2,7 @@
 title: Area dan batas area
 summary: Ukur luas bruto bangunan atau luas yang dapat disewakan di dalam garis batas yang Anda gambar atau ambil dari dinding, dan daftarkan area-area itu dalam jadwal.
 keywords: area, areas, batas area, skema area, luas bruto bangunan, luas lantai bruto, GFA, dapat disewakan, denah area, jadwal area, pilih dinding, tidak tertutup
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## Yang akan Anda lakukan

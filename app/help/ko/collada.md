@@ -2,7 +2,7 @@
 title: 모델을 Collada 또는 Google Earth용으로 내보내기
 summary: 열린 IFC 모델을 Blender 및 기타 3D 프로그램용 Collada(.dae) 파일로, 또는 지도 위 실제 위치에 배치된 Google Earth 패키지(.kmz)로 저장합니다.
 keywords: collada, dae, kmz, kml, google earth, blender, 내보내기, 위치 정보, 지리 참조, 위도, 경도, 위치, 3D 프로그램
-from: 81cfec09
+from: a8e0d703
 ---
 
 도구 모음의 {{ui:Collada}} 버튼(메뉴 및 리본 스타일에서는 파일 메뉴의 {{ui:Collada 내보내기 (.dae, .kmz)…}})은 현재 열린 내용을 Collada 1.4.1 형식으로 기록합니다. 표시된 모든 모델을 기록하며, 연합된 모델은 배치한 위치 그대로 기록합니다.

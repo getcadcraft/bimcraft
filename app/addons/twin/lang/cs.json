@@ -22,5 +22,7 @@
   "bt.fit.note": "Kontrola porovnává krabice zařízení s tělesy stěn, v půdorysu i ve výšce. Dveře a okna se nekontrolují a běh toku o stěnách neví.",
   "bt.carries": "Model budovy obsahuje místnosti, stěny a podlaží, ne chování strojů: rychlosti, časy a řídicí logiku určují rozvržení a panel níže. Nejde o bezpečnostní ověření.",
   "bt.undo.layout": "Rozvržení toku",
-  "bt.undo.anchor": "Umístění rozvržení toku"
+  "bt.undo.anchor": "Umístění rozvržení toku",
+  "bt.x": "X (mm)",
+  "bt.y": "Y (mm)"
 }

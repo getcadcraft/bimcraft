@@ -2,7 +2,7 @@
 title: Inviare la tubazione a un programma di analisi o isometrico, e rileggerla (PCF)
 summary: Scrivere le tratte di tubazione del modello come file di componenti di tubazione PCF, oppure leggere un file PCF da un programma di analisi delle tensioni o di isometrici e disegnarne le tubazioni come tratte.
 keywords: pcf, file di componenti di tubazione, analisi delle tensioni, isometrico, isometrici, esporta, importa, tubazione, impianto, tubo d'acciaio, spostare un lavoro, altro software
-from: 24f91355
+from: 428995f1
 ---
 
 ## Cosa si fa

@@ -2,7 +2,7 @@
 title: Upodobitev slike modela
 summary: Naredite dnevno sliko 3D pogleda: nebo, sonce na zemljepisni širini lokacije, mehke sence, steklena okna; z WebGPU sledenje žarkom na grafični kartici z nebesi, kamero, mešanjem svetlobe, barvno obdelavo, meglo in čakalno vrsto upodobitev.
 keywords: upodobitev, prednastavitev, prednastavitve, prednastavitev prizora, notranjost, zunanjost, pogled prereza, noč, en klik, upodabljanje, sledenje žarkom, sledeno žarkom, globalna osvetlitev, odsevi, lomi, visoka kakovost, fotorealistično, realistično, slika, png, nepremična slika, nebo, sonce, dnevna svetloba, sence, mehke sence, ambientna okluzija, steklo, okna, kovina, materiali, izpostavljenost, svetlost, oblačno, mrak, studio, predstavitev, vizualizacija, webgpu, odstranjevanje šuma, fizikalno nebo, hdri, ies, globinska ostrina, panorama, ravnovesje belega, mešanje svetlobe, elementi upodobitve, exr, 16-bitni png, megla, kavstike, čakalna vrsta upodobitev
-from: beb74cc7
+from: fe98df4c
 ---
 
 {{ui:Upodobitev}} na orodni vrstici naredi sliko 3D pogleda, ki je videti kot dnevna svetloba: nebo, sonce tam, kjer ga postavi zemljepisna širina lokacije, mehke sence, svetloba z vsega neba, ki temni kote, in barve, ki so lahko videti kot steklo ali kovina. Model in datoteka se ne spremenita.

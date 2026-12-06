@@ -2,7 +2,7 @@
 title: Qavatlar, boʻshliqlar va qirralarni koʻrsatish va yashirish
 summary: Bino ichini koʻrish uchun qavatlarni oʻchiring, xonalar va boʻshliqlarni koʻrsating, qirra chiziqlarini esa yoqing yoki oʻchiring.
 keywords: qavatlar, sathlar, poʻllar, yashirish, ajratish, xonalar, boʻshliqlar, ifcspace, qirralar, koʻrinish, kesim
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## Nima qilasiz

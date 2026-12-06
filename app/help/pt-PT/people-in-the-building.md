@@ -2,7 +2,7 @@
 title: Simular a circulação de pessoas no edifício
 summary: Uma evacuação ou as chegadas normais de um dia pelos seus compartimentos, portas e escadas, com filas onde o edifício se estreita, o percurso mais longo até uma saída a partir de cada compartimento e os resultados como Problemas. Um modelo aproximado de multidões para decisões de projeto, e não um certificado de segurança contra incêndios.
 keywords: pessoas, evacuação, saída de emergência, fuga, saída, distância de percurso, fila, multidão, fluxo, largura de porta, escadas, chegadas, estrangulamento, simulação, ocupantes, peão, e se, porta bloqueada
-from: 84aa8920
+from: 7edf7023
 ---
 
 A secção {{ui:Pessoas no edifício}} do painel da esquerda leva as pessoas pelos compartimentos, portas e escadas do modelo IFC aberto. Nada no modelo é alterado e nada é carregado.

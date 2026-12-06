@@ -2,7 +2,8 @@
 /** A deliberately small adapter. Every caller gets the same live enablement and action. No DOM-button forwarding. */
 export function createCommands({ state, actions, explain = () => {}, t = (k) => k }) {
   const open = () => t('ws.why.open'), wait = (s) => t(s?.placing ? 'ws.why.placing' : 'ws.why.busy');
-  const wallReason = s => !s.document ? open() : s.busy ? wait(s) : s.view?.kind !== 'plan' ? t('ws.why.wallplan') : !s.levels.length ? t('ws.why.nolevels') : s.wall?.placementError || '';
+  // owner 2026-12-04: Wall from the 3D view (as after New) is not refused: the action opens a floor plan first, as the ribbon's Draw tools do (engine.js engineRun)
+  const wallReason = s => !s.document ? open() : s.busy ? wait(s) : !s.levels.length ? t('ws.why.nolevels') : s.wall?.placementError || '';
   const typeReason = s => !s.document ? open() : s.busy ? wait(s) : s.wall?.placing ? s.wall.placementError || '' : !s.wall?.supported ? t('ws.why.typewalls') : !s.wall.sameType ? t('ws.why.onetype') : '';
   const definitions = {
     wall: { categories: ['floor-plan'], reason: wallReason },

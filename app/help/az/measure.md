@@ -2,7 +2,7 @@
 title: 3D-də məsafələri, səth sahələrini və yerləri ölçün
 summary: IFC modelinin iki nöqtəsi arasında künc və kənarlara tutulmaqla ölçün, X, Y və Z üzrə fərqi oxuyun və düz səthin sahəsini ölçün.
 keywords: ölç, ölçmə, məsafə, uzunluq, ölçü, sahə, səth sahəsi, tutma, künc, kənar, lent, xətkeş, təmizlik, yer, enlik, boylam, lat long, koordinatlar, georeference, xəritə çevrilməsi, EPSG, planalma, eastings, northings, WGS 84, datum
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## Nə edəcəksiniz

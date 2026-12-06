@@ -2,7 +2,7 @@
 title: Se flera IFC-modeller tillsammans
 summary: Lägg till fler IFC-filer i scenen, till exempel arkitektur, konstruktion och installationer, se dem i samma koordinater, flytta en, dölj en och välj vilken du redigerar.
 keywords: federera, federering, federerad modell, flera modeller, flera filer, kombinera, överlagring, samordning, disciplin, konstruktion, installationer, tekniska installationer, förskjutning, flytta modell, aktiv modell, lägg till en modell
-from: df0efbbf
+from: 39de34c6
 ---
 
 ## Vad du gör

@@ -2,7 +2,7 @@
 title: Georefereer met enige projeksie
 summary: Vertel BimCraft in watter kaartstelsel 'n model se koördinate is, uit die volle EPSG-lys, enige UTM-sone, of 'n projeksie wat jy self definieer, en gebruik dit vir Ligging, kaartlae en puntwolke.
 keywords: projeksie, koördinaatstelsel, crs, epsg, utm, utm-sone, eie projeksie, proj4, proj-string, prj, wkt, georefereer, georeferensie, kaartomskakeling, ifcprojectedcrs, my projeksies, breedtegraad, lengtegraad, oos-koördinaat, noord-koördinaat, lambert, gauss-kruger, state plane, nasionale rooster
-from: 6894c1f2
+from: 4fd6c36f
 ---
 
 Sommige planne word op 'n kaartstelsel geteken wat nie in 'n kort lys is nie: 'n UTM-sone, 'n nasionale rooster, of 'n projeksie wat iemand as 'n teksdefinisie neergeskryf het. {{ui:Meet}} › {{ui:Koördinaatstelsel…}} laat jou sê watter een die model gebruik.

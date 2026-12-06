@@ -35,5 +35,6 @@
   "room.model": "ክፍል ከሞዴሉ",
   "room.pick": "ክፍል ይምረጡ…",
   "room.none": "በሞዴሉ ውስጥ ገና ክፍል የለም",
-  "err.noroom": "ያ ክፍል ከአሁን በኋላ በሞዴሉ ውስጥ የለም።"
+  "err.noroom": "ያ ክፍል ከአሁን በኋላ በሞዴሉ ውስጥ የለም።",
+  "hazard.option": "{label} — {density} mm/min፣ ስፋት: {area} m²"
 }

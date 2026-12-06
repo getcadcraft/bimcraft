@@ -2,7 +2,7 @@
 title: Provjeri cijevi i zračne kanale u odnosu na konstrukciju
 summary: Pokreni gotove skupove kolizija cijevi i zračnih kanala sa zidovima, pločama, gredama i stubovima, nađi trase bliže konstrukciji nego što su njihova izolacija i zazor, i izlistaj otvore koje trase trebaju kroz zidove i ploče kao CSV i BCF.
 keywords: mep, kolizija, provjera kolizija, koordinacija, konstrukcija, zidovi, ploče, grede, stubovi, slobodan prostor, meka kolizija, izolacija, zazor, otvor, otvori, prodor, čaura, jezgro, građevinski radovi, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Šta ćeš uraditi

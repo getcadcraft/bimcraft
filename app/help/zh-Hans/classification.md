@@ -2,7 +2,7 @@
 title: 分类编码（Uniclass、OmniClass、UniFormat）
 summary: 为每个构件和类型赋予分类编码，选择项目使用的体系，搜索随应用提供的 Uniclass 表格，加载你所在公司自有的授权表格，并在明细表中显示编码。编码会写入 IFC 文件，供其他软件使用。
 keywords: 分类, 分类编码, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, 表格, 构件编码, 类型编码, 默认编码, IfcClassification, IfcClassificationReference, cobie, 明细表列, csv, 许可, 授权
-from: 222b94cd
+from: 206bb1fa
 ---
 
 ## 操作内容

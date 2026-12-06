@@ -2,7 +2,7 @@
 title: Paketat e tipeve: ndani llojet e mureve si skedarë të hapur
 summary: Ruani llojet e mureve me shtresat, materialet, etiketat dhe kodet e klasifikimit, dhe familjet, si një skedar të hapur (JSON i thjeshtë ose IFC), dhe shtojini te një projekt tjetër. Llojet e mureve të një skedari IFC nga një program tjetër gjithashtu mund të lexohen.
 keywords: paketë tipesh, tipe, lloj muri, ndaj, eksporto, importo, bibliotekë, format i hapur, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, materiale, shtresa, shabllon, standard zyre, familje
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## Çfarë do të bëni

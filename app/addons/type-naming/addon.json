@@ -1,0 +1,22 @@
+{
+  "id": "type-naming",
+  "name": "Type naming rules",
+  "version": "0.13.2",
+  "apps": [
+    "bimcraft"
+  ],
+  "api": "1.4",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": [
+    "panel",
+    "commands",
+    "files",
+    "storage"
+  ],
+  "description": "Name wall, floor, roof, ceiling, door, window and other types from rules: family name, type properties, layer materials and thicknesses (identical neighbours merged), your own word replacements and colour names. Check every old and new name with duplicates flagged, then rename in one undo step. Rule sets are JSON files a team can share, with metric and imperial starters and an optional PIN lock.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "help": "./help/help.js",
+  "default": "off"
+}

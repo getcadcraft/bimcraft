@@ -2,7 +2,7 @@
 title: Afișarea și ascunderea nivelurilor, spațiilor și muchiilor
 summary: Dezactivați niveluri ca să vedeți în interiorul unei clădiri, afișați camerele și spațiile și activați sau dezactivați liniile muchiilor.
 keywords: niveluri, etaje, pardoseli, ascundere, izolare, camere, spații, ifcspace, muchii, vizibilitate, secțiune
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## Ce veți face

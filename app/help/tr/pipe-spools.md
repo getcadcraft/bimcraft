@@ -2,7 +2,7 @@
 title: Çelik boru spool'ları ve spool sayfaları
 summary: Çelik alın kaynaklı bir boru hattını, seçtiğiniz en uzun uzunlukta ve yerleştirdiğiniz saha kaynaklarında spool'lara kesin, numaralandırın ve her spool için bir sayfayı (3B görünüm, kesim uzunlukları, bağlantı parçaları, kaynaklar, malzeme listesi) PDF ve CSV olarak indirin; kanallar düz parçalardan oluşan bir kesim listesi alır.
 keywords: spool, spool'lar, spool sayfası, izometrik, imalat, ön imalat, saha kaynağı, atölye kaynağı, alın kaynağı, kesim uzunluğu, kesim listesi, malzeme listesi, bom, çelik boru, schedule 40, hat numarası, kanal kesim listesi, kanal parçaları
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## Neler yapacaksınız

@@ -2,7 +2,7 @@
 title: Quyosh PV panellari, soya va yillik unum
 summary: Quyosh massivlarini tomlarga yoki yerga joylashtiring, ularni modeldan soyalang, yillik energiyani hisoblang, stringlarni oʻlchang va bir chiziqli sxema maʼlumotlarini tayyorlang. Barcha kiritilgan maʼlumotlar koʻrsatiladi; boshlangʻich modul va yoʻqotishlar umumiy.
 keywords: quyosh, pv, fotoelektrik, massiv, modul, tom, soya, unum, kWh, kWp, string oʻlchami, invertor, bir chiziqli, bir chiziqli sxema, egilish, azimut, qatorlar orasidagi masofa
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## Nima qilasiz

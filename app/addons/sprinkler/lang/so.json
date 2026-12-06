@@ -35,5 +35,6 @@
   "room.model": "Qol ka moodeelka",
   "room.pick": "Dooro qol…",
   "room.none": "Weli ma jiro qol moodeelka ku jira",
-  "err.noroom": "Qolkaasi ma aha mar dambe moodeelka ku jira."
+  "err.noroom": "Qolkaasi ma aha mar dambe moodeelka ku jira.",
+  "hazard.option": "{label} — {density} mm/min oo ku saabsan {area} m²"
 }

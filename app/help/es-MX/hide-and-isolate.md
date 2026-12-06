@@ -2,7 +2,7 @@
 title: Ocultar, aislar y ver a través de elementos
 summary: Designar varios elementos, ocultarlos, mostrar solo ellos o mostrarlos con todo lo demás transparente, y después restaurar todo.
 keywords: ocultar, aislar, transparente, fantasma, rayos X, mostrar todo, volver a mostrar, seleccionar varios, selección múltiple, clic con Ctrl, clic con Shift, visibilidad
-from: 97e98b8c
+from: 08748fc5
 ---
 
 ## Qué hará

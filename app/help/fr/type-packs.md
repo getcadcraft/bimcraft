@@ -2,7 +2,7 @@
 title: Lots de types : partager des types de murs en fichiers ouverts
 summary: Enregistrer les types de murs avec leurs couches, matériaux, étiquettes et codes de classification, ainsi que les familles, dans un seul fichier ouvert (JSON brut ou IFC), et les ajouter à un autre projet. Les types de murs d'un fichier IFC d'un autre programme peuvent aussi être lus.
 keywords: lot de types, types, type de mur, partager, export, import, bibliothèque, format ouvert, json, ifc, IfcWallType, IfcMaterialLayerSet, IfcProjectLibrary, matériaux, couches, gabarit, standard d'agence, familles
-from: e4c91331
+from: 95bd2a67
 ---
 
 ## Ce que vous allez faire

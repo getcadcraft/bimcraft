@@ -2,7 +2,7 @@
 title: Rámová analýza konštrukcie
 summary: Sily, reakcie a priehyby trámov, stĺpov a diagonál modelu pri zaťaženiach a kombináciách, ktoré nastavíte, uložené v IFC. Pomôcka na analýzu, nie kontrola podľa normy.
 keywords: analýza, jednotky, stopy a palce, zobrazovacia jednotka, konštrukčná analýza, kontroly návrhu, využitie, valcované, zvarované, AISC 360, EN 1993-1-1, rámová analýza, analytický model, metóda tuhosti, zaťaženie, zaťažovací prípad, kombinácia, stála záťaž, úžitková záťaž, vlastná tiaž, reakcie, ohybový moment, posúvajúca sila, normálová sila, priehyb, tvar deformácie, podpory, kĺbové, vetknuté, uvoľnenie, správa, pdf, csv, craftscript, frame3d, trámy, stĺpy, prvky
-from: b93b58c4
+from: 65507b1b
 ---
 
 Karta {{ui:Analýza}} vpravo zisťuje sily v nosníkoch, stĺpoch a diagonálach otvoreného modelu, reakcie v pätách stĺpov a to, ako veľmi sa prvky ohýbajú, pre zaťaženia, ktoré zadáte.

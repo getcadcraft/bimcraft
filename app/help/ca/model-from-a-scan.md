@@ -2,7 +2,7 @@
 title: Model a partir d'un escaneig
 summary: Pas a pas, des de l'escaneig làser fins als murs: obriu el núvol de punts al costat d'un edifici nou, alineu-lo amb un nivell i calqueu-ne els murs a la planta.
 keywords: escaneig, escaneig làser, núvol de punts, tal com s'ha construït, edifici existent, topografia, calcar, escaneig a BIM, model a partir d'un escaneig, tall, alinear, escairar, LAS, LAZ, E57, PLY
-from: ce3b9b37
+from: 9a2fee62
 ---
 
 ## Què faràs

@@ -2,7 +2,7 @@
 title: "Políticas predefinidas: defina com que começa um novo edifício"
 summary: Indique de uma vez o tipo de parede, os pisos, a primeira folha, as etiquetas LOD, as unidades e a ferramenta com que começa um novo edifício, para projetos métricos e imperiais, e partilhe as políticas pelo escritório como um pequeno ficheiro.
 keywords: predefinido, predefinições, políticas predefinidas, política, padrão do escritório, predefinições do escritório, modelo, novo edifício, primeiro tipo de parede, parede métrica, alvenaria, LOD, nível de desenvolvimento, primeira folha, papel, escala, pisos, altura do piso, nomes dos pisos, ferramenta parede, unidades, partilhar, exportar, importar, json
-from: 42379aa5
+from: eeeb6b51
 ---
 
 ## O que vai fazer

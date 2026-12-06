@@ -2,7 +2,7 @@
 title: Provedite ljude kroz zgradu
 summary: Evakuacija ili uobičajeni dolasci kroz vaše prostorije, vrata i stubišta, s redovima tamo gdje se zgrada sužava, najdužim hodom do izlaza iz svake prostorije i nalazima kao problemima. Gruba simulacija gužve za projektne odluke, a ne potvrda o protupožarnoj sigurnosti.
 keywords: ljudi, evakuacija, izlaz za evakuaciju, bijeg, izlaz, duljina hoda, red čekanja, gužva, tok, širina vrata, stubišta, dolasci, usko grlo, simulacija, osobe, pješak, što ako, zatvorena vrata
-from: 84aa8920
+from: 7edf7023
 ---
 
 Odjeljak {{ui:Ljudi u zgradi}} lijevog panela provodi ljude kroz prostorije, vrata i stubišta otvorenog IFC modela. Ništa se u modelu ne mijenja i ništa se ne učitava.

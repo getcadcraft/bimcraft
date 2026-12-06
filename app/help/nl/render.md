@@ -2,7 +2,7 @@
 title: Een afbeelding van het model renderen
 summary: Maak een daglichtafbeelding van de 3D-weergave: lucht, de zon op de breedtegraad van de locatie, zachte schaduwen, glasramen; met WebGPU, padtraced op de videokaart met luchten, een camera, lichtmenging, graderen, mist en een renderwachtrij.
 keywords: render, voorinstelling, voorinstellingen, scènevoorinstelling, interieur, exterieur, doorsnedeweergave, nacht, één klik, renderen, padtracing, straaltracing, globale verlichting, reflecties, breking, hoge kwaliteit, foto, fotorealistisch, realistisch, afbeelding, beeld, png, stilstaand beeld, lucht, zon, daglicht, schaduwen, zachte schaduwen, ambient occlusion, glas, ramen, metaal, materialen, belichting, helderheid, bewolkt, schemering, studio, presentatie, visualisatie, webgpu, ontruisen, fysieke lucht, hdri, ies, scherptediepte, panorama, witbalans, lichtmenging, renderelementen, exr, 16-bit png, mist, caustics, renderwachtrij
-from: beb74cc7
+from: fe98df4c
 ---
 
 {{ui:Renderen}} op de werkbalk maakt een afbeelding van de 3D-weergave die eruitziet als daglicht: een lucht, de zon waar de breedtegraad van de locatie hem plaatst, zachte schaduwen, licht van de hele lucht dat hoeken donkerder maakt, en kleuren die als glas of metaal kunnen lijken. Het model en het bestand worden niet gewijzigd.

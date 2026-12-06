@@ -2,7 +2,7 @@
 title: Ocelové spooly potrubí a listy spoolů
 summary: Rozřežte trasu ocelového potrubí na spooly nejdelší délky a na montážních svarech, které umístíte, očíslujte je a stáhněte list spoolu pro každý spool (pohled 3D, délky řezů, tvarovky, svary, kusovník) jako PDF a CSV; vzduchovody dostanou řezný plán rovných kusů.
 keywords: spool, spooly, list spoolu, izometrie, výroba, prefabrikace, montážní svar, dílenský svar, tupý svar, délka řezu, řezný plán, kusovník, bom, ocelové potrubí, schedule 40, číslo vedení, řezný plán vzduchovodů, kusy vzduchovodu
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## Co uděláte

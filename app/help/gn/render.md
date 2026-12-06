@@ -2,7 +2,7 @@
 title: Ojapo imagen modelo rehe
 summary: Ojapo imagen día luz ramo 3D vista-gui: cielo, sol ita latitud-pe, sombra blanda, vidrio ventana-kuéra; WebGPU ndive, tarjeta gráfica-pe trazado de rayos cielo, cámara, luz mezcla, gradación, niebla ha render cola.
 keywords: render, preset, presets, escena predefinida, interior, exterior, vista de corte, noche, un clic, renderizado, trazado de rayos, ray tracing, iluminación global, reflejos, refracción, alta calidad, foto, fotorrealista, realista, imagen, png, cielo, sol, luz de día, sombra, sombra blanda, oclusión ambiental, vidrio, ventanas, metal, materiales, exposición, brillo, nublado, atardecer, estudio, presentación, visualización, webgpu, reducir ruido, cielo físico, hdri, ies, profundidad de campo, panorama, balance de blancos, mezcla de luces, elementos de render, exr, png 16 bits, niebla, cáusticas, cola de render
-from: beb74cc7
+from: fe98df4c
 ---
 
 {{ui:Render}} barra de herramientas-pe ojapo imagen 3D vista-gui luz de día ramo: cielo, sol ita latitud-pe, sombra blanda, luz opa cielo-gui ha tono vidrio térã metal ramo. Modelo ha archivo ndoikóiva.

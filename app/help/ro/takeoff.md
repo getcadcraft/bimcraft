@@ -2,7 +2,7 @@
 title: Cantități către TakeoffCraft
 summary: Un clic trimite cantitățile modelului către TakeoffCraft — pereți pe tip, acoperișuri după suprafața înclinată, coame, custuri și văi, fundații, uși și ferestre, dulapuri, dispozitive electrice, suprafața pardoselii și lista de debitare a lemnului — marcate pe un plan al fiecărui nivel, cu ansamblurile pachetelor de meserii atașate articolelor.
 keywords: takeoff, extragere de cantități, antemăsurătoare, deviz, estimare, listă de materiale, listă de cantități, takeoffcraft, cantități, suprafață de pereți, suprafață de acoperiș, pătrate, fundație, beton, metri cubi, listă de debitare, lemn, pachet de meserie, ansamblu
-from: c5a745af
+from: 62170c53
 ---
 
 ## Ce veți face

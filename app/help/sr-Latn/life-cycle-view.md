@@ -2,7 +2,7 @@
 title: Pogledajte šta se troši tokom pedeset godina
 summary: Prozori, vrata, završne obrade i krov koje model sadrži, njihov vek trajanja, godine zamene, trošak po godini i sadašnja vrednost kada upišete cenu po jedinici.
 keywords: životni ciklus, vek trajanja, zamena, održavanje, trošak, sadašnja vrednost, diskont, inflacija, 50 godina, prozori, boja, krov, završne obrade, ceo životni vek
-from: 1b849545
+from: 389136eb
 ---
 
 Odeljak {{ui:Prikaz životnog ciklusa}} u levom panelu navodi šta model sadrži što se troši i kada se menja tokom perioda studije (u početku 50 godina). Ništa u modelu se ne menja.

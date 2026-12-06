@@ -2,7 +2,7 @@
 title: Porovnanie skenu s modelom a 4D harmonogramom
 summary: Posúďte každý prvok modelu voči otvorenému mračnu bodov (hotové, čiastočne, chýba, nedosiahnuté), zobrazte percento hotových, zafarbite model podľa nich a pri načítanom 4D harmonograme zoznam toho, čo zaostáva alebo predbieha 4D deň.
 keywords: sken, mračno bodov, postup, percento dokončenia, hotové, chýba, za harmonogramom, pred harmonogramom, 4D, postup na stavbe, odchýlka, skutočné zhotovenie, laserový sken, dron, porovnanie
-from: 6fdc9003
+from: e1bb2ce0
 ---
 
 Otvorte IFC, otvorte mračno bodov vedľa neho (pozri [Mračná bodov](topic:point-clouds)) a umiestnite ho na model. Sekcia {{ui:Porovnať sken s modelom}} sa zobrazí v pravom paneli, kým je mračno otvorené.

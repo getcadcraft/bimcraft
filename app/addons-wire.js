@@ -59,6 +59,10 @@ export function mountAddonsWire(ctx) {
     versionOf: (id) => { try { return window.ccAddonsFile?.stamp({}, [id])?.addons?.[id] || ''; } catch (e) { return ''; } },   // 0.8 AL.6: the account's version of the add-on, else its manifest's
     planPick,
     write: addonWrite,   // 0.7 API 1.1 (mep-07): model.write, one undo step through the Draw module
+    draw: addonDraw ? {   // api.draw (PR getcadcraft/bimcraft#22): the assistant's Draw tools for an add-on with the "draw" permission
+      ed: () => (ST.mode === 'ifc' ? ST.editor : null),
+      apply: (label, run, prefix = '') => addonWrite(run, { label: prefix + label }),
+    } : null,
     status: (text) => status(text),
     openIfc: (bytes, name) => open(new File([bytes], name), null),
     find: (sel) => root.querySelector(sel),
@@ -96,7 +100,10 @@ export function mountAddonsWire(ctx) {
         range: () => ST.workspace.openRange(),
         detail: (detail) => ST.workspace.setSettings({ detail }), scale: (scale) => ST.workspace.setSettings({ scale }),
         fit: () => ST.workspace.fit(),
-        wall: () => ST.workspace.startWall(), assembly: () => ST.workspace.editType(), structure: () => ST.workspace.editStructure(),
+        wall: async () => {   // owner 2026-12-04: from the 3D view (a new building, an opened file) the lowest floor plan opens first, then the wall starts
+          if (ST.workspace.state().view?.kind !== 'plan') { ST.workspace.activatePlan(); await new Promise((r) => requestAnimationFrame(() => r())); }
+          ST.workspace.startWall();
+        }, assembly: () => ST.workspace.editType(), structure: () => ST.workspace.editStructure(),
         cancel: () => ST.workspace.cancelWall(false), finish: () => ST.workspace.cancelWall(true),
       },
     });

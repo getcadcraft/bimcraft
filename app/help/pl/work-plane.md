@@ -2,7 +2,7 @@
 title: Płaszczyzna robocza: ustaw, pokaż, spójrz na nią wprost
 summary: Płaszczyzna robocza to płaszczyzna, której używają linie modelu, tekst modelu i Podgląd płaszczyzny roboczej. Ustaw ją na poziomie, ścianie, nazwanej płaszczyźnie odniesienia lub linii; pokaż ją w widokach; otwórz podgląd, aby rysować na pionowej płaszczyźnie.
 keywords: płaszczyzna robocza, ustaw płaszczyznę roboczą, pokaż płaszczyznę roboczą, płaszczyzna odniesienia, podgląd płaszczyzny roboczej, nazwana płaszczyzna, ściana, poziom, pionowa płaszczyzna, płaszczyzna pionowa, rysuj na ścianie, rysunek elewacji, przyciąganie, wyrównanie, płaszczyzna ref
-from: 8aceee1d
+from: 0a10b5c2
 ---
 
 ## Co zrobisz

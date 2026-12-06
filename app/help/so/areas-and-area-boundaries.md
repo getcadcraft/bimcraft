@@ -2,7 +2,7 @@
 title: Bedadka iyo xuduudaha bedka
 summary: Ku cabbir bedka guud ee dhismaha ama bedka kirada leh gudaha khadadka xuduudka aad sawirto ama ka qaadato darbiyada, oo liiska bedadka ku jira jadwal.
 keywords: bed, bedad, xuduudka bedka, habka bedka, bedka guud ee dhismaha, GFA, kiro, qorshaha bedadka, jadwalka bedadka, dooro darbiyada, aan la xidhin
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## Waxa aad samayn doontid

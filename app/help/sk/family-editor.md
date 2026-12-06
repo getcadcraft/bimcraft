@@ -2,7 +2,7 @@
 title: Úprava rodiny
 summary: Upravte parametre, vzorce a telesá rodiny, zobrazujte časti podľa parametra Áno / Nie, rezajte a spájajte telesá, pridajte im konektory pre potrubia a kanály a pozrite si výsledok nakreslený z IFC, ktoré sa uloží.
 keywords: editor rodiny, úprava rodiny, parameter, parametre, vzorec, vzorce, viditeľnosť, áno nie, teleso, telesá, kváder, vytlačenie, rotačné teleso, ťahanie po dráhe, profil, oblúk, booleovské operácie, rez, spojenie, rozdiel, zjednotenie, úchyt, úchyty, pracovná rovina, náčrt, nová rodina, konektor, konektory, port, porty, konektor potrubia, konektor kanála, odtok, prívod vody
-from: 1ab31c10
+from: ee52caf1
 ---
 
 ## Otvorenie editora

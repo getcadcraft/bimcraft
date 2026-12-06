@@ -2,7 +2,7 @@
 title: ပရောဂျက် bundle ဖွင့်ရန်
 summary: ပရောဂျက် bundle ဆိုသည်မှာ မော်ဒယ်၊ view များ၊ layout များနှင့် property group များပါသော zip တစ်ခု ဖြစ်သည်။ ဖွင့်ပါ၊ storey နှင့် layer များဖြင့် view ကို ပြပါ၊ layout ကို ဖွင့်ပါ၊ ပရောဂျက်၏ ကိုယ်ပိုင် group များတွင် property များကို ကြည့်ပါ။
 keywords: bundle, ပရောဂျက် bundle, ccbundle, zip, views, view မြေပုံ, layouts, layout စာအုပ်, layer ပေါင်းစပ်မှု, property groups, standards, pln, ပုံစံ
-from: b5b86e8f
+from: f027c25d
 ---
 
 ## ဘာလုပ်မလဲ

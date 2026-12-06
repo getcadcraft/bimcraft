@@ -2,7 +2,7 @@
 title: "Suriin ang init at lamig gamit ang EnergyPlus"
 summary: "Isulat ang model bilang EnergyPlus file, o patakbuhin ang EnergyPlus version 26.2.0 dito sa browser, at ihambing ang design load nito sa mabilisang tulong sa init at lamig. Pangalawang opinyon para sa early design, hindi compliance calculation."
 keywords: "energyplus, simulation ng enerhiya, design day, heating load, cooling load, weather file, epw, idf, thermal mass, taunang enerhiya, simulate"
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## Ano ang gagawin mo

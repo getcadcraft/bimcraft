@@ -26,7 +26,7 @@ Studio lists the programs it finds on this computer that can open the scene: usd
 | usdview | USD |
 | The computer's own program | Whatever the computer has for the file type |
 
-Studio only starts programs from this fixed list; it does not run anything the page asks for by name, and it never starts a program under the GNU GPL licence (see [Draw the picture with another program](topic:render-other-program#programs-cadcraft-never-runs)). Any program that reads USD or glTF opens the file from **A file for any program** above.
+Studio only starts programs from this fixed list; it does not run anything the page asks for by name, and it never starts a program under the GNU GPL license (see [Draw the picture with another program](topic:render-other-program#programs-cadcraft-never-runs)). Any program that reads USD or glTF opens the file from **A file for any program** above.
 
 :::note
 Twinmotion, Enscape and other visualization programs are not in the list: CadCraft has not been checked with them and makes no claim about them. A glTF or USD file from here is the route in; see the notes on [plug-in renderers](topic:model-for-rendering#enscape-and-other-plug-in-renderers).

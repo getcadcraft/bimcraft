@@ -35,5 +35,6 @@
   "room.model": "Моделден бөлмө",
   "room.pick": "Бөлмөнү тандаңыз…",
   "room.none": "Моделде али бөлмө жок",
-  "err.noroom": "Ал бөлмө моделде эми жок."
+  "err.noroom": "Ал бөлмө моделде эми жок.",
+  "hazard.option": "{label} — {density} mm/min, аянты {area} m²"
 }

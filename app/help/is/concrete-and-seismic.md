@@ -2,7 +2,7 @@
 title: Athuga steypta hluta og búa til jarðskjálftaálag
 summary: Settu upp steypta bjálka og súlur í opna líkaninu, athugaðu þær samkvæmt ACI 318-19, búðu til jafngilda hliðarkrafta samkvæmt ASCE 7-22 á stífum gólfum, og sjáðu hæðarskekkju. Hjálpartæki fyrir verkfræðing til yfirferðar.
 keywords: steypa, járnbent steypa, ACI 318, ACI 318-19, steypustyrktarjárn, bjálki, súla, skástífa, bindijárn, jarðskjálfti, jafngildur hliðarkraftur, ELF, ASCE 7-22, skekkja, hæðarskekkja, gólf, stíf skífa, hæðarþyngd, nýting, burðarvirki, verkfræðingur, greining
-from: 2f342e72
+from: 2b979335
 ---
 
 Blokkirnar {{ui:Steypuhlutar}} og {{ui:Jarðskjálftaálag}} á {{ui:Greining}}-flipanum athuga járnbenta steypta bjálka og súlur í opna IFC-líkaninu, og búa til hliðarkrafta jarðskjálfta á gólfum ramma þess. Þær eru sömu blokkir og í DetailCraft, keyrðar eftir greiningu {{ui:Greining}}-flipans, og vistaðar í IFC ásamt öðrum greiningarstillingum.

@@ -2,7 +2,7 @@
 title: Rasmni boshqa dastur bilan chizish
 summary: Bizning oʻz yoʻl kuzatuvchimiz Render rasmini chizadi; boshqa dastur uni faqat CadCraft Studio dagi render-dvigatel qoʻshimchasi orqali chiza oladi. Nima olib oʻtilishi va nega ayrim dasturlar hech qachon taklif qilinmasligi.
 keywords: render, dvigatel, tashqi dastur, qoʻshimcha dvigateli, studio, fon, navbat, usd, gltf, chizgan, blender, gpl
-from: 652b413c
+from: d7eb620b
 ---
 
 Rasm {{ui:Render}} da **bizning oʻz dvigatellarimiz** tomonidan chiziladi: {{ui:Tez}} va Yoʻl kuzatuvchi, brauzerda va CadCraft Studio da. Boshqa dastur faqat **render-dvigatel qoʻshimchasi** uni olib kelganda chizishi mumkin: qarang [Render dvigatelini qoʻshimcha orqali qoʻshish](topic:render-engine-addons). Sahnani boshqa dasturga olib borib u yerda ishlash uchun [Sahnani boshqa dasturda ochish](topic:render-open-in) yoki [Sahnani oʻyin dvigateliga yuborish](topic:render-unreal) dan foydalaning.

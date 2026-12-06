@@ -2,7 +2,7 @@
 title: Izigaba zephrojekthi, kusukela esidingweni kuze kube imiyalelo yesayithi
 summary: Qala ngesidingo esinezindawo ezihlosiwe bese ubona ukuthi ufinyelelwe noma imfushane njengoba udweba, qhathanisa izinketho zekhonsepthi ngakho, xhumanisa izichazi nemininingwane nezinhlobo, buyekeza amadrowing okukhiqiza bese urekhoda imiyalelo yesayithi ngezakhi.
 keywords: isidingo, ishedyuli yezindawo, indawo ehlosiwe, ifinyelelwe, imfushane, amagumbi, izinketho zekhonsepthi, izinketho, ubukhulu bomumo, isabelomali, isichazi, incazelo, umininingwane, umininingwane wokwakha, uhlobo, idrowing yokukhiqiza, ukubuyekeza, vumela, ngenisa kabusha, imiyalelo yesayithi, inguqulo, imbangela, endaweni, isigaba
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## Okuzokwenziwa nguwe

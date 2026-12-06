@@ -2,7 +2,7 @@
 title: Kuantiti kepada TakeoffCraft
 summary: Satu klik menghantar kuantiti model kepada TakeoffCraft — dinding mengikut jenis, bumbung mengikut luas condong, rabung, hip dan lembah, asas, pintu dan tingkap, kabinet, peranti elektrik, luas lantai dan senarai potongan kayu — ditanda pada pelan setiap aras, dengan himpunan pek dagangan pada item.
 keywords: takeoff, pengukuran kuantiti, anggaran, menganggar, senarai bahan, bil bahan, takeoffcraft, kuantiti, luas dinding, luas bumbung, square, asas, konkrit, cubic yards, senarai potongan, kayu, pek dagangan, himpunan
-from: c5a745af
+from: 62170c53
 ---
 
 ## Apa yang anda akan lakukan

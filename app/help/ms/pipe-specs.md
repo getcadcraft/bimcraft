@@ -2,7 +2,7 @@
 title: Spesifikasi paip, injap, damper dan keluarga pengilang
 summary: Sediakan spesifikasi paip anda sendiri (jadual saiz dengan bahan, sambungan dan kekasaran), disimpan dalam fail model; letakkan injap, penapis dan damper pada laluan; dan import model injap atau peralatan pengilang sebagai keluarga dengan port sambungan.
 keywords: spesifikasi paip, spesifikasi paip, spesifikasi perpaipan, kelas paip, paip tersuai, jadual saiz, tiub, tiub higienik, keluli tahan karat, jadual, diameter luar, ketebalan dinding, diameter dalam, kekasaran, kadaran tekanan, csv, json, import, eksport, hamparan, piawaian, bpe, din, en 10357, en 10255, injap, injap, injap rama-rama, injap pengimbang, injap kawalan, penapis, damper, damper isipadu, damper api, oem, pengilang, pembuat, keluarga, keluarga, port, sambungan, step, obj, gltf, ifc, radiator, konvektor, pemanas panel, pengendali udara, penyebar, gril
-from: bc2f7c4e
+from: 5ac7b7b4
 ---
 
 ## Apa yang anda akan lakukan

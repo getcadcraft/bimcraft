@@ -2,7 +2,7 @@
 title: Pozemok, budova na ňom a jej úrovne
 summary: Nakreslite obrys pozemku, umiestnite a otočte budovu na pozemku, pridajte úrovne v zadaných výškach alebo rozdeľte výšku budovy a kreslite na zvolenej úrovni.
 keywords: pozemok, stavebná čiara, odstup, vecné bremeno, právo prechodu, hranica pozemku, parcela, hranica, umiestnenie budovy, otočenie budovy, úrovne, podlažia, pridať úrovne, rozdelenie výšky, výška podlažia, IfcSite, IfcBuilding, IfcBuildingStorey, priestorová štruktúra
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Čo urobíte

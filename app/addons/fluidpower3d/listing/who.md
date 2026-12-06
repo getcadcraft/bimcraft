@@ -1,0 +1,3 @@
+- A hydraulic or pneumatic designer who wants the hoses, tubes and blocks of a machine in the 3D model, in step with the circuit.
+- A machine builder who needs hose cut lengths and tube bend lists from the model.
+- An engineer who keeps the fluid power circuit and the machine model together and wants the clash check to see the hoses.

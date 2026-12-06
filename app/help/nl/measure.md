@@ -2,7 +2,7 @@
 title: Afstanden, vlakoppervlakken en locaties in 3D meten
 summary: Meet tussen twee punten van een IFC-model met snappen op hoeken en randen, lees het verschil langs X, Y en Z af, en meet het oppervlak van een vlak.
 keywords: meten, meting, afstand, lengte, maatvoering, oppervlak, vlakoppervlak, snappen, hoek, rand, meetlint, liniaal, vrije ruimte, locatie, breedtegraad, lengtegraad, lat long, coördinaten, georeferentie, kaartconversie, EPSG, opmeting, Easting, Northing, WGS 84, datum
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## Wat u gaat doen

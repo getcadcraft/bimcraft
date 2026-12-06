@@ -2,7 +2,7 @@
 title: "Gardinsystemer: glasvægge på et gitter med sprosser"
 summary: "Tegn et gardinsystem som en væg, eller læg det på en flade, og angiv derefter gitterlinjerne og sprosserne. Det gemmes som en IfcCurtainWall med sine ruder og sprosser."
 keywords: gardinsystem, gardinvæg, gardingitter, sprosse, verglasning, butiksfacade, glasvæg, panel, rude, efter flade, flade, masse, gitterlinje, afstand, profil, tværsprosse, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## Hvad du gør

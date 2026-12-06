@@ -2,7 +2,7 @@
 title: "Výchozí zásady: nastavte, s čím začne nová budova"
 summary: Jednou nastavte, s jakým typem stěny, podlažími, prvním listem, značkami LOD, jednotkami a nástrojem začne nová budova, pro metrické i imperiální projekty, a sdílejte zásady v kanceláři jako malý soubor.
 keywords: výchozí, výchozí hodnoty, výchozí zásady, zásada, kancelářský standard, kancelářské výchozí hodnoty, šablona, nová budova, první typ stěny, metrická stěna, zdivo, LOD, úroveň rozpracovanosti, první list, papír, měřítko, podlaží, výška podlaží, názvy podlaží, nástroj stěna, jednotky, sdílení, export, import, json
-from: 42379aa5
+from: eeeb6b51
 ---
 
 ## Co provedete

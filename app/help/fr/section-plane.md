@@ -2,7 +2,7 @@
 title: Couper un modèle IFC avec un plan de coupe
 summary: Tranchez le modèle 3D par le dessus, l'avant ou le côté, ou ne gardez que ce qui se trouve dans une boîte de coupe ou dans un volume de plusieurs boîtes aux faces inclinées, pour voir l'intérieur ; déplacez la coupe en faisant glisser ou en saisissant une valeur, inversez-la et choisissez ce que la coupe montre.
 keywords: coupe, plan de coupe, boîte de coupe, poignées, glisser, marge, boîte de sélection, boîte de découpe, couper, découpage, trancher, coupe en plan, plan d'étage, façade, intérieur, inverser, décalage, volume de coupe, coupe en gradins, en L, incliner, coupe oblique, plan supplémentaire
-from: 6315e71a
+from: 404982de
 ---
 
 ## Ce que vous allez faire

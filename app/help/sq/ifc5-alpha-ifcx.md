@@ -2,7 +2,7 @@
 title: Hap dhe eksporto skedarë IFC5 alpha (IFCX)
 summary: Një opsion laboratorik për formatin e skedarit IFC5 alpha (.ifcx): hap një skedar me shtresat e tij, shiko çfarë nuk mundi të kontrollojë leximi, dhe eksporto modelet e hapura. Formati ende po ndryshon, prandaj lexo së pari.
 keywords: ifc5, ifcx, alpha, buildingsmart, json, shtresa, skemë, laborator, sasi, qto, eksport, import
-from: cffe1669
+from: 410b2b5e
 ---
 
 IFC5 alpha (skedari me mbaresën {{ui:.ifcx}}) është formati i skedarit që buildingSMART ende e projekton. Nuk është i përfunduar: skedarët, dhe leximi ynë i tyre, mund të ndryshojnë. Prandaj kjo është një opsion laboratorik, dhe prandaj leximi vjen i pari.

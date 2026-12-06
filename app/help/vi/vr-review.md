@@ -2,7 +2,7 @@
 title: Xem lại mô hình bằng tai nghe VR
 summary: Đi quanh mô hình IFC ở kích thước thật bằng tai nghe VR, xoay, đo, cắt mở, đặt vấn đề BCF kèm ảnh, xem mô hình dưới dạng mô hình để bàn và gặp những người khác trong phiên trực tiếp.
 keywords: vr, thực tế ảo, tai nghe, webxr, xr, nhập vai, quest, oculus, vive, index, pico, đi qua, đi bộ, dịch chuyển tức thời, rà soát thiết kế, phối hợp, rà soát, đo, mặt cắt, cắt, vấn đề, các vấn đề, bcf, mặt bàn, mô hình tỷ lệ, hiện diện, hình đại diện, trực tiếp, cùng nhau
-from: 8994b36d
+from: 0c614a89
 ---
 
 {{ui:VR}} trên thanh công cụ đưa bạn vào trong mô hình bằng tai nghe VR, ở kích thước thật. Bạn đứng tại vị trí camera của khung nhìn 3D, trên sàn ở phía dưới, hướng về cùng một phía. Tai nghe hiển thị những gì khung nhìn 3D hiển thị: tầng, cấu kiện và mô hình đang ẩn vẫn ẩn, vật liệu đã tô màu vẫn giữ nguyên. Không có gì được tải lên: trình duyệt vẽ mô hình trên máy tính này (hoặc trong trình duyệt của chính tai nghe).

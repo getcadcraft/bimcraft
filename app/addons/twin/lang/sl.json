@@ -22,5 +22,7 @@
   "bt.fit.note": "To preverja škatle opreme glede na telesa zidov, v tlorisu in v višini. Vrata in okna se ne preverjajo, tok pa ne pozna zidov.",
   "bt.carries": "Model stavbe vsebuje prostore, zidove in nivoje, ne pa tudi obnašanja strojev: hitrosti, časi in krmiljenje so tisti, ki so nastavljeni v postavitvi in na podoknu spodaj. Tukaj ni nobenega varnostnega preverjanja.",
   "bt.undo.layout": "Postavitev toka",
-  "bt.undo.anchor": "Mesto postavitve toka"
+  "bt.undo.anchor": "Mesto postavitve toka",
+  "bt.x": "X (mm)",
+  "bt.y": "Y (mm)"
 }

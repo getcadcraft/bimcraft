@@ -5,9 +5,11 @@
  * accessors for the variables mountModel() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
 import { PlanView } from './model-planview.js';
+import { rclickIds, openRclickMenu } from './rclick-menu.js';
+import { t } from './i18n.js';
 
 export function mountMuiLayout(ctx) {
-  const { MS, ui, S, ed, refresh, viewRange, setTool, onDown, onUp, onMove, onClick, onDbl, endChain, applyTyped, drawOverlay, host } = ctx;
+  const { MS, ui, S, ed, refresh, viewRange, setTool, onDown, onUp, onMove, onClick, onDbl, endChain, applyTyped, drawOverlay, host, selectedKeys, kb } = ctx;
 
   // ---- on / off, layout ----
   function canDraw() { return !!(ed() && host.model()); }
@@ -22,7 +24,7 @@ export function mountMuiLayout(ctx) {
     applyLayout();
     if (!S.on) { endChain(); setTool('select'); return; }
     if (!MS.pv) {
-      MS.pv = new PlanView(ui.canvas, { move: onMove, click: onClick, dblclick: onDbl, down: onDown, up: onUp, leave: () => { S.last = null; S.hover = null; host.coords?.()?.plan(null, ctx.level(), S.planM); host.coords?.()?.dodge?.(null); drawOverlay(); }, contextmenu: () => endChain() });
+      MS.pv = new PlanView(ui.canvas, { move: onMove, click: onClick, dblclick: onDbl, down: onDown, up: onUp, leave: () => { S.last = null; S.hover = null; host.coords?.()?.plan(null, ctx.level(), S.planM); host.coords?.()?.dodge?.(null); drawOverlay(); }, contextmenu: (p, e) => onContext(e, 'plan', MS.pv.hit(e.clientX, e.clientY)) });
       MS.pv.padBottom = 40;   // the status line
       // the Draw bar changes height with the tool; content it now covers is brought back into view (only a plan you have not moved)
       MS.pv.barBoxFn = () => { const c = ui.canvas.getBoundingClientRect(), b = ui.bar.getBoundingClientRect(); return b.width > 0 ? { w: b.right - c.left + 12, h: b.bottom - c.top + 12 } : null; };
@@ -31,6 +33,29 @@ export function mountMuiLayout(ctx) {
     }
     refresh(true);
   }
+  /**
+   * FX.767: a right-click on the model (the plan, or the 3D view with the element under the pointer: key | null).
+   * While a tool runs it keeps its meaning of today (the plan ends the wall chain being drawn) and no menu shows. Otherwise the
+   * element under the pointer is picked first (one already in the pick keeps the whole pick), and the shell's menu opens at the
+   * pointer: on an element Move, Copy, Rotate, Mirror, Align, Array, Split (a wall), Delete, Duplicate, Pin / Unpin; on
+   * empty space Paste, Paste in place, Select all, Fit. Each entry runs the command the toolbar has (window.ccInput.run).
+   * True when a menu opened.
+   */
+  function onContext(e, where, key) {
+    if (!canDraw()) return false;
+    if (S.tool !== 'select' || S.chain || S.placeHook || S.drag) { if (where === 'plan') endChain(); return false; }
+    if (typeof key === 'string' && key.startsWith('elevmark:')) key = null;   // a default elevation mark is not a model element (as a click)
+    const on = key !== null && key !== undefined;
+    if (on && !selectedKeys().includes(key)) host.select([key]);
+    const keys = on ? selectedKeys() : [];
+    const wall = keys.length === 1 && (S.data?.walls || []).some((w) => kb() + w.id === keys[0]);
+    let allPinned = false;
+    try { const p = window.bimcraftModify?.pinState?.(); allPinned = !!p && p.n > 0 && p.pinned === p.n; } catch (err) { allPinned = false; }
+    const ids = rclickIds({ onObject: on, wall, allPinned, where });
+    const m = openRclickMenu({ x: e.clientX ?? 0, y: e.clientY ?? 0, ids, kind: on ? 'object' : 'empty', label: t(on ? 'rclick.aria.object' : 'rclick.aria.empty'), run: (id) => window.ccInput?.run(id) });
+    return !!m;
+  }
+
   /** Split stacks the plan over the 3D view when side by side each half would be narrower than 20rem — a narrow window,
    *  wide side panels or a big interface size, where the Draw bar ran out of its half (0.6 DC.101). True when it changed. */
   function stackSplit() {
@@ -83,5 +108,5 @@ export function mountMuiLayout(ctx) {
     MS.pv.fit(cr ? { x0: cr[0], y0: cr[1], x1: cr[2], y1: cr[3] } : undefined);
   }
 
-  return { canDraw, show, stackSplit, syncLayoutGroup, applyLayout, viewMode, splitAt, fitPlan };
+  return { canDraw, show, stackSplit, syncLayoutGroup, applyLayout, viewMode, splitAt, fitPlan, onContext };
 }

@@ -2,7 +2,7 @@
 title: Ocena toplotnih in hladilnih obremenitev
 summary: Toplotna izguba vsake sobe, njeno ogrevanje v letu po stopinjskih dnevih in njen vrh hlajenja iz tega, kar jo omejuje v modelu, ter U-vrednosti vsakega elementa, z vsemi vnosi na ogled. Pripomoček za zasnovo, ne izračun skladnosti.
 keywords: energija, ogrevanje, hlajenje, toplotna izguba, toplotna obremenitev, hladilna obremenitev, U-vrednost, toplotna prehodnost, stopinjski dnevi, hdd, prezračevanje, menjave zraka, notranji dobitki, sončni dobitek, lambda, toplotna prevodnost, toplotna izolacija, zgodnja zasnova, analiza, sobe, prostori
-from: ec312d20
+from: 28bcb3f6
 ---
 
 V zavihku {{ui:Daylight}} po {{ui:Calculate}} odprite {{ui:Heating and cooling loads}} in kliknite {{ui:Work out the loads}}. Vsaka soba dobi svojo **toplotno izgubo** na hladen projektni dan, svoje **ogrevanje v letu** in svoj **vrh hlajenja** na vroč dan. Nič se ne pošlje; v modelu se nič ne spremeni, razen če vpišete U-vrednost.

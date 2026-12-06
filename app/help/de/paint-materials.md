@@ -2,7 +2,7 @@
 title: Materialien auf Wände, Böden und Dächer auftragen
 summary: Geben Sie Elementen ein Material wie Ziegel, Verkleidung, Schindeln, Holz oder Fliesen, auf dem ganzen Element oder nur auf einer Seite. Es wird in der IFC gespeichert und in gerenderten Bildern angezeigt.
 keywords: Farbe, Material, Materialien, Oberfläche, Oberflächen, Textur, Ziegel, Verkleidung, Schindeln, Dacheindeckung, Holz, Stein, Fliesen, Beton, Putz, Gras, Kies, Glas, Metall, Wandseite, innen, außen, Bodenbelag, Raum, Oberflächenstil
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Farbe}} in der Symbolleiste öffnet die Materialbibliothek über der 3D-Ansicht: Ziegel und Mauerstein, Verkleidung, Dacheindeckung, Holz, Stein, Fliesen, Beton, Putz, Gelände, Glas und Metall.

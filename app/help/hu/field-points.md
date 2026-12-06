@@ -2,7 +2,7 @@
 title: Pontok kitűzéshez és megvalósulási ellenőrzéshez
 summary: Számozza meg azokat a helyeket, ahová a munkacsapat a modellből kitűz — oszlopközéppontok, falvégek, rögzítőcsavarok, hüvelyek, bármely kiválasztott elem —, írja ki őket egy totálállomásnak, majd olvassa vissza a csapat megmért pontjait, és nézze meg, mi tér el.
 keywords: kitűzési pontok, kitűzés, kitűz, totálállomás, felmérés, pontfájl, csv, txt, pnezd, penzd, xyz, északi, keleti, magasság, megvalósult, ellenőrzés, tűrés, eltérés, rögzítőcsavarok, oszlopközéppontok, falvégek, hüvelyek, felmérési koordináták, térképi átalakítás
-from: acea9606
+from: 00e14a8c
 ---
 
 A {{ui:Points}} lap a jobb oldalon a megnyitott modellből létrehozza azokat a pontokat, amelyeket a munkacsapat a helyszínen kitűz, és ellenőrzi azokat a pontokat, amelyeket utána mérnek.

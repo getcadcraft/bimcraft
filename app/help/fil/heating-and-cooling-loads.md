@@ -2,7 +2,7 @@
 title: Kalkulahin ang heating at cooling load
 summary: Ang heat loss ng bawat silid, ang heating nito sa buong taon ayon sa degree-day, at ang cooling peak nito, mula sa mga hangganan nito sa model at sa U-value ng bawat element, na may nakikita ang bawat input. Design aid ito, hindi compliance calculation.
 keywords: enerhiya, heating, cooling, heat loss, heat load, cooling load, u-value, thermal transmittance, degree-days, hdd, bentilasyon, air changes, internal gains, solar gain, lambda, conductivity, insulation, early design, analysis, mga silid, mga space
-from: ec312d20
+from: 28bcb3f6
 ---
 
 Sa tab na {{ui:Daylight}}, pagkatapos ng {{ui:Calculate}}, buksan ang {{ui:Mga load ng pagpainit at paglamig}} at i-click ang {{ui:Kalkulahin ang mga load}}. Bawat silid ay makakakuha ng **heat loss** nito sa malamig na design day, ang **heating sa buong taon** nito, at ang **cooling peak** nito sa mainit na araw. Walang ina-upload; walang nagbabago sa model maliban kung mag-type ka ng U-value.

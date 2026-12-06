@@ -2,7 +2,7 @@
 title: Masas varianti, kas saglabāti līdzās
 summary: Saglabājiet vairākus masas variantus vienā modelī, padariet vienu par pašreizējo variantu, pārbaudiet to pret objekta būvlīnijām un servitūtiem, ievietojiet masas no ModelCraft un izstrādājiet izvēlēto variantu sienās un grīdās.
 keywords: masa, masas variants, variants, variantu kopa, shēma, koncepcija, koncepcijas projekts, 2. posms, alternatīvas, salīdzināt variantus, pašreizējais variants, ēkas masa, bīdīt vilkt, modelcraft, civilcraft, bruto grīdas platība, pamatne, tilpums, izstrādāt masu, servitūts, būvlīnija, atkāpe
-from: 69a01459
+from: 5cf06f59
 ---
 
 ## Ko jūs darīsiet

@@ -2,7 +2,7 @@
 title: Kontrola modelu podľa IDS klienta
 summary: Načítajte súbor .ids, ktorý ste dostali, a pred odovzdaním IFC uvidíte v Problémy každý prvok, ktorý mu nevyhovuje.
 keywords: ids, information delivery specification, buildingsmart, požiadavky, dodanie, kontrola, validácia, qa, eir, bep, vlastnosť, klasifikácia, materiál, verejné obstarávanie
-from: 7b960222
+from: bfb7e801
 ---
 
 ## Čo budete robiť

@@ -2,7 +2,7 @@
 title: Zidovi iz skupa planova (PDF ili skeniranje)
 summary: Pretvorite stranice PDF-a ili skenirane crteže u zidove, vrata i prozore, po jedan nivo za svaku stranicu, sa stranicom sačuvanom ispod svake osnove.
 keywords: pdf, planovi, skup planova, skeniranje, skenirani crtež, tiff, prenos, zidovi iz pdf-a, zidovi iz skeniranja, nivoi, stranice, razmera, vrata, prozori, smer otvaranja, podprozornik, podloga
-from: b70d9db7
+from: 1939c396
 ---
 
 ## Šta ćete uraditi

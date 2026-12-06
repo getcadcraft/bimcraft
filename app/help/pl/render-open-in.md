@@ -2,7 +2,7 @@
 title: Otwórz scenę w innym programie
 summary: Zapisz scenę jako plik USD lub glTF dla dowolnego programu, który je czyta, albo otwórz ją z Studio w programie na tym komputerze.
 keywords: otwórz w, usd, gltf, glb, eksport, program do renderowania, archviz, studio, usdview, wyślij, przekazanie, pakiet, folder unreal
-from: 0a6559ee
+from: 8252d4d7
 ---
 
 Wybierz pozycję **Otwórz w** na liście Silnik okna {{ui:Renderuj}}, aby przenieść scenę do innego programu. Nic nie wraca do modelu.

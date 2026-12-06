@@ -2,7 +2,7 @@
 title: Vérifier un modèle avec l'IDS d'un client
 summary: Chargez le fichier .ids que vous avez reçu et voyez dans Problèmes chaque élément qui ne le respecte pas, avant de livrer l'IFC.
 keywords: ids, spécification de livraison d'informations, buildingsmart, exigences, livraison, vérification, validation, assurance qualité, eir, bep, propriété, classification, matériau, marchés publics
-from: 7b960222
+from: bfb7e801
 ---
 
 ## Ce que vous allez faire

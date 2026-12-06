@@ -2,7 +2,7 @@
 title: Xeorreferenciar con calquera proxección
 summary: Indique a BimCraft en que sistema de mapa están as coordenadas dun modelo, desde toda a lista EPSG, calquera zona UTM ou unha proxección que defina vostede, e úseo para Localización, as capas do mapa e as nubes de puntos.
 keywords: proxección, sistema de coordenadas, crs, epsg, utm, zona utm, proxección personalizada, proj4, cadea proj, prj, wkt, xeorreferenciar, xeorreferenciación, conversión de mapa, ifcprojectedcrs, as miñas proxeccións, latitude, lonxitude, coordenada este, coordenada norte, lambert, gauss-kruger, state plane, rede nacional
-from: 6894c1f2
+from: 4fd6c36f
 ---
 
 Algúns planos debúxanse nun sistema de mapa que non está nunha lista curta: unha zona UTM, unha rede nacional, ou unha proxección que alguén escribiu como definición de texto. {{ui:Medir}} › {{ui:Sistema de coordenadas…}} permítelle dicir cal usa o modelo.

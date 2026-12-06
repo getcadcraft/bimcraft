@@ -2,7 +2,7 @@
 title: Merangka dinding, lantai, dan atap
 summary: Hasilkan stud, plat, header, balok lantai, kaso, atau kuda-kuda dari model dan simpan bersamanya; dibuat ulang ketika dinding, bukaan, lantai, atau atap berubah, dan jadwal Kayu adalah daftar potongnya.
 keywords: TJI, I-joist, tabel bentang balok, muat tabel, rangka, stud, plat, plat atas, header, stud raja, stud jack, trimmer, cripple, sill, blocking, sudut, sudut California, tee, balok lantai, rim joist, kaso, kaso pinggul, kaso lembah, kaso jack, papan rabung, balok langit-langit, collar tie, kuda-kuda, kayu, daftar potong, board feet, 2x4, 2x6, jarak, on center
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## Yang akan Anda lakukan

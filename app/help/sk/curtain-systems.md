@@ -2,7 +2,7 @@
 title: Závesné systémy: presklené steny na mriežke so štulpami
 summary: Nakreslite závesný systém ako stenu alebo ho položte na plochu, potom nastavte jeho mriežkové čiary a štulpy. Uloží sa ako IfcCurtainWall s tabuľami a štulpami.
 keywords: závesný systém, závesná stena, mriežka závesu, štulp, presklenie, predajná fasáda, sklenená stena, panel, tabuľa, podľa plochy, plocha, hmota, mriežková čiara, rozostup, profil, priečka, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## Čo budete robiť

@@ -25,7 +25,7 @@ const D2R = Math.PI / 180;
 export function bimcraftSymbolSets() {
   const reg = createSymbolSets();
   const problems = [];
-  const elec = reg.register({ id: 'electrical', version: 1, name: 'Electrical', nameKey: 'sym.set.electrical', license: 'Apache-2.0', source: 'The CadCraft Electrical add-on’s installation symbols (res-elec-symbols.js).',
+  const elec = reg.register({ id: 'electrical', version: 1, name: 'Electrical', nameKey: 'sym.set.electrical', license: 'Apache-2.0', source: 'The CadCraft Electrical add-on’s installation symbols (res-elec-symbols.js).', // i18n-ignore: stored source line of the symbol set
     categories: EL_GROUPS.map((g) => ({ id: g, name: g, nameKey: 'res.el.group.' + g })),
     symbols: EL_SYMBOLS.map((s) => ({ key: s.key, category: s.group, name: s.key, nameKey: 'res.el.kind.' + s.key, kind: 'symbol', ents: s.ents })) });
   problems.push(...elec.problems.map((p) => ({ ...p, set: 'electrical' })));
@@ -78,7 +78,7 @@ export function mountSymbols(modelUi) {
     phoneHide();
   }
   /** At phone width the palette is a sheet over the plan: it steps aside once a symbol is picked (Build › Symbol palette brings it back). */
-  function phoneHide() { try { if (window.matchMedia('(max-width: 640px)').matches) palette.hide(); } catch (e) { /* no matchMedia */ } }
+  function phoneHide() { try { if (window.matchMedia('(max-width: 640px)').matches) palette.hide(); } catch (e) { /* no matchMedia */ } } // i18n-ignore: CSS media query
   function place(p) {
     const sp = spotAt(p), sym = R.cur && registry.find(R.cur.set, R.cur.key);
     if (!sp || !sym) { A.host.status(tx('sym.err.none'), true); return; }

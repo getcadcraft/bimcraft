@@ -2,7 +2,7 @@
 title: Plano de trabajo: establecerlo, mostrarlo, mirarlo de frente
 summary: Plano de trabajo oiko modelo línea, modelo texto ha Visor de plano de trabajo ojeporúva. Establecelo nivel, cara, plano de referencia nominado térã línea-pe; mostrálo vista-kuéra-pe; ojepyrũ visor upright plano-pe ojapo jave.
 keywords: plano de trabajo, establecer plano de trabajo, mostrar plano de trabajo, plano de referencia, visor de plano de trabajo, plano nominado, cara, nivel, plano vertical, plano vertical, dibujar en muro, plano de elevación, snap, alineación, ref plane
-from: 8aceee1d
+from: 0a10b5c2
 ---
 
 ## Mba'e ojapóta

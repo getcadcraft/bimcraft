@@ -2,7 +2,7 @@
 title: Georeferencija su bet kuria projekcija
 summary: Nurodykite BimCraft, kokioje žemėlapio sistemoje yra modelio koordinatės — iš viso EPSG sąrašo, bet kurios UTM zonos arba jūsų pačių apibrėžtos projekcijos — ir naudokite ją Vietai, žemėlapio sluoksniams ir taškų debesims.
 keywords: projekcija, koordinačių sistema, crs, epsg, utm, utm zona, asmeninė projekcija, proj4, proj eilutė, prj, wkt, georeferencija, georeferencavimas, žemėlapio konvertavimas, ifcprojectedcrs, mano projekcijos, platuma, ilguma, rytai, šiaurė, lambert, gauss-kruger, valstijos plokštumos koordinatės, nacionalinis tinklelis
-from: 6894c1f2
+from: 4fd6c36f
 ---
 
 Kai kurie planai nubraižyti žemėlapio sistemoje, kurios nėra trumpame sąraše: UTM zonoje, nacionaliniame tinklelyje arba projekcijoje, kurią kažkas užrašė kaip tekstinį apibrėžimą. {{ui:Matuoti}} › {{ui:Koordinačių sistema…}} leidžia nurodyti, kurią sistemą naudoja modelis.

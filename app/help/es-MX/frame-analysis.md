@@ -2,7 +2,7 @@
 title: Analizar el marco estructural
 summary: Fuerzas, reacciones y deflexiones de las vigas, columnas y contravientos del modelo bajo los casos de carga y las combinaciones que usted defina, guardadas en el IFC. Es una herramienta de análisis, no una revisión de código.
 keywords: análisis, unidades, pies y pulgadas, unidad de visualización, análisis estructural, revisiones de diseño, aprovechamiento, laminado, soldado, AISC 360, EN 1993-1-1, análisis de marco, modelo analítico, método de rigidez, cargas, caso de carga, combinación, carga muerta, carga viva, peso propio, reacciones, momento flector, cortante, fuerza axial, deflexión, forma deformada, apoyos, articulado, empotrado, liberación, informe, pdf, csv, craftscript, frame3d, vigas, columnas, miembros
-from: b93b58c4
+from: 65507b1b
 ---
 
 La pestaña {{ui:Análisis}} de la derecha calcula las fuerzas en las vigas, columnas y contravientos del modelo abierto, las reacciones en los pies de columna y cuánto se deforman los miembros, para las cargas que usted indique.

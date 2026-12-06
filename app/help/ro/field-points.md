@@ -2,7 +2,7 @@
 title: Puncte pentru trasare și verificări as-built
 summary: Numerotați locurile pe care echipa le trasează din model — centre de stâlpi, capete de pereți, buloane de ancorare, manșoane, orice element alegeți —, scrieți-le pentru o stație totală, apoi citiți înapoi punctele as-built ale echipei și vedeți ce este în afara toleranței.
 keywords: puncte de trasare, trasare, trasare pe teren, stație totală, topografie, fișier de puncte, csv, txt, pnezd, penzd, xyz, nord, est, cotă, as-built, verificare, toleranță, abatere, buloane de ancorare, centre de stâlpi, capete de pereți, manșoane, coordonate topografice, conversie de hartă
-from: acea9606
+from: 00e14a8c
 ---
 
 Fila {{ui:Points}} din dreapta face punctele pe care o echipă le trasează pe teren din modelul deschis și verifică punctele pe care le măsoară după aceea.

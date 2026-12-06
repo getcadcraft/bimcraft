@@ -2,7 +2,7 @@
 title: Paka nyenzo kwenye kuta, sakafu na paa
 summary: Pa vipengele nyenzo kama matofali, ubao wa nje, vigae vya paa, mbao au vigae, kwenye kipengele kizima au upande mmoja tu, vikihifadhiwa kwenye IFC na kuonyeshwa kwenye picha zilizotengenezwa.
 keywords: paka, nyenzo, umaliziaji, umbile, matofali, ubao wa nje, vigae vya paa, mbao, jiwe, vigae, zege, plasta, nyasi, kokoto, kioo, chuma, upande wa ukuta, ndani, nje, umaliziaji wa sakafu, chumba, mtindo wa uso
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Paka}} kwenye upau wa zana hufungua maktaba ya nyenzo juu ya mwonekano wa 3D: matofali na vizuizi, ubao wa nje, paa, mbao, jiwe, vigae, zege, plasta, ardhi, kioo na chuma.

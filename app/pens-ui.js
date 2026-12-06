@@ -14,7 +14,8 @@
  * dimensions their pen. "Show pen colours in 3D" [data-pen-3d] paints the colour pens on the model in the 3D view (pens.js penColors).
  * Test hook: window.bimcraftPens = { state, add, clear, list, paint3d, keep, print }.
  */
-import { cleanOverride, penFor, penColors, readViewPens, setViewPens, PEN_CLASSES } from './pens.js';
+import { cleanOverride, penFor, penColors, readViewPens, setViewPens, readViewHands, setViewHand, PEN_CLASSES } from './pens.js';
+import { HAND_KEYS } from './hand-lines.js';
 import { readPrintStyle, setPrintStyle, modeIn, setActive, tableItems, PEN_ROWS } from './print-style.js';
 import { builtinTable, exportTable, readTableFile, setPens, penOf, LINEWEIGHTS, BUILTIN } from './plotstyle/plotstyle.js';
 import { readStyle } from './work-style.js';
@@ -36,7 +37,7 @@ const CSS = `.bc-pt-table { border-collapse: collapse; margin: .5rem 0; font-siz
 .bc-pt-table input[type=color] { width: 2.2rem; height: 1.6rem; padding: 0; border: 0; background: none; vertical-align: middle; }`;
 export function mountPens(modelUi) {
   if (typeof document !== 'undefined' && !document.getElementById('bc-pt-css')) { const st = document.createElement('style'); st.id = 'bc-pt-css'; st.textContent = CSS; document.head.append(st); }
-  const R = { legacy: load(), file: new Map(), print: { mode: '', table: null, name: '' }, scope: 'wall', weight: 2.5, dash: 'solid', color: '', show3d: false, painted: false };
+  const R = { legacy: load(), file: new Map(), hands: new Map(), print: { mode: '', table: null, name: '' }, scope: 'wall', weight: 2.5, dash: 'solid', color: '', show3d: false, painted: false };
   let A = null;
   const t = (...a) => A.t(...a);
   const W = () => { const ed = A.ed(); return ed ? new ModelWriter(ed.W, ed.api, ed.mid) : null; };
@@ -50,8 +51,20 @@ export function mountPens(modelUi) {
   function readFile() {
     const w = W();
     try { R.file = w ? readViewPens(w) : new Map(); } catch (e) { R.file = new Map(); }
+    try { R.hands = w ? readViewHands(w) : new Map(); } catch (e) { R.hands = new Map(); }
     try { R.print = w ? readPrintStyle(w) : { mode: '', table: null, name: '' }; } catch (e) { R.print = { mode: '', table: null, name: '' }; }
     setActive(printMode() === 'table' ? currentTable() : null);
+  }
+  /** MW.69: this view's line style { hand, strength } (ruled: none). */
+  const handOf = () => { fresh(); const k = viewKey(); return k ? R.hands.get(k) || null : null; };
+  function putHand(h) {
+    const k = viewKey();
+    if (!k || !A.ed()) { A.host.status(t('model.needs.ifc'), true); return false; }
+    let why = null;
+    A.commit(setViewHand(k, h), { label: t('model.pens.hand'), verb: t('model.verb.changed'), onError: (e, w) => { why = w; } });
+    if (why) { A.host.status(why, true); return false; }
+    readFile(); fill();
+    return true;
   }
   const printMode = () => { fresh(); return modeIn(R.print.mode, readStyle().print); };
   const currentTable = () => R.print.table || builtinTable('monochrome');
@@ -108,6 +121,9 @@ export function mountPens(modelUi) {
     if (n) n.textContent = t(legacy ? 'model.pens.count.browser' : 'model.pens.count', { n: list().length });
     const kp = q('[data-pen-keep]');
     if (kp) kp.hidden = !legacy;
+    const hs = q('[data-pen-hand]'), hr = q('[data-pen-handstr]'), h = handOf();
+    if (hs) hs.value = h ? h.hand : '';
+    if (hr) { hr.value = String(Math.round((h ? h.strength : 0.6) * 100)); hr.disabled = !h; }
     const pm = q('[data-pen-print]');
     if (pm) pm.value = R.print.mode || '';
     const tb = q('[data-pen-table]');
@@ -138,7 +154,13 @@ export function mountPens(modelUi) {
       const tb = el('select', { className: 'bc-mb-select', 'data-pen-table': '', 'aria-label': t('model.pens.pt') });
       tb.addEventListener('change', () => { if (!tb.value.startsWith('=')) setPrint({ table: tb.value }); });
       const ed = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-pen-tableedit': '', onClick: () => editTable() }, t('model.pens.pt.edit'));
-      row.querySelector('[data-pen-count]')?.before(keepB, el('label', {}, el('span', {}, t('model.pens.print')), ' ', pm), tb, ed, el('span', { className: 'bc-sub', 'data-pen-printnote': '' }));
+      const hs = el('select', { className: 'bc-mb-select', 'data-pen-hand': '', 'aria-label': t('model.pens.hand') },
+        el('option', { value: '' }, t('model.pens.hand.ruled')), ...HAND_KEYS.map((k) => el('option', { value: k }, t('model.pens.hand.' + k))));
+      const hr = el('input', { type: 'range', min: 0, max: 100, step: 5, value: 60, 'data-pen-handstr': '', 'aria-label': t('model.pens.hand.strength'), title: t('model.pens.hand.strength') });
+      const keepStr = () => (handOf()?.strength ?? 0.6);
+      hs.addEventListener('change', () => { putHand(hs.value ? { hand: hs.value, strength: keepStr() } : null); });
+      hr.addEventListener('change', () => { const h = handOf(); if (h) putHand({ hand: h.hand, strength: Number(hr.value) / 100 }); });
+      row.querySelector('[data-pen-count]')?.before(el('label', {}, el('span', {}, t('model.pens.hand')), ' ', hs, ' ', hr), keepB, el('label', {}, el('span', {}, t('model.pens.print')), ' ', pm), tb, ed, el('span', { className: 'bc-sub', 'data-pen-printnote': '' }));
     }
   }
   function setPrint(ch) {
@@ -226,6 +248,8 @@ export function mountPens(modelUi) {
     hint: () => 'model.hint.pens',
     typed: () => false,
     scene(scene) {
+      const hd = handOf();
+      if (hd && hd.strength > 0) scene.hand = { hand: hd.hand, strength: hd.strength, key: viewKey() };   // MW.69: drawn by hand; model-planview.js strokes the finished lines through hand-lines.js
       const ov = list();
       if (!ov.length) return;
       const D = A.S.data || {};
@@ -251,6 +275,6 @@ export function mountPens(modelUi) {
   });
   bind();
   addEventListener('bimcraft-workstyle', () => { readFile(); fill(); });
-  window.bimcraftPens = { state: R, add, clear: () => put([]), list, paint3d, keep, print: () => ({ mode: printMode(), table: printMode() === 'table' ? currentTable() : null }), setPrint, viewKey };
+  window.bimcraftPens = { state: R, handOf, setHand: putHand, add, clear: () => put([]), list, paint3d, keep, print: () => ({ mode: printMode(), table: printMode() === 'table' ? currentTable() : null }), setPrint, viewKey };
   return A;
 }

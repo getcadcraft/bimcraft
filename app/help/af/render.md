@@ -2,7 +2,7 @@
 title: Weergee 'n prent van die model
 summary: Maak 'n daglig-prent van die 3D-aansig: lug, die son by jou terrein se breedtegraad, sagte skaduwees, glasvensters; met WebGPU, padgevolg op die grafiese kaart met lug, kamera, ligmenging, kleurgradering, mis en 'n renderreeks.
 keywords: weergee, voorinstelling, toneel-voorinstelling, interieur, eksterieur, snitaansig, nag, een klik, weergee, padvolging, padgevolg, straalvolging, globale verligting, weerkaatsings, refraksie, hoë gehalte, foto, fotorealisties, realisties, prent, beeld, png, stilbeeld, lug, son, daglig, skaduwees, sagte skaduwees, omgewingsokklusie, glas, vensters, metaal, materiale, blootstelling, helderheid, bewolk, skemering, studio, aanbieding, visualisering, webgpu, ruisverwydering, fisiese lug, hdri, ies, veldtediepte, panorama, witbalans, ligmenging, weergee-elemente, exr, 16-bis png, mis, kaustieke, renderreeks
-from: beb74cc7
+from: fe98df4c
 ---
 
 {{ui:Weergee}} op die nutsbalk maak 'n prent van die 3D-aansig wat soos daglig lyk: 'n lug, die son waar die terrein se breedtegraad dit plaas, sagte skaduwees, lig van die hele lug wat hoeke donker maak, en kleure wat soos glas of metaal kan lyk. Die model en die lêer word nie verander nie.

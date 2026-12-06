@@ -204,5 +204,14 @@
   "ec.u.give.floor": "在熱損失中採用 U {si} W/m²K（最低樓層的{n}個樓板）",
   "ec.u.env.note": "天花板按鈕會將閣樓表的整組構造 U 值寫入每個屋頂元素（IfcRoof，以及類型為屋頂的樓板）；地板按鈕會將架高地板表的 U 值寫入最低樓層的樓板。各為一個復原步驟。閣樓下方的平天花板樓板不會寫入；若熱負載計算在此停止，請手動填入該數值。",
   "ec.u.done.roof": "已將 U {si} W/m²K（{u} Btu/h·ft²·°F）寫入{n}個屋頂元素。",
-  "ec.u.done.floor": "已將 U {si} W/m²K（{u} Btu/h·ft²·°F）寫入{n}個樓板。"
+  "ec.u.done.floor": "已將 U {si} W/m²K（{u} Btu/h·ft²·°F）寫入{n}個樓板。",
+  "ec.err.no-model": "請先開啟模型。",
+  "ec.err.u-range": "U值超出範圍。",
+  "ec.err.pack": "無法讀取節能規範套件：{why}",
+  "ec.lib.ribd.empty": "空白",
+  "ec.lib.ribd.stray_end": "第{n}行：結束標記沒有對應的物件",
+  "ec.lib.ribd.not_understood": "第{n}行：無法辨識",
+  "ec.lib.ribd.value": "第{n}行：無法辨識數值",
+  "ec.lib.ribd.not_closed": "最後一個物件尚未關閉",
+  "ec.lib.ribd.no_ruleset": "缺少規則集行"
 }

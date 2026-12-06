@@ -2,7 +2,7 @@
 title: "Kliimatulevikud: 2050 ja 2080 üleujutus, kuumus ja metsatulekahju"
 summary: Käivita üleujutus, energia-aasta ja metsatulekahju sõeluuring uuesti tuleviku kliimaga (stsenaariumid SSP2-4.5 ja SSP5-8.5, aastad 2050 ja 2080) kliimaandmepaketist, esitatuna praeguse kõrvale.
 keywords: kliima, kliimamuutus, tulevik, 2050, 2080, ssp, cmip6, stsenaarium, merepinna tõus, üleujutus, kuumus, ilmafail, epw, morf, energyplus, metsatulekahju, põlemine, tuleilm
-from: 224ecd08
+from: 2ca4d3c5
 ---
 
 Kliimaarvud tulevad **andmepaketist**, mitte rakendusest. Lülita sisse lisandmoodul {{ui:Kliimatulevikud}} jaotises Sätted › Lisandmoodulid või laadi oma pakettfail plokis {{ui:Kliimatulevik}}.

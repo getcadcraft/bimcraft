@@ -2,7 +2,7 @@
 title: Đánh dấu cấu kiện đã kiểm tra hoặc đã xác minh tại hiện trường
 summary: Một cấu kiện đọc từ PDF hoặc bản quét là chưa xác minh cho đến khi bạn kiểm tra. Đánh dấu cấu kiện là đã kiểm tra, hoặc đã xác minh tại hiện trường (LOD 500) kèm người đo, thời điểm và cách đo, rồi bàn giao một mô hình hoàn công cho biết cái nào là cái nào.
 keywords: chưa xác minh, đã xác minh, đã kiểm tra, xác minh tại hiện trường, hoàn công, as-built, lod 500, kết thúc, bàn giao, đo tại hiện trường, thước dây, laser, quét, khảo sát, công trình hiện có, cải tạo, đánh dấu đã kiểm tra, xác minh, giai đoạn 7
-from: df35d908
+from: a5c1e115
 ---
 
 ## Bạn sẽ làm gì

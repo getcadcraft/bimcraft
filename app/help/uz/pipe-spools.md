@@ -2,7 +2,7 @@
 title: Poʻlat quvur spullari va spul varaqlari
 summary: Poʻlat uchma-uch payvandli quvur trassasini eng uzun uzunlik boyicha va siz qoʻygan montaj payvandlari boʻyicha spullarga kesing, ularni raqamlang va har bir spul uchun varaqni (3D koʻrinish, kesish uzunliklari, fittinglar, payvandlar, materiallar roʻyxati) PDF va CSV sifatida yuklab oling; kanallar uchun toʻgʻri boʻlaklar kesish roʻyxati olinadi.
 keywords: spul, spullar, spul varaqlari, izometrik, tayyorlash, oldindan tayyorlash, montaj payvandi, ustaxona payvandi, uchma-uch payvand, kesish uzunligi, kesish roʻyxati, materiallar roʻyxati, bom, poʻlat quvur, jadval 40, liniya raqami, havo kanali kesish roʻyxati, kanal boʻlaklari
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## Nima qilasiz

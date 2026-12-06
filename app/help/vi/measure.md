@@ -2,7 +2,7 @@
 title: Đo khoảng cách, diện tích mặt và vị trí trong 3D
 summary: Đo giữa hai điểm của một mô hình IFC với bắt điểm vào góc và cạnh, đọc chênh lệch theo X, Y và Z, và đo diện tích của một mặt phẳng.
 keywords: đo, phép đo, khoảng cách, chiều dài, kích thước, diện tích, diện tích mặt, bắt điểm, góc, cạnh, thước dây, thước, khoảng hở, vị trí, vĩ độ, kinh độ, tọa độ, tọa độ địa lý, chuyển đổi bản đồ, EPSG, khảo sát, tọa độ đông, tọa độ bắc, WGS 84, hệ quy chiếu
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## Bạn sẽ làm gì

@@ -2,7 +2,7 @@
 title: Inserire un'immagine sotto la pianta
 summary: Posizionare un'immagine PNG, JPEG o WebP (una planimetria scansionata, uno schizzo, una foto del sito, una vista aerea) sotto la pianta di un piano o su un piano verticale, scalarla con due punti, spostarla, ruotarla, sfumarla e bloccarla, vederla in 3D e nel PDF della pianta, e conservarla accanto al modello in un pacchetto.
 keywords: immagine, sfondo, PNG, JPEG, WebP, scansione, schizzo, foto, vista aerea, planimetria del sito, scala, opacità, blocca, sottofondo, ricalco
-from: e3c78d1f
+from: 2f5ff5b4
 ---
 
 ## Posizionare un'immagine

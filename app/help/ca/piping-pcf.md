@@ -2,7 +2,7 @@
 title: Envia tub a un programa d'esforços o isomètric, i llegeix-lo de nou (PCF)
 summary: Escriviu els recorreguts de tub del model com a fitxer de components de canonada PCF, o llegiu un fitxer PCF d'un programa d'esforços de tub o d'isomètrics i dibuixeu-ne el tub com a recorreguts.
 keywords: pcf, fitxer de components de canonada, esforços de tub, isomètric, isomètrics, exporta, importa, canonada, planta, tub d'acer, mou un projecte, altre programari
-from: 24f91355
+from: 428995f1
 ---
 
 ## Què farà

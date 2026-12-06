@@ -2,7 +2,7 @@
 title: Varijante masa jedna uz drugu
 summary: Čuvajte više varijanti masa u istom modelu, postavite jednu kao trenutačnu, provjerite je prema građevinskim pravcima i služnostima lokacije, uvezite masu iz ModelCraft i razradite odabranu varijantu u zidove i podove.
 keywords: masa, varijanta, varijante, skup varijanti, shema, koncept, idejno rješenje, faza 2, alternative, usporedba varijanti, trenutačna varijanta, masa zgrade, potisni/povuci, modelcraft, civilcraft, bruto površina, tlocrtna površina, volumen, razrada mase, služnost, građevinski pravac, povlačenje
-from: 69a01459
+from: 5cf06f59
 ---
 
 ## Što ćete raditi

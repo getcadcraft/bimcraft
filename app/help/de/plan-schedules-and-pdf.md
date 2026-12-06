@@ -1,115 +1,120 @@
 ---
-title: Listen, Bemaßung und PDF des Grundrisses
-summary: Tür-, Fenster-, Wand- und Raumlisten, die sich beim Zeichnen ändern, Bemaßungen im Grundriss, und der Grundriss einer Ebene als PDF in einem Standardmaßstab gespeichert.
-keywords: Liste, Türliste, Fensterliste, Wandliste, Raumliste, Mengen, Mengenermittlung, Fläche, csv, Tabellenkalkulation, Bemaßung, Maß, drucken, PDF, plotten, Maßstab, 1/4", 1:50, Blatt
-from: d97cd16e
+title: Listen, Bemaßungen und ein PDF des Grundrisses
+summary: Tür-, Fenster-, Wand- und Raumlisten, die sich beim Zeichnen ändern, Bemaßungen im Grundriss und der Grundriss eines Geschosses als PDF in einem Standardmaßstab gespeichert.
+keywords: Liste, Türenliste, Fensterliste, Wandliste, Raumliste, Mengen, Massenermittlung, Fläche, CSV, Tabellenkalkulation, Bemaßung, Maß, drucken, PDF, plotten, Maßstab, 1/4", 1:50, Blatt
+from: 2167f7d9
 ---
 
 ## Was Sie tun
 
-Sehen, was das gezeichnete Gebäude ergibt, während Sie zeichnen: wie viele Türen und Fenster jeder Größe, wie viel Wand jedes Typs, wie groß jeder Raum ist. Setzen Sie Bemaßungen in den Grundriss und speichern Sie ihn als PDF zum Drucken oder Versenden.
+Sehen Sie, was das Gebäude, das Sie zeichnen, ergibt, während Sie es zeichnen: wie viele Türen und Fenster jeder Größe, wie viel Wand jeder Art, wie groß jeder Raum ist. Setzen Sie Bemaßungen in den Grundriss und speichern Sie ihn als PDF zum Drucken oder Senden.
 
 ## Listen
 
-Mit eingeschaltetem {{ui:Zeichnen}} zeigt **Listen** im linken Bereich jeweils eine Tabelle:
+Mit eingeschaltetem {{ui:Zeichnen}} zeigt {{ui:Listen}} im linken Bereich jeweils eine Tabelle:
 
-- **Türen** und **Fenster**: jede nach ihrer Kennzeichnung (D1, D2 … und W1 …, beim Platzieren vergeben), ihrem Typ, Breite, Höhe (und Brüstung), Ebene und der Wand, in der sie liegt.
-- **Wände nach Typ**: für jeden Wandtyp die Anzahl der Wände, ihre Dicke, ihre Gesamtlänge und ihre Seitenfläche als **Bruttofläche**, **Abzüge** und **Nettofläche**, mit einer Summe.
-- **Räume**: Nummer, Name, Ebene, Fläche und Umfang, mit der Gesamtfläche.
-- **Böden**: jeder Boden mit Ebene, Art und Dicke sowie Brutto-, Abzugs- und Nettofläche.
-- **Oberflächen**: jede Oberflächenschicht der Wandtypen (nach Material und Wandseite) und die Decken, mit der Anzahl der Flächen sowie Brutto, Abzügen und Netto.
-- **Wandtypen: Mengenermittlungsdaten**: was einmal je Wandtyp eingegeben wurde (Einheit, Mörtel, Satz), mit der Anzahl der Wände, ihrer Länge und Nettofläche sowie dem Satz mal der gemessenen Menge. Siehe [Wandaufbauten](topic:wall-assemblies).
+- **Türen** und **Fenster**: jede nach ihrer Marke (D1, D2 … und W1 …, so vergeben, wie Sie platzieren), ihrem Typ, ihrer Breite, Höhe (und Brüstung), ihrem Geschoss und der Wand, in der sie liegt.
+- **Wände nach Typ**: für jeden Wandtyp, wie viele Wände, ihre Dicke, ihre Gesamtlänge und ihre Seitenfläche als **Bruttofläche**, **Abzüge** und **Nettofläche**, mit einer Summe.
+- **Räume**: Nummer, Name, Geschoss, Fläche und Umfang, mit der Gesamtfläche.
+- **Böden**: jeder Boden mit seinem Geschoss, seiner Art und Dicke sowie seiner Brutto-, Abzugs- und Nettofläche.
+- **Spanndecken**: eine Zeile für jede Decke, die auf Spanndecke gesetzt ist: Geschoss und Raum, Folienbahnen, Nahtlänge, Folie zu bestellen, Profillänge und Stäbe, innere und äußere Ecken, Plattformen und die fertige Höhe, mit Summen. Wie diese gezählt werden, steht in [Räume, Böden, Decken und Dächer](topic:floors-and-roofs).
+- **Balken-Stein-Decken**: eine Zeile für jeden Boden, der auf Balken und Stein gesetzt ist: Geschoss, Fläche, Balken, Gesamtlänge der Balken, Steine ganz und geschnitten und die Ausgleichsschicht in m3, mit Summen; und **Balken nach Länge zur Bestellung** für das ganze Projekt. Es zählt; es prüft nicht Spannweite, Last oder Durchbiegung. Siehe [Böden und Dächer](topic:floors-and-roofs).
+- **Sonnenschutz**: eine Zeile für jedes Fenster mit einem Sonnenschutz: Fenstermarke, Ebene, Art, Breite, Vorsprung oder Lamellentiefe, das Maß für vollen Schatten, beschattet und die verwendete Sonnenhöhe. Nur für den Sonnenhöchststand am längsten Tag berechnet; es ist keine Energie- oder Tageslichtberechnung. Siehe [Türen und Fenster](topic:doors-and-windows).
+- **Beläge**: jede Belagsschicht der Wandtypen (nach Material und Wandseite) und der Decken, mit der Anzahl der Flächen und Brutto, Abzügen und Netto.
+- **Wandtypen: Massendaten**: was einmal für jeden Wandtyp eingegeben wurde (Einheit, Mörtel, Satz), mit der Anzahl der Wände, ihrer Länge und Nettofläche, und dem Satz mal der gemessenen Menge. Siehe [Wandaufbauten](topic:wall-assemblies).
 
-- **Oberflächen nach Raum**, **Oberflächen nach Wand**, **Oberflächen nach Zone** und **Oberflächenmengen**: was jeden Raum bedeckt, mit Flächen, Fliesenanzahl einschließlich Zuschnitten und Untergrundvolumen. Siehe [Raumoberflächen und Oberflächenlisten](topic:room-finishes).
-- Eigene **Zusammenstellungen**: eine Liste, die Sie gruppiert, summiert und unter einem Namen gespeichert haben. Siehe [Listen anordnen, speichern und exportieren](topic:schedule-layouts).
+- **Beläge nach Raum**, **Beläge nach Wand**, **Beläge nach Zone** und **Belagsmengen**: was jeden Raum bedeckt, mit Flächen, Fliesenanzahlen einschließlich Schnitten und Untergrundvolumen. Siehe [Raumbeläge und Belagslisten](topic:room-finishes).
+- Ihre eigenen **Einrichtungen**: eine Liste, die Sie gruppiert, summiert und unter einem Namen gespeichert haben. Siehe [Eine Liste anlegen, speichern und exportieren](topic:schedule-layouts).
 
-Die Tabellen ändern sich mit jeder Bearbeitung. Klicken Sie auf eine Zeile oder eine einzelne Zahl, um die Elemente zu wählen, aus denen sie stammt. **CSV herunterladen** speichert die Tabelle zum Öffnen in einer Tabellenkalkulation; **Excel herunterladen** und **Für Google Sheets kopieren** stehen darunter. **Raumoberflächen** und **Spezifikation** ([Spezifikation aus dem Modell schreiben](topic:specification)) öffnen sich von derselben Stelle aus.
+**Ein Modell aus einem anderen Programm.** Wenn Sie eine IFC-Datei öffnen, statt das Modell zu zeichnen, listen **Türen**, **Fenster**, **Wände nach Typ** und **Räume** auch die eigenen Türen, Fenster, Wände und Räume der Datei auf. Ihre Größen kommen vom Element selbst (die Gesamtbreite und -höhe einer Tür), sonst aus den Mengensätzen der Datei, sonst werden sie aus der Form des Elements gemessen: Länge und Dicke einer Wand aus dem kleinsten Rechteck darum im Grundriss, ihre Höhe aus ihrer Form. Die Fläche eines Raums ist die eigene Nettobodenfläche der Datei, wenn sie eine angibt, sonst wird sie aus dem Umriss des Raums gemessen. Die Marke ist die Kennzeichnung des Elements oder sein Name.
+
+Die Tabellen ändern sich bei jeder Bearbeitung. Klicken Sie auf eine Zeile oder auf eine einzelne Zahl, um die Elemente zu wählen, aus denen sie stammt. **CSV herunterladen** speichert die Tabelle, zum Öffnen in einer Tabellenkalkulation; **Excel herunterladen** und **Für Google Sheets kopieren** stehen darunter. **Raumbeläge** und **Leistungsbeschreibung** ([Die Leistungsbeschreibung aus dem Modell schreiben](topic:specification)) öffnen sich von derselben Stelle.
 
 ## Fläche und Volumen jeder Schicht
 
-Wählen Sie **Schichten: Fläche und Volumen** in der Liste Listen. Sie hat eine Zeile für jede Schicht jedes verwendeten Wand-, Boden-, Dach- und Deckentyps: das Element, den Typ und seinen LOD, die Schicht (von der Außenseite einer Wand gezählt, von der Oberseite eines Bodens, Daches oder einer Decke), ihr Material und ihre Funktion, ihre Dicke, wie viele Elemente, die **Nettofläche** und das **Volumen**.
+Wählen Sie **Schichten: Fläche und Volumen** in der Liste Listen. Sie hat eine Zeile für jede Schicht jedes Wand-, Boden-, Dach- und Deckentyps in Gebrauch: das Element, den Typ und seinen LOD, die Schicht (von der Außenseite einer Wand gezählt, von der Oberseite eines Bodens, Daches oder einer Decke), ihr Material und ihre Funktion, ihre Dicke, wie viele Elemente, die **Nettofläche** und das **Volumen**.
 
-- Die Fläche ist die Nettofläche der Elemente dieses Typs, genau gemessen wie bei Wände nach Typ, Böden und Oberflächen, nach der Messmethode des Projekts. Ein Dach wird auf der Neigung gemessen; keine Messmethode hat eine Regel für Dächer.
-- Das Volumen ist diese Fläche mal der eigenen Dicke der Schicht.
-- Ein Boden, Dach oder eine Decke ohne Typ ist eine Zeile: eine Schicht von der eigenen Dicke.
-- Ein Luftraum wird mit seiner Fläche aufgeführt und aus dem Gesamtvolumen herausgelassen. Eine Membran hat eine Fläche und kein Volumen.
+- Die Fläche ist die Nettofläche der Elemente dieses Typs, genau wie bei Wände nach Typ, Böden und Belägen gemessen, nach der Aufmaßmethode des Projekts. Ein Dach wird auf der Neigung gemessen; keine Aufmaßmethode hat eine Regel für Dächer.
+- Das Volumen ist diese Fläche mal die eigene Dicke der Schicht.
+- Ein Boden, ein Dach oder eine Decke ohne Typ ist eine Zeile: eine Schicht in ihrer eigenen Dicke.
+- Ein Luftraum wird mit seiner Fläche aufgeführt und aus dem Gesamtvolumen ausgelassen. Eine Membran hat eine Fläche und kein Volumen.
 
 Klicken Sie auf eine Zeile, um ihre Elemente zu wählen. **CSV herunterladen** speichert die Tabelle.
 
 ## Wie Flächen gemessen werden
 
-Jede Fläche besteht aus drei Zahlen, die sich addieren: Brutto abzüglich Abzüge ergibt Netto. Die Regel steht über jeder dieser Tabellen, und es ist eine Regel: Die Listen, die in der IFC-Datei gespeicherten Mengen und die an TakeoffCraft übergebene Mengenermittlung nutzen alle dieselbe.
+Jede Fläche sind drei Zahlen, die sich addieren: Brutto abzüglich Abzüge ist Netto. Die Regel steht über jeder dieser Tabellen, und es ist eine einzige Regel: Die Listen, die in der IFC-Datei gespeicherten Mengen und die an TakeoffCraft übergebene Massenermittlung verwenden alle dieselbe.
 
-- **Eine Wand**: Brutto ist eine Seite der Wand, ihre Länge entlang der Mittellinie mal ihrer Höhe (die echte Fläche bei einer Wand mit geformter Ober- oder Unterkante). Jede Tür, jedes Fenster und jede andere Öffnung wird abgezogen, Breite mal Höhe, jede Öffnung einmal.
-- **Ein Boden oder eine Decke**: Brutto ist die Fläche innerhalb ihrer Umrisse. Jede Öffnung und Aussparung darin wird einmal abgezogen.
-- **Eine Wandoberfläche**: Jede Oberflächenschicht des Wandtyps deckt eine Seite der Wand, gemessen wie die Wand, mit denselben abgezogenen Öffnungen. Eine Oberfläche ist eine Schicht der Wand: Sie steht unter Oberflächen und wird nicht zur Wandfläche addiert, sodass eine Wand mit einer Tür nie doppelt gezählt wird.
+- **Eine Wand**: Brutto ist eine Seite der Wand, ihre Länge entlang der Mittellinie mal ihrer Höhe (die wirkliche Fläche bei einer Wand mit geformter Ober- oder Unterkante). Jede Tür, jedes Fenster und jede andere Öffnung wird abgezogen, Breite mal Höhe, jede Öffnung einmal.
+- **Ein Boden oder eine Decke**: Brutto ist die Fläche innerhalb ihres Umrisses. Jede Öffnung und jeder Ausschnitt darin wird einmal abgezogen.
+- **Ein Wandbelag**: Jede Belagsschicht des Wandtyps deckt eine Seite der Wand, gemessen wie die Wand, mit denselben abgezogenen Öffnungen. Ein Belag ist eine Schicht der Wand: Er wird unter Beläge aufgeführt und nicht zur Wandfläche addiert, daher wird eine Wand mit einer Tür nie zweimal gezählt.
 
-Das ist der **CadCraft-Standard**: Jede Öffnung wird abgezogen, egal wie groß; Wandlängen gelten entlang der Mittellinie; Laibungen werden nicht gemessen. Er gilt für jedes Projekt, bis Sie eine andere Methode wählen.
+Das ist der **Standard von CadCraft**: Jede Öffnung wird abgezogen, egal wie groß sie ist; Wandlängen entlang der Mittellinie; Laibungen werden nicht gemessen. Es ist das, was jedes Projekt verwendet, bis Sie eine andere Methode wählen.
 
-## Eine Messmethode wählen
+## Eine Aufmaßmethode wählen
 
-Oberhalb der Liste listet **Messmethode** die Methoden, die mit BimCraft kommen, und **Methodendatei laden** nimmt die eigene des Büros. Die Wahl wird als ein Rückgängig-Schritt in der IFC-Datei gespeichert, und drei Dinge folgen ihr gleichzeitig: die Listen, die Nettomengen in der Datei und die an TakeoffCraft übergebene Mengenermittlung. Die Regel über jeder Tabelle beginnt dann mit der Methode, ihrer Quelle, dem Datum, an dem die Quelle gelesen wurde, und den Worten **Von keiner Mengenermittlerin und keinem Mengenermittler geprüft**.
+Über der Liste steht **Aufmaßmethode**: Sie listet die Methoden, die mit BimCraft kommen, und **Eine Methodendatei laden** nimmt die eigene des Büros. Die Wahl wird in der IFC-Datei gespeichert, als ein Rückgängig-Schritt, und drei Dinge folgen ihr zugleich: die Listen, die Nettomengen, die in der Datei gespeichert sind, und die Massenermittlung an TakeoffCraft. Die Regel über jeder Tabelle beginnt dann mit der Methode, ihrer Quelle, dem Datum, an dem die Quelle gelesen wurde, und den Worten **Nicht von einem Mengenermittler geprüft**.
 
-Eine Methode ist eine kleine Datei mit Fakten, kein Programmcode. Für jede Menge legt sie fest:
+Eine Methode ist eine kleine Datei mit Fakten, kein Programmcode. Für jede Menge sagt sie:
 
-- **die kleinste abgezogene Öffnung**: zum Beispiel bleibt eine Öffnung von 0.5 m² oder weniger in der Wandfläche;
+- **die kleinste abgezogene Öffnung**: zum Beispiel bleibt eine Öffnung von 0,5 m² oder weniger in der Wandfläche;
 - **wie Wandanschlüsse gemessen werden**: entlang der Mittellinie; oder bei einer Wand, die gegen eine andere endet, bis zur Fläche dieser Wand; oder bei jedem Wandende, das auf eine andere Wand trifft, bis zur nahen Fläche;
-- **ob Laibungen für eine Oberfläche gemessen werden** (die Rückseiten der Oberfläche in den Öffnungen), als Fläche oder, wenn flach, als Länge. Die Tiefe einer Laibung gilt als halbe Wanddicke;
-- **was sie über Mauerwerk sagt**: wie es gemessen wird und welchen Verschnitt- oder Mörtelzuschlag sie angibt.
+- **ob Laibungen für einen Belag gemessen werden** (die Rücksprünge des Belags in die Öffnungen), als Fläche oder, wenn flach, als Länge. Die Tiefe einer Laibung wird als halbe Wanddicke genommen;
+- **was sie über Mauerwerk sagt**: wie es gemessen wird und welche Verschnitt- oder Mörtelzugabe sie angibt.
 
 Die Methoden, die mit BimCraft kommen:
 
-| Methode | Wände: kleinste abgezogene Öffnung | Wandoberflächen | Decken | Mauerwerk |
+| Methode | Wände: kleinste abgezogene Öffnung | Wandbeläge | Decken | Mauerwerk |
 |---|---|---|---|---|
-| CadCraft-Standard | jede Öffnung | jede Öffnung | jede Aussparung | keine Zuschläge |
-| RICS NRM 2 (Vereinigtes Königreich), 2. Auflage 2021 | 0.5 m² oder weniger bleibt drin | 1 m² oder weniger bleibt drin | 1 m² oder weniger bleibt drin | nach Fläche; keine Prozentsätze angegeben |
-| AAQS Standard Method for Africa 2015 | 0.5 m² oder weniger bleibt drin | 0.5 m² oder weniger bleibt drin | 0.5 m² oder weniger bleibt drin | nach Fläche; netto gemessen, 0 % Verschnitt |
-| IS 1200 (Indien), 1976, Mauerwerk | 0.1 m² oder weniger bleibt drin | Standard (siehe unten) | Standard | nach Volumen |
-| BIA Technical Note 10 (Vereinigte Staaten), 2009 | jede Öffnung | Standard | Standard | 5 % Verschnitt bei Einheiten, 15 % bei Mörtel |
+| Standard von CadCraft | jede Öffnung | jede Öffnung | jede Aussparung | keine Zugaben |
+| RICS NRM 2 (Vereinigtes Königreich), 2. Auflage 2021 | 0,5 m² oder weniger bleibt | 1 m² oder weniger bleibt | 1 m² oder weniger bleibt | nach Fläche; keine Prozentsätze angegeben |
+| AAQS Standard Method for Africa 2015 | 0,5 m² oder weniger bleibt | 0,5 m² oder weniger bleibt | 0,5 m² oder weniger bleibt | nach Fläche; netto gemessen, 0 % Verschnitt |
+| IS 1200 (Indien), 1976, Mauerwerk | 0,1 m² oder weniger bleibt | Standard (siehe unten) | Standard | nach Volumen |
+| BIA Technical Note 10 (Vereinigte Staaten), 2009 | jede Öffnung | Standard | Standard | 5 % Verschnitt bei Steinen, 15 % bei Mörtel |
 
 Lesen Sie diese Grenzen, bevor Sie sich auf eine Methode verlassen:
 
 - **Keine Mengenermittlerin und kein Mengenermittler hat eine davon geprüft.** Jede wurde erstellt, indem die genannte Quelle gelesen und ihre Zahlen mit der Klausel festgehalten wurden, aus der sie stammen. Wenn Sie Mengenermittler sind und eine prüfen können, würden die Macher der App gern von Ihnen hören.
-- Wo eine Regel nicht aus der Quelle gelesen werden konnte, sagt die Methode für sie **nicht bestätigt**, und der CadCraft-Standard wird genutzt. Keine Methode, die mit BimCraft kommt, hat eine bestätigte Regel für Wandanschlüsse, Laibungen oder Böden; diese werden unter allen auf die Standardweise gemessen.
-- IS 1200 zieht Öffnungen im Putz in drei Stufen ab. Eine Methodendatei kann Stufen noch nicht halten, daher nutzen Wandoberflächen unter dieser Methode den Standard, und die Regel sagt das.
-- Das Südafrikanische Standardsystem für das Aufmaß von Bauarbeiten ist **nicht** darunter: Sein Text konnte nicht gelesen werden. Die AAQS-Methode für Afrika sagt, sie beruhe auf der Ausgabe von 1991 dieses Systems, aber es ist ein anderes Dokument.
-- BIA Technical Note 10 ist ein Kalkulationshinweis der Branche, kein Standard-Aufmaßverfahren.
-- Eine Öffnung, die genau der kleinsten Größe entspricht, folgt den eigenen Worten der Methode („nicht über“, „weniger als“). Maße innerhalb von 2 Teilen in 10 000 davon zählen als genau diese Größe.
-- Unter einer Methode folgen die Netto-Seitenfläche einer Wand und die Nettofläche eines Bodens oder einer Decke in der Datei der Methode, und der Mengensatz nennt sie. Die Bruttoflächen und Volumina in der Datei bleiben wie gezeichnet.
+- Wo eine Regel nicht aus der Quelle gelesen werden konnte, sagt die Methode dafür **nicht bestätigt**, und der Standard von CadCraft wird verwendet. Keine der Methoden, die mit BimCraft kommen, hat eine bestätigte Regel für Wandanschlüsse, Laibungen oder Böden; diese werden daher unter allen auf die Standardweise gemessen.
+- IS 1200 zieht Öffnungen im Putz in drei Bändern ab. Eine Methodendatei kann noch keine Bänder enthalten; daher verwenden Wandbeläge unter dieser Methode den Standard, und die Regel sagt es.
+- Das Südafrikanische Standardsystem zum Aufmaß von Bauarbeiten ist **nicht** darunter: Sein Text konnte nicht gelesen werden. Die Methode AAQS für Afrika sagt, sie beruhe auf der Ausgabe 1991 dieses Systems, aber es ist ein anderes Dokument.
+- BIA Technical Note 10 ist eine Kalkulationshilfe der Branche, keine Standardmethode des Aufmaßes.
+- Eine Öffnung, die genau der kleinsten Größe entspricht, folgt den eigenen Worten der Methode („nicht überschreitend“, „kleiner als“). Größen innerhalb von 2 Teilen in 10 000 davon gelten als genau sie.
+- Unter einer Methode folgen die Nettoseitenfläche einer Wand und die Nettofläche eines Bodens oder einer Decke der Datei der Methode, und der Mengensatz nennt sie. Die Bruttoflächen und die Volumina in der Datei bleiben, wie gezeichnet.
 
-**Hinweise zu dieser Methode** unter der Auswahl sagen, was jede Quelle offenlässt. **Quelle öffnen** führt zum Dokument.
+**Anmerkungen zu dieser Methode** unter dem Auswahlfeld sagen, was jede Quelle offen lässt. **Quelle öffnen** führt zum Dokument.
 
-### Die eigene Methode des Büros
+### Die eigene Aufmaßmethode des Büros
 
-Eine Methodendatei ist JSON im Format `cadcraft-measurement-method`. Jeder Wert darin nennt die Klausel, aus der er stammt; ein Wert ohne Klausel wird abgelehnt. Die Datei wird beim Laden geprüft, ein falsches Feld wird benannt, und nichts aus einer Datei, die die Prüfung nicht besteht, wird genutzt. Einmal gewählt, wird die Datei im Projekt gespeichert, damit sich das Projekt auf einem anderen Computer gleich öffnet. Ihre ID ist ein eigener einfacher Name (sie darf nicht die ID einer Methode sein, die mit der App kommt).
+Eine Methodendatei ist JSON im Format `cadcraft-measurement-method`. Jeder Wert darin nennt die Klausel, aus der er stammt; ein Wert ohne Klausel wird abgelehnt. Die Datei wird beim Laden geprüft, ein falsches Feld wird benannt, und nichts wird aus einer Datei verwendet, die nicht besteht. Einmal gewählt, wird die Datei im Projekt gespeichert, sodass das Projekt auf einem anderen Computer gleich öffnet. Ihre Kennung ist ein eigener einfacher Name (sie darf nicht die Kennung einer Methode sein, die mit der App kommt).
 
-## Ziegel, Blöcke und Mörtel
+## Ziegel, Steine und Mörtel
 
-**Wandtypen: Mengenermittlungsdaten** zählt die Einheiten und den Mörtel jedes Wandtyps, dessen Einheit eine Länge und eine Höhe hat (siehe [Einem Typ seine Mengenermittlungsdaten geben](topic:wall-assemblies#give-a-type-its-takeoff-data)). Dies sind die Formeln, genau wie berechnet:
+**Wandtypen: Massendaten** zählt die Steine und den Mörtel jedes Wandtyps, dessen Einheit eine Länge und eine Höhe hat (siehe [Einem Typ seine Massendaten geben](topic:wall-assemblies#give-a-type-its-takeoff-data)). Dies sind die Formeln, genau so berechnet:
 
-- **Einheiten je Fläche einer Schale** = 1 / ((Einheitslänge + Fuge) × (Einheitshöhe + Fuge)). Ein Ziegel 215 × 65 mm mit 10 mm Fuge: 1 / (225 × 75 mm) = 59.26 je m².
-- **Einheitsbreiten quer über eine Schale** = (Schalendicke + Fuge) / (Einheitsbreite + Fuge), auf eine ganze Zahl gerundet, mindestens 1. Eine 102.5 mm Schale aus 102.5 mm Ziegeln ist 1; eine 215 mm Wand aus denselben Ziegeln ist 2.
-- **Einheiten** = Einheiten je Fläche × Einheitsbreiten quer × Nettofläche der Wandseite, addiert über die Mauerwerksschalen des Typs.
-- **Zu bestellende Einheiten** = Einheiten × (1 + Verschnitt % / 100), auf eine ganze Einheit aufgerundet. Der Verschnitt ist der am Typ eingegebene; ist keiner eingegeben, der der Methode, falls sie einen angibt; sonst 0 %.
-- **Mörtel** = Nettofläche × Schalendicke, abzüglich des Volumens der Einheiten (Einheiten × Länge × Höhe × Breite), dann plus dem am Typ eingegebenen Zuschlag in Prozent für Griffe oder Lochung, dann plus dem Zuschlag der Methode, falls sie einen angibt. Er braucht die Einheitsbreite.
+- **Einheiten je Fläche einer Schale** = 1 / ((Einheitenlänge + Fuge) × (Einheitenhöhe + Fuge)). Ein Ziegel 215 × 65 mm mit 10 mm Fuge: 1 / (225 × 75 mm) = 59,26 je m².
+- **Einheitenbreiten quer zu einer Schale** = (Schalendicke + Fuge) / (Einheitenbreite + Fuge), auf eine ganze Zahl gerundet, mindestens 1. Eine Schale von 102,5 mm aus Ziegeln von 102,5 mm ist 1; eine 215-mm-Wand aus denselben Ziegeln ist 2.
+- **Einheiten** = Einheiten je Fläche × Einheitenbreiten quer × die Nettofläche der Wandfläche, addiert über die Mauerwerksschalen des Typs.
+- **Einheiten zu bestellen** = Einheiten × (1 + Verschnitt % / 100), auf eine ganze Einheit aufgerundet. Der Verschnitt ist der, der beim Typ eingegeben wurde; ist keiner eingegeben, der der Methode, falls sie einen angibt; sonst 0 %.
+- **Mörtel** = Nettofläche × Schalendicke, abzüglich des Volumens der Einheiten (Einheiten × Länge × Höhe × Breite), dann plus der Zusatzprozentsatz, der beim Typ für Griffe oder Lochungen eingegeben wurde, dann plus die Zugabe der Methode, falls sie eine angibt. Er braucht die Einheitenbreite.
 
-Angenommen wird: Jede Mauerwerksschale eines Typs ist aus der einen Einheit des Typs gebaut. Eine Schale, die dicker als eine Einheitsbreite ist, zählt als so viele Einheitsbreiten, jede wie eine der Länge nach gelegte Schale; Schnitte, Binder und Sonderformen werden also nicht getrennt gezählt. Wo keine Schicht als aus der Einheit gebaut angekreuzt ist, gelten die Kernschichten als Schalen, und die Notiz über der Tabelle sagt das. **Betrag** ist der Satz mal dem, worauf sich der Satz bezieht, was jetzt auch eine zu bestellende Einheit, 1000 zu bestellende Einheiten oder ein m³ Mörtel sein kann.
+Was angenommen wird: Jede Mauerwerksschale eines Typs ist aus der einen Einheit des Typs gebaut; eine Schale, die dicker ist als eine Einheitenbreite, wird als so viele Einheitenbreiten gezählt, jede wie eine Schale, die längs verlegt ist, sodass Schnittsteine, Abschlusssteine und Sonderformen nicht gesondert gezählt werden; wo keine Schicht als aus der Einheit gebaut angekreuzt ist, gelten die Kernschichten als Schalen, und die Anmerkung über der Tabelle sagt es. **Menge** ist der Satz mal dem, worauf der Satz bezogen ist, was jetzt auch eine Einheit zu bestellen, 1000 Einheiten zu bestellen oder ein m³ Mörtel sein kann.
 
-Kennzeichnungen sind die IFC-Kennzeichnungen der Elemente: Ändern Sie eine in den **Eigenschaften** (Kennzeichnung), und die Liste folgt. Für jedes IFC-Modell, gezeichnet oder nicht, summiert [Mengen summieren, Elemente auflisten und Räume listen](topic:quantity-totals) jede Eigenschaft.
+Die Kennzeichnungen sind die IFC-Kennzeichnungen der Elemente: Ändern Sie eine in den **Eigenschaften** (Kennzeichnung), und die Liste folgt. Für jedes IFC-Modell, gezeichnet oder nicht, summiert [Mengen summieren, Elemente auflisten und Räume in Listen führen](topic:quantity-totals) jede beliebige Eigenschaft.
 
-## Bemaßung
+## Bemaßungen
 
-Der Grundriss zeigt die Länge jeder gezeichneten Wand entlang ihrer Außenseite (bei einer Innenwand: entlang einer Seite) und, bei einer Wand mit Türen oder Fenstern, eine Kette von den Ecken zu jeder Öffnung. {{ui:Bemaßung}} in der Modellleiste blendet sie aus und wieder ein.
+Der Grundriss zeigt die Länge jeder gezeichneten Wand entlang ihrer Außenfläche (eine Innenwand: entlang einer Fläche) und, bei einer Wand mit Türen oder Fenstern, eine Kette von den Ecken zu jeder Öffnung. {{ui:Bemaßung}} in der Modelleiste blendet sie aus und wieder ein.
 
 ## Den Grundriss als PDF speichern
 
-1. Zeigen Sie die gewünschte Ebene und stellen Sie die Einheiten im Bereich **Ebenen** ein.
-2. Klicken Sie in der Modellleiste auf {{ui:Drucken}}.
-3. BimCraft speichert „<Datei> — <Ebene>.pdf“: den Grundriss in Schwarzweiß im größten Standardmaßstab, der auf die Seite passt (1/4" = 1'-0", 1/8" = 1'-0" … auf Letter in Fuß und Zoll; 1:50, 1:100 … auf A4 in Millimetern), mit gefüllten Wänden, Türen, Fenstern, Raumnamen und Flächen, Bemaßungen und einem Schriftfeld mit Ebene, Datei, Schnitthöhe, Datum und Maßstab.
+1. Zeigen Sie das gewünschte Geschoss und stellen Sie die Einheiten im Bereich {{ui:Geschosse}} ein.
+2. Klicken Sie in der Modelleiste auf {{ui:Drucken}}.
+3. BimCraft speichert „<Datei> — <Geschoss>.pdf“: den Grundriss in Schwarzweiß im größten Standardmaßstab, der auf die Seite passt (1/4" = 1'-0", 1/8" = 1'-0" … auf Letter in Fuß und Zoll; 1:50, 1:100 … auf A4 in Millimetern), mit ausgefüllten Wänden, Türen, Fenstern, Raumnamen und Flächen, Bemaßungen und einem Titelstreifen mit dem Geschoss, der Datei, der Schnitthöhe, dem Datum und dem Maßstab.
 
-Das PDF wird aus Linien und Text gezeichnet, sodass es bei jedem Zoom scharf bleibt und sein Text durchsucht werden kann.
+Das PDF wird aus Linien und Text gezeichnet, bleibt daher bei jeder Zoomstufe scharf, und sein Text kann durchsucht werden.
 
 ## Gut zu wissen
 
-- Die Listen zeigen, was die Zeichenwerkzeuge erstellt haben. Türen und Fenster aus einem anderen Programm erscheinen stattdessen in den Mengensummen.
-- Um den Auftrag zu bepreisen, übergeben Sie die Mengen an TakeoffCraft: siehe [Mengen an TakeoffCraft](topic:takeoff). Der CSV-Download bleibt für eine Tabellenkalkulation erhalten.
+- Die Listen führen auf, was die Zeichenwerkzeuge erstellt haben. Türen und Fenster aus einem anderen Programm erscheinen stattdessen unter Mengensummen.
+- Um den Auftrag zu bepreisen, übergeben Sie die Mengen an TakeoffCraft: siehe [Mengen an TakeoffCraft](topic:takeoff). Der CSV-Download bleibt für eine Tabellenkalkulation.

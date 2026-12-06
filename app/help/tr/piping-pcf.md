@@ -2,7 +2,7 @@
 title: Boruyu bir stres ya da izometrik programa gönderin ve geri okuyun (PCF)
 summary: Modelin boru hatlarını bir PCF boru bileşeni dosyası olarak yazın ya da bir boru stres veya izometrik programından gelen bir PCF dosyasını okuyup borularını hatlar olarak çizin.
 keywords: pcf, boru bileşeni dosyası, boru stresi, izometrik, izometrikler, dışa aktar, içe aktar, tesisat, çelik boru, bir işi taşıma, diğer yazılımlar
-from: 24f91355
+from: 428995f1
 ---
 
 ## Neler yapacaksınız

@@ -2,7 +2,7 @@
 title: Kutt en IFC-modell med et snittplan
 summary: Snitt den 3D-modellen fra toppen, forsiden eller siden, eller behold bare det som er inni en snittboks eller et volum av flere bokser med skrå flater, for å se inn. Flytt snittet ved å dra eller skrive, snu det, og velg hva snittet viser.
 keywords: snitt, snittplan, snittboks, håndtak, dra, margin, valgboks, klippeboks, kutt, klipping, skive, plankutt, grunnriss, fasade, inni, interiør, snu, forskyvning, snittvolum, trappet snitt, L-formet, helling, skrått snitt, skrått plan, ekstra plan
-from: 6315e71a
+from: 404982de
 ---
 
 ## Formål

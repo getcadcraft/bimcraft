@@ -2,7 +2,7 @@
 title: "Perde sistemleri: ızgara üzerinde camlı duvarlar, dikmelerle"
 summary: Perde sistemini bir duvar gibi çizin ya da bir yüzeye yerleştirin, sonra ızgara çizgilerini ve dikmelerini ayarlayın. IfcCurtainWall olarak, cam tabakaları ve dikmeleriyle birlikte kaydedilir.
 keywords: perde sistemi, perde duvar, perde ızgarası, dikme, camlama, vitrin, cam duvar, panel, cam tabaka, yüzeye göre, yüzey, bina kütlesi, ızgara çizgisi, aralık, profil, yatay dikme, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## Ne yapacaksınız

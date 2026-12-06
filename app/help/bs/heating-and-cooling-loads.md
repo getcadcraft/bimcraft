@@ -2,7 +2,7 @@
 title: Procijeni opterećenja grijanjem i hlađenjem
 summary: Gubitak toplote svake prostorije, njeno grijanje tokom godine po stepen-danima i vrhunac hlađenja, iz onoga što je ograničava u modelu i U-vrijednosti svakog elementa, uz prikazan svaki ulaz. Pomoćno sredstvo za projektovanje, nije provjera usklađenosti.
 keywords: energija, grijanje, hlađenje, gubitak toplote, toplotno opterećenje, opterećenje hlađenjem, U-vrijednost, toplotna propusnost, stepen-dani, hdd, ventilacija, izmjene zraka, unutrašnji dobici, solarni dobitak, lambda, provodljivost, izolacija, rano projektovanje, analiza, prostorije, prostori
-from: ec312d20
+from: 28bcb3f6
 ---
 
 U kartici {{ui:Dnevna svjetlost}}, nakon {{ui:Izračunaj}}, otvori {{ui:Opterećenja grijanjem i hlađenjem}} i klikni {{ui:Izračunaj opterećenja}}. Svaka prostorija dobija svoj **gubitak toplote** za hladan projektni dan, svoje **grijanje tokom godine** i svoj **vrhunac hlađenja** za vrući. Ništa se ne šalje; ništa se ne mijenja u modelu, osim ako ne upišeš U-vrijednost.

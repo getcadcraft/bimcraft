@@ -2,7 +2,7 @@
 title: "Prosklené systémy: prosklené stěny na mřížce s poutky"
 summary: Nakreslete prosklený systém jako stěnu nebo ho položte na plochu, pak nastavte jeho osy mřížky a poutka. Uloží se jako IfcCurtainWall s tabulemi a poutky.
 keywords: prosklený systém, fasádní stěna, mřížka prosklení, poutko, prosklení, obchodní fasáda, skleněná stěna, panel, tabule, podle plochy, plocha, hmota, osa mřížky, rozteč, profil, příčník, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## Co provedete

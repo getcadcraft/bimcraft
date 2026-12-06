@@ -2,7 +2,7 @@
 title: Weka mimea kutoka Maktaba
 summary: Chagua mmea kutoka chanzo cha Mimea cha Maktaba, pamoja na alama yake ya mpango na ukubwa wake ukiwa umekomaa, kisha uweke kwenye modeli.
 keywords: mimea, miti, vichaka, mandhari, spishi, orodha ya mimea, maktaba, cc0, alama, ukubwa ukomavu
-from: be597e59
+from: 68845002
 ---
 
 ## Utakachofanya

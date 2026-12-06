@@ -2,7 +2,7 @@
 title: Kontrola modelu ve VR brýlích
 summary: Procházejte model IFC ve skutečné velikosti ve VR brýlích: skákejte, otáčejte se, měřte, rozřízněte jej, umísťujte problémy BCF s obrázkem, zobrazte jej jako stolní model a potkejte ostatní z živé relace.
 keywords: vr, virtuální realita, brýle, webxr, xr, pohlcující, quest, oculus, vive, index, pico, procházet, procházka, teleportace, revize návrhu, koordinace, revize, měření, řez, problém, problémy, bcf, stolní model, měřítkový model, přítomnost, avatary, živě, společně
-from: 8994b36d
+from: 0c614a89
 ---
 
 {{ui:VR}} na panelu nástrojů vás umístí do modelu ve VR brýlích, ve skutečné velikosti. Stojíte tam, kde je kamera 3D pohledu, na podlaze pod ní, a díváte se stejným směrem. Brýle zobrazují to, co 3D pohled: skrytá podlaží, prvky a modely zůstávají skryté a malované materiály se přenesou. Nic se nenahrává: prohlížeč to vykresluje na tomto počítači (nebo v prohlížeči samotných brýlí).

@@ -2,7 +2,7 @@
 title: Vula isethi yeprojekthi
 summary: Isethi yeprojekthi iyi-zip eyodwa enemodeli, izibuko zayo, ukwakheka kwayo namaqembu wezakhiwo. Yivule, bonisa umbono ngesitezi nezingqimba zawo, vula ukwakheka, bese ubona izakhiwo emaqenjini eprojekthi yayo.
 keywords: isethi, isethi yeprojekthi, ccbundle, zip, imibono, imephu yombono, ukwakheka, incwadi yokwakheka, inhlanganisela yongqimba, amaqembu wezakhiwo, imigomo, pln, isifanekiso
-from: b5b86e8f
+from: f027c25d
 ---
 
 ## Okuzokwenza

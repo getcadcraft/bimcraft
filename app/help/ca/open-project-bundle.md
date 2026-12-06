@@ -2,7 +2,7 @@
 title: Obre un paquet de projecte
 summary: Un paquet de projecte és un únic zip amb un model, les seves vistes, les seves presentacions i els seus grups de propietats. Obriu-lo, mostreu una vista amb la seva planta i capes, obriu una presentació i vegeu les propietats als grups del projecte.
 keywords: paquet, paquet de projecte, ccbundle, zip, vistes, mapa de vistes, presentacions, llibre de presentacions, combinació de capes, grups de propietats, estàndards, pln, plantilla
-from: b5b86e8f
+from: f027c25d
 ---
 
 ## Què hi fareu

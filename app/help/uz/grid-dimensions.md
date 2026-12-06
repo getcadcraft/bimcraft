@@ -2,7 +2,7 @@
 title: Setkaga oʻlchamlar qoʻyish
 summary: Har bir qavat planida qoʻshni setka chiziqlari orasidagi masofani va setkaning umumiy oʻlchamini koʻrsatish, IFC ga saqlanadi va chiziqlar oʻzgarganda ularga ergashadi.
 keywords: setka, setka oʻlchamlari, oʻlcham, masofa, oraliqlar, umumiy oʻlcham, belgilar, ustunlar setkasi, plan, varaq
-from: aaea5d08
+from: 731c6299
 ---
 
 ## Nima qilasiz

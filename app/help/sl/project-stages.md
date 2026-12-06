@@ -2,7 +2,7 @@
 title: Faze projekta: od projektne naloge do navodil za gradbišče
 summary: Začnite s projektno nalogo s ciljnimi površinami in med risanjem spremljajte, ali so dosežene ali premalo. Primerjajte konceptne možnosti z njo, povežite specifikacije in detajle s tipi ter pregledujte delavniške risbe in beležite gradbiščna navodila na elemente.
 keywords: projektna naloga, razpredelnica prostorov, ciljna površina, doseženo, premalo, prostori, konceptne možnosti, možnosti, masa, proračun, specifikacija, spec, detajl, gradbeni detajl, tip, delavniška risba, pregled, odobri, ponovno oddaj, gradbiščno navodilo, revizija, vzrok, teren, faza
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## Kaj boste naredili

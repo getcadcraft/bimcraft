@@ -2,7 +2,7 @@
 title: Režģa izmēru norādīšana
 summary: Rādīt atstarpes starp blakus esošajām režģa līnijām un režģa kopējo izmēru katra stāva plānā; tie tiek saglabāti IFC failā un seko režģim, kad līnijas mainās.
 keywords: režģis, režģa izmēri, izmērs, atstarpe, joslas, kopējais izmērs, apļi, kolonnu režģis, plāns, lapa
-from: aaea5d08
+from: 731c6299
 ---
 
 ## Ko jūs darīsiet

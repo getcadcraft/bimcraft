@@ -2,7 +2,7 @@
 title: ဖွဲ့စည်းပုံ ဘောင်ကို ခွဲခြမ်းစိတ်ဖြာခြင်း
 summary: သင်သတ်မှတ်သော load case နှင့် combination များအောက် မော်ဒယ်၏ ထုပ်(ဘီမ်)၊ ကော်လံနှင့် ခေါင့်ဆွဲတုံးများ၏ အင်အား၊ တုံ့ပြန်အင်အားနှင့် ကွေးညွှတ်မှုများကို ရှာပြီး IFC တွင် သိမ်းသည်။ ခွဲခြမ်းစိတ်ဖြာရေး ကိရိယာ ဖြစ်သည်၊ ကုဒ်စစ်ဆေးချက် မဟုတ်ပါ။
 keywords: ခွဲခြမ်းစိတ်ဖြာမှု, ယူနစ်များ, feet and inches, display unit, structural analysis, design checks, utilisation, rolled, welded, AISC 360, EN 1993-1-1, frame analysis, analytical model, stiffness method, loads, load case, combination, dead load, live load, self weight, own weight, reactions, bending moment, shear, axial force, deflection, deflected shape, supports, pinned, fixed, release, report, pdf, csv, craftscript, frame3d, beams, columns, members
-from: b93b58c4
+from: 65507b1b
 ---
 
 {{ui:Analysis}} tab ညာဘက်တွင် ဖွင့်ထားသော မော်ဒယ်၏ ထုပ်(ဘီမ်)၊ ကော်လံနှင့် ခေါင့်ဆွဲတုံးများ၏ အင်အားများ၊ ကော်လံခြေရင်းရှိ တုံ့ပြန်အင်အားများနှင့် အစိတ်အပိုင်းများ ဘယ်လောက် ကွေးသည်ကို သင် ပေးသော ဝန်များအတွက် ရှာပေးသည်။

@@ -2,7 +2,7 @@
 title: Mjerite udaljenosti, površine lica i lokacije u 3D
 summary: Mjerite između dvije tačke IFC modela uz hvatanje za uglove i ivice, pročitajte razliku duž X, Y i Z te izmjerite površinu ravnog lica.
 keywords: mjere, mjerenje, udaljenost, dužina, kota, površina, površina lica, hvatanje, ugao, ivica, traka, lenjir, slobodan prostor, lokacija, geografska širina, geografska dužina, lat long, koordinate, georeferenciranje, pretvorba karte, EPSG, premjer, istočne koordinate, sjeverne koordinate, WGS 84, datum
-from: 5f430bba
+from: 3583bdfc
 ---
 
 ## Šta ćete uraditi

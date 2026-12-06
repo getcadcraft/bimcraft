@@ -2,7 +2,7 @@
 title: Verificar tubos e condutas contra a estrutura
 summary: Execute os conjuntos de conflitos prontos de tubos e condutas contra paredes, lajes, vigas e pilares, encontre troços mais próximos da estrutura do que o seu isolamento e uma folga, e liste as aberturas que os troços exigem nas paredes e lajes, em CSV e BCF.
 keywords: mep, conflito, verificação de conflitos, coordenação, estrutura, paredes, lajes, vigas, pilares, afastamento, conflito suave, isolamento, folga, abertura, aberturas, atravessamento, bainha, furo, trabalhos de construção, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## O que vai fazer

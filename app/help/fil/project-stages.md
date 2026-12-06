@@ -2,7 +2,7 @@
 title: Mga yugto ng proyekto, mula sa brief hanggang sa instruksyon sa site
 summary: Magsimula sa isang brief na may target na lawak at tingnan kung natugunan o kulang habang gumuguhit, ihambing dito ang mga concept option, i-link ang mga specification at detalye sa mga type, suriin ang shop drawing at itala ang mga site instruction laban sa mga element.
 keywords: brief, iskedyul ng accommodation, target na lawak, natugunan, kulang, mga kuwarto, concept option, option, massing, budget, specification, spec, detalye, construction detail, type, shop drawing, review, approve, resubmit, site instruction, revision, cause, field, yugto
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## Ano ang gagawin mo

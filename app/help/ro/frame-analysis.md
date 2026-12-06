@@ -2,7 +2,7 @@
 title: Analizați cadrul structural
 summary: Forțele, reacțiunile și deformațiile grinzilor, stâlpilor și contravântuirilor modelului sub cazurile și combinațiile de încărcări pe care le setați, păstrate în IFC. O unealtă de analiză, nu o verificare la normă.
 keywords: analiză, unități, picioare și inci, unitate de afișare, analiză structurală, verificări de proiectare, utilizare, laminat, sudat, AISC 360, EN 1993-1-1, analiză de cadru, model analitic, metoda rigidității, încărcări, caz de încărcare, combinație, încărcare permanentă, încărcare utilă, greutate proprie, reacțiuni, moment încovoietor, forță tăietoare, forță axială, săgeată, formă deformată, reazeme, articulat, încastrat, eliberare, raport, pdf, csv, craftscript, frame3d, grinzi, stâlpi, bare
-from: b93b58c4
+from: 65507b1b
 ---
 
 Fila {{ui:Analysis}} din dreapta găsește forțele din grinzile, stâlpii și contravântuirile modelului deschis, reacțiunile din bazele stâlpilor și cât se încovoaie barele, pentru încărcările pe care le dați.

@@ -2,7 +2,7 @@
 title: Oznaczanie elementów jako sprawdzonych lub zweryfikowanych na budowie
 summary: Element odczytany z PDF-a lub skanu jest niezweryfikowany, dopóki go nie sprawdzisz. Oznacz elementy jako sprawdzone albo jako zweryfikowane na budowie (LOD 500) z podaniem, kto je zmierzył, kiedy i jak, i przekaż model powykonawczy, który mówi, które jest które.
 keywords: niezweryfikowany, zweryfikowany, sprawdzony, zweryfikowany na budowie, powykonawczy, as-built, lod 500, zamknięcie, przekazanie, zmierzony na budowie, taśma, laser, skan, pomiar, istniejący budynek, przebudowa, oznacz jako sprawdzone, weryfikacja, etap 7
-from: df35d908
+from: a5c1e115
 ---
 
 ## Co zrobisz

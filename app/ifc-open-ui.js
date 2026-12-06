@@ -25,7 +25,7 @@ export function mountIfcOpen(ctx) {
     if (ST.viewer) return ST.viewer;
     ui.canvasWrap.hidden = false;
     // 2026-11-26: a browser with WebGL turned off or blocked (privacy-hardened builds do this) made three.js throw its own raw line; say what it means
-    try { ST.viewer = new Viewer3D(ui.canvas, { onPick: (key) => { afterPick(); if (ST.viewer.selection.size > 1) showMany(); else ctx.showProps(key); } }); }
+    try { ST.viewer = new Viewer3D(ui.canvas, { onContext: (e, key) => ST.modelUi?.context(e, '3d', key), onPick: (key) => { afterPick(); if (ST.viewer.selection.size > 1) showMany(); else ctx.showProps(key); } }); }
     catch (e) { if (/WebGL/i.test(String((e && e.message) || e))) throw new Error(t('view3d.nowebgl')); throw e; }
     // GH.3-B: Shaded / Edges / Wireframe are three buttons beside the view cube (input commands view.display.* click them)
     root.querySelectorAll('[data-display-set]').forEach((b) => b.addEventListener('click', () => { ST.viewer.setDisplayMode(b.dataset.displaySet); ctx.setPressed('edges', ST.viewer.edgesOn); syncDisplayButtons(); }));

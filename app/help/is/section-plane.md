@@ -2,7 +2,7 @@
 title: Skerðu IFC-líkan með sniðplani
 summary: Sneiddu 3D-líkanið ofan frá, framan eða frá hlið, eða haltu aðeins því sem er innan sniðkassa eða rúmmáls úr nokkrum kössum með hallandi flötum, til að sjá inn í það; færðu skurðinn með drætti eða innslætti, snúðu honum við og veldu hvað skurðurinn sýnir.
 keywords: snið, sniðplan, sniðkassi, handföng, draga, spássía, valkassi, klippikassi, skurður, klipping, sneiða, grunnmyndarskurður, grunnmynd, útlit, innan, innri, snúa við, frávik, sniðrúmmál, þrepað snið, L-laga, halli, hallandi skurður, skálína, aukaplan
-from: 6315e71a
+from: 404982de
 ---
 
 ## Hvað þú gerir

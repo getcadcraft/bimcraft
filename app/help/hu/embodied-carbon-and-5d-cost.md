@@ -2,7 +2,7 @@
 title: Megtestesült karbon és költségek az ütemtervben
 summary: Adja össze a modell megtestesült karbonját egy nyílt, szerkeszthető tényezőtáblából, és ossza el az árakat a 4D ütemtervben költség- és pénzáramlási görbévé. Mindkettő az Ön által megadott vagy importált értékekből indul.
 keywords: megtestesült karbon, karbon, co2, kgco2e, kibocsátás, tényezőtábla, epd, 5d, költség, pénzáramlás, s-görbe, ütemtervi költség, árak, mennyiségkimutatás árai
-from: 83e82840
+from: bda60204
 ---
 
 ## Megtestesült karbon

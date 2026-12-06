@@ -2,7 +2,7 @@
 title: Punten voor uitzetten en as-built-controles
 summary: Nummer de plekken die een ploeg uitzet vanuit het model (kolomhartlijnen, wandeinden, ankerbouten, doorvoeringen, elk element dat u kiest), schrijf ze weg voor een totaalstation, en lees daarna de as-built-punten van de ploeg terug en zie wat afwijkt.
 keywords: uitzetpunten, uitzetten, totaalstation, meting, puntenbestand, csv, txt, pnezd, penzd, xyz, northing, easting, hoogte, as-built, controle, tolerantie, afwijking, ankerbouten, kolomhartlijnen, wandeinden, doorvoeringen, meetcoördinaten, kaartconversie
-from: acea9606
+from: 00e14a8c
 ---
 
 Het tabblad {{ui:Punten}} rechts maakt de punten die een ploeg op de bouwplaats uitzet vanuit het open model, en controleert de punten die de ploeg daarna meet.

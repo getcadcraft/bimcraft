@@ -2,7 +2,7 @@
 title: Cotar uma grelha
 summary: Mostre o espaçamento entre linhas vizinhas da grelha e a dimensão total da grelha em cada planta de piso, guardados no IFC e a seguir a grelha quando as linhas mudam.
 keywords: grelha, cotas da grelha, cota, espaçamento, vãos, dimensão total, bolhas, grelha de pilares, planta, folha
-from: aaea5d08
+from: 731c6299
 ---
 
 ## O que vai fazer

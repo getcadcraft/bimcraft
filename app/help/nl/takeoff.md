@@ -2,7 +2,7 @@
 title: Hoeveelheden naar TakeoffCraft
 summary: Met één klik sturen de hoeveelheden van het model naar TakeoffCraft: wanden per type, daken per hellend oppervlak, nokken, walmlijnen en dakdalen, funderingen, deuren en ramen, onderkasten, elektrische apparaten, vloeroppervlak en de snijlijst hout, gemarkeerd op een plattegrond van elk niveau, met de samenstellingen van de vakpakketten op de posten.
 keywords: opmeten, hoeveelheidsopmeting, raming, schatting, materiaallijst, stuklijst, takeoffcraft, hoeveelheden, wandoppervlak, dakoppervlak, vierkanten, funderingsvoet, beton, cubic yards, snijlijst, hout, vakpakket, samenstelling
-from: c5a745af
+from: 62170c53
 ---
 
 ## Wat u gaat doen

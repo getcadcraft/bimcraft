@@ -2,7 +2,7 @@
 title: Dölj, isolera och gör genomskinliga element
 summary: Markera flera element, dölj dem, visa bara dem eller visa dem med allt annat genomskinligt, och ta sedan tillbaka allt.
 keywords: dölj, isolera, genomskinlig, transparent, spöke, röntgen, visa alla, visa igen, markera flera, flerval, ctrl-klick, shift-klick, synlighet
-from: 97e98b8c
+from: 08748fc5
 ---
 
 ## Vad du gör

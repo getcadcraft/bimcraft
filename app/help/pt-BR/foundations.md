@@ -2,7 +2,7 @@
 title: Fundações sob as paredes
 summary: Coloque uma laje sobre o terreno, paredes de fundação com laje, um vão de ventilação ou um porão sob a edificação com um clique; as sapatas são dimensionadas a partir das paredes e do número de pavimentos, e a fundação acompanha quando as paredes se movem.
 keywords: fundação, sapata, laje sobre o terreno, borda engrossada, laje monolítica, parede de fundação, vão de ventilação, porão, parede de porão, geada, concreto, largura de sapata
-from: ec4600bf
+from: c23c837a
 ---
 
 ## O que você vai fazer

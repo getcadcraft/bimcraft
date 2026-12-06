@@ -2,7 +2,7 @@
 title: Alueet ja aluerajaukset
 summary: Mittaa bruttorakennusala tai vuokrattava ala piirtämiesi rajalinjojen tai seinistä otettujen rajojen sisällä ja listaa alueet luettelossa.
 keywords: ala, alueet, aluerajaus, aluejärjestelmä, bruttorakennusala, bruttoala, vuokrattava, aluepiirros, alueluettelo, valitse seinät, ei suljettu, GFA, kerrosala, huone
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## Mitä teet

@@ -35,5 +35,6 @@
   "room.model": "ห้องจากโมเดล",
   "room.pick": "เลือกห้อง…",
   "room.none": "ยังไม่มีห้องในโมเดล",
-  "err.noroom": "ห้องนั้นไม่อยู่ในโมเดลแล้ว"
+  "err.noroom": "ห้องนั้นไม่อยู่ในโมเดลแล้ว",
+  "hazard.option": "{label} — {density} mm/min ครอบคลุม {area} m²"
 }

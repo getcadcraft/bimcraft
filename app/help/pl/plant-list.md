@@ -2,7 +2,7 @@
 title: Umieszczanie roślin z Biblioteki
 summary: Wybierz roślinę ze źródła Rośliny w Bibliotece, z jej symbolem planu i rozmiarem w dojrzałości, i umieść ją w modelu.
 keywords: rośliny, drzewa, krzewy, krajobraz, gatunki, lista roślin, biblioteka, cc0, symbol, rozmiar dojrzały
-from: be597e59
+from: 68845002
 ---
 
 ## Co zrobisz

@@ -2,7 +2,7 @@
 title: Izimpawu, izinhlobo nezinto ezibonakalayo, izifanekiso zephrojekthi nama-Quick Kit
 summary: Umtapo unezinhlobo ezintathu zezinto (Izimpawu, Izinhlobo, Izinto ezibonakalayo). Engeza uhlobo kuphrojekthi yakho, qala kusuka esifanekisweni sephrojekthi esabelwane ngaso, engeza i-Quick Kit, bese wabelana ngezakho ngekhasi lokulayisha lomtapo.
 keywords: umtapo, izimpawu, izinhlobo, izinto ezibonakalayo, uhlobo, uhlobo lodonga, uhlobo lwephansi, uhlobo lophahla, uhlobo lwesiling, ithempulethi yephrojekthi, ithempulethi, i-quick kit, ikhithi, yabelana, layisha, inguqulo, logi yokushintsha, LOD, ukuhlelwa, ilayisensi, amanothi asensimini
-from: e13b0e67
+from: 52213d1f
 ---
 
 ## Okuzokwenza

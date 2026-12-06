@@ -2,7 +2,7 @@
 title: Plochy a hranice plôch
 summary: Merajte hrubú stavebnú plochu alebo prenajímateľnú plochu v hraniciach, ktoré nakreslíte alebo prevezmete zo stien, a vypíšte plochy v tabuľke.
 keywords: plocha, plochy, hranica plochy, schéma plôch, hrubá stavebná plocha, hrubá podlahová plocha, GFA, prenajímateľná, pôdorys plôch, tabuľka plôch, výber stien, nie je uzavreté
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## Čo budete robiť

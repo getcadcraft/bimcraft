@@ -12,6 +12,7 @@ import { placeFenceParts } from './fence-bim.js';
 import { placeRailing, changeRailing, railingParts } from './res-railing.js';
 import { placeHalfWall } from './half-walls.js';   // 0.12.1 DOME.21
 import { el } from './ui-util.js';
+import { stairDetailFor, stairPlanGraphics } from './stair-plan-graphics.js';   // MW.81: a stair drawn to suit the view
 
 export function mountRsuStairs(ctx) {
   const { R, t, stairKindName, L, levelGuid, snap } = ctx;
@@ -42,13 +43,26 @@ export function mountRsuStairs(ctx) {
     thin.push([b[0], b[1], b[0] - ux * hs - uy * hs / 2, b[1] - uy * hs + ux * hs / 2], [b[0], b[1], b[0] - ux * hs + uy * hs / 2, b[1] - uy * hs - ux * hs / 2]);
     return { key, lines, thin, dashed, poly: L.outline[0] };
   }
+  /**
+   * MW.81: the stair as the view's stairs setting asks (outline, simple, full; scene.stairs and scene.scale). By scale at the drawing scale
+   * (and a view with no setting) is stairSymbols above, exactly as before. Heavy lines = the footprint and the cut, thin = below, dashed = above the cut.
+   */
+  function stairSymbolsFor(scene, st, onTop, k) {
+    const mode = stairDetailFor({ stairs: scene.stairs, scale: scene.scale });
+    if (mode === 'scale-now') return stairSymbols(st.layout, onTop, k, k + st.id);
+    const layout = onTop ? { ...st.layout, walk: st.layout.walk.slice().reverse() } : st.layout;
+    const g = stairPlanGraphics({ layout }, { detail: mode, cutZ: onTop ? Infinity : scene.cutZ, upText: t('model.stair.up'), show: scene.stairs });
+    const take = (kind) => g.rows.filter((r) => r.kind === kind).flatMap((r) => { const o = []; for (let i = 0; i + 3 < r.segs.length; i += 4) o.push([r.segs[i], r.segs[i + 1], r.segs[i + 2], r.segs[i + 3]]); return o; });
+    scene.labels = [...(scene.labels || []), ...g.labels.map((l) => ({ p: l.p, text: l.text, rot: l.rot }))];   // plan PDF, sheets and DXF; the screen draws the symbol's texts
+    return { key: k + st.id, lines: take('cut'), thin: take('below'), dashed: take('above'), poly: layout.outline[0], stairDetail: mode, ...(g.labels.length ? { texts: g.labels.map((l) => ({ p: l.p, text: l.text, h: l.h, rot: l.rot })) } : {}) };
+  }
   function stairScene(scene) {
     const k = ctx.A.kb(), levels = ctx.A.S.data?.levels || [];
     for (const st of R.stairs) {
       if (!st.layout) continue;
       const i = levels.findIndex((l) => l.id === st.storey), top = st.top === 'rise' ? null : st.topLevel ? levels.find((l) => l.guid === st.topLevel) : levels[i + 1];   // 0.12.1 DOME.13: up a rise arrives on no level
-      if (st.storey === ctx.A.S.level) scene.symbols.push(stairSymbols(st.layout, false, k, k + st.id));
-      else if (top && top.id === ctx.A.S.level) scene.symbols.push(stairSymbols(st.layout, true, k, k + st.id));
+      if (st.storey === ctx.A.S.level) scene.symbols.push(stairSymbolsFor(scene, st, false, k));
+      else if (top && top.id === ctx.A.S.level) scene.symbols.push(stairSymbolsFor(scene, st, true, k));
     }
     for (const r of R.rails) {
       if (r.storey !== ctx.A.S.level || r.points.length < 2) continue;

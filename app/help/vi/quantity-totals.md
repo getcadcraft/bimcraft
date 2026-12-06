@@ -2,7 +2,7 @@
 title: Cộng khối lượng, liệt kê cấu kiện và lập bảng thống kê không gian
 summary: Đếm cấu kiện và cộng chiều dài, diện tích, thể tích hoặc bất kỳ thuộc tính số nào, nhóm theo thuộc tính bất kỳ; liệt kê một hàng cho mỗi cấu kiện; hoặc lập bảng thống kê không gian cùng diện tích và thể tích. Mỗi kết quả tải xuống dưới dạng CSV.
 keywords: khối lượng, bóc tách khối lượng, tổng, cộng, bảng thống kê, bảng khối lượng, boq, qto, csv, nhóm theo, đếm, chiều dài, diện tích, thể tích, không gian, phòng, bảng thống kê phòng, bảng thống kê diện tích, danh sách cấu kiện
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## Bạn sẽ làm gì

@@ -2,7 +2,7 @@
 title: Ambientes e separadores de ambiente
 summary: Escolha um ambiente para nomeá-lo e numerá-lo e ler a sua área, perímetro e volume. Desenhe um separador de ambiente onde dois ambientes se encontram sem parede entre eles.
 keywords: limite de espaço, IfcRelSpaceBoundary, altura do ambiente, altura do forro, volume do ambiente, ambiente, ambientes, separador de ambiente, linha de separação, espaço, IfcSpace, nome, número, área, perímetro, volume, planta aberta, dividir um ambiente, cozinha e sala, não fechado
-from: f0cff36c
+from: 41febf9d
 ---
 
 ## O que você vai fazer

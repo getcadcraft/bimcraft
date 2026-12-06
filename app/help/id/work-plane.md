@@ -2,7 +2,7 @@
 title: Bidang kerja: atur, tampilkan, lihat langsung ke arahnya
 summary: Bidang kerja adalah bidang yang digunakan oleh garis model, teks model, dan Penampil Bidang Kerja. Atur ke level, muka, bidang referensi bernama, atau garis; tampilkan di tampilan; buka penampil untuk menggambar pada bidang tegak.
 keywords: bidang kerja, atur bidang kerja, tampilkan bidang kerja, bidang referensi, penampil bidang kerja, bidang bernama, muka, level, bidang tegak, bidang vertikal, menggambar di dinding, gambar elevasi, snap, perataan, bidang ref
-from: 8aceee1d
+from: 0a10b5c2
 ---
 
 ## Yang akan Anda lakukan

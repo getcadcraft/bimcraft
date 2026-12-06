@@ -2,7 +2,7 @@
 title: Markahan ang mga elemento bilang nasuri o na-verify sa field
 summary: Ang elementong nabasa mula sa PDF o scan ay hindi pa na-verify hangga't hindi mo ito sinusuri. Markahan ang mga elemento bilang nasuri, o bilang na-verify sa field (LOD 500) kasama kung sino ang nagsukat, kailan at paano, at mag-hand over ng as-built model na nagsasabi kung alin ang alin.
 keywords: hindi pa na-verify, na-verify, nasuri, na-verify sa field, as built, as-built, lod 500, close-out, handover, sinukat sa site, tape, laser, scan, survey, umiiral na gusali, alteration, markahan bilang nasuri, verification, stage 7
-from: df35d908
+from: a5c1e115
 ---
 
 ## Ano ang gagawin mo

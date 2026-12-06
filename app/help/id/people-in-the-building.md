@@ -2,7 +2,7 @@
 title: Telusuri bangunan bersama orang-orang
 summary: Evakuasi atau kedatangan normal sehari melalui ruang, pintu, dan tangga Anda, dengan antrean di tempat bangunan menyempit, jalan terpanjang ke pintu keluar dari setiap ruang, dan temuannya sebagai Masalah. Model kerumunan kasar untuk keputusan desain, bukan sertifikat keselamatan kebakaran.
 keywords: orang, evakuasi, egress, lolos, pintu keluar, jarak tempuh, antrean, kerumunan, aliran, lebar pintu, tangga, kedatangan, leher botol, simulasi, penghuni, pejalan kaki, apa jika, pintu terhalang
-from: 84aa8920
+from: 7edf7023
 ---
 
 Bagian {{ui:Orang di dalam bangunan}} pada panel kiri menelusuri orang melalui ruang, pintu, dan tangga dari model IFC yang terbuka. Tidak ada yang diubah di dalam model dan tidak ada yang diunggah.

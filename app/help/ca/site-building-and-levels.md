@@ -2,7 +2,7 @@
 title: El solar, l'edifici i els seus nivells
 summary: Dibuixeu el contorn del solar, situeu i gireu l'edifici al solar, afegiu nivells a alçades donades o repartiu l'altura de l'edifici, i dibuixeu sobre el nivell que trieu.
 keywords: solar, plànol de situació, línia d'edificació, retrocés, servitud, servitud de pas, dret de pas, límit de propietat, parcel·la, lot, límit, implantació de l'edifici, girar l'edifici, situar l'edifici, nivells, plantes, forjats, afegeix nivells, repartir l'altura, alçada de planta a planta, IfcSite, IfcBuilding, IfcBuildingStorey, estructura espacial
-from: 48d10c1e
+from: 5e750a88
 ---
 
 ## Què hi fareu

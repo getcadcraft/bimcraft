@@ -2,7 +2,7 @@
 title: Ka hubi moodel IDS-ka macmiilka
 summary: Soo rar faylka .ids ee la siiyay oo ka arag walxaha kasta oo aan u hoggaansamin Dhibaatooyinka, ka hor inta aanad IFC-ga gudbin.
 keywords: ids, qeexidda gudbinta macluumaadka, buildingsmart, shuruudaha, gudbinta, hubinta, validation, qa, eir, bep, hanti, kala saarista, agabka, iibsashada
-from: 7b960222
+from: bfb7e801
 ---
 
 ## Waxa aad samaynaysaa

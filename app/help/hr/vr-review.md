@@ -2,7 +2,7 @@
 title: Pregled modela u VR naočalama
 summary: Hodajte kroz IFC model u punoj veličini u VR naočalama: skačite, okrećite se, mjerite, presijecite ga, postavljajte BCF teme sa slikom, pogledajte ga kao model na stolu i upoznajte ostale iz sesije uživo.
 keywords: vr, virtualna stvarnost, naočale, webxr, xr, uronjeno, quest, oculus, vive, index, pico, hodanje kroz, obilazak, teleportacija, pregled dizajna, koordinacija, pregled, mjerenje, presjek, rez, tema, teme, bcf, model na stolu, skaliran model, prisutnost, avatari, uživo, zajedno
-from: 8994b36d
+from: 0c614a89
 ---
 
 {{ui:VR}} na alatnoj traci stavlja vas unutar modela s VR naočalama, u punoj veličini. Stojite tamo gdje je kamera 3D pogleda, na podu ispod nje, okrenuti u istom smjeru. Naočale prikazuju ono što prikazuje 3D pogled: sakrivene etaže, elementi i modeli ostaju skriveni, a obojeni materijali dolaze s njima. Ništa se ne učitava: preglednik ga crta na ovom računalu (ili u pregledniku samih naočala).

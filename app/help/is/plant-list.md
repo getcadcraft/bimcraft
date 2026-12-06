@@ -2,7 +2,7 @@
 title: Settu plöntur úr Safninu
 summary: Veldu plöntu úr plöntuheimild Safnsins, með táknmynd sinni á grunnmynd og stærð við fullan vöxt, og settu hana í líkanið.
 keywords: plöntur, tré, runnar, landslag, tegund, plöntulisti, safn, cc0, tákn, stærð við fullan vöxt
-from: be597e59
+from: 68845002
 ---
 
 ## Hvað þú gerir

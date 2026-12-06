@@ -2,7 +2,7 @@
 title: Verkþættir verkefnis, frá kröfulýsingu til fyrirmæla á verkstað
 summary: Byrjaðu á kröfulýsingu með markflatarmáli og sjáðu hvort rýmin eru uppfyllt eða of lítil þegar þú teiknar, berðu hugmyndavalkosti saman við hana, tengdu forskriftir og smáatriði við gerðir, yfirfarðu verkstæðisteikningar og skráðu fyrirmæli á verkstað við einstaka hluti.
 keywords: kröfulýsing, rýmalisti, markflatarmál, uppfyllt, of lítið, rými, hugmyndavalkostir, valkostir, massi, kostnaðaráætlun, forskrift, forskriftir, smáatriði, byggingarsmáatriði, gerð, verkstæðisteikning, yfirferð, samþykkja, endursenda, fyrirmæli á verkstað, endurskoðun, orsök, vettvangur, verkþáttur
-from: 0a49b852
+from: 78a7dabb
 ---
 
 ## Það sem þú gerir

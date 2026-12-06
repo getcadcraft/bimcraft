@@ -2,7 +2,7 @@
 title: Die werkvlak: stel dit, wys dit, kyk reguit daarna
 summary: Die werkvlak is die vlak wat modellyne, modelteks en die Werkvlakkyker gebruik. Stel dit op 'n verdieping, 'n oppervlak, 'n benoemde verwysingsvlak of 'n lyn; wys dit in die aansigte; maak die kyker oop om op 'n regop vlak te teken.
 keywords: werkvlak, stel werkvlak, wys werkvlak, verwysingsvlak, werkvlakkyker, benoemde vlak, oppervlak, vlak, verdieping, regop vlak, vertikale vlak, teken op 'n muur, aansig-tekening, vasvang, belyning, verwys-vlak
-from: 8aceee1d
+from: 0a10b5c2
 ---
 
 ## Wat jy sal doen

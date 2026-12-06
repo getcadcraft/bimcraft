@@ -2,7 +2,7 @@
 title: "Políticas padrão: defina com o que um novo edifício começa"
 summary: Diga uma vez qual tipo de parede, níveis, primeira folha, etiquetas LOD, unidades e ferramenta um novo edifício começa, para projetos métricos e imperiais, e compartilhe as políticas no escritório como um pequeno arquivo.
 keywords: padrão, padrões, políticas padrão, política, padrão do escritório, padrões do escritório, modelo, novo edifício, primeiro tipo de parede, parede métrica, alvenaria, LOD, nível de desenvolvimento, primeira folha, papel, escala, níveis, altura do nível, nomes dos níveis, ferramenta de parede, unidades, compartilhar, exportar, importar, json
-from: 42379aa5
+from: eeeb6b51
 ---
 
 ## O que você vai fazer

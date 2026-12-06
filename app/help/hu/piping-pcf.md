@@ -2,7 +2,7 @@
 title: Csővezeték küldése szilárdsági vagy izometrikus programba, és visszaolvasása (PCF)
 summary: A modell csővezetékeinek kiírása PCF csőelem-fájlként, vagy szilárdsági- vagy izometrikus programból származó PCF-fájl beolvasása, és annak csöveinek futásként való megrajzolása.
 keywords: pcf, csőelem-fájl, csőszilárdság, szilárdsági elemzés, izometrikus, izometria, export, import, csővezeték, üzem, acélcső, projekt áthelyezése, más szoftver
-from: 24f91355
+from: 428995f1
 ---
 
 ## Mit fog tenni

@@ -2,7 +2,7 @@
 title: Elementləri gizlətmək, təcrid etmək və şəffaf etmək
 summary: Bir neçə element seçin, onları gizlədin, yalnız onları göstərin və ya qalan hər şeyi şəffaf göstərin, sonra hər şeyi geri qaytarın.
 keywords: gizlət, təcrid et, şəffaf, şəffaflıq, kölgə, rentgen, hamısını göstər, gizliliyi götür, bir neçəsini seç, çoxlu seçim, Ctrl klik, Shift klik, görünürlük
-from: 97e98b8c
+from: 08748fc5
 ---
 
 ## Nə edəcəksiniz

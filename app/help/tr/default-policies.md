@@ -2,7 +2,7 @@
 title: "Varsayılan politikalar: yeni bir yapının neyle başlayacağını belirleyin"
 summary: Yeni bir yapının hangi duvar tipi, seviyeler, ilk sayfa, LOD etiketleri, birimler ve araçla başlayacağını, metrik ve emperyal projeler için bir kez belirleyin; politikaları küçük bir dosya olarak ofis genelinde paylaşın.
 keywords: varsayılan, varsayılanlar, varsayılan politikalar, politika, ofis standardı, ofis varsayılanları, şablon, yeni yapı, ilk duvar tipi, metrik duvar, yığma, LOD, gelişim düzeyi, ilk sayfa, kâğıt, ölçek, seviyeler, kat yüksekliği, seviye adları, duvar aracı, birimler, paylaş, dışa aktar, içe aktar, json
-from: 42379aa5
+from: eeeb6b51
 ---
 
 ## Ne yapacaksınız

@@ -2,7 +2,7 @@
 title: Údaje o podkladoch a záznam údržby v modeli
 summary: Používajte odovzdaný model IFC na prevádzku budovy: výrobca, model, sériové číslo, záruka a životnosť zariadení a armatúr a záznam o vykonanej údržbe, všetko zapísané do IFC.
 keywords: odovzdanie, kolaudačné rozhodnutie, kolaudácia, skutočné vyhotovenie, odovzdávací balík, podklady, register podkladov, správa budovy, fm, prevádzka, údržba, servis, záruka, sériové číslo, čiarový kód, výrobca, model, životnosť, odovzdanie, cobie, digitálny dvojček, po termíne, termín, pracovný príkaz
-from: b84ac492
+from: ff3ac957
 ---
 
 Karta {{ui:Assets}} v pravom paneli mení otvorený model IFC na záznam zariadení budovy. Všetko sa zapisuje priamo do IFC, do sád vlastností a úloh IFC, takže ho prečíta aj ďalší program, ktorý súbor otvorí. Nič sa nenahráva a nie je potrebný žiadny server: uložte IFC, aby sa zachovalo.

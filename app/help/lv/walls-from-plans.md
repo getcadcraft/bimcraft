@@ -2,7 +2,7 @@
 title: Sienas no plānu komplekta (PDF vai skenējums)
 summary: Pārveidojiet PDF lapas vai skenētu rasējumu par sienām, durvīm un logiem, pa vienam stāvam katrai lapai, ar lapu, kas paliek zem katra plāna.
 keywords: pdf, plāni, plānu komplekts, skenējums, skenēts rasējums, tiff, pārzīmēt, sienas no PDF, sienas no skenējuma, stāvi, lapas, mērogs, durvis, logi, atvēršanās virziens, palodze, fons
-from: b70d9db7
+from: 1939c396
 ---
 
 ## Ko jūs darīsiet

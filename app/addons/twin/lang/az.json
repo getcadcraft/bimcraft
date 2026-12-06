@@ -22,5 +22,7 @@
   "bt.fit.note": "Bu, avadanlıq qutularını divarların cisimləri ilə plan və hündürlükdə müqayisə edir. Qapılar və pəncərələr yoxlanılmır, axın xətti isə divarları bilmir.",
   "bt.carries": "Bina modeli otaqları, divarları və səviyyələri saxlayır, amma maşınların işini yox: sürətləri, vaxtları və idarəetmə məntiqini layout və aşağıdakı panel müəyyən edir. Burada heç nə təhlükəsizlik yoxlaması deyil.",
   "bt.undo.layout": "Axın layoutu",
-  "bt.undo.anchor": "Axın layoutunun yeri"
+  "bt.undo.anchor": "Axın layoutunun yeri",
+  "bt.x": "X (mm)",
+  "bt.y": "Y (mm)"
 }

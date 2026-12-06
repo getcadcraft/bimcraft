@@ -2,7 +2,7 @@
 title: Rakenteellisen rungon analysointi
 summary: Palkkien, pilarien ja jäykisteiden voimat, tukireaktiot ja taipumat asettamiesi kuormitustapausten ja yhdistelmien mukaan, tallennettuina IFC-tiedostoon. Analyysiapu, ei mitoitustarkistus.
 keywords: analyysi, yksiköt, jalat ja tuumat, näyttöyksikkö, rakenneanalyysi, mitoitustarkastukset, käyttöaste, valssattu, hitsattu, AISC 360, EN 1993-1-1, rungon analyysi, analyyttinen malli, jäykkyysmenetelmä, kuormat, kuormitustapaus, yhdistelmä, pysyvä kuorma, hyötykuorma, omapaino, reaktiot, taivutusmomentti, leikkausvoima, normaalivoima, taipuma, taipunut muoto, tuet, nivelellinen, jäykkä, vapautus, raportti, pdf, csv, craftscript, frame3d, palkit, pilarit, sauvat
-from: b93b58c4
+from: 65507b1b
 ---
 
 Oikeanpuoleinen {{ui:Analyysi}}-välilehti laskee avoimen mallin palkkien, pilarien ja jäykisteiden voimat, pilarien jalkojen reaktiot ja sauvojen taipumat antamillesi kuormille.

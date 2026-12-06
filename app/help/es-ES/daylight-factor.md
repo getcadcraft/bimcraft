@@ -2,7 +2,7 @@
 title: "Estimar la luz natural en cada estancia"
 summary: "El factor medio de luz natural de cada estancia a partir de sus ventanas, sus superficies interiores y el cielo que ve cada ventana, con el ángulo de cielo medido en el modelo. Una estimación de fase de diseño temprana, no una simulación ni una comprobación normativa."
 keywords: luz natural, factor de luz natural, factor medio de luz natural, adf, componente de cielo vertical, vsc, ganancia solar, sol, valor g, cuadrícula, flujo dividido, componente de cielo, componente reflejado internamente, ventana, acristalamiento, ángulo de cielo, obstrucción, sombra, balcón, voladizo, reflectancia, transmitancia, diseño temprano, análisis, estancias, espacios
-from: 5f300a78
+from: e38556ad
 ---
 
 La pestaña {{ui:Luz natural}} del panel derecho calcula el **factor medio de luz natural** de cada estancia: qué parte de la luz de un cielo cubierto del exterior llega a la estancia, de media, en porcentaje. Lee las estancias (espacios) y las ventanas del modelo IFC abierto. No se modifica nada en el modelo y no se sube nada.

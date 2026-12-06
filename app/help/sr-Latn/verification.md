@@ -2,7 +2,7 @@
 title: Označavanje elemenata kao proverenih ili proverenih na terenu
 summary: Element pročitan iz PDF-a ili skeniranja nije proveren dok ga ne proverite. Označite elemente kao proverene ili kao proverene na terenu (LOD 500) sa tim ko ih je izmerio, kada i kako, i predajte model stvarno izvedenog stanja koji kaže šta je šta.
 keywords: neproveren, proveren, proveren na terenu, izvedeno stanje, stvarno izvedeno, lod 500, zatvaranje, primopredaja, izmereno na terenu, merna traka, laser, skeniranje, geodetsko snimanje, postojeća zgrada, izmena, označi kao proveren, provera, faza 7
-from: df35d908
+from: a5c1e115
 ---
 
 ## Šta ćete uraditi

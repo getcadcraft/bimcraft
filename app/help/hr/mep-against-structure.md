@@ -2,7 +2,7 @@
 title: Provjera cijevi i kanala u odnosu na konstrukciju
 summary: Pokrenite gotove skupove sudara cijevi i kanala sa zidovima, pločama, gredama i stupovima, pronađite dionice bliže konstrukciji nego što dopuštaju njihova izolacija i zazor te popišite otvore koje dionice trebaju kroz zidove i ploče, kao CSV i BCF.
 keywords: mep, sudar, provjera sudara, koordinacija, konstrukcija, zidovi, ploče, grede, stupovi, razmak, mekani sudar, izolacija, zazor, otvor, otvori, prolaz, čahura, bušenje jezgre, radovi građevinara, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Što ćete učiniti

@@ -1,36 +1,36 @@
 ---
-title: Instradare automaticamente condotte, scarichi, tubazioni dell'acqua e del refrigerante
-summary: Nel controllo delle interferenze BimCraft trova un percorso intorno al modello aperto per condotte, scarichi a gravità, acqua fredda e calda e tubazioni del refrigerante split o multi-split, e disegna i tratti con i loro raccordi in un solo passo di annullamento. Strumento di disegno: dimensioni, pendenze e verifiche derivano dalle tabelle del programma e dai numeri digitati; nulla qui afferma che un progetto rispetti una normativa.
-keywords: instradamento automatico, autorouting, instrada condotte, instrada tubazioni, scarico, sanitario, gravità, colonna, sfiato, sifone, acqua, acqua calda, anello di ritorno, ricircolo, refrigerante, split, multi-split, VRF, lunghezza equivalente, kit di derivazione, braga
-from: 5841d513
+title: Instrada automaticamente canali, scarichi, tubi dell'acqua e del refrigerante
+summary: Nel controllo delle interferenze, BimCraft trova un percorso attorno al modello aperto per canali, scarichi a gravità, acqua fredda e calda, e tubi del refrigerante split o multi-split, e disegna le tratte con i loro raccordi in un unico passo di annullamento. È un ausilio di disegno: dimensioni, pendenze e verifiche vengono dalle tabelle del programma e dai numeri che digiti; nulla qui dice che un progetto rispetta un codice.
+keywords: instradamento automatico, autoroute, instrada canali, instrada tubi, scarico, sanitario, gravità, colonna, sfiato, sifone, acqua, acqua calda, anello di ritorno, ricircolo, refrigerante, split, multi-split, VRF, lunghezza equivalente, kit di derivazione, Y
+from: 73ceac5b
 ---
 
-## Che cosa si fa
+## Cosa farai
 
-Lasciare che BimCraft disponga una rete di tratti tra connettori già presenti nel modello, intorno a muri e travi, poi verificarla con numeri visibili.
+Lasci che BimCraft disponga una rete di tratte tra connettori che già si trovano nel modello, aggirando muri e travi, poi la verifichi con numeri che puoi vedere.
 
 ## Passi
 
-1. Aprire il modello e il controllo delle interferenze. Sotto **Instrada condotte automaticamente** scegliere un'unità di trattamento aria e i suoi terminali, oppure sotto **Instrada altri impianti automaticamente** scegliere un impianto.
-2. **Scarico sanitario a gravità.** Digitare la posizione dell'uscita e, se disponibili, le posizioni delle colonne. Spuntare **Instrada ogni piano in una sola volta** per prendere ogni piano con apparecchi: gli scarichi di ciascun piano si collegano alla colonna alla propria quota, e la colonna va da sopra il rubinetto più alto fino al suo piede. Premere {{ui:Instrada}}.
-3. **Sifone verso sfiato.** Il pannello elenca la distanza da ogni sifone al suo sfiato. Digitare in **Massima distanza da un sifone allo sfiato** il valore massimo consentito dalla normativa; ogni apparecchio oltre tale valore è elencato come non eseguito, con i millimetri in eccesso. Spuntare **Sfiato attraverso la colonna** quando gli apparecchi non hanno un proprio tratto di sfiato: la distanza è allora misurata fino alla colonna. BimCraft non include una tabella normativa per questo: il numero si digita.
-4. **Acqua fredda e calda.** Scegliere la sorgente, digitare la pressione alla sorgente e la pressione richiesta a un apparecchio. Spuntare **Acqua calda**, scegliere il collegamento caldo dello scaldabagno, e spuntare **Anello di ritorno** per terminare una linea di ritorno sul collegamento di **ritorno caldo** dello scaldabagno, oppure su qualsiasi altro collegamento scelto (quest'ultimo termina 150 mm più corto, aperto, da collegare).
-5. **Split, multi-split e VRF.** Scegliere l'unità esterna, spuntare le unità interne e digitare la capacità di ciascuna. Digitare i limiti dai dati del costruttore. Digitare la **lunghezza equivalente** di una curva e di un kit di derivazione (valori del costruttore): la lunghezza più lunga e quella totale vengono verificate sulle lunghezze equivalenti.
-6. Premere {{ui:Instrada}}. Il pannello indica quanti tratti ha disegnato e che cosa non è riuscito a fare, e perché. {{ui:Annulla}} riporta tutto indietro in un solo passo.
+1. Apri il modello e il controllo delle interferenze. Sotto **Route ducts automatically** scegli un'unità di trattamento aria e i suoi terminali, e digita la portata d'aria di ciascun terminale, oppure sotto **Route other systems automatically** scegli un sistema. La portata d'aria che digiti viene conservata su ogni terminale (nel modello e nel file IFC salvato), così {{ui:Calculations}} > **Ducts** dimensiona a partire da essa senza doverla digitare di nuovo.
+2. **Scarico sanitario a gravità.** Digita la posizione dello scarico principale e, se le hai, le posizioni delle colonne. Spunta **Route every storey in one go** per prendere ogni piano che ha apparecchi: lo scarico di ciascun piano incontra la colonna alla propria quota, e la colonna va da sopra il rubinetto più alto fino al suo piede. Premi {{ui:Route}}.
+3. **Sifone fino allo sfiato.** Il pannello elenca la distanza da ciascun sifone al proprio sfiato. Digita la massima che il tuo codice consente in **Most from a trap to its vent**; ogni apparecchio che la supera viene elencato come non fatto, con i millimetri in più. Spunta **Vent through the stack** quando gli apparecchi non hanno una propria derivazione di sfiato: la distanza allora viene misurata fino alla colonna. BimCraft non fornisce una tabella di codice per questo: il numero lo digiti tu.
+4. **Acqua fredda e calda.** Scegli la sorgente, digita la pressione alla sorgente e la pressione che ti serve a un apparecchio. Spunta **Hot water**, scegli l'attacco caldo dello scaldabagno, e spunta **Return loop** per terminare una linea di ritorno sull'attacco **hot-return** dello scaldabagno, o su un altro attacco che scegli (quello termina 150 mm più corto, aperto, perché tu lo colleghi).
+5. **Split, multi-split e VRF.** Scegli l'unità esterna, spunta le unità interne e digita la potenza di ciascuna. Digita i limiti dai dati del tuo costruttore. Digita la **lunghezza equivalente** di una curva e di un kit di derivazione (i valori del costruttore), e la lunghezza massima e quella totale vengono verificate sulle lunghezze equivalenti.
+6. Premi {{ui:Route}}. Il pannello dice quante tratte ha disegnato, e ciò che non è riuscito a fare e perché. {{ui:Undo}} riporta indietro tutto in un solo passo.
 
-## Che cosa si dovrebbe vedere
+## Cosa dovresti vedere
 
-Tubi con gomiti, T e riduzioni; scarichi che scendono almeno della pendenza minima per la loro dimensione; tratti di sfiato agli apparecchi; linee del refrigerante come coppia di linee liquido e gas che svolta sempre nello stesso verso a ogni angolo, con un kit di derivazione segnato dove una derivazione si stacca dalla dorsale.
+Tubi con gomiti, tee e riduttori (una dorsale di canale scende a ciascuna dimensione propria del diffusore attraverso una transizione, così Check connections non trova dimensioni non corrispondenti); scarichi che cadono almeno della pendenza minima per la loro dimensione; tubi di sfiato agli apparecchi; linee del refrigerante come coppia liquido e gas che gira allo stesso modo a ogni angolo, con un kit di derivazione contrassegnato dove una derivazione lascia la dorsale.
 
-## Da sapere
+## Buono a sapersi
 
-- Dove uno scarico incontra un altro scarico il modello disegna una T. La pianta indica questi punti come giunzioni a braga a 45 gradi, così il raccordo si può modificare.
-- L'acqua calda usa il collegamento caldo dell'apparecchio quando la sua famiglia ne ha uno, e un collegamento a 100 mm accanto a quello freddo quando non ne ha.
+- Dove uno scarico incontra un altro scarico, la derivazione si inclina verso di esso a 45 gradi nel verso del flusso, e il modello disegna lì una **wye** (un raccordo di tubo IFC del tipo di giunzione, chiamato Wye). Dove lo scarico non ha un tratto dritto sufficiente (una curva, un cambio di dimensione o un'altra derivazione vicina) oppure il braccio inclinato incontrerebbe qualcosa nel modello, la derivazione entra dritta e il modello disegna un tee. Verificare che la distanza sifone-sfiato sia ammessa spetta a te.
+- L'acqua calda usa l'attacco caldo proprio dell'apparecchio quando la sua famiglia ce l'ha, e un attacco a 100 mm accanto a quello freddo quando non ce l'ha.
 - Le linee del refrigerante partono tra le due bocche di ciascuna unità. Quando le due bocche di un'unità sono troppo vicine per una curva, la coppia resta centrata tra di esse.
-- La rete idrica usa la curva di domanda e i valori di attrito mostrati nei calcoli; sostituirli con quelli della normativa prima di fidarsi delle pressioni.
+- La rete idrica usa la curva di domanda e i numeri di attrito mostrati nei calcoli; sostituiscili con quelli del tuo codice prima di fare affidamento sulle pressioni.
 - Le case grandi possono richiedere mezzo minuto o più, soprattutto per la rete calda.
-- Questo è uno strumento di disegno. Una persona qualificata verifica dimensioni, pendenze, sfiati e pressioni rispetto alla normativa applicabile.
+- Questo è un ausilio di disegno. Una persona qualificata verifica dimensioni, pendenze, sfiati e pressioni con il codice che si applica.
 
 ## Avanti
 
-[Verificare le interferenze](topic:clash-check) · [Verificare tubi e condotte rispetto alla struttura](topic:mep-against-structure) · [Collegamenti tra tubi e apparecchiature](topic:mep-connections)
+[Verifica le interferenze](topic:clash-check) · [Verifica tubi e canali rispetto alla struttura](topic:mep-against-structure) · [Collegamenti tra tubi e apparecchiature](topic:mep-connections)

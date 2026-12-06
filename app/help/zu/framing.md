@@ -2,7 +2,7 @@
 title: Faka uhlaka lwezindonga, amaphansi nophahla
 summary: Khiqiza izitendi, amapuleti, izinkubo zokuvula, amajoyisi, amarafa noma amatrasi kumodeli bese uwagcina nayo; enziwa kabusha uma izindonga, izimbobo, amaphansi noma uphahla kushintsha, nohlu lwe-Lumber yisilinganiso sokusika.
 keywords: TJI, I-joist, ithebula lesikhala samajoyisi, layisha ithebula, uhlaka, isitendi, izitendi, ipuleti, ipuleti eliphezulu, ihedha, king stud, jack stud, trimmer, cripple, sill, blocking, ikhona, ikhona lase-California, tee, ijoyisi, rim joist, band joist, irafa, hip rafter, valley rafter, jack rafter, ridge board, ceiling joist, collar tie, itrasi, lumber, uhlu lokusika, board feet, 2x4, 2x6, ukuhlukana, on center
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## Okuzokwenza

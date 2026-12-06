@@ -2,7 +2,7 @@
 title: Heiz- und Kühllasten abschätzen
 summary: Wärmeverlust jedes Raums, seine Heizwärme über ein Jahr nach Gradtagen und seine Kühlspitze, aus den begrenzenden Bauteilen im Modell und dem U-Wert jedes Bauteils, mit allen Eingaben sichtbar. Ein Auslegungshilfsmittel, keine Nachweisberechnung.
 keywords: Energie, Heizen, Kühlen, Wärmeverlust, Heizlast, Kühllast, U-Wert, Wärmedurchgangskoeffizient, Gradtage, HDD, Lüftung, Luftwechsel, interne Gewinne, solare Gewinne, Lambda, Wärmeleitfähigkeit, Dämmung, Vorentwurf, Analyse, Räume
-from: ec312d20
+from: 28bcb3f6
 ---
 
 Öffnen Sie in der Registerkarte {{ui:Tageslicht}} nach {{ui:Berechnen}} den Bereich {{ui:Heiz- und Kühllasten}} und klicken Sie auf {{ui:Lasten berechnen}}. Jeder Raum erhält seinen **Wärmeverlust** an einem kalten Auslegungstag, seine **Heizwärme über ein Jahr** und seine **Kühlspitze** an einem heißen Tag. Nichts wird hochgeladen; im Modell wird nichts verändert, es sei denn, Sie geben einen U-Wert ein.

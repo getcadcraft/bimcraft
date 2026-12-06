@@ -2,7 +2,7 @@
 title: Áætla hita- og kæliálag
 summary: Varmatap hvers herbergis, hitun yfir ár eftir gráðudögum og kæliálagstopp þess, úr því sem afmarkar það í líkaninu og U-gildi hvers hluta, með öllum inntökum sýndum. Hönnunarhjálp, ekki samræmisútreikningur.
 keywords: orka, hitun, kæling, varmatap, hitaálag, kæliálag, U-gildi, varmaleiðni, gráðudagar, hdd, loftræsting, loftskipti, innri hitagjafar, sólarhitun, lambda, leiðnistuðull, einangrun, snemmhönnun, greining, herbergi, rými
-from: ec312d20
+from: 28bcb3f6
 ---
 
 Í flipanum {{ui:Dagsbirta}}, eftir {{ui:Reikna}}, opnaðu {{ui:Hita- og kældarálag}} og smelltu á {{ui:Reikna álagið}}. Hvert herbergi fær **varmatap** sitt á kaldan hönnunardag, **hitun yfir ár** og **kæliálagstopp** sitt á heitum degi. Ekkert er sent upp; ekkert breytist í líkaninu nema þú slærð inn U-gildi.

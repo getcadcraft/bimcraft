@@ -325,5 +325,6 @@
   "eul.c.SE": "Suedia",
   "eul.c.CH": "Elveția",
   "eul.c.TR": "Turcia",
-  "eul.c.GB": "Regatul Unit"
+  "eul.c.GB": "Regatul Unit",
+  "eul.err.singular": "bilanț termic singular"
 }

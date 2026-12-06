@@ -2,7 +2,7 @@
 title: Model rasmini render qilish
 summary: Kunduzgi yorugʻlik koʻrinishidagi 3D koʻrinish rasmini oling: osmon, joy kenglamasidagi quyosh, yumshoq soyalar, shisha derazalar; WebGPU bilan grafik kartada yoʻl kuzatuvchi, osmonlar, kamera, yorugʻlikni aralashtirish, tonlash, tuman va render navbati bilan.
 keywords: render, tayyor sozlamalar, presetlar, sahna presetlari, ichki, tashqi, kesim koʻrinishi, tun, bir bosishda, rendering, yoʻl kuzatish, path tracing, ray tracing, global illumination, aks etish, sinish, yuqori sifat, foto, fotorealistik, realistik, rasm, image, png, still, osmon, quyosh, kunduzgi yorugʻlik, soyalar, yumshoq soyalar, ambient occlusion, shisha, derazalar, metall, materiallar, ekspozitsiya, yorqinlik, bulutli, alacakaranlik, studio, taqdimot, vizualizatsiya, webgpu, shovqinsizlantirish, fizik osmon, hdri, ies, maydon chuqurligi, panorama, oq balans, yorugʻlikni aralashtirish, render elementlari, exr, 16 bitli png, tuman, kaustika, render navbati
-from: beb74cc7
+from: fe98df4c
 ---
 
 {{ui:Render}} asboblar panelidagi tugma 3D koʻrinishning kunduzgi yorugʻlikka oʻxshash rasmini chizadi: osmon, joy kenglamasi quyosh turgan joyda, yumshoq soyalar, butun osmondan tushadigan va burchaklarni qorongʻilashtiradigan yorugʻlik hamda shisha yoki metall koʻrinishiga oʻxshash ranglar. Model va fayl oʻzgarmaydi.

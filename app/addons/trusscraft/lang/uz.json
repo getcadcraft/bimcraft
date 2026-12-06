@@ -107,6 +107,7 @@
   "plates.loaded": "«{label}» dan {n} ta plastina yuklandi.",
   "plates.reset": "Joy egallovchi seriyaga qaytish.",
   "plates.reset.btn": "Joy egallovchi seriyadan foydalanish",
+  "plates.label": "Sizning plastinalar jadvalingiz",
   "ends": "Tom uchlari (yozilgan kontur)",
   "ends.gable": "Shipli uchlar",
   "ends.hip": "Kojuxli uchlar",
@@ -160,5 +161,27 @@
   "cad.col.force": "Eng katta kuch, kN",
   "cad.col.plate": "Plastina",
   "cad.col.source": "Plastina jadvali",
-  "cad.beyond": "jadvaldan tashqarida"
+  "cad.beyond": "jadvaldan tashqarida",
+  "truss.mouth": {
+    "one": "Vodiy to'plami: qanot ogʻzida {n} ta asosiy ferma tugaydi. Ogʻiz boʻylab tirgak ferma yoki tayanch devor kerak: tirgakning kuchlari va birinchi toʻsin oʻlchami to'plam bilan birga berilgan (uning tayanchlari va ostidagi devor yoki ustunlar BU YERDA LOYIHALANMAYDI).",
+    "other": "Vodiy to'plami: qanot ogʻzida {n} ta asosiy ferma tugaydi. Ogʻiz boʻylab tirgak ferma yoki tayanch devor kerak: tirgakning kuchlari va birinchi toʻsin oʻlchami to'plam bilan birga berilgan (uning tayanchlari va ostidagi devor yoki ustunlar BU YERDA LOYIHALANMAYDI)."
+  },
+  "truss.valleyload.main": "Vodiy to'plami: qanot tizmasi plastinadan {ridge} mm baland, asosiy tomda {n} ta vodiy ferma turadi. Ularning uchidagi reaksiyalar asosiy fermalarning yuqori belbogʻlariga yuklanadi va oʻsha asosiy fermalar shularga qarab loyihalanadi.",
+  "truss.mouthgirder.note": {
+    "one": "Ogʻiz tirgagi (qanot ogʻzi boʻylab tirgak ferma yoki tayanch devor), oraliq {span} mm, {n} ta asosiy ferma uchini tashiydi: hukmron kombinatsiya \"{name}\" beradi: M {M} kN·m, V {V} kN, tayanch reaksiyalari {RA} kN va {RB} kN (D {dRA} / {dRB}, S {sRA} / {sRB} kN).",
+    "other": "Ogʻiz tirgagi (qanot ogʻzi boʻylab tirgak ferma yoki tayanch devor), oraliq {span} mm, {n} ta asosiy ferma uchlarini tashiydi: hukmron kombinatsiya \"{name}\" beradi: M {M} kN·m, V {V} kN, tayanch reaksiyalari {RA} kN va {RB} kN (D {dRA} / {dRB}, S {sRA} / {sRB} kN)."
+  },
+  "truss.mouthsize.nofb": "Ogʻiz tirgagi oʻlchami: tur jadvalida bu tur uchun Fb (egilish) yoʻq, shuning uchun tirgak oʻlchanmagan. Dastlabki oʻlcham olish uchun Fb kiriting (kerakli kesim moduli {M} kN·m ÷ Fb).",
+  "truss.mouthsize.toobig": "Ogʻiz tirgagi oʻlchami: hatto {id} toʻsin ({b} × {d} mm) ham ortiqcha (egilish Fb ning {pct} %{defl}). Tirgak ferma, glulam yoki LVL yoki tayanch devor foydalaning: uni ferma loyihalovchisi oʻlchaydi.",
+  "truss.mouthsize.toobig.defl": ", salqilik {max} mm, chegara {limit} mm",
+  "truss.mouthsize.first": "Ogʻiz tirgagi birinchi oʻlchami, agar toʻsin boʻlsa: {id} ({b} × {d} mm), egilish {pct} % Fb {Fb} MPa × CD{defl}{bearing}. Kesish, yon tayanch, qatlamlarning mixlanishi va ostidagi ustun yoki devorlar bu yerda tekshirilmaydi: ular ferma loyihalovchisiniki.",
+  "truss.mouthsize.first.defl": ", doimiy va qor yuki boʻyicha salqilik {max} mm{limit}",
+  "truss.mouthsize.first.limit": " (chegara {max} mm, oraliq / {span})",
+  "truss.mouthsize.first.nolimit": " (chegara kiritilmagan, tekshirilmaydi)",
+  "truss.mouthsize.first.bearing": ", har bir uchida {R} kN uchun kamida {len} mm tayanch (Fcp {Fcp} MPa)",
+  "truss.valleyload.onmain": {
+    "one": "Asosiy tomdagi vodiy fermalari: {n} ta asosiy ferma uchidagi reaksiyalarni yuqori belbogʻda nuqtaviy yuk sifatida oladi (eng kattasi {id} da: D {D} kN, S {S} kN, boshlanishidan taxminan {x} mm masofada). Bu fermalar shularga qarab, har biri oʻz panel nuqtasida loyihalanadi.",
+    "other": "Asosiy tomdagi vodiy fermalari: {n} ta asosiy ferma uchidagi reaksiyalarni yuqori belbogʻda nuqtaviy yuk sifatida oladi (eng kattasi {id} da: D {D} kN, S {S} kN, boshlanishidan taxminan {x} mm masofada). Bu fermalar shularga qarab, har biri oʻz panel nuqtasida loyihalanadi."
+  },
+  "truss.valleyload.lost": "Asosiy tomdagi vodiy fermalari: {ids} — vodiy uchi yuqori belbogʻda bogʻin boʻlmagan joyga tushadi (konsol yoki tovon ortida), shuning uchun bu yuk loyihada HISOBGA OLINMAGAN: oʻsha fermalarni shu yuk uchun tekshiring."
 }

@@ -2,7 +2,7 @@
 title: Sprawdź, co się zużyje w ciągu pięćdziesięciu lat
 summary: Okna, drzwi, wykończenia i dach zapisane w modelu, ich trwałość, lata wymiany oraz koszt według roku i jego wartość bieżąca, gdy wpiszesz koszt za jednostkę.
 keywords: cykl życia, cykl życia budynku, trwałość, wymiana, utrzymanie, koszt, wartość bieżąca, dyskonto, inflacja, 50 lat, okna, farba, dach, wykończenia, koszt całkowity
-from: 1b849545
+from: 389136eb
 ---
 
 Sekcja {{ui:Widok cyklu życia}} w lewym panelu wymienia elementy modelu, które się zużywają, i podaje, kiedy są wymieniane w okresie studium (na początek 50 lat). Nic w modelu nie zostaje zmienione.

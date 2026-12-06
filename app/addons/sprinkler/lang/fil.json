@@ -35,5 +35,6 @@
   "room.model": "Kuwarto mula sa model",
   "room.pick": "Pumili ng kuwarto…",
   "room.none": "Wala pang kuwarto sa model",
-  "err.noroom": "Wala na sa model ang kuwartong iyon."
+  "err.noroom": "Wala na sa model ang kuwartong iyon.",
+  "hazard.option": "{label} — {density} mm/min sa {area} m²"
 }

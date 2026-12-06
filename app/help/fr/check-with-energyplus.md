@@ -2,7 +2,7 @@
 title: Vérifier le chauffage et le refroidissement par simulation énergétique
 summary: Écrivez le modèle sous forme de fichier EnergyPlus, ou exécutez EnergyPlus version 26.2.0 sur celui-ci dans le navigateur, et comparez ses charges de conception à l'aide rapide de chauffage et de refroidissement. Un second avis pour l'avant-projet, pas un calcul de conformité.
 keywords: energyplus, simulation énergétique, jour de conception, charge de chauffage, charge de refroidissement, fichier météo, epw, idf, masse thermique, énergie annuelle, simuler
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## Ce que vous allez faire

@@ -2,7 +2,7 @@
 title: Količine za TakeoffCraft
 summary: Jedan klik šalje količine modela u TakeoffCraft — zidove po tipu, krovove po nagnutoj površini, slemena, kose grebene i žlijebove, temelje, vrata i prozore, ormariće, električne uređaje, površinu poda i listu za rezanje građe — označene na planu svakog nivoa, sa sklopovima paketa zanata na stavkama.
 keywords: predmjer, količinski predmjer, predračun, procjena, procjenjivanje, lista materijala, specifikacija materijala, takeoffcraft, količine, površina zida, površina krova, kvadrati, temelj, beton, kubni metri, lista za rezanje, građa, paket zanata, sklop
-from: c5a745af
+from: 62170c53
 ---
 
 ## Šta ćeš uraditi

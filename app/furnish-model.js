@@ -3,11 +3,13 @@
  * furnish-model.js — furnish.js on a BimCraft model (0.8 EG.60, session bim_PART_2). No DOM: bin/test-bimcraft.mjs --furnish runs it in Node.
  *
  *   levelRooms(ed, storey) → [{ index, poly, holes, area, centroid }]      the rooms the walls enclose on a level (plan mm)
- *   roomOpenings(ed, storey) → { doors: [{ x, y, w }], windows: [{ x, y, w, sill }] }    middles of the openings in the level's walls
+ *   roomOpenings(ed, storey) → { doors: [{ x, y, w, h }], windows: [{ x, y, w, sill }] }    middles of the openings in the level's walls
  *   furnishPlan(ed, { storey, room, at, kind, pieces }) → { room, kind, placements, skipped, problems }
  *       room = the index in levelRooms, or at = [x, y] (the room containing that point); no kind = guessed from the room's size
  *       (guessKind) — only a guess: the person says which kind in the dialog
  *   furnishOp(storey, placements) → op for IfcEditor.modelChange   all pieces as ONE undo step (family-ops.js placeFamilies)
+ *   placedFurniture(ed, storey, room) → [{ id, ids, family, kind, name, x, y, rot, w, d, h, label }]   furniture standing in the room (0.13 MW.64): the instance's box in plan
+ *   fitCheckRoom(ed, { storey, room, walk, clearances }) → { room, rows, ok, walk, pieces, problems } | { error }     fitWhatIf(…, { w, d, h, family }) → willItFit's answer
  *   guessKind(area_m2) → 'bath' | 'office' | 'bedroom' | 'living'
  */
 import { ModelWriter } from './model-write.js';
@@ -15,8 +17,10 @@ import { storeyLoops } from './model-slabs.js';
 import { readWalls } from './model-walls.js';
 import { readOpenings } from './model-openings.js';
 import { wallMap } from './model-arcs.js';
-import { planFurnish, furnishProblems, KINDS } from './furnish.js';
-import { placeFamilies } from './family-ops.js';
+import { planFurnish, furnishProblems, KINDS, PIECES } from './furnish.js';
+import { checkFit, willItFit, fitProblems } from './fit-check.js';   // 0.13 MW.64
+import { placeFamilies, readFamilyElements } from './family-ops.js';
+import { val } from './ifc-util.js';
 
 export function guessKind(areaM2) {
   if (areaM2 < 6) return 'bath';
@@ -41,7 +45,7 @@ export function roomOpenings(ed, storey) {
     const wall = byGuid.get(o.wallGuid);
     if (!wall) continue;
     const [x, y] = wallMap(wall).toW([o.offset + o.width / 2, 0]);
-    if (o.kind === 'door') doors.push({ x, y, w: o.width }); else windows.push({ x, y, w: o.width, sill: o.sill });
+    if (o.kind === 'door') doors.push({ x, y, w: o.width, h: o.height }); else windows.push({ x, y, w: o.width, sill: o.sill });
   }
   return { doors, windows };
 }
@@ -64,4 +68,48 @@ export function furnishPlan(ed, { storey, room = null, at = null, kind = null, p
 
 export function furnishOp(storey, placements) {
   return placeFamilies((placements || []).map((p) => ({ storey, family: p.family, x: p.x, y: p.y, rot: p.rot })));
+}
+
+// ======================================================================================================== 0.13 MW.64 fit check
+const sizeOf = (e, k, dflt) => { const v = Number(e.instance?.[k] ?? e.values?.[k]); return v > 0 ? v : dflt; };
+/** Furniture standing in a room: placed families of the furniture category (or a starter piece) whose middle is inside the room's outline.
+ *  `kind` is the family key for a starter family, else generic. Width, Depth, Height are the size's values (the instance's own win). */
+export function placedFurniture(ed, storey, room) {
+  const w = new ModelWriter(ed.W, ed.api, ed.mid);
+  const sid = w.byGuid(storey);
+  if (sid === undefined || sid === null) return [];
+  const out = [];
+  for (const e of readFamilyElements(w)) {
+    if (e.storey !== sid) continue;
+    if (!PIECES[e.family] && e.category !== 'furniture') continue;
+    const base = PIECES[e.family] || { w: 600, d: 600, h: 800 };
+    const pw = sizeOf(e, 'Width', base.w), pd = sizeOf(e, 'Depth', base.d), ph = sizeOf(e, 'Height', base.h);
+    const piece = { id: e.guid, ids: e.id, family: PIECES[e.family] ? e.family : 'generic:' + e.family, kind: PIECES[e.family] ? e.family : 'generic', name: (() => { try { return String(val(w.api.GetLine(w.mid, e.id, false)?.Name) || ''); } catch (err) { return ''; } })(), x: e.x, y: e.y, rot: e.rot, w: pw, d: pd, h: ph, label: PIECES[e.family] ? null : e.size };
+    // the middle of the box decides the room: the centre of a front-origin piece is d / 2 behind its origin
+    const a = (piece.rot * Math.PI) / 180, mid = PIECES[e.family] && PIECES[e.family].at !== 'free' ? [piece.x - Math.sin(a) * pd / 2, piece.y + Math.cos(a) * pd / 2] : [piece.x, piece.y];
+    if (inPoly(room.poly, mid)) out.push(piece);
+  }
+  return out.sort((p, q) => String(p.id).localeCompare(String(q.id)));
+}
+const roomOf = (ed, storey, room, at) => {
+  const rooms = levelRooms(ed, storey);
+  return Number.isInteger(room) ? rooms[room] : at ? rooms.filter((x) => inPoly(x.poly, at)).sort((a, b) => a.area - b.area)[0] : null;
+};
+export function fitCheckRoom(ed, { storey, room = null, at = null, walk = 800, clearances = null } = {}) {
+  const r = roomOf(ed, storey, room, at);
+  if (!r) return { error: 'noroom' };
+  const { doors, windows } = roomOpenings(ed, storey);
+  const near = (o) => inPoly(r.poly, [o.x, o.y]) || r.poly.some((q, i) => { const b = r.poly[(i + 1) % r.poly.length]; const ab = [b[0] - q[0], b[1] - q[1]], l2 = ab[0] * ab[0] + ab[1] * ab[1] || 1, t = Math.max(0, Math.min(1, ((o.x - q[0]) * ab[0] + (o.y - q[1]) * ab[1]) / l2)); return Math.hypot(o.x - q[0] - ab[0] * t, o.y - q[1] - ab[1] * t) < 400; });
+  const od = doors.filter(near), ow = windows.filter(near);
+  const pieces = placedFurniture(ed, storey, r);
+  const res = checkFit(r, pieces, { doors: od, windows: ow, walk, clearances });
+  const names = new Map(pieces.map((p) => [p.id, p.label || null]));
+  return { room: r.index, poly: r.poly, doors: od, windows: ow, pieces, walk, rows: res.rows, ok: res.ok, names,
+    problems: fitProblems(res, { id: 'room-' + r.index, label: (row) => names.get(row.id) || String(row.id) }) };
+}
+export function fitWhatIf(ed, { storey, room = null, at = null, walk = 800, clearances = null, w, d, h, family = null } = {}) {
+  const r = roomOf(ed, storey, room, at);
+  if (!r) return { error: 'noroom' };
+  const { doors, windows } = roomOpenings(ed, storey);
+  return { ...willItFit(r, placedFurniture(ed, storey, r), { w, d, h, family: family || null, kind: family || null }, { doors, windows, walk, clearances }), doors };
 }

@@ -2,7 +2,7 @@
 title: Mengder til TakeoffCraft
 summary: Ett klikk sender modellens mengder til TakeoffCraft: vegger etter type, tak etter skrå areal, møner, valmer og renner, fundamenter, dører og vinduer, skap, elektriske enheter, gulvareal og kappelisten for virke. Mengdene merkes på en plan for hvert nivå, med fagpakkenes sammensatte poster på postene.
 keywords: mengdeuttak, mengdeberegning, kalkyle, overslag, materialliste, mengdebeskrivelse, takeoffcraft, mengder, veggareal, takareal, takruter, fundament, betong, kubikkmeter, kappeliste, virke, fagpakke, sammensatt post
-from: c5a745af
+from: 62170c53
 ---
 
 ## Hva du skal gjøre

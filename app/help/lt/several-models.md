@@ -2,7 +2,7 @@
 title: Keli IFC modeliai kartu
 summary: Pridėkite daugiau IFC failų į sceną, pvz., architektūros, konstrukcijų ir inžinerinių sistemų, matykite juos tose pačiose koordinatėse, perkelkite vieną, paslėpkite vieną ir pasirinkite, kurį redaguojate.
 keywords: federuoti, federacija, federuotas modelis, keli modeliai, keli failai, sujungti, perdengimas, koordinavimas, disciplina, konstrukcija, mep, inžinerinės sistemos, poslinkis, perkelti modelį, aktyvus modelis, pridėti modelį
-from: df0efbbf
+from: 39de34c6
 ---
 
 ## Ką darysite

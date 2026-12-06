@@ -2,7 +2,7 @@
 title: Renderizar una imagen del modelo
 summary: Haga una imagen con luz diurna de la vista 3D: cielo, el sol a la latitud de su sitio, sombras suaves, ventanas de vidrio; con WebGPU, trazada por trayectorias en la tarjeta gráfica, con cielos, una cámara, mezcla de luces, gradación de color, niebla y una cola de render.
 keywords: render, preajuste, preajustes, preajuste de escena, interior, exterior, vista de sección, noche, un clic, renderizado, trazado de trayectorias, trazado de rayos, iluminación global, reflexiones, refracción, alta calidad, foto, fotorrealista, realista, imagen, png, fija, cielo, sol, luz diurna, sombras, sombras suaves, oclusión ambiental, vidrio, ventanas, metal, materiales, exposición, brillo, nublado, atardecer, estudio, presentación, visualización, webgpu, quitar ruido, cielo físico, hdri, ies, profundidad de campo, panorama, balance de blancos, mezcla de luces, elementos de render, exr, png de 16 bits, niebla, cáusticas, cola de render
-from: beb74cc7
+from: fe98df4c
 ---
 
 {{ui:Renderizar}} en la barra de herramientas hace una imagen de la vista 3D que parece luz diurna: un cielo, el sol donde la latitud del sitio lo ubica, sombras suaves, luz de todo el cielo que oscurece las esquinas, y colores que pueden parecer vidrio o metal. El modelo y el archivo no se modifican.

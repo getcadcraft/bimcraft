@@ -2,7 +2,7 @@
 title: Oglejte si več modelov IFC skupaj
 summary: Dodajte več datotek IFC v prizor, na primer arhitekturo, konstrukcijo in instalacije, si jih oglejte v istih koordinatah, premaknite enega, skrijte enega in izberite, katerega urejate.
 keywords: združi, združen model, več modelov, več datotek, združevanje, prekrivanje, koordinacija, stroka, konstrukcija, instalacije, zamik, premakni model, aktivni model, dodaj model
-from: df0efbbf
+from: 39de34c6
 ---
 
 ## Kaj boste naredili

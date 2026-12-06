@@ -2,7 +2,7 @@
 title: Peleka bomba kwa programu ya mkazo au isometriki, na usome tena (PCF)
 summary: Andika njia za mabomba za modeli kama faili la vipengele vya mabomba la PCF, au soma faili la PCF kutoka programu ya mkazo wa bomba au isometriki na uchore mabomba yake kama njia.
 keywords: pcf, piping component file, mkazo wa bomba, isometriki, isometrics, hamisha, leta, mabomba, mmea, bomba la chuma, hamisha kazi, programu nyingine
-from: 24f91355
+from: 428995f1
 ---
 
 ## Utakachofanya

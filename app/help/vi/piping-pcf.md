@@ -2,7 +2,7 @@
 title: Gửi đường ống sang chương trình ứng suất hoặc isometric, và đọc lại (PCF)
 summary: Ghi các tuyến ống của mô hình thành tệp thành phần đường ống PCF, hoặc đọc tệp PCF từ chương trình phân tích ứng suất đường ống hoặc isometric và vẽ ống của nó thành các tuyến.
 keywords: pcf, piping component file, tệp thành phần đường ống, pipe stress, phân tích ứng suất, isometric, isometrics, export, xuất, import, nhập, đường ống, piping, ống thép, steel pipe, chuyển công trình, move a job, phần mềm khác, other software
-from: 24f91355
+from: 428995f1
 ---
 
 ## Bạn sẽ làm gì

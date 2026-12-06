@@ -2,7 +2,7 @@
 title: Somar quantitativos, listar elementos e tabelar espaços
 summary: Conte elementos e some os seus comprimentos, áreas, volumes ou qualquer propriedade numérica, agrupados por qualquer propriedade; liste uma linha por elemento; ou tabele os espaços com as suas áreas e volumes. Cada um é baixado como CSV.
 keywords: quantitativo, quantidades, levantamento, totais, soma, orçamento, tabela, planilha de quantitativos, boq, qto, csv, agrupar por, contar, comprimento, área, volume, espaços, ambientes, tabela de ambientes, tabela de áreas, lista de elementos
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## O que você vai fazer

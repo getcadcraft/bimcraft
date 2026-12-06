@@ -14,7 +14,7 @@ Change the building where you see it from the side, set up the sheets your offic
 
 An elevation or a section is a view, like a floor plan. It opens in the drawing area where the plans show, not in a separate window.
 
-1. Turn on {{ui:Draw}}. Either click an elevation mark on a floor plan (every floor plan has a mark for North, East, South and West outside the building), or open {{ui:Elevations}} or {{ui:Sections}} in the {{ui:Project browser}} and click a row. The pencil button {{ui:Edit in this view}} on a row does the same.
+1. Turn on {{ui:Draw}}. Either click an elevation mark on a floor plan (every floor plan has a mark for North, East, South and West outside the building), or open {{ui:Elevations}} or {{ui:Sections}} in the {{ui:Project browser}} and click a row: the view opens for editing at once. The small printer button at the end of the row plots it: a new sheet opens with that view already on it. In a layout with view tabs each view you open, a floor plan, a ceiling plan, an elevation, a section or the 3D view, has a tab of its own on the view bar: close it with its x, and drag a tab (or press Alt+Left or Alt+Right on it) to put it in another place.
 2. The view opens as the sheets draw it, with what you can change on top. Its row in the project browser is marked as the current view. {{ui:Back to the plan}}, a click on a plan row, another level or a drawing tool takes you back to the plan.
 3. With {{ui:Select and move}}:
    - drag a wall that faces the view along it;
@@ -26,7 +26,8 @@ An elevation or a section is a view, like a floor plan. It opens in the drawing 
 6. {{ui:Note}}: click and write in the box that opens in the view. Notes are kept in the file and drawn on every sheet that shows the view.
 7. {{ui:Level}}: click at the height where a new level goes. It is as tall as the gap to the level above (3000 mm at the top); drag its line to change it. A second level within 50 mm of another is refused.
 8. {{ui:Dimension}}: click where it starts and where it ends. The clicks catch wall, door, window and level edges, and the dimension is horizontal or vertical, whichever way you move. It is kept in the file and drawn, with its length, on every sheet that shows the view. Click it with {{ui:Select and move}} to pick it.
-9. {{ui:Delete}} or the Delete key removes the picked wall, door, window, dimension or note. Ctrl+Z undoes the last change while the view is open. Esc goes back to {{ui:Select and move}}; pressed again it returns to the plan.
+9. {{ui:Finish zone}}: put a wall finish on the face this view looks at. Pick the finish type next to the button (make one first in {{ui:Wall finishes}}, tab {{ui:Finish types}}), click one corner on a wall and then the opposite corner. The zone is measured along the wall and up from its base, and it is one undo step. The finish zones of that face are drawn on the view, and a tile finish shows its tiles up to the cut line: the whole tiles in outline, the cut ones shaded. {{ui:Show finishes}} turns the drawing off.
+10. {{ui:Delete}} or the Delete key removes the picked wall, door, window, dimension or note. Ctrl+Z undoes the last change while the view is open. Esc goes back to {{ui:Select and move}}; pressed again it returns to the plan.
 
 Each change is the same change the plan makes, one undo step: the plan, the 3D view and the sheets follow.
 

@@ -2,7 +2,7 @@
 title: Kontrola vytápění a chlazení pomocí EnergyPlus
 summary: Zapište model jako soubor EnergyPlus, nebo na něm v prohlížeči spusťte EnergyPlus verze 26.2.0 a porovnejte jeho návrhová zatížení s rychlou pomůckou pro vytápění a chlazení. Druhý názor pro ranou fázi návrhu, nikoli výpočet pro posouzení shody.
 keywords: energyplus, energetická simulace, návrhový den, zatížení vytápěním, zatížení chlazením, meteorologický soubor, epw, idf, tepelná hmotnost, roční energie, simulace
-from: b82a5bf2
+from: a17beb56
 ---
 
 ## Co uděláte

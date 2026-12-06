@@ -2,7 +2,7 @@
 title: Mostra i amaga plantes, espais i arestes
 summary: Apagueu plantes per veure l'interior d'un edifici, mostreu sales i espais, i activeu o desactiveu les línies d'aresta.
 keywords: plantes, nivells, pisos, amaga, aïlla, sales, espais, ifcspace, arestes, visibilitat, secció
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## Què hi fareu

@@ -2,7 +2,7 @@
 title: Površine in meje površin
 summary: Izmerite bruto površino stavbe ali najemno površino znotraj mejnih črt, ki jih narišete ali vzamete iz zidov, in površine uvrstite v razpredelnico.
 keywords: površina, površine, meja površine, shema površin, bruto površina stavbe, bruto tlorisna površina, GFA, najemna, tloris površin, razpredelnica površin, izbira zidov, ni zaprto
-from: c79f96d2
+from: 73acffd0
 ---
 
 ## Kaj boste naredili

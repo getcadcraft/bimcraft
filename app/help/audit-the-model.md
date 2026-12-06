@@ -26,7 +26,7 @@ Look over the whole model in one go before you issue it. The audit runs ready ru
 - **Elements below the stage's LOD**: each wall, floor, ceiling, roof, door and window whose LOD is under what the stage asks for. An element reads its type's LOD tag; a field-verified element is LOD 500. Elements with no tag are counted in one note, because they cannot be checked.
 - **Clashes between disciplines**: elements of two disciplines (architecture, structure, mechanical, plumbing, electrical, by IFC class) that run into each other. A roof resting on its walls is not counted.
 - **LOD 350 interfaces**: every door and window sits in an opening of its wall, the opening fits inside the wall, two openings do not overlap, an opening wider than the limit has a lintel or header (an element over it, or a note on the door or window), and a pipe, duct or cable tray that crosses a wall or slab has an opening there. Findings are counted per pair of disciplines.
-- **Recognised elements nobody has checked**: walls, doors, windows and rooms read from a PDF, a scan or a drawing that are still unverified. See [Mark elements as checked or field-verified](topic:verification).
+- **Recognized elements nobody has checked**: walls, doors, windows and rooms read from a PDF, a scan or a drawing that are still unverified. See [Mark elements as checked or field-verified](topic:verification).
 
 ## The LOD each stage asks for
 
@@ -38,8 +38,8 @@ The table and the lintel width are CadCraft's starting values. They are not take
 
 ## Good to know
 
-- A lintel can be noted instead of modelled: pick the door or window and fill {{ui:Lintel or header note}} under {{ui:Verification}} in Properties.
-- A pipe that passes through a real opening crosses no surface and is not reported. One that is modelled straight through the wall is.
+- A lintel can be noted instead of modeled: pick the door or window and fill {{ui:Lintel or header note}} under {{ui:Verification}} in Properties.
+- A pipe that passes through a real opening crosses no surface and is not reported. One that is modeled straight through the wall is.
 - The clash check stops after a few seconds on a very large model and says so. For a full check of two chosen sets use [Find clashes between elements](topic:clash-check).
 - Run the audit again after you change the model. Accepted findings stay accepted while their numbers do not change.
 - It reads the model. It does not replace a coordination review by the people responsible.

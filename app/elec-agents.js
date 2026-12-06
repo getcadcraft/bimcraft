@@ -65,9 +65,9 @@ export function elecTools(env) {
         walls_from: { type: 'string', description: 'Which walls a wall device may sit on: "all" (this model and every loaded linked model; a wall of this model wins a tie), "model", "links", or one link\'s id or name from links_list.', minLength: 1, maxLength: 255, default: 'all' },
         devices: { type: 'array', minItems: 1, maxItems: 200, description: 'The devices to place.', items: obj({
           kind: { type: 'string', enum: KINDS, description: 'A device kind: ' + KINDS.join(', ') + '.' },
-          at: { description: 'A point [x, y] in millimetres in the level\'s plan. A wall device snaps to the nearest wall face within 600 mm.', ...XY },
+          at: { description: 'A point [x, y] in millimeters in the level\'s plan. A wall device snaps to the nearest wall face within 600 mm.', ...XY },
           wall: GUID('Only this wall (a GlobalId from walls_list, or from link_walls_list for a linked model\'s wall); the device sits on its face nearest to `at`.'),
-          height_mm: { type: 'number', description: 'Height above the level in millimetres (default by kind).', minimum: 1, maximum: 100000 },
+          height_mm: { type: 'number', description: 'Height above the level in millimeters (default by kind).', minimum: 1, maximum: 100000 },
           angle_deg: { type: 'number', description: 'Facing in degrees, for a free or ceiling device (a wall device faces into the room).', minimum: -360, maximum: 360 },
           circuit: { type: 'string', description: 'Circuit name, e.g. "3".', maxLength: 20 },
           load_w: { type: 'number', description: 'Load in watts (default by kind).', minimum: 0, maximum: 10000000 },
@@ -120,7 +120,7 @@ export function elecTools(env) {
         tag: { type: 'string', description: 'A new tag that no other device has.', minLength: 1, maxLength: 20 },
         circuit: { type: 'string', description: 'Circuit name; an empty string clears it.', maxLength: 20 },
         load_w: { type: 'number', description: 'Load in watts.', minimum: 0, maximum: 10000000 },
-        height_mm: { type: 'number', description: 'Height above the level in millimetres.', minimum: 1, maximum: 100000 },
+        height_mm: { type: 'number', description: 'Height above the level in millimeters.', minimum: 1, maximum: 100000 },
         at: { description: 'A new point [x, y] in millimetres in the level\'s plan.', ...XY },
         angle_deg: { type: 'number', description: 'Facing in degrees (a free or ceiling device).', minimum: -360, maximum: 360 },
       }, ['guid']),
@@ -183,7 +183,7 @@ export function elecTools(env) {
     },
     {
       name: 'devices_list', group: 'read', untrusted: true, title: 'List electrical devices',
-      description: 'The electrical devices of a level (or of every level): GlobalId, kind, tag, circuit, load in watts, height, point and facing, the wall it sits on (GlobalId, side, offset along the wall), the lights a switch controls and the switches of a light. Millimetres, in the level\'s plan.',
+      description: 'The electrical devices of a level (or of every level): GlobalId, kind, tag, circuit, load in watts, height, point and facing, the wall it sits on (GlobalId, side, offset along the wall), the lights a switch controls and the switches of a light. Millimeters, in the level\'s plan.',
       inputSchema: obj({ level: { type: 'string', description: 'A level\'s name or GlobalId; leave out for all levels.', minLength: 1, maxLength: 255 }, kind: { type: 'string', enum: KINDS, description: 'Only this kind.' },
         circuit: { type: 'string', description: 'Only this circuit.', maxLength: 20 }, limit: { type: 'integer', minimum: 1, maximum: LIMIT, description: 'Most devices to return.', default: 200 }, offset: { type: 'integer', minimum: 0, maximum: 100000, description: 'Devices to skip.', default: 0 } }),
       run: (a) => {

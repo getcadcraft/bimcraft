@@ -2,7 +2,7 @@
 title: Copiar, pegar ha duplicar ítem de biblioteca
 summary: Copiá peteĩ ítem de biblioteca ojejoko ha pegalo onde ojeclikeáva, mismo lugar-pe pe original rembe, térã ótro modelo-pe; copiá ótro elemento-kuéra propiedad-kuéra texto-pe; deshacer ha rehacer.
 keywords: copiar, pegar, duplicar, portapapeles, pegar en el mismo lugar, cortar, eliminar, seleccionar todo, deshacer, rehacer, menú editar, más, ítem de biblioteca, colocación, repetir, matriz
-from: 6ac15931
+from: ef5f171c
 ---
 
 ## Mba'e reipuráta

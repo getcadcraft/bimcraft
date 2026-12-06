@@ -306,6 +306,8 @@ export function render(template, src, { decimals = 2 } = {}) {
     switch (cmd) {
       case 'project': {
         const k = join(rest).toLowerCase() || 'name';
+        // 0.13 MW.83: {{project client.name}} — a project information field by its stable key (project-info-ui.js registers it); name, description... stay as they were
+        if (rest.length && src.project?.[k] === undefined && typeof src.fields?.project === 'function') { let md = null; try { md = src.fields.project(k); } catch (e) { md = null; } if (typeof md === 'string') return md; }
         return esc(src.project?.[k] ?? '');
       }
       case 'file': return esc(src.file);

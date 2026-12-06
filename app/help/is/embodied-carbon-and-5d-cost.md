@@ -2,7 +2,7 @@
 title: Innbyggt kolefni og kostnaður á áætluninni
 summary: Leggðu saman innbyggt kolefni líkansins úr opinni, breytanlegri stuðlatöflu, og dreifðu verðum yfir 4D-áætlunina í kostnaðar- og sjóðstreymisferil. Hvort tveggja byrjar á gildum sem þú slærð inn eða flytur inn.
 keywords: innbyggt kolefni, kolefni, co2, kgco2e, losun, stuðlatafla, epd, 5d, kostnaður, sjóðstreymi, S-ferill, kostnaður áætlunar, verð, magntökuverð
-from: 83e82840
+from: bda60204
 ---
 
 ## Innbyggt kolefni

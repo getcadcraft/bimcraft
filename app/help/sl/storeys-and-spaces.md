@@ -2,7 +2,7 @@
 title: Prikaz in skrivanje etaž, prostorov in robov
 summary: Izklopite etaže, da vidite v notranjost stavbe, prikažite sobe in prostore ter vklapljajte in izklapljajte robne črte.
 keywords: etaže, nivoji, plošče, skrij, izoliraj, sobe, prostori, ifcspace, robovi, vidnost, prerez
-from: b838dcc0
+from: 94afbe56
 ---
 
 ## Kaj boste naredili

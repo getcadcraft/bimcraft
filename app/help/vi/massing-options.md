@@ -2,7 +2,7 @@
 title: Các phương án khối tích đặt cạnh nhau
 summary: Giữ nhiều phương án khối tích trong cùng một mô hình, chọn một phương án hiện hành, kiểm tra với đường giới hạn xây dựng và quyền địa dịch của công trường, nhận khối tích từ ModelCraft, và triển khai phương án đã chọn thành tường và sàn.
 keywords: khối tích, khối, phương án, các phương án, bộ phương án, sơ đồ, thiết kế ý tưởng, giai đoạn 2, phương án thay thế, so sánh phương án, phương án hiện hành, khối xây dựng, đẩy kéo, modelcraft, civilcraft, tổng diện tích sàn, diện tích hình chiếu, thể tích, triển khai khối, địa dịch, đường giới hạn xây dựng, khoảng lùi
-from: 69a01459
+from: 5cf06f59
 ---
 
 ## Bạn sẽ làm gì

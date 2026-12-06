@@ -2,7 +2,7 @@
 title: Muri da una serie di piante (PDF o scansione)
 summary: Trasformare le pagine di un PDF, o di un disegno scansionato, in muri, porte e finestre, con un livello per ogni pagina e la pagina tenuta sotto ogni pianta.
 keywords: pdf, piante, serie di piante, scansione, disegno scansionato, tiff, ricalco, muri da un pdf, muri da una scansione, livelli, pagine, scala, porte, finestre, verso di apertura, davanzale, sottofondo
-from: b70d9db7
+from: 1939c396
 ---
 
 ## Cosa farai

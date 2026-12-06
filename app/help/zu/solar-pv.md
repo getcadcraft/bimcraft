@@ -2,7 +2,7 @@
 title: Izinhlelo zamasola e-PV, ukufiphala nesivuno
 summary: Faka izinhlelo zamasola ophahleni noma phansi, ufiphaze emodelini, ulinganise amandla onyaka, usayize izintambo nedatha yomugqa owodwa. Zonke izifakelo ziyabonakala, futhi insiza yokuqala nokulahlekelwa okuyizinkomba ngokuvamile.
 keywords: solar, pv, photovoltaic, uhlelo, imodyuli, uphahla, ukufiphala, isivuno, kwh, kwp, ukusayiza izintambo, inverter, umugqa owodwa, ukuthambeka, azimuth, ukuhlukana kwemigqa
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## Okuzokwenza

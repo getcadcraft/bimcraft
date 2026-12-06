@@ -2,7 +2,7 @@
 title: Malování materiálů na stěny, podlahy a střechy
 summary: Dejte prvkům materiál, například cihlu, obklad, šindel, dřevo nebo dlažbu, na celý prvek nebo na jednu stranu; uloží se do IFC a zobrazí se ve vykreslených obrázcích.
 keywords: malovat, malování, materiál, materiály, povrch, povrchová úprava, textura, cihla, obklad, šindel, střešní krytina, dřevo, kámen, dlažba, beton, omítka, tráva, štěrk, sklo, kov, strana stěny, vnitřek, vnější strana, povrch podlahy, místnost, styl povrchu
-from: fbfed676
+from: a9537dc6
 ---
 
 {{ui:Malovat}} na panelu nástrojů otevře knihovnu materiálů nad 3D pohledem: cihla a tvárnice, obklad, krytiny, dřevo, kámen, dlažba, beton, omítka, terén, sklo a kov.

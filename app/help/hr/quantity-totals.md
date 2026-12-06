@@ -2,7 +2,7 @@
 title: Zbrajanje količina, popis elemenata i specifikacija prostora
 summary: Brojite elemente i zbrajate njihove duljine, površine, volumene ili bilo koje numeričko svojstvo, grupirano po bilo kojem svojstvu; popišite jedan redak po elementu ili napravite specifikaciju prostora s površinama i volumenima. Svako se preuzima kao CSV.
 keywords: količina, količine, predmjer, zbrojevi, zbroj, specifikacija, troškovnik, boq, qto, csv, grupiraj po, broji, duljina, površina, volumen, prostori, sobe, specifikacija soba, specifikacija površina, popis elemenata
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## Što ćete raditi

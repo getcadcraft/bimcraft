@@ -2,7 +2,7 @@
 title: Hormigón miembro-kuéra ojehecha ha sísmico carga ojapo
 summary: Ojepyta hormigón viga ha columna barra abierto modelo-pe, ojehecha ACI 318-19 rupive, ojapo fuerza lateral equivalente ASCE 7-22 rígido piso-pe ha ojehecha piso deriva. Ingeniero ojehechaháicha ayuda.
 keywords: concrete, reinforced concrete, ACI 318, ACI 318-19, rebar, beam, column, shear, ties, seismic, earthquake, equivalent lateral force, ELF, ASCE 7-22, drift, storey drift, floors, rigid diaphragm, story weight, utilisation, structural, engineer, analysis
-from: 2f342e72
+from: 2b979335
 ---
 
 {{ui:Concrete members}} ha {{ui:Seismic loads}} bloque-kuéra {{ui:Analysis}} pestaña-pe ojehecha hormigón armado viga ha columna IFC abierto-pe, ha tembiasakue ojapo sísmico fuerza piso-kuérare pórtico-pe. Upéva DetailCraft bloque-kuéra ha {{ui:Analysis}} análisis rire ojapo, IFC-pe ojesalva análisis ajuste-kuéra ndive.

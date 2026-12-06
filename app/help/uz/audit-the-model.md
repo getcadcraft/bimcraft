@@ -2,7 +2,7 @@
 title: Modelni auditdan oʻtkazish: xonalar, belgilar, LOD, toʻqnashuvlar va interfeyslar
 summary: Nomsiz xonalar, yetishmayotgan belgilar, loyiha bosqichi talab qiladigan rivojlanish darajasidan past elementlar, intizomlar orasidagi toʻqnashuvlar va LOD 350 interfeyslari uchun tayyor tekshiruvlarni bajaring. Faqat maslahat: hech narsa bloklanmaydi.
 keywords: audit, tekshiruv, nomsiz xona, yetishmayotgan belgi, belgi, lod, rivojlanish darajasi, bosqich, toʻqnashuv, intizom, muvofiqlashtirish, interfeys, lod 350, teshik, peremichka, tirgak, quvur, havo kanali, muammolar, tekshiruv hisoboti, maslahat
-from: cc83a14d
+from: 89006c59
 ---
 
 ## Nima qilasiz

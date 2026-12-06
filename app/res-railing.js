@@ -19,6 +19,7 @@
 import { ModelWriter, round } from './model-write.js';
 import { readLevels } from './model-levels.js';
 import { ids, val } from './ifc-util.js';
+import { pinGuardGuid } from './pin-core.js';
 import { t as tr } from './i18n.js';
 import { ringArea as area2 } from './geom2d.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 
@@ -99,7 +100,11 @@ const op = (fn) => (ed) => new ModelWriter(ed.W, ed.api, ed.mid).run(fn);
 const fail = (key) => { throw Object.assign(new Error(key), { key }); };
 export function placeRailing(spec) {
   const s = { height: RAIL_DEFAULTS.height, base: 0, kind: 'guard', ...spec, points: spec.points.map((p) => [p[0], p[1]]) };
-  return op((w) => {
+  return op((w) => placeRailingIn(w, s));
+}
+/** The writer-level body of placeRailing (0.12.2 FX.716: Copy, Rotate-copy, Mirror-copy and Array make railings inside their own op). */
+export function placeRailingIn(w, s) {
+  {
     if (s.points.length < 2) fail('res.err.rail');
     if (!(s.height >= 300)) fail('model.err.length');
     if (!s.guid) s.guid = val(w.guid());
@@ -113,10 +118,11 @@ export function placeRailing(spec) {
     w.upsertPset(id, RAIL_PSET, [['Level', 'IFCIDENTIFIER', s.level]]);
     writeRailing(w, { id, ...s });
     return { id, ids: [id], made: new Map([[s.guid, id]]) };
-  });
+  }
 }
 export function changeRailing(guid, ch) {
   return op((w) => {
+    pinGuardGuid(w, guid);
     const r = readRailings(w).find((x) => x.guid === guid);
     if (!r) fail('model.err.gone');
     const nx = { ...r };
@@ -127,6 +133,15 @@ export function changeRailing(guid, ch) {
     writeRailing(w, nx);
     return { id: r.id, ids: [r.id] };
   });
+}
+/** Turn or mirror a railing (f = xform.js), or make a turned / mirrored copy under newGuid (model-xform.js). → { id, guid } */
+export function xformRailingIn(w, guid, f, newGuid = null) {
+  const r = readRailings(w).find((x) => x.guid === guid);
+  if (!r) fail('model.err.gone');
+  const points = r.points.map((p) => f.pt(p));
+  if (!newGuid) { writeRailing(w, { ...r, points }); return { id: r.id, guid }; }
+  const x = placeRailingIn(w, { height: r.height, base: r.base, kind: r.kind, points, level: r.level, guid: newGuid });
+  return { id: x.id, guid: newGuid };
 }
 /** Move a railing by (dx, dy) inside a running writer (model-modify.js). */
 export function moveRailingIn(w, guid, dx, dy) {

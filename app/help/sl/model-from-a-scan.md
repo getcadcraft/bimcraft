@@ -2,7 +2,7 @@
 title: Model iz skeniranja
 summary: Kratek vodnik od laserskega skena do zidov: odprite oblak točk poleg nove stavbe, ga poravnajte z nivojem in zarišite njegove zidove na tloris.
 keywords: skeniranje, laserski skener, oblak točk, dejansko stanje, obstoječa stavba, izmera, sledenje, skeniranje v BIM, model iz skeniranja, odsek, poravnava, pravokotno, LAS, LAZ, E57, PLY
-from: ce3b9b37
+from: 9a2fee62
 ---
 
 ## Kaj boste naredili

@@ -2,7 +2,7 @@
 title: Shiko çfarë konsumohet gjatë pesëdhjetë vjetësh
 summary: Dritaret, dyert, përfundimet dhe çatia që mban modeli, jetëgjatësia e tyre, vitet kur zëvendësohet secili, dhe kostoja sipas vitit dhe vlera e tanishme e saj kur shkruan një kosto për njësi.
 keywords: cikli jetësor, ciklijetësor, jetëgjatësi shërbimi, zëvendësim, mirëmbajtje, kosto, vlerë e tanishme, skontim, inflacion, 50 vjet, dritare, bojë, çati, përfundime, kosto e plotë e ciklit
-from: 1b849545
+from: 389136eb
 ---
 
 Seksioni {{ui:Pamja e ciklit jetësor}} i panelit të majtë liston çfarë mban modeli që konsumohet dhe kur zëvendësohet gjatë periudhës së studimit (50 vjet në fillim). Asgjë në model nuk ndryshohet.

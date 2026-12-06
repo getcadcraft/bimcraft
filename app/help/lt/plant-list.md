@@ -2,7 +2,7 @@
 title: Augalų įdėjimas iš bibliotekos
 summary: Pasirinkite augalą iš bibliotekos šaltinio {{ui:Augalai}}, su jo plano simboliu ir suaugusio augalo dydžiu, ir įdėkite jį į modelį.
 keywords: augalai, medžiai, krūmai, kraštovaizdis, rūšys, augalų sąrašas, biblioteka, cc0, simbolis, suaugusio augalo dydis
-from: be597e59
+from: 68845002
 ---
 
 ## Ką darysite

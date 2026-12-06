@@ -2,7 +2,7 @@
 title: Rejalar toʻplamidan devorlar (PDF yoki skaner)
 summary: PDF sahifalarini yoki skaner qilingan chizmani devorlar, eshiklar va derazalarga aylantiring: har bir sahifa uchun bitta sath, sahifa uning rejasi ostida saqlangan holda.
 keywords: pdf, rejalar, rejalar toʻplami, skaner, skanerlangan chizma, tiff, izlash, pdf dan devorlar, skanerdan devorlar, sathlar, sahifalar, masshtab, eshiklar, derazalar, ochilish yoyi, tokcha, ostki qatlam
-from: b70d9db7
+from: 1939c396
 ---
 
 ## Nima qilasiz

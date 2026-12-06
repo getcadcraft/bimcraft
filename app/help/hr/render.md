@@ -2,7 +2,7 @@
 title: Renderirajte sliku modela
 summary: Napravite dnevnu sliku 3D pogleda: nebo, sunce na zemljopisnoj širini lokacije, meke sjene, staklene prozore; s WebGPU-om path tracing na grafičkoj kartici s nebom, kamerom, miješanjem svjetla, gradacijom, maglom i redom za render.
 keywords: render, predložak, predlošci, predložak scene, interijer, eksterijer, pogled presjeka, noć, jedan klik, renderiranje, path tracing, path traced, ray tracing, globalno osvjetljenje, refleksije, refrakcija, visoka kvaliteta, fotografija, fotorealistično, realistično, slika, png, nebo, sunce, dnevna svjetlost, sjene, meke sjene, ambijentalna okluzija, staklo, prozori, metal, materijali, ekspozicija, svjetlina, oblačno, sumrak, studio, prezentacija, vizualizacija, webgpu, uklanjanje šuma, fizičko nebo, hdri, ies, dubinska oštrina, panorama, ravnoteža bijele, miješanje svjetla, elementi rendera, exr, 16-bitni png, magla, kaustike, red za render
-from: beb74cc7
+from: fe98df4c
 ---
 
 {{ui:Render}} na alatnoj traci pravi sliku 3D pogleda koja izgleda kao dnevna svjetlost: nebo, sunce tamo gdje ga zemljopisna širina lokacije stavlja, meke sjene, svjetlo s cijelog neba koje potamni kutove te boje koje mogu izgledati kao staklo ili metal. Model i datoteka se ne mijenjaju.

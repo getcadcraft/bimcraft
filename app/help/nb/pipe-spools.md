@@ -2,7 +2,7 @@
 title: Stålrørspooler og spoolark
 summary: Kutt en stålrørstrekning med stumpsveis i spooler med en største lengde og ved feltsveisene du plasserer, nummerer dem, og last ned et spoolark per spool (3D-visning, kuttlengder, rørdeler, sveiser, stykkliste) som PDF og CSV; kanaler får en kappeliste med rette stykker.
 keywords: spool, spooler, spoolark, isometri, produksjon, forhåndsfabrikasjon, feltsveis, verkstedsveis, stumpsveis, kuttlengde, kappeliste, stykkliste, stykkliste, stålrør, schedule 40, linjenummer, kanalkappeliste, kanaldeler
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## Hva du gjør

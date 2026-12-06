@@ -2,7 +2,7 @@
 title: Ocultar, isolar e tornar transparentes elementos
 summary: Escolha vários elementos, oculte-os, mostre apenas eles ou mostre-os com tudo o resto transparente, e depois repor tudo.
 keywords: ocultar, isolar, transparente, fantasma, raio-X, mostrar tudo, mostrar de novo, selecionar vários, seleção múltipla, Ctrl+clique, Shift+clique, visibilidade
-from: 97e98b8c
+from: 08748fc5
 ---
 
 ## O que vai fazer

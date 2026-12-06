@@ -2,7 +2,7 @@
 title: Kopiranje, lijepljenje i dupliranje stavki iz biblioteke
 summary: Kopiraj postavljenu stavku iz biblioteke i zalijepi je tamo gdje klikneš, na mjesto pored originala ili u drugi model; kopiraj svojstva bilo kojeg drugog elementa kao tekst; poništi i ponovi.
 keywords: kopiraj, zalijepi, dupliraj, međumemorija, zalijepi na mjesto, izreži, obriši, odaberi sve, poništi, ponovi, meni uređivanja, više, stavka biblioteke, postavljanje, ponavljanje, niz
-from: 6ac15931
+from: ef5f171c
 ---
 
 ## Šta ćete uraditi

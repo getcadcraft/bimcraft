@@ -22,5 +22,7 @@
   "bt.fit.note": "Bu tekshiruv uskunalar qutilarini devorlarning qattiq jismlari bilan plan va balandlikda solishtiradi. Eshik va derazalar tekshirilmaydi, oqim yoʻli esa devorlarni bilmaydi.",
   "bt.carries": "Bino modeli xonalar, devorlar va sathlarni saqlaydi, lekin mashinalar qanday ishlashini emas: tezlik, vaqt va boshqaruv mantiqi joylashuvda hamda quyidagi panelda belgilangan boʻladi. Bu yerda xavfsizlik tekshiruvi yoʻq.",
   "bt.undo.layout": "Oqim joylashuvi",
-  "bt.undo.anchor": "Oqim joylashuvi oʻrni"
+  "bt.undo.anchor": "Oqim joylashuvi oʻrni",
+  "bt.x": "X (mm)",
+  "bt.y": "Y (mm)"
 }

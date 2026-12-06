@@ -2,7 +2,7 @@
 title: Render et billede af modellen
 summary: Lav et dagslysbillede af 3D-visningen: himmel, solen på stedets breddegrad, bløde skygger, glasvinduer; med WebGPU path tracet på grafikkortet med himle, kamera, lysblanding, gradering, tåge og en renderingskø.
 keywords: render, forvalg, scenepreset, interiør, eksteriør, snitvisning, nat, ét klik, rendering, path tracing, ray tracing, global belysning, refleksioner, refraktion, høj kvalitet, foto, fotorealistisk, realistisk, billede, png, stillbillede, himmel, sol, dagslys, skygger, bløde skygger, ambient occlusion, glas, vinduer, metal, materialer, eksponering, lysstyrke, overskyet, skumring, studie, præsentation, visualisering, webgpu, støjfjernelse, fysisk himmel, hdri, ies, dybdeskarphed, panorama, hvidbalance, lysblanding, renderelementer, exr, 16-bit png, tåge, kaustik, renderingskø
-from: beb74cc7
+from: fe98df4c
 ---
 
 {{ui:Render}} på værktøjslinjen laver et billede af 3D-visningen, der ligner dagslys: en himmel, solen der, hvor stedets breddegrad placerer den, bløde skygger, lys fra hele himlen, der mørkner hjørner, og farver, der kan se ud som glas eller metal. Modellen og filen ændres ikke.

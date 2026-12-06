@@ -1,5 +1,7 @@
 {
   "@locale": "gn",
+  "@name": "Avañeʼẽ",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "Cargas térmicas europeas de calefacción y refrigeración",
   "eul.tab": "Cargas europeas",
   "eul.notice": "Ayuda de diseño para el diseñador de HVAC, ndaha'éi certificado. La carga térmica de diseño sigue el método de EN 12831-1:2017, y los resultados horarios siguen el método de EN ISO 52016-1:2017, escritos aquí a partir de los propios métodos. Ndaipóri valor de anexo nacional: los valores marcados \"Usted lo aporta\" ha'e pe Ud. ojeikeha desde su copia de la norma. Revisá cada resultado antes de dimensionar equipos con él.",
@@ -323,5 +325,6 @@
   "eul.c.SE": "Suecia",
   "eul.c.CH": "Suiza",
   "eul.c.TR": "Türkiye",
-  "eul.c.GB": "Reino Unido"
+  "eul.c.GB": "Reino Unido",
+  "eul.err.singular": "Balance térmico singular"
 }

@@ -2,7 +2,7 @@
 title: Paleta symbolů
 summary: Najděte elektrické a vodoinstalační symboly podle názvu nebo obrázku, označte hvězdičkou ty, které používáte, a umístěte je do půdorysu jedním kliknutím.
 keywords: paleta symbolů, tlačítko panelu symbolů, stěna následuje, symboly, elektrické symboly, vodoinstalační symboly, půdorys vodoinstalace, záchod, WC, umyvadlo, dřez, vana, sprcha, podlahová vpusť, čistící otvor, hadicový kohout, ohřívač vody, ventil, uzavírací šoupátko, studená voda, teplá voda, odpad, odvětrání, styl čáry, oblíbené, hledání
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## Co provedete

@@ -2,7 +2,7 @@
 title: ލައިބްރަރީން ބަލިތައް ބަހައްޓާ
 summary: ލައިބްރަރީގެ Plants ސަރސްއިން ބަލިއެއް ހޮވާ، އޭގެ ޕްލޭން ސިމްބޯލް އަދި ފުރިފައިވާ ސައިޒާއެކު، އެ މޮޑެލަށް ބަހައްޓާ.
 keywords: plants، trees، shrubs، landscape، species، plant list، library، cc0، symbol، mature size
-from: be597e59
+from: 68845002
 ---
 
 ## ކުރާނެ ކަންތައް

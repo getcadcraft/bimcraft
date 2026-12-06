@@ -2,7 +2,7 @@
 title: Paleta e simboleve
 summary: Gjej simbole elektrike dhe hidraulike sipas emrit ose figurës, shëno me yll ato që përdor dhe vendosi në plan me një klik.
 keywords: paleta e simboleve, butoni i simboleve në shirit, muri ndjek, simbole, simbole elektrike, simbole hidraulike, plan hidraulik, WC, tualet, lavaman, lavello, vaskë, dush, kullues dyshemeje, pastrues, rubinet me gomë, bojler, valvul, valvul me portë, ujë i ftohtë, ujë i nxehtë, shkarkim, ventilim, stili i linjës, të preferuarat, kërkim
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## Çfarë do të bësh

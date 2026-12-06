@@ -2,7 +2,7 @@
 title: Tandai elemen sebagai diperiksa atau diverifikasi di lapangan
 summary: Elemen yang dibaca dari PDF atau pindaian belum diverifikasi sampai Anda memeriksanya. Tandai elemen sebagai diperiksa, atau sebagai diverifikasi di lapangan (LOD 500) beserta siapa yang mengukurnya, kapan, dan bagaimana, lalu serahkan model as-built yang menyatakan mana yang mana.
 keywords: belum diverifikasi, diverifikasi, diperiksa, diverifikasi di lapangan, as built, as-built, lod 500, penutupan, serah terima, diukur di lokasi, meteran, laser, pindaian, survei, bangunan eksisting, alterasi, tandai sebagai diperiksa, verifikasi, tahap 7
-from: df35d908
+from: a5c1e115
 ---
 
 ## Yang akan Anda lakukan

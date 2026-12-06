@@ -2,7 +2,7 @@
 title: Zavjesni sustavi: staklene stijene na mreži, sa stupićima
 summary: Nacrtajte zavjesni sustav kao zid ili ga postavite na plohu, zatim postavite linije mreže i stupiće. Sprema se kao IfcCurtainWall s poljima i stupićima.
 keywords: zavjesni sustav, zavjesni zid, zavjesna mreža, stupić, ostakljenje, izložbeno pročelje, staklena stijena, panel, polje, po plohi, ploha, masa, linija mreže, razmak, profil, poprečnik, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## Što ćete napraviti

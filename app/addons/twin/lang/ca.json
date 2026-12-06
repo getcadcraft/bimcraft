@@ -22,5 +22,7 @@
   "bt.fit.note": "Això mira les caixes dels equips contra els sòlids dels murs, en planta i en alçada. No es miren portes ni finestres, i el recorregut del flux no coneix els murs.",
   "bt.carries": "Un model d'edifici conté les sales, els murs i els nivells, però no com es comporten les màquines: les velocitats, els temps i la lògica de control són els que s'han definit a la disposició i al tauler de sota. Res d'aquí és una validació de seguretat.",
   "bt.undo.layout": "Disposició de flux",
-  "bt.undo.anchor": "Posició de la disposició de flux"
+  "bt.undo.anchor": "Posició de la disposició de flux",
+  "bt.x": "X (mm)",
+  "bt.y": "Y (mm)"
 }

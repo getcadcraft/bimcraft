@@ -2,7 +2,7 @@
 title: Georeferențiere cu orice proiecție
 summary: Spuneți BimCraft în ce sistem de hartă sunt coordonatele unui model, din lista completă EPSG, din orice zonă UTM sau dintr-o proiecție pe care o definiți singur, și folosiți-l pentru Locație, straturile de hartă și norii de puncte.
 keywords: proiecție, sistem de coordonate, crs, epsg, utm, zonă utm, proiecție personalizată, proj4, șir proj, prj, wkt, georeferențiere, conversie hartă, ifcprojectedcrs, proiecțiile mele, latitudine, longitudine, est, nord, lambert, gauss-kruger, state plane, grilă națională
-from: 6894c1f2
+from: 4fd6c36f
 ---
 
 Unele planuri sunt desenate într-un sistem de hartă care nu se află pe o listă scurtă: o zonă UTM, o rețea națională sau o proiecție scrisă ca definiție text. {{ui:Measure}} › {{ui:Coordinate system…}} vă lasă să spuneți care sistem folosește modelul.

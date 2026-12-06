@@ -2,7 +2,7 @@
 title: Elementen verbergen, isoleren en doorzichtig maken
 summary: Selecteer meerdere elementen, verberg ze, toon alleen die, of toon ze terwijl al het andere doorzichtig is, en breng daarna alles terug.
 keywords: verbergen, isoleren, doorzichtig, transparant, geest, röntgen, alles tonen, weer tonen, meerdere selecteren, meervoudige selectie, ctrl-klik, shift-klik, zichtbaarheid
-from: 97e98b8c
+from: 08748fc5
 ---
 
 ## Wat u gaat doen

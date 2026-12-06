@@ -2,7 +2,7 @@
 title: Amaga, aïlla i fes transparents els elements
 summary: Trieu diversos elements, amagueu-los, mostreu només ells, o mostreu-los amb tota la resta transparent, i després torneu a mostrar-ho tot.
 keywords: amaga, aïlla, transparent, fantasma, raigs X, mostra-ho tot, torna a mostrar, selecciona diversos, selecció múltiple, clic amb Ctrl, clic amb Shift, visibilitat
-from: 97e98b8c
+from: 08748fc5
 ---
 
 ## Què cal fer

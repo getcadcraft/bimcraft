@@ -2,7 +2,7 @@
 title: Weka vipimo kwenye gridi
 summary: Onyesha umbali kati ya mistari ya gridi iliyo jirani na ukubwa wa jumla wa gridi kwenye mpango wa kila kiwango, zinazohifadhiwa kwenye IFC na kufuata gridi mistari inapobadilika.
 keywords: gridi, vipimo gridi, kipimo, umbali, ghuba, ukubwa wa jumla, viputo, gridi ya nguzo, mpango, karatasi
-from: aaea5d08
+from: 731c6299
 ---
 
 ## Utakachofanya

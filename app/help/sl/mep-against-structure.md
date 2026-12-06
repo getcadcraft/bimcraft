@@ -2,7 +2,7 @@
 title: Preverite cevi in zračne kanale glede na konstrukcijo
 summary: Zaženite pripravljene nabore kolizij cevi in zračnih kanalov z zidovi, ploščami, nosilci in stebri, poiščite odseke, ki so bližje konstrukciji, kot dovoljujeta njihova izolacija in reža, ter navedite odprtine, ki jih odseki potrebujejo skozi zidove in plošče, kot CSV in BCF.
 keywords: mep, kolizija, preverjanje kolizij, koordinacija, konstrukcija, zidovi, plošče, nosilci, stebri, odmik, mehka kolizija, izolacija, reža, odprtina, odprtine, prebod, puša, jedro, delo gradbenika, bcf, csv
-from: 2d597f01
+from: 311f7a5a
 ---
 
 ## Kaj boste naredili

@@ -2,7 +2,7 @@
 title: Zien wat er in vijftig jaar slijt
 summary: De ramen, deuren, afwerkingen en het dak van het model, hun levensduur, de jaren waarin elk wordt vervangen, en de kosten per jaar met hun contante waarde zodra u een kost per eenheid invult.
 keywords: levenscyclus, levenscyclusweergave, levensduur, vervanging, onderhoud, kosten, contante waarde, disconteren, inflatie, 50 jaar, ramen, verf, dak, afwerkingen, totale levensduur
-from: 1b849545
+from: 389136eb
 ---
 
 De sectie {{ui:Levenscyclusweergave}} van het linkerpaneel toont wat het model bevat dat slijt en wanneer het wordt vervangen over de studieperiode (om mee te beginnen 50 jaar). Er wordt niets in het model gewijzigd.

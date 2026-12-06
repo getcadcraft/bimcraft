@@ -2,7 +2,7 @@
 title: Paleti ya alama
 summary: Tafuta alama za umeme na za mabomba kwa jina au picha, weka nyota kwenye zile unazotumia, na uziweke kwenye mpango kwa mbofyo mmoja.
 keywords: paleti ya alama, symbol palette, kitufe cha alama kwenye upau, symbols toolbar button, kuta zinafuata, wall follows, alama, symbols, alama za umeme, electrical symbols, alama za mabomba, plumbing symbols, mpango wa mabomba, plumbing plan, water closet, choo, toilet, lavatory, sinki la kunawia, sink, bafu, bathtub, bafu la kuoga, shower, mfereji wa sakafu, floor drain, usafishaji, cleanout, bomba la bustani, hose bib, hita ya maji, water heater, vali, valve, vali ya lango, gate valve, maji baridi, cold water, maji moto, hot water, taka, waste, mpenyo wa hewa, vent, mtindo wa mstari, line style, vipendwa, favourites, tafuta, search
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## Utakachofanya

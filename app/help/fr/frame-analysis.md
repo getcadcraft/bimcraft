@@ -2,7 +2,7 @@
 title: Analyser l'ossature structurelle
 summary: Efforts, réactions et flèches des poutres, poteaux et contreventements du modèle sous les cas de charge et combinaisons que vous définissez, conservés dans l'IFC. Une aide à l'analyse, et non une vérification réglementaire.
 keywords: analyse, unités, pieds et pouces, unité d'affichage, analyse de structure, vérifications de dimensionnement, taux d'utilisation, laminé, soudé, AISC 360, EN 1993-1-1, analyse d'ossature, modèle analytique, méthode de la rigidité, charges, cas de charge, combinaison, charge permanente, charge d'exploitation, poids propre, réactions, moment fléchissant, effort tranchant, effort normal, flèche, déformée, appuis, articulé, encastré, relâchement, rapport, pdf, csv, craftscript, frame3d, poutres, poteaux, barres
-from: b93b58c4
+from: 65507b1b
 ---
 
 L'onglet {{ui:Analyse}} à droite trouve les efforts dans les poutres, poteaux et contreventements du modèle ouvert, les réactions aux pieds de poteaux et la façon dont les barres fléchissent, pour les charges que vous saisissez.

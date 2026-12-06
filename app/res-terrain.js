@@ -45,14 +45,21 @@ import { readLevels } from './model-levels.js';
 import { readWalls, wallOutlines } from './model-walls.js';
 import { planLoops, loopAt, labelPoint } from './model-rooms.js';
 import { ids, val, inv4, apply4 } from './ifc-util.js';
+import { pinGuardGuid } from './pin-core.js';
 import { t as tr } from './i18n.js';
 import { syncFoundations } from './res-foundation.js';   // footings step to the grade a pad changes
 import { parseXml, kids, kid, textOf } from './xml.js';   // 0.6 DF.24: LandXML in (the copy CivilCraft's terrain sync brings)
+import { writeRegion, readRegions } from './res-terrain-regions.js';   // 0.13 FX.719 P2: sub-regions of the ground
 import { pointInRing as inPoly, signedArea as area } from './geom2d.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 
 const IN = 25.4, FT = 304.8;
 export const TERRAIN_PSET = 'CadCraft_Terrain', PAD_PSET = 'CadCraft_Pad', HARD_PSET = 'CadCraft_Hardscape';
-export const TERRAIN_LIMITS = { points: 20000 };
+// 0.13 FX.719 (P1): the Ground detail setting. `points` is the cap in force (100,000 unless a call or the page says otherwise);
+// a file with more is thinned to the lowest point per cell and the thinning is reported (thinReport). 200,000 is the most.
+export const TERRAIN_LIMITS = { points: 100000, choices: [20000, 50000, 100000, 200000], max: 200000 };
+export const TERRAIN_BASE = { mode: 'below', depth: 1000 };   // BaseMode 'below' (down to `depth` mm under the lowest point) | 'thickness'
+/** The point cap for a call: `n` (else the default) clamped to 1,000 … max. */
+export function clampDetail(n) { const v = Math.round(Number(n)); return Number.isFinite(v) ? Math.max(1000, Math.min(TERRAIN_LIMITS.max, v)) : TERRAIN_LIMITS.points; }
 export const PAD_DEFAULTS = { margin: 5 * FT, slope: 2, depth: 8 * IN };
 export const HARD_KINDS = ['driveway', 'walk', 'patio'];
 const HARD_THICK = { driveway: 4 * IN, walk: 4 * IN, patio: 4 * IN };
@@ -102,6 +109,18 @@ export function drawingContours(model) {
   }
   return { lines, points };
 }
+/**
+ * The cell the file route thins a cloud with (0.13 FX.719): about sqrt(ground area / detail) metres, never over 1 m (a big site keeps the 1 m cells it always had)
+ * and never under 0.05 m (a small dense scan then keeps close to the Ground detail instead of a few hundred points).
+ * points are in the file's unit (unitMm mm each). → { m (metres), cell (file units) }
+ */
+export function groundCell(points, detail, unitMm = 1000) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of points) { if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x; if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y; }
+  const k = unitMm / 1000, area = Math.max(0, (x1 - x0) * k) * Math.max(0, (y1 - y0) * k);
+  const m = Math.max(0.05, Math.min(1, Math.sqrt(area / clampDetail(detail))));
+  return { m: Number.isFinite(m) ? m : 1, cell: (Number.isFinite(m) ? m : 1) * 1000 / unitMm };
+}
 export function thinToGrid(points, cell) {
   const m = new Map();
   for (const p of points) { const k = Math.floor(p.x / cell) + ',' + Math.floor(p.y / cell); const q = m.get(k); if (!q || p.z < q.z) m.set(k, p); }
@@ -117,6 +136,24 @@ export function autoOffset(points, unitMm, to = [0, 0]) {
   for (const p of points) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
   const cx = (x0 + x1) / 2 * unitMm, cy = (y0 + y1) / 2 * unitMm;
   return Math.hypot(cx, cy) > 2e6 ? [cx - to[0], cy - to[1]] : [0, 0];
+}
+/**
+ * How far the points a ground left out sit from the ground that was built: { read (all points), kept (the surface's points), rms, max } (mm).
+ * Samples up to 20,000 of the dropped points (every k-th); points that are the surface's own vertices are not dropped, so not counted.
+ */
+export function thinReport(all, surface) {
+  const kept = surface.toFaces().pts, have = new Set(kept.map((p) => p.x + ',' + p.y));
+  const dropped = [];
+  const step = Math.max(1, Math.ceil(all.length / 40000));
+  for (let i = 0; i < all.length; i += step) { const p = all[i]; if (!have.has(p.x + ',' + p.y)) dropped.push(p); }
+  const k = Math.max(1, Math.ceil(dropped.length / 20000));
+  let n = 0, ss = 0, mx = 0;
+  for (let i = 0; i < dropped.length; i += k) {
+    const p = dropped[i], z = surface.elevationAt(p.x, p.y);
+    if (z === null) continue;
+    const d = Math.abs(p.z - z); n++; ss += d * d; if (d > mx) mx = d;
+  }
+  return { read: all.length, kept: kept.length, rms: n ? Math.sqrt(ss / n) : 0, max: mx };
 }
 export function buildGround({ points = [], lines = [], boundary = null }) {
   return buildSurface({ points, breaklines: lines.map((pts) => ({ pts })), boundary, maxEdge: 0 });
@@ -247,7 +284,7 @@ export function landXml(surfaces, { name = 'BimCraft site', unit = 'mm' } = {}) 
 }
 
 // ------------------------------------------------------------------------------------------------------------ IFC
-function siteOf(w) { try { return ids(w.api, w.mid, 'IFCSITE')[0] ?? null; } catch (e) { return null; } }
+export function siteOf(w) { try { return ids(w.api, w.mid, 'IFCSITE')[0] ?? null; } catch (e) { return null; } }
 function packPts(pts) { return pts.map((p) => Math.round(p.x) + ',' + Math.round(p.y) + ',' + Math.round(p.z)).join(';'); }
 function packFaces(f) { return f.map((x) => x.join(',')).join(';'); }
 function unpack(text, n) { return String(text || '').split(';').filter(Boolean).map((r) => r.split(',').map(Number)).filter((r) => r.length === n && r.every(Number.isFinite)); }
@@ -259,10 +296,14 @@ export function readTerrain(w) {
     if (!ps) continue;
     const l = w.api.GetLine(w.mid, id, false);
     const pts = unpack(ps.Existing, 3).map(([x, y, z]) => ({ x, y, z })), faces = unpack(ps.Faces, 3);
-    return { id, guid: val(l.GlobalId), source: ps.Source || 'points', datum: Number(ps.Datum || 0), offset: [Number(ps.OffsetX || 0), Number(ps.OffsetY || 0)], interval: Number(ps.Interval) * w.unitMm || FT, pts, faces, key: ps.ShapeKey || '', cut: Number(ps.Cut || 0), fill: Number(ps.Fill || 0), unit: ps.Unit || 'mm' };
+    return { id, guid: val(l.GlobalId), source: ps.Source || 'points', datum: Number(ps.Datum || 0), offset: [Number(ps.OffsetX || 0), Number(ps.OffsetY || 0)], interval: Number(ps.Interval) * w.unitMm || FT, pts, faces, key: ps.ShapeKey || '', cut: Number(ps.Cut || 0), fill: Number(ps.Fill || 0), unit: ps.Unit || 'mm',
+      baseMode: ps.BaseMode === 'thickness' ? 'thickness' : 'below', baseDepth: ps.BaseDepth === undefined ? TERRAIN_BASE.depth : Number(ps.BaseDepth) * w.unitMm, thickness: Number(ps.Thickness || 0) * w.unitMm,
+      detail: Number(ps.Detail || 0), read: Number(ps.Read || 0), kept: Number(ps.Kept || 0), thinRms: Number(ps.ThinRms || 0) * w.unitMm, thinMax: Number(ps.ThinMax || 0) * w.unitMm };
   }
   return null;
 }
+/** tin.js's buildSurface for the regions module (the ground loads on first use). */
+export const buildSurfaceFor = (o) => buildSurface(o);
 export function existingSurface(tr0) { return tr0 && tr0.pts.length >= 3 ? surfaceFromFaces({ pts: tr0.pts, faces: tr0.faces }).surface : null; }
 export function readPads(w) {
   const out = [];
@@ -310,7 +351,7 @@ function shapeKey(...parts) {
   return (h >>> 0).toString(36) + s.length.toString(36);
 }
 /** World mm → the site's own axes (the terrain, pads and paving are placed in the site). */
-function siteMap(w) {
+export function siteMap(w) {
   const site = siteOf(w), sl = site && w.api.GetLine(w.mid, site, false);
   if (!sl?.ObjectPlacement) return (x, y, z) => [x, y, z];
   const Mi = inv4(scaleWorld(w, sl.ObjectPlacement.value));
@@ -318,7 +359,7 @@ function siteMap(w) {
 }
 function scaleWorld(w, lp) { const M = [...w.api.GetWorldTransformMatrix(w.mid, lp)]; M[12] *= w.unitMm; M[13] *= w.unitMm; M[14] *= w.unitMm; return M; }
 /** A closed body from a surface: the surface, walls round its outline down to `base`, a bottom. → IfcTriangulatedFaceSet. */
-function closedBody(w, surface, base, lift = 0, thickness = null) {
+export function closedBody(w, surface, base, lift = 0, thickness = null) {
   const { pts, faces } = surface.toFaces();
   const n = pts.length, P = pts.map((p) => [p.x, p.y, p.z + lift]);
   const bottom = (p) => (thickness !== null ? p[2] - thickness : base);
@@ -334,8 +375,8 @@ function closedBody(w, surface, base, lift = 0, thickness = null) {
   const PI = (k) => w.T('IFCPOSITIVEINTEGER', k);
   return w.make('IFCTRIANGULATEDFACESET', w.H(list), null, w.T('IFCBOOLEAN', true), tri.map((t3) => t3.map((i) => PI(i + 1))), null);
 }
-const op = (fn) => (ed) => new ModelWriter(ed.W, ed.api, ed.mid).run(fn);
-const fail = (key) => { throw Object.assign(new Error(key), { key }); };
+export const op = (fn) => (ed) => new ModelWriter(ed.W, ed.api, ed.mid).run(fn);
+export const fail = (key) => { throw Object.assign(new Error(key), { key }); };
 
 /** Make the terrain's body again: existing ground with every pad graded in; the cut and fill. */
 function writeTerrain(w, trn, ctx = {}) {
@@ -343,17 +384,21 @@ function writeTerrain(w, trn, ctx = {}) {
   if (!existing) return false;
   const levels = ctx.levels || readLevels(w);
   const pads = readPads(w).map((pd) => padShape(w, pd, levels)).filter(Boolean);
-  const key = shapeKey(trn.pts.length, trn.faces.length, trn.pts[0], trn.pts[trn.pts.length - 1], pads.map((p) => [p.poly, p.z, p.slope]));
+  const mode = trn.baseMode === 'thickness' && trn.thickness > 0 ? 'thickness' : 'below', depth = trn.baseDepth ?? TERRAIN_BASE.depth;
+  const key = shapeKey(trn.pts.length, trn.faces.length, trn.pts[0], trn.pts[trn.pts.length - 1], pads.map((p) => [p.poly, p.z, p.slope]), mode, depth, trn.thickness || 0);
   if (trn.key === key) return false;
   const finished = gradeSurface(existing, pads);
-  const s = existing.stats(), base = Math.min(s.minZ, finished.stats().minZ) - 1000;
-  const site = w.api.GetLine(w.mid, trn.site ?? siteOf(w), false);
-  void site;
-  const body = closedBody(w, finished, base);
+  const s = existing.stats(), fs0 = finished.stats(), base = Math.min(s.minZ, fs0.minZ) - depth;
+  const body = mode === 'thickness' ? closedBody(w, finished, 0, 0, trn.thickness) : closedBody(w, finished, base);
   w.styleItem(body, w.surfaceStyle(tr('res.style.ground'), [0.55, 0.62, 0.42], 0));
   w.setShape(trn.id, [w.rep('body', 'Body', 'Tessellation', [body])]);
   const cf = pads.length ? cutFill(existing, finished) : { cut: 0, fill: 0 };
-  w.upsertPset(trn.id, TERRAIN_PSET, [['ShapeKey', 'IFCIDENTIFIER', key], ['Cut', 'IFCVOLUMEMEASURE', round(cf.cut, 3)], ['Fill', 'IFCVOLUMEMEASURE', round(cf.fill, 3)], ['MinZ', 'IFCLENGTHMEASURE', round(w.u(s.minZ))], ['MaxZ', 'IFCLENGTHMEASURE', round(w.u(s.maxZ))]]);
+  w.upsertPset(trn.id, TERRAIN_PSET, [['ShapeKey', 'IFCIDENTIFIER', key], ['BaseMode', 'IFCLABEL', mode], ['BaseDepth', 'IFCLENGTHMEASURE', round(w.u(depth))], ['Thickness', 'IFCLENGTHMEASURE', round(w.u(trn.thickness || 0))], ['Cut', 'IFCVOLUMEMEASURE', round(cf.cut, 3)], ['Fill', 'IFCVOLUMEMEASURE', round(cf.fill, 3)], ['MinZ', 'IFCLENGTHMEASURE', round(w.u(s.minZ))], ['MaxZ', 'IFCLENGTHMEASURE', round(w.u(s.maxZ))]]);
+  // quantities of the ground body: plan area, surface area, volume (below: the prisms down to the base; thickness: plan area x thickness)
+  let vol = 0;
+  if (mode === 'thickness') vol = fs0.area2d * trn.thickness;
+  else { const { pts: FP, faces: FF } = finished.toFaces(); for (const f of FF) { const a = FP[f[0]], b = FP[f[1]], c = FP[f[2]]; vol += Math.abs((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)) / 2 * ((a.z + b.z + c.z) / 3 - base); } }
+  w.upsertQto(trn.id, 'Qto_TerrainBaseQuantities', [['GrossArea', 'area', fs0.area2d], ['SurfaceArea', 'area', fs0.area3d], ['Volume', 'volume', vol]]);
   // each pad: its footprint and its share of the cut / fill (all of it when there is one)
   for (const pd of readPads(w)) {
     const sh = padShape(w, pd, levels);
@@ -364,7 +409,26 @@ function writeTerrain(w, trn, ctx = {}) {
   }
   // hardscape drapes on the new grade
   for (const h of readHardscape(w)) writeHardscape(w, h, finished, levels);
+  // 0.13 FX.719 P2: so do the regions (lawn, gravel, ...)
+  for (const rg of readRegions(w)) writeRegion(w, rg, finished);
   return true;
+}
+/** The existing ground a spec describes: its own triangles when it has them and fits the detail, else built from the points (thinned to the lowest per cell above the detail). */
+function groundSurface(s) {
+  let pts = (s.points || []).filter((p) => [p.x, p.y, p.z].every(Number.isFinite));
+  // 0.6 DF.24: a TIN that comes with its triangles (LandXML) keeps them, when it is small enough to keep whole
+  const detail = clampDetail(s.detail ?? TERRAIN_LIMITS.points);
+  const own = Array.isArray(s.faces) && s.faces.length && s.points.length <= detail;
+  const all = pts, read = pts.length;
+  if (!own && pts.length > detail) {   // thinned to the lowest point per cell; a coarser cell until it fits
+    let k = 1.0;
+    for (let tries = 0; tries < 8; tries++, k *= 1.15) { pts = thinToGrid(all, Math.sqrt(boundsArea(all) / detail) * k); if (pts.length <= detail) break; }
+  }
+  const r = own ? surfaceFromFaces({ pts: s.points, faces: s.faces }) : buildGround({ points: pts, lines: s.lines || [], boundary: s.boundary || null });
+  if (!r.surface) fail(r.report.errors[0] ? 'res.err.surface' : 'res.err.surface');
+  const { pts: P, faces } = r.surface.toFaces();
+  const rep0 = own || read <= detail ? { read, kept: P.length, rms: 0, max: 0 } : thinReport(all, r.surface);
+  return { P, faces, rep0, detail, surface: r.surface };
 }
 export function placeTerrain(spec) {
   const s = { source: 'points', interval: FT, datum: 0, offset: [0, 0], ...spec };
@@ -373,13 +437,7 @@ export function placeTerrain(spec) {
     if (readTerrain(w)) fail('res.err.terrainthere');
     const site = siteOf(w);
     if (!site) fail('res.err.nosite');
-    let pts = (s.points || []).filter((p) => [p.x, p.y, p.z].every(Number.isFinite));
-    // 0.6 DF.24: a TIN that comes with its triangles (LandXML) keeps them, when it is small enough to keep whole
-    const own = Array.isArray(s.faces) && s.faces.length && s.points.length <= TERRAIN_LIMITS.points * 2;
-    if (!own && pts.length > TERRAIN_LIMITS.points) pts = thinToGrid(pts, Math.sqrt(boundsArea(pts) / TERRAIN_LIMITS.points) * 1.2);
-    const r = own ? surfaceFromFaces({ pts: s.points, faces: s.faces }) : buildGround({ points: pts, lines: s.lines || [], boundary: s.boundary || null });
-    if (!r.surface) fail(r.report.errors[0] ? 'res.err.surface' : 'res.err.surface');
-    const { pts: P, faces } = r.surface.toFaces();
+    const { P, faces, rep0, detail } = groundSurface(s);
     if (!s.guid) s.guid = val(w.guid());
     const sl = w.api.GetLine(w.mid, site, false);
     const nm = w.L(tr('res.terrain'));
@@ -387,9 +445,11 @@ export function placeTerrain(spec) {
     w.noteGuid(s.guid, id);
     w.contain(id, site);
     w.upsertPset(id, TERRAIN_PSET, [['Source', 'IFCLABEL', s.source], ['Datum', 'IFCREAL', round(s.datum, 6)], ['Unit', 'IFCLABEL', s.unit || 'mm'], ['OffsetX', 'IFCREAL', round(s.offset[0], 3)], ['OffsetY', 'IFCREAL', round(s.offset[1], 3)],
-      ['Interval', 'IFCPOSITIVELENGTHMEASURE', round(w.u(s.interval))], ['Existing', 'IFCTEXT', packPts(P)], ['Faces', 'IFCTEXT', packFaces(faces)], ['Points', 'IFCINTEGER', P.length], ['ShapeKey', 'IFCIDENTIFIER', '']]);
-    writeTerrain(w, { id, site, pts: P.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y), z: Math.round(p.z) })), faces, key: '' });
-    return { id, ids: [id], made: new Map([[s.guid, id]]) };
+      ['Interval', 'IFCPOSITIVELENGTHMEASURE', round(w.u(s.interval))], ['Existing', 'IFCTEXT', packPts(P)], ['Faces', 'IFCTEXT', packFaces(faces)], ['Points', 'IFCINTEGER', P.length], ['ShapeKey', 'IFCIDENTIFIER', ''],
+      ['BaseMode', 'IFCLABEL', s.baseMode === 'thickness' && s.thickness > 0 ? 'thickness' : 'below'], ['BaseDepth', 'IFCLENGTHMEASURE', round(w.u(s.baseDepth ?? TERRAIN_BASE.depth))], ['Thickness', 'IFCLENGTHMEASURE', round(w.u(s.thickness || 0))],
+      ['Detail', 'IFCINTEGER', detail], ['Read', 'IFCINTEGER', rep0.read], ['Kept', 'IFCINTEGER', rep0.kept], ['ThinRms', 'IFCLENGTHMEASURE', round(w.u(rep0.rms))], ['ThinMax', 'IFCLENGTHMEASURE', round(w.u(rep0.max))]]);
+    writeTerrain(w, { id, site, pts: P.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y), z: Math.round(p.z) })), faces, key: '', baseMode: s.baseMode, baseDepth: s.baseDepth ?? TERRAIN_BASE.depth, thickness: s.thickness || 0 });
+    return { id, ids: [id], made: new Map([[s.guid, id]]), report: rep0 };
   });
 }
 function boundsArea(p) { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const q of p) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); } return Math.max(1, (x1 - x0) * (y1 - y0)); }
@@ -400,6 +460,10 @@ export function changeTerrain(guid, ch) {
     if (!trn || trn.guid !== guid) fail('model.err.gone');
     const rows = [];
     if (ch.interval > 0) rows.push(['Interval', 'IFCPOSITIVELENGTHMEASURE', round(w.u(ch.interval))]);
+    if (ch.baseMode === 'below' || ch.baseMode === 'thickness') trn.baseMode = ch.baseMode;
+    if (Number.isFinite(ch.baseDepth) && ch.baseDepth >= 0) trn.baseDepth = ch.baseDepth;
+    if (Number.isFinite(ch.thickness) && ch.thickness > 0) trn.thickness = ch.thickness;
+    if (trn.baseMode === 'thickness' && !(trn.thickness > 0)) fail('res.err.tr.thick');
     if (Number.isFinite(ch.raise) && ch.raise) {
       trn.pts = trn.pts.map((p) => ({ ...p, z: p.z + ch.raise }));
       rows.push(['Existing', 'IFCTEXT', packPts(trn.pts)], ['Datum', 'IFCREAL', round(trn.datum - ch.raise / ({ m: 1000, ft: FT, mm: 1 }[trn.unit] || 1), 6)]);
@@ -410,11 +474,32 @@ export function changeTerrain(guid, ch) {
     return { id: trn.id, ids: [trn.id] };
   });
 }
+/**
+ * CONTRACT A->C (SITE-SPEC section 4): swap the existing ground of the terrain
+ * `guid` for { points (model mm), faces (optional, kept up to `detail` points), source, detail }; pads, paving, regions, BaseMode and
+ * Thickness are kept; writes Existing / Faces and runs writeTerrain again. -> op
+ */
+export function replaceTerrainSurface(guid, spec) {
+  const s = { source: 'points', datum: 0, offset: [0, 0], ...spec };
+  return op((w) => {
+    if (!w.v4) fail('res.err.ifc4');
+    const trn = readTerrain(w);
+    if (!trn || trn.guid !== guid) fail('model.err.gone');
+    const { P, faces, rep0, detail } = groundSurface(s);
+    const rows = [['Source', 'IFCLABEL', s.source], ['Datum', 'IFCREAL', round(s.datum, 6)], ['Unit', 'IFCLABEL', s.unit || trn.unit || 'mm'], ['OffsetX', 'IFCREAL', round(s.offset[0], 3)], ['OffsetY', 'IFCREAL', round(s.offset[1], 3)],
+      ['Existing', 'IFCTEXT', packPts(P)], ['Faces', 'IFCTEXT', packFaces(faces)], ['Points', 'IFCINTEGER', P.length], ['ShapeKey', 'IFCIDENTIFIER', ''],
+      ['Detail', 'IFCINTEGER', detail], ['Read', 'IFCINTEGER', rep0.read], ['Kept', 'IFCINTEGER', rep0.kept], ['ThinRms', 'IFCLENGTHMEASURE', round(w.u(rep0.rms))], ['ThinMax', 'IFCLENGTHMEASURE', round(w.u(rep0.max))]];
+    if (s.baseMode === 'below' || (s.baseMode === 'thickness' && s.thickness > 0)) { trn.baseMode = s.baseMode; if (s.thickness > 0) trn.thickness = s.thickness; }
+    w.upsertPset(trn.id, TERRAIN_PSET, rows);
+    writeTerrain(w, { ...trn, pts: P.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y), z: Math.round(p.z) })), faces, key: '' });
+    return { id: trn.id, ids: [trn.id], report: rep0 };
+  });
+}
 export function removeTerrain(guid) {
   return op((w) => {
     const trn = readTerrain(w);
     if (!trn || trn.guid !== guid) fail('model.err.gone');
-    w.dropProduct([trn.id, ...readPads(w).map((p) => p.id), ...readHardscape(w).map((h) => h.id)]);
+    w.dropProduct([trn.id, ...readPads(w).map((p) => p.id), ...readHardscape(w).map((h) => h.id), ...readRegions(w).map((r) => r.id)]);
     return { id: null, ids: [] };
   });
 }
@@ -528,7 +613,11 @@ function writeHardscape(w, h, finished, levels) {
 export function placeHardscape(spec) {
   const s = { kind: 'walk', ...spec, points: spec.points.map((p) => [p[0], p[1]]) };
   if (!(s.thickness > 0)) s.thickness = HARD_THICK[s.kind] || 4 * IN;
-  return op((w) => {
+  return op((w) => placeHardscapeIn(w, s));
+}
+/** The writer-level body of placeHardscape (0.12.2 FX.716: copies of paving are made inside their own op). */
+export function placeHardscapeIn(w, s) {
+  {
     if (s.points.length < 3) fail('res.err.hardscape');
     const trn = readTerrain(w);
     if (!trn) fail('res.err.noterrain');
@@ -543,10 +632,11 @@ export function placeHardscape(spec) {
     const fin = finishedSurface(w, trn);
     if (!writeHardscape(w, { id, level: s.level, kind: s.kind, points: s.points, thickness: s.thickness }, fin, readLevels(w))) fail('res.err.hardscapeoff');
     return { id, ids: [id], made: new Map([[s.guid, id]]) };
-  });
+  }
 }
 export function changeHardscape(guid, ch) {
   return op((w) => {
+    pinGuardGuid(w, guid);
     const h = readHardscape(w).find((x) => x.guid === guid);
     if (!h) fail('model.err.gone');
     const rows = [];
@@ -556,6 +646,19 @@ export function changeHardscape(guid, ch) {
     writeHardscape(w, h, finishedSurface(w, readTerrain(w)), readLevels(w));
     return { id: h.id, ids: [h.id] };
   });
+}
+/** Turn or mirror a path / driveway / patio (f = xform.js), or make a turned / mirrored copy under newGuid (model-xform.js). → { id, guid } */
+export function xformHardscapeIn(w, guid, f, newGuid = null) {
+  const h = readHardscape(w).find((x) => x.guid === guid);
+  if (!h) fail('model.err.gone');
+  const points = h.points.map((p) => f.pt(p));
+  if (newGuid) {
+    const x = placeHardscapeIn(w, { kind: h.kind, level: h.level, thickness: h.thickness, points, guid: newGuid });
+    return { id: x.id, guid: newGuid };
+  }
+  w.upsertPset(h.id, HARD_PSET, [['Points', 'IFCTEXT', points.map((p) => round(w.u(p[0]), 3) + ',' + round(w.u(p[1]), 3)).join(';')]]);
+  writeHardscape(w, { ...h, points }, finishedSurface(w, readTerrain(w)), readLevels(w));
+  return { id: h.id, guid };
 }
 /** Move a path / driveway / patio by (dx, dy) inside a running writer (model-modify.js). */
 export function moveHardscapeIn(w, guid, dx, dy) {

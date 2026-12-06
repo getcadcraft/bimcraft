@@ -2,7 +2,7 @@
 title: El pla de treball: defineix-lo, mostra'l, mira'l de cara
 summary: El pla de treball és el pla que fan servir les línies del model, el text del model i el Visor del pla de treball. Defineix-lo a un nivell, una cara, un pla de referència amb nom o una línia; mostra'l a les vistes; obre el visor per dibuixar sobre un pla vertical.
 keywords: pla de treball, defineix el pla de treball, mostra el pla de treball, pla de referència, visor del pla de treball, pla amb nom, cara, nivell, pla vertical, pla perpendicular, dibuixa sobre un mur, dibuix d'alçat, pas, alineació, pla de ref.
-from: 8aceee1d
+from: 0a10b5c2
 ---
 
 ## Què fareu

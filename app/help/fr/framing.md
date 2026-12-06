@@ -2,7 +2,7 @@
 title: Ossature des murs, planchers et toitures
 summary: Générer montants, lisses, linteaux, solives, chevrons ou fermes à partir du modèle et les conserver avec lui ; ils sont refaits lorsque les murs, ouvertures, planchers ou la toiture changent, et la nomenclature Bois est la liste de débit.
 keywords: TJI, solive en I, tableau de portées de solives, charger un tableau, ossature, charpente, montant, lisse, lisse haute, linteau, montant d'about, chandelle, chevêtre, montant court, appui, entretoise, angle, angle californien, té, solive, solive de rive, solive de ceinture, chevron, chevron de croupe, chevron de noue, chevron d'about, faîtière, solive de plafond, entrait retroussé, ferme, bois, liste de débit, board feet, 2x4, 2x6, entraxe
-from: 76d0ffb5
+from: d7538dda
 ---
 
 ## Ce que vous allez faire

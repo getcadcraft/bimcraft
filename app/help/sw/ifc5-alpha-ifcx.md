@@ -2,7 +2,7 @@
 title: Fungua na hamisha faili za IFC5 alpha (faili za IFCX)
 summary: Chaguo la maabara kwa umbizo la faili la IFC5 alpha (.ifcx): fungua faili pamoja na tabaka zake, angalia kile ambacho usomaji haukuweza kukagua, na hamisha modeli zilizofunguliwa. Umbizo bado linabadilika, kwa hiyo soma kwanza.
 keywords: ifc5, ifcx, alpha, buildingsmart, json, tabaka, skimu, maabara, wingi, qto, hamisha, ingiza
-from: cffe1669
+from: 410b2b5e
 ---
 
 IFC5 alpha (faili lenye kiendelezi {{ui:.ifcx}}) ni umbizo la faili ambalo buildingSMART bado linalibuni. Si la mwisho: faili, na usomaji wetu wa faili hizo, vinaweza kubadilika. Ndiyo maana hili ni chaguo la maabara na kwa nini kusoma kunakuja kwanza.

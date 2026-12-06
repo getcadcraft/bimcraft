@@ -2,7 +2,7 @@
 title: Staalpyp-spoele en spoelblaaie
 summary: Sny 'n staal-stomplaspyploop in spoele op 'n langste lengte en by die veldlasse wat jy plaas, nommer hulle, en laai 'n spoelblad per spoel af (3D-aansig, snylengtes, passtukke, lasse, materiaallys) as PDF en CSV; lugkanale kry 'n snitlys van reguit stukke.
 keywords: spoel, spoele, spoelblad, isometries, vervaardiging, voorvervaardiging, veldlas, werklas, stomplas, snylengte, snitlys, materiaallys, bom, staalpyp, skedule 40, lynnommer, lugkanaal-snitlys, lugkanaalstukke
-from: 539f51de
+from: 03f3c1a3
 ---
 
 ## Wat jy gaan doen

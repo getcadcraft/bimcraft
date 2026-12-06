@@ -2,7 +2,7 @@
 title: "Klimaframtider: flom, varme og skogbrann i 2050 og 2080"
 summary: Kjør flom, energiåret og en skogbrannscreening på nytt med fremtidig klima (scenariene SSP2-4.5 og SSP5-8.5, årene 2050 og 2080) fra en klimadatapakke, vist side om side med nåtid.
 keywords: klima, klimaendring, fremtid, 2050, 2080, ssp, cmip6, scenario, havnivå, flom, varme, værfil, epw, morfing, energyplus, skogbrann, brannfare, brannvær
-from: 224ecd08
+from: 2ca4d3c5
 ---
 
 Klimatallene kommer fra en **datapakke**, ikke fra appen. Slå på tillegget {{ui:Klimaframtider}} i Innstillinger › Tillegg, eller last inn en egen pakkefil i {{ui:Klimaframtid}}-blokken.

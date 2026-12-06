@@ -2,7 +2,7 @@
 title: Növények elhelyezése a könyvtárból
 summary: Válasszon növényt a Könyvtár Növények forrásából, síkrajzi jelképével és érett méretével, majd helyezze el a modellben.
 keywords: növények, fák, cserjék, tájépítészet, faj, növénylista, könyvtár, cc0, jelkép, érett méret
-from: be597e59
+from: 68845002
 ---
 
 ## Mit fog tenni

@@ -2,7 +2,7 @@
 title: Estimar as cargas de aquecimento e arrefecimento
 summary: A perda de calor de cada compartimento, o seu aquecimento ao longo de um ano por graus-dia e o pico de arrefecimento, a partir do que o delimita no modelo e do valor U de cada elemento, com todos os dados visíveis. Um apoio ao projeto, não um cálculo de conformidade.
 keywords: energia, aquecimento, arrefecimento, perda de calor, carga de calor, carga de arrefecimento, valor U, transmitância térmica, graus-dia, hdd, ventilação, renovações de ar, ganhos internos, ganho solar, lambda, condutividade, isolamento, projeto inicial, análise, compartimentos, espaços
-from: ec312d20
+from: 28bcb3f6
 ---
 
 No separador {{ui:Luz natural}}, depois de {{ui:Calcular}}, abra {{ui:Cargas de aquecimento e arrefecimento}} e clique em {{ui:Calcular as cargas}}. Cada compartimento recebe a sua **perda de calor** num dia de projeto frio, o seu **aquecimento ao longo de um ano** e o seu **pico de arrefecimento** num dia quente. Nada é enviado para fora; nada muda no modelo, a não ser que escreva um valor U.

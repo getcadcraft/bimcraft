@@ -2,7 +2,7 @@
 title: Solar-PV-Anlagen, Verschattung und Ertrag
 summary: Setzen Sie Solarmodule auf Dächer oder auf den Boden, verschatten Sie sie anhand des Modells, schätzen Sie den Jahresertrag, dimensionieren Sie Strings und erzeugen Sie die Daten für das Einlinienschema. Alle Eingaben werden angezeigt, und das Startmodul sowie die Verluste sind allgemein gehalten.
 keywords: Solar, PV, Photovoltaik, Anlage, Modul, Dach, Verschattung, Ertrag, kWh, kWp, Stringdimensionierung, Wechselrichter, Einlinienschema, Einlinie, Neigung, Azimut, Reihenabstand
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## Was Sie tun

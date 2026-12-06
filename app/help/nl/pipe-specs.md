@@ -2,7 +2,7 @@
 title: Leidingspecificaties, afsluiters, spjelden en families van fabrikanten
 summary: Stel uw eigen leidingspecificaties in (maattabellen met materiaal, verbinding en ruwheid), die in het modelbestand worden bewaard; plaats afsluiters, een vuilvanger en spjelden op trajecten; en voeg de afsluiter of het apparaat van een fabrikant toe als familie met aansluitpunten.
 keywords: leidingspecificatie, leidingspecificaties, leidingspecificatie piping, leidingklasse, aangepaste leiding, maattabel, buis, hygiënische buis, roestvrij staal, staat, buitendiameter, wanddikte, binnendiameter, ruwheid, drukklasse, csv, json, importeren, exporteren, rekenblad, norm, bpe, din, en 10357, en 10255, afsluiter, afsluiters, vlinderafsluiter, afregelafsluiter, regelafsluiter, vuilvanger, spjeld, volumeregelspjeld, brandspjeld, oem, fabrikant, maker, familie, families, aansluitpunten, aansluiting, step, obj, gltf, ifc, radiator, convector, paneelverwarming, luchtbehandelingskast, diffuser, rooster
-from: bc2f7c4e
+from: 5ac7b7b4
 ---
 
 ## Wat u gaat doen

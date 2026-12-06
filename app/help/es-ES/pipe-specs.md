@@ -2,7 +2,7 @@
 title: Especificaciones de tubería, válvulas, compuertas y familias de fabricantes
 summary: Cree sus propias especificaciones de tubería (tablas de diámetros con material, unión y rugosidad), que se guardan en el archivo del modelo; coloque válvulas, un filtro y compuertas en los tramos; e incorpore el modelo de una válvula o equipo de un fabricante como familia con puertos de conexión.
 keywords: especificación de tubería, especificaciones de tubería, especificación de tuberías, clase de tubería, tubo a medida, tabla de diámetros, tubo, tubo higiénico, inoxidable, espesor, diámetro exterior, espesor de pared, diámetro interior, rugosidad, presión nominal, csv, json, importar, exportar, hoja de cálculo, norma, bpe, din, en 10357, en 10255, válvula, válvulas, válvula de mariposa, válvula de equilibrado, válvula de control, filtro, compuerta, compuerta de regulación, compuerta cortafuegos, oem, fabricante, familia, familias, puertos, conexión, step, obj, gltf, ifc, radiador, convector, panel calefactor, unidad de tratamiento de aire, difusor, rejilla
-from: bc2f7c4e
+from: 5ac7b7b4
 ---
 
 ## Qué hará

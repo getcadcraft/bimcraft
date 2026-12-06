@@ -2,7 +2,7 @@
 title: Matrius solars FV, ombres i producció
 summary: Col·loqueu matrius solars a teulades o al terreny, calculeu-ne les ombres a partir del model, estimeu l'energia anual, dimensioneu les cadenes i genereu les dades de l'esquema unifilar. Totes les dades d'entrada es mostren, i el mòdul inicial i les pèrdues són genèrics.
 keywords: solar, fv, fotovoltaica, matriu, mòdul, teulada, ombres, producció, kwh, kwp, dimensionat de cadenes, inversor, unifilar, esquema unifilar, inclinació, azimut, separació entre files
-from: adf4aaf3
+from: 5083f286
 ---
 
 ## Què hi fareu

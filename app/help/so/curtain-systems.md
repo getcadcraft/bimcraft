@@ -2,7 +2,7 @@
 title: Nidaamyada daaqadaha: darbiyo isbiir ah oo shabakad leh, oo kala-qaybiyeyaal leh
 summary: Sawir nidaam daaqado sida derbi, ama dhig mid wajiga, kadibna deji xarriiqyada shabakadda iyo kala-qaybiyeyaasha. Waxa loo kaydiyaa sida IfcCurtainWall oo leh dhalaalladiisa iyo kala-qaybiyeyaashiisa.
 keywords: nidaamka daaqadaha, darbiga daaqadaha, shabakadda daaqadaha, kala-qaybiye, isbiir, panel, dhalaal, wajiga, mass, xarriiqa shabakadda, masaafada, profile, transom, IfcCurtainWall, IfcPlate, IfcMember
-from: 99d6219c
+from: a67683ca
 ---
 
 ## Waxa aad samayn doontaa

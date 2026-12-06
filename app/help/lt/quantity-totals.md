@@ -2,7 +2,7 @@
 title: Sudėti kiekius, išvardyti elementus ir sudaryti erdvių žiniaraštį
 summary: Suskaičiuokite elementus ir sudėkite jų ilgius, plotus, tūrius ar bet kurią skaitinę savybę, grupuodami pagal bet kurią savybę; išvardykite kiekvieną elementą atskira eilute arba sudarykite erdvių žiniaraštį su plotais ir tūriais. Kiekvienas atsisiunčiamas kaip CSV.
 keywords: kiekis, kiekiai, kiekių skaičiavimas, suma, žiniaraštis, kiekių sąrašas, kiekių žiniaraštis, qto, csv, grupuoti pagal, skaičiuoti, ilgis, plotas, tūris, erdvės, kambariai, kambarių žiniaraštis, plotų žiniaraštis, elementų sąrašas
-from: e2e7210c
+from: 6ce9dc64
 ---
 
 ## Ką atliksite

@@ -21,8 +21,8 @@ keywords: usd, usda, usdc, usdz, openusd, export, ifc, globalid, properties, sto
 | Site, building, storeys | Nested groups, storeys in order of elevation |
 | Each element | One prim under its storey and discipline (Architecture, Structure, MEP, Furnishing, Site, Spaces, Other), with its geometry as a mesh |
 | Class, GlobalId, name, type, tag | Attributes named `ifc:class`, `ifc:globalId`, `ifc:name` and so on |
-| Property and quantity sets | One attribute per property; lengths, areas and volumes in metres, square metres and cubic metres |
-| Colours | Materials (with transparency) |
+| Property and quantity sets | One attribute per property; lengths, areas and volumes in meters, square meters and cubic meters |
+| Colors | Materials (with transparency) |
 | Spaces | Kept, marked as guides so renderers skip them |
 
 The geometry sits at the IFC file's own coordinates. The layout follows CadCraft's written USD conventions for buildings.

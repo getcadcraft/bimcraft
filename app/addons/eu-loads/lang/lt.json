@@ -325,5 +325,6 @@
   "eul.c.SE": "Švedija",
   "eul.c.CH": "Šveicarija",
   "eul.c.TR": "Turkija",
-  "eul.c.GB": "Jungtinė Karalystė"
+  "eul.c.GB": "Jungtinė Karalystė",
+  "eul.err.singular": "išsigimęs šilumos balansas"
 }

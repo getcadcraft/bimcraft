@@ -2,7 +2,7 @@
 title: La tavolozza dei simboli
 summary: Trovare simboli elettrici e idraulici per nome o immagine, contrassegnare con la stella quelli che si usano e posizionarli sulla pianta con un clic.
 keywords: tavolozza simboli, pulsante barra simboli, il muro segue, simboli, simboli elettrici, simboli idraulici, pianta idraulica, water closet, vaso, lavabo, lavello, vasca, doccia, scarico a pavimento, ispezione, attacco per tubo, scaldabagno, valvola, saracinesca, acqua fredda, acqua calda, scarico, sfiato, stile di linea, preferiti, ricerca
-from: 67f20bc0
+from: fabdda03
 ---
 
 ## Cosa si fa
