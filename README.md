@@ -20,6 +20,8 @@ Nothing to install: it runs in the browser, and your files stay on your computer
 2. Click **New building**, then **Create**: every field is already filled in.
 3. Click **Wall**, click where the first wall starts and then each corner, and click the first point again to close the room.
 
+Want something to run? [EXAMPLES.md](EXAMPLES.md) has 3 examples with the file, the steps and what you should see ([room from typed lengths](examples/bim-room-from-lengths/) is a good first one).
+
 ## Get it
 
 CadCraft Studio carries all eight apps on the desktop. The browser edition is the same app as plain files for your own server.
