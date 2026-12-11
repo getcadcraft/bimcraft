@@ -56,7 +56,7 @@ export function mountSiteConstraints(modelUi) {
     if (!w) return [];
     const levelName = (id) => A.S.data?.levels.find((l) => l.id === id)?.name || '';
     // 0.10 BK.44: the current massing option of each set is checked with the walls (mass-options.js optionFootprints)
-    return siteProblems(w, { walls: A.S.on && A.S.data?.walls ? A.S.data.walls : null, t, levelName, extra: optionFootprints(w, (o) => t('massopt.p.name', { name: o.option })) });
+    return siteProblems(w, { walls: A.S.on && A.S.data?.walls ? A.S.data.walls : null, t, levelName, limits: { fmt: L, totals: {} }, extra: optionFootprints(w, (o) => t('massopt.p.name', { name: o.option })) });
   }
   function source() {
     const P = typeof window !== 'undefined' ? window.ccProblems : null;
@@ -170,7 +170,7 @@ export function mountSiteConstraints(modelUi) {
     let ang = Math.atan2(best.b[1] - best.a[1], best.b[0] - best.a[0]) * 180 / Math.PI;
     if (ang > 90) ang -= 180; else if (ang <= -90) ang += 180;
     const r = ang * Math.PI / 180, h = 250;
-    return { p: [(best.a[0] + best.b[0]) / 2 - Math.sin(r) * h, (best.a[1] + best.b[1]) / 2 + Math.cos(r) * h], h, rot: ang, text };
+    return { p: [(best.a[0] + best.b[0]) / 2 - Math.sin(r) * h, (best.a[1] + best.b[1]) / 2 + Math.cos(r) * h], h, rot: ang, along: true, text };
   }
 
   A = modelUi.extend({
@@ -216,7 +216,7 @@ export function mountSiteConstraints(modelUi) {
         (sc.drafting ||= []).push({ key: k + it.id, guid: it.guid, kind: 'lines', lines: [it.plan], closed: it.kind === 'servitude' || it.closed, pen: PEN[it.kind] });
         const lb = labelAt(it.plan, it.kind === 'servitude' || it.closed, labelOf(it));
         if (lb) sc.symbols.push({ key: -1, lines: [], texts: [lb], color: PEN[it.kind].color });
-        if (lb) (sc.labels ||= []).push({ p: lb.p, rot: lb.rot, text: lb.text });   // the same label for the plan PDF and sheets (model-pdf.js, res-sheets.js); the symbol text above is the screen's
+        if (lb) (sc.labels ||= []).push({ p: lb.p, rot: lb.rot, along: true, text: lb.text });   // the same label for the plan PDF and sheets (model-pdf.js, res-sheets.js); the symbol text above is the screen's
       }
       // the boundary's edges numbered while the Building line tool is on (the Setbacks dialog names them by number)
       if (A.S.tool === 'bline' && C.boundary.length >= 3) {

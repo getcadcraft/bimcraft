@@ -151,7 +151,7 @@ export function span(matched) {
 export function templateCsv(storeys, from = null) {
   const today = Math.floor(Date.now() / 86400000);
   let d = from ?? today + ((8 - new Date(today * 86400000).getUTCDay()) % 7 || 7);
-  const q = (s) => (/[",;\r\n]/.test(s) || /^[=+\-@]/.test(s) ? '"' + (/^[=+\-@]/.test(s) ? "'" : '') + String(s).replace(/"/g, '""') + '"' : s);
+  const q = (s) => (/[",;\r\n]/.test(s) || /^[=+\-@\t\r]/.test(s) ? '"' + (/^[=+\-@\t\r]/.test(s) ? "'" : '') + String(s).replace(/"/g, '""') + '"' : s);
   const lines = ['Task,Start,Finish,Field,Value'];   // i18n-ignore: the file format's own column names
   for (const s of storeys) { lines.push([q(s + ''), dayText(d), dayText(d + 4), 'Storey', q(s + '')].join(',')); d += 7; }   // i18n-ignore: a field name of the format
   return lines.join('\r\n') + '\r\n';
@@ -193,4 +193,80 @@ export function groupState(tasks, day) {
   const n = { done: 0, now: 0, todo: 0 };
   for (const t of tasks) n[day > t.finish ? 'done' : day >= t.start ? 'now' : 'todo']++;
   return n;
+}
+
+// ---- progress recorded on site, against the plan, and a baseline (0.14 MW.510) ----
+/**
+ *   recordedAt(marks, day)   marks = Map(key → { state: 'notstarted'|'started'|'done', on: day number }) → Map(key → 'built'|'progress'|'waiting')
+ *                            what a person recorded, from the marks dated up to `day` (a mark dated on `day` counts: Done on the 5th reads built
+ *                            from the 5th on). A mark dated after `day`, or Not started, reads waiting. Only marked elements are in the map.
+ *   compare(planned, recorded, tasks, day, { volumes }) → { rows, totals }   planned = statusAt(tasks, day), recorded = recordedAt(...)
+ *                            Per task: behind = elements planned built (day after its Finish on) not recorded built; ahead = elements
+ *                            planned not yet built but recorded built; daysBehind = day − Finish, daysAhead = Finish + 1 − day (the same day rule
+ *                            as statusAt). Totals add the tasks (an element in two tasks counts once in the totals) and give the share done by
+ *                            count and by volume over the elements the tasks name plus the marked ones the schedule does not name (those
+ *                            two kinds count in the share, never in behind or ahead).
+ *   baselineOf(tasks, day) → { date, tasks: [{ name, start, finish }] }      what Keep as baseline stores
+ *   shiftOf(task, baseline) → { start, finish } days against the baseline, or null when the baseline has no such task
+ *   siteCsv(tasks, baseline, rows) → CSV text of the list: task, planned and baseline dates, recorded state, days behind or ahead
+ */
+const SITE_STATES = ['notstarted', 'started', 'done'];
+export { SITE_STATES };
+export function recordedAt(marks, day) {
+  const out = new Map();
+  for (const [k, m] of marks || []) {
+    if (!m || !SITE_STATES.includes(m.state)) continue;
+    out.set(k, m.on <= day && m.state === 'done' ? 'built' : m.on <= day && m.state === 'started' ? 'progress' : 'waiting');
+  }
+  return out;
+}
+export function compare(planned, recorded, tasks, day, { volumes = null } = {}) {
+  const rows = [], inTask = new Set(), behindK = new Set(), aheadK = new Set();
+  for (const t of tasks) {
+    const isBuilt = day > t.finish;   // statusAt's rule: built from the day after Finish
+    let behind = 0, ahead = 0, done = 0;
+    for (const k of t.keys) {
+      inTask.add(k);
+      const r = recorded.get(k) || 'waiting';
+      if (r === 'built') done++;
+      if (isBuilt && r !== 'built') { behind++; behindK.add(k); }
+      else if (!isBuilt && r === 'built') { ahead++; aheadK.add(k); }
+    }
+    const flag = behind ? 'behind' : ahead ? 'ahead' : 'ok';
+    rows.push({ name: t.name, start: t.start, finish: t.finish, n: t.keys.length, done, behind, ahead, flag,
+      days: flag === 'behind' ? day - t.finish : flag === 'ahead' ? t.finish + 1 - day : 0 });
+  }
+  const all = new Set(inTask);
+  let outside = 0;
+  for (const k of recorded.keys()) if (!inTask.has(k)) { all.add(k); outside++; }
+  let doneN = 0, vol = 0, volDone = 0, volKnown = false;
+  for (const k of all) {
+    const isDone = recorded.get(k) === 'built';
+    if (isDone) doneN++;
+    const v = volumes ? Number(volumes.get(k)) : NaN;
+    if (Number.isFinite(v) && v > 0) { volKnown = true; vol += v; if (isDone) volDone += v; }
+  }
+  const pct = (a, b) => (b > 0 ? Math.round((a / b) * 1000) / 10 : null);
+  return { rows, totals: { elements: all.size, outside, done: doneN, behind: behindK.size, ahead: aheadK.size,
+    behindTasks: rows.filter((r) => r.flag === 'behind').length, aheadTasks: rows.filter((r) => r.flag === 'ahead').length,
+    pctCount: pct(doneN, all.size), pctVolume: volKnown ? pct(volDone, vol) : null } };
+}
+export function baselineOf(tasks, day) {
+  return { date: day, tasks: tasks.map((t) => ({ name: t.name, start: t.start, finish: t.finish })) };
+}
+export function shiftOf(task, baseline) {
+  const b = baseline?.tasks?.find((x) => x.name === task.name);
+  return b ? { start: task.start - b.start, finish: task.finish - b.finish } : null;
+}
+export function siteCsv(tasks, baseline, rows) {
+  const q = (s) => { s = String(s ?? ''); return /[",;\r\n]/.test(s) || /^[=+\-@\t\r]/.test(s) ? '"' + (/^[=+\-@\t\r]/.test(s) ? "'" : '') + s.replace(/"/g, '""') + '"' : s; };
+  const by = new Map((rows || []).map((r) => [r.name, r]));
+  const out = ['Task,Planned start,Planned finish,Baseline start,Baseline finish,Recorded state,Days behind or ahead'];   // i18n-ignore: the file format's own column names
+  for (const t of tasks) {
+    const b = baseline?.tasks?.find((x) => x.name === t.name), r = by.get(t.name);
+    const state = !r ? '' : r.n && r.done === r.n ? 'done' : r.done ? 'started' : 'notstarted';   // i18n-ignore: file values
+    const days = !r ? '' : r.flag === 'behind' ? -r.days : r.flag === 'ahead' ? r.days : 0;   // behind is negative, ahead positive
+    out.push([q(t.name), dayText(t.start), dayText(t.finish), b ? dayText(b.start) : '', b ? dayText(b.finish) : '', state, days].join(','));
+  }
+  return out.join('\r\n') + '\r\n';
 }

@@ -6,7 +6,7 @@
  */
 
 export function mountColorWire(ctx) {
-  const { ST, ui, guard, applyColor, openScheme, colorOff, index, recolor } = ctx;
+  const { ST, ui, guard, applyColor, openScheme, colorOff, index, recolor, restoreLook } = ctx;
 
   // ---- Color by property (0.4 B15) ----
   ST.propIx = null;
@@ -18,5 +18,5 @@ export function mountColorWire(ctx) {
   // (a scheme keeps the colors it was given)
   new MutationObserver(() => { if (ST.colorField && ST.viewer && !ST.colorScheme) applyColor(ST.colorField, true); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-space'] });
   ui.colorInput?.addEventListener('change', () => { const f = ui.colorInput.files[0]; ui.colorInput.value = ''; if (f) guard(() => openScheme(f)); });
-  window.bimcraftColor = { apply: applyColor, off: colorOff, legend: () => ST.colorLegend, index, scheme: () => ST.colorScheme, recolor };   // for tests
+  window.bimcraftColor = { apply: applyColor, off: colorOff, legend: () => ST.colorLegend, index, scheme: () => ST.colorScheme, recolor, restore: restoreLook, model: () => ST.model };   // for tests
 }

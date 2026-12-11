@@ -6,7 +6,7 @@
 // FX.426 / FX.505: relative to this file (add-on folder -> assets/), so a packed edition, Studio and the site all find it. The literal
 // is what the packers read to ship and pin the library. An add-on added from the Library runs from blob: URLs, which cannot be
 // resolved against: there the site's own address is the one that works.
-const VENDOR_PATH = '/assets/vendor/kiri-moto/current/';
+const VENDOR_PATH = '/assets/vendor/kiri-moto/4.7.3/';
 const KIRI_BASE = (() => { try { return new URL('../../../../../' + VENDOR_PATH.slice('/assets/'.length), import.meta.url).href; } catch { return VENDOR_PATH; } })();
 export function activate(api) {
   const def = {

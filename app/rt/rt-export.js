@@ -18,7 +18,10 @@ import { resolveMaterial } from './rt-mats.js';
 
 const VERSION = 1;
 export const VIEWER_SKIP = ['/render/pt-pack.js', '/render/pt-ref-job.js', '/render/pt-sampler.js', '/render/materials.js', '/render/three-mats.js',
-  '/rt/rt-scatter-ui.js', '/rt/rt-view.js', '/rt/rt-export.js', '/compute/runtime.js', '/rt/rt-probe-job.js'];
+  '/rt/rt-scatter-ui.js', '/rt/rt-view.js', '/rt/rt-export.js', '/compute/runtime.js', '/rt/rt-probe-job.js',
+  // a one-file viewer only shows the model live: it never renders a photo, a video or a panorama, so the path tracer (and the libraries, video
+  // writers and denoisers only it reaches) and the panorama writer stay out. Each is reached by an on-demand import that the viewer never makes.
+  '/render/render-pt.js', '/rt/rt-pano.js'];
 
 /** A typed array's bytes as base64 (in pieces: big arrays never go through one huge string call). */
 export function toB64(a) {
@@ -26,6 +29,17 @@ export function toB64(a) {
   let s = '';
   for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
   return btoa(s);
+}
+
+/** A part's size in the scene's own units: its geometry's box through the placement (the box of the placed box, so a turned part is a little generous). → [dx, dy, dz] */
+function worldSize(geometry, matrix) {
+  const P = geometry.getAttribute('position'); if (!P) return null;
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], m = matrix || [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  for (let i = 0; i < P.count; i++) {
+    const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+    for (let k = 0; k < 3; k++) { const v = m[k] * x + m[4 + k] * y + m[8 + k] * z + m[12 + k]; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; }
+  }
+  return [0, 1, 2].map((k) => +(hi[k] - lo[k]).toFixed(4));
 }
 
 export async function exportScene({ rt, plain, settings = {}, views = [], title = '', words = {}, maxScatter = 250000 }) {
@@ -40,7 +54,9 @@ export async function exportScene({ rt, plain, settings = {}, views = [], title 
       gi = geometries.length - 1;
       geos.set(it.geometry, gi);
     }
-    items.push({ g: gi, m: it.matrix ? Array.from(it.matrix) : null, look: it.look || 'default', lines: !!it.lines });
+    const row = { g: gi, m: it.matrix ? Array.from(it.matrix) : null, look: it.look || 'default', lines: !!it.lines };
+    if (it.part && !it.lines) { row.part = String(it.part).slice(0, 120); row.size = worldSize(it.geometry, it.matrix); row.finish = String(it.look || 'default').slice(0, 60); }   // LiveFile: what a click on this part says (the packager drops it below the properties level)
+    items.push(row);
   }
   const resolved = {};
   for (const k of new Set(['__ground', 'default', ...items.filter((x) => !x.lines).map((x) => x.look)])) resolved[k] = await resolveMaterial(k, settings, plain);
@@ -67,6 +83,9 @@ export async function exportScene({ rt, plain, settings = {}, views = [], title 
   };
 }
 
+/* Library add-ons that ask the whole second three.js build (three.module.js, the WebGL one) for names its shared core already has: in a one-file
+   viewer they get the core, so that build (a fifth of the file) stays out. Listed one by one, each checked: CSMFrustum takes Vector3 and Matrix4. */
+const CORE_ONLY = ['/addons/csm/CSMFrustum.js'];
 const IMPORT_RE = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(['"])([^'"\n]+)\2/g;
 const commentLine = /^\s*(\*|\/\/|\/\*)/;
 
@@ -92,8 +111,9 @@ export async function bundle({ entries, importMap, base = location.href, skip = 
     for (let i = 0; i < lines.length; i++) {
       if (commentLine.test(lines[i])) continue;
       lines[i] = lines[i].replace(IMPORT_RE, (m, head, q, spec) => {
-        const to = resolve(spec, url);
+        let to = resolve(spec, url);
         if (!to) return m;
+        if (CORE_ONLY.some((f) => key.endsWith(f)) && /\/three\.module\.js$/.test(keyOf(to))) to = new URL('./three.core.js', to).href;
         const k = keyOf(to);
         if (skip.some((s) => k.endsWith(s))) return head + q + '@cc-absent' + k + q;   // never run in the viewer
         if (!out.has(k)) queue.push(to);

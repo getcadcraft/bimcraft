@@ -32,5 +32,10 @@ Open {{ui:Build}} and click {{ui:Check connections}}. The list under the bar sho
 | A pipe joined to a duct | Two connections of different kinds meet |
 | No equipment in its network supplies it | Nothing that a run is joined to, however far along, has an outlet. Drains, storm and vents are not asked this: their water comes from fixtures |
 | Fixed to a port of equipment that is not in the model any more | The equipment was deleted; draw the end again or delete the run |
+| Loose fittings: n | Elbows, tees and reducers that nothing is joined to: none of their ports is connected and no run end, port or other fitting is within their size. They come with models from other programs, or are left when runs are deleted. Only fittings the file brings are listed, never those of runs drawn here (they are rebuilt with their run), and never valves, caps or manifolds. A model with no port connections at all is judged by what touches only. Click the line to pick and frame them |
 
 Errors come first. Click a line to pick what it names. {{ui:Close}} hides the list. The check reads the model as drawn: it checks connections and sizes, never flows, pressures or balancing.
+
+### Remove loose fittings
+
+Click {{ui:Remove loose fittings…}} beside the loose-fittings line (or find it in the search). It shows how many and of which kinds; {{ui:OK}} deletes them all in one step, and one Undo brings them all back. A fitting without ports is judged at its placement point, and fittings nested in assemblies, cable carrier fittings and models with thousands of fittings are not tested yet.

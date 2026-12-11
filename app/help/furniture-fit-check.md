@@ -45,6 +45,8 @@ Type a width, a depth and a height in millimeters, pick the kind, and click {{ui
 
 It tries places against the walls, longest wall first, as Furnish a room does. It does not place the piece: the outline is not in the model.
 
+While it works the button is dimmed so it cannot be pressed twice. If the room is large or full of furniture and the answer takes more than half a second, a small card says it is finding a place.
+
 ## Problems
 
 Every check that does not pass is listed in Problems as a note. A note never stops you saving.

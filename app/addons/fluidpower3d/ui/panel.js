@@ -14,13 +14,14 @@ export function mountPanel(root, { api, host, problems }) {
   // a shipped example row (hose type, fitting, tube material) shows its name from fp3d.name.<id>; the stored name is the fallback and is never changed
   const nm = (x) => { const k = 'fp3d.name.' + x.id; const s = x.example ? api.t(k) : null; return s && s !== k ? s : x.name; };
   let circuit = null, lastProblems = [], shown = { hoseSched: null };
+  const strokeNote = new Map();   // hose tag -> the last stroke check's message, shown as that button's tooltip
   const status = el('p', { role: 'status', 'data-fp3d': 'status' });
   const say = (m) => { status.textContent = m; try { api.status && api.status(m); } catch { /* */ } };
   const fail = (e) => say(String(e && e.message || e));
   const guard = (fn) => async () => { try { await fn(); } catch (e) { fail(e); } };
-  const btn = (act, label, fn, extra = {}) => el('button', { type: 'button', 'data-fp3d-act': act, onclick: guard(fn), ...extra }, label);
-  const select = (name, opts, value, onchange) => { const s = el('select', { 'data-fp3d': name, onchange }, opts.map(([v, l]) => el('option', { value: v }, l))); if (value !== undefined) s.value = value; return s; };
-  const input = (name, value, attrs = {}) => el('input', { 'data-fp3d': name, value: String(value ?? ''), ...attrs });
+  const btn = (act, label, fn, extra = {}) => el('button', { type: 'button', class: 'btn-line btn-xs-cc', 'data-fp3d-act': act, onclick: guard(fn), ...extra }, label);
+  const select = (name, opts, value, onchange) => { const s = el('select', { class: 'field-cc',  'data-fp3d': name, onchange }, opts.map(([v, l]) => el('option', { value: v }, l))); if (value !== undefined) s.value = value; return s; };
+  const input = (name, value, attrs = {}) => el('input', { class: 'field-cc',  'data-fp3d': name, value: String(value ?? ''), ...attrs });
   const field = (label, ctl) => el('label', { class: 'fp3d-field' }, label + ' ', ctl);
   const table = (cols, rows, attrs = {}) => el('table', attrs, el('thead', {}, el('tr', {}, cols.map((c) => el('th', {}, c.title + (c.unit ? ' (' + c.unit + ')' : ''))))),
     el('tbody', {}, rows.map((r) => el('tr', { 'data-guid': r.__guid || false }, cols.map((c) => el('td', {}, r[c.key] === null || r[c.key] === undefined ? '' : (typeof r[c.key] === 'object' ? r[c.key] : String(r[c.key]))))))));
@@ -74,7 +75,7 @@ export function mountPanel(root, { api, host, problems }) {
   const tMat = select('tube-mat', mats.map((m) => [m.id, nm(m)]));
   const tSpring = input('tube-spring', '', { type: 'number', step: '0.5', placeholder: L('fp3d.tube.springPh') });
   const tFlip = el('input', { type: 'checkbox', 'data-fp3d': 'tube-flip' });
-  const tPts = el('textarea', { 'data-fp3d': 'tube-pts', rows: '2', placeholder: L('fp3d.tube.ptsPh') });
+  const tPts = el('textarea', { class: 'field-cc',  'data-fp3d': 'tube-pts', rows: '2', placeholder: L('fp3d.tube.ptsPh') });
   const tubeOpts = () => {
     const s = sizes.find((x) => String(x.od) === tOd.value), pts = tPts.value.trim() ? tPts.value.split(';').map((q) => q.split(',').map(Number)).filter((q) => q.length === 3 && q.every(Number.isFinite)) : null;
     return { od: s.od, wall: s.wall, clr: num(tClr.value), material: tMat.value, springback: tSpring.value === '' ? undefined : num(tSpring.value), signFlip: tFlip.checked, minStraight: 2 * s.od, minFirst: 2 * s.od, endAllowance: 0, points: pts && pts.length >= 2 ? pts : null };
@@ -153,7 +154,7 @@ export function mountPanel(root, { api, host, problems }) {
       circuit.parts.map((p) => { const u = left.find((x) => x.id === p.id); return { id: p.id, type: p.type, state: placed[p.id] ? L('fp3d.parts.placed') : u ? L('fp3d.parts.notplaced') + ': ' + why(u) : L('fp3d.parts.notplaced') }; }), { 'data-fp3d': 'parts-table' }), linkUi(rec));
     // hoses
     const hp = rec.hoses.map((h) => ({ __guid: h.guid, tag: h.tag, net: h.hose.Net, ends: h.hose.From + ' - ' + h.hose.To, type: h.hose.HoseType + ' -' + h.hose.DashSize, overall: r1(h.hose.OverallLength), cut: r1(h.hose.CutLength), used: Number.isFinite(h.hose.MinRadiusUsed) ? r1(h.hose.MinRadiusUsed) + ' / ' + h.hose.MinBendRadius : L('fp3d.straight'),
-      act: el('span', {}, btn('sel', L('fp3d.select'), () => host.select([h.id]), { 'data-tag': h.tag }), ' ', btn('edit', L('fp3d.hose.edit'), () => editHose(h), { 'data-tag': h.tag }), ' ', btn('stroke', L('fp3d.hose.stroke'), () => strokeHose(h), { 'data-tag': h.tag }), ' ', btn('del', L('fp3d.remove'), async () => { await host.removeHoses([h.guid]); await refresh(); }, { 'data-tag': h.tag })) }));
+      act: el('span', {}, btn('sel', L('fp3d.select'), () => host.select([h.id]), { 'data-tag': h.tag }), ' ', btn('edit', L('fp3d.hose.edit'), () => editHose(h), { 'data-tag': h.tag }), ' ', btn('stroke', L('fp3d.hose.strokebtn'), () => strokeHose(h), strokeAttrs(h.tag)), ' ', btn('del', L('fp3d.remove'), async () => { await host.removeHoses([h.guid]); await refresh(); }, { 'data-tag': h.tag })) }));
     hoseDiv.replaceChildren(hp.length ? table([{ key: 'tag', title: L('fp3d.col.tag') }, { key: 'net', title: L('fp3d.col.net') }, { key: 'ends', title: L('fp3d.col.ends') }, { key: 'type', title: L('fp3d.col.hosetype') }, { key: 'overall', title: L('fp3d.col.overall'), unit: 'mm' }, { key: 'cut', title: L('fp3d.col.cut'), unit: 'mm' }, { key: 'used', title: L('fp3d.col.used'), unit: 'mm' }, { key: 'act', title: '' }], hp, { 'data-fp3d': 'hose-table' }) : el('p', {}, L('fp3d.schedule.empty')));
     const tp = rec.tubes.map((t) => ({ __guid: t.guid, tag: t.tag, net: t.tube.Net, ends: t.tube.From + ' - ' + t.tube.To, size: t.tube.OD + ' x ' + t.tube.Wall, clr: t.tube.CLR, dev: r1(t.tube.DevelopedLength), cut: r1(t.tube.CutLength), act: el('span', {}, btn('tsel', L('fp3d.select'), () => host.select([t.id]), { 'data-tag': t.tag }), ' ', btn('tshow', L('fp3d.tube.bends'), () => showBends(t), { 'data-tag': t.tag })) }));
     tubeDiv.replaceChildren(tp.length ? table([{ key: 'tag', title: L('fp3d.col.tag') }, { key: 'net', title: L('fp3d.col.net') }, { key: 'ends', title: L('fp3d.col.ends') }, { key: 'size', title: L('fp3d.col.size') }, { key: 'clr', title: L('fp3d.col.clr'), unit: 'mm' }, { key: 'dev', title: L('fp3d.col.dev'), unit: 'mm' }, { key: 'cut', title: L('fp3d.col.cut'), unit: 'mm' }, { key: 'act', title: '' }], tp, { 'data-fp3d': 'tube-table' }) : el('p', {}, L('fp3d.tube.empty')));
@@ -205,11 +206,15 @@ export function mountPanel(root, { api, host, problems }) {
     const r = await host.updateHoses(circuit, { pressureBar: o.pressureBar });
     lastProblems = r.problems; say(L('fp3d.status.updated', { n: r.n })); await refresh();
   }
+  // The stroke button's label is its own short word; its tooltip says what it does, and after a check it carries that check's result (the filled messages)
+  const strokeAttrs = (tag) => { const note = strokeNote.get(tag); return { 'data-tag': tag, title: note || L('fp3d.hose.stroketip'), 'aria-label': note ? L('fp3d.hose.strokebtn') + ': ' + note : false }; };
   async function strokeHose(h) {
     const r = host.strokeFor(circuit, h.tag);
-    if (!r) { say(L('fp3d.stroke.na', { tag: h.tag })); return; }
+    if (!r) { strokeNote.set(h.tag, L('fp3d.stroke.na', { tag: h.tag })); say(strokeNote.get(h.tag)); await refresh(); return; }
     lastProblems = r.problems;
-    say(r.required === null ? L('fp3d.stroke.none', { tag: h.tag }) : L('fp3d.stroke.ok', { tag: h.tag, worst: r.summary, len: r1(r.required) }));
+    const msg = r.required === null ? L('fp3d.stroke.none', { tag: h.tag }) : L('fp3d.stroke.ok', { tag: h.tag, worst: r.summary, len: r1(r.required) });
+    strokeNote.set(h.tag, r.problems.length ? r.problems.map((p) => p.text).join(' ') : msg);
+    say(msg);
     await refresh();
   }
   function showBends(t) {
@@ -233,7 +238,7 @@ export function mountPanel(root, { api, host, problems }) {
       u: input('mf-u-' + d.id, d.u, { type: 'number', step: '1', onchange: (e) => { d.u = num(e.target.value); save(); } }), v: input('mf-v-' + d.id, d.v, { type: 'number', step: '1', onchange: (e) => { d.v = num(e.target.value); save(); } }),
       dia: input('mf-dia-' + d.id, d.dia, { type: 'number', step: '0.5', onchange: (e) => { d.dia = num(e.target.value); save(); } }), depth: input('mf-depth-' + d.id, d.depth, { type: 'number', step: '1', onchange: (e) => { d.depth = num(e.target.value); save(); } }),
       net: input('mf-net-' + d.id, d.net || '', { onchange: (e) => { d.net = e.target.value || undefined; save(); } }), port: (st.ports.find((p) => p.drill === d.id) || {}).diagramPort || '',
-      act: btn('mf-del', L('fp3d.remove'), () => { st.drills.splice(i, 1); st.ports = st.ports.filter((p) => p.drill !== d.id); return save(); }, { 'data-drill': d.id }) }));
+      act: btn('mf-del', L('fp3d.remove'), () => { st.drills.splice(i, 1); st.ports = st.ports.filter((p) => p.drill !== d.id); return save(); }, { 'data-drill': d.id, class: 'btn-line btn-danger btn-xs-cc' }) }));
     const sizeIn = (k, i) => input('mf-size-' + k, st.size[i], { type: 'number', step: '1', onchange: (e) => { st.size[i] = num(e.target.value, st.size[i]); save(); } });
     const thin = input('mf-minwall', st.minWall, { type: 'number', step: '0.5', onchange: (e) => { st.minWall = num(e.target.value, 3); save(); } });
     mfDiv.replaceChildren(top, el('p', {}, L('fp3d.mf.editing', { tag: st.tag, part: st.part })),

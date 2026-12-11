@@ -22,13 +22,22 @@
 import { skeleton, faceZ, polyArea } from './res-skeleton.js';
 import { ids, inv4, mul4, apply4 } from './ifc-util.js';
 import { round } from './model-write.js';
-import { ROOF_DEFAULTS, segDist, roofGeometry, heightAt } from './res-roofplan.js';   // the pure part (TrussCraft shares it)
+import { ROOF_DEFAULTS, segDist, roofGeometry as baseRoofGeometry, heightAt as baseHeightAt } from './res-roofplan.js';   // the pure part (TrussCraft shares it)
+import { readShape, shapedGeometry } from './res-roofshape.js';   // MW.367: barrel and mansard roofs
 import { t as tr } from './i18n.js';
 import { cross2 as cross, cross3 as X3, dot2 as dot, sub2 as sub } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 
 const D2R = Math.PI / 180;
 const IN = 25.4;
-export { ROOF_DEFAULTS, segDist, roofGeometry, heightAt };   // re-exported: every importer of res-roof.js keeps working
+export { ROOF_DEFAULTS, segDist };   // re-exported: every importer of res-roof.js keeps working
+export { readShape };
+/** The roof over an outline. kinds.shape (set by edgeKinds from the roof's settings) turns it into a barrel or a mansard (MW.367). */
+export function roofGeometry(outline, kinds, opts = {}) {
+  if (kinds && kinds.shape) return shapedGeometry(outline, kinds, kinds.shape, { thickness: opts.thickness, plate: opts.plate || 0, overhang: kinds.shapeOverhang || 0 });
+  return baseRoofGeometry(outline, kinds, opts);
+}
+/** The underside's height over p (null outside). */
+export function heightAt(plan, p) { return plan.under ? plan.under(p) : baseHeightAt(plan, p); }
 
 // ---------------------------------------------------------------------------------------------------- edges and walls
 export function edgeWalls(outline, walls) {
@@ -87,12 +96,15 @@ export function edgeKinds(outline, walls, roof) {
   const guids = edgeWalls(outline, walls);
   const map = roof.edges instanceof Map ? roof.edges : parseEdges(roof.edges);
   const gables = new Set(roof.gables || []);
-  return outline.map((_, i) => {
+  const kinds = outline.map((_, i) => {
     const e = map.get(keyOf(guids, i)) || (gables.has(i) && !map.size ? { kind: 'gable' } : { kind: 'pitch' });
     const pitch = e.kind === 'pitch' ? (Number.isFinite(e.pitch) ? e.pitch : roof.pitch) : null;
     const overhang = e.kind === 'none' ? 0 : Number.isFinite(e.overhang) ? e.overhang : e.kind === 'gable' ? (Number.isFinite(roof.rake) ? roof.rake : roof.overhang) : roof.overhang;
     return { kind: e.kind, pitch, overhang, wall: guids[i] };
   });
+  const shape = readShape(roof.shape);   // MW.367: a barrel or mansard roof carries its settings on the list
+  if (shape) { kinds.shape = shape; kinds.shapeOverhang = Number.isFinite(roof.overhang) ? roof.overhang : 0; for (const k of kinds) if (shape.kind === 'mansard' && k.kind === 'pitch') k.pitch = shape.lower; }
+  return kinds;
 }
 
 /** Per-wall settings for a preset over an outline: hip (all pitched), gables on the short / long sides (four-sided only),
@@ -140,9 +152,10 @@ export function writeRoofParts(w, r, { wallsLv, L, outline, top }) {
   // faces: each in its own sloped plane, swept straight up so neighbours meet on the vertical plane of their ridge / hip
   const slabName = w.L(tr('model.roof.slab'));
   const roofing = w.surfaceStyle(tr('model.style.roofing'), [0.42, 0.33, 0.3], 0);
-  for (const f of plan.faces) {
+  if (plan.kind === 'barrel') parts.push(...writeBarrel(w, plan, { P, D, place, roofing, slabName, thickness: r.thickness }));
+  else for (const f of plan.faces) {
     const cos = Math.cos(f.pitch * D2R), sin = Math.sin(f.pitch * D2R);
-    const o = [f.n[0] * f.c, f.n[1] * f.c];   // on the face's eave line, where z = f.start
+    const o = f.o || [f.n[0] * f.c, f.n[1] * f.c];   // on the face's eave line, where z = f.start (a mansard face: the wall corner it starts at)
     const o3 = P(o[0], o[1], f.start);
     const X = D(f.u[0], f.u[1], 0), Y = D(f.n[0] * cos, f.n[1] * cos, sin), Z = X3(X, Y);
     const prof = f.poly.map((p) => [(p[0] - o[0]) * f.u[0] + (p[1] - o[1]) * f.u[1], ((p[0] - o[0]) * f.n[0] + (p[1] - o[1]) * f.n[1]) / cos]);
@@ -222,7 +235,7 @@ export function writeRoofParts(w, r, { wallsLv, L, outline, top }) {
   w.upsertQto(r.id, 'Qto_RoofBaseQuantities', [['GrossArea', 'area', plan.area], ['NetArea', 'area', plan.area], ['ProjectedArea', 'area', plan.projected]]);
   const Lm = (k, v) => [k, 'IFCLENGTHMEASURE', round(w.u(v))];
   w.upsertPset(r.id, 'CadCraft_RoofLines', [Lm('RidgeLength', plan.lengths.ridge), Lm('HipLength', plan.lengths.hip), Lm('ValleyLength', plan.lengths.valley), Lm('EaveLength', plan.lengths.eave), Lm('RakeLength', plan.lengths.rake)]);
-  if (w.v4) { const l = w.touch(r.id); l.PredefinedType = roofTypeOf(kinds); w.write(l); }
+  if (w.v4) { const l = w.touch(r.id); l.PredefinedType = plan.shape ? (plan.shape.kind === 'barrel' ? 'BARREL_ROOF' : 'MANSARD_ROOF') : roofTypeOf(kinds); w.write(l); }
   return { parts, plan };
 }
 /** IfcRoofTypeEnum from the edges: one pitched side = shed, gables = gable, else hip. */
@@ -235,4 +248,79 @@ export function roofTypeOf(kinds) {
 function nearestWall(walls, a, b) {
   const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
   return walls.map((x) => ({ x, d: segDist(m, x.a, x.b) })).sort((p, q) => p.d - q.d)[0]?.x || null;
+}
+
+/**
+ * MW.367: the parts of a barrel roof: one IfcSlab .ROOF. swept along the length (the arch faceted at the Curves of the shape), or,
+ * when glazed, a plate for every pane and one member holding every bar (bars follow the arc; each pane is flat between its bars).
+ * ctx = { P, D (point / direction through the storeys), place, roofing, slabName, thickness }. → the new product ids.
+ */
+function writeBarrel(w, plan, { P, D, place, roofing, slabName, thickness }) {
+  const b = plan.barrel, plate = plan.plate, out = [];
+  const along = b.along, across = b.across;
+  const rot = [-along[1], along[0]];   // across the barrel so that along x rot points up: the profile's X
+  const startAt = (la) => [b.mid[0] + along[0] * la, b.mid[1] + along[1] * la];
+  const Xd = D(rot[0], rot[1], 0), Zd = D(along[0], along[1], 0);
+  const cz = -(b.radius - b.rise);   // the circle's centre below the springing line
+  const arcPt = (a, rad) => [rad * Math.sin(a), cz + rad * Math.cos(a)];
+  const half = b.halfAngle * D2R;
+  const frameAt = (la, y0 = 0) => { const s0 = startAt(la); return w.axisFrame(P(s0[0], s0[1], plate + y0), Zd, Xd); };
+  const style = roofing;
+  if (!b.glass) {
+    const n = b.facets, inner = [], outer = [];
+    for (let i = 0; i <= n; i++) { const a = -half + 2 * half * i / n; inner.push(arcPt(a, b.radius)); outer.push(arcPt(a, b.radius + thickness)); }
+    const prof = [...inner, ...outer.reverse()];
+    const sid = w.make('IFCSLAB', w.guid(), w.ownerHistory(), slabName, null, slabName, w.H(place()), null, null, 'ROOF');
+    const solid = w.extrudeAt(w.profile(prof), frameAt(-b.length / 2), b.length);
+    w.styleItem(solid, style);
+    w.setShape(sid, [w.rep('body', 'Body', 'SweptSolid', [solid])]);
+    w.upsertPset(sid, 'CadCraft_RoofFace', [['PitchDegrees', 'IFCREAL', round(plan.faces[0].pitch, 4)], ['Edge', 'IFCINTEGER', -1]]);
+    out.push(sid);
+    return out;
+  }
+  // glazed
+  const g = b.glass, n = b.facets, bw = plan.shape.barW, bd = plan.shape.barD, glassT = Math.min(20, bd);
+  const glassStyle = w.surfaceStyle(tr('res.style.glass'), [0.62, 0.8, 0.88], 0.65), barStyle = w.surfaceStyle(tr('res.style.bars'), [0.78, 0.78, 0.8], 0);
+  const vert = []; for (let i = 0; i <= n; i++) { const a = -half + 2 * half * i / n; vert.push({ a, p: arcPt(a, b.radius) }); }
+  const lenAll = b.length, paneL = g.paneW, step = paneL + bw;
+  const paneName = w.L(tr('res.roof.pane'));
+  let count = 0;
+  for (let i = 0; i < n; i++) {
+    const A = vert[i], B = vert[i + 1];
+    // the chord of one arc facet, shrunk by half a bar each side, glass thickness down from the top face
+    const dx = B.p[0] - A.p[0], dy = B.p[1] - A.p[1], L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, nx = -uy, ny = ux;   // n points outward (up)
+    const inset = i === 0 ? 0 : bw / 2, inset2 = i === n - 1 ? 0 : bw / 2;
+    const a = [A.p[0] + ux * inset, A.p[1] + uy * inset], c = [B.p[0] - ux * inset2, B.p[1] - uy * inset2];
+    const prof = [a, c, [c[0] - nx * glassT, c[1] - ny * glassT], [a[0] - nx * glassT, a[1] - ny * glassT]];
+    for (let j = 0; j < g.cols; j++) {
+      const la = -lenAll / 2 + (b.length - b.wallLength) / 2 + j * step;
+      const pid = w.make('IFCPLATE', w.guid(), w.ownerHistory(), paneName, null, paneName, w.H(place()), null, null, ...(w.v4 ? ['SHEET'] : []));
+      const solid = w.extrudeAt(w.profile(prof), frameAt(la), paneL);
+      w.styleItem(solid, glassStyle);
+      w.setShape(pid, [w.rep('body', 'Body', 'SweptSolid', [solid])]);
+      w.upsertPset(pid, 'CadCraft_RoofPane', [['Width', 'IFCPOSITIVELENGTHMEASURE', round(w.u(paneL))], ['Height', 'IFCPOSITIVELENGTHMEASURE', round(w.u(Math.hypot(c[0] - a[0], c[1] - a[1])))]]);
+      out.push(pid); count++;
+    }
+  }
+  // bars: one along the length at each facet corner between panes, one ring across at each gap between pane columns
+  const items = [];
+  for (let i = 1; i < n; i++) {
+    const p = vert[i].p, nx = Math.sin(vert[i].a), ny = Math.cos(vert[i].a), tx = ny, ty = -nx;
+    const prof = [[p[0] - tx * bw / 2, p[1] - ty * bw / 2], [p[0] + tx * bw / 2, p[1] + ty * bw / 2], [p[0] + tx * bw / 2 - nx * bd, p[1] + ty * bw / 2 - ny * bd], [p[0] - tx * bw / 2 - nx * bd, p[1] - ty * bw / 2 - ny * bd]];
+    const it = w.extrudeAt(w.profile(prof), frameAt(-b.length / 2 + (b.length - b.wallLength) / 2), b.wallLength); w.styleItem(it, barStyle); items.push(it);
+  }
+  const inner = [], outer = [];
+  for (let i = 0; i <= n; i++) { inner.push(arcPt(vert[i].a, b.radius - bd)); outer.push(arcPt(vert[i].a, b.radius)); }
+  for (let j = 1; j < g.cols; j++) {
+    const la = -b.length / 2 + (b.length - b.wallLength) / 2 + j * step - bw;
+    const it = w.extrudeAt(w.profile([...inner, ...outer.slice().reverse()]), frameAt(la), bw); w.styleItem(it, barStyle); items.push(it);
+  }
+  if (items.length) {
+    const nm = w.L(tr('res.roof.bars'));
+    const mid = w.make('IFCMEMBER', w.guid(), w.ownerHistory(), nm, null, w.L('Glazing bars'), w.H(place()), null, null, ...(w.v4 ? ['MULLION'] : []));   // i18n-ignore: IFC ObjectType
+    w.setShape(mid, [w.rep('body', 'Body', 'SweptSolid', items)]);
+    w.upsertPset(mid, 'CadCraft_GlazingBars', [['Width', 'IFCPOSITIVELENGTHMEASURE', round(w.u(bw))], ['Depth', 'IFCPOSITIVELENGTHMEASURE', round(w.u(bd))], ['Panes', 'IFCINTEGER', count]]);
+    out.push(mid);
+  }
+  return out;
 }

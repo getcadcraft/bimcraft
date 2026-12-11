@@ -70,7 +70,7 @@ export function mountFeeTime(ctx) {
   const changed = () => { S.dirty = true; save(true); update(); };
 
   function field(label, value, onSet, extra = {}) {
-    const i = el('input', { type: 'text', inputMode: 'decimal', value: value === null || value === undefined ? '' : String(value), 'aria-label': label, className: 'bc-fee-in', ...extra });
+    const i = el('input', { type: 'text', inputMode: 'decimal', value: value === null || value === undefined ? '' : String(value), 'aria-label': label, className: 'bc-fee-in field-cc', ...extra });
     i.addEventListener('change', () => {
       const n = num(i.value);
       if (n === undefined) { i.setAttribute('aria-invalid', 'true'); return; }
@@ -88,7 +88,7 @@ export function mountFeeTime(ctx) {
     if (!rec) { panel.replaceChildren(head(), el('p', { className: 'bc-muted', 'data-fee-state': '' }, T('state.no-project'))); return; }
     const rows = rec.stages.map((s) => el('tr', { 'data-fee-row': s.id },
       el('td', {}, radio(s, el('input', { type: 'radio', name: 'fee-current', value: s.id, checked: rec.current === s.id, 'aria-label': T('current', { stage: stageName(s) }), 'data-fee-current': s.id }))),
-      el('td', {}, (() => { const i = el('input', { type: 'text', value: stageName(s), 'aria-label': T('col.name'), className: 'bc-fee-in bc-fee-name', 'data-fee-name': s.id }); i.addEventListener('change', () => { s.name = i.value.trim().slice(0, 60) || s.id; changed(); }); return i; })()),
+      el('td', {}, (() => { const i = el('input', { type: 'text', value: stageName(s), 'aria-label': T('col.name'), className: 'bc-fee-in field-cc bc-fee-name', 'data-fee-name': s.id }); i.addEventListener('change', () => { s.name = i.value.trim().slice(0, 60) || s.id; changed(); }); return i; })()),
       el('td', {}, field(T('col.fee'), s.fee, (n) => { s.fee = n; }, { 'data-fee-fee': s.id })),
       el('td', {}, field(T('col.budget'), s.hours, (n) => { s.hours = n; }, { 'data-fee-budget': s.id })),
       el('td', {}, field(T('col.rate'), s.rate, (n) => { s.rate = n; }, { 'data-fee-rate': s.id })),
@@ -100,14 +100,14 @@ export function mountFeeTime(ctx) {
       el('tbody', {}, rows),
       el('tfoot', {}, el('tr', { 'data-fee-total': '' }, el('td', {}), el('td', {}, T('total')), el('td', { className: 'n', 'data-fee-t-fee': '' }), el('td', { className: 'n', 'data-fee-t-budget': '' }), el('td', {}),
         el('td', { className: 'n', 'data-fee-t-hours': '' }), el('td', { className: 'n', 'data-fee-t-pct': '' }), el('td', {}), el('td', { className: 'n', 'data-fee-t-cost': '' }), el('td', { className: 'n', 'data-fee-t-left': '' }))));
-    const cur = el('input', { type: 'text', value: rec.currency, maxLength: 12, 'aria-label': T('currency'), className: 'bc-fee-in', 'data-fee-currency': '' });
+    const cur = el('input', { type: 'text', value: rec.currency, maxLength: 12, 'aria-label': T('currency'), className: 'bc-fee-in field-cc', 'data-fee-currency': '' });
     cur.addEventListener('change', () => { rec.currency = cur.value.trim().slice(0, 12); changed(); });
-    const idle = el('input', { type: 'number', min: '1', max: '120', step: '1', value: String(rec.idleMin), 'aria-label': T('idle'), className: 'bc-fee-in bc-fee-short', 'data-fee-idle': '' });
+    const idle = el('input', { type: 'number', min: '1', max: '120', step: '1', value: String(rec.idleMin), 'aria-label': T('idle'), className: 'bc-fee-in field-cc bc-fee-short', 'data-fee-idle': '' });
     idle.addEventListener('change', () => { const n = Math.round(Number(idle.value)); rec.idleMin = Number.isFinite(n) ? Math.min(120, Math.max(1, n)) : 5; idle.value = String(rec.idleMin); changed(); });
-    const editDay = el('input', { type: 'date', value: dayOf(Date.now()), 'aria-label': T('edit.day'), 'data-fee-edit-day': '' });
+    const editDay = el('input', { type: 'date', className: 'field-cc', value: dayOf(Date.now()), 'aria-label': T('edit.day'), 'data-fee-edit-day': '' });
     const editStage = el('select', { className: 'select-cc', 'aria-label': T('edit.stage'), 'data-fee-edit-stage': '' }, rec.stages.map((s) => el('option', { value: s.id, selected: s.id === rec.current }, stageName(s))));
-    const editHours = el('input', { type: 'text', inputMode: 'decimal', placeholder: T('edit.hours'), 'aria-label': T('edit.hours'), className: 'bc-fee-in bc-fee-short', 'data-fee-edit-hours': '' });
-    const editNote = el('input', { type: 'text', placeholder: T('edit.note'), 'aria-label': T('edit.note'), maxLength: 200, className: 'bc-fee-in', 'data-fee-edit-note': '' });
+    const editHours = el('input', { type: 'text', inputMode: 'decimal', placeholder: T('edit.hours'), 'aria-label': T('edit.hours'), className: 'bc-fee-in field-cc bc-fee-short', 'data-fee-edit-hours': '' });
+    const editNote = el('input', { type: 'text', placeholder: T('edit.note'), 'aria-label': T('edit.note'), maxLength: 200, className: 'bc-fee-in field-cc', 'data-fee-edit-note': '' });
     const book = () => {
       const r = addEdit(rec, { day: editDay.value, stage: editStage.value, hours: editHours.value, note: editNote.value, at: Date.now() });
       S.error = r.ok ? '' : T('err.' + r.error, { n: fmt(r.have ?? 0) });
@@ -148,7 +148,7 @@ export function mountFeeTime(ctx) {
       el('div', { className: 'bc-find-row' },
         el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-fee-save-csv': '', onClick: saveCsv }, T('csv.save')),
         el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-fee-open-csv': '', onClick: () => file.click() }, T('csv.open')),
-        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-fee-clear': '', onClick: () => { S.ask = 'clear'; build(); } }, T('clear')), file),
+        el('button', { type: 'button', className: 'btn-line btn-danger btn-sm-cc', 'data-fee-clear': '', onClick: () => { S.ask = 'clear'; build(); } }, T('clear')), file),
       ask);
     update();
   }

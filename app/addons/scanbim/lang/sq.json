@@ -76,5 +76,10 @@
   "preview.label": "Shfaq propozimet nga skanimi",
   "preview.clear": "Pastro propozimet nga skanimi",
   "accept.label": "Muret, hapjet dhe dyshemetë nga një skanim",
-  "disclaimer": "Këto janë propozime nga një skanim, për t'u kontrolluar me ndërtesën. Lexohen vetëm dhomat drejtkëndore. Një hije në skanim duket si hapje, dhe një mur i parë vetëm nga njëra anë nuk ka trashësi të matshme. Nuk është rilevim."
+  "disclaimer": "Këto janë propozime nga një skanim, për t'u kontrolluar me ndërtesën. Lexohen vetëm dhomat drejtkëndore. Një hije në skanim duket si hapje, dhe një mur i parë vetëm nga njëra anë nuk ka trashësi të matshme. Nuk është rilevim.",
+  "act.proposeall": "Propono çdo kat",
+  "sec.ceilings": "Tavanet",
+  "col.ceiling": "Tavan",
+  "done.proposeall": "{n} kate u lexuan: {w} mure, {o} hapje, {f} dysheme dhe {c} tavane u propozuan. Asnjë nuk është vizatuar ende.",
+  "all.note": "Kur “Prano” është e zgjedhur, vizaton të gjitha {n} katet në një hap zhbëjeje. Zgjidh një kat më sipër për të kontrolluar propozimet e tij."
 }

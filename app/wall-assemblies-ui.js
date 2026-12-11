@@ -42,7 +42,7 @@ export function mountWallAssemblies(modelUi) {
     const name=el('input',{className:'bc-input',value:editing?typeName(source):typeName(source)+' copy',maxlength:100,'aria-label':t('name'),'data-assembly-name':''});
     const exterior=el('input',{type:'checkbox',checked:recipe.exterior});
     // 0.10 BK.16 (bk-typeswap-10): the type's LOD tag (walls/lod.js LOD_SCALE); "Not set" keeps the field out of the recipe
-    const lod=el('select',{className:'bc-mb-select','data-assembly-lod':'','aria-label':t('lod'),title:t('lodNote')},el('option',{value:''},t('lodNone')),...LOD_SCALE.map(n=>el('option',{value:String(n),selected:recipe.lod===n},lodLabel(n))));
+    const lod=el('select',{className:'bc-mb-select field-cc','data-assembly-lod':'','aria-label':t('lod'),title:t('lodNote')},el('option',{value:''},t('lodNone')),...LOD_SCALE.map(n=>el('option',{value:String(n),selected:recipe.lod===n},lodLabel(n))));
     lod.addEventListener('change',()=>{if(lod.value==='')delete recipe.lod;else recipe.lod=Number(lod.value);});
     const rows=el('tbody'), total=el('p',{className:'bc-muted','aria-live':'polite'}), error=el('p',{className:'bc-error',role:'alert'});
     const preview=el('div',{'aria-label':t('preview'),style:'position:relative;height:40px;outline:1px solid currentColor;margin:12px 0 0'});
@@ -72,7 +72,7 @@ export function mountWallAssemblies(modelUi) {
     }
     function draw() {
       rows.replaceChildren(...recipe.layers.map((layer,i)=>{
-        const kind=el('select',{'aria-label':mt('kind')+' '+(i+1),className:'bc-mb-select'},...['material','cavity'].map(k=>el('option',{value:k,selected:layer.kind===k},mt(k))));
+        const kind=el('select',{'aria-label':mt('kind')+' '+(i+1),className:'bc-mb-select field-cc'},...['material','cavity'].map(k=>el('option',{value:k,selected:layer.kind===k},mt(k))));
         kind.addEventListener('change',()=>{if(kind.value==='cavity'){Object.assign(layer,{kind:'cavity',materialId:null,mat:'air',ventilation:'unspecified'});}else{selectMaterial(layer,materials[0]);}draw();});
         const mat=el('select',{className:'bc-input','aria-label':t('material')+' '+(i+1)},...materials.map(m=>el('option',{value:m.id,selected:m.id===layer.materialId},m.name)),el('option',{value:'__new__'},mt('createFromPicker')));
         if(layer.kind==='material' && !materials.some(m=>m.id===layer.materialId)) mat.prepend(el('option',{value:layer.materialId,selected:true},mt('missing')+' '+layer.mat));
@@ -92,7 +92,7 @@ export function mountWallAssemblies(modelUi) {
         const useDefault=button(mt('useDefault'),()=>{const m=materials.find(m=>m.id===layer.materialId);if(m){layer.t=m.defaultThickness;if(layer.t===0)layer.function='membrane';draw();}},{disabled:layer.kind==='cavity'});
         const thickness=el('input',{className:'bc-input',value:L(layer.t),size:9,'aria-label':t('thickness')+' '+(i+1)});
         thickness.addEventListener('input',()=>{const v=parseLen(thickness.value,A.units());layer.t=v;if(v===0 && layer.kind==='material'){layer.function='membrane';fn.value='membrane';}totals();});
-        const fn=el('select',{className:'bc-mb-select','aria-label':t('function')+' '+(i+1)},...LAYER_FUNCTIONS.map(f=>el('option',{value:f,selected:f===layer.function},t('function.'+f))));
+        const fn=el('select',{className:'bc-mb-select field-cc','aria-label':t('function')+' '+(i+1)},...LAYER_FUNCTIONS.map(f=>el('option',{value:f,selected:f===layer.function},t('function.'+f))));
         fn.addEventListener('change',()=>{layer.function=fn.value;draw();});
         const core=el('input',{type:'checkbox',checked:layer.core,'aria-label':t('core')+' '+(i+1)});core.addEventListener('change',()=>{layer.core=core.checked;totals();});
         // 0.9 WT.5: the layer's priority where walls meet (0..999, the stronger cuts the weaker); empty = the default of its function, shown as the hint

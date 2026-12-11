@@ -12,6 +12,7 @@
  *   tol: how near counts (mm — the page passes so many screen pixels in mm); from: the last point (angles, lengths);
  *   ortho: only 0 / 90 / 180 / 270° from `from` (Shift); step: angle step when nothing else snaps (15°, held when within
  *   3°); round: length step for a free direction (1/2" or 10 mm), so typed-looking numbers come out of clicks.
+ *   near(p, tol) → { pts: [{ p, kind: 'end' | 'mid' }], segs: [{ a, b, src }] } (0.13 FX.884: the drawing under the plan)
  *   align: opt-in horizontal/vertical endpoint guides, including face corners; guides are [x0,y0,x1,y1].
  *   0.12.2 FX.718 (snap-core.js): ONE list for every plan tool. Besides the kinds above: 'int' (two walls' centre lines or faces, or a wall and a grid
  *   line, cross), 'perp' (the foot of the perpendicular from `from` on a wall line), and whatever an element's module adds as ctx.feats
@@ -21,6 +22,7 @@
  *   loopSide(points) → 'right' | 'left': where the outside is for walls drawn along this closed loop (anticlockwise
  *   loop: outside on the right)
  */
+import { activeTurn, turnPt, unturnPt } from './plan-turn.js';   // MW.246
 import { dist2 as dist } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 import { ringArea as loopArea } from './geom2d.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 import { current as snapSettings, RANK } from './snap-core.js';   // 0.12.2 FX.718: which kinds are on, the angle and length steps
@@ -51,8 +53,11 @@ function segsOf(list) {
   return out;
 }
 
-export function snapPoint(p, ctx = {}, { tol = 150, from = null, ortho = false, step, round = 0, align = false } = {}) {
-  const walls = ctx.walls || [], extra = ctx.points || [], lines = (ctx.lines || []).map((l) => ({ a: l.a, b: l.b, t: 0, grid: true }));
+export function snapPoint(p, ctx = {}, { tol = 150, from = null, ortho = false, step, round = 0, align = false, turn = activeTurn() } = {}) {   // turn (MW.246): ortho, steps and alignment follow the page's axes
+  // 0.13 FX.884: a drawing under the plan hands only what lies within reach (model-underlay.js underlayIndex): its lines count as grid lines do
+  let under = ctx.near ? ctx.near(p, tol) : null;
+  for (const f of ctx.nearMore || []) { const x = f(p, tol); under = under ? { pts: [...under.pts, ...x.pts], segs: [...under.segs, ...x.segs] } : x; }   // MW.450: a PDF drawing's lines, beside an underlay's
+  const walls = ctx.walls || [], extra = ctx.points || [], lines = [...(ctx.lines || []), ...(ctx.guideLines || []), ...(under?.segs || [])].map((l) => ({ a: l.a, b: l.b, t: 0, grid: true, src: l.src }));
   const S = snapSettings(), kindOn = (k) => S.obj && S.kinds[k] !== false;
   if (step === undefined) step = S.angle;   // a caller that names a step (the Alt drag's 90°) keeps it
   if (!S.steps) { if (step < 90) step = 0; round = 0; } else if (round > 0 && S.length !== 'auto') round = S.length;
@@ -72,6 +77,7 @@ export function snapPoint(p, ctx = {}, { tol = 150, from = null, ortho = false, 
   }
   for (const q of extra) offer(q, 'end', 0, null, true);   // the chain being drawn: it must still close on its first point
   for (const q of ctx.gridPoints || []) offer(q, 'grid', 0, null);
+  for (const f of under?.pts || []) offer(f.p, f.kind, RANK[f.kind], null);
   for (const f of ctx.feats || []) offer(f.p, f.kind, RANK[f.kind] ?? 0.6, f.wall || null);   // 0.12.2 FX.718: columns, doors and windows, lines, beams, floors
   // 0.12.2 FX.718: where two wall lines (centre lines, faces) or a wall and a grid line cross; the foot of the perpendicular from the last point
   if (kindOn('int') || (from && kindOn('perp'))) {
@@ -79,7 +85,7 @@ export function snapPoint(p, ctx = {}, { tol = 150, from = null, ortho = false, 
     if (kindOn('int')) {
       const near = segs;
       for (let i = 0; i < near.length; i++) for (let j = i + 1; j < near.length; j++) {
-        if (near[i].w === near[j].w) continue;
+        if (near[i].w === near[j].w || (near[i].w.src !== undefined && near[i].w.src === near[j].w.src)) continue;   // one polyline of an underlay does not cross itself
         const q = segCross(near[i].a, near[i].b, near[j].a, near[j].b);
         if (q) offer(q, 'int', RANK.int, near[i].w.grid ? null : near[i].w);
       }
@@ -103,12 +109,14 @@ export function snapPoint(p, ctx = {}, { tol = 150, from = null, ortho = false, 
     let hit = null;
     for (const anchor of anchors) for (const axis of [0, 1]) {
       let at;
+      const A = turnPt(anchor, turn);   // MW.246: level and upright as the page shows them
       if (dir) {
-        if (Math.abs(dir[axis]) < 1e-9) continue;
-        const l = (anchor[axis] - from[axis]) / dir[axis];
+        const d = turnPt(dir, turn), f = turnPt(from, turn);
+        if (Math.abs(d[axis]) < 1e-9) continue;
+        const l = (A[axis] - f[axis]) / d[axis];
         if (l <= 1) continue;
         at = [from[0] + dir[0] * l, from[1] + dir[1] * l];
-      } else { at = [...q]; at[axis] = anchor[axis]; }
+      } else { at = turnPt(q, turn); at[axis] = A[axis]; at = unturnPt(at, turn); }
       const d = dist(p, at);
       if (dist(anchor, at) > tol && d <= tol && (!hit || d < hit.d)) hit = { p: at, kind: 'align', guides: [[...anchor, ...at]], d };
     }
@@ -119,8 +127,8 @@ export function snapPoint(p, ctx = {}, { tol = 150, from = null, ortho = false, 
     const dx = p[0] - from[0], dy = p[1] - from[1], len = Math.hypot(dx, dy);
     if (len > 0) {
       let ang = Math.atan2(dy, dx) / D2R, kind = null;
-      if (ortho) { ang = Math.round(ang / 90) * 90; kind = 'ortho'; }
-      else if (step > 0) { const s = Math.round(ang / step) * step; if (Math.abs(s - ang) <= 3) { ang = s; kind = 'angle'; } }
+      if (ortho) { ang = Math.round((ang + turn) / 90) * 90 - turn; kind = 'ortho'; }
+      else if (step > 0) { const s = Math.round((ang + turn) / step) * step - turn; if (Math.abs(s - ang) <= 3) { ang = s; kind = 'angle'; } }
       if (kind) {
         let l = len * Math.cos((Math.atan2(dy, dx) / D2R - ang) * D2R);
         // where this direction crosses a wall (its centre line or a face) near the pointer, stop there

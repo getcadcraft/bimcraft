@@ -28,6 +28,26 @@ export function pinGuard(w, id) {
   const kind = tr('model.pin.kind.' + pinKindOf(w, id));
   throw Object.assign(new Error(tr('model.pin.err', { kind })), { key: 'model.pin.err', fill: { kind } });
 }
+/**
+ * MW.315: a pinned element also keeps its heights and its level. `props` are the keys of what the edit would change (baseOffset, topLevel, topOffset, height,
+ * heightOffset, shape): the refusal names the element and the property ("Wall W-12 is pinned: its top offset was not changed.") and remembers which element
+ * it was, so the status line can offer Unpin (pinRefused). The type, materials and other properties are never guarded here.
+ */
+export const pinRefused = { guid: null, msg: '', who: '', at: 0 };
+export const pinSkipped = { n: 0 };
+export const takeSkipped = () => { const n = pinSkipped.n; pinSkipped.n = 0; return n; };
+export function pinWho(w, id) {
+  const line = w.api.GetLine(w.mid, id, false);
+  const nm = String((line?.Tag?.value ?? line?.Name?.value) || '').trim();
+  return tr('model.pin.kind.' + pinKindOf(w, id)) + (nm ? ' ' + nm : '');
+}
+export function pinGuardProps(w, id, props) {
+  if (!props.length || !isPinned(w, id)) return;
+  const who = pinWho(w, id), what = props.map((k) => tr('model.pin.prop.' + k)).join(', ');
+  const msg = tr('model.pin.err.prop', { who, what });
+  pinRefused.guid = w.guidOf(id); pinRefused.msg = msg; pinRefused.who = who; pinRefused.at = Date.now();
+  throw Object.assign(new Error(msg), { key: 'model.pin.err.prop', fill: { who, what }, guid: pinRefused.guid });
+}
 /** The same for a GlobalId. */
 export function pinGuardGuid(w, guid) { const id = w.productByGuid(guid); if (id !== null && id !== undefined) pinGuard(w, id); }
 

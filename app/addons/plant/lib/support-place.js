@@ -29,14 +29,16 @@ export function cleanSettings(r) {
   return { Sh: pos(x.Sh, SETTINGS.Sh, 1000), fraction: pos(x.fraction, SETTINGS.fraction, 1), defl: pos(x.defl, SETTINGS.defl, 100), E: pos(x.E, SETTINGS.E, 1e6), status: 'unverified' };
 }
 
-/** pipe = { od, wall (mm), contentsRho (kg/m3, 0), insulation (kg/m, 0), rho (7850) } → the load on the span, N/mm. */
+/** pipe = { od, wall (mm), contentsRho (kg/m3, 0), insulation (kg/m, 0), rho (7850), E?, Sh? (MPa; the material's, span-material.js) } → the load on the span, N/mm. */
 export function pipeLoad(p) {
   const D = p.od, d = D - 2 * p.wall, A = Math.PI / 4 * (D * D - d * d), rho = p.rho ?? 7850;
   return (A * rho * 1e-9 + (p.contentsRho || 0) * 1e-9 * Math.PI / 4 * d * d + (p.insulation || 0) / 1000) * G;
 }
 export function maxSpan(p, settings = SETTINGS) {
   const S = cleanSettings(settings), D = p.od, d = D - 2 * p.wall, I = Math.PI / 64 * (D ** 4 - d ** 4), Z = I / (D / 2), w = pipeLoad(p);
-  const byStress = Math.sqrt(8 * Z * S.fraction * S.Sh / w), byDefl = Math.pow(145 * S.E * I * S.defl / w, 0.25);
+  // FX.894 (ii): a pipe of another material brings its own Sh and E (the E already times its creep factor, span-material.js); steel keeps the settings'
+  const Sh = p.Sh > 0 ? p.Sh : S.Sh, E = p.E > 0 ? p.E : S.E;
+  const byStress = Math.sqrt(8 * Z * S.fraction * Sh / w), byDefl = Math.pow(145 * E * I * S.defl / w, 0.25);
   return { L: Math.min(byStress, byDefl), byStress, byDefl, limiting: byStress <= byDefl ? 'stress' : 'deflection', w };
 }
 

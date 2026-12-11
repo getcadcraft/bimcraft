@@ -76,5 +76,10 @@
   "preview.label": "Hiển thị đề xuất từ bản quét",
   "preview.clear": "Xóa đề xuất từ bản quét",
   "accept.label": "Tường, lỗ mở và sàn từ bản quét",
-  "disclaimer": "Đây là đề xuất từ bản quét, cần kiểm tra với công trình thực tế. Chỉ đọc các phòng vuông góc. Bóng trong bản quét trông giống lỗ mở, và tường chỉ thấy một mặt thì không đo được bề dày. Không phải khảo sát đo đạc."
+  "disclaimer": "Đây là đề xuất từ bản quét, cần kiểm tra với công trình thực tế. Chỉ đọc các phòng vuông góc. Bóng trong bản quét trông giống lỗ mở, và tường chỉ thấy một mặt thì không đo được bề dày. Không phải khảo sát đo đạc.",
+  "act.proposeall": "Đề xuất mọi tầng",
+  "sec.ceilings": "Trần",
+  "col.ceiling": "Trần",
+  "done.proposeall": "Đã đọc {n} tầng: {w} tường, {o} lỗ mở, {f} sàn và {c} trần đã được đề xuất. Chưa vẽ gì cả.",
+  "all.note": "Chấp nhận các mục đã đánh dấu sẽ vẽ cả {n} tầng trong một bước hoàn tác. Chọn một tầng ở trên để kiểm tra đề xuất của tầng đó."
 }

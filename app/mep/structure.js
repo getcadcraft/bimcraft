@@ -153,7 +153,7 @@ export function openings({ runs, structure, toViewer, keyOf, gapMm = DEFAULT_GAP
 
 /** CSV with the cells the caller gives (head: [labels], cells(row) → [values]); a cell starting = + - @ is text. */
 export function openingsCsv(rows, head, cells) {
-  const q = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const q = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\r\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   return [head, ...rows.map(cells)].map((r) => r.map(q).join(',')).join('\r\n') + '\r\n';
 }
 /** BCF topics, one per opening: a camera looking at it from 3 m off, the run's part and the element selected. */

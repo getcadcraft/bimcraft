@@ -100,8 +100,8 @@ export function mountOemFamilies(modelUi, { changed = () => {} } = {}) {
           b('mep.spec.delete', 'data-oem-del', () => { if (use.get(f.id)) { err.textContent = t('mep.oem.err.inuse', { n: use.get(f.id) }); return; } A.commit(removeFamily(f.id), { label: t('mep.oem.title'), verb: t('model.verb.deleted') }); changed(); dlg.close(); open(); }))));
     }
     const file = el('input', { type: 'file', accept: '.ifc,.stp,.step,.obj,.stl,.glb,.gltf,.json', hidden: true, 'data-oem-file': '' });
-    const units = el('select', { className: 'bc-mb-select', 'data-oem-units': '', 'aria-label': t('mep.oem.units') }, ...['mm', 'cm', 'm', 'in', 'ft'].map((u) => el('option', { value: u }, u)));
-    const up = el('select', { className: 'bc-mb-select', 'data-oem-up': '', 'aria-label': t('mep.oem.up') }, el('option', { value: 'z' }, t('mep.oem.up.z')), el('option', { value: 'y' }, t('mep.oem.up.y')));
+    const units = el('select', { className: 'bc-mb-select field-cc', 'data-oem-units': '', 'aria-label': t('mep.oem.units') }, ...['mm', 'cm', 'm', 'in', 'ft'].map((u) => el('option', { value: u }, u)));
+    const up = el('select', { className: 'bc-mb-select field-cc', 'data-oem-up': '', 'aria-label': t('mep.oem.up') }, el('option', { value: 'z' }, t('mep.oem.up.z')), el('option', { value: 'y' }, t('mep.oem.up.y')));
     units.addEventListener('change', () => { ST.units = units.value; }); up.addEventListener('change', () => { ST.up = up.value; });
     const imp = el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-oem-import': '' }, t('mep.oem.import'));
     imp.addEventListener('click', () => file.click());
@@ -170,7 +170,7 @@ export function mountOemFamilies(modelUi, { changed = () => {} } = {}) {
     }
     function portRow(p) {
       const inp = (k, v, sz, label, cls = 'bc-input bc-num') => el('input', { type: 'text', className: cls, size: sz, value: v, 'data-oemed-c': k, 'aria-label': label });
-      const sel = (k, list, v, label) => el('select', { className: 'bc-mb-select', 'data-oemed-c': k, 'aria-label': label }, ...list.map(([val, lab]) => el('option', { value: val, selected: val === v }, lab)));
+      const sel = (k, list, v, label) => el('select', { className: 'bc-mb-select field-cc', 'data-oemed-c': k, 'aria-label': label }, ...list.map(([val, lab]) => el('option', { value: val, selected: val === v }, lab)));
       const kind = sel('kind', [['pipe', t('mep.kind.pipe')], ['duct', t('mep.kind.duct')]], p.kind, t('mep.oem.p.kind'));
       const sysList = (kd) => Object.keys(kd === 'duct' ? DUCT_SYSTEMS : PIPE_SYSTEMS).filter((s) => !DUCT_SYSTEMS[s]?.carrier).map((s) => [s, systemLabel(kd, s)]);
       const system = sel('system', sysList(p.kind), p.system, t('mep.system'));
@@ -194,8 +194,8 @@ export function mountOemFamilies(modelUi, { changed = () => {} } = {}) {
       return tr;
     }
     for (const p of D.ports) rows.append(portRow(p));
-    const role = el('select', { className: 'bc-mb-select', 'data-oemed-f': 'role' }, el('option', { value: 'inline', selected: D.role === 'inline' }, t('mep.oem.role.inline')), el('option', { value: 'equipment', selected: D.role === 'equipment' }, t('mep.oem.role.equipment')));
-    const base = el('select', { className: 'bc-mb-select', 'data-oemed-f': 'base' });
+    const role = el('select', { className: 'bc-mb-select field-cc', 'data-oemed-f': 'role' }, el('option', { value: 'inline', selected: D.role === 'inline' }, t('mep.oem.role.inline')), el('option', { value: 'equipment', selected: D.role === 'equipment' }, t('mep.oem.role.equipment')));
+    const base = el('select', { className: 'bc-mb-select field-cc', 'data-oemed-f': 'base' });
     const fillBase = () => { const list = role.value === 'inline' ? [...inlineKindsFor('pipe'), ...inlineKindsFor('duct')] : Object.keys(EQUIP_CLASSES); const want = list.includes(D.base) ? D.base : list[0]; base.replaceChildren(...list.map((k) => el('option', { value: k, selected: k === want }, baseName(role.value, k)))); };
     fillBase();
     role.addEventListener('change', fillBase);

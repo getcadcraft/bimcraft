@@ -6,7 +6,7 @@
  *
  *   DEFAULTS, MODES, MINUTES, QUALITY, SIZES, SKIES, LOOKS, LOOK_KEYS
  *   cleanSettings(obj) → settings      (untrusted: a file or localStorage; unknown keys dropped, values clamped)
- *   lookFor(key, settings, fallbackColor, ownLook) → {color, rough, metal, glass, look}   (ownLook: the file's own, e.g. IFC glass)
+ *   lookFor(key, settings, fallbackColor, ownLook) → {color, rough, metal, glass, look, dispersion?: {abbe}, ior?}   (ownLook: the file's own, e.g. IFC glass)
  *   sizeFor(settings, viewW, viewH) → {w, h}   (≤ MAX_SIDE on each side, view aspect kept for view sizes)
  *   halton(i, base)                    the low-discrepancy sequence every pass jitters by (same model → same image)
  *   farPlane(proj, far) → proj         a projection with its far plane pushed out (perspective or parallel)
@@ -21,6 +21,7 @@
 import { cleanMix, MAX_PRESETS } from './pt-mix.js';
 import { cleanPost, POST_DEFAULTS } from './pt-post.js';
 import { cleanEngineId } from './engines.js';
+import { cleanKeep } from './keep-copy.js';   // 0.14 MW.362
 
 export const MAX_SIDE = 4096;
 
@@ -84,6 +85,30 @@ export const LOOKS = {
 };
 export const LOOK_KEYS = Object.keys(LOOKS);
 
+/**
+ * Dispersion on a look that lets light through (MW.521): how much the colours of light bend apart. The Abbe number V_d is the
+ * published optical-data measure (higher = less colour); index = n_d at 587.6 nm. Values (handbook data): soda-lime window glass
+ * n 1.52, V 59 (Schott/ISO 7884 range 57–60); lead crystal n 1.55, V 36 (flint glass range 30–40); diamond n 2.417, V 55
+ * (Peter 1923; Zaitsev 2001). 'own' takes the person's Abbe number, 10–100, with the look's own index.
+ * A dispersive look is a solid (not a thin sheet): a thin sheet bends the light back out again and shows no colour.
+ */
+export const DISPERSION = Object.freeze({
+  glass: Object.freeze({ abbe: 59, ior: 1.52 }),
+  crystal: Object.freeze({ abbe: 36, ior: 1.55 }),
+  diamond: Object.freeze({ abbe: 55, ior: 2.417 }),
+});
+export const DISP_KEYS = ['none', ...Object.keys(DISPERSION), 'own'];
+export const ABBE_MIN = 10, ABBE_MAX = 100;
+/** A dispersion value ('glass' | 'crystal' | 'diamond' | 'own:NN') → {kind, abbe, ior | null} | null. */
+export function parseDispersion(v) {
+  if (typeof v !== 'string') return null;
+  if (DISPERSION[v]) return { kind: v, abbe: DISPERSION[v].abbe, ior: DISPERSION[v].ior };
+  const m = /^own:(\d{1,3}(?:\.\d+)?)$/.exec(v);
+  if (!m) return null;
+  const a = Number(m[1]);
+  return a >= ABBE_MIN && a <= ABBE_MAX ? { kind: 'own', abbe: a, ior: null } : null;
+}
+
 /** Fast = the raster render (render-core.js); High quality = path traced (render-pt.js, RC.11 (c)), with a time limit. */
 export const MODES = ['fast', 'hq'];
 export const MINUTES = [0, 1, 5, 15, 60];   // 0 = no limit
@@ -95,6 +120,7 @@ export const DEFAULTS = Object.freeze({
   size: 'view2', quality: 'good', sky: 'clear', exposure: 0, edges: false, ground: true,
   sun: null,          // null = the model's own sun (its place, date and time); else {month, day, hour} for this render
   looks: {},          // '#rrggbb' | 'default' → a LOOK_KEYS name
+  disp: {},           // MW.521: '#rrggbb' | 'default' → 'glass' | 'crystal' | 'diamond' | 'own:<Abbe number>' (absent = none); only a look that lets light through
   turbidity: 3,       // 0.7 RN.3: the physical sky's haze, 2 (very clear) … 10 (hazy)
   envRotation: 0,     // the sky picture turned about up, degrees
   envExposure: 0,     // the sky picture's brightness, stops
@@ -199,6 +225,7 @@ export function cleanSettings(obj) {
     ground: o.ground !== false,
     sun: null,
     looks: {},
+    disp: {},
     turbidity: Math.round(num(o.turbidity, 2, 10, DEFAULTS.turbidity) * 2) / 2,
     envRotation: Math.round(num(o.envRotation, -180, 180, 0)),
     envExposure: Math.round(num(o.envExposure, -5, 5, 0) * 2) / 2,
@@ -226,6 +253,7 @@ export function cleanSettings(obj) {
     adaptive: cleanAdaptive(o.adaptive),
     caustics: o.caustics === true,
   };
+  { const k = cleanKeep(o.keepCopy); if (k) s.keepCopy = k; }   // 0.14 MW.362: the kept copy's file, format and when (never restarts by itself)
   if (o.mixPresets && typeof o.mixPresets === 'object' && !Array.isArray(o.mixPresets)) {
     for (const [name, m] of Object.entries(o.mixPresets).slice(0, MAX_PRESETS)) {
       const nm = typeof name === 'string' ? name.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 60) : '';
@@ -250,6 +278,15 @@ export function cleanSettings(obj) {
       const key = k === 'default' ? k : colorKey(k);
       if (!key || !LOOK_KEYS.includes(v)) continue;
       s.looks[key] = v;
+      if (++n >= 512) break;
+    }
+  }
+  if (o.disp && typeof o.disp === 'object' && !Array.isArray(o.disp)) {
+    let n = 0;
+    for (const [k, v] of Object.entries(o.disp)) {
+      const key = k === 'default' ? k : colorKey(k), d = parseDispersion(v);
+      if (!key || !d) continue;
+      s.disp[key] = d.kind === 'own' ? 'own:' + Math.round(d.abbe * 10) / 10 : d.kind;
       if (++n >= 512) break;
     }
   }
@@ -316,7 +353,10 @@ export function defaultScene({ section = false, inside = false } = {}) { return 
 export function lookFor(key, settings, fallbackColor = '#e6e3dc', ownLook = null) {
   const look = (settings && settings.looks && settings.looks[key]) || (LOOKS[ownLook] ? ownLook : 'matte');
   const L = LOOKS[look] || LOOKS.matte;
-  return { color: colorKey(key) || colorKey(fallbackColor) || '#e6e3dc', rough: L.rough, metal: L.metal, glass: L.glass, look };
+  const out = { color: colorKey(key) || colorKey(fallbackColor) || '#e6e3dc', rough: L.rough, metal: L.metal, glass: L.glass, look };
+  const d = L.glass > 0 && settings && settings.disp ? parseDispersion(settings.disp[key]) : null;
+  if (d) { out.dispersion = { abbe: d.abbe }; if (d.ior) out.ior = d.ior; }   // MW.521: ior only when the preset sets it
+  return out;
 }
 
 export function sizeFor(settings, viewW, viewH) {

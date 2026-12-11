@@ -5,6 +5,7 @@
  * accessors for the variables init() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
 import { t, has } from './i18n.js';
+import { spellingOn } from './spelling.js';
 import { mountViewCube, mountAxisIcon } from './m3d/viewcube.js';
 
 export function mountSettingsFiles(ctx) {
@@ -51,7 +52,9 @@ export function mountSettingsFiles(ctx) {
     f('bcGeoCrs').forEach((i) => syncGeoOption(i));
     f('bcDwgStart').forEach((i) => { i.checked = i.value === ctx.settings.dwgStart; });
     f('bcPlanDrag').forEach((i) => { i.checked = i.value === (ctx.settings.planDrag || 'pan'); });   // m-1711
+    f('bcExportReview').forEach((i) => { i.checked = ctx.settings.exportReview !== false; });   // MW.329
     f('bcIdsEmbed').forEach((i) => { i.checked = ctx.settings.idsEmbed; });   // 0.7.1 71.25
+    f('bcSpelling').forEach((i) => { i.checked = spellingOn(); });   // MW.404
     f('bcIfcx').forEach((i) => { i.checked = ctx.settings.ifcx; });   // 0.9 SU.882
     f('bcPanelFocus').forEach((i) => { i.checked = ctx.settings.panelFocus; });   // 0.9 FX.55
     applyPanelFocus();

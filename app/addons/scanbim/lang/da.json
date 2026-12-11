@@ -76,5 +76,10 @@
   "preview.label": "Vis scanningsforslag",
   "preview.clear": "Ryd scanningsforslag",
   "accept.label": "Vægge, åbninger og gulve fra en scanning",
-  "disclaimer": "Dette er forslag fra en scanning, som skal kontrolleres mod bygningen. Kun rektangulære rum læses. En skygge i scanningen ligner en åbning, og en væg set fra én side har ingen målbar tykkelse. Ikke en opmåling."
+  "disclaimer": "Dette er forslag fra en scanning, som skal kontrolleres mod bygningen. Kun rektangulære rum læses. En skygge i scanningen ligner en åbning, og en væg set fra én side har ingen målbar tykkelse. Ikke en opmåling.",
+  "act.proposeall": "Foreslå alle etager",
+  "sec.ceilings": "Lofter",
+  "col.ceiling": "Loft",
+  "done.proposeall": "{n} etager læst: {w} vægge, {o} åbninger, {f} dæk og {c} lofter foreslået. Intet er tegnet endnu.",
+  "all.note": "Når Accepter er markeret, tegnes alle {n} etager i ét trin, som kan fortrydes. Vælg en etage ovenfor for at kontrollere dens forslag."
 }

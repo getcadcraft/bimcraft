@@ -31,12 +31,10 @@ const PHASE_KEY = { p2p: 'reg.icp.phase.p2p', plane: 'reg.icp.phase.plane' };
 const VIEW_KEY = { top: 'reg.view.top', front: 'reg.view.front', side: 'reg.view.side' };
 const fmt = (v, d = 3) => (Number.isFinite(v) ? String(Math.round(v * 10 ** d) / 10 ** d) : '');
 const CSS = `
-.reg-dlg{padding:0;border:var(--pen-2,2px) solid var(--ink,#111);background:var(--sheet,#fff);color:var(--ink,#111);width:min(96vw,78rem);max-height:94vh}
-.reg-dlg::backdrop{background:rgba(0,0,0,.45)}
+.reg-dlg{padding:0;width:min(96vw,78rem);max-height:94vh}
 .reg-wrap{display:grid;grid-template-columns:minmax(22rem,29rem) 1fr;height:min(90vh,52rem)}
-.reg-side{overflow:auto;padding:.75rem;border-right:1px solid var(--line,#999);display:flex;flex-direction:column;gap:.75rem}
-.reg-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
-.reg-head h2{font-size:1.1rem;margin:0}
+.reg-side{overflow:auto;padding:0 .75rem .75rem;border-right:1px solid var(--line,#999);display:flex;flex-direction:column;gap:.75rem}
+.reg-head{margin:0 -.75rem}
 .reg-side h3{font-size:.85rem;margin:0;font-weight:700}
 .reg-side section{border-top:1px solid var(--line,#999);padding-top:.5rem;display:flex;flex-direction:column;gap:.5rem}
 .reg-row{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}
@@ -48,7 +46,7 @@ const CSS = `
 .reg-sub{font-size:.75rem;line-height:1.45;color:var(--ink-2,#555)}
 .reg-tbl{border-collapse:collapse;width:100%;font-size:.75rem;font-variant-numeric:tabular-nums}
 .reg-tbl th,.reg-tbl td{border-bottom:1px solid var(--line,#ccc);padding:.1rem .2rem;text-align:left}
-.reg-tbl input{width:3.9rem;font:inherit;font-size:.72rem;padding:.05rem .15rem}
+.reg-tbl input{width:3.9rem}
 .reg-log{max-height:9rem;overflow:auto}
 .reg-view{display:flex;flex-direction:column;min-width:0;min-height:0}
 .reg-bar{display:flex;gap:.35rem;align-items:center;padding:.4rem .5rem;border-bottom:1px solid var(--line,#999)}
@@ -226,7 +224,7 @@ export function installRegister(host = {}) {
         el('span', { className: 'reg-sw', style: 'background:' + COLORS[i % COLORS.length] }),
         el('span', { className: 'reg-nm', title: s.name }, s.name),
         el('span', { className: 'reg-sub' }, t('reg.scan.points', { n: s.cloud.n.toLocaleString('en-US') }) + (moved ? ' · ' + t('reg.scan.moved', { angle: fmt(d.angle, 3), shift: fmt(d.shift, 3) }) : '')),
-        el('button', { type: 'button', className: 'btn-line btn-sm-cc', onClick: () => removeScan(i) }, t('reg.remove')));
+        el('button', { type: 'button', className: 'btn-line btn-danger btn-sm-cc', onClick: () => removeScan(i) }, t('reg.remove')));
     }));
     ui.scans.querySelectorAll('input[type=checkbox]').forEach((c, i) => c.addEventListener('change', () => { if (c.checked) ui.hidden.delete(i); else ui.hidden.add(i); draw(); }));
     fillPairs();
@@ -243,13 +241,13 @@ export function installRegister(host = {}) {
     if (!S.scans[mi]) return;
     const res = S.pairResiduals(mi);
     S.pairs(mi).forEach((q, k) => {
-      const num = (a) => { const inp = el('input', { type: 'text', inputmode: 'decimal', value: q.target ? fmt(q.target[a], 4) : '', 'aria-label': t('reg.pairs.col.target') + ' ' + 'XYZ'[a] }); inp.addEventListener('change', () => targetEdited(mi, k)); inp.dataset.a = a; return inp; };
+      const num = (a) => { const inp = el('input', { type: 'text', className: 'field-cc', inputmode: 'decimal', value: q.target ? fmt(q.target[a], 4) : '', 'aria-label': t('reg.pairs.col.target') + ' ' + 'XYZ'[a] }); inp.addEventListener('change', () => targetEdited(mi, k)); inp.dataset.a = a; return inp; };
       body.append(el('tr', {},
         el('td', {}, String(k + 1)),
         el('td', { title: q.p.map((v) => fmt(v, 4)).join(', ') }, q.p.map((v) => fmt(v, 2)).join(', ')),
         el('td', {}, num(0), num(1), num(2)),
         el('td', {}, res[k] === null ? '–' : fmt(res[k], 4)),
-        el('td', {}, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'aria-label': t('reg.pairs.remove'), onClick: () => { S.removePair(mi, k); refresh(); draw(); } }, '×'))));
+        el('td', {}, el('button', { type: 'button', className: 'btn-icon-cc', 'aria-label': t('reg.pairs.remove'), title: t('reg.pairs.remove'), onClick: () => { S.removePair(mi, k); refresh(); draw(); } }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' })))));
     });
   }
   function targetEdited(mi, k) {
@@ -375,9 +373,9 @@ export function installRegister(host = {}) {
     ui.mode = el('select', { className: 'select-cc', 'data-reg-mode': '' }, ...['both', 'p2p', 'plane'].map((m) => el('option', { value: m }, t(MODE_KEY[m]))));
     ui.pts = el('select', { className: 'select-cc', 'data-reg-pts': '' }, ...[5000, 20000, 60000].map((n) => el('option', { value: String(n) }, t('reg.icp.points.n', { n: n.toLocaleString('en-US') }))));
     ui.pts.value = '20000';
-    ui.maxd = el('input', { type: 'text', inputmode: 'decimal', placeholder: t('reg.icp.auto'), size: 7, 'data-reg-maxd': '' });
+    ui.maxd = el('input', { type: 'text', className: 'field-cc', inputmode: 'decimal', placeholder: t('reg.icp.auto'), size: 7, 'data-reg-maxd': '' });
     ui.run = mk(t('reg.icp.run'), runIcp, { 'data-reg-run': '' });
-    ui.stop = mk(t('reg.icp.stop'), () => abort?.abort(), { 'data-reg-stop': '', disabled: true });
+    ui.stop = mk(t('reg.icp.stop'), () => abort?.abort(), { className: 'btn-line btn-danger btn-sm-cc', 'data-reg-stop': '', disabled: true });
     ui.log = el('tbody', { 'data-reg-log': '' });
     ui.spark = el('canvas', { className: 'reg-spark', 'aria-hidden': 'true' });
     ui.undo = mk(t('reg.undo'), () => { const i = moving(); if (S.undo(i)) { say(t('reg.undone', { name: S.scans[i].name }), false, true); refresh(); fit(); } else say(t('reg.nothing'), true); }, { 'data-reg-undo': '' });
@@ -397,7 +395,7 @@ export function installRegister(host = {}) {
     dlg = el('dialog', { className: 'reg-dlg', 'data-register': '', 'data-dialog': 'register-scans', 'aria-labelledby': 'reg-title' },
       el('div', { className: 'reg-wrap' },
         el('div', { className: 'reg-side' },
-          el('div', { className: 'reg-head' }, el('h2', { id: 'reg-title' }, t('reg.title')), mk(t('reg.close'), () => dlg.close(), { 'data-reg-close': '' })),
+          el('div', { className: 'reg-head dlg-head-cc' }, el('h2', { id: 'reg-title' }, t('reg.title')), el('button', { type: 'button', 'aria-label': t('reg.close'), title: t('reg.close'), onClick: () => dlg.close(), 'data-reg-close': '' }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }))),
           el('span', { className: 'reg-sub' }, t('reg.intro')),
           el('section', {}, el('h3', {}, t('reg.scans')),
             el('div', { className: 'reg-row' }, mk(t('reg.add'), () => add.click(), { title: t('reg.add.title'), 'data-reg-add': '' }), sel(t('reg.budget'), ui.budget)),

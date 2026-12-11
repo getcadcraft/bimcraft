@@ -76,5 +76,10 @@
   "preview.label": "Mostrar propostas do escaneamento",
   "preview.clear": "Limpar propostas do escaneamento",
   "accept.label": "Paredes, aberturas e pisos de um escaneamento",
-  "disclaimer": "São propostas a partir de um escaneamento, a serem conferidas com o edifício. Somente salas retilíneas são lidas. Uma sombra no escaneamento parece uma abertura, e uma parede vista de um só lado não tem espessura mensurável. Não é um levantamento."
+  "disclaimer": "São propostas a partir de um escaneamento, a serem conferidas com o edifício. Somente salas retilíneas são lidas. Uma sombra no escaneamento parece uma abertura, e uma parede vista de um só lado não tem espessura mensurável. Não é um levantamento.",
+  "act.proposeall": "Propor todos os pavimentos",
+  "sec.ceilings": "Forros",
+  "col.ceiling": "Forro",
+  "done.proposeall": "{n} pavimentos lidos: {w} paredes, {o} vãos, {f} pisos e {c} forros propostos. Nada foi desenhado ainda.",
+  "all.note": "Aceitar os marcados desenha todos os {n} pavimentos em uma única etapa de desfazer. Escolha um pavimento acima para verificar as propostas dele."
 }

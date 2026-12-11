@@ -43,6 +43,37 @@ export function createShareMenu({ h, t, adapter, ctx }) {
     ctx.hold?.(true);
     try { await runKind(kind, rt); } finally { ctx.hold?.(false); }
   }
+  /** SuperCad LiveFile, level Pictures: each saved view (and the opening view) drawn as one picture, no geometry leaves. → [{ name, jpg (data URL), w, h }] */
+  async function liveShots({ quality = 0.86, settle = 3, startName = '' } = {}) {
+    const rt = ctx.rt(), cam = rt.camera, shots = [];
+    const specs = [{ name: startName, world: cam.matrixWorld.elements.slice(), proj: cam.projectionMatrix.elements.slice() },
+      ...(adapter.views ? adapter.views(cam.aspect || 1.5) : []).map((v) => ({ name: v.name, world: Array.from(v.world), proj: Array.from(v.proj) }))];
+    ctx.hold?.(true);
+    try {
+      for (const v of specs) {
+        rt.setCamera({ world: v.world, proj: v.proj });
+        let px = null;
+        for (let i = 0; i < settle; i++) px = await rt.readPixels();
+        const c = new OffscreenCanvas(px.w, px.h);
+        c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px.data.buffer, px.data.byteOffset, px.w * px.h * 4), px.w, px.h), 0, 0);
+        shots.push({ name: v.name, jpg: await dataUrl(await c.convertToBlob({ type: 'image/jpeg', quality })), w: px.w, h: px.h });
+      }
+    } finally { ctx.hold?.(false); }
+    return shots;
+  }
+  /** The scene and the viewer's modules for a one-file export: Save viewer, and SuperCad's LiveFile (`entryFile` = the runtime module to pack). */
+  async function liveParts(entryFile) {
+    const rt = ctx.rt();
+    const { exportScene, bundle } = await import('./rt-export.js');
+    const plain = ctx.plain(), settings = ctx.settings();
+    const views = adapter.views ? adapter.views(rt.camera.aspect || 1.5) : [];
+    const words = { walk: t('rt.walk'), walkTitle: t('rt.walk.title'), walkKeys: t('rt.walk.keys'), hint: t('rt.viewer.hint'), canvas: t('rt.canvas'), noGpu: t('rt.none'), failed: t('rt.viewer.failed') };
+    const scene = await exportScene({ rt, plain, settings, views, title: base(), words });
+    const map = JSON.parse(document.querySelector('script[type="importmap"]')?.textContent || '{"imports":{}}');
+    const entry = new URL(entryFile, import.meta.url);
+    const modules = await bundle({ entries: [entry.href], importMap: map });
+    return { scene, modules, entry: '@cc' + entry.pathname };
+  }
   async function runKind(kind, rt) {
     try {
       if (kind === 'pano') {
@@ -71,15 +102,9 @@ export function createShareMenu({ h, t, adapter, ctx }) {
         adapter.download(new Blob([html], { type: 'text/html' }), base() + '-tour.html');
       } else if (kind === 'viewer') {
         ctx.busy(t('rt.share.busy.viewer'));
-        const [{ exportScene, bundle, viewerHtml }] = await Promise.all([import('./rt-export.js')]);
-        const plain = ctx.plain(), settings = ctx.settings();
-        const views = adapter.views ? adapter.views(rt.camera.aspect || 1.5) : [];
-        const words = { walk: t('rt.walk'), walkTitle: t('rt.walk.title'), walkKeys: t('rt.walk.keys'), hint: t('rt.viewer.hint'), canvas: t('rt.canvas'), noGpu: t('rt.none'), failed: t('rt.viewer.failed') };
-        const scene = await exportScene({ rt, plain, settings, views, title: base(), words });
-        const map = JSON.parse(document.querySelector('script[type="importmap"]')?.textContent || '{"imports":{}}');
-        const entry = new URL('./rt-standalone.js', import.meta.url);
-        const modules = await bundle({ entries: [entry.href], importMap: map });
-        const html = viewerHtml({ title: base(), modules, scene, entry: '@cc' + entry.pathname, lang: document.documentElement.lang || 'en', notice: t('rt.viewer.notice') });
+        const { viewerHtml } = await import('./rt-export.js');
+        const { scene, modules, entry } = await liveParts('./rt-standalone.js');
+        const html = viewerHtml({ title: base(), modules, scene, entry, lang: document.documentElement.lang || 'en', notice: t('rt.viewer.notice') });
         adapter.download(new Blob([html], { type: 'text/html' }), base() + '-viewer.html');
       } else if (kind === 'video') {
         const anim = adapter.animation();
@@ -96,7 +121,7 @@ export function createShareMenu({ h, t, adapter, ctx }) {
     }
     ctx.busy(null);
   }
-  return { el, spots, run };
+  return { el, spots, run, liveParts, liveShots };
 }
 
 function dataUrl(blob) { return new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(blob); }); }

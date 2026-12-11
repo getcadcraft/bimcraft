@@ -49,3 +49,5 @@ This is an approximation for a live view, not a rendered picture: small details 
 :::note
 Browsers differ. Where the browser has WebGPU the live view uses it; elsewhere it uses WebGL 2 and looks the same. With neither, the panel says so.
 :::
+
+To see where the building's shadow falls on a plan for a date and time, see [Sun shadows on plans and the sun path](topic:sun-shadows).

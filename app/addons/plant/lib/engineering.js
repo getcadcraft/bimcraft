@@ -41,6 +41,11 @@ export function pickRun(runs, supports = [], load = null) {
   const pts = r.points.map((p) => [Number(p[0]) || 0, Number(p[1]) || 0, Number(p[2]) || 0]);
   const len = pts.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1], p[2] - pts[i - 1][2]) : 0), 0);
   const mine = (supports || []).filter((q) => q.run === r.guid && !q.orphan).sort((a, b) => a.s - b.s);
+  // FX.855: a run held only by shared hangers keeps its two end anchors (nothing else would hold it along its axis). Their ids start 'hanger:' so nothing is written to them.
+  if (mine.length && mine.every((q) => q.hanger)) {
+    if (mine[0].s > 1) mine.unshift({ guid: 'hanger:end0', run: r.guid, s: 0, type: 'fixed', params: {} });
+    if (mine[mine.length - 1].s < len - 1) mine.push({ guid: 'hanger:end1', run: r.guid, s: len, type: 'fixed', params: {} });
+  }
   const stress = mine.length ? toStress(mine.map((q) => ({ ...q, params: cleanSupport(q)?.params || {}, type: q.type })).filter((q) => TYPES.includes(q.type))) : [{ s: 0, type: 'anchor' }, { s: len, type: 'anchor' }];
   return { tag: r.tag || r.guid || 'run', guid: r.guid || '', picked: mine.map((q) => q.guid), merge: { points: pts, size: String(r.size || '4'), supports: stress, ...(load ? { contentsRho: Math.max(0, Number(load.contentsRho) || 0), insulationKgPerM: Math.max(0, Number(load.insulationKgPerM) || 0) } : {}) } };
 }

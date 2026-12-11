@@ -31,6 +31,20 @@ A CSV with a header row and the columns **Task**, **Start**, **Finish**, **Field
 - A row links the task to every element whose **Field** has exactly that **Value**. The field is a property such as Storey, Class, Name, Type, Material, Tag or GlobalId, or any property written as its set and name: `Pset_WallCommon.FireRating`.
 - Repeat a task on more rows, with the same dates, to link more elements to it.
 
+## Save it as a video
+
+Set the view first, then show the schedule at a meeting.
+
+1. Click {{ui:Save video…}} beside {{ui:Play}}.
+2. Choose the size (the view's own, 1280 × 720 or 1920 × 1080), the length (5 to 120 seconds) and whether the date and the tasks of that day are written in the corner. {{ui:Turn the model}} can add a quarter or a full turn round the middle of the model.
+3. Click {{ui:Start}}. The dialog counts the frames. {{ui:Stop and keep}} saves what is made so far.
+
+The schedule is stepped picture by picture from its first date to its last, so a slow model makes the video take longer to make, not shorter. If a stage or work package is chosen, the video covers its dates. The file is named with the model and the dates, and is WebM (MP4 where the browser records only that). When it ends, or is stopped, the view, the hidden elements and the date are as they were. While it records, the dialog is the only thing to click. If the browser cannot record, the button is off and its title says why.
+
+### With no schedule
+
+With no schedule open, the same button reads {{ui:Build-up video…}}: elements appear level by level from the lowest, and inside a level in this order: foundations and structure, walls, floors and roofs, doors and windows, stairs, services, the rest. Each group gets an equal share of the time; a group with nothing in it is skipped.
+
 ## Stages and work packages
 
 Add a **Stage** column, a **Package** column, or both, to gather tasks into stages and work packages. Phase and WBS work as column names too.
@@ -82,3 +96,20 @@ Say what there is of each, say what each task needs, and the panel shows the dem
 
 - [Find elements by class, name or property](topic:find)
 - [Color elements by a property](topic:color-by-property)
+
+## Progress recorded on site
+
+The schedule says what should be built by a day. You can also record what is built, and compare the two.
+
+1. Pick elements in the model or the plan. Choose {{ui:Tools}} › {{ui:Site progress…}} (or type `SITEPROGRESS`).
+2. Choose {{ui:Not started}}, {{ui:Started}} or {{ui:Done}}, set the date (it starts as today) and press {{ui:Mark the picked}}. The whole pick is one undo step. {{ui:Take the mark off}} sends the elements back to no mark. The marks are kept in the IFC file.
+3. In the task list, set {{ui:Show}} to {{ui:As recorded}}: on a day, elements marked {{ui:Done}} on or before it show as built, {{ui:Started}} ones in progress, and the rest see-through. A mark dated after the day does not count yet.
+4. Set {{ui:Show}} to {{ui:Difference}}: a task is **behind** when its Finish is over (the day after it, as in the plan) and some of its elements are not marked {{ui:Done}}; it is **ahead** when elements are marked {{ui:Done}} before the plan has them built. Behind is shown red and ahead green, with the days, and the share done by count and by volume (the box round each element). Elements the schedule does not name can be marked too: they count in the share, not in behind or ahead.
+5. {{ui:Keep as baseline}} stores today's task dates in the file (one baseline; a second press asks before it replaces the first). When you open a task list with other dates later, each task shows how many days its start and finish moved against the baseline.
+6. {{ui:Save progress CSV}} writes the list: task, planned start and finish, baseline start and finish, recorded state, and days behind (negative) or ahead.
+
+The mark is a person's word about the site. It is advisory, **not a basis for payment**, and it is kept apart from the verification mark ([Mark elements as checked](topic:verification)) and from what a scan shows ([Compare the scan with the model](topic:compare-scan-with-model)): a scan never overwrites it. Marking by two people in one live session is not covered here.
+
+## A schedule inside the file
+
+An IFC file that carries a work schedule inside the IFC brings its tasks with it: they are listed here as soon as the file is open, with no CSV. Nothing is painted until you move the date. To write your own schedule into a file, see [Embodied carbon and costs on the schedule](topic:embodied-carbon-and-5d-cost).

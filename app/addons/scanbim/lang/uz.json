@@ -76,5 +76,10 @@
   "preview.label": "Skan takliflarini koʻrsatish",
   "preview.clear": "Skan takliflarini tozalash",
   "accept.label": "Skandan olingan devorlar, teshiklar va qavatlar",
-  "disclaimer": "Bu skandan olingan takliflar boʻlib, binoga qarab tekshirilishi kerak. Faqat toʻgʻri burchakli xonalar oʻqiladi. Skanerdagi soya teshikka oʻxshab koʻrinadi, bir tomondan koʻrinadigan devorning qalinligi oʻlchanmaydi. Bu geodezik oʻlchov emas."
+  "disclaimer": "Bu skandan olingan takliflar boʻlib, binoga qarab tekshirilishi kerak. Faqat toʻgʻri burchakli xonalar oʻqiladi. Skanerdagi soya teshikka oʻxshab koʻrinadi, bir tomondan koʻrinadigan devorning qalinligi oʻlchanmaydi. Bu geodezik oʻlchov emas.",
+  "act.proposeall": "Barcha qavatlarni taklif qilish",
+  "sec.ceilings": "Shiftlar",
+  "col.ceiling": "Shift",
+  "done.proposeall": "{n} ta qavat oʻqildi. Taklif qilindi: {w} ta devor, {o} ta teshik, {f} ta pol, {c} ta shift. Hali hech narsa chizilmadi.",
+  "all.note": "Tanlangan variant barcha {n} ta qavatni bitta ortga qaytarish qadamida chizadi. Takliflarini tekshirish uchun yuqoridan qavatni tanlang."
 }

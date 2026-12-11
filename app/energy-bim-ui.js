@@ -2,24 +2,27 @@
 /**
  * energy-bim-ui.js — the Heating and cooling section of BimCraft's Daylight tab (0.7 LC.20 item 7, session bim-ops): each
  * room's heat loss, a degree-day year and a cooling peak (energy-bim.js), every input shown and changeable, every element's
- * area, U-value and where the U came from. A design aid, not a compliance calculation: the section says so.
- * Inputs and typed conductivities are this browser's (localStorage `bimcraft.energy`); a typed U-value is written into the
+ * area, U-value, R-value (with the layer-by-layer working and heat-flow case where layers give it) and where the U came from,
+ * and the same as a CSV. A design aid, not a compliance calculation: the section says so.
+ * Inputs and typed conductivities are this browser's (localStorage `bimcraft.energy`); a typed U-value (or R-value, as U = 1 / R) is written into the
  * IFC (Pset_<Class>Common.ThermalTransmittance, one undo step) — only when the host passes afterEdit (else read-only, said).
  *
  *   energySection(host, ctx) → element      ctx = the Daylight tab's: { gathered(), render(), busy(on) }
- *   ENERGY — { inputs, lambdas, e, u, rooms, room, open }
+ *   ENERGY — { inputs, lambdas, e, u, rooms, room, open, how }
  */
 import { el } from './ui-util.js';
-import { getDisplayUnits, localizeQuantities, fmtM2, areaMark } from './model-units.js';   // GH.3-A: results in the picked unit
+import { getDisplayUnits, localizeQuantities, fmtM2, areaMark, isMetric } from './model-units.js';   // GH.3-A: results in the picked unit
 const Q = (s) => localizeQuantities(s, getDisplayUnits());
 import { t } from './i18n.js';
-import { INPUTS, gatherEnergy, uValues, loads, uOp, degreeDaysCsv } from './energy-bim.js';
+import { INPUTS, gatherEnergy, uValues, loads, uOp, uFromR, R_IP, R_LIMITS, elementsCsv, degreeDaysCsv } from './energy-bim.js';
+import { siteOf } from './daylight-bim-sky.js';
+import { val } from './ifc-util.js';
 import { SKY, autoSun } from './daylight-bim-sky-ui.js';
 
 const KEY = 'bimcraft.energy';
 const LIM = { ti: [5, 35], te: [-50, 25], tg: [-10, 25], ach: [0, 20], dd: [0, 15000], teSummer: [10, 55], tiCool: [15, 35], perPerson: [0, 500], wPerson: [0, 300], wLights: [0, 50], wEquip: [0, 200] };
 const WORD = { ti: 'ti', te: 'te', tg: 'tg', ach: 'ach', dd: 'dd', teSummer: 'te-summer', tiCool: 'ti-cool', perPerson: 'per-person', wPerson: 'w-person', wLights: 'w-lights', wEquip: 'w-equip' };
-export const ENERGY = { inputs: null, lambdas: {}, e: null, u: null, rooms: null, room: null, open: false, from: null };
+export const ENERGY = { inputs: null, lambdas: {}, e: null, u: null, rooms: null, room: null, open: false, from: null, how: new Set() };
 function load() {
   let o = null;
   try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { o = null; }
@@ -45,12 +48,72 @@ export function setEnergyInputs(values, from = '') {
   return took;
 }
 
+/** 0.14 MW.326: the loads again from the model as it is now (after a typed U-value, an undo, or the Schedules panel asking). */
+export function recomputeEnergy(host) {
+  const e = host.editor();
+  if (!ENERGY.e || !e || !ENERGY.inputs) return false;
+  ENERGY.u = uValues(host.W, e.api, e.mid, [...ENERGY.e.ids], { lambdas: ENERGY.lambdas });
+  ENERGY.rooms = loads(ENERGY.e, ENERGY.u, ENERGY.inputs, { solar: SKY.sun }); ENERGY.sun = SKY.sun;
+  return true;
+}
+/** 0.14 MW.326: what the Envelope schedule reads: { rooms (loads()'s own), northDeg, levelName(storeyId) }, or null before the loads were worked out. */
+export function envelopeInput(host) {
+  if (!ENERGY.e) return null;
+  const e = host.editor();
+  if (!e) return null;
+  recomputeEnergy(host);
+  let northDeg = 0;
+  try { const site = siteOf(e.api, e.mid); if (site?.north) northDeg = Math.atan2(-site.north[0], site.north[1]) * 180 / Math.PI; } catch { northDeg = 0; }
+  const levelName = (id) => { try { return id == null ? '' : String(val(e.api.GetLine(e.mid, id, false)?.Name) ?? ''); } catch { return ''; } };
+  return { rooms: ENERGY.rooms, northDeg, levelName };
+}
+/** 0.14 MW.326: a U-value typed (or cleared, '') in the Envelope schedule: written into the element's thermal-transmittance property, one undo step; the loads follow. */
+export function setEnvelopeU(host, id, text) {
+  const ed = host.editor(), guid = ed?.api.GetLine(ed.mid, id, false)?.GlobalId?.value;
+  if (!ed || !guid) return false;
+  if (typeof host.afterEdit !== 'function') { host.status(t('energy.u.readonly'), true); return false; }
+  try { ed.modelChange(uOp(guid, String(text).trim()), { label: t('energy.u.label') }); host.afterEdit(); recomputeEnergy(host); const u = ENERGY.u?.get(id); host.status(u?.shared > 1 ? t('energy.u.shared', { n: u.shared }) : t('energy.u.saved')); return true; }
+  catch (err) { host.status(err.key ? t(err.key) : String(err.message || err), true); return false; }
+}
+/** 0.14 MW.326: ask the Schedules panel to open the Envelope schedule (all of it, or one room's rows). */
+export const showEnvelope = (room = '') => globalThis.dispatchEvent?.(new CustomEvent('cc-bimcraft-envelope', { detail: { room } }));
+
+/** R is held in m²K/W; shown in h·ft²·°F/Btu when the display unit is an inch or foot one (MW.213). */
+function rUnit() {
+  const ip = !isMetric(getDisplayUnits());
+  const f = ip ? R_IP : 1;
+  return { f, mark: t(ip ? 'energy.r.unit.ip' : 'energy.r.unit.si'), text: (r) => (r * f).toFixed(3),
+    thick: (m) => (ip ? Number((m / 0.0254).toFixed(3)) + ' in' : Number((m * 1000).toFixed(1)) + ' mm') };   // i18n-ignore: unit symbols
+}
+const areaHead = () => t('energy.col.area').replace('m²', areaMark(getDisplayUnits()));
+function downloadCsv(host) {
+  const U = rUnit();
+  const head = [t('day.col.room'), t('energy.col.part'), t('energy.csv.exposure'), areaHead(), t('energy.col.u'), t('energy.col.r', { unit: U.mark }), t('energy.csv.source'), t('energy.csv.flow'), t('energy.col.ua')];
+  const text = elementsCsv(ENERGY.rooms, { head, rFactor: U.f, areaText: (a) => String(fmtM2(a, getDisplayUnits(), false)), partName: (p) => p.name || t('energy.opening'),
+    exposureName: (x) => t('energy.exp.' + x), sourceName: (x) => t('energy.src.' + x), flowName: (x) => t('energy.flow.' + x) });
+  host.download(String(host.fileName() || 'model').replace(/\.ifc$/i, '') + ' loads.csv', text, 'text/csv');
+}
+/** The working of a U-value that comes from layers: surfaces, each layer, the total and the heat-flow case. */
+function working(p, U) {
+  const w = p.work;
+  const line = (name, thick, lambda, r, attr) => el('tr', { 'data-energy-how-line': attr }, el('td', {}, name), el('td', {}, thick), el('td', {}, lambda), el('td', {}, U.text(r)));
+  return el('details', { 'data-energy-how': String(p.id), open: ENERGY.how.has(p.id), ontoggle: (ev) => { if (ev.target.open) ENERGY.how.add(p.id); else ENERGY.how.delete(p.id); } },
+    el('summary', {}, t('energy.layers.how')),
+    el('p', { 'data-energy-flow': w.flow }, t('energy.layers.case', { flow: t('energy.flow.' + w.flow), rsi: U.text(w.rsi), rse: U.text(w.rse), unit: U.mark })),
+    el('table', { className: 'bc-qto-table fa-table' },
+      el('thead', {}, el('tr', {}, el('th', {}, t('energy.layers.part')), el('th', {}, t('energy.layers.thick')), el('th', {}, t('energy.layers.lambda')), el('th', {}, t('energy.col.r', { unit: U.mark })))),
+      el('tbody', {}, line(t('energy.layers.in'), '', '', w.rsi, 'in'),
+        ...w.layers.map((l) => line(l.name, U.thick(l.d), String(l.lambda), l.r, 'layer')),
+        line(t('energy.layers.out'), '', '', w.rse, 'out'),
+        line(t('energy.layers.total'), '', '', w.rTotal, 'total'))));
+}
+
 export function energySection(host, ctx) {
   if (!ENERGY.inputs) { const l = load(); ENERGY.inputs = l.I; ENERGY.lambdas = l.lam; ENERGY.inputsFrom = l.from; }
   const I = ENERGY.inputs, g = ctx.gathered(), e = host.editor();
   if (!g || !e) return null;
   if (ENERGY.from !== g) { ENERGY.from = g; ENERGY.e = null; ENERGY.rooms = null; ENERGY.room = null; }   // a new Calculate: the old loads go
-  const recompute = () => { if (ENERGY.e) { ENERGY.u = uValues(host.W, e.api, e.mid, [...ENERGY.e.ids], { lambdas: ENERGY.lambdas }); ENERGY.rooms = loads(ENERGY.e, ENERGY.u, I, { solar: SKY.sun }); ENERGY.sun = SKY.sun; } };
+  const recompute = () => { recomputeEnergy(host); };
   if (ENERGY.e && ENERGY.sun !== SKY.sun) recompute();   // the sun worked out again (or cleared): the cooling peak follows
   const run = async () => {
     ctx.busy(true);
@@ -99,6 +162,8 @@ export function energySection(host, ctx) {
         el('td', {}, [r.name, r.longName].filter(Boolean).join(' ')), el('td', {}, W0(r.heat.total) + ' W'), el('td', {}, W0(r.annual)), el('td', {}, W0(r.cool.total) + ' W')))))));
     const tot = ENERGY.rooms.reduce((a, r) => ({ heat: a.heat + r.heat.total, year: a.year + r.annual, cool: a.cool + r.cool.total }), { heat: 0, year: 0, cool: 0 });
     out.append(el('p', { 'data-energy-total': '' }, t('energy.total', { heat: W0(tot.heat), year: W0(tot.year), cool: W0(tot.cool) })));
+    out.append(el('div', { className: 'fa-head' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-energy-csv': '', onclick: () => downloadCsv(host) }, t('energy.btn.csv')),
+      el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-energy-envelope': '', onclick: () => showEnvelope('') }, t('env.btn.open'))));   // MW.326
     const r = ENERGY.rooms.find((x) => x.id === ENERGY.room);
     if (r) out.append(roomDetail(r, host, ctx, recompute));
     out.append(lambdaBlock(ctx, recompute));
@@ -109,26 +174,32 @@ export function energySection(host, ctx) {
 function roomDetail(r, host, ctx, recompute) {
   const canEdit = typeof host.afterEdit === 'function';
   const srcName = (s) => t('energy.src.' + s);
-  const rows = r.rows.map((p) => {
-    const u = ENERGY.u.get(p.id);
-    const ue = canEdit && u?.set ? el('input', { type: 'number', step: '0.01', min: '0.01', className: 'bc-input fa-input', value: String(Math.round(p.u * 1000) / 1000), 'data-energy-u': p.id, 'aria-label': t('energy.u.edit', { name: p.name }),
-      onchange: (ev) => {
-        const ed = host.editor(), guid = ed?.api.GetLine(ed.mid, p.id, false)?.GlobalId?.value;
-        if (!ed || !guid) return;
-        try { ed.modelChange(uOp(guid, ev.target.value.trim()), { label: t('energy.u.label') }); host.afterEdit(); recompute(); host.status(u.shared > 1 ? t('energy.u.shared', { n: u.shared }) : t('energy.u.saved')); }
-        catch (err) { host.status(err.key ? t(err.key) : String(err.message || err), true); }
-        ctx.render();
-      } }) : String(Math.round(p.u * 1000) / 1000);
-    return el('tr', { 'data-energy-part': String(p.id) },
+  const U = rUnit();
+  const write = (p, u, value) => {
+    const ed = host.editor(), guid = ed?.api.GetLine(ed.mid, p.id, false)?.GlobalId?.value;
+    if (!ed || !guid) return;
+    try { const v = value(); ed.modelChange(uOp(guid, v.u), { label: t(v.label) }); host.afterEdit(); recompute(); host.status(u.shared > 1 ? t('energy.u.shared', { n: u.shared }) : t('energy.u.saved')); }
+    catch (err) { host.status(err.key === 'energy.err.r' ? t(err.key, { min: Number((R_LIMITS[0] * U.f).toFixed(3)), max: Number((R_LIMITS[1] * U.f).toFixed(3)), unit: U.mark }) : err.key ? t(err.key) : String(err.message || err), true); }
+    ctx.render();
+  };
+  const rows = r.rows.flatMap((p) => {
+    const u = ENERGY.u.get(p.id), edit = canEdit && u?.set;
+    const ue = edit ? el('input', { type: 'number', step: '0.01', min: '0.01', className: 'bc-input fa-input', value: String(Math.round(p.u * 1000) / 1000), 'data-energy-u': p.id, 'aria-label': t('energy.u.edit', { name: p.name }),
+      onchange: (ev) => write(p, u, () => ({ u: ev.target.value.trim(), label: 'energy.u.label' })) }) : String(Math.round(p.u * 1000) / 1000);
+    const re = edit ? el('input', { type: 'number', step: 'any', className: 'bc-input fa-input', value: U.text(p.work.rTotal), 'data-energy-r': p.id, 'aria-label': t('energy.r.edit', { name: p.name }),
+      onchange: (ev) => write(p, u, () => ({ u: uFromR(ev.target.value, U.f), label: 'energy.r.label' })) }) : U.text(p.work.rTotal);
+    const tr = el('tr', { 'data-energy-part': String(p.id) },
       el('td', {}, p.name || t('energy.opening'), el('span', { className: 'bc-muted' }, ' ' + t('energy.exp.' + p.exposure))),
-      el('td', {}, fmtM2(p.area, getDisplayUnits(), false)), el('td', {}, ue, el('span', { className: 'bc-muted' }, ' ' + srcName(p.source))), el('td', {}, p.exposure === 'adjacent' ? '—' : p.ua.toFixed(2)));   // i18n-ignore: a dash for not counted
+      el('td', {}, fmtM2(p.area, getDisplayUnits(), false)), el('td', {}, ue, el('span', { className: 'bc-muted' }, ' ' + srcName(p.source))), el('td', { 'data-energy-rcell': '' }, re), el('td', {}, p.exposure === 'adjacent' ? '—' : p.ua.toFixed(2)));   // i18n-ignore: a dash for not counted
+    return p.work.layers ? [tr, el('tr', { className: 'energy-how-row' }, el('td', { colSpan: 5 }, working(p, U)))] : [tr];
   });
   const H = r.H, I = r.inputs;
   return el('section', { className: 'as-detail', 'data-energy-detail': r.guid },
     el('h3', { className: 'bc-h fa-h3' }, [r.name, r.longName].filter(Boolean).join(' ')),
+    el('div', { className: 'fa-head' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-energy-envelope-room': String(r.id), onclick: () => showEnvelope(String(r.id)) }, t('env.btn.room'))),   // MW.326
     el('p', {}, Q(t('energy.room.size', { floor: r.floorArea.toFixed(1), volume: r.volume.toFixed(1) }))),
     el('div', { className: 'fa-wrap' }, el('table', { className: 'bc-qto-table fa-table', 'data-energy-parts': '' },
-      el('thead', {}, el('tr', {}, el('th', {}, t('energy.col.part')), el('th', {}, t('energy.col.area').replace('m²', areaMark(getDisplayUnits()))), el('th', {}, t('energy.col.u')), el('th', {}, t('energy.col.ua')))),
+      el('thead', {}, el('tr', {}, el('th', {}, t('energy.col.part')), el('th', {}, areaHead()), el('th', {}, t('energy.col.u')), el('th', { 'data-energy-rhead': '' }, t('energy.col.r', { unit: U.mark })), el('th', {}, t('energy.col.ua')))),
       el('tbody', {}, ...rows))),
     canEdit ? null : el('p', { className: 'bc-muted' }, t('energy.u.readonly')),
     r.open > 0.01 ? el('p', { className: 'fa-warn', 'data-energy-open': '' }, Q(t('energy.open', { a: r.open.toFixed(2) }))) : null,

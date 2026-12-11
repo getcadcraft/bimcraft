@@ -35,10 +35,11 @@
  * follows `beamEnds`, members (braces) `braces`; `ends` (by GlobalId) overrides.
  */
 import { addPlates, floorLoadCases } from './frame/plate-bim.js';   // 0.8 SU.1056 step 2 (concrete-08): concrete slabs and walls as plates
-import { cleanFrame, sectionOf, torsionJ, polySection, STEEL, RELEASES, FORMAT, VERSION } from './frame/frame-model.js';
+import { cleanFrame, sectionOf, torsionJ, polySection, STEEL, RELEASES, FORMAT, VERSION, totalLines, totalsOf, totalNotes } from './frame/frame-model.js';
 import { solveFrame } from './frame/frame-solve.js';
 import { cleanConcrete, concreteMaterial, stiffnessFactor, diaphragmsOf } from './frame/frame-concrete.js';   // 0.8 SU.1056
 import { cleanAnalysis } from './frame/frame-panel.js';
+import { lockAt } from './frame/frame-analytical.js';   // 0.14 MW.388: nodes the user locked
 import { op } from './model-ops.js';
 import { findSection } from './shapes/sections.js';
 import { add3 as add, cross3 as cross, dot3 as dot, len3 as len, scale3 as mul, sub3 as sub, unit3 as norm } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
@@ -141,6 +142,27 @@ export function readFrameElements(W, api, mid) {
     if (!o.Axis3) Z = cross(X, Y);
     return { X, Y, Z, O: coords(ref(o.LocalOrigin)), scale: s };
   };
+  /** BimCraft's own cut beam: { from (mm the first piece starts along the beam), len (mm, stored end to stored end) } | null. */
+  let beamSets = null;   // element id → its CadCraft_Beam set, read once
+  function beamLine(el) {
+    if (!beamSets) {
+      beamSets = new Map();
+      for (const rid of ids(W.IFCRELDEFINESBYPROPERTIES)) {
+        const rel = line(rid), ps = line(ref(rel.RelatingPropertyDefinition));
+        if (val(ps?.Name) === 'CadCraft_Beam') for (const o of rel.RelatedObjects || []) beamSets.set(ref(o), ps);
+      }
+    }
+    const ps = beamSets.get(el.expressID);
+    if (ps) {
+      const P = new Map((ps.HasProperties || []).map((h) => { const p = line(ref(h)); return [val(p?.Name), val(p?.NominalValue)]; }));
+      if (Math.abs(Number(P.get('Bulge')) || 0) > 0) return { curved: true };   // MW.419: a curved beam is left out of the frame (the check says how many were not read)
+      const from = Number(String(P.get('CutPieces') || '').split(':')[0]);
+      if (!P.get('CutPieces') || !Number.isFinite(from)) return null;
+      const len = Math.hypot(Number(P.get('BX')) - Number(P.get('AX')), Number(P.get('BY')) - Number(P.get('AY')));
+      return len > 0 ? { from: from * toMm, len: len * toMm } : null;
+    }
+    return null;
+  }
   function bodySolid(el) {
     const pds = line(ref(el.Representation));
     const reps = (pds?.Representations || []).map((r) => line(ref(r))).filter(Boolean);
@@ -163,6 +185,9 @@ export function readFrameElements(W, api, mid) {
     };
     for (const it of rep.Items || []) walk(ref(it), I4());
     if (found.some((f) => f.bad)) return { why: found.find((f) => f.bad).bad };
+    const full = beamLine(el);   // MW.271: a beam cut back at columns is analysed center to center
+    if (full?.curved) return { why: 'curved' };
+    if (full && found.length) return { ...found[0], full };
     if (found.length !== 1) return { why: found.length ? 'solids' : 'no-extrusion' };
     return found[0];
   }
@@ -284,6 +309,7 @@ export function readFrameElements(W, api, mid) {
     const s = polySection(prof.loops);
     const c0 = mul(apply(Mprof, [s.cu / toMm, s.cv / toMm, 0]), toMm);   // the centroid on the profile's plane, mm
     let a = c0, e = add(c0, mul(ext, depth));
+    if (b.full) { a = add(c0, mul(ext, -b.full.from)); e = add(a, mul(ext, b.full.len)); }
     if (dot(cross(U, V), ext) < 0) { [a, e] = [e, a]; }
     const loops = prof.loops.map((l) => l.map(([x, y]) => [x - s.cu, y - s.cv]));
     const rec = { kind: prof.kind, ...(prof.dims || {}), loops, name: prof.name || prof.kind };
@@ -367,15 +393,11 @@ function closest(p, o, q0, q1) {
   return { s, t, d: len(sub(add(p, mul(o, s)), add(q0, mul(w, t)))) };
 }
 
-/** The analytical model of the elements. */
-export function frameOfElements(elements, analysis, { name = '', slabs = [], walls = [] } = {}) {
-  const A = analysis;
-  const conc = cleanConcrete(A.concrete);   // 0.8 SU.1056
-  let nConc = 0, nCracked = 0;
-  const notes = [], skipped = [];
-  // 1. member ends carried onto the nearest other axis
+/** Each member's two ends, an end carried onto the nearest other axis where it frames into one. */
+function carryEnds(elements, locks = []) {
   const ends = elements.map((el) => [el.a.slice(), el.b.slice()]);
   let snapped = 0;
+  const moves = [];
   elements.forEach((el, k) => {
     for (const end of [0, 1]) {
       const E = end ? el.b : el.a, o = norm(end ? sub(el.b, el.a) : sub(el.a, el.b));
@@ -391,9 +413,32 @@ export function frameOfElements(elements, analysis, { name = '', slabs = [], wal
         const score = c.d + 0.01 * Math.abs(c.s);
         if (!best || score < best.score) best = { q, score };
       });
-      if (best && len(sub(best.q, E)) > 0.5) { ends[k][end] = best.q; snapped++; }
+      if (best && len(sub(best.q, E)) > 0.5) { ends[k][end] = best.q; snapped++; moves.push({ gid: el.gid, end: end ? 'end' : 'start', from: E.slice(), to: best.q.slice(), d: len(sub(best.q, E)) }); }
     }
   });
+  // 0.14 MW.388: a node the user locked keeps the place they gave it, whatever the model makes by itself (matched by where it is made)
+  if (locks.length) ends.forEach((pair) => pair.forEach((p, e) => { const l = lockAt(locks, p); if (l) pair[e] = l.at.slice(); }));
+  return { ends, snapped, moves };
+}
+
+/** GlobalId → the length (mm) the member has in the analysis (what a total load over several members is shared by). */
+export function analysedLengths(elements, locks = []) {
+  const { ends } = carryEnds(elements, locks);
+  return new Map(elements.map((el, k) => [el.gid, len(sub(ends[k][1], ends[k][0]))]).filter(([, L]) => L >= 1));
+}
+
+/** The analytical model of the elements. */
+export function frameOfElements(allElements, analysis, { name = '', slabs = [], walls = [] } = {}) {
+  const A = analysis;
+  const locks = A.locks || [];   // 0.14 MW.388: nodes the user locked ({ from, at }) and members left out (GlobalIds)
+  const gone = new Set(A.leave || []);
+  const elements = allElements.filter((e) => !gone.has(e.gid));
+  const leftOut = allElements.filter((e) => gone.has(e.gid)).map((e) => ({ gid: e.gid, id: e.id, name: e.name || e.gid }));
+  const conc = cleanConcrete(A.concrete);   // 0.8 SU.1056
+  let nConc = 0, nCracked = 0;
+  const notes = [], skipped = [];
+  // 1. member ends carried onto the nearest other axis
+  const { ends, snapped: carried, moves } = carryEnds(elements, locks);
   // 2. nodes and splits
   const nodes = [];
   const nodeAt = (p) => { for (const nd of nodes) if (len(sub(nd.p, p)) <= MERGE_TOL) return nd; const nd = { id: 'n' + (nodes.length + 1), p: [...p] }; nodes.push(nd); return nd; };
@@ -464,10 +509,12 @@ export function frameOfElements(elements, analysis, { name = '', slabs = [], wal
     if (!nd) continue;
     if (s.fix.some(Boolean)) supports.set(nd.id, s.fix); else supports.delete(nd.id);
   }
-  // 4. loads (by GlobalId, along the element's own line from its start)
+  // 4. loads (by GlobalId, along the element's own line from its start; a total force over several members becomes a line load on each)
+  const lengthOf = (gid) => parts.get(gid)?.at(-1)?.s1 ?? 0;
+  const totals = totalsOf(A.cases, lengthOf, (gid) => elements.find((e) => e.gid === gid)?.name || gid);
   const cases = A.cases.map((c) => {
     const loads = [];
-    for (const l of c.loads) {
+    for (const l of totalLines(c.loads, lengthOf)) {
       if (l.type === 'node') { const nd = nodes.find((x) => len(sub(x.p, l.at)) <= MERGE_TOL); if (nd) loads.push({ type: 'node', node: nd.id, F: l.F }); continue; }
       const list = parts.get(l.member);
       if (!list?.length) continue;
@@ -498,13 +545,16 @@ export function frameOfElements(elements, analysis, { name = '', slabs = [], wal
   if (nr) notes.push({ key: A.braces === 'pinned' ? 'frame.note.braces-pinned' : 'frame.note.braces-rigid', n: nr });
   if (own) notes.push({ key: 'frame.note.own-ends', n: own });
   if ((A.supports || []).length) notes.push({ key: 'frame.note.own-supports', n: A.supports.length });
-  if (snapped) notes.push({ key: 'frame.note.ifc-snapped', n: snapped });
+  if (carried) notes.push({ key: 'frame.note.ifc-snapped', n: carried });
   const approx = elements.filter((e) => e.approxJ).length;
   if (approx) notes.push({ key: 'frame.note.ifc-approx-j', n: approx });
   notes.push({ key: 'frame.note.ifc-material', n: 0 }, { key: 'frame.note.worklines', n: elements.length });
   if (nConc) notes.push({ key: nCracked ? 'frame.note.concrete-cracked' : 'frame.note.concrete-gross', n: nConc });
   if (skipped.length) notes.push({ key: 'frame.note.skipped', n: skipped.length });
-  return { model, parts, nodes, skipped, notes, warnings, snapped };
+  notes.push(...totalNotes(totals));
+  if (leftOut.length) notes.push({ key: 'frame.note.left-out', n: leftOut.length });
+  if (locks.length) notes.push({ key: 'frame.note.locked', n: locks.length });
+  return { model, parts, nodes, skipped, notes, warnings, snapped: carried, totals, moves, leftOut, locks };
 }
 
 /** 0.8 SU.1056: the sections the model's members use, with their properties (the Concrete block sets up a rectangle from A and Iy). */
@@ -519,6 +569,8 @@ export function analyseIfc(W, api, mid, analysis, { name = '' } = {}) {
   const frame = frameOfElements(r.elements, analysis, { name, slabs: r.slabs, walls: r.walls });
   frame.skipped.push(...r.skipped.map((s) => ({ id: s.gid, why: s.why, cls: s.cls })));
   if (r.skipped.length) frame.notes.push({ key: 'frame.note.ifc-not-read', n: r.skipped.length });
+  const nCurved = r.skipped.filter((s) => s.why === 'curved').length;   // MW.419: the curved beams left out, counted
+  if (nCurved) frame.notes.push({ key: 'frame.note.ifc-curved', n: nCurved });
   frame.elements = r.elements;
   return { frame, sol: solveFrame(frame.model) };
 }

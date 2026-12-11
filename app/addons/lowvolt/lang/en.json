@@ -1,4 +1,5 @@
 {
+  "@rule": "Metadata for people and agents, not a string. Never put HTML or angle-bracket tags in any value here (no <robot>, </tag> or <id>). Write a placeholder as {name}, and quote a tag name in plain quotes. The translator refuses text that looks like HTML, so such a key can never be translated.",
  "lowvolt.name": "Low-voltage calculation",
  "lowvolt.notice": "A calculation aid, not an approval or a certificate. No standard was read for it: every limit is a figure you can change, and no cable capacity table is included. A qualified electrical engineer must check the design, and the rules in force where you build apply. We accept no liability for what is built from it.",
  "lowvolt.total": "Demand at the supply: {kw} kW, {kva} kVA.",
@@ -186,6 +187,7 @@
  "lowvolt.read.none": "not checked against the standard",
  "lowvolt.read.secondary": "read in a paper that quotes it, not in the standard",
  "lowvolt.read.primary": "read in the standard",
+ "lowvolt.read.standard": "read in the standard",
  "lowvolt.col.board": "Board",
  "lowvolt.col.number": "No.",
  "lowvolt.col.name": "Circuit",

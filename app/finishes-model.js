@@ -18,13 +18,19 @@
  *   finishSchedules(doc, snap, loopsFor, { fmtLen, fmtArea, fmtVol, t, unit, measure }) → { roomfinishes, wallfinishes, zonefinishes, finishtotals, wallpaper? }
  *       wallpaper (0.13 MW.53, only when a finish is sold in rolls): strips, short pieces and rolls per room and finish, and
  *       `cutplan` { head, rows } the plan piece by piece (the host writes it as CSV)
+ *       finishmaterials (0.14 MW.220, only when there is something to buy): adhesive, grout and spacers by room and finish, paint and
+ *       primer in litres and cans, door casings by length and stock pieces, jamb extensions. `faces` hands in the tiled wall-face
+ *       zones (finishes/wall-finishes.js): [{ room: label, name, net, materials, ids }]
+ *   casingInputs(snap) → the doors and windows as quantities/casings.js takes them
  *       each a table of tables/table.js (head, cols, rows, vals, ids, cellIds, total, note, title)
  */
 import { ids as idsOf } from './ifc-util.js';
 import { ModelWriter } from './model-write.js';
 import { loopAt } from './model-rooms.js';
 import { wallType, typeName } from './model-walls.js';
-import { cleanFinishes, emptyFinishes, roomFinishes, FINISH_FORMAT } from './quantities/finishes.js';
+import { cleanFinishes, emptyFinishes, roomFinishes, finishById, sumMaterials, sumPaint, FINISH_FORMAT } from './quantities/finishes.js';
+import { casingsOf } from './quantities/casings.js';
+import { setOut } from './finishes/lib/tiles.js';
 import { stripsFor, cutPlan } from './quantities/rolls.js';
 import { cross2 as cross, dot2 as dot, sub2 as sub } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 
@@ -133,12 +139,12 @@ export function roomInputs(snap, loopsFor) {
 export function finishData(doc, snap, loopsFor, measure = null) {
   const rooms = roomInputs(snap, loopsFor);
   const rules = measure?.rules ? { 'finish.wall': measure.rules['finish.wall'] || null, 'finish.ceiling': measure.rules['finish.ceiling'] || null } : {};
-  return { rooms, result: roomFinishes(doc, rooms, { rules }) };
+  return { rooms, result: roomFinishes(doc, rooms, { rules, setOut }) };
 }
 
 // ---------------------------------------------------------------------------------------------- the schedules
 const col = (id, kind = 'text', role = null, sum = true) => ({ id, kind, ...(role ? { role } : {}), ...(sum ? {} : { sum: false }) });
-export function finishSchedules(doc, snap, loopsFor, { fmtLen, fmtArea, fmtVol, t, unit = '', measure = null }) {
+export function finishSchedules(doc, snap, loopsFor, { fmtLen, fmtArea, fmtVol, t, unit = '', measure = null, faces = [] }) {
   const { rooms, result } = finishData(doc, snap, loopsFor, measure);
   const H = (s) => (unit ? s + ' (' + unit + ')' : s);
   const levelName = (id) => snap.levels.find((l) => l.id === id)?.name || '';
@@ -149,7 +155,9 @@ export function finishSchedules(doc, snap, loopsFor, { fmtLen, fmtArea, fmtVol, 
   const G = t('model.sch.grossarea'), D = t('model.sch.deductions'), N = t('model.sch.netarea'), TOTAL = t('model.sch.total');
   const n0 = (x, k) => (x ? (x.estimated && k === 'whole' ? '' : (x.estimated ? '≈ ' : '') + String(x[k])) : '');
   const sum = (list, f) => list.reduce((s, x) => s + (f(x) || 0), 0);
-  const note = t('fin.rule') + (result.rows.some((r) => r.tiles?.estimated) ? ' ' + t('fin.rule.estimated') : '') + (measure ? ' ' + measure.line : '');
+  const offcuts = result.rows.some((r) => r.tiles?.saved !== undefined);
+  const note = t('fin.rule') + (result.rows.some((r) => r.tiles?.estimated) ? ' ' + t('fin.rule.estimated') : '')
+    + (rooms.some((r) => doc.rooms[r.key]?.pattern) ? ' ' + t('fin.rule.pattern') : '') + (offcuts ? ' ' + t('fin.rule.offcuts') : '') + (doc.casings ? ' ' + t('fin.rule.casingskirting') : '') + (measure ? ' ' + measure.line : '');
   const idsOfRows = (list) => [...new Set(list.flatMap((r) => (r.surface === 'wall' && r.wall ? [wallByGuid.get(r.wall)?.id] : r.surface === 'ceiling' && roomOf.get(r.room)?.ceilingId ? [roomOf.get(r.room).ceilingId] : [roomOf.get(r.room)?.id])).filter((x) => x !== undefined && x !== null))];
 
   // ---- by room
@@ -214,8 +222,100 @@ export function finishSchedules(doc, snap, loopsFor, { fmtLen, fmtArea, fmtVol, 
     total: [TOTAL, '', fmtArea(sum(tot, (g) => g.net)), '', '', '', '', tot.some((g) => g.substrate) ? fmtVol(sum(tot, (g) => g.substrate?.volume)) : '', ''],
     note,
   };
+  if (offcuts) {   // one more column at the end, only when a finish uses its offcuts
+    finishtotals.head.push(t('fin.h.saved')); finishtotals.cols.push(col('saved', 'count')); finishtotals.total.push('');
+    tot.forEach((g, i) => { finishtotals.rows[i].push(g.tiles?.saved !== undefined ? String(g.tiles.saved) : ''); finishtotals.vals[i].push(g.tiles?.saved ?? null); });
+  }
   const wallpaper = wallpaperSchedule(doc, rooms, { fmtLen, t, H, note, label, TOTAL, roomOf, wallName });
-  return { roomfinishes, wallfinishes, zonefinishes, finishtotals, ...(wallpaper ? { wallpaper } : {}), data: { rooms, result } };
+  const finishmaterials = materialSchedule(doc, snap, rooms, result, { fmtLen, fmtArea, t, H, label, TOTAL, roomOf, faces, idsOfRows });
+  return { roomfinishes, wallfinishes, zonefinishes, finishtotals, ...(wallpaper ? { wallpaper } : {}), ...(finishmaterials ? { finishmaterials } : {}), data: { rooms, result } };
+}
+
+// ---------------------------------------------------------------------------------------------- finishing materials (0.14 MW.220)
+/** The doors and windows with what casings need: the wall's thickness and whether it is an outer wall; a Library frame's own depth. */
+export function casingInputs(snap) {
+  const walls = new Map(snap.walls.map((w) => [w.id, w]));
+  return (snap.openings || []).map((o) => {
+    const w = walls.get(o.wall), f = o.library?.frame;
+    if (!w) return null;
+    const own = f && f.depth > 0 ? ((f.stretch || []).includes('y') ? w.t : f.depth) : null;   // a frame that stretches to its wall needs no extension
+    return { id: o.id, kind: o.kind, mark: o.mark || o.name || '', storey: o.storey, width: o.width, height: o.height, wall: w.t, exterior: !!(w.assembly || wallType(w.typeKey))?.exterior, ...(own ? { frame: own } : {}) };
+  }).filter(Boolean);
+}
+const round2 = (x) => (Math.round(x * 100) / 100).toFixed(2);
+function materialSchedule(doc, snap, rooms, result, { fmtLen, fmtArea, t, H, label, TOTAL, roomOf, faces, idsOfRows }) {
+  const col = (id, kind = 'text', role = null) => ({ id, kind, ...(role ? { role } : {}), sum: false });
+  const rows = [], vals = [], ids = [];
+  let estimated = false, noThickness = false;
+  const line = (item, where, finish, v, els) => {
+    const { area = null, length = null, litres = null, kg = null, count = null, buy = '' } = v;
+    rows.push([t('fin.mat.' + item), where, finish, area === null ? '' : fmtArea(area), length === null ? '' : fmtLen(length), litres === null ? '' : round2(litres), kg === null ? '' : round2(kg), count === null ? '' : String(count), buy]);
+    vals.push([null, null, null, area, length, litres, kg, count, null]);
+    ids.push(els);
+  };
+  const cans = (list) => list.map((c) => c.n + ' × ' + c.size + ' L').join(' + ');   // i18n-ignore: L is the litre's symbol
+  const packs = (m) => t('fin.mat.packs', { n: m.packs, size: m.pack });
+  const tileLines = (where, name, net, m, els, total) => {
+    estimated = estimated || m.estimated;
+    if (m.grout === null) noThickness = true;
+    line('adhesive', where, name, { area: net, kg: m.adhesive }, els);
+    line('grout', where, name, { area: net, litres: m.grout === null ? null : m.grout / 1e6, kg: m.groutKg }, els);
+    line('spacers', where, name, { count: m.spacers, buy: total ? packs(m) : '' }, els);
+  };
+  const paintLines = (where, name, p, els) => {
+    line('paint', where, name, { area: p.area, litres: p.litres, buy: cans(p.cans) }, els);
+    if (p.primer > 0) line('primer', where, name, { area: p.area, litres: p.primer, buy: cans(p.primerCans) }, els);
+  };
+  // ---- by finish, room by room, then the finish's total
+  const done = result.totals.filter((g) => g.materials || g.paint);
+  for (const g of done) {
+    const finish = finishById(doc, g.finish), mine = result.rows.filter((r) => r.finish?.id === g.finish);
+    for (const room of rooms) {
+      const here = mine.filter((r) => r.room === room.key);
+      if (!here.length) continue;
+      const els = idsOfRows(here), net = here.reduce((s, r) => s + r.net, 0), m = sumMaterials(here), p = sumPaint(here, finish);
+      if (m) tileLines(label(room), g.name, net, m, els, true);
+      if (p) paintLines(label(room), g.name, p, els);
+    }
+    if (new Set(mine.map((r) => r.room)).size > 1) {
+      const els = idsOfRows(mine), where = t('fin.mat.total');
+      if (g.materials) tileLines(where, g.name, g.net, g.materials, els, true);
+      if (g.paint) paintLines(where, g.name, g.paint, els);
+    }
+  }
+  // ---- tiled zones drawn on wall faces
+  const byFace = new Map();
+  for (const f of faces || []) {
+    const k = f.room + '\u0000' + f.name;
+    if (!byFace.has(k)) byFace.set(k, { room: f.room, name: f.name, net: 0, list: [], ids: new Set() });
+    const g = byFace.get(k); g.net += f.net; g.list.push(f); for (const i of f.ids) g.ids.add(i);
+  }
+  for (const g of byFace.values()) { const m = sumMaterials(g.list); if (m) tileLines(g.room, t('fin.mat.onfaces', { name: g.name }), g.net, m, [...g.ids], true); }
+  // ---- casings and jamb extensions
+  if (doc.casings) {
+    const inputs = casingInputs(snap), by = new Map(inputs.map((o) => [o.id, o])), c = casingsOf(inputs, doc.casings);
+    const level = (id) => snap.levels.find((l) => l.id === id)?.name || '';
+    const who = (o) => [o.mark || t('fin.mat.' + o.kind), level(o.storey)].filter(Boolean).join(', ');
+    const kind = t('fin.mat.casingof', { width: fmtLen(doc.casings.width) });
+    for (const r of c.rows) {
+      const o = by.get(r.id);
+      line('casing', who(o), kind, { length: r.length, count: null, buy: t(r.sides === 2 ? 'fin.mat.sides2' : 'fin.mat.sides1') }, [r.id]);
+      if (r.jamb) line('jamb', who(o), t('fin.mat.jambof', { width: fmtLen(r.jamb.width) }), { length: r.jamb.length }, [r.id]);
+    }
+    if (c.rows.length) {
+      line('casing', t('fin.mat.total'), kind, { length: c.length, count: c.pieces, buy: t('fin.mat.lengths', { n: c.pieces, size: fmtLen(doc.casings.stock) }) }, c.rows.map((r) => r.id));
+      if (c.jambLength) line('jamb', t('fin.mat.total'), '', { length: c.jambLength }, c.rows.filter((r) => r.jamb).map((r) => r.id));
+    }
+  }
+  if (!rows.length) return null;
+  return {
+    title: t('fin.sch.materials'),
+    head: [t('fin.mat.h.item'), t('fin.mat.h.where'), t('qty.sch.finish'), t('model.sch.netarea'), H(t('model.prop.length')), t('fin.mat.h.litres'), t('fin.mat.h.kg'), t('fin.mat.h.count'), t('fin.mat.h.buy')],
+    cols: [col('item', 'text', 'type'), col('where'), col('finish'), col('net', 'area'), col('length', 'length'), col('liters', 'number'), col('kg', 'number'), col('count', 'number'), col('buy')],
+    rows, vals, ids,
+    total: [TOTAL, '', '', '', '', '', '', '', ''],
+    note: t('fin.mat.rule') + (estimated ? ' ' + t('fin.mat.rule.estimated') : '') + (noThickness ? ' ' + t('fin.mat.rule.nothickness') : '') + (doc.casings ? ' ' + t('fin.mat.rule.casings') : ''),
+  };
 }
 
 // ---------------------------------------------------------------------------------------------- wallpaper in rolls (0.13 MW.53)

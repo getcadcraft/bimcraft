@@ -118,7 +118,7 @@ export function mountWallJoins(modelUi) {
   // ---- the Join style row: the style of the corner clicked last, and Next ----
   const bar = A.root.querySelector('[data-mopts="wall"]')?.parentElement;
   if (bar) {
-    ui.style = el('select', { className: 'bc-mb-select', 'data-join-style': '', 'aria-label': t('walls.join.style'), disabled: true }, ...['mitre', 'butt', 'square'].map((s) => el('option', { value: s }, styleName(s))));
+    ui.style = el('select', { className: 'bc-mb-select field-cc', 'data-join-style': '', 'aria-label': t('walls.join.style'), disabled: true }, ...['mitre', 'butt', 'square'].map((s) => el('option', { value: s }, styleName(s))));
     ui.style.addEventListener('change', () => { const j = picked(); if (j && j.can === 'style') apply(j, { style: ui.style.value, through: j.through || j.a }); });
     ui.next = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-join-next': '', title: t('walls.join.next.title'), disabled: true }, t('walls.join.next'));
     ui.next.addEventListener('click', next);

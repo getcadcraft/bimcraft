@@ -16,7 +16,15 @@ Choose {{ui:Pens}}. Say what the pen is for: all walls, all doors, all windows, 
 
 ### Line style
 
-In the Pens row, **Line style** turns a plan's ruled lines into a hand-drawn look: Steady hand, Loose, Pencil or Ink. **Strength** sets how uneven the lines are; at 0 the drawing is the ruled one. Walls, doors and windows, drafting lines and cut elements waver a little and overshoot at the corners; room names and dimension figures stay sharp. The waver is sized in millimeters on paper, so 1:50 and 1:200 look alike, and a line is drawn the same way on every redraw. The style is kept in the model with the view, one undo step, and Duplicate carries it. Weight, dash and color still come from the pens. Picking, snapping and measuring use the true lines. Built so far for the floor plan on screen only; sections, elevations, sheets, the PDF and SVG draw ruled, and DWG and DXF always write ruled lines.
+**Line style** turns a view's ruled lines into a hand-drawn look: Steady hand, Loose, Pencil or Ink. **Strength** sets how uneven the lines are; at 0 the drawing is the ruled one. For a floor plan, ceiling plan or callout it is in the Pens row; for an elevation or a section it is in the bar of that view.
+
+In a plan, walls, doors and windows, drafting lines and cut elements waver a little and overshoot at the corners. In an elevation or a section, the lines you see beyond (openings among them), the cut outlines and the ground line do. Room names, notes and dimension figures, dimension lines, fills, hatches and grid lines stay ruled.
+
+The waver is sized in millimeters on paper, and a line is drawn the same way on every redraw, on the sheet and in the PDF. A view with no scale of its own is drawn on screen as at 1:50. The style is kept in the model with the view, one undo step, and Duplicate carries it. Weight, dash and color still come from the pens. Picking, snapping and measuring use the true lines.
+
+A callout follows the view it was drawn from until you choose a style for it; choose Ruled to keep it ruled. A view template can set the line style of the plans that use it. A takeoff sheet for TakeoffCraft is always ruled.
+
+**Written ruled:** DWG and DXF carry the true geometry, and the export window says so. A plan drawn from the file alone by an assistant or the command line (PDF or SVG) is ruled too. The 3D view and room (interior) elevations do not change.
 
 ## A stair from a sketch
 

@@ -141,6 +141,16 @@ function whole(spec) {
   if (!on && spec.border === undefined) s.border = false;
   return s;
 }
+/** MW.271: a system made again, or a new one beside `like`, inside a running writer (line-elements.js). */
+export function setCurtainIn(w, c) { writeCurtain(w, c); return c.id; }
+export function copyCurtainIn(w, like, guid) {
+  const st = w.api.GetLine(w.mid, like.storey, false);
+  const id = w.make('IFCCURTAINWALL', guid, w.ownerHistory(), w.L(tr('curtain.system')), null, null, w.H(w.placeAt(st.ObjectPlacement.value, 0, 0, 0, 0)), null, null, ...(w.v4 ? ['NOTDEFINED'] : []));
+  w.noteGuid(guid, id);
+  w.contain(id, like.storey);
+  writeCurtain(w, { ...like, id, guid });
+  return id;
+}
 export function placeCurtain(spec) {
   const s0 = { ...spec };
   return op((w) => {

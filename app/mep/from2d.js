@@ -8,7 +8,11 @@
  *   { type: 'insert', x, y, rot (radians), mep: { role: 'equip', eq, p: { a, b }, svc, size, [z], [uid] } }          equipment
  *   { type: 'poly', pts: [{ x, y, b? }] | [[x, y, b?]…], mep: { role: 'cl', r, k, mode, svc, size, [kind], [z], [ends] } }  a run drawn single-line or flexible
  *   { type: 'line', x1, y1, x2, y2, mep: { role: 'edge', o: ±1, w, r, k, mode: 'double', svc, size, … } }                  a double-line run's edges
- * (arcs and joints of a double-line run, flow arrows and in-line symbols are not read: the run is rebuilt from its straight edges.)
+ *   { type: 'insert', x, y, mep: { role: 'sym', sym, r (its run), gap, svc, size } }                                  an in-line symbol on a run
+ * (arcs and joints of a double-line run and flow arrows are not read: the run is rebuilt from its straight edges.)
+ * Valve symbols BimCraft has a kind for (SYM_VALVE: radiator valves TRV and lockshield, the other pipe valves, the strainer, volume and
+ * fire dampers) become in-line components of their run, where they are drawn; one that does not fit there is slid along the pipe to
+ * the nearest place that does. A run a symbol cut in two is joined again first.
  * `entitiesFromModel(model)` makes that list from a DXF read by dxf-model.js (the add-on's record is the xdata of the object under
  * the application name MEPDRAFT: its 1000 strings joined are the record's JSON; also read when it already sits as `e.mep` or as
  * `e.xd.mepdraft = { data }`), `entitiesFromJson(text)` from a JSON list of the form above ({ entities: [...] } or a bare list).
@@ -26,6 +30,7 @@ import './equip-more.js';
 import { EQUIPMENT, equipmentDefaults, portsAt, placeEquipment } from './equipment.js';
 import { runDefaults, planLayout, placeRun, sectionOf, DUCT_SYSTEMS, PIPE_SYSTEMS } from '../mep-model.js';
 import { sizesFor, pipeSize } from './pipes.js';
+import { inlineLength } from './inline.js';
 import { mergeJournals } from '../model-ui.js';
 
 const IN = 25.4, R2D = 180 / Math.PI;
@@ -35,6 +40,8 @@ export const SERVICE_SYSTEM = { HF: 'hhw', HR: 'hhw', CHF: 'chw', CHR: 'chw', DC
 /** Height of the underside above the floor when the record has no z (CadCraft's equipMount, lib/mep2d/equipment.js). */
 const MOUNT = { boiler_wall: 1200, radiator: 150, manifold: 1200, diffuser: 2700, diffuser_round: 2700, linear: 2700, register: 2100, grille: 2100, fancoil: 2400 };
 
+/** CadCraft's in-line symbol keys (lib/mep2d/symbols.js) → BimCraft's in-line components (mep/inline.js). The others are left out. */
+export const SYM_VALVE = { trv: 'trv', lockshield: 'lockshield', gate: 'gate', ball: 'ball', globe: 'globe', butterfly: 'butterfly', check: 'check', balancing: 'balancing', control: 'control', strainer: 'strainer', damper: 'damper-volume', firedamper: 'damper-fire' };
 /**
  * The 2D key → BimCraft kind, its values from the 2D sizes (a, b in mm), where the 3D origin sits against the 2D insert point, and the
  * 2D port names → BimCraft port names. `at` = [local x, local y] of the 3D origin in the 2D symbol's frame; `turn` = extra degrees.
@@ -131,6 +138,49 @@ function centreFromEdges(lines, w) {
   return pts;
 }
 
+/** The pieces of one run's centre line (cut apart by symbols) joined end to end; a piece farther than `gap` from the rest is left out. */
+function joinPieces(pieces, gap) {
+  let line = pieces[0];
+  const rest = pieces.slice(1), d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  while (rest.length) {
+    let best = null;
+    rest.forEach((q, i) => {
+      for (const [dist, join] of [[d(line[line.length - 1], q[0]), () => [...line, ...q]], [d(line[line.length - 1], q[q.length - 1]), () => [...line, ...q.slice().reverse()]], [d(line[0], q[q.length - 1]), () => [...q, ...line]], [d(line[0], q[0]), () => [...q.slice().reverse(), ...line]]]) {
+        if (dist <= gap && (!best || dist < best.dist)) best = { dist, join, i };
+      }
+    });
+    if (!best) break;
+    line = best.join();
+    rest.splice(best.i, 1);
+  }
+  return line;
+}
+/** A double-line run's edges in drawing order again (a cut adds its two halves at the end of the drawing). Directions are kept. */
+function inOrder(lines) {
+  const d = (a, b) => Math.hypot(a.x2 - b.x1, a.y2 - b.y1);
+  const rest = lines.slice();
+  const lead = (l) => Math.min(...lines.filter((o) => o !== l).map((o) => d(o, l)), Infinity);   // how near another edge ends to this one's start
+  rest.sort((a, b) => lead(b) - lead(a));
+  const out = [rest.shift()];
+  while (rest.length) { const last = out[out.length - 1]; let j = 0; for (let i = 1; i < rest.length; i++) if (d(last, rest[i]) < d(last, rest[j])) j = i; out.push(...rest.splice(j, 1)); }
+  return out;
+}
+/** Distance along a run (mm) of the point of its non-upright legs nearest a plan point, or null. */
+function alongRun(points, at) {
+  let best = null, s = 0;
+  for (let i = 0; i + 1 < points.length; i++) {
+    const a = points[i], b = points[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy, L = Math.hypot(dx, dy, b[2] - a[2]);
+    if (L2 > 1) {
+      const t = Math.max(0, Math.min(1, ((at[0] - a[0]) * dx + (at[1] - a[1]) * dy) / L2)), off = Math.hypot(a[0] + dx * t - at[0], a[1] + dy * t - at[1]);
+      if (!best || off < best.off) best = { off, s: s + t * L };
+    }
+    s += L;
+  }
+  return best ? best.s : null;
+}
+/** Valves of one run must not lie in one another. */
+const apart = (valves, run) => valves.every((v, i) => !i || v.s - valves[i - 1].s >= (inlineLength(v.kind, sectionOf(run)) + inlineLength(valves[i - 1].kind, sectionOf(run))) / 2);
+
 // ---- sizes ----
 function pipeSizeFor(label, system) {
   const d = runDefaults('pipe', system), sizes = sizesFor(d.mat, d.cls);
@@ -173,7 +223,7 @@ export function planFrom2d(entities, o = {}) {
   const k = num(o.unitsMm, 1) || 1, zDuct = num(o.zDuct, 2700), zPipe = num(o.zPipe, 300), zEquip = o.zEquip || {};
   const skipped = new Map();
   const skip = (what, why) => { const key = what + '|' + why; if (!skipped.has(key)) skipped.set(key, { what, why, n: 0 }); skipped.get(key).n++; };
-  const equipment = [], byUid = new Map(), runsIn = new Map();
+  const equipment = [], byUid = new Map(), runsIn = new Map(), symsIn = new Map();
   for (const e of entities || []) {
     const m = e.mep;
     if (!m) continue;
@@ -193,10 +243,16 @@ export function planFrom2d(entities, o = {}) {
       for (const key of [m.uid, m.id, m.u, e.id, e.key, e.handle]) if (key !== undefined && key !== null && key !== '') byUid.set(String(key), spec);
     } else if (m.role === 'cl' || m.role === 'edge') {
       const id = String(m.r ?? '');
-      if (!runsIn.has(id)) runsIn.set(id, { rec: m, cl: null, edges: [] });
+      if (!runsIn.has(id)) runsIn.set(id, { rec: m, cls: [], edges: [] });
       const g = runsIn.get(id);
-      if (m.role === 'cl') g.cl = e; else if (e.type === 'line' && m.o > 0) g.edges.push(e);
-    } else if (m.role === 'sym') skip(String(m.sym || 'symbol'), 'mep.f2d.why.sym');
+      if (m.role === 'cl') g.cls.push(e); else if (e.type === 'line' && m.o > 0) g.edges.push(e);
+    } else if (m.role === 'sym') {
+      const kind = SYM_VALVE[m.sym], id = String(m.r ?? '');
+      if (!kind) { skip(String(m.sym || 'symbol'), 'mep.f2d.why.sym'); continue; }
+      if (!id) { skip(m.sym, 'mep.f2d.why.symfree'); continue; }
+      if (!symsIn.has(id)) symsIn.set(id, []);
+      symsIn.get(id).push({ sym: m.sym, kind, at: [num(e.x) * k, num(e.y) * k], gap: num(m.gap) });
+    }
     // elbows, joints, run ends, flow arrows, tags: part of how a run is drawn, not read
   }
 
@@ -211,16 +267,17 @@ export function planFrom2d(entities, o = {}) {
   for (const [id, g] of runsIn) {
     const m = g.rec, isDuct = m.k === 'duct', label = isDuct ? 'duct' : 'pipe';
     let p2 = null;
-    if (g.cl && g.cl.type === 'poly') p2 = ptsOf(g.cl.pts);
-    else if (g.cl && g.cl.type === 'line') p2 = [[num(g.cl.x1), num(g.cl.y1)], [num(g.cl.x2), num(g.cl.y2)]];
-    else if (g.edges.length) p2 = centreFromEdges(g.edges, num(m.w) * 1);
+    const syms = symsIn.get(id) || [];
+    const pieces = g.cls.map((c) => (c.type === 'poly' ? ptsOf(c.pts) : [[num(c.x1), num(c.y1)], [num(c.x2), num(c.y2)]])).filter((q) => q.length >= 2);
+    if (pieces.length) p2 = joinPieces(pieces, syms.length ? Math.max(...syms.map((s) => s.gap)) * 1.5 + 2 : 2);
+    else if (g.edges.length) p2 = centreFromEdges(syms.length ? inOrder(g.edges) : g.edges, num(m.w) * 1);
     p2 = p2 ? dedupe(p2) : null;
     if (!p2 || p2.length < 2) { skip(label + ' ' + (m.svc || ''), 'mep.f2d.why.geometry'); continue; }
     p2 = simplify(p2).map((q) => [q[0] * k, q[1] * k]);
     const system = SERVICE_SYSTEM[String(m.svc || '').toUpperCase()];
     if (!system || (isDuct ? !DUCT_SYSTEMS[system] : !PIPE_SYSTEMS[system])) { skip(label + ' ' + (m.svc || '?'), 'mep.f2d.why.service'); continue; }
     const z = Number.isFinite(Number(m.z)) && m.z !== '' && m.z !== null ? Number(m.z) : isDuct ? zDuct : zPipe;
-    const spec = { kind: isDuct ? 'duct' : 'pipe', system, points: p2.map((q) => [q[0], q[1], z]), ends: [null, null], joined: [false, false], r2d: id };
+    const spec = { kind: isDuct ? 'duct' : 'pipe', system, points: p2.map((q) => [q[0], q[1], z]), ends: [null, null], joined: [false, false], r2d: id, syms };
     if (isDuct) {
       const ds = ductSizeFor(m);
       if (!ds || ds.w < 50 || ds.h < 50) { skip('duct ' + (m.size || ''), 'mep.f2d.why.size'); continue; }
@@ -262,7 +319,7 @@ export function planFrom2d(entities, o = {}) {
     if (r.portAt?.[1] && Math.hypot(pts[n][0] - r.portAt[1][0], pts[n][1] - r.portAt[1][1]) < 5) pts[n] = r.portAt[1].slice();
     return pts;
   };
-  const okAlone = (r) => { try { planLayout([{ ...r, guid: 'x', valves: [] }]); return true; } catch (e) { return e.key || String(e.message); } };
+  const okAlone = (r) => { try { planLayout([{ ...r, guid: 'x', valves: r.valves || [] }]); return true; } catch (e) { return e.key || String(e.message); } };
   const final = [];
   for (const r of runs) {
     const plain = { ...r, points: r.points };
@@ -275,13 +332,29 @@ export function planFrom2d(entities, o = {}) {
     if (!use) { skip((r.kind === 'duct' ? 'duct ' : 'pipe ') + r.system, 'mep.f2d.why.layout'); continue; }
     if (why) skip((r.kind === 'duct' ? 'duct ' : 'pipe ') + r.system, 'mep.f2d.why.notjoined');
     delete use.portAt;
+    // the run's valves, each where its symbol was drawn, else the nearest place along the pipe where it fits
+    use = { ...use, valves: [] };
+    for (const v of use.syms) {
+      const s0 = alongRun(use.points, v.at);
+      let placed = null;
+      for (let d = 0; d <= 1500 && placed === null && s0 !== null; d += 25) {
+        for (const s of d ? [s0 - d, s0 + d] : [s0]) {
+          if (s <= 0) continue;
+          const valves = [...use.valves, { s: Math.round(s * 1000) / 1000, kind: v.kind }].sort((a, b) => a.s - b.s);
+          if (apart(valves, use) && okAlone({ ...use, valves }) === true) { use.valves = valves; placed = d; break; }
+        }
+      }
+      if (placed === null) skip(v.sym, 'mep.f2d.why.valvefit');
+    }
     final.push(use);
   }
+  for (const [id, list] of symsIn) if (!final.some((r) => r.r2d === id)) for (const v of list) skip(v.sym, 'mep.f2d.why.valvefit');
   // all together: a run that makes the whole fail goes (one at a time, at most the number of runs)
   let all = final.slice();
   for (let i = 0; i < final.length && all.length; i++) {
-    try { planLayout(all.map((r) => ({ ...r, guid: r.r2d, valves: [] }))); break; } catch (e) {
+    try { planLayout(all.map((r) => ({ ...r, guid: r.r2d }))); break; } catch (e) {
       const bad = e.detail?.run ? all.find((r) => r.r2d === e.detail.run) : null;
+      if (bad && bad.valves.length) { for (const v of bad.valves) skip(v.kind, 'mep.f2d.why.valvefit'); bad.valves = []; i--; continue; }   // its valves go before the run does
       if (!bad) { skip('runs', 'mep.f2d.why.layout'); all = []; break; }
       all = all.filter((r) => r !== bad); skip((bad.kind === 'duct' ? 'duct ' : 'pipe ') + bad.system, 'mep.f2d.why.layout');
     }
@@ -295,8 +368,8 @@ export function planFrom2d(entities, o = {}) {
   }
   const joined = all.reduce((n, r) => n + r.joined.filter(Boolean).length, 0);
   return {
-    equipment: equipment.map(({ map, c2d, rot2d, ab, ports, ...s }) => s), runs: all.map(({ r2d, joined: j, ...s }) => ({ ...s, joined: j })), skipped: [...skipped.values()],
-    summary: { equipment: equipment.length, runs: all.length, joined, flex: all.filter((r) => r.flex).length, pipes: all.filter((r) => r.kind === 'pipe').length, ducts: all.filter((r) => r.kind === 'duct').length, skipped: [...skipped.values()].reduce((n, x) => n + x.n, 0) },
+    equipment: equipment.map(({ map, c2d, rot2d, ab, ports, ...s }) => s), runs: all.map(({ r2d, syms, joined: j, ...s }) => ({ ...s, joined: j })), skipped: [...skipped.values()],
+    summary: { equipment: equipment.length, runs: all.length, joined, valves: all.reduce((n, r) => n + r.valves.length, 0), flex: all.filter((r) => r.flex).length, pipes: all.filter((r) => r.kind === 'pipe').length, ducts: all.filter((r) => r.kind === 'duct').length, skipped: [...skipped.values()].reduce((n, x) => n + x.n, 0) },
   };
 }
 
@@ -304,7 +377,7 @@ export function planFrom2d(entities, o = {}) {
 export function buildFrom2d(plan, storey) {
   const ops = [
     ...plan.equipment.map((e) => placeEquipment({ storey, kind: e.kind, values: e.values, x: e.x, y: e.y, z: e.z, rot: e.rot, tag: e.tag, guid: e.guid })),
-    ...plan.runs.map((r) => { const { joined, ...spec } = r; return placeRun({ ...spec, storey, flow: spec.flow || 0, ends: spec.ends, valves: [] }); }),
+    ...plan.runs.map((r) => { const { joined, ...spec } = r; return placeRun({ ...spec, storey, flow: spec.flow || 0, ends: spec.ends, valves: spec.valves || [] }); }),
   ];
   return (ed) => {
     let r = null;

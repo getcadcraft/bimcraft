@@ -24,6 +24,8 @@ The plan cuts the level 4'-0" (1200 mm) above its floor, as a floor plan does. S
 1. Click {{ui:Wall}} (or press {{key:W}}).
 2. Choose the wall type in the first list, for example **Exterior 2×6** or **Interior 2×4**.
 3. Choose its height: **Up to the level above** (the wall follows if that level moves), **Up to** a level further up for a wall that runs through several levels (a stair hall, a double-height room, a tall gable), or **Fixed height** and type it. A wall like that belongs to the level you drew it on; the plans of the levels it passes show it lighter, the rooms there close against it, and you can click doors and windows into it from those plans (a door stands on that level's floor). To move or reshape the wall itself, go to the level it starts on.
+
+   Pick the wall on its own level and use **Show on levels** in Properties to choose which plans show it: **Every level it passes** (the default), **Home level only**, or **Chosen levels** with a tick for each level it passes. **Drawn there as** sets the look on those plans: **Lighter** (the default), **Cut** (drawn like that level's own walls, with its fills and pens; you can click it there, but moving or reshaping it is refused until you go to its own level, and Properties has a button for that) or **Outline only**. A wall type made in the type editor can carry the same two choices; a wall follows its type until you change its own value (**By type**). The 3D view does not change. Columns and stairs do not have this choice yet, and walls whose top is attached to a roof have not been tried.
 4. Click where the first wall starts.
 5. Click each corner. Every click makes a wall; the next one starts where it ended. The length and angle show beside the pointer.
 6. Click the first point again to close the room. The status line says how many walls the room has, and in centerline mode every wall gets its outside layer on the outside of the room.
@@ -49,6 +51,8 @@ Turn on {{ui:Tracking}} (the target button in the plan's {{ui:View}} row, or {{k
 2. Move straight away from it, across or up and down. A dotted line runs through it and the pointer, and the label adds `Track: 1200 < 0°`. Click, or type a length and press {{key:Enter}}: the length is measured along the dotted line from the acquired point.
 3. Acquire a second point and move to where a line through one meets a line through the other (or a line from the last point you clicked): the pointer snaps to that crossing.
 
+The same tracking works when you drag a grip. Pick a wall and hold an end handle (or the middle handle), rest the pointer on another wall's end or corner until its cross shows, then move: the dotted line runs through it and the end you hold lands exactly on that line, or on the crossing of two lines (the line up from the wall's other end counts). Letting go keeps the move as one undo step and drops the acquired points; {{key:Shift}} drags free; with {{ui:Tracking}} off nothing changes. A grid line's end handles track the same way.
+
 Up to seven points are kept until you change tools. {{key:Shift}} keeps the direction square from the last point instead. The switch is remembered in this browser.
 
 ## Location line
@@ -61,6 +65,8 @@ With **Reference** on **Outside face** or **Inside face**, the wall keeps that f
 2. Click where the wall starts, then where it ends.
 3. Click a point on its arc. Or type the arc height and press {{key:Enter}}.
 4. The chain goes on from the end of the wall. Press {{key:Esc}} to end it.
+
+For a ring, an oval or a smooth run through points, use **Circle**, **Ellipse** or **Curve through points**: see [Wall shapes](topic:wall-tools).
 
 A curved wall joins the walls at its ends (corners and T joins work), makes rooms, and holds doors and windows along its arc. They stay straight units, square to the wall at their middle, and their distance is measured along the arc. A wall can turn at most three quarters of a circle. It snaps to its ends and to the middle of its arc.
 
@@ -102,7 +108,7 @@ The **Levels** panel lists every level with its elevation and height.
 - Type a new name, elevation or height and press {{key:Enter}}. Changing a level's height (or elevation) moves the levels above it by the same amount, and walls that run up to a level follow.
 - {{ui:Add a level on top}} adds a level above the top one, as tall as it.
 - {{ui:Add a level below}} adds a level under the lowest one (a basement), as tall as that one: its elevation is negative when the lowest level is at 0, and no other level moves. Undo takes it off again.
-- {{ui:Copy this level…}} draws what is on the level you are looking at again on another level, or on a new one on top: its walls with their doors and windows, floors and ceilings (not roofs). Walls that ran up to the level above run up to the level above the new one; rooms appear by themselves. One {{ui:Undo}} takes all of it back. If the other level already has walls, the copy is added to them.
+- {{ui:Copy this level…}} draws what is on the level you are looking at again on another level, or on a new one on top: its walls with their doors and windows, floors and ceilings (not roofs). Walls that ran up to the level above run up to the level above the new one; rooms appear by themselves. One {{ui:Undo}} takes all of it back. If the other level already has walls, the copy is added to them. To copy only what you pick, to several levels at once (in the lab build, 0.14), use [Copy to levels](topic:copy-paste#copy-to-levels).
 - {{ui:Units}} on the toolbar chooses the units (feet and inches, inches, decimal feet, millimeters, centimeters or meters) for everything the drawing tools show and read.
 
 ## Save
@@ -114,3 +120,5 @@ Click {{ui:Save as IFC}}. Each wall is an IFC wall with its center line, its joi
 - Walls are drawn on their center line. The thickness comes from the wall type.
 - The plan shows walls drawn here filled, and everything else (library items, models from other programs) cut by the same plane, with what lies below the cut in thin lines.
 - Walls made by other programs show in the plan but can't be changed with these tools yet.
+
+For endless construction lines that tools snap to and that never print, see [Guide lines](topic:guide-lines).

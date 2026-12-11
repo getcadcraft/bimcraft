@@ -12,13 +12,13 @@ import { panelHosts, buildPanels, sizesFor } from './panels-bim.js';
 import { panelSvg, panelsPdf, nestPanels, STEEL, TIMBER } from './framing.js';
 import { fmtLen } from './model-units.js';
 
-const csvCell = (v) => { const s = String(v ?? ''); const f = /^[=+\-@\t\r]/.test(s) && !/^-?\d/.test(s) ? "'" + s : s; return /[",\n\r]/.test(f) ? '"' + f.replace(/"/g, '""') + '"' : f; };
+const csvCell = (v) => { const s = String(v ?? ''); const f = /^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s) ? "'" + s : s; return /[",\n\r]/.test(f) ? '"' + f.replace(/"/g, '""') + '"' : f; };
 
 export function mountPanels(modelUi) {
   const R = { material: 'timber', size: '', spacing: 0, ridge: '', ticked: null, built: [] };
   let A = null, psrc = null;
   const t = (...a) => A.t(...a);
-  const nameOf = (h) => [h.levelName, t('frm.kind.' + h.kind), h.size].filter(Boolean).join(' ');
+  const nameOf = (h) => [h.levelName, t('frm.kind.' + h.kind), h.mark, h.size].filter(Boolean).join(' ');
   const hosts = () => {
     const D = A.S.data || {};
     const hs = panelHosts({ walls: D.walls || [], openings: D.openings || [], floors: D.derived?.floors || [], roofs: D.derived?.roofs || [], loops: (st) => A.loopsOf(st), levels: D.levels || [], fmt: (mm) => fmtLen(mm, A.units()) });
@@ -70,12 +70,13 @@ export function mountPanels(modelUi) {
     if (!hs.length) { A.host.status(t('panels.none'), true); return; }
     if (!R.ticked) R.ticked = new Set(hs.filter((h) => h.kind !== 'wall').map((h) => h.id).concat(hs.filter((h) => h.kind === 'wall').slice(0, 8).map((h) => h.id)));
     const doc = document, dlg = doc.createElement('dialog');
-    dlg.dataset.panelsDialog = ''; dlg.setAttribute('aria-label', t('panels.title')); dlg.style.cssText = 'max-width:46rem;width:calc(100vw - 2rem);max-height:86vh;overflow:auto';
+    dlg.dataset.panelsDialog = ''; dlg.dataset.appOwn = '';   // this app's own dialog: its buttons take the app's color (site.css)
+    dlg.setAttribute('aria-label', t('panels.title')); dlg.style.cssText = 'max-width:46rem;width:calc(100vw - 2rem);max-height:86vh;overflow:auto';
     const add = (tag, text, cls, to = dlg) => { const n = doc.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; to.append(n); return n; };
     add('h2', t('panels.title'));
     add('p', t('panels.lead'), 'bc-muted');
     const row = add('div', undefined, 'bc-modelbar-row');
-    const sel = (label, attrs, options, value, on) => { const l = add('label', undefined, 'bc-mb-field', row); l.append(label + ' '); const s = doc.createElement('select'); s.className = 'bc-mb-select'; for (const [k, v] of Object.entries(attrs)) s.setAttribute(k, v); for (const [v, text] of options) { const o = doc.createElement('option'); o.value = v; o.textContent = text; s.append(o); } s.value = value; s.addEventListener('change', () => on(s.value)); l.append(s); return s; };
+    const sel = (label, attrs, options, value, on) => { const l = add('label', undefined, 'bc-mb-field', row); l.append(label + ' '); const s = doc.createElement('select'); s.className = 'bc-mb-select field-cc'; for (const [k, v] of Object.entries(attrs)) s.setAttribute(k, v); for (const [v, text] of options) { const o = doc.createElement('option'); o.value = v; o.textContent = text; s.append(o); } s.value = value; s.addEventListener('change', () => on(s.value)); l.append(s); return s; };
     const sizeOpts = () => [['', t('panels.size.auto')], ...sizesFor(R.material).map((k) => [k, k])];
     const sizeSel = sel(t('frm.f.size'), { 'data-panels-size': '' }, sizeOpts(), R.size, (v) => { R.size = v; redraw(); });
     sel(t('frm.f.material'), { 'data-panels-material': '' }, [['timber', t('frm.material.timber')], ['lgs', t('frm.material.lgs')]], R.material, (v) => { R.material = v; R.size = ''; R.ridge = ''; sizeSel.replaceChildren(...sizeOpts().map(([k, x]) => { const o = doc.createElement('option'); o.value = k; o.textContent = x; return o; })); sizeSel.value = ''; redraw(); });

@@ -17,9 +17,6 @@ const STYLE = `
 .vs-root { display: flex; flex-direction: column; height: min(70vh, 40rem); min-height: 20rem; font-size: var(--fs-sm, .85rem); color: var(--ink, #222); }
 .vs-root.vs-big { position: fixed; inset: 4.5rem 1.5rem 1.5rem 1.5rem; height: auto; z-index: 1000; background: var(--sheet, #fff); border: var(--pen-2, 2px) solid var(--ink, #222); box-shadow: 0 .5rem 2rem rgba(0,0,0,.25); }
 .vs-bar { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; padding: .35rem; border-bottom: var(--pen-1, 1px) solid var(--line, #ccc); background: var(--sheet-2, #f6f6f6); }
-.vs-bar button, .vs-bar select { font: inherit; padding: .15rem .45rem; border: var(--pen-1, 1px) solid var(--line, #bbb); border-radius: var(--radius, 3px); background: var(--sheet, #fff); color: inherit; cursor: pointer; }
-.vs-bar .vs-run { background: var(--action, #1a6); color: var(--on-action, #fff); border-color: transparent; }
-.vs-bar .vs-run[disabled] { opacity: .6; }
 .vs-bar label { display: inline-flex; gap: .2rem; align-items: center; cursor: pointer; }
 .vs-canvas { position: relative; flex: 1; overflow: hidden; cursor: grab; touch-action: none;
   background-color: var(--sheet, #fff); background-image: radial-gradient(var(--line, #ddd) 1px, transparent 1px); background-size: 20px 20px; }
@@ -41,7 +38,7 @@ const STYLE = `
 .vs-row { position: relative; display: flex; align-items: center; gap: .3rem; padding: .12rem .55rem; min-height: 1.5rem; }
 .vs-row.vs-out { justify-content: flex-end; }
 .vs-row label { white-space: nowrap; color: var(--ink-2, #555); }
-.vs-row input[type=number], .vs-row input[type=text], .vs-row select { width: 6.5rem; font: inherit; padding: 0 .2rem; margin-left: auto; border: var(--pen-1, 1px) solid var(--line, #ccc); background: var(--sheet, #fff); color: inherit; }
+.vs-row input[type=number], .vs-row input[type=text], .vs-row select { width: 6.5rem; margin-left: auto; }
 .vs-row input[type=range] { flex: 1; min-width: 5rem; }
 .vs-row input[type=checkbox] { margin-left: auto; }
 .vs-row .vs-hint { margin-left: auto; color: var(--placeholder, #999); }
@@ -65,6 +62,7 @@ const el = (tag, props = {}, ...kids) => {
     else e[k] = v;
   }
   for (const c of kids) if (c !== null && c !== undefined) e.append(c);
+  if (e.tagName === 'SELECT' || e.tagName === 'TEXTAREA' || (e.tagName === 'INPUT' && !/^(checkbox|radio|range|file|color|hidden|button|submit)$/.test(e.type))) e.classList.add('field-cc');
   return e;
 };
 
@@ -153,8 +151,8 @@ export function activate(api) {
 
   // ------------------------------------------------------------------ the editor
   function render(pane) {
-    const runBtn = el('button', { type: 'button', class: 'vs-run', text: '▶ ' + T('run'), onclick: () => run() });
-    const add = el('select', { 'aria-label': T('add'), onchange: () => { if (add.value) addNode(add.value); add.value = ''; } }, el('option', { value: '', text: '+ ' + T('add') }));
+    const runBtn = el('button', { type: 'button', class: 'vs-run btn-plot btn-xs-cc', text: '▶ ' + T('run'), onclick: () => run() });
+    const add = el('select', { class: 'field-cc', 'aria-label': T('add'), onchange: () => { if (add.value) addNode(add.value); add.value = ''; } }, el('option', { value: '', text: '+ ' + T('add') }));
     for (const c of CATEGORIES) {
       const g = el('optgroup', { label: T('cat.' + c) });
       for (const t of NODE_TYPES.filter((x) => x.cat === c)) g.append(el('option', { value: t.type, text: nodeName(t.type) }));
@@ -168,15 +166,15 @@ export function activate(api) {
       if (!f) return;
       try { setGraph(G.cleanGraph(JSON.parse(await f.text()), types)); } catch (e) { say(T('status.badfile')); }
     } });
-    const big = el('button', { type: 'button', text: S.big ? T('collapse') : T('expand'), onclick: () => { S.big = !S.big; E.root.classList.toggle('vs-big', S.big); big.textContent = S.big ? T('collapse') : T('expand'); drawLinks(); } });
+    const big = el('button', { type: 'button', class: 'btn-line btn-xs-cc', text: S.big ? T('collapse') : T('expand'), onclick: () => { S.big = !S.big; E.root.classList.toggle('vs-big', S.big); big.textContent = S.big ? T('collapse') : T('expand'); drawLinks(); } });
     const bar = el('div', { class: 'vs-bar' }, runBtn,
       el('label', { title: T('auto.title') }, auto, T('auto')),
       el('label', { title: T('replace.title') }, replace, T('replace')),
       add,
-      el('button', { type: 'button', text: T('example'), onclick: () => setGraph(G.cleanGraph(exampleGraph(), types)) }),
-      el('button', { type: 'button', text: T('clear'), onclick: () => setGraph(G.newGraph()) }),
-      el('button', { type: 'button', text: T('export'), onclick: exportGraph }),
-      el('button', { type: 'button', text: T('import'), onclick: () => file.click() }), file, big);
+      el('button', { type: 'button', class: 'btn-line btn-xs-cc', text: T('example'), onclick: () => setGraph(G.cleanGraph(exampleGraph(), types)) }),
+      el('button', { type: 'button', class: 'btn-line btn-danger btn-xs-cc', text: T('clear'), onclick: () => setGraph(G.newGraph()) }),
+      el('button', { type: 'button', class: 'btn-line btn-xs-cc', text: T('export'), onclick: exportGraph }),
+      el('button', { type: 'button', class: 'btn-line btn-xs-cc', text: T('import'), onclick: () => file.click() }), file, big);
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('class', 'vs-links');
     const world = el('div', { class: 'vs-world' }, svg);
@@ -252,7 +250,7 @@ export function activate(api) {
     const set = (v) => { n.v[inp.key] = v; changed(); };
     const stop = (e) => e.stopPropagation();
     if (inp.kind === 'number' && inp.slider) {
-      const num = el('input', { type: 'number', value: cur, step: n.v.step ?? 'any' });
+      const num = el('input', { type: 'number', class: 'field-cc', value: cur, step: n.v.step ?? 'any' });
       const range = el('input', { type: 'range', min: n.v.min ?? 0, max: n.v.max ?? 10000, step: n.v.step ?? 1, value: cur });
       range.addEventListener('input', () => { num.value = range.value; set(Number(range.value)); });
       num.addEventListener('change', () => { if (Number.isFinite(Number(num.value))) { range.value = num.value; set(Number(num.value)); } });
@@ -260,13 +258,13 @@ export function activate(api) {
       return el('span', { style: 'display:flex;flex-direction:column;gap:.1rem;margin-left:auto;min-width:7rem' }, range, num);
     }
     if (inp.kind === 'number') {
-      const x = el('input', { type: 'number', value: cur, step: 'any' });
+      const x = el('input', { type: 'number', class: 'field-cc', value: cur, step: 'any' });
       x.addEventListener('change', () => { if (x.value !== '' && Number.isFinite(Number(x.value))) { set(Number(x.value)); if (['min', 'max', 'step'].includes(inp.key)) drawAll(); } });
       x.addEventListener('pointerdown', stop);
       return x;
     }
     if (inp.kind === 'text') {
-      const x = el('input', { type: 'text', value: cur ?? '', placeholder: inp.key === 'level' ? T('level.default') : '' });
+      const x = el('input', { type: 'text', class: 'field-cc', value: cur ?? '', placeholder: inp.key === 'level' ? T('level.default') : '' });
       x.addEventListener('change', () => set(x.value));
       x.addEventListener('pointerdown', stop);
       return x;
@@ -277,7 +275,7 @@ export function activate(api) {
       return x;
     }
     if (inp.kind === 'choice') {
-      const x = el('select', {});
+      const x = el('select', { class: 'field-cc' });
       for (const c of choicesOf(inp)) x.append(el('option', { value: c, text: tOr('choice.' + c, c), selected: c === cur }));
       x.addEventListener('change', () => set(x.value));
       x.addEventListener('pointerdown', stop);

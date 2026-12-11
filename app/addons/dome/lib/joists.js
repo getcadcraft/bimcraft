@@ -2,7 +2,7 @@
 /**
  * joists.js — the joists of a framed floor, counted (0.12 DOME.30, lane draw). Host-free, millimetres.
  *
- * The same layout BimCraft's own framed floors use (public_html/assets/apps/bimcraft/dev/floor-frame.js `layout`): centre lines at `spacing`, the first
+ * The same layout BimCraft's own framed floors use (public_html/assets/apps/bimcraft/0.14/floor-frame.js `layout`): centre lines at `spacing`, the first
  * with its side against the low edge and one more against the far edge, each cut at the outline and at holes. The dome counts its framed floors
  * here so every host gets the figures (BimCraft writes the joists itself from its own copy; bin/test-dome-draw.mjs holds the two to the same answer).
  * The starting figures are OURS, "not from a standard": the person types over each.

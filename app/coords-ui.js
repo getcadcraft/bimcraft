@@ -29,9 +29,6 @@ const CSS = `
 .bc-coords-plan { right: .5rem; bottom: 3rem; }   /* over the status line */
 .bc-coords-lines { display: grid; white-space: nowrap; }
 .bc-coords-lines > :first-child { font-weight: 600; }
-.bc-coords-btn { border: 0; background: none; padding: 0 .1rem; color: var(--ink-2); cursor: pointer; line-height: 1; font-size: .9rem; }
-.bc-coords-btn[aria-pressed="true"] { color: var(--action); }
-.bc-coords-btn:focus-visible { outline: var(--pen-2) solid var(--action); }
 .bc-coords-marks { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
 .bc-coords-mark { position: absolute; transform: translate(-.625rem, -.625rem); display: flex; align-items: flex-start; gap: .2rem; color: var(--layer-red); }
 .bc-coords-mark.is-survey { color: var(--layer-blue); }
@@ -72,7 +69,7 @@ export function mountCoords(o) {
   const entry = () => { try { return o.entry(); } catch (e) { return null; } };   // a model closing while another opens: none
   const uM = () => (marks?.unitMm || 1) / 1000;   // metres per file unit
   const button = () => {
-    const b = el('button', { type: 'button', className: 'bc-coords-btn', 'data-coords-marks': '', 'aria-pressed': String(on), title: t('coords.marks.title'), 'aria-label': t('coords.marks.title') });
+    const b = el('button', { type: 'button', className: 'bc-coords-btn btn-icon-cc', 'data-coords-marks': '', 'aria-pressed': String(on), title: t('coords.marks.title'), 'aria-label': t('coords.marks.title') });
     b.append(el('i', { className: 'bi bi-crosshair', 'aria-hidden': 'true' }));
     b.addEventListener('click', () => {
       on = !on;
@@ -171,6 +168,7 @@ export function mountCoords(o) {
     if (!v || !ent || !last) return;
     const now = performance.now();
     if (now < nextAt) { raf = requestAnimationFrame(look); return; }
+    if (v.hitsPending) return;   // a big model just opened: its picking trees are on the way, and a look now would stop zoom and pan
     const hit = v.hitAt(last.x, last.y);
     cost = performance.now() - now; nextAt = performance.now() + Math.min(500, cost * 4);
     const u = uM();

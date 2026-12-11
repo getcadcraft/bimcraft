@@ -44,7 +44,7 @@ export function mountCreateSimilar(ctx) {
       set(`[data-model-otype="${r.tool}"]`, o.family || o.typeKey);
     } else if (r.tool === 'floor') {
       Object.assign(S.slab.floor, s);
-      set('[data-model-flmode="floor"]', S.slab.floor.mode); set('[data-model-flkind]', S.slab.floor.kind); set('[data-model-flcons]', S.slab.floor.cons === 'framed' ? 'framed' : 'slab');
+      set('[data-model-flmode="floor"]', S.slab.floor.mode); set('[data-model-flkind]', S.slab.floor.kind); set('[data-model-flcons]', S.slab.floor.cons);
       fillSlabOpts();
       set('[data-model-flthick]', fmtLen(S.slab.floor.thickness, S.units));
     } else {

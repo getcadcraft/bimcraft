@@ -1,9 +1,9 @@
 ---
-title: Roofs: a pitch for each wall, gables, sheds and roof planes
+title: Roofs: a pitch for each wall, gables, sheds, barrel, mansard, glazed and roof planes
 summary: Set each wall under a roof to pitched, gable end or none, use the hip, gable and shed presets, lift the roof with the plate height, add fascia and soffit, and draw single roof planes where the automatic roof doesn't fit.
 section: tasks
 order: 20
-keywords: change a roof, edit a roof, selected roof, roof properties, undo roof, roof, pitch, per wall, gable, gable end, shed, lean-to, hip, valley, ridge, plate height, heel, fascia, soffit, eave, rake, overhang, roof plane, porch roof, dormer, gable dormer, shed dormer
+keywords: barrel roof, arched roof, vault, mansard roof, glazed roof, conservatory roof, glass roof, panes, glazing bars, rise, radius, change a roof, edit a roof, selected roof, roof properties, undo roof, roof, pitch, per wall, gable, gable end, shed, lean-to, hip, valley, ridge, plate height, heel, fascia, soffit, eave, rake, overhang, roof plane, porch roof, dormer, gable dormer, shed dormer
 ---
 
 ## What you'll do
@@ -44,6 +44,37 @@ Each change is one undo step. Several changes to the same box one after another 
 
 Every plane meets its wall at the plate height, so walls with different pitches keep one plate line and their eaves end at different heights, as they would be framed.
 
+## Barrel roof
+
+An arched roof over a building whose outline is a rectangle.
+
+1. Click {{ui:Roof}}. In the options row set **Shape** to **Barrel** and type the **Rise** (the height of the crown above the top of the walls, for example `1.5 m`).
+2. Type the **Overhang**: on a barrel it is the overhang at the two ends only. The arch meets the tops of the walls with no eave overhang.
+3. Point inside the building and click.
+
+The arch spans the short side and runs along the long one. A rise of half the span is a half round; more than that is refused, because the roof would overhang the walls. Pick the roof and **Properties** gives the **Radius** worked out from the rise, the **Arch length** and the true **Area**, which is the arch length times the length. Type a **Set the radius** value to drive the rise from the radius instead, or choose **The short sides** under **Arch springs from** to run the barrel across the building the other way. The two end walls are filled up to the curve, and a wall you attach to the roof follows the curve too. Any outline that is not a rectangle is refused, with a message that says so.
+
+## Mansard roof
+
+Two slopes on every side: a steep lower slope and a shallower upper one.
+
+1. Click {{ui:Roof}} and set **Shape** to **Mansard**.
+2. Type the **Lower pitch** (for example `70`), the **Upper pitch** (`20`) and the **Break height** (`2.4 m`, measured from the top of the walls up to where the slope changes).
+3. Point inside the building and click.
+
+The upper pitch must be shallower than the lower one, and the break must sit below the height where the lower slopes would meet. The outline must have no notches. The roof has no eave overhang. Make one side a gable under **Each wall** in **Properties**: that side gets a gable wall up to the profile and no slope. The **Ends** presets work too (gables on the short sides, for example).
+
+## Glazed roof: panes between bars
+
+A roof of glass panes held by bars. It is an option of a roof plane or of a barrel roof.
+
+- On a **roof plane** (four corners at right angles, the first side the eave) tick **Glazed** in **Properties**.
+- On a **barrel roof** tick **Glazed** under its shape settings.
+
+Then set **Bars along** and **Bars across** (the spacing from bar to bar: `600 mm` gives a pane about 555 mm wide with 50 mm bars), the **Bar width** and the **Bar depth**. **Panes** lists how many there are, in columns and rows, and the size of each. On a barrel the bars follow the arc and each pane is flat between two bars. In 3D you see through the glass. Up to 400 panes: widen the spacing for more.
+
+The automatic pitched roof does not take glazing; for a conservatory draw a roof plane or use a barrel.
+
 ## Draw a roof plane
 
 1. On the level whose walls the plane sits on, open {{ui:Build}} and choose {{ui:Roof plane}}.
@@ -66,7 +97,7 @@ Pick it to change its kind, width, front wall, pitch or overhang in **Properties
 
 ## What's saved
 
-Roofs are IFC roofs made of one roof slab per plane, gable walls, one fascia member and one soffit covering. The roof carries its ridge, hip, valley, eave and rake lengths, and its areas, for takeoffs. A roof plane is an IFC roof with one slab.
+Roofs are IFC roofs made of one roof slab per plane, gable walls, one fascia member and one soffit covering. A barrel roof is a `BARREL_ROOF` with one arched slab and its end walls; a mansard is a `MANSARD_ROOF` with a slab for every slope. A glazed roof is a plate for every pane and one member holding all the bars. Shape and glazing settings are saved with the roof, so your own file opens again with the same roof. The roof carries its ridge, hip, valley, eave and rake lengths, and its areas, for takeoffs. A roof plane is an IFC roof with one slab.
 
 :::tip
 Undo takes back any roof change in one step, including a preset that changes every wall.

@@ -21,6 +21,7 @@ import { readWalls, updateWall, addWall } from './model-walls.js';
 import { moveJoined } from './wall-square.js';
 import { readOpenings, addOpening } from './model-openings.js';
 import { readColumns, copyColumn } from './model-columns.js';
+import { readBeams, beamArcPoints, remakeBeam } from './model-beams.js';   // MW.419: beams (straight or curved) move, copy, turn and mirror
 import { readDrawnFloors, shiftDrawnFloor, writeDrawnFloor } from './model-floors.js';
 import { placedItems, moveItemsIn } from './model-move.js';
 import { readStairs, moveStairIn } from './res-stair.js';
@@ -29,6 +30,7 @@ import { readRailings, moveRailingIn } from './res-railing.js';
 import { readRoofPlanes, moveRoofPlaneIn } from './res-roofplane.js';
 import { readDevices, moveDeviceIn } from './res-elec.js';
 import { readHardscape, moveHardscapeIn } from './res-terrain.js';
+import { readTrees, moveTreeIn } from './planting-model.js';   // 0.14 MW.368: a tree moved by hand is pinned
 import { readPictures, movePictureIn } from './model-picture.js';
 import { op, settleFor, afterWallMove } from './model-ops.js';
 import { holdPlan } from './wall-tools.js';   // 0.9 WT.3 / WT.7: walls locked to others or to grid lines
@@ -36,6 +38,7 @@ import { val } from './ifc-util.js';
 import { pinGuard } from './pin-core.js';
 import { copyKindIn, kindWord } from './model-xform.js';
 import { translation } from './xform.js';
+import { moveLinesIn } from './line-elements.js';   // MW.271: Align takes beams, runs and the other line elements too
 
 const fail = (key) => { throw Object.assign(new Error(key), { key }); };
 const boxOfPts = (pts) => ({ minX: Math.min(...pts.map((p) => p[0])), minY: Math.min(...pts.map((p) => p[1])), maxX: Math.max(...pts.map((p) => p[0])), maxY: Math.max(...pts.map((p) => p[1])) });
@@ -54,6 +57,10 @@ export function movables(w, storey = null) {
       : [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([x, y]) => [c.at[0] + x * Math.cos(a) - y * Math.sin(a), c.at[1] + x * Math.sin(a) + y * Math.cos(a)]);
     out.push({ kind: 'column', guid: c.guid, storey: c.storey, box: boxOfPts(pts) });
   }
+  for (const b of readBeams(w, storey)) {   // MW.419: the beam's centre line (the arc's points when curved) ± half its width
+    const h = (b.width || 0) / 2, P = b.bulge ? beamArcPoints(b.a, b.b, b.bulge) : [b.a, b.b], bx = boxOfPts(P);
+    out.push({ kind: 'beam', guid: b.guid, storey: b.storey, box: { minX: bx.minX - h, minY: bx.minY - h, maxX: bx.maxX + h, maxY: bx.maxY + h } });
+  }
   for (const st of readStairs(w)) {
     if (storey !== null && st.storey !== storey) continue;
     out.push({ kind: 'stair', guid: st.guid, storey: st.storey, ids: [st.id, ...st.parts], box: { minX: st.start[0], minY: st.start[1], maxX: st.start[0], maxY: st.start[1] } });
@@ -65,12 +72,13 @@ export function movables(w, storey = null) {
   spec('roofplane', readRoofPlanes(w), (r) => r.points);
   spec('device', readDevices(w).filter((d) => !d.wall), (d) => [d.at]);   // a device on a wall follows its wall
   spec('hardscape', readHardscape(w), (h) => h.points);
+  spec('tree', readTrees(w), (x) => [[x.x, x.y]]);
   spec('picture', readPictures(w), (p) => (p.plane === 'vertical' ? [p.a, p.b] : [[p.x, p.y]]));
-  for (const it of placedItems(w, storey)) out.push({ kind: 'item', guid: it.guid, storey: it.storey, box: { minX: it.x, minY: it.y, maxX: it.x, maxY: it.y } });
+  for (const it of placedItems(w, storey)) out.push({ kind: 'item', guid: it.guid, storey: it.storey, ids: [it.id], box:   /* MW.447: found by its own id (byGuid does not know every furnishing class) */  { minX: it.x, minY: it.y, maxX: it.x, maxY: it.y } });
   return out;
 }
 
-const SPEC_MOVERS = { ramp: moveRampIn, railing: moveRailingIn, roofplane: moveRoofPlaneIn, device: moveDeviceIn, hardscape: moveHardscapeIn, picture: movePictureIn };
+const SPEC_MOVERS = { ramp: moveRampIn, railing: moveRailingIn, roofplane: moveRoofPlaneIn, device: moveDeviceIn, hardscape: moveHardscapeIn, tree: moveTreeIn, picture: movePictureIn };
 const SIDES = { left: ['x', 'minX'], center: ['x', 'mid'], right: ['x', 'maxX'], top: ['y', 'maxY'], middle: ['y', 'mid'], bottom: ['y', 'minY'] };
 const at = (b, ax, k) => (k === 'mid' ? (ax === 'x' ? (b.minX + b.maxX) / 2 : (b.minY + b.maxY) / 2) : b[k]);
 
@@ -108,7 +116,7 @@ export function distributeMoves(list, { axis = 'h', mode = 'gaps' } = {}) {
 
 /** Move (or copy) the elements by their own (dx, dy). One change; walls moved or made are settled once at the end. */
 export function moveElements(moves, { copy = false } = {}) {
-  const list = moves.map((m) => ({ guid: m.guid, dx: Number(m.dx) || 0, dy: Number(m.dy) || 0 }));
+  const list = moves.map((m) => ({ guid: m.guid, dx: Number(m.dx) || 0, dy: Number(m.dy) || 0, ...(m.el ? { el: m.el } : {}) }));
   const gids = new Map();   // copies: source GlobalId → the copy's, fixed on the first run so Redo makes the same ones
   return op((w) => {
     const kinds = new Map(movables(w).map((e) => [e.guid, e]));
@@ -116,7 +124,9 @@ export function moveElements(moves, { copy = false } = {}) {
     const cols = readColumns(w), floors = readDrawnFloors(w);
     const storeys = new Set(), made = new Map(), items = [], wallMoves = new Map();
     const gid = (g) => { if (!gids.has(g)) gids.set(g, val(w.guid())); return gids.get(g); };
+    const lines = [];
     for (const m of list) {
+      if (m.el && !copy) { if (Math.abs(m.dx) + Math.abs(m.dy) > 0) lines.push(m); continue; }   // MW.271: moved together below
       const e = kinds.get(m.guid);
       if (!e) fail('model.move.err.kind');
       if (!(Math.abs(m.dx) + Math.abs(m.dy) > 0)) continue;
@@ -128,7 +138,7 @@ export function moveElements(moves, { copy = false } = {}) {
         const r = addWall(w, { storey: x.storey, a, b, typeKey: x.typeKey, baseOffset: x.baseOffset, topLevel: x.topLevel, topOffset: x.topOffset, height: x.fixedHeight, extSide: x.extSide, bulge: x.bulge, justification: x.justification, guid: gid(m.guid) });
         made.set(r.guid, r.id);
         for (const o of ops0.filter((q) => q.wallGuid === m.guid)) {
-          addOpening(w, { wall: r.guid, typeKey: o.typeKey, family: o.family, values: o.values, instance: o.instance, sizeName: o.sizeName, offset: o.offset, width: o.width, height: o.height, sill: o.sill, hand: o.hand, face: o.face, guid: gid(o.guid), openingGuid: gid(o.opening) });
+          addOpening(w, { wall: r.guid, typeKey: o.typeKey, family: o.family, values: o.values, instance: o.instance, sizeName: o.sizeName, offset: o.offset, width: o.width, height: o.height, sill: o.sill, hand: o.hand, face: o.face, detail: o.detail, guid: gid(o.guid), openingGuid: gid(o.opening) });
         }
       } else if (e.kind === 'floor') {
         const f = floors.find((y) => y.guid === m.guid);
@@ -146,6 +156,9 @@ export function moveElements(moves, { copy = false } = {}) {
         gids.set(m.guid, w.guidOf(id)); made.set(w.guidOf(id), id);
       } else if (copy) {
         fail('model.xform.err.kind', { kind: kindWord(e.kind) });
+      } else if (e.kind === 'beam') {   // MW.419: moved without changing shape; the arc (bulge) goes with it
+        const x = readBeams(w).find((y) => y.guid === m.guid);
+        remakeBeam(w, { ...x, a: [x.a[0] + m.dx, x.a[1] + m.dy], b: [x.b[0] + m.dx, x.b[1] + m.dy] });
       } else if (e.kind === 'stair') {
         moveStairIn(w, m.guid, m.dx, m.dy);
       } else if (SPEC_MOVERS[e.kind]) {
@@ -161,6 +174,7 @@ export function moveElements(moves, { copy = false } = {}) {
       afterWallMove(w, walls, ops1, touched.filter((g) => !wallMoves.has(g)), false);   // doors of the walls that were carried keep their place; the moved walls take theirs along
     }
     if (items.length) moveItemsIn(w, items);
+    if (lines.length) moveLinesIn(w, lines);
     settleFor(w, storeys);
     const ids = list.map((m) => w.byGuid(copy ? (gids.get(m.guid) || m.guid) : m.guid)).filter(Boolean);
     return { id: ids[0] ?? null, ids, made };

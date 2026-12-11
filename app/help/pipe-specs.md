@@ -40,10 +40,23 @@ A spec, or one of its sizes, cannot be deleted while a run is drawn in it. Chang
 
 | Starter | Sizes |
 |---|---|
+| **Inch sizes** | |
 | ASME BPE tube | 1/4" to 6" |
+| Carbon steel pipe, schedule 40 (NPS) | 1/2" to 8" |
+| Carbon steel pipe, schedule 80 (NPS) | 1/2" to 8" |
+| Copper water tube, type K | 1/2" to 4" |
+| Copper water tube, type L | 1/2" to 3-1/2" |
+| Copper water tube, type M | 3/4" to 4" |
+| PVC pipe, schedule 40 | 1/2" to 12" (no 2-1/2", 5" or 8") |
+| PVC pipe, schedule 80 | 1/2" to 6" (no 2-1/2" or 5") |
+| **Metric sizes** | |
 | EN 10357 series A tube (DIN 11850 row 2) | DN10 to DN200 |
 | EN 10255 steel tube, medium series | DN15 to DN150 |
 | EN 10255 steel tube, heavy series | DN15 to DN125 |
+| PE 100 pressure pipe, SDR 11 | d20 to d315 (no d32) |
+| PE 100 pressure pipe, SDR 17 | d40 to d315 |
+
+The size label is the family's own: NPS for steel and PVC, the copper tube size for copper, the outside diameter for PE. The inch tables are stored in millimeters (the inch figures times 25.4). Where the pages printed different numbers for a size, the size is left out: type L copper 4", type M copper 1/2", PVC schedule 40 8", PVC schedule 80 8" to 12", PE 32 mm. Steel schedules 10S, CPVC, copper in the EN series, PVC-U by PN, PP-R and multilayer pipe are not starters yet.
 
 These tables are the outside diameters and walls that two or more published supplier pages print for the standard and agree on. They are not taken from the standards themselves. Sizes that only one page gave are left out. Each starter shows its source pages and is marked "check against your project standard". No roughness, pressure rating or weight is given.
 

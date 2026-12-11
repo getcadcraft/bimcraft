@@ -69,8 +69,8 @@ export function mountSiteLink(ctx) {
     bar = el('div', { className: 'alert alert-info shadow bc-sl-bar', role: 'status', 'data-sl-bar': true },
       el('strong', {}, t('sl.b.bar', { app: t('sl.b.civil'), changed: s.changed, added: s.added, removed: s.removed })),
       el('div', { className: 'bc-sl-row' },
-        el('button', { type: 'button', className: 'btn btn-sm btn-primary', 'data-sl-update': true, onClick: () => update() }, t('sl.b.update')),
-        el('button', { type: 'button', className: 'btn btn-sm btn-outline-secondary', 'data-sl-show': true, onClick: () => card() }, t('sl.b.show')),
+        el('button', { type: 'button', className: 'btn-plot btn-xs-cc', 'data-sl-update': true, onClick: () => update() }, t('sl.b.update')),
+        el('button', { type: 'button', className: 'btn-line btn-xs-cc', 'data-sl-show': true, onClick: () => card() }, t('sl.b.show')),
         el('label', { className: 'form-check-label' }, el('input', { type: 'checkbox', className: 'form-check-input me-1', 'data-sl-auto': true, checked: !!book.meta.auto, onChange: (e) => setAuto(e.target.checked) }), t('sl.b.auto'))));
     document.body.append(bar);
   }
@@ -177,10 +177,10 @@ export function mountSiteLink(ctx) {
       rows.length ? el('ul', { className: 'bc-sl-list', 'data-sl-list': true }, ...rows.map((r) => el('li', { 'data-sl-row': r.id, 'data-sl-state': r.state },
         el('strong', {}, t('sl.b.kind.' + r.kind)), ' ', el('span', { className: 'text-muted' }, t('sl.b.state.' + r.state)), r.lost?.length ? el('span', { className: 'text-warning' }, ' ' + t('sl.b.lost', { n: r.lost.length })) : null,
         r.state === 'conflict' ? el('span', { className: 'text-danger' }, ' ' + t('sl.b.refused', { app: t('sl.b.civil'), code: r.pending?.problem || '' })) : null,
-        r.lost?.length ? el('button', { type: 'button', className: 'btn btn-sm btn-outline-secondary ms-2', 'data-sl-restore': true, onClick: () => owned.restore(r.id) }, t('sl.b.restore')) : null,
+        r.lost?.length ? el('button', { type: 'button', className: 'btn-line btn-xs-cc ms-2', 'data-sl-restore': true, onClick: () => owned.restore(r.id) }, t('sl.b.restore')) : null,
         el('div', {}, owned.controls(r, lastData.get(r.id)))))) : null,
-      pending ? el('button', { type: 'button', className: 'btn btn-sm btn-primary', onClick: () => update() }, t('sl.b.update')) : null,
-      rows.length ? el('p', {}, el('button', { type: 'button', className: 'btn btn-sm btn-outline-primary', 'data-sl-sendmine': true, onClick: () => owned.sendMine() }, t('sl.b.sendmine', { app: t('sl.b.civil') }))) : null].filter(Boolean));
+      pending ? el('button', { type: 'button', className: 'btn-plot btn-xs-cc', onClick: () => update() }, t('sl.b.update')) : null,
+      rows.length ? el('p', {}, el('button', { type: 'button', className: 'btn-line btn-xs-cc', 'data-sl-sendmine': true, onClick: () => owned.sendMine() }, t('sl.b.sendmine', { app: t('sl.b.civil') }))) : null].filter(Boolean));
   }
   function card() {
     if (!dlg) {

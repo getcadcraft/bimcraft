@@ -3,7 +3,7 @@
 /**
  * test.mjs — the Plant add-on's Node tests for BimCraft (0.7 LC.5 step 2): pipe specs, process equipment with nozzles, the router,
  * isometrics (read back through CadCraft's DXF reader) and factory layout checks. Each figure is worked by hand beside its test.
- *   node public_html/assets/apps/bimcraft/dev/addons/plant/test/test.mjs [--verbose]
+ *   node public_html/assets/apps/bimcraft/0.14/addons/plant/test/test.mjs [--verbose]
  */
 import fs from 'node:fs';
 import path from 'node:path';

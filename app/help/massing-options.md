@@ -57,4 +57,5 @@ Choose {{ui:Develop}} on an option. It becomes levels (added up to its number of
 
 - In the IFC file an option is a building element proxy with the property set `CadCraft_SiteMass` (its option set, option name and whether it is current are in that set). The current option's floors are spaces of type `MassingFloor`. Other programs read the proxy as a generic element.
 - Keeping an option never adds levels; developing one does.
+- To set an option against your own build, sale and rent rates, choose {{ui:Appraisal}} on its row: see [Development appraisal](topic:development-appraisal).
 - An assistant can list the kept options, keep one, make one current, rename, develop or remove it.

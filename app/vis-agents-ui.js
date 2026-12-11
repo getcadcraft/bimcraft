@@ -16,6 +16,8 @@ export function mountVisAgents(ctx) {
     return ST.viewer.selection.size ? '' : t('vis.need.pick');
   }
   function syncVis() {
+    ST.traceUi?.visChanged();   // 0.13 FX.884: the plan's drawing underlays follow Hide and Show
+    ctx.ui.classList?.querySelector('[data-weld-toggle]')?.ccSync();   // 0.14: the Welds box follows too
     for (const b of ctx.visButtons) {
       const why = visWhyNot(b.dataset.vis);
       b.setAttribute('aria-disabled', why ? 'true' : 'false');

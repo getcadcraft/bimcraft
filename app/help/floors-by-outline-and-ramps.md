@@ -3,7 +3,7 @@ title: Floors of any shape, raised and sunk areas, openings and ramps
 summary: Draw a floor or slab by its outline (a balcony, a cantilever, a landing, a flat roof), cut openings in it, and draw ramps with their landings.
 section: tasks
 order: 30
-keywords: raised floor, sunk floor, sunken, conversation pit, platform, dais, step down, raised area, stairwell, ramp opening, headroom, curved ramp, spiral ramp, helical ramp, ramp round a dome, floor, slab, flat roof, roof slab, outline, balcony, cantilever, landing, deck, floor opening, hole, shaft, void, ramp, slope, accessible ramp, wheelchair ramp, 1:12, IfcRamp, IfcSlab
+keywords: fall, falls, slope, drain, floor drain, channel drain, screed, wet room, gully, shower floor, raised floor, sunk floor, sunken, conversation pit, platform, dais, step down, raised area, stairwell, ramp opening, headroom, curved ramp, spiral ramp, helical ramp, ramp round a dome, floor, slab, flat roof, roof slab, outline, balcony, cantilever, landing, deck, floor opening, hole, shaft, void, ramp, slope, accessible ramp, wheelchair ramp, 1:12, IfcRamp, IfcSlab
 ---
 
 ## What you'll do
@@ -16,6 +16,24 @@ Make floors that do not follow rooms, such as a balcony beyond the walls, and dr
 2. In the row under the tools, choose the kind (concrete slab or wood floor), its use (floor, landing or flat roof), its thickness and where its top is above the level (0 = level with the floor of the level; a negative value sets it lower).
 3. Click the corners. The tool snaps to walls, grid lines and their crossings; hold {{key:Shift}} to keep an edge square. The length of each edge and the area show as you go. {{key:Backspace}} takes back the last corner.
 4. Click the first corner again, double-click, or press {{key:Enter}} to finish.
+
+### Three ways to give the outline
+
+Choose one in the first box of the row; you can change between them part way, and the corners and walls you have given stay in one outline.
+
+- **Corners**: click the corners, as above.
+- **Rectangle**: click one corner and then the opposite one. The floor is made at the second click, and {{ui:Undo}} takes it away in one step.
+- **Pick walls**: choose the face (**Inner face**, **Outer face** or **Centre line**) and click the walls one after the other. Each wall gives an edge on that face; neighbours are joined where their lines cross, so walls that do not quite meet still make a clean corner. The inner face is the one toward the middle of the walls you picked. Press {{key:Enter}} or **Finish**. {{key:Backspace}} takes the last wall back. A curved wall is refused with a reason; click its corners instead.
+
+The same three ways draw the outline of an opening in a floor.
+
+### The check on Finish
+
+When you finish, the outline is checked. If it is not good, no floor is made, the outline stays on the plan with your points kept, and the status line says what is wrong: a ring marks an end that is not closed (**the outline is not closed**) or a place where it crosses itself, and edges that lie over each other are drawn heavy. Fix it (for example {{key:Backspace}} for the last corner or wall, or pick the missing wall) and finish again. Two picked walls that run parallel, or meet farther than one wall thickness beyond their ends, are named in the same way.
+
+A floor made from picked walls is an ordinary floor by outline: it does not follow the walls afterwards, so move or change the walls and the floor stays where it was.
+
+Not built: arcs in the outline, a floor that follows its walls, and ceilings, roofs and shafts drawn by outline. The three ways are checked in the lab; a check in the Studio window waits for the release build.
 
 ## Raise or sink part of a floor
 
@@ -32,6 +50,24 @@ The floor around it is cut to the outline. The area is its own object: click it 
 ## Cut an opening
 
 Click the floor (in the 3D view, or its outline on the plan), then in {{ui:Properties}} click {{ui:Add an opening}} and click the corners of the opening inside the floor, finishing as above. The floor's {{ui:Properties}} list its openings, each with {{ui:Delete}}, and its area without them.
+
+## Falls to drains
+
+A floor drawn by outline can carry a finish whose top slopes down to its drains, as in a shower room, on a balcony or in a garage. The finish is an element of its own lying on the floor; the floor under it is not changed. For a worked example with pictures see [Slope a shower floor to its drain](topic:falls-to-drains).
+
+1. Click the floor. In {{ui:Properties}}, under **Falls**, press **Add a drain** and click where the drain is, or press **Add a channel drain** and click its two ends. Drains snap like the other drawing tools. {{key:Esc}} drops it. A floor takes up to 12 drains.
+2. Set the **Fall**. Write it as a ratio (**1:80**) or a percentage (**1.25 %**), from 1:200 to 1:10; the other way of writing it shows beside the box. 1:80 is the starting figure (1:48 in feet and inches): it is ours, not from a standard, so check the rules where you build.
+3. Set the **Least thickness**, the thickness of the finish at the drains (20 mm to start, 3/4 inch in feet and inches), and the **Limit** you do not want to pass (100 mm, or 4 inches).
+
+The thickness anywhere is the least thickness plus the fall times the distance to the nearest drain. Heights are measured straight to the nearest drain, not the way round an opening or an inside corner. This is a drawing aid, not a drainage calculation.
+
+On the plan a drain is a circle with a cross, a channel drain a narrow double line; arrows point down the fall with the fall written beside them, and a dash-dot **ridge** line shows where the fields of two drains meet. In 3D and in sections you see the sloped top itself. {{ui:Properties}} read out the thickness at the drains, the **thickest** point and where it is (from the floor's first corner), and the volume of the finish; a warning appears when the thickest point is over the limit. **Remove** takes a drain away; with the last one the finish goes. Each change is one step: {{key:Mod+Z}}.
+
+The finish follows its floor when you reshape it, add an opening, or change its top; a floor that is moved or turned takes its drains along. A drain that is no longer on the floor after a change is removed and the status line says so. Delete the floor and the finish goes with it; select only the finish (in 3D) and {{key:Delete}} takes the falls off and leaves the floor. A copy of a floor has no falls. The finish is cut by the floor's own openings only: shafts, hatches, stair openings and sunk areas are not cut out of it.
+
+The schedule **Floor falls** lists every floor with falls. In the IFC file the finish is an IfcCovering (FLOORING).
+
+Not built: falls on floors made with {{ui:Floor}} that follow rooms (draw a floor by its outline over the room), a fall to a gutter outside the floor, a sloped structural slab, pipes joined to the drains, shaping the surface by hand, and measuring round a corner or an opening.
 
 ## Reshape a floor
 
@@ -75,7 +111,7 @@ What it does not do: floors on the ramp's own level (a platform the ramp climbs 
 
 - Each floor, opening and ramp is one step: {{key:Mod+Z}} takes it back.
 - On the plan, a drawn floor's outline (an opening is drawn crossed), and a ramp's outline, flights, landings and an arrow up with its slope.
-- Properties for a drawn floor (kind, use, thickness, top, area, corners, simplify, openings); grips on a picked floor and for a ramp (width, top, rise, slope or length; a curved ramp adds radius, way round and the slope at the inner edge); {{key:Delete}} removes either.
+- Properties for a drawn floor (kind, use, thickness, top, area, corners, simplify, openings, falls); grips on a picked floor and for a ramp (width, top, rise, slope or length; a curved ramp adds radius, way round and the slope at the inner edge); {{key:Delete}} removes either.
 - A ramp to the level above, straight or curved, follows that level when its height changes.
 - In the IFC file: a drawn floor is a slab (IfcSlab, a floor, a landing or, with the use **Flat roof**, a roof: PredefinedType ROOF, named "Flat roof", marked as outside) with its openings cut out (IfcOpeningElement); a ramp is IfcRamp made of sloped flights (IfcRampFlight) and landing slabs, with its slope and width.
 

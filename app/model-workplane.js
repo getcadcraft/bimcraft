@@ -155,6 +155,14 @@ export function addRefPlane(spec) {
     return { id, ids: [id], made: new Map([[g, id]]), guid: g, name: s.name };
   });
 }
+/** MW.271: a reference plane written again, or a new one with its own name, inside a running writer (line-elements.js). */
+export function setRefPlaneIn(w, r) { writeRef(w, r); return r.id; }
+export function copyRefPlaneIn(w, like, guid, baseName) {
+  const name = freeName(readRefPlanes(w), baseName || like.name);
+  const id = annotation(w, guid, name, REF_TYPE, like.storey);
+  writeRef(w, { ...like, id, guid, name });
+  return id;
+}
 export function changeRefPlane(guid, ch) {
   const c = { ...ch };
   return op((w) => {

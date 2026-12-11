@@ -8,6 +8,9 @@
  *   doorMotion(door, side)                  → { kind, leaves: [{ hx, hz, sign, angle }] | slide: { dx, dz } }  how the door moves when fully open
  *   doorState(doors, eye, dt, opts)         → per door an opening 0…1 (opens within 1.5 m facing it, closes 1 s after the eye is over 2 m away)
  *   readDoors(api, mid, model)              → the doors of an opened IFC: key, operation, hand, face, locked, the placement's width axis
+ *   leafIndex(door, x, z)                   → 0 | 1  which leaf of a double door a point of the door belongs to
+ *   leafMatrix(door, motion, leaf, open)    → number[16] (column-major) where that leaf is at `open`, on top of where the file has it
+ *   doorTimeline(doors, eyeAt, length, opts) → { moving, at(i, t) }  doorState run along a saved walk, in the walk's own time (the video)
  *
  * A door here: { key, cx, cz, ux, uz, len, thick, y0, y1, op, face: 'left' | 'right' | null, hand: 'a' | 'b' | null, locked }
  * in viewer coordinates (Y up, plan = x, z). ux, uz run along the door's width; the "left" side of that line is (uz, -ux), which is
@@ -67,7 +70,8 @@ export function doorMotion(door, side = null) {
   const inset = Math.min(0.0381, door.len / 6);
   const leafAt = (end, span) => {
     const e = end === 'max' ? 1 : -1;
-    const hx = door.cx + door.ux * e * (h - inset), hz = door.cz + door.uz * e * (h - inset);
+    const from = door.pivot > 0 ? Math.min(door.len * 0.45, inset + door.pivot * door.len) : inset;   // 0.14 MW.221: a pivot door turns about its pivot
+    const hx = door.cx + door.ux * e * (h - from), hz = door.cz + door.uz * e * (h - from);
     const d0 = [-door.ux * e, -door.uz * e];   // from the hinge along the closed leaf
     const d1 = [n[0] * s, n[1] * s];           // the open leaf points to the swing side
     const sign = d1[0] * d0[1] - d1[1] * d0[0] > 0 ? 1 : -1;   // turn about +Y: (x, z) → (x cos + z sin, −x sin + z cos); sign so that d0 turns onto d1
@@ -80,6 +84,30 @@ export function doorMotion(door, side = null) {
     return { kind: 'slide', leaves: [], slide: { dx: door.ux * e * d, dz: door.uz * e * d }, side: s };
   }
   return { kind: 'fade', leaves: [], side: s };
+}
+
+/** A double door is two leaves, split at the middle of its width. */
+export const leafIndex = (door, x, z) => ((x - door.cx) * door.ux + (z - door.cz) * door.uz > 0 ? 1 : 0);
+
+/**
+ * Where a moving door piece is at `open` 0…1, as a column-major 4×4 on top of its place in the file (identity when shut): a swing leaf
+ * turned about its hinge, a sliding door moved. A door that fades in the viewer cannot be see-through in a rendered frame, so past half
+ * open it is shrunk out of sight (not to zero: a renderer still inverts the matrix).
+ */
+export function leafMatrix(door, motion, leaf, open) {
+  const m = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  if (!(open > 0)) return m;
+  if (motion.kind === 'swing' || motion.kind === 'double') {
+    const L = motion.leaves[leaf] || motion.leaves[0], c = Math.cos(L.angle * open), s = Math.sin(L.angle * open);
+    m[0] = c; m[2] = -s; m[8] = s; m[10] = c;
+    m[12] = L.hx - (c * L.hx + s * L.hz); m[14] = L.hz - (-s * L.hx + c * L.hz);
+  } else if (motion.kind === 'slide') { m[12] = motion.slide.dx * open; m[14] = motion.slide.dz * open; }
+  else if (open > 0.5) {
+    const k = 1e-6;
+    m[0] = k; m[5] = k; m[10] = k;
+    m[12] = door.cx * (1 - k); m[13] = ((door.y0 + door.y1) / 2) * (1 - k); m[14] = door.cz * (1 - k);
+  }
+  return m;
 }
 
 const ease = (p) => p * p * (3 - 2 * p);
@@ -113,6 +141,35 @@ export function doorState(doors, eye, dt, opts = {}) {
     if (s.p === 0) s.side = null;
     return ease(s.p);
   });
+}
+
+export const STEP = 1 / 60;   // seconds of walk time between two looks at the doors
+/**
+ * Every door's opening along a saved walk: doorState, the viewer's own rule, stepped in the walk's time, so the swing takes as long
+ * in a 24-frame video as in a 60-frame one. eyeAt(t) → { x, y, z, fx, fz }; opts = { auto }. `doors` are not touched.
+ * → { moving: [index of each door that opens at all], at(i, t) → { open, side } }. All doors shut at t = 0, as when Walk starts.
+ */
+export function doorTimeline(doors, eyeAt, length, opts = {}) {
+  const n = Math.max(0, Math.ceil(length / STEP - 1e-9));
+  const run = doors.map((d) => ({ ...d, s: undefined }));
+  const tracks = new Array(doors.length).fill(null);
+  for (let k = 1; k <= n; k++) {
+    const opens = doorState(run, eyeAt(Math.min(length, k * STEP)), STEP, { auto: opts.auto !== false });
+    for (let i = 0; i < run.length; i++) {
+      if (!(opens[i] > 0)) continue;
+      const tr = tracks[i] || (tracks[i] = { open: new Float64Array(n + 1), side: new Int8Array(n + 1) });
+      tr.open[k] = opens[i]; tr.side[k] = run[i].s.side || 0;
+    }
+  }
+  const moving = [];
+  tracks.forEach((tr, i) => { if (tr) moving.push(i); });
+  return {
+    moving,
+    at(i, t) {
+      const tr = tracks[i], k = Math.max(0, Math.min(n, Math.round(t / STEP)));
+      return tr ? { open: tr.open[k], side: tr.side[k] || null } : { open: 0, side: null };
+    },
+  };
 }
 
 // ------------------------------------------------------------------------------------------------------ reading the file
@@ -167,7 +224,7 @@ export function readDoors(api, mid, model) {
       const p = isH(h) ? line(h.value) : null;
       if (!p || !p.Name) continue;
       const n = String(str(p.Name)), v = str(p.NominalValue);
-      if (n === 'Locked' || (setName === 'CadCraft_Door' && (n === 'Hand' || n === 'Face' || n === 'TypeKey'))) { if (!(n in into)) into[n] = v; }
+      if (n === 'Locked' || (setName === 'CadCraft_Door' && (n === 'Hand' || n === 'Face' || n === 'TypeKey' || n === 'PivotOffset'))) { if (!(n in into)) into[n] = v; }
     }
   };
   for (const rid of list('IFCRELDEFINESBYPROPERTIES')) {
@@ -191,8 +248,15 @@ export function readDoors(api, mid, model) {
     const op = String(str(l.OperationType) || str(ty?.OperationType) || '');
     let axis = null;
     try { if (isH(l.ObjectPlacement)) { const x = placementXAxis(api, mid, l.ObjectPlacement.value); axis = [x[0], -x[1]]; } } catch (e) { axis = null; }
-    out.push({ id, key: kb + id, op, hand: p.Hand === 'b' ? 'b' : p.Hand === 'a' ? 'a' : null, face: p.Face === 'right' ? 'right' : p.Face === 'left' ? 'left' : null, locked: 'Locked' in p && truthy(p.Locked), axis });
+    out.push({ id, key: kb + id, op, hand: p.Hand === 'b' ? 'b' : p.Hand === 'a' ? 'a' : null, face: p.Face === 'right' ? 'right' : p.Face === 'left' ? 'left' : null, locked: 'Locked' in p && truthy(p.Locked), axis, ...(Number(p.PivotOffset) > 0 && Number(str(l.OverallWidth)) > 0 ? { pivot: Number(p.PivotOffset) / Number(str(l.OverallWidth)) } : {}) });   // pivot: a share of the width (the file's unit cancels)
   }
+  return out;
+}
+
+/** The doors of every open model ({ ifc: { api }, model }); a file with no readable doors adds none. */
+export function readAllDoors(models) {
+  const out = [];
+  for (const m of models) { try { out.push(...readDoors(m.ifc.api, m.model.modelID, m.model)); } catch (e) { /* no readable doors */ } }
   return out;
 }
 
@@ -201,5 +265,5 @@ export function buildDoor(d, fp, y0, y1) {
   if (!fp || !(fp.len > 0)) return null;
   let { ux, uz } = fp;
   if (d.axis && ux * d.axis[0] + uz * d.axis[1] < 0) { ux = -ux; uz = -uz; }
-  return { key: d.key, cx: fp.cx, cz: fp.cz, ux, uz, len: fp.len, thick: fp.thick, y0, y1, op: d.op, hand: d.hand, face: d.face, locked: d.locked };
+  return { key: d.key, cx: fp.cx, cz: fp.cz, ux, uz, len: fp.len, thick: fp.thick, y0, y1, op: d.op, hand: d.hand, face: d.face, locked: d.locked, ...(d.pivot ? { pivot: d.pivot } : {}) };
 }

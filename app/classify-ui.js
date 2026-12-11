@@ -21,13 +21,15 @@ import { ModelWriter } from './model-write.js';
 import { val } from './ifc-util.js';
 import { SYSTEMS, systemById, readPack, packFromCsv, packIndex, codeLooksRight, readDefaults, cleanCode } from './classify/classify.js';
 import { classificationIndex, codesOf, readProjectClassification, effectiveCodes } from './classify-model.js';
-import { setClassification, setProjectClassification } from './classify-ops.js';
+import { setClassification, setProjectClassification, acceptProposals, declineProposals, changeProposal } from './classify-ops.js';
+import { openProposals, proposalKey } from './classify-propose.js';
+import { anyByGuid } from './classify-model.js';
 import { addClassificationColumns } from './classify-schedule.js';
 
 const STORE = 'bimcraft.classify.packs';
 const DATA = new URL('./classify/data/', import.meta.url);
 
-export function mountClassify({ modelUi, t, status }) {
+export function mountClassify({ modelUi, t, status, focus = null }) {
   let A = null;
   const T = (k, v) => t('classify.' + k, v);
   const W = () => (A.ed() ? new ModelWriter(A.ed().W, A.ed().api, A.ed().mid) : null);
@@ -71,7 +73,7 @@ export function mountClassify({ modelUi, t, status }) {
     if (!P.loading) loadBundled();
     const systems = rec.systems.length ? rec.systems : SYSTEMS.map((s) => s.id);
     const hasType = all.some((x) => x.c.typeId);
-    const target = el('select', { className: 'bc-mb-select', 'data-cls-target': '', 'aria-label': T('target') },
+    const target = el('select', { className: 'bc-mb-select field-cc', 'data-cls-target': '', 'aria-label': T('target') },
       el('option', { value: 'element' }, T(all.length > 1 ? 'target.elements' : 'target.element')), ...(hasType ? [el('option', { value: 'type' }, T('target.type'))] : []));
     const rows = [];
     for (const sys of systems) {
@@ -113,6 +115,8 @@ export function mountClassify({ modelUi, t, status }) {
       const s = systemById(sys), n = P.index.count(sys);
       return el('li', { 'data-cls-list': sys, 'data-rows': String(n) }, sysName(sys) + ': ' + (n ? T('list.loaded', { n }) : s.bundled && !P.loaded ? T('list.loading') : T('list.none')));
     });
+    const nProposed = countProposed();
+    badge();
     const box = el('details', { className: 'bc-set', 'data-cls': '', 'data-count': String(all.length), open: userOpen ?? (systems.some((s) => all.some((x) => x.c.effective[s])) || rec.systems.length > 0) },
       el('summary', {}, T('title')),
       el('p', { className: 'bc-muted' }, rec.systems.length ? T('intro.project', { systems: rec.systems.map(sysName).join(', ') }) : T('intro.none')),
@@ -120,14 +124,88 @@ export function mountClassify({ modelUi, t, status }) {
       el('dl', { className: 'bc-dl' }, ...rows),
       others.length ? el('p', { className: 'bc-muted', 'data-cls-others': '' }, T('others') + ' ' + others.map((o) => (o.systemName || '?') + ' ' + o.code).join(', ')) : null,
       el('ul', { className: 'bc-muted', 'data-cls-lists': '' }, ...tableNote),
-      el('p', { className: 'bc-lib-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cls-project-open': '', onClick: () => openProject() }, T('project.open'))));
+      el('p', { className: 'bc-lib-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cls-project-open': '', onClick: () => openProject() }, T('project.open')),
+        nProposed ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cls-proposed-open': '', onClick: () => openProject('proposed') }, T('tab.proposed', { n: nProposed })) : null));
     box.addEventListener('toggle', () => { userOpen = box.open; });   // stays as the person left it while they pick other elements
     const at = container.querySelector('[data-ra]') || container.querySelector('[data-model-props]') || container.querySelector('.bc-prop-name, [data-pick-count]');
     if (at) at.after(box); else container.append(box);
   }
 
+  // ---------------------------------------------------------------------------------------------- 0.14 MW.517: codes an assistant proposed
+  /** The open proposals as rows: { key, guid, system, code, title, reason, by, at, name, cls }. Text from the file and the assistant: shown with textContent only. */
+  function proposedRows() {
+    const w = W();
+    if (!w) return [];
+    let list = [];
+    try {
+      const find = anyByGuid(w);
+      list = openProposals(w).map((p) => { const id = find(p.guid), l = id ? w.api.GetLine(w.mid, id, false) : null; return { ...p, key: proposalKey(p), name: String(val(l?.Name) ?? ''), cls: String(l?.constructor?.name || '').replace(/^Ifc/i, '') }; });
+    } catch (e) { list = []; }
+    return list;
+  }
+  const countProposed = () => proposedRows().length;
+  const labelTab = (b) => { const n = countProposed(); b.textContent = T('tab.proposed', { n }); b.dataset.count = String(n); };
+  const badge = () => { const b = A?.root?.querySelector('[data-cls-open]'); if (!b) return; const n = countProposed(); let s = b.querySelector('[data-cls-badge]'); if (!n) { s?.remove(); return; } if (!s) { s = el('span', { className: 'bc-badge', 'data-cls-badge': '' }); b.append(s); } s.textContent = String(n); s.title = T('badge.title', { n }); };
+  function drawProposed(pane, tab, dlg) {
+    const rows = proposedRows();
+    labelTab(tab);
+    const wrap = [];
+    const redraw = () => drawProposed(pane, tab, dlg);
+    const done = (text, bad) => { status(text, bad); badge(); redraw(); if (last.container?.isConnected) decorate(last.container, last.ids); };
+    const accept = (list) => {
+      if (!list.length) return;
+      let why = null;
+      A.commit(acceptProposals(list.map((r) => r.key)), { label: T('proposed.label', { n: list.length }), verb: t('model.verb.changed'), onError: (e, wtext) => { why = /^classify\./.test(e.key || '') ? t(e.key) : wtext || e.message; } });
+      done(why || T('proposed.accepted', { n: list.length }), !!why);
+    };
+    const decline = (list) => { if (!list.length) return; declineProposals(A.ed(), list.map((r) => r.key)); A.refresh?.(); done(T('proposed.declined', { n: list.length })); };
+    const change = (r, code, title) => {
+      const known = P.index.find(r.system, code);
+      if (P.index.has(r.system) && !known) { status(T('proposed.notintable', { code }), true); return; }
+      changeProposal(A.ed(), r.key, known?.code || code, known?.title || title || '');
+      done(T('proposed.changed', { code: known?.code || code }));
+    };
+    const picker = (r, box) => {
+      const input = el('input', { type: 'text', className: 'bc-input', maxLength: 60, value: r.code, autocomplete: 'off', spellcheck: false, 'data-cls-change-code': r.key, 'aria-label': T('proposed.change.label') });
+      const hits = el('ul', { className: 'bc-counts', 'data-cls-change-hits': '' });
+      const show = () => { const q = input.value.trim(), list = q && P.index.has(r.system) ? P.index.search(r.system, q, 8) : []; hits.replaceChildren(...list.map((h) => el('li', {}, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cls-change-hit': h.code, onClick: () => change(r, h.code, h.title) }, h.code), el('span', {}, ' ' + h.title)))); };
+      input.addEventListener('input', show);
+      input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); change(r, input.value.trim(), ''); } if (e.key === 'Escape') { box.replaceChildren(); } });
+      box.replaceChildren(input, ' ', el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cls-change-ok': r.key, onClick: () => change(r, input.value.trim(), '') }, T('proposed.change.ok')), hits);
+      show(); input.focus();
+    };
+    if (!rows.length) {
+      wrap.push(el('p', { className: 'bc-muted', 'data-cls-empty': '' }, T('proposed.empty')));
+    } else {
+      wrap.push(el('p', { className: 'bc-lib-actions' },
+        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cls-accept-all': '', onClick: () => accept(rows) }, T('proposed.accept.all', { n: rows.length })), ' ',
+        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cls-decline-all': '', onClick: () => decline(rows) }, T('proposed.decline.all'))));
+      const groups = new Map();
+      for (const r of rows) { const k = r.system + '|' + r.code; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); }
+      for (const [gk, list] of groups) {
+        const head = list[0], box = el('div', {});
+        wrap.push(el('section', { className: 'bc-set', 'data-cls-group': head.code, 'data-system': head.system, 'data-count': String(list.length) },
+          el('p', {}, el('strong', {}, head.code), ' ' + (head.title ? head.title + ' ' : ''), el('span', { className: 'bc-muted' }, '(' + sysName(head.system) + ', ' + T('proposed.n', { n: list.length }) + ')')),
+          el('p', { className: 'bc-lib-actions' },
+            el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cls-group-show': head.code, onClick: () => { const n = focus ? focus(list.map((r) => r.guid)) : 0; status(T('proposed.shown', { n })); } }, T('proposed.show')), ' ',
+            el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cls-group-accept': head.code, onClick: () => accept(list) }, T('proposed.accept')), ' ',
+            el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cls-group-decline': head.code, onClick: () => decline(list) }, T('proposed.decline'))),
+          el('ul', { className: 'bc-counts' }, ...list.map((r) => {
+            const slot = el('div', {});
+            return el('li', { 'data-cls-row': r.guid, 'data-code': r.code },
+              el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cls-row-show': r.guid, title: T('proposed.show.title'), onClick: () => { const n = focus ? focus([r.guid]) : 0; status(T('proposed.shown', { n })); } }, (r.name || r.guid) + (r.cls ? ' · ' + r.cls : '')),
+              el('span', { className: 'bc-muted' }, (r.reason ? ' ' + r.reason : '') + ' · ' + T('proposed.by', { by: r.by })), ' ',
+              el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cls-row-accept': r.guid, onClick: () => accept([r]) }, T('proposed.accept')), ' ',
+              el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cls-row-change': r.guid, onClick: () => picker(r, slot) }, T('proposed.change')), ' ',
+              el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cls-row-decline': r.guid, onClick: () => decline([r]) }, T('proposed.decline')), slot);
+          }))));
+      }
+    }
+    pane.replaceChildren(...wrap);
+  }
+
   // ---------------------------------------------------------------------------------------------- the project's dialog
-  async function openProject() {
+  async function openProject(tab = 'systems') {
     const w = W();
     if (!w) { status(T('err.nomodel'), true); return; }
     await loadBundled();
@@ -184,13 +262,24 @@ export function mountClassify({ modelUi, t, status }) {
       if (why) { error.textContent = why; return; }
       dlg.close(); status(systems.length ? T('project.done', { systems: systems.map(sysName).join(', ') }) : T('project.done.none'));
     } }, T('project.save'));
-    dlg.append(el('h2', { className: 'bc-h' }, T('project.title')), el('p', {}, T('project.intro')), body,
+    const paneSystems = el('div', { 'data-cls-pane': 'systems' }, el('p', {}, T('project.intro')), body,
       el('p', {}, el('label', {}, defaults, ' ' + T('defaults'))), el('p', { className: 'bc-muted' }, T('defaults.note')),
       el('p', {}, el('label', {}, schedules, ' ' + T('schedules'))),
       error, el('p', { className: 'bc-lib-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cls-cancel': '', onClick: () => dlg.close() }, T('cancel')), save));
+    // 0.14 MW.517: the second tab, the codes an assistant proposed
+    const paneProposed = el('div', { 'data-cls-pane': 'proposed', hidden: true });
+    const tabSystems = el('button', { type: 'button', className: 'btn-line btn-sm-cc', role: 'tab', 'data-cls-tab': 'systems', onClick: () => show('systems') }, T('tab.systems'));
+    const tabProposed = el('button', { type: 'button', className: 'btn-line btn-sm-cc', role: 'tab', 'data-cls-tab': 'proposed', onClick: () => show('proposed') });
+    const show = (which) => {
+      paneSystems.hidden = which !== 'systems'; paneProposed.hidden = which !== 'proposed';
+      for (const b of [tabSystems, tabProposed]) { const on = b.dataset.clsTab === which; b.setAttribute('aria-selected', on ? 'true' : 'false'); b.classList.toggle('is-on', on); }
+      if (which === 'proposed') drawProposed(paneProposed, tabProposed, dlg);
+    };
+    labelTab(tabProposed);
+    dlg.append(el('h2', { className: 'bc-h' }, T('project.title')), el('p', { className: 'bc-lib-actions', role: 'tablist' }, tabSystems, tabProposed), paneSystems, paneProposed);
     dlg.addEventListener('close', () => dlg.remove());
     dlg.addEventListener('keydown', (e) => e.stopPropagation());
-    draw(); A.root.append(dlg); dlg.showModal();
+    draw(); A.root.append(dlg); dlg.showModal(); show(tab === 'proposed' ? 'proposed' : 'systems');
   }
 
   A = modelUi.extend({
@@ -203,7 +292,9 @@ export function mountClassify({ modelUi, t, status }) {
       addClassificationColumns(all, { systems: rec.systems, codes: (sys) => effectiveCodes(w, sys), label: sysName, varies: T('varies') });
     },
     openClassification: () => openProject(),
+    openProposed: () => openProject('proposed'),
+    refresh() { badge(); },
   });
   A.root.querySelector('[data-cls-open]')?.addEventListener('click', () => openProject());
-  return { decorate, openProject, packs: () => ({ bundled: P.bundled.map((p) => p.id), own: P.own.map((p) => p.id), loaded: P.loaded }), load: loadBundled };
+  return { decorate, openProject, openProposed: () => openProject('proposed'), proposed: () => proposedRows(), tables: async (system) => { await loadBundled(); return { table: P.index, defaults: P.defaults[system] || null }; }, badge, packs: () => ({ bundled: P.bundled.map((p) => p.id), own: P.own.map((p) => p.id), loaded: P.loaded }), load: loadBundled };
 }

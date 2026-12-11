@@ -14,8 +14,11 @@ import { fromMep } from './runs.js';
 import { TYPES, DEFAULTS, cleanSupport, runLength, atS, marksFor } from './supports.js';
 import { cleanSettings, maxSpan, autoPlace, spanCheck } from './support-place.js';
 import { loadsFor } from './support-loads.js';
+import { buildReport } from './support-report.js';
 import { sheetsOf, scheduleCsv } from './support-sheet.js';
 import { pipeSize } from '../../../mep/tables.js';
+import { makeDesign } from './design-store.js';
+import { propsFor, groupOf, cleanOver } from './span-material.js';
 import { writeSupport, readSupports, moveSupports, setReactions, removeSupports, remark } from './support-model.js';
 import { reactionsOf, pickRun } from './engineering.js';
 
@@ -37,10 +40,19 @@ export function makeSupports(api, say, problemsSource = null) {
     }
     return storeyCache.get(storeyGuid);
   };
-  const pipeOf = (run, S) => { const ps = pipeSize(run.mat, run.cls, run.size); return { od: run.od, wall: ps ? ps.wall * 25.4 : run.od * 0.06, contentsRho: S.contents, insulation: S.insulation }; };
+  const D = makeDesign(api);   // FX.894 (iii): the design values live in the model file
+  /** The pipe for the span rule. FX.894 (ii): copper and plastic bring their own density, stiffness (times creep) and stress (span-material.js); steel keeps the settings'. */
+  const pipeOf = (run, S) => {
+    const ps = pipeSize(run.mat, run.cls, run.size), mp = propsFor(run.mat, S.over), other = mp && mp.group !== 'steel';
+    return { od: run.od, wall: ps ? ps.wall * 25.4 : run.od * 0.06, contentsRho: S.contents, insulation: S.insulation, ...(other ? { rho: mp.rho, E: mp.Eeff, Sh: mp.Sh } : {}) };
+  };
   const sig = () => JSON.stringify(runs().map((r) => [r.guid, r.points]));
   const C = {
     hasWrite, runs, list,
+    /** FX.855: other things that hold a run (the shared hangers), as support records; main.js gives them. */
+    extra: () => [],
+    /** The pipe supports and the hangers together: what holds the runs. */
+    restraints() { return [...list(), ...C.extra()]; },
     /** Add supports: items [{ run (a run of runs()), type, s, params? }] → guids; one undo step. */
     async add(items) {
       if (!hasWrite()) throw new Error(t('need.write'));
@@ -82,7 +94,7 @@ export function makeSupports(api, say, problemsSource = null) {
     /** Solve the pipe stress input, write each support's reactions (one undo step), mark them made from the pipe as it is now, show them in the table. → how many supports */
     async solveAndWrite(input) {
       const PS = await import('../../../process/equip/pipestress.js');
-      const rx = reactionsOf(PS.analyse(input), lastPick.picked);
+      const rx = reactionsOf(PS.analyse(input), lastPick.picked)?.filter((x) => !String(x.guid).startsWith('hanger:'));   // a shared hanger keeps no reactions of its own
       if (!rx) throw new Error(t('eng.reactions.none'));
       await api.model.write(t('sup.reactions'), (w) => { for (const x of rx) { const id = w.productByGuid(x.guid); if (id !== null && id !== undefined) setReactions(w, id, { weight: x.weight, thermal: x.thermal, lifted: x.lifted }); } });
       C.markMade('reactions');
@@ -94,7 +106,7 @@ export function makeSupports(api, say, problemsSource = null) {
       if (!hasWrite()) throw new Error(t('need.write'));
       if (!lastInput) throw new Error(t('eng.reactions.remake.none'));
       let raw = []; try { raw = typeof api.mep?.runs === 'function' ? api.mep.runs() : []; } catch { raw = []; }
-      const p = pickRun(raw, list(), C.load());
+      const p = pickRun(raw, C.restraints(), C.load());
       if (!p) throw new Error(t('eng.norun'));
       lastPick = p; lastInput = { ...lastInput, ...p.merge };
       return C.solveAndWrite(lastInput);
@@ -103,9 +115,9 @@ export function makeSupports(api, say, problemsSource = null) {
     load() { const S = C.settings(); return { contentsRho: S.contents, insulationKgPerM: S.insulation }; },
     // --- out of date (SG-2463, FX.808): window.ccStale, dev builds with the "whatcan" flag; absent = nothing is marked ---
     /** Everything the reactions, loads and drawings come from: the pipe runs, the contents and insulation, the supports (not their reactions). */
-    designInputs() { const S = C.settings(); return { runs: runs().map((r) => [r.guid, r.points, r.size, r.mat, r.cls, r.od]), contents: S.contents, insulation: S.insulation, supports: list().map((x) => [x.guid, x.run, x.type, Math.round(x.s * 10) / 10, x.params, x.on]) }; },
+    designInputs() { const S = C.settings(); return { runs: runs().map((r) => [r.guid, r.points, r.size, r.mat, r.cls, r.od]), contents: S.contents, insulation: S.insulation, supports: C.restraints().map((x) => [x.guid, x.run, x.type, Math.round(x.s * 10) / 10, x.params, x.on]) }; },
     reactionsOnly() { return list().map((x) => [x.guid, x.reactions]); },
-    staleInputs(key) { return key === 'reactions' ? C.designInputs() : { design: C.designInputs(), reactions: C.reactionsOnly() }; },
+    staleInputs(key) { return key === 'reactions' ? C.designInputs() : key === 'report' ? { design: C.designInputs(), reactions: C.reactionsOnly(), settings: C.settings(), hg: C.hangerInputs ? C.hangerInputs() : null } : { design: C.designInputs(), reactions: C.reactionsOnly() }; },
     markMade(key) { const S = ST(); if (S) { S.mark('plant.' + key, C.staleInputs(key)); C.refreshStale(); } },
     /** A notice that shows while the thing made under `key` no longer matches the pipe; its button makes it again. → element or null */
     staleBanner(key, text, button, regenerate) {
@@ -117,10 +129,15 @@ export function makeSupports(api, say, problemsSource = null) {
     refreshStale() { for (const b of banners) { try { b.refresh(); } catch { /* gone */ } } },
     /** Something shown from the model changed (reactions written): the support table and the notices catch up. */
     changed() { try { C.refreshTable?.(); } catch { /* table gone */ } C.refreshStale(); },
-    settings() { const raw = stored('support-settings', {}); return { ...cleanSettings(raw), contents: Math.max(0, Number(raw.contents) || 0), insulation: Math.max(0, Number(raw.insulation) || 0) }; },
-    saveSettings(x) { api.storage.set('support-settings', { Sh: x.Sh, fraction: x.fraction, defl: x.defl, contents: x.contents, insulation: x.insulation }); },
+    settings() { const raw = D.get('sup', stored('support-settings', {})); return { ...cleanSettings(raw), contents: Math.max(0, Number(raw.contents) || 0), insulation: Math.max(0, Number(raw.insulation) || 0), over: cleanOver(raw.over) }; },
+    /** Kept in the model file (one undo step, nothing written when nothing differs); the browser holds a copy only while no model is open. */
+    saveSettings(x) {
+      const v = { Sh: x.Sh, fraction: x.fraction, defl: x.defl, contents: x.contents, insulation: x.insulation, over: cleanOver(x.over !== undefined ? x.over : C.settings().over) };
+      if (!hasWrite()) api.storage.set('support-settings', v);
+      return D.set('sup', v, t('sup.write.settings'));
+    },
     /** The longest span of a run's pipe under the settings. */
-    spanOf(run) { const S = C.settings(); return { ...maxSpan(pipeOf(run, S), S), settings: S }; },
+    spanOf(run) { const S = C.settings(); return { ...maxSpan(pipeOf(run, S), S), settings: S, material: propsFor(run.mat, S.over) }; },
     steel() { try { return typeof api.analysis?.read === 'function' ? api.analysis.read().elements.filter((e) => e.type === 'beam') : []; } catch { return []; } },
     /** Supports for each run of `only` (a guid) or of every run: the span from the pipe, one per bend and valve, the gaps filled, snapped to the steel. One undo step. → { added, runs, steel } */
     async place(only = null) {
@@ -128,7 +145,7 @@ export function makeSupports(api, say, problemsSource = null) {
       const rs = runs().filter((r) => !only || r.guid === only), have = list(), steel = C.steel(), items = [];
       for (const run of rs) {
         const sp = C.spanOf(run), fr = frameOf(run.storey);
-        const found = autoPlace(run, { span: sp.L, existing: have.filter((x) => x.run === run.guid && !x.orphan).map((x) => ({ s: x.s, type: x.type })), steel, toWorld: fr.toWorld });
+        const found = autoPlace(run, { span: sp.L, existing: [...have, ...C.extra()].filter((x) => x.run === run.guid && !x.orphan).map((x) => ({ s: x.s, type: x.type })), steel, toWorld: fr.toWorld });
         for (const f of found) items.push({ run, type: f.type, s: f.s, on: f.on, params: f.params });
       }
       if (items.length) await C.add(items);
@@ -137,10 +154,10 @@ export function makeSupports(api, say, problemsSource = null) {
     },
     /** Gaps over the span and supports past the end of their run → Problems; → the list. */
     check() {
-      const sup = list(), out = [];
+      const sup = list(), held = C.extra(), out = [];
       for (const run of runs()) {
-        const mine = sup.filter((x) => x.run === run.guid);
-        if (!mine.length) continue;
+        const own = sup.filter((x) => x.run === run.guid), mine = [...own, ...held.filter((x) => x.run === run.guid)];
+        if (!own.length) continue;
         const sp = C.spanOf(run);
         spanCheck(run, mine, sp.L).forEach((g, i) => out.push({ id: 'span:' + run.guid + ':' + i, code: 'support.span', severity: 'warning', text: t('sup.problem.span', { run: run.tag || run.guid.slice(0, 6), s0: Math.round(g.s0), s1: Math.round(g.s1), gap: Math.round(g.gap), span: Math.round(g.span) }), about: [{ kind: 'run', id: run.guid, label: run.tag || run.guid.slice(0, 6) }] }));
       }
@@ -175,6 +192,16 @@ export function makeSupports(api, say, problemsSource = null) {
       const o = { runs: rm, steel, project: (api.model.current()?.name || '').replace(/\.[^.]+$/, ''), date: new Date().toISOString().slice(0, 10) };
       return { sheets: sheetsOf(sup, o), csv: scheduleCsv(sup, o), n: sup.length };
     },
+    /** The hanger side of the report, given by main.js: { runs, hangers (checked), H (their limits), names, spanLimit(run) }; without it the report holds the pipe supports only. */
+    reportParts: null,
+    hangerInputs: null,
+    /** FX.894 (i): the engineering calculation report of the supports and hangers, for the whole model or for one run. → { report, html, markdown, problems, notChecked, counts } */
+    report(only = null) {
+      const P = C.reportParts ? C.reportParts() : { runs: runs(), hangers: [], H: {}, names: new Map(), spanLimit: () => null };
+      const S = C.settings();
+      return buildReport({ project: (api.model.current?.()?.name || '').replace(/\.[^.]+$/, ''), date: new Date().toISOString().slice(0, 10), runs: P.runs, supports: list(), hangers: P.hangers, names: P.names, S, H: P.H,
+        spanDetail: (run) => (run.kind === 'pipe' && propsFor(run.mat) ? maxSpan(pipeOf(run, S), S) : null), spanLimit: P.spanLimit, only });
+    },
     /** Did the run lines change since the last time we looked (the first look says yes: updating is harmless)? */
     runsChanged() { const s = sig(); const was = lastRuns; lastRuns = s; return was !== s; },
     primeRuns() { lastRuns = sig(); },
@@ -194,7 +221,7 @@ export function mountSupports(ctx) {
   const num = (name, ph, val) => el('input', { type: 'number', step: 'any', name, 'aria-label': ph, placeholder: ph, value: val === undefined ? '' : String(val), style: 'width:5.5rem' });
   const s = num('sups', t('sup.s'), ''), mu = num('supmu', t('sup.mu'), DEFAULTS.mu), k = num('supk', t('sup.k'), DEFAULTS.k);
   const msg = el('div', { class: 'plant-sup-out', 'aria-live': 'polite', 'data-plant-sup-out': '' });
-  const guard = (fn) => async () => { try { await fn(); } catch (e) { msg.replaceChildren(el('p', {}, e.message)); say(e.message); } };
+  const guard = (fn) => async () => { try { await fn(); } catch (e) { const m = t(e.message) === e.message ? e.message : t(e.message); msg.replaceChildren(el('p', {}, m)); say(m); } };
   /** The support table, built from the model as it is now; C.refreshTable() builds it again in place (reactions just written show without "Update supports"). */
   const buildTable = () => {
     const sup = C.list(), byG = new Map(C.runs().map((r) => [r.guid, r]));
@@ -210,6 +237,7 @@ export function mountSupports(ctx) {
   const reactStale = C.staleBanner('reactions', t('sup.stale.reactions'), t('sup.stale.reactions.go'), async () => { const n = await C.remakeReactions(); msg.replaceChildren(el('p', {}, t('eng.reactions.done', { n }))); say(t('eng.reactions.done', { n })); });
   const loadsStale = C.staleBanner('loads', t('sup.stale.loads'), t('sup.stale.loads.go'), async () => { const r = await C.pushLoads(); msg.replaceChildren(el('p', {}, t('sup.loads.done', { placed: r.placed, loads: r.loads }))); say(t('sup.loads.done', { placed: r.placed, loads: r.loads })); });
   const drawStale = C.staleBanner('drawings', t('sup.stale.drawings'), t('sup.stale.drawings.go'), async () => { makeSheets('svg'); });
+  const reportStale = C.staleBanner('report', t('sup.stale.report'), t('sup.stale.report.go'), async () => { makeReport(null); });
   const schedStale = C.staleBanner('schedule', t('sup.stale.schedule'), t('sup.stale.schedule.go'), async () => { makeSchedule(); });
   // the drawings and the schedule: made here, marked as made from the pipe as it is now
   function makeSheets(kind) {
@@ -221,23 +249,47 @@ export function mountSupports(ctx) {
     const d = C.drawings(); if (!d.n) throw new Error(t('sup.draw.none'));
     download('support-schedule.csv', '\ufeff' + d.csv, 'text/csv'); msg.replaceChildren(el('p', {}, t('sup.draw.csv', { n: d.n }))); C.markMade('schedule');
   }
+  /** The calculation report, made from the model as it is now, saved as a page that prints; marked as made from the model now. */
+  function makeReport(only) {
+    const d = C.report(only);
+    download('support-report' + (only ? '-run' : '') + '.html', d.html, 'text/html');
+    msg.replaceChildren(el('p', {}, t('sup.report.done', { results: d.counts.results, failed: d.counts.failed, nc: d.notChecked.length })), ...(d.problems.length ? [ul(d.problems.map((p) => p.text))] : []));
+    C.markMade('report');
+  }
   const staleTimer = setInterval(() => { if (!table.isConnected && table.dataset.seen) { clearInterval(staleTimer); return; } if (table.isConnected) table.dataset.seen = '1'; C.refreshStale(); }, 1500);
   /** P5 to P7: the span from the pipe, automatic placement, the span check, loads to the steel, drawings. */
   function autoBlock() {
     const S = C.settings(), field = (name, label, v) => el('label', { style: 'display:flex;flex-direction:column;font-size:0.75rem' }, label, el('input', { type: 'number', step: 'any', name, value: String(v), 'aria-label': label, style: 'width:6rem' }));
     const fs = { Sh: field('supSh', t('sup.set.Sh'), S.Sh), fraction: field('supFrac', t('sup.set.fraction'), S.fraction), defl: field('supDefl', t('sup.set.defl'), S.defl), contents: field('supContents', t('sup.set.contents'), S.contents), insulation: field('supIns', t('sup.set.insulation'), S.insulation) };
     const read = () => ({ Sh: Number(fs.Sh.querySelector('input').value), fraction: Number(fs.fraction.querySelector('input').value), defl: Number(fs.defl.querySelector('input').value), contents: Number(fs.contents.querySelector('input').value), insulation: Number(fs.insulation.querySelector('input').value) });
-    const save = () => { const x = read(); C.saveSettings(x); C.refreshStale(); return C.settings(); };
-    const spanLine = () => { const run = rs.find((r) => r.guid === runSel.value); if (!run) return ''; save(); const sp = C.spanOf(run); return t('sup.span.line', { span: Math.round(sp.L), by: t('sup.span.' + sp.limiting), stress: Math.round(sp.byStress), defl: Math.round(sp.byDefl) }); };
+    // FX.894 (ii): the stiffness and stress of the selected run's material when it is not steel; blank = the starting value, a typed number replaces it
+    const mfield = (name, label) => el('label', { style: 'display:flex;flex-direction:column;font-size:0.75rem' }, label, el('input', { type: 'number', step: 'any', name, 'aria-label': label, style: 'width:6rem' }));
+    const mf = { E: mfield('supMatE', t('sup.mat.E')), Sh: mfield('supMatSh', t('sup.mat.Sh')) };
+    const mrow = el('div', { style: 'display:flex;gap:0.5rem;flex-wrap:wrap;margin:0.25rem 0', 'data-plant-sup-mat': '' }, mf.E, mf.Sh);
+    const groupNow = () => { const run = rs.find((r) => r.guid === runSel.value); const g = run ? groupOf(run.mat) : null; return g && g !== 'steel' ? g : null; };
+    const fillMat = () => {
+      const g = groupNow(); mrow.hidden = !g; if (!g) return;
+      const mp = propsFor(rs.find((r) => r.guid === runSel.value).mat, C.settings().over), o = mp.over || {};
+      mf.E.querySelector('input').value = o.E === undefined ? '' : String(o.E); mf.E.querySelector('input').placeholder = String(mp.E);
+      mf.Sh.querySelector('input').value = o.Sh === undefined ? '' : String(o.Sh); mf.Sh.querySelector('input').placeholder = String(mp.Sh);
+    };
+    const readOver = () => {
+      const over = { ...C.settings().over }, g = groupNow();
+      if (g) { const E = Number(mf.E.querySelector('input').value), Sh = Number(mf.Sh.querySelector('input').value), o = {}; if (E > 0) o.E = E; if (Sh > 0) o.Sh = Sh; if (Object.keys(o).length) over[g] = o; else delete over[g]; }
+      return over;
+    };
+    const save = () => { const x = read(); x.over = readOver(); C.saveSettings(x); C.refreshStale(); return C.settings(); };
+    const spanLine = () => { const run = rs.find((r) => r.guid === runSel.value); if (!run) return ''; save(); const sp = C.spanOf(run); return t('sup.span.line', { span: Math.round(sp.L), by: t('sup.span.' + sp.limiting), stress: Math.round(sp.byStress), defl: Math.round(sp.byDefl) }) + (run.mat === 'steel' ? '' : ' ' + (sp.material ? t('sup.span.material.' + sp.material.group, { E: sp.material.E, Sh: sp.material.Sh, status: t('sup.span.status.' + sp.material.status) }) : t('sup.span.notsteel'))); };
+    if (rs.length) fillMat(); else mrow.hidden = true;   // the fields show what is kept for the first run's material before anything is saved
     const spanOut = el('p', { 'data-plant-sup-span': '' }, rs.length ? spanLine() : '');
-    runSel.addEventListener('change', () => { spanOut.textContent = spanLine(); });
-    for (const f of Object.values(fs)) f.querySelector('input').addEventListener('change', () => { spanOut.textContent = rs.length ? spanLine() : ''; });
+    runSel.addEventListener('change', () => { fillMat(); spanOut.textContent = spanLine(); });
+    for (const f of [...Object.values(fs), ...Object.values(mf)]) f.querySelector('input').addEventListener('change', () => { spanOut.textContent = rs.length ? spanLine() : ''; });
     const drawOut = (name, data, mime) => download(name, data, mime);
     return [
       el('h4', {}, t('sup.auto.title')),
       el('p', {}, t('sup.auto.intro')),
       el('div', { style: 'display:flex;gap:0.5rem;flex-wrap:wrap;margin:0.25rem 0' }, ...Object.values(fs)),
-      spanOut, el('p', { class: 'plant-note' }, t('sup.set.note')),
+      mrow, spanOut, el('p', { class: 'plant-note' }, t('sup.set.note')), el('p', { class: 'plant-note' }, t('sup.set.where')),
       el('div', { style: 'display:flex;gap:0.25rem;flex-wrap:wrap' },
         el('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-plant-sup-place': '', on: { click: guard(async () => { save(); const r = await C.place(runSel.value || null); msg.replaceChildren(el('p', {}, t('sup.placed', { n: r.added, steel: r.steel }))); say(t('sup.placed', { n: r.added, steel: r.steel })); again(); }) } }, t('sup.place.btn')),
         el('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-plant-sup-check': '', on: { click: guard(async () => { save(); const p = C.check(); msg.replaceChildren(p.length ? ul(p.map((x) => x.text)) : el('p', {}, t('sup.check.clean'))); say(p.length ? t('sup.check.found', { n: p.length }) : t('sup.check.clean')); }) } }, t('sup.check.btn')),
@@ -248,6 +300,12 @@ export function mountSupports(ctx) {
         el('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-plant-sup-dxf': '', on: { click: guard(async () => { makeSheets('dxf'); }) } }, t('sup.draw.dxf')),
         el('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-plant-sup-csv': '', on: { click: guard(async () => { makeSchedule(); }) } }, t('sup.draw.csv.btn'))),
       drawStale, schedStale,
+      el('h4', {}, t('sup.report.title')),
+      el('p', {}, t('sup.report.intro')),
+      el('div', { style: 'display:flex;gap:0.25rem;flex-wrap:wrap' },
+        el('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-plant-sup-report': '', on: { click: guard(async () => { save(); makeReport(null); }) } }, t('sup.report.model')),
+        el('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-plant-sup-report-run': '', on: { click: guard(async () => { save(); if (!runSel.value) throw new Error(t('sup.err.run')); makeReport(runSel.value); }) } }, t('sup.report.run'))),
+      reportStale,
     ];
   }
   const body = [

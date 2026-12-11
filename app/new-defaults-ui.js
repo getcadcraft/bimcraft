@@ -49,7 +49,7 @@ export function startBlock({ el, t, metric, units, wallKey, start = null }) {
   const types = WALL_TYPES.map((x) => wallType(x.key));
   const key = start && start.from.wallType ? start.wallType : types.some((x) => x.key === wallKey) ? wallKey : d.wallType;
   const paperName = (p) => { const own = t('new.paper.' + p); return own !== 'new.paper.' + p ? own : t('res.sh.paper.' + p) !== 'res.sh.paper.' + p ? t('res.sh.paper.' + p) : String(p).toUpperCase(); };
-  const sel = el('select', { 'data-new-walltype': '' }, ...types.map((x) => el('option', { value: x.key, selected: x.key === key }, typeName(x) + ' (' + fmtLen(typeThickness(x), units) + ')')));
+  const sel = el('select', { className: 'field-cc', 'data-new-walltype': '' }, ...types.map((x) => el('option', { value: x.key, selected: x.key === key }, typeName(x) + ' (' + fmtLen(typeThickness(x), units) + ')')));
   sel.value = key;
   const wall = el('label', { className: 'bc-new-field', 'data-new-wallrow': '' }, el('span', {}, t('new.walltype')), sel, el('span', { className: 'bc-sub' }, t('new.walltype.hint')), policyMark(el, start, 'wallType'));
   const unitsSpan = el('span', { 'data-new-units': '' }, t('new.starts.units', { units: t('model.units.' + units) }));

@@ -153,7 +153,7 @@ function copyMembers(w, d, dx, dy, gid) {
       const r = addWall(w, { storey: m.storey, a: [m.a[0] + dx, m.a[1] + dy], b: [m.b[0] + dx, m.b[1] + dy], typeKey: m.typeKey, baseOffset: m.baseOffset, topLevel: m.topLevel, topOffset: m.topOffset, height: m.fixedHeight, extSide: m.extSide, bulge: m.bulge, justification: m.justification, guid: gid(m.guid) });
       made.push(r.id);
       const src = (d.openingsFull || []).filter((o) => o.wallGuid === m.guid);
-      for (const o of src) addOpening(w, { wall: r.guid, typeKey: o.typeKey, family: o.family, values: o.values, instance: o.instance, sizeName: o.sizeName, offset: o.offset, width: o.width, height: o.height, sill: o.sill, hand: o.hand, face: o.face, guid: gid(o.guid), openingGuid: gid(o.opening) });
+      for (const o of src) addOpening(w, { wall: r.guid, typeKey: o.typeKey, family: o.family, values: o.values, instance: o.instance, sizeName: o.sizeName, offset: o.offset, width: o.width, height: o.height, sill: o.sill, hand: o.hand, face: o.face, detail: o.detail, guid: gid(o.guid), openingGuid: gid(o.opening) });
     } else if (m.kind === 'column') {
       made.push(copyColumn(w, d.columnsFull.find((c) => c.guid === m.guid), dx, dy, gid(m.guid)));
     } else if (m.kind === 'floor') {

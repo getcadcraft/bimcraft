@@ -37,6 +37,7 @@ import { ids, val } from './ifc-util.js';
 import { round } from './model-write.js';
 import { readSite, ensureSite, planToSite, SITE_PSET, siteOutlineHooks } from './model-site.js';
 import { readWalls, wallOutlines } from './model-walls.js';
+import { floodProblems, utilityProblems } from './model-site-limits.js';
 import { buildingLine, stripPolygon, wallFootprint, checkConstraints, cleanSetbacks, SERVITUDE_KINDS, ringArea } from './sitelines/sitelines.js';
 
 export { SERVITUDE_KINDS };
@@ -258,7 +259,7 @@ export function footprintFindings(all, list) {
 }
 
 /** The findings as Problems: warnings, never errors (a wall over a building line may be there on purpose, with a relaxation). */
-export function siteProblems(w, { walls = null, t = (k) => k, levelName = () => '', extra = [] } = {}) {
+export function siteProblems(w, { walls = null, t = (k) => k, levelName = () => '', extra = [], limits = {} } = {}) {
   const all = readConstraints(w), ws = walls || readWalls(w), out = [];
   const byGuid = new Map(ws.map((x) => [x.guid, x]));
   // extra: other footprints in the site's axes, each with its own words as the label (0.10 BK.44: the current massing options)
@@ -279,5 +280,7 @@ export function siteProblems(w, { walls = null, t = (k) => k, levelName = () => 
       source: { name: 'bimcraft.site' },
     });
   }
+  // MW.577: flood records and utility connections (model-site-limits.js); totals = the model's own demand figures, when the caller has them
+  try { out.push(...floodProblems(w, { walls: ws, t, levelName, fmt: limits.fmt }), ...utilityProblems(w, { t, totals: limits.totals || {} }).problems); } catch (e) { /* the lines above stand */ }
   return out;
 }

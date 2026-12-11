@@ -4,12 +4,18 @@
  * mountLibraryDrop(ctx) is called once by init(); ctx carries what the closure shared with this code: values by name, and
  * accessors for the variables init() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
+import { keepOriginal } from './convert/original.js';
 import { boxFromItem } from './clipboard.js';
 import { t } from './i18n.js';
 import { el, bytes, num } from './ui-util.js';
 import { isCloudFile, cloudSignature } from './cloud-types.js';
 import { isOleFile } from './rvt-reader.js';
 import { archicadVerdict } from './bundle-open.js';
+import { engineExtensions, extensionOf } from './convert/host.js';
+import { industryKind } from './industry-kind.js';
+
+// 0.14 CVT.1: part CAD formats read by the conversion engine (engine-import.js, loaded on the first such file)
+const ENGINE_EXTS = new Set(engineExtensions(['step', 'stp', 'p21', '3dm', 'usd', 'usda', 'usdc', 'usdz', 'cadir']));
 
 export function mountLibraryDrop(ctx) {
   const { ST, ui, status, frame, guard, openIfcx, openObj, ifcWithUnits, cur, setActive, saveIfc, openCloud, startPlacing, moveGhost, moveGhostXY, commitPlace, root, hasFiles, startsWith } = ctx;
@@ -72,7 +78,7 @@ export function mountLibraryDrop(ctx) {
           el('p', {}, t('unsaved.text', { n, file: fileName })),
           el('p', { className: 'bc-lib-actions' },
             el('button', { type: 'submit', className: 'btn-plot btn-sm-cc', value: 'save' }, t('unsaved.save')),
-            el('button', { type: 'submit', className: 'btn-line btn-sm-cc', value: 'discard' }, t('unsaved.discard')),
+            el('button', { type: 'submit', className: 'btn-line btn-danger btn-sm-cc', value: 'discard' }, t('unsaved.discard')),
             el('button', { type: 'submit', className: 'btn-line btn-sm-cc', value: 'cancel' }, t('dialog.cancel')))));
       dlg.addEventListener('close', () => { dlg.remove(); done(dlg.returnValue || 'cancel'); });
       document.body.append(dlg);
@@ -86,11 +92,13 @@ export function mountLibraryDrop(ctx) {
   /** Open one file. `path` is its place in the open folder (null for a file opened on its own). */
   async function open(file, path, { keepBundle = false } = {}) {
     ST.vaultRef = null;   // the vault sets its own mark after it opens a file (vault-app.js)
+    keepOriginal(file);   // 0.14 CVT.1: File > Original file, unchanged
     if (!keepBundle) ST.bundleUi?.clear();   // 0.6 DF.12 (b): another file ends the bundle (its own layout DWGs keep it)
     if (ST.addons?.importerFor(file.name)) { await ST.addons.openFromAddon(file); return; }   // 0.5 AO.7: an add-on reads it into IFC
     if (isCloudFile(file.name)) { await openCloud(file); return; }   // 0.5 SG.1 / 0.6 PF (cloud-types.js; a cloud under another name: see the last branch)
     if (await keepEdits()) return;
     const ext = (file.name.split('.').pop() || '').toLowerCase();
+    if (ext === 'db1') throw Object.assign(new Error(t('tekla.err.folder')), { userFacing: true });   // 0.14 CVT.2: the whole folder is the model
     status(t('open.reading', { file: file.name, size: bytes(file.size) }));
     await frame();
     const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
@@ -98,14 +106,23 @@ export function mountLibraryDrop(ctx) {
       await ST.bundleUi.open(file);   // 0.6 DF.12 (b): a project bundle (manifest.json + the model + layouts); bundle-view.js
     } else if (ext === 'dwg' || ext === 'dxf' || startsWith(head, 'AC10')) {
       await ctx.openDwg(file, path, ext === 'dxf' ? 'dxf' : 'dwg');
+    } else if (ENGINE_EXTS.has(extensionOf(file.name))) {
+      await openByEngine(file, path);   // 0.14 CVT.1: before the Revit test below, some of these are OLE files too
     } else if (isOleFile(head)) {
       await ctx.openRevit(file, path);
     } else if (ext === 'step' || ext === 'stp') {
-      await openStep(file, path);   // 0.7 D7.26 (session part-08): a part's STEP, read as triangles and opened as an IFC
+      const sniff = await file.slice(0, 6000).text();   // 0.14 CVT.3: CIS/2 steel and STEP-NC are STEP text files with their own schemas
+      if (/STRUCTURAL_FRAME_SCHEMA/i.test(sniff)) await openIndustry(file, path, 'cis2');
+      else if (/INTEGRATED_CNC_SCHEMA|ap238/i.test(sniff)) await openIndustry(file, path, 'stepnc');
+      else await openStep(file, path);   // 0.7 D7.26 (session part-08): a part's STEP, read as triangles and opened as an IFC
     } else if (ext === 'ifcx') {
       await openIfcx([file], path, { checked: true });   // 0.9 SU.882: IFC5 alpha, a lab option (Settings › BimCraft)
     } else if (ext === 'obj') {
       await openObj(file, path);   // 0.8 SU.1055 (session bim-08): a Wavefront OBJ, opened as mesh elements of a small IFC
+    } else if (ext === 'pln' && startsWith(head, '"[2.')) {
+      await openIndustry(file, path, 'planogram');   // 0.14 CVT.3 wave 2: a retail planogram text file that carries the .pln extension (an Archicad project starts with ROF FDB)
+    } else if (industryKind(file.name)) {
+      await openIndustry(file, path);   // 0.14 CVT.3 lane D: ifcXML and the other building / civil formats, as a small IFC (industry-open.js)
     } else if (ext === 'ifc' || startsWith(head, 'ISO-10303-21')) {
       const data = await ifcWithUnits(new Uint8Array(await file.arrayBuffer()), file);
       if (!data) return;
@@ -113,7 +130,7 @@ export function mountLibraryDrop(ctx) {
     } else if (archicadVerdict(file.name, head)) {
       // 0.6 DF.12 (a): "ROF FDB " at offset 0 = an Archicad project for certain; the extension without it = renamed?
       throw Object.assign(new Error(t(archicadVerdict(file.name, head) === 'project' ? 'open.pln.project' : 'open.pln.renamed', { name: file.name })), { userFacing: true });
-    } else if (ext === 'ifczip' || ext === 'ifcxml') {
+    } else if (ext === 'ifczip') {
       throw new Error(t('open.unsupported', { ext: '.' + ext }));
     } else if (cloudSignature(head)) {
       await openCloud(file);   // a LAS / LAZ, E57 or RCS point cloud with another extension
@@ -121,6 +138,45 @@ export function mountLibraryDrop(ctx) {
       throw new Error(t('open.unknown', { name: file.name }));
     }
   }
+  /** A part CAD file (0.14 CVT.1): the conversion engine gives it as STEP, which openStep below takes; then the report of what was lost. */
+  async function openByEngine(file, path) {
+    const E = await import('./engine-import.js');
+    let r;
+    try { r = await E.readViaEngine(file, { t }); } catch (err) { if (!err.cancelled) throw err; status(t('convert.cue.stopped')); return; }
+    try { await openStep(r.step, path); } finally { r.cue.close(); }
+    E.keepSource(file, r.got, ST.modelTag);   // Export > IFC from the opened file
+    E.showReport(file, r, { t, download: ctx.download });
+  }
+
+  /** A table a reader found in the file (QIF characteristics, COBie rows): one dialog, read only. */
+  function showListing(L, fileName) {
+    const dlg = el('dialog', { className: 'bc-dialog', 'data-industry-listing': '' },
+      el('form', { method: 'dialog' },
+        el('h2', { className: 'bc-h' }, t(L.title, { file: fileName, n: L.rows.length })),
+        el('div', { style: 'max-height:60vh;overflow:auto' },
+          el('table', { className: 'bc-table' },
+            el('thead', {}, el('tr', {}, ...L.cols.map((c) => el('th', {}, t(c))))),
+            el('tbody', {}, ...L.rows.slice(0, 2000).map((r) => el('tr', {}, ...r.map((v) => el('td', {}, String(v)))))))),
+        el('p', { className: 'bc-lib-actions' }, el('button', { type: 'submit', className: 'btn-plot btn-sm-cc', value: 'close' }, t('dialog.close')))));
+    dlg.addEventListener('close', () => dlg.remove());
+    document.body.append(dlg);
+    dlg.showModal();
+  }
+
+  /** A building / civil / plant format (0.14 CVT.3): industry-open.js reads it into IFC text, which opens like any IFC. */
+  async function openIndustry(file, path, kind = null) {
+    status(t('industry.reading', { name: file.name }));
+    await frame();
+    const M = await import('./industry-open.js');
+    let r;
+    try { r = await M.readIndustry(file, kind); }
+    catch (err) { throw Object.assign(new Error(t('industry.failed', { name: file.name, why: err && err.code ? t(err.code, err.vars) : String(err && err.message || err) })), { userFacing: true }); }
+    if (r.text) await ctx.openIfc(new TextEncoder().encode(r.text), new File([r.text], r.name + '.ifc', { type: 'application/x-step' }), path);   // i18n-ignore: a file name
+    if (r.listing) showListing(r.listing, file.name);
+    const notes = r.notes.map((n) => t(n.key, n.vars));
+    status(t(r.facts.key, r.facts.vars) + (notes.length ? ' ' + t('industry.notes', { notes: notes.join(' ') }) : ''), false, true);
+  }
+
   const fromFolder = (path) => !!(ST.folder && path !== null && path !== undefined);
 
   /** A STEP file (0.7 D7.26): cc-step reads it as triangles (step-ifc.js), each placed solid becomes a proxy element of a small

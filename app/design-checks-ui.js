@@ -9,10 +9,10 @@
  */
 import { el } from './ui-util.js';
 import { t } from './i18n.js';
-import { runDesignChecks, cleanLimits, DESIGN_FIELDS, DESIGN_UNITS, DESIGN_START } from './design-checks.js';
+import { runDesignChecks, basisOf, cleanLimits, DESIGN_FIELDS, DESIGN_UNITS, DESIGN_START } from './design-checks.js';
 import { readDesignInput } from './design-read.js';
 import { runLivingChecks } from './living-checks.js';   // 0.13 MW.100
-import { designProviders, onDesignChange } from './design-hook.js';
+import { designProviders, onDesignChange, cleanBasis } from './design-hook.js';
 import { coverageFindings } from './design-coverage.js';   // 0.12 DOME.31
 import { getDisplayUnits, lenMark, fmtAreaMm2, parseLen } from './model-units.js';
 
@@ -21,7 +21,7 @@ export const MARKS_KEY = 'bimcraft.livingmarks';   // 0.13 MW.100: { GlobalId: '
 const MARK_ROLES = ['sink', 'hob', 'fridge', 'bed', 'none'];
 const GROUPS = ['openings', 'rooms', 'stairs', 'edges'];
 /** The stair figures a regulations add-on's problems may already report, by its rule ids. */
-const COVERED = { 'stair.riser.max': 'riser', 'stair.tread.min': 'tread', 'stair.width.min': 'width' };
+const COVERED = { 'stair.riser.max': 'riser', 'stair.tread.min': 'tread', 'stair.width.min': 'width', 'stair.headroom.min': 'headroom' };
 
 export function mountDesignChecks(ctx) {
   const { box } = ctx;
@@ -112,6 +112,7 @@ export function mountDesignChecks(ctx) {
     return el('li', { className: 'bc-design-finding is-' + f.level, 'data-design-finding': f.id, 'data-level': f.level, 'data-source': source },
       el('p', { className: 'bc-design-head' }, el('span', { className: 'bc-design-level' }, t('dc.level.' + f.level)), ' ', el('strong', {}, f.title)),
       f.why ? el('p', { className: 'bc-muted' }, f.why) : null,
+      el('p', { className: 'bc-muted bc-design-basis', 'data-design-basis': f.basis ? f.basis.kind : 'none' }, f.basis ? f.basis.text : t('dc.basis.none')),   // 0.14 MW.595
       f.figures?.length ? el('p', { className: 'bc-design-figs' }, f.figures.join('; ')) : null,
       showBtn || fix ? el('div', { className: 'bc-design-acts' }, showBtn, fix) : null);
   }
@@ -152,6 +153,11 @@ export function mountDesignChecks(ctx) {
     return [ed ? ed.mid : 'none', f ? f.version : 0, getDisplayUnits(), [...covered()].join(), designProviders().map((p) => p.id).join(), JSON.stringify(readRaw()), JSON.stringify(readMarks()), JSON.stringify(coverageNow())].join('/');
   };
 
+  /** 0.14 MW.595: what our own finding rests on, in words: our starting figure (or the person's own typed over it), or a method. */
+  const coreBasis = (f) => {
+    const b = f.basis || basisOf(f.kind, cleanLimits(readRaw()).from);
+    return b.kind === 'ours' ? { kind: 'ours', text: t(b.yours ? 'dc.basis.yours' : 'dc.basis.ours') } : { kind: 'method', text: t('dc.basis.m.' + b.method) };
+  };
   const coreFinding = (f) => {
     const vars = { ...f.vars };
     if (f.group === 'living') {   // 0.13 MW.100: the words of a leg, of what is missing and of a piece with no name
@@ -160,7 +166,7 @@ export function mountDesignChecks(ctx) {
       if (f.kind === 'crossed' && !vars.piece) vars.piece = t('dc.liv.apiece');
       if (f.kind === 'walkpiece' && !vars.piece) vars.piece = t('dc.liv.itspiece');
     }
-    return { id: f.id, level: f.level, title: t('dc.f.' + f.kind + '.title', vars), why: t('dc.f.' + f.kind + '.why', vars), figures: f.figures.map(figText), guids: f.guids, ...(f.draw ? { draw: f.draw } : {}) };
+    return { id: f.id, level: f.level, title: t('dc.f.' + f.kind + '.title', vars), why: t('dc.f.' + f.kind + '.why', vars), figures: f.figures.map(figText), guids: f.guids, basis: coreBasis(f), ...(f.draw ? { draw: f.draw } : {}) };
   };
   /** 0.13 MW.100: the Living group's findings over the model's pieces, with the person's marks and typed limits. */
   const livingNow = (input) => runLivingChecks({ rooms: input.rooms, pieces: input.pieces || [], marks: readMarks() }, cleanLimits(raw).values);
@@ -177,7 +183,7 @@ export function mountDesignChecks(ctx) {
     } catch (e) { console.error(e); }
     const gots = [];
     for (const p of designProviders()) {
-      try { const got = p.check(); if (got) { gots.push(got); all.push(...(got.findings || []).map((f) => ({ ...f, figures: f.figures || [] }))); } } catch (e) { console.error(e); }
+      try { const got = p.check(); if (got) { gots.push(got); all.push(...(got.findings || []).map((f) => ({ ...f, figures: f.figures || [], basis: cleanBasis(f.basis) }))); } } catch (e) { console.error(e); }
     }
     try { all.push(...coverageList(gots)); } catch (e) { console.error(e); }
     return all;
@@ -263,7 +269,7 @@ export function mountDesignChecks(ctx) {
         const got = p.check();
         if (!got) continue;
         gots.push(got);
-        const list = (got.findings || []).map((f) => ({ ...f, figures: f.figures || [] }));
+        const list = (got.findings || []).map((f) => ({ ...f, figures: f.figures || [], basis: cleanBasis(f.basis) }));
         all.push(...list);
         groups.push(group(p.id, String(p.label || p.id), list, [
           got.note ? el('p', { className: 'bc-muted' }, got.note) : null,

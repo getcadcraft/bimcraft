@@ -5,6 +5,7 @@
  * runs it in Node; tree-view.js draws it.
  *
  *   const tree = buildTree(model, { className: (id) => 'IfcWall' })   model = IfcModel.load() result (its `tree`)
+ *       also: expressIDs with no mesh that hide all the same (0.13 FX.884: drawing underlays; they count as having geometry)
  *   tree.root                       the project node (null for a file without a spatial structure)
  *   tree.loose                      elements with geometry that are in no spatial element (a group at the end), or null
  *   tree.byKey.get(key)             the element / spatial node for a key (keyBase + expressID)
@@ -20,14 +21,14 @@ import { HIDDEN } from './ifc-vis.js';
 const SPATIAL = /^IFC(PROJECT|SITE|BUILDING|BUILDINGSTOREY|SPACE|FACILITY|FACILITYPART|BRIDGE|BRIDGEPART|ROAD|ROADPART|RAILWAY|RAILWAYPART|MARINEFACILITY|MARINEPART|SPATIALZONE|EXTERNALSPATIALELEMENT)$/;
 export const isSpatial = (cls) => SPATIAL.test(String(cls || '').toUpperCase());
 
-export function buildTree(model, { className = () => 'Unknown' } = {}) {
+export function buildTree(model, { className = () => 'Unknown', also = null } = {}) {
   const kb = model.keyBase || 0;
   const geo = model.classOf;   // expressID → class, elements with geometry
   const byKey = new Map();
   const cls = (n) => { const c = String(n.type || ''); return /^IFC/.test(c) ? className(n.expressID) : c; };
   const node = (n, parent) => {
     const c = cls(n);
-    const me = { kind: isSpatial(c) ? 'spatial' : 'element', id: n.expressID, key: kb + n.expressID, cls: c, kids: [], parent, geo: geo.has(n.expressID), size: 0 };
+    const me = { kind: isSpatial(c) ? 'spatial' : 'element', id: n.expressID, key: kb + n.expressID, cls: c, kids: [], parent, geo: geo.has(n.expressID) || !!also?.has(n.expressID), size: 0 };
     byKey.set(me.key, me);
     const spatialKids = [], elements = [];
     for (const ch of n.children || []) {

@@ -51,6 +51,7 @@ export const ENGINE = {
   rotate: { tool: 'rotate' }, mirror: { tool: 'mirror' }, array: { tool: 'array' },
   pin: { sel: '[data-mod-pin="pin"]' }, unpin: { sel: '[data-mod-pin="unpin"]' },
   offset: { tool: 'woffset' }, split: { tool: 'wsplit' },     // Offset and Split Element: the wall tools
+  divide: { tool: 'wdivide' },                                // MW.272 Divide Element
   endjoin: { tool: 'wjoinstyle' },                            // Wall Joins
   attach: { tool: 'wsattach' }, editprofile: { tool: 'wsprofile' },   // Attach Top/Base and Edit Profile (wall-shape-view-ui.js)
   dimension: { tool: 'dimPts' }, chain: { tool: 'dimChain' }, dimwall: { tool: 'dimWall' }, angular: { tool: 'dimAngle' },   // 0.12.2 FX.717 (plan-annos-ui.js): Aligned Dimension between any two points, Chained Dimension, Dimension this wall, Angular Dimension

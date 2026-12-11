@@ -16,4 +16,4 @@ export function icon(name) {
   const path = document.createElementNS(svg.namespaceURI, 'path'); path.setAttribute('d', icons[name] || icons.generic); svg.append(path);
   return svg;
 }
-export const button = (text, attrs = {}) => node('button', { type: 'button', ...attrs }, text);
+export const button = (text, attrs = {}) => node('button', { type: 'button', className: 'btn-line btn-xs-cc', ...attrs }, text);   // a site button; a row button passes its own className

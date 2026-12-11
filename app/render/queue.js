@@ -24,6 +24,8 @@ import { packScene } from './pt-pack.js';
 
 /** Engines the queue runs itself (the path tracer); every other id goes to the registry passed to run() (0.8 RE.1). */
 const BUILT_IN = new Set(['', 'pt']);
+/** Time left in ms from the time spent on n of `of` passes (or frames); null until `min` of them are done. */
+export function timeLeft(elapsedMs, n, of, min = 2) { return n >= min && of > n && elapsedMs >= 0 ? (elapsedMs / n) * (of - n) : (n >= min && n >= of ? 0 : null); }
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 /** A store in memory (tests). */
@@ -63,7 +65,7 @@ export function idbStore(name) {
 
 export function openQueue({ app = 'cadcraft', store = null } = {}) {
   const S = store || idbStore('cadcraft-render-queue-' + app);
-  let running = null, stopAsked = false;
+  let running = null, stopAsked = false, finishId = null;   // finishId: the running job the person asked to keep as it is
   const save = (j) => S.putJob(j);
   const q = {
     async list() { return (await S.jobs()).sort((a, b) => a.created - b.created); },
@@ -112,7 +114,7 @@ export function openQueue({ app = 'cadcraft', store = null } = {}) {
           const j = (await q.list()).find((x) => x.status === 'waiting' || x.status === 'paused' || x.status === 'running');
           if (!j || stopAsked || signal?.aborted) break;
           if (j.live && (!live || live.key !== j.liveKey)) { j.status = 'paused'; j.error = 'needs_model'; await save(j); onEvent?.({ type: 'job', job: j }); break; }
-          running = { id: j.id, p };
+          running = { id: j.id, p, engine: !!j.engine }; finishId = null;
           j.status = 'running'; j.error = ''; await save(j); onEvent?.({ type: 'job', job: j });
           try {
             if (j.engine) {
@@ -132,8 +134,11 @@ export function openQueue({ app = 'cadcraft', store = null } = {}) {
               }
             } else if (j.kind === 'still') {
               const pk = await S.get(j.id, 'pack');
-              const r = await render.packed(pk, j.settings, { signal, onProgress: (f) => onEvent?.({ type: 'progress', job: j, f }) });
+              const r = await render.packed(pk, j.settings, { signal, finishAsked: () => finishId === j.id, onProgress: (f, info) => onEvent?.({ type: 'progress', job: j, f, n: info?.n, of: info?.of }) });
               await S.put(j.id, 'out', r.blob); j.ext = 'png'; j.done = 1;
+              if (r.passes != null) j.passes = r.passes;
+              if (r.of != null) j.of = r.of;
+              if (r.early) j.finishedEarly = true;
             } else {
               const frames = await S.get(j.id, 'frames'), base = j.live ? null : await S.get(j.id, 'pack');
               for (let i = j.done; i < frames.length; i++) {
@@ -143,10 +148,13 @@ export function openQueue({ app = 'cadcraft', store = null } = {}) {
                 const r = await render.packed(pk, j.settings, { signal, onProgress: (f) => onEvent?.({ type: 'progress', job: j, f: (i + f) / frames.length }) });
                 await S.put(j.id, 'frame-' + i, r.blob);
                 j.done = i + 1; await save(j); onEvent?.({ type: 'job', job: j });
+                if (finishId === j.id) break;   // the frame in work is whole; the video is closed with the frames made
               }
-              if (j.done >= frames.length) {
+              const early = finishId === j.id && !stopAsked && !signal?.aborted && j.done >= 1 && j.done < frames.length;
+              if (j.done >= frames.length || early) {
+                if (early) j.finishedEarly = true;
                 const blobs = [];
-                for (let i = 0; i < frames.length; i++) blobs.push(await S.get(j.id, 'frame-' + i));
+                for (let i = 0; i < j.done; i++) blobs.push(await S.get(j.id, 'frame-' + i));
                 const v = await render.video(blobs, { w: j.w, h: j.h, fps: j.fps, format: j.format });
                 await S.put(j.id, 'out', v.blob); j.ext = v.ext;
                 for (let i = 0; i < frames.length; i++) await S.del(j.id, 'frame-' + i);
@@ -166,6 +174,9 @@ export function openQueue({ app = 'cadcraft', store = null } = {}) {
       running = { id: null, p };
       return p;
     },
+    /** Finish now: the running picture ends after its current pass and is kept as it is; an animation ends after the frame in work.
+     *  No effect on a job that is not running. Resolves true when the request was taken. */
+    finish(id) { if (!running || running.id !== id || running.engine) return false; finishId = id; return true; },
     stop() { stopAsked = true; return running ? running.p : Promise.resolve(); },
     get busy() { return !!running; },
     async output(id) {

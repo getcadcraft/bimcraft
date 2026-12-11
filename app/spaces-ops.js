@@ -8,7 +8,8 @@
  *   moveBound(guid, { a, b }) · removeBounds([guid…])
  *   nameRoom(guid, { name, number })                               the room the walls made (model-slabs.js updateDerived)
  *   placeArea({ storey, scheme, seed, name, number, type }) · changeAreaOp(guid, { name, number, type }) · removeAreas([guid…])
- *   placeTags([{ target, offset, paper }]) · moveTag(guid, { offset, paper }) · removeTags([guid…])
+ *   placeTags([{ target, offset, paper, lines }]) · moveTag(guid, { offset, paper, lines })   (lines: a room tag's second line, area | size | both | none; 0.14 #2595) · removeTags([guid…])
+ *   tagLikeOp({ place: [{ target, offset, paper }], move: [{ guid, offset, paper }] })   MW.85: new tags and moved ones in ONE step
  *   placeShaft(spec) · changeShaftOp(guid, changes) · removeShaftsOp([guid…])          (shafts and vertical openings)
  *   groupOp({ name, members }) · renameGroupOp · ungroupOp([guid…]) · addToGroupOp · placeInstanceOp({ group, dx, dy }) · removeGroupsOp
  */
@@ -60,10 +61,20 @@ export function removeAreas(guids) {
 }
 
 export function placeTags(specs) {
-  const list = specs.map((s) => ({ target: s.target, offset: s.offset || [0, 0], paper: s.paper, guid: null, ...(s.anchor ? { anchor: s.anchor, area: s.area } : {}) }));   // #1993: anchor + area for a room from another program
+  const list = specs.map((s) => ({ target: s.target, offset: s.offset || [0, 0], paper: s.paper, lines: s.lines, guid: null, ...(s.anchor ? { anchor: s.anchor, area: s.area } : {}) }));   // #1993: anchor + area for a room from another program
   return op((w) => {
     const T = targetsOf(w), made = new Map(), ids = [];
     for (const s of list) { if (!T.has(s.target)) continue; if (!s.guid) s.guid = val(w.guid()); const r = addTag(w, s, T); made.set(r.guid, r.id); ids.push(r.id); }
+    return { id: ids[0] ?? null, ids, made };
+  });
+}
+/** MW.85: Tag like this one: the new tags and the tags that follow the example, together, so one undo takes all of it back. */
+export function tagLikeOp({ place = [], move = [] }) {
+  const list = place.map((s) => ({ target: s.target, offset: s.offset || [0, 0], paper: s.paper, guid: null, ...(s.anchor ? { anchor: s.anchor, area: s.area } : {}) }));
+  return op((w) => {
+    const T = targetsOf(w), made = new Map(), ids = [];
+    for (const s of list) { if (!T.has(s.target)) continue; s.guid = val(w.guid()); const r = addTag(w, s, T); made.set(r.guid, r.id); ids.push(r.id); }
+    for (const m of move) { const x = changeTag(w, m.guid, { offset: m.offset, paper: m.paper }); ids.push(x.id); }
     return { id: ids[0] ?? null, ids, made };
   });
 }

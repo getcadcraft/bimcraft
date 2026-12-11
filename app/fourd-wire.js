@@ -22,5 +22,5 @@ export function mountFourdWire(ctx) {
     },
     clear: () => { if (ST.viewer) ST.viewer.setColors(null); },
   };
-  window.bimcraftFourD = { open: (name, text) => fdOpen(new File([text], name, { type: /\.(xml|mspdi)$/i.test(name) ? 'application/xml' : 'text/csv' })), tasks: () => ST.fdTasks, day: (d) => { ST.fdDay = d; fdApply(); }, group: fdSetGroup, groups: () => groupsOf(ST.fdTasks || []), state: () => ST.fdOn && { day: ST.fdDay, tasks: ST.fdTasks.length, group: ST.fdGroup, shown: fdView().length, status: Object.fromEntries(statusAt(fdView(), ST.fdDay)), solid: ST.viewer.vis.isolated ? ST.viewer.vis.isolated.size : null } };   // for tests
+  window.bimcraftFourD = { open: (name, text) => fdOpen(new File([text], name, { type: /\.(xml|mspdi)$/i.test(name) ? 'application/xml' : 'text/csv' })), tasks: () => ST.fdTasks, videoLast: () => ST.fdVideoLast, videoLog: (on) => { ST.fdVideoLog = on ? [] : null; }, videoLogRead: () => ST.fdVideoLog, day: (d) => { ST.fdDay = d; fdApply(); }, group: fdSetGroup, groups: () => groupsOf(ST.fdTasks || []), state: () => ST.fdOn && { day: ST.fdDay, tasks: ST.fdTasks.length, group: ST.fdGroup, shown: fdView().length, status: Object.fromEntries(statusAt(fdView(), ST.fdDay)), solid: ST.viewer.vis.isolated ? ST.viewer.vis.isolated.size : null } };   // for tests
 }

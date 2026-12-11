@@ -1,7 +1,7 @@
 {
   "id": "plant",
   "name": "Plant",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "apps": [
     "bimcraft"
   ],
@@ -14,7 +14,7 @@
     "files",
     "storage"
   ],
-  "description": "Plant and factory design: pipe specs checked against the runs in the model, isometric drawings with a bill of materials, generic process equipment with nozzles as an IFC file, a layout check, a check of the runs against a process model, and pipe supports with spans, loads on the steel and drawings. A drafting aid, not an engineering approval.",
+  "description": "Plant and factory design: pipe specs checked on the runs, isometrics with a bill of materials, process equipment with nozzles, layout and process checks, pipe and duct supports and shared hangers with spans, loads, checks and drawings. A drafting aid, not an engineering approval.",
   "author": "CadCraft",
   "lang": "./lang/",
   "help": "./help/help.js",

@@ -45,7 +45,7 @@ export function mountSidePanels(ctx) {
       val.addEventListener('input', () => { r.value = val.value; });
       val.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); runFind(); } });
       return el('div', { className: 'bc-find-rule', 'data-find-rule': String(i) }, fs, op, val, dl,
-        ctx.findRules.length > 1 ? el('button', { type: 'button', className: 'bc-forget', title: t('find.remove'), 'aria-label': t('find.remove'), onClick: () => { ctx.findRules.splice(i, 1); renderFind(); } }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' })) : null);
+        ctx.findRules.length > 1 ? el('button', { type: 'button', className: 'bc-forget btn-icon-cc', title: t('find.remove'), 'aria-label': t('find.remove'), onClick: () => { ctx.findRules.splice(i, 1); renderFind(); } }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' })) : null);
     });
     const modeSel = el('select', { className: 'select-cc', 'aria-label': t('find.mode'), 'data-find-mode': '' }, el('option', { value: 'all' }, t('find.mode.all')), el('option', { value: 'any' }, t('find.mode.any')));
     modeSel.value = ctx.findMode;
@@ -72,7 +72,7 @@ export function mountSidePanels(ctx) {
       el('p', { className: 'bc-h' }, t('find.sets')),
       sets.length ? el('ul', { className: 'bc-find-sets', 'data-find-sets': '' }, sets.map((x) => el('li', {},
         el('button', { type: 'button', className: 'bc-linkbtn', title: t('find.apply', { name: x.name }), 'data-find-set': x.name, onClick: () => { ctx.findRules = x.rules.map((r) => ({ ...r })); ctx.findMode = x.mode; renderFind(); runFind(); } }, x.name),
-        el('button', { type: 'button', className: 'bc-forget', title: t('find.delete', { name: x.name }), 'aria-label': t('find.delete', { name: x.name }), onClick: () => { writeSets(readSets().filter((y) => y.name !== x.name)); renderFind(); } }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' })))))
+        el('button', { type: 'button', className: 'bc-forget btn-icon-cc', title: t('find.delete', { name: x.name }), 'aria-label': t('find.delete', { name: x.name }), onClick: () => { writeSets(readSets().filter((y) => y.name !== x.name)); renderFind(); } }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' })))))
         : el('p', { className: 'bc-muted' }, t('find.none'))));
   }
   function runFind() {
@@ -156,7 +156,7 @@ export function mountSidePanels(ctx) {
       sel.value = g;
       sel.addEventListener('change', () => { ctx.qtoGroups[i] = sel.value; renderQto(); });
       return el('div', { className: 'bc-find-rule' }, sel,
-        ctx.qtoGroups.length > 1 ? el('button', { type: 'button', className: 'bc-forget', title: t('find.remove'), 'aria-label': t('find.remove'), onClick: () => { ctx.qtoGroups.splice(i, 1); renderQto(); } }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' })) : null);
+        ctx.qtoGroups.length > 1 ? el('button', { type: 'button', className: 'bc-forget btn-icon-cc', title: t('find.remove'), 'aria-label': t('find.remove'), onClick: () => { ctx.qtoGroups.splice(i, 1); renderQto(); } }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' })) : null);
     });
     const sumBoxes = [];
     let lastSet = null;
@@ -264,7 +264,7 @@ export function mountSidePanels(ctx) {
       cs.addEventListener('change', () => { rules[i].cls = cs.value; writeRules(rules); });
       fs.addEventListener('change', () => { rules[i].field = fs.value; writeRules(rules); });
       return el('div', { className: 'bc-find-rule', 'data-checks-rule': String(i) }, cs, fs,
-        rules.length > 1 ? el('button', { type: 'button', className: 'bc-forget', title: t('find.remove'), 'aria-label': t('find.remove'), onClick: () => { rules.splice(i, 1); writeRules(rules); renderChecks(); } }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' })) : null);
+        rules.length > 1 ? el('button', { type: 'button', className: 'bc-forget btn-icon-cc', title: t('find.remove'), 'aria-label': t('find.remove'), onClick: () => { rules.splice(i, 1); writeRules(rules); renderChecks(); } }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' })) : null);
     });
     const pickBtn = (label, keys) => el('button', { type: 'button', className: 'bc-linkbtn', 'data-checks-pick': '', onClick: () => pickKeys(keys) }, label);
     const groupLabel = (c, g) => {

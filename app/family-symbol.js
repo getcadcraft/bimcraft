@@ -193,7 +193,7 @@ export function symbolScene(parts, { x = 0, y = 0, rot = 0 } = {}, cutZ, key, ha
   const all = [];
   for (const it of symbolGeometry(parts, cutZ)) {
     const S = slot(it.pen);
-    if (it.kind === 'text') { const p = T(it.at); S.texts.push({ p, h: it.h, text: it.text, rot: rot + it.rot }); all.push(p); continue; }
+    if (it.kind === 'text') { const p = T(it.at); S.texts.push({ p, h: it.h, text: it.text, rot: rot + it.rot, along: true }); all.push(p); continue; }   // along (MW.246): turns with its element on a turned view
     const pts = it.pts.map(T);
     all.push(...pts);
     const dest = it.rule === 'cut' ? S.lines : it.rule === 'below' ? S.thin : S.dashed;

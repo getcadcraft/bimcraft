@@ -20,12 +20,13 @@ import { ModelWriter } from './model-write.js';
 import { el } from './ui-util.js';
 import { setLinkProvider, linkWallsAt } from './link-source.js';   // 0.12 FX.481 (/suggest #1990): the loaded links' rooms and walls for the lighting check, the load check and wall devices
 import { syncLinkedDevices, linkedDevicesOff } from './res-elec.js';
+import { lookFor, cleanLook, isAsIs, kindOfClass, penOf, readLinkLooks, setLinkLook, LINK_STYLES, LINK_KINDS } from './link-look.js';   // MW.322: a look per link and view
 
 const POLL_MS = 4000;
 const YUP = [1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1], S = (k) => [k, 0, 0, 0, 0, k, 0, 0, 0, 0, k, 0, 0, 0, 0, 1];
 
 export function mountLinks(modelUi, o) {
-  const R = { links: [], loaded: new Map(), picking: null, cut: null, cutKey: '' };   // loaded: id → { ent, hf, stamp, changed }
+  const R = { links: [], loaded: new Map(), picking: null, cut: null, cutKey: '', vl: new Map(), draft: null, open: null, groups: [] };   // loaded: id → { ent, hf, stamp, changed }
   let A = null, timer = 0;
   const t = (...a) => A.t(...a);
   const sec = o.root.querySelector('[data-links-sec]');
@@ -65,6 +66,8 @@ export function mountLinks(modelUi, o) {
   function read() {
     const w = W();
     R.links = w ? readLinks(w) : [];
+    try { R.vl = w ? readLinkLooks(w) : new Map(); } catch (e) { R.vl = new Map(); }
+    R.cutKey = '';
     for (const id of [...R.loaded.keys()]) if (!R.links.some((l) => l.id === id) || !o.fed.models().includes(R.loaded.get(id).ent)) { stopOne(id); }
     render();
   }
@@ -171,6 +174,46 @@ export function mountLinks(modelUi, o) {
     };
   }
 
+  // ---- MW.322: the eye, Look… and the look editor of a link row
+  const redraw = () => { R.cutKey = ''; setTimeout(() => { if (A.S.on) A.refresh(); render(); try { o.fed.refresh(); } catch (e) { /* no viewer yet */ } }, 0); };   // after the field's own change/blur has finished
+  const setView = (link, look, key = viewKey()) => { if (!key) { o.status(t('link.look.noview'), true); return; } A.commit(setLinkLook(key, link.id, look), { label: link.name, verb: t('model.verb.changed') }); };
+  function lookRow(link) {
+    const key = viewKey(), own = ownLook(link.id, key), look = lookOf(link, key);
+    return el('div', { className: 'bc-link-look', 'data-link-look-row': link.id },
+      el('button', { type: 'button', className: 'btn-icon-cc', 'data-link-eye': link.id, 'aria-pressed': look.show ? 'true' : 'false', title: t(look.show ? 'link.look.hide' : 'link.look.show'), 'aria-label': t(look.show ? 'link.look.hide' : 'link.look.show'),
+        onClick: () => setView(link, { ...lookOf(link, key), show: !look.show }) }, el('i', { className: 'bi ' + (look.show ? 'bi-eye' : 'bi-eye-slash'), 'aria-hidden': 'true' })),
+      el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-link-look': link.id, onClick: () => { R.open = R.open === link.id ? null : link.id; R.draft = R.open ? { id: link.id, look: { ...lookOf(link, key) } } : null; redraw(); } }, t('link.look.open')),
+      own ? el('span', { className: 'bc-sub', 'data-link-badge': link.id, title: t('link.look.badge.hint') }, t('link.look.badge')) : null);
+  }
+  function lookEditor(link) {
+    const d = R.draft && R.draft.id === link.id ? R.draft : (R.draft = { id: link.id, look: { ...lookOf(link) } }), L = d.look;
+    const upd = (patch) => { d.look = { ...d.look, ...patch }; redraw(); };
+    const sel = (name, value, opts, on) => { const x = el('select', { className: 'select-cc', 'data-link-f': name }, ...opts.map(([v, txt]) => el('option', { value: v, selected: v === value }, txt))); x.addEventListener('change', () => on(x.value)); return x; };
+    const num = (name, value, min, max, step, on) => { const x = el('input', { type: 'number', className: 'input-cc', 'data-link-f': name, min, max, step, value }); x.addEventListener('change', () => on(Number(x.value))); return x; };
+    const field = (label, ctl) => el('label', { className: 'bc-link-field' }, el('span', {}, label), ctl);
+    const col = el('input', { type: 'color', 'data-link-f': 'color', value: L.color }); col.addEventListener('input', () => upd({ color: col.value }));
+    const table = L.weights === 'table' ? el('div', { className: 'bc-link-table', 'data-link-table': '' }, ...LINK_KINDS.map((k) => {
+      const row = L.table?.[k];
+      return field(t('link.kind.' + k), num('w-' + k, row ? row.cut : '', 0.05, 2, 0.01, (v) => { const tb = { ...L.table }; if (Number.isFinite(v) && v > 0) tb[k] = { cut: v, view: v }; else delete tb[k]; upd({ table: tb }); }));
+    })) : null;
+    const to = el('div', { className: 'bc-link-copy', 'data-link-copy': '', hidden: true });
+    const views = () => { let v = []; try { v = globalThis.bimcraftViews?.api?.elevationViews?.() || []; } catch (e) { v = []; } return [...(A.S.data?.levels || []).map((l) => ({ key: 'plan:' + l.guid, name: l.name })), ...v.map((x) => ({ key: x.key, name: x.name })), { key: '3d', name: t('link.look.view3d') }].filter((x) => x.key !== viewKey()); };
+    return el('div', { className: 'bc-link-editor', 'data-link-editor': link.id },
+      field(t('link.look.style'), sel('style', L.style, LINK_STYLES.map((v) => [v, t('link.look.style.' + v)]), (v) => upd({ style: v }))),
+      L.style === 'color' || L.style === 'pen' ? field(t('link.look.color'), col) : null,
+      L.style === 'pen' ? field(t('link.look.pen'), num('pen', L.pen, 0.05, 2, 0.01, (v) => upd({ pen: v }))) : null,
+      field(t('link.look.see'), num('see', L.seeThrough, 0, 100, 5, (v) => upd({ seeThrough: v }))),
+      field(t('link.look.weights'), sel('weights', L.weights, [['model', t('link.look.weights.model')], ['table', t('link.look.weights.table')]], (v) => upd({ weights: v }))),
+      table,
+      el('div', { className: 'bc-link-actions' },
+        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-link-apply': link.id, onClick: () => { setView(link, d.look); R.open = null; R.draft = null; redraw(); } }, t('link.look.apply')),
+        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-link-default': link.id, onClick: () => { A.commit(changeLink(link.id, { look: d.look }), { label: link.name, verb: t('model.verb.changed') }); } }, t('link.look.default')),
+        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-link-copyto': link.id, onClick: () => { to.hidden = !to.hidden; if (!to.hidden) to.replaceChildren(...views().map((x) => el('label', {}, el('input', { type: 'checkbox', 'data-link-copy-view': x.key }), ' ' + x.name)), el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-link-copy-go': link.id, onClick: () => { const ticked = [...to.querySelectorAll('[data-link-copy-view]:checked')].map((c) => c.getAttribute('data-link-copy-view')); for (const k of ticked) setView(link, d.look, k); to.hidden = true; } }, t('link.look.copy.go'))); } }, t('link.look.copy')),
+        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-link-reset': link.id, onClick: () => { setView(link, null); R.open = null; R.draft = null; redraw(); } }, t('link.look.reset')),
+        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-link-cancel': link.id, onClick: () => { R.open = null; R.draft = null; redraw(); } }, t('link.look.cancel'))),
+      to);
+  }
+
   function render() {
     if (!sec) return;
     sec.hidden = !host();
@@ -184,11 +227,13 @@ export function mountLinks(modelUi, o) {
       mode.addEventListener('change', () => setMode(link, mode.value));
       return el('li', { className: 'bc-link', 'data-link': link.id },
         el('div', { className: 'bc-model-row' }, el('span', { className: 'bc-model-name', title: link.location }, link.name), el('span', { className: 'bc-sub', 'data-link-state': '' }, state)),
+        lookRow(link),
+        R.open === link.id ? lookEditor(link) : null,
         el('div', { className: 'bc-link-actions' },
           el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-link-load': link.id, onClick: () => (L ? reload(link.id) : load(link)) }, t(L ? 'link.reload' : 'link.load')),
           L ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-link-unload': link.id, onClick: () => { stopOne(link.id); render(); o.fed.refresh(); } }, t('link.unload')) : null,
           el('label', {}, el('span', { className: 'visually-hidden' }, t('link.place')), mode),
-          el('button', { type: 'button', className: 'bc-forget', title: t('link.remove', { file: link.name }), 'aria-label': t('link.remove', { file: link.name }), 'data-link-remove': link.id,
+          el('button', { type: 'button', className: 'bc-forget btn-icon-cc', title: t('link.remove', { file: link.name }), 'aria-label': t('link.remove', { file: link.name }), 'data-link-remove': link.id,
             onClick: () => { stopOne(link.id); A.commit(removeLink(link.id), { label: link.name, verb: t('model.verb.deleted') }); } }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' }))));
     }));
   }
@@ -201,6 +246,11 @@ export function mountLinks(modelUi, o) {
     A.commit(addLink({ name: hf.name, location: hf.path || hf.name, mode: 'file' }), { label: hf.name, verb: t('model.verb.added') });
   }
 
+  // MW.322: the look of each link in the view shown
+  const viewKey = () => globalThis.bimcraftViews?.api?.viewKey?.() || (A.S.on && A.S.level ? (A.S.kind === 'rcp' ? 'rcp:' : 'plan:') + ((A.S.data?.levels || []).find((l) => l.id === A.S.level)?.guid || '') : null);
+  const ownLook = (id, key = viewKey()) => R.vl.get(key)?.[id] || null;
+  const lookOf = (link, key = viewKey()) => (R.draft && R.draft.id === link.id ? cleanLook(R.draft.look) : lookFor(link, ownLook(link.id, key)));
+  const lookSig = () => R.links.map((l) => JSON.stringify(lookOf(l))).join('|');
   // the plan: each loaded link cut at the level's cut height (thin lines), and snapped to
   function linkCut() {
     if (!A.S.on || !R.loaded.size) return null;
@@ -210,25 +260,37 @@ export function mountLinks(modelUi, o) {
     const Mw = st?.ObjectPlacement ? w.api.GetWorldTransformMatrix(w.mid, st.ObjectPlacement.value) : I4;
     const SW = Mw.slice(); SW[12] *= w.unitMm; SW[13] *= w.unitMm; SW[14] *= w.unitMm;
     const toPlan = mul4(viewerToPlan([...h.ifc.api.GetCoordinationMatrix(h.model.modelID)], SW), inv4(v.modelMatrix(h.mi)));
-    const key = A.S.level + ':' + [...R.loaded.values()].map((L) => L.ent.mi + ':' + v.modelMatrix(L.ent.mi).map((x) => Math.round(x * 1e6)).join(',')).join('|');
+    const key = A.S.level + ':' + viewKey() + ':' + lookSig() + ':' + [...R.loaded.values()].map((L) => L.ent.mi + ':' + v.modelMatrix(L.ent.mi).map((x) => Math.round(x * 1e6)).join(',')).join('|');
     if (key === R.cutKey) return R.cut;
-    const segs = [];
-    for (const L of R.loaded.values()) {
+    const segs = [], groups = [];
+    for (const [id, L] of R.loaded) {
       if (L.ent.visible === false) continue;
+      const link = R.links.find((x) => x.id === id), look = link ? lookOf(link) : lookFor(null, null);
+      if (!look.show) continue;   // hidden in this view: not drawn, not snapped to (memory kept; the rooms and loads still read it)
       const M = mul4(toPlan, v.modelMatrix(L.ent.mi));
       const storeys = new Set(L.ent.model.batches.map((b) => b.storey));
+      const classOf = L.ent.model.classOf;
       for (const sid of storeys) {
         const c = planCut(L.ent.model, { M, storey: sid, cutZ: 1200, edges: false });
-        for (const s of c.cut.values()) segs.push(...s);
+        const byKind = new Map();
+        for (const [k, s] of c.cut) {
+          segs.push(...s);
+          const kind = look.weights === 'table' ? kindOfClass(classOf?.get(k - (L.ent.model.keyBase || 0))) : 'other';
+          byKind.set(kind, [...(byKind.get(kind) || []), ...s]);
+        }
+        for (const [kind, ss] of byKind) {
+          const p = penOf(look, kind, true);
+          groups.push({ key: -2, segs: ss, ...(isAsIs({ ...look, show: true }) || (look.style === 'asis' && p.mm === null) ? {} : { ll: { pale: look.style === 'pale', color: look.style === 'color' || look.style === 'pen' ? look.color : null, mm: p.mm } }) });
+        }
       }
     }
-    R.cutKey = key; R.cut = segs;
+    R.cutKey = key; R.cut = segs; R.groups = groups;
     return segs;
   }
 
   A = modelUi.extend({
     refresh() { read(); },
-    scene(sc) { const segs = linkCut(); if (segs?.length) sc.below.push({ key: -2, segs }); },
+    scene(sc) { const segs = linkCut(); if (segs?.length) sc.below.push(...R.groups); },
     snapCtx(ctx) {
       const segs = linkCut();
       if (!segs?.length) return;
@@ -257,6 +319,8 @@ export function mountLinks(modelUi, o) {
       for (const id of R.loaded.keys()) place(id);   // a moved link (its placement changed): placed again
     },
     loaded: () => [...R.loaded.keys()],
+    look: (id) => { const l = R.links.find((x) => x.id === id); return l ? lookOf(l) : null; },   // MW.322 (tests)
+    groups: () => { linkCut(); return R.groups; },
     entries: () => [...R.loaded.keys()].map((id) => entry(id)).filter(Boolean),   // FX.481 (tests)
   };
   if (typeof window !== 'undefined') window.bimcraftLinks = { state: R, api };   // for tests

@@ -73,7 +73,7 @@ function card(err, files) {
   pre.textContent = String((err && (err.stack || err.message)) || err || '');
   det.append(sum, pre); box.append(det);
   const btn = document.createElement('button');
-  btn.type = 'button'; btn.className = 'btn btn-primary btn-sm';
+  btn.type = 'button'; btn.className = 'btn-plot btn-sm-cc';
   btn.textContent = say('start.fail.reload', 'Reload');
   btn.addEventListener('click', () => location.reload());
   box.append(btn);

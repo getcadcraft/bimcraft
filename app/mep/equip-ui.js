@@ -13,6 +13,8 @@
  */
 import { EQUIPMENT, EQUIPMENT_KINDS, equipmentDefaults, equipmentValues, buildEquipment, portsAt, readEquipment, placeEquipment, changeEquipment, removeEquipment, npsOd } from './equipment.js';
 import { checkConnections } from './connections.js';
+import { removeLoose } from './loose-fittings.js';   // MW.533
+import { radiatorsFor, generatorsFor, planManifold, connectManifold } from './manifold.js';
 import { readPorts } from './ports.js';
 import { PIPE_SYSTEMS, DUCT_SYSTEMS, systemLabel, takeMepNotes } from '../mep-model.js';
 import { STEEL } from './tables.js';
@@ -25,7 +27,7 @@ import { describePlaced, describeFamily, compareSides } from '../swap-check.js';
 
 const D2R = Math.PI / 180;
 
-export function mountEquipment(modelUi) {
+export function mountEquipment(modelUi, { underfloor: UFH = null } = {}) {
   const Q = { eqs: [], free: new Set(), kind: 'pump', values: {}, z: 0, tag: '', rot: 0, hover: null, issues: null };
   Q.values = equipmentDefaults(Q.kind);
   let A = null;
@@ -33,6 +35,7 @@ export function mountEquipment(modelUi) {
   const W = () => new ModelWriter(A.ed().W, A.ed().api, A.ed().mid);
   const L = (mm) => fmtLen(mm, A.units());
   const levelGuid = () => A.S.data.levels.find((l) => l.id === A.S.level)?.guid;
+  const levelGuidOf = (id) => A.S.data.levels.find((l) => l.id === id)?.guid || levelGuid();
   const kindName = (k) => t('mep.eq.kind.' + k);
   const portName = (n) => { const k = 'mep.eq.port.' + n, s = t(k); return s === k ? n : s; };
 
@@ -110,7 +113,7 @@ export function mountEquipment(modelUi) {
           input = el('input', { type: 'text', className: 'bc-input bc-num', size: 5, value: L(Q.values[key]), 'data-eq-f': key, 'aria-label': label });
           input.addEventListener('change', () => { const mm = parseLen(input.value, A.units()); if (Number.isFinite(mm) && mm >= 10) Q.values[key] = mm; else A.host.status(t('model.err.length'), true); input.value = L(Q.values[key]); A.drawOverlay(); });
         } else {
-          input = el('select', { className: 'bc-mb-select', 'data-eq-f': key, 'aria-label': label }, ...optionsFor(type).map(([v, l]) => el('option', { value: v }, l)));
+          input = el('select', { className: 'bc-mb-select field-cc', 'data-eq-f': key, 'aria-label': label }, ...optionsFor(type, key).map(([v, l]) => el('option', { value: v }, l)));
           input.value = Q.values[key];
           input.addEventListener('change', () => { Q.values[key] = input.value; A.drawOverlay(); });
         }
@@ -120,7 +123,8 @@ export function mountEquipment(modelUi) {
     const set = (sel, v) => { const i = q(sel); if (i && document.activeElement !== i) i.value = v; };
     set('[data-eq-z]', L(Q.z)); set('[data-eq-tag]', Q.tag);
   }
-  function optionsFor(type) {
+  function optionsFor(type, key) {
+    if (key === 'outlets') return type.slice(7).split(',').map((c) => [c, c]);   // a count of outlet pairs, not a size (mep.eq.c.3 is "3 in")
     if (type === 'nps') return Object.keys(STEEL).map((s) => [s, A.units() === 'mm' ? 'DN' + STEEL[s][3] : s + '"']);   // i18n-ignore: size marks
     if (type === 'sys:pipe') return Object.keys(PIPE_SYSTEMS).map((k) => [k, systemLabel('pipe', k)]);
     if (type === 'sys:duct') return Object.keys(DUCT_SYSTEMS).map((k) => [k, systemLabel('duct', k)]);
@@ -154,7 +158,7 @@ export function mountEquipment(modelUi) {
     for (const [key, type] of EQUIPMENT[e.kind].fields) {
       const label = t('mep.eq.f.' + key.toLowerCase());
       if (type === 'len') kit.field(label, kit.lenInput(e.values[key], 'data-mp-eq-' + key, (mm) => run({ values: { [key]: mm } }), { min: 10 }));
-      else kit.field(label, kit.select(optionsFor(type), e.values[key], 'data-mp-eq-' + key, (v) => run({ values: { [key]: v } })));
+      else kit.field(label, kit.select(optionsFor(type, key), e.values[key], 'data-mp-eq-' + key, (v) => run({ values: { [key]: v } })));
     }
     const tag = el('input', { type: 'text', className: 'bc-input', value: e.tag, 'data-mp-eqtag': '', size: 10 });
     tag.addEventListener('change', () => run({ tag: tag.value.trim().slice(0, 40) }));
@@ -172,8 +176,35 @@ export function mountEquipment(modelUi) {
     kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-sub' }, t(e.kind === 'oem' ? 'mep.oem.asplaced' : 'mep.eq.generic')));
     const pi = e.kind !== 'oem' ? EQUIPMENT[e.kind].info?.(e.values) : null;   // FX.614: chillers and the heat pump say their typical input and the clearances to keep
     if (pi) kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-sub', 'data-mp-eqplant': '' }, t('mep.eq.plantinfo', { input: pi.inputKw, sides: L(pi.clear.sides), ends: L(pi.clear.ends), top: L(pi.clear.top) })));
+    if (e.kind === 'manifold') { zoneRows(e, kit, meta); UFH?.manifoldRows(e, kit, meta); }   // FX.889: underfloor heating (mep/ufh-ui.js)
     replaceRows(e, kit, meta);
     return { title: (e.tag ? e.tag + ' ' : '') + kindName(e.kind) };
+  }
+
+  // ---- 0.14: the manifold's zone (mep/manifold.js): the generator to its inlet pair, one flow and one return to each radiator ----
+  function zoneRows(e, kit, meta) {
+    let rads = [], gens = [];
+    try { rads = radiatorsFor(W(), e.guid); gens = generatorsFor(W(), e.guid); } catch (err) { console.error(err); return; }
+    const name = (x) => (x.tag ? x.tag + ' ' : '') + kindName(x.kind) + ' (' + L(x.x) + ', ' + L(x.y) + ')';   // i18n-ignore: a place
+    kit.rows.push(el('dt', {}, t('mep.mf.title')), el('dd', { className: 'bc-sub' }, t(rads.length || gens.length ? 'mep.mf.note' : 'mep.mf.none')));
+    if (!rads.length && !gens.length) return;
+    const gen = el('select', { className: 'bc-input', 'data-mp-mfgen': '' }, el('option', { value: '' }, t('mep.mf.nogen')), ...gens.map((x, i) => el('option', { value: x.guid, selected: i === 0 }, name(x))));
+    kit.field(t('mep.mf.gen'), gen);
+    const boxes = rads.map((x) => { const cb = el('input', { type: 'checkbox', value: x.guid, 'data-mp-mfrad': '' }); cb.checked = true; return cb; });
+    rads.forEach((x, i) => kit.rows.push(el('dt', {}, i ? '' : t('mep.mf.rads')), el('dd', {}, el('label', {}, boxes[i], ' ', name(x)))));
+    let z = 40;
+    kit.field(t('mep.mf.z'), kit.lenInput(z, 'data-mp-mfz', (mm) => { z = mm; }, { any: true }));
+    const out = el('p', { className: 'bc-input-err', role: 'alert', 'data-mp-mferr': '' });
+    const go = kit.button(t('mep.mf.go'), 'data-mp-mfgo', () => {
+      out.textContent = '';
+      let plan;
+      try { plan = planManifold(W(), { manifold: e.guid, storeyGuid: levelGuidOf(e.storey), radiators: boxes.filter((b) => b.checked).map((b) => b.value), generator: gen.value || null, z }); }
+      catch (err) { out.textContent = t(err.key || 'model.err.failed', { ...(err.fill || {}), why: err.message }); return; }
+      if (!plan.specs.length) { out.textContent = t('mep.mf.err.nothing'); return; }
+      A.commit(connectManifold(plan, e.guid), { ...meta, label: t('mep.mf.title') });
+      A.host.status(t('mep.mf.done', { n: plan.pairs.length, mains: plan.mains, outlets: plan.outlets }) + (plan.failed.length ? ' ' + t('mep.mf.failed', { n: plan.failed.length }) : ''), !!plan.failed.length);
+    });
+    kit.rows.push(el('dt', {}, ''), el('dd', {}, go, out));
   }
 
   // ---- 0.12 SU.1813: Replace with a manufacturer's family (a real product), compared first ----
@@ -234,8 +265,11 @@ export function mountEquipment(modelUi) {
     if (f.port) f.port = portName(f.port);
     if (i.code === 'spec-fitting') f.what = t('mep.fit.' + i.fill.what);   // 0.9.1
     if (f.end) f.end = t('mep.chk.end.' + f.end);
+    if (i.code === 'loose') f.kinds = looseKinds(i.fill.kinds);
+    if (i.code === 'flex-long') { f.len = fmtLen(f.len, A.units()); f.max = fmtLen(f.max, A.units()); }
     return t(i.key, f);
   }
+  const looseKinds = (k) => Object.entries(k || {}).map(([n, c]) => t('mep.loose.kind.' + n.toLowerCase()) + ' ×' + c).join(', ');
   function showIssues() {
     const box = A.root.querySelector('[data-mep-issues]');
     if (!box) return;
@@ -249,7 +283,26 @@ export function mountEquipment(modelUi) {
     }));
     const close = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-mep-issues-close': '' }, t('mep.chk.close'));
     close.addEventListener('click', () => { Q.issues = null; showIssues(); });
-    box.replaceChildren(el('span', { className: 'bc-sub', 'data-mep-issues-sum': '' }, res.issues.length ? t('mep.chk.sum', { e: res.counts.error, w: res.counts.warn, c: res.connections }) : t('mep.chk.none', { c: res.connections })), list, close, el('span', { className: 'bc-sub' }, t('mep.chk.aid')));
+    const lo = res.issues.find((i) => i.code === 'loose');
+    let ask = null;
+    if (lo) {
+      if (Q.looseAsk) {
+        const ok = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-mep-loose-ok': '' }, t('mep.loose.ok'));
+        const no = el('button', { type: 'button', className: 'btn-link-cc', 'data-mep-loose-cancel': '' }, t('mep.loose.cancel'));
+        no.addEventListener('click', () => { Q.looseAsk = false; showIssues(); });
+        ok.addEventListener('click', () => {
+          Q.looseAsk = false;
+          A.commit(removeLoose(lo.ids.slice()), { label: t('mep.loose.title'), verb: t('mep.loose.verb') });
+          A.host.status(t('mep.loose.done', { n: lo.fill.n }));
+        });
+        ask = el('span', { 'data-mep-loose-ask': '' }, t('mep.loose.ask', { n: lo.fill.n, kinds: looseKinds(lo.fill.kinds) }) + ' ', ok, no);
+      } else {
+        const rm = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-mep-loose-remove': '' }, t('mep.loose.title'));
+        rm.addEventListener('click', () => { Q.looseAsk = true; showIssues(); });
+        ask = rm;
+      }
+    }
+    box.replaceChildren(el('span', { className: 'bc-sub', 'data-mep-issues-sum': '' }, res.issues.length ? t('mep.chk.sum', { e: res.counts.error, w: res.counts.warn, c: res.connections }) : t('mep.chk.none', { c: res.connections })), list, ...(ask ? [ask] : []), close, el('span', { className: 'bc-sub' }, t('mep.chk.aid')));
     box.hidden = false;
   }
 

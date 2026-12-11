@@ -78,9 +78,9 @@ FS.STARTER_FIXTURES.forEach((family, i) => ed.modelChange(FO.placeFamily({ store
 const txt = dec(ed.save());
 ok(count(txt, /IFCSANITARYTERMINAL\(/g) === 6 && /IFCSANITARYTERMINALTYPE\([^;]*\.TOILETPAN\.\)/.test(txt) && /IFCSANITARYTERMINALTYPE\([^;]*\.WASHHANDBASIN\.\)/.test(txt) && /IFCSANITARYTERMINALTYPE\([^;]*\.SHOWER\.\)/.test(txt) && /IFCSANITARYTERMINALTYPE\([^;]*\.BATH\.\)/.test(txt),
   'six IfcSanitaryTerminal; their types say what they are (TOILETPAN, WASHHANDBASIN, SINK, SHOWER, BATH)');
-ok(count(txt, /IFCDISTRIBUTIONPORT\(/g) === 12 && count(txt, /IFCLABEL\('wc'\)/g) === 2, 'twelve ports, each with the fixture it belongs to (the water closet\'s two say "wc")');
+ok(count(txt, /IFCDISTRIBUTIONPORT\(/g) === 17 && count(txt, /IFCLABEL\('wc'\)/g) === 2, 'seventeen ports (drain and cold on all six, hot on all but the water closet), each with the fixture it belongs to (the water closet\'s two say "wc")');
 const fx = M.readFixturePorts(new ModelWriter(WebIFC, ed.api, ed.mid));
-ok(fx.length === 12 && fx.filter((q) => q.system === 'san').map((q) => q.fixture).sort().join() === 'bath,laundry,lav,shower,sink,wc', 'readFixturePorts gives each drain\'s fixture');
+ok(fx.length === 17 && fx.filter((q) => q.system === 'hw').map((q) => q.fixture).sort().join() === 'bath,laundry,lav,shower,sink' && fx.filter((q) => q.system === 'san').map((q) => q.fixture).sort().join() === 'bath,laundry,lav,shower,sink,wc', 'readFixturePorts gives each drain\'s fixture');
 const eng2 = await quiet(IfcModel.create)(WebIFC, null);
 const m2 = await quiet((b) => eng2.load(b))(ed.save());
 ok(m2.elements >= 6, 'the file opens again');

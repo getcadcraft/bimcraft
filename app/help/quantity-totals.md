@@ -34,6 +34,7 @@ Change {{ui:Show}}:
 
 ## Next
 
+- [Adhesive, grout, paint cans and door casings: Finishing materials](topic:room-finishes)
 - [Find elements by class, name or property](topic:find)
 - [Color elements by a property](topic:color-by-property)
 

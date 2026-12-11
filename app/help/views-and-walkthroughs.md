@@ -28,11 +28,13 @@ The arrows change the order, the pencil renames, the bin deletes. Each change is
 3. Walk with {{key:W}} {{key:A}} {{key:S}} {{key:D}} and look round with the mouse.
 4. Click {{ui:Stop recording}}. The walk is saved as "Walk 1", with its length.
 
-Click a walk to play it back as you walked it. {{key:Esc}} stops it. Doors open for the walker as you [walked](topic:walk) them (the video below does not show them open yet).
+Click a walk to play it back as you walked it. {{key:Esc}} stops it. Doors open for the walker as you [walked](topic:walk) them.
 
 ## Render a walkthrough as a video
 
 Click the film icon beside a walk. The video dialog draws every frame of the walk with the Render settings you chose last, at the size, frame rate and quality you pick here. Save it as a WebM or MP4 video, or as a ZIP with one picture per frame. Frames take as long as pictures do, so start with {{ui:Quick}}.
+
+Doors on the way open and shut in the video as they do in [Walk](topic:walk), and the swing takes the same half second at any frame rate. With {{ui:Doors open by themselves}} off in the Walk bar, they stay shut; a locked door always does. A door that fades in Walk is left out of the video's frames while it is more than half open. A picture you render with {{ui:Render}} shows every door as the model has it.
 
 ## Narrate a walkthrough
 
@@ -49,3 +51,7 @@ Views and walks are kept in the IFC as the property set `CadCraft_Views` on the 
 :::tip
 To render a picture from a saved view, go to the view, then click [Render](topic:render).
 :::
+
+## A saved view keeps its phase view
+
+When the Phases section (under Quantities) shows **Result of the work**, **What comes out** or **As surveyed**, saving a view stores that choice with the camera. Opening the view sets the Phases section to it again, so a set of views such as "Existing", "Demolition" and "New" each shows its own phase of the same model. A view saved while the phase view is **Everything** leaves the Phases section as it is when you open it, and any isolate or section box you set stays. The choice is stored in the model beside the camera and survives Save as IFC and open; an older BimCraft still opens the view and ignores the phase. Not built yet: the phase view for a view placed on a sheet, and showing the other phases pale.

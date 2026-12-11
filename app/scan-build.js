@@ -12,6 +12,7 @@ import { op, settleFor } from './model-ops.js';
 import { addWall, readWalls, regenWalls } from './model-walls.js';
 import { addOpening } from './model-openings.js';
 import { syncResidential } from './res-follow.js';
+import { EVIDENCE_PSET, rows as evidenceRows } from './scan-evidence.js';   // MW.591
 import { markRecognised, markNewRooms, spaceIds } from './verify-model.js';   // 0.10 BK.64 (bk-r3-checks-10): walls and doors from a scan are unverified until checked
 
 export const pick = (result, ids) => result.proposals.filter((p) => ids.includes(p.id));
@@ -42,6 +43,7 @@ export function scanChange(accepted, { storey, typeKey = 'ext-2x6', doorType = '
     }
     const ids = [...made.values()];
     markRecognised(w, ids, 'pointcloud');   // BK.64
+    for (const p of walls) if (p.evidence && guid.get(p.id)) w.upsertPset(made.get(guid.get(p.id)), EVIDENCE_PSET, evidenceRows(p.evidence));   // MW.591
     const rooms = markNewRooms(w, roomsBefore, 'pointcloud');
     return { id: ids[ids.length - 1], ids, made, counts: { walls: walls.length, doors: n, rooms: rooms.rooms.length } };
   });

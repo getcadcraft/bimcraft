@@ -16,6 +16,7 @@
  *             one of a few common geographic systems (EPSG codes); 0.8 D8.9: "Choose another system…" adds any EPSG system,
  *             UTM zone or one of the person's own as one more option                         default WGS 84
  *   bcPlanDrag  with Select, a left drag on empty plan: pan / window or crossing pick (m-1711)   default pan
+ *   bcSpelling  Check spelling as I type: the browser's underlines in boxes for words (MW.404; spelling.js, localStorage bimcraft.spelling)   default on
  *   bcIfcx    IFC5 alpha (IFCX) lab option: Open .ifcx and Export (0.9 SU.882)   default off
  *   bcIdsEmbed  Check against IDS: also keep the IDS text inside the IFC (0.7.1 71.25; off: only a reference, the text stays in this browser)
  *   bcAuthor  your name on BCF issues (localStorage bimcraft.author; 0.5 SI.9): signed in, [data-bc-author-account] says
@@ -63,6 +64,13 @@
     <label><input type="radio" name="bcWallFrom" value="outside"> <?= Lang::e('model.from.outside') ?></label>
   </div>
   <p class="shell-hint-text"><?= Lang::e('walls.set.hint') ?></p>
+  <?php /* 0.14 (#2595): wall dimensions on the plan: the picked wall's own (default) or every wall's (wall-tools-ui.js; same localStorage record, `dims`) */ ?>
+  <p class="shell-hint-text" id="bc-set-wdims-label"><strong><?= Lang::e('walls.set.dims') ?></strong></p>
+  <div class="shell-seg" role="radiogroup" aria-labelledby="bc-set-wdims-label">
+    <label><input type="radio" name="bcWallDims" value="selected"> <?= Lang::e('walls.set.dims.sel') ?></label>
+    <label><input type="radio" name="bcWallDims" value="all"> <?= Lang::e('walls.set.dims.all') ?></label>
+  </div>
+  <p class="shell-hint-text"><?= Lang::e('walls.set.dims.hint') ?></p>
   <?php /* 0.9 WT.5 (walls-join-10): layer priority at junctions on the plan (wall-joinstyle-ui.js; same localStorage record, `prio`) */ ?>
   <label class="shell-check"><input type="checkbox" name="bcWallPrio" checked> <?= Lang::e('walls.set.prio') ?></label>
   <p class="shell-hint-text"><?= Lang::e('walls.set.prio.hint') ?></p>
@@ -93,6 +101,9 @@
     <select id="bc-snap-length" class="select-cc" data-snap-length><option value="auto"><?= Lang::e('snap.length.auto') ?></option><option value="off"><?= Lang::e('snap.set.off') ?></option><option value="custom"><?= Lang::e('snap.length.custom') ?></option></select>
     <input type="text" class="bc-input" size="10" data-snap-length-custom hidden aria-label="<?= Lang::e('snap.length.field') ?>"></div>
   <p class="shell-hint-text"><?= Lang::e('snap.length.hint') ?></p>
+  <div class="shell-row"><label for="bc-snap-reach"><?= Lang::e('snap.reach') ?></label>
+    <input id="bc-snap-reach" type="text" class="bc-input" size="10" data-snap-reach></div>
+  <p class="shell-hint-text"><?= Lang::e('snap.reach.hint') ?></p>
   <div class="shell-row"><label for="bc-snap-track"><?= Lang::e('snap.track') ?></label>
     <select id="bc-snap-track" class="select-cc" data-snap-track><option value="studio"></option><option value="on"><?= Lang::e('snap.set.on') ?></option><option value="off"><?= Lang::e('snap.set.off') ?></option></select></div>
   <p class="shell-hint-text"><?= Lang::e('snap.track.hint') ?></p>
@@ -116,6 +127,12 @@
     <label><input type="radio" name="bcPlanDrag" value="select"> <i class="bi bi-bounding-box" aria-hidden="true"></i> <?= Lang::e('set.plandrag.select') ?></label>
   </div>
   <p class="shell-hint-text"><?= Lang::e('set.plandrag.hint') ?></p>
+</fieldset>
+<?php /* MW.404: the spelling switch lives in spelling.js (localStorage bimcraft.spelling, on to start); bimcraft.js wires the change */ ?>
+<fieldset data-sec-group="model" class="shell-set" data-bc-spell-settings>
+  <legend><?= Lang::e('set.spell.legend') ?></legend>
+  <label class="shell-check"><input type="checkbox" name="bcSpelling" aria-describedby="bc-set-spell-hint"> <?= Lang::e('set.spell') ?></label>
+  <p class="shell-hint-text" id="bc-set-spell-hint"><?= Lang::e('set.spell.hint') ?></p>
 </fieldset>
 <fieldset data-sec-group="views" data-sec-group-label="<?= Lang::e('set.group.views') ?>" class="shell-set">
   <legend><?= Lang::e('set.view') ?></legend>
@@ -202,6 +219,11 @@
     <label><input type="radio" name="bcDwgStart" value="2d"> <i class="bi bi-bounding-box-circles" aria-hidden="true"></i> <?= Lang::e('set.dwgstart.2d') ?></label>
   </div>
   <p class="shell-hint-text"><?= Lang::e('set.dwgstart.hint') ?></p>
+</fieldset>
+<fieldset data-sec-group="files" class="shell-set" data-bc-export-review-settings>
+  <legend><?= Lang::e('xrev.set.legend') ?></legend>
+  <label class="shell-check"><input type="checkbox" name="bcExportReview"> <?= Lang::e('xrev.setting') ?></label>
+  <p class="shell-hint-text"><?= Lang::e('xrev.setting.hint') ?></p>
 </fieldset>
 <fieldset data-sec-group="files" class="shell-set" data-bc-ids-settings>
   <legend><?= Lang::e('ids.set.legend') ?></legend>

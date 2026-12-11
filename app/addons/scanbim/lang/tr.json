@@ -76,5 +76,10 @@
   "preview.label": "Tarama önerilerini göster",
   "preview.clear": "Tarama önerilerini temizle",
   "accept.label": "Taramadan duvarlar, boşluklar ve katlar",
-  "disclaimer": "Bunlar, binaya karşı kontrol edilmesi gereken tarama önerileridir. Yalnızca dik açılı odalar okunur. Taramadaki bir gölge boşluk gibi görünür; tek yüzden görülen bir duvarın ölçülebilir kalınlığı yoktur. Bu bir rölöve değildir."
+  "disclaimer": "Bunlar, binaya karşı kontrol edilmesi gereken tarama önerileridir. Yalnızca dik açılı odalar okunur. Taramadaki bir gölge boşluk gibi görünür; tek yüzden görülen bir duvarın ölçülebilir kalınlığı yoktur. Bu bir rölöve değildir.",
+  "act.proposeall": "Tüm katları öner",
+  "sec.ceilings": "Tavanlar",
+  "col.ceiling": "Tavan",
+  "done.proposeall": "{n} kat okundu: {w} duvar, {o} açıklık, {f} döşeme ve {c} tavan önerildi. Henüz hiçbir şey çizilmedi.",
+  "all.note": "İşaretli çizim, tek bir geri alma adımında {n} katın tümünü çizer. Önerilerini kontrol etmek için yukarıdan bir kat seçin."
 }

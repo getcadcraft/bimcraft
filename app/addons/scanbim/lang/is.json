@@ -76,5 +76,10 @@
   "preview.label": "Sýna tillögur úr skönnun",
   "preview.clear": "Hreinsa tillögur úr skönnun",
   "accept.label": "Veggir, op og gólf úr skönnun",
-  "disclaimer": "Þetta eru tillögur úr skönnun, sem á að bera saman við bygginguna. Aðeins herbergi með réttum hornum eru lesin. Skuggi í skönnun lítur út eins og op, og veggur séður frá annarri hlið hefur enga mælanlega þykkt. Ekki mæling."
+  "disclaimer": "Þetta eru tillögur úr skönnun, sem á að bera saman við bygginguna. Aðeins herbergi með réttum hornum eru lesin. Skuggi í skönnun lítur út eins og op, og veggur séður frá annarri hlið hefur enga mælanlega þykkt. Ekki mæling.",
+  "act.proposeall": "Leggja til öll gólf",
+  "sec.ceilings": "Loft",
+  "col.ceiling": "Loft",
+  "done.proposeall": "Lesin {n} gólf: {w} veggir, {o} op, {f} gólf og {c} loft lögð til. Ekkert hefur verið teiknað enn.",
+  "all.note": "Samþykkt með hökuðum reit teiknar öll {n} gólf í einu afturköllunarskrefi. Veldu hæð hér fyrir ofan til að yfirfara tillögurnar."
 }

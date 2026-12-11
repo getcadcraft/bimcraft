@@ -2,8 +2,9 @@
 /**
  * check.js — the model against the rules of the active regulation pack (0.8 REG.1, the `regs` add-on). No DOM: bin/test-regs.mjs runs it in Node.
  *
- *   stairRows(stairs, profile, { whereOf })              → rows   straight, L, U and winder stairs (stair.* rules); a spiral stair has its
- *                                                                 own labelled defaults and is not in the packs yet
+ *   stairRows(stairs, profile, { whereOf, headroomOf, walkNote }) → rows   every stair with a layout, a spiral too (its going is on the
+ *                                                                 walking line), against the stair.* rules (0.14 MW.219: headroom, landing, flight)
+ *   fitLimits(profile) · fitStair(stair, limits, floorHeight) · wallsHit(layout, walls) · stairParts(layout)   the refit (0.14 MW.219)
  *   roomRows(snap, loops, profile)                       → rows   each named room (room.* rules): lowest wall on its level, window
  *                                                                 area and openable area as a share of its floor area
  *   guardRows(railings, profile, { levelName, word }) → rows   drawn guards (guard.height.min; 0.11 T24.7)
@@ -27,6 +28,7 @@ import { loopAt } from '../../../model-rooms.js';
 import { wallHeight, wallType } from '../../../model-walls.js';
 import { ruleBounds } from './regs.js';
 import { judge, row, summary, limitText } from './rows.js';
+import { stairLayout } from '../../../res-stair.js';
 export { summary, limitText };
 
 
@@ -35,26 +37,145 @@ export function openableShare(typeKey) {
   const k = String(typeKey || '');
   if (/fixed|picture|transom/.test(k)) return 0;
   if (/hung/.test(k)) return 0.5;
-  return 1;
+  if (k === 'win-louvred') return 0.5;   // MW.221: the blades stay in the opening (our estimate)
+  return 1;   // a tilt and turn sash opens whole
 }
 
 
-export function stairRows(stairs, profile, { whereOf = () => '' } = {}) {
+/** 0.14 MW.219: the flights and landings of a laid-out stair: the most risers in one flight and the shortest side of a landing (mm). */
+export function stairParts(layout) {
+  let risers = null, landing = null;
+  for (const pc of layout?.pieces || []) {
+    if (pc.kind === 'flight' && pc.risers > 0) risers = Math.max(risers || 0, pc.risers);
+    if (pc.kind === 'landing' && pc.poly?.length > 2) {
+      pc.poly.forEach((a, i) => { const b = pc.poly[(i + 1) % pc.poly.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len > 1 && (landing === null || len < landing)) landing = len; });
+    }
+  }
+  return { risers, landing };
+}
+/** Flight and landing rules are not in the engine's table: a rule is used only when it is written the documented way. */
+const OWN = { 'stair.landing.length.min': ['>=', 'mm'], 'stair.flight.risers.max': ['<=', 'count'], 'stair.flight.rise.max': ['<=', 'mm'] };
+
+/**
+ * `headroomOf(stair)` → the least clear height over its steps (mm), null when nothing is over it, undefined when it was not measured
+ * (design-checks.js headroomOf is the one measure). `walkNote`: written after the label of the rules a spiral stair's going decides.
+ */
+export function stairRows(stairs, profile, { whereOf = () => '', headroomOf = () => undefined, walkNote = '' } = {}) {
   if (!profile) return [];
   const out = [];
   for (const st of stairs || []) {
-    if (!st.layout || st.kind === 'spiral') continue;
-    const where = whereOf(st);
-    const put = (id, found) => { const r = profile.rule(id); if (r) out.push(row('stair', where, r, found, st.guid || (st.id != null ? String(st.id) : ''))); };
+    if (!st.layout) continue;
+    const where = whereOf(st), spiral = st.kind === 'spiral';
+    const put = (id, found) => {
+      let r = profile.rule(id);
+      if (!r || (OWN[id] && (r.op !== OWN[id][0] || r.unit !== OWN[id][1]))) return;
+      if (spiral && walkNote && /^stair\.(tread|pitch|rise2going)\./.test(id)) r = { ...r, label: r.label + ' (' + walkNote + ')' };
+      out.push(row('stair', where, r, found, st.guid || (st.id != null ? String(st.id) : '')));
+    };
     put('stair.riser.max', st.layout.riser);
-    put('stair.tread.min', st.layout.tread);
+    put('stair.tread.min', st.layout.tread);   // a spiral stair's tread is its going on the walking line (res-stair.js spiralLayout)
     put('stair.width.min', st.width);
     // 0.13 FX.722: steepness. Pitch = the angle whose tangent is rise over going; 2R + G is twice the rise plus the going.
     const R = Number(st.layout.riser), G = Number(st.layout.tread), okRG = R > 0 && G > 0;
     put('stair.pitch.max', okRG ? Math.atan2(R, G) * 180 / Math.PI : null);
     put('stair.rise2going.range', okRG ? 2 * R + G : null);
     if (st.railings !== 'none') put('stair.rail.height', st.railHeight);
+    // 0.14 MW.219
+    const clear = headroomOf(st);
+    if (Number.isFinite(clear)) put('stair.headroom.min', clear);
+    const { risers, landing } = stairParts(st.layout);
+    if (landing !== null) put('stair.landing.length.min', landing);
+    if (risers !== null) { put('stair.flight.risers.max', risers); put('stair.flight.rise.max', risers * R); }
   }
+  return out;
+}
+
+/** The limits a refit has to meet, from a profile's rules (null = the profile has no such rule). */
+export function fitLimits(profile) {
+  const rule = (id) => { const r = profile?.rule(id); return r && !(OWN[id] && (r.op !== OWN[id][0] || r.unit !== OWN[id][1])) ? r : null; };
+  const v = (id) => rule(id)?.value ?? null, rg = rule('stair.rise2going.range');
+  return { riserMax: v('stair.riser.max'), treadMin: v('stair.tread.min'), pitchMax: v('stair.pitch.max'), rg: rg ? [rg.min, rg.max] : null,
+    flightRisersMax: v('stair.flight.risers.max'), flightRiseMax: v('stair.flight.rise.max'), widthMin: v('stair.width.min') };
+}
+
+/**
+ * 0.14 MW.219: a new riser count and going for a stair that meet the limits, with the fewest risers. Nothing else of the stair changes.
+ * limits = fitLimits(profile), plus riserMin and room(layout) → false when that layout does not fit where the stair stands.
+ * → { fit: { risers, riser, going, riserMax (what to set on the stair), changed } } or { fit: null, reason, risers }:
+ *   (MW.560: also width and start when the stair is widened; reason 'widen' = no room to widen it, or a kind that is not widened)
+ *   reason 'height' (no whole number of risers meets the limits), 'run' (no room for them), 'flight' (too many in one flight),
+ *   'turn' (too few treads for the turn).
+ */
+export function fitStair(stair, limits, floorHeight) {
+  const H = Number(floorHeight), L = limits || {}, E = 1e-6;
+  if (!(H > 0)) return { fit: null, reason: 'height', risers: null };
+  const nLow = Math.max(2, L.riserMax > 0 ? Math.ceil(H / L.riserMax - 1e-9) : 2);
+  const nHigh = Math.min(400, L.riserMin > 0 ? Math.floor(H / L.riserMin + 1e-9) : 400);
+  const now = stairLayout({ ...stair, height: H });
+  // MW.560: a stair narrower than the least width is widened to it: evenly about its centre line when both sides are free, else to the
+  // side that is free (the layouts of a straight, L, U and winder stair hang on the centre line of the first flight; a spiral or curved stair is not widened)
+  const narrow = L.widthMin > 0 && Number(stair.width) < L.widthMin - E;
+  if (narrow && !['straight', 'l', 'u', 'winder'].includes(stair.kind || 'straight')) return { fit: null, reason: 'widen', risers: null };
+  const W = narrow ? Math.ceil(L.widthMin * 100 - 1e-6) / 100 : null;
+  const a0 = (stair.angle || 0) * Math.PI / 180, nl = [-Math.sin(a0), Math.cos(a0)], grow = narrow ? W - stair.width : 0;
+  const spots = narrow ? [0, 1, -1].map((k) => ({ width: W, start: [stair.start[0] + nl[0] * k * grow / 2, stair.start[1] + nl[1] * k * grow / 2] })) : [{}];
+  // the going allowed for a riser r: at least the minimum, within 2R + G, not steeper than the pitch
+  const goings = (r) => {
+    const lo = Math.max(10, L.treadMin ?? 0, L.rg ? L.rg[0] - 2 * r : 0, L.pitchMax > 0 ? r / Math.tan(L.pitchMax * Math.PI / 180) : 0);
+    return [lo, L.rg ? L.rg[1] - 2 * r : Infinity];
+  };
+  const flightWhy = (lay) => { const f = stairParts(lay).risers; return (L.flightRisersMax > 0 && f > L.flightRisersMax) || (L.flightRiseMax > 0 && f * lay.riser > L.flightRiseMax + E); };
+  if (!narrow && !now.error && now.n >= nLow && now.n <= nHigh) {
+    const [lo, hi] = goings(now.riser);
+    if (stair.tread >= lo - E && stair.tread <= hi + E && !flightWhy(now)) return { fit: { risers: now.n, riser: now.riser, going: now.tread, riserMax: stair.riserMax, changed: false } };
+  }
+  let why = null;
+  for (let n = nLow; n <= nHigh; n++) {
+    const r = H / n, [lo, hi] = goings(r);
+    // whole hundredths of a millimetre, rounded inwards, so the value read back from the file still meets the limit
+    const low = Math.ceil(lo * 100 - 1e-6) / 100, high = Number.isFinite(hi) ? Math.floor(hi * 100 + 1e-6) / 100 : Infinity;
+    if (low > high) continue;
+    const keep = Number(stair.tread) || low, first = keep < low ? low : keep > high ? high : keep;
+    const riserMax = r + 0.001;   // just over H / n: stairLayout then gives exactly n risers
+    let reason = null;
+    for (const going of first > low ? [first, low] : [first]) {
+      for (const spot of spots) {
+        const lay = stairLayout({ ...stair, height: H, riserMax, tread: going, ...spot });
+        reason = lay.error ? 'turn' : flightWhy(lay) ? 'flight' : L.room && !L.room(lay) ? (narrow ? 'widen' : 'run') : null;
+        if (!reason) return { fit: { risers: n, riser: r, going, riserMax, changed: true, ...(narrow ? { width: spot.width, start: spot.start } : {}) } };
+      }
+    }
+    if (!why || (why.reason === 'turn' && reason !== 'turn')) why = { fit: null, reason, risers: n };
+  }
+  return why || { fit: null, reason: 'height', risers: null };
+}
+
+/** Two convex outlines overlap by more than `slack` mm (separating axes). */
+function overlaps(P, Q, slack = 5) {
+  for (const poly of [P, Q]) {
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i], b = poly[(i + 1) % poly.length], dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
+      if (len < 1e-6) continue;
+      const nx = -dy / len, ny = dx / len;
+      const span = (set) => set.reduce(([lo, hi], p) => { const d = p[0] * nx + p[1] * ny; return [Math.min(lo, d), Math.max(hi, d)]; }, [Infinity, -Infinity]);
+      const [a0, a1] = span(P), [b0, b1] = span(Q);
+      if (Math.min(a1, b1) - Math.max(a0, b0) <= slack) return false;
+    }
+  }
+  return true;
+}
+/** The walls (plan mm: { a, b, t }) a laid-out stair's steps and landings run into. An arched wall is read along its chord. */
+export function wallsHit(layout, walls) {
+  const polys = [];
+  for (const pc of layout?.pieces || []) if (pc.kind === 'landing') polys.push(pc.poly); else for (const t of pc.treads || []) polys.push(t.poly);
+  const out = new Set();
+  (walls || []).forEach((w, i) => {
+    const dx = w.b[0] - w.a[0], dy = w.b[1] - w.a[1], len = Math.hypot(dx, dy);
+    if (!(len > 1)) return;
+    const nx = -dy / len * (w.t || 0) / 2, ny = dx / len * (w.t || 0) / 2;
+    const body = [[w.a[0] + nx, w.a[1] + ny], [w.b[0] + nx, w.b[1] + ny], [w.b[0] - nx, w.b[1] - ny], [w.a[0] - nx, w.a[1] - ny]];
+    if (polys.some((p) => overlaps(p, body))) out.add(i);
+  });
   return out;
 }
 
@@ -76,6 +197,8 @@ export function clearOpening(o) {
   const k = String(o.typeKey || ''), w = Number(o.width) || 0, h = Number(o.height) || 0;
   if (/fixed|picture|transom/.test(k)) return { w: 0, h: 0, area: 0 };
   if (/hung/.test(k)) return { w, h: h / 2, area: w * h / 2 };
+  if (k === 'win-louvred') return { w: 0, h: 0, area: 0 };   // MW.221: nobody climbs through blades
+  if (k === 'door-revolving') return { w: w / 2, h, area: w * h / 2 };   // MW.221: from the centre post to the drum, one wing's length
   if (/slider|sliding/.test(k)) return { w: w / 2, h, area: w * h / 2 };
   return { w, h, area: w * h };
 }

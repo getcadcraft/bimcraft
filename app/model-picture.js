@@ -28,6 +28,8 @@ import { locationOf } from './picture-pack.js';
 import { putBytes, getBytes, hasBytes } from './picture-store.js';
 
 export const PICTURE_PSET = 'CadCraft_Picture';
+/** MW.450: a vector PDF page kept as line work is a picture whose bytes are pdf-drawing.js packDrawing and whose Mime is this (Width and Height are the page in points). */
+export const DRAWING_MIME = 'application/x-cc-drawing';
 const refuse = (key) => { throw Object.assign(new Error(key), { key }); };
 const dataName = (i) => 'Data' + String(i + 1).padStart(4, '0');
 const MOVES = ['x', 'y', 'mmPerPx', 'angle', 'scaled', 'plane', 'a', 'b'];
@@ -90,13 +92,14 @@ export function readPictures(w, { data = false } = {}) {
       const b = getBytes(loc);
       bytes = b.length === Number(ps.Bytes) ? b : null;
     }
-    out.push({ id, guid: String(val(a.GlobalId)), storey: so.get(id), ...pic, loc, ref: !!d, embedded, hasData: embedded || inStore, lost: !embedded && !inStore, bytesLen: Number(ps.Bytes) || 0, ...(data ? { bytes } : {}) });
+    const layersOff = String(ps.LayersOff || '').split(',').filter(Boolean).map((k) => { try { return decodeURIComponent(k); } catch (e) { return k; } });   // MW.450: a drawing's layer groups switched off
+    out.push({ id, guid: String(val(a.GlobalId)), storey: so.get(id), ...pic, drawing: pic.mime === DRAWING_MIME, layersOff, loc, ref: !!d, embedded, hasData: embedded || inStore, lost: !embedded && !inStore, bytesLen: Number(ps.Bytes) || 0, ...(data ? { bytes } : {}) });
   }
   return out;
 }
 
-export function addPicture({ storey, bytes, name = '', patch = {}, embed = false }) {
-  const info = sniff(bytes);
+export function addPicture({ storey, bytes, name = '', patch = {}, embed = false, drawing = null }) {
+  const info = drawing ? { mime: DRAWING_MIME, w: Math.max(1, Math.round(drawing.w)), h: Math.max(1, Math.round(drawing.h)) } : sniff(bytes);   // drawing: { w, h } of a packed PDF page (MW.450)
   return op((w) => {
     if (!info) refuse('pic.err.type');
     if (bytes.length > LIMITS.keepBytes) refuse('pic.err.big');
@@ -127,6 +130,16 @@ export function changePicture(guid, patch) {
     if (cur.locked && Object.keys(patch).some((k) => MOVES.includes(k))) refuse('pic.err.locked');
     const next = makePicture({ ...cur, ...patch });
     w.upsertPset(cur.id, PICTURE_PSET, rows(next));
+    return { id: cur.id, ids: [cur.id] };
+  });
+}
+
+/** MW.450: the layer groups of a drawing that are switched off (keys). One undo step. */
+export function changeLayers(guid, off) {
+  return op((w) => {
+    const cur = readPictures(w).find((p) => p.guid === guid);
+    if (!cur || !cur.drawing) refuse('pic.err.gone');
+    w.upsertPset(cur.id, PICTURE_PSET, [['LayersOff', 'IFCTEXT', off.map((k) => encodeURIComponent(k)).join(',')]]);
     return { id: cur.id, ids: [cur.id] };
   });
 }

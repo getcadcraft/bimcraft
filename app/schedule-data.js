@@ -18,26 +18,59 @@ import { snapshotModel, loopsOf } from './model-ops.js';
 import { fmtLen, fmtArea, unitMark, isMetric } from './model-units.js';
 import { schedules } from './model-schedule.js';
 import { stretchTakeoff } from './stretch-read.js';   // MW.55
-import { quantitySchedules, floorInputs, ceilingInputs, beamblockInputs, grossSideReader, measureCtx } from './quantity-schedules.js';
+import { quantitySchedules, floorInputs, ceilingInputs, beamblockInputs, floorFallsInputs, grossSideReader, measureCtx } from './quantity-schedules.js';
 import { readMethodSetting } from './quantity-method.js';
 import { readMaterials } from './project-materials.js';
 import { readProjectClassification, effectiveCodes } from './classify-model.js';
 import { addClassificationColumns } from './classify-schedule.js';
 import { readFinishes, finishSchedules } from './finishes-model.js';
+import { revealLength } from './opening-heads.js';   // MW.266
 import { readCurtains, curtainSchedule } from './curtains-model.js';   // 0.13 MW.54
-import { readWallFinishes, finishSchedules as wallFinishSchedules } from './finishes/wall-finishes.js';   // 0.10 BK.130
+import { readWallFinishes, finishRows as wallFinishRows, finishSchedules as wallFinishSchedules } from './finishes/wall-finishes.js';   // 0.10 BK.130
 import { layerInputs, layerQuantities, layerSchedule } from './layer-quantities.js';
-import { describeSchedule, withProps, layOut, flat, officeStandard, fmtVol } from './schedule-layouts.js';
+import { describeSchedule, withProps, formulaColumns, layOut, flat, officeStandard, fmtVol } from './schedule-layouts.js';
 
-export const FINISH_KEYS = ['roomfinishes', 'wallfinishes', 'zonefinishes', 'finishtotals', 'wallpaper', 'curtains'];   // wallpaper (0.13 MW.53): only when a finish is sold in rolls; curtains (0.13 MW.54): only when a window has a curtain or blind
+export const FINISH_KEYS = ['roomfinishes', 'wallfinishes', 'zonefinishes', 'finishtotals', 'finishmaterials', 'wallpaper', 'curtains'];   // wallpaper (0.13 MW.53): only when a finish is sold in rolls; curtains (0.13 MW.54): only when a window has a curtain or blind
 /** 0.11 BK.130 (bim-core-11): the wall-face finish schedules (only present when the file has wall finishes). */
 export const WALLFACE_KEYS = ['wfaces', 'wfacetotals', 'wfacerooms'];
 
+/** 0.14 MW.220: the tiled zones drawn on wall faces, for the Finishing materials schedule. */
+function tiledFaces(w, t) {
+  try {
+    const wd = readWallFinishes(w);
+    if (!(wd.faces || []).length) return [];
+    const R = wallFinishRows(w, wd), wallId = new Map(R.walls.map((x) => [x.guid, x.id]));
+    const room = (key) => { const r = R.rooms.get(key); return r ? (r.number ? r.number + ' ' : '') + (r.name || '') : t('wfin.noroom'); };
+    return R.rows.filter((r) => !r.lost && r.materials).map((r) => ({ room: room(r.room), name: r.typeName, net: r.net, materials: r.materials, ids: wallId.has(r.wall) ? [wallId.get(r.wall)] : [] }));
+  } catch (e) { console.error(e); return []; }
+}
+/** MW.266: the reveals of wall openings in Quantities by finish, a line per finish named: the outline less the sill, times the reveal's depth (blank = the wall's thickness). */
+function addReveals(sc, snap, { fmtArea, t }) {
+  const by = new Map();
+  for (const w of snap.walls) {
+    for (const o of w.holes || []) {
+      if (!o.reveal) continue;
+      const g = by.get(o.reveal.finish) || { area: 0, ids: new Set() };
+      g.area += revealLength(o.head, o.width, o.height) * (o.reveal.depth || w.t); g.ids.add(w.id); by.set(o.reveal.finish, g);
+    }
+  }
+  if (!sc || !by.size) return;
+  let all = sc.vals.reduce((s, v) => s + (v[2] || 0), 0);
+  const n = sc.head.length, pad = (list) => [...list, ...Array(n - list.length).fill('')];
+  for (const [name, g] of [...by].sort((a, b) => a[0].localeCompare(b[0]))) {
+    sc.rows.push(pad([name, t('wshape.sch.reveals'), fmtArea(g.area)]));
+    sc.vals.push(Array.from({ length: n }, (x, i) => (i === 2 ? g.area : null)));
+    sc.ids.push([...g.ids]);
+    all += g.area;
+  }
+  sc.total[2] = fmtArea(all);
+}
 /** The four finish schedules of an open model (finishes-model.js), in the units and by the method given. */
 export function finishSet(w, snap, loopsFor, { units, t, measure = null }) {
   const doc = readFinishes(w);
-  const r = finishSchedules(doc, snap, loopsFor, { fmtLen: (mm) => fmtLen(mm, units), fmtArea: (mm2) => fmtArea(mm2, units), fmtVol: (mm3) => fmtVol(mm3, units), t, unit: unitMark(units), measure });
+  const r = finishSchedules(doc, snap, loopsFor, { fmtLen: (mm) => fmtLen(mm, units), fmtArea: (mm2) => fmtArea(mm2, units), fmtVol: (mm3) => fmtVol(mm3, units), t, unit: unitMark(units), measure, faces: tiledFaces(w, t) });
   try { const c = curtainSchedule(readCurtains(w), r.data.rooms, { fmtLen: (mm) => fmtLen(mm, units), t, unit: unitMark(units) }); if (c) r.curtains = c; } catch (e) { console.error(e); }
+  addReveals(r.finishtotals, snap, { fmtArea: (mm2) => fmtArea(mm2, units), t });   // MW.266
   const out = {};
   for (const k of FINISH_KEYS) if (r[k]) out[k] = r[k];
   Object.defineProperty(out, 'data', { value: r.data, enumerable: false });
@@ -58,7 +91,7 @@ export function modelSchedules(ed, { units = 'mm', t, countBy = 'reported' } = {
   const opts = { fmtLen: (mm) => fmtLen(mm, units), fmtArea: (mm2) => fmtArea(mm2, units), t, unit: unitMark(units), countBy, sideOf: grossSideReader(w), measure, metric: isMetric(units) };
   const all = schedules(snap, roomLoops, opts);
   for (const k of ['doors', 'windows', 'walls', 'rooms']) all[k].title = t('model.sch.' + k);
-  Object.assign(all, quantitySchedules(snap, { ...opts, floors: floorInputs(w, snap, loopsFor), ceilings: ceilingInputs(w, snap, loopsFor), stretch: stretchTakeoff(w, snap, loopsFor), beamblock: beamblockInputs(w, snap, loopsFor), matName: (l) => byId.get(l?.materialId) || null }));
+  Object.assign(all, quantitySchedules(snap, { ...opts, floors: floorInputs(w, snap, loopsFor), ceilings: ceilingInputs(w, snap, loopsFor), stretch: stretchTakeoff(w, snap, loopsFor), beamblock: beamblockInputs(w, snap, loopsFor), floorfalls: floorFallsInputs(w), matName: (l) => byId.get(l?.materialId) || null }));
   Object.assign(all, finishSet(w, snap, loopsFor, { units, t, measure }));
   // 0.10 BK.130 (bim-finishes-10, landed by bim-core-10): the wall-face finishes (zones, totals by finish, by room), only when the file has wall finishes.
   // Under their own keys: wallfinishes / finishtotals are the room-finish schedules above.
@@ -90,16 +123,20 @@ export function withTables(all, snap) {
 }
 /** FX.643 (2026-12-05): the language key of a schedule's name when the schedule carries no title of its own. The structural and framing schedules
  *  have their names under their own groups, so `'model.sch.' + kind` put the raw key on screen (Project Browser, sheets, the CSV file name). */
-const SCHED_NAME_KEYS = { lumber: 'res.fr.sch.lumber', columns: 'struct.sch.columns', beams: 'struct.sch.beams', footings: 'struct.sch.footings' };
+const SCHED_NAME_KEYS = { envelope: 'env.title', lintels: 'wshape.sch.lintels', lumber: 'res.fr.sch.lumber', columns: 'struct.sch.columns', beams: 'struct.sch.beams', footings: 'struct.sch.footings' };
 export const schedNameKey = (kind) => SCHED_NAME_KEYS[kind] || 'model.sch.' + kind;
 export const projectName = (w) => { try { const id = idsOf(w.api, w.mid, 'IFCPROJECT')[0]; const l = id ? w.api.GetLine(w.mid, id, false) : null; return String(val(l?.LongName) || val(l?.Name) || ''); } catch (e) { return ''; } };
 /** One saved set-up filled from the model: the laid-out lines, what the office standard set, and the property columns that found nothing. */
+/** A set-up that names its columns still shows every formula column: the ones its list does not name go at the end. */
+const withFormulaIds = (columns, table, from) => [...columns, ...table.cols.slice(from).map((c) => c.id).filter((id) => !columns.includes(id))];
 export function fillSetup(all, setup, { w, units, t, project = '', standard = officeStandard() }) {
   const src = all[setup.source];
   if (!src || !src.table) return null;
   const p = withProps({ ...src.table, title: setup.name }, setup.props, w, { yes: t('sched.yes'), no: t('sched.no'), varies: t('sched.varies') });
-  const r = layOut(p.table, setup.layout, { units, t, project, standard });
-  return { laid: r.laid, from: r.from, layout: r.layout, table: p.table, empty: p.empty, read: p.read };
+  const f = formulaColumns(p.table, setup.formulas, { units, t });   // MW.203
+  const layout = setup.layout?.columns && setup.formulas?.length ? { ...setup.layout, columns: withFormulaIds(setup.layout.columns, f.table, p.table.cols.length) } : setup.layout;
+  const r = layOut(f.table, layout, { units, t, project, standard });
+  return { laid: r.laid, from: r.from, layout: r.layout, table: f.table, empty: p.empty, read: p.read, formulaErrors: f.errors };
 }
 export function withSetups(all, setups, ctx) {
   for (const s of setups || []) {

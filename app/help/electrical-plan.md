@@ -49,6 +49,8 @@ Pick a device to change its tag, circuit, load (watts) and mounting height. Pick
 
 A circuit can be more than a label: it can belong to a panel, with a breaker and a cable, and be checked for load and voltage drop. See [Circuits, the panel schedule and voltage drop](topic:electrical-circuits). If your walls are in a linked model, see [Use the rooms and walls of a linked model](topic:linked-models-for-services).
 
+Lightning protection (rods, conductors and earthing) is drawn with an add-on: see [Lightning protection drawn on the roof](topic:lightning-protection).
+
 In {{ui:Schedules}} choose **Electrical devices** for every device with its level, circuit, load, height and the lights each switch turns on, or **Circuits** for each circuit's devices, total load and current. Both are on the drawing set's schedule sheet too: see [Elevations, sections and sheets](topic:sheets).
 
 :::note
@@ -58,3 +60,5 @@ Mounting heights and loads are planning defaults (an outlet 16" up and 200 W, a 
 :::tip
 The symbols are the ones CadCraft's Electrical add-on draws on installation plans, so a plan from either app reads the same.
 :::
+
+To see how far a Wi-Fi signal reaches from the access points you plan, switch on the RF and high-speed add-on (in the lab) and read its topic "Wi-Fi coverage in BimCraft".

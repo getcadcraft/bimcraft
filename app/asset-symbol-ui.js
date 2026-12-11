@@ -60,9 +60,9 @@ export function mountAssetSymbols(modelUi, { registry }) {
     vs.disabled = !viewKey(); vs.value = form();
   }
   function build() {
-    const sym = el('select', { className: 'bc-mb-select', 'data-symlink-symbol': '', 'aria-label': t('symlink.symbol') }, el('option', { value: '' }, t('symlink.choose')),
+    const sym = el('select', { className: 'bc-mb-select field-cc', 'data-symlink-symbol': '', 'aria-label': t('symlink.symbol') }, el('option', { value: '' }, t('symlink.choose')),
       ...registry.list().map((set) => el('optgroup', { label: set.nameKey ? t(set.nameKey) : set.name }, ...set.symbols.filter((s) => s.kind === 'symbol').map((s) => el('option', { value: set.id + '/' + s.key }, s.nameKey ? t(s.nameKey) : s.name)))));
-    const view = el('select', { className: 'bc-mb-select', 'data-symlink-view': '', 'aria-label': t('symlink.view') }, el('option', { value: 'plan' }, t('symlink.view.plan')), el('option', { value: 'symbols' }, t('symlink.view.symbols')));
+    const view = el('select', { className: 'bc-mb-select field-cc', 'data-symlink-view': '', 'aria-label': t('symlink.view') }, el('option', { value: 'plan' }, t('symlink.view.plan')), el('option', { value: 'symbols' }, t('symlink.view.symbols')));
     view.addEventListener('change', () => setView(view.value));
     const btn = (attr, text, fn) => el('button', { type: 'button', className: 'btn-line btn-sm-cc', [attr]: '', onClick: fn }, text);
     panel = el('section', { className: 'bc-sec bc-symlink', 'data-symlink': '', 'aria-label': t('symlink.title'), hidden: true },

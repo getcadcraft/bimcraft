@@ -10,13 +10,17 @@
  * Hooks for tests: [data-elc-panel], [data-elc-add], [data-elc-labels], [data-elc-check], [data-elc-apply], [data-elc-csv], [data-elc-table],
  * [data-elc-row=<circuit guid>], [data-elc-f=<field>], [data-elc-dev=<device guid>], [data-elc-delete], [data-elc-problems], [data-elc-set=<key>],
  * [data-elc-set-save], [data-elc-roomsfrom], [data-elc-loads], [data-elc-loadtable], [data-elc-say].
+ * MW.498 (the cable makeup): [data-elc-makeup] (the circuit's makeup pick; '' = own values), [data-elc-f=sets|kind|phaseCount|neutralSize|neutralMaterial|earthSize|earthMaterial],
+ * [data-elc-mk-list] (the Makeups… block), [data-elc-mk=<index>] with [data-elc-mkf=<field>], [data-elc-mk-add], [data-elc-mk-del=<index>], [data-elc-mk-save],
+ * [data-elc-sel=<circuit guid>] (tick in the schedule), [data-elc-mk-pick], [data-elc-mk-set] (Set makeup on the ticked circuits).
  */
 import { t } from './i18n.js';
 import { readDevices, isBoard } from './res-elec.js';
-import { readCircuits, readElecSettings, setElecSettings, addCircuit, changeCircuit, removeCircuits, assignDevices, circuitsFromLabels, checkCircuits, applySizes, panelSchedule, scheduleCsv } from './elec-circuits.js';
+import { readCircuits, readElecSettings, setElecSettings, addCircuit, changeCircuit, removeCircuits, assignDevices, circuitsFromLabels, readMakeups, setMakeups, setMakeup, checkCircuits, applySizes, panelSchedule, scheduleCsv } from './elec-circuits.js';
 import { BREAKERS_IEC, BREAKERS_US, sizeList } from './elec-wire.js';
 import { loadedLinks, roomsFor } from './link-source.js';
 import { loadsByRoom } from './elec-loads.js';
+import { isMetric } from './display-units.js';   // MW.269: cable lengths in feet in an inch project (stored in meters)
 
 const f1 = (x) => (Number.isFinite(x) ? String(Math.round(x * 10) / 10) : '');
 const units = () => { try { return localStorage.getItem('bimcraft.model.units') || 'mm'; } catch (e) { return 'mm'; } };
@@ -29,18 +33,19 @@ export function mountCircuits(app, redraw) {
     n.append(...kids.flat().filter((x) => x !== null && x !== undefined && x !== false));
     return n;
   };
-  const S = { panel: '', pick: '', said: '', check: null, loads: null, roomsFrom: 'auto', set: null };
+  const S = { sel: new Set(), mk: null, mkPick: '', panel: '', pick: '', said: '', check: null, loads: null, roomsFrom: 'auto', set: null };
   let src = null;
   const post = (list) => { try { src ||= app.problems?.source?.({ id: 'bimcraft.elec.circuits', kind: 'engine', label: t('elc.title') }); src?.set(list); } catch { /* the shell's Problems are not loaded */ } };
   const say = (text) => { S.said = text; };
-  const run = async (label, op, done) => { try { await app.apply(label, op); S.check = null; say(done || ''); } catch (e) { say(e?.key ? t(e.key) : String(e?.message || e)); } redraw(); };
-  const button = (label, fn, attr = {}) => el('button', { type: 'button', class: 'btn-line btn-sm-cc', ...attr, on: { click: async () => { try { await fn(); } catch (e) { say(e?.key ? t(e.key) : String(e?.message || e)); } redraw(); } } }, label);
+  const msg = (e) => (e?.key ? t(e.key, e.params) : String(e?.message || e));
+  const run = async (label, op, done) => { try { await app.apply(label, op); S.check = null; say(done || ''); } catch (e) { say(msg(e)); } redraw(); };
+  const button = (label, fn, attr = {}) => el('button', { type: 'button', class: 'btn-line btn-sm-cc', ...attr, on: { click: async () => { try { await fn(); } catch (e) { say(msg(e)); } redraw(); } } }, label);
   const lab = (text, input) => el('label', { style: 'display:grid;gap:0.1rem;margin:0.25rem 0' }, el('span', {}, text), input);
 
   function editor(c, devs, row) {
     const inp = (key, value, attrs = {}) => {
       const i = el('input', { type: 'text', class: 'form-control form-control-sm', value: value ?? '', 'data-elc-f': key, ...attrs });
-      i.addEventListener('change', () => { const v = i.value.trim(); const num = ['breakerA', 'volts', 'lengthM'].includes(key); run(t('elc.verb.change'), changeCircuit(c.guid, { [key]: num ? Number(v || 0) : v }, { units: units() })); });
+      i.addEventListener('change', () => { const v = i.value.trim(); const num = ['breakerA', 'volts', 'lengthM'].includes(key); run(t('elc.verb.change'), changeCircuit(c.guid, { [key]: num ? Number(v || 0) * (key === 'lengthM' && !isMetric(units()) ? 0.3048 : 1) : v }, { units: units() })); });
       return i;
     };
     const sel = (key, value, options) => {
@@ -64,12 +69,58 @@ export function mountCircuits(app, redraw) {
       lab(t('elc.sch.poles'), sel('poles', c.poles, [[1, '1'], [2, '2'], [3, t('elc.f.poles3')]])),
       lab(t('elc.f.phase'), inp('phase', c.phase, { maxlength: 3, placeholder: 'A' })),
       lab(t('elc.f.volts'), inp('volts', c.volts || '', { inputmode: 'decimal', placeholder: row ? String(Math.round(row.volts)) : '' })),
+      makeupBlock(c, inp, sel, dl, metric),
       lab(t('elc.f.material'), sel('material', c.material, [['cu', t('elc.f.cu')], ['al', t('elc.f.al')]])),
       lab(t('elc.f.size'), inp('size', c.size, { maxlength: 20, list: 'elc-sizes', placeholder: metric ? '2.5' : '12 AWG' })), dl('elc-sizes', sizeList(S.set?.sizes === 'awg' || (!metric && S.set?.sizes !== 'metric') ? 'awg' : 'metric').map((x) => x.label)),
-      lab(t('elc.f.length'), inp('lengthM', c.lengthM || '', { inputmode: 'decimal', placeholder: row && !row.lengthTyped && row.lengthM ? t('elc.f.length.auto', { m: f1(row.lengthM) }) : '' })),
+      lab(t(isMetric(units()) ? 'elc.f.length' : 'elc.f.length.ft'), inp('lengthM', c.lengthM ? (isMetric(units()) ? c.lengthM : Number((c.lengthM / 0.3048).toPrecision(6))) : '', { inputmode: 'decimal', placeholder: row && !row.lengthTyped && row.lengthM ? (isMetric(units()) ? t('elc.f.length.auto', { m: f1(row.lengthM) }) : t('elc.f.length.auto.ft', { ft: f1(row.lengthM / 0.3048) })) : '' })),
       el('p', { style: 'margin:0.5rem 0 0.25rem;font-weight:600' }, t('elc.edit.devices')), el('div', { 'data-elc-devs': true, style: 'display:grid;gap:0.15rem;max-height:14rem;overflow:auto' }, devRows.length ? devRows : el('span', {}, t('elc.edit.nodevices'))),
       el('p', { style: 'margin-top:0.5rem' }, button(t('elc.delete'), () => { S.pick = ''; return run(t('elc.verb.delete'), removeCircuits([c.guid])); }, { 'data-elc-delete': c.guid })));
   }
+
+  /** MW.498: the circuit's makeup: one from the project's list, or own values (sets, kind, phase conductors, neutral, earth). */
+  function makeupBlock(c, inp, sel, dl, metric) {
+    const list = S.makeups || [], known = list.some((m) => m.name === c.makeup);
+    const pick = el('select', { class: 'form-select form-select-sm', 'data-elc-makeup': true }, el('option', { value: '', selected: !known }, t('elc.mk.own')), ...list.map((m) => el('option', { value: m.name, selected: m.name === c.makeup }, m.name)));   // i18n-ignore: a makeup's name
+    pick.addEventListener('change', () => run(t('elc.verb.makeup'), changeCircuit(c.guid, { makeup: pick.value }, { units: units() })));
+    const sizes = dl('elc-mk-sizes', sizeList(S.set?.sizes === 'awg' || (!metric && S.set?.sizes !== 'metric') ? 'awg' : 'metric').map((x) => x.label));
+    const mat = (key, cur) => sel(key, cur, [['cu', t('elc.f.cu')], ['al', t('elc.f.al')]]);
+    const own = !known;
+    const detail = own ? el('div', { 'data-elc-mk-own': true, style: 'display:grid;gap:0.1rem' },
+      lab(t('elc.mk.sets'), inp('sets', c.sets, { inputmode: 'numeric' })), lab(t('elc.mk.kind'), sel('kind', c.kind, [['cable', t('elc.mk.kind.cable')], ['conduit', t('elc.mk.kind.conduit')]])),
+      lab(t('elc.mk.count'), sel('phaseCount', c.phaseCount, [[1, '1'], [2, '2'], [3, '3']])),
+      lab(t('elc.mk.neutral'), inp('neutralSize', c.neutral?.size || '', { maxlength: 20, list: 'elc-mk-sizes', placeholder: t('elc.mk.none') })), lab(t('elc.mk.neutral.metal'), mat('neutralMaterial', c.neutral?.material || c.material)),
+      lab(t('elc.mk.earth'), inp('earthSize', c.earth?.size || '', { maxlength: 20, list: 'elc-mk-sizes', placeholder: t('elc.mk.none') })), lab(t('elc.mk.earth.metal'), mat('earthMaterial', c.earth?.material || c.material)), sizes) : null;
+    return el('div', { 'data-elc-mk-block': true, style: 'border-top:1px dashed var(--ws-line, #8884);margin:0.35rem 0;padding-top:0.25rem' }, lab(t('elc.mk.title'), pick), detail);
+  }
+
+  /** The Makeups… list: a draft of the project's list; Save writes it whole (a makeup in use cannot be removed). */
+  function makeups() {
+    const draft = S.mk ||= S.makeups.map((m) => ({ was: m.name, ...structuredClone(m), neutral: m.neutral || { size: '', material: m.phase.material }, earth: m.earth || { size: '', material: m.phase.material } }));
+    const metric = units() !== 'ftin';
+    const field = (i, key, cls, attrs = {}, get, put) => { const inpt = el('input', { type: 'text', class: 'form-control form-control-sm', style: 'min-width:4rem', 'data-elc-mkf': key, value: get(draft[i]) ?? '', ...attrs }); inpt.addEventListener('change', () => put(draft[i], inpt.value)); return inpt; };
+    const pickEl = (i, key, options, get, put) => { const s2 = el('select', { class: 'form-select form-select-sm', 'data-elc-mkf': key }, ...options.map(([v, text]) => el('option', { value: v, selected: String(v) === String(get(draft[i])) }, text))); s2.addEventListener('change', () => put(draft[i], s2.value)); return s2; };
+    const metals = [['cu', t('elc.f.cu')], ['al', t('elc.f.al')]];
+    const rows = draft.map((m, i) => el('fieldset', { 'data-elc-mk': i, style: 'border:1px solid var(--ws-line, #8884);padding:0.4rem;margin:0.35rem 0' },
+      lab(t('elc.mk.name'), field(i, 'name', '', { maxlength: 80 }, (x) => x.name, (x, v) => { x.name = v; })),
+      lab(t('elc.mk.kind'), pickEl(i, 'kind', [['cable', t('elc.mk.kind.cable')], ['conduit', t('elc.mk.kind.conduit')]], (x) => x.kind, (x, v) => { x.kind = v; })),
+      lab(t('elc.mk.sets'), field(i, 'sets', '', { inputmode: 'numeric' }, (x) => x.sets, (x, v) => { x.sets = Number(v); })),
+      lab(t('elc.mk.count'), pickEl(i, 'count', [[1, '1'], [2, '2'], [3, '3']], (x) => x.phase.count, (x, v) => { x.phase.count = Number(v); })),
+      lab(t('elc.mk.phase'), field(i, 'psize', '', { list: 'elc-mk-sizes2', placeholder: metric ? '4' : '12 AWG' }, (x) => x.phase.size, (x, v) => { x.phase.size = v; })), lab(t('elc.mk.phase.metal'), pickEl(i, 'pmat', metals, (x) => x.phase.material, (x, v) => { x.phase.material = v; })),
+      lab(t('elc.mk.neutral'), field(i, 'nsize', '', { list: 'elc-mk-sizes2', placeholder: t('elc.mk.none') }, (x) => x.neutral.size, (x, v) => { x.neutral.size = v; })), lab(t('elc.mk.neutral.metal'), pickEl(i, 'nmat', metals, (x) => x.neutral.material, (x, v) => { x.neutral.material = v; })),
+      lab(t('elc.mk.earth'), field(i, 'esize', '', { list: 'elc-mk-sizes2', placeholder: t('elc.mk.none') }, (x) => x.earth.size, (x, v) => { x.earth.size = v; })), lab(t('elc.mk.earth.metal'), pickEl(i, 'emat', metals, (x) => x.earth.material, (x, v) => { x.earth.material = v; })),
+      button(t('elc.mk.remove'), () => { draft.splice(i, 1); }, { 'data-elc-mk-del': i })));
+    const save = async () => {
+      const renames = {}, out = draft.map((m) => { const o = { name: m.name, kind: m.kind, sets: m.sets, phase: m.phase, neutral: m.neutral?.size?.trim() ? m.neutral : null, earth: m.earth?.size?.trim() ? m.earth : null }; if (m.was && m.was !== String(m.name).trim()) renames[m.was] = String(m.name).trim(); return o; });
+      await app.apply(t('elc.verb.makeups'), setMakeups(out, { renames, units: units() }));   // a failure (a name in use, a makeup the circuits need) keeps the draft and says why
+      S.mk = null; S.check = null; say(t('elc.mk.saved'));
+    };
+    return el('details', { 'data-elc-mk-list': true, open: !!S.mkOpen, style: 'margin:0.5rem 0' }, el('summary', { on: { click: () => { S.mkOpen = !S.mkOpen; } } }, t('elc.mk.list')),   // i18n-ignore: CSS
+      el('p', { style: 'opacity:0.85' }, t('elc.mk.note')), dl2(metric), ...rows, rows.length ? null : el('p', {}, t('elc.mk.empty')),
+      el('div', { style: 'display:flex;gap:0.25rem' },
+        button(t('elc.mk.add'), () => { S.mkOpen = true; draft.push({ was: '', name: t('elc.mk.newname', { n: draft.length + 1 }), kind: 'cable', sets: 1, phase: { count: 3, size: metric ? '4' : '12 AWG', material: 'cu' }, neutral: { size: '', material: 'cu' }, earth: { size: '', material: 'cu' } }); }, { 'data-elc-mk-add': true }),
+        button(t('elc.mk.save'), save, { 'data-elc-mk-save': true })));
+  }
+  const dl2 = (metric) => el('datalist', { id: 'elc-mk-sizes2' }, ...sizeList(S.set?.sizes === 'awg' || (!metric && S.set?.sizes !== 'metric') ? 'awg' : 'metric').map((x) => el('option', { value: x.label })));
 
   function settings() {
     const cur = S.set, draft = S.draft ||= { ...cur };
@@ -111,7 +162,7 @@ export function mountCircuits(app, redraw) {
     let w = null;
     try { w = app.w(); } catch (e) { return el('div', { 'data-elc': true }, el('p', { 'data-elc-say': true }, String(e.message || e))); }
     const devs = readDevices(w), boards = devs.filter((x) => isBoard(x.kind));
-    S.all = readCircuits(w, devs); S.set = readElecSettings(w);
+    S.all = readCircuits(w, devs); S.set = readElecSettings(w); S.makeups = readMakeups(w);
     if (!boards.some((b) => b.guid === S.panel)) S.panel = boards[0]?.guid || '';
     const head = el('p', {}, t('elc.intro'));
     if (!boards.length) return el('div', { 'data-elc': true }, head, el('p', { 'data-elc-say': true }, t('elc.nopanel')), loads(w));
@@ -122,13 +173,16 @@ export function mountCircuits(app, redraw) {
     if (!mine.some((c) => c.guid === S.pick)) S.pick = '';
     const ps = el('select', { class: 'form-select form-select-sm', 'data-elc-panel': true }, ...boards.map((b) => el('option', { value: b.guid, selected: b.guid === S.panel }, b.tag + ' · ' + t('res.el.kind.' + b.kind))));   // i18n-ignore: tag
     ps.addEventListener('change', () => { S.panel = ps.value; S.pick = ''; redraw(); });
+    const tick = (g) => { const cb = el('input', { type: 'checkbox', checked: S.sel.has(g), 'data-elc-sel': g, 'aria-label': t('elc.mk.select') }); cb.addEventListener('change', () => { if (cb.checked) S.sel.add(g); else S.sel.delete(g); redraw(); }); return cb; };
     const cols = [0, 1, 2, 7, 8, 9, 10, 11, 12];   // number, name, breaker, load, amps, wire, length, drop, status: the pane is narrow; the CSV has every column
     const table = el('table', { 'data-elc-table': true, style: 'width:100%;border-collapse:collapse;margin:0.5rem 0' },
-      el('thead', {}, el('tr', {}, ...cols.map((i) => el('th', { style: 'text-align:left' }, sch.head[i])))),
+      el('thead', {}, el('tr', {}, el('th', {}), ...cols.map((i) => el('th', { style: 'text-align:left' }, sch.head[i])))),
       el('tbody', {}, ...sch.rows.map((row, ri) => el('tr', { 'data-elc-row': sch.keys[ri], 'aria-selected': sch.keys[ri] === S.pick, tabindex: 0, style: 'cursor:pointer' + (sch.keys[ri] === S.pick ? ';outline:1px solid currentColor' : ''),
-        on: { click: () => { S.pick = S.pick === sch.keys[ri] ? '' : sch.keys[ri]; redraw(); }, keydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); S.pick = sch.keys[ri]; redraw(); } } } }, ...cols.map((i) => el('td', {}, row[i])))),
-        el('tr', { 'data-elc-total': true, style: 'font-weight:600' }, ...cols.map((i) => el('td', {}, i === 1 ? t('elc.total.circuits', { n: sch.rows.length }) : sch.total[i])))));
+        on: { click: () => { S.pick = S.pick === sch.keys[ri] ? '' : sch.keys[ri]; redraw(); }, keydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); S.pick = sch.keys[ri]; redraw(); } } } },
+        el('td', { on: { click: (e) => e.stopPropagation() } }, tick(sch.keys[ri])), ...cols.map((i) => el('td', {}, row[i])))),
+        el('tr', { 'data-elc-total': true, style: 'font-weight:600' }, el('td', {}), ...cols.map((i) => el('td', {}, i === 1 ? t('elc.total.circuits', { n: sch.rows.length }) : sch.total[i])))));
     const picked = mine.find((c) => c.guid === S.pick);
+    for (const g of [...S.sel]) if (!mine.some((c) => c.guid === g)) S.sel.delete(g);   // a tick only counts on the panel shown
     const probs = el('ul', { 'data-elc-problems': true, style: 'padding-left:1rem' }, ...chk.problems.map((p) => el('li', {}, (p.severity === 'error' ? '⛔ ' : p.severity === 'warning' ? '⚠ ' : 'ℹ ') + p.text)));
     const notes = el('ul', { 'data-elc-notes': true, style: 'padding-left:1rem;opacity:0.85' }, ...chk.notes.map((n) => el('li', {}, t(n.key))), chk.settings.ampacityRows ? el('li', {}, t('elc.note.table', { name: chk.settings.ampacityName || t('elc.note.table.unnamed'), n: chk.settings.ampacityRows })) : null);
     const acts = [
@@ -138,11 +192,14 @@ export function mountCircuits(app, redraw) {
       chk.proposals.length ? button(t('elc.apply', { n: chk.proposals.length }), () => run(t('elc.verb.sizes'), applySizes(chk.proposals, { units: U }), t('elc.applied', { n: chk.proposals.length })), { 'data-elc-apply': true }) : null,
       app.save && sch.rows.length ? button(t('elc.csv'), async () => { await app.save('panel-schedule-' + (boards.find((b) => b.guid === S.panel)?.tag || 'panel') + '.csv', scheduleCsv(sch)); }, { 'data-elc-csv': true }) : null,
     ];
+    const mkSet = S.makeups.length || S.sel.size ? el('div', { 'data-elc-mk-setrow': true, style: 'display:flex;flex-wrap:wrap;gap:0.25rem;align-items:center;margin:0.25rem 0' },
+      el('select', { class: 'form-select form-select-sm', style: 'width:auto', 'data-elc-mk-pick': true, on: { change: (e) => { S.mkPick = e.target.value; } } }, el('option', { value: '', selected: !S.mkPick }, t('elc.mk.own')), ...S.makeups.map((m) => el('option', { value: m.name, selected: m.name === S.mkPick }, m.name))),   // i18n-ignore: a makeup's name
+      button(t('elc.mk.set', { n: S.sel.size }), () => { if (!S.sel.size) { say(t('elc.mk.nosel')); return; } return run(t('elc.verb.makeup'), setMakeup([...S.sel], S.mkPick, { units: U }), t('elc.mk.setdone', { n: S.sel.size })); }, { 'data-elc-mk-set': true })) : null;
     return el('div', { 'data-elc': true }, head, lab(t('elc.panel'), ps), el('div', { style: 'display:flex;flex-wrap:wrap;gap:0.25rem;margin:0.5rem 0' }, ...acts),
-      el('p', { 'data-elc-say': true, style: 'white-space:pre-wrap' }, S.said), el('div', { style: 'overflow-x:auto' }, table),
+      el('p', { 'data-elc-say': true, style: 'white-space:pre-wrap' }, S.said), el('div', { style: 'overflow-x:auto' }, table), mkSet,
       el('p', { 'data-elc-phases': true }, t('elc.phases', { a: sch.phases.A, b: sch.phases.B, c: sch.phases.C })),
       picked ? editor(picked, devs, chk.circuits.find((c) => c.guid === picked.guid)) : el('p', { style: 'opacity:0.85' }, t(sch.rows.length ? 'elc.pick' : 'elc.none')),
-      probs, notes, settings(), loads(w));
+      probs, notes, makeups(), settings(), loads(w));
   }
   return { node, state: S };
 }

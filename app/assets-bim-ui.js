@@ -88,14 +88,14 @@ export function mountAssets(host) {
     const vals = Object.fromEntries(FIELDS.map((f) => [f, a.data[f]]));
     const inputs = FIELDS.map((f) => field(t('assets.f.' + slug(f)), el('input', {
       type: DATE.has(f) ? 'date' : f === 'life' ? 'number' : 'text', min: f === 'life' ? '0' : undefined, step: f === 'life' ? 'any' : undefined,
-      className: 'bc-input fa-input', value: vals[f], 'data-as-field': f, oninput: (e) => { vals[f] = e.target.value; },
+      className: 'bc-input field-cc fa-input', value: vals[f], 'data-as-field': f, oninput: (e) => { vals[f] = e.target.value; },
     })));
     out.push(el('h3', { className: 'bc-h fa-h3' }, a.name || shortCls(a.cls), a.tag ? ' ' + a.tag : ''),
       el('p', { className: 'bc-muted' }, shortCls(a.cls), host.storeyName(a.storey) ? ' · ' + host.storeyName(a.storey) : ''),   // i18n-ignore: a separator
       el('div', { className: 'as-form' }, ...inputs),
       el('div', { className: 'fa-head' },
         el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-as-save': '', onclick: () => { const patch = {}; for (const f of FIELDS) if (vals[f] !== a.data[f]) patch[f] = vals[f]; if (Object.keys(patch).length) { try { if (commit(assetDataOp(a.guid, patch), a.name || a.guid)) host.status(t('assets.saved')); } catch (err) { host.status(err.key ? t(err.key) : err.message, true); } } } }, t('assets.btn.save')),
-        a.tracked ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-as-untrack': '', onclick: () => commit(untrackOp(a.guid), a.name || a.guid) }, t('assets.btn.untrack')) : null));
+        a.tracked ? el('button', { type: 'button', className: 'btn-line btn-danger btn-sm-cc', 'data-as-untrack': '', onclick: () => commit(untrackOp(a.guid), a.name || a.guid) }, t('assets.btn.untrack')) : null));
 
     // sensor readings and limits (0.7 LC.12 items 3–4)
     if (SENSORS.store.latest(a.guid) || a.limits.low !== null || a.limits.high !== null || SENSORS.store.guids().length) out.push(...sensorDetail(a, host, { assets, commit, render }));
@@ -113,8 +113,8 @@ export function mountAssets(host) {
       el('div', { className: 'as-form' },
         field(t('assets.doc.kind'), el('select', { className: 'select-cc fa-select', 'data-as-d': 'kind', onchange: (e) => { DD.kind = e.target.value; } },
           ...DOC_KINDS.map((k) => el('option', { value: k, selected: k === DD.kind }, t('assets.doc.' + k))))),
-        field(t('assets.doc.title'), el('input', { type: 'text', className: 'bc-input fa-input', value: DD.title, 'data-as-d': 'title', oninput: (e) => { DD.title = e.target.value; } }))),
-      field(t('assets.doc.location'), el('input', { type: 'text', className: 'bc-input fa-input', value: DD.location, placeholder: t('assets.doc.location.hint'), 'data-as-d': 'location', oninput: (e) => { DD.location = e.target.value; } })),
+        field(t('assets.doc.title'), el('input', { type: 'text', className: 'bc-input field-cc fa-input', value: DD.title, 'data-as-d': 'title', oninput: (e) => { DD.title = e.target.value; } }))),
+      field(t('assets.doc.location'), el('input', { type: 'text', className: 'bc-input field-cc fa-input', value: DD.location, placeholder: t('assets.doc.location.hint'), 'data-as-d': 'location', oninput: (e) => { DD.location = e.target.value; } })),
       el('div', { className: 'fa-head' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-as-doc-add': '', onclick: () => {
         try { if (commit(addDocOp(a.guid, DD), DD.title || DD.location)) { S.doc = null; host.status(t('assets.doc.added')); render(); } } catch (err) { host.status(err.key ? t(err.key) : err.message, true); }
       } }, t('assets.btn.add-doc')))));
@@ -125,11 +125,11 @@ export function mountAssets(host) {
     const D = S.draft && S.draft.guid === a.guid ? S.draft : (S.draft = { guid: a.guid, ...blank });
     const entryForm = (v, onDone, label, data) => el('div', { className: 'as-entry-form', [data]: '' },
       el('div', { className: 'as-form' },
-        field(t('assets.e.date'), el('input', { type: 'date', className: 'bc-input fa-input', value: v.date, 'data-as-e': 'date', oninput: (e) => { v.date = e.target.value; } })),
-        field(t('assets.e.next'), el('input', { type: 'date', className: 'bc-input fa-input', value: v.next, 'data-as-e': 'next', oninput: (e) => { v.next = e.target.value; } })),
-        field(t('assets.e.work'), el('input', { type: 'text', className: 'bc-input fa-input', value: v.work, 'data-as-e': 'work', oninput: (e) => { v.work = e.target.value; } })),
-        field(t('assets.e.by'), el('input', { type: 'text', className: 'bc-input fa-input', value: v.by, 'data-as-e': 'by', oninput: (e) => { v.by = e.target.value; } }))),
-      field(t('assets.e.notes'), el('textarea', { className: 'bc-input fa-input', rows: 2, 'data-as-e': 'notes', oninput: (e) => { v.notes = e.target.value; } }, v.notes)),
+        field(t('assets.e.date'), el('input', { type: 'date', className: 'bc-input field-cc fa-input', value: v.date, 'data-as-e': 'date', oninput: (e) => { v.date = e.target.value; } })),
+        field(t('assets.e.next'), el('input', { type: 'date', className: 'bc-input field-cc fa-input', value: v.next, 'data-as-e': 'next', oninput: (e) => { v.next = e.target.value; } })),
+        field(t('assets.e.work'), el('input', { type: 'text', className: 'bc-input field-cc fa-input', value: v.work, 'data-as-e': 'work', oninput: (e) => { v.work = e.target.value; } })),
+        field(t('assets.e.by'), el('input', { type: 'text', className: 'bc-input field-cc fa-input', value: v.by, 'data-as-e': 'by', oninput: (e) => { v.by = e.target.value; } }))),
+      field(t('assets.e.notes'), el('textarea', { className: 'bc-input field-cc fa-input', rows: 2, 'data-as-e': 'notes', oninput: (e) => { v.notes = e.target.value; } }, v.notes)),
       el('div', { className: 'fa-head' }, el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-as-e-ok': '', onclick: onDone }, label),
         S.editing ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick: () => { S.editing = null; render(); } }, t('assets.btn.cancel')) : null));
     if (!a.log.length) out.push(el('p', { className: 'bc-muted' }, t('assets.log.none')));
@@ -167,7 +167,7 @@ export function mountAssets(host) {
     const out = [el('p', { className: 'bc-muted' }, t('assets.intro'))];
     out.push(el('p', { 'data-as-summary': '' }, t('assets.summary', { n: all.length, overdue, soon })));
     out.push(el('div', { className: 'fa-row' },
-      el('input', { type: 'search', className: 'bc-input fa-input', placeholder: t('assets.filter'), 'aria-label': t('assets.filter'), value: S.q, 'data-as-q': '', oninput: (e) => { S.q = e.target.value; render(); const i = host.pane.querySelector('[data-as-q]'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } } }),
+      el('input', { type: 'search', className: 'bc-input field-cc fa-input', placeholder: t('assets.filter'), 'aria-label': t('assets.filter'), value: S.q, 'data-as-q': '', oninput: (e) => { S.q = e.target.value; render(); const i = host.pane.querySelector('[data-as-q]'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } } }),
       storeys.length > 1 ? el('select', { className: 'select-cc fa-select', 'aria-label': t('assets.storey'), 'data-as-storey': '', onchange: (e) => { S.storey = e.target.value; render(); } },
         el('option', { value: '' }, t('assets.storey.all')), ...storeys.map((s) => el('option', { value: String(s), selected: String(s) === S.storey }, host.storeyName(s) || '#' + s))) : null,
       el('label', { className: 'fa-check' }, el('input', { type: 'checkbox', checked: S.dueOnly, 'data-as-due': '', onchange: (e) => { S.dueOnly = e.target.checked; render(); } }), t('assets.due-only'))));

@@ -24,7 +24,7 @@ export function openSpecDialog({ A, t, status, sections }) {
       ta.value = s.text;
       ta.addEventListener('keydown', (e) => e.stopPropagation());
       boxes.set(s.id, ta);
-      const head = el('p', { className: 'bc-spec-head' }, el('strong', {}, (s.code ? s.code + ' · ' : '') + s.title));
+      const head = el('p', { className: 'bc-spec-name' }, el('strong', {}, (s.code ? s.code + ' · ' : '') + s.title));
       if (s.ids.length) { const b = el('button', { type: 'button', className: 'bc-linkbtn', 'data-spec-select': s.id, onClick: () => A.host.select(s.ids.map((id) => A.kb() + id)) }, t('spec.select', { n: s.ids.length })); head.append(' ', b); }
       body.append(el('section', { className: 'bc-spec-sec', 'data-spec-section': s.id }, head, s.facts.length ? el('ul', { className: 'bc-muted' }, s.facts.map((f) => el('li', {}, f))) : null, ta));
     }

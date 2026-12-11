@@ -178,7 +178,7 @@ export function spoolSheet(r, sec, parts, spools, id) {
   return { id, run: r.guid, system: r.system, size: r.size, sizeLabel: sec.label, sch: r.cls, od: sec.od, wall: sec.wall, index: sp.index, length: sp.length, s0: sp.s0, s1: sp.s1, cuts, fittings: [...fittings.values()], welds, bom, lines };
 }
 
-const csvCell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const csvCell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\r\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 export const csvOf = (rows) => rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 
 /** Straight duct pieces by length only: each straight duct length cut into stock pieces of pieceMm and what is left. */

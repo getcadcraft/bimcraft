@@ -134,6 +134,8 @@ export function changeRailing(guid, ch) {
     return { id: r.id, ids: [r.id] };
   });
 }
+/** MW.271: a railing's new path or settings inside a running writer (line-elements.js). r = a readRailings entry, changed. */
+export function setRailingIn(w, r) { writeRailing(w, r); return r.id; }
 /** Turn or mirror a railing (f = xform.js), or make a turned / mirrored copy under newGuid (model-xform.js). → { id, guid } */
 export function xformRailingIn(w, guid, f, newGuid = null) {
   const r = readRailings(w).find((x) => x.guid === guid);

@@ -13,13 +13,30 @@
  *        the values of property fields per opening guid (the store fills them from the open model)
  */
 import { fmtLen } from './display-units.js';
+import { fmtArea, fmtVolMm3, isMetric } from './model-units.js';
+import { checkFormula, withFormulas, FORMULA_LIMITS } from './tables/formula.js';   // MW.564: the schedule's own formula language
 
 export const TAG_SHAPES = ['box', 'circle', 'hex', 'pill'];
 export const SECOND_KINDS = ['', 'size', 'type'];
 export const DEFAULT_STYLE = Object.freeze({ door: Object.freeze({ shape: 'box', second: '' }), window: Object.freeze({ shape: 'hex', second: '' }) });
 const FIELD_RE = /^p:[A-Za-z][A-Za-z0-9 _.-]{0,95}\.[A-Za-z][A-Za-z0-9 _.-]{0,47}$/;
 
-export const validSecond = (s) => typeof s === 'string' && (SECOND_KINDS.includes(s) || FIELD_RE.test(s));
+/** MW.564: a second line can be `f:<formula>`, worked out by the schedule formula language (tables/formula.js; never eval). Kept only if it parses. */
+export const FORMULA_FIELDS = ['width', 'height', 'sill', 'type', 'mark'];
+const FIELD_COLS = [{ id: 'width', kind: 'length' }, { id: 'height', kind: 'length' }, { id: 'sill', kind: 'length' }, { id: 'type', kind: 'text' }, { id: 'mark', kind: 'text' }];
+export const formulaOf = (s) => (typeof s === 'string' && s.startsWith('f:') ? s.slice(2).replace(/[\u0000-\u001f\u007f]/g, ' ').trim() : null);
+const oneTable = (o) => ({ title: '', head: FIELD_COLS.map((c) => c.id), cols: FIELD_COLS.map((c) => ({ ...c })), ids: [[0]],
+  rows: [[String(o.width ?? ''), String(o.height ?? ''), String(o.sill ?? ''), String(o.typeName || ''), String(o.mark || '')]],
+  vals: [[o.width, o.height, o.sill].map((v) => (Number.isFinite(Number(v)) && v !== null && v !== undefined && v !== '' ? Number(v) : null)).concat([null, null])], total: null });
+const LIT = { mm: 'mm', cm: 'cm', m: 'm', in: 'in', ftin: 'ft', ft: 'ft' };
+/** The reason a formula cannot be used, as the schedule's error object ({ code, … }), or null when it can. */
+export function formulaProblem(expr, unit = 'mm') {
+  const text = String(expr ?? '');
+  if (text.length > FORMULA_LIMITS.expr) return { code: 'long' };
+  const r = checkFormula(oneTable({ width: 900, height: 2100, sill: 0, typeName: 'x', mark: 'x' }), { label: 'tag', expr: text, unit: LIT[unit] || 'm' });
+  return r.error || null;
+}
+export const validSecond = (s) => typeof s === 'string' && (SECOND_KINDS.includes(s) || FIELD_RE.test(s) || (s.startsWith('f:') && s.length <= FORMULA_LIMITS.expr + 2 && formulaProblem(formulaOf(s)) === null));
 function cleanOne(raw, dflt) {
   const r = raw && typeof raw === 'object' ? raw : {};
   return { shape: TAG_SHAPES.includes(r.shape) ? r.shape : dflt.shape, second: validSecond(r.second) ? r.second : dflt.second };
@@ -51,7 +68,23 @@ export function secondText(opening, style, unit = 'mm') {
     const v = o.props ? o.props[kind] : undefined;
     return v === undefined || v === null ? '' : String(v).replace(/\s+/g, ' ').trim();
   }
+  if (kind.startsWith('f:')) return formulaText(o, kind, unit);
   return '';
+}
+const problems = new Map();
+/** The formulas of a tag style that could not be worked out, once each (not once per door): [{ formula, reason, kind }]. */
+export const tagProblems = () => [...problems.values()];
+export const clearTagProblems = () => problems.clear();
+const metricish = (u) => { try { return isMetric(u); } catch (e) { return true; } };
+function formulaText(o, kind, unit) {
+  const expr = formulaOf(kind);
+  if (!expr) return '';
+  const lit = LIT[unit] || 'm';
+  const fmt = { length: (mm) => fmtLen(mm, unit), area: (mm2) => fmtArea(mm2, unit), volume: (mm3) => fmtVolMm3(mm3, metricish(unit) ? 'm' : 'ftin') };
+  const r = withFormulas(oneTable(o), [{ id: 'tag', label: 'tag', expr, unit: lit }], { fmt, words: { units: '', zero: '', value: '', error: '', yes: 'Yes', no: 'No' } });
+  if (r.errors.length) { if (!problems.has(kind + '|' + unit)) problems.set(kind + '|' + unit, { formula: expr, reason: r.errors[0].error, kind }); return ''; }
+  const cell = r.table.rows[0][r.table.rows[0].length - 1];
+  return String(cell ?? '').replace(/\s+/g, ' ').trim();
 }
 
 // ------------------------------------------------------------------------------------------------------ the style in force

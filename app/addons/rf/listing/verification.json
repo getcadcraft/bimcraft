@@ -1,0 +1,104 @@
+{
+ "cases": [
+  {
+   "id": "rf-touchstone",
+   "name": "Touchstone reading in every number format",
+   "result": "Real-imaginary, magnitude-angle and dB-angle files read to the same values; version 1 two-port order (S11 S21 S12 S22) and version 2 order are honored; a noise block, Z and Y data and a 3-port file read; seven kinds of bad file are refused by name (bin/test-rf.mjs)"
+  },
+  {
+   "id": "rf-roundtrip",
+   "name": "Touchstone round trip",
+   "result": "A 3-port network written in each of the three formats and read back differs by less than 1e-10; a 2-port keeps its S21 (bin/test-rf.mjs)"
+  },
+  {
+   "id": "rf-cascade",
+   "name": "S parameters, cascade, de-embedding and renormalizing against closed forms",
+   "result": "A series 25 ohm resistor has S21 = 2 Z0/(2 Z0 + R); a 6 dB pi pad is matched and attenuates 6.000 dB; cascading 3 cm and 5 cm lines equals one 8 cm line; de-embedding two line fixtures returns the device to 1e-11; a 50 ohm load against 75 ohm has S11 = -0.2 (bin/test-rf.mjs)"
+  },
+  {
+   "id": "rf-checks",
+   "name": "Passivity, reciprocity and stability",
+   "result": "A passive pad has largest singular value at most 1, Rollett K of a matched pad equals (1 + a^4)/(2 a^2), and a network with S21 = 3 is flagged as not passive (bin/test-rf.mjs)"
+  },
+  {
+   "id": "rf-lines",
+   "name": "Transmission lines and microstrip",
+   "result": "A shorted eighth-wave line is j Z0, a quarter-wave line gives Z0^2/ZL, a coax of ratio 3.49 in polyethylene is 50 ohm, and microstrip synthesis then analysis returns the impedance within 1.2 percent over three permittivities and four impedances (bin/test-rf.mjs)"
+  },
+  {
+   "id": "rf-match",
+   "name": "Smith chart and matching",
+   "result": "Every L-section and stub solution for seven loads leaves a reflection below 1e-9; 100 ohm to 50 ohm at 1 GHz gives a 7.96 nH series inductor and a 1.59 pF shunt capacitor; a 100 + j80 load needs a stub 0.2134 wavelengths from it (bin/test-rf.mjs)"
+  },
+  {
+   "id": "rf-chain",
+   "name": "Chain budget against hand cascades",
+   "result": "A filter, LNA, mixer and IF amplifier cascade to 1.49 dB noise figure and an input intercept of -17.62 dBm by hand; a 3 dB cable ahead of a 2 dB amplifier gives 5.00 dB; thermal noise is -173.98 dBm per hertz (bin/test-rf.mjs)"
+  },
+  {
+   "id": "rf-link",
+   "name": "Link budget against the textbook",
+   "result": "Free-space loss at 1 GHz and 1 km is 92.45 dB, doubling distance adds 6.02 dB, the margin is exactly zero at the closed-form range, and the two-ray loss approaches the fourth-power law far away (bin/test-rf.mjs)"
+  },
+  {
+   "id": "rf-radar",
+   "name": "Radar range against the equation",
+   "result": "The maximum range equals the fourth root of the radar equation; 16 times the power or 16 integrated pulses doubles it; the signal to noise at the maximum range is the required value (bin/test-rf.mjs)"
+  },
+  {
+   "id": "rf-array",
+   "name": "Array patterns against Balanis",
+   "result": "A 64-element half-wave array has beamwidth 0.886 lambda/(N d) within one percent, first sidelobe -13.26 dB, directivity exactly N; Dolph-Chebyshev sidelobes sit at the requested level within 0.1 dB; grating lobes appear where sin(theta) = sin(theta0) + m lambda/d (bin/test-rf.mjs)"
+  },
+  {
+   "id": "rf-eye",
+   "name": "Eye from the pulse response",
+   "result": "A single-pole channel's pulse response matches step(t) - step(t - UI) closed form within 0.03; a flat channel of gain 0.6 gives an eye height 0.6; loss and slower channels close the eye; an edge as long as the bit takes a third of a bit from the width (bin/test-rf.mjs)"
+  },
+  {
+   "id": "rf-indoor",
+   "name": "Ray tracing against the two-ray formula",
+   "result": "Free-space received power at 10 m; wall losses add exactly; rays over a mirror floor equal the exact plane-earth formula within 0.05 dB at six distances; the delay spread of two rays follows the moment formula (bin/test-rf.mjs)"
+  },
+  {
+   "id": "rf-cad",
+   "name": "Walls from the drawing and the coverage cells",
+   "result": "Browser check in CadCraft: the example plan is traced, the map is drawn and a probe lists rays (tools/rf/browser.mjs)"
+  },
+  {
+   "id": "rf-hb",
+   "name": "Harmonic balance against exact Fourier coefficients and the transient solver",
+   "result": "A cubic current source gives the fundamental R(a1 A + 3/4 a3 A^3) and third harmonic R a3 A^3/4 to 1e-9; a saturated square-law transistor gives its DC, fundamental and second harmonic exactly; two tones give each tone R(a1 A + 9/4 a3 A^3) and the third-order products 3/4 R a3 A^3 with slope 3; a tanh limiter matches numerical Fourier integrals; a diode rectifier DC output matches the circuit solver's transient within 2 percent (bin/test-rf2.mjs)"
+  },
+  {
+   "id": "rf-dpd",
+   "name": "Memory-polynomial pre-distortion",
+   "result": "A fit of noise-free polynomial data recovers all nine coefficients to 1e-7; indirect learning lowers the error power of a cubic amplifier by more than 30 dB, of a Rapp amplifier by more than 8 dB, and a memory amplifier needs memory depth 2 (8 dB better than depth 0); the test signal has unit power, 8 to 13 dB peak-to-average and its spectrum in band (bin/test-rf2.mjs)"
+  },
+  {
+   "id": "rf-campus",
+   "name": "Campus ray tracing against closed forms",
+   "result": "Free space equals 20 log10(4 pi d / lambda); two-ray over flat ground equals the exact two-path field sum to 1e-9 dB; a knife edge equals the Fresnel parameter result and the ITU-R P.526 approximation is within 0.2 dB of the exact Fresnel integral; a wall reflection has the length from the mirrored transmitter; elevation grids round-trip (bin/test-rf2.mjs)"
+  },
+  {
+   "id": "rf-via",
+   "name": "Via and pin formulas, and the 3-D solver check",
+   "result": "Mutual partial inductance equals a numerical Neumann integral to 0.2 percent; a series inductance and a shunt capacitance give the exact S21; an open stub notches at c/(4 l sqrt(er)); the mode formula for pin-pair crosstalk equals the 4-port matrix; in the 3-D solver one effective wire radius, fitted on one via pair, predicts the loop inductance of two other pairs within 8 percent (bin/test-rf2.mjs)"
+  },
+  {
+   "id": "rf-masks",
+   "name": "Eye masks by geometry, and the USB 2.0 templates",
+   "result": "A synthetic eye of levels 0.3 V gives a voltage margin of 3.0 against a 0.2 V tall hexagon and a time margin of 1.67 for a 0.6 UI wide one; slow edges and small eyes fail; a mask file round-trips (bin/test-rf2.mjs). The six USB 2.0 high-speed templates match Points 1 to 6 and Levels 1 and 2 of Figures 7-13 to 7-18 of the public specification, point by point, and made eyes pass or fail where the levels say (bin/test-rf3.mjs)"
+  },
+  {
+   "id": "rf-viafw",
+   "name": "Full-wave via and pin extraction",
+   "result": "On the 3-D solver (short and open runs, 40 points to 8 GHz), a via in a ring of 8 return vias gives Z0 within 4 percent of 60 ln(b/a) over the root of er in air and in er 4.2, another ring (6 vias, er 2.2) is predicted with the same effective wire radius, a pin pair matches the two-wire line within 5 percent, Z0 falls by the root of er, the two-port is passive and reciprocal, and the Touchstone file round-trips (bin/test-rf3.mjs, about a minute)"
+  },
+  {
+   "id": "rf-tworay",
+   "name": "Two-ray path loss",
+   "result": "The two-ray loss equals the exact sum of the direct and the reflected field, each with its own spreading, to 1e-9 dB over 96 cases (bin/test-rf3.mjs)"
+  }
+ ]
+}

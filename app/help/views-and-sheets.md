@@ -3,7 +3,7 @@ title: Views, view ranges and your own sheets
 summary: Find every plan, elevation, section, 3D view, schedule and sheet in the project browser, set how each plan is cut and what it shows, make callouts, draw lines and hatches in one view, keep settings in view templates, and arrange sheets of your own.
 section: tasks
 order: 34
-keywords: annotations only, check annotations, fade the model, hide the model, isolate annotations, callout, callout view, detail view, enlarged plan, drafting, detail lines, drafting lines, hatch, hatch region, filled region, fill pattern, reflected ceiling plan, rcp, ceiling plan, ceiling grid, light fixtures, project browser, views, view range, crop, crop region, crop view, view scale, underlay, show another level, halftone, cut plane, cut height, top, bottom, view depth, visibility, categories, hide in view, view template, templates, sheet, sheets, title block, viewport, scale, arrange sheets, layout, pdf, plan view settings, browser
+keywords: turn plan, rotate view, rotated plan, north up, true north, square to a wall, angled wing, annotations only, check annotations, fade the model, hide the model, isolate annotations, callout, callout view, detail view, enlarged plan, drafting, detail lines, drafting lines, hatch, hatch region, filled region, fill pattern, reflected ceiling plan, rcp, ceiling plan, ceiling grid, light fixtures, project browser, views, view range, crop, crop region, crop view, view scale, underlay, show another level, halftone, cut plane, cut height, top, bottom, view depth, visibility, categories, hide in view, view template, templates, sheet, sheets, title block, viewport, scale, engineer scale, 1" = 20', ANSI C, ANSI D, ANSI E, order sheets, discipline order, sheet index, arrange sheets, layout, pdf, plan view settings, browser
 ---
 
 ## What you'll do
@@ -18,7 +18,7 @@ Work the way BIM projects are organized: every view in one list, each plan cut w
    - **Ceiling plans**: each level's reflected ceiling plan (below).
    - **Callouts**: each callout with the view it is drawn on, and {{ui:New callout}}. **Missing** lists callouts whose view is gone.
    - **Elevations** and **Sections**: the four sides and every section line. Click one to open it as a view in the same drawing area where the plans show, the way a floor plan opens. The open one is marked as current, and a click on a plan row takes you back to the plan. The drawing set (the sheets these views are drawn on) has its own button, {{ui:Drawing set…}}, under **Sheets**. See [Edit in elevations and sections](topic:edit-in-elevations).
-   - **3D views**: the views you saved with {{ui:Views}}.
+   - **3D views**: the views you saved with {{ui:Views}}. A view saved while a point cloud is open also keeps the cloud's crop box, and going to the view sets it again; a view saved without one leaves the box as it is (see [Show a point cloud beside the model](topic:point-clouds)).
    - **Schedules**: click one to show it under the plan.
    - **Sheets**: the sheets you made, {{ui:New sheet}}, and {{ui:Drawing set…}} for the whole set made from the model.
    - **View templates**, with {{ui:New template}}, and **Links** (the linked models).
@@ -37,6 +37,8 @@ Work the way BIM projects are organized: every view in one list, each plan cut w
 
 The plan is cut again at once, and the drawing set and your sheets follow it. A point cloud's slice follows the cut height too.
 
+A wall that runs up through several levels is shown on those plans as its own **Show on levels** and **Drawn there as** say (see Draw walls). Sheets, print, PDF and DXF use the same plan, so they follow.
+
 ## Crop a plan, give it a scale, show another level under it
 
 All three are in the same dialog (the slider button beside a level):
@@ -45,7 +47,30 @@ All three are in the same dialog (the slider button beside a level):
 - **Crop region**: click {{ui:Draw on the plan…}}, then click one corner and the opposite corner on the plan ({{key:Esc}} stops). The plan outside the region is veiled on screen, and you can still work there; printed, on sheets and in the drawing set, the plan shows only what is inside. {{ui:Clear}} takes the crop away. {{ui:Fit}} fits the crop.
 - **Underlay**: choose another level. Its walls, cut elements, doors and windows are drawn light under this plan, to line things up with the level below or above. You cannot pick them here, and they print light gray.
 
-A view template carries the scale with the heights and categories. The crop region and the underlay always belong to the one plan.
+A view template carries the scale and the turn with the heights and categories. The crop region and the underlay always belong to the one plan.
+
+## Turn a plan
+
+A wing that sits at an angle can be drawn and printed square on its sheet, and a site plan can have north up, without moving the building. Only the view turns.
+
+1. Click the slider button beside a level in **Floor plans**.
+2. Under {{ui:Turn the view}}, choose:
+   - {{ui:As modeled}}: not turned.
+   - {{ui:North up}}: true north points up the page. The dialog says what true north is now, or that it is not set, and has a field to type or change it. True north belongs to the project: the sun, energy figures and exports read it too. When the model is placed on the map, true north comes from there and is changed under {{ui:Measure › Coordinate system}}.
+   - {{ui:Angle}}: type the angle in degrees, counter-clockwise.
+   - {{ui:Square to a wall}}: click {{ui:Pick a wall or line}}, then a straight wall, grid line or drafting line on the plan. The view turns the shorter way until it is level.
+3. Click {{ui:Use these settings}} (picking a line saves the dialog for you).
+
+In a turned view:
+
+- Room names, tags, dimension text and level marks stay readable, from the bottom or from the right. Words you turned yourself, and words written along a thing, turn with the drawing.
+- A mark at the top right shows true north.
+- Ortho ({{key:Shift}}), angle steps, typed angles and typed `@x,y` steps follow the page. A coordinate typed without `@` is still the project coordinate.
+- A rectangle you draw is square with the page.
+- The {{ui:Horizontal}} and {{ui:Vertical}} choices of a dimension still measure along the project's X and Y. Use {{ui:Aligned}} for a distance along the page.
+- The crop region is always a box square with the page. If you change the turn after drawing it, the box keeps its middle and its size, so check what it takes in.
+
+The turn is saved in the file, copied by Duplicate, carried by a view template, and used when the plan is on a sheet or saved as PDF, DXF or DWG. A view template offers {{ui:As modeled}}, {{ui:North up}} and {{ui:Angle}}; pick a line and set true north in a plan's own settings. A callout turns as the plan it was made on. Sections and elevations are not turned, and one sheet cannot turn a view differently from its settings.
 
 ## A level's ceiling plan
 
@@ -55,7 +80,7 @@ Every level has a reflected ceiling plan beside its floor plan: the plan seen fr
 2. The walls are cut at 2300 mm (about 7'-6"). What lies above that cut and under the level's height is drawn: ceilings with their grid and a height tag (`CLG 2438`), lights, beams. Doors, windows and what lies below the cut are left out.
 3. To make a ceiling, use {{ui:Ceiling}} as on the floor plan, then pick it and choose its **Pattern** in Properties. See [Rooms, floors, ceilings and roofs](topic:floors-and-roofs).
 4. To hang a light from it, place the item from the library while the ceiling plan is shown: it goes in **At the ceiling**. See [Place equipment and furniture from the library](topic:place-from-library).
-5. The slider button beside a ceiling plan sets its cut and top, scale, categories, crop region and underlay, as for a floor plan. Ceiling plans take no view template.
+5. The slider button beside a ceiling plan sets its cut and top, scale, turn, categories, crop region and underlay, as for a floor plan. Ceiling plans take no view template.
 
 It is drawn the same way round as the floor plan (a reflected plan, not a mirror image). A ceiling lower than the cut is not drawn: lower the cut for that level's ceiling plan. Ceiling plans go on your own sheets like plans; the drawing set does not add them by itself.
 
@@ -68,6 +93,7 @@ A callout shows part of a plan larger, at its own scale, as a view of its own: a
 3. The callout is made at 1:20 (1/2" = 1'-0" in feet and inches). Its rectangle and a round tag are drawn on the plan.
 4. Click the tag with {{ui:Select}}, or the callout in the browser, to open it: the plan shows only that area, at the callout's scale. The bar says {{ui:Callout:}} and its name; {{ui:Up}} goes back to the view it is drawn on.
 5. The slider button beside it (in the browser or on the bar) renames it, changes its scale, draws its rectangle again or deletes it.
+6. To rename it on the plan, double-click its tag with {{ui:Select}} and type the name there ({{key:Enter}} keeps it, {{key:Esc}} leaves it as it was; {{key:F2}} works too). A name another callout already has is refused.
 
 A callout shows what its view shows: the same cut, the same categories, a ceiling plan's ceilings. A callout of a callout works the same way. Put a callout on a sheet like a plan; its tag then says where it is (`1 / A-501`: the first view on sheet A-501). {{ui:Print}} in a callout prints just that area at its scale.
 
@@ -89,6 +115,8 @@ Pick a line or a hatch with {{ui:Select}} on the plan. Properties changes a hatc
 
 Lines and hatches print with the plan, go onto your sheets with it and are in the drawing set. Clear **Annotations** in a view range to leave them out of that view.
 
+For a detail with no model behind it, with masking regions and reuse between projects, see [Drafting views](topic:drafting-views).
+
 ## Stairs in a view
 
 A plan's settings have **Stairs in this view**: outline, simple, full or by scale, with tread numbers and a break line. See the topic Stairs and railings, How stairs are drawn in a view.
@@ -97,14 +125,22 @@ A plan's settings have **Stairs in this view**: outline, simple, full or by scal
 
 Before you issue a plan you can put the model out of the way for a minute and look at what is written on it: every door has its tag, no dimension is doubled, the note is where it should be.
 
-1. Show the floor plan, ceiling plan or callout.
+1. Turn on {{ui:Draw}} and show the floor plan, ceiling plan, callout, elevation or section.
 2. Next to the view's kind, choose **Annotations only**: **Model faded** draws walls, doors, fills and lines in one light gray and leaves annotations in full; **Model hidden** draws no model at all. Grid heads and the marks of sections, elevations and callouts stay in both. A banner on the plan says "Annotations only" and has **Switch off**.
 3. Choose a kind to look at one thing: **All annotations**, **Only dimensions**, **Only tags** (room tags), **Only notes** or **Only marks**.
-4. Hold {{key:Shift}} and drag across the plan to take the dimensions and notes in the box; a click takes one. Only annotations are taken while the switch is on. {{key:Delete}} deletes them, and {{key:Ctrl}}+{{key:Z}} brings them back.
+4. Hold {{key:Shift}} and drag across the plan to take the dimensions and notes in the box; a click takes one. Only annotations are taken while the switch is on. {{key:Delete}} deletes them, and {{key:Mod+Z}} brings them back.
 
 The switch is for this session and this view only. It is not saved in the file, in a copy of the view or in a view template, and it does not change what the view leaves out: **Switch off** gives back the plan exactly as it was. A view that leaves out annotations in its range says so on the banner; **Show them for the check** shows them until you switch off, without changing the view's settings.
 
-{{ui:Print}} with the switch on asks first: **Print as shown** or **Print the full view**. Sheets always use the full view. Detail lines and hatches are drawn with the model, so Model hidden takes them out too.
+In an elevation or a section the same control and banner are that view's own: level lines count as marks, and the notes and dimensions written in the view stay with them. Hold {{key:Shift}} and drag to take the dimensions, notes and level lines in the box; {{key:Delete}} removes the dimensions and notes in one step (a level is deleted in the Levels panel). The door and window tools still find the walls while the switch is on.
+
+{{ui:Print}} prints the floor or ceiling plan, and with the switch on for it asks first: **Print as shown** or **Print the full view**. As shown with the model faded prints the model in the same light gray, without pictures or a pen table; annotations print as usual. Sheets, which are how an elevation or a section is printed, always use the full view. Detail lines are drawn with the model, so Model faded grays them and Model hidden takes them out.
+
+The 3D view has no Annotations only.
+
+## Give a view a look
+
+A plan, elevation or section can show **White model** or **Pastel by kind**, its own or the 3D view's: open the Color tab and choose from **Look in <view>**. The look is saved with the view in the model, a duplicated view takes it along, and sheets and the PDF show it. See [Color elements by a property](topic:color-by-property).
 
 ## Keep the settings in a view template
 
@@ -112,14 +148,30 @@ The switch is for this session and this view only. It is not saved in the file, 
 2. Give it a name, set the heights and categories, and click {{ui:Save the template}}.
 3. In any plan's view range, choose the template. The plan takes its heights and categories; change the template to change every plan that uses it. Elements you hid one by one stay hidden in their own plan.
 4. Click a template in the browser to change, rename or delete it. Deleting one leaves its plans with its settings as their own.
+5. A template can also set the **Line style** (ruled or hand-drawn, see Pens per view) of the plans that use it. Leave it at **Each view's own** and each plan keeps its choice.
 
 ## Arrange a sheet of your own
+
+A view drawn by hand (Line style) is drawn that way on the sheet and in its PDF.
 
 1. Click {{ui:New sheet}}. Type its number and title and choose the paper.
 2. Click {{ui:Add}} beside a plan, ceiling plan, callout, elevation, section or schedule. It lands in the middle of the sheet.
 3. Drag it where it goes. With it chosen, pick a **Scale**, or leave it on the plan's own scale (when the plan has one), else the scale that fits a third of the sheet. {{ui:Take off the sheet}} removes it.
 4. Click {{ui:Save the sheet}}. It is listed under **Sheets**; click it to change it later.
 5. {{ui:Download as PDF}} saves that sheet as one page.
+
+**Engineer scales and ANSI paper.** In the lab. In an inch project the scale list offers the engineer scales after the architect ones: 1" = 10', 20', 30', 40', 50', 60' and 100'. You can also type one, as `1" = 20'` or `1 in = 20 ft`. The paper list has ANSI C (17 × 22 in), D (22 × 34 in) and E (34 × 44 in); ANSI A and B are the Letter and Tabloid papers. The automatic scale still picks from the architect scales, so choose an engineer scale yourself.
+
+### Order sheets by number or discipline
+
+In the lab.
+
+1. In the Project browser, on the **Sheets** group, click {{ui:Order sheets by…}}.
+2. Pick **As made**, **Number** or **Discipline**. **As made** is the usual order and changes nothing: your own sheets run by number, and the sheets made from the model stay in the order they are built.
+3. For Discipline, the letters at the start of each sheet number decide: G, C, L, S, A, I, F, P, M, E, then any other letter, then numbers with no letter; within a discipline, by number. Edit the list of letters to suit your office.
+4. Click {{ui:Save}}.
+
+The sheet list, the sheet index and the drawing set follow it, and the setting is saved with the project. In the drawing set window, **Set** chooses between the sheets made from the model and the sheets you arranged; with Number or Discipline it opens on yours. Each of your sheets prints on its own paper.
 
 ### Folders of your own
 
@@ -135,6 +187,20 @@ A project with many views can keep them together in folders you name: the permit
 - Folders are tree items with an expanded state: use the arrow keys to move between rows, Right and Left to open and close a folder.
 - Folders are kept in the project file with the views, so they come back when you open it, and older files open with no folders. They are for views only; sheets and folders that fill themselves by a rule are not built yet.
 
+### Schemes: group views by property
+
+A project with two hundred views is easier to read when the Project browser groups them the way your office thinks: by level, by discipline, or only what is not yet on a sheet. A **scheme** is a saved name for such a grouping.
+
+- Under {{ui:By kind}} and {{ui:By folder}} there is a button for each scheme, and {{ui:Edit schemes…}}. Choose a scheme to regroup the list at once; choose it again, or {{ui:By kind}} or {{ui:By folder}}, to go back. The choice is kept in this browser. Headings fold and open, and say how many views are under them.
+- A scheme groups by up to three properties: **kind**, **level**, **scale**, **discipline**, **stage**, **sheet** (the sheet a view is on) and **tag**. Levels run by elevation and scales by size; the rest by name, with numbers in natural order (2 before 10). A view with no value goes under **(none)**, last.
+- A scheme sorts the views inside the headings by name, sheet number, scale or level, and can list all views, only the views on a sheet, only the views not on a sheet, or only the views where a property equals a value you type.
+- Discipline, stage and tag are yours to set. **Right-click** a view row and choose {{ui:Set discipline}}, {{ui:Set tag}} or {{ui:Set stage}}: a window lists the views, with the one you clicked ticked, so you can set several at once. Pick a discipline from the list (Architecture, Structure, Mechanical, Electrical, Plumbing, Site) or type your own. An empty value clears it. Older projects start with all three blank.
+- {{ui:Edit schemes…}} lists the schemes, with {{ui:New}}, {{ui:Copy}} and {{ui:Delete}}; change the name by typing, choose the three group-by pickers, the sort and the filter, and read the live count of views that match. {{ui:Save and use}} keeps it.
+- A new project comes with **By level** and **By discipline, then kind**; an older project is offered them once.
+- Under a scheme the rows work as they always do: open, rename, right-click and drag onto a sheet. Dragging a view from one heading to another is not offered, because the heading comes from the property: set the property instead.
+- The Sheets list follows the scheme too, by the properties a sheet has (discipline, tag, stage and the sheet number's prefix up to the first separator); a property a sheet lacks is skipped.
+- Schemes, and the discipline, stage and tag of each view, are kept in the project file. Folders are not touched. Not built: schemes for the model tree, and schemes shared between projects.
+
 ### Open a view placed on a sheet
 
 - **Double-click** a placed view in the sheet editor (or choose it and press Enter) to open it. A drag moves it and never opens it.
@@ -144,10 +210,23 @@ A project with many views can keep them together in folders you name: the permit
 - The sheet editor closes to show the view: sheet changes you had not saved are not kept. Opening a view changes nothing in the model and adds no undo step.
 - **On sheet**: an open view that is placed on a sheet shows {{ui:On sheet A-101}} above it (several sheets: a short list). Click it to open that sheet; the view's frame flashes.
 
+A sheet of your own can also carry general notes you write yourself, a symbol legend and a keynote legend that wraps: see [Elevations, sections and sheets](topic:sheets).
+
+## Same positions on every sheet
+
+When a set of sheets should line up as you leaf through them, save where the views sit and apply it to the others.
+
+1. Open a sheet and put its views where you want them. Choose {{ui:Save positions}}, give it a name and pick the anchor point: the centre, the top left or the bottom left of each view. The anchor is taken from the drawing's outline, never from its title, so a long title does not shift a plan. One place is saved for each view, in the order they are listed on the sheet, measured from the corner inside the border, so sheets of different sizes share positions.
+2. On another sheet choose {{ui:Apply positions}}, pick the saved name and apply it: view 1 moves so its anchor sits on place 1, view 2 on place 2, and so on. Views beyond the saved places stay where they are; fewer views than places is fine.
+3. In the Project Browser, {{ui:Apply positions}} in the Sheets group lets you tick several sheets and apply to all of them in one Undo step. The result line says how many views moved, how many locked views were skipped and which sheets have a view that now falls off the sheet (it is still moved).
+4. Right-click a placed view for {{ui:Move to saved position}} (one place of one saved name) and {{ui:Lock position}}. A locked view shows a small lock mark while you edit the sheet, cannot be dragged or nudged, and is skipped by Apply positions. Unlock position frees it.
+5. Rename or delete saved positions in the Apply positions list. The positions and locks are saved with the project; older projects open unchanged and older versions ignore them. The printed sheet and the PDF show the views exactly where the editor does.
+
 ## What you should see
 
 - Plans cut at your heights, with what is above the cut dashed and what you cleared left out.
 - A cropped plan veiled outside its region on screen and cut to it on paper, at the scale you gave it.
+- A turned plan square on the screen, the sheet and the PDF, with its words readable.
 - A ceiling plan with the ceilings' grids and height tags, and the lights at the ceiling.
 - Callouts with their rectangle and tag on the plan, each opening at its own scale.
 - Lines and hatches only in the view you drew them in.
@@ -161,3 +240,5 @@ All of this is kept in the IFC file as property sets other programs leave alone:
 :::tip
 Other BIM programs call the cut a view range or cut plane, templates view templates or view settings, drafting lines detail lines, and hatch regions filled regions. The ideas are the same; the view settings do not travel to them.
 :::
+
+A plan can show the sun's ground shadow for a date and time: see [Sun shadows on plans and the sun path](topic:sun-shadows).

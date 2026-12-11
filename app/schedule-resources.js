@@ -72,7 +72,7 @@ export function readResourcesCsv(text) {
   return { resources, errors };
 }
 
-const q = (s) => { s = String(s ?? ''); return /[",;\r\n]/.test(s) || /^[=+\-@]/.test(s) ? '"' + (/^[=+\-@]/.test(s) ? "'" : '') + s.replace(/"/g, '""') + '"' : s; };
+const q = (s) => { s = String(s ?? ''); return /[",;\r\n]/.test(s) || /^[=+\-@\t\r]/.test(s) ? '"' + (/^[=+\-@\t\r]/.test(s) ? "'" : '') + s.replace(/"/g, '""') + '"' : s; };
 export function writeResourcesCsv(list) {
   const lines = ['Resource,Kind,Count,Cost per day'];
   for (const r of cleanResources(list)) lines.push([q(r.name), r.kind, r.count, r.cost].join(','));

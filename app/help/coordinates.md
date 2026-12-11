@@ -18,6 +18,8 @@ Know where you are in a model at a glance: which level you are drawing on, how f
 
 Every X, Y and Z is measured from the **project origin**, in the {{ui:Units}} chosen on the toolbar (feet and inches, inches, decimal feet, millimeters, centimeters or meters). Positive Y points to the model's north, which is not always true north. Map eastings and northings follow the same choice (feet and inches show as decimal feet); when the map system's own unit is different from the one you picked, it is named in brackets after the numbers, for example *(US survey feet)*, so a surveyor can see what the system itself is written in.
 
+Turning a plan view (see [Views, view ranges and your own sheets](topic:views-and-sheets)) does not change these numbers: they stay the project's coordinates.
+
 ## The two markers
 
 - **Project origin** (a red circle with a cross): the point 0, 0, 0 every coordinate in the model is measured from.

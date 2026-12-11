@@ -38,7 +38,7 @@ export function mountRsuTerrain(ctx) {
     if (!row || row.querySelector('[data-res-trdetail]')) return;
     const fi = row.querySelector('[data-res-trfile]');
     if (fi) fi.accept = '.csv,.txt,.xyz,.pts,.pnezd,.dxf,.dwg,.las,.laz,.e57,.ply,.pcd,.tif,.tiff,.asc,.xml,.landxml,.ifc';
-    const sel = el('select', { className: 'bc-mb-select', 'data-res-trdetail': '', 'aria-label': t('res.tr.detail'), title: t('res.tr.detail.title') }, ...TERRAIN_LIMITS.choices.map((n) => el('option', { value: String(n) }, detailLabel(n))));
+    const sel = el('select', { className: 'bc-mb-select field-cc', 'data-res-trdetail': '', 'aria-label': t('res.tr.detail'), title: t('res.tr.detail.title') }, ...TERRAIN_LIMITS.choices.map((n) => el('option', { value: String(n) }, detailLabel(n))));
     sel.value = String(R.tr.detail);
     sel.addEventListener('change', () => { R.tr.detail = clampDetail(sel.value); try { localStorage.setItem(DETAIL_KEY, String(R.tr.detail)); } catch (e) { /* private window */ } });
     row.prepend(el('label', {}, el('span', {}, t('res.tr.detail') + ' '), sel));
@@ -290,6 +290,7 @@ export function mountRsuTerrain(ctx) {
       kit.field(t('res.tr.interval'), kit.lenInput(trn.interval, 'data-mp-trint', (mm) => run({ interval: mm }), { min: 10 }));
       kit.field(t('res.tr.raise'), kit.lenInput(0, 'data-mp-trraise', (mm) => run({ raise: mm }), { any: true }), el('span', { className: 'bc-sub' }, ' ' + t('res.tr.raise.note')));
       kit.rows.push(el('dt', {}, t('res.tr.cut')), el('dd', { 'data-mp-trcut': '' }, (trn.cut || 0).toFixed(1) + ' m³'), el('dt', {}, t('res.tr.fill')), el('dd', {}, (trn.fill || 0).toFixed(1) + ' m³'));   // i18n-ignore: unit
+      kit.field(t('res.br.tool'), kit.button(t('res.tool.brush'), 'data-mp-trbrush', () => { ctx.A.setTool('brush'); ctx.A.host.status(t('res.hint.brush')); }), el('span', { className: 'bc-sub' }, ' ' + t('res.br.panel.note')));   // MW.290
       kit.field(t('res.tr.civil'), kit.button(t('res.tr.xml'), 'data-mp-trxml', () => exportLandXml()));
       return { title: t('res.terrain') };
     }

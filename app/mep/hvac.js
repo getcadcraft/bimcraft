@@ -194,17 +194,24 @@ export const HVAC = {
   },
   refnet: {
     cls: ['IFCPIPEFITTING', 'IFCPIPEFITTINGTYPE', 'JUNCTION', 'IFCFLOWFITTING', 'IFCPIPEFITTINGTYPE', 'JUNCTION'], category: 'mechanical/equipment', objectType: 'Refnet joint',   // i18n-ignore: IFC ObjectType (file content)
-    fields: [['line', 'choice:liquid,gasline', 'gasline'], ['loada', caps(2, 68), '7.1'], ['loadb', caps(2, 68), '5.0'], ['insize', ods, 'auto'], ['asize', ods, 'auto'], ['bsize', ods, 'auto'], ['length', 'len', 300]],
+    // 0.14 MEP.4: `flow` (the joint on a riser) and `branch` (which side the side outlet leaves; on a riser `rotation` turns it) so the router can cut a trunk anywhere; the defaults are the joint as it was
+    fields: [['line', 'choice:liquid,gasline', 'gasline'], ['loada', caps(2, 68), '7.1'], ['loadb', caps(2, 68), '5.0'], ['insize', ods, 'auto'], ['asize', ods, 'auto'], ['bsize', ods, 'auto'], ['length', 'len', 300],
+      ['flow', 'choice:level,rising,falling', 'level'], ['branch', 'choice:left,right,over,under', 'left'], ['offset', 'len', 80]],
     build(v) {
       const L = v.length, which = v.line === 'liquid' ? 'liquid' : 'gas', a = Number(v.loada), b = Number(v.loadb);
       if (L < 120) refuse('mep.eq.err.fit');
       const sIn = tube(v.insize, a + b, which), sA = tube(v.asize, a, which), sB = tube(v.bsize, b, which);
-      const rIn = acrOd(sIn) / 2, rA = acrOd(sA) / 2, rB = acrOd(sB) / 2, s = Math.max(80, 3 * acrOd(sIn));
-      // the centre line is at the placement's height (z = the pipe's centre); in from -x, both branches leave +x side by side
-      const ports = [ref('inlet', which, sIn, [-L / 2, 0, 0], [-1, 0, 0]), ref('branch-a', which, sA, [L / 2, 0, 0], [1, 0, 0]), ref('branch-b', which, sB, [L / 2, s, 0], [1, 0, 0])];
-      return { w: L, d: s + 2 * rIn, h: 2 * rIn,
-        solids: [cyl([-L / 2, 0, 0], [0, 0, 0], rIn), cyl([0, 0, 0], [L / 2, 0, 0], rA), cyl([0, 0, 0], [L / 4, s, 0], rB), cyl([L / 4, s, 0], [L / 2, s, 0], rB)],
-        plan: [line([[-L / 2, 0], [L / 2, 0]]), line([[0, 0], [L / 4, s], [L / 2, s]])], ports };
+      const rIn = acrOd(sIn) / 2, rA = acrOd(sA) / 2, rB = acrOd(sB) / 2, s = Math.max(v.offset, 3 * acrOd(sIn));
+      // the centre line is at the placement's height (z = the pipe's centre); in from behind, both branches leave ahead
+      const level = v.flow === 'level', f = level ? [1, 0, 0] : [0, 0, v.flow === 'rising' ? 1 : -1];
+      const o = !level ? (v.branch === 'right' ? [0, -1, 0] : [0, 1, 0]) : { left: [0, 1, 0], right: [0, -1, 0], over: [0, 0, 1], under: [0, 0, -1] }[v.branch];
+      const P = (along, side) => [0, 1, 2].map((i) => f[i] * along + o[i] * side);
+      const ports = [ref('inlet', which, sIn, P(-L / 2, 0), P(-1, 0)), ref('branch-a', which, sA, P(L / 2, 0), f), ref('branch-b', which, sB, P(L / 2, s), f)];
+      const pts = [P(-L / 2, 0), P(L / 2, 0), P(L / 4, s), P(L / 2, s)], span = (i) => Math.max(...pts.map((p) => p[i])) - Math.min(...pts.map((p) => p[i])) + 2 * rIn;
+      const flat = (p) => [p[0], p[1]];
+      return { w: span(0), d: span(1), h: span(2),
+        solids: [cyl(P(-L / 2, 0), [0, 0, 0], rIn), cyl([0, 0, 0], P(L / 2, 0), rA), cyl([0, 0, 0], P(L / 4, s), rB), cyl(P(L / 4, s), P(L / 2, s), rB)],
+        plan: level && !o[2] ? [line([flat(pts[0]), flat(pts[1])]), line([[0, 0], flat(pts[2]), flat(pts[3])])] : level ? [line([[-L / 2, 0], [L / 2, 0]]), circle(L / 4, 0, 2 * rIn)] : [circle(0, 0, 2 * rIn), line([[0, 0], flat(P(0, s))])], ports };
     },
   },
   fancoil: {

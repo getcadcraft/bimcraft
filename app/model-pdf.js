@@ -1,10 +1,13 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 import { layerPrimitives, colorRgb } from './wall-plan-graphics.js';
+import { FADE_GREY } from './anno-only.js';   // MW.77
 import { PHASE_PLAN } from './phase-pens.js';   // 0.8 EG.59
 import { penDash } from './pen-colors.js';   // 0.9 D8.12-B
 import { dimensionFootprint } from './dimension-geometry.js';
 import { annoItems } from './plan-annos-items.js';   // 0.12.2 FX.717
+import { turnScene, turnMatrix, northArrow } from './plan-turn.js';   // MW.246: a turned view prints as seen
 import * as PDF from './picture-pdf.js';   // 0.8 D8.8 round 3: image XObjects
+import { handStrokes, handSegStrokes, handArcStrokes, passLook, fade } from './hand-lines.js';   // MW.69
 /**
  * model-pdf.js — the plan of a level as a vector PDF (0.5 part 3, BM.7). No DOM, no library: bin/test-bimcraft.mjs --model
  * writes one and checks it (and with poppler's pdfinfo / pdftotext when they are installed).
@@ -23,9 +26,12 @@ import * as PDF from './picture-pdf.js';   // 0.8 D8.8 round 3: image XObjects
  * 0.8 D8.8 (round 3): opts.images [{ m (picture.js matrix: pixels → plan mm), w, h (the picture's own pixels), opacity, image }] are drawn FIRST, under everything, at their
  * scale / turn / opacity, clipped to the drawing area of the sheet (the title strip stays clear). `image` is picture-pdf.js's { kind: 'jpeg', bytes, w, h, comps } (DCTDecode as it is)
  * or { kind: 'flate', w, h, rgb (zlib), alpha (zlib | null) } (FlateDecode + /SMask); picture-ui.js pdfImages makes them (≤ 200 dpi on the sheet). Hidden pictures are not passed.
+ * MW.77: scene.annoOnly === 'fade' (Annotations only, model faded): every ink and fill of the model but white is FADE_GREY, as on screen;
+ * grid lines, marks, dimensions, notes and tags keep their own.
  * Text is Helvetica in WinAnsiEncoding (characters outside it print as "?" and are counted in `missing`).
  */
 import { isMetric } from './model-units.js';
+import { lookFor, lookFill } from './looks.js';   // MW.63: the look the plan shows is in its PDF
 const PAPER = { letter: [279.4, 215.9], a4: [297, 210], tabloid: [431.8, 279.4], a3: [420, 297] };
 const PT = 72 / 25.4;
 /** Standard scales tried, largest first: architectural (ft-in) or metric. label is drawn in the title strip. */
@@ -63,7 +69,7 @@ export const penRgb = (tok) => PEN_RGB[tok] || [0, 0, 0];
 export function sheetFor(scene, { paper = 'letter', units = 'ftin', scale = null } = {}) {
   const [PW, PH] = PAPER[paper] || PAPER.letter;
   const margin = 12, strip = 16;
-  const bb = bounds(scene);
+  const bb = bounds(turnScene(scene));
   const W = Math.max(1, bb.x1 - bb.x0), H = Math.max(1, bb.y1 - bb.y0);
   const room = [PW - 2 * margin, PH - 2 * margin - strip];
   const list = SCALES[isMetric(units) ? 'mm' : 'ftin'];
@@ -72,13 +78,27 @@ export function sheetFor(scene, { paper = 'letter', units = 'ftin', scale = null
   return { PW, PH, margin, strip, bb, W, H, room, sc };
 }
 
-export function planPdf(scene, { title = '', lines = [], paper = 'letter', units = 'ftin', scale = null, images = [] } = {}) {
+/** MW.77: one content operator with its inks and fills (all but white) in the fade grey. Text after `Tm` (the words) is not read. */
+function greyOp(op, rgb) {
+  const cut = op.startsWith('BT ') ? op.indexOf(' Tm ') : -1, head = cut < 0 ? op : op.slice(0, cut), tail = cut < 0 ? '' : op.slice(cut);
+  return head.replace(/(^|\s)((?:[\d.]+\s){3}(?:rg|RG)|[\d.]+\s(?:g|G))(?=\s|$)/g, (all, sp, c) => {
+    const v = c.split(/\s/), cmd = v.pop();
+    return v.every((x) => Number(x) >= 0.999) ? all : sp + rgb + (cmd === 'g' || cmd === 'rg' ? ' rg' : ' RG');
+  }) + tail;
+}
+
+export function planPdf(modelScene, { title = '', lines = [], paper = 'letter', units = 'ftin', scale = null, images = [] } = {}) {
+  const scene = turnScene(modelScene);   // MW.246: everything below is in page axes
   const { PW, PH, margin, strip, bb, W, H, room, sc } = sheetFor(scene, { paper, units, scale });
   const k = 1 / sc[0];   // plan mm → paper mm
   const ox = margin + (room[0] - W * k) / 2 - bb.x0 * k, oy = margin + strip + (room[1] - H * k) / 2 - bb.y0 * k;
   const P = ([x, y]) => [ox + x * k, oy + y * k];
   const ops = ['1 J 1 j'];
   let missing = 0;
+  const fadeRgb = scene.annoOnly === 'fade' ? colorRgb(FADE_GREY).map(n).join(' ') : null;
+  const greyRgb = colorRgb(FADE_GREY).map(n).join(' ');   // MW.314: Structure view, fade others
+  const paleFrom = (from) => { for (let i = from; i < ops.length; i++) ops[i] = greyOp(ops[i], greyRgb); };
+  const faded = (from) => { if (fadeRgb) for (let i = from; i < ops.length; i++) ops[i] = greyOp(ops[i], fadeRgb); };   // what was written since `from` is the model's
   const pen = (w, gray = 0, dash = null) => ops.push(n(w * PT) + ' w ' + n(gray) + ' G ' + (dash ? '[' + dash.map((d) => n(d * PT)).join(' ') + '] 0 d' : '[] 0 d'));
   const path = (pts, close) => { pts.forEach((p, i) => { const q = P(p); ops.push(coord(q[0] * PT) + ' ' + coord(q[1] * PT) + (i ? ' l' : ' m')); }); if (close) ops.push('h'); };
   const seg = (a) => { for (let i = 0; i < a.length; i += 4) { path([[a[i], a[i + 1]], [a[i + 2], a[i + 3]]]); } };
@@ -89,6 +109,21 @@ export function planPdf(scene, { title = '', lines = [], paper = 'letter', units
     const tx = x * PT + (dx * c) , ty = y * PT + (dx * sn);
     ops.push('BT /' + (bold ? 'F2' : 'F1') + ' ' + n(size) + ' Tf ' + n(gray) + ' g ' + [c, sn, -sn, c, tx, ty].map(n).join(' ') + ' Tm ' + l.s + ' Tj ET');   // i18n-ignore: PDF text operators
   };
+  // MW.69: a view drawn by hand: the same model lines the screen draws by hand, sized in paper mm (k); the second pass narrower and lighter
+  const HD = scene.hand ? { ...scene.hand, paper: k } : null;
+  const LK = lookFor(scene.lookKey), lk = (key) => lookFill(LK, key), lkRgb = (hex) => colorRgb(hex).map(coord).join(' ') + ' rg';   // MW.63
+  const byHand = (strokes, w, { dash = null, rgb = null } = {}) => {
+    for (const pass of [0, 1]) {
+      const list = strokes.filter((s) => s.pass === pass);
+      if (!list.length) continue;
+      const L = passLook(HD.hand, pass);
+      pen(w * L.wMul, fade(0, L.alpha), dash);
+      ops.push((rgb || [0, 0, 0]).map((v) => n(fade(v, L.alpha))).join(' ') + ' RG');
+      for (const s of list) path(s.pts);
+      ops.push('S');
+    }
+    ops.push('0 G');
+  };
   // 0.6 DC.117: the crop region clips everything up to the title strip
   if (scene.crop) { const a = P([scene.crop[0], scene.crop[1]]), b = P([scene.crop[2], scene.crop[3]]); ops.push('q ' + [a[0], a[1], b[0] - a[0], b[1] - a[1]].map((v) => n(v * PT)).join(' ') + ' re W n'); }   // i18n-ignore: PDF operators
   // 0.8 D8.8: pictures under everything, clipped to the drawing area (never over the title strip)
@@ -96,7 +131,7 @@ export function planPdf(scene, { title = '', lines = [], paper = 'letter', units
   if (images.length) {
     ops.push('q ' + [margin, margin + strip, PW - 2 * margin, PH - 2 * margin - strip].map((v) => n(v * PT)).join(' ') + ' re W n');   // i18n-ignore: PDF operators
     images.forEach((it, i) => {
-      const u = PDF.unitMatrix(it.m, it.w, it.h);
+      const u = PDF.unitMatrix(turnMatrix(it.m, modelScene.turn || 0), it.w, it.h);
       const cm = [u[0] * k * PT, u[1] * k * PT, u[2] * k * PT, u[3] * k * PT, (ox + u[4] * k) * PT, (oy + u[5] * k) * PT];
       xobj.push({ im: 'Im' + i, image: it.image, gs: it.opacity < 1 ? { name: 'GS' + i, dict: PDF.gsDict(it.opacity) } : null });
       ops.push(PDF.drawOps({ im: 'Im' + i, gs: it.opacity < 1 ? 'GS' + i : null, cm }));
@@ -110,29 +145,43 @@ export function planPdf(scene, { title = '', lines = [], paper = 'letter', units
     for (const x of scene.grids) path([x.a, x.b]);
     ops.push('S');
   }
+  let model0 = ops.length;
   // below the cut: thin grey
   pen(0.13, 0.45);
-  for (const b of scene.below || []) seg(b.segs);
+  for (const b of scene.below || []) {
+    if (!b.ll) { seg(b.segs); continue; }
+    // MW.322: a linked model's look (link-look.js): as on screen
+    ops.push('S');
+    const c = b.ll.pale ? [0.75, 0.75, 0.75] : /^#[0-9a-f]{6}$/i.test(b.ll.color || '') ? [1, 3, 5].map((i) => parseInt(b.ll.color.slice(i, i + 2), 16) / 255) : [0.45, 0.45, 0.45];
+    ops.push(n((b.ll.mm || 0.13) * PT) + ' w ' + c.map(n).join(' ') + ' RG [] 0 d');
+    seg(b.segs); ops.push('S');
+    pen(0.13, 0.45);
+  }
   ops.push('S');
   // above the cut, under the view range's top (0.6 DF.19): thin dashed
   if (scene.above?.length) { pen(0.13, 0.45, [2, 1.2]); for (const b of scene.above) seg(b.segs); ops.push('S'); }
   // rooms: names and areas come last; nothing filled for them on paper
   // other cut elements: light fill, outline
   for (const c of scene.cut || []) {
-    if (c.loops?.length) { ops.push('0.75 g'); for (const l of c.loops) { const pts = []; for (let i = 0; i + 1 < l.length; i += 2) pts.push([l[i], l[i + 1]]); path(pts, true); } ops.push('f*'); }
+    if (c.faded) { pen(0.13, 0); ops.push(greyRgb + ' RG'); seg(c.segs || []); ops.push('S'); ops.push('0 G'); continue; }   // MW.314: thin grey, no fill
+    if (c.loops?.length) { ops.push(lk(c.key) ? lkRgb(lk(c.key)) : '0.75 g'); for (const l of c.loops) { const pts = []; for (let i = 0; i + 1 < l.length; i += 2) pts.push([l[i], l[i + 1]]); path(pts, true); } ops.push('f*'); }
     // 0.9 D8.12-B: a view's pen override on a cut element prints in its weight, line and colour
-    if (c.pen) { pen(c.pen.w ? penMm(c.pen.w) : 0.25, 0, penDash(c.pen.dash)); ops.push(penRgb(c.pen.color).map(n).join(' ') + ' RG'); seg(c.segs); ops.push('S'); ops.push('0 G'); }
+    if (HD) byHand(handSegStrokes(c.segs, HD), c.pen?.w ? penMm(c.pen.w) : 0.25, { dash: penDash(c.pen?.dash), rgb: c.pen ? penRgb(c.pen.color) : null });
+    else if (c.pen) { pen(c.pen.w ? penMm(c.pen.w) : 0.25, 0, penDash(c.pen.dash)); ops.push(penRgb(c.pen.color).map(n).join(' ') + ' RG'); seg(c.segs); ops.push('S'); ops.push('0 G'); }
     else { pen(0.25, 0); seg(c.segs); ops.push('S'); }
   }
   // walls: grey fill, heavy outline
   for (const w of scene.walls || []) {
+    if (w.faded) { pen(0.13, 0); ops.push(greyRgb + ' RG'); for (const p of w.pieces || [w.poly]) if (p?.length) path(p, true); ops.push('S'); ops.push('0 G'); continue; }   // MW.314
+    const wl = lk(w.key);   // MW.63: a look on: one fill colour; the layers' fills give way, their lines stay
     if (w.layers) for (const it of layerPrimitives(w)) {
+      if (it.t === 'fill' && wl) continue;
       if (it.t === 'fill') { ops.push(colorRgb(it.color).map(coord).join(' ') + ' rg'); for (const p of it.polys) path(p, true); ops.push('f*'); }
       else { pen(it.w, 0, it.dash); ops.push(colorRgb(it.color).map(coord).join(' ') + ' RG'); path(it.pts); ops.push('S'); }
     }
-    for (const p of w.pieces || [w.poly]) { if (!p?.length) continue; if (!w.layers) { ops.push('0.55 g'); path(p, true); ops.push('f'); } if (!scene.wallEdges) { pen(0.5, 0); path(p, true); ops.push('S'); } }
+    for (const p of w.pieces || [w.poly]) { if (!p?.length) continue; if (!w.layers || wl) { ops.push(wl ? lkRgb(wl) : '0.55 g'); path(p, true); ops.push('f'); } if (!scene.wallEdges) { if (HD) byHand(handStrokes(p, true, HD), 0.5); else { pen(0.5, 0); path(p, true); ops.push('S'); } } }
   }
-  if (scene.wallEdges) { pen(0.5, 0); for (const p of scene.wallEdges) path(p, true); ops.push('S'); }
+  if (scene.wallEdges) { if (HD) byHand(scene.wallEdges.flatMap((p) => handStrokes(p, true, HD)), 0.5); else { pen(0.5, 0); for (const p of scene.wallEdges) path(p, true); ops.push('S'); } }
   // 0.8 EG.59: renovation phases on paper: existing light grey, to demolish red dashed (a white gap under it), new heavy black
   for (const w of scene.walls || []) {
     const ph = w.phase && PHASE_PLAN[w.phase];
@@ -147,30 +196,42 @@ export function planPdf(scene, { title = '', lines = [], paper = 'letter', units
   // 0.8 SU.1055: a view's pen overrides (pens.js) on paper: the wall's outline again in that weight, line and colour
   for (const w of scene.walls || []) {
     if (!w.pen) continue;
+    if (HD) { for (const p of w.pieces || [w.poly]) if (p?.length) byHand(handStrokes(p, true, HD), penMm(w.pen.w || 1.75), { dash: w.pen.dash === 'dash' ? [2.5, 1.2] : w.pen.dash === 'dot' ? [0.5, 0.9] : null, rgb: penRgb(w.pen.color) }); continue; }
     pen(penMm(w.pen.w || 1.75), 0, w.pen.dash === 'dash' ? [2.5, 1.2] : w.pen.dash === 'dot' ? [0.5, 0.9] : null); ops.push(penRgb(w.pen.color).map(n).join(' ') + ' RG');
     for (const p of w.pieces || [w.poly]) { if (p?.length) { path(p, true); ops.push('S'); } }
   }
+  faded(model0);
   // doors, windows, roofs
   for (const s of scene.symbols || []) {
+    const sym0 = ops.length;
     if (s.fill) for (const p of s.fill) { ops.push('1 g'); path(p, true); ops.push('f'); }
-    pen(s.lw ? penMm(s.lw) : 0.35, 0); if (s.color) ops.push(penRgb(s.color).map(n).join(' ') + ' RG'); seg((s.lines || []).flat()); ops.push('S');
-    if (s.color) ops.push('0 G');
+    if (HD) { byHand(handSegStrokes((s.lines || []).flat(), HD), s.lw ? penMm(s.lw) : 0.35, { rgb: s.color ? penRgb(s.color) : null }); byHand((s.arcs || []).flatMap((a) => handArcStrokes(a, HD)), 0.18); pen(0.18, 0); }
+    else { pen(s.lw ? penMm(s.lw) : 0.35, 0); if (s.color) ops.push(penRgb(s.color).map(n).join(' ') + ' RG'); seg((s.lines || []).flat()); ops.push('S');
+    if (s.color) ops.push('0 G'); }
     pen(0.18, 0);
-    for (const a of s.arcs || []) { const steps = Math.max(8, Math.ceil(Math.abs(a.a1 - a.a0) / (Math.PI / 32))); const pts = []; for (let i = 0; i <= steps; i++) { const t = a.a0 + (a.a1 - a.a0) * i / steps; pts.push([a.c[0] + a.r * Math.cos(t), a.c[1] + a.r * Math.sin(t)]); } path(pts); }
+    for (const a of HD ? [] : s.arcs || []) { const steps = Math.max(8, Math.ceil(Math.abs(a.a1 - a.a0) / (Math.PI / 32))); const pts = []; for (let i = 0; i <= steps; i++) { const t = a.a0 + (a.a1 - a.a0) * i / steps; pts.push([a.c[0] + a.r * Math.cos(t), a.c[1] + a.r * Math.sin(t)]); } path(pts); }
     seg((s.thin || []).flat()); ops.push('S');
     if (s.dashed?.length) { pen(0.18, 0, [1.5, 1]); seg(s.dashed.flat()); ops.push('S'); }
+    if (s.faded) paleFrom(sym0);   // MW.314
+    else if (!(s.mark || s.callout)) faded(sym0);   // a section, elevation or callout mark keeps its ink
   }
+  model0 = ops.length;
   // 0.6 DC.117 (d): drafting lines and hatch regions drawn in this view
   for (const d of scene.drafting || []) {
     const rgb = d.pen?.color ? penRgb(d.pen.color).map(n).join(' ') : null;   // 0.9 D8.12-B: a drafting pen
     if (d.solid && d.rings) { ops.push(rgb ? rgb + ' rg' : '0.6 g'); for (const r of d.rings) path(r, true); ops.push('f*'); ops.push('0 g'); }
+    if (d.mask) { ops.push('1 g'); for (const r of d.rings) path(r, true); ops.push('f*'); ops.push('0 g'); }   // MW.236: a masking region
     if (rgb) ops.push(rgb + ' RG');
     if (d.segs?.length) { pen(0.13, 0); seg(d.segs); ops.push('S'); }
-    pen(d.pen?.w ? penMm(d.pen.w) : d.kind === 'hatch' ? 0.18 : 0.25, 0, penDash(d.pen?.dash)); for (const l of d.lines || []) if (l.length > 1) path(l, !!d.closed); ops.push('S');
+    if (d.noEdge) { if (rgb) ops.push('0 G'); continue; }
+    const dw = d.pen?.w ? penMm(d.pen.w) : d.kind === 'hatch' ? 0.18 : 0.25;
+    if (HD) byHand((d.lines || []).filter((l) => l.length > 1).flatMap((l) => handStrokes(l, !!d.closed, HD)), dw, { dash: penDash(d.pen?.dash), rgb: d.pen?.color ? penRgb(d.pen.color) : null });
+    else { pen(dw, 0, penDash(d.pen?.dash)); for (const l of d.lines || []) if (l.length > 1) path(l, !!d.closed); ops.push('S'); }
     if (rgb) ops.push('0 G');
   }
   // BK.104: labels along lines (scene.labels [{ p, rot (degrees), text }]: building lines and servitudes, model-site-constraints-ui.js)
   for (const lb of scene.labels || []) { const q = P(lb.p); text(String(lb.text || ''), q[0], q[1], 6, { rot: (lb.rot || 0) * Math.PI / 180 }); }
+  faded(model0);
   // dimensions: line, ticks, text above
   for (const d of scene.dims || []) {
     const L = Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]);
@@ -192,7 +253,7 @@ export function planPdf(scene, { title = '', lines = [], paper = 'letter', units
     for (const q of [A, B]) path([[q[0] - tick[0], q[1] - tick[1]], [q[0] + tick[0], q[1] + tick[1]]]);
     ops.push('S');
     let rot = Math.atan2(u[1], u[0]);
-    if (rot > Math.PI / 2 + 1e-9 || rot <= -Math.PI / 2) rot += Math.PI;
+    if (rot > Math.PI / 2 + 1e-9 || rot <= -Math.PI / 2 + 1e-9) rot += Math.PI;
     const mid = P([(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]), up = [-Math.sin(rot), Math.cos(rot)];
     if (width(d.text, 6) / PT * 1.1 < L * k) text(d.text, mid[0] + up[0] * 0.8, mid[1] + up[1] * 0.8, 6, { rot });
   }
@@ -224,6 +285,15 @@ export function planPdf(scene, { title = '', lines = [], paper = 'letter', units
     }
   }
   if (scene.crop) ops.push('Q');
+  // MW.246: a view with a turn set shows where true north is, at the drawing area's top right
+  if (scene.north) {
+    const A = northArrow(scene.north), R = 6, cx = PW - margin - 11, cy = PH - margin - 11;
+    const at = ([x, y]) => [(cx + x * R - ox) / k, (cy + y * R - oy) / k];
+    const circle = []; for (let i = 0; i <= 24; i++) { const t = i / 24 * Math.PI * 2; circle.push(at([1.9 * Math.cos(t), 1.9 * Math.sin(t)])); }
+    ops.push('1 g'); path(circle, true); ops.push('f');
+    pen(0.35, 0); path(A.shaft.map(at)); ops.push('S'); ops.push('0 g'); path(A.head.map(at), true); ops.push('f');
+    text('N', cx + A.letter[0] * R, cy + A.letter[1] * R - 1.1, 9, { bold: true });   // i18n-ignore: the north mark of a drawing
+  }
   // title strip
   pen(0.35, 0);
   path([[(margin - ox) / k, (margin + strip - 2 - oy) / k], [(PW - margin - ox) / k, (margin + strip - 2 - oy) / k]]);
@@ -246,7 +316,7 @@ function bounds(scene) {
   for (const x of scene.grids || []) { g(x.a[0], x.a[1]); g(x.b[0], x.b[1]); }
   for (const d of scene.drafting || []) for (const l of d.lines || []) for (const q of l) g(q[0], q[1]);   // 0.6 DC.117 (d)
   if (!Number.isFinite(b.x0)) return { x0: 0, y0: 0, x1: 10000, y1: 10000 };
-  const pad = Math.max(b.x1 - b.x0, b.y1 - b.y0) * 0.06 + 600;   // room for the dimensions outside the walls
+  const pad = scene.draftingView ? 5 * (scene.scale || 10) : Math.max(b.x1 - b.x0, b.y1 - b.y0) * 0.06 + 600;   // room for the dimensions outside the walls (MW.236: a detail, 5 mm of paper)
   return { x0: b.x0 - pad, y0: b.y0 - pad, x1: b.x1 + pad, y1: b.y1 + pad };
 }
 

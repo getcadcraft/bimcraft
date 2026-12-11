@@ -81,7 +81,7 @@ export function mountLod({ root, modelUi, editor = () => null, model = () => nul
     const guids = picked.map((x) => x.guid);
     const set = (patch) => { if (commit(setLodOp(guids, patch), T('lod.undo'))) status(T(patch.lod === null ? 'lod.done.clear' : 'lod.done', { n: guids.length })); };
     const own = same((x) => x.record.lod) ? picked[0].record.lod : undefined;
-    const sel = el('select', { className: 'bc-mb-select', 'data-lod-select': '', 'aria-label': T('lod.tag') },
+    const sel = el('select', { className: 'bc-mb-select field-cc', 'data-lod-select': '', 'aria-label': T('lod.tag') },
       ...(own === undefined ? [el('option', { value: 'mixed', selected: true, disabled: true }, T('lod.mixed'))] : []),
       el('option', { value: '', selected: own === null }, T('lod.none')), ...LOD_SCALE.map((n) => { const o = lodOption(n); if (own === n) o.selected = true; return o; }));
     sel.addEventListener('change', () => { if (sel.value !== 'mixed') set({ lod: sel.value === '' ? null : Number(sel.value) }); });
@@ -93,7 +93,7 @@ export function mountLod({ root, modelUi, editor = () => null, model = () => nul
     const codes = one ? (one.codes.length ? one.codes.map((x) => x.system + ' ' + x.code + (x.title ? ' (' + x.title + ')' : '')).join('; ') : T('lod.codes.none')) : '';
     const partRow = (p) => {
       const vals = picked.map((x) => x.parts[p]), mixed = !vals.every((v) => v === vals[0]), cur = mixed ? undefined : vals[0];
-      const ps = el('select', { className: 'bc-mb-select', 'data-lod-part': p, 'aria-label': T('lod.part.' + p) },
+      const ps = el('select', { className: 'bc-mb-select field-cc', 'data-lod-part': p, 'aria-label': T('lod.part.' + p) },
         ...(mixed ? [el('option', { value: 'mixed', selected: true, disabled: true }, T('lod.mixed'))] : []),
         el('option', { value: '', selected: cur === null }, T('lod.not_stated')), ...LOD_SCALE.map((n) => { const o = el('option', { value: String(n) }, lodLabel(n)); if (cur === n) o.selected = true; return o; }));
       ps.addEventListener('change', () => { if (ps.value !== 'mixed') set({ parts: { [p]: ps.value === '' ? null : Number(ps.value) } }); });
@@ -170,7 +170,7 @@ export function mountLod({ root, modelUi, editor = () => null, model = () => nul
 
   function render() {
     if (!box) return;
-    const msSel = el('select', { className: 'bc-mb-select', 'data-lod-milestone': '', 'aria-label': T('lod.ms.milestone') }, ...MILESTONES.map((m) => el('option', { value: m.id, selected: m.id === S.ms }, m.name)));
+    const msSel = el('select', { className: 'bc-mb-select field-cc', 'data-lod-milestone': '', 'aria-label': T('lod.ms.milestone') }, ...MILESTONES.map((m) => el('option', { value: m.id, selected: m.id === S.ms }, m.name)));
     msSel.addEventListener('change', () => { S.ms = msSel.value; S.last = null; S.advice = []; source()?.set([]); keep(); render(); });
     const file = el('input', { type: 'file', accept: '.csv,.json,text/csv,application/json', hidden: true, 'data-lod-file': '' });
     file.addEventListener('change', async () => { const f = file.files?.[0]; if (!f) return; try { setTable(await f.text(), f.name.replace(/\.[^.]+$/, '')); } catch (e) { status(T('lod.ms.failed', { why: String(e.message || e) }), true); } file.value = ''; });

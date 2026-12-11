@@ -1,7 +1,7 @@
 {
   "id": "fluidpower3d",
   "name": "Fluid power 3D",
-  "version": "0.13.1",
+  "version": "0.13.2",
   "apps": [
     "bimcraft",
     "cadcraft"

@@ -7,9 +7,38 @@
 import { PSETS } from './ifc-place.js';
 import { el } from './ui-util.js';
 import { t } from './i18n.js';
+import { spellable } from './spelling.js';   // MW.404
+import { isWeld, weldJoins } from './ifc-welds.js';
+import { propSearchBar, mountPropSearchKey, mountToolSearch } from './props-search-ui.js';   // MW.76
+
+/** MW.404: free text (name, description, comments) is checked as you type; a mark, tag, reference, code, number or unit is not. */
+const CODE_NAME = /mark|reference|tag|\bid\b|code|classif|number|\bref\b|unit|formula|ident|guid/i;
+const WORD_NAME = /comment|remark|note|description|title|\bname\b|text/i;   // a label is words only when its name says so (ExteriorSide, FireRating are choices)
+export const propKind = (name, valueType) => (!CODE_NAME.test(name || '') && (valueType === 'IFCTEXT' || (valueType === 'IFCLABEL' && WORD_NAME.test(name || ''))) ? 'words' : 'code');
 
 export function mountPropsPanel(ctx) {
-  const { ST, ui, status, clearProps, lengthRows, lengthToFile, showForeign, cur, entryOf, addonSections, afterEdit, libraryBlock, syncEdit } = ctx;
+  const { ST, ui, status, clearProps, lengthRows, lengthToFile, showForeign, cur, entryOf, addonSections, afterEdit, libraryBlock, syncEdit, afterPick } = ctx;
+  mountPropSearchKey(ui.props);   // MW.76: Ctrl+F with the pointer over the panel
+  mountToolSearch(document);   // MW.76: the same box in a drawing tool's options once it has more than eight settings
+
+  /** 0.14: a weld says what its marker is (or that it has no line), and which parts the file says it joins. null for anything else. */
+  function weldBlock(id, p) {
+    const model = cur()?.model;
+    if (p.cls !== 'IfcFastener' || !model?.welds) return null;
+    let parts = [];
+    try { if (!isWeld(ST.ifc.api, model.modelID, id)) return null; parts = weldJoins(ST.ifc.api, model.modelID, id); } catch (e) { console.warn('weld:', e); return null; }   // i18n-ignore: a console note
+    const note = model.welds.drawn.includes(id) ? t('weld.note') : model.welds.noLine.includes(id) ? t('weld.noline') : null;
+    const row = (part) => {
+      const line = ST.ifc.api.GetLine(model.modelID, part, false);
+      const name = (model.classOf.get(part) || line?.constructor?.name || '').replace(/^Ifc/, '') + ' ' + (line?.Name?.value || '#' + part) + (line?.Tag?.value ? ' (' + line.Tag.value + ')' : '');
+      const key = model.keyBase + part;
+      return el('li', {}, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-weld-part': String(key), onClick: () => { ST.viewer.select([key]); afterPick(); showProps(key); } }, name));
+    };
+    return el('div', { 'data-weld-info': '' },
+      note ? el('p', { className: 'bc-muted' }, note) : null,
+      parts.length ? el('p', {}, t('weld.joins')) : null,
+      parts.length ? el('ul', { className: 'list-unstyled d-grid gap-1' }, parts.map(row)) : null);
+  }
 
   async function showProps(id) {
     const token = ++ST.pickToken;
@@ -34,7 +63,7 @@ export function mountPropsPanel(ctx) {
     const edited = new Set((ST.editor?.changes || []).filter((c) => c.id === id).map((c) => c.kind === 'attr' ? 'a|' + c.attr : 'p|' + c.setName + '|' + c.propName));
 
     // Element attributes: Name, Object type, Tag, Description are editable.
-    const attr = (name, key, value) => editableRow(name, value, edited.has('a|' + key), {}, (v) => {
+    const attr = (name, key, value) => editableRow(name, value, edited.has('a|' + key), { kind: key === 'Name' || key === 'Description' ? 'words' : 'code' }, (v) => {
       ST.editor.setAttribute(id, key, v);
       ctx.tagLast(label);
     });
@@ -62,9 +91,11 @@ export function mountPropsPanel(ctx) {
         dl);
     });
     ui.props.replaceChildren(...[   // libraryBlock is null for non-library elements: replaceChildren would print "null"
+      grid ? grid.search : null,   // MW.76: the search box is the first thing in the panel
       el('p', { className: 'bc-prop-cls' }, p.cls.replace(/^Ifc/, '')),
       el('p', { className: 'bc-prop-name' }, p.name || t('prop.unnamed')),
       libraryBlock(id, p),
+      weldBlock(id, p),
       el('p', { className: 'bc-edit-hint' }, t('prop.edit.hint')),
       ctx.copyAllBar(p, ST.ifcName),
       grid ? grid.node : basics, ...sets].filter(Boolean));
@@ -122,11 +153,17 @@ export function mountPropsPanel(ctx) {
     const host = el('div', { className: 'bc-propgrid', 'data-bc-propgrid': '' });
     const g = window.ccPropGrid.create(host, { label: t('ui.properties'), key: 'properties', rows, onChange,
       onInvalid: (rid, res) => status(res?.message || t('ifcedit.err.number'), true) });
+    // MW.404: the shared grid builds its text boxes with spelling off; each text row gets its kind here, once per build (no observers)
+    const kinds = new Map([['a:Name', 'words'], ['a:Description', 'words']]);
+    byId.forEach((r, rid) => kinds.set(rid, propKind(r.name, r.edit.valueType)));
+    host.querySelectorAll('input[data-pg-row][type="text"], textarea[data-pg-row]').forEach((i) => spellable(i, kinds.get(i.getAttribute('data-pg-row')) || 'code'));
+    host.addEventListener('focusin', (e) => { const i = e.target; if (i?.matches?.('input[data-pg-row][type="text"], textarea[data-pg-row]') && !i.hasAttribute('lang')) spellable(i, kinds.get(i.getAttribute('data-pg-row')) || 'code'); });
     const typeNote = p.sets.some((s) => s.fromType) ? el('p', { className: 'bc-type-note' }, t('prop.typenote')) : null;
-    return { g, node: el('div', { className: 'bc-propgrid-wrap' }, ...[typeNote, host].filter(Boolean)) };
+    const search = propSearchBar(host, g);   // MW.76: the search box above the grid (the grid's own small filter is hidden by the stylesheet)
+    return { g, node: el('div', { className: 'bc-propgrid-wrap' }, ...[typeNote, host].filter(Boolean)), search: search.node };
   }
 
-  function editableRow(name, value, isEdited, { valueType }, commit) {
+  function editableRow(name, value, isEdited, { valueType, kind }, commit) {
     const shown = value === null || value === undefined ? '' : String(value);
     const dd = el('dd', { className: 'bc-editable' + (isEdited ? ' is-edited' : '') });
     const show = () => dd.replaceChildren(...[el('button', { type: 'button', className: 'bc-val', title: t('prop.change.title', { name }), onClick: start },
@@ -136,6 +173,7 @@ export function mountPropsPanel(ctx) {
       const input = bool
         ? el('select', { className: 'bc-input', 'aria-label': name }, el('option', { value: 'Yes', selected: shown === 'Yes' }, t('prop.yes')), el('option', { value: 'No', selected: shown !== 'Yes' }, t('prop.no')))
         : el('input', { className: 'bc-input', type: 'text', value: shown, 'aria-label': name, inputMode: /REAL|MEASURE|INTEGER|COUNT|RATIO/.test(valueType || '') ? 'decimal' : 'text' });
+      if (!bool) spellable(input, kind || propKind(name, valueType));
       const err = el('span', { className: 'bc-input-err', role: 'alert' });
       let done = false;
       const finish = (save) => {

@@ -84,6 +84,30 @@ cc.close()
 
 The function names and keyword arguments are the same as inside the app. `connect_studio()` finds the open Studio by the file Studio writes for you alone, so no token goes into your code, and Studio's Settings under Assistants decides which tools you get. `connect(root=...)` touches only the folders you name and only the permission groups you allow (read by default). A failing tool raises `cadcraft.ToolError` with the tool's own message.
 
+## Write the script in Lua
+
+Pick **Lua** in the Language box at the top of the panel to write the script in Lua 5.4 instead of Python. It works the same tools in the same sealed worker, with the same Run, Run selection, Stop, limits and one undo step per run. Each language keeps its own text in the editor, and the choice is remembered for the app. A `.lua` file opened in the editor switches the choice by itself.
+
+- **Calling a tool.** `cc` is already there (or `local cc = require('cadcraft')`). A tool is one call with named values in a table: `cc.walls_add{ level = "Level 1", points = { {0, 0}, {5000, 0} } }`, or `cc.model_describe()` with none. A tool whose name is a Lua word gets an underscore (`cc.end_`). The Tools list inserts calls in this form.
+- **Lists of tools.** `cc.tools()` lists the names, `cc.help('name')` tells what a tool takes, `cc.app` is the app's name.
+- **Tables in.** A table with string keys is an object, a sequence is a list (1-based in Lua, 0-based in the tool), numbers stay numbers, an empty table is a list or an object as the tool asks, and `cc.null` stands for null.
+- **Tables out.** The answer is a plain table: lists start at 1, a key whose value is null is left out.
+- **Errors.** A wrong argument gives the tool's own message, with the script's line number, before anything is changed. A tool that fails raises a Lua error with its message; wrap the call in `pcall(function() ... end)` to go on after it.
+- **Output.** `print` goes to the console.
+- **Same as Python.** The Tools list, Examples, Run selection, saving a script (with `-- button:`, `-- icon:`, `-- tip:`, `-- command:` and `-- input name: type = default | Label` lines for a toolbar button and its form; a form's answers are in `cc.inputs`), Stop at once, the two-minute limit, and one Undo for a whole run.
+- **Not in Lua.** Record steps (it writes Python), Step and Run to cursor, the plug-in folder (Python files only) and the PartCraft Script workspace. A Lua script has no `io`, no `os` beyond the clock and date, no `require` of anything but `cadcraft`, no `load` of compiled chunks and no way into the page.
+- **The engine.** The first Lua run fetches the Lua engine (about 1 MB, once). Save for offline keeps it; Keep Python on this device does not, so Lua needs a connection the first time.
+
+```lua
+-- Four walls in a square, one call each; print shows each answer.
+local corners = { {0, 0}, {5000, 0}, {5000, 5000}, {0, 5000} }
+for i = 1, 4 do
+  local a, b = corners[i], corners[i % 4 + 1]
+  local r = cc.walls_add{ level = "Level 1", points = { a, b } }
+  print(i, #r.walls)
+end
+```
+
 ## The sandbox
 
 The script runs in a sealed Python, CPython's own WebAssembly build, in a separate worker. A fresh interpreter starts for every run.
@@ -92,6 +116,35 @@ The script runs in a sealed Python, CPython's own WebAssembly build, in a separa
 - It has **no packages beyond the standard library**, **no files** on your computer and **no network**. It cannot reach anything in the page.
 - Through `cadcraft` it can call every tool the app offers, so it **can change, save and export** the open file, as an assistant you allow could. Read the script before you run one you did not write.
 - The first run fetches the Python runtime (about 7 MB over the network, once; the browser keeps it). The console shows the progress.
+
+## Record what you do
+
+Press **Record** in the Python panel, draw and edit in the model as you always do, then press **Stop recording**. The steps land in the editor as a script: one line for each step, with the numbers you used. A mark in the bar shows how many steps there are so far.
+
+Record compares the model with how it was when you pressed Record. So a step you undo, or a wall you draw and then delete, is not in the script, and a wall you move twice is one line.
+
+**What is written as a line you can run**
+
+| You did | The script has |
+|---|---|
+| Added levels | `cc.levels_add(elevations=[…])` |
+| Drew walls (touching walls in one go) | `w1 = cc.walls_add(level=…, points=[…], type=…)["walls"]`, and later steps say `w1[0]` for the first wall |
+| Put a door or window in a wall | `cc.opening_add(wall=…, kind=…, offset=…, width=…)`. For a wall that was already there before you pressed Record, the lines at the top of the script find it again by its place in the level's list of walls |
+| Moved a wall's ends or changed its type | `cc.wall_change(guid=…, a=…, b=…, type=…)` |
+| Moved, widened or changed a door or window | `cc.opening_change(guid=…, offset=…, width=…)` |
+| Deleted a wall, door or window | `cc.elements_delete(guids=[…])` |
+
+**What is written as a comment line** (nothing is dropped silently): a wall's height changed in Properties (there is no tool for that yet; a wall you drew while recording keeps its height in its line), a level renamed, moved or removed, floors drawn by outline, ramps, columns and grid lines (the read tools only count them), and anything the recorder cannot tell apart. Fix those by hand, or add them with the tool for them from the Tools list.
+
+Run the recorded script on a new building and you get the same walls, doors, windows and levels. Change a number, or wrap a line in a `for` loop, and run it again for a variation.
+
+## Step through a script
+
+**Step** (F10) runs the next statement, one at a time, and shows the model after each; a red arrow in the gutter marks the line it is paused before. **Run to cursor** runs everything before the line your cursor is on and waits there. **Stop** ends it. A statement is one top-level line or block: a whole `for` loop is one step. Variables stay between steps, and the whole stepped run is one undo step.
+
+## Example scripts
+
+**Examples** in the panel opens four whole small scripts, each from an empty new building and under 80 lines: a small office on two levels (grid, walls, doors, windows, slabs and a stair), a rooftop unit with supply and return ducts to air terminals, plumbing on four levels, and an electrical room (panels, cable trays, lights, sockets and a switch). They are there to read: each line has a comment. Run one, or Step through it. A pipe run is drawn in the plan of one level, so the plumbing example gives each level its own lengths; the vertical stack has no tool yet.
 
 ## Examples that run in BimCraft
 

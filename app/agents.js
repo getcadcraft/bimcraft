@@ -10,7 +10,7 @@
  *   modelTools(env) → [tool definitions] (DOM-free; the headless core and bin/test-bimcraft.mjs --draw06 run them)
  *     env = { ed() (an IfcEditor), apply(label, op) → Promise<op result> (one undo step "Assistant: <label>") }
  *   installAgents(modelUi, app) → registers modelTools + the window's own tools on host.control (bimcraft.js calls it once)
- *     app = { control, model(), selection() → keys, select(keys), save() → Promise<bool>, undo() → Promise, busy() → null | what }
+ *     app = { control, model(), selection() → keys, select(keys), save() → Promise<bool>, undo() → Promise, redo() → Promise, busy() → null | what }
  *   describeModel(ed) · levelRef(ed, nameOrGuid)
  * Units: millimetres; points [x, y] in the level's plan (as the Draw tools: x east, y north on an unturned level).
  *
@@ -34,6 +34,8 @@
  *   furniture_add   edit    starter furniture in a room by rules, clear of doors and windows; what does not fit is listed (EG.60)
  *   element_set     edit    an element's Name / Description / ObjectType / Tag, or one property value (its own set; a type's
  *                           set only with type: true — every element of the type follows); IfcEditor's copy-on-write
+ *   classification_candidates (read) · classification_propose (edit; changes no element, no undo step) · classification_proposals (read)   0.14 MW.517 (classify-agents.js)
+ *   elements_set    edit    0.14 MW.511: element_set for many elements (guids or an elements_find filter), dryRun, one undo step, `skipped` with reasons
  *   elements_delete edit    elements by GlobalId: BimCraft-drawn walls / doors / windows / derived floors through the Draw
  *                           module (rooms and joins follow), any other element with its parts and openings; one undo step
  *   elements_move   edit    elements by GlobalId by [dx, dy, dz] mm (their placement; hosted parts follow); a BimCraft-
@@ -45,6 +47,8 @@
  *   wall_types_list read    the wall types with thickness and LOD tag; walls_swap_type (edit): many walls to one type in one undo step,
  *                           returns what moved (0.10 BK.7 / BK.16, wall-typeswap-agents.js)
  *   wall_change     edit    a drawn wall's ends or type; opening_change: a door's or window's offset, size, sill or type
+ *   0.14 MW.255: walls_trim_extend (edit; the Trim / extend tool's plan and op) · walls_align (edit; Align and lock) · live: redo (edit),
+ *                           steps_recent (read). The regulations check is the regs add-on's tool; app_info says whether it is there
  *   0.12 #1981 (place-agents.js): columns_add, stair_add, roof_add, roof_plane_add, foundation_add, curtain_wall_add, ramp_add, railing_add,
  *                           mep_run_add, equipment_add, room_set (edit) · equipment_kinds_list, rooms_list, building_elements_list (read):
  *                           each commits the op the person's own tool commits, one undo step
@@ -52,8 +56,12 @@
  *   · render_still, render_queue (export, 0.7 AS.6, session assistants-gaps: render-tools.js, a copy of ModelCraft's; only in the
  *   window, when the page hands `render`; the headless package carries render-tools.js without the renderer it loads on use)
  */
-import { getHost, toolResult, undoRollback, peekUndo, ToolError } from './host.js';
+import { getHost, toolResult, peekUndo, ToolError } from './host.js';
 import { renderTools } from './render-tools.js';
+import { viewPictureTools } from './view-picture.js';   // 0.14 MW.572: views_list, view_picture, issue_picture
+import { readSheets } from './views-model.js';
+import { readFormats } from './sheet-formats.js';
+import { readSectionLines } from './res-sheets.js';
 import { snapshotModel, drawWalls, placeOpening, loopsOf, op, changeWall, changeOpening, removeElements } from './model-ops.js';
 import { readDerived } from './model-slabs.js';
 import { movables, moveElements } from './model-modify.js';   // 0.10 BK.83: what the Move tool moves, moved by the Move tool's own command
@@ -63,7 +71,7 @@ import { WALL_TYPES, readWalls } from './model-walls.js';
 import { DOOR_TYPES, WINDOW_TYPES } from './model-openings.js';
 import { placeDrawnFloor, readDrawnFloors, polyProblem } from './model-floors.js';
 import { addLevels, readSite } from './model-site.js';
-import { gridLayout, placeGrid, readGrids } from './model-grids.js';
+import { gridLayout, placeGrid, readGrids, toPlan } from './model-grids.js';
 import { readColumns } from './model-columns.js';
 import { readRamps } from './model-ramps.js';
 import { ModelWriter } from './model-write.js';
@@ -90,9 +98,16 @@ import { elecTools } from './elec-agents.js';   // 0.9 GH.10 (bim-hosts-09): dev
 import { mepTools } from './mep-agents.js';   // 0.8 EG.1–EG.4 (mep_PART_2's line 1)
 import { massingOptions, buildOption } from './program-mass.js';   // 0.8 EG.58 (bim_PART_2)
 import { readOptionSets, addMassOption, setCurrentOption, renameOption, removeMassOption, developOption } from './mass-options.js';   // 0.10 BK.44: massing options kept in the model
-import { withUnverified, trustTools } from './trust-agents.js';   // 0.11 BK.143 (assistant-10's mount line, landed by bim-core-11)
+import { axisMeet, trimPlan, cutsOpening, reshapeWalls } from './model-trim.js';   // 0.14 MW.255: walls_trim_extend runs the Trim / extend tool's own plan and op
+import { lineOfWall, alignDistance, alignRun } from './wall-tools.js';   // 0.14 MW.255: walls_align runs Align and lock's own maths and op
+import { rules as regsProvider } from './rules-hook.js';   // 0.14 MW.255: app_info says whether the regulations add-on is on
+import { withUnverified, trustTools, mergeJournals } from './trust-agents.js';   // 0.11 BK.143 (assistant-10's mount line, landed by bim-core-11)
 import { placeTools } from './place-agents.js';   // 0.12 #1981 (sg-1981): the placing tools the Draw tools have, for assistants and scripts (both paths)
 import { checkTools } from './check-tools.js';   // 0.12 AC.22: clash_check, ids_check
+import { classifyTools } from './classify-agents.js';   // 0.14 MW.517: classification_candidates, classification_propose, classification_proposals
+import { siteTools } from './site-agents.js';   // 0.14 MW.571: site_describe, site_place_building
+import { elementsSetTool } from './elements-set.js';   // 0.14 MW.511: elements_set, one change on many elements, one undo step
+import { FILTERS as FIND_FILTERS } from './bim-agent.js';
 import { askTools } from './ask-tools.js';   // 0.8 AC.8 ★ (bim_PART_2): walls_find, rooms_find, elements_above_find
 
 const LIMIT = 1000;
@@ -216,6 +231,29 @@ const massingFor = (a) => {
   if (!env) throw new Error('Give the buildable outline: envelope (points in mm) or width_m and depth_m.');
   return massingOptions({ program: a.program, envelope: env, floorHeight: a.floor_height_mm || undefined, heightCap: a.height_cap_mm || 0, efficiency: a.efficiency || undefined });
 };
+/** The walls whose ends moved since `before` (snapshotModel walls): what an assistant is told moved, and by how much (mm). */
+function wallsMoved(before, after) {
+  const was = new Map(before.map((w) => [w.guid, w])), out = [];
+  for (const w of after) {
+    const o = was.get(w.guid);
+    if (!o) continue;
+    const da = Math.hypot(w.a[0] - o.a[0], w.a[1] - o.a[1]), db = Math.hypot(w.b[0] - o.b[0], w.b[1] - o.b[1]);
+    if (da < 0.01 && db < 0.01) continue;
+    out.push({ guid: w.guid, ...(da >= 0.01 ? { a: { from: o.a.map(r1), to: w.a.map(r1), by_mm: r1(da) } } : {}), ...(db >= 0.01 ? { b: { from: o.b.map(r1), to: w.b.map(r1), by_mm: r1(db) } } : {}), length: r1(w.len) });
+  }
+  return out;
+}
+/** A drawn wall of the snapshot by GlobalId, or a plain refusal. */
+const drawnWall = (snap, guid) => { const w = snap.walls.find((x) => x.guid === guid); if (!w) throw new Error('No wall with GlobalId ' + guid + ' that the Draw tools know (see walls_list). Nothing changed.'); return w; };
+/** left / right (seen going from the wall's start to its end) / center, or near: the face nearest `line`. */
+function faceNear(wall, face, line) {
+  if (face !== 'near') return face;
+  const l = Math.hypot(line.u[0], line.u[1]) || 1, u = [line.u[0] / l, line.u[1] / l];
+  const off = (f) => { const p = lineOfWall(wall, f).p; return Math.abs((p[0] - line.p[0]) * -u[1] + (p[1] - line.p[1]) * u[0]); };
+  return off('left') <= off('right') ? 'left' : 'right';
+}
+const FACES = ['near', 'left', 'right', 'center'];
+
 export function modelTools(env) {
   const E = () => { const ed = env.ed(); if (!ed) throw new Error('No IFC model is open in BimCraft.'); return ed; };
   /** One undo step; a model op's refusal comes back as its sentence (nothing changed). */
@@ -415,10 +453,13 @@ export function modelTools(env) {
           what = ref.setName + '.' + ref.propName;
         }
         const label = 'Assistant: set ' + what + ' = ' + String(a.value).slice(0, 60);
-        if (changed) { ed.changes[ed.changes.length - 1].label = label; env.refresh?.(); }
+        if (changed) { const last = ed.changes[ed.changes.length - 1]; last.label = label; last.by = { kind: 'assistant', name: 'Assistant' }; env.refresh?.(); }
         return { changed: !!changed, undo: changed ? label : null };
       },
     },
+    ...classifyTools({ env, E }),   // 0.14 MW.517: an assistant proposes classification codes, the person accepts them (nothing changes in the model until then)
+    ...siteTools({ env, E }),   // 0.14 MW.571: read the lot, place the building on it
+    elementsSetTool({ env, E, productIds, FILTERS: FIND_FILTERS }),   // 0.14 MW.511 lane 1: a name or one property on many elements (guids or a filter), dryRun, one undo step, skipped with reasons
     {
       name: 'elements_delete', group: 'edit', rollbackPreview: true, title: 'Delete elements',
       description: 'Delete elements by GlobalId, as one undo step. Walls, doors, windows and floors drawn with BimCraft\'s tools go through the Draw module (walls close up, rooms and joins follow); any other element goes with its parts and openings. Levels, the building and the site are not deleted. Drawn and other elements go in separate calls.',
@@ -490,6 +531,67 @@ export function modelTools(env) {
         return o ? { guid, kind: o.kind, type: o.typeKey, offset: r1(o.offset), width: r1(o.width), height: r1(o.height) } : { guid };
       },
     },
+    {
+      name: 'walls_trim_extend', group: 'edit', rollbackPreview: true, title: 'Trim or extend a wall',
+      description: 'Trim or extend one drawn wall to meet another, as the Trim / extend tool does: along its own center line to the other wall\'s center line, joined there. wall = the wall that changes, to = the wall it meets (same level). end = which end of wall moves, a (start) or b (end); without it the end nearer the meeting point moves. When wall crosses the other, the part at `end` is cut off (doors and windows wholly on it go with it). Refused if they are parallel, if the line does not reach the other wall, if a door or window would be cut through, or if either wall is curved. Returns the walls that moved and by how much (mm). One undo step.',
+      inputSchema: obj({ wall: { description: 'GlobalId of the wall to trim or extend (walls_list).', type: 'string', minLength: 1, maxLength: 64 }, to: { description: 'GlobalId of the wall it should meet.', type: 'string', minLength: 1, maxLength: 64 }, end: { description: 'Which end of `wall` moves: a (its start) or b (its end).', type: 'string', enum: ['a', 'b'] } }, ['wall', 'to']),
+      run: async (a) => {
+        const snap = snapshotModel(E()), wall = drawnWall(snap, a.wall), edge = drawnWall(snap, a.to);
+        if (wall.storey !== edge.storey) throw new Error('The two walls are on different levels. Nothing changed.');
+        const meet = wall.guid === edge.guid ? null : axisMeet(wall.a, wall.b, edge.a, edge.b);
+        const end = a.end || (meet && meet.t < 0.5 ? 'a' : 'b');
+        const plan = trimPlan(wall, edge, end === 'a' ? wall.b : wall.a);
+        if (plan.error) throw new Error(t(plan.error));
+        const da = Math.hypot(plan.a[0] - wall.a[0], plan.a[1] - wall.a[1]), db = Math.hypot(plan.b[0] - wall.b[0], plan.b[1] - wall.b[1]);
+        if (da < 0.01 && db < 0.01) return { changed: false, wall: wall.guid, note: 'The wall already ends where it meets the other one.' };
+        const moved = da >= db ? 'a' : 'b';
+        if (a.end && a.end !== moved) throw new Error('The two lines meet beyond end ' + moved + ' of the wall, so only end ' + moved + ' can reach it: give end "' + moved + '" or leave end out. Nothing changed.');
+        const cut = cutsOpening(wall, plan, snap.openings);
+        if (cut) throw new Error(t(cut));
+        await edit('trim or extend a wall', reshapeWalls([{ guid: wall.guid, a: plan.a, b: plan.b }]));
+        const after = snapshotModel(E()), now = after.walls.find((x) => x.guid === wall.guid), left = new Set(after.openings.map((o) => o.guid));
+        const removed = snap.openings.filter((o) => !left.has(o.guid)).map((o) => ({ guid: o.guid, kind: o.kind }));
+        return { changed: true, wall: wall.guid, end: moved, action: now.len > wall.len ? 'extended' : 'trimmed', by_mm: r1(moved === 'a' ? da : db), walls: wallsMoved(snap.walls, after.walls), ...(removed.length ? { removed } : {}) };
+      },
+    },
+    {
+      name: 'walls_align', group: 'edit', rollbackPreview: true, title: 'Align a wall',
+      description: 'Move a drawn wall squarely so that one of its faces (or its center line) lies on a reference, as Align and lock does: a grid line (grid = its tag) or another wall\'s face (to_wall and to_face), on the same level and parallel. face = the face of the wall that moves: left or right (seen going from its start to its end), center, or near (the face nearest the reference). lock: true keeps it lined up from then on (a lock mark shows on the plan; moving the reference moves the wall, and a change that would break the lock is refused). Joined walls follow. Returns what moved and by how much (mm). One undo step.',
+      inputSchema: obj({ wall: { description: 'GlobalId of the wall to move (walls_list).', type: 'string', minLength: 1, maxLength: 64 }, face: { description: 'Which line of that wall goes onto the reference.', type: 'string', enum: FACES }, grid: { description: 'Reference: a grid line\'s tag (model_describe grids).', type: 'string', minLength: 1, maxLength: 64 }, to_wall: { description: 'Or reference: another wall\'s GlobalId.', type: 'string', minLength: 1, maxLength: 64 }, to_face: { description: 'With to_wall: which line of that wall (near = the face nearest the wall that moves).', type: 'string', enum: FACES }, lock: { description: 'true keeps the two lined up (default false).', type: 'boolean' } }, ['wall', 'face']),
+      run: async (a) => {
+        const ed = E(), snap = snapshotModel(ed), wall = drawnWall(snap, a.wall);
+        if (!a.grid === !a.to_wall) throw new Error('Give one reference: grid (a grid line tag) or to_wall (a wall). Nothing changed.');
+        if (wall.bulge) throw new Error('A curved wall cannot be aligned. Nothing changed.');
+        let target, to, face = a.face, refFace = null;
+        if (a.grid) {
+          const axes = toPlan(writer(ed), wall.storey, readGrids(writer(ed))).flatMap((g) => g.axes);
+          const g = axes.find((x) => x.tag === a.grid) || axes.find((x) => String(x.tag).toLowerCase() === a.grid.toLowerCase());
+          if (!g) throw new Error('No grid line "' + a.grid + '". Grid lines: ' + (axes.map((x) => x.tag).join(', ') || 'none') + '. Nothing changed.');
+          target = { p: g.a, u: [g.b[0] - g.a[0], g.b[1] - g.a[1]] };
+          to = { grid: g.tag };
+          face = faceNear(wall, face, target);
+        } else {
+          const other = drawnWall(snap, a.to_wall);
+          if (other.guid === wall.guid) throw new Error('The reference is the wall itself. Nothing changed.');
+          if (other.storey !== wall.storey) throw new Error('The two walls are on different levels. Nothing changed.');
+          if (other.bulge) throw new Error('A curved wall cannot be the reference. Nothing changed.');
+          if (!a.to_face) throw new Error('Say which line of the reference wall: to_face (left, right, center or near). Nothing changed.');
+          refFace = faceNear(other, a.to_face, lineOfWall(wall, 'center'));
+          target = lineOfWall(other, refFace);
+          face = faceNear(wall, face, target);
+          to = { wall: other.guid, ref: refFace };
+        }
+        const d = alignDistance(lineOfWall(wall, face), target);
+        if (d === null) throw new Error('The wall is not parallel to the reference. Nothing changed.');
+        const lock = a.lock === true;
+        const run = alignRun(wall.guid, d, lock ? { kind: 'line', wall: wall.guid, ref: face, to, off: 0 } : null, mergeJournals);
+        const reference = a.grid ? { grid: to.grid } : { wall: to.wall, face: refFace };
+        if (!run) return { changed: false, wall: wall.guid, face, reference, locked: false, note: 'The wall is already lined up.' };
+        await edit(lock ? 'align and lock a wall' : 'align a wall', run);
+        const u = [(wall.b[0] - wall.a[0]) / wall.len, (wall.b[1] - wall.a[1]) / wall.len];
+        return { changed: true, wall: wall.guid, face, reference, moved_mm: r1(Math.abs(d)), by: [r1(-u[1] * d) || 0, r1(u[0] * d) || 0], locked: lock, walls: wallsMoved(snap.walls, snapshotModel(E()).walls) };
+      },
+    },
   ];
 }
 
@@ -499,7 +601,22 @@ export function installAgents(modelUi, app) {
   const A = modelUi.extend({ tools: [] });
   const ed = () => A.ed();
   const settle = async (ms = 60000) => { const t0 = Date.now(); while ((A.S.busy || A.S.reloading || A.S.queue?.length) && Date.now() - t0 < ms) await new Promise((r) => setTimeout(r, 50)); };
-  C.configure({ rollback: undoRollback(async () => { await settle(); await app.undo(); await settle(); }) });   // previews of edit tools: the step the tool made is undone (AI-CONNECT-SPEC § 2.3)
+  const idle = async () => { await settle(); const t0 = Date.now(); while (app.busy?.() && Date.now() - t0 < 60000) await new Promise((r) => setTimeout(r, 50)); };
+  // previews of edit tools: the steps the tool made are undone (AI-CONNECT-SPEC § 2.3). 0.14 MW.255: by what was recorded since the preview
+  // began (it went by an `undo` field only element_set returns, so other previews stayed in the model), and nothing is left for redo.
+  C.configure({ rollback: {
+    begin: () => ({ e: ed(), n: ed()?.changes.length || 0 }),
+    rollback: async ({ e, n }) => {
+      while (e && ed() === e && e.changes.length > n && String(e.changes[e.changes.length - 1].label || '').startsWith('Assistant: ')) {
+        await idle();
+        const had = e.changes.length;
+        await app.undo();
+        await idle();
+        if (e.changes.length >= had) break;
+        e.undone.pop();
+      }
+    },
+  } });
   C.configure({ undo: async (label, fn) => { await settle(); const e0 = ed(), mark = e0 ? e0.changes.length : 0; try { return await fn(); } finally { await settle(); if (e0 && ed() === e0) e0.group(mark, label); } } });   // PY.1: host.control.step(label, fn) = every edit fn makes is one undo step (the Python add-on)
   /** One undo step through the Draw module (the plan and the 3D view follow), labelled as the assistant's. */
   const apply0 = async (label, op) => {
@@ -508,7 +625,7 @@ export function installAgents(modelUi, app) {
     await settle();
     let res = null, err = null;
     const run = (editor) => { try { res = op(editor); return res; } catch (e) { err = e; throw e; } };
-    A.commit(run, { label: 'Assistant: ' + label, verb: '' });
+    A.commit(run, { label: 'Assistant: ' + label, verb: '', by: { kind: 'assistant', name: 'Assistant' } });
     if (err) throw err;
     await settle();
     return res;
@@ -521,8 +638,43 @@ export function installAgents(modelUi, app) {
     return { app: 'bimcraft', title: 'BimCraft', file: A.host.fileName?.() || null, open: !!e, unsaved: !!e?.dirty, changes: e?.changes.length || 0, draw: !!A.S.on, busy: app.busy?.() || null,
       levels: e ? snapshotModel(e).levels.length : 0, elements: app.model()?.elements ?? null };
   };
+  // 0.14 MW.255: the regulations check is the add-on's own tool (addons/regs/main.js); with the add-on off, the core says so
+  const regulationsState = () => {
+    const tool = 'addon_regs_regulations_check';
+    if (!regsProvider()) return { addon: 'off', note: 'The Building regulations add-on is off, so there is no regulations check. The person switches it on in Settings › Add-ons.' };
+    let listed = false;
+    try { listed = C.list().some((x) => x.name === tool); } catch (e) { listed = false; }
+    return listed ? { addon: 'on', tool } : { addon: 'on', tool: null, note: 'The add-on is on but its assistant tool is not allowed yet: the person allows it in Settings › Add-ons › Assistant tools from add-ons.' };
+  };
+  const stepLabel = (c) => String(c.label || (c.kind === 'attr' ? 'set ' + c.attr : c.kind === 'prop' ? 'set ' + c.propName : c.kind));
+  const stepRow = (c) => { const l = stepLabel(c); return { label: l.slice(0, 160), by: l.startsWith('Assistant: ') ? 'assistant' : 'person' }; };
   const live = [
-    { name: 'app_info', group: 'read', title: 'About this window', description: 'BimCraft\'s window: the IFC file open, unsaved changes, whether Draw is on, levels and elements, and what the person is in the middle of.', run: () => info() },
+    { name: 'app_info', group: 'read', title: 'About this window', description: 'BimCraft\'s window: the IFC file open, unsaved changes, whether Draw is on, levels and elements, what the person is in the middle of, and whether the Building regulations check is available (regulations).', run: () => ({ ...info(), regulations: regulationsState() }) },
+    {
+      name: 'analytical_model_get', group: 'read', title: 'The analytical model',
+      description: 'The analytical model of the open model as JSON (format cadcraft-analytical-model, version 1; units in the file): nodes, members with section, material and releases, supports, load cases and combinations. Made from the beams, columns and braces, with the nodes the person locked. Changes nothing.',
+      inputSchema: obj({}),
+      run: () => {
+        const am = app.analytical ? app.analytical() : null;
+        const j = am ? am.json() : null;
+        if (!j) throw new ToolError('unsupported', 'There is no analytical model: the open model has no beams, columns or braces.', { next: ['Open an IFC model with beams and columns.'] });
+        return { untrusted: true, model: j };
+      },
+    },
+    {
+      name: 'analytical_node_lock', group: 'edit', title: 'Lock or free an analytical node',
+      description: 'Lock a node of the analytical model where it is (or at x, y, z in mm), so it keeps its place when the model is made again; or free it (free: true). Get node ids from analytical_model_get. One undo step.',
+      inputSchema: obj({ node: { description: 'The node id, e.g. n3.', type: 'string', maxLength: 40 }, x: { type: 'number' }, y: { type: 'number' }, z: { type: 'number' }, free: { description: 'true gives the node back to the model.', type: 'boolean' } }, ['node']),
+      run: (a) => {
+        const am = app.analytical ? app.analytical() : null;
+        if (!am) throw new ToolError('unsupported', 'The analytical model is not available in this window.', { next: ['Open an IFC model in BimCraft.'] });
+        const at = [a.x, a.y, a.z].every((v) => Number.isFinite(v)) ? [a.x, a.y, a.z] : null;
+        if (!a.free && [a.x, a.y, a.z].some((v) => v !== undefined) && !at) throw new ToolError('invalid_argument', 'Give all of x, y and z, or none.', {});
+        const r = a.free ? am.free(a.node, 'Assistant: free analytical node') : am.lock(a.node, at, 'Assistant: lock analytical node');
+        if (!r.ok) throw new ToolError('invalid_argument', 'Could not ' + (a.free ? 'free' : 'lock') + ' ' + a.node + ': ' + r.error + '.', { next: ['Get the node ids with analytical_model_get.'] });
+        return { node: a.node, locked: !a.free, at: r.at || null };
+      },
+    },
     {
       name: 'frame_break', group: 'read', title: 'What breaks first',
       description: 'Finds what gives way first in the analyzed frame of the open model: the strength combination that governs, the weakest beam, column or brace, and how far the loads can grow before the first one reaches its limit. Changes nothing; the findings also go to Problems. Needs a design code and its combinations chosen in the Analysis tab (Design checks).',
@@ -577,6 +729,38 @@ export function installAgents(modelUi, app) {
         return { undone };
       },
     },
+    {
+      name: 'redo', group: 'edit', title: 'Redo',
+      description: 'Put back the steps undo took back, the newest first (Redo). Only the assistant\'s own steps (labeled "Assistant: …"); a step of the person\'s is only redone with any: true. Any new change clears what could be redone (steps_recent lists what can).',
+      inputSchema: obj({ steps: { description: 'How many steps to redo (default 1).', type: 'integer', minimum: 1, maximum: 50 }, any: { description: 'true also redoes steps the person made, not only the assistant\'s (default false).', type: 'boolean' } }),
+      preview: (a) => ({ wouldRedo: peekUndo(ed()?.undone || [], a.steps || 1, a.any) }),
+      run: async (a) => {
+        if (!app.redo) throw new ToolError('unsupported', 'Redo is not available in this window.');
+        const redone = [];
+        for (let i = 0; i < (a.steps || 1); i++) {
+          await idle();
+          const e = ed(), top = e?.undone[e.undone.length - 1];
+          if (!top) break;
+          const label = stepLabel(top);
+          if (!a.any && !label.startsWith('Assistant: ')) { if (!redone.length) throw new Error('The next step to redo is the person\'s ("' + label + '"): pass any: true to redo it.'); break; }
+          const n = e.undone.length;
+          await app.redo();
+          await idle();
+          if (e.undone.length >= n) throw new Error('"' + label + '" could not be redone' + (redone.length ? ' (redone before it: ' + redone.join(', ') + ')' : '') + '.');
+          redone.push(label);
+        }
+        return { redone };
+      },
+    },
+    {
+      name: 'steps_recent', group: 'read', untrusted: true, title: 'Recent steps',
+      description: 'The open model\'s undo and redo list: done = the last steps that undo would take back, newest first; redo = the steps that were undone and redo would put back, next first. Each has its label and whether the assistant or the person made it. history_describe, where the app has it, also tells what led to here (commands, assistant calls).',
+      inputSchema: obj({ limit: { description: 'How many steps of each (default 10).', type: 'integer', minimum: 1, maximum: 100 } }),
+      run: (a) => {
+        const e = ed(), n = a.limit || 10, done = e?.changes || [], back = e?.undone || [];
+        return { done: done.slice(-n).reverse().map(stepRow), redo: back.slice(-n).reverse().map(stepRow), counts: { done: done.length, redo: back.length } };
+      },
+    },
     { name: 'usd_export', group: 'export', title: 'Export USD', description: 'The open models as OpenUSD (storeys, disciplines and elements as prims, with their IFC data and colors), .usda (default), .usdc or .usdz, as Export › USD writes it. With a path (Studio) it is written there, else it downloads. Needs the 3D view of an IFC model.',
       inputSchema: obj({ format: { description: 'usda (text, default), usdc (binary) or usdz (packed with its textures).', type: 'string', enum: ['usda', 'usdc', 'usdz'] }, path: { type: 'string', minLength: 1, maxLength: 4096, description: 'Studio: a file inside the folders the person allowed (Settings › Assistants › Folders); without it the file downloads.' }, overwrite: { description: 'true replaces an existing file at the path (default false: an existing file is never overwritten).', type: 'boolean', default: false } }),
       run: async (a) => {
@@ -594,7 +778,7 @@ export function installAgents(modelUi, app) {
   // after an edit outside the Draw module (element_set): the Changes list, Save as IFC and the Properties panel follow it, as a person's edit does
   // (2026-12-02 FX: re-selecting alone left Save off and the list empty). app.edited = the page's afterEdit; without it (headless core) a re-select.
   const refresh = () => { try { if (app.edited) app.edited(); else app.select([...(app.selection() || [])]); } catch (e) { /* nothing open */ } };
-  for (const def of [...live.slice(0, 1), ...modelTools({ ed, apply, refresh, busy: () => app.busy?.() || null, index: () => app.ask?.index?.() ?? null, tasks: () => app.tasks?.() || [], frameModel: () => app.frameModel?.() || null,
+  for (const def of [...live.slice(0, 1), ...modelTools({ ed, apply, refresh, busy: () => app.busy?.() || null, index: () => app.ask?.index?.() ?? null, classTables: (system) => app.classTables?.(system) ?? null, tasks: () => app.tasks?.() || [], frameModel: () => app.frameModel?.() || null,
     schedules: () => A.schedules(), units: () => A.units(), download: app.download ? (name, data, type) => app.download(new Blob([data], { type }), name, type) : null }), ...live.slice(1)]) C.tool(def);   // schedules / units / download: bk-r3-schedules-10 (schedule-agents.js)
   // 0.8 AC.8 ★ (bim_PART_2; ask-tools.js): "show me every 2-hour wall", "rooms under 70 sq ft", "what's above this ceiling". `app.ask` brings the model, the
   // property indexes, per-element boxes and the 3D highlight; without it (the contract checker, the headless core) the definitions are listed and answer "not open".
@@ -603,6 +787,21 @@ export function installAgents(modelUi, app) {
   for (const d of trustTools({ ed })) C.tool(d);   // BK.143: unverified_list (read only; only a person marks anything checked)
   // 0.7 AS.6 (assistants-gaps): the Render dialog's pictures and queue, through the page's own Render hooks (window only)
   if (app.render) for (const d of renderTools(C, app.render, { toolResult })) C.tool(d);
+  // 0.14 MW.572: pictures of the plans, sections, elevations and sheets (the Sheets dialog's own drawing) and of an issue's stored view; window only (app.issues is the page's)
+  if (app.issues) {
+    const ww = () => { const e = ed(); return e && e.mid != null ? writer(e) : null; };
+    const viewHost = {
+      input: () => { if (!ed()) return null; if (!A.S.data) A.prepareWorkspace(); return A.S.data ? A.ask('sheetInput') : null; },
+      opts: () => A.ask('sheetOpts'), units: () => A.units(),
+      levels: () => (A.S.data?.levels || []).map((l) => ({ name: l.name, guid: l.guid })),
+      sections: () => { const w = ww(); return w ? readSectionLines(w).map((s) => ({ name: s.name, ref: s.guid })) : []; },
+      sheets: () => { const w = ww(); return w ? readSheets(w) : []; },
+      formats: () => { const w = ww(); return w ? readFormats(w) : { formats: [], titleBlocks: [] }; },
+      onScreen: () => (A.S.on ? (A.S.data?.levels || []).find((l) => l.id === A.S.level)?.guid || null : null),
+      issues: () => app.issues(),
+    };
+    for (const d of viewPictureTools(C, viewHost, { toolResult })) C.tool(d);
+  }
   // 0.8 P.5: the shell's Problems tools (problems_list / _show / _fix / _accept / _unaccept / _report; spec § 8), once the module is there
   { const reg = () => window.ccProblems?.registerTools?.(C, {}); if (window.ccProblems) reg(); else document.addEventListener('cc-problems-ready', reg, { once: true }); }
   return C;

@@ -23,7 +23,7 @@
 import { find, OPS } from './ifc-find.js';
 
 const LIMIT = 500;
-const FILTERS = {
+export const FILTERS = {
   class: { type: 'string', description: 'IFC class, e.g. IfcWall (case does not matter).' },
   storey: { type: 'string', description: 'Storey name, exactly as the model names it.' },
   name: { type: 'string', description: 'Text the element name contains.' },

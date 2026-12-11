@@ -26,6 +26,7 @@ export function keyOfRow(li) {
   if (d.pbSection) return 'section:' + d.pbSection;
   if (d.pbCallout) return 'callout:' + d.pbCallout;
   if (d.pbCopy) return 'callout:' + d.pbCopy;
+  if (d.pbDrafting) return 'drafting:' + d.pbDrafting;   // MW.236
   return null;
 }
 
@@ -34,7 +35,6 @@ export function mountFolderUi(h) {
   const S = { closed: new Set(), drag: null, menu: null, renaming: null, focus: null };
   const css = `
 .bc-pb-mode { display: flex; gap: .25rem; align-items: center; flex-wrap: wrap; margin: 0 0 .3rem; }
-.bc-pb-mode [aria-pressed="true"] { background: var(--action); color: #fff !important; -webkit-text-fill-color: #fff !important; }
 .bc-pb ul.bc-pb-ftree, .bc-pb ul.bc-pb-ftree ul { list-style: none; margin: 0; padding: 0 0 0 .9rem; display: grid; gap: .1rem; }
 .bc-pb ul.bc-pb-ftree { padding-left: 0; margin-bottom: .3rem; }
 .bc-pb .bc-pb-frow { display: flex; align-items: center; gap: .25rem; min-width: 0; }
@@ -160,6 +160,8 @@ export function mountFolderUi(h) {
       ...folderList().map((f) => ({ label: f.name, indent: f.depth - 1, checked: cur?.id === f.id, attrs: { 'data-pb-moveto': f.id }, run: () => move(key, f.id) })),
       { label: t('model.vf.menu.newtop'), attrs: { 'data-pb-menu-new': '' }, run: () => newFolder(null) }];
     if (cur) items.push('-', { label: t('model.vf.menu.up'), run: () => nudge('view', key, -1) }, { label: t('model.vf.menu.down'), run: () => nudge('view', key, 1) });
+    const extra = h.menuExtra?.(key) || [];   // MW.299: Set discipline / Set tag (view-schemes-ui.js)
+    if (extra.length) items.push('-', ...extra);
     openMenu(at, t('model.vf.menu.view'), items, returnTo);
   }
   function folderMenu(at, id, returnTo) {
@@ -185,7 +187,7 @@ export function mountFolderUi(h) {
     const mkFolder = (n) => {
       const open = !S.closed.has(n.id), total = n.views.length;
       const nameBtn = el('button', { type: 'button', className: 'bc-pb-go', 'data-pb-foldergo': n.id, 'aria-label': t('model.vf.folder.aria', { name: n.name, n: viewsIn(n.id).length }), onClick: () => { if (S.closed.has(n.id)) S.closed.delete(n.id); else S.closed.add(n.id); S.focus = n.id; h.rerender(); } }, icon(open ? 'bi-folder2-open' : 'bi-folder'), ' ' + n.name);
-      const menuBtn = el('button', { type: 'button', className: 'bc-pb-ic', 'data-pb-foldermenu': n.id, title: t('model.vf.menu'), 'aria-label': t('model.vf.menu') + ': ' + n.name, 'aria-haspopup': 'menu', onClick: (e) => { const r = e.currentTarget.getBoundingClientRect(); folderMenu({ x: r.left, y: r.bottom }, n.id, e.currentTarget); } }, icon('bi-three-dots'));
+      const menuBtn = el('button', { type: 'button', className: 'bc-pb-ic btn-icon-cc', 'data-pb-foldermenu': n.id, title: t('model.vf.menu'), 'aria-label': t('model.vf.menu') + ': ' + n.name, 'aria-haspopup': 'menu', onClick: (e) => { const r = e.currentTarget.getBoundingClientRect(); folderMenu({ x: r.left, y: r.bottom }, n.id, e.currentTarget); } }, icon('bi-three-dots'));
       const kids = [...n.children.map(mkFolder), ...n.views.map((k) => { filed.add(k); const li = rowByKey.get(k); li.setAttribute('role', 'treeitem'); li.setAttribute('aria-level', String(n.depth + 1)); return li; })];
       if (!kids.length) kids.push(el('li', { className: 'bc-pb-tag', role: 'none', 'data-pb-fempty': '' }, t('model.vf.empty')));
       return el('li', { role: 'treeitem', 'aria-expanded': open ? 'true' : 'false', 'aria-level': String(n.depth), 'data-pb-folder': n.id, 'data-pb-fdepth': String(n.depth), draggable: 'true' },

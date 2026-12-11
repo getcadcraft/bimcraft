@@ -65,7 +65,7 @@ export function mountNiche(modelUi) {
       });
       return el('label', { className: 'bc-mb-field' }, el('span', {}, label + ' '), i);
     };
-    const side = el('select', { className: 'bc-mb-select', 'data-niche-side': '' }, el('option', { value: '' }, t('niche.side.follow')), el('option', { value: 'left' }, t('niche.side.left')), el('option', { value: 'right' }, t('niche.side.right')));
+    const side = el('select', { className: 'bc-mb-select field-cc', 'data-niche-side': '' }, el('option', { value: '' }, t('niche.side.follow')), el('option', { value: 'left' }, t('niche.side.left')), el('option', { value: 'right' }, t('niche.side.right')));
     side.addEventListener('change', () => { N.face = side.value || null; });
     bar.append(el('div', { className: 'bc-modelbar-row', 'data-mopts': 'niche', hidden: true },
       len('width', 'data-niche-width', t('niche.width')), len('height', 'data-niche-height', t('niche.height')), len('sill', 'data-niche-sill', t('niche.sill')), len('depth', 'data-niche-depth', t('niche.depth')),

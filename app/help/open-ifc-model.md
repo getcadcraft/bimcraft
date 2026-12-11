@@ -3,7 +3,7 @@ title: Open an IFC model and look around in 3D
 summary: Open an IFC file, orbit, pan and zoom, and use Fit, Top, Front and Side to get your bearings.
 section: tasks
 order: 10
-keywords: ifc, 3d, orbit, pan, zoom, fit, top view, front view, side view, navigate, viewcube, camera
+keywords: ifc, 3d, orbit, pan, zoom, fit, top view, front view, side view, navigate, viewcube, camera, opening receipt, import report, fixed shape
 ---
 
 ## What you'll do
@@ -28,6 +28,43 @@ You need an `.ifc` file. Most BIM programs export one; in Revit it is **File > E
 - The {{ui:File}} panel on the left: the file name, size, IFC schema (for example IFC2X3 or IFC4), project name, phase, the program it was exported from, author, export date, and element and triangle counts.
 - The {{ui:Storeys}} and {{ui:Elements}} lists under it.
 - The status line: "Opened *file name*: *n* elements in *s* s".
+
+## The opening receipt
+
+This is in the lab build.
+
+When you open a model that has walls BimCraft did not write, a small panel called {{ui:Opening receipt}} shows how its walls and openings arrived. It appears by itself, just after the model has opened. A model whose walls were all written by BimCraft does not show it by itself. There is no setting to change this, and the receipt changes no settings.
+
+Close it with {{ui:Close}}, or press {{key:Esc}} while you are working in the panel. To see it again, for any model:
+
+- In the PRO-cad1 Ribbon layout, open the {{ui:File}} tab and choose {{ui:Opening receipt}}.
+- In a layout with a menu bar, choose {{ui:File}} › {{ui:Opening receipt}}.
+- In the classic layout, click the {{ui:Opening receipt}} button below the {{ui:Model tree}} in the left panel. If you do not see it, click the {{ui:Model tree}} heading to open that part of the panel.
+
+1. Read the three wall numbers, then the four opening numbers.
+2. Click a number. It selects those elements in the 3D view and the tree, and names up to 30 of them under the row.
+3. To keep the result, click {{ui:Save as text}} or {{ui:Save as CSV}}.
+
+| Walls | What it means |
+|---|---|
+| {{ui:Can be edited as walls}} | Walls drawn with BimCraft. The drawing tools change their length, thickness and place. A wall made in another program is not counted here, even when the file states its center line and thickness |
+| {{ui:Fixed shape}} | Shown as the shape the file holds, and listed in the schedules. You can copy, cut, paste and delete them and edit their properties; the drawing tools do not change their length or thickness, or move them |
+| {{ui:No shape}} | Nothing is drawn for them. They stay in the file when you save it |
+
+Under {{ui:Fixed shape}} the receipt counts what the file still states: how many have both a center line and a layer thickness, how many have no center line or no layer thickness, and how many have a faceted or clipped body. One wall can be in several of these.
+
+| Openings | What it means |
+|---|---|
+| {{ui:Cut a wall and hold a door or window}} | The file links the opening to its wall and to the door or window in it |
+| {{ui:Cut a wall, no door or window}} | An empty opening. This can be intended, such as a passage |
+| {{ui:Belong to no wall}} | The file does not say what the opening cuts |
+| {{ui:Cut something other than a wall}} | A hole in a floor or roof, for example. Not a fault |
+
+Openings have no shape of their own in the 3D view, so their numbers select the doors and windows in them, or the elements they cut. Doors and windows are counted as {{ui:In an opening}} or {{ui:In no opening}}.
+
+{{ui:Save as text}} saves the counts. {{ui:Save as CSV}} saves one line for each wall, opening, door and window, with its number in the file, its GlobalId, name, kind and group.
+
+**What it does not judge.** The counts come from what the file states: no shapes are compared and nothing is guessed. The receipt does not say whether the design is right, does not cover slabs, roofs, stairs or services, repairs nothing, and is not saved in the model.
 
 ## Moving around
 
@@ -70,3 +107,5 @@ Three small buttons just above the view cube pick how the model is drawn: {{ui:S
 ## Next
 
 [Pick an element and read its properties](topic:inspect-element).
+
+To change a file before you pass it on (move it to the origin, keep one storey, remove property sets): [IFC fix-ups](topic:ifc-fix-ups).

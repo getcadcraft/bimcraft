@@ -23,13 +23,18 @@
  * own (with items(snap)), name(key), buttons(kit) → toolbar buttons, panel() → an element under the toolbar, hint(tool) → words,
  * bounds(b), draw(kit), down(p, e) / move(p, e) / up(e) / dblclick(p, e) / context(p, e) / remove() / escape() → true when it took it.
  */
-import { frameOf, viewItemsOf, moveWallInView, moveOpeningInView, moveLevelInView, wallInView, openingInView, levelInView, readViewDims, addViewDim, removeViewDim, snapTargets, snapTo, readViewNotes, addViewNote, changeViewNote, removeViewNote } from './elev-edit.js';
+import { frameOf, viewItemsOf, moveWallInView, moveOpeningInView, moveLevelInView, wallInView, openingInView, levelInView, readViewDims, addViewDim, removeViewDim, snapTargets, snapTo, readViewNotes, addViewNote, changeViewNote, removeViewNote, removeViewItems } from './elev-edit.js';
+import { annoState, applyAnnoOnlyView, viewBoxPick, FADE_GREY } from './anno-only.js';   // MW.77: Annotations only in a section or elevation
 import { removeWalls, removeOpenings, snapshotModel } from './model-ops.js';
 import { readSectionLines, elevationMarkerOf } from './res-sheets.js';
 import { elevationDirs } from './res-views.js';
 import { ModelWriter } from './model-write.js';
 import { fmtLen } from './model-units.js';
 import { el } from './ui-util.js';
+import { setViewHand } from './pens.js';
+import { lookFaces, lookFill } from './looks.js';   // MW.63: the look this view shows
+import { HAND_KEYS, handSegStrokes, handStrokes, passLook } from './hand-lines.js';
+import { handContext } from './hand-views.js';   // MW.69: an elevation or a section drawn by hand
 
 const CSS = `.bc-ev-host { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; top: 0; display: flex; flex-direction: column; gap: .35rem; padding: .5rem .75rem .6rem; overflow: auto; scrollbar-gutter: stable; color: var(--ink); background: var(--sheet, #fff); }
 .bc-ev-host > .bc-h { margin: 0; font-size: var(--fs-md, 1rem); }
@@ -40,7 +45,6 @@ const CSS = `.bc-ev-host { position: absolute; z-index: 2; left: 0; right: 0; bo
 .bc-ev-notebox { display: grid; gap: .35rem; padding: .5rem; border: var(--pen-1, 1px) solid var(--line); background: var(--sheet, #fff); }
 .bc-ev-notebox textarea { background: #fff; color: #111; }
 .bc-ev-bar { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; margin-bottom: .4rem; }
-.bc-ev-bar [aria-pressed="true"] { background: var(--action); color: var(--sheet, #fff); border-color: var(--action); }
 .bc-ev-stage:focus { outline: none; }
 .bc-ev-stage { border: var(--pen-1, 1px) solid var(--line); background: var(--sheet, #fff); position: relative; touch-action: none; }
 .bc-ev-stage svg { width: 100%; height: 100%; display: block; }
@@ -56,7 +60,11 @@ const CSS = `.bc-ev-host { position: absolute; z-index: 2; left: 0; right: 0; bo
 .bc-ev-stage .ev-notehit { cursor: move; }
 .bc-ev-stage .ev-dimln { stroke: var(--ink-2, #666); vector-effect: non-scaling-stroke; stroke-width: 1; }
 .bc-ev-stage .ev-dimhit { stroke: transparent; stroke-width: 10; vector-effect: non-scaling-stroke; cursor: pointer; }
-.bc-ev-stage .ev-dim[aria-selected="true"] .ev-dimln { stroke: var(--action); stroke-width: 2; }`;
+.bc-ev-stage .ev-dim[aria-selected="true"] .ev-dimln { stroke: var(--action); stroke-width: 2; }
+.bc-ev-stage svg.ev-ao-fade .ev-ln { stroke: ${FADE_GREY}; }
+.bc-ev-stage svg.ev-ao-fade .ev-cut { fill: ${FADE_GREY}; opacity: 1; }
+.bc-ev-stage text.ev-picked { fill: var(--action); font-weight: 700; }
+.bc-ev-stage svg { user-select: none; }`;
 
 export function mountElevEdit(modelUi) {
   if (typeof document !== 'undefined' && !document.getElementById('bc-ev-css')) { const st = document.createElement('style'); st.id = 'bc-ev-css'; st.textContent = CSS; document.head.append(st); }
@@ -85,6 +93,22 @@ export function mountElevEdit(modelUi) {
     const [kind, ref] = [R.key.slice(0, R.key.indexOf(':')), R.key.slice(R.key.indexOf(':') + 1)];
     return ((kind === 'elevation' ? input.elevations : input.sections) || []).find((x) => x.ref === ref)?.view || null;
   }
+  /** MW.69: this view's Line style and Strength in its bar. */
+  function syncHand() {
+    const hs = R.dlg?.querySelector('[data-ev-hand]'), hr = R.dlg?.querySelector('[data-ev-handstr]'), w = W();
+    if (!hs || !w) return;
+    const h = handContext(w).hands.get(R.key) || null, on = !!h && h.hand !== 'ruled';
+    hs.value = on ? h.hand : '';
+    hr.value = String(Math.round((on ? h.strength : 0.6) * 100)); hr.disabled = !on;
+  }
+  function handControls() {
+    const hs = el('select', { className: 'bc-mb-select field-cc', 'data-ev-hand': '', 'aria-label': t('model.pens.hand') }, el('option', { value: '' }, t('model.pens.hand.ruled')), ...HAND_KEYS.map((k) => el('option', { value: k }, t('model.pens.hand.' + k))));
+    const hr = el('input', { type: 'range', min: 0, max: 100, step: 5, value: 60, 'data-ev-handstr': '', 'aria-label': t('model.pens.hand.strength'), title: t('model.pens.hand.strength') });
+    const put = (h) => { if (commit(setViewHand(R.key, h), t('model.pens.hand'))) draw(); };
+    hs.addEventListener('change', () => put(hs.value ? { hand: hs.value, strength: Number(hr.value) / 100 } : null));
+    hr.addEventListener('change', () => { if (hs.value) put({ hand: hs.value, strength: Number(hr.value) / 100 }); });
+    return el('label', { className: 'bc-ev-hand' }, el('span', {}, t('model.pens.hand')), ' ', hs, ' ', hr);
+  }
   const hint = (k, fill) => { const h = R.dlg?.querySelector('[data-ev-hint]'); if (h) h.textContent = t(k, fill); };
   const toolHint = () => { const own = plugged('hint', R.tool); if (own) { const h = R.dlg?.querySelector('[data-ev-hint]'); if (h) h.textContent = own; } else hint('model.ev.hint.' + R.tool); };
   function commit(o, label) {
@@ -93,6 +117,10 @@ export function mountElevEdit(modelUi) {
     if (why) { hint('model.ev.refused', { why }); A.host.status(why, true); }
     return !why;
   }
+  /** MW.77: the view's Annotations only state (session only; a wall's own face view has none). */
+  const ao = () => annoState(R.key && /^(elevation|section):/.test(R.key) ? R.key : null);
+  /** MW.77: is this one of the things a box took? */
+  const boxed = (kind, id) => !!R.sel?.many?.[kind].includes(id);
   function draw() {
     if (!R.dlg) return;
     const fr = frame();
@@ -112,35 +140,58 @@ export function mountElevEdit(modelUi) {
     const Y = (y) => -y;
     const g = S('g');
     let d = '';
-    for (const l of R.view?.lines || []) d += 'M' + l[0].toFixed(1) + ' ' + Y(l[1]).toFixed(1) + 'L' + l[2].toFixed(1) + ' ' + Y(l[3]).toFixed(1);
+    const LV = R.key ? globalThis.bimcraftViewLooks?.legendFor?.(R.key) : null;   // MW.63: a look on: the faces seen (far to near) and the cut in the look's colour, under the lines
+    for (const f of lookFaces(R.view, LV)) g.append(S('path', { class: 'ev-look', 'data-ev-look': '', fill: f.color, 'fill-rule': 'evenodd', stroke: 'none', 'pointer-events': 'none', d: f.polys.map((p) => 'M' + p.map((q) => q[0].toFixed(1) + ' ' + Y(q[1]).toFixed(1)).join('L') + 'Z').join('') }));
+    // MW.77: what this view draws, reduced while Annotations only is on; the door, window and finish tools still find the walls they work on
+    const st = ao(), on = st.mode !== 'off', modelTool = on && R.tool !== 'select';
+    const parts = applyAnnoOnlyView({ lines: R.view?.lines || [], cuts: R.view?.cuts || [], walls: R.items.walls, openings: R.items.openings, levels: R.items.levels, notes: R.notes, dims: R.dims }, st);
+    if (modelTool) { parts.walls = R.items.walls; parts.openings = R.items.openings; }
+    if (on && (R.sel?.wall || R.sel?.opening)) R.sel = null;
+    svg.classList.toggle('ev-ao-fade', st.mode === 'fade');
+    if (on) { svg.dataset.evAo = st.mode; svg.dataset.evAoKind = st.kind; } else { delete svg.dataset.evAo; delete svg.dataset.evAoKind; }
+    // MW.69: drawn by hand (view.hand, the same strokes and seed as the sheets): lines and cut outlines; the cut's fill stays ruled
+    const H = R.view?.hand ? { ...R.view.hand, paper: 1 / (R.view.scale > 0 ? R.view.scale : 50) } : null;
+    if (!H) for (const l of parts.lines) d += 'M' + l[0].toFixed(1) + ' ' + Y(l[1]).toFixed(1) + 'L' + l[2].toFixed(1) + ' ' + Y(l[3]).toFixed(1);
     if (d) g.append(S('path', { class: 'ev-ln', d }));
-    for (const c of R.view?.cuts || []) for (const lp of c.loops || []) {
+    for (const c of parts.cuts) for (const lp of c.loops || []) {
       const pts = [];
       // walls-shape-10: a cut's loop comes as points [[x, y]…] (res-views.js chain) or as flat numbers; a section that cut a wall threw here
       if (Array.isArray(lp[0])) for (const q of lp) pts.push(q[0].toFixed(1) + ',' + Y(q[1]).toFixed(1));
       else for (let i = 0; i + 1 < lp.length; i += 2) pts.push(lp[i].toFixed(1) + ',' + Y(lp[i + 1]).toFixed(1));
-      if (pts.length > 2) g.append(S('polygon', { class: 'ev-cut', points: pts.join(' ') }));
+      if (pts.length > 2) g.append(S('polygon', { class: 'ev-cut', points: pts.join(' '), ...(lookFill(LV, c.key) ? { style: 'fill:' + lookFill(LV, c.key), 'data-ev-look-cut': '' } : {}) }));
     }
+    if (H) {
+      const draw = (strokes, w) => {
+        for (const pass of [0, 1]) {
+          const P = passLook(H.hand, pass), dd = strokes.filter((s) => s.pass === pass).map((s) => 'M' + s.pts.map((q) => q[0].toFixed(1) + ' ' + Y(q[1]).toFixed(1)).join('L')).join('');
+          if (dd) g.append(S('path', { class: 'ev-ln', 'data-ev-handln': '', d: dd, style: 'stroke-width:' + (w * P.wMul).toFixed(2) + ';opacity:' + P.alpha.toFixed(2) }));
+        }
+      };
+      draw(parts.lines.flatMap((l) => handSegStrokes(l.slice(0, 4), H)), 1);
+      draw(parts.cuts.flatMap((c) => (c.loops || []).flatMap((lp) => handStrokes(Array.isArray(lp[0]) ? lp : Array.from({ length: lp.length >> 1 }, (_, i) => [lp[2 * i], lp[2 * i + 1]]), true, H))), 1.75);
+    }
+    syncHand();
     const fs = Math.max(120, vb[2] / 90);
-    for (const lv of R.items.levels) {
+    for (const lv of parts.levels) {
       g.append(S('line', { class: 'ev-lv', x1: vb[0], x2: vb[0] + vb[2], y1: Y(lv.y), y2: Y(lv.y) }));
-      const tx = S('text', { x: vb[0] + fs * 0.4, y: Y(lv.y) - fs * 0.3, 'font-size': fs }); tx.textContent = lv.name + '  ' + L(lv.y + R.F.base); g.append(tx);
-      g.append(S('line', { class: 'ev-lvhit', 'data-ev-level': lv.guid, x1: vb[0], x2: vb[0] + vb[2], y1: Y(lv.y), y2: Y(lv.y), 'aria-selected': R.sel?.level === lv.guid ? 'true' : 'false' }));
+      const tx = S('text', { class: boxed('levels', lv.guid) ? 'ev-picked' : null, x: vb[0] + fs * 0.4, y: Y(lv.y) - fs * 0.3, 'font-size': fs }); tx.textContent = lv.name + '  ' + L(lv.y + R.F.base); g.append(tx);
+      g.append(S('line', { class: 'ev-lvhit', 'data-ev-level': lv.guid, x1: vb[0], x2: vb[0] + vb[2], y1: Y(lv.y), y2: Y(lv.y), 'aria-selected': R.sel?.level === lv.guid || boxed('levels', lv.guid) ? 'true' : 'false' }));
     }
-    for (const w of R.items.walls) g.append(S('rect', { class: 'ev-hit', 'data-ev-wall': w.guid, x: w.x0, y: Y(w.y1), width: Math.max(1, w.x1 - w.x0), height: Math.max(1, w.y1 - w.y0), 'aria-selected': R.sel?.wall === w.guid ? 'true' : 'false' }));
-    for (const o of R.items.openings) g.append(S('rect', { class: 'ev-hit', 'data-ev-opening': o.guid, 'data-ev-kind': o.kind, x: o.x0, y: Y(o.y1), width: Math.max(1, o.x1 - o.x0), height: Math.max(1, o.y1 - o.y0), 'aria-selected': R.sel?.opening === o.guid ? 'true' : 'false' }));
-    for (const n of R.notes) { const tx = S('text', { class: 'ev-notehit', 'data-ev-note': n.id, x: n.x, y: Y(n.y), 'font-size': fs * 1.1, 'font-weight': R.sel?.note === n.id ? '700' : '400' }); tx.textContent = n.text; g.append(tx); }
-    for (const dm of R.dims) {
+    for (const w of parts.walls) g.append(S('rect', { class: 'ev-hit', 'data-ev-wall': w.guid, x: w.x0, y: Y(w.y1), width: Math.max(1, w.x1 - w.x0), height: Math.max(1, w.y1 - w.y0), 'aria-selected': R.sel?.wall === w.guid ? 'true' : 'false' }));
+    for (const o of parts.openings) g.append(S('rect', { class: 'ev-hit', 'data-ev-opening': o.guid, 'data-ev-kind': o.kind, x: o.x0, y: Y(o.y1), width: Math.max(1, o.x1 - o.x0), height: Math.max(1, o.y1 - o.y0), 'aria-selected': R.sel?.opening === o.guid ? 'true' : 'false' }));
+    for (const n of parts.notes) { const tx = S('text', { class: boxed('notes', n.id) ? 'ev-notehit ev-picked' : 'ev-notehit', 'data-ev-note': n.id, x: n.x, y: Y(n.y), 'font-size': fs * 1.1, 'font-weight': R.sel?.note === n.id ? '700' : '400' }); tx.textContent = n.text; g.append(tx); }
+    for (const dm of parts.dims) {
       const horiz = dm.a[1] === dm.b[1], o = vb[2] * 0.03 * (dm.off >= 0 ? 1 : -1), tk = fs * 0.5;
       const A = horiz ? [dm.a[0], dm.a[1] + o] : [dm.a[0] - o, dm.a[1]], B = horiz ? [dm.b[0], dm.b[1] + o] : [dm.b[0] - o, dm.b[1]];
-      const sel = R.sel?.dim === dm.id;
+      const sel = R.sel?.dim === dm.id || boxed('dims', dm.id);
+      dm.line = [A, B];   // MW.77: where its line is drawn, for the box
       const dg = S('g', { 'data-ev-dim': dm.id, class: 'ev-dim', 'aria-selected': sel ? 'true' : 'false' });
       dg.append(S('line', { class: 'ev-dimhit', x1: A[0], y1: Y(A[1]), x2: B[0], y2: Y(B[1]) }), S('line', { class: 'ev-dimln', x1: dm.a[0], y1: Y(dm.a[1]), x2: A[0], y2: Y(A[1]) }), S('line', { class: 'ev-dimln', x1: dm.b[0], y1: Y(dm.b[1]), x2: B[0], y2: Y(B[1]) }), S('line', { class: 'ev-dimln', x1: A[0], y1: Y(A[1]), x2: B[0], y2: Y(B[1]) }));
       for (const q of [A, B]) dg.append(S('line', { class: 'ev-dimln', x1: q[0] - tk, y1: Y(q[1]) + tk, x2: q[0] + tk, y2: Y(q[1]) - tk }));
       const tx = S('text', { x: (A[0] + B[0]) / 2, y: Y((A[1] + B[1]) / 2) - fs * 0.3, 'font-size': fs, 'text-anchor': 'middle', 'font-weight': sel ? '700' : '400' }); tx.textContent = L(dm.len);
       dg.append(tx); g.append(dg);
     }
-    for (const p of plugins) { try { p.draw?.({ g, vb, fs, Y }); } catch (e) { console.error(e); } }
+    if (!on) for (const p of plugins) { try { p.draw?.({ g, vb, fs, Y }); } catch (e) { console.error(e); } }   // MW.77: what a plug-in draws is the model's
     svg.replaceChildren(g, S('g', { 'data-ev-ghost': '' }));
     R.dlg.querySelector('[data-ev-tool="wall"]').disabled = R.F.kind !== 'section';
     for (const k of ['door', 'window', 'note', 'level', 'dim']) { const b0 = R.dlg.querySelector('[data-ev-tool="' + k + '"]'); if (b0) b0.disabled = R.F.kind === 'wall'; }   // a wall's own face view: its shape only
@@ -148,10 +199,16 @@ export function mountElevEdit(modelUi) {
   }
   const at = (e) => { const svg = R.dlg.querySelector('[data-ev-svg]'), m = svg.getScreenCTM(); if (!m) return [0, 0]; const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()); return [p.x, -p.y]; };
   const snap10 = (v) => Math.round(v / 10) * 10;
+  // MW.331 (guides-views-ui.js): guide lines are snap targets for the dimension tool, for a section's wall and for what is dragged
+  const snapT = () => { const T = snapTargets(R.items); for (const p of plugins) { try { const x = p.targets?.(); if (x) { T.xs.push(...x.xs); T.ys.push(...x.ys); } } catch (e) { console.error(e); } } return T; };
+  const gsnap = (v, axis) => { for (const p of plugins) { try { const r = p.snapTo?.(v, axis); if (typeof r === 'number') return r; } catch (e) { console.error(e); } } return snap10(v); };
+  const adjusted = (dx, dy) => { for (const p of plugins) { try { const r = p.adjust?.(R.sel, R.items, dx, dy); if (r) return r; } catch (e) { console.error(e); } } return { dx, dy }; };
   function down(e) {
     const p = at(e), tg = e.target;
     e.currentTarget.closest?.('.bc-ev-stage')?.focus({ preventScroll: true });
-    if (plugged('down', p, e)) return;
+    const only = R.tool === 'select' && ao().mode !== 'off';   // MW.77: Select takes annotations only
+    if (only && e.shiftKey && e.button === 0) { e.preventDefault(); window.getSelection?.()?.removeAllRanges(); R.box = { from: p, at: p }; e.currentTarget.setPointerCapture?.(e.pointerId); return; }   // MW.77: Shift + drag: the annotations in a box
+    if (!only && plugged('down', p, e)) return;
     if (R.tool === 'select') {
       const dim = tg.closest?.('[data-ev-dim]')?.dataset.evDim, wall = tg.closest?.('[data-ev-wall]')?.dataset.evWall, op = tg.closest?.('[data-ev-opening]')?.dataset.evOpening, lv = tg.closest?.('[data-ev-level]')?.dataset.evLevel, nt = tg.closest?.('[data-ev-note]')?.dataset.evNote;
       R.sel = dim ? { dim } : op ? { opening: op } : wall ? { wall } : nt ? { note: nt } : lv ? { level: lv } : null;
@@ -162,7 +219,7 @@ export function mountElevEdit(modelUi) {
     if (R.tool === 'wall') {
       if (!R.a) { R.a = p; hint('model.ev.hint.wall2'); return; }
       const a = R.a; R.a = null;
-      commit(wallInView(R.F, A.S.data, { x0: snap10(a[0]), x1: snap10(p[0]), y: a[1] }), t('model.tool.wall'));
+      commit(wallInView(R.F, A.S.data, { x0: gsnap(a[0], 'x'), x1: gsnap(p[0], 'x'), y: a[1] }), t('model.tool.wall'));
       return;
     }
     if (R.tool === 'door' || R.tool === 'window') {
@@ -178,7 +235,7 @@ export function mountElevEdit(modelUi) {
       return;
     }
     if (R.tool === 'dim') {
-      const T = snapTargets(R.items), q = [snapTo(p[0], T.xs), snapTo(p[1], T.ys)];
+      const T = snapT(), q = [snapTo(p[0], T.xs), snapTo(p[1], T.ys)];
       if (!R.a) { R.a = q; hint('model.ev.hint.dim2'); return; }
       const a = R.a; R.a = null;
       if (commit(addViewDim({ view: R.key, a, b: q }), t('model.ev.what.dim'))) setTool('dim');
@@ -187,27 +244,37 @@ export function mountElevEdit(modelUi) {
   function move(e) {
     const p = at(e);
     const ghost = R.dlg?.querySelector('[data-ev-ghost]');
+    if (R.box) { R.box.at = p; const f = R.box.from; ghost?.replaceChildren(S('rect', { class: 'ev-ghost', 'data-ev-box': '', x: Math.min(f[0], p[0]), y: -Math.max(f[1], p[1]), width: Math.abs(p[0] - f[0]), height: Math.abs(p[1] - f[1]) })); return; }
     if (plugged('move', p, e)) return;
     if (R.tool === 'wall' && R.a && ghost) { ghost.replaceChildren(S('line', { class: 'ev-ghost', x1: R.a[0], y1: -R.a[1], x2: p[0], y2: -R.a[1] })); hint('model.ev.len', { len: L(Math.abs(p[0] - R.a[0])) }); return; }
     if (R.tool === 'dim' && R.a && ghost) {
-      const T = snapTargets(R.items), q = [snapTo(p[0], T.xs), snapTo(p[1], T.ys)], horiz = Math.abs(q[0] - R.a[0]) >= Math.abs(q[1] - R.a[1]);
+      const T = snapT(), q = [snapTo(p[0], T.xs), snapTo(p[1], T.ys)], horiz = Math.abs(q[0] - R.a[0]) >= Math.abs(q[1] - R.a[1]);
       ghost.replaceChildren(S('line', { class: 'ev-ghost', x1: R.a[0], y1: -R.a[1], x2: horiz ? q[0] : R.a[0], y2: horiz ? -R.a[1] : -q[1] }));
       hint('model.ev.len', { len: L(horiz ? Math.abs(q[0] - R.a[0]) : Math.abs(q[1] - R.a[1])) }); return;
     }
     if (R.tool === 'level' && ghost) { ghost.replaceChildren(S('line', { class: 'ev-ghost', x1: R.vb[0], x2: R.vb[0] + R.vb[2], y1: -snap10(p[1]), y2: -snap10(p[1]) })); hint('model.ev.atheight', { h: L(snap10(p[1]) + R.F.base) }); return; }
     if (!R.drag || !ghost) return;
     R.drag.at = p;
-    const dx = snap10(p[0] - R.drag.from[0]), dy = snap10(p[1] - R.drag.from[1]);
+    const { dx, dy } = adjusted(snap10(p[0] - R.drag.from[0]), snap10(p[1] - R.drag.from[1]));
     const it = R.sel.wall ? R.items.walls.find((x) => x.guid === R.sel.wall) : R.sel.opening ? R.items.openings.find((x) => x.guid === R.sel.opening) : null;
     if (it) ghost.replaceChildren(S('rect', { class: 'ev-ghost', x: it.x0 + dx, y: -(it.y1 + (R.sel.opening && it.kind === 'window' ? dy : 0)), width: it.x1 - it.x0, height: it.y1 - it.y0 }));
     else if (R.sel.level) ghost.replaceChildren(S('line', { class: 'ev-ghost', x1: R.vb[0], x2: R.vb[0] + R.vb[2], y1: -((R.items.levels.find((l) => l.guid === R.sel.level)?.y || 0) + dy), y2: -((R.items.levels.find((l) => l.guid === R.sel.level)?.y || 0) + dy) }));
     hint(R.sel.level ? 'model.ev.dy' : 'model.ev.dx', { dx: L(dx), dy: L(dy) });
   }
   function up(e) {
+    if (R.box) {
+      const { from: a, at: b } = R.box; R.box = null;
+      const st = ao(), took = viewBoxPick(applyAnnoOnlyView({ levels: R.items.levels, notes: R.notes, dims: R.dims }, st), [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]);
+      const n = took.dims.length + took.notes.length + took.levels.length;
+      R.sel = n ? { many: took } : null;
+      draw();
+      hint('ao.boxed', { n });
+      return;
+    }
     if (plugged('up', e)) return;
     if (!R.drag) return;
     const d = R.drag; R.drag = null;
-    const dx = snap10(d.at[0] - d.from[0]), dy = snap10(d.at[1] - d.from[1]);
+    const { dx, dy } = adjusted(snap10(d.at[0] - d.from[0]), snap10(d.at[1] - d.from[1]));
     if (!dx && !dy) return;
     const snap = A.S.data;
     if (R.sel?.wall && dx) commit(moveWallInView(R.F, snap, R.sel.wall, dx), t('model.ev.what.wall'));
@@ -219,6 +286,13 @@ export function mountElevEdit(modelUi) {
     if (plugged('remove')) return;
     const s = R.sel;
     if (!s) { hint('model.ev.hint.nothing'); return; }
+    if (s.many) {   // MW.77: what a box took: the dimensions and notes go in one step; a level is not deleted here
+      const { dims, notes, levels } = s.many;
+      if (!dims.length && !notes.length) { hint('model.ev.nolevel'); return; }
+      R.sel = null;
+      if (commit(removeViewItems({ dims, notes }), t('ao.what')) && levels.length) hint('model.ev.nolevel');
+      return;
+    }
     if (s.wall) commit(removeWalls([s.wall]), t('model.ev.what.wall'));
     else if (s.opening) commit(removeOpenings([s.opening]), t('model.ev.what.opening'));
     else if (s.note) commit(removeViewNote(s.note), t('model.ev.what.note'));
@@ -245,10 +319,11 @@ export function mountElevEdit(modelUi) {
     box.focus();
   }
   function setTool(name) {
-    R.tool = name; R.a = null; R.drag = null;
+    R.tool = name; R.a = null; R.drag = null; R.box = null;
     for (const b of R.dlg.querySelectorAll('[data-ev-tool]')) b.setAttribute('aria-pressed', b.dataset.evTool === name ? 'true' : 'false');
     R.dlg.querySelector('[data-ev-ghost]')?.replaceChildren();
     for (const p of plugins) { try { p.toolChanged?.(name); } catch (e) { console.error(e); } }
+    if (ao().mode !== 'off') draw();   // MW.77: the walls come back to be picked for a tool that works on them
     toolHint();
   }
   const sigNow = () => [A.S.on ? 1 : 0, A.S.level, A.S.kind, A.S.callout || ''].join('|');
@@ -277,7 +352,9 @@ export function mountElevEdit(modelUi) {
       el('h2', { className: 'bc-h', id: 'bc-ev-h' }, t('model.ev.title', { name })),
       el('div', { className: 'bc-ev-bar' }, tool('select', 'bi-cursor'), tool('wall', 'bi-bricks'), tool('door', 'bi-door-open'), tool('window', 'bi-window'), tool('note', 'bi-fonts'), tool('level', 'bi-layers'), tool('dim', 'bi-rulers'),
         ...plugins.flatMap((p) => p.buttons?.({ setTool, icon }) || []),
-        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ev-delete': '', onClick: remove }, icon('bi-trash'), ' ' + t('model.ev.delete')),
+        /^(elevation|section):/.test(key) ? handControls() : null,
+        /^(elevation|section):/.test(key) && globalThis.bimcraftViewLooks ? el('label', { className: 'bc-ev-hand' }, el('span', {}, t('color.view.title')), ' ', globalThis.bimcraftViewLooks.control(key)) : null,   // MW.63
+        el('button', { type: 'button', className: 'btn-line btn-danger btn-sm-cc', 'data-ev-delete': '', onClick: remove }, icon('bi-trash'), ' ' + t('model.ev.delete')),
         el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ev-close': '', onClick: () => close() }, icon('bi-arrow-left'), ' ' + t('model.ev.backplan'))),
       el('p', { className: 'bc-muted bc-ev-hintrow' }, el('span', { 'data-ev-hint': '', 'aria-live': 'polite' })),   // a row of its own, two lines tall: a longer hint must not move the drawing under a drag
       ...plugins.map((p) => p.panel?.()).filter(Boolean),
@@ -298,7 +375,7 @@ export function mountElevEdit(modelUi) {
     const d = R.dlg;
     if (!d) return;
     ro?.disconnect(); ro = null;
-    R.dlg = null; R.key = null; R.sig = null; R.drag = null; R.a = null;
+    R.dlg = null; R.key = null; R.sig = null; R.drag = null; R.a = null; R.box = null;
     d.closest('.bc-plan')?.classList.remove('is-ev-view');
     d.remove();
     if (!quiet) { announce(); try { A.redrawOverlay?.(); } catch (e) { /* none */ } }
@@ -344,15 +421,16 @@ export function mountElevEdit(modelUi) {
   }
 
   A = modelUi.extend({
-    elevationEditButton: (key) => el('button', { type: 'button', className: 'bc-pb-ic', 'data-pb-elevedit': key, title: t('model.ev.open'), 'aria-label': t('model.ev.open'), onClick: () => open(key) }, icon('bi-pencil-square')),
+    elevationEditButton: (key) => el('button', { type: 'button', className: 'bc-pb-ic btn-icon-cc', 'data-pb-elevedit': key, title: t('model.ev.open'), 'aria-label': t('model.ev.open'), onClick: () => open(key) }, icon('bi-pencil-square')),
     elevationOpen: (key) => { open(key); return true; },
     elevationClose: () => { close(); return true; },
     elevationKey: () => R.key,
+    elevationRedraw: () => { if (R.dlg) draw(); return true; },   // MW.77: the Annotations only switch changed
     refresh() { if (R.dlg && R.sig !== sigNow()) { close(); return; } if (R.dlg && !R.drag) draw(); },
     // the plan draws a mark for each default elevation (the same circle and pointer a placed elevation has, the pointer filled)
     scene(scene) {
       for (const mk of defaultMarks()) {
-        scene.symbols.push({ key: mk.key, mark: true, lines: [...mk.ring, [mk.p1[0], mk.p1[1], mk.tip[0], mk.tip[1]], [mk.p2[0], mk.p2[1], mk.tip[0], mk.tip[1]], [mk.p1[0], mk.p1[1], mk.p2[0], mk.p2[1]]], solid: [[mk.p1, mk.p2, mk.tip]], dashed: [], poly: [[mk.box[0], mk.box[1]], [mk.box[2], mk.box[1]], [mk.box[2], mk.box[3]], [mk.box[0], mk.box[3]]] });
+        scene.symbols.push({ key: mk.key, mark: true, legend: 'elevation', lines: [...mk.ring, [mk.p1[0], mk.p1[1], mk.tip[0], mk.tip[1]], [mk.p2[0], mk.p2[1], mk.tip[0], mk.tip[1]], [mk.p1[0], mk.p1[1], mk.p2[0], mk.p2[1]]], solid: [[mk.p1, mk.p2, mk.tip]], dashed: [], poly: [[mk.box[0], mk.box[1]], [mk.box[2], mk.box[1]], [mk.box[2], mk.box[3]], [mk.box[0], mk.box[3]]] });
         scene.rooms.push({ key: mk.key, at: mk.m, label: [mk.letter] });
       }
     },
@@ -374,6 +452,7 @@ export function mountElevEdit(modelUi) {
   A.root.addEventListener('change', backToPlan);
   /** walls-shape-10: add a plug-in (see the header); → what it may use. */
   const plug = (p) => { plugins.push(p); return { R, A, S, L, at, snap10, draw, commit, setTool, hintText: (s0) => { const h = R.dlg?.querySelector('[data-ev-hint]'); if (h) h.textContent = s0; }, writer: W }; };
+  window.addEventListener('bimcraft-look', () => { if (R.dlg) draw(); });   // MW.63
   window.bimcraftElevEdit = { state: R, open, close, draw, plug };
   return { open, close, plug };
 }

@@ -3,7 +3,7 @@ title: Analyze the structural frame
 summary: Forces, reactions and deflections of the model's beams, columns and braces under load cases and combinations you set, kept in the IFC. An analysis aid, not a code check.
 section: tasks
 order: 60
-keywords: analysis, units, feet and inches, display unit, structural analysis, design checks, utilisation, rolled, welded, AISC 360, EN 1993-1-1, frame analysis, analytical model, stiffness method, loads, load case, combination, dead load, live load, self weight, own weight, reactions, bending moment, shear, axial force, deflection, deflected shape, supports, pinned, fixed, release, report, pdf, csv, craftscript, frame3d, beams, columns, members, utilization
+keywords: total force, share a load, tank, equipment weight, several beams, analysis, units, feet and inches, display unit, structural analysis, design checks, utilisation, rolled, welded, AISC 360, EN 1993-1-1, frame analysis, analytical model, stiffness method, loads, load case, combination, dead load, live load, self weight, own weight, reactions, bending moment, shear, axial force, deflection, deflected shape, supports, pinned, fixed, release, report, pdf, csv, craftscript, frame3d, beams, columns, members, utilization
 ---
 
 The {{ui:Analysis}} tab on the right finds the forces in the open model's beams, columns and braces, the reactions at the column feet and how far the members bend, for the loads you give it.
@@ -22,15 +22,59 @@ The table lists each member's largest axial force, shears, bending moments, tors
 
 Each load and setting is one change in the {{ui:Changes}} list: {{ui:Undo}} takes it back, and {{ui:Save as IFC}} keeps them in the file (the project's `CadCraft_Analysis` property set), so the next time the model opens here its loads are still there.
 
+## One total force over several members
+
+This is in the lab build.
+
+A tank, a unit or a stack of goods that stands on several members can be typed as one number. In the Loads block choose the {{ui:Load}} {{ui:Total force over members}}, pick the members in the view, type the {{ui:Total force (kN)}}, choose a {{ui:Direction}} (down, or along X, Y or Z of the model) and how it is {{ui:Shared}}:
+
+- {{ui:By length}}: one line load, the total divided by the lengths added together, on every member. A longer member gets more.
+- {{ui:Equally}}: every member gets the same force, spread over its own length.
+
+For example, 24 kN on beams of 3, 4 and 5 m: by length they get 6, 8 and 10 kN (2 kN/m each); equally they get 8 kN each (2.667, 2 and 1.6 kN/m). The table under the form shows each member's length, share and line load, and the sum (lengths in your unit, forces in kN); press {{ui:Add load}}.
+
+The load stays one line in the list, with {{ui:Edit}} and {{ui:Delete}}: change the number and the shares follow. While editing you can remove a member in the table, or select members and press {{ui:Add the selected members}}, then {{ui:Save load}}. The shares are worked from the members as they are each time: if a member's length changes they change, and if a member is deleted the others carry the whole total, which the list and the report say. {{ui:Undo}} brings it back. If none of the members is left, the load is not applied.
+
+This is statics by a simple rule, **not by stiffness**: a stiffer member does not take more, and where the thing actually rests is not looked at. Each share is spread evenly over the member's whole length, along the true length of a sloping member. If that does not describe your case, give each member its own load. The report lists the total, the rule, each member's share and a check that the shares add up to the total. An edition of the app from before this feature opens the file without the total load and gives no message: check the loads there before relying on its results. If you change a load or an analysis setting there and save, the total load is no longer in the file.
+
 ## How the analytical model is made
 
 - Every IfcBeam, IfcColumn and IfcMember whose shape is one straight extrusion becomes a member on its section's centroid line. Its section properties come from the profile: I, U, L and T shapes, rectangles and tubes, circles and round tubes, or any closed outline (then the torsion constant is an estimate, said in the report). Anything else is left out and counted.
 - In a model, beams stop at a column's face and sit below the floor. Each member end is carried along its own line onto the axis of the member it frames into, when that axis is close (within about the size of the sections), and that member is split there. The report says how many ends moved.
 - **Column feet** nothing goes below are supports: fixed (the start) or pinned (held in place and against twisting, free to turn).
-- **Beam ends** are rigid or pinned by the {{ui:Beam ends with no connection}} rule; **braces** (IfcMember) are pinned at both ends. Pick one member to give its ends, or a column's foot, a rule of their own.
+- **Beam ends** are rigid or pinned by the {{ui:Beam ends with no connection}} rule; **braces** (IfcMember) are pinned at both ends. Pick one member, or several (a whole floor of beams), to give their ends, or the feet of columns, a rule of their own. A field reads **Mixed** when the picked members differ and changes nothing until you choose; a choice is written to every picked member in one undo step.
 - Materials by name: concrete (E = 30 GPa), timber (E = 11 GPa), otherwise steel (E = 200 GPa).
 
 If the frame can move without bending anything — a mechanism — the run stops and says where and which way.
+
+## Show the analytical model
+
+Switch on {{ui:Show the analytical model}} in the **Analytical model** block, before any run. The lines, nodes and supports the analysis would use are drawn over the building: blue lines are members, small crosses are nodes, a box is a fixed support, a triangle a pinned one, a small ring near an end is a released end. Each end that was carried onto the member it frames into has an orange line and a label with the distance moved. The block counts the nodes, members, supports, moved ends, locked nodes and members left out, and lists the moved ends; click a member to find it. The drawing is not a result: it follows the model when it changes.
+
+## Lock a node
+
+Pick a node, type the position you want (X, Y, Z in the display unit) and choose {{ui:Lock at this position}}. A locked node keeps that place whenever the model is made again, and is drawn with a red pin. A lock is matched by the spot where the model makes the node by itself (within 10 mm), so changing a beam elsewhere does not lose it; move the node along the axes it joins, because a node taken off every axis it joined leaves that member unconnected. {{ui:Free}} gives one node back, {{ui:Free all locked nodes}} all of them. Select members and choose {{ui:Leave out the selected members}} to take them out of the analysis; they are listed, can be found by a click and {{ui:Bring back}}. Locks and left-out members are kept with the analysis settings in the model file (one undo step each); a file without them opens as before. Dragging a node in the 3D view is not built: type its position.
+
+## Save it
+
+{{ui:Save analytical model (JSON)}} writes the model as a text file with the same nodes and members the block counts. Layout (format `cadcraft-analytical-model`, version 1):
+
+| Field | Holds |
+|---|---|
+| `format`, `version` | the layout name and its number |
+| `units` | length mm, force N, stress MPa, moment N*mm, density kg/m3, area mm2, inertia mm4, angle deg; global axes with Z up |
+| `releaseOrder` | the order of the six release flags: N, Vy, Vz, T, My, Mz |
+| `nodes` | `id`, `x`, `y`, `z` |
+| `members` | `id`, `ends` (two node ids), `section` (name, A, Iy, Iz, J), `material` (name, E, G, rho), `E`, `roll`, `releases` (`i`, `j`: six flags, true = free), `element` (the GlobalId of the beam, column or brace it came from) |
+| `supports` | `node`, `kind` (fixed, pinned, other), `fix` (six flags, true = held), optional `k` springs |
+| `cases`, `combinations` | the load cases (kind, own weight, loads) and the factors of each combination |
+| `notIncluded`, `counts` | slabs and walls (plates) and members left out are not in the file; the counts of nodes, members and supports |
+
+The assistant can read the same JSON (the analytical model tool) and lock or free a node.
+
+## In the IFC file
+
+{{ui:Include the analytical model in the IFC file}} writes the model into the open file as IFC structural analysis records: an analysis model, a point connection per node (with the held directions as a boundary condition), a curve member per member (its releases as boundary conditions on the member's connections, its section and material in the set CadCraft_Analytical) and the assignment of each member to the beam or column it came from. It is one undo step and is saved with the file; writing again replaces the earlier records. Springs, loads, slabs and walls are not written. When an IFC holds such records but has no beams, columns or braces of its own, the panel makes its model from them and says so; loads typed for drawn members are not carried onto such a model. When the file has both, the analysis uses the beams and columns and the panel says the file also holds the records. Records written by other programs beyond the sample files have not been tried, and curved members are still left out and counted. No solver is added.
 
 ## Cases, combinations, signs and the report
 
@@ -65,3 +109,7 @@ The {{ui:Design checks}} block (the same as DetailCraft's) takes a {{ui:Design c
 {{ui:Check members}} then checks each **rolled steel I-shape** with DetailCraft's checks (tension, compression with buckling, bending with lateral-torsional buckling, shear, bending with axial force, deflection; the clauses are in the report) and shows how much of its capacity it uses, colored on the model. It is an **aid until an engineer has reviewed it**.
 
 **Which members are checked.** An IFC profile does not say whether a steel I-shape is rolled or welded, so BimCraft calls it rolled only when its profile name (else the element's type name) is a size from the AISC W or S tables or the EN 10365 IPE, HEA or HEB tables (`W12x26`, `IPE 300`, `HEA200`, `HE 200 A`) **and** the depth, width, web and flange in the file match that size within 1 %. Every other I-shape (a plate girder, a size under another name, an edited size) is taken as welded and comes back **not checked**, as are tubes, angles, channels and other sections, slender parts and torsion. Check those members with an engineer.
+
+## Next
+
+- [Mark load-bearing elements and show only the structure](topic:load-bearing-and-structure-view)

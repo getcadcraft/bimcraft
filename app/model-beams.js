@@ -16,16 +16,62 @@
  *   placeBeams({ storey, segs: [{ a, b }], shape, width, depth, section, material, topLevel, topOffset, height }) → op (one undo step)
  *   changeBeam(guid, { a, b, shape, width, depth, section, material, topLevel, topOffset, height }) → op · removeBeams(guids) → op
  *   syncBeams(w) → n remade (the level their top follows moved)
+ * MW.271, beams cut back at columns (beam-cuts.js): the project switch and gap are CadCraft_BeamCuts (Cut, Gap) on the project
+ * (written in new buildings; absent = off); CadCraft_Beam CutA / CutB ('on' | 'off') overrides it at one end, CutPieces
+ * ("from:length;…", file units) is written while the body is cut. AX…BY and the Axis line stay center to center; the Body and
+ * Qto_BeamBaseQuantities (Length, NetVolume, GrossWeight) are the cut ones.
+ *   readBeams adds cutA, cutB, pieces [[from, length]] mm, netLen · readBeamCuts(w) → { cut, gap } · setBeamCuts({ cut, gap }) → op ·
+ *   syncBeamCuts(w) → n remade (model-ops.js op() runs it after every change) · columnsAt(w, beam) → the columns it can be cut by
  *   Errors: struct.err.beam.short (under 100 mm long), struct.err.beam.size (a side under 10 mm), struct.err.section.
  */
 import { op } from './model-ops.js';
+import { pinGuardProps } from './pin-core.js';   // MW.315
 import { readLevels } from './model-levels.js';
 import { ids, val } from './ifc-util.js';
 import { round } from './model-write.js';
-import { MATERIALS, memberSpec, profileDef, setTyping, setWeight } from './struct-types.js';
+import { MATERIALS, memberSpec, profileDef, setTyping, setWeight, sectionRecord } from './struct-types.js';
+import { readColumns } from './model-columns.js';
+import { beamPieces } from './beam-cuts.js';
+import { arcOf, arcLength, arcPoints, BULGE_MAX } from './model-arcs.js';   // MW.419: curved beams reuse the wall arc maths (read only)
 
 export const BEAM_PSET = 'CadCraft_Beam';
 export const BEAM_DEFAULTS = { shape: 'rect', width: 300, depth: 500, section: 'W12X26', material: 'concrete', topLevel: '', topOffset: 0, height: 3000 };
+/** MW.419: a beam along an arc in plan carries CadCraft_Beam.Bulge (tan(θ/4), + anticlockwise a → b, as a curved wall); 0 or absent = straight.
+ *  The body is the section swept along the arc in short straight pieces (chord error under 0.5 mm, at most 4° apart, upright). Length, Span and
+ *  volume are along the centre arc; column cuts are not made on a curved beam. Errors: struct.err.beam.arc (turns more than 270°),
+ *  struct.err.beam.radius (radius under half the section width). */
+export const beamArcPoints = (a, b, bulge) => { const k = arcOf(a, b, bulge); if (!k) return [a, b]; const step = Math.min(4 * Math.PI / 180, 2 * Math.acos(Math.max(0, 1 - 0.5 / k.R))); return [a, ...arcPoints(a, b, bulge, Math.max(step, 1e-4)), b]; };
+export const CUTS_PSET = 'CadCraft_BeamCuts';
+const END = (v) => (v === 'on' || v === 'off' ? v : '');
+const isTrue = (v) => v === true || /^(\.?T\.?|true)$/i.test(String(v ?? ''));
+const projectId = (w) => ids(w.api, w.mid, 'IFCPROJECT')[0];
+export function readBeamCuts(w) {
+  const p = projectId(w), ps = p ? w.readPset(p, CUTS_PSET) : null;
+  return { cut: !!ps && isTrue(ps.Cut), gap: ps ? Math.max(0, (Number(ps.Gap) || 0) * w.unitMm) : 0 };
+}
+export function setBeamCuts(ch) {
+  const c = { ...ch };
+  return op((w) => {
+    const cur = readBeamCuts(w), next = { ...cur, ...c };
+    if (!(next.gap >= 0 && next.gap <= 1000)) refuse('struct.err.beam.gap');
+    w.upsertPset(projectId(w), CUTS_PSET, [['Cut', 'IFCBOOLEAN', !!next.cut], ['Gap', 'IFCLENGTHMEASURE', round(w.u(next.gap))]]);
+    return { id: null, ids: [] };   // op() remakes the beams (syncBeamCuts)
+  });
+}
+/** The columns whose height overlaps the beam's depth, as beam-cuts.js takes them (a steel one by its section's width and depth). */
+export function columnsAt(w, beam, columns = readColumns(w), levels = readLevels(w)) {
+  const elev = (id) => levels.find((l) => l.id === id)?.elevation ?? 0;
+  const top = elev(beam.storey) + beam.top;
+  let depth = beam.depth;
+  try { depth = memberSpec(beam, w).depth; } catch (e) { /* the stored depth */ }
+  return columns.filter((c) => elev(c.storey) + (c.baseOffset || 0) < top - 1 && elev(c.storey) + c.h > top - depth + 1).map((c) => {
+    const sec = c.shape === 'steel' ? sectionRecord(c.section) : null;
+    return { guid: c.guid, at: c.at, angle: c.angle, shape: c.shape === 'round' ? 'round' : 'rect', width: sec?.b || sec?.bf || sec?.D || c.width, depth: sec?.h || sec?.d || sec?.D || c.depth };
+  });
+}
+const piecesFor = (w, b, top, cuts, columns, levels) => beamPieces(b.a, b.b, columnsAt(w, { ...b, top }, columns, levels), { cut: cuts.cut, gap: cuts.gap, cutA: END(b.cutA), cutB: END(b.cutB) });
+const isCut = (pieces, len) => !(pieces.length === 1 && pieces[0][0] < 0.5 && Math.abs(pieces[0][1] - len) < 0.5);
+const piecesText = (w, pieces, len) => (isCut(pieces, len) ? pieces.map(([f, l]) => round(w.u(f)) + ':' + round(w.u(l))).join(';') : '');
 const refuse = (key) => { throw Object.assign(new Error(key), { key }); };
 
 /** The beam's top above its own level: the level above (+ offset), else its fixed height. */
@@ -51,8 +97,13 @@ export function readBeams(w, storey = null) {
       shape: ps.Shape === 'steel' ? 'steel' : 'rect', width: U('Width'), depth: U('Depth'), section: String(ps.Section || ''),
       material: MATERIALS.includes(ps.Material) ? ps.Material : 'concrete', topLevel: String(ps.TopLevel || ''), topOffset: U('TopOffset'), height: U('Height'),
       typeName: String(w.readPset(id, 'Pset_BeamCommon')?.Reference || ''),
+      cutA: END(ps.CutA), cutB: END(ps.CutB), bulge: Number(ps.Bulge) || 0,
     };
-    b.len = Math.hypot(b.b[0] - b.a[0], b.b[1] - b.a[1]);
+    b.chord = Math.hypot(b.b[0] - b.a[0], b.b[1] - b.a[1]);
+    b.len = arcLength(b.a, b.b, b.bulge);
+    const cut = String(ps.CutPieces || '').split(';').map((p) => p.split(':').map((v) => Number(v) * w.unitMm)).filter((p) => p.length === 2 && p.every(Number.isFinite));
+    b.pieces = cut.length ? cut : [[0, b.len]];
+    b.netLen = b.pieces.reduce((s, p) => s + p[1], 0);
     b.top = topOf(levels, b);
     out.push(b);
   }
@@ -62,8 +113,12 @@ export function readBeams(w, storey = null) {
 function writeBeam(w, b) {
   const spec = memberSpec(b, w);
   if (!(spec.width >= 10) || !(spec.depth >= 10)) refuse('struct.err.beam.size');
-  const len = Math.hypot(b.b[0] - b.a[0], b.b[1] - b.a[1]);
+  const bulge = Number(b.bulge) || 0;
+  if (!Number.isFinite(bulge) || Math.abs(bulge) > BULGE_MAX + 1e-9) refuse('struct.err.beam.arc');
+  const arc = arcOf(b.a, b.b, bulge);
+  const len = arcLength(b.a, b.b, bulge);
   if (!(len >= 100)) refuse('struct.err.beam.short');
+  if (arc && arc.R < spec.width / 2) refuse('struct.err.beam.radius');
   const top = topOf(readLevels(w), b);
   const ang = Math.atan2(b.b[1] - b.a[1], b.b[0] - b.a[0]) * 180 / Math.PI;
   const st = w.api.GetLine(w.mid, b.storey, false);
@@ -77,27 +132,44 @@ function writeBeam(w, b) {
     w.movePlacement(w.api.GetLine(w.mid, id, false).ObjectPlacement.value, b.a[0], b.a[1], 0, ang);
   }
   // the section stands in a frame whose Z runs along the beam: the profile's X is across it, its Y is up
-  const frame = w.axisFrame([0, 0, top - spec.depth / 2], [1, 0, 0], [0, 1, 0]);
+  const pieces = arc ? [[0, len]] : piecesFor(w, b, top, readBeamCuts(w), readColumns(w), readLevels(w));   // MW.271: the solid stops at column faces
+  const net = pieces.reduce((s, p) => s + p[1], 0);
+  const c0 = Math.cos(ang * Math.PI / 180), s0 = Math.sin(ang * Math.PI / 180);
+  const loc = (p) => { const dx = p[0] - b.a[0], dy = p[1] - b.a[1]; return [dx * c0 + dy * s0, -dx * s0 + dy * c0]; };   // into the beam's own axes
+  const way = arc ? beamArcPoints(b.a, b.b, bulge).map(loc) : [[0, 0], [len, 0]];
+  const prof = profileDef(w, spec);
+  const body = arc
+    ? way.slice(1).map((q, i) => { const p = way[i], l = Math.hypot(q[0] - p[0], q[1] - p[1]); return w.extrudeAt(prof, w.axisFrame([p[0], p[1], top - spec.depth / 2], [(q[0] - p[0]) / l, (q[1] - p[1]) / l, 0], [-(q[1] - p[1]) / l, (q[0] - p[0]) / l, 0]), l); })
+    : pieces.map(([from, l]) => w.extrudeAt(profileDef(w, spec), w.axisFrame([from, 0, top - spec.depth / 2], [1, 0, 0], [0, 1, 0]), l));
   w.setShape(id, [
-    w.rep('body', 'Body', 'SweptSolid', [w.extrudeAt(profileDef(w, spec), frame, len)]),
-    w.rep('axis', 'Axis', 'Curve3D', [w.polyline3([[0, 0, top], [len, 0, top]])]),
+    w.rep('body', 'Body', 'SweptSolid', body),
+    w.rep('axis', 'Axis', 'Curve3D', [w.polyline3(way.map((p) => [p[0], p[1], top]))]),
   ]);
   setTyping(w, id, { cls: 'IFCBEAMTYPE', predefined: 'BEAM', name: spec.name, spec, material: spec.material, cardinal: 8 });
   w.upsertPset(id, 'Pset_BeamCommon', [['Reference', 'IFCIDENTIFIER', spec.name], ['Span', 'IFCPOSITIVELENGTHMEASURE', round(w.u(len))], ['Slope', 'IFCPLANEANGLEMEASURE', 0],
     ['IsExternal', 'IFCBOOLEAN', false], ['LoadBearing', 'IFCBOOLEAN', true]]);
-  w.upsertQto(id, 'Qto_BeamBaseQuantities', [['Length', 'length', len], ['CrossSectionArea', 'area', spec.area], ['NetVolume', 'volume', spec.area * len]]);
-  if (spec.mass > 0) setWeight(w, id, 'Qto_BeamBaseQuantities', spec.mass * len / 1000);
+  w.upsertQto(id, 'Qto_BeamBaseQuantities', [['Length', 'length', net], ['CrossSectionArea', 'area', spec.area], ['NetVolume', 'volume', spec.area * net]]);
+  if (spec.mass > 0) setWeight(w, id, 'Qto_BeamBaseQuantities', spec.mass * net / 1000);
   const U = (mm) => round(w.u(mm));
   w.upsertPset(id, BEAM_PSET, [
     ['Shape', 'IFCLABEL', spec.shape], ['Width', 'IFCLENGTHMEASURE', U(spec.width)], ['Depth', 'IFCLENGTHMEASURE', U(spec.depth)], ['Section', 'IFCLABEL', spec.section], ['Material', 'IFCLABEL', spec.material],
+    ...(bulge || w.readPset(id, BEAM_PSET)?.Bulge ? [['Bulge', 'IFCREAL', round(bulge, 9)]] : []),
     ['AX', 'IFCLENGTHMEASURE', U(b.a[0])], ['AY', 'IFCLENGTHMEASURE', U(b.a[1])], ['BX', 'IFCLENGTHMEASURE', U(b.b[0])], ['BY', 'IFCLENGTHMEASURE', U(b.b[1])],
+    ...(END(b.cutA) || w.readPset(id, BEAM_PSET)?.CutA ? [['CutA', 'IFCLABEL', END(b.cutA)]] : []), ...(END(b.cutB) || w.readPset(id, BEAM_PSET)?.CutB ? [['CutB', 'IFCLABEL', END(b.cutB)]] : []),
+    ...(isCut(pieces, len) || w.readPset(id, BEAM_PSET)?.CutPieces ? [['CutPieces', 'IFCTEXT', piecesText(w, pieces, len)]] : []),
     ['TopLevel', 'IFCLABEL', b.topLevel || ''], ['TopOffset', 'IFCLENGTHMEASURE', U(b.topOffset || 0)], ['Height', 'IFCLENGTHMEASURE', U(Number.isFinite(b.height) ? b.height : top)], ['UsedTop', 'IFCLENGTHMEASURE', U(top)],
   ]);
   return id;
 }
 
+/** MW.244: a beam made again with other settings inside a writer (match-props.js). */
+export function remakeBeam(w, b) { return writeBeam(w, b); }
+
+/** A new beam inside a writer (FX.883: Scan to BIM); b.storey = the level's express id. */
+export function writeBeamIn(w, b) { return writeBeam(w, { ...BEAM_DEFAULTS, ...b, id: null }); }
+
 export function placeBeams(spec) {
-  const s = { ...BEAM_DEFAULTS, ...spec, segs: (spec.segs || []).map((g) => ({ a: [g.a[0], g.a[1]], b: [g.b[0], g.b[1]] })) };
+  const s = { ...BEAM_DEFAULTS, ...spec, segs: (spec.segs || []).map((g) => ({ a: [g.a[0], g.a[1]], b: [g.b[0], g.b[1]], bulge: Number(g.bulge) || 0 })) };
   const guids = [];
   return op((w) => {
     const st = w.byGuid(s.storey);
@@ -105,7 +177,7 @@ export function placeBeams(spec) {
     const made = new Map(), out = [];
     s.segs.forEach((g, i) => {
       if (!guids[i]) guids[i] = val(w.guid());
-      const id = writeBeam(w, { ...s, id: null, guid: guids[i], storey: st, a: g.a, b: g.b });
+      const id = writeBeam(w, { ...s, id: null, guid: guids[i], storey: st, a: g.a, b: g.b, bulge: g.bulge });
       made.set(guids[i], id); out.push(id);
     });
     return { id: out[0] ?? null, ids: out, made };
@@ -117,6 +189,13 @@ export function changeBeam(guid, ch) {
   return op((w) => {
     const cur = readBeams(w).find((x) => x.guid === guid);
     if (!cur) refuse('model.err.gone');
+    {   // MW.315: a pinned beam keeps its heights (its top level, top offset and height)
+      const props = [];
+      if (c.topLevel !== undefined && (c.topLevel || '') !== (cur.topLevel || '')) props.push('topLevel');
+      if (Number.isFinite(c.topOffset) && Math.abs(c.topOffset - cur.topOffset) > 1e-6) props.push('topOffset');
+      if (Number.isFinite(c.height) && Math.abs(c.height - cur.height) > 1e-6) props.push('height');
+      pinGuardProps(w, cur.id, props);
+    }
     const id = writeBeam(w, { ...cur, ...c, id: cur.id });
     return { id, ids: [id] };
   });
@@ -137,6 +216,21 @@ export function syncBeams(w) {
   for (const b of beams) {
     const used = Number(w.readPset(b.id, BEAM_PSET)?.UsedTop) * w.unitMm;
     if (Math.abs(used - b.top) > 0.5) { writeBeam(w, b); n++; }
+  }
+  return n;
+}
+
+/** MW.271: beams whose cut no longer matches the columns and the project's setting are made again. */
+export function syncBeamCuts(w) {
+  let n = 0, beams = [];
+  try { beams = readBeams(w); } catch (e) { return 0; }
+  if (!beams.length) return 0;
+  const cuts = readBeamCuts(w), columns = readColumns(w), levels = readLevels(w);
+  for (const b of beams) {
+    if (b.bulge) continue;   // MW.419: a curved beam is not cut at columns
+    const want = piecesFor(w, b, b.top, cuts, columns, levels);
+    const same = want.length === b.pieces.length && want.every((p, i) => Math.abs(p[0] - b.pieces[i][0]) < 0.5 && Math.abs(p[1] - b.pieces[i][1]) < 0.5);
+    if (!same) { writeBeam(w, b); n++; }
   }
   return n;
 }

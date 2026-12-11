@@ -15,7 +15,7 @@ import { setMeasureMethod } from './quantity-ifc.js';
 export function methodPicker({ t, setting, commit }) {
   const own = new Map();            // office files loaded in this session, by id
   const tr = methodWords(t);
-  const pick = el('select', { className: 'bc-mb-select', 'data-qty-method-pick': '', 'aria-label': t('qty.method.title') });
+  const pick = el('select', { className: 'bc-mb-select field-cc', 'data-qty-method-pick': '', 'aria-label': t('qty.method.title') });
   const file = el('input', { type: 'file', accept: '.json,application/json', hidden: true, 'data-qty-method-file': '', 'aria-label': t('qty.method.load') });
   const load = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-qty-method-load': '', 'data-bs-toggle': 'tooltip', title: t('qty.method.load.tip') }, t('qty.method.load'));
   const line = el('p', { className: 'bc-muted', 'data-qty-method-line': '' });

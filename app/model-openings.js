@@ -14,6 +14,9 @@
  *   fitOffset(wall, width, offset, { gap }) → the offset clamped so the opening stays in the wall, or null when it can't
  *   openingSymbol(op, wall)  → { lines, arcs, thin, dashed, poly } plan symbol (swing arc, leaves, panels, sash lines)
  *
+ * 0.14 MW.153: a window with CadCraft_ProjectingWindow (projecting-window.js) has the box / bay / bow solids for its body instead
+ * of the flat parts; the opening in the wall is the same.
+ *
  * Offsets run along the wall from its start (the wall's own X) to the opening's near edge; `sill` is above the level's
  * floor; `face` is the side of the wall a door swings to (its left = +Y of the wall's axes, or its right) — for a window,
  * the side its frame sits on (the outside); `hand` is the end of the opening the hinges are at ('a' = towards the wall's
@@ -40,10 +43,14 @@ import { readLevels } from './model-levels.js';
 import { t as tr } from './i18n.js';
 import { FLOOR, openingAdvice, advise } from './draw-advice.js';   // 0.10 BK.73
 import { DOOR_TYPES, WINDOW_TYPES, openingType, openingTypeName, handKind } from './opening-types.js';
-import { familyFor, familyIndex, sizeTypeFor, evaluateFamily, bodyItems, sizeValues, evalCtx, readInstance, writeInstance, instanceValues } from './family-model.js';
+import { STYLES, familyFor, familyIndex, sizeTypeFor, evaluateFamily, bodyItems, sizeValues, evalCtx, readInstance, writeInstance, instanceValues } from './family-model.js';
 import { hostFrame, hostOffset, openingCut, wallGeom } from './model-arcs.js';
 import { SUNSHADE_PSET, cleanShade, shadeSolids, shadePlan } from './sunshade.js';   // 0.13 MW.113: a sunshade on a window
+import { PROJECT_PSET, refusal as projectRefusal, fitProject, projectSolids, projectPlan } from './projecting-window.js';   // 0.14 MW.153: a window standing out from its wall
+import { foreignNiche } from './niche-recess.js';   // MW.46: another program's box recess read as a niche
 import { typeFrame } from './ifc-place.js';   // 0.6 round 2 (bim-comforts_PART_2): openings in curved walls
+import { readStyles } from './opening-styles.js';   // 0.14 MW.563: named styles
+import { cleanDetail, kindSolids, barSolids, kindSymbol, pivotAt } from './opening-kinds.js';   // 0.14 MW.221: more kinds, glazing bars
 
 const IN = 25.4;
 export const DOOR_PSET = 'CadCraft_Door';
@@ -61,10 +68,12 @@ export function doorSill(w, host, sill) {
 }
 const PROUD = 10;   // the opening box stands this far out of each wall face, so the cut always goes through
 
-export { DOOR_TYPES, WINDOW_TYPES, openingType, openingTypeName, handKind } from './opening-types.js';
+export { DOOR_TYPES, WINDOW_TYPES, ROOF_WINDOW, openingType, openingTypeName, handKind } from './opening-types.js';
 const FRAME = 1.5 * IN, LEAF = 1.75 * IN, WFRAME = 2 * IN, WDEPTH = 4.5 * IN, GLASS = 6;
 
 // ---------------------------------------------------------------------------------------------------------------- reading
+/** MW.272: a sill is above the level, a wall's height above its base: on a raised wall (a course) the top is measured from the base. */
+const raised = (host) => Math.max(0, host.baseOffset || 0);
 export function readOpenings(w, storey = null, walls = readWalls(w)) {
   const R = w.hostIndex(), out = [];
   const byId = new Map(walls.map((x) => [x.id, x]));
@@ -88,6 +97,9 @@ export function readOpenings(w, storey = null, walls = readWalls(w)) {
         instance: (() => { if (library) return {}; const f0 = familyFor(w, String(ps.Family || size?.family || '')); return f0 ? readInstance(w, id, f0) : {}; })(),   // 0.7 BIM-FAM-MORE (7): what this element sets itself
         library,   // 2026-11-02: a Library door / window (its type and frame), else null
         shade: cls === 'IFCWINDOW' && !library ? readShade(w, id) : null,   // 0.13 MW.113: the sunshade of a window, else null
+        project: cls === 'IFCWINDOW' && !library ? readProject(w, id) : null,   // 0.14 MW.153: it stands out as a box, bay or bow, else null
+        detail: library ? null : readDetail(w, id),   // 0.14 MW.221: the settings of its kind and its glazing bars, else null
+        style: library ? null : readStyleId(w, id),   // 0.14 MW.563: the id of its style, else null
       });
     }
   }
@@ -103,14 +115,17 @@ function readShade(w, id) {
   for (const [k, n] of Object.entries(SHADE_LEN)) if (ps[n] !== undefined && ps[n] !== null) raw[k] = Number(ps[n]) * w.unitMm;
   return cleanShade(raw);
 }
+/** Take a property set of ours off an element, with its lines. */
+export function dropOwnPset(w, id, name) {
+  const d = w.defNamed(id, name);
+  if (!d) return;
+  const props = (d.line.HasProperties || []).map((h) => h.value);
+  w.touch(d.rel); deleteLine(w.api, w.mid, d.rel); w.dropTree(d.def); for (const p of props) w.dropTree(p);
+  w._defs = null;
+}
 /** Replace the window's sunshade set: gone when there is none. */
 function writeShade(w, id, shade) {
-  const d = w.defNamed(id, SUNSHADE_PSET);
-  if (d) {
-    const props = (d.line.HasProperties || []).map((h) => h.value);
-    w.touch(d.rel); deleteLine(w.api, w.mid, d.rel); w.dropTree(d.def); for (const p of props) w.dropTree(p);
-    w._defs = null;
-  }
+  dropOwnPset(w, id, SUNSHADE_PSET);
   if (!shade) return;
   const L = (v) => round(w.u(v));
   const rows = [['Kind', 'IFCLABEL', shade.kind]];
@@ -133,6 +148,91 @@ function shadeItems(w, op, host) {
     items.push(it);
   }
   return items;
+}
+
+/** 0.14 MW.153: the projecting settings a window carries (CadCraft_ProjectingWindow, lengths in the file's unit), as stored, or null. */
+const PROJECT_LEN = { out: 'Out', seat: 'Seat', seatIn: 'SeatIn', head: 'Head', over: 'Overhang', frame: 'Frame', glass: 'Glass' };
+function readProject(w, id) {
+  const ps = w.readPset(id, PROJECT_PSET);
+  if (!ps || !ps.Kind) return null;
+  const raw = { kind: String(ps.Kind) };
+  if (ps.Angle !== undefined && ps.Angle !== null) raw.angle = Number(ps.Angle);
+  if (ps.Panes !== undefined && ps.Panes !== null) raw.panes = Number(ps.Panes);
+  for (const [k, n] of Object.entries(PROJECT_LEN)) if (ps[n] !== undefined && ps[n] !== null) raw[k] = Math.round(Number(ps[n]) * w.unitMm * 1e6) / 1e6;
+  return raw;
+}
+function writeProject(w, id, p) {
+  dropOwnPset(w, id, PROJECT_PSET);
+  if (!p) return;
+  const rows = [['Kind', 'IFCLABEL', p.kind]];
+  for (const [k, n] of Object.entries(PROJECT_LEN)) if (p[k] !== undefined) rows.push([n, 'IFCLENGTHMEASURE', round(w.u(p[k]))]);
+  if (p.angle !== undefined) rows.push(['Angle', 'IFCREAL', p.angle]);
+  if (p.panes !== undefined) rows.push(['Panes', 'IFCINTEGER', p.panes]);
+  w.upsertPset(id, PROJECT_PSET, rows);
+}
+/** The projecting window's solids, styled as a window's frame and glass (the boards as the frame). */
+function projectItems(w, op, host) {
+  const style = (k) => w.surfaceStyle(tr(STYLES[k].name), STYLES[k].rgb, STYLES[k].tr);
+  const frame = style('frame'), glass = style('glass');
+  const s = op.face === 'right' ? -1 : 1, inner = -s * host.t / 2;
+  return projectSolids(op.project, op, host).map((q) => {
+    let { pts, z0, z1 } = q;
+    if (q.part === 'seat') {   // 1 mm above the wall's own sill face and inside its inner face, so the two surfaces do not flicker
+      z0 += 1; z1 += 1;
+      pts = pts.map(([x, y]) => [x, Math.abs(y - inner) < 0.01 ? y + s : y]);
+    }
+    const it = w.extrude(w.profile(pts), z0, z1 - z0);
+    w.styleItem(it, q.tag === 'glass' ? glass : frame);
+    return it;
+  });
+}
+
+/** 0.14 MW.221: CadCraft_OpeningDetail (lengths in the file's unit): [our name, IFC property, type]. */
+export const DETAIL_PSET = 'CadCraft_OpeningDetail';
+const DETAIL_ROWS = [['barsAcross', 'BarsAcross', 'IFCINTEGER'], ['barsUp', 'BarsUp', 'IFCINTEGER'], ['barWidth', 'BarWidth', 'len'], ['pivot', 'PivotOffset', 'len'], ['wings', 'Wings', 'IFCINTEGER'],
+  ['blades', 'Blades', 'IFCINTEGER'], ['pitch', 'BladePitch', 'len'], ['fill', 'BladeFill', 'IFCLABEL'], ['panels', 'Panels', 'IFCINTEGER'], ['track', 'TrackBeyond', 'len']];
+export function readDetail(w, id) {
+  const ps = w.readPset(id, DETAIL_PSET);
+  if (!ps) return null;
+  const out = {};
+  for (const [k, n, ty] of DETAIL_ROWS) if (ps[n] !== undefined && ps[n] !== null) out[k] = ty === 'len' ? Math.round(Number(ps[n]) * w.unitMm * 1e6) / 1e6 : ty === 'IFCLABEL' ? String(ps[n]) : Number(ps[n]);
+  return out;
+}
+/** 0.14 MW.563: the id of the style an element follows (CadCraft_OpeningStyle): an older build ignores the set. */
+export const STYLE_ID_PSET = 'CadCraft_OpeningStyle';
+export function readStyleId(w, id) { const v = w.readPset(id, STYLE_ID_PSET)?.StyleId; return typeof v === 'string' && v ? v : null; }
+export function writeStyleId(w, id, styleId) {
+  if (readStyleId(w, id) === (styleId || null)) return;
+  dropOwnPset(w, id, STYLE_ID_PSET);
+  if (styleId) w.upsertPset(id, STYLE_ID_PSET, [['StyleId', 'IFCIDENTIFIER', styleId]]);
+}
+export function writeDetail(w, id, detail) {
+  dropOwnPset(w, id, DETAIL_PSET);
+  if (!detail) return;
+  w.upsertPset(id, DETAIL_PSET, DETAIL_ROWS.filter(([k]) => detail[k] !== undefined).map(([k, n, ty]) => (ty === 'len' ? [n, 'IFCLENGTHMEASURE', round(w.u(detail[k]))] : [n, ty, detail[k]])));
+}
+/** The solids of opening-kinds.js as styled IFC items, in the opening's axes. */
+export function solidItems(w, solids) {
+  const styles = new Map();
+  return solids.map((q) => {
+    let st = styles.get(q.style);
+    if (!st) { const d = STYLES[q.style] || STYLES.frame; styles.set(q.style, st = w.surfaceStyle(tr(d.name), d.rgb, d.tr)); }
+    const it = q.box ? w.box(...q.box) : q.poly ? w.extrude(w.profile(q.poly), q.z0, q.z1 - q.z0)
+      : w.extrudeAt(w.profile(q.section), w.axisFrame([q.x0, 0, 0], [1, 0, 0], [0, 1, 0]), q.x1 - q.x0);
+    w.styleItem(it, st);
+    return it;
+  });
+}
+/** A tilt and turn window's type says how its sash moves (IfcWindowPanelProperties belongs to a type: one type per hand). */
+function panelOperation(w, typeId, hand) {
+  if (!w.v4 || !typeId) return;
+  const tl = w.api.GetLine(w.mid, typeId, false);
+  const has = (tl?.HasPropertySets || []).some((h) => /WINDOWPANELPROPERTIES/i.test(w.api.GetLine(w.mid, h.value, false)?.constructor?.name || ''));
+  if (has) return;
+  const pp = w.make('IFCWINDOWPANELPROPERTIES', w.guid(), w.ownerHistory(), null, null, hand === 'b' ? 'TILTANDTURNRIGHTHAND' : 'TILTANDTURNLEFTHAND', 'MIDDLE', null, null, null);
+  const l = w.touch(typeId);
+  l.HasPropertySets = [...(l.HasPropertySets || []), w.H(pp)];
+  w.write(l);
 }
 
 /** Where an opening of `width` can go in `wall` (length len): the offset clamped to [gap, len − width − gap]; null if it can't fit. */
@@ -175,7 +275,7 @@ function retype(w, id, typeId) {
   w._famIndex = null;
 }
 
-export function addOpening(w, { wall, typeKey, family = '', values = {}, instance = {}, sizeName = null, offset, width, height, sill, hand = 'a', face = 'left', guid, openingGuid, library = null } = {}) {
+export function addOpening(w, { wall, typeKey, family = '', values = {}, instance = {}, sizeName = null, offset, width, height, sill, hand = 'a', face = 'left', guid, openingGuid, library = null, detail, style = null } = {}) {
   // 2026-11-02: a Library door / window (library = { typeId }: its type, made by IfcPlacer.typeFor) — fixed size, its own mesh
   const lib = library ? libraryOf(w, library.typeId) : null;
   if (library && !lib) throw Object.assign(new Error('model.err.libopening'), { key: 'model.err.libopening' });
@@ -188,13 +288,13 @@ export function addOpening(w, { wall, typeKey, family = '', values = {}, instanc
   const fam0 = family ? familyFor(w, family) : null;
   if (fam0 && fam0.host === 'wall' && openingType(fam0.base)) typeKey = fam0.base;
   const type = openingType(typeKey);
-  if (!type) throw Object.assign(new Error('model.err.opentype'), { key: 'model.err.opentype' });
+  if (!type || type.roof) throw Object.assign(new Error('model.err.opentype'), { key: 'model.err.opentype' });   // a roof window goes on a roof (roof-window.js)
   const host = readWalls(w).find((x) => x.guid === wall);
   if (!host) throw Object.assign(new Error('model.err.nowall'), { key: 'model.err.nowall' });
   const W = width > 0 ? width : type.width, H = height > 0 ? height : type.height, S = type.kind === 'door' ? doorSill(w, host, sill) : (Number.isFinite(sill) ? sill : type.sill);
   const off = fitOffset(host, W, Number.isFinite(offset) ? offset : (host.len - W) / 2);
   if (off === null) throw Object.assign(new Error('model.err.nofit'), { key: 'model.err.nofit' });
-  if (S + H > host.height + 1) throw Object.assign(new Error('model.err.tootall'), { key: 'model.err.tootall' });
+  if (S - (type.kind === 'door' ? 0 : raised(host)) + H > host.height + 1) throw Object.assign(new Error('model.err.tootall'), { key: 'model.err.tootall' });
   const door = type.kind === 'door';
   // the opening, in the wall
   const og = w.gid(openingGuid);
@@ -214,10 +314,12 @@ export function addOpening(w, { wall, typeKey, family = '', values = {}, instanc
   w.noteGuid(g, id);
   w.make('IFCRELFILLSELEMENT', w.guid(), w.ownerHistory(), null, null, w.H(opening), w.H(id));
   w.contain(id, host.storey);
-  const vals = lib ? {} : sizeValues(fam, { ...values, Width: W, Height: H });
+  const vals = lib ? {} : sizeValues(fam, { ...values, Width: W, Height: H, ...(type.tiltturn ? { RightHand: hand === 'b' ? 1 : 0 } : {}) });
   w.relateType(id, lib ? library.typeId : sizeTypeFor(w, fam, vals, { name: sizeName }));
   if (w._typeOf) w._typeOf = null;
   const op = { kind: type.kind, typeKey, family: lib ? '' : fam.key, values: vals, width: W, height: H, sill: S, hand: hand === 'b' ? 'b' : 'a', face: face === 'right' ? 'right' : 'left', offset: off, library: lib };
+  op.detail = lib ? null : cleanDetail(type, detail, detail !== null);   // detail null = a copy of one that has none
+  op.style = lib || !style || !readStyles(w).some((x) => x.id === style && x.kind === type.kind) ? null : style;   // 0.14 MW.563
   op.instance = lib ? {} : instanceValues(fam, instance);
   writeOpening(w, { id, opening }, op, host);
   if (!lib) writeInstance(w, id, fam, op.instance);
@@ -338,6 +440,13 @@ function writeOpening(w, { id, opening }, op, host) {
   const t = host.t;
   const cut = openingCut(host, op, PROUD);   // a curved wall: jambs along the radius
   w.setShape(opening, [w.rep('body', 'Body', 'SweptSolid', [cut ? w.extrude(w.profile(cut), 0, op.height) : w.box(0, -t / 2 - PROUD, 0, op.width, t / 2 + PROUD, op.height)])]);
+  // 0.14 MW.153: a projecting window follows its width: when a change leaves too little room it is cut to what fits, and said so.
+  // In a curved wall the settings are kept but the window is drawn flat.
+  if (op.kind === 'window' && !op.library && op.project) {
+    const fit = fitProject(op.project, op);
+    if (fit.cut) advise('opening', [[fit.project ? 'projcut' : 'projgone', { v: fit.project ? Math.round(fit.project.out) : 0 }]], op.guid ? { id: op.guid, label: 'Window' } : null);   // i18n-ignore: IFC name
+    op.project = fit.project;
+  }
   // the family's solids for this size and this wall (a starter kind's recipe is doorParts / windowParts, box for box);
   // a Library door / window: its own mesh, mapped from its type (2026-11-02)
   const fam = op.library ? null : openingFamily(w, op.family || op.typeKey, type);
@@ -345,15 +454,23 @@ function writeOpening(w, { id, opening }, op, host) {
   else {
     const ev = evaluateFamily(fam, { ...(op.values || {}), ...(op.instance || {}), Width: op.width, Height: op.height }, { wallThickness: t, face: op.face === 'right' ? -1 : 1, ...evalCtx(w) });
     if (!ev.ok) throw Object.assign(new Error(ev.error.key), { key: ev.error.key, fill: ev.error.fill });
-    const body = bodyItems(w, ev);
+    const projecting = op.kind === 'window' && !!op.project && !host.bulge;   // 0.14 MW.153: the projecting solids stand in for the flat parts
+    // 0.14 MW.221: the kinds boxes cannot say (louvres, a drum, garage sections) have their own body, unless the family was edited here
+    const special = !projecting && fam.key === type.key && !(fam.revision > 1) ? kindSolids(type, op, t, op.detail) : null;
+    const body = projecting ? { type: 'SweptSolid', items: projectItems(w, op, host) } : special ? { type: 'SweptSolid', items: solidItems(w, special) } : bodyItems(w, ev);
+    if (!projecting && op.detail?.barsAcross + op.detail?.barsUp > 0) body.items.push(...solidItems(w, barSolids((type.kind === 'door' ? doorParts : windowParts)(type, op, t), type, op.detail)));
     const shade = op.kind === 'window' && op.shade ? shadeItems(w, op, host) : [];   // 0.13 MW.113
-    w.setShape(id, [w.rep('body', 'Body', shade.length && body.type === 'SweptSolid' ? 'SolidModel' : body.type, [...body.items, ...shade])]);
+    w.setShape(id, [w.rep('body', 'Body', shade.length && body.type === 'SweptSolid' && !projecting ? 'SolidModel' : body.type, [...body.items, ...shade])]);
   }
   if (op.kind === 'window' && !op.library) writeShade(w, id, op.shade || null);
+  if (op.kind === 'window' && !op.library) writeProject(w, id, op.project || null);
+  if (!op.library) writeDetail(w, id, op.detail || null);
+  if (!op.library) writeStyleId(w, id, op.style || null);   // 0.14 MW.563
+  if (!op.library && type.tiltturn) panelOperation(w, typeOf(w, id), op.hand);
   const door = op.kind === 'door';
   const external = !!w.readPset(host.id, 'Pset_WallCommon')?.IsExternal;
   w.upsertPset(id, door ? DOOR_PSET : WINDOW_PSET, [['TypeKey', 'IFCIDENTIFIER', op.typeKey], ['Family', 'IFCIDENTIFIER', fam ? fam.key : ''], ...(op.library ? [['Library', 'IFCIDENTIFIER', op.library.key]] : []), ['Width', 'IFCPOSITIVELENGTHMEASURE', round(w.u(op.width))], ['Height', 'IFCPOSITIVELENGTHMEASURE', round(w.u(op.height))],
-    ['Sill', 'IFCLENGTHMEASURE', round(w.u(op.sill))], ['Hand', 'IFCLABEL', op.hand], ['Face', 'IFCLABEL', op.face]]);
+    ['Sill', 'IFCLENGTHMEASURE', round(w.u(op.sill))], ['Hand', 'IFCLABEL', op.hand], ['Face', 'IFCLABEL', op.face], ...(type.pivot ? [['PivotOffset', 'IFCLENGTHMEASURE', round(w.u(pivotAt(op.width, op.detail)))]] : [])]);
   w.upsertPset(id, door ? 'Pset_DoorCommon' : 'Pset_WindowCommon', [['Reference', 'IFCIDENTIFIER', fam ? fam.name : op.library.name], ['IsExternal', 'IFCBOOLEAN', external]]);
   w.upsertQto(id, door ? 'Qto_DoorBaseQuantities' : 'Qto_WindowBaseQuantities', [['Width', 'length', op.width], ['Height', 'length', op.height], ['Area', 'area', op.width * op.height]]);
   w.upsertPset(opening, OPENING_PSET, [['Width', 'IFCPOSITIVELENGTHMEASURE', round(w.u(op.width))], ['Height', 'IFCPOSITIVELENGTHMEASURE', round(w.u(op.height))]]);
@@ -373,6 +490,8 @@ export function doorParts(type, op, t) {
   const ly0 = s > 0 ? y1 - LEAF : y0, ly1 = s > 0 ? y1 : y0 + LEAF;
   const inner = W - 2 * f, top = H - f;
   if (type.garage) box(f, -LEAF / 2, 0, W - f, LEAF / 2, top, 'garage');
+  else if (type.pivot) box(f, -LEAF / 2, 0, W - f, LEAF / 2, top - 3, 'leaf');   // it turns about a point in the wall, so it stands in the middle
+  else if (type.revolving) { box(f, -LEAF / 2, 0, W - f, LEAF / 2, top, 'glass'); box(W / 2 - LEAF / 2, -W / 2, 0, W / 2 + LEAF / 2, W / 2, top, 'glass'); }
   else if (type.slide) {
     const half = inner / 2 + 25;
     box(f, -LEAF, 0, f + half, 0, top, 'glass'); box(W - f - half, 0, 0, W - f, LEAF, top, 'glass');
@@ -455,7 +574,17 @@ export function updateOpening(w, guid, ch = {}) {
   }
   if (ch.values && typeof ch.values === 'object') { op.values = { ...op.values, ...ch.values }; if (Number.isFinite(ch.values.Width) && !(ch.width > 0)) op.width = ch.values.Width; if (Number.isFinite(ch.values.Height) && !(ch.height > 0)) op.height = ch.values.Height; }
   if (ch.hand === 'a' || ch.hand === 'b') op.hand = ch.hand;
+  if (!cur.library && (ch.detail !== undefined || op.typeKey !== cur.typeKey)) op.detail = cleanDetail(openingType(op.typeKey), { ...(cur.detail || {}), ...(ch.detail || {}) }, op.typeKey !== cur.typeKey);   // 0.14 MW.221
+  if (!cur.library) {   // 0.14 MW.563: a style sets the type and settings (its sizes are start values for placing, not kept here); a hand change of either frees the element
+    if (ch.style !== undefined && ch.style !== null) {
+      const st = readStyles(w).find((x) => x.id === ch.style);
+      if (!st || st.kind !== op.kind) throw Object.assign(new Error('ostyle.err.none'), { key: 'ostyle.err.none' });
+      if (st.typeKey !== cur.typeKey) { op.typeKey = st.typeKey; op.family = st.typeKey; op.values = {}; }
+      op.detail = cleanDetail(openingType(st.typeKey), st.detail, true); op.style = st.id;
+    } else if (ch.style === null || ch.typeKey || ch.family || ch.detail !== undefined) op.style = null;
+  }
   if ('shade' in ch && op.kind === 'window' && !cur.library) op.shade = ch.shade ? cleanShade(ch.shade) : null;   // 0.13 MW.113
+  if ('project' in ch && op.kind === 'window' && !cur.library) op.project = ch.project || null;   // 0.14 MW.153
   if (ch.face === 'left' || ch.face === 'right') op.face = ch.face;
   if (!(op.width >= FLOOR && op.height >= FLOOR)) throw Object.assign(new Error('model.err.small'), { key: 'model.err.small' });   // 0.10 BK.73: under 100 mm is unusual, not impossible
   advise('opening', openingAdvice(op), op.guid ? { id: op.guid, label: op.kind === 'window' ? 'Window' : 'Door' } : null);   // i18n-ignore: IFC names
@@ -476,8 +605,14 @@ export function updateOpening(w, guid, ch = {}) {
   if (op.kind === 'door') op.sill = doorSill(w, host, op.sill);
   const off = fitOffset(host, op.width, Number.isFinite(ch.offset) ? ch.offset : op.offset);
   if (off === null) throw Object.assign(new Error('model.err.nofit'), { key: 'model.err.nofit' });
-  if (op.sill + op.height > host.height + 1) throw Object.assign(new Error('model.err.tootall'), { key: 'model.err.tootall' });
+  if (op.sill - (op.kind === 'door' ? 0 : raised(host)) + op.height > host.height + 1) throw Object.assign(new Error('model.err.tootall'), { key: 'model.err.tootall' });
   op.offset = off;
+  if (ch.project && op.project) {   // 0.14 MW.153: figures asked for are refused, never changed behind the user's back
+    if (host.bulge) throw Object.assign(new Error('model.err.proj.curved'), { key: 'model.err.proj.curved' });
+    const no = projectRefusal(op.project, op);
+    if (no) throw Object.assign(new Error('model.err.proj'), { key: 'model.err.proj' });
+    op.project = fitProject(op.project, op).project;
+  }
   const olp = w.api.GetLine(w.mid, cur.openingId, false).ObjectPlacement.value;
   const hf = hostFrame(host, off, op.width);
   w.movePlacement(olp, hf.x, hf.y, op.sill - host.baseOffset, hf.ang);
@@ -485,7 +620,7 @@ export function updateOpening(w, guid, ch = {}) {
   // its size: the family's type for these values (found, else made); the element moves to it when it is another one
   const fam = openingFamily(w, op.family || op.typeKey, openingType(op.typeKey));
   op.family = fam.key;
-  op.values = sizeValues(fam, { ...op.values, Width: op.width, Height: op.height });
+  op.values = sizeValues(fam, { ...op.values, Width: op.width, Height: op.height, ...(openingType(op.typeKey)?.tiltturn ? { RightHand: op.hand === 'b' ? 1 : 0 } : {}) });
   const tid = sizeTypeFor(w, fam, op.values, { name: ch.sizeName || null });
   if (tid !== cur.typeId) retype(w, cur.id, tid);
   if (fam.key !== cur.family || op.typeKey !== cur.typeKey) { const nm = w.L(fam.name); const l = w.touch(cur.id); l.Name = nm; l.ObjectType = nm; w.write(l); }
@@ -552,12 +687,22 @@ export function openingSymbol(op, wall) {
   // jambs across the wall at both ends of the opening
   out.lines.push(seg(P(x0, -t / 2), P(x0, t / 2)), seg(P(x1, -t / 2), P(x1, t / 2)));
   const ang = (v) => Math.atan2(v[1], v[0]);
-  if (op.kind === 'door') {
+  const own = op.kind === 'door' ? kindSymbol(type, op, t, op.detail) : null;   // 0.14 MW.221: pivot, revolving, garage tracks
+  if (own) {
+    const at = ([x, y]) => P(x0 + x, y);
+    for (const k of ['lines', 'thin', 'dashed']) out[k].push(...own[k].map(([a, b, c, d]) => seg(at([a, b]), at([c, d]))));
+    for (const a of own.arcs) {
+      const c = at(a.c);
+      if (a.from) {   // the short way from the open leaf to the shut one
+        const p0 = at(a.from), p1 = at(a.to), a0 = ang([p0[0] - c[0], p0[1] - c[1]]);
+        let d = ang([p1[0] - c[0], p1[1] - c[1]]) - a0; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+        out.arcs.push({ c, r: a.r, a0, a1: a0 + d });
+      } else { const turn = ang(u); out.arcs.push({ c, r: a.r, a0: turn + a.a0, a1: turn + a.a1 }); }
+    }
+    if (own.reach) out.poly = [P(x0, own.reach[0]), P(x1, own.reach[0]), P(x1, own.reach[1]), P(x0, own.reach[1])];
+  } else if (op.kind === 'door') {
     const f = Math.min(FRAME, W / 6), face = s * t / 2;
-    if (type.garage) {
-      out.dashed.push(seg(P(x0, 0), P(x1, 0)));
-      out.thin.push(seg(P(x0 + f, face), P(x1 - f, face)));
-    } else if (type.slide) {
+    if (type.slide) {
       const half = (W - 2 * f) / 2 + 25;
       out.lines.push(seg(P(x0 + f, -LEAF / 2), P(x0 + f + half, -LEAF / 2)), seg(P(x1 - f - half, LEAF / 2), P(x1 - f, LEAF / 2)));
       out.thin.push(seg(P(x0 + f, -LEAF), P(x0 + f + half, -LEAF)), seg(P(x1 - f - half, LEAF), P(x1 - f, LEAF)));
@@ -604,6 +749,12 @@ export function openingSymbol(op, wall) {
       const ext = P(x0, face + s * (type.leaves === 2 ? (W - 2 * f) / 2 : W - 2 * f)), ext2 = P(x1, face + s * (type.leaves === 2 ? (W - 2 * f) / 2 : W - 2 * f));
       out.poly = [P(x0, -s * t / 2), P(x1, -s * t / 2), ext2, ext];
     }
+  } else if (op.project && !wall.bulge && projectPlan(op.project, op, wall).outline.length) {
+    // 0.14 MW.153: a projecting window: the frame's outer line, a glass line a side, and the seat's edge where it comes into the room
+    const plan = projectPlan(op.project, op, wall), line = ([a, b]) => seg(P(x0 + a[0], a[1]), P(x0 + b[0], b[1]));
+    out.lines.push(...plan.outline.map(line));
+    out.thin.push(...plan.glass.map(line), ...plan.seat.map(line));
+    out.poly = [P(x0, -s * t / 2), P(x1, -s * t / 2), P(x1, s * t / 2), ...plan.outline.map(([, b]) => b).slice(0, -1).reverse().map(([a, b]) => P(x0 + a, b)), P(x0, s * t / 2)];
   } else {
     // a window: the frame line on its face, the glass line in the middle (two for sashes that pass), the sill on the other face
     const d = Math.min(WDEPTH, t), yf = s > 0 ? t / 2 - d : -t / 2, yb = yf + d, gy = (yf + yb) / 2;
@@ -642,7 +793,9 @@ function dropRel(w, rid) { w.touch(rid); deleteLine(w.api, w.mid, rid); }
  * wall (10 mm proud of the face), IfcRelVoidsElement to the wall; CadCraft_Niche (Width, Height, Sill, Depth, Face) marks it as
  * ours. NOT written to CadCraft_Opening: the wall's net volume takes off width × height × depth, its net side area is unchanged
  * (the niche's inner faces are a finishes question; gross and net side area both stay the wall's own).
- * Recesses written by other programs (a .RECESS. without CadCraft_Niche) are left as they are. A curved wall takes none.
+ * A recess written by another program (typed as a recess, without CadCraft_Niche) is read as a niche (`foreign: true`) when it is one
+ * box square to the face of a wall the tools read; any other shape is left as it is. Nothing is written until it is changed.
+ * A curved wall takes none.
  */
 export const NICHE_PSET = 'CadCraft_Niche';
 export const NICHE_MIN_DEPTH = 20;   // mm
@@ -663,10 +816,15 @@ export function readNiches(w, storey = null, walls = readWalls(w)) {
   try { list = ids(w.api, w.mid, 'IFCOPENINGELEMENT'); } catch (e) { return out; }
   for (const id of list) {
     const ps = w.readPset(id, NICHE_PSET);
-    if (!ps) continue;
     const wallId = R.voidHost.get(id), wall = byId.get(wallId);
     if (!wall || (storey !== null && wall.storey !== storey)) continue;
     const line = w.api.GetLine(w.mid, id, false);
+    if (!ps) {   // another program's recess: a niche when it is one box square to the face (niche-recess.js), else left as it is
+      let box = null;
+      if (!R.fills.has(id)) { try { box = foreignNiche(w, line, wall); } catch (e) { console.error(e); } }
+      if (box) out.push({ id, guid: val(line.GlobalId), kind: 'niche', typeKey: 'niche', typeName: 'Niche', openingId: id, opening: val(line.GlobalId), wall: wallId, wallGuid: wall.guid, storey: wall.storey, ...box, name: val(line.Name) || '', foreign: true });   // i18n-ignore: IFC name
+      continue;
+    }
     const M = w.relMatrix(wall.lp, line.ObjectPlacement.value);
     const width = Number(ps.Width) * w.unitMm;
     out.push({
@@ -709,7 +867,20 @@ function othersOn(w, walls, host, except) {
   return [...ops, ...readNiches(w, null, walls).filter((n) => n.wall === host.id && n.guid !== except)];
 }
 
+/** Another program's opening lets go of its placement and shape before it is changed or deleted: other elements may share those lines. */
+function detach(w, id) {
+  const l = w.touch(id);
+  l.ObjectPlacement = null; l.Representation = null;
+  w.write(l);
+}
+
 function writeNiche(w, opening, n, host) {
+  if (n.foreign) {   // another program's recess being changed: a body and a placement of its own on the wall (theirs may be anywhere, or shared)
+    detach(w, opening);
+    const l = w.touch(opening);
+    l.ObjectPlacement = w.H(w.placeAt(host.lp, n.offset, 0, n.sill - host.baseOffset, 0));
+    w.write(l);
+  }
   const t = host.t, s = n.face === 'right' ? -1 : 1;
   const y0 = s > 0 ? t / 2 - n.depth : -t / 2 - PROUD, y1 = s > 0 ? t / 2 + PROUD : -t / 2 + n.depth;
   w.setShape(opening, [w.rep('body', 'Body', 'SweptSolid', [w.box(0, y0, 0, n.width, y1, n.height)])]);
@@ -723,7 +894,7 @@ export function addNiche(w, { wall, offset, width, height, sill, depth, face = '
   if (host.bulge) throw Object.assign(new Error('model.err.nichecurved'), { key: 'model.err.nichecurved' });
   const W = width > 0 ? width : NICHE_DEFAULT.width, H = height > 0 ? height : NICHE_DEFAULT.height, S = Number.isFinite(sill) && sill >= 0 ? sill : NICHE_DEFAULT.sill;
   if (!(W >= 50 && H >= 50)) throw Object.assign(new Error('model.err.small'), { key: 'model.err.small' });
-  if (S + H > host.height + 1) throw Object.assign(new Error('model.err.tootall'), { key: 'model.err.tootall' });
+  if (S - raised(host) + H > host.height + 1) throw Object.assign(new Error('model.err.tootall'), { key: 'model.err.tootall' });
   const cd = clampDepth(host.t, depth);
   const walls = readWalls(w);
   const off = fitNiche(host, W, H, S, Number.isFinite(offset) ? offset : (host.len - W) / 2, othersOn(w, walls, host, null));
@@ -758,25 +929,27 @@ export function updateNiche(w, guid, ch = {}) {
       if (r.RelatedOpeningElement?.value !== cur.id) continue;
       const l = w.touch(rid); l.RelatingBuildingElement = w.H(to.id); w.write(l);
     }
-    const pl = w.touch(w.api.GetLine(w.mid, cur.id, false).ObjectPlacement.value);
-    pl.PlacementRelTo = w.H(to.lp); w.write(pl);
+    if (!cur.foreign) {
+      const pl = w.touch(w.api.GetLine(w.mid, cur.id, false).ObjectPlacement.value);
+      pl.PlacementRelTo = w.H(to.lp); w.write(pl);
+    }
     host = to; touched.add(to.guid);
   }
-  if (n.sill + n.height > host.height + 1) throw Object.assign(new Error('model.err.tootall'), { key: 'model.err.tootall' });
+  if (n.sill - raised(host) + n.height > host.height + 1) throw Object.assign(new Error('model.err.tootall'), { key: 'model.err.tootall' });
   const cd = clampDepth(host.t, n.depth);
   n.depth = cd.depth;
   const onSame = host.id === cur.wall;
   const off = fitNiche(host, n.width, n.height, n.sill, Number.isFinite(ch.offset) ? ch.offset : cur.offset, othersOn(w, walls, host, guid), { from: onSame && !(ch.width || ch.height || ch.sill) ? cur.offset : null });
   if (off === null) throw Object.assign(new Error('model.err.nofit'), { key: 'model.err.nofit' });
   n.offset = off;
-  w.movePlacement(w.api.GetLine(w.mid, cur.id, false).ObjectPlacement.value, off, 0, n.sill - host.baseOffset, 0);
+  if (!cur.foreign) w.movePlacement(w.api.GetLine(w.mid, cur.id, false).ObjectPlacement.value, off, 0, n.sill - host.baseOffset, 0);
   writeNiche(w, cur.id, n, host);
   return { walls: [...touched], depth: cd.depth, held: cd.held };
 }
 
 export function deleteNiches(w, guids) {
   const all = readNiches(w), list = [], walls = new Set();
-  for (const g of guids) { const o = all.find((x) => x.guid === g); if (o) { list.push(o.id); walls.add(o.wallGuid); } }
+  for (const g of guids) { const o = all.find((x) => x.guid === g); if (o) { if (o.foreign) { pinGuard(w, o.id); detach(w, o.id); } list.push(o.id); walls.add(o.wallGuid); } }
   if (list.length) w.dropProduct(list);
   return { walls: [...walls] };
 }

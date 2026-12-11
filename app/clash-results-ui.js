@@ -16,6 +16,7 @@ import { ModelWriter } from './model-write.js';
 import { ids as lineIds } from './ifc-util.js';
 import { clashes } from './clash.js';
 import { toHits, compareRuns, carryGroups, groupBy, handGroup, renameGroup, removeGroup, setGroupStatus, setApproved, countsOf, groupRows, groupTopics, STATUSES } from './clash-results.js';
+import { clashItems } from './issue-fields.js';
 import { cleanRuleSet, upsertRuleSet, copyRuleSet, removeRuleSet, exportRuleSets, importRuleSets, runRuleSet, DEFAULTS } from './clash-rules.js';
 import { readResult, readRules, saveOp } from './clash-store.js';
 import { prepareClash } from './clash-run.js';
@@ -199,11 +200,15 @@ export function mountClashResults(ctx) {
     ctx.afterPick(); ctx.showMany(); ST.viewer.frameKeys(keys);
     status(t('clash.group.shown', { name: g.name, n: keys.length }));
   }
+  /** MW.235: one issue per group (or lone clash) in the Issues tab; the ones made before are updated, never doubled. → the issues. */
+  function makeIssues() {
+    const topics = groupTopics(S.result, { author: who(), guid: newGuid });
+    if (!topics.length) { status(t('clash.bcf.none'), true); return null; }
+    return ST.issuesApi?.make(clashItems(topics))?.made || null;
+  }
   async function exportBcf() {
-    const topics = groupTopics(S.result, { author: who(), guid: newGuid, viewpoint: (sel) => ({ camera: null, selection: sel, visibility: { defaultVisible: true, exceptions: [] }, clipping: [], snapshot: null }) });
-    if (!topics.length) { status(t('clash.bcf.none'), true); return; }
-    ST.issues.push(...topics);
-    ctx.renderIssues?.();
+    const topics = makeIssues();
+    if (!topics) return;
     const name = String(models()[0]?.name || ST.ifcName || 'model').replace(/\.ifc$/i, '') + ' clash groups.bcf'; // i18n-ignore: file name of the saved BCF
     const proj = ST.ifc.api.GetLineIDsWithType(ST.model.modelID, WebIFC.IFCPROJECT);
     const projGuid = proj.size() ? ST.ifc.api.GetLine(ST.model.modelID, proj.get(0)).GlobalId?.value : null;
@@ -246,10 +251,10 @@ export function mountClashResults(ctx) {
           el('div', { className: 'bc-find-row' }, name, el('span', { className: 'n', 'data-cr-gcount': String(g.count) }, t('clash.group.count', { n: g.count }))),
           el('div', { className: 'bc-find-row' }, sel,
             el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cr-gshow': g.id, onClick: () => showGroup(r.groups.find((x) => x.id === g.id)) }, t('clash.group.show')),
-            el('button', { type: 'button', className: 'bc-forget', title: t('clash.group.remove'), 'aria-label': t('clash.group.remove'), 'data-cr-gremove': g.id, onClick: () => change(removeGroup(S.result, g.id)) }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' }))));
+            el('button', { type: 'button', className: 'bc-forget btn-icon-cc', title: t('clash.group.remove'), 'aria-label': t('clash.group.remove'), 'data-cr-gremove': g.id, onClick: () => change(removeGroup(S.result, g.id)) }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' }))));
       })));
     }
-    if (n.total) kids.push(el('div', { className: 'bc-find-row' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cr-bcf': '', onClick: () => { exportBcf().catch((e) => status(String(e.message || e), true)); } }, t('clash.bcf'))));
+    if (n.total) kids.push(el('div', { className: 'bc-find-row' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cr-make': '', onClick: () => makeIssues() }, t('bcf.make')), el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cr-bcf': '', onClick: () => { exportBcf().catch((e) => status(String(e.message || e), true)); } }, t('clash.bcf'))));
     if (r.resolved.length) {
       kids.push(el('details', { className: 'bc-find-details', 'data-cr-resolved': '' }, el('summary', {}, t('clash.resolved.head', { n: r.resolved.length })),
         el('ul', { className: 'bc-clash-results' }, r.resolved.map((h) => el('li', { 'data-cr-resolved-row': h.id }, el('span', { className: 'bc-clash-row' }, el('span', {}, t('clash.row', { a: h.na || h.ga, b: h.nb || h.gb })), el('span', { className: 'n' }, h.resolvedAt ? h.resolvedAt.slice(0, 10) : '')))))));
@@ -276,7 +281,7 @@ export function mountClashResults(ctx) {
     const name = el('input', { type: 'text', className: 'bc-input', value: set.name || '', 'data-rs-name': '' });
     name.addEventListener('input', () => { set.name = name.value; });
     const pairs = (set.pairs ||= []).map((p, i) => el('div', { className: 'bc-find-row', 'data-rs-pair': String(i) }, catSel(p.a, 'data-rs-a', (v) => { p.a = v; }), el('span', { className: 'bc-muted' }, t('clash.rules.against')), catSel(p.b, 'data-rs-b', (v) => { p.b = v; }),
-      el('button', { type: 'button', className: 'bc-forget', title: t('clash.rules.pair.remove'), 'aria-label': t('clash.rules.pair.remove'), 'data-rs-pair-remove': String(i), onClick: () => { set.pairs.splice(i, 1); ctx.render(); } }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' }))));
+      el('button', { type: 'button', className: 'bc-forget btn-icon-cc', title: t('clash.rules.pair.remove'), 'aria-label': t('clash.rules.pair.remove'), 'data-rs-pair-remove': String(i), onClick: () => { set.pairs.splice(i, 1); ctx.render(); } }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' }))));
     const ig = (set.ignore ||= { ...DEFAULTS.ignore });
     return el('div', { className: 'bc-clash bc-rules-edit', 'data-rs-edit': '' },
       el('label', {}, t('clash.rules.name'), name),
@@ -312,7 +317,7 @@ export function mountClashResults(ctx) {
         el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-rs-edit-btn': s.name, onClick: () => edit(s, s.name) }, t('clash.rules.edit')),
         el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-rs-copy': s.name, onClick: () => { S.rules = copyRuleSet(S.rules, s.name); saveRules(); ctx.render(); } }, t('clash.rules.copy')),
         el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-rs-export': s.name, onClick: () => download(s.name.replace(/[^\w.-]+/g, '_') + '.clash-rules.json', exportRuleSets(S.rules, [s.name])) }, t('clash.rules.export')),
-        el('button', { type: 'button', className: 'bc-forget', title: t('clash.rules.delete', { name: s.name }), 'aria-label': t('clash.rules.delete', { name: s.name }), 'data-rs-delete': s.name, onClick: () => { S.rules = removeRuleSet(S.rules, s.name); if (S.active === s.name) S.active = ''; saveRules(); ctx.render(); } }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' }))));
+        el('button', { type: 'button', className: 'bc-forget btn-icon-cc', title: t('clash.rules.delete', { name: s.name }), 'aria-label': t('clash.rules.delete', { name: s.name }), 'data-rs-delete': s.name, onClick: () => { S.rules = removeRuleSet(S.rules, s.name); if (S.active === s.name) S.active = ''; saveRules(); ctx.render(); } }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' }))));
     return el('div', { className: 'bc-clash', 'data-rs-manager': '' },
       S.rules.length ? el('ul', { className: 'bc-clash-results', 'data-rs-list': '' }, S.rules.map(row)) : el('p', { className: 'bc-muted' }, t('clash.rules.empty')),
       el('div', { className: 'bc-find-row' },

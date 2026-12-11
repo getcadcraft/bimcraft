@@ -105,7 +105,7 @@ export function sizesToCsv(fam, sizes, { delimiter = ',' } = {}) {
   const params = inputParams(fam);
   const cell = (v) => {
     let s = String(v ?? '');
-    if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s;   // a cell a spreadsheet would run as a formula is kept as text
+    if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s)) s = "'" + s;   // a cell a spreadsheet would run as a formula is kept as text
     return /[",;\t\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   };
   const lines = [['Name', ...params.map((p) => p.label || p.key)].map(cell).join(delimiter)];

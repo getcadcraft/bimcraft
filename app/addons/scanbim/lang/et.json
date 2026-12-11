@@ -76,5 +76,10 @@
   "preview.label": "Näita skaneeringu ettepanekuid",
   "preview.clear": "Eemalda skaneeringu ettepanekud",
   "accept.label": "Seinad, avaused ja põrandad skaneeringust",
-  "disclaimer": "Need on skaneeringust tulenevad ettepanekud, mida tuleb hoonega võrrelda. Loetakse vaid ristkülikukujulisi ruume. Skaneeringus olev vari näeb välja nagu avaus ning ühelt poolt nähtud sein ei oma mõõdetavat paksust. Ei ole mõõdistus."
+  "disclaimer": "Need on skaneeringust tulenevad ettepanekud, mida tuleb hoonega võrrelda. Loetakse vaid ristkülikukujulisi ruume. Skaneeringus olev vari näeb välja nagu avaus ning ühelt poolt nähtud sein ei oma mõõdetavat paksust. Ei ole mõõdistus.",
+  "act.proposeall": "Paku kõik korrused",
+  "sec.ceilings": "Laed",
+  "col.ceiling": "Lagi",
+  "done.proposeall": "{n} korrust loetud: {w} seina, {o} avausust, {f} põrandat ja {c} lage pakutud. Midagi pole veel joonistatud.",
+  "all.note": "Märgitud kinnitamine joonistab kõik {n} korrust ühe tagasivõtmise sammuga. Vali ülal korrus, et kontrollida selle ettepanekuid."
 }

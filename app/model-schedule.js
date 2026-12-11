@@ -19,6 +19,7 @@ import { openingType, openingTypeName } from './model-openings.js';
 import { wallType, typeName } from './model-walls.js';
 import { tableCsv } from './ifc-qto.js';
 import { wallSide } from './quantities/rules.js';
+import { headArea } from './opening-heads.js';   // MW.266
 import { cutFor } from './quantities/junctions.js';   // 0.10 BK.42 (bk-measure-10)
 
 export function schedules(snap, loops, { fmtLen, fmtArea, t, unit = '', countBy = 'reported', sideOf = null, measure = null }) {   // measure: BK.42, the project's method (quantity-schedules.js measureCtx); none = the default
@@ -31,10 +32,13 @@ export function schedules(snap, loops, { fmtLen, fmtArea, t, unit = '', countBy 
   const byMark = (a, b) => String(a.mark).localeCompare(String(b.mark), undefined, { numeric: true });
   const wallOf = new Map(snap.walls.map((w) => [w.id, w]));
   const opening = (kind) => {
-    const list = snap.openings.filter((o) => o.kind === kind).sort((a, b) => levelIx(a.storey) - levelIx(b.storey) || byMark(a, b));
-    const head = [t('model.sch.mark'), t('model.ot.type'), H(t('model.ot.width')), H(t('model.ot.height')), ...(kind === 'window' ? [H(t('model.ot.sill'))] : []), t('model.level'), t('model.sch.wall')];
-    const rows = list.map((o) => [o.mark, openingTypeName(openingType(o.typeKey) || { key: o.typeKey }), fmtLen(o.width), fmtLen(o.height), ...(kind === 'window' ? [fmtLen(o.sill)] : []), levelName(o.storey), wallTypeName(wallOf.get(o.wall))]);
-    const nums = list.map((o) => [o.width, o.height, o.sill]);
+    const list = [...snap.openings.filter((o) => o.kind === kind), ...(kind === 'window' ? snap.roofWindows || [] : [])].sort((a, b) => levelIx(a.storey) - levelIx(b.storey) || byMark(a, b));
+    // 0.14 MW.153: two columns more, only when a window of the model stands out from its wall (a curved wall draws it flat)
+    const proj = (o) => (kind === 'window' && o.project && !wallOf.get(o.wall)?.bulge ? o.project : null);
+    const projecting = list.some(proj);
+    const head = [t('model.sch.mark'), t('model.ot.type'), H(t('model.ot.width')), H(t('model.ot.height')), ...(kind === 'window' ? [H(t('model.ot.sill'))] : []), t('model.level'), t('model.sch.wall'), ...(projecting ? [t('proj.title'), H(t('proj.f.out'))] : [])];
+    const rows = list.map((o) => [o.mark, openingTypeName(openingType(o.typeKey) || { key: o.typeKey }), fmtLen(o.width), fmtLen(o.height), ...(kind === 'window' ? [fmtLen(o.sill)] : []), levelName(o.storey), o.roofWindow ? t('model.roof') : wallTypeName(wallOf.get(o.wall)), ...(projecting ? [proj(o) ? t('proj.kind.' + proj(o).kind) : '', proj(o) ? fmtLen(proj(o).out) : ''] : [])]);
+    const nums = list.map((o) => [o.width, o.height, o.sill, ...(proj(o) ? [proj(o).out] : [])]);
     return { head, rows, nums, total: [t('model.sch.count', { n: list.length })], ids: list.map((o) => [o.id]) };   // ids: the elements of each row (BK.94: optional classification columns)
   };
   // walls by type: how many, their length, and the side area as gross, deductions and net (BK.84 / BK.11: the one stated rule,
@@ -81,7 +85,8 @@ export function schedules(snap, loops, { fmtLen, fmtArea, t, unit = '', countBy 
 export function wallSideOf(w, openings, sideOf = null, measure = null, quantity = 'wall.side') {
   const g = sideOf ? sideOf(w) : null;
   const rule = measure?.rules?.[quantity] || null;   // BK.42: the project's measurement method; none = the default, as before
-  return wallSide({ length: w.len, height: w.height, gross: g > 0 ? g : null, openings: openings.filter((o) => o.wall === w.id).map((o) => ({ id: o.id, width: o.width, height: o.height })),
+  return wallSide({ length: w.len, height: w.height, gross: g > 0 ? g : null, openings: [...openings.filter((o) => o.wall === w.id), ...(w.holes || [])].map((o) => (o.head ? { id: o.id, area: headArea(o.head, o.width, o.height) } : { id: o.id, width: o.width, height: o.height })),   // MW.266: wall openings too, a shaped head by its true area
+    
     ...(rule ? { rule, cut: cutFor(measure.cuts, w.id, rule.junction).area } : {}) });
 }
 const wallTypeName = (w) => (w ? ((w.assembly || wallType(w.typeKey)) ? typeName((w.assembly || wallType(w.typeKey))) : w.typeName) : '');

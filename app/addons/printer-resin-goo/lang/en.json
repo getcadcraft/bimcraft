@@ -1,9 +1,11 @@
 {
   "label": "Elegoo GOO",
+  "open": "Elegoo GOO files",
   "opt.byteOrder": "Byte order",
   "opt.byteOrder.big": "Big-endian (the usual report)",
   "opt.byteOrder.little": "Little-endian",
   "opt.checksum": "Checksum",
   "opt.checksum.negsum": "Negated sum",
-  "opt.checksum.sum": "Plain sum"
+  "opt.checksum.sum": "Plain sum",
+  "opt.checksum.inv": "255 minus the sum (what a real file used)"
 }

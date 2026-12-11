@@ -1,7 +1,7 @@
 {
   "id": "panelcheck",
   "name": "Control panel checks",
-  "version": "0.12.1",
+  "version": "0.12.2",
   "apps": [
     "cadcraft",
     "bimcraft"

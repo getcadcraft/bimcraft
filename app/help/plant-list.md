@@ -22,4 +22,5 @@ Put plants in a building model. The {{ui:Plants}} source of the Library lists ab
 
 ## Next
 
+- [Trees and planting](topic:trees-and-planting): set a tree from a few numbers, or spread a natural group of trees and shrubs over an area
 - [Place equipment and furniture from the library](topic:place-from-library)

@@ -3,7 +3,7 @@ title: Schedules, dimensions and a PDF of the plan
 summary: Door, window, wall and room schedules that change as you draw, dimensions on the plan, and the plan of a level saved as a PDF at a standard scale.
 section: tasks
 order: 20
-keywords: schedule, door schedule, window schedule, wall schedule, room schedule, quantities, takeoff, area, csv, spreadsheet, dimensions, dimension, print, pdf, plot, scale, 1/4", 1:50, sheet
+keywords: floor falls, drain, channel drain, screed, wet room, schedule, door schedule, window schedule, wall schedule, room schedule, quantities, takeoff, area, csv, spreadsheet, dimensions, dimension, print, pdf, plot, scale, 1/4", 1:50, sheet
 ---
 
 ## What you'll do
@@ -14,13 +14,15 @@ See what the building you drew adds up to, while you draw it: how many doors and
 
 With {{ui:Draw}} on, **Schedules** in the left panel shows one table at a time:
 
-- **Doors** and **Windows**: each one by its mark (D1, D2 … and W1 …, given as you place them), its type, width, height (and sill), level and the wall it is in.
+- **Doors** and **Windows**: each one by its mark (D1, D2 … and W1 …, given as you place them), its type, width, height (and sill), level and the wall it is in. When a window stands out from its wall, **Windows** also has **Projecting** and **Stands out** columns: see [Doors and windows](topic:doors-and-windows).
 - **Walls by type**: for each wall type, how many walls, their thickness, their total length and their side area as **Gross area**, **Deductions** and **Net area**, with a total.
 - **Rooms**: number, name, level, area and perimeter, with the total area.
+- **Lintels** (in the lab): one row for each lintel over a wall opening with no door or window: level, head shape, opening width, lintel length, height, bearing and material. It is listed once a lintel is set: see [Shape a wall](topic:wall-shape).
 - **Floors**: each floor with its level, kind and thickness, and its gross area, deductions and net area.
 - **Stretch ceilings**: one row for each ceiling set to Stretch ceiling: level and room, film strips, seam length, film to order, profile length and bars, inside and outside corners, platforms and the finished height, with totals. How these are counted is in [Rooms, floors, ceilings and roofs](topic:floors-and-roofs).
 - **Beam-and-block floors**: one row for each floor set to Beam and block: level, area, beams, total beam length, blocks whole and cut and the topping in m3, with totals; and **Beams by length to order** for the whole project. It counts; it does not check span, load or deflection. See [Floors and roofs](topic:floors-and-roofs).
 - **Sunshades**: one row for each window that carries a sunshade: window mark, level, kind, width, projection or blade depth, the figure needed for full shade, shaded, and the sun height used. Worked out for solar noon on the longest day only; it is not an energy or daylight calculation. See [Doors and windows](topic:doors-and-windows).
+- **Floor falls**: one row for each floor by outline with a finish that falls to drains: floor, level, drains, fall, thickness at the drains, thickest, area and volume. Heights are measured straight to the nearest drain. This is a drawing aid, not a drainage calculation. See [Floors of any shape](topic:floors-by-outline-and-ramps).
 - **Finishes**: each finish layer of the wall types (by material and side of the wall) and the ceilings, with the number of faces and gross, deductions and net.
 - **Wall types: takeoff data**: what was entered once on each wall type (unit, mortar, rate), with the number of walls, their length and net area, and the rate times the measured quantity. See [Wall assemblies](topic:wall-assemblies).
 
@@ -46,11 +48,11 @@ Click a row to pick its elements. **Download CSV** saves the table.
 
 Every area is three numbers that add up: gross less deductions is the net. The rule is written above each of these tables, and it is one rule: the schedules, the quantities saved in the IFC file and the takeoff handed to TakeoffCraft all use it.
 
-- **A wall**: gross is one face of the wall, its length along the center line times its height (the real face for a wall with a shaped top or base). Every door, window and other opening is deducted, width times height, each opening once.
+- **A wall**: gross is one face of the wall, its length along the center line times its height (the real face for a wall with a shaped top or base). Every door, window and other opening is deducted, width times height, each opening once. In the lab, a wall opening with a shaped head is deducted by the true area of its outline.
 - **A floor or a ceiling**: gross is the area inside its outline. Every opening and cut-out inside it is deducted once.
 - **A wall finish**: each finish layer of the wall type covers one face of the wall, measured like the wall, with the same openings deducted. A finish is a layer of the wall: it is listed under Finishes and is not added to the wall area, so a wall with a door is never counted twice.
 
-That is the **CadCraft default**: every opening is deducted, whatever its size; wall lengths are along the center line; reveals are not measured. It is what every project uses until you choose another method.
+That is the **CadCraft default**: every opening is deducted, whatever its size; wall lengths are along the center line; reveals are not added to wall or wall-finish areas (in the lab, a wall opening given a **Reveal finish** has its own line in **Finish quantities**). It is what every project uses until you choose another method.
 
 ## Choose a measurement method
 
@@ -101,7 +103,7 @@ A method file is JSON in the format `cadcraft-measurement-method`. Every value i
 
 What is assumed: every masonry leaf of a type is built of the type's one unit; a leaf thicker than one unit width is counted as that many unit widths, each like a leaf laid lengthways, so cut units, closers and special shapes are not counted apart; where no layer is ticked as built of the unit, the core layers are taken as the leaves, and the note above the table says so. **Amount** is the rate times what the rate is per, which can now also be a unit to order, 1000 units to order or a m³ of mortar.
 
-Marks are the elements' IFC tag: change one in **Properties** (Tag) and the schedule follows. For every IFC model, drawn or not, [Add up quantities, list elements and schedule spaces](topic:quantity-totals) adds up any property.
+Marks are the elements' IFC tag: change one in **Properties** (Tag) or type it straight into the Doors or Windows schedule, and the other follows. Marks, sizes, room names and property columns can be typed or pasted into the table, and columns can be worked out by a formula: see [Lay out, save and export a schedule](topic:schedule-layouts). For every IFC model, drawn or not, [Add up quantities, list elements and schedule spaces](topic:quantity-totals) adds up any property.
 
 ## Dimensions
 

@@ -76,5 +76,10 @@
   "preview.label": "Muuji soo jeedinnada scan-ka",
   "preview.clear": "Nadiifi soo jeedinnada scan-ka",
   "accept.label": "Darbiyada, furitaanada iyo sagxadaha scan-ka",
-  "disclaimer": "Kuwani waa soo jeedinno scan-ka ka yimid, oo lagu hubinayo dhismaha. Qolal toosan oo keliya ayaa la akhriyaa. Hadhow scan-ka ku jirta waxay u muuqan kartaa furitaan, darbi laga arko hal dhinac keliya ayaana dherer aan la cabbiri karin. Ma aha sahan."
+  "disclaimer": "Kuwani waa soo jeedinno scan-ka ka yimid, oo lagu hubinayo dhismaha. Qolal toosan oo keliya ayaa la akhriyaa. Hadhow scan-ka ku jirta waxay u muuqan kartaa furitaan, darbi laga arko hal dhinac keliya ayaana dherer aan la cabbiri karin. Ma aha sahan.",
+  "act.proposeall": "Soo jeedi dhammaan dabaqyada",
+  "sec.ceilings": "Saqafyada",
+  "col.ceiling": "Saqaf",
+  "done.proposeall": "{n} dabaq ayaa la akhriyay: {w} darbi, {o} furmo, {f} sagxad iyo {c} saqaf ayaa la soo jeediyay. Weli wax lama sawirin.",
+  "all.note": "Aqbal ee la calaamadiyay wuxuu sawirayaa dhammaan {n} dabaqa hal tallaabo oo ka noqo. Dooro dabaq kor ku taal si aad u hubiso soo jeedintiisa."
 }

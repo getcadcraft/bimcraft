@@ -10,6 +10,7 @@
  *   links_list        read  the linked models that are loaded: id, name, how many walls and rooms each gives
  *   link_walls_list   read  the walls of the loaded links at a level, in the level's plan (millimetres): devices_add can put a device on one
  *   link_rooms_list   read  the rooms and spaces of the loaded links, in the open model's millimetres, with the open model's level each stands on
+ *   link_look_set     edit  a link's look (MW.322): pale, one color, one pen, see-through, hidden, weights by kind; for one view or as the link's default
  *   loads_check       read  the electrical load of each room (devices, watts, watts per square metre); rooms from the open model or its links
  */
 import { ToolError } from './host.js';
@@ -17,6 +18,9 @@ import { ModelWriter } from './model-write.js';
 import { snapshotModel } from './model-ops.js';
 import { loadedLinks, pickLinks, linkWalls, linkWallsAt, linkRooms, roomsFor } from './link-source.js';
 import { loadsByRoom } from './elec-loads.js';
+import { readLinks, changeLink } from './model-links.js';
+import { cleanLook, setLinkLook, readLinkLooks, lookFor, LINK_STYLES, LINK_KINDS } from './link-look.js';
+import { isLookViewKey } from './view-looks.js';
 
 const obj = (properties, required = [], description) => ({ type: 'object', ...(description ? { description } : {}), properties, required, additionalProperties: false });
 const r1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : null), r2 = (v) => (Number.isFinite(v) ? Math.round(v * 100) / 100 : null);
@@ -47,7 +51,7 @@ export function linkTools(env) {
       inputSchema: obj({ limit: { type: 'integer', minimum: 1, maximum: 100, description: 'Most links to return.', default: 50 }, offset: { type: 'integer', minimum: 0, maximum: 1000, description: 'Links to skip.', default: 0 } }),
       run: (a) => {
         const w = W(), all = loadedLinks(), o = a.offset ?? 0, n = a.limit ?? 50;
-        return { total: all.length, offset: o, links: all.slice(o, o + n).map((l) => ({ id: l.id, name: l.name, walls: linkWalls(l).length, rooms: linkRooms(w, l.id).length })) };
+        return { total: all.length, offset: o, links: all.slice(o, o + n).map((l) => ({ id: l.id, name: l.name, walls: linkWalls(l).length, rooms: linkRooms(w, l.id).length, look: lookFor(readLinks(w).find((x) => x.id === l.id), null) })) };
       },
     },
     {
@@ -70,6 +74,38 @@ export function linkTools(env) {
         const rooms = linkRooms(W(), a.link || 'links'), o = a.offset ?? 0, n = a.limit ?? 200;
         const area = (p) => { let s = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; s += p[i][0] * q[1] - q[0] * p[i][1]; } return Math.abs(s) / 2e6; };
         return { total: rooms.length, offset: o, returned: Math.min(Math.max(rooms.length - o, 0), n), rooms: rooms.slice(o, o + n).map((r) => ({ name: r.name, level: r.level || null, link: r.link, link_name: r.linkName, area_m2: r2(area(r.poly)), floor_z_mm: r1(r.z), outline: r.poly.slice(0, 200).map((p) => p.map(r1)), read_from: r.how })) };
+      },
+    },
+    {
+      name: 'link_look_set', group: 'edit', rollbackPreview: true, title: 'Set how a linked model looks',
+      description: 'Sets how a linked model is drawn: style "asis", "pale", "color" or "pen" (one color and one pen width), show false to hide it, seeThrough 0-100 for the 3D view, and weights "table" with a pen width in millimeters per kind of element. Display only: the linked file, its rooms and loads are not changed. view is a view key ("plan:<level GlobalId>", "section:<GlobalId>", "elevation:north", "3d") or "default" (the link\'s own default, kept in the IFC; the default for every view without its own look). With reset true the view\'s own look is removed.',
+      inputSchema: obj({
+        link: { ...LINK, description: 'The link: its id from links_list (such as "link-1") or its name.' },
+        view: { type: 'string', description: 'A view key, or "default".', minLength: 1, maxLength: 80, default: 'default' },
+        reset: { type: 'boolean', description: 'Remove the view\'s own look (or the link\'s default).', default: false },
+        show: { type: 'boolean', description: 'false hides the link in that view.' },
+        style: { type: 'string', enum: LINK_STYLES },
+        color: { type: 'string', description: 'A color as #rrggbb, for style "color" or "pen".', pattern: '^#[0-9a-fA-F]{6}$' },
+        pen: { type: 'number', minimum: 0.05, maximum: 2, description: 'One pen width in millimeters, for style "pen".' },
+        seeThrough: { type: 'number', minimum: 0, maximum: 100, description: 'See-through in the 3D view, percent.' },
+        weights: { type: 'string', enum: ['model', 'table'] },
+        table: { type: 'object', description: 'Pen width in millimeters by kind: ' + LINK_KINDS.join(', ') + '.', properties: Object.fromEntries(LINK_KINDS.map((k) => [k, { type: 'number', minimum: 0.05, maximum: 2 }])), additionalProperties: false },
+      }, ['link']),
+      run: async (a) => {
+        const ed = E(), w = W(), L = readLinks(w).find((x) => x.id === a.link || String(x.name).toLowerCase() === String(a.link).toLowerCase());
+        if (!L) throw new ToolError('not_found', 'No link "' + a.link + '".', { next: ['Call links_list.'] });
+        const view = a.view || 'default';
+        if (view !== 'default' && !isLookViewKey(view)) throw new ToolError('invalid_argument', 'Not a view key: ' + view, { next: ['Use "default", "3d", "plan:<level GlobalId>", "section:<GlobalId>" or "elevation:north".'] });
+        const edit = async (label, op) => { try { return await env.apply(label, op); } catch (e) { throw new ToolError(e?.key ? 'invalid_argument' : 'failed', String(e?.key || e?.message || e), { next: [] }); } };
+        const fields = ['show', 'style', 'color', 'pen', 'seeThrough', 'weights', 'table'];
+        const base = view === 'default' ? (L.look || null) : (readLinkLooks(w).get(view)?.[L.id] || lookFor(L, null));
+        const given = Object.fromEntries(fields.filter((k) => a[k] !== undefined).map((k) => [k, a[k]]));
+        const look = a.reset ? null : cleanLook({ ...(base || {}), ...given });
+        if (!a.reset && !Object.keys(given).length) throw new ToolError('invalid_argument', 'Give at least one of: ' + fields.join(', ') + ', or reset.', { next: [] });
+        if (view === 'default') await edit('link look', changeLink(L.id, { look }));
+        else await edit('link look', setLinkLook(view, L.id, look));
+        void ed;
+        return { link: L.id, view, look };
       },
     },
     {

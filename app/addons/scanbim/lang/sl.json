@@ -76,5 +76,10 @@
   "preview.label": "Prikaži predloge skeniranja",
   "preview.clear": "Počisti predloge skeniranja",
   "accept.label": "Stene, odprtine in plošče iz skeniranja",
-  "disclaimer": "To so predlogi iz skeniranja, ki jih je treba preveriti z zgradbo. Berejo se samo pravokotni prostori. Senca v skeniranju je videti kot odprtina, stena, vidna z ene strani, pa nima izmerljive debeline. Ni geodetska izmera."
+  "disclaimer": "To so predlogi iz skeniranja, ki jih je treba preveriti z zgradbo. Berejo se samo pravokotni prostori. Senca v skeniranju je videti kot odprtina, stena, vidna z ene strani, pa nima izmerljive debeline. Ni geodetska izmera.",
+  "act.proposeall": "Predlagaj vse etaže",
+  "sec.ceilings": "Stropi",
+  "col.ceiling": "Strop",
+  "done.proposeall": "Prebranih etaž: {n}. Predlaganih: zidov {w}, odprtin {o}, tal {f} in stropov {c}. Še nič ni narisano.",
+  "all.note": "Če je označeno Sprejmi, se v enem koraku razveljavitve sprejmejo vse etaže ({n}). Za preverjanje predlogov izberite etažo zgoraj."
 }

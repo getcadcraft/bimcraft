@@ -134,7 +134,7 @@ export function scheduleRows(cables, routes, { slack = 0.1, endsMm = 1000 } = {}
       carriers: r.runs.map((x) => x.run).join(' '), note: r.found ? '' : (c.fixedRuns?.length ? '' : r.why === 'ends' ? 'end not on a carrier' : 'no continuous route') };
   });
 }
-const csvCell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const csvCell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 export function scheduleCsv(rows) { return [SCHEDULE_COLUMNS.join(','), ...rows.map((r) => SCHEDULE_COLUMNS.map((k) => csvCell(r[k])).join(','))].join('\n') + '\n'; }
 
 /** A cable list typed or exported from the Electrical add-on: tag, circuit, type, size, od (mm), n, from, to. Unknown columns ignored; a bad number is a row error. */

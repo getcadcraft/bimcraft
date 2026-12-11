@@ -66,9 +66,21 @@ Open {{ui:Daylight factor on a grid}} and {{ui:Work out the grid}}: BimCraft lay
 
 Each room shows its mean, its lowest point and how much of it gets 2 % or more; a room's detail draws its plan with every point colored by its daylight factor and the windows in red. To keep it quick on any computer a room gets at most **400 points**: in a big room the spacing grows to fit (type a spacing to choose your own).
 
+## Sun hours
+
+Below the grid, {{ui:Sun hours: direct sun on floors and the site}} tells you how long the direct sun reaches each room and the ground around the building, for one day or for the 21st of every month. Work out the daylight first (the section reads the same model), set the place and time zone in the sun section, then:
+
+1. Pick **Rooms** (one room or every room) or **Site (ground)**, a day or **Every month**, the date, the **Step** (the sun is placed every 10 minutes to start) and the **Target** hours (2 to start). Press **Run**; **Stop** ends a long run.
+2. A table gives each room's mean and least hours and the share of its floor at or above the target. A year gives a table of twelve months; choose the month the map shows. The map colors every point by hours, with its legend; click a row to see another room. The same colors are drawn over the floors and the ground in the 3D view (over the model, so walls do not hide them); they clear when you change the scope or the mode, or open another model.
+3. **Save CSV** writes one line per point; **Save picture** writes the map as a PNG.
+
+Room points are the daylight grid's (its height, distance from the walls and spacing); the site is a grid on the ground with the spacing you type: on the model's terrain when it has one (the points follow its slope and its hills shade it), else on the top of a large thin site slab, else 10 m around the building at the model's lowest level. From each point a ray goes toward the sun; walls, roofs, slabs, columns, doors, neighbouring buildings and trees stop it, while windows and curtain walls let it through as clear glass. Hours are the lit sun positions times the step, so a result can be one step out at the start and end of the day.
+
+It is a design aid on a clear sky, not a compliance calculation. The settings are kept in this browser only; nothing is saved with the model, and the result is rebuilt on every Run. Plants and trees shade only when they are modelled as objects. See also [Sun shadows on plans](topic:sun-shadows).
+
 ## What it leaves out
 
 - Roof windows (glass lying flat or sloping) are listed but not counted: the formulas here are for windows in walls.
 - Windows with no room behind them (a hall without a space, for example) are listed apart.
-- Window reveals (the opening is taken on the outside face), glare, sun hours and climate-based daylight. For BS EN 17037, LEED or BREEAM use a daylight simulation program.
+- Window reveals (the opening is taken on the outside face), glare and climate-based daylight. For BS EN 17037, LEED or BREEAM use a daylight simulation program.
 - The bands are from older British guidance (BS 8206-2), shown as a guide, never as a pass or fail.

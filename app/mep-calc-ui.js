@@ -9,20 +9,25 @@
  * bimcraft.js mounts it as a right-panel tab (the mount line is in docs/0.8-sessions/mep_PART_2.md). Test: bin/test-bimcraft.mjs --eg (a stand-in DOM).
  */
 import { t, has } from './i18n.js';
-import { getDisplayUnits, localizeQuantities } from './model-units.js';   // GH.3-A: results in the picked unit
+import { getDisplayUnits, localizeQuantities, isMetric, fmtLen, parseLen } from './model-units.js';   // GH.3-A: results in the picked unit
+import * as U from './mep-calc-units.js';   // MW.269: an inch project reads and types cfm, gpm, ft/min, psi and inches
 const Q = (s) => localizeQuantities(s, getDisplayUnits());
 import { roomsOf } from './mep-calc.js';
 import { calcPipes, calcDucts, calcCarriers, calcLighting, applyProposals } from './mep-calc.js';
-import { parseCablesCsv, FILL_DEFAULTS } from './mep/carrier.js';
+import { parseCablesCsv, scheduleCsv as cableCsv, FILL_DEFAULTS } from './mep/carrier.js';
 import { heatCells, lightingReportCsv } from './mep/photometry.js';
 import { parseCurveText } from './mep/flow.js';   // #1992: Hunter's published curve 1, the example, or the code's table typed
 import { DEFAULT_LLF } from './mep/photometry.js';
 import { mountCircuits } from './elec-circuits-ui.js';   // 0.12 FX.480 (/suggest #1991): the Circuits tab
+import { gasForm, gasResult, clearZones } from './mep-gas-ui.js';   // MW.452: the Gas tab
 import { loadedLinks, roomsFor } from './link-source.js';   // 0.12 FX.481 (/suggest #1990): rooms from the loaded linked models
 
-const KINDS = ['pipes', 'ducts', 'cables', 'lighting', 'circuits'];
+const KINDS = ['pipes', 'ducts', 'gas', 'cables', 'lighting', 'circuits'];
 const f1 = (x) => (Number.isFinite(x) ? String(Math.round(x * 10) / 10) : '—');
 const f2 = (x) => (Number.isFinite(x) ? String(Math.round(x * 100) / 100) : '—');
+const imperial = () => !isMetric(getDisplayUnits());   // as mep-ui.js decides it
+const unitKey = (key) => t(imperial() ? key + '.imp' : key);
+const csv = (rows) => rows.map((r) => r.map((v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && !Number.isFinite(Number(s))) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',')).join('\n') + '\n';
 
 export function mountMepCalc(pane, app) {
   const d = pane.ownerDocument;
@@ -40,13 +45,20 @@ export function mountMepCalc(pane, app) {
 
   function draw() {
     pane.replaceChildren();
-    const tabs = el('div', { role: 'tablist', style: 'display:flex;gap:0.25rem;margin-bottom:0.5rem' }, ...KINDS.map((k) => el('button', { type: 'button', role: 'tab', 'data-mepc-tab': k, 'aria-selected': S.kind === k, class: 'btn-line btn-sm-cc', on: { click: () => { S.kind = k; S.last = null; S.said = ''; draw(); } } }, t('mepc.tab.' + k))));
+    const tabs = el('div', { role: 'tablist', style: 'display:flex;gap:0.25rem;margin-bottom:0.5rem' }, ...KINDS.map((k) => el('button', { type: 'button', role: 'tab', 'data-mepc-tab': k, 'aria-selected': S.kind === k, class: 'btn-line btn-sm-cc', on: { click: () => { S.kind = k; S.last = null; S.rerun = null; S.said = ''; draw(); } } }, t('mepc.tab.' + k))));
     if (S.kind === 'circuits') { circuitsUi ||= mountCircuits(app, () => { try { draw(); } catch (e) { /* the pane went */ } }); pane.append(el('div', { class: 'mepc', style: 'padding:0.5rem;font-size:0.8rem' }, tabs, circuitsUi.node())); return; }   // FX.480
     pane.append(el('div', { class: 'mepc', style: 'padding:0.5rem;font-size:0.8rem' }, el('p', {}, t('mepc.intro')), tabs, form(), el('p', { 'data-mepc-say': true, style: 'white-space:pre-wrap' }, S.said), result()));
   }
-  const field = (label, key, group, type = 'number') => {
-    const i = el('input', { type, step: 'any', value: S[group][key], class: 'form-control form-control-sm', 'data-mepc-field': group + '.' + key });
-    i.addEventListener('change', () => { S[group][key] = type === 'number' ? Number(i.value) : i.value; });
+  // `kind`: a quantity of mep-calc-units.js, or 'len' (a length in the project's unit); S keeps SI whatever is typed
+  const field = (label, key, group, type = 'number', kind = null) => {
+    const len = kind === 'len' && imperial(), q = kind && kind !== 'len' ? kind : null;
+    const value = len ? fmtLen(S[group][key], getDisplayUnits()) : q ? U.field(q, S[group][key], imperial()) : S[group][key];
+    const i = el('input', { type: len ? 'text' : type, step: 'any', value, class: 'form-control form-control-sm', 'data-mepc-field': group + '.' + key });
+    i.addEventListener('change', () => {
+      if (len) { const mm = parseLen(i.value, getDisplayUnits()); if (Number.isFinite(mm)) S[group][key] = mm; }
+      else if (q) { const si = U.read(q, i.value, imperial()); S[group][key] = Number.isFinite(si) ? si : 0; }
+      else S[group][key] = type === 'number' ? Number(i.value) : i.value;
+    });
     return el('label', { style: 'display:grid;gap:0.1rem;margin:0.25rem 0' }, el('span', {}, label), i);
   };
   const button = (label, fn, attr) => el('button', { type: 'button', class: 'btn-line btn-sm-cc', ...attr, on: { click: async () => { try { await fn(); } catch (e) { S.said = String(e.key ? t(e.key) : e.message); } draw(); } } }, label);
@@ -54,29 +66,30 @@ export function mountMepCalc(pane, app) {
   function form() {
     // FX.481: the lighting check says where its rooms came from, and what to do when there is none anywhere
     const runLight = (fn) => () => { run(fn)(); const u = S.lighting.used; if (!S.last) { if (u && !u.rooms.length && S.said === t('mepc.err.noroom')) S.said = t(loadedLinks().length ? 'rooms.none.links' : 'rooms.none'); } else if (u?.from === 'links') S.said = t('rooms.used.links', { names: u.links.join(', ') }); };
-    const run = (fn) => () => { const r = fn(); if (!r.ok) { S.last = null; S.said = t('mepc.err.' + String(r.key || 'failed').replace('calc.', ''), { line: r.line ?? '' }); post([]); return; } S.last = r; S.said = ''; post(r.problems || []); };
-    if (S.kind === 'pipes') return el('div', {}, field(t('mepc.system'), 'system', 'pipes', 'text'), field(t('mepc.vmax.water'), 'vmax', 'pipes'), field(t('mepc.availkpa'), 'availKpa', 'pipes'), field(t('mepc.minkpa'), 'minKpa', 'pipes'),
+    const run = (fn) => () => { S.rerun = run(fn); const r = fn(); if (!r.ok) { S.last = null; S.said = t('mepc.err.' + String(r.key || 'failed').replace('calc.', ''), { line: r.line ?? '' }); post([]); return; } r.inputs = { ...S[S.kind] }; S.last = r; S.said = ''; post(r.problems || []); };
+    if (S.kind === 'gas') return gasForm({ el, S, draw, app, imperial, button, run });   // MW.452
+    if (S.kind === 'pipes') return el('div', {}, field(t('mepc.system'), 'system', 'pipes', 'text'), field(unitKey('mepc.vmax.water'), 'vmax', 'pipes', 'number', 'waterspeed'), field(unitKey('mepc.availkpa'), 'availKpa', 'pipes', 'number', 'pressure'), field(unitKey('mepc.minkpa'), 'minKpa', 'pipes', 'number', 'pressure'),
       curvePick(), button(t('mepc.check'), run(() => {
         let curve = S.pipes.curve;
         if (curve === 'typed') { curve = parseCurveText(S.pipes.table, S.pipes.unit, t('mepc.curve.typed')); if (curve.error) return { ok: false, key: curve.error, line: curve.line }; }
-        return calcPipes(app.w(), { system: S.pipes.system, curve, opts: { vmax: S.pipes.vmax, availKpa: S.pipes.availKpa, minKpa: S.pipes.minKpa } });
+        return calcPipes(app.w(), { system: S.pipes.system, curve, imperial: imperial(), opts: { vmax: S.pipes.vmax, availKpa: S.pipes.availKpa, minKpa: S.pipes.minKpa } });
       }), { 'data-mepc-check': 'pipes' }));
-    if (S.kind === 'ducts') return el('div', {}, field(t('mepc.system'), 'system', 'ducts', 'text'), field(t('mepc.rate'), 'rate', 'ducts'), field(t('mepc.vmax.air'), 'vmax', 'ducts'), field(t('mepc.equip'), 'equip', 'ducts'),
-      button(t('mepc.check'), run(() => calcDucts(app.w(), { system: S.ducts.system, opts: { method: S.ducts.method, rate: S.ducts.rate, vmax: S.ducts.vmax, equipDp: S.ducts.equip } })), { 'data-mepc-check': 'ducts' }));
+    if (S.kind === 'ducts') return el('div', {}, field(t('mepc.system'), 'system', 'ducts', 'text'), field(unitKey('mepc.rate'), 'rate', 'ducts', 'number', 'friction'), field(unitKey('mepc.vmax.air'), 'vmax', 'ducts', 'number', 'airspeed'), field(unitKey('mepc.equip'), 'equip', 'ducts', 'number', 'airpressure'),
+      button(t('mepc.check'), run(() => calcDucts(app.w(), { system: S.ducts.system, imperial: imperial(), opts: { method: S.ducts.method, rate: S.ducts.rate, vmax: S.ducts.vmax, equipDp: S.ducts.equip } })), { 'data-mepc-check': 'ducts' }));
     if (S.kind === 'cables') {
       const ta = el('textarea', { rows: 6, class: 'form-control form-control-sm', 'data-mepc-field': 'cables.csv' }, S.cables.csv);
       ta.addEventListener('change', () => { S.cables.csv = ta.value; });
       return el('div', {}, el('label', {}, el('span', {}, t('mepc.cables.csv')), ta), el('p', { style: 'opacity:0.8' }, FILL_DEFAULTS.label), field(t('mepc.pct.one'), 'one', 'cables'), field(t('mepc.pct.two'), 'two', 'cables'), field(t('mepc.pct.many'), 'many', 'cables'), field(t('mepc.pct.tray'), 'pct', 'cables'),
         button(t('mepc.check'), run(() => { const p = parseCablesCsv(S.cables.csv); if (!p.cables.length) return { ok: false, key: 'calc.nocables' }; return calcCarriers(app.w(), { cables: p.cables, limits: { one: S.cables.one, two: S.cables.two, many: S.cables.many }, trayPct: S.cables.pct }); }), { 'data-mepc-check': 'cables' }));
     }
-    return el('div', {}, field(t('mepc.light.avg'), 'avg', 'lighting'), field(t('mepc.light.min'), 'min', 'lighting'), field(t('mepc.light.uni'), 'uni', 'lighting'), field(t('mepc.light.lpd'), 'lpd', 'lighting'), field(t('mepc.light.spacing'), 'spacing', 'lighting'), field(t('mepc.light.height'), 'height', 'lighting'), field(t('mepc.light.llf'), 'llf', 'lighting'),
+    return el('div', {}, field(t('mepc.light.avg'), 'avg', 'lighting'), field(t('mepc.light.min'), 'min', 'lighting'), field(t('mepc.light.uni'), 'uni', 'lighting'), field(t('mepc.light.lpd'), 'lpd', 'lighting'), field(unitKey('mepc.light.spacing'), 'spacing', 'lighting', 'number', 'len'), field(unitKey('mepc.light.height'), 'height', 'lighting', 'number', 'len'), field(t('mepc.light.llf'), 'llf', 'lighting'),
       (() => {   // FX.481: where the rooms come from: this model, or the rooms and spaces of the loaded linked models
         const links = loadedLinks();
         const sel = el('select', { class: 'form-select form-select-sm', 'data-mepc-field': 'lighting.from' }, ...[['auto', t('rooms.from.auto')], ['model', t('rooms.from.model')], ...(links.length ? [['links', t('rooms.from.links')]] : []), ...links.map((l) => [l.id, t('rooms.from.link', { name: l.name })])].map(([v, text]) => el('option', { value: v, selected: v === S.lighting.from }, text)));
         sel.addEventListener('change', () => { S.lighting.from = sel.value; });
         return el('label', { style: 'display:grid;gap:0.1rem;margin:0.25rem 0' }, el('span', {}, t('rooms.from')), sel);
       })(),
-      (() => { const ta = el('textarea', { rows: 3, class: 'form-control form-control-sm', 'data-mepc-field': 'lighting.site', placeholder: '0, 0\n20000, 0\n20000, 10000\n0, 10000' }, S.lighting.site); ta.addEventListener('change', () => { S.lighting.site = ta.value; }); return el('label', {}, el('span', {}, t('mepc.light.site')), ta); })(),
+      (() => { const ta = el('textarea', { rows: 3, class: 'form-control form-control-sm', 'data-mepc-field': 'lighting.site', placeholder: imperial() ? '0, 0\n60\', 0\n60\', 30\'\n0, 30\'' : '0, 0\n20000, 0\n20000, 10000\n0, 10000' }, S.lighting.site); ta.addEventListener('change', () => { S.lighting.site = ta.value; }); return el('label', {}, el('span', {}, unitKey('mepc.light.site')), ta); })(),
       el('p', { style: 'opacity:0.8' }, DEFAULT_LLF.label), button(t('mepc.check'), runLight(() => calcLighting(app.w(), { rooms: siteRooms(), targets: { avgLux: S.lighting.avg, minLux: S.lighting.min, uniformity: S.lighting.uni, lpd: S.lighting.lpd }, spacing: S.lighting.spacing, height: S.lighting.height, llf: S.lighting.llf })), { 'data-mepc-check': 'lighting' }));
   }
 
@@ -99,7 +112,9 @@ export function mountMepCalc(pane, app) {
 
   /** The model's rooms plus the site area typed as corners (x, y in mm per line), if any: an outdoor area is lit by every luminaire. */
   const siteRooms = () => {
-    const poly = String(S.lighting.site || '').split(/\n|;/).map((l) => l.trim().split(/[\s,]+/).map(Number)).filter((p) => p.length >= 2 && p.every(Number.isFinite)).map((p) => [p[0], p[1]]);
+    // MW.269: an inch project's corners are lengths (20' 6", or bare inches), one "x, y" pair a line
+    const pair = (l) => (imperial() ? (l.includes(',') ? l.split(',') : l.split(/\s+/)).map((x) => parseLen(x.trim(), getDisplayUnits())) : l.split(/[\s,]+/).map(Number));
+    const poly = String(S.lighting.site || '').split(/\n|;/).map((l) => pair(l.trim())).filter((p) => p.length >= 2 && p.every(Number.isFinite)).map((p) => [p[0], p[1]]);
     // a host that hands its own rooms (tests); else this model's rooms or, as chosen, the rooms of the loaded linked models (FX.481, link-source.js)
     const from = app.rooms ? { rooms: app.rooms() || [], from: 'model', links: [] } : (app.w ? roomsFor(app.w(), S.lighting.from) : { rooms: [], from: 'model', links: [] });
     S.lighting.used = poly.length < 3 ? from : null;
@@ -110,18 +125,22 @@ export function mountMepCalc(pane, app) {
   function result() {
     const r = S.last;
     if (!r) return el('div', {});
-    const rows = [];
-    if (S.kind === 'pipes') for (const s of r.res.segs) rows.push([s.size, f2(s.flow * 1000), f2(s.V), f1(s.dp / 1000), s.status]);
-    else if (S.kind === 'ducts') for (const s of r.res.segs) rows.push([s.size, f1(s.flow * 1000), f2(s.V), f2(s.rate), s.status]);
+    if (S.kind === 'gas') return gasResult({ el, S, draw, app, imperial, button, run: null }, r);   // MW.452
+    const rows = [], imp = imperial();
+    if (S.kind === 'pipes') for (const s of r.res.segs) rows.push([s.size, U.show('waterflow', s.flow * 1000, imp), U.show('waterspeed', s.V, imp), U.show('pressure', s.dp / 1000, imp), s.status]);
+    else if (S.kind === 'ducts') for (const s of r.res.segs) rows.push([s.size, U.show('airflow', s.flow * 1000, imp), U.show('airspeed', s.V, imp), U.show('friction', s.rate, imp), s.status]);
     else if (S.kind === 'cables') for (const f of r.fills) rows.push([f.label, f.cables.join(' '), f1(f.fill.pct) + ' %', f.fill.limitPct + ' %', f.fill.ok ? 'ok' : 'over']);
     else for (const a of r.areas) rows.push([a.name, f1(a.res.stats.min), f1(a.res.stats.avg), f1(a.res.stats.max), f2(a.res.stats.minAvg)]);
-    const head = t('mepc.head.' + S.kind).split('|');
+    const head = t('mepc.head.' + S.kind + (imp && (S.kind === 'pipes' || S.kind === 'ducts') ? '.imp' : '')).split('|');
     const table = el('table', { 'data-mepc-table': S.kind, style: 'width:100%;border-collapse:collapse;margin:0.5rem 0' }, el('thead', {}, el('tr', {}, ...head.map((h) => el('th', { style: 'text-align:left' }, h)))), el('tbody', {}, ...rows.map((row) => el('tr', {}, ...row.map((c) => el('td', {}, c))))));
-    const extra = S.kind === 'ducts' ? el('p', {}, t('mepc.fan', { pa: f1(r.res.fanPa) })) : null;
+    const extra = S.kind === 'ducts' ? el('p', { 'data-mepc-fan': true }, imp ? t('mepc.fan.imp', { v: U.show('airpressure', r.res.fanPa, true) }) : t('mepc.fan', { pa: f1(r.res.fanPa) })) : null;
     const probs = el('ul', { 'data-mepc-problems': true, style: 'padding-left:1rem' }, ...(r.problems || []).map((p) => el('li', {}, (p.severity === 'error' ? '⛔ ' : p.severity === 'warning' ? '⚠ ' : 'ℹ ') + Q(p.text))));
     const acts = [];
     if (r.proposals?.length) acts.push(button(t('mepc.apply', { n: r.proposals.length }), async () => { await app.apply(t('mepc.apply.label'), applyProposals(r.proposals)); S.last = null; S.said = t('mepc.applied', { n: r.proposals.length }); }, { 'data-mepc-apply': true }));
-    if (S.kind === 'cables' && r.csv && app.save) acts.push(button(t('mepc.save.csv'), async () => { await app.save('cable-schedule.csv', r.csv); }, { 'data-mepc-csv': true }));
+    // MW.269: the cable lengths of the saved schedule are in feet in an inch project (the diameters stay in mm, as the list gives them)
+    const cableText = () => (imp && r.rows ? cableCsv(r.rows.map((x) => ({ ...x, lengthM: Math.round(x.lengthM / 0.3048 * 10) / 10 }))).replace(',lengthM,', ',lengthFt,') : r.csv);
+    if (S.kind === 'cables' && r.csv && app.save) acts.push(button(t('mepc.save.csv'), async () => { await app.save('cable-schedule.csv', cableText()); }, { 'data-mepc-csv': true }));
+    if ((S.kind === 'pipes' || S.kind === 'ducts') && app.save) acts.push(button(t('mepc.save.report'), async () => { await app.save(S.kind === 'pipes' ? 'pipe-report.csv' : 'duct-report.csv', report(r, head, rows, imp)); }, { 'data-mepc-report': true }));
     // the lighting result as colour (0.8 EG.4): one map per area, blue at no light to red at the area's brightest point, each cell titled with its lux
     const maps = S.kind === 'lighting' ? r.areas.map((a) => {
       const h = heatCells(a.res);
@@ -138,7 +157,16 @@ export function mountMepCalc(pane, app) {
     const curveUsed = S.kind === 'pipes' && r.res?.curve ? el('p', { 'data-mepc-curve-used': true, style: 'opacity:0.8' }, t('mepc.curve.used', { label: r.res.curve.key ? t('mepc.curve.' + r.res.curve.key) : r.res.curve.label })) : null;
     return el('div', {}, table, extra, curveUsed, ...maps, notes, probs, ...acts);
   }
+  /** MW.269: the pipe or duct check as CSV, in the project's units: what was typed, then the table. */
+  function report(r, head, rows, imp) {
+    const q = (label, kind, si) => [t(label), U.field(kind, si, imp), U.mark(kind, imp)];
+    const v = r.inputs || S[S.kind];
+    const set = [[t('mepc.report.setting'), t('mepc.report.value'), t('mepc.report.unit')], [t('mepc.report.system'), v.system, '']];
+    if (S.kind === 'pipes') set.push(q('mepc.report.vmax', 'waterspeed', v.vmax), q('mepc.report.avail', 'pressure', v.availKpa), q('mepc.report.minp', 'pressure', v.minKpa), [t('mepc.report.curve'), r.res.curve?.key ? t('mepc.curve.' + r.res.curve.key) : r.res.curve?.label || '', '']);
+    else set.push(q('mepc.report.rate', 'friction', v.rate), q('mepc.report.vmax', 'airspeed', v.vmax), q('mepc.report.equip', 'airpressure', v.equip), [t('mepc.report.fan'), U.show('airpressure', r.res.fanPa, imp), U.mark('airpressure', imp)]);
+    return csv([...set, [], head, ...rows]);
+  }
   draw();
-  if (typeof window !== 'undefined') window.addEventListener('bimcraft-units', () => { try { draw(); } catch (e) { /* GH.3-A: the tab has nothing to show yet */ } });   // results follow the display unit
-  return { show: (k) => { if (KINDS.includes(k)) { S.kind = k; S.last = null; S.said = ''; draw(); } }, state: S, redraw: draw };
+  if (typeof window !== 'undefined') window.addEventListener('bimcraft-units', () => { try { if (S.last && S.rerun) S.rerun(); draw(); } catch (e) { /* GH.3-A: the tab has nothing to show yet */ } });   // results follow the display unit
+  return { show: (k) => { if (KINDS.includes(k)) { S.kind = k; S.last = null; S.rerun = null; S.said = ''; draw(); } }, state: S, redraw: draw };
 }

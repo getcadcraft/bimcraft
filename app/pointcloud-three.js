@@ -11,6 +11,10 @@
  *   layer.setMatrix(m16) · setColors(Uint8Array rgb) · setSize(px) · setVisible(on)
  *   layer.setSlice({ normal: [x, y, z], at, half } | null)   keep only points within `half` of the plane normal·p = at
  *                                                            (the viewer's space) — the section slice to trace from
+ *   layer.setCrop({ toBox: m16, half: [x, y, z], hide: false } | null)   0.14: keep only the points inside a box (hide: only those outside it).
+ *                                                            toBox = the viewer's space → the box's own axes (middle = 0), column-major in doubles;
+ *                                                            it is joined to the cloud's placement here, so a cloud far from the origin keeps its millimetres.
+ *                                                            Cut where the points are drawn (and in the pick pass, so hidden points are never picked)
  *   layer.box() → THREE.Box3 | null  (the viewer's space)
  *   layer.pick(clientX, clientY, canvas, tol = 8) → { index, point [x, y, z] (viewer space), dist } | null
  *     the drawn point nearest the pointer within tol px: the points are drawn once more, each in a colour that is its
@@ -30,10 +34,13 @@ uniform float uSliceAt;
 attribute vec3 rgb;
 varying vec3 vColor;
 varying float vD;
+uniform mat4 uCropM;
+varying vec3 vCrop;
 #include <clipping_planes_pars_vertex>
 void main() {
   vec4 wp = modelMatrix * vec4(position, 1.0);
   vD = dot(wp.xyz, uSliceN) - uSliceAt;
+  vCrop = (uCropM * vec4(position, 1.0)).xyz;
   vec4 mvPosition = viewMatrix * wp;
   gl_Position = projectionMatrix * mvPosition;
   gl_PointSize = uSize * uScale;
@@ -49,10 +56,17 @@ const FRAG = /* glsl */`
 uniform float uSliceHalf;
 varying vec3 vColor;
 varying float vD;
+varying vec3 vCrop;
+uniform float uCropMode;
+uniform vec3 uCropHalf;
 #include <clipping_planes_pars_fragment>
 void main() {
   #include <clipping_planes_fragment>
   if (uSliceHalf >= 0.0 && abs(vD) > uSliceHalf) discard;
+  if (uCropMode > 0.5) {
+    bool inBox = abs(vCrop.x) <= uCropHalf.x && abs(vCrop.y) <= uCropHalf.y && abs(vCrop.z) <= uCropHalf.z;
+    if (uCropMode < 1.5 ? !inBox : inBox) discard;
+  }
 #ifndef PICK
   vec2 c = gl_PointCoord - 0.5;
   if (dot(c, c) > 0.25) discard;
@@ -70,7 +84,9 @@ export class CloudLayer {
     this.uniforms = {
       uSize: { value: 2 }, uScale: { value: 1 },
       uSliceN: { value: new THREE.Vector3(0, 0, 1) }, uSliceAt: { value: 0 }, uSliceHalf: { value: -1 },
+      uCropM: { value: new THREE.Matrix4() }, uCropHalf: { value: new THREE.Vector3(1, 1, 1) }, uCropMode: { value: 0 },
     };
+    this.crop = null;
     this.points = null;
     this.cloud = null;
     this.pickScene = new THREE.Scene();
@@ -108,6 +124,7 @@ export class CloudLayer {
     if (!this.points) return;
     this.points.matrix.fromArray(m);
     this.points.matrixWorldNeedsUpdate = true;
+    this.applyCrop();
     this.render();
   }
   setColors(rgb) {
@@ -128,6 +145,21 @@ export class CloudLayer {
       this.uniforms.uSliceHalf.value = Math.max(0, s.half);
     }
     this.render();
+  }
+
+  setCrop(c) {
+    this.crop = c ? { toBox: [...c.toBox], half: [...c.half], hide: !!c.hide } : null;
+    this.applyCrop();
+    this.render();
+  }
+  /** The box's matrix joined to the cloud's placement (doubles), as the shader takes it: the cloud's own offsets → the box's axes. */
+  applyCrop() {
+    const u = this.uniforms;
+    if (!this.crop || !this.points) { u.uCropMode.value = 0; return; }
+    this.points.updateMatrixWorld(true);
+    u.uCropM.value.fromArray(M4.mul(this.crop.toBox, this.points.matrixWorld.elements));
+    u.uCropHalf.value.set(...this.crop.half);
+    u.uCropMode.value = this.crop.hide ? 2 : 1;
   }
 
   box() {

@@ -8,6 +8,7 @@ import { mountIds } from './ids-ui.js';
 import { t } from './i18n.js';
 import { el } from './ui-util.js';
 import { ModelWriter } from './model-write.js';
+import { idsItems } from './issue-fields.js';
 
 export function mountIdsWire(ctx) {
   const { ST, ui, status, afterEdit, settings, projectOf } = ctx;
@@ -24,6 +25,10 @@ export function mountIdsWire(ctx) {
     ifc: ifcOf,
     canWrite: () => !!ST.editor && ST.mode === 'ifc',
     embed: () => settings.idsEmbed === true,   // Settings › BimCraft › Keep the IDS inside the IFC (off)
+    // MW.235: one issue per failing rule, in the Issues tab (bcf-issues-ui.js)
+    makeIssues: (result, ids) => ST.issuesApi?.make(idsItems(result, { ids, describe: (s, req) => [
+      s.specFailure ? t('bcf.made.ids.none', { ids }) : s.cardinality === 'prohibited' ? t('bcf.made.ids.prohibited', { ids, n: s.failed }) : t('bcf.made.ids.desc', { ids, failed: s.failed, applicable: s.applicable }),
+      ...(req.length ? [t('bcf.made.ids.req'), ...req] : [])].join('\n') })),
     readRecord: () => {
       if (!ST.editor || ST.mode !== 'ifc') return null;
       try {

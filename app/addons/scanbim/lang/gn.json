@@ -76,5 +76,10 @@
   "preview.label": "Mostrar propuestas de escaneo",
   "preview.clear": "Limpiar propuestas de escaneo",
   "accept.label": "Muros, aberturas y pisos de un escaneo",
-  "disclaimer": "Ko ha'e propuestas de un escaneo, corroborar edificio-pe. Sólo ambientes rectilíneos ojeleeha. Sombra escaneo-pe ojehecha abertura-icha, ha muro peteĩ lado ojehecha ndoguerekoi espesor medible. Ndaha relevamiento."
+  "disclaimer": "Ko ha'e propuestas de un escaneo, corroborar edificio-pe. Sólo ambientes rectilíneos ojeleeha. Sombra escaneo-pe ojehecha abertura-icha, ha muro peteĩ lado ojehecha ndoguerekoi espesor medible. Ndaha relevamiento.",
+  "act.proposeall": "Proponer todos los pisos",
+  "sec.ceilings": "Cielorrasos",
+  "col.ceiling": "Cielorraso",
+  "done.proposeall": "{n} pisos leídos: {w} muros, {o} vanos, {f} pisos y {c} cielorrasos propuestos. Todavía no se dibujó nada.",
+  "all.note": "Aceptar marcados dibuja los {n} pisos en un solo paso de Deshacer. Seleccione un piso arriba para revisar sus propuestas."
 }

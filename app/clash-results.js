@@ -196,7 +196,7 @@ export function groupTopics(result, { author = '', guid, now = new Date().toISOS
   const make = (title, status, hits, type = 'Clash') => {
     const sel = [...new Set(hits.flatMap((h) => [h.ga, h.gb]))].filter((g) => /^[0-9A-Za-z_$]{22}$/.test(g));
     const vp = viewpoint ? viewpoint(sel, hits) : { camera: null, selection: sel, visibility: { defaultVisible: true, exceptions: [] }, clipping: [], snapshot: null };
-    return { guid: guid(), title, status, type, author, created: now, modified: now, description: hits.length + (hits.length === 1 ? ' hit' : ' hits') + ':\n' + hits.map(hitLine).join('\n'), comments: [], viewpoints: [{ guid: guid(), ...vp }] };
+    return { guid: guid(), title, status, type, author, created: now, modified: now, description: hits.length + (hits.length === 1 ? ' hit' : ' hits') + ':\n' + hits.map(hitLine).join('\n'), comments: [], viewpoints: [{ guid: guid(), ...vp }], pairs: hits.flatMap((h) => (h.was ? [h.id, h.was] : [h.id])) };   // pairs: what a made issue is found by next time (MW.235)
   };
   for (const g of result.groups) {
     const all = g.ids.map((i) => live.get(i)).filter(Boolean);

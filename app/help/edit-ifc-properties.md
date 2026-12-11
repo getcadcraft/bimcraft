@@ -10,6 +10,17 @@ keywords: edit, change, properties, parameters, tag, name, rename, mark, save as
 
 Correct data in an IFC model: rename an element, fix its tag, change a property value. Then save a new IFC file with your changes. The file you opened is never touched.
 
+## Search the properties
+
+A wall from another program can carry hundreds of rows. Type in the search box at the top of the Properties panel and only the rows whose set, name or value hold your words stay. Several words must all match. Capital letters and accents do not matter. The matching letters are marked, the sets with no match are hidden, and a count such as 4 of 212 says how many rows are shown.
+
+- Press Esc, or the clear button, to bring every row back.
+- Press Ctrl+F (Cmd+F on a Mac) with the pointer over the panel to jump to the box.
+- The text stays while you click from element to element, so you can read the same property on each one. It is not saved in the file.
+- A row you find edits as any other row does.
+
+A drawing tool with more than eight settings (Wall, for example) has the same box in its options bar. It narrows the settings and marks their names. This does not search the whole model: use Find or a schedule for that.
+
 ## What you can change
 
 | Field | Editable |
@@ -37,6 +48,10 @@ Correct data in an IFC model: rename an element, fix its tag, change a property 
 ## What you should see
 
 The status line says "Saved *name* (edited).ifc with *n* changes (… bytes). Your original file is unchanged." The {{ui:Changes}} list empties, ready for the next round.
+
+## Many elements at once
+
+To change values on many elements, send them to a spreadsheet and bring the file back, with a report before anything is written (in the lab build, classic style): see [To a spreadsheet and back](topic:properties-panel).
 
 ## Kinds of values
 

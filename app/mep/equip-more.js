@@ -121,6 +121,21 @@ export const MORE = {
       };
     },
   },
+  // MW.452: a gas METER (the source of a gas network): a plain box with one outlet pipe on the gas system. Its delivery pressure (kPa) is typed in Calculations → Gas, kept in CadCraft_MepCalc.
+  gas_meter: {
+    cls: ['IFCFLOWMETER', 'IFCFLOWMETERTYPE', 'GASMETER', 'IFCFLOWCONTROLLER', 'IFCFLOWMETERTYPE', 'GASMETER'], category: 'plumbing/equipment', z: 1000, objectType: 'Gas meter',   // i18n-ignore: IFC ObjectType (file content)
+    fields: [['width', 'len', 250], ['height', 'len', 300], ['depth', 'len', 180], ['size', 'nps', '3/4']],
+    build(v) {
+      const W = v.width, H = v.height, D = v.depth, od = npsOd(v.size), st = 75;
+      if (od + 40 > Math.min(W, D)) refuse('mep.eq.err.fit');
+      return {
+        w: W, d: D, h: H + st,
+        solids: [box(-W / 2, 0, 0, W / 2, D, H), cyl([0, D / 2, H], [0, D / 2, H + st], od / 2)],
+        plan: [rect(-W / 2, 0, W / 2, D)],
+        ports: [pipe('outlet', 'gas', 'out', v.size, [0, D / 2, H + st], [0, 0, 1])],
+      };
+    },
+  },
   // a manufacturer's family placed as equipment: its own mesh and the ports its family was given
   oem: {
     cls: EQUIP_CLASSES.valve, typeClasses: [...new Set(Object.values(EQUIP_CLASSES).flatMap((c) => [c[1], c[4]]))], category: 'mechanical/equipment',

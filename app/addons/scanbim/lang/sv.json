@@ -76,5 +76,10 @@
   "preview.label": "Visa skanningsförslag",
   "preview.clear": "Rensa skanningsförslag",
   "accept.label": "Väggar, öppningar och golv från en skanning",
-  "disclaimer": "Det här är förslag från en skanning, att kontrollera mot byggnaden. Endast rätvinkliga rum läses. En skugga i skanningen ser ut som en öppning, och en vägg sedd från ena sidan har ingen mätbar tjocklek. Inte en lantmäteriförrättning."
+  "disclaimer": "Det här är förslag från en skanning, att kontrollera mot byggnaden. Endast rätvinkliga rum läses. En skugga i skanningen ser ut som en öppning, och en vägg sedd från ena sidan har ingen mätbar tjocklek. Inte en lantmäteriförrättning.",
+  "act.proposeall": "Föreslå alla våningsplan",
+  "sec.ceilings": "Undertak",
+  "col.ceiling": "Undertak",
+  "done.proposeall": "{n} våningsplan lästes: {w} väggar, {o} öppningar, {f} bjälklag och {c} undertak föreslogs. Inget är ritat ännu.",
+  "all.note": "Om Acceptera är ikryssat ritas alla {n} våningsplan i ett enda ångrasteg. Välj en våning ovan för att kontrollera dess förslag."
 }

@@ -7,7 +7,10 @@
  * only name the variables it is given and the functions in FUNCS (a null-prototype table, so
  * "constructor", "__proto__" and friends are just unknown names).
  *
- *   cond    := sum (('<' | '<=' | '>' | '>=' | '==' | '!=') sum)?
+ *   cond    := both ('or' both)*
+ *   both    := negate ('and' negate)*
+ *   negate  := 'not' negate | compare
+ *   compare := sum (('<' | '<=' | '>' | '>=' | '==' | '!=') sum)?
  *   sum     := term (('+' | '-') term)*
  *   term    := power (('*' | '/' | '%') power)*
  *   power   := unary ('^' power)?                      right-associative; -2^2 = -4
@@ -18,7 +21,11 @@
  * mm cm m in ft (or ' and ") for lengths, deg (or °) rad for angles — and is converted: 1in = 25.4,
  * 2' = 609.6, 0.5rad = 28.6479…; the result is always a plain number. Trigonometry is in degrees
  * (sin(30) = 0.5; asin/acos/atan/atan2 return degrees), like the angle fields it feeds.
- * Comparisons give 1 or 0 and feed if(c, a, b). Names are case-sensitive (Width ≠ width), as in the
+ * Comparisons give 1 or 0 and feed if(c, a, b). `and`, `or` and `not` (0.14 MW.145) join conditions: any value but 0
+ * is true, the answer is 1 or 0, and the side that cannot change the answer is not worked out. They are not reserved
+ * names (a parameter may be called "or", an outer radius): each is read as a word of the language only where a name
+ * could not stand, `and`/`or` after a complete value and `not` before a value or a bracket, so an expression written
+ * before they came reads as it did. Names are case-sensitive (Width ≠ width), as in the
  * parameter table. Any non-finite result or division by zero is an error, never a quiet wrong number.
  */
 
@@ -115,7 +122,26 @@ export function parse(src, names = null) {
     const take = (t) => { if (tk[i].t !== t) throw new ExprError(expected(t, tk[i]), tk[i].pos); return tk[i++]; };
     let depth = 0;
     const deeper = () => { if (++depth > 100) throw new ExprError(tr('expr.expression_nested_too_deeply'), peek().pos); };
+    // 0.14 MW.145: a name in operator position was an error before, so reading it as and / or there changes nothing
+    const word = (w) => peek().t === 'id' && peek().v === w;
     const cond = () => {
+      let n = both();
+      while (word('or')) { i++; n = { k: 'logic', op: 'or', a: n, b: both() }; }
+      return n;
+    };
+    const both = () => {
+      let n = negate();
+      while (word('and')) { i++; n = { k: 'logic', op: 'and', a: n, b: negate() }; }
+      return n;
+    };
+    const negate = () => {
+      const next = tk[i + 1];
+      if (!word('not') || !(next.t === 'num' || next.t === '(' || (next.t === 'id' && next.v !== 'and' && next.v !== 'or'))) return compare();
+      i++;
+      deeper();
+      try { return { k: 'not', a: negate() }; } finally { depth--; }
+    };
+    const compare = () => {
       const a = sum();
       if (['<', '<=', '>', '>=', '==', '!='].includes(peek().t)) { const t = tk[i++]; return { k: 'cmp', op: t.t, a, b: sum() }; }
       return a;
@@ -203,6 +229,8 @@ export function evaluate(ast, values) {
         return v;
       }
       case 'neg': return -ev(n.a);
+      case 'not': return ev(n.a) === 0 ? 1 : 0;
+      case 'logic': return (n.op === 'or' ? ev(n.a) !== 0 || ev(n.b) !== 0 : ev(n.a) !== 0 && ev(n.b) !== 0) ? 1 : 0;
       case 'cmp': {
         const a = ev(n.a), b = ev(n.b), tol = EPS * Math.max(1, Math.abs(a), Math.abs(b));
         switch (n.op) {
@@ -305,6 +333,16 @@ const polish = (x) => { const r = Number(x.toPrecision(13)); return Math.abs(r -
 
 /** Rewrite an expression's text with a parameter renamed (whole names only, never inside other names). */
 export function renameIn(src, from, to) {
+  // a parameter called and / or / not: only the places that read it as a name change, never the words of the language
+  if (from === 'and' || from === 'or' || from === 'not') {
+    const p = parse(src);
+    if (p.ok) {
+      const at = [];
+      const walk = (n) => { if (n.k === 'var' && n.name === from) at.push(n.pos); for (const c of [n.a, n.b, ...(n.args || [])]) if (c) walk(c); };
+      walk(p.ast);
+      return at.sort((a, b) => b - a).reduce((s, i) => s.slice(0, i) + to + s.slice(i + from.length), String(src));
+    }
+  }
   return String(src).replace(/[A-Za-z_][A-Za-z0-9_]*/g, (m, at, s) => {
     const prev = s[at - 1];
     if (prev && /[0-9.]/.test(prev)) return m;   // a unit after a number (25mm)

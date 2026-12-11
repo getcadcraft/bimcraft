@@ -344,8 +344,8 @@ export function infoMap(info, words) {
 }
 
 // ------------------------------------------------------------------------------------------------ CSV
-const q = (s) => { s = String(s ?? ''); return /[",\n\r;]/.test(s) || /^[=+\-@]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-/** group, field, key, kind, value — one row a field. A value that starts like a formula is kept as typed (the sheet program is the reader's). */
+const q = (s) => { s = String(s ?? ''); const g = /^'*[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s) ? "'" + s : s; return /[",\n\r;]/.test(s) || /^[=+\-@\t\r]/.test(s) ? '"' + g.replace(/"/g, '""') + '"' : g; };
+/** group, field, key, kind, value — one row a field. A value that starts like a formula gets a leading ', which readInfoCsv takes off. */
 export function infoCsv(info) {
   const rows = [['Group', 'Field', 'Key', 'Kind', 'Value']];
   for (const g of info.groups) for (const f of g.fields) rows.push([g.name, f.name, f.key, f.kind, f.value === null || f.value === undefined ? '' : f.kind === 'yesno' ? (f.value ? 'yes' : 'no') : String(f.value)]);   // i18n-ignore: CSV data
@@ -375,7 +375,7 @@ export function readInfoCsv(text, info) {
   if (!rows.length || rows[0].length < 5) return { info: out, changed: 0, errors: [err('pi.err.csvhead')] };
   let changed = 0;
   for (const r of rows.slice(1, LIMITS.fields * 2)) {
-    const [gname, fname, key, , value = ''] = r;
+    const [gname, fname, key, , value = ''] = r.map((x) => x.replace(/^'(?='*[=+\-@\t\r])/, ''));   // without the ' infoCsv puts before a formula character
     let f = out.groups.flatMap((g) => g.fields).find((x) => x.key === key);
     if (!f) f = out.groups.find((g) => g.name.toLowerCase() === String(gname).toLowerCase())?.fields.find((x) => x.name.toLowerCase() === String(fname).toLowerCase());
     if (!f) { errors.push(err('pi.err.csvrow', { group: String(gname).slice(0, 40), field: String(fname).slice(0, 40) })); continue; }

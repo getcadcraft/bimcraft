@@ -9,6 +9,7 @@ import { el, num, fillDl, bytes } from './ui-util.js';
 import { scanFolder } from './folder-scan.js';
 import { rememberFolder } from './folder-pick.js';
 import { renderFolder } from './folder-view.js';
+import { canRead } from './convert/flags.js';
 
 export function mountFoldersIfcx(ctx) {
   const { ST, ui, status, frame, guard, addModel, showStage, root } = ctx;
@@ -129,14 +130,22 @@ export function mountFoldersIfcx(ctx) {
     const t0 = performance.now();
     const scan = await scanFolder(picked, { onProgress: ({ done, total }) => status(t('folder.checking', { done, total })) });
     ST.folder = { scan, index: scan.index };
+    // 0.14 CVT.2: a Tekla model folder gets a convert panel above the report (the converter is only loaded when the folder has a .db1)
+    if (picked.files.some((f) => /\.db1$/i.test(f.path)) && canRead('tekla')) {
+      const T = await import('./tekla-open-ui.js');
+      const model = await T.teklaFolder(picked);
+      if (model) ST.folder.tekla = T.teklaPanel(model, { t, status, guard, keepEdits: () => ctx.keepEdits(), openIfc: (...a) => ctx.openIfc(...a), download: (...a) => ctx.fileHost.download(...a) });
+    }
     showFolder();
     if (picked.handle) { await rememberFolder(picked.handle); ctx.renderRecent(); }
-    status(t('folder.read', { s: ((performance.now() - t0) / 1000).toFixed(1), models: t('folder.n.models', { n: scan.models.length, count: num(scan.models.length) }), files: t('folder.n.files', { n: scan.files, count: num(scan.files) }) }), false, true);
+    if (ST.folder.tekla) status(t('tekla.found'), false, true);
+    else status(t('folder.read', { s: ((performance.now() - t0) / 1000).toFixed(1), models: t('folder.n.models', { n: scan.models.length, count: num(scan.models.length) }), files: t('folder.n.files', { n: scan.files, count: num(scan.files) }) }), false, true);
   }
 
   function showFolder() {
     const s = ST.folder.scan;
     renderFolder(ui.folder, s, { openFile: (file, path) => guard(() => ctx.open(file, path)) });
+    if (ST.folder.tekla) ui.folder.prepend(ST.folder.tekla);
     showStage('folder');
     ui.infoH.textContent = t('info.h.folder');
     fillDl(ui.infoDl, [

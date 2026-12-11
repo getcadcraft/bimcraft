@@ -20,6 +20,7 @@ import { ModelWriter } from '../model-write.js';
 import { lenMark, fmtArea, fmtLen, unitMark, parseLen } from '../model-units.js';
 import * as F from './wall-finishes.js';
 import * as M from './lib/model.js';
+import { MATERIAL_DEFAULTS } from './lib/schedule.js';
 import { WORDS } from './words.js';
 
 const ROLE_LIST = ['substrate', 'waterproofing', 'adhesive', 'finish'];
@@ -191,6 +192,9 @@ export function mountWallFinishes(modelUi) {
     if (d.kind === 'tile' && d.tile) {
       const tf = (key, label, isLen) => { const n = el('input', { className: 'bc-input', type: 'text', value: isLen ? len(d.tile[key]) : String(d.tile[key]), 'data-wf-tile': key }); n.addEventListener('input', () => { const v = isLen ? parseLen(n.value, units()) : Number(n.value); d.tile[key] = Number.isFinite(v) ? v : -1; }); return field(label, n); };
       out.push(el('div', { className: 'bc-wf-row' }, tf('length', t('wfin.tile.length'), true), tf('width', t('wfin.tile.width'), true), tf('joint', t('wfin.tile.joint'), true), tf('waste', t('wfin.tile.waste'), false)));
+      // 0.14 MW.220: what the tiles take. Each starts at our value, and is kept only once it is changed.
+      const mf = (key, label) => { const n = el('input', { className: 'bc-input', type: 'text', inputmode: 'decimal', value: String(d.tile[key] ?? MATERIAL_DEFAULTS[key]), 'data-wf-tile': key }); n.addEventListener('input', () => { const s = n.value.trim().replace(',', '.'); if (s === '') delete d.tile[key]; else d.tile[key] = Number.isFinite(Number(s)) ? Number(s) : -1; }); return field(label, n); };
+      out.push(el('div', { className: 'bc-wf-row' }, mf('adhesive', t('wfin.tile.adhesive')), mf('density', t('wfin.tile.density')), mf('pack', t('wfin.tile.pack'))), el('p', { className: 'bc-wf-note' }, t('wfin.tile.hint')));
     }
     out.push(el('h3', {}, t('wfin.layers')), layerRows(d), btn(t('wfin.layer.add'), () => { d.layers.push({ role: 'finish', material: '', thickness: 0 }); render(); }, { 'data-wf-addlayer': '' }));
     out.push(el('p', { className: 'bc-wf-note' }, t('wfin.type.thickness', { t: len(M.typeThickness(d)) })));

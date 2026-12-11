@@ -56,3 +56,7 @@ A linked model is never changed, and nothing of it is saved into your model. You
 :::warning
 The lighting check on linked rooms is the same direct-light check as on your own rooms: no reflected light and no shadows, so walls and furniture of the linked model do not block light.
 :::
+
+:::tip
+Put the architect's model under your own work as a quiet background: {{ui:Look…}} › **Pale** on the link, per view. See [Linked models](topic:linked-models).
+:::

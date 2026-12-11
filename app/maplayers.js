@@ -387,8 +387,33 @@ export function createMapLayers(host) {
   const netError = (e) => (e?.name === 'AbortError' ? t('mapl.stopped') : e instanceof TypeError ? (navigator.onLine === false ? t('mapl.err.offline') : t('mapl.err.cors_read')) : e.message);
   const byCodeSafe = (c) => { try { return byCode(c); } catch { return null; } };
 
-  async function openDialog() {
-    if (dialogApi) return;
+  /** 0.14 MW.529: a coordinate system given as text (WKT, as a .prj holds it). Only a system the catalog has can be kept in the drawing
+   *  (it keeps an EPSG number, no definition of its own), so a definition with no catalog match is refused with the reason and its notes. */
+  function readSystemText(text) {
+    let r;
+    try { r = crsFromPrj(text); } catch (e) { return { ok: false, message: t('ml.wkt.refused', { error: e.message }) }; }
+    const notes = (r.notes || []).join(' ');
+    if (!r.matched) return { ok: false, message: t('ml.wkt.nomatch', { name: r.crs?.name || '' }) + (notes ? ' ' + notes : '') };
+    if (r.matched.geographic) return { ok: false, message: t('ml.wkt.geographic', { name: r.matched.name }) };
+    return { ok: true, entry: r.matched, message: t('ml.wkt.matched', { name: r.matched.name, code: r.matched.code }) + (notes ? ' ' + notes : '') };
+  }
+  /** The command line: an EPSG number or WKT text → the system, keeping the placement the drawing has. { ok, message }. */
+  function setSystemText(text) {
+    const s = String(text || '').trim();
+    let e = null, r;
+    if (/^(EPSG:)?\d{3,6}$/i.test(s)) {
+      e = byCodeSafe(Number(s.replace(/\D/g, '')));
+      r = e && !e.geographic ? { ok: true, entry: e, message: t('ml.wkt.matched', { name: e.name, code: e.code }) } : { ok: false, message: t('ml.wkt.nocode', { code: s }) };
+    } else r = readSystemText(s);
+    if (!r.ok) return r;
+    const l = host.crs()?.local;
+    host.setCrs({ code: r.entry.code, place: { x: l?.from?.[0] ?? 0, y: l?.from?.[1] ?? 0, e: l?.to?.[0] ?? 0, n: l?.to?.[1] ?? 0, rot: l?.rotation ?? 0 } });
+    fcache.key = '~'; host.invalidate(); dialogApi?.render();
+    return { ok: true, message: t('ml.sys.set', { name: r.entry.name }) };
+  }
+
+  async function openDialog(opts = {}) {
+    if (dialogApi) { if (opts.location) dialogApi.focusLocation?.(); return; }
     if (!catalogLoaded()) { host.busy(t('ml.loading')); try { await loadCatalog(); } catch (e) { host.busy(''); host.say(e.message); return; } host.busy(''); }
     const id = 'ml-' + (++uid);
     const rows = el('ul', { className: 'ml-rows', 'aria-label': t('mapl.rows.aria') });
@@ -403,14 +428,14 @@ export function createMapLayers(host) {
     let ctrl = null, found = null;
     const dlg = el('dialog', { className: 'ml-dialog', 'aria-labelledby': id + '-h', 'data-map-dialog': '' },
       el('form', { method: 'dialog', className: 'ml-form', onsubmit: (e) => e.preventDefault() },
-        el('div', { className: 'ml-head' }, el('h2', { className: 'ml-h', id: id + '-h' }, t('ml.title')),
+        el('div', { className: 'ml-head dlg-head-cc' }, el('h2', { className: 'ml-h', id: id + '-h' }, t('ml.title')),
           el('button', { type: 'button', className: 'ml-x', 'aria-label': t('ml.close'), 'data-close': '' }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }))),
-        el('div', { className: 'ml-body' }, net, sys,
+        el('div', { className: 'ml-body dlg-body-cc' }, net, sys,
           el('section', {}, el('h3', { className: 'ml-h3' }, t('mapl.layers')), rows),
           el('section', {}, el('h3', { className: 'ml-h3' }, t('mapl.add_layer')),
             el('div', { className: 'ml-props' }, el('label', { htmlFor: kindSel.id }, t('mapl.from')), kindSel), addBox, status),
           el('p', { className: 'ml-note' }, t('ml.screen_only'))),
-        el('div', { className: 'ml-foot' }, el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-close': '' }, t('ml.close')))));
+        el('div', { className: 'ml-foot dlg-foot-cc' }, el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-close': '' }, t('ml.close')))));
     const field = (label, input) => [el('label', { htmlFor: input.id }, label), input];
     const pcode = () => host.crs()?.code ?? null;
 
@@ -423,7 +448,7 @@ export function createMapLayers(host) {
       const c = host.crs();
       const kids = [el('h3', { className: 'ml-h3' }, t('ml.sys.h')), el('p', { className: c ? 'ml-note' : 'ml-problem', 'data-map-crs': '' }, c ? t('ml.sys.is', { name: c.name, code: c.code ?? '—' }) : host.crsHelp || t('ml.sys.none'))];
       if (host.canSetCrs) {
-        const q = el('input', { type: 'search', className: 'ml-input', id: id + '-q', placeholder: t('ml.sys.search.ph'), 'data-map-crs-q': '' });
+        const q = el('input', { type: 'search', className: 'ml-input field-cc', id: id + '-q', placeholder: t('ml.sys.search.ph'), 'data-map-crs-q': '' });
         const pick = el('select', { className: 'select-cc ml-select', id: id + '-pick', 'data-map-crs-pick': '' });
         const fill = () => { let hits = []; try { hits = q.value.trim() ? search(q.value, { limit: 40 }).filter((e) => !e.geographic) : []; } catch { hits = []; } pick.replaceChildren(el('option', { value: '' }, hits.length ? t('ml.sys.choose') : t('ml.sys.type')), ...hits.map((e) => el('option', { value: String(e.code) }, 'EPSG:' + e.code + ' — ' + e.name))); };
         q.addEventListener('input', fill); fill();
@@ -436,10 +461,33 @@ export function createMapLayers(host) {
           pick.value = String(got.code);
           status.textContent = t('ml.sys.more.chosen', { name: got.name });
         });
+        // 0.14 MW.529: a system given as text (WKT / .prj text), or from a .prj file; a match with the catalog is named and picked
+        const wkt = el('textarea', { className: 'ml-input field-cc', id: id + '-wkt', rows: '3', spellcheck: 'false', placeholder: t('ml.wkt.ph'), 'data-map-crs-wkt': '' });
+        const wktNote = el('p', { className: 'ml-note', role: 'status', 'aria-live': 'polite', 'data-map-crs-wkt-note': '' });
+        const readWkt = (text) => {
+          const r = readSystemText(text);
+          wktNote.className = r.ok ? 'ml-note' : 'ml-problem';
+          wktNote.textContent = r.message;
+          if (r.ok) {
+            if (![...pick.options].some((o) => o.value === String(r.entry.code))) pick.append(el('option', { value: String(r.entry.code) }, 'EPSG:' + r.entry.code + ' \u2014 ' + r.entry.name));   // i18n-ignore: dash
+            pick.value = String(r.entry.code);
+          }
+        };
+        const prjIn = el('input', { type: 'file', accept: '.prj,.txt', hidden: true, 'data-map-crs-prj-file': '' });
+        prjIn.addEventListener('change', async () => {
+          const f = prjIn.files?.[0]; prjIn.value = '';
+          if (!f) return;
+          let text = ''; try { text = await f.text(); } catch { wktNote.className = 'ml-problem'; wktNote.textContent = t('ml.wkt.unreadable', { name: f.name }); return; }
+          wkt.value = text.trim(); readWkt(text);
+        });
+        const paste = el('div', { className: 'ml-paste', 'data-map-crs-paste': '' }, el('label', { htmlFor: wkt.id }, t('ml.wkt.label')), wkt,
+          el('div', { className: 'ml-links' },
+            el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-map-crs-wkt-go': '', onclick: () => readWkt(wkt.value) }, t('ml.wkt.read')),
+            el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-map-crs-prj': '', onclick: () => prjIn.click() }, t('ml.wkt.open')), prjIn), wktNote);
         const l = c?.local || null;
-        const num = (k, v) => el('input', { type: 'text', inputmode: 'decimal', className: 'ml-input ml-num', id: id + '-' + k, value: v == null ? '' : String(v), 'data-map-place': k });
+        const num = (k, v) => el('input', { type: 'text', inputmode: 'decimal', className: 'ml-input ml-num field-cc', id: id + '-' + k, value: v == null ? '' : String(v), 'data-map-place': k });
         kids.push(el('div', { className: 'ml-props' }, ...field(t('ml.sys.search'), q), ...field(t('ml.sys.pick'), pick)),
-          more ? el('div', { className: 'ml-links' }, more) : null, more ? el('p', { className: 'ml-note', 'data-map-crs-more-help': '' }, t('ml.sys.more.help')) : null,
+          more ? el('div', { className: 'ml-links' }, more) : null, paste, more ? el('p', { className: 'ml-note', 'data-map-crs-more-help': '' }, t('ml.sys.more.help')) : null,
           el('p', { className: 'ml-note' }, t('ml.sys.place.help')),
           el('div', { className: 'ml-props ml-place' }, ...field(t('ml.sys.dx'), num('x', l?.from?.[0] ?? 0)), ...field(t('ml.sys.dy'), num('y', l?.from?.[1] ?? 0)),
             ...field(t('ml.sys.e'), num('e', l?.to?.[0] ?? 0)), ...field(t('ml.sys.n'), num('n', l?.to?.[1] ?? 0)), ...field(t('ml.sys.rot'), num('rot', l?.rotation ?? 0))),
@@ -472,9 +520,9 @@ export function createMapLayers(host) {
             el('span', { className: 'ml-note' }, kindName(m.kind) + (m.crsName ? ' · ' + m.crsName : ''))),
           el('div', { className: 'ml-line' },
             el('label', {}, t('mapl.opacity') + ' ', el('input', { type: 'range', min: '0', max: '100', step: '5', value: String(Math.round((m.opacity ?? 1) * 100)), 'data-map-opacity': m.id, 'aria-label': t('mapl.opacity.aria', { name: m.name }) })),
-            el('button', { type: 'button', className: 'ml-x', title: t('mapl.down.title'), 'aria-label': t('mapl.down.aria', { name: m.name }), disabled: i === 0, 'data-map-move': m.id, 'data-d': '-1' }, el('i', { className: 'bi bi-arrow-down', 'aria-hidden': 'true' })),
-            el('button', { type: 'button', className: 'ml-x', title: t('mapl.up.title'), 'aria-label': t('mapl.up.aria', { name: m.name }), disabled: i === list.length - 1, 'data-map-move': m.id, 'data-d': '1' }, el('i', { className: 'bi bi-arrow-up', 'aria-hidden': 'true' })),
-            el('button', { type: 'button', className: 'ml-x', title: t('mapl.remove.title'), 'aria-label': t('mapl.remove.aria', { name: m.name }), 'data-map-remove': m.id }, el('i', { className: 'bi bi-trash', 'aria-hidden': 'true' }))),
+            el('button', { type: 'button', className: 'ml-x btn-icon-cc', title: t('mapl.down.title'), 'aria-label': t('mapl.down.aria', { name: m.name }), disabled: i === 0, 'data-map-move': m.id, 'data-d': '-1' }, el('i', { className: 'bi bi-arrow-down', 'aria-hidden': 'true' })),
+            el('button', { type: 'button', className: 'ml-x btn-icon-cc', title: t('mapl.up.title'), 'aria-label': t('mapl.up.aria', { name: m.name }), disabled: i === list.length - 1, 'data-map-move': m.id, 'data-d': '1' }, el('i', { className: 'bi bi-arrow-up', 'aria-hidden': 'true' })),
+            el('button', { type: 'button', className: 'ml-x btn-icon-cc', title: t('mapl.remove.title'), 'aria-label': t('mapl.remove.aria', { name: m.name }), 'data-map-remove': m.id }, el('i', { className: 'bi bi-trash', 'aria-hidden': 'true' }))),
           why ? el('p', { className: 'ml-note ml-why', 'data-map-note': m.id }, why) : null,
           m.attribution ? el('p', { className: 'ml-note' }, t('mapl.attribution', { text: m.attribution })) : null);
       }));
@@ -488,12 +536,12 @@ export function createMapLayers(host) {
         addBox.replaceChildren(el('p', { className: 'ml-note' }, t('ml.files.help')), el('div', { className: 'ml-props' }, ...field(t('mapl.files'), f)));
         return;
       }
-      const url = el('input', { type: 'url', className: 'ml-input', id: id + '-url', autocomplete: 'off', spellcheck: 'false', 'data-map-url': '',
+      const url = el('input', { type: 'url', className: 'ml-input field-cc', id: id + '-url', autocomplete: 'off', spellcheck: 'false', 'data-map-url': '',
         placeholder: k === 'xyz' ? 'https://tile.example.org/{z}/{x}/{y}.png' : k === 'wms' ? 'https://example.org/geoserver/wms' : k === 'wmts' ? 'https://example.org/wmts/1.0.0/WMTSCapabilities.xml' : 'https://example.org/arcgis/rest/services/Name/MapServer' });   // i18n-ignore: example addresses
       const kids = [el('p', { className: 'ml-note' }, t('ml.help.' + k)), el('div', { className: 'ml-props' }, ...field(t('mapl.f.url'), url))];
       if (k === 'xyz') {
-        const name = el('input', { type: 'text', className: 'ml-input', id: id + '-name', 'data-map-name': '' });
-        const att = el('input', { type: 'text', className: 'ml-input', id: id + '-att', placeholder: t('mapl.att.placeholder'), 'data-map-att': '' });
+        const name = el('input', { type: 'text', className: 'ml-input field-cc', id: id + '-name', 'data-map-name': '' });
+        const att = el('input', { type: 'text', className: 'ml-input field-cc', id: id + '-att', placeholder: t('mapl.att.placeholder'), 'data-map-att': '' });
         kids.push(el('div', { className: 'ml-props' }, ...field(t('mapl.f.name'), name), ...field(t('mapl.f.att'), att)),
           el('div', { className: 'ml-links' }, el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-map-add-xyz': '' }, t('mapl.add'))));
       } else {
@@ -609,14 +657,15 @@ export function createMapLayers(host) {
     dlg.addEventListener('keydown', (e) => e.stopPropagation());
     dlg.addEventListener('close', () => { ctrl?.abort(); dialogApi = null; dlg.remove(); host.refocus?.(); });
     host.root.append(dlg);
-    dialogApi = { render, renderRows };
+    const focusLocation = () => { const w = sys.querySelector('[data-map-crs-wkt]'); (w || kindSel).focus(); w?.scrollIntoView?.({ block: 'center' }); };
+    dialogApi = { render, renderRows, focusLocation };
     render();
     dlg.showModal();
-    kindSel.focus();
+    if (opts.location) focusLocation(); else kindSel.focus();
   }
 
   return {
-    paint, drape, openDialog, addImageFiles, extents, stopAll,
+    paint, drape, openDialog, setSystemText, readSystemText, addImageFiles, extents, stopAll,
     layers: () => maps(),
     has: () => maps().length > 0,
     crsChanged() { fcache.key = '~'; host.invalidate(); dialogApi?.render(); },

@@ -76,5 +76,10 @@
   "preview.label": "Mostrar propostas do escaneo",
   "preview.clear": "Limpar propostas do escaneo",
   "accept.label": "Muros, ocos e chans dun escaneo",
-  "disclaimer": "Son propostas dun escaneo, para comprobar contra o edificio. Só se leen salas rectilíneas. Unha sombra no escaneo parece un oco, e un muro visto só dunha cara non ten grosor medible. Non é un levantamento."
+  "disclaimer": "Son propostas dun escaneo, para comprobar contra o edificio. Só se leen salas rectilíneas. Unha sombra no escaneo parece un oco, e un muro visto só dunha cara non ten grosor medible. Non é un levantamento.",
+  "act.proposeall": "Propoñer todos os pisos",
+  "sec.ceilings": "Teitos",
+  "col.ceiling": "Teito",
+  "done.proposeall": "Lidos {n} pisos: propostos {w} muros, {o} aberturas, {f} pisos e {c} teitos. Aínda non se debuxou nada.",
+  "all.note": "Ao aceptar coa caixa marcada, debuxaranse os {n} pisos nun só paso de Desfacer. Escolla un piso de enriba para revisar as súas propostas."
 }

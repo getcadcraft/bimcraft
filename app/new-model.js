@@ -123,6 +123,12 @@ export function newBuilding({ name, siteName, levels, author = '', fileName = 'b
   add(`IFCRELAGGREGATES(${S(guid())},${oh},$,$,${project},(${site}))`);
   add(`IFCRELAGGREGATES(${S(guid())},${oh},$,$,${site},(${building}))`);
   add(`IFCRELAGGREGATES(${S(guid())},${oh},$,$,${building},(${storeys.join(',')}))`);
+  // MW.271: new buildings cut beams back at columns (model-beams.js CadCraft_BeamCuts); older files have no set and stay as they were
+  {
+    const cut = add(`IFCPROPERTYSINGLEVALUE('Cut',$,IFCBOOLEAN(.T.),$)`), gap = add(`IFCPROPERTYSINGLEVALUE('Gap',$,IFCLENGTHMEASURE(0.),$)`);
+    const ps = add(`IFCPROPERTYSET(${S(guid())},${oh},'CadCraft_BeamCuts',$,(${cut},${gap}))`);
+    add(`IFCRELDEFINESBYPROPERTIES(${S(guid())},${oh},$,$,(${project}),${ps})`);
+  }
   // 0.10 BK.74: the first sheet (views-model.js CadCraft_Sheets on the project, as saveSheet writes it): the lowest level's plan
   if (sheet) {
     const low = storeyGuids.slice().sort((p, q) => p.elevation - q.elevation)[0];

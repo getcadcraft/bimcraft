@@ -17,6 +17,7 @@ import { DEFAULTS, gatherRooms, daylight, daylightCsv } from './daylight-bim.js'
 import { profile, frontTris, obstructionAngle, vsc } from './daylight-bim-sky.js';
 import { SKY, skySection, windowLine, roomExtras } from './daylight-bim-sky-ui.js';
 import { energySection } from './energy-bim-ui.js';
+import { sunHoursSection } from './sun-hours-ui.js';   // MW.581: hours of direct sun on room floors and the site
 
 const KEY = 'bimcraft.daylight';
 const WORD = { T: 'trans', glazedShare: 'glazed', M: 'maint', floor: 'floor', wall: 'wall', ceiling: 'ceiling', A: 'area', R: 'refl' };   // input / column → its key's word
@@ -107,6 +108,7 @@ export function mountDaylight(host) {
             ...roomExtras(open, host, sky)));
         }
         out.push(...skySection(host, sky));   // 0.7 LC.20: the sun on a date, the daylight factor on a grid
+        out.push(...sunHoursSection(host, sky));   // MW.581: sun hours, a day or every month
         const en = energySection(host, sky);   // 0.7 LC.20: heating and cooling loads
         if (en) out.push(en);
       }

@@ -27,7 +27,9 @@ export const COMMANDS = [
   C('file.open', 'file', 'bi-folder2-open', '[data-file]'),
   C('file.folder', 'file', 'bi-folder-symlink', '.bc-left [data-pick-folder]'),
   C('file.documents', 'file', 'bi-folder2-open', '[data-vault-open]', { label: 'sx.vault.title' }),   // 0.8 SU.1058 (vault-08): check out / in, revisions, release states
+  C('file.responsibilities', 'file', 'bi-table', '[data-rs-open]'),   // 0.14 MW.406: File › Responsibilities (responsibilities-ui.js)
   C('file.projectinfo', 'file', 'bi-card-checklist', '[data-pi-open]'),   // 0.13 MW.83: File › Project information (project-info-ui.js)
+  C('file.receipt', 'file', 'bi-receipt', '[data-receipt-open]'),   // 0.14 MW.123: File › Opening receipt (open-receipt-ui.js)
   C('file.new', 'file', 'bi-building-add', '.bc-left [data-new]'),
   C('file.save', 'file', 'bi-download', '[data-save]', { defKeys: ['Ctrl+S'] }),
   C('file.close', 'file', 'bi-x-square', '.bc-left [data-close-model]'),   // 0.12 FX.666 (m-1711): close the open model or drawing (back to the empty start)
@@ -40,6 +42,8 @@ export const COMMANDS = [
   C('edit.paste', 'edit', 'bi-clipboard-plus', '[data-edit-menu] [data-act="paste"]', { defKeys: ['Ctrl+V'] }),
   C('edit.paste-in-place', 'edit', 'bi-clipboard-check', '[data-edit-menu] [data-act="paste-in-place"]', { defKeys: ['Ctrl+Shift+V'] }),
   C('edit.create-similar', 'edit', 'bi-plus-square-dotted', '[data-model-similar]', { draw: true, defKeys: ['Shift+C'], label: 'similar.button' }),   // MW.45: the drawing tool of the picked element, with its settings
+  C('edit.match-props', 'edit', 'bi-brush', '[data-model-match]', { draw: true, defKeys: ['Shift+P'], label: 'match.button' }),   // MW.244
+  C('edit.copy-levels', 'edit', 'bi-layers', '[data-edit-menu] [data-act="copy-levels"]', { label: 'copylv.menu' }),   // MW.244
   C('edit.duplicate', 'edit', 'bi-files', '[data-edit-menu] [data-act="duplicate"]', { defKeys: ['Ctrl+D'] }),
   C('edit.delete', 'edit', 'bi-trash', '[data-edit-menu] [data-act="delete"]', { defKeys: ['Delete'], fixed: true }),
   C('edit.select-all', 'edit', 'bi-check2-all', '[data-edit-menu] [data-act="select-all"]', { defKeys: ['Ctrl+A'] }),
@@ -60,6 +64,9 @@ export const COMMANDS = [
   C('wall.arctangent', 'model', 'bi-bezier', '[data-mtool="wtan"]', { draw: true }),
   C('wall.pick', 'model', 'bi-cursor', '[data-mtool="wpick"]', { draw: true }),
   C('wall.trace', 'model', 'bi-magic', '[data-mtool="wtrace"]', { draw: true }),
+  C('wall.circle', 'model', 'bi-circle', '[data-mtool="wcircle"]', { draw: true }),   // 0.14 MW.264: walls on a circle, an ellipse, a curve
+  C('wall.ellipse', 'model', 'bi-egg', '[data-mtool="wellipse"]', { draw: true }),
+  C('wall.curve', 'model', 'bi-bezier2', '[data-mtool="wcurve"]', { draw: true }),
   C('wall.split', 'model', 'bi-scissors', '[data-mtool="wsplit"]', { draw: true }),
   C('wall.delsegment', 'model', 'bi-eraser', '[data-mtool="wdelseg"]', { draw: true }),
   C('wall.connect', 'model', 'bi-link', '[data-mtool="wrejoin"]', { draw: true }),
@@ -79,6 +86,9 @@ export const COMMANDS = [
   C('wall.profile', 'model', 'bi-bezier2', '[data-mtool="wsprofile"]', { draw: true }),
   C('wall.slant', 'model', 'bi-slash-lg', '[data-mtool="wsslant"]', { draw: true }),
   C('wall.opening', 'model', 'bi-bounding-box-circles', '[data-mtool="wsopen"]', { draw: true }),
+  C('opening.todoor', 'model', 'bi-door-open', '[data-op-change="door"]', { draw: true }),   // MW.266: wall opening <-> door / window (wall-opening-ui.js)
+  C('opening.towindow', 'model', 'bi-window', '[data-op-change="window"]', { draw: true }),
+  C('opening.toopening', 'model', 'bi-bounding-box', '[data-op-change="opening"]', { draw: true }),
   C('model.door', 'model', 'bi-door-open', '[data-mtool="door"]', { draw: true, defKeys: ['D'] }),
   C('model.window', 'model', 'bi-window', '[data-mtool="window"]', { draw: true, defKeys: ['N'] }),
   C('model.niche', 'model', 'bi-box-arrow-in-down-right', '[data-mtool="niche"]', { draw: true }),   // MW.46 (niche-ui.js)
@@ -147,6 +157,8 @@ export const COMMANDS = [
   C('file.glb', 'file', 'bi-box-arrow-up', '[data-glb-export]'),
   C('file.gltf', 'file', 'bi-file-earmark-code', '[data-gltf-export]'),   // 0.8 DC.22: .gltf for Enscape's asset library   // 0.6 DC.22 (session bim-extra_PART_2)
   C('file.usd', 'file', 'bi-box-arrow-up-right', '[data-usd-export]'),   // 0.7 XF.8 (session usd)
+  C('file.original', 'file', 'bi-file-earmark-arrow-down', '[data-original-file]'),   // 0.14 CVT.1: the opened CAD file, byte for byte
+  C('file.ifc-engine', 'file', 'bi-building', '[data-engine-ifc]', { optional: true }),   // 0.14 CVT.1: IFC from the conversion engine's model of an opened file
   C('file.fbx', 'file', 'bi-box-arrow-up-right', '[data-fbx-export]'),   // 0.13 ORS5.2: FBX .fbx
   C('file.dae', 'file', 'bi-globe-americas', '[data-dae-export]'),   // 0.9 SU.1125 (session bim-dae-09): Collada .dae / Google Earth .kmz
   C('tools.paint', 'tools', 'bi-paint-bucket', '[data-paint-open]'),   // 0.5 RC.7 (session render)
@@ -159,6 +171,7 @@ export const COMMANDS = [
   C('view.register', 'show', 'bi-bounding-box-circles', '[data-toolbar] [data-cloud-register]', { label: 'reg.menu' }),   // 0.7 LC.3 (session scans): Register scans…   // i18n-ignore: a CSS selector
   C('view.maps', 'show', 'bi-map', '[data-map-open]'),
   C('tools.measure', 'tools', 'bi-rulers', '[data-toolbar] [data-toggle="measure"]', { defKeys: ['M'] }),
+  C('tools.runends', 'tools', 'bi-record-circle', '[data-measure-runends-open]', { optional: true }),   // 0.14 MW.302 (walk-measure-ui.js, run-ends.js): Measure between the ends of pipe, duct and tray runs
   C('library.open', 'library', 'bi-collection', '[data-lib-tool="library"]'),
   C('library.equipment', 'library', 'bi-list-check', '[data-lib-tool="equipment"]'),
   C('library.updates', 'library', 'bi-arrow-repeat', '[data-lib-tool="updates"]'),
@@ -170,8 +183,12 @@ export const COMMANDS = [
   // 0.10 BK.65 / BK.20 / BK.64 (bk-r3-checks-10): the audit (audit-ui.js) and Mark as checked (verify-ui.js)
   C('tools.clash', 'tools', 'bi-intersect', '[data-clash-details] > summary', { optional: true, keyOnly: true }),   // ORS5.3: the Clash check panel (rule sets, groups, saved results); keyOnly = no menu place, it is in the left panel
   C('tools.audit', 'tools', 'bi-clipboard2-pulse', '[data-audit-open]', { optional: true }),
+  C('tools.dashboard', 'tools', 'bi-speedometer2', '[data-dash-open]', { optional: true }),   // MW.576 (model-dashboard-ui.js): figures, snapshots, targets and a page to share
+  C('tools.numberrules', 'tools', 'bi-123', '[data-nr-open]', { optional: true }),   // 0.14 MW.291 (number-rules-ui.js): marks from a pattern, a counting order and a scope
   C('tools.fee-time', 'tools', 'bi-stopwatch', '[data-fee-open]', { optional: true }),   // 0.13 MW.115 (fee-time-ui.js): the hours of each work stage against its fee
+  C('tools.appraisal', 'tools', 'bi-cash-coin', '[data-appr-open]', { optional: true }),   // 0.14 MW.132 (appraisal-ui.js): cost, value, profit and break-even land from typed rates
   C('tools.markchecked', 'tools', 'bi-patch-check', '[data-verify-mark]', { optional: true }),
+  C('tools.siteprogress', 'tools', 'bi-clipboard-check', '[data-site-open]', { optional: true }),   // 0.14 MW.510 (site-progress-ui.js): mark elements Not started, Started or Done with a date
   C('app.settings', 'app', 'bi-gear', '[data-settings-open]', { defKeys: ['Ctrl+,'], keyOnly: true }),
   C('app.palette', 'app', 'bi-search', '[data-palette-open]', { defKeys: ['Ctrl+K'], keyOnly: true }),
   C('app.help', 'app', 'bi-question-circle', '[data-help-open]', { defKeys: ['F1'], keyOnly: true }),
@@ -194,9 +211,16 @@ export const COMMANDS = [
   C('site.buildingline', 'model', 'bi-border-outer', '[data-mtool="bline"]', { draw: true, label: 'model.tool.bline' }),
   C('site.servitude', 'model', 'bi-signpost', '[data-mtool="servitude"]', { draw: true, label: 'model.tool.servitude' }),
   C('draft.line', 'model', 'bi-slash-lg', '[data-mtool="dline"]', { draw: true, label: 'model.tool.dline' }),
+  C('draft.arc', 'model', 'bi-bezier2', '[data-mtool="darc"]', { draw: true, label: 'model.tool.darc' }),   // MW.562
+  C('draft.circle', 'model', 'bi-circle', '[data-mtool="dcircle"]', { draw: true, label: 'model.tool.dcircle' }),
+  C('draft.guide', 'model', 'bi-border-all', '[data-mtool="guide"]', { draw: true, label: 'guides.tool' }),   // 0.14 MW.331 (guides-ui.js): endless construction lines on the plan
   C('draft.polyline', 'model', 'bi-bezier', '[data-mtool="dpoly"]', { draw: true, label: 'model.tool.dpoly' }),
   C('draft.rectangle', 'model', 'bi-square', '[data-mtool="drect"]', { draw: true, label: 'model.tool.drect' }),
   C('draft.hatch', 'model', 'bi-grid-3x3-gap', '[data-mtool="dhatch"]', { draw: true, label: 'model.tool.dhatch' }),
+  C('draft.mask', 'model', 'bi-square-fill', '[data-mtool="dmask"]', { draw: true, label: 'model.tool.dmask' }),   // MW.236: masking region and drafting views
+  C('draft.copytoview', 'model', 'bi-box-arrow-in-down-right', '[data-dv-copy]', { draw: true, label: 'model.dv.copy' }),
+  C('draft.newview', 'model', 'bi-file-earmark-plus', '[data-dv-new]', { draw: true, label: 'model.dv.newcmd' }),
+  C('draft.insertviews', 'model', 'bi-file-earmark-arrow-down', '[data-dv-insert]', { draw: true, label: 'model.dv.insert' }),
   C('mep.pipe', 'model', 'bi-dash-lg', '[data-mtool="pipe"]', { draw: true, label: 'mep.tool.pipe' }),
   C('mep.duct', 'model', 'bi-distribute-horizontal', '[data-mtool="duct"]', { draw: true, label: 'mep.tool.duct' }),
   C('mep.valve', 'model', 'bi-hourglass', '[data-mtool="valve"]', { draw: true, label: 'mep.tool.valve' }),
@@ -211,14 +235,21 @@ export const COMMANDS = [
   C('annot.spot', 'model', 'bi-crosshair', '[data-mtool="spot"]', { draw: true }),
   C('annot.text', 'model', 'bi-fonts', '[data-mtool="noteText"]', { draw: true }),
   C('annot.leader', 'model', 'bi-arrow-up-left-circle', '[data-mtool="noteLeader"]', { draw: true }),
+  C('annot.tagmark', 'model', 'bi-tag', '[data-mtool="tagMark"]', { draw: true, label: 'annos.tool.tagmark' }),   // 0.14 MW.85
+  C('annot.taglike', 'model', 'bi-tags', '[data-mtool="tagLike"]', { draw: true, label: 'annos.tool.taglike' }),
+  C('annot.tagall', 'model', 'bi-tags-fill', '[data-mtool="tagAll"]', { draw: true, label: 'annos.tool.tagall' }),   // 0.14 MW.85: tag every untagged door, window and wall in the view
   C('wall.refdimension', 'model', 'bi-arrows', '[data-mtool="wallDimension"]', { draw: true, label: 'dimension.title' }),
   // 0.10 (bk-tools-a-10): rooms, areas, openings through floors, model groups (spaces-ui.js adds the buttons to the Rooms menu of the Draw bar)
+  C('room.draw', 'model', 'bi-bounding-box-circles', '[data-mtool="drawroom"]', { draw: true, label: 'roomdraw.tool.drawroom' }),   // 0.14 MW.265 (room-draw-ui.js)
+  C('room.join', 'model', 'bi-union', '[data-mtool="joinrooms"]', { draw: true, label: 'roomdraw.tool.joinrooms' }),
+  C('room.finishwalls', 'model', 'bi-border-inner', '[data-mtool="finishwalls"]', { draw: true, label: 'roomdraw.tool.finishwalls' }),
   C('room.place', 'model', 'bi-door-open', '[data-mtool="room"]', { draw: true, label: 'spaces.tool.room' }),
   C('room.separator', 'model', 'bi-distribute-horizontal', '[data-mtool="roomsep"]', { draw: true, label: 'spaces.tool.roomsep' }),
   C('room.tag', 'model', 'bi-tag', '[data-mtool="tagroom"]', { draw: true, label: 'spaces.tool.tagroom' }),
   C('area.place', 'model', 'bi-bounding-box', '[data-mtool="area"]', { draw: true, label: 'spaces.tool.area' }),
   C('area.boundary', 'model', 'bi-border-outer', '[data-mtool="areabound"]', { draw: true, label: 'spaces.tool.areabound' }),
   C('area.tag', 'model', 'bi-tags', '[data-mtool="tagarea"]', { draw: true, label: 'spaces.tool.tagarea' }),
+  C('room.taglike', 'model', 'bi-tag-fill', '[data-mtool="taglike"]', { draw: true, label: 'spaces.tool.taglike' }),   // 0.14 MW.85 (tag-like.js, spaces-ui.js)
   C('opening.shaft', 'model', 'bi-box-arrow-down', '[data-mtool="shaft"]', { draw: true, label: 'spaces.tool.shaft' }),
   C('opening.vertical', 'model', 'bi-square', '[data-mtool="vopening"]', { draw: true, label: 'spaces.tool.vopening' }),
   C('group.model', 'model', 'bi-collection', '[data-mtool="mgroup"]', { draw: true, label: 'spaces.tool.mgroup' }),
@@ -246,17 +277,17 @@ const tab = (label, panels) => ({ label: 'input.m.' + label, panels: panels.map(
 const lg = (id) => ({ id, size: 'lg' }), sm = (id) => ({ id, size: 'sm' });   // 0.8 RIBBON-COMPACT rest (shell-08)
 
 // 0.10 (bk-tools-a-10): the Rooms menu's tools, placed with the Draw bar's other tools in every menu style
-const ROOMS_DRAW = ['room.place', 'room.separator', 'room.tag', 'area.place', 'area.boundary', 'area.tag', 'opening.shaft', 'opening.vertical', 'group.model'];
+const ROOMS_DRAW = ['room.place', 'room.separator', 'room.tag', 'area.place', 'area.boundary', 'area.tag', 'opening.shaft', 'opening.vertical', 'group.model', 'room.draw', 'room.join', 'room.finishwalls', 'room.taglike'];
 // 0.10 (bk-tools-b-10): curtain systems and the work plane tools, placed in every menu style
 const CURTAIN_DRAW = ['curtain.system', 'curtain.grid', 'curtain.mullion', 'model.byface'];
 const PLANE_DRAW = ['workplane.set', 'workplane.show', 'workplane.reference', 'workplane.viewer', 'model.text', 'model.line'];
 // 0.10 BK.126: the Draw bar's other tools, placed once in every menu style
-const MORE_DRAW = ['model.grid', 'model.column', 'model.beam', 'model.footing', 'model.floorbyoutline', 'model.ramp', 'modify.trim', 'modify.corner', 'model.callout', 'tools.pmeasure', 'site.outline', 'site.buildingline', 'site.servitude', 'draft.line', 'draft.polyline', 'draft.rectangle', 'draft.hatch', 'mep.pipe', 'mep.duct', 'mep.valve', 'mep.weld', 'mep.equipment', 'model.family', 'wall.refdimension'];
-const FILE_MENU = ['file.new', 'file.open', 'file.folder', 'file.documents', 'file.projectinfo', '-', 'file.save', 'file.plan-cad', 'file.print', 'file.dae', '-', 'file.close', '-', 'app.settings', 'app.palette', 'app.help', 'app.about'];   // file.dae: File › Export Collada (0.9 SU.1125); file.plan-cad: Save the plan as DWG or DXF (SU.1994)
+const MORE_DRAW = ['model.grid', 'model.column', 'model.beam', 'model.footing', 'model.floorbyoutline', 'model.ramp', 'modify.trim', 'modify.corner', 'model.callout', 'tools.pmeasure', 'site.outline', 'site.buildingline', 'site.servitude', 'draft.line', 'draft.arc', 'draft.circle', 'draft.polyline', 'draft.guide', 'draft.rectangle', 'draft.hatch', 'draft.mask', 'draft.copytoview', 'draft.newview', 'draft.insertviews', 'mep.pipe', 'mep.duct', 'mep.valve', 'mep.weld', 'mep.equipment', 'model.family', 'wall.refdimension'];
+const FILE_MENU = ['file.new', 'file.open', 'file.folder', 'file.documents', 'file.projectinfo', 'file.responsibilities', 'file.receipt', '-', 'file.save', 'file.plan-cad', 'file.print', 'file.dae', 'file.original', 'file.ifc-engine', '-', 'file.close', '-', 'app.settings', 'app.palette', 'app.help', 'app.about'];   // file.dae: File › Export Collada (0.9 SU.1125); file.plan-cad: Save the plan as DWG or DXF (SU.1994)
 // 0.12.2 FX.716: every Modify command in one menu (Move and the others keep their old places too)
-const MODIFY_MENU = ['modify.move', 'modify.copy', 'modify.rotate', 'modify.mirror', 'modify.array', 'modify.align', 'modify.distribute', '-', 'modify.trim', 'wall.offset', 'wall.split', '-', 'modify.pin', 'modify.unpin', 'modify.unpinall'];
-const ANNOT_MENU = ['annot.dim', 'annot.chain', 'annot.wallchain', 'annot.angle', '-', 'annot.spot', 'annot.text', 'annot.leader', '-', 'wall.refdimension', 'view.dims', 'tools.measure'];   // 0.12.2 FX.717: every annotation command in one menu
-const EDIT_MENU = ['edit.undo', 'edit.redo', '-', 'edit.cut', 'edit.copy', 'edit.paste', 'edit.paste-in-place', 'edit.duplicate', 'edit.create-similar', 'edit.delete', '-', 'edit.select-all', 'edit.select-none'];
+const MODIFY_MENU = ['modify.move', 'modify.copy', 'modify.rotate', 'modify.mirror', 'modify.array', 'modify.align', 'modify.distribute', '-', 'modify.trim', 'wall.offset', 'wall.split', '-', 'opening.todoor', 'opening.towindow', 'opening.toopening', '-', 'modify.pin', 'modify.unpin', 'modify.unpinall'];
+const ANNOT_MENU = ['annot.dim', 'annot.chain', 'annot.wallchain', 'annot.angle', '-', 'annot.spot', 'annot.text', 'annot.leader', 'annot.tagmark', 'annot.taglike', 'annot.tagall', '-', 'wall.refdimension', 'view.dims', 'tools.measure', 'tools.runends'];   // 0.12.2 FX.717: every annotation command in one menu
+const EDIT_MENU = ['edit.undo', 'edit.redo', '-', 'edit.cut', 'edit.copy', 'edit.paste', 'edit.paste-in-place', 'edit.duplicate', 'edit.create-similar', 'edit.match-props', 'edit.copy-levels', 'edit.delete', '-', 'edit.select-all', 'edit.select-none'];
 
 export const STYLES = {
   cadcraft: {
@@ -267,18 +298,18 @@ export const STYLES = {
   home: {
     format: 'cadcraft-input', version: 1, id: 'home', name: 'input.style.home', builtin: true, layout: 'menubar',
     menus: [
-      m('file', [...FILE_MENU.slice(0, 7), 'file.sheets', ...FILE_MENU.slice(7)]),
+      m('file', [...FILE_MENU.slice(0, 8), 'file.sheets', ...FILE_MENU.slice(8)]),
       m('edit', EDIT_MENU),
       m('modify', MODIFY_MENU),
       m('build', ['model.draw', 'model.levels', '-', 'model.select', 'model.wall', 'model.door', 'model.window', 'model.niche', '-', 'model.floor', 'model.ceiling', 'model.ceilingbyoutline', 'model.hatch', 'model.roof', '-', 'build.roofplane', 'build.dormer', 'build.foundation', 'build.stair', 'build.railing', 'build.countertop', 'build.framing', 'build.panels', 'build.electrical', 'build.symbols', 'build.symbollink', '-', 'build.terrain', 'build.pad', 'build.paving', '-', 'build.section', 'build.elevation', '-', 'build.stairsketch', 'model.pens', 'model.traceref', 'model.picture', 'modify.move', 'modify.align', 'modify.distribute', '-', ...MORE_DRAW]),
-      m('walls', ['wall.rect', 'wall.rectrot', 'wall.polygon', 'wall.arccentre', 'wall.arctangent', 'wall.pick', 'wall.trace', 'wall.split', 'wall.delsegment', 'wall.connect', 'wall.offset', 'wall.boxstretch', 'wall.alignlock', 'wall.joinstyle', 'wall.disallow', 'wall.layerpriority', 'wall.swaptype', 'wall.attach', 'wall.profile', 'wall.slant', 'wall.opening']),   // 0.10: the wall tools in a menu of their own (Build went over the 80-item limit)
+      m('walls', ['wall.rect', 'wall.rectrot', 'wall.polygon', 'wall.arccentre', 'wall.arctangent', 'wall.pick', 'wall.trace', 'wall.circle', 'wall.ellipse', 'wall.curve', 'wall.split', 'wall.delsegment', 'wall.connect', 'wall.offset', 'wall.boxstretch', 'wall.alignlock', 'wall.joinstyle', 'wall.disallow', 'wall.layerpriority', 'wall.swaptype', 'wall.attach', 'wall.profile', 'wall.slant', 'wall.opening']),   // 0.10: the wall tools in a menu of their own (Build went over the 80-item limit)
       m('rooms', ROOMS_DRAW),   // 0.10 (bk-tools-a-10): a menu of its own (Build is near the 80-item limit)
       m('curtain', CURTAIN_DRAW), m('workplane', PLANE_DRAW),   // 0.10 (bk-tools-b-10): curtain systems; the work plane and what is drawn on it
       m('library', ['library.open', 'library.equipment', 'library.updates', 'library.credits']),
-      m('3d', ['view.3d', 'view.split', '-', 'view.fit', 'view.top', 'view.front', 'view.side', '-', 'view.walk', 'view.views', 'view.section', 'view.secbox', '-', 'view.render', 'view.live', 'view.livewindow', 'view.vr', 'file.glb', 'file.gltf', 'file.usd', 'file.dae', 'file.fbx']),
+      m('3d', ['view.3d', 'view.split', '-', 'view.fit', 'view.top', 'view.front', 'view.side', '-', 'view.walk', 'view.views', 'view.section', 'view.secbox', '-', 'view.render', 'view.live', 'view.livewindow', 'view.vr', 'file.glb', 'file.gltf', 'file.usd', 'file.dae', 'file.fbx', 'file.original', 'file.ifc-engine']),
       m('annotation', ANNOT_MENU),
-      m('cad', ['view.dims', 'tools.measure']),
-      m('tools', ['tools.paint', '-', 'tools.takeoff', 'tools.fee-time', 'tools.handoff', 'tools.ids', 'tools.audit', 'tools.markchecked', 'view.cloud', 'view.register', 'view.maps', '-', 'model.classification', 'model.typepacks']),   // 0.10 BK.94 / BK.97: here because Build is at the 80-item limit
+      m('cad', ['view.dims', 'tools.measure', 'tools.runends']),
+      m('tools', ['tools.paint', '-', 'tools.takeoff', 'tools.numberrules', 'tools.fee-time', 'tools.appraisal', 'tools.handoff', 'tools.ids', 'tools.audit', 'tools.dashboard', 'tools.markchecked', 'tools.siteprogress', 'view.cloud', 'view.register', 'view.maps', '-', 'model.classification', 'model.typepacks']),   // 0.10 BK.94 / BK.97: here because Build is at the 80-item limit
       m('view', ['view.plan', 'view.planfit', '-', 'view.edges', 'view.display.shaded', 'view.display.edges', 'view.display.wireframe', 'view.spaces', '-', 'vis.hide', 'vis.isolate', 'vis.ghost', 'vis.all']),
     ],
     bar: ['model.select', '-', 'model.wall', 'model.door', 'model.window', 'model.floor', 'model.roof', '-', 'view.plan', 'view.split', 'view.3d', '-', 'edit.undo', 'edit.redo', 'library.open'],
@@ -291,12 +322,12 @@ export const STYLES = {
     menus: [m('file', FILE_MENU)],
     quick: ['file.open', 'file.save', 'edit.undo', 'edit.redo'],
     tabs: [
-      tab('architecture', [['select', ['model.select']], ['build', [lg('model.wall'), sm('model.door'), sm('model.window'), sm('model.floor')], { more: ['model.niche', 'model.ceiling', 'model.ceilingbyoutline', 'model.hatch', 'model.roof', 'wall.rect', 'wall.rectrot', 'wall.polygon', 'wall.arccentre', 'wall.arctangent', 'wall.pick', 'wall.trace', 'wall.split', 'wall.delsegment', 'wall.connect', 'wall.offset', 'wall.boxstretch', 'wall.alignlock', 'wall.joinstyle', 'wall.disallow', 'wall.layerpriority', 'wall.swaptype', 'model.classification', 'model.typepacks', 'wall.attach', 'wall.profile', 'wall.slant', 'wall.opening'] }], ['residential', [lg('build.roofplane'), sm('build.dormer'), sm('build.foundation'), sm('build.stair')], { more: ['build.railing', 'build.countertop', 'build.framing', 'build.panels', 'build.electrical', 'build.symbols', 'build.symbollink'] }], ['site', [lg('build.terrain'), sm('build.pad'), sm('build.paving')]], ['model', ['model.draw', 'model.levels'], { more: MORE_DRAW }], ['rooms', [lg('room.place'), sm('room.separator'), sm('room.tag')], { more: ROOMS_DRAW.slice(3) }], ['curtain', [lg('curtain.system'), sm('curtain.grid'), sm('curtain.mullion')], { more: ['model.byface'] }], ['workplane', [lg('workplane.set'), sm('workplane.show'), sm('workplane.reference')], { more: ['workplane.viewer', 'model.text', 'model.line'] }]]),
+      tab('architecture', [['select', ['model.select']], ['build', [lg('model.wall'), sm('model.door'), sm('model.window'), sm('model.floor')], { more: ['model.niche', 'model.ceiling', 'model.ceilingbyoutline', 'model.hatch', 'model.roof', 'wall.rect', 'wall.rectrot', 'wall.polygon', 'wall.arccentre', 'wall.arctangent', 'wall.pick', 'wall.trace', 'wall.circle', 'wall.ellipse', 'wall.curve', 'wall.split', 'wall.delsegment', 'wall.connect', 'wall.offset', 'wall.boxstretch', 'wall.alignlock', 'wall.joinstyle', 'wall.disallow', 'wall.layerpriority', 'wall.swaptype', 'model.classification', 'model.typepacks', 'wall.attach', 'wall.profile', 'wall.slant', 'wall.opening'] }], ['residential', [lg('build.roofplane'), sm('build.dormer'), sm('build.foundation'), sm('build.stair')], { more: ['build.railing', 'build.countertop', 'build.framing', 'build.panels', 'build.electrical', 'build.symbols', 'build.symbollink'] }], ['site', [lg('build.terrain'), sm('build.pad'), sm('build.paving')]], ['model', ['model.draw', 'model.levels'], { more: MORE_DRAW }], ['rooms', [lg('room.place'), sm('room.separator'), sm('room.tag')], { more: ROOMS_DRAW.slice(3) }], ['curtain', [lg('curtain.system'), sm('curtain.grid'), sm('curtain.mullion')], { more: ['model.byface'] }], ['workplane', [lg('workplane.set'), sm('workplane.show'), sm('workplane.reference')], { more: ['workplane.viewer', 'model.text', 'model.line'] }]]),
       tab('insert', [['library', [lg('library.open'), sm('library.equipment'), sm('library.updates'), sm('library.credits')]], ['open', ['file.open', 'file.folder', 'file.documents', 'file.new']], ['link', ['tools.handoff', 'view.cloud', 'view.register', 'view.maps']]]),
-      tab('annotate', [['dimension', [lg('annot.dim'), sm('annot.chain'), sm('annot.wallchain'), sm('annot.angle')], { more: ['wall.refdimension', 'view.dims', 'tools.measure'] }], ['notes', [lg('annot.text'), sm('annot.leader'), sm('annot.spot')]], ['sections', ['build.section', 'build.elevation']]]),
-      tab('modify', [['arrange', [lg('modify.move'), sm('modify.rotate'), sm('modify.mirror'), sm('modify.align')], { more: ['modify.copy', 'modify.array', 'modify.distribute', 'modify.trim', 'wall.offset', 'wall.split', 'model.traceref', 'build.stairsketch', 'model.pens', 'model.picture'] }], ['pin', [lg('modify.pin'), sm('modify.unpin'), sm('modify.unpinall')]], ['clipboard', ['edit.cut', 'edit.copy', 'edit.paste', 'edit.paste-in-place', 'edit.duplicate', 'edit.create-similar', 'edit.delete']], ['selection', ['edit.select-all', 'edit.select-none']]]),
+      tab('annotate', [['dimension', [lg('annot.dim'), sm('annot.chain'), sm('annot.wallchain'), sm('annot.angle')], { more: ['wall.refdimension', 'view.dims', 'tools.measure', 'tools.runends'] }], ['notes', [lg('annot.text'), sm('annot.leader'), sm('annot.spot')], { more: ['annot.tagmark', 'annot.taglike', 'annot.tagall'] }], ['sections', ['build.section', 'build.elevation']]]),
+      tab('modify', [['arrange', [lg('modify.move'), sm('modify.rotate'), sm('modify.mirror'), sm('modify.align')], { more: ['modify.copy', 'modify.array', 'modify.distribute', 'modify.trim', 'wall.offset', 'wall.split', 'opening.todoor', 'opening.towindow', 'opening.toopening', 'model.traceref', 'build.stairsketch', 'model.pens', 'model.picture'] }], ['pin', [lg('modify.pin'), sm('modify.unpin'), sm('modify.unpinall')]], ['clipboard', ['edit.cut', 'edit.copy', 'edit.paste', 'edit.paste-in-place', 'edit.duplicate', 'edit.create-similar', 'edit.match-props', 'edit.copy-levels', 'edit.delete']], ['selection', ['edit.select-all', 'edit.select-none']]]),
       tab('view', [['views', ['view.plan', 'view.split', 'view.3d', 'view.planfit']], ['navigate', ['view.fit', 'view.top', 'view.front', 'view.side', 'view.walk', 'view.views']], ['graphics', ['view.edges', 'view.display.shaded', 'view.display.edges', 'view.display.wireframe', 'view.spaces', 'view.section', 'view.secbox']], ['visibility', ['vis.hide', 'vis.isolate', 'vis.ghost', 'vis.all']]]),
-      tab('output', [['print', ['file.print', 'file.sheets', 'file.save']], ['render', ['tools.paint', 'view.render', 'view.live', 'view.livewindow', 'view.vr', 'file.glb', 'file.gltf', 'file.usd', 'file.dae', 'file.fbx']], ['quantities', ['tools.takeoff']]]),
+      tab('output', [['print', ['file.print', 'file.sheets', 'file.save']], ['render', ['tools.paint', 'view.render', 'view.live', 'view.livewindow', 'view.vr', 'file.glb', 'file.gltf', 'file.usd', 'file.dae', 'file.fbx', 'file.original', 'file.ifc-engine']], ['quantities', ['tools.takeoff']]]),
     ],
     labels: { 'model.select': 'input.lbl.ribbon.select', 'view.3d': 'input.lbl.ribbon.3d', 'view.plan': 'input.lbl.ribbon.plan' },
     keys: {
@@ -313,11 +344,11 @@ export const STYLES = {
     menus: [m('file', FILE_MENU)],
     quick: ['file.new', 'file.open', 'file.save', 'file.print', 'edit.undo', 'edit.redo'],
     tabs: [
-      tab('home', [['draw', [lg('model.wall'), sm('model.door'), sm('model.window'), sm('model.floor')], { more: ['model.niche', 'model.ceiling', 'model.ceilingbyoutline', 'model.hatch', 'model.roof', 'wall.rect', 'wall.rectrot', 'wall.polygon', 'wall.arccentre', 'wall.arctangent', 'wall.pick', 'wall.trace', 'wall.split', 'wall.delsegment', 'wall.connect', 'wall.offset', 'wall.boxstretch', 'wall.alignlock', 'wall.joinstyle', 'wall.disallow', 'wall.layerpriority', 'wall.swaptype', 'model.classification', 'model.typepacks', 'wall.attach', 'wall.profile', 'wall.slant', 'wall.opening'] }], ['residential', [lg('build.roofplane'), sm('build.dormer'), sm('build.foundation'), sm('build.stair')], { more: ['build.railing', 'build.countertop', 'build.framing', 'build.panels', 'build.electrical', 'build.symbols', 'build.symbollink', 'build.terrain', 'build.pad', 'build.paving', 'build.section', 'build.elevation'] }], ['modify', [lg('modify.move'), sm('modify.rotate'), sm('modify.mirror'), sm('model.select')], { more: ['modify.copy', 'modify.array', 'modify.align', 'modify.distribute', 'modify.trim', 'wall.offset', 'modify.pin', 'modify.unpin', 'modify.unpinall', 'build.stairsketch', 'model.pens', 'model.traceref', 'model.picture', 'edit.copy', 'edit.paste', 'edit.duplicate', 'edit.create-similar', 'edit.delete'] }], ['annotation', ['view.dims', 'tools.measure']], ['levels', ['model.draw', 'model.levels'], { more: MORE_DRAW }], ['rooms', [lg('room.place'), sm('room.separator'), sm('room.tag')], { more: ROOMS_DRAW.slice(3) }], ['curtain', [lg('curtain.system'), sm('curtain.grid'), sm('curtain.mullion')], { more: ['model.byface'] }], ['workplane', [lg('workplane.set'), sm('workplane.show'), sm('workplane.reference')], { more: ['workplane.viewer', 'model.text', 'model.line'] }]]),
-      tab('annotate', [['dimension', [lg('annot.dim'), sm('annot.chain'), sm('annot.wallchain'), sm('annot.angle')], { more: ['wall.refdimension', 'view.dims', 'tools.measure'] }], ['notes', [lg('annot.text'), sm('annot.leader'), sm('annot.spot')]]]),
+      tab('home', [['draw', [lg('model.wall'), sm('model.door'), sm('model.window'), sm('model.floor')], { more: ['model.niche', 'model.ceiling', 'model.ceilingbyoutline', 'model.hatch', 'model.roof', 'wall.rect', 'wall.rectrot', 'wall.polygon', 'wall.arccentre', 'wall.arctangent', 'wall.pick', 'wall.trace', 'wall.circle', 'wall.ellipse', 'wall.curve', 'wall.split', 'wall.delsegment', 'wall.connect', 'wall.offset', 'wall.boxstretch', 'wall.alignlock', 'wall.joinstyle', 'wall.disallow', 'wall.layerpriority', 'wall.swaptype', 'model.classification', 'model.typepacks', 'wall.attach', 'wall.profile', 'wall.slant', 'wall.opening'] }], ['residential', [lg('build.roofplane'), sm('build.dormer'), sm('build.foundation'), sm('build.stair')], { more: ['build.railing', 'build.countertop', 'build.framing', 'build.panels', 'build.electrical', 'build.symbols', 'build.symbollink', 'build.terrain', 'build.pad', 'build.paving', 'build.section', 'build.elevation'] }], ['modify', [lg('modify.move'), sm('modify.rotate'), sm('modify.mirror'), sm('model.select')], { more: ['modify.copy', 'modify.array', 'modify.align', 'modify.distribute', 'modify.trim', 'wall.offset', 'opening.todoor', 'opening.towindow', 'opening.toopening', 'modify.pin', 'modify.unpin', 'modify.unpinall', 'build.stairsketch', 'model.pens', 'model.traceref', 'model.picture', 'edit.copy', 'edit.paste', 'edit.duplicate', 'edit.create-similar', 'edit.match-props', 'edit.copy-levels', 'edit.delete'] }], ['annotation', ['view.dims', 'tools.measure']], ['levels', ['model.draw', 'model.levels'], { more: MORE_DRAW }], ['rooms', [lg('room.place'), sm('room.separator'), sm('room.tag')], { more: ROOMS_DRAW.slice(3) }], ['curtain', [lg('curtain.system'), sm('curtain.grid'), sm('curtain.mullion')], { more: ['model.byface'] }], ['workplane', [lg('workplane.set'), sm('workplane.show'), sm('workplane.reference')], { more: ['workplane.viewer', 'model.text', 'model.line'] }]]),
+      tab('annotate', [['dimension', [lg('annot.dim'), sm('annot.chain'), sm('annot.wallchain'), sm('annot.angle')], { more: ['wall.refdimension', 'view.dims', 'tools.measure', 'tools.runends'] }], ['notes', [lg('annot.text'), sm('annot.leader'), sm('annot.spot')], { more: ['annot.tagmark', 'annot.taglike', 'annot.tagall'] }]]),
       tab('insert', [['block', [lg('library.open'), sm('library.equipment'), sm('library.updates'), sm('library.credits')]], ['reference', ['tools.handoff', 'view.cloud', 'view.register', 'view.maps']]]),
       tab('view', [['viewports', ['view.plan', 'view.split', 'view.3d', 'view.planfit']], ['navigate', ['view.fit', 'view.top', 'view.front', 'view.side', 'view.walk', 'view.views']], ['visual', ['view.edges', 'view.display.shaded', 'view.display.edges', 'view.display.wireframe', 'view.spaces', 'view.section', 'view.secbox', 'vis.hide', 'vis.isolate', 'vis.ghost', 'vis.all']]]),
-      tab('output', [['plot', ['file.print', 'file.sheets', 'file.save']], ['render', ['tools.paint', 'view.render', 'view.live', 'view.livewindow', 'view.vr', 'file.glb', 'file.gltf', 'file.usd', 'file.dae', 'file.fbx']], ['quantities', ['tools.takeoff']], ['clipboard', ['edit.cut', 'edit.paste-in-place', 'edit.select-all', 'edit.select-none']]]),
+      tab('output', [['plot', ['file.print', 'file.sheets', 'file.save']], ['render', ['tools.paint', 'view.render', 'view.live', 'view.livewindow', 'view.vr', 'file.glb', 'file.gltf', 'file.usd', 'file.dae', 'file.fbx', 'file.original', 'file.ifc-engine']], ['quantities', ['tools.takeoff']], ['clipboard', ['edit.cut', 'edit.paste-in-place', 'edit.select-all', 'edit.select-none']]]),
     ],
     labels: { 'library.open': 'input.lbl.drafting.insert', 'file.print': 'input.lbl.drafting.plot', 'view.3d': 'input.lbl.drafting.3d' },
     keys: { ...CTRL_KEYS },
@@ -325,19 +356,20 @@ export const STYLES = {
       'model.wall': ['WALL', 'WA'], 'model.door': ['DOOR', 'DR'], 'model.window': ['WINDOW', 'WIN'], 'model.floor': ['FLOOR', 'SLAB'],
       'model.ceiling': ['CEILING'], 'model.roof': ['ROOF'], 'model.select': ['SELECT'], 'model.draw': ['DRAW', 'MODEL'],
       'build.stairsketch': ['STAIRSKETCH', 'SKETCHSTAIR'], 'model.pens': ['PENS', 'LINEWEIGHT'], 'model.traceref': ['TRACE', 'TRACEREF'], 'model.levels': ['LEVEL', 'LEVELS', 'STOREY', 'STOREYS'], 'model.picture': ['PICTURE', 'BACKGROUND'], 'modify.move': ['MOVE'], 'modify.align': ['ALIGN', 'AL'], 'modify.distribute': ['DISTRIBUTE', 'DISTR'],
-      'modify.rotate': ['ROTATE', 'RO'], 'modify.mirror': ['MIRROR', 'MI'], 'modify.array': ['ARRAY', 'AR'], 'modify.copy': ['COPY', 'CO'], 'modify.pin': ['PIN'], 'modify.unpin': ['UNPIN'], 'modify.unpinall': ['UNPINALL'], 'modify.trim': ['TRIM', 'TR', 'EXTEND'], 'wall.offset': ['OFFSET', 'O'], 'wall.split': ['SPLITWALL', 'BREAK'],
+      'modify.rotate': ['ROTATE', 'RO'], 'modify.mirror': ['MIRROR', 'MI'], 'modify.array': ['ARRAY', 'AR'], 'modify.copy': ['COPY', 'CO'], 'modify.pin': ['PIN'], 'modify.unpin': ['UNPIN'], 'modify.unpinall': ['UNPINALL'], 'modify.trim': ['TRIM', 'TR', 'EXTEND'], 'wall.offset': ['OFFSET', 'O'], 'wall.split': ['SPLITWALL', 'BREAK'], 'wall.circle': ['WALLCIRCLE'], 'wall.ellipse': ['WALLELLIPSE'], 'wall.curve': ['WALLCURVE'],
+      'room.draw': ['DRAWROOM'], 'room.join': ['JOINROOMS'], 'room.finishwalls': ['FINISHWALLS'], 'room.taglike': ['TAGLIKE'], 'draft.guide': ['GUIDE', 'GUIDELINE', 'CONSTRUCTIONLINE', 'XLINE'],
       'edit.undo': ['U', 'UNDO'], 'edit.redo': ['REDO'], 'edit.copy': ['COPYCLIP'], 'edit.cut': ['CUTCLIP'], 'edit.paste': ['PASTECLIP'],
       'edit.paste-in-place': ['PASTEORIG'], 'edit.duplicate': ['DUPLICATE', 'DUP'], 'edit.delete': ['ERASE', 'E'], 'edit.select-all': ['SELECTALL', 'AI_SELALL'],
-      'annot.dim': ['DIM', 'DIMLINEAR', 'DIMALIGNED'], 'annot.chain': ['DIMCHAIN', 'DIMCONTINUE'], 'annot.wallchain': ['DIMWALL'], 'annot.angle': ['DIMANGLE', 'DIMANG'], 'annot.spot': ['SPOT', 'SPOTLEVEL'], 'annot.text': ['TEXT', 'MTEXT', 'DTEXT'], 'annot.leader': ['LEADER', 'QLEADER'], 'view.dims': ['DIMS', 'DIMSHOW'], 'tools.measure': ['DIST', 'DI', 'MEASURE'], 'view.fit': ['ZOOM', 'Z', 'ZE'], 'view.top': ['TOP'], 'view.front': ['FRONT'],
+      'annot.dim': ['DIM', 'DIMLINEAR', 'DIMALIGNED'], 'annot.chain': ['DIMCHAIN', 'DIMCONTINUE'], 'annot.wallchain': ['DIMWALL'], 'annot.angle': ['DIMANGLE', 'DIMANG'], 'annot.spot': ['SPOT', 'SPOTLEVEL'], 'annot.text': ['TEXT', 'MTEXT', 'DTEXT'], 'annot.leader': ['LEADER', 'QLEADER'], 'annot.tagmark': ['TAGMARK', 'DOORTAG', 'TAG'], 'annot.taglike': ['TAGLIKEMARK', 'TAGLIKETHIS'], 'annot.tagall': ['TAGALL', 'TAGUNTAGGED', 'TAGMATERIAL'], 'view.dims': ['DIMS', 'DIMSHOW'], 'tools.measure': ['DIST', 'DI', 'MEASURE'], 'view.fit': ['ZOOM', 'Z', 'ZE'], 'view.top': ['TOP'], 'view.front': ['FRONT'],
       'view.side': ['SIDE'], 'view.3d': ['3D'], 'view.plan': ['PLAN'], 'view.split': ['SPLIT', 'VPORTS'], 'view.section': ['SECTION', 'SECTIONPLANE'],
       'view.secbox': ['SECTIONBOX'], 'view.walk': ['WALK', '3DWALK'], 'view.render': ['RENDER'], 'view.live': ['LIVEVIEW'], 'view.vr': ['VR'], 'file.glb': ['GLB'], 'file.gltf': ['GLTFOUT'], 'file.usd': ['USDOUT', 'USD'], 'file.dae': ['COLLADA', 'DAEOUT', 'KMZOUT'], 'file.fbx': ['FBXOUT', 'FBX'], 'tools.paint': ['PAINT', 'MATERIALS'], 'view.views': ['VIEWS', 'VIEW'], 'view.edges': ['EDGES'], 'view.spaces': ['SPACES', 'ROOMS'],
       'vis.hide': ['HIDEOBJECTS', 'HIDE'], 'vis.isolate': ['ISOLATEOBJECTS', 'ISOLATE'], 'vis.ghost': ['GHOST'], 'vis.all': ['UNISOLATEOBJECTS', 'UNHIDE'],
       'library.open': ['INSERT', 'I', 'LIBRARY'], 'library.equipment': ['EQUIPMENT'], 'library.updates': ['UPDATES'], 'library.credits': ['CREDITS'],
       'file.new': ['NEW'], 'file.open': ['OPEN'], 'file.folder': ['OPENFOLDER'], 'file.documents': ['DOCUMENTS', 'VAULT'], 'file.save': ['SAVE', 'QSAVE', 'SAVEAS'], 'file.print': ['PLOT', 'PRINT'],
-      'app.settings': ['OPTIONS', 'SETTINGS'], 'app.help': ['HELP'], 'view.cloud': ['POINTCLOUD'], 'view.maps': ['MAP'], 'tools.handoff': ['DETAILCRAFT'], 'tools.ids': ['IDS', 'IDSCHECK'], 'tools.audit': ['AUDIT'], 'tools.markchecked': ['MARKCHECKED'],
+      'app.settings': ['OPTIONS', 'SETTINGS'], 'app.help': ['HELP'], 'view.cloud': ['POINTCLOUD'], 'view.maps': ['MAP'], 'tools.handoff': ['DETAILCRAFT'], 'tools.ids': ['IDS', 'IDSCHECK'], 'tools.audit': ['AUDIT'], 'tools.dashboard': ['DASHBOARD'], 'tools.markchecked': ['MARKCHECKED'], 'tools.siteprogress': ['SITEPROGRESS'],
       'build.roofplane': ['ROOFPLANE'], 'build.dormer': ['DORMER'], 'build.foundation': ['FOUNDATION', 'FOOTING'], 'build.stair': ['STAIR'], 'build.railing': ['RAILING'], 'build.countertop': ['COUNTERTOP'],
       'build.framing': ['FRAMING', 'FRAME'], 'build.panels': ['PANELS', 'PANELDRAW'], 'build.electrical': ['ELECTRICAL', 'ELINSTALL'], 'build.symbols': ['SYMBOLS', 'SYMBOL'], 'build.symbollink': ['SYMBOLLINK'], 'build.terrain': ['TERRAIN', 'TOPO'], 'build.pad': ['PAD'], 'build.paving': ['PAVING'],
-      'build.section': ['SECTIONLINE'], 'build.elevation': ['ELEVATION', 'ELEVATIONMARK'], 'file.sheets': ['SHEETS', 'SHEETSET', 'PUBLISH'], 'tools.takeoff': ['TAKEOFF'], 'tools.fee-time': ['FEETIME', 'TIME', 'TIMESHEET', 'HOURS', 'FEE', 'BUDGET', 'STAGE'],
+      'build.section': ['SECTIONLINE'], 'build.elevation': ['ELEVATION', 'ELEVATIONMARK'], 'file.sheets': ['SHEETS', 'SHEETSET', 'PUBLISH'], 'tools.takeoff': ['TAKEOFF'], 'file.receipt': ['RECEIPT', 'OPENINGRECEIPT', 'IMPORTREPORT'], 'tools.runends': ['RUNENDS', 'ENDMEASURE', 'MEASUREENDS'], 'tools.numberrules': ['NUMBERRULE', 'NUMBERBYRULE', 'RENUMBER', 'MARKS'], 'tools.fee-time': ['FEETIME', 'TIME', 'TIMESHEET', 'HOURS', 'FEE', 'BUDGET', 'STAGE'],
     },
     mouse: { wheel: 1, zoomSpeed: 1, pan2d: ['middle'], orbit3d: { left: 'none', middle: 'pan', right: 'none' } },
   },
@@ -346,14 +378,14 @@ export const STYLES = {
   viewer: {
     format: 'cadcraft-input', version: 1, id: 'viewer', name: 'input.style.viewer', builtin: true, layout: 'menubar',
     menus: [
-      m('file', ['file.open', 'file.folder', 'file.documents', 'file.projectinfo', '-', 'file.save', 'file.plan-cad', 'file.print', 'file.sheets', 'file.dae', '-', 'file.close', '-', 'app.settings', 'app.palette', 'app.help', 'app.about']),
-      m('view', ['view.fit', 'view.top', 'view.front', 'view.side', '-', 'view.3d', 'view.plan', 'view.split', 'view.planfit', '-', 'view.walk', 'view.views', 'view.render', 'view.live', 'view.livewindow', 'view.vr', 'file.glb', 'file.gltf', 'file.usd', 'file.dae', 'file.fbx', '-', 'view.edges', 'view.display.shaded', 'view.display.edges', 'view.display.wireframe', 'view.spaces']),
+      m('file', ['file.open', 'file.folder', 'file.documents', 'file.projectinfo', 'file.responsibilities', 'file.receipt', '-', 'file.save', 'file.plan-cad', 'file.print', 'file.sheets', 'file.dae', 'file.original', 'file.ifc-engine', '-', 'file.close', '-', 'app.settings', 'app.palette', 'app.help', 'app.about']),
+      m('view', ['view.fit', 'view.top', 'view.front', 'view.side', '-', 'view.3d', 'view.plan', 'view.split', 'view.planfit', '-', 'view.walk', 'view.views', 'view.render', 'view.live', 'view.livewindow', 'view.vr', 'file.glb', 'file.gltf', 'file.usd', 'file.dae', 'file.fbx', 'file.original', 'file.ifc-engine', '-', 'view.edges', 'view.display.shaded', 'view.display.edges', 'view.display.wireframe', 'view.spaces']),
       m('show', ['vis.hide', 'vis.isolate', 'vis.ghost', 'vis.all', '-', 'view.section', 'view.secbox', '-', 'view.cloud', 'view.register', 'view.maps']),
-      m('check', ['tools.measure', 'view.dims', '-', 'library.equipment', 'library.updates', 'library.credits', '-', 'tools.takeoff', 'tools.fee-time', 'tools.handoff', '-', 'tools.ids', 'tools.audit', 'tools.markchecked']),
+      m('check', ['tools.measure', 'tools.runends', 'view.dims', '-', 'library.equipment', 'library.updates', 'library.credits', '-', 'tools.takeoff', 'tools.numberrules', 'tools.fee-time', 'tools.appraisal', 'tools.handoff', '-', 'tools.ids', 'tools.audit', 'tools.dashboard', 'tools.markchecked', 'tools.siteprogress']),
       m('edit', EDIT_MENU),
       m('modify', MODIFY_MENU),
-      m('model', ['file.new', 'model.draw', 'model.levels', '-', 'model.select', 'model.wall', 'wall.rect', 'wall.rectrot', 'wall.polygon', 'wall.arccentre', 'wall.arctangent', 'wall.pick', 'wall.trace', 'wall.split', 'wall.delsegment', 'wall.connect', 'wall.offset', 'wall.boxstretch', 'wall.alignlock', 'wall.joinstyle', 'wall.disallow', 'wall.layerpriority', 'wall.swaptype', 'model.classification', 'model.typepacks', 'wall.attach', 'wall.profile', 'wall.slant', 'wall.opening', 'model.door', 'model.window', 'model.niche', 'model.floor', 'model.ceiling', 'model.ceilingbyoutline', 'model.hatch', 'model.roof', '-', 'build.roofplane', 'build.dormer', 'build.foundation', 'build.stair', 'build.railing', 'build.countertop', 'build.framing', 'build.panels', 'build.electrical', 'build.symbols', 'build.symbollink', '-', 'build.terrain', 'build.pad', 'build.paving', 'build.section', 'build.elevation', '-', 'build.stairsketch', 'model.pens', 'model.traceref', 'model.picture', 'modify.move', 'modify.align', 'modify.distribute', '-', 'library.open', 'tools.paint', '-', 'tools.ids']),
-      m('annotation', ['annot.dim', 'annot.chain', 'annot.wallchain', 'annot.angle', '-', 'annot.spot', 'annot.text', 'annot.leader']),   // 0.12.2 FX.717
+      m('model', ['file.new', 'model.draw', 'model.levels', '-', 'model.select', 'model.wall', 'wall.rect', 'wall.rectrot', 'wall.polygon', 'wall.arccentre', 'wall.arctangent', 'wall.pick', 'wall.trace', 'wall.circle', 'wall.ellipse', 'wall.curve', 'wall.split', 'wall.delsegment', 'wall.connect', 'wall.offset', 'wall.boxstretch', 'wall.alignlock', 'wall.joinstyle', 'wall.disallow', 'wall.layerpriority', 'wall.swaptype', 'model.classification', 'model.typepacks', 'wall.attach', 'wall.profile', 'wall.slant', 'wall.opening', 'model.door', 'model.window', 'model.niche', 'model.floor', 'model.ceiling', 'model.ceilingbyoutline', 'model.hatch', 'model.roof', '-', 'build.roofplane', 'build.dormer', 'build.foundation', 'build.stair', 'build.railing', 'build.countertop', 'build.framing', 'build.panels', 'build.electrical', 'build.symbols', 'build.symbollink', '-', 'build.terrain', 'build.pad', 'build.paving', 'build.section', 'build.elevation', '-', 'build.stairsketch', 'model.pens', 'model.traceref', 'model.picture', 'modify.move', 'modify.align', 'modify.distribute', '-', 'library.open', 'tools.paint', '-', 'tools.ids']),
+      m('annotation', ['annot.dim', 'annot.chain', 'annot.wallchain', 'annot.angle', '-', 'annot.spot', 'annot.text', 'annot.leader', 'annot.tagmark', 'annot.taglike', 'annot.tagall']),   // 0.12.2 FX.717; the three tag commands 2026-12-10 (test-app-input)
       m('draw', [...MORE_DRAW, ...ROOMS_DRAW, ...CURTAIN_DRAW, ...PLANE_DRAW]),   // 0.10 BK.126: a menu of its own (the Model menu is at the 80-item limit)
     ],
     bar: ['file.open', 'file.folder', '-', 'view.fit', 'view.top', 'view.front', 'view.side', '-', 'view.section', 'tools.measure', '-', 'vis.hide', 'vis.isolate', 'vis.ghost', 'vis.all', '-', 'view.walk'],
@@ -407,7 +439,7 @@ export function hooks({ root, t }) {
       if (combo === 'Escape' && st?.on && (tool !== 'select' || st.chain)) return true;
       // 0.10 (bk-tools-a-10): Enter finishes and Backspace steps back an outline being sketched (Shaft, Vertical Opening, Floor by outline, a separator's chain), in every layout
       if ((combo === 'Enter' || combo === 'Backspace') && st?.on && tool !== 'select') return true;
-      return plain && tool !== 'select' && (/^[0-9]$/.test(combo) || ((tool === 'door' || tool === 'window') && combo === 'H'));
+      return plain && tool !== 'select' && (/^[0-9]$/.test(combo) || (tool === 'wcurve' && combo === 'C') || ((tool === 'door' || tool === 'window') && combo === 'H'));
     },
     mouse: (m) => setMouse(m),
   };

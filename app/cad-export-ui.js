@@ -16,7 +16,7 @@ const lastFormat = () => { try { const v = localStorage.getItem(KEY); return CAD
 
 export function askCadFormat(root, { title = '', note = '' } = {}) {
   return new Promise((done) => {
-    const sel = el('select', { className: 'bc-mb-select bc-cad-format', 'data-cad-format': '', 'aria-label': t('cad.format') },
+    const sel = el('select', { className: 'bc-mb-select field-cc bc-cad-format', 'data-cad-format': '', 'aria-label': t('cad.format') },
       ...Object.entries(CAD_FORMATS).map(([k, f]) => el('option', { value: k, selected: k === lastFormat() }, f.label)));
     let answer = null;
     const dlg = el('dialog', { className: 'bc-dialog bc-cad-dlg', 'data-cad-dlg': '', 'aria-labelledby': 'bc-cad-h' },

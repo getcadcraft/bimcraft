@@ -3,7 +3,7 @@ title: Show a point cloud beside the model
 summary: Open a laser scan (LAS, LAZ, E57, PLY, PCD, PTX, PTS or XYZ) in the 3D view on its own or with an IFC model, color it, cut a thin slice through it, measure to its points, and hand it to the drafting app to trace as-built lines.
 section: tasks
 order: 27
-keywords: point cloud, laser scan, scan, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, as-built, as built, survey, registration, slice, plan cut, snap, measure, trace, scan to bim
+keywords: point cloud, laser scan, scan, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, as-built, as built, survey, registration, slice, plan cut, snap, measure, trace, scan to bim, crop box, clip box, clipping, crop point cloud, section box
 ---
 
 ## What you'll do
@@ -20,6 +20,12 @@ Look at a laser scan of a building next to its model: check that what was built 
 6. With {{ui:Measure}} › {{ui:Location}}, a cloud point gives its latitude and longitude from the cloud's own coordinate system, when the file names one.
 7. {{ui:Hide}} hides the cloud for a moment; {{ui:Remove}} takes it out. {{ui:Show}} › {{ui:Point cloud}} hides or shows the bar.
 
+## When the plan shows the side of the building
+
+Some scans are written with another axis pointing up (many PLY files use Y), so the plan view shows a side view. In the cloud bar, set {{ui:Up in the file}} to the axis that is really up (usually {{ui:Y}}). Then use {{ui:Turn 90° left}} or {{ui:Turn 90° right}} to turn the scan about the vertical. Under {{ui:Angle and tilt}} you can type any angle, tip a slightly off-level scan front to back or side to side, and {{ui:Reset turn}}. Slices, snapping, measuring, the plan's slice, walls proposed from the scan and the scan comparison all use the turned scan. The file is not changed; the turn is remembered for that file name in this browser. An alignment made with the plan's Scan menu is reset when you turn, so align again afterwards. {{ui:Trace in CadCraft}} and {{ui:Make terrain}} still receive the file as it is.
+
+With the Point clouds add-on (needed for Scan to BIM), the same choices are in its panel under {{ui:Which way is up}}.
+
 ## Where the cloud goes
 
 {{ui:Place}} in the bar says how the cloud lines up with the model:
@@ -29,6 +35,18 @@ Look at a laser scan of a building next to its model: check that what was built 
 - **Centered on the model**: when neither puts the cloud near the model, its middle goes on the model's middle and its lowest point on the model's floor. Pick another choice to override it.
 
 When the file does not say its units, BimCraft reads meters and offers {{ui:Units}} in the bar.
+
+## Crop the cloud to a box
+
+A box round the scan hides every point outside it, so you can look at one room or one plant area. The box is not drawn into the model and the file is never changed.
+
+1. In the bar, click {{ui:Crop box}}. A box is made round the whole cloud, with a grip on each face and a ring on the ground.
+2. Drag a face grip to move that face; the points beyond it go. Drag the knob on the ring to turn the box about the vertical. Under {{ui:Box numbers}}, type the length, width and height, the middle, and the turn instead.
+3. Select elements in the model and click {{ui:Fit to selection}}: the box wraps them with a small margin. {{ui:Fit to cloud}} goes back round the whole scan.
+4. {{ui:Hide inside}} shows the opposite: everything except what is in the box (to look past a wall of clutter). Clear {{ui:On}} to see the whole cloud without losing the box.
+5. {{ui:Undo}} steps back one change; each drag, typed number or button is one step. {{ui:Reset}} takes the box away.
+
+Measure never snaps to a hidden point. A slice and a box together keep what is in both. The box lives in the model's coordinates, so it stays put if you turn the scan or choose another Place. Each saved 3D view keeps its own box (see Views); the box you last used is also remembered for the scan's file name in this browser. The box turns about the vertical only.
 
 ## Trace the as-built lines
 

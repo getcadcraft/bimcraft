@@ -5,7 +5,7 @@
  * handrails with balusters on the open sides; the stairwell cut in the floor above. No DOM: bin/test-bimcraft.mjs --res.
  *
  *   STAIR_KINDS · STAIR_LIMITS · stairLayout(spec) → { n, riser, tread, run, pieces, outline, sides, walk, checks }
- *   readStairs(w) · placeStair({ level, start, angle, kind, turn, width, … }) → op · changeStair(guid, ch) → op ·
+ *   readStairs(w) · placeStair({ level, start, angle, kind, turn, width, … }) → op · changeStair(guid, ch) → op · changeStairIn(w, guid, ch) ·
  *   removeStairs([guid]) → op · syncStairs(w, storey) (res-follow.js: a level's height or the floor above changed)
  *
  * spec: { kind: 'straight'|'l'|'u'|'winder', turn: 'left'|'right', start: [x, y] (the middle of the bottom step's front edge,
@@ -35,7 +35,7 @@ import { ringArea as area } from './geom2d.js';   // shared helpers (0.11 PERF.7
 
 const IN = 25.4;
 export const STAIR_PSET = 'CadCraft_Stair', WELL_PSET = 'CadCraft_StairWell';
-export const STAIR_KINDS = ['straight', 'l', 'u', 'winder', 'spiral'];   // spiral: 0.6 round 2 (bim-comforts_PART_2)
+export const STAIR_KINDS = ['straight', 'l', 'u', 'winder', 'spiral', 'curved'];   // curved: 0.14 MW.523   // spiral: 0.6 round 2 (bim-comforts_PART_2)
 export const STAIR_LIMITS = { riserMax: 7.75 * IN, treadMin: 10 * IN, widthMin: 36 * IN, headroom: 80 * IN, railMin: 34 * IN, railMax: 38 * IN };
 /**
  * 0.8 REG.1: the limits the checks use come from the active regulation pack (regs/active.js calls useStairLimits). Until a pack
@@ -46,7 +46,7 @@ let LIM = STAIR_LIMITS;
 export function useStairLimits(limits) { LIM = limits ? { riserMax: null, treadMin: null, widthMin: null, headroom: null, railMin: null, railMax: null, ...limits } : STAIR_LIMITS; }
 export const stairLimits = () => LIM;
 export const STAIR_DEFAULTS = { kind: 'straight', turn: 'left', width: 36 * IN, riserMax: 7.75 * IN, tread: 10 * IN, split: 0.5, gap: 2 * IN, railings: 'both', railHeight: 36 * IN, well: true, top: 'level', rise: 0 };   // top: 'level' (to the level above) | 'rise' (up `rise`; 0.12.1 DOME.13)
-const IFC_TYPE = { straight: 'STRAIGHT_RUN_STAIR', l: 'QUARTER_TURN_STAIR', u: 'HALF_TURN_STAIR', winder: 'QUARTER_WINDING_STAIR', spiral: 'SPIRAL_STAIR' };
+const IFC_TYPE = { straight: 'STRAIGHT_RUN_STAIR', l: 'QUARTER_TURN_STAIR', u: 'HALF_TURN_STAIR', winder: 'QUARTER_WINDING_STAIR', spiral: 'SPIRAL_STAIR', curved: 'CURVED_RUN_STAIR' };
 /**
  * Spiral stairs (0.6 round 2, session bim-comforts_PART_2): wedge treads round a centre post, turning left (anticlockwise going
  * up) or right; `start` is the post's centre, `angle` the direction of the bottom tread's front edge, `width` the tread from the
@@ -74,6 +74,7 @@ export function stairLayout(spec0) {
   const ins = 2 * IN;
   const railL = s.railings === 'both' || s.railings === 'left', railR = s.railings === 'both' || s.railings === 'right';
   const nosingSide = (sA, sB, t, zA, zB) => [[...P(sA, t), zA], [...P(sB, t), zB]];
+  if (s.kind === 'curved') return curvedLayout(s, { n, r, T, w, ins, pieces, sides, walk, flight });
   if (s.kind === 'spiral') return spiralLayout(s, { n, r, T, d, w, a0, ins, pieces, sides, walk, flight });
   if (s.kind === 'straight') {
     const treads = [];
@@ -185,6 +186,58 @@ function spiralLayout(s, { n, r, T, d, w, a0, ins, pieces, sides, walk, flight }
   return { n, riser: r, tread: d, treads: T, run: null, pieces, outline, sides, walk, checks, spec: s, spiral: { post: rp * 2, outer: Ro, walk: walkR, angle: dA * 180 / Math.PI, sweep: sweep * 180 / Math.PI } };
 }
 
+/**
+ * 0.14 MW.523: a curved flight along an arc that is not a spiral. `start`, `through` (a point on the walk line) and `end` fix a circle
+ * and the stretch of it walked; the walk line is where the going is measured, WALK = 12" out from the narrow (inner) edge, the spiral's
+ * own rule (SPIRAL_LIMITS.walk). The steps are equal sectors of the walk line (going = arc length / sectors), so they taper toward the
+ * inner edge. The least going at the narrow end is checked against the spiral's labelled figure; the going on the walk line against
+ * the active rule set's tread (no figure when the pack gives none). `land` = risers before an optional level landing sector (two
+ * sectors wide; 0 = none).
+ */
+function curvedLayout(s, { n, r, T, w, ins, pieces, sides, walk, flight }) {
+  const [A, B, C] = [s.start, s.through, s.end];
+  if (!A || !B || !C) return { error: 'res.err.curvedpts', n, riser: r, tread: s.tread };
+  const D = 2 * (A[0] * (B[1] - C[1]) + B[0] * (C[1] - A[1]) + C[0] * (A[1] - B[1]));
+  if (Math.abs(D) < 1e-6) return { error: 'res.err.curvedline', n, riser: r, tread: s.tread };
+  const a2 = A[0] ** 2 + A[1] ** 2, b2 = B[0] ** 2 + B[1] ** 2, c2 = C[0] ** 2 + C[1] ** 2;
+  const c = [(a2 * (B[1] - C[1]) + b2 * (C[1] - A[1]) + c2 * (A[1] - B[1])) / D, (a2 * (C[0] - B[0]) + b2 * (A[0] - C[0]) + c2 * (B[0] - A[0])) / D];
+  const Rw = Math.hypot(A[0] - c[0], A[1] - c[1]);
+  const dir = ((B[0] - A[0]) * (C[1] - B[1]) - (B[1] - A[1]) * (C[0] - B[0])) > 0 ? 1 : -1;   // anticlockwise going up = turns left
+  const a0 = Math.atan2(A[1] - c[1], A[0] - c[0]);
+  const wrap = (x) => { let y = x % (2 * Math.PI); if (y < 0) y += 2 * Math.PI; return y; };
+  const sweep = wrap(dir * (Math.atan2(C[1] - c[1], C[0] - c[0]) - a0));
+  const Ri = Rw - SPIRAL_LIMITS.walk, Ro = Ri + w;
+  if (!(Ri > 1)) return { error: 'res.err.curvedtight', n, riser: r, tread: s.tread };
+  const land = Number.isInteger(s.land) && s.land >= 1 && s.land <= T - 1 ? s.land : 0;
+  const S = T + (land ? 1 : 0), dA = sweep / S, d = Rw * dA;
+  const pt = (rad, a) => [c[0] + rad * Math.cos(a), c[1] + rad * Math.sin(a)];
+  const arc = (rad, from, to) => { const k = Math.max(1, Math.ceil(Math.abs(to - from) / (6 * Math.PI / 180))); const out = []; for (let j = 0; j <= k; j++) out.push(pt(rad, from + (to - from) * j / k)); return out; };
+  const ccw = (poly) => (area(poly) < 0 ? poly.slice().reverse() : poly);
+  const sector = (b0, b1) => ccw([...arc(Ri, b0, b1), ...arc(Ro, b1, b0)]);
+  const at = (k) => a0 + dir * k * dA;
+  let cur = [], sec = 0;
+  const close = () => { if (cur.length) pieces.push({ kind: 'flight', treads: cur, risers: cur.length + 1, n: cur.length, curved: true }); cur = []; };
+  for (let i = 0; i < T; i++) {
+    if (land && i === land - 1) { close(); pieces.push({ kind: 'landing', poly: sector(at(sec), at(sec + 2)), z: (i + 1) * r }); sec += 2; continue; }
+    cur.push({ poly: sector(at(sec), at(sec + 1)), z: (i + 1) * r, i });
+    sec++;
+  }
+  close();
+  if (!land) pieces[0].risers = n;
+  // the steps' own rails: the inner and outer edge, rising with the nosings (two points a step so they read as curves)
+  const railL = s.railings === 'both' || s.railings === 'left', railR = s.railings === 'both' || s.railings === 'right';
+  const hz = (k) => (!land || k <= land - 1 ? (1 + k) * r : k >= land + 1 ? k * r : land * r);   // the rail's height at k steps along: flat over the landing
+  const edge = (rad) => { const out = []; for (let j = 0; j <= 2 * S; j++) { const k = j / 2; out.push([...pt(rad, a0 + dir * k * dA), hz(k)]); } return out; };
+  const inner = dir > 0 ? railL : railR, outer = dir > 0 ? railR : railL;
+  if (inner) sides.push(edge(Ri + ins));
+  if (outer) sides.push(edge(Ro - ins));
+  for (let k = 0; k <= S; k++) walk.push(pt(Rw, at(k)));
+  const outline = [ccw([...arc(Ri, a0, a0 + dir * sweep), ...arc(Ro, a0 + dir * sweep, a0)])];
+  const narrow = Ri * dA;
+  const checks = { riser: r <= s.riserMax + 1e-6 && (LIM.riserMax === null || r <= LIM.riserMax + 1e-6), tread: LIM.treadMin === null || d >= LIM.treadMin - 1e-6, narrow: narrow >= SPIRAL_LIMITS.treadMin - 1e-6, width: LIM.widthMin === null || w >= LIM.widthMin - 1e-6, rail: s.railings === 'none' || ((LIM.railMin === null || s.railHeight >= LIM.railMin - 1e-6) && (LIM.railMax === null || s.railHeight <= LIM.railMax + 1e-6)) };
+  return { n, riser: r, tread: d, treads: T, run: null, pieces, outline, sides, walk, checks, spec: s, curved: { center: c, walk: Rw, inner: Ri, outer: Ro, narrow, angle: dA * 180 / Math.PI, sweep: sweep * 180 / Math.PI, dir, land } };
+}
+
 // ------------------------------------------------------------------------------------------------------------ reading
 const NUM = ['StartX', 'StartY', 'Width', 'Height', 'RiserMax', 'Tread', 'Gap', 'RailHeight', 'Post'];
 export function readStairs(w) {
@@ -200,7 +253,7 @@ export function readStairs(w) {
     out.push({
       id, guid: val(l.GlobalId), storey: so.get(id) ?? null, topLevel: ps.TopLevel || '', kind: STAIR_KINDS.includes(ps.Kind) ? ps.Kind : 'straight', turn: ps.Turn === 'right' ? 'right' : 'left',
       start: [num('StartX'), num('StartY')], angle: Number(ps.Angle || 0), width: num('Width'), fixedHeight: num('Height'), riserMax: num('RiserMax'), tread: num('Tread'), split: Number(ps.Split ?? 0.5), gap: num('Gap'),
-      railings: ['both', 'left', 'right', 'none'].includes(ps.Railings) ? ps.Railings : 'both', railHeight: num('RailHeight'), post: num('Post') || SPIRAL_DEFAULTS.post, well: ps.Well === true || /^(\.?T\.?|true)$/i.test(String(ps.Well ?? '')), key: ps.ShapeKey || '', parts: partsOf(w, id),
+      railings: ['both', 'left', 'right', 'none'].includes(ps.Railings) ? ps.Railings : 'both', railHeight: num('RailHeight'), post: num('Post') || SPIRAL_DEFAULTS.post, through: ps.ThroughX !== undefined ? [num('ThroughX'), num('ThroughY')] : null, end: ps.EndX !== undefined ? [num('EndX'), num('EndY')] : null, land: Number(ps.Land || 0), well: ps.Well === true || /^(\.?T\.?|true)$/i.test(String(ps.Well ?? '')), key: ps.ShapeKey || '', parts: partsOf(w, id),
       top: ps.Top === 'rise' ? 'rise' : 'level', rise: num('Rise'),   // 0.12.1 DOME.13: 'rise' = up a typed height, not to the level above
     });
   }
@@ -253,7 +306,7 @@ function writeStair(w, st, ctx = {}) {
   const floors = top ? floorsOf(w, top.id) : [];
   const L = stairLayout({ ...st, height });
   if (L.error) return false;
-  const key = shapeKey(st.kind, st.turn, st.start, st.angle, st.width, height, st.riserMax, st.tread, st.split, st.gap, st.railings, st.railHeight, st.well, floors.map((f) => [f.id, f.thickness, f.offset]), ...(st.kind === 'spiral' ? [st.post] : []));
+  const key = shapeKey(st.kind, st.turn, st.start, st.angle, st.width, height, st.riserMax, st.tread, st.split, st.gap, st.railings, st.railHeight, st.well, floors.map((f) => [f.id, f.thickness, f.offset]), ...(st.kind === 'spiral' ? [st.post] : []), ...(st.kind === 'curved' ? [st.through, st.end, st.land] : []));
   if (st.key === key && st.parts.length) return false;
   if (st.parts.length) w.dropProduct(st.parts);
   const stLine = w.api.GetLine(w.mid, st.storey, false);
@@ -285,7 +338,7 @@ function writeStair(w, st, ctx = {}) {
     }
     const winder = pc.kind === 'winders', nm = w.L(tr(winder ? 'res.st.winders' : 'res.st.flight', { n: ++fi }));
     const nT = pc.treads.length;
-    const extra = w.v4 ? [nT + 1, nT, round(w.u(L.riser)), round(w.u(L.tread)), winder ? 'WINDER' : pc.spiral ? 'SPIRAL' : 'STRAIGHT'] : [nT + 1, nT, round(w.u(L.riser)), round(w.u(L.tread))];
+    const extra = w.v4 ? [nT + 1, nT, round(w.u(L.riser)), round(w.u(L.tread)), winder ? 'WINDER' : pc.spiral ? 'SPIRAL' : pc.curved ? 'CURVED' : 'STRAIGHT'] : [nT + 1, nT, round(w.u(L.riser)), round(w.u(L.tread))];
     const id = w.make('IFCSTAIRFLIGHT', w.guid(), w.ownerHistory(), nm, null, nm, w.H(place()), null, null, ...extra);
     w.setShape(id, [w.rep('body', 'Body', 'SweptSolid', blocks(pc.treads))]);
     parts.push(id);
@@ -335,6 +388,7 @@ function rowsOf(w, s) {
   return [['Kind', 'IFCLABEL', s.kind], ['Turn', 'IFCLABEL', s.turn], L('StartX', s.start[0]), L('StartY', s.start[1]), ['Angle', 'IFCREAL', round(s.angle || 0, 6)], L('Width', s.width), L('Height', s.fixedHeight || 0),
     L('RiserMax', s.riserMax), L('Tread', s.tread), ['Split', 'IFCREAL', round(s.split, 4)], L('Gap', s.gap), ['Railings', 'IFCLABEL', s.railings], L('RailHeight', s.railHeight), ['Well', 'IFCBOOLEAN', !!s.well], ['TopLevel', 'IFCIDENTIFIER', s.topLevel || ''],
     ...(s.kind === 'spiral' ? [L('Post', s.post || SPIRAL_DEFAULTS.post)] : []),
+    ...(s.kind === 'curved' ? [L('ThroughX', s.through[0]), L('ThroughY', s.through[1]), L('EndX', s.end[0]), L('EndY', s.end[1]), ['Land', 'IFCINTEGER', s.land || 0]] : []),
     ['Top', 'IFCLABEL', s.top === 'rise' ? 'rise' : 'level'], ...(s.top === 'rise' ? [L('Rise', s.rise)] : [])];   // written always: a set is updated by name, so "level" must replace "rise"
 }
 function check(s) {
@@ -346,6 +400,7 @@ function check(s) {
   advise('stair', stairAdvice(s), s.guid ? { id: s.guid, label: 'Stair' } : null);   // i18n-ignore: an IFC name
   if (!(s.split > 0 && s.split < 1)) fail('res.err.stairsize');
   if (s.top === 'rise') { if (!(s.rise > 0)) fail('res.err.stairrise'); if (s.rise < 100) fail('res.err.stairrise.small'); }   // 0.12.1 DOME.13
+  if (s.kind === 'curved' && !(Array.isArray(s.through) && Array.isArray(s.end) && s.through.every(Number.isFinite) && s.end.every(Number.isFinite))) fail('res.err.curvedpts');
   if (s.kind === 'spiral' && !(s.post >= FLOOR && s.post <= CEIL)) fail('comforts.err.spiral');   // 0.10 BK.73: a post 40 to 400 mm and treads 100 mm are advice; the wedges are valid for any post
   if (s.kind === 'spiral') advise('spiral', spiralAdvice(s), s.guid ? { id: s.guid, label: 'Stair' } : null);   // i18n-ignore: an IFC name
 }
@@ -375,38 +430,52 @@ export function writeStairNew(w, spec) {
     return { id, ids: [id], made: new Map([[s.guid, id]]) };
   }
 }
+/** The arc a stair turned into a curved one starts as: walk-line radius 1.8 m, 120°, leaving along the stair's angle on its turn side. */
+export function defaultArc(st) {
+  const a = (st.angle || 0) * Math.PI / 180, dir = st.turn === 'right' ? -1 : 1, R = 1800;
+  const c = [st.start[0] - Math.sin(a) * dir * R, st.start[1] + Math.cos(a) * dir * R], a0 = Math.atan2(st.start[1] - c[1], st.start[0] - c[0]);
+  const pt = (k) => [Math.round(c[0] + R * Math.cos(a0 + dir * k * Math.PI / 3)), Math.round(c[1] + R * Math.sin(a0 + dir * k * Math.PI / 3))];
+  return { through: pt(1), end: pt(2) };
+}
 export function changeStair(guid, ch) {
-  return op((w) => {
-    pinGuardGuid(w, guid);
-    const st = readStairs(w).find((x) => x.guid === guid);
-    if (!st) fail('model.err.gone');
-    const nx = { ...st };
-    for (const k of ['kind', 'turn', 'railings']) if (ch[k]) nx[k] = ch[k];
-    if (ch.kind === 'spiral' && st.kind !== 'spiral') Object.assign(nx, SPIRAL_DEFAULTS);   // 0.6 round 2: a stair turned into a spiral takes its defaults
-    else if (ch.kind && ch.kind !== 'spiral' && st.kind === 'spiral') Object.assign(nx, { riserMax: STAIR_DEFAULTS.riserMax, tread: STAIR_DEFAULTS.tread, width: STAIR_DEFAULTS.width });
-    for (const k of ['width', 'riserMax', 'tread', 'split', 'gap', 'railHeight', 'angle', 'post']) if (Number.isFinite(ch[k])) nx[k] = ch[k];
-    if (Array.isArray(ch.start)) nx.start = ch.start.slice();
-    if (typeof ch.well === 'boolean') nx.well = ch.well;
-    if (ch.top === 'level' || ch.top === 'rise') nx.top = ch.top;   // 0.12.1 DOME.13
-    if (Number.isFinite(ch.rise)) nx.rise = ch.rise;
-    check(nx);
-    const L = stairLayout({ ...nx, height: stairHeight(w, nx).height });
-    if (L.error) fail(stairErrorKey(L.error, nx.top));
-    w.upsertPset(st.id, STAIR_PSET, rowsOf(w, nx));
-    writeStair(w, { ...nx, key: '' });
-    return { id: st.id, ids: [st.id] };
-  });
+  return op((w) => changeStairIn(w, guid, ch));
+}
+/** The writer-level body of changeStair (0.14 MW.219: several stairs refitted inside one model.write, one undo step). */
+export function changeStairIn(w, guid, ch) {
+  pinGuardGuid(w, guid);
+  const st = readStairs(w).find((x) => x.guid === guid);
+  if (!st) fail('model.err.gone');
+  const nx = { ...st };
+  for (const k of ['kind', 'turn', 'railings']) if (ch[k]) nx[k] = ch[k];
+  if (ch.kind === 'spiral' && st.kind !== 'spiral') Object.assign(nx, SPIRAL_DEFAULTS);   // 0.6 round 2: a stair turned into a spiral takes its defaults
+  else if (ch.kind && ch.kind !== 'spiral' && st.kind === 'spiral') Object.assign(nx, { riserMax: STAIR_DEFAULTS.riserMax, tread: STAIR_DEFAULTS.tread, width: STAIR_DEFAULTS.width });
+  for (const k of ['width', 'riserMax', 'tread', 'split', 'gap', 'railHeight', 'angle', 'post']) if (Number.isFinite(ch[k])) nx[k] = ch[k];
+  if (Array.isArray(ch.start)) nx.start = ch.start.slice();
+  if (Array.isArray(ch.through)) nx.through = ch.through.slice();
+  if (Array.isArray(ch.end)) nx.end = ch.end.slice();
+  if (Number.isFinite(ch.land)) nx.land = Math.max(0, Math.round(ch.land));
+  if (typeof ch.well === 'boolean') nx.well = ch.well;
+  if (ch.top === 'level' || ch.top === 'rise') nx.top = ch.top;   // 0.12.1 DOME.13
+  if (Number.isFinite(ch.rise)) nx.rise = ch.rise;
+  if (typeof ch.topLevel === 'string') nx.topLevel = ch.topLevel;   // MW.515: the level a stair runs up to (a drag in an elevation or a section)
+  if (nx.kind === 'curved' && !(nx.through && nx.end)) Object.assign(nx, defaultArc(nx));   // a stair turned into a curved one starts as a 120° arc along its own direction
+  check(nx);
+  const L = stairLayout({ ...nx, height: stairHeight(w, nx).height });
+  if (L.error) fail(stairErrorKey(L.error, nx.top));
+  w.upsertPset(st.id, STAIR_PSET, rowsOf(w, nx));
+  writeStair(w, { ...nx, key: '' });
+  return { id: st.id, ids: [st.id] };
 }
 /** Turn or mirror a stair (f = xform.js), or make a turned / mirrored copy under newGuid (model-xform.js). A mirrored stair goes up the
  *  mirrored way: its turn and its railing side swap. → { id, guid } */
 export function xformStairIn(w, guid, f, newGuid = null) {
   const st = readStairs(w).find((x) => x.guid === guid);
   if (!st) fail('model.err.gone');
-  const nx = { ...st, start: f.pt(st.start), angle: f.ang(st.angle || 0) };
+  const nx = { ...st, start: f.pt(st.start), angle: f.ang(st.angle || 0), ...(st.kind === 'curved' ? { through: f.pt(st.through), end: f.pt(st.end) } : {}) };
   if (f.flip) { nx.turn = st.turn === 'right' ? 'left' : 'right'; nx.railings = st.railings === 'left' ? 'right' : st.railings === 'right' ? 'left' : st.railings; }
   if (newGuid) {
     const spec = { level: w.guidOf(st.storey), guid: newGuid };
-    for (const k of ['kind', 'turn', 'start', 'angle', 'width', 'riserMax', 'tread', 'split', 'gap', 'railings', 'railHeight', 'well', 'fixedHeight', 'topLevel', 'top', 'rise', 'post']) spec[k] = nx[k];
+    for (const k of ['kind', 'turn', 'start', 'angle', 'width', 'riserMax', 'tread', 'split', 'gap', 'railings', 'railHeight', 'well', 'fixedHeight', 'topLevel', 'top', 'rise', 'post', 'through', 'end', 'land']) spec[k] = nx[k];
     const r = writeStairNew(w, spec);
     return { id: r.id, guid: newGuid };
   }
@@ -418,7 +487,7 @@ export function xformStairIn(w, guid, f, newGuid = null) {
 export function moveStairIn(w, guid, dx, dy) {
   const st = readStairs(w).find((x) => x.guid === guid);
   if (!st) fail('model.err.gone');
-  const nx = { ...st, start: [st.start[0] + dx, st.start[1] + dy] };
+  const nx = { ...st, start: [st.start[0] + dx, st.start[1] + dy], ...(st.kind === 'curved' ? { through: [st.through[0] + dx, st.through[1] + dy], end: [st.end[0] + dx, st.end[1] + dy] } : {}) };
   w.upsertPset(st.id, STAIR_PSET, rowsOf(w, nx));
   writeStair(w, { ...nx, key: '' });
   return st.id;

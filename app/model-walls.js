@@ -33,10 +33,12 @@
  * more). Faces that never cross (two walls in a line) end square; a mitre longer than four thicknesses is cut square.
  * An outline that comes out crossing itself (a wall shorter than its mitres) falls back to a plain rectangle.
  */
+import { foreignNiche } from './niche-recess.js';   // MW.46
+import { openingArea } from './opening-heads.js';   // MW.266
 import { normalizeLayer, writeMaterialLayers } from './project-materials.js';
 import { ids, val, deleteLine } from './ifc-util.js';
 import { round } from './model-write.js';
-import { pinGuard } from './pin-core.js';
+import { pinGuard, pinGuardProps } from './pin-core.js';
 import { readLevels } from './model-levels.js';
 import { planLoops } from './model-rooms.js';
 import { t as tr } from './i18n.js';
@@ -46,6 +48,7 @@ import { readAssemblies, readAssemblyRecords } from './wall-assemblies.js';
 import { deriveJoins, reconcile, joinsIndex, joinKey, kindOf } from './wall-joins.js';   // 0.9 FX.60: the join record
 import { squareMove, setLength, setLengthGrow } from './wall-square.js';   // 0.9 FX.65: a location line that holds moves the centre line square, the joined walls follow
 import { wallSide } from './quantities/rules.js';   // BK.11 (bk-quantities-10): the one stated measuring rule, shared with the schedules and TakeoffCraft
+import { cleanShowOn, cleanShowAs, showOnText } from './through-show.js';   // MW.321: which plans show a wall that runs through several levels, and how
 import { starterLod } from './new-policy.js';   // 0.10 DP.1 (bk-defaults-10): the LOD tag starter types carry when the person's Default Policies say so (not set = no tag, as before)
 import { cornerEnds, parseStyleToken, styleToken } from './walls/joinstyle.js';   // 0.9 WT.5 (walls-join-10): the join style of an L corner, shared with CadCraft plan walls
 import { add2 as add, cross2 as cross, dist2 as dist, dot2 as dot, scale2 as mul, sub2 as sub } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
@@ -210,7 +213,25 @@ function styledCorner(W, n, styles) {
   const c = cornerEnds(ray(A, e0), ray(B, e1), st);
   return c.style === 'mitre' ? null : [{ w: e0.w, end: e0.end, ...c.a }, { w: e1.w, end: e1.end, ...c.b }];
 }
+/**
+ * MW.272: walls on exactly the same plan line (the courses of a divided wall, standing on each other) are one wall as far as the
+ * plan goes. → Map(upper's key → the first one's key); the joins are worked out for the first only and the others take its outline.
+ */
+export function stackTwins(walls, tol = 1, keyOf = (x) => x.key) {
+  const seen = new Map(), twins = new Map(), at = (v) => Math.round(v / tol);
+  for (const x of walls) {
+    const line = [at(x.a[0]), at(x.a[1]), at(x.b[0]), at(x.b[1]), Math.round((x.bulge || 0) * 1e6), at(x.t)].join();
+    if (seen.has(line)) twins.set(keyOf(x), seen.get(line)); else seen.set(line, keyOf(x));
+  }
+  return twins;
+}
 export function wallOutlines(walls, { tol = 1, styles = null } = {}) {
+  const twins = stackTwins(walls, tol);
+  if (twins.size) {
+    const out = wallOutlines(walls.filter((x) => !twins.has(x.key)), { tol, styles });
+    for (const [k, first] of twins) out.set(k, out.get(first));
+    return out;
+  }
   const W = prepare(walls);
   const nodes = wallNodes(W, tol);
   const ends = W.map(() => ({ a: null, b: null }));
@@ -387,6 +408,8 @@ export function readWalls(w, storey = null) {
       bulge, justification: JUSTIFICATIONS.includes(ps.Justification) ? ps.Justification : 'center',
       joinOff: { a: /a/.test(String(ps.JoinOff || '')), b: /b/.test(String(ps.JoinOff || '')) },   // 0.9 FX.60: Disallow join, per end
     };
+    if (ps.ShowOn || ps.ShowAs) { wall.showOn = cleanShowOn(ps.ShowOn); wall.showAs = cleanShowAs(ps.ShowAs); }   // MW.321: only on walls that carry them (others: by type, then 'all' and 'lighter')
+    if (line.Tag && val(line.Tag)) wall.mark = String(val(line.Tag));   // MW.272: the wall's Mark (Divide numbers its pieces); only on walls that have one
     wall.referenceIssue = records.find(r=>r.key===wall.typeKey && r.issue)?.issue || null;
     wall.assembly = wall.referenceIssue ? null : wallType(wall.typeKey, assemblies);
     if(!wall.assembly) wall.referenceIssue ||= 'corrupt';
@@ -481,7 +504,7 @@ function validWallChanges(changes) {
   for(const key of ['a','b']) if(Object.hasOwn(changes,key) && (!Array.isArray(changes[key]) || changes[key].length!==2 || !changes[key].every(Number.isFinite))) throw new Error(tr('contract.wallinvalid'));
   for(const key of ['bulge','height','baseOffset','topOffset']) if(Object.hasOwn(changes,key) && !Number.isFinite(changes[key])) throw new Error(tr('contract.wallinvalid'));
 }
-export function addWall(w, { storey, a, b, typeKey = 'ext-2x6', baseOffset = 0, topLevel = '', topOffset = 0, height = 0, extSide = 'left', guid, bulge = 0, justification = 'center', joinOff = null } = {}) {
+export function addWall(w, { storey, a, b, typeKey = 'ext-2x6', baseOffset = 0, topLevel = '', topOffset = 0, height = 0, extSide = 'left', guid, bulge = 0, justification = 'center', joinOff = null, showOn, showAs } = {}) {
   validWallChanges({a,b,bulge,height,baseOffset,topOffset});
   if (!(dist(a, b) >= 1)) throw Object.assign(new Error('model.err.short'), { key: 'model.err.short' });
   checkBulge(bulge);
@@ -505,7 +528,8 @@ export function addWall(w, { storey, a, b, typeKey = 'ext-2x6', baseOffset = 0, 
     // 0.6 round 2: written only when they say something (a straight wall on its centre line keeps the 0.5 set)
     ...(bulge ? [['Bulge', 'IFCREAL', round(bulge, 9)]] : []), ...(justification && justification !== 'center' ? [['Justification', 'IFCLABEL', JUSTIFICATIONS.includes(justification) ? justification : 'center']] : []),
     // 0.9 WT.3 Join off while drawing / WT.4 a split's free ends: Disallow join written with the wall (FX.70's JoinOff)
-    ...(joinOff && (joinOff.a || joinOff.b) ? [['JoinOff', 'IFCIDENTIFIER', (joinOff.a ? 'a' : '') + (joinOff.b ? 'b' : '')]] : [])]);
+    ...(joinOff && (joinOff.a || joinOff.b) ? [['JoinOff', 'IFCIDENTIFIER', (joinOff.a ? 'a' : '') + (joinOff.b ? 'b' : '')]] : []),
+    ...(showOnText(showOn) ? [['ShowOn', 'IFCTEXT', showOnText(showOn)]] : []), ...(cleanShowAs(showAs) ? [['ShowAs', 'IFCLABEL', cleanShowAs(showAs)]] : [])]);   // MW.321
   w.upsertPset(id, 'Pset_WallCommon', [['Reference', 'IFCIDENTIFIER', name], ['IsExternal', 'IFCBOOLEAN', !!T.type.exterior], ['LoadBearing', 'IFCBOOLEAN', false]]);
   return { id, guid: g };
 }
@@ -527,6 +551,14 @@ export function updateWall(w, guid, changes = {}, { carryJoined = true, previous
   const all = readWalls(w);
   const wall = all.find((x) => x.guid === guid);
   if (!wall) throw Object.assign(new Error('model.err.nowall'), { key: 'model.err.nowall' });
+  {   // MW.315: a pinned wall keeps its heights: the base offset, the top level, the top offset and the height are refused (its type, name and other properties are not)
+    const props = [];
+    if (Number.isFinite(changes.baseOffset) && Math.abs(changes.baseOffset - wall.baseOffset) > 1e-6) props.push('baseOffset');
+    if (changes.topLevel !== undefined && (changes.topLevel || '') !== (wall.topLevel || '')) props.push('topLevel');
+    if (Number.isFinite(changes.topOffset) && Math.abs(changes.topOffset - wall.topOffset) > 1e-6) props.push('topOffset');
+    if (Number.isFinite(changes.height) && changes.height > 0 && Math.abs(changes.height - wall.height) > 1e-6) props.push('height');
+    pinGuardProps(w, wall.id, props);
+  }
   const touched = new Set([guid]);
   const moveEnd = (x, end, to) => {
     const na = end === 'a' ? to : x.a, nb = end === 'b' ? to : x.b;
@@ -645,6 +677,8 @@ export function updateWall(w, guid, changes = {}, { carryJoined = true, previous
     rows.push(['JoinOff', 'IFCIDENTIFIER', (off.a ? 'a' : '') + (off.b ? 'b' : '') || 'none']);
   }
   if (changes.topLevel !== undefined) rows.push(['TopLevel', 'IFCIDENTIFIER', changes.topLevel || '']);
+  if (changes.showOn !== undefined) rows.push(['ShowOn', 'IFCTEXT', showOnText(changes.showOn)]);   // MW.321: '' = by type
+  if (changes.showAs !== undefined) rows.push(['ShowAs', 'IFCLABEL', cleanShowAs(changes.showAs)]);
   if (Number.isFinite(changes.topOffset)) rows.push(['TopOffset', 'IFCLENGTHMEASURE', round(w.u(changes.topOffset))]);
   if (Number.isFinite(changes.height) && changes.height > 0) rows.push(['Height', 'IFCPOSITIVELENGTHMEASURE', round(w.u(changes.height))], ['TopLevel', 'IFCIDENTIFIER', '']);
   if (rows.length) w.upsertPset(wall.id, WALL_PSET, dedupe(rows));
@@ -723,7 +757,8 @@ export function syncJoins(w, walls) {
   if (!walls.length) return { added: 0, removed: 0 };
   const here = new Set(walls.map((x) => x.guid)), idOf = new Map(walls.map((x) => [x.guid, x.id]));
   const stored = readJoinRecords(w).filter((r) => here.has(r.a.guid) && here.has(r.b.guid));
-  const { add, remove } = reconcile(deriveJoins(walls.map((x) => ({ guid: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, joinOff: x.joinOff }))), stored);
+  const twins = stackTwins(walls, 1, (x) => x.guid);   // MW.272: the courses above a wall hold no joins of their own
+  const { add, remove } = reconcile(deriveJoins(walls.filter((x) => !twins.has(x.guid)).map((x) => ({ guid: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, joinOff: x.joinOff }))), stored);
   for (const r of remove) { w.touch(r.relId); deleteLine(w.api, w.mid, r.relId); }
   for (const r of add) {
     w.make('IFCRELCONNECTSPATHELEMENTS', w.guid(), w.ownerHistory(), w.L(JOIN_NAME + ' ' + r.kind), null, null, w.H(idOf.get(r.a.guid)), w.H(idOf.get(r.b.guid)), [], [], CONN[r.b.pos], CONN[r.a.pos]);
@@ -786,6 +821,7 @@ export function regenWalls(w, storey, force = null) {
   for (const wall of walls) {
     const poly = outlines.get(wall.guid);
     if (!poly) continue;
+    SHAPE_HOOKS?.follow?.(w, wall, host);   // MW.266: shaped cuts and lintels go through the wall as it is now
     if (SHAPE_HOOKS && wall.shape) { if (SHAPE_HOOKS.write(w, wall, poly, host, shapeCache, forced.has(wall.guid))) n++; continue; }   // 0.9 WT.6: a shaped wall's body (walls-shape-10: curved walls too)
     const local = profileKeyPoints(toLocal(wall, poly.bulged || poly), w.v4);
     if (!forced.has(wall.guid)) {
@@ -858,9 +894,13 @@ export function writeWallShape(w, wall, poly, host = w.hostIndex()) {
     const nq = w.readPset(op, 'CadCraft_Niche');   // MW.46: a niche takes width × height × depth off the volume; the side area is unchanged
     if (nq) { openVol += Number(nq.Width) * w.unitMm * Number(nq.Height) * w.unitMm * Number(nq.Depth) * w.unitMm; continue; }
     const q = w.readPset(op, 'CadCraft_Opening');
-    if (!q) continue;
+    if (!q) {   // MW.46: another program's box recess is a niche too
+      const f = host.fills?.has(op) ? null : foreignNiche(w, w.api.GetLine(w.mid, op, false), wall);
+      if (f) openVol += f.width * f.height * f.depth;
+      continue;
+    }
     const ow = Number(q.Width) * w.unitMm, oh = Number(q.Height) * w.unitMm;
-    if (ow > 0 && oh > 0) { openArea += ow * oh; openVol += ow * oh * wall.t; }
+    if (ow > 0 && oh > 0) { const a = openingArea(w, op, ow, oh); openArea += a; openVol += a * wall.t; }   // MW.266: a shaped head takes off its true area
   }
   w.upsertQto(wall.id, 'Qto_WallBaseQuantities', [['Length', 'length', wall.len], ['Width', 'length', wall.t], ['Height', 'length', wall.height],
     ['GrossFootprintArea', 'area', foot], ['GrossSideArea', 'area', wall.len * wall.height], ['NetSideArea', 'area', wallSide({ length: wall.len, height: wall.height, openings: [{ area: openArea }] }).net],

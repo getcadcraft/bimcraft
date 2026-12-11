@@ -19,7 +19,7 @@
  * A drafting aid: sizes come from the friction rate typed, not from a design; a person checks the network.
  */
 import { routeNetwork } from '../mep-route/network.js';
-import { readEquipment, portsAt } from './equipment.js';
+import { readEquipment, portsAt, placeEquipment } from './equipment.js';
 import { placeRun, ductForFlow, setCalcProps } from '../mep-model.js';
 import { SETS, MEP_CLASSES } from './structure.js';
 import { mergeJournals } from '../model-ui.js';
@@ -110,8 +110,9 @@ export function planDucts(w, { storey, source, terminals, obstacles = [], system
  *  IFC property a saved file carries), in the same undo step as the runs. `cfmOf` = the typed unit's factor to L/s (1 for L/s). */
 export const CFM_TO_LPS = 0.47194745;
 export const loadsOf = (terminals, flows, imperial) => terminals.map((t, i) => ({ guid: t.eq.guid, airflowLps: Math.round(flows[i] * (imperial ? CFM_TO_LPS : 1) * 1000) / 1000 }));
-export function placeNetwork(specs, loads = []) {
-  const ops = [...specs.map((s) => placeRun(s)), ...loads.filter((l) => l.airflowLps > 0).map((l) => setCalcProps(l.guid, [['AirflowLps', 'IFCREAL', l.airflowLps]]))];
+export function placeNetwork(specs, loads = [], equipment = []) {
+  // 0.14 MEP.4: `equipment` (the refrigerant branch kits) goes in first, so the runs' ends find its ports; the same undo step
+  const ops = [...equipment.map((e) => placeEquipment(e)), ...specs.map((s) => placeRun(s)), ...loads.filter((l) => l.airflowLps > 0).map((l) => setCalcProps(l.guid, [['AirflowLps', 'IFCREAL', l.airflowLps]]))];
   return (ed) => {
     let r = null;
     for (const o of ops) { const r2 = o(ed); r = r ? { ...r2, ids: [...r.ids, ...(r2.ids || [])], made: new Map([...(r.made || []), ...(r2.made || [])]), journal: mergeJournals(r.journal, r2.journal) } : r2; }

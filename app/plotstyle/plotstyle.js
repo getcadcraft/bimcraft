@@ -208,6 +208,16 @@ export function cleanTable(obj) {
   return { ok: true, table: { name, description: String(obj.description ?? '').replace(/[\u0000-\u001f]+/g, ' ').slice(0, 255), pens, ...(lwList.length ? { lwList } : {}), ...(ltScale ? { ltScale } : {}) } };
 }
 
+/** MW.202: a list of windows of model space ({ minX, minY, maxX, maxY }) as it is kept: finite, with a size, at most 200. */
+export function cleanWindows(raw) {
+  const out = [];
+  for (const w of Array.isArray(raw) ? raw : []) {
+    if (out.length >= 200) break;
+    if (w && [w.minX, w.minY, w.maxX, w.maxY].every(Number.isFinite) && w.maxX > w.minX && w.maxY > w.minY) out.push({ minX: w.minX, minY: w.minY, maxX: w.maxX, maxY: w.maxY });
+  }
+  return out;
+}
+
 export function cleanPlotStyles(obj) {
   const out = { tables: [], model: '', layouts: {}, pageSetups: cleanPageSetups(null), layoutSetups: {}, layerStyles: {} };
   if (!obj || typeof obj !== 'object') return out;
@@ -215,6 +225,8 @@ export function cleanPlotStyles(obj) {
   const okSetup = (v) => typeof v === 'string' && out.pageSetups.setups.some((x) => x.name === v);
   if (obj.layoutSetups && typeof obj.layoutSetups === 'object' && !Array.isArray(obj.layoutSetups)) for (const [k, v] of Object.entries(obj.layoutSetups).slice(0, 1000)) if (k.length <= 255 && okSetup(v)) out.layoutSetups[k] = v;
   if (obj.layerStyles && typeof obj.layerStyles === 'object' && !Array.isArray(obj.layerStyles)) for (const [k, v] of Object.entries(obj.layerStyles).slice(0, 20000)) if (k.length <= 255 && typeof v === 'string' && NAME_RE.test(v) && v.length <= 64) out.layerStyles[k] = v;   // 0.12 ORS3.2
+  const wins = cleanWindows(obj.windows);   // MW.202: the Plot dialog's several windows of model space
+  if (wins.length) out.windows = wins;
   for (const t of Array.isArray(obj.tables) ? obj.tables.slice(0, MAX_TABLES) : []) {
     const r = cleanTable(t);
     if (r.ok && !out.tables.some((x) => same(x.name, r.table.name))) out.tables.push(r.table);
@@ -256,8 +268,9 @@ export function payloadStrings(doc) {
   for (const l of doc?.layouts || []) if (l.pageSetup) layoutSetups[l.name] = String(l.pageSetup);
   const layerStyles = {};
   for (const l of doc?.layers?.values?.() || []) if (l.pstyle) layerStyles[l.name] = String(l.pstyle);   // 0.12 ORS3.2
-  if (!tables.length && !ps.model && !Object.keys(layouts).length && !pageSetups && !Object.keys(layerStyles).length) return null;
-  const text = JSON.stringify({ format: PAYLOAD, version: 1, tables, model: ps.model || '', layouts, ...(pageSetups ? { pageSetups, layoutSetups } : {}), ...(Object.keys(layerStyles).length ? { layerStyles } : {}) });
+  const windows = cleanWindows(doc?.meta?.plotWindows);   // MW.202
+  if (!tables.length && !ps.model && !Object.keys(layouts).length && !pageSetups && !Object.keys(layerStyles).length && !windows.length) return null;
+  const text = JSON.stringify({ format: PAYLOAD, version: 1, tables, model: ps.model || '', layouts, ...(pageSetups ? { pageSetups, layoutSetups } : {}), ...(Object.keys(layerStyles).length ? { layerStyles } : {}), ...(windows.length ? { windows } : {}) });
   const points = [];
   for (let i = 0; i < text.length; i += 230) points.push(['CCPLOT:' + (points.length + 1) + ':' + text.slice(i, i + 230)]);
   return points;

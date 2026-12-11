@@ -23,7 +23,7 @@ import { ids } from './ifc-util.js';
 
 export const FOLDERS_PSET = 'CadCraft_ViewFolders';
 export const MAX_DEPTH = 3, MAX_FOLDERS = 200, MAX_NAME = 60;
-const KEY_RE = /^(plan|rcp):[0-9A-Za-z_$]{22}$|^callout:callout-\d+$|^elevation:(north|east|south|west)$|^section:[0-9A-Za-z_$]{22}$/;
+const KEY_RE = /^(plan|rcp):[0-9A-Za-z_$]{22}$|^callout:callout-\d+$|^elevation:(north|east|south|west)$|^section:[0-9A-Za-z_$]{22}$|^drafting:drafting-\d+$/;
 export const isFolderViewKey = (k) => KEY_RE.test(String(k || ''));
 const refuse = (key) => { throw Object.assign(new Error(key), { key }); };
 const project = (w) => ids(w.api, w.mid, 'IFCPROJECT')[0];

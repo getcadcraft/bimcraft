@@ -3,7 +3,7 @@ title: Properties panel fields
 summary: What every field in the Properties panel and the File, Drawing and Folder panels means, and which ones you can change.
 section: reference
 order: 30
-keywords: properties, fields, attributes, globalid, guid, copy, copy value, copy all, csv, clipboard, serial number, tag, object type, line, express id, property set, pset, quantities, schema, file panel
+keywords: properties, fields, attributes, globalid, guid, copy, copy value, copy all, csv, clipboard, spreadsheet, xlsx, export properties, import properties, bulk edit, serial number, tag, object type, line, express id, property set, pset, quantities, schema, file panel
 ---
 
 ## An IFC element
@@ -35,6 +35,34 @@ Below come the **property sets**, sorted by name:
 Every value in {{ui:Properties}} has a small copy button beside it: click it to put that value on the clipboard exactly as shown, for example a GlobalId, a serial number or any property set value. Copying never starts an edit.
 
 At the top, {{ui:Copy all}} copies every value of the element as text, set by set, and {{ui:Copy as CSV}} copies them as rows of group, property and value to paste into a spreadsheet; empty values are kept so every field has a row. This works the same for an element of another open model; when more than one model is open, the CSV starts with a Model column naming its file.
+
+## To a spreadsheet and back
+
+Fill in fire ratings, marks or supplier names for many elements in a spreadsheet, then bring the file back. This is in the lab build, and works on an IFC model or a building you drew.
+
+The two buttons are in BimCraft's classic style. The PRO-cad1 Ribbon style does not show them: to use them, open {{ui:Settings}}, choose the {{ui:Global}} tab, and under {{ui:Interface style}} click {{ui:Pick a style}} and take the first choice, the classic style (help topic: Pick an interface style). Finish any running command first. You can switch back the same way afterwards.
+
+1. Pick the elements (four doors, say) and click {{ui:Properties to spreadsheet}} at the top of {{ui:Properties}}. With nothing picked, choose a kind from the list, such as Doors or Rooms.
+2. Choose {{ui:Excel workbook (.xlsx)}} or {{ui:CSV file (.csv)}} and click {{ui:Download}}.
+3. In the file, each element is one row: GlobalId, Kind, Name, Mark, Type, Storey, then one column for each property, headed `Set.Property`, for example `Pset_DoorCommon.FireRating`. The second row says what each column takes: `text`, `number`, `yes-no` or `read only`.
+4. Change cells and save the file. Keep the GlobalId column: it is the only way a row finds its element. Columns and rows may be moved or deleted.
+5. Click {{ui:Properties from spreadsheet}} and pick the file. A report counts what will change, what is the same and what is skipped, lists every change as now and becomes, and groups the skipped cells by reason. {{ui:Save report}} keeps it as a CSV file.
+6. Click {{ui:Apply}}. The changed elements are selected, and one {{ui:Undo}} takes every value back.
+
+What the import does:
+
+- Name, Mark and single property values can change. GlobalId, Kind, Type, Storey, quantities, lists and the building tools' own `CadCraft_` sets cannot; `CadCraft_Tags` can, within each tag's rules.
+- An empty cell never deletes a value.
+- A property the element does not have yet is added to the set the column names. A column of your own such as `Hardware.Set` makes a set called Hardware. A column heading with no dot is skipped.
+- A value the element takes from its type is written to the element itself, so the other elements of that type keep theirs.
+- Doors, windows, walls and slabs always get `FireRating` and `AcousticRating` columns, ready to fill.
+- Numbers are the file's own numbers (lengths in the file's length unit), not the units shown on screen. Yes/no cells take TRUE, FALSE, yes, no, 1 or 0.
+- A spreadsheet program may turn `007` into 7 or `1/2` into a date. Format those columns as text before you type. BimCraft writes a text property exactly as the cell reads, without spaces at either end.
+- At most 400 property columns and 20000 elements are written; the dialog names any columns left out. The report on screen shows the first 500 changes and counts the rest; the saved report has them all.
+- Text longer than 255 characters is skipped for Name, Mark and ordinary text properties.
+- Rows do not make new elements, nothing here changes shapes or positions, and there is no live link to the file: bring it back each time.
+
+For example, with four doors marked D1 to D4: send them out, type `EI30` in the `Pset_DoorCommon.FireRating` cells of D1 and D2, change the Mark cell of D4 to `D-04`, save, and bring the file back. The report counts 3 changes; {{ui:Apply}} writes them, and one {{ui:Undo}} takes all three back.
 
 ## The File panel (IFC)
 

@@ -140,3 +140,7 @@ To edit with the keyboard alone: press {{key:Tab}} until a value is highlighted,
 |---|---|
 | Drag a file onto the page | Open it |
 | Drag a folder onto the page | Open it as a project folder, with no permission prompt |
+
+## When the working card is up
+
+While the working card is on screen, {{key:Esc}} does what its Stop button does: it stops that job (the newest card, if several are up). It does nothing to a card that has no Stop button, and a text box or a dialog that has the focus keeps its own {{key:Esc}}. Work that never opens the card is not covered.

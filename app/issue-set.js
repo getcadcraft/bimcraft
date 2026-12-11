@@ -28,6 +28,7 @@ import { ids, val } from './ifc-util.js';
 import { readSheets, readCallouts, calloutRoot, SHEETS_PSET } from './views-model.js';
 import { readLevels } from './model-levels.js';
 import { boxes } from './ifc-compare.js';
+import { giveRevision, cleanClouds } from './sheet-marks.js';   // MW.318
 import { cleanHistory, emptyHistory, planIssue, addIssue, changesSince, packPrints, unpackPrints, elementPrint, sheetPrint, FORMAT, VERSION, LIMITS } from './issuelog/history.js';
 
 export const ISSUES_PSET = 'CadCraft_Issues';
@@ -93,7 +94,8 @@ const inScope = (scope, e) => scope.all || scope.storeys.includes(e.s) || scope.
 export function sheetsNow(w, prints = null) {
   const levels = readLevels(w), callouts = readCallouts(w);
   return readSheets(w).map((s) => {
-    const { id, number, title, ...rest } = s;
+    const { id, number, title, clouds, cloudShow, ...rest0 } = s;   // MW.318: a cloud counts by where it is, not by its letter (it takes the letter after the issue); how clouds show is not what a revision compares
+    const rest = { ...rest0, ...(clouds?.length ? { clouds: clouds.map(({ rev, ...c }) => c) } : {}) };
     const fields = Object.fromEntries(Object.entries(rest.fields || {}).filter(([k]) => k !== 'revision' && k !== 'date'));
     const scope = sheetScope(s, { levels, callouts });
     const def = sheetPrint({ number, title, ...rest, fields });
@@ -120,8 +122,11 @@ export function recordIssueOp(issue, prints = null) {
     const raw = w.readPset(pj, SHEETS_PSET) || {}, rows = [];
     for (const s of issue.sheets) {
       const cur = json(raw[s.id]);
-      if (!cur || (cur.fields?.revision || '') === s.rev) continue;
-      rows.push([s.id, 'IFCTEXT', JSON.stringify({ ...cur, fields: { ...(cur.fields || {}), revision: s.rev } })]);
+      if (!cur) continue;
+      // MW.318: the open clouds of a sheet that was issued at a new revision take that letter
+      const open = s.state !== 'unchanged' && Array.isArray(cur.clouds) && cleanClouds(cur.clouds).some((c) => !c.rev);
+      if ((cur.fields?.revision || '') === s.rev && !open) continue;
+      rows.push([s.id, 'IFCTEXT', JSON.stringify({ ...cur, fields: { ...(cur.fields || {}), revision: s.rev }, ...(open ? { clouds: giveRevision(cleanClouds(cur.clouds), s.rev) } : {}) })]);
     }
     if (rows.length) w.upsertPset(pj, SHEETS_PSET, rows);
     return { id: pj, ids: [], issue: issue.id };

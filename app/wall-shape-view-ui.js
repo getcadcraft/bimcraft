@@ -31,6 +31,8 @@
  * Test hook: window.bimcraftWallShapeView = { state, grips() → [{ kind, …, page: { x, y } }], pageOf(guid, s, z) → { x, y } }.
  */
 import { readShape, attachTargets, readWallOpenings, setWallShape, setWallsShape, addWallOpening, changeWallOpening, removeWallOpenings } from './wall-shape.js';
+import { openingFields } from './wall-opening-ui.js';   // MW.266
+import { headOutline } from './opening-heads.js';
 import { isWallView, wallFrame, faceOf, profileLines, editProfile, profileOp, openingRect, openingFromRect, dragOpening, crossWallsOf, crossOutline, slantFromHandle, targetsInView, pickTarget, rayPlane, wallPlane, wallCoords, wallPoint } from './wall-shape-view.js';
 import { wallGeom } from './model-arcs.js';
 import { snapshotModel } from './model-ops.js';
@@ -117,8 +119,11 @@ export function mountWallShapeViews(modelUi) {
       const sh = readShape(wall), PL = profileLines(wall, sh);
       if (F.kind === 'wall' || sh.profile) g.append(S('path', { class: 'ev-ws-out', d: pathOf([...linePts(face, PL.top), ...linePts(face, PL.bottom).reverse()], true) }));
       for (const o of M.openings.filter((x) => x.wallGuid === wall.guid)) {
-        const r = openingRect(face, wall, o);
-        g.append(S('rect', { class: 'ev-hit ev-ws-vo', 'data-ws-vo': o.guid, x: r.x0, y: -r.y1, width: Math.max(1, r.x1 - r.x0), height: Math.max(1, r.y1 - r.y0), 'aria-selected': R.sel?.wo === o.guid ? 'true' : 'false' }));
+        const r = openingRect(face, wall, o), at = { class: 'ev-hit ev-ws-vo', 'data-ws-vo': o.guid, 'aria-selected': R.sel?.wo === o.guid ? 'true' : 'false' };
+        if (o.head) {   // MW.266: its own outline
+          const z0 = o.sill - (wall.baseOffset || 0);
+          g.append(S('path', { ...at, d: pathOf(headOutline(o.head.kind, o.width, o.height, o.head).map(([x, y]) => [face.xOf(o.offset + x), face.yOf(z0 + y)]), true) }));
+        } else g.append(S('rect', { ...at, x: r.x0, y: -r.y1, width: Math.max(1, r.x1 - r.x0), height: Math.max(1, r.y1 - r.y0) }));
       }
     }
     // walls seen end-on: their (leaning) cross-section, to pick for the slant
@@ -316,7 +321,7 @@ export function mountWallShapeViews(modelUi) {
       return el('label', { className: 'bc-mb-field' }, el('span', {}, label + ' '), i);
     };
     const btn = (attr, label, onClick) => el('button', { type: 'button', className: 'btn-line btn-sm-cc', [attr[0]]: attr[1] ?? '', onClick }, label);
-    const sel = (attr, opts, value, onPick) => { const s = el('select', { className: 'bc-mb-select', [attr]: '' }, ...opts.map(([v, l]) => el('option', { value: v, selected: v === value }, l))); s.addEventListener('change', () => onPick(s.value)); return s; };
+    const sel = (attr, opts, value, onPick) => { const s = el('select', { className: 'bc-mb-select field-cc', [attr]: '' }, ...opts.map(([v, l]) => el('option', { value: v, selected: v === value }, l))); s.addEventListener('change', () => onPick(s.value)); return s; };
     const wall = R.sel?.wall ? wallBy(R.sel.wall) : null, face = wall ? P.faces.get(wall.guid) : null;
     const o = R.sel?.wo ? M.openings.find((x) => x.guid === R.sel.wo) : null;
     const cw = R.sel?.cross ? wallBy(R.sel.cross) : null;
@@ -339,6 +344,8 @@ export function mountWallShapeViews(modelUi) {
       const ch = (key) => (mm) => K.commit(changeWallOpening(o.guid, { [key]: mm }), t('opening'));
       kids.push(el('strong', {}, t('opening')), num('data-ws-so', o.offset, t('opening.offset'), ch('offset')), num('data-ws-sw', o.width, t('opening.width'), ch('width')), num('data-ws-ss', o.sill, t('opening.sill'), ch('sill')), num('data-ws-sh', o.height, t('opening.height'), ch('height')),
         btn(['data-ws-evrmopen'], t('opening.remove'), () => evRemove()));
+      const ow = wallBy(o.wallGuid);   // MW.266: head, reveal, lintel, change to door or window
+      if (ow) kids.push(...openingFields({ t, units: () => A.units(), run: (f) => K.commit(f, t('opening')), say: (m) => K.hintText(m), change: (guid, kind) => { R.sel = null; window.bimcraftOpeningChange?.run(kind, guid); K.draw(); } }, ow, o));
     } else if (cw) {
       const sh = readShape(cw), kind = !sh.slant ? 'none' : sh.slant.length === 2 ? 'double' : 'single';
       const set = (k, a, b) => K.commit(setWallShape(cw.guid, { slant: k === 'none' ? null : k === 'double' ? [a, b] : [a] }), t('slant'));
@@ -570,7 +577,7 @@ export function mountWallShapeViews(modelUi) {
       i.addEventListener('change', () => { const mm = parseLen(i.value, A.units()); if (!Number.isFinite(mm) || mm < 0) { A.host.status(A.t('model.err.length'), true); i.value = L(O[key]); return; } O[key] = mm; });
       return el('label', { className: 'bc-mb-field' }, el('span', {}, label + ' '), i);
     };
-    const which = el('select', { className: 'bc-mb-select', 'data-ws-which': '', 'aria-label': t('which') }, el('option', { value: 'top', selected: true }, t('attachtop')), el('option', { value: 'base' }, t('attachbase')));
+    const which = el('select', { className: 'bc-mb-select field-cc', 'data-ws-which': '', 'aria-label': t('which') }, el('option', { value: 'top', selected: true }, t('attachtop')), el('option', { value: 'base' }, t('attachbase')));
     which.addEventListener('change', () => { O.which = which.value === 'base' ? 'base' : 'top'; });
     bar.append(el('div', { className: 'bc-modelbar-row', 'data-mopts': 'wsattach', hidden: true }, el('label', { className: 'bc-mb-field' }, el('span', {}, t('which') + ' '), which)),
       el('div', { className: 'bc-modelbar-row', 'data-mopts': 'wsopen', hidden: true }, num('data-ws-ow', 'w', t('opening.width')), num('data-ws-oh', 'h', t('opening.height')), num('data-ws-osill', 'sill', t('opening.sill'))));

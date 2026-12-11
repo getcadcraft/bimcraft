@@ -13,6 +13,7 @@
  *
  *   mountIds({ box, details, openBtn, t, el, status, ifc(), readRecord(), writeRecord(ref), canWrite(), embed() }) → { changed(), reset() }
  *     readRecord()  { name, hash, title, version, text | null } from the IFC, or null
+ *     makeIssues(result, idsTitle)   the "Make issues" button under a result with a failing rule (MW.235)
  *     writeRecord   { name, hash, title, version, text? } (text only when embedding) or null = forget; one undo step
  */
 import { idsSession } from './ids/session.js';
@@ -36,7 +37,7 @@ async function getText(hash) {
   return null;
 }
 
-export function mountIds({ box, details, openBtn, t, el, status = () => {}, ifc, readRecord, writeRecord, canWrite = () => true, embed = () => false }) {
+export function mountIds({ box, details, openBtn, t, el, status = () => {}, ifc, readRecord, writeRecord, canWrite = () => true, embed = () => false, makeIssues = null }) {
   const session = idsSession({ t, setKey: 'ids', ifc });
   let src = null, busy = false, last = '', missing = null, gen = 0;
   const input = el('input', { type: 'file', accept: '.ids,.xml,application/xml,text/xml', hidden: true, 'data-ids-input': '' });
@@ -64,6 +65,7 @@ export function mountIds({ box, details, openBtn, t, el, status = () => {}, ifc,
     rows.push(el('div', { className: 'bc-find-row' },
       el('button', { type: 'button', className: v ? 'btn-line btn-sm-cc' : 'btn-plot btn-sm-cc', 'data-ids-load': '', onClick: () => input.click() }, v ? t('ids.load.other') : t('ids.load')),
       v ? el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-ids-run': '', disabled: busy, onClick: () => recheck() }, busy ? t('ids.running') : t('ids.run')) : null,
+      v && makeIssues && session.state.result?.counts.fail ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ids-make': '', disabled: busy, onClick: () => makeIssues(session.state.result, session.state.ids?.info?.title || session.state.record?.name || '') }, t('bcf.make')) : null,
       v && window.ccProblems ? el('button', { type: 'button', className: 'bc-linkbtn', onClick: () => window.ccProblems.open({}) }, t('ids.show.problems')) : null,
       has ? el('button', { type: 'button', className: 'bc-linkbtn', 'data-ids-forget': '', onClick: () => forget() }, t('ids.forget')) : null));
     box.replaceChildren(...rows, input);

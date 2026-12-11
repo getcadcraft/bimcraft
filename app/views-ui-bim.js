@@ -4,7 +4,7 @@
  * play the views in order, and record a walkthrough while walking and play it back. Kept in the IFC (views-bim.js); each
  * save, rename, reorder or delete is one undo step. Imported on first use by bimcraft.js ("Views").
  *
- *   mountViews({ root, parent, viewer(), editor(), frameC(), stopWalk(), status(text, isError, fade), afterEdit(), renderWalk(walk) })
+ *   mountViews({ root, parent, crop: { get(), set(crop) } | null, viewer(), editor(), frameC(), stopWalk(), status(text, isError, fade), afterEdit(), renderWalk(walk) })
  *     → { open(), close(), isOpen(), refresh() }
  */
 import { t } from "./i18n.js";
@@ -212,7 +212,7 @@ export function mountViews(o) {
           requestAnimationFrame(tick);
           note.textContent = r.problems.length ? r.problems.map((p) => p.text).join(' ') : t('narr.previewing');
         }, { narrPreview: '' }),
-        btn(t('narr.stop'), 'btn-line', () => narrator.stop()),
+        btn(t('narr.stop'), 'btn-line btn-danger', () => narrator.stop()),
         btn(t('narr.srt'), 'btn-line', () => { const r = parsed(); if (!r.n) { note.textContent = t('narr.empty'); return; } file(base + '.srt', toSrt(r.n.cues, dur), 'application/x-subrip'); }, { narrSrt: '' }),
         btn(t('narr.vtt'), 'btn-line', () => { const r = parsed(); if (!r.n) { note.textContent = t('narr.empty'); return; } file(base + '.vtt', toVtt(r.n.cues, dur), 'text/vtt'); }, { narrVtt: '' })),
       el('div', { className: 'bc-narr-row' },
@@ -259,6 +259,9 @@ export function mountViews(o) {
     const doSave = () => {
       const s = state(), name = cleanName(nameIn.value) || t('views.default', { n: s.views.length + 1 });
       const at = s.views.findIndex((x) => x.name === name), cam = { name, ...capture() };
+      const crop = o.crop?.get();   // 0.14: the point cloud's crop box goes with the view (null = none made; undefined = no cloud open: keep what the view had)
+      if (crop) cam.crop = crop; else if (crop === undefined && at >= 0 && s.views[at].crop) cam.crop = s.views[at].crop;
+      const ph = o.phase?.get(); if (ph && ph !== 'all') cam.phase = ph;   // 0.14 MW.548: the view keeps the phase view the Phases section shows
       const list = s.views.slice(); if (at >= 0) list[at] = cam; else list.push(cam);
       if (save({ views: list, walks: s.walks }, name)) o.status(t(at >= 0 ? 'views.updated' : 'views.saved', { name }), false, true);
       renderPanel();
@@ -278,12 +281,12 @@ export function mountViews(o) {
     const ic = (cls, label, fn, data) => { const b = el('button', { type: 'button', className: 'btn-line btn-sm-cc bc-ic', title: label, 'aria-label': label, dataset: data || {} }, icon(cls)); b.addEventListener('click', fn); return b; };
     const list = el('ul', { dataset: { viewList: '' } }, views.map((vw, i) => {
       const go = el('button', { type: 'button', className: 'btn-line btn-sm-cc bc-views-go', dataset: { viewGo: String(i) } }, vw.name);
-      go.addEventListener('click', () => { stopPlaying(); goTo(vw); o.status(t('views.shown', { name: vw.name }), false, true); });
+      go.addEventListener('click', () => { stopPlaying(); if (vw.crop) o.crop?.set(vw.crop); o.phase?.set(vw.phase || 'all'); goTo(vw); o.status(t('views.shown', { name: vw.name }), false, true); });
       return el('li', { dataset: { viewRow: String(i) } }, go,
         ic('bi-arrow-up', t('views.up'), () => move(i, -1)), ic('bi-arrow-down', t('views.down'), () => move(i, 1)),
         ic('bi-pencil', t('views.rename'), () => rename(i)), ic('bi-trash', t('views.delete'), () => del(i), { viewDelete: String(i) }));
     }));
-    const tour = el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { viewTour: '' }, disabled: views.length < 2 && !playing }, playing ? t('views.stop') : t('views.tour'));
+    const tour = el('button', { type: 'button', className: 'btn-line btn-sm-cc' + (playing ? ' btn-danger' : ''), dataset: { viewTour: '' }, disabled: views.length < 2 && !playing }, playing ? t('views.stop') : t('views.tour'));
     tour.addEventListener('click', () => { if (playing) stopPlaying(); else playViews(); });
     const rec = el('button', { type: 'button', className: (recording ? 'btn-plot' : 'btn-line') + ' btn-sm-cc', dataset: { walkRecord: '' }, 'aria-pressed': String(!!recording) }, recording ? t('views.walk.stop') : t('views.walk.record'));
     rec.addEventListener('click', toggleRecord);

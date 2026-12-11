@@ -37,7 +37,7 @@ export function mountRsuElectrical(ctx) {
         const opts = [['all', t('res.el.host.all')], ['model', t('res.el.host.model')], ...links.map((l) => [l.id, t('res.el.host.link', { name: l.name })])];
         if (!opts.some(([v]) => v === R.el.hostFrom)) R.el.hostFrom = 'all';
         const key = opts.map((o) => o.join('=')).join('|');
-        if (!box) { box = el('label', { 'data-res-elhostbox': '' }, el('span', { className: 'visually-hidden' }, t('res.el.host')), el('select', { className: 'bc-mb-select', 'data-res-elhost': '', 'aria-label': t('res.el.host'), title: t('res.el.host') })); row.append(box); box.querySelector('select').addEventListener('change', (e) => { R.el.hostFrom = e.target.value; R.el.farKey = ''; ctx.A.drawOverlay(); }); }
+        if (!box) { box = el('label', { 'data-res-elhostbox': '' }, el('span', { className: 'visually-hidden' }, t('res.el.host')), el('select', { className: 'bc-mb-select field-cc', 'data-res-elhost': '', 'aria-label': t('res.el.host'), title: t('res.el.host') })); row.append(box); box.querySelector('select').addEventListener('change', (e) => { R.el.hostFrom = e.target.value; R.el.farKey = ''; ctx.A.drawOverlay(); }); }
         const sel = box.querySelector('select');
         if (sel.dataset.key !== key) { sel.dataset.key = key; sel.replaceChildren(...opts.map(([v, text]) => el('option', { value: v }, text))); }
         sel.value = R.el.hostFrom || 'all';

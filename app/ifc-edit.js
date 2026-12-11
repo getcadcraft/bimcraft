@@ -44,15 +44,18 @@
 import { withReportedClasses, restoreDrawnClasses } from './report-as-core.js';   // 0.9 D8.12-C
 import { IfcPlacer, undoJournal } from './ifc-place.js';
 import { IfcElements } from './ifc-elements.js';
-import { ModelWriter } from './model-write.js';
+import { ModelWriter, atomic } from './model-write.js';
 import { pinGuard } from './pin-core.js';
 import { ids } from './ifc-util.js';
+import { numberAfter } from './element-numbers.js';   // MW.492
 import { t } from "./i18n.js";
 
 export const EDITABLE_ATTRS = ['Name', 'Description', 'ObjectType', 'Tag'];
 const ATTR_TYPE = { Name: 'IFCLABEL', Description: 'IFCTEXT', ObjectType: 'IFCLABEL', Tag: 'IFCIDENTIFIER' };
 const NUMERIC = /REAL|INTEGER|MEASURE|NUMERIC|COUNT|RATIO|TIMESTAMP/;
 
+/** MW.531: two steps merge only when the same maker made both. */
+const sameBy = (a, b) => (a ? (a.kind + ':' + (a.id || a.name)) : '') === (b ? (b.kind + ':' + (b.id || b.name)) : '');
 export class IfcEditor {
   constructor(WebIFC, model) {
     this.W = WebIFC;
@@ -136,6 +139,7 @@ export class IfcEditor {
 
   placeItem(item, opts, { record = true } = {}) {
     const r = this.placer().place(item, opts);
+    numberAfter(this.W, this.api, this.mid, r.journal);   // MW.492
     this.reindex();
     if (record) this.record({ kind: 'place', id: r.id, label: opts.itemNumber ? t('ifcedit.change.item', { label: item.name, item: opts.itemNumber }) : item.name, journal: r.journal, old: null, value: item.name, again: { item, opts } });
     return r;
@@ -144,6 +148,7 @@ export class IfcEditor {
   /** Another placement of placement `srcId` (same type and library data) — one change, undone like a placement. */
   placeLike(srcId, opts, { record = true, label = '' } = {}) {
     const r = this.placer().placeLike(srcId, opts);
+    numberAfter(this.W, this.api, this.mid, r.journal);   // MW.492
     this.reindex();
     const name = label || t('ifcedit.copy.label', { id: srcId });
     if (record) this.record({ kind: 'place', id: r.id, label: opts.itemNumber ? t('ifcedit.change.item', { label: name, item: opts.itemNumber }) : name, journal: r.journal, old: null, value: name, again: { srcId, opts } });
@@ -181,6 +186,7 @@ export class IfcEditor {
   }
   pasteElements(snap, opts, { record = true, label = '' } = {}) {
     const r = this.elements().paste(snap, opts);
+    numberAfter(this.W, this.api, this.mid, r.journal);   // MW.492: a copy gets its own number
     this.reindex();
     if (record) this.record({ kind: 'paste', id: r.ids[0], ids: r.ids, label: label || 'Pasted', journal: r.journal, old: null, value: null, again: { snap, opts } });
     return r;
@@ -191,20 +197,20 @@ export class IfcEditor {
    * id?, ids?, made? (Map GlobalId → id of what it created) }. One undo step; redo runs it again (it names elements by
    * GlobalId, so it finds them under their new ids). `verb` is the change list's word for it ("Drew", "Changed" …).
    */
-  modelChange(run, { label = '', verb = '', coalesce = null } = {}) {
-    const r = run(this);
-    this.reindex();
+  modelChange(run, { label = '', verb = '', coalesce = null, by = null } = {}) {   // MW.531: `by` = { kind: 'addon' | 'assistant', id?, name } set by the host; none = the person
+    let r;
+    try { r = atomic(this.api, () => run(this)); } finally { this.reindex(); }
     // GH.3-D: a rapid series of edits of one field is ONE undo step. `coalesce` = { key, merge (journals), ms }: when the
     // newest change is a model change with the same key, made less than `ms` ago, the new journal is folded into it and
     // redo runs the newest `run` alone (each such change sets absolute values of the same field, so the last one wins).
     const last = this.changes[this.changes.length - 1], now = Date.now();
-    if (coalesce?.key && last && last.kind === 'model' && last.coalesce === coalesce.key && now - last.coalesceT < (coalesce.ms ?? 2500) && !this.undone.length) {
+    if (coalesce?.key && last && last.kind === 'model' && last.coalesce === coalesce.key && sameBy(last.by, by) && now - last.coalesceT < (coalesce.ms ?? 2500) && !this.undone.length) {
       last.journal = coalesce.merge(last.journal, r.journal);
       last.again = { run }; last.result = r; last.coalesceT = now; last.label = label || last.label;
       last.id = r.id ?? last.id; last.ids = r.ids ?? last.ids; last.made = r.made ?? last.made;
       return r;
     }
-    this.record({ kind: 'model', id: r.id ?? null, ids: r.ids, made: r.made, label, verb, journal: r.journal, old: null, value: null, again: { run }, result: r, ...(coalesce?.key ? { coalesce: coalesce.key, coalesceT: now } : {}) });
+    this.record({ kind: 'model', id: r.id ?? null, ids: r.ids, made: r.made, label, verb, ...(by ? { by } : {}), journal: r.journal, old: null, value: null, again: { run }, result: r, ...(coalesce?.key ? { coalesce: coalesce.key, coalesceT: now } : {}) });
     return r;
   }
 
@@ -250,6 +256,7 @@ export class IfcEditor {
       else if (c.kind === 'prop') { this.setPropertyRaw({ ...c, id }, c.value); n = { ...c, id }; }
       else if (c.kind === 'place') {
         const r = c.again?.srcId !== undefined ? this.placer().placeLike(this.now(c.again.srcId), c.again.opts) : this.placer().place(c.again.item, c.again.opts);
+        numberAfter(this.W, this.api, this.mid, r.journal);   // MW.492
         this.moved.set(c.id, r.id);
         n = { ...c, id: r.id, journal: r.journal };
       } else if (c.kind === 'remove') {
@@ -257,10 +264,11 @@ export class IfcEditor {
         n = { ...c, journal: r.journal };
       } else if (c.kind === 'paste') {
         const r = this.elements().paste(c.again.snap, c.again.opts);
+        numberAfter(this.W, this.api, this.mid, r.journal);   // MW.492
         c.ids.forEach((old, i) => { if (r.ids[i]) this.moved.set(old, r.ids[i]); });
         n = { ...c, id: r.ids[0], ids: r.ids, journal: r.journal };
       } else if (c.kind === 'model') {
-        const r = c.again.run(this);
+        const r = atomic(this.api, () => c.again.run(this));
         // the change makes its elements with the same GlobalIds again: later changes that named the old ids find the new ones
         for (const [g, oldId] of c.made || []) { const nid = r.made?.get(g); if (nid && nid !== oldId) this.moved.set(oldId, nid); }
         n = { ...c, id: r.id ?? c.id, ids: r.ids ?? c.ids, made: r.made, journal: r.journal, result: r };

@@ -1,9 +1,9 @@
 ---
 title: Copy, paste and duplicate library items
-summary: Copy a placed library item and paste it where you click, in place beside the original, or into another model; copy any other element's properties as text; undo and redo.
+summary: Copy a placed library item and paste it where you click, in place beside the original, or into another model; copy walls, doors and columns to several levels in one step; undo and redo.
 section: tasks
 order: 155
-keywords: copy, paste, duplicate, clipboard, paste in place, cut, delete, select all, undo, redo, edit menu, more, library item, placement, repeat, array
+keywords: copy to levels, copy to floors, repeat floors, typical floor, storeys, copy, paste, duplicate, clipboard, paste in place, cut, delete, select all, undo, redo, edit menu, more, library item, placement, repeat, array
 ---
 
 ## What you'll do
@@ -32,6 +32,25 @@ The commands are in the toolbar above the model: {{ui:Undo}}, {{ui:Redo}}, {{ui:
 ## Duplicate
 
 {{ui:More}}, {{ui:Duplicate}} or {{key:Mod+D}} copies the picked item and starts pasting it straight away: one step instead of two.
+
+## Copy to levels
+
+Put a finished layout on several floors in one step. This is in the lab build (0.14).
+
+1. In the plan, pick the walls, doors, windows, columns, beams, floors or ceilings drawn in BimCraft ({{key:Mod}}+click adds to the pick).
+2. Choose {{ui:Copy to levels}} from {{ui:More}} or the right-click menu. In the PRO-cad1 Ribbon it is also on the {{ui:Modify}} tab, under the arrow beside {{ui:Copy}}.
+3. Tick the levels, or press {{ui:All above}} or {{ui:All below}}.
+4. Press {{ui:Copy}}.
+
+- Each copy keeps its place on plan and its offsets from its own level.
+- A top that goes to the level above does the same on the new level. Where there is no level above, it keeps the height it had.
+- A wall takes its doors, windows and niches with it. A door or window picked without its wall goes into the wall at the same place on the other level; if there is none, it is skipped and named.
+- A floor or ceiling needs the room, or the building outline, on that level.
+- Rooms, tags and dimensions are not copied: new rooms appear inside closed walls. Roofs, stairs and library items are not copied either.
+- To copy everything drawn on one level without picking it, use [Copy this level](topic:draw-walls#levels).
+- Levels that already have walls get the copies added to them; the dialog says which.
+
+The status line gives the counts for each level, and one {{ui:Undo}} removes all of them. Copies are separate elements: changing the original later does not change them.
 
 ## Into another model or another tab
 

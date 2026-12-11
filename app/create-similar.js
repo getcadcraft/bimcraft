@@ -49,7 +49,7 @@ function floor(e) {
   if (e.floorKind) { s.kind = e.floorKind; taken.push('type'); }
   if (num(e.thickness) > 0) { s.thickness = num(e.thickness); taken.push('thickness'); }
   if (e.mode === 'room' || e.mode === 'building') { s.mode = e.mode; taken.push('mode'); }
-  s.cons = e.frame ? 'framed' : 'slab'; taken.push('construction');
+  s.cons = e.frame ? (e.frame.construction === 'beamblock' ? 'beamblock' : 'framed') : 'slab'; taken.push('construction');   // MW.108
   if (e.typeKey) kept.push('layered');   // a layered element type is chosen by the type list, not here
   return { tool: 'floor', settings: s, taken, kept };
 }

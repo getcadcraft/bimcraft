@@ -42,10 +42,7 @@
 /* copy property values (0.5 WL.3) */
 .bc-dl dd.bc-copyable, .bc-dl dd.bc-editable { display: flex; align-items: flex-start; gap: .25rem; }
 .bc-dl dd .bc-copy-text-val, .bc-dl dd .bc-val { flex: 1 1 auto; min-width: 0; }
-.bc-copy-val { flex: none; padding: 0 .2rem; border: var(--pen-1) solid transparent; border-radius: var(--radius); background: none; color: var(--ink-2); font-size: .85em; line-height: 1.4; cursor: pointer; opacity: .55; }
-.bc-dl dd:hover .bc-copy-val, .bc-copy-val:focus-visible { opacity: 1; }
-.bc-copy-val:hover { border-color: var(--line); color: var(--action); }
-.bc-copy-val:focus-visible { outline: var(--pen-3) solid var(--action); outline-offset: 1px; }
+.bc-copy-val { flex: none; }   /* its look: the site's small icon button (btn-icon-cc, site.css) */
 .bc-copy-all { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 .6rem; }
 
 .bc-checks, .bc-counts { list-style: none; margin: 0; padding: 0; font-size: var(--fs-sm); }
@@ -144,6 +141,17 @@
 .bc-issue-meta { color: var(--ink-2); font-size: .75rem; }
 .bc-issue-show { margin-top: .3rem; }
 .bc-issue.is-current { outline: var(--pen-2) solid var(--action); outline-offset: 2px; }
+.bc-issue-title .bc-linkbtn { font: inherit; text-align: left; }
+.bc-issue-facts, .bc-issue-labels { display: flex; flex-wrap: wrap; gap: .15rem .4rem; align-items: center; }
+.bc-chip-late { color: var(--layer-red); border: var(--pen-1) solid var(--layer-red); font-weight: 700; }
+.bc-issue-labels .bc-chip { display: inline-flex; align-items: center; gap: .2rem; font-weight: 400; }
+.bc-issue-btns { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .3rem; }
+.bc-issue-btns .bc-issue-show { margin-top: 0; }
+.bc-issue-step, .bc-issue-views li { display: flex; align-items: center; gap: .35rem; }
+.bc-issue-views { list-style: none; margin: 0; padding: 0; }
+.bc-issue-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: .35rem; margin-bottom: .6rem; font-size: var(--fs-sm); }
+.bc-issue-filters label { display: grid; gap: .15rem; }
+.bc-issue-filters .select-cc { width: 100%; min-width: 0; }
 
 /* ---- Measure (0.4 B6) ---- */
 .bc-measurebar { position: absolute; z-index: 5;   /* over the view cube (z 4): a bar that wraps on a tablet must stay clickable */ left: .75rem; right: .75rem; bottom: 3.6rem; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .75rem;
@@ -394,7 +402,7 @@ body:not([data-shell-tb="labels"]) .bc.bc-fit-compact :is(.bc-toolbar[data-toolb
 /* 0.12 FX.666 (m-1711): New building and Open on the empty stage once the start card is put away */
 .bc-empty-min { display: none; margin: 0; gap: .5rem; flex-wrap: wrap; pointer-events: auto; }
 .bc-empty-card[data-hint-dismissed] ~ .bc-empty-min { display: flex; }
-.bc-empty-min .btn-line { display: inline-flex; align-items: center; gap: .4rem; background: var(--sheet-2); }
+.bc-empty-min .btn-line { display: inline-flex; align-items: center; gap: .4rem; }
 .bc-empty-card .bc-empty-h { font-size: 1.25rem; margin-bottom: .35rem; padding-right: 2rem; }
 .bc-empty-card .bc-empty-lede { font-size: .875rem; line-height: 1.45; margin-bottom: .75rem; }
 .bc-empty-card .bc-fmts { border-top: var(--pen-1) solid var(--line); padding-top: .5rem; }
@@ -415,15 +423,11 @@ body:not([data-shell-tb="labels"]) .bc.bc-fit-compact :is(.bc-toolbar[data-toolb
 .bc-recent ul { list-style: none; margin: 0; padding: 0; font-size: var(--fs-sm); }
 .bc-recent li { display: flex; align-items: center; gap: .5rem; padding: .2rem 0; }
 .bc-recent .bc-linkbtn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bc-forget { margin-left: auto; padding: 0 .3rem; line-height: 1.4; color: var(--ink-2); background: none; border: var(--pen-1) solid transparent; border-radius: var(--radius); cursor: pointer; }
-.bc-forget:hover { border-color: var(--ink); color: var(--ink); }
-.bc-forget:focus-visible { outline: var(--pen-3) solid var(--action); outline-offset: 1px; }
+.bc-forget { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; min-width: 1.5rem; height: 1.5rem; }   /* its look: the site's small icon button (btn-icon-cc, site.css) */
 .bc-back { display: inline-flex; align-items: center; gap: .35rem; margin-top: .75rem; }
 
 /* ---- Buttons that read as links ---- */
-.bc-linkbtn { padding: 0; font: inherit; font-weight: 600; color: var(--action); background: none; border: 0; text-align: left; text-decoration: underline; text-underline-offset: .15em; cursor: pointer; }
-.bc-linkbtn:hover { text-decoration-thickness: var(--pen-2); }
-.bc-linkbtn:focus-visible { outline: var(--pen-3) solid var(--action); outline-offset: 2px; }
+.bc-linkbtn { text-align: left; }   /* its look: the site's link-button (site.css) */
 .bc-sub { display: block; color: var(--ink-2); font-size: var(--fs-sm); font-weight: 400; overflow-wrap: anywhere; }
 
 /* ---- Status pills ---- */
@@ -449,6 +453,10 @@ body:not([data-shell-tb="labels"]) .bc.bc-fit-compact :is(.bc-toolbar[data-toolb
 .bc-folder-head { padding-bottom: 1rem; border-bottom: var(--pen-2) solid var(--ink); }
 .bc-folder-head h1 { font-size: var(--fs-xl); margin: 0 0 .5rem; overflow-wrap: anywhere; }
 .bc-folder-privacy { margin-top: .6rem; }
+.bc-tekla { margin-bottom: 1.25rem; padding-bottom: 1rem; border-bottom: var(--pen-2) solid var(--ink); }
+.bc-tekla-row { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; margin-bottom: .6rem; }
+.bc-tekla-schema { display: flex; flex-direction: column; font-size: .85rem; }
+.bc-tekla-schema select { width: 9rem; }
 .bc-folder-alert { margin: .6rem 0 0; padding: .5rem .75rem; font-weight: 600; color: var(--layer-red); border: var(--pen-1) solid var(--layer-red); border-radius: var(--radius); }
 .bc-folder-alert.is-warn { color: var(--layer-ochre); border-color: var(--layer-ochre); }
 .bc-card .bc-ftable th { width: auto; }
@@ -539,9 +547,7 @@ body:not([data-shell-tb="labels"]) .bc.bc-fit-compact :is(.bc-toolbar[data-toolb
 .bc-equip-head p { margin: 0; }
 .bc-equip-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; margin: 1rem 0 .4rem; }
 .bc-equip-tools .select-cc { width: auto; max-width: 100%; }
-.bc-equip-search { flex: 1 1 14rem; min-width: 0; padding: .4rem .6rem; font: inherit; color: var(--ink); background: var(--sheet-2); border: var(--pen-1) solid var(--line); border-radius: var(--radius); }
-.bc-equip-search::placeholder { color: var(--placeholder); }
-.bc-equip-search:focus-visible { outline: var(--pen-2) solid var(--action); outline-offset: 1px; }
+.bc-equip-search { flex: 1 1 14rem; min-width: 0; }
 .bc-equip-count { margin: .25rem 0 .5rem; }
 .bc-equip-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
 .bc-equip-table th, .bc-equip-table td { padding: .4rem .6rem .4rem 0; vertical-align: top; text-align: left; border-bottom: var(--pen-1) solid var(--grid); }
@@ -592,8 +598,6 @@ body:not([data-shell-tb="labels"]) .bc.bc-fit-compact :is(.bc-toolbar[data-toolb
 .bc-val:focus-visible { outline: var(--pen-3) solid var(--action); outline-offset: 1px; }
 .bc-empty-val { color: var(--placeholder); font-style: italic; }
 .bc-editable.is-edited .bc-val { border-left: var(--pen-3) solid var(--action); border-top-left-radius: 0; border-bottom-left-radius: 0; font-weight: 600; }
-.bc-input { width: 100%; padding: .1rem .3rem; font: inherit; color: var(--ink); background: var(--sheet-2); border: var(--pen-2) solid var(--action); border-radius: var(--radius); }
-.bc-input:focus { outline: none; }
 .bc-input-err { display: block; color: var(--layer-red); font-size: var(--fs-sm); font-weight: 600; }
 .bc-input-err:empty { display: none; }
 .bc-type-note { margin: 0 0 .4rem; padding: .3rem .5rem; color: var(--layer-ochre); font-size: var(--fs-sm); border: var(--pen-1) dashed var(--layer-ochre); border-radius: var(--radius); }
@@ -633,19 +637,14 @@ body:not([data-shell-tb="labels"]) .bc.bc-fit-compact :is(.bc-toolbar[data-toolb
 
 /* ---- Library panel ---- */
 .bc-lib-srcs { display: grid; grid-template-columns: 1fr 1fr; gap: .3rem; margin: 0 0 .75rem; }
-.bc-lib-src { padding: .35rem .5rem; font: inherit; font-size: var(--fs-sm); font-weight: 600; color: var(--ink); background: var(--sheet); border: var(--pen-1) solid var(--line); border-radius: var(--radius); cursor: pointer; }
-.bc-lib-src[aria-pressed="true"] { color: var(--sheet); background: var(--ink); border-color: var(--ink); }
-.bc-lib-src:focus-visible, .bc-lib-card:focus-visible { outline: var(--pen-3) solid var(--action); outline-offset: 1px; }
+.bc-lib-card:focus-visible { outline: var(--pen-3) solid var(--action); outline-offset: 1px; }
 .bc-lib-signin, .bc-lib-files p, .bc-lib-feeds p { margin: 0 0 .6rem; }
 .bc-lib-filter { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 .6rem; }
 .bc-lib-filter .select-cc { flex: 1 1 10rem; min-width: 0; width: auto; }
-.bc-lib-search { flex: 1 1 10rem; min-width: 0; padding: .35rem .55rem; font: inherit; font-size: var(--fs-sm); color: var(--ink); background: var(--sheet); border: var(--pen-1) solid var(--line); border-radius: var(--radius); }
-.bc-lib-search::placeholder { color: var(--placeholder); }
-.bc-lib-search:focus-visible { outline: var(--pen-2) solid var(--action); outline-offset: 1px; }
+.bc-lib-search { flex: 1 1 10rem; min-width: 0; }
 .bc-lib-feedlist { list-style: none; margin: 0 0 .6rem; padding: 0; font-size: var(--fs-sm); }
 .bc-lib-feedlist li { display: flex; align-items: center; gap: .4rem; padding: .2rem 0; }
-.bc-lib-feedlist .bc-linkbtn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bc-lib-feedlist .bc-linkbtn[aria-pressed="true"] { color: var(--ink); text-decoration-thickness: var(--pen-2); }
+.bc-lib-feedlist .bc-feed-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bc-lib-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
 .bc-lib-card { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: .6rem; width: 100%; padding: .4rem; font: inherit; text-align: left; color: var(--ink); background: var(--sheet); border: var(--pen-1) solid var(--line); border-radius: var(--radius); cursor: pointer; }
 .bc-lib-card:hover { border-color: var(--ink); }
@@ -695,52 +694,39 @@ body:not([data-shell-tb="labels"]) .bc.bc-fit-compact :is(.bc-toolbar[data-toolb
 .bc-placebar-xy { font-variant-numeric: tabular-nums; color: var(--ink-2); }
 /* 0.9 (owner 2026-11-09): ONE compact control size in the placing bar, one button system (Place here = the primary, the rest secondary,
    Wall snap a toggle), a readout that wraps instead of running under the view toggles or the compass, and a lighter placeholder. */
-:root { --bc-placeholder: color-mix(in srgb, var(--ink) 50%, transparent); --bc-bar-h: 1.75rem; --bc-bar-fs: .8125rem; --bc-bar-gap: .4rem; }
+:root { --bc-placeholder: color-mix(in srgb, var(--ink) 50%, transparent); --bc-bar-h: 1.5rem; --bc-bar-fs: .75rem; --bc-bar-gap: .4rem; }   /* the place bar's one height for fields and buttons = the compact button of site.css (24 px, 12 px text) */
+@media (pointer: coarse) { :root { --bc-bar-h: 2.5rem; --bc-bar-fs: var(--fs-sm); } }   /* on touch: the small button's 40 px */
 .bc-placebar { right: 9rem; padding: .35rem .5rem; font-size: var(--bc-bar-fs); }
 .bc-placebar-what { margin: 0 0 .25rem; font-size: var(--bc-bar-fs); overflow-wrap: anywhere; }
 .bc-placebar-row { gap: var(--bc-bar-gap); align-items: center; }
 .bc-placebar-row label { gap: var(--bc-bar-gap); font-size: var(--bc-bar-fs); font-weight: 400; }
-.bc-placebar-row :is(.select-cc, .bc-input, .btn-line, .btn-plot) {
-  box-sizing: border-box; height: var(--bc-bar-h); min-height: 0; margin: 0; padding: 0 .55rem; font: inherit; font-size: var(--bc-bar-fs); font-weight: 600; line-height: 1;
+.bc-placebar-row :is(.btn-line, .btn-plot) {
+  box-sizing: border-box; height: var(--bc-bar-h); min-height: 0; margin: 0; padding: 0 .6rem; font: inherit; font-size: var(--bc-bar-fs); font-weight: 600; line-height: 1;
   border-width: var(--pen-1); border-style: solid; border-radius: var(--radius); display: inline-flex; align-items: center; gap: .3rem; vertical-align: middle; }
-.bc-placebar-row :is(.select-cc, .bc-input) { font-weight: 400; background-color: var(--sheet-2); color: var(--ink); border-color: var(--action); }
-.bc-placebar-row .select-cc { padding-right: 1.5rem; }
-.bc-placebar-row .bc-input { display: inline-block; line-height: calc(var(--bc-bar-h) - 2px); padding-top: 0; padding-bottom: 0; }
-.bc-placebar-row .bc-input::placeholder { color: var(--bc-placeholder); opacity: 1; }
-.bc-placebar-row .btn-line { color: var(--ink); background: transparent; border-color: var(--line); }
-.bc-placebar-row .btn-line:hover { border-color: var(--action); background: var(--sheet); }
-.bc-placebar-row .btn-line[aria-pressed="true"] { background: var(--action); border-color: var(--action); color: var(--on-action, #fff); }
-.bc-placebar-row :is(.btn-line, .btn-plot, .select-cc, .bc-input):focus-visible { outline: var(--pen-2) solid var(--action); outline-offset: 1px; }
-.bc-placebar-row :is(.btn-line, .btn-plot):disabled { opacity: .5; cursor: not-allowed; }
+.bc-placebar-row :is(.select-cc, .bc-input) { box-sizing: border-box; height: var(--bc-bar-h); min-height: 0; margin: 0; vertical-align: middle; }
+.bc-placebar-row .bc-input { display: inline-block; }
+.bc-placebar-row :is(.btn-line, .btn-plot):focus-visible { outline: var(--pen-2) solid var(--action); outline-offset: 1px; }
 .bc-placebar-row .bi { font-size: .875rem; line-height: 1; }
 .bc-placebar-xy { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow-wrap: anywhere; line-height: 1.2; }
-/* Stop placing is the app's one destructive action here: outline red, solid red on hover (the --layer-red token follows the theme) */
-.bc-placebar-row .btn-line.bc-place-stop { color: var(--layer-red); border-color: var(--layer-red); background: transparent; }
-.bc-placebar-row .btn-line.bc-place-stop:hover, .bc-placebar-row .btn-line.bc-place-stop:focus-visible { background: var(--layer-red); border-color: var(--layer-red); color: #fff; }
+/* Stop placing is the site's stop button (btn-danger, site.css) */
 .bc-ifc-equip { z-index: 1; }
 
 /* ---- Dialogs (place prompt, credits, updates) ---- */
-.bc-dialog { max-width: min(30rem, calc(100vw - 2rem)); padding: 1.1rem 1.25rem; color: var(--ink); background: var(--sheet); border: var(--pen-2) solid var(--ink); border-radius: var(--radius); }
+:is(.bc-dialog, .bc-dialog-wide, .bc-wpv-dlg, .bc-spec-dlg, .bc-sl-dlg, .bc-pi-dialog, .bc-rs-dialog, .bc-fin-dlg, .bc-cur-dlg, .bc-cad-dlg, dialog.bc-sheets) { --btn: var(--layer); }   /* this app's own dialogs: their buttons take the app's color (site.css) */
+.bc-dialog { max-width: min(30rem, calc(100vw - 2rem)); padding: 1.1rem 1.25rem; }
 .bc-dialog-wide { max-width: min(60rem, calc(100vw - 2rem)); width: 100%; }
-.bc-dialog::backdrop { background: rgb(0 0 0 / .35); }
-/* Compact type in every dialog, the shell Settings size (owner 2026-12-03, after CivilCraft FX.806): labels, fields and buttons
-   took the page's base size (up to 125% on wide screens). Touch screens keep finger-sized buttons. */
-.bc-dialog { font-size: .8125rem; line-height: 1.4; }
-.bc-dialog :is(label, input, select, textarea) { font-size: .8125rem; }
+/* the four dialog helpers (library-place-ui, views-ui, family-ui, props-sheet-ui) build head, body and buttons row: no padding of their own, the body scrolls */
+.bc-dlg-parts { padding: 0; }
+.bc-dlg-parts[open], .bc-dlg-parts > form { display: flex; flex-direction: column; min-height: 0; }
+.bc-dlg-parts > form { max-height: calc(100vh - 3rem); }
+.bc-dlg-parts .dlg-body-cc { overflow: auto; min-height: 0; }
 .bc-dialog .bc-dlg-field { font-size: .8125rem; font-weight: 500; }
-@media (pointer: fine) { .bc-dialog .btn-sm-cc { min-height: 2rem; padding: .3rem .75rem; font-size: .8125rem; } }
-/* One close button size in every dialog's title bar (owner 2026-12-03: "not consistent ... the same universal size"):
-   a 1.5rem square with a .8125rem x (owner: "large and ugly", made smaller), wherever the app drew it; finger-sized on touch screens. */
-.bc-dialog [class*="-head"] button:has(> .bi-x-lg:only-child, > .bi-x:only-child) { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 1.5rem; height: 1.5rem; min-width: 1.5rem; min-height: 1.5rem; padding: 0; margin: 0 -.25rem 0 auto; font-size: .8125rem; line-height: 1; color: var(--ink); background: transparent; border: var(--pen-1) solid transparent; border-radius: var(--radius); cursor: pointer; }
-.bc-dialog [class*="-head"] button:has(> .bi-x-lg:only-child, > .bi-x:only-child):hover { border-color: var(--line); background: var(--sheet); }
-.bc-dialog [class*="-head"] button:has(> .bi-x-lg:only-child, > .bi-x:only-child) > .bi { font-size: .8125rem; line-height: 1; }
-@media (pointer: coarse) { .bc-dialog [class*="-head"] button:has(> .bi-x-lg:only-child, > .bi-x:only-child) { width: 2.25rem; height: 2.25rem; min-width: 2.25rem; min-height: 2.25rem; } }
 .bc-dialog form { margin: 0; }
 /* SU.1994: Save as DWG or DXF (cad-export-ui.js): a shadow like every overlay, a white field */
-.bc-cad-dlg { width: min(26rem, calc(100vw - 2rem)); box-shadow: 0 .6rem 1.8rem rgb(0 0 0 / .28); }
+.bc-cad-dlg { width: min(26rem, calc(100vw - 2rem)); }
 .bc-cad-dlg .bc-h { margin: 0 0 .75rem; }
 .bc-cad-field { display: grid; gap: .25rem; margin: 0 0 .6rem; font-size: var(--fs-sm); font-weight: 600; }
-.bc-cad-field select { width: 100%; background-color: var(--sheet); }
+.bc-cad-field select { width: 100%; }
 .bc-cad-dlg .bc-muted { margin: 0 0 .9rem; font-size: var(--fs-sm); }
 .bc-cad-actions { display: flex; gap: .5rem; justify-content: flex-end; }
 .bc-dlg-field { display: grid; gap: .2rem; margin: 0 0 .65rem; font-size: var(--fs-sm); font-weight: 600; }
@@ -778,10 +764,9 @@ body:not([data-shell-tb="labels"]) .bc.bc-fit-compact :is(.bc-toolbar[data-toolb
 .bc.is-touch .bc-tree-row input, .bc.is-touch .bc-checks input[type="checkbox"] { width: 1.3rem; height: 1.3rem; }
 .bc.is-touch .bc-checks li, .bc.is-touch .bc-counts li { min-height: 2.5rem; align-items: center; }
 .bc.is-touch .bc-menu-list button { min-height: 2.75rem; }
-.bc.is-touch .btn-sm-cc { min-height: 2.75rem; }
 @media (pointer: coarse) {
   .bc-walkpad { display: inline-flex; }
-  .bc .bc-tool, .bc .bc-rtab, .bc .bc-menu-list button, .bc .btn-sm-cc { min-height: 2.75rem; }
+  .bc .bc-tool, .bc .bc-rtab, .bc .bc-menu-list button { min-height: 2.75rem; }
   .bc .bc-tree-row, .bc .bc-checks li, .bc .bc-counts li { min-height: 2.5rem; }
 }
 
@@ -817,21 +802,15 @@ body:not([data-shell-tb="labels"]) .bc.bc-fit-compact :is(.bc-toolbar[data-toolb
 .bc-cloudbar[hidden] { display: none; }
 
 /* ---- Map layers (0.5 SG.3; maplayers.js builds the dialog — the same block in cadcraft.css and bimcraft.css) ---- */
-.ml-dialog { width: min(44rem, 94vw); max-height: 90vh; padding: 0; color: var(--ink); background: var(--sheet); border: var(--pen-1) solid var(--line); border-radius: var(--radius); }
-.ml-dialog::backdrop { background: rgb(0 0 0 / .35); }
+.ml-dialog { width: min(44rem, 94vw); max-height: 90vh; padding: 0; }
 .ml-form { display: flex; flex-direction: column; max-height: 90vh; }
-.ml-head, .ml-foot { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .6rem .9rem; border-bottom: var(--pen-1) solid var(--line); }
-.ml-foot { border-bottom: 0; border-top: var(--pen-1) solid var(--line); justify-content: flex-end; }
-.ml-h { margin: 0; font-size: var(--fs-md); }
 .ml-h3 { margin: .9rem 0 .4rem; font-size: var(--fs-base); }
-.ml-body { overflow: auto; padding: .2rem .9rem .9rem; font-size: var(--fs-sm); }
-.ml-x { border: 0; background: none; color: inherit; padding: .2rem .35rem; cursor: pointer; }
-.ml-x:disabled { opacity: .35; cursor: default; }
+.ml-body { overflow: auto; }
 .ml-note { color: var(--ink-2); margin: .3rem 0; }
 .ml-problem { color: var(--layer-red); margin: .3rem 0; }
 .ml-props { display: grid; grid-template-columns: max-content 1fr; gap: .35rem .6rem; align-items: center; margin: .4rem 0; }
 .ml-place { grid-template-columns: repeat(2, max-content 1fr); }
-.ml-input { width: 100%; min-width: 0; padding: .25rem .4rem; color: var(--ink); background: var(--sheet); border: var(--pen-1) solid var(--line); border-radius: var(--radius); font: inherit; }
+.ml-input { width: 100%; min-width: 0; }
 .ml-num { font-variant-numeric: tabular-nums; }
 .ml-select { width: 100%; }
 .ml-links { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0; }
@@ -839,7 +818,7 @@ body:not([data-shell-tb="labels"]) .bc.bc-fit-compact :is(.bc-toolbar[data-toolb
 .ml-row { padding: .4rem 0; border-bottom: var(--pen-1) solid var(--line); }
 .ml-row.is-off .ml-name { color: var(--ink-2); }
 .ml-line { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; }
-.ml-net { padding: .6rem .7rem; margin-top: .7rem; background: var(--sheet-2); border: var(--pen-1) solid var(--line); border-radius: var(--radius); }
+.ml-net { padding: .6rem .7rem; margin-top: .7rem; background: var(--sheet); border: var(--pen-1) solid var(--line); border-radius: var(--radius); }
 .ml-attrib { position: absolute; right: .5rem; bottom: .5rem; z-index: 3; max-width: 60%; padding: .1rem .4rem; font-size: var(--fs-sm); color: var(--ink-2); background: var(--sheet); border: var(--pen-1) solid var(--line); pointer-events: auto; }
 .ml-attrib[hidden] { display: none; }
 /* New building dialog (0.5 part 3; bimcraft.js "New building") */
@@ -897,7 +876,7 @@ html:not(.cc-compact) .bc-modelbar > .bc-modelbar-row:not(.bc-mb-groups) { paddi
 .bc-mep-issues button { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; text-decoration: underline dotted; text-underline-offset: .2em; }
 .bc-mep-issues li.bc-input-err button { color: var(--layer-red); }
 .bc-modelbar label { display: inline-flex; align-items: center; gap: .3rem; margin: 0; }
-.bc-mb-select, .bc-modelbar .bc-input { font: inherit; font-size: var(--fs-sm); padding: .15rem .35rem; color: var(--ink); background: var(--sheet); border: var(--pen-1) solid var(--line); border-radius: var(--radius); max-width: 14rem; }
+.bc-mb-select, .bc-modelbar .bc-input { max-width: 14rem; }
 .bc-modelbar .bc-tool { padding: .2rem .4rem; border: var(--pen-1) solid var(--ink); border-radius: var(--radius); }
 .bc-mb-tools, .bc-mb-layout { display: inline-flex; gap: .2rem; }
 .bc-mb-right { display: inline-flex; align-items: center; gap: .2rem; margin-left: auto; }
@@ -910,8 +889,7 @@ html:not(.cc-compact) .bc-mb-tools, html:not(.cc-compact) .bc-mb-layout, html:no
 .bc-level { display: grid; grid-template-columns: 1.4rem minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "pick name name" ". elev height"; gap: .25rem .3rem; align-items: center; padding: .3rem 0; border-bottom: var(--pen-1) solid var(--line); }
 .bc-level > .bc-level-pick { grid-area: pick; } .bc-level > [data-lv-name] { grid-area: name; } .bc-level > [data-lv-elev], .bc-level > .bc-lv-e { grid-area: elev; } .bc-level > [data-lv-height], .bc-level > .bc-lv-h { grid-area: height; }
 .bc-level-head { font-size: .75rem; color: var(--ink-2); font-weight: 600; grid-template-areas: ". elev height"; border-bottom: 0; padding-bottom: 0; }
-.bc-level.is-current .bc-input { border-color: var(--action); }
-.bc-level .bc-input { width: 100%; min-width: 0; font-size: var(--fs-sm); padding: .2rem .35rem; }
+.bc-level .bc-input { width: 100%; min-width: 0; }
 .bc-level-pick { display: flex; justify-content: center; }
 .bc-lv-units { display: flex; align-items: center; gap: .4rem; margin: 0 0 .5rem; font-size: var(--fs-sm); }
 .is-touch .bc-modelbar .bc-tool { min-height: 2.5rem; }
@@ -960,16 +938,15 @@ html:not(.cc-compact) .bc-mb-tools, html:not(.cc-compact) .bc-mb-layout, html:no
 .bc-mp-dl > .bc-mp-wide { grid-column: 1 / -1; }
 .bc-mp-dl > dd.bc-mp-wide { display: block; }
 /* the Sheets dialog (RC.5); `dialog.` keeps it off the DWG sheet tabs and the 3D bar, which share .bc-sheets (final sweep) */
-dialog.bc-sheets { width: min(96vw, 90rem); height: min(92vh, 60rem); padding: 0; border: var(--pen-1) solid var(--ink); background: var(--sheet); color: var(--ink); }
-dialog.bc-sheets::backdrop { background: rgba(0, 0, 0, .35); }
+dialog.bc-sheets { width: min(96vw, 90rem); height: min(92vh, 60rem); padding: 0; }
 dialog.bc-sheets[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
-.bc-sheets-head { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; padding: .6rem .9rem; border-bottom: var(--pen-1) solid var(--line); }
+.bc-sheets-head { flex-wrap: wrap; }
 .bc-sheets-head h2 { margin: 0 auto 0 0; }
 .bc-sheets-body { display: grid; grid-template-columns: 16rem minmax(0, 1fr); min-height: 0; }
 .bc-sheets-list { list-style: none; margin: 0; padding: .5rem; overflow: auto; border-right: var(--pen-1) solid var(--line); display: grid; align-content: start; gap: .25rem; }
 .bc-sheet-btn { width: 100%; text-align: left; font: inherit; font-size: var(--fs-sm); padding: .35rem .5rem; background: transparent; color: var(--ink); border: var(--pen-1) solid var(--line); border-radius: var(--radius); }
 .bc-sheet-btn[aria-pressed="true"] { border-color: var(--ink); background: var(--sheet-2); }
-.bc-sheets-view { overflow: auto; padding: 1rem; background: var(--sheet-2); }
+.bc-sheets-view { overflow: auto; padding: 1rem; background: var(--sheet); }
 .bc-sheets-view svg { display: block; width: 100%; height: auto; max-height: 100%; box-shadow: none; border: var(--pen-1) solid var(--line); }
 @media (max-width: 760px) { .bc-sheets-body { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); } .bc-sheets-list { border-right: 0; border-bottom: var(--pen-1) solid var(--line); max-height: 9rem; } }
 
@@ -981,7 +958,6 @@ html.cc-phone .bc-empty { padding: 1.25rem 1rem 2rem; }
 html.cc-phone .bc-empty-h { font-size: clamp(1.5rem, 1.1rem + 2.4vw, 1.9rem); line-height: 1.15; }
 html.cc-phone .bc-empty-lede { font-size: var(--fs-base, 1rem); }
 html.cc-phone .bc-empty-cta { margin-bottom: 1.5rem; gap: .6rem; }
-html.cc-phone .bc-empty-cta .btn-plot, html.cc-phone .bc-empty-cta .btn-line { min-height: 2.75rem; }
 /* the view's toolbar: one line from edge to edge (the shell makes it scroll sideways) */
 html.cc-phone .bc-toolbar { top: .25rem; border-width: var(--pen-1); }
 html.cc-phone .bc-toolbar .bc-tool-sep { flex: 0 0 auto; }
@@ -1091,9 +1067,7 @@ dialog.bc-recover-float { position: fixed; inset: auto 1rem 1rem auto; margin: 0
 /* ---- panel sections: a lock beside the caret keeps one open (panel-focus.js, 0.9 FX.55) ---- */
 .bc:not([data-panel-focus]) .bc-lock { display: none; }   /* the locks show only with the setting on */
 .bc-find-details > summary:has(> .bc-lock) { display: flex; align-items: center; gap: .4rem; }
-.bc-lock { margin-left: auto; padding: 0 .3rem; border: 0; background: none; color: var(--ink-2); cursor: pointer; line-height: 1; font-size: .85em; opacity: .55; }
-.bc-lock:hover, .bc-lock:focus-visible, .bc-lock[aria-pressed="true"] { opacity: 1; }
-.bc-lock[aria-pressed="true"] { color: var(--action); }
+.bc-lock { margin-left: auto; }   /* its look and its "on": the site's small icon button (btn-icon-cc, aria-pressed; site.css) */
 
 /* 0.9: a Library card dragged over the plan or the 3D view; the touch / pen drag chip; the Place split button */
 .bc-plan.is-drop-target, .bc-canvas.is-drop-target { outline: var(--pen-3) dashed var(--action); outline-offset: -3px; }
@@ -1150,8 +1124,6 @@ dialog.bc-recover-float { position: fixed; inset: auto 1rem 1rem auto; margin: 0
 .bc-pspec-scroll { max-height: 16rem; overflow: auto; }
 .bc-pspec-table td { padding: .12rem .2rem; vertical-align: middle; }
 .bc-pspec-table .bc-input { width: 100%; min-width: 3.2rem; }
-.bc-pspec-x { display: inline-flex; align-items: center; justify-content: center; width: 1.35rem; height: 1.35rem; padding: 0; color: var(--ink-2); background: none; border: 0; border-radius: var(--radius); }
-.bc-pspec-x:hover, .bc-pspec-x:focus-visible { color: var(--ink); background: color-mix(in srgb, var(--ink) 10%, transparent); }
 .bc-pspec-paste { width: 100%; font-family: var(--font-mono, monospace); font-size: .85em; }
 .bc-oem-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(10rem, 16rem); gap: 1rem; align-items: start; margin-bottom: .6rem; }
 .bc-oem-view { width: 100%; height: 11rem; border: var(--pen-1) solid var(--line); border-radius: var(--radius); background: var(--paper, transparent); }
@@ -1176,6 +1148,13 @@ dialog.bc-recover-float { position: fixed; inset: auto 1rem 1rem auto; margin: 0
 .bc-msched td[data-fig] { cursor: pointer; }
 .bc-msched td[data-fig]:hover { background: var(--sheet-2); }
 .bc-msched .bc-sch-title { margin: 0 0 .25rem; }
+/* MW.203: cells you type in, and formula columns */
+.bc-msched td[data-cell]:focus-visible, .bc-msched td[data-cell]:focus { outline: 2px solid var(--ink); outline-offset: -2px; }
+.bc-msched td.bc-cell-edit { cursor: cell; }
+.bc-msched .bc-cell-input { width: 100%; min-width: 4rem; padding: 0 .2rem; font: inherit; }
+.bc-fx-item { display: flex; align-items: center; gap: .3rem; min-width: 0; }
+.bc-fx-use { flex: 0 1 auto; max-width: 14rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }   /* its look: the site's link-button (btn-link-cc, site.css) */
+.bc-fx-err { color: var(--danger, #b3261e); }
 .bc-fin-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); margin: 0 0 .5rem; }
 .bc-fin-table th, .bc-fin-table td { padding: .15rem .25rem; text-align: left; vertical-align: middle; border-bottom: var(--pen-1) solid var(--line); }
 .bc-fin-table .bc-input { width: 100%; min-width: 3.5rem; }
@@ -1184,7 +1163,7 @@ dialog.bc-recover-float { position: fixed; inset: auto 1rem 1rem auto; margin: 0
 .bc-row-x { padding: 0 .3rem; line-height: 1.2; }
 .bc-spec-sec { margin: 0 0 .7rem; padding: 0 0 .5rem; border-bottom: var(--pen-1) solid var(--line); }
 .bc-spec-sec ul { margin: .1rem 0 .3rem 1.1rem; padding: 0; font-size: var(--fs-sm); }
-.bc-spec-head { margin: 0; }
+.bc-spec-name { margin: 0; }
 .bc-dialog-actions { display: flex; justify-content: flex-end; gap: .4rem; margin-top: .6rem; }
 
 /* 0.10 BK.44: massing options kept in the model (mass-options-ui.js) */
@@ -1294,7 +1273,7 @@ button.opv-tbtn { padding: 0; border: 0; background: none; min-height: 0; }
 /* 0.13 MW.83: Project information (project-info-ui.js) */
 .bc-pi-dialog { width: min(64rem, 96vw); max-width: 96vw; max-height: 92vh; }
 .bc-pi-scroll { max-height: 58vh; overflow: auto; padding-right: .25rem; }
-.bc-pi-group { border: var(--pen-1) solid var(--line); border-radius: var(--radius); padding: .5rem; margin: 0 0 .6rem; background: var(--sheet-2); }
+.bc-pi-group { border: var(--pen-1) solid var(--line); border-radius: var(--radius); padding: .5rem; margin: 0 0 .6rem; background: var(--sheet); }
 .bc-pi-ghead, .bc-pi-add { display: flex; gap: .35rem; align-items: center; flex-wrap: wrap; margin: 0 0 .35rem; }
 .bc-pi-gname { font-weight: 600; flex: 1 1 12rem; }
 .bc-pi-field { display: grid; grid-template-columns: 1.2rem minmax(7rem, 12rem) 7.5rem minmax(9rem, 1fr) auto; gap: .3rem; align-items: center; padding: .15rem 0; border-top: var(--pen-1) solid transparent; }
@@ -1337,12 +1316,132 @@ html.cc-phone .bc-pi-acts { grid-column: 1 / -1; flex-wrap: wrap; }
 .bc-fee-table th, .bc-fee-table td { text-align: left; padding: .15rem .3rem; border-bottom: var(--pen-1) solid var(--grid); white-space: nowrap; }
 .bc-fee-table td.n { text-align: right; }
 .bc-fee-table tr.is-current { background: var(--sheet-2); }
-.bc-fee-in { font: inherit; width: 6rem; padding: .1rem .25rem; color: var(--ink); background: var(--sheet); border: var(--pen-1) solid var(--line); border-radius: var(--radius); }
+.bc-fee-in { width: 6rem; }
 .bc-fee-name { width: 11rem; }
 .bc-fee-short { width: 4.5rem; }
-.bc-fee-in[aria-invalid="true"] { outline: var(--pen-1) solid var(--danger, #b3261e); }
 .bc-fee-bar { display: inline-block; width: 5rem; height: .6rem; background: var(--grid); border-radius: var(--radius); overflow: hidden; vertical-align: middle; }
 .bc-fee-fill { display: block; height: 100%; width: 0; background: var(--action); }
 .bc-fee-bar.is-over .bc-fee-fill { background: var(--warn, #b3261e); }
 .bc-fee-edit { border: var(--pen-1) solid var(--line); border-radius: var(--radius); }
 .bc-fee-days { margin: .3rem 0 0; padding-left: 1rem; font-size: var(--fs-sm); max-height: 9rem; overflow: auto; }
+/* 0.14 MW.132 Development appraisal (appraisal-ui.js): the fee panel's frame, wider fields for the assumptions */
+.bc-appr-panel { width: min(58rem, calc(100vw - 1.5rem)); }
+.bc-appr-panel p { margin: 0; }
+.bc-appr-panel .bc-fee-table th[scope="row"] { font-weight: 600; }
+.bc-appr-panel .bc-fee-table th.n { text-align: right; }
+.bc-appr-panel .bc-fee-table .bc-fee-in { width: 5.5rem; }
+.bc-appr-deal { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: .35rem .75rem; }
+.bc-appr-deal label { display: grid; gap: .1rem; font-size: var(--fs-sm); margin: 0; }
+.bc-appr-deal .bc-fee-in { width: 100%; }
+.bc-appr-rules { margin: 0; padding-left: 1rem; font-size: var(--fs-sm); }
+.bc-appr-opener { display: none; }
+.bc-site-opener { display: none; }   /* 0.14 MW.510: the command's target, as the appraisal's */
+.bc-appr-print { position: fixed; left: -10000px; top: 0; width: 210mm; height: 297mm; border: 0; }
+/* 0.14 MW.123: the opening receipt */
+.bc-rcpt { position: fixed; z-index: 30; width: min(24rem, calc(100vw - 1rem)); overflow: auto; display: grid; align-content: start; gap: .45rem; padding: .6rem .75rem; background: var(--sheet); color: var(--ink); border: var(--pen-1) solid var(--ink); border-radius: var(--radius); box-shadow: 0 .4rem 1.2rem rgb(0 0 0 / .22); font-size: var(--fs-sm); }
+.bc-rcpt[hidden] { display: none; }
+.bc-rcpt p { margin: 0; }
+.bc-rcpt-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.bc-rcpt section { display: grid; gap: .15rem; border-top: var(--pen-1) solid var(--grid); padding-top: .35rem; }
+.bc-rcpt-row { display: grid; grid-template-columns: 3.5rem 1fr; gap: .45rem; align-items: baseline; }
+.bc-rcpt-row.is-head { font-weight: 600; }
+.bc-rcpt-row.is-sub { padding-left: 1.2rem; color: var(--ink-2); }
+.bc-rcpt-n { font-variant-numeric: tabular-nums; text-align: right; }   /* its look and its "chosen" (aria-pressed): the site's compact button (site.css) */
+.bc-rcpt .bc-rcpt-mean { padding-left: 3.95rem; }
+.bc-rcpt-list { margin: 0; padding: 0 0 0 3.95rem; list-style: none; max-height: 8rem; overflow: auto; }
+
+/* MW.213: the loads' elements table carries U and R in the narrow side panel, so its cells wrap and its boxes are short */
+.bc-qto-table[data-energy-parts] { font-size: .8125rem; }
+.bc-qto-table[data-energy-parts] th, .bc-qto-table[data-energy-parts] td { white-space: normal; padding: .2rem .15rem; }
+.bc-qto-table[data-energy-parts] input.fa-input { width: 3.8rem; min-width: 0; padding: .1rem .2rem; font-size: inherit; }
+.bc-qto-table[data-energy-parts] td:nth-child(3) > .bc-muted { display: block; }
+.bc-qto-table[data-energy-parts] input.fa-input { appearance: textfield; -moz-appearance: textfield; }
+.bc-qto-table[data-energy-parts] input.fa-input::-webkit-inner-spin-button, .bc-qto-table[data-energy-parts] input.fa-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* MW.218: Properties from spreadsheet, the report (props-sheet-ui.js) */
+.bc-propsheet-counts { display: flex; flex-wrap: wrap; gap: 1.25rem; margin: 0 0 .4rem; }
+.bc-propsheet-scroll { max-height: 34vh; overflow: auto; margin: .5rem 0 0; }
+.bc-propsheet-table { width: 100%; border-collapse: collapse; }
+.bc-propsheet-table th, .bc-propsheet-table td { text-align: left; vertical-align: top; padding: .25rem .5rem; border-bottom: var(--pen-1) solid var(--grid); overflow-wrap: anywhere; }
+.bc-propsheet-table .bc-sub { display: block; }
+
+/* MW.244: Match properties (match-props-ui.js) and Copy to levels (copy-to-levels-ui.js) */
+.bc-match { position: absolute; right: .5rem; bottom: 4.5rem; z-index: 6; display: flex; flex-direction: column; gap: .2rem; min-width: 11rem; padding: .5rem .65rem;
+  background: var(--sheet-2); color: var(--ink); border: 1px solid var(--rule, #ced4da); border-radius: .4rem; box-shadow: 0 .35rem 1rem rgba(0, 0, 0, .18); font-size: .8125rem; }
+.bc-match .bc-check { display: flex; gap: .45rem; align-items: center; margin: 0; }
+.bc-match-h { margin: 0 0 .15rem; font-weight: 600; }
+.bc-match .btn-line { margin-top: .3rem; align-self: flex-start; }
+canvas.is-matching, canvas.is-matching.is-drawing { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M2 22c0-4 1.5-7 4.5-7s3.5 2.8 2 4.8S4.500 22 2 22z' fill='%23d9480f' stroke='%23fff'/%3E%3Cpath d='M8 15.5L19.5 2.5c1.5-1.2 3.2.5 2 2L10.500 17.5z' fill='%23343a40' stroke='%23fff'/%3E%3C/svg%3E") 2 22, crosshair; }
+.bc-match-rub { position: fixed; z-index: 1000; pointer-events: none; border: 1px solid #1c6ed6; background: rgba(28, 110, 214, .1); }
+.bc-match-rub.is-crossing { border-style: dashed; border-color: #2b8a3e; background: rgba(43, 138, 62, .1); }
+.bc-ctl-list { display: flex; flex-direction: column; gap: .2rem; max-height: 40vh; overflow: auto; margin: .25rem 0 .5rem; }
+.bc-ctl-list .bc-check { display: flex; gap: .5rem; align-items: center; }
+
+/* MW.266: head, reveal, lintel and Change under a wall opening in Properties */
+.bc-ws-extras { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; margin: .25rem 0 .5rem; }
+
+/* 0.14 MW.406: Responsibilities (responsibilities-ui.js) */
+.bc-rs-dialog { width: min(80rem, 97vw); max-width: 97vw; max-height: 94vh; }
+.bc-rs-top { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; margin: 0 0 .4rem; }
+.bc-rs-count { margin: 0; font-weight: 600; }
+.bc-rs-count.is-alert { color: var(--err, #a00); }
+.bc-rs-scroll { max-height: 56vh; overflow: auto; border: var(--pen-1) solid var(--line); border-radius: var(--radius); background: var(--sheet); }
+.bc-rs-table { border-collapse: separate; border-spacing: 0; min-width: 100%; }
+.bc-rs-table th, .bc-rs-table td { border-bottom: var(--pen-1) solid var(--line); border-right: var(--pen-1) solid var(--line); padding: .2rem .3rem; background: var(--sheet); vertical-align: top; text-align: left; font-weight: 400; }
+.bc-rs-table thead th { position: sticky; top: 0; z-index: 3; min-width: 9rem; }
+.bc-rs-table .bc-rs-first { position: sticky; left: 0; z-index: 2; min-width: 22rem; max-width: 26rem; }
+.bc-rs-table thead .bc-rs-first { z-index: 4; }
+.bc-rs-grow th, .bc-rs-grow td { background: var(--panel, var(--sheet)); font-weight: 600; }
+.bc-rs-line, .bc-rs-pbar { display: flex; gap: .2rem; align-items: center; }
+.bc-rs-line .bc-input { flex: 1 1 auto; min-width: 6rem; }
+.bc-rs-pbar { margin: 0 0 .2rem; }
+.bc-rs-btn { padding: 0 .35rem; min-width: 1.6rem; }
+.bc-rs-grip { cursor: grab; user-select: none; opacity: .7; padding: 0 .15rem; }
+.bc-rs-cell { width: 100%; min-width: 7.2rem; }
+.bc-rs-cell[data-letter="R"] { font-weight: 700; }
+.bc-rs-mark { font-size: .85em; font-weight: 700; color: var(--err, #a00); margin: .1rem 0 0 1.4rem; }
+.bc-rs-trow.is-marked th { box-shadow: inset .25rem 0 0 var(--err, #a00); }
+.bc-rs-table .is-over { outline: var(--pen-2) solid var(--layer); outline-offset: -2px; }
+.bc-rs-nrow .bc-input { max-width: 16rem; }
+
+/* ---- MW.76: the search box of the Properties panel and of a drawing tool's options (props-search-ui.js) ---- */
+.bc-psearch { display: flex; align-items: center; gap: .35rem; margin: 0 0 .5rem; }
+.bc-psearch-input { flex: 1 1 auto; min-width: 6rem; }
+.bc-psearch-count { flex: 0 0 auto; color: var(--ink-2); font-size: var(--fs-sm); white-space: nowrap; }
+.bc-psearch-none { color: var(--ink-2); font-size: var(--fs-sm); margin: 0 0 .5rem; }
+.bc-psearch-wrap { display: contents; }
+.bc-propgrid-wrap .bc-psearch-wrap { display: block; }
+.bc-psearch-tool .bc-psearch { margin: 0; }
+.bc-psearch-tool .bc-psearch-input { width: 11rem; flex: 0 0 auto; }
+mark.bc-psearch-mark { background: color-mix(in srgb, var(--layer) 28%, transparent); color: inherit; padding: 0; border-radius: .15rem; }
+.bc-propgrid .pg-filter { display: none; }   /* the search box above the grid does the grid's filter and more */
+.pg-row.bc-psearch-hit .pg-value { box-shadow: inset .2rem 0 0 var(--layer); }
+.bc-modelbar-row .bc-psearch-hit { box-shadow: inset 0 -.15rem 0 var(--layer); }
+
+/* ---- MW.291: Number by rule (number-rules-ui.js) ---- */
+.bc-nr-dialog { width: min(60rem, 94vw); }
+.bc-nr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .5rem .75rem; align-items: end; margin-bottom: .5rem; }
+.bc-nr-field { display: grid; gap: .2rem; }
+.bc-nr-field > span { color: var(--ink-2); font-size: var(--fs-sm); }
+.bc-nr-checks { display: grid; gap: .25rem; }
+.bc-nr-scroll { max-height: 18rem; overflow: auto; margin: .5rem 0; border: var(--pen-1) solid var(--rule, currentColor); }
+.bc-nr-table { width: 100%; border-collapse: collapse; }
+.bc-nr-table th, .bc-nr-table td { text-align: left; padding: .15rem .4rem; }
+.bc-nr-table tbody tr { cursor: pointer; }
+.bc-nr-table tr.is-dup td { box-shadow: inset 0 -.15rem 0 var(--err, #a00); color: var(--err, #a00); }
+.bc-nr-table tr.is-changed .bc-nr-new { font-weight: 700; }
+.bc-change-filter { margin: 0 0 .4rem; max-width: 100%; }   /* MW.531: Changes filter */
+
+/* MW.301: Sheet sets and Publish, a page of the Sheets dialog */
+.bc-sheets-body[data-shs-on="1"] .bc-shs { grid-column: 2; }
+.bc-shs { overflow: auto; padding: 1rem; background: var(--sheet); display: grid; gap: .6rem; align-content: start; }
+.bc-shs[hidden] { display: none; }
+.bc-shs-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.bc-shs-sheets { list-style: none; margin: 0; padding: 0; display: grid; gap: .25rem; }
+.bc-shs-row { display: flex; align-items: center; gap: .35rem; padding: .2rem .4rem; border: var(--pen-1) solid var(--line); border-radius: var(--radius); }
+.bc-shs-row[draggable="true"] { cursor: grab; }
+.bc-shs-advice, .bc-shs-receipts { margin: 0; padding-left: 1.1rem; }
+.bc-shs-preview { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: .6rem; }
+.bc-shs-page { margin: 0; }
+.bc-shs-svg svg { display: block; width: 100%; height: auto; border: var(--pen-1) solid var(--line); }
+.bc-shs-page figcaption { font-size: var(--fs-sm); }

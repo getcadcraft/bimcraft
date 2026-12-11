@@ -20,14 +20,19 @@
  * 0.7 LC.9 (session `mep-07`): equipment (mep/equip-ui.js, mounted here). A run started or ended on an equipment port snaps to
  * it, takes its size and system (at its start) and is fixed to it (`ends`), so it follows the equipment when it moves.
  */
-import { inlineFits, readRuns, placeRun, changeRun, removeRuns, addValve, removeValve, replaceValve, mepLayout, planLayout, sectionOf, runVertices, runDefaults, drainMinimum, along, runLength, readFixturePorts, drainPlan, sizeDrains,
+import { gasSettings, calcGas } from './mep-calc.js';   // MW.452: the gas table on schedules and sheets
+import { gasPipeTable } from './mep/gas-table.js';
+import { inlineFits, readRuns, placeRun, changeRun, removeRuns, addValve, removeValve, replaceValve, mepLayout, planLayout, sectionOf, runVertices, runDefaults, drainMinimum, along, runLength, readFixturePorts, drainPlan, sizeDrains, planReslope, reslopeDrains,
   PIPE_SYSTEMS, DUCT_SYSTEMS, VALVE_KINDS, DUCT_SHAPES, DUCT_TYPES, ductTypeOf, ductTypeFields, systemLabel, pipeForFlow, ductForFlow, ductLoss, runSchedules } from './mep-model.js';
 import { MATERIALS, CLASSES, DEFAULT_CLASS, sizesFor, pipeSize, standardOf, stdFor, projectStandard, setProjectStandard, PLUMBING_STANDARDS, BR_MAX_VELOCITY } from './mep/pipes.js';
 import { readModelStandard, saveModelStandard } from './mep/standard.js';   // 0.8 SU.955 (mep-08)
 import { ModelWriter } from './model-write.js';
 import { fmtLen, parseLen, isMetric } from './model-units.js';
+import { flexMax, saveFlexMax } from './mep/flex.js';
 import { el } from './ui-util.js';
+import { withSlope, withEndHeights, endHeights } from './mep/slope.js';   // MW.327: a fall on any run
 import { mountEquipment } from './mep/equip-ui.js';
+import { mountUnderfloor } from './mep/ufh-ui.js';   // FX.889: underfloor heating loops
 import { mountPcf } from './mep/pcf-ui.js';   // 0.8 IND.4: PCF in and out
 import { spooled, sheetsFor, readSpools, ductCutListOf, csvOf, SPOOL_DEFAULT_MAX, DUCT_PIECE_DEFAULT } from './mep/spools.js';
 import { spoolPdf, spoolCsvRows } from './mep/spool-sheet.js';
@@ -346,6 +351,14 @@ export function mountMep(modelUi) {
           if (vk === 'butterfly') { sym.lines.length = 0; sym.lines.push([m[0] + ux, m[1] + uy, m[0] - ux, m[1] - uy], [a[0], a[1], b[0], b[1]]); sym.arcs.push({ c: m, r: hw * 0.18, a0: 0, a1: Math.PI * 2 }); }
           if (vk === 'balancing') { sym.arcs.push({ c: m, r: hw * 0.3, a0: 0, a1: Math.PI * 2 }); sym.thin.push([m[0], m[1], m[0] + ux * 1.5, m[1] + uy * 1.5]); }
           if (vk === 'control') { const c2 = [m[0] + ux * 1.9, m[1] + uy * 1.9], q = hw * 0.45, dx = p.d[0] * q, dy = p.d[1] * q, vx = ux / hw * q, vy = uy / hw * q; sym.thin.push([m[0], m[1], m[0] + ux * 1.45, m[1] + uy * 1.45]); sym.lines.push([c2[0] - dx - vx, c2[1] - dy - vy, c2[0] + dx - vx, c2[1] + dy - vy], [c2[0] + dx - vx, c2[1] + dy - vy, c2[0] + dx + vx, c2[1] + dy + vy], [c2[0] + dx + vx, c2[1] + dy + vy, c2[0] - dx + vx, c2[1] - dy + vy], [c2[0] - dx + vx, c2[1] - dy + vy, c2[0] - dx - vx, c2[1] - dy - vy]); }
+          // radiator valves: a thermostatic valve carries a sensor head (a circle on its stem), a lockshield a flat cap; both lettered
+          if (vk === 'trv' || vk === 'lockshield') {
+            const s2 = [m[0] + ux * 1.3, m[1] + uy * 1.3], dx = p.d[0] * hw * 0.35, dy = p.d[1] * hw * 0.35;
+            sym.thin.push([m[0], m[1], s2[0], s2[1]]);
+            if (vk === 'trv') sym.arcs.push({ c: [m[0] + ux * 1.65, m[1] + uy * 1.65], r: hw * 0.35, a0: 0, a1: Math.PI * 2 });
+            else sym.lines.push([s2[0] - dx, s2[1] - dy, s2[0] + dx, s2[1] + dy]);
+            (sc.rooms ||= []).push({ key, label: [t('mep.valve.abbr.' + vk)], at: [m[0] + ux * 2.7, m[1] + uy * 2.7] });
+          }
           if (vk === 'strainer') { sym.lines.length = 0; sym.lines.push([a[0] + ux * 0.6, a[1] + uy * 0.6, b[0] + ux * 0.6, b[1] + uy * 0.6], [a[0] - ux * 0.6, a[1] - uy * 0.6, b[0] - ux * 0.6, b[1] - uy * 0.6], [a[0] + ux * 0.6, a[1] + uy * 0.6, a[0] - ux * 0.6, a[1] - uy * 0.6], [b[0] + ux * 0.6, b[1] + uy * 0.6, b[0] - ux * 0.6, b[1] - uy * 0.6], [m[0], m[1], m[0] + p.d[0] * hw + ux * 1.4, m[1] + p.d[1] * hw + uy * 1.4]); }
           if (vk === 'damper-volume' || vk === 'damper-fire' || vk === OEM_KIND) {
             const hx = n[0] / nl * half(sec), hy = n[1] / nl * half(sec);
@@ -504,7 +517,7 @@ export function mountMep(modelUi) {
       else if (rsp) kit.rows.push(el('dt', {}, t('mep.spec.one')), el('dd', { className: 'bc-muted', 'data-mp-mepspec': '' }, [rsp.standard, rsp.material, t('mep.spec.joint.' + rsp.joint)].filter(Boolean).join(' · ') + ' · ' + t('mep.spec.wall', { od: r.sec ? Math.round(r.sec.od * 100) / 100 : '', wall: r.sec ? Math.round(r.sec.wall * 100) / 100 : '', id: r.sec ? Math.round(r.sec.id * 100) / 100 : '' }) + (rsp.check ? ' ' + t('mep.spec.check.short') : '')));
       kit.field(t('mep.size'), kit.select(pipeSizes(r), r.size, 'data-mp-mepsize', (v) => run({ size: v })));
       const sl = el('input', { type: 'text', className: 'bc-input bc-num', value: fmtSlope(r.slope, A.units()), 'data-mp-mepslope': '', size: 8 });
-      sl.addEventListener('change', () => { const v = parseSlope(sl.value); if (Number.isFinite(v) && v >= 0 && v < 0.2) run({ slope: v }); else { A.host.status(t('mep.err.slope'), true); sl.value = fmtSlope(r.slope, A.units()); } });
+      sl.addEventListener('change', () => { const v = parseSlope(sl.value); if (Number.isFinite(v) && v >= 0 && v < 0.2) run({ slope: v, points: withSlope(r.points, v, R.slopeFrom || 'first', r.slope || 0) }); else { A.host.status(t('mep.err.slope'), true); sl.value = fmtSlope(r.slope, A.units()); } });
       kit.field(t('mep.slope'), sl);
       const min = drainMinimum(r);
       if (min !== null) kit.rows.push(el('dt', {}, ''), el('dd', { className: r.slope + 1e-9 < min ? 'bc-input-err' : 'bc-muted', 'data-mp-mepmin': '' }, t(r.slope + 1e-9 < min ? 'mep.slope.under' : 'mep.slope.min', { min: fmtSlope(min, A.units()) })));
@@ -519,12 +532,19 @@ export function mountMep(modelUi) {
       const loss = ductLoss(r, imperial() ? 'in' : 'mm');
       if (loss) kit.rows.push(el('dt', {}, t('mep.loss')), el('dd', { 'data-mp-meploss': '' }, t('mep.losstext', { v: loss.V.toFixed(imperial() ? 0 : 1) + ' ' + t(imperial() ? 'mep.unit.fpm' : 'mep.unit.ms'), rate: loss.rate.toFixed(imperial() ? 3 : 2) + ' ' + t(imperial() ? 'mep.unit.inwg' : 'mep.unit.pam') })));
     }
+    slopeRows(r, kit, run);
     // 0.7 LC.9: insulation thickness — the clearance the structure checks keep (nothing is drawn for it)
     kit.field(t('mep.insulation'), kit.lenInput(r.insulation || 0, 'data-mp-mepins', (mm) => run({ insulation: Math.max(0, mm) }), { allowZero: true }));
     // height: the whole run up or down (its first point's height)
     const z0 = r.points[0][2];
     kit.field(t('mep.z'), kit.lenInput(z0, 'data-mp-mepz', (mm) => run({ points: r.points.map((q) => [q[0], q[1], q[2] + (mm - z0)]) }), { any: true }));
     kit.rows.push(el('dt', {}, t('mep.length')), el('dd', { 'data-mp-meplen': '' }, L(runLength(r)) + ' · ' + t('mep.parts', { n: r.parts.length })));
+    if (r.kind === 'duct' && r.flex) {   // the longest flexible duct this model allows (mep/flex.js): said here and in Check connections
+      const max = flexMax(W());
+      kit.field(t('mep.flexmax'), kit.lenInput(max, 'data-mp-mepflexmax', (mm) => commit(saveFlexMax(mm), { ...meta, label: t('mep.flexmax') }), { allowZero: true }));
+      if (max > 0 && runLength(r) > max + 0.5) kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-input-err', role: 'alert', 'data-mp-mepflexlong': '' }, t('mep.flexlong', { len: L(runLength(r)), max: L(max) })));
+      else kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-sub' }, t('mep.flexmax.basis')));
+    }
     if (r.kind === 'pipe' && r.system !== 'san' && r.flow >= 0) {
       const fb = el('input', { type: 'text', className: 'bc-input bc-num', value: r.flow ? String(r.flow) : '', 'data-mp-mepgpm': '', size: 6 });
       const go = kit.button(t('mep.sizeit'), 'data-mp-mepsizeit', () => {
@@ -542,7 +562,7 @@ export function mountMep(modelUi) {
     r.valves.forEach((v, i) => {
       // 0.12 SU.1813: Replace with another kind or a manufacturer's family at the same place (a generic valve → the real product)
       const asPick = (k) => (String(k).startsWith('oem:') ? { kind: OEM_KIND, fam: k.slice(4) } : { kind: k });
-      const repl = el('select', { className: 'bc-mb-select', 'data-mp-mepreplacevalve': String(i), 'aria-label': t('mep.valve.replace') }, el('option', { value: '' }, t('mep.valve.replace')),
+      const repl = el('select', { className: 'bc-mb-select field-cc', 'data-mp-mepreplacevalve': String(i), 'aria-label': t('mep.valve.replace') }, el('option', { value: '' }, t('mep.valve.replace')),
         ...valveChoices().filter(([k]) => { const vv = asPick(k); return inlineFits(r, vv) && !(vv.kind === v.kind && (vv.fam || '') === (v.fam || '')); }).map(([k, label]) => el('option', { value: k }, label)));
       repl.addEventListener('change', () => {
         if (!repl.value) return;
@@ -603,6 +623,36 @@ export function mountMep(modelUi) {
     A.host.download(String(A.host.fileName?.() || 'model').replace(/\.[^.]+$/, '') + '-duct-cut-list.csv', csv, 'text/csv');
   }
 
+  /** MW.327: the fall of a duct (a pipe has its field above), the height of each end, and which end keeps its height when the slope changes. */
+  function slopeRows(r, kit, run) {
+    if (r.kind !== 'pipe') {
+      const sl = el('input', { type: 'text', className: 'bc-input bc-num', value: fmtSlope(r.slope, A.units()), 'data-mp-mepslope': '', size: 8 });
+      sl.addEventListener('change', () => { const v = parseSlope(sl.value); if (Number.isFinite(v) && v >= 0 && v < 0.2) run({ slope: v, points: withSlope(r.points, v, R.slopeFrom || 'first', r.slope || 0) }); else { A.host.status(t('mep.err.slope'), true); sl.value = fmtSlope(r.slope, A.units()); } });
+      kit.field(t('mep.slope'), sl);
+    }
+    const e = endHeights(r.points, r.slope || 0);
+    const setEnds = (first, last) => { const o = withEndHeights(r.points, first, last); if (!o || o.slope >= 0.2) { A.host.status(t('mep.err.endheights'), true); bindRows(); return; } run(o); };
+    kit.field(t('mep.endheight.first'), kit.lenInput(e.first, 'data-mp-mepzfirst', (mm) => setEnds(mm, e.last), { any: true }));
+    kit.field(t('mep.endheight.last'), kit.lenInput(e.last, 'data-mp-mepzlast', (mm) => setEnds(e.first, mm), { any: true }));
+    kit.field(t('mep.slopefrom'), kit.select([['first', t('mep.slopefrom.first')], ['last', t('mep.slopefrom.last')], ['middle', t('mep.slopefrom.middle')]], R.slopeFrom || 'first', 'data-mp-mepslopefrom', (v) => { R.slopeFrom = v; }));
+  }
+  /** MW.327: Slope again from the outlet — worked out on a copy; a refusal lists each run and what it needs; one undo step. */
+  function reslopeAll(useMin) {
+    let res;
+    try { res = planReslope(W(), { outlet: R.outlet || null, useMin }); } catch (e) { console.error(e); return; }
+    if (res.ask) { A.host.status(t('mep.reslope.ask', { n: res.outlets.length }), true); R.pickOutlet = true; return; }
+    if (!res.ok) {
+      const lines = res.problems.map((q) => t('mep.reslope.run', { run: runLabel(q.guid), need: L(q.need), have: L(q.have) })).join('; ');
+      R.refused = res.problems.map((q) => q.guid);
+      A.host.status(t('mep.reslope.refused', { n: res.problems.length, list: lines }), true);
+      return;
+    }
+    R.refused = null;
+    A.commit(reslopeDrains({ outlet: R.outlet || null, useMin }), { label: t('mep.reslope.label'), verb: t('model.verb.changed') });
+    A.host.status(t('mep.reslope.done', { n: res.count, m: res.moved }));
+  }
+  const runLabel = (guid) => { const r = R.runs.find((x) => x.guid === guid); return r ? (sizeLabel(r.sec) + ' ' + systemLabel(r.kind, r.system)) : guid.slice(0, 6); };
+
   /** A sanitary run: branch or building drain, the fixture units it carries and the size they need, Size the drains. */
   function drainRows(r, kit, run) {
     kit.field(t('mep.role'), kit.select([['branch', t('mep.role.branch')], ['main', t('mep.role.main')]], r.role, 'data-mp-meprole', (v) => run({ role: v })));
@@ -613,6 +663,8 @@ export function mountMep(modelUi) {
       : t('mep.fu.text', { n: q.units, unit, size: sizeName(r.mat, r.cls, q.need), code: t('mep.fu.code.' + std) });
     kit.rows.push(el('dt', {}, t('mep.fu')), el('dd', { className: q?.grow || q?.toobig ? 'bc-input-err' : 'bc-muted', 'data-mp-mepfu': '' }, text));
     kit.field('', kit.button(t('mep.sizedrains'), 'data-mp-mepsizedrains', () => sizeAll()));
+    kit.field('', kit.button(t('mep.reslope'), 'data-mp-mepreslope', () => reslopeAll(!!R.reslopeMin)));
+    kit.field('', el('label', { className: 'bc-muted' }, [el('input', { type: 'checkbox', checked: !!R.reslopeMin, 'data-mp-mepreslopemin': '', onchange: (e) => { R.reslopeMin = e.target.checked; } }), ' ' + t('mep.reslope.min')]));
   }
   /** Every sanitary run too small for its fixture units made the size they need (one undo step). */
   function sizeAll() {
@@ -638,8 +690,16 @@ export function mountMep(modelUi) {
     const ducts = S.ducts.sort((a, b) => a.system.localeCompare(b.system) || (b.w * b.h - a.w * a.h));
     const fits = S.fittings.sort((a, b) => (a.kind + a.system + a.what).localeCompare(b.kind + b.system + b.what));
     R.sched = { pipes, ducts, mepfit: fits, mepeq: eqRows };
+    // MW.452: the gas sizing table (zones, pipes, loads, sizes, drops): from the gas settings last used in Calculations → Gas; only when a gas run is drawn
+    let gasTable = {};
+    try {
+      if (R.runs.some((r) => r.kind === 'pipe' && r.system === 'gas')) {
+        const G = gasSettings, g = calcGas(W(), { sourceKpa: G.sourceKpa, gas: G.gas === 'custom' ? { rd: G.rd, hv: G.hv } : { key: G.gas, rd: G.rd, hv: G.hv }, fitPct: G.fitPct, lowDropKpa: G.lowDropKpa, highDropPct: G.highDropPct, words: (k, v) => t(k, v || {}) });
+        if (g.ok && g.res.segs.length) { const pt = gasPipeTable(g.res, { imperial: imperial(), words: (k, v) => t(k, v || {}), len: (m) => L(m * 1000) }), runOf = new Map(R.runs.map((r) => [r.guid, r])); gasTable = { gas: { head: pt.head, rows: pt.rows, total: null } }; R.sched.gas = pt.ids.map(([guid]) => ({ ids: (runOf.get(guid)?.parts || []).slice() })); }
+      }
+    } catch (e) { /* no gas to size */ }
     return {
-      ...eqTable,
+      ...eqTable, ...gasTable,
       pipes: { head: [t('mep.system'), t('mep.material'), t('mep.size'), t('mep.length'), t('mep.pieces')], rows: pipes.map((x) => [sys('pipe', x.system), clsLabel(x.mat, x.cls), sizeName(x.mat, x.cls, x.size), len(x.length), String(x.n)]), total: ['', '', '', len(pipes.reduce((s, x) => s + x.length, 0)), String(pipes.reduce((s, x) => s + x.n, 0))] },   // i18n-ignore: size mark
       ducts: { head: [t('mep.system'), t('mep.shape'), t('mep.size'), t('mep.length'), t('mep.surface')], rows: ducts.map((x) => [sys('duct', x.system), t('mep.shape.' + (x.flex ? 'flex' : x.shape)), sizeLabel({ kind: 'duct', round: x.shape === 'round', w: x.w, h: x.h, label: x.label }), len(x.length), area(x.area)]), total: ['', '', '', len(ducts.reduce((s, x) => s + x.length, 0)), area(ducts.reduce((s, x) => s + x.area, 0))] },
       mepfit: { head: [t('mep.system'), t('mep.fitting'), t('mep.size'), t('mep.count')], rows: fits.map((x) => [sys(x.kind, x.system), x.valve ? (x.what === OEM_KIND ? x.name || t('mep.oem.gone') : t('mep.valve.' + x.what)) : t('mep.fit.' + x.what + (x.kind === 'duct' && x.what === 'reducer' ? '.duct' : '')) + (x.angle ? ' ' + Math.round(x.angle) + '°' : ''), x.size, String(x.n)]), total: ['', '', '', String(fits.reduce((s, x) => s + x.n, 0))] },
@@ -758,7 +818,7 @@ export function mountMep(modelUi) {
   const schedSel = A.root.querySelector('[data-msched-kind]');
   if (schedSel && !schedSel.querySelector('option[value="pipes"]')) schedSel.append(el('option', { value: 'pipes' }, t('model.sch.pipes')), el('option', { value: 'ducts' }, t('model.sch.ducts')), el('option', { value: 'mepfit' }, t('model.sch.mepfit')), el('option', { value: 'mepeq' }, t('model.sch.mepeq')));
   if (typeof window !== 'undefined') window.bimcraftMep = { state: R, api: A, commit };   // for tests (commit: a change through the panel's own refusal handling, #1989)
-  EQ = mountEquipment(modelUi);   // 0.7 LC.9: equipment with ports, the Connections check
+  EQ = mountEquipment(modelUi, { underfloor: mountUnderfloor(modelUi) });   // 0.7 LC.9: equipment with ports, the Connections check
   mountFrom2d(modelUi);
   mountPipeSpecs(modelUi);        // 0.9.1 #1499: Build › Pipe specs…
   mountOemFamilies(modelUi, { changed: () => { const b = A.root.querySelector('[data-eq-fields]'); if (b) b.dataset.kind = ''; bindRows(); } });   // 0.9.1 #1499: Build › Families…

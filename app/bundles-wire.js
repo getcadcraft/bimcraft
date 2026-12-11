@@ -12,6 +12,7 @@ import { toViewer } from './ifc-place.js';
 import { mountFieldPoints } from './layout-bim-ui.js';
 import { mountAssets } from './assets-bim-ui.js';
 import { mountTags } from './tags-ui.js';
+import { mountPropsSheet } from './props-sheet-ui.js';   // MW.218: element properties to a spreadsheet and back
 import { mountPhases } from './phases-ui.js';
 import { mountPermit } from './permit-ui.js';
 import { mountIssues } from './issue-ui.js';
@@ -25,11 +26,13 @@ import { t } from './i18n.js';
 import { mountEnergyEp } from './energy-ep-ui.js';
 import { mountCarbon } from './carbon-ui.js';
 import { mountCost5d } from './cost5d-ui.js';
+import { costPlan } from './cost5d-ifc.js';   // MW.258: time lines and a file's own cost lines count in the running total
 import { mountPv } from './pv-ui.js';
-import { carbonTotal } from './carbon-calc.js';
+import { carbonTotal, carbonTotalAsync } from './carbon-calc.js';
 import { scheduleHours } from './shell-mount.js';
 import { mountFurnish, mountFitCheck, mountProgram } from './design-ui.js';
 import { mountMassOptions } from './mass-options-ui.js';
+import { mountAppraisal } from './appraisal-ui.js';   // 0.14 MW.132
 import { mountPeople } from './people-ui.js';
 import { mountAcoustics } from './acoustics-ui.js';
 import { mountHazard } from './hazard-ui.js';
@@ -123,6 +126,24 @@ export function mountBundlesWire(ctx) {
     afterEdit: () => { ST.propIx = null; afterEdit(); renderQto(); },   // the Quantities panel and Find see the new CadCraft_Tags values
   });
   window.bimcraftTags = ST.tagsUi;   // tests
+  // MW.218: Properties to spreadsheet / from spreadsheet, a bar at the top of the Properties panel (props-sheet-ui.js)
+  ST.propsSheetUi = mountPropsSheet({
+    root,
+    editor: () => (ST.mode === 'ifc' ? ST.editor : null),
+    model: () => (ST.mode === 'ifc' ? ST.model : null),
+    selection: () => (ST.viewer ? [...ST.viewer.selection] : []),
+    status: (text, isError) => status(text, isError),
+    download,
+    fileName: () => ST.ifcName,
+    applied: async (guids, elementIds) => {   // redraw (the plan's tags follow the new marks), then select what changed
+      ST.propIx = null;
+      await rebuild(null);
+      ST.tagsUi?.changed();
+      const keys = elementIds.map((id) => ST.model.keyBase + id);
+      ST.viewer.select(keys.length ? keys : null); afterPick();
+      if (keys.length > 1) showMany(); else if (keys.length) await showProps(keys[0]);
+    },
+  });
   // 0.8 EG.59 (bim_PART_2; phases-ui.js): existing / demolish / new in the IFC, phase views, the demolition list
   ST.phasesUi = mountPhases({
     root, W: WebIFC,
@@ -168,6 +189,8 @@ export function mountBundlesWire(ctx) {
       apply: async (label, op) => { if (!ST.editor || ST.mode !== 'ifc') throw new Error(t('mepc.needs-ifc')); const r = ST.editor.modelChange(op, { label, verb: t('mepc.verb') }); ST.propIx = null; afterEdit(); renderQto(); return r; },
       problems: window.ccProblems,
       save: (name, text) => download(name, text, 'text/csv'),
+      // MW.452: Color by pressure zone: express ids of parts → '#rrggbb' (null = the file's own colours); the plan takes the same colours
+      paint: (m) => { if (!ST.viewer) return; if (!m) ST.viewer.setColors(null); else { if (ST.mode !== 'ifc' || !ST.model) return; ST.propIx = null; const ix = index(); ST.viewer.setColors(new Map([...m].map(([id, col]) => [ix.keyBase + id, col]))); } window.dispatchEvent(new Event('bimcraft-look')); },
     });
     window.bimcraftMepCalc = ST.mepCalcUi;   // tests
   }
@@ -183,7 +206,7 @@ export function mountBundlesWire(ctx) {
       ed: () => { needIfc(); return ST.editor; },
       apply: async (label, op) => { needIfc(); const r = ST.editor.modelChange(op, { label, verb: t('energy.verb') }); ST.propIx = null; afterEdit(); renderQto(); return r; },
       problems: window.ccProblems,
-      save: (name, text) => download(name, text, /\.json$/i.test(name) ? 'application/json' : /\.idf$/i.test(name) ? 'text/plain' : 'text/csv'),
+      save: (name, text) => download(name, text, /\.json$/i.test(name) ? 'application/json' : /\.idf$/i.test(name) ? 'text/plain' : /\.ifc$/i.test(name) ? 'application/x-step' : 'text/csv'),
       index: () => (ST.mode === 'ifc' && ST.model ? index() : null),
       tasks: () => ST.fdTasks || [],
     };
@@ -201,10 +224,21 @@ export function mountBundlesWire(ctx) {
       if (!T || feed.done) return;
       feed.done = true;
       const wr = () => (ST.editor && ST.mode === 'ifc' && ST.model ? new ModelWriter(ST.editor.W, ST.editor.api, ST.editor.mid) : null);
-      const carbon = T.source({ id: 'bim.carbon', measure: 'carbon', label: t('totals.carbon'), read: () => { const w = wr(); if (!w) return null; const r = carbonTotal(w); return r.empty ? null : { value: r.kg, note: r.unmatched || r.missing ? t('totals.carbon.left', { n: r.unmatched + r.missing }) : undefined }; } });
-      const cost = T.source({ id: 'bim.cost', measure: 'cost', label: t('totals.cost'), read: () => { const w = wr(); if (!w) return null; const cs = readCostSettings(w), rows = cs.rows; if (!rows.length) return null; const r = costTotal(w, { rows, matched: ST.fdTasks || [], keyBase: index()?.keyBase || 0 }); return { value: r.cost, currency: cs.shownIn, note: (cs.currencyDefaulted ? t('totals.cost.defaultcur', { cur: cs.shownIn }) : '') + (r.unpriced ? ' ' + t('totals.cost.unpriced', { n: r.unpriced }) : '') }; } });
+      // a big model's figure is worked out in slices after it shows (the total waits meanwhile); a small one's at once
+      let big = null;   // { model, r } of the big model on screen
+      const carbonOf = (w) => {
+        if (!(ST.model.triangles > 1000000)) return carbonTotal(w);
+        if (big?.model !== ST.model) {
+          const job = big = { model: ST.model, r: null }, alive = () => big === job && ST.model === job.model && ST.mode === 'ifc';
+          carbonTotalAsync(w, { alive }).then((r) => { if (r && alive()) { job.r = r; carbon.invalidate(); } }, (e) => { if (alive()) { job.error = e; carbon.invalidate(); } });
+        }
+        if (big.error) throw big.error;
+        return big.r;
+      };
+      const carbon = T.source({ id: 'bim.carbon', measure: 'carbon', label: t('totals.carbon'), read: () => { const w = wr(); if (!w) return null; const r = carbonOf(w); return !r || r.empty ? null : { value: r.kg, note: r.unmatched || r.missing ? t('totals.carbon.left', { n: r.unmatched + r.missing }) : undefined }; } });
+      const cost = T.source({ id: 'bim.cost', measure: 'cost', label: t('totals.cost'), read: () => { const w = wr(); if (!w) return null; const cs = costPlan(w), rows = cs.rows; if (!rows.length && !cs.time.length && !cs.fixed.length) return null; const r = costTotal(w, { rows, time: cs.time, fixed: cs.fixed, matched: ST.fdTasks || [], keyBase: index()?.keyBase || 0 }); return { value: r.cost, currency: cs.shownIn, note: (cs.currencyDefaulted ? t('totals.cost.defaultcur', { cur: cs.shownIn }) : '') + (r.unpriced ? ' ' + t('totals.cost.unpriced', { n: r.unpriced }) : '') }; } });
       const time = T.source({ id: 'bim.time', measure: 'time', label: t('totals.time'), read: () => { const h = scheduleHours(ST.fdTasks); return h === null ? null : { value: h, note: t('totals.time.note') }; } });   // the 4D schedule as working time (shell-mount.js scheduleHours)
-      ST.bimTotalsInvalidate = () => { carbon.invalidate(); cost.invalidate(); time.invalidate(); };
+      ST.bimTotalsInvalidate = () => { big = null; carbon.invalidate(); cost.invalidate(); time.invalidate(); };
     };
     window.ccTotals ? feed() : document.addEventListener('cc-totals-ready', feed, { once: true });
   }
@@ -213,6 +247,7 @@ export function mountBundlesWire(ctx) {
   const furnishUi = mountFurnish(designHost), programUi = mountProgram(designHost);
   window.bimcraftFitCheck = mountFitCheck({ ...designHost, plan: () => window.bimcraftPlan?.view || null, select: (ids) => { try { const kb = ST.model?.keyBase || 0; ST.viewer?.select([].concat(ids).map((i) => i + kb)); } catch (e) { /* nothing to pick */ } }, problems: window.ccProblems });   // 0.13 MW.64 (tests: window.bimcraftFitCheck)
   mountMassOptions({ ...designHost, programUi, keyBase: () => (ST.mode === 'ifc' && ST.model ? ST.model.keyBase || 0 : 0), afterEdit: () => { ST.propIx = null; return guard(() => rebuild(null)); } });   // 0.10 BK.44: the list under the program's options (mass-options-ui.js)
+  mountAppraisal({ ...designHost, programUi });   // 0.14 MW.132: development appraisal from the person's own rates (appraisal-ui.js); never writes the model
   root.querySelector('[data-eg60-details]')?.addEventListener('toggle', (e) => { if (e.target.open) furnishUi?.render(); });
   window.bimcraftFurnish = furnishUi;
   window.bimcraftProgram = programUi;   // tests
@@ -243,6 +278,7 @@ export function mountBundlesWire(ctx) {
     shown: () => !rPanel.querySelector('[data-rpane="daylight"]')?.hidden,
     storeyName: (id) => String((cur()?.model?.storeys || []).find((s) => s.id === id)?.name || ''),
     afterEdit,   // 0.7 LC.20: typed U-values (energy-bim-ui.js) refresh the model like any edit
+    viewer: () => ST.viewer, place: (p) => toWorld(toViewer(coordMatrix(), p)),   // MW.581: the sun-hours map over the model
   });
   window.bimcraftDaylight = ST.daylightUi;   // tests
   // 0.6 DF.12 (c): between two BIM programs (interop-view.js) — the section follows the Models section's own `hidden`

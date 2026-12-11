@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * template-store.js — your project templates in this browser (0.9 D8.12-D, session `bim-views-09`): IndexedDB `bimcraft-templates`,
- * store `templates` ({ id, name, made, size, bytes: ArrayBuffer }). A template is also a plain IFC file (Save as template can download
+ * store `templates` ({ id, name, made, size, bytes: ArrayBuffer, picture?: data URL (MW.303) }). A template is also a plain IFC file (Save as template can download
  * it; New can open one), so it goes to a colleague or another computer as a file. Team templates through Studio are not built (log).
  *   listTemplates() → [{ id, name, made, size }] newest first      getTemplate(id) → { …, bytes } | null
  *   putTemplate({ name, bytes, made }) → id (a template with the same name is replaced)      removeTemplate(id)
@@ -37,11 +37,11 @@ export async function listTemplates() {
 export async function getTemplate(id) {
   return (await tx('readonly', (st) => (st ? req(st.get(id)) : mem.get(id)))) || null;
 }
-export async function putTemplate({ name, bytes, made = new Date().toISOString() }) {
+export async function putTemplate({ name, bytes, made = new Date().toISOString(), picture = '' }) {
   const have = (await listTemplates()).find((x) => x.name === name);
   const id = have?.id || 'tpl-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
   const buf = bytes instanceof ArrayBuffer ? bytes : bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-  const row = { id, name, made, size: buf.byteLength, bytes: buf };
+  const row = { id, name, made, size: buf.byteLength, bytes: buf, ...(typeof picture === 'string' && picture.startsWith('data:image/') && picture.length < 90000 ? { picture } : {}) };   // MW.303: a small picture (template-picture.js), under 60 KB
   await tx('readwrite', (st) => (st ? req(st.put(row)) : mem.set(id, row)));
   return id;
 }

@@ -35,6 +35,7 @@ import { planRuns, batchCsv, liveMarkers } from './lib/layoutrun.js';   // 0.8 c
 import { mountOptimise } from './lib/optimise-ui.js';   // 0.8 CH.31: optimise overnight, variants solved on other computers
 import { PidLink, describe3d, describeModelEquipment } from './lib/pid-link.js';   // 0.10 SU.1561: one plant graph under the 3D model and the P&ID
 import { makeSupports, mountSupports } from './lib/supports-ui.js';   // 0.13 FX.746: pipe supports on a run, into the stress check
+import { makeHangers, mountHangers } from './lib/hangers-ui.js';   // FX.855: duct supports and shared hangers
 import { mountEngineering, zoneEquip } from './lib/engineering.js';   // 0.8 CH.9/11/12/16/17: the vessel, pipe stress, relief, consequence and area calculators (not engineer-reviewed)
 
 const FIELD = 40;
@@ -146,6 +147,18 @@ export function activate(api) {
   const say = (s) => api.status(s);
   const supProblems = (() => { try { return api.problems?.available?.() ? api.problems.source({ id: 'supports', kind: 'engine', label: t('sup.legend') }) : null; } catch { return null; } })();
   const SUP = makeSupports(api, (s) => api.status(s), supProblems);   // 0.13 FX.746
+  const hgProblems = (() => { try { return api.problems?.available?.() ? api.problems.source({ id: 'hangers', kind: 'engine', label: t('hg.legend') }) : null; } catch { return null; } })();
+  const HG = makeHangers(api, (s) => api.status(s), hgProblems);   // FX.855
+  HG.supports = () => SUP.list(); HG.steelSpan = () => SUP.settings(); SUP.extra = () => HG.stations();   // a shared hanger holds the runs it carries
+  // FX.894: the calculation report reads the pipe supports and the hangers together; the out-of-date notices read both too
+  SUP.reportParts = () => { const rs = HG.runs(), H = HG.settings(), ss = SUP.settings(); return { runs: rs, hangers: HG.analyse(rs), H, names: HG.names(rs), spanLimit: (r) => HG.spanOf(r, H, ss) }; };
+  SUP.hangerInputs = () => HG.designInputs();
+  api.commands.add('support-report', () => { try { const d = SUP.report(null); say(t('sup.report.done', { results: d.counts.results, failed: d.counts.failed, nc: d.notChecked.length })); } catch (e) { say(t(e.message) === e.message ? e.message : t(e.message)); } }, { label: t('cmd.support-report') });
+  api.files.exporter({ id: 'support-report', label: t('export.support.report'), extension: 'html', mime: 'text/html', write: async () => { try { return SUP.report(null).html; } catch (e) { throw new Error(t(e.message) === e.message ? e.message : t(e.message)); } } });
+  api.commands.add('place-hangers', async () => { try { const r = await HG.place(HG.ticked.size ? [...HG.ticked] : HG.runs().map((x) => x.guid)); say(t('hg.placed', { n: r.added }) + (r.skipped.length ? ' ' + t('hg.place.skipped', { names: r.skipped.join(', ') }) : '') + (r.refused.length ? ' ' + r.refused.join(' ') : '')); } catch (e) { say(e.message); } }, { label: t('cmd.place-hangers') });
+  api.commands.add('check-hangers', () => { try { const p = HG.check(); say(p.length ? t('hg.check.found', { n: p.length, first: p[0].text }) : t('hg.check.clean')); } catch (e) { say(e.message); } }, { label: t('cmd.check-hangers') });
+  api.commands.add('update-hangers', async () => { try { const r = await HG.update(); say(t('hg.updated', { moved: r.moved, orphans: r.orphans })); } catch (e) { say(e.message); } }, { label: t('cmd.update-hangers') });
+  api.files.exporter({ id: 'hanger-parts', label: t('export.hanger.parts'), extension: 'csv', mime: 'text/csv', write: async () => { const d = HG.drawings(); if (!d.n) throw new Error(t('hg.empty')); return '\ufeff' + d.parts; } });
   // SG-2463: what the "What can I do here?" bubble asks before offering a stress check (read only: the supports and runs of the open model)
   const hook = { supports: () => SUP.list(), runs: () => SUP.runs() };
   globalThis.ccPlantHook = hook;
@@ -275,6 +288,9 @@ export function activate(api) {
   // 0.13 FX.746: a run that moved takes its supports with it (only when the run lines changed; our own write leaves them as they were)
   let supTimer = 0;
   api.model?.onChange?.(() => { try { SUP.refreshStale(); } catch { /* panel not drawn yet */ } clearTimeout(supTimer); supTimer = setTimeout(() => { try { if (SUP.runsChanged()) SUP.update().catch((e) => api.log('supports update failed', e)); } catch (e) { api.log('supports update failed', e); } }, 500); });   // i18n-ignore (developer log)
+  // FX.855: shared hangers follow the runs too (only when a run line or section changed)
+  let hgTimer = 0;
+  api.model?.onChange?.(() => { clearTimeout(hgTimer); hgTimer = setTimeout(() => { try { if (HG.runsChanged() && HG.list().length) HG.update().catch((e) => api.log('hangers update failed', e)); else HG.changed(); } catch (e) { api.log('hangers update failed', e); } }, 700); });   // i18n-ignore (developer log)
   // i18n-ignore: log text for the developer console, never shown (words-11)
   api.model?.onChange?.(() => { clearTimeout(wireTimer); wireTimer = setTimeout(() => { threeDChanged().catch((e) => api.log('process 3D change failed', e)); }, 400); });
   plantDesc().then((d) => { if (!lastDesc) lastDesc = d; }).catch(() => {});
@@ -487,10 +503,10 @@ export function activate(api) {
     // the plant placed with its pipes, the batch schedule in 4D and live values (0.8 CH.29 / CH.6 / XE.9)
     const p4out = el('div', { class: 'plant-p4-out', 'aria-live': 'polite', 'data-plant-p4-out': '' });
     const sysSel = el('select', { name: 'p4system', class: 'select-cc', 'aria-label': t('route.system') }, ...ROUTE_SYSTEMS.map((k) => el('option', { value: k }, t('route.sys.' + k))));
-    const recipe = el('textarea', { class: 'form-control', rows: '6', spellcheck: 'false', 'data-plant-recipe': '', 'aria-label': t('p4.recipe'), style: 'font-family:monospace;font-size:0.75rem;width:100%' });
+    const recipe = el('textarea', { class: 'form-control', rows: '6', spellcheck: 'false', 'data-plant-recipe': '', 'aria-label': t('p4.recipe'), style: 'font-family:monospace;width:100%' });
     recipe.value = JSON.stringify(CALC.get('batch').input.recipe, null, 1);
     const nb = el('input', { type: 'number', min: '1', max: '50', value: '3', 'aria-label': t('p4.batches'), style: 'width:4rem' });
-    const csvIn = el('textarea', { class: 'form-control', rows: '4', spellcheck: 'false', 'data-plant-live-csv': '', 'aria-label': t('p4.live.csv'), style: 'font-family:monospace;font-size:0.75rem;width:100%' });
+    const csvIn = el('textarea', { class: 'form-control', rows: '4', spellcheck: 'false', 'data-plant-live-csv': '', 'aria-label': t('p4.live.csv'), style: 'font-family:monospace;width:100%' });
     csvIn.value = 'tag,time,value,quality\n';
     const p4Sec = section(t('sec.p4'), [
       el('p', {}, t('p4.place.intro')),
@@ -524,7 +540,7 @@ export function activate(api) {
     // engineering checks (0.8 CH.9/11/12/16/17): the calculators with what only BimCraft can do with their results
     // i18n-ignore: English shown only when the catalog is not loaded; the key is in lang/en.json (words-11)
     const engSec = el('details', { class: 'plant-sec', 'data-plant-eng': '' }, el('summary', {}, t('eng.title') === 'eng.title' ? 'Engineering checks' : t('eng.title')));
-    mountEngineering(engSec, { t, runs: () => { try { return typeof api.mep?.runs === 'function' ? api.mep.runs() : []; } catch { return []; } }, supports: () => SUP.list(), load: () => SUP.load(), picked: (p) => SUP.picked(p), writeReactions: (r) => SUP.writeReactions(r),
+    mountEngineering(engSec, { t, runs: () => { try { return typeof api.mep?.runs === 'function' ? api.mep.runs() : []; } catch { return []; } }, supports: () => SUP.restraints(), load: () => SUP.load(), picked: (p) => SUP.picked(p), writeReactions: (r) => SUP.writeReactions(r),
       addEquipment: (it) => { saveEquipment([...equipment(), cleanItem(it)].filter(Boolean)); again(); }, writeZones });
     // Connect to a device + the tag map (XE.9, chem-mount_PART_5): the same panel as the P&ID add-on; readings tint the elements of the equipment table by Tag
     const liveSource = (() => { try { return api.problems?.available?.() ? api.problems.source({ id: 'live', kind: 'engine', label: t('live.source') }) : null; } catch { return null; } })();
@@ -598,7 +614,8 @@ export function activate(api) {
     };
     pidShow(false);
     const supSec = mountSupports({ el, section, list, C: SUP, say, again, out, download });
-    pane.append(el('p', {}, t('plant.intro')), eqSec, pidSec, ...(routeSec ? [routeSec] : []), supSec, specSec, isoSec, procSec, p4Sec, layoutSec, connSec, optSec, engSec, out, writeNote);
+    const hgSec = mountHangers({ el, section, C: HG, say, download });   // FX.855
+    pane.append(el('p', {}, t('plant.intro')), eqSec, pidSec, ...(routeSec ? [routeSec] : []), supSec, hgSec, specSec, isoSec, procSec, p4Sec, layoutSec, connSec, optSec, engSec, out, writeNote);
   }
 
   api.log('Plant ready');   // i18n-ignore (developer log)

@@ -30,7 +30,18 @@ Record an issue: which sheets went out, on what date, for what purpose, each at 
 - Removing an issue keeps its records, without an issue. Each step is one Undo.
 - A model with more than 60,000 elements keeps no record of each element with the issue. Sheets are still compared.
 
+## Revision clouds on a sheet
+
+In the lab. Open a sheet and click {{ui:Revision cloud}}. Drag a rectangle round what changed, or click its points (double-click or Enter closes it, Escape starts again). The outline is drawn as arcs of about 5 mm on paper, so a cloud looks the same at every scale. A triangle tag beside it shows a dash while the cloud is open.
+
+When you record an issue, every open cloud on a sheet that the issue gives a new revision takes that revision's letter, and the sheet's title block shows the same letter. A sheet whose set-up and drawing are unchanged keeps its letter, and its open clouds stay open. Drawing a cloud is itself a change to the sheet. Under the sheet, {{ui:Clouds shown}} chooses the current revision only (the open clouds and those of the sheet's latest revision), all revisions, or none. Type what changed in the cloud's line; the revision table uses it. A cloud's letter is not counted as a change when the issue is compared later.
+
+## Publish receipts on an issue
+
+In the lab. When you publish a set from {{ui:Sets and publish}} in [Sheets](topic:sheets), the project keeps a receipt. An issue that covers the same sheets lists those receipts under its sheets, for example "Published 2026-12-07, one PDF, 12 pages". A publish made before the issue was recorded counts: the sheets only get their revision letter when the issue is recorded. A publish of other sheets is not listed. {{ui:Record an issue}} offers the sheets of the set you ticked when you start from a publish.
+
 ## Not built yet
 
-- Sheets are not saved as PDFs with the issue.
-- A revision cloud is not drawn on BimCraft's own sheets. Record clouds in MarkupCraft against the issue.
+- The files of a publish are not kept with the issue: a receipt of what was written is (see below).
+- Clouds on BimCraft's own sheets are drawn on the sheet only (see [Revision clouds](topic:sheets)). They are not drawn inside a plan, section or elevation view, and they are not cut from a comparison of two versions of the model. Clouds that come from MarkupCraft stay records against the issue.
+- A sheet's DXF or DWG is not made, so clouds are in the print and the PDF only.

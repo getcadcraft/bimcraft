@@ -20,7 +20,8 @@
  *            s2 = a second line under the mark (size, type or a property: tag-style.js), drawn in a second tier
  *      ctx { kind: 'elevation' | 'section' | 'interior', dir, levels: [{ name, elevation }] (mm, the view's z = elevation − base),
  *            base (the view's z 0 as an elevation), openings: [{ mark, kind, at: [x, y] (plan), z0, z1, face: [nx, ny] (outward) }],
- *            items: [{ tag, at: [x, y], z }], fmt(mm) → text, d0, d1 (depth range for interiors) }
+ *            items: [{ tag, at: [x, y], z }], fmt(mm) → text, d0, d1 (depth range for interiors),
+ *            niches: nicheFacts(…) (interiors: { t: 'niche', x0, x1, y0, y1 } for each niche in a face the view looks at) }
  *
  * What each kind gets: an exterior elevation — level marks on the right, the overall width under the ground line, the heights
  * between levels on the left, a tag on each door and window on a wall facing the viewer; a section — level marks and heights
@@ -56,14 +57,14 @@ export function interiorView(elements, room, side, { height = 2438.4, past = 50,
   // wall to wall and floor to ceiling, with room for the cut walls, the floor and the ceiling round it
   const box = { x0: x0 - 400, x1: x1 + 400, y0: -350, y1: height + 350 };
   const v = projectView(elements, { dir, cut: { o }, far: d1 - d0, box, res });
-  return { ...v, side, dir, d0, d1, frame: { x0, x1, y0: 0, y1: height }, ground: true, room: room.name || '' };
+  return { ...v, side, dir, d0, d1, frame: { x0, x1, y0: 0, y1: height }, ground: true, room: room.name || '', poly: room.poly };
 }
 
 /** The tag note of a door or window: its shape and second line come from the project's tag style (ctx.style, else tag-style.js). */
 function openingTag(o, x, y, ctx) {
   const all = ctx.style || tagStyle(), st = o.kind === 'door' ? all.door : all.window;
-  const note = { t: 'tag', x, y, s: o.mark, shape: st.shape };
-  const s2 = secondText({ width: o.width, height: o.height, typeName: o.typeName, props: o.props || (o.guid ? tagProps(o.guid) : null) }, st, ctx.unit || 'mm');
+  const note = { t: 'tag', x, y, s: o.mark, shape: st.shape, of: o.kind };   // of: MW.222, the symbol legend
+  const s2 = secondText({ width: o.width, height: o.height, sill: o.sill ?? o.z0, mark: o.mark, typeName: o.typeName, props: o.props || (o.guid ? tagProps(o.guid) : null) }, st, ctx.unit || 'mm');
   if (s2) note.s2 = s2;
   return note;
 }
@@ -87,6 +88,12 @@ export function viewNotes(view, ctx = {}) {
       const x = X(o.at);
       if (x < f.x0 - 1 || x > f.x1 + 1) continue;
       out.push(openingTag(o, x, (o.z0 + o.z1) / 2, ctx));
+    }
+    // MW.46: a niche in a face of this room that the view looks at (one on the far face of that wall belongs to the room behind it)
+    for (const n of ctx.niches || []) {
+      if (dot(n.face, dir) > -0.7 || !insideRoom(view.poly, n.front) || dot(n.front, dir) < (ctx.d0 ?? view.d0) - 1) continue;
+      const a = X(n.a), c = X(n.b);
+      out.push({ t: 'niche', x0: Math.min(a, c), x1: Math.max(a, c), y0: n.z0, y1: n.z1 });
     }
     for (const it of ctx.items || []) {
       if (!it.tag || !inRange(it.at)) continue;
@@ -126,6 +133,29 @@ export function openingFacts(openings, walls, geom) {
   }
   return out;
 }
+
+/** MW.46: what viewNotes needs about niches (model-ops.js snapshotModel niches): the ends on the niched face (a, b), the way that
+ *  face looks, a point just in front of its middle (which room it is in) and its heights. */
+export function nicheFacts(niches, walls, geom) {
+  const out = [];
+  for (const n of niches || []) {
+    const w = (walls || []).find((x) => x.id === n.wall);
+    if (!w) continue;
+    const g = geom(w), s = n.face === 'right' ? -1 : 1, across = s * w.t / 2, mid = n.offset + n.width / 2, nn = g.normal(mid);
+    const m = g.at(mid, across);
+    out.push({ a: g.at(n.offset, across), b: g.at(n.offset + n.width, across), face: [nn[0] * s, nn[1] * s], front: [m[0] + nn[0] * s * 5, m[1] + nn[1] * s * 5], z0: n.sill, z1: n.sill + n.height, storey: w.storey });
+  }
+  return out;
+}
+function insideRoom(poly, p) {
+  let inside = false;
+  for (let i = 0, j = (poly?.length || 0) - 1; i < (poly?.length || 0); j = i++) {
+    const a = poly[i], b = poly[j];
+    if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < a[0] + (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1])) inside = !inside;
+  }
+  return inside;
+}
+const NICHE_INSET = 0.8;   // paper mm: the thin second line that makes the outline read as a recess
 
 // ------------------------------------------------------------------------------------------------------------ on paper
 /** Sheet items for a view's drawing: what it cuts filled grey with a heavy outline, what it sees as thin lines. */
@@ -226,6 +256,11 @@ export function noteItems(notes, P, k) {
     } else if (n.t === 'text') {   // 0.9 SU.1123: a note written in the elevation or section view (elev-edit.js)
       const q = P([n.x, n.y]);
       String(n.s).split('\n').slice(0, 8).forEach((line, i) => out.push({ t: 'text', s: line, x: q[0], y: q[1] - i * 3 * annoK('text'), size: annoPt('text') * 6.5 / 6, align: 'left' }));
+    } else if (n.t === 'niche') {   // MW.46: the outline on the wall face and a thin line set in from it
+      const a = P([n.x0, n.y0]), c = P([n.x1, n.y1]);
+      const x0 = Math.min(a[0], c[0]), x1 = Math.max(a[0], c[0]), y0 = Math.min(a[1], c[1]), y1 = Math.max(a[1], c[1]);
+      const box = (d) => [[x0 + d, y0 + d], [x1 - d, y0 + d], [x1 - d, y1 - d], [x0 + d, y1 - d], [x0 + d, y0 + d]];
+      out.push({ t: 'line', pts: box(0), w: 0.25, g: 0 }, { t: 'line', pts: box(Math.min(NICHE_INSET, (x1 - x0) / 4, (y1 - y0) / 4)), w: 0.1, g: 0.3 });
     } else if (n.t === 'tag') {
       for (const it of tagItems(n, P)) out.push(it);
     }

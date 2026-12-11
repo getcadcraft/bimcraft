@@ -55,6 +55,8 @@ export function mountLibraryDropWire(ctx) {
         const picked = handle ? await fromHandle(handle, listing) : await fromDropEntries(drop.entries, listing);
         if (picked) await openFolder(picked);
       } else if (file) {
+        // 0.13 FX.884: a DWG or DXF dropped while a plan is showing: under the plan, or on its own (before open() asks about unsaved work)
+        if (/\.(dwg|dxf)$/i.test(file.name) && await ST.traceUi?.offerDrop(file)) return;
         await open(file, null);
       }
     });

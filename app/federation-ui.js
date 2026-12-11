@@ -111,7 +111,7 @@ export function mountFederation(ctx) {
           el('span', { className: 'bc-model-name', title: m.name }, m.name),
           m.link ? el('span', { className: 'bc-sub', 'data-model-link': m.link.id }, t('link.tag')) : null,
           el('span', { className: 'n' }, num(m.model.elements)),
-          ctx.models.length > 1 ? el('button', { type: 'button', className: 'bc-forget', title: t('fed.remove', { file: m.name }), 'aria-label': t('fed.remove', { file: m.name }), 'data-model-remove': String(m.mi), onClick: () => guard(() => removeModel(m)) }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' })) : null),
+          ctx.models.length > 1 ? el('button', { type: 'button', className: 'bc-forget btn-icon-cc', title: t('fed.remove', { file: m.name }), 'aria-label': t('fed.remove', { file: m.name }), 'data-model-remove': String(m.mi), onClick: () => guard(() => removeModel(m)) }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' })) : null),
         off);
     }));
   }

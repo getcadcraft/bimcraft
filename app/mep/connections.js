@@ -16,14 +16,20 @@
  *            spec-fitting  (0.9.1) a tee or reducer on a run whose pipe spec says it has none (warn)
  *            family-size   (0.9.1) a manufacturer's family on a run of another size: it is drawn at its own size, never stretched (warn)
  *            family-gone   (0.9.1) a run names a family that is no longer in the model (error)
+ *            ufh-loose   an underfloor heating loop not connected to its manifold at both ends (mep/ufh-model.js) (warn)
+ *            flex-long   a flexible duct longer than the model's limit (mep/flex.js; fill len, max in mm) (warn)
+ *            loose     (MW.533) fittings of an opened model joined to nothing: one line, fill n and kinds (mep/loose-fittings.js) (warn)
  *     key / fill  the language key of the line and its values; ids = express ids to select; at = plan mm of the place
  */
 import { readPorts } from './ports.js';
-import { readRuns, PIPE_SYSTEMS } from '../mep-model.js';
+import { readRuns, runLength, PIPE_SYSTEMS } from '../mep-model.js';
+import { flexMax } from './flex.js';
+import { readLoops } from './ufh-model.js';
 import { readEquipment, EQUIPMENT } from './equipment.js';
 import { specOfMaterial } from './pipe-specs.js';   // 0.9.1 #1499: a spec says whether it has tees and reducers
 import { familyById, sizeFits } from './oem-families.js';
 import { sectionOf } from '../mep-model.js';
+import { readLoose } from './loose-fittings.js';   // MW.533
 
 const NO_SOURCE_CHECK = new Set(['san', 'storm', 'vent']);
 
@@ -58,6 +64,18 @@ export function checkConnections(w) {
     const e = eqByGuid.get(f.eq);
     if (!e || !EQUIPMENT[e.kind] || !portNames(e).includes(f.port)) push('fixed-gone', 'error', { ...runName(r), end: k ? 'end' : 'start', port: f.port }, r.parts.slice(0, 1), r.points[k ? r.points.length - 1 : 0], r.storey);
   });
+  // FX.889: an underfloor loop whose ends are no longer on its manifold (the manifold was moved, changed or deleted)
+  for (const l of readLoops(w)) {
+    // on ITS OWN pair of outlets: a manifold moved by a few pitches puts another outlet's port where the loop's end is
+    const on = ports.filter((p) => { const q = p.owner === l.id && p.connectedTo && byId.get(p.connectedTo); return q && q.portName === p.portName + '-' + l.outlet && q.ownerGuid === l.manifold; });
+    if (on.length < 2) push('ufh-loose', 'warn', { n: l.number, room: l.roomName }, [l.id], l.points[0], l.storey);
+  }
+  const longest = flexMax(w);
+  if (longest > 0) for (const r of runs) {
+    if (r.kind !== 'duct' || !r.flex) continue;
+    const len = runLength(r);
+    if (len > longest + 0.5) push('flex-long', 'warn', { len, max: longest }, r.parts.slice(), r.points[0], r.storey);
+  }
   // 0.9.1 #1499: what a run's pipe spec does not make, and families that are not the run's size
   for (const r of runs) {
     const sp = r.kind === 'pipe' ? specOfMaterial(r.mat) : null;
@@ -90,6 +108,9 @@ export function checkConnections(w) {
     if (r.kind === 'pipe' && (NO_SOURCE_CHECK.has(r.system) || PIPE_SYSTEMS[r.system]?.drain)) continue;
     if (!supplied.has(find('run:' + r.guid))) push('no-source', 'warn', runName(r), r.parts.slice(), r.points[0], r.storey);
   }
+  // MW.533: elbows, tees and reducers left behind (a line only when there are some)
+  const loose = readLoose(w);
+  if (loose.length) { const kinds = {}; for (const f of loose) kinds[f.kind] = (kinds[f.kind] || 0) + 1; push('loose', 'warn', { n: loose.length, kinds }, loose.map((f) => f.id), loose[0].at, loose[0].storey); }
   const counts = { error: issues.filter((i) => i.level === 'error').length, warn: issues.filter((i) => i.level === 'warn').length };
   issues.sort((a, b) => (a.level === b.level ? 0 : a.level === 'error' ? -1 : 1));
   return { issues, counts, ports: ports.length, connections };

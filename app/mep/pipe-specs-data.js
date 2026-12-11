@@ -12,11 +12,14 @@
  * Millimetres throughout.
  */
 const FETCHED = '2026-11-11';
+const FETCHED_2 = '2026-12-09'; // the series added for 0.14
+/** Inches to millimetres, exactly (25.4 mm per inch, 64-bit), kept to 4 decimals (an inch figure of 3 decimals is exact in 4): used where the pages print inches. */
+const mm = (inch) => Math.round(inch * 25.4 * 10000) / 10000;
 const rows = (list) => list.map(([name, dn, od, wall]) => ({ name, dn, od, wall }));
 
 export const STARTER_SPECS = [
   {
-    builtin: 'asme-bpe-tube', name: 'ASME BPE tube', standard: 'ASME BPE, Part DT, Table DT-4-1 (hygienic tube, nominal OD sizes)', material: 'Stainless steel', joint: 'orbital', elbow: 1.5,
+    builtin: 'asme-bpe-tube', region: 'inch', name: 'ASME BPE tube', standard: 'ASME BPE, Part DT, Table DT-4-1 (hygienic tube, nominal OD sizes)', material: 'Stainless steel', joint: 'orbital', elbow: 1.5,
     note: 'Outside diameter and wall as two supplier pages print them (mm). Check against your project standard.',
     source: { url: 'https://www.aseptconn.ch/resources/ASME-BPE-PRODUCT-CATALOG-PORTRAIT.pdf', url2: 'https://tecarvepipes.com/asme-bpe-stainless-steel-tubing-guide/',
       edition: 'Page 1 cites the 2022 revision (Table DT-4-1); page 2 cites "ASME BPE-2026, Table DT-4-1". Both give the same mm figures.', fetched: FETCHED },
@@ -25,7 +28,7 @@ export const STARTER_SPECS = [
       ['2"', null, 50.8, 1.65], ['2-1/2"', null, 63.5, 1.65], ['3"', null, 76.2, 1.65], ['4"', null, 101.6, 2.11], ['6"', null, 152.4, 2.77]]),
   },
   {
-    builtin: 'en-10357-a', name: 'EN 10357 series A tube (DIN 11850 row 2)', standard: 'EN 10357 series A; the former DIN 11850 Reihe 2 (hygienic stainless tube)', material: 'Stainless steel', joint: 'orbital', elbow: 1.5,
+    builtin: 'en-10357-a', region: 'metric', name: 'EN 10357 series A tube (DIN 11850 row 2)', standard: 'EN 10357 series A; the former DIN 11850 Reihe 2 (hygienic stainless tube)', material: 'Stainless steel', joint: 'orbital', elbow: 1.5,
     note: 'Outside diameter and wall as three supplier pages print them for DIN 11850 Reihe 2. One of them states that EN 10357 series A has the same dimensions. Check against your project standard.',
     source: { url: 'https://assets.alfalaval.com/documents/p1d5118c5/alfa-laval-hygienic-fittings-din-en-10357-a-product-leaflets-en-gb.pdf', url2: 'https://www.chronimo.de/files/chronimo/products/rohre/rohre-din-11850-lebensmittel.pdf',
       edition: 'No page states the edition. A third page (k-vt.de/din-11850) agrees on every row kept.', fetched: FETCHED },
@@ -34,7 +37,7 @@ export const STARTER_SPECS = [
       ['DN65', 65, 70, 2], ['DN80', 80, 85, 2], ['DN100', 100, 104, 2], ['DN125', 125, 129, 2], ['DN150', 150, 154, 2], ['DN200', 200, 204, 2]]),
   },
   {
-    builtin: 'en-10255-m', name: 'EN 10255 steel tube, medium series', standard: 'EN 10255, medium series (M); tubes suitable for welding and threading', material: 'Non-alloy steel', joint: 'threaded', elbow: 1.5,
+    builtin: 'en-10255-m', region: 'metric', name: 'EN 10255 steel tube, medium series', standard: 'EN 10255, medium series (M); tubes suitable for welding and threading', material: 'Non-alloy steel', joint: 'threaded', elbow: 1.5,
     note: 'Specified outside diameter and wall as two to four maker pages print them. Check against your project standard.',
     source: { url: 'https://www.tuspipe.com/standards/en-10255/s195t/', url2: 'https://www.tenaris.com/media/tjyk5gu5/pipes-for-civil-and-industrial-installations_2026.pdf',
       edition: 'No page states the edition. Further pages agreeing on the rows they cover: steeltube.sk (DN 20 to 100), tubasys.com (DN 25 to 150).', fetched: FETCHED },
@@ -43,13 +46,95 @@ export const STARTER_SPECS = [
       ['DN80', 80, 88.9, 4], ['DN100', 100, 114.3, 4.5], ['DN125', 125, 139.7, 5], ['DN150', 150, 165.1, 5]]),
   },
   {
-    builtin: 'en-10255-h', name: 'EN 10255 steel tube, heavy series', standard: 'EN 10255, heavy series (H); tubes suitable for welding and threading', material: 'Non-alloy steel', joint: 'threaded', elbow: 1.5,
+    builtin: 'en-10255-h', region: 'metric', name: 'EN 10255 steel tube, heavy series', standard: 'EN 10255, heavy series (H); tubes suitable for welding and threading', material: 'Non-alloy steel', joint: 'threaded', elbow: 1.5,
     note: 'Specified outside diameter and wall as two or three maker pages print them. Check against your project standard.',
     source: { url: 'https://www.tuspipe.com/standards/en-10255/s195t/', url2: 'https://www.tenaris.com/media/tjyk5gu5/pipes-for-civil-and-industrial-installations_2026.pdf',
       edition: 'No page states the edition. steeltube.sk agrees on DN 20 to 100.', fetched: FETCHED },
     // left out: 1/8, 1/4, 3/8 (as the medium series) and DN 150 (165.1 × 5.4, one page only)
     sizes: rows([['DN15', 15, 21.3, 3.2], ['DN20', 20, 26.9, 3.2], ['DN25', 25, 33.7, 4], ['DN32', 32, 42.4, 4], ['DN40', 40, 48.3, 4], ['DN50', 50, 60.3, 4.5], ['DN65', 65, 76.1, 4.5],
       ['DN80', 80, 88.9, 5], ['DN100', 100, 114.3, 5.4], ['DN125', 125, 139.7, 5.4]]),
+  },
+
+  // ---- added 0.14 (MW.519). Each table: only rows both pages print and agree on; the rows left out are listed above it. ----
+  {
+    builtin: 'steel-sch40-nps', region: 'inch', name: 'Carbon steel pipe, schedule 40 (NPS)', standard: 'ASME B36.10M, schedule 40 / standard weight (welded and seamless steel pipe, NPS sizes)', material: 'Carbon steel', joint: 'buttweld', elbow: 1.5,
+    note: 'Outside diameter and wall in millimeters as two reference pages print them. Check against your project standard.',
+    source: { url: 'https://en.wikipedia.org/wiki/Nominal_Pipe_Size', url2: 'https://www.engineeringtoolbox.com/asme-steel-pipes-sizes-d_42.html',
+      edition: 'Neither page states the edition. Page 1 prints two decimals, page 2 three; the rows kept agree to two decimals.', fetched: FETCHED_2 },
+    // left out: NPS 10 and 12 (the second page's table stops at NPS 8, so one page only)
+    sizes: rows([['1/2"', 15, 21.34, 2.77], ['3/4"', 20, 26.67, 2.87], ['1"', 25, 33.4, 3.38], ['1-1/4"', 32, 42.16, 3.56], ['1-1/2"', 40, 48.26, 3.68], ['2"', 50, 60.33, 3.91], ['2-1/2"', 65, 73.03, 5.16],
+      ['3"', 80, 88.9, 5.49], ['3-1/2"', 90, 101.6, 5.74], ['4"', 100, 114.3, 6.02], ['5"', 125, 141.3, 6.55], ['6"', 150, 168.28, 7.11], ['8"', 200, 219.08, 8.18]]),
+  },
+  {
+    builtin: 'steel-sch80-nps', region: 'inch', name: 'Carbon steel pipe, schedule 80 (NPS)', standard: 'ASME B36.10M, schedule 80 / extra strong (welded and seamless steel pipe, NPS sizes)', material: 'Carbon steel', joint: 'buttweld', elbow: 1.5,
+    note: 'Outside diameter and wall in millimeters as two reference pages print them. Check against your project standard.',
+    source: { url: 'https://en.wikipedia.org/wiki/Nominal_Pipe_Size', url2: 'https://www.engineeringtoolbox.com/asme-steel-pipes-sizes-d_42.html',
+      edition: 'Neither page states the edition. Page 1 prints two decimals, page 2 three; the rows kept agree to two decimals.', fetched: FETCHED_2 },
+    // left out: NPS 10 and 12 (one page only)
+    sizes: rows([['1/2"', 15, 21.34, 3.73], ['3/4"', 20, 26.67, 3.91], ['1"', 25, 33.4, 4.55], ['1-1/4"', 32, 42.16, 4.85], ['1-1/2"', 40, 48.26, 5.08], ['2"', 50, 60.33, 5.54], ['2-1/2"', 65, 73.03, 7.01],
+      ['3"', 80, 88.9, 7.62], ['3-1/2"', 90, 101.6, 8.08], ['4"', 100, 114.3, 8.56], ['5"', 125, 141.3, 9.53], ['6"', 150, 168.28, 10.97], ['8"', 200, 219.08, 12.7]]),
+  },
+  {
+    builtin: 'copper-k-b88', region: 'inch', name: 'Copper water tube, type K', standard: 'ASTM B88, type K (seamless copper water tube, nominal sizes; outside diameter = nominal + 1/8 in)', material: 'Copper', joint: 'other', elbow: 1.5,
+    note: 'Outside diameter and wall as two reference pages print them in inches, converted exactly (25.4 mm per inch). Check against your project standard.',
+    source: { url: 'https://www.engineeringtoolbox.com/astm-copper-tubes-d_779.html', url2: 'https://mechcodex.com/reference/copper-tube-dimensions',
+      edition: 'Neither page states the edition; the second says its values are for reference and preliminary work.', fetched: FETCHED_2 },
+    sizes: rows([['1/2"', null, mm(0.625), mm(0.049)], ['3/4"', null, mm(0.875), mm(0.065)], ['1"', null, mm(1.125), mm(0.065)], ['1-1/4"', null, mm(1.375), mm(0.065)], ['1-1/2"', null, mm(1.625), mm(0.072)],
+      ['2"', null, mm(2.125), mm(0.083)], ['2-1/2"', null, mm(2.625), mm(0.095)], ['3"', null, mm(3.125), mm(0.109)], ['3-1/2"', null, mm(3.625), mm(0.12)], ['4"', null, mm(4.125), mm(0.134)]]),
+  },
+  {
+    builtin: 'copper-l-b88', region: 'inch', name: 'Copper water tube, type L', standard: 'ASTM B88, type L (seamless copper water tube, nominal sizes; outside diameter = nominal + 1/8 in)', material: 'Copper', joint: 'other', elbow: 1.5,
+    note: 'Outside diameter and wall as two reference pages print them in inches, converted exactly (25.4 mm per inch). Check against your project standard.',
+    source: { url: 'https://www.engineeringtoolbox.com/astm-copper-tubes-d_779.html', url2: 'https://mechcodex.com/reference/copper-tube-dimensions',
+      edition: 'Neither page states the edition; the second says its values are for reference and preliminary work.', fetched: FETCHED_2 },
+    // left out: 4" (the pages print 0.114 and 0.110 in: they disagree)
+    sizes: rows([['1/2"', null, mm(0.625), mm(0.04)], ['3/4"', null, mm(0.875), mm(0.045)], ['1"', null, mm(1.125), mm(0.05)], ['1-1/4"', null, mm(1.375), mm(0.055)], ['1-1/2"', null, mm(1.625), mm(0.06)],
+      ['2"', null, mm(2.125), mm(0.07)], ['2-1/2"', null, mm(2.625), mm(0.08)], ['3"', null, mm(3.125), mm(0.09)], ['3-1/2"', null, mm(3.625), mm(0.1)]]),
+  },
+  {
+    builtin: 'copper-m-b88', region: 'inch', name: 'Copper water tube, type M', standard: 'ASTM B88, type M (seamless copper water tube, nominal sizes; outside diameter = nominal + 1/8 in)', material: 'Copper', joint: 'other', elbow: 1.5,
+    note: 'Outside diameter and wall as two reference pages print them in inches, converted exactly (25.4 mm per inch). Check against your project standard.',
+    source: { url: 'https://www.engineeringtoolbox.com/astm-copper-tubes-d_779.html', url2: 'https://mechcodex.com/reference/copper-tube-dimensions',
+      edition: 'Neither page states the edition; the second says its values are for reference and preliminary work.', fetched: FETCHED_2 },
+    // left out: 1/2" (the pages print 0.025 and 0.028 in: they disagree)
+    sizes: rows([['3/4"', null, mm(0.875), mm(0.032)], ['1"', null, mm(1.125), mm(0.035)], ['1-1/4"', null, mm(1.375), mm(0.042)], ['1-1/2"', null, mm(1.625), mm(0.049)], ['2"', null, mm(2.125), mm(0.058)],
+      ['2-1/2"', null, mm(2.625), mm(0.065)], ['3"', null, mm(3.125), mm(0.072)], ['3-1/2"', null, mm(3.625), mm(0.083)], ['4"', null, mm(4.125), mm(0.095)]]),
+  },
+  {
+    builtin: 'pvc-sch40-d1785', region: 'inch', name: 'PVC pipe, schedule 40', standard: 'ASTM D1785, schedule 40 (PVC plastic pipe, NPS sizes)', material: 'PVC', joint: 'solvent', elbow: 1.5,
+    note: 'Outside diameter and wall as two supplier pages print them in inches, converted exactly (25.4 mm per inch). Check against your project standard.',
+    source: { url: 'https://pipesizing.net/charts/pvc-pipe-sizes', url2: 'https://unitedpipe.com/products/plastic-pipe/pvc-pipe/pvc-pipe-size-chart/',
+      edition: 'Neither page states the edition.', fetched: FETCHED_2 },
+    // left out: 2-1/2" and 5" (second page only) and 8" (the pages print 0.332 and 0.322 in: they disagree)
+    sizes: rows([['1/2"', 15, mm(0.84), mm(0.109)], ['3/4"', 20, mm(1.05), mm(0.113)], ['1"', 25, mm(1.315), mm(0.133)], ['1-1/4"', 32, mm(1.66), mm(0.14)], ['1-1/2"', 40, mm(1.9), mm(0.145)], ['2"', 50, mm(2.375), mm(0.154)],
+      ['3"', 80, mm(3.5), mm(0.216)], ['4"', 100, mm(4.5), mm(0.237)], ['6"', 150, mm(6.625), mm(0.28)], ['10"', 250, mm(10.75), mm(0.365)], ['12"', 300, mm(12.75), mm(0.406)]]),
+  },
+  {
+    builtin: 'pvc-sch80-d1785', region: 'inch', name: 'PVC pipe, schedule 80', standard: 'ASTM D1785, schedule 80 (PVC plastic pipe, NPS sizes)', material: 'PVC', joint: 'solvent', elbow: 1.5,
+    note: 'Outside diameter and wall as two supplier pages print them in inches, converted exactly (25.4 mm per inch). Check against your project standard.',
+    source: { url: 'https://pipesizing.net/charts/pvc-pipe-sizes', url2: 'https://unitedpipe.com/products/plastic-pipe/pvc-pipe/pvc-pipe-size-chart/',
+      edition: 'Neither page states the edition.', fetched: FETCHED_2 },
+    // left out: 2-1/2" and 5" (second page only); 8", 10" and 12" (the pages print different walls)
+    sizes: rows([['1/2"', 15, mm(0.84), mm(0.147)], ['3/4"', 20, mm(1.05), mm(0.154)], ['1"', 25, mm(1.315), mm(0.179)], ['1-1/4"', 32, mm(1.66), mm(0.191)], ['1-1/2"', 40, mm(1.9), mm(0.2)], ['2"', 50, mm(2.375), mm(0.218)],
+      ['3"', 80, mm(3.5), mm(0.3)], ['4"', 100, mm(4.5), mm(0.337)], ['6"', 150, mm(6.625), mm(0.432)]]),
+  },
+  {
+    builtin: 'pe100-sdr11', region: 'metric', name: 'PE 100 pressure pipe, SDR 11', standard: 'ISO 4427-2, PE 100, SDR 11 (PN 16 at 20 °C), minimum wall by outside diameter in mm', material: 'PE 100', joint: 'other', elbow: 1.5,
+    note: 'Outside diameter and wall in millimeters as two supplier pages print them. Check against your project standard.',
+    source: { url: 'https://hdpepipefactory.com/blog/hdpe-pipe-size-chart', url2: 'https://saudipoly.com/en/guides/hdpe-pipe-sizes-sdr-pn-chart',
+      edition: 'Both pages cite ISO 4427-2 without an edition.', fetched: FETCHED_2 },
+    // left out: 32 mm (3.0 and 2.9 mm: the pages disagree); 125, 140, 180, 225 and 280 mm (second page only)
+    sizes: rows([['d20', null, 20, 2], ['d25', null, 25, 2.3], ['d40', null, 40, 3.7], ['d50', null, 50, 4.6], ['d63', null, 63, 5.8], ['d75', null, 75, 6.8], ['d90', null, 90, 8.2], ['d110', null, 110, 10],
+      ['d160', null, 160, 14.6], ['d200', null, 200, 18.2], ['d250', null, 250, 22.7], ['d315', null, 315, 28.6]]),
+  },
+  {
+    builtin: 'pe100-sdr17', region: 'metric', name: 'PE 100 pressure pipe, SDR 17', standard: 'ISO 4427-2, PE 100, SDR 17 (PN 10 at 20 °C), minimum wall by outside diameter in mm', material: 'PE 100', joint: 'other', elbow: 1.5,
+    note: 'Outside diameter and wall in millimeters as two supplier pages print them. Check against your project standard.',
+    source: { url: 'https://hdpepipefactory.com/blog/hdpe-pipe-size-chart', url2: 'https://saudipoly.com/en/guides/hdpe-pipe-sizes-sdr-pn-chart',
+      edition: 'Both pages cite ISO 4427-2 without an edition.', fetched: FETCHED_2 },
+    // left out: 32 mm (second page only); 125, 140, 180, 225 and 280 mm (second page only)
+    sizes: rows([['d40', null, 40, 2.4], ['d50', null, 50, 3], ['d63', null, 63, 3.8], ['d75', null, 75, 4.5], ['d90', null, 90, 5.4], ['d110', null, 110, 6.6], ['d160', null, 160, 9.5], ['d200', null, 200, 11.9],
+      ['d250', null, 250, 14.8], ['d315', null, 315, 18.7]]),
   },
 ];
 /** A starter by its key, as a fresh spec object (check: true; the caller gives it a free id). */

@@ -201,5 +201,59 @@ ok(M.readFixturePorts(C.w()).find((q) => q.id === tap2.id)?.connected, 'undo: co
 C.ed.modelChange(M.changeRun(M.readRuns(C.w()).find((r) => r.system === 'san').guid, { points: [[1000, 1300, 0], [1000, 1300, -400], [3000, 1300, -400]] }), { label: 'Change' });
 ok(!M.readFixturePorts(C.w()).find((q) => q.key === 'c2' && q.owner === drain.owner).connected, 'the drain run moved 100 off the connector: no longer connected');
 
+console.log('== loose fittings (mep/loose-fittings.js, MW.533)');
+const LF = await imp('mep/loose-fittings.js');
+{
+  const fit = (id, at, o = {}) => ({ id, storey: 1, at, size: 0, ports: o.ports === undefined ? [{ at, size: 50, connected: !!o.conn }] : o.ports });
+  const anc = (owner, at) => ({ owner, storey: 1, at });
+  // connected: a port is linked, so never loose even with nothing near
+  ok(LF.findLoose([fit(1, [0, 0, 0], { conn: true })], []).length === 0, 'a fitting with a connected port is not loose');
+  // touching with no links: a run end 30 mm away, within its own size 50
+  ok(LF.findLoose([fit(2, [0, 0, 0])], [anc(9, [30, 0, 0])]).length === 0, 'touching a run end with no links: kept');
+  // standing alone: nearest port 500 mm away
+  ok(LF.findLoose([fit(3, [0, 0, 0])], [anc(9, [500, 0, 0])]).join() === '3', 'standing alone: loose');
+  // its own ports never count; another fitting\'s port does
+  ok(LF.findLoose([fit(4, [0, 0, 0])], [anc(4, [10, 0, 0])]).join() === '4', 'its own port is not a neighbour');
+  ok(LF.findLoose([fit(5, [0, 0, 0])], [anc(6, [10, 0, 100])]).join() === '5', 'out of reach in height: loose');
+  ok(LF.findLoose([fit(5, [0, 0, 0])], [anc(6, [10, 0, 10])]).length === 0, 'another fitting\'s port in reach: kept');
+  // another storey does not count
+  ok(LF.findLoose([fit(7, [0, 0, 0])], [{ owner: 9, storey: 2, at: [0, 0, 0] }]).join() === '7', 'a port on another level is not a neighbour');
+  // no ports: judged at its placement point at the default size
+  ok(LF.findLoose([fit(8, [0, 0, 0], { ports: [] })], []).join() === '8', 'no ports and nothing near: loose');
+  ok(LF.findLoose([fit(8, [0, 0, 0], { ports: [] })], [anc(9, [LF.DEFAULT_SIZE - 1, 0, 0])]).length === 0, 'no ports, a run end inside the default reach: kept');
+  // a model with no links at all, every fitting touching its runs: nothing listed
+  ok(LF.findLoose([fit(10, [0, 0, 0]), fit(11, [1000, 0, 0])], [anc(20, [20, 0, 0]), anc(21, [1010, 0, 0])]).length === 0, 'no links anywhere, all touching: not emptied');
+}
+{
+  // a model drawn here: its fittings belong to their run and are never listed, before and after deleting a run
+  const D = await building();
+  const S = D.levels[0].guid;
+  D.ed.modelChange(M.placeRun({ storey: S, kind: 'pipe', system: 'cw', mat: 'copper', cls: 'L', size: '1/2', points: [[0, 0, 550], [2000, 0, 550], [2000, 2000, 550]] }), { label: 'Pipe run' });
+  D.ed.modelChange(M.placeRun({ storey: S, kind: 'pipe', system: 'hw', mat: 'copper', cls: 'L', size: '1/2', points: [[0, 500, 550], [2000, 500, 550], [2000, 2500, 550]] }), { label: 'Pipe run' });
+  ok(LF.readLoose(D.w()).length === 0, 'drawn here: no loose fittings');
+  D.ed.modelChange(M.removeRuns([M.readRuns(D.w())[0].guid]), { label: 'Delete' });
+  ok(LF.readLoose(D.w()).length === 0, 'drawn here, a run deleted: still none');
+  const CC = await imp('mep/connections.js');
+  ok(!CC.checkConnections(D.w()).issues.some((i) => i.code === 'loose'), 'Check connections shows no loose line for a drawn model');
+}
+{
+  // the made-for-it IFC (tools/bimcraft-test/loose-fixture.mjs): three bends alone; a linked one, a touching one, a valve and a manifold kept
+  const { looseFixtureIfc } = await import(pathToFileURL(path.join(ROOT, 'tools/bimcraft-test/loose-fixture.mjs')).href);
+  const open = async (text) => { const eng = await quiet(IfcModel.create)(WebIFC, null); await quiet((b) => eng.load(b))(new TextEncoder().encode(text)); const ed = new IfcEditor(WebIFC, eng); return { ed, w: () => new ModelWriter(WebIFC, ed.api, ed.mid) }; };
+  const F = await open(await looseFixtureIfc());
+  const found = LF.readLoose(F.w());
+  ok(found.length === 3 && found.every((f) => f.kind === 'BEND'), 'fixture IFC: three loose bends, not the linked, touching, valve or manifold ones', JSON.stringify(found.map((f) => f.kind)));
+  const CC2 = await imp('mep/connections.js');
+  const line = CC2.checkConnections(F.w()).issues.find((i) => i.code === 'loose');
+  ok(line && line.fill.n === 3 && line.ids.length === 3, 'Check connections: one line "Loose fittings: 3"');
+  const n0 = F.ed.changes.length;
+  F.ed.modelChange(LF.removeLoose(found.map((f) => f.id)), { label: 'Remove loose fittings' });
+  ok(F.ed.changes.length === n0 + 1 && LF.readLoose(F.w()).length === 0 && danglingRefs(dec(F.ed.save())).length === 0, 'removed in one undo step, nothing dangling');
+  F.ed.undo();
+  ok(LF.readLoose(F.w()).length === 3, 'one Undo brings all three back');
+  const F2 = await open(await looseFixtureIfc({ nolinks: true }));
+  ok(LF.readLoose(F2.w()).length === 0 && !CC2.checkConnections(F2.w()).issues.some((i) => i.code === 'loose'), 'no port links, every fitting touching: nothing listed');
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -4,7 +4,7 @@
  * mountRsuRoof(ctx) is called once by mountRes(); ctx carries what the closure shared with this code: values by name, and
  * accessors for the variables mountRes() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
-import { placeRoofPlane, planeFrame, changeRoofPlane } from './res-roofplane.js';
+import { placeRoofPlane, planeFrame, changeRoofPlane, glazingOf } from './res-roofplane.js';
 import { fmtPitch, parsePitch, fmtArea } from './model-units.js';
 import { el } from './ui-util.js';
 
@@ -73,6 +73,18 @@ export function mountRsuRoof(ctx) {
     const P = rp.points;
     let a = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; a += p[0] * q[1] - p[1] * q[0]; }
     kit.rows.push(el('dt', {}, t('res.rp.area')), el('dd', {}, fmtArea(Math.abs(a / 2) / Math.cos(rp.pitch * ctx.D2R), ctx.A.units())));
+    // MW.367: a glazed roof: panes between bars (spacing along the eave and up the slope, bar width and depth)
+    const gl = el('input', { type: 'checkbox', checked: !!rp.glazed, 'data-mp-rpglazed': '' });
+    gl.addEventListener('change', () => run({ glazed: gl.checked ? {} : null }));
+    kit.field(t('res.rp.glazed'), el('label', {}, gl, ' ' + t('res.rp.glazed.on')));
+    if (rp.glazed) {
+      kit.field(t('res.rp.bars.along'), kit.lenInput(rp.glazed.along, 'data-mp-rpbaralong', (mm) => run({ glazed: { along: mm } }), { min: 100 }));
+      kit.field(t('res.rp.bars.across'), kit.lenInput(rp.glazed.across, 'data-mp-rpbaracross', (mm) => run({ glazed: { across: mm } }), { min: 100 }));
+      kit.field(t('res.rp.bar.width'), kit.lenInput(rp.glazed.barW, 'data-mp-rpbarw', (mm) => run({ glazed: { barW: mm } }), { min: 5 }));
+      kit.field(t('res.rp.bar.depth'), kit.lenInput(rp.glazed.barD, 'data-mp-rpbard', (mm) => run({ glazed: { barD: mm } }), { min: 5 }));
+      const g = glazingOf(rp);
+      if (g && !g.error) kit.rows.push(el('dt', {}, t('res.rp.panes')), el('dd', { 'data-mp-rppanes': '' }, t('res.rp.panes.v', { n: g.count, cols: g.cols, rows: g.rows, w: L(g.paneW), h: L(g.paneH) })));
+    }
     return { title: t('res.roofplane') };
   }
 

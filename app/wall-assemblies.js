@@ -5,6 +5,7 @@ import { ids, val } from './ifc-util.js';
 import { normalizeLayer, VENTILATION, writeMaterialLayers } from './project-materials.js';
 import { t as tr } from './i18n.js';
 import { checkRecordVersion, parseRecord, recordError, recordProperties } from './record-contract.js';
+import { cleanShowOn, cleanShowAs, showOnText } from './through-show.js';   // MW.321
 import { isLod, LOD_PROPERTY } from './walls/lod.js';   // 0.10 BK.16
 import { cleanTypeData } from './quantities/typedata.js';   // 0.10 BK.40
 export const ASSEMBLY_PSET = 'CadCraft_WallType';
@@ -50,7 +51,7 @@ export function validateAssembly(input) {
   // 0.10 BK.40 (bk-quantities-10): the type's takeoff data (unit, mortar, rate; quantities/typedata.js); no field when nothing was entered
   const takeoff = cleanTypeData(input.takeoff);
   if (takeoff.errors.length) fail(tr('wall.err.takeoff.' + takeoff.errors[0]));
-  return { version: 1, key: input.key, name, exterior: input.exterior === true, layers, custom: true, ...(input.lod != null ? { lod: input.lod } : {}), ...(takeoff.data ? { takeoff: takeoff.data } : {}) };
+  return { version: 1, key: input.key, name, exterior: input.exterior === true, layers, custom: true, ...(input.lod != null ? { lod: input.lod } : {}), ...(showOnText(input.showOn) ? { showOn: cleanShowOn(input.showOn) } : {}), ...(cleanShowAs(input.showAs) ? { showAs: cleanShowAs(input.showAs) } : {}), ...(takeoff.data ? { takeoff: takeoff.data } : {}) };
 }
 export function readAssemblyRecords(w, kind = 'wall') {
   if (!w) return [];

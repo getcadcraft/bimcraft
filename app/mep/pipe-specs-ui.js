@@ -60,7 +60,7 @@ export function mountPipeSpecs(modelUi) {
     }
     function sizeRow(z = {}) {
       const inp = (k, val, size, label) => el('input', { type: 'text', className: 'bc-input' + (k === 'name' || k === 'pn' ? '' : ' bc-num'), size, value: val, 'data-pspec-c': k, 'aria-label': label });
-      const x = el('button', { type: 'button', className: 'bc-pspec-x', 'data-pspec-delrow': '', 'aria-label': t('mep.spec.row.remove'), title: t('mep.spec.row.remove') }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' }));
+      const x = el('button', { type: 'button', className: 'bc-pspec-x btn-icon-cc', 'data-pspec-delrow': '', 'aria-label': t('mep.spec.row.remove'), title: t('mep.spec.row.remove') }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' }));
       const od = inp('od', num(z.od), 7, t('mep.spec.c.od')), wall = inp('wall', num(z.wall), 6, t('mep.spec.c.wall')), id = inp('id', num(z.id), 7, t('mep.spec.c.id'));
       // typing OD or wall fills the inside diameter; typing the inside diameter fills the wall
       const calc = (from) => { const o = lengthMm(od.value, 'mm'), w = lengthMm(wall.value, 'mm'), i = lengthMm(id.value, 'mm'); if (from === 'id' && o > 0 && i > 0 && i < o) wall.value = num((o - i) / 2); else if (o > 0 && w > 0 && o - 2 * w > 0) id.value = num(o - 2 * w); };
@@ -90,7 +90,7 @@ export function mountPipeSpecs(modelUi) {
         el('div', { className: 'bc-pspec-fields' },
           f('name', t('mep.spec.f.name'), txt('name', s.name, 28), true), f('standard', t('mep.spec.f.standard'), txt('standard', s.standard, 40), true),
           f('material', t('mep.spec.f.material'), txt('material', s.material, 20)),
-          f('joint', t('mep.spec.f.joint'), el('select', { className: 'bc-mb-select', 'data-pspec-f': 'joint' }, ...JOINTS.map((j) => el('option', { value: j, selected: j === s.joint }, t('mep.spec.joint.' + j))))),
+          f('joint', t('mep.spec.f.joint'), el('select', { className: 'bc-mb-select field-cc', 'data-pspec-f': 'joint' }, ...JOINTS.map((j) => el('option', { value: j, selected: j === s.joint }, t('mep.spec.joint.' + j))))),
           f('roughness', t('mep.spec.f.roughness'), txt('roughness', num(s.roughness), 7)), f('insulation', t('mep.spec.f.insulation'), txt('insulation', s.insulation ? num(s.insulation) : '', 6)),
           f('elbow', t('mep.spec.f.elbow'), txt('elbow', num(s.elbow), 4)),
           el('label', { className: 'bc-pspec-f bc-pspec-inline' }, chk('tees', s.tees), el('span', {}, t('mep.spec.f.tees'))), el('label', { className: 'bc-pspec-f bc-pspec-inline' }, chk('reducers', s.reducers), el('span', {}, t('mep.spec.f.reducers'))),
@@ -120,8 +120,8 @@ export function mountPipeSpecs(modelUi) {
     const withFreeId = (spec) => ({ ...spec, id: duplicateSpec(spec, ids(), '').id });
 
     // ---- the commands on the left ----
-    const btn = (key, attr, fn, title) => { const b = el('button', { type: 'button', className: 'btn-line btn-sm-cc', [attr]: '', title: title || null }, t(key)); b.addEventListener('click', fn); return b; };
-    const starter = el('select', { className: 'bc-mb-select', 'data-pspec-starter': '', 'aria-label': t('mep.spec.starter') }, el('option', { value: '' }, t('mep.spec.starter')), ...STARTER_SPECS.map((s) => el('option', { value: s.builtin }, s.name)));
+    const btn = (key, attr, fn, title) => { const b = el('button', { type: 'button', className: 'btn-line btn-sm-cc' + (attr === 'data-pspec-del' ? ' btn-danger' : ''), [attr]: '', title: title || null }, t(key)); b.addEventListener('click', fn); return b; };
+    const starter = el('select', { className: 'bc-mb-select field-cc', 'data-pspec-starter': '', 'aria-label': t('mep.spec.starter') }, el('option', { value: '' }, t('mep.spec.starter')), ...[['inch', 'mep.spec.region.inch'], ['metric', 'mep.spec.region.metric']].map(([r, k]) => el('optgroup', { label: t(k) }, ...STARTER_SPECS.filter((s) => s.region === r).map((s) => el('option', { value: s.builtin }, s.name)))));
     starter.addEventListener('change', () => { const raw = starterSpec(starter.value); starter.value = ''; if (!raw) return; const c = cleanSpec(raw); if (c.error) { say(errText(c)); return; } add(withFreeId(c.spec)); say(t('mep.spec.starter.added', { name: c.spec.name }), false); });
     const file = el('input', { type: 'file', accept: '.json,.csv,.txt,.tsv,application/json,text/csv', hidden: true, 'data-pspec-file': '' });
     const takeText = (text, name) => {
@@ -133,7 +133,7 @@ export function mountPipeSpecs(modelUi) {
       say(t('mep.spec.imported.rows', { n: r.spec.sizes.length }) + (r.notes.length ? ' ' + r.notes.map((n) => t(n.key, n.fill)).join(' ') : ''), false);
     };
     file.addEventListener('change', async () => { const fl = file.files?.[0]; file.value = ''; if (!fl) return; if (fl.size > SPEC_LIMITS.bytes) { say(t('mep.spec.err.big')); return; } takeText(await fl.text(), fl.name); });
-    const unitSel = el('select', { className: 'bc-mb-select', 'data-pspec-unit': '', 'aria-label': t('mep.spec.unit') }, el('option', { value: 'mm' }, t('mep.spec.unit.mm')), el('option', { value: 'in' }, t('mep.spec.unit.in')));
+    const unitSel = el('select', { className: 'bc-mb-select field-cc', 'data-pspec-unit': '', 'aria-label': t('mep.spec.unit') }, el('option', { value: 'mm' }, t('mep.spec.unit.mm')), el('option', { value: 'in' }, t('mep.spec.unit.in')));
     const paste = el('textarea', { className: 'bc-input bc-pspec-paste', rows: 4, 'data-pspec-paste': '', placeholder: t('mep.spec.paste.hint'), 'aria-label': t('mep.spec.paste') });
     const pasteBox = el('div', { className: 'bc-pspec-pastebox', hidden: true }, paste, el('p', { className: 'bc-lib-actions' }, el('label', {}, el('span', { className: 'bc-sub' }, t('mep.spec.unit')), ' ', unitSel), btn('mep.spec.paste.go', 'data-pspec-pastego', () => { if (!paste.value.trim()) return; takeText(paste.value, t('mep.spec.pasted')); if (!err.classList.contains('bc-input-err')) { paste.value = ''; pasteBox.hidden = true; } })));
     const save = (text, name, type) => A.host.download(name, text, type);

@@ -76,5 +76,10 @@
   "preview.label": "Skan təkliflərini göstər",
   "preview.clear": "Skan təkliflərini təmizlə",
   "accept.label": "Skandan divarlar, açılışlar və döşəmələr",
-  "disclaimer": "Bunlar skandan alınmış təkliflərdir, binayla yoxlanmalıdır. Yalnız düzbucaqlı otaqlar oxunur. Skandakı kölgə açılış kimi görünür, yalnız bir tərəfdən görünən divarın ölçülə bilən qalınlığı olmur. Planalma deyil."
+  "disclaimer": "Bunlar skandan alınmış təkliflərdir, binayla yoxlanmalıdır. Yalnız düzbucaqlı otaqlar oxunur. Skandakı kölgə açılış kimi görünür, yalnız bir tərəfdən görünən divarın ölçülə bilən qalınlığı olmur. Planalma deyil.",
+  "act.proposeall": "Bütün mərtəbələri təklif et",
+  "sec.ceilings": "Tavanlar",
+  "col.ceiling": "Tavan",
+  "done.proposeall": "{n} mərtəbə oxunub: {w} divar, {o} açılış, {f} döşəmə və {c} tavan təklif edildi. Hələ heç nə çəkilməyib.",
+  "all.note": "İşarələnmiş «Qəbul et» bütün {n} mərtəbəni bir geri qaytarma addımında çəkir. Təkliflərini yoxlamaq üçün yuxarıdan mərtəbə seçin."
 }

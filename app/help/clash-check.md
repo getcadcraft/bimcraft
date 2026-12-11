@@ -50,7 +50,7 @@ Several clashes with one cause can be handled as one group. A group has a name, 
 - {{ui:Group by nearby}}: clashes within the distance you type, in meters, of each other (one after another) go together.
 - By hand: tick the clashes in the list, type a name and click {{ui:Group picked clashes}}.
 - {{ui:Show}} on a group shows all its elements. Setting a group to approved approves all its clashes. A group whose clashes are all gone turns resolved by itself.
-- {{ui:Make issues from the groups (BCF)}} adds one issue for each group, with its clashes listed in the description, to the {{ui:Issues}} tab and saves a BCF file. A clash outside every group is an issue of its own; approved clashes are left out.
+- {{ui:Make issues}} adds one issue for each group, with its clashes listed in the description and a view of its elements, to the {{ui:Issues}} tab; {{ui:Make issues from the groups (BCF)}} does the same and also saves those issues as a BCF file. A clash outside every group is an issue of its own; approved clashes are left out. Running either again updates the same issues. See [Issues and BCF files](topic:issues-bcf#make-issues-from-a-check).
 
 ## What you should see
 

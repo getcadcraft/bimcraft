@@ -13,7 +13,7 @@ Add stairs between levels and railings where people need them. A stair works out
 ## Draw a stair
 
 1. On the level the stair starts from, turn on {{ui:Draw}} and choose {{ui:Stair}} (in the **Stairs and ramps** menu of the Draw group: Stair and Ramp share one menu, both unchanged).
-2. Choose the kind — **Straight**, **L with a landing**, **U with a landing** or **L with winders** — which way it **turns**, its **width** and where its **handrails** go.
+2. Choose the kind — **Straight**, **L with a landing**, **U with a landing**, **L with winders**, **Spiral** or **Curved** (each has its own section below; **Steel** is in its own section too) — which way it **turns**, its **width** and where its **handrails** go.
 3. Click where the stair starts: the middle of the front edge of the bottom step.
 4. Move the pointer the way the stair goes up; the steps follow it, with the number of risers and treads. It snaps to the walls and to 15° steps; hold {{key:Shift}} to keep it square.
 5. Click. {{key:Esc}} starts again.
@@ -33,6 +33,21 @@ It starts 30" wide (the tread, from the post to the outside), with a 4½" post. 
 
 In **Properties** a spiral stair adds **Center post**, its diameter. The **Tread** field is measured on the walk line. Its checks are labeled defaults for spiral stairs: 26" clear width, at least 6¾" of tread on the walk line, risers at most 9½" and handrails 34"–38". They are not engineering; the building official decides.
 
+## Draw a curved stair
+
+A curved stair sweeps along an arc without winding round a post. It is a quicker, checked way to draw what a sketched stair can also follow.
+
+1. Choose {{ui:Stair}} in the **Stairs and ramps** menu of the Draw group, then choose **Curved** as the kind, and set its **width** and where its **handrails** go.
+2. Click where it starts: a point on the **walk line**, in the middle of the bottom step's front edge.
+3. Click a point on the walk line part of the way round.
+4. Click where it ends. The steps follow the pointer, with the number of risers and treads.
+
+The three points make a circle, and the stair runs along it from the first point through the second to the third, so it can turn left or right. The walk line is 12" out from the inner edge, the same rule as for a spiral stair, and the stair is as wide as you set outward from the inner edge. The risers are worked out from the floor-to-floor height as for the other kinds. The walk line is cut into equal steps, so each tread tapers: it is narrower at the inner edge than on the walk line. Handrails follow both edges. If the walk line is within 12" of the center, the arc is refused: make it wider.
+
+In **Properties** a curved stair shows the **going on the walk line**, the **going at the narrow end** and the **inner radius**, and has **Landing after risers**: a level landing, two steps wide, after that many risers (0 for none). The going on the walk line is checked against the rule set you have ticked, like any stair. The narrow end is checked against the least tread of a spiral stair, 6¾". **Check design** lists a tighter arc than that as a narrow end. Both are labeled defaults, not engineering; your building official decides what applies. A curved stair is saved as an IFC stair of the curved run type, its flights as curved flights.
+
+Untested: a curved stair with winders, and with very tight curves and railings.
+
 ## How the steps are worked out
 
 The height between the level's floor and the level above is split into equal risers no higher than 7¾", and each tread is 10" deep (both can be changed in **Properties**). A landing counts as one step; winders are three steps fanned around the inside corner. Change a level's height and every stair that climbs to the level above is worked out again; a stair that goes **up a rise** keeps its rise.
@@ -44,6 +59,18 @@ The height between the level's floor and the level above is split into equal ris
 ## Change a stair
 
 Pick it (click it on the plan or in the 3D view) and change in **Properties**: its kind and turn, width, highest riser, tread depth, handrails and their height, and **Cut the floor above** for the stairwell. The risers and treads it ended up with are shown underneath.
+
+## Check stairs
+
+With the {{ui:Building regulations}} add-on on, {{ui:Check stairs}} lists every stair of the model in one table. Open it from the {{ui:Regulations}} tab or from the row of options of the {{ui:Stair}} tool. The line at the top names the pack and its edition.
+
+Each stair shows its riser, going, width, pitch, 2R + G (twice the riser plus the going), headroom and landing, and handrail or flight where the pack has such a rule. Under each figure is the limit and one of {{ui:meets}}, {{ui:fails}} or {{ui:not in this pack}}. The headroom is the least clear height over the steps, up to the floors and ceilings above. With no pack ticked the table uses BimCraft's built-in limits and says so. With several packs ticked it uses the strictest limit.
+
+- Click a row to select the stair and zoom to it.
+- {{ui:Select failing}} selects every stair with at least one figure that fails.
+- {{ui:Fit to the rules}} works on the selected stairs. It changes the number of risers, the going and, when the stair is narrower than the least width of the ticked rules, the width: it takes the fewest risers that meet the riser, going, pitch and 2R + G rules. The whole change is one Undo step. A stair can become longer, but not run into a wall it does not touch now; when there is no room, the stair is left as it is and the line under the buttons says why. A narrow straight, L, U or winder stair is widened to the least width: to its free side when a wall is close on the other, evenly about its centre line when both are free; it never grows into a wall it does not touch now, and when there is no room to widen the stair is left as it is. Railings and the opening in the slab follow, as when you change the width in Properties. Spiral and curved stairs are not widened. Headroom, landing and handrail are not changed.
+
+A spiral stair is listed with its going measured on the walking line, and is judged by the pack's general stair rules; the place may allow a spiral other sizes. A stair that was not made with the Stair tool (from another program, or the steel stair generator) is listed as not checked. The list advises: it never stops you drawing or saving.
 
 ## How stairs are drawn in a view
 
@@ -87,7 +114,8 @@ Choose **Fence** in the same Rail or half wall tool, set its height (1800 mm to 
 - The fence gets a post at each end and each corner, and a post at most every 2.4 m between them. A panel fence has a panel between posts; a rail fence has two rails; a picket fence has pickets between two rails. These sizes are usual choices, not a code requirement: local rules limit a fence's height.
 - Each part is its own element: posts, rails and pickets are IFC members, each panel an IFC railing. Every part carries the property set {{ui:CadCraft_Fence}} (the fence's name, the part and the type). The whole fence is one undo step.
 - **Fence type from the Library (Types, Barriers)** takes a fence type's style, height, post spacing and rails. Fence types are Library Types in the category Barriers with the sub-type fence. Choose one the Library lists, or **From a Library item file…** to read a fence type you saved from the Library. While a type is chosen its height is used, not the height field. Guard, handrail, balustrade and road guardrail types in Barriers are not used by the Railing tool yet.
-- Not drawn here: gates (the generator in CivilCraft lays them out) and terrain (the fence stands on the level).
+- **On sloping ground** choose {{ui:Follows the slope}} (each panel runs parallel to the ground between its posts) or {{ui:Stepped}} (each panel is level and steps down). When the model has the site's ground, the posts stand on the finished ground and the fence is made again when the ground changes; with no ground the fence stands on the level, as before. A gap under a panel over the limit, or ground above a panel's bottom, is listed in Problems. See [The site's ground, the building pad and paving](topic:terrain).
+- Not drawn here: gates (the generator in CivilCraft lays them out).
 
 ## Draw a steel stair
 

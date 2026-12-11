@@ -78,17 +78,17 @@ export function mountXrPaint(ctx) {
         isHidden: pick.hidden ? null : (key) => ctx.viewer.vis.state(key) === HIDDEN,
         progress: (d, n) => status(t('dae.progress', { done: d.toLocaleString(), total: n.toLocaleString() })),
       });
-      let file;
+      // MW.329: the bytes are made once; the review (Settings › Review exports before download) shows them, Download saves that same buffer
+      let file, bytes, mime;
       if (pick.format === 'kmz' && placed) {
         const { zip } = await import('./bcf.js');
-        file = base + '.kmz';
-        fileHost.download(new Blob([D.bimKmz(text, placed, { name: base, zip })], { type: 'application/vnd.google-earth.kmz' }), file, 'application/vnd.google-earth.kmz');
-      } else {
-        file = base + '.dae';
-        fileHost.download(new Blob([text], { type: 'model/vnd.collada+xml' }), file, 'model/vnd.collada+xml');
-      }
-      window.bimcraftDae.last = { file, report, geo: placed, pick, bytes: text.length };
-      status(placed ? t('dae.done.geo', { name: file, n: report.elements, mats: report.materials, lat: f6(placed.lat), lon: f6(placed.lon) }) : t('dae.done', { name: file, n: report.elements, mats: report.materials }));
+        file = base + '.kmz'; mime = 'application/vnd.google-earth.kmz'; bytes = D.bimKmz(text, placed, { name: base, zip });
+      } else { file = base + '.dae'; mime = 'model/vnd.collada+xml'; bytes = new TextEncoder().encode(text); }
+      const doneText = placed ? t('dae.done.geo', { name: file, n: report.elements, mats: report.materials, lat: f6(placed.lat), lon: f6(placed.lon) }) : t('dae.done', { name: file, n: report.elements, mats: report.materials });
+      const hid = (key) => ctx.viewer.vis.state(key) === HIDDEN;
+      const { reviewFlow } = await import('./export-review-flow.js');
+      const res = await reviewFlow({ format: pick.format === 'kmz' && placed ? 'kmz' : 'dae', name: file, mime, bytes, report: { ...report, format: pick.format === 'kmz' && placed ? 'KMZ (Collada)' : 'Collada', version: '1.4.1', units: 'm', up: 'Z', objects: report.elements }, models, viewer: ctx.viewer, settings: ctx.settings, saveSettings: ctx.saveSettings, fileHost, status, spaces: !!pick.spaces, isOut: pick.hidden ? null : (key) => (hid(key) ? 'hidden' : null), doneText });
+      window.bimcraftDae.last = { file, report, geo: placed, pick, bytes: bytes.length, review: res };
     } catch (err) { status(t('dae.failed', { why: String(err.message || err) }), true); }
   }
 
@@ -193,12 +193,16 @@ export function mountXrPaint(ctx) {
   async function renderWalkVideo(walk) {
     if (!ctx.viewer || ctx.mode !== 'ifc' || ctx.viewer.box.isEmpty() || !walk || !walk.pts || walk.pts.length < 2) { status(t('ui.render.none'), true); return; }
     ctx.modelUi?.need3d();
-    const [{ openVideoDialog }, { viewAt }, H] = await Promise.all([import('./render/video-ui.js'), import('./views-bim.js'), renderHooks()]);
+    const [{ openVideoDialog }, { viewAt }, H, { readAllDoors }] = await Promise.all([import('./render/video-ui.js'), import('./views-bim.js'), renderHooks(), import('./walk-doors.js')]);
     const C = frameC(), end = walk.pts[walk.pts.length - 1].t;
+    // MW.70: the doors open for the walk's eye as they do in Walk; with Doors open by themselves off they stay as modelled
+    const eyeAt = (sec) => { const at = viewAt(walk, sec), p = fromIfcPoint(C, at.pos), d = fromIfcDir(C, at.dir); return { x: p[0], y: p[1], z: p[2], fx: d[0], fz: d[2] }; };
     openVideoDialog({
       scene: (st) => {
-        const sc = H.scene(st);
+        const auto = root.querySelector('[data-walk-doors]')?.checked !== false;
+        const sc = H.doorScene(st, auto ? readAllDoors(models.length ? models : [cur()].filter(Boolean)) : [], eyeAt, end, auto);
         sc.frameAt = (sec) => ({
+          matrices: sc.doorsAt?.(sec),
           camera(aspect) {
             const at = viewAt(walk, sec), pos = fromIfcPoint(C, at.pos), dir = fromIfcDir(C, at.dir), c = ctx.viewer.camera.clone();
             c.position.set(pos[0], pos[1], pos[2]); c.up.set(0, 1, 0); c.lookAt(pos[0] + dir[0], pos[1] + dir[1], pos[2] + dir[2]);
@@ -231,6 +235,8 @@ export function mountXrPaint(ctx) {
         viewer: () => ctx.viewer,
         editor: () => (ctx.mode === 'ifc' ? ctx.editor : null),
         frameC,
+        crop: { get: () => ctx.pc?.crop?.(), set: (c) => ctx.pc?.setCrop?.(c) },   // 0.14: a saved view keeps the point cloud's crop box
+        phase: { get: () => ctx.phasesUi?.state?.view || 'all', set: (m) => ctx.phasesUi?.setView?.(m) },   // 0.14 MW.548: a saved view keeps its phase view
         stopWalk: () => { if (ctx.walking) walkOff(); },
         status: (text, isError, fade) => status(text, isError, fade),
         afterEdit: () => renderChanges(),
@@ -260,9 +266,10 @@ export function mountXrPaint(ctx) {
         progress: (d, n) => status(t('dae.progress', { done: d.toLocaleString(), total: n.toLocaleString() })),
       });
       const file = base + '.fbx';
-      fileHost.download(new Blob([bytes], { type: 'application/octet-stream' }), file, 'application/octet-stream');
-      window.bimcraftFbx.last = { file, report, bytes: bytes.length };
-      status(t('fbx.done', { name: file, n: report.elements, storeys: report.storeys, mats: report.materials, tris: report.triangles.toLocaleString() }));
+      const doneText = t('fbx.done', { name: file, n: report.elements, storeys: report.storeys, mats: report.materials, tris: report.triangles.toLocaleString() });
+      const { reviewFlow } = await import('./export-review-flow.js');   // MW.329: prepare, review, then download the same bytes
+      const res = await reviewFlow({ format: 'fbx', name: file, mime: 'application/octet-stream', bytes, report: { ...report, format: 'FBX', version: '7.4 binary', units: 'm', up: 'Y', objects: report.elements }, models, viewer: ctx.viewer, settings: ctx.settings, saveSettings: ctx.saveSettings, fileHost, status, spaces: false, isOut: (key) => (ctx.viewer.vis.state(key) === HIDDEN ? 'hidden' : null), doneText });
+      window.bimcraftFbx.last = { file, report, bytes: bytes.length, review: res };
     } catch (err) { status(t('fbx.failed', { why: String(err.message || err) }), true); }
   }
 

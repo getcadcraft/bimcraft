@@ -17,6 +17,7 @@ import { typeName } from './model-walls.js';
 import { materialBackground } from './project-materials.js';
 import { mergeSchedules } from './imported-docs.js';   // #1993
 import { openedSchedules } from './imported-host.js';
+import { envelopeFor, decorateEnvelope, ENV } from './envelope-schedule-ui.js';   // 0.14 MW.326
 
 export function mountMuiSchedules(mc) {
   const { ui, S, exts, PR, ed, kb, projectWallType, host } = mc;
@@ -65,6 +66,7 @@ export function mountMuiSchedules(mc) {
       const L = (mm) => fmtLen(mm, S.units), A2 = (mm2) => fmtArea(mm2, S.units);
       mergeSchedules(all, openedSchedules(host, { skip, levels: S.data?.levels || [], fmtLen: L, fmtArea: A2, units: S.units }), { fmtLen: L, fmtArea: A2, t });
     } catch (e) { console.error(e); }
+    try { const e = envelopeFor(host, { fmtArea: (mm2) => fmtArea(mm2, S.units) }); all.envelope = e; } catch (e) { console.error(e); }   // 0.14 MW.326: the Envelope schedule, from the loads' own rows
     for (const x of exts) x.scheduleColumns?.(all);   // 0.10 BK.94: optional classification columns (classify-ui.js)
     return all;
   }
@@ -72,7 +74,8 @@ export function mountMuiSchedules(mc) {
     if (!ui.sched || !S.on || !S.data) return;
     const all = scheduleData(), sc = all[S.sched];
     for (const key of ['assemblies','materialLegend']) if (!ui.schedKind.querySelector('option[value="'+key+'"]')) ui.schedKind.append(el('option', {value:key}, all[key].title));
-    for (const key of ['wfaces', 'wfacetotals', 'wfacerooms']) if (all[key] && !ui.schedKind.querySelector('option[value="'+key+'"]')) ui.schedKind.append(el('option', {value:key}, all[key].title));   // 0.11 BK.130: the wall-face finish schedules (only when the file has wall finishes)
+    for (const key of ['wfaces', 'wfacetotals', 'wfacerooms', 'sweeps']) if (all[key] && !ui.schedKind.querySelector('option[value="'+key+'"]')) ui.schedKind.append(el('option', {value:key}, all[key].title));   // 0.11 BK.130: the wall-face finish schedules (only when the file has wall finishes)
+    if (!ui.schedKind.querySelector('option[value="envelope"]')) ui.schedKind.append(el('option', { value: 'envelope', 'data-envelope': '' }, t('env.title')));   // 0.14 MW.326
     if (all.regs && !ui.schedKind.querySelector('option[value="regs"]')) ui.schedKind.append(el('option', {value:'regs', 'data-rules': ''}, all.regs.title));   // 0.8 REG.1: the regulations add-on's entry
     if (!sc) return;
     // a row picks what it lists
@@ -81,6 +84,7 @@ export function mountMuiSchedules(mc) {
     const keysOf = (i) => {
       if (sc.rowInfo || S.sched === 'regs') return [];
       if (xs) return xs.scheduleKeys(S.sched, i) || [];
+      if (S.sched === 'envelope') return [];
       if (S.sched === 'doors' || S.sched === 'windows') { const kind = S.sched === 'doors' ? 'door' : 'window'; const list = S.data.openings.filter((o) => o.kind === kind); const byRow = sc.rows[i][0]; const o = list.find((x) => x.mark === byRow); return o ? [k + o.id] : []; }
       if (S.sched === 'walls') { const name = sc.rows[i][0]; return S.data.walls.filter((w) => (projectWallType(w.typeKey) ? typeName(projectWallType(w.typeKey)) : w.typeName) === name).map((w) => k + w.id); }
       const sp = (S.data.derived?.spaces || []).find((x) => x.number === sc.rows[i][0]); return sp ? [k + sp.id] : [];
@@ -106,7 +110,18 @@ export function mountMuiSchedules(mc) {
     }},t('model.sch.full')):null;
     ui.sched.replaceChildren(...(sc.note?[el('p',{className:'bc-muted','data-schedule-note':''},sc.note)]:[]),...(expand?[expand]:[]), sc.rows.length ? table : el('p', { className: 'bc-muted' }, t('model.sch.none')));
     for (const x of exts) x.scheduleRendered?.(S.sched, sc, ui.sched);   // 0.10 BK.149 / BK.142 (schedule-layouts-ui.js): the office layout, set-ups, figure links
+    if (S.sched === 'envelope') decorateEnvelope(sc, ui.sched, { host, fmtArea: (mm2) => fmtArea(mm2, S.units), rerender: () => renderSchedule() });   // 0.14 MW.326: after the layouts drew the table
   }
 
+  // 0.14 MW.326: the loads panel's "Envelope schedule" / "Show in schedule": Draw on, this schedule picked, filtered to a room when one was named
+  globalThis.addEventListener?.('cc-bimcraft-envelope', (ev) => {
+    if (!S.on && ui.toggle) ui.toggle.click();
+    if (!S.on) return;
+    ENV.filter = { level: '', kind: '', facing: '', room: String(ev.detail?.room ?? '') };
+    S.sched = 'envelope';
+    renderSchedule();
+    if (ui.schedKind) ui.schedKind.value = 'envelope';
+    ui.schedSec?.scrollIntoView?.({ block: 'nearest' });
+  });
   return { regsSource, scheduleData, renderSchedule };
 }

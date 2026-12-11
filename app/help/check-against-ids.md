@@ -18,6 +18,10 @@ An IDS (Information Delivery Specification, a buildingSMART standard) is the lis
 4. Read the result: each specification with {{ui:Pass}} or {{ui:Fail}} and how many elements it applies to.
 5. Open Problems ({{key:Ctrl+Shift+M}}) and click a failure to pick the element and zoom to it.
 
+## Turn failures into issues
+
+Click {{ui:Make issues}} under the result to write one issue for each failing specification into the {{ui:Issues}} tab, with the failing elements and a view of them, ready to assign and save as BCF. Running it again updates the same issues. See [Issues and BCF files](topic:issues-bcf#make-issues-from-a-check).
+
 ## What you should see
 
 - One warning per element and requirement it misses, with the specification's name, what the IDS asks for and what the element has.

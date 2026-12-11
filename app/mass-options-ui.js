@@ -78,6 +78,7 @@ export function mountMassOptions(host) {
         b('massopt.rename', 'data-massopt-rename', () => { S.rename = o.guid; render(); }),
         // a mass whose building has exactly its floors as storeys (a CivilCraft site study) is developed the 0.7 way; a kept option gets the levels it needs
         b('massopt.develop', 'data-massopt-develop', () => run(o.storeys.length === o.floors ? developMass({ guid: o.guid }) : developOption(o.guid), t('mass.develop.label', { name: o.option }), t('massopt.developed', { name: o.option }))),
+        b('appr.open.row', 'data-massopt-appraise', () => window.bimcraftAppraisal?.open('opt:' + o.guid)),   // 0.14 MW.132
         b('massopt.remove', 'data-massopt-remove', () => run(removeMassOption(o.guid), t('massopt.remove.label', { name: o.option })))));
   }
   function render() {
@@ -110,7 +111,7 @@ export function mountMassOptions(host) {
     applyHide();
   }
   // an edit, undo, redo or open elsewhere: the list follows while its section is open (bimcraft.js renderChanges calls changed())
-  const changed = () => { if (box.closest('details')?.open) { try { render(); } catch (e) { /* nothing to show yet */ } } else { read(); applyHide(); } };
+  const changed = () => { window.bimcraftAppraisal?.changed(); if (box.closest('details')?.open) { try { render(); } catch (e) { /* nothing to show yet */ } } else { read(); applyHide(); } };
   box.closest('details')?.addEventListener('toggle', (ev) => { if (ev.target.open) render(); });
   window.addEventListener('bimcraft-units', () => { if (box.closest('details')?.open) render(); });
   const api = { render, changed, sets: () => { read(); return S.sets; }, state: S, fromFile };

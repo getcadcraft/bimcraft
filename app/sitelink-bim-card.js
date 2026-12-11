@@ -58,13 +58,13 @@ export function createOwned(env) {
     if (kind === 'wall') {
       const inp = el('input', { type: 'number', step: 'any', min: '0', value: String(data.thickness), className: 'form-control form-control-sm', 'data-sl-wall-thickness': true, style: 'width:6rem' });
       return el('span', { className: 'd-inline-flex gap-1 align-items-center' }, el('label', {}, t('sl.b.wall.thickness') + ' '), inp,
-        el('button', { type: 'button', className: 'btn btn-sm btn-outline-primary', 'data-sl-ask': true, onClick: () => { const v = Number(inp.value); if (v > 0) ask(id, { thickness: v }); } }, t('sl.b.ask', { app: t('sl.b.civil') })));
+        el('button', { type: 'button', className: 'btn-line btn-xs-cc', 'data-sl-ask': true, onClick: () => { const v = Number(inp.value); if (v > 0) ask(id, { thickness: v }); } }, t('sl.b.ask', { app: t('sl.b.civil') })));
     }
     if (kind === 'lot') {
       const region = el('select', { className: 'form-select form-select-sm', 'data-sl-lot-region': true, style: 'width:auto' }, ...REGIONS.map((r) => el('option', { value: r, selected: r === data.opts.region }, t('sl.b.region.' + r))));
       const angle = el('select', { className: 'form-select form-select-sm', 'data-sl-lot-angle': true, style: 'width:auto' }, ...ANGLES.map((a) => el('option', { value: String(a), selected: a === data.opts.angle }, a + '°')));
       return el('span', { className: 'd-inline-flex gap-1 align-items-center flex-wrap' }, region, angle,
-        el('button', { type: 'button', className: 'btn btn-sm btn-outline-primary', 'data-sl-ask': true, onClick: () => ask(id, { region: region.value, angle: Number(angle.value) }) }, t('sl.b.ask', { app: t('sl.b.civil') })));
+        el('button', { type: 'button', className: 'btn-line btn-xs-cc', 'data-sl-ask': true, onClick: () => ask(id, { region: region.value, angle: Number(angle.value) }) }, t('sl.b.ask', { app: t('sl.b.civil') })));
     }
     return null;
   }

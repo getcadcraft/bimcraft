@@ -26,14 +26,16 @@
 import { op } from './model-ops.js';
 import { readLevels, levelAbove } from './model-levels.js';
 import { ids, val } from './ifc-util.js';
-import { pinGuard } from './pin-core.js';
+import { pinGuard, pinGuardProps } from './pin-core.js';
 import { round } from './model-write.js';
 import { FLOOR, columnAdvice, advise } from './draw-advice.js';   // 0.10 BK.73
 import { MATERIALS, memberSpec, profileDef, setTyping, setWeight } from './struct-types.js';   // 0.12 FX.478
+import { groundLookup } from './res-terrain.js';
+import { addGroundFollower } from './ground-followers.js';   // 0.14 MW.516: Base: On the ground
 
 export const COLUMN_PSET = 'CadCraft_Column';
 const IN = 25.4;
-export const COLUMN_DEFAULTS = { shape: 'rect', width: 12 * IN, depth: 12 * IN, angle: 0, topLevel: '', topOffset: 0, height: 3000, baseOffset: 0, section: '', material: 'concrete' };
+export const COLUMN_DEFAULTS = { shape: 'rect', width: 12 * IN, depth: 12 * IN, angle: 0, topLevel: '', topOffset: 0, height: 3000, baseOffset: 0, onGround: false, section: '', material: 'concrete' };
 const refuse = (key) => { throw Object.assign(new Error(key), { key }); };
 
 export function readColumns(w, storey = null) {
@@ -55,7 +57,7 @@ export function readColumns(w, storey = null) {
       width: Number(ps.Width) * w.unitMm, depth: Number(ps.Depth) * w.unitMm, angle: Number(ps.Angle) || 0,
       topLevel: String(ps.TopLevel || ''), topOffset: (Number(ps.TopOffset) || 0) * w.unitMm, height: (Number(ps.Height) || 0) * w.unitMm,
       baseOffset: (Number(ps.BaseOffset) || 0) * w.unitMm, section: String(ps.Section || ''), material: MATERIALS.includes(ps.Material) ? ps.Material : (ps.Shape === 'steel' ? 'steel' : 'concrete'),
-      typeName: String(w.readPset(id, 'Pset_ColumnCommon')?.Reference || ''),
+      typeName: String(w.readPset(id, 'Pset_ColumnCommon')?.Reference || ''), onGround: ps.OnGround === true || ps.OnGround === 'true',
     };
     c.h = heightOf(levels, c);
     out.push(c);
@@ -76,7 +78,10 @@ function writeColumn(w, c) {
   if (spec.shape === 'steel') c = { ...c, width: spec.width, depth: spec.depth, section: spec.section, material: 'steel' };
   if (!(c.width >= FLOOR) || (c.shape !== 'round' && !(c.depth >= FLOOR))) refuse('model.err.col.size');
   const levels = readLevels(w), h = heightOf(levels, c);
-  const base = Number.isFinite(c.baseOffset) ? c.baseOffset : 0, len = h - base;   // the base may sit below (or above) the level
+  // MW.516: Base: On the ground: the base is the finished ground at the column's point (the level's frame), kept as the base offset; no ground there = the last offset stays
+  let base = Number.isFinite(c.baseOffset) ? c.baseOffset : 0;
+  if (c.onGround) { const gz = groundLookup(w, c.storey)?.(c.at[0], c.at[1]); if (Number.isFinite(gz)) base = Math.round(gz * 100) / 100; }
+  const len = h - base;   // the base may sit below (or above) the level
   if (!(h >= FLOOR) || !(len >= FLOOR)) refuse('model.err.col.height');
   advise('column', columnAdvice(c, h), c.guid ? { id: c.guid, label: 'Column' } : null);   // i18n-ignore: an IFC name
   const st = w.api.GetLine(w.mid, c.storey, false);
@@ -105,7 +110,7 @@ function writeColumn(w, c) {
     ['Shape', 'IFCLABEL', c.shape], ['Width', 'IFCLENGTHMEASURE', round(w.u(c.width))], ['Depth', 'IFCLENGTHMEASURE', round(w.u(c.shape === 'round' ? c.width : c.depth))],
     ['Angle', 'IFCREAL', round(c.angle || 0, 6)], ['TopLevel', 'IFCLABEL', c.topLevel || ''], ['TopOffset', 'IFCLENGTHMEASURE', round(w.u(c.topOffset || 0))],
     ['Height', 'IFCLENGTHMEASURE', round(w.u(c.height || h))], ['UsedHeight', 'IFCLENGTHMEASURE', round(w.u(h))],
-    ['BaseOffset', 'IFCLENGTHMEASURE', round(w.u(base))], ['Section', 'IFCLABEL', spec.section], ['Material', 'IFCLABEL', spec.material],
+    ['BaseOffset', 'IFCLENGTHMEASURE', round(w.u(base))], ['OnGround', 'IFCBOOLEAN', !!c.onGround], ['Section', 'IFCLABEL', spec.section], ['Material', 'IFCLABEL', spec.material],
   ]);
   return id;
 }
@@ -140,6 +145,14 @@ export function changeColumn(guid, ch) {
     const cur = readColumns(w).find((x) => x.guid === guid);
     if (!cur) refuse('model.err.nowall');
     if (c.at || Number.isFinite(c.angle)) pinGuard(w, cur.id);   // 0.12.2 FX.716: a pinned column does not move or turn
+    {   // MW.315: and keeps its heights
+      const props = [];
+      if (Number.isFinite(c.baseOffset) && Math.abs(c.baseOffset - cur.baseOffset) > 1e-6) props.push('baseOffset');
+      if (c.topLevel !== undefined && (c.topLevel || '') !== (cur.topLevel || '')) props.push('topLevel');
+      if (Number.isFinite(c.topOffset) && Math.abs(c.topOffset - cur.topOffset) > 1e-6) props.push('topOffset');
+      if (Number.isFinite(c.height) && Math.abs(c.height - cur.height) > 1e-6) props.push('height');
+      pinGuardProps(w, cur.id, props);
+    }
     const id = writeColumn(w, { ...cur, ...c, id: cur.id });
     return { id, ids: [id] };
   });
@@ -165,3 +178,12 @@ export function syncColumns(w, storey) {
   void storey; void levelAbove;
   return n;
 }
+
+/** MW.516: columns flagged OnGround are made again on the ground as it is now (res-terrain calls this after the ground or a pad changed). */
+export function rebuildColumnsOnGround(w) {
+  let n = 0;
+  let cols = []; try { cols = readColumns(w); } catch (e) { return 0; }
+  for (const c of cols) if (c.onGround) { writeColumn(w, c); n++; }
+  return n;
+}
+addGroundFollower(rebuildColumnsOnGround);

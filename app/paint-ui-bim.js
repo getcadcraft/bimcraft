@@ -102,7 +102,7 @@ export function mountPaint(o) {
         b.dataset.paintMine = m.id;
         const px = m.photo?.pixels;
         if (px) { const c = document.createElement('canvas'); c.width = 40; c.height = 40; const full = document.createElement('canvas'); full.width = px.w; full.height = px.h; full.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px.data.buffer, px.data.byteOffset, px.data.byteLength), px.w, px.h), 0, 0); c.getContext('2d').drawImage(full, 0, 0, 40, 40); b.style.backgroundImage = 'url(' + c.toDataURL() + ')'; }
-        const rm = el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { paintPhotoRemove: m.id }, 'aria-label': t('paint.photo.remove', { name: m.name }) }, t('paint.photo.remove_short'));
+        const rm = el('button', { type: 'button', className: 'btn-line btn-danger btn-sm-cc', dataset: { paintPhotoRemove: m.id }, 'aria-label': t('paint.photo.remove', { name: m.name }) }, t('paint.photo.remove_short'));
         rm.addEventListener('click', async () => {
           if (busy) return;
           busy = true;
@@ -113,7 +113,7 @@ export function mountPaint(o) {
       }
       mark();
     };
-    const size = el('input', { type: 'number', min: '0.01', max: '100', step: '0.05', value: '1', dataset: { paintPhotoSize: '' }, 'aria-label': t('paint.photo.size') });
+    const size = el('input', { type: 'number', className: 'field-cc', min: '0.01', max: '100', step: '0.05', value: '1', dataset: { paintPhotoSize: '' }, 'aria-label': t('paint.photo.size') });
     const file = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true, dataset: { paintPhotoFile: '' } });
     const add = el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { paintPhotoAdd: '' } }, t('paint.photo.add'));
     add.addEventListener('click', () => file.click());

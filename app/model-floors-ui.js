@@ -23,14 +23,21 @@ import { reshapeRamp } from './model-ramp-curve.js';   // 0.12.1 DOME.13: Proper
 import { ModelWriter } from './model-write.js';
 import { fmtLen, parseLen, fmtArea } from './model-units.js';
 import { el } from './ui-util.js';
+import { fallsPart } from './floor-falls-ui.js';   // 0.14 MW.152: falls to drains
 import { mountFloorGrips } from './floor-grips-ui.js';   // 0.12.1 DOME.13 (floorgrips): corner and edge grips on a picked floor
 import { simplify, reshapeDrawnFloor, outlineProblem } from './model-floor-edit.js';
+import { outlineOf, checkOutline } from './floor-outline.js';   // 0.14 MW.490: picked walls and the check on finish
 
 export function mountFloors(modelUi) {
   const R = {
     floors: [], ramps: [], cuts: [],
+    falls: [], drainFor: null,   // 0.14 MW.152: floor-falls-ui.js
     fa: { dir: 'sunk', by: -AREA_DEFAULTS.step },
-    pts: [],            // the outline being drawn
+    pts: [],            // the outline being drawn (the corners of `items` joined: model-ui keeps this one for the plan and the tests)
+    items: [],          // 0.14 MW.490: what was clicked, in order: { p } a corner | { wall, face } a picked wall
+    way: 'corners', face: 'inner',   // 0.14 MW.490: Corners | Rectangle | Pick walls; the face a picked wall gives
+    rectA: null,        // Rectangle: the first corner
+    problems: [], open: false,   // 0.14 MW.490: what the check found at Finish, drawn on the plan until the next change
     holeFor: null,      // the drawn floor an outline is an opening of
     hover: null,
     rampStart: null,    // the foot of a straight ramp; the CENTRE of a curved one
@@ -47,19 +54,44 @@ export function mountFloors(modelUi) {
   const levelGuid = () => A.S.data.levels.find((l) => l.id === A.S.level)?.guid;
   const hint = (key) => { const h = A.root.querySelector('[data-model-hint]'); if (h) h.textContent = t(key); };
   const curved = () => R.ramp.shape === 'curved';
-  const hintNow = () => hint(A.S.tool === 'ramp' ? (curved() ? (R.rampFoot ? 'model.hint.ramp.c3' : R.rampStart ? 'model.hint.ramp.c2' : 'model.hint.ramp.c1') : R.rampStart ? 'model.hint.ramp2' : 'model.hint.ramp') : R.holeFor ? 'model.hint.flhole' : R.fl.use === 'area' ? 'model.hint.floorarea' : 'model.hint.drawfloor');
+  const hintNow = () => hint(R.drainFor && A.S.tool === 'drawfloor' ? FL.hintKey() : A.S.tool === 'ramp' ? (curved() ? (R.rampFoot ? 'model.hint.ramp.c3' : R.rampStart ? 'model.hint.ramp.c2' : 'model.hint.ramp.c1') : R.rampStart ? 'model.hint.ramp2' : 'model.hint.ramp') : R.way === 'pick' ? 'model.hint.fl.pick' : R.way === 'rectangle' ? (R.rectA ? 'model.hint.fl.rect2' : 'model.hint.fl.rect') : R.holeFor ? 'model.hint.flhole' : R.fl.use === 'area' ? 'model.hint.floorarea' : 'model.hint.drawfloor');
   const nameOf = (f) => (f.fa ? (f.fa.step > 0 ? 'model.fa.raised' : 'model.fa.sunk') : useName(f.use));
   const thick = () => R.fl.thickness > 0 ? R.fl.thickness : (R.fl.kind === 'wood' ? 12 * 25.4 : 6 * 25.4);
 
+  const FL = fallsPart({ R, api: () => A, W, L, hint: () => hintNow() });
   function read() {
-    if (!A.ed()) { R.floors = []; R.ramps = []; R.cuts = []; return; }
+    if (!A.ed()) { R.floors = []; R.ramps = []; R.cuts = []; FL.read(); return; }
     try { const w = W(); R.floors = readDrawnFloors(w); R.ramps = readRamps(w); R.cuts = R.ramps.length ? cutsOfOwner(w, RAMPCUT_PSET, 'Ramp', null).map((c) => ({ ...c, storey: w.storeyOf().get(c.host) })) : []; } catch (e) { R.floors = []; R.ramps = []; R.cuts = []; }
+    FL.read();
   }
   const at = (p, e) => A.snapFrom(p, e, R.pts.length ? R.pts[R.pts.length - 1] : (A.S.tool === 'ramp' ? (R.rampFoot || R.rampStart) : null)).p;
+  /** 0.14 MW.490: the corners of the items (picked walls joined at their crossings), and what is wrong with them. */
+  function rebuild() {
+    const o = outlineOf(R.items, A.S.data?.walls || []);
+    R.pts = o.points; R.open = !!o.open && !o.closed && R.items.every((i) => i.wall); R.joinErrors = o.errors;
+    R.problems = [];
+  }
+  const rectOf = (a, q) => [a, [q[0], a[1]], q, [a[0], q[1]]];
+  const PROBLEM_KEY = { open: 'model.fl.chk.open', crosses: 'model.fl.chk.crosses', overlap: 'model.fl.chk.overlap', small: 'model.fl.chk.small', parallel: 'model.fl.chk.parallel', far: 'model.fl.chk.far', wall: 'model.fl.pick.curved' };
+  /** Run the check; true when the outline is clean. Problems stay on the plan, the points stay, the status line says which. */
+  function checkNow() {
+    const o = outlineOf(R.items, A.S.data?.walls || []);
+    const open = !!o.open && R.items.every((i) => i.wall);
+    const probs = [...o.errors.map((e) => (e.kind === 'wall' ? { kind: 'wall', key: e.key } : e)), ...checkOutline(o.points, { closed: !open })];
+    R.pts = o.points; R.open = open;
+    R.problems = probs;
+    modelUi.redrawOverlay?.();
+    if (!probs.length) return true;
+    const p = probs[0];
+    A.host.status(t(PROBLEM_KEY[p.kind] || 'model.err.fl.shape', { a: p.edges?.[0] ?? '', b: p.edges?.[1] ?? '' }) + (probs.some((x) => x.kind !== p.kind) ? ' ' + t('model.fl.chk.more', { n: probs.filter((x) => x.kind !== p.kind).length }) : ''), true);
+    return false;
+  }
+  function clear() { R.items = []; R.pts = []; R.problems = []; R.open = false; R.rectA = null; }
   function finish() {
+    if (R.items.length < 1 || (R.way !== 'pick' && R.pts.length < 3 && !R.items.some((i) => i.wall))) { clear(); hintNow(); return; }
+    if (!checkNow()) { hintNow(); return; }   // stays in the drawing, the points kept
     const pts = R.pts.slice();
-    R.pts = [];
-    if (pts.length < 3) { hintNow(); return; }
+    clear();
     const pr = polyProblem(pts);
     if (pr) { A.host.status(t(pr), true); hintNow(); return; }
     if (R.holeFor) {
@@ -71,6 +103,16 @@ export function mountFloors(modelUi) {
       A.commit(placeDrawnFloor({ storey: levelGuid(), points: pts, kind: R.fl.kind, use: R.fl.use, thickness: thick(), offset: R.fl.top, typeKey: A.ask('newElementType', 'floor') || '' }), { label: t(useName(R.fl.use)), verb: t('model.verb.drew') });
     }
     hintNow();
+  }
+  /** Pick walls: the wall under the click, by its own line. */
+  function pickWall(p) {
+    const walls = A.S.data?.walls || [], tol = A.pv().pxToMm(6);
+    const dist = (x) => { const d = [x.b[0] - x.a[0], x.b[1] - x.a[1]], L2 = d[0] * d[0] + d[1] * d[1] || 1, u = Math.max(0, Math.min(1, ((p[0] - x.a[0]) * d[0] + (p[1] - x.a[1]) * d[1]) / L2)); return Math.hypot(p[0] - x.a[0] - d[0] * u, p[1] - x.a[1] - d[1] * u); };
+    const wall = walls.filter((x) => x.storey === A.S.level && dist(x) <= x.t / 2 + tol).sort((x, y) => dist(x) - dist(y))[0] || null;
+    if (!wall) { A.host.status(t('model.fl.pick.nowall'), true); return; }
+    if (wall.bulge) { A.host.status(t('model.fl.pick.curved'), true); return; }
+    if (R.items.some((i) => i.wall === wall.guid)) { A.host.status(t('model.fl.pick.have'), true); return; }
+    R.items.push({ wall: wall.guid, face: R.face }); rebuild(); hintNow();
   }
   /** The ramp spec for a second point q (the way up; its distance in length mode). */
   function rampSpec(q) {
@@ -99,6 +141,10 @@ export function mountFloors(modelUi) {
     if (k && !k.dataset.bound) {
       k.dataset.bound = '1';
       k.addEventListener('change', () => { R.fl.kind = k.value; R.fl.thickness = 0; bindRows(); });
+      // 0.14 MW.490: the three ways to give the outline, the face a picked wall gives, and Finish
+      root.querySelector('[data-fl-way]')?.addEventListener('change', (e) => { R.way = e.target.value; R.rectA = null; if (R.items.length === 1 && R.items[0].p && R.pts.length === 1) clear(); R.problems = []; bindRows(); hintNow(); });
+      root.querySelector('[data-fl-face]')?.addEventListener('change', (e) => { R.face = e.target.value; });
+      root.querySelector('[data-fl-finish]')?.addEventListener('click', () => { if (A.S.tool === 'drawfloor') finish(); });
       root.querySelector('[data-fl-use]')?.addEventListener('change', (e) => { R.fl.use = e.target.value; R.fl.thickness = 0; bindRows(); hintNow(); });
       root.querySelector('[data-fa-dir]')?.addEventListener('change', (e) => { R.fa.dir = e.target.value; });
       root.querySelector('[data-ramp-cut]')?.addEventListener('change', (e) => { R.ramp.cut = e.target.checked; bindRows(); });
@@ -129,6 +175,8 @@ export function mountFloors(modelUi) {
     { const tp = root.querySelector('[data-fl-top]'); if (tp) tp.closest('label').hidden = isArea; }
     set('[data-fa-dir]', R.fa.dir); set('[data-fa-by]', L(R.fa.by));
     { const i = root.querySelector('[data-ramp-cut]'); if (i) i.checked = !!R.ramp.cut; const h = root.querySelector('[data-ramp-headroom]'); if (h) { h.closest('label').hidden = !R.ramp.cut; set('[data-ramp-headroom]', L(R.ramp.headroom)); h.closest('label').setAttribute('data-bs-toggle', 'tooltip'); h.closest('label').setAttribute('title', t('model.ramp.headroom.tip')); } }
+    set('[data-fl-way]', R.way); set('[data-fl-face]', R.face);
+    { const f = root.querySelector('[data-fl-face]'); if (f) f.closest('label').hidden = R.way !== 'pick'; const b = root.querySelector('[data-fl-finish]'); if (b) b.hidden = R.way === 'rectangle'; }
     set('[data-fl-kind]', R.fl.kind); set('[data-fl-use]', R.fl.use); set('[data-fl-thick]', isArea && !(R.fl.thickness > 0) ? '' : L(thick())); { const i = root.querySelector('[data-fl-thick]'); if (i) i.placeholder = isArea ? t('model.fa.same') : ''; } set('[data-fl-top]', L(R.fl.top));
     set('[data-ramp-width]', L(R.ramp.width)); set('[data-ramp-rise]', L(R.ramp.rise)); set('[data-ramp-top]', R.ramp.top); set('[data-ramp-by]', R.ramp.by || 'slope'); set('[data-ramp-slope]', '1:' + R.ramp.slope);
     const rr = root.querySelector('[data-ramp-rise]'); if (rr) rr.closest('label').hidden = R.ramp.top === 'level' && !!A.levelAbove();
@@ -189,6 +237,7 @@ export function mountFloors(modelUi) {
     move(p, e) { R.hover = at(p, e); },
     click(p, e) {
       const q = at(p, e);
+      if (A.S.tool === 'drawfloor' && R.drainFor) { FL.click(q); return; }
       if (A.S.tool === 'ramp') {
         if (!R.rampStart) { R.rampStart = q; hintNow(); return; }
         if (curved() && !R.rampFoot) {
@@ -201,33 +250,57 @@ export function mountFloors(modelUi) {
         A.commit(placeRamp(spec), { label: t('model.ramp'), verb: t('model.verb.placed') });
         return;
       }
-      if (R.pts.length >= 3 && Math.hypot(q[0] - R.pts[0][0], q[1] - R.pts[0][1]) < A.pv().pxToMm(8)) { finish(); return; }
-      R.pts.push(q); hintNow();
+      if (R.way === 'pick') { pickWall(p); return; }
+      if (R.way === 'rectangle') {   // two clicks: opposite corners
+        if (!R.rectA) { clear(); R.rectA = q; R.items = [{ p: q }]; rebuild(); hintNow(); return; }
+        if (Math.abs(q[0] - R.rectA[0]) < 1 || Math.abs(q[1] - R.rectA[1]) < 1) { A.host.status(t('model.err.fl.shape'), true); return; }
+        R.items = rectOf(R.rectA, q).map((x) => ({ p: x })); R.rectA = null; rebuild(); finish(); return;
+      }
+      if (R.pts.length >= 3 && R.items.every((i) => i.p) && Math.hypot(q[0] - R.pts[0][0], q[1] - R.pts[0][1]) < A.pv().pxToMm(8)) { finish(); return; }
+      R.items.push({ p: q }); rebuild(); hintNow();
     },
-    dbl() { if (A.S.tool === 'drawfloor') finish(); },
+    dbl() { if (A.S.tool === 'drawfloor' && !R.drainFor) finish(); },
     key(e) {
-      if (A.S.tool === 'drawfloor' && e.key === 'Enter' && R.pts.length) { finish(); return true; }
-      if (A.S.tool === 'drawfloor' && e.key === 'Backspace' && R.pts.length) { R.pts.pop(); return true; }
+      if (A.S.tool === 'drawfloor' && e.key === 'Enter' && R.items.length && !R.drainFor) { finish(); return true; }
+      if (A.S.tool === 'drawfloor' && e.key === 'Backspace' && R.items.length) { R.items.pop(); if (!R.items.length) R.rectA = null; else if (R.rectA) { R.items = []; R.rectA = null; } rebuild(); hintNow(); return true; }
       return false;
     },
     escape() {
-      if (A.S.tool === 'drawfloor' && (R.pts.length || R.holeFor)) { R.pts = []; R.holeFor = null; hintNow(); return true; }
+      if (A.S.tool === 'drawfloor' && (R.items.length || R.holeFor || R.drainFor)) { clear(); R.holeFor = null; R.drainFor = null; hintNow(); return true; }
       if (A.S.tool === 'ramp' && R.rampStart) { if (R.rampFoot) R.rampFoot = null; else R.rampStart = null; hintNow(); return true; }
       return false;
     },
-    toolChanged(name) { R.pts = []; R.rampStart = null; R.rampFoot = null; R.hover = null; if (name !== 'drawfloor') R.holeFor = null; bindRows(); for (const m of A.root.querySelectorAll('[data-res-tools], [data-stair-ramp-tools]')) if (m.open) m.open = false; },   // 0.12 DOME.30: the Stairs and ramps menu closes too
+    toolChanged(name) { R.drainFor = null; clear(); R.rampStart = null; R.rampFoot = null; R.hover = null; if (name !== 'drawfloor') R.holeFor = null; bindRows(); for (const m of A.root.querySelectorAll('[data-res-tools], [data-stair-ramp-tools]')) if (m.open) m.open = false; },   // 0.12 DOME.30: the Stairs and ramps menu closes too
     refresh() { read(); bindRows(); },
-    ownKeys(set, k) { for (const r of R.ramps) for (const p of r.parts) set.add(k + p); for (const f of R.floors) set.add(k + f.id); },
-    scene,
+    ownKeys(set, k) { for (const r of R.ramps) for (const p of r.parts) set.add(k + p); for (const f of R.floors) set.add(k + f.id); FL.ownKeys(set, k); },
+    scene(sc) { scene(sc); FL.scene(sc); },
     overlay(o) {
       if (A.S.tool === 'drawfloor') {
-        if (R.hover) o.snap = { p: R.hover, kind: 'free' };
-        if (R.pts.length) {
-          const pts = R.hover ? [...R.pts, R.hover] : R.pts;
+        const hov = R.way === 'pick' ? null : R.hover;
+        if (hov) o.snap = { p: hov, kind: 'free' };
+        if (R.way === 'rectangle' && R.rectA && hov) {   // 0.14 MW.490: the rectangle follows the pointer
+          const rc = rectOf(R.rectA, hov);
+          o.walls.push(rc); o.points.push(R.rectA);
+          o.hud = { p: hov, text: L(Math.abs(hov[0] - R.rectA[0])) + ' × ' + L(Math.abs(hov[1] - R.rectA[1])) + '\n' + fmtArea(area(rc), A.units()) };
+        } else if (R.pts.length) {
+          const pts = hov ? [...R.pts, hov] : R.pts;
           o.walls.push(pts.length >= 3 ? pts : []);
           for (let i = 0; i + 1 < pts.length; i++) o.lines.push([pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]]);
           for (const q of R.pts) o.points.push(q);
-          if (R.hover) o.hud = { p: R.hover, text: L(Math.hypot(R.hover[0] - R.pts[R.pts.length - 1][0], R.hover[1] - R.pts[R.pts.length - 1][1])) + (pts.length >= 3 ? '\n' + fmtArea(area(pts), A.units()) : '') };
+          if (hov) o.hud = { p: hov, text: L(Math.hypot(hov[0] - R.pts[R.pts.length - 1][0], hov[1] - R.pts[R.pts.length - 1][1])) + (pts.length >= 3 ? '\n' + fmtArea(area(pts), A.units()) : '') };
+          else if (R.way === 'pick' && R.pts.length >= 3 && !R.open) o.hud = { p: R.pts[0], text: fmtArea(area(R.pts), A.units()) };
+        }
+        // what the check found: a ring at each place, and the two edges of an overlap drawn heavy
+        if (R.problems.length) {
+          const r = A.pv().pxToMm(11), hv = A.pv().pxToMm(2.5), P = R.pts;
+          o.symbols = o.symbols || [];
+          for (const pr of R.problems) {
+            if (pr.at) o.symbols.push({ lines: [], lw: 2.5, arcs: [{ c: pr.at, r, a0: 0, a1: 2 * Math.PI }] });
+            if (pr.kind === 'overlap' && pr.edges) for (const n of pr.edges) {
+              const a = P[n - 1], b = P[n % P.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l * hv, ny = (b[0] - a[0]) / l * hv;
+              o.walls.push([[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny], [b[0] - nx, b[1] - ny], [a[0] - nx, a[1] - ny]]);
+            }
+          }
         }
       } else if (A.S.tool === 'ramp' && curved() && R.rampStart && R.hover && !R.rampFoot) {
         o.lines.push([R.rampStart[0], R.rampStart[1], R.hover[0], R.hover[1]]);
@@ -252,12 +325,15 @@ export function mountFloors(modelUi) {
       const k = A.kb();
       const f = R.floors.find((x) => k + x.id === key);
       if (f) return { kind: 'drawnfloor', guid: f.guid, label: t(nameOf(f)) };
+      const ff = FL.pick(key);
+      if (ff) return ff;
       const r = R.ramps.find((x) => k + x.id === key || x.parts.some((p) => k + p === key));
       return r ? { kind: 'ramp', guid: r.guid, label: t('model.ramp') } : null;
     },
     props(items, kit) {
       if (items.length !== 1) return null;
       const it = items[0];
+      if (it.kind === 'floorfalls') { const f = R.floors.find((x) => x.guid === it.guid); if (!f) return null; FL.props(f, kit); return { title: t('falls.element') }; }
       if (it.kind === 'drawnfloor') {
         const f = R.floors.find((x) => x.guid === it.guid);
         if (!f) return null;
@@ -301,6 +377,7 @@ export function mountFloors(modelUi) {
         kit.field(t('model.fl.openings'), kit.button(t('model.fl.addhole'), 'data-mp-flhole', () => { A.setTool('drawfloor'); R.holeFor = f.guid; hintNow(); }));
         kit.field(t('model.fa.mode'), kit.button(t('model.fa.add'), 'data-mp-faadd', () => { R.fl.use = 'area'; R.fl.thickness = 0; A.setTool('drawfloor'); bindRows(); hintNow(); }));
         f.openings.forEach((o, i) => kit.field(t('model.fl.openingn', { n: i + 1, a: fmtArea(area(o.points), A.units()) }), kit.button(t('model.fl.delhole'), 'data-mp-fldelhole', () => A.commit(removeFloorOpenings([o.guid]), kit.one(t('model.fl.opening'))))));
+        FL.props(f, kit);   // 0.14 MW.152
         return { title: t(nameOf(f)) };
       }
       if (it.kind === 'ramp') {
@@ -352,7 +429,7 @@ export function mountFloors(modelUi) {
     },
     remove(items) {
       const fl = items.filter((x) => x.kind === 'drawnfloor').map((x) => x.guid), rp = items.filter((x) => x.kind === 'ramp').map((x) => x.guid);
-      const ops = [fl.length && removeDrawnFloors(fl), rp.length && removeRamps(rp)].filter(Boolean);
+      const ops = [...FL.removeOp(items), fl.length && removeDrawnFloors(fl), rp.length && removeRamps(rp)].filter(Boolean);
       return (ed) => { let r = null; for (const o of ops) { const r2 = o(ed); r = r ? { ...r2, journal: A.mergeJournals(r.journal, r2.journal) } : r2; } return r || { id: null, ids: [] }; };
     },
   });

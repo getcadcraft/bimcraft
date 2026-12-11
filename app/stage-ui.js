@@ -14,6 +14,7 @@ export function mountStageBar(ctx) {
     ST.workspace?.stageChanged(which); ST.toolbox?.refresh();
     ui.empty.hidden = true;
     ST.modelUi?.stage(which);
+    ST.receiptUi?.stage(which);   // 0.14 MW.123
     ui.canvasWrap.hidden = which !== 'ifc';
     ui.toolbar.hidden = which !== 'ifc';
     ctx.usec.bar.hidden = which !== 'ifc' || !ST.cut;   // the section plane bar belongs to the 3D model view

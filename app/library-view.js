@@ -26,6 +26,8 @@ import { contentNotes } from './content-check.js';   // 0.12 BK.18: the LOD cont
 import * as L from './libitem.js';
 import * as PBI from './paramblock-item.js';   // 0.12 PB.2: a parametric block's sizes are set here, before it is placed (lib/paramblock)
 import { advance as fontAdvance } from './font.js';
+import { resolveConnectors, readyConnectors, cleanConnectors } from './connectors.js';   // 0.14 MW.447: connectors on a block
+import { connectorSection } from './block-connect-ui.js';
 /** A line of text's width in item units (mm), as CadCraft measures it (Helvetica metrics; height = cap height): a centred label keeps its place (PB.1 review). */
 const pbTextWidth = (str, h, wf) => fontAdvance(String(str)) / 1000 * h / 0.718 * (wf || 1);
 import { BUILTIN_SYMBOLS } from './library-symbols.js';
@@ -436,7 +438,7 @@ export class LibraryPanel {
   // ---- rendering ----
   render() {
     const mode = this.host.mode();
-    const src = (key, label, title) => el('button', { type: 'button', className: 'bc-lib-src', 'aria-pressed': this.source === key ? 'true' : 'false', title, onClick: () => this.setSource(key) }, label);
+    const src = (key, label, title) => el('button', { type: 'button', className: 'bc-lib-src btn-line btn-xs-cc', 'aria-pressed': this.source === key ? 'true' : 'false', title, onClick: () => this.setSource(key) }, label);
     const feeds = readJson(FEEDS_KEY, []);
     const local = !!this.host.localOnly;
     if (local && LOCAL_SOURCES.indexOf(this.source) < 0) this.source = 'symbols';
@@ -564,7 +566,7 @@ export class LibraryPanel {
   }
 
   filterRow() {
-    const search = el('input', { type: 'search', className: 'bc-lib-search', placeholder: t('lib.search.placeholder'), 'aria-label': t('lib.search'), value: this.query });
+    const search = el('input', { type: 'search', className: 'bc-lib-search field-cc', placeholder: t('lib.search.placeholder'), 'aria-label': t('lib.search'), value: this.query });
     let timer = 0;
     search.addEventListener('input', () => {
       this.query = search.value.trim();
@@ -623,7 +625,7 @@ export class LibraryPanel {
   }
 
   feedRow(feeds) {
-    const input = el('input', { type: 'url', className: 'bc-lib-search', placeholder: 'https://example.org/api/v1/library', 'aria-label': t('lib.feed.address') });   // i18n-ignore: example address
+    const input = el('input', { type: 'url', className: 'bc-lib-search field-cc', placeholder: 'https://example.org/api/v1/library', 'aria-label': t('lib.feed.address') });   // i18n-ignore: example address
     const add = el('button', { type: 'button', className: 'btn-line btn-sm-cc', onClick: () => {
       let u;
       try { u = new URL(input.value.trim()); } catch (e) { this.host.status(t('lib.feed.bad_url'), true); return; }
@@ -639,8 +641,8 @@ export class LibraryPanel {
       el('p', { className: 'bc-muted' }, t('lib.feed.intro', { uuid: '{uuid}' })),
       el('div', { className: 'bc-lib-filter' }, input, add),
       feeds.length ? el('ul', { className: 'bc-lib-feedlist' }, feeds.map((f, i) => el('li', {},
-        el('button', { type: 'button', className: 'bc-linkbtn', 'aria-pressed': this.feed === f ? 'true' : 'false', onClick: () => { this.feed = f; this.page = 1; this.render(); this.load(); } }, f),
-        el('button', { type: 'button', className: 'bc-forget', title: t('lib.feed.remove', { feed: f }), 'aria-label': t('lib.feed.remove', { feed: f }), onClick: () => {
+        el('button', { type: 'button', className: 'bc-feed-name btn-line btn-xs-cc', 'aria-pressed': this.feed === f ? 'true' : 'false', onClick: () => { this.feed = f; this.page = 1; this.render(); this.load(); } }, f),
+        el('button', { type: 'button', className: 'bc-forget btn-icon-cc', title: t('lib.feed.remove', { feed: f }), 'aria-label': t('lib.feed.remove', { feed: f }), onClick: () => {
           const list = readJson(FEEDS_KEY, []); list.splice(i, 1); writeJson(FEEDS_KEY, list); if (this.feed === f) { this.feed = null; this.entries = []; } this.render();
         } }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' }))))) : null);
   }
@@ -838,7 +840,7 @@ export class LibraryPanel {
         field = el('select', { id, className: 'select-cc', 'data-lib-pb': f.name }, f.list.map((x) => el('option', { value: String(x), selected: Math.abs(x - f.value) < 1e-9 }, num(x))));
         field.addEventListener('change', () => { d.pb.vals[f.name] = Number(field.value); redraw(); });
       } else {
-        field = el('input', { id, type: 'number', className: 'input-cc', value: num(f.value), min: f.min ?? null, max: f.max ?? null, step: f.step ?? 'any', 'data-lib-pb': f.name, inputmode: 'decimal' });
+        field = el('input', { id, type: 'number', className: 'input-cc field-cc', value: num(f.value), min: f.min ?? null, max: f.max ?? null, step: f.step ?? 'any', 'data-lib-pb': f.name, inputmode: 'decimal' });
         field.addEventListener('change', () => { const v = Number(field.value); if (field.value.trim() === '' || !Number.isFinite(v)) delete d.pb.vals[f.name]; else d.pb.vals[f.name] = PBI.fitDynamicValue(dyn, f.name, v); redraw(); });
         field.addEventListener('keydown', (ev) => ev.stopPropagation());
       }
@@ -871,15 +873,23 @@ export class LibraryPanel {
     // 0.12 PB.2: a parametric block (lib/paramblock): its sizes are set in this panel, and what is shown and placed is the item those sizes
     // give. It is placed as a variant of the item (its values go on the element as a variant's do), so swap, copy and schedules treat it as one.
     const dyn = !vid ? PBI.dynamicOf(put0) : null;
-    let sizesForm = null;
+    let sizesForm = null, cvals = new Map();
     if (dyn) {
       d.pb ||= { vals: {}, vis: {} };
       const c = PBI.configureItem(put0, d.pb, { textWidth: pbTextWidth });
       shown = PBI.configureItem(it, d.pb, { textWidth: pbTextWidth }).item;
       put = c.label ? { ...c.item, name: (c.item.name + ' — ' + c.label).slice(0, 200) } : c.item;
       if (c.id) m = { ...m0, variant: { id: c.id, name: c.label, values: c.values } };
+      cvals = new Map(Object.entries(c.values));
       sizesForm = this.sizesForm(dyn, d);
     }
+    // 0.14 MW.447: the connectors being edited in this panel (d.conn: the person's list, formulas allowed) replace the item's own for placing
+    const connBase = Array.isArray(it.dynamic?.connectors) ? it.dynamic.connectors : Array.isArray(it.connectors) ? it.connectors : readyConnectors(it) || [];
+    const connList = d.conn || connBase.map((c) => ({ ...c }));
+    if (d.conn) put = { ...put, connectors: resolveConnectors(d.conn, cvals) };
+    else if (!dyn && Array.isArray(put.connectors)) put = { ...put, connectors: cleanConnectors(put.connectors) };
+    const connSection = !NOT_PLACED.includes(it.kind) && it.kind !== 'data' && (it.plan?.entities?.length || shown.plan?.entities?.length)
+      ? connectorSection({ item: it, shown, list: connList, names: dyn ? dyn.params.map((q) => q.name) : [], onChange: (next) => { d.conn = next; this.render(); } }) : null;
     const p = shown.params || {};
     const fmt = (v) => (v > 0 ? Math.round(v) + ' mm' : '');
     const mode = this.host.mode(), swapT = this.host.swapTarget();
@@ -889,6 +899,7 @@ export class LibraryPanel {
       [t('lib.row.elec'), p.elec ? Object.entries(p.elec).map(([k, v]) => loc.label('elec.' + k, k) + ' ' + v).join(', ') : ''], [t('lib.row.plumb'), p.plumb ? Object.entries(p.plumb).map(([k, v]) => loc.label('plumb.' + k, k.toUpperCase()) + ' ' + v).join(', ') : ''],
       [t('lib.row.remarks'), p.remarks], [t('lib.row.body'), NOT_PLACED.includes(it.kind) ? '' : shown.body ? (shown.body.type === 'box' ? t('lib.body.box') : t('lib.body.mesh', { n: shown.body.indices.length / 3 })) : t('lib.body.none')],
       [t('lib.row.ports'), (shown.ports || []).length ? t('lib.ports.count', { n: shown.ports.length }) : ''],
+      [t('lib.row.connectors'), (put.connectors || []).length ? t('lib.connectors.count', { n: put.connectors.length }) : ''],   // 0.14 MW.447
       [t('lib.row.version'), it.version ? String(it.version) : ''], [t('lib.row.from'), m.source],
       [t('lib.row.stretch'), m.stretch ? (m.stretch.length ? m.stretch.map((a) => t('lib.stretch.' + a)).join(', ') : t('lib.stretch.none')) : ''],
       // 0.10 BK.18 / BK.21 / BK.98: LOD, classification codes, a Type's build-up and a kit's version
@@ -921,13 +932,14 @@ export class LibraryPanel {
       // PO.1: an item read from a file here can be kept in My objects (private, the account's own); one of My objects can be taken out
       !this.host.localOnly && m0.library === 'file' && e.local ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-lib-keep': '', disabled: e.kept ? true : null, title: t('lib.mine.keep.title'),
         onClick: (ev) => this.keepMine([e], ev.currentTarget) }, el('i', { className: 'bi bi-lock', 'aria-hidden': 'true' }), ' ' + t(e.kept ? 'lib.mine.kept' : 'lib.mine.keep')) : null,
-      e.mine ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-lib-unkeep': '', onClick: () => this.removeMine(e) }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' }), ' ' + t('lib.mine.remove')) : null);
+      e.mine ? el('button', { type: 'button', className: 'btn-line btn-danger btn-sm-cc', 'data-lib-unkeep': '', onClick: () => this.removeMine(e) }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' }), ' ' + t('lib.mine.remove')) : null);
     const filing = e.mine && this.token ? this.filingForm(e) : null;   // 0.12 SU.1978
     return el('div', { className: 'bc-lib-detail' }, back,
       el('p', { className: 'bc-prop-name', 'data-lib-name': '' }, loc.name),
       loc.translated && loc.name !== it.name ? el('p', { className: 'bc-muted', 'data-lib-original': '' }, t('lib.detail.original', { name: it.name })) : null,
       variantPick,
       sizesForm,
+      connSection,
       mode === 'ifc' && swapT && !withdrawn && !NOT_PLACED.includes(kind) ? this.swapCheckBlock(swapT, put) : null,   // 0.12 SU.1813
       withdrawn ? el('p', { className: 'bc-input-err', role: 'alert' }, m.version?.withdrawn_reason ? t('lib.withdrawn.reason', { reason: m.version.withdrawn_reason }) : t('lib.withdrawn.default')) : null,
       actions,

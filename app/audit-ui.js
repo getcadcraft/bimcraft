@@ -8,7 +8,7 @@
  *
  * Where a person finds it: left panel › Model checks › Audit [data-audit-details] (Tools › Audit, command tools.audit, typed AUDIT,
  * opens it): the project stage [data-audit-stage] and the LOD it asks for, the rule sets to run [data-audit-set=<set>], the widest
- * opening without a lintel [data-audit-lintel], the LOD each stage asks for [data-audit-lod=<stage>] (CadCraft's starting values,
+ * opening without a lintel [data-audit-lintel], the smallest floor area listed [data-audit-roommin] (MW.196), the LOD each stage asks for [data-audit-lod=<stage>] (CadCraft's starting values,
  * not a standard; an office sets its own in Settings › Default Policies › Audit, and the table here is this computer's own on top),
  * Show verification marks in the plan [data-audit-marks], Run the audit [data-audit-run]; then a line per rule set
  * [data-audit-sum=<set>], the findings per discipline pair [data-audit-pairs], Open the Problems list [data-audit-problems] and
@@ -22,7 +22,8 @@ import { STAGE_LOD, requiredLod } from './modelaudit/stagelod.js';
 import { INTERFACE_LIMITS, byPair } from './modelaudit/interfaces.js';
 import { LOD_SCALE } from './walls/lod.js';
 import { onDefaults } from './defaults-hook.js';
-import { parseLen, fmtLen } from './model-units.js';
+import { parseLen, fmtLen, isMetric } from './model-units.js';
+import { ROOM_MIN_AREA } from './modelaudit/spatial.js';
 
 const KEY = 'bimcraft.audit';
 const STAGES = Object.keys(STAGE_LOD);
@@ -33,8 +34,8 @@ export function mountAudit(host) {
   const t = host.t, T = (k, v) => t('audit.' + k, v);
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { saved = {}; }
-  const S = { sets: RULE_SETS.filter((s) => !(saved.off || []).includes(s)), own: saved.table && typeof saved.table === 'object' ? saved.table : {}, lintelOver: Number.isFinite(saved.lintelOver) && saved.lintelOver > 0 ? saved.lintelOver : null, last: null, at: '' };
-  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ off: RULE_SETS.filter((s) => !S.sets.includes(s)), table: S.own, ...(S.lintelOver ? { lintelOver: S.lintelOver } : {}) })); } catch (e) { /* private window */ } };
+  const S = { sets: RULE_SETS.filter((s) => !(saved.off || []).includes(s)), own: saved.table && typeof saved.table === 'object' ? saved.table : {}, lintelOver: Number.isFinite(saved.lintelOver) && saved.lintelOver > 0 ? saved.lintelOver : null, roomMin: Number.isFinite(saved.roomMin) && saved.roomMin > 0 ? saved.roomMin : null, last: null, at: '' };
+  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ off: RULE_SETS.filter((s) => !S.sets.includes(s)), table: S.own, ...(S.lintelOver ? { lintelOver: S.lintelOver } : {}), ...(S.roomMin ? { roomMin: S.roomMin } : {}) })); } catch (e) { /* private window */ } };
   const units = () => { try { return localStorage.getItem('bimcraft.model.units') || 'mm'; } catch (e) { return 'mm'; } };
   const info = () => { try { return window.ccDocInfo?.info?.get?.() || {}; } catch (e) { return {}; } };
   const stage = () => (STAGES.includes(info().stage) ? info().stage : '');
@@ -61,7 +62,7 @@ export function mountAudit(host) {
     const st = stage();
     let r;
     try {
-      r = runAudit({ ed, model, stage: st, stageName: stageName(st), table: stageTable(S.own).table, limits: S.lintelOver ? { lintelOver: S.lintelOver } : undefined, sets, nameOf: host.nameOfKey, t });
+      r = runAudit({ ed, model, stage: st, stageName: stageName(st), table: stageTable(S.own).table, limits: S.lintelOver ? { lintelOver: S.lintelOver } : undefined, sets, nameOf: host.nameOfKey, units: units(), roomMin: S.roomMin || undefined, t });
     } catch (e) { console.error(e); host.status(T('failed', { why: String(e.message || e) }), true); return null; }
     S.last = { ...r, stage: st, sets }; S.at = new Date().toISOString().slice(0, 10);
     source()?.set(r.problems);
@@ -72,14 +73,18 @@ export function mountAudit(host) {
 
   function render() {
     const st = stage(), TB = stageTable(S.own), need = requiredLod(st, TB.table);
-    const stSel = el('select', { className: 'bc-mb-select', 'data-audit-stage': '', 'aria-label': T('stage') }, el('option', { value: '', selected: !st }, T('stage.none')), ...STAGES.map((s) => el('option', { value: s, selected: s === st }, stageName(s))));
+    const stSel = el('select', { className: 'bc-mb-select field-cc', 'data-audit-stage': '', 'aria-label': T('stage') }, el('option', { value: '', selected: !st }, T('stage.none')), ...STAGES.map((s) => el('option', { value: s, selected: s === st }, stageName(s))));
     stSel.addEventListener('change', () => setStage(stSel.value));
     const setBox = (s) => { const c = el('input', { type: 'checkbox', checked: S.sets.includes(s), 'data-audit-set': s }); c.addEventListener('change', () => { S.sets = RULE_SETS.filter((x) => (x === s ? c.checked : S.sets.includes(x))); keep(); }); return el('label', { className: 'bc-check' }, c, ' ', T('set.' + s)); };
     const lint = el('input', { type: 'text', className: 'bc-input bc-num', 'data-audit-lintel': '', value: fmtLen(S.lintelOver || INTERFACE_LIMITS.lintelOver, units()), 'aria-label': T('lintel') });
     lint.addEventListener('change', () => { const mm = parseLen(lint.value, units()); if (Number.isFinite(mm) && mm > 0) { S.lintelOver = Math.abs(mm - INTERFACE_LIMITS.lintelOver) < 0.5 ? null : mm; keep(); } lint.value = fmtLen(S.lintelOver || INTERFACE_LIMITS.lintelOver, units()); });
+    // MW.196: kept in mm², typed in m² or ft² as the display unit goes
+    const per = () => (isMetric(units()) ? 1e6 : 304.8 * 304.8), shown = () => String(Number(((S.roomMin || ROOM_MIN_AREA) / per()).toPrecision(10)));
+    const roomMin = el('input', { type: 'text', inputMode: 'decimal', className: 'bc-input bc-num', 'data-audit-roommin': '', value: shown(), 'aria-label': T('roommin', { unit: isMetric(units()) ? 'm²' : 'ft²' }) });
+    roomMin.addEventListener('change', () => { const v = Number(roomMin.value.trim().replace(',', '.')); if (Number.isFinite(v) && v > 0) { const mm2 = v * per(); S.roomMin = Math.abs(mm2 - ROOM_MIN_AREA) < 1 ? null : mm2; keep(); } roomMin.value = shown(); });
     const lodSel = (s) => {
       const cur = TB.table[s], own = Object.prototype.hasOwnProperty.call(S.own, s);
-      const sel = el('select', { className: 'bc-mb-select', 'data-audit-lod': s, 'aria-label': stageName(s) },
+      const sel = el('select', { className: 'bc-mb-select field-cc', 'data-audit-lod': s, 'aria-label': stageName(s) },
         el('option', { value: '', selected: !own }, T('lod.default', { lod: (() => { const d = stageTable({}).table[s]; return d ? 'LOD ' + d : T('lod.nothing'); })() })),
         el('option', { value: 'none', selected: own && cur === null }, T('lod.nothing')), ...LOD_SCALE.map((n) => el('option', { value: String(n), selected: own && cur === n }, 'LOD ' + n)));
       sel.addEventListener('change', () => { if (sel.value === '') delete S.own[s]; else S.own[s] = sel.value === 'none' ? null : Number(sel.value); keep(); render(); });
@@ -93,6 +98,7 @@ export function mountAudit(host) {
       el('p', { className: 'bc-muted', 'data-audit-need': need === null ? '' : String(need) }, st ? (need === null ? T('need.nothing', { stage: stageName(st) }) : T('need', { stage: stageName(st), lod: need })) : T('need.nostage')),
       el('div', { className: 'bc-audit-sets', role: 'group', 'aria-label': T('sets') }, ...RULE_SETS.map(setBox)),
       el('label', { className: 'bc-dlg-field' }, T('lintel'), lint),
+      el('label', { className: 'bc-dlg-field' }, T('roommin', { unit: isMetric(units()) ? 'm²' : 'ft²' }), roomMin),
       el('details', { className: 'bc-set', 'data-audit-table': '' }, el('summary', {}, T('table')), el('p', { className: 'bc-muted' }, T('table.note') + (Object.keys(TB.office).length ? ' ' + T('table.office') : '')), ...STAGES.map(lodSel)),
       el('label', { className: 'bc-check' }, marks, ' ', T('marks')),
       el('div', { className: 'bc-find-row' }, el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-audit-run': '', onClick: () => run() }, T('run'))),

@@ -71,10 +71,12 @@ export function scheduleTools(env) {
     return table.cols[j].id;
   };
   /** columns as the assistant gave them → { columns (ids), props } against the source table. */
-  const splitColumns = (table, list, had = []) => {
+  const splitColumns = (table, list, had = [], formulas = []) => {
     if (!list) return { columns: undefined, props: had };
     const columns = [], props = [];
     for (const word of list) {
+      const f = formulas.find((x) => norm(x.label) === norm(word) || 'fx-' + x.id === word);   // MW.203: a formula column of the set-up
+      if (f) { columns.push('fx-' + f.id); continue; }
       const j = colOf(table, word);
       if (j >= 0) { columns.push(table.cols[j].id); continue; }
       if (props.length >= MAX_PROPS) throw new ToolError('invalid_argument', 'At most ' + MAX_PROPS + ' property columns in one schedule.', { next: ['Leave some property columns out.'] });
@@ -138,7 +140,7 @@ export function scheduleTools(env) {
         const c = ctx();
         return {
           schedules: sources(c).map(([key, sc]) => ({ key, title: sc.table.title, rows: sc.table.rows.length, columns: sc.table.cols.map((x, j) => ({ id: x.id, heading: sc.table.head[j], kind: x.kind, ...(x.role ? { group_as: x.role } : {}) })) })),
-          setups: c.setups.map((s) => ({ id: s.id, name: s.name, source: s.source, group_by: s.layout.groupBy ?? null, totals: s.layout.totals || null, columns: s.layout.columns || null, properties: s.props.map((p) => p.name) })),
+          setups: c.setups.map((s) => ({ id: s.id, name: s.name, source: s.source, group_by: s.layout.groupBy ?? null, totals: s.layout.totals || null, columns: s.layout.columns || null, properties: s.props.map((p) => p.name), ...(s.formulas?.length ? { formula_columns: s.formulas.map((f) => ({ id: 'fx-' + f.id, heading: f.label, formula: f.expr })) } : {}) })),
           office_standard: Object.keys(c.standard).length ? c.standard : null,
         };
       },
@@ -159,7 +161,7 @@ export function scheduleTools(env) {
         if (a.replace && !taken.has(a.replace)) throw new ToolError('not_found', 'No saved set-up with the id ' + a.replace + ' to replace.', { next: ['Call schedule_list for the ids.'] });
         const id = a.replace || setupId(a.name, taken);
         const setup = { id, name: a.name, source: key, props: sp.props, layout: layoutFrom(sc.table, a, sp.columns ? { columns: sp.columns } : {}) };
-        const next = a.replace ? c.setups.map((s) => (s.id === id ? setup : s)) : [...c.setups, setup];
+        const next = a.replace ? c.setups.map((s) => (s.id === id ? { ...setup, ...(s.formulas ? { formulas: s.formulas } : {}) } : s)) : [...c.setups, setup];   // MW.203: a set-up saved again keeps its formula columns
         await save(c, next, (a.replace ? 'change the schedule ' : 'set up the schedule ') + a.name);
         const c2 = ctx(), saved = c2.setups.find((s) => s.id === id);
         return shown(c2, fillSetup(c2.all, saved, c2), { id, name: saved.name, source: key, saved: true });
@@ -181,7 +183,7 @@ export function scheduleTools(env) {
         if (!src || !src.table) throw new ToolError('not_found', 'The set-up reads the schedule "' + s.source + '", which this model does not have.', { next: ['Call schedule_list.'] });
         let base = { ...s.layout };
         if (a.office_standard) { delete base.groupBy; delete base.totals; delete base.title; if (base.headings) { base.headings = { ...base.headings }; delete base.headings.case; } }
-        const sp = splitColumns(src.table, a.columns, s.props);
+        const sp = splitColumns(src.table, a.columns, s.props, s.formulas);
         if (sp.columns) base.columns = sp.columns;
         const setup = { ...s, props: sp.props, layout: layoutFrom(src.table, a, base) };
         await save(c, c.setups.map((x) => (x.id === s.id ? setup : x)), 'arrange the schedule ' + s.name);
@@ -237,11 +239,11 @@ export function scheduleTools(env) {
     },
     {
       name: 'finishes_get', group: 'read', untrusted: true, title: 'Room finishes',
-      description: 'The finishes of the open model in millimetres: the finish types (name, kind tile, sheet, coat or board, thickness, tile size with joint and waste percent, the substrate under it with its thickness), each room (GlobalId, number, name, height, its stretches of wall with their wall GlobalIds, and under finishes its floor, walls and ceiling finish ids and skirting), and the zones (a band of wall between two heights, or a typed area of floor or ceiling, with another finish). The schedules roomfinishes, wallfinishes, zonefinishes and finishtotals (schedule_read) give the areas, tile counts with cuts and substrate volumes.',
+      description: 'The finishes of the open model in millimetres: the finish types (name, kind tile, sheet, coat or board, thickness, tile size with joint and waste percent, the substrate under it with its thickness), each room (GlobalId, number, name, height, its stretches of wall with their wall GlobalIds, and under finishes its floor, walls and ceiling finish ids and skirting), and the zones (a band of wall between two heights, or a typed area of floor or ceiling, with another finish). The schedules roomfinishes, wallfinishes, zonefinishes and finishtotals (schedule_read) give the areas, tile counts with cuts and substrate volumes; finishmaterials gives adhesive, grout, spacers, paint, primer, door casings and jamb extensions.',
       run: () => {
         const ed = E(), w = new ModelWriter(ed.W, ed.api, ed.mid), snap = snapshotModel(ed), doc = readFinishes(w);
         const loops = new Map(), loopsFor = (id) => { if (!loops.has(id)) { let L = null; try { L = loopsOf(ed, id); } catch (e) { L = null; } loops.set(id, L); } return loops.get(id); };
-        return { finishes: doc.finishes, zones: doc.zones,
+        return { finishes: doc.finishes, zones: doc.zones, casings: doc.casings || null,
           rooms: roomInputs(snap, loopsFor).map((r) => ({ guid: r.key, number: r.number, name: r.name, height: Math.round(r.height), stretches: r.edges.filter((e) => e.wall).map((e) => ({ wall: e.wall, length: Math.round(e.length), height: Math.round(Math.min(r.height, e.height || r.height)), openings: e.openings.length })), finishes: doc.rooms[r.key] || {} })) };
       },
     },
@@ -253,11 +255,12 @@ export function scheduleTools(env) {
           id: { type: 'string', minLength: 1, maxLength: 64, description: 'The type\'s id: letters, digits, - _ . : only.' }, name: { type: 'string', minLength: 1, maxLength: 80, description: 'Its name, for example Porcelain tile 600 x 600.' },
           kind: { type: 'string', enum: ['tile', 'sheet', 'coat', 'board'], description: 'tile (counted in tiles), sheet (vinyl, carpet), coat (paint, plaster skim) or board.' },
           thickness: { type: 'number', minimum: 0, maximum: 10000, description: 'Thickness of the finish in millimetres (0 for paint).' }, code: { type: 'string', maxLength: 40, description: 'Optional classification code of the finish.' },
-          tile: obj({ length: { type: 'number', exclusiveMinimum: 0, maximum: 100000, description: 'Tile length in millimetres.' }, width: { type: 'number', exclusiveMinimum: 0, maximum: 100000, description: 'Tile width in millimetres.' }, joint: { type: 'number', minimum: 0, maximum: 1000, description: 'Joint between tiles in millimetres.' }, waste: { type: 'number', minimum: 0, maximum: 100, description: 'Waste allowance in percent on the tiles to order.' } }, ['length', 'width']),
+          tile: obj({ length: { type: 'number', exclusiveMinimum: 0, maximum: 100000, description: 'Tile length in millimetres.' }, width: { type: 'number', exclusiveMinimum: 0, maximum: 100000, description: 'Tile width in millimetres.' }, joint: { type: 'number', minimum: 0, maximum: 1000, description: 'Joint between tiles in millimetres.' }, waste: { type: 'number', minimum: 0, maximum: 100, description: 'Waste allowance in percent on the tiles to order.' }, offcuts: { type: 'boolean', description: 'Take cut pieces from the leftovers of earlier cuts before counting a new tile.' }, directed: { type: 'boolean', description: 'The tile has a marked direction: it is never turned to fit a leftover.' }, density: { type: 'number', exclusiveMinimum: 0, maximum: 20, description: 'Grout density in kg per liter (default 1.6, check the product sheet).' }, adhesive: { type: 'number', minimum: 0, maximum: 100, description: 'Adhesive in kg per square meter (default 4, check the product sheet).' }, pack: { type: 'integer', minimum: 1, maximum: 100000, description: 'Spacers in a pack (default 100).' } }, ['length', 'width']),
+          coat: obj({ coats: { type: 'integer', minimum: 1, maximum: 20, description: 'Coats of paint (default 2).' }, primer: { type: 'boolean', description: 'One primer coat as well.' }, cover: { type: 'number', exclusiveMinimum: 0, maximum: 1000, description: 'Paint coverage in square meters per liter (default 10, check the product sheet).' }, primerCover: { type: 'number', exclusiveMinimum: 0, maximum: 1000, description: 'Primer coverage in square meters per liter (default 8).' }, cans: { type: 'array', maxItems: 6, description: 'Can sizes in liters (default 2.5 and 10).', items: { type: 'number', minimum: 0.05, maximum: 10000 } }, waste: { type: 'number', minimum: 0, maximum: 100, description: 'Waste in percent on the liters.' } }),
           substrate: obj({ name: { type: 'string', minLength: 1, maxLength: 80, description: 'What goes under the finish, for example Screed.' }, thickness: { type: 'number', exclusiveMinimum: 0, maximum: 10000, description: 'Its thickness in millimetres.' } }, ['name', 'thickness']),
         }, ['id', 'name', 'kind']) },
         rooms: { type: 'object', description: 'Room finishes by room GlobalId: { floor, walls, ceiling: a finish id or null, skirting: { name, height } or null }.', additionalProperties: obj({
-          floor: { type: ['string', 'null'], maxLength: 64, description: 'Finish id for the floor, or null for none.' }, walls: { type: ['string', 'null'], maxLength: 64, description: 'Finish id for the walls, or null.' }, ceiling: { type: ['string', 'null'], maxLength: 64, description: 'Finish id for the ceiling, or null.' },
+          floor: { type: ['string', 'null'], maxLength: 64, description: 'Finish id for the floor, or null for none.' }, pattern: { type: ['string', 'null'], enum: ['grid', 'brick', 'diagonal', null], description: 'How a floor tile is laid: grid (straight), brick or diagonal (45 degrees).' }, walls: { type: ['string', 'null'], maxLength: 64, description: 'Finish id for the walls, or null.' }, ceiling: { type: ['string', 'null'], maxLength: 64, description: 'Finish id for the ceiling, or null.' },
           skirting: { type: ['object', 'null'], description: 'The skirting: its name and height in millimeters, or null for none.', properties: { name: { type: 'string', maxLength: 80, description: 'Name of the skirting.' }, height: { type: 'number', exclusiveMinimum: 0, maximum: 10000, description: 'Its height in millimetres.' } }, required: ['name', 'height'], additionalProperties: false } }) },
         zones: { type: 'array', maxItems: 200, description: 'Zones to add or replace (by id).', items: obj({
           id: { type: 'string', minLength: 1, maxLength: 64, description: 'The zone\'s id.' }, name: { type: 'string', minLength: 1, maxLength: 80, description: 'Its name, for example Shower walls.' }, room: { type: 'string', minLength: 1, maxLength: 64, description: 'The room\'s GlobalId.' },
@@ -265,19 +268,20 @@ export function scheduleTools(env) {
           from: { type: 'number', minimum: 0, maximum: 1000000, description: 'Wall zone: the height above the floor where it starts, in millimeters (default 0).' }, to: { type: 'number', exclusiveMinimum: 0, maximum: 1000000, description: 'Wall zone: the height where it ends, in millimeters.' },
           walls: { type: 'array', maxItems: 200, description: 'Wall zone: the GlobalIds of the walls it is on; leave out for every wall of the room.', items: { type: 'string', minLength: 1, maxLength: 64 } },
           area: { type: 'number', exclusiveMinimum: 0, description: 'Floor or ceiling zone: its area in square millimetres.' } }, ['id', 'name', 'room', 'surface', 'finish']) },
+        casings: { type: ['object', 'null'], description: 'Count door casings: the casing width, the length it is sold in and the frame depth in millimeters; windows true counts windows too. null stops counting them.', properties: { width: { type: 'number', minimum: 1, maximum: 1000, description: 'Width of the casing.' }, stock: { type: 'number', minimum: 100, maximum: 30000, description: 'Length it is sold in.' }, frame: { type: 'number', minimum: 1, maximum: 2000, description: 'Depth of a door frame: a thicker wall gets a jamb extension.' }, windows: { type: 'boolean', description: 'Windows too.' } }, additionalProperties: false },
         remove_finishes: { type: 'array', maxItems: 100, description: 'Ids of finish types to remove (rooms and zones that use one lose it).', items: { type: 'string', maxLength: 64 } },
         remove_zones: { type: 'array', maxItems: 200, description: 'Ids of zones to remove.', items: { type: 'string', maxLength: 64 } },
       }),
       run: async (a) => {
         const ed = E(), w = new ModelWriter(ed.W, ed.api, ed.mid), doc = readFinishes(w);
         const gone = new Set(a.remove_finishes || []), zgone = new Set(a.remove_zones || []);
-        const next = { format: doc.format, version: doc.version, finishes: doc.finishes.filter((f) => !gone.has(f.id)), rooms: JSON.parse(JSON.stringify(doc.rooms)), zones: doc.zones.filter((z) => !zgone.has(z.id) && !gone.has(z.finish)) };
+        const next = { format: doc.format, version: doc.version, ...(a.casings === null ? {} : a.casings ? { casings: a.casings } : doc.casings ? { casings: doc.casings } : {}), finishes: doc.finishes.filter((f) => !gone.has(f.id)), rooms: JSON.parse(JSON.stringify(doc.rooms)), zones: doc.zones.filter((z) => !zgone.has(z.id) && !gone.has(z.finish)) };
         for (const f of a.finishes || []) { const i = next.finishes.findIndex((x) => x.id === f.id); if (i >= 0) next.finishes[i] = f; else next.finishes.push(f); }
         for (const r of Object.values(next.rooms)) for (const s of ['floor', 'walls', 'ceiling']) if (gone.has(r[s])) delete r[s];
         for (const [guid, set] of Object.entries(a.rooms || {})) {
           if (!w.byGuid(guid)) throw new ToolError('not_found', 'No room with the GlobalId ' + guid + '.', { next: ['Call finishes_get for the rooms.'] });
           const r = { ...(next.rooms[guid] || {}) };
-          for (const s of ['floor', 'walls', 'ceiling', 'skirting']) if (s in set) { if (set[s] === null) delete r[s]; else r[s] = set[s]; }
+          for (const s of ['floor', 'walls', 'ceiling', 'skirting', 'pattern']) if (s in set) { if (set[s] === null) delete r[s]; else r[s] = set[s]; }
           if (Object.keys(r).length) next.rooms[guid] = r; else delete next.rooms[guid];
         }
         for (const z of a.zones || []) { const i = next.zones.findIndex((x) => x.id === z.id); if (i >= 0) next.zones[i] = z; else next.zones.push(z); }

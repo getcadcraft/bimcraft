@@ -3,7 +3,7 @@ title: Open a whole project folder
 summary: Point BimCraft at a project folder to see every model, its backups and links at once, and let the Start here box suggest which file to work on.
 section: tasks
 order: 80
-keywords: folder, directory, project folder, network drive, server, start here, which file, backups, links, xrefs, recent folders, drag folder
+keywords: db1, steel model, detailing model, folder, directory, project folder, network drive, server, start here, which file, backups, links, xrefs, recent folders, drag folder
 ---
 
 ## What you'll do
@@ -76,6 +76,26 @@ Folders you opened with {{ui:Open a folder}} or by dragging are listed under {{u
 :::firefox safari
 This browser cannot remember folders between visits. Choose the folder again with {{ui:Open a folder}}, or drag it in.
 :::
+
+## Open a steel detailing model folder
+
+A Tekla Structures model is a whole folder. Open it like any folder (or drag it in), and a **Tekla Structures model folder** panel appears above the report.
+
+1. Click {{ui:Open in BimCraft}} to convert the model to IFC and show it in 3D. {{ui:Save IFC file}} and {{ui:Save STEP file}} save the converted file instead.
+2. Read the **Not carried over, or carried with a limit** list in the panel. The IFC file has the bolt holes, the grids, the levels, the welds, the user-defined attributes and the shapes of nut, washer and stud parts, with these limits: a weld is a line with its size, type and the parts it joins, not a 3D bead (BimCraft draws a marker on that line: see below), and a weld with no line is not drawn; grids show in floor plans, not in 3D; slotted holes are written round, because the slot length is not in the model folder; levels come from the grid, and which level an element is on is the converter's own rule; attribute names are as stored in the model; bolts are plain shanks. Some shapes differ from Tekla's own export.
+3. After opening, {{ui:Back to the folder}} returns to the panel.
+
+### Welds
+
+A weld that the file gives only as a line is drawn as an orange rod along that line, in 3D and in floor plans. This is the same for any IFC file with such welds.
+
+- The rod is a **marker**, not the shape of the bead: it is round, and its thickness comes from the weld size (between 6 and 50 mm across; 8 mm when no size is stated). It does not say which side the weld faces.
+- Click a weld to read its size and type. {{ui:Joins}} lists the parts the file says it joins; click one to select it.
+- The {{ui:Welds}} row of the {{ui:Elements}} list has a box that hides or shows every weld in 3D. A floor plan follows its own view settings.
+- Welds count as elements. They count toward no volume or weight, and the markers are not in renders, clash checks or exported shapes. A saved IFC file keeps the weld lines as they were.
+- Welds with no line are counted under {{ui:Welds}} in the {{ui:File}} panel and are not drawn.
+
+While it converts, a panel at the top shows the step now running and the time so far, and has **Cancel**; the first time it also downloads the reader. The conversion runs in your browser and the model is not uploaded. A STEP file of a large model needs a lot of memory (2.2 GB for the largest model measured), so BimCraft asks before it starts; use a desktop computer for it. It was tried on two models, saved by Tekla Structures 2025 and 2026.
 
 ## Common mistakes
 

@@ -25,6 +25,9 @@ A rule BimCraft knows keeps its own operator and unit; a pack that writes anothe
 
 - `stair.pitch.max`: the steepest pitch of a flight, in degrees. A rise of 220 mm with a going of 220 mm is 45 degrees.
 - `stair.rise2going.range`: twice the rise plus the going, as a range in millimeters (`between`).
+- `stair.headroom.min`: the least clear height over the steps, up to the floors and ceilings above, in millimeters.
+- `stair.landing.length.min`: the shortest side of a stair's landing, in millimeters. Write `"applies": "stair"` on this rule and the two below.
+- `stair.flight.risers.max` (unit `count`) and `stair.flight.rise.max` (unit `mm`): the most risers, or the greatest height, in one flight.
 - `fire.travel.route.max`: from the farthest corner of each room, the distance out through doors and rooms to an exit, in millimeters. `fire.travel.direct.max` is the straight line instead. An exit is an exterior door or the foot of a stair on the same story. BimCraft cannot tell whether a stair is protected or whether escape is in one direction or two, so the pack's one limit applies; furniture and non-convex rooms are not seen.
 - `access.door.width.min`: the clear width of every door, estimated as the leaf less 51 mm.
 - `access.threshold.max`: a door's threshold height. A sill over 600 mm is read as a door on an upper floor and is not checked.

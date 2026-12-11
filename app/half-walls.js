@@ -35,6 +35,9 @@ function rows(w, h) {
     ['CapThickness', 'IFCPOSITIVELENGTHMEASURE', round(w.u(h.capThickness))], ['CapOverhang', 'IFCLENGTHMEASURE', round(w.u(h.capOverhang))]];
 }
 
+/** MW.244: a half wall's own set on a copy of it, inside a writer (copy-to-levels.js); `run` keeps the copies of one run together. */
+export function writeHalf(w, id, half) { w.upsertPset(id, HALF_PSET, rows(w, half)); }
+
 export function placeHalfWall(spec) {
   const s = { ...HALF_DEFAULTS, ...spec, points: spec.points.map((p) => [p[0], p[1]]) };
   return op((w) => {

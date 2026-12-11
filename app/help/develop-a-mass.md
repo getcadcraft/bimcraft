@@ -18,3 +18,7 @@ In one undo step, every level of that building gets walls round the footprint (t
 ## The site's place
 
 A file from CivilCraft is written in the project's own length unit and, when CivilCraft's project had a coordinate system, carries it as the project's map conversion. Developing a mass leaves that alone, so the building stays where the map says it is.
+
+## Cost and value
+
+Before developing a mass you can set it against your own rates: see [Development appraisal](topic:development-appraisal).

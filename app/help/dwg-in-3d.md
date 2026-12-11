@@ -89,6 +89,10 @@ Solids and surfaces stored as ACIS bodies (3D solids, bodies, regions and surfac
 - **A solid model shows nothing.** Solids made with a solid modeler are ACIS bodies, listed under **Not drawn yet**. Export the model as IFC or as 3D faces from the program that made it.
 - **The drawing is a tiny cluster in the middle.** Something far away in model space, such as an old copy of a plan, makes the extents large. Zoom in with the wheel where you want to look.
 
+## A PDF plan
+
+A vector PDF page, for example an engineer's plan, can be placed in the model as lines you can snap to and checked against the model's grid: see [Put a picture under the plan](topic:pictures-as-backgrounds).
+
 ## Next
 
 - [Work with layers and sheets](topic:dwg-layers-sheets)

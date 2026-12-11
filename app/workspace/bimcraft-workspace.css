@@ -9,10 +9,10 @@
 :is(body.ws-on, :where(.shell-pw:has(.ws-palettes))) .bc-pb ul { margin: 1px 0 0.1875rem; padding-left: 0.875rem; list-style: none; }
 :is(body.ws-on, :where(.shell-pw:has(.ws-palettes))) .bc-pb li { display: flex; flex-wrap: wrap; align-items: center; gap: 1px; min-width: 0; font-size: 0.6875rem; }
 :is(body.ws-on, :where(.shell-pw:has(.ws-palettes))) .bc-pb .bc-pb-go { font-size: 0.6875rem; padding: 2px 0.25rem; text-align: left; min-width: 0; overflow-wrap: anywhere; max-width: 100%; height: auto; }
-:is(body.ws-on, :where(.shell-pw:has(.ws-palettes))) .bc-pb .bc-pb-ic { font-size: 0.625rem; white-space: nowrap; padding: 1px 0.1875rem; }
+:is(body.ws-on, :where(.shell-pw:has(.ws-palettes))) .bc-pb .bc-pb-ic { white-space: nowrap; }
 :is(body.ws-on, :where(.shell-pw:has(.ws-palettes))) .bc-pb [aria-current="page"] { font-weight: 700; }
 :is(body.ws-on, :where(.shell-pw:has(.ws-palettes))) .bc-pb .bc-pb-actions { display: flex; flex-wrap: wrap; gap: 2px; margin: 2px 0; }
-:is(body.ws-on, :where(.shell-pw:has(.ws-palettes))) .bc-pb .bc-pb-actions button { font-size: 0.625rem; line-height: 0.875rem; white-space: normal; padding: 2px; }
+:is(body.ws-on, :where(.shell-pw:has(.ws-palettes))) .bc-pb .bc-pb-actions button { white-space: normal; }
 .ws-browser-selected { background: var(--ws-soft) !important; outline: 1px solid var(--ws-hover); }
 :is(body.ws-on, :where(.shell-pw:has(.ws-palettes))) .ws-palettes [data-props] { padding: 0.4375rem; font: 0.6875rem var(--font); overflow-wrap: anywhere; color: var(--ws-ink); }
 :is(body.ws-on, :where(.shell-pw:has(.ws-palettes))) .ws-palettes [data-props] p { font-size: 0.6875rem; margin-block: 0.25rem; }
@@ -26,7 +26,7 @@
 :is(body.ws-on, :where(.shell-pw:has(.ws-palettes))) .ws-palettes [data-props] :is(.bc-edit-hint, .bc-copy-all, .bc-model-props > .bc-sub) { display: none; }
 :is(body.ws-on, :where(.shell-pw:has(.ws-palettes))) .ws-palettes [data-props] .bc-set { padding: 0; margin: 0.375rem 0; border: 0; }
 :is(body.ws-on, :where(.shell-pw:has(.ws-palettes))) .ws-palettes [data-props] summary { font-size: 0.6875rem; background: var(--ws-chrome); padding: 0.25rem; }
-:is(body.ws-on, :where(.shell-pw:has(.ws-palettes))) .ws-palettes [data-props] button { font-size: 0.6875rem; height: auto; text-align: left; overflow-wrap: anywhere; max-width: 100%; }
+:is(body.ws-on, :where(.shell-pw:has(.ws-palettes))) .ws-palettes [data-props] button { text-align: left; overflow-wrap: anywhere; max-width: 100%; }
 /* a wall's instance fields first: type, structure, height, base (F28) */
 :is(body.ws-on, :where(.shell-pw:has(.ws-palettes))) .bc-model-props:has([data-mp-height]) .bc-mp-dl > * { order: 10; }
 :is(body.ws-on, :where(.shell-pw:has(.ws-palettes))) .bc-mp-dl > :is(dt:has(+ dd [data-mp-type]), dd:has([data-mp-type])) { order: 0 !important; }
@@ -63,9 +63,8 @@
 :is(body.ws-on, :where(.shell-pw:has(.ws-palettes))) [data-assembly-editor] { max-height: 92dvh; overflow: auto; box-sizing: border-box; background: var(--ws-panel-bg); color: var(--ws-ink); border: 1px solid var(--ws-line); padding: 0.9375rem; font: 0.75rem var(--font); }
 :is(body.ws-on, :where(.shell-pw:has(.ws-palettes))) [data-assembly-editor] table { min-width: 47.5rem; border-collapse: collapse; width: 100%; }
 :is(body.ws-on, :where(.shell-pw:has(.ws-palettes))) [data-assembly-editor] :is(td, th) { padding: 0.3125rem; border-bottom: 1px solid var(--ws-line); vertical-align: top; text-align: left; }
-:is(body.ws-on, :where(.shell-pw:has(.ws-palettes))) [data-assembly-editor] .bc-input { font: inherit; color: inherit; background: var(--ws-panel-bg); border: 1px solid var(--ws-line); padding: 0.25rem; max-width: 100%; box-sizing: border-box; }
+:is(body.ws-on, :where(.shell-pw:has(.ws-palettes))) [data-assembly-editor] .bc-input { max-width: 100%; box-sizing: border-box; }
 :is(body.ws-on, :where(.shell-pw:has(.ws-palettes))) [data-assembly-editor] .bc-lib-actions { position: sticky; bottom: -0.9375rem; background: var(--ws-panel-bg); padding: 0.5rem 0; border-top: 1px solid var(--ws-line); display: flex; gap: 0.5rem; justify-content: flex-end; z-index: 2; }
-:is(body.ws-on, :where(.shell-pw:has(.ws-palettes))) [data-assembly-editor] button { border-color: var(--ws-line); padding: 0.25rem 0.4375rem; }
 :is(body.ws-on, :where(.shell-pw:has(.ws-palettes))) [data-assembly-effects] { padding: 0.4375rem; background: var(--ws-soft); border: 1px solid var(--ws-line); }
 .ws-type-dialog { width: min(35rem, 94vw); }
 

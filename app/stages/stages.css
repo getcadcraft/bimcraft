@@ -1,12 +1,12 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* The Project stages section (0.10 W1.10, session stages-10). Colours from the app's own tokens; form fields stay white (owner's rule). */
+/* The Project stages section (0.10 W1.10, session stages-10). Colours from the app's own tokens; fields are the site's (field-cc). */
 .bc-stages .st-body { padding: .35rem 0 .5rem .75rem; }
 .bc-stages .st-sec { margin: .25rem 0; }
 .bc-stages .st-sec > summary { cursor: pointer; font-weight: 600; }
 .bc-stages h5 { margin: .75rem 0 .25rem; font-size: var(--fs-sm); }
 .bc-stages .st-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .4rem .6rem; margin-bottom: .4rem; }
 .bc-stages .st-field { display: flex; flex-direction: column; gap: .15rem; margin-bottom: .3rem; }
-.bc-stages .bc-input, .bc-stages select, .bc-stages textarea { width: 100%; background: #fff; color: #111; }
+.bc-stages .bc-input, .bc-stages select, .bc-stages textarea { width: 100%; }
 .bc-stages .st-scroll { overflow-x: auto; }
 .bc-stages .st-table { width: 100%; font-size: var(--fs-sm); }
 .bc-stages .st-table th, .bc-stages .st-table td { padding: .2rem .35rem; vertical-align: top; text-align: left; }

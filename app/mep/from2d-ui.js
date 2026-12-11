@@ -42,6 +42,7 @@ export function mountFrom2d(modelUi) {
       if (!p) { build.disabled = true; return; }
       const s = p.summary;
       sum.append(el('p', { 'data-f2d-count': '' }, t('mep.f2d.summary', { eq: s.equipment, runs: s.runs, pipes: s.pipes, ducts: s.ducts, flex: s.flex, joined: s.joined })));
+      if (s.valves) sum.append(el('p', { 'data-f2d-valves': String(s.valves) }, t('mep.f2d.valves', { n: s.valves })));
       if (p.skipped.length) sum.append(el('p', {}, t('mep.f2d.skipped', { n: s.skipped })), el('ul', { 'data-f2d-skipped': '' }, ...p.skipped.map((x) => el('li', {}, x.what + ' ×' + x.n + ': ' + t(x.why)))));
       build.disabled = !(s.equipment || s.runs);
     }

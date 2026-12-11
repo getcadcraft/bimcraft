@@ -1,5 +1,6 @@
 {
   "label": "Anycubic PWMX and PWS",
+  "open": "Anycubic PWMX and PWS files",
   "opt.flip": "Mirror the picture",
   "opt.flip.off": "No",
   "opt.flip.on": "Yes, left to right",

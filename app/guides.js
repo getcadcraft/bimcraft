@@ -1,0 +1,221 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/**
+ * guides.js: guide lines, endless construction lines in the plan (MW.331). No DOM, no IFC objects: Node runs it (tools/bimcraft-test/guides-test.mjs).
+ * A guide is { id, scope: 'level' | 'model', level (GlobalId of its level; '' for a model guide), p: [x, y] (a point on it), d: [dx, dy] (its direction, a unit
+ * vector) } in the plan's own mm (the level's axes). It is a set-out line, never an element: nothing in the model, the sheets or an export is drawn from it.
+ * Kept in the file as ONE property set on the project (guides-model.js), optional and ignored by older builds.
+ *
+ *   cleanGuides(raw)                      → [guide]   untrusted data (a saved list): bad rows dropped, at most MAX
+ *   twoPoints(a, b) · level(p) · upright(p) · atAngle(p, deg) · parallel(line, distance, side) · through(p, d)   → { p, d } | null
+ *        line { a, b, t? } a wall (centre line, t its thickness: the distance is from its face) or a guide { p, d }; side +1 left of its direction, −1 right
+ *   clip(g, rect)                         → [a, b] | null   the part of the endless line inside the view's rectangle [x0, y0, x1, y1]
+ *   shown(g, levelGuid)                   → bool   a model guide shows on every level, a level guide on its own
+ *   snapLines(guides, levelGuid, span)    → [{ a, b, guide }]   very long segments for the plan's snap list (crossings with walls, grid lines and each other)
+ *   nearest(p, guides, levelGuid, tol)    → { guide, d } | null
+ *   cross(g1, g2) → [x, y] | null · foot(g, p) → the point of g nearest p · side(g, p) → +1 | −1 | 0
+ *   moved(g, dx, dy) · turned(g, about, deg) · offsetCopy(g, distance, side)
+ *
+ * Finish run (MW.331): two more scopes, a style and the maths for grips.
+ *   scope 'view'   { view: 'elevation:N' | 'section:<GlobalId>', p: [x, z], d } in the view's own axes: x along the view (to the right), z the height in the
+ *                  file's own mm (not from the view's base, so a moved level does not move it)
+ *   scope 'plane'  { plane: { o, x, y, n } (the work plane, model mm), p: [u, v], d } on that plane
+ *   A 'model' guide of the plan shows in a section or an elevation as an upright line where it crosses the view's line (modelInView).
+ *   cleanStyle(raw) → { color, dash }  dash 'dash' | 'dot' | 'dashdot' | 'solid'; DASH[name] the canvas dash pattern
+ *   viewGuides(list, key, F) → [{ id, p, d, own, g }]   what a view shows, in view axes (z, not from the base)
+ *   planeGuides(list, F) → [{ id, p, d, g }]   plane guides on the plane F (their own or any plane that is the same plane), in F's axes
+ *   snap2d(p, lines, tol) → { p, kind: 'int' | 'on', ids } | null   guide x guide first, then nearest-on-guide (a view, a plane or the plan)
+ *   targetsOf(lines) → { xs, ys }   upright guides' x and level guides' y (elevation and section snapping)
+ *   gripsOf(g, reach) → { at: [x, y], turn: [x, y] }   the two grips: the defining point (move) and one on the line `reach` away (turn)
+ *   turnedTo(g, toward, snapDeg?) → g   the guide turned about its point to point at `toward`
+ */
+export const MAX = 500;
+export const SPAN = 1e5;   // mm each way for the snap list: an endless line as far as any plan reaches
+const fin = (v) => Number.isFinite(v);
+const norm = (d) => { const l = Math.hypot(d[0], d[1]); return l > 1e-12 ? [d[0] / l, d[1] / l] : null; };
+const pt = (p) => Array.isArray(p) && p.length >= 2 && fin(Number(p[0])) && fin(Number(p[1]));
+let seq = 0;
+export const newId = () => 'g' + Date.now().toString(36) + (seq++).toString(36);
+
+export function cleanGuides(raw) {
+  let list = raw;
+  if (typeof list === 'string') { try { list = JSON.parse(list); } catch (e) { return []; } }
+  if (list && !Array.isArray(list) && Array.isArray(list.guides)) list = list.guides;
+  if (!Array.isArray(list)) return [];
+  const out = [], seen = new Set();
+  for (const x of list.slice(0, MAX)) {
+    if (!x || typeof x !== 'object' || !pt(x.p) || !pt(x.d)) continue;
+    const d = norm([Number(x.d[0]), Number(x.d[1])]);
+    if (!d || Math.abs(Number(x.p[0])) > 1e9 || Math.abs(Number(x.p[1])) > 1e9) continue;
+    let id = String(x.id == null ? '' : x.id).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24);
+    if (!id || seen.has(id)) id = newId();
+    seen.add(id);
+    const scope = ['model', 'view', 'plane'].includes(x.scope) ? x.scope : 'level';
+    const level = scope === 'level' ? String(x.level == null ? '' : x.level).slice(0, 80) : '';
+    if (scope === 'level' && !level) continue;
+    const one = { id, scope, level, p: [Number(x.p[0]), Number(x.p[1])], d };
+    if (scope === 'view') {
+      const v = String(x.view == null ? '' : x.view);
+      if (!VIEW_RE.test(v)) continue;
+      one.view = v;
+    } else if (scope === 'plane') {
+      const f = cleanFrame(x.plane);
+      if (!f) continue;
+      one.plane = f;
+    }
+    out.push(one);
+  }
+  return out;
+}
+
+const VIEW_RE = /^(elevation|section):[A-Za-z0-9_$.-]{1,60}$/;
+const v3 = (v) => Array.isArray(v) && v.length >= 3 && v.slice(0, 3).every((n) => fin(Number(n)) && Math.abs(Number(n)) < 1e9);
+function cleanFrame(f) {
+  if (!f || !v3(f.o) || !v3(f.x) || !v3(f.y) || !v3(f.n)) return null;
+  const u = (a) => { const l = Math.hypot(a[0], a[1], a[2]); return l > 1e-9 ? [a[0] / l, a[1] / l, a[2] / l] : null; };
+  const x = u(f.x.map(Number)), y = u(f.y.map(Number)), n = u(f.n.map(Number));
+  return x && y && n ? { o: f.o.slice(0, 3).map(Number), x, y, n } : null;
+}
+export const through = (p, d) => { const u = norm(d); return u && pt(p) ? { p: [Number(p[0]), Number(p[1])], d: u } : null; };
+export const twoPoints = (a, b) => (pt(a) && pt(b) ? through(a, [b[0] - a[0], b[1] - a[1]]) : null);
+export const level = (p) => through(p, [1, 0]);
+export const upright = (p) => through(p, [0, 1]);
+export const atAngle = (p, deg) => (fin(Number(deg)) ? through(p, [Math.cos(deg * Math.PI / 180), Math.sin(deg * Math.PI / 180)]) : null);
+const lineOf = (l) => {
+  if (l && l.p && l.d) return { p: l.p, d: norm(l.d), t: 0 };
+  if (l && l.a && l.b) return { p: l.a, d: norm([l.b[0] - l.a[0], l.b[1] - l.a[1]]), t: Number(l.t) > 0 ? Number(l.t) : 0 };
+  return null;
+};
+/** A line `distance` away from `line` on one side (+1 left of its direction, −1 right); from a wall's face when it has a thickness. */
+export function parallel(line, distance, side = 1) {
+  const L = lineOf(line), dist = Number(distance);
+  if (!L || !L.d || !fin(dist) || dist < 0) return null;
+  const n = [-L.d[1] * (side < 0 ? -1 : 1), L.d[0] * (side < 0 ? -1 : 1)], off = L.t / 2 + dist;
+  return through([L.p[0] + n[0] * off, L.p[1] + n[1] * off], L.d);
+}
+export const side = (g, p) => { const c = g.d[0] * (p[1] - g.p[1]) - g.d[1] * (p[0] - g.p[0]); return Math.abs(c) < 1e-9 ? 0 : c > 0 ? 1 : -1; };
+export const foot = (g, p) => { const s = (p[0] - g.p[0]) * g.d[0] + (p[1] - g.p[1]) * g.d[1]; return [g.p[0] + g.d[0] * s, g.p[1] + g.d[1] * s]; };
+
+export function clip(g, rect) {
+  const [x0, y0, x1, y1] = [Math.min(rect[0], rect[2]), Math.min(rect[1], rect[3]), Math.max(rect[0], rect[2]), Math.max(rect[1], rect[3])];
+  let t0 = -Infinity, t1 = Infinity;
+  for (const [p, q] of [[-g.d[0], g.p[0] - x0], [g.d[0], x1 - g.p[0]], [-g.d[1], g.p[1] - y0], [g.d[1], y1 - g.p[1]]]) {
+    if (Math.abs(p) < 1e-12) { if (q < 0) return null; continue; }
+    const r = q / p;
+    if (p < 0) { if (r > t0) t0 = r; } else if (r < t1) t1 = r;
+  }
+  if (!(t0 <= t1) || !fin(t0) || !fin(t1)) return null;
+  return [[g.p[0] + g.d[0] * t0, g.p[1] + g.d[1] * t0], [g.p[0] + g.d[0] * t1, g.p[1] + g.d[1] * t1]];
+}
+
+export const shown = (g, levelGuid) => g.scope === 'model' || (g.scope === 'level' && g.level === levelGuid);
+export function snapLines(guides, levelGuid, span = SPAN) {
+  return guides.filter((g) => shown(g, levelGuid)).map((g) => ({ a: [g.p[0] - g.d[0] * span, g.p[1] - g.d[1] * span], b: [g.p[0] + g.d[0] * span, g.p[1] + g.d[1] * span], guide: g.id }));
+}
+export function nearest(p, guides, levelGuid, tol) {
+  let best = null;
+  for (const g of guides) {
+    if (!shown(g, levelGuid)) continue;
+    const d = Math.abs(g.d[0] * (p[1] - g.p[1]) - g.d[1] * (p[0] - g.p[0]));
+    if (d <= tol && (!best || d < best.d)) best = { guide: g, d };
+  }
+  return best;
+}
+export function cross(a, b) {
+  const den = a.d[0] * b.d[1] - a.d[1] * b.d[0];
+  if (Math.abs(den) < 1e-12) return null;
+  const t = ((b.p[0] - a.p[0]) * b.d[1] - (b.p[1] - a.p[1]) * b.d[0]) / den;
+  return [a.p[0] + a.d[0] * t, a.p[1] + a.d[1] * t];
+}
+export const moved = (g, dx, dy) => ({ ...g, p: [g.p[0] + dx, g.p[1] + dy] });
+export function turned(g, about, deg) {
+  const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180), r = (v) => [v[0] * c - v[1] * s, v[0] * s + v[1] * c];
+  const q = r([g.p[0] - about[0], g.p[1] - about[1]]);
+  return { ...g, p: [about[0] + q[0], about[1] + q[1]], d: norm(r(g.d)) };
+}
+export function offsetCopy(g, distance, sd = 1) {
+  const o = parallel(g, distance, sd);
+  return o ? { ...g, id: newId(), p: o.p, d: o.d } : null;
+}
+
+// ---- the style
+export const DASH = { dash: [5, 4], dot: [1.5, 3.5], dashdot: [9, 3, 1.5, 3], solid: [] };
+export const COLORS = ['#1f8fc4', '#2a9d6f', '#c2410c', '#a21caf', '#6b7280'];
+export const DEFAULT_STYLE = { color: COLORS[0], dash: 'dash' };
+export function cleanStyle(raw) {
+  let s = raw;
+  if (typeof s === 'string') { try { s = JSON.parse(s); } catch (e) { s = null; } }
+  const color = s && typeof s.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(s.color) ? s.color.toLowerCase() : DEFAULT_STYLE.color;
+  const dash = s && Object.prototype.hasOwnProperty.call(DASH, s.dash) ? s.dash : DEFAULT_STYLE.dash;
+  return { color, dash };
+}
+
+// ---- sections and elevations
+const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+/** A model guide of the plan in a view whose line is { o, right } (frameOf): an upright line at the x where it crosses that line. */
+export function modelInView(g, F) {
+  if (g.scope !== 'model' || !F?.o || !F.right) return null;
+  const q = cross(g, { p: F.o, d: F.right });
+  if (!q) return null;
+  return { p: [q[0] * F.right[0] + q[1] * F.right[1], 0], d: [0, 1] };
+}
+/** What the view `key` (frame F) shows, in the view's axes: its own guides (editable) and the plan's model guides (upright, read only). */
+export function viewGuides(list, key, F) {
+  const out = [];
+  for (const g of list) {
+    if (g.scope === 'view' && g.view === key) out.push({ id: g.id, p: g.p, d: g.d, own: true, g });
+    else if (g.scope === 'model' && F) { const m = modelInView(g, F); if (m) out.push({ id: g.id, p: m.p, d: m.d, own: false, g }); }
+  }
+  return out;
+}
+// ---- the work plane
+/** A plane point as a model point. */
+export const planeWorld = (f, p) => [f.o[0] + f.x[0] * p[0] + f.y[0] * p[1], f.o[1] + f.x[1] * p[0] + f.y[1] * p[1], f.o[2] + f.x[2] * p[0] + f.y[2] * p[1]];
+export const samePlane = (a, b) => !!a && !!b && Math.abs(Math.abs(dot3(a.n, b.n)) - 1) < 1e-6 && Math.abs(dot3([b.o[0] - a.o[0], b.o[1] - a.o[1], b.o[2] - a.o[2]], a.n)) < 0.5;
+/** The plane guides that lie on the plane F, in F's own axes (a guide drawn on the same plane from the other side still counts). */
+export function planeGuides(list, F) {
+  const out = [];
+  for (const g of list) {
+    if (g.scope !== 'plane' || !samePlane(g.plane, F)) continue;
+    const a = planeWorld(g.plane, g.p), b = planeWorld(g.plane, [g.p[0] + g.d[0], g.p[1] + g.d[1]]);
+    const loc = (w) => { const r = [w[0] - F.o[0], w[1] - F.o[1], w[2] - F.o[2]]; return [dot3(r, F.x), dot3(r, F.y)]; };
+    const A = loc(a), B = loc(b), d = norm([B[0] - A[0], B[1] - A[1]]);
+    if (d) out.push({ id: g.id, p: A, d, g });
+  }
+  return out;
+}
+/** A guide as the file keeps it, made on the plane F from { p, d } in F's axes. */
+export const onPlane = (F, g) => ({ scope: 'plane', level: '', plane: { o: F.o.slice(0, 3), x: F.x.slice(0, 3), y: F.y.slice(0, 3), n: F.n.slice(0, 3) }, p: g.p, d: g.d });
+
+// ---- snapping in a view, on a plane (the plan's own snap is snapLines)
+export function snap2d(p, lines, tol) {
+  let best = null;
+  const near = lines.filter((l) => Math.abs(l.d[0] * (p[1] - l.p[1]) - l.d[1] * (p[0] - l.p[0])) <= tol * 4);
+  for (let i = 0; i < near.length; i++) for (let j = i + 1; j < near.length; j++) {
+    const q = cross(near[i], near[j]);
+    if (!q) continue;
+    const d = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (d <= tol && (!best || d < best.d)) best = { p: q, kind: 'int', ids: [near[i].id, near[j].id], d };
+  }
+  if (best) return { p: best.p, kind: 'int', ids: best.ids };
+  for (const l of near) {
+    const d = Math.abs(l.d[0] * (p[1] - l.p[1]) - l.d[1] * (p[0] - l.p[0]));
+    if (d <= tol && (!best || d < best.d)) best = { p: foot(l, p), kind: 'on', ids: [l.id], d };
+  }
+  return best ? { p: best.p, kind: 'on', ids: best.ids } : null;
+}
+export function targetsOf(lines) {
+  const xs = [], ys = [];
+  for (const l of lines) { if (Math.abs(l.d[0]) < 1e-9) xs.push(l.p[0]); else if (Math.abs(l.d[1]) < 1e-9) ys.push(l.p[1]); }
+  return { xs, ys };
+}
+
+// ---- grips
+export const gripsOf = (g, reach) => ({ at: [g.p[0], g.p[1]], turn: [g.p[0] + g.d[0] * reach, g.p[1] + g.d[1] * reach] });
+/** The guide turned about its point to point at `toward`; with snapDeg the angle goes to a multiple of it when within 2 degrees. */
+export function turnedTo(g, toward, snapDeg = 0) {
+  const dx = toward[0] - g.p[0], dy = toward[1] - g.p[1];
+  if (Math.hypot(dx, dy) < 1e-9) return g;
+  let a = Math.atan2(dy, dx) * 180 / Math.PI;
+  if (snapDeg > 0) { const r = Math.round(a / snapDeg) * snapDeg; if (Math.abs(r - a) <= 2) a = r; }
+  return { ...g, d: [Math.cos(a * Math.PI / 180), Math.sin(a * Math.PI / 180)] };
+}

@@ -12,6 +12,7 @@
  *   readPrintStyle(w) → { mode: '' | 'shown' | 'table', table (a table or null), name }
  *   setPrintStyle({ mode?, table? }) → op (one undo step)       modeIn(fileMode, styleDefault) → 'shown' | 'table'
  *   tableOf(name | table) → a table (built-in by name) | null
+ *   (MW.63: a fill that carries `look: true` is the look's colour and passes through the table unchanged)
  *   tableItems(items, table) → the sheet items as printed through it ('ink' for black and the plain greys' own colours)
  *   tableSheets(sheets, table) → the same for a list of sheets (res-sheets.js shape)
  *   PEN_ROWS → [{ token, hex, aci }] the colours BimCraft draws with, for the table editor
@@ -77,6 +78,7 @@ export function tableItems(items, table) {
   if (!table) return items;
   return items.map((it) => {
     if (it.t !== 'line' && it.t !== 'fill' && it.t !== 'text') return it;
+    if (it.look) return it;   // MW.63: a look's fill keeps the look's colour; the lines and text go through the table
     const p = applyPen(table, colourOf(it), it.t === 'line' ? it.w : -3);
     const out = { ...it, color: p.color };
     if (it.t === 'text') { const [r, g, b] = [1, 3, 5].map((i) => parseInt(p.color.slice(i, i + 2), 16)); out.g = (0.299 * r + 0.587 * g + 0.114 * b) / 255; }   // the PDF writes text in grey

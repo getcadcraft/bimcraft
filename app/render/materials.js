@@ -21,6 +21,8 @@
  */
 
 const M = (id, cat, color, look, tex = null, bump = 0.6) => ({ id, cat, color, rough: look[0], metal: look[1], glass: look[2] || 0, tex, bump });
+/** MW.521: a gem: clear, solid, with its own index and Abbe number (diamond: n 2.417, V 55) so the path tracer splits its light into colours. */
+const GEM = (id, color, ior, abbe) => ({ ...M(id, 'glass', color, [0.02, 0, 0.95]), ior, disp: abbe });
 
 export const CATEGORIES = ['brick', 'siding', 'roofing', 'wood', 'stone', 'tile', 'concrete', 'finish', 'ground', 'glass', 'metal'];
 
@@ -57,6 +59,7 @@ export const MATERIALS = [
   M('gravel', 'ground', '#968f84', [0.95, 0], { kind: 'gravel', color: '#9a948a', size: [1.0, 1.0], seed: 92 }, 1.0),
   M('glass-clear', 'glass', '#c9dbe6', [0.04, 0, 0.85]),
   M('glass-tinted', 'glass', '#6f8796', [0.04, 0, 0.7]),
+  GEM('gem-diamond', '#f4f8ff', 2.417, 55),
   M('metal-steel', 'metal', '#9aa0a6', [0.35, 1]),
   M('metal-dark', 'metal', '#3d4247', [0.45, 1]),
 ];

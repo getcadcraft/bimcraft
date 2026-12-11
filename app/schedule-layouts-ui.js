@@ -12,6 +12,7 @@
  *   - Excel (.xlsx through the one writer), Copy for Google Sheets (tab-separated text on the clipboard: paste it into a sheet;
  *     nothing is sent to Google), and Download CSV following the layout
  *   - every line and figure selects the elements it came from (a cell's own elements when it has them, else its row's)
+ *   - columns worked out by a formula (MW.203, tables/formula.js), and cells you type in or paste into (schedule-cells-ui.js)
  *
  *   mountScheduleLayouts(modelUi, { status }) → { state(), laid(), openFinishes() }
  */
@@ -24,7 +25,9 @@ import { measureCtx } from './quantity-schedules.js';
 import { readMethodSetting } from './quantity-method.js';
 import { toCsv, toTsv, figureIds } from './tables/table.js';
 import { writeXlsx } from './tables/xlsx.js';
-import { readSetups, saveSetupsOp, setupId, withProps, layOut, officeStandard, sheetOf, elementsOf } from './schedule-layouts.js';
+import { readSetups, saveSetupsOp, setupId, withProps, layOut, officeStandard, sheetOf, elementsOf, formulaColumns, formulaWords, literalUnit, MAX_FORMULAS } from './schedule-layouts.js';
+import { checkFormula, cleanFormulas, namesOf } from './tables/formula.js';   // MW.203: formula columns
+import { mountScheduleCells } from './schedule-cells-ui.js';   // MW.203: type and paste in the table
 import { finishSet, FINISH_KEYS, WALLFACE_KEYS, withTables, withSetups, underStandard, projectName } from './schedule-data.js';
 import { openFinishesDialog } from './finishes-ui.js';
 import { openCurtainsDialog } from './curtains-ui.js';   // 0.13 MW.54
@@ -38,8 +41,9 @@ import { registerDocField, noteFigures, mdTable, mdEscape } from './doc-fields.j
 
 export function mountScheduleLayouts(modelUi, { status = () => {} } = {}) {
   let A = null;
-  const P = { panel: new Map(), props: new Map(), all: null, last: null, pending: null, controls: null, memo: null };
+  const P = { panel: new Map(), props: new Map(), formulas: new Map(), all: null, last: null, pending: null, controls: null, memo: null };
   const t = (k, v) => A.t(k, v);
+  const cells = mountScheduleCells({ api: () => A, status });
   const W = () => { const ed = A.ed(); return ed ? new ModelWriter(ed.W, ed.api, ed.mid) : null; };
   const ctx = () => { const w = W(); let info = {}; try { info = infoMap(readProjectInfo(w), { yes: A.t('pi.yes'), no: A.t('pi.no') }); } catch (e) { /* no project */ } return { w, units: A.units(), t: A.t, project: projectName(w), standard: officeStandard(), info }; };   // 0.13 MW.83: info = project information words for a heading {@client.name}
   onDefaults(() => { P.memo = null; try { if (A?.S.on) A.refresh(); } catch (e) { /* the plan is not up yet */ } });
@@ -65,10 +69,14 @@ export function mountScheduleLayouts(modelUi, { status = () => {} } = {}) {
     if (!sc || !sc.table) return null;
     const c = ctx(), own = P.panel.get(kind) || {}, props = P.props.get(kind) || [];
     const p = props.length ? withProps(sc.table, props, c.w, { yes: t('sched.yes'), no: t('sched.no'), varies: t('sched.varies') }) : { table: sc.table, empty: [] };
+    const formulas = P.formulas.get(kind) || [];
+    const f = formulaColumns(p.table, formulas, c);
     const base = { ...(sc.setup?.layout || {}) };
-    if (props.length && base.columns) base.columns = [...base.columns, ...p.table.cols.slice(sc.table.cols.length).map((x) => x.id)];
-    const r = layOut(p.table, { ...base, ...own }, c);
-    return { ...r, table: p.table, empty: p.empty, kind, setup: sc.setup || null, active: !!(sc.setup || props.length || Object.keys(own).length || Object.keys(r.from).length) };
+    // a set-up that names its columns still shows its formula columns, and what the panel has just added
+    if (base.columns) base.columns = [...base.columns, ...f.table.cols.filter((x, j) => (x.formula || j >= sc.table.cols.length) && !base.columns.includes(x.id)).map((x) => x.id)];
+    const r = layOut(f.table, { ...base, ...own }, c);
+    const formulaErrors = [...(sc.filled?.formulaErrors || []), ...f.errors];
+    return { ...r, table: f.table, empty: p.empty, formulaErrors, kind, setup: sc.setup || null, source: sc.setup ? sc.setup.source : kind, active: !!(sc.setup || props.length || formulas.length || Object.keys(own).length || Object.keys(r.from).length) };
   }
 
   function draw(box, L, sc) {
@@ -89,15 +97,17 @@ export function mountScheduleLayouts(modelUi, { status = () => {} } = {}) {
     const from = Object.keys(L.from);
     const std = from.length ? el('p', { className: 'bc-muted', 'data-sched-standard': from.join(' ') }, t('sched.standard.line', { what: from.map((k) => t('sched.standard.' + k.toLowerCase())).join(', ') })) : null;
     const empty = L.empty.length ? el('p', { className: 'bc-muted', 'data-sched-empty': '' }, t('sched.prop.empty', { list: L.empty.join(', ') })) : null;
+    const wrong = (L.formulaErrors || []).map((e) => el('p', { className: 'bc-muted bc-fx-err', 'data-sched-formula-error': '' }, t('sched.fx.errline', { name: e.label, why: formulaWords(e.error, A.t) })));
     const title = L.active && laid.title ? el('p', { className: 'bc-sch-title', 'data-sched-title': '' }, el('strong', {}, laid.title)) : null;
-    box.replaceChildren(...[sc.note ? el('p', { className: 'bc-muted', 'data-schedule-note': '' }, sc.note) : null, std, empty, title,
+    box.replaceChildren(...[sc.note ? el('p', { className: 'bc-muted', 'data-schedule-note': '' }, sc.note) : null, std, empty, ...wrong, title,
       laid.count ? el('table', { 'data-sched-laid': '' }, el('thead', {}, el('tr', {}, laid.head.map((h) => el('th', {}, h)))), el('tbody', {}, body), foot.length ? el('tfoot', {}, foot) : null) : el('p', { className: 'bc-muted' }, t('model.sch.none'))].filter(Boolean));
+    cells.decorate(box, { laid, table: L.table, source: L.source, w: W() });
   }
 
   // ---- the controls under the Schedules list
   function controls(box) {
     if (P.controls && P.controls.isConnected) return P.controls;
-    const sel = (name, label) => el('label', { className: 'bc-sched-ctl' }, el('span', {}, label), el('select', { className: 'bc-mb-select', ['data-sched-' + name]: '', 'aria-label': label }));
+    const sel = (name, label) => el('label', { className: 'bc-sched-ctl' }, el('span', {}, label), el('select', { className: 'bc-mb-select field-cc', ['data-sched-' + name]: '', 'aria-label': label }));
     const btn = (name, icon, label, fn) => el('button', { type: 'button', className: 'btn-line btn-sm-cc', ['data-sched-' + name]: '', onClick: fn }, el('i', { className: 'bi bi-' + icon, 'aria-hidden': 'true' }), ' ', label);   // i18n-ignore: a class name
     const name = el('input', { type: 'text', className: 'bc-input', 'data-sched-name': '', maxLength: 120, placeholder: t('sched.save.placeholder'), 'aria-label': t('sched.save.name'), autocomplete: 'off' });
     const prop = el('input', { type: 'text', className: 'bc-input', 'data-sched-prop': '', maxLength: 100, placeholder: t('sched.prop.placeholder'), 'aria-label': t('sched.prop.label'), autocomplete: 'off' });
@@ -108,8 +118,18 @@ export function mountScheduleLayouts(modelUi, { status = () => {} } = {}) {
     const top = el('div', { className: 'bc-sched-layout', 'data-sched-top': '' }, el('div', { className: 'bc-sched-row' }, sel('group', t('sched.group')), sel('totals', t('sched.totals'))),
       // 0.13 MW.83: a heading line, with fields of the project information put in by a pick ({@client.name} in the text)
       el('div', { className: 'bc-sched-row' }, el('label', { className: 'bc-sched-ctl' }, el('span', {}, t('pi.sched.heading')), el('input', { type: 'text', className: 'bc-input', 'data-sched-heading': '', maxLength: 120, placeholder: t('pi.sched.heading.ph'), 'aria-label': t('pi.sched.heading'), autocomplete: 'off' })), sel('headfield', t('pi.sched.addfield'))));
+    // MW.203: columns worked out by a formula, under the property columns
+    const fxName = el('input', { type: 'text', className: 'bc-input', 'data-sched-fx-name': '', maxLength: 80, placeholder: t('sched.fx.name.ph'), 'aria-label': t('sched.fx.name'), autocomplete: 'off' });
+    const fxExpr = el('input', { type: 'text', className: 'bc-input', 'data-sched-fx-expr': '', maxLength: 500, placeholder: t('sched.fx.expr.ph'), 'aria-label': t('sched.fx.expr'), autocomplete: 'off', spellcheck: false });
+    for (const i of [fxName, fxExpr]) { i.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') addFormula(); }); i.addEventListener('input', () => checkTyped()); }
+    const fx = el('div', { className: 'bc-sched-layout', 'data-sched-fx': '' }, el('strong', {}, t('sched.fx.title')),
+      el('div', { 'data-sched-fx-list': '' }),
+      el('div', { className: 'bc-sched-row' }, fxName, fxExpr, btn('fx-add', 'calculator', t('sched.fx.add'), () => addFormula())),
+      el('p', { className: 'bc-muted bc-fx-err', 'data-sched-fx-error': '', role: 'status', hidden: true }),
+      el('p', { className: 'bc-muted', 'data-sched-fx-names': '' }));
     const root = el('div', { className: 'bc-sched-layout', 'data-sched-layout': '' },
       el('div', { className: 'bc-sched-row' }, prop, btn('prop-add', 'plus-lg', t('sched.prop.add'), () => addProp())),
+      fx,
       el('div', { className: 'bc-sched-row' }, name, btn('save', 'bookmark-plus', t('sched.save'), () => save()), btn('remove', 'x-lg', t('sched.remove'), () => remove())),
       el('div', { className: 'bc-sched-row' }, btn('xlsx', 'file-earmark-spreadsheet', t('sched.xlsx'), () => exportXlsx()), btn('sheets', 'clipboard', t('sched.sheets'), () => copySheets()),
         el('a', { className: 'btn-line btn-sm-cc', href: 'https://sheets.new', target: '_blank', rel: 'noopener noreferrer', 'data-sched-sheets-new': '' }, t('sched.sheets.new'))),   // i18n-ignore: link attributes
@@ -141,10 +161,75 @@ export function mountScheduleLayouts(modelUi, { status = () => {} } = {}) {
     P.props.set(k, list); input.value = '';
     rerender();
   }
+  // ---- formula columns (MW.203)
+  const formulasOf = (L) => [...(L.setup?.formulas || []), ...(P.formulas.get(L.kind) || [])];
+  const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  const typedFormula = () => ({ label: P.controls.querySelector('[data-sched-fx-name]').value.trim(), expr: P.controls.querySelector('[data-sched-fx-expr]').value.trim() });
+  /** The columns a formula of this name may use: those before its own column when it is already there. */
+  function tableFor(label) {
+    const T = P.last.table, at = T.cols.findIndex((c) => c.formula && sameName(c.formula, label));
+    return at < 0 ? T : { ...T, head: T.head.slice(0, at), cols: T.cols.slice(0, at) };
+  }
+  function problemWith(f) {
+    const had = formulasOf(P.last).find((x) => sameName(x.label, f.label));
+    if (!had && formulasOf(P.last).length >= MAX_FORMULAS) return formulaWords({ code: 'many' }, A.t);
+    const unit = had?.unit || literalUnit(A.units());
+    const bad = checkFormula(tableFor(f.label), { ...f, label: f.label || '?', unit }).error;
+    return bad ? formulaWords(bad, A.t) : null;
+  }
+  function checkTyped() {
+    const out = P.controls?.querySelector('[data-sched-fx-error]');
+    if (!out || !P.last) return;
+    const f = typedFormula(), why = f.expr ? problemWith(f) : null;
+    out.hidden = !why;
+    out.textContent = why || '';
+  }
+  function saveFormulas(setup, formulas, label) {
+    const w = W();
+    if (!w) return;
+    P.pending = 'setup:' + setup.id;
+    A.commit(saveSetupsOp(readSetups(w).map((s) => (s.id === setup.id ? { ...s, formulas } : s))), { label });
+  }
+  function addFormula() {
+    const L = P.last, f = typedFormula();
+    if (!L) return;
+    if (!f.label) { status(t('sched.fx.noname'), true); P.controls.querySelector('[data-sched-fx-name]').focus(); return; }
+    const why = problemWith(f);
+    if (why) { checkTyped(); status(t('sched.fx.errline', { name: f.label, why }), true); return; }
+    const saved = (L.setup?.formulas || []).find((x) => sameName(x.label, f.label)), panel = (P.formulas.get(L.kind) || []).slice(), had = saved || panel.find((x) => sameName(x.label, f.label));
+    const next = { ...(had || {}), label: f.label, expr: f.expr, unit: had?.unit || literalUnit(A.units()) };
+    if (!next.id) next.id = setupId(f.label, new Set(formulasOf(L).map((x) => x.id)));
+    for (const n of ['[data-sched-fx-name]', '[data-sched-fx-expr]']) P.controls.querySelector(n).value = '';
+    checkTyped();
+    if (saved) { saveFormulas(L.setup, L.setup.formulas.map((x) => (x === saved ? next : x)), t('sched.undo.save', { name: L.setup.name })); return; }
+    const at = panel.findIndex((x) => sameName(x.label, f.label));
+    if (at < 0) panel.push(next); else panel[at] = next;
+    P.formulas.set(L.kind, panel);
+    rerender();
+  }
+  function removeFormula(label) {
+    const L = P.last;
+    if ((L.setup?.formulas || []).some((x) => x.label === label)) { saveFormulas(L.setup, L.setup.formulas.filter((x) => x.label !== label), t('sched.undo.save', { name: L.setup.name })); return; }
+    P.formulas.set(L.kind, (P.formulas.get(L.kind) || []).filter((x) => x.label !== label));
+    rerender();
+  }
+  function fillFormulas(L) {
+    const C = P.controls, list = C.querySelector('[data-sched-fx-list]');
+    list.replaceChildren(...formulasOf(L).map((f) => {
+      const use = el('button', { type: 'button', className: 'bc-fx-use btn-link-cc', title: t('sched.fx.change'), 'data-sched-fx-use': f.label }, f.label + ' = ' + f.expr);
+      use.addEventListener('click', () => { C.querySelector('[data-sched-fx-name]').value = f.label; C.querySelector('[data-sched-fx-expr]').value = f.expr; checkTyped(); });
+      const gone = el('button', { type: 'button', className: 'bc-fx-x btn-icon-cc', title: t('sched.fx.remove', { name: f.label }), 'aria-label': t('sched.fx.remove', { name: f.label }), 'data-sched-fx-remove': f.label }, '×');
+      gone.addEventListener('click', () => removeFormula(f.label));
+      return el('div', { className: 'bc-fx-item' }, use, gone);
+    }));
+    const unit = literalUnit(A.units());
+    C.querySelector('[data-sched-fx-names]').textContent = t('sched.fx.names', { names: namesOf(L.table).map((n) => (/^[A-Za-z_][A-Za-z0-9_.]*$/.test(n) ? n : '[' + n + ']')).join(', '), unit });
+    checkTyped();
+  }
   function fillControls(L, sc) {
     const C = P.controls;
     if (!C) return;
-    for (const n of [P.top, ...C.querySelectorAll('[data-sched-prop], [data-sched-prop-add], [data-sched-name], [data-sched-save], [data-sched-xlsx], [data-sched-sheets]')]) n.hidden = !L;   // a list that is not rows of elements (the legend): nothing to lay out or export here; Room finishes and Specification stay
+    for (const n of [P.top, ...C.querySelectorAll('[data-sched-prop], [data-sched-prop-add], [data-sched-fx], [data-sched-name], [data-sched-save], [data-sched-xlsx], [data-sched-sheets]')]) n.hidden = !L;   // a list that is not rows of elements (the legend): nothing to lay out or export here; Room finishes and Specification stay
     if (!L) { C.querySelector('[data-sched-remove]').hidden = true; return; }
     const g = P.top.querySelector('[data-sched-group]'), tt = P.top.querySelector('[data-sched-totals]'), own = P.panel.get(L.kind) || {};
     const opt = (v, text) => el('option', { value: v }, text);
@@ -162,6 +247,7 @@ export function mountScheduleLayouts(modelUi, { status = () => {} } = {}) {
     const name = C.querySelector('[data-sched-name]');
     if (document.activeElement !== name && name.dataset.for !== L.kind) { name.value = sc.setup ? sc.setup.name : ''; name.dataset.for = L.kind; }
     C.querySelector('[data-sched-remove]').hidden = !sc.setup;
+    fillFormulas(L);
   }
   function save() {
     const L = P.last, input = P.controls?.querySelector('[data-sched-name]'), w = W();
@@ -173,11 +259,13 @@ export function mountScheduleLayouts(modelUi, { status = () => {} } = {}) {
     const src = cur?.setup ? cur.setup.source : L.kind;
     const props = [...(cur?.setup?.props || []), ...(P.props.get(L.kind) || [])];
     const layout = { ...(cur?.setup?.layout || {}), ...(P.panel.get(L.kind) || {}) };
-    if (layout.columns && (P.props.get(L.kind) || []).length) layout.columns = [...layout.columns, ...L.table.cols.slice(-(P.props.get(L.kind) || []).length).map((c) => c.id)];
+    const added = (P.props.get(L.kind) || []).map((p) => p.name);
+    if (layout.columns && added.length) layout.columns = [...layout.columns, ...L.table.cols.filter((c) => c.prop && added.includes(c.prop) && !layout.columns.includes(c.id)).map((c) => c.id)];
+    const formulas = cleanFormulas(formulasOf(L)).formulas;
     const id = same ? same.id : setupId(name, new Set(setups.map((s) => s.id)));
-    const setup = { id, name, source: src, layout, props };
+    const setup = { id, name, source: src, layout, props, ...(formulas.length ? { formulas } : {}) };
     P.pending = 'setup:' + id;
-    P.panel.delete(L.kind); P.props.delete(L.kind); P.panel.delete(P.pending); P.props.delete(P.pending);
+    for (const m of [P.panel, P.props, P.formulas]) { m.delete(L.kind); m.delete(P.pending); }
     A.commit(saveSetupsOp(same ? setups.map((s) => (s.id === id ? setup : s)) : [...setups, setup]), { label: t('sched.undo.save', { name }) });
     status(t(same ? 'sched.saved.again' : 'sched.saved', { name }));
   }
@@ -285,5 +373,5 @@ export function mountScheduleLayouts(modelUi, { status = () => {} } = {}) {
     scheduleCsv(kind) { return P.last && P.last.kind === kind && P.last.active ? toCsv(P.last.laid, tableCsv) : null; },
     refresh() { const box = A.root.querySelector('[data-msched]'); if (box) controls(box); syncOptions(); },
   });
-  return { sections, openSpec, state: () => ({ panel: Object.fromEntries(P.panel), props: Object.fromEntries(P.props), setups: W() ? readSetups(W()) : [], standard: officeStandard(), tsv: P.lastTsv || null, cutplan: P.lastCutPlan || null }), laid: () => P.last?.laid || null, openFinishes };
+  return { sections, openSpec, state: () => ({ panel: Object.fromEntries(P.panel), props: Object.fromEntries(P.props), formulas: Object.fromEntries(P.formulas), setups: W() ? readSetups(W()) : [], standard: officeStandard(), tsv: P.lastTsv || null, cutplan: P.lastCutPlan || null }), laid: () => P.last?.laid || null, openFinishes };
 }

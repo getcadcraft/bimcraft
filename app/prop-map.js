@@ -194,7 +194,7 @@ export function readRevitIfcPsets(text) {
 
 /** A CSV for setting up Archicad's IFC translator and property manager by hand (BOM, CRLF; formula-looking cells quoted). */
 export function archicadMapCsv(map, header) {
-  const q = (s) => { s = String(s ?? ''); if (/^[=+\-@]/.test(s)) s = "'" + s; return /[",\r\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const q = (s) => { s = String(s ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\r\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const lines = [header.map(q).join(',')];
   for (const r of map.rows) lines.push([r.pset, r.name, r.type, r.archicad.group, r.archicad.name, r.revit.param, r.revit.guid || '', r.classes.join(' '), r.standard ? 'yes' : 'no'].map(q).join(','));   // i18n-ignore: CSV cells
   return '﻿' + lines.join('\r\n') + '\r\n';

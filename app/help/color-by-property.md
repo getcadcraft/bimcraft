@@ -51,9 +51,18 @@ The top of the Property list holds two ready looks, before the properties.
 
 Change a color with its swatch and **Save scheme** keeps the look with your colors; **Open scheme…** applies it in another model. An older build refuses such a file with "not a BimCraft color scheme". **Off** brings the model's own colors back.
 
-These looks paint the 3D view. Plans, sections, elevations, sheets and the PDF do not take them yet, and the look is not kept per view or in the saved file yet.
+The look shows in the 3D view, in plan views, in elevations and sections (on screen and on sheets), and in a sheet's PDF. In a plan, the fill of walls, cut elements and symbols that have a fill takes the look's color; outlines, pen weights, text, dimensions, room labels and the selection color stay as they are. A wall drawn with its layers shows the look's one color instead of the layers' own fills (the layer lines stay). Things the plan draws as lines only stay lines. White model in a plan gives white fills with the dark cut outline. Changing a color, the theme, a scheme or **Off** repaints the open plan at once; with **Off** the plan is as before.
+
+In an elevation or section each face you see takes the color of its kind, painted from far to near under the drawing's lines, and the cut keeps its dark outline with the look's one color inside it. Windows with **Keep glass** stay unfilled. A view of more than 40,000 triangles shows no face colors (its cut and lines are drawn as before).
+
+### A look for each view
+
+Under the property list the Color tab has **Look in <view>** for the view in front (a plan, or an elevation or section open in the plan pane; the same chooser is in an elevation's or section's bar). Choose **Same as 3D** (the default: the view follows the 3D look), **Off (model colors)**, **White model** or **Pastel by kind**. A plan can be white while 3D is Pastel. A view's own look uses the standard colors; colors you change in the legend belong to the 3D look.
+
+The look of each view, and the 3D look with the colors you changed, are saved in the model file and come back when you open it. Choosing a look therefore counts as a change to the model (it can be undone, and the model is rebuilt as after any edit). A duplicated view (own copy) takes the look along; a linked copy shows its source's. Sheets and the PDF show each view's look. Under the working style "prints as the screen shows" they print it as shown; under a pen table the fill keeps the look's color and the lines and text go through the table. Plan DXF and DWG export are not changed.
 
 ## Next
 
+- [Mark load-bearing elements and show only the structure](topic:load-bearing-and-structure-view)
 - [Hide, isolate and see through elements](topic:hide-and-isolate)
 - [Find your way with the model tree](topic:model-tree)

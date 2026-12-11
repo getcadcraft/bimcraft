@@ -76,5 +76,10 @@
   "preview.label": "Ipakita ang mga mungkahi ng scan",
   "preview.clear": "Burahin ang mga mungkahi ng scan",
   "accept.label": "Mga pader, opening at sahig mula sa scan",
-  "disclaimer": "Mga mungkahi ito mula sa scan, na dapat i-check laban sa gusali. Tuwid na anggulong kuwarto lang ang nababasa. Ang anino sa scan ay mukhang opening, at ang pader na nakita mula sa isang panig ay walang masusukat na kapal. Hindi ito survey."
+  "disclaimer": "Mga mungkahi ito mula sa scan, na dapat i-check laban sa gusali. Tuwid na anggulong kuwarto lang ang nababasa. Ang anino sa scan ay mukhang opening, at ang pader na nakita mula sa isang panig ay walang masusukat na kapal. Hindi ito survey.",
+  "act.proposeall": "I-propose ang lahat ng palapag",
+  "sec.ceilings": "Mga Ceiling",
+  "col.ceiling": "Ceiling",
+  "done.proposeall": "Nabasa na ang {n} palapag: {w} pader, {o} openings, {f} sahig at {c} ceiling ang na-propose. Wala pang iginuguhit.",
+  "all.note": "Ang Accept na may tsek ay gumuguhit sa lahat ng {n} palapag sa iisang undo step. Piliin ang palapag sa itaas para tingnan ang mga proposal nito."
 }

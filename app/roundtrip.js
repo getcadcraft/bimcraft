@@ -95,7 +95,7 @@ export function roundTrip(A, B) {
 }
 
 export function roundTripCsv(r, header) {
-  const q = (s) => { s = String(s ?? ''); if (/^[=+\-@]/.test(s)) s = "'" + s; return /[",\r\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const q = (s) => { s = String(s ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\r\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const lines = [header.map(q).join(',')];
   for (const p of r.props) lines.push([p.group, p.label || p.field, p.before, p.kept, p.changed, p.lost, p.added].map(q).join(','));
   return '﻿' + lines.join('\r\n') + '\r\n';

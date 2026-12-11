@@ -22,9 +22,17 @@
  *   mm of paper out from what it measures (+ above / left); level and wall edges are snapped to by snapTargets / snapTo. Drawn in the
  *   view and on its sheets (res-ui.js adds them to view.notes as { t: 'dim' }).
  *   readViewDims(w, key?) → [{ id, view, a, b, off, len }]   addViewDim({ view, a, b, off? }) → op   removeViewDim(id) → op
+ *   removeViewItems({ dims: [id], notes: [id] }) → op   several at once, one undo step (MW.77)
  *   Errors: model.err.ev.view, model.err.ev.level, model.err.ev.wall, model.err.ev.note, model.err.ev.dim, model.err.ev.levelnear
  */
-import { op, changeWall, changeOpening, changeLevel, newLevel, drawWalls, placeOpening } from './model-ops.js';
+import { op, changeWall, changeOpening, changeLevel, newLevel, drawWalls, placeOpening, changeDerived, removeElements } from './model-ops.js';
+import { ModelWriter } from './model-write.js';
+import { readBeams, changeBeam, removeBeams } from './model-beams.js';
+import { readColumns, changeColumn, removeColumns } from './model-columns.js';
+import { readStairs, stairHeight, stairLayout, changeStair, removeStairs, stairErrorKey } from './res-stair.js';
+import { readLevels } from './model-levels.js';
+import { readDerived } from './model-slabs.js';
+import { pinGuardProps } from './pin-core.js';
 import { ids } from './ifc-util.js';
 import { elevationDirs } from './res-views.js';
 import { sectionDir } from './res-sheets.js';
@@ -85,7 +93,178 @@ export function viewItemsOf(F, snap) {
     openings.push({ guid: o.guid, wall: w.guid, kind: o.kind, x0: Math.min(xs, xe), x1: Math.max(xs, xe), y0, y1: y0 + o.height });
   }
   const levels = (snap.levels || []).map((l) => ({ guid: l.guid, id: l.id, name: l.name, y: l.elevation - F.base }));
-  return { walls, openings, levels };
+  return { walls, openings, levels, ...kindItems(F, snap) };
+}
+
+// ------------------------------------------------------------------------------------------ floors, roofs, beams, columns, stairs (MW.515)
+const SIN10 = Math.sin(10 * Math.PI / 180);
+/** What else a view offers to pick: { slabs: [{ guid, kind: 'floor'|'roof', x0, x1, y0, y1 }], beams, columns, stairs }, each with its box in the view's
+ *  plane (x along the view, y above its base). snap.beams / columns / stairs come from readKinds(w); snap.spans { guid: [x0, x1] } is how far a floor or roof
+ *  reaches along the view (the UI works it out from the room loops). A beam carries `inPlane` (it lies in the view's plane within 10°: only then does it
+ *  move or stretch along the view) and the x of its two ends. A section offers what is behind its line, up to its depth. */
+export function kindItems(F, snap) {
+  const out = { slabs: [], beams: [], columns: [], stairs: [] };
+  const lv = (id) => levelOf(snap, id);
+  const seen = (m, half) => {   // m: a plan point; is it in the part of the model this view shows?
+    if (F.kind !== 'section') return true;
+    const ahead = dot([m[0] - F.o[0], m[1] - F.o[1]], F.dir);
+    return !(ahead < -half || (F.depth > 0 && ahead > F.depth + half));
+  };
+  const spans = snap.spans || {};
+  for (const f of snap.derived?.floors || []) {
+    const sp = spans[f.guid], l = lv(f.storey);
+    if (!sp || !l) continue;
+    const top = l.elevation + (f.offset || 0) - F.base;
+    out.slabs.push({ guid: f.guid, kind: 'floor', storey: f.storey, x0: sp[0], x1: sp[1], y0: top - (f.thickness || 0), y1: top, offset: f.offset || 0 });
+  }
+  for (const r of snap.derived?.roofs || []) {
+    const sp = spans[r.guid], wl = (snap.levels || []).find((x) => x.guid === r.walls);
+    if (!sp || !wl) continue;
+    const tall = (snap.walls || []).filter((x) => x.storey === wl.id).reduce((m, x) => Math.max(m, (x.baseOffset || 0) + (x.height || 0)), 0) || wl.height || 3000;
+    const eave = wl.elevation + (r.plate > 0 ? r.plate : tall) - F.base;
+    // MW.367: a barrel's crown is its rise; a mansard's top is the break plus its upper run (a pick box, like the gable guess)
+    const half = (sp[1] - sp[0]) / 2, sh = r.shape;
+    const rise = sh && sh.kind === 'barrel' ? sh.rise + (r.thickness || 0) : sh && sh.kind === 'mansard' ? sh.brk + Math.max(0, half - sh.brk / Math.tan(sh.lower * Math.PI / 180)) * Math.tan(sh.upper * Math.PI / 180) : Math.tan(Math.min(80, Math.max(1, r.pitch || 20)) * Math.PI / 180) * half;   // to the ridge, taking the roof as a gable across the view (a pick box)
+    out.slabs.push({ guid: r.guid, kind: 'roof', storey: wl.id, x0: sp[0], x1: sp[1], y0: eave, y1: eave + Math.max(rise, r.thickness || 100), eave: eave + F.base, level: wl.guid });
+  }
+  for (const b of snap.beams || []) {
+    const l = lv(b.storey);
+    if (!l) continue;
+    const L = Math.hypot(b.b[0] - b.a[0], b.b[1] - b.a[1]);
+    if (L < 1 || !seen([(b.a[0] + b.b[0]) / 2, (b.a[1] + b.b[1]) / 2], b.width || 0)) continue;
+    const u = [(b.b[0] - b.a[0]) / L, (b.b[1] - b.a[1]) / L], xa = dot(b.a, F.right), xb = dot(b.b, F.right), pad = (b.width || 0) / 2 * Math.abs(dot(u, F.dir));
+    const top = l.elevation + b.top - F.base, depth = b.depth > 0 ? b.depth : 300;
+    out.beams.push({ guid: b.guid, x0: Math.min(xa, xb) - pad, x1: Math.max(xa, xb) + pad, y0: top - depth, y1: top, xa, xb, inPlane: !b.bulge && Math.abs(dot(u, F.dir)) <= SIN10 });
+  }
+  for (const c of snap.columns || []) {
+    const l = lv(c.storey);
+    if (!l || !seen(c.at, Math.max(c.width, c.depth || 0) / 2)) continue;
+    const th = (c.angle || 0) * Math.PI / 180 - Math.atan2(F.right[1], F.right[0]), hw = (c.width || 0) / 2, hd = (c.shape === 'round' ? c.width : c.depth || c.width) / 2;
+    const half = c.shape === 'round' ? hw : hw * Math.abs(Math.cos(th)) + hd * Math.abs(Math.sin(th)), x = dot(c.at, F.right);
+    out.columns.push({ guid: c.guid, x0: x - half, x1: x + half, y0: l.elevation + (c.baseOffset || 0) - F.base, y1: l.elevation + c.h - F.base, base: l.elevation + (c.baseOffset || 0), top: l.elevation + c.h });
+  }
+  for (const st of snap.stairs || []) {
+    const l = lv(st.storey);
+    if (!l || !st.outline?.length) continue;
+    const ps = st.outline.flat(), xs = ps.map((p) => dot(p, F.right));
+    if (!ps.some((p) => seen(p, 0))) continue;
+    out.stairs.push({ guid: st.guid, x0: Math.min(...xs), x1: Math.max(...xs), y0: l.elevation - F.base, y1: l.elevation + st.height - F.base, height: st.height, top: l.elevation + st.height });
+  }
+  return out;
+}
+/** What a view needs beyond the snapshot's walls: beams, columns and stairs (with the plan outline of each stair). */
+export function readKinds(w) {
+  const levels = readLevels(w), out = { beams: [], columns: [], stairs: [] };
+  try { out.beams = readBeams(w); } catch (e) { out.beams = []; }
+  try { out.columns = readColumns(w); } catch (e) { out.columns = []; }
+  try {
+    out.stairs = readStairs(w).map((st) => {
+      const height = stairHeight(w, st, levels).height;
+      let outline = [];
+      try { outline = stairLayout({ ...st, height }).outline || []; } catch (e) { outline = []; }
+      return { guid: st.guid, storey: st.storey, outline, height };
+    });
+  } catch (e) { out.stairs = []; }
+  return out;
+}
+/** An op that reads the model first, then sends the edit the plan or Properties makes: `plan(w)` → the op to run. */
+const planned = (plan) => (ed) => plan(new ModelWriter(ed.W, ed.api, ed.mid))(ed);
+const byLevel = (levels, z) => levels.find((l) => Math.abs(l.elevation - z) < 1);
+
+/** A floor up or down by dz (its Offset from its level, as Properties has it). `level` (a level's GlobalId): the floor ends level with that level's line. */
+export function moveSlabInView(guid, dz, { level = null } = {}) {
+  return planned((w) => {
+    const f = readDerived(w).floors.find((x) => x.guid === guid);
+    if (!f) refuse('model.err.gone');
+    if (!Number.isFinite(dz)) refuse('model.err.length');
+    const levels = readLevels(w), own = levels.find((l) => l.id === f.storey), to = level ? levels.find((l) => l.guid === level) : null;
+    if (!own) refuse('model.err.nolevel');
+    return changeDerived([guid], { offset: to ? to.elevation - own.elevation : (f.offset || 0) + dz });
+  });
+}
+/** A roof's eave moved: `eave` is its height on the levels' scale (mm); it is kept as the roof's plate height above its walls' level. */
+export function roofInView(guid, { eave }) {
+  return planned((w) => {
+    const r = readDerived(w).roofs.find((x) => x.guid === guid);
+    if (!r) refuse('model.err.gone');
+    const wl = readLevels(w).find((l) => l.guid === r.walls);
+    if (!wl) refuse('model.err.nolevel');
+    if (!Number.isFinite(eave) || eave - wl.elevation < 100) refuse('model.err.ev.eave');
+    pinGuardProps(w, r.id, ['heightOffset']);
+    return changeDerived([guid], { plate: Math.round(eave - wl.elevation) });
+  });
+}
+/** A beam: dz up or down (its top offset), dx along the view (both ends, or only `end` 'a' | 'b': the beam gets longer or shorter). Along the view only
+ *  while the beam lies in the view's plane within 10°; the columns it stands on and the joints follow as they do from the plan (changeBeam). */
+export function moveBeamInView(F, guid, dx, dz, end = null) {
+  return planned((w) => {
+    const b = readBeams(w).find((x) => x.guid === guid);
+    if (!b) refuse('model.err.gone');
+    if (!Number.isFinite(dx || 0) || !Number.isFinite(dz || 0)) refuse('model.err.length');
+    const ch = {};
+    if (dx) {
+      const L = Math.hypot(b.b[0] - b.a[0], b.b[1] - b.a[1]) || 1;
+      if (b.bulge || Math.abs(((b.b[0] - b.a[0]) * F.dir[0] + (b.b[1] - b.a[1]) * F.dir[1]) / L) > SIN10) refuse('model.err.ev.beamplane');
+      const m = (p) => [p[0] + F.right[0] * dx, p[1] + F.right[1] * dx];
+      ch.a = end === 'b' ? b.a : m(b.a); ch.b = end === 'a' ? b.b : m(b.b);
+    }
+    if (dz) ch.topOffset = (b.topOffset || 0) + dz;
+    if (!Object.keys(ch).length) refuse('model.err.length');
+    return changeBeam(guid, ch);
+  });
+}
+/** A column's base and top, as heights on the levels' scale (mm): the base is its Base offset; the top goes to the level it lands on (top level, offset 0),
+ *  else the offset from its top level, else its height. */
+export function columnEndsInView(guid, { base, top }) {
+  return planned((w) => {
+    const c = readColumns(w).find((x) => x.guid === guid);
+    if (!c) refuse('model.err.gone');
+    const levels = readLevels(w), me = levels.find((l) => l.id === c.storey);
+    if (!me) refuse('model.err.nolevel');
+    const ch = {};
+    if (Number.isFinite(base)) ch.baseOffset = base - me.elevation;
+    if (Number.isFinite(top)) {
+      const hit = byLevel(levels, top), cur = c.topLevel ? levels.find((l) => l.guid === c.topLevel) : null;
+      if (hit && hit.elevation > me.elevation) Object.assign(ch, { topLevel: hit.guid, topOffset: 0 });
+      else if (cur && cur.elevation > me.elevation) ch.topOffset = top - cur.elevation;
+      else Object.assign(ch, { topLevel: '', topOffset: 0, height: top - me.elevation });
+    }
+    return changeColumn(guid, ch);
+  });
+}
+/** A stair's top: dz up or down (it then goes up a typed rise), or `level` (a level's GlobalId it runs to). The stair's rules are checked again: risers are
+ *  recounted, and a height they refuse is refused with the rule's own message (the stair model's). */
+export function stairTopInView(guid, dz, { level = null } = {}) {
+  return planned((w) => {
+    const st = readStairs(w).find((x) => x.guid === guid);
+    if (!st) refuse('model.err.gone');
+    if (!Number.isFinite(dz)) refuse('model.err.length');
+    const levels = readLevels(w), me = levels.find((l) => l.id === st.storey), to = level ? levels.find((l) => l.guid === level) : null;
+    if (!me) refuse('model.err.nolevel');
+    if (to) {
+      if (!(to.elevation > me.elevation + 100)) refuse('model.err.ev.stairtop');
+      return changeStair(guid, { top: 'level', topLevel: to.guid });
+    }
+    return changeStair(guid, { top: 'rise', rise: stairHeight(w, st, levels).height + dz });
+  });
+}
+/** The picked floor, roof, beam, column or stair removed (one undo step). kind: 'floor' | 'roof' | 'beam' | 'column' | 'stair'. */
+export function removeKindInView(kind, guid) {
+  if (kind === 'beam') return removeBeams([guid]);
+  if (kind === 'column') return removeColumns([guid]);
+  if (kind === 'stair') return removeStairs([guid]);
+  return removeElements({ derived: [guid] });
+}
+/** Where a dragged height catches: a level's line first, then the edges of what the view shows, within `tol` mm. → { y, what: 'level' | 'edge', name?, of? } | null */
+export function catchHeight(items, y, tol, skip = null) {
+  let best = null;
+  for (const l of items.levels || []) if (Math.abs(l.y - y) <= tol && (!best || Math.abs(l.y - y) < Math.abs(best.y - y))) best = { y: l.y, what: 'level', name: l.name, guid: l.guid };
+  if (best) return best;
+  const edge = (it, of) => { if (it.guid === skip) return; for (const v of [it.y0, it.y1]) if (Math.abs(v - y) <= tol && (!best || Math.abs(v - y) < Math.abs(best.y - y))) best = { y: v, what: 'edge', of }; };
+  for (const w of items.walls || []) edge(w, 'wall');
+  for (const o of items.openings || []) edge(o, o.kind);
+  for (const k of ['slabs', 'beams', 'columns', 'stairs']) for (const it of items[k] || []) edge(it, k === 'slabs' ? it.kind : k.slice(0, -1));
+  return best;
 }
 
 export function moveWallInView(F, snap, guid, dx) {
@@ -237,6 +416,17 @@ export function removeViewDim(id) {
   return op((w) => {
     if (!readViewDims(w).some((x) => x.id === id)) refuse('model.err.gone');
     w.upsertPset(project(w), DIMS_PSET, [[id, 'IFCTEXT', '']]);
+    return { id: null, ids: [] };
+  });
+}
+/** MW.77: several of a view's dimensions and notes removed in one step (what a box took). */
+export function removeViewItems({ dims = [], notes = [] } = {}) {
+  const D = [...dims], N = [...notes];
+  return op((w) => {
+    const haveD = new Set(readViewDims(w).map((x) => x.id)), haveN = new Set(readViewNotes(w).map((x) => x.id));
+    if (!D.every((id) => haveD.has(id)) || !N.every((id) => haveN.has(id)) || !(D.length + N.length)) refuse('model.err.gone');
+    if (D.length) w.upsertPset(project(w), DIMS_PSET, D.map((id) => [id, 'IFCTEXT', '']));
+    if (N.length) w.upsertPset(project(w), NOTES_PSET, N.map((id) => [id, 'IFCTEXT', '']));
     return { id: null, ids: [] };
   });
 }

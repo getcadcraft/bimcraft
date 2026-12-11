@@ -61,7 +61,7 @@ function treadList(layout, cutZ) {
   const out = [];
   for (const pc of layout.pieces || []) {
     if (pc.kind === 'landing') { out.push({ poly: pc.poly, z: pc.z, landing: true, pc, i: -1 }); continue; }
-    pc.treads.forEach((t, k) => out.push({ poly: t.poly, z: t.z, i: t.i, k, pc, landing: false, winder: pc.kind === 'winders', spiral: !!pc.spiral }));
+    pc.treads.forEach((t, k) => out.push({ poly: t.poly, z: t.z, i: t.i, k, pc, landing: false, winder: pc.kind === 'winders', spiral: !!(pc.spiral || pc.curved) }));
   }
   const r = layout.riser;
   for (const t of out) t.at = t.z <= cutZ + EPS ? 'below' : t.z - r < cutZ - EPS ? 'cut' : 'above';
@@ -163,7 +163,7 @@ export function stairPlanGraphics(stair, opts = {}) {
   }
   if (show.text && layout.walk?.length) {   // the word beside the arrow's start
     const a = layout.walk[0], b = layout.walk[1] || a, u = unit([b[0] - a[0], b[1] - a[1]]);
-    labels.push({ p: [a[0] + u[0] * 150 - u[1] * 180, a[1] + u[1] * 150 + u[0] * 180], text: String(opts.upText || 'UP'), rot: Math.atan2(u[1], u[0]) * 180 / Math.PI, h: 90 });
+    labels.push({ p: [a[0] + u[0] * 150 - u[1] * 180, a[1] + u[1] * 150 + u[0] * 180], text: String(opts.upText || 'UP'), along: true, rot: Math.atan2(u[1], u[0]) * 180 / Math.PI, h: 90 });
   }
   return { detail, noTreadData: false, rows, labels };
 }

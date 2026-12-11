@@ -75,11 +75,11 @@ export function mountNewBuilding(ctx) {
     let adding = !!model;   // 0.12 FX.573: true = the new building is added to the open model
     const field = (label, input, hint, mark) => el('label', { className: 'bc-new-field' }, el('span', {}, label), input, hint ? el('span', { className: 'bc-sub' }, hint) : null, mark || null);
     const defaultName = (add) => (add && model ? uniqueBuildingName(model.names, t('new.default.name')) : t('new.default.name'));
-    const name = el('input', { type: 'text', value: defaultName(!!model), maxLength: 120, required: true, 'data-new-name': '' });
+    const name = el('input', { type: 'text', className: 'field-cc', value: defaultName(!!model), maxLength: 120, required: true, 'data-new-name': '' });
     let nameTouched = false;
     name.addEventListener('input', () => { nameTouched = true; });
-    const count = el('input', { type: 'number', value: String(start.levels), min: '1', max: '200', step: '1', required: true, 'data-new-levels': '' });
-    const height = el('input', { type: 'text', value: start.heightText, required: true, 'data-new-height': '' });   // i18n-ignore: a length
+    const count = el('input', { type: 'number', className: 'field-cc', value: String(start.levels), min: '1', max: '200', step: '1', required: true, 'data-new-levels': '' });
+    const height = el('input', { type: 'text', className: 'field-cc', value: start.heightText, required: true, 'data-new-height': '' });   // i18n-ignore: a length
     height.addEventListener('input', () => { heightTouched = true; });
     const err = el('p', { className: 'bc-new-err', role: 'alert' });
     // 0.9 D8.12-D: start from a blank building or one of your templates (template-ui.js); a template brings its own levels
@@ -99,12 +99,12 @@ export function mountNewBuilding(ctx) {
       if (!heightTouched && !start.from.height) height.value = start.heightText;   // a height the person typed, or a policy set, stays
       starts.update(unitSel, start);
     });
-    const from = await ctx.templates.startField((on) => { for (const f of levelFields) { f.hidden = on; f.style.display = on ? 'none' : ''; } starts.show(!on); });
+    const from = await ctx.templates.startField((on) => { for (const f of levelFields) { f.hidden = on; f.style.display = on ? 'none' : ''; } starts.show(!on); }, (bad) => { const b = document.querySelector('dialog.bc-new [data-new-ok]'); if (b) b.disabled = !!bad; });   // MW.303: a template that does not read keeps Create off
     // 0.12 DOME.13: a "Building method" row, only when an add-on provides one (api.wizard.provide); with none the dialog is exactly what it was. Choosing a method hides the level boxes and the
     // template row (the method makes the levels) and makes a one-level building that the method then starts on.
     const provided = buildingMethods();
     let methodId = '';
-    const applyMethod = () => { const on = !!methodId, tpl = !on && !!from.choice(); for (const f of levelFields) { f.hidden = on || tpl; f.style.display = on || tpl ? 'none' : ''; } unitsRow.hidden = adding; unitsRow.style.display = adding ? 'none' : ''; const noTpl = on || adding; from.row.hidden = noTpl; from.row.style.display = noTpl ? 'none' : ''; starts.show(!tpl && !adding); const okBtn = methodRow?.closest('dialog')?.querySelector('[data-new-ok]'); if (okBtn) okBtn.textContent = t(provided.some((m) => m.id === methodId && m.next) ? 'new.next' : 'new.create'); };
+    const applyMethod = () => { const on = !!methodId, tpl = !on && !!from.choice(); for (const f of levelFields) { f.hidden = on || tpl; f.style.display = on || tpl ? 'none' : ''; } unitsRow.hidden = adding; unitsRow.style.display = adding ? 'none' : ''; const noTpl = on || adding; from.block(noTpl); from.row.hidden = noTpl; from.row.style.display = noTpl ? 'none' : ''; starts.show(!tpl && !adding); const okBtn = methodRow?.closest('dialog')?.querySelector('[data-new-ok]'); if (okBtn) okBtn.textContent = t(provided.some((m) => m.id === methodId && m.next) ? 'new.next' : 'new.create'); };
     const methodRow = provided.length ? el('fieldset', { className: 'bc-new-methods', 'data-new-methods': '' }, el('legend', {}, t('new.method')),
       ...[{ id: '', name: t('new.method.conventional'), summary: t('new.method.conventional.sum'), addon: '' }, ...provided].map((m) => el('label', { className: 'bc-new-method', 'data-new-method': m.id || 'conventional' },
         el('input', { type: 'radio', name: 'bc-new-method', value: m.id, checked: m.id === '', onClick: () => { methodId = m.id; applyMethod(); } }),
@@ -112,8 +112,8 @@ export function mountNewBuilding(ctx) {
           el('span', { className: 'bc-sub', style: 'display:block' }, m.summary + (m.addon ? ' ' + t('new.method.by', { addon: m.addon }) : '')))))) : null;
     // 0.12 FX.573: where the building goes, and (when it is added) where on the site. The start is east of everything drawn, a gap clear (ours, not from a standard); the boxes can be typed over.
     const lenUnits = () => getDisplayUnits();
-    const posX = el('input', { type: 'text', value: model ? fmtLen(model.at[0], lenUnits()) : '0', 'data-new-x': '', 'aria-label': t('new.add.x') });   // i18n-ignore: a length
-    const posY = el('input', { type: 'text', value: model ? fmtLen(model.at[1], lenUnits()) : '0', 'data-new-y': '', 'aria-label': t('new.add.y') });   // i18n-ignore: a length
+    const posX = el('input', { type: 'text', className: 'field-cc', value: model ? fmtLen(model.at[0], lenUnits()) : '0', 'data-new-x': '', 'aria-label': t('new.add.x') });   // i18n-ignore: a length
+    const posY = el('input', { type: 'text', className: 'field-cc', value: model ? fmtLen(model.at[1], lenUnits()) : '0', 'data-new-y': '', 'aria-label': t('new.add.y') });   // i18n-ignore: a length
     const posRow = el('div', { className: 'bc-new-pos', 'data-new-pos': '' }, field(t('new.add.x'), posX), field(t('new.add.y'), posY), el('p', { className: 'bc-sub' }, t('new.add.pos.hint')));
     const whereRow = model ? el('fieldset', { className: 'bc-new-where', 'data-new-where': '' }, el('legend', {}, t('new.where')),
       ...[['add', t('new.where.add', { n: model.list.length }), t('new.where.add.sum')], ['file', t('new.where.file'), t('new.where.file.sum')]].map(([id, label, sum]) => el('label', { className: 'bc-new-method', 'data-new-where-opt': id },
@@ -124,7 +124,7 @@ export function mountNewBuilding(ctx) {
       posRow.hidden = !adding; posRow.style.display = adding ? '' : 'none';
       unitsRow.hidden = adding; unitsRow.style.display = adding ? 'none' : '';
       if (!nameTouched) name.value = defaultName(adding);
-      if (adding) { for (const f of levelFields) { f.hidden = !!methodId; f.style.display = methodId ? 'none' : ''; } from.row.hidden = true; from.row.style.display = 'none'; starts.show(false); }
+      if (adding) { for (const f of levelFields) { f.hidden = !!methodId; f.style.display = methodId ? 'none' : ''; } from.row.hidden = true; from.row.style.display = 'none'; from.block(true); starts.show(false); }
       else applyMethod();
     };
     if (model) applyWhere();   // the dialog opens in "Add to this model": no template row, no new-file block
@@ -138,6 +138,7 @@ export function mountNewBuilding(ctx) {
           model ? posRow : null,
           methodRow,
           from.row,
+          from.pane,
           unitsRow,
           ...levelFields,
           ...starts.rows,
@@ -263,7 +264,7 @@ export function mountNewBuilding(ctx) {
         if (!picked) { status(t('folder.recent.denied', { name: r.name }), true); return; }
         await openFolder(picked);
       }) }, t('folder.recent.reopen', { name: r.name })),
-      el('button', { type: 'button', className: 'bc-forget', title: t('folder.recent.forget', { name: r.name }), 'aria-label': t('folder.recent.forget', { name: r.name }),
+      el('button', { type: 'button', className: 'bc-forget btn-icon-cc', title: t('folder.recent.forget', { name: r.name }), 'aria-label': t('folder.recent.forget', { name: r.name }),
         onClick: async () => { await forgetFolder(i); renderRecent(); } }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' })),
     )));
     ui.recent.hidden = list.length === 0;

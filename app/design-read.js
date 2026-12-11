@@ -16,7 +16,7 @@ import { readWalls, wallType } from './model-walls.js';
 import { readOpenings } from './model-openings.js';
 import { readWallOpenings } from './wall-shape.js';
 import { storeyLoops, readDerived } from './model-slabs.js';
-import { readStairs, stairHeight, stairLayout } from './res-stair.js';
+import { readStairs, stairHeight, stairLayout, SPIRAL_LIMITS } from './res-stair.js';
 import { readRamps, rampLayout } from './model-ramps.js';
 import { readDrawnFloors } from './model-floors.js';
 import { readRailings } from './res-railing.js';
@@ -176,7 +176,7 @@ export function readDesignInput(ed, { t = (k) => k } = {}) {
       }
       const levelAtZ = (z) => levels.find((l) => Math.abs(toWorld(l.id, [0, 0])[2] - z) < 60)?.id ?? null;
       const foot = toWorld(st.storey, L.walk[0], 0), head = toWorld(st.storey, L.walk[L.walk.length - 1], height);
-      stairs.push({ guid: st.guid, kind: st.kind, width: st.width, riser: L.riser, tread: L.tread, walk, parts: partGuids(st.parts),
+      stairs.push({ guid: st.guid, kind: st.kind, width: st.width, riser: L.riser, tread: L.tread, ...(L.curved ? { narrow: L.curved.narrow, narrowMin: SPIRAL_LIMITS.treadMin } : {}), walk, parts: partGuids(st.parts),
         ends: [endAt(foot, st.storey), endAt(head, levelAtZ(head[2]))],
         name: t('dc.word.stair') + ' (' + levelName(st.storey) + ')' });
     }, null);

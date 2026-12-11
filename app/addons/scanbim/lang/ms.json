@@ -76,5 +76,10 @@
   "preview.label": "Tunjuk cadangan imbasan",
   "preview.clear": "Kosongkan cadangan imbasan",
   "accept.label": "Dinding, bukaan dan lantai daripada imbasan",
-  "disclaimer": "Ini ialah cadangan daripada imbasan, untuk disemak dengan bangunan sebenar. Hanya bilik segi empat tepat dibaca. Bayang dalam imbasan kelihatan seperti bukaan, dan dinding yang dilihat dari satu sisi tiada ketebalan yang boleh diukur. Bukan kerja ukur."
+  "disclaimer": "Ini ialah cadangan daripada imbasan, untuk disemak dengan bangunan sebenar. Hanya bilik segi empat tepat dibaca. Bayang dalam imbasan kelihatan seperti bukaan, dan dinding yang dilihat dari satu sisi tiada ketebalan yang boleh diukur. Bukan kerja ukur.",
+  "act.proposeall": "Cadangkan setiap tingkat",
+  "sec.ceilings": "Siling",
+  "col.ceiling": "Siling",
+  "done.proposeall": "{n} tingkat dibaca: {w} dinding, {o} bukaan, {f} lantai dan {c} siling dicadangkan. Belum ada apa-apa dilukis.",
+  "all.note": "Terima yang ditanda akan melukis semua {n} tingkat dalam satu langkah buat asal. Pilih tingkat di atas untuk menyemak cadangannya."
 }

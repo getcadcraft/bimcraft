@@ -76,5 +76,10 @@
   "preview.label": "Szkennelési javaslatok megjelenítése",
   "preview.clear": "Szkennelési javaslatok törlése",
   "accept.label": "Falak, nyílások és födémek szkennelésből",
-  "disclaimer": "Ezek szkennelésből származó javaslatok, amelyeket az épülethez kell ellenőrizni. Csak derékszögű helyiségek olvashatók be. A szkennelésben az árnyék nyílásnak látszik, az egy oldalról látott fal vastagsága pedig nem mérhető. Nem földmérés."
+  "disclaimer": "Ezek szkennelésből származó javaslatok, amelyeket az épülethez kell ellenőrizni. Csak derékszögű helyiségek olvashatók be. A szkennelésben az árnyék nyílásnak látszik, az egy oldalról látott fal vastagsága pedig nem mérhető. Nem földmérés.",
+  "act.proposeall": "Minden szint javasolása",
+  "sec.ceilings": "Mennyezetek",
+  "col.ceiling": "Mennyezet",
+  "done.proposeall": "{n} szint beolvasva: {w} fal, {o} nyílás, {f} födém és {c} mennyezet javasolva. Még semmi sincs megrajzolva.",
+  "all.note": "A bejelölt tételek elfogadása mind a {n} szintet egy visszavonási lépésben rajzolja meg. A javaslataik ellenőrzéséhez válasszon ki fent egy szintet."
 }

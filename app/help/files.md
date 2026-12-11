@@ -17,6 +17,7 @@ BimCraft reads files on your computer, in the browser tab. **Nothing is uploaded
 | DWG | `.dwg` | The drawing in 2D: model space, every sheet, layers, linked drawings, images and print view. Model space in 3D too. Formats from AutoCAD 2000 to 2018 are the ones checked. |
 | DXF | `.dxf` | The same as DWG. |
 | STEP | `.step` `.stp` | A part, a piece of equipment or a supplier's model (AP203, AP214, AP242) in 3D: each solid becomes one element (a building element proxy) of a small IFC model on one storey, read as triangles at its true size, an assembly with every part where the file places it. It works like any IFC from there: properties, sections, measure, save as IFC. Colors and the assembly tree are not read. |
+| Part CAD files | `.igs` `.iges` `.fcstd` `.sldprt` `.f3d` `.f3z` `.ipt` `.iam` `.CATPart` `.prt` `.sat` `.sab` `.smt` `.smb` `.ad_prt` `.ics` `.par` `.psm` `.asm` `.pvz` `.eprt` `.easm` | Lab build: a part or a piece of equipment from a mechanical CAD program, read in your browser by the conversion engine and opened the same way as STEP. While a file is read, a panel over the drawing says that the reader for its type is being set up, shows the step now running and the time so far, and has **Cancel**. It can take a while, longer the first time for a format, when the reader downloads. A report then says what was not carried. Creo and Solid Edge both use `.asm` for assemblies: the first bytes of the file decide which reader gets it. Some of these readers have been tried on one or two files. Solid Edge, Creo View and eDrawings have only been tried on small test files made for testing, none saved by those programs; the one Solid Edge file had no faces and showed nothing. |
 | Point clouds | `.las` `.laz` `.e57` `.ply` `.pcd` `.ptx` `.pts` `.xyz` | The scan in the 3D view, beside a model or on its own: see [Show a point cloud beside the model](topic:point-clouds). |
 | Project bundle | `.ccbundle.zip` | The model with its views, layouts and property groups: see [Open a project bundle](topic:open-project-bundle). |
 | A folder | any | A report of every model, drawing and project bundle in it. Any IFC, model, drawing or bundle in the report opens with a click. |
@@ -39,6 +40,19 @@ BimCraft decides what a file is by looking at its first bytes as well as its nam
 |---|---|---|
 | {{ui:Save as IFC}} | A new IFC file with your edits, named "*original name* (edited).ifc" | Your browser's downloads folder |
 | {{ui:Download CSV}} in the equipment schedule | A CSV of the items in the list, named "*drawing name* equipment.csv" | Your browser's downloads folder |
+
+### IFC from an opened CAD file
+
+For a file the conversion engine opened, **Engine IFC** in the toolbar's Output group writes it as IFC 4 from the engine's own model of the file (lab build).
+
+- It is the file as it was read: changes you make after opening are not in it. {{ui:Save as IFC}} saves the model BimCraft holds, which is triangles.
+- Every body is one element. Bodies made only of flat and cylindrical faces are written as **exact faces**. Every other body is written as triangles: **closed triangles**, or **open triangles** when gaps remain (do not rely on a volume taken from those).
+- A box after saving says how many parts were written each way. In the file, each element's property set `CadCraft_Convert` says the same.
+- The button appears once a file has been opened through the engine. After a reload, open the file again first.
+
+### The opened CAD file, unchanged
+
+**Original file** in the toolbar's Output group saves the CAD file you opened (STEP, IGES, SolidWorks part and the other part formats above) again, byte for byte, under its own name (lab build). Nothing is converted, so **your changes are not in it**. BimCraft keeps the file only until the page is closed or reloaded: after that, open it again. A Tekla model folder is not kept; it stays where it is on your disk.
 
 ### What Save as IFC checks for strict readers
 
@@ -98,3 +112,5 @@ To use BimCraft with no connection, click {{ui:Save for offline}} in the app bar
 ## Cloud saving
 
 Cloud saving is not available yet. Save your edited copies on your own computer or your office's file server, as you would any other file. See [Your files](common:your-files).
+
+Model exports for rendering programs show a review before they are saved: see [Review before download](topic:usd#review-before-download).

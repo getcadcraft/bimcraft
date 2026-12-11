@@ -65,6 +65,7 @@ export function openpbrFor(key, settings, scene) {
     else {
       p = { base_color: hexToLinear(m.color), specular_roughness: m.rough, base_metalness: m.metal || 0 };
       if (m.glass) Object.assign(p, { transmission_weight: m.glass, transmission_color: hexToLinear(m.color), specular_roughness: 0.02, geometry_thin_walled: true });
+      if (m.glass && m.disp) Object.assign(p, { geometry_thin_walled: false, specular_ior: m.ior || 1.5, transmission_dispersion_scale: 1, transmission_dispersion_abbe_number: m.disp });   // MW.521
     }
   } else if (typeof key === 'string' && key.startsWith('img:')) {
     const avg = /#[0-9a-f]{6}$/i.exec(key);
@@ -73,6 +74,7 @@ export function openpbrFor(key, settings, scene) {
     const L = lookFor(key, settings, scene && scene.defaultColor, scene && scene.looks && scene.looks[key]);
     p = { base_color: hexToLinear(L.color), specular_roughness: L.rough, base_metalness: L.metal };
     if (L.glass) Object.assign(p, { transmission_weight: L.glass, transmission_color: hexToLinear(L.color), geometry_thin_walled: true });
+    if (L.glass && L.dispersion) Object.assign(p, { geometry_thin_walled: false, specular_ior: L.ior || 1.5, transmission_dispersion_scale: 1, transmission_dispersion_abbe_number: L.dispersion.abbe });   // MW.521
   }
   const out = {};
   for (const [k, v] of Object.entries(p)) {

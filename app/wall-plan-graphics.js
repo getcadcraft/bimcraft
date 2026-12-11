@@ -5,6 +5,7 @@
  * plan PDF and sheet PDF consume the same polygons and open boundary paths.
  */
 import { wallMap } from './model-arcs.js';
+import { atCut } from './opening-heads.js';   // MW.266
 import { wallPieces, inPoly, segDist } from './model-plan.js';
 import { hatchSegments } from './drafting.js';
 import { layerBands, cleanJunction, subtractConvex, segmentOutside } from './walls/layerjoin.js';   // 0.9 WT.5 (walls-join-10): layer priority at junctions
@@ -108,8 +109,9 @@ export function wallPlanGraphics(walls, outlines, openings, materials, { detail 
     }
     const map = wallMap(wall), local = localEnvelope(poly, map);
     let pieces = [local];
-    for (const o of ops) {
-      if (!(o.width > 0) || cutZ < o.sill || cutZ > o.sill + o.height) continue;
+    for (const raw of ops) {
+      const o = raw.head ? atCut(raw, cutZ) : raw;   // MW.266
+      if (!o || !(o.width > 0) || cutZ < o.sill || cutZ > o.sill + o.height) continue;
       if (o.kind === 'niche') {   // MW.46: a recess in one face: the outline steps in by its depth over its width, the rest of the wall stays
         if (wall.bulge) continue;
         const face = o.face === 'right' ? -wall.t / 2 : wall.t / 2, back = o.face === 'right' ? face + o.depth : face - o.depth;
@@ -131,7 +133,7 @@ export function wallPlanGraphics(walls, outlines, openings, materials, { detail 
       const polys = layer.t === 0 ? [] : pieces.map(p => clip(clip(p, 1, Math.min(off, end), 1), 1, Math.max(off, end), -1)).filter(p => p.length >= 3).map(p => mappedPath(p, map, true));
       const fill = layer.kind === 'cavity' ? 'none' : material.fill;
       const hatch = hatchOf(polys, fill);
-      row.layers.push({ index, materialId: layer.materialId, kind: layer.kind, thickness: layer.t, from: off, to: end, polys, fill, color: material?.color, fillColor: material?.fillColor, hatch });
+      row.layers.push({ index, materialId: layer.materialId, kind: layer.kind, thickness: layer.t, from: off, to: end, polys, fill, materialName: material?.name, color: material?.color, fillColor: material?.fillColor, hatch });
       if (index > 0 && layer.t > 0 && !boundaries.has(off)) boundaries.set(off, { offset: off });
       if (layer.t === 0) boundaries.set(off, { offset: off, membrane: true, color: material.fillColor });
       off = end;

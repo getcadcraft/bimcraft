@@ -31,4 +31,5 @@ Keep the facts about the job in one place: who the client is, where the plot is,
 - A template made from the project keeps the groups and the fields and leaves the values empty.
 - Names and addresses of people may be typed here. They are in the file, so share the file with care. They are never sent to an assistant.
 - Up to 40 groups and 500 fields. Dates are year-month-day.
+- Who does, approves, is asked and is told for each task is kept in a table of its own: see the help topic Responsibilities.
 - Not built: fields per building or per level, formulas between fields, rights per group.

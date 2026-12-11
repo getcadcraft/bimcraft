@@ -8,7 +8,7 @@
  *   mountQueue({ el, t, box, o, getSettings }) → { addStill(), addFrames(video) , refresh(), dispose() }
  *     o = the dialog's options (scene(settings), viewSize(), fileBase(), download(blob, name), lanDevices?, length?())
  */
-import { openQueue } from './queue.js';
+import { openQueue, timeLeft } from './queue.js';
 import { sizeFor, cleanSettings } from './looks.js';
 import { BUILTIN, sharedRegistry, engineFor } from './engines.js';
 
@@ -20,23 +20,34 @@ export function mountQueue({ el, t, box, o, getSettings }) {
   const S = shared, q = S.q;
   const list = el('ul', { className: 'cc-render-queue', dataset: { renderQueueList: '' } });
   const runBtn = el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { renderQueueRun: '' } }, t('render.queue.run'));
-  const clearBtn = el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { renderQueueClear: '' } }, t('render.queue.clear'));
+  const clearBtn = el('button', { type: 'button', className: 'btn-line btn-danger btn-sm-cc', dataset: { renderQueueClear: '' } }, t('render.queue.clear'));
   const note = el('p', { className: 'cc-render-note', dataset: { renderQueueNote: '' } }, t('render.queue.hint'));
   box.append(list, el('div', { className: 'cc-render-date' }, runBtn, clearBtn), note);
   const progress = new Map();
-  const label = (j) => t('render.queue.status.' + j.status) + (j.kind === 'frames' ? ' · ' + t('render.queue.frames', { n: j.done, of: j.total }) : '') + (j.error ? ' (' + (j.error === 'needs_model' ? t('render.queue.needs_model') : j.error) + ')' : '');
+  const left = (ms) => (ms < 90000 ? t('render.queue.time.s', { n: Math.max(1, Math.round(ms / 1000)) }) : ms < 5400000 ? t('render.queue.time.min', { n: Math.round(ms / 60000) }) : t('render.queue.time.h', { n: (ms / 3600000).toFixed(1) }));
+  const label = (j) => (j.status === 'done' && j.finishedEarly ? t(j.kind === 'frames' ? 'render.queue.doneearly.frames' : 'render.queue.doneearly', j.kind === 'frames' ? { n: j.done, of: j.total } : { n: j.passes, of: j.of }) : t('render.queue.status.' + j.status) + (j.kind === 'frames' ? ' · ' + t('render.queue.frames', { n: j.done, of: j.total }) : '')) + (j.error ? ' (' + (j.error === 'needs_model' ? t('render.queue.needs_model') : j.error) + ')' : '');
   async function refresh() {
     const jobs = await q.list();
     list.replaceChildren(...jobs.map((j) => {
       const dl = el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { renderQueueGet: j.id }, disabled: j.status !== 'done' }, t('render.queue.get'));
-      const rm = el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { renderQueueRemove: j.id } }, t('render.queue.remove'));
+      const rm = el('button', { type: 'button', className: 'btn-line btn-danger btn-sm-cc', dataset: { renderQueueRemove: j.id } }, t('render.queue.remove'));
       dl.addEventListener('click', async () => { const out = await q.output(j.id); if (out) o.download(out.blob, out.name); });
       rm.addEventListener('click', async () => { await q.remove(j.id); refresh(); });
-      const f = progress.get(j.id);
+      const pr = progress.get(j.id), f = pr?.f;
+      const fin = j.status === 'running' && S.abort && !j.engine
+        ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', title: t('render.queue.finish.tip'), dataset: { renderQueueFinish: j.id } }, t('render.queue.finish')) : null;
+      fin?.addEventListener('click', () => { if (q.finish(j.id)) fin.disabled = true; });
+      // passes made and time left (after the second pass); an animation: by frames
+      let extra = '';
+      if (j.status === 'running' && pr) {
+        const ms = Date.now() - pr.t0;
+        if (j.kind === 'still' && pr.n != null) { extra = ' · ' + t('render.queue.passes', { n: pr.n, of: pr.of }); const tl = timeLeft(ms, pr.n, pr.of); if (tl != null) extra += ' · ' + t('render.queue.timeleft', { time: left(tl) }); }
+        else if (j.kind === 'frames') { const tl = timeLeft(ms, j.done - pr.d0, j.total - pr.d0, 1); if (tl != null) extra = ' · ' + t('render.queue.timeleft', { time: left(tl) }); }
+      }
       return el('li', { dataset: { renderQueueJob: j.id, status: j.status } },
         el('span', { className: 'cc-render-queue-name' }, j.name || t('render.queue.unnamed')),
-        el('span', { className: 'cc-render-note' }, (j.engine ? j.engine + ' · ' : '') + t(j.kind === 'still' ? 'render.queue.kind.still' : 'render.queue.kind.frames', { w: j.w, h: j.h }) + ' · ' + label(j) + (j.status === 'running' && f != null ? ' · ' + Math.round(f * 100) + ' %' : '')),
-        dl, rm);
+        el('span', { className: 'cc-render-note' }, (j.engine ? j.engine + ' · ' : '') + t(j.kind === 'still' ? 'render.queue.kind.still' : 'render.queue.kind.frames', { w: j.w, h: j.h }) + ' · ' + label(j) + (j.status === 'running' && f != null ? ' · ' + Math.round(f * 100) + ' %' : '') + extra),
+        ...(fin ? [fin] : []), dl, rm);
     }));
     if (!jobs.length) list.append(el('li', { className: 'cc-render-note' }, t('render.queue.empty')));
     runBtn.textContent = t(S.abort ? 'render.queue.stop' : 'render.queue.run');
@@ -61,7 +72,7 @@ export function mountQueue({ el, t, box, o, getSettings }) {
     } } : null;
     tell();
     try {
-      await q.run({ render: S.renderer, engines: o.engines || sharedRegistry(o.where || (globalThis.cadcraftDesktop ? 'studio' : 'web')), live, signal: S.abort.signal, onEvent: (e) => { if (e.type === 'progress') progress.set(e.job.id, e.f); tell(); } });
+      await q.run({ render: S.renderer, engines: o.engines || sharedRegistry(o.where || (globalThis.cadcraftDesktop ? 'studio' : 'web')), live, signal: S.abort.signal, onEvent: (e) => { if (e.type === 'progress') { const o0 = progress.get(e.job.id); progress.set(e.job.id, { f: e.f, n: e.n, of: e.of, t0: o0?.t0 ?? Date.now(), d0: o0?.d0 ?? e.job.done }); } else if (e.type === 'job' && e.job.status !== 'running') progress.delete(e.job.id); tell(); } });
     } finally {
       liveScene?.dispose?.();
       S.abort = null;

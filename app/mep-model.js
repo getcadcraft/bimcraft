@@ -74,6 +74,7 @@ export { connectedPairs } from './mep/ports.js';   // #1988: the clash check's "
 import { spooled, planSpools, assignSpools, SPOOL_PSET } from './mep/spools.js';   // 0.7 LC.9 (mep-07): steel spools
 import { CONNECTOR_PSET } from './family-model.js';
 import { drainNetwork, smallestSize, upstreamFirst, MAIN_MIN_DN } from './mep/drainage.js';
+import { reslope } from './mep/slope.js';
 // 0.9.1 #1499 / #1493: a person's own pipe specs, more in-line components (butterfly, balancing, control, strainer, dampers), manufacturers' families
 import { specOfMaterial, specStamp, systemSpec, specMaterial } from './mep/pipe-specs.js';
 import { syncMepData } from './mep/pipe-specs-model.js';
@@ -422,7 +423,7 @@ export function readRuns(w) {
       points: points.map((q) => [q[0], q[1], q[2] || 0]), mat: String(ps.Material || ''), cls: String(ps.Class || ''), size: String(ps.Size || ''),
       shape: DUCT_SHAPES.includes(ps.Shape) ? ps.Shape : 'rect', flex: ps.Flex === '1' && ps.Shape === 'round', w: mmOf(w, ps.Width), h: mmOf(w, ps.Height), slope: Number(ps.Slope) || 0, flow: Number(ps.Flow) || 0,
       role: ps.DrainRole === 'main' ? 'main' : 'branch', junction: ps.Junction === 'wye' ? 'wye' : null,   // 0.13 MEP.2: a branch that joins a drain with a wye
-      valves: Array.isArray(valves) ? valves.filter((v) => v && Number.isFinite(v.s) && (VALVE_KINDS[v.kind] || (v.kind === OEM_KIND && typeof v.fam === 'string'))).map((v) => (v.kind === OEM_KIND ? { s: v.s, kind: v.kind, fam: v.fam.slice(0, 40) } : { s: v.s, kind: v.kind })) : [],
+      valves: Array.isArray(valves) ? valves.filter((v) => v && Number.isFinite(v.s) && (VALVE_KINDS[v.kind] || (v.kind === OEM_KIND && typeof v.fam === 'string'))).map((v) => (v.kind === OEM_KIND ? { s: v.s, kind: v.kind, fam: v.fam.slice(0, 40) } : v.kind === 'regulator' && Number(v.kpa) > 0 ? { s: v.s, kind: v.kind, kpa: Number(v.kpa) } : { s: v.s, kind: v.kind })) : [],
       ends: okEnds(readJson(ps.Ends, null)),
       instruments: kind === 'pipe' ? okInstruments(readJson(ps.Instruments, [])) : [], instrumentsSet: ps.Instruments !== undefined,   // 0.11 SU.1561
       insulation: Math.max(0, mmOf(w, ps.Insulation)),   // 0.7 LC.9: insulation thickness (mm), for the soft clearance and openings
@@ -443,7 +444,7 @@ function writeDef(w, id, r) {
   w.upsertPset(id, RUN_PSET, [['Kind', 'IFCLABEL', r.kind], ['System', 'IFCLABEL', r.system], ['PointsMm', 'IFCTEXT', JSON.stringify(r.points.map((q) => q.map((x) => round(x, 3))))],
     ['Material', 'IFCLABEL', r.mat || ''], ['Class', 'IFCLABEL', r.cls || ''], ['Size', 'IFCLABEL', r.size || ''], ['Shape', 'IFCLABEL', r.kind === 'duct' ? r.shape : ''],
     Lm('Width', r.kind === 'duct' ? r.w : 0), Lm('Height', r.kind === 'duct' ? r.h : 0), ['Slope', 'IFCREAL', round(r.slope || 0, 9)], ['Flow', 'IFCREAL', round(r.flow || 0, 6)],
-    ['Valves', 'IFCTEXT', JSON.stringify((r.valves || []).map((v) => (v.fam ? { s: round(v.s, 3), kind: v.kind, fam: v.fam } : { s: round(v.s, 3), kind: v.kind })))],
+    ['Valves', 'IFCTEXT', JSON.stringify((r.valves || []).map((v) => (v.fam ? { s: round(v.s, 3), kind: v.kind, fam: v.fam } : v.kind === 'regulator' && Number(v.kpa) > 0 ? { s: round(v.s, 3), kind: v.kind, kpa: round(Number(v.kpa), 6) } : { s: round(v.s, 3), kind: v.kind })))],
     ['Ends', 'IFCTEXT', JSON.stringify(okEnds(r.ends || [null, null]))], Lm('Insulation', Math.max(0, Number(r.insulation) || 0)),
     ['SpoolMaxMm', 'IFCREAL', round(Math.max(0, Number(r.spoolMax) || 0), 3)], ['FieldWelds', 'IFCTEXT', JSON.stringify((r.fieldWelds || []).map((s) => round(s, 3)))], ['Line', 'IFCLABEL', String(r.line || '').slice(0, 20)],
     ['DrainRole', 'IFCLABEL', r.role === 'main' ? 'main' : 'branch'], ...(r.openWhy || r.openWhySet ? [['OpenWhy', 'IFCLABEL', String(r.openWhy || '')]] : []), ['Instruments', 'IFCTEXT', instText(r)], ...(r.junction === 'wye' ? [['Junction', 'IFCLABEL', 'wye']] : []), ...(r.kind === 'duct' && r.flex && r.shape === 'round' ? [['Flex', 'IFCLABEL', '1']] : [])]);
@@ -564,6 +565,8 @@ function inlineBody(w, part, sec) {
     const top = add(mid, mul(up, r * 1.6));
     if (kind === 'ball' || kind === 'butterfly') items.push(w.extrudeAt(w.profile([[0, -r * 0.12], [Math.max(L, 2 * r) * 1.1, -r * 0.12], [Math.max(L, 2 * r) * 1.1, r * 0.12], [0, r * 0.12]]), w.axisFrame(top, up, part.d), r * 0.15));
     else if (kind === 'control') items.push(w.extrudeAt(rectP(r * 1.6, r * 1.6), w.axisFrame(top, up, part.d), r * 1.8));
+    else if (kind === 'trv') items.push(w.extrudeAt(disc(r * 0.9), w.axisFrame(top, up, perp(up)), r * 2.6));   // the sensor head
+    else if (kind === 'lockshield') items.push(w.extrudeAt(disc(r * 0.55), w.axisFrame(top, up, perp(up)), r * 0.9));   // the plain cap
     else items.push(w.extrudeAt(disc(r * (kind === 'balancing' ? 0.6 : 0.9)), w.axisFrame(top, up, perp(up)), Math.max(6, r * 0.15)));
   }
   return { type: 'SweptSolid', items };
@@ -901,7 +904,7 @@ function connectPorts(w, storey, runs, eqs, fresh) {
   }
   // other elements' free ports with a CadCraft_Port set (an add-on's equipment written with api.mep.addPorts), from their placements
   const mine = new Set(eqs.map((e) => e.id));
-  if (fresh.length) for (const p of readPorts(w)) if (p.role === 'equipment' && !p.connectedTo && p.storey === storey && !mine.has(p.owner) && p.at) eqFree.push({ id: p.id, p: p.at, part: p.owner });
+  if (fresh.length || eqs.some((e) => e.kind === 'manifold')) for (const p of readPorts(w)) if (p.role === 'equipment' && !p.connectedTo && p.storey === storey && !mine.has(p.owner) && p.at) eqFree.push({ id: p.id, p: p.at, part: p.owner });
   // and the free ports of elements placed from families (a basin's drain, a fan's outlet: renanem's connectors)
   const fixtures = readFixturePorts(w).filter((q) => q.storey === storey && !q.connected).map((q) => ({ id: q.id, p: q.p, part: q.owner }));
   const seekers = [...fresh, ...eqFree];
@@ -1029,7 +1032,11 @@ function makeRunElement(w, storey, s) {
 }
 export function placeRun(spec) {
   const s = { ...spec, points: spec.points.map((q) => [q[0], q[1], q[2] || 0]), valves: (spec.valves || []).slice() };
-  return op((w) => {
+  return op((w) => placeRunIn(w, s));
+}
+/** The writer-level body of placeRun (FX.883: Scan to BIM draws its runs inside its own model.write). */
+export function placeRunIn(w, spec) {
+  const s = { ...spec, points: spec.points.map((q) => [q[0], q[1], q[2] || 0]), valves: (spec.valves || []).slice() };
     const storey = w.byGuid(s.storey);
     if (!storey) refuse('model.err.nolevel');
     const id = makeRunElement(w, storey, s);
@@ -1037,7 +1044,6 @@ export function placeRun(spec) {
     regenMep(w, storey);
     const r = readRuns(w).find((x) => x.guid === g);
     return { id: r?.parts[0] ?? id, ids: r?.parts || [id], made: new Map([[g, id]]) };
-  });
 }
 export function changeRun(guid, ch) {
   const c = { ...ch };
@@ -1053,6 +1059,8 @@ export function changeRun(guid, ch) {
     return { id: r2?.parts[0] ?? r.id, ids: r2?.parts || [] };
   });
 }
+/** MW.271: a run's definition changed inside a running writer (line-elements.js); the caller runs regenMep for its level. */
+export function setRunIn(w, r) { writeDef(w, r.id, r); relabel(w, r.id, r); return r.id; }
 /** A run's name follows its size and system. */
 function relabel(w, id, r) {
   const line = w.touch(id); line.Name = w.L(tr(r.kind === 'duct' ? 'mep.run.duct' : 'mep.run.pipe') + ' ' + (sectionOf(r)?.label || '') + ' ' + systemLabel(r.kind, r.system)); w.write(line);
@@ -1068,14 +1076,24 @@ export function removeRuns(guids) {
   });
 }
 /** A valve on a pipe run, `at` mm along it (from its first point). */
-export function addValve(guid, at, kind, fam = null) {
+export function addValve(guid, at, kind, fam = null, kpa = null) {
   return op((w) => {
     const r = readRuns(w).find((x) => x.guid === guid);
     if (!r) refuse('mep.err.none');
-    const v = kind === OEM_KIND ? { s: at, kind, fam: String(fam || '') } : { s: at, kind };
+    const v = kind === OEM_KIND ? { s: at, kind, fam: String(fam || '') } : kind === 'regulator' ? { s: at, kind, kpa: Number(kpa) > 0 ? Number(kpa) : 1.75 } : { s: at, kind };   // MW.452: a regulator starts at 1.75 kPa (7 in. w.c.), a usual low-pressure outlet; Calculations → Gas sets it
     if (!inlineFits(r, v)) refuse(r.kind === 'duct' && INLINE[kind]?.on === 'pipe' ? 'mep.err.valve.duct' : r.kind === 'pipe' && INLINE[kind]?.on === 'duct' ? 'mep.err.valve.pipe' : 'mep.err.valve');
     writeDef(w, r.id, { ...r, valves: [...r.valves, v].sort((a, b) => a.s - b.s) });
     regenMep(w, r.storey);
+    return { id: null, ids: [] };
+  });
+}
+/** MW.452: a gas regulator's outlet pressure (kPa, gauge), one undo step; refuses a component that is not a regulator. */
+export function setRegulatorKpa(guid, index, kpa) {
+  return op((w) => {
+    const r = readRuns(w).find((x) => x.guid === guid);
+    if (!r || !r.valves[index]) refuse('mep.err.none');
+    if (r.valves[index].kind !== 'regulator' || !(Number(kpa) > 0)) refuse('mep.err.valve');
+    writeDef(w, r.id, { ...r, valves: r.valves.map((x, i) => (i === index ? { ...x, kpa: Number(kpa) } : x)) });
     return { id: null, ids: [] };
   });
 }
@@ -1159,6 +1177,42 @@ export function sizeDrains() {
   });
 }
 
+/**
+ * MW.327: "Slope again from the outlet" worked out on a copy (nothing written): every sanitary run, its corners in the world, the
+ * fixtures that drain into it and the drain minimum of its size. → mep/slope.js reslope's answer, with each run's storey and id
+ * added, or { ask, outlets } when the outlet is not one run. Storeys are taken to differ in height only (a storey's up stays up).
+ */
+export function planReslope(w, { outlet = null, useMin = false } = {}) {
+  const cache = new Map();
+  const src = readRuns(w).filter((r) => r.kind === 'pipe' && r.system === 'san');
+  const tw = new Map(src.map((r) => [r.guid, worldOf(w, r.storey, cache)]));
+  const runs = src.map((r) => { const sec = sectionOf(r); return { guid: r.guid, od: sec?.od || 0, slope: r.slope || 0, min: drainMinimum(r) || 0, points: r.points.map((q) => tw.get(r.guid)(q)) }; });
+  const fixtures = readFixturePorts(w).filter((q) => q.domain === 'pipe' && q.system === 'san' && q.flow === 'out' && q.fixture)
+    .map((q) => ({ p: worldOf(w, q.storey, cache)(q.p), size: q.size }));
+  const res = reslope({ runs, fixtures, outlet, useMin });
+  if (res.ask) return res;
+  const byG = new Map(src.map((r) => [r.guid, r]));
+  res.runs = res.runs.map((q, i) => { const r = byG.get(q.guid), o = runs.find((x) => x.guid === q.guid); return { ...q, storey: r.storey, id: r.id, points: q.points.map((p, k) => [r.points[k][0], r.points[k][1], r.points[k][2] + (p[2] - o.points[k][2])]) }; });
+  return res;
+}
+/** Applies planReslope (one undo step); a refused plan changes nothing and says so (mep.err.reslope). */
+export function reslopeDrains(opts = {}) {
+  return op((w) => {
+    const res = planReslope(w, opts);
+    if (res.ask) refuse('mep.err.reslope.outlet');
+    if (!res.ok) refuse('mep.err.reslope');
+    const runs = new Map(readRuns(w).map((r) => [r.guid, r])), storeys = new Set();
+    for (const q of res.runs) {
+      if (!res.changed.includes(q.guid)) continue;
+      const r = runs.get(q.guid), next = { ...r, slope: q.slope, points: q.points };
+      writeDef(w, r.id, next);
+      storeys.add(r.storey);
+    }
+    for (const st of storeys) regenMep(w, st);
+    return { id: null, ids: [] };
+  });
+}
+
 // ---- sizing helpers ----
 const GPM = 3.785411784 / 60 / 1000;   // m³/s per US gallon a minute
 /** The smallest pipe of a material and class whose flow velocity stays at or under vmax. q in gpm ('in') or L/s ('mm'),
@@ -1223,7 +1277,7 @@ export function setRunInstruments(changes) {
   });
 }
 /** A property set `CadCraft_MepCalc` on an element (a diffuser's airflow, a fixture's units, a luminaire's photometric file): `rows` [[name, ifcType, value]]. One undo step. */
-const CALC_CLASSES = ['IFCAIRTERMINAL', 'IFCFLOWTERMINAL', 'IFCLIGHTFIXTURE', 'IFCSANITARYTERMINAL', 'IFCUNITARYEQUIPMENT', 'IFCPUMP', 'IFCBOILER', 'IFCTANK', 'IFCFAN', 'IFCAIRTERMINALBOX', 'IFCHEATEXCHANGER',
+const CALC_CLASSES = ['IFCAIRTERMINAL', 'IFCFLOWTERMINAL', 'IFCLIGHTFIXTURE', 'IFCSANITARYTERMINAL', 'IFCUNITARYEQUIPMENT', 'IFCPUMP', 'IFCBOILER', 'IFCTANK', 'IFCFAN', 'IFCAIRTERMINALBOX', 'IFCHEATEXCHANGER', 'IFCFLOWMETER',
   'IFCELECTRICAPPLIANCE', 'IFCFIRESUPPRESSIONTERMINAL', 'IFCENERGYCONVERSIONDEVICE', 'IFCFLOWCONTROLLER', 'IFCDISTRIBUTIONELEMENT', 'IFCBUILDINGELEMENTPROXY', 'IFCFURNISHINGELEMENT', 'IFCFURNITURE'];
 /** An element by GlobalId, wider than ModelWriter.byGuid: also the equipment, terminals and fixtures a calculation puts a value on. */
 export function elementByGuid(w, guid) {

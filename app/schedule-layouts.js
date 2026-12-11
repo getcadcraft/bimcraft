@@ -9,12 +9,15 @@
  *
  * A SET-UP (saved in the file: property set CadCraft_Schedules on IfcProject, `Setups` = JSON, `Format` 'cadcraft-schedules 1'):
  *   { id, name, source (a schedule key: doors, windows, walls, rooms, floors, finishes, roomfinishes, …), layout (tables/table.js),
- *     props: [{ name, label? }…] }   props = extra columns read from each row's elements (a property or tag name)
+ *     props: [{ name, label? }…], formulas?: [{ id, label, expr, unit?, decimals? }…] }   props = extra columns read from each row's
+ *     elements (a property or tag name) · formulas = columns worked out from the others (tables/formula.js; MW.203)
  *
  *   describeSchedule(key, sc, snap) → table | null      (null: a schedule that is not rows of elements, such as the legend)
  *   officeStandard() → { group?, totals?, title?, headings? }   from the Default Policies add-on; {} when none is set
  *   readSetups(w) → [set-up…] · cleanSetups(raw) → { setups, errors } · saveSetupsOp(setups) → op (one undo step)
- *   propReader(w) → (id, name) → { value, from } | null    the element's own sets first, then its type's
+ *   formulaColumns(table, formulas, { units, t }) → { table, errors: [{ id, label, error }] } · formulaWords(error, t) → words
+ *   literalUnit(units) → the unit a plain number in a new formula stands for beside a length
+ *   propReader(w) → (id, name) → { value, type, from, set, name, own } | null    the element's own sets first, then its type's
  *   withProps(table, props, w, { yes, no, varies }) → { table, empty: [label…], read: { label: 'Set.Property' } }
  *   layOut(table, layout, { fmt, t, project, standard }) → { laid, from }
  *   flat(laid) → a schedule { title, head, rows, total, ids, note } (what the panel, the sheets and the CSV take)
@@ -26,6 +29,8 @@ import { ModelWriter } from './model-write.js';
 import { fmtLen, fmtArea, isMetric, FACTOR, fmtVolMm3 } from './model-units.js';
 import { scheduleStandard } from './defaults-hook.js';
 import { cleanLayout, withStandard, applyLayout, toSheet, elementsSheet, LIMITS } from './tables/table.js';
+import { cleanFormulas, withFormulas, describeError, MAX_FORMULAS } from './tables/formula.js';   // MW.203
+export { MAX_FORMULAS };
 
 export const SETUPS_PSET = 'CadCraft_Schedules';
 export const SETUPS_FORMAT = 'cadcraft-schedules 1';
@@ -35,8 +40,9 @@ export const MAX_SETUPS = 100, MAX_PROPS = 12;
 const C = (id, kind = 'text', num = null, role = null, sum = true) => ({ id, kind, num, role, sum });
 const SPEC = {
   doors: [C('mark'), C('type', 'text', null, 'type'), C('width', 'length', 0, null, false), C('height', 'length', 1, null, false), C('level', 'text', null, 'level'), C('wall')],
-  windows: [C('mark'), C('type', 'text', null, 'type'), C('width', 'length', 0, null, false), C('height', 'length', 1, null, false), C('sill', 'length', 2, null, false), C('level', 'text', null, 'level'), C('wall')],
+  windows: [C('mark'), C('type', 'text', null, 'type'), C('width', 'length', 0, null, false), C('height', 'length', 1, null, false), C('sill', 'length', 2, null, false), C('level', 'text', null, 'level'), C('wall'), C('projecting'), C('out', 'length', 3, null, false)],   // MW.153: the last two only when a window projects
   walls: [C('type', 'text', null, 'type'), C('thickness'), C('count', 'count', 0), C('length', 'length', 1), C('gross', 'area', 3), C('deductions', 'area', 4), C('net', 'area', 2)],
+  envelope: [C('element'), C('kind', 'text', null, 'type'), C('room', 'text', null, 'room'), C('level', 'text', null, 'level'), C('bounds'), C('gross', 'area', 0), C('net', 'area', 1), C('facing'), C('tilt'), C('u'), C('source'), C('ua')],   // 0.14 MW.326: the Envelope schedule (envelope-schedule.js); nums: gross mm², net mm², tilt, U, UA
   rooms: [C('number'), C('name', 'text', null, 'room'), C('level', 'text', null, 'level'), C('area', 'area', 0), C('perimeter', 'length', 1)],
   floors: [C('level', 'text', null, 'level'), C('floor', 'text', null, 'type'), C('thickness'), C('gross', 'area', 0), C('deductions', 'area', 1), C('net', 'area', 2)],
   finishes: [C('finish', 'text', null, 'type'), C('on'), C('faces', 'count', 0), C('gross', 'area', 1), C('deductions', 'area', 2), C('net', 'area', 3), C('revealsarea', 'area', 4), C('revealslength', 'length', 5)],
@@ -49,6 +55,8 @@ const SPEC = {
   beamblock: [C('level', 'text', null, 'level'), C('floor', 'text', null, 'type'), C('area', 'area', 0), C('beams', 'count', 1), C('beamlength', 'length', 2), C('whole', 'count', 3), C('cut', 'count', 4), C('topping', 'volume', 5)],
   // MW.113 sunshades: window, level, kind, width, projection or blade, needed, shaded, sun height
   sunshades: [C('mark'), C('level', 'text', null, 'level'), C('kind'), C('width', 'length', 0, null, false), C('size', 'length', 1, null, false), C('needed', 'length', 2, null, false), C('shaded'), C('sun', 'text', null, null, false)],
+  // MW.152 floor falls: floor, level, drains, fall, thickness at the drains, thickest, area, volume
+  floorfalls: [C('floor', 'text', null, 'type'), C('level', 'text', null, 'level'), C('drains'), C('fall'), C('atdrain', 'length', 0, null, false), C('thickest', 'length', 1, null, false), C('area', 'area', 2), C('volume', 'volume', 3)],
   beamlengths: [C('order', 'length', 0, null, false), C('count', 'count', 1), C('length', 'length', 2)],
   walltakeoff: [C('type', 'text', null, 'type'), C('unit'), C('mortar'), C('count', 'count', 0), C('length', 'length', 1), C('net', 'area', 2), C('rate'), C('amount'), C('per'), C('units'), C('mortarvolume')],
 };
@@ -95,7 +103,9 @@ export function cleanSetups(raw) {
     const props = [];
     for (const p of (Array.isArray(s.props) ? s.props : []).slice(0, MAX_PROPS)) { const n = tidy(typeof p === 'string' ? p : p?.name, 100); if (n && !props.some((x) => x.name.toLowerCase() === n.toLowerCase())) props.push({ name: n, ...(tidy(p?.label, LIMITS.label) ? { label: tidy(p.label, LIMITS.label) } : {}) }); }
     seen.add(s.id);
-    setups.push({ id: s.id, name, source, layout: cleanLayout(s.layout), props });
+    const f = cleanFormulas(s.formulas);
+    for (const e of f.errors) errors.push(name + ': ' + (e.label ? '“' + e.label + '” ' : '') + describeError(e));
+    setups.push({ id: s.id, name, source, layout: cleanLayout(s.layout), props, ...(f.formulas.length ? { formulas: f.formulas } : {}) });
   }
   return { setups, errors };
 }
@@ -125,7 +135,7 @@ export function saveSetupsOp(setups) {
 // ---------------------------------------------------------------------------------------------- property columns
 const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
 // words people use for the same thing: the first that an element carries is read, and the answer says which
-const ALIASES = { ironmongery: ['ironmongery', 'ironmongeryset', 'hardware', 'hardwareset', 'doorhardware'], firerating: ['firerating', 'fireresistance', 'fireresistancerating'] };
+export const ALIASES = { ironmongery: ['ironmongery', 'ironmongeryset', 'hardware', 'hardwareset', 'doorhardware'], firerating: ['firerating', 'fireresistance', 'fireresistancerating'] };
 export function propReader(w) {
   let typeOf = null;
   const typeSets = (id) => {
@@ -144,7 +154,7 @@ export function propReader(w) {
     if (!cache.has(id)) {
       const own = []; for (const d of w.defs(id)) { const l = w.api.GetLine(w.mid, d.def, false); if (l?.HasProperties) own.push(l); }
       const list = [];
-      for (const l of [...own, ...typeSets(id)]) for (const h of l.HasProperties || []) { const p = w.api.GetLine(w.mid, h.value, false); if (p?.Name && p.NominalValue !== undefined && p.NominalValue !== null) list.push({ set: val(l.Name) || '', name: val(p.Name), value: val(p.NominalValue), type: String(p.NominalValue?.name || '').toUpperCase() }); }
+      for (const l of [...own, ...typeSets(id)]) for (const h of l.HasProperties || []) { const p = w.api.GetLine(w.mid, h.value, false); if (p?.Name && p.NominalValue !== undefined && p.NominalValue !== null) list.push({ set: val(l.Name) || '', name: val(p.Name), value: val(p.NominalValue), type: String(p.NominalValue?.name || '').toUpperCase(), own: own.includes(l) }); }
       cache.set(id, list);
     }
     return cache.get(id);
@@ -152,7 +162,7 @@ export function propReader(w) {
   return (id, name) => {
     const dot = String(name).lastIndexOf('.'), setName = dot > 0 ? norm(String(name).slice(0, dot)) : null, want = norm(dot > 0 ? String(name).slice(dot + 1) : name);
     const words = ALIASES[want] || [want];
-    for (const wd of words) for (const p of setsOf(id)) if (norm(p.name) === wd && (!setName || norm(p.set) === setName) && p.value !== '' && p.value !== null && p.value !== undefined) return { value: p.value, type: p.type, from: p.set + '.' + p.name };
+    for (const wd of words) for (const p of setsOf(id)) if (norm(p.name) === wd && (!setName || norm(p.set) === setName) && p.value !== '' && p.value !== null && p.value !== undefined) return { value: p.value, type: p.type, from: p.set + '.' + p.name, set: p.set, name: p.name, own: p.own };
     return null;
   };
 }
@@ -184,6 +194,20 @@ export function withProps(table, props, w, { yes = 'Yes', no = 'No', varies = '�
   };
 }
 
+// ---------------------------------------------------------------------------------------------- formula columns (MW.203)
+/** A plain number beside a length means this in a formula written now: kept with the formula, so it never changes with the units shown. */
+export const literalUnit = (units) => (units === 'mm' || units === 'cm' || units === 'm' ? units : units === 'ftin' || units === 'ft' ? 'ft' : units === 'in' ? 'in' : isMetric(units) ? 'm' : 'ft');
+/** An error of tables/formula.js in the person's language. */
+export function formulaWords(e, t) {
+  const dim = (k) => t('sched.fx.dim.' + k);
+  return e.code === 'units' ? t('sched.fx.err.units.' + e.verb, { a: dim(e.a), b: dim(e.b) })
+    : t('sched.fx.err.' + e.code, { at: e.at, name: e.name, max: MAX_FORMULAS, ...(e.a ? { a: dim(e.a), b: dim(e.b) } : {}) });
+}
+export function formulaColumns(table, formulas, { units, t }) {
+  if (!formulas || !formulas.length) return { table, errors: [] };
+  return withFormulas(table, formulas, { fmt: fmtOf(units), words: { units: t('sched.fx.cell.units'), zero: t('sched.fx.cell.zero'), value: t('sched.fx.cell.value'), error: t('sched.fx.cell.error'), yes: t('sched.yes'), no: t('sched.no') } });
+}
+
 // ---------------------------------------------------------------------------------------------- laying out, exporting
 const whole = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 /** A volume is shown in m³ (metric units) or ft³, whatever the length unit: nobody orders screed in mm³. */
@@ -191,7 +215,7 @@ export const fmtVol = (mm3, units) => fmtVolMm3(mm3, isMetric(units) ? 'm' : 'ft
 export const fmtOf = (units) => ({ count: whole, length: (mm) => fmtLen(mm, units), area: (mm2) => fmtArea(mm2, units), volume: (mm3) => fmtVol(mm3, units) });
 /** Numbers for a workbook, in the unit the column shows; feet and inches stay text (no converter). */
 export function convertOf(units) {
-  const metric = isMetric(units), out = { count: (n) => n };
+  const metric = isMetric(units), out = { count: (n) => n, number: (n) => n };
   if (units !== 'ftin' && FACTOR[units]) out.length = (mm) => Math.round(mm / FACTOR[units] * 1e6) / 1e6;
   out.area = (mm2) => Math.round(mm2 / (metric ? 1e6 : 92903.04) * 1e4) / 1e4;
   out.volume = (mm3) => Math.round(mm3 / (metric ? 1e9 : 28316846.592) * 1e4) / 1e4;

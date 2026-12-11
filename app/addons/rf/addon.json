@@ -1,0 +1,24 @@
+{
+  "id": "rf",
+  "name": "RF and high-speed",
+  "version": "0.14.0",
+  "apps": [
+    "cadcraft",
+    "bimcraft"
+  ],
+  "api": "1.4",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": [
+    "panel",
+    "files",
+    "storage",
+    "library.data"
+  ],
+  "description": "Radio-frequency and high-speed design aids: Touchstone files, S-parameter cascade, Smith chart, transmission lines, budgets, phased arrays, eye diagrams, indoor coverage, Wi-Fi coverage of a BimCraft level, harmonic balance, pre-distortion, campus coverage over terrain, full-wave via and pin extraction, and bus eye masks (USB 2.0 from the standard). An aid, not a sign-off.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "help": "./help/help.js",
+  "default": "off",
+  "honesty": "Our own engines, checked against textbook closed forms and hand-worked cases, not compared with any other program. Touchstone files are read from the public format description as understood. Via and pin extraction runs our 3-D solver on thin wires (one cell wide, zero-thickness planes, port cell left in). The USB 2.0 eye templates are read from the public specification; the PCI Express, Serial ATA and DDR masks are not the standards' masks and are marked as not checked against the standard. Wall losses, part values and material data are the ones you type."
+}

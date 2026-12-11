@@ -4,6 +4,7 @@
  * mountMuiOpenings(ctx) is called once by mountModel(); ctx carries what the closure shared with this code: values by name, and
  * accessors for the variables mountModel() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
+import { isDraftingId } from './drafting-views.js';   // MW.236
 import { wallGeom, wallMap, arcMid, BULGE_MAX, bulgeThrough } from './model-arcs.js';
 import { fitOffset, openingSymbol, openingTypeName, openingType } from './model-openings.js';
 import { fmtLen, parseLen } from './model-units.js';
@@ -15,7 +16,7 @@ import { squareSnap, squareDistance, squareMove } from './wall-square.js';
 import { endDrag } from './walls/reline.js';
 
 export function mountMuiOpenings(ctx) {
-  const { MS, S, exts, kb, famW, libraryPlaced, sizeName, wallsHere, throughHere, riseOver, selectedKeys, buildScene, snapWalls, drawOverlay, commit, host } = ctx;
+  const { TR, MS, S, exts, kb, famW, libraryPlaced, sizeName, wallsHere, throughHere, riseOver, selectedKeys, buildScene, snapWalls, drawOverlay, commit, host } = ctx;
 
   // ---- doors and windows: which wall, where along it ----
   /**
@@ -24,6 +25,7 @@ export function mountMuiOpenings(ctx) {
    * Doors swing to the side the pointer is on; windows sit on the wall's outside.
    */
   function hoverOpening(p, kind, width) {
+    if (kind === 'window' && S.tool === 'window' && !S.drag && S.open.window.typeKey === 'win-roof') return exts.map((x) => x.roofHover?.(p)).find(Boolean) || null;   // 0.14 MW.221: onto a roof, not a wall
     const tol = MS.pv.pxToMm(16);
     let best = null;
     for (const w of [...wallsHere(), ...throughHere()]) {   // 0.7 BIM-MLWALL: walls running through this level take doors and windows too
@@ -54,7 +56,8 @@ export function mountMuiOpenings(ctx) {
   }
   /** The preview: the symbol where it would go and its distances to both ends of that face. */
   function openingPreview(h, spec, o) {
-    const w = h.wall, op = { kind: spec.kind, typeKey: spec.typeKey, width: spec.width, height: spec.height, sill: spec.sill || 0, hand: spec.hand, face: h.face, offset: h.offset };
+    if (h.roof) { for (const x of exts) x.roofOverlay?.(h, o); return; }
+    const w = h.wall, op = { kind: spec.kind, typeKey: spec.typeKey, width: spec.width, height: spec.height, sill: spec.sill || 0, hand: spec.hand, face: h.face, offset: h.offset, detail: spec.detail };
     o.symbols.push(openingSymbol(op, w));
     const u = [(w.b[0] - w.a[0]) / w.len, (w.b[1] - w.a[1]) / w.len], n = [-u[1], u[0]], sgn = h.face === 'right' ? -1 : 1;
     const P = w.bulge ? (x) => wallGeom(w).at(x, sgn * w.t / 2) : (x) => [w.a[0] + u[0] * x + n[0] * sgn * w.t / 2, w.a[1] + u[1] * x + n[1] * sgn * w.t / 2];
@@ -66,6 +69,7 @@ export function mountMuiOpenings(ctx) {
   }
   function placeHere(h, kind) {
     const o = S.open[kind];
+    if (h.roof) { for (const x of exts) x.roofPlace?.(h); return; }
     if (!h.ok) { host.status(t('model.err.nofit'), true); return; }
     if (o.lib) {   // 2026-11-02: a Library door / window, its own size and mesh
       const sill = (kind === 'window' ? o.sill : 0) + (h.wall.storey === S.level ? 0 : riseOver(h.wall.storey));
@@ -77,7 +81,7 @@ export function mountMuiOpenings(ctx) {
     }
     const type = openingType(o.typeKey);
     const fam = familyFor(famW(), o.family || o.typeKey);
-    commit(placeOpening({ wall: h.wall.guid, typeKey: o.typeKey, family: o.family || o.typeKey, values: o.values || {}, sizeName: sizeName({ Width: o.width, Height: o.height }), offset: h.offset, width: o.width, height: o.height, sill: (kind === 'window' ? o.sill : 0) + (h.wall.storey === S.level ? 0 : riseOver(h.wall.storey)), hand: o.hand, face: h.face }),
+    commit(placeOpening({ wall: h.wall.guid, typeKey: o.typeKey, family: o.family || o.typeKey, values: o.values || {}, detail: o.detail, style: o.style, sizeName: sizeName({ Width: o.width, Height: o.height }), offset: h.offset, width: o.width, height: o.height, sill: (kind === 'window' ? o.sill : 0) + (h.wall.storey === S.level ? 0 : riseOver(h.wall.storey)), hand: o.hand, face: h.face }),
       { label: fam?.name || openingTypeName(type), verb: t('model.verb.placed') });
   }
   // dragging a door or window along its wall (or onto another one) with Select
@@ -90,13 +94,24 @@ export function mountMuiOpenings(ctx) {
   // a curved wall's middle grip bends it (through the point it is dragged to); a straight wall's moves it (0.6 round 2)
   const gripsOf = (w) => [{ p: w.a, end: 'a' }, { p: w.b, end: 'b' }, w.bulge ? { p: arcMid(w.a, w.b, w.bulge), end: 'bend' } : { p: [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2], end: 'mid' }];
   function onDown(p, e) {
+    // 0.14 MW.265: a drawing tool that is dragged (Draw a room) takes the press itself
+    if (S.tool !== 'select' && MS.pv) { const x = exts.find((q) => q.toolDown && q.tools?.includes(S.tool)); if (x?.toolDown(p, e)) { S.drag = { kind: 'ext', x }; return true; } }
     if (S.tool !== 'select' || !MS.pv) return false;
-    for (const x of exts) if (x.down?.(p, e)) { S.drag = { kind: 'ext', x }; return true; }   // 0.6 round 2: an extension's grips (moving a library item)
+    const dv = isDraftingId(S.callout);   // MW.236: no wall grips or door drags over a page with no model
+    for (const x of exts) if ((!dv || x.draftingViews) && x.down?.(p, e)) { S.drag = { kind: 'ext', x }; return true; }
+    if (dv) return false;   // 0.6 round 2: an extension's grips (moving a library item)
     const gw = gripWall();
     if (gw) {
       const tol = MS.pv.pxToMm(9);
       const g = gripsOf(gw).find((x) => Math.hypot(p[0] - x.p[0], p[1] - x.p[1]) <= tol);
-      if (g) { S.drag = { kind: 'grip', wall: gw, end: g.end, from: p, key: kb() + gw.id, typed: '' }; if (g.end !== 'bend') host.status(t(g.end === 'mid' ? 'model.grip.mid' : 'model.grip.end')); return true; }
+      if (g) { TR.clear(); S.drag = { kind: 'grip', wall: gw, end: g.end, from: p, key: kb() + gw.id, typed: '' }; if (g.end !== 'bend') host.status(t(g.end === 'mid' ? 'model.grip.mid' : 'model.grip.end')); return true; }
+    }
+    {   // MW.321: a wall drawn here from another level ('cut'): its grips do not move it; say whose it is (Properties has the button to go there)
+      const keys = selectedKeys(), aw = keys.length === 1 ? (S.data?.walls || []).find((w) => w.storey !== S.level && kb() + w.id === keys[0]) : null;
+      if (aw) {
+        const tol = MS.pv.pxToMm(9);
+        if (gripsOf(aw).some((x) => Math.hypot(p[0] - x.p[0], p[1] - x.p[1]) <= tol)) { host.status(t('through.err.home', { name: S.data.levels.find((l) => l.id === aw.storey)?.name || '' }), true); return true; }
+      }
     }
     const k = MS.pv.hit(e.clientX, e.clientY);
     const o = k !== null ? (S.data?.openings || []).find((x) => kb() + x.id === k) : null;
@@ -123,6 +138,7 @@ export function mountMuiOpenings(ctx) {
     }
     const fixed = d.end === 'a' ? w.b : w.a;
     let s1 = snapPoint(p, others, { tol: MS.pv.pxToMm(ctx.SNAP_PX), from: fixed, ortho: !!e?.shiftKey, round: ctx.round() });
+    s1 = TR.snap(p, s1, { from: fixed, tol: MS.pv.pxToMm(ctx.SNAP_PX), shift: !!e?.shiftKey });   // 0.14 #2596: object snap tracking, as while drawing the wall (F11): rest on a point, then line the end up with it
     if (!e?.shiftKey && (s1.kind === 'free' || s1.kind === 'angle')) s1 = squareSnap(S.data.walls, w, fixed, p, { round: ctx.round() }) || s1;   // 0.9 FX.22: square to the wall it is joined to, whatever way the building turns
     const free = d.end === 'a' ? { a: s1.p, b: w.b, snap: s1 } : { a: w.a, b: s1.p, snap: s1 };
     if (e?.altKey) return { ...free, disjoin: true };   // Alt: the joins at this wall break, as on the middle grip (FX.67)
@@ -134,9 +150,9 @@ export function mountMuiOpenings(ctx) {
   /** 0.9 FX.22: the middle grip's move, square to the wall: other walls' points and parallel faces still catch it, else round steps. */
   function gripSquare(d, p) {
     const w = d.wall, ends = [w.a, w.b], joined = (x) => [x.a, x.b].some((q) => ends.some((r) => Math.hypot(q[0] - r[0], q[1] - r[1]) <= 1));
-    const s0 = snapPoint(p, snapWalls(wallsHere().filter((x) => x.guid !== w.guid && !joined(x)), []), { tol: MS.pv.pxToMm(ctx.SNAP_PX) });
+    const s0 = TR.snap(p, snapPoint(p, snapWalls(wallsHere().filter((x) => x.guid !== w.guid && !joined(x)), []), { tol: MS.pv.pxToMm(ctx.SNAP_PX) }), { tol: MS.pv.pxToMm(ctx.SNAP_PX) });   // 0.14 #2596: a tracking line catches the wall's line too
     const inLine = s0.kind === 'on' && s0.wall && Math.abs(squareDistance(w, [s0.wall.b[0] - s0.wall.a[0], s0.wall.b[1] - s0.wall.a[1]])) < 1;
-    const caught = s0.kind === 'end' || s0.kind === 'mid' || s0.kind === 'grid' || inLine;
+    const caught = s0.kind === 'end' || s0.kind === 'mid' || s0.kind === 'grid' || s0.kind === 'track' || inLine;
     const raw = squareDistance(w, [(caught ? s0.p : p)[0] - d.from[0], (caught ? s0.p : p)[1] - d.from[1]]);
     return gripSquareBy(d, caught ? raw : Math.round(raw / ctx.round()) * ctx.round(), caught ? s0 : null, raw);
   }
@@ -174,6 +190,7 @@ export function mountMuiOpenings(ctx) {
     const d = S.drag;
     S.drag = null;
     if (!d) return;
+    if (d.kind === 'grip') TR.clear();   // the tracking points last for one drag
     if (d.kind === 'ext') { d.x.up?.(p, e, { moved, cancel }); drawOverlay(); return; }
     if (d.kind === 'grip') {
       const m = !cancel && d.typed ? gripTyped(d) : d.at;

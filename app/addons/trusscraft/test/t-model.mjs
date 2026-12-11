@@ -15,10 +15,10 @@ let engine = null;
 try {
   register('data:text/javascript,' + encodeURIComponent(`import { pathToFileURL } from 'node:url';
 export async function resolve(spec, ctx, next) {
-  if (spec === 'manifold-3d') return { url: ${JSON.stringify(pathToFileURL(path.join(ROOT, 'public_html/assets/vendor/manifold-3d/current/manifold.js')).href)}, shortCircuit: true };
-  if (spec === 'proj4') return { url: ${JSON.stringify(pathToFileURL(path.join(ROOT, 'public_html/assets/vendor/proj4/current/proj4.esm.min.js')).href)}, shortCircuit: true };
-  if (spec === 'delaunator') return { url: ${JSON.stringify(pathToFileURL(path.join(ROOT, 'public_html/assets/vendor/delaunator/current/index.js')).href)}, shortCircuit: true };
-  if (spec === 'robust-predicates') return { url: ${JSON.stringify(pathToFileURL(path.join(ROOT, 'public_html/assets/vendor/robust-predicates/current/index.js')).href)}, shortCircuit: true };
+  if (spec === 'manifold-3d') return { url: ${JSON.stringify(pathToFileURL(path.join(ROOT, 'public_html/assets/vendor/manifold-3d/3.5.4/manifold.js')).href)}, shortCircuit: true };
+  if (spec === 'proj4') return { url: ${JSON.stringify(pathToFileURL(path.join(ROOT, 'public_html/assets/vendor/proj4/2.22.0/proj4.esm.min.js')).href)}, shortCircuit: true };
+  if (spec === 'delaunator') return { url: ${JSON.stringify(pathToFileURL(path.join(ROOT, 'public_html/assets/vendor/delaunator/5.1.0/index.js')).href)}, shortCircuit: true };
+  if (spec === 'robust-predicates') return { url: ${JSON.stringify(pathToFileURL(path.join(ROOT, 'public_html/assets/vendor/robust-predicates/3.0.3/index.js')).href)}, shortCircuit: true };
   return next(spec, ctx);
 }`), import.meta.url);
   const imp = (f) => import(pathToFileURL(path.join(DEV, f)).href);

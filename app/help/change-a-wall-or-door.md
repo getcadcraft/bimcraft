@@ -3,7 +3,7 @@ title: Change a wall, door or window
 summary: Click a drawn wall, door or window and change its type, size, height or place in Properties, or drag it in the plan; each change is one undo step.
 section: tasks
 order: 18
-keywords: click a figure, type a dimension, temporary dimension, exact distance, square up, square, 90, right angle, skew, angle, ortho, room size, inside face, outside face, measure from, move distance, typed distance, curved, arc, arc height, radius, location line, justification, change, edit, properties, wall type, thickness, length, height, base offset, top, level, flip, outside, door size, window size, sill, distance, move, grip, drag, change type, several
+keywords: dimensions in elevation, dimensions in 3D, click a figure, type a dimension, temporary dimension, exact distance, square up, square, 90, right angle, skew, angle, ortho, room size, inside face, outside face, measure from, move distance, typed distance, curved, arc, arc height, radius, location line, justification, change, edit, properties, wall type, thickness, length, height, base offset, top, level, flip, outside, door size, window size, sill, distance, move, grip, drag, change type, several
 ---
 
 ## What you'll do
@@ -39,6 +39,8 @@ Pick one wall and its figures turn into fields. The plan shows the distance from
 
 The figures read and set what **Measure from** says (center line by default; see above). One undo step. A pinned wall, or one a lock holds, refuses with the message that says why.
 
+In the lab, elevations, sections and the 3D view have figures too: see [Click a figure and type](topic:edit-in-elevations#click-a-figure-and-type).
+
 ## Drag a wall in the plan
 
 When one wall is picked, it shows three grips: a square at each end and a circle in the middle.
@@ -57,6 +59,16 @@ When one wall is picked, it shows three grips: a square at each end and a circle
 2. In **Properties**: **Type** (another door or window of the same kind), **Width**, **Height**, **Sill** (windows), **From the start** and **From the end** (the distance from each end of the wall face to its edge), **Hinges** {{ui:Flip}} (doors with one leaf and casement windows; sliding, pocket, barn and bifold doors say **Opens to** instead; fixed, hung and picture windows and double doors have none), and **Swings to** (doors) or **Frame side** (windows) {{ui:Flip}}.
 3. Or click the place in the **Picture** in Properties where the hinges and the swing should be: see [Doors and windows](topic:doors-and-windows).
 4. Or drag it along its wall, or onto another wall: see [Doors and windows](topic:doors-and-windows).
+5. Or give it a **Style**, a named set of settings used on many doors or windows and changed in one place: see [Styles](topic:doors-and-windows).
+
+## Change an opening to a door or window, and back
+
+In the lab. A wall can have an opening with no door or window in it: see [Shape a wall](topic:wall-shape). It changes in one step:
+
+- **Opening to door or window**: right-click the opening's gap in the plan and pick {{ui:Change to door}} or {{ui:Change to window}}, or use the same buttons under the opening in the wall's **Properties**. The default door or window type is placed at the opening's width and height. A door stands on the floor.
+- **Door or window to opening**: right-click it and pick {{ui:Change to opening}}. The door or window is removed and the hole stays.
+
+A door or window has a flat head: a shaped head becomes flat, and the opening's reveal finish and lintel are removed. The status line says so, and {{ui:Undo}} brings the opening back as it was. The three commands are also in the **Modify** menu and the command line.
 
 ## Draw another one like it
 
@@ -71,6 +83,8 @@ Drew a block wall, 2.7 m high, on its inside face, and want three more? Pick it 
 Then draw as usual. The settings stay as they were taken over until you change them, as if you had set them by hand. {{key:Esc}} leaves the tool, and {{ui:Undo}} takes back only what you drew.
 
 Nothing is started when nothing is picked, when a wall and a door (or any two kinds) are picked together, or when the element comes from a file made in another program. A room, ceiling or roof has no settings to copy yet, and a door or window placed from the Library is put down from the Library.
+
+To change elements already drawn so they match one, use [Match properties](topic:edit-elements#match-properties).
 
 ## Change several at once
 

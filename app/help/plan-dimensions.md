@@ -16,11 +16,17 @@ Each end of a dimension remembers what it was picked on: a wall face, center lin
 
 They are drawn on floor plans, ceiling plans and callouts, saved in the file and in the IFC export, printed on sheets and written to DWG and DXF. Text, figures and arrows are sized on paper, like every other annotation: see [Draw at full size, annotate by scale](topic:annotation-sizes). Each one is one undo step.
 
+## The figures on the walls of the plan
+
+A plain rectangle of walls shows no dimensions. Click one wall and its length and the distance to the nearest parallel wall on each side show; click a figure and type a new value, {{key:Enter}} sets it exactly (one undo step). They go away when you select something else. To have every wall's length on the plan all the time, open {{ui:Settings}}, {{ui:BimCraft}}, {{ui:Walls}} and choose {{ui:On every wall}} under {{ui:Dimensions on the plan}} (the {{ui:Dimensions}} button of the plan bar turns them on for the moment). Printing and the PDF of the plan are as shown, so turn them on first when you want wall lengths on paper; sheets always carry them. Dimensions you put on with the commands below are always kept.
+
 ## Dimension: between any two points
 
 1. Choose {{ui:Dimension}} (type `DIM`). Pick the direction in the bar: {{ui:Aligned}}, {{ui:Horizontal}} or {{ui:Vertical}}, and what to measure to ({{ui:Nearest}} takes the wall face nearest the pointer; or fix the finish face, core face or center line).
 2. Click the first point and the second. The pointer names what it is on: wall end, wall face, door edge, window center, column corner, grid line, free point.
 3. Click where the dimension line goes.
+
+{{ui:Horizontal}} and {{ui:Vertical}} measure along the project's X and Y, also in a [turned plan view](topic:views-and-sheets); the text always reads from the bottom or the right.
 
 ## Chained dimension
 

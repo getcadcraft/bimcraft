@@ -76,5 +76,10 @@
   "preview.label": "Rodyti skenavimo pasiūlymus",
   "preview.clear": "Išvalyti skenavimo pasiūlymus",
   "accept.label": "Sienos, angos ir grindys iš skenavimo",
-  "disclaimer": "Tai skenavimo pasiūlymai, tikrintini pagal pastatą. Skaitomi tik stačiakampiai kambariai. Skenavime šešėlis atrodo kaip anga, o sienos, matomos iš vienos pusės, storio neturi. Tai nėra matavimas."
+  "disclaimer": "Tai skenavimo pasiūlymai, tikrintini pagal pastatą. Skaitomi tik stačiakampiai kambariai. Skenavime šešėlis atrodo kaip anga, o sienos, matomos iš vienos pusės, storio neturi. Tai nėra matavimas.",
+  "act.proposeall": "Pasiūlyti visus aukštus",
+  "sec.ceilings": "Lubos",
+  "col.ceiling": "Lubos",
+  "done.proposeall": "Nuskaityta {n} aukštų: pasiūlyta {w} sienų, {o} angų, {f} grindų ir {c} lubų. Kol kas nieko nenubrėžta.",
+  "all.note": "Pažymėjus „Priimti“, visi {n} aukštų bus nubrėžti vienu anuliavimo žingsniu. Pasirinkite aukštą viršuje, kad patikrintumėte jo siūlymus."
 }

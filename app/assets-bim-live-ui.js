@@ -89,7 +89,7 @@ export function liveSection(host, ctx) {
       field('valueKey', input('valueKey', 'text'))),
     el('p', { className: 'bc-muted' }, t('assets.live.secret')),
     el('div', { className: 'fa-head' },
-      running ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-as-live-stop': '', onclick: () => { stopFeed(); LIVE.state = 'closed'; ctx.render(); } }, t('assets.live.btn.stop'))
+      running ? el('button', { type: 'button', className: 'btn-line btn-danger btn-sm-cc', 'data-as-live-stop': '', onclick: () => { stopFeed(); LIVE.state = 'closed'; ctx.render(); } }, t('assets.live.btn.stop'))
         : el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-as-live-go': '', onclick: connect }, t('assets.live.btn.go')),
       el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-as-live-keep': '', onclick: keep }, t('assets.live.btn.keep'))),
     el('p', { className: LIVE.state === 'error' ? 'fa-warn' : 'bc-muted', 'data-as-live-state': LIVE.state, role: 'status' }, stateText,

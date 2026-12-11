@@ -26,6 +26,7 @@ import { calcPipes, calcDucts, calcCarriers, calcLighting, setLoad, setPhotometr
 import { parseCablesCsv, conduitSizes, CONDUIT_TYPES } from './mep/carrier.js';
 import { ROOMS_FROM, roomsOrThrow } from './link-agents.js';   // 0.12 FX.481 (/suggest #1990): rooms from the loaded linked models
 import { loadedLinks } from './link-source.js';
+import { t } from './i18n.js';
 
 const obj = (properties, required = [], description) => ({ type: 'object', ...(description ? { description } : {}), properties, required, additionalProperties: false });
 const num = (description, min, max, extra = {}) => ({ type: 'number', description, minimum: min, maximum: max, ...extra });
@@ -53,6 +54,11 @@ const NOTE_TEXT = {
 const noteText = (n) => (NOTE_TEXT[n.key] ? NOTE_TEXT[n.key](n.vars || {}) : n.key);
 /** Notes as sentences (#1992: they came out as raw keys such as calc.noairflow {"name":"return"}); `key` stays for programs. */
 const notesOut = (notes) => (notes || []).map((n) => ({ key: n.key, text: noteText(n) }));
+/** FX.891 (b): proposals leave every check under the name runs_sizes_set takes (`run`), so one passes straight back; `guid` stays an accepted alias on the way in. */
+const proposalsOut = (list) => (list || []).map(({ guid, ...p }) => ({ run: guid, ...p }));
+/** A size in words: a duct "400 x 250 mm" / "round 200 mm", a pipe or conduit "size 3/4". */
+const sizeWords = (r) => (r.kind === 'duct' && !r.size ? (r.shape === 'round' ? t('mep.size.round', { w: Math.round(r.w) }) : t('mep.size.duct', { w: Math.round(r.w), h: Math.round(r.h) })) : t('mep.size.named', { size: r.size }));
+const runWords = (r) => t('mep.run.named', { system: r.system, kind: r.kind === 'duct' && r.size ? 'conduit' : r.kind, size: sizeWords(r), id: r.guid });
 const failed = (res, next) => { throw new ToolError(res.key === 'calc.norun' || res.key === 'calc.nocarrier' ? 'not_found' : 'failed', messages[res.key] || 'The calculation could not run (' + res.key + ').', { next }); };
 const messages = {
   'calc.norun': 'There are no runs of that system in the model.', 'calc.nocarrier': 'There is no cable tray or conduit run in the model.',
@@ -88,7 +94,7 @@ export function mepTools(env) {
         return { system: a.system, total: segs.length, returned: Math.min(segs.length, a.limit ?? LIMIT), pipes: segs.slice(0, a.limit ?? LIMIT),
           loads: r.res.loads.map((l) => ({ key: l.key, label: l.label, reached: l.reached !== false, lossKpa: r1(l.dpKpa), leftKpa: r1(l.leftKpa), short: !!l.short })),
           worst: r.res.worst ? { key: r.res.worst.key, lossKpa: r1(r.res.worst.dpKpa) } : null, curve: r.res.curve.label,
-          problems: problemsOut(r.problems), proposals: r.proposals, notes: notesOut(r.notes) };
+          problems: problemsOut(r.problems), proposals: proposalsOut(r.proposals), notes: notesOut(r.notes) };
       },
     },
     {
@@ -110,7 +116,7 @@ export function mepTools(env) {
         const segs = r.res.segs.map((s) => ({ ...segOut(s), sizeNow: s.size, roundEquivalentNeededMm: s.needDeMm ? Math.round(s.needDeMm) : undefined, aspect: r1(s.aspect) }));
         return { system: a.system, total: segs.length, returned: Math.min(segs.length, a.limit ?? LIMIT), ducts: segs.slice(0, a.limit ?? LIMIT),
           terminals: r.res.terminals.map((t) => ({ key: t.key, reached: t.reached !== false, lossPa: r1(t.dp), damperPa: r1(t.damperPa) })), criticalTerminal: r.res.critical?.key ?? null, fanPa: r1(r.res.fanPa),
-          problems: problemsOut(r.problems), proposals: r.proposals, notes: notesOut(r.notes) };
+          problems: problemsOut(r.problems), proposals: proposalsOut(r.proposals), notes: notesOut(r.notes) };
       },
     },
     {
@@ -128,7 +134,7 @@ export function mepTools(env) {
         const r = calcCarriers(W(), { cables: parsed.cables, limits: a.conduitLimits && a.conduitLimits.one && a.conduitLimits.two && a.conduitLimits.many ? a.conduitLimits : undefined, trayPct: a.trayPercent, mode: a.trayMode });
         if (!r.ok) failed(r, ['Draw trays or conduits with carrier_add first.']);
         return { cables: parsed.cables.length, rowErrors: parsed.errors, fills: r.fills.map((f) => ({ run: f.run, kind: f.kind, label: f.label, cables: f.cables, pct: r1(f.fill.pct), limitPct: f.fill.limitPct, ok: f.fill.ok, biggerConduit: f.bigger?.size })),
-          scheduleCsv: r.csv.slice(0, 40000), problems: problemsOut(r.problems), proposals: r.proposals };
+          scheduleCsv: r.csv.slice(0, 40000), problems: problemsOut(r.problems), proposals: proposalsOut(r.proposals) };
       },
     },
     {
@@ -151,19 +157,33 @@ export function mepTools(env) {
     },
     {
       name: 'runs_sizes_set', group: 'edit', rollbackPreview: true, title: 'Set run sizes',
-      description: 'Sets sizes on pipe, duct, cable tray and conduit runs in one undo step: a pipe or conduit size name, or a duct or tray width and height in millimeters. Use the proposals from pipes_check, ducts_check or carriers_check. Refuses a size the run cannot have.',
-      inputSchema: obj({ changes: { type: 'array', minItems: 1, maxItems: 200, description: 'One entry per run.', items: obj({
-        run: { type: 'string', description: 'The run\'s GlobalId, from a check\'s proposals.', minLength: 1, maxLength: 64 },
+      description: 'Sets sizes on pipe, duct, cable tray and conduit runs in one undo step: a pipe or conduit size name, or a duct or tray width and height in millimeters. Use the proposals from pipes_check, ducts_check or carriers_check as they are (each names its run as run). Refuses a size the run cannot have, or whose fittings do not fit, and says which run and both sizes; then nothing is changed.',
+      inputSchema: obj({ changes: { type: 'array', minItems: 1, maxItems: 200, description: 'One entry per run: what a check\'s proposals hold, passed back as they are.', items: obj({
+        run: { type: 'string', description: 'The run\'s GlobalId, from a check\'s proposals (the old name guid is still read).', minLength: 1, maxLength: 64 },
+        guid: { type: 'string', description: 'The old name of run; use run.', minLength: 1, maxLength: 64 },
         size: { type: 'string', description: 'A pipe size name such as "3/4" or "1-1/2", or a conduit trade size.', maxLength: 12 },
-        w: num('Width in millimeters (duct or tray; a round duct\'s diameter).', 10, 5000), h: num('Height in millimetres (duct or tray).', 10, 5000) }, ['run']) } }, ['changes']),
+        w: num('Width in millimeters (duct or tray; a round duct\'s diameter).', 10, 5000), h: num('Height in millimetres (duct or tray).', 10, 5000),
+        check: obj({ velocityMs: { type: ['number', 'null'], description: 'Velocity at the proposed size.' }, frictionPaPerM: { type: 'number', description: 'Friction at the proposed size.' }, aspect: { type: 'number', description: 'Long side over short side.' }, ok: { type: ['boolean', 'null'], description: 'Whether the proposal passed its check.' } }, [], 'The check a proposal carries; read back, not used.') }, []) } }, ['changes']),
       outputSchema: obj({ changed: { type: 'integer', description: 'How many runs were changed.', minimum: 0, maximum: 1000 } }),
       run: async (a) => {
-        const have = new Set(readRuns(W()).map((r) => r.guid));
-        const missing = a.changes.filter((c) => !have.has(c.run));
+        const changes = a.changes.map((c) => ({ ...c, run: c.run ?? c.guid }));
+        const bad = changes.find((c) => !c.run);
+        if (bad) throw new ToolError('invalid_argument', 'Each change needs run: the GlobalId of the run, as in a check\'s proposals.', { next: ['Pass the proposals of pipes_check, ducts_check or carriers_check as they are.'] });
+        const before = new Map(readRuns(W()).map((r) => [r.guid, r]));
+        const missing = changes.filter((c) => !before.has(c.run));
         if (missing.length) throw new ToolError('not_found', 'No run with GlobalId ' + missing[0].run + '.', { next: ['Call pipes_check, ducts_check or carriers_check and use the run ids in its proposals.'] });
-        const r = await edit('set ' + a.changes.length + ' run size' + (a.changes.length > 1 ? 's' : ''), setRunSizes(a.changes.map((c) => ({ guid: c.run, size: c.size, w: c.w, h: c.h }))));
-        void r;
-        return { changed: a.changes.length };
+        const label = 'set ' + changes.length + ' run size' + (changes.length > 1 ? 's' : '');
+        // FX.891 (a): a size the fittings cannot hold is refused in words (the run, the size now and the size asked), not as its key; the
+        // whole batch is one undo step, so nothing was changed
+        try { await env.apply(label, setRunSizes(changes.map((c) => ({ guid: c.run, size: c.size, w: c.w, h: c.h })))); } catch (e) {
+          if (e?.key === 'mep.err.short.at' && e.detail) {
+            const r = before.get(e.detail.run) || before.get(changes[0].run), c = changes.find((x) => x.run === r.guid) || changes[0];
+            const to = { ...r, ...(c.size !== undefined ? { size: c.size } : {}), ...(Number.isFinite(c.w) ? { w: c.w } : {}), ...(Number.isFinite(c.h) ? { h: c.h } : {}) };
+            throw new ToolError('invalid_argument', t('mep.err.size.refused', { run: runWords(r), from: sizeWords(r), to: sizeWords(to), ...e.fill }), { next: ['Keep the old size for this run, or move the corner, tee or valve apart, then call runs_sizes_set again. The other sizes were not applied either: send them again without this one.'] });
+          }
+          throw new ToolError(e?.key ? 'invalid_argument' : 'failed', e?.key && /^mep\./.test(e.key) && t(e.key, e.fill || {}) !== e.key ? t(e.key, e.fill || {}) : String(e?.key || e?.message || e), { next: [] });
+        }
+        return { changed: changes.length };
       },
     },
     {

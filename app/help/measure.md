@@ -26,6 +26,16 @@ Check a clearance, a wall length or the size of a face straight from the model, 
 - Labels stay on their measurements while you orbit, pan and zoom.
 - While you measure, clicks do not pick elements. A section plane or box still cuts the model, and you can measure what it shows, cut faces included.
 
+## Between the ends of runs
+
+To join two runs or check a fall, choose {{ui:Run ends}} in the measure bar (or Tools › Run ends, or type `RUNENDS`). The pointer then snaps to the center of the open end of a pipe, a duct, a cable tray or a conduit, or to the center of a connection on a piece of equipment; the label says "run end". Click one end, then another.
+
+The bar and the list give the distance from center to center, the difference along X, Y and Z, and the **height difference** on its own line (which end is higher). They also name the two ends with their run, system and size, and add a note when the two ends are not the same kind, shape or size, for example a round end against a rectangular one.
+
+- Runs drawn in BimCraft use their routing: the ends are the two ends of the center line, at the center of the section, and only an end with nothing joined to it counts. A connection on equipment counts whether it is joined or not.
+- In a model opened from a file, a pipe, duct, cable tray or cable segment that is a plain straight shape (a circle, rectangle or ellipse extruded along its axis) has its two end centers. A bent, flexible or free-form piece has no run end here (no guess is made); Distance still works on it.
+- Clear and Done work as for the other measurements. Not here: the length along the route, or a fitting proposed for the gap.
+
 ## Where a point is on the earth
 
 Click {{ui:Location}} in the measure bar, then click a point on the model (it snaps to corners and edges as distances do). The bar shows:

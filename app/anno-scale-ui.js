@@ -16,9 +16,12 @@ import { ModelWriter } from './model-write.js';
 import { KINDS, MIN_MM, MAX_MM, paperMm } from './annoscale.js';
 import { annoStandard, setAnnoStandard, officeStandard } from './anno-scale-bim.js';
 import { readAnnoStandard, saveAnnoStandard } from './anno-standard.js';
-import { TAG_SHAPES, SECOND_KINDS, tagStyle, setTagStyle, setTagProps, sameTagStyle } from './tag-style.js';   // MW.47: door and window tag shapes
+import { TAG_SHAPES, SECOND_KINDS, FORMULA_FIELDS, formulaOf, formulaProblem, secondText, tagStyle, setTagStyle, setTagProps, sameTagStyle } from './tag-style.js';   // MW.47: door and window tag shapes
 import { readTagStyleW, saveTagStyle, propsFor } from './tag-style-store.js';
 import { readProjectDefs, tagField } from './tags.js';
+import { formulaWords } from './schedule-layouts.js';   // MW.564: the schedule's own words for a refused formula
+import { getDisplayUnits } from './model-units.js';
+const projectUnits = () => { try { return getDisplayUnits(); } catch (e) { return 'mm'; } };
 import { packSizes, packNote } from './anno-from-packs.js';   // BK.157: a regulation pack's text heights, offered
 
 export function mountAnnoScale(modelUi) {
@@ -56,8 +59,23 @@ export function mountAnnoScale(modelUi) {
       const second = el('select', { className: 'form-select', 'data-tag-second': kind },
         ...SECOND_KINDS.map((v) => el('option', { value: v, selected: cur[kind].second === v }, t('model.tagstyle.second.' + (v || 'none')))),
         ...fields.map((f) => el('option', { value: f, selected: cur[kind].second === f }, t('model.tagstyle.second.prop', { name: f.slice(f.indexOf('.') + 1) }))));
-      pick.set(kind, { shape, second });
-      return el('div', { className: 'bc-pv-grid' }, el('label', { className: 'bc-dlg-field' }, el('span', {}, t('model.tagstyle.' + kind)), shape), el('label', { className: 'bc-dlg-field' }, el('span', {}, t('model.tagstyle.secondline')), second));
+      // MW.564: Formula = a worked-out line, the schedule's formula language (width * height); a live sample under the box
+      const FX = '@formula', curF = formulaOf(cur[kind].second);
+      second.append(el('option', { value: FX, selected: curF !== null }, t('model.tagstyle.second.formula')));
+      if (curF !== null) second.value = FX;
+      const fx = el('input', { className: 'form-control', type: 'text', maxLength: 500, value: curF || '', placeholder: 'width * height', 'data-tag-formula': kind, 'aria-label': t('model.tagstyle.formula.label') });
+      const sample = el('p', { className: 'bc-muted', 'data-tag-formula-sample': kind, role: 'status' });
+      const wrap = el('div', { className: 'bc-dlg-field', hidden: curF === null }, el('span', {}, t('model.tagstyle.formula.label')), fx, sample);
+      const sync = () => {
+        wrap.hidden = second.value !== FX;
+        if (wrap.hidden) { sample.textContent = ''; return; }
+        const bad = fx.value.trim() ? formulaProblem(fx.value) : { code: 'empty' };
+        sample.textContent = bad ? formulaWords(bad, t) : t('model.tagstyle.formula.sample', { v: secondText({ width: 900, height: 2100, sill: 0, mark: 'D1', typeName: 'Single' }, { second: 'f:' + fx.value.trim() }, projectUnits()) });
+        sample.dataset.bad = bad ? '1' : '';
+      };
+      second.addEventListener('change', sync); fx.addEventListener('input', sync); sync();
+      pick.set(kind, { shape, second, fx, FX, sample });
+      return el('div', { className: 'bc-pv-grid' }, el('label', { className: 'bc-dlg-field' }, el('span', {}, t('model.tagstyle.' + kind)), shape), el('label', { className: 'bc-dlg-field' }, el('span', {}, t('model.tagstyle.secondline')), second), wrap);
     });
     const err = el('p', { className: 'bc-input-err', role: 'alert' });
     const btn = (value, label, attrs = {}, primary = false) => el('button', { type: 'submit', className: (primary ? 'btn-plot' : 'btn-line') + ' btn-sm-cc', value, ...attrs }, label);
@@ -81,7 +99,12 @@ export function mountAnnoScale(modelUi) {
         if (!(Number.isFinite(n) && n >= MIN_MM && n <= MAX_MM)) { e.preventDefault(); err.textContent = t('model.err.anno.height', { min: MIN_MM, max: MAX_MM }); boxes.get(k).focus(); return; }
         heights[k] = n;
       }
-      const next = { door: { shape: pick.get('door').shape.value, second: pick.get('door').second.value }, window: { shape: pick.get('window').shape.value, second: pick.get('window').second.value } };
+      const secondOf = (k) => { const p = pick.get(k); return p.second.value === p.FX ? 'f:' + p.fx.value.trim() : p.second.value; };
+      for (const k of ['door', 'window']) {
+        const p = pick.get(k);
+        if (p.second.value === p.FX && (!p.fx.value.trim() || formulaProblem(p.fx.value))) { e.preventDefault(); err.textContent = t('model.tagstyle.formula.bad', { why: p.sample.textContent }); p.fx.focus(); return; }
+      }
+      const next = { door: { shape: pick.get('door').shape.value, second: secondOf('door') }, window: { shape: pick.get('window').shape.value, second: secondOf('window') } };
       const why = save(heights) || (sameTagStyle(next, tagStyle()) ? null : saveStyle(next));
       if (why) { e.preventDefault(); err.textContent = why; return; }
       A.host.status(t('model.anno.saved'));

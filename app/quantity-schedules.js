@@ -21,6 +21,8 @@
 import { loopAt, ceilingLoop, inPoly, area as loopArea } from './model-rooms.js';
 import { readDrawnFloors } from './model-floors.js';
 import { bbLayout } from './beam-block.js';   // 0.13 MW.108
+import { readFalls, fallsOf } from './floor-falls-model.js';   // 0.14 MW.152
+import { ratioText } from './floor-falls.js';
 import { noonSun, needed as shadeNeeded, wallOutAzimuth } from './sunshade.js';   // 0.13 MW.113
 import { wallType, typeName } from './model-walls.js';
 import { val } from './ifc-util.js';
@@ -75,6 +77,19 @@ export function beamblockInputs(w, snap, loopsFor) {
   }
   for (const f of readDrawnFloors(w)) if (f.frame?.construction === 'beamblock') add(f.id, f.storey, '', f.points, f.openings.map((o) => o.points), f.frame);
   return out;
+}
+/** 0.14 MW.152: the floors by outline that carry a finish with falls: [{ id (the floor's), storey, name, fall, points, channels, atDrain, thickest, area, volume }]. */
+export function floorFallsInputs(w) {
+  const list = readFalls(w);
+  if (!list.length) return [];
+  const floors = readDrawnFloors(w);
+  return list.map((x) => {
+    const f = floors.find((y) => y.guid === x.host);
+    if (!f) return null;
+    const line = w.api.GetLine(w.mid, f.id, false), s = fallsOf(f, x.falls).stats;
+    const n = x.falls.drains.filter((d) => d.kind === 'point').length;
+    return { id: f.id, storey: f.storey, name: String(val(line.Tag) || val(line.Name) || ''), fall: x.falls.fall, points: n, channels: x.falls.drains.length - n, atDrain: s.atDrain, thickest: s.thickest, area: s.area, volume: s.volume };
+  }).filter(Boolean);
 }
 export function ceilingInputs(w, snap, loopsFor) {
   const out = [];
@@ -132,7 +147,7 @@ export function wallTypeAmounts(snap, { sideOf = null, countBy = 'reported', mea
   }).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export function quantitySchedules(snap, { floors = [], ceilings = [], stretch = [], beamblock = [], sideOf = null, matName = null, fmtLen, fmtArea, t, unit = '', countBy = 'reported', measure = null, metric = true }) {
+export function quantitySchedules(snap, { floors = [], ceilings = [], stretch = [], beamblock = [], floorfalls = [], sideOf = null, matName = null, fmtLen, fmtArea, t, unit = '', countBy = 'reported', measure = null, metric = true }) {
   const R = (q) => measure?.rules?.[q] || null;
   const noteOf = (q) => (measure ? measure.note(q) : t('qty.rule.' + q));
   const H = (s) => (unit ? s + ' (' + unit + ')' : s);
@@ -272,5 +287,18 @@ export function quantitySchedules(snap, { floors = [], ceilings = [], stretch = 
     total: [t('model.sch.count', { n: sunRows.length }), '', '', '', '', '', '', ''],
     note: t('shade.note'), rule: 'sunshades',
   };
-  return { floors: floorSch, finishes: finSch, walltakeoff: takeoffSch, stretch: stretchSch, beamblock: beamblockSch, beamlengths: beamLensSch, sunshades: sunshadeSch };
+  // ---- MW.152 floor falls: one row for each floor by outline that carries a finish with falls (floor-falls.js)
+  const ff = floorfalls.slice().sort((a, b) => levelIx(a.storey) - levelIx(b.storey) || a.id - b.id);
+  const ffNums = ff.map((x) => [x.atDrain, x.thickest, x.area, x.volume]);
+  const ffSum = (j) => ffNums.reduce((n, r) => n + r[j], 0);
+  const drainsText = (x) => [x.points ? t('falls.sch.npoint', { n: x.points }) : '', x.channels ? t('falls.sch.nchannel', { n: x.channels }) : ''].filter(Boolean).join(', ');
+  const floorFallsSch = {
+    title: t('falls.sch.title'),
+    head: [t('qty.sch.floor'), t('model.level'), t('falls.sch.drains'), t('falls.fall'), H(t('falls.atdrain')), H(t('falls.thickest')), N, t('falls.volume')],
+    rows: ff.map((x, i) => [x.name, levelName(x.storey), drainsText(x), ratioText(x.fall), fmtLen(ffNums[i][0]), fmtLen(ffNums[i][1]), fmtArea(ffNums[i][2]), fmtVol(ffNums[i][3])]),
+    nums: ffNums, ids: ff.map((x) => x.id),
+    total: [TOTAL, '', '', '', '', '', fmtArea(ffSum(2)), fmtVol(ffSum(3))],
+    note: t('falls.note'), rule: 'floorfalls',
+  };
+  return { floors: floorSch, finishes: finSch, walltakeoff: takeoffSch, stretch: stretchSch, beamblock: beamblockSch, beamlengths: beamLensSch, sunshades: sunshadeSch, floorfalls: floorFallsSch };
 }

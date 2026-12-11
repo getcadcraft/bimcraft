@@ -15,7 +15,9 @@
  *     notSeen?,                            what the provider does not look at
  *     engineered?: [{ building, kind, guids?: [GlobalId] }]   (0.12 DOME.31) buildings of a kind prescriptive codes do not cover (kind = plain words like 'concrete shell
  *                                          dome'); core compares them with the picked places' packs (design-coverage.js, rules-hook.js coverage())
- *     findings: [{ id, level: 'act' | 'look' | 'ok', title, why, figures?: [text], guids?: [GlobalId], fix?: { label, run() } }]
+ *     findings: [{ id, level: 'act' | 'look' | 'ok', title, why, figures?: [text], guids?: [GlobalId], fix?: { label, run() },
+ *                  basis?: { kind: 'clause' | 'method' | 'ours', text, doc?, clause? } }]   (0.14 MW.595) what the finding rests on: a clause of a document, a method, or the add-on's own
+ *                                          starting figure; `text` is in the person's language; no basis = shown as "basis not given". The document and clause are named, never quoted.
  *   }                                      every text is already in the person's language and units
  * }
  * Findings here are about whether a design works to live in and to build. They are not for elements that overlap or get in each
@@ -30,4 +32,13 @@ export function setDesignProvider(p) {
   providers.set(String(p.id), p);
   designChanged();
   return () => { if (providers.get(String(p.id)) === p) { providers.delete(String(p.id)); designChanged(); } };
+}
+
+/** 0.14 MW.595: a finding's `basis` as the tab keeps it: { kind, text, doc?, clause? } or null (missing, or not one of the three kinds, or no text). Never throws. */
+export function cleanBasis(b) {
+  if (!b || typeof b !== 'object' || !['clause', 'method', 'ours'].includes(b.kind)) return null;
+  const s = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
+  const text = s(b.text, 300), doc = s(b.doc, 200), clause = s(b.clause, 100);
+  if (!text && !(b.kind === 'clause' && (doc || clause))) return null;
+  return { kind: b.kind, text: text || [doc, clause].filter(Boolean).join(', '), ...(doc ? { doc } : {}), ...(clause ? { clause } : {}) };
 }

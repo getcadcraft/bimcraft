@@ -217,7 +217,7 @@ export function mountCurtain(modelUi, wpUi) {
       });
       return i;
     };
-    const sel = (attr, options, put) => { const s = el('select', { className: 'bc-mb-select', [attr]: '' }, ...options.map(([v, text]) => el('option', { value: v }, text))); s.addEventListener('change', () => { put(s.value); syncRows(); hintNow(); }); return s; };
+    const sel = (attr, options, put) => { const s = el('select', { className: 'bc-mb-select field-cc', [attr]: '' }, ...options.map(([v, text]) => el('option', { value: v }, text))); s.addEventListener('change', () => { put(s.value); syncRows(); hintNow(); }); return s; };
     const chk = (attr, text, put) => { const i = el('input', { type: 'checkbox', [attr]: '' }); i.addEventListener('change', () => { put(i.checked); syncRows(); }); return el('label', { className: 'bc-mb-field' }, i, ' ' + text); };
     const profiles = MULLION_PROFILES.map((p) => [p.key, t('profile.name', { w: p.width, d: p.depth })]);
     const O = R.opts;

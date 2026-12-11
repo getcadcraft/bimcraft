@@ -215,7 +215,7 @@ export function specFromCsv(src, { unit = 'mm', name = '' } = {}) {
   const c = cleanSpec(raw);
   return c.error ? c : { spec: c.spec, notes };
 }
-const csvCell = (v) => { const s = v === null || v === undefined ? '' : String(v); return /[",;\n\t]/.test(s) || /^[=+\-@]/.test(s) ? '"' + (/^[=+\-@]/.test(s) ? "'" : '') + s.replace(/"/g, '""') + '"' : s; };
+const csvCell = (v) => { const s = v === null || v === undefined ? '' : String(v); return /[",;\r\n\t]/.test(s) || /^[=+\-@\t\r]/.test(s) ? '"' + (/^[=+\-@\t\r]/.test(s) ? "'" : '') + s.replace(/"/g, '""') + '"' : s; };
 export function specToCsv(spec) {
   const meta = [['name', spec.name], ['standard', spec.standard], ['material', spec.material], ['joint', spec.joint], ['service', spec.service], ['colour', spec.colour],
     ['roughness', spec.roughness === null ? '' : spec.roughness + ' mm'], ['insulation', spec.insulation ? spec.insulation + ' mm' : ''], ['elbow', spec.elbow], ['tees', spec.tees ? 'yes' : 'no'], ['reducers', spec.reducers ? 'yes' : 'no'],

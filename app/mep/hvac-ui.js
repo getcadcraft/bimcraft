@@ -77,11 +77,11 @@ export function mountHvac(modelUi) {
   function tableDialog() {
     if (!A.ed()) return;
     const sizes = Object.keys(ACR).filter((s) => ACR[s][1] !== null || ACR[s][2] !== null);
-    const sel = (v, label) => el('select', { className: 'bc-mb-select', 'aria-label': label }, ...sizes.map((s) => el('option', { value: s, selected: s === v }, sizeName(s))));
+    const sel = (v, label) => el('select', { className: 'bc-mb-select field-cc', 'aria-label': label }, ...sizes.map((s) => el('option', { value: s, selected: s === v }, sizeName(s))));
     const body = el('tbody', {});
     const row = (r) => {
       const kw = el('input', { type: 'number', className: 'bc-input bc-num', min: '0.1', step: '0.1', value: String(r.upTo), 'aria-label': t('sx.su888.table.kw'), 'data-hv-kw': '' });
-      const del = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-hv-del': '' }, t('sx.su888.table.remove'));
+      const del = el('button', { type: 'button', className: 'btn-line btn-danger btn-sm-cc', 'data-hv-del': '' }, t('sx.su888.table.remove'));
       const tr = el('tr', {}, el('td', {}, kw), el('td', {}, sel(r.liquid, t('sx.su888.table.liquid'))), el('td', {}, sel(r.gas, t('sx.su888.table.gas'))), el('td', {}, del));
       del.addEventListener('click', () => tr.remove());
       body.append(tr);

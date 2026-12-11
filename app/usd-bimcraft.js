@@ -45,7 +45,7 @@ const hexOf = (c) => '#' + [0, 1, 2].map((k) => Math.round(Math.min(1, Math.max(
 
 export async function bimUsd(entries, { format = 'usda', name = 'model', appVersion = '', matrixOf = () => null, progress = () => {} } = {}) {
   const b = new UsdBuilder({ app: 'BimCraft', appVersion, source: name, doc: entries.map((e) => e.name).join(', ') });
-  const report = { elements: 0, storeys: 0, materials: 0, models: 0 };
+  const report = { elements: 0, storeys: 0, materials: 0, models: 0, triangles: 0 };
   const mats = new Map();
   const material = (color) => {
     const hex = hexOf(color), a = color[3] ?? 1;
@@ -157,7 +157,7 @@ export async function bimUsd(entries, { format = 'usda', name = 'model', appVers
       }
       const one = subsets.length === 1 || subsets.every((s) => s.material === subsets[0].material);
       b.mesh(ep, 'Body', { points: pts, counts, indices: idx, normals: { values: nrm, interp: 'faceVarying' } }, { material: one ? subsets[0].material : null, subsets: one ? [] : subsets });
-      report.elements++;
+      report.elements++; report.triangles += nt;   // MW.329
       if (++done % 200 === 0) progress(done, total);
     }
   }

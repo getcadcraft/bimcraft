@@ -76,5 +76,10 @@
   "preview.label": "Bonisa iziphakamiso zokuskena",
   "preview.clear": "Sula iziphakamiso zokuskena",
   "accept.label": "Amadonga, izimbobo namaphansi okuskenwe",
-  "disclaimer": "Lezi yiziphakamiso ezivela ekuskeneni, ukuze zihlolwe ngokumelene nesakhiwo. Kufundwa amakamelo angunxande kuphela. Isithunzi ekuskeneni sibukeka njengesimbobo, nodonga obonwe ohlangothini olulodwa alinabo ububanzi obulinganiswayo. Akusikho ukuhlola umhlaba."
+  "disclaimer": "Lezi yiziphakamiso ezivela ekuskeneni, ukuze zihlolwe ngokumelene nesakhiwo. Kufundwa amakamelo angunxande kuphela. Isithunzi ekuskeneni sibukeka njengesimbobo, nodonga obonwe ohlangothini olulodwa alinabo ububanzi obulinganiswayo. Akusikho ukuhlola umhlaba.",
+  "act.proposeall": "Phakamisa zonke izitezi",
+  "sec.ceilings": "Izilingi",
+  "col.ceiling": "Isiling",
+  "done.proposeall": "Izitezi {n} zifundiwe: udonga {w}, izimbobo {o}, izitezi {f} kanye nezilingi {c} ziphakanyisiwe. Akukadwetshwa lutho okwamanje.",
+  "all.note": "Ukwamukela okuhloliwe kuzodweba zonke izitezi {n} ngesinyathelo esisodwa sokuhlehlisa. Khetha isitezi esingenhla ukuhlola iziphakamiso zaso."
 }

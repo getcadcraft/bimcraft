@@ -6,6 +6,7 @@
  */
 import { snapshotModel, loopsOf } from './model-ops.js';
 import { t } from './i18n.js';
+import { takeSkipped } from './pin-core.js';   // MW.315
 
 export function mountMuiChanges(ctx) {
   const { S, exts, PR, ed, kb, host, mergeJournals } = ctx;
@@ -17,7 +18,7 @@ export function mountMuiChanges(ctx) {
   }
   function apply(run, meta) {
     let r;
-    try { r = ed().modelChange(run, { label: meta.label || '', verb: meta.verb || '', ...(meta.coalesce ? { coalesce: { key: meta.coalesce, merge: mergeJournals } } : {}) }); }
+    try { r = ed().modelChange(run, { label: meta.label || '', verb: meta.verb || '', ...(meta.by ? { by: meta.by } : {}), ...(meta.coalesce ? { coalesce: { key: meta.coalesce, merge: mergeJournals } } : {}) }); }
     catch (e) {
       refused(e, meta);
       if (meta.chain && S.chain === meta.chain) S.chain.points.pop();
@@ -34,6 +35,7 @@ export function mountMuiChanges(ctx) {
     ctx.buildScene();
     host.afterEdit();
     scheduleRebuild(r.id != null ? kb() + r.id : null);
+    { const n = takeSkipped(); if (n) host.status(t('model.pin.skipped', { n }), false); }   // MW.315: pinned walls left out of a change of heights
   }
   async function scheduleRebuild(selectKey) {
     if (S.busy) { S.again = true; return; }
@@ -46,7 +48,7 @@ export function mountMuiChanges(ctx) {
   }
   function apply0(run, meta) {
     try {
-      const r = ed().modelChange(run, { label: meta.label || '', verb: meta.verb || '', ...(meta.coalesce ? { coalesce: { key: meta.coalesce, merge: mergeJournals } } : {}) });
+      const r = ed().modelChange(run, { label: meta.label || '', verb: meta.verb || '', ...(meta.by ? { by: meta.by } : {}), ...(meta.coalesce ? { coalesce: { key: meta.coalesce, merge: mergeJournals } } : {}) });
       if (meta.chain && r.made) for (const g of r.made.keys()) meta.chain.guids.push(g);
     } catch (e) { refused(e, meta); }
     host.afterEdit();
@@ -55,7 +57,7 @@ export function mountMuiChanges(ctx) {
    *  asked (meta.onError, 0.6 DC.114) shows it itself, also when the change waited for a reload. */
   function refused(e, meta) {
     const k = e.key || e.message;
-    const ours = !!(k && /^(model|fam|comforts|pic|tji|res\.err|walls\.err|wshape\.err|spaces\.err|mep\.err)\./.test(k));   // 0.9 walls-09: the wall tool's refusals; 0.12 #1989: pipes' and ducts' (mep.err.short.at) read as words, not a fault
+    const ours = !!(k && /^(model|fam|comforts|pic|tji|res\.err|walls\.err|wshape\.err|spaces\.err|roomdraw\.err|mep\.err|match\.err|copylv\.err)\./.test(k));   // 0.9 walls-09: the wall tool's refusals; 0.12 #1989: pipes' and ducts' (mep.err.short.at) read as words, not a fault
     if (!ours) console.error(e);
     const why = ours ? t(k, e.fill || {}) : t('model.err.failed', { why: e.message || e });
     if (meta.onError) meta.onError(e, why); else host.status(why, true);

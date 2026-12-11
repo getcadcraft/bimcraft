@@ -1,0 +1,252 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/**
+ * guides-ui.js: the Guide line tool on BimCraft's plan (MW.331), through model-ui.js extend(). Maths: guides.js; the file: guides-model.js.
+ *   Tool [data-mtool="guide"] (Annotate menu, command draft.guide, typed GUIDE) with its row [data-mopts="guide"]:
+ *     Way [data-gd-way]  two | level | upright | angle | parallel | remove
+ *       two       click two points: the endless line through them
+ *       level     click a point: a horizontal guide through it          upright   a vertical one
+ *       angle     type the angle [data-gd-angle] (degrees from the plan's X), click a point
+ *       parallel  click a wall or a guide, type the distance [data-gd-dist]: a guide that far from the wall's face (from a guide: from the line) on the side
+ *                 you click; click again for the next one the same distance further out. Esc starts over.
+ *       remove    click a guide to delete it
+ *     Scope [data-gd-scope]  level (this level, the default) | model (shows on every level, at the same X and Y)
+ *     Snap to guides [data-gd-snap] · Show guides [data-gd-show] · Delete guides on this level [data-gd-dellevel] · Delete all guides [data-gd-delall] (each asks, with the count)
+ *   Guides are drawn on the screen only (the plan's overlay): never in the plan's scene, so print, PDF, DXF, sheets and every export leave them out.
+ * Test hook: window.bimcraftGuides = { state, list }.
+ */
+import { readGuideSet, saveGuidesOp } from './guides-model.js';
+import * as G from './guides.js';
+import { ModelWriter } from './model-write.js';
+import { fmtLen, parseLen } from './model-units.js';
+import { askFirst } from './delete-guard-ui.js';
+import { el } from './ui-util.js';
+
+const TOOLS = ['guide'];
+const WAYS = ['two', 'level', 'upright', 'angle', 'parallel', 'edit', 'remove'];
+const SPAN = 5e5;   // mm each way for what is drawn: endless as far as the screen goes
+
+export function mountGuides(modelUi) {
+  let A = null;
+  const R = { list: [], style: { ...G.DEFAULT_STYLE }, sel: null, drag: null, way: 'two', scope: 'level', angle: 45, dist: 1200, snap: true, show: true, pend: null, ref: null, last: null, side: 1, at: null };
+  const t = (k, v) => A.t('guides.' + k, v);
+  const L = (mm) => fmtLen(mm, A.units());
+  const say = (k, v, err = false) => A.host.status(t(k, v), err);
+  const level = () => A.S.data?.levels.find((l) => l.id === A.S.level) || null;
+  const tool = () => A.S.tool;
+  const writer = () => { const e = A.ed(); return e ? new ModelWriter(e.W, e.api, e.mid) : null; };
+  const here = () => R.list.filter((g) => G.shown(g, level()?.guid));
+
+  function read() { try { const w = writer(), s = w ? readGuideSet(w) : null; R.list = s ? s.guides : []; R.style = s ? s.style : { ...G.DEFAULT_STYLE }; } catch (e) { console.error(e); R.list = []; } if (R.sel && !R.list.some((g) => g.id === R.sel)) R.sel = null; }
+  /** list → the file (one undo step); style left out: the file's own stays. */
+  function save(list, label, verb, style) {
+    A.commit(saveGuidesOp(list, style), { label: t(label), verb: A.t('model.verb.' + verb), select: A.selectedKeys?.() || [] });
+  }
+  const add = (g) => {
+    const lv = level();
+    if (!g || !lv) return false;
+    const one = { id: G.newId(), scope: R.scope, level: R.scope === 'level' ? lv.guid : '', p: g.p, d: g.d };
+    save([...R.list, one], 'tool', 'drew');
+    R.last = one;
+    return true;
+  };
+  const point = (p, e) => A.snapAt(p, e || {}).p;
+
+  /** The wall (its center line or a face) or the guide a click is on: a line for Parallel. */
+  function refAt(p) {
+    const tol = A.pv().pxToMm(8);
+    const gd = G.nearest(p, here(), level()?.guid, tol);
+    let best = gd ? { line: { p: gd.guide.p, d: gd.guide.d, id: gd.guide.id }, d: gd.d } : null;
+    for (const w of A.wallsHere()) {
+      const Lw = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
+      if (!Lw) continue;
+      const u = [(w.b[0] - w.a[0]) / Lw, (w.b[1] - w.a[1]) / Lw];
+      const s = Math.max(0, Math.min(Lw, (p[0] - w.a[0]) * u[0] + (p[1] - w.a[1]) * u[1]));
+      const d = Math.hypot(p[0] - w.a[0] - u[0] * s, p[1] - w.a[1] - u[1] * s) - w.t / 2;   // from the face
+      if (d <= tol && (!best || d < best.d)) best = { line: { a: w.a, b: w.b, t: w.t }, d };
+    }
+    return best ? best.line : null;
+  }
+
+  function click(p, e) {
+    if (!level()) return;
+    { const f = document.activeElement; if (f && f !== document.body && f.closest?.('[data-mopts]')) f.blur(); }
+    const way = R.way;
+    if (way === 'remove') {
+      const hit = G.nearest(p, here(), level().guid, A.pv().pxToMm(8));
+      if (!hit) { say('err.nohit', null, true); return; }
+      save(R.list.filter((g) => g.id !== hit.guide.id), 'tool', 'deleted');
+      say('removed');
+      return;
+    }
+    if (way === 'two') {
+      const q = point(p, e);
+      if (!R.pend) { R.pend = q; hintNow(); return; }
+      if (Math.hypot(q[0] - R.pend[0], q[1] - R.pend[1]) < 1) { say('err.same', null, true); return; }
+      const g = G.twoPoints(R.pend, q); R.pend = null; add(g); hintNow();
+      return;
+    }
+    if (way === 'level') { add(G.level(point(p, e))); return; }
+    if (way === 'upright') { add(G.upright(point(p, e))); return; }
+    if (way === 'angle') { if (!Number.isFinite(R.angle)) { say('err.angle', null, true); return; } add(G.atAngle(point(p, e), R.angle)); return; }
+    if (way === 'parallel') {
+      if (!Number.isFinite(R.dist) || R.dist < 0) { say('err.dist', null, true); return; }
+      let g;
+      if (!R.ref) {
+        const ref = refAt(p);
+        if (!ref) { say('err.noref', null, true); return; }
+        R.ref = ref; R.side = G.side(refDir(ref), p) || 1;
+        g = G.parallel(ref, R.dist, R.side);
+      } else g = G.parallel(R.last ? { p: R.last.p, d: R.last.d } : refDir(R.ref), R.dist, R.side);   // click again: the next one, the same distance further out
+      if (!g) { say('err.noref', null, true); return; }
+      add(g);
+      hintNow();
+    }
+  }
+  /** The guide as it will be with the drag so far: the point grip carries it, the turn grip turns it, the line itself slides it across. */
+  function dragged(d, g) {
+    if (d.kind === 'turn') return G.turnedTo(g, d.now, d.deg);
+    if (d.kind === 'at') return { ...g, p: [d.now[0], d.now[1]] };
+    const n = [-g.d[1], g.d[0]], k = (d.now[0] - d.from[0]) * n[0] + (d.now[1] - d.from[1]) * n[1];
+    return { ...g, p: [g.p[0] + n[0] * k, g.p[1] + n[1] * k] };
+  }
+  const editing = () => TOOLS.includes(tool()) && R.way === 'edit';
+  function toolDown(p) {
+    if (!editing() || !level()) return false;
+    const tol = A.pv().pxToMm(9), cur = R.sel ? R.list.find((g) => g.id === R.sel) : null;
+    if (cur && G.shown(cur, level().guid)) {
+      const gr = G.gripsOf(cur, A.pv().pxToMm(60));
+      if (Math.hypot(p[0] - gr.at[0], p[1] - gr.at[1]) <= tol) { R.drag = { id: cur.id, kind: 'at', from: p, now: null, g0: cur }; return true; }
+      if (Math.hypot(p[0] - gr.turn[0], p[1] - gr.turn[1]) <= tol) { R.drag = { id: cur.id, kind: 'turn', from: p, now: null, g0: cur }; return true; }
+    }
+    const hit = G.nearest(p, here(), level().guid, A.pv().pxToMm(8));
+    R.sel = hit ? hit.guide.id : null;
+    R.drag = hit ? { id: hit.guide.id, kind: 'slide', from: p, now: null, g0: hit.guide } : { id: null, kind: 'none', from: p, now: null };
+    sync(); A.drawOverlay();
+    return true;
+  }
+  function drag(p, e) {
+    const d = R.drag;
+    if (!d || d.kind === 'none') return;
+    if (d.kind === 'slide') d.now = p;
+    else if (d.kind === 'turn') { d.now = point(p, e); d.deg = e?.shiftKey ? 0 : 15; }   // 15 degrees steps close to a multiple; Shift turns freely
+    else d.now = point(p, e);
+  }
+  function up(p, e, st) {
+    const d = R.drag; R.drag = null;
+    if (!d || !d.now || !d.id || st?.cancel || !(st?.moved > 4)) { A.drawOverlay(); return; }
+    const g = R.list.find((x) => x.id === d.id);
+    if (!g) return;
+    const n = dragged(d, g);
+    if (n.p[0] === g.p[0] && n.p[1] === g.p[1] && n.d[0] === g.d[0] && n.d[1] === g.d[1]) { A.drawOverlay(); return; }
+    save(R.list.map((x) => (x.id === g.id ? n : x)), 'tool', d.kind === 'turn' ? 'rotated' : 'moved');
+    say(d.kind === 'turn' ? 'turned' : 'movedmsg');
+  }
+  function key(e) {
+    if (!editing() || !R.sel || !['Delete', 'Backspace'].includes(e.key) || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName || '')) return false;
+    const id = R.sel; R.sel = null;
+    save(R.list.filter((g) => g.id !== id), 'tool', 'deleted');
+    say('removed');
+    return true;
+  }
+  const refDir = (ref) => (ref.p ? { p: ref.p, d: ref.d } : { p: ref.a, d: G.through(ref.a, [ref.b[0] - ref.a[0], ref.b[1] - ref.a[1]]).d });
+
+  async function deleteCount(which) {
+    const lv = level()?.guid, list = which === 'level' ? R.list.filter((g) => g.scope === 'level' && g.level === lv) : R.list;
+    if (!list.length) { say('err.none', null, true); return; }
+    const ok = await askFirst({ title: t(which === 'level' ? 'ask.level.title' : 'ask.all.title'), lines: [t('ask.lead', { n: list.length })], yes: t('ask.yes') });
+    if (!ok) return;
+    const gone = new Set(list.map((g) => g.id));
+    save(R.list.filter((g) => !gone.has(g.id)), 'tool', 'deleted');
+    say('deleted', { n: list.length });
+  }
+
+  // ---- the plan side
+  function hintKey() {
+    if (R.way === 'two') return R.pend ? 'hint.two2' : 'hint.two';
+    if (R.way === 'parallel') return R.ref ? 'hint.parallel2' : 'hint.parallel';
+    return 'hint.' + R.way;
+  }
+  function hintNow() { const h = A.root.querySelector('[data-model-hint]'); if (h && TOOLS.includes(tool())) h.textContent = t(hintKey()); }
+  function overlay(o) {
+    const lv = level()?.guid;
+    if (!lv) return;
+    if (R.show) {
+      const segs = (o.guideSegs ||= []), dash = G.DASH[R.style.dash] || [];
+      for (const g of here()) {
+        const d = R.drag && R.drag.id === g.id && R.drag.now ? dragged(R.drag, g) : g, on = TOOLS.includes(tool()) && R.way === 'edit' && R.sel === g.id;
+        segs.push({ s: [d.p[0] - d.d[0] * SPAN, d.p[1] - d.d[1] * SPAN, d.p[0] + d.d[0] * SPAN, d.p[1] + d.d[1] * SPAN], color: on ? null : R.style.color, dash, w: on ? 2 : 1 });
+        if (on) { const gr = G.gripsOf(d, A.pv().pxToMm(60)); (o.grips ||= []).push({ p: gr.at, kind: 'end' }, { p: gr.turn, kind: 'mid' }); }
+      }
+    }
+    if (!TOOLS.includes(tool()) || !R.at) return;
+    const p = R.at;
+    if (R.way === 'two' && R.pend) { o.points.push(R.pend); const g = G.twoPoints(R.pend, p); if (g) o.dashed.push([g.p[0] - g.d[0] * SPAN, g.p[1] - g.d[1] * SPAN, g.p[0] + g.d[0] * SPAN, g.p[1] + g.d[1] * SPAN]); o.hud = { p, text: L(Math.hypot(p[0] - R.pend[0], p[1] - R.pend[1])) }; return; }
+    let g = null;
+    if (R.way === 'level') g = G.level(p); else if (R.way === 'upright') g = G.upright(p); else if (R.way === 'angle' && Number.isFinite(R.angle)) g = G.atAngle(p, R.angle);
+    else if (R.way === 'parallel' && Number.isFinite(R.dist)) {
+      const ref = R.ref || refAt(p);
+      if (ref) { const base = R.ref && R.last ? { p: R.last.p, d: R.last.d } : ref; g = G.parallel(base, R.dist, (R.ref ? R.side : G.side(refDir(ref), p)) || 1); if (g) o.hud = { p, text: L(R.dist) }; }
+    }
+    if (g) o.dashed.push([g.p[0] - g.d[0] * SPAN, g.p[1] - g.d[1] * SPAN, g.p[0] + g.d[0] * SPAN, g.p[1] + g.d[1] * SPAN]);
+    if (R.way === 'remove') { const hit = G.nearest(p, here(), lv, A.pv().pxToMm(8)); if (hit) o.hud = { p, text: t('hover.remove') }; }
+  }
+
+  A = modelUi.extend({
+    tools: TOOLS,
+    hint: () => 'guides.' + hintKey(),
+    move(p, e) { R.at = ['two', 'level', 'upright', 'angle'].includes(R.way) ? point(p, e) : p; },
+    click,
+    toolDown, drag, up, key,
+    snapCtx(ctx) { if (R.snap && R.show) ctx.guideLines = G.snapLines(R.drag?.id ? R.list.filter((g) => g.id !== R.drag.id) : R.list, level()?.guid); },
+    escape() { if (!TOOLS.includes(tool()) || !(R.pend || R.ref)) return false; R.pend = null; R.ref = null; R.last = null; hintNow(); return true; },
+    toolChanged(name) { R.pend = null; R.ref = null; R.last = null; R.at = null; R.drag = null; if (!TOOLS.includes(name)) R.sel = null; if (TOOLS.includes(name)) hintNow(); },
+    refresh() { read(); if (R.last && !R.list.some((g) => g.id === R.last.id)) R.last = null; sync(); try { window.dispatchEvent(new CustomEvent('bimcraft-guides')); } catch (e) { /* none */ } },
+    overlay,
+  });
+
+  // ---- the options row
+  const bar = document.querySelector('[data-mopts="wall"]')?.parentElement;
+  const field = (label, control) => el('label', { className: 'bc-mb-field' }, el('span', {}, label + ' '), control);
+  const sel = (attr, label, options, onSet) => {
+    const s = el('select', { className: 'bc-mb-select field-cc', [attr]: '', 'aria-label': label }, ...options.map(([v, l]) => el('option', { value: v }, l)));
+    s.addEventListener('change', () => { onSet(s.value); R.pend = null; R.ref = null; R.last = null; hintNow(); sync(); A.drawOverlay(); });
+    return s;
+  };
+  const wayLabels = () => WAYS.map((w) => [w, t('way.' + w)]);
+  const way = sel('data-gd-way', t('f.way'), wayLabels(), (v) => { R.way = v; });
+  const scope = sel('data-gd-scope', t('f.scope'), [['level', t('scope.level')], ['model', t('scope.model')]], (v) => { R.scope = v; });
+  const angle = el('input', { type: 'text', className: 'bc-input bc-num', size: 5, 'data-gd-angle': '', 'aria-label': t('f.angle'), value: String(R.angle) });
+  angle.addEventListener('change', () => { const v = Number(String(angle.value).replace(',', '.').replace(/[^\d.+-]/g, '')); if (Number.isFinite(v)) R.angle = v; else say('err.angle', null, true); angle.value = String(R.angle); A.drawOverlay(); });
+  const dist = el('input', { type: 'text', className: 'bc-input bc-num', size: 7, 'data-gd-dist': '', 'aria-label': t('f.dist') });
+  dist.addEventListener('change', () => { const v = parseLen(dist.value, A.units()); if (Number.isFinite(v) && v >= 0) R.dist = v; else say('err.dist', null, true); dist.value = L(R.dist); A.drawOverlay(); });
+  const check = (attr, label, key) => { const c = el('input', { type: 'checkbox', className: 'bc-check', [attr]: '' }); c.checked = R[key]; c.addEventListener('change', () => { R[key] = c.checked; A.drawOverlay(); }); return el('label', { className: 'bc-mb-field' }, c, ' ' + label); };
+  const btn = (attr, label, fn, cls = 'btn-line btn-sm-cc') => el('button', { type: 'button', className: cls, [attr]: '' }, label);
+  const delLevel = btn('data-gd-dellevel', t('del.level'), () => deleteCount('level'), 'btn-line btn-danger btn-sm-cc');
+  const delAll = btn('data-gd-delall', t('del.all'), () => deleteCount('all'), 'btn-line btn-danger btn-sm-cc');
+  delLevel.addEventListener('click', () => deleteCount('level')); delAll.addEventListener('click', () => deleteCount('all'));
+  const colorSel = el('select', { className: 'bc-mb-select field-cc', 'data-gd-color': '', 'aria-label': t('f.color'), title: t('style.title') }, ...G.COLORS.map((c, i) => el('option', { value: c }, t('color.' + i))));
+  const dashSel = el('select', { className: 'bc-mb-select field-cc', 'data-gd-dash': '', 'aria-label': t('f.dash'), title: t('style.title') }, ...Object.keys(G.DASH).map((k) => el('option', { value: k }, t('dash.' + k))));
+  const setStyle = () => { const st = G.cleanStyle({ color: colorSel.value, dash: dashSel.value }); if (JSON.stringify(st) === JSON.stringify(R.style)) return; try { save(R.list, 'tool', 'changed', st); } catch (err) { console.error(err); } };
+  colorSel.addEventListener('change', setStyle); dashSel.addEventListener('change', setStyle);
+  const angleF = field(t('f.angle'), angle), distF = field(t('f.dist'), dist);
+  const row = el('div', { className: 'bc-modelbar-row', 'data-mopts': 'guide', hidden: true }, field(t('f.way'), way), angleF, distF, field(t('f.scope'), scope), field(t('f.color'), colorSel), field(t('f.dash'), dashSel), check('data-gd-snap', t('snap'), 'snap'), check('data-gd-show', t('show'), 'show'), delLevel, delAll);
+  bar?.append(row);
+  function sync() {
+    way.value = R.way; scope.value = R.scope; colorSel.value = R.style.color; dashSel.value = R.style.dash;
+    angleF.hidden = R.way !== 'angle'; distF.hidden = R.way !== 'parallel';
+    if (document.activeElement !== dist) dist.value = L(R.dist);
+    delLevel.disabled = !R.list.some((g) => g.scope === 'level' && g.level === level()?.guid);
+    delAll.disabled = !R.list.length;
+  }
+  sync();
+  /** What the section, elevation and work plane parts (guides-views-ui.js) use: the one list and the one way to save it. */
+  const api = {
+    list: () => R.list.slice(), style: () => ({ ...R.style }), snap: () => R.snap && R.show, show: () => R.show,
+    save: (list, label, verb, style) => save(list, label, verb, style), t, say, fmt: L, setStyleControls: () => sync(),
+    ask: (which) => deleteCount(which), commitStyle: (st) => save(R.list, 'tool', 'changed', st),
+    colors: G.COLORS, dashes: Object.keys(G.DASH), onChange: [],
+  };
+  window.bimcraftGuides = { api, state: R, list: () => R.list.slice(), select: (id) => { R.sel = id; sync(); A.drawOverlay(); }, way: (w) => { R.way = w; sync(); }, setDist: (mm) => { R.dist = mm; sync(); } };
+  modelUi.extend({ tools: [] });   // the new button joins the tool buttons (extend() collects them)
+  return { state: R };
+}

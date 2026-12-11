@@ -100,7 +100,7 @@ export function mountFamilies(modelUi) {
   function browserGroups({ group, row, small }) {
     const mine = R.fams.filter((f) => f.source !== 'guess'), guess = R.fams.filter((f) => f.source === 'guess');
     // 0.9 SU.1123: rename the family, each size (its type) and each placed element right here; sizes and elements open under the family
-    const renameBtn = (attrs, label, fn) => el('button', { type: 'button', className: 'bc-pb-ic', ...attrs, title: label, 'aria-label': label, onClick: fn }, icon('bi-pencil'));
+    const renameBtn = (attrs, label, fn) => el('button', { type: 'button', className: 'bc-pb-ic btn-icon-cc', ...attrs, title: label, 'aria-label': label, onClick: fn }, icon('bi-pencil'));
     const elementName = (id) => { try { const ed = A.ed(); return String(ed.api.GetLine(ed.mid, id, false)?.Name?.value || '#' + id); } catch (e) { return '#' + id; } };
     const elementGuid = (id) => { try { const ed = A.ed(); return String(ed.api.GetLine(ed.mid, id, false)?.GlobalId?.value || ''); } catch (e) { return ''; } };
     const sizesOf = (f) => f.source !== 'project' || !f.sizes.length ? null : el('li', {}, el('details', { 'data-pb-famsizes': f.key }, el('summary', { className: 'bc-pb-tag' }, t('fam.pb.sizelist', { n: f.sizes.length })),
@@ -144,8 +144,9 @@ export function mountFamilies(modelUi) {
   function dialog(attrs, title, body, buttons, onSubmit, wide = true) {
     const err = el('p', { className: 'bc-input-err', role: 'alert', 'data-fam-err': '' });
     const id = 'bc-' + Object.keys(attrs)[0] + '-h';
-    const dlg = el('dialog', { className: 'bc-dialog' + (wide ? ' bc-fam-dlg' : ''), 'aria-labelledby': id, ...attrs },
-      el('form', { method: 'dialog' }, el('h2', { className: 'bc-h', id }, title), el('div', { 'data-fam-body': '' }, ...body), err, el('p', { className: 'bc-lib-actions' }, ...buttons)));
+    const dlg = el('dialog', { className: 'bc-dialog bc-dlg-parts' + (wide ? ' bc-fam-dlg' : ''), 'aria-labelledby': id, ...attrs },
+      el('form', { method: 'dialog' }, el('div', { className: 'dlg-head-cc' }, el('h2', { className: 'bc-h', id }, title), el('button', { type: 'button', className: 'btn-icon-cc', 'aria-label': t('dialog.close'), title: t('dialog.close'), onClick: () => dlg.close() }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }))),
+        el('div', { className: 'dlg-body-cc' }, el('div', { 'data-fam-body': '' }, ...body), err), el('div', { className: 'dlg-foot-cc' }, ...buttons)));
     dlg.querySelector('form').addEventListener('submit', (e) => { const why = onSubmit(e.submitter?.value, e); if (why) { e.preventDefault(); err.textContent = why; } });
     dlg.addEventListener('close', () => { dlg.remove(); if (R.dlg?.el === dlg) R.dlg = null; });
     A.root.append(dlg);
@@ -305,7 +306,7 @@ export function mountFamilies(modelUi) {
   /** The sizes as a table to save (family-csv.js). */
   /** DC.123: the placed family elements counted per category, family and size, as a CSV (the category filter applies). */
   function saveSchedule() {
-    const csv = (v) => '"' + String(v).replace(/"/g, '""').replace(/^([=+\-@])/, "'$1") + '"';
+    const csv = (v) => '"' + String(v).replace(/"/g, '""').replace(/^([=+\-@\t\r])/, "'$1") + '"';
     const rows = familyScheduleRows(R.elements.filter((e) => !R.catFilter || categoryKeyOf(recipeOf(e.family)) === R.catFilter), recipeOf);
     const lines = [t('fam.sched.head'), ...rows.map((r) => [t(categoryOf(r.category).name), r.family, r.size, r.count].map(csv).join(','))];
     A.host.download(t('fam.list.title') + '.csv', new TextEncoder().encode(lines.join('\r\n') + '\r\n'), 'text/csv');
@@ -460,8 +461,8 @@ export function mountFamilies(modelUi) {
     if (row) return row;
     const anchor = A.root.querySelector('[data-mopts="door"]');
     if (!anchor) return null;
-    const fam = el('select', { className: 'bc-mb-select', 'data-fam-pfam': '', 'aria-label': t('fam.family') });
-    const size = el('select', { className: 'bc-mb-select', 'data-fam-psize': '', 'aria-label': t('fam.size') });
+    const fam = el('select', { className: 'bc-mb-select field-cc', 'data-fam-pfam': '', 'aria-label': t('fam.family') });
+    const size = el('select', { className: 'bc-mb-select field-cc', 'data-fam-psize': '', 'aria-label': t('fam.size') });
     const turn = el('button', { type: 'button', className: 'bc-tool', 'data-fam-pturn': '', title: t('fam.turn.title') }, icon('bi-arrow-clockwise'), el('span', {}, t('fam.turn')));
     fam.addEventListener('change', () => { R.place.key = fam.value; R.place.mode = null; R.place.typeGuid = ''; fillPlace(); A.drawOverlay(); });
     size.addEventListener('change', () => { R.place.typeGuid = size.value; A.drawOverlay(); });

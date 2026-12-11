@@ -8,7 +8,11 @@ import { getDisplayUnits, fmtLen, unitMark, lenMark, parseLen } from './model-un
 import { t } from './i18n.js';
 import { fmtLength, fmtArea, ifcDelta, distance, orthoPoint, axisSnap } from './measure.js';
 import { el } from './ui-util.js';
-import { readDoors } from './walk-doors.js';
+import { readAllDoors } from './walk-doors.js';
+import { collectEnds } from './run-ends-model.js';   // 0.14 MW.302: Measure › Run ends
+import { nearestEnd, compareEnds, distanceMm, heightDifference } from './run-ends.js';
+import { toViewer } from './ifc-place.js';
+import { systemLabel } from './mep-model.js';
 
 export function mountWalkMeasure(ctx) {
   const { ST, ui, status, guard, locatePoint, locateCloudPoint, stopPlacing, root } = ctx;
@@ -42,10 +46,7 @@ export function mountWalkMeasure(ctx) {
       ST.viewer.walkPick = null;
       // MW.70: the doors of every open model, read from the file(s) (nothing is written); Walk draws them moving, for the view only
       ST.viewer.walkDoorList = () => {
-        const out = [];
-        const list = ctx.models.length ? ctx.models : ST.model && ST.ifc ? [{ ifc: ST.ifc, model: ST.model }] : [];
-        for (const m of list) { try { out.push(...readDoors(m.ifc.api, m.model.modelID, m.model)); } catch (e) { /* a file with no readable doors */ } }
-        return out;
+        return readAllDoors(ctx.models.length ? ctx.models : ST.model && ST.ifc ? [{ ifc: ST.ifc, model: ST.model }] : []);
       };
       ST.viewer.onWalkNote = (k) => { if (k === 'locked') status(t('walk.locked')); };
       ST.viewer.startWalk(pt, o);
@@ -66,6 +67,44 @@ export function mountWalkMeasure(ctx) {
   const measurementText = (it) => it.kind === 'distance'
     ? t('measure.result.distance', { d: fmtLength(it.value), dx: m3(it.delta[0]), dy: m3(it.delta[1]), dz: m3(it.delta[2]) })
     : it.kind === 'area' ? t('measure.result.area', { a: fmtArea(it.value) }) : it.text;
+
+  // ---- MW.302: Measure › Run ends. The ends come from the model (run-ends-model.js) once, and again when the model has changed.
+  let endsMemo = null;
+  function runEnds() {
+    const e = ST.mode === 'ifc' && ST.editor?.mid != null ? ST.editor : null;
+    if (!e) return [];
+    const key = e.mid + ':' + e.changes.length + ':' + e.undone.length;
+    if (endsMemo && endsMemo.key === key) return endsMemo.list;
+    let list = [];
+    try { const C = ctx.coordMatrix(); list = collectEnds(e).map((x) => ({ ...x, p: ctx.toWorld(toViewer(C, x.point)) })); } catch (err) { console.error(err); }
+    endsMemo = { key, list };
+    return list;
+  }
+  const sizeText = (e) => {
+    const u = getDisplayUnits();
+    if (!e.w) return '';
+    if (e.shape === 'round') return t('measure.runends.round', { d: fmtLen(e.w, u) });
+    return t(e.shape === 'oval' ? 'measure.runends.oval' : 'measure.runends.rect', { w: fmtLen(e.w, u), h: fmtLen(e.h || e.w, u) });
+  };
+  const endName = (e) => {
+    const kind = t('measure.runends.kind.' + (['pipe', 'duct', 'tray', 'conduit', 'cable', 'equipment'].includes(e.kind) ? e.kind : 'other'));
+    const own = e.ownerName || e.name;   // the part's own name already says its system
+    const sys = !own && e.run && (e.kind === 'pipe' || e.kind === 'duct') && e.system ? ' ' + systemLabel(e.kind, e.system) : '';
+    const nm = own ? ' ' + own : '';
+    const size = sizeText(e);
+    const lead = own && own.toLowerCase().startsWith(kind.toLowerCase()) ? '' : kind;   // "Pipe 1\" …" needs no second "Pipe"
+    return (lead + sys + nm).trim() + (size ? ', ' + size : '');
+  };
+  /** The lines under a run-end measurement: the distance, the height difference on its own line, the two ends by name and size, and a note when they differ. */
+  function runEndLines(ea, eb, it) {
+    const dz = heightDifference(ea, eb), u = getDisplayUnits();
+    const lines = [t('measure.result.distance', { d: fmtLength(it.value), dx: fmtLength(it.delta[0]), dy: fmtLength(it.delta[1]), dz: fmtLength(it.delta[2]) })];
+    lines.push(Math.abs(dz) < 0.5 ? t('measure.runends.height.same') : t(dz > 0 ? 'measure.runends.height.up' : 'measure.runends.height.down', { h: fmtLen(Math.abs(dz), u) }));
+    lines.push(t('measure.runends.between', { a: endName(ea), b: endName(eb) }));
+    const c = compareEnds(ea, eb);
+    if (c) lines.push(t('measure.runends.note.' + c.why, { a: sizeText(ea) || endName(ea), b: sizeText(eb) || endName(eb) }));
+    return lines;
+  }
 
   function measureOn(kind = 'distance') {
     ST.paintUi?.close();   // 0.5 RC.7: Measure and Paint both take the 3D view's clicks
@@ -97,7 +136,19 @@ export function mountWalkMeasure(ctx) {
   }
   function measureClick(x, y) {
     const h = measureHit(x, y);
-    if (!h) { status(t('measure.nothing')); return; }
+    if (!h) { status(t(ST.meas.mode === 'runends' ? 'measure.runends.none' : 'measure.nothing')); return; }
+    if (ST.meas.mode === 'runends') {
+      if (!ST.meas.a) { ST.meas.a = h.point; ST.meas.aEnd = h.end; status(t('measure.runends.second')); syncMeasureBar(); redrawMeasure(); return; }
+      if (h.end === ST.meas.aEnd) { status(t('measure.runends.same')); return; }
+      const a = ST.meas.a, b = h.point, d = ifcDelta(a, b);
+      const it = { kind: 'distance', a, b, value: distance(a, b), delta: d, ends: [ST.meas.aEnd, h.end], runEnds: true };
+      it.lines = runEndLines(ST.meas.aEnd, h.end, it); it.text = it.lines.join(' · ');
+      it.value = distanceMm(ST.meas.aEnd, h.end) / 1000;   // from the file's own numbers, not the drawn view
+      it.lines[0] = t('measure.result.distance', { d: fmtLength(it.value), dx: fmtLength(it.delta[0]), dy: fmtLength(it.delta[1]), dz: fmtLength(it.delta[2]) });
+      ST.meas.items.push(it); ST.meas.a = null; ST.meas.aEnd = null; status('');
+      syncMeasureBar(); redrawMeasure();
+      return;
+    }
     if (ST.meas.mode === 'point') { guard(() => (h.snap === 'cloud' && (!ctx.models.length || h.key === null) ? locateCloudPoint(h) : locatePoint(h))); return; }
     if (ST.meas.mode === 'area') {
       if (!h.face || !h.face.tris.length) { status(t('measure.nothing')); return; }
@@ -115,6 +166,10 @@ export function mountWalkMeasure(ctx) {
     redrawMeasure();
   }
   function measureHit(x, y) {
+    if (ST.meas?.mode === 'runends') {   // the pointer snaps to the nearest run end on screen (the same snap call, another source)
+      const f = nearestEnd(runEnds(), [x, y], (p) => { const q = ST.viewer.project(p); return q ? [q.x, q.y] : null; }, 16);
+      return f ? { key: null, point: f.end.p, snap: 'runend', end: f.end, face: null } : null;
+    }
     const h = ST.viewer.measureAt(x, y);
     if (!h || !ST.meas?.a || ST.meas.mode !== 'distance' || h.snap === 'vertex') return h;
     if (ST.measOrtho || ST.measShift) {   // GH.3-C: held orthogonal (toggle or Shift): the nearest axis; the horizontal two only when looking straight down
@@ -158,6 +213,16 @@ export function mountWalkMeasure(ctx) {
     }
     ctx.um.labels.replaceChildren(...tags);
   }
+
+  // the command's button (the registry clicks it from every menu style): Measure, with Run ends in hand
+  const runOpener = el('button', { type: 'button', hidden: true, tabIndex: -1, 'aria-hidden': 'true', 'data-measure-runends-open': '', onClick: () => {
+    if (ST.mode !== 'ifc') { status(t('model.needs.ifc'), true); return; }
+    if (!ST.meas) measureOn('runends');
+    else { ST.meas.mode = 'runends'; ST.meas.a = null; syncMeasureBar(); redrawMeasure(); }
+    status(t('measure.runends.start'));
+  } });
+  (root || document.body).append(runOpener);
+  window.bimcraftRunEnds = () => runEnds().map((e) => ({ ...e, screen: (() => { const q = ST.viewer?.project(e.p); return q ? [q.x, q.y] : null; })() }));   // test hook
 
   return { eyeShow, eyeBad, walkOpts, walkOn, walkOff, measurementText, measureOn, measureOff, syncMeasureBar, shiftNow, redrawMeasure, placeMeasureLabels };
 }

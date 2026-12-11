@@ -14,6 +14,7 @@
  *   floorAreaOf(w)     → m²    IfcSpace floor areas (Qto), else the floor slabs' areas; 0 when the model has neither
  *   calcCarbonModel(w, { modules?, floorArea?, rows?, geometry? }) → { ok, res, problems, items }
  *   carbonTotal(w, opts) → { kg, perM2, mass, modules, unmatched, missing }    the plain figure for Studio's running totals (EG.30)
+ *   carbonTotalAsync(w, { alive }) → the same, in slices (null when alive() says stop)
  *   setCarbonSettings({ rows, modules, floorArea }) / setElementFactor(guid, id)   → ops
  */
 import { ids, val, productTriangles } from './ifc-util.js';
@@ -99,7 +100,14 @@ export function floorAreaOf(w) {
   return sum;
 }
 
-export function readElements(w, { geometry = true } = {}) {
+export function readElements(w, o) {
+  const steps = elementSteps(w, o);
+  let s = steps.next();
+  while (!s.done) s = steps.next();
+  return s.value;
+}
+/** readElements one element at a time (carbonTotalAsync gives the page its thread back between them). */
+function* elementSteps(w, { geometry = true } = {}) {
   const api = w.api, mid = w.mid;
   const matOf = new Map(), typeOf = new Map(), storeyOf = new Map(), parents = new Set(), storeyName = new Map();
   for (const rid of tryIds(api, mid, 'IFCRELASSOCIATESMATERIAL')) { const r = get(w, rid); const d = hid(r?.RelatingMaterial); if (d) for (const h of r.RelatedObjects || []) matOf.set(h.value, d); }
@@ -109,6 +117,7 @@ export function readElements(w, { geometry = true } = {}) {
   for (const id of tryIds(api, mid, 'IFCBUILDINGSTOREY')) storeyName.set(id, String(val(get(w, id)?.Name) || ''));
   const out = [];
   for (const id of tryIds(api, mid, 'IFCELEMENT', true)) {
+    yield;
     const l = get(w, id);
     if (!l) continue;
     const cls = w.api.GetNameFromTypeCode(l.type).toUpperCase();
@@ -142,7 +151,7 @@ export function readSettings(w) {
 
 export function calcCarbonModel(w, o = {}) {
   const set = readSettings(w);
-  const items = readElements(w, { geometry: o.geometry !== false });
+  const items = o.items || readElements(w, { geometry: o.geometry !== false });
   if (!items.length) return { ok: false, key: 'carbon.noelements' };
   const rows = o.rows || set.rows;
   const floorArea = o.floorArea > 0 ? o.floorArea : set.floorArea > 0 ? set.floorArea : floorAreaOf(w);
@@ -155,6 +164,22 @@ export function carbonTotal(w, o = {}) {
   const r = calcCarbonModel(w, o);
   if (!r.ok) return { kg: 0, perM2: null, mass: 0, modules: ['a1a3'], unmatched: 0, missing: 0, empty: true };
   return { kg: r.res.totals.total, perM2: r.res.perM2, mass: r.res.totals.mass, modules: r.res.modules, unmatched: r.res.unmatched.length, missing: r.res.missing.length };
+}
+
+/** carbonTotal in slices, for a big model: the same figure, worked out between frames (volumes from the shapes take over a second at 15 M
+ * triangles). `alive()` false stops it (the model changed) → null. */
+export async function carbonTotalAsync(w, { sliceMs = 12, alive = () => true, ...o } = {}) {
+  const steps = elementSteps(w, { geometry: o.geometry !== false });
+  let t0 = performance.now(), s = steps.next();
+  while (!s.done) {
+    if (performance.now() - t0 >= sliceMs) {
+      await new Promise((r) => setTimeout(r, 0));
+      if (!alive()) return null;
+      t0 = performance.now();
+    }
+    s = steps.next();
+  }
+  return carbonTotal(w, { ...o, items: s.value });
 }
 
 // ------------------------------------------------------------------------------------------------ ops

@@ -3,7 +3,7 @@ title: Delete, cut, copy and paste building elements
 summary: Pick walls, doors, furniture or anything else in an IFC model; delete them, cut them, or copy and paste them where you click, in place, or on another storey.
 section: tasks
 order: 156
-keywords: delete, remove, erase, cut, copy, paste, duplicate, move, select all, pick all, building element, wall, door, window, stair, opening, undo
+keywords: match properties, match type, same as, brush, copy settings, same type, delete, remove, erase, cut, copy, paste, duplicate, move, select all, pick all, building element, wall, door, window, stair, opening, undo
 ---
 
 ## What you'll do
@@ -24,7 +24,29 @@ Change what is in an IFC model: take out elements you do not want, copy a wall o
 
 ## Right-click for the same tools
 
-Right-click an element in the plan or the 3D view and a menu opens at the pointer: {{ui:Move}}, {{ui:Copy}}, {{ui:Rotate}}, {{ui:Mirror}}, {{ui:Align}}, {{ui:Array}}, {{ui:Delete}}, {{ui:Duplicate}} and {{ui:Pin}} or {{ui:Unpin}}, and {{ui:Split wall}} when the element is a wall. The element under the pointer is picked first. Each entry starts the same tool as the toolbar. Right-click on empty space for {{ui:Paste}}, {{ui:Paste in place}}, {{ui:Select all}} and {{ui:Fit}}. While a tool is running, a right-click works as before (in the plan it ends the wall you are drawing), and dragging with the right button still pans where your mouse style says so. {{key:Esc}} closes the menu.
+Right-click an element in the plan or the 3D view and a menu opens at the pointer: {{ui:Move}}, {{ui:Copy}}, {{ui:Rotate}}, {{ui:Mirror}}, {{ui:Align}}, {{ui:Array}}, {{ui:Delete}}, {{ui:Duplicate}}, {{ui:Create similar}}, {{ui:Match properties}}, {{ui:Copy to levels}} and {{ui:Pin}} or {{ui:Unpin}}, and {{ui:Split wall}} when the element is a wall. The element under the pointer is picked first. Each entry starts the same tool as the toolbar. Right-click on empty space for {{ui:Paste}}, {{ui:Paste in place}}, {{ui:Select all}} and {{ui:Fit}}. While a tool is running, a right-click works as before (in the plan it ends the wall you are drawing), and dragging with the right button still pans where your mouse style says so. {{key:Esc}} closes the menu.
+
+## Match properties
+
+You changed one wall to the right type and want the others the same. Match properties is in the lab build (0.14).
+
+1. In the plan, pick the one element that is right.
+2. Press {{ui:Match properties}} (in **Properties**, on the model bar, in the right-click menu, or {{key:Shift}}+{{key:P}}). The pointer becomes a brush, and a small list shows what is carried. In a layout with a command line, such as the PRO-cad1 Ribbon, {{key:Shift}}+{{key:P}} types P into the line: press {{key:Enter}} to start. In that ribbon the command is also on the {{ui:Modify}} tab, under the arrow beside {{ui:Copy}}.
+3. Untick anything you want the others to keep.
+4. Click another element of the same kind, or drag a window over several: left to right takes what is wholly inside, right to left what it touches.
+5. Press {{key:Esc}} or {{ui:Done (Esc)}} when you are finished.
+
+What is carried:
+
+- **Wall**: type, height or top (a top that goes to the level above keeps that rule on each wall's own level), location line, base offset. Naming another location line does not move the wall.
+- **Door** and **Window**: type, width, height, and a window's sill height.
+- **Floor**: type and thickness.
+- **Column**: type (shape, material, steel section), section size, height or top, base offset.
+- **Beam**: type, section size, height or top.
+
+Elements of other kinds are skipped and counted in the status line, and so is a door or window too big for its wall. Each click or window is one {{ui:Undo}}. The ticks stay as you left them until you close the page. Ceilings, roofs, stairs, railings, pipes and ducts cannot be matched, nor can elements from a file made in another program or doors and windows placed from the Library.
+
+A pinned door, window, floor, column or beam is not changed: a click or window that includes one changes nothing and says it is pinned. Unpin it, or leave it out of the window.
 
 ## What goes with an element
 
@@ -44,7 +66,7 @@ Right-click an element in the plan or the 3D view and a menu opens at the pointe
 - Copies use the same geometry as the original (IFC lets elements share it), so the file grows very little.
 - Building elements paste into the model they were copied from, in the same tab. To use placed library items in another model, copy one item at a time: see [Copy, paste and duplicate library items](topic:copy-paste).
 - Storeys, spaces, buildings and the site cannot be deleted or copied. Pick the elements in them instead. A room drawn in BimCraft comes from the walls round it: delete a wall to join two rooms.
-- Walls, doors and windows drawn with BimCraft's own wall, door and window tools cannot be copied, cut or duplicated yet; the status line says so. Draw them again. Delete works.
+- Walls, doors and windows drawn with BimCraft's own wall, door and window tools cannot be copied, cut or duplicated with these commands; the status line says so. To put them on other floors use [Copy to levels](topic:copy-paste#copy-to-levels). Delete works.
 - Copy also puts the names and properties of what you copied on your clipboard as text, to paste into a spreadsheet or an e-mail.
 
 ## Common mistakes

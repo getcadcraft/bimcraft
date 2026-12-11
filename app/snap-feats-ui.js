@@ -23,13 +23,15 @@ export function mountSnapFeats(modelUi) {
     try {
       const w = new ModelWriter(ed.W, ed.api, ed.mid), safe = (f) => { try { return f(); } catch { return []; } };
       // a drafting line belongs to a view: the lines of this view only (the plan's key, as drafting-ui.js keys them)
-      const lines = safe(() => readDrafting(w)).filter((d) => d.kind === 'lines' && (!view || d.view === view));
-      list = featPoints({ walls: D.walls || [], openings: D.openings || [], columns: safe(() => readColumns(w)), beams: safe(() => readBeams(w)), floors: safe(() => readDrawnFloors(w)), lines }, key);
+      const lines = safe(() => readDrafting(w)).filter((d) => (d.kind === 'lines' || d.kind === 'arc' || d.kind === 'circle') && (!view || d.view === view));
+      list = view.startsWith('drafting:') ? featPoints({ walls: [], openings: [], columns: [], beams: [], floors: [], lines }, key)   // MW.236: a drafting view offers its own lines only
+        : featPoints({ walls: D.walls || [], openings: D.openings || [], columns: safe(() => readColumns(w)), beams: safe(() => readBeams(w)), floors: safe(() => readDrawnFloors(w)), lines }, key);
     } catch (e) { list = []; }
     memo = { D, level: key, view, ed, mid: ed.mid, list };
     return list;
   };
   A = modelUi.extend({
+    draftingViews: true,   // MW.236
     snapCtx(ctx) {
       if (!A?.S?.on) return;
       const wanted = (f) => kindOn(f.kind);

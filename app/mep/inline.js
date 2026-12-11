@@ -12,6 +12,9 @@
  *   check           pipe  IfcValve CHECK                                   IfcFlowController + IfcValveType CHECK
  *   balancing       pipe  IfcValve COMMISSIONING                           IfcFlowController + IfcValveType COMMISSIONING
  *   control         pipe  IfcValve REGULATING (ObjectType "Control valve") IfcFlowController + IfcValveType REGULATING
+ *   trv             pipe  IfcValve REGULATING (ObjectType "Thermostatic radiator valve")  IfcFlowController + IfcValveType REGULATING
+ *   lockshield      pipe  IfcValve DOUBLEREGULATING (ObjectType "Lockshield valve")        IfcFlowController + IfcValveType DOUBLEREGULATING
+ *   regulator       pipe  IfcValve PRESSUREREDUCING                      IfcFlowController + IfcValveType PRESSUREREDUCING
  *   strainer        pipe  IfcFilter STRAINER                               IfcFlowTreatmentDevice + IfcFilterType STRAINER
  *   damper-volume   duct  IfcDamper BALANCINGDAMPER                        IfcFlowController + IfcDamperType BALANCINGDAMPER
  *   damper-fire     duct  IfcDamper FIREDAMPER                             IfcFlowController + IfcDamperType FIREDAMPER
@@ -31,6 +34,9 @@ export const INLINE = {
   check: { on: 'pipe', cls: 'IFCVALVE', pre: 'CHECK', tcls: 'IFCVALVETYPE', x3: 'IFCFLOWCONTROLLER', k: 2.5, min: 75 },
   balancing: { on: 'pipe', cls: 'IFCVALVE', pre: 'COMMISSIONING', tcls: 'IFCVALVETYPE', x3: 'IFCFLOWCONTROLLER', k: 2.5, min: 75 },
   control: { on: 'pipe', cls: 'IFCVALVE', pre: 'REGULATING', tcls: 'IFCVALVETYPE', x3: 'IFCFLOWCONTROLLER', k: 3, min: 90 },
+  trv: { on: 'pipe', cls: 'IFCVALVE', pre: 'REGULATING', tcls: 'IFCVALVETYPE', x3: 'IFCFLOWCONTROLLER', k: 2.5, min: 75 },
+  lockshield: { on: 'pipe', cls: 'IFCVALVE', pre: 'DOUBLEREGULATING', tcls: 'IFCVALVETYPE', x3: 'IFCFLOWCONTROLLER', k: 2.5, min: 75 },
+  regulator: { on: 'pipe', cls: 'IFCVALVE', pre: 'PRESSUREREDUCING', tcls: 'IFCVALVETYPE', x3: 'IFCFLOWCONTROLLER', k: 3, min: 90 },   // MW.452: a gas pressure regulator; its outlet pressure (kPa) rides on the entry as `kpa`
   strainer: { on: 'pipe', cls: 'IFCFILTER', pre: 'STRAINER', tcls: 'IFCFILTERTYPE', x3: 'IFCFLOWTREATMENTDEVICE', k: 3, min: 90 },
   'damper-volume': { on: 'duct', cls: 'IFCDAMPER', pre: 'BALANCINGDAMPER', tcls: 'IFCDAMPERTYPE', x3: 'IFCFLOWCONTROLLER', fixed: 200 },
   'damper-fire': { on: 'duct', cls: 'IFCDAMPER', pre: 'FIREDAMPER', tcls: 'IFCDAMPERTYPE', x3: 'IFCFLOWCONTROLLER', fixed: 300 },

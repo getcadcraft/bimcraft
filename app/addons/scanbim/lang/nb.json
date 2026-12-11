@@ -76,5 +76,10 @@
   "preview.label": "Vis skanneforslag",
   "preview.clear": "Fjern skanneforslag",
   "accept.label": "Vegger, åpninger og gulv fra en skanning",
-  "disclaimer": "Dette er forslag fra en skanning, som må kontrolleres mot bygningen. Bare rettlinjede rom leses. En skygge i skanningen ser ut som en åpning, og en vegg sett fra én side har ingen målbar tykkelse. Ikke en oppmåling."
+  "disclaimer": "Dette er forslag fra en skanning, som må kontrolleres mot bygningen. Bare rettlinjede rom leses. En skygge i skanningen ser ut som en åpning, og en vegg sett fra én side har ingen målbar tykkelse. Ikke en oppmåling.",
+  "act.proposeall": "Foreslå alle etasjer",
+  "sec.ceilings": "Himlinger",
+  "col.ceiling": "Himling",
+  "done.proposeall": "{n} etasjer lest: {w} vegger, {o} åpninger, {f} dekker og {c} himlinger foreslått. Ingenting er tegnet ennå.",
+  "all.note": "Godta avkryssede tegner alle {n} etasjer i ett angrertrinn. Velg en etasje over for å sjekke forslagene for den."
 }

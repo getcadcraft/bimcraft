@@ -76,5 +76,10 @@
   "preview.label": "Zobraziť návrhy zo skenu",
   "preview.clear": "Vymazať návrhy zo skenu",
   "accept.label": "Steny, otvory a podlahy zo skenu",
-  "disclaimer": "Ide o návrhy zo skenu, ktoré treba overiť voči budove. Čítajú sa iba pravouhlé miestnosti. Tieň v skene vyzerá ako otvor a stena videná z jednej strany nemá merateľnú hrúbku. Nie je to zameranie."
+  "disclaimer": "Ide o návrhy zo skenu, ktoré treba overiť voči budove. Čítajú sa iba pravouhlé miestnosti. Tieň v skene vyzerá ako otvor a stena videná z jednej strany nemá merateľnú hrúbku. Nie je to zameranie.",
+  "act.proposeall": "Navrhnúť všetky podlažia",
+  "sec.ceilings": "Stropy",
+  "col.ceiling": "Strop",
+  "done.proposeall": "Prečítané podlažia: {n}. Navrhnuté: {w} stien, {o} otvorov, {f} podláh a {c} stropov. Zatiaľ nič nie je nakreslené.",
+  "all.note": "Prijať so zaškrtnutou voľbou nakreslí všetkých {n} podlaží v jednom kroku späť. Na kontrolu návrhov vyberte podlažie vyššie."
 }

@@ -6,7 +6,7 @@
  * beam, block and topping figures, a catalogue file (CSV; the rows are kept in this browser's localStorage only, not in the project), and the counted read-outs. The same rows serve a floor that follows its
  * room (derivedProps) and a drawn floor (drawnFloorFrame, asked by model-floors-ui.js). The engine is floor-frame.js.
  */
-import { FRAME_DEFAULTS, cleanFrame, layout, shortSideDirection } from './floor-frame.js';
+import { cleanFrame, layout, CONSTRUCTIONS, constructionOf, startFloor } from './floor-frame.js';
 import { BB_DEFAULTS, bbLayout, bbThickness, parseCatalogue } from './beam-block.js';   // 0.13 MW.108
 import { loopAt } from './model-rooms.js';
 import { isMetric } from './display-units.js';
@@ -16,7 +16,6 @@ import { el } from './ui-util.js';
 export function mountFloorFrame(modelUi) {
   let A = null;
   const t = (k, v) => A.t(k, v);
-  const defaults = () => FRAME_DEFAULTS(isMetric(A.units()));
 
   // ---- 0.13 MW.108: the catalogue rows are kept in this browser only (localStorage), not in the project file: said in the help
   const CAT_KEY = 'cc-bimcraft-bbcatalogue';
@@ -72,12 +71,8 @@ export function mountFloorFrame(modelUi) {
 
   /** Rows for one floor. x = { thickness, frame, kind }, shape = { poly, holes }, run(change) = the change op (thickness, frame, kind). */
   function rows(x, shape, run, kit) {
-    const d = defaults(), fr = cleanFrame(x.frame);
-    kit.field(t('floorframe.cons'), kit.select([['slab', t('floorframe.cons.slab')], ['framed', t('floorframe.cons.framed')], ['beamblock', t('floorframe.cons.beamblock')]], fr ? (fr.construction === 'beamblock' ? 'beamblock' : 'framed') : 'slab', 'data-mp-flcons', (v) => {
-      if (v === 'framed') run({ frame: { construction: 'framed', spacing: d.spacing, direction: shape.poly ? shortSideDirection(shape.poly) : 0, sheathing: d.sheathing, width: d.width, joists3d: false }, thickness: d.depth + d.sheathing, kind: 'wood' });
-      else if (v === 'beamblock') { const b = BB_DEFAULTS(isMetric(A.units())); run({ frame: { construction: 'beamblock', ...b, direction: shape.poly ? shortSideDirection(shape.poly) : 0 }, thickness: bbThickness(b), kind: 'concrete' }); }
-      else run({ frame: null });
-    }));
+    const fr = cleanFrame(x.frame);
+    kit.field(t('floorframe.cons'), kit.select(CONSTRUCTIONS.map(([v, key]) => [v, t(key)]), constructionOf(fr), 'data-mp-flcons', (v) => run(startFloor(v, isMetric(A.units()), shape.poly))));
     if (!fr) return;
     if (fr.construction === 'beamblock') { bbRows(x, shape, run, kit, fr); return; }
     const sh = Math.min(fr.sheathing, x.thickness * 0.9), depth = x.thickness - sh;

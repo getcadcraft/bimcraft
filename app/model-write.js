@@ -41,6 +41,21 @@ const GUID_CLASSES = ['IFCANNOTATION', 'IFCBUILDINGSTOREY', 'IFCBUILDING', 'IFCW
   'IFCELEMENTASSEMBLY'];   // 0.6 DF.29: pipe and duct runs (mep-model.js)
 export const round = (v, d = 6) => { const r = Math.round(v * 10 ** d) / 10 ** d; return Object.is(r, -0) ? 0 : r; };
 
+/** One change made of several writer runs (a routed network is one run per pipe) is all or nothing: when `fn` throws, every run
+ *  that had already finished inside it is taken back too, newest first, so nothing unrecorded stays in the model or the saved file. */
+export function atomic(api, fn) {
+  const outer = api.ccTxn, done = [];
+  api.ccTxn = done;
+  try {
+    const r = fn();
+    outer?.push(...done);
+    return r;
+  } catch (e) {
+    for (const t of done.reverse()) undoJournal(api, t.mid, t.journal);
+    throw e;
+  } finally { api.ccTxn = outer; }
+}
+
 export class ModelWriter extends IfcPlacer {
   constructor(W, api, mid) {
     super(W, api, mid);
@@ -54,6 +69,7 @@ export class ModelWriter extends IfcPlacer {
     try {
       const r = fn(this) || {};
       const journal = this.journal; this.journal = null;
+      this.api.ccTxn?.push({ mid: this.mid, journal });   // MEP.3: atomic() takes it back if a later step of the same change throws
       return { ...r, journal };
     } catch (e) {
       if (this.journal) { const j = this.journal; this.journal = null; undoJournal(this.api, this.mid, j); }
@@ -372,6 +388,7 @@ export class ModelWriter extends IfcPlacer {
   dropProduct(list) {
     const api = this.api, mid = this.mid;
     const gone = new Set(Array.isArray(list) ? list : [list]);
+    for (const id of [...gone]) { const lg = this.readPset(id, 'CadCraft_OpeningShape')?.Lintel; const beam = lg ? this.productByGuid(lg) : null; if (beam) gone.add(beam); }   // MW.266: a wall opening takes its lintel with it
     for (const id of gone) if (this.defNamed(id, PIN_PSET) && isPinned(this, id)) pinGuard(this, id);   // 0.12.2 FX.716: a pinned element is never deleted (pin.js)
     const own = [];
     for (const id of gone) for (const d of this.defs(id)) own.push(d.def);

@@ -26,7 +26,7 @@ export function mountPanelFocus(root, { t }) {
     const key = keyOf(d), sum = d.querySelector(':scope > summary');
     if (!key || !sum || sum.querySelector('[data-panel-lock]')) return;
     const btn = document.createElement('button');
-    btn.type = 'button'; btn.className = 'bc-lock'; btn.setAttribute('data-panel-lock', key);
+    btn.type = 'button'; btn.className = 'bc-lock btn-icon-cc'; btn.setAttribute('data-panel-lock', key);
     btn.append(document.createElement('i')); btn.firstElementChild.setAttribute('aria-hidden', 'true');
     paint(btn, locks.has(key));
     btn.addEventListener('click', (e) => {

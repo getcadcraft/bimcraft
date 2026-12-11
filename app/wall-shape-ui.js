@@ -10,9 +10,10 @@
  * One undo step each. The plan shows a gap where an opening reaches the plan's cut. The ops are wall-shape.js. Test hook:
  * window.bimcraftWallShape = { bounds(keys), keyOf(id), readShape, readWallOpenings }.
  */
-import { setWallShape, readShape, attachChoices, readWallOpenings, addWallOpening, changeWallOpening, removeWallOpenings, planOutline } from './wall-shape.js';
+import { setWallBaseOnGround, readBaseOnGround, GROUND_STEP, setWallShape, readShape, attachChoices, readWallOpenings, addWallOpening, changeWallOpening, removeWallOpenings, planOutline } from './wall-shape.js';
 import { ModelWriter } from './model-write.js';
 import { wallPieces } from './model-plan.js';
+import { openingFields } from './wall-opening-ui.js';   // MW.266: head, reveal, lintel, change
 import { wallPlanEdges } from './wall-plan-graphics.js';
 import { fmtLen, parseLen } from './model-units.js';
 import { el } from './ui-util.js';
@@ -47,7 +48,7 @@ export function mountWallShape(modelUi) {
       for (const row of scene.walls) {
         const wall = byGuid.get(row.guid), mine = ops.filter((o) => o.wallGuid === row.guid);
         if (!wall) continue;
-        const rel = mine.map((o) => ({ offset: o.offset, width: o.width, sill: o.sill, height: o.height }));
+        const rel = mine.map((o) => ({ offset: o.offset, width: o.width, sill: o.sill, height: o.height, head: o.head }));
         if (w && wall.shape?.slant && row.poly?.length) {
           const base = A.S.outlines?.get(wall.guid) || row.poly, at = safe(() => planOutline(w, wall, base, cutZ, shapeCache), base);
           if (at !== base) {
@@ -75,7 +76,7 @@ export function mountWallShape(modelUi) {
     const field = (label, ...kids) => rows.push(el('dt', {}, label), el('dd', {}, ...kids));
     rows.push(el('dt', { className: 'bc-mp-wide', 'data-wshape': '' }, el('strong', {}, t('title'))), el('dd', { className: 'bc-mp-wide' }));
     const sh = readShape(wall), w = writer(), choices = w ? safe(() => attachChoices(w, wall), []) : [];
-    const sel = (attr, opts, value, onPick) => { const s = el('select', { className: 'bc-mb-select', [attr]: '' }, ...opts.map(([v, l]) => el('option', { value: v, selected: v === value }, l))); s.addEventListener('change', () => onPick(s.value)); return s; };
+    const sel = (attr, opts, value, onPick) => { const s = el('select', { className: 'bc-mb-select field-cc', [attr]: '' }, ...opts.map(([v, l]) => el('option', { value: v, selected: v === value }, l))); s.addEventListener('change', () => onPick(s.value)); return s; };
     field(t('attachtop'), sel('data-ws-attachtop', [['', t('own')], ...choices.filter((c) => c.top).map((c) => [c.guid, c.label])], sh.attachTop, (v) => run(setWallShape(wall.guid, { attachTop: v }))));
     field(t('attachbase'), sel('data-ws-attachbase', [['', t('own')], ...choices.filter((c) => c.base).map((c) => [c.guid, c.label])], sh.attachBase, (v) => run(setWallShape(wall.guid, { attachBase: v }))));
     // slant
@@ -97,6 +98,15 @@ export function mountWallShape(modelUi) {
     const pb = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ws-profile': '' }, t(sh.profile ? 'profile.edit' : 'profile.add'));
     pb.addEventListener('click', () => profileDialog(wall, sh));
     field(t('profile'), pb, sh.profile ? el('span', { className: 'bc-sub' }, ' ' + t('profile.set')) : null);
+    // MW.516: the underside follows the ground (stepped), kept right when the ground changes
+    {
+      const imperial = ['ftin', 'ft', 'in'].includes(A.units()), st = w ? safe(() => readBaseOnGround(w, wall), { onGround: false, step: GROUND_STEP }) : { onGround: false, step: GROUND_STEP };
+      const stepMm = st.onGround ? st.step : (imperial ? 8 * 25.4 : GROUND_STEP);
+      const cb = el('input', { type: 'checkbox', checked: st.onGround, 'data-ws-onground': '' }), si = el('input', { type: 'text', className: 'bc-input bc-num', size: 6, value: L(stepMm), 'data-ws-groundstep': '' });
+      const go = () => { const mm = parseLen(si.value, A.units()); if (!Number.isFinite(mm) || mm < 20) { A.host.status(t('err.step'), true); si.value = L(stepMm); return; } run(setWallBaseOnGround(wall.guid, { onGround: cb.checked, step: mm })); };
+      cb.addEventListener('change', go); si.addEventListener('change', () => { if (cb.checked) go(); });
+      field(t('onground'), cb, ' ', el('span', { className: 'bc-sub' }, t('onground.step') + ' '), si);
+    }
     // openings
     const mine = openings().filter((o) => o.wallGuid === wall.guid);
     const list = el('ul', { className: 'bc-ws-openings', 'data-ws-openings': '' }, ...mine.map((o) => openingRow(wall, o)));
@@ -107,6 +117,7 @@ export function mountWallShape(modelUi) {
     });
     rows.push(el('dt', { className: 'bc-mp-wide' }, t('openings')), el('dd', { className: 'bc-mp-wide' }, list, add));
   }
+  const extraCtx = () => ({ t, units: () => A.units(), run, say: (m, bad = false) => A.host.status(m, bad), change: (guid, kind) => window.bimcraftOpeningChange?.run(kind, guid) });
   function openingRow(wall, o) {
     const inp = (attr, v, key) => {
       const i = el('input', { type: 'text', className: 'bc-input bc-num', size: 6, value: L(v), [attr]: '', 'aria-label': t('opening.' + key) });
@@ -114,9 +125,10 @@ export function mountWallShape(modelUi) {
       i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); i.blur(); } });
       return el('label', { className: 'bc-mb-field' }, t('opening.' + key) + ' ', i);
     };
-    const rm = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ws-rmopen': '' }, t('opening.remove'));
+    const rm = el('button', { type: 'button', className: 'btn-line btn-danger btn-sm-cc', 'data-ws-rmopen': '' }, t('opening.remove'));
     rm.addEventListener('click', () => run(removeWallOpenings([o.guid])));
-    return el('li', { 'data-ws-opening': o.guid }, inp('data-ws-ooff', o.offset, 'offset'), ' ', inp('data-ws-ow', o.width, 'width'), ' ', inp('data-ws-osill', o.sill, 'sill'), ' ', inp('data-ws-oh', o.height, 'height'), ' ', rm);
+    return el('li', { 'data-ws-opening': o.guid }, inp('data-ws-ooff', o.offset, 'offset'), ' ', inp('data-ws-ow', o.width, 'width'), ' ', inp('data-ws-osill', o.sill, 'sill'), ' ', inp('data-ws-oh', o.height, 'height'), ' ', rm,
+      el('div', { className: 'bc-ws-extras', 'data-oh-extras': '' }, ...openingFields(extraCtx(), wall, o)));
   }
   function profileDialog(wall, sh) {
     const lines = { top: sh.profile?.top || [[0, wall.height], [wall.len, wall.height]], bottom: sh.profile?.bottom || null };
@@ -125,7 +137,7 @@ export function mountWallShape(modelUi) {
       const addRow = (s, z) => {
         const tr = el('tr', { 'data-ws-prow': key }, el('td', {}, el('input', { type: 'text', className: 'bc-input bc-num', size: 8, value: L(s), 'data-ws-ps': '', 'aria-label': t('profile.along') })),
           el('td', {}, el('input', { type: 'text', className: 'bc-input bc-num', size: 8, value: L(z), 'data-ws-pz': '', 'aria-label': t('profile.height') })),
-          el('td', {}, el('button', { type: 'button', className: 'btn-line btn-sm-cc', onClick: () => tr.remove() }, t('profile.rowremove'))));
+          el('td', {}, el('button', { type: 'button', className: 'btn-line btn-danger btn-sm-cc', onClick: () => tr.remove() }, t('profile.rowremove'))));
         body.append(tr);
       };
       for (const [s, z] of lines[key] || []) addRow(s, z);

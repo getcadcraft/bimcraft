@@ -73,7 +73,7 @@ export function penColors(all, D, key = (id) => id) {
 // ------------------------------------------------------------------------------------------- 0.9 D8.12-B: in the file
 /** A pen colour token as printed (pen-colors.js). */
 export { penHex } from './pen-colors.js';
-const VKEY = /^(plan|rcp):[0-9A-Za-z_$]{22}$|^callout:callout-\d+$/;
+const VKEY = /^(plan|rcp|section):[0-9A-Za-z_$]{22}$|^callout:callout-\d+$|^elevation:(north|east|south|west)$|^drafting:drafting-\d+$/;   // MW.236: drafting views; MW.69: elevations and sections keep a line style too
 export const isPenViewKey = (k) => VKEY.test(String(k || ''));
 const projectOf = (w) => ids(w.api, w.mid, 'IFCPROJECT')[0];
 export function readViewPens(w) {
@@ -115,13 +115,43 @@ export function setViewPens(key, list) {
 export function setViewHand(key, hand) {
   return op((w) => {
     if (!isPenViewKey(key)) throw Object.assign(new Error('model.err.pens.view'), { key: 'model.err.pens.view' });
-    const pj = projectOf(w), L = (readViewPens(w).get(key) || []), h = normHand(hand);
-    w.upsertPset(pj, VIEWPENS_PSET, [[key, 'IFCTEXT', L.length || h ? penText(L, h) : '']]);
-    return { id: pj, ids: [] };
+    setHandIn(w, key, hand);
+    return { id: projectOf(w), ids: [] };
   });
 }
-export function copyViewPensIn(w, from, to) {
-  const list = readViewPens(w).get(from) || [], h = readViewHands(w).get(from);
+/** MW.236: a view's pens inside another op (drafting-views.js: a view taken from another file, duplicated or deleted). */
+export function setPensIn(w, key, list) {
+  const L = (list || []).map(cleanOverride).filter(Boolean), h = readViewHands(w).get(key);
+  w.upsertPset(projectOf(w), VIEWPENS_PSET, [[key, 'IFCTEXT', L.length || h ? penText(L, h) : '']]);
+}
+/** The same inside another op (views-model.js deleteTemplate). */
+export function setHandIn(w, key, hand) {
+  const L = (readViewPens(w).get(key) || []), h = normHand(hand);
+  w.upsertPset(projectOf(w), VIEWPENS_PSET, [[key, 'IFCTEXT', L.length || h ? penText(L, h) : '']]);
+}
+/**
+ * The line style a view is drawn with → { hand, strength, key (whose style, the waver's seed), from: 'own' | 'parent' | 'template' } | null.
+ * A callout with no style of its own follows its parent view; a view with a template that sets a style takes the template's.
+ * ctx { hands: readViewHands, callouts, templates, templateOf(key) → name, alias(key) → the key a linked copy draws in } (hand-views.js).
+ */
+export function effectiveHand(key, ctx, depth = 0) {
+  if (!key) return null;
+  const k = ctx.alias ? ctx.alias(key) : key, m = /^callout:(.+)$/.exec(k);
+  const co = m && (ctx.callouts || []).find((c) => c.id === m[1]);
+  if (co) {
+    const own = ctx.hands.get(k);
+    if (own) return { ...own, key: k, from: 'own' };
+    const up = depth < 60 ? effectiveHand(co.parent, ctx, depth + 1) : null;
+    return up ? { ...up, from: up.from === 'template' ? 'template' : 'parent' } : null;
+  }
+  const name = ctx.templateOf ? ctx.templateOf(k) : '';
+  const th = name ? (ctx.templates || []).find((t) => t.name === name)?.hand : null;
+  if (th) return { ...th, key: k, from: 'template', template: name };
+  const own = ctx.hands.get(k);
+  return own ? { ...own, key: k, from: 'own' } : null;
+}
+export function copyViewPensIn(w, from, to, inherited = null) {
+  const list = readViewPens(w).get(from) || [], h = readViewHands(w).get(from) || normHand(inherited);
   if ((!list.length && !h) || !isPenViewKey(to)) return 0;
   w.upsertPset(projectOf(w), VIEWPENS_PSET, [[to, 'IFCTEXT', penText(list, h)]]);
   return list.length || 1;

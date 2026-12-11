@@ -18,6 +18,9 @@
  *                       are made again as after any wall change.
  *   cutsOpening(wall, plan, openings) → 'model.err.trim.cuts' | null   whether the change would cut through a door or window
  *                       (the UI says so before it tries; reshapeWalls refuses it anyway)
+ * MW.271: trimPlan and cornerPlan also take the line elements of line-elements.js: { a, b, t } for a straight one, plus `pts` (3
+ * points or more) for a run or railing, which is cut or extended along its own path (the result then carries `pts` too).
+ *   reshapeWallsIn(w, items)   the body of reshapeWalls inside a running writer (line-elements.js: walls changed with other kinds)
  * Errors (lang keys): model.err.trim.parallel, model.err.trim.miss, model.err.trim.short, model.err.trim.same, model.err.trim.cuts.
  */
 import { op, afterWallMoveFor, settleFor } from './model-ops.js';
@@ -48,9 +51,86 @@ function toPoint(wall, t, p, click) {
   return out;
 }
 
+// ---- MW.271: paths of three points or more (pipe and duct runs, railings) ----
+const isPath = (x) => Array.isArray(x.pts) && x.pts.length > 2;
+const ptsOf = (x) => (x.pts?.length >= 2 ? x.pts : [x.a, x.b]);
+/** The path's segments with a plan length (a riser has none), each with its station along the path. */
+function planSegs(x) {
+  const P = ptsOf(x), out = [];
+  let s0 = 0;
+  for (let i = 0; i + 1 < P.length; i++) { const L = len(P[i], P[i + 1]); if (L >= MIN) out.push({ a: P[i], b: P[i + 1], i, s0, L }); s0 += L; }
+  return out;
+}
+const project = (g, p) => dot(sub(p, g.a), sub(g.b, g.a)) / (g.L * g.L);
+const offSeg = (g, p) => { const t = Math.max(0, Math.min(1, project(g, p))); return len(p, [g.a[0] + (g.b[0] - g.a[0]) * t, g.a[1] + (g.b[1] - g.a[1]) * t]); };
+const nearestSeg = (segs, p) => segs.reduce((best, g) => (!best || offSeg(g, p) < offSeg(best, p) ? g : best), null);
+/** Where line a→b meets the edge (any of its segments, its ends given half its width more): [{ t, p }], parallel = all parallel. */
+function meetEdge(a, b, edge) {
+  const hits = [];
+  let parallel = true;
+  for (const g of planSegs(edge)) {
+    const m = axisMeet(a, b, g.a, g.b);
+    if (!m) continue;
+    parallel = false;
+    const slack = (edge.t || 0) / 2 / g.L;
+    if (m.u >= -slack - 1e-9 && m.u <= 1 + slack + 1e-9) hits.push(m);
+  }
+  return { hits, parallel };
+}
+const asPath = (pts) => {
+  const out = pts.filter((q, i) => !i || len(q, pts[i - 1]) >= 0.5 || (pts[i - 1][2] || 0) !== (q[2] || 0));
+  let L = 0;
+  for (let i = 1; i < out.length; i++) L += len(out[i - 1], out[i]);
+  return L < MIN ? err('model.err.trim.short') : { a: out[0], b: out[out.length - 1], pts: out };
+};
+/** The path cut at point p on segment g, keeping the side clicked. */
+function cutPath(x, segs, g, t, p, click) {
+  const P = ptsOf(x), at = g.s0 + t * g.L, c = nearestSeg(segs, click);
+  const sc = c.s0 + Math.max(0, Math.min(1, project(c, click))) * c.L;
+  return asPath(sc < at ? [...P.slice(0, g.i + 1), p] : [p, ...P.slice(g.i + 1)]);
+}
+function trimPath(x, edge, click) {
+  const segs = planSegs(x), P = ptsOf(x);
+  if (!segs.length) return err('model.err.trim.short');
+  const first = segs[0], last = segs[segs.length - 1], cross_ = [], ext = [];
+  let parallel = true;
+  for (const g of segs) {
+    const r = meetEdge(g.a, g.b, edge);
+    if (!r.parallel) parallel = false;
+    const eps = 0.5 / g.L;
+    for (const m of r.hits) {
+      const at = g.s0 + m.t * g.L;
+      if (m.t > -eps && m.t < 1 + eps && at > first.s0 + 0.5 && at < last.s0 + last.L - 0.5) cross_.push({ g, ...m });
+      if (g === first && m.t <= eps) ext.push({ end: 0, ...m });
+      if (g === last && m.t >= 1 - eps) ext.push({ end: 1, ...m });
+    }
+  }
+  if (cross_.length) { cross_.sort((p, q) => len(p.p, click) - len(q.p, click)); const m = cross_[0]; return cutPath(x, segs, m.g, m.t, m.p, click); }
+  if (!ext.length) return err(parallel ? 'model.err.trim.parallel' : 'model.err.trim.miss');
+  ext.sort((p, q) => len(P[p.end ? P.length - 1 : 0], click) - len(P[q.end ? P.length - 1 : 0], click) || len(p.p, click) - len(q.p, click));
+  const m = ext[0];
+  return asPath(m.end ? [...P.slice(0, last.i + 1), m.p] : [m.p, ...P.slice(first.i + 1)]);
+}
+/** One side of a corner: x's segment g to the point p (t along g). */
+function cornerSide(x, g, t, p, click) {
+  if (!isPath(x)) return toPoint(x, t, p, click);
+  const segs = planSegs(x), P = ptsOf(x), eps = 0.5 / g.L, first = segs[0], last = segs[segs.length - 1];
+  if (g.i === first.i && t <= eps) return asPath([p, ...P.slice(g.i + 1)]);
+  if (g.i === last.i && t >= 1 - eps) return asPath([...P.slice(0, g.i + 1), p]);
+  if (t >= -eps && t <= 1 + eps) return cutPath(x, segs, g, t, p, click);
+  return err('model.err.trim.miss');
+}
+
 export function trimPlan(wall, edge, click) {
   if (wall.guid && wall.guid === edge.guid) return err('model.err.trim.same');
   if (wall.bulge || edge.bulge) return err('comforts.err.curvedtrim');   // 0.6 round 2: curved walls are not trimmed yet
+  if (isPath(wall)) return trimPath(wall, edge, click);
+  if (isPath(edge)) {
+    const r = meetEdge(wall.a, wall.b, edge);
+    if (!r.hits.length) return err(r.parallel ? 'model.err.trim.parallel' : 'model.err.trim.miss');
+    const hit = r.hits.sort((p, q) => len(p.p, click) - len(q.p, click))[0];
+    return toPoint(wall, hit.t, hit.p, click);
+  }
   const m = axisMeet(wall.a, wall.b, edge.a, edge.b);
   if (!m) return err('model.err.trim.parallel');
   const Le = len(edge.a, edge.b), slack = (edge.t || 0) / 2 / Le;
@@ -61,11 +141,13 @@ export function trimPlan(wall, edge, click) {
 export function cornerPlan(w1, click1, w2, click2) {
   if (w1.guid && w1.guid === w2.guid) return err('model.err.trim.same');
   if (w1.bulge || w2.bulge) return err('comforts.err.curvedtrim');   // 0.6 round 2: curved walls are not trimmed yet
-  const m = axisMeet(w1.a, w1.b, w2.a, w2.b);
+  const g1 = isPath(w1) ? nearestSeg(planSegs(w1), click1) : { a: w1.a, b: w1.b, i: 0, s0: 0, L: len(w1.a, w1.b) };
+  const g2 = isPath(w2) ? nearestSeg(planSegs(w2), click2) : { a: w2.a, b: w2.b, i: 0, s0: 0, L: len(w2.a, w2.b) };
+  const m = axisMeet(g1.a, g1.b, g2.a, g2.b);
   if (!m) return err('model.err.trim.parallel');
-  const r1 = toPoint(w1, m.t, m.p, click1);
+  const r1 = cornerSide(w1, g1, m.t, m.p, click1);
   if (r1.error) return r1;
-  const r2 = toPoint(w2, m.u, m.p, click2);
+  const r2 = cornerSide(w2, g2, m.u, m.p, click2);
   if (r2.error) return r2;
   return [r1, r2];
 }
@@ -82,7 +164,11 @@ export function cutsOpening(wall, plan, openings) {
 
 export function reshapeWalls(list) {
   const items = list.map((x) => ({ guid: x.guid, a: [x.a[0], x.a[1]], b: [x.b[0], x.b[1]] }));
-  return op((w) => {
+  return op((w) => reshapeWallsIn(w, items));
+}
+
+/** The body of reshapeWalls inside a running writer. */
+export function reshapeWallsIn(w, items) {
     const before = readWalls(w);
     let ops0 = readOpenings(w, null, before);
     const drop = [], storeys = new Set();
@@ -106,5 +192,4 @@ export function reshapeWalls(list) {
     settleFor(w, [...storeys], [...guids]);
     const ids = items.map((it) => w.byGuid(it.guid));
     return { id: ids[0], ids };
-  });
 }

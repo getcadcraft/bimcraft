@@ -31,16 +31,18 @@
 import { op } from './model-ops.js';
 import { ids } from './ifc-util.js';
 import { readLevels } from './model-levels.js';
+import { cleanTurn } from './plan-turn.js';   // MW.246: a copy keeps its own turn
 import { readPlanViews, readTemplates, readCallouts, effectiveView, parseViewKey, cropOf, CALLOUTS_PSET, RANGE_DEFAULTS, RCP_DEFAULTS, nextViewId } from './views-model.js';
 import { readDrafting, addDraftingIn } from './drafting.js';
 import { readWallDimensions, saveWallDimensionIn } from './wall-dimensions.js';
 import { readPlanAnnos, savePlanAnnoIn } from './plan-annos.js';   // 0.12.2 FX.717
 import { readProjectedView } from './projected-views.js';
 import { readSectionLines } from './res-sheets.js';
-import { readViewPens, copyViewPensIn, VIEWPENS_PSET } from './pens.js';
+import { readViewPens, copyViewPensIn, readViewHands, effectiveHand, VIEWPENS_PSET } from './pens.js';
 import { PLAN_DETAILS } from './wall-plan-graphics.js';
 import { cleanStairSettings } from './stair-plan-graphics.js';   // MW.81
 import { placeBesideIn, dropViewsIn } from './view-folders.js';   // MW.75
+import { copyViewLookIn, readViewLooks, setLookIn } from './view-looks.js';   // MW.63: an own copy keeps the look its source shows
 
 export const COPY_MODES = ['own', 'linked'];
 const refuse = (key) => { throw Object.assign(new Error(key), { key }); };
@@ -59,8 +61,9 @@ function cleanPlanRange(r, kind) {
   const list = (a) => (Array.isArray(a) ? a.map(String).filter(Boolean).slice(0, 5000) : []);
   return {
     cut: fin(r?.cut, D.cut), top: fin(r?.top, 0), bottom: fin(r?.bottom, 0), depth: fin(r?.depth, D.depth), scale: Math.max(0, Math.min(10000, Math.round(fin(r?.scale, 0)))),
-    detail: PLAN_DETAILS.includes(r?.detail) ? r.detail : 'coarse', stairs: cleanStairSettings(r?.stairs), crop: cropOf(r?.crop), underlay: String(r?.underlay || '').slice(0, 22),
+    ...cleanTurn(r), detail: PLAN_DETAILS.includes(r?.detail) ? r.detail : 'coarse', stairs: cleanStairSettings(r?.stairs), crop: cropOf(r?.crop), underlay: String(r?.underlay || '').slice(0, 22),
     hiddenClasses: list(r?.hiddenClasses).filter((c) => /^Ifc\w+$/.test(c)), hiddenGuids: list(r?.hiddenGuids), template: cleanName(r?.template || ''),
+    designChoice: r?.designChoice && typeof r.designChoice === 'object' ? Object.fromEntries(Object.entries(r.designChoice).filter(([k, x]) => k && typeof x === 'string').slice(0, 50)) : {},   // MW.286
   };
 }
 function cleanProjected(r) {
@@ -186,8 +189,9 @@ function copyAnnotationsIn(w, from, to) {
     const { id, guid, storey, geometry, issue, ...spec } = d;
     try { savePlanAnnoIn(w, { ...spec, view: to, level }); dims++; } catch (e) { /* an annotation whose element is gone is not copied */ }
   }
-  const pens = copyViewPensIn(w, from, to);
-  return { drafting, dims, pens };
+  const pens = copyViewPensIn(w, from, to, effectiveHand(from, { hands: readViewHands(w), callouts: readCallouts(w) }));   // MW.69: a callout that follows its parent's line style keeps it as a copy
+  const looks = copyViewLookIn(w, from, to);   // MW.63
+  return { drafting, dims, pens, looks };
 }
 function writeEntry(w, id, entry) {
   w.upsertPset(project(w), CALLOUTS_PSET, [[id, 'IFCTEXT', JSON.stringify(entry)]]);
@@ -270,6 +274,7 @@ export function deleteCopy(id) {
     w.upsertPset(pj, CALLOUTS_PSET, [[id, 'IFCTEXT', '']]);
     dropViewsIn(w, [key]);   // MW.75
     if (readViewPens(w).has(key)) w.upsertPset(pj, VIEWPENS_PSET, [[key, 'IFCTEXT', '']]);
+    if (readViewLooks(w).has(key)) setLookIn(w, key, null);   // MW.63
     return { id: null, ids: [], removed: drop.length };
   });
 }

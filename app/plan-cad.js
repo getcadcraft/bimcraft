@@ -21,6 +21,7 @@
  * Not written: pictures, the white masks under door and window symbols (a CAD file has no "white"), a crop region's clip (the
  * whole view is written), the sheets' title blocks and schedules (the set PDF has them).
  */
+import { turnScene, northArrow } from './plan-turn.js';   // MW.246
 import { writeDwg } from './dwg/write.js';
 import { modelDxf } from './plan-dxf.js';
 import { layerPrimitives, colorRgb } from './wall-plan-graphics.js';
@@ -32,6 +33,7 @@ import { penMm, penRgb, sheetFor } from './model-pdf.js';
 import { annoMm, annoPt, annoK } from './anno-scale-bim.js';
 import { isMetric } from './model-units.js';
 import { annoItems } from './plan-annos-items.js';   // 0.12.2 FX.717
+import { outsideMasks } from './drafting.js';   // MW.236
 
 /** The formats offered: key → { version (DWG), label, ext }. 'dwg' is the default. */
 export const CAD_FORMATS = {
@@ -235,7 +237,7 @@ class CadOut {
 
 /** One plan into `out`, as model-pdf.js planPdf draws it. kindOf(guid) → 'door' | 'window' | null names a symbol's layer. */
 function drawPlan(out, scene, { kindOf = null } = {}) {
-  const sc = scene || {};
+  const sc = turnScene(scene) || {};   // MW.246: the file holds the turned geometry, as seen
   const pen = (p, w0) => (p ? { lw: p.w ? penMm(p.w) : w0, rgb: p.color ? rgbInt(penRgb(p.color)) : null, dash: penDash(p.dash) } : { lw: w0 });
   if (sc.underlay?.segs?.length) out.segs(sc.underlay.segs, 'A-UNDR', { lw: 0.13 });
   for (const x of sc.grids || []) out.line(x.a, x.b, 'A-GRID');
@@ -272,11 +274,18 @@ function drawPlan(out, scene, { kindOf = null } = {}) {
     for (const l of s.thin || []) out.segs(l, layer, { lw: 0.18 });
     for (const l of s.dashed || []) out.segs(l, layer, { lw: 0.18, dash: [1.5, 1] });
   }
-  for (const d of sc.drafting || []) {
+  let solidUnder = false;
+  for (const [i, whole] of (sc.drafting || []).entries()) {
+    // MW.236: what a later masking region covers is cut out of the lines; a white fill is written only where there is something solid
+    // or a model for it to cover (a drafting view of lines and hatch needs none)
+    const d = outsideMasks(sc.drafting, i);
+    if (whole.mask && (solidUnder || !sc.draftingView)) out.hatch(whole.rings, 'A-DETL-MASK', { rgb: 0xffffff });
+    if (whole.solid) solidUnder = true;
     const rgb = d.pen?.color ? rgbInt(penRgb(d.pen.color)) : null;
     if (d.solid && d.rings) out.hatch(d.rings, 'A-DETL-PATT', { rgb: rgb ?? grayRgb(0.6) });
     if (d.segs?.length) out.segs(d.segs, d.kind === 'hatch' ? 'A-DETL-PATT' : 'A-DETL', { lw: 0.13, rgb });
-    for (const l of d.lines || []) if (l.length > 1) out.poly(l, !!d.closed, d.kind === 'hatch' ? 'A-DETL-PATT' : 'A-DETL', { lw: d.pen?.w ? penMm(d.pen.w) : d.kind === 'hatch' ? 0.18 : 0.25, rgb, dash: penDash(d.pen?.dash) });
+    if (d === whole && d.arc) { out.arc(d.arc.c, d.arc.r, d.arc.a0, d.arc.a1, 'A-DETL', { lw: d.pen?.w ? penMm(d.pen.w) : 0.25, rgb }); continue; }   // MW.562: a true ARC / CIRCLE (a masking region over it cuts the chords instead)
+    if (!d.noEdge) for (const l of d.lines || []) if (l.length > 1) out.poly(l, !!d.closed, d.kind === 'hatch' ? 'A-DETL-PATT' : 'A-DETL', { lw: d.pen?.w ? penMm(d.pen.w) : d.kind === 'hatch' ? 0.18 : 0.25, rgb, dash: penDash(d.pen?.dash) });
   }
   for (const lb of sc.labels || []) out.text(lb.text, lb.p, annoMm('text'), 'A-ANNO-TEXT', { rot: (lb.rot || 0) * Math.PI / 180 });
   for (const d of sc.dims || []) {
@@ -294,6 +303,13 @@ function drawPlan(out, scene, { kindOf = null } = {}) {
     const L = Math.hypot(x.b[0] - x.a[0], x.b[1] - x.a[1]) || 1, u = [(x.b[0] - x.a[0]) / L, (x.b[1] - x.a[1]) / L], R = out.view * 3.5 * annoK('grid');
     if (x.bubbles !== 'end') out.bubble([x.a[0] - u[0] * R, x.a[1] - u[1] * R], x.tag);
     if (x.bubbles !== 'start') out.bubble([x.b[0] + u[0] * R, x.b[1] + u[1] * R], x.tag);
+  }
+  // MW.246: the north mark of a turned view, above its top right corner, sized for the view's scale
+  if (sc.north) {
+    const bb = sheetFor(sc).bb, A = northArrow(sc.north), R = out.view * 5, cx = bb.x1 - R * 2, cy = bb.y1 + R * 2, at = ([x, y]) => [cx + x * R, cy + y * R];
+    out.poly(A.shaft.map(at), false, 'A-ANNO-TEXT');
+    out.poly(A.head.map(at), true, 'A-ANNO-TEXT');
+    out.text('N', at(A.letter), annoMm('title'), 'A-ANNO-TEXT', { va: 'middle', bold: true });
   }
   if (sc.crop) out.count('crop');
 }

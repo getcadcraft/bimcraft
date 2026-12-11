@@ -268,31 +268,37 @@ export function render(template, src, { decimals = 2 } = {}) {
     const body = run(n.body, ctx), shown = [];
     for (const raw of body.split(/\r?\n/)) {
       const line = raw.trim();
-      if (!line || line[0] === '#') continue;
-      if (shown.length >= LIMITS.calcRows) { warn(w('sx.su889.warn.toolong')); break; }
+      if (!line) continue;
+      if (line[0] === '#') { if (src.calcCapture) shown.push({ note: line.replace(/^#+\s*/, '') }); continue; }   // MW.565: a note line is kept for a sheet's table, never in a document
+      if (shown.filter((r) => !r.note).length >= LIMITS.calcRows) { warn(w('sx.su889.warn.toolong')); break; }
       const m = /^([\p{L}_][\p{L}\p{N}_]*)\s*=\s*(.+)$/u.exec(line);
-      if (!m) { warn(w('sx.su889.warn.calcline', { text: line })); shown.push({ name: '', formula: line, text: '[?]' }); continue; }
+      if (!m) { warn(w('sx.su889.warn.calcline', { text: line })); shown.push({ name: '', formula: line, text: '[?]', err: 'not a calculation' }); continue; }   // i18n-ignore: shown only on a sheet's table, beside the line
       let bad = false;
       const formula = m[2].replace(/\[([^\[\]]+)\]/g, (all, inner) => {
         const t = termOf(inner, ctx);
-        if (!Number.isFinite(t.n)) { bad = true; warn(w('sx.su889.warn.unknown', { text: all })); return '0'; }
+        if (!Number.isFinite(t.n)) { bad = true; shown.why = all; warn(w('sx.su889.warn.unknown', { text: all })); return '0'; }
         return '(' + String(Number(t.n.toPrecision(15))) + (t.u ? ' ' + t.u.replace(/²/g, '^2').replace(/³/g, '^3') : '') + ')';   // the engine reads m^2, not m² (a superscript is a letter to it)
       });
-      if (bad) { shown.push({ name: m[1], formula: m[2], text: missing(m[2]) }); continue; }
+      if (bad) { shown.push({ name: m[1], formula: m[2], text: missing(m[2]), err: 'unknown ' + shown.why }); continue; }   // i18n-ignore: the reason is the engine's own kind of text
       try { eng.setRow(sheet, null, { name: m[1], expr: formula }); shown.push({ name: m[1], formula: m[2], text: null }); }
-      catch (e) { warn(w('sx.su889.warn.calcrow', { name: m[1], error: e.message })); shown.push({ name: m[1], formula: m[2], text: missing(e.message) }); }
+      catch (e) { warn(w('sx.su889.warn.calcrow', { name: m[1], error: e.message })); shown.push({ name: m[1], formula: m[2], text: missing(e.message), err: String(e.message) }); }
     }
-    if (!shown.length) return '';
+    if (!shown.some((r) => !r.note)) { if (Array.isArray(src.calcCapture)) src.calcCapture.push({ title, rows: shown.map((r) => ({ note: r.note })) }); return ''; }
     const res = eng.evaluate();
-    const rows = shown.map((r) => {
-      let out = r.text;
+    const plain = [];   // MW.565: the same rows as plain text, for a sheet: { name, formula, text, error } | { note }
+    const rows = [];
+    for (const r of shown) {
+      if (r.note) { plain.push({ note: r.note }); continue; }
+      let out = r.text, shownText = '', err = r.err || '';
       if (out === null) {
         const x = res.get(sheet + '.' + r.name);
-        if (x && x.ok) out = esc(String(x.text).replace(/\^2\b/g, '²').replace(/\^3\b/g, '³'));   // the engine writes m^2: the page says m²
-        else { const msg = x?.error?.message || ''; warn(w('sx.su889.warn.calcrow', { name: r.name, error: msg })); out = missing(msg || r.name); }
+        if (x && x.ok) { shownText = String(x.text).replace(/\^2\b/g, '²').replace(/\^3\b/g, '³'); out = esc(shownText); }   // the engine writes m^2: the page says m²
+        else { const msg = x?.error?.message || ''; err = msg || r.name; warn(w('sx.su889.warn.calcrow', { name: r.name, error: msg })); out = missing(msg || r.name); }
       }
-      return [esc(r.name), esc(r.formula), out];
-    });
+      plain.push({ name: r.name, formula: r.formula, text: shownText, error: err });
+      rows.push([esc(r.name), esc(r.formula), out]);
+    }
+    if (Array.isArray(src.calcCapture)) src.calcCapture.push({ title, rows: plain });
     return '\n\n' + (title ? '**' + esc(title) + '**\n\n' : '') + table(['Name', 'Formula', 'Result'].map((x) => x), rows, ['l', 'l', 'r']).trim() + '\n\n';   // i18n-ignore: template output, like the other tables
   }
 
@@ -434,4 +440,16 @@ export function render(template, src, { decimals = 2 } = {}) {
 }
 
 // ------------------------------------------------------------------------------------------------ Markdown → blocks
+/**
+ * MW.565: the same calculation as a {{#calc}} block, for a drawing sheet: the lines of a calc set (`name = formula`, `# note`) worked out against the
+ * model with the same engine and the same [terms]. → { rows: [{ name, formula, text, error } | { note }], error } ; text is the result with its unit as the page shows it.
+ * The set's text is only ever parsed by the engine, never run as code; a `{{` in it is turned inert so it cannot reach the template reader.
+ */
+export function calcRows(text, src) {
+  if (typeof src.calc !== 'function') return { rows: [], error: 'no engine' };
+  const body = String(text ?? '').replace(/\{\{/g, '{ {').replace(/\}\}/g, '} }');
+  const capture = [];
+  try { render('{{#calc Sheet}}\n' + body + '\n{{/calc}}', { ...src, calcCapture: capture }); } catch (e) { return { rows: [], error: String(e.message || e) }; }
+  return { rows: capture[0]?.rows || [], error: '' };   // i18n-ignore: the caller shows its own words for an empty cause
+}
 export { inline, plainText, parseMarkdown };   // the parser is shared: lib/report/md-blocks.js (synced to ./report/)

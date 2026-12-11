@@ -49,6 +49,8 @@ function doorRecipe(type) {
   box(0, y0, 0, f, y1, H, 'frame'); box(sub(W, f), y0, 0, W, y1, H, 'frame'); box(f, y0, sub(H, f), sub(W, f), y1, H, 'frame');
   const ly0 = iff(POS, sub(y1, LEAF), y0), ly1 = iff(POS, y1, add(y0, LEAF));
   if (type.garage) box(f, -LEAF / 2, 0, sub(W, f), LEAF / 2, top, 'garage');
+  else if (type.pivot) box(f, -LEAF / 2, 0, sub(W, f), LEAF / 2, sub(top, 3), 'leaf');
+  else if (type.revolving) { box(f, -LEAF / 2, 0, sub(W, f), LEAF / 2, top, 'glass'); box(sub(div(W, 2), LEAF / 2), div(neg(W), 2), 0, add(div(W, 2), LEAF / 2), div(W, 2), top, 'glass'); }
   else if (type.slide) {
     params.push(P('Half', 'length', 0, add(div(inner, 2), 25)));
     const half = 'Half';
@@ -88,6 +90,7 @@ function windowRecipe(type) {
   params.push(P('Y0', 'length', 0, iff(POS, sub(div(T, 2), d), div(neg(T), 2))));
   params.push(P('Y1', 'length', 0, add('Y0', d)));
   params.push(P('GlassY', 'length', 0, div(add('Y0', 'Y1'), 2)));
+  if (type.tiltturn) params.push({ key: 'RightHand', kind: 'yesno', value: 0 });   // 0.14 MW.221: its type says which way the sash moves
   const y0 = 'Y0', y1 = 'Y1', gy = 'GlassY';
   const solids = [];
   const box = (x0, by0, z0, x1, by1, z1, style) => solids.push({ id: 's' + (solids.length + 1), op: 'box', x0: ex(x0), y0: ex(by0), z0: ex(z0), x1: ex(x1), y1: ex(by1), z1: ex(z1), style });
@@ -225,7 +228,7 @@ export const STARTER_FIXTURES = ['fam-wc', 'fam-lavatory', 'fam-kitchensink', 'f
 function fixtureRecipe(key) {
   /* i18n-ignore-start: the fixtures' expressions and connector keys (code, not words) */
   const box = (id, part, x0, y0, z0, x1, y1, z1, style = 'ceramic') => ({ id, name: tr('fam.part.' + part), op: 'box', x0, y0, z0, x1, y1, z1, style });
-  const conn = (id, system, x, y, z, dir, size, flow) => ({ id, name: tr(system === 'cw' ? 'fam.part.water' : 'fam.part.drain'), domain: 'pipe', system, x, y, z, dir, size, flow });
+  const conn = (id, system, x, y, z, dir, size, flow) => ({ id, name: tr(system === 'cw' || system === 'hw' ? 'fam.part.water' : 'fam.part.drain'), domain: 'pipe', system, x, y, z, dir, size, flow });
   // a bowl or basin: a block with its inside cut out (Rim thick all round, Bowl deep)
   const basin = (W, D, z0, z1) => [box('s1', 'basin', '(-' + W + ' / 2)', '0', z0, '(' + W + ' / 2)', D, z1),
     box('s2', 'bowl', '(-' + W + ' / 2 + Rim)', 'Rim', '(' + z1 + ' - Bowl)', '(' + W + ' / 2 - Rim)', '(' + D + ' - Rim)', '(' + z1 + ' + 1)')];
@@ -244,7 +247,7 @@ function fixtureRecipe(key) {
     params: [P('Width', 'length', 500), P('Depth', 'length', 450), P('Height', 'length', 850), P('Rim', 'length', 20), P('Bowl', 'length', 150)],
     solids: [...basin('Width', 'Depth', '(Height - 180)', 'Height'), box('s3', 'pedestal', '-90', '(Depth - 250)', '0', '90', '(Depth - 60)', '(Height - 180)')],
     booleans: [{ id: 'b1', op: 'difference', a: 's1', b: 's2' }],
-    connectors: [conn('c1', 'san', '0', 'Depth', '500', '+y', '40', 'out'), conn('c2', 'cw', '0', 'Depth', '(Height - 250)', '+y', '20', 'in')],
+    connectors: [conn('c1', 'san', '0', 'Depth', '500', '+y', '40', 'out'), conn('c2', 'cw', '0', 'Depth', '(Height - 250)', '+y', '20', 'in'), conn('c3', 'hw', '-100', 'Depth', '(Height - 250)', '+y', '20', 'in')],
   };
   if (key === 'fam-kitchensink') return {
     fixture: 'sink', ifc: { class: 'IfcSanitaryTerminal', predefined: 'SINK' },
@@ -252,14 +255,14 @@ function fixtureRecipe(key) {
     solids: [box('s1', 'cabinet', '(-Width / 2)', '0', '0', '(Width / 2)', 'Depth', '(Height - 30)', 'wood'), box('s2', 'top', '(-Width / 2)', '0', '(Height - 30)', '(Width / 2)', 'Depth', 'Height', 'metal'),
       box('s3', 'bowl', '-250', 'Rim', '(Height - Bowl)', '250', '(Depth - Rim)', '(Height + 1)', 'metal')],
     booleans: [{ id: 'b1', op: 'difference', a: 's2', b: 's3' }],
-    connectors: [conn('c1', 'san', '0', 'Depth', '500', '+y', '50', 'out'), conn('c2', 'cw', '100', 'Depth', '600', '+y', '20', 'in')],
+    connectors: [conn('c1', 'san', '0', 'Depth', '500', '+y', '50', 'out'), conn('c2', 'cw', '100', 'Depth', '600', '+y', '20', 'in'), conn('c3', 'hw', '-100', 'Depth', '600', '+y', '20', 'in')],
   };
   if (key === 'fam-shower') return {
     fixture: 'shower', ifc: { class: 'IfcSanitaryTerminal', predefined: 'SHOWER' },
     params: [P('Width', 'length', 900), P('Depth', 'length', 900), P('Tray', 'length', 40), P('HeadHeight', 'length', 2100)],
     solids: [box('s1', 'tray', '(-Width / 2)', '0', '0', '(Width / 2)', 'Depth', 'Tray'), { id: 's2', name: tr('fam.part.head'), op: 'sweep', path: [['0', 'Depth', 'HeadHeight'], ['0', '(Depth - 250)', 'HeadHeight']], radius: '12', style: 'metal' }],
     booleans: [],
-    connectors: [conn('c1', 'san', '0', '(Depth / 2)', '0', '-z', '40', 'out'), conn('c2', 'cw', '0', 'Depth', 'HeadHeight', '+y', '20', 'in')],
+    connectors: [conn('c1', 'san', '0', '(Depth / 2)', '0', '-z', '40', 'out'), conn('c2', 'cw', '0', 'Depth', 'HeadHeight', '+y', '20', 'in'), conn('c3', 'hw', '-100', 'Depth', 'HeadHeight', '+y', '20', 'in')],
   };
   if (key === 'fam-bathtub') return {
     fixture: 'bath', ifc: { class: 'IfcSanitaryTerminal', predefined: 'BATH' },
@@ -267,14 +270,14 @@ function fixtureRecipe(key) {
     solids: [box('s1', 'tub', '(-Width / 2)', '0', '0', '(Width / 2)', 'Depth', 'Height'),
       box('s2', 'recess', '(-Width / 2 + Wall)', 'Wall', 'Floor', '(Width / 2 - Wall)', '(Depth - Wall)', '(Height + 1)')],
     booleans: [{ id: 'b1', op: 'difference', a: 's1', b: 's2' }],
-    connectors: [conn('c1', 'san', '(-Width / 2 + 150)', '(Depth / 2)', '0', '-z', '40', 'out'), conn('c2', 'cw', '(Width / 2 - 150)', 'Depth', '(Height + 100)', '+y', '20', 'in')],
+    connectors: [conn('c1', 'san', '(-Width / 2 + 150)', '(Depth / 2)', '0', '-z', '40', 'out'), conn('c2', 'cw', '(Width / 2 - 150)', 'Depth', '(Height + 100)', '+y', '20', 'in'), conn('c3', 'hw', '(Width / 2 - 250)', 'Depth', '(Height + 100)', '+y', '20', 'in')],
   };
   return {
     fixture: 'laundry', ifc: { class: 'IfcSanitaryTerminal', predefined: 'SINK' },
     params: [P('Width', 'length', 600), P('Depth', 'length', 550), P('Height', 'length', 850), P('Rim', 'length', 40), P('Bowl', 'length', 300)],
     solids: [...basin('Width', 'Depth', '0', 'Height')],
     booleans: [{ id: 'b1', op: 'difference', a: 's1', b: 's2' }],
-    connectors: [conn('c1', 'san', '0', 'Depth', '450', '+y', '40', 'out'), conn('c2', 'cw', '0', 'Depth', '(Height + 200)', '+y', '20', 'in')],
+    connectors: [conn('c1', 'san', '0', 'Depth', '450', '+y', '40', 'out'), conn('c2', 'cw', '0', 'Depth', '(Height + 200)', '+y', '20', 'in'), conn('c3', 'hw', '-100', 'Depth', '(Height + 200)', '+y', '20', 'in')],
   };
   /* i18n-ignore-end */
 }

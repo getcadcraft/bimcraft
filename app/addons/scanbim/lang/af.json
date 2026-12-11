@@ -76,5 +76,10 @@
   "preview.label": "Wys skandeervoorstelle",
   "preview.clear": "Verwyder skandeervoorstelle",
   "accept.label": "Mure, openings en vloere uit 'n skandering",
-  "disclaimer": "Dit is voorstelle uit 'n skandering, om teen die gebou na te gaan. Slegs reglynige kamers word gelees. 'n Skaduwee in die skandering lyk soos 'n opening, en 'n muur wat van een kant gesien word, het geen meetbare dikte nie. Nie 'n opmeting nie."
+  "disclaimer": "Dit is voorstelle uit 'n skandering, om teen die gebou na te gaan. Slegs reglynige kamers word gelees. 'n Skaduwee in die skandering lyk soos 'n opening, en 'n muur wat van een kant gesien word, het geen meetbare dikte nie. Nie 'n opmeting nie.",
+  "act.proposeall": "Stel elke vloer voor",
+  "sec.ceilings": "Plafonne",
+  "col.ceiling": "Plafon",
+  "done.proposeall": "{n} vloere gelees: {w} mure, {o} openings, {f} vloere en {c} plafonne voorgestel. Niks is nog getekend nie.",
+  "all.note": "Aanvaar gemerkte tekening trek al {n} vloere in een Ontdoen-stap. Kies 'n vloer hierbo om sy voorstelle te kontroleer."
 }

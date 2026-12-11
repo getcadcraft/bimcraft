@@ -3,7 +3,7 @@ title: Rooms, floors, ceilings and roofs
 summary: Rooms appear as walls close them; give a room or the whole building a floor and a ceiling, and put a hip or gable roof on the walls. They all follow when the walls move.
 section: tasks
 order: 19
-keywords: room, rooms, space, area, perimeter, floor, slab, subfloor, ceiling, roof, hip roof, gable roof, pitch, overhang, eave, ridge, valley, 6/12
+keywords: room, rooms, space, area, perimeter, floor, slab, subfloor, ceiling, roof, hip roof, gable roof, pitch, overhang, eave, ridge, valley, 6/12, beam and block, beam-and-block, block and beam, infill block, precast beam, topping
 ---
 
 ## What you'll do
@@ -74,6 +74,8 @@ On the ceiling plan the welded seams are drawn as dashed lines where the panel g
 3. Choose the **Ends**: **Hip roof** (every side slopes), **Gables on the short sides** or **Gables on the long sides** (a building with four sides), or **Shed**.
 4. Point inside the building: the eave and the ridge show on the plan. Click.
 
+Set **Shape** to **Barrel** for an arched roof over a rectangle of walls, or **Mansard** for two slopes a side (see [Roofs](topic:roofs)); a roof plane or a barrel can also be glazed, panes between bars.
+
 The roof sits on top of the walls, on the level above them, and its underside meets the outside face of the walls. Gable ends are filled with a gable wall as thick as the wall below. An L-, T- or U-shaped building gets a hip roof whose wings meet in valleys.
 
 ## A floor built of joists
@@ -90,14 +92,15 @@ An access hatch can be cut in a ceiling or a floor: see [Access hatches in ceili
 
 ## Beam-and-block floors
 
-A ground floor can be built of precast beams with infill blocks between them and a topping poured over. In **Properties** set **Construction** to **Beam and block**. The floor stays one slab: its thickness is the topping plus the deeper of the beam and the block, so every section, schedule and room height that reads it stays right.
+A ground floor can be built of precast beams with infill blocks between them and a topping poured over. In **Properties** (or in the Floor tool's row, before you place the floor) set **Construction** to **Beam and block**. In the Floor tool's row the thickness box then shows what the starting figures make and is not typed in. The floor stays one slab: its thickness is the topping plus the deeper of the beam and the block, so every section, schedule and room height that reads it stays right. A floor you drew by outline takes its construction in **Properties**.
 
 **This counts and draws. It does not check span, load or deflection: the beam maker's tables do that.** Every starting figure is ours, **not from a maker or a standard**: beam 125 wide and 150 deep, 100 bearing at each end, block 440 across the gap, 215 along the beam and 100 deep, topping 50, smallest strip for cut blocks 50, order lengths in steps of 50 (all in mm; round inch figures in feet and inches). Type your own over each one.
 
 - **What is laid.** Beams run the way **Beams run at** says (degrees from the x axis; the starting direction is across the shorter side, so the beams span the short way). They lie at centers of a beam width plus a block length. **First beam's center from the edge** (the starting figure is half a beam width) is measured from the low edge of the outline's box, across the beams; at 90 degrees that edge is the one with the larger x. Each beam is cut at the outline and where its center line meets an opening, so a stair hole across three beams cuts them in two.
-- **What is counted.** Beams by the length to order: the clipped length plus the bearing at both ends, rounded up to the step. Blocks in each bay between two neighboring beams: the bay's length divided by the block width; the whole ones, and one cut block for what is left. The strip between the last beam and the edge: a clear width of the smallest strip or more (and less than a block) is cut blocks, all counted as cut; a narrower one is filled with topping to the full depth. **Topping** is the floor area times the topping thickness plus those filled strips. The **weight** per square meter is an upper figure: a beam is taken as its full width times its depth, a cut block as a whole one.
+- **What is counted.** Beams by the length to order: the clipped length plus the bearing at both ends, rounded up to the step. Blocks in each bay between two neighboring beams: the bay's length divided by the block width; the whole ones, and one cut block for what is left. The strip between the last beam and the edge: a clear width of the smallest strip or more (and less than a block) is cut blocks, all counted as cut; a narrower one is filled with topping to the full depth. A strip as wide as a block or wider (still too narrow for another beam) is counted as one row of blocks along it; the width left over is neither counted nor drawn, so move the first beam or change the sizes if that matters. **Topping** is the floor area times the topping thickness plus those filled strips. The **weight** per square meter is an upper figure: a beam is taken as its full width times its depth, a cut block as a whole one.
 - **5.00 by 4.00 m, starting figures.** The beams run the 4.00 m way: 9 beams, each ordered at 4.20 m (4000 + 2 x 100); 8 bays of 18 whole blocks and 1 cut, and the 355 mm strip at the edge as 19 cut: 144 whole, 27 cut; topping 1.000 m3. Turn the direction to 0 and the beams run the 5.00 m way: 7 beams ordered at 5.20 m.
 - **Beams in 3D** draws every beam as its own solid; without it the beam-and-block zone is one block under the topping.
+- **In section.** Draw a section line through the floor and open **Sheets** (see [Sheets](topic:sheets)). In that section a floor cut across its beams shows the topping, each beam (concrete hatch) and the blocks between them (cross hatch), at the same positions the plan lines and the counts use. Cut along the beams it shows one band: concrete where the section line runs inside a beam, block where it runs between two. A beam is drawn as a rectangle of its width and depth, not a maker's profile, with the tops of beams and blocks level under the topping. The hatching is on the sheets; a section opened in the drawing area to edit shows the floor in plain shading.
 - **Catalog.** **Load a catalog...** reads a CSV file: a first line with the column names `name`, `beamWidth`, `beamDepth`, `blockLength`, `blockWidth`, `blockDepth` and, if you like, `maxSpan` (any order, any capital letters, `,` or `;` between, sizes in mm, at most 500 rows). For example:
 
 ```
@@ -108,7 +111,7 @@ C,150,200,500,215,140,6000
 ```
 
   A row that cannot be read is left out and its line number is shown; the good rows load. Pick a row and the settings change and the counts follow. If a row has a `maxSpan`, Properties says how many beams are longer than it; nothing else is checked. The rows are kept in this browser only, not in the project: the floor keeps the settings you picked, not the list.
-- Properties shows the beams by length to order, the blocks whole and cut, the topping in m3, and the weight. The file carries them in the floor's property set and quantities (`CadCraft_FloorFrame`, `CadCraft_FloorFrameQuantities`). The **Beam-and-block floors** schedule lists them for each floor, with a second table of beams by length over the whole project.
+- Properties shows the beams by length to order, the blocks whole and cut, the topping in m3, and the weight. The file carries them in the floor's property set and quantities (`CadCraft_FloorFrame`, `CadCraft_FloorFrameQuantities`). With **Draw** on, **Schedules** in the left panel has **Beam-and-block floors**, one row for each floor with totals, and **Beams by length to order** over the whole project.
 - An older version of the program opens such a file and shows the floor as a plain slab.
 - Not done: doubled beams under walls, trimming beams round large openings, insulated blocks as a layer of their own.
 

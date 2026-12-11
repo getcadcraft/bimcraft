@@ -5,12 +5,15 @@
  */
 import { hatchSegments } from './drafting.js';
 import { layerPrimitives, PLAN_DETAILS } from './wall-plan-graphics.js';
-import { readWalls } from './model-walls.js';
-import { readOpenings } from './model-openings.js';
+import { readWalls, wallShapeHooks } from './model-walls.js';
+import { atCut, headOutline, headSpanAt } from './opening-heads.js';   // MW.266
+import { readOpenings, readNiches } from './model-openings.js';
+import { recessedFaces, outsideRecesses } from './niche-section.js';   // MW.46: a section through a niche
 import { mul4, inv4 } from './ifc-util.js';
 import { isSketchWall, SKETCH_BAND } from './wall-plan-graphics.js';   // 0.10 BK.15
 import { segDist } from './model-plan.js';
 import { dot2 as dot } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
+import { beamBlockFloors } from './beam-block-section.js';   // 0.13 MW.108
 
 const rect = (a, b, lo, hi) => [[Math.min(a,b),lo],[Math.max(a,b),lo],[Math.max(a,b),hi],[Math.min(a,b),hi]];
 const finite = a => a.every(Number.isFinite);
@@ -55,13 +58,20 @@ export function wallSurfaceEdges(wall, openings) {
   for(const t of [-wall.t/2,wall.t/2]) {
     for(const h of [z,top]) {
       let spans=[[0,L]];
-      for(const o of ops)if(h>=o.sill&&h<=o.sill+o.height)spans=spans.flatMap(([a,b])=>[[a,Math.min(b,o.offset)],[Math.max(a,o.offset+o.width),b]]).filter(([a,b])=>b>a);
+      for(const raw of ops)if(h>=raw.sill&&h<=raw.sill+raw.height){const o=raw.head?atCut(raw,h):raw;if(o)spans=spans.flatMap(([a,b])=>[[a,Math.min(b,o.offset)],[Math.max(a,o.offset+o.width),b]]).filter(([a,b])=>b>a);}
       for(const [a,b]of spans)edges.push([P(a,t,h),P(b,t,h)]);
     }
     for(const s of [0,L])edges.push([P(s,t,z),P(s,t,top)]);
     for(const o of ops) {
       const a=o.offset,b=o.offset+o.width,lo=Math.max(z,o.sill),hi=Math.min(top,o.sill+o.height);
       if(hi<=lo)continue;
+      if(o.head) {   // MW.266: the outline of a shaped head (an edge lying in the wall's own base or top is not drawn twice)
+        const q=headOutline(o.head.kind,o.width,o.height,o.head);
+        q.forEach((p0,i)=>{const p1=q[(i+1)%q.length],h0=o.sill+p0[1],h1=o.sill+p1[1];
+          if((h0<=z+1e-6&&h1<=z+1e-6)||(h0>=top-1e-6&&h1>=top-1e-6))return;
+          edges.push([P(a+p0[0],t,Math.min(top,Math.max(z,h0))),P(a+p1[0],t,Math.min(top,Math.max(z,h1)))]);});
+        continue;
+      }
       edges.push([P(a,t,lo),P(a,t,hi)],[P(b,t,lo),P(b,t,hi)]);
       if(lo>z)edges.push([P(a,t,lo),P(b,t,lo)]);
       if(hi<top)edges.push([P(a,t,hi),P(b,t,hi)]);
@@ -82,17 +92,19 @@ export function sectionModel(w, storey, keyBase = 0) {
     return { ...wall, key: keyBase + wall.id, a:P(wall.a), b:P(wall.b),
       z:T[14] + wall.baseOffset, frameUnsupported: Math.abs(T[2])+Math.abs(T[6])+Math.abs(T[8])+Math.abs(T[9])+Math.abs(T[10]-1)>1e-8 };
   });
-  const ops = openings.map(o => {
+  const holes = wallShapeHooks()?.openings?.(w, originals) || [];   // MW.266: holes with no door or window are cut and drawn too
+  const ops = [...openings, ...holes].map(o => {
     const T = mul4(I, w.storeyWorld(o.storey));
     return {...o,sill:o.sill+T[14]};
   });
-  return {walls,openings:ops};
+  const niches = readNiches(w, null, originals).map(o => ({...o,sill:o.sill+mul4(I, w.storeyWorld(o.storey))[14]}));   // MW.46
+  return {walls,openings:ops,niches,floors:beamBlockFloors(w,storey,keyBase)};
 }
 
 /** Replaces only supported mesh cut faces; leaves projected visibility untouched.
  * station includes jambs (closed intervals); sill/head bound the open void.
  */
-export function wallSectionGraphics(view, walls, openings, materials, {dir,cut,detail='coarse',scale=50,box=null}={}) {
+export function wallSectionGraphics(view, walls, openings, materials, {dir,cut,detail='coarse',scale=50,box=null,niches=[]}={}) {
   if (!PLAN_DETAILS.includes(detail)) throw new Error('Invalid section detail')   // i18n-ignore: a programming error (callers pass PLAN_DETAILS);
   const warnings = [...(view.warnings || [])], cuts = [...view.cuts], right = [dir[1],-dir[0]];
   if (!cut) return {...view,detail,warnings}; // elevations NEVER expose hidden layers
@@ -116,16 +128,27 @@ export function wallSectionGraphics(view, walls, openings, materials, {dir,cut,d
     const hosted = openings.filter(o=>o.wall===wall.id);
     if(hosted.some(o=>!finite([o.offset,o.width,o.sill,o.height])||o.width<=0||o.height<=0||o.offset<0||o.offset+o.width>L+0.005)) {warn('invalid-opening');continue;}
     let spans = [[wall.z??wall.baseOffset??0,(wall.z??wall.baseOffset??0)+wall.height]];
+    const without=(lo,hi)=>{spans=spans.flatMap(([a,b])=>[[a,Math.min(b,lo)],[Math.max(a,hi),b]]).filter(([a,b])=>b>a+1e-9);};
     for(const o of hosted) if(s>=o.offset-1e-7&&s<=o.offset+o.width+1e-7) {
-      spans=spans.flatMap(([a,b])=>[[a,Math.min(b,o.sill)],[Math.max(a,o.sill+o.height),b]]).filter(([a,b])=>b>a+1e-9);
+      const hole=headSpanAt(o.head,o.width,o.height,Math.min(o.width,Math.max(0,s-o.offset)));   // MW.266: as high as the head is here
+      if(hole)without(o.sill+hole[0],o.sill+hole[1]);
     }
+    // MW.266: where the cut passes a lintel, the wall's face stops for it (the lintel is cut as its own element)
+    for(const o of hosted) if(o.lintel&&s>=o.offset-o.lintel.bearing-1e-7&&s<=o.offset+o.width+o.lintel.bearing+1e-7) without(o.sill+o.height,o.sill+o.height+o.lintel.height);
     const c = dot([wall.a[0]+u[0]*s,wall.a[1]+u[1]*s],right), lateral = dot(n,right), sign=wall.extSide==='right'?-1:1;
     const cropRect = (a,b,lo,hi) => {
       const x0=Math.max(Math.min(a,b),box?.x0??-Infinity),x1=Math.min(Math.max(a,b),box?.x1??Infinity);
       const y0=Math.max(lo,box?.y0??-Infinity),y1=Math.min(hi,box?.y1??Infinity);
       return x1>x0&&y1>y0 ? rect(x0,x1,y0,y1) : null;
     };
-    const loops=spans.map(([a,b])=>cropRect(c-wall.t/2,c+wall.t/2,a,b)).filter(Boolean);
+    // MW.46: the niches the cut passes through, in this view's x: the face stops at the niche's back over its heights
+    const recesses=niches.filter(o=>o.wall===wall.id&&s>=o.offset-1e-7&&s<=o.offset+o.width+1e-7&&finite([o.sill,o.height,o.depth])&&o.depth>0&&o.depth<wall.t)
+      .map(o=>{const face=o.face==='right'?-1:1;return {lo:o.sill,hi:o.sill+o.height,side:face*Math.sign(lateral),back:c+face*(wall.t/2-o.depth)*lateral};});
+    const band=(a,b,lo,hi)=>{
+      if(!recesses.length)return [cropRect(a,b,lo,hi)].filter(Boolean);
+      return recessedFaces(Math.max(Math.min(a,b),box?.x0??-Infinity),Math.min(Math.max(a,b),box?.x1??Infinity),Math.max(lo,box?.y0??-Infinity),Math.min(hi,box?.y1??Infinity),recesses);
+    };
+    const loops=spans.flatMap(([a,b])=>band(c-wall.t/2,c+wall.t/2,a,b));
     const row={key,guid:wall.guid,cls:'IfcWall',loops,source:'authored-wall',detail,scale,layers:undefined,boundaries:[]};
     // 0.10 BK.15 (bk-r3-types-10): a sketch-stage wall (its type tagged LOD 100 or 200) is ONE hatched band in a section too, at every detail level
     const sketch=isSketchWall(wall);
@@ -136,7 +159,7 @@ export function wallSectionGraphics(view, walls, openings, materials, {dir,cut,d
       const boundaries=new Map();
       for(const [index,l] of layers.entries()) {
         const end=off-sign*l.t,mat=materialById.get(l.materialId),fill=l.kind==='cavity'?'none':mat.fill;
-        const polys=l.t?spans.map(([a,b])=>cropRect(c+off*lateral,c+end*lateral,a,b)).filter(Boolean):[];
+        const polys=l.t?spans.flatMap(([a,b])=>band(c+off*lateral,c+end*lateral,a,b)):[];
         const hatch=detail==='fine'&&['diagonal','crosshatch'].includes(fill)?polys.flatMap(p=>hatchSegments(p,[],fill==='crosshatch'?'cross':'diagonal',(scale||50)/75)):[];
         row.layers.push({index,materialId:l.materialId,kind:l.kind,core:!!l.core,thickness:l.t,from:c+off*lateral,to:c+end*lateral,polys,fill,color:mat?.color,fillColor:mat?.fillColor,hatch});
         if(index>0&&l.t>0&&!boundaries.has(off))boundaries.set(off,{offset:c+off*lateral});
@@ -145,7 +168,7 @@ export function wallSectionGraphics(view, walls, openings, materials, {dir,cut,d
       }
       for(const b of boundaries.values()) {
         const x=b.offset;
-        b.paths=spans.map(([a,z])=>[[x,Math.max(a,box?.y0??-Infinity)],[x,Math.min(z,box?.y1??Infinity)]]).filter(p=>p[1][1]>p[0][1]&&x>=(box?.x0??-Infinity)&&x<=(box?.x1??Infinity));
+        b.paths=(recesses.length?spans.flatMap(([a,z])=>outsideRecesses(x,a,z,recesses)):spans).map(([a,z])=>[[x,Math.max(a,box?.y0??-Infinity)],[x,Math.min(z,box?.y1??Infinity)]]).filter(p=>p[1][1]>p[0][1]&&x>=(box?.x0??-Infinity)&&x<=(box?.x1??Infinity));
         row.boundaries.push(b);
       }
     }
@@ -163,11 +186,11 @@ export function wallSectionGraphics(view, walls, openings, materials, {dir,cut,d
 /** Same paper primitives consumed by screen SVG, drawing PDF and sheet PDF.
  * White masks hide projected edges inside ALL cut bands, including cavities.
  */
-export function cutFaceItems(c, P, scale = c.scale) {
+export function cutFaceItems(c, P, scale = c.scale, look = null) {   // look (MW.63): the look's colour for this cut: one fill, the layers' fills give way
   const polys=c.loops.map(l=>l.map(P)),out=[];
-  out.push({t:'fill',polys,g:c.layers?1:/Geographic/.test(c.cls)?0.82:0.6});
+  out.push(look?{t:'fill',polys,g:1,color:look,look:true}:{t:'fill',polys,g:c.layers?1:/Geographic/.test(c.cls)?0.82:0.6});
   const graphic = c.layers && c.detail==='fine' && scale!==c.scale ? {...c,layers:c.layers.map(l=>({...l,hatch:['diagonal','crosshatch'].includes(l.fill)?l.polys.flatMap(p=>hatchSegments(p,[],l.fill==='crosshatch'?'cross':'diagonal',(scale||50)/75)):[]}))} : c;
-  if(c.layers)for(const it of layerPrimitives(graphic))out.push(it.t==='fill'?{...it,polys:it.polys.map(p=>p.map(P))}:{...it,pts:it.pts.map(P)});
+  if(c.layers)for(const it of layerPrimitives(graphic)){if(look&&it.t==='fill')continue;out.push(it.t==='fill'?{...it,polys:it.polys.map(p=>p.map(P))}:{...it,pts:it.pts.map(P)});}
   for(const pl of polys)out.push({t:'line',pts:[...pl,pl[0]],w:0.45,g:0});
   return out;
 }

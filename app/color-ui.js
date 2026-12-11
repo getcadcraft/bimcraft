@@ -19,6 +19,15 @@ export function mountColorBy(ctx) {
     return ST.propIx;
   }
   const fieldLabel = (f) => (f.group ? f.label : t('color.field.' + f.id));
+  // the 3D view and the open plan take the same colours: the plan listens for this event (model-planview.js reads the legend)
+  const paint = (m) => { ST.viewer?.setColors(m); window.dispatchEvent(new Event('bimcraft-look')); };
+  // MW.63: the 3D view's look is kept in the model (view-looks-ui.js): saved when the person changes it, not when it is restored
+  const keep3d = () => {
+    const vl = window.bimcraftViewLooks;
+    if (!vl) return;
+    if (isLook(ST.colorField) && ST.colorLegend) vl.save3d({ look: ST.colorLegend.look, keepGlass: ST.colorLegend.look === 'white' ? ST.colorLegend.keepGlass : false, ...(ST.colorScheme?.look ? { scheme: ST.colorScheme } : {}) });
+    else vl.save3d(null);
+  };
   const isLook = (id) => typeof id === 'string' && id.startsWith('look:');
   const valueLabel = (v) => (ST.colorField === 'cls' ? String(v).replace(/^Ifc/, '') : v);   // classes read as elsewhere: "Wall"
   function renderColor() {
@@ -37,6 +46,11 @@ export function mountColorBy(ctx) {
     sel.addEventListener('change', () => { if (sel.value) applyColor(sel.value); else colorOff(); });
     const off = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-color-off': '', disabled: !ST.colorField, onClick: colorOff }, t('color.off'));
     const kids = [el('p', { className: 'bc-muted' }, t('color.intro')), el('div', { className: 'bc-color-pick' }, el('label', {}, t('color.field'), sel), off)];
+    // MW.63: the look of the view in front (a plan, an elevation or a section): its own, kept in the model
+    const vl = window.bimcraftViewLooks, vk = vl?.openKey?.();
+    kids.push(el('div', { className: 'bc-color-view', 'data-color-view': '' },
+      el('label', {}, vk ? t('color.view.of', { view: vl.openName(vk) }) : t('color.view.title'), vk ? vl.control(vk) : el('select', { className: 'select-cc', disabled: true, 'data-view-look': '' }, el('option', {}, t('color.view.same')))),
+      el('p', { className: 'bc-muted' }, t(vk ? 'color.view.note' : 'color.view.none'))));
     // schemes (0.5 WL.5): save the colors as a file, open one a teammate saved
     kids.push(el('div', { className: 'bc-color-scheme' },
       el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-color-save': '', disabled: !ST.colorField || !ST.colorLegend, title: t('color.scheme.save.title'), onClick: saveScheme }, el('i', { className: 'bi bi-download', 'aria-hidden': 'true' }), ' ', t('color.scheme.save')),
@@ -65,8 +79,9 @@ export function mountColorBy(ctx) {
       const lg = ST.colorLegend.legend.map((l, j) => (j === i ? { ...l, color } : l));
       ST.colorScheme = lookSchemeOf({ ...ST.colorLegend, legend: lg });
       ST.colorLegend = applyLookScheme(index(), ST.colorScheme);
-      ST.viewer.setColors(ST.colorLegend.colorOf);
+      paint(ST.colorLegend.colorOf);
       renderColor();
+      keep3d();
       status(t('color.scheme.changed'), false, true);
       return;
     }
@@ -75,7 +90,7 @@ export function mountColorBy(ctx) {
     const legend = ST.colorLegend.legend.map((l, j) => (j === i ? { ...l, color } : l));
     ST.colorScheme = schemeOf({ ...ST.colorLegend, legend }, f);
     ST.colorLegend = applyScheme(ix, ST.colorScheme);
-    ST.viewer.setColors(ST.colorLegend.colorOf);
+    paint(ST.colorLegend.colorOf);
     renderColor();
     status(t('color.scheme.changed'), false, true);
   }
@@ -84,7 +99,8 @@ export function mountColorBy(ctx) {
     ST.lookGlass = on;
     if (ST.colorScheme) ST.colorScheme = { ...ST.colorScheme, keepGlass: on };
     ST.colorLegend = ST.colorScheme ? applyLookScheme(index(), ST.colorScheme) : lookBy(index(), 'white', { theme: theme(), keepGlass: on });
-    ST.viewer.setColors(ST.colorLegend.colorOf);
+    paint(ST.colorLegend.colorOf);
+    keep3d();
     renderColor();
   }
   function saveScheme() {
@@ -113,7 +129,8 @@ export function mountColorBy(ctx) {
       ST.colorField = 'look:' + r.scheme.look;
       ST.colorLegend = applyLookScheme(index(), r.scheme);
       ST.picked = new Set();
-      ST.viewer.setColors(ST.colorLegend.colorOf);
+      paint(ST.colorLegend.colorOf);
+      keep3d();
       renderColor();
       status(t('color.look.opened', { name: t('color.look.' + r.scheme.look) }));
       return;
@@ -121,7 +138,7 @@ export function mountColorBy(ctx) {
     ST.colorField = r.scheme.field.id;
     ST.colorLegend = applyScheme(index(), ST.colorScheme);
     ST.picked = new Set();
-    ST.viewer.setColors(ST.colorLegend.colorOf);
+    paint(ST.colorLegend.colorOf);
     renderColor();
     if (ST.colorLegend.missing) status(t('color.scheme.missing', { field: schemeFieldLabel(ST.colorScheme) }), true);
     else status(t('color.scheme.opened', { field: schemeFieldLabel(ST.colorScheme), n: ST.colorLegend.legend.filter((l) => l.count && !l.none && !l.outside).length }) + (ST.colorLegend.unmatched ? ' ' + t('color.scheme.unmatched', { n: ST.colorLegend.unmatched }) : ''));
@@ -130,10 +147,12 @@ export function mountColorBy(ctx) {
     if (ST.fdOn) ctx.fdClear(true);   // one painting at a time: 4D, Compare or Color by
     const ix = index();
     if (isLook(fid)) {
-      ST.colorField = fid; ST.colorScheme = null;
-      ST.colorLegend = lookBy(ix, fid.slice(5), { theme: theme(), keepGlass: ST.lookGlass !== false });
+      const keep = quiet && ST.colorScheme?.look === fid.slice(5);   // a quiet re-apply (the model was rebuilt after an edit) keeps the colors the person changed
+      ST.colorField = fid; if (!keep) ST.colorScheme = null;
+      ST.colorLegend = keep ? applyLookScheme(ix, ST.colorScheme) : lookBy(ix, fid.slice(5), { theme: theme(), keepGlass: ST.lookGlass !== false });
       ST.picked = new Set();
-      ST.viewer.setColors(ST.colorLegend.colorOf);
+      paint(ST.colorLegend.colorOf);
+      if (!quiet) keep3d();
       renderColor();
       if (!quiet) status(t('color.look.done', { name: t('color.look.' + fid.slice(5)) }));
       return;
@@ -141,17 +160,22 @@ export function mountColorBy(ctx) {
     const f = ix.fields.find((x) => x.id === fid);
     if (!f) { colorOff(); return; }
     ST.colorField = fid;
+    if (quiet && ST.colorScheme?.field?.id === fid) {   // re-applied after an edit: the changed colors stay
+      ST.colorLegend = applyScheme(ix, ST.colorScheme); ST.picked = new Set(); paint(ST.colorLegend.colorOf); renderColor();
+      return;
+    }
     ST.colorScheme = null;   // choosing a field starts from its own colors again
     const c = colorBy(ix, fid, { theme: theme() });
     ST.colorLegend = c;
     ST.picked = new Set();
-    ST.viewer.setColors(c.colorOf);
+    paint(c.colorOf);
     renderColor();
     if (!quiet) status(t('color.done', { field: fieldLabel(f), n: c.legend.filter((l) => !l.none).length }));
   }
   function colorOff() {
     ST.colorField = ''; ST.colorLegend = null; ST.picked = new Set(); ST.colorScheme = null;
-    ST.viewer?.setColors(null);
+    paint(null);
+    keep3d();
     renderColor();
     status(t('color.cleared'));
   }
@@ -167,5 +191,19 @@ export function mountColorBy(ctx) {
     status(t('color.isolated', { n: keys.length, value: l.kind ? t('color.kind.' + l.kind) : ST.colorLegend.look === 'white' ? t('color.look.white') : l.none ? t('color.none') : l.other ? t('color.other', { n: l.other }) : valueLabel(l.label) }));
   }
 
-  return { theme, index, fieldLabel, renderColor, recolor, openScheme, applyColor, colorOff };
+  /** A saved look comes back with the model (view-looks-ui.js): no write, no status line. */
+  function restore(spec) {
+    if (ST.mode !== 'ifc' || !ST.model || ST.colorField || !spec || !['white', 'pastel'].includes(spec.look)) return false;
+    let ix;
+    try { ix = index(); } catch (e) { return false; }
+    if (!ix) return false;
+    ST.colorField = 'look:' + spec.look; ST.lookGlass = spec.keepGlass !== false;
+    ST.colorScheme = spec.scheme || null;
+    ST.colorLegend = spec.scheme ? applyLookScheme(ix, spec.scheme) : lookBy(ix, spec.look, { theme: theme(), keepGlass: ST.lookGlass });
+    ST.picked = new Set();
+    paint(ST.colorLegend.colorOf);
+    renderColor();
+    return true;
+  }
+  return { theme, index, fieldLabel, renderColor, recolor, openScheme, applyColor, colorOff, restore };
 }

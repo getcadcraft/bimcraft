@@ -74,7 +74,7 @@ export function mountTypePacks({ modelUi, t, status }) {
     let found = null;
     const foundBox = el('div', { 'data-tp-found': '', hidden: true });
     const result = el('div', { 'data-tp-result': '', hidden: true, role: 'status' });
-    const conflict = el('select', { className: 'bc-mb-select', 'data-tp-conflict': '', 'aria-label': T('conflict') }, ...['skip', 'copy', 'replace'].map((v) => el('option', { value: v }, T('conflict.' + v))));
+    const conflict = el('select', { className: 'bc-mb-select field-cc', 'data-tp-conflict': '', 'aria-label': T('conflict') }, ...['skip', 'copy', 'replace'].map((v) => el('option', { value: v }, T('conflict.' + v))));
     const add = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-tp-import': '', disabled: true, onClick: () => {
       if (!found) return;
       let why = null, out = null;

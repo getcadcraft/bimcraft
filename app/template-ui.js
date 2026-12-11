@@ -16,9 +16,11 @@ import { listTemplates, getTemplate, putTemplate, removeTemplate } from './templ
 import { readStyle, setOne, CHOICES } from './work-style.js';
 import { contentNotes } from './content-check.js';   // 0.12 BK.18: the LOD content check on a template's style and its Library item file
 import { kitItem } from './libitem.js';   // 0.10 BK.98: a template as a Library item file
+import { smallPicture } from './template-picture.js';   // MW.303: the picture kept with a template
+import { templatePreview, levelDiagram } from './template-preview.js';   // MW.303: the preview in New building
 import { teamTemplates, teamValue, parseTeamValue } from './team-templates.js';   // D8.12-D: team templates (bim-core-11)
 
-export function mountTemplates({ el, t, status, WebIFC, IfcModel, currentBytes, fileName, download, team = teamTemplates() }) {
+export function mountTemplates({ el, t, status, WebIFC, IfcModel, currentBytes, fileName, download, team = teamTemplates(), snapshot = () => null, addonsHave = () => null }) {
   async function saveDialog() {
     const bytes = currentBytes();
     if (!bytes) { status(t('model.needs.ifc'), true); return; }
@@ -65,7 +67,8 @@ export function mountTemplates({ el, t, status, WebIFC, IfcModel, currentBytes, 
       const style = readStyle();
       const tplNotes = contentNotes(style);   // BK.18: a style block that tries to redefine the LOD scale is named; the template is still saved
       const tb = await templateBytes(bytes, { WebIFC, IfcModel, name, style });
-      const id = await putTemplate({ name, bytes: tb });
+      const picture = await smallPicture(await snapshot());   // MW.303: the current 3D view, small; none when there is no view
+      const id = await putTemplate({ name, bytes: tb, picture: picture || '' });
       if (def.checked) { setOne('template', id); setOne('start', 'template'); }
       let sharedMsg = null;
       if (tShare.checked && teams.length) {
@@ -84,7 +87,7 @@ export function mountTemplates({ el, t, status, WebIFC, IfcModel, currentBytes, 
     } catch (e) { status(e.key ? t(e.key) : String(e.message || e), true); }
   }
   /** The "Start from" field of the New building dialog, and how to tell what was picked. */
-  async function startField(onChange) {
+  async function startField(onChange, onBad) {
     let list = [], shared = [];
     try { list = await listTemplates(); } catch (e) { list = []; }
     try { shared = team && team.available() ? (await team.list()).items || [] : []; } catch (e) { shared = []; }
@@ -97,12 +100,60 @@ export function mountTemplates({ el, t, status, WebIFC, IfcModel, currentBytes, 
     sel.value = st.start === 'template' && list.length ? (list.some((x) => x.id === st.template) ? st.template : list[0].id) : '';
     const file = el('input', { type: 'file', accept: '.ifc', hidden: true, 'data-new-tplfile': '' });
     const note = el('span', { className: 'bc-sub', 'data-new-fromnote': '' });
-    const rm = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-new-tplremove': '', hidden: true }, t('new.from.remove'));
+    const rm = el('button', { type: 'button', className: 'btn-line btn-danger btn-sm-cc', 'data-new-tplremove': '', hidden: true }, t('new.from.remove'));
     let picked = null;
+    // MW.303: the preview pane: what the picked template holds (picture or level diagram, units, levels, sheets, views, types, add-ons)
+    const pane = el('div', { className: 'bc-new-preview', 'data-new-preview': '', hidden: true, 'aria-live': 'polite' });
+    const cache = new Map();   // per template (id + size / file name + size + date): the summary is made once
+    let blocked = false, seq = 0;
+    const keyOf = (c) => (c.file ? 'f:' + c.file.name + ':' + c.file.size + ':' + c.file.lastModified : c.team ? 't:' + sel.value : 'i:' + c.id);
+    const paint = (r, picture) => {
+      pane.replaceChildren();
+      if (!r.ok) { pane.append(el('p', { className: 'bc-input-err', role: 'alert', 'data-new-preview-err': '' }, t(r.error, { why: r.why || '' }))); return; }
+      const more = (k) => (r.more[k] ? ' ' + t('new.pv.more', { n: r.more[k] }) : '');
+      const list = (label, items, k, fmt) => el('p', { className: 'bc-sub', 'data-new-pv': k }, el('b', {}, label + ': '), items.length ? items.map(fmt).join(', ') + more(k) : t('new.pv.none'));
+      const have = (a) => (addonsHave ? addonsHave(a.id) : null);
+      pane.append(...[
+        el('img', { src: picture || levelDiagram(r.levels), alt: picture ? t('new.pv.picture') : t('new.pv.diagram'), className: 'bc-new-preview-pic', 'data-new-pv-pic': picture ? 'picture' : 'diagram', style: 'max-width:100%;max-height:240px;width:auto;height:auto;border:1px solid var(--line,#ccc)' }),   // i18n-ignore: style
+        el('p', { className: 'bc-sub', 'data-new-pv': 'units' }, el('b', {}, t('new.pv.units') + ': '), r.units || t('new.pv.none')),
+        list(t('new.pv.levels'), r.levels, 'levels', (l) => l.name + ' (' + l.height + ' mm)'),
+        list(t('new.pv.sheets'), r.sheets, 'sheets', (x) => (x.number ? x.number + ' ' : '') + x.title),
+        list(t('new.pv.views'), r.views, 'views', (v) => v.name + ' (' + t('new.pv.kind.' + v.kind) + ')'),
+        ...['walls', 'floors', 'roofs', 'doors', 'windows'].filter((k) => r.types[k].length).map((k) => list(t('new.pv.type.' + k), r.types[k], 'types.' + k, (x) => x)),
+        r.elements ? el('p', { className: 'bc-sub', 'data-new-pv': 'elements' }, t('new.pv.elements', { n: r.elements, count: r.elements })) : null,
+        r.addons.length ? el('div', { 'data-new-pv': 'addons' }, el('p', { className: 'bc-sub' }, el('b', {}, t('new.pv.addons') + ': '), r.addons.map((a) => a.name).join(', ')),
+          ...r.addons.filter((a) => have(a) === false).map((a) => el('p', { className: 'bc-sub', 'data-new-pv-missing': a.id }, t('new.pv.addon.missing', { name: a.name })))) : null].filter(Boolean));
+    };
+    async function refresh() {
+      const my = ++seq, c = from_choice();
+      onBad?.(false);
+      if (!c || c.missing || blocked) { pane.hidden = true; pane.replaceChildren(); return; }
+      pane.hidden = false;
+      const k = keyOf(c);
+      if (!cache.has(k)) {
+        pane.replaceChildren(el('p', { className: 'bc-sub', 'data-new-pv-busy': '' }, t('new.pv.busy')));   // typing the name is never blocked: this runs on its own
+        cache.set(k, (async () => {
+          let bytes = null, picture = '';
+          try {
+            if (c.file) bytes = new Uint8Array(await c.file.arrayBuffer());
+            else if (c.team) bytes = await team.bytes(c.team);
+            else { const row = await getTemplate(c.id); if (row) { bytes = new Uint8Array(row.bytes); picture = row.picture || ''; } }
+          } catch (e) { return { r: { ok: false, error: 'new.pv.err.read', why: String(e.message || e) }, picture: '' }; }
+          if (!bytes) return { r: { ok: false, error: 'new.pv.err.read', why: t('new.from.gone') }, picture: '' };
+          return { r: await templatePreview(bytes, { WebIFC, IfcModel }), picture };
+        })());
+      }
+      const { r, picture } = await cache.get(k);
+      if (my !== seq) return;   // another choice was made meanwhile
+      paint(r, picture);
+      onBad?.(!r.ok);
+    }
+    const from_choice = () => (sel.value === '@file' ? (picked ? { file: picked } : { missing: true }) : parseTeamValue(sel.value) ? { team: parseTeamValue(sel.value) } : sel.value ? { id: sel.value } : null);
     const sync = () => {
       rm.hidden = !sel.value || sel.value === '@file' || !!parseTeamValue(sel.value);
       note.textContent = sel.value === '@file' ? (picked ? picked.name : t('new.from.pick')) : '';
       onChange?.(!!sel.value);
+      refresh();
     };
     sel.addEventListener('change', () => { if (sel.value === '@file') file.click(); sync(); });
     file.addEventListener('change', () => { picked = file.files[0] || null; sync(); });
@@ -116,7 +167,7 @@ export function mountTemplates({ el, t, status, WebIFC, IfcModel, currentBytes, 
     });
     sync();
     const row = el('label', { className: 'bc-new-field' }, el('span', {}, t('new.from')), sel, note, rm, file);
-    return { row, choice: () => (sel.value === '@file' ? (picked ? { file: picked } : { missing: true }) : parseTeamValue(sel.value) ? { team: parseTeamValue(sel.value) } : sel.value ? { id: sel.value } : null) };
+    return { row, pane, choice: from_choice, block: (b) => { blocked = !!b; refresh(); } };   // block(true): a building method or Add to this model is chosen: no pane
   }
   /** A new model from the picked template: its bytes, and the working style it carries. */
   async function build(choice, name) {

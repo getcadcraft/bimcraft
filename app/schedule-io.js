@@ -180,7 +180,7 @@ export function readCsv(text) {
   return { tasks, errors: errors.concat(dangling(tasks)) };
 }
 
-const q = (s) => { s = String(s ?? ''); return /[",;\r\n]/.test(s) || /^[=+\-@]/.test(s) ? '"' + (/^[=+\-@]/.test(s) ? "'" : '') + s.replace(/"/g, '""') + '"' : s; };
+const q = (s) => { s = String(s ?? ''); return /[",;\r\n]/.test(s) || /^[=+\-@\t\r]/.test(s) ? '"' + (/^[=+\-@\t\r]/.test(s) ? "'" : '') + s.replace(/"/g, '""') + '"' : s; };
 export function writeCsv(tasks) {
   const withNeeds = tasks.some((t) => t.needs?.length);   // the Resources column only when a task has needs: a list without them is written as before
   const lines = [withNeeds ? 'UID,Task,Start,Finish,Stage,Package,Predecessors,Resources,Field,Value' : 'UID,Task,Start,Finish,Stage,Package,Predecessors,Field,Value'];

@@ -42,7 +42,7 @@ function findType(node, type) {
 
 export async function bimDae(entries, { name = 'model', matrixOf = () => null, spaces = false, isHidden = null, geo = null, lift = null, date = new Date(), progress = () => {} } = {}) {
   if (lift === null) { const first = entries.find((e) => e.visible !== false); lift = first ? daeLift(first, matrixOf(first.mi) || ID) : 0; }
-  const report = { elements: 0, materials: 0, models: 0, storeys: 0, triangles: 0 };
+  const report = { elements: 0, materials: 0, models: 0, storeys: 0, triangles: 0, skipped: { spaces: 0, hidden: 0, noShape: 0 } };
   const mats = new Map(), effects = [], materials = [];
   const material = (color) => {
     const a = Math.round((color[3] ?? 1) * 100) / 100;
@@ -79,8 +79,8 @@ export async function bimDae(entries, { name = 'model', matrixOf = () => null, s
     for (const [key, parts] of runs) {
       const id = key - keyBase;
       const cls = M.classOf.get(id) || 'IfcBuildingElementProxy';
-      if (cls === 'IfcSpace' && !spaces) continue;
-      if (isHidden && isHidden(key)) continue;
+      if (cls === 'IfcSpace' && !spaces) { report.skipped.spaces++; continue; }
+      if (isHidden && isHidden(key)) { report.skipped.hidden++; continue; }
       const ln = line(id) || {};
       const nm = str(ln.Name) || cls + (str(ln.Tag) ? ' ' + str(ln.Tag) : '');
       // positions (Z up, scene) and normals per vertex; one <triangles> per colour, consecutive runs of one colour merged
@@ -103,7 +103,7 @@ export async function bimDae(entries, { name = 'model', matrixOf = () => null, s
         vo += r.vn;
         report.triangles += r.tn;
       }
-      if (!vo) continue;
+      if (!vo) { report.skipped.noShape++; continue; }
       const gid = 'geom-' + e.mi + '-' + id;
       geometries.push(geometryXml({ id: gid, name: nm, pos, nrm, sets, num: n6 }));
       const ifcTech = `<technique profile="IFC"><class>${xmlText(cls)}</class>` + (str(ln.GlobalId) ? `<global_id>${xmlText(str(ln.GlobalId))}</global_id>` : '') +

@@ -47,6 +47,7 @@ import { planLoops, loopAt, labelPoint } from './model-rooms.js';
 import { ids, val, inv4, apply4 } from './ifc-util.js';
 import { pinGuardGuid } from './pin-core.js';
 import { t as tr } from './i18n.js';
+import { runGroundFollowers } from './ground-followers.js';   // MW.516
 import { syncFoundations } from './res-foundation.js';   // footings step to the grade a pad changes
 import { parseXml, kids, kid, textOf } from './xml.js';   // 0.6 DF.24: LandXML in (the copy CivilCraft's terrain sync brings)
 import { writeRegion, readRegions } from './res-terrain-regions.js';   // 0.13 FX.719 P2: sub-regions of the ground
@@ -288,6 +289,23 @@ export function siteOf(w) { try { return ids(w.api, w.mid, 'IFCSITE')[0] ?? null
 function packPts(pts) { return pts.map((p) => Math.round(p.x) + ',' + Math.round(p.y) + ',' + Math.round(p.z)).join(';'); }
 function packFaces(f) { return f.map((x) => x.join(',')).join(';'); }
 function unpack(text, n) { return String(text || '').split(';').filter(Boolean).map((r) => r.split(',').map(Number)).filter((r) => r.length === n && r.every(Number.isFinite)); }
+/** MW.290: the brush's point edits kept beside the existing ground: points it added (BrushPts), the whole face list once it has added any (BrushFaces),
+ *  and the heights it set by point index, the added points numbered after the existing ones (BrushEdits). The existing ground itself is never written. */
+function readBrush(ps) {
+  const added = unpack(ps.BrushPts, 3).map(([x, y, z]) => ({ x, y, z })), edits = unpack(ps.BrushEdits, 2);
+  if (!added.length && !edits.length) return null;
+  return { added, faces: added.length ? unpack(ps.BrushFaces, 3) : null, edits: new Map(edits.map(([i, z]) => [i, z])) };
+}
+const packEdits = (m) => [...m].map(([i, z]) => i + ',' + Math.round(z * 10) / 10).join(';');
+const packAdded = (pts) => pts.map((p) => Math.round(p.x * 10) / 10 + ',' + Math.round(p.y * 10) / 10 + ',' + Math.round(p.z * 10) / 10).join(';');
+/** The ground the brush leaves: existing points + the added ones, the edited heights, the brush's faces when it added points. { pts, faces } or null with no brush. */
+export function shapedFaces(trn) {
+  const b = trn?.brush;
+  if (!b) return null;
+  const pts = trn.pts.map((p) => ({ x: p.x, y: p.y, z: p.z })).concat(b.added.map((p) => ({ ...p })));
+  for (const [i, z] of b.edits) if (pts[i]) pts[i].z = z;
+  return { pts, faces: b.faces && b.faces.length ? b.faces : trn.faces };
+}
 export function readTerrain(w) {
   let list = [];
   try { list = ids(w.api, w.mid, 'IFCGEOGRAPHICELEMENT'); } catch (e) { return null; }
@@ -296,7 +314,8 @@ export function readTerrain(w) {
     if (!ps) continue;
     const l = w.api.GetLine(w.mid, id, false);
     const pts = unpack(ps.Existing, 3).map(([x, y, z]) => ({ x, y, z })), faces = unpack(ps.Faces, 3);
-    return { id, guid: val(l.GlobalId), source: ps.Source || 'points', datum: Number(ps.Datum || 0), offset: [Number(ps.OffsetX || 0), Number(ps.OffsetY || 0)], interval: Number(ps.Interval) * w.unitMm || FT, pts, faces, key: ps.ShapeKey || '', cut: Number(ps.Cut || 0), fill: Number(ps.Fill || 0), unit: ps.Unit || 'mm',
+    const brush = readBrush(ps);
+    return { id, guid: val(l.GlobalId), brush, source: ps.Source || 'points', datum: Number(ps.Datum || 0), offset: [Number(ps.OffsetX || 0), Number(ps.OffsetY || 0)], interval: Number(ps.Interval) * w.unitMm || FT, pts, faces, key: ps.ShapeKey || '', cut: Number(ps.Cut || 0), fill: Number(ps.Fill || 0), unit: ps.Unit || 'mm',
       baseMode: ps.BaseMode === 'thickness' ? 'thickness' : 'below', baseDepth: ps.BaseDepth === undefined ? TERRAIN_BASE.depth : Number(ps.BaseDepth) * w.unitMm, thickness: Number(ps.Thickness || 0) * w.unitMm,
       detail: Number(ps.Detail || 0), read: Number(ps.Read || 0), kept: Number(ps.Kept || 0), thinRms: Number(ps.ThinRms || 0) * w.unitMm, thinMax: Number(ps.ThinMax || 0) * w.unitMm };
   }
@@ -305,6 +324,8 @@ export function readTerrain(w) {
 /** tin.js's buildSurface for the regions module (the ground loads on first use). */
 export const buildSurfaceFor = (o) => buildSurface(o);
 export function existingSurface(tr0) { return tr0 && tr0.pts.length >= 3 ? surfaceFromFaces({ pts: tr0.pts, faces: tr0.faces }).surface : null; }
+/** The ground the pads and regions are graded into: the existing ground with the brush's point edits applied (the existing ground itself when it has none). */
+export function groundSurface0(tr0) { const sh = shapedFaces(tr0); return sh ? surfaceFromFaces(sh).surface || existingSurface(tr0) : existingSurface(tr0); }
 export function readPads(w) {
   const out = [];
   let list = [];
@@ -382,17 +403,18 @@ export const fail = (key) => { throw Object.assign(new Error(key), { key }); };
 function writeTerrain(w, trn, ctx = {}) {
   const existing = existingSurface(trn);
   if (!existing) return false;
+  const ground = groundSurface0(trn);   // MW.290: the brushed ground (the existing one when there is no brush)
   const levels = ctx.levels || readLevels(w);
   const pads = readPads(w).map((pd) => padShape(w, pd, levels)).filter(Boolean);
   const mode = trn.baseMode === 'thickness' && trn.thickness > 0 ? 'thickness' : 'below', depth = trn.baseDepth ?? TERRAIN_BASE.depth;
-  const key = shapeKey(trn.pts.length, trn.faces.length, trn.pts[0], trn.pts[trn.pts.length - 1], pads.map((p) => [p.poly, p.z, p.slope]), mode, depth, trn.thickness || 0);
+  const key = shapeKey(trn.pts.length, trn.faces.length, trn.pts[0], trn.pts[trn.pts.length - 1], trn.brush ? [trn.brush.added.length, trn.brush.faces?.length || 0, [...trn.brush.edits].reduce((h, [i, z]) => (h * 31 + i * 7 + Math.round(z * 10)) % 1000003, 7)] : 0, pads.map((p) => [p.poly, p.z, p.slope]), mode, depth, trn.thickness || 0);
   if (trn.key === key) return false;
-  const finished = gradeSurface(existing, pads);
+  const finished = gradeSurface(ground, pads);
   const s = existing.stats(), fs0 = finished.stats(), base = Math.min(s.minZ, fs0.minZ) - depth;
   const body = mode === 'thickness' ? closedBody(w, finished, 0, 0, trn.thickness) : closedBody(w, finished, base);
   w.styleItem(body, w.surfaceStyle(tr('res.style.ground'), [0.55, 0.62, 0.42], 0));
   w.setShape(trn.id, [w.rep('body', 'Body', 'Tessellation', [body])]);
-  const cf = pads.length ? cutFill(existing, finished) : { cut: 0, fill: 0 };
+  const cf = pads.length || trn.brush ? cutFill(existing, finished) : { cut: 0, fill: 0 };
   w.upsertPset(trn.id, TERRAIN_PSET, [['ShapeKey', 'IFCIDENTIFIER', key], ['BaseMode', 'IFCLABEL', mode], ['BaseDepth', 'IFCLENGTHMEASURE', round(w.u(depth))], ['Thickness', 'IFCLENGTHMEASURE', round(w.u(trn.thickness || 0))], ['Cut', 'IFCVOLUMEMEASURE', round(cf.cut, 3)], ['Fill', 'IFCVOLUMEMEASURE', round(cf.fill, 3)], ['MinZ', 'IFCLENGTHMEASURE', round(w.u(s.minZ))], ['MaxZ', 'IFCLENGTHMEASURE', round(w.u(s.maxZ))]]);
   // quantities of the ground body: plan area, surface area, volume (below: the prisms down to the base; thickness: plan area x thickness)
   let vol = 0;
@@ -411,6 +433,7 @@ function writeTerrain(w, trn, ctx = {}) {
   for (const h of readHardscape(w)) writeHardscape(w, h, finished, levels);
   // 0.13 FX.719 P2: so do the regions (lawn, gravel, ...)
   for (const rg of readRegions(w)) writeRegion(w, rg, finished);
+  runGroundFollowers(w);   // MW.516: what stands on the ground is set again, in this same change
   return true;
 }
 /** The existing ground a spec describes: its own triangles when it has them and fits the detail, else built from the points (thinned to the lowest per cell above the detail). */
@@ -466,6 +489,10 @@ export function changeTerrain(guid, ch) {
     if (trn.baseMode === 'thickness' && !(trn.thickness > 0)) fail('res.err.tr.thick');
     if (Number.isFinite(ch.raise) && ch.raise) {
       trn.pts = trn.pts.map((p) => ({ ...p, z: p.z + ch.raise }));
+      if (trn.brush) {   // the brush's heights are absolute: they move with the ground
+        trn.brush = { ...trn.brush, added: trn.brush.added.map((p) => ({ ...p, z: p.z + ch.raise })), edits: new Map([...trn.brush.edits].map(([i, z]) => [i, z + ch.raise])) };
+        rows.push(['BrushPts', 'IFCTEXT', packAdded(trn.brush.added)], ['BrushEdits', 'IFCTEXT', packEdits(trn.brush.edits)]);
+      }
       rows.push(['Existing', 'IFCTEXT', packPts(trn.pts)], ['Datum', 'IFCREAL', round(trn.datum - ch.raise / ({ m: 1000, ft: FT, mm: 1 }[trn.unit] || 1), 6)]);
       trn.key = '';
     }
@@ -490,9 +517,42 @@ export function replaceTerrainSurface(guid, spec) {
       ['Existing', 'IFCTEXT', packPts(P)], ['Faces', 'IFCTEXT', packFaces(faces)], ['Points', 'IFCINTEGER', P.length], ['ShapeKey', 'IFCIDENTIFIER', ''],
       ['Detail', 'IFCINTEGER', detail], ['Read', 'IFCINTEGER', rep0.read], ['Kept', 'IFCINTEGER', rep0.kept], ['ThinRms', 'IFCLENGTHMEASURE', round(w.u(rep0.rms))], ['ThinMax', 'IFCLENGTHMEASURE', round(w.u(rep0.max))]];
     if (s.baseMode === 'below' || (s.baseMode === 'thickness' && s.thickness > 0)) { trn.baseMode = s.baseMode; if (s.thickness > 0) trn.thickness = s.thickness; }
+    rows.push(['BrushPts', 'IFCTEXT', ''], ['BrushFaces', 'IFCTEXT', ''], ['BrushEdits', 'IFCTEXT', '']);   // a new existing ground: the old strokes' point numbers no longer fit
     w.upsertPset(trn.id, TERRAIN_PSET, rows);
-    writeTerrain(w, { ...trn, pts: P.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y), z: Math.round(p.z) })), faces, key: '' });
+    writeTerrain(w, { ...trn, brush: null, pts: P.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y), z: Math.round(p.z) })), faces, key: '' });
     return { id: trn.id, ids: [trn.id], report: rep0 };
+  });
+}
+/**
+ * MW.290: one brush stroke into the terrain. `st` = { added: [{ x, y, z }] (new points, appended after the ones there), faces (the whole face list of the
+ * mesh with them, when `added` is not empty), edits: [{ i, z }] (heights by point index, the added points numbered after the existing ones) }.
+ * The existing ground is not touched: the edits sit in CadCraft_Terrain (BrushPts, BrushFaces, BrushEdits) and are applied before the pads and regions,
+ * which are joined to the new ground in this same change. One commit = one undo step. Sent on to CivilCraft only as the finished surface, as before.
+ */
+export function shapeTerrain(guid, st) {
+  return op((w) => {
+    const trn = readTerrain(w);
+    if (!trn || trn.guid !== guid) fail('model.err.gone');
+    const b = trn.brush || { added: [], faces: null, edits: new Map() };
+    const added = b.added.concat((st.added || []).map((p) => ({ x: p.x, y: p.y, z: p.z })));
+    const faces = st.added?.length ? st.faces : b.faces;
+    if (st.added?.length && !Array.isArray(st.faces)) fail('res.err.surface');
+    const edits = new Map(b.edits);
+    for (const e of st.edits || []) if (Number.isInteger(e.i) && e.i >= 0 && e.i < trn.pts.length + added.length && Number.isFinite(e.z)) edits.set(e.i, e.z);
+    trn.brush = { added, faces, edits };
+    w.upsertPset(trn.id, TERRAIN_PSET, [['BrushPts', 'IFCTEXT', packAdded(added)], ['BrushFaces', 'IFCTEXT', added.length ? packFaces(faces) : ''], ['BrushEdits', 'IFCTEXT', packEdits(edits)]]);
+    writeTerrain(w, { ...trn, key: '' });
+    return { id: trn.id, ids: [trn.id] };
+  });
+}
+/** MW.290: put the ground back to the existing one (every brush stroke dropped). */
+export function clearShaping(guid) {
+  return op((w) => {
+    const trn = readTerrain(w);
+    if (!trn || trn.guid !== guid) fail('model.err.gone');
+    w.upsertPset(trn.id, TERRAIN_PSET, [['BrushPts', 'IFCTEXT', ''], ['BrushFaces', 'IFCTEXT', ''], ['BrushEdits', 'IFCTEXT', '']]);
+    writeTerrain(w, { ...trn, brush: null, key: '' });
+    return { id: trn.id, ids: [trn.id] };
   });
 }
 export function removeTerrain(guid) {
@@ -678,7 +738,7 @@ export function removeHardscape(guids) {
 }
 /** The finished ground now (existing graded with every pad). */
 export function finishedSurface(w, trn = readTerrain(w)) {
-  const ex = existingSurface(trn);
+  const ex = groundSurface0(trn);
   if (!ex) return null;
   const pads = readPads(w).map((pd) => padShape(w, pd)).filter(Boolean);
   return gradeSurface(ex, pads);
@@ -693,6 +753,17 @@ export function groundAt(w, x, y) {
   if (groundCache.key !== key) groundCache = { key, s: finishedSurface(w, trn) };
   return groundCache.s?.elevationAt(x, y) ?? null;
 }
+/** MW.516: one ground lookup for what stands on the ground: (x, y) in the plan of `storey` (an id; none = world) → the finished grade's height in the storey's frame, mm, or null outside the ground.
+ *  Returns null when the model has no ground (or it isn't loaded), so callers keep what they do today. The finished surface is built once (groundAt's cache), not per call. */
+export function groundLookup(w, storey = null) {
+  if (!TIN) return null;
+  let trn = null; try { trn = readTerrain(w); } catch (e) { return null; }
+  if (!trn) return null;
+  const M = storey == null ? null : w.storeyWorld(storey);
+  const apply = M ? (x, y) => [M[0] * x + M[4] * y + M[12], M[1] * x + M[5] * y + M[13]] : (x, y) => [x, y];
+  const dz = M ? M[14] : 0;
+  return (x, y) => { const q = apply(x, y), g = groundAt(w, q[0], q[1]); return g === null || !Number.isFinite(g) ? null : g - dz; };
+}
 /** After walls changed on a level: pads on it (and so the terrain and the hardscape) follow. */
 export function syncTerrain(w, storey, ctx = {}) {
   if (!TIN) return 0;   // the ground hasn't been loaded on this page: nothing of it can have changed here
@@ -703,4 +774,5 @@ export function syncTerrain(w, storey, ctx = {}) {
   if (!pads.some((p) => levels.find((l) => l.guid === p.level)?.id === storey)) return 0;
   return writeTerrain(w, trn, { levels }) ? 1 : 0;
 }
+export { addGroundFollower } from './ground-followers.js';
 export { labelPoint };

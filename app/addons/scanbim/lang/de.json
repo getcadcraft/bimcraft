@@ -76,5 +76,10 @@
   "preview.label": "Scan-Vorschläge anzeigen",
   "preview.clear": "Scan-Vorschläge entfernen",
   "accept.label": "Wände, Öffnungen und Böden aus einem Scan",
-  "disclaimer": "Dies sind Vorschläge aus einem Scan, die am Gebäude zu prüfen sind. Nur rechtwinklige Räume werden gelesen. Ein Schatten im Scan wirkt wie eine Öffnung, und eine Wand, die nur von einer Seite gesehen wurde, hat keine messbare Stärke. Kein Aufmaß."
+  "disclaimer": "Dies sind Vorschläge aus einem Scan, die am Gebäude zu prüfen sind. Nur rechtwinklige Räume werden gelesen. Ein Schatten im Scan wirkt wie eine Öffnung, und eine Wand, die nur von einer Seite gesehen wurde, hat keine messbare Stärke. Kein Aufmaß.",
+  "act.proposeall": "Alle Geschosse vorschlagen",
+  "sec.ceilings": "Abgehängte Decken",
+  "col.ceiling": "Abgehängte Decke",
+  "done.proposeall": "{n} Geschosse gelesen: {w} Wände, {o} Öffnungen, {f} Geschossdecken und {c} abgehängte Decken vorgeschlagen. Noch nichts gezeichnet.",
+  "all.note": "„Angekreuzt übernehmen“ zeichnet alle {n} Geschosse in einem Rückgängig-Schritt. Wählen Sie oben ein Geschoss, um dessen Vorschläge zu prüfen."
 }

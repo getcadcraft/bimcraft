@@ -14,6 +14,7 @@ import { readIssues, elementPrints, planFor, recordIssueOp, setHistoryOp, change
 import { ModelWriter } from './model-write.js';
 import { sha256Hex } from './handover-docs.js';
 import { t } from './i18n.js';
+import { readReceipts, receiptsForIssue, pagesOf } from './sheet-sets.js';   // MW.301
 
 export function mountIssues(host) {
   const box = host.root?.querySelector('[data-issuelog]')   /* its own container: [data-issues] is the BCF issues pane */;
@@ -44,6 +45,10 @@ export function mountIssues(host) {
     dropPrints: (id) => drop.push(id),
     keepPrints: (id, text) => { keep[id] = text; },
     allPrints: () => { const w = W(); return w ? allPrints(w) : null; },
+    issueNotes: (issue) => {   // MW.301: the publishes of the same sheets
+      const w = W(); if (!w || !issue) return [];
+      try { return receiptsForIssue(readReceipts(w), issue).map((r) => { const n = pagesOf(r); return t('issues.published', { date: (() => { const d = new Date(r.when); return isNaN(d) ? String(r.when).slice(0, 10) : d.toLocaleDateString('sv'); })(), out: t('shs.o.' + r.out), pages: t(n === 1 ? 'shs.page.one' : 'shs.page.n', { n }) }); }); } catch (e) { return []; }
+    },
     download: (name, data, type) => host.download(name, data, type),
     fileBase: base,
     today: () => new Date().toISOString().slice(0, 10),

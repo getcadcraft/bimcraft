@@ -22,6 +22,9 @@
  */
 const CREASE = Math.cos(25 * Math.PI / 180);
 import { wallSectionGraphics, wallSurfaceEdges, isolatedWall } from './wall-section-graphics.js';
+import { beamBlockSection } from './beam-block-section.js';   // 0.13 MW.108
+import { FACE_CAP } from './looks.js';   // MW.63
+import { tiltTurnMarks } from './opening-kinds.js';   // 0.14 MW.221
 
 export const elevationDirs = { north: [0, -1], east: [-1, 0], south: [0, 1], west: [1, 0] };
 
@@ -66,9 +69,25 @@ export function projectView(elements, options = {}) {
   const { dir, cut, far = 0, walls, openings = [], materials = null } = options;
   if (!Array.isArray(dir) || dir.length !== 2 || !dir.every(Number.isFinite) || Math.abs(Math.hypot(...dir)-1)>1e-8 || !Number.isFinite(far) || far<0 || (cut && (!Array.isArray(cut.o)||cut.o.length!==2||!cut.o.every(Number.isFinite)))) throw new Error('Invalid projected view plane/depth');   // i18n-ignore: a programming error
   const byKey = new Map((walls||[]).map(w=>[w.key??w.id,{...w,junctionUnsupported:!isolatedWall(w,walls)}]));
-  const sourced = elements.map(e=>byKey.has(e.key)?{...e,edges:wallSurfaceEdges(byKey.get(e.key),openings)}:e);
+  const marks = cut ? new Map() : elevationMarks(walls, openings);
+  const sourced = elements.map(e=>byKey.has(e.key)?{...e,edges:wallSurfaceEdges(byKey.get(e.key),openings)}:marks.has(e.key)?{...e,extra:marks.get(e.key)}:e);
   const view = projectMeshView(sourced, options);
-  return walls ? {...wallSectionGraphics(view, walls, openings, materials, options),groundY:0,...(options.box?{crop:options.box}:{})} : view;
+  return walls ? {...beamBlockSection(wallSectionGraphics(view, walls, openings, materials, options), options.floors, options),groundY:0,...(options.box?{crop:options.box}:{})} : view;
+}
+
+/** 0.14 MW.221: the turn and tilt triangles of each tilt and turn window, as lines on both faces of its glass (the depth test keeps
+ *  the near one): element key → [[p, q]…] in the storey's axes. A curved wall's window has none. */
+function elevationMarks(walls, openings) {
+  const out = new Map(), byId = new Map((walls || []).map((w) => [w.id, w]));
+  for (const o of openings || []) {
+    const w = byId.get(o.wall);
+    if (o.typeKey !== 'win-tiltturn' || !w || w.bulge || !(w.t > 0)) continue;
+    const L = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]) || 1, u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], n = [-u[1], u[0]];
+    const d = Math.min(114.3, w.t), gy = (o.face === 'right' ? -1 : 1) * (w.t / 2 - d / 2);   // the glass: the middle of the window frame
+    const P = (x, y, z) => [w.a[0] + u[0] * (o.offset + x) + n[0] * y, w.a[1] + u[1] * (o.offset + x) + n[1] * y, o.sill + z];
+    out.set((w.key ?? w.id) - w.id + o.id, [gy - 4, gy + 4].flatMap((y) => tiltTurnMarks(o).map(([a, b, c, e]) => [P(a, y, b), P(c, y, e)])));
+  }
+  return out;
 }
 
 function projectMeshView(elements, { dir, cut = null, far = 0, res = 1600, margin = { side: 3000, below: 1500, above: 500 }, box: frame = null } = {}) {
@@ -112,7 +131,8 @@ function projectMeshView(elements, { dir, cut = null, far = 0, res = 1600, margi
       if(d>0){lo=Math.max(lo,near);hi=Math.min(hi,far);}else{lo=Math.max(lo,far);hi=Math.min(hi,near);}
       return hi>=lo?[[a.map((v,i)=>v+(b[i]-v)*lo),a.map((v,i)=>v+(b[i]-v)*hi)]]:[];
     });
-    view.push({ key: e.key, cls: e.cls, tri, src: e.tris, edges });
+    const extra = e.extra?.map((pair) => pair.map(([x, y, z]) => [x * right[0] + y * right[1], z, x * dir[0] + y * dir[1]]));   // 0.14 MW.221: marks drawn besides its edges
+    view.push({ key: e.key, cls: e.cls, tri, src: e.tris, edges, extra });
     if (segs.length) cuts.push({ key: e.key, cls: e.cls, loops: chain(segs) });
   }
   if (!view.length) return { lines: [], cuts, bounds: null, n: 0 };
@@ -145,7 +165,7 @@ function projectMeshView(elements, { dir, cut = null, far = 0, res = 1600, margi
   // feature edges per element, tested against the buffer
   const lines = [];
   for (const v of view) {
-    for (const [a, b] of v.edges || featureEdges(v.tri)) {
+    for (const [a, b] of [...(v.edges || featureEdges(v.tri)), ...(v.extra || [])]) {
       const L = Math.hypot((b[0] - a[0]) * s, (b[1] - a[1]) * s), n = Math.max(1, Math.ceil(L / 0.75));
       let run = null;
       for (let k = 0; k <= n; k++) {
@@ -160,7 +180,10 @@ function projectMeshView(elements, { dir, cut = null, far = 0, res = 1600, margi
   const kept = [];
   for (const l of mergeCollinear(lines)) { const c = clipSeg(l, box); if (c) kept.push(c); }
   for (const cu of cuts) cu.loops = cu.loops.map((lp) => clipPoly(lp, box)).filter((lp) => lp.length >= 3);
-  return { lines: kept, cuts: cuts.filter((cu) => cu.loops.length), bounds: box, n: view.length, ground: view.some((v) => /Geographic/.test(v.cls)) };
+  // MW.63: the faces, kept (not copied) for a look to paint them; none for a view of more triangles than a look paints
+  const triCount = view.reduce((n, v) => n + v.tri.length, 0);
+  const faces = triCount <= FACE_CAP ? view.filter((v) => v.tri.length).map((v) => ({ key: v.key, cls: v.cls, tri: v.tri })) : null;
+  return { lines: kept, cuts: cuts.filter((cu) => cu.loops.length), bounds: box, n: view.length, ground: view.some((v) => /Geographic/.test(v.cls)), ...(faces ? { faces } : {}) };
 }
 /** A segment cut to a box (Liang–Barsky), or null. */
 function clipSeg(l, b) {

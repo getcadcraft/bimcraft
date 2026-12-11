@@ -26,7 +26,7 @@ This is a drafting and coordination aid. The units are generic shapes sized by t
 | Split indoor unit, ducted | capacity, liquid and gas line, length, width, height, supply and return openings, condensate size | supply duct out, return duct in, refrigerant liquid and gas, condensate drain |
 | Split outdoor unit | capacity, liquid and gas line, width, depth, height | refrigerant liquid and gas (on the right side) |
 | VRF outdoor unit | capacity, liquid and gas line, width, depth, height, **type** (cooling only, heat pump, heat recovery) | refrigerant liquid and gas (on the front, low); a heat-recovery unit also has a high-pressure gas port |
-| Refnet joint | liquid or gas line, the load on each branch, the tube at each end | inlet, branch A, branch B |
+| Refnet joint | liquid or gas line, the load on each branch, the tube at each end, length, whether the trunk runs level, rising or falling, which side the side outlet leaves, and its offset | inlet, branch A (straight on), branch B (the side outlet) |
 | Fan coil unit | 2-pipe or 4-pipe, length, width, height, supply and return openings, coil pipe and system, heating pipe, condensate size | supply duct out, return duct in, coil in and out, heating in and out (4-pipe), condensate drain |
 | Chiller, air-cooled | capacity (kW), length, width, height, water pipe size, electrical supply | chilled water out and in (on one end) |
 | Chiller, water-cooled | capacity (kW), length, width, height, water pipe size, electrical supply | chilled water out and in (one end), condenser water in and out (the other end) |
@@ -66,6 +66,8 @@ A **VRF outdoor unit** has a **type**. **Cooling only** and **heat pump** units 
 2. Open {{ui:Build}} and choose {{ui:Line set}}.
 
 BimCraft draws the liquid and gas runs between their free ports, out of each port and up to a common height, in ACR copper (annealed coil up to 1-5/8 in, drawn tube above), as one step of {{ui:Undo}}. A refnet only takes its own line, into its inlet from the outdoor side and out of a branch toward the indoor units. Each run takes the size of its downstream end (the indoor unit, or the refnet's inlet); where the other end's port is another size, {{ui:Check connections}} lists it: that is where a reducer goes. Two indoor units need a refnet between them.
+
+{{ui:Route}} in [Route ducts, drains, water and refrigerant pipes automatically](topic:route-systems-automatically) places the joints and draws every line for a whole system at once.
 
 Move the runs afterwards like any pipe run; their ends stay on the ports. Runs between levels are drawn with {{ui:Pipe}}: a pipe started on a refrigerant port takes its system, ACR copper and its size.
 

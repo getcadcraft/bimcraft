@@ -1,22 +1,31 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* i18n-ignore-file: technical diagnostics; the page shows them inside a translated sentence (bcf.unreadable, bcf.read.notes). */
 /**
- * bcf.js — BCF 2.1 issues in and out, with a real model camera (0.4 B9). No DOM, no library: bin/test-bimcraft.mjs --bcf
- * runs it in Node and validates what it writes against the buildingSMART schemas (tools/markupcraft-test/bcf_check.py).
- * BimCraft's own module (MarkupCraft writes BCF for sheets; an app never imports another app's folder).
+ * bcf.js — BCF 2.1 and 3.0 issues in and out, with a real model camera (0.4 B9; fields, several views and 3.0: MW.235). No DOM,
+ * no library: bin/test-bimcraft.mjs --bcf and tools/bimcraft-test/bcf-fields-test.mjs run it in Node and validate the 2.1 it
+ * writes against the buildingSMART schemas (tools/markupcraft-test/bcf_check.py). BimCraft's own module (MarkupCraft writes BCF
+ * for sheets; an app never imports another app's folder); ModelCraft holds a copy (tools/copies/sync.mjs bcf).
  *
- *   const bytes = await writeBcf({ topics, file })        a .bcf zip (stored entries): bcf.version, <guid>/markup.bcf,
- *                                                          <guid>/viewpoint.bcfv (+ snapshot.png)
- *   const { topics, notes } = await readBcf(bytes)        any BCF 2.0 / 2.1 zip (stored or deflated); untrusted input:
- *                                                          sizes, depth and counts are capped, unknown parts ignored
- *   topic = { guid, title, status, type, author, created, modified?, description, comments: [{ guid, date, author, text,
- *             viewpoint? }], viewpoints: [{ guid, camera, selection: [ifcGuid], visibility: { defaultVisible,
- *             exceptions: [ifcGuid] }, clipping: [{ location, direction }], snapshot: Uint8Array | null }] }
- *   camera  = { kind: 'perspective' | 'orthogonal', viewPoint, direction, up, fov | scale }   IFC world, metres, Z up
+ *   const bytes = await writeBcf({ topics, file, version })   version '2.1' (default) or '3.0'. A .bcf zip (stored entries):
+ *                                                          bcf.version, <guid>/markup.bcf, <guid>/viewpoint[-n].bcfv (+ snapshot)
+ *   const { version, topics, notes } = await readBcf(bytes)   any BCF 2.0 / 2.1 / 3.0 zip (stored or deflated); untrusted input:
+ *                                                          sizes, depth and counts are capped
+ *   topic = { guid, title, status, type, author, created, modified?, modifiedAuthor?, description, priority?, labels?: [text],
+ *             assignedTo?, dueDate?, refs?: [text] (ReferenceLink), headerFiles?, kept?, comments: [{ guid, date, author, text,
+ *             viewpoint?, modified?, modifiedAuthor? }], viewpoints: [{ guid, camera, selection: [ifcGuid], visibility:
+ *             { defaultVisible, exceptions: [ifcGuid] }, coloring?: [{ color: 'RRGGBB', components: [ifcGuid] }],
+ *             clipping: [{ location, direction }], snapshot: Uint8Array | null, raw? }] }
+ *   camera  = { kind: 'perspective' | 'orthogonal', viewPoint, direction, up, fov | scale, aspect? }   IFC world, metres, Z up
+ *
+ * What is read and not edited here travels with the topic and is written again: topic.kept (Index, Stage, BimSnippet, document
+ * references, related topics, elements and attributes this file does not know, other files in the zip) and a viewpoint's own XML
+ * (viewpoint.raw: written back unchanged to the version it was read from).
+ * A due date is the day written in the file: dueDay(text) is its first ten characters, so no time zone moves it; dueStamp(day)
+ * writes noon UTC, which is that same day from UTC-11 to UTC+11.
  *
  * Coordinates: BCF uses the model's own coordinates (metres, Z up). The viewer works in web-ifc's space (Y up, moved to
  * the origin by the coordination matrix C). toIfcPoint / toIfcDir / fromIfcPoint / fromIfcDir convert with C.
- * ClippingPlane Direction points to the side that is cut away (BCF 2.1).
+ * ClippingPlane Direction points to the side that is cut away.
  */
 
 const MAX_FILE = 20 * 1024 * 1024, MAX_TOTAL = 200 * 1024 * 1024, MAX_ENTRIES = 5000, MAX_DEPTH = 64, MAX_TOPICS = 2000;
@@ -138,10 +147,10 @@ export function parseXml(text) {
     const body = self ? tag.slice(0, -1) : tag;
     const m = /^\s*([^\s/>]+)/.exec(body);
     if (!m) throw new Error('bad tag');
-    const node = { name: m[1].replace(/^.*:/, ''), attrs: {}, children: [], text: '' };
+    const node = { name: m[1].replace(/^.*:/, ''), q: m[1], attrs: {}, qattrs: {}, children: [], text: '' };
     const ar = /([^\s=]+)\s*=\s*("([^"]*)"|'([^']*)')/g;
     let a;
-    while ((a = ar.exec(body.slice(m[0].length)))) node.attrs[a[1].replace(/^.*:/, '')] = unesc(a[3] ?? a[4]);
+    while ((a = ar.exec(body.slice(m[0].length)))) { node.attrs[a[1].replace(/^.*:/, '')] = unesc(a[3] ?? a[4]); node.qattrs[a[1]] = unesc(a[3] ?? a[4]); }
     stack[stack.length - 1].children.push(node);
     if (!self) { stack.push(node); if (stack.length > MAX_DEPTH) throw new Error('too deeply nested'); }
     i = gt + 1;
@@ -158,67 +167,149 @@ const xyz = (n) => { if (!n) return null; const v = ['X', 'Y', 'Z'].map((k) => n
 // ---- write ----
 const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const newGuid = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3) | 8).toString(16); }));
+/** The day of a due date as written in the file ('' when there is none): no time zone moves it. */
+export const dueDay = (text) => /^\d{4}-\d\d-\d\d/.exec(String(text || '').trim())?.[0] || '';
+/** A day picked here → the dateTime written: noon UTC. */
+export const dueStamp = (day) => (dueDay(day) ? dueDay(day) + 'T12:00:00Z' : '');
 const f6 = (v) => String(Math.round(v * 1e6) / 1e6);
 const P = (tag, v) => '<' + tag + '><X>' + f6(v[0]) + '</X><Y>' + f6(v[1]) + '</Y><Z>' + f6(v[2]) + '</Z></' + tag + '>';
 const comps = (list) => list.map((g) => '<Component IfcGuid="' + esc(g) + '"/>').join('');
+const el1 = (tag, v) => (v === undefined || v === null || v === '' ? '' : '<' + tag + '>' + esc(v) + '</' + tag + '>');
+const attr = (name, v) => (v === undefined || v === null || v === '' ? '' : ' ' + name + '="' + esc(v) + '"');
+const wrap = (tag, inner) => (inner ? '<' + tag + '>' + inner + '</' + tag + '>' : '');
+/** An element read from a file, written again as it was (text and children; namespace declarations of the root are not repeated). */
+export function nodeXml(n) {
+  const name = /^[A-Za-z_][\w.:-]*$/.test(n.q || n.name) ? n.q || n.name : n.name;
+  const at = Object.entries(n.qattrs || n.attrs || {}).filter(([k]) => /^[A-Za-z_][\w.:-]*$/.test(k)).map(([k, v]) => ' ' + k + '="' + esc(v) + '"').join('');
+  const inner = n.children.map(nodeXml).join('') + (n.text.trim() ? esc(n.children.length ? n.text.trim() : n.text) : '');
+  return inner ? '<' + name + at + '>' + inner + '</' + name + '>' : '<' + name + at + '/>';
+}
 
-export function viewpointXml(vp) {
-  const c = vp.camera;
+export function viewpointXml(vp, version = '2.1') {
+  if (vp.raw && vp.raw.version === version) return vp.raw.text;
+  const v3 = version === '3.0', c = vp.camera;
   const parts = ['<?xml version="1.0" encoding="UTF-8"?>', '<VisualizationInfo Guid="' + esc(vp.guid) + '">', '<Components>'];
+  const hints = vp.hints ? '<ViewSetupHints' + Object.entries(vp.hints).map(([k, v]) => attr(k, v)).join('') + '/>' : '';
+  if (!v3) parts.push(hints);
   if (vp.selection?.length) parts.push('<Selection>' + comps(vp.selection) + '</Selection>');
   const v = vp.visibility || { defaultVisible: true, exceptions: [] };
-  parts.push('<Visibility DefaultVisibility="' + (v.defaultVisible ? 'true' : 'false') + '">' + (v.exceptions.length ? '<Exceptions>' + comps(v.exceptions) + '</Exceptions>' : '') + '</Visibility>');
+  parts.push('<Visibility DefaultVisibility="' + (v.defaultVisible ? 'true' : 'false') + '">' + (v3 ? hints : '') + (v.exceptions.length ? '<Exceptions>' + comps(v.exceptions) + '</Exceptions>' : '') + '</Visibility>');
+  parts.push(wrap('Coloring', (vp.coloring || []).filter((k) => k.components.length).map((k) => '<Color Color="' + esc(k.color) + '">' + (v3 ? '<Components>' + comps(k.components) + '</Components>' : comps(k.components)) + '</Color>').join('')));
   parts.push('</Components>');
   if (c) {
     const head = P('CameraViewPoint', c.viewPoint) + P('CameraDirection', c.direction) + P('CameraUpVector', c.up);
-    if (c.kind === 'orthogonal') parts.push('<OrthogonalCamera>' + head + '<ViewToWorldScale>' + f6(c.scale) + '</ViewToWorldScale></OrthogonalCamera>');
-    else parts.push('<PerspectiveCamera>' + head + '<FieldOfView>' + f6(c.fov) + '</FieldOfView></PerspectiveCamera>');
+    const aspect = v3 ? '<AspectRatio>' + f6(c.aspect > 0 ? c.aspect : 16 / 9) + '</AspectRatio>' : '';
+    if (c.kind === 'orthogonal') parts.push('<OrthogonalCamera>' + head + '<ViewToWorldScale>' + f6(c.scale) + '</ViewToWorldScale>' + aspect + '</OrthogonalCamera>');
+    else parts.push('<PerspectiveCamera>' + head + '<FieldOfView>' + f6(c.fov) + '</FieldOfView>' + aspect + '</PerspectiveCamera>');
   }
+  if (vp.lines) parts.push(nodeXml(vp.lines));
   if (vp.clipping?.length) parts.push('<ClippingPlanes>' + vp.clipping.map((p) => '<ClippingPlane>' + P('Location', p.location) + P('Direction', p.direction) + '</ClippingPlane>').join('') + '</ClippingPlanes>');
+  if (vp.bitmaps?.length && vp.bitmapsFrom === version) parts.push(vp.bitmaps.map(nodeXml).join(''));   // 2.1 and 3.0 shape bitmaps differently
   parts.push('</VisualizationInfo>');
   return parts.join('');
 }
 
-export function markupXml(t, file) {
+const headerXml = (files, v3) => {
+  const one = (f) => '<File' + attr('IfcProject', f.ifcProject) + attr('IfcSpatialStructureElement', f.spatial) + ' ' + (v3 ? 'IsExternal' : 'isExternal') + '="' + (f.external === false ? 'false' : 'true') + '">' + el1('Filename', f.filename) + el1('Date', f.date) + el1('Reference', f.reference) + '</File>';
+  const inner = files.map(one).join('');
+  return wrap('Header', v3 ? wrap('Files', inner) : inner);
+};
+
+const docXml = (d, v3) => {
+  const g = attr('Guid', d.guid);
+  if (v3) return '<DocumentReference Guid="' + esc(d.guid || newGuid()) + '">' + (d.documentGuid ? el1('DocumentGuid', d.documentGuid) : el1('Url', d.url)) + el1('Description', d.description) + '</DocumentReference>';
+  const where = d.url || (d.documentGuid ? '../documents/' + d.documentGuid : '');
+  return '<DocumentReference' + g + ' isExternal="' + (d.external === false || d.documentGuid ? 'false' : 'true') + '">' + el1('ReferencedDocument', where) + el1('Description', d.description) + '</DocumentReference>';
+};
+const snippetXml = (n, v3) => {
+  const attrs = Object.entries(n.qattrs || n.attrs).map(([k, v]) => attr(/^isexternal$/i.test(k) ? (v3 ? 'IsExternal' : 'isExternal') : k, v)).join('');
+  return '<BimSnippet' + attrs + '>' + n.children.map(nodeXml).join('') + '</BimSnippet>';
+};
+
+const snapName = (vp, i) => (i ? 'snapshot-' + (i + 1) : 'snapshot') + (vp.snapshot?.[0] === 0xff ? '.jpg' : '.png');
+const vpName = (i) => (i ? 'viewpoint-' + (i + 1) : 'viewpoint') + '.bcfv';
+
+export function markupXml(t, file, version = '2.1') {
+  const v3 = version === '3.0', k = t.kept || {};
   const p = ['<?xml version="1.0" encoding="UTF-8"?>', '<Markup>'];
-  if (file?.name) p.push('<Header><File' + (file.ifcProject ? ' IfcProject="' + esc(file.ifcProject) + '"' : '') + ' isExternal="true"><Filename>' + esc(file.name) + '</Filename>' + (file.date ? '<Date>' + esc(file.date) + '</Date>' : '') + '</File></Header>');
-  p.push('<Topic Guid="' + esc(t.guid) + '"' + (t.type ? ' TopicType="' + esc(t.type) + '"' : '') + (t.status ? ' TopicStatus="' + esc(t.status) + '"' : '') + '>');
-  p.push('<Title>' + esc(t.title) + '</Title>', '<CreationDate>' + esc(t.created) + '</CreationDate>', '<CreationAuthor>' + esc(t.author || 'BimCraft') + '</CreationAuthor>');
-  if (t.modified) p.push('<ModifiedDate>' + esc(t.modified) + '</ModifiedDate>');
-  if (t.description) p.push('<Description>' + esc(t.description) + '</Description>');
-  p.push('</Topic>');
-  for (const c of t.comments || []) p.push('<Comment Guid="' + esc(c.guid) + '"><Date>' + esc(c.date) + '</Date><Author>' + esc(c.author || 'BimCraft') + '</Author><Comment>' + esc(c.text) + '</Comment>' + (c.viewpoint ? '<Viewpoint Guid="' + esc(c.viewpoint) + '"/>' : '') + '</Comment>');
-  (t.viewpoints || []).forEach((vp, i) => {
-    const base = i ? 'viewpoint-' + (i + 1) : 'viewpoint';
-    p.push('<Viewpoints Guid="' + esc(vp.guid) + '"><Viewpoint>' + base + '.bcfv</Viewpoint>' + (vp.snapshot ? '<Snapshot>' + (i ? 'snapshot-' + (i + 1) : 'snapshot') + '.png</Snapshot>' : '') + '</Viewpoints>');
-  });
-  p.push('</Markup>');
+  const files = t.headerFiles?.length ? t.headerFiles : file?.name ? [{ filename: file.name, ifcProject: file.ifcProject, date: file.date, external: true }] : [];
+  p.push(headerXml(files, v3));
+  const type = t.type || (v3 ? 'Issue' : ''), status = t.status || (v3 ? 'Open' : '');   // 3.0 asks for both
+  const attrs = Object.entries(k.attrs || {}).filter(([n]) => v3 || k.version !== '3.0' || n !== 'ServerAssignedId').map(([n, v]) => attr(n, v)).join('');
+  p.push('<Topic Guid="' + esc(t.guid) + '"' + attr('TopicType', type) + attr('TopicStatus', status) + attrs + '>');
+  const links = (t.refs || []).map((r) => el1('ReferenceLink', r)).join('');
+  p.push(v3 ? wrap('ReferenceLinks', links) : links);
+  const labels = (t.labels || []).filter(Boolean);
+  p.push('<Title>' + esc(t.title) + '</Title>', el1('Priority', t.priority), el1('Index', k.index),
+    v3 ? wrap('Labels', labels.map((l) => el1('Label', l)).join('')) : labels.map((l) => el1('Labels', l)).join(''),
+    '<CreationDate>' + esc(t.created) + '</CreationDate>', '<CreationAuthor>' + esc(t.author || 'BimCraft') + '</CreationAuthor>',
+    el1('ModifiedDate', t.modified), el1('ModifiedAuthor', t.modifiedAuthor), el1('DueDate', t.dueDate), el1('AssignedTo', t.assignedTo),
+    el1('Stage', k.stage), el1('Description', t.description));
+  if (k.snippet) p.push(snippetXml(k.snippet, v3));
+  const docs = (k.documents || []).map((d) => docXml(d, v3)).join('');
+  p.push(v3 ? wrap('DocumentReferences', docs) : docs);
+  const related = (k.related || []).map((g) => '<RelatedTopic Guid="' + esc(g) + '"/>').join('');
+  p.push(v3 ? wrap('RelatedTopics', related) : related);
+  p.push((k.topic || []).map(nodeXml).join(''));
+  const comments = (t.comments || []).map((c) => '<Comment Guid="' + esc(c.guid || newGuid()) + '"><Date>' + esc(c.date) + '</Date><Author>' + esc(c.author || 'BimCraft') + '</Author><Comment>' + esc(c.text) + '</Comment>' + (c.viewpoint ? '<Viewpoint Guid="' + esc(c.viewpoint) + '"/>' : '') + el1('ModifiedDate', c.modified) + el1('ModifiedAuthor', c.modifiedAuthor) + (c.kept || []).map(nodeXml).join('') + '</Comment>').join('');
+  const views = (t.viewpoints || []).map((vp, i, all) => {
+    const tag = v3 ? 'ViewPoint' : 'Viewpoints';
+    return '<' + tag + ' Guid="' + esc(vp.guid) + '"><Viewpoint>' + vpName(i) + '</Viewpoint>' + (vp.snapshot ? '<Snapshot>' + snapName(vp, i) + '</Snapshot>' : '') + (all.length > 1 ? '<Index>' + i + '</Index>' : '') + '</' + tag + '>';
+  }).join('');
+  if (v3) p.push(wrap('Comments', comments), wrap('Viewpoints', views), '</Topic>');
+  else p.push('</Topic>', comments, views);
+  p.push((k.markup || []).map(nodeXml).join(''), '</Markup>');
   return p.join('');
 }
 
-export async function writeBcf({ topics, file = null }) {
-  const entries = [{ name: 'bcf.version', data: enc.encode('<?xml version="1.0" encoding="UTF-8"?><Version VersionId="2.1"><DetailedVersion>2.1</DetailedVersion></Version>') }];
+/** BCF 3.0's extensions.xml: the values used, and those the file that was read already listed. */
+function extensionsXml(topics, read) {
+  const groups = [['TopicTypes', 'TopicType', (t) => [t.type || 'Issue']], ['TopicStatuses', 'TopicStatus', (t) => [t.status || 'Open']], ['Priorities', 'Priority', (t) => [t.priority]],
+    ['TopicLabels', 'TopicLabel', (t) => t.labels || []], ['Users', 'User', (t) => [t.author || 'BimCraft', t.modifiedAuthor, t.assignedTo, ...(t.comments || []).flatMap((c) => [c.author || 'BimCraft', c.modifiedAuthor])]],
+    ['SnippetTypes', 'SnippetType', (t) => [t.kept?.snippet?.attrs.SnippetType]], ['Stages', 'Stage', (t) => [t.kept?.stage]]];
+  let old = null;
+  if (read) { try { old = kid(parseXml(new TextDecoder().decode(read)), 'Extensions'); } catch (e) { old = null; } }
+  const body = groups.map(([g, one, of]) => wrap(g, [...new Set([...kids(kid(old, g), one).map((n) => n.text.trim()), ...topics.flatMap(of)].filter(Boolean))].map((v) => el1(one, v)).join(''))).join('');
+  return '<?xml version="1.0" encoding="UTF-8"?><Extensions>' + body + '</Extensions>';
+}
+
+export async function writeBcf({ topics, file = null, version = '2.1' }) {
+  if (version !== '2.1' && version !== '3.0') throw new Error('BCF version ' + version);
+  const v3 = version === '3.0';
+  const shared = new Map();   // other files of the zips that were read (project, documents, bitmaps …)
+  for (const t of topics) if (t.kept?.shared && t.kept.version === version) for (const [n, d] of t.kept.shared) shared.set(n, d);
+  if (v3) for (const t of topics) for (const [n, d] of t.kept?.shared || []) if (n.startsWith('documents')) shared.set(n, d);
+  const entries = [{ name: 'bcf.version', data: enc.encode('<?xml version="1.0" encoding="UTF-8"?>' + (v3 ? '<Version VersionId="3.0"/>' : '<Version VersionId="2.1"><DetailedVersion>2.1</DetailedVersion></Version>')) }];
+  if (v3) { entries.push({ name: 'extensions.xml', data: enc.encode(extensionsXml(topics, shared.get('extensions.xml'))) }); shared.delete('extensions.xml'); }
+  for (const [name, data] of shared) entries.push({ name, data });
   for (const t of topics) {
     if (!guidRe.test(t.guid)) throw new Error('topic GUID ' + t.guid);
-    entries.push({ name: t.guid + '/markup.bcf', data: enc.encode(markupXml(t, file)) });
-    (t.viewpoints || []).forEach((vp, i) => {
-      entries.push({ name: t.guid + '/' + (i ? 'viewpoint-' + (i + 1) : 'viewpoint') + '.bcfv', data: enc.encode(viewpointXml(vp)) });
-      if (vp.snapshot) entries.push({ name: t.guid + '/' + (i ? 'snapshot-' + (i + 1) : 'snapshot') + '.png', data: vp.snapshot });
+    const views = (t.viewpoints || []).map((vp) => (guidRe.test(vp.guid) ? vp : { ...vp, guid: newGuid(), raw: null }));
+    entries.push({ name: t.guid + '/markup.bcf', data: enc.encode(markupXml({ ...t, viewpoints: views }, file, version)) });
+    const used = new Set(['markup.bcf']);
+    views.forEach((vp, i) => {
+      used.add(vpName(i));
+      entries.push({ name: t.guid + '/' + vpName(i), data: enc.encode(viewpointXml(vp, version)) });
+      if (vp.snapshot) { used.add(snapName(vp, i)); entries.push({ name: t.guid + '/' + snapName(vp, i), data: vp.snapshot }); }
     });
+    for (const [n, d] of t.kept?.files || []) if (!used.has(n)) entries.push({ name: t.guid + '/' + n, data: d });
   }
   return zip(entries);
 }
 
 // ---- read ----
+const guids = (n) => kids(n, 'Component').map((c) => c.attrs.IfcGuid).filter(Boolean).slice(0, 100000);
+
 function readViewpoint(doc, notes) {
   const vi = kid(doc, 'VisualizationInfo');
   if (!vi) return null;
   const C = kid(vi, 'Components');
-  const selection = kids(kid(C, 'Selection'), 'Component').map((c) => c.attrs.IfcGuid).filter(Boolean).slice(0, 100000);
+  const selection = guids(kid(C, 'Selection'));
   const visN = kid(C, 'Visibility');
   const visibility = visN
-    ? { defaultVisible: visN.attrs.DefaultVisibility !== 'false', exceptions: kids(kid(visN, 'Exceptions'), 'Component').map((c) => c.attrs.IfcGuid).filter(Boolean).slice(0, 100000) }
+    ? { defaultVisible: visN.attrs.DefaultVisibility !== 'false', exceptions: guids(kid(visN, 'Exceptions')) }
     : { defaultVisible: true, exceptions: [] };
+  const coloring = kids(kid(C, 'Coloring'), 'Color').slice(0, 1000).map((k) => ({ color: k.attrs.Color || '', components: guids(kid(k, 'Components') || k) })).filter((k) => /^[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/.test(k.color) && k.components.length);
   // BCF 2.0 lists components with Visible / Selected attributes
   for (const c of kids(C, 'Component')) {
     if (c.attrs.Selected === 'true' && c.attrs.IfcGuid) selection.push(c.attrs.IfcGuid);
@@ -231,9 +322,52 @@ function readViewpoint(doc, notes) {
     const vp = xyz(kid(cam, 'CameraViewPoint')), d = xyz(kid(cam, 'CameraDirection')), up = xyz(kid(cam, 'CameraUpVector'));
     if (vp && d && up) camera = pc ? { kind: 'perspective', viewPoint: vp, direction: norm(d), up: norm(up), fov: num(txt(pc, 'FieldOfView')) || 60 } : { kind: 'orthogonal', viewPoint: vp, direction: norm(d), up: norm(up), scale: num(txt(oc, 'ViewToWorldScale')) || 10 };
     else notes.push('A viewpoint camera is incomplete and was left out.');
+    const aspect = num(txt(cam, 'AspectRatio'));
+    if (camera && aspect > 0) camera.aspect = aspect;
   }
   const clipping = kids(kid(vi, 'ClippingPlanes'), 'ClippingPlane').map((p) => ({ location: xyz(kid(p, 'Location')), direction: xyz(kid(p, 'Direction')) })).filter((p) => p.location && p.direction).map((p) => ({ ...p, direction: norm(p.direction) }));
-  return { guid: vi.attrs.Guid || '', camera, selection, visibility, clipping, snapshot: null };
+  const out = { guid: vi.attrs.Guid || '', camera, selection, visibility, clipping, snapshot: null };
+  if (coloring.length) out.coloring = coloring;
+  const hints = kid(visN, 'ViewSetupHints') || kid(C, 'ViewSetupHints');
+  if (hints) out.hints = { ...hints.attrs };
+  if (kid(vi, 'Lines')?.children.length) out.lines = kid(vi, 'Lines');
+  const bitmaps = [...kids(vi, 'Bitmap'), ...(kid(vi, 'Bitmaps')?.children.length ? [kid(vi, 'Bitmaps')] : [])];
+  if (bitmaps.length) out.bitmaps = bitmaps;
+  return out;
+}
+
+const TOPIC_KNOWN = new Set(['ReferenceLink', 'ReferenceLinks', 'Title', 'Priority', 'Index', 'Labels', 'CreationDate', 'CreationAuthor', 'ModifiedDate', 'ModifiedAuthor', 'DueDate', 'AssignedTo', 'Stage', 'Description', 'BimSnippet', 'DocumentReference', 'DocumentReferences', 'RelatedTopic', 'RelatedTopics', 'Comments', 'Viewpoints']);
+const COMMENT_KNOWN = new Set(['Date', 'Author', 'Comment', 'Viewpoint', 'ModifiedDate', 'ModifiedAuthor', 'Topic', 'VerbalStatus', 'Status']);
+
+function readTopic(m, tp, folder, version) {
+  // 2.x repeats <Labels>text</Labels>; 3.0 has one <Labels> of <Label>
+  const labels = kids(tp, 'Labels').flatMap((n) => (n.children.length ? kids(n, 'Label').map((c) => c.text.trim()) : [n.text.trim()])).filter(Boolean);
+  const refs = [...kids(tp, 'ReferenceLink'), ...kids(kid(tp, 'ReferenceLinks'), 'ReferenceLink')].map((n) => n.text.trim()).filter(Boolean).slice(0, 10000);
+  const documents = [...kids(tp, 'DocumentReference'), ...kids(kid(tp, 'DocumentReferences'), 'DocumentReference')].map((d) => {
+    const external = (d.attrs.isExternal ?? d.attrs.IsExternal) !== 'false', ref = txt(d, 'ReferencedDocument');
+    return { guid: d.attrs.Guid || '', documentGuid: txt(d, 'DocumentGuid'), url: txt(d, 'Url') || ref, external: ref ? external : !txt(d, 'DocumentGuid'), description: txt(d, 'Description') };
+  });
+  const attrs = {};
+  for (const [n, v] of Object.entries(tp.qattrs || {})) if (!['Guid', 'TopicType', 'TopicStatus'].includes(n) && !/^xmlns|^xsi:/.test(n)) attrs[n] = v;
+  const kept = {
+    version, attrs, index: txt(tp, 'Index'), stage: txt(tp, 'Stage'), snippet: kid(tp, 'BimSnippet'), documents,
+    related: [...kids(tp, 'RelatedTopic'), ...kids(kid(tp, 'RelatedTopics'), 'RelatedTopic')].map((n) => n.attrs.Guid).filter(Boolean),
+    topic: tp.children.filter((c) => !TOPIC_KNOWN.has(c.name)), markup: m.children.filter((c) => !['Header', 'Topic', 'Comment', 'Viewpoints'].includes(c.name)),
+    files: [], shared: null,
+  };
+  const header = kid(m, 'Header');
+  const headerFiles = [...kids(header, 'File'), ...kids(kid(header, 'Files'), 'File')].slice(0, 200).map((f) => ({
+    filename: txt(f, 'Filename'), date: txt(f, 'Date'), reference: txt(f, 'Reference'), ifcProject: f.attrs.IfcProject || '', spatial: f.attrs.IfcSpatialStructureElement || '', external: (f.attrs.isExternal ?? f.attrs.IsExternal) !== 'false',
+  }));
+  const comments = [...kids(kid(tp, 'Comments'), 'Comment'), ...kids(m, 'Comment')].map((c) => ({
+    guid: c.attrs.Guid || '', date: txt(c, 'Date'), author: txt(c, 'Author'), text: txt(c, 'Comment'), viewpoint: kid(c, 'Viewpoint')?.attrs.Guid || null,
+    modified: txt(c, 'ModifiedDate') || null, modifiedAuthor: txt(c, 'ModifiedAuthor'), kept: c.children.filter((x) => !COMMENT_KNOWN.has(x.name)),
+  }));
+  return {
+    guid: tp.attrs.Guid || folder, title: txt(tp, 'Title'), status: tp.attrs.TopicStatus || '', type: tp.attrs.TopicType || '',
+    author: txt(tp, 'CreationAuthor'), created: txt(tp, 'CreationDate'), modified: txt(tp, 'ModifiedDate') || null, modifiedAuthor: txt(tp, 'ModifiedAuthor'),
+    description: txt(tp, 'Description'), priority: txt(tp, 'Priority'), labels, assignedTo: txt(tp, 'AssignedTo'), dueDate: txt(tp, 'DueDate'), refs, headerFiles, kept, comments, viewpoints: [],
+  };
 }
 
 export async function readBcf(bytes) {
@@ -243,6 +377,7 @@ export async function readBcf(bytes) {
   const xml = (name) => { try { return parseXml(dec.decode(files.get(name))); } catch (e) { notes.push(name + ': ' + e.message); return null; } };
   let version = '';
   if (files.has('bcf.version')) version = kid(xml('bcf.version'), 'Version')?.attrs.VersionId || '';
+  const shared = new Map([...files].filter(([n]) => n !== 'bcf.version' && !n.includes('..') && !/^[^/]+\/markup\.bcf$/.test(n) && (!n.includes('/') || n.startsWith('documents/'))));
   const topics = [];
   for (const name of [...files.keys()].filter((n) => /^[^/]+\/markup\.bcf$/.test(n)).sort()) {
     if (topics.length >= MAX_TOPICS) { notes.push('Only the first ' + MAX_TOPICS + ' issues were read.'); break; }
@@ -250,25 +385,27 @@ export async function readBcf(bytes) {
     const m = kid(xml(name), 'Markup');
     const tp = kid(m, 'Topic');
     if (!tp) { notes.push(name + ': no Topic'); continue; }
-    const t = {
-      guid: tp.attrs.Guid || folder, title: txt(tp, 'Title'), status: tp.attrs.TopicStatus || '', type: tp.attrs.TopicType || '',
-      author: txt(tp, 'CreationAuthor'), created: txt(tp, 'CreationDate'), modified: txt(tp, 'ModifiedDate') || null, description: txt(tp, 'Description'),
-      comments: [...kids(kid(tp, 'Comments'), 'Comment'), ...kids(m, 'Comment')].map((c) => ({ guid: c.attrs.Guid || '', date: txt(c, 'Date'), author: txt(c, 'Author'), text: txt(c, 'Comment'), viewpoint: kid(c, 'Viewpoint')?.attrs.Guid || null })),
-      viewpoints: [],
-    };
-    const refs = [...kids(m, 'Viewpoints'), ...kids(kid(tp, 'Viewpoints'), 'ViewPoint')].map((v) => ({ guid: v.attrs.Guid || '', file: txt(v, 'Viewpoint'), snap: txt(v, 'Snapshot') }));   // BCF 3.0 (inside Topic: ViewPoint) as well as 2.x
+    const t = readTopic(m, tp, folder, version);
+    t.kept.shared = shared;
+    const refs = [...kids(m, 'Viewpoints'), ...kids(kid(tp, 'Viewpoints'), 'ViewPoint')].map((v, i) => ({ guid: v.attrs.Guid || '', file: txt(v, 'Viewpoint'), snap: txt(v, 'Snapshot'), index: num(txt(v, 'Index') || i) ?? i }));   // BCF 3.0 (inside Topic: ViewPoint) as well as 2.x
+    refs.sort((a, b) => a.index - b.index);
     // BCF 2.0 without a Viewpoints list: the default viewpoint.bcfv / snapshot.png
     if (!refs.length && files.has(folder + '/viewpoint.bcfv')) refs.push({ guid: '', file: 'viewpoint.bcfv', snap: files.has(folder + '/snapshot.png') ? 'snapshot.png' : '' });
+    const used = new Set([name]);
     for (const r of refs) {
       const path = folder + '/' + r.file;
       if (!r.file || r.file.includes('..') || !files.has(path)) { if (r.file) notes.push(path + ' is missing'); continue; }
       const vp = readViewpoint(xml(path), notes);
       if (!vp) continue;
-      vp.guid = vp.guid || r.guid;
+      used.add(path);
+      vp.guid = r.guid || vp.guid;   // the markup's id: what a comment points at
+      vp.raw = { version, text: dec.decode(files.get(path)) };
+      if (vp.bitmaps) vp.bitmapsFrom = version;
       const sp = r.snap && !r.snap.includes('..') ? folder + '/' + r.snap : null;
-      if (sp && files.has(sp)) { const d = files.get(sp); if (d[0] === 0x89 && d[1] === 0x50 || d[0] === 0xff && d[1] === 0xd8) vp.snapshot = d; }
+      if (sp && files.has(sp)) { const d = files.get(sp); if (d[0] === 0x89 && d[1] === 0x50 || d[0] === 0xff && d[1] === 0xd8) { vp.snapshot = d; used.add(sp); } }
       t.viewpoints.push(vp);
     }
+    t.kept.files = [...files].filter(([n]) => n.startsWith(folder + '/') && !used.has(n) && !n.includes('..')).map(([n, d]) => [n.slice(folder.length + 1), d]);
     topics.push(t);
   }
   if (!topics.length && !version) throw new Error('not a BCF file');

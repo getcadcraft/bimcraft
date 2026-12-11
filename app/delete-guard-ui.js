@@ -17,7 +17,7 @@ export function askFirst({ title, lines = [], yes }) {
     for (const line of lines) { const p = document.createElement('p'); p.textContent = line; form.append(p); }
     const row = document.createElement('p'); row.className = 'bc-lib-actions';
     const mk = (value, label, cls, attr) => { const b = document.createElement('button'); b.type = 'submit'; b.value = value; b.className = cls + ' btn-sm-cc'; b.textContent = label; b.setAttribute(attr, ''); return b; };
-    const keep = mk('keep', t('model.delguard.keep'), 'btn-plot', 'data-delete-guard-keep'), del = mk('delete', yes || t('model.delguard.yes'), 'btn-line', 'data-delete-guard-yes');
+    const keep = mk('keep', t('model.delguard.keep'), 'btn-plot', 'data-delete-guard-keep'), del = mk('delete', yes || t('model.delguard.yes'), 'btn-line btn-danger', 'data-delete-guard-yes');
     row.append(keep, del); form.append(row); dlg.append(form);
     let answer = false;
     form.addEventListener('submit', (e) => { answer = e.submitter && e.submitter.value === 'delete'; });

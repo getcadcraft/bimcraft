@@ -50,6 +50,16 @@ export function featPoints(data, storey) {
     pts.forEach((p, i) => { add(p, 'end', what); if (i + 1 < n || closed) add(mid(p, pts[(i + 1) % n]), 'mid', what); });
   };
   for (const f of data.floors || []) if (f.storey === storey && f.points?.length >= 3) ring(f.points, true, 'floor');
-  for (const d of data.lines || []) if (d.storey === storey && d.pts?.length >= 2) ring(d.pts, !!d.closed, 'line');
+  for (const d of data.lines || []) {
+    if (d.storey !== storey || !(d.pts?.length >= 2)) continue;
+    if (d.center && d.radius > 0) {   // MW.562: an arc or a circle snaps at its ends, its middle and its centre
+      const at = (a) => [d.center[0] + d.radius * Math.cos(a * Math.PI / 180), d.center[1] + d.radius * Math.sin(a * Math.PI / 180)];
+      add(d.center, 'centre', 'arc');
+      if (d.kind === 'circle') for (const a of [0, 90, 180, 270]) add(at(a), 'end', 'arc');
+      else { add(at(d.a0), 'end', 'arc'); add(at(d.a1), 'end', 'arc'); add(at((d.a0 + d.a1) / 2), 'mid', 'arc'); }
+      continue;
+    }
+    ring(d.pts, !!d.closed, 'line');
+  }
   return out;
 }

@@ -22,7 +22,7 @@
  * others' edits wait in a queue and land in the new file as soon as it is open.
  */
 
-import { pack, unpack } from './live-client.js';
+import { pack, unpack, joinPageInvite } from './live-client.js';
 import { t } from './i18n.js';
 import { attachPresence, threeView } from './live-presence.js';
 import { threeFollow } from './live-follow.js';   // 0.9 ED.1: follow a view (the camera)
@@ -336,28 +336,12 @@ export function presenceView(app) {
       if (k !== cache.k) cache = { k, boxes: [...view.keyBoundsMap(keys).values()].map((b) => [...b.min, ...b.max]) };   // one pass over the batches per change
       return cache.boxes;
     },
-    hidden: () => { const c = v() && v().canvas; return !c || !c.isConnected || c.offsetParent === null; },
+    // plan alone keeps the 3D canvas laid out but invisible: nobody looks through it, so no camera and no pointers (MW.210)
+    hidden: () => { const c = v() && v().canvas; return !c || !c.isConnected || c.offsetParent === null || !!(c.closest && c.closest('.is-plan-only')); },
   };
 }
 
 /** A browser opening a link with #live=<code> (a page a host serves on the LAN) or ?live=<ROOM>#<secret> joins. */
 export async function joinFromPage(app, fileHost, w = globalThis) {
-  const lv = fileHost && fileHost.live;
-  if (!lv || !app) return false;
-  let code = null, link = null, url;
-  try { code = lv.pageCode(); } catch { code = null; }
-  if (!code && w.location) {
-    const q = new URLSearchParams(w.location.search), room = (q.get('live') || '').toUpperCase(), secret = (w.location.hash || '').slice(1);
-    if (/^[0-9A-Z]{8}$/.test(room) && /^[A-Za-z0-9_-]{22,43}$/.test(secret)) {
-      link = { room, secret };
-      url = (w.location.protocol === 'https:' ? 'wss://' : 'ws://') + w.location.host + '/live/relay/join/' + room;
-      q.delete('live');
-      try { w.history.replaceState(w.history.state, '', w.location.pathname + (q.toString() ? '?' + q : '')); } catch { /* no history */ }
-    }
-  }
-  if (!code && !link) return false;
-  const adapter = createLiveAdapter({ host: fileHost });
-  if (!adapter) return false;
-  await lv.join({ adapter, name: t('live.guest'), code: code || undefined, link: link || undefined, url });
-  return true;
+  return joinPageInvite(app, fileHost, w, createLiveAdapter, () => t('live.guest'));
 }

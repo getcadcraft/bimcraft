@@ -13,7 +13,9 @@
  * tree; Properties changes them; Delete removes them. Schedules: Columns, Beams, Footings and piles (by type).
  * IFC: model-beams.js, model-footings.js, struct-types.js. Test hook: window.bimcraftStructure = { state, api }.
  */
-import { BEAM_DEFAULTS, readBeams, placeBeams, changeBeam, removeBeams } from './model-beams.js';
+import { bulgeThrough, BULGE_MAX, wallGeom, arcLength } from './model-arcs.js';
+import { beamArcShape, mountBeamGrips } from './beam-grips-ui.js';   // MW.419   // MW.419 (read only, synced by tools/arcs)
+import { BEAM_DEFAULTS, readBeams, placeBeams, changeBeam, removeBeams, readBeamCuts, setBeamCuts } from './model-beams.js';
 import { FOOTING_DEFAULTS, PILE_COUNTS, PILE_KINDS, capSize, pileLayout, footingPoly, footingAt, readFootings, readPiles, placeFootings, changeFooting, removeFootings, placePiles, changePile, removePiles, columnsOntoFootings } from './model-footings.js';
 import { readColumns } from './model-columns.js';
 import { memberSpec, sectionFamilies, sectionNames, sectionLabel, sectionRecord } from './struct-types.js';
@@ -39,8 +41,8 @@ export const firstOf = (family) => sectionNames(family)[0] || '';
 export function mountStructure(modelUi) {
   const R = {
     beams: [], foots: [], piles: [], cols: [],
-    a: null, hover: null,
-    beam: { kind: 'concrete', width: BEAM_DEFAULTS.width, depth: BEAM_DEFAULTS.depth, section: BEAM_DEFAULTS.section, top: 'level', height: BEAM_DEFAULTS.height, topOffset: 0 },
+    a: null, end: null, hover: null,   // MW.419: `end` = the arc beam's second click (its end) while the third (a point on the arc) is awaited
+    beam: { shape: 'line', kind: 'concrete', width: BEAM_DEFAULTS.width, depth: BEAM_DEFAULTS.depth, section: BEAM_DEFAULTS.section, top: 'level', height: BEAM_DEFAULTS.height, topOffset: 0 },
     ft: { ...FOOTING_DEFAULTS, lower: true },
   };
   let A = null;
@@ -50,7 +52,7 @@ export function mountStructure(modelUi) {
   const levelGuid = () => A.S.data.levels.find((l) => l.id === A.S.level)?.guid;
   const levelName = (id) => A.S.data?.levels.find((l) => l.id === id)?.name || '';
   const hint = (key) => { const h = A.root.querySelector('[data-model-hint]'); if (h) h.textContent = t(key); };
-  const hintNow = () => hint(A.S.tool === 'footing' ? 'struct.hint.footing' : R.a ? 'struct.hint.beam2' : 'struct.hint.beam');
+  const hintNow = () => hint(A.S.tool === 'footing' ? 'struct.hint.footing' : R.end ? 'struct.hint.beam3' : R.a ? 'struct.hint.beam2' : 'struct.hint.beam');
   const pp = (poly) => poly.map((p, i) => [p[0], p[1], poly[(i + 1) % poly.length][0], poly[(i + 1) % poly.length][1]]);
   const ring = (c, r, n = 20) => { const pts = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; pts.push([c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)]); } return pts; };
   const several = (ops) => (ed) => { let r = null; for (const o of ops) { const r2 = o(ed); r = r ? { ...r2, journal: A.mergeJournals(r.journal, r2.journal) } : r2; } return r; };
@@ -100,6 +102,7 @@ export function mountStructure(modelUi) {
     if (kind && !kind.dataset.bound) {
       kind.dataset.bound = '1';
       kind.addEventListener('change', () => { R.beam.kind = kind.value; bindRows(); A.drawOverlay(); });
+      q('[data-beam-shape]')?.addEventListener('change', (e) => { R.beam.shape = e.target.value === 'arc' ? 'arc' : 'line'; R.a = null; R.end = null; hintNow(); A.drawOverlay(); });
       const len = (sel, obj, key, min, any = false) => { const i = q(sel); i?.addEventListener('change', () => { const mm = parseLen(i.value, A.units()); if (Number.isFinite(mm) && (any || mm >= min)) obj[key] = mm; else A.host.status(t('model.err.length'), true); i.value = L(obj[key]); if (obj === R.ft && (key === 'pileDia' || key === 'pileSpacing')) capAuto(); bindRows(); A.drawOverlay(); }); i?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); i.blur(); } }); };
       len('[data-beam-width]', R.beam, 'width', 10); len('[data-beam-depth]', R.beam, 'depth', 10); len('[data-beam-height]', R.beam, 'height', 0, true); len('[data-beam-offset]', R.beam, 'topOffset', 0, true);
       q('[data-beam-family]')?.addEventListener('change', (e) => { R.beam.section = firstOf(e.target.value); bindRows(); A.drawOverlay(); });
@@ -120,6 +123,7 @@ export function mountStructure(modelUi) {
     // beam
     const b = R.beam, steel = b.kind === 'steel';
     if (kind) kind.value = b.kind;
+    const bsh = q('[data-beam-shape]'); if (bsh) bsh.value = b.shape;
     fillFamilies(q('[data-beam-family]'), familyOf(b.section)); fillSizes(q('[data-beam-section]'), familyOf(b.section), sectionRecord(b.section)?.name);
     set('[data-beam-width]', L(b.width)); set('[data-beam-depth]', L(b.depth)); set('[data-beam-height]', L(b.height)); set('[data-beam-offset]', L(b.topOffset));
     show('[data-beam-width]', !steel); show('[data-beam-depth]', !steel); show('[data-beam-family]', steel); show('[data-beam-section]', steel);
@@ -174,7 +178,7 @@ export function mountStructure(modelUi) {
       total: [t('model.sch.total'), '', '', '', String(fr.reduce((s, r) => s + r.n, 0)), vol(fr.reduce((s, r) => s + r.vol, 0))],
       ids: fr.map((r) => r.ids), keys: fr.map((r) => r.ids.map((id) => k + id)),
     };
-    return { columns: members(R.cols, (c) => c.h - (c.baseOffset || 0)), beams: members(R.beams, (b) => b.len), footings };
+    return { columns: members(R.cols, (c) => c.h - (c.baseOffset || 0)), beams: members(R.beams, (b) => b.netLen), footings };   // MW.271: the length left between the columns
   }
 
   A = modelUi.extend({
@@ -183,24 +187,45 @@ export function mountStructure(modelUi) {
     typed: () => false,
     classes: /^Ifc(Beam|Footing|Pile)$/,
     // 0.12.2 FX.718: column centres (and corners) are in every tool's snap list now (snap-feats-ui.js); no beam / footing-only list any more
-    move(p, e) { R.hover = (A.S.tool === 'beam' && R.a ? A.snapFrom(p, e, R.a) : A.snapAt(p, e)).p; },
+    move(p, e) { R.hover = (A.S.tool === 'beam' && R.a && !R.end ? A.snapFrom(p, e, R.a) : A.snapAt(p, e)).p; },
     click(p, e) {
       if (A.S.tool === 'footing') { placeAt([A.snapAt(p, e).p]); return; }
       if (!R.a) { R.a = A.snapAt(p, e).p; hintNow(); return; }
+      if (R.beam.shape === 'arc') {   // MW.419: start, end, then a point the beam passes through
+        if (!R.end) {
+          const b = A.snapFrom(p, e, R.a).p;
+          if (Math.hypot(b[0] - R.a[0], b[1] - R.a[1]) < 100) { A.host.status(t('struct.err.beam.short'), true); return; }
+          R.end = b; hintNow(); A.drawOverlay(); return;
+        }
+        const a = R.a, b = R.end, m = A.snapAt(p, e).p, bulge = bulgeThrough(a, m, b);
+        if (!Number.isFinite(bulge) || Math.abs(bulge) < 1e-4 || Math.abs(bulge) > BULGE_MAX) { A.host.status(t(Math.abs(bulge) < 1e-4 ? 'struct.err.beam.flat' : 'struct.err.beam.arc'), true); return; }
+        R.a = null; R.end = null; hintNow();
+        A.commit(placeBeams({ storey: levelGuid(), segs: [{ a, b, bulge }], ...beamSpec() }), { label: t('struct.beam'), verb: t('model.verb.drew') });
+        return;
+      }
       const a = R.a, b = A.snapFrom(p, e, a).p;
       R.a = null; hintNow();
       if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 100) { A.host.status(t('struct.err.beam.short'), true); return; }
       A.commit(placeBeams({ storey: levelGuid(), segs: [{ a, b }], ...beamSpec() }), { label: t('struct.beam'), verb: t('model.verb.drew') });
     },
-    escape() { if (A.S.tool !== 'beam' || !R.a) return false; R.a = null; hintNow(); A.drawOverlay(); return true; },
-    toolChanged() { R.a = null; R.hover = null; bindRows(); if (A.S.on) A.buildScene(); },
+    escape() { if (A.S.tool !== 'beam' || !R.a) return false; R.a = null; R.end = null; hintNow(); A.drawOverlay(); return true; },
+    toolChanged() { R.a = null; R.end = null; R.hover = null; bindRows(); if (A.S.on) A.buildScene(); },
     refresh() { read(); bindRows(); },
     scene(scene) {
       const k = A.kb();
       for (const b of R.beams) {
         if (b.storey !== A.S.level) continue;
-        const poly = beamPoly(b.a, b.b, b.width);
-        scene.symbols.push({ key: k + b.id, dashed: pp(poly), thin: [[b.a[0], b.a[1], b.b[0], b.b[1]]], poly, roof: A.S.tool !== 'beam' });
+        // MW.271: one outline per stretch left between column faces
+        const at = (s) => [b.a[0] + (b.b[0] - b.a[0]) * s / (b.len || 1), b.a[1] + (b.b[1] - b.a[1]) * s / (b.len || 1)];
+        if (b.bulge) {   // MW.419: a curved beam: the arc's outline, not cut at columns
+          const sh = beamArcShape(b.a, b.b, b.bulge, b.width);
+          scene.symbols.push({ key: k + b.id, dashed: pp(sh.poly), thin: sh.centre, poly: sh.poly, roof: A.S.tool !== 'beam' });
+          continue;
+        }
+        for (const [from, l] of b.pieces) {
+          const p = at(from), q = at(from + l), poly = beamPoly(p, q, b.width);
+          scene.symbols.push({ key: k + b.id, dashed: pp(poly), thin: [[p[0], p[1], q[0], q[1]]], poly, roof: A.S.tool !== 'beam' });
+        }
       }
       if (A.S.kind === 'rcp') return;
       for (const f of R.foots) { if (f.storey !== A.S.level) continue; const poly = footingPoly(f); scene.symbols.push({ key: k + f.id, dashed: pp(poly), poly, roof: A.S.tool !== 'footing' }); }
@@ -209,7 +234,15 @@ export function mountStructure(modelUi) {
     overlay(o) {
       if (A.S.tool === 'beam') {
         if (R.hover) o.snap = A.snapAt(R.hover, null);
-        if (R.a && R.hover && Math.hypot(R.hover[0] - R.a[0], R.hover[1] - R.a[1]) > 1) {
+        if (R.a && R.end && R.hover) {   // MW.419: the arc through the pointer
+          const bulge = bulgeThrough(R.a, R.hover, R.end), ok = Number.isFinite(bulge) && Math.abs(bulge) >= 1e-4 && Math.abs(bulge) <= BULGE_MAX;
+          o.points.push(R.a, R.end);
+          if (ok) {
+            o.walls.push(beamArcShape(R.a, R.end, bulge, beamWidth()).poly);
+            const g = wallGeom({ a: R.a, b: R.end, bulge });
+            o.hud = { p: R.hover, text: L(arcLength(R.a, R.end, bulge)) + (g.arc ? '  R ' + L(g.arc.R) : '') };
+          } else o.walls.push(beamPoly(R.a, R.end, beamWidth()));
+        } else if (R.a && R.hover && Math.hypot(R.hover[0] - R.a[0], R.hover[1] - R.a[1]) > 1) {
           o.walls.push(beamPoly(R.a, R.hover, beamWidth()));
           o.points.push(R.a);
           o.hud = { p: R.hover, text: L(Math.hypot(R.hover[0] - R.a[0], R.hover[1] - R.a[1])) };
@@ -262,13 +295,32 @@ export function mountStructure(modelUi) {
           kit.field(t('model.col.width'), kit.lenInput(mixed(bs, (b) => b.width), 'data-mp-beamwidth', (mm) => run({ width: mm }), { min: 10 }));
           kit.field(t('model.col.depth'), kit.lenInput(mixed(bs, (b) => b.depth), 'data-mp-beamdepth', (mm) => run({ depth: mm }), { min: 10 }));
         }
+        if (one && b0.bulge) {   // MW.419: a curved beam: the radius, typed (the bulge keeps its side)
+          const g = wallGeom({ a: b0.a, b: b0.b, bulge: b0.bulge });
+          kit.field(t('struct.beam.radius'), kit.lenInput(g.arc?.R ?? 0, 'data-mp-beamradius', (mm) => {
+            if (!(mm >= b0.chord / 2)) { A.host.status(t('struct.err.beam.radius'), true); return; }
+            run({ bulge: Math.sign(b0.bulge) * Math.tan(Math.asin(Math.min(1, b0.chord / (2 * mm))) / 2) });
+          }, { min: 10 }));
+        }
         const sameTop = same(bs, (b) => !!b.topLevel);
         const aboveOf = (b) => { const i = A.S.data.levels.findIndex((l) => l.id === b.storey); return A.S.data.levels[i + 1] || null; };
         kit.field(t('struct.beam.top'), kit.select(opts([['level', t('model.col.top.level')], ['fixed', t('struct.beam.top.fixed')]], sameTop), sameTop ? (b0.topLevel ? 'level' : 'fixed') : '', 'data-mp-beamtop',
           (v) => { if (v) run((b) => (v === 'level' && aboveOf(b) ? { topLevel: aboveOf(b).guid, topOffset: 0 } : { topLevel: '', topOffset: 0, height: b.top })); }));
         if (sameTop && b0.topLevel) kit.field(t('struct.beam.offset'), kit.lenInput(mixed(bs, (b) => b.topOffset), 'data-mp-beamoffset', (mm) => run({ topOffset: mm }), { any: true }));
         else if (sameTop) kit.field(t('struct.beam.height'), kit.lenInput(mixed(bs, (b) => b.top), 'data-mp-beamheight', (mm) => run({ height: mm, topOffset: 0 }), { any: true }));
-        if (one) { kit.rows.push(el('dt', {}, t('model.prop.length')), el('dd', { 'data-mp-beamlen': '' }, L(b0.len))); kit.rows.push(el('dt', {}, t('struct.sch.type')), el('dd', { 'data-mp-beamtype': '' }, b0.typeName)); }
+        // MW.271: beams cut back at columns: the building's switch and gap, and each end's own answer
+        const cuts = readBeamCuts(W());
+        const onoff = kit.select([['on', t('struct.cuts.on')], ['off', t('struct.cuts.off')]], cuts.cut ? 'on' : 'off', 'data-mp-beamcuts', (v) => A.commit(setBeamCuts({ cut: v === 'on' }), kit.one(t('struct.cuts'))));
+        kit.field(t('struct.cuts'), onoff);
+        if (cuts.cut) kit.field(t('struct.cuts.gap'), kit.lenInput(cuts.gap, 'data-mp-beamcutgap', (mm) => A.commit(setBeamCuts({ gap: mm }), kit.one(t('struct.cuts'))), { min: 0 }));
+        kit.rows.push(el('dt', {}), el('dd', { className: 'bc-muted', 'data-mp-beamcutnote': '' }, t('struct.cuts.note')));
+        for (const [key, label] of [['cutA', 'struct.cuts.start'], ['cutB', 'struct.cuts.end']]) {
+          const sameC = same(bs, (b) => b[key]);
+          kit.field(t(label), kit.select(opts([['auto', t('struct.cuts.auto')], ['on', t('struct.cuts.cut')], ['off', t('struct.cuts.keep')]], sameC), sameC ? b0[key] || 'auto' : '', 'data-mp-beam' + key.toLowerCase(),
+            (v) => { if (v) run({ [key]: v === 'auto' ? '' : v }); }));
+        }
+        if (one && Math.abs(b0.netLen - b0.len) > 0.5) kit.rows.push(el('dt', {}, t('struct.cuts.centers')), el('dd', { 'data-mp-beamcenters': '' }, L(b0.len)));
+        if (one) { kit.rows.push(el('dt', {}, t('model.prop.length')), el('dd', { 'data-mp-beamlen': '' }, L(b0.netLen))); kit.rows.push(el('dt', {}, t('struct.sch.type')), el('dd', { 'data-mp-beamtype': '' }, b0.typeName)); }
         return { title };
       }
       if (kind === 'footing') {
@@ -334,7 +386,8 @@ export function mountStructure(modelUi) {
   // the Schedules list: three more tables
   const schedSel = A.root.querySelector('[data-msched-kind]');
   for (const [key, label] of [['columns', 'struct.sch.columns'], ['beams', 'struct.sch.beams'], ['footings', 'struct.sch.footings']]) if (schedSel && !schedSel.querySelector('option[value="' + key + '"]')) schedSel.append(el('option', { value: key }, t(label)));
+  mountBeamGrips(modelUi, R);   // MW.419: grips on a picked beam (beam-grips-ui.js)
   mountRack(A);   // 0.13 FX.745 P6a: the Pipe rack button beside Footing (plantsteel-bim-ui.js)
-  if (typeof window !== 'undefined') window.bimcraftStructure = { state: R, api: A };   // for tests
+  if (typeof window !== 'undefined') window.bimcraftStructure = { ...(window.bimcraftStructure || {}), state: R, api: A };   // for tests
   return { state: R };
 }

@@ -2,7 +2,7 @@
 /**
  * ifc-model.js — opens an IFC file with cc-ifc (./ifc/, our own engine; 0.4 I.11 — web-ifc until then) and turns it into what the viewer draws:
  * geometry merged into a few large batches (one per storey × colour, so a 50,000-element
- * model is a few hundred draw calls, not 50,000), storeys, element counts by class, and
+ * model is a few hundred draw calls, not 50,000; a batch holds at most about BATCH_TRIS triangles, then another starts), storeys, element counts by class, and
  * properties on demand. No DOM and no three.js: bin/test-bimcraft.mjs runs this file in Node.
  *
  *   const ifc = await IfcModel.create(WebIFC);                  // WebIFC = import * as WebIFC from './ifc/api.js'
@@ -26,8 +26,12 @@ import { openIfcAsync } from './ifc/open-async.js';
 import { meshesInWorker, warmMeshWorker } from './ifc/mesh-stream.js';   // 0.11 PERF.8: the geometry pass in a Worker
 import { t } from "./i18n.js";
 import { lengthUnitMm } from './ifc-util.js';   // GH.3-A: lengths in Properties follow the display unit
+import { weldMarkers } from './ifc-welds.js';   // 0.14: welds that are only a line get a marker
 
 const OTHER = -1; // storey key for elements outside any storey
+/** Triangles in one batch at most (an element is never split, so one bigger than this has a batch to itself): what the viewer does per batch — the
+ * picking tree, edges, hide / isolate — stays in steps of a size a person does not notice. */
+export const BATCH_TRIS = 500000;
 /** Keys per model: expressIDs stay below 2^26 (67 M lines — far beyond a file a browser can open), up to 63 models. */
 export const KEY_SPAN = 2 ** 26;
 export const keyOf = (mi, id) => mi * KEY_SPAN + id;
@@ -74,7 +78,8 @@ export class IfcModel {
     const project = this.projectInfo();
     const { storeys, storeyOf, tree } = await this.spatial();
 
-    const batches = new Map();   // "storey|r,g,b,a" → accumulator
+    const batches = new Map();   // "storey|r,g,b,a" → the accumulator being filled
+    const filled = [];           // every accumulator, in the order they were started (a full one is followed by another: BATCH_TRIS)
     const typeCounts = new Map();
     const seen = new Set();
     const classOf = new Map();
@@ -90,12 +95,14 @@ export class IfcModel {
       }
       return cls;
     };
-    const batchFor = (storey, space, c) => {
+    const batchFor = (storey, space, c, id, tris) => {
       const key = storey + (space ? '|s|' : '|e|') + c.map((v) => v.toFixed(3)).join(',');
       let b = batches.get(key);
-      if (!b) {
+      // a full batch takes no new element; one already in it keeps all its triangles there
+      if (!b || (b.idx.n / 3 + tris > BATCH_TRIS && b.runs.ids[b.runs.ids.length - 1] !== id)) {
         b = { storey, space, color: c, pos: new Grow(Float32Array), nrm: new Grow(Float32Array), idx: new Grow(Uint32Array), ids: new Grow(Uint32Array), vcount: 0, runs: { ids: [], t0: [], tn: [], v0: [], vn: [] } };   // 0.10 PERF.8: typed, not number arrays (8+ bytes a number, boxed)
         batches.set(key, b);
+        filled.push(b);
       }
       return b;
     };
@@ -110,7 +117,7 @@ export class IfcModel {
         const verts = api.GetVertexArray(geom.GetVertexData(), geom.GetVertexDataSize());
         const idx = api.GetIndexArray(geom.GetIndexData(), geom.GetIndexDataSize());
         const c = pg.color;
-        appendGeometry(batchFor(storey, space, [c.x, c.y, c.z, c.w]), verts, idx, pg.flatTransformation, keyBase + id);
+        appendGeometry(batchFor(storey, space, [c.x, c.y, c.z, c.w], keyBase + id, idx.length / 3), verts, idx, pg.flatTransformation, keyBase + id);
         triangles += idx.length / 3;
         geom.delete();
       }
@@ -127,7 +134,7 @@ export class IfcModel {
             if (this.modelID !== modelID) throw new Error('closed');   // another open started: stop this one
             for (const p of pieces) {
               const space = classFor(p.id) === 'IfcSpace';
-              appendPlaced(batchFor(storeyOf.get(p.id) ?? OTHER, space, p.color), p.pos, p.nrm, p.idx, keyBase + p.id);
+              appendPlaced(batchFor(storeyOf.get(p.id) ?? OTHER, space, p.color, keyBase + p.id, p.idx.length / 3), p.pos, p.nrm, p.idx, keyBase + p.id);
               triangles += p.idx.length / 3;
               if (p.pass === 0 && p.index !== lastIndex) { lastIndex = p.index; if (p.index % 200 === 0) onProgress(p.index + 1, p.total); }
             }
@@ -136,7 +143,7 @@ export class IfcModel {
         });
         if (r && !r.cancelled) { api.SetCoordinationMatrix(modelID, r.C); inWorker = true; }
       } catch (e) { if (this.modelID !== modelID) throw e; }
-      if (!inWorker) { batches.clear(); typeCounts.clear(); seen.clear(); classOf.clear(); triangles = 0; }   // a pass that failed half way: the page does all of it
+      if (!inWorker) { batches.clear(); filled.length = 0; typeCounts.clear(); seen.clear(); classOf.clear(); triangles = 0; }   // a pass that failed half way: the page does all of it
     }
     this.geometryIn = inWorker ? 'worker' : 'page';
     if (!inWorker) {
@@ -150,7 +157,17 @@ export class IfcModel {
       else api.StreamAllMeshesWithTypes(modelID, [WebIFC.IFCSPACE], (mesh) => onMesh(mesh, 1, 1));
     }
 
-    const out = [...batches.values()].map(finishBatch);
+    // 0.14: curve-only welds (IfcFastener) get marker meshes, kept apart from `batches` so nothing measures or exports them
+    let welds = { batches: [], ids: [], noLine: [] };
+    if (typeof api.file === 'function') {
+      try { welds = await weldMarkers(api, modelID, { keyBase, drawn: classOf, storeyOf, recentre: !coordination && !filled.length }); }
+      catch (e) { console.warn('weld markers:', e); }   // i18n-ignore: a console note
+      if (this.modelID !== modelID) throw new Error('closed');
+      for (const id of welds.ids) classFor(id);   // listed, counted, hidden and picked like any element
+    }
+
+    const out = filled.map(finishBatch);
+    filled.length = 0; batches.clear();
     return {
       modelID,
       keyBase,
@@ -161,6 +178,8 @@ export class IfcModel {
       classOf,               // expressID → class name, for every element with geometry
       tree,                  // web-ifc's spatial structure {expressID, type, children} (ifc-tree.js reads it)
       batches: out,
+      markers: welds.batches,   // weld marker meshes (ifc-welds.js): drawn and picked, never measured or exported
+      welds: { drawn: welds.ids, noLine: welds.noLine },
       elements: [...seen].filter((id) => classOf.get(id) !== 'IfcSpace').length,   // spaces are rooms, not elements: counted apart
       spaces: [...seen].filter((id) => classOf.get(id) === 'IfcSpace').length,
       triangles,

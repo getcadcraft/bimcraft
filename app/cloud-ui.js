@@ -22,6 +22,9 @@
  * say, placement, the slice (off / top / front / side, where, how thick — the as-built cut to trace from), Trace in CadCraft
  * (hands the file over; CadCraft attaches it under the drawing), hide, remove. Its choices persist in localStorage
  * "bimcraft.cloud" {color, size, budget, thick}.
+ * Which way is up (`[data-cloud-orient]`, cloud-turn.js): the file's up axis, quarter turns and a typed angle about the vertical, two
+ * small tilts. The turn is part of base() (file → metres, Z up), so placement, slices, snapping, the plan's slice, the scan
+ * comparison and Walls from the scan all follow it; locate() still answers in the file's own coordinates. Remembered per file name.
  */
 import { readCloudInfo, loadCloud, colorize, colorModes, cloudSummary, nativeCard, UNIT_M } from './pointcloud.js';
 import { nativeCloud, CLOUD_NATIVE } from './cloud-types.js';
@@ -30,6 +33,9 @@ import { readGeoref } from './ifc-geo.js';
 import { el } from './ui-util.js';
 import { t } from './i18n.js';
 import { getDisplayUnits, lenMark, parseLen } from './model-units.js';   // GH.3-A: the slice's lengths follow the display unit
+import { mountCrop } from './cloud-crop-ui.js';   // 0.14: the crop box
+import { loadCrop, saveCrop } from './cloud-crop.js';
+import { turnMatrix, turnControls, loadTurn, saveTurn, isTurned, normalizeTurn, NO_TURN } from './cloud-turn.js';   // which way is up (0.14)
 
 const BUDGETS = [1e6, 2e6, 5e6, 10e6];
 const SLICE_N = { top: [0, 1, 0], front: [0, 0, 1], side: [1, 0, 0] };   // viewer space (Y up)
@@ -50,6 +56,18 @@ export function installClouds(host) {
   let abort = null;
   let adjustM = null;   // DF.22 (bim-draw): the alignment (pc.adjust), kept in the placement's own frame: placed = placeM · adjustM
   let placeM = null;    // the placement, worked out when it is chosen (open, Place, Units, another model) and then kept
+  let turn = { ...NO_TURN };   // which way is up (cloud-turn.js)
+  let chosen = false;          // the person picked Place themselves: a turn keeps their choice
+  // 0.14: the crop box (cloud-crop-ui.js); the box is kept per file name and with each saved 3D view (views-ui-bim.js)
+  /** Model space (the first model's IFC coordinates, Z up) → the viewer: the scene's placement of that model times its coordination matrix; null with no model. */
+  function modelFrame() {
+    const ent = first(), v = host.viewer();
+    if (!ent || !v) return null;
+    return M4.mul(v.modelMatrix(ent.mi), [...ent.ifc.api.GetCoordinationMatrix(ent.model.modelID)]);
+  }
+  const cropUi = mountCrop({ viewer: () => host.viewer(), layer: () => layer, frameC: modelFrame, t, status: (...a) => host.status(...a),
+    changed: () => { if (file) saveCrop(file.name, cropUi.get()); },
+    cloudBounds: () => { const b = layer?.box(); return b ? { min: b.min.toArray(), max: b.max.toArray() } : null; } });
   const bar = buildBar();
   const secBar = host.root.querySelector('[data-sectionbar]'), toolbar = host.root.querySelector('[data-toolbar]');
   secBar.after(bar.el);
@@ -117,6 +135,7 @@ export function installClouds(host) {
     const c = await loadCloud(f, nfo, { budget: pref.budget, signal: abort.signal, progress: (p) => host.status(t('pc.loading', { file: f.name, pct: Math.round(p * 100) })) });
     abort = null;
     file = f; info = nfo; cloud = c;
+    turn = loadTurn(f.name); chosen = false;
     unit = c.unit || (said ? (said.unit === 'usft' ? 'ftUS' : said.unit) : null);
     notes = [...c.notes];
     if (said) notes.push(said.text); else if (!unit) notes.push(t('pc.units.assumed'));
@@ -124,8 +143,9 @@ export function installClouds(host) {
     layer.setPixelRatio(v.renderer.getPixelRatio());
     layer.set(c, M4.I());
     layer.setSize(pref.size);
+    cropUi.set(loadCrop(f.name));
     if (!colorModes(c).includes(pref.color)) pref.color = c.rgb ? 'rgb' : 'height';
-    layer.setColors(colorize(c, pref.color));
+    paint();
     v.extraBoxes = [() => layer?.box()];
     place = autoPlace();
     settle();
@@ -163,7 +183,7 @@ export function installClouds(host) {
     const was = mine.n, { dropped } = GC.applyCloud(mine, r.xy, { unit: modelCrs.unit, zFactor });
     info.crs = modelCrs; info.code = modelCrs.code; unit = mine.unit;
     layer.set(mine, M4.I());
-    layer.setColors(colorize(mine, pref.color));
+    paint();
     place = autoPlace(); settle(); applyPlace(true); fillBar();
     GU.sendProblems([...d.problems, ...r.problems]);
     host.status(t('georef.file.done', { n: (was - dropped).toLocaleString('en-US'), file: f.name, from: d.from.name, to: modelCrs.name }) + ' ' + t('georef.file.reopen'), false, true);
@@ -172,9 +192,45 @@ export function installClouds(host) {
   // ---- placement ----
   const uM = () => UNIT_M[unit || 'm'];
   const zM = () => UNIT_M[cloud.zUnit && cloud.unit ? cloud.zUnit : unit || 'm'];
-  /** File units (relative to the origin) → metres, Z up, absolute. */
-  const base = () => M4.mul(M4.S(uM(), uM(), zM()), M4.T(...cloud.origin));
-  const centreBottom = () => [(cloud.min[0] + cloud.max[0]) / 2 * uM(), (cloud.min[1] + cloud.max[1]) / 2 * uM(), cloud.min[2] * zM()];
+  /** The turn (which way is up) in metres, about the cloud's own box. */
+  const turnM = () => turnMatrix(turn, [cloud.min[0] * uM(), cloud.min[1] * uM(), cloud.min[2] * zM()], [cloud.max[0] * uM(), cloud.max[1] * uM(), cloud.max[2] * zM()]);
+  /** File units (relative to the origin) → metres, Z up (turned), absolute. */
+  const base = () => M4.mul(turnM(), M4.mul(M4.S(uM(), uM(), zM()), M4.T(...cloud.origin)));
+  /** The turned cloud's box in metres: its middle across, its bottom. */
+  function centreBottom() {
+    const R = turnM(), lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < 8; i++) {
+      const p = M4.apply(R, [(i & 1 ? cloud.max : cloud.min)[0] * uM(), (i & 2 ? cloud.max : cloud.min)[1] * uM(), (i & 4 ? cloud.max : cloud.min)[2] * zM()]);
+      for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); }
+    }
+    return [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2]];
+  }
+  /** Colour by height is by the turned height, not the file's third number. */
+  function paint() {
+    let c = cloud;
+    if (isTurned(turn)) {
+      const R = turnM(), a = R[2] * uM(), b = R[6] * uM(), d = R[10] * zM(), pos = cloud.pos.slice();
+      for (let k = 0; k < cloud.n; k++) pos[k * 3 + 2] = a * cloud.pos[k * 3] + b * cloud.pos[k * 3 + 1] + d * cloud.pos[k * 3 + 2];
+      c = { ...cloud, pos };
+    }
+    layer.setColors(colorize(c, pref.color));
+  }
+  /** Which way is up changed: place the cloud again; an alignment made on the old turn no longer means anything. */
+  function setTurn(next) {
+    if (!cloud) return;
+    turn = normalizeTurn(next);
+    saveTurn(file.name, turn);
+    const aligned = !!adjustM;
+    adjustM = null;
+    notes = [];
+    if (!chosen) place = autoPlace();
+    settle();
+    paint();
+    applyPlace(true);
+    if (slice) setSlice(slice.axis); else fillBar();
+    if (!host.models().length) host.viewer().view('iso');
+    host.status([t('pc.turn.done'), aligned ? t('pc.turn.realign') : '', ...notes].filter(Boolean).join(' '), false, true);
+  }
   function first() { const ms = host.models(); return ms.length ? ms[0] : null; }
   function modelBox() {
     const v = host.viewer();
@@ -214,7 +270,7 @@ export function installClouds(host) {
   function near(mode) {
     const m = matrixFor(mode), mb = modelBox();
     if (!m || !mb) return false;
-    const p = M4.apply(m, [(cloud.max[0] - cloud.min[0]) / 2 + cloud.min[0] - cloud.origin[0], (cloud.max[1] - cloud.min[1]) / 2 + cloud.min[1] - cloud.origin[1], cloud.min[2] - cloud.origin[2]]);
+    const p = M4.apply(m, [0, 1, 2].map((k) => (cloud.min[k] + cloud.max[k]) / 2 - cloud.origin[k]));
     const size = Math.max(50, ...[0, 1, 2].map((k) => mb.max[k] - mb.min[k]));
     return [0, 1, 2].every((k) => p[k] >= mb.min[k] - size && p[k] <= mb.max[k] + size);
   }
@@ -240,6 +296,7 @@ export function installClouds(host) {
   const placed = () => { if (!placeM) settle(); return adjustM ? M4.mul(placeM, adjustM) : placeM; };
   function applyPlace(fit = false) {
     layer.setMatrix(placed());
+    cropUi.refresh();
     const v = host.viewer();
     v.relist();
     if (fit && !host.models().length) v.view('iso');
@@ -295,6 +352,7 @@ export function installClouds(host) {
   // ---- the bar ----
   function buildBar() {
     const sel = (attr, label) => el('label', {}, label, ' ', el('select', { className: 'select-cc bc-select', [attr]: '' }));
+    const orient = turnControls({ t: (k) => t('pc.turn.' + k), onChange: setTurn });
     const root = el('div', { className: 'bc-sectionbar bc-cloudbar', 'data-cloudbar': '', hidden: true },
       el('span', { className: 'bc-cloud-name', 'data-cloud-name': '' }),
       el('span', { className: 'bc-sub', 'data-cloud-count': '' }),
@@ -303,6 +361,7 @@ export function installClouds(host) {
       sel('data-cloud-budget', t('pc.bar.budget')),
       sel('data-cloud-units', t('pc.bar.units')),
       sel('data-cloud-place', t('pc.bar.place')),
+      orient.el,
       el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cloud-system': '', title: t('georef.cloud.title') }, t('georef.cloud.button')),   // 0.8 D8.9 item 3
       el('span', { className: 'bc-sub' }, t('pc.bar.slice')),
       ...['off', 'top', 'front', 'side'].map((a) => el('button', { type: 'button', className: 'bc-tool', 'data-cloud-slice': a, 'aria-pressed': 'false', title: t('pc.slice.' + a + '.title') }, el('span', {}, t('pc.slice.' + a)))),
@@ -310,18 +369,19 @@ export function installClouds(host) {
         el('label', {}, t('pc.slice.at'), ' ', el('input', { type: 'range', min: '0', max: '1', step: '0.0005', 'data-cloud-at': '' })),
         el('label', {}, t('pc.slice.thick'), ' ', el('input', { type: 'text', className: 'bc-input bc-num', inputmode: 'decimal', 'data-cloud-thick': '' })),   // GH.3-A: the unit is in the box (the display unit)
         el('span', { className: 'bc-sub', 'data-cloud-atval': '' })),
+      cropUi.el,
       el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cloud-trace': '', hidden: true }, t('pc.trace', { app: host.root.dataset.editApp || 'CadCraft' })),   // i18n-ignore: app name
       el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cloud-hide': '' }, t('pc.hide')),
-      el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cloud-remove': '' }, t('pc.remove')));
+      el('button', { type: 'button', className: 'btn-line btn-danger btn-sm-cc', 'data-cloud-remove': '' }, t('pc.remove')));
     const q = (s) => root.querySelector(s);
     const b = { el: root, name: q('[data-cloud-name]'), count: q('[data-cloud-count]'), color: q('[data-cloud-color]'), size: q('[data-cloud-size]'), budget: q('[data-cloud-budget]'),
       units: q('[data-cloud-units]'), place: q('[data-cloud-place]'), slicectl: q('[data-cloud-slicectl]'), at: q('[data-cloud-at]'), thick: q('[data-cloud-thick]'), atval: q('[data-cloud-atval]'),
-      system: q('[data-cloud-system]'), trace: q('[data-cloud-trace]'), hide: q('[data-cloud-hide]'), remove: q('[data-cloud-remove]') };
-    b.color.addEventListener('change', () => { pref.color = b.color.value; save(); layer.setColors(colorize(cloud, pref.color)); });
+      orient, system: q('[data-cloud-system]'), trace: q('[data-cloud-trace]'), hide: q('[data-cloud-hide]'), remove: q('[data-cloud-remove]') };
+    b.color.addEventListener('change', () => { pref.color = b.color.value; save(); paint(); });
     b.size.addEventListener('input', () => { pref.size = Number(b.size.value); save(); layer.setSize(pref.size); });
     b.budget.addEventListener('change', () => { pref.budget = Number(b.budget.value); save(); if (file) host.guard(() => open(file, true)); });
     b.units.addEventListener('change', () => { unit = b.units.value; settle(); applyPlace(true); fillBar(); });
-    b.place.addEventListener('change', () => { place = b.place.value; settle(); applyPlace(); host.viewer().view('iso'); });
+    b.place.addEventListener('change', () => { place = b.place.value; chosen = true; settle(); applyPlace(); host.viewer().view('iso'); });
     root.addEventListener('click', (e) => {
       const s = e.target.closest('[data-cloud-slice]');
       if (s) setSlice(s.dataset.cloudSlice === 'off' ? null : s.dataset.cloudSlice);
@@ -361,6 +421,7 @@ export function installClouds(host) {
     const ent = first(), g = ent ? geo(ent) : null;
     const places = ent ? [['model', t('pc.place.model')], ...(g?.kind === 'map' ? [['map', t('pc.place.map')]] : []), ['center', t('pc.place.center')]] : [['own', t('pc.place.own')]];
     options(bar.place, places, place);
+    bar.orient.show(turn);
     bar.place.closest('label').hidden = !ent;
     bar.el.querySelectorAll('[data-cloud-slice]').forEach((x) => x.setAttribute('aria-pressed', (x.dataset.cloudSlice === (slice?.axis || 'off')) ? 'true' : 'false'));
     bar.slicectl.hidden = !slice;
@@ -377,6 +438,7 @@ export function installClouds(host) {
   }
   function remove() {
     abort?.abort();
+    cropUi.set(null); cropUi.dispose();
     if (layer) layer.dispose();
     cloud = null; file = null; info = null; slice = null; adjustM = null; placeM = null;
     bar.el.hidden = true;
@@ -393,8 +455,12 @@ export function installClouds(host) {
     has: () => !!cloud,
     toggleBar() { if (cloud) bar.el.hidden = !bar.el.hidden; return cloud ? !bar.el.hidden : false; },
     barShown: () => !!cloud && !bar.el.hidden,
-    state: () => cloud && { name: cloud.name, kept: cloud.n, read: cloud.read, place, unit, color: pref.color, size: pref.size, budget: pref.budget, slice: slice && { ...slice, thick: pref.thick }, notes: [...notes], visible: layer.visible, box: layer.box() && [layer.box().min.toArray(), layer.box().max.toArray()] },
+    state: () => cloud && { name: cloud.name, kept: cloud.n, read: cloud.read, place, turn: { ...turn }, unit, color: pref.color, size: pref.size, budget: pref.budget, slice: slice && { ...slice, thick: pref.thick }, crop: cropUi.get(), notes: [...notes], visible: layer.visible, box: layer.box() && [layer.box().min.toArray(), layer.box().max.toArray()] },
     layer: () => layer,
+    /** 0.14: the crop box (model space, see cloud-crop.js) → crop | null (none made) | undefined (no cloud); setCrop(crop | null) sets it, as going to a saved view does. */
+    crop: () => (cloud ? cropUi.get() : undefined),
+    cropTest: { ...cropUi, frameForTest: modelFrame },   // for tests: handles(), project(local), fitSelection() …
+    setCrop(c) { if (!cloud) return; cropUi.set(c); if (file) saveCrop(file.name, cropUi.get()); },
     /** DF.22: adjust(m) sets an extra viewer-space 4 × 4 (column-major, applied after the placement as it is now; null = none)
      *  and places the cloud again; adjust() → the current one in the viewer's space (identity when none). Stored in the cloud's
      *  own frame (see placed), so it is kept across modelChanged(), Place, Units and a budget re-read and moves with the cloud. */
@@ -408,6 +474,7 @@ export function installClouds(host) {
     },
     card: () => card?.dataset.cloudCard || null,
     toCloud,
+    turn: setTurn,   // for tests and the console: the same as the bar's controls
     reproject: () => offerReproject(false),   // for tests: the same as the bar's button
   };
 }

@@ -76,5 +76,10 @@
   "preview.label": "Mostra proposte da scansione",
   "preview.clear": "Rimuovi proposte da scansione",
   "accept.label": "Muri, aperture e pavimenti da una scansione",
-  "disclaimer": "Sono proposte da una scansione, da verificare sull'edificio. Vengono letti solo locali a pianta rettilinea. Un'ombra nella scansione appare come un'apertura, e un muro visto da un lato non ha uno spessore misurabile. Non è un rilievo."
+  "disclaimer": "Sono proposte da una scansione, da verificare sull'edificio. Vengono letti solo locali a pianta rettilinea. Un'ombra nella scansione appare come un'apertura, e un muro visto da un lato non ha uno spessore misurabile. Non è un rilievo.",
+  "act.proposeall": "Proponi ogni piano",
+  "sec.ceilings": "Controsoffitti",
+  "col.ceiling": "Controsoffitto",
+  "done.proposeall": "{n} piani letti: {w} muri, {o} aperture, {f} solai e {c} controsoffitti proposti. Non è ancora disegnato nulla.",
+  "all.note": "Con la casella Accetta selezionata, tutti gli {n} piani vengono disegnati in un solo passaggio di annulla. Per controllarne le proposte, selezionare un piano qui sopra."
 }

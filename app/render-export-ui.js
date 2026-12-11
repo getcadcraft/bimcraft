@@ -28,8 +28,12 @@ export function mountRenderExport(ctx) {
     // 0.11 SU.1816: the light webs the model carries (the lighting design add-on's luminaires) go into settings.ies by the lamp's name, ahead of the ones picked by hand;
     // the model's web wins for a name it carries (so a design drawn again is seen with its new webs)
     try { const webs = R.bimIes(lampModels()); if (Object.keys(webs).length) { const own = (saved && saved.ies) || {}; saved = { ...(saved || {}), ies: { ...webs, ...Object.fromEntries(Object.entries(own).filter(([k]) => !(k in webs))) } }; } } catch (e) { console.warn('model light webs not read:', e); }   // i18n-ignore
-    const scene = (st) => ({ ...R.bimScene(ST.viewer, st, R.bimSun(site, st, ent ? ST.viewer.modelMatrix(ent.mi) : null), paints()), lights: R.bimLamps(ST.viewer, lampModels()).filter((L) => L.on) });
-    return { R, lampModels, site, base, saved, scene };
+    const sun = (st) => R.bimSun(site, st, ent ? ST.viewer.modelMatrix(ent.mi) : null);
+    const lit = (sc) => ({ ...sc, lights: R.bimLamps(ST.viewer, lampModels()).filter((L) => L.on) });
+    const scene = (st) => lit(R.bimScene(ST.viewer, st, sun(st), paints()));
+    // MW.70: a walkthrough video: the doors the walk comes to are separate items that scene.doorsAt(seconds) places
+    const doorScene = (st, found, eyeAt, length, auto) => lit(R.bimDoorScene(ST.viewer, st, sun(st), paints(), found, eyeAt, length, auto));
+    return { R, lampModels, site, base, saved, scene, doorScene };
   }
   async function openRender() {
     if (!ST.viewer || ST.mode !== 'ifc' || ST.viewer.box.isEmpty()) { status(t('ui.render.none'), true); return; }
@@ -52,6 +56,8 @@ export function mountRenderExport(ctx) {
       save: (st) => { try { localStorage.setItem('bimcraft.render', JSON.stringify(st)); } catch { /* private window: this dialog only */ } },
       download: (blob, name) => ctx.fileHost.download(blob, name, 'image/png'),
       fileBase: () => (ST.ifcName || 'model').replace(/\.ifc$/i, ''),
+      keepKey: () => String(cur()?.mi),   // 0.14 MW.362: the kept copy follows this model only
+      say: (m) => status(m),
       parent: root,
       onClose: () => ST.viewer.render(),
     });
@@ -97,19 +103,20 @@ export function mountRenderExport(ctx) {
     const ent = cur(), site = ent ? R.bimSite(ent.ifc.api, ent.model.modelID) : null;
     const scene = R.bimScene(ST.viewer, settings, null, paints);
     try {
-      const { bytes, stats } = await G.sceneGlb(scene, {
+      const { bytes, stats, report } = await G.sceneGlb(scene, {
         settings, lamps: R.bimLamps(ST.viewer, lampModels), site,
         names: glbNames(),
       });
       const base = (ST.ifcName || 'model').replace(/\.ifc$/i, '');
-      if (kind === 'gltf') {
-        const text = G.glbToGltf(bytes);
-        ctx.fileHost.download(new Blob([text], { type: 'model/gltf+json' }), base + '.gltf', 'model/gltf+json');
-        status(t('gltf.done', { tris: stats.triangles.toLocaleString(), mats: stats.materials, lamps: stats.lights }));
-        return;
-      }
-      ctx.fileHost.download(new Blob([bytes], { type: 'model/gltf-binary' }), base + '.glb', 'model/gltf-binary');
-      status(t('glb.done', { tris: stats.triangles.toLocaleString(), mats: stats.materials, lamps: stats.lights }));
+      // MW.329: Prepare, then review (Settings › Review exports before download); the bytes made here are the bytes saved
+      const shownKeys = ST.viewer.shownKeys();
+      const isOut = (key) => (ST.viewer.vis.state(key) === 0 ? 'hidden' : shownKeys.has(key) ? null : 'level');
+      const gl = kind === 'gltf';
+      const out = gl ? G.glbToGltf(bytes) : bytes, type = gl ? 'model/gltf+json' : 'model/gltf-binary', file = base + (gl ? '.gltf' : '.glb');
+      const text = t(gl ? 'gltf.done' : 'glb.done', { tris: stats.triangles.toLocaleString(), mats: stats.materials, lamps: stats.lights });
+      const { reviewFlow } = await import('./export-review-flow.js');
+      const res = await reviewFlow({ format: kind, name: file, mime: type, bytes: out, previewBytes: bytes, report: { ...report, format: kind }, models: ctx.models, viewer: ST.viewer, settings: ctx.settings, saveSettings: ctx.saveSettings, fileHost: ctx.fileHost, status, spaces: false, isOut, doneText: text });
+      ST.exportLast = { file, report: { ...report, format: kind }, bytes: out.length, review: res };
     } catch (err) { status(t('glb.failed', { why: String(err.message || err) }), true); }
     finally { scene.dispose(); }
   }
@@ -140,8 +147,11 @@ export function mountRenderExport(ctx) {
     status(t('usd.export.making'));
     try {
       const { data, report, base, type } = await makeUsd(format, (d, n) => status(t('usd.export.progress', { done: d, total: n })));
-      ctx.fileHost.download(new Blob([data], { type }), base + '.' + format, type);
-      status(t('usd.done', { name: base + '.' + format, n: report.elements }));
+      const file = base + '.' + format;
+      const { reviewFlow } = await import('./export-review-flow.js');   // MW.329: prepare, review, then download the same bytes (USD writes hidden elements too)
+      const bytes = typeof data === 'string' ? new TextEncoder().encode(data) : data;
+      const res = await reviewFlow({ format: 'usd', name: file, mime: type, bytes, report: { ...report, format: 'OpenUSD ' + format, version: format === 'usda' ? 'text' : 'binary', units: 'm', up: 'Z', objects: report.elements }, models: ctx.models, viewer: ST.viewer, settings: ctx.settings, saveSettings: ctx.saveSettings, fileHost: ctx.fileHost, status, spaces: true, isOut: (key) => (ST.viewer.vis.state(key) === 0 ? 'hidden' : null), writesHidden: true, doneText: t('usd.done', { name: file, n: report.elements }) });
+      ST.exportLast = { file, report, bytes: bytes.length, review: res };
     } catch (err) { status(t('usd.export.failed', { why: String(err.message || err) }), true); }
   }
 

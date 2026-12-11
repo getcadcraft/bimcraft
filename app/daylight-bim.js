@@ -206,7 +206,7 @@ export function gatherRooms(W, api, mid, { onProgress = null, keep = false } = {
     const c = [(p.box.lo[0] + p.box.hi[0]) / 2, (p.box.lo[1] + p.box.hi[1]) / 2, (p.box.lo[2] + p.box.hi[2]) / 2];
     const ext = [p.box.hi[0] - p.box.lo[0], p.box.hi[1] - p.box.lo[1], p.box.hi[2] - p.box.lo[2]];
     const base = { id: wid, guid: val(l.GlobalId), name: String(val(l.Name) ?? ''), tag: String(val(l.Tag) ?? '') };
-    if (ext[2] <= Math.min(ext[0], ext[1])) { roof.push(base); continue; }   // thin in Z: a roof window (the formula's θ is for upright glass)
+    if (ext[2] <= Math.min(ext[0], ext[1]) || String(val(l.PredefinedType) || '') === 'SKYLIGHT') { roof.push(base); continue; }   // a skylight, or thin in Z: a roof window (the formula's θ is for upright glass)
     // the way the window faces: its thinnest width across, level (any wall angle)
     const face = facing(p.tr);
     // its room: the nearest space within NEAR that lies square behind or in front of it (a room beside it at a corner is not)
@@ -288,7 +288,7 @@ export function daylight(g, inputs = {}) {
   });
 }
 
-const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\r\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 export function daylightCsv(rooms, { head, storeyName = () => '', inputs = {}, bandName = (b) => b } = {}) {
   const H = head || { room: 'Room', storey: 'Level', A: 'Inside surfaces (m²)', floor: 'Floor (m²)', R: 'Mean reflectance', windows: 'Windows', glazed: 'Glazed area (m²)', theta: 'Sky angle θ (°)', adf: 'Average daylight factor (%)', band: 'Guidance band', inputs: 'Inputs' };   // i18n-ignore: the page passes `head` in the person's language
   const rows = [[H.room, H.storey, H.A, H.floor, H.R, H.windows, H.glazed, H.theta, H.adf, H.band]];

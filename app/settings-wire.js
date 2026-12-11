@@ -21,6 +21,7 @@ export function mountSettingsWire(ctx) {
     if (okGeoCrs(v.geoCrs)) settings.geoCrs = v.geoCrs;
     if (v.dwgStart === '3d' || v.dwgStart === '2d') settings.dwgStart = v.dwgStart;
     if (typeof v.idsEmbed === 'boolean') settings.idsEmbed = v.idsEmbed;
+    if (typeof v.exportReview === 'boolean') settings.exportReview = v.exportReview;
     if (typeof v.ifcx === 'boolean') settings.ifcx = v.ifcx;
     if (typeof v.panelFocus === 'boolean') settings.panelFocus = v.panelFocus;
     if (v.planDrag === 'pan' || v.planDrag === 'select') settings.planDrag = v.planDrag;   // m-1711

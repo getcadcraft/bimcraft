@@ -43,10 +43,10 @@ export function mountRack(A) {
     function list() {
       const rows = racks.map((p) => el('li', { 'data-plant-row': p.guid },
         el('span', {}, t('rack.dlg.row', { bays: p.rec.bays.length, tiers: p.rec.tiers.length, n: p.parts.length })),
-        el('button', { type: 'button', className: 'bc-btn', 'data-plant-edit': p.guid, onclick: () => form(p) }, t('rack.dlg.edit')),
-        el('button', { type: 'button', className: 'bc-btn', 'data-plant-delete': p.guid, onclick: () => { A.commit(removePlants([p.guid]), { label: t('rack.dlg.tool'), verb: t('model.verb.deleted') }); dlg.close(); } }, t('rack.dlg.delete'))));
+        el('button', { type: 'button', className: 'bc-btn btn-line btn-sm-cc', 'data-plant-edit': p.guid, onclick: () => form(p) }, t('rack.dlg.edit')),
+        el('button', { type: 'button', className: 'bc-btn btn-line btn-danger btn-sm-cc', 'data-plant-delete': p.guid, onclick: () => { A.commit(removePlants([p.guid]), { label: t('rack.dlg.tool'), verb: t('model.verb.deleted') }); dlg.close(); } }, t('rack.dlg.delete'))));
       body.replaceChildren(el('p', { className: 'bc-sub' }, t('rack.dlg.lede')), el('ul', { className: 'bc-plant-list' }, ...(rows.length ? rows : [el('li', {}, t('rack.dlg.none'))])),
-        el('div', { className: 'bc-dlg-actions' }, el('button', { type: 'button', className: 'bc-btn bc-btn-primary', 'data-plant-new': '', onclick: () => form(null) }, t('rack.dlg.new')), el('button', { type: 'button', className: 'bc-btn', onclick: () => dlg.close() }, t('rack.dlg.close'))));
+        el('div', { className: 'bc-dlg-actions' }, el('button', { type: 'button', className: 'bc-btn btn-plot btn-sm-cc', 'data-plant-new': '', onclick: () => form(null) }, t('rack.dlg.new')), el('button', { type: 'button', className: 'bc-btn btn-line btn-sm-cc', onclick: () => dlg.close() }, t('rack.dlg.close'))));
     }
 
     function form(cur) {
@@ -85,7 +85,7 @@ export function mountRack(A) {
       const ang = el('input', { type: 'text', className: 'bc-input', value: String(rec.angle), 'data-plant-field': 'angle' });
       ang.addEventListener('change', () => { const v = Number(ang.value); if (Number.isFinite(v)) rec.angle = v; update(); });
       const out = el('div', { className: 'bc-plant-out', 'data-plant-out': '' });
-      const applyBtn = el('button', { type: 'button', className: 'bc-btn bc-btn-primary', 'data-plant-apply': '' }, t(cur ? 'rack.dlg.apply' : 'rack.dlg.place'));
+      const applyBtn = el('button', { type: 'button', className: 'bc-btn btn-plot btn-sm-cc', 'data-plant-apply': '' }, t(cur ? 'rack.dlg.apply' : 'rack.dlg.place'));
       function update() {
         const r = clean(rec);
         if (!r) { out.textContent = t('rack.dlg.bad'); applyBtn.disabled = true; return; }
@@ -123,7 +123,7 @@ export function mountRack(A) {
           sel('rack.f.pattern', ['X', 'K', 'diag'].map((k) => [k, t('rack.pattern.' + k.toLowerCase())]), () => rec.brace.pattern, (v) => { rec.brace.pattern = v; }, 'pattern'),
           sel('rack.f.bracesides', ['both', 'A', 'B'].map((k) => [k, t('rack.side.' + k.toLowerCase())]), () => rec.braceSides, (v) => { rec.braceSides = v; }, 'sides')),
         out, el('p', { className: 'bc-sub' }, t('rack.dlg.note')),
-        el('div', { className: 'bc-dlg-actions' }, el('button', { type: 'button', className: 'bc-btn', 'data-plant-back': '', onclick: list }, t('rack.dlg.back')), el('button', { type: 'button', className: 'bc-btn', onclick: () => dlg.close() }, t('rack.dlg.close')), applyBtn));
+        el('div', { className: 'bc-dlg-actions' }, el('button', { type: 'button', className: 'bc-btn btn-line btn-sm-cc', 'data-plant-back': '', onclick: list }, t('rack.dlg.back')), el('button', { type: 'button', className: 'bc-btn btn-line btn-sm-cc', onclick: () => dlg.close() }, t('rack.dlg.close')), applyBtn));
       update();
     }
     list();

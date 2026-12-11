@@ -12,6 +12,9 @@
  *                                                          paints: Map<model index, {paint (paint-bim.js readPaint), api,
  *                                                          mid, keyBase, C}> — painted elements (and their sides) take
  *                                                          library materials, with UVs along each face's plane
+ *   bimDoorScene(viewer, settings, sunDir, paints, found, eyeAt, length, auto) → bimScene + doorsAt(t) → matrices | undefined
+ *                                                          a walkthrough video's scene: the doors the walk opens (found =
+ *                                                          walk-doors.js readDoors) are items of their own, moved per frame
  *
  *   bimLamps(viewer, models) → [{key, name, kind, p, dir, color, lumens, angle, size, on}]   the light fixtures (RC.11 (d)):
  *                                     IFC4 IfcLightFixture, IFC2X3 elements typed IfcLightFixtureType; a lamp just under each
@@ -33,6 +36,7 @@ import { compound } from './ifc-geo.js';
 import { ids, val } from './ifc-util.js';
 import { ModelWriter } from './model-write.js';
 import { SOLID } from './ifc-vis.js';
+import { doorTimeline, doorMotion, leafMatrix, leafIndex } from './walk-doors.js';   // MW.70
 
 export const DEFAULT_FACE = '#e6e3dc';
 
@@ -79,7 +83,7 @@ const keyOf = (mesh) => colorKey('#' + (mesh.userData.color || new THREE.Color(D
 
 function meshesOf(viewer) {
   const out = [];
-  for (const L of viewer.layers.values()) for (const mesh of L.meshes) if (shown(mesh) && solidCount(mesh.geometry) > 0) out.push(mesh);
+  for (const L of viewer.layers.values()) for (const mesh of L.meshes) if (!mesh.userData.marker && shown(mesh) && solidCount(mesh.geometry) > 0) out.push(mesh);   // weld markers are not part of the building
   return out;
 }
 
@@ -122,13 +126,109 @@ function paintedGroups(mesh, count, baseKey, pt, axesCache) {
   return [...by].map(([look, a]) => ({ look, index: Uint32Array.from(a) }));
 }
 
+/** Every door as the file has it: one Walk is drawing open at this moment is put back into the picture. */
 export function bimScene(viewer, settings, sunDir, paints = null) {
+  return viewer.withDoors([], () => sceneNow(viewer, settings, sunDir, paints));
+}
+
+/**
+ * The scene of a walkthrough video (MW.70). When doors open and when the walk passes is walk-doors.js doorTimeline (the viewer's rule);
+ * each door that opens leaves the merged meshes and comes back as items of its own (per leaf and look, the batch's own vertices),
+ * whose matrices doorsAt(t) gives for every frame. No door opens (switch off, locked, none on the way) → exactly bimScene.
+ */
+export function bimDoorScene(viewer, settings, sunDir, paints, found, eyeAt, length, auto = true) {
+  const M = auto ? viewer.measureDoors(found) : null;
+  const line = M ? doorTimeline(M.doors, eyeAt, length, { auto }) : null;
+  // a hidden or see-through door stays out of the picture, open or shut
+  const moving = line ? viewer.withDoors([], () => line.moving.filter((i) => viewer.vis.state(M.doors[i].key) === SOLID)) : [];
+  if (!moving.length) return bimScene(viewer, settings, sunDir, paints);
+  const sc = viewer.withDoors(moving.map((i) => M.doors[i].key), () => sceneNow(viewer, settings, sunDir, paints));
+  const parts = [];   // {item index, door index, leaf, rest matrix}
+  const v = new THREE.Vector3(), extra = [];
+  for (const i of moving) {
+    const door = M.doors[i], two = doorMotion(door).kind === 'double';
+    const leafOf = (src, world, at, count) => {   // the leaf of a triangle or segment: where its middle is
+      if (!two) return 0;
+      let x = 0, z = 0;
+      for (let k = 0; k < count; k++) { v.fromBufferAttribute(src, at(k)).applyMatrix4(world); x += v.x / count; z += v.z / count; }
+      return leafIndex(door, x, z);
+    };
+    const add = (geometry, mesh, leaf, rest) => {
+      extra.push(geometry);
+      parts.push({ item: sc.items.length, door: i, leaf, rest: mesh.matrixWorld.clone() });
+      sc.items.push({ geometry, matrix: mesh.matrixWorld.elements.slice(), ...rest });
+    };
+    for (const { m: mesh, r } of M.runs.get(door.key)) {
+      if (!shown(mesh)) continue;
+      const mi = [...viewer.layers].find(([, L]) => L.meshes.includes(mesh))[0];
+      const b = mesh.userData.batch, E = b.elems, src = mesh.geometry, pos = src.getAttribute('position'), nor = src.getAttribute('normal');
+      const pt = paints ? paints.get(mi) : null, axesCache = new Map(), base = keyOf(mesh);
+      if ((b.color?.[3] ?? 1) < 0.98) sc.looks[base] = 'glass';
+      const by = new Map();
+      for (let t = E.t0[r], end = E.t0[r] + E.tn[r]; t < end; t++) {
+        const tri = [b.indices[t * 3], b.indices[t * 3 + 1], b.indices[t * 3 + 2]];
+        let look = base;
+        const id = pt ? door.key - pt.keyBase : 0;
+        if (pt && pt.paint.has(id)) {
+          const n = viewerToFileDir([nor.getX(tri[0]), nor.getY(tri[0]), nor.getZ(tri[0])], pt.C);
+          const mat = paintOf(pt.paint, id, n, pt.api, pt.mid, axesCache);
+          if (mat) look = 'mat:' + mat;
+        }
+        const leaf = leafOf(pos, mesh.matrixWorld, (k) => tri[k], 3), key = leaf + '|' + look;
+        let g = by.get(key);
+        if (!g) by.set(key, (g = { leaf, look, index: [] }));
+        g.index.push(...tri);
+      }
+      for (const g0 of by.values()) {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', pos);
+        g.setAttribute('normal', nor);
+        g.setIndex(new THREE.BufferAttribute(Uint32Array.from(g0.index), 1));
+        if (g0.look.startsWith('mat:')) g.setAttribute('uv', new THREE.Float32BufferAttribute(planarUVs(pos.array, nor.array, [0, 1, 0]), 2));
+        add(g, mesh, g0.leaf, { look: g0.look, mi, storey: mesh.parent?.userData?.storey ?? null });
+      }
+    }
+    // the door's edge lines move with it
+    for (const L of viewer.layers.values()) {
+      for (const lines of L.edges) {
+        if (!shown(lines)) continue;
+        const ed = lines.userData.edges, pos = new THREE.BufferAttribute(ed.positions, 3), by = [[], []];
+        for (let r = 0; r < ed.ids.length; r++) {
+          if (ed.ids[r] !== door.key) continue;
+          for (let s = ed.s0[r], end = ed.s0[r] + ed.sn[r]; s < end; s++) by[leafOf(pos, lines.matrixWorld, (k) => s * 2 + k, 2)].push(s * 2, s * 2 + 1);
+        }
+        by.forEach((index, leaf) => {
+          if (!index.length) return;
+          const g = new THREE.BufferGeometry();
+          g.setAttribute('position', pos);
+          g.setIndex(index);
+          add(g, lines, leaf, { lines: true });
+        });
+      }
+    }
+  }
+  const dispose = sc.dispose, turn = new THREE.Matrix4();
+  sc.dispose = () => { dispose(); for (const g of extra) g.dispose(); };
+  sc.doorsAt = (t) => {
+    const out = new Array(sc.items.length).fill(null);
+    // every door part gets a matrix every frame: the renderer keeps an item's last one when given none
+    for (const p of parts) {
+      const door = M.doors[p.door], at = line.at(p.door, t);
+      turn.fromArray(leafMatrix(door, doorMotion(door, at.side), p.leaf, at.open));
+      out[p.item] = turn.multiply(p.rest).elements.slice();
+    }
+    return out;
+  };
+  return sc;
+}
+
+function sceneNow(viewer, settings, sunDir, paints) {
   const items = [], geos = [], looks = {};
   viewer.root.updateMatrixWorld(true);
   for (const [mi, L] of viewer.layers) {
     const pt = paints ? paints.get(mi) : null, axesCache = new Map();
     for (const mesh of L.meshes) {
-      if (!shown(mesh)) continue;
+      if (mesh.userData.marker || !shown(mesh)) continue;
       const src = mesh.geometry, count = solidCount(src);
       if (!count) continue;
       const groups = paintedGroups(mesh, count, keyOf(mesh), pt, axesCache);

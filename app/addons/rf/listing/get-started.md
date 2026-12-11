@@ -1,0 +1,4 @@
+- Switch the add-on on in Settings, Add-ons, then open the RF and high-speed tab.
+- Open S-parameter networks and press Example file, or open a Touchstone file of your own. Read the chart and the values at a frequency.
+- Open Smith chart and matching, type a load, and press Work out the match for L sections and stubs.
+- Open Indoor coverage and press Work out the coverage on the example plan; click the map to see the rays at a point. Then type your own walls, or read them from the drawing.

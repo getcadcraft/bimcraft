@@ -76,5 +76,10 @@
   "preview.label": "Mostra les propostes de l'escaneig",
   "preview.clear": "Esborra les propostes de l'escaneig",
   "accept.label": "Murs, obertures i forjats d'un escaneig",
-  "disclaimer": "Són propostes a partir d'un escaneig, per comprovar amb l'edifici. Només es llegeixen sales rectilínies. Una ombra a l'escaneig sembla una obertura, i un mur vist des d'un sol costat no té gruix mesurable. No és un aixecament topogràfic."
+  "disclaimer": "Són propostes a partir d'un escaneig, per comprovar amb l'edifici. Només es llegeixen sales rectilínies. Una ombra a l'escaneig sembla una obertura, i un mur vist des d'un sol costat no té gruix mesurable. No és un aixecament topogràfic.",
+  "act.proposeall": "Proposa totes les plantes",
+  "sec.ceilings": "Sostres",
+  "col.ceiling": "Sostre",
+  "done.proposeall": "{n} plantes llegides: {w} murs, {o} obertures, {f} forjats i {c} sostres proposats. Encara no s'ha dibuixat res.",
+  "all.note": "Accepta amb la casella marcada dibuixa totes les {n} plantes en un sol pas de Desfés. Seleccioneu una planta a dalt per revisar-ne les propostes."
 }

@@ -76,5 +76,10 @@
   "preview.label": "Mostrar propostas da digitalização",
   "preview.clear": "Limpar propostas da digitalização",
   "accept.label": "Paredes, aberturas e pisos a partir de uma digitalização",
-  "disclaimer": "São propostas a partir de uma digitalização, a verificar contra o edifício. Só são lidas salas retilíneas. Uma sombra na digitalização parece uma abertura, e uma parede vista de um só lado não tem espessura mensurável. Não é um levantamento."
+  "disclaimer": "São propostas a partir de uma digitalização, a verificar contra o edifício. Só são lidas salas retilíneas. Uma sombra na digitalização parece uma abertura, e uma parede vista de um só lado não tem espessura mensurável. Não é um levantamento.",
+  "act.proposeall": "Propor todos os pisos",
+  "sec.ceilings": "Tetos falsos",
+  "col.ceiling": "Teto falso",
+  "done.proposeall": "{n} pisos lidos: {w} paredes, {o} vãos, {f} lajes e {c} tetos falsos propostos. Ainda nada foi desenhado.",
+  "all.note": "Aceitar os marcados desenha todos os {n} pisos num único passo de anulação. Escolha um piso acima para verificar as suas propostas."
 }

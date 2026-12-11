@@ -97,7 +97,9 @@ export function mountPhases(host) {
     if (S.view !== 'all') view(S.view); else render();
   }
   render();
-  return { changed, view, render, phaseMap, state: S };
+  /** Apply a view's own phase view; the same mode again does nothing, so an isolate or a section box is not undone. */
+  function setView(mode) { const m = VIEWS.includes(mode) ? mode : 'all'; if (m !== S.view) view(m); }
+  return { changed, view, setView, render, phaseMap, state: S };
 }
 
 /** The plan view (and so the printed plan) draws each wall in its phase's pen once any element has a phase (0.8 EG.59). */

@@ -20,7 +20,7 @@ The commands are called {{ui:Move}}, {{ui:Copy}}, {{ui:Rotate}}, {{ui:Mirror}}, 
 2. Press {{key:Shift+M}} or choose {{ui:Move}}.
 3. Click a base point, then a second point. Or, after the base point, type a distance and press {{key:Enter}}: it goes the way the pointer points from the base point. You can also type `dx,dy` (or `@dx,dy`), or `length<angle`.
 4. Press {{key:C}} to switch {{ui:Copy}} on: every move then makes copies and stays ready for the next. Press {{key:Esc}} to stop.
-Both points can be clicked in the 3D view as well: with Move on, the pointer meets the level's floor height, so a click there is a point of the plan. Hold {{key:Shift}} while you click to pick another element instead. Use a plan, Top, Front or Side view as you like: the points always lie on that level.
+Both points can be clicked in the 3D view as well: with Move on, the pointer meets the level's floor height, so a click there is a point of the plan. Hold {{key:Shift}} while you click to pick another element instead. Use a plan, Top, Front or Side view as you like: the points always lie on that level. The pointer snaps there to wall ends and corners, crossings, centers and middles, with the marker and its name beside it. Looking level with the floor (a Front or Side view at the floor's height), a click has no point on the floor: BimCraft says to look from above or use the plan.
 
 A wall takes its doors and windows with it. A drawn floor takes its openings. Rooms, floors and ceilings that follow the walls are brought up to date. Walls that joined the moved wall stay where they are.
 
@@ -30,16 +30,18 @@ Each move is one change: one {{key:Mod+Z}} undoes it, and it travels to everyone
 
 1. Pick what to turn, then press {{key:Shift+R}} or choose {{ui:Rotate}}.
 2. Click the center of the turn.
-3. Either type an angle in degrees and press {{key:Enter}} (a plus angle turns anticlockwise, a minus one clockwise), or click a reference direction and then the new direction. The turn follows the pointer in 15° steps; hold {{key:Shift}} for any angle. The bar also has an {{ui:Angle}} box and a {{ui:Rotate}} button.
+3. Either type an angle in degrees and press {{key:Enter}} (a plus angle turns counterclockwise, a minus one clockwise), or click a reference direction and then the new direction. The turn follows the pointer in 15° steps; hold {{key:Shift}} for any angle. The bar also has an {{ui:Angle}} box and a {{ui:Rotate}} button.
 4. Press {{key:C}} (or {{ui:Copy}} in the bar) to leave the originals where they are and turn a copy.
 
-A wall takes its doors and windows round with it. A wall outside the pick that ends on an end of a turned wall follows that end, so a room stays closed. Columns and stairs turn with the pick; a library item goes round the center and turns by the same angle. The snaps are the ones Move uses. It is one step in **Changes**.
+A wall takes its doors and windows round with it. A wall outside the pick that ends on an end of a turned wall follows that end, so a room stays closed. Columns and stairs turn with the pick; a library item goes round the center and turns by the same angle. The snaps are the ones Move uses. In the 3D view the center, the reference direction and the new direction are clicked on the level's floor the same way, with the same 15° steps and {{key:Shift}} for any angle, and the picked elements are shown turned as outlines while the pointer moves. It is one step in **Changes**.
 
 ## Mirror
 
 1. Pick what to mirror, then press {{key:Shift+I}} or choose {{ui:Mirror}}.
 2. Click two points: they make the mirror line. Or hold {{key:Alt}} and click a wall to mirror about that wall's center line.
 3. {{ui:Copy}} is on, so the originals stay and the mirror image is added. Press {{key:C}} before the second click to mirror the originals themselves.
+
+In the 3D view the two points are clicked on the level's floor and snap as Move's do. The mirror line is drawn on the floor and the mirrored outlines are shown before the second click. {{key:Alt}}+click a wall is for the plan.
 
 A mirrored wall keeps its outside outside: its exterior side, a left or right location line and a curve swap sides, so the layers of an exterior wall stay in the right order. Doors and windows come with it, swing to the mirrored face and keep their hinge end. A stair goes up the mirrored way (its turn and its railing side swap), and a curved ramp turns the other way.
 
@@ -52,11 +54,13 @@ Pick what to repeat and choose {{ui:Array}}. The copies are plain copies: they a
 - **Row**: set {{ui:Count}} (how many in all, the original included) and the spacing. Click a base point and a second point to give the spacing, or type it in {{ui:Spacing}} (`1000`, `dx,dy` or `length<angle`) and press {{ui:Apply}}. With {{ui:Fit}} on, the distance you give is the whole run: the last copy lands there and the rest are spaced evenly between.
 - **Round a center**: set {{ui:Count}} and {{ui:Fill angle}} (360 goes all the way round), then click the center. Each copy is turned with the center.
 
+In the 3D view the base point, the second point and the center are clicked on the level's floor and snap as Move's do, and the outlines of the copies are shown before the last click.
+
 The whole array is one step in **Changes**.
 
 ## Pin and unpin
 
-{{ui:Pin}} fixes what is picked in place. A pinned element cannot be moved, turned, mirrored, trimmed, split, stretched by a joined wall's edit, or deleted until you {{ui:Unpin}} it. Trying says, for example, "Wall is pinned. Unpin it first." A pinned element can still be copied, and its type and properties can still be changed.
+{{ui:Pin}} fixes what is picked in place. A pinned element cannot be moved, turned, mirrored, trimmed, split, stretched by a joined wall's edit, or deleted until you {{ui:Unpin}} it. Trying says, for example, "Wall is pinned. Unpin it first." A pinned wall, column, beam or floor also keeps its heights: its base offset, top level, top offset and height (a floor's height offset), and the shape of a wall's top and base, cannot be changed in {{ui:Properties}}, by a grip in a section or elevation, or by an assistant. The refusal names the element and the property, for example "Wall W-12 is pinned: its top offset was not changed. Unpin it first.", and has an {{ui:Unpin}} button right in the message. When several walls are changed together, the pinned ones are left as they are, the others change, and the message says how many were left. A pinned element can still be copied, and its type, materials, name and other properties can still be changed. A level that is raised or lowered still carries a pinned element with it, because the level changes and the element's own offsets do not.
 
 Pin works on anything you can pick, including elements another program drew. A small pin mark shows on a picked element that is pinned, and {{ui:Properties}} has a {{ui:Pinned}} tick box. {{ui:Unpin all}} in the {{ui:Modify}} menu frees every pinned element at once. The pin is kept in the file, so it is still there after you save and open it again.
 

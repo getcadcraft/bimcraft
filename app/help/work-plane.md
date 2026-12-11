@@ -35,6 +35,7 @@ Two reference planes cannot have the same name, because the name is how you pick
 ## Good to know
 
 - A model with no work plane set works on its lowest level.
+- Turning a plan view (see [Views, view ranges and your own sheets](topic:views-and-sheets)) turns only the picture: the work plane stays where it is.
 - The work plane is saved in the file. Showing or hiding it is remembered in this browser, not in the file.
 - If the work plane follows a reference plane and you move that plane, the work plane moves with it.
 - On an upright work plane the Model Line and Model Text tools open the viewer, because a plan cannot point at a height.
@@ -44,3 +45,5 @@ Two reference planes cannot have the same name, because the name is how you pick
 
 - The work plane is a property set (CadCraft_WorkPlane) on the project.
 - A reference plane is an IfcAnnotation with the object type ReferencePlane and its name. Its shape is the closed outline of the plane, so another program shows where it is. Its set CadCraft_ReferencePlane holds the origin, direction, normal and extent. IFC has no class for a reference plane; an annotation is not counted as a building element and does not bound rooms.
+
+For endless construction lines that tools snap to and that never print, see [Guide lines](topic:guide-lines).

@@ -138,11 +138,13 @@ export async function sceneGlb(scene, { settings = null, lamps = [], site = null
     const look = it.look.startsWith('mat:') ? (names.material ? names.material(it.look.slice(4)) : it.look.slice(4)) : it.look;
     return s ? s + ' — ' + look : look;
   };
+  let skippedLines = 0, skippedEmpty = 0;   // MW.329: what the writer leaves out, counted for the review
   for (const it of scene.items || []) {
-    if (it.lines || !it.geometry) continue;
+    if (it.lines) { skippedLines++; continue; }
+    if (!it.geometry) { skippedEmpty++; continue; }
     const mat = await materialFor(String(it.look || 'default'));
     const part = batchPart(it.geometry, mat.uvScale);
-    if (!part) continue;
+    if (!part) { skippedEmpty++; continue; }
     const attributes = { POSITION: accessor(part.pos, 'VEC3', 34962, true) };
     if (part.nor) attributes.NORMAL = accessor(part.nor, 'VEC3', 34962);
     if (part.uv) attributes.TEXCOORD_0 = accessor(part.uv, 'VEC2', 34962);
@@ -192,7 +194,10 @@ export async function sceneGlb(scene, { settings = null, lamps = [], site = null
     dv.setUint32(o, blen, true); dv.setUint32(o + 4, 0x004e4942, true); o += 8;
     for (const c of chunks) { out.set(c, o); o += c.byteLength; }
   }
-  return { bytes: out, stats: { nodes: gltf.nodes ? gltf.nodes.length : 0, triangles, materials: gltf.materials ? gltf.materials.length : 0, textures, lights: on.length } };
+  const objects = gltf.nodes ? gltf.nodes.filter((n) => n.mesh !== undefined).length : 0;
+  const plain = (gltf.materials || []).filter((m) => !(m.pbrMetallicRoughness && m.pbrMetallicRoughness.baseColorTexture)).length;
+  const report = { format: 'glb', version: '2.0', units: 'm', up: 'Y', objects, meshes: gltf.meshes ? gltf.meshes.length : 0, triangles, materials: gltf.materials ? gltf.materials.length : 0, plainColours: plain, pictures: textures, lamps: on.length, skipped: { edges: skippedLines, empty: skippedEmpty } };
+  return { bytes: out, stats: { nodes: gltf.nodes ? gltf.nodes.length : 0, triangles, materials: gltf.materials ? gltf.materials.length : 0, textures, lights: on.length }, report };
 }
 
 /** The JSON chunk of a GLB (tests, the read-back check). */

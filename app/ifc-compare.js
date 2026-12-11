@@ -80,7 +80,7 @@ export function compareModels(A, B, { tolerance = 0.001 } = {}) {
 /** CSV of a comparison (no BOM: the page adds it). name(side, key) / guid(side, key) → the element's; words from the page. */
 export function compareCsv(res, { name = (s, k) => String(k), guid = () => '', label = (f) => f, words = {} } = {}) {
   const w = { change: 'Change', guid: 'GlobalId', element: 'Element', what: 'What', before: 'Before', after: 'After', added: 'Added', removed: 'Removed', changed: 'Changed', moved: 'Moved', reshaped: 'Shape changed', ...words };   // i18n-ignore: defaults; the page passes translated words
-  const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const rows = [[w.change, w.guid, w.element, w.what, w.before, w.after]];
   for (const c of res.changed) {
     for (const p of c.props) rows.push([w.changed, c.guid, name('b', c.b), label(p.field), p.before, p.after]);

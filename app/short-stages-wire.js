@@ -36,7 +36,9 @@ export function mountShortStagesWire(ctx) {
   }
   ui.toolbar.addEventListener('click', (e) => {
     const b = e.target.closest('button');
-    if (!b || !ST.viewer) return;
+    if (!b) return;
+    if (b.hasAttribute('data-original-file')) return void guard(async () => (await import('./convert/original.js')).saveOriginal({ t, app: 'BimCraft', say: status, download: (blob, name, type) => ctx.download(name, blob, type) }));   // 0.14 CVT.1: the opened file, byte for byte
+    if (!ST.viewer) return;
     if (b.dataset.view) ST.viewer.view(b.dataset.view);
     if (b.dataset.toggle === 'edges') { ST.viewer.setEdges(!ST.viewer.edgesOn); syncDisplayButtons(); setPressed('edges', ST.viewer.edgesOn); }
     if (b.dataset.toggle === 'spaces') { ST.viewer.setSpacesVisible(!ST.viewer.spacesOn); setPressed('spaces', ST.viewer.spacesOn); }
@@ -53,6 +55,7 @@ export function mountShortStagesWire(ctx) {
     if (b.hasAttribute('data-gltf-export')) guard(() => exportGlb('gltf'));   // 0.8 DC.22: .gltf for Enscape's asset library   // 0.6 DC.22
     if (b.hasAttribute('data-usd-export')) guard(exportUsd);   // 0.7 XF.8
     if (b.hasAttribute('data-ifcx-export')) guard(exportIfcx);   // 0.9 SU.882 (IFC5 alpha, a lab option)
+    if (b.hasAttribute('data-engine-ifc')) guard(async () => (await import('./engine-import.js')).exportEngineIfc({ ST, status, download: ctx.download }));   // 0.14 CVT.1
     if (b.hasAttribute('data-dae-export')) guard(exportDae);   // 0.9 SU.1125 (bim-dae-09)
     if (b.hasAttribute('data-fbx-export')) guard(exportFbx);   // 0.13 ORS5.2
     if (b.hasAttribute('data-paint-open')) guard(openPaint);

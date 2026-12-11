@@ -3,7 +3,7 @@ title: Open the scene in another program
 summary: Save the scene as a USD file or a glTF file for any program that reads them, or open it from Studio in a program on this computer.
 section: tasks
 order: 35
-keywords: open in, usd, gltf, glb, export, rendering program, archviz, studio, usdview, send, hand-off, package, unreal folder
+keywords: keep up to date, live link, open in, usd, gltf, glb, export, rendering program, archviz, studio, usdview, send, hand-off, package, unreal folder
 ---
 
 Choose an **Open in** entry in the Engine list of {{ui:Render}} to take the scene to another program. Nothing comes back to the model.
@@ -27,6 +27,16 @@ Studio lists the programs it finds on this computer that can open the scene: usd
 | The computer's own program | Whatever the computer has for the file type |
 
 Studio only starts programs from this fixed list; it does not run anything the page asks for by name, and it never starts a program under the GNU GPL license (see [Draw the picture with another program](topic:render-other-program#programs-cadcraft-never-runs)). Any program that reads USD or glTF opens the file from **A file for any program** above.
+
+## Keep the copy up to date
+
+Tick **Keep the copy up to date** in the Open in entry for a USD or glTF file, before you save. The browser asks where to save the file, and from then on the same file is written again with the same options: **When** is on every save of the model (the default), or after 5 to 600 seconds without a change (20 is the default). The status line says "Copy for scene.glb written 14:03:20"; {{ui:Write now}} writes it at once and {{ui:Stop}} ends the link.
+
+- One write at a time. A change during a write queues one more. If the scene takes longer to write than the pause, the pause becomes longer and the status line says so.
+- The browser writes to a hidden swap file and swaps it in when it is complete, so the other program never reads half a file. The other program reads the new file when it reloads; nothing is read back.
+- If a write fails (the file is locked or read-only, the permission is gone, the disk is full) the link stops and says why. Saving the model is never held up. After you mend the cause, {{ui:Write now}} starts it again.
+- The file name, format and When are saved with the model, but the link never restarts by itself: after you open the model again, the dialog offers **Resume keeping the file up to date** and asks you to pick the file again.
+- A browser that cannot write to a chosen file again (Firefox, Safari) shows the tick off with a line saying why. In Studio this has not been checked yet.
 
 :::note
 Twinmotion, Enscape and other visualization programs are not in the list: CadCraft has not been checked with them and makes no claim about them. A glTF or USD file from here is the route in; see the notes on [plug-in renderers](topic:model-for-rendering#enscape-and-other-plug-in-renderers).

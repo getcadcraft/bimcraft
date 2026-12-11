@@ -7,12 +7,12 @@ import { wallGeom } from './model-arcs.js';
 import { fmtLen, parseTyped, UNITS } from './model-units.js';
 import { readAllDims, setDimUnits, mixedNote, dimFmt } from './dim-units.js';   // 0.13 MU.1: units per dimension
 import { dimensionMove } from './walls/modify.js';   // 0.9 WT.3 (walls-09): edit by dimension
-import { addHold, removeHolds, readHolds } from './wall-tools.js';   // 0.9 WT.3: Lock dimension
+import { addHold, removeHolds, readHolds, makeEqual } from './wall-tools.js';   // 0.9 WT.3: Lock dimension
 import { changeWallsBy } from './model-ops.js';
 import { squareMove } from './wall-square.js';
 export function mountWallDimensions(modelUi) {
   let currentContext=null, currentView=null;
-  let A, items=[], refs=[], hover=null, at=null, editing=null;
+  let A, items=[], eqDims=new Set(), refs=[], hover=null, at=null, editing=null;
   let reference='coreExterior', axis='x';
   const t=(k,v)=>A.t('dimension.'+k,v), L=n=>fmtLen(n,A.units());
   const level=()=>A.S.data?.levels.find(l=>l.id===A.S.level);
@@ -58,10 +58,16 @@ export function mountWallDimensions(modelUi) {
   function startEdit(d){A.setTool('wallDimension');editing=d.guid;axis=d.axis;axisSelect.value=axis;hint();}
   function props(selected,k) {
     const ds=selected.map(s=>items.find(d=>d.guid===s.guid)).filter(Boolean);if(!ds.length)return null;
+    if(ds.length>1){ // MW.542: Make equal / Remove equal for a chain of reference dimensions
+      const eq=wallHolds().filter(h=>h.kind==='eq'&&ds.some(d=>h.dims.includes(d.guid)));
+      if(eq.length) k.field('',k.button(t('eq.remove'),'data-mp-eqremove',()=>A.commit(removeHolds(eq.map(h=>h.id)),k.one(t('title')))));
+      else k.field('',k.button(t('eq.make'),'data-mp-eqmake',()=>{try{A.commit(makeEqual(ds.map(d=>d.guid)),{...k.one(t('title')),verb:A.t('model.verb.moved')});}catch(e){A.host.status(A.t(e.key||'walls.err.eqchain'),true);}}));
+      return {title:t('title')};
+    }
     if(ds.length===1){const d=ds[0],r=resolveDimension(d,walls());
       // 0.9 WT.3 Edit by dimension (spec test 4, FX.58): typing the value moves the wall of the second reference square to itself, the
       // first reference holds and the joined walls follow; Lock dimension (the Hold block) keeps the value through later edits
-      const holds=wallHolds(), lock=holds.find(h=>h.kind==='dim'&&h.dim===d.guid), same=d.refs[0].wall===d.refs[1].wall;
+      const holds=wallHolds(), eqHold=holds.find(h=>h.kind==='eq'&&h.dims.includes(d.guid)), lock=holds.find(h=>h.kind==='dim'&&h.dim===d.guid)||eqHold, same=d.refs[0].wall===d.refs[1].wall;
       if(r.status==='ok' && !d.issue){
         const v=k.lenInput(r.value,'data-mp-dimvalue',mm=>{
           if(lock){A.host.status(A.t('walls.err.held'),true);A.renderProps();return;}
@@ -71,8 +77,10 @@ export function mountWallDimensions(modelUi) {
           A.commit(changeWallsBy(mover.guid,ws=>squareMove(ws,mover.guid,dd)),{...k.one(t('title')),verb:A.t('model.verb.moved')});
         },{min:1});
         v.title=A.t('walls.dim.edit'); if(lock) v.disabled=true;
+        if(eqHold) k.field(t('eq.state'),el('span',{},t('eq.note')));
         k.field(t('value'),v);
-        const c=el('input',{type:'checkbox',checked:!!lock,'data-mp-dimlock':''});
+        const c=el('input',{type:'checkbox',checked:!!lock&&!eqHold,'data-mp-dimlock':''});
+        if(eqHold) c.disabled=true;
         c.addEventListener('change',()=>A.commit(c.checked?addHold({kind:'dim',dim:d.guid}):removeHolds([lock.id]),k.one(t('title'))));
         k.field('',el('label',{},c,' '+A.t('walls.dim.lock')));
       } else k.field(t('value'),el('span',{},r.status==='ok'?L(r.value):t('status.'+r.status)));
@@ -95,10 +103,10 @@ export function mountWallDimensions(modelUi) {
       if(q?.kind!=='abs'){A.host.status(t('coordinates'),true);return false;}
       choose([q.x,q.y]);A.drawOverlay();return true;
     },classes:/^IfcAnnotation$/i,
-    refresh(){const context=A.ed()?.model; if(currentContext!==context || currentView!==view()){reset();currentContext=context;currentView=view();}const ed=A.ed();items=ed?readWallDimensions(new ModelWriter(ed.W,ed.api,ed.mid)):[];},
+    refresh(){const context=A.ed()?.model; if(currentContext!==context || currentView!==view()){reset();currentContext=context;currentView=view();}const ed=A.ed();items=ed?readWallDimensions(new ModelWriter(ed.W,ed.api,ed.mid)):[];eqDims=new Set(wallHolds().filter(h=>h.kind==='eq').flatMap(h=>h.dims));},
     ownKeys(set,k){for(const d of items)set.add(k+d.id);},
     scene(scene){if([...(A.viewRange()?.hiddenClasses||[])].some(c=>c.toLowerCase()==='ifcannotation'))return;
-      for(const d of items.filter(d=>d.view===view())){const r=resolveDimension(d,walls());if(r.status==='ok')(scene.dims ||= []).push({...r,key:A.kb()+d.id,text:dimFmt(d.units,A.units())(r.value)});}
+      for(const d of items.filter(d=>d.view===view())){const r=resolveDimension(d,walls());if(r.status==='ok')(scene.dims ||= []).push({...r,key:A.kb()+d.id,text:eqDims.has(d.guid)?t('eq'):dimFmt(d.units,A.units())(r.value)});}
       // Missing hosts remain discoverable in the list; never display a stale numeric measurement.
     },
     pick(key){const d=items.find(d=>A.kb()+d.id===key);return d?{guid:d.guid,label:t('title')}:null;},props,
@@ -116,7 +124,7 @@ export function mountWallDimensions(modelUi) {
     toolChanged(){reset();},escape(){if(A.S.tool!=='wallDimension')return false;const had=refs.length||editing;reset();return !!had;}   // only its own picks: Esc ends any other tool, and this one once nothing is picked (2026-10-24: it took every Esc)
   };
   A=modelUi.extend(extension);
-  const optionSelect=(choices,current,change)=>{const s=el('select',{className:'bc-mb-select'},...choices.map(([v,text])=>el('option',{value:v,selected:v===current},text)));s.addEventListener('change',()=>change(s.value));return s;};
+  const optionSelect=(choices,current,change)=>{const s=el('select',{className:'bc-mb-select field-cc'},...choices.map(([v,text])=>el('option',{value:v,selected:v===current},text)));s.addEventListener('change',()=>change(s.value));return s;};
   const refSelect=optionSelect(WALL_REFERENCES.map(r=>[r,label(r)]),reference,v=>{reference=v;});refSelect.setAttribute('aria-label',t('reference'));
   const axisSelect=optionSelect(['x','y','aligned'].map(r=>[r,t('axis.'+r)]),axis,v=>{axis=v;refs=[];hint();});axisSelect.setAttribute('aria-label',t('direction'));
   const menu=A.root.querySelector('[data-annot-tools] .bc-mb-menu');
@@ -152,7 +160,7 @@ export function mountWallDimensions(modelUi) {
       dlg.append(el('p',{},el('span',{},label(d.refs[0].reference)+' → '+label(d.refs[1].reference)+' · '+(r.status==='ok'?L(r.value):t('status.'+r.status))+' '),
       el('button',{type:'button',className:'btn-line btn-sm-cc',onClick:()=>{dlg.close();A.setTool('select');A.host.select([A.kb()+d.id]);}},t('properties')),
       el('button',{type:'button',className:'btn-line btn-sm-cc',onClick:()=>{dlg.close();startEdit(d);}},t('rebind')),
-      el('button',{type:'button',className:'btn-line btn-sm-cc',onClick:()=>{A.commit(removeWallDimensions([d.guid]),{label:t('title'),verb:A.t('model.verb.changed')});dlg.close();}},t('delete'))));}
+      el('button',{type:'button',className:'btn-line btn-danger btn-sm-cc',onClick:()=>{A.commit(removeWallDimensions([d.guid]),{label:t('title'),verb:A.t('model.verb.changed')});dlg.close();}},t('delete'))));}
     dlg.append(el('button',{type:'button',className:'btn-line btn-sm-cc',onClick:()=>dlg.close()},t('close')));dlg.addEventListener('close',()=>dlg.remove());A.root.append(dlg);dlg.showModal();
   }
 }

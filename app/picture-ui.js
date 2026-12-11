@@ -16,7 +16,12 @@
  * system clipboard (Ctrl+V only) goes in like Insert picture…. One undo step, kept like every picture (bundle / embedded).
  */
 import { ModelWriter } from './model-write.js';
-import { readPictures, addPicture, changePicture, removePictures, transient, embedFor, migrateFor, bundleFiles, outside } from './model-picture.js';
+import { readPictures, addPicture, changePicture, removePictures, transient, embedFor, migrateFor, bundleFiles, outside, changeLayers, DRAWING_MIME } from './model-picture.js';
+import { sniffPdf } from './pdfhost.js';
+import { choosePdfPage } from './pdf-drawing-ui.js';
+import { packDrawing, unpackDrawing, segmentsFlat, toPlan, fitFromPairs, applyFit, placementAfter, unmatchedItems, scaleFromRatio } from './pdf-drawing.js';
+import { underlayIndex } from './model-underlay.js';
+import { snapPoint } from './model-tools.js';
 import { bundle as makeBundle } from './picture-pack.js';
 import { mul4 } from './ifc-util.js';
 import { mount3d } from './picture-3d.js';
@@ -27,6 +32,7 @@ import * as P from './picture.js';
 import { viewPlacement } from './picture-sheet.js';
 import * as PDF from './picture-pdf.js';
 import * as PP from './picture-paste.js';
+import { overlaysOf, onPlanOverlay } from './plan-overlay-hook.js';   // 0.14 MW.431: a calculated map an add-on lays under the walls
 
 import { fmtLen, parseLen, fmtFine, lenMark } from './model-units.js';
 
@@ -35,7 +41,7 @@ const deflateRaw = async (b) => new Uint8Array(await new Response(new Blob([b]).
 
 /** host: { viewer() → Viewer3D | null, entry() → the open IFC model entry { ifc, model, mi } | null, editor() → IfcEditor | null, save() → Promise } (bimcraft.js) */
 export function mountPicture(modelUi, host = {}) {
-  const R = { pics: [], img: new Map(), sel: '', mode: null, pts: [], hover: null, pending: null, seen: new Set(), loading: false, p3: null, show3d: true, preferBundle: false, lostSaid: false, line: null, after: null };
+  const R = { pics: [], img: new Map(), sel: '', mode: null, pts: [], hover: null, pending: null, seen: new Set(), loading: false, p3: null, snapOn: (() => { try { return localStorage.getItem('bimcraft.pic.snap') !== '0'; } catch (e) { return true; } })(), sidx: new Map(), al: null, show3d: true, preferBundle: false, lostSaid: false, line: null, after: null };
   let A = null;
   const t = (...a) => A.t(...a);
   const q = (s) => A.root.querySelector(s);
@@ -69,6 +75,7 @@ export function mountPicture(modelUi, host = {}) {
       for (const p of need) {
         const f = full.find((x) => x.guid === p.guid);
         if (!f?.bytes) { R.img.set(p.guid, { len: p.bytesLen, bmp: null }); continue; }
+        if (f.mime === DRAWING_MIME) { R.img.set(p.guid, { len: p.bytesLen, bmp: null, drawing: unpackDrawing(f.bytes) }); continue; }   // MW.450: a PDF page as line work
         try { R.img.set(p.guid, { len: p.bytesLen, bmp: await createImageBitmap(new Blob([f.bytes], { type: f.mime })) }); }
         catch (e) { R.img.set(p.guid, { len: p.bytesLen, bmp: null }); }
       }
@@ -83,10 +90,82 @@ export function mountPicture(modelUi, host = {}) {
       const PR = window.ccProblems;
       if (!PR?.source) return;
       R.src ||= PR.source({ id: 'bimcraft.pictures', kind: 'check', label: t('pic.title') });
-      const list = R.pics.map((p) => ({ ...p, state: p.lost ? 'lost' : !p.hasData ? 'missing' : R.img.get(p.guid)?.bmp === null ? 'unreadable' : 'ok' }));
+      const list = R.pics.map((p) => ({ ...p, state: p.lost ? 'lost' : !p.hasData ? 'missing' : (R.img.get(p.guid) && !R.img.get(p.guid).bmp && !R.img.get(p.guid).drawing) ? 'unreadable' : 'ok' }));
       R.src.set(P.pictureProblems(list, { t }));
     };
     if (window.ccProblems) go(); else document.addEventListener('cc-problems-ready', go, { once: true });
+  }
+
+  // ---- MW.450: a vector PDF page placed as line work ----
+  const PEN = { fine: 0.8, medium: 1.3, heavy: 2 };
+  const drOf = (p) => (p.mime === DRAWING_MIME ? R.img.get(p.guid)?.drawing || null : null);
+  /** The strokes of a drawing as Path2D in picture pixels, one per colour group still on (cached until the groups change). */
+  function pathsOf(p, im) {
+    const key = (p.layersOff || []).join('|');
+    if (im.pathKey === key && im.paths) return im.paths;
+    const off = new Set(p.layersOff || []);
+    im.paths = im.drawing.layers.filter((L) => !off.has(L.key)).map((L) => {
+      const path = new Path2D();
+      for (let i = 0; i < L.segs.length; i += 4) { path.moveTo(L.segs[i], L.segs[i + 1]); path.lineTo(L.segs[i + 2], L.segs[i + 3]); }
+      return { path, color: L.color, px: PEN[L.pen] || 1 };
+    });
+    im.pathKey = key;
+    return im.paths;
+  }
+  /** near(p, tol) of each shown drawing on this level (plan mm): ends, middles and, through snapPoint, crossings of the page's lines. */
+  function drawNears() {
+    const out = [], live = new Set();
+    for (const p of here()) {
+      const d = drOf(p);
+      if (!d || p.hidden || p.plane === 'vertical') continue;
+      const key = p.guid + '|' + p.bytesLen + '|' + P.matrix(p).join(',') + '|' + (p.layersOff || []).join('|');
+      live.add(key);
+      let near = R.sidx.get(key);
+      if (!near) {
+        const f = toPlan(segmentsFlat(d, p.layersOff), P.matrix(p)), lines = [];
+        for (let i = 0; i + 3 < f.length; i += 4) lines.push([f[i], f[i + 1], f[i + 2], f[i + 3]]);
+        near = underlayIndex({ lines });
+        R.sidx.set(key, near);
+      }
+      out.push(near);
+    }
+    for (const k of [...R.sidx.keys()]) if (!live.has(k)) R.sidx.delete(k);
+    return out;
+  }
+  const mergeNear = (list) => (p, tol) => { const r = { pts: [], segs: [] }; for (const f of list) { const x = f(p, tol); r.pts.push(...x.pts); r.segs.push(...x.segs); } return r; };
+
+  /** Insert picture on a .pdf: the page chooser, then the page as line work (or as a picture). */
+  async function insertPdf(file) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let ch;
+    try { ch = await choosePdfPage({ t, bytes, name: file.name, root: A.root.closest('main') || A.root }); } catch (e) { say('pic.pdf.err.read', {}, true); return; }
+    if (!ch) return;
+    if (ch.kind === 'picture') { await insert(ch.file, true); say('pic.pdf.aspicture.done', { page: ch.page, dpi: ch.dpi }); return; }
+    const lv = levelGuid(), pv = A.pv();
+    if (!lv || !A.ed()) { say('pic.err.nolevel', {}, true); return; }
+    const d = ch.drawing;
+    d.w = Math.ceil(d.w); d.h = Math.ceil(d.h);   // whole points: one picture pixel is exactly one point of the page
+    const pk = packDrawing(d), name = file.name.replace(/\.pdf$/i, '') + ' p' + ch.page;
+    if (here().length >= P.LIMITS.perLevel) { say('pic.err.cap', { n: P.LIMITS.perLevel }, true); return; }
+    if (pk.length > P.LIMITS.keepBytes) { say('pic.pdf.big', { mb: (pk.length / 1048576).toFixed(1) }, true); return; }
+    const vert = q('[data-pic-plane]')?.value === 'vertical';
+    const mid = pv.fromCanvas(pv.w / 2, pv.h2 / 2), box = [mid[0] - pv.w / 2 / pv.scale, mid[1] - pv.h2 / 2 / pv.scale, mid[0] + pv.w / 2 / pv.scale, mid[1] + pv.h2 / 2 / pv.scale];
+    let patch = P.fitTo(P.makePicture({ w: d.w, h: d.h, mime: DRAWING_MIME }), box);
+    R.seen = new Set(R.pics.map((x) => x.guid)); R.want = 'new';
+    if (vert) {
+      const sl = sectionLinesHere().find((x) => x.guid === q('[data-pic-secline]')?.value);
+      if (!sl) {   // no named section line: two clicks on the plan give the line the drawing stands over, as for a picture
+        R.line = { pdf: { pk, d, name }, name, pts: [] };
+        R.mode = 'line'; R.pts = []; R.pending = null;
+        A.setTool('picture'); hint('pic.hint.line1'); fill();
+        say('pic.line.start', { name });
+        return;
+      }
+      patch = { ...P.onLine(P.makePicture({ w: d.w, h: d.h }), sl.a, sl.b), section: sl.guid };
+    }
+    run(addPicture({ storey: lv, bytes: pk, name, patch, drawing: { w: d.w, h: d.h } }), name, t('pic.verb.placed'));
+    say(vert ? 'pic.pdf.placed.vertical' : 'pic.pdf.placed', { name, n: d.n }, false);
+    A.setTool('picture');
   }
 
   const run = (op, label, verb) => A.commit(op, { label, verb: verb || t('pic.verb.changed'), onError: (e, why) => A.host.status(e.key && /^pic\./.test(e.key) ? t(e.key) : why, true) });
@@ -114,7 +193,8 @@ export function mountPicture(modelUi, host = {}) {
     }
     return { bytes };
   }
-  async function insert(file) {
+  async function insert(file, fromPdf = false) {
+    if (!fromPdf && (/\.pdf$/i.test(file.name) || file.type === 'application/pdf')) { const head = new Uint8Array(await file.slice(0, 1024).arrayBuffer()); if (sniffPdf(head)) return insertPdf(file); }
     const lv = levelGuid();
     if (!lv || !A.ed()) { say('pic.err.nolevel', {}, true); return; }
     if (!A.pv()) { say('pic.paste.noplan', {}, true); return; }
@@ -142,7 +222,7 @@ export function mountPicture(modelUi, host = {}) {
       say('pic.line.start', { name: file.name });
       return;
     }
-    const box = [pv.cx - pv.w / 2 / pv.scale, pv.cy - pv.h2 / 2 / pv.scale, pv.cx + pv.w / 2 / pv.scale, pv.cy + pv.h2 / 2 / pv.scale];
+    const mid = pv.fromCanvas(pv.w / 2, pv.h2 / 2), box = [mid[0] - pv.w / 2 / pv.scale, mid[1] - pv.h2 / 2 / pv.scale, mid[0] + pv.w / 2 / pv.scale, mid[1] + pv.h2 / 2 / pv.scale];   // MW.246: the middle of the screen, also on a turned view
     let patch = P.fitTo(P.makePicture({ w: info.w, h: info.h }), box);
     // 0.10 BK.8 (units on import): a picture has no units; Scale by two points IS the question. A picture whose file was scaled before
     // comes in at that size (the shell's per-file memory: the picture's width in mm) and says so; otherwise it is only fitted to the view
@@ -209,6 +289,28 @@ export function mountPicture(modelUi, host = {}) {
     }
     const dd = q('[data-pic-3d]'); if (dd && document.activeElement !== dd) dd.checked = R.show3d;
     for (const [s, m] of [['[data-pic-scale]', 'scale'], ['[data-pic-move]', 'move']]) q(s)?.setAttribute('aria-pressed', String(R.mode === m));
+    fillDrawing(c);
+  }
+  /** The parts of the row that only a PDF drawing has: scale as typed on the page, layers, snaps, Check alignment. */
+  function fillDrawing(c) {
+    const dr = q('[data-pic-dr]'); if (!dr) return;
+    const isDr = !!c && c.mime === DRAWING_MIME;
+    dr.hidden = !isDr;
+    const snap = q('[data-pic-snap]'); if (snap) snap.checked = R.snapOn;
+    const al = q('[data-pic-al]'); if (al) al.hidden = !R.al;
+    q('[data-pic-align]')?.setAttribute('aria-pressed', String(!!R.al));
+    if (!isDr) return;
+    const lay = q('[data-pic-layers-list]'), d = drOf(c);
+    if (lay && d && lay.dataset.guid !== c.guid + '|' + c.bytesLen) {
+      lay.dataset.guid = c.guid + '|' + c.bytesLen;
+      lay.replaceChildren(...d.layers.map((L) => {
+        const cb = el('input', { type: 'checkbox', 'data-pic-layer': L.key }); cb.checked = !(c.layersOff || []).includes(L.key);
+        cb.addEventListener('change', () => { const cc = cur(); if (!cc) return; const off = new Set(cc.layersOff || []); if (cb.checked) off.delete(L.key); else off.add(L.key); run(changeLayers(cc.guid, [...off]), t('pic.pdf.layers'), t('pic.verb.changed')); });
+        return el('label', { className: 'bc-check', style: 'display:block' }, cb, ' ', el('span', { style: 'display:inline-block;width:.8em;height:.8em;vertical-align:-.1em;background:' + L.color }), ' ', t('pic.pdf.layer', { pen: t('pic.pdf.pen.' + L.pen), n: L.segs.length / 4 }));
+      }));
+    }
+    if (lay) for (const cb of lay.querySelectorAll('[data-pic-layer]')) cb.checked = !(c.layersOff || []).includes(cb.dataset.picLayer);
+    const rt = q('[data-pic-ratio]'); if (rt && document.activeElement !== rt && !rt.value) rt.placeholder = '100';
   }
   let bound = false;
   function bind() {
@@ -238,6 +340,20 @@ export function mountPicture(modelUi, host = {}) {
     vnum('[data-pic-height]', (c, mm) => P.setPlace(c, c.x, mm));
     q('[data-pic-3d]')?.addEventListener('change', (e) => { R.show3d = e.target.checked; R.p3?.on(R.show3d); });
     q('[data-pic-bundle]')?.addEventListener('click', () => { R.preferBundle = true; Promise.resolve(host.save?.()).finally(() => { R.preferBundle = false; }); });
+    const ratio = q('[data-pic-ratio]');
+    const applyRatio = () => {
+      const c = cur(); if (!c || !ratio) return;
+      try { const mm = scaleFromRatio(parseFloat(String(ratio.value).replace(/^1\s*:/, '')) || NaN); change({ mmPerPx: Math.round(mm * 1e6) / 1e6, scaled: true }, 'pic.scale'); say('pic.pdf.scaled', { ratio: ratio.value }, false); }
+      catch (er) { say('pic.pdf.err.ratio', {}, true); }
+    };
+    ratio?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); applyRatio(); } });
+    q('[data-pic-ratio-ok]')?.addEventListener('click', applyRatio);
+    q('[data-pic-snap]')?.addEventListener('change', (e) => { R.snapOn = e.target.checked; try { localStorage.setItem('bimcraft.pic.snap', R.snapOn ? '1' : '0'); } catch (er) { /* private window */ } });
+    q('[data-pic-align]')?.addEventListener('click', () => (R.al ? alStop() : alStart()));
+    q('[data-pic-al-fit]')?.addEventListener('click', alFit);
+    q('[data-pic-al-check]')?.addEventListener('click', alCheck);
+    q('[data-pic-al-last]')?.addEventListener('click', () => { if (R.al?.pairs.length) { R.al.pairs.pop(); R.al.fit = null; alReport(); A.buildScene(); } });
+    q('[data-pic-al-done]')?.addEventListener('click', alStop);
     q('[data-pic-remove]').addEventListener('click', () => { const c = cur(); if (c) run(removePictures([c.guid]), t('pic.remove'), t('pic.verb.removed')); });
   }
 
@@ -249,13 +365,23 @@ export function mountPicture(modelUi, host = {}) {
       const out = [];
       for (const p of here()) {
         const im = R.img.get(p.guid);
-        if (p.hidden || !im?.bmp || p.plane === 'vertical') continue;   // a vertical-plane picture is a 3D thing: the plan draws only its section line (overlay)
-        out.push({ img: im.bmp, m: P.matrix(p), opacity: p.opacity, w: p.w, h: p.h, corners: A.S.tool === 'picture' ? P.corners(p) : null, selected: p.guid === R.sel, locked: p.locked });
+        if (p.hidden || !(im?.bmp || im?.drawing) || p.plane === 'vertical') continue;   // a vertical-plane picture is a 3D thing: the plan draws only its section line (overlay)
+        out.push({ img: im.bmp, paths: im.drawing ? pathsOf(p, im) : null, m: P.matrix(p), opacity: p.opacity, w: p.w, h: p.h, corners: A.S.tool === 'picture' ? P.corners(p) : null, selected: p.guid === R.sel, locked: p.locked });
+      }
+      for (const o of overlaysOf(levelGuid())) {   // MW.431: image pixel (u, v), v down → plan mm (x0 + u·dx/w, y1 − v·dy/h)
+        const [x0, y0, x1, y1] = o.bounds;
+        out.push({ img: o.canvas, m: [(x1 - x0) / o.canvas.width, 0, 0, -(y1 - y0) / o.canvas.height, x0, y1], opacity: o.opacity, w: o.canvas.width, h: o.canvas.height, corners: null, selected: false, locked: true });
       }
       if (out.length) scene.pictures = out;
     },
-    move(p, e) { R.hover = A.snapAt(p, e).p; },
+    snapCtx(ctx) {   // MW.450: the lines of a PDF drawing on this level; not while the model's own point of a pair is picked
+      if (!R.snapOn || R.al?.phase === 'to') return;
+      const ns = drawNears();
+      if (ns.length) (ctx.nearMore ||= []).push(...ns);
+    },
+    move(p, e) { R.hover = R.al?.phase === 'from' ? alSnap(p).p : A.snapAt(p, e).p; },
     click(p, e) {
+      if (R.al) { alClick(p, e); return; }
       const pt = A.snapAt(p, e).p;
       if (R.mode === 'line' && R.line) {
         R.pts.push(pt);
@@ -264,6 +390,14 @@ export function mountPicture(modelUi, host = {}) {
         if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1) { R.pts = [a]; say('pic.err.samepoint', {}, true); return; }
         R.pts = []; R.mode = null; R.line = null; hint('pic.hint');
         R.seen = new Set(R.pics.map((x) => x.guid)); R.want = 'new';
+        if (L.pdf) {   // MW.450: a PDF drawing on a vertical plane
+          try {
+            const patch = P.onLine(P.makePicture({ w: L.pdf.d.w, h: L.pdf.d.h }), a, b);
+            run(addPicture({ storey: levelGuid(), bytes: L.pdf.pk, name: L.name, patch, drawing: { w: L.pdf.d.w, h: L.pdf.d.h } }), L.name, t('pic.verb.placed'));
+            say('pic.pdf.placed.vertical', { name: L.name, n: L.pdf.d.n }, false);
+          } catch (er) { say(er.key || 'pic.err.samepoint', {}, true); }
+          return;
+        }
         try {
           const patch = P.onLine(P.makePicture({ w: L.info.w, h: L.info.h }), a, b);
           run(addPicture({ storey: levelGuid(), bytes: L.r.bytes, name: L.name, patch }), L.name, t('pic.verb.placed'));
@@ -289,7 +423,7 @@ export function mountPicture(modelUi, host = {}) {
       R.sel = hits.length ? hits[hits.length - 1].guid : '';
       fill(); A.buildScene();
     },
-    escape() { if (A.S.tool !== 'picture' || !(R.mode || R.pending)) return false; R.mode = null; R.line = null; R.pts = []; R.pending = null; hint('pic.hint'); fill(); return true; },
+    escape() { if (A.S.tool === 'picture' && R.al) { alStop(); return true; } if (A.S.tool !== 'picture' || !(R.mode || R.pending)) return false; R.mode = null; R.line = null; R.pts = []; R.pending = null; hint('pic.hint'); fill(); return true; },
     key(e, low) {
       if (A.S.tool !== 'picture') return false;
       if ((e.key === 'Delete' || e.key === 'Backspace') && cur()) { const c = cur(); run(removePictures([c.guid]), t('pic.remove'), t('pic.verb.removed')); return true; }
@@ -301,7 +435,8 @@ export function mountPicture(modelUi, host = {}) {
       if (R.want === 'new') { const n = R.pics.find((p) => !R.seen.has(p.guid)); if (n) { R.sel = n.guid; R.want = null; } }
       trackPointer();
       bind(); fill(); load(); ensure3d(); R.p3?.later();
-      if (R.pics.some((p) => p.plane === 'vertical' && p.hasData)) prepareSheet();   // 0.8 D8.8 round 5: ready when a sheet is opened
+      if (R.al) { if (drawingNow()) alReport(); else alStop(); }   // the drawing moved (Fit, undo, a move): the report follows
+      if (R.pics.some((p) => p.plane === 'vertical' && p.hasData && p.mime !== DRAWING_MIME)) prepareSheet();   // 0.8 D8.8 round 5: ready when a sheet is opened
       if (R.after === 'scale' && !R.want && cur() && A.S.tool === 'picture') { R.after = null; arm('scale'); }   // a paste at paper size: Scale is next
       const lost = R.pics.filter((p) => p.lost).length;
       if (lost && !R.lostSaid) { R.lostSaid = true; say('pic.lost.note', { n: lost }, true); }
@@ -310,12 +445,92 @@ export function mountPicture(modelUi, host = {}) {
     overlay(o) {
       const c = cur();
       if (A.S.tool === 'picture' && c?.plane === 'vertical') o.lines.push([c.a[0], c.a[1], c.b[0], c.b[1]]);   // the section line the picked picture stands over
+      if (A.S.tool === 'picture' && R.al) { for (const pr of alPairs()) { o.points.push(pr.from, pr.to); o.lines.push([pr.from[0], pr.from[1], pr.to[0], pr.to[1]]); } if (R.al.pend) o.points.push(R.al.pend); }
       if (A.S.tool !== 'picture' || !R.hover || !R.pts.length) return;
       const a = R.pts[0], b = R.pending ? R.pending[1] : R.hover;
       o.points.push(a); o.lines.push([a[0], a[1], b[0], b[1]]);
       o.hud = { p: b, text: fmtLen(Math.hypot(b[0] - a[0], b[1] - a[1]), A.S.units) };
     },
   });
+
+  // ---- MW.450: Check alignment: pairs of points (on the drawing, then its place in the model), Fit, and the lines with no partner ----
+  const drawingNow = () => { const c = cur(); return c && c.mime === DRAWING_MIME && c.plane !== 'vertical' ? c : null; };
+  function alStart() {
+    const c = drawingNow();
+    if (!c) { say('pic.align.pick', {}, true); return; }
+    if (c.locked) { say('pic.err.locked', {}, true); return; }
+    R.mode = null; R.pts = []; R.pending = null;
+    R.al = { guid: c.guid, pairs: [], phase: 'from', pend: null, fit: null, listed: [] };
+    alReport(); A.buildScene();
+  }
+  function alStop() { R.al = null; R.hover = null; hint('pic.hint'); fill(); A.buildScene(); }
+  /** The point of a pair on the drawing: only the drawing's own lines count here. */
+  function alSnap(p) {
+    const ns = drawNears();
+    return ns.length ? snapPoint(p, { near: mergeNear(ns) }, { tol: A.pv().pxToMm(10) }) : { p, kind: 'free' };
+  }
+  function alClick(p, e) {
+    const al = R.al;
+    const c = drawingNow();
+    if (!c) { alStop(); return; }
+    if (al.phase === 'from') { al.pend = alSnap(p).p; al.phase = 'to'; }
+    else { al.pairs.push({ px: P.toPicture(c, al.pend), to: A.snapAt(p, e).p }); al.pend = null; al.phase = 'from'; }
+    alReport(); A.buildScene();
+  }
+  /** The pairs with their drawing point where the drawing is NOW (kept in picture pixels, so a Fit, an undo or a move never leaves them behind). */
+  function alPairs() {
+    const c = drawingNow(), al = R.al;
+    if (!c || !al) return [];
+    const m = P.matrix(c);
+    return al.pairs.map((pr) => ({ from: [m[0] * pr.px[0] + m[2] * pr.px[1] + m[4], m[1] * pr.px[0] + m[3] * pr.px[1] + m[5]], to: pr.to }));
+  }
+  function alReport() {
+    const al = R.al, step = q('[data-pic-al-step]'), rep = q('[data-pic-al-report]');
+    fill();
+    if (!al || !step || !rep) return;
+    step.textContent = t(al.phase === 'from' ? 'pic.align.step.from' : 'pic.align.step.to', { n: al.pairs.length + 1 });
+    const pairs = alPairs();
+    const f = al.fit = pairs.length >= 2 ? fitFromPairs(pairs) : null;
+    if (!f?.ok) { rep.textContent = al.pairs.length < 2 ? t('pic.align.need', { n: al.pairs.length }) : t('pic.align.same'); return; }
+    let mx = 0, my = 0;
+    for (const pr of pairs) { mx += pr.to[0] - pr.from[0]; my += pr.to[1] - pr.from[1]; }
+    mx /= pairs.length; my /= pairs.length;
+    rep.textContent = t('pic.align.report', { offset: fmtLen(Math.hypot(mx, my), A.S.units), turn: f.turn.toFixed(3), scale: ((f.scale - 1) * 100).toFixed(3), misfit: fmtLen(f.max, A.S.units) }) + ' ' + f.residuals.map((r, i) => t('pic.align.pair', { n: i + 1, d: fmtLen(r, A.S.units) })).join(' ');
+  }
+  function alFit() {
+    const al = R.al, c = drawingNow();
+    if (al) al.fit = alPairs().length >= 2 ? fitFromPairs(alPairs()) : null;
+    if (!al?.fit?.ok || !c) { say('pic.align.need', { n: al?.pairs.length || 0 }, true); return; }
+    const f = al.fit;
+    try { run(changePicture(c.guid, placementAfter(c, f)), t('pic.align.fit.label'), t('pic.verb.changed')); } catch (er) { say(er.key || 'pic.err.locked', {}, true); return; }
+    say('pic.align.fitted', {}, false);
+  }
+  /** Grid lines and wall centre lines of this level with no parallel drawing line within the tolerance; a wall also counts as matched when the drawing has a line along both its faces. */
+  function alCheck() {
+    const c = drawingNow(), d = c && drOf(c), out = q('[data-pic-al-list]');
+    if (!d || !out) return;
+    const tolIn = q('[data-pic-al-tol]'), tol = parseLen(tolIn?.value || '', A.S.units) || 20;
+    const segs = toPlan(segmentsFlat(d, c.layersOff), P.matrix(c));
+    const items = [];
+    for (const w of A.wallsHere()) {
+      const L = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]); if (!(L > 0)) continue;
+      const n = [-(w.b[1] - w.a[1]) / L * (w.t || 0) / 2, (w.b[0] - w.a[0]) / L * (w.t || 0) / 2];
+      const both = w.t > 0 ? [{ a: [w.a[0] + n[0], w.a[1] + n[1]], b: [w.b[0] + n[0], w.b[1] + n[1]] }, { a: [w.a[0] - n[0], w.a[1] - n[1]], b: [w.b[0] - n[0], w.b[1] - n[1]] }] : [];
+      items.push({ kind: 'wall', name: w.name || '', lines: [{ a: w.a, b: w.b }], both, a: w.a, b: w.b });
+    }
+    const ctx = A.snapCtx();
+    for (const g of ctx.lines || []) items.push({ kind: 'grid', name: g.name || '', lines: [{ a: g.a, b: g.b }], a: g.a, b: g.b });
+    const bad = unmatchedItems(items, segs, tol).map((i) => items[i]);
+    R.al && (R.al.listed = bad);
+    let wn = 0, gn = 0;
+    out.replaceChildren(el('span', { 'data-pic-al-count': String(bad.length) }, bad.length ? t('pic.align.listed', { n: bad.length, tol: fmtLen(tol, A.S.units) }) : t('pic.align.none', { tol: fmtLen(tol, A.S.units) })),
+      ...bad.map((it) => {
+        const label = it.kind === 'wall' ? t('pic.align.wall', { name: it.name || String(++wn), at: fmtLen(Math.hypot(it.b[0] - it.a[0], it.b[1] - it.a[1]), A.S.units) }) : t('pic.align.grid', { name: it.name || String(++gn) });
+        const b = el('button', { type: 'button', className: 'btn-line btn-xs-cc', 'data-pic-al-zoom': it.kind }, label + ' · ' + t('pic.align.zoom'));
+        b.addEventListener('click', () => { const pv = A.pv(), m = 600; pv.fit({ x0: Math.min(it.a[0], it.b[0]) - m, y0: Math.min(it.a[1], it.b[1]) - m, x1: Math.max(it.a[0], it.b[0]) + m, y1: Math.max(it.a[1], it.b[1]) + m }); });
+        return b;
+      }));
+  }
 
   // ---- the 3D view: textured planes (picture-3d.js) ----
   /** Level-local mm → the scene (metres, Y up), the way links-ui.js does it: the level's world matrix, then the model's placement. */
@@ -340,7 +555,7 @@ export function mountPicture(modelUi, host = {}) {
     if (!v) return;
     R.p3 = mount3d({
       viewer: v, toScene, visible: visible3d,
-      list: () => { reread(); load(); return R.pics.map((p) => ({ guid: p.guid, storey: p.storey, bmp: R.img.get(p.guid)?.bmp || null, len: p.bytesLen, pic: p })); },
+      list: () => { reread(); load(); return R.pics.map((p) => ({ guid: p.guid, storey: p.storey, drawing: drOf(p), layersOff: p.layersOff, bmp: R.img.get(p.guid)?.bmp || null, len: p.bytesLen, pic: p })); },
     });
     R.p3.on(R.show3d);
   }
@@ -351,8 +566,16 @@ export function mountPicture(modelUi, host = {}) {
   async function pdfImages(sid, ratio) {
     if (!ready()) return [];
     reread();
-    const list = R.pics.filter((p) => p.storey === sid && !p.hidden && p.plane !== 'vertical' && p.hasData);
-    return buildImages(list, ratio);
+    const list = R.pics.filter((p) => p.storey === sid && !p.hidden && p.plane !== 'vertical' && p.hasData && p.mime !== DRAWING_MIME);
+    const gid = (A.S.data?.levels || []).find((l) => l.id === sid)?.guid, over = [];
+    for (const o of gid ? overlaysOf(gid) : []) {   // MW.431: the map prints under the walls with the plan
+      const c = o.canvas, g = c.getContext('2d', { willReadFrequently: true }), px = g.getImageData(0, 0, c.width, c.height).data, n = c.width * c.height, rgb = new Uint8Array(n * 3), al = new Uint8Array(n);
+      let seeThrough = false;
+      for (let i = 0, j = 0; i < n; i++) { rgb[j++] = px[i * 4]; rgb[j++] = px[i * 4 + 1]; rgb[j++] = px[i * 4 + 2]; al[i] = px[i * 4 + 3]; if (al[i] !== 255) seeThrough = true; }
+      const [x0, y0, x1, y1] = o.bounds;
+      over.push({ m: [(x1 - x0) / c.width, 0, 0, -(y1 - y0) / c.height, x0, y1], w: c.width, h: c.height, opacity: o.opacity, image: { kind: 'flate', w: c.width, h: c.height, rgb: await flate(rgb), alpha: seeThrough ? await flate(al) : null }, name: o.owner, guid: 'overlay:' + o.owner, href: '' });
+    }
+    return [...(await buildImages(list, ratio)), ...over];
   }
   async function buildImages(list, ratio) {
     if (!list.length) return [];
@@ -394,7 +617,7 @@ export function mountPicture(modelUi, host = {}) {
     return (SHEET.busy = (async () => {
       try {
         reread();
-        const want = R.pics.filter((p) => p.plane === 'vertical' && !p.hidden && p.hasData);
+        const want = R.pics.filter((p) => p.plane === 'vertical' && !p.hidden && p.hasData && p.mime !== DRAWING_MIME);
         for (const g of [...SHEET.cache.keys()]) if (!want.some((p) => p.guid === g)) SHEET.cache.delete(g);
         const need = want.filter((p) => SHEET.cache.get(p.guid)?.len !== p.bytesLen);
         if (need.length) for (const im of await buildImages(need, 50)) SHEET.cache.set(im.guid, { len: need.find((p) => p.guid === im.guid).bytesLen, im });
@@ -478,7 +701,7 @@ export function mountPicture(modelUi, host = {}) {
     pv.canvas.addEventListener('pointermove', (e) => { ptr.x = e.clientX; ptr.y = e.clientY; ptr.in = true; });
     pv.canvas.addEventListener('pointerleave', () => { ptr.in = false; });
   }
-  function pasteAt() { const pv = A.pv(); trackPointer(); return ptr.in ? pv.toPlan(ptr.x, ptr.y) : [pv.cx, pv.cy]; }
+  function pasteAt() { const pv = A.pv(); trackPointer(); return ptr.in ? pv.toPlan(ptr.x, ptr.y) : pv.fromCanvas(pv.w / 2, pv.h2 / 2); }
   /** Why a picture cannot be pasted now ('' = it can): the plan of a level on screen, a model, room on the level. */
   function pasteWhy() {
     if (!ready() || !levelGuid()) return 'pic.err.nolevel';
@@ -538,5 +761,6 @@ export function mountPicture(modelUi, host = {}) {
   function attach() { reread(); ensure3d(); load(); R.p3?.later(); }
   /** BK.114: Save, as a project bundle whatever the model holds (the handover list's own button). */
   const saveBundle = () => { R.preferBundle = true; return Promise.resolve(host.save?.()).finally(() => { R.preferBundle = false; }); };
+  onPlanOverlay(() => { if (A?.S?.on && A.pv()) A.buildScene(); });   // MW.431: an add-on's map came or went: the plan draws again
   return { ext: A, beforeSave, saveBundle, pdfImages, snapshotBytes, attach, wantBundle: () => R.preferBundle, paste, areaWins, wantsKey };
 }

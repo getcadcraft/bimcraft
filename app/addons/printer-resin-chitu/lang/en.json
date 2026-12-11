@@ -1,5 +1,6 @@
 {
   "label": "Chitubox CBDDLP and CTB (versions 2 to 5)",
+  "open": "Chitubox CBDDLP and CTB files",
   "opt.aa": "Edge smoothing levels",
   "opt.aa.1": "1 (none)",
   "opt.aa.2": "2",

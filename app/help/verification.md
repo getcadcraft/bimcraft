@@ -56,5 +56,6 @@ Each marked element carries the property set `CadCraft_Verification`: State, By,
 
 ## Next
 
+- [Progress recorded on site](topic:4d-schedule): a separate mark for Not started, Started or Done, set against the 4D schedule
 - [Walls from a set of plans](topic:walls-from-plans)
 - [Audit the model](topic:audit-the-model)

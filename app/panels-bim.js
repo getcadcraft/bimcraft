@@ -23,7 +23,7 @@ export function panelHosts({ walls = [], openings = [], floors = [], roofs = [],
   const out = [];
   walls.forEach((w, i) => {
     const ops = openings.filter((o) => o.wallGuid === w.guid).map((o) => ({ x: Math.max(0, o.offset), width: o.width, height: o.height, sill: o.kind === 'window' ? o.sill || 0 : 0 }));
-    out.push({ id: 'w:' + w.guid, kind: 'wall', guid: w.guid, level: w.storey, levelName: lvName(w.storey), size: fmt(w.len), spec: { kind: 'wall', length: w.len, height: w.height, openings: ops }, order: i });
+    out.push({ id: 'w:' + w.guid, kind: 'wall', guid: w.guid, level: w.storey, levelName: lvName(w.storey), mark: w.mark || '', size: fmt(w.len), spec: { kind: 'wall', length: w.len, height: w.height, openings: ops }, order: i });
   });
   for (const f of floors) {
     const L = loops(f.storey), loop = loopAt(f.mode === 'building' ? L.outlines : L.rooms, f.seed);

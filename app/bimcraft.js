@@ -88,6 +88,7 @@
  */
 import * as WebIFC from './ifc/api.js';   // cc-ifc, our own IFC engine (0.4 I.11; was web-ifc)
 import { t, has } from './i18n.js';
+import { setSpelling } from './spelling.js';   // MW.404
 import { IfcModel, keyOf, KEY_SPAN } from './ifc-model.js';
 import { IfcEditor } from './ifc-edit.js';
 import { newBuilding, stackLevels, levelsProblem } from './new-model.js';   // 0.5 part 3: File › New building
@@ -253,6 +254,7 @@ import { mountUndoHook } from './undo-hook.js';   // 0.8 EG.77: tells Studio eac
 import { startAddons } from './addons/bimcraft-api.js';   // 0.5 AO.7 (session addons' module; manifest "addons": "own")
 import { mountMachineCard } from './compute-bim.js';   // 0.7 CU.1: Settings › Rendering › Your machine (compute/probe.js)
 import { mountSidePanels } from './side-panels-ui.js';
+import { mountQuery } from './query-ui.js';   // 0.14 MW.365: the typed query
 import { mountDesignChecks } from './design-checks-ui.js';   // 0.12 DOME.22: the Design checks tab
 import { designProblems, DESIGN_SOURCE_ID } from './design-problems.js';   // 0.12 DOME.23: the same findings in the top bar's Problems flag
 import { onDesignChange } from './design-hook.js';
@@ -266,7 +268,12 @@ import { mountPropsPanel } from './props-panel-ui.js';
 import { mountBcfIssues } from './bcf-issues-ui.js';
 import { mountClash } from './clash-ui.js';
 import { mountFourD } from './fourd-ui.js';
+import { pinRefused } from './pin-core.js';   // 0.14 MW.315: Unpin offered in a refusal
+import { setPinned } from './pin.js';
+import { mountNumberRules } from './number-rules-ui.js';   // 0.14 MW.291: Tools › Number by rule
 import { mountFeeTime } from './fee-time-ui.js';   // 0.13 MW.115: the hours of each work stage against its fee, kept in this browser
+import { mountOpenReceipt } from './open-receipt-ui.js';   // 0.14 MW.123: how the walls and openings of an opened model arrived
+import { mountFixups } from './ifc-fixups-ui.js';   // 0.14 MW.432: IFC fix-ups, a panel that runs ready changes on an IFC file and gives a new file
 import { mountIfcOpen } from './ifc-open-ui.js';
 import { mountSettingsFiles } from './settings-files-ui.js';
 import { mountNewBuilding } from './new-building-ui.js';
@@ -284,6 +291,7 @@ import { mountLocation } from './location-ui.js';
 import { mountRenderExport } from './render-export-ui.js';
 import { mountCrsModel } from './crs-model-ui.js';
 import { mountProjectInfo } from './project-info-ui.js';   // 0.13 MW.83
+import { mountResponsibilities } from './responsibilities-ui.js';   // 0.14 MW.406
 import { mountVisAgents } from './vis-agents-ui.js';
 import { mountStageBar } from './stage-ui.js';
 import { mountLibraryPlace } from './library-place-ui.js';
@@ -328,7 +336,7 @@ if (root) root.addEventListener('pointerdown', (e) => { if (e.pointerType === 't
 
 function init(root) {
   // PERF.71 round two (perf-finish-11 code): the closure's mutable state in one object (tools/perf/main-state.mjs); was one `let` each
-  const ST = { addons: undefined, ifc: undefined, viewer: undefined, busy: undefined, previewUrl: undefined, rvtOpen: undefined, pickToken: undefined, folder: undefined, editor: undefined, dwgView: undefined, lastDwg: undefined, printView: undefined, dwg3d: undefined, view3d: undefined, view3dOn: undefined, props2d: undefined, cut: undefined, ifcName: undefined, selected: undefined, model: undefined, mode: undefined, idsUi: undefined, dwgCoordUnits: undefined, dwgOpen: undefined, placing: undefined, swapTarget: undefined, modelTag: undefined, classifyUi: undefined, verifyUi: undefined, auditUi: undefined, lodUi: undefined, annoUi: undefined, workspace: undefined, planViews: undefined, coreCommands: undefined, toolbox: undefined, reportAsUi: undefined, modelUi: undefined, coordsUi: undefined, siteCtxUi: undefined, scanProgUi: undefined, brkScanSet: undefined, scanProgProblems: undefined, scanUi: undefined, linksUi: undefined, picturesUi: undefined, bundleUi: undefined, analysisUi: undefined, pointsUi: undefined, assetsUi: undefined, frameSet: undefined, frameProblems: undefined, breakSet: undefined, breakProblems: undefined, bimTotalsInvalidate: undefined, mountEnergy: undefined, energyUis: undefined, mepCalcUi: undefined, phasesUi: undefined, tagsUi: undefined, daylightUi: undefined, pc: undefined, bimMaps: undefined, selInfo: undefined, statusTimer: undefined, cube3d: undefined, dragDepth: undefined, innerDrag: undefined, leaving: undefined, liveTex: undefined, ifcAnswered: undefined, tree: undefined, findRules: undefined, findMode: undefined, findSaving: undefined, fdTasks: undefined, fdErrors: undefined, fdDay: undefined, fdOn: undefined, fdPlay: undefined, fdFile: undefined, fdRaf: undefined, fdGroup: undefined, qtoScope: undefined, qtoGroups: undefined, qtoSums: undefined, qtoView: undefined, checkRes: undefined, adviceSrc: undefined, checksSrc: undefined, checksArmed: undefined, solidsRep: undefined, guidIx: undefined, clashA: undefined, clashB: undefined, clashTol: undefined, clashRes: undefined, clashRun: undefined, clashAt: undefined, clashMsg: undefined, clashFix: undefined, hostSets: undefined, issues: undefined, issueForm: undefined, currentIssue: undefined, guidKeys: undefined, authorOther: undefined, propIx: undefined, colorField: undefined, colorLegend: undefined, picked: undefined, colorScheme: undefined, gridFocus: undefined, active: undefined, refC: undefined, cmpOld: undefined, cmpNew: undefined, cmpRes: undefined, cmpPair: undefined, bimShell: undefined, savedOnce: undefined, vaultUi: undefined, vaultRef: undefined, blankNote: undefined, busyDepth: undefined, props3dSummary: undefined, turnOf: undefined, gripDrag: undefined, hot3d: undefined, walking: undefined, measOrtho: undefined, measShift: undefined, meas: undefined, crsLib: undefined, pickLib: undefined, geoCache: undefined, liveView: undefined, xrOn: undefined, xrWhy: undefined, paintUi: undefined, viewsUi: undefined, registerUi: undefined, bimMapsLoading: undefined, libraryLoaded: undefined, libKinds: undefined, storeyElevs: undefined, clip: undefined, srcMemo: undefined, pasteKey: undefined, energyFor: undefined };
+  const ST = { addons: undefined, ifc: undefined, viewer: undefined, busy: undefined, previewUrl: undefined, rvtOpen: undefined, pickToken: undefined, folder: undefined, editor: undefined, dwgView: undefined, lastDwg: undefined, printView: undefined, dwg3d: undefined, view3d: undefined, view3dOn: undefined, props2d: undefined, cut: undefined, ifcName: undefined, selected: undefined, model: undefined, mode: undefined, idsUi: undefined, dwgCoordUnits: undefined, dwgOpen: undefined, placing: undefined, swapTarget: undefined, modelTag: undefined, classifyUi: undefined, verifyUi: undefined, auditUi: undefined, dashUi: undefined, lodUi: undefined, annoUi: undefined, workspace: undefined, planViews: undefined, coreCommands: undefined, toolbox: undefined, reportAsUi: undefined, modelUi: undefined, coordsUi: undefined, siteCtxUi: undefined, scanProgUi: undefined, brkScanSet: undefined, scanProgProblems: undefined, scanUi: undefined, linksUi: undefined, picturesUi: undefined, bundleUi: undefined, analysisUi: undefined, pointsUi: undefined, assetsUi: undefined, frameSet: undefined, frameProblems: undefined, breakSet: undefined, breakProblems: undefined, bimTotalsInvalidate: undefined, mountEnergy: undefined, energyUis: undefined, mepCalcUi: undefined, phasesUi: undefined, tagsUi: undefined, daylightUi: undefined, pc: undefined, bimMaps: undefined, selInfo: undefined, statusTimer: undefined, cube3d: undefined, dragDepth: undefined, innerDrag: undefined, leaving: undefined, liveTex: undefined, ifcAnswered: undefined, tree: undefined, findRules: undefined, findMode: undefined, findSaving: undefined, fdTasks: undefined, fdErrors: undefined, fdDay: undefined, fdOn: undefined, fdPlay: undefined, fdFile: undefined, fdRaf: undefined, fdGroup: undefined, qtoScope: undefined, qtoGroups: undefined, qtoSums: undefined, qtoView: undefined, checkRes: undefined, adviceSrc: undefined, checksSrc: undefined, checksArmed: undefined, solidsRep: undefined, guidIx: undefined, clashA: undefined, clashB: undefined, clashTol: undefined, clashRes: undefined, clashRun: undefined, clashAt: undefined, clashMsg: undefined, clashFix: undefined, hostSets: undefined, issues: undefined, issueForm: undefined, currentIssue: undefined, guidKeys: undefined, authorOther: undefined, propIx: undefined, colorField: undefined, colorLegend: undefined, picked: undefined, colorScheme: undefined, gridFocus: undefined, active: undefined, refC: undefined, cmpOld: undefined, cmpNew: undefined, cmpRes: undefined, cmpPair: undefined, bimShell: undefined, savedOnce: undefined, vaultUi: undefined, vaultRef: undefined, blankNote: undefined, busyDepth: undefined, props3dSummary: undefined, turnOf: undefined, gripDrag: undefined, hot3d: undefined, walking: undefined, measOrtho: undefined, measShift: undefined, meas: undefined, crsLib: undefined, pickLib: undefined, geoCache: undefined, liveView: undefined, xrOn: undefined, xrWhy: undefined, paintUi: undefined, viewsUi: undefined, registerUi: undefined, bimMapsLoading: undefined, libraryLoaded: undefined, libKinds: undefined, storeyElevs: undefined, clip: undefined, srcMemo: undefined, pasteKey: undefined, energyFor: undefined };
   const $ = (s) => root.querySelector(s);
   ST.addons = null;   // 0.5 AO.7: the add-on API's handle once startAddons() resolves (search "Add-ons")
   const ui = {
@@ -441,6 +449,21 @@ function init(root) {
       a.addEventListener('click', (e) => { const h = window.cadcraftHelp; if (h && typeof h.open === 'function') { e.preventDefault(); h.open('3d-view-will-not-start'); } });
       ui.status.append(' ', a);
     }
+    // MW.315: a pin refused an edit of a height: the message names the element and offers Unpin right there
+    if (isError && msg && pinRefused.guid && msg === pinRefused.msg && Date.now() - pinRefused.at < 120000) {
+      const guid = pinRefused.guid, who = pinRefused.who;
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn-line btn-xs-cc bc-status-unpin'; b.setAttribute('data-status-unpin', guid); b.textContent = t('model.pin.unpin');
+      b.addEventListener('click', () => {
+        const e = ST.editor;
+        if (!e) return;
+        try { e.modelChange(setPinned([guid], false), { label: t('model.pin.unpin'), verb: t('model.verb.unpinned') }); } catch (err) { status(err.message || String(err), true); return; }
+        pinRefused.guid = null;
+        renderChanges(); afterEdit(); ST.modelUi?.rebuilt?.(); if (ST.selected !== null && ST.selected !== undefined) showProps(ST.selected);
+        status(t('model.pin.unpinned.done', { who }), false, true);
+      });
+      ui.status.append(' ', b);
+    }
     if (msg && !isError && fade) ST.statusTimer = setTimeout(() => { ui.status.textContent = ''; }, 6000);
   }
   const frame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
@@ -465,7 +488,7 @@ function init(root) {
   //   ifcx  the IFC5 alpha (IFCX) lab option: Open .ifcx and Export (0.9 SU.882; the format is still changing)   default off
   //   planDrag  with Select, a left drag on empty plan: pan / select (window or crossing pick; m-1711, owner 2026-11-29)   default pan
   //   idsEmbed  Check against IDS: also keep the IDS text inside the IFC (0.7.1 71.25; a client's IDS may be confidential)   default off
-  const SET_DEFAULTS = { spaces: false, edges: 'on', view: 'iso', turned: 'square', snap: false, corner: 'cube', boxMargin: 300, geoCrs: '4326', dwgStart: '3d', idsEmbed: false, ifcx: false, panelFocus: false, planDrag: 'pan' };
+  const SET_DEFAULTS = { spaces: false, edges: 'on', view: 'iso', turned: 'square', snap: false, corner: 'cube', boxMargin: 300, geoCrs: '4326', dwgStart: '3d', idsEmbed: false, ifcx: false, panelFocus: false, planDrag: 'pan', exportReview: true };   // exportReview (MW.329): a model export shows its review before it is downloaded
   const { picks, classOfId, currentClip, whyNot, syncEdit, act, redo, copyText, commitPaste, rememberItem } = mountEditMenu({
     ST, libItems, status, guard, clearProps, showMany,
     get clsMemo() { return clsMemo; },
@@ -582,6 +605,8 @@ function init(root) {
   const { renderHooks, openRender, openLive, exportGlb, makeUsd, exportUsd, openCloud, openRegister, hasSavedMaps, ensureMaps, cloudPressed, locateCloudPoint } = mountRenderExport({
     ST, ui, status, frame, guard, renderChanges, cur, entryOf, nameOfKey, showStage, syncScanProg, root,
     get models() { return models; },
+    get settings() { return settings; },
+    get saveSettings() { return saveSettings; },
     get fileHost() { return fileHost; },
     get ensureViewer() { return ensureViewer; },
     get fx() { return fx; },
@@ -591,7 +616,7 @@ function init(root) {
     get redrawMeasure() { return redrawMeasure; },
   });
   const { isCardDrag, dragOver, dragEnd, dropIt, outsideFiles, unsavedIn, anyDirty, keepEdits, open, fromFolder } = mountLibraryDrop({
-    ST, ui, status, frame, guard, openIfcx, openObj, ifcWithUnits, cur, setActive, saveIfc, openCloud, startPlacing, moveGhost, moveGhostXY, commitPlace, root, hasFiles, startsWith,
+    ST, ui, status, frame, guard, openIfcx, openObj, ifcWithUnits, cur, setActive, saveIfc, openCloud, startPlacing, moveGhost, moveGhostXY, commitPlace, root, hasFiles, startsWith, download,
     get DRAG_TYPE() { return DRAG_TYPE; },
     get models() { return models; },
     get openDwg() { return openDwg; },
@@ -631,6 +656,7 @@ function init(root) {
         if (okGeoCrs(v.geoCrs)) settings.geoCrs = v.geoCrs;
         if (v.dwgStart === '3d' || v.dwgStart === '2d') settings.dwgStart = v.dwgStart;
         if (typeof v.idsEmbed === 'boolean') settings.idsEmbed = v.idsEmbed;
+        if (typeof v.exportReview === 'boolean') settings.exportReview = v.exportReview;
         if (typeof v.ifcx === 'boolean') settings.ifcx = v.ifcx;
         if (typeof v.panelFocus === 'boolean') settings.panelFocus = v.panelFocus;
         if (v.planDrag === 'pan' || v.planDrag === 'select') { settings.planDrag = v.planDrag; setDragSelect(v.planDrag === 'select'); }
@@ -656,7 +682,9 @@ function init(root) {
       else if (t.name === 'bcDwgStart') { if (t.value !== '3d' && t.value !== '2d') return; settings.dwgStart = t.value; }
       else if (t.name === 'bcPlanDrag') { if (t.value !== 'pan' && t.value !== 'select') return; settings.planDrag = t.value; setDragSelect(t.value === 'select'); }   // m-1711
       else if (t.name === 'bcPanelFocus') { settings.panelFocus = t.checked; applyPanelFocus(); }   // 0.9 FX.55: panel sections close each other (panel-focus.js)
+      else if (t.name === 'bcSpelling') setSpelling(t.checked);   // MW.404: spelling.js keeps it on this computer and updates open boxes
       else if (t.name === 'bcIfcx') { settings.ifcx = t.checked; applyIfcxOption(); }   // 0.9 SU.882: the IFC5 alpha lab option
+      else if (t.name === 'bcExportReview') settings.exportReview = t.checked;   // MW.329
       else if (t.name === 'bcIdsEmbed') settings.idsEmbed = t.checked;   // 0.7.1 71.25: applies the next time an IDS is loaded
       else if (t.name === 'bcAssist' || t.name === 'bcAssistRead' || t.name === 'bcAssistEdit' || t.name === 'bcAssistSave' || t.name === 'bcAssistExport') {
         const as = settings.assistants, on = (n) => settingsDlg.querySelector('[name="' + n + '"]')?.checked;
@@ -668,7 +696,7 @@ function init(root) {
       else return;
       saveSettings();
     });
-    settingsDlg.addEventListener('cc-settings-reset', () => { Object.assign(settings, SET_DEFAULTS, { assistants: { enabled: false, groups: ['read'] } }); setDragSelect(false); saveSettings(); syncSettingsForm(); applyIfcxOption(); applyCorner(); applyAssist(); });
+    settingsDlg.addEventListener('cc-settings-reset', () => { Object.assign(settings, SET_DEFAULTS, { assistants: { enabled: false, groups: ['read'] } }); setDragSelect(false); setSpelling(true); saveSettings(); syncSettingsForm(); applyIfcxOption(); applyCorner(); applyAssist(); });
   }
   // ---- Corner indicator (Settings › BimCraft): the view cube or an X/Y/Z axis icon in each 3D view (m3d/viewcube.js,
   // byte-identical copies of ModelCraft's). Never on the 2D drawing: the hosts are the 3D views' own wrappers. ----
@@ -715,19 +743,31 @@ function init(root) {
     if (ui.empty) { const sync = () => { for (const b of closers) b.disabled = !ui.empty.hidden; }; new MutationObserver(sync).observe(ui.empty, { attributes: true, attributeFilter: ['hidden'] }); sync(); }
   }
   // 0.9 D8.12-D: Save as template (template-ui.js)
-  const templates = mountTemplates({ el, t, status, WebIFC, IfcModel, currentBytes: () => (ST.mode === 'ifc' && ST.editor ? ST.editor.save() : null), fileName: () => ST.ifcName, download });
+  const templates = mountTemplates({ el, t, status, WebIFC, IfcModel, currentBytes: () => (ST.mode === 'ifc' && ST.editor ? ST.editor.save() : null), fileName: () => ST.ifcName, download, snapshot: () => { try { return ST.viewer?.snapshot?.() || null; } catch (e) { return null; } }, addonsHave: (id) => { try { const l = window.ccAddons?.list?.(); return Array.isArray(l) ? l.some((a) => (a.state === 'active' || a.state === 'ready') && ((a.manifest && a.manifest.id) || a.id) === id) : null; } catch (e) { return null; } } });   // MW.303: null = not known
   {   // 0.13 MW.83: File › Project information (project-info-ui.js)
     const pi = mountProjectInfo({ ST, el, t, status, afterEdit, renderChanges, download });
     ST.projectInfoUi = pi;
     window.bimcraftProjectInfo = pi;   // test hook: open(), read()
     root.querySelectorAll('[data-pi-open]').forEach((b) => b.addEventListener('click', () => guard(() => pi.open())));
   }
+  {   // 0.14 MW.291: Tools › Number by rule (number-rules-ui.js)
+    const nr = mountNumberRules({ ST, el, t, status, afterEdit, renderChanges,
+      pick: (id) => { const e = cur(); if (!e) return; const key = e.model.keyBase + id; ST.viewer.select([key]); afterPick(); showProps(key); },
+      selectedIds: () => { const e = cur(); return e ? [...(ST.viewer?.selection || [])].map((k) => k - e.model.keyBase) : []; } });
+    window.bimcraftNumberRules = nr;   // test hook: open(), state(), set(patch)
+  }
+  {   // 0.14 MW.406: File › Responsibilities (responsibilities-ui.js)
+    const rs = mountResponsibilities({ ST, el, t, status, afterEdit, renderChanges, download });
+    ST.responsibilitiesUi = rs;
+    window.bimcraftResponsibilities = rs;   // test hook: open(), read(), printHtml(), setPrintHook()
+    root.querySelectorAll('[data-rs-open]').forEach((b) => b.addEventListener('click', () => guard(() => rs.open())));
+  }
   root.querySelectorAll('[data-tpl-save]').forEach((b) => b.addEventListener('click', () => guard(() => templates.saveDialog())));
   // Files through the host adapter (host.js, W2.19): on the desktop the picker is the native dialog (the file keeps its
   // path), a double-clicked file opens at launch or while running; in the browser the same input as before.
   const fileHost = getHost({ app: 'bimcraft' });
   const IFC_TYPES = [{ description: 'IFC', extensions: ['.ifc'] }];   // i18n-ignore: a file type label the OS shows
-  const OPEN_TYPES = [{ description: 'IFC, RVT, RFA, DWG, DXF, LAS, LAZ, STEP', extensions: ['.ifc', '.rvt', '.rfa', '.rte', '.rft', '.dwg', '.dxf', '.step', '.stp', '.obj', '.ifcx', '.pln', '.pla', '.tpl', '.bpn', '.ccbundle', '.zip', ...CLOUD_ACCEPT.split(',')] }];   // i18n-ignore: OS file types
+  const OPEN_TYPES = [{ description: 'IFC, RVT, RFA, DWG, DXF, LAS, LAZ, STEP', extensions: ['.ifc', '.rvt', '.rfa', '.rte', '.rft', '.dwg', '.dxf', '.step', '.stp', '.obj', '.ifcx', '.ifcxml', '.sh3d', '.stf', '.plan', '.gbxml', '.xml', '.gml', '.citygml', '.qif', '.xlsx', '.rvm', '.stpnc', '.cityjson', '.json', '.evo', '.l3d', '.gldf', '.pln', '.pla', '.tpl', '.bpn', '.ccbundle', '.zip', '.igs', '.iges', '.fcstd', '.sldprt', '.f3d', '.f3z', '.ipt', '.iam', '.catpart', '.prt', '.ics', '.sat', '.sab', '.smt', '.smb', '.ad_prt', '.par', '.psm', '.asm', '.pvz', '.eprt', '.easm', '.db1', ...CLOUD_ACCEPT.split(',')] }];   // i18n-ignore: OS file types
   if (fileHost.kind === 'desktop') {
     root.querySelector('label[for="bc-file"]')?.addEventListener('click', (e) => {
       e.preventDefault();
@@ -770,7 +810,7 @@ function init(root) {
     get treeView() { return treeView; },
     get renderQto() { return renderQto; },
   });
-  const { theme, index, fieldLabel, renderColor, recolor, openScheme, applyColor, colorOff } = mountColorBy({
+  const { theme, index, fieldLabel, renderColor, recolor, openScheme, applyColor, colorOff, restore: restoreLook } = mountColorBy({
     ST, ui, status, syncVis, download,
     get fdClear() { return fdClear; },
     get treeView() { return treeView; },
@@ -787,6 +827,8 @@ function init(root) {
     get setPressed() { return setPressed; },
     get um() { return um; },
     get models() { return models; },
+    get toWorld() { return toWorld; },   // MW.302: run ends in the viewer's space
+    get coordMatrix() { return coordMatrix; },
   });
   const { ensureViewer, openIfc } = mountIfcOpen({
     ST, ui, status, frame, SMALL_MODEL, settings, addCorner, fromFolder, syncDisplayButtons, ifcUnitsSaid, fillIfcInfo, fillStoreys, fillClasses, fillTree, afterPick, renderColor, clearProps, showMany, cur, renderModels, renderChanges, applyViewTurn, sectionOff, onBoxGrip, walkOff, measureOff, placeMeasureLabels, ensureMaps, syncVis, showStage, stopPlacing, syncEdit, root,
@@ -847,6 +889,9 @@ function init(root) {
       [t('info.elements'), num(model.elements)],
       [t('info.triangles'), num(model.triangles)],
     ]);
+    const wd = model.welds?.drawn.length || 0, wn = model.welds?.noLine.length || 0;   // 0.14: what is drawn of the welds, and what is not
+    if (wd || wn) ui.infoDl.append(el('dt', {}, t('weld.classrow')), el('dd', { 'data-weld-notes': '' },
+      ...[wd ? t('weld.info', { n: num(wd) }) : null, wn ? t('weld.info.noline', { n: num(wn) }) : null].filter(Boolean).map((x) => el('span', { className: 'bc-note-line' }, x))));
     // cc-ifc's notes: shapes it could not draw (yet), each with how often — the engine's own words (English)
     const notes = [...(ST.ifc.api.notes?.(model.modelID) || [])];
     if (notes.length) ui.infoDl.append(el('dt', {}, t('ifc.notdrawn')), el('dd', { 'data-ifc-notes': '' },
@@ -869,8 +914,22 @@ function init(root) {
   }
 
   function fillClasses(model) {
-    ui.classList.replaceChildren(...model.types.slice(0, 30).map((t) =>
+    const welds = model.welds?.drawn || [];   // 0.14: weld markers get their own row, with a show / hide box
+    const types = model.types.map((x) => (x.name === 'IfcFastener' && welds.length ? { name: x.name, count: x.count - welds.length } : x)).filter((x) => x.count > 0);
+    ui.classList.replaceChildren(...types.slice(0, 30).map((t) =>
       el('li', {}, el('span', {}, t.name.replace(/^Ifc/, '')), el('span', { className: 'n' }, num(t.count)))));
+    if (welds.length) {
+      const keys = welds.map((id) => model.keyBase + id);
+      const box = el('input', { type: 'checkbox', checked: true, 'data-weld-toggle': '', title: t('weld.show') });
+      box.ccSync = () => { box.checked = !keys.every((k) => ST.viewer.vis.hidden.has(k)); };
+      box.addEventListener('change', () => {
+        if (box.checked) ST.viewer.vis.unhide(keys); else ST.viewer.vis.hide(keys);
+        ST.viewer.applyVisibility();
+        treeView.sync();
+        syncVis();
+      });
+      ui.classList.prepend(el('li', {}, el('label', {}, box, ' ' + t('weld.classrow')), el('span', { className: 'n' }, num(welds.length))));
+    }
     ui.classes.hidden = model.types.length === 0;
   }
 
@@ -943,7 +1002,7 @@ function init(root) {
   ST.findMode = 'all';
   ST.findSaving = false;
   const { showProps, editableRow } = mountPropsPanel({
-    ST, ui, status, clearProps, lengthRows, lengthToFile, showForeign, cur, entryOf, addonSections, afterEdit, libraryBlock, syncEdit,
+    ST, ui, status, clearProps, lengthRows, lengthToFile, showForeign, cur, entryOf, addonSections, afterEdit, libraryBlock, syncEdit, afterPick,
     get tagLast() { return tagLast; },
     get copyRow() { return copyRow; },
     get copyAllBar() { return copyAllBar; },
@@ -979,6 +1038,13 @@ function init(root) {
   });
   window.addEventListener('storage', (e) => { if (e.key === SETS_KEY && ST.model) renderFind(); });   // another tab saved a set
   ui.findDetails?.addEventListener('toggle', () => { if (ui.findDetails.open) renderFind(); });
+  // 0.14 MW.365 Query (query-ui.js): a typed question about the model, answered as a table that can be kept and saved as CSV
+  mountQuery({
+    body: $('[data-query]'), details: $('[data-query-details]'), t, el, status,
+    mode: () => ST.mode, model: () => ST.model, index: () => index(), spacesIndex: () => spacesIndex(), ifc: () => ST.ifc, editor: () => (ST.mode === 'ifc' && ST.editor?.mid != null ? ST.editor : null), viewer: () => ST.viewer,
+    afterPick, showMany, showProps, download, fileName: () => ST.ifcName,
+    apply: async (label, op) => { if (!ST.editor || ST.mode !== 'ifc') throw new Error(t('query.needs')); const r = ST.editor.modelChange(op, { label, verb: t('query.verb') }); ST.propIx = null; afterEdit(); return r; },
+  });
   window.bimcraftFind = { run: (rules, m = 'all') => { ST.findRules = rules; ST.findMode = m; ui.findDetails.open = true; renderFind(); runFind(); return [...ST.viewer.selection]; } };   // for tests
 
   // ---- 4D schedule (0.4 B22) ----
@@ -1048,6 +1114,8 @@ function init(root) {
         packs: () => rulesProvider()?.packs?.() || [],
         saveAccepted: saveAcceptedInIfc,
         select: (p) => { if (!ST.viewer || ST.mode !== 'ifc') return; const keys = [...new Set(p.about.flatMap((r) => keysOfGuid(r.id)))]; if (keys.length) pickKeys(keys); },
+        // MW.196: a finding about a place on a floor (two rooms' shared part, floor no room claims) zooms to the place, after its elements are picked
+        focus: (p) => { if (ST.viewer && ST.mode === 'ifc' && String(p.code).startsWith('audit.floor.') && p.where?.at) ST.viewer.frameAt(p.where.at, 2.5); },
       };
       P.adapter(problemsAdapter);
       // 0.9 GH.3-A: a unit change re-words BimCraft's own lists and re-draws the panel (setting the adapter again repaints it) for every other source
@@ -1120,6 +1188,12 @@ function init(root) {
   // 0.10 UI.17: declared here, ahead of the Part links card, which reads it while it mounts (it was declared further down: "Cannot access 'models' before initialization" on every page load)
   const models = [];   // { mi, ifc, model, editor, name, tag, offset [x, y, z] metres (IFC axes), visible }
   mountFeeTime({ root, status, project: () => { const m = ST.mode === 'ifc' ? models.find((x) => x.editor && x.name) : null; return m ? { id: m.name, name: m.name, fromFile: !!m.file } : null; } });   // 0.13 MW.115
+  ST.receiptUi = mountOpenReceipt({   // 0.14 MW.123: File › Opening receipt
+    root, ST, cur: () => cur(), status: (m, bad) => status(m, bad), download: (name, bytes, type) => download(name, bytes, type),
+    select: (keys) => { ST.viewer.select(keys); afterPick(); if (keys.length > 1) showMany(); else if (keys.length) showProps(keys[0]); else clearProps(); },
+  });
+  root.querySelectorAll('[data-receipt-open]').forEach((b) => b.addEventListener('click', () => guard(() => ST.receiptUi.open())));
+  ST.fixupsUi = mountFixups({ root, ui, status: (m, bad) => status(m, bad), download: (name, bytes, type) => download(name, bytes, type) });   // 0.14 MW.432
   mountClashWire2({
     ST, status, rebuild, afterEdit, cur, afterPick, showProps, models, root,
     get undoHook() { return undoHook; },
@@ -1149,7 +1223,7 @@ function init(root) {
   });
 
   mountColorWire({
-    ST, ui, guard, applyColor, openScheme, colorOff, index, recolor,
+    ST, ui, guard, applyColor, openScheme, colorOff, index, recolor, restoreLook,
   });
 
   // ---- Properties ----
@@ -1367,6 +1441,8 @@ function init(root) {
   const { exportDae, exportFbx, openVr, openPaint, openViews } = mountXrPaint({   // exportFbx: 0.13 ORS5.2
     ui, status, fileHost, models, nameOfKey, authorOf, frameC, renderIssues, cur, entryOf, renderChanges, walkOff, measureOff, renderHooks, rebuild, root,
     get viewer() { return ST.viewer; },
+    get settings() { return settings; },
+    get saveSettings() { return saveSettings; },
     get mode() { return ST.mode; },
     get modelUi() { return ST.modelUi; },
     get ifcName() { return ST.ifcName; },
@@ -1379,6 +1455,8 @@ function init(root) {
     get liveTex() { return ST.liveTex; },
     get setPressed() { return setPressed; },
     get viewsUi() { return ST.viewsUi; }, set viewsUi(v) { ST.viewsUi = v; },
+    get pc() { return ST.pc; },   // 0.14: saved views read and set the point cloud's crop box
+    get phasesUi() { return ST.phasesUi; },   // 0.14 MW.548: saved views read and set the phase view
     get walking() { return ST.walking; },
   });
   window.bimcraftDae = { open: () => guard(exportDae), last: null };   // for tests
@@ -1424,7 +1502,7 @@ function init(root) {
 
 
   mountShortStagesWire({
-    ST, ui, status, guard, act, toggleIfcEquipment, checkUpdates, showCredits, revealRightPanel, revealPaletteOf, showTab, stopPlacing, syncPlacebar, moveGhost, toggleSnap, toggleSection, setPressed, toolButton, syncDisplayButtons, exportIfcx, ensureMaps, cloudPressed, openRender, openLive, exportGlb, exportUsd, visAct, measureOff, measureOn, walkOff, walkOn, redrawMeasure, togglePrint, toggle3d, pick3d, openVr, exportDae, openPaint, openViews, exportFbx, visMenu, root,
+    ST, ui, status, guard, act, toggleIfcEquipment, checkUpdates, showCredits, revealRightPanel, revealPaletteOf, showTab, stopPlacing, syncPlacebar, moveGhost, toggleSnap, toggleSection, setPressed, toolButton, syncDisplayButtons, exportIfcx, ensureMaps, cloudPressed, openRender, openLive, exportGlb, exportUsd, visAct, measureOff, measureOn, walkOff, walkOn, redrawMeasure, togglePrint, toggle3d, pick3d, openVr, exportDae, openPaint, openViews, exportFbx, visMenu, root, download,
     get rPanel() { return rPanel; },
     get libraryOn() { return libraryOn; },
   });
@@ -1492,7 +1570,7 @@ function init(root) {
   for (const b of editButtons) b.dataset.titleDefault = b.getAttribute('title') || '';
   const MENU_TITLE = {
     cut: t('edit.cut.title'), copy: t('menu.copy.title'), paste: t('menu.paste.title'),
-    'paste-in-place': t('menu.pasteinplace.title'), duplicate: t('edit.duplicate.title'),
+    'paste-in-place': t('menu.pasteinplace.title'), duplicate: t('edit.duplicate.title'), 'copy-levels': t('copylv.title.menu'),
     delete: t('edit.delete.title'), 'select-all': t('edit.selectall.title'), 'select-none': t('menu.selectnone.title'),
   };
   const NOT_BUILT = {
@@ -1525,7 +1603,7 @@ function init(root) {
   });
 
   mountDrawWire({
-    ST, ui, emitViewMode, status, rebuild, download, coordMatrix, renderChanges, saveIfc, afterEdit, applySection, toWorld, toLocal, cur, entryOf, addModel, removeModel, placementOf, renderModels, scanProgElementKeys, makeUsd, renderHooks, fileHost, afterPick, index, colorOff, treeView, showProps, spacesIndex, fdView, runClash, models, nameOfKey, authorOf, renderIssues, guidOf, clearProps, showMany, readDrawingModel, root,
+    ST, ui, emitViewMode, status, rebuild, download, coordMatrix, renderChanges, saveIfc, afterEdit, applySection, toWorld, toLocal, cur, entryOf, addModel, removeModel, placementOf, renderModels, scanProgElementKeys, makeUsd, renderHooks, fileHost, afterPick, index, colorOff, treeView, showProps, spacesIndex, fdView, runClash, models, nameOfKey, authorOf, renderIssues, guidOf, clearProps, showMany, readDrawingModel, root, redo, unsavedIn, keysOfGuids,
   });
 
   // ---- Menus, keys and mouse (0.5 track IP): the shell's input engine (assets/js/app-input-ui.js, manifest "input":

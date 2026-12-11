@@ -16,6 +16,7 @@
  * the plan view cannot disagree. The wall is taken as straight (a curved wall shows as its chord).
  */
 import { openingSymbol, openingType, handKind, DOOR_TYPES, WINDOW_TYPES } from './model-openings.js';
+import { blades, pivotAt, hasGlass, tiltTurnMarks } from './opening-kinds.js';   // 0.14 MW.221
 
 const IN = 25.4;
 const FRAME = 1.5 * IN;
@@ -45,13 +46,13 @@ function slidesTo(op, wall, hand) {
 }
 
 export function previewModel(opening, wall, type) {
-  if (!opening || !wall || opening.library || opening.lib) return null;
+  if (!opening || !wall || opening.library || opening.lib || opening.typeKey === 'win-roof') return null;
   type = type || openingType(opening.typeKey) || (opening.kind === 'door' ? DOOR_TYPES[0] : WINDOW_TYPES[0]);
   if (!type) return null;
   const kind = opening.kind === 'window' ? 'window' : 'door';
   const W = opening.width, t = wall.t, s = opening.face === 'right' ? -1 : 1;
   const x0 = opening.offset, x1 = x0 + W, mid = x0 + W / 2;
-  const op = { kind, typeKey: type.key, width: W, height: opening.height, sill: opening.sill || 0, hand: opening.hand === 'b' ? 'b' : 'a', face: s < 0 ? 'right' : 'left', offset: x0 };
+  const op = { kind, typeKey: type.key, width: W, height: opening.height, sill: opening.sill || 0, hand: opening.hand === 'b' ? 'b' : 'a', face: s < 0 ? 'right' : 'left', offset: x0, ...(opening.detail ? { detail: opening.detail } : {}) };
   const pad = Math.max(W * 0.55, 400);
   const lw = { a: [0, 0], b: [x1 + pad, 0], t, len: x1 + pad };   // the wall in its own frame, straight
   const sym = (sets) => openingSymbol({ ...op, ...sets }, lw);
@@ -102,7 +103,8 @@ export function frontView(op, type, s) {
   const hingeMarks = (hxOrig, far0, far1) => { const h = fx(hxOrig); out.marks.push([fx(far0), 0, h, H / 2], [fx(far1), H, h, H / 2]); };
   if (op.kind === 'door') {
     out.rects.push(R(f, 0, W - f, H - f));
-    if (type.garage) { for (let i = 1; i < 4; i++) out.rects.push(R(f, (H - f) * i / 4, W - f, (H - f) * i / 4)); }
+    if (type.garage) { const n = op.detail?.panels || 4; for (let i = 1; i < n; i++) out.rects.push(R(f, (H - f) * i / n, W - f, (H - f) * i / n)); }
+    else if (type.revolving) { const n = op.detail?.wings === 3 ? 3 : 4; for (let k = 0; k < n; k++) { const x = W / 2 + (W / 2 - 40) * Math.cos((n === 3 ? Math.PI / 2 : Math.PI / 4) + 2 * Math.PI * k / n); out.rects.push(R(Math.min(x, W / 2), 0, Math.max(x, W / 2), H - 120)); } }
     else if (type.leaves === 2) { out.rects.push(R(f, 0, W / 2, H - f), R(W / 2, 0, W - f, H - f)); out.marks.push([fx(W / 2), 0, fx(f), H / 2], [fx(W / 2), H - f, fx(f), H / 2], [fx(W / 2), 0, fx(W - f), H / 2], [fx(W / 2), H - f, fx(W - f), H / 2]); }
     else if (type.slide) { out.rects.push(R(f, 0, W / 2 + 25, H - f), R(W / 2 - 25, 0, W - f, H - f)); out.arrows.push(op.hand === 'b' ? [fx(W * 0.7), H / 2, fx(W * 0.9), H / 2] : [fx(W * 0.3), H / 2, fx(W * 0.1), H / 2]); }
     else if (type.pocket || type.barn) { out.rects.push(R(f, 0, W - f, H - f)); out.arrows.push(op.hand === 'b' ? [fx(W * 0.4), H / 2, fx(W * 0.8), H / 2] : [fx(W * 0.6), H / 2, fx(W * 0.2), H / 2]); }
@@ -110,6 +112,8 @@ export function frontView(op, type, s) {
     else {
       const sl = type.sidelites ? Math.min(type.sidelites, W / 4) : 0;
       out.rects.push(R(f + sl + f, 0, W - f - sl - f, H - f));
+      if (type.louvred) { const { n, pitch } = blades(180, H - f - 120, op.detail); for (let i = 0; i < n; i++) out.rects.push(R(f + 80, 180 + pitch * (i + 0.5), W - f - 80, 180 + pitch * (i + 0.5))); }
+      if (type.pivot) { const off = pivotAt(W, op.detail), px = op.hand === 'b' ? W - f - off : f + off; out.rects.push(R(px, 0, px, H - f)); }
       const hx = op.hand === 'b' ? W - f - sl - f : f + sl + f, far = op.hand === 'b' ? f + sl + f : W - f - sl - f;
       hingeMarks(hx, far, far);
     }
@@ -118,6 +122,10 @@ export function frontView(op, type, s) {
     out.rects.push(R(...g));
     if (type.stile) out.rects.push(R(W / 2, g[1], W / 2, g[3]));
     else if (type.rail) out.rects.push(R(g[0], H / 2, g[2], H / 2));
+    if (type.louvred) { const { n, pitch } = blades(wf, H - wf, op.detail); for (let i = 0; i < n; i++) out.rects.push(R(wf, wf + pitch * (i + 0.5), W - wf, wf + pitch * (i + 0.5))); }
+    if (hasGlass(type)) for (let k = 1; k <= (op.detail?.barsAcross || 0); k++) { const z = g[1] + (g[3] - g[1]) * k / (op.detail.barsAcross + 1); out.rects.push(R(g[0], z, g[2], z)); }
+    if (hasGlass(type)) for (let k = 1; k <= (op.detail?.barsUp || 0); k++) { const x = g[0] + (g[2] - g[0]) * k / (op.detail.barsUp + 1); out.rects.push(R(x, g[1], x, g[3])); }
+    if (type.tiltturn) for (const [a, b, c, d] of tiltTurnMarks(op).slice(2)) out.marks.push([fx(a), b, fx(c), d]);
     if (type.casement) { const hx = op.hand === 'b' ? W - wf : wf, far = op.hand === 'b' ? wf : W - wf; hingeMarks(hx, far, far); }
     if (type.awning) out.marks.push([fx(wf), g[1], fx(W / 2), g[3]], [fx(W - wf), g[1], fx(W / 2), g[3]]);
   }

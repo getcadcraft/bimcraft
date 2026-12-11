@@ -76,5 +76,10 @@
   "preview.label": "Scanvoorstellen tonen",
   "preview.clear": "Scanvoorstellen wissen",
   "accept.label": "Wanden, openingen en vloeren uit een scan",
-  "disclaimer": "Dit zijn voorstellen uit een scan, die u moet controleren aan het gebouw. Alleen rechthoekige ruimten worden gelezen. Een schaduw in de scan lijkt op een opening, en een wand die van één kant is gezien heeft geen meetbare dikte. Geen opmeting."
+  "disclaimer": "Dit zijn voorstellen uit een scan, die u moet controleren aan het gebouw. Alleen rechthoekige ruimten worden gelezen. Een schaduw in de scan lijkt op een opening, en een wand die van één kant is gezien heeft geen meetbare dikte. Geen opmeting.",
+  "act.proposeall": "Alle verdiepingen voorstellen",
+  "sec.ceilings": "Plafonds",
+  "col.ceiling": "Plafond",
+  "done.proposeall": "{n} verdiepingen gelezen: {w} wanden, {o} openingen, {f} vloeren en {c} plafonds voorgesteld. Nog niets getekend.",
+  "all.note": "Met Accepteren (vinkje aan) worden alle {n} verdiepingen in één stap getekend, die u in één keer ongedaan kunt maken. Kies hierboven een verdieping om de voorstellen te controleren."
 }

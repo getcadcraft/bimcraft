@@ -44,19 +44,27 @@ import { cleanStairSettings, STAIR_SETTINGS } from './stair-plan-graphics.js';  
  *       model.err.vr.crop (a crop under 100 mm a side), model.err.vr.underlay (not another level), model.err.vr.scale
  */
 import { op } from './model-ops.js';
+import { sheetOrder, cleanSheetOrder, ORDER_ROW } from './sheet-order.js';   // MW.269: the project's sheet order
+import { cleanTurn, northOfAngle, northAngle } from './plan-turn.js';   // MW.246: a view turned on the page
+import { cleanPositions, MAX_POSITIONS } from './sheet-positions.js';   // MW.298: saved places for the views on a sheet
 import { cleanSheetNotes } from './sheet-notes.js';   // 0.10 BK.157
+import { cleanClouds, cleanCloudShow, cleanMarks } from './sheet-marks.js';   // MW.318: revision clouds and sheet marks
+import { cleanSet, cleanPlaced, cleanSymbolPlace, cleanLegendFit, MAX_SETS, cleanCalcSet, cleanCalcPlaced, MAX_CALC_SETS } from './sheet-own-notes.js';   // MW.222: note sets of your own
 import { readLevels } from './model-levels.js';
 import { ids, val } from './ifc-util.js';
 import { round } from './model-write.js';
 import { dropViewsIn } from './view-folders.js';   // MW.75
 import { removeDraftingInViews } from './drafting.js';   // 0.6 DC.117 (d): a callout deleted takes its drafting with it
+import { setHandIn } from './pens.js';
+import { parseDisplay, serializeDisplay, templateDisplay, cleanDisplay } from './view-display.js';   // MW.486
+import { normHand } from './hand-lines.js';   // MW.69: a template can set the view's line style
 
 export const PLANVIEW_PSET = 'CadCraft_PlanView', TEMPLATES_PSET = 'CadCraft_ViewTemplates', SHEETS_PSET = 'CadCraft_Sheets';
 export const RANGE_DEFAULTS = { cut: 1200, top: 0, bottom: 0, depth: 50, scale: 0, detail: 'coarse', stairs: STAIR_SETTINGS };
 export const CEILINGPLAN_PSET = 'CadCraft_CeilingPlan';
 export const RCP_DEFAULTS = { cut: 2300, top: 0, bottom: 0, depth: 0, scale: 0, detail: 'coarse' };   // 0.6 DC.117: looks up from 2300 mm (about 7'-6")
 const PSET_OF = { plan: PLANVIEW_PSET, rcp: CEILINGPLAN_PSET };
-export const SHEET_KINDS = ['plan', 'rcp', 'callout', 'elevation', 'section', 'schedule'];
+export const SHEET_KINDS = ['plan', 'rcp', 'callout', 'drafting', 'elevation', 'section', 'schedule'];
 export const CALLOUTS_PSET = 'CadCraft_CalloutViews';   // 0.6 DC.117 (c)
 const refuse = (key) => { throw Object.assign(new Error(key), { key }); };
 const project = (w) => ids(w.api, w.mid, 'IFCPROJECT')[0];
@@ -80,6 +88,10 @@ function readStairSettings(ps) {
   return cleanStairSettings({ detail: ps.StairDetail, text: flag(ps.StairText, false), numbers: ps.StairNumbers, breakLine: flag(ps.StairBreak, true), above: flag(ps.StairAbove, true) });
 }
 const stairRows = (st) => { const c = cleanStairSettings(st); return [['StairDetail', 'IFCLABEL', c.detail], ['StairText', 'IFCBOOLEAN', c.text], ['StairNumbers', 'IFCLABEL', c.numbers], ['StairBreak', 'IFCBOOLEAN', c.breakLine], ['StairAbove', 'IFCBOOLEAN', c.above]]; };
+/** MW.246: the turn's rows (TurnBy '' as modeled | north | angle | wall; Turn in degrees, counter-clockwise on the page). */
+const turnRows = (v) => { const c = cleanTurn(v); return [['TurnBy', 'IFCLABEL', c.turnBy], ['Turn', 'IFCREAL', c.turnDeg]]; };
+/** MW.286: { set: option } from the view's JSON text; anything else is no choice. */
+const parseChoice = (v) => { try { const o = JSON.parse(String(v || '')); return o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.entries(o).filter(([k, x]) => typeof x === 'string' && k).slice(0, 50)) : {}; } catch (e) { return {}; } };
 export function readPlanViews(w, kind = 'plan') {
   const out = new Map(), D = kind === 'rcp' ? RCP_DEFAULTS : RANGE_DEFAULTS;
   for (const l of readLevels(w)) {
@@ -89,35 +101,200 @@ export function readPlanViews(w, kind = 'plan') {
       level: l.guid, kind, cut: fin(ps.Cut, D.cut / w.unitMm) * w.unitMm, top: fin(ps.Top, 0) * w.unitMm, bottom: fin(ps.Bottom, 0) * w.unitMm, depth: fin(ps.Depth, D.depth / w.unitMm) * w.unitMm,
       hiddenClasses: list(ps.HiddenClasses), hiddenGuids: list(ps.HiddenElements), template: String(ps.Template || ''),
       detail: PLAN_DETAILS.includes(ps.Detail) ? ps.Detail : 'coarse', scale: scaleOf(ps.Scale), crop: cropOf([ps.CropX0, ps.CropY0, ps.CropX1, ps.CropY1].map((v) => fin(v, 0) * w.unitMm)), underlay: String(ps.Underlay || ''),
-      stairs: readStairSettings(ps),
+      stairs: readStairSettings(ps), display: parseDisplay(ps.Display),   // MW.486
+      designChoice: parseChoice(ps.DesignOptions),   // MW.286: a set's option this view shows (default: the primary)
+      ...cleanTurn({ turnBy: String(ps.TurnBy || ''), turnDeg: fin(ps.Turn, 0) }),   // MW.246: a file from before has neither: as modeled
     });
   }
   return out;
+}
+/**
+ * MW.246: the project's true north (IfcGeometricRepresentationContext.TrueNorth, in the file's world axes).
+ * → { north: [x, y] unit, set } — set false when the file says nothing but "up the model's Y axis" and has no place on the earth.
+ * placed: the caller's word that the model is georeferenced (then 0° is a real answer).
+ */
+export function readTrueNorth(w, placed = false) {
+  for (const id of ids(w.api, w.mid, 'IFCGEOMETRICREPRESENTATIONCONTEXT')) {
+    const r = w.api.GetLine(w.mid, id, true)?.TrueNorth?.DirectionRatios?.map((x) => Number(val(x)));
+    const l = r && r.length >= 2 ? Math.hypot(r[0], r[1]) : 0;
+    if (l > 1e-9) { const north = [r[0] / l, r[1] / l]; return { north, set: placed || Math.abs(northAngle(north)) > 1e-7 }; }
+  }
+  return { north: [0, 1], set: false };
+}
+/** MW.246: set true north: degrees counter-clockwise from the model's +Y (the sun, energy figures and exports read the same line). */
+export function setTrueNorth(deg) {
+  return op((w) => {
+    if (!Number.isFinite(Number(deg))) refuse('model.err.vr.turn');
+    const ctx = ids(w.api, w.mid, 'IFCGEOMETRICREPRESENTATIONCONTEXT');
+    if (!ctx.length) refuse('model.err.vr.turn');
+    const n = northOfAngle(Number(deg));
+    for (const id of ctx) { const c = w.touch(id); c.TrueNorth = w.H(w.dir(n[0], n[1])); w.write(c); }
+    return { id: project(w), ids: [] };
+  });
 }
 export function readTemplates(w) {
   const pj = project(w), ps = pj === undefined ? null : w.readPset(pj, TEMPLATES_PSET), out = [];
   for (const [name, v] of Object.entries(ps || {})) {
     const t = json(v);
     if (!t) continue;
-    out.push({ name, cut: fin(t.cut, RANGE_DEFAULTS.cut), top: fin(t.top, 0), bottom: fin(t.bottom, 0), depth: fin(t.depth, RANGE_DEFAULTS.depth), hidden: Array.isArray(t.hidden) ? t.hidden.filter((c) => /^Ifc\w+$/.test(c)) : [], scale: scaleOf(t.scale), detail: PLAN_DETAILS.includes(t.detail) ? t.detail : 'coarse', stairs: cleanStairSettings(t.stairs) });
+    out.push({ name, cut: fin(t.cut, RANGE_DEFAULTS.cut), top: fin(t.top, 0), bottom: fin(t.bottom, 0), depth: fin(t.depth, RANGE_DEFAULTS.depth), hidden: Array.isArray(t.hidden) ? t.hidden.filter((c) => /^Ifc\w+$/.test(c)) : [], scale: scaleOf(t.scale), detail: PLAN_DETAILS.includes(t.detail) ? t.detail : 'coarse', stairs: cleanStairSettings(t.stairs), display: templateDisplay(cleanDisplay(t.display)), ...cleanTurn(t), ...(normHand(t.hand) ? { hand: normHand(t.hand) } : {}) });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
 /** 0.9 D8.15: a placed view's scale ratio — any number (1:2.5, 1:64), 0 = the view's own / the one that fits. */
 const ratioOf = (v) => { const r = fin(v, 0); return r > 0 ? Math.min(100000, Math.round(r * 1000) / 1000) : 0; };
+/** MW.222: a sheet's own notes, symbol legend and keynote wrap: only what the file holds, so an older sheet reads as it did. */
+const sheetExtras = (s) => {
+  const own = cleanPlaced(s.ownNotes), sym = cleanSymbolPlace(s.symbolLegend), fit = cleanLegendFit(s.legendFit), calc = cleanCalcPlaced(s.calcBlocks);
+  const clouds = cleanClouds(s.clouds), marks = cleanMarks(s.marks);   // MW.318
+  return { ...(own.length ? { ownNotes: own } : {}), ...(calc.length ? { calcBlocks: calc } : {}), ...(sym ? { symbolLegend: sym } : {}), ...(fit ? { legendFit: fit } : {}), ...(clouds.length ? { clouds } : {}), ...(clouds.length && s.cloudShow && cleanCloudShow(s.cloudShow) !== 'current' ? { cloudShow: cleanCloudShow(s.cloudShow) } : {}), ...(marks.length ? { marks } : {}) };
+};
+export const NOTESETS_PSET = 'CadCraft_NoteSets';
+/** MW.222: the project's note sets (one IfcText per set "notes-<n>": JSON { name, text }). */
+export function readNoteSets(w) {
+  const pj = project(w), ps = pj === undefined ? null : w.readPset(pj, NOTESETS_PSET), out = [];
+  for (const [id, v] of Object.entries(ps || {})) {
+    const s = json(v);
+    if (s && /^notes-\d{1,4}$/.test(id)) out.push(cleanSet({ ...s, id }));
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) || a.id.localeCompare(b.id, undefined, { numeric: true })).slice(0, MAX_SETS);
+}
+/** Make or change a note set → op whose result has { noteSet: id }. */
+export function saveNoteSet(set) {
+  const S = cleanSet(set);
+  let fixed = S.id;
+  return op((w) => {
+    if (!S.name) refuse('model.err.ns.name');
+    const have = readNoteSets(w);
+    if (!have.some((x) => x.id === fixed)) {
+      if (have.length >= MAX_SETS) refuse('model.err.ns.many');
+      if (!fixed) { let n = 1; while (have.some((x) => x.id === 'notes-' + n)) n++; fixed = 'notes-' + n; }
+    }
+    const pj = project(w);
+    w.upsertPset(pj, NOTESETS_PSET, [[fixed, 'IFCTEXT', JSON.stringify({ name: S.name, text: S.text })]]);
+    return { id: pj, ids: [], noteSet: fixed };
+  });
+}
+export const CALCSETS_PSET = 'CadCraft_CalcSets';
+/** MW.565: the project's calculation sets (one IfcText per set "calc-<n>": JSON { name, text }); a key an older version leaves out. */
+export function readCalcSets(w) {
+  const pj = project(w), ps = pj === undefined ? null : w.readPset(pj, CALCSETS_PSET), out = [];
+  for (const [id, v] of Object.entries(ps || {})) {
+    const s = json(v);
+    if (s && /^calc-\d{1,4}$/.test(id)) out.push(cleanCalcSet({ ...s, id }));
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) || a.id.localeCompare(b.id, undefined, { numeric: true })).slice(0, MAX_CALC_SETS);
+}
+/** Make or change a calculation set → op whose result has { calcSet: id }. */
+export function saveCalcSet(set) {
+  const S = cleanCalcSet(set);
+  let fixed = S.id;
+  return op((w) => {
+    if (!S.name) refuse('model.err.cs.name');
+    const have = readCalcSets(w);
+    if (!have.some((x) => x.id === fixed)) {
+      if (have.length >= MAX_CALC_SETS) refuse('model.err.cs.many');
+      if (!fixed) { let n = 1; while (have.some((x) => x.id === 'calc-' + n)) n++; fixed = 'calc-' + n; }
+    }
+    const pj = project(w);
+    w.upsertPset(pj, CALCSETS_PSET, [[fixed, 'IFCTEXT', JSON.stringify({ name: S.name, text: S.text })]]);
+    return { id: pj, ids: [], calcSet: fixed };
+  });
+}
+/** Delete a calculation set and take it off every sheet that shows it, in one step. */
+export function deleteCalcSet(id) {
+  return op((w) => {
+    if (!readCalcSets(w).some((x) => x.id === id)) refuse('model.err.cs.gone');
+    const pj = project(w), ps = w.readPset(pj, SHEETS_PSET) || {}, rows = [];
+    for (const [sid, v] of Object.entries(ps)) {
+      const s = json(v);
+      if (!s?.calcBlocks?.some((p) => p.set === id)) continue;
+      s.calcBlocks = s.calcBlocks.filter((p) => p.set !== id);
+      if (!s.calcBlocks.length) delete s.calcBlocks;
+      rows.push([sid, 'IFCTEXT', JSON.stringify(s)]);
+    }
+    if (rows.length) w.upsertPset(pj, SHEETS_PSET, rows);
+    w.upsertPset(pj, CALCSETS_PSET, [[id, 'IFCTEXT', '']]);
+    return { id: pj, ids: [], };
+  });
+}
+/** Delete a note set and take it off every sheet that shows it, in one step. */
+export function deleteNoteSet(id) {
+  return op((w) => {
+    if (!readNoteSets(w).some((x) => x.id === id)) refuse('model.err.ns.gone');
+    const pj = project(w), ps = w.readPset(pj, SHEETS_PSET) || {}, rows = [];
+    for (const [sid, v] of Object.entries(ps)) {
+      const s = json(v);
+      if (!s?.ownNotes?.some((p) => p.set === id)) continue;
+      s.ownNotes = s.ownNotes.filter((p) => p.set !== id);
+      if (!s.ownNotes.length) delete s.ownNotes;
+      rows.push([sid, 'IFCTEXT', JSON.stringify(s)]);
+    }
+    if (rows.length) w.upsertPset(pj, SHEETS_PSET, rows);
+    w.upsertPset(pj, NOTESETS_PSET, [[id, 'IFCTEXT', '']]);
+    return { id: pj, ids: [] };
+  });
+}
 export function readSheets(w) {
   const pj = project(w), ps = pj === undefined ? null : w.readPset(pj, SHEETS_PSET), out = [];
   for (const [id, v] of Object.entries(ps || {})) {
     const s = json(v);
     if (!s || !/^sheet-\d+$/.test(id)) continue;
     out.push({ id, number: String(s.number || '').slice(0, 20), title: String(s.title || '').slice(0, 120), paper: String(s.paper || ''),
-      views: (Array.isArray(s.views) ? s.views : []).filter((x) => SHEET_KINDS.includes(x.kind) && typeof x.ref === 'string').map((x) => ({ kind: x.kind, ref: x.ref.slice(0, 64), x: fin(x.x, 0), y: fin(x.y, 0), ratio: ratioOf(x.ratio) })),
+      views: (Array.isArray(s.views) ? s.views : []).filter((x) => SHEET_KINDS.includes(x.kind) && typeof x.ref === 'string').map((x) => ({ kind: x.kind, ref: x.ref.slice(0, 64), x: fin(x.x, 0), y: fin(x.y, 0), ratio: ratioOf(x.ratio), ...(x.locked === true ? { locked: true } : {}) })),   // MW.298: a locked view
       // 0.9 SU.1123: the sheet's title block (sheet-formats.js: 'strip', 'side' or a model's own 'titleblock-<n>') and its field words
       titleBlock: /^(strip|side|titleblock-\d+)$/.test(String(s.titleBlock || '')) ? s.titleBlock : '',
       fields: Object.fromEntries(Object.entries(s.fields && typeof s.fields === 'object' ? s.fields : {}).slice(0, 30).map(([k, v]) => [String(k).slice(0, 52), String(v ?? '').slice(0, 120)]).filter(([k, v]) => (/^[a-z0-9-]+$/.test(k) || /^@[a-z0-9]+\.[a-z0-9]+$/.test(k)) && v)),
-      legend: (Array.isArray(s.legend) ? s.legend : []).slice(0, 60).map((e, i) => ({ n: i + 1, kind: e.kind === 'classification' ? 'classification' : 'layer', key: String(e.key || '').slice(0, 80), text: String(e.text || e.key || '').slice(0, 160), count: Math.max(0, Math.round(fin(e.count, 0))) })).filter((e) => e.key), notes: cleanSheetNotes(s.notes) });   // 0.10 BK.157: standard notes from a regulation pack
+      legend: (Array.isArray(s.legend) ? s.legend : []).slice(0, 60).map((e, i) => ({ n: i + 1, kind: e.kind === 'classification' ? 'classification' : 'layer', key: String(e.key || '').slice(0, 80), text: String(e.text || e.key || '').slice(0, 160), count: Math.max(0, Math.round(fin(e.count, 0))) })).filter((e) => e.key), notes: cleanSheetNotes(s.notes), ...sheetExtras(s) });   // 0.10 BK.157: standard notes from a regulation pack
   }
-  return out.sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true }) || a.id.localeCompare(b.id));
+  return sheetOrder(out.sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true }) || a.id.localeCompare(b.id)), cleanSheetOrder(json(ps?.[ORDER_ROW])));   // MW.269
+}
+
+/** MW.269: how this project orders its sheets ({ by: 'made' | 'number' | 'discipline', list }); a file without the row reads as 'made'. */
+export function readSheetOrder(w) {
+  const pj = project(w);
+  return cleanSheetOrder(json(pj === undefined ? null : w.readPset(pj, SHEETS_PSET)?.[ORDER_ROW]));
+}
+export function saveSheetOrder(setting) {
+  const S = cleanSheetOrder(setting);
+  return op((w) => { const pj = project(w); w.upsertPset(pj, SHEETS_PSET, [[ORDER_ROW, 'IFCTEXT', JSON.stringify(S)]]); return { id: pj, ids: [] }; });
+}
+
+/** MW.298: the project's saved view positions (sheet-positions.js), kept as the row "positions" of CadCraft_Sheets; a file without it has none. */
+export const POSITIONS_ROW = 'positions';
+export function readSheetPositions(w) {
+  const pj = project(w);
+  return cleanPositions(json(pj === undefined ? null : w.readPset(pj, SHEETS_PSET)?.[POSITIONS_ROW])?.list);
+}
+/** MW.298: replace the saved positions (new ones without an id get "pos-<n>"). → op ({ positions }). */
+export function saveSheetPositions(listIn) {
+  const L = JSON.parse(JSON.stringify(listIn || []));
+  return op((w) => {
+    const have = readSheetPositions(w);
+    let n = 1; const used = new Set([...have, ...L].map((p) => p.id));
+    const fixed = L.slice(0, MAX_POSITIONS).map((p) => { if (p.id) return p; while (used.has('pos-' + n)) n++; used.add('pos-' + n); return { ...p, id: 'pos-' + n }; });
+    const clean = cleanPositions(fixed);
+    w.upsertPset(project(w), SHEETS_PSET, [[POSITIONS_ROW, 'IFCTEXT', clean.length ? JSON.stringify({ list: clean }) : '']]);
+    return { id: project(w), ids: [], positions: clean };
+  });
+}
+/** MW.298: move placed views on several sheets in ONE undo step. moves: [{ sheet, i (place in the sheet's views), dx, dy (mm) }]; lock: [{ sheet, i, locked }]. → op ({ moved }). */
+export function moveSheetViews(moves, lock = []) {
+  const M = JSON.parse(JSON.stringify(moves || [])), K = JSON.parse(JSON.stringify(lock || []));
+  return op((w) => {
+    const pj = project(w), sheets = readSheets(w), rows = [];
+    let moved = 0;
+    for (const id of new Set([...M, ...K].map((m) => m.sheet))) {
+      const raw = json(w.readPset(pj, SHEETS_PSET)?.[id]), cur = sheets.find((s) => s.id === id);
+      if (!raw || !cur) continue;
+      const views = cur.views.map((v) => ({ ...v }));
+      for (const m of M) if (m.sheet === id && views[m.i]) { views[m.i].x = round(views[m.i].x + fin(m.dx, 0), 2); views[m.i].y = round(views[m.i].y + fin(m.dy, 0), 2); moved++; }
+      for (const m of K) if (m.sheet === id && views[m.i]) { if (m.locked) views[m.i].locked = true; else delete views[m.i].locked; }
+      rows.push([id, 'IFCTEXT', JSON.stringify({ ...raw, views })]);
+    }
+    if (rows.length) w.upsertPset(pj, SHEETS_PSET, rows);
+    return { id: pj, ids: [], moved };
+  });
 }
 
 /** MW.73: what a view placed on a sheet opens. sheet: a read sheet; placedId: the place in sheet.views (a number, or 'titleblock' | 'picture' | 'note').
@@ -130,7 +307,7 @@ export function placedViewTarget(sheet, placedId) {
   if (!v || typeof v.ref !== 'string' || !v.ref) return { kind: null, key: null, why: 'none' };
   const sides = ['north', 'east', 'south', 'west'];
   switch (v.kind) {
-    case 'plan': case 'rcp': case 'callout': return { kind: v.kind, key: v.kind + ':' + v.ref, why: '' };
+    case 'plan': case 'rcp': case 'callout': case 'drafting': return { kind: v.kind, key: v.kind + ':' + v.ref, why: '' };
     case 'section': return /^callout-\d+$/.test(v.ref) ? { kind: null, key: null, why: 'copy' } : { kind: 'section', key: 'section:' + v.ref, why: '' };   // a copy's own id is not a section line
     case 'elevation': return sides.includes(v.ref) ? { kind: 'elevation', key: 'elevation:' + v.ref, why: '' } : /^callout-\d+$/.test(v.ref) ? { kind: null, key: null, why: 'copy' } : { kind: 'elevation', key: 'section:' + v.ref, why: '' };
     case '3d': return { kind: '3d', key: '3d:' + v.ref, why: '' };
@@ -152,9 +329,10 @@ export function effectiveView(view, templates, levelHeight = 3000, kind = view?.
   const src = t || view || D;
   const top = (src.top || 0) > 0 ? src.top : levelHeight;
   return {
-    kind, detail: src.detail || 'coarse', stairs: cleanStairSettings(src.stairs), cut: src.cut ?? D.cut, top, bottom: src.bottom ?? 0, depth: src.depth ?? RANGE_DEFAULTS.depth, scale: src.scale || 0,
+    kind, ...cleanTurn(src), detail: src.detail || 'coarse', stairs: cleanStairSettings(src.stairs), cut: src.cut ?? D.cut, top, bottom: src.bottom ?? 0, depth: src.depth ?? RANGE_DEFAULTS.depth, scale: src.scale || 0,
     crop: view?.crop || null, underlay: view?.underlay || '',
-    hiddenClasses: new Set(t ? t.hidden : view?.hiddenClasses || []), hiddenGuids: new Set(view?.hiddenGuids || []), template: t ? t.name : '',
+    display: cleanDisplay(t ? { byElement: view?.display?.byElement, byCategory: t.display?.byCategory } : view?.display),   // MW.486: categories by the template, elements the view's own
+    hiddenClasses: new Set(t ? t.hidden : view?.hiddenClasses || []), hiddenGuids: new Set(view?.hiddenGuids || []), template: t ? t.name : '', designChoice: view?.designChoice || {},
   };
 }
 function checkRange(r, levelHeight = 1e9) {
@@ -185,7 +363,9 @@ export function setPlanView(levelGuid, ch, kind = 'plan') {
       ['Depth', 'IFCLENGTHMEASURE', round(w.u(nv.depth))], ['HiddenClasses', 'IFCTEXT', [...new Set(nv.hiddenClasses)].filter((x) => /^Ifc\w+$/.test(x)).join(',')],
       ['HiddenElements', 'IFCTEXT', [...new Set(nv.hiddenGuids)].join(',')], ['Template', 'IFCLABEL', nv.template || ''],
       ['Scale', 'IFCINTEGER', scaleOf(nv.scale)], ...['CropX0', 'CropY0', 'CropX1', 'CropY1'].map((k, i) => [k, 'IFCLENGTHMEASURE', round(w.u(crop[i]))]),
-      ['Underlay', 'IFCLABEL', nv.underlay || ''], ['Detail', 'IFCLABEL', nv.detail], ...stairRows(nv.stairs),
+      ['Underlay', 'IFCLABEL', nv.underlay || ''], ['Detail', 'IFCLABEL', nv.detail], ...stairRows(nv.stairs), ['Display', 'IFCTEXT', serializeDisplay(nv.display)],
+      ...(nv.turnBy || cur.turnBy ? turnRows(nv) : []),
+      ...(Object.keys(nv.designChoice || {}).length || Object.keys(cur.designChoice || {}).length ? [['DesignOptions', 'IFCTEXT', JSON.stringify(parseChoice(JSON.stringify(nv.designChoice || {})))]] : []),   // MW.286
     ]);
     return { id: L.id, ids: [] };
   });
@@ -200,7 +380,7 @@ export function saveTemplate(t, oldName = null) {
     if (all.some((x) => x.name === T.name && x.name !== oldName)) refuse('model.err.vr.name');
     checkRange({ cut: fin(T.cut, 1200), top: fin(T.top, 0), bottom: fin(T.bottom, 0), depth: fin(T.depth, 50) });
     const pj = project(w);
-    const rows = [[T.name, 'IFCTEXT', JSON.stringify({ cut: fin(T.cut, 1200), top: fin(T.top, 0), bottom: fin(T.bottom, 0), depth: fin(T.depth, 50), hidden: (T.hidden || []).filter((c) => /^Ifc\w+$/.test(c)), scale: scaleOf(T.scale), detail: T.detail || 'coarse', stairs: cleanStairSettings(T.stairs) })]];
+    const rows = [[T.name, 'IFCTEXT', JSON.stringify({ cut: fin(T.cut, 1200), top: fin(T.top, 0), bottom: fin(T.bottom, 0), depth: fin(T.depth, 50), hidden: (T.hidden || []).filter((c) => /^Ifc\w+$/.test(c)), scale: scaleOf(T.scale), detail: T.detail || 'coarse', stairs: cleanStairSettings(T.stairs), ...(serializeDisplay(templateDisplay(T.display)) ? { display: templateDisplay(T.display) } : {}), ...(cleanTurn(T).turnBy ? cleanTurn(T) : {}), ...(normHand(T.hand) ? { hand: normHand(T.hand) } : {}) })]];
     if (oldName && oldName !== T.name) {
       rows.push([oldName, 'IFCTEXT', '']);
       // views that used the old name follow the new one
@@ -218,7 +398,8 @@ export function deleteTemplate(name) {
     // views that used it keep its settings as their own
     for (const [lid, v] of readPlanViews(w)) if (v.template === name) {
       w.upsertPset(lid, PLANVIEW_PSET, [['Cut', 'IFCLENGTHMEASURE', round(w.u(t.cut))], ['Top', 'IFCLENGTHMEASURE', round(w.u(t.top))], ['Bottom', 'IFCLENGTHMEASURE', round(w.u(t.bottom))],
-        ['Depth', 'IFCLENGTHMEASURE', round(w.u(t.depth))], ['HiddenClasses', 'IFCTEXT', t.hidden.join(',')], ['Scale', 'IFCINTEGER', t.scale || 0], ['Template', 'IFCLABEL', ''], ['Detail', 'IFCLABEL', t.detail || 'coarse'], ...stairRows(t.stairs)]);
+        ['Depth', 'IFCLENGTHMEASURE', round(w.u(t.depth))], ['HiddenClasses', 'IFCTEXT', t.hidden.join(',')], ['Scale', 'IFCINTEGER', t.scale || 0], ['Template', 'IFCLABEL', ''], ['Detail', 'IFCLABEL', t.detail || 'coarse'], ...stairRows(t.stairs), ...turnRows(t), ['Display', 'IFCTEXT', serializeDisplay({ byElement: v.display?.byElement, byCategory: t.display?.byCategory })]]);
+      if (t.hand) setHandIn(w, 'plan:' + w.guidOf(lid), t.hand);
     }
     w.upsertPset(project(w), TEMPLATES_PSET, [[name, 'IFCTEXT', '']]);
     return { id: null, ids: [] };
@@ -231,8 +412,8 @@ export function saveSheet(sheet) {
   return op((w) => {
     const pj = project(w);
     if (!fixed) { const have = readSheets(w); let n = 1; while (have.some((x) => x.id === 'sheet-' + n)) n++; fixed = 'sheet-' + n; }
-    const views = (S.views || []).filter((x) => SHEET_KINDS.includes(x.kind)).map((x) => ({ kind: x.kind, ref: String(x.ref), x: round(fin(x.x, 0), 2), y: round(fin(x.y, 0), 2), ratio: ratioOf(x.ratio) }));
-    w.upsertPset(pj, SHEETS_PSET, [[fixed, 'IFCTEXT', JSON.stringify({ number: String(S.number || '').slice(0, 20), title: String(S.title || '').slice(0, 120), paper: String(S.paper || ''), views, ...(S.titleBlock ? { titleBlock: String(S.titleBlock) } : {}), ...(S.fields && Object.values(S.fields).some(Boolean) ? { fields: Object.fromEntries(Object.entries(S.fields).filter(([, v]) => v).map(([k, v]) => [k, String(v).slice(0, 120)])) } : {}), ...(S.legend?.length ? { legend: S.legend.slice(0, 60).map((e) => ({ kind: e.kind, key: String(e.key).slice(0, 80), text: String(e.text || '').slice(0, 160), count: Math.round(fin(e.count, 0)) })) } : {}), ...(cleanSheetNotes(S.notes) ? { notes: cleanSheetNotes(S.notes) } : {}) })]]);
+    const views = (S.views || []).filter((x) => SHEET_KINDS.includes(x.kind)).map((x) => ({ kind: x.kind, ref: String(x.ref), x: round(fin(x.x, 0), 2), y: round(fin(x.y, 0), 2), ratio: ratioOf(x.ratio), ...(x.locked === true ? { locked: true } : {}) }));
+    w.upsertPset(pj, SHEETS_PSET, [[fixed, 'IFCTEXT', JSON.stringify({ number: String(S.number || '').slice(0, 20), title: String(S.title || '').slice(0, 120), paper: String(S.paper || ''), views, ...(S.titleBlock ? { titleBlock: String(S.titleBlock) } : {}), ...(S.fields && Object.values(S.fields).some(Boolean) ? { fields: Object.fromEntries(Object.entries(S.fields).filter(([, v]) => v).map(([k, v]) => [k, String(v).slice(0, 120)])) } : {}), ...(S.legend?.length ? { legend: S.legend.slice(0, 60).map((e) => ({ kind: e.kind, key: String(e.key).slice(0, 80), text: String(e.text || '').slice(0, 160), count: Math.round(fin(e.count, 0)) })) } : {}), ...(cleanSheetNotes(S.notes) ? { notes: cleanSheetNotes(S.notes) } : {}), ...sheetExtras(S) })]]);
     return { id: pj, ids: [], sheet: fixed };
   });
 }

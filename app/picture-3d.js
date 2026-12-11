@@ -10,7 +10,7 @@
  * bounding sphere. A level's plane would z-fight with its floor: polygonOffset pulls the picture towards the camera a little.
  *
  *   const p3 = mount3d({ viewer, list, toScene, visible })
- *     list()         → [{ guid, storey (expressID), bmp (ImageBitmap), len, pic (picture), }]    what to draw
+ *     list()         → [{ guid, storey (expressID), bmp (ImageBitmap) | drawing (pdf-drawing.js, MW.450: drawn as lines), layersOff, len, pic (picture), }]    what to draw
  *     toScene(sid)   → column-major 4x4 | null      level-local mm → scene
  *     visible(sid)   → boolean                       the level is shown
  *   p3.sync() draws again · p3.info() → [{ guid, centre, corners (scene), opacity, vertical, storey }] (tests) · p3.on(bool) · p3.dispose()
@@ -41,6 +41,33 @@ export function mount3d({ viewer, list, toScene, visible }) {
   function clearMeshes() {
     for (const m of [...group.children]) { m.geometry.dispose(); m.material.dispose(); group.remove(m); }
   }
+  /** MW.450: a PDF page as line work lying on the picture's plane (one LineSegments per colour group, never writing depth, drawn with the pictures). */
+  function drawingLines(it, p, M) {
+    const [ll, lr, , ul] = corners3d(p).map(([x, y, z]) => apply4(M, x, y, z)), d = it.drawing, off = new Set(it.layersOff || []);
+    const ex = [0, 1, 2].map((i) => (lr[i] - ll[i]) / p.w), ey = [0, 1, 2].map((i) => (ul[i] - ll[i]) / p.h);   // scene units per pixel, right and up
+    const at = (x, y, o, i) => ll[i] + x * ex[i] + (p.h - y) * ey[i] - o[i];
+    const c = [0, 1, 2].map((i) => ll[i] + (p.w / 2) * ex[i] + (p.h / 2) * ey[i]);
+    let n = 0;
+    for (const L of d.layers) {
+      if (off.has(L.key)) continue;
+      const pos = new Float32Array((L.segs.length / 4) * 6);
+      for (let i = 0, o = 0; i < L.segs.length; i += 4, o += 6) {
+        for (let k = 0; k < 3; k++) { pos[o + k] = at(L.segs[i], L.segs[i + 1], c, k); pos[o + 3 + k] = at(L.segs[i + 2], L.segs[i + 3], c, k); }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.computeBoundingSphere();
+      const mat = new THREE.LineBasicMaterial({ color: new THREE.Color(L.color), transparent: true, opacity: p.opacity, depthTest: true, depthWrite: false, toneMapped: false });
+      const mesh = new THREE.LineSegments(geo, mat);
+      mesh.position.set(c[0], c[1], c[2]);
+      mesh.renderOrder = 5;
+      mesh.userData.picture = it.guid;
+      group.add(mesh);
+      n += L.segs.length / 4;
+    }
+    const pts = corners3d(p).map(([x, y, z]) => apply4(M, x, y, z));
+    last.push({ guid: it.guid, centre: c, corners: pts, opacity: p.opacity, vertical: p.plane === 'vertical', storey: it.storey, drawing: true, segs: n });
+  }
   function sync() {
     clearMeshes();
     last = [];
@@ -50,9 +77,10 @@ export function mount3d({ viewer, list, toScene, visible }) {
     if (!shown) { viewer.render(); return; }
     for (const it of items) {
       const p = it.pic;
-      if (p.hidden || !it.bmp || !visible(it.storey)) continue;
+      if (p.hidden || !(it.bmp || it.drawing) || !visible(it.storey)) continue;
       const M = toScene(it.storey);
       if (!M) continue;
+      if (it.drawing) { drawingLines(it, p, M); continue; }
       const pts = corners3d(p).map(([x, y, z]) => apply4(M, x, y, z));
       const c = [0, 1, 2].map((i) => (pts[0][i] + pts[1][i] + pts[2][i] + pts[3][i]) / 4);
       const pos = new Float32Array(12);

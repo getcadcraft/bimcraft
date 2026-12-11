@@ -40,6 +40,7 @@
 import { ids, val, lengthUnitMm, productTriangles, inv4, apply4, mul4, deleteLine, restored, retypeLine, replaceLine } from './ifc-util.js';
 import { decodeElec, elecText, planBounds, boxFromPlan, variantOf, itemAsVariant } from './libitem.js';
 import { t } from "./i18n.js";
+import { cleanConnectors } from './connectors.js';   // 0.14 MW.447
 import { dist2 as dist } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 import { PURCHASE_PSET, readPurchase, purchaseRows, fromSourceAttrs } from './purchase.js';   // 0.12 SU.1813: purchase data on a placed product
 
@@ -455,6 +456,8 @@ export class IfcPlacer {
       // 2026-11-02: the axes the Library lets it be stretched along ('none' unless its maker allows some; nothing stretches it otherwise)
       ['Stretch', 'IFCLABEL', ['x', 'y', 'z'].filter((a) => Array.isArray(opts.stretch) && opts.stretch.includes(a)).join(',') || 'none'],
     ];
+    // 0.14 MW.447: the item's connectors (where a neighbour joins it), in its own coordinates; a file without this row has none
+    { const cs = cleanConnectors(item.connectors); if (cs.length) rows.push(['Connectors', 'IFCTEXT', JSON.stringify(cs)]); }
     // 0.7 W3.19: the chosen variant of an item with variants (its id, its name, and its option values as text)
     if (opts.variant?.id) {
       rows.push(['Variant', 'IFCIDENTIFIER', String(opts.variant.id)], ['VariantName', 'IFCLABEL', String(opts.variant.name || opts.variant.id)],

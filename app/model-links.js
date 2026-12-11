@@ -10,7 +10,7 @@
  * model's (mm, Z up) }. 'file' = the same coordinates (shared origin; m identity), 'map' = through both files' map
  * conversions, 'points' = two pairs of points picked in the view (a turn about the vertical and a move).
  *
- *   readLinks(w) → [{ ref (expressID), id ('link-n'), name, location, mode, m }]
+ *   readLinks(w) → [{ ref (expressID), id ('link-n'), name, location, mode, m, look }]   look = the link's default look (link-look.js, MW.322) | null
  *   addLink({ name, location, mode, m }) → op          · changeLink(id, { mode, m, location }) → op · removeLink(id) → op
  *   mapMatrix(hostGeo, linkGeo, hostUnitMm, linkUnitMm) → m | null   (ifc-geo.js readGeoref of each; both 'map')
  *   pairsMatrix([[link0, host0], [link1, host1]]) → m   points in file mm (Z up): the turn about Z that carries the first
@@ -20,6 +20,7 @@
  *   fileOfScene(A, F) → m      the inverse (a change made in the scene, back to file mm)
  */
 import { op } from './model-ops.js';
+import { cleanLook } from './link-look.js';
 import { ids, val, inv4, mul4, apply4, deleteLine } from './ifc-util.js';
 
 export const LINKS_PSET = 'CadCraft_Links';
@@ -41,14 +42,14 @@ export function readLinks(w) {
     if (!/^link-\d+$/.test(id)) continue;   // ours only: other programs' document references are left alone
     let meta = {};
     try { meta = JSON.parse(ps[id] || '{}') || {}; } catch (e) { meta = {}; }
-    out.push({ ref: d.expressID ?? r.RelatingDocument.value, rel: rid, id, name: String(val(d.Name) || ''), location: String(val(d.Location) || ''), mode: ['file', 'map', 'points'].includes(meta.mode) ? meta.mode : 'file', m: Array.isArray(meta.m) && meta.m.length === 16 && meta.m.every(Number.isFinite) ? meta.m : I4.slice() });
+    out.push({ ref: d.expressID ?? r.RelatingDocument.value, rel: rid, id, name: String(val(d.Name) || ''), location: String(val(d.Location) || ''), mode: ['file', 'map', 'points'].includes(meta.mode) ? meta.mode : 'file', m: Array.isArray(meta.m) && meta.m.length === 16 && meta.m.every(Number.isFinite) ? meta.m : I4.slice(), look: cleanLook(meta.look) });
   }
   return out;
 }
 
-const metaText = (mode, m) => JSON.stringify({ mode, m: m.map((v) => Math.round(v * 1e9) / 1e9) });
+const metaText = (mode, m, look = null) => JSON.stringify({ mode, m: m.map((v) => Math.round(v * 1e9) / 1e9), ...(look ? { look } : {}) });
 
-export function addLink({ name, location, mode = 'file', m = I4 }) {
+export function addLink({ name, location, mode = 'file', m = I4, look = null }) {
   const M = m.slice();
   let fixedId = null;
   return op((w) => {
@@ -61,16 +62,18 @@ export function addLink({ name, location, mode = 'file', m = I4 }) {
       ? w.make('IFCDOCUMENTREFERENCE', loc, w.T('IFCIDENTIFIER', fixedId), w.L(name), null, null)
       : w.make('IFCDOCUMENTREFERENCE', w.T('IFCLABEL', String(location || name).slice(0, 255)), w.T('IFCIDENTIFIER', fixedId), w.L(name));
     w.make('IFCRELASSOCIATESDOCUMENT', w.guid(), w.ownerHistory(), null, null, [w.H(pj)], w.H(ref));
-    w.upsertPset(pj, LINKS_PSET, [[fixedId, 'IFCTEXT', metaText(mode, M)]]);
+    w.upsertPset(pj, LINKS_PSET, [[fixedId, 'IFCTEXT', metaText(mode, M, cleanLook(look))]]);
     return { id: ref, ids: [], link: fixedId };
   });
 }
 
-export function changeLink(id, { mode, m, location } = {}) {
+/** `look`: the link's default look (MW.322, link-look.js); null takes it away, left out keeps it. */
+export function changeLink(id, { mode, m, location, look } = {}) {
   return op((w) => {
     const L = readLinks(w).find((x) => x.id === id);
     if (!L) refuse('model.err.link.none');
-    if (mode || m) w.upsertPset(project(w), LINKS_PSET, [[id, 'IFCTEXT', metaText(mode || L.mode, m || L.m)]]);
+    if (look !== undefined && look !== null && !cleanLook(look)) refuse('model.err.look.value');
+    if (mode || m || look !== undefined) w.upsertPset(project(w), LINKS_PSET, [[id, 'IFCTEXT', metaText(mode || L.mode, m || L.m, look === undefined ? L.look : cleanLook(look))]]);
     if (location) { const d = w.touch(L.ref); d.Location = w.v4 ? w.T('IFCURIREFERENCE', String(location).slice(0, 255)) : w.T('IFCLABEL', String(location).slice(0, 255)); w.write(d); }
     return { id: L.ref, ids: [] };
   });

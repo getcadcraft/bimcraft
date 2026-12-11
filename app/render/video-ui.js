@@ -21,6 +21,8 @@ import { cleanSettings } from './looks.js';
 import { renderFrames, webglInfo } from './render-core.js';
 import { injectCss } from './render-ui.js';
 import { videoSupport, createVideoSink, even } from './video.js';
+// MW.182: one tone for the whole frame sequence, by the shared rule in the app's app-busy.js; a missing or refused sound never changes the render.
+const startSound = async () => { try { return (await import('../app-busy.js')).soundJob(); } catch { return { end() {} }; } };
 
 export const VIDEO_SIZES = { view: null, p480: [854, 480], p720: [1280, 720], p1080: [1920, 1080] };
 export const VIDEO_QUALITY = { quick: 4, draft: 16, good: 64 };
@@ -149,7 +151,9 @@ export function openVideoDialog(o) {
     const shown = el('canvas', { width: w, height: h, role: 'img', 'aria-label': t('render.video.alt') });
     pic.replaceChildren(shown);
     const t0 = performance.now();
-    let made = 0;
+    let made = 0, outcome = 'done';
+    const stopCtl = running;
+    const snd = await startSound();
     status.textContent = t('render.video.progress', { i: 1, n, left: '…' });
     try {
       const r = await renderFrames(scene, settings, {
@@ -170,9 +174,10 @@ export function openVideoDialog(o) {
         status.textContent = r.stopped ? t('render.video.stopped', { frames: made, n, s }) : t('render.video.done', { frames: made, w, h, s });
       } else { sink.abort(); status.textContent = t('render.stopped.none'); }
     } catch (e) {
-      sink.abort();
+      sink.abort(); outcome = 'thrown';
       status.textContent = t('render.failed', { error: String(e?.message || e) });
     } finally {
+      snd.end(stopCtl.signal.aborted ? 'stopped' : outcome);
       scene.dispose?.();
       running = null;
       setRunning(false);

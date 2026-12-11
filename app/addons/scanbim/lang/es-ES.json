@@ -76,5 +76,10 @@
   "preview.label": "Mostrar propuestas del escaneo",
   "preview.clear": "Quitar propuestas del escaneo",
   "accept.label": "Muros, huecos y suelos a partir de un escaneo",
-  "disclaimer": "Son propuestas a partir de un escaneo, que hay que comprobar contra el edificio. Solo se leen habitaciones de planta rectilínea. Una sombra en el escaneo parece un hueco, y un muro visto desde un solo lado no tiene espesor medible. No es un levantamiento topográfico."
+  "disclaimer": "Son propuestas a partir de un escaneo, que hay que comprobar contra el edificio. Solo se leen habitaciones de planta rectilínea. Una sombra en el escaneo parece un hueco, y un muro visto desde un solo lado no tiene espesor medible. No es un levantamiento topográfico.",
+  "act.proposeall": "Proponer todas las plantas",
+  "sec.ceilings": "Techos",
+  "col.ceiling": "Techo",
+  "done.proposeall": "{n} plantas leídas: {w} muros, {o} huecos, {f} forjados y {c} techos propuestos. Todavía no se ha dibujado nada.",
+  "all.note": "Aceptar lo marcado dibuja las {n} plantas en un solo paso de deshacer. Elija una planta arriba para revisar sus propuestas."
 }

@@ -32,6 +32,19 @@ Open **Data** on the model bar and choose {{ui:Classification}} (or {{ui:Project
 - {{ui:Give elements a default code by their class}} gives every wall, floor, roof, door, window, stair, ramp, column, beam and piece of furniture a starting Uniclass code from the Elements/ functions table when it has none of its own. Elements you draw afterwards get it too.
 - {{ui:Show the codes as columns in the schedules}} adds one column per system to the Doors, Windows, Walls by type and Rooms schedules and their CSV. A row of several elements shows "varies" when their codes differ.
 
+## Codes proposed by an assistant
+
+An assistant you have connected (Settings › Assistants) can read the model and suggest a code for each element. **A suggestion is not a code.** Nothing is written to an element until you accept it, and the elements, the Changes list and Undo stay as they were while suggestions wait.
+
+- The assistant has three tools. `classification_candidates` lists the elements that have no code in a system, each with up to 12 codes that fit it, a page at a time. `classification_propose` sends suggestions: each one is checked (the element exists, the code is in the system's table, the element has no code of its own or from its type, you have not declined that code for it) and kept with the assistant's reason and name. `classification_proposals` lists what is waiting and what you declined. `classification_propose` is in the group "Change the view and draw" of Settings › Assistants, so it is off when that group is off, even though it changes no element.
+- Open {{ui:Project classification…}} and choose the tab **Proposed**. The number on the tab, and beside Classification in the model bar, is how many suggestions wait. Rows are grouped by code, with the code's title. Click an element's name to select it and zoom to it; {{ui:Show elements}} does the same for a whole group.
+- {{ui:Accept}} gives the element the code exactly as typing it in Properties does. On a group, or with {{ui:Accept all}}, all the codes are written as ONE step in Changes: one {{ui:Undo}} takes them all off again and the suggestions are back.
+- {{ui:Change code}} picks another code from the table for that suggestion (it is not an undo step; accept it afterwards).
+- {{ui:Decline}} takes it off the list. BimCraft remembers that you declined that code for that element, so the assistant cannot suggest the same code again; a different code is allowed.
+- A code you give by hand while a suggestion waits closes that suggestion.
+- Open suggestions are saved in the IFC file, in the project's own property set `CadCraft_ClassificationProposals`, and come back when the file is opened again. Other programs do not read them as codes. Accepted codes are ordinary classification references. A suggestion alone does not make the file "changed": save after you accept, or make any other change, for the file to keep them.
+- Text from the assistant (the reason) is shown as plain text only. An empty tab says how suggestions get there.
+
 ## Good to know
 
 - The default codes are CadCraft's own starting choice, not the publisher's, and have not been checked by a practitioner. Check them against your project's standard.

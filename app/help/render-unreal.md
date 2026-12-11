@@ -25,3 +25,5 @@ In the browser, or on a computer where Studio does not find Unreal, choose **Unr
 :::note
 The Unreal plug-in that opens the stage, applies the sun, lamps, cameras and exposure, follows each send and renders a camera is **not released yet** and has not been run in Unreal. Until it is, Send puts the files in the project and Unreal's own USD tools can open them. Windows is the first system; macOS follows.
 :::
+
+The automatic copy of [Open the scene in another program](topic:render-open-in#keep-the-copy-up-to-date) covers the USD and glTF files; the game-engine project is still sent by hand each time.

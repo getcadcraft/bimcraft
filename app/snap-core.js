@@ -35,7 +35,7 @@ export const ANGLE_STEPS = Object.freeze([0, 5, 10, 15, 22.5, 30, 45, 90]);
 export const DEFAULT_ANGLE = 15;
 
 export const studioDefaults = () => ({ v: 1, kinds: Object.fromEntries(SNAP_KINDS.map((k) => [k.id, k.def])), angle: DEFAULT_ANGLE, track: false });
-export const appDefaults = () => ({ v: 1, kinds: Object.fromEntries(SNAP_KINDS.map((k) => [k.id, 'studio'])), angle: 'studio', track: 'studio', length: 'auto', obj: true, steps: true, ortho: false, labels: true });
+export const appDefaults = () => ({ v: 1, kinds: Object.fromEntries(SNAP_KINDS.map((k) => [k.id, 'studio'])), angle: 'studio', track: 'studio', length: 'auto', obj: true, steps: true, ortho: false, labels: true, reach: 350 });   // 0.14 MW.447: reach = how far a block's connector pulls (mm; 0 = off)
 
 export function parseAngle(text) {
   const s = String(text ?? '').replace(',', '.').replace(/[°\s]|deg/gi, '');
@@ -59,6 +59,7 @@ export function cleanApp(raw) {
   if (typeof r.track === 'boolean' || r.track === 'studio') d.track = r.track;
   if (r.length === 'auto') d.length = 'auto'; else if (typeof r.length === 'number' && Number.isFinite(r.length) && r.length >= 0 && r.length <= 1e6) d.length = r.length;
   for (const k of ['obj', 'steps', 'ortho', 'labels']) if (typeof r[k] === 'boolean') d[k] = r[k];
+  if (typeof r.reach === 'number' && Number.isFinite(r.reach) && r.reach >= 0 && r.reach <= 100000) d.reach = r.reach;
   return d;
 }
 
@@ -69,7 +70,7 @@ export function effective(appRaw, studioRaw) {
   for (const k of KIND_IDS) kinds[k] = a.kinds[k] === 'studio' ? !!s.kinds[k] : !!a.kinds[k];
   return {
     kinds, angle: a.angle === 'studio' ? s.angle : a.angle, track: a.track === 'studio' ? !!s.track : !!a.track,
-    length: a.length, obj: a.obj, steps: a.steps, ortho: a.ortho, labels: a.labels,
+    length: a.length, obj: a.obj, steps: a.steps, ortho: a.ortho, labels: a.labels, reach: a.reach,
   };
 }
 

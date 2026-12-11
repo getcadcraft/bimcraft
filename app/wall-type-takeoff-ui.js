@@ -38,7 +38,7 @@ export function takeoffFields(recipe, { t, units }) {
     i.addEventListener('input', () => { f[key] = i.value; typed.add(key); sync(); });
     return el('label', { className: 'bc-dlg-field' }, label, i);
   };
-  const basis = el('select', { className: 'bc-mb-select', 'aria-label': t('takeoff.basis'), 'data-takeoff': 'basis' }, ...ALL_BASES.map((b) => el('option', { value: b, selected: b === f.basis }, t('takeoff.basis.' + b, { unit: BASIS_LABEL[b] }))));
+  const basis = el('select', { className: 'bc-mb-select field-cc', 'aria-label': t('takeoff.basis'), 'data-takeoff': 'basis' }, ...ALL_BASES.map((b) => el('option', { value: b, selected: b === f.basis }, t('takeoff.basis.' + b, { unit: BASIS_LABEL[b] }))));
   basis.addEventListener('change', () => { f.basis = basis.value; sync(); });
   // 0.10 BK.42: which layers are built of this unit (a leaf each). The list follows the layers as they are now (drawn again when
   // the pointer or the focus comes to this block: layers are added and removed above it).

@@ -28,7 +28,7 @@ export function openCurtainsDialog({ A, t, status, writer }) {
   const alert = el('p', { role: 'alert', className: 'bc-fin-alert', 'data-cur-alert': '', hidden: true });
   const say = (text) => { alert.textContent = text; alert.hidden = !text; };
   const input = (value, attrs = {}) => { const i = el('input', { type: 'text', className: 'bc-input', value: value ?? '', autocomplete: 'off', ...attrs }); i.addEventListener('keydown', (e) => e.stopPropagation()); return i; };
-  const pick = (options, value, attrs = {}) => { const s = el('select', { className: 'bc-mb-select', ...attrs }, options.map(([v, text]) => el('option', { value: v }, text))); s.value = value; return s; };
+  const pick = (options, value, attrs = {}) => { const s = el('select', { className: 'bc-mb-select field-cc', ...attrs }, options.map(([v, text]) => el('option', { value: v }, text))); s.value = value; return s; };
   const lenBox = (key, get) => { const i = input(fmtLen(get(), U), { size: 8, 'data-cur-set': key, 'aria-label': t('cur.set.' + key.toLowerCase()) }); i.addEventListener('input', () => { S.typed[key] = i.value; }); return i; };
   const field = (label, node) => el('label', { className: 'bc-sched-ctl' }, el('span', {}, label), node);
 

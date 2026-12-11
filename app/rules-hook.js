@@ -19,6 +19,7 @@
  *   coverage?() → { places: [text], covers: [kind id], review: null | { text, low?, high?, currency?, source: { name, url, fetched } } }   (0.12 DOME.31) the places of the
  *                                                    ticked packs, the building kinds their packs say they cover (pack field `covers`) and a structural review's cost only when a
  *                                                    pack carries one with its dated source (pack field `engineer_review`); openPlaces?() → bool opens the place picker
+ *   stairCheck? { label() → string, open() }          (0.14 MW.219) a button in the Stair tool's options that opens the add-on's list of stairs
  *   packs?() → [{ id, name, edition, jurisdiction, review }]   the packs a check report names (REG.1d)
  * }
  * The add-on also applies its stair limits itself (res-stair.js useStairLimits) and undoes that when it is switched off.

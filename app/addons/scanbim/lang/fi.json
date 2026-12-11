@@ -76,5 +76,10 @@
   "preview.label": "Näytä skannausehdotukset",
   "preview.clear": "Tyhjennä skannausehdotukset",
   "accept.label": "Seinät, aukot ja laatat skannauksesta",
-  "disclaimer": "Nämä ovat skannauksesta tehtyjä ehdotuksia, jotka on tarkistettava rakennusta vasten. Vain suorakaiteen muotoiset huoneet luetaan. Skannauksen varjo näyttää aukolta, ja seinä, joka näkyy vain toiselta puolelta, ei ole mitattavissa paksuudeltaan. Ei ole mittaus."
+  "disclaimer": "Nämä ovat skannauksesta tehtyjä ehdotuksia, jotka on tarkistettava rakennusta vasten. Vain suorakaiteen muotoiset huoneet luetaan. Skannauksen varjo näyttää aukolta, ja seinä, joka näkyy vain toiselta puolelta, ei ole mitattavissa paksuudeltaan. Ei ole mittaus.",
+  "act.proposeall": "Ehdota kaikkia kerroksia",
+  "sec.ceilings": "Alakatot",
+  "col.ceiling": "Alakatto",
+  "done.proposeall": "Luettu {n} kerrosta: ehdotettu {w} seinää, {o} aukkoa, {f} lattiaa ja {c} alakattoa. Mitään ei ole vielä piirretty.",
+  "all.note": "Hyväksy valitut piirrot kaikille {n} kerrokselle yhdellä kumoamisvaiheella. Valitse yllä oleva kerros tarkistaaksesi sen ehdotukset."
 }

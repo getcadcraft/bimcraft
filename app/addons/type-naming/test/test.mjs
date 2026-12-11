@@ -2,7 +2,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * test.mjs — Type naming rules (MW.33): the rule engine in Node, no DOM and no model.
- *   node public_html/assets/apps/bimcraft/dev/addons/type-naming/test/test.mjs
+ *   node public_html/assets/apps/bimcraft/0.14/addons/type-naming/test/test.mjs
  */
 import fs from 'node:fs';
 import path from 'node:path';

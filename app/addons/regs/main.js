@@ -9,6 +9,9 @@
  *               person's own (kept on this computer, "Your pack", never shown as reviewed)
  *   Stairs      a new stair starts from the tightest riser and tread of the ticked packs; Properties says what each ticked pack makes of it
  *   Schedules   "Building regulations": every named room (wall height, window and openable area) and every stair against each ticked pack
+ *   Check stairs  0.14 MW.219 (lib/stairs-ui.js): every stair in one table, Select failing, Fit to the rules; a button in the
+ *               Regulations tab and in the Stair tool's options
+ *   Assistant   regulations_check (0.14 MW.255; lib/agent.js): the same check as data for the person's own assistant, only with their grant
  *   Problems    the same check, live: each rule a stair or room does not meet is a regulation problem in the shell's ⚠ panel, with the
  *               pack, edition and clause (provider.problems / provider.packs; core BimCraft re-checks after each edit)
  *
@@ -23,7 +26,7 @@
  *               and opening to its rules (each a checkbox); how disagreeing packs combine; Use my defaults. Saved in the IFC as
  *               CadCraft_Regulations on IfcProject (Settings = JSON {format cc-regs-drawing, packs, rulesOff, mode, versions}), one undo step
  */
-import { setActivePacks, activeIds, profiles, onRegsChange, packVersion, setLimitsApplier, setAppliesFilter } from './lib/active.js';
+import { setActivePacks, activeIds, profiles, onRegsChange, packVersion, setLimitsApplier, setAppliesFilter, mode as regsMode } from './lib/active.js';
 import { stairLimitsFrom, strictest, setReleaseCheck } from './lib/regs.js';
 import { validatePackVersion } from '../../packver.js';   // BK.153/154: the shared pack version + changelog rule
 import * as BK from '../../study/breakit.js';   // 0.8 EG.31: escape routes through the pack's egress rule (lib/study, copied by tools/study/sync.mjs bimcraft)
@@ -32,6 +35,7 @@ import { travelRows } from './lib/travel.js';   // 0.13 FX.722: escape travel di
 import { readRamps } from '../../model-ramps.js';   // 0.13 FX.722: ramp gradients
 import { stairRows, guardRows, roomRows, doorRows, accessRows, elecRows, foundRows, framingRows, joistRows, rafterRows, ceilingJoistRows, energyRows, regsSchedule, limitText } from './lib/check.js';
 import { setupRegs, mountRegsUi, packLabel, pct } from './lib/ui.js';
+import { mountStairCheck, readStairHeadrooms } from './lib/stairs-ui.js';   // 0.14 MW.219: Check stairs
 import { parseMarkdown } from '../../doc-template.js';
 import { docPdf } from '../../doc-pdf.js';
 import { wallTypes, typeName } from '../../model-walls.js';
@@ -42,7 +46,9 @@ import { readDevices } from '../../res-elec.js';   // tier 3: outlets, lights an
 import { readFoundations, foundationParams, loadsOn } from '../../res-foundation.js';   // tier 3: footings and slabs
 import { readFraming, LUMBER_PSET } from '../../res-framing.js';   // tier 3: wall studs and headers
 import { regsProblems, packRef } from './lib/problems.js';   // 0.7.1 → 0.8: the shell's Problems (docs/0.8-PROBLEMS-SPEC.md § Regulations)
-import { useStairLimits } from '../../res-stair.js';
+import { useStairLimits, readStairs, stairLayout, stairHeight } from '../../res-stair.js';
+import { checkResult, storeysOf } from './lib/agent.js';   // 0.14 MW.255: the check as an assistant reads it
+import { snapshotModel, loopsOf } from '../../model-ops.js';
 import { activeTji, tjiMaxSpan } from '../../tji-table.js';   // GH.3-E: used only while the person has loaded a joist maker's table
 /** The loaded TJI table as the joist check wants it, or null (then TJI joists stay skipped, as before). */
 const tjiForRules = () => { const a = activeTji(); return a ? { table: a.table, caseId: a.caseId, maxSpan: (size, spacing) => { const h = tjiMaxSpan(a.table, size, spacing, a.caseId); return h ? { span: h.span, name: a.table.id + ' (' + a.table.edition + ')' } : null; } } : null; };
@@ -101,9 +107,22 @@ export async function activate(api) {
     } catch (e) { frameCache = []; }
     return frameCache;
   };
+  // 0.14 MW.219: the clear height over each stair, measured once per model change and only for a pack that has a headroom rule
+  let headCache = null;
+  api.model.onChange(() => { headCache = null; });
+  const headroomsFor = (prof, stairs) => {
+    if (!prof.rule('stair.headroom.min') || !stairs?.length) return () => undefined;
+    const key = stairs.map((s) => s.guid + ':' + (s.parts || []).join()).join('|');
+    if (!headCache || headCache.key !== key) {
+      let map = {};
+      try { map = api.model.current() ? api.model.read((w) => readStairHeadrooms(w)) || {} : {}; } catch (e) { map = {}; }
+      headCache = { key, map };
+    }
+    return (st) => headCache.map[st.guid];
+  };
   let lastCtx = null;   // the last model the app had checked (the code summary sheet reads it)
   const allRows = (prof, { snap, loops, stairs, levelName, stairWord }) => [
-    ...stairRows(stairs, prof, { whereOf: (st) => stairWord + ' ' + levelName(st.storey) }), ...roomRows(snap, loops, prof),
+    ...stairRows(stairs, prof, { whereOf: (st) => stairWord + ' ' + levelName(st.storey), headroomOf: headroomsFor(prof, stairs), walkNote: t('regs.stairs.walk') }), ...roomRows(snap, loops, prof),
     ...doorRows(snap, loops, prof, { where: t('regs.where.egress') }), ...guardRows(railings(), prof, { levelName, word: t('regs.where.guard') }),
     ...accessRows(snap, ramps(), prof, { doorWord: t('regs.where.door'), rampWord: t('regs.where.ramp'), levelName }), ...travelRows(snap, loops, stairs, prof, { levelName }), ...elecRows(snap, loops, devices(), prof),
     ...foundRows(foundations(), prof, { levelName }), ...framingRows(framings().filter((f) => f.kind === 'wall'), snap, loops, prof, { levelName }),
@@ -154,26 +173,68 @@ export async function activate(api) {
     /** 0.12 DOME.31 (Design checks): the places of the ticked packs, the building kinds those packs cover and, only when a pack carries one with its dated source,
      *  what a structural review costs there. Core BimCraft asks this; it knows no regulations itself. */
     coverage() {
-      const list = profiles(), places = [], covers = new Set();
+      const list = profiles(), places = [], covers = new Set(), docs = [];   // 0.14 MW.595: docs = the packs' document names (what the 'covers' list rests on)
       for (const p of list) {
         for (const x of p.parts || [p]) {
           const j = x.jurisdiction || {}, label = [j.name, j.region, j.country].map((v) => String(v || '').trim()).filter((v, i, a) => v && a.indexOf(v) === i).join(', ');
           if (label && !places.includes(label)) places.push(label);
         }
         for (const k of p.covers || []) covers.add(k);
+        for (const x of p.parts || [p]) { const d = [x.name, x.edition].filter((v) => v && String(v).trim()).map((v) => String(v).trim()).join(', '); if (d && !docs.includes(d)) docs.push(d); }
       }
       const rv = list.map((p) => p.engineerReview).find(Boolean) || null;
-      return { places, covers: [...covers], review: rv ? { text: rv.text, low: rv.low, high: rv.high, currency: rv.currency, source: rv.source } : null };
+      return { places, docs, covers: [...covers], review: rv ? { text: rv.text, low: rv.low, high: rv.high, currency: rv.currency, source: rv.source } : null };
     },
     /** Opens Settings at the place picker (Settings › Global › Building regulations); false when the settings are not on this page. */
     openPlaces() { try { return !!window.ccShellSettingsAt?.('[data-addon-settings="regs:regs-regions"]'); } catch (e) { return false; } },
   };
+  // 0.14 MW.219: Check stairs, opened from the Regulations tab and from the Stair tool's options (rsu-stairs.js)
+  const stairCheck = mountStairCheck(api, { profiles, packVersion });
+  provider.stairCheck = { label: () => t('regs.stairs.check'), open: () => stairCheck.open() };
   api.rules.provide(provider);
-  onRegsChange(() => api.rules.changed());
+  onRegsChange(() => { api.rules.changed(); stairCheck.refresh(); });
+
+  // ---- 0.14 MW.255: the check for the person's assistant (offered only while the person allows this add-on's tools). It reads the model
+  // as it is now (not the last context the Problems panel saw: Draw may be off) and runs the same rows as the panel and the schedule.
+  const checkNow = (args) => {
+    if (!api.model.current()) throw new Error('No IFC model is open in BimCraft.');
+    // all of it inside one read: api.model.read copies what it returns (a Map or a function would not survive), so only the answer leaves
+    return api.model.read((w) => {
+      const snap = snapshotModel(w), loops = new Map();
+      for (const l of snap.levels) if ((snap.derived?.spaces || []).some((x) => x.storey === l.id)) loops.set(l.id, loopsOf(w, l.id));
+      const stairs = readStairs(w);
+      for (const st of stairs) { const lay = stairLayout({ ...st, height: stairHeight(w, st).height }); st.layout = lay.error ? null : lay; }
+      const ctx = { snap, loops, stairs, levelName: (id) => snap.levels.find((l) => l.id === id)?.name || '', stairWord: 'Stair', fmtLen: (mm) => fmtLen(mm, getDisplayUnits()) };   // i18n-ignore: read by the assistant
+      let storey = null;
+      if (args.storey) {
+        const s = String(args.storey).trim().toLowerCase(), l = snap.levels.find((x) => x.guid === args.storey) || snap.levels.find((x) => String(x.name).toLowerCase() === s);
+        if (!l) throw new Error('No level "' + args.storey + '". Levels: ' + snap.levels.map((x) => x.name).join(', ') + '.');   // i18n-ignore: read by the assistant
+        storey = l.id;
+      }
+      devCache = null; rampCache = null; foundCache = null; frameCache = null; typeCache = null; railCache = null; headCache = null;
+      const checked = profiles().map((prof) => {
+        let routes = [];
+        try { routes = routeFindings(snap, loops, prof, BK).rows; } catch (e) { /* a model the graph cannot read gives no route findings */ }
+        return { profile: prof, rows: allRows(prof, ctx), routes };
+      });
+      const wallStorey = new Map(snap.walls.map((x) => [x.id, x.storey]));
+      const storeyOf = storeysOf(snap.walls, snap.openings.map((o) => ({ guid: o.guid, storey: wallStorey.get(o.wall) })), snap.derived?.spaces, stairs, railings(), ramps(), foundations(), framings(),
+        framings().flatMap((f) => f.pieces.map((p) => ({ guid: p.guid, storey: f.storey }))), devices());
+      return checkResult({ checked, packs: provider.packs(), mode: regsMode(), storeyOf, storey, elements: Array.isArray(args.elements) ? args.elements.map(String) : null });
+    });
+  };
+  if (typeof api.tools?.add === 'function') api.tools.add({
+    name: 'regulations_check', group: 'read', title: 'Check against the building regulations', kind: 'check',   // i18n-ignore: read by the assistant
+    description: 'Checks the open model against the regulation packs ticked for it and returns each rule not met: rule id and name, clause, the pack it comes from, the figure found, the limit and the GlobalIds of the elements (also what could not be worked out). storey (a level name or GlobalId) or elements (GlobalIds) narrow the answer. Changes nothing. A guide only.',   // i18n-ignore
+    inputSchema: { type: 'object', additionalProperties: false, properties: { storey: { type: 'string', maxLength: 255, description: 'Only findings about elements on this level (name or GlobalId).' }, elements: { type: 'array', maxItems: 5000, items: { type: 'string', maxLength: 64 }, description: 'Only findings about these elements (GlobalIds).' } } },   // i18n-ignore
+    run: (args) => checkNow(args || {}),
+  });
 
 
   // ---- the screens (lib/ui.js, the same in every app); this app tells it where its model, units and drawing ticks are
-  mountRegsUi(api, {
+  // the engine's Regulations tab gets the Check stairs button above it (lib/ui.js is the same in every app and is not changed)
+  const withStairs = { ...api, ui: { ...api.ui, panelTab: (def) => api.ui.panelTab({ ...def, render: (pane) => { def.render(pane); const row = document.createElement('div'); row.style.padding = '.75rem .75rem 0'; row.append(stairCheck.button()); pane.prepend(row); } }) } };
+  mountRegsUi(withStairs, {
     allRows: (prof, ctx) => allRows(prof, ctx),
     ctx: () => lastCtx,
     hasModel: () => !!api.model.current(),

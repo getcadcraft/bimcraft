@@ -20,7 +20,12 @@ export function mountRsuStairs(ctx) {
   function stairSpecAt(p, e) {
     const st = R.stair;
     if (!st.start) return null;
-    const q = snap(p, e, [st.start]).p;
+    const q = snap(p, e, [st.mid ? st.mid : st.start]).p;
+    if (st.kind === 'curved') {   // 0.14 MW.523: start, a point on the walk line, end
+      if (!st.mid || Math.hypot(q[0] - st.mid[0], q[1] - st.mid[1]) < 50) return null;
+      const lv2 = ctx.A.level(), ab2 = ctx.A.levelAbove(), up2 = st.top === 'rise';
+      return { kind: 'curved', turn: st.turn, width: st.width, railings: st.railings, start: st.start, through: st.mid, end: q, angle: 0, height: up2 ? st.rise : ab2 ? ab2.elevation - lv2.elevation : lv2.height, top: up2 ? 'rise' : 'level', rise: up2 ? st.rise : 0, ...packStair('curved') };
+    }
     const dx = q[0] - st.start[0], dy = q[1] - st.start[1];
     if (Math.hypot(dx, dy) < 50) return null;
     const lv = ctx.A.level(), above = ctx.A.levelAbove();
@@ -53,8 +58,8 @@ export function mountRsuStairs(ctx) {
     const layout = onTop ? { ...st.layout, walk: st.layout.walk.slice().reverse() } : st.layout;
     const g = stairPlanGraphics({ layout }, { detail: mode, cutZ: onTop ? Infinity : scene.cutZ, upText: t('model.stair.up'), show: scene.stairs });
     const take = (kind) => g.rows.filter((r) => r.kind === kind).flatMap((r) => { const o = []; for (let i = 0; i + 3 < r.segs.length; i += 4) o.push([r.segs[i], r.segs[i + 1], r.segs[i + 2], r.segs[i + 3]]); return o; });
-    scene.labels = [...(scene.labels || []), ...g.labels.map((l) => ({ p: l.p, text: l.text, rot: l.rot }))];   // plan PDF, sheets and DXF; the screen draws the symbol's texts
-    return { key: k + st.id, lines: take('cut'), thin: take('below'), dashed: take('above'), poly: layout.outline[0], stairDetail: mode, ...(g.labels.length ? { texts: g.labels.map((l) => ({ p: l.p, text: l.text, h: l.h, rot: l.rot })) } : {}) };
+    scene.labels = [...(scene.labels || []), ...g.labels.map((l) => ({ p: l.p, text: l.text, rot: l.rot, along: l.along }))];   // plan PDF, sheets and DXF; the screen draws the symbol's texts
+    return { key: k + st.id, lines: take('cut'), thin: take('below'), dashed: take('above'), poly: layout.outline[0], stairDetail: mode, ...(g.labels.length ? { texts: g.labels.map((l) => ({ p: l.p, text: l.text, h: l.h, rot: l.rot, along: l.along })) } : {}) };
   }
   function stairScene(scene) {
     const k = ctx.A.kb(), levels = ctx.A.S.data?.levels || [];
@@ -86,6 +91,8 @@ export function mountRsuStairs(ctx) {
       if (st.at) o.snap = st.at;
       if (!st.start) { if (st.at) o.hud = { p: st.at.p, text: t('res.st.hud.start') }; return; }
       o.points.push(st.start);
+      if (st.kind === 'curved' && st.mid) o.points.push(st.mid);
+      if (st.kind === 'curved' && !st.mid) { if (st.at) { o.lines.push([st.start[0], st.start[1], st.at.p[0], st.at.p[1]]); o.hud = { p: st.at.p, text: t('res.st.hud.through') }; } return; }
       const spec = st.spec;
       if (!spec) return;
       if (spec.kind === 'steel') {   // 0.11 SU.1814c: the generator's outline and its risers
@@ -143,7 +150,7 @@ export function mountRsuStairs(ctx) {
       ctx.A.commit(placeHalfWall({ level: levelGuid(), points: pts, height: R.rail.height, thickness: R.rail.thickness, cap: R.rail.cap, bounds: R.rail.bounds }), { label: t('model.hw'), verb: t('model.verb.placed') });
       return;
     }
-    ctx.A.commit(R.rail.kind === 'fence' ? placeFenceParts({ level: levelGuid(), points: pts, height: R.rail.item ? undefined : R.rail.height, style: R.rail.style, item: R.rail.item }) : placeRailing({ level: levelGuid(), points: pts, height: R.rail.height, kind: R.rail.kind }), { label: t(R.rail.kind === 'fence' ? 'res.rl.fence' : R.rail.kind === 'handrail' ? 'res.rail.handrail' : 'res.rail.guard'), verb: t('model.verb.placed') });
+    ctx.A.commit(R.rail.kind === 'fence' ? placeFenceParts({ level: levelGuid(), points: pts, height: R.rail.item ? undefined : R.rail.height, style: R.rail.style, terrain: R.rail.terrain, item: R.rail.item }) : placeRailing({ level: levelGuid(), points: pts, height: R.rail.height, kind: R.rail.kind }), { label: t(R.rail.kind === 'fence' ? 'res.rl.fence' : R.rail.kind === 'handrail' ? 'res.rail.handrail' : 'res.rail.guard'), verb: t('model.verb.placed') });
   }
   const fmtRule = (v, unit) => (unit === 'pct' ? (Math.round(v * 10) / 10) + ' %' : L(v));
   /** What the regulations add-on says about this stair's checks, in its words; null without one (the labelled-defaults line is used). */
@@ -153,7 +160,14 @@ export function mountRsuStairs(ctx) {
   /** The stair options row says where the limits come from (the add-on's words; empty without one). */
   function regsTag() {
     const el2 = ctx.A?.root.querySelector('[data-res-rules-tag]');
-    if (el2) el2.textContent = rules()?.tag?.() || '';
+    if (!el2) return;
+    el2.textContent = rules()?.tag?.() || '';
+    // 0.14 MW.219: the add-on's list of every stair (Check stairs), from the Stair tool's own options row
+    const check = rules()?.stairCheck;
+    let b = el2.parentElement?.querySelector('[data-res-checkstairs]');
+    if (!check) { b?.remove(); return; }
+    if (!b) { b = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-res-checkstairs': '' }); b.addEventListener('click', () => rules()?.stairCheck?.open()); el2.after(b); }
+    b.textContent = check.label();
   }
   function stairProps(items, kit) {
     if (items.length !== 1) return null;
@@ -169,6 +183,11 @@ export function mountRsuStairs(ctx) {
     if (st.top === 'rise') kit.field(t('model.ramp.rise'), kit.lenInput(st.rise, 'data-mp-strise', (mm) => run({ top: 'rise', rise: mm }), { min: 100 }));
     kit.field(t('res.st.risermax'), kit.lenInput(st.riserMax, 'data-mp-strisermax', (mm) => run({ riserMax: mm }), { min: 100 }));
     kit.field(t('res.st.tread'), kit.lenInput(st.tread, 'data-mp-sttread', (mm) => run({ tread: mm }), { min: st.kind === 'spiral' ? 100 : 150 }), st.kind === 'spiral' ? el('span', { className: 'bc-sub' }, ' ' + t('comforts.st.onwalk')) : null);
+    if (st.kind === 'curved') {
+      const li = el('input', { type: 'number', min: '0', step: '1', value: String(st.land || 0), className: 'bc-input bc-num', 'data-mp-stland': '' });
+      li.addEventListener('change', () => run({ land: Math.max(0, Math.round(Number(li.value) || 0)) }));
+      kit.field(t('res.st.land'), li);
+    }
     if (st.kind === 'spiral') kit.field(t('comforts.st.post'), kit.lenInput(st.post, 'data-mp-stpost', (mm) => run({ post: mm }), { min: 40 }));
     kit.field(t('res.st.railings'), kit.select(['both', 'left', 'right', 'none'].map((x) => [x, t('res.st.rail.' + x)]), st.railings, 'data-mp-strail', (v) => run({ railings: v })));
     if (st.railings !== 'none') kit.field(t('res.st.railheight'), kit.lenInput(st.railHeight, 'data-mp-strailh', (mm) => run({ railHeight: mm }), { min: 300 }));
@@ -178,6 +197,7 @@ export function mountRsuStairs(ctx) {
     const Lt = st.layout;
     if (Lt) {
       kit.rows.push(el('dt', {}, t('res.st.risers')), el('dd', { 'data-mp-strisers': '' }, t('res.st.risers.v', { n: Lt.n, r: L(Lt.riser) })), el('dt', {}, t('res.st.treads')), el('dd', {}, t('res.st.risers.v', { n: Lt.treads, r: L(Lt.tread) })));
+      if (st.kind === 'curved' && Lt.curved) kit.rows.push(el('dt', {}, t('res.st.curved.going')), el('dd', { 'data-mp-stgoing': '' }, L(Lt.tread)), el('dt', {}, t('res.st.curved.narrow')), el('dd', { 'data-mp-stnarrow': '' }, L(Lt.curved.narrow)), el('dt', {}, t('res.st.curved.inner')), el('dd', { 'data-mp-stinner': '' }, L(Lt.curved.inner)));
       const sp = st.kind === 'spiral';   // 0.6 round 2: a spiral stair's labelled defaults are its own
       const bad = Object.entries(Lt.checks).filter(([, ok]) => !ok).map(([k2]) => t((sp ? 'comforts.st.check.' : 'res.st.check.') + k2));
       const packLine = sp ? null : regsStairLine(st, Lt);   // 0.8 REG.1: worded from the active pack's own numbers

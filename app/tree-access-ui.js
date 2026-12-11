@@ -4,6 +4,7 @@
  * mountTreeAccess(ctx) is called once by init(); ctx carries what the closure shared with this code: values by name, and
  * accessors for the variables init() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
+import { underlayIds } from './model-trace.js';
 import { buildTree } from './ifc-tree.js';
 
 export function mountTreeAccess(ctx) {
@@ -15,7 +16,7 @@ export function mountTreeAccess(ctx) {
   const short = (cls) => String(cls || '').replace(/^Ifc/, '').replace(/^BuildingStorey$/, 'Storey');
 
   function fillTree(keep) {
-    ST.tree = buildTree(ST.model, { className: (id) => ST.ifc.className(id) });
+    ST.tree = buildTree(ST.model, { className: (id) => ST.ifc.className(id), also: underlayIds(ST.ifc.api, ST.model.modelID) });
     ctx.treeView.setTree(ST.tree, ST.viewer.vis, { keep });
     ui.treeSec.hidden = !ST.tree.root && !ST.tree.loose;
     ctx.treeView.reveal([...ST.viewer.selection]);

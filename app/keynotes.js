@@ -9,7 +9,10 @@
  *   parseKeynoteFile(text)                       a keynote file ("number<TAB|,|;>text" per line; any numbering, e.g. a CSI-style keynote list the
  *                                                person owns) → { notes: Map(key → text), rows, bad }. Nothing is bundled: no CSI text ships with the apps.
  *   legendToText(legend) / legendFromText(text, legend)   the legend as plain editable lines "n<TAB>text"; edits keep the keys
- *   legendItems(legend, { x, y, size, gap, width })       sheet text items (BimCraft's { t: 'text', s, x, y, size, align, bold })
+ *   legendItems(legend, { x, y, size, gap })              sheet text items (BimCraft's { t: 'text', s, x, y, size, align, bold })
+ *   MW.222: legendItems and legendHeight also take { width, maxHeight, maxColumns, measure }: with width or maxHeight an entry wraps
+ *   inside the width (mm; the number keeps its own column) and the legend runs into further columns at maxHeight (mm, title
+ *   included); without them the result is one line per entry, as before. legendLayout(legend, opts) → { columns, width, height }.
  */
 export const MAX_NOTES = 5000, MAX_TEXT = 160, MAX_LEGEND = 60;
 const clean = (s, n = MAX_TEXT) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -65,10 +68,61 @@ export function legendFromText(text, legend) {
 }
 
 /** How tall legendItems' block is (mm): the title, then one line per entry. */
-export const legendHeight = (legend, { size = 7, gap = 3, title = '' } = {}) => (legend && legend.length ? (title ? size + gap + 2 : 0) + legend.length * (size + gap) : 0);
+export const legendHeight = (legend, { size = 7, gap = 3, title = '', width, maxHeight, maxColumns, measure } = {}) => (!legend || !legend.length ? 0
+  : width > 0 || maxHeight > 0 ? legendLayout(legend, { size, gap, title, width, maxHeight, maxColumns, measure }).height
+    : (title ? size + gap + 2 : 0) + legend.length * (size + gap));
 
-export function legendItems(legend, { x = 16, y = 60, size = 7, gap = 3, title = '' } = {}) {
+export const LEGEND_COLUMN_GAP = 4;
+const PT_MM = 25.4 / 72;   // a font size is in points; the sheet is in millimetres
+const estimate = (s, size) => String(s).length * size * PT_MM * 0.52;
+function wrapWords(text, room, size, measure) {
+  const out = [];
+  let line = '';
+  for (let word of String(text).split(' ')) {
+    const joined = line ? line + ' ' + word : word;
+    if (measure(joined, size) <= room) { line = joined; continue; }
+    if (line) out.push(line);
+    while (word.length > 1 && measure(word, size) > room) {
+      let k = word.length - 1;
+      while (k > 1 && measure(word.slice(0, k), size) > room) k--;
+      out.push(word.slice(0, k));
+      word = word.slice(k);
+    }
+    line = word;
+  }
+  if (line) out.push(line);
+  return out.length ? out : [''];
+}
+/** The wrapped legend: columns of { e, lines, top (mm under the title) }. An entry is never split between columns. */
+export function legendLayout(legend, { size = 7, gap = 3, title = '', width = 70, maxHeight = 0, maxColumns = 4, measure = estimate } = {}) {
+  const w = width > 0 ? width : 70, lead = size * PT_MM * 1.35, head = title ? size + gap + 2 : 0;
+  const columns = [[]];
+  let used = 0, tallest = 0;
+  for (const e of legend || []) {
+    const lines = wrapWords(e.text, Math.max(10, w - 7), size, measure), h = size + gap + (lines.length - 1) * lead;
+    if (maxHeight > 0 && columns[columns.length - 1].length && columns.length < maxColumns && head + used + h > maxHeight) { columns.push([]); used = 0; }
+    columns[columns.length - 1].push({ e, lines, top: used });
+    used += h;
+    tallest = Math.max(tallest, used);
+  }
+  return { columns, width: w, lead, height: legend && legend.length ? head + tallest : 0 };
+}
+
+export function legendItems(legend, { x = 16, y = 60, size = 7, gap = 3, title = '', width, maxHeight, maxColumns, measure } = {}) {
   const items = [];
+  if (width > 0 || maxHeight > 0) {
+    const lay = legendLayout(legend, { size, gap, title, width, maxHeight, maxColumns, measure });
+    if (title) items.push({ t: 'text', s: clean(title, 60), x, y, size: size + 1.5, align: 'left', bold: true });
+    const y0 = title ? y - (size + gap + 2) : y;
+    lay.columns.forEach((col, c) => {
+      const left = x + c * (lay.width + LEGEND_COLUMN_GAP);
+      for (const { e, lines, top } of col) {
+        items.push({ t: 'text', s: String(e.n), x: left, y: y0 - top, size, align: 'left', bold: true });
+        lines.forEach((s, i) => items.push({ t: 'text', s, x: left + 7, y: y0 - top - i * lay.lead, size, align: 'left' }));
+      }
+    });
+    return items;
+  }
   let yy = y;
   if (title) { items.push({ t: 'text', s: clean(title, 60), x, y: yy, size: size + 1.5, align: 'left', bold: true }); yy -= size + gap + 2; }
   for (const e of legend || []) {

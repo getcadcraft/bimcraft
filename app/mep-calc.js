@@ -26,9 +26,14 @@ import { parsePhotometry, computeGrid, checkTargets, DEFAULT_LLF } from './mep/p
 import { pipeProblems, ductProblems, carrierProblems, lightingProblems, lightingNote } from './mep/problems-mep.js';
 import { storeyLoops } from './model-slabs.js';
 import { ids } from './ifc-util.js';
+import { sectionLoss } from './mep/sizing.js';
+import { sizeGas, gasPreset, GAS_PRESETS, crFor } from './mep/gas.js';   // MW.452: fuel-gas sizing
+import { ductSizeText, value as inUnit } from './mep-calc-units.js';   // MW.269: inch size marks and inch sizing steps in an inch project
 
 export const CALC_PSET = 'CadCraft_MepCalc';
 const IN = 25.4;
+/** FX.891: the flattest duct a check will propose, long side over short side (4:1, the same limit the sizing table flags as `aspect`). */
+export const MAX_ASPECT = 4;
 
 // ------------------------------------------------------------------------------------------------ shared reading
 function runsOfSystem(w, kind, system) {
@@ -90,7 +95,16 @@ export function calcPipes(w, o = {}) {
   const problems = pipeProblems(res, { labelOf: lab, guidOf: (id) => id, imperial: !!o.imperial });
   const bigger = new Map();
   for (const s of res.segs) if (s.status === 'small' && s.need) { const cur = bigger.get(s.run); if (!cur || (s.needMm || 0) > cur.mm) bigger.set(s.run, { size: s.need, mm: s.needMm }); }
-  return { ok: true, res, problems, proposals: [...bigger].map(([guid, v]) => ({ guid, size: v.size })), notes, graph };
+  // checked in the same pass as the ducts (FX.891): the velocity in the proposed pipe at the largest flow the run carries
+  const flowOf = new Map();
+  for (const s of res.segs) flowOf.set(s.run, Math.max(flowOf.get(s.run) || 0, s.flow || 0));
+  const vmax = res.opts?.vmax ?? o.opts?.vmax ?? 2.4;
+  const proposals = [...bigger].map(([guid, v]) => {
+    const x = runs.find((r) => r.id === guid), p = x && pipeSize(x.r.mat, x.r.cls, v.size), Q = flowOf.get(guid) || 0;
+    const V = p && Q > 0 ? Q / (Math.PI * (p.id * 0.0254) ** 2 / 4) : null;
+    return { guid, size: v.size, check: { velocityMs: V == null ? null : Math.round(V * 100) / 100, ok: V == null ? null : V <= vmax + 1e-9 } };
+  });
+  return { ok: true, res, problems, proposals, notes, graph };
 }
 
 // ------------------------------------------------------------------------------------------------ EG.1 — ducts
@@ -123,19 +137,42 @@ export function calcDucts(w, o = {}) {
   const graph = graphFromRuns(runs.map((x) => ({ id: x.id, verts: x.verts })), points, { tol: o.tol || 80 });
   if (graph.nodeOf.src == null) return { ok: false, key: 'calc.sourceoff', notes };
   const attrs = {};
-  for (const x of runs) attrs[x.id] = { shape: x.r.shape, wMm: x.sec.w, hMm: x.sec.h, label: x.sec.label, mat: x.sec.flex ? 'flex' : 'galv' };
+  for (const x of runs) attrs[x.id] = { shape: x.r.shape, wMm: x.sec.w, hMm: x.sec.h, label: ductSizeText(x.sec, !!o.imperial), mat: x.sec.flex ? 'flex' : 'galv' };
   const nodeTerms = terminals.filter((t) => graph.nodeOf[t.key] != null).map((t) => ({ ...t, node: graph.nodeOf[t.key] }));
   for (const t of terminals) if (graph.nodeOf[t.key] == null) notes.push({ key: 'calc.loadoff', vars: { load: t.label } });
   const res = analyzeDucts({ graph, source: graph.nodeOf.src, terminals: nodeTerms, runAttrs: attrs, opts: o.opts || {} });
-  const problems = ductProblems(res, { labelOf: labelMap(runs), guidOf: (id) => id, imperial: !!o.imperial });
+  const problems = ductProblems(res, { labelOf: labelMap(runs.map((x) => ({ ...x, sec: { ...x.sec, label: ductSizeText(x.sec, !!o.imperial) } }))), guidOf: (id) => id, imperial: !!o.imperial });
   // proposals: per run, the size its biggest flow needs by equal friction (round: the diameter; rect / oval: the width, the height kept)
   const byRun = new Map();
   for (const s of res.segs) if ((s.status === 'small' || s.status === 'fast') && s.flow > 0) byRun.set(s.run, Math.max(byRun.get(s.run) || 0, s.flow));
   const proposals = [];
   for (const [guid, Q] of byRun) {
     const x = runs.find((r) => r.id === guid), rate = res.opts.method === 'friction' ? res.opts.rate : roundRate(Q, res.opts.vmax);
-    const d = ductForFlow({ q: Q * 1000, rate, shape: x.r.shape, flex: !!x.sec.flex, h: x.r.shape === 'round' ? null : x.sec.h, u: 'mm' });
-    if (d) proposals.push({ guid, w: Math.round(d.w), h: x.r.shape === 'round' ? Math.round(d.w) : Math.round(d.h) });
+    const imp = !!o.imperial;   // MW.269: an inch project is offered whole inch sizes (the same rate, in the units the sizing table steps in)
+    const mm = (v) => (imp ? Math.round(v * 10) / 10 : Math.round(v));
+    const round = x.r.shape === 'round', step = imp ? 2 * IN : 50, minSide = imp ? 4 * IN : 100;
+    const q = inUnit('airflow', Q * 1000, imp), rt = inUnit('friction', rate, imp);
+    const size = (hMm) => ductForFlow({ q, rate: rt, shape: x.r.shape, flex: !!x.sec.flex, h: round ? null : hMm, u: imp ? 'in' : 'mm' });
+    // FX.891 (c): a proposal keeps a sensible shape. The fixed side of a rectangular or oval duct is moved, in the table's steps, to the nearest
+    // height whose equal-friction width is no more than MAX_ASPECT times it (and no less than 1/MAX_ASPECT): never the 1550 x 100 of a narrow duct.
+    let d = size(round ? null : x.sec.h);
+    if (d && !round && Math.max(d.w, d.h) / Math.min(d.w, d.h) > MAX_ASPECT + 1e-9) {
+      let best = null;
+      for (let k = 1; k <= 80 && !best; k++) for (const hh of [x.sec.h + k * step, x.sec.h - k * step]) {
+        if (hh < minSide) continue;
+        const c = size(hh);
+        if (c && Math.max(c.w, c.h) / Math.min(c.w, c.h) <= MAX_ASPECT + 1e-9) { best = c; break; }
+      }
+      if (best) d = best;
+    }
+    if (d) {
+      const p = { guid, w: mm(d.w), h: round ? mm(d.w) : mm(d.h) };
+      // checked in the same pass: velocity and friction at the proposed size for the flow it carries, and the shape
+      const sl = sectionLoss({ q: Q * 1000, shape: x.r.shape, w: p.w, h: p.h, u: 'mm', mat: x.sec.flex ? 'flex' : 'galv' });
+      const aspect = round ? 1 : Math.max(p.w, p.h) / Math.min(p.w, p.h);
+      p.check = { velocityMs: Math.round(sl.V * 100) / 100, frictionPaPerM: Math.round(sl.rate * 1000) / 1000, aspect: Math.round(aspect * 10) / 10, ok: aspect <= MAX_ASPECT + 1e-9 && sl.V <= (res.opts.vmax || 25) + 1e-9 };
+      proposals.push(p);
+    }
   }
   return { ok: true, res, problems, proposals, notes, graph };
 }
@@ -241,6 +278,121 @@ export function calcLighting(w, o = {}) {
   return { ok: true, areas, problems, notes };
 }
 
+// ------------------------------------------------------------------------------------------------ MW.452 — fuel-gas pipes
+const pointAlong = (verts, s) => {
+  let acc = 0;
+  for (let i = 0; i + 1 < verts.length; i++) {
+    const a = verts[i], b = verts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1], (b[2] || 0) - (a[2] || 0));
+    if (s <= acc + L || i + 2 === verts.length) { const u = L > 0 ? Math.max(0, Math.min(1, (s - acc) / L)) : 0; return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, (a[2] || 0) + ((b[2] || 0) - (a[2] || 0)) * u]; }
+    acc += L;
+  }
+  return verts[0];
+};
+/**
+ * Gas pipes (MW.452): loads (CadCraft_MepCalc GasInputKw + MinInletKpa on an appliance, DeliveryKpa on a meter or tank), regulators (an in-line `regulator`
+ * on a gas run with its outlet kPa), zones behind each, sizes by the longest length (mep/gas.js has the equations). Pressures are kPa gauge, inputs kW.
+ *   o: { source?: [x,y,z] mm, sourceKpa, extraLoads?: [{ key, kw, minKpa, p, label }], gas: { key | rd, hv }, fitPct, lowDropKpa, highDropPct, words?(key, vars), minKpa (default least inlet) }
+ */
+export function calcGas(w, o = {}) {
+  const notes = [], system = 'gas', words = o.words || ((k) => k);
+  const runs = runsOfSystem(w, 'pipe', system);
+  if (!runs.length) return { ok: false, key: 'calc.norun', notes };
+  const cache = new Map(), ports = readPorts(w), points = [], apps = [], regs = [];
+  const tags = new Map(); try { for (const e of readEquipment(w)) tags.set(e.guid, e.tag || e.kind); } catch { /* no equipment */ }
+  for (const p of ports) {
+    if (p.role !== 'equipment' || p.kind !== 'pipe' || p.system !== system || p.flow !== 'SINK') continue;
+    const typed = calcProps(w, p.owner), kw = Number(typed.GasInputKw) || 0;
+    if (apps.some((a) => a.owner === p.owner)) continue;
+    const label = tags.get(p.ownerGuid) || p.ownerGuid || p.name || 'appliance';
+    if (!(kw > 0)) { notes.push({ key: 'calc.gasnoinput', vars: { name: label } }); continue; }
+    apps.push({ key: 'ap' + p.id, owner: p.owner, kw, minKpa: Number(typed.MinInletKpa) || o.minKpa || 0, label }); points.push({ key: 'ap' + p.id, p: portWorld(w, cache, p) });
+  }
+  for (const q of readFixturePorts(w)) {   // a fixture with a gas connector
+    if (q.domain !== 'pipe' || q.system !== system || q.flow !== 'in' || apps.some((a) => a.owner === q.owner)) continue;
+    const typed = calcProps(w, q.owner), kw = Number(typed.GasInputKw) || 0;
+    if (!(kw > 0)) { notes.push({ key: 'calc.gasnoinput', vars: { name: q.fixture || 'fixture' } }); continue; }
+    apps.push({ key: 'fx' + q.id, owner: q.owner, kw, minKpa: Number(typed.MinInletKpa) || o.minKpa || 0, label: q.fixture || 'fixture' }); points.push({ key: 'fx' + q.id, p: worldOf(w, q.storey, cache)(q.p) });
+  }
+  for (const x of o.extraLoads || []) { apps.push({ key: x.key, kw: x.kw, minKpa: x.minKpa || 0, label: x.label || x.key }); points.push({ key: x.key, p: x.p }); }
+  // regulators: in-line on a gas run, a point on the run so the network is cut there
+  let ri = 0;
+  for (const x of runs) for (const v of x.valves) {
+    if (v.kind !== 'regulator') continue;
+    const kpa = Number(v.kpa) || 0, key = 'rg' + (ri++);
+    regs.push({ key, kpa, label: x.sec.label + ' #' + ri, run: x.id }); points.push({ key, p: pointAlong(x.verts, v.s) });
+    if (!(kpa > 0)) notes.push({ key: 'calc.gasregnokpa', vars: { name: x.sec.label } });
+  }
+  // the source: given, else a meter or tank (equipment, gas port that sends) with its DeliveryKpa, else the first end of the longest run
+  let src = o.source || null, sourceKpa = Number(o.sourceKpa) || 0;
+  if (!src) {
+    const p = ports.find((x) => x.role === 'equipment' && x.kind === 'pipe' && x.system === system && (x.flow === 'SOURCE' || x.flow === 'SOURCEANDSINK'));
+    if (p) { src = portWorld(w, cache, p); const d = Number(calcProps(w, p.owner).DeliveryKpa) || 0; if (d > 0) sourceKpa = d; notes.push({ key: 'calc.sourcefound', vars: { name: tags.get(p.ownerGuid) || p.ownerGuid || '?', port: p.portName || p.name || '' } }); }
+  }
+  if (!src) { const longest = runs.reduce((m, x) => (x.verts.length > m.verts.length ? x : m), runs[0]); src = longest.verts[0]; notes.push({ key: 'calc.sourceguess' }); }
+  if (!(sourceKpa > 0)) return { ok: false, key: 'calc.gasnopressure', notes };
+  points.push({ key: 'src', p: src });
+  const graph = graphFromRuns(runs.map((x) => ({ id: x.id, verts: x.verts, valves: x.valves })), points, { tol: o.tol || 60 });
+  if (graph.nodeOf.src == null) return { ok: false, key: 'calc.sourceoff', notes };
+  const attrs = {};
+  for (const x of runs) {
+    const minNps = o.minNps ?? 0.5;   // fuel-gas pipe starts at NPS 1/2 (setting); a smaller tube is never proposed
+    const sizes = sizesFor(x.r.mat, x.r.cls).map((key) => { const q = pipeSize(x.r.mat, x.r.cls, key); return q && !(q.nps < minNps - 1e-9) ? { key, idMm: q.id * IN } : null; }).filter(Boolean);
+    attrs[x.id] = { mat: x.r.mat, sizes, label: x.sec.label, current: x.r.size };
+  }
+  const gas = o.gas?.key && GAS_PRESETS[o.gas.key] && o.gas.rd === undefined ? gasPreset(o.gas.key) : { rd: Number(o.gas?.rd) || GAS_PRESETS.natural.rd, hv: Number(o.gas?.hv) || GAS_PRESETS.natural.hv };
+  if (!(gas.cr > 0)) gas.cr = crFor(gas.rd);
+  if (Math.abs(gas.rd - 0.6) > 1e-9 && Math.abs(gas.rd - 1.52) > 1e-9) notes.push({ key: 'calc.gascrinterp', vars: { rd: gas.rd } });
+  const nodeOf = (list) => list.map((a) => ({ ...a, node: graph.nodeOf[a.key] ?? null }));
+  const res = sizeGas({ graph, source: graph.nodeOf.src, sourceKpa, appliances: nodeOf(apps), regulators: nodeOf(regs), runAttrs: attrs, opts: { fitPct: o.fitPct ?? 20, gas, lowDropKpa: o.lowDropKpa, highDropPct: o.highDropPct } });
+  const lab = labelMap(runs);
+  const P = (code, severity, key, vars, about) => ({ code: 'gas.' + code, severity, part: '', msg: { key, vars }, text: words(key, vars), about: (about || []).map((id) => ({ kind: 'run', id: String(id), label: lab(id) })), source: { name: 'bimcraft.mep.gas' } });
+  const kp = (v) => Math.round(v * 1000) / 1000, problems = [];
+  for (const pr of res.problems) {
+    const v = { name: pr.label || pr.key || '', run: pr.run ? lab(pr.run) : '', zone: pr.zone, have: kp(pr.have ?? 0), want: kp(pr.want ?? 0), kpa: kp(pr.kpa ?? 0), need: kp(pr.need ?? 0) };
+    const code = pr.code.replace(/^gas\./, '');
+    problems.push(P(code, ['loop', 'nosource', 'off', 'regoff', 'unreached', 'noload', 'reginlow', 'low', 'nodrop', 'nopressure'].includes(code) ? 'warning' : 'error', 'mepc.gas.p.' + code, v, pr.run ? [pr.run] : []));
+  }
+  problems.push(P('note', 'note', 'mepc.gas.p.note', {}, []));
+  const zoneOfRun = new Map();
+  for (const sg of res.segs) { (zoneOfRun.get(sg.run) || zoneOfRun.set(sg.run, []).get(sg.run)); if (!zoneOfRun.get(sg.run).includes(sg.zone)) zoneOfRun.get(sg.run).push(sg.zone); }
+  // where along each run the zone changes (mm from its first point): [{ s0, s1, zone }], for colouring a run's parts by zone
+  const runRanges = new Map(), zoneBySeg = new Map(res.segs.map((r2) => [r2.id, r2.zone]));
+  for (const sg of graph.segs) {
+    const list = runRanges.get(sg.run) || runRanges.set(sg.run, []).get(sg.run), s0 = list.length ? list[list.length - 1].s1 : 0;
+    list.push({ s0, s1: s0 + sg.length * 1000, zone: zoneBySeg.has(sg.id) ? zoneBySeg.get(sg.id) : null, k: Number(String(sg.id).split(':').pop()) });
+  }
+  for (const list of runRanges.values()) list.sort((a, b) => a.k - b.k);
+  for (const list of runRanges.values()) { let acc = 0; for (const x of list) { const L = x.s1 - x.s0; x.s0 = acc; x.s1 = acc + L; acc += L; } }
+  return { ok: true, res, problems, proposals: res.proposals, notes, graph, zoneOfRun, runRanges, gas, sourceKpa };
+}
+
+/** The gas settings of this session, shared by the Gas tab and the sheet table (mep-ui.js): what a person typed last. kPa, kW, MJ/m³. */
+export const gasSettings = { sourceKpa: 14, gas: 'natural', rd: GAS_PRESETS.natural.rd, hv: GAS_PRESETS.natural.hv, fitPct: 20, lowDropKpa: 0.125, highDropPct: 10 };
+/** What the Gas tab lists to edit: appliances (equipment or fixtures with a gas connector) with input and least inlet pressure, sources (a gas meter or tank's outlet) with delivery pressure, regulators on runs. */
+export function gasInventory(w) {
+  const out = { appliances: [], sources: [], regulators: [] };
+  const ports = readPorts(w), tags = new Map();
+  try { for (const e of readEquipment(w)) tags.set(e.guid, e.tag || e.kind); } catch { /* no equipment */ }
+  const seen = new Set();
+  for (const p of ports) {
+    if (p.role !== 'equipment' || p.kind !== 'pipe' || p.system !== 'gas' || seen.has(p.owner + p.flow)) continue;
+    seen.add(p.owner + p.flow);
+    const typed = calcProps(w, p.owner), row = { guid: p.ownerGuid, label: tags.get(p.ownerGuid) || p.ownerGuid || p.name || '?' };
+    if (p.flow === 'SINK') out.appliances.push({ ...row, kw: Number(typed.GasInputKw) || 0, minKpa: Number(typed.MinInletKpa) || 0 });
+    else if (p.flow === 'SOURCE' || p.flow === 'SOURCEANDSINK') out.sources.push({ ...row, kpa: Number(typed.DeliveryKpa) || 0 });
+  }
+  for (const q of readFixturePorts(w)) {
+    if (q.domain !== 'pipe' || q.system !== 'gas' || q.flow !== 'in') continue;
+    const typed = calcProps(w, q.owner), g = w.guidOf(q.owner);
+    if (out.appliances.some((a) => a.guid === g)) continue;
+    out.appliances.push({ guid: g, label: q.fixture || g, kw: Number(typed.GasInputKw) || 0, minKpa: Number(typed.MinInletKpa) || 0 });
+  }
+  for (const r of readRuns(w)) if (r.kind === 'pipe' && r.system === 'gas') r.valves.forEach((v, i) => { if (v.kind === 'regulator') out.regulators.push({ run: r.guid, index: i, kpa: Number(v.kpa) || 0, label: sectionOf(r)?.label || r.size }); });
+  return out;
+}
+/** A zone's number per run, for colouring: run guid → the first zone it starts in (a run through a regulator is drawn in the zone it starts in). */
+export const gasZoneAt = (r, run, s) => { const l = r.runRanges?.get(run); if (!l || !l.length) return null; const hit = l.find((x) => s >= x.s0 - 1e-6 && s <= x.s1 + 1e-6) || l[l.length - 1]; return hit.zone; };
+
 // ------------------------------------------------------------------------------------------------ writing
 /** Typed loads on an element: { flowLps, fixtureUnits, airflowLps } → ONE undo step. */
 export function setLoad(guid, v) {
@@ -248,6 +400,9 @@ export function setLoad(guid, v) {
   if (v.flowLps !== undefined) rows.push(['FlowLps', 'IFCREAL', Math.max(0, Number(v.flowLps) || 0)]);
   if (v.fixtureUnits !== undefined) rows.push(['FixtureUnits', 'IFCREAL', Math.max(0, Number(v.fixtureUnits) || 0)]);
   if (v.airflowLps !== undefined) rows.push(['AirflowLps', 'IFCREAL', Math.max(0, Number(v.airflowLps) || 0)]);
+  if (v.gasInputKw !== undefined) rows.push(['GasInputKw', 'IFCREAL', Math.max(0, Number(v.gasInputKw) || 0)]);   // MW.452: an appliance's gas input (kW) and least inlet pressure (kPa); a meter's or tank's delivery pressure (kPa)
+  if (v.minInletKpa !== undefined) rows.push(['MinInletKpa', 'IFCREAL', Math.max(0, Number(v.minInletKpa) || 0)]);
+  if (v.deliveryKpa !== undefined) rows.push(['DeliveryKpa', 'IFCREAL', Math.max(0, Number(v.deliveryKpa) || 0)]);
   return setCalcProps(guid, rows);
 }
 /** A luminaire's photometric file (the IES / LDT text, kept in the file with the element) — refuses what does not parse. */
@@ -259,4 +414,4 @@ export function setPhotometry(guid, name, text) {
 }
 /** The change that applies a result's proposals (pipes: size names; ducts: widths and heights in mm; conduits: trade sizes). */
 export const applyProposals = (proposals) => setRunSizes(proposals);
-export { DEFAULT_WSFU, DEFAULT_CURVE, CURVES };
+export { DEFAULT_WSFU, DEFAULT_CURVE, CURVES, GAS_PRESETS };

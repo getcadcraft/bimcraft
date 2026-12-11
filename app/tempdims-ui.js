@@ -10,6 +10,9 @@
  *
  * Other modules add figures: registerTempDims(fn), fn(A) -> [{ id, a, b, off, text, value, apply(mm) }] (plan mm; `off` is how far from
  * a-b the line is drawn, along the left of a to b, in mm). The picked grid line does it (model-grids-ui.js).
+ *
+ * MW.276: elevations, sections and the 3D view have their own figures (tempdims-elev.js, drawn by tempdims-views-ui.js), typed in this
+ * module's field (openAt). One switch per kind of view [data-tdim-switch] › Plan, Elevations and sections, 3D, kept in this browser.
  */
 import { el } from './ui-util.js';
 import { fmtLen, parseLen } from './model-units.js';
@@ -19,6 +22,19 @@ import { setLengthGrow, squareMove, lengthFrom, MEASURE_FROM } from './wall-squa
 const providers = [];
 /** Another module's temporary dimensions (see the header). */
 export const registerTempDims = (fn) => { if (!providers.includes(fn)) providers.push(fn); };
+
+/** MW.276: which kinds of view show the figures. All on until switched off. */
+export const SWITCH_KEY = 'bimcraft.tdim', SWITCH_KINDS = ['plan', 'elev', 'd3'];
+const switches = { plan: true, elev: true, d3: true }, switched = [];
+try { const v = JSON.parse(globalThis.localStorage?.getItem(SWITCH_KEY) || '{}') || {}; for (const k of SWITCH_KINDS) if (typeof v[k] === 'boolean') switches[k] = v[k]; } catch (e) { /* none kept */ }
+export const tempDimsShown = (kind) => switches[kind] !== false;
+export const onTempDimsSwitch = (fn) => { switched.push(fn); };
+export function setTempDimsShown(kind, on) {
+  if (!SWITCH_KINDS.includes(kind)) return;
+  switches[kind] = !!on;
+  try { globalThis.localStorage?.setItem(SWITCH_KEY, JSON.stringify(switches)); } catch (e) { /* this visit only */ }
+  for (const fn of switched) { try { fn(kind); } catch (e) { console.error(e); } }
+}
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1]], dot = (a, b) => a[0] * b[0] + a[1] * b[1], cross = (a, b) => a[0] * b[1] - a[1] * b[0];
 const unit = (v) => { const l = Math.hypot(v[0], v[1]); return l > 0 ? [v[0] / l, v[1] / l] : [1, 0]; };
@@ -36,7 +52,7 @@ export function mountTempDims(modelUi) {
 
   /** The picked wall's temporary dimensions: the nearest parallel wall each side, and the length when the plan does not show it. */
   function wallItems() {
-    if (A.S.tool !== 'select' || A.S.drag || !A.S.on || A.S.kind === 'rcp' || A.ask('elevationKey')) return [];
+    if (!tempDimsShown('plan') || A.S.tool !== 'select' || A.S.drag || !A.S.on || A.S.kind === 'rcp' || A.ask('elevationKey')) return [];
     const w = A.gripWall?.();
     if (!w || w.bulge || !(w.len > 1)) return [];
     const all = A.wallsHere(), from = fromOf(), u = unit(sub(w.b, w.a)), n = [-u[1], u[0]], Lw = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
@@ -69,7 +85,7 @@ export function mountTempDims(modelUi) {
   /** The length figures the plan already draws (view.dims): the whole-wall one of each wall is clickable. */
   function shownItems() {
     const pv = A.pv();
-    if (!pv || A.S.tool !== 'select' || !A.S.on || A.S.kind === 'rcp' || A.ask('elevationKey')) return [];
+    if (!tempDimsShown('plan') || !pv || A.S.tool !== 'select' || !A.S.on || A.S.kind === 'rcp' || A.ask('elevationKey')) return [];
     const out = [], all = A.wallsHere();
     for (const d of pv.scene?.dims || []) {
       if (!d.overall || !d.wall || d.offPx === undefined) continue;
@@ -80,7 +96,7 @@ export function mountTempDims(modelUi) {
     }
     return out;
   }
-  const extra = () => { const out = []; for (const fn of providers) { try { out.push(...(fn(A) || [])); } catch (e) { /* a provider that cannot answer shows nothing */ } } return out; };
+  const extra = () => { const out = []; if (!tempDimsShown('plan')) return out; for (const fn of providers) { try { out.push(...(fn(A) || [])); } catch (e) { /* a provider that cannot answer shows nothing */ } } return out; };
   const items = () => { R.items = [...wallItems(), ...extra(), ...shownItems()]; return R.items; };
 
   /** Where the figure's text sits, in canvas pixels. */
@@ -103,32 +119,68 @@ export function mountTempDims(modelUi) {
   }
 
   function close() { const i = R.input; R.input = null; if (i) { i.dataset.done = '1'; i.remove(); } }
-  function open(d) {
+  function open(d) { const r = canvasRect(), c = labelAt(d); openAt(d, { x: r.left + c.x, y: r.top + c.y }); }
+  /** The field on a figure at a screen point; `done` runs when it closes (Enter or Esc): the view takes the keys back. */
+  function openAt(d, c, done = null) {
     close();
-    const pv = A.pv(), r = canvasRect(), c = labelAt(d);
     const input = el('input', { type: 'text', className: 'bc-input bc-num', value: d.text, 'data-tdim-input': d.id, 'aria-label': t('aria'), autocomplete: 'off', spellcheck: false });
     Object.assign(input.style, { position: 'fixed', zIndex: '60', width: '7.5rem', background: '#fff', color: '#111', border: '2px solid #1d4ed8', borderRadius: '3px', padding: '2px 6px', font: '600 13px system-ui, sans-serif', textAlign: 'center', boxShadow: '0 2px 8px rgba(0,0,0,.25)' });
     const W = 120, H = 28;
-    input.style.left = Math.max(4, Math.min(window.innerWidth - W - 4, r.left + c.x - W / 2)) + 'px';
-    input.style.top = Math.max(4, Math.min(window.innerHeight - H - 4, r.top + c.y - H / 2)) + 'px';
+    input.style.left = Math.max(4, Math.min(window.innerWidth - W - 4, c.x - W / 2)) + 'px';
+    input.style.top = Math.max(4, Math.min(window.innerHeight - H - 4, c.y - H / 2)) + 'px';
     const apply = () => {
       const mm = parseLen(input.value, A.units());
       if (!Number.isFinite(mm)) { A.host.status(A.t('model.err.length'), true); input.select(); return; }
       if (!(mm >= d.min)) { A.host.status(t('toosmall', { min: L(d.min) }), true); input.select(); return; }
       close();
+      done?.();
       if (Math.abs(mm - d.value) < 0.05) return;   // the same figure: nothing to do
       d.apply(mm);
     };
     input.addEventListener('keydown', (e) => {
       e.stopPropagation();
       if (e.key === 'Enter') { e.preventDefault(); apply(); }
-      else if (e.key === 'Escape') { e.preventDefault(); close(); A.drawOverlay(); }
+      else if (e.key === 'Escape') { e.preventDefault(); close(); done?.(); A.drawOverlay(); }
     });
     input.addEventListener('blur', () => { if (!input.dataset.done) setTimeout(close, 0); });
     document.body.append(input);
     R.input = input;
     input.focus(); input.select();
     A.host.status(t('hint'));
+  }
+
+  // ---- MW.276: the switch, one button with three boxes (beside the plan's Dimensions button, and in the 3D view's toolbar) ----
+  let menu = null;
+  const closeMenu = () => { menu?.remove(); menu = null; document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', menuKey, true); };
+  const outside = (e) => { if (menu && !menu.contains(e.target) && !e.target.closest?.('[data-tdim-switch]')) closeMenu(); };
+  const menuKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenu(); } };
+  function openMenu(btn) {
+    if (menu) { closeMenu(); return; }
+    const box = (kind) => {
+      const i = el('input', { type: 'checkbox', 'data-tdim-kind': kind });
+      i.checked = tempDimsShown(kind);
+      i.addEventListener('change', () => { close(); setTempDimsShown(kind, i.checked); A.drawOverlay(); });
+      return el('label', { style: 'display:flex;gap:.5rem;align-items:center;margin:.15rem 0' }, i, el('span', {}, t('switch.' + kind)));   // i18n-ignore: CSS
+    };
+    menu = el('div', { 'data-tdim-menu': '', role: 'group', 'aria-label': t('switch') }, el('strong', {}, t('switch')), ...SWITCH_KINDS.map(box));
+    Object.assign(menu.style, { position: 'fixed', zIndex: '70', background: 'var(--sheet-2, #fff)', color: 'var(--ink, #111)', border: '1px solid var(--line, #bbb)', borderRadius: '4px', padding: '.5rem .75rem', fontSize: '.8125rem', boxShadow: '0 4px 14px rgba(0,0,0,.22)', minWidth: '14rem' });
+    document.body.append(menu);
+    const b = btn.getBoundingClientRect(), m = menu.getBoundingClientRect();
+    menu.style.left = Math.max(4, Math.min(window.innerWidth - m.width - 4, b.left)) + 'px';
+    menu.style.top = (b.bottom + m.height + 4 > window.innerHeight ? Math.max(4, b.top - m.height - 4) : b.bottom + 4) + 'px';
+    document.addEventListener('pointerdown', outside, true);
+    document.addEventListener('keydown', menuKey, true);
+  }
+  function addSwitch() {
+    const put = (after, cls) => {
+      if (!after || after.parentElement.querySelector('[data-tdim-switch]')) return;
+      const b = el('button', { type: 'button', className: cls, 'data-tdim-switch': '', title: t('switch'), 'aria-label': t('switch'), 'aria-haspopup': 'true' }, el('i', { className: 'bi bi-123', 'aria-hidden': 'true' }));
+      b.addEventListener('click', () => openMenu(b));
+      after.after(b);
+    };
+    const dims = A.root.querySelector('[data-model-dims]'), edges = A.root.querySelector('[data-toolbar] [data-toggle="edges"]');
+    put(dims, dims?.className || 'bc-tool');
+    put(edges, edges?.className || 'bc-tool');
   }
 
   A = modelUi.extend({
@@ -145,6 +197,7 @@ export function mountTempDims(modelUi) {
     toolChanged() { close(); },
   });
   // for the tests: what is clickable now, with its place on screen
+  addSwitch();
   if (typeof window !== 'undefined') window.bimcraftTempDims = { list: () => items().map((d) => { const c = labelAt(d), r = canvasRect(); return { id: d.id, text: d.text, value: d.value, x: r.left + c.x, y: r.top + c.y }; }), open: (id) => { const d = items().find((x) => x.id === id); if (d) open(d); return !!d; }, close };
-  return { items, close };
+  return { items, close, openAt, editing: () => !!R.input };
 }

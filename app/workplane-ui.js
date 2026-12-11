@@ -28,12 +28,13 @@ import { fmtLen, parseLen, fmtArea } from './model-units.js';
 import { inv4, mul4, apply4, val } from './ifc-util.js';
 import { fromViewer, toViewer } from './ifc-place.js';
 import * as P from './workplane/plane.js';
+import { planeGuideKit } from './guides-views-ui.js';   // MW.331: guide lines on the work plane
 import { curvePoints, arcThrough, arcPoints } from './workplane/curve.js';
 import { readOutlineFont, textPolygons } from './workplane/glyphs.js';
 import { readWorkPlane, defaultWorkPlane, setWorkPlane, readRefPlanes, addRefPlane, changeRefPlane, removeRefPlanes, refCorners, readModelLines, linePoints3, addModelLine, removeModelLines,
   readModelTexts, addModelText, changeModelText, removeModelTexts, TEXT_DEFAULTS } from './model-workplane.js';
 
-const FONT_PATH = '/assets/vendor/liberation-sans/current/LiberationSans-Regular.ttf';   // the sheets' and PDFs' font (SIL OFL 1.1; its LICENSE is beside it)
+const FONT_PATH = '/assets/vendor/liberation-sans/2.1.5/LiberationSans-Regular.ttf';   // the sheets' and PDFs' font (SIL OFL 1.1; its LICENSE is beside it)
 // FX.426: relative to this file (<app>/<build>/ -> assets/) so a packed edition and Studio fetch their own copy; the literal stays for the packers
 // (they ship and pin the library by that text); a copy run from a blob: URL keeps the site's address.
 const FONT_URL = (() => { try { return new URL('../../../' + FONT_PATH.slice('/assets/'.length), import.meta.url).href; } catch { return FONT_PATH; } })();
@@ -42,7 +43,6 @@ const TOOLS = ['workplane', 'refplane', 'modelline', 'modeltext'];
 const ICON = { workplane: ['workplane', 'bi-grid-3x3'], refplane: ['refplane', 'bi-border-center'], modelline: ['modelline', 'bi-slash-lg'], modeltext: ['modeltext', 'bi-badge-3d'], showplane: ['showplane', 'bi-eye'], viewer: ['planeviewer', 'bi-aspect-ratio'] };
 const CSS = `.bc-dialog.bc-wpv-dlg { width: min(72rem, calc(100vw - 2rem)); max-width: none; max-height: calc(100vh - 2rem); }
 .bc-wpv-bar { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; margin-bottom: .4rem; }
-.bc-wpv-bar [aria-pressed="true"] { background: var(--action); color: var(--sheet, #fff); border-color: var(--action); }
 .bc-wpv-bar input[type="text"] { max-width: 12rem; }
 .bc-wpv-stage { border: var(--pen-1, 1px) solid var(--line); background: var(--sheet, #fff); height: 58vh; position: relative; touch-action: none; }
 .bc-wpv-stage:focus { outline: none; }
@@ -77,6 +77,7 @@ export function mountWorkPlane(modelUi) {
   const hint = (key, f) => { const h = A.root.querySelector('[data-model-hint]'); if (h) h.textContent = t(key, f); };
   const mine = () => TOOLS.includes(A.S.tool);
   const R10 = (v) => Math.round(v);
+  let GK = null;   // MW.331: guide lines on the work plane (guides-views-ui.js planeGuideKit), made once the viewer's state exists
 
   // ---- spaces: the plan of the level shown ↔ model mm ↔ the 3D view ----
   const Sm = () => A.storeyMatrix(A.S.level) || [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
@@ -273,6 +274,7 @@ export function mountWorkPlane(modelUi) {
       for (let w = Math.ceil(b.v0 / step) * step; w < b.v1; w += step) lines.push([V(P.fromPlane(F, b.u0, w)), V(P.fromPlane(F, b.u1, w))]);
       v.setOverlay('workplane', { lines, faces: [new Float32Array([...c[0], ...c[1], ...c[2], ...c[0], ...c[2], ...c[3]])], color: '#1f8fc4', opacity: 0.12 });
     } else v.setOverlay('workplane', null);
+    v.setOverlay('guides', GK ? GK.overlay3d() : null);   // MW.331
   }
   function setShow(on) {
     R.show = !!on;
@@ -307,11 +309,11 @@ export function mountWorkPlane(modelUi) {
     const lab = (text, input) => el('label', { className: 'bc-mb-field' }, el('span', {}, text + ' '), input);
     const len = (attr, get, put, min = 0.1) => { const i = el('input', { type: 'text', className: 'bc-input bc-num', size: 7, [attr]: '' }); i.addEventListener('change', () => { if (!i.value.trim() && min === 0) { put(0); return; } const mm = parseLen(i.value, A.units()); if (Number.isFinite(mm) && mm >= min) put(mm); else say(A.t('model.err.length'), true); syncRows(); }); void get; return i; };
     const on = () => el('span', { className: 'bc-muted', 'data-wp-on': '' }, '');
-    const lv = el('select', { className: 'bc-mb-select', 'data-wp-level': '', 'aria-label': t('row.level') });
+    const lv = el('select', { className: 'bc-mb-select field-cc', 'data-wp-level': '', 'aria-label': t('row.level') });
     lv.addEventListener('change', () => { const l = A.S.data?.levels.find((x) => x.guid === lv.value); if (l) setLevelPlane(l); });
-    const rf = el('select', { className: 'bc-mb-select', 'data-wp-ref': '', 'aria-label': t('row.ref') });
+    const rf = el('select', { className: 'bc-mb-select field-cc', 'data-wp-ref': '', 'aria-label': t('row.ref') });
     rf.addEventListener('change', () => { const r = R.refs.find((x) => x.guid === rf.value); if (r) setRefPlane(r); });
-    const kind = el('select', { className: 'bc-mb-select', 'data-wp-linekind': '', 'aria-label': t('row.linekind') }, ...['line', 'polyline', 'arc'].map((k) => el('option', { value: k }, t('linekind.' + k))));
+    const kind = el('select', { className: 'bc-mb-select field-cc', 'data-wp-linekind': '', 'aria-label': t('row.linekind') }, ...['line', 'polyline', 'arc'].map((k) => el('option', { value: k }, t('linekind.' + k))));
     kind.addEventListener('change', () => { R.lineKind = kind.value; R.pts = []; R.ptsPlan = []; hintNow(); A.drawOverlay(); });
     const text = el('input', { type: 'text', className: 'bc-input', size: 18, 'data-wp-text': '', placeholder: t('row.text.ph') });
     text.addEventListener('input', () => { R.text.text = text.value; });
@@ -355,6 +357,7 @@ export function mountWorkPlane(modelUi) {
     return out;
   }
   const V = R.v;
+  GK = planeGuideKit({ P, frame, vState: V, say, extentOn, drawViewer: () => drawViewer(), space3d, commit: (o, label) => { let ok = true; A.commit(o, { label, verb: A.t('model.verb.drew'), onError: (e, w) => { ok = false; say(w, true); } }); return ok; } });
   function viewerCut() {
     const model = A.host.model(), F = frame();
     const tag = (model ? model.modelID + ':' + (model.batches?.length || 0) + ':' + model.triangles : '') + '|' + P.frameKey(F);
@@ -420,6 +423,7 @@ export function mountWorkPlane(modelUi) {
       if (R.font) { const tp = textPolygons(R.font, x.text, { height: x.x.height }); n.setAttribute('d', tp.polys.map((p) => [p.outer, ...p.holes].map((lp) => pathOf(lp.map((q) => P.toPlane(F, P.fromPlane(x.x.frame, x.x.at[0] + q[0], x.x.at[1] + q[1])).slice(0, 2)), true)).join('')).join('')); }
       else ensureFont().then(() => drawViewer()).catch(() => {});
     }
+    if (GK) GK.draw(g, vb, S);   // MW.331
     // what is being drawn
     const gh = S('g', { 'data-wpv-ghost': '' });
     if (V.pts.length || V.hover) {
@@ -443,6 +447,7 @@ export function mountWorkPlane(modelUi) {
     for (const c of viewerCut()) for (let i = 0; i < c.segs.length; i += 2) cands.push([c.segs[i], c.segs[i + 1]]);
     const o = onPlane(); for (const l of [...o.lines, ...o.refs]) cands.push(...l.pts);
     let bd = tol; for (const c of cands) { const dd = Math.hypot(c[0] - q[0], c[1] - q[1]); if (dd < bd) { bd = dd; q = [c[0], c[1]]; } }
+    if (bd === tol && GK) { const gs = GK.snap(q, tol); if (gs) { q = gs.p; V.guideSnap = gs.kind; } else V.guideSnap = ''; }   // MW.331: a guide line, below an end
     const from = V.pts[V.pts.length - 1];
     if (e?.shiftKey && from) { if (Math.abs(q[0] - from[0]) >= Math.abs(q[1] - from[1])) q = [q[0], from[1]]; else q = [from[0], q[1]]; }
     return [R10(q[0]), R10(q[1])];
@@ -457,6 +462,7 @@ export function mountWorkPlane(modelUi) {
       drawViewer(); return;
     }
     if (V.tool === 'text') { textAt(q, F); return; }
+    if (V.tool === 'guide') { GK.click(q); return; }   // MW.331
     V.pts.push(q);
     const need = V.tool === 'arc' ? 3 : V.tool === 'polyline' ? Infinity : 2;
     if (V.tool === 'polyline' && V.pts.length > 3 && Math.hypot(q[0] - V.pts[0][0], q[1] - V.pts[0][1]) < 1) { V.pts.pop(); vFinish(true); return; }
@@ -523,8 +529,9 @@ export function mountWorkPlane(modelUi) {
     const num = (attr, key, min) => { const i = el('input', { type: 'text', className: 'bc-input bc-num', size: 7, [attr]: '', value: L(R.text[key]) }); i.addEventListener('change', () => { const mm = parseLen(i.value, A.units()); if (Number.isFinite(mm) && mm >= min) R.text[key] = mm; else say(A.t('model.err.length'), true); i.value = L(R.text[key]); syncRows(); }); return i; };
     const dlg = el('dialog', { className: 'bc-dialog bc-wpv-dlg', 'data-wpv-dialog': '', 'aria-labelledby': 'bc-wpv-h' },
       el('h2', { className: 'bc-h', id: 'bc-wpv-h' }, t('viewer.title'), ': ', el('span', { 'data-wpv-name': '' }, '')),
-      el('div', { className: 'bc-wpv-bar' }, tb('select', 'bi-cursor'), tb('line', 'bi-slash-lg'), tb('polyline', 'bi-bezier2'), tb('arc', 'bi-rainbow'), tb('text', 'bi-badge-3d'), tb('refplane', 'bi-border-center'),
-        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-wpv-delete': '', disabled: true, onClick: vDelete }, icon('bi-trash'), ' ' + A.t('model.ev.delete')),
+      el('div', { className: 'bc-wpv-bar' }, tb('select', 'bi-cursor'), tb('line', 'bi-slash-lg'), tb('polyline', 'bi-bezier2'), tb('arc', 'bi-rainbow'), tb('text', 'bi-badge-3d'), tb('refplane', 'bi-border-center'), tb('guide', 'bi-border-all'),
+        (() => { const s = el('select', { className: 'bc-mb-select field-cc', 'data-wpv-guideway': '', 'aria-label': t('guide.way') }, ...['two', 'level', 'upright', 'remove'].map((w) => el('option', { value: w }, A.t('guides.vplane.' + w)))); s.addEventListener('change', () => { GK.W.way = s.value; GK.W.pts = []; vTool('guide'); }); return s; })(),
+        el('button', { type: 'button', className: 'btn-line btn-danger btn-sm-cc', 'data-wpv-delete': '', disabled: true, onClick: vDelete }, icon('bi-trash'), ' ' + A.t('model.ev.delete')),
         el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-wpv-fit': '', onClick: fitViewer }, icon('bi-arrows-fullscreen'), ' ' + t('viewer.fit')),
         el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-wpv-look': '', onClick: lookAt }, icon('bi-camera-video'), ' ' + t('viewer.look')),
         el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-wpv-close': '', onClick: closeViewer }, A.t('model.sh.close'))),
@@ -698,6 +705,7 @@ export function mountWorkPlane(modelUi) {
   if (vb) { vb.title = t('tool.viewer.title'); vb.querySelector('span').textContent = t('tool.viewer'); vb.addEventListener('click', () => { drawOn(); read(); openViewer('select'); vb.closest('details')?.removeAttribute('open'); }); }
   const icons = () => { const set = globalThis.ccIconSet; if (!set?.node) return; for (const i of A.root.querySelectorAll('[data-mtool="workplane"] [data-ccic], [data-mtool="refplane"] [data-ccic], [data-mtool="modelline"] [data-ccic], [data-mtool="modeltext"] [data-ccic], [data-wp-show] [data-ccic], [data-wp-viewer] [data-ccic]')) { const n = set.node(i.dataset.ccic); if (n) { n.dataset.ccic = i.dataset.ccic; i.replaceWith(n); } } };
   icons(); globalThis.addEventListener?.('cc-icon-set', icons);
+  if (typeof window !== 'undefined') window.addEventListener('bimcraft-guides', () => { overlays3d(); if (V.open) drawViewer(); });   // MW.331: the guides were read again
   if (typeof window !== 'undefined') window.bimcraftWorkPlane = { state: R, api: { plane: () => R.wp, label: planeLabel, setShow, openViewer, closeViewer, section: () => viewerCut(), onPlane, viewerClick, viewerTool: vTool, fit: fitViewer, lookAt, planeFromFace, extentOn, read, setPlane } };
   return { state: R, planeFromFace, frame, space3d, setPlane };
 }

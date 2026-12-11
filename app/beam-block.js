@@ -79,7 +79,7 @@ export function bbLayout(poly, holes, frame) {
   const bays = [];
   let whole = 0, cut = 0, fillVol = 0;
   const blocksIn = (len) => { const w = Math.floor(len / f.blockWidth + EPS), rest = len - w * f.blockWidth; return [w, rest > 1 ? 1 : 0]; };
-  const bay = (u0, u1, t0, t1, kind) => { bays.push({ poly: [pt(u0, t0), pt(u0, t1), pt(u1, t1), pt(u1, t0)], clear: u1 - u0, length: t1 - t0, kind }); };
+  const bay = (u0, u1, t0, t1, kind, beam = '') => { bays.push({ poly: [pt(u0, t0), pt(u0, t1), pt(u1, t1), pt(u1, t0)], clear: u1 - u0, length: t1 - t0, kind, beam }); };   // beam: an edge strip's one beam side, 'low' (u0) or 'high' (u1)
   for (let i = 0; i + 1 < offs.length; i++) {
     for (const [a0, a1] of runs[i]) for (const [b0, b1] of runs[i + 1]) {
       const t0 = Math.max(a0, b0), t1 = Math.min(a1, b1);
@@ -89,16 +89,16 @@ export function bbLayout(poly, holes, frame) {
       bay(offs[i] + hw, offs[i + 1] - hw, t0, t1, r ? 'cut' : 'block');
     }
   }
-  const strip = (u0, u1) => {   // a strip between a beam's side (or nothing) and the outline's box edge
+  const strip = (u0, u1, beam) => {   // a strip between a beam's side (or nothing) and the outline's box edge
     const clear = u1 - u0;
     if (!(clear > 1)) return;
     for (const [t0, t1] of clipLine(at((u0 + u1) / 2), c, s, rings)) {
-      if (clear >= f.minGap && clear < f.blockLength) { const [w, r] = blocksIn(t1 - t0); cut += w + r; bay(u0, u1, t0, t1, 'cut'); }
-      else if (clear < f.minGap) { fillVol += clear * (t1 - t0) * f.blockDepth; bay(u0, u1, t0, t1, 'fill'); }
-      else { const [w, r] = blocksIn(t1 - t0); whole += w; cut += r; bay(u0, u1, t0, t1, r ? 'cut' : 'block'); }   // a wide strip (a start well in): blocks as in a bay
+      if (clear >= f.minGap && clear < f.blockLength) { const [w, r] = blocksIn(t1 - t0); cut += w + r; bay(u0, u1, t0, t1, 'cut', beam); }
+      else if (clear < f.minGap) { fillVol += clear * (t1 - t0) * f.blockDepth; bay(u0, u1, t0, t1, 'fill', beam); }
+      else { const [w, r] = blocksIn(t1 - t0); whole += w; cut += r; bay(u0, u1, t0, t1, r ? 'cut' : 'block', beam); }   // a wide strip (a start well in): blocks as in a bay
     }
   };
-  if (offs.length) { strip(lo, offs[0] - hw); strip(offs[offs.length - 1] + hw, hi); }
+  if (offs.length) { strip(lo, offs[0] - hw, 'high'); strip(offs[offs.length - 1] + hw, hi, 'low'); }
   const by = new Map();
   for (const b of beams) by.set(b.orderLength, (by.get(b.orderLength) || 0) + 1);
   const beamLengths = [...by.entries()].sort((p, q) => p[0] - q[0]).map(([orderLength, count]) => ({ orderLength, count }));

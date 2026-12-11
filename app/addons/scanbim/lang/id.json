@@ -76,5 +76,10 @@
   "preview.label": "Tampilkan usulan scan",
   "preview.clear": "Hapus usulan scan",
   "accept.label": "Dinding, bukaan, dan lantai dari scan",
-  "disclaimer": "Ini adalah usulan dari scan, yang perlu diperiksa terhadap bangunan. Hanya ruangan persegi panjang yang dibaca. Bayangan di scan terlihat seperti bukaan, dan dinding yang terlihat dari satu sisi tidak memiliki tebal yang dapat diukur. Bukan survei."
+  "disclaimer": "Ini adalah usulan dari scan, yang perlu diperiksa terhadap bangunan. Hanya ruangan persegi panjang yang dibaca. Bayangan di scan terlihat seperti bukaan, dan dinding yang terlihat dari satu sisi tidak memiliki tebal yang dapat diukur. Bukan survei.",
+  "act.proposeall": "Usulkan setiap lantai",
+  "sec.ceilings": "Plafon",
+  "col.ceiling": "Plafon",
+  "done.proposeall": "{n} lantai dibaca: {w} dinding, {o} bukaan, {f} lantai dan {c} plafon diusulkan. Belum ada yang digambar.",
+  "all.note": "Terima yang dicentang akan menggambar semua {n} lantai dalam satu langkah urungkan. Pilih lantai di atas untuk memeriksa usulannya."
 }

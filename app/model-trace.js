@@ -19,8 +19,10 @@
  *       the box's middle falls along it, as wide as the box along the wall; a door swings to the side its box lies on
  *   traceDrawing({ storey, walls, openings, typeKey, topLevel, height, underlay, source, roomNames }) → op (one undo step); 0.10 BK.64: what it
  *       makes (walls, doors, windows, the rooms they close) is marked unverified (verify-model.js; source 'drawing' | 'pdf' | 'scan')
- *   readUnderlays(w) · removeUnderlays(guids) → op    the underlay: IfcAnnotation ("Underlay", Name = the file) in its level,
- *       its linework an 'Annotation' 'GeometricCurveSet' of 2D polylines, CadCraft_Underlay (Source, Units, Lines)
+ *   readUnderlays(w, cache?) · removeUnderlays(guids) → op · moveUnderlay(guid, { dx, dy, angle, about }) → op
+ *       the underlay: IfcAnnotation ("Underlay", Name = the file) in its level, its placement the moves since, its linework an
+ *       'Annotation' 'GeometricCurveSet' of 2D polylines (straight ones first) and points, CadCraft_Underlay (Source, Units,
+ *       Lines, Straight, Points). traceDrawing's underlay: { name, units, lines, curves?, points? } in plan mm (model-underlay.js)
  */
 import { op, settleFor } from './model-ops.js';
 import { readWalls, addWall, wallType, typeAt, typeThickness } from './model-walls.js';
@@ -32,15 +34,15 @@ import { round } from './model-write.js';
 import { t as tr } from './i18n.js';
 import { markRecognised, markNewRooms, spaceIds } from './verify-model.js';   // 0.10 BK.64 (bk-r3-checks-10): what a program recognised is unverified until a person checks it
 import { storeyLoops } from './model-slabs.js';
+import { insUnitMm, MAX_VERTICES } from './model-underlay.js';
 import { dist2 as len } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 
 export const UNDERLAY_PSET = 'CadCraft_Underlay';
-const INS_MM = { 1: 25.4, 2: 304.8, 4: 1, 5: 10, 6: 1000, 10: 914.4 };
-export const MAX_UNDERLAY_POINTS = 150000;
+export const MAX_UNDERLAY_POINTS = MAX_VERTICES;
 const refuse = (key) => { throw Object.assign(new Error(key), { key }); };
 
 export function drawingParts(model, { unitMm = 0 } = {}) {
-  const um = unitMm > 0 ? unitMm : INS_MM[model.header?.INSUNITS] || 1;
+  const um = unitMm > 0 ? unitMm : insUnitMm(model.header?.INSUNITS) || 1;
   const blocks = new Map((model.blocks || []).map((b) => [b.name, b]));
   const ms = (model.blocks || []).find((b) => /^\*model_space$/i.test(b.name));
   const segs = new Map(), curved = new Map(), counts = new Map(), inserts = [];
@@ -231,7 +233,6 @@ export function openingsFromInserts(inserts, map, walls) {
 }
 
 // ------------------------------------------------------------------------------------------------------------- the op
-const pts2 = (w, flat) => { const out = []; for (let i = 0; i + 1 < flat.length; i += 2) out.push([w.u(flat[i]), w.u(flat[i + 1])]); return out; };
 export function traceDrawing({ storey, walls, openings = [], typeKey = 'ext-2x6', topLevel = '', height = 0, underlay = null, source = 'drawing', roomNames = [] }) {
   const state = pageState();
   return op((w) => traceInto(w, { storey, walls, openings, typeKey, topLevel, height, underlay, source, roomNames }, state));
@@ -263,15 +264,20 @@ function traceInto(w, { storey, walls, openings = [], typeKey = 'ext-2x6', topLe
     catch (e) { if (/^model\.err\./.test(e.key || '')) skipped++; else throw e; }
   });
   if (O.length) settleFor(w, [st], null);
-  if (U?.lines?.length) {
+  if (U?.lines?.length || U?.curves?.length || U?.points?.length) {
     if (!state.ug) state.ug = val(w.guid());
     const sl = w.api.GetLine(w.mid, st, false);
     const name = w.L(String(U.name || 'drawing').slice(0, 120));
+    // 0.13 FX.884: the points are written where the drawing lands, under a placement of 0, 0 (so 0.6 to 0.13 read them too);
+    // moveUnderlay moves and turns the placement, never the points
+    const straight = U.lines || [], curves = U.curves || [], points = U.points || [];
     const id = w.make('IFCANNOTATION', state.ug, w.ownerHistory(), name, null, w.L('Underlay'), w.H(w.placeAt(sl.ObjectPlacement.value, 0, 0, 0, 0)), null, ...(/^IFC4X3/i.test(w.schema || '') ? ['USERDEFINED'] : []));   // i18n-ignore: IFC ObjectType (IFC4X3 adds PredefinedType)
-    const curves = U.lines.map((flat) => w.H(w.make('IFCPOLYLINE', pts2(w, flat).map(([x, y]) => w.H(w.point2(round(x), round(y)))))));
-    w.setShape(id, [w.rep('foot', 'Annotation', 'GeometricCurveSet', [w.make('IFCGEOMETRICCURVESET', curves)])]);
+    const pt = (x, y) => w.H(w.point2(round(w.u(x)), round(w.u(y))));
+    const items = [...straight, ...curves].map((flat) => { const p = []; for (let i = 0; i + 1 < flat.length; i += 2) p.push(pt(flat[i], flat[i + 1])); return w.H(w.make('IFCPOLYLINE', p)); });
+    for (const q of points) items.push(pt(q[0], q[1]));
+    w.setShape(id, [w.rep('foot', 'Annotation', 'GeometricCurveSet', [w.make('IFCGEOMETRICCURVESET', items)])]);
     w.contain(id, st);
-    w.upsertPset(id, UNDERLAY_PSET, [['Source', 'IFCLABEL', String(U.name || '').slice(0, 255)], ['Units', 'IFCLABEL', String(U.units || '')], ['Lines', 'IFCINTEGER', U.lines.length]]);
+    w.upsertPset(id, UNDERLAY_PSET, [['Source', 'IFCLABEL', String(U.name || '').slice(0, 255)], ['Units', 'IFCLABEL', String(U.units || '')], ['Lines', 'IFCINTEGER', straight.length + curves.length], ['Straight', 'IFCINTEGER', straight.length], ['Points', 'IFCINTEGER', points.length]]);
     out.push(id);
   }
   // BK.64: the walls, doors, windows and rooms a program read from a drawing, a PDF or a scan are UNVERIFIED until a person checks them;
@@ -310,7 +316,17 @@ export function tracePages(pages) {
   });
 }
 
-export function readUnderlays(w) {
+/** The annotation's own placement in its storey: how far it has been moved and turned since it was put in (0, 0, 0 = not at all). */
+function placementOf(w, a) {
+  const lp = a.ObjectPlacement?.value ? w.api.GetLine(w.mid, a.ObjectPlacement.value, false) : null;
+  const ax = lp?.RelativePlacement?.value ? w.api.GetLine(w.mid, lp.RelativePlacement.value, false) : null;
+  const coords = (h, key) => (h?.value ? (w.api.GetLine(w.mid, h.value, false)?.[key] || []).map((v) => Number(val(v))) : null);
+  const o = coords(ax?.Location, 'Coordinates') || [0, 0], d = coords(ax?.RefDirection, 'DirectionRatios') || [1, 0];
+  return { x: (o[0] || 0) * w.unitMm, y: (o[1] || 0) * w.unitMm, angle: Math.atan2(d[1] || 0, d[0] ?? 1) * 180 / Math.PI };
+}
+
+/** `cache` (a Map the page keeps): a drawing's points are read once, not after every edit. */
+export function readUnderlays(w, cache = null) {
   const out = [];
   let list = [];
   try { list = ids(w.api, w.mid, 'IFCANNOTATION'); } catch (e) { return out; }
@@ -318,21 +334,51 @@ export function readUnderlays(w) {
   for (const id of list) {
     const ps = w.readPset(id, UNDERLAY_PSET);
     if (!ps) continue;
-    const a = w.api.GetLine(w.mid, id, false), lines = [];
-    const sh = a.Representation?.value ? w.api.GetLine(w.mid, a.Representation.value, false) : null;
-    for (const h of sh?.Representations || []) {
-      const r = w.api.GetLine(w.mid, h.value, false);
-      for (const it of r?.Items || []) {
-        const cs = w.api.GetLine(w.mid, it.value, false);
-        for (const ch of cs?.Elements || []) {
-          const pl = w.api.GetLine(w.mid, ch.value, false), flat = [];
-          for (const ph of pl?.Points || []) { const p = w.api.GetLine(w.mid, ph.value, false); const c = (p?.Coordinates || []).map((v) => Number(val(v)) * w.unitMm); flat.push(c[0], c[1]); }
-          if (flat.length >= 4) lines.push(flat);
+    const a = w.api.GetLine(w.mid, id, false), P = placementOf(w, a), guid = val(a.GlobalId);
+    const key = [guid, a.Representation?.value, P.x, P.y, P.angle].join(':');
+    let g = cache?.get(key);
+    if (!g) {
+      const c = Math.cos(P.angle * Math.PI / 180), s = Math.sin(P.angle * Math.PI / 180), lines = [], points = [];
+      const at = (ph) => { const p = w.api.GetLine(w.mid, ph.value, false), q = (p?.Coordinates || []).map((v) => Number(val(v)) * w.unitMm); return [P.x + c * q[0] - s * q[1], P.y + s * q[0] + c * q[1]]; };
+      const sh = a.Representation?.value ? w.api.GetLine(w.mid, a.Representation.value, false) : null;
+      for (const h of sh?.Representations || []) {
+        const r = w.api.GetLine(w.mid, h.value, false);
+        for (const it of r?.Items || []) {
+          const cs = w.api.GetLine(w.mid, it.value, false);
+          for (const ch of cs?.Elements || []) {
+            const pl = w.api.GetLine(w.mid, ch.value, false);
+            if (pl?.Coordinates) { points.push(at(ch)); continue; }
+            const flat = [];
+            for (const ph of pl?.Points || []) { const q = at(ph); flat.push(q[0], q[1]); }
+            if (flat.length >= 4) lines.push(flat);
+          }
         }
       }
+      g = { lines, points };
+      cache?.set(key, g);
     }
-    out.push({ id, guid: val(a.GlobalId), storey: so.get(id), name: String(val(a.Name) || ''), source: String(ps.Source || ''), lines });
+    const straight = ps.Straight === undefined || ps.Straight === null ? g.lines.length : Number(val(ps.Straight));
+    out.push({ id, guid, key, storey: so.get(id), name: String(val(a.Name) || ''), source: String(ps.Source || ''), lines: g.lines, points: g.points, straight, place: P });
   }
+  return out;
+}
+
+/** Move an underlay by (dx, dy) mm and turn it `angle` degrees (anticlockwise) about the plan point `about`: turned first, then moved. */
+export function moveUnderlay(guid, { dx = 0, dy = 0, angle = 0, about = null } = {}) {
+  return op((w) => {
+    const id = w.byGuid(guid);
+    if (!id) refuse('model.err.trace.gone');
+    const a = w.api.GetLine(w.mid, id, false), P = placementOf(w, a);
+    const o = about || [P.x, P.y], c = Math.cos(angle * Math.PI / 180), s = Math.sin(angle * Math.PI / 180), rx = P.x - o[0], ry = P.y - o[1];
+    w.movePlacement(a.ObjectPlacement.value, round(o[0] + c * rx - s * ry + dx), round(o[1] + s * rx + c * ry + dy), 0, P.angle + angle);
+    return { id: null, ids: [] };
+  });
+}
+
+/** The expressIDs of a model's drawing underlays (cheap: no geometry is read). */
+export function underlayIds(api, mid) {
+  const out = new Set();
+  try { for (const id of ids(api, mid, 'IFCANNOTATION')) if (String(val(api.GetLine(mid, id, false)?.ObjectType) || '') === 'Underlay') out.add(id); } catch (e) { /* a schema without annotations */ }
   return out;
 }
 

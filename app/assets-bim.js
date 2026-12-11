@@ -420,7 +420,7 @@ export function removeDocOp(guid, relGuid) {
 }
 
 // ---- CSV ----
-const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\r\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 export function assetsCsv(assets, { storeyName = () => '', head = null } = {}) {
   const H = head || Object.fromEntries(['kind', 'name', 'tag', 'cls', 'storey', 'guid', ...FIELDS, 'last', 'next', 'work', 'by', 'notes', 'asset', 'entry', 'document', 'location'].map((k) => [k, k]));   // the page passes `head` in the person's language
   const cols = ['kind', 'name', 'tag', 'cls', 'storey', 'guid', ...FIELDS, 'last', 'next', 'work', 'by', 'notes', 'location'];

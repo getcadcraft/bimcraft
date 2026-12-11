@@ -28,12 +28,12 @@ export function mountAddonsWire(ctx) {
   const planPick = ST.modelUi ? mountPlanPick(ST.modelUi) : null;   // 0.12.1 DOME.19: points picked on the plan for an add-on
   async function addonWrite(run, meta) {
     if (!ST.editor || ST.mode !== 'ifc') throw new Error('no IFC model is open');   // i18n-ignore: an add-on's error
-    if (!addonDraw) { const r = ST.editor.modelChange(run, { label: meta.label, verb: '' }); afterEdit(); return r; }
+    if (!addonDraw) { const r = ST.editor.modelChange(run, { label: meta.label, verb: '', ...(meta.by ? { by: meta.by } : {}) }); afterEdit(); return r; }
     const settle = async () => { const t0 = Date.now(); while ((addonDraw.S.busy || addonDraw.S.reloading || addonDraw.S.queue?.length) && Date.now() - t0 < 60000) await new Promise((r) => setTimeout(r, 50)); };
     await settle();
     let res = null, err = null;
     // the add-on's own throw rejects its promise; the Draw module only shows it on the status line (a keyed refusal, not a fault)
-    addonDraw.commit((ed) => { try { res = run(ed); return res; } catch (e) { err = e; throw Object.assign(new Error('model.err.failed'), { key: 'model.err.failed', fill: { why: meta.label + ': ' + (e.message || e) } }); } }, { label: meta.label, verb: '' });
+    addonDraw.commit((ed) => { try { res = run(ed); return res; } catch (e) { err = e; throw Object.assign(new Error('model.err.failed'), { key: 'model.err.failed', fill: { why: meta.label + ': ' + (e.message || e) } }); } }, { label: meta.label, verb: '', ...(meta.by ? { by: meta.by } : {}) });
     if (err) throw err;
     await settle();
     return res;
@@ -47,11 +47,18 @@ export function mountAddonsWire(ctx) {
     loadResult: () => (ST.mode === 'ifc' && ST.model ? ST.model : null),   // 0.11 SU.1816: the batches, for api.model.triangles
     name: () => ST.ifcName,
     selection: addonSelection,
-    select: (ids) => {
+    select: (ids, also = []) => {
       if (!ST.viewer || ST.mode !== 'ifc' || !ST.model) return;
-      ST.viewer.select(ids.map((id) => (ST.model.keyBase || 0) + Number(id)));
+      const key = (id) => (ST.model.keyBase || 0) + Number(id);
+      ST.viewer.select(ids.map(key), { also: also.map(key) });
       afterPick();
       if (ST.viewer.selection.size > 1) showMany(); else if (ST.viewer.selection.size) showProps(ST.viewer.selected); else clearProps();
+    },
+    // 0.14 MW.219 (api.model.frame): zoom to elements, opening the 3D view beside the plan when only the plan is shown (as Design checks' Show does)
+    frame: (ids) => {
+      if (!ST.viewer || ST.mode !== 'ifc' || !ST.model || !ids.length) return;
+      ST.modelUi?.need3d?.();
+      ST.viewer.frameKeys(ids.map((id) => (ST.model.keyBase || 0) + Number(id)));
     },
     // 0.12 DOME.11 (api.model.setVisible): the person's own Hide / Show through the viewer's visibility (assistants-wire.js has the viewer, the Model list and the guid index)
     setVisible: (guids, on) => (typeof window.bimcraftSetVisible === 'function' ? window.bimcraftSetVisible(guids, on) : 0),
@@ -61,7 +68,7 @@ export function mountAddonsWire(ctx) {
     write: addonWrite,   // 0.7 API 1.1 (mep-07): model.write, one undo step through the Draw module
     draw: addonDraw ? {   // api.draw (PR getcadcraft/bimcraft#22): the assistant's Draw tools for an add-on with the "draw" permission
       ed: () => (ST.mode === 'ifc' ? ST.editor : null),
-      apply: (label, run, prefix = '') => addonWrite(run, { label: prefix + label }),
+      apply: (label, run, prefix = '', by = null) => addonWrite(run, { label: prefix + label, ...(by ? { by } : {}) }),
     } : null,
     status: (text) => status(text),
     openIfc: (bytes, name) => open(new File([bytes], name), null),

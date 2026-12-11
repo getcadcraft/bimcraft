@@ -8,7 +8,7 @@
  *
  *   runDesignChecks(input, limits) → { findings, counted: { openings, rooms, stairs, ramps, floors }, skipped: [{ kind, n }] }
  *   finding = { id, group ('openings' | 'rooms' | 'stairs' | 'edges'), kind, level ('act' | 'look'), vars, figures: [{ id, value, unit
- *     ('mm' | 'm2' | 'ratio') }], guids: [GlobalId], storey }          words are the host's: dc.f.<kind>.title / .why
+ *     ('mm' | 'm2' | 'ratio') }], guids: [GlobalId], storey, basis (0.14 MW.595: basisOf) }          words are the host's: dc.f.<kind>.title / .why
  *
  * input = {
  *   walls:    [{ guid, storey, a, b, len, t, base, height, shaped, external?, building?, buildingName? }]            plan mm of the level; base = height of the wall's foot, model z
@@ -53,6 +53,23 @@ export function cleanLimits(raw = {}) {
     values[k] = n; from[k] = 'yours';
   }
   return { values, from, problems };
+}
+
+/**
+ * 0.14 MW.595: what each finding rests on. A kind with a typed-over limit rests on OUR starting figure ('ours'), or on the person's own ('yours' =
+ * the box holds their figure); a kind with no limit rests on a method (the model's geometry as drawn, or the spiral stair's labelled least going).
+ */
+export const BASIS_FIELD = {
+  nearend: 'endRoom', nearhead: 'topRoom', stairnarrow: 'stairWidth', riserhigh: 'stairRiser', treadshort: 'stairTread', stairhead: 'headroom', ramphead: 'headroom',
+  rampsteep: 'rampSlope', rampnarrow: 'rampWidth', edgesunk: 'guardDrop', edgelevel: 'guardDrop', edgeraised: 'guardDrop',
+  legshort: 'legShort', leglong: 'legLong', summax: 'sumMax', turnshort: 'turnDia', triangle: 'legShort', crossed: 'walkMin', nofurniture: 'people', trimissing: 'people', bathsshort: 'perBath', wcshort: 'perWc', bedsshort: 'people',
+};
+const BASIS_METHOD = { treadnarrow: 'spiral' };
+/** → { kind: 'ours', yours } | { kind: 'method', method } for a finding's kind; `from` = cleanLimits().from. Never null. */
+export function basisOf(kind, from = {}) {
+  const f = BASIS_FIELD[kind];
+  if (f) return { kind: 'ours', yours: from[f] === 'yours' };
+  return { kind: 'method', method: BASIS_METHOD[kind] || 'geometry' };
 }
 
 // ---------------------------------------------------------------------------------------------------------------- plan geometry
@@ -171,8 +188,10 @@ export function stairChecks(input, v) {
       if (s.riser > v.stairRiser + 0.5 && !has(s.guid, 'riser')) out.push(mk('stairs', 'riserhigh', 'look', s.guid, vars, [mm('riser', s.riser), mm('limit', v.stairRiser)], [s.guid]));
       if (s.tread < v.stairTread - 0.5 && !has(s.guid, 'tread')) out.push(mk('stairs', 'treadshort', 'look', s.guid, vars, [mm('tread', s.tread), mm('limit', v.stairTread)], [s.guid]));
     }
+    // 0.14 MW.523: a curved flight's narrow end (the inner edge), against the spiral stair's labelled least going (res-stair.js SPIRAL_LIMITS.treadMin)
+    if (s.narrow != null && s.narrow < s.narrowMin - 0.5) out.push(mk('stairs', 'treadnarrow', 'look', s.guid, vars, [mm('tread', s.narrow), mm('limit', s.narrowMin)], [s.guid]));
     const h = headroomOf(s, input.slabs || []);
-    if (h && h.height < v.headroom - 0.5) out.push(mk('stairs', 'stairhead', 'act', s.guid, { ...vars, over: h.slab.name }, [mm('clear', h.height), mm('limit', v.headroom)], [s.guid, h.slab.guid]));
+    if (h && h.height < v.headroom - 0.5 && !has(s.guid, 'headroom')) out.push(mk('stairs', 'stairhead', 'act', s.guid, { ...vars, over: h.slab.name }, [mm('clear', h.height), mm('limit', v.headroom)], [s.guid, h.slab.guid]));
   }
   for (const r of input.ramps || []) {
     const vars = { name: r.name };
@@ -312,9 +331,10 @@ export function bedroomChecks(input) {
 }
 
 export function runDesignChecks(input, limits = {}) {
-  const { values: v } = cleanLimits(limits);
+  const { values: v, from } = cleanLimits(limits);
   const rooms = roomChecks(input, v), beds = bedroomChecks(input);
   const findings = [...openingChecks(input, v), ...entryChecks(input), ...rooms.findings, ...beds.findings, ...stairChecks(input, v), ...edgeChecks(input, v)];
+  for (const f of findings) f.basis = basisOf(f.kind, from);   // 0.14 MW.595
   findings.sort((a, b) => (a.level === b.level ? 0 : a.level === 'act' ? -1 : 1));
   const shaped = new Set((input.walls || []).filter((w) => w.shaped).map((w) => w.guid));
   return {

@@ -1,9 +1,9 @@
 ---
 title: Lay out, save and export a schedule
-summary: Group a schedule, give it subtotals and totals, add a column read from a property, save it as a set-up in the file, and export it as a spreadsheet workbook (.xlsx), as text to paste into an online sheet, or as CSV. The office standard fills in what a schedule does not state.
+summary: Group a schedule, give it subtotals and totals, add columns read from a property or worked out by a formula, type or paste into its cells, save it as a set-up in the file, and export it as a spreadsheet workbook (.xlsx), as text to paste into an online sheet, or as CSV. The office standard fills in what a schedule does not state.
 section: tasks
 order: 21
-keywords: schedule layout, group by, subtotal, total, headings, office standard, default policies, set-up, door schedule by floor, fire rating, ironmongery, xlsx, workbook, online sheet, paste, csv, export, spreadsheet, elements, select from schedule, figure
+keywords: formula column, calculated column, edit schedule, type in schedule, paste into schedule, change marks, schedule layout, group by, subtotal, total, headings, office standard, default policies, set-up, door schedule by floor, fire rating, ironmongery, xlsx, workbook, online sheet, paste, csv, export, spreadsheet, elements, select from schedule, figure
 ---
 
 ## What you'll do
@@ -16,6 +16,46 @@ Turn a plain schedule into the one your office issues: grouped by level, type or
 2. Above the table, choose **Group by** (a column of the schedule, such as Level or Type, or **No grouping**) and **Totals** (**No totals**, **One total**, or **Subtotals and a total**). **As set** leaves the choice to the saved set-up or to the office standard.
 3. To add a column that is read from the elements, type a property or tag name under the table (for example `FireRating`, `Pset_DoorCommon.FireRating` or the name of a tag such as `Ironmongery`) and click **Add column**. BimCraft reads the element's own property sets first, then its type's. When no element has a value yet it says so; the column fills by itself once a value is set.
 4. Type a name (for example "Door schedule by floor") and click **Save as a set-up**. The set-up is kept in the building file and joins the Schedules list under its name. It follows every change of the model. **Remove this set-up** takes it out again. Both are one step in Undo.
+
+## Columns worked out by a formula
+
+Under the property columns, **Formula columns** adds a column that is worked out for each line, for example the glazed area of each door.
+
+1. Type a column name (for example `Area`) and a formula (for example `width * height`), then click **Add formula**. While you type, the line under the boxes says what is wrong with the formula, if anything.
+2. Click **Save as a set-up** to keep the formula columns in the building file. In a saved set-up, adding or removing a formula is saved at once, as one step in Undo. Click a formula in the list to put it back in the boxes and change it; **×** removes it.
+
+A formula can use:
+
+| | |
+|---|---|
+| Names | the columns of the schedule (the panel lists the names), property columns you have added, and formula columns above this one. A name with spaces goes in square brackets: `[Fire rating]` |
+| Arithmetic | `+ - * / ^` and brackets |
+| Tests | `= <> < <= > >=`, and `if(test, a, b)`, for example `if(width < 0.8, "narrow", "ok")` |
+| Functions | `min`, `max`, `round(x, places)`, `abs` |
+| Text | in quotes: `"narrow"` |
+
+**Units are carried through.** A length times a length is an area, an area times a length a volume, a length divided by a length a plain number. You can add, subtract and compare only things of the same kind; otherwise the panel says so, for example "adds a length to an area". The result has to be a number, a length, an area or a volume.
+
+**A plain number next to a length** (`width < 0.8`, `width + 0.05`) is read in the unit the panel names when you write the formula: millimetres, centimetres, metres, inches or feet. That unit is kept with the formula, so it works out the same if you later show the model in other units. You can also write the unit: `800 * mm`, `3 * ft`, `2 * inch`.
+
+Lengths, areas, volumes and counts are added up in subtotals and totals. Formula columns go into the CSV, the Excel workbook (as numbers) and onto drawing sheets: a saved set-up with formula columns is listed with the schedules in the sheet editor. A cell that cannot be worked out says why in short: `units?`, `÷0`, `not a number` or `error`.
+
+## Type in the schedule
+
+Where a line stands for one element, some cells can be typed in, and the change is the same as in Properties: the same checks, one step in Undo.
+
+| Cell | In |
+|---|---|
+| Mark | Doors, Windows |
+| Width, Height; Sill for windows | Doors, Windows |
+| Name and number | Rooms |
+| A property column | any schedule, on a line for one element |
+
+- Double-click a cell, or move to it and press **F2** or **Enter**. **Enter** saves, **Esc** leaves it as it was, **Tab** and **Shift+Tab** go to the next cell that can be typed in. The arrow keys move between cells when you are not typing.
+- Lengths are typed in the units the model is shown in.
+- A property value that comes from the element's type is marked in the cell's tooltip: typing there gives this element its own value and leaves the type alone. A property no element has yet is written to the standard set where there is one (`FireRating` of a door goes to `Pset_DoorCommon`), else to `CadCraft_Properties`.
+- **Paste:** copy cells in a spreadsheet, click the first cell to fill and press Ctrl+V (⌘V). The cells fill downwards and to the right, only where typing is allowed; the whole paste is one step in Undo, and a message says how many cells changed and why any were skipped.
+- A cell that cannot be typed in says why in its tooltip: a subtotal or a line for several elements, a figure worked out from the model, or something that is changed in Properties (such as the type).
 
 ## Click a figure to select what it came from
 

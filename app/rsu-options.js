@@ -37,7 +37,7 @@ export function mountRsuOptions(ctx) {
       if (flab && !root.querySelector('[data-res-tjibar]')) {
         const inp = el('input', { type: 'file', accept: '.json,.csv,application/json,text/csv', hidden: true, 'data-res-tjifile': '' });
         const nm = el('span', { className: 'bc-sub', 'data-res-tjiname': '' });
-        const btn = el('button', { type: 'button', className: 'bc-btn', 'data-res-tjiload': '' }, t('tji.load'));
+        const btn = el('button', { type: 'button', className: 'bc-btn btn-line btn-xs-cc', 'data-res-tjiload': '' }, t('tji.load'));
         const bar = el('label', { 'data-res-tjibar': '', hidden: true }, nm, ' ', btn, inp);
         flab.after(bar);
         btn.addEventListener('click', () => inp.click());
@@ -107,7 +107,7 @@ export function mountRsuOptions(ctx) {
         if (e.target.value === 'spiral' && R.stair.width === STAIR_DEFAULTS.width) R.stair.width = SPIRAL_DEFAULTS.width;
         else if (e.target.value !== 'spiral' && R.stair.width === SPIRAL_DEFAULTS.width) R.stair.width = STAIR_DEFAULTS.width;
         if (sw) sw.value = L(R.stair.width);
-        if (ctx.A.S.tool === 'stair' && ctx.A.root.querySelector('[data-model-hint]')) ctx.A.root.querySelector('[data-model-hint]').textContent = t(e.target.value === 'spiral' ? 'comforts.hint.spiral' : 'res.hint.stair');
+        if (ctx.A.S.tool === 'stair' && ctx.A.root.querySelector('[data-model-hint]')) ctx.A.root.querySelector('[data-model-hint]').textContent = t(e.target.value === 'spiral' ? 'comforts.hint.spiral' : e.target.value === 'curved' ? 'res.hint.curved' : 'res.hint.stair');
       });
       sw?.addEventListener('change', () => { const mm = parseLen(sw.value, ctx.A.units()); if (mm >= 500) R.stair.width = mm; else ctx.A.host.status(t('res.err.stairwidth'), true); sw.value = L(R.stair.width); ctx.A.drawOverlay(); });
       root.querySelector('[data-res-rlkind]')?.addEventListener('change', (e) => { R.rail.kind = e.target.value; R.rail.height = e.target.value === 'handrail' ? 36 * 25.4 : e.target.value === 'fence' ? 1800 : e.target.value === 'halfwall' ? HALF_DEFAULTS.height : RAIL_DEFAULTS.height; const rh = root.querySelector('[data-res-rlheight]'); if (rh) rh.value = L(R.rail.height); fenceRow(); });
@@ -120,6 +120,7 @@ export function mountRsuOptions(ctx) {
       const fenceRow = () => { const h = root.querySelector('[data-res-halfwall]'); if (h) { h.hidden = R.rail.kind !== 'halfwall'; const i = h.querySelector('[data-res-hwthick]'); if (i && document.activeElement !== i) i.value = L(R.rail.thickness); }
          const g = root.querySelector('[data-res-fence]'); if (g) g.hidden = R.rail.kind !== 'fence'; if (R.rail.kind === 'fence' && !R.rail.types) fillFenceTypes(); };
       root.querySelector('[data-res-flstyle]')?.addEventListener('change', (e) => { R.rail.style = e.target.value; });
+      root.querySelector('[data-res-flterrain]')?.addEventListener('change', (e) => { R.rail.terrain = e.target.value; });   // MW.516
       const ft = root.querySelector('[data-res-fltype]'), ff = root.querySelector('[data-res-flfile]');
       ft?.addEventListener('change', async () => {
         const v = ft.value;

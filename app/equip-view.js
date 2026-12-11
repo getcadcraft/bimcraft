@@ -24,7 +24,7 @@ export function renderEquipment(container, list, { sheetName, onShow, onCsv, int
 
   const select = el('select', { className: 'select-cc', id: 'bc-equip-on', 'aria-label': t('equip.which') },
     choices.map(([v, label, n]) => el('option', { value: v }, t('equip.option', { label, count: num(n) }))));
-  const search = el('input', { type: 'search', className: 'bc-equip-search', placeholder: t('equip.filter.placeholder'), 'aria-label': t('equip.filter.label') });
+  const search = el('input', { type: 'search', className: 'bc-equip-search field-cc', placeholder: t('equip.filter.placeholder'), 'aria-label': t('equip.filter.label') });
   const csv = el('button', { type: 'button', className: 'btn-line btn-sm-cc', onClick: () => onCsv(shown(), labelOf(pick), pick) },
     el('i', { className: 'bi bi-filetype-csv', 'aria-hidden': 'true' }), ' ' + t('qto.csv'));
   const count = el('p', { className: 'bc-muted bc-equip-count', 'aria-live': 'polite' });

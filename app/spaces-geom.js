@@ -13,7 +13,8 @@ import { modelOf } from './annoscale.js';   // 0.10 BK.10: paper height x drawin
  *   faceFromOutline(wall, outline, face) → [a, b]   the same, taken from the wall's JOINED outline (its corners mitred into its
  *                              neighbours), so the faces of walls that meet at a corner meet there too; falls back to lineOnFace
  *   sideOf(wall, p) → 'left' | 'right'   which side of the wall's centre line p is on
- *   tagLines(target, { area }) → [text…]   what a tag says: number, name, area (lines with nothing to say are left out)
+ *   tagLines(target, { area, size, second }) → [text…]   what a tag says: number, name, then area / size / both / nothing as `second` says (lines with nothing to say are left out)
+ *   roomSize(poly) → { w, d, angle } | null · sizeText(poly, fmt) → '9 m × 7 m'   the box round a room along its main axes (0.14 #2595)
  *   tagSize(lines, paperHeight, scale) → { h, w, hgt, gap }   the tag's box in model mm: text paperHeight mm tall ON PAPER at 1 : scale
  *   nextNumber(text) → text   "101" → "102", "A-09" → "A-10", "Lobby" → "Lobby" (a number with no digits at its end stays)
  *   zOverlap(a0, a1, b0, b1) → bool   do two height ranges share more than a touch (1 mm)
@@ -128,8 +129,39 @@ export function sideOf(wall, p) {
   return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) >= 0 ? 'left' : 'right';
 }
 
-export function tagLines(target, { area = '' } = {}) {
-  return [target?.number, target?.name, area].map((x) => String(x ?? '').trim()).filter(Boolean);
+/** 0.14 (#2595): what a room tag says after the number and the name: its area (as always), its size, both, or nothing. Kept on the tag (CadCraft_Tag.Lines). */
+export const TAG_LINES = ['area', 'size', 'both', 'none'];
+export const cleanTagLines = (v) => (TAG_LINES.includes(v) ? v : 'area');
+/**
+ * The size of a room for its tag: the box round its outline along its main axes. The main axis is the direction of the outline's longest
+ * edge, turned into the quarter next to the plan's X; width runs along it, depth across it. A rectangle on the plan's axes gives its X and Y
+ * extent; a room that is not a rectangle gives the box round it. → { w, d, angle (radians) } | null
+ */
+export function roomSize(poly) {
+  const p = (Array.isArray(poly) ? poly : []).filter((q) => Array.isArray(q) && Number.isFinite(q[0]) && Number.isFinite(q[1]));
+  if (p.length < 3) return null;
+  let best = 0, ang = 0;
+  for (let i = 0; i < p.length; i++) {
+    const a = p[i], b = p[(i + 1) % p.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (l > best + 1e-9) { best = l; ang = Math.atan2(b[1] - a[1], b[0] - a[0]); }
+  }
+  if (!(best > 0)) return null;
+  const q = Math.PI / 2;
+  let a = ((ang % q) + q) % q;
+  if (a > q / 2) a -= q;
+  const c = Math.cos(a), s = Math.sin(a);
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const [x, y] of p) { const u = x * c + y * s, v = -x * s + y * c; x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, v); y1 = Math.max(y1, v); }
+  return { w: x1 - x0, d: y1 - y0, angle: a };
+}
+/** "9 m × 7 m": the room's size, each length written by fmt(mm) in the project's unit. '' when the outline is not known. */
+export function sizeText(poly, fmt) {
+  const r = roomSize(poly);
+  return r && r.w > 0 && r.d > 0 ? fmt(r.w) + ' × ' + fmt(r.d) : '';
+}
+export function tagLines(target, { area = '', size = '', second = 'area' } = {}) {
+  const k = cleanTagLines(second), extra = k === 'area' ? [area] : k === 'size' ? [size] : k === 'both' ? [area, size] : [];
+  return [target?.number, target?.name, ...extra].map((x) => String(x ?? '').trim()).filter(Boolean);
 }
 /** Text paperHeight mm tall on paper is paperHeight × scale mm in the model. Lines sit 1.5 heights apart; a letter is taken as 0.6 of the height wide. */
 export function tagSize(lines, paperHeight = 2.5, scale = 100) {

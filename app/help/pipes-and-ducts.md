@@ -3,7 +3,7 @@ title: Pipes and ducts
 summary: Draw pipe and duct runs on the plan by their center lines; the elbows, tees, reducers and transitions are made for you, the runs belong to systems with connected ports in the IFC file, and they show in plans, schedules and the takeoff.
 section: tasks
 order: 36
-keywords: flexible duct, flex duct, round duct, duct type, pipe, pipes, piping, plumbing, duct, ducts, ductwork, hvac, mep, mechanical, elbow, tee, reducer, transition, fitting, fittings, valve, valves, gate valve, ball valve, globe valve, check valve, riser, slope, drain, sanitary, storm, vent, cold water, hot water, chilled water, heating, gas, fire protection, supply air, return air, exhaust, system, systems, port, ports, connector, connectors, fixture, fixtures, plumbing fixture, basin, sink, toilet, water closet, lavatory, kitchen sink, shower, laundry tub, fixture units, uhc, dfu, size the drains, drain sizing, building drain, branch, ramal, coletor, airflow, cfm, friction, equal friction, sizing, schedule, takeoff, nbr, nbr 5648, nbr 5688, nbr 8160, pvc soldável, esgoto, dn
+keywords: flexible duct length, radiator valve, trv, lockshield, flexible duct, flex duct, round duct, duct type, pipe, pipes, piping, plumbing, duct, ducts, ductwork, hvac, mep, mechanical, elbow, tee, reducer, transition, fitting, fittings, valve, valves, gate valve, ball valve, globe valve, check valve, riser, slope, drain, sanitary, storm, vent, cold water, hot water, chilled water, heating, gas, fire protection, supply air, return air, exhaust, system, systems, port, ports, connector, connectors, fixture, fixtures, plumbing fixture, basin, sink, toilet, water closet, lavatory, kitchen sink, shower, laundry tub, fixture units, uhc, dfu, size the drains, drain sizing, building drain, branch, ramal, coletor, airflow, cfm, friction, equal friction, sizing, schedule, takeoff, nbr, nbr 5648, nbr 5688, nbr 8160, pvc soldável, esgoto, dn
 ---
 
 ## What you'll do
@@ -35,6 +35,8 @@ The first list in the pipe bar is the model's **plumbing standard**: **US (IPC, 
 ## Flexible duct
 
 In the Duct tool's bar, the Shape list now has **Flexible round** next to Round, Rectangular and Flat oval. Pick it, type the diameter and click the run as for any duct; a run that starts on a diffuser or grille neck takes the neck's size and stays flexible when the neck is round. The turns are smooth sweeps at one diameter of radius, not rigid elbows, and the body is drawn lighter than a rigid duct so you can tell them apart in 3D. Flexible duct has its own roughness (3 mm, fully extended) in the pressure-loss figures and in Size it, so it loses more pressure than the same size in sheet metal. It is listed as Flexible in the duct schedule with its length, and the duct cut list counts each run as one length instead of 1.5 m pieces. In the IFC file it is an IfcDuctSegment of type FLEXIBLESEGMENT.
+
+A flexible duct longer than the model's limit is warned about: pick it and Properties says so, and {{ui:Check connections}} lists it. The limit is {{ui:Longest flexible duct (this model)}} in that run's Properties: 1.5 m (5 ft in a model in inches or feet) until you change it, saved in the model; 0 turns the warning off. The starting number is a limit many specifications use, not a code requirement BimCraft has checked: set the one your code or specification asks for.
 
 ## Plumbing fixtures
 
@@ -70,9 +72,21 @@ The fittings and valves are generic: drawn from the pipe or duct size, not from 
 
 While drawing, type a new height in **At** and press {{key:Enter}}: the run goes straight up or down at the last corner, with an elbow at each end. A riser can go up into the level above. Each level shows the parts of a run its view range reaches, with **UP** or **DN** at the riser.
 
-## Drains and their slope
+## Slopes
 
 Sanitary and storm drains start at the smallest slope the International Plumbing Code allows for their size: 1/4 in. per foot up to 2-1/2 in., 1/8 in. per foot from 3 to 6 in., 1/16 in. per foot from 8 in. Brazilian PVC drain pipe starts at the slope of NBR 8160: 2 % up to DN 75, 1 % from DN 100. Type another slope in the bar or in Properties: `1/4"/ft`, `2 %` or `1:50`. The run falls from its first point, so draw drains in the direction they flow. The plan shows the fall and an arrow. Properties warns when a drain is flatter than the code's minimum.
+
+Any run can fall, not only drains: a pipe, a duct or a cable tray. A run falls from its first end along its horizontal length, and the plan shows the fall and an arrow on every sloped run. In Properties:
+
+- **Slope**: type a ratio (1:50), a percent (2 %) or a fall per length (1/4"/ft). A new run is level unless it is a drain.
+- **Height of the first end** and **Height of the second end**: type the two heights and the slope is worked out from them. The second end cannot be higher than the first.
+- **Slope from**: the end that keeps its height when you change the slope: the first end, the second end or the middle.
+
+Schedules and takeoff measure a sloped run along its slope. A rectangular duct stays upright.
+
+### Slope again from the outlet
+
+After a drainage layout has been edited, **Slope again from the outlet** in a sanitary drain's Properties puts every sanitary drain back on a fall, working from the outlet upward. The outlet keeps its height; each run falls at its present slope or the minimum for its size, whichever is larger, and each branch joins the main at the main's height there. Tick **Use the minimum everywhere** to set exactly the minimum. When the system has more than one outlet, BimCraft asks for the outlet. It is worked out on a copy first: if a run would end above the fixture it serves, nothing changes and each run is listed with the height it needs and the height there is. It is one undo step. Nothing here claims that a design meets a code.
 
 ## Size the drains by fixture units
 
@@ -90,10 +104,12 @@ The tables are those of horizontal drains. Stacks, vents and storm drains are no
 
 ## Valves
 
-1. Choose {{ui:Valve}} and the kind: gate, ball, globe or check.
+1. Choose {{ui:Valve}} and the kind: gate, ball, globe or check, or for a radiator the thermostatic radiator valve (TRV) or the lockshield valve.
 2. Click on a pipe where it goes. The pipe is cut round it and the valve is connected to both sides.
 
 Properties of the run lists its valves, each with {{ui:Remove}}.
+
+A gas pipe can carry a **gas pressure regulator** (kind {{ui:Gas pressure regulator}}); its outlet pressure is typed in the Gas tab of the Calculations pane. Equipment with a gas connection (a boiler, a range, a heater, or the {{ui:Gas meter}}) takes its gas input, least inlet pressure or delivery pressure there too. See [Size pipes and ducts, check cable fill and lighting](topic:mep-calculations).
 
 More valve kinds, a strainer, dampers on ducts, your own pipe specs and manufacturers' families: see [Pipe specs, valves, dampers and manufacturers' families](topic:pipe-specs).
 

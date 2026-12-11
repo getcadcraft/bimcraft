@@ -76,5 +76,10 @@
   "preview.label": "Afficher les propositions du scan",
   "preview.clear": "Effacer les propositions du scan",
   "accept.label": "Murs, ouvertures et planchers d'après un scan",
-  "disclaimer": "Ce sont des propositions issues d'un scan, à vérifier sur le bâtiment. Seules les pièces orthogonales sont lues. Une ombre dans le scan ressemble à une ouverture, et un mur vu d'un seul côté n'a pas d'épaisseur mesurable. Ce n'est pas un relevé."
+  "disclaimer": "Ce sont des propositions issues d'un scan, à vérifier sur le bâtiment. Seules les pièces orthogonales sont lues. Une ombre dans le scan ressemble à une ouverture, et un mur vu d'un seul côté n'a pas d'épaisseur mesurable. Ce n'est pas un relevé.",
+  "act.proposeall": "Proposer tous les niveaux",
+  "sec.ceilings": "Plafonds",
+  "col.ceiling": "Plafond",
+  "done.proposeall": "{n} niveaux lus : {w} murs, {o} ouvertures, {f} dalles et {c} plafonds proposés. Rien n'est encore dessiné.",
+  "all.note": "Accepter les cases cochées dessine les {n} niveaux en une seule étape d'annulation. Choisissez un niveau ci-dessus pour vérifier ses propositions."
 }

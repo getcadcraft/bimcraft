@@ -23,6 +23,7 @@ import { loopAt, ceilingLoop, area as loopArea } from './model-rooms.js';
 import { op } from './model-ops.js';
 import { val } from './ifc-util.js';
 import { wallSide, outlineArea } from './quantities/rules.js';
+import { openingArea, readHead } from './opening-heads.js';   // MW.266
 import { junctionCuts, cutFor } from './quantities/junctions.js';
 import { isDefault, methodRule } from './quantities/methods.js';
 import { readMethodSetting, writeMethodSetting, MM } from './quantity-method.js';
@@ -67,7 +68,7 @@ export function requantifyWalls(w, storey, walls, host = w.hostIndex(), setting 
       const q = w.readPset(o, OPENING_PSET);
       if (!q) continue;
       const ow = Number(q.Width) * w.unitMm, oh = Number(q.Height) * w.unitMm;
-      if (ow > 0 && oh > 0) openings.push({ width: ow, height: oh });
+      if (ow > 0 && oh > 0) openings.push(readHead(w, o) ? { area: openingArea(w, o, ow, oh) } : { width: ow, height: oh });   // MW.266
     }
     const m = rule ? wallSide({ gross, openings, rule, cut: cutFor(cuts, wall.id, rule.junction).area }) : wallSide({ gross, openings });
     n += put(w, wall.id, SETS[0], [['NetSideArea', 'area', m.net]], rule ? method.id : null);

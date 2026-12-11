@@ -6,13 +6,14 @@
  */
 import { createResinPanel } from './printresin/rs-panel.js';
 import { zipStored } from './printresin/rs-zip.js';
+import { showResinFile } from './printresin/rs-view.js';
 
 export function activate(api) {
   const t = (k, v) => api.t(k, v);
   const panel = createResinPanel({ t, formats: () => window.ccResinFormats || [], tools: () => window.ccResinTools || [] });
   const def = { id: 'resin', label: t('label'), build: (ctx) => panel.build(ctx) };
   (window.ccPrintBlocks ||= []).push(def);
-  window.ccResin = { zipStored };
+  window.ccResin = { zipStored, t, view: (info, o = {}) => showResinFile(info, { t, ...o }) };   // CVT.3: view() is the layer viewer the printer add-ons open resin files in
   dispatchEvent(new Event('cc-print-slicers'));
   api.onDeactivate(() => {
     const at = window.ccPrintBlocks.indexOf(def);

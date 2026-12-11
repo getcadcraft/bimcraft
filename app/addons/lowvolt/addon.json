@@ -1,7 +1,7 @@
 {
   "id": "lowvolt",
   "name": "Low-voltage calculation",
-  "version": "0.12.1",
+  "version": "0.12.2",
   "apps": [
     "cadcraft",
     "bimcraft"

@@ -13,8 +13,10 @@ import { t } from './i18n.js';
 import { el } from './ui-util.js';
 import { ModelWriter } from './model-write.js';
 import { placedItems, moveItems } from './model-move.js';
+import { readBlocks, pullFor, joinOp, releaseOp, rowOf, joinedTo } from './block-connect.js';   // 0.14 MW.447: connectors on placed blocks
+import { current as snapNow } from './snap-core.js';
 import { fmtLen, parseLen, parsePitch, fmtPitch, isMetric } from './model-units.js';
-import { interiorView, viewNotes, openingFacts, interiorSheet, ROOM_SIDES } from './comforts-views.js';
+import { interiorView, viewNotes, openingFacts, nicheFacts, interiorSheet, ROOM_SIDES } from './comforts-views.js';
 import { modelTriangles } from './res-views.js';
 import { setPdf, sheetSvg } from './res-sheets.js';   // read only: the drawing set's own PDF and preview writers
 import { snapshotModel, loopsOf } from './model-ops.js';
@@ -75,9 +77,24 @@ export function mountComforts(modelUi) {
     }
     const want = [it.x + p[0] - d.from[0], it.y + p[1] - d.from[1]];
     const s = A.snapFrom(want, e, [it.x, it.y]);
+    // 0.14 MW.447: a connector of the dragged item within reach of a matching free one pulls it there, turned to fit; it beats the object snaps; Alt = free
+    const me = d.blocks?.items.find((x) => x.guid === it.guid), reach = snapNow().reach;
+    if (me?.connectors.length && reach > 0 && !e?.altKey) {
+      const r = pullFor(d.blocks, { guid: it.guid, connectors: me.connectors, x: s.p[0], y: s.p[1], rot: it.rot, z: it.z, storey: it.storey }, reach, 'plan');
+      if (r) return { x: r.placement.x, y: r.placement.y, rot: r.placement.rot, z: r.placement.z, snap: { kind: 'connector', p: r.mark }, pull: r };
+    }
     return { x: s.p[0], y: s.p[1], rot: it.rot, snap: s };
   }
-  const commitMove = (it, to, verb) => A.commit(moveItems([{ guid: it.guid, ...to }]), { label: it.name || t('comforts.item'), verb: t(verb), select: [A.kb() + it.id] });
+  const blocksState = () => { const w = writer(); try { return w ? readBlocks(w) : { items: [], joins: [] }; } catch (err) { console.error(err); return { items: [], joins: [] }; } };
+  const commitMove = (it, to, verb, pull = null) => {
+    const move = moveItems([{ guid: it.guid, x: to.x, y: to.y, rot: to.rot, ...(Number.isFinite(to.z) ? { z: to.z } : {}), ...(to.drot !== undefined ? { drot: to.drot } : {}) }]);
+    // a drop on a connector: the move and the join are one change (one undo step)
+    const op = !pull ? move : (ed) => {
+      const r1 = move(ed), r2 = joinOp([{ a: { item: it.guid, connector: pull.connector }, b: { item: pull.to.item, connector: pull.to.connector } }])(ed);
+      return { ...r1, journal: A.mergeJournals(r1.journal, r2.journal) };
+    };
+    return A.commit(op, { label: it.name || t('comforts.item'), verb: t(verb), select: [A.kb() + it.id] });
+  };
 
   // ---------------------------------------------------------------------------------------- dormers
   /** The roofs on the level shown and the dormers on them, with their plan shapes (read once per model state). */
@@ -147,7 +164,7 @@ export function mountComforts(modelUi) {
     const pl = w.placements(), its = placedItems(w, lv.id).map((p) => { const r = pl.find((x) => x.id === p.id); return { tag: p.itemNumber, at: [p.x, p.y], z: p.z, h: Number(r?.equipment?.Height || 0) * w.unitMm || 900 }; });
     const fmt = (mm) => fmtLen(mm, A.units());
     const name = [room.number, room.name].filter(Boolean).join(' ');
-    const views = ROOM_SIDES.map((side) => { const view = interiorView(els, { poly: loop.poly, name }, side, { height }); return { side, view, notes: viewNotes(view, { kind: 'interior', openings: facts, items: its, fmt, unit: A.units() }) }; });
+    const views = ROOM_SIDES.map((side) => { const view = interiorView(els, { poly: loop.poly, name }, side, { height }); return { side, view, notes: viewNotes(view, { kind: 'interior', openings: facts, niches: nicheFacts((data.niches || []).filter((n) => n.storey === lv.id), data.walls, wallGeom), items: its, fmt, unit: A.units() }) }; });
     const paper = isMetric(A.units()) ? 'a3' : 'tabloid';
     const sheet = interiorSheet({ name }, views, { paper, units: A.units(), project: String(A.host.fileName?.() || '').replace(/\.ifc$/i, ''), date: new Date().toISOString().slice(0, 10) });
     return { sheet, paper, name, views };
@@ -222,7 +239,8 @@ export function mountComforts(modelUi) {
         for (const l of lines) o.lines.push([...T(l[0], l[1]), ...T(l[2], l[3])]);
         o.dashed.push([it.x, it.y, d.at.x, d.at.y]);
         o.hud = { p: d.kind === 'rot' ? rotGrip({ ...it, rot: d.at.rot }, reach) : [d.at.x, d.at.y], text: d.kind === 'rot' ? t('comforts.mv.turn', { deg: Math.round(((d.at.rot % 360) + 360) % 360) }) : t('comforts.mv.by', { d: fmtLen(Math.hypot(d.at.x - it.x, d.at.y - it.y), A.units()) }) };
-        if (d.at.snap && d.at.snap.kind !== 'free') o.snap = { p: [d.at.x, d.at.y], kind: d.at.snap.kind };
+        if (d.at.pull) o.snap = { p: d.at.pull.mark, kind: 'connector' };   // 0.14 MW.447: the mark on the pair
+        else if (d.at.snap && d.at.snap.kind !== 'free') o.snap = { p: [d.at.x, d.at.y], kind: d.at.snap.kind };
       }
     },
     down(p, e) {
@@ -230,7 +248,7 @@ export function mountComforts(modelUi) {
       if (!it || !A.pv()) return false;
       const tol = A.pv().pxToMm(9), { reach } = linesOf(it), rg = rotGrip(it, reach);
       if (Math.hypot(p[0] - rg[0], p[1] - rg[1]) <= tol) { C.drag = { kind: 'rot', item: it, from: p }; return true; }
-      if (Math.hypot(p[0] - it.x, p[1] - it.y) <= tol || A.pv().hit(e.clientX, e.clientY) === A.kb() + it.id) { C.drag = { kind: 'move', item: it, from: p }; return true; }
+      if (Math.hypot(p[0] - it.x, p[1] - it.y) <= tol || A.pv().hit(e.clientX, e.clientY) === A.kb() + it.id) { C.drag = { kind: 'move', item: it, from: p, blocks: blocksState() }; return true; }
       return false;
     },
     drag(p, e) { if (C.drag) C.drag.at = dragTo(C.drag, p, e); },
@@ -238,9 +256,9 @@ export function mountComforts(modelUi) {
       const d = C.drag;
       C.drag = null;
       if (!d || cancel || moved <= 4 || !d.at) return;
-      const to = { x: d.at.x, y: d.at.y, rot: d.at.rot };
+      const to = { x: d.at.x, y: d.at.y, rot: d.at.rot, ...(Number.isFinite(d.at.z) ? { z: d.at.z } : {}) };
       if (Math.hypot(to.x - d.item.x, to.y - d.item.y) < 0.5 && Math.abs(to.rot - d.item.rot) < 1e-6) return;
-      commitMove(d.item, to, d.kind === 'rot' ? 'comforts.verb.turned' : 'model.verb.moved');
+      commitMove(d.item, to, d.kind === 'rot' ? 'comforts.verb.turned' : 'model.verb.moved', d.at.pull || null);
     },
     key(e, low) {
       if (low !== 'r' || e.shiftKey) return false;
@@ -280,6 +298,21 @@ export function mountComforts(modelUi) {
         r.addEventListener('change', () => { const v = Number(String(r.value).replace(',', '.')); if (Number.isFinite(v)) A.commit(moveItems([{ guid: it.guid, rot: v }]), meta(title)); else r.value = r.defaultValue; });
         r.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); r.blur(); } if (e.key === 'Escape') { r.value = r.defaultValue; r.blur(); } });
         kit.field(t('comforts.mv.rot'), r);
+      }
+      if (its.length === 1) {   // 0.14 MW.447: the item's connectors, what it is joined to, Select row and Release
+        const bs = blocksState(), me = bs.items.find((x) => x.guid === its[0].guid);
+        if (me?.connectors.length) {
+          const mine = joinedTo(bs, me.guid), nameOf = (g) => bs.items.find((x) => x.guid === g)?.name || '';
+          kit.field(t('block.props.connectors'), el('span', { 'data-mp-connectors': '' }, me.connectors.map((c) => c.name + ' (' + c.kind + ')').join(', ')));
+          kit.field(t('block.props.joined'), el('span', { 'data-mp-joined': '' }, mine.length ? mine.map((j) => { const o = j.a.item === me.guid ? j.b : j.a, m = j.a.item === me.guid ? j.a : j.b; return m.connector + ' ' + t('block.props.to') + ' ' + nameOf(o.item) + ' ' + o.connector; }).join('; ') : t('block.props.none')));
+          if (mine.length) {
+            kit.field('', kit.button(t('block.row.select'), 'data-mp-selectrow', () => {
+              const keys = rowOf(bs, me.guid).map((g) => A.kb() + bs.items.find((x) => x.guid === g).id);
+              A.host.select(keys); A.host.status?.(t('block.row.selected', { n: keys.length }));
+            }));
+            kit.field('', kit.button(t('block.row.release'), 'data-mp-release', () => A.commit(releaseOp(me.guid), { label: title, verb: t('block.release.verb'), select: kit.keys })));
+          }
+        }
       }
       kit.field('', kit.button(t('comforts.mv.turn90'), 'data-mp-itemturn', () => A.commit(moveItems(its.map((it) => ({ guid: it.guid, drot: 90 }))), { ...meta(title), verb: t('comforts.verb.turned') })));
       kit.rows.push(el('dt', { className: 'bc-mp-wide' }, ''), el('dd', { className: 'bc-mp-wide bc-sub' }, t('comforts.mv.note')));

@@ -24,6 +24,8 @@ Every level's plan shows the site outline as a property line.
 
 With {{ui:Site}} on, type the building's **X** and **Y** on the site and its **Turn** in degrees, or click {{ui:Place the building by a click}} and click where the building's origin goes. Everything in the building (levels, walls, grids, all you drew) moves with it; the site and its outline stay. The plans keep showing each level square to the building.
 
+A connected assistant can read the site, its building line and servitudes, and place the building on it for you; see [Use with AI assistants](topic:assistants).
+
 ## Building lines and servitudes
 
 Building lines and servitudes (easements, rights of way) are drawn on the site as constraints. They **warn, they never block**: a wall over one is drawn as you asked, and a warning naming the wall and the line or servitude appears in Problems. Move the wall back and the warning clears. A warning can be accepted with a reason (a relaxation the authority granted, for example).
@@ -46,7 +48,7 @@ In the {{ui:Levels}} panel, {{ui:Add a level on top}} adds one, {{ui:Add a level
 
 Walls that run to the level above follow it, as do columns and ramps.
 
-{{ui:Copy this level…}} (same panel) copies what is drawn on the level you are looking at to another level or to a new level on top, so a floor plan can go up the building in one step. See [Draw walls](topic:draw-walls).
+{{ui:Copy this level…}} (same panel) copies what is drawn on the level you are looking at to another level or to a new level on top, so a floor plan can go up the building in one step. See [Draw walls](topic:draw-walls). To copy only what you pick, to several levels at once (in the lab build, 0.14), see [Copy to levels](topic:copy-paste#copy-to-levels).
 
 ## Draw on a level
 

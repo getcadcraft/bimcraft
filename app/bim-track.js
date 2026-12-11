@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+import { activeTurn } from './plan-turn.js';   // MW.246
 /**
  * bim-track.js — object snap tracking on the plan (0.12, suggestion #1976): rest the pointer on a snap point (a wall end or face
  * corner, a middle, a grid crossing, a scanned point) and it is acquired; then dotted lines run through it square to the plan
@@ -76,7 +77,7 @@ export function makeTracker({ on = false, delay = 400, max = 7, redraw = () => {
       if (res && TRACK_FROM.includes(res.kind)) { watch(res.p); tr.hit = null; return res; }
       watch(null);
       if (shift || !tr.acquired.length) { tr.hit = null; return res; }
-      const h = trackAt(tr.acquired, p, { tol, base: from });
+      const h = trackAt(tr.acquired, p, { tol, base: from, start: -activeTurn() * Math.PI / 180 });   // MW.246: tracking lines run with the page
       tr.hit = h;
       return h ? { p: h.p, kind: 'track', track: h } : res;
     },
@@ -99,7 +100,7 @@ export function makeTracker({ on = false, delay = 400, max = 7, redraw = () => {
         (o.dashed = o.dashed || []).push([R.from[0], R.from[1], R.from[0] + Math.cos(R.ang) * d, R.from[1] + Math.sin(R.ang) * d]);
       }
       if (h.kind === 'one') {
-        let deg = Math.round(h.ang * 180 / Math.PI) % 360; if (deg < 0) deg += 360;
+        let deg = Math.round(h.ang * 180 / Math.PI + activeTurn()) % 360; if (deg < 0) deg += 360;
         const text = label(fmt(h.d), deg);
         o.hud = o.hud ? { ...o.hud, text: o.hud.text + '\n' + text } : { p: h.p, text };
       }

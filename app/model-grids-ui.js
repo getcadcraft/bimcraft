@@ -127,7 +127,7 @@ export function mountGrids(modelUi) {
       const by = caught ? (s0.p[0] - D.from[0]) * n[0] + (s0.p[1] - D.from[1]) * n[1] : Math.round(raw / 10) * 10;
       return { a: [ax.a[0] + n[0] * by, ax.a[1] + n[1] * by], b: [ax.b[0] + n[0] * by, ax.b[1] + n[1] * by], by, snap: caught ? s0 : null };
     }
-    const q = snap(p, e);
+    const q = A.snapAt(p, e, D.end === 'a' ? ax.b : ax.a).p;   // 0.14 #2596: tracking lines (F11), also from the line's other end
     return D.end === 'a' ? { a: q, b: ax.b } : { a: ax.a, b: q };
   }
   /** The layout from the dialog with its first crossing at p. */
@@ -433,7 +433,11 @@ export function mountGrids(modelUi) {
       // Height: typed once, every picked column ends up that tall (one following its level gets the offset that makes it so)
       kit.field(t('model.col.height'), kit.lenInput(same((c) => c.h) ? c0.h : NaN, 'data-mp-colheight', (mm) => runEach((c) => (c.topLevel ? { topOffset: c.topOffset + mm - c.h } : { height: mm })), { min: 300 }));
       // 0.12 FX.478: where the column starts (from its level; negative = below it) and, under a level, how far its top is from it
-      kit.field(t('struct.col.baseoffset'), kit.lenInput(same((c) => c.baseOffset || 0) ? (c0.baseOffset || 0) : NaN, 'data-mp-colbase', (mm) => run({ baseOffset: mm }), { any: true }));
+      {   // MW.516: Base: At the level | On the ground (the base is the finished ground under the column, kept right when the ground changes)
+        const sameG = cs.every((c) => !!c.onGround === !!c0.onGround), baseOpts = [['level', t('model.col.base.level')], ['ground', t('model.col.base.ground')]];
+        kit.field(t('model.col.base'), kit.select(sameG ? baseOpts : [['', t('model.prop.mixed')], ...baseOpts], sameG ? (c0.onGround ? 'ground' : 'level') : '', 'data-mp-colbasemode', (v) => { if (v) run({ onGround: v === 'ground' }); }));
+      }
+      kit.field(t('struct.col.baseoffset'), kit.lenInput(same((c) => c.baseOffset || 0) ? (c0.baseOffset || 0) : NaN, 'data-mp-colbase', (mm) => run({ baseOffset: mm, onGround: false }), { any: true }));
       if (sameTop && c0.topLevel) kit.field(t('struct.col.topoffset'), kit.lenInput(same((c) => c.topOffset || 0) ? (c0.topOffset || 0) : NaN, 'data-mp-coltopoffset', (mm) => run({ topOffset: mm }), { any: true }));
       if (one) kit.rows.push(el('dt', {}, t('model.col.at')), el('dd', {}, L(c0.at[0]) + ', ' + L(c0.at[1])));
       if (one && c0.typeName) kit.rows.push(el('dt', {}, t('struct.sch.type')), el('dd', { 'data-mp-coltype': '' }, c0.typeName));
@@ -452,7 +456,7 @@ export function mountGrids(modelUi) {
       if (ax) {
         const tol = A.pv().pxToMm(9), grips = [{ end: 'a', p: ax.a }, { end: 'b', p: ax.b }, { end: 'mid', p: midOf(ax) }];
         const g = grips.find((x) => Math.hypot(p[0] - x.p[0], p[1] - x.p[1]) <= tol);
-        if (g) { D = { kind: 'grip', tag: ax.tag, end: g.end, from: p, at: null }; A.host.status(t(g.end === 'mid' ? 'model.grid.grip.mid' : 'model.grid.grip.end')); return true; }
+        if (g) { A.tracker?.clear(); D = { kind: 'grip', tag: ax.tag, end: g.end, from: p, at: null }; A.host.status(t(g.end === 'mid' ? 'model.grid.grip.mid' : 'model.grid.grip.end')); return true; }
       }
       // m-1711: or a plain left drag, when Settings › BimCraft says a drag on empty space selects (mouse and pen; a finger still pans); Ctrl adds to the pick
       const byDrag = dragSelect() && e && e.pointerType !== 'touch' && !e.shiftKey;
@@ -467,6 +471,7 @@ export function mountGrids(modelUi) {
     },
     up(p, e, { moved, cancel }) {
       const d = D; D = null;
+      if (d?.kind === 'grip') A.tracker?.clear();   // the tracking points last for one drag
       if (!d || cancel || moved <= 4) return;
       if (d.kind === 'window') { windowPick(d.from, p, !!(e?.ctrlKey || e?.metaKey)); return; }
       if (!d.at) return;

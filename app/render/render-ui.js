@@ -27,7 +27,7 @@
  * engine path traced it. Nothing here touches the model.
  */
 import { t, locale } from "../i18n.js";
-import { QUALITY, SIZES, SKIES, LOOK_KEYS, MODES, MINUTES, IES_MAX_TEXT, IES_MAX_LAMPS, CAM_FSTOPS, CAM_SHUTTERS, CAM_ISOS, CAM_BLADES, PROJECTIONS, cleanSettings, sizeFor, SCENE_KEYS, applyScene, sceneOf, viewHints, defaultScene } from "./looks.js";
+import { LOOKS, DISP_KEYS, ABBE_MIN, ABBE_MAX, parseDispersion, QUALITY, SIZES, SKIES, LOOK_KEYS, MODES, MINUTES, IES_MAX_TEXT, IES_MAX_LAMPS, CAM_FSTOPS, CAM_SHUTTERS, CAM_ISOS, CAM_BLADES, PROJECTIONS, cleanSettings, sizeFor, SCENE_KEYS, applyScene, sceneOf, viewHints, defaultScene } from "./looks.js";
 import { ev100 } from "./pt-camera.js";
 import { buildCompare, copyPicture } from './compare.js';   // 0.13 ORS4.44: keep a picture, compare, copy
 import { BUILTIN, sharedRegistry, engineFor, modeFor, cleanEngineOpts, defaultEngine, saveDefaultEngine } from "./engines.js";
@@ -35,13 +35,15 @@ import { compose, mixKey, cleanMix, SHOW, MAX_PRESETS } from "./pt-mix.js";
 import { VIEWS, STREAKS, cleanPost } from "./pt-post.js";
 import { SESSION, hdriFor, lutFor, volumeFor } from "./session.js";
 import { mountMedia } from "./media-ui.js";
+import { keeper, cleanKeep, SECS_MIN, SECS_MAX, SECS_DEFAULT } from './keep-copy.js';   // 0.14 MW.362: keep the saved copy up to date
 import { readCcvol } from "./pt-volume.js";
 import { renderStill, webglInfo } from "./render-core.js";
+// MW.182: the tone when a long render ends, by the shared rule in the app's app-busy.js; a refused or missing sound never changes the render.
+const startSound = async () => { try { return (await import('../app-busy.js')).soundJob(); } catch { return { end() {} }; } };
 
 const CSS = `
 .cc-render { width: min(64rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); padding: 0; color: var(--ink); background: var(--sheet-2);
   border: var(--pen-2, 1.5px) solid var(--ink); border-radius: var(--radius, 2px); }
-.cc-render::backdrop { background: color-mix(in srgb, var(--ink) 35%, transparent); }
 .cc-render-head, .cc-render-foot { display: flex; align-items: center; gap: .75rem; padding: .6rem 1rem; }
 .cc-render-head { border-bottom: var(--pen-1, 1px) solid var(--line); }
 .cc-render-head h2 { margin: 0; font-size: var(--fs-md, 1.1rem); flex: 1; }
@@ -69,7 +71,6 @@ const CSS = `
 .cc-render-look span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cc-render input[type=range] { width: 100%; }
 .cc-render-scenes { display: flex; flex-wrap: wrap; gap: .35rem; }
-.cc-render-scenes button[aria-pressed=true] { background: var(--ink); color: var(--sheet-2); border-color: var(--ink); }
 .cc-render-compare-box { position: relative; width: 100%; background: var(--sheet); border: var(--pen-1, 1px) solid var(--line); overflow: hidden; }
 .cc-render-compare-bar { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--ink); pointer-events: none; }
 .cc-render-compare-tag { position: absolute; top: .4rem; padding: .1rem .4rem; background: var(--sheet-2); color: var(--ink); border: var(--pen-1, 1px) solid var(--ink); font-size: var(--fs-sm, .875rem); pointer-events: none; }
@@ -370,17 +371,26 @@ export function openRenderDialog(o) {
   }
 
   // materials: a look per colour on screen
-  const lookSel = new Map();
+  const lookSel = new Map(), dispSel = new Map();
   const colors = o.colors ? o.colors().slice(0, 200) : [];
   const ownLook = new Map(colors.map((c) => [c.key, LOOK_KEYS.includes(c.look) ? c.look : 'matte']));
   const looksBox = el('div', { className: 'cc-render-looks', dataset: { renderLooks: '' } }, colors.map(({ key, faces }) => {
     const sel = el('select', { className: 'select-cc', 'aria-label': t('render.look.for', { color: key === 'default' ? t('render.default') : key }), dataset: { renderLook: key } },
       LOOK_KEYS.map((k) => opt(k, t('render.look.' + k), settings.looks[key] || ownLook.get(key))));
     lookSel.set(key, sel);
+    // MW.521: Dispersion, for a look that lets light through (None | Glass | Crystal | Diamond | Own number)
+    const d0 = parseDispersion(settings.disp && settings.disp[key]);
+    const dSel = el('select', { className: 'select-cc', style: 'flex:1;min-width:8rem', 'aria-label': t('render.disp.for', { color: key === 'default' ? t('render.default') : key }), title: t('render.disp.tip'), dataset: { renderDisp: key } },
+      DISP_KEYS.map((k) => opt(k, t('render.disp.' + k), d0 ? d0.kind : 'none')));
+    const dAbbe = el('input', { type: 'number', min: String(ABBE_MIN), max: String(ABBE_MAX), step: '1', value: String(d0 && d0.kind === 'own' ? d0.abbe : 40), className: 'form-control form-control-sm', style: 'width:5rem', 'aria-label': t('render.disp.abbe'), title: t('render.disp.abbe.tip'), dataset: { renderDispAbbe: key } });
+    dispSel.set(key, { sel: dSel, abbe: dAbbe });
+    const dRow = el('div', { className: 'cc-render-disp', style: 'flex-basis:100%;display:flex;gap:.5rem;align-items:center', dataset: { renderDispRow: key } }, el('span', {}, t('render.disp')), dSel, dAbbe);
+    const showDisp = () => { const on = LOOKS[sel.value] && LOOKS[sel.value].glass > 0; dRow.style.display = on ? 'flex' : 'none'; dAbbe.hidden = dSel.value !== 'own'; };
+    sel.addEventListener('change', showDisp); dSel.addEventListener('change', showDisp); showDisp();
     return el('div', { className: 'cc-render-look' },
       el('span', { className: 'cc-render-swatch', style: 'background:' + (key === 'default' ? 'var(--sheet)' : key) }),
       el('span', { title: t('render.faces', { n: faces }) }, key === 'default' ? t('render.default') : key),
-      sel);
+      sel, dRow);
   }));
 
   // the model's lamps (when the app lists them): switch each on or off and set its brightness; saved in the model
@@ -445,10 +455,24 @@ export function openRenderDialog(o) {
   const sceneNote = el('p', { className: 'cc-render-note', dataset: { renderSceneNote: '' } }, '');
   const sceneFs = el('fieldset', { dataset: { renderScenes: '' } }, el('legend', {}, t('render.scene')), el('div', { className: 'cc-render-scenes' }, sceneBtns, sceneAuto), sceneNote);
 
+  // 0.14 MW.362: Keep the copy up to date (USD / glTF file engines): the tick is chosen before Save so the file picker can run at the click
+  const canKeep = typeof globalThis.showSaveFilePicker === 'function';
+  const keepOn = el('input', { type: 'checkbox', disabled: !canKeep, dataset: { renderKeepOn: '' } });
+  const keepWhen = el('select', { className: 'select-cc', disabled: !canKeep, dataset: { renderKeepWhen: '' } }, el('option', { value: 'save' }, t('render.keep.when.save')), el('option', { value: 'pause' }, t('render.keep.when.pause')));
+  const keepSecs = el('input', { type: 'number', min: String(SECS_MIN), max: String(SECS_MAX), value: String(SECS_DEFAULT), className: 'form-control form-control-sm', 'aria-label': t('render.keep.secs'), disabled: !canKeep, dataset: { renderKeepSecs: '' } });
+  const keepNow = el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { renderKeepNow: '' } }, t('render.keep.write'));
+  const keepStop = el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { renderKeepStop: '' } }, t('render.keep.stop'));
+  const keepResume = el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { renderKeepResume: '' } }, '');
+  const keepNote = el('p', { className: 'cc-render-note', dataset: { renderKeepNote: '' } }, canKeep ? '' : t('render.keep.nohandle'));
+  const keepFs = el('fieldset', { hidden: true, dataset: { renderKeepCopy: '' } }, el('legend', {}, t('render.keep.copy')),
+    el('label', { className: 'cc-render-check' }, keepOn, t('render.keep.copy')), el('label', {}, t('render.keep.when'), keepWhen), el('label', {}, t('render.keep.secs'), keepSecs),
+    el('div', {}, keepNow, keepStop, keepResume), keepNote);
+
   const form = el('form', { className: 'cc-render-form', method: 'dialog' },
     sceneFs,
     el('label', {}, t('render.engine'), engineSel),
     engineNote,
+    keepFs,
     engineFs,
     el('label', { dataset: { renderModeRow: '' } }, t('render.mode'), modeSel),
     modeNote,
@@ -523,9 +547,9 @@ export function openRenderDialog(o) {
     const s = {
       mode: modeSel.value, engine: engineSel.value && !BUILTIN.includes(engineSel.value) ? engineSel.value : '', engineOpts: { ...settings.engineOpts, ...readEngineOpts() }, minutes: Number(minSel.value),
       size: sizeSel.value, quality: qualSel.value, sky: skySel.value, exposure: Number(expIn.value), edges: edgesIn.checked, ground: groundIn.checked,
-      sun: null, looks: {},
+      sun: null, looks: {}, disp: {},
       turbidity: Number(turbIn.value), envRotation: Number(rotIn.value), envExposure: Number(envExpIn.value),
-      hdriName: settings.hdriName, ies: settings.ies,
+      hdriName: settings.hdriName, ies: settings.ies, keepCopy: settings.keepCopy,
       projection: projSel.value, exposureMode: expModeSel.value, fstop: Number(fSel.value), shutter: Number(shSel.value), iso: Number(isoSel.value),
       dof: dofIn.checked, focus: Number(focusIn.value) || 0, blades: Number(bladeSel.value), bladeRot: settings.bladeRot,
       twoPoint: twoIn.checked, whiteBalance: Number(wbIn.value),
@@ -540,6 +564,11 @@ export function openRenderDialog(o) {
     for (const [k, sel] of lookSel) if (sel.value !== ownLook.get(k)) s.looks[k] = sel.value;
     // keep looks of colours not on screen now (hidden tags, other scenes)
     for (const [k, val] of Object.entries(settings.looks)) if (!lookSel.has(k)) s.looks[k] = val;
+    for (const [k, { sel: dS, abbe }] of dispSel) {   // MW.521
+      const look = s.looks[k] || ownLook.get(k);
+      if (LOOKS[look] && LOOKS[look].glass > 0 && dS.value !== 'none') s.disp[k] = dS.value === 'own' ? 'own:' + (Number(abbe.value) || 40) : dS.value;
+    }
+    for (const [k, val] of Object.entries(settings.disp || {})) if (!dispSel.has(k)) s.disp[k] = val;
     return cleanSettings(s);
   };
   const syncForm = () => {
@@ -548,6 +577,7 @@ export function openRenderDialog(o) {
     const erow = engineRows.find((r) => r.id === engineSel.value);
     engineNote.textContent = erow ? (erow.saveOnly ? t('render.engine.note.save_only', { name: erow.name }) : erow.ok && erow.version ? t('render.engine.note.version', { name: erow.name, version: erow.version }) : '') : '';
     modeSel.closest('label').hidden = ext;
+    keepShow();
     if (!running && typeof goBtn !== 'undefined') goBtn.textContent = goLabel();
     const hq = modeSel.value === 'hq';
     minRow.hidden = !hq;
@@ -682,18 +712,85 @@ export function openRenderDialog(o) {
     resumable = null;
     running = new AbortController();
     setRunning(true);
+    const snd = await startSound();
+    let outcome = 'done';
+    const stopCtl = running;
     try {
       const n = QUALITY[settings.quality];
       const r = await r0.resume({ signal: running.signal, onProgress: progressTo(r0.w, r0.h, n, true), seconds: settings.minutes * 60 });
       finish(r, true, lastSunUp);
     } catch (e) {
-      r0.release?.();
+      r0.release?.(); outcome = 'thrown';
       status.textContent = t('render.failed', { error: String(e?.message || e) });
     } finally {
+      snd.end(stopCtl.signal.aborted ? 'stopped' : outcome);
       running = null;
       setRunning(false);
     }
   }
+  // ---- 0.14 MW.362: Keep the copy up to date ----
+  let keptHandle = null;
+  /** The browser writes to a swap file and swaps it in on close, so the other program never reads half a file. */
+  async function writeHandle(fh, blob) {
+    if (typeof fh.queryPermission === 'function') {
+      let p = await fh.queryPermission({ mode: 'readwrite' });
+      if (p === 'prompt' && typeof fh.requestPermission === 'function') p = await fh.requestPermission({ mode: 'readwrite' });
+      if (p !== 'granted') throw new Error(t('render.keep.perm'));
+    }
+    const wr = await fh.createWritable();
+    try { await wr.write(blob); await wr.close(); } catch (e) { try { await wr.abort(); } catch { /* already closed */ } throw e; }
+  }
+  function keepSay(s) {
+    if (!o.say) return;
+    if (s.error) o.say(t('render.keep.stopped', { file: s.file, reason: s.error }));
+    else if (s.on && s.lastAt && !s.running) o.say(t('render.keep.written', { file: s.file, time: new Date(s.lastAt).toLocaleTimeString(locale ? locale() : undefined, { hour12: false }) }) + (s.widened ? ' ' + t('render.keep.widened', { s: s.pause }) : ''));
+    else if (!s.on && s.file && !s.error && keepWasOn) o.say(t('render.keep.off', { file: s.file }));
+    keepWasOn = s.on;
+  }
+  let keepWasOn = false;
+  if (!keeper.sayHooked && o.say) { keeper.sayHooked = true; keeper.subscribe(keepSay); }
+  function startKeep(fh, eng, base, w, h) {
+    const cfg = cleanKeep({ file: fh.name, format: eng.id === 'open.glb' ? 'glb' : 'usd', when: keepWhen.value, secs: Number(keepSecs.value) });
+    const kind = cfg.format;
+    const write = async () => {
+      const pkg = await o.handoff(settings, { w, h, glb: kind === 'glb' });
+      const out = await eng.saveAs(pkg, { base, opts: {} });
+      await writeHandle(fh, out.blob);
+    };
+    keeper.start(cfg, write); keeper.forBase = o.keepKey ? o.keepKey() : base;   // the apps tell the link about saves of this model only
+    settings.keepCopy = cfg; o.save?.(settings);
+    keepShow();
+  }
+  /** The kept copy's controls: shown for the two file engines; Resume when the model file remembers one that is not running. */
+  function keepShow() {
+    const row = engineRows.find((r) => r.id === engineSel.value), eng = row && registry.get(row.id);
+    keepFs.hidden = !(eng && eng.saveAs);
+    const st = keeper.state(), mine = settings.keepCopy || null;
+    keepResume.hidden = !(mine && !st.on && !st.error) || !canKeep;
+    keepResume.textContent = mine ? t('render.keep.resume', { file: mine.file }) : '';
+    keepNow.hidden = keepStop.hidden = !(st.file && (st.on || st.error));
+    if (mine && !keepFs.dataset.seeded) { keepFs.dataset.seeded = '1'; keepWhen.value = mine.when; keepSecs.value = String(mine.secs); }
+    if (st.error) keepNote.textContent = t('render.keep.stopped', { file: st.file, reason: st.error });
+    else if (st.on) keepNote.textContent = t('render.keep.running', { file: st.file });
+    else keepNote.textContent = canKeep ? '' : t('render.keep.nohandle');
+  }
+  keeper.subscribe(() => { try { keepShow(); } catch { /* the dialog is gone */ } });
+  keepNow.addEventListener('click', () => { keeper.writeNow(); });
+  keepStop.addEventListener('click', () => { keeper.stop(''); });
+  keepWhen.addEventListener('change', () => { if (keeper.state().on) keeper.setWhen(keepWhen.value, Number(keepSecs.value)); });
+  keepSecs.addEventListener('change', () => { if (keeper.state().on) keeper.setWhen(keepWhen.value, Number(keepSecs.value)); });
+  keepResume.addEventListener('click', async () => {   // never by itself: the click is the permission, and the picker finds the file again
+    const mine = settings.keepCopy, eng = registry.get(mine && mine.format === 'usd' ? 'open.usd' : 'open.glb');
+    if (!mine || !eng || !o.handoff) return;
+    try {
+      const fh = await globalThis.showSaveFilePicker({ suggestedName: mine.file, id: 'cc-render-keep',
+        types: [mine.format === 'glb' ? { description: 'glTF', accept: { 'model/gltf-binary': ['.glb'] } } : { description: 'USD', accept: { 'model/vnd.usd': ['.usdc', '.usdz', '.usda'] } }] });   // i18n-ignore: file type names
+      keepWhen.value = mine.when; keepSecs.value = String(mine.secs);
+      const { w, h } = o.viewSize ? o.viewSize() : { w: 1280, h: 720 };
+      startKeep(fh, eng, o.fileBase ? o.fileBase() : 'scene', w, h);
+      await keeper.writeNow();
+    } catch (e) { if (!(e && e.name === 'AbortError')) status.textContent = t('render.failed', { error: String(e?.message || e) }); }
+  });
   /**
    * An outside engine (0.8 RE.1): the hand-off package (o.handoff) goes to the engine. A 'render' engine hands the picture back, which is
    * shown like our own and labelled with the engine that drew it (D5); 'link' and 'open' engines send the package and say so; on the web
@@ -704,6 +801,14 @@ export function openRenderDialog(o) {
     if (!row || !eng) { status.textContent = t('render.engine.gone'); return; }
     if (!row.ok && !row.saveOnly) { status.textContent = t('render.engine.why.' + (row.why || 'unknown'), { name: row.name }); return; }
     if (!o.handoff) { status.textContent = t('render.engine.nohandoff'); return; }
+    keptHandle = null;
+    if (eng.saveAs && keepOn.checked && canKeep) {   // the picker needs the click: ask before the scene is made
+      const glb = eng.id === 'open.glb', base0 = o.fileBase ? o.fileBase() : 'scene';
+      try {
+        keptHandle = await globalThis.showSaveFilePicker({ suggestedName: base0 + (glb ? '.glb' : '.usdc'), id: 'cc-render-keep',
+          types: [glb ? { description: 'glTF', accept: { 'model/gltf-binary': ['.glb'] } } : { description: 'USD', accept: { 'model/vnd.usd': ['.usdc', '.usdz', '.usda'] } }] });   // i18n-ignore: file type names
+      } catch (e) { if (e && e.name === 'AbortError') { status.textContent = t('render.stopped.none'); return; } keptHandle = null; }
+    }
     running = new AbortController();
     setRunning(true);
     status.textContent = t('render.engine.preparing', { name: row.name });
@@ -715,6 +820,13 @@ export function openRenderDialog(o) {
       if (eng.saveAs) {
         // a file for any program that reads it (USD or glTF): the scene file alone
         const out = await eng.saveAs(pkg, { base, opts: eopts });
+        if (keptHandle) {   // 0.14 MW.362: written through the handle the picker gave, so the same file can be written again
+          const fh = keptHandle; keptHandle = null;
+          await writeHandle(fh, out.blob);
+          status.textContent = t('render.engine.saved', { file: fh.name, name: row.name });
+          startKeep(fh, eng, base, w, h);
+          return;
+        }
         o.download(out.blob, out.name);
         status.textContent = t('render.engine.saved', { file: out.name, name: row.name });
         return;
@@ -762,6 +874,9 @@ export function openRenderDialog(o) {
     if (!scene.items.some((it) => !it.lines)) { scene.dispose?.(); status.textContent = t('render.empty'); return; }
     running = new AbortController();
     setRunning(true);
+    const snd = await startSound();
+    let outcome = 'done';
+    const stopCtl = running;
     const n = QUALITY[settings.quality], hq = settings.mode === 'hq';
     status.textContent = hq ? t('render.hq.preparing') : t('render.progress', { done: 0, n });
     try {
@@ -775,8 +890,10 @@ export function openRenderDialog(o) {
       lastSunUp = !!scene.sun;
       finish(r, hq, lastSunUp);
     } catch (e) {
+      outcome = 'thrown';
       status.textContent = e?.code === 'aux_too_big' ? t('render.mix.too_big') : t('render.failed', { error: String(e?.message || e) });
     } finally {
+      snd.end(stopCtl.signal.aborted ? 'stopped' : outcome);
       scene.dispose?.();
       running = null;
       setRunning(false);

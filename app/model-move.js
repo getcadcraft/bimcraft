@@ -60,7 +60,7 @@ export function moveItemsIn(w, moves) {
       }
       if (![x, y, rot].every(Number.isFinite)) fail('comforts.err.noitem');
       rot = ((rot % 360) + 540) % 360 - 180;
-      w.movePlacement(it.lp, x, y, it.z, Math.round(rot * 1e6) / 1e6);
+      w.movePlacement(it.lp, x, y, Number.isFinite(m.z) ? m.z : it.z, Math.round(rot * 1e6) / 1e6);   // MW.447: z only when a joined connector sets the height
       ids.push(it.id);
     }
     return { id: ids[0] ?? null, ids };

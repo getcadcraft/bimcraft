@@ -35,3 +35,4 @@ Pick every element of one kind or with one value in a single step: every door, e
 
 - [Color elements by a property](topic:color-by-property)
 - [Hide, isolate and see through elements](topic:hide-and-isolate)
+- [Ask the model a question with Query](topic:query)

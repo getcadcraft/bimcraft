@@ -20,6 +20,7 @@ import { op, settleFor, afterWallMove } from './model-ops.js';
 import { readWalls, updateWall, addWall } from './model-walls.js';
 import { readOpenings, addOpening, updateOpening } from './model-openings.js';
 import { readColumns, remakeColumn } from './model-columns.js';
+import { readBeams, remakeBeam, writeBeamIn } from './model-beams.js';   // MW.419
 import { readDrawnFloors, writeDrawnFloor, xformDrawnFloor } from './model-floors.js';
 import { placedItems, moveItemsIn } from './model-move.js';
 import { xformStairIn } from './res-stair.js';
@@ -37,7 +38,7 @@ import { t as tr } from './i18n.js';
 const fail = (key, fill) => { throw Object.assign(new Error(key), { key, ...(fill ? { fill } : {}) }); };
 const D2R = Math.PI / 180;
 /** The word for a movable's kind (model.pin.kind.*). */
-const KIND_WORD = { wall: 'wall', floor: 'floor', column: 'column', stair: 'stair', ramp: 'ramp', railing: 'railing', roofplane: 'roof', device: 'device', hardscape: 'hardscape', picture: 'picture', item: 'item' };
+const KIND_WORD = { wall: 'wall', floor: 'floor', column: 'column', beam: 'beam', stair: 'stair', ramp: 'ramp', railing: 'railing', roofplane: 'roof', device: 'device', hardscape: 'hardscape', picture: 'picture', item: 'item' };
 export const kindWord = (kind) => tr('model.pin.kind.' + (KIND_WORD[kind] || 'element'));
 
 /** null = this kind can take f; else the reason ('kind' = not at all, 'shape' = a wall with an edited profile cannot be mirrored). */
@@ -59,6 +60,10 @@ export function copyKindIn(w, e, f, newGuid) {
     case 'column': {
       const c = readColumns(w).find((x) => x.guid === e.guid);
       return remakeColumn(w, { ...c, id: null, guid: newGuid, at: f.pt(c.at), angle: f.ang(c.angle || 0) });
+    }
+    case 'beam': {   // MW.419: a mirror runs the arc the other way round, so its bulge changes sign
+      const x = readBeams(w).find((y) => y.guid === e.guid);
+      return writeBeamIn(w, { ...x, id: null, guid: newGuid, a: f.pt(x.a), b: f.pt(x.b), bulge: f.flip ? -x.bulge : x.bulge, cutA: '', cutB: '' });
     }
     case 'stair': return xformStairIn(w, e.guid, f, newGuid).id;
     case 'ramp': return xformRampIn(w, e.guid, f, newGuid).id;
@@ -107,7 +112,7 @@ function xformWallsIn(w, guids, f, { copy, gid, storeys }) {
       const r = addWall(w, { storey: x.storey, a: n.a, b: n.b, typeKey: x.typeKey, baseOffset: x.baseOffset, topLevel: x.topLevel, topOffset: x.topOffset, height: x.fixedHeight, extSide: n.extSide, bulge: n.bulge, justification: n.justification, guid: gid(x.guid) });
       made.set(r.guid, r.id);
       for (const o of ops0.filter((q) => q.wallGuid === x.guid)) {
-        addOpening(w, { wall: r.guid, typeKey: o.typeKey, family: o.family, values: o.values, instance: o.instance, sizeName: o.sizeName, offset: o.offset, width: o.width, height: o.height, sill: o.sill,
+        addOpening(w, { wall: r.guid, typeKey: o.typeKey, family: o.family, detail: o.detail, values: o.values, instance: o.instance, sizeName: o.sizeName, offset: o.offset, width: o.width, height: o.height, sill: o.sill,
           hand: o.hand, face: f.flip ? flipSide(o.face) : o.face, guid: gid(o.guid), openingGuid: gid(o.opening), library: o.library ? { typeId: o.typeId } : null });
       }
     }
@@ -160,6 +165,7 @@ function core(w, guids, f, { copy, gids, tag = '', storeys }) {
     switch (e.kind) {
       case 'floor': xformDrawnFloor(w, readDrawnFloors(w).find((x) => x.guid === e.guid), f.pt); break;
       case 'column': { const c = readColumns(w).find((x) => x.guid === e.guid); remakeColumn(w, { ...c, at: f.pt(c.at), angle: f.ang(c.angle || 0) }); break; }
+      case 'beam': { const x = readBeams(w).find((y) => y.guid === e.guid); remakeBeam(w, { ...x, a: f.pt(x.a), b: f.pt(x.b), bulge: f.flip ? -x.bulge : x.bulge }); break; }
       case 'stair': xformStairIn(w, e.guid, f); break;
       case 'ramp': xformRampIn(w, e.guid, f); break;
       case 'railing': xformRailingIn(w, e.guid, f); break;

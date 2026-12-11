@@ -1,0 +1,5 @@
+- An RF or microwave engineer who needs a quick cascade, a match, a line width or a link budget before opening a heavier tool.
+- A high-speed digital designer who wants to see what a channel's S21 does to a bit stream before a layout is finished.
+- An antenna or radar engineer sizing a phased array, a link or a detection range.
+- A building services or telecom designer checking indoor Wi-Fi or cellular coverage over a plan with walls of different loss.
+- A student learning how S parameters, the Smith chart, noise figure and arrays fit together, with every number checkable by hand.

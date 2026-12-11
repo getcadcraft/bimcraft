@@ -207,12 +207,20 @@ export function materialRecord(key, settings, scene, tex = null) {
     const m = libDef(key.slice(4));
     if (m.pbr) return recordFrom(m.pbr, tex);   // a node material (MT.1): its own OpenPBR parameters (materials.js)
     color = m.color; rough = m.rough; metal = m.metal; glass = m.glass;
+    if (m.disp) {   // MW.521: a gem entry: a solid with its own index and Diamond dispersion
+      const c0 = hexToAp1(color);
+      return recordFrom({ base_color: c0, specular_roughness: rough, specular_ior: m.ior || 1.5, base_metalness: 0, transmission_weight: glass, transmission_color: c0, transmission_dispersion_scale: 1, transmission_dispersion_abbe_number: m.disp, geometry_thin_walled: false }, tex);
+    }
   } else if (key.startsWith('img:')) {
     const avg = /#[0-9a-f]{6}$/i.exec(key);
     color = avg ? avg[0] : '#b4b4b4'; rough = 0.7;
   } else {
     const L = lookFor(key, settings, scene.defaultColor, scene.looks && scene.looks[key]);
     color = L.color; rough = L.rough; metal = L.metal; glass = L.glass;
+    if (L.dispersion) {   // MW.521: a solid (a thin sheet shows no colour) that splits light by its Abbe number
+      const c1 = hexToAp1(color);
+      return recordFrom({ base_color: c1, specular_roughness: rough, specular_ior: L.ior || 1.5, base_metalness: 0, transmission_weight: glass, transmission_color: c1, transmission_dispersion_scale: 1, transmission_dispersion_abbe_number: L.dispersion.abbe, geometry_thin_walled: false }, tex);
+    }
   }
   const c = hexToAp1(color);
   // the mapping of today's looks (RENDER-SPEC § 5.1): roughness drives the specular lobe; glass is a thin sheet tinted by its colour

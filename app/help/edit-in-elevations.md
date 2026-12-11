@@ -1,9 +1,9 @@
 ---
 title: Edit in elevations and sections, sheet sizes, title blocks and renaming
-summary: Move walls, doors, windows and levels and draw walls, openings, levels, dimensions and notes right in an elevation or a section, keep your own sheet sizes and title blocks as data, and rename families, sizes and elements from the project browser.
+summary: Click a figure and type a size in an elevation, a section or the 3D view, move walls, doors, windows and levels and draw walls, openings, levels, dimensions and notes right in an elevation or a section, keep your own sheet sizes and title blocks as data, and rename families, sizes and elements from the project browser.
 section: tasks
 order: 36
-keywords: new level in elevation, dimension in elevation, edit in elevation, edit in section, elevation view, section view, move wall in elevation, window sill, level height, drag level, draw wall in section, notes on elevation, annotation, sheet size, custom sheet size, paper size, title block, title block template, sheet format, border, fields, client, drawn by, revision, rename family, rename type, rename element, project browser
+keywords: click a figure, type a size, temporary dimension, sill height, head height, type a dimension in elevation, dimensions in 3D, click-and-type dimensions, new level in elevation, dimension in elevation, edit in elevation, edit in section, elevation view, section view, move wall in elevation, window sill, level height, drag level, draw wall in section, notes on elevation, annotation, sheet size, custom sheet size, paper size, title block, title block template, sheet format, border, fields, client, drawn by, revision, rename family, rename type, rename element, project browser
 ---
 
 ## What you'll do
@@ -20,16 +20,52 @@ An elevation or a section is a view, like a floor plan. It opens in the drawing 
    - drag a wall that faces the view along it;
    - drag a door or window along its wall, and a window up or down to change its sill;
    - drag a level's line up or down to change its height;
-   - drag a note.
+   - drag a note;
+   - click a floor, roof, beam, column or stair: square grips show, and you drag them (see **Floors, roofs, beams, columns and stairs** below).
 4. {{ui:Door}} and {{ui:Window}}: click on a wall where it goes (a window at the height you click).
 5. {{ui:Wall}} (sections): click where it starts and where it ends on the section's plane; it is drawn on the level under your first click, up to the next level.
 6. {{ui:Note}}: click and write in the box that opens in the view. Notes are kept in the file and drawn on every sheet that shows the view.
 7. {{ui:Level}}: click at the height where a new level goes. It is as tall as the gap to the level above (3000 mm at the top); drag its line to change it. A second level within 50 mm of another is refused.
 8. {{ui:Dimension}}: click where it starts and where it ends. The clicks catch wall, door, window and level edges, and the dimension is horizontal or vertical, whichever way you move. It is kept in the file and drawn, with its length, on every sheet that shows the view. Click it with {{ui:Select and move}} to pick it.
 9. {{ui:Finish zone}}: put a wall finish on the face this view looks at. Pick the finish type next to the button (make one first in {{ui:Wall finishes}}, tab {{ui:Finish types}}), click one corner on a wall and then the opposite corner. The zone is measured along the wall and up from its base, and it is one undo step. The finish zones of that face are drawn on the view, and a tile finish shows its tiles up to the cut line: the whole tiles in outline, the cut ones shaded. {{ui:Show finishes}} turns the drawing off.
-10. {{ui:Delete}} or the Delete key removes the picked wall, door, window, dimension or note. Ctrl+Z undoes the last change while the view is open. Esc goes back to {{ui:Select and move}}; pressed again it returns to the plan.
+10. {{ui:Delete}} or the Delete key removes the picked wall, door, window, floor, roof, beam, column, stair, dimension or note. Ctrl+Z undoes the last change while the view is open. Esc goes back to {{ui:Select and move}}; pressed again it returns to the plan.
 
 Each change is the same change the plan makes, one undo step: the plan, the 3D view and the sheets follow.
+
+## Floors, roofs, beams, columns and stairs
+
+In the lab. With {{ui:Select and move}}, click a floor (in its thickness), a roof, a beam, a column or a stair. Where several lie under the click the smallest is picked; click the same spot again to pick the next larger one. The picked one shows square grips:
+
+- **Floor**: drag it up or down, by its middle or its top face. The status line shows its offset from its level, as the **Offset** box in **Properties** counts it. Drop it on another level's line and its top stands level with that line.
+- **Roof**: drag its eave up or down; the height is kept as the roof's plate height above the level of its walls.
+- **Beam**: the middle grip moves it up or down; while the beam lies in the plane of the view (within 10°) it also moves along the view, and the end grips make it longer or shorter, with the columns and joints following as they do from the plan. A beam turned away from the view moves up and down only.
+- **Column**: the top and base grips change its height and its base offset; the middle grip moves both. A top dropped on a level's line runs to that level.
+- **Stair**: the top grip. Drop it on a level's line and the stair runs up to that level; between levels it goes up the height you drag to. The risers are counted again, and a height the stair's rules refuse is refused with the rule's own message.
+
+**Catching levels.** While you drag, a height catches a level's line first, then the top or bottom edge of a wall, door, window or another member, within 8 pixels. The status line says what it caught ("Caught Level 2."). Hold {{key:Alt}} to switch catching off; heights then go in steps of 10 mm. A pinned element refuses to move, with the pin's message. Each change is one undo step.
+
+**Click and type.** Click a floor, a column or a beam and its figure stands on it: a floor's offset from its level, a column's height, a beam's top above its level. Type the size and press {{key:Enter}}, as with the other figures.
+
+## Click a figure and type
+
+In the lab. With {{ui:Select and move}}, click one thing in an elevation or a section and its sizes stand on it as figures:
+
+- **Door or window**: head height, width, height, the distance to each end of its wall and to the next door, window or opening on each side. A window also shows its sill height; a door's head follows its height, so its head figure only reads. Heights are counted from the level the wall stands on, as the **Sill** box in **Properties** counts.
+- **Wall opening** with no door or window: sill, head, width, height and the distances.
+- **Wall**: height, base offset, length, and the names of its base and top levels (the names only read; change **Wall height** in **Properties**). A wall seen end-on shows its heights.
+- **Floor** (click inside its thickness, where no wall or line is): thickness, and the height to the floor above. Typing the second one moves the floor above.
+- **Level line**: the distance to the level below and above. Of each pair the upper level moves, and the levels over it go with it.
+
+1. Click a figure. A white field opens on it.
+2. Type the size and press {{key:Enter}}. {{key:Esc}}, or a click elsewhere, leaves it as it was.
+
+Typing does what the same box in **Properties** does, in one undo step, and what **Properties** would refuse (a pinned wall's length, a size that does not fit) is refused with the same message. A length or width shows only while the wall is square to the view (within one degree); heights always show.
+
+**In the 3D view**, pick one wall, door or window: the same figures lie on the face of the wall you are looking at, and you click and type them the same way. They step aside while the view is moving.
+
+**Turn them off**: the **123** button, {{ui:Click-and-type dimensions}}, beside the plan's dimensions button and in the 3D view's toolbar, has a box each for {{ui:Floor plans}}, {{ui:Elevations and sections}} and {{ui:3D view}}. The choice is kept in this browser.
+
+Not built: figures for roofs and stairs, and picking or changing pipes, ducts, curtain walls and railings in an elevation or a section. A floor dropped on another level's line takes the offset that puts its top there; it stays on the level it was drawn on.
 
 ## Sheet sizes and title blocks
 

@@ -121,5 +121,30 @@ const wcU = runs.find((r) => r.points[0][0] === 0 && r.role !== 'main'), lavU = 
 ok(plan.get(wcU.guid).units === 3 && plan.get(lavU.guid).units === 1 && plan.get(mainU.guid).units === 4 && plan.get(wcU.guid).std === 'us', 'DFU: 3 + 1 = 4 on the building drain');
 ok(plan.get(wcU.guid).need === '3' && plan.get(lavU.guid).need === '1-1/2' && plan.get(mainU.guid).need === '3', 'needed: 3" for the water closet and the building drain, 1-1/2" for the lavatory', [...plan.values()].map((q) => q.need).join());
 
+console.log('== MW.327: a fall on any run, and slope again from the outlet (mep/slope.js)');
+{
+  const S = await imp('mep/slope.js');
+  const P = [[0, 0, 3000], [10000, 0, 3000]];
+  ok(S.endHeights(P, 0.02).last === 2800, 'a 2 % fall over 10 m: the far end is 200 mm lower');
+  ok(Math.abs(S.withEndHeights(P, 3000, 2800).slope - 0.02) < 1e-9 && Math.abs(S.slopeOfEnds(P, 3000, 2800) - 0.02) < 1e-9 && S.slopeOfEnds(P, 2800, 3000) === null, 'end heights read back as 2 %; a rising pair is refused');
+  const Q = S.withSlope(P, 0.02, 'last', 0);
+  ok(Math.abs(S.endHeights(Q, 0.02).last - 3000) < 1e-6 && Math.abs(S.endHeights(Q, 0.02).first - 3200) < 1e-6, 'slope from the second end keeps that end where it was');
+  ok(Math.abs(S.heightAlong(S.withSlope(P, 0.02, 'middle', 0), 0.02, [5000, 0]) - 3000) < 1e-6, 'slope from the middle keeps the middle');
+  const mk = (g, pts, sl) => ({ guid: g, points: pts, slope: sl, min: 0.01, od: 100 });
+  const runs = [mk('m', [[0, 0, 0], [10000, 0, -200]], 0.01), mk('b1', [[2000, 3000, 0], [2000, 0, 0]], 0), mk('b2', [[5000, 3000, 0], [5000, 0, 0]], 0.02), mk('b3', [[8000, -3000, 0], [8000, 0, 0]], 0)];
+  const before = JSON.stringify(runs);
+  const r = S.reslope({ runs, fixtures: [] });
+  ok(JSON.stringify(runs) === before, 'the dry run leaves its input untouched');
+  const by = Object.fromEntries(r.runs.map((q) => [q.guid, q])), hm = (g, p) => S.heightAlong(by[g].points, by[g].slope, p);
+  ok(r.ok && r.count === 4 && Math.abs(hm('m', [10000, 0]) + 300) < 1e-6, 'a main and three branches: the outlet keeps its height');
+  ok(['b1', 'b2', 'b3'].every((g) => by[g].slope >= 0.01 - 1e-12) && by.b2.slope === 0.02, 'every branch falls at least the minimum; a steeper one keeps its fall');
+  ok([['b1', 2000], ['b2', 5000], ['b3', 8000]].every(([g, x]) => Math.abs(S.endHeights(by[g].points, by[g].slope).last - hm('m', [x, 0])) < 1e-6), 'each branch meets the main at the main\'s height there');
+  ok(S.reslope({ runs, fixtures: [], useMin: true }).runs.find((q) => q.guid === 'b2').slope === 0.01, 'Use the minimum everywhere sets exactly the minimum');
+  const bad = S.reslope({ runs, fixtures: [{ p: [2000, 3000, -100], size: 50 }] });
+  ok(!bad.ok && bad.problems.length === 1 && bad.problems[0].guid === 'b1' && bad.problems[0].need > bad.problems[0].have, 'a fixture that would drain uphill: refused, the run named with what it needs and has');
+  const two = S.reslope({ runs: [mk('a', [[0, 0, 0], [1000, 0, 0]], 0), mk('c', [[5000, 5000, 0], [6000, 5000, 0]], 0)], fixtures: [] });
+  ok(two.ask && two.outlets.length === 2, 'several outlets: it asks');
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

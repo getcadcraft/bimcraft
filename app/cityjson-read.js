@@ -1,0 +1,63 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file: developer errors and solid names (data); words a person reads come from lang/en.json (industry.*). */
+/**
+ * cityjson-read.js — a CityJSON city model (OGC CityJSON 1.x / 2.0: a JSON file with "CityObjects", shared "vertices" and an optional integer
+ * "transform") read into solids for BimCraft (0.14 CVT.3 wave 2). Written from the public CityJSON encoding. Each city object that has geometry becomes one
+ * mesh element named after its type and id (a Building and its BuildingParts stay separate); where an object has several levels of detail the highest
+ * is used. Geometry types MultiSurface, CompositeSurface, Solid, MultiSolid and CompositeSolid are read (outer ring of every surface; interior rings are
+ * not cut out). Coordinates: a projected CRS is shifted to the model's center (lowest point at 0); a geographic CRS (EPSG 4326, 6697 ... as latitude, longitude, height)
+ * becomes local metres around the center.
+ * Not carried over: semantics and attributes (the id and type are kept), appearance (materials, textures), templates (GeometryInstance), points and lines.
+ *   cityjsonToSolids(text) → { solids, facts: { objects, surfaces, crs }, issues: [{ key, n }] }
+ */
+import { polygon3, mesh } from './industry-geom.js';
+
+const fail = (code, vars) => { throw Object.assign(new Error(code), { code, vars }); };
+const GEOGRAPHIC = /(4326|4979|6697|6668|4612|6667|4258|4937|4269|7912|9057)\b|crs84/i;
+const SURFACE_DEPTH = { MultiSurface: 0, CompositeSurface: 0, Solid: 1, MultiSolid: 2, CompositeSolid: 2 };
+
+/** Every surface (an array of rings, ring = vertex indices) in a boundaries array of the given nesting depth (0 = list of surfaces). */
+function surfaces(b, depth, out) {
+  if (depth > 0) { for (const x of b) surfaces(x, depth - 1, out); return; }
+  for (const s of b) if (Array.isArray(s) && Array.isArray(s[0])) out.push(s);
+}
+
+export function cityjsonToSolids(text) {
+  let d;
+  try { d = JSON.parse(text); } catch (e) { fail('cityjson.err.json'); }
+  if (!d || d.type !== 'CityJSON' || !d.CityObjects || !Array.isArray(d.vertices)) fail('cityjson.err.notcityjson');
+  const issues = new Map(), issue = (k) => issues.set(k, (issues.get(k) || 0) + 1);
+  const sc = (d.transform && d.transform.scale) || [1, 1, 1], tr = (d.transform && d.transform.translate) || [0, 0, 0];
+  const V = d.vertices, n = V.length;
+  const X = new Float64Array(n), Y = new Float64Array(n), Z = new Float64Array(n);
+  for (let i = 0; i < n; i++) { const v = V[i]; X[i] = v[0] * sc[0] + tr[0]; Y[i] = v[1] * sc[1] + tr[1]; Z[i] = v[2] * sc[2] + tr[2]; }
+  const crs = String((d.metadata && d.metadata.referenceSystem) || '');
+  const geo = GEOGRAPHIC.test(crs);
+  // bounds → center
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity;
+  for (let i = 0; i < n; i++) { if (X[i] < x0) x0 = X[i]; if (X[i] > x1) x1 = X[i]; if (Y[i] < y0) y0 = Y[i]; if (Y[i] > y1) y1 = Y[i]; if (Z[i] < z0) z0 = Z[i]; }
+  if (!n) fail('cityjson.err.empty');
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const kE = 111320 * Math.cos(cx * Math.PI / 180);   // geographic: vertex = (latitude, longitude, height): metres per degree east at the center latitude
+  const P = geo ? (i) => [(Y[i] - cy) * kE * 1000, (X[i] - cx) * 110540 * 1000, (Z[i] - z0) * 1000] : (i) => [(X[i] - cx) * 1000, (Y[i] - cy) * 1000, (Z[i] - z0) * 1000];
+  const solids = [], facts = { objects: 0, surfaces: 0, crs: crs.replace(/^.*\/(\d+)$/, 'EPSG:$1') || 'none' };
+  for (const [id, o] of Object.entries(d.CityObjects)) {
+    if (!o.geometry || !o.geometry.length) continue;
+    let best = null;
+    for (const g of o.geometry) { const lod = parseFloat(g.lod); if (!(g.type in SURFACE_DEPTH)) { issue('kinds'); continue; } if (!best || lod > parseFloat(best.lod)) best = g; }
+    if (!best) continue;
+    const surf = []; surfaces(best.boundaries, SURFACE_DEPTH[best.type], surf);
+    const m = mesh();
+    for (const s of surf) {
+      const ring = s[0]; if (!ring || ring.length < 3) continue;
+      const pts = ring.map(P);
+      const poly = polygon3(pts); if (!poly) { issue('degenerate'); continue; }
+      m.add(poly.positions, poly.indices); facts.surfaces++;
+    }
+    if (m.empty) continue;
+    solids.push(m.solid(o.type + ' ' + id));
+    facts.objects++;
+  }
+  if (!solids.length) fail('cityjson.err.empty');
+  return { solids, facts, issues: [...issues].map(([key, c]) => ({ key, n: c })) };
+}

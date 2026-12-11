@@ -124,6 +124,7 @@ export function activate(api) {
       if (k === 'class') n.className = v; else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else if (k === 'value') n.value = v; else if (k === 'checked' || k === 'selected' || k === 'disabled') n[k] = !!v; else n.setAttribute(k, v === true ? '' : String(v));
     }
     for (const c of kids.flat()) if (c !== null && c !== undefined && c !== false) n.append(c.nodeType ? c : document.createTextNode(String(c)));
+    if (n.tagName === 'SELECT' || n.tagName === 'TEXTAREA' || (n.tagName === 'INPUT' && !/^(checkbox|radio|range|file|color|hidden|button|submit)$/.test(n.type))) n.classList.add('field-cc');
     return n;
   };
   const field = (key, label, o = {}) => h('label', {}, label, h('input', { type: 'number', value: S[key], step: o.step ?? 'any', min: o.min, max: o.max, 'data-ra': key, onchange: (e) => { S[key] = Number(e.target.value); save(); } }), o.unit ? h('span', { class: 'ra-note' }, o.unit) : null);
@@ -195,7 +196,7 @@ export function activate(api) {
     pane.replaceChildren(h('div', { class: 'ra', 'data-ra-root': '' }, kids));
   }
 
-  const CSS = '.ra{padding:.5rem;font-size:.8rem}.ra h4{font-size:.85rem;margin:.75rem 0 .25rem}.ra textarea{width:100%;font-family:monospace;font-size:.75rem}.ra input[type=number]{width:6.5rem}.ra-row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.25rem 0}.ra-note{opacity:.8}.ra-warn{color:#a15c00}.ra-err{color:#b3261e}.ra table td,.ra table th{padding:.1rem .4rem;text-align:left}.ra canvas{max-width:100%;image-rendering:pixelated;border:1px solid rgba(127,127,127,.4)}';
+  const CSS = '.ra{padding:.5rem;font-size:.8rem}.ra h4{font-size:.85rem;margin:.75rem 0 .25rem}.ra textarea{width:100%;font-family:monospace}.ra input[type=number]{width:6.5rem}.ra-row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.25rem 0}.ra-note{opacity:.8}.ra-warn{color:#a15c00}.ra-err{color:#b3261e}.ra table td,.ra table th{padding:.1rem .4rem;text-align:left}.ra canvas{max-width:100%;image-rendering:pixelated;border:1px solid rgba(127,127,127,.4)}';
   styleEl = document.createElement('style'); styleEl.textContent = CSS; document.head.append(styleEl);
   api.ui.panelTab({ id: 'roomair', title: t('tab'), render: (el) => { pane = el; if (R.rooms === null && host) readRooms(); else render(); } });
   api.onDeactivate(() => { R.stop = true; pane = null; try { styleEl.remove(); } catch { /* no page */ } });

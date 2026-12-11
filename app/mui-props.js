@@ -7,6 +7,7 @@
 import { fmtLen, parseLen, fmtAngle, fmtArea, fmtPitch, parsePitch } from './model-units.js';
 import { el } from './ui-util.js';
 import { t } from './i18n.js';
+import { cleanShowOn } from './through-show.js';   // MW.321
 import { wallTypes, typeName, typeAt, JUSTIFICATIONS, topLevelChoices, wallLevelsPassed, wallOutlines } from './model-walls.js';
 import { changeWalls, changeWall, changeWallsBy, changeOpenings, changeOpening, snapshotModel, changeDerived, loopsOf } from './model-ops.js';
 import { MEASURE_FROM, GROW, lengthFrom, setLengthGrow, fixedPoint, roomSize, setRoomSize, moveOutward, angleOf, setAngle, squareUp } from './wall-square.js';
@@ -21,7 +22,8 @@ import { FLOOR_KINDS, CEILING_PATTERNS } from './model-slabs.js';
 import { STRETCH_DEFAULTS } from './stretch-ceiling.js';   // MW.55
 import { stretchTakeoff } from './stretch-read.js';
 import { ModelWriter } from './model-write.js';
-import { formatEdges, parseEdges, edgeKinds, presetEdges, edgeWalls } from './res-roof.js';
+import { loadBearingOf, setLoadBearing, setTypeDefault, typeDefaults } from './load-bearing.js';   // MW.314
+import { formatEdges, parseEdges, edgeKinds, presetEdges, edgeWalls, roofGeometry } from './res-roof.js';
 
 export function mountMuiProps(ctx) {
   const { MS, S, exts, ed, kb, commit, drawOverlay, famW, projectWallType, sizeName, selectedKeys, faceEnds, picked, pickSnapshot, host, mergeJournals } = ctx;
@@ -55,7 +57,7 @@ export function mountMuiProps(ctx) {
       return i;
     };
     const select = (options, value, attr, onPick) => {
-      const s2 = el('select', { className: 'bc-mb-select', [attr]: '' }, ...options.map(([v, label]) => el('option', { value: v, selected: v === value }, label)));
+      const s2 = el('select', { className: 'bc-mb-select field-cc', [attr]: '' }, ...options.map(([v, label]) => el('option', { value: v, selected: v === value }, label)));
       s2.addEventListener('change', () => onPick(s2.value));
       return s2;
     };
@@ -71,6 +73,9 @@ export function mountMuiProps(ctx) {
       title = r.title;
     } else if (walls.length && !ops.length) {
       const w0 = walls[0], many = walls.length > 1, guids = walls.map((w) => w.guid);
+      // MW.321: a wall picked on a level it runs through (drawn there as 'cut'): the same element, its home level unchanged. Show on / Drawn there as may change here; a move may not.
+      const away = !many && w0.storey !== S.level, homeName = away ? levels.find((l) => l.id === w0.storey)?.name || '' : '';
+      const commit = away ? (run, meta = {}) => { if (meta.showOnly) return ctx.commit(run, meta); host.status(t('through.err.home', { name: homeName }), true); } : ctx.commit;
       title = many ? t('model.walls', { n: walls.length }) : t('model.wall');
       const sameType = walls.every((w) => w.typeKey === w0.typeKey);
       const typeOpts = wallTypes(famW()).map((x) => [x.key, typeName(x) + ctx.lodTag(x)]);   // 0.10 BK.16: the type's LOD tag
@@ -158,6 +163,33 @@ export function mountMuiProps(ctx) {
         // 0.9 WT.3 / WT.6 / WT.7: rows other modules add for one wall (locks, grid locks, shape): wall-tools-ui.js, wall-shape-ui.js
         for (const x of exts) { try { x.wallProps?.(w0, { rows, field, lenInput, select, button, one, el, data, title }); } catch (e) { console.error(e); } }
       }
+      {   // MW.321: Show on levels / Drawn there as: for walls that run up through other levels (several picked: all at once)
+        const passes = new Map();
+        for (const w of walls) for (const l of wallLevelsPassed(w, levels)) passes.set(l.guid, l);
+        if (passes.size) {
+          const so = (w) => { const v = cleanShowOn(w.showOn); return Array.isArray(v) ? 'list' : v; }, sameOn = walls.every((w) => so(w) === so(w0)), sameAs = walls.every((w) => (w.showAs || '') === (w0.showAs || ''));
+          const mark = { showOnly: true };
+          const set = (ch) => commit(many ? changeWalls(guids, ch) : changeWall(w0.guid, ch), { ...one(title), ...mark });
+          const onOpts = [['', t('through.on.type')], ['all', t('through.on.all')], ['home', t('through.on.home')], ['list', t('through.on.list')]];
+          if (!sameOn) onOpts.unshift(['mixed', t('model.prop.mixed')]);
+          field(t('through.on'), select(onOpts, sameOn ? so(w0) : 'mixed', 'data-mp-showon', (v) => {
+            if (v === 'mixed') return;
+            if (v === 'list') { const first = [...passes.values()][0]; set({ showOn: [first.guid] }); } else set({ showOn: v });
+          }));
+          if (sameOn && so(w0) === 'list') {
+            const chosen = new Set(cleanShowOn(w0.showOn));
+            const box = el('span', { className: 'bc-through-levels', 'data-mp-showlist': '' });
+            for (const l of passes.values()) {
+              const cb = el('input', { type: 'checkbox', checked: chosen.has(l.guid), 'data-mp-showlevel': l.guid });
+              cb.addEventListener('change', () => { const c = new Set(chosen); if (cb.checked) c.add(l.guid); else c.delete(l.guid); set({ showOn: [...c] }); });   // none ticked = home only
+              box.append(el('label', { className: 'bc-sub' }, cb, ' ' + l.name + ' '));
+            }
+            rows.push(el('dt', {}, ''), el('dd', {}, box));
+          }
+          field(t('through.as'), select([...(sameAs ? [] : [['mixed', t('model.prop.mixed')]]), ['', t('through.on.type')], ['lighter', t('through.as.lighter')], ['cut', t('through.as.cut')], ['outline', t('through.as.outline')]], sameAs ? (w0.showAs || '') : 'mixed', 'data-mp-showas', (v) => { if (v !== 'mixed') set({ showAs: v }); }));
+        }
+        if (away) rows.push(el('dt', {}, ''), el('dd', {}, el('span', { className: 'bc-sub' }, t('through.here', { name: homeName }) + ' '), button(t('through.goto', { name: homeName }), 'data-mp-gohome', () => ctx.api.goLevel(w0.storey))));
+      }
     } else if (ops.length && !walls.length && ops.every((o) => o.kind === ops[0].kind)) {
       const o0 = ops[0], many = ops.length > 1, guids = ops.map((o) => o.guid), door = o0.kind === 'door';
       const types = door ? DOOR_TYPES : WINDOW_TYPES;
@@ -199,6 +231,7 @@ export function mountMuiProps(ctx) {
         field(t(door ? 'model.prop.swing' : 'model.prop.wface'), button(t('model.ot.flip'), 'data-mp-face', () => run({ face: o0.face === 'right' ? 'left' : 'right' })));
         for (const x of exts) { try { x.openingProps?.(o0, { rows, field, select, button, el, run, lenInput }); } catch (e) { console.error(e); } }   // 0.13 MW.113: the Sunshade part (sunshade-ui.js)
       }
+      for (const x of exts) { try { x.openingsProps?.(ops, { rows, field, select, button, el, run, lenInput }); } catch (e) { console.error(e); } }   // 0.14 MW.563: the Style row, for one or many (opening-styles-ui.js)
     } else if (p.derived.length === 1 && !walls.length && !ops.length) {
       const d = p.derived[0];
       // a roof is picked by one of its parts, which are made again: pick it again by its GlobalId after the reload
@@ -281,6 +314,44 @@ export function mountMuiProps(ctx) {
         }
       } else {
         title = t('model.roof');
+        // MW.367: the shape of the roof: pitched, barrel or mansard, with the glazing options
+        const sh = d.shape || null;
+        const shapeRun = (ch) => run({ shape: ch });
+        field(t('res.rf.shape'), select([['', t('res.rf.shape.pitched')], ['barrel', t('res.rf.shape.barrel')], ['mansard', t('res.rf.shape.mansard')]], sh ? sh.kind : '', 'data-mp-rfshape', (v) => {
+          if (!v) { run({ shape: null }); return; }
+          shapeRun({ kind: v });
+        }));
+        if (sh && sh.kind === 'barrel') {
+          let spanMm = 0;
+          try { const wl0 = data.levels.find((l) => l.guid === d.walls), o0 = wl0 && loopAt(loopsOf(ed(), wl0.id).outlines, d.seed); if (o0) { const g0 = roofGeometry(o0.poly, edgeKinds(o0.poly, (data.walls || []).filter((x) => x.storey === wl0.id), d), { thickness: d.thickness, plate: 0 }); if (!g0.error) { spanMm = g0.barrel.span; rows.push(el('dt', {}, t('res.rf.radius')), el('dd', { 'data-mp-rfradius': '' }, fmtLen(g0.barrel.radius, S.units))); rows.push(el('dt', {}, t('res.rf.arc')), el('dd', { 'data-mp-rfarc': '' }, fmtLen(g0.arcLength, S.units))); rows.push(el('dt', {}, t('res.rp.area')), el('dd', { 'data-mp-rfarea': '' }, fmtArea(g0.area, S.units))); } else rows.push(el('dt', {}, t('model.rf.ends')), el('dd', { className: 'bc-err' }, t(g0.error))); } } catch (e) { /* no outline yet */ }
+          field(t('res.rf.rise'), lenInput(sh.rise, 'data-mp-rfrise', (mm) => shapeRun({ rise: mm }), { min: 50 }));
+          field(t('res.rf.radius.set'), lenInput(NaN, 'data-mp-rfradiusin', (mm) => { if (!(spanMm > 0) || mm < spanMm / 2) { host.status(t('res.err.barrelradius'), true); return; } shapeRun({ rise: mm - Math.sqrt(mm * mm - spanMm * spanMm / 4) }); }, { min: 50 }), el('span', { className: 'bc-sub' }, ' ' + t('res.rf.radius.note')));
+          field(t('res.rf.springs'), select([['long', t('res.rf.springs.long')], ['short', t('res.rf.springs.short')]], sh.springs, 'data-mp-rfsprings', (v) => shapeRun({ springs: v })));
+          field(t('res.rf.endover'), lenInput(d.overhang, 'data-mp-rfover', (mm) => run({ overhang: mm }), { allowZero: true }));
+        }
+        if (sh && sh.kind === 'mansard') {
+          const num = (val, attr, fn) => { const i = el('input', { type: 'text', className: 'bc-input bc-num', value: fmtPitch(val, S.units), [attr]: '' }); i.addEventListener('change', () => { const deg = parsePitch(i.value); if (deg > 1 && deg < 89.5) fn(deg); else { host.status(t('model.err.pitch'), true); i.value = i.defaultValue; } }); i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); i.blur(); } }); return i; };
+          field(t('res.rf.lower'), num(sh.lower, 'data-mp-rflower', (deg) => shapeRun({ lower: deg })));
+          field(t('res.rf.upper'), num(sh.upper, 'data-mp-rfupper', (deg) => shapeRun({ upper: deg })));
+          field(t('res.rf.break'), lenInput(sh.brk, 'data-mp-rfbreak', (mm) => shapeRun({ brk: mm }), { min: 100 }));
+        }
+        if (sh && sh.kind === 'barrel') {
+          const gb = el('input', { type: 'checkbox', checked: sh.barsAlong > 0 && sh.barsAcross > 0, 'data-mp-rfglazed': '' });
+          gb.addEventListener('change', () => shapeRun(gb.checked ? { barsAlong: 1000, barsAcross: 1000 } : { barsAlong: 0, barsAcross: 0 }));
+          field(t('res.rp.glazed'), el('label', {}, gb, ' ' + t('res.rp.glazed.on')));
+          if (sh.barsAlong > 0 && sh.barsAcross > 0) {
+            field(t('res.rp.bars.along'), lenInput(sh.barsAlong, 'data-mp-rfbaralong', (mm) => shapeRun({ barsAlong: mm }), { min: 100 }));
+            field(t('res.rp.bars.across'), lenInput(sh.barsAcross, 'data-mp-rfbaracross', (mm) => shapeRun({ barsAcross: mm }), { min: 100 }));
+            field(t('res.rp.bar.width'), lenInput(sh.barW, 'data-mp-rfbarw', (mm) => shapeRun({ barW: mm }), { min: 5 }));
+            field(t('res.rp.bar.depth'), lenInput(sh.barD, 'data-mp-rfbard', (mm) => shapeRun({ barD: mm }), { min: 5 }));
+            try { const wl1 = data.levels.find((l) => l.guid === d.walls), o1 = wl1 && loopAt(loopsOf(ed(), wl1.id).outlines, d.seed); const g1 = o1 && roofGeometry(o1.poly, edgeKinds(o1.poly, (data.walls || []).filter((x) => x.storey === wl1.id), d), { thickness: d.thickness, plate: 0 }); const gz = g1 && g1.barrel?.glass; if (gz) rows.push(el('dt', {}, t('res.rp.panes')), el('dd', { 'data-mp-rfpanes': '' }, t('res.rp.panes.v', { n: gz.count, cols: gz.cols, rows: gz.rows, w: fmtLen(gz.paneW, S.units), h: fmtLen(gz.paneH, S.units) }))); } catch (e) { /* none */ }
+          }
+        }
+        const wl = data.levels.find((l) => l.guid === d.walls);
+        const ws = wl ? (data.walls || []).filter((w) => w.storey === wl.id) : [];
+        const o = wl && loopAt(loopsOf(ed(), wl.id).outlines, d.seed);
+        const kinds = o ? edgeKinds(o.poly, ws, d) : [];
+        if (!sh) {
         const pi = el('input', { type: 'text', className: 'bc-input bc-num', value: fmtPitch(d.pitch, S.units), 'data-mp-rfpitch': '' });
         pi.addEventListener('change', () => { const deg = parsePitch(pi.value); if (deg > 1 && deg < 80) run({ pitch: deg, edges: formatEdges(new Map([...parseEdges(d.edges)].map(([k, v]) => [k, v.kind === 'pitch' ? { kind: 'pitch', overhang: v.overhang } : v]))) || ' ' }); else { host.status(t('model.err.pitch'), true); pi.value = pi.defaultValue; } });
         pi.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); pi.blur(); } });
@@ -288,10 +359,8 @@ export function mountMuiProps(ctx) {
         field(t('model.rf.overhang'), lenInput(d.overhang, 'data-mp-rfover', (mm) => run({ overhang: mm }), { allowZero: true }));
         // RC.1: gable overhang, presets incl. shed, plate height, fascia, soffit, and each wall's own setting
         field(t('res.rf.rake'), lenInput(Number.isFinite(d.rake) ? d.rake : d.overhang, 'data-mp-rfrake', (mm) => run({ rake: mm }), { allowZero: true }));
-        const wl = data.levels.find((l) => l.guid === d.walls);
-        const ws = wl ? (data.walls || []).filter((w) => w.storey === wl.id) : [];
-        const o = wl && loopAt(loopsOf(ed(), wl.id).outlines, d.seed);
-        const kinds = o ? edgeKinds(o.poly, ws, d) : [];
+        }
+        if (!sh) {
         const sig = kinds.map((k) => k.kind).join(',');
         const custom = kinds.some((k) => k.kind === 'pitch' && Math.abs(k.pitch - d.pitch) > 1e-6);
         const presetSig = (v) => { const m = o && presetEdges(o.poly, ws, v, null); return m ? edgeKinds(o.poly, ws, { ...d, edges: formatEdges(m), gables: [] }).map((k) => k.kind).join(',') : null; };
@@ -309,8 +378,9 @@ export function mountMuiProps(ctx) {
         const so = el('input', { type: 'checkbox', checked: !!d.soffit, 'data-mp-rfsoffit': '' });
         so.addEventListener('change', () => run({ soffit: so.checked }));
         field(t('res.rf.soffit'), el('label', {}, so, ' ' + t('res.rf.soffit.on')));
+        }
         field(t('model.prop.thickness'), lenInput(d.thickness, 'data-mp-rfthick', (mm) => run({ thickness: mm }), { min: 10 }));
-        if (o) {
+        if (o && !(sh && sh.kind === 'barrel')) {
           // one row per wall under the roof: pitched (its own pitch), gable end, or none (stops flush)
           const guids = edgeWalls(o.poly, ws), map = parseEdges(d.edges);
           const keyAt = (i) => guids[i] || '@' + i;
@@ -323,7 +393,7 @@ export function mountMuiProps(ctx) {
           const list = el('ol', { className: 'bc-rf-edges', 'data-mp-rfedges': '' }, ...kinds.map((k, i) => {
             const a = o.poly[i], b = o.poly[(i + 1) % o.poly.length];
             const kind = select([['pitch', t('res.rf.k.pitch')], ['gable', t('res.rf.k.gable')], ['none', t('res.rf.k.none')]], k.kind, 'data-mp-rfedge', (v) => setEdge(i, v === 'pitch' ? null : { kind: v }));
-            const ep = el('input', { type: 'text', className: 'bc-input bc-num', value: k.kind === 'pitch' ? fmtPitch(k.pitch, S.units) : '', size: 6, hidden: k.kind !== 'pitch', 'data-mp-rfedgepitch': String(i), 'aria-label': t('model.rf.pitch') });
+            const ep = el('input', { type: 'text', className: 'bc-input bc-num', value: k.kind === 'pitch' ? fmtPitch(k.pitch, S.units) : '', size: 6, hidden: k.kind !== 'pitch' || !!sh, 'data-mp-rfedgepitch': String(i), 'aria-label': t('model.rf.pitch') });
             ep.addEventListener('change', () => { const deg = parsePitch(ep.value); if (!(deg > 1 && deg < 80)) { host.status(t('model.err.pitch'), true); ep.value = ep.defaultValue; return; } setEdge(i, Math.abs(deg - d.pitch) < 1e-6 ? null : { kind: 'pitch', pitch: deg }); });
             ep.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ep.blur(); } });
             const li = el('li', { 'data-mp-rfedgerow': String(i) }, el('span', { className: 'bc-sub' }, t('res.rf.edge', { len: fmtLen(Math.hypot(b[0] - a[0], b[1] - a[1]), S.units) })), ' ', kind, ' ', ep);
@@ -336,10 +406,44 @@ export function mountMuiProps(ctx) {
         }
       }
     } else return null;
+    try { loadBearingRows(p.ext.length ? p.ext.map((q) => q.it?.guid || q.it?.GlobalId).filter(Boolean) : keys.length ? (walls.length ? walls.map((x) => x.guid) : []) : [], field, select, one(title), title); } catch (e) { /* MW.314: the field never stops the panel */ }
     return el('section', { className: 'bc-model-props', 'data-model-props': '' },
       el('h3', { className: 'bc-h' }, title), el('dl', { className: 'bc-dl bc-mp-dl' }, ...rows),
       el('p', { className: 'bc-sub' }, t('model.prop.note')));
   }
+  /**
+   * MW.314 (load-bearing.js): the Load-bearing field for walls, floors, slabs, columns and beams, and the default of a wall type.
+   * One undo step for the whole pick; "By type" hands an element back to its type's default.
+   */
+  function loadBearingRows(guids, field, select, how, title) {
+    if (!guids.length) return;
+    const w = new ModelWriter(ed().W, ed().api, ed().mid), reads = guids.map((g) => { const id = w.byGuid(g); return id ? loadBearingOf(w, id) : null; });
+    if (reads.some((r) => !r)) return;
+    const first = reads[0], same = reads.every((r) => r.value === first.value && r.source === first.source);
+    const word = (v) => (v === true ? t('lb.yes') : v === false ? t('lb.no') : t('lb.unset'));
+    const opts = [['yes', t('lb.yes')], ['no', t('lb.no')]];
+    const anyType = reads.some((r) => r.source === 'type');
+    if (anyType || reads.some((r) => r.source === 'own' && r.typeKey && typeHasDefault(w, r))) opts.push(['type', t('lb.bytype.option')]);
+    if (!same) opts.unshift(['', t('lb.mixed')]);
+    if (same && first.value === null) opts.unshift(['', t('lb.unset')]);
+    const cur = !same ? '' : first.value === null ? '' : first.source === 'type' ? 'type' : first.value ? 'yes' : 'no';
+    const pickedValue = (v) => (v === 'yes' ? true : v === 'no' ? false : null);
+    const sel = select(opts.map(([v, l]) => [v, v === 'type' && same && first.source === 'type' ? t('lb.bytype', { value: word(first.value) }) : l]), cur, 'data-mp-loadbearing', (v) => {
+      if (v === '' ) return;
+      ctx.commit(setLoadBearing(guids, pickedValue(v)), { ...how, label: t('lb.changed'), verb: t('lb.verb') });
+    });
+    field(t('lb.label'), sel);
+    // a wall type's default: the walls of the type that were not changed by hand follow it
+    const kinds = new Set(reads.map((r) => r.kind)), keys = new Set(reads.map((r) => r.typeKey));
+    if (kinds.size === 1 && keys.size === 1 && first.typeKey) {
+      const kind = first.kind, tk = first.typeKey, now = typeDefaults(w).get(kind + ':' + tk);
+      const dsel = select([['', t('lb.typedefault.none')], ['yes', t('lb.yes')], ['no', t('lb.no')]], now === undefined ? '' : now ? 'yes' : 'no', 'data-mp-lbtype', (v) => {
+        ctx.commit(setTypeDefault(kind, tk, v === '' ? null : v === 'yes'), { ...how, label: t('lb.changed'), verb: t('lb.verb') });
+      });
+      field(t('lb.typedefault'), dsel, el('span', { className: 'bc-sub' }, ' ' + t('lb.typedefault.hint')));
+    }
+  }
+  const typeHasDefault = (w, r) => typeDefaults(w).has(r.kind + ':' + r.typeKey);
   /** A point just outside the roof's current low side (its one pitched edge), else its longest edge: where Shed puts the eave. */
   function shedLow(poly, kinds) {
     const n = poly.length, len = poly.map((p, i) => Math.hypot(poly[(i + 1) % n][0] - p[0], poly[(i + 1) % n][1] - p[1]));
@@ -382,7 +486,8 @@ export function mountMuiProps(ctx) {
     if (S.on && MS.createSimilar && selectedKeys().length) {
       const b = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-model-similar-btn': '', title: t('similar.title') }, t('similar.button'));
       b.addEventListener('click', () => MS.createSimilar());
-      const row = el('p', { 'data-model-similar-row': '', style: 'margin:.5rem 0' }, b); // i18n-ignore: CSS
+      const row = el('p', { 'data-model-similar-row': '', style: 'margin:.5rem 0;display:flex;flex-wrap:wrap;gap:.35rem' }, b); // i18n-ignore: CSS
+      if (MS.matchProps) row.append(el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-model-match-btn': '', title: t('match.title'), onClick: () => MS.matchProps() }, t('match.button')));   // MW.244
       const at = container.querySelector('.bc-prop-name, [data-pick-count]');
       if (at) at.after(row); else container.prepend(row);
     }

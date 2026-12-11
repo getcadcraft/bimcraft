@@ -76,5 +76,10 @@
   "preview.label": "Rādīt skenēšanas priekšlikumus",
   "preview.clear": "Notīrīt skenēšanas priekšlikumus",
   "accept.label": "Sienas, atveres un grīdas no skenējuma",
-  "disclaimer": "Šie ir skenējuma priekšlikumi, kas jāpārbauda pret ēku. Tiek nolasītas tikai taisnstūra telpas. Ēna skenējumā izskatās kā atvere, un siena, ko redz tikai no vienas puses, nav izmērāma pēc biezuma. Nav uzmērījums."
+  "disclaimer": "Šie ir skenējuma priekšlikumi, kas jāpārbauda pret ēku. Tiek nolasītas tikai taisnstūra telpas. Ēna skenējumā izskatās kā atvere, un siena, ko redz tikai no vienas puses, nav izmērāma pēc biezuma. Nav uzmērījums.",
+  "act.proposeall": "Ierosināt visus stāvus",
+  "sec.ceilings": "Griesti",
+  "col.ceiling": "Griesti",
+  "done.proposeall": "Nolasītie stāvi: {n}. Ierosināts: {w} sienas, {o} atveres, {f} grīdas un {c} griesti. Vēl nekas nav zīmēts.",
+  "all.note": "Ja ir atzīmēta opcija “Apstiprināt”, visi {n} stāvi tiks uzzīmēti vienā atsaukšanas solī. Augstāk izvēlieties stāvu, lai pārbaudītu tā ierosinājumus."
 }

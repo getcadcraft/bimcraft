@@ -5,7 +5,7 @@
  * verify.js); this file only READS the open model into the plain shapes they take. Nothing is changed and nothing is blocked: the
  * result goes to the shared Problems list (source 'bimcraft.audit', kind check), where each finding can be accepted like any other.
  *
- *   gatherAudit({ ed, model, stage, stageName, table, limits, sets, nameOf, clashBudgetMs, tolerance, t }) → input for auditProblems
+ *   gatherAudit({ ed, model, stage, stageName, table, limits, sets, nameOf, clashBudgetMs, tolerance, t, units, roomMin }) → input for auditProblems
  *       ed     the IfcEditor of the open model; model = its IfcModel.load() result (batches, classOf, keyBase) for the clash engine
  *       rooms  every room: no name, or the name the program gave ("Room 3"), is unnamed
  *       tags   doors and windows without a mark, rooms without a number, electrical devices without a tag
@@ -16,6 +16,9 @@
  *                     the note in CadCraft_Interface.Lintel), service runs crossing a wall or slab have an opening (found with the
  *                     clash engine: a run through a real opening crosses no surface)
  *       verification  elements recognised from a PDF / scan that nobody has checked yet
+ *       roofcover     MW.196: walls whose top is attached (wall-shape.js attachedTop, the same roof surface that shapes them)
+ *       roomarea      MW.196: per level, the rooms (BimCraft's own from the walls, and an opened file's IfcSpaces), the floors BimCraft
+ *                     made or drew with their holes and shaft cuts, and the wall footprints; roomMin = smallest area listed, mm²
  *   runAudit(ctx) → { problems, summary, input }
  *   stageTable(own) → { table, office }   the stage → LOD table in force (starting values < Default Policies bimcraft.audit.lod.* < own)
  *   autoRoomName(text) → bool        the name is one the program gave a new room
@@ -31,12 +34,22 @@ import { elementsOf, clashes } from './clash.js';
 import { DISCIPLINE_IDS, disciplineOfIfc, kindOfIfc } from './clashfix/disciplines.js';
 import { ids, val } from './ifc-util.js';
 import { t as tr } from './i18n.js';
+import { readBeams, columnsAt } from './model-beams.js';   // MW.271
+import { nearMiss } from './beam-cuts.js';
 import { auditProblems, RULE_SETS } from './modelaudit/audit.js';
 import { cleanStageLod } from './modelaudit/stagelod.js';
 import { policy } from './defaults-hook.js';
 import { openingRules, penetrationRules, mergeInterfaceLimits } from './modelaudit/interfaces.js';
 import { effectiveLod } from './modelaudit/verify.js';
 import { readVerification, lintelNote } from './verify-model.js';
+import { attachedTop } from './wall-shape.js';
+import { wallGeom } from './model-arcs.js';
+import { storeyLoops } from './model-slabs.js';
+import { loopAt } from './model-rooms.js';
+import { hostsOf, readShafts, cutsOf } from './slab-openings.js';
+import { openedRooms, planMatrix } from './imported-host.js';
+import { inv4, apply4 } from './ifc-util.js';
+import { lenMark, fmtArea } from './model-units.js';
 
 const SERVICE = new Set(['duct', 'pipe', 'tray', 'conduit']);
 const HOST = new Set(['wall', 'slab']);
@@ -76,7 +89,7 @@ export function lintelOver(ed, model, snap, limits) {
   return out;
 }
 
-export function gatherAudit({ ed, model = null, stage = '', stageName = '', table = undefined, limits = undefined, sets = RULE_SETS, nameOf = null, clashBudgetMs = 4000, tolerance = 0.01 } = {}) {
+export function gatherAudit({ ed, model = null, stage = '', stageName = '', table = undefined, limits = undefined, sets = RULE_SETS, nameOf = null, clashBudgetMs = 4000, tolerance = 0.01, units = 'mm', roomMin = undefined } = {}) {
   const w = new ModelWriter(ed.W, ed.api, ed.mid);
   const snap = snapshotModel(ed);
   const levelName = (id) => snap.levels.find((l) => l.id === id)?.name || '';
@@ -155,13 +168,63 @@ export function gatherAudit({ ed, model = null, stage = '', stageName = '', tabl
     else for (const c of crossings) general.push({ a: c.service, b: c.host, depth: NaN });   // interface rules off: a crossing is still a clash
     if (wantC) { input.clashes = general; input.clashChecked = checked; input.clashStopped = stopped; }
   }
-  if (wantI) input.findings = findings;
+  if (wantI) {   // MW.271: a beam end that stops just short of its column
+    for (const b of readBeams(w)) {
+      for (const m of nearMiss(b.a, b.b, columnsAt(w, b))) {
+        findings.push({ code: 'iface.beam.short', pair: 'structure|structure', severity: 'warning', part: 'beam.' + m.end,
+          about: [{ id: b.guid, label: tr('struct.beam') + ' ' + b.typeName + (levelName(b.storey) ? ' (' + levelName(b.storey) + ')' : '') }, { id: m.column.guid, label: tr('model.pin.kind.column') }],
+          vars: { label: tr('struct.beam') + ' ' + b.typeName, by: lenMark(m.short, units) } });
+      }
+      input.interfaceChecked = (input.interfaceChecked || 0) + 1;
+    }
+    input.findings = findings;
+  }
+  if (sets.includes('roofcover') || sets.includes('roomarea')) Object.assign(input, { fmtLen: (mm) => lenMark(mm, units), fmtArea: (mm2) => fmtArea(mm2, units), roomMin });
+  if (sets.includes('roofcover')) input.attached = attachedWalls(w, snap.walls, wallLabel);
+  if (sets.includes('roomarea')) input.floorLevels = floorLevels(w, ed, model, snap);
   if (sets.includes('verification')) {
     const all = [...records.values()];
     input.unverified = all.filter((x) => x.record.state === 'unverified').map((x) => ({ id: x.guid, label: (x.cls || '').replace(/^Ifc/, '') + (x.name ? ' ' + x.name : ''), source: tr('verify.source.' + (x.record.source || 'drawing')) }));
     input.verifyChecked = all.length;
   }
   return input;
+}
+
+/** MW.196: the attached walls as roofCover takes them: the center line (a curve every 0.25 m at most) and the roof over it. */
+function attachedWalls(w, walls, label) {
+  const out = [], cache = {};
+  for (const x of walls) {
+    if (!x.shape?.attachTop) continue;
+    const top = attachedTop(w, x, cache);
+    if (top.kind === 'none' || top.kind === 'other') continue;   // a top attached to a floor or ceiling is not a roof's business
+    const g = wallGeom(x), n = g.arc ? Math.max(1, Math.ceil(g.L / 250)) : 1;
+    out.push({ id: x.guid, label: label(x), points: Array.from({ length: n + 1 }, (_, i) => g.at((g.L * i) / n)),
+      roof: top.kind === 'gone' ? null : top.kind === 'lost' ? 'lost' : { under: (px, py) => top.under([px, py]) } });
+  }
+  return out;
+}
+
+/** MW.196: each level's rooms, floors and wall footprints as roomArea takes them. */
+function floorLevels(w, ed, model, snap) {
+  const spaces = snap.derived?.spaces || [], hosts = hostsOf(w).filter((h) => h.kind === 'floor' || h.kind === 'drawnfloor');
+  const shafts = readShafts(w);
+  const cuts = shafts.flatMap((s) => cutsOf(w, s, hosts, snap.levels));
+  const matrix = model?.batches ? planMatrix(model, ed.api) : () => null;
+  const named = (key, s) => tr(key) + ' ' + [s.number, s.name].filter(Boolean).join(' ');
+  const out = [];
+  for (const lv of snap.levels) {
+    const own = spaces.filter((s) => s.storey === lv.id), floors = hosts.filter((h) => h.storey === lv.id);
+    const opened = model?.batches ? openedRooms({ model: () => model, ifc: () => ({ api: ed.api }) }, lv.id) : [];
+    if (!own.length && !floors.length && !opened.length) continue;
+    const L = storeyLoops(w, lv.id), rooms = [];
+    for (const s of own) { const loop = loopAt(L.rooms, s.seed); if (loop) rooms.push({ id: s.guid, label: named('audit.el.room', s), poly: loop.poly, holes: loop.holes || [] }); }
+    for (const s of opened) if (s.guid && s.poly) rooms.push({ id: s.guid, label: named('audit.el.room', s), poly: s.poly, holes: s.holes || [] });
+    const slabs = floors.map((h, i) => ({ id: h.guid, label: tr('audit.el.floor') + (floors.length > 1 ? ' ' + (i + 1) : '') + ' (' + lv.name + ')', poly: h.outline.poly, holes: h.outline.holes || [],
+      openings: cuts.filter((c) => c.host.guid === h.guid).map((c) => c.points), top: h.zRel[1] }));
+    const M = matrix(lv.id), back = M ? inv4(M) : null, z = slabs.length ? slabs[0].top : 0;
+    out.push({ level: lv.id, name: lv.name, rooms, slabs, walls: [...L.wallPolys.values()], where: back ? (p) => apply4(back, p[0], p[1], z) : null });
+  }
+  return out;
 }
 
 /** The stage → LOD table in force: CadCraft's starting values, the office's Default Policies over them, this browser's own over those. */

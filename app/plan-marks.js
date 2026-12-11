@@ -1,0 +1,242 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/**
+ * plan-marks.js: door, window and wall marks on a plan, and "Tag like this one" for them (MW.85, finish run). No DOM, no IFC: Node
+ * runs it (tools/bimcraft-test/plan-marks-test.mjs). A mark is one plan annotation (plan-annos.js, kind 'mark'), so it is stored,
+ * moved, copied with a view and drawn on the screen, in the PDF, on sheets and in DXF by the code every plan annotation already uses.
+ *
+ *   spec = { kind: 'mark', view, of: 'door' | 'window' | 'wall', ref: { k: 'o', open, edge: 'c', reference: 'center' } | { k: 'w', wall, reference: 'center', station: 0.5 },
+ *            src: 'mark' | 'type', shape: 'none' | 'circle' | 'box' | 'hex', offset: [along, across], leader: boolean, text?: the last text (kept if the element goes) }
+ *
+ * The place is stored in the ELEMENT'S OWN axes (not the page's): `along` runs along the wall (for a door whose hinges are at the far end
+ * it runs the other way), `across` runs to the side the door swings to (a window: its outside; a wall: its exterior side). So a door in a
+ * turned wall, or a mirrored door, gets its tag on the matching side when one tag's offset is copied to it.
+ *
+ *   markFrame(rec, ctx)            → { C, u, n, el, wall, of } (C = the element's middle on the wall's centre line)
+ *   markText(rec, frame)           → the words: the element's Mark (else its type name), or its type name when src is 'type'
+ *   markGeometry(rec, ctx, o)      → { dims: [], prims, pick, text, box, handle, tip, from, C } like annoGeometry   o = { ratio, turn }
+ *   defaultOffset(frame, ratio)    → [along, across] clear of the wall (on the side the door does not swing to)
+ *   offsetOf(frame, p)             → [along, across] of the plan point p
+ *   markExample(rec)               → what can be copied { of, shape, src, leader, offset }
+ *   markTargets({ ctx, storey, example, exampleGuid, tags, scope, selected, replace }) → { items: [{ element, ref, of, existing }], left }
+ *   markSpecs({ items, example, parts, view, level, ctx, ratio }) → { place: [spec], move: [spec + guid] }
+ *   markClashes(list, fixed, ctx, storey, ratio, turn) → Set of keys whose tag box meets another tag's box or a wall
+ *   markNudge(list, fixed, ctx, storey, ratio, turn)   → { list, moved, stuck }  the nearest free place: mirrored side, then steps along
+ */
+import { wallGeom } from './model-arcs.js';
+import { locationOffset } from './model-walls.js';
+import { annoMm } from './anno-scale-bim.js';
+import { turnPt, unturnPt, textRot } from './plan-turn.js';
+
+export const MARK_SHAPES = ['none', 'circle', 'box', 'hex'];
+export const MARK_OF = ['door', 'window', 'wall'];
+/** What a mark's words come from: the element's Mark, its type name, and (walls only) the core material or every layer of the wall type. */
+export const MARK_SRC = ['mark', 'type', 'core', 'layers'];
+export const markSrcOf = (v) => (MARK_SRC.includes(v) ? v : 'mark');
+const fin = (n) => Number.isFinite(n);
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
+const len = (a) => Math.hypot(a[0], a[1]);
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
+const approxWidth = (s, mm) => String(s).length * mm * 0.58;
+const r2 = (n) => Math.round(n * 100) / 100;
+
+export const markRef = (of, guid) => (of === 'wall' ? { k: 'w', wall: guid, reference: 'center', station: 0.5 } : { k: 'o', open: guid, edge: 'c', reference: 'center' });
+export const refGuid = (ref) => (ref ? ref.open || ref.wall || null : null);
+
+/** The element a mark is on and its axes. null when the element, its level or its wall is gone (the mark then draws nothing). */
+export function markFrame(rec, ctx) {
+  const R = rec && rec.ref;
+  if (!R || !ctx) return null;
+  let o = null, wall = null, of = rec.of;
+  if (R.k === 'o') { o = (ctx.openings || []).find((x) => x.guid === R.open) || null; wall = o && (ctx.walls || []).find((x) => x.guid === o.wallGuid); of = o ? o.kind : of; }
+  else if (R.k === 'w') { wall = (ctx.walls || []).find((x) => x.guid === R.wall) || null; of = 'wall'; }
+  if (!wall || wall.storey !== rec.storey || wall.referenceIssue) return null;
+  const g = wallGeom(wall);
+  let off = locationOffset('center', wall.t, wall.extSide, wall.assembly);
+  if (!fin(off)) off = 0;
+  const s = o ? o.offset + o.width / 2 : g.L / 2;
+  const C = g.at(s, off), u0 = g.tan(s), n0 = g.normal(s);
+  if (![...C, ...u0, ...n0].every(fin)) return null;
+  const flipN = o ? o.face === 'right' : wall.extSide === 'right', flipU = !!o && o.kind === 'door' && o.hand === 'b';
+  return { C, u: flipU ? [-u0[0], -u0[1]] : u0, n: flipN ? [-n0[0], -n0[1]] : n0, el: o || wall, wall, of, width: o ? o.width : g.L, names: ctx.materialNames || {} };
+}
+/** A wall's material words, read live from its type's layers (so a changed type or material changes the tag): the core layer(s), or every layer exterior to interior. */
+export function wallMaterialText(wall, names = {}, which = 'core') {
+  const layers = (wall && wall.assembly && wall.assembly.layers) || [];
+  const nameOf = (l) => String((l.kind === 'cavity' ? names.cavity : names[l.materialId]) || l.mat || '').trim();
+  let use = layers;
+  if (which === 'core') { const c = layers.filter((l) => l.core && l.kind !== 'cavity'); use = c.length ? c : layers.filter((l) => l.kind !== 'cavity').slice(0, 1); }
+  const out = [];
+  for (const l of use) { const n = nameOf(l); if (n && out[out.length - 1] !== n) out.push(n); }
+  return out.join(' / ');
+}
+export function markText(rec, frame) {
+  const e = frame && frame.el, mk = e ? String(e.mark || '').trim() : '', ty = e ? String(e.typeName || e.name || '').trim() : '';
+  if ((rec.src === 'core' || rec.src === 'layers') && frame && frame.of === 'wall') { const m = wallMaterialText(e, frame.names, rec.src); if (m) return m; }
+  const t = rec.src === 'type' ? ty || mk : mk || ty;
+  return t || String(rec.text || '');
+}
+export const offsetOf = (frame, p) => { const d = sub(p, frame.C); return [r2(dot(d, frame.u)), r2(dot(d, frame.n))]; };
+export const placeAt = (frame, off) => [frame.C[0] + frame.u[0] * off[0] + frame.n[0] * off[1], frame.C[1] + frame.u[1] * off[0] + frame.n[1] * off[1]];
+export function defaultOffset(frame, ratio = 50) {
+  const cap = annoMm('text') * ratio;
+  return [0, -r2(frame.wall.t / 2 + 4 * cap)];   // the side the door does not swing to, just clear of the wall
+}
+export const defaultShape = (of) => (of === 'door' ? 'circle' : of === 'window' ? 'hex' : 'box');
+
+/** The drawing of one mark in plan mm (paper sizes follow the view's ratio), like annoGeometry's. */
+export function markGeometry(rec, ctx, o = {}) {
+  const frame = markFrame(rec, ctx);
+  if (!frame || !Array.isArray(rec.offset) || !rec.offset.every(fin)) return null;
+  const ratio = o.ratio > 0 ? o.ratio : 50, T = o.turn || 0, cap = annoMm('text') * ratio, level = T ? { rot: -T * Math.PI / 180 } : {};
+  const text = markText(rec, frame);
+  if (!text) return null;
+  const Q = placeAt(frame, rec.offset), pg = (p, dx, dy) => { const d = unturnPt([dx, dy], T); return [p[0] + d[0], p[1] + d[1]]; };
+  const tw = approxWidth(text, cap * 1.4), shape = MARK_SHAPES.includes(rec.shape) ? rec.shape : 'none';
+  const rr = Math.max(tw / 2 + 0.35 * cap, 0.95 * cap);
+  const hw = shape === 'none' ? tw / 2 + 0.15 * cap : shape === 'box' ? Math.max(tw / 2 + 0.5 * cap, cap) : rr, hh = shape === 'none' ? cap / 2 + 0.15 * cap : shape === 'box' ? cap : rr;
+  const prims = [{ t: 'text', at: Q, s: text, kind: 'text', align: 'center', mid: true, ...level }], pick = [];
+  const corners = [pg(Q, -hw, -hh), pg(Q, hw, -hh), pg(Q, hw, hh), pg(Q, -hw, hh)];
+  const edge = (a, b) => pick.push([...a, ...b]);
+  if (shape === 'circle') {
+    prims.push({ t: 'arc', c: Q, r: rr, a0: 0, a1: Math.PI * 2, w: 0.18 });
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, b = (i + 1) * Math.PI / 4; edge([Q[0] + rr * Math.cos(a), Q[1] + rr * Math.sin(a)], [Q[0] + rr * Math.cos(b), Q[1] + rr * Math.sin(b)]); }
+  } else if (shape === 'hex') {
+    const hex = Array.from({ length: 6 }, (_, i) => pg(Q, rr * Math.cos(i * Math.PI / 3), rr * Math.sin(i * Math.PI / 3)));
+    prims.push({ t: 'poly', pts: [...hex, hex[0]], w: 0.18 });
+    for (let i = 0; i < 6; i++) edge(hex[i], hex[(i + 1) % 6]);
+  } else if (shape === 'box') {
+    prims.push({ t: 'poly', pts: [...corners, corners[0]], w: 0.18 });
+    for (let i = 0; i < 4; i++) edge(corners[i], corners[(i + 1) % 4]);
+  } else { edge(pg(Q, -hw, 0), pg(Q, hw, 0)); edge(pg(Q, -hw, hh), pg(Q, hw, hh)); edge(pg(Q, -hw, -hh), pg(Q, hw, -hh)); }
+  let from = null;
+  const tip = frame.C, d = sub(tip, Q), dist = len(d);
+  if (rec.leader && dist > 1e-6) {
+    const dp = turnPt(d, T);   // the direction in page axes: the box sides are page-level
+    const bnd = shape === 'circle' || shape === 'hex' ? rr : Math.min(hw / Math.max(Math.abs(dp[0]) / dist, 1e-9), hh / Math.max(Math.abs(dp[1]) / dist, 1e-9));
+    if (dist > bnd + 0.25 * cap) {
+      const k = bnd / dist;
+      from = [Q[0] + d[0] * k, Q[1] + d[1] * k];
+      prims.push({ t: 'poly', pts: [from, tip], w: 0.18 });
+      prims.push({ t: 'sym', at: tip, off: [[0, 0], [-2.2, 0.8], [-2.2, -0.8]], rot: Math.atan2(d[1], d[0]), closed: true, fill: true, w: 0.13 });
+      pick.push([from[0], from[1], tip[0], tip[1]]);
+    }
+  }
+  return { dims: [], prims, pick, value: 0, text, box: corners, top: pg(Q, 0, hh), handle: Q, tip, from, C: frame.C, frame, capMm: cap };
+}
+
+// ------------------------------------------------------------------------------------------------------------- tag like this one
+export function markExample(rec) {
+  if (!rec || rec.kind !== 'mark' || !Array.isArray(rec.offset) || !rec.offset.every(fin)) return null;
+  return { of: rec.of, shape: MARK_SHAPES.includes(rec.shape) ? rec.shape : 'none', src: markSrcOf(rec.src), leader: !!rec.leader, offset: [Number(rec.offset[0]), Number(rec.offset[1])], guid: rec.guid || null, element: refGuid(rec.ref) };
+}
+const typeOfEl = (e) => String(e.typeKey || e.typeName || e.name || '');
+/** Every element of the example's kind on the level that a mark may go on. */
+export function elementsOf(ctx, storey, of) {
+  if (of === 'wall') return (ctx.walls || []).filter((w) => w.storey === storey && !w.referenceIssue).map((w) => ({ guid: w.guid, of: 'wall', el: w, ref: markRef('wall', w.guid) }));
+  return (ctx.openings || []).filter((o) => o.storey === storey && o.kind === of).map((o) => ({ guid: o.guid, of, el: o, ref: markRef(of, o.guid) }));
+}
+export function markTargets({ ctx, storey, example, exampleGuid = null, tags = [], scope = 'view', selected = new Set(), replace = false } = {}) {
+  if (!example || !ctx) return { items: [], left: 0 };
+  const byEl = new Map();
+  for (const t of tags) if (t && t.kind === 'mark' && t.of === example.of) byEl.set(refGuid(t.ref), t);
+  const all = elementsOf(ctx, storey, example.of), exEl = all.find((x) => x.guid === (example.element || exampleGuid));
+  const exType = exEl ? typeOfEl(exEl.el) : null;
+  const items = [];
+  let left = 0;
+  for (const x of all) {
+    if (x.guid === example.element) continue;
+    if (scope === 'selection' && !selected.has(x.guid)) continue;
+    if (scope === 'type' && typeOfEl(x.el) !== exType) continue;
+    const t = byEl.get(x.guid) || null;
+    if (t && !replace) { left++; continue; }
+    items.push({ element: x.guid, ref: x.ref, of: x.of, existing: t ? t.guid : null });
+  }
+  return { items, left };
+}
+/** The specs one operation saves: new marks (place) and the followed ones (move, with their guid). Parts left out take the tool's own default. */
+export function markSpecs({ items, example, parts = {}, view, level, ctx, ratio = 50, storey = null } = {}) {
+  const P = { place: parts.place !== false, leader: parts.leader !== false, shape: parts.shape !== false, text: parts.text !== false };
+  const out = { place: [], move: [] };
+  for (const it of items || []) {
+    const frame = markFrame({ ref: it.ref, of: it.of, storey }, ctx);
+    const spec = {
+      kind: 'mark', view, level, of: it.of, ref: it.ref, src: P.text ? (example.of === 'wall' || !/^(core|layers)$/.test(example.src) ? example.src : 'mark') : 'mark', shape: P.shape ? example.shape : defaultShape(it.of), leader: P.leader ? example.leader : false,
+      offset: P.place ? example.offset.slice() : frame ? defaultOffset(frame, ratio) : [0, 0],
+    };
+    if (it.existing) out.move.push({ ...spec, guid: it.existing }); else out.place.push(spec);
+  }
+  return out;
+}
+
+/** "Tag all untagged in this view": a new mark, at the default place, for every door, window and wall of the level that has none. Walls take `wallSrc` (mark, type, core, layers). */
+export function markAllSpecs({ ctx, storey, tags = [], kinds = ['door', 'window', 'wall'], wallSrc = 'core', src = 'mark', shape = 'auto', leader = true, view, level, ratio = 50 } = {}) {
+  const have = new Set(tags.filter((t) => t && t.kind === 'mark').map((t) => refGuid(t.ref)));
+  const out = [];
+  if (!ctx) return out;
+  for (const of of MARK_OF) {
+    if (!kinds.includes(of)) continue;
+    for (const x of elementsOf(ctx, storey, of)) {
+      if (have.has(x.guid)) continue;
+      const frame = markFrame({ ref: x.ref, of, storey }, ctx);
+      if (!frame) continue;
+      out.push({ kind: 'mark', view, level, of, ref: x.ref, src: of === 'wall' ? markSrcOf(wallSrc) : (src === 'type' ? 'type' : 'mark'), shape: shape === 'auto' || !MARK_SHAPES.includes(shape) ? defaultShape(of) : shape, leader: !!leader, offset: defaultOffset(frame, ratio) });
+    }
+  }
+  return out;
+}
+
+// SAT for convex polygons
+function overlaps(A, B) {
+  for (const poly of [A, B]) {
+    for (let i = 0; i < poly.length; i++) {
+      const p = poly[i], q = poly[(i + 1) % poly.length], ax = [-(q[1] - p[1]), q[0] - p[0]];
+      let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+      for (const v of A) { const d = dot(v, ax); a0 = Math.min(a0, d); a1 = Math.max(a1, d); }
+      for (const v of B) { const d = dot(v, ax); b0 = Math.min(b0, d); b1 = Math.max(b1, d); }
+      if (a1 <= b0 + 1e-6 || b1 <= a0 + 1e-6) return false;
+    }
+  }
+  return true;
+}
+function wallQuads(ctx, storey) {
+  const out = [];
+  for (const w of ctx.walls || []) {
+    if (w.storey !== storey || w.referenceIssue) continue;
+    let off = locationOffset('center', w.t, w.extSide, w.assembly); if (!fin(off)) off = 0;
+    const g = wallGeom(w), n = w.bulge ? 12 : 1;
+    for (let i = 0; i < n; i++) { const s0 = g.L * i / n, s1 = g.L * (i + 1) / n, h = w.t / 2; out.push([g.at(s0, off - h), g.at(s1, off - h), g.at(s1, off + h), g.at(s0, off + h)]); }
+  }
+  return out;
+}
+const boxOf = (spec, ctx, storey, ratio, turn) => { const g = markGeometry({ ...spec, storey }, ctx, { ratio, turn }); return g ? g.box : null; };
+/** list = [{ key, spec }], fixed = [spec] (marks that stay): the keys whose box meets another box or a wall. */
+export function markClashes(list, fixed, ctx, storey, ratio = 50, turn = 0) {
+  const boxes = list.map((x) => ({ key: x.key, box: boxOf(x.spec, ctx, storey, ratio, turn) })).filter((x) => x.box);
+  const fixedBoxes = (fixed || []).map((s) => boxOf(s, ctx, storey, ratio, turn)).filter(Boolean), walls = wallQuads(ctx, storey), bad = new Set();
+  for (let i = 0; i < boxes.length; i++) {
+    const b = boxes[i].box;
+    if (walls.some((q) => overlaps(b, q)) || fixedBoxes.some((f) => overlaps(b, f))) bad.add(boxes[i].key);
+    for (let j = i + 1; j < boxes.length; j++) if (overlaps(b, boxes[j].box)) { bad.add(boxes[i].key); bad.add(boxes[j].key); }
+  }
+  return bad;
+}
+/** The nearest free place for every clashing tag: the mirrored side first, then steps along the element, either way. A tag with none stays and is `stuck`. */
+export function markNudge(list, fixed, ctx, storey, ratio = 50, turn = 0) {
+  const out = list.map((x) => ({ ...x, spec: { ...x.spec, offset: x.spec.offset.slice() } })), moved = [], stuck = [];
+  const bad = markClashes(out, fixed, ctx, storey, ratio, turn);
+  for (const x of out) {
+    if (!bad.has(x.key)) continue;
+    const [a, c] = x.spec.offset, g = markGeometry({ ...x.spec, storey }, ctx, { ratio, turn }), step = g ? Math.max(len(sub(g.box[1], g.box[0])), 1) * 1.1 : 500;
+    const tries = [[a, -c]];
+    for (let k = 1; k <= 8; k++) for (const sg of [1, -1]) { tries.push([a + sg * k * step, c]); tries.push([a + sg * k * step, -c]); }
+    const others = out.filter((y) => y !== x).map((y) => y.spec);
+    let done = false;
+    for (const t of tries) {
+      const spec = { ...x.spec, offset: [r2(t[0]), r2(t[1])] };
+      if (!markClashes([{ key: x.key, spec }], [...(fixed || []), ...others.filter((s) => !bad.has(s))], ctx, storey, ratio, turn).has(x.key)) { x.spec = spec; moved.push(x.key); done = true; break; }
+    }
+    if (!done) stuck.push(x.key);
+  }
+  return { list: out, moved, stuck };
+}
+export { textRot };

@@ -91,10 +91,30 @@ export function handPoly(pts, closed, hand, strength, opts = {}) {
   for (let i = 0; i < (closed ? n : n - 1); i++) { const a = pts[i], b = pts[(i + 1) % n]; out.push(...handPath([a[0], a[1], b[0], b[1]], hand, strength, opts)); }
   return out;
 }
+/* The strokes of one hand-drawn thing as [{ pts, pass }] (pass 0 the main line, 1 the second): the screen, the sheets and the PDF all
+ * draw from these, so paper and screen agree. H = { hand, strength, key, paper }. */
+const passes = (list) => list.map((pts, pass) => ({ pts, pass }));
+export function handStrokes(pts, closed, H) {
+  const out = [], n = pts.length;
+  for (let i = 0; i < (closed ? n : n - 1); i++) { const a = pts[i], b = pts[(i + 1) % n]; out.push(...passes(handPath([a[0], a[1], b[0], b[1]], H.hand, H.strength, H))); }
+  return out;
+}
+/** Flat segments [x1, y1, x2, y2, …]. */
+export function handSegStrokes(a, H) {
+  const out = [];
+  for (let i = 0; i + 3 < a.length; i += 4) out.push(...passes(handPath([a[i], a[i + 1], a[i + 2], a[i + 3]], H.hand, H.strength, H)));
+  return out;
+}
+export const handArcStrokes = (a, H) => passes(handArc(a.c[0], a.c[1], a.r, Math.min(a.a0, a.a1), Math.max(a.a0, a.a1), H.hand, H.strength, H));
+/** On paper a pass has no opacity: a lighter line is mixed towards white. v = a grey or colour part 0–1. */
+export const fade = (v, alpha) => 1 - (1 - v) * alpha;
 /** Colour shift and weight variation for a pass (index 0 main, 1 second): { alpha, wMul } for the drawing code. */
 export function passLook(hand, pass) {
   const H = HANDS[hand]; if (!H) return { alpha: 1, wMul: 1 };
   return { alpha: pass ? 1 - Math.max(0.3, H.shift + 0.25) : 1 - H.shift * 0.4, wMul: 1 - H.wvar * (pass ? 0.4 : 0.15) };
 }
 /** A stored { hand, strength } made safe: an unknown hand is none (ruled); strength 0 is kept (the slider stays where it was) and draws ruled. */
-export const normHand = (h) => (h && HANDS[h.hand] && Number.isFinite(Number(h.strength)) ? { hand: h.hand, strength: clampS(h.strength) } : null);
+export const normHand = (h) => (h?.hand === 'ruled' ? { hand: 'ruled', strength: 0 }   // 'ruled' is stored only where a view must say so against its parent or template
+  : h && HANDS[h.hand] && Number.isFinite(Number(h.strength)) ? { hand: h.hand, strength: clampS(h.strength) } : null);
+/** The style to draw with, or null when the view is ruled. */
+export const drawnHand = (h) => (h && HANDS[h.hand] && h.strength > 0 ? { hand: h.hand, strength: h.strength, key: h.key } : null);

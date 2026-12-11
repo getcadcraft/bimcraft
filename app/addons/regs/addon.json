@@ -1,11 +1,11 @@
 {
   "id": "regs",
   "name": "Building regulations",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "apps": [
     "bimcraft"
   ],
-  "api": "1.2",
+  "api": "1.6",
   "license": "Apache-2.0",
   "entry": "./main.js",
   "permissions": [

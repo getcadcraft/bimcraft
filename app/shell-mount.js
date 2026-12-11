@@ -111,7 +111,7 @@ export function lessonsOf(s) {
 
 /**
  * Mounts everything. `a` = accessors into bimcraft.js (all functions, so they always see the current model):
- *   ifc, model(), editor(), mode(), control, saved(), selection(), select(keys), onSelection(fn), name()
+ *   ifc, model(), editor(), mode(), control, saved(), dirty() (unsaved changes, as the title bar reads them), selection(), select(keys), onSelection(fn), name()
  */
 export function mountBimShell(a) {
   const ASSIST = () => assistantPrefs({ app: 'bimcraft', win: window });
@@ -150,7 +150,7 @@ export function mountBimShell(a) {
     ...lessonsOf({ ifc: a.ifc, model: a.model, mode: a.mode, saved: a.saved }),
     rev: () => (a.editor() ? a.editor().changes.length + ':' + a.editor().undone.length : 0),
     document: () => ({ docId: a.name(), path: '', name: a.name() }),
-    dirty: () => !a.saved(),   // 2026-11-09: the tab title's unsaved mark (assets/js/app-doc-title.js)
+    dirty: () => (a.dirty ? !!a.dirty() : !a.saved()),   // 2026-11-09: the tab title's unsaved mark (assets/js/app-doc-title.js); 2026-12-09: the same test as the title bar's (changes not yet saved), not "never saved"
     perms: { get: () => ASSIST(), set: (rec) => { try { localStorage.setItem(ASSIST_KEY + 'bimcraft', JSON.stringify(rec)); } catch { /* private mode */ } } },
     version: () => String(a.editor() ? a.editor().changes.length : 0),
     askContext: () => ({ file: a.name(), selection: host.selection() }),

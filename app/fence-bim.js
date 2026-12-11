@@ -22,6 +22,9 @@ import { ModelWriter, round } from './model-write.js';
 import { railingItems } from './res-railing.js';
 import { ids, val } from './ifc-util.js';
 import { t as tr } from './i18n.js';
+import { groundLookup } from './res-terrain.js';
+import { addGroundFollower } from './ground-followers.js';
+import { advise } from './draw-advice.js';   // MW.516: the finished ground under a fence
 
 export const FENCE_PSET = 'CadCraft_Fence';
 const op = (fn) => (ed) => new ModelWriter(ed.W, ed.api, ed.mid).run(fn);
@@ -48,7 +51,9 @@ export function layoutMm(L) {
     problems: L.problems,
   };
 }
-export const buildFence = (rec) => layoutMm(FN.build(rec, { zAt: () => 0, units: MM }));
+/** MW.516: `ground` = (x, y) in plan mm → ground height mm (the level's frame) | null, from res-terrain's groundLookup; none = the level, as before. ONE conversion (mm ↔ m) lives here. */
+export const zAtOf = (ground) => (ground ? (x, y) => { const g = ground(x * 1000, y * 1000); return g === null || g === undefined ? null : g / 1000; } : () => 0);
+export const buildFence = (rec, ground = null) => layoutMm(FN.build(rec, { zAt: zAtOf(ground), units: MM }));
 
 /** A prism in the vertical plane through a and b (plan mm): polygon [(0, za), (len, zb), (len, zb + h), (0, za + h)] pushed `thk` across the plane. */
 function slab(w, a, b, za, zb, h, thk) {
@@ -69,9 +74,20 @@ export function fenceItems(w, layout, rec) {
   return items;
 }
 
-function writeFence(w, id, rec, layout) {
+/** MW.516: the library's ground problems of a layout, as Drawing advice (it reaches the Problems list): a gap under a panel over the limit, ground above a panel's bottom. mm. */
+export function fenceAdvice(problems, about = null) {
+  const out = [], seen = new Set();
+  for (const p of problems || []) {
+    if (p.code === 'gap.wide' && !seen.has('wide')) { seen.add('wide'); out.push(['gapwide', { is: Math.round(p.gap * 1000), lo: Math.round(p.limit * 1000) }]); }
+    else if (p.code === 'gap.ground' && !seen.has('ground')) { seen.add('ground'); out.push(['gapground', { is: Math.round(p.by * 1000) }]); }
+    else if (p.code === 'ground.off' && !seen.has('off')) { seen.add('off'); out.push(['groundoff', { is: p.count }]); }
+  }
+  return advise('fence', out, about);
+}
+function writeFence(w, id, rec, layout, onGround = false) {
   const items = fenceItems(w, layout, rec);
   if (!items.length) fail('fence.err.empty');
+  if (onGround) fenceAdvice(layout.problems, { id: val(w.api.GetLine(w.mid, id, false).GlobalId), label: rec.name });
   const sty = w.surfaceStyle(tr('fence.style'), [0.42, 0.45, 0.47], 0);
   for (const it of items) w.styleItem(it, sty);
   w.setShape(id, [w.rep('body', 'Body', 'SweptSolid', items)]);
@@ -79,18 +95,18 @@ function writeFence(w, id, rec, layout) {
   w.upsertPset(id, FENCE_PSET, [
     ['Record', 'IFCTEXT', JSON.stringify(rec)], ['Style', 'IFCLABEL', rec.style], ['Height', 'IFCPOSITIVELENGTHMEASURE', round(w.u(rec.height * 1000))],
     ['Posts', 'IFCINTEGER', layout.posts.length], ['Panels', 'IFCINTEGER', rec.style === 'panel' ? layout.panels.length : 0], ['Rails', 'IFCINTEGER', layout.rails.length], ['Gates', 'IFCINTEGER', layout.gates.length],
-    ['Length', 'IFCLENGTHMEASURE', round(w.u(s.length))], ['PanelArea', 'IFCAREAMEASURE', round(s.panelArea / 1e6, 4)], ['Problems', 'IFCINTEGER', layout.problems.length],
+    ['Length', 'IFCLENGTHMEASURE', round(w.u(s.length))], ['PanelArea', 'IFCAREAMEASURE', round(s.panelArea / 1e6, 4)], ['Problems', 'IFCINTEGER', layout.problems.length], ['OnGround', 'IFCBOOLEAN', onGround],
   ]);
 }
 
 /** lib/fence parts() of a record (metres) in plan millimetres, the writer's unit; a Library item (`item`) patches the record first. */
-export function partsMm(rec, item = null) {
+export function partsMm(rec, item = null, ground = null) {
   const patch = item ? FN.typeFromItem(item, MM) : null;
   if (item && !patch) fail('fence.err.item');
   const r = { ...rec, ...(patch || {}) };
   const clean = FN.clean({ ...r, units: MM }, MM);
   if (!clean) fail('fence.err.empty');
-  const rr = { ...clean, units: MM }, L = FN.build(rr, { zAt: () => 0, units: MM }), list = FN.parts(L, rr), k = 1000;
+  const rr = { ...clean, units: MM }, L = FN.build(rr, { zAt: zAtOf(ground), units: MM }), list = FN.parts(L, rr), k = 1000;
   const p = (q) => (q ? { ...q, x: q.x * k, y: q.y * k, z: q.z * k } : q);
   const parts = list.map((q) => ({ ...q, x: q.x * k, y: q.y * k, z: q.z * k, ground: q.ground * k, base: q.base * k, top: q.top * k, size: q.size * k, a: p(q.a), b: p(q.b), height: q.height * k, len: q.len * k, width: q.width * k, w: q.w * k }));
   return { rec: rr, parts, layout: layoutMm(L) };
@@ -111,8 +127,10 @@ export function placeFenceParts(spec) {
     const pts = (spec.points || []).map((p) => [p[0], p[1]]);
     if (pts.length < (spec.closed ? 3 : 2)) fail('fence.err.short');
     if (spec.style && !FN.STYLES.includes(spec.style)) fail('fence.err.style');
-    const base = fenceRecord(pts, { style: spec.style || 'panel', height: spec.height, closed: !!spec.closed, gates: spec.gates || [], name: spec.name || tr('fence.name') });
-    const { rec, parts } = partsMm(base, spec.item || null);
+    const storey0 = w.byGuid(spec.level);
+    const ground = spec.onGround === false || !storey0 ? null : groundLookup(w, storey0);
+    const base = fenceRecord(pts, { style: spec.style || 'panel', height: spec.height, closed: !!spec.closed, gates: spec.gates || [], name: spec.name || tr('fence.name'), terrain: spec.terrain === 'stepped' ? 'stepped' : 'raked' });
+    const { rec, parts, layout } = partsMm(base, spec.item || null, ground);
     if (!parts.some((q) => q.part === 'post')) fail('fence.err.empty');
     const storey = w.byGuid(spec.level);
     if (!storey) fail('model.err.nolevel');
@@ -130,10 +148,12 @@ export function placeFenceParts(spec) {
       w.noteGuid(guid, id); w.contain(id, storey);
       for (const it of items) w.styleItem(it, sty);
       w.setShape(id, [w.rep('body', 'Body', 'SweptSolid', items)]);
-      w.upsertPset(id, FENCE_PSET, [['Fence', 'IFCLABEL', rec.name], ['Part', 'IFCLABEL', q.part], ['PartId', 'IFCLABEL', String(q.id)], ['Type', 'IFCLABEL', rec.type || '']]);
+      w.upsertPset(id, FENCE_PSET, [['Fence', 'IFCLABEL', rec.name], ['Part', 'IFCLABEL', q.part], ['PartId', 'IFCLABEL', String(q.id)], ['Type', 'IFCLABEL', rec.type || ''], ['OnGround', 'IFCBOOLEAN', !!ground], ['Terrain', 'IFCLABEL', rec.terrain || 'raked'], ['Problems', 'IFCINTEGER', layout.problems.length],
+        ...(!idsMade.length ? [['Record', 'IFCTEXT', JSON.stringify(rec)]] : [])]);   // the first part keeps the record: the fence is rebuilt from it when the ground changes
       made.set(guid, id); idsMade.push(id);
     }
     if (!idsMade.length) fail('fence.err.empty');
+    if (ground) fenceAdvice(layout.problems, { id: val(w.api.GetLine(w.mid, idsMade[0], false).GlobalId), label: rec.name });
     return { id: idsMade[0], ids: idsMade, made, parts: parts.filter((q) => !q.virtual).length };
   });
 }
@@ -143,18 +163,19 @@ export function placeFence(spec) {
     const pts = (spec.points || []).map((p) => [p[0], p[1]]);
     if (pts.length < (spec.closed ? 3 : 2)) fail('fence.err.short');
     if (spec.style && !['panel', 'rails'].includes(spec.style)) fail('fence.err.style');
-    const rec = fenceRecord(pts, { style: spec.style || 'panel', height: spec.height, closed: !!spec.closed, gates: spec.gates || [], name: spec.name || tr('fence.name') });
-    const layout = buildFence(rec);
-    if (!layout.posts.length) fail('fence.err.empty');
-    const guid = spec.guid || val(w.guid());
+    const rec = fenceRecord(pts, { style: spec.style || 'panel', height: spec.height, closed: !!spec.closed, gates: spec.gates || [], name: spec.name || tr('fence.name'), terrain: spec.terrain === 'stepped' ? 'stepped' : 'raked' });
     const storey = w.byGuid(spec.level);
     if (!storey) fail('model.err.nolevel');
+    const ground = spec.onGround === false ? null : groundLookup(w, storey);
+    const layout = buildFence(rec, ground);
+    if (!layout.posts.length) fail('fence.err.empty');
+    const guid = spec.guid || val(w.guid());
     const st = w.api.GetLine(w.mid, storey, false);
     const nm = w.L(rec.name);
     const id = w.make('IFCRAILING', guid, w.ownerHistory(), nm, null, w.L('Fence'), w.H(w.placeAt(st.ObjectPlacement.value, 0, 0, 0, 0)), null, null, ...(w.v4 ? ['USERDEFINED'] : ['NOTDEFINED']));
     w.noteGuid(guid, id);
     w.contain(id, storey);
-    writeFence(w, id, rec, layout);
+    writeFence(w, id, rec, layout, !!ground);
     return { id, ids: [id], made: new Map([[guid, id]]), layout };
   });
 }
@@ -172,3 +193,45 @@ export function readFences(w) {
   }
   return out;
 }
+
+/** MW.516: fences flagged OnGround are laid out again on the ground as it is now (one IfcRailing: shape and counts; per-part fences: each part's shape in place, ids kept).
+ *  Called by res-terrain after the ground or a pad changed, with the writer, in the same undo step. Returns how many elements were set again. */
+export function rebuildFencesOnGround(w) {
+  let n = 0;
+  const flagged = (id) => { const ps = w.readPset(id, FENCE_PSET); return ps && (ps.OnGround === true || ps.OnGround === 'true' || ps.OnGround === 1) ? ps : null; };
+  const lookups = new Map(), groundOf = (st) => { if (!lookups.has(st)) lookups.set(st, groundLookup(w, st)); return lookups.get(st); };
+  let list = []; try { list = ids(w.api, w.mid, 'IFCRAILING'); } catch { list = []; }
+  for (const id of list) {
+    const ps = flagged(id);
+    if (!ps || !ps.Record) continue;
+    let rec = null; try { rec = JSON.parse(ps.Record); } catch { continue; }
+    const st = w.storeyOfId(id), ground = st == null ? null : groundOf(st);
+    if (!ground) continue;
+    const layout = buildFence(rec, ground);
+    if (!layout.posts.length) continue;
+    writeFence(w, id, rec, layout, true); n++;
+  }
+  // per-part fences: the first part holds the record
+  const parts = [];
+  for (const cls of ['IFCMEMBER', 'IFCRAILING', 'IFCDOOR']) { let l = []; try { l = ids(w.api, w.mid, cls); } catch { l = []; } for (const id of l) { const ps = flagged(id); if (ps && ps.Part && ps.Fence !== undefined) parts.push({ id, ps }); } }
+  const recs = parts.filter((q) => q.ps.Record);
+  for (const r of recs) {
+    let rec = null; try { rec = JSON.parse(r.ps.Record); } catch { continue; }
+    const st = w.storeyOfId(r.id), ground = st == null ? null : groundOf(st);
+    if (!ground) continue;
+    const { rec: rr, parts: list2, layout } = partsMm(rec, null, ground);
+    const mine = parts.filter((q) => q.ps.Fence === r.ps.Fence && w.storeyOfId(q.id) === st), byId = new Map(mine.map((q) => [String(q.ps.PartId), q]));
+    const sty = w.surfaceStyle(tr('fence.style'), [0.42, 0.45, 0.47], 0);
+    for (const q of list2) {
+      const t = byId.get(String(q.id));
+      if (!t || q.virtual) continue;
+      const items = partItems(w, q, rr);
+      if (!items.length) continue;
+      for (const it of items) w.styleItem(it, sty);
+      w.setShape(t.id, [w.rep('body', 'Body', 'SweptSolid', items)]); n++;
+    }
+    w.upsertPset(r.id, FENCE_PSET, [['Problems', 'IFCINTEGER', layout.problems.length]]);
+  }
+  return n;
+}
+addGroundFollower(rebuildFencesOnGround);

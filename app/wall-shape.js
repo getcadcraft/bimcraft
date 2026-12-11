@@ -31,16 +31,22 @@
  */
 import { readWalls, setWallShapeHooks, regenWalls, writeWallShape, WALL_PSET } from './model-walls.js';
 import { op } from './model-ops.js';
+import { pinGuardProps } from './pin-core.js';   // MW.315
 import { readDerived, storeyLoops } from './model-slabs.js';
 import { readLevels } from './model-levels.js';
 import { loopAt, ceilingLoop } from './model-rooms.js';
 import { edgeKinds, roofGeometry, heightAt, ROOF_DEFAULTS } from './res-roof.js';
 import { ids, val, inv4, mul4, apply4 } from './ifc-util.js';
 import { round, ModelWriter } from './model-write.js';
+import { groundLookup } from './res-terrain.js';
+import { addGroundFollower } from './ground-followers.js';   // 0.14 MW.516: a wall's base on the ground
 import { t as tr } from './i18n.js';
 import { parseShape, hasShape, shapeBody, profileAt, lineBreaks, inPoly, checkProfile, cutOutline } from './walls/shape.js';
 import { wallSide } from './quantities/rules.js';   // BK.11 (bk-quantities-10): the one stated measuring rule, shared with the schedules and TakeoffCraft
-import { hostFrame, hostOffset, openingCut, arcAxisCurve, arcOf } from './model-arcs.js';   // walls-shape-10: curved walls
+import { hostFrame, hostOffset, openingCut, arcAxisCurve, arcOf, profileCurve } from './model-arcs.js';   // walls-shape-10: curved walls
+import { cleanHead, headProblem, headPath, openingArea, readHead, SHAPE_PSET } from './opening-heads.js';   // MW.266: shaped heads, reveal, lintel
+import { addOpening, deleteOpenings, readOpenings, dropOwnPset, DOOR_TYPES, WINDOW_TYPES } from './model-openings.js';   // MW.266: Change to door / window / opening
+import { syncResidential } from './res-follow.js';
 
 export const OPENING_PSET = 'CadCraft_Opening';
 export const WALL_OPENING = 'wallopening';
@@ -75,7 +81,7 @@ function surfaceOf(w, guid, cache) {
       const top = L.walls.reduce((m, x) => Math.max(m, x.baseOffset + x.height), 0) || wallsLv.height;
       const kinds = edgeKinds(outline.poly, L.walls, r), plate = Number.isFinite(r.plate) && r.plate > 0 ? r.plate : top;
       const plan = roofGeometry(outline.poly, kinds, { thickness: r.thickness, plate, fascia: Number.isFinite(r.fascia) ? r.fascia : ROOF_DEFAULTS.fascia, fasciaT: ROOF_DEFAULTS.fasciaT, soffit: r.soffit !== false });
-      if (!plan.error) s = { kind: 'roof', frame: wallsLv.id, under: (q) => heightAt(plan, q), over: () => null, polys: plan.faces.map((f) => f.poly) };
+      if (!plan.error) s = { kind: 'roof', frame: wallsLv.id, under: (q) => heightAt(plan, q), over: () => null, polys: plan.polys || plan.faces.map((f) => f.poly) };
     }
   }
   const f = !s && D.floors.find((x) => x.guid === guid);
@@ -104,6 +110,21 @@ function surfaceForWall(w, wall, s, which) {
     z: (p) => { const q = apply4(toT, p[0], p[1], 0), z = fn([q[0], q[1]]); return z === null || z === undefined ? null : apply4(fromT, q[0], q[1], z)[2] - wall.baseOffset; },
     polys: s.polys.map((poly) => poly.map((q) => { const r = apply4(fromT, q[0], q[1], 0); return [r[0], r[1]]; })),
   };
+}
+
+/**
+ * MW.196 (the audit's roof cover check): what a wall's top is attached to now: { kind: 'none' } (not attached), 'gone' (no such roof,
+ * floor or ceiling any more), 'other' (a floor or ceiling), 'lost' (a roof with no surface to work out), or
+ * { kind: 'roof', under(p) → the underside above the wall's base at a point of its storey's plan, null where no roof is above }.
+ */
+export function attachedTop(w, wall, cache = {}) {
+  const guid = readShape(wall).attachTop;
+  if (!guid) return { kind: 'none' };
+  const s = surfaceOf(w, guid, cache);
+  if (s?.kind === 'roof') return { kind: 'roof', under: surfaceForWall(w, wall, s, 'top').z };
+  cache.D ||= readDerived(w);
+  if (cache.D.roofs.some((x) => x.guid === guid)) return { kind: 'lost' };
+  return { kind: [...cache.D.floors, ...cache.D.ceilings].some((x) => x.guid === guid) ? 'other' : 'gone' };
 }
 
 export function attachChoices(w, wall) {
@@ -159,7 +180,7 @@ function writeShaped(w, wall, poly, host, cache, forced) {
   const body = bodyFor(w, wall, poly, cache);
   const ang = Math.atan2(wall.b[1] - wall.a[1], wall.b[0] - wall.a[0]), c = Math.cos(ang), s = Math.sin(ang);
   const local = body.verts.map(([x, y, z]) => [(x - wall.a[0]) * c + (y - wall.a[1]) * s, -(x - wall.a[0]) * s + (y - wall.a[1]) * c, z]);
-  const opens = (host.voids.get(wall.id) || []).map((op0) => { const q = w.readPset(op0, OPENING_PSET); return q ? [Number(q.Width) * w.unitMm, Number(q.Height) * w.unitMm] : null; }).filter(Boolean);
+  const opens = (host.voids.get(wall.id) || []).map((op0) => { const q = w.readPset(op0, OPENING_PSET); if (!q) return null; const ow = Number(q.Width) * w.unitMm, oh = Number(q.Height) * w.unitMm; return [ow, oh, openingArea(w, op0, ow, oh)]; }).filter(Boolean);
   const key = hash(JSON.stringify([local.map((p) => p.map((v) => Math.round(v * 100))), body.faces, opens.map((o) => o.map((v) => Math.round(v))), round(wall.len, 2), round(wall.t, 2)]));
   if (!forced && w.readPset(wall.id, WALL_PSET)?.ShapeKey === key && isBrep(w, wall.id)) return false;
   const P = local.map(([x, y, z]) => w.H(w.point3(round(w.u(x)), round(w.u(y)), round(w.u(z)))));
@@ -168,7 +189,7 @@ function writeShaped(w, wall, poly, host, cache, forced) {
   const axis = w.rep('axis', 'Axis', 'Curve2D', [arcOf(wall.a, wall.b, wall.bulge) ? arcAxisCurve(w, wall) : w.polyline2([[0, 0], [wall.len, 0]])]);
   w.setShape(wall.id, [axis, w.rep('body', 'Body', 'Brep', [brep])]);
   let openArea = 0, openVol = 0;
-  for (const [ow, oh] of opens) if (ow > 0 && oh > 0) { openArea += ow * oh; openVol += ow * oh * wall.t; }
+  for (const [ow, oh, oa] of opens) if (ow > 0 && oh > 0) { openArea += oa; openVol += oa * wall.t; }
   const tops = body.verts.slice(body.ring).map((v) => v[2]), bases = body.verts.slice(0, body.ring).map((v) => v[2]);
   const H = Math.max(...tops) - Math.min(...bases);
   w.upsertQto(wall.id, 'Qto_WallBaseQuantities', [['Length', 'length', wall.len], ['Width', 'length', wall.t], ['Height', 'length', H],
@@ -195,7 +216,7 @@ export function readWallOpenings(w, walls = readWalls(w)) {
     const wall = byId.get(R.voidHost.get(id));
     if (!wall) continue;
     const line = w.api.GetLine(w.mid, id, false), M = w.relMatrix(wall.lp, line.ObjectPlacement.value);
-    out.push({ id, guid: val(line.GlobalId), wall: wall.id, wallGuid: wall.guid, storey: wall.storey, offset: hostOffset(wall, M, Number(ps.Width) * w.unitMm), width: Number(ps.Width) * w.unitMm, height: Number(ps.Height) * w.unitMm, sill: M[14] + wall.baseOffset, lp: line.ObjectPlacement.value });
+    out.push({ id, guid: val(line.GlobalId), wall: wall.id, wallGuid: wall.guid, storey: wall.storey, offset: hostOffset(wall, M, Number(ps.Width) * w.unitMm), width: Number(ps.Width) * w.unitMm, height: Number(ps.Height) * w.unitMm, sill: M[14] + wall.baseOffset, lp: line.ObjectPlacement.value, kind: WALL_OPENING, ...readExtras(w, id) });
   }
   return out;
 }
@@ -203,14 +224,89 @@ function checkOpening(wall, o) {
   if (!(o.width >= 50 && o.height >= 50) || !Number.isFinite(o.offset) || !Number.isFinite(o.sill)) fail('wshape.err.nofit');
   if (o.offset < -0.5 || o.offset + o.width > wall.len + 0.5 || o.sill - wall.baseOffset < -0.5) fail('wshape.err.nofit');
   if (!wall.shape && o.sill - wall.baseOffset + o.height > wall.height + 0.5) fail('wshape.err.nofit');
+  const bad = headProblem(o.head, o.width, o.height);   // MW.266
+  if (bad) fail(bad);
+  if (o.reveal?.depth !== undefined && o.reveal.depth !== null && !(o.reveal.depth > 0 && o.reveal.depth <= wall.t + 0.5)) fail('wshape.err.revealdepth');
+  if (o.lintel) {
+    const l = o.lintel;
+    if (cleanHead(o.head)?.kind === 'circle') fail('wshape.err.lintelcircle');
+    if (wall.bulge || readShape(wall).slant) fail('wshape.err.lintelwall');
+    if (!(l.height >= 20) || !(l.bearing >= 0)) fail('wshape.err.lintelsize');
+    if (o.offset - l.bearing < -0.5 || o.offset + o.width + l.bearing > wall.len + 0.5) fail('wshape.err.lintelends');
+    if (!wall.shape && o.sill - wall.baseOffset + o.height + l.height > wall.height + 0.5) fail('wshape.err.lintelhigh');
+  }
+}
+
+// ------------------------------------------------------------------------------------- MW.266: head, reveal, lintel (CadCraft_OpeningShape)
+export const LINTEL_PSET = 'CadCraft_Lintel';
+/** What an opening carries besides its box: { head, reveal: { finish, depth | null } | null, lintel: { height, bearing, material, guid } | null, through }. */
+function readExtras(w, id) {
+  const ps = w.readPset(id, SHAPE_PSET);
+  if (!ps) return { head: null, reveal: null, lintel: null, through: null };
+  const mm = (v) => (v === undefined || v === null ? null : Math.round(Number(v) * w.unitMm * 1e6) / 1e6);
+  return {
+    head: readHead(w, id),
+    reveal: ps.RevealFinish ? { finish: String(ps.RevealFinish), depth: mm(ps.RevealDepth) } : null,
+    lintel: ps.LintelHeight ? { height: mm(ps.LintelHeight), bearing: mm(ps.LintelBearing) || 0, material: String(ps.LintelMaterial || ''), guid: String(ps.Lintel || '') } : null,
+    through: mm(ps.Through),
+  };
+}
+/** The lintel: an IfcBeam over the head, placed on the opening (so it moves with it), a millimetre proud of each face so the faces do not flicker. */
+function writeLintel(w, id, wall, o, had) {
+  let beam = had ? w.productByGuid(had) : null;
+  if (!o.lintel) { if (beam) w.dropProduct([beam]); return ''; }
+  let guid = had;
+  if (!beam) {
+    guid = val(w.guid());
+    const lp = w.placeAt(w.api.GetLine(w.mid, id, false).ObjectPlacement.value, 0, 0, 0, 0);
+    beam = w.make('IFCBEAM', guid, w.ownerHistory(), w.L(tr('wshape.lintel')), null, w.L(o.lintel.material || tr('wshape.lintel')), w.H(lp), null, null, ...(w.v4 ? ['LINTEL'] : []));
+    w.noteGuid(guid, beam);
+    w.contain(beam, wall.storey);
+  } else {
+    const line = w.touch(beam); line.ObjectType = w.L(o.lintel.material || tr('wshape.lintel')); w.write(line);
+  }
+  const l = o.lintel, d = wall.t / 2 + 1, item = w.box(-l.bearing, -d, o.height, o.width + l.bearing, d, o.height + l.height);
+  w.styleItem(item, w.surfaceStyle(tr('wshape.lintel'), [0.55, 0.56, 0.58], 0));
+  w.setShape(beam, [w.rep('body', 'Body', 'SweptSolid', [item])]);
+  w.upsertPset(beam, LINTEL_PSET, [['Length', 'IFCPOSITIVELENGTHMEASURE', round(w.u(o.width + 2 * l.bearing))], ['Height', 'IFCPOSITIVELENGTHMEASURE', round(w.u(l.height))], ['Material', 'IFCLABEL', l.material || '']]);
+  return guid;
+}
+/** Replace the opening's CadCraft_OpeningShape (gone when it has no head, reveal or lintel) and make its lintel match. */
+function writeExtras(w, id, wall, o) {
+  const had = String(w.readPset(id, SHAPE_PSET)?.Lintel || '');
+  const head = cleanHead(o.head), guid = writeLintel(w, id, wall, o, had);
+  dropOwnPset(w, id, SHAPE_PSET);
+  if (!head && !o.reveal?.finish && !o.lintel) return;
+  const len = (v) => round(w.u(v)), rows = [['Head', 'IFCLABEL', head?.kind || 'flat'], ['Through', 'IFCPOSITIVELENGTHMEASURE', len(wall.t)]];
+  if (head?.kind === 'arch') rows.push(['Rise', 'IFCPOSITIVELENGTHMEASURE', len(head.rise)]);
+  if (head?.kind === 'rounded') rows.push(['Radius', 'IFCPOSITIVELENGTHMEASURE', len(head.radius)]);
+  if (o.reveal?.finish) { rows.push(['RevealFinish', 'IFCLABEL', o.reveal.finish]); if (o.reveal.depth > 0) rows.push(['RevealDepth', 'IFCPOSITIVELENGTHMEASURE', len(o.reveal.depth)]); }
+  if (o.lintel) rows.push(['LintelHeight', 'IFCPOSITIVELENGTHMEASURE', len(o.lintel.height)], ['LintelBearing', 'IFCLENGTHMEASURE', len(o.lintel.bearing)], ['LintelMaterial', 'IFCLABEL', o.lintel.material || ''], ['Lintel', 'IFCIDENTIFIER', guid]);
+  w.upsertPset(id, SHAPE_PSET, rows);
+}
+/** After a wall's thickness changed: the shaped cuts and lintels of its openings are made again for it. */
+function followThickness(w, wall, host) {
+  const mine = (host?.voids.get(wall.id) || []).filter((id) => { const through = w.readPset(id, SHAPE_PSET)?.Through; return through !== undefined && Math.abs(Number(through) * w.unitMm - wall.t) > 0.5; });
+  if (!mine.length) return;
+  for (const o of readWallOpenings(w, [wall])) if (mine.includes(o.id)) writeOpeningBody(w, o.id, wall, o);
 }
 function writeOpeningBody(w, id, wall, o) {
   // through the whole wall: a slanted wall's faces move off by tan(slant) × height, so the box reaches that far too
   const sl = readShape(wall).slant, lean = sl ? Math.max(...sl.map((v) => Math.abs(Math.tan(v * Math.PI / 180)))) * (o.sill - wall.baseOffset + o.height) : 0;
   const d = wall.t / 2 + PROUD + lean;
-  const cut = openingCut(wall, o, PROUD + lean);   // a curved wall: jambs along the radius (as its doors and windows)
-  w.setShape(id, [w.rep('body', 'Body', 'SweptSolid', [cut ? w.extrude(w.profile(cut), 0, o.height) : w.box(0, -d, 0, o.width, d, o.height)])]);
+  const head = cleanHead(o.head);
+  let item;
+  if (head) {   // MW.266: the outline in the wall's face plane (arcs as arcs), pushed through the wall; a curved wall: its sag too
+    const k = arcOf(wall.a, wall.b, wall.bulge), deep = d + (k ? k.R - Math.sqrt(Math.max(0, k.R * k.R - o.width * o.width / 4)) : 0);
+    const prof = w.make('IFCARBITRARYCLOSEDPROFILEDEF', 'AREA', null, w.H(profileCurve(w, headPath(head, o.width, o.height))));
+    item = w.extrudeAt(prof, w.axisFrame([0, deep, 0], [0, -1, 0], [1, 0, 0]), 2 * deep);   // the profile's x runs along the wall, its y up
+  } else {
+    const cut = openingCut(wall, o, PROUD + lean);   // a curved wall: jambs along the radius (as its doors and windows)
+    item = cut ? w.extrude(w.profile(cut), 0, o.height) : w.box(0, -d, 0, o.width, d, o.height);
+  }
+  w.setShape(id, [w.rep('body', 'Body', 'SweptSolid', [item])]);
   w.upsertPset(id, OPENING_PSET, [['Width', 'IFCPOSITIVELENGTHMEASURE', round(w.u(o.width))], ['Height', 'IFCPOSITIVELENGTHMEASURE', round(w.u(o.height))], ['Kind', 'IFCIDENTIFIER', WALL_OPENING]]);
+  writeExtras(w, id, wall, o);
 }
 export function addWallOpening(spec) {
   const s = { ...spec };
@@ -225,7 +321,8 @@ export function addWallOpening(spec) {
   });
 }
 /** One wall opening written into a wall (checked first): → its id. The caller brings the wall up to date. */
-function putOpening(w, wall, o, g) {
+export function putOpening(w, wall, o, g) {
+  if (o.lintel) o = { ...o, lintel: { ...o.lintel, guid: '' } };   // MW.266: a new opening makes its own lintel
   checkOpening(wall, o);
   const hf = hostFrame(wall, o.offset, o.width);   // a curved wall: square to it at the opening's middle
   const lp = w.placeAt(wall.lp, hf.x, hf.y, o.sill - wall.baseOffset, hf.ang);
@@ -242,6 +339,15 @@ export function changeWallOpening(guid, ch) {
     if (!o0) fail('wshape.err.nofit');
     const wall = walls.find((x) => x.guid === o0.wallGuid), o = { ...o0 };
     for (const k of ['offset', 'width', 'height', 'sill']) if (Number.isFinite(c[k])) o[k] = c[k];
+    for (const k of ['head', 'reveal', 'lintel']) if (k in c) o[k] = c[k];   // MW.266
+    if (cleanHead(o.head)?.kind === 'circle') {
+      // a circle has one size, its diameter (typed as the width or the height); it keeps its centre
+      const dia = c.head?.dia > 0 ? c.head.dia : Number.isFinite(c.width) ? c.width : Number.isFinite(c.height) ? c.height : cleanHead(o0.head)?.kind === 'circle' ? o0.width : Math.min(o.width, o.height);
+      if (!Number.isFinite(c.offset)) o.offset = o0.offset + (o0.width - dia) / 2;
+      if (!Number.isFinite(c.sill)) o.sill = o0.sill + (o0.height - dia) / 2;
+      o.width = dia; o.height = dia;
+      if (!c.lintel) o.lintel = null;
+    }
     checkOpening(wall, o);
     const hf = hostFrame(wall, o.offset, o.width);
     w.movePlacement(o0.lp, hf.x, hf.y, o.sill - wall.baseOffset, hf.ang);
@@ -256,6 +362,43 @@ export function removeWallOpenings(guids) {
     if (list.length) w.dropProduct(list.map((x) => x.id));
     for (const st of new Set(list.map((x) => x.storey))) regenWalls(w, st, list.filter((x) => x.storey === st).map((x) => x.wallGuid));
     return { id: null, ids: [] };
+  });
+}
+
+// ------------------------------------------------------------------------------------------- MW.266: opening <-> door or window
+/** A wall opening becomes a door or a window of the default type at its width and height (flat head; reveal and lintel go). One undo step. */
+export function openingToElement(guid, kind) {
+  let made = null;
+  return op((w) => {
+    const walls = readWalls(w), o = readWallOpenings(w, walls).find((x) => x.guid === guid);
+    if (!o) fail('model.err.noopening');
+    const wall = walls.find((x) => x.guid === o.wallGuid);
+    w.dropProduct([o.id]);
+    made ||= { guid: val(w.guid()), openingGuid: val(w.guid()) };
+    const type = (kind === 'window' ? WINDOW_TYPES : DOOR_TYPES)[0];
+    const r = addOpening(w, { wall: wall.guid, typeKey: type.key, offset: o.offset, width: o.width, height: o.height, sill: o.sill, ...made });
+    regenWalls(w, wall.storey, [wall.guid]);
+    syncResidential(w, wall.storey);
+    return { id: r.id, ids: [r.id], made: new Map([[r.guid, r.id]]) };
+  });
+}
+/** Doors and windows are taken out and their holes stay, as wall openings. One undo step. */
+export function elementsToOpenings(guids) {
+  const list = [...guids];
+  let fresh = null;
+  return op((w) => {
+    const walls = readWalls(w), mine = readOpenings(w, null, walls).filter((o) => list.includes(o.guid));
+    if (!mine.length) fail('model.err.noopening');
+    fresh ||= mine.map(() => val(w.guid()));
+    deleteOpenings(w, mine.map((o) => o.guid));
+    const made = new Map(), ids2 = [];
+    mine.forEach((o, i) => {
+      const wall = walls.find((x) => x.id === o.wall);
+      const id = putOpening(w, wall, { offset: o.offset, width: o.width, height: o.height, sill: Math.max(o.sill, wall.baseOffset) }, fresh[i]);
+      made.set(fresh[i], id); ids2.push(id);
+    });
+    for (const st of new Set(mine.map((o) => o.storey))) { regenWalls(w, st, mine.filter((o) => o.storey === st).map((o) => o.wallGuid)); syncResidential(w, st); }
+    return { id: ids2[0] ?? null, ids: [], made };
   });
 }
 
@@ -288,6 +431,7 @@ function applyShape(w, wall, ch) {
     if ('attachTop' in ch) next.attachTop = ch.attachTop || '';
     if ('attachBase' in ch) next.attachBase = ch.attachBase || '';
     if ('slant' in ch) next.slant = Array.isArray(ch.slant) && ch.slant.some((v) => Math.abs(v) > 1e-9) ? ch.slant.map(Number) : null;
+    if (JSON.stringify(next) !== JSON.stringify(cur)) pinGuardProps(w, wall.id, ['shape']);   // MW.315: a pinned wall keeps the shape of its top and base (profile, attach, slant)
     if (next.profile) { checkProfile(next.profile.top, wall.len); checkProfile(next.profile.bottom, wall.len); }
     if (next.slant && !(next.slant.length <= 2 && next.slant.every((v) => Number.isFinite(v) && Math.abs(v) < 60))) fail('wshape.err.slant');
     const choices = new Map(attachChoices(w, wall).map((x) => [x.guid, x]));
@@ -297,6 +441,82 @@ function applyShape(w, wall, ch) {
     w.upsertPset(wall.id, WALL_PSET, [['Profile', 'IFCTEXT', pr], ['AttachTop', 'IFCIDENTIFIER', next.attachTop], ['AttachBase', 'IFCIDENTIFIER', next.attachBase], ['Slant', 'IFCLABEL', next.slant ? next.slant.join(',') : ''], ['ShapeKey', 'IFCIDENTIFIER', '']]);
   }
 }
+
+// ------------------------------------------------------------------------------------------ MW.516: the base of a wall on the ground
+export const GROUND_STEP = 200;   // mm: the step of a stepped base (8 in. in an imperial project, the footing's step)
+/**
+ * The wall's bottom line on the ground: for each `step` length the LOWEST finished ground along it, as mm above the wall's base (negative = below), level across the step
+ * and a jump to the next. `ground` = res-terrain's groundLookup(w, storey) (the wall's own plan frame). null where the wall has no ground under it.
+ */
+export function groundBottom(wall, ground, step = GROUND_STEP) {
+  const L = wall.len, u = [(wall.b[0] - wall.a[0]) / L, (wall.b[1] - wall.a[1]) / L], n = Math.max(1, Math.ceil(L / step - 1e-9));
+  const zs = [];
+  for (let i = 0; i < n; i++) {
+    const s0 = i * step, s1 = Math.min(L, (i + 1) * step), k = Math.max(2, Math.ceil((s1 - s0) / 50));
+    let lo = Infinity;
+    for (let j = 0; j <= k; j++) { const s = s0 + (s1 - s0) * j / k, g = ground(wall.a[0] + u[0] * s, wall.a[1] + u[1] * s); if (g !== null && g < lo) lo = g; }
+    zs.push(Number.isFinite(lo) ? Math.round((lo - wall.baseOffset) * 10) / 10 : null);
+  }
+  if (zs.every((z) => z === null)) return null;
+  let last = zs.find((z) => z !== null);
+  for (let i = 0; i < zs.length; i++) { if (zs[i] === null) zs[i] = last; else last = zs[i]; }
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const a = i ? Math.min(L, i * step + 0.5) : 0, b = Math.min(L, (i + 1) * step);
+    if (out.length && out[out.length - 1][1] === zs[i]) { out[out.length - 1] = [b, zs[i]]; continue; }
+    if (a >= b) continue;
+    out.push([a, zs[i]], [b, zs[i]]);
+  }
+  for (let i = 1; i < out.length; i++) if (out[i][0] <= out[i - 1][0]) out[i][0] = out[i - 1][0] + 0.25;
+  return out.length >= 2 ? out : null;
+}
+/** Sets the wall's bottom line from the ground and keeps the flag; inside a writer. Returns true when the shape was written. */
+function applyOnGround(w, wall, step, ground) {
+  const cur = readShape(wall), line = ground ? groundBottom(wall, ground, step) : null;
+  if (!line) return false;
+  const next = { top: cur.profile?.top || null, bottom: line };
+  checkProfile(next.bottom, wall.len);
+  w.upsertPset(wall.id, WALL_PSET, [['Profile', 'IFCTEXT', JSON.stringify({ ...(next.top ? { top: next.top } : {}), bottom: next.bottom })], ['ShapeKey', 'IFCIDENTIFIER', '']]);
+  return true;
+}
+/** What the wall says about its base: { onGround, step } (mm). */
+export function readBaseOnGround(w, wall) {
+  const ps = w.readPset(wall.id, WALL_PSET) || {};
+  return { onGround: ps.GroundBase === true || ps.GroundBase === 'true', step: Number(ps.GroundStep) * w.unitMm > 0 ? Number(ps.GroundStep) * w.unitMm : GROUND_STEP };
+}
+/** Base on the ground (or off): the wall's underside follows the ground in steps. Off keeps the profile as it is (the person edits it with Edit wall profile). One undo step. */
+export function setWallBaseOnGround(guid, { onGround = true, step = GROUND_STEP } = {}) {
+  return op((w) => {
+    const wall = readWalls(w).find((x) => x.guid === guid);
+    if (!wall) fail('model.err.nowall');
+    if (wall.bulge) fail('wshape.err.curved');
+    if (!(step >= 20 && step <= 5000)) fail('wshape.err.step');
+    pinGuardProps(w, wall.id, ['shape']);
+    if (onGround) {
+      if (!applyOnGround(w, wall, step, groundLookup(w, wall.storey))) fail('wshape.err.noground');
+    }
+    w.upsertPset(wall.id, WALL_PSET, [['GroundBase', 'IFCBOOLEAN', !!onGround], ['GroundStep', 'IFCLENGTHMEASURE', round(w.u(step))]]);
+    regenWalls(w, wall.storey, [guid]);
+    return { id: wall.id, ids: [wall.id] };
+  });
+}
+/** After the ground or a pad changed (res-terrain calls it in the same undo step): walls flagged GroundBase get their bottom line again. */
+export function rebuildWallBasesOnGround(w) {
+  let n = 0, walls = [];
+  try { walls = readWalls(w); } catch (e) { return 0; }
+  const by = new Map();
+  for (const wall of walls) {
+    if (wall.bulge) continue;
+    const st = readBaseOnGround(w, wall);
+    if (!st.onGround) continue;
+    const g = groundLookup(w, wall.storey);
+    if (!g || !applyOnGround(w, wall, st.step, g)) continue;
+    by.set(wall.storey, [...(by.get(wall.storey) || []), wall.guid]); n++;
+  }
+  for (const [stn, list] of by) regenWalls(w, stn, list);
+  return n;
+}
+addGroundFollower(rebuildWallBasesOnGround);
 
 // ------------------------------------------------------------------------------- what a wall can attach to, with its place
 /**
@@ -345,7 +565,7 @@ function copyShape(w, src, dstGuid, { guidFor, attach = (g) => g, openings = [] 
     }
   }
   for (const o of openings.filter((x) => x.wallGuid === src.guid)) {
-    try { putOpening(w, dst, { offset: o.offset, width: o.width, height: o.height, sill: o.sill - src.baseOffset + dst.baseOffset }, guidFor(o.guid)); wrote = true; } catch (e) { if (!e.key) throw e; }
+    try { putOpening(w, dst, { offset: o.offset, width: o.width, height: o.height, sill: o.sill - src.baseOffset + dst.baseOffset, head: o.head, reveal: o.reveal, lintel: o.lintel }, guidFor(o.guid)); wrote = true; } catch (e) { if (!e.key) throw e; }
   }
   return wrote;
 }
@@ -412,4 +632,4 @@ function afterMove(w, before, after, guids) {
   }
 }
 
-setWallShapeHooks({ write: writeShaped, afterMove, copy: copyShape, openings: readWallOpenings });
+setWallShapeHooks({ write: writeShaped, follow: followThickness, afterMove, copy: copyShape, openings: readWallOpenings });

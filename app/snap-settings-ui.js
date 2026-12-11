@@ -114,6 +114,7 @@ export function mountSnapSettings(modelUi, { t, status }) {
       if (lc) { lc.hidden = ls.value !== 'custom'; if (ls.value === 'custom' && doc.activeElement !== lc) lc.value = fmtLen(app.length, A.units()); }
     }
     for (const [attr, key] of [['data-snap-obj', 'obj'], ['data-snap-steps', 'steps'], ['data-snap-ortho', 'ortho'], ['data-snap-labels', 'labels']]) { const c = $('[' + attr + ']'); if (c) c.checked = !!app[key]; }
+    const rc = $('[data-snap-reach]'); if (rc && doc.activeElement !== rc) rc.value = fmtLen(app.reach, A.units());   // 0.14 MW.447
   }
   function bindForm() {
     const f = form(); if (!f || f.dataset.snapBound) return; f.dataset.snapBound = '1';
@@ -126,6 +127,12 @@ export function mountSnapSettings(modelUi, { t, status }) {
     ls?.addEventListener('change', () => { if (ls.value === 'custom') { if (lc) { lc.hidden = false; lc.focus(); } } else setApp({ length: ls.value === 'auto' ? 'auto' : 0 }); });
     lc?.addEventListener('change', () => { const mm = parseLen(lc.value, A.units()); if (!Number.isFinite(mm) || mm <= 0) { status?.(t('snap.err.length'), true); syncForm(); } else setApp({ length: mm }); });
     for (const [attr, key] of [['data-snap-obj', 'obj'], ['data-snap-steps', 'steps'], ['data-snap-ortho', 'ortho'], ['data-snap-labels', 'labels']]) $('[' + attr + ']')?.addEventListener('change', (e) => setApp({ [key]: e.target.checked }));
+    // 0.14 MW.447: how far a block's connector pulls an item being placed or moved (0 = off). A zero is typed as 0 whatever the unit.
+    const rc = $('[data-snap-reach]');
+    rc?.addEventListener('change', () => {
+      const raw = String(rc.value).trim(), mm = /^0+([.,]0*)?$/.test(raw) ? 0 : parseLen(raw, A.units());
+      if (!Number.isFinite(mm) || mm < 0 || mm > 100000) { status?.(t('snap.err.reach'), true); syncForm(); } else setApp({ reach: mm }, t(mm > 0 ? 'snap.say.reach' : 'snap.say.reach.off', { reach: fmtLen(mm, A.units()) }));
+    });
     // Reset (the dialog's own button): this app's rows go back to "Use the Studio setting"; the Studio's own record is left as it is
     doc.querySelector('[data-app-settings]')?.addEventListener('cc-settings-reset', () => { app = appDefaults(); apply(); });
   }

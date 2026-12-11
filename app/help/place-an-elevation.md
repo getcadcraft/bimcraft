@@ -54,6 +54,8 @@ Pick the marker on the plan (hold Ctrl or Shift and click its circle with {{ui:S
 - {{ui:Flip the view}}: look the opposite way from the same spot.
 - {{ui:Look as far as}}: how far in front of the marker the view reaches. 0 shows everything.
 
+**Rename it on the plan.** With {{ui:Select}}, double-click the number or letter in the marker (the same works on a section line's letter and on a callout's tag). A box opens right there: type the new name, then {{key:Enter}} keeps it and {{key:Esc}} leaves it as it was. Clicking away keeps it. {{key:F2}} does the same for the marker you picked, or for the one you last clicked. A section or elevation name is up to 8 characters; a name another view of the same kind already has is refused, and the box stays open. The browser, the view's tab and its title on a sheet take the new name at once, and one Undo brings the old one back. The four built-in sides keep their names. A double-click anywhere else on the marker still opens its view.
+
 Press Delete to remove the marker and its drawing. Undo puts both back.
 
 :::tip

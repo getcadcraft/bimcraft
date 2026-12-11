@@ -29,3 +29,5 @@ Finish the faces of walls (paint, board, tile) and read how much of each finish 
 
 - The panel advises and never blocks.
 - Wall finishes also appear in {{ui:Schedules}} as Wall finishes by zone, by finish and by room.
+- A tile type also takes an {{ui:Adhesive (kg/m²)}} rate, a {{ui:Grout density (kg/L)}} and the {{ui:Spacers in a pack}}; its adhesive, grout and spacers are listed in the Finishing materials schedule. Grout needs a thickness on the finish layer. The start values are our own: check the product sheet. See [Room finishes and finish schedules](topic:room-finishes).
+- Skirting, cornices and copings with a drawn shape along a wall are swept from a profile: see [Profiles and sweeps](topic:profiles-and-sweeps).

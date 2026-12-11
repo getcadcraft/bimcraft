@@ -33,7 +33,7 @@ import { COMMANDS } from './input-bimcraft.js';   // ORS4 menu: the File, Edit a
 
 // FX.750: every registry command the curated ribbon / toolbox has no tool of its own for sits under the arrow (ribbon) or More button
 // (toolbox, tool rows, tool palettes) of its own family. The ids are the input registry's; the adapter runs them through ccInput.
-const WALL_DRAW = ['wall.rect', 'wall.rectrot', 'wall.polygon', 'wall.arccentre', 'wall.arctangent', 'wall.pick', 'wall.trace'];
+const WALL_DRAW = ['wall.rect', 'wall.rectrot', 'wall.polygon', 'wall.arccentre', 'wall.arctangent', 'wall.pick', 'wall.trace', 'wall.circle', 'wall.ellipse', 'wall.curve'];
 const WALL_EDIT = ['wall.split', 'wall.delsegment', 'wall.connect', 'wall.boxstretch', 'wall.alignlock', 'wall.joinstyle', 'wall.disallow', 'wall.layerpriority', 'wall.swaptype', 'wall.attach', 'wall.profile', 'wall.slant'];
 const RIBBON_MORE = {
   'architecture/select': ['model.select', 'model.draw'],
@@ -49,17 +49,18 @@ const RIBBON_MORE = {
   'insert/load-from-library': ['build.symbols', 'build.symbollink', 'library.equipment', 'library.updates', 'library.credits'],
   'insert/project-libraries': ['build.panels'],
   'annotate/dimension': ['wall.refdimension'],
-  'annotate/detail': ['draft.line', 'draft.polyline', 'draft.rectangle', 'draft.hatch', 'model.hatch'],
+  'annotate/detail': ['draft.line', 'draft.arc', 'draft.circle', 'draft.polyline', 'draft.rectangle', 'draft.hatch', 'draft.mask', 'draft.copytoview', 'draft.newview', 'draft.insertviews', 'model.hatch'],
   'massing-and-site/model-site': ['build.pad', 'build.paving', 'site.outline', 'site.buildingline', 'site.servitude'],
   'view/graphics': ['vis.hide', 'vis.isolate', 'vis.ghost', 'vis.all', 'view.edges', 'view.spaces', 'view.secbox', 'view.dims', 'view.cloud', 'view.maps', 'tools.paint', 'model.pens'],
   'view/create': ['view.plan', 'view.split', 'view.3d', 'view.top', 'view.front', 'view.side', 'view.planfit', 'view.walk', 'view.views', 'view.render', 'build.section'],
   'view/windows': ['view.live', 'view.livewindow', 'view.vr'],
   'manage/inquiry': ['tools.measure', 'tools.pmeasure'],
   'manage/project-resources': ['model.classification', 'model.typepacks'],
+  'analyze/structural': ['tools.appraisal'],   // 0.14 MW.132 development appraisal
   'quantification/quantities': ['tools.takeoff', 'tools.fee-time'],   // 0.13 MW.115 time against the fee
   'collaborate/coordinate': ['tools.handoff', 'tools.part-link'],
   'modify/select': ['edit.select-all', 'edit.select-none'],
-  'modify/clipboard': ['edit.cut', 'edit.paste', 'edit.paste-in-place', 'edit.duplicate', 'edit.create-similar'],   // 0.13 MW.45 create similar
+  'modify/clipboard': ['edit.cut', 'edit.paste', 'edit.paste-in-place', 'edit.duplicate', 'edit.create-similar', 'edit.match-props', 'edit.copy-levels'],   // 0.13 MW.45 create similar; 0.14 MW.244
   'modify/modify': ['modify.trim', 'modify.corner', 'modify.distribute', 'modify.unpin', 'modify.unpinall'],
   'modify/geometry': WALL_EDIT,
   'modify-walls/geometry': WALL_EDIT,
@@ -68,11 +69,11 @@ const TOOLBOX_MORE = {
   design: ['model.select', 'model.draw', ...WALL_DRAW, ...WALL_EDIT, 'model.niche', 'model.family', 'model.floorbyoutline', 'model.ceilingbyoutline', 'model.beam', 'model.footing', 'build.roofplane', 'build.countertop', 'build.stairsketch', 'build.railing'],
   systems: ['build.electrical', 'mep.valve', 'mep.weld', 'mep.equipment'],
   site: ['build.pad', 'build.paving', 'site.outline', 'site.buildingline', 'site.servitude'],
-  document: ['build.section', 'draft.line', 'draft.polyline', 'draft.rectangle', 'draft.hatch', 'model.hatch', 'wall.refdimension', 'model.pens', 'model.traceref', 'model.picture', 'model.levels', 'model.classification', 'model.typepacks', 'build.symbols', 'build.symbollink', 'build.panels', 'workplane.show', 'workplane.viewer'],
+  document: ['build.section', 'draft.line', 'draft.arc', 'draft.circle', 'draft.polyline', 'draft.rectangle', 'draft.hatch', 'draft.mask', 'draft.copytoview', 'draft.newview', 'draft.insertviews', 'model.hatch', 'wall.refdimension', 'model.pens', 'model.traceref', 'model.picture', 'model.levels', 'model.classification', 'model.typepacks', 'build.symbols', 'build.symbollink', 'build.panels', 'workplane.show', 'workplane.viewer'],
   modify: ['modify.trim', 'modify.corner', 'modify.distribute', 'modify.unpin', 'modify.unpinall'],
-  edit: ['edit.paste-in-place', 'edit.duplicate', 'edit.create-similar', 'edit.select-all', 'edit.select-none'],
+  edit: ['edit.paste-in-place', 'edit.duplicate', 'edit.create-similar', 'edit.match-props', 'edit.copy-levels', 'edit.select-all', 'edit.select-none'],
   view: ['view.plan', 'view.split', 'view.3d', 'view.front', 'view.side', 'view.planfit', 'view.dims', 'view.edges', 'view.spaces', 'view.secbox', 'view.walk', 'view.views', 'view.render', 'view.live', 'view.livewindow', 'view.vr', 'vis.hide', 'vis.isolate', 'vis.ghost', 'vis.all', 'view.cloud', 'view.maps'],
-  tools: ['tools.takeoff', 'tools.fee-time', 'tools.paint', 'tools.measure', 'tools.pmeasure', 'tools.handoff', 'tools.part-link'],
+  tools: ['tools.takeoff', 'tools.fee-time', 'tools.appraisal', 'tools.paint', 'tools.measure', 'tools.pmeasure', 'tools.handoff', 'tools.part-link'],
   library: ['library.equipment', 'library.updates', 'library.credits'],
 };
 
@@ -80,7 +81,7 @@ const GROUPS = [
   ['design', ['select', 'wall', 'door', 'window', 'column', 'floor', 'ceiling', 'roof', 'roofplane', 'stair', 'railing', 'ramp', 'family', 'countertop', 'dormer', 'foundation', 'framing']],
   ['systems', ['pipe', 'duct', 'valve', 'equip', 'electrical', 'weld']],
   ['site', ['terrain', 'pad', 'paving', 'site']],
-  ['document', ['section', 'callout', 'grid', 'dline', 'dpoly', 'drect', 'dhatch']],
+  ['document', ['section', 'callout', 'grid', 'dline', 'darc', 'dcircle', 'dpoly', 'drect', 'dhatch']],
   ['modify', ['trim', 'corner']],
 ];
 
@@ -119,7 +120,7 @@ export function createBimcraftWorkspace({ root, modelUi, views, commands, props,
   function needDraw() { if (current().editor && !drawOn()) root.querySelector('[data-model-toggle]')?.click(); }
   function rememberCamera() {
     const v = viewOf(lastView), pv = A.pv();
-    if ((v?.kind === 'plan' || v?.kind === 'rcp') && pv && !A.ask('elevationKey')) cameras.set(v.id, { cx: pv.cx, cy: pv.cy, scale: pv.scale, fitted: pv.fitted });
+    if ((v?.kind === 'plan' || v?.kind === 'rcp') && pv && !A.ask('elevationKey')) cameras.set(v.id, { cx: pv.cx, cy: pv.cy, turn: pv.turn, scale: pv.scale, fitted: pv.fitted });
   }
   function go(id, how) {
     const v = viewOf(id); if (!v || !current().editor || snapshot().busy) return;
@@ -181,7 +182,7 @@ export function createBimcraftWorkspace({ root, modelUi, views, commands, props,
 
   // ---- the view bar's controls ----
   function settingsSelect(key) {
-    const select = node('select', { 'data-ws-setting': key, 'aria-label': key === 'detail' ? T('ws.detail.level') : T('ws.scale.view') });
+    const select = node('select', { 'data-ws-setting': key, 'aria-label': key === 'detail' ? T('ws.detail.level') : T('ws.scale.view') }); select.className = 'field-cc';
     const choices = key === 'detail' ? [['coarse', T('ws.detail.coarse')], ['medium', T('ws.detail.medium')], ['fine', T('ws.detail.fine')]] : [[0, A.t('model.pv.scale.fit')], ...scalesFor(A.units()).map((x) => [x.ratio, x.label])];
     for (const [value, text] of choices) select.append(node('option', { value }, text));
     if (key === 'scale') select.dataset.wsScaleUnits = A.units();

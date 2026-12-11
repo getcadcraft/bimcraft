@@ -1,4 +1,5 @@
 {
+  "@rule": "Metadata for people and agents, not a string. Never put HTML or angle-bracket tags in any value here (no <robot>, </tag> or <id>). Write a placeholder as {name}, and quote a tag name in plain quotes. The translator refuses text that looks like HTML, so such a key can never be translated.",
  "fp3d.cad.empty": "The drawing has no circuit to send.",
  "fp3d.cad.from3d": "From the 3D model",
  "fp3d.cad.nofluid": "Switch the Fluid power add-on on first: it reads the circuit from the drawing.",
@@ -56,6 +57,8 @@
  "fp3d.hose.noPressure": "Hose {tag} has no working pressure; the rating check was not done.",
  "fp3d.hose.overRated": "Hose {tag} works at {work} bar, above its rated {rated} bar.",
  "fp3d.hose.stroke": "Hose {tag} fails with the cylinder at {where}: {why}.",
+ "fp3d.hose.strokebtn": "Check stroke",
+ "fp3d.hose.stroketip": "Check this hose with the cylinder retracted, halfway and fully extended.",
  "fp3d.hose.tooShort": "Hose {tag} is too short to reach: the shortest length is {need} mm and {have} mm was asked for.",
  "fp3d.hose.twist": "Hose {tag} is twisted: the two end fittings are turned {angle} degrees apart about the hose.",
  "fp3d.hose.unknownFitting": "End fitting \"{id}\" is not in the table.",

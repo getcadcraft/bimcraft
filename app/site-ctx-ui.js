@@ -26,12 +26,13 @@ export function mountSiteContext(modelUi) {
   function show(ctx) {
     document.querySelector('[data-sitectx-dialog]')?.remove();
     const doc = document, dlg = doc.createElement('dialog');
-    dlg.dataset.sitectxDialog = ''; dlg.setAttribute('aria-label', t('model.sitectx.title')); dlg.style.cssText = 'max-width:34rem;width:calc(100vw - 2rem);max-height:80vh;overflow:auto';
+    dlg.dataset.sitectxDialog = ''; dlg.dataset.appOwn = '';   // this app's own dialog: its buttons take the app's color (site.css)
+    dlg.setAttribute('aria-label', t('model.sitectx.title')); dlg.style.cssText = 'max-width:34rem;width:calc(100vw - 2rem);max-height:80vh;overflow:auto';
     const add = (tag, text, cls) => { const n = doc.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; dlg.append(n); return n; };
     add('h2', t('model.sitectx.title'));
     add('p', t('model.sitectx.lead', { lat: ctx.origin.lat.toFixed(5), lon: ctx.origin.lon.toFixed(5), n: ctx.items.length }), 'bc-muted');
     const hl = doc.createElement('label'); hl.className = 'bc-mb-field'; hl.append(t('model.sitectx.height') + ' ');
-    const hin = doc.createElement('input'); hin.type = 'text'; hin.value = fmtLen(6000, A.units()); hin.dataset.sitectxHeight = ''; hl.append(hin); dlg.append(hl);
+    const hin = doc.createElement('input'); hin.type = 'text'; hin.className = 'field-cc'; hin.value = fmtLen(6000, A.units()); hin.dataset.sitectxHeight = ''; hl.append(hin); dlg.append(hl);
     const list = doc.createElement('div'); dlg.append(list);
     let props = proposals(ctx);
     const boxes = [];

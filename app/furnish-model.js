@@ -9,7 +9,7 @@
  *       (guessKind) — only a guess: the person says which kind in the dialog
  *   furnishOp(storey, placements) → op for IfcEditor.modelChange   all pieces as ONE undo step (family-ops.js placeFamilies)
  *   placedFurniture(ed, storey, room) → [{ id, ids, family, kind, name, x, y, rot, w, d, h, label }]   furniture standing in the room (0.13 MW.64): the instance's box in plan
- *   fitCheckRoom(ed, { storey, room, walk, clearances }) → { room, rows, ok, walk, pieces, problems } | { error }     fitWhatIf(…, { w, d, h, family }) → willItFit's answer
+ *   fitCheckRoom(ed, { storey, room, walk, clearances }) → { room, rows, ok, walk, pieces, problems } | { error }     fitWhatIf(…, { w, d, h, family }) → willItFit's answer     fitWhatIfSteps(…) the same as a generator (a page runs it in slices)
  *   guessKind(area_m2) → 'bath' | 'office' | 'bedroom' | 'living'
  */
 import { ModelWriter } from './model-write.js';
@@ -18,7 +18,7 @@ import { readWalls } from './model-walls.js';
 import { readOpenings } from './model-openings.js';
 import { wallMap } from './model-arcs.js';
 import { planFurnish, furnishProblems, KINDS, PIECES } from './furnish.js';
-import { checkFit, willItFit, fitProblems } from './fit-check.js';   // 0.13 MW.64
+import { checkFit, willItFitSteps, fitProblems } from './fit-check.js';   // 0.13 MW.64
 import { placeFamilies, readFamilyElements } from './family-ops.js';
 import { val } from './ifc-util.js';
 
@@ -107,9 +107,14 @@ export function fitCheckRoom(ed, { storey, room = null, at = null, walk = 800, c
   return { room: r.index, poly: r.poly, doors: od, windows: ow, pieces, walk, rows: res.rows, ok: res.ok, names,
     problems: fitProblems(res, { id: 'room-' + r.index, label: (row) => names.get(row.id) || String(row.id) }) };
 }
-export function fitWhatIf(ed, { storey, room = null, at = null, walk = 800, clearances = null, w, d, h, family = null } = {}) {
+/** The question as a generator (it yields before each place it measures; see fit-check.js willItFitSteps): a page runs it in slices. */
+export function* fitWhatIfSteps(ed, { storey, room = null, at = null, walk = 800, clearances = null, w, d, h, family = null } = {}) {
   const r = roomOf(ed, storey, room, at);
   if (!r) return { error: 'noroom' };
   const { doors, windows } = roomOpenings(ed, storey);
-  return { ...willItFit(r, placedFurniture(ed, storey, r), { w, d, h, family: family || null, kind: family || null }, { doors, windows, walk, clearances }), doors };
+  return { ...(yield* willItFitSteps(r, placedFurniture(ed, storey, r), { w, d, h, family: family || null, kind: family || null }, { doors, windows, walk, clearances })), doors };
+}
+export function fitWhatIf(ed, opts = {}) {
+  const g = fitWhatIfSteps(ed, opts);
+  for (let r = g.next(); ; r = g.next()) if (r.done) return r.value;
 }

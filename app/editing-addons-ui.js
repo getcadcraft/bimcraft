@@ -9,6 +9,7 @@ import { t } from './i18n.js';
 import { elementText, elementCsv } from './clipboard.js';
 import { handoverBundleFiles } from './handover-docs.js';
 import { mountAlignments3d } from './alignments-3d.js';   // 0.11 IFC43.3: an IFC 4.3 file's alignments drawn in 3D
+import { keeper as keepCopy } from './render/keep-copy.js';   // 0.14 MW.362
 import { mountSchemaPick } from './ifc-schema-ui.js';   // 0.11 IFC43.2: the IFC version beside Save as IFC
 import { tidyForExport } from './ifc-export-tidy.js';   // 0.12 (#1984, #1986, #1987): the saved IFC mended for strict readers
 import { readConversion } from './georef-model.js';   // 0.12 #1984: a model not on a map is told where to place it
@@ -22,7 +23,7 @@ export function mountEditingAddons(ctx) {
   const readRow = (k, v) => [el('dt', {}, k), el('dd', {}, v === null || v === undefined ? '' : String(v))];
   // ---- Copy property values (0.5 WL.3): a copy button on every value in Properties (active or another model's element),
   // and Copy all as text / CSV at the top. Values go out as shown. ----
-  const copyBtn = (name, value) => el('button', { type: 'button', className: 'bc-copy-val', title: t('prop.copy.title', { name }), 'aria-label': t('prop.copy.title', { name }), 'data-copy-value': name,
+  const copyBtn = (name, value) => el('button', { type: 'button', className: 'bc-copy-val btn-icon-cc', title: t('prop.copy.title', { name }), 'aria-label': t('prop.copy.title', { name }), 'data-copy-value': name,
     onClick: (e) => { e.stopPropagation(); copyValue(name, value); } }, el('i', { className: 'bi bi-copy', 'aria-hidden': 'true' }));
   /** A read-only Properties row whose value can be copied. */
   const copyRow = (k, v) => {
@@ -97,14 +98,30 @@ export function mountEditingAddons(ctx) {
     ui.changes.hidden = !ST.editor;
     const VERB = { place: t('changes.verb.place'), swap: t('changes.verb.swap'), update: t('changes.verb.update'), remove: t('edit.verb.removed'), paste: t('edit.verb.pasted') };
     const ATTR = { Name: t('prop.name'), ObjectType: t('prop.objtype'), Tag: t('prop.tag'), Description: t('prop.desc') };
-    ui.changeList.replaceChildren(...list.slice().reverse().slice(0, 50).map((c) => (VERB[c.kind] || c.verb || c.kind === 'model')
+    // MW.531: who made a step (host-set `by`; none = the person; an older step labelled "Assistant: …" reads as the assistant's) and the filter
+    const makerOf = (c) => (c.by ? c.by.kind : String(c.label || '').startsWith('Assistant: ') ? 'assistant' : 'mine');
+    const FILT = ST.changeFilter || 'all';
+    const shown = list.filter((c) => FILT === 'all' || makerOf(c) === (FILT === 'addons' ? 'addon' : FILT === 'assistants' ? 'assistant' : 'mine'));
+    const whoTxt = (c, what) => { const n = c.by && c.by.name ? String(c.by.name).slice(0, 40) : ''; return n && !String(what).startsWith(n + ': ') ? t('changes.by', { name: n, what }) : what; };
+    let fsel = ui.changeList.parentElement.querySelector('[data-change-filter]');
+    if (!fsel) {
+      fsel = el('select', { className: 'bc-change-filter', 'data-change-filter': '', 'aria-label': t('changes.filter.label') },
+        ...[['all', 'changes.filter.all'], ['mine', 'changes.filter.mine'], ['assistants', 'changes.filter.assistants'], ['addons', 'changes.filter.addons']].map(([v, k]) => el('option', { value: v }, t(k))));
+      fsel.addEventListener('change', () => { ST.changeFilter = fsel.value; renderChanges(); });
+      ui.changeList.before(fsel);
+    }
+    fsel.value = FILT; fsel.hidden = !list.some((c) => c.by || String(c.label || '').startsWith('Assistant: ')) && FILT === 'all';
+    ui.changeList.replaceChildren(...shown.slice().reverse().slice(0, 50).map((c) => (VERB[c.kind] || c.verb || c.kind === 'model')
       // a model change with no verb (0.6 DF.25: an assistant's "Assistant: add 4 walls") reads as its label
-      ? el('li', {}, el('span', { className: 'bc-change-what' }, (VERB[c.kind] || c.verb) ? t('changes.line', { verb: VERB[c.kind] || c.verb, what: c.label || '#' + c.id }) : c.label || '#' + c.id), c.old ? el('span', { className: 'bc-sub' }, t('changes.was', { old: c.old })) : null)
+      ? el('li', {}, el('span', { className: 'bc-change-what' }, (VERB[c.kind] || c.verb) ? t('changes.line', { verb: VERB[c.kind] || c.verb, what: whoTxt(c, c.label || '#' + c.id) }) : whoTxt(c, c.label || '#' + c.id)), c.old ? el('span', { className: 'bc-sub' }, t('changes.was', { old: c.old })) : null)
       : el('li', {},
         el('span', { className: 'bc-change-what' }, t(c.fromType ? 'changes.prop.type' : 'changes.prop', { what: c.label || '#' + c.id, prop: c.kind === 'attr' ? ATTR[c.attr] || c.attr : c.propName })),
         el('span', { className: 'bc-sub' }, t('changes.fromto', { from: fmtVal(c.old), to: fmtVal(c.value) })))));
     if (!list.length) ui.changeList.append(el('li', { className: 'bc-muted' }, t('changes.none')));
+    else if (!shown.length) ui.changeList.append(el('li', { className: 'bc-muted' }, t('changes.filter.empty')));
     ui.undo.disabled = !list.length;
+    if (list.length && ST.editor && keepCopy.forBase === String(ctx.cur()?.mi)) keepCopy.noteChanged();   // 0.14 MW.362
+    { const top = list[list.length - 1]; if (top && (top.by || top.label)) ui.undo.title = whoTxt(top, top.label || top.kind); }   // MW.531: the Undo button names the step it takes back
     ui.save.disabled = !list.length && !ST.editor?.recovered && !ST.editor?.isNew;
     ctx.syncAutosave();
     schemaPick.sync();
@@ -117,6 +134,7 @@ export function mountEditingAddons(ctx) {
     ST.phasesUi?.changed();        // 0.8 EG.59: phases and a phase view read again
     if (document.querySelector('[data-eg60-details]')?.open) window.bimcraftFurnish?.render();   // 0.8 EG.60: the rooms may have changed
     ST.tagsUi?.changed();          // 0.8 SU.915 / SU.889 (sx-tags): tags and documents read again
+    ST.propsSheetUi?.changed();    // MW.218: the spreadsheet buttons show while a model is open
     ST.daylightUi?.changed();      // 0.6 LC.20: results made before the change say so
     renderAddonExports();
   }
@@ -127,7 +145,7 @@ export function mountEditingAddons(ctx) {
     const c = ST.editor.undo();
     if (!c) return;
     ctx.undoHook.undone();   // 0.8 EG.77
-    if (c.journal) { guard(async () => { await rebuild(null); status(t('edit.undid.step', { what: c.label || c.kind })); }); return; }
+    if (c.journal) { guard(async () => { await rebuild(null); status(t('edit.undid.step', { what: c.by?.name && !String(c.label || '').startsWith(String(c.by.name).slice(0, 40) + ': ') ? t('changes.by', { name: String(c.by.name).slice(0, 40), what: c.label || c.kind }) : c.label || c.kind })); }); return; }
     status(t('edit.undid', { what: c.kind === 'attr' ? c.attr : c.propName })); afterEdit();
   }
 
@@ -148,10 +166,18 @@ export function mountEditingAddons(ctx) {
       bytes = ST.editor.save();
       if (toSchema) { const c = await toSchema(bytes); if (!c) return false; bytes = c.bytes; notes = c.n; }
     }
-    let name = pk?.name || (ST.editor.isNew ? ST.ifcName : ST.ifcName.replace(/\.ifc$/i, '') + ' (edited).ifc');   // i18n-ignore: the saved file's name (a new building keeps its own)
+    const own = ctx.cur();   // the model being saved: its entry keeps the name the header shows
+    let name = pk?.name || (ST.editor.isNew || own?.savedAs ? ST.ifcName : ST.ifcName.replace(/\.ifc$/i, '') + ' (edited).ifc');   // i18n-ignore: the saved file's name (a new building and a file this page already wrote keep their own)
     const r = await ctx.fileHost.saveAs({ data: new Blob([bytes], { type: pk?.mime || 'application/x-step' }), name, types: pk?.types || ctx.IFC_TYPES });
     if (!r.ok) { status(r.cancelled ? t('save.cancelled') : (r.error?.message || String(r.error)), !r.cancelled); return false; }
     name = r.name || name;
+    // The header and the tab follow the file that was written (2026-12-09): the model's name becomes that file's name, in the form Open gives it
+    // (the name with its extension). A plain download keeps the name (the browser decides where it lands), and a project bundle keeps it too:
+    // Open shows a bundle by the model file inside it (bundle-view.js), which is this name.
+    if (r.how === 'written' && !pk?.name && own) {
+      const written = String(r.name || r.target?.name || r.path || '').split(/[\\/]/).pop();
+      if (written) { ST.ifcName = written; own.name = written; own.savedAs = true; }
+    }
     const n = ST.editor.changes.length;
     ST.editor.changes = [];   // saved: the downloaded file holds them; start a fresh change list
     ST.savedOnce = true;
@@ -159,6 +185,8 @@ export function mountEditingAddons(ctx) {
     ST.editor.recovered = false;
     ST.editor.isNew = false;
     renderChanges();
+    if (keepCopy.forBase === String(own?.mi)) keepCopy.noteSaved();   // 0.14 MW.362: the kept copy for another rendering program is written again
+    window.ccWorkspaceEngine?.refresh?.();   // the bar draws the name and the unsaved mark now, not at the next change of state
     let noMap = false;
     try { noMap = !readConversion(ST.editor.api, ST.editor.mid); } catch (e) { noMap = false; }   // 0.12 #1984: where a projected CRS and map conversion come from
     status(t('save.done', { file: name, n, bytes: bytes.length.toLocaleString('en-US') }) + (pk?.notice ? ' ' + pk.notice : '') + (notes ? ' ' + t('ifc.schema.problems', { n: notes }) : '') + (noMap ? ' ' + t('save.nomap') : ''));

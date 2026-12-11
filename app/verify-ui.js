@@ -69,7 +69,7 @@ export function mountVerify({ modelUi, t, status, today = () => new Date().toISO
     const one = ids.length === 1 ? recs[0] : null;
     const stateLine = ids.length === 1 ? stateText(one) : T('many', { n: ids.length, unverified: n.unverified, checked: n.checked, field: n['field-verified'], none: n.none });
     const input = (attr, type, value, on, more = {}) => { const i = el('input', { type, className: 'bc-input', value, [attr]: '', 'aria-label': more.label || '', ...(more.placeholder ? { placeholder: more.placeholder } : {}) }); i.addEventListener('input', () => on(i.value)); return i; };
-    const method = el('select', { className: 'bc-mb-select', 'data-verify-method': '', 'aria-label': T('method') }, ...METHODS.map((m) => el('option', { value: m, selected: m === F.method }, T('method.' + m))));
+    const method = el('select', { className: 'bc-mb-select field-cc', 'data-verify-method': '', 'aria-label': T('method') }, ...METHODS.map((m) => el('option', { value: m, selected: m === F.method }, T('method.' + m))));
     method.addEventListener('change', () => { F.method = method.value; keep(); });
     const btn = (attr, text, fn, cls = 'btn-line') => el('button', { type: 'button', className: cls + ' btn-sm-cc', [attr]: '', onClick: fn }, text);
     const cls = A.host.model()?.classOf;

@@ -4,6 +4,7 @@
  * mountLibraryPlace(ctx) is called once by init(); ctx carries what the closure shared with this code: values by name, and
  * accessors for the variables init() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
+import { underlayIds } from './model-trace.js';
 import { PSETS, toViewer, fromViewer, snapToWall } from './ifc-place.js';
 import { el } from './ui-util.js';
 import { t } from './i18n.js';
@@ -16,6 +17,9 @@ import { describeItem, describePlaced, compareSides } from './swap-check.js';   
 import { readPorts } from './mep/ports.js';
 import { contentNotes } from './content-check.js';   // 0.12 BK.18: the LOD content check on a Library item before it is placed
 import { ModelWriter } from './model-write.js';
+import { readBlocks, pullFor, joinOp } from './block-connect.js';   // 0.14 MW.447: connectors pull a placed item onto its neighbour
+import { cleanConnectors } from './connectors.js';
+import { current as snapNow } from './snap-core.js';
 
 export function mountLibraryPlace(ctx) {
   const { ST, ui, status, frame, guard, fillStoreys, fillClasses, clearProps, checkUpdates, renderIfcEquipment, syncEdit, commitPaste, rememberItem } = ctx;
@@ -82,6 +86,21 @@ export function mountLibraryPlace(ctx) {
 
   const coordMatrix = () => ST.ifc.api.GetCoordinationMatrix(ST.ifc.modelID);
 
+  // 0.14 MW.447: Alt held = place freely (no pull); tracked here because the 3D pointer carries no event
+  const setAlt = (on) => { ST.altDown = on; };
+  window.addEventListener('keydown', (e) => { if (e.key === 'Alt') setAlt(true); });
+  window.addEventListener('keyup', (e) => { if (e.key === 'Alt') setAlt(false); });
+  window.addEventListener('blur', () => setAlt(false));
+  /** The placed items on the level being placed on, with their connectors and joins (read once per level and placement). */
+  function blocksNow() {
+    const st = Number(ctx.pb.storey.value), p = ST.placing;
+    if (p.blocks && p.blocks.storey === st) return p.blocks.state;
+    let state = { items: [], joins: [] };
+    try { const ed = ST.editor; state = readBlocks(new ModelWriter(ed.W, ed.api, ed.mid), st); } catch (e) { console.error(e); }
+    p.blocks = { storey: st, state };
+    return state;
+  }
+
   const storeyElev = () => ST.storeyElevs.get(Number(ctx.pb.storey.value)) ?? 0;
   /** 0.6 DC.117: how far above its storey an item sits: 0 on the floor; at the ceiling, its top at the underside of the ceiling
    *  over the point (model-ui.js ceilingZ), else at the level's height (up to the next storey). */
@@ -143,8 +162,8 @@ export function mountLibraryPlace(ctx) {
     if (where === 'plan') {
       if (ST.viewer) { ST.viewer.placing = null; ST.viewer.setGhost(null); }
       planCut(null);   // a switch from 3D: every storey shows again, the plan has its own cut
-      const xy = (p) => moveGhostXY(p[0], p[1], true);
-      ST.modelUi.setPlaceHook({ move: xy, click: (p) => { xy(p); if (ST.placing?.at) guard(() => commitPlace(ST.placing.at)); }, overlay: ghostOverlay });
+      const xy = (p, e) => { if (e) setAlt(!!e.altKey); moveGhostXY(p[0], p[1], true); };
+      ST.modelUi.setPlaceHook({ move: xy, click: (p, e) => { xy(p, e); if (ST.placing?.at) guard(() => commitPlace(ST.placing.at)); }, overlay: ghostOverlay });
     } else {
       ST.modelUi?.setPlaceHook(null);
       ST.modelUi?.ensure3d?.();
@@ -162,7 +181,8 @@ export function mountLibraryPlace(ctx) {
     if (!a || ST.placing.where !== 'plan') return;
     const b = localBox(ST.placing.entry.item), r = a.rot * Math.PI / 180, c = Math.cos(r), sn = Math.sin(r);
     o.walls.push([[b.x0, b.y0], [b.x1, b.y0], [b.x1, b.y1], [b.x0, b.y1]].map(([lx, ly]) => [a.x + lx * c - ly * sn, a.y + lx * sn + ly * c]));
-    o.hud = { p: [a.x, a.y], text: ST.placing.entry.item.name };
+    o.hud = { p: [a.x, a.y], text: ST.placing.entry.item.name + (a.pull ? '\n' + t('block.pull.to', { name: a.pull.targetName || a.pull.to.connector, connector: a.pull.to.connector }) : '') };
+    if (a.pull) o.snap = { p: a.pull.mark, kind: 'connector' };   // the mark on the pair
   }
   function stopPlacing() {
     const was = ST.placing;
@@ -194,7 +214,7 @@ export function mountLibraryPlace(ctx) {
     syncPlaceUnits();
     ctx.pb.snap.setAttribute('aria-pressed', ST.placing.snap ? 'true' : 'false');
     const a = ST.placing.at;
-    ctx.pb.at.textContent = a ? t(a.snapped ? 'place.at.wall' : 'place.at', { x: lenMark(a.x, getDisplayUnits()), y: lenMark(a.y, getDisplayUnits()), rot: Math.round(a.rot) }) : t('place.rot', { rot: Math.round(ST.placing.rot) });
+    ctx.pb.at.textContent = a ? t(a.pull ? 'place.at.pull' : a.snapped ? 'place.at.wall' : 'place.at', { x: lenMark(a.x, getDisplayUnits()), y: lenMark(a.y, getDisplayUnits()), rot: Math.round(a.rot), name: a.pull?.targetName || '', connector: a.pull?.to?.connector || '' }) : t('place.rot', { rot: Math.round(ST.placing.rot) });
     ctx.pb.at.title = ctx.pb.at.textContent;   // the full readout when it is cut short
   }
   function toggleSnap() {
@@ -245,6 +265,15 @@ export function mountLibraryPlace(ctx) {
       const s = snapToWall([x, y], ST.placing.entry.item, ST.placing.faces);
       if (s && s.distance < 3000) at = { x: s.x, y: s.y, rot: s.rot, snapped: true };
     }
+    // 0.14 MW.447: a connector of this item within reach of a matching free one on a placed item pulls it there, turned to fit (Alt: free; a typed value never comes here)
+    if (!ST.placing.paste && !ST.altDown) {
+      const conn = ST.placing.conn ||= cleanConnectors(ST.placing.entry.item.connectors);
+      const reach = snapNow().reach;
+      if (conn.length && reach > 0) {
+        const r = pullFor(blocksNow(), { guid: null, connectors: conn, x: at.x, y: at.y, rot: at.rot, z: 0, storey: null }, reach, 'world');
+        if (r) at = { x: r.placement.x, y: r.placement.y, rot: r.placement.rot, snapped: false, pull: r };
+      }
+    }
     ST.placing.at = at;
     drawGhost(at);
     syncPlacebar();
@@ -263,8 +292,15 @@ export function mountLibraryPlace(ctx) {
     const ask = await askPlacement(entry.item, pl.nextItemNumber());
     if (!ask) return;
     const opts = { storey: Number(ctx.pb.storey.value), x: at.x, y: at.y, rot: at.rot, itemNumber: ask.itemNumber, quantity: ask.quantity, notes: ask.notes,
-      library: entry.meta.library, sha256: entry.meta.sha256, sourceFile: entry.meta.sourceFile || '', variant: entry.meta.variant || null, standInHeight: ask.height, z: mountZ(entry.item, at), stretch: entry.meta.stretch || [] };
+      library: entry.meta.library, sha256: entry.meta.sha256, sourceFile: entry.meta.sourceFile || '', variant: entry.meta.variant || null, standInHeight: ask.height, z: Number.isFinite(at.pull?.placement?.z) ? at.pull.placement.z : mountZ(entry.item, at), stretch: entry.meta.stretch || [] };
     const r = ST.editor.placeItem(entry.item, opts);
+    if (at.pull) {   // 0.14 MW.447: remember the join (item, connector, item, connector) on both items; a second undo step
+      try {
+        const ed = ST.editor, guid = new ModelWriter(ed.W, ed.api, ed.mid).guidOf(r.id);
+        ed.modelChange(joinOp([{ a: { item: guid, connector: at.pull.connector }, b: { item: at.pull.to.item, connector: at.pull.to.connector } }]), { label: entry.item.name, verb: t('block.join.verb') });
+      } catch (e) { console.error(e); }
+    }
+    ST.placing.blocks = null;
     rememberItem(entry);
     await rebuild(r.id);
     ctx.library.registerUse(entry, ST.ifcName);
@@ -317,8 +353,9 @@ export function mountLibraryPlace(ctx) {
     ctx.cur().model = ST.model;
     ST.editor.reindex();
     window.bimcraftLive?.live?.loaded();
-    const keys = new Set(); for (const b of ST.model.batches) for (const k of b.elems.ids) keys.add(k);
+    const keys = new Set(); for (const b of [...ST.model.batches, ...(ST.model.markers || [])]) for (const k of b.elems.ids) keys.add(k);
     const mi = ctx.cur().mi;
+    for (const id of underlayIds(ST.ifc.api, ST.model.modelID)) keys.add(ST.model.keyBase + id);   // 0.13 FX.884: no mesh, still hideable
     ST.viewer.vis.prune((k) => Math.floor(k / KEY_SPAN) !== mi || keys.has(k));   // hidden / isolated stay so (keys survive a rebuild); deleted ones drop out
     ST.viewer.setModel(ST.model, { keepCamera: true });
     if (ST.cut) ctx.applySection();   // the same cut on the rebuilt model
@@ -374,9 +411,10 @@ export function mountLibraryPlace(ctx) {
   }
 
   function dialog(title, body, actions = []) {
-    const dlg = el('dialog', { className: 'bc-dialog bc-dialog-wide', 'aria-label': title },
-      el('h2', { className: 'bc-h' }, title), body,
-      el('p', { className: 'bc-lib-actions' }, ...actions, el('button', { type: 'button', className: 'btn-line btn-sm-cc', onClick: () => dlg.close() }, t('dialog.close'))));
+    const dlg = el('dialog', { className: 'bc-dialog bc-dialog-wide bc-dlg-parts', 'aria-label': title },
+      el('div', { className: 'dlg-head-cc' }, el('h2', { className: 'bc-h' }, title), el('button', { type: 'button', className: 'btn-icon-cc', 'aria-label': t('dialog.close'), title: t('dialog.close'), onClick: () => dlg.close() }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }))),
+      el('div', { className: 'dlg-body-cc' }, body),
+      el('div', { className: 'dlg-foot-cc' }, ...actions, el('button', { type: 'button', className: 'btn-line btn-sm-cc', onClick: () => dlg.close() }, t('dialog.close'))));
     dlg.addEventListener('close', () => dlg.remove());
     document.body.append(dlg);
     dlg.showModal();

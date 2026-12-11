@@ -14,6 +14,7 @@ import { syncTerrain } from './res-terrain.js';
 import { syncColumns } from './model-columns.js';   // 0.6 DF.16 (bim-draw): columns to the level above follow its height
 import { syncBeams } from './model-beams.js';   // 0.12 FX.478: beams whose top follows the level above
 import { syncRamps } from './model-ramps.js';   // 0.6 DF.18 (bim-draw): so do ramps
+import { syncRoofWindows } from './roof-window.js';   // 0.14 MW.221: roof windows follow their roof
 import { syncDormers } from './res-dormer.js';   // 0.6 round 2 (bim-comforts_PART_2): dormers stand on the roof made again
 
 export function syncResidential(w, storey, ctx = {}) {
@@ -29,5 +30,6 @@ export function syncResidential(w, storey, ctx = {}) {
   n += syncBeams(w);
   n += syncRamps(w, storey);
   n += syncDormers(w, storey, ctx);
+  n += syncRoofWindows(w, storey, ctx);
   return n;
 }

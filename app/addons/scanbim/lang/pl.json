@@ -76,5 +76,10 @@
   "preview.label": "Pokaż propozycje ze skanu",
   "preview.clear": "Wyczyść propozycje ze skanu",
   "accept.label": "Ściany, otwory i stropy ze skanu",
-  "disclaimer": "To propozycje ze skanu, do sprawdzenia z budynkiem. Odczytywane są tylko pomieszczenia prostokątne. Cień w skanie wygląda jak otwór, a ściany widzianej z jednej strony nie da się zmierzyć grubością. Nie jest to pomiar geodezyjny."
+  "disclaimer": "To propozycje ze skanu, do sprawdzenia z budynkiem. Odczytywane są tylko pomieszczenia prostokątne. Cień w skanie wygląda jak otwór, a ściany widzianej z jednej strony nie da się zmierzyć grubością. Nie jest to pomiar geodezyjny.",
+  "act.proposeall": "Zaproponuj wszystkie kondygnacje",
+  "sec.ceilings": "Sufity",
+  "col.ceiling": "Sufit",
+  "done.proposeall": "Odczytano kondygnacje (łącznie: {n}). Zaproponowano – ściany: {w}, otwory: {o}, stropy: {f}, sufity: {c}. Nic jeszcze nie narysowano.",
+  "all.note": "Zaznaczona opcja Akceptuj rysuje wszystkie kondygnacje (łącznie: {n}) w jednym kroku cofania. Aby sprawdzić propozycje, wybierz kondygnację powyżej."
 }

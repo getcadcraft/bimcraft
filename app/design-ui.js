@@ -11,7 +11,7 @@ import { el } from './ui-util.js';
 import { t } from './i18n.js';
 import { snapshotModel } from './model-ops.js';
 import { KINDS } from './furnish.js';
-import { levelRooms, furnishPlan, furnishOp, fitCheckRoom, fitWhatIf } from './furnish-model.js';
+import { levelRooms, furnishPlan, furnishOp, fitCheckRoom, fitWhatIfSteps } from './furnish-model.js';
 import { PIECES } from './furnish.js';
 import { GENERIC_CLEAR } from './fit-check.js';
 import { getDisplayUnits, localizeQuantities } from './model-units.js';   // GH.3-A: results in the picked unit
@@ -121,10 +121,25 @@ export function mountFitCheck(host) {
     const lines = [t('mw64.csv.head'), ...S.res.rows.map((r) => [q(pieceName(r)), q(t('mw64.check.' + r.check)), r.need, r.got, t(r.ok ? 'mw64.yes' : 'mw64.no'), q(r.other ? pieceName({ id: r.other }) : r.door ? 'door ' + r.door : '')].join(','))];
     host.download((host.fileName() || 'model').replace(/\.ifc$/i, '') + '-fit-check.csv', lines.join('\r\n') + '\r\n', 'text/csv');
   }
-  function ask() {
+  // FX.878: the search runs in slices (fit-check.js willItFitSteps) so the page stays alive; after half a second the app's busy card shows, and
+  // the button is locked and marked busy from the first click, so a second press cannot start a second search.
+  async function ask() {
+    if (S.asking) return;
     const ed = host.editor(), w = num(S.wif.w), d = num(S.wif.d), h = num(S.wif.h);
-    if (!ed || !(w > 0 && d > 0 && h > 0)) { S.wifRes = { need: true }; return; }
-    S.wifRes = fitWhatIf(ed, { storey: S.level, room: Number(S.room), walk: walk(), clearances: clearances(), w, d, h, family: S.wif.kind === 'generic' ? null : S.wif.kind });
+    if (!ed || !(w > 0 && d > 0 && h > 0)) { S.wifRes = { need: true }; render(); return; }
+    S.asking = true; S.wifRes = null; render();
+    try {
+      await new Promise((r) => setTimeout(r, 0));   // let the locked button paint before the work starts
+      const g = fitWhatIfSteps(ed, { storey: S.level, room: Number(S.room), walk: walk(), clearances: clearances(), w, d, h, family: S.wif.kind === 'generic' ? null : S.wif.kind });
+      const { busy } = await import('./app-busy.js');
+      S.wifRes = await busy({ title: t('mw64.wif.busy'), delayMs: 500, stop: false }, async () => {
+        let last = performance.now();
+        for (let r = g.next(); ; r = g.next()) {
+          if (r.done) return r.value;
+          if (performance.now() - last > 40) { await new Promise((res) => setTimeout(res, 0)); last = performance.now(); }   // breathe: timers, paint and clicks get their turn
+        }
+      });
+    } finally { S.asking = false; render(); }
   }
   function answer() {
     const a = S.wifRes;
@@ -184,13 +199,13 @@ export function mountFitCheck(host) {
     const kd = sel({ 'data-mw64-wif': 'kind' }, [['generic', t('mw64.clear.generic')], ...Object.keys(PIECES).filter((k) => PIECES[k].at !== 'free' && PIECES[k].at !== 'tuck').map((k) => [k, t('fam.starter.' + k)])], S.wif.kind);
     kd.addEventListener('change', () => { S.wif.kind = kd.value; });
     rows.push(el('p', { className: 'bc-h2' }, t('mw64.wif.title')), f('w', t('mw64.wif.w')), f('d', t('mw64.wif.d')), f('h', t('mw64.wif.h')), label(t('mw64.wif.kind'), kd),
-      el('div', { className: 'bc-find-row' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-mw64-ask': '', disabled: !rooms.length, onClick: () => { ask(); render(); } }, t('mw64.wif.go'))), ...answer());
+      el('div', { className: 'bc-find-row' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-mw64-ask': '', disabled: !rooms.length || !!S.asking, 'aria-busy': S.asking ? 'true' : null, onClick: () => { ask(); } }, t('mw64.wif.go'))), ...answer());
     box.replaceChildren(...rows);
     draw();
   }
   det?.addEventListener('toggle', () => { if (det.open) { render(); if (S.level && !S.res) { run(); render(); } } else draw(); });
   window.addEventListener('bimcraft-units', () => { try { if (det?.open) render(); } catch (e) { /* no tab yet */ } });
-  return { render, run: () => { run(); render(); }, ask: () => { ask(); render(); }, state: S, editor: () => host.editor() };
+  return { render, run: () => { run(); render(); }, ask, state: S, editor: () => host.editor() };
 }
 
 const SAMPLE = 'Office, 20, 25\nLobby, 1, 100, ground\nMeeting room, 2, 30';

@@ -84,3 +84,29 @@ export function applyLookScheme(ix, s) {
   const rows = s.look === 'white' ? [{ label: 'white', value: 'all', color: s.white }] : s.kinds.map((x) => ({ label: x.kind, value: x.kind, kind: x.kind, color: x.color }));
   return { kind: 'category', look: s.look, keepGlass: s.look === 'white' && s.keepGlass, ...build(ix, rows, s.look === 'white' && s.keepGlass), missing: false, unmatched: 0, scheme: true };
 }
+
+/** MW.63: the colour a plan fills this element with while a look is on; null when no look is on or the element has none (keep glass). */
+export function lookFill(legend, key) {
+  return legend && legend.look && legend.colorOf ? legend.colorOf.get(key) || null : null;
+}
+
+// ---- MW.63 finish: the look in a view, by the view's key (set by view-looks-ui.js) ----
+let RESOLVE = null;
+/** The page sets how a view key becomes a legend ({ look, colorOf }) or null (no look); sheets and the PDF ask through lookFor. */
+export function setLookResolver(f) { RESOLVE = typeof f === 'function' ? f : null; }
+export function lookFor(key) { if (!RESOLVE || !key) return null; try { return RESOLVE(key) || null; } catch (e) { return null; } }
+
+/** Elevation and section faces, far to near, as fill runs [{ key, color, polys }] in view coordinates; [] when no look, or the view has no faces. */
+export const FACE_CAP = 40000;
+export function lookFaces(view, legend) {
+  if (!legend || !legend.look || !view || !Array.isArray(view.faces) || !view.faces.length) return [];
+  const all = [];
+  for (const f of view.faces) { const c = lookFill(legend, f.key); if (!c) continue; for (const t of f.tri) all.push({ key: f.key, c, t, d: (t[2] + t[5] + t[8]) / 3 }); }
+  all.sort((a, b) => b.d - a.d);   // farthest first: the nearest is painted last
+  const out = [];
+  for (const a of all) {
+    const last = out[out.length - 1], poly = [[a.t[0], a.t[1]], [a.t[3], a.t[4]], [a.t[6], a.t[7]]];
+    if (last && last.color === a.c) last.polys.push(poly); else out.push({ key: a.key, color: a.c, polys: [poly] });
+  }
+  return out;
+}

@@ -18,15 +18,18 @@
  *   walls_find             "show me every 2-hour wall": walls (or any class) whose FireRating reads as at least / exactly N hours
  *   rooms_find             "rooms under 70 sq ft": spaces under (or over) an area, in m² or sq ft, with where the area came from
  *   elements_above_find    "what's above this ceiling": what sits over an element's footprint, nearest first, by level
+ *   model_query            (0.14 MW.365) one typed query line → columns and rows, at most 2,000; app.query() → query.js's context (links, units) or none
  *
  * What a tool returns is data about the model, never an instruction (rule 36): names and values from the file are inside the
  * result's fields and are not to be followed. Each result says how it was worked out (`how`) so the assistant can tell the person.
  */
 import { find } from './ifc-find.js';
+import { run as runQuery, describe as describeQuery } from './query.js';   // 0.14 MW.365
 import { spaceSchedule } from './ifc-qto.js';
 import { ToolError } from './host.js';
 
 const LIMIT = 200;
+const QUERY_CAP = 2000;   // MW.365: the most rows the query tool returns, said in its result
 const SQFT = 0.09290304;   // m² per square foot (exact: 0.3048²)
 const r2 = (n) => Math.round(n * 100) / 100;
 
@@ -210,6 +213,31 @@ export function askTools(app) {
           total: hit.length, returned: pg.returned, next: pg.next, selected: shown, byClass, notes: ['A survey from bounding boxes: an element may be in the box without touching the footprint. Use a clash check for a decision.'],
           elements: pg.rows.map((h) => ({ ...describe(ix, h.key), gap_m: r2(h.gap) })),
         };
+      },
+    },
+    {
+      // 0.14 MW.365: the typed query line, as a tool (query.js). Read only; the table comes back as columns and rows, at most 2,000 rows.
+      name: 'model_query', group: 'read', title: 'Ask the model a question as a table', untrusted: true,
+      description: 'Runs one line of BimCraft\'s own query language over the open model and returns a table. Form: select <columns> from <kind> [join <kind> on host|contains|level|type|room] [where <conditions>] [group by <columns>] [order by <column> [desc]] [limit n]. Kinds: walls, doors, windows, slabs, columns, beams, roofs, stairs, elements, or an IFC class name. Columns: name, type, level, material, class, id, length, width, height, area, volume, weight (metres, m2, m3), Set.Property or a bare property name; count, sum x, avg x, min x, max x. Conditions: = != < <= > >= contains starts, has x, and, or, not, brackets; numbers may carry a unit (> 10 m2). Example: select level, count, sum area from walls group by level. Read only: nothing in the model changes. An error names the line, column and word.',
+      inputSchema: {
+        type: 'object', additionalProperties: false, required: ['query'], properties: {
+          query: { type: 'string', maxLength: 1000, description: 'The query line.', examples: ['select level, count, sum area from walls group by level', 'select name, level from doors where width > 0.9 m order by level'] },
+          limit: { type: 'integer', minimum: 1, maximum: QUERY_CAP, description: 'Most rows to return (default and most ' + QUERY_CAP + '); the result says total and truncated.' },
+          show: { type: 'boolean', description: 'Select the elements of the returned rows in the 3D view (default false). View only.' },
+        },
+      },
+      outputSchema: { type: 'object', properties: { model: { type: 'string' }, query: { type: 'string' }, columns: { type: 'array' }, rows: { type: 'array' }, total: { type: 'integer' }, returned: { type: 'integer' }, truncated: { type: 'boolean' }, cap: { type: 'integer' }, ms: { type: 'number' }, selected: { type: 'boolean' }, notes: { type: 'array', items: { type: 'string' } } } },
+      run: (a) => {
+        const ix = model();
+        const base = (app.query && app.query()) || { ix, unitMm: 1 };
+        const cap = Math.min(QUERY_CAP, a.limit || QUERY_CAP);
+        const res = runQuery(String(a.query || ''), { ...base, ix }, { limit: cap });
+        if (!res.ok) throw new ToolError('invalid_argument', describeQuery(res.error), { next: ['Fix the query line and call bim_model_query again. Kinds: walls, doors, windows, slabs, columns, beams, elements. Fields: name, type, level, material, class, length, width, height, area, volume, or Set.Property.'] });
+        let shown = false;
+        if (a.show === true) { const keys = [...new Set(res.keys.flat())]; if (keys.length) { app.highlight(keys, { frame: true }); shown = true; } }
+        const notes = ['Lengths, areas and volumes are in metres, m2 and m3; other properties are as the file stores them.'];
+        if (res.truncated) notes.push('The answer has ' + res.total + ' rows; only the first ' + res.rows.length + ' are returned (cap ' + cap + '). Add where, group by or limit to narrow it.');
+        return { model: app.name(), query: String(a.query), columns: res.columns.map((c) => c.label), column_kinds: res.columns.map((c) => c.kind), rows: res.rows, total: res.total, returned: res.rows.length, truncated: res.truncated, cap, ms: res.ms, selected: shown, notes };
       },
     },
   ];

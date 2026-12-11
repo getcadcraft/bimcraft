@@ -25,7 +25,7 @@ import { parseTitleSvg } from './title-svg.js';
 export const FORMATS_PSET = 'CadCraft_SheetFormats';
 const LIB = 'cadcraft-sheet-formats';
 export const BUILTIN_FORMATS = Object.freeze([
-  ['letter', 279.4, 215.9], ['tabloid', 431.8, 279.4], ['archc', 609.6, 457.2], ['archd', 914.4, 609.6], ['arche', 1219.2, 914.4],
+  ['letter', 279.4, 215.9], ['tabloid', 431.8, 279.4], ['ansic', 558.8, 431.8], ['ansid', 863.6, 558.8], ['ansie', 1117.6, 863.6], ['archc', 609.6, 457.2], ['archd', 914.4, 609.6], ['arche', 1219.2, 914.4],
   ['a4', 297, 210], ['a3', 420, 297], ['a2', 594, 420], ['a1', 841, 594], ['a0', 1189, 841],
 ].map(([id, w, h]) => Object.freeze({ id, name: id, w, h, margin: 10, builtin: true })));
 const STD_FIELDS = [{ key: 'project', label: '', size: 'normal' }, { key: 'client', label: '', size: 'normal' }, { key: 'drawn', label: '', size: 'normal' }, { key: 'checked', label: '', size: 'normal' }, { key: 'scale', label: '', size: 'normal' }, { key: 'date', label: '', size: 'normal' }, { key: 'revision', label: '', size: 'normal' }];

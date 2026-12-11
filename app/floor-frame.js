@@ -24,7 +24,7 @@
  *   writeFrame(w, id, poly, holes, { offset, thickness, frame }) → figures             the pset and the quantities
  */
 import { round } from './model-write.js';
-import { cleanBB, bbLayout, bodyItems as bbItems, BB_PSET_KEYS } from './beam-block.js';   // 0.13 MW.108: the third construction (a cycle of imports that only meets inside functions)
+import { cleanBB, bbLayout, bodyItems as bbItems, BB_PSET_KEYS, BB_DEFAULTS, bbThickness } from './beam-block.js';   // 0.13 MW.108: the third construction (a cycle of imports that only meets inside functions)
 
 const IN = 25.4;
 export const FRAME_DEFAULTS = (metric = false) => (metric
@@ -32,6 +32,17 @@ export const FRAME_DEFAULTS = (metric = false) => (metric
   : { spacing: 16 * IN, width: 1.5 * IN, sheathing: 0.75 * IN, depth: 9.25 * IN });
 export const FRAME_PSET = 'CadCraft_FloorFrame', FRAME_QTO = 'CadCraft_FloorFrameQuantities';
 const MIN_SPACING = 100, MAX_JOISTS = 600;
+
+/** 0.13 MW.108: the constructions a floor can have, in the order every list shows them ([value, language key]): the Floor tool and Properties both read this. */
+export const CONSTRUCTIONS = [['slab', 'floorframe.cons.slab'], ['framed', 'floorframe.cons.framed'], ['beamblock', 'floorframe.cons.beamblock']];
+export const constructionOf = (frame) => (frame?.construction === 'framed' || frame?.construction === 'beamblock' ? frame.construction : 'slab');
+/** What a floor starts with when this construction is chosen: { frame, thickness, kind }; a slab is { frame: null }. `poly` turns the joists or beams across the shorter side. */
+export function startFloor(cons, metric, poly = null) {
+  const direction = poly ? shortSideDirection(poly) : 0;
+  if (cons === 'framed') { const d = FRAME_DEFAULTS(metric); return { kind: 'wood', thickness: d.depth + d.sheathing, frame: { construction: 'framed', spacing: d.spacing, direction, sheathing: d.sheathing, width: d.width, joists3d: false } }; }
+  if (cons === 'beamblock') { const b = BB_DEFAULTS(metric); return { kind: 'concrete', thickness: bbThickness(b), frame: { construction: 'beamblock', ...b, direction } }; }
+  return { frame: null };
+}
 
 const num = (v, d) => (Number.isFinite(Number(v)) && v !== '' && v !== null && v !== undefined ? Number(v) : d);
 export function cleanFrame(f) {

@@ -101,7 +101,7 @@ export function mountPrintStage({ pane, bim, THREE, t, el, print, fileName, load
 
   const host = hostOf(stage, {
     el, t,
-    cls: { block: 'bc-block ps-block', note: 'bc-note ps-note', head: 'bc-props-sub ps-head', btn: 'bc-btn', primary: 'bc-btn is-primary', link: 'bc-linkbtn', select: 'bc-input', input: 'bc-input', error: 'ps-error', list: 'ps-list', row: 'ps-row', field: 'ps-field', check: 'ps-check', send: 'ps-send', steps: 'ps-steps' },
+    cls: { block: 'bc-block ps-block', note: 'bc-note ps-note', head: 'bc-props-sub ps-head', btn: 'btn-line btn-xs-cc', primary: 'btn-plot btn-xs-cc', link: 'bc-linkbtn', select: 'bc-input', input: 'bc-input', error: 'ps-error', list: 'ps-list', row: 'ps-row', field: 'ps-field', check: 'ps-check', send: 'ps-send', steps: 'ps-steps' },
     showBed: (b) => { bed = b; paint(); frame(); },
     manifold,
     worker: (() => { try { const m = import.meta.resolve?.('manifold-3d'); return m ? { url: new URL('./printstage/ps-worker.js', import.meta.url).href, manifoldUrl: m } : null; } catch { return null; } })(),
@@ -115,11 +115,11 @@ export function mountPrintStage({ pane, bim, THREE, t, el, print, fileName, load
       let yes = false;
       const finish = (v) => { yes = v; dlg.close(); };
       const dlg = el('dialog', { className: 'bc-dialog', 'aria-labelledby': 'ps-ask-h', dataset: { psConfirm: '' } },
-        el('div', { className: 'bc-dialog-head' }, el('h2', { className: 'bc-h', id: 'ps-ask-h' }, opts.title || t('ps.send.button'))),
-        el('div', { className: 'bc-dialog-text' }, ...paragraphs.map((x) => el('p', {}, x))),
-        el('div', { className: 'bc-dialog-foot' },
-          el('button', { type: 'button', className: 'bc-btn is-primary', dataset: { psYes: '' }, onclick: () => finish(true) }, opts.yes || t('ps.send.button')),
-          el('button', { type: 'button', className: 'bc-btn', dataset: { psNo: '' }, onclick: () => finish(false) }, t('ps.send.cancel'))));
+        el('div', { className: 'bc-dialog-head dlg-head-cc' }, el('h2', { className: 'bc-h', id: 'ps-ask-h' }, opts.title || t('ps.send.button'))),
+        el('div', { className: 'bc-dialog-text dlg-body-cc' }, ...paragraphs.map((x) => el('p', {}, x))),
+        el('div', { className: 'bc-dialog-foot dlg-foot-cc' },
+          el('button', { type: 'button', className: 'btn-plot btn-sm-cc', dataset: { psYes: '' }, onclick: () => finish(true) }, opts.yes || t('ps.send.button')),
+          el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { psNo: '' }, onclick: () => finish(false) }, t('ps.send.cancel'))));
       dlg.addEventListener('close', () => { dlg.remove(); done(yes); });
       document.body.append(dlg);
       dlg.showModal();
@@ -130,7 +130,7 @@ export function mountPrintStage({ pane, bim, THREE, t, el, print, fileName, load
   const panel = printStagePanel(host);
 
   // ---- the card: this app's own controls above the shared panel
-  const btn = (key, fn, extra = {}) => el('button', { type: 'button', className: 'bc-btn', title: extra.title ? t(extra.title) : undefined, disabled: !!extra.disabled, dataset: extra.data || {}, onclick: fn }, t(key));
+  const btn = (key, fn, extra = {}) => el('button', { type: 'button', className: 'btn-line btn-xs-cc', title: extra.title ? t(extra.title) : undefined, disabled: !!extra.disabled, dataset: extra.data || {}, onclick: fn }, t(key));
   function say(text) { lastNote = text; print?.(text); draw(); }
   function ours() {
     const sel = stage.objects().find((o) => o.id === selected);
@@ -188,7 +188,7 @@ export function mountPrintStage({ pane, bim, THREE, t, el, print, fileName, load
   function draw() {
     if (!open || !pane.isConnected) return;
     const scroll = pane.scrollTop;
-    const card = el('div', { className: 'ps-card', dataset: { printStage: '' } },
+    const card = el('div', { className: 'ps-card', dataset: { printStage: '', helper: '' } },
       el('div', { className: 'ps-card-top' }, el('p', { className: 'bc-note ps-note' }, t('ps.eyebrow')),
         el('button', { type: 'button', className: 'bc-linkbtn', dataset: { psSmall: small ? '1' : '0' }, onclick: () => { small = !small; draw(); } }, t(small ? 'ps.show' : 'ps.hide')),
         el('button', { type: 'button', className: 'bc-linkbtn', dataset: { psClose: '' }, title: t('ps.close'), 'aria-label': t('ps.close'), onclick: close }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }))),

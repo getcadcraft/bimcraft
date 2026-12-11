@@ -3,7 +3,7 @@ title: Elevations, sections and sheets
 summary: Draw section lines on the plan, then open Sheets for a print-ready set made from the model: plans of each level, the four elevations, building sections, schedules and wall framing, with title blocks and scales, as one PDF.
 section: tasks
 order: 26
-keywords: sheets, drawing set, construction documents, print, plot, pdf, elevation, elevations, north elevation, section, building section, section line, cut, hidden lines, title block, sheet number, scale, 1/4" = 1'-0", 1:50, 1:100, paper, 11x17, 24x36, A3, A1, permit set
+keywords: general notes, note sets, sheet notes, symbol legend, legend, keynote legend, wrap, sheets, drawing set, construction documents, print, plot, pdf, elevation, elevations, north elevation, section, building section, section line, cut, hidden lines, title block, sheet number, scale, 1/4" = 1'-0", 1:50, 1:100, engineer scale, ANSI, discipline order, paper, 11x17, 24x36, A3, A1, permit set
 ---
 
 ## What you'll do
@@ -22,13 +22,61 @@ Pick the line to change it in **Properties**: its letter, **Flip the view** to l
 
 1. Click {{ui:Sheets}} in the model bar (beside {{ui:Print}}).
 2. The sheets are listed on the left: **A-101** and on for plans, **A-201** for elevations, **A-301** for sections, **A-401** for schedules and **S-101** for wall framing. Click one to see it.
-3. Choose the **Paper**: Letter, Tabloid (11 × 17), Arch D (24 × 36), A3 or A1. The paper keeps its standard name and its size is written in the {{ui:Units}} you chose, for example *Letter · 8.5 × 11 in* or *A3 · 297 × 420 mm*.
-4. Click {{ui:Download the set as PDF}}: one page per sheet.
-5. Or click {{ui:DWG or DXF}} for every plan, elevation and section in one CAD drawing at true size: see [Save a plan, elevation or section as DWG or DXF](topic:save-dwg-dxf).
+3. Choose the **Paper**: Letter (ANSI A), Tabloid (ANSI B, 11 × 17), Arch D (24 × 36), ANSI C, D or E, A3 or A1. The paper keeps its standard name and its size is written in the {{ui:Units}} you chose, for example *Letter · 8.5 × 11 in* or *A3 · 297 × 420 mm*.
+4. Click {{ui:Download the set as PDF}}: one page per sheet. To print the sheets you laid out yourself, switch **Set** to **Sheets you arranged**; their order follows [Order sheets by number or discipline](topic:views-and-sheets), and each prints on its own paper, so **Paper** is grayed out. (The **Set** list is in the lab.)
+5. Or click {{ui:DWG or DXF}} for every plan, elevation and section made from the model in one CAD drawing at true size, whichever **Set** is shown: see [Save a plan, elevation or section as DWG or DXF](topic:save-dwg-dxf).
 
 ## Standard notes from a regulation pack
 
 In a sheet, {{ui:Standard notes}} lets you place notes from a regulation pack (by discipline) in the sheet's right-hand column. Each note keeps the pack and clause it came from, and the printed sheet says when that pack is unverified. The notes are a starting point: the person responsible for the drawing decides what they say. They need the Building regulations add-on.
+
+## General notes of your own
+
+In the lab. Write your office's notes once and show them on any sheet of your own (a sheet you arrange under {{ui:Sheets}} in the project browser, see [Views and sheets](topic:views-and-sheets)). They do not go on the sheets of the automatic set. For a worked example with pictures, see [Put your notes and legends on a sheet](topic:sheet-notes-and-legends).
+
+1. In the sheet, click {{ui:General notes}}, then {{ui:Note sets…}} and {{ui:New}}.
+2. Give the set a name and type its text. The preview beside it shows one column at sheet size.
+3. Close the list and click {{ui:Add to this sheet}}. Choose the set and the number of {{ui:Columns}} (1 to 4). Each column is 70 mm wide unless you type a {{ui:Width}} for the whole block.
+4. The block stands in the right-hand column. Drag it on the sheet to put it elsewhere (or focus it and use the arrow keys); {{ui:Back to the notes column}} returns it.
+
+The text is plain, with a little markup:
+
+- `# General` is a heading.
+- `1. Check all dimensions on site.` is a numbered note. Notes are numbered again when drawn, from 1 after each heading.
+- `- a point` is a bullet.
+- A line that starts with a space goes on with the note above. Other lines join into a paragraph, and a blank line ends it.
+
+Fields fill themselves in. `{project.name}` and every other field of [Project information](topic:project-information) by its key (`{project.number}`, `{site.address}`, `{client.name}`, `{approvals.reference}` and fields you add), plus `{date}`, `{sheet.number}` and `{sheet.title}`. The editor lists the ones that have a value. A field with no value is printed as written and the sheet says so.
+
+A set belongs to the model, so every sheet that shows it follows an edit. {{ui:Copy}} makes a second set from one; {{ui:Delete}} also takes it off its sheets, and Undo brings it back. A model keeps up to 20 sets of 8,000 characters. A long set flows into the next column; when it does not fit above the title block, the sheet says how many lines are left over.
+
+## Symbol legend
+
+In the lab. Click {{ui:Symbol legend}} on a sheet. It lists what the views on that sheet draw, each once beside its name: door and window symbols, door, window and item tags (elevations and sections carry them), section, elevation, callout, level and grid marks, and the wall fills. A layered wall drawn at medium or fine detail lists its materials by name. It follows the views as you add and remove them, drags like the notes, and prints with the sheet.
+
+## Revision table, key plan, scale bar and north arrow
+
+In the lab. On a sheet, {{ui:Revision table}} lists the revisions of that sheet from the recorded issues: letter, date and what changed (the notes of the clouds of that revision). Choose newest at the top or the bottom and the most rows; older rows are dropped. {{ui:Key plan}} draws the outline of the building with the part the chosen view shows hatched. {{ui:Scale bar}} draws a bar for the scale of the chosen view in the project's units (metres or feet), and it changes when the view's scale changes. {{ui:North arrow}} draws the north arrow of the chosen view; the project needs a true north, and a view that carries the mark does not also draw its own automatic arrow. Drag a mark to move it; {{ui:Back to its place}} puts it back. The marks and the [revision clouds](topic:issues-and-revisions) print and go into the PDF. They are not in a DXF or DWG of the sheet, because a sheet is not saved in those formats yet.
+
+## Keynote legend that wraps
+
+In the lab. {{ui:Keynotes}} numbers the model's [classification codes](topic:classification) and layers, so a model with neither has nothing to number. The legend wraps long entries inside its column. Under the sheet, type a {{ui:Max height}} to have it go on in another column once it is that tall. {{ui:Wrap long texts}} switches the wrap off; a legend saved before this stays on one line each until you tick it.
+
+## Sheet sets and Publish
+
+In the lab. In the Sheets window, {{ui:Sets and publish}} opens a page for naming a group of sheets and writing it out in one step. Pick {{ui:All sheets}} (every sheet in the list, in its order) or make a set: type a name and click {{ui:New set}}, tick the sheets that belong to it, and put them in the order you want with the arrows or by dragging a row. A set can be renamed, duplicated and deleted. Sets are kept in the project file; a sheet you delete from the project drops out of its sets, and a file made before sets existed opens with none.
+
+Choose what to write:
+
+- **One PDF** with every sheet of the set in its order and a bookmark for each sheet, named by its number and title.
+- **A PDF per sheet**, in a zip.
+- **CAD files, one per sheet**, in a zip, as DWG or DXF (pick the version). A CAD file holds the plans, elevations and sections shown on its sheet, at true size, as the drawing set's CAD file does. The frame, title block, schedules, notes and revision marks are not in it, and a sheet with none of those views gets no file.
+
+Files in a zip are named from a pattern with the fields {number}, {title}, {revision}, {set} and {date}; the default is number, title and revision. Marks a file system does not allow become a dash, and two files with the same name get (2), (3).
+
+The page shows every page of the set side by side before anything is written, and lists what is not ready: a sheet with nothing placed on it, a placed view that is no longer in the model, a sheet with no revision when the project has issued sheets. The list is advice; Publish stays possible.
+
+After a publish a **receipt** is kept in the project, newest first and at most 200: the set, the time with its time zone, who published (the name in the document information, when there is one), the kind of output and, for each file, its name, page count, size in bytes and a short fingerprint of its bytes. Receipts are listed under {{ui:Receipts}} on the same page and each can be removed. The files themselves are not kept. When an issue covers the same sheets, the issue lists the receipts in [Issues and revisions](topic:issues-and-revisions). Sets of more than 100 sheets are not tested, and only the first 100 pages are previewed.
 
 ## What is on the sheets
 
@@ -47,10 +95,6 @@ On a sheet of your own, double-click a placed view to open it, and use {{ui:On s
 
 :::tip
 Sheets come from the model: to change a drawing, change the model and open {{ui:Sheets}} again.
-:::
-
-:::note
-Elevations and sections show lines and fills only: dimensions, level marks and notes on them are not built yet.
 :::
 
 :::tip

@@ -74,9 +74,11 @@ export function mountRouteSystems(ctx) {
       }
       missed = (plan.failed || []).map((f) => (f.system ? f.system + ' ' : '') + (f.id ?? '') + ': ' + T('mep.rs.why.' + String(f.error).replace(/^limit-.*/, 'limit'), { mm: f.short ?? f.over ?? '' }));
       if (!plan.specs.length) { S.msg = T('mep.rs.none') + (missed.length ? ' ' + missed.join('; ') : ''); return; }
-      await ctx.apply(placeNetwork(plan.specs), T('mep.rs.undo'));
+      await ctx.apply(placeNetwork(plan.specs, [], plan.equipment || []), T('mep.rs.undo'));
       const vrows = (plan.ventChecks || []).map((r) => T('mep.rs.drain.ventrow', { id: r.id, mm: Math.round(r.distance) })).join('; ');
-      S.msg = T('mep.rs.done', { runs: plan.specs.length }) + (missed.length ? ' ' + T('mep.rs.missed', { list: missed.join('; ') }) : '') + (vrows ? ' ' + vrows + '.' : '');
+      const joints = plan.equipment?.length ? ' ' + T('mep.rs.ref.joints', { n: plan.equipment.length }) : '';
+      const notes = (plan.plan?.notes || []).filter((n) => ['size-mismatch', 'port-offset', 'pair-clash', 'clash'].includes(n)).map((n) => ' ' + T('mep.rs.note.' + n)).join('');
+      S.msg = T('mep.rs.done', { runs: plan.specs.length }) + joints + notes + (missed.length ? ' ' + T('mep.rs.missed', { list: missed.join('; ') }) : '') + (vrows ? ' ' + vrows + '.' : '');
     } catch (e) {
       S.msg = T(e.key || 'mep.rs.err.fail');
       if (!e.key) ctx.status(String(e.message || e), true);

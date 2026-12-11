@@ -55,6 +55,33 @@ The ground does not have to be rebuilt by hand between the apps. Pick the way th
 
 **From CivilCraft.** CivilCraft's ground comes across the site link (see [Neighboring buildings and the parcel from CivilCraft](topic:site-from-civilcraft)) as editable terrain. When it arrives it replaces the terrain in place and keeps your pads, paving and regions; one undo step puts the previous ground back.
 
+## What stands on the ground
+
+A fence, a column and the base of a wall can take their height from the site's finished ground: the existing ground with the building pad cut into it, the same surface the paving and the footings use.
+
+- **Fence.** In the Railing tool, Fence kind, choose {{ui:Follows the slope}} or {{ui:Stepped}} before you draw. The posts stand on the ground. A gap under a panel over the limit is listed in Problems.
+- **Column.** In {{ui:Properties}} of a column choose {{ui:Base}}: {{ui:On the ground}}. The base is the ground height at the column's point, kept as its base offset. Typing a base offset puts it back {{ui:At the level}}.
+- **Wall.** In {{ui:Properties}} of a wall tick {{ui:Base on the ground}} and type the {{ui:Step}} (200 mm; 8 in. in an imperial project). The underside of the wall steps with the lowest ground along each step length, below or above its level, through the wall's bottom profile ({{ui:Edit wall profile}} shows it). Doors and windows keep their heights above the level. A curved wall cannot have it.
+- **When the ground changes.** Bringing in new ground, changing a pad or a survey makes the fences, columns and walls that stand on the ground again, in the same undo step. One Ctrl+Z takes the change and the rebuilds back together. A column that is not set to the ground is not touched.
+- **No ground.** If you delete the ground, the three keep their last heights.
+
+Stairs that end on the ground and window heights are not set from the ground yet.
+
+## Shape the ground with a brush
+
+Push a berm up, cut a swale or level a play lawn right on the ground, and read how much earth that moves.
+
+1. Pick the ground, then {{ui:Shape with a brush}} in its {{ui:Properties}}, or choose {{ui:Shape ground}} in the terrain tools.
+2. Choose the mode: {{ui:Raise}} and {{ui:Lower}} add or take the {{ui:Amount}} at the middle of the brush; {{ui:Flatten}} brings the ground to the {{ui:Elevation}} you type (the middle ends exactly there); {{ui:Smooth}} eases the ground toward the average of its neighbors; {{ui:Slope}} runs the ground evenly from one {{ui:Elevation}} to the {{ui:To elevation}} between two clicks.
+3. Set the {{ui:Size}} (the radius of the brush) and the brush edge: {{ui:Soft bell}} fades out smoothly, {{ui:Hard edge}} does not fade.
+4. Click the ground. Each click is one stroke and one undo step. The plan's contours and the cut and fill figures follow at once; the tool row adds up the cut and fill of the strokes since you opened it. {{key:Esc}} or {{ui:Done}} ends the tool.
+
+- **The pad, paving and slopes stay put.** Points inside the building pad's grading and under paving never move; a stroke across their edge changes only the ground beside them.
+- **The existing ground is kept.** Strokes are saved as point edits beside the existing ground, so the cut and fill still compare the existing ground with the finished one, and the pad, paving and regions are joined to the shaped ground again after every stroke. They are saved with the model and come back after you reopen it or recover it.
+- **Points are added where they are needed.** Under the brush, large triangles are split so the shape is smooth, up to the ground's point limit; at the limit the brush works on the points the ground has and says so.
+- **The volume figure is exact for the stroke:** the height changed over each triangle, summed, in cubic meters.
+- Not yet: dragging the brush along a path, working in the 3D view, the walls and slabs following the ground, and shaped brushes.
+
 ## Good to know
 
 - The ground needs an IFC4 model, like every new building.

@@ -7,7 +7,7 @@
  *
  *   kindId('concrete shell dome') → 'concrete-shell-dome'            the id a pack writes in `covers`
  *   coverageFindings(engineered, cov, { t, openPlaces }) → [finding]  cov = provider.coverage() | null (no regulations add-on)
- *     cov = { places: [text], covers: [kind id], review: null | { text, source: { name, url, fetched } } }
+ *     cov = { places: [text], docs?: [text] (the packs' documents, 0.14 MW.595: the finding's basis), covers: [kind id], review: null | { text, source: { name, url, fetched } } }
  *     a kind a picked pack covers: no finding. Otherwise one finding per building, never anything invented:
  *       places picked   level 'act': the building is not covered there; a structural design and review by a licensed engineer will likely be needed.
  *                        The cost figure is added ONLY when a pack carries one with its dated source (figures[]).
@@ -29,9 +29,10 @@ export function coverageFindings(engineered, cov, { t = (k) => k, openPlaces = n
     if (cov && cov.places && cov.places.length) {
       if ((cov.covers || []).includes(kid)) continue;
       const rv = cov.review && cov.review.source && cov.review.source.fetched ? cov.review : null;
-      out.push({ id, level: 'act', title: t('dc.f.coverage.title', { ...vars, places: list(cov.places) }), why: t('dc.f.coverage.why'), figures: rv ? [t('dc.f.coverage.cost', { text: rv.text, source: rv.source.name, fetched: rv.source.fetched })] : [], guids });
+      out.push({ id, level: 'act', title: t('dc.f.coverage.title', { ...vars, places: list(cov.places) }), why: t('dc.f.coverage.why'), figures: rv ? [t('dc.f.coverage.cost', { text: rv.text, source: rv.source.name, fetched: rv.source.fetched })] : [], guids,
+        basis: { kind: 'method', text: t('dc.basis.coverage', { docs: (cov.docs || []).length ? (cov.docs || []).join('; ') : list(cov.places) }), ...((cov.docs || [])[0] ? { doc: cov.docs[0] } : {}) } });
     } else {
-      out.push({ id, level: 'look', title: t('dc.f.coverage.noplace.title', vars), why: t('dc.f.coverage.noplace.why'), figures: [], guids,
+      out.push({ id, level: 'look', title: t('dc.f.coverage.noplace.title', vars), why: t('dc.f.coverage.noplace.why'), figures: [], guids, basis: { kind: 'method', text: t('dc.basis.coverage.none') },
         ...(openPlaces ? { fix: { label: t('dc.f.coverage.noplace.fix'), run: openPlaces } } : {}) });
     }
   }

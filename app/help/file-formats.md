@@ -61,3 +61,5 @@ Anything else is counted under **Not drawn yet**, never guessed. DWG formats fro
 | Housekeeping folders | `*_backup`, `*_log`, `Revit_temp`, hidden folders | Listed under **Set aside**, not read |
 
 See [Folder report: roles, statuses and links](topic:folder-roles).
+
+The model exports (glb, glTF, USD, Collada, FBX) show a review of the prepared file before it is downloaded: see [Review before download](topic:usd#review-before-download).

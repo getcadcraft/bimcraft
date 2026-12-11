@@ -18,13 +18,14 @@
 import { planDrainage } from '../mep-route/gravity.js';
 import { planWater, boxesOfRuns, hotFrom } from '../mep-route/water.js';
 import { planRefrigerant as planPairs } from '../mep-route/refrigerant.js';
-import { readFixturePorts, runDefaults, sectionOf, placeRun } from '../mep-model.js';
+import { readFixturePorts, readRuns, runDefaults, runVertices, mepLayout, sectionOf, placeRun } from '../mep-model.js';
 import { FIXTURES } from './fixtures.js';
 import { capacity } from './drainage.js';
 import { sizesFor, pipeSize, drainSlope, projectStandard, SYSTEM_MATERIALS, DEFAULT_CLASS } from './pipes.js';
 import { demandFor, hazenWilliams, PIPE_K, DEFAULT_WSFU, HW_C } from './flow.js';
 import { readEquipment, portsAt } from './equipment.js';
-import { lineSetFor } from './hvac.js';
+import { lineSetFor, odChoice, CAPACITIES } from './hvac.js';
+import { val } from '../ifc-util.js';
 
 const axisOf = (d, fb) => { const a = (d || fb || [0, 0, 1]).map((v) => (Math.abs(v) > 0.9 ? Math.sign(v) : 0)); return a.some((v) => v) ? a : fb || [0, 0, 1]; };
 const refuse = (key) => { throw Object.assign(new Error(key), { key }); };
@@ -94,10 +95,14 @@ export function planWaterSystems(w, o) {
   let hot = null, ownHot = 0;
   if (o.hot) {
     const hp = portOf(o.hot.source), real = hotPorts(w, storeyId), owners = new Map(readFixturePorts(w).filter((q) => q.system === 'cw').map((q) => [String(q.id), String(q.owner)]));
-    
-    const hf = fx.filter((f) => !o.hot.fixtures || o.hot.fixtures.includes(f.id)).map((f) => { const h = real.get(owners.get(f.id)); if (h) { ownHot++; return { ...f, p: h.p, out: h.out }; } return { ...f, p: hotFrom(f.p, o.hot.offset ?? 100) }; });
+    // a toilet takes cold only, unless its family has a hot connector
+    const hf = fx.filter((f) => (o.hot.fixtures ? o.hot.fixtures.includes(f.id) : f.kind !== 'wc' || real.has(owners.get(f.id)))).map((f) => { const h = real.get(owners.get(f.id)); if (h) { ownHot++; return { ...f, p: h.p, out: h.out }; } return { ...f, p: hotFrom(f.p, o.hot.offset ?? 100) }; });
     hot = planWater({ source: { p: hp.at, out: axisOf(hp.axis) }, fixtures: hf, obstacles: [...(o.obstacles || []), ...boxesOfRuns(cold.runs, 25, 100)], rules: waterRules(dh.mat, dh.cls, 'hw', o.curve), pressure: o.pressure, system: 'hw', clearance: o.clearance ?? 25, snap: 100, relax: true,
-      loop: o.hot.loop ? loopEnd(portOf(o.hot.loop.port), o.hot.loop.size) : null });   // a real return port (system 'hwr', 0.11) takes the loop exactly; any other port: it ends 150 mm short, open (never a wrong-system connection)
+      loop: o.hot.loop ? { ...loopEnd(portOf(o.hot.loop.port), o.hot.loop.size), check: (hotRuns) => {
+        const next = [...specs, ...hotRuns.map((r) => specOf(o, r.system, dh.mat, dh.cls, r))].map((s, i) => ({ ...s, guid: 'new' + String(i).padStart(4, '0') }));
+        const all = [...readRuns(w).filter((r) => r.storey === storeyId), ...next];
+        return !mepLayout(all.map((r) => ({ ...r, sec: sectionOf(r), verts: runVertices(r) }))).error;
+      } } : null });   // a real return port (system 'hwr', 0.11) takes the loop exactly; any other port: it ends 150 mm short, open (never a wrong-system connection)
     failed.push(...hot.failed.map((f) => ({ ...f, system: 'hw' })));
     specs.push(...hot.runs.map((r) => specOf(o, 'hw', dh.mat, dh.cls, r)));
     if (hot.loop) specs.push(specOf(o, 'hwr', dh.mat, dh.cls, hot.loop.run));
@@ -106,6 +111,19 @@ export function planWaterSystems(w, o) {
 }
 
 // ------------------------------------------------------------------------------------------------------------ MEP.4
+const acrClassFor = (size) => (sizesFor('acr', 'coil').includes(size) ? 'coil' : 'drawn');
+/** A planned joint (refrigerant.js kit + one of its lines) → the refnet equipment that has exactly those ends. */
+function jointSpec(k, part) {
+  const f = k.f.map(Math.round), o = k.o.map(Math.round), level = !f[2];
+  // level: turned to the trunk's heading; on a riser: turned so that "left" faces the way the side outlet goes
+  const rot = level ? Math.atan2(f[1], f[0]) * 180 / Math.PI : Math.atan2(-o[0], o[1]) * 180 / Math.PI;
+  const branch = !level ? 'left' : o[2] ? (o[2] > 0 ? 'over' : 'under') : o[0] * -f[1] + o[1] * f[0] > 0 ? 'left' : 'right';
+  const kw = (v) => CAPACITIES.find((c) => Number(c) >= v - 1e-9) || CAPACITIES[CAPACITIES.length - 1];
+  const od = (s) => { const mm = odChoice(s.key); return mm ? String(mm) : 'auto'; };
+  const values = { line: part.line === 'liquid' ? 'liquid' : 'gasline', loada: kw(k.through), loadb: kw(k.capacity), insize: od(part.in), asize: od(part.a), bsize: od(part.b), length: k.length, flow: level ? 'level' : f[2] > 0 ? 'rising' : 'falling', branch, offset: k.offset };
+  const r3 = (v) => Math.round(v * 1000) / 1000;
+  return { kind: 'refnet', values, x: r3(part.at[0]), y: r3(part.at[1]), z: r3(part.at[2]), rot: r3(rot) };
+}
 const acrOdOf = (key) => sectionOf({ kind: 'pipe', mat: 'acr', cls: 'coil', size: key })?.od;
 export function planRefrigerant(w, o) {
   const storeyId = w.byGuid(o.storey);
@@ -120,8 +138,21 @@ export function planRefrigerant(w, o) {
   const out = pair(eqOf(o.outdoor));
   const indoors = o.indoors.map((x) => { const e = eqOf(x.eq), q = pair(e); return { id: e.guid, eq: e, ...q, capacity: Number(x.capacity) || Number(e.values?.capacity) || 1 }; });
   const lineSet = (kw) => { const t = lineSetFor(kw); return { liquid: { key: t.liquid, od: acrOdOf(t.liquid) }, gas: { key: t.gas, od: acrOdOf(t.gas) } }; };
-  const plan = planPairs({ outdoor: out, indoors, obstacles: o.obstacles || [], rules: { lineSet, gap: o.gap ?? 25, minLeg: o.minLeg ?? 64, ...(o.equivalent ? { equivalent: (kind) => Number(o.equivalent[kind]) || 0 } : {}) }, limits: o.limits, clearance: o.clearance ?? 25 });
-  const specs = plan.runs.map((r) => ({ storey: o.storey, kind: 'pipe', system: r.line === 'liquid' ? 'refl' : 'refg', mat: 'acr', cls: 'coil', size: r.size, slope: 0, points: r.points.map((q) => q.slice()) }));
+  const plan = planPairs({ outdoor: out, indoors, obstacles: o.obstacles || [], rules: { lineSet, gap: o.gap ?? 25, ...(o.minLeg ? { minLeg: o.minLeg } : { minLegOf: (od) => 2 * od + 4 }), ...(o.equivalent ? { equivalent: (kind) => Number(o.equivalent[kind]) || 0 } : {}) }, limits: o.limits, clearance: o.clearance ?? 25 });
+  // 0.14 MEP.4: the branch kits are equipment (a refnet joint on each line), and every run end is fixed to the port it stands on, so a moved unit or joint takes its pipes along
+  const sysOf = (line) => (line === 'liquid' ? 'refl' : 'refg');
+  const equipment = [], kitGuids = plan.kits.map((k, n) => k.parts.map((part) => {
+    const guid = val(w.guid()), joint = jointSpec(k, part);
+    equipment.push({ ...joint, storey: o.storey, guid, tag: 'BK' + (n + 1) + (part.line === 'liquid' ? '-L' : '-G') });
+    return [part.line, guid];
+  })).map(Object.fromEntries);
+  const endOf = (ref, line) => {
+    if (!ref) return null;
+    if (ref.kit !== undefined) return { eq: kitGuids[ref.kit][line], port: ref.port };
+    const eq = eqOf(ref.outdoor ? o.outdoor : ref.unit), p = portsAt(eq).find((x) => x.system === sysOf(line) && x.name !== 'ref-hpgas');
+    return p ? { eq: eq.guid, port: p.name } : null;
+  };
+  const specs = plan.runs.map((r) => ({ storey: o.storey, kind: 'pipe', system: sysOf(r.line), mat: 'acr', cls: acrClassFor(r.size), size: r.size, slope: 0, points: r.points.map((q) => q.map((v) => Math.round(v * 1000) / 1000)), ends: [endOf(r.from, r.line), endOf(r.to, r.line)] }));
   let condensate = null;
   if (o.condensate) {
     const std = o.std || projectStandard() || 'us', d = runDefaults('pipe', 'cond', null, std), sizes = sizeTable(d.mat, d.cls), by = new Map(sizes.map((s) => [s.nominal, s]));
@@ -130,7 +161,7 @@ export function planRefrigerant(w, o) {
     condensate = planDrainage({ fixtures, outlet: o.condensate.outlet, obstacles: o.obstacles || [], rules, minTail: 50, clearance: o.clearance ?? 25 });
     specs.push(...condensate.runs.map((r) => ({ storey: o.storey, kind: 'pipe', system: 'cond', mat: d.mat, cls: d.cls, size: r.size, slope: r.slope, role: r.role === 'main' ? 'main' : r.role, points: r.points.map((q) => q.slice()) })));
   }
-  return { ok: plan.ok && (!condensate || condensate.ok), specs, plan, condensate, failed: [...plan.failed, ...(condensate?.failed || [])] };
+  return { ok: plan.ok && (!condensate || condensate.ok), specs, equipment, plan, condensate, failed: [...plan.failed, ...(condensate?.failed || [])] };
 }
 /** "1-1/4" → 1.25 (a nominal pipe size name in inches). */
 function eval_nps(s) { const m = String(s).split('-'); return m.reduce((n, part) => n + (part.includes('/') ? Number(part.split('/')[0]) / Number(part.split('/')[1]) : Number(part)), 0); }

@@ -143,12 +143,13 @@ export function placeTools(env) {
       name: 'stair_add', group: 'edit', rollbackPreview: true, title: 'Add a stair',
       description: 'A stair as the Stair tool places it (placeStair): kind straight | l | u | winder | spiral, from start (mm, the middle of the bottom step\'s front edge; a spiral: the post\'s center) going up along angle (degrees). It climbs to the level above (or height mm); risers and treads are worked out from the height within the labeled code limits, railings on the open sides, and the stairwell is cut in the floor above. One undo step.',
       inputSchema: obj({ level: LEVEL, start: { ...XY, description: 'Start point [x, y] in millimetres.' }, angle: MM(-360, 360, 'The way up, in degrees (0 = east).'),
-        kind: { type: 'string', enum: STAIR_KINDS, description: 'straight (default), l, u, winder or spiral.' }, turn: { type: 'string', enum: ['left', 'right'], description: 'Which way an L, U, winder or spiral stair turns going up (default left).' },
+        kind: { type: 'string', enum: STAIR_KINDS, description: 'straight (default), l, u, winder, spiral or curved (curved also needs through and end: points on its walk line, mm).' }, turn: { type: 'string', enum: ['left', 'right'], description: 'Which way an L, U, winder or spiral stair turns going up (default left).' },
         width: MM(500, 5000, 'Clear width in mm (default 914; spiral 762).'), height: MM(300, 20000, 'Floor-to-floor height in mm when there is no level above.'),
-        railings: { type: 'string', enum: ['both', 'left', 'right', 'none'], description: 'Railings, seen walking up (default both).' } }, ['start']),
+        railings: { type: 'string', enum: ['both', 'left', 'right', 'none'], description: 'Railings, seen walking up (default both).' },
+        through: { ...XY, description: 'Curved only: a point [x, y] on the walk line, between start and end (mm).' }, end: { ...XY, description: 'Curved only: where the arc ends [x, y] (mm).' } }, ['start']),
       run: async (a) => {
         const ed = E(), l = levelOf(ed, a.level);
-        const r = await edit('add a stair', placeStair({ level: l.guid, start: a.start, angle: a.angle || 0, kind: a.kind || 'straight', turn: a.turn || 'left', ...(a.width ? { width: a.width } : {}), ...(a.height ? { fixedHeight: a.height } : {}), railings: a.railings || 'both' }));
+        const r = await edit('add a stair', placeStair({ level: l.guid, start: a.start, angle: a.angle || 0, kind: a.kind || 'straight', turn: a.turn || 'left', ...(a.width ? { width: a.width } : {}), ...(a.height ? { fixedHeight: a.height } : {}), railings: a.railings || 'both', ...(a.through ? { through: a.through } : {}), ...(a.end ? { end: a.end } : {}) }));
         const s = readStairs(writer(E())).find((x) => x.guid === guidsOf(r)[0]);
         return { level: l.name, stair: guidsOf(r)[0] || null, kind: s?.kind || a.kind || 'straight', width: r1(s?.width) };
       },

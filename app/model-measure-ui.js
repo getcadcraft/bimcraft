@@ -12,10 +12,12 @@
  * Test hook: window.bimcraftPlanMeasure = { state, api }.
  */
 import { fmtLen } from './model-units.js';
+import { activeTurn, turnPt, unturnPt } from './plan-turn.js';   // MW.246
 
 /** The second point kept straight across or straight up from the first (whichever is nearer the pointer). */
-export function orthoTo(a, p) {
-  return Math.abs(p[0] - a[0]) >= Math.abs(p[1] - a[1]) ? [p[0], a[1]] : [a[0], p[1]];
+export function orthoTo(a, p, turn = activeTurn()) {
+  const A = turnPt(a, turn), P = turnPt(p, turn);   // MW.246: across and up as the page shows them
+  return unturnPt(Math.abs(P[0] - A[0]) >= Math.abs(P[1] - A[1]) ? [P[0], A[1]] : [A[0], P[1]], turn);
 }
 /** The legs of a chain of points: [{ a, b, len, dx, dy }] and the total. Plan mm. */
 export function measureLegs(points) {
@@ -43,6 +45,7 @@ export function mountPlanMeasure(modelUi) {
 
   A = modelUi.extend({
     tools: ['pmeasure'],
+    draftingViews: true,   // MW.236
     hint: () => 'model.hint.pmeasure',
     typed: () => false,
     move(p, e) { R.hover = pointAt(p, e); },

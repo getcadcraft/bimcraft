@@ -37,6 +37,8 @@ These objects are made in CivilCraft and edited there. A linked wall or lot show
 
 What BimCraft sends the other way: press {{ui:Send my buildings and regions to CivilCraft}} to send your buildings, the site outline and your terrain regions. CivilCraft can make a pad or a parcel from them.
 
+Roads: when the site file holds streets and paths from CivilCraft's Address to site, the list shows them for information; BimCraft does not draw them yet. ModelCraft draws them as a flat Roads component.
+
 CivilCraft's ground arrives as editable terrain: see [The site's ground, the building pad and paving](topic:terrain).
 
 ## Parking and curbs, including UK bays

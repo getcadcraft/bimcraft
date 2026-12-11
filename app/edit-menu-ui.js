@@ -75,6 +75,7 @@ export function mountEditMenu(ctx) {
         if (!picks().length) return t('edit.need.pick');
         if (!editable().length) return t('edit.refused.spatial');
         return ST.placing ? t('edit.finish.placing') : '';
+      case 'copy-levels': return !ifcOpen ? t('edit.need.ifc') : picks().length ? '' : t('copylv.err.none');   // MW.244
       case 'select-all': return ifcOpen ? '' : t('edit.need.ifc');
       case 'select-none': return ifcOpen && (picks().length || ST.selInfo || ST.selected !== null) ? '' : t('edit.nothing.picked');
       default: return '';

@@ -1,0 +1,1 @@
+Reads Touchstone files (.s1p, .s2p and larger, version 1 and the version 2 keywords for full matrices) and writes Touchstone version 1 files. Wall lines for the coverage tool are typed, or read from the open CadCraft drawing; the coverage is drawn back as closed polylines on RF-COVERAGE layers. Nothing is sent anywhere: files are read and written in the page.

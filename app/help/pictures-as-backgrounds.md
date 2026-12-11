@@ -3,7 +3,7 @@ title: Put a picture under the plan
 summary: Place a PNG, JPEG or WebP picture (a scanned plan, a sketch, a site photo, an aerial) under a level's plan or on a vertical plane, scale it by two points, move, turn, fade and lock it, see it in 3D and in the plan PDF, and keep it beside the model in a bundle.
 section: tasks
 order: 159
-keywords: picture, image, background, PNG, JPEG, WebP, scan, sketch, photo, aerial, site plan, scale, opacity, lock, underlay, trace
+keywords: PDF, vector PDF, drawing, snap, check alignment, fit, structural plan, picture, image, background, PNG, JPEG, WebP, scan, sketch, photo, aerial, site plan, scale, opacity, lock, underlay, trace
 ---
 
 ## Place a picture
@@ -36,7 +36,22 @@ Every picture also stands in the 3D view as a flat plane: a plan picture lies on
 
 Under {{ui:Place on}} choose {{ui:A vertical plane (section line)}}, then {{ui:Insert picture…}}. Click the two ends of a line on the plan (a wall face end snaps), or choose a named section line of the level in {{ui:Over a section line}} and no clicks are needed. The picture stands on the level over that line, as wide as the line. Set its {{ui:Width}}, its place {{ui:Along the line}} and its {{ui:Height above level}} by typing; {{ui:Turn}} turns it in its own plane. A vertical picture is not drawn under the plan; the plan shows its line while you work on it. BimCraft has no interactive 2D section window: sections and elevations are drawn on the sheets, and pictures are not printed in those sheet views yet.
 
+## A PDF page as a drawing
+
+{{ui:Insert picture…}} also takes a PDF. A window lists its pages with small previews; choose one. If the page is vector line work, {{ui:Place as drawing}} brings it in as lines, not as a picture: zoom far in and the lines stay sharp, and the pointer snaps to their ends, middles and crossings (switch {{ui:Snap to the drawing}} off to stop that). The lines are grouped by color and pen (fine, medium, heavy); open {{ui:Layers}} to switch groups on and off. A page over 200,000 lines is not placed as a drawing: the window says so and {{ui:Place as picture}} draws the page at the resolution you choose. A scanned page, or any page without line work, can only come in as a picture; BimCraft says so in the status line, and a picture cannot be snapped to.
+
+A drawing starts fitted to the view and not scaled. Type the scale printed on the page in {{ui:Scale 1 :}} (100 for 1:100) and choose {{ui:Set}}, or use {{ui:Scale}} with two points and their distance as for any picture. {{ui:Move}}, {{ui:Turn}}, {{ui:Fade}}, {{ui:Lock}}, {{ui:Hide}} and {{ui:Remove}} work the same, each one undo step. With {{ui:A vertical plane (section line)}} chosen under {{ui:Place on}} the page stands over the section line you pick, like a picture, and it is drawn as lines in the 3D view on its level or its vertical plane. The drawing is kept beside the model like a picture, so it goes into a bundle; a plain IFC keeps it only when it is small.
+
+## Check that it lines up
+
+Select the drawing and choose {{ui:Check alignment}}. Click a point on the drawing, then the place of the same point in the model (a grid crossing is the usual choice), and again for a second pair; more pairs make the fit steadier. BimCraft reports the offset, the turn and the scale difference in percent, and the misfit left at each pair. {{ui:Fit}} moves, turns and scales the drawing so the pairs meet, as one undo step; the report then shows what is left, near zero. Fit changes the placement of the drawing and its scale; it never changes the model. {{ui:Remove last pair}} takes back a pick, {{ui:Done}} leaves the check.
+
+{{ui:Check lines}} lists the grid lines and the walls of the level that have no parallel drawing line within the {{ui:Tolerance}} (20 mm by default, at model size), each with {{ui:Zoom}}. A wall counts as lined up when the drawing has a line along its center or along both of its faces (a plan drawn with wall outlines has no center line). Move a wall 200 mm and run it again: only that wall is listed.
+
 ## Printing
+
+Drawings from a PDF are not written into the plan PDF yet; print the PDF itself, or place the page as a picture to print it with the plan.
+
 
 {{ui:Print view}} on a plan writes the level's pictures into the PDF under the drawing, at their scale, turn and opacity, clipped to the sheet; a hidden picture stays out. A JPEG goes in as it is; other pictures are brought down to 200 dpi on the sheet first.
 

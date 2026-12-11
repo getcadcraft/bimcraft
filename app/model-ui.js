@@ -19,6 +19,7 @@
  * them as previews meanwhile), so quick clicking never writes into a model that is being replaced.
  */
 import { t } from './i18n.js';
+import { isDraftingId } from './drafting-views.js';   // MW.236
 import { PlanView } from './model-planview.js';
 import { wallPlanGraphics, wallPlanEdges } from './wall-plan-graphics.js';
 import { readMaterials } from './project-materials.js';
@@ -65,6 +66,8 @@ import { mountMuiKeys } from './mui-keys.js';
 import { mountMuiProps } from './mui-props.js';
 import { schedNameKey } from './schedule-data.js';   // FX.643: a schedule's name key
 import { mountCreateSimilar } from './create-similar-ui.js';   // MW.45: Create similar
+import { mountMatchProps } from './match-props-ui.js';   // MW.244: Match properties
+import { mountCopyToLevels } from './copy-to-levels-ui.js';   // MW.244: Copy to levels
 import { makeTracker } from './bim-track.js';   // 0.12 (suggestion #1976): object snap tracking on the plan
 const lodTag = (type) => (isLod(type?.lod) ? ' [' + lodLabel(type.lod) + ']' : '');
 
@@ -99,9 +102,10 @@ export function mountModel(host) {
       window: { typeKey: WINDOW_TYPES[1].key, width: WINDOW_TYPES[1].width, height: WINDOW_TYPES[1].height, sill: WINDOW_TYPES[1].sill, hand: 'a' },
     },
     hover: null, drag: null,
-    slab: { floor: { mode: 'room', kind: 'wood', thickness: FLOOR_KINDS[0].t }, ceiling: { mode: 'room', height: null, thickness: 12.7 }, roof: { pitch: Math.atan(6 / 12) * 180 / Math.PI, overhang: 304.8, ends: 'hip', fascia: true } },
-    loops: null, dims: true, sched: 'doors',
+    slab: { floor: { mode: 'room', kind: 'wood', thickness: FLOOR_KINDS[0].t }, ceiling: { mode: 'room', height: null, thickness: 12.7 }, roof: { pitch: Math.atan(6 / 12) * 180 / Math.PI, overhang: 304.8, ends: 'hip', fascia: true, shape: '', rise: 1500, lower: 70, upper: 20, brk: 2400 } },
+    loops: null, dims: (() => { try { return JSON.parse(localStorage.getItem('bimcraft.walls') || '{}')?.dims === 'all'; } catch { return false; } })(), sched: 'doors',   // 0.14 (#2595): the plan's own wall dimensions on every wall only when Settings › BimCraft › Walls says so; else a picked wall shows its own (tempdims-ui.js)
   };
+  ui.dims?.setAttribute('aria-pressed', S.dims ? 'true' : 'false');
   S.callout = null;   // 0.6 DC.117 (c): the callout shown (its id; views-ui.js) — it draws S.level's S.kind cropped — else null
   MS.pv = null;
   // tools other modules add (0.5 part 4, bim-residential: res-ui.js) — see extend() at the end
@@ -120,13 +124,14 @@ export function mountModel(host) {
   trBtn?.addEventListener('click', () => setTrack(!TR.on, true));
   if (typeof window !== 'undefined') window.bimcraftTrack = { tracker: TR, set: (on) => setTrack(on, false) };   // for tests
   exts.push({
-    overlay: (o) => { if (S.tool !== 'select') TR.overlay(o, (px) => MS.pv.pxToMm(px), (v) => fmtLen(v, S.units), (d, a) => t('model.otrack.hud', { d, a })); },
+    draftingViews: true,   // MW.236
+    overlay: (o) => { if (S.tool !== 'select' || S.drag?.kind === 'grip' || S.drag?.kind === 'ext') TR.overlay(o, (px) => MS.pv.pxToMm(px), (v) => fmtLen(v, S.units), (d, a) => t('model.otrack.hud', { d, a })); },
     toolChanged: () => TR.clear(),
     key: (e) => { if (e.key !== 'F11' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || !S.on) return false; setTrack(!TR.on, true); return true; },
   });
   const PR = { src: null, keys: new Map() };   // 0.7.1 → 0.8: the regulations source of the shell's Problems (by the schedules below) and GlobalId → keys
   const extTool = (name) => exts.find((x) => x.tools?.includes(name)) || null;
-  const ed = () => host.editor();
+  const ed = () => { const e = host.editor(); return e && e.mid != null ? e : null; };   // FX.933: an editor whose model is closed (id null) is "no model": a panel redrawn in that gap must not build a writer on it
   const kb = () => host.model()?.keyBase || 0;
 
   const { commit, scheduleRebuild, apply0 } = mountMuiChanges({
@@ -161,7 +166,7 @@ export function mountModel(host) {
     get gripsOf() { return gripsOf; },
     get SNAP_PX() { return SNAP_PX; },
   });
-  const { setTool, drawTop, fillWallOpts, fillOpeningOpts, famW, projectWallType, sizeName, fillSlabOpts, hoverSlab, slabPreview, placeSlab, placeFree, libraryPlaced, placeLibrary, flipHand, openingPictureFor } = mountMuiTools({
+  const { setTool, drawTop, fillWallOpts, fillOpeningOpts, famW, projectWallType, sizeName, fillSlabOpts, hoverSlab, slabPreview, placeSlab, placeFree, libraryPlaced, placeLibrary, flipHand, openingPictureFor, markDraftingTools } = mountMuiTools({
     MS, root, ui, S, exts, extTool, ed, kb, endChain, drawOverlay, commit, host,
     get level() { return level; },
     get selectedKeys() { return selectedKeys; },
@@ -185,14 +190,14 @@ export function mountModel(host) {
     get wallsHere() { return wallsHere; },
     get wallsOn() { return wallsOn; },
   });
-  const { refresh, level, levelAbove, wallsHere, wallsOn, throughHere, riseOver, viewRange, cutPlan, storeyWorldMm, makeScene, buildScene, selectedKeys, annoKey } = mountMuiData({
+  const { refresh, level, levelAbove, wallsHere, wallsOn, throughHere, riseOver, viewRange, cutPlan, storeyWorldMm, makeScene, buildScene, selectedKeys, annoKey, turnOf, northHere } = mountMuiData({
     MS, S, exts, PR, ed, kb, renderSchedule, fillLevelSelect, renderLevels, fillWallOpts, fillOpeningOpts, projectWallType, fillSlabOpts, drawOverlay, host,
     get fitPlan() { return fitPlan; },
     get CUT() { return CUT; },
     get RCP_CUT() { return RCP_CUT; },
   });
   const { hoverOpening, faceEnds, openingPreview, placeHere, gripWall, gripsOf, onDown, gripMove, gripTyped, gripCommit, onUp } = mountMuiOpenings({
-    MS, S, exts, kb, famW, libraryPlaced, sizeName, wallsHere, throughHere, riseOver, selectedKeys, buildScene, snapWalls, drawOverlay, commit, host,
+    TR, MS, S, exts, kb, famW, libraryPlaced, sizeName, wallsHere, throughHere, riseOver, selectedKeys, buildScene, snapWalls, drawOverlay, commit, host,
     get round() { return round; },
     get SNAP_PX() { return SNAP_PX; },
   });
@@ -250,16 +255,17 @@ export function mountModel(host) {
     if (asked === null) return;
     const shown = asked === 'full' ? api.sceneFor(S.level, S.kind, S.callout) : MS.pv.scene;
     const sc = { ...shown, dims: (shown.dims || []).map((d) => ({ ...d, offPx: undefined })) };
+    const dv = isDraftingId(S.callout) ? api.ask('draftingName') : null;   // MW.236: a drafting view prints under its own name, with no cut height
     const lv = level(), when = new Date().toISOString().slice(0, 10);
     const base = String(host.fileName?.() || 'model').replace(/\.ifc$/i, '');
-    const pdfOpts = { title: api.ask('viewTitle') || t(S.kind === 'rcp' ? 'model.print.rcpof' : 'model.print.titleof', { level: lv?.name || '' }), lines: [base, t('model.print.cut', { h: fmtLen(viewRange().cut, S.units) }), when], units: S.units, paper: isMetric(S.units) ? 'a4' : 'letter', scale: viewRange().scale || null };
+    const pdfOpts = { title: api.ask('viewTitle') || t(S.kind === 'rcp' ? 'model.print.rcpof' : 'model.print.titleof', { level: lv?.name || '' }), lines: [base, ...(dv ? [] : [t('model.print.cut', { h: fmtLen(viewRange().cut, S.units) })]), when], units: S.units, paper: isMetric(S.units) ? 'a4' : 'letter', scale: viewRange().scale || null };
     // 0.8 D8.8 (round 3): this level's pictures go under the drawing as image objects, brought down to 200 dpi on the sheet (picture-ui.js)
     let images = [], picFail = false;
-    try { if (window.bimcraftPicture?.pdfImages) images = await window.bimcraftPicture.pdfImages(S.level, sheetFor(sc, pdfOpts).sc[0]); } catch (e) { picFail = true; }
+    try { if (!sc.annoOnly && !sc.draftingView && window.bimcraftPicture?.pdfImages) images = await window.bimcraftPicture.pdfImages(S.level, sheetFor(sc, pdfOpts).sc[0]); } catch (e) { picFail = true; }
     // 0.9 D8.12-B: a model that prints through a pen table prints the plan as a sheet through it (pens-ui.js printPlan)
-    const own = api.ask('printPlan', sc, pdfOpts);
+    const own = sc.annoOnly === 'fade' ? null : api.ask('printPlan', sc, pdfOpts);   // MW.77: a pen table would ink the grey model again
     const r = own || planPdf(sc, { ...pdfOpts, images });
-    host.download(base + ' — ' + (lv?.name || '') + (S.kind === 'rcp' ? ' ' + t('model.rcp.file') : '') + '.pdf', r.bytes, 'application/pdf');   // i18n-ignore: a file name
+    host.download(base + ' — ' + (dv ? dv.replace(/[\\/:*?"<>|]/g, ' ') : (lv?.name || '') + (S.kind === 'rcp' ? ' ' + t('model.rcp.file') : '')) + '.pdf', r.bytes, 'application/pdf');   // i18n-ignore: a file name
     host.status(t('model.print.done', { scale: r.scale.label }) + (r.missing ? ' ' + t('model.print.missing', { n: r.missing }) : '') + (r.images ? ' ' + t('pic.pdf.done', { n: r.images }) : '') + (picFail ? ' ' + t('pic.pdf.failed') : ''), picFail);
   });
 
@@ -269,13 +275,14 @@ export function mountModel(host) {
     const sc = MS.pv.scene;   // dimensions keep offPx: plan-cad.js reads it as the sheets do
     const paper = isMetric(S.units) ? 'a4' : 'letter';
     const [ratio, label] = sheetFor(sc, { paper, units: S.units, scale: viewRange().scale || null }).sc;
-    const fmt = await askCadFormat(host.root, { title: t('cad.plan.ask'), note: t('cad.plan.note', { unit: t(isMetric(S.units) ? 'cad.unit.mm' : 'cad.unit.in'), scale: label }) });
+    const fmt = await askCadFormat(host.root, { title: t('cad.plan.ask'), note: t('cad.plan.note', { unit: t(isMetric(S.units) ? 'cad.unit.mm' : 'cad.unit.in'), scale: label }) + (sc.hand ? ' ' + t('cad.hand') : '') });   // MW.69
     if (!fmt) return;
     try {
       const kinds = new Map((S.data.openings || []).map((o) => [o.guid, o.kind]));
       const f = cadFile(planCad(sc, { units: S.units, ratio, kindOf: (g) => kinds.get(g) || null }), fmt);
       const lv = level(), base = String(host.fileName?.() || 'model').replace(/\.ifc$/i, '');
-      host.download(base + ' — ' + (lv?.name || '') + (S.kind === 'rcp' ? ' ' + t('model.rcp.file') : '') + '.' + f.ext, f.bytes, f.mime);   // i18n-ignore: a file name
+      const dv = isDraftingId(S.callout) ? api.ask('draftingName') : null;
+      host.download(base + ' — ' + (dv ? dv.replace(/[\\/:*?"<>|]/g, ' ') : (lv?.name || '') + (S.kind === 'rcp' ? ' ' + t('model.rcp.file') : '')) + '.' + f.ext, f.bytes, f.mime);   // i18n-ignore: a file name
       const left = [];
       if (f.report.counts.crop) left.push(t('cad.left.crop'));
       host.status(t('cad.done', { format: CAD_FORMATS[fmt].label, scale: label }) + (left.length ? ' ' + t('cad.left', { what: left.join(', ') }) : ''));
@@ -299,7 +306,7 @@ export function mountModel(host) {
     ui.units.value = S.units;
     ui.units.addEventListener('change', () => { S.units = ui.units.value; setDisplayUnits(S.units); refresh(); renderProps(); window.dispatchEvent(new Event('bimcraft-units')); });
   }
-  const round = () => (isMetric(S.units) ? 10 : 12.7);   // free directions come out in 10 mm or 1/2"
+  const round = () => (isDraftingId(S.callout) ? (isMetric(S.units) ? 1 : 1.5875) : isMetric(S.units) ? 10 : 12.7);   // free directions come out in 10 mm or 1/2" (MW.236, a detail: 1 mm or 1/16")
 
   for (const b of ui.tools) b.addEventListener('click', () => setTool(b.dataset.mtool));
 
@@ -327,8 +334,8 @@ export function mountModel(host) {
     // 0.9 FX.22: while a wall's grip is held the keys are a distance: Enter (or letting go) uses it, Esc drops the move
     if (S.drag?.kind === 'grip' && S.drag.end !== 'bend') {
       const d = S.drag;
-      if (k === 'Escape') { S.drag = null; drawOverlay(); }
-      else if (k === 'Enter') { if (d.typed) { const m = gripTyped(d); if (m) { S.drag = null; gripCommit(d, m); return e.preventDefault(), e.stopImmediatePropagation(); } } }
+      if (k === 'Escape') { S.drag = null; TR.clear(); drawOverlay(); }
+      else if (k === 'Enter') { if (d.typed) { const m = gripTyped(d); if (m) { S.drag = null; TR.clear(); gripCommit(d, m); return e.preventDefault(), e.stopImmediatePropagation(); } } }
       else if (k === 'Backspace') { d.typed = d.typed.slice(0, -1); drawOverlay(); }
       else if (k.length === 1) { d.typed += k; drawOverlay(); }
       else return;
@@ -392,13 +399,16 @@ export function mountModel(host) {
     get lodTag() { return lodTag; },
   });
   MS.propsHost = null;
-  mountCreateSimilar({ MS, S, ui, root, exts, host, setTool, endChain, fillWallOpts, fillOpeningOpts, fillSlabOpts, picked, pickSnapshot, selectedKeys });
+  const { readPicked } = mountCreateSimilar({ MS, S, ui, root, exts, host, setTool, endChain, fillWallOpts, fillOpeningOpts, fillSlabOpts, picked, pickSnapshot, selectedKeys });
+  mountMatchProps({ MS, S, ui, root, exts, ed, kb, host, setTool, commit, readPicked, selectedKeys });   // MW.244
+  mountCopyToLevels({ MS, S, exts, root, host, commit, picked, selectedKeys, show: (on) => show(on) });   // MW.244
 
   setTool('select');
   /** What an extension (extend()) may use. */
   const api = {
     S, root, host, t, ed, kb, commit, refresh, buildScene, annoKey, drawOverlay, setTool, level, levelAbove, wallsHere, wallsOn, snapAt,
     drawTop, projectWallType, snapCtx: () => snapCtx(), extTool, gripWall: () => gripWall(),   // 0.9 WT.2-WT.7 (wall-tools-ui.js)
+    sizeName: (v) => sizeName(v),   // MW.276: a door or window's size name, as Properties writes it with a width or height
     openingPictureFor,   // MW.86 (2026-12-04): the next door / window's clickable picture, for the Properties palette while placing
     workspaceWallControls: () => ({ row: ui.wallOpts, type: ui.wallType, reference: ui.wallRef, side: ui.wallSide, shape: ui.wallShape, top: ui.wallTop, height: ui.wallH, typedRow: ui.typedRow, typed: ui.typed, units: ui.units }),
     workspaceCancel(finishOnly = false) { if (S.chain) { endChain(); host.status(t('model.chain.ended')); } else if (!finishOnly) setTool('select'); for (const x of exts) x.toolChanged?.(S.tool); },
@@ -420,14 +430,16 @@ export function mountModel(host) {
       requestAnimationFrame(() => {
         if (!MS.pv || !S.on || S.level !== levelId) return;
         MS.pv.resize();
-        if (camera) { Object.assign(MS.pv, camera); MS.pv.render(); }
+        if (camera) { const { turn = 0, ...cam } = camera; Object.assign(MS.pv, cam); const now = MS.pv.turn; MS.pv.turn = turn; MS.pv.setTurn(now); MS.pv.render(); }   // MW.246: kept in page axes of the turn it had
         else if (!same) fitPlan();
       });
     },
     /** Snap as the Wall tool does, from a point of the extension's own (0.6: outlines drawn by hand): angles, Shift, lengths. */
+    tracker: TR,   // 0.14 #2596: a dragged grip clears the tracking points when it starts and ends (model-grids-ui.js)
     snapFrom: (p, e, from) => TR.snap(p, snapPoint(p, snapCtx(), { tol: MS.pv.pxToMm(SNAP_PX), from, ortho: !!e?.shiftKey, round: from ? round() : 0 }), { from, tol: MS.pv.pxToMm(SNAP_PX), shift: !!e?.shiftKey }),
     /** 0.12 (#1976): a typed length along the tracking line the pointer is on, from its acquired point → [x, y] | null */
     trackAlong: (len) => TR.along(len),
+    turnOf, northHere,   // MW.246
     pv: () => MS.pv, units: () => S.units, round, selectedKeys, renderProps: () => renderProps(), loopsOf: (st) => loopsOf(ed(), st), fitPlan, mergeJournals,
     /** The plan scene of any level (the sheets' plans), the level shown left as it was. */
     sceneFor(levelId, kind = 'plan', callout = null) {
@@ -444,7 +456,7 @@ export function mountModel(host) {
     showKind, ceilingZ,
     /** The first extension answering `method` (0.6 DF.19: the sheets ask res-ui.js for what they can show). */
     ask(method, ...args) { for (const x of exts) if (typeof x[method] === 'function') return x[method](...args); return undefined; },
-    viewRange, rangeChanged() { S.cutFor = null; if (S.on && S.data) { cutPlan(); buildScene(); } },
+    viewRange, markDraftingTools, applyLayout: () => applyLayout(), rangeChanged() { S.cutFor = null; if (S.on && S.data) { cutPlan(); buildScene(); } },
   };
   return {
     decorate,
@@ -498,9 +510,9 @@ export function mountModel(host) {
     ensure3d() { if (!S.on || S.layout !== 'plan') return false; S.layout = 'split'; applyLayout(); return true; },
     setPlaceHook(h) { S.placeHook = h || null; if (MS.pv && S.on) drawOverlay(); },
     /** The plan point (model mm) under a screen point, or null when the plan is not showing. */
-    planPoint(clientX, clientY) { return MS.pv && S.on && !ui.wrap.hidden ? MS.pv.toPlan(clientX, clientY) : null; },
+    planPoint(clientX, clientY) { return MS.pv && S.on && !ui.wrap.hidden && !isDraftingId(S.callout) ? MS.pv.toPlan(clientX, clientY) : null; },   // MW.236: nothing from the Library lands on a drafting view
     /** The plan pane's box on screen (null when not showing) and the drop-target highlight / ghost footprint while a Library card is dragged over it. */
-    planRect() { return MS.pv && S.on && !ui.wrap.hidden ? ui.canvas.getBoundingClientRect() : null; },
+    planRect() { return MS.pv && S.on && !ui.wrap.hidden && !isDraftingId(S.callout) ? ui.canvas.getBoundingClientRect() : null; },
     setDropGhost(g) { S.dropGhost = g || null; ui.wrap.classList.toggle('is-drop-target', !!g); if (MS.pv && S.on) drawOverlay(); },
     redrawOverlay() { if (MS.pv && S.on) drawOverlay(); },
     get on() { return S.on; },
@@ -522,6 +534,7 @@ export function mountModel(host) {
     /** The Edit menu on the tools' own elements: Delete re-joins the walls left; Copy / Cut / Duplicate are not built for
      *  them yet (a copied door would leave its wall). → true when handled here. */
     edit(name) {
+      if (name === 'copy-levels') { MS.copyToLevels(); return true; }   // MW.244
       const p = picked();
       if (!p.count) return false;
       if (name === 'delete') {

@@ -32,8 +32,34 @@ The types are the same list as family parameters: Length (millimeters), Angle (d
 
 ## Good to know
 
+- The **Envelope** schedule in the Schedules list (once the heating and cooling loads are worked out) lists every wall, roof, floor, window and door that bounds a heated room with its area, facing and U-value: see [Estimate heating and cooling loads](topic:heating-and-cooling-loads).
+- A tag added as a column of a model schedule can be typed or pasted into there, and formula columns can use it: see [Lay out, save and export a schedule](topic:schedule-layouts).
 - Everything is plain IFC, so other programs read the values: the definitions are in a property set `CadCraft_TagDefs` on the project, the values in a property set `CadCraft_Tags` on each element (one property per tag). Lengths are written in the file's length unit.
 - `IfcWall` in a tag's classes also takes standard-case and elemented walls.
 - Renaming a tag renames its values on every element in the same step. Removing a tag removes only its definition: values already set stay on the elements as plain properties. Clear them first (choose {{ui:Clear}}) to take them off.
+- Tags and other single-value properties can also be filled in a spreadsheet and brought back (in the lab build, classic style): see [To a spreadsheet and back](topic:properties-panel).
 - Tags in the CadCraft drafting app (block attributes) are not built yet.
 - A schedule's heading line can carry fields of the project, such as the job number (help topic: Project information, with fields and groups of your own).
+
+To give many elements their marks from a pattern, see [Number by rule](topic:number-by-rule).
+
+## Marks on the plan, and Tag like this one
+
+A door, window or wall can have a mark drawn on a plan: its Mark (or its type name when it has no mark), in a circle, hexagon, box or as plain text. A wall can instead show its material.
+
+1. Choose {{ui:Annotate}}, then {{ui:Tag door, window or wall}}, and click the element. The mark is drawn clear of the wall, on the side a door does not swing to. Nothing is drawn on a plan until you tag.
+2. Select the mark and drag its grip to move it. Its place is kept in the element's own directions (along the wall, away from it), so a door in a turned wall, or one that swings the other way, keeps the tag on the matching side. In Properties you can set the text source, the shape, a leader (a line from the mark to the element) and the two distances.
+3. To tag the rest the same way, choose {{ui:Tag like this one}} (or select a mark first, then choose it) and click the mark you set. Tick what to copy: **Place**, **Leader**, **Shape**, **Text source**. Choose which elements: all of this kind in this view, same type only, or the selected ones. Elements that already have a mark are left alone unless **Replace marks already there** is ticked; replaced marks are moved to follow the example.
+4. The preview draws dashed marks where the new ones go. A mark with a cross would meet another mark or a wall; **Nudge clear** moves those to the nearest free place, the mirrored side first. {{ui:Tag}} makes all of them in one step, and one Undo removes them all.
+
+### Wall material tags
+
+For a wall, **Text from** also offers **Core material** (the core layer of the wall type, such as the framing or the concrete) and **All layers** (every layer from the outside in, for example brick, air gap, framing, gypsum, with the air gap named as such). The words are read from the wall's type and the project's material list each time the plan is drawn, so changing the wall's type, or renaming the material, changes the tag with no extra step. A door or window set to a material source shows its own mark instead. Tag like this one copies the source with the text.
+
+### Tag all untagged in this view
+
+Choose {{ui:Annotate}}, then {{ui:Tag all untagged}}. Tick **Doors**, **Windows** and **Walls**, choose what the walls show (their mark, type name, core material or all layers), the shape and whether to draw leaders. The panel counts how many of each would get a mark. {{ui:Tag all untagged}} puts a mark, at the usual place clear of the wall, on every one of those on this level's plan that has none. Elements that already have a mark are left alone, and one Undo takes away all the new ones. To change the marks already there, select one, set it as you want, and use Tag like this one with **Replace marks already there**.
+
+The marks are saved in the file, print in the plan's PDF and are in the DXF (layer A-ANNO-TEXT). A copy of a view keeps its marks. Tag like this one copies marks of plans; sections, elevations and ceiling plans have no stored marks yet. Marks do not name several elements at once, and 3D views have none.
+
+To ask the model a one-off question as a table (area per level, doors per wall) and keep it as a report, see [Ask the model a question with Query](topic:query).

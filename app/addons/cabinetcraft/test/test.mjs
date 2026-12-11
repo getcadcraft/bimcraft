@@ -2,10 +2,10 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * test.mjs — the CabinetCraft add-on's Node tests (0.8 DC.117, session `cabinetcraft_addon`). The cabinet model, lib/cutlist and lib/nest are the
- * CadCraft Cabinets add-on's and tested there (`node public_html/assets/apps/cadcraft/dev/addons/cabinet/test/test.mjs`, `node tools/cutlist/test.mjs`);
+ * CadCraft Cabinets add-on's and tested there (`node public_html/assets/apps/cadcraft/0.14/addons/cabinet/test/test.mjs`, `node tools/cutlist/test.mjs`);
  * these tests are for what CabinetCraft adds: the catalog, the room/run layout, face frames and blind corners, materials, per-job sheets,
  * the estimate (placeholders), the checks, the drawings, the exports and the add-on through PartCraft's own loader.
- *   node public_html/assets/apps/partcraft/dev/addons/cabinetcraft/test/test.mjs [--verbose] [--only layout|room|corner|angled|drill|build|sheets|estimate|checks|drawings|edit|elements|fromroom|cadents|lang|part|bim|cad|model]
+ *   node public_html/assets/apps/partcraft/0.14/addons/cabinetcraft/test/test.mjs [--verbose] [--only layout|room|corner|angled|drill|build|sheets|estimate|checks|drawings|edit|elements|fromroom|cadents|lang|part|bim|cad|model]
  */
 import path from 'node:path';
 import fs from 'node:fs';
@@ -29,7 +29,7 @@ globalThis.__ccTest = { ok, section, near, mine, app, ADDON, APP, ROOT, EN, VERB
 
 // the engine tests (t-*.mjs, the same in every app's folder), then the tests of THIS app's host adapter (h-<slug>.mjs: sync.mjs copies the one for this app)
 const hostTests = fs.readdirSync(HERE).filter((f) => /^h-[a-z]+\.mjs$/.test(f)).map((f) => f.slice(0, -4));
-for (const part of ['layout', 'room', 'corner', 'angled', 'drill', 'build', 'edit', 'sheets', 'estimate', 'checks', 'drawings', 'viewport', 'nest', 'elements', 'fromroom', 'cadents', 'lang', ...hostTests]) {
+for (const part of ['layout', 'room', 'corner', 'angled', 'drill', 'build', 'edit', 'sheets', 'estimate', 'cutouts', 'checks', 'drawings', 'viewport', 'nest', 'elements', 'fromroom', 'cadents', 'lang', ...hostTests]) {
   if (only && only !== part && !(only === 'addon' && part === 'h-part') && only !== part.replace(/^h-/, '')) continue;
   const f = part.startsWith('h-') ? part + '.mjs' : 't-' + part + '.mjs';
   if (!fs.existsSync(path.join(HERE, f))) continue;

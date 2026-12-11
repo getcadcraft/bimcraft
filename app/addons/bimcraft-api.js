@@ -71,6 +71,8 @@ import { op } from '../model-ops.js';
 import { levelRooms, roomOpenings } from '../furnish-model.js';   // 1.4 (0.8 DC.117): model.roomPlans
 import { readLevels } from '../model-levels.js';
 import { readWalls } from '../model-walls.js';
+import { readOpenings } from '../model-openings.js';   // 1.7 (0.14 MW.431): model.levelPlan
+import { wallMap } from '../model-arcs.js';
 import { putDrafting } from '../drafting.js';
 import { viewerToPlan } from '../model-plan.js';   // 0.11 SU.1816: model.triangles in a level's plan axes
 import { describeBuildings } from '../building-add.js';   // 0.12 FX.573: model.buildings
@@ -82,6 +84,7 @@ import { val } from '../ifc-util.js';
 import { rules as currentRules, setRules, rulesChanged } from '../rules-hook.js';
 import { setDesignProvider, designChanged } from '../design-hook.js';
 import { setPlanGroups } from '../plan-group-hook.js';
+import { setPlanOverlay } from '../plan-overlay-hook.js';   // 0.14 MW.431
 import { defaults as currentDefaults, setDefaults, defaultsChanged } from '../defaults-hook.js';
 import { provideMethod } from '../wizard-hook.js';   // 1.6 (0.12 DOME.13): api.wizard.provide
 import { modelTools } from '../agents.js';   // api.draw: the assistant's Draw tools (PR #22)
@@ -103,6 +106,7 @@ export function makeBimcraftApi(base, addon, ctx) {
   const id = addon.id;
   // the loader hands over {id, manifest, ...}; the display name lives in the manifest (0.8 R4.7: labels read "undefined: ...")
   const addonName = String(addon.manifest?.name || addon.name || addon.id);
+  const addonBy = Object.freeze({ kind: 'addon', id: String(addon.id), name: addonName.slice(0, 40) });   // MW.531: who made the step, from the manifest only (the app shows it as text)
   const track = (fn) => base.onDeactivate(fn);
   const listen = new Set();
   ctx.changeListeners.add((why) => { for (const fn of listen) { try { fn(why); } catch (e) { base.log('onChange threw', e); } } });
@@ -114,7 +118,10 @@ export function makeBimcraftApi(base, addon, ctx) {
     /** An element's attributes and property sets (a copy; rows with `edit` can be changed with edit.setProperty). */
     properties: async (eid) => { const m = ctx.model(); return m ? clone(await m.properties(Number(eid))) : null; },
     selection: () => [...ctx.selection()],
-    select: (ids) => ctx.select([...ids].map(Number)),
+    // 0.14 MW.219: { also: ids } are lit with the pick without being picked (a stair's flights, as the viewer's own `also`)
+    select: (ids, { also = [] } = {}) => ctx.select([...ids].map(Number), [...also].map(Number)),
+    /** 0.14 MW.219 (feature-test `typeof api.model.frame`): zoom the 3D view to these elements, keeping the view direction. */
+    frame: (ids) => ctx.frame?.([...ids].map(Number)),
     /**
      * 0.12 DOME.11 (an addition inside 1.6: an add-on checks `typeof api.model.setVisible`): hide or show elements by GlobalId through BimCraft's own visibility (the person's Hide:
      * the Model list's ticks, the Show menu and "Show all" follow, one click on a tick undoes it). Nothing is written to the file. → how many of the guids are in the open model.
@@ -147,8 +154,8 @@ export function makeBimcraftApi(base, addon, ctx) {
         const created = [...made.values()];
         return { id: created[0] ?? null, ids: created, made };
       });
-      const meta = { label: addonName + ': ' + String(label || '').slice(0, 120) };
-      const r = ctx.write ? await ctx.write(run, meta) : (() => { const x = ed.modelChange(run, { label: meta.label, verb: '' }); ctx.afterEdit(meta.label); return x; })();
+      const meta = { label: addonName + ': ' + String(label || '').slice(0, 120), by: addonBy };
+      const r = ctx.write ? await ctx.write(run, meta) : (() => { const x = ed.modelChange(run, { label: meta.label, verb: '', by: addonBy }); ctx.afterEdit(meta.label); return x; })();
       const made = r?.made instanceof Map ? r.made : new Map();
       return { created: [...made.values()], guids: [...made.keys()], value: value === undefined ? null : clone(value) };
     },
@@ -161,6 +168,7 @@ export function makeBimcraftApi(base, addon, ctx) {
       const w = writer();
       return readRuns(w).map((r) => clone({ guid: r.guid, id: r.id, storey: r.storey ? w.guidOf(r.storey) : null, kind: r.kind, system: r.system, points: r.points,
         mat: r.mat, cls: r.cls, size: r.size, shape: r.kind === 'duct' ? r.shape : null, w: r.kind === 'duct' ? r.w : null, h: r.kind === 'duct' ? r.h : null,
+        flex: !!r.flex, insulation: r.insulation || 0,   // FX.855 (feature-test): insulation thickness mm, flexible duct
         slope: r.slope, flow: r.flow, valves: r.valves, instruments: r.instruments || [], parts: r.parts }));
     },
     ports() {
@@ -177,9 +185,9 @@ export function makeBimcraftApi(base, addon, ctx) {
       const run = { storey: String(s.storey || ''), kind, system: s.system, points: s.points.map((q) => [Number(q[0]), Number(q[1]), Number(q[2]) || 0]),
         ...(kind === 'pipe' ? { mat: String(s.mat || ''), cls: String(s.cls || ''), size: String(s.size || ''), slope: Number(s.slope) || 0 } : { shape: String(s.shape || 'rect'), w: Number(s.w), h: Number(s.h ?? s.w), flow: Number(s.flow) || 0 }),
         ends: Array.isArray(s.ends) ? s.ends.slice(0, 2) : [null, null] };
-      const meta = { label: addonName + ': ' + String(s.label || kind).slice(0, 120) };
+      const meta = { label: addonName + ': ' + String(s.label || kind).slice(0, 120), by: addonBy };
       const op = placeRun(run);
-      const r = ctx.write ? await ctx.write(op, meta) : (() => { const x = ctx.editor().modelChange(op, { label: meta.label, verb: '' }); ctx.afterEdit(meta.label); return x; })();
+      const r = ctx.write ? await ctx.write(op, meta) : (() => { const x = ctx.editor().modelChange(op, { label: meta.label, verb: '', by: addonBy }); ctx.afterEdit(meta.label); return x; })();
       const made = r?.made instanceof Map ? r.made : new Map();
       return { guid: [...made.keys()][0] ?? null, created: [...(r?.ids || [])] };
     },
@@ -189,9 +197,9 @@ export function makeBimcraftApi(base, addon, ctx) {
       const list = changes.map((c) => ({ guid: String(c && c.guid || ''), size: String(c && c.size || '') })).filter((c) => c.guid && c.size);
       if (!list.length) throw new Error('mep.setRunSizes: every change needs a guid and a size');
       needEditor();
-      const meta = { label: addonName + ': ' + list.length + ' run size' + (list.length > 1 ? 's' : '') };
+      const meta = { label: addonName + ': ' + list.length + ' run size' + (list.length > 1 ? 's' : ''), by: addonBy };
       const op = setRunSizes(list);
-      if (ctx.write) await ctx.write(op, meta); else { ctx.editor().modelChange(op, { label: meta.label, verb: '' }); ctx.afterEdit(meta.label); }
+      if (ctx.write) await ctx.write(op, meta); else { ctx.editor().modelChange(op, { label: meta.label, verb: '', by: addonBy }); ctx.afterEdit(meta.label); }
       return { n: list.length };
     },
     /** 0.11 SU.1561 (added to 1.5; feature-test it): the instruments on pipe runs, ONE undo step. changes [{ guid, instruments [{ s (mm along the run), tag, kind (ISA letters), loc field|panel|aux }] }]
@@ -201,9 +209,9 @@ export function makeBimcraftApi(base, addon, ctx) {
       const list = changes.map((c) => ({ guid: String(c && c.guid || ''), instruments: Array.isArray(c && c.instruments) ? c.instruments.slice(0, 200).map((x) => ({ s: Number(x && x.s), tag: String(x && x.tag || ''), kind: String(x && x.kind || ''), loc: String(x && x.loc || '') })) : null })).filter((c) => c.guid && c.instruments);
       if (!list.length) throw new Error('mep.setRunInstruments: every change needs a guid and an instruments list');
       needEditor();
-      const meta = { label: addonName + ': instruments on ' + list.length + ' run' + (list.length > 1 ? 's' : '') };
+      const meta = { label: addonName + ': instruments on ' + list.length + ' run' + (list.length > 1 ? 's' : ''), by: addonBy };
       const op = setRunInstruments(list);
-      if (ctx.write) await ctx.write(op, meta); else { ctx.editor().modelChange(op, { label: meta.label, verb: '' }); ctx.afterEdit(meta.label); }
+      if (ctx.write) await ctx.write(op, meta); else { ctx.editor().modelChange(op, { label: meta.label, verb: '', by: addonBy }); ctx.afterEdit(meta.label); }
       return { n: list.length };
     },
     spools() {
@@ -241,6 +249,25 @@ export function makeBimcraftApi(base, addon, ctx) {
       }
     }
     return out;
+  };
+  /**
+   * 0.14 MW.431 (an addition inside 1.7: an add-on checks `typeof api.model.levelPlan`): what a plan of one level needs for signal, sound or fire work, as plain data in the level's plan mm.
+   * levelPlan(storey) (a level's GlobalId) → { storey, walls: [{ guid, typeKey, typeName, t, mats: [layer material words, outside to inside], coreMat (the core layer's, '' if it has none), segs: [[[x, y], [x, y]]…] }],
+   * openings: [{ guid, kind: 'door' | 'window', wall (GlobalId), typeKey, typeName, name, a: [x, y], b: [x, y] (the opening's two ends on the wall's centre line), width, height, sill }], rooms: [{ index, poly, holes }] (the add-on words their names) }.
+   * A curved wall comes as short chords (about 500 mm of arc each). Read-only; an unknown level throws.
+   */
+  model.levelPlan = (storey) => {
+    const ed = needEditor(), w = writer(), sid = w.byGuid(String(storey));
+    if (sid === undefined || sid === null) throw new Error('model.levelPlan: the GlobalId of a level (model.levels() lists them)');
+    const walls = readWalls(w, sid), byGuid = new Map(walls.map((x) => [x.guid, x]));
+    const outWalls = walls.map((x) => {
+      const m = wallMap(x), L = m.geom.L, n = m.geom.arc ? Math.max(1, Math.ceil(L / 500)) : 1, pts = []; for (let i = 0; i <= n; i++) pts.push(m.toW([(L * i) / n, 0]));
+      const layers = (x.assembly && x.assembly.layers) || [], core = layers.find((l) => l.core);
+      return { guid: x.guid, typeKey: x.typeKey || '', typeName: x.typeName || '', t: x.t, mats: layers.map((l) => String(l.mat || '')), coreMat: core ? String(core.mat || '') : '', segs: pts.slice(1).map((p, i) => [pts[i], p]) };
+    });
+    const openings = readOpenings(w, sid, walls).map((o) => { const m = wallMap(byGuid.get(o.wallGuid)); return { guid: o.guid, kind: o.kind, wall: o.wallGuid, typeKey: o.typeKey, typeName: o.typeName, name: o.name, a: m.toW([o.offset, 0]), b: m.toW([o.offset + o.width, 0]), width: o.width, height: o.height, sill: o.sill }; });
+    const rooms = levelRooms(ed, String(storey)).map((r) => ({ index: r.index, poly: r.poly, holes: r.holes }));
+    return clone({ storey: String(storey), walls: outWalls, openings, rooms });
   };
   /** The model's walls (GlobalId, level, ends, thickness, mm) — to match a selection with a room. */
   model.walls = () => { const w = writer(); return readWalls(w).map((x) => clone({ guid: x.guid, id: x.id, storey: x.storey ? w.guidOf(x.storey) : null, a: x.a, b: x.b, t: x.t, height: x.height })); };
@@ -296,9 +323,9 @@ export function makeBimcraftApi(base, addon, ctx) {
     async put(tag, items, { label = 'drawing' } = {}) {
       if (!Array.isArray(items)) throw new Error('drafting.put: (tag, items)');
       needEditor();
-      const meta = { label: addonName + ': ' + String(label).slice(0, 120) };
+      const meta = { label: addonName + ': ' + String(label).slice(0, 120), by: addonBy };
       const run = putDrafting(tag, items);
-      const r = ctx.write ? await ctx.write(run, meta) : (() => { const x = ctx.editor().modelChange(run, { label: meta.label, verb: '' }); ctx.afterEdit(meta.label); return x; })();
+      const r = ctx.write ? await ctx.write(run, meta) : (() => { const x = ctx.editor().modelChange(run, { label: meta.label, verb: '', by: addonBy }); ctx.afterEdit(meta.label); return x; })();
       return { n: items.length, removed: r?.removed ?? 0 };
     },
   };
@@ -403,7 +430,7 @@ export function makeBimcraftApi(base, addon, ctx) {
   };
   const ui = { ...shared.ui, panelTab: panelTabMaker(ctx, id, base, track, '.bc-rtabs[role="tablist"]', 'bc-rtab', 'bc-rpane-') };
   // 1.6 (0.12, #1997; bimcraft-api-more.js): the same ops the person's tools commit, one undo step each, labelled with the add-on's name
-  const commit = async (run, lbl) => (ctx.write ? ctx.write(run, { label: lbl }) : (() => { const x = needEditor().modelChange(run, { label: lbl, verb: '' }); ctx.afterEdit(lbl); return x; })());
+  const commit = async (run, lbl) => (ctx.write ? ctx.write(run, { label: lbl, by: addonBy }) : (() => { const x = needEditor().modelChange(run, { label: lbl, verb: '', by: addonBy }); ctx.afterEdit(lbl); return x; })());
   const more = moreApi({ needEditor, writer, commit, addonName, id, track, toolHub: ctx.toolHub || makeToolHub() });
   Object.assign(mep, more.mep);
   /**
@@ -425,8 +452,13 @@ export function makeBimcraftApi(base, addon, ctx) {
    * drags in the plan as one thing (plan-group-hook.js has the provider's shape). Switching the add-on off removes it.
    */
   const planGroupsApi = { provide(provider) { const off = setPlanGroups(provider); track(off); return off; } };
+  /**
+   * 0.14 MW.431 (an addition inside 1.7: an add-on checks `typeof api.planOverlay`): api.planOverlay.set(storey, { canvas, bounds: [x0, y0, x1, y1] (plan mm), opacity } | null): a picture drawn
+   * under the walls of that level's plan (and printed with its plan PDF), for a calculated map. One per add-on and level; null, or switching the add-on off, takes it away.
+   */
+  const planOverlayApi = { set(storey, spec) { const off = setPlanOverlay(id, storey, spec); if (spec) track(off); } };
   const draw = drawApi(ctx, addon);   // PR #22: api.draw
-  const api = { ...(planPickApi ? { planPick: planPickApi } : {}), planGroups: planGroupsApi, ...shared, ui, model, edit, mep, fixtures: more.fixtures, elec: more.elec, tools: more.tools, analysis: more.analysis, drafting, commands, props, draw, rules: rulesApi, designChecks: designApi, defaults: defaultsApi, wizard: wizardApi, status: (text) => ctx.status(String(text)) };
+  const api = { ...(planPickApi ? { planPick: planPickApi } : {}), planGroups: planGroupsApi, planOverlay: planOverlayApi, ...shared, ui, model, edit, mep, fixtures: more.fixtures, elec: more.elec, tools: more.tools, analysis: more.analysis, drafting, commands, props, draw, rules: rulesApi, designChecks: designApi, defaults: defaultsApi, wizard: wizardApi, status: (text) => ctx.status(String(text)) };
   return api;
 }
 
@@ -439,13 +471,14 @@ function drawApi(ctx, addon) {
     return ctx.draw;
   };
   const prefix = String(addon.manifest?.name || addon.id) + ': ';
+  const by = { kind: 'addon', id: String(addon.id), name: String(addon.manifest?.name || addon.id).slice(0, 40) };   // MW.531
   const made = new Set();
   let defs = null;
   const tools = () => {
     const env = need();
     if (!defs) {
       const apply = async (label, op) => {
-        const result = await env.apply(label, op, prefix);
+        const result = await env.apply(label, op, prefix, by);
         for (const guid of result?.made?.keys?.() || []) made.add(guid);
         return result;
       };
@@ -474,7 +507,7 @@ function drawApi(ctx, addon) {
       if (foreign.length) throw new Error('draw.remove: only what this add-on made (' + foreign.slice(0, 3).join(', ') + ')');
       if (!list.length) return { removed: 0 };
       if (!env.ed()) throw new Error('no IFC model is open');
-      await env.apply('remove ' + list.length + (list.length > 1 ? ' elements' : ' element'), removeDrawn(list), prefix);
+      await env.apply('remove ' + list.length + (list.length > 1 ? ' elements' : ' element'), removeDrawn(list), prefix, by);
       for (const guid of list) made.delete(guid);
       return { removed: list.length };
     },

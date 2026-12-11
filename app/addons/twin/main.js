@@ -28,7 +28,7 @@ const DEFAULT_ANCHOR = { level: '', x: 0, y: 0, rot: 0 };
 
 export function activate(api) {
   const t = (k, v) => api.t(k, v);
-  const style = document.createElement('style'); style.setAttribute('data-addon', 'twin'); style.textContent = CSS + '.bt-box{border:1px solid var(--ws-line,#8884);border-radius:4px;padding:.4rem .5rem;margin:.4rem 0}.bt-box label{display:inline-flex;gap:.3rem;align-items:center;margin:.15rem .4rem .15rem 0}.bt-box input[type=number]{width:5.5rem}.bt-note{opacity:.75;font-size:.8rem}.bt-bad{color:#c92a2a}.bt-ok{color:#2b8a3e}'; document.head.append(style);
+  const style = document.createElement('style'); style.setAttribute('data-addon', 'twin'); style.textContent = CSS + '.bt-box{padding:.4rem 0;margin:.4rem 0}.bt-box label{display:inline-flex;gap:.3rem;align-items:center;margin:.15rem .4rem .15rem 0}.bt-box input[type=number]{width:5.5rem}.bt-note{opacity:.75;font-size:.8rem}.bt-bad{color:#c92a2a}.bt-ok{color:#2b8a3e}'; document.head.append(style);
   let layout = null, anchor = { ...DEFAULT_ANCHOR }, seenFile = '', fitRes = null, msg = '', ui = null, box = null, section = null;
   const listeners = new Set();
   const fileName = () => api.model.current()?.name || '';
@@ -104,6 +104,7 @@ export function activate(api) {
     const n = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs)) { if (v == null || v === false) continue; if (k === 'text') n.textContent = v; else if (k === 'class') n.className = v; else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else if (k === 'value') n.value = v; else if (k === 'selected') n.selected = !!v; else n.setAttribute(k, v === true ? '' : String(v)); }
     for (const c of kids.flat()) if (c != null && c !== false) n.append(c);
+    if (n.tagName === 'SELECT' || n.tagName === 'TEXTAREA' || (n.tagName === 'INPUT' && !/^(checkbox|radio|range|file|color|hidden|button|submit)$/.test(n.type))) n.classList.add('field-cc');
     return n;
   };
   const wallsOf = (lvl) => api.model.read((w) => {
@@ -145,9 +146,9 @@ export function activate(api) {
       h('p', { class: 'bt-note', text: t('bt.note') }),
       h('div', {}, h('label', {}, t('bt.level'), h('select', { 'data-bt': 'level', onchange: (e) => setAnchor({ level: e.target.value }) }, ls.map((l) => h('option', { value: l.guid, selected: l.guid === cur.level, text: l.name })))),
         h('label', {}, t('bt.x'), num('x', anchor.x)), h('label', {}, t('bt.y'), num('y', anchor.y)), h('label', {}, t('bt.rot'), num('rot', anchor.rot, 1))),
-      h('div', {}, h('button', { type: 'button', 'data-bt': 'open', onclick: openFile, text: t('bt.file.open') }), ' ',
-        h('button', { type: 'button', 'data-bt': 'save', disabled: !layout || !layout.items.length, onclick: () => host.download('flow-layout.json', JSON.stringify(layout, null, 1), 'application/json'), text: t('bt.file.save') }), ' ',
-        h('button', { type: 'button', 'data-bt': 'fit', onclick: () => { fit(); redraw(); }, text: t('bt.fit.run') })),
+      h('div', {}, h('button', { type: 'button', class: 'btn-line btn-xs-cc', 'data-bt': 'open', onclick: openFile, text: t('bt.file.open') }), ' ',
+        h('button', { type: 'button', class: 'btn-line btn-xs-cc', 'data-bt': 'save', disabled: !layout || !layout.items.length, onclick: () => host.download('flow-layout.json', JSON.stringify(layout, null, 1), 'application/json'), text: t('bt.file.save') }), ' ',
+        h('button', { type: 'button', class: 'btn-line btn-xs-cc', 'data-bt': 'fit', onclick: () => { fit(); redraw(); }, text: t('bt.fit.run') })),
       msg ? h('p', { class: 'bt-note', 'data-bt-msg': '1', text: msg }) : null, fitText(),
       h('p', { class: 'bt-note', text: t('bt.carries') }));
   }

@@ -7,7 +7,8 @@
 import { t } from './i18n.js';
 import { getDisplayUnits, paperLabel } from './model-units.js';
 
+const ALIAS = { letter: 'ANSI A', tabloid: 'ANSI B' };   // MW.269: the same paper under the US engineering name (a standard's name, not translated)
 export function labelPapers(select, units = getDisplayUnits()) {
   if (!select) return;
-  for (const o of select.options) o.textContent = paperLabel(t('paper.name.' + o.value), o.value, units);
+  for (const o of select.options) o.textContent = paperLabel(t('paper.name.' + o.value) + (ALIAS[o.value] ? ' (' + ALIAS[o.value] + ')' : ''), o.value, units);
 }

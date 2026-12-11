@@ -231,6 +231,7 @@ export const MESSAGES = {
   'libitem.v.empty': 'is empty',
   'libitem.v.object': 'must be an object',
   'libitem.v.unknown_key': 'is not part of the format',
+  'libitem.v.connectors': 'must be a list of at most 24 connectors',
   'libitem.v.aci': 'ACI color must be 0–256',
   'libitem.v.color': 'must be null, 0–256 or #rrggbb',
   'libitem.v.required': 'is required',
@@ -616,7 +617,7 @@ const ENTITY_KEYS = {
   ellipse: ['cx', 'cy', 'mx', 'my', 'ratio', 't0', 't1'], text: ['x', 'y', 'h', 'rot', 'value'], point: ['x', 'y'], hatch: ['loops', 'solid'],
 };
 const TOP_KEYS = ['format', 'format_version', 'uuid', 'version', 'name', 'kind', 'category', 'description', 'maker', 'model', 'ifc', 'lod', 'classification',
-  'plan', 'body', 'clearances', 'params', 'material', 'regulation', 'component', 'plant', 'template', 'type', 'kit', 'source_attrs', 'license', 'provenance', 'i18n', 'ports', 'variants', 'dynamic', 'data'];
+  'plan', 'body', 'clearances', 'params', 'material', 'regulation', 'component', 'plant', 'template', 'type', 'kit', 'source_attrs', 'license', 'provenance', 'i18n', 'ports', 'variants', 'dynamic', 'data', 'connectors'];   // 0.14 MW.447: connectors (lib/paramblock/connectors.js)
 
 /**
  * 0.12 EC.23: the `data` block of a "Your data" item. Mirrors LibraryOwnData::problems (strict): format, version, addon, source{title, edition, note},
@@ -883,7 +884,7 @@ export const DYNAMIC_LIMITS = Object.freeze({ params: 200, vis: 20, acts: 400, g
 export const DYNAMIC_TEXT_HA = ['left', 'center', 'right'], DYNAMIC_TEXT_VA = ['baseline', 'bottom', 'middle', 'top'];
 export const DYNAMIC_KINDS = ['equipment', 'furniture', 'fixture', 'door', 'window', 'symbol', 'detail'];
 function checkDynamic(d, item, { err, keys }) {
-  keys('dynamic', d, ['format', 'version', 'params', 'vis', 'acts', 'grips', 'tables', 'text']);
+  keys('dynamic', d, ['format', 'version', 'params', 'vis', 'acts', 'grips', 'tables', 'text', 'connectors']);
   if (d.format !== DYNAMIC_FORMAT || d.version !== 1) err('dynamic.format', msg('libitem.v.dyn_format'));
   for (const f of ['params', 'vis', 'acts', 'grips', 'tables', 'text']) {
     if (!(f in d)) continue;
@@ -1297,6 +1298,8 @@ export function validateItem(obj, { partial = false, content = false } = {}) {
     if (obj.plan && Array.isArray(obj.plan.entities) && obj.plan.entities.length) err('plan', msg('libitem.v.regulation_plan'));
     if ('ports' in obj || 'variants' in obj) err('item', msg('libitem.v.regulation_extra'));
   }
+  // 0.14 MW.447: connectors (a list; the maths reads what is sound and drops the rest)
+  if ('connectors' in obj && (!Array.isArray(obj.connectors) || obj.connectors.length > 24 || obj.connectors.some((c) => !c || typeof c !== 'object' || Array.isArray(c)))) err('connectors', msg('libitem.v.connectors'));
   // 0.7 W3.19: ports — where pipes, ducts and cables meet the item: [{ name, system, direction, shape, size, h?, x, y, z, axis? }]
   // (mm, item coordinates; size = diameter of a round port, width of a rect or oval one, h = its height; nominal = the pipe's
   // nominal size as its table writes it, "2" for NPS 2, "DN50"; axis = the way the port faces, out of the item; absent = the
@@ -2615,6 +2618,13 @@ const isEighths = (mm) => mm > 0 && Math.abs(mm / 25.4 * 8 - Math.round(mm / 25.
  * overall width and depth as small dimension strings with 45° ticks and a small "Front" marker. Plan text is kept
  * small (6–11 px); clearance boxes are left out (the website's item page draws them).
  */
+let LAST_MAP = null;
+/** The picture previewSvg makes for `item` and how its own millimetres map to it: { svg, toPx(x, y) → [px, py], toMm(px, py) → [x, y] } (0.14 MW.447: the connector editor clicks on it). */
+export function previewMap(item) {
+  const svg = previewSvg(item), m = LAST_MAP;
+  if (!m || (item && item.kind === 'data')) return { svg, toPx: () => [0, 0], toMm: () => [0, 0] };
+  return { svg, w: m.TW, h: m.TH, toPx: (x, y) => [m.ox + (x - m.minX) * m.s, m.oy + (m.maxY - y) * m.s], toMm: (px, py) => [m.minX + (px - m.ox) / m.s, m.maxY - (py - m.oy) / m.s] };
+}
 export function previewSvg(item) {
   if (item && item.kind === 'data') return dataCardSvg(item);   // 0.12 EC.23: a record has no drawing: a plain card naming the format and the source
   const TW = 480, TH = 360, M = 46, INK = '#17202B';
@@ -2636,6 +2646,7 @@ export function previewSvg(item) {
   const w = Math.max(bb[2] - bb[0], 1e-6), h = Math.max(bb[3] - bb[1], 1e-6);
   const s = Math.min((TW - 2 * M) / w, (TH - 2 * M) / h), ox = (TW - w * s) / 2, oy = (TH - h * s) / 2;
   const f = (v) => String(Math.round(v * 10) / 10);
+  LAST_MAP = { TW, TH, s, ox, oy, minX: bb[0], maxY: bb[3] };   // MW.447: where an item's own millimetres fall in this picture (previewMap)
   const X = (x) => f(ox + (x - bb[0]) * s), Y = (y) => f(oy + (bb[3] - y) * s);
   const pathOf = (pts, close) => 'M' + pts.map(([x, y]) => X(x) + ',' + Y(y)).join('L') + (close ? 'Z' : '');
   const dOf = (e) => {

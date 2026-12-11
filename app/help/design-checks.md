@@ -38,6 +38,8 @@ Design checks never reports elements that overlap or get in each other's way, an
 
 Add-ons can add their own findings under their own heading. The Dome generator lists its dome findings there.
 
+To see every stair against a building regulation pack in one table, and refit the risers and going, use {{ui:Check stairs}}: see [Stairs and railings](topic:stairs-and-railings).
+
 ## A kind of building the building rules do not cover
 
 Some buildings, such as a concrete shell dome from the Dome generator, are of a kind that ordinary prescriptive building codes do not cover. When an add-on says a building in your model is of such a kind, a group called {{ui:Building rules for this kind of building}} compares it with the places you picked under {{ui:Settings}} > {{ui:Global}} > {{ui:Building regulations}} (the Building regulations add-on must be on).
@@ -80,6 +82,17 @@ Each group has a {{ui:What this does not see}} line. Read it. In short:
 - A wall with a shaped, slanted or attached top is not judged for the height over its openings.
 
 "Nothing listed" means none of these checks found anything. It does not mean the design is complete or safe.
+
+## What a finding rests on
+
+Under each finding a small grey line says what it rests on, so you know how much weight to give it and where to look it up:
+
+- **Our starting figure, not from a standard**: the limit is one BimCraft starts with. It is not a code. Type your own limit over it and the line says **your figure**.
+- **Method**: the finding comes from a named method, for example the geometry of the model as drawn, or the Dome generator's own shell checks.
+- **A clause of a document**: an add-on that knows a document names it and the clause. Only the name is given, never the text of the standard.
+- **Basis not given**: the add-on that made the finding did not say. Treat it as a pointer, and ask the add-on's author.
+
+The same line is at the end of the entry in the Problems list.
 
 ## Next
 

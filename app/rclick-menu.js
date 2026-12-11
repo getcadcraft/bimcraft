@@ -9,8 +9,8 @@
  *
  * Every entry is a command of the input registry (input-bimcraft.js); window.ccInput.run(id) starts it exactly as the toolbar button
  * does and says why in the status line when it cannot start (Paste with nothing copied).
- * On an object: Move, Copy, Rotate, Mirror, Align, Array, Split (a wall only: BimCraft's split tool is the wall's), Delete, Duplicate,
- * Pin or Unpin. On empty space: Paste, Paste in place, Select all, Fit.
+ * On an object: Move, Copy, Rotate, Mirror, Align, Array, Split (a wall only: BimCraft's split tool is the wall's), Delete, Duplicate, Create similar,
+ * Match properties, Copy to levels, Pin or Unpin. On empty space: Paste, Paste in place, Select all, Fit.
  */
 import { COMMANDS } from './input-bimcraft.js';
 import { t } from './i18n.js';
@@ -18,11 +18,11 @@ import { t } from './i18n.js';
 const KNOWN = new Map(COMMANDS.map((c) => [c.id, c]));
 
 /** The ids of the menu, only those the registry has (an id that goes away drops out here, it never shows a dead entry). */
-export function rclickIds({ onObject, wall = false, allPinned = false, where = 'plan' } = {}) {
+export function rclickIds({ onObject, wall = false, allPinned = false, where = 'plan', extra = [] } = {}) {
   const ids = onObject
-    ? ['modify.move', 'modify.copy', 'modify.rotate', 'modify.mirror', 'modify.align', 'modify.array', ...(wall ? ['wall.split'] : []), 'edit.delete', 'edit.duplicate', 'edit.create-similar', allPinned ? 'modify.unpin' : 'modify.pin']
+    ? ['modify.move', 'modify.copy', 'modify.rotate', 'modify.mirror', 'modify.align', 'modify.array', ...(wall ? ['wall.split'] : []), 'edit.delete', 'edit.duplicate', 'edit.create-similar', 'edit.match-props', 'edit.copy-levels', allPinned ? 'modify.unpin' : 'modify.pin']
     : ['edit.paste', 'edit.paste-in-place', 'edit.select-all', where === '3d' ? 'view.fit' : 'view.planfit'];
-  return ids.filter((id) => KNOWN.has(id));
+  return [...extra, ...ids].filter((id) => KNOWN.has(id));   // extra: MW.266 Change to door / window / opening, first
 }
 
 /** The menu label of a command: its own registry label (lang key input.cmd.<id>). */

@@ -26,10 +26,22 @@ Click a circuit in the table. Below the table you can change:
 - its **name** and its **number** on the panel (the devices' own circuit label follows the number);
 - the **breaker rating** in amperes, the **poles** (3 poles is a three-phase circuit) and the **phase** it is on;
 - the **volts** (leave blank for the usual voltage of its devices);
-- the **conductor**: copper or aluminum, and its **size** in mm², as an AWG gauge (12 AWG, 1/0) or in kcmil;
+- the **cable makeup** (see below), or the **conductor** alone: copper or aluminum, and its **size** in mm², as an AWG gauge (12 AWG, 1/0) or in kcmil. Without a makeup the circuit has one conductor size for its phase wires, one set, and no neutral or earth of its own;
 - the **cable length**. Leave it blank and BimCraft works it out from the plan: from the panel to the nearest device, on to the next nearest, and so on, measured square to the building and with the heights of the devices. Type a length to use yours.
 
 Tick or untick the devices the circuit feeds. A device is on one circuit at a time: ticking it here takes it off the other.
+
+## The cable makeup
+
+A circuit's cable can be described conductor by conductor: the **phase conductors** (1, 2 or 3), a **neutral**, an **earth**, how many **sets** run in parallel, and the **kind** (a cable, or single wires in conduit). Each conductor has a size (mm², AWG or kcmil, kept as you typed it) and a metal.
+
+1. Open {{ui:Makeups…}} under the schedule, choose {{ui:Add makeup}}, fill it in (for example three 4 mm² copper phase conductors, a 4 mm² neutral, a 4 mm² earth, in conduit) and choose {{ui:Save makeups}}. The list is kept in the project. A makeup that circuits use cannot be removed: BimCraft names the circuits. Renaming one keeps its circuits on it.
+2. Click a circuit and pick the makeup in its {{ui:Cable makeup}} box, or choose {{ui:Own values}} to type the sets, kind, phase conductors, neutral and earth for this circuit alone.
+3. To give one makeup to several circuits, tick them in the schedule, pick the makeup next to the Set makeup button and choose it: it is one undo step.
+
+The wire column shows it in short form, for example `3 × 4 mm² + N + PE Cu` or `2 sets 3 × 4/0 AWG + N + G Al`, in the notation the sizes were typed in. A conductor that is not the size or metal of the phase says so. The CSV also has the sets, each conductor's size and the kind.
+
+**How it counts.** The voltage drop and the capacity use the phase conductor. With several sets, the current is shared between them (the resistance is divided by the sets) and the capacity from your table is multiplied by the sets; a note says that a code may ask for a reduction for bundled sets. A neutral or earth smaller than the phase conductor is a note, not a failure. A makeup needs at least as many phase conductors as the circuit has poles: a three-pole circuit refuses a makeup with one, and says which. A circuit with no makeup reads as one set with the size and metal it had, so older files check the same as before.
 
 ## Read the panel schedule
 
@@ -72,7 +84,7 @@ Save as IFC and the circuits are objects another program can read:
 
 - each circuit is an IfcDistributionCircuit (in an IFC2X3 model: IfcElectricalCircuit) that groups its devices, its breaker and its cable;
 - the breaker is an IfcProtectiveDevice, a circuit breaker, that is part of the panel, with its rated current, voltage and poles;
-- the cable is an IfcCableSegment with its conductor's cross-section, its material and its length; a port joins it to the breaker;
+- the cable is an IfcCableSegment with its conductor's cross-section, its material and its length; a port joins it to the breaker. With a makeup, its number of cores is the conductors of one set times the sets, and there is one record for the phase, neutral and earth conductors, with the kind and the makeup's name;
 - the panel has an electrical IfcDistributionSystem made of its circuits, serving the building.
 
 Each device still carries its circuit number as text, so older files and other schedules read as before.

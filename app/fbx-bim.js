@@ -29,7 +29,7 @@ function findType(node, type) {
 
 export async function bimFbx(entries, { name = 'model', matrixOf = () => null, isHidden = null, lift = null, spaces = false, date = new Date(), progress = () => {} } = {}) {
   if (lift === null) { const first = entries.find((e) => e.visible !== false); lift = first ? daeLift(first, matrixOf(first.mi) || ID) : 0; }
-  const report = { elements: 0, materials: 0, models: 0, storeys: 0, triangles: 0 };
+  const report = { elements: 0, materials: 0, models: 0, storeys: 0, triangles: 0, skipped: { spaces: 0, hidden: 0, noShape: 0 } };
   const matOf = new Map(), materials = [];
   const material = (color) => {
     const a = Math.round((color[3] ?? 1) * 100) / 100;
@@ -79,8 +79,8 @@ export async function bimFbx(entries, { name = 'model', matrixOf = () => null, i
     for (const [key, parts] of runs) {
       const id = key - keyBase;
       const cls = M.classOf.get(id) || 'IfcBuildingElementProxy';
-      if (cls === 'IfcSpace' && !spaces) continue;
-      if (isHidden && isHidden(key)) continue;
+      if (cls === 'IfcSpace' && !spaces) { report.skipped.spaces++; continue; }
+      if (isHidden && isHidden(key)) { report.skipped.hidden++; continue; }
       const ln = line(id) || {};
       const nm = str(ln.Name) || cls + (str(ln.Tag) ? ' ' + str(ln.Tag) : '');
       const pos = [], nrm = [], idx = [], triMat = [], used = [];
@@ -102,7 +102,7 @@ export async function bimFbx(entries, { name = 'model', matrixOf = () => null, i
         vo += r.vn;
         report.triangles += r.tn;
       }
-      if (!vo) continue;
+      if (!vo) { report.skipped.noShape++; continue; }
       const mesh = { id: 'e' + e.mi + '_' + id, name: nm, positions: pos, normals: nrm, indices: idx, triMaterial: used.length > 1 ? triMat : undefined };
       meshes.push(mesh);
       elementNodes.push({ sid: M.storeyOf?.get(id) ?? 'none', node: { name: nm, mesh: mesh.id, materials: used } });

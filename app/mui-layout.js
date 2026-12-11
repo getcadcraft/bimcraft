@@ -4,6 +4,7 @@
  * mountMuiLayout(ctx) is called once by mountModel(); ctx carries what the closure shared with this code: values by name, and
  * accessors for the variables mountModel() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
+import { viewCrop } from './plan-turn.js';   // MW.246
 import { PlanView } from './model-planview.js';
 import { rclickIds, openRclickMenu } from './rclick-menu.js';
 import { t } from './i18n.js';
@@ -26,6 +27,8 @@ export function mountMuiLayout(ctx) {
     if (!MS.pv) {
       MS.pv = new PlanView(ui.canvas, { move: onMove, click: onClick, dblclick: onDbl, down: onDown, up: onUp, leave: () => { S.last = null; S.hover = null; host.coords?.()?.plan(null, ctx.level(), S.planM); host.coords?.()?.dodge?.(null); drawOverlay(); }, contextmenu: (p, e) => onContext(e, 'plan', MS.pv.hit(e.clientX, e.clientY)) });
       MS.pv.padBottom = 40;   // the status line
+      MS.pv.lookOf = () => { const vl = window.bimcraftViewLooks, k = vl?.openKey?.(); return k && vl ? vl.legendFor(k) : window.bimcraftColor?.legend?.() || null; };   // MW.63: the Color tab's look fills the plan too
+      window.addEventListener('bimcraft-look', () => MS.pv?.render());
       // the Draw bar changes height with the tool; content it now covers is brought back into view (only a plan you have not moved)
       MS.pv.barBoxFn = () => { const c = ui.canvas.getBoundingClientRect(), b = ui.bar.getBoundingClientRect(); return b.width > 0 ? { w: b.right - c.left + 12, h: b.bottom - c.top + 12 } : null; };
       if (ui.bar) new ResizeObserver(() => { if (MS.pv && !MS.pv.userMoved && S.on && MS.pv.outsideView()) requestAnimationFrame(() => fitPlan()); }).observe(ui.bar);
@@ -51,7 +54,7 @@ export function mountMuiLayout(ctx) {
     const wall = keys.length === 1 && (S.data?.walls || []).some((w) => kb() + w.id === keys[0]);
     let allPinned = false;
     try { const p = window.bimcraftModify?.pinState?.(); allPinned = !!p && p.n > 0 && p.pinned === p.n; } catch (err) { allPinned = false; }
-    const ids = rclickIds({ onObject: on, wall, allPinned, where });
+    const ids = rclickIds({ onObject: on, wall, allPinned, where, extra: window.bimcraftOpeningChange?.rclick(e, where) || [] });   // MW.266
     const m = openRclickMenu({ x: e.clientX ?? 0, y: e.clientY ?? 0, ids, kind: on ? 'object' : 'empty', label: t(on ? 'rclick.aria.object' : 'rclick.aria.empty'), run: (id) => window.ccInput?.run(id) });
     return !!m;
   }
@@ -105,7 +108,7 @@ export function mountMuiLayout(ctx) {
     if (b.width > 0 && b.width < c.width * 0.7) { MS.pv.padLeft = b.right - c.left + 12; MS.pv.padTop = Math.max(0, b.top - c.top) + 12; MS.pv.barBox = { w: MS.pv.padLeft, h: b.bottom - c.top + 12 }; }
     else { MS.pv.padLeft = 0; MS.pv.padTop = Math.max(0, b.bottom - c.top) + 12; MS.pv.barBox = null; }
     const cr = S.data && S.level !== null ? viewRange().crop : null;   // 0.6 DC.117: a cropped view fits its crop
-    MS.pv.fit(cr ? { x0: cr[0], y0: cr[1], x1: cr[2], y1: cr[3] } : undefined);
+    if (cr) { const c = viewCrop(cr, MS.pv.turn); MS.pv.fitPage({ x0: c[0], y0: c[1], x1: c[2], y1: c[3] }); } else MS.pv.fit();   // MW.246: the crop is square to the page
   }
 
   return { canDraw, show, stackSplit, syncLayoutGroup, applyLayout, viewMode, splitAt, fitPlan, onContext };

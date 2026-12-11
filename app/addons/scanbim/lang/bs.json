@@ -76,5 +76,10 @@
   "preview.label": "Prikaži prijedloge skeniranja",
   "preview.clear": "Obriši prijedloge skeniranja",
   "accept.label": "Zidovi, otvori i podovi iz skeniranja",
-  "disclaimer": "Ovo su prijedlozi iz skeniranja, za provjeru u odnosu na zgradu. Čitaju se samo pravougaone prostorije. Sjenka u skeniranju izgleda kao otvor, a zid viđen s jedne strane nema mjerljivu debljinu. Nije geodetsko snimanje."
+  "disclaimer": "Ovo su prijedlozi iz skeniranja, za provjeru u odnosu na zgradu. Čitaju se samo pravougaone prostorije. Sjenka u skeniranju izgleda kao otvor, a zid viđen s jedne strane nema mjerljivu debljinu. Nije geodetsko snimanje.",
+  "act.proposeall": "Predloži svaki sprat",
+  "sec.ceilings": "Plafoni",
+  "col.ceiling": "Plafon",
+  "done.proposeall": "Pročitano spratova: {n}. Predloženo: {w} zidova, {o} otvora, {f} podova i {c} plafona. Ništa još nije nacrtano.",
+  "all.note": "Označeno „Prihvati” crta sve spratove ({n}) u jednom koraku poništavanja. Odaberi sprat iznad da provjeriš njegove prijedloge."
 }

@@ -20,6 +20,7 @@
 import { runEdges } from './ifc-vis.js';
 import { mul4, inv4 } from './ifc-util.js';
 import { wallMap } from './model-arcs.js';   // 0.6 round 2 (bim-comforts_PART_2): curved walls
+import { atCut } from './opening-heads.js';   // MW.266
 import { pointInRing as inPoly } from './geom2d.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 export { inPoly };
 
@@ -35,7 +36,7 @@ export function viewerToPlan(C, storeyWorldMm) {
  * give their feature edges instead (30°), flattened; with `top` (0.6 DF.19, a view range), elements wholly above the cut and
  * starting under `top` give theirs as `above` (drawn dashed: overhead). → { cut, below, above, bounds: { x0, y0, x1, y1 } | null }
  */
-export function planCut(model, { M, storey, cutZ = 1200, skip = null, depth = 50, bottom = 0, top = null, edges = true } = {}) {
+export function planCut(model, { M, storey, cutZ = 1200, skip = null, depth = 50, bottom = 0, top = null, edges = true, welds = false } = {}) {
   const cut = new Map(), below = new Map(), above = new Map();
   const bb = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
   const grow = (x, y) => { if (x < bb.x0) bb.x0 = x; if (x > bb.x1) bb.x1 = x; if (y < bb.y0) bb.y0 = y; if (y > bb.y1) bb.y1 = y; };
@@ -77,7 +78,29 @@ export function planCut(model, { M, storey, cutZ = 1200, skip = null, depth = 50
       }
     }
   }
-  return { cut, below, above, bounds: Number.isFinite(bb.x0) ? bb : null };
+  // 0.14: weld lines (ifc-welds.js), when asked for: those in the view range, whole, by the same heights as elements
+  const welded = new Set();
+  for (const b of (welds && model.markers) || []) {
+    if (b.storey !== storey) continue;
+    const L = b.lines, P = L.positions;
+    for (let r = 0; r < L.ids.length; r++) {
+      const key = L.ids[r];
+      if (skip?.has(key)) continue;
+      let zmin = Infinity, zmax = -Infinity;
+      const seg = [];
+      for (let i = L.s0[r] * 6, end = (L.s0[r] + L.sn[r]) * 6; i < end; i += 3) {
+        const x = P[i], y = P[i + 1], z = P[i + 2], h = M[2] * x + M[6] * y + M[10] * z + M[14];
+        if (h < zmin) zmin = h; if (h > zmax) zmax = h;
+        seg.push(M[0] * x + M[4] * y + M[8] * z + M[12], M[1] * x + M[5] * y + M[9] * z + M[13]);
+      }
+      const into = zmin <= cutZ && zmax > bottom - depth ? below : top !== null && zmin > cutZ && zmin < top ? above : null;
+      if (!into) continue;
+      const keep = [];
+      for (let i = 0; i < seg.length; i += 4) if (Math.hypot(seg[i + 2] - seg[i], seg[i + 3] - seg[i + 1]) > 0.5) { keep.push(seg[i], seg[i + 1], seg[i + 2], seg[i + 3]); grow(seg[i], seg[i + 1]); }
+      if (keep.length) { into.set(key, Float64Array.from(keep)); welded.add(key); }
+    }
+  }
+  return { cut, below, above, welded, bounds: Number.isFinite(bb.x0) ? bb : null };
 }
 const concat = (a, b) => { const o = new Float64Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; };
 
@@ -145,8 +168,9 @@ export function wallPieces(wall, poly, openings = [], cutZ = 1200) {
   // a curved wall: along its arc and across it (polar), so openings are cut along the radius as in 3D
   if (wall.bulge) ({ toL, toW } = wallMap(wall));
   let pieces = [poly.map(toL)];
-  for (const o of openings) {
-    if (!(o.width > 0) || cutZ < o.sill || cutZ > o.sill + o.height) continue;   // both above the level's floor
+  for (const raw of openings) {
+    const o = raw.head ? atCut(raw, cutZ) : raw;   // MW.266: a shaped head is as wide as it is at the cut
+    if (!o || !(o.width > 0) || cutZ < o.sill || cutZ > o.sill + o.height) continue;   // both above the level's floor
     if (o.kind === 'niche') {   // MW.46: the outline steps in by the depth over the niche's width (a straight wall only)
       if (wall.bulge) continue;
       const next = [];

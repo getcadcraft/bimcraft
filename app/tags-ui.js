@@ -191,7 +191,7 @@ export function mountTags(host) {
       const val = el('input', { type: 'text', className: 'bc-input', value: r.value, 'aria-label': t('sx.su915.sch.value') });
       val.addEventListener('change', () => { r.value = val.value; render(); });
       return el('div', { className: 'bc-find-rule', 'data-sx-sch-filter': String(i) }, fieldSel(r.field, (v) => { r.field = v; render(); }), op, ['has', 'hasnot'].includes(r.op) ? null : val,
-        el('button', { type: 'button', className: 'bc-forget', title: t('sx.su915.sch.remove'), 'aria-label': t('sx.su915.sch.remove'), onClick: () => { S.filters.splice(i, 1); render(); } }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' })));
+        el('button', { type: 'button', className: 'bc-forget btn-icon-cc', title: t('sx.su915.sch.remove'), 'aria-label': t('sx.su915.sch.remove'), onClick: () => { S.filters.splice(i, 1); render(); } }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' })));
     });
     const scope = el('select', { className: 'select-cc', 'data-sx-sch-scope': '' }, el('option', { value: 'all' }, t('sx.su915.sch.all')), el('option', { value: 'pick' }, t('sx.su915.sch.pick')));
     scope.value = S.scope; scope.addEventListener('change', () => { S.scope = scope.value; render(); });

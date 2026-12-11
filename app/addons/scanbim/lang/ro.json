@@ -76,5 +76,10 @@
   "preview.label": "Afișare propuneri din scanare",
   "preview.clear": "Ștergere propuneri din scanare",
   "accept.label": "Pereți, goluri și planșee dintr-o scanare",
-  "disclaimer": "Sunt propuneri dintr-o scanare, de verificat față de clădire. Sunt citite doar încăperile ortogonale. O umbră în scanare arată ca un gol, iar un perete văzut dintr-o singură parte nu are grosime măsurabilă. Nu este un releveu."
+  "disclaimer": "Sunt propuneri dintr-o scanare, de verificat față de clădire. Sunt citite doar încăperile ortogonale. O umbră în scanare arată ca un gol, iar un perete văzut dintr-o singură parte nu are grosime măsurabilă. Nu este un releveu.",
+  "act.proposeall": "Propune toate etajele",
+  "sec.ceilings": "Tavane",
+  "col.ceiling": "Tavan",
+  "done.proposeall": "{n} etaje citite: {w} pereți, {o} goluri, {f} planșee și {c} tavane propuse. Nimic nu este desenat încă.",
+  "all.note": "Cu Acceptare bifată, toate cele {n} etaje sunt desenate într-un singur pas de anulare. Alegeți un etaj de mai sus pentru a verifica propunerile sale."
 }

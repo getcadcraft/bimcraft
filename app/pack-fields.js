@@ -52,7 +52,7 @@ export const stageLine = (stage, names, t) => (stage && names?.[stage] ? names[s
 
 /** tables = doc-fields.js figureTables(): [{ head, lines: [{ cells, ids, cellIds }] }]; guidOf(key) → GlobalId | ''. */
 export function figuresCsv(tables, guidOf, words = {}) {
-  const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const out = [[words.table || 'Table', words.row || 'Row', words.column || 'Column', words.figure || 'Figure', words.elements || 'GlobalIds']];   // i18n-ignore: defaults; the page passes its words
   tables.forEach((tb, ti) => tb.lines.forEach((l, ri) => {
     const whole = (l.ids || []).map(guidOf).filter(Boolean);

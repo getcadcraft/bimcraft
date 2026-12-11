@@ -29,6 +29,20 @@ A **linked model** is shown in the 3D view and cut on your plans, but it is neve
 - {{ui:Unload}} hides it and frees the memory; the link stays in your model. {{ui:Load…}} shows it again (you choose the file: a browser cannot open a file by its name on its own).
 - The × removes the link from your model.
 
+## How a link looks in each view
+
+Each link has a look for each view, so an architect's model can sit as a quiet gray background on your plans, be bold in a section, and be off in a detail view. The look is display only: the linked file is not changed, and the lighting check and loads still read its rooms when it is hidden or pale.
+
+- {{ui:Look…}} on the link's row opens the choices: **As is**, **Pale** (the link's lines mixed toward the paper), **One color**, or **One color and one pen** (every line of the link in that color and width). **See-through in 3D** ghosts the link in the 3D view.
+- **Line weights**: choose **Table by kind** and give a pen width in millimetres for walls, floors and slabs, columns and beams, doors and windows, stairs, services and everything else. Kinds you leave empty keep the model's pens. The table applies to the lines of the plan cut.
+- The eye on the row shows or hides the link in the current view only. A badge on the row says that this view has a look of its own.
+- {{ui:Use in this view}} keeps the look for the view you are in; {{ui:Copy this look to…}} keeps it for the views you tick; {{ui:Make it the default for this link}} writes it into the link itself, so it travels with the IFC and a view with no look of its own shows the link that way. A link with no default is shown as is.
+- Plans, sheets, print and PDF follow what the view shows. Looks per view are kept in the model file (CadCraft_LinkLooks); the default is in CadCraft_Links.
+
+:::note
+This build applies the look in plan views and on their sheets and PDF. Sections, elevations, the 3D view and the DXF and DWG layers keep showing a link as is for now.
+:::
+
 ## What you should see
 
 - In your IFC file: an IfcDocumentReference for each link (the file's name), related to the project, and where it goes in the project's property set CadCraft_Links. Opening your model again lists its links as **Not loaded** until you load them.

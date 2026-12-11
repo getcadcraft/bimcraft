@@ -6,7 +6,7 @@
  */
 import { Viewer3D } from './viewer3d.js';
 import * as paintLib from './paint-bim.js';
-import { t } from './i18n.js';
+import { t, pending, preload } from './i18n.js';
 import { threeCubeOptions } from './m3d/viewcube-three.js';
 import { mountCoords } from './coords-ui.js';
 import { readLevels } from './model-levels.js';
@@ -76,6 +76,7 @@ export function mountIfcOpen(ctx) {
       ST.ifc = await IfcModel.create(WebIFC);
     }
     ensureViewer();
+    const words = preload(pending()).catch(() => {});   // the panels' strings come while the file is read, not by blocking requests after it
     status(t('ifc.reading'));
     await frame();
     const t0 = performance.now();
@@ -94,6 +95,8 @@ export function mountIfcOpen(ctx) {
     try { ST.model = await ST.ifc.load(data, (done, total) => { status(t('ifc.building', { done, total })); }, { transfer, onPieces }); }
     catch (e) { ST.viewer.previewEnd(); ui.canvasWrap.hidden = was.canvas; ui.empty.hidden = was.empty; throw e; }
     ST.refC = [...ST.ifc.api.GetCoordinationMatrix(ST.model.modelID)];
+    ST.viewer.refC = ST.refC; ST.viewer.docTag = (ST.viewer.docTag || 0) + 1;   // the Point clouds add-on places its cloud in the model's own coordinates (the view re-centers them)
+    await words;
     await frame();
     showStage('ifc');
     ST.mode = 'ifc';
@@ -138,6 +141,7 @@ export function mountIfcOpen(ctx) {
     ctx.renderFind();
     ST.clashRun?.stop?.(); ST.clashRes = null; ST.clashAt = -1; ST.clashMsg = '';
     ST.auditUi?.changed();   // 0.10 BK.65: another model: the last audit's findings go
+    ST.dashUi?.changed();   // MW.576
     ST.lodUi?.changed();   // 0.10 bim-lod-10
     ST.checkRes = null;
     ST.checksArmed = false; ST.checksSrc?.clear(); ST.adviceSrc?.invalidate(); ctx.syncAccepted();   // 0.7.1 → 0.8: another model, its own problems and accepted list (from its IFC)
@@ -148,6 +152,7 @@ export function mountIfcOpen(ctx) {
     if (ui.qtoSec) ui.qtoSec.hidden = false;
     ctx.renderQto();
     ctx.fdClear(true);
+    ST.fdFromFile?.();   // MW.258: tasks carried by the file (IfcWorkSchedule)
     if (ui.fdSec) ui.fdSec.hidden = false;
     ctx.renderFd();
     if (ui.clashSec) ui.clashSec.hidden = false;
@@ -166,6 +171,7 @@ export function mountIfcOpen(ctx) {
     ST.workspace?.opened();
     ST.coordsUi?.modelChanged();   // 0.6 DF.15
     ST.linksUi?.modelChanged();   // 0.6 DF.21: the model's links (not loaded until their files are chosen)
+    ST.receiptUi?.opened();   // 0.14 MW.123: a model from another program shows its opening receipt
   }
 
   return { ensureViewer, openIfc };

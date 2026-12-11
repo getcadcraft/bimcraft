@@ -66,7 +66,7 @@ export function mountElementTypes(modelUi) {
   }
   /** The Type row and the Edit button of one element (kit: Properties' own helpers). */
   function typeRows(kind, x, kit) {
-    const sel = el('select', { className: 'bc-mb-select', 'data-mp-eltype': kind, 'aria-label': t('eltype.type') }, ...options(kind, x.typeKey || ''));
+    const sel = el('select', { className: 'bc-mb-select field-cc', 'data-mp-eltype': kind, 'aria-label': t('eltype.type') }, ...options(kind, x.typeKey || ''));
     if (x.typeKey && !sel.value) sel.prepend(el('option', { value: x.typeKey, selected: true }, x.typeKey));   // a type that is not in the project any more
     sel.addEventListener('change', () => swap([x.guid], sel.value, t('eltype.title.' + kind)));
     kit.field(t('eltype.type'), sel);
@@ -128,7 +128,7 @@ export function mountElementTypes(modelUi) {
   // the Type list on the tools' rows
   const addPicker = (row, kind) => {
     if (!row || row.querySelector('[data-eltype-new]')) return;
-    const s = el('select', { className: 'bc-mb-select', 'data-eltype-new': kind, 'aria-label': t('eltype.newtype'), title: t('eltype.newtype') });
+    const s = el('select', { className: 'bc-mb-select field-cc', 'data-eltype-new': kind, 'aria-label': t('eltype.newtype'), title: t('eltype.newtype') });
     s.addEventListener('change', () => { R.newType[kind] = s.value; for (const o of A.root.querySelectorAll('[data-eltype-new="' + kind + '"]')) if (o !== s) o.value = s.value; });
     row.append(el('label', {}, el('span', {}, t('eltype.type')), ' ', s));
   };

@@ -76,5 +76,10 @@
   "preview.label": "Prikaži prijedloge skeniranja",
   "preview.clear": "Ukloni prijedloge skeniranja",
   "accept.label": "Zidovi, otvori i ploče iz skeniranja",
-  "disclaimer": "Ovo su prijedlozi iz skeniranja, za provjeru na zgradi. Čitaju se samo pravokutne prostorije. Sjena u skeniranju izgleda kao otvor, a zid viđen s jedne strane nema mjerljivu debljinu. Nije geodetska snimka."
+  "disclaimer": "Ovo su prijedlozi iz skeniranja, za provjeru na zgradi. Čitaju se samo pravokutne prostorije. Sjena u skeniranju izgleda kao otvor, a zid viđen s jedne strane nema mjerljivu debljinu. Nije geodetska snimka.",
+  "act.proposeall": "Predloži sve etaže",
+  "sec.ceilings": "Stropovi",
+  "col.ceiling": "Strop",
+  "done.proposeall": "Pročitano etaža: {n}. Predloženo: zidovi {w}, otvori {o}, podovi {f}, stropovi {c}. Još ništa nije nacrtano.",
+  "all.note": "Ako je označeno „Prihvati“, sve etaže ({n}) nacrtat će se u jednom koraku poništavanja. Odaberite etažu iznad da provjerite njezine prijedloge."
 }

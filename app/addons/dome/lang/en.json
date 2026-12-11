@@ -1,4 +1,5 @@
 {
+  "@rule": "Metadata for people and agents, not a string. Never put HTML or angle-bracket tags in any value here (no <robot>, </tag> or <id>). Write a placeholder as {name}, and quote a tag name in plain quotes. The translator refuses text that looks like HTML, so such a key can never be translated.",
  "dome.name": "Dome generator",
  "dome.notice": "A drawing, take-off and first-analysis aid. It is not a structural design: the forces are linear elastic theory for an uncracked shell under simple load patterns, and nothing here is checked against your site or your local code. A licensed engineer must design and check the dome, and the local authority decides what may be built.",
  "dome.shape.help": "The diameter and the height are those of the inflated form (the outside of the foam). Foam and concrete are sprayed on its inside, so the clear inside is smaller: the result gives it. A stem wall is a straight wall under the curve, so the dome starts higher above the ground.",
@@ -279,6 +280,8 @@
  "dome.factors.help": "Load factors multiply each load before the forces are worked out. With no spec they are 1 and the forces are unfactored. A spec side add-on fills them from its code; type your own to overrule it.",
  "dome.frame.help": "A frame is a band of thicker concrete round every opening: at each side, over the head and under the sill. Leave either box at 0 for none.",
  "dome.forces.unfactored": "Unfactored: every load factor is 1. Pick a spec, or type the factors under Load factors, for factored forces.",
+ "dome.forces.unfactored.text": "Unfactored: every load factor is 1. {spec} gives its load factors for {what} as text only, with no single figure to use here; read them in the spec's rules and type the factors you choose under Load factors, for factored forces.",
+ "dome.forces.unfactored.spec": "Unfactored: every load factor is 1, and {spec} gives no load factor to use here. Type the factors under Load factors, for factored forces.",
  "dome.forces.factored": "Factored: own weight alone × {alone}; with other loads × {dead} (× {min} where it helps); snow × {snow}; wind × {wind}; earthquake × {seismic}; a floor's typed load × {live}.",
  "dome.sec.factors": "Load factors",
  "dome.f.units": "Units",
@@ -2052,6 +2055,7 @@
  "dome.dc.count": "{n} to look at. They are listed in the Design checks tab, with their buttons.",
  "dome.dc.none": "Nothing to look at. The full list is in the Design checks tab.",
  "dome.dc.kind": "concrete shell dome",
+ "dome.dc.basis": "Basis: method, the dome generator's own shell checks on this design (its starting figures, not a code)",
  "dome.dc.note": "About the design in the Dome generator tab, \"{name}\". A button here changes that design; to change the dome in the model, place it again in the Dome generator tab.",
  "dome.dc.note.unplaced": "About the design in the Dome generator tab, \"{name}\", which is not placed in this model yet, so there is nothing to show in the model.",
  "dome.pit.zonelong.title": "Floor trench {n} runs past the inside face",

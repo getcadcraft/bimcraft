@@ -261,7 +261,10 @@ export function placeGrid({ storey, axes: add }) {
 
 export function changeGridAxis(tag, ch) {
   const c = { ...ch };
-  return op((w) => {
+  return op((w) => changeGridAxisIn(w, tag, c));
+}
+/** MW.271: the body of changeGridAxis inside a running writer (line-elements.js). */
+export function changeGridAxisIn(w, tag, c) {
     const g = ownGrid(w);
     const ax = g?.axes.find((x) => x.tag === tag);
     if (!ax) refuse('model.err.grid.none');
@@ -279,7 +282,6 @@ export function changeGridAxis(tag, ch) {
     const id = writeGrid(w, g, axes, g.bubbles);
     afterGridMove(w, tag, me.tag);   // 0.9 WT.7: the walls locked to this line follow it (the lock is stored, never guessed)
     return { id, ids: [id] };
-  });
 }
 
 /**

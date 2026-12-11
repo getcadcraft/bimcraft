@@ -80,6 +80,7 @@ export async function start(sc, { root = document.body } = {}) {
   const plain = plainFromScene(THREE, sc);
   const aspect = () => Math.max(1e-3, canvas.clientWidth / Math.max(1, canvas.clientHeight));
   rt.resize(canvas.clientWidth || 1, canvas.clientHeight || 1);
+  let shownPlain = plain;   // what is drawn now: a page that hides parts (rt-livefile.js layout choices) says so with viewer.shows(), so Walk does not bump into them
   await rt.setScene(plain, sc.settings || {});
   if (sc.gi) rt.giProbes.set({ min: sc.gi.min, max: sc.gi.max, sh: b64(sc.gi.sh, Float32Array) });
   const orb = orbiter(sc.start, sc.up, 50);
@@ -94,7 +95,7 @@ export async function start(sc, { root = document.body } = {}) {
   walkBtn.onclick = () => {
     if (walker) { stopWalk(); return; }
     const c = cam();
-    walker = createWalker(walkScene(plain), { up: sc.up, eye: [c.world[12], c.world[13], c.world[14]], forward: [-c.world[8], -c.world[9], -c.world[10]] });
+    walker = createWalker(walkScene(shownPlain), { up: sc.up, eye: [c.world[12], c.world[13], c.world[14]], forward: [-c.world[8], -c.world[9], -c.world[10]] });
     walkBtn.setAttribute('aria-pressed', 'true'); status.textContent = w('walkKeys'); canvas.focus(); show();
   };
   const MAP = { w: 'forward', arrowup: 'forward', s: 'back', arrowdown: 'back', a: 'left', arrowleft: 'left', d: 'right', arrowright: 'right', e: 'up', q: 'down', shift: 'run' };
@@ -123,7 +124,9 @@ export async function start(sc, { root = document.body } = {}) {
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
-  const viewer = { rt, plain, get walker() { return walker; } };
+  // nav: the look-around buttons of a page round the viewer (rt-livefile.js): the same turn and zoom a drag and the wheel make, and back to the opening view
+  const nav = { turn(dx, dy) { stopWalk(); orb.turn(dx, dy); show(); }, zoom(f) { stopWalk(); orb.zoom(f); show(); }, reset() { stopWalk(); orb.set(sc.start, Math.max(1, R * 1.6)); show(); } };
+  const viewer = { rt, plain, redraw: show, nav, shows(p) { shownPlain = p || plain; }, get walker() { return walker; } };   // redraw(): put the camera back and draw again (a page that changes the scene, rt-livefile.js, calls it)
   globalThis.ccViewer = viewer;   // for tests
   return viewer;
 }

@@ -73,7 +73,7 @@ export function activateCad(api, host) {
     const p = await link.get('pending');
     if (!p || !(p.rows || []).length) { list.replaceChildren(el('p', {}, L('fp3d.cad.nopending'))); return; }
     list.replaceChildren(el('p', {}, L('fp3d.cad.pending')), el('ul', {}, p.rows.map((r) => el('li', { 'data-part': r.part || '' }, r.text + ' ',
-      el('button', { type: 'button', 'data-fp3d-act': 'cad-select', onclick: () => {
+      el('button', { type: 'button', class: 'btn-line btn-xs-cc', 'data-fp3d-act': 'cad-select', onclick: () => {
         const F = host.fluid(); let ids = null;
         try { const cur = F && F.readCircuitFromDrawing(api); info = cur && cur.info || info; ids = info && info.entityOfPart && info.entityOfPart[r.part]; } catch { ids = null; }
         if (ids === null || ids === undefined) { say(L('fp3d.cad.notondrawing', { part: r.part })); return; }
@@ -82,9 +82,9 @@ export function activateCad(api, host) {
   }
   const pal = host.palette({ id: 'fluid3d', title: L('fp3d.name'), icon: 'bi-box', side: 'right', render: (root) => {
     root.append(el('p', {}, L('fp3d.notice')),
-      el('div', {}, el('button', { type: 'button', 'data-fp3d-act': 'cad-send', onclick: () => send(false).catch((e) => say(String(e.message || e))) }, L('fp3d.cad.send')), ' ',
-        el('button', { type: 'button', 'data-fp3d-act': 'cad-send-run', onclick: () => send(true).catch((e) => say(String(e.message || e))) }, L('fp3d.cad.sendrun'))),
-      staleBox, status, el('h4', {}, L('fp3d.cad.from3d')), el('button', { type: 'button', 'data-fp3d-act': 'cad-refresh', onclick: () => showPending() }, L('fp3d.cad.refresh')), list);
+      el('div', {}, el('button', { type: 'button', class: 'btn-plot btn-xs-cc', 'data-fp3d-act': 'cad-send', onclick: () => send(false).catch((e) => say(String(e.message || e))) }, L('fp3d.cad.send')), ' ',
+        el('button', { type: 'button', class: 'btn-line btn-xs-cc', 'data-fp3d-act': 'cad-send-run', onclick: () => send(true).catch((e) => say(String(e.message || e))) }, L('fp3d.cad.sendrun'))),
+      staleBox, status, el('h4', {}, L('fp3d.cad.from3d')), el('button', { type: 'button', class: 'btn-line btn-xs-cc', 'data-fp3d-act': 'cad-refresh', onclick: () => showPending() }, L('fp3d.cad.refresh')), list);
     showPending();
   } });
   link.on((m) => { if (m && m.kind === 'pending') showPending(); });

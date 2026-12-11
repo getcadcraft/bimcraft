@@ -76,5 +76,10 @@
   "preview.label": "Onyesha mapendekezo ya skana",
   "preview.clear": "Futa mapendekezo ya skana",
   "accept.label": "Kuta, nafasi wazi na sakafu kutoka skana",
-  "disclaimer": "Haya ni mapendekezo kutoka skana, ya kukaguliwa dhidi ya jengo lenyewe. Vyumba vya mistari minyoofu pekee ndivyo vinavyosomwa. Kivuli kwenye skana kinaweza kuonekana kama nafasi wazi, na ukuta unaoonekana upande mmoja hauna unene unaopimika. Si upimaji."
+  "disclaimer": "Haya ni mapendekezo kutoka skana, ya kukaguliwa dhidi ya jengo lenyewe. Vyumba vya mistari minyoofu pekee ndivyo vinavyosomwa. Kivuli kwenye skana kinaweza kuonekana kama nafasi wazi, na ukuta unaoonekana upande mmoja hauna unene unaopimika. Si upimaji.",
+  "act.proposeall": "Pendekeza kila ghorofa",
+  "sec.ceilings": "Dari",
+  "col.ceiling": "Dari",
+  "done.proposeall": "{n} ghorofa zimesomwa: kuta {w}, mianya {o}, sakafu {f} na dari {c} zimependekezwa. Hakuna kilichochorwa bado.",
+  "all.note": "Kukubali alama zilizochaguliwa kutachora ghorofa zote {n} katika hatua moja ya kutendua. Chagua ghorofa hapo juu ili kukagua mapendekezo yake."
 }

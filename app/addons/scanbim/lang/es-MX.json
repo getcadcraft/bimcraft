@@ -76,5 +76,10 @@
   "preview.label": "Mostrar propuestas del escaneo",
   "preview.clear": "Quitar propuestas del escaneo",
   "accept.label": "Muros, aberturas y pisos de un escaneo",
-  "disclaimer": "Son propuestas a partir de un escaneo, para verificar contra el edificio. Solo se leen recintos rectilíneos. Una sombra en el escaneo parece una abertura, y un muro visto desde un solo lado no tiene espesor medible. No es un levantamiento."
+  "disclaimer": "Son propuestas a partir de un escaneo, para verificar contra el edificio. Solo se leen recintos rectilíneos. Una sombra en el escaneo parece una abertura, y un muro visto desde un solo lado no tiene espesor medible. No es un levantamiento.",
+  "act.proposeall": "Proponer todos los niveles",
+  "sec.ceilings": "Plafones",
+  "col.ceiling": "Plafón",
+  "done.proposeall": "{n} niveles leídos: {w} muros, {o} huecos, {f} losas y {c} plafones propuestos. Todavía no se ha dibujado nada.",
+  "all.note": "Aceptar con la casilla marcada dibuja los {n} niveles en un solo paso de deshacer. Seleccione un nivel arriba para revisar sus propuestas."
 }
