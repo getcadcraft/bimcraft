@@ -1,6 +1,6 @@
 # BimCraft for Linux
 
-BimCraft comes inside [CadCraft Studio](https://github.com/getcadcraft/studio) (all eight apps in one install) from 0.5 on; there are no separate BimCraft installers any more. Get Studio 0.13 from the [download page](https://getcadcraft.com/download#studio) or its [GitHub release](https://github.com/getcadcraft/studio/releases/tag/studio-v0.13.0). Studio ships as a `.deb` and an AppImage.
+BimCraft comes inside [CadCraft Studio](https://github.com/getcadcraft/studio) (all eight apps in one install) from 0.5 on; there are no separate BimCraft installers any more. Get Studio 0.14 from the [download page](https://getcadcraft.com/download#studio) or its [GitHub release](https://github.com/getcadcraft/studio/releases/tag/studio-v0.14.0). Studio ships as a `.deb` and an AppImage.
 
 ## File types
 
