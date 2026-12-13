@@ -10,8 +10,8 @@
  *     plan.under(p) is the underside's height over p (null outside); plan.shape / plan.barrel / plan.mansard carry the maths.
  *
  * Barrel: the outline must be a rectangle (anything else is refused, res.err.barrelrect). The arch spans the short side and
- * runs along the long one (springs 'long'), or the other way ('short'). The overhang is at the two ends only; the arch meets
- * the wall tops with no eave overhang. Mansard: a convex outline; each pitched wall gets two slopes, a lower (steep) one up to
+ * runs along the long one (springs 'long'), or the other way ('short'). The overhang is at the two ends and, for a plain barrel, along both eaves; the arch goes on past
+ * the wall tops along its tangent by the same overhang (a glazed barrel has the end overhang only). Mansard: a convex outline; each pitched wall gets two slopes, a lower (steep) one up to
  * the break height and an upper one above it; a gable or "none" wall gets no slope and is filled up to the roof.
  */
 import { barrelRoof, isRectangle, glazedPanes } from './res-roofcurved.js';
@@ -33,7 +33,7 @@ export const shapeText = (s) => (s ? JSON.stringify([s.kind, s.rise, s.springs, 
 
 export function shapedGeometry(outline, kinds, shape, { thickness = 200, plate = 0, overhang = 0 } = {}) {
   if (!shape) return { error: 'model.err.roofshape' };
-  return shape.kind === 'barrel' ? barrelGeometry(outline, kinds, shape, thickness, plate, overhang) : mansardGeometry(outline, kinds, shape, thickness, plate);
+  return shape.kind === 'barrel' ? barrelGeometry(outline, kinds, shape, thickness, plate, overhang) : mansardGeometry(outline, kinds, shape, thickness, plate, overhang);
 }
 
 const base = (outline, kinds, shape, thickness, plate) => ({ eave: outline, kinds, plate, thickness, lines: [], ridge: [], gables: [], fascia: [], soffit: [], shape, lengths: { ridge: 0, hip: 0, valley: 0, eave: 0, rake: 0 } });
@@ -56,7 +56,8 @@ function barrelGeometry(P, kinds, shape, thickness, plate, ov) {
   // glazed: one facet to a pane across the arch, so each pane is flat between its bars
   let curves = 16, glass = null;
   const length = runX ? W : H, span = runX ? H : W;
-  const b0 = barrelRoof(Q, { rise: shape.rise, along: runX ? 'x' : 'y', thickness, curves });
+  const ext = Math.max(0, ov);
+  const b0 = barrelRoof(Q, { rise: shape.rise, along: runX ? 'x' : 'y', thickness, curves, eave: glz ? 0 : ext });   // MW.613: the arc runs on past the eaves by the overhang (a glazed barrel keeps its ends only)
   if (b0.error) return b0;
   if (glz) {
     glass = glazedPanes({ length, width: b0.arcLength, alongSpacing: shape.barsAlong, acrossSpacing: shape.barsAcross, barWidth: shape.barW });
@@ -65,21 +66,20 @@ function barrelGeometry(P, kinds, shape, thickness, plate, ov) {
     curves = glass.rows;
   }
   const b = glz ? barrelRoof(Q, { rise: shape.rise, along: runX ? 'x' : 'y', thickness, curves }) : b0;
-  const ext = Math.max(0, ov);
-  const lengthAll = length + 2 * ext, area = b.arcLength * lengthAll;
+  const spanAll = span + 2 * b.eaveRun, lengthAll = length + 2 * ext, area = (b.arcLength + 2 * b.eave) * lengthAll;
   // the eave outline: the outline pushed out by the overhang at the two ends
   const along = runX ? u : v, across = runX ? v : u;
   const mid = [o[0] + (u[0] * W + v[0] * H) / 2, o[1] + (u[1] * W + v[1] * H) / 2];
   const corner = (la, ac) => [mid[0] + along[0] * la + across[0] * ac, mid[1] + along[1] * la + across[1] * ac];
-  const eave = [corner(-lengthAll / 2, -span / 2), corner(lengthAll / 2, -span / 2), corner(lengthAll / 2, span / 2), corner(-lengthAll / 2, span / 2)];
+  const eave = [corner(-lengthAll / 2, -spanAll / 2), corner(lengthAll / 2, -spanAll / 2), corner(lengthAll / 2, spanAll / 2), corner(-lengthAll / 2, spanAll / 2)];
   // wind them anticlockwise as the plan expects
   if (((eave[1][0] - eave[0][0]) * (eave[2][1] - eave[1][1]) - (eave[1][1] - eave[0][1]) * (eave[2][0] - eave[1][0])) < 0) eave.reverse();
   const plan = base(P, kinds, shape, thickness, plate);
   plan.kind = 'barrel';
   plan.eave = eave;
   plan.barrel = { ...b, runX, frame: { o, u, v }, length: lengthAll, wallLength: length, mid, along, across, glass };
-  plan.faces = [{ poly: eave, edge: -1, o: eave[0], u: along, n: across, c: 0, start: plate, slope: 0, pitch: Math.acos(Math.min(1, span / b.arcLength)) / D2R }];
-  plan.projected = span * lengthAll;
+  plan.faces = [{ poly: eave, edge: -1, o: eave[0], u: along, n: across, c: 0, start: plate, slope: 0, pitch: Math.acos(Math.min(1, spanAll / (b.arcLength + 2 * b.eave))) / D2R }];
+  plan.projected = spanAll * lengthAll;
   plan.area = area;
   plan.top = plate + b.rise + thickness;
   plan.under = (p) => { const z = b.underside(loc(p)); return z === null ? null : plate + z; };
@@ -91,6 +91,16 @@ function barrelGeometry(P, kinds, shape, thickness, plate, ov) {
   plan.lengths = { ridge: lengthAll, hip: 0, valley: 0, eave: 2 * lengthAll, rake: 0 };
   // strips across the arch, one per facet: a wall that attaches to the roof breaks its top where it crosses each strip's edge
   plan.polys = b.section.slice(0, -1).map((q, i) => { const q2 = b.section[i + 1]; return [corner(-lengthAll / 2, q[0]), corner(lengthAll / 2, q[0]), corner(lengthAll / 2, q2[0]), corner(-lengthAll / 2, q2[0])]; });
+  // MW.613: the two long eaves, level runs the gutters follow (no board: board false). `edge` is the outline edge of the same side, so a picked edge means the same wall
+  const tv = thickness / Math.max(0.2, Math.cos(b.halfAngle * D2R)), zEave = plate + b.zEdge - b.eaveDrop + tv;
+  for (let i = 0; i < 4; i++) {
+    const p = eave[i], q = eave[(i + 1) % 4], L = Math.hypot(q[0] - p[0], q[1] - p[1]), uu = [(q[0] - p[0]) / L, (q[1] - p[1]) / L];
+    if (Math.abs(uu[0] * along[0] + uu[1] * along[1]) < 0.999) continue;
+    const mid2 = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+    let best = 0, bd = Infinity;
+    P.forEach((a, k) => { const c = P[(k + 1) % 4], d = Math.hypot((a[0] + c[0]) / 2 - mid2[0], (a[1] + c[1]) / 2 - mid2[1]); if (Math.abs((c[0] - a[0]) * along[1] - (c[1] - a[1]) * along[0]) < 1e-6 * Math.hypot(c[0] - a[0], c[1] - a[1]) && d < bd) { bd = d; best = k; } });
+    plan.fascia.push({ kind: 'eave', edge: best, a: [p[0], p[1], zEave], b: [q[0], q[1], zEave], n: [-uu[1], uu[0]], len: L, board: false });
+  }
   plan.arcLength = b.arcLength;
   plan.glazedArea = glass ? glass.area * (b.arcLength / (b.arcLength)) : 0;
   return plan;
@@ -121,7 +131,7 @@ function isConvex(P) {
   return true;
 }
 
-function mansardGeometry(P, kinds, shape, thickness, plate) {
+function mansardGeometry(P, kinds, shape, thickness, plate, ov = 0) {
   const { lower, upper, brk } = shape;
   if (!(lower > 1 && lower < 89.5) || !(upper > 1 && upper < 89.5)) return { error: 'model.err.pitch' };
   if (!(upper < lower)) return { error: 'res.err.mansardpitch' };
@@ -150,9 +160,16 @@ function mansardGeometry(P, kinds, shape, thickness, plate) {
     planes.push({ edge: i, seg: 0, s: tl, pitch: lower, g: [tl * e.n[0], tl * e.n[1]], h: -tl * off });
     planes.push({ edge: i, seg: 1, s: tu, pitch: upper, g: [tu * e.n[0], tu * e.n[1]], h: brk - run1 * tu - tu * off });
   }
+  // MW.613: the eave overhang: the outline pushed out by `ov` on every pitched wall (gable and flush walls stay), and the lower slope runs on down past the wall line
+  let Po = P;
+  if (ov > 0) {
+    const bx = [Math.min(...xs) - ov - 1, Math.min(...ys) - ov - 1, Math.max(...xs) + ov + 1, Math.max(...ys) + ov + 1];
+    Po = [[bx[0], bx[1]], [bx[2], bx[1]], [bx[2], bx[3]], [bx[0], bx[3]]];
+    for (let i = 0; i < n; i++) { const e = E[i], off = kinds[i]?.kind === 'pitch' ? ov : 0; Po = clipHalf(Po, -e.n[0], -e.n[1], -dot(e.n, e.a) + off); }
+  }
   const faces = [];
   for (const a of planes) {
-    let poly = P.slice();
+    let poly = Po.slice();
     for (const b of planes) {
       if (b === a) continue;
       poly = clipHalf(poly, a.g[0] - b.g[0], a.g[1] - b.g[1], b.h - a.h);
@@ -167,9 +184,10 @@ function mansardGeometry(P, kinds, shape, thickness, plate) {
   plan.kind = 'mansard';
   plan.faces = faces;
   plan.mansard = { run1, brk, lower, upper };
-  plan.projected = areaOf(P);
+  plan.projected = areaOf(Po);
+  plan.eave = Po;
   plan.area = faces.reduce((s, f) => s + areaOf(f.poly) / Math.cos(f.pitch * D2R), 0);
-  plan.under = (p) => (inConvex(p, P) ? plate + Math.max(0, Math.min(...planes.map((q) => q.g[0] * p[0] + q.g[1] * p[1] + q.h))) : null);
+  plan.under = (p) => { if (!inConvex(p, Po)) return null; const z = Math.min(...planes.map((q) => q.g[0] * p[0] + q.g[1] * p[1] + q.h)); return plate + (inConvex(p, P) ? Math.max(0, z) : z); };   // past the wall line the eave drops below the plate
   plan.top = plate + Math.max(...P.map((p) => plan.under(p) || 0).concat([0])) + thickness;
   let top = 0;
   for (let i = 0; i <= G; i++) for (let j = 0; j <= G; j++) { const p = [x0 + (x1 - x0) * i / G, y0 + (y1 - y0) * j / G]; const z = plan.under(p); if (z !== null && z - plate > top) top = z - plate; }
@@ -182,6 +200,20 @@ function mansardGeometry(P, kinds, shape, thickness, plate) {
     seen.set(k, [(seen.get(k) || [0])[0] + 1, [a[0], a[1], b[0], b[1]]]);
   }
   plan.ridge = [...seen.values()].filter(([c]) => c === 2).map(([, l]) => l);
+  // MW.613: the foot of each lower slope is a level eave run the gutters follow (a face's edge on the outline pushed out by the overhang)
+  for (const f of faces) {
+    if (f.seg !== 0) continue;
+    const e = E[f.edge], want = dot(e.n, e.a) - (kinds[f.edge]?.kind === 'pitch' ? ov : 0);
+    for (let i = 0; i < f.poly.length; i++) {
+      const p = f.poly[i], q = f.poly[(i + 1) % f.poly.length];
+      if (Math.abs(dot(e.n, p) - want) > 1 || Math.abs(dot(e.n, q) - want) > 1) continue;
+      const L = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (L < 1) continue;
+      const zf = (r) => plate + tl * (dot(e.n, r) - dot(e.n, e.a)) + thickness / Math.cos(lower * D2R);
+      const fwd = (q[0] - p[0]) * e.u[0] + (q[1] - p[1]) * e.u[1] >= 0, [a, b] = fwd ? [p, q] : [q, p];
+      plan.fascia.push({ kind: 'eave', edge: f.edge, a: [a[0], a[1], zf(a)], b: [b[0], b[1], zf(b)], n: e.n, len: L, board: false });
+    }
+  }
   plan.lengths = { ridge: 0, hip: 0, valley: 0, eave: pitched.reduce((s, i) => s + E[i].L, 0), rake: 0 };
   return plan;
 }

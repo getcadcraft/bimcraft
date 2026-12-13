@@ -189,6 +189,7 @@
   "lowvolt.read.none": "ikke kontrollert mot standarden",
   "lowvolt.read.secondary": "lest i et dokument som siterer den, ikke i standarden",
   "lowvolt.read.primary": "lest i standarden",
+  "lowvolt.read.standard": "lest i standarden",
   "lowvolt.col.board": "Tavle",
   "lowvolt.col.number": "Nr.",
   "lowvolt.col.name": "Kurs",

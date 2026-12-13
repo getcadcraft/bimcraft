@@ -163,7 +163,7 @@ export function courseWall(guid, { course, remainder = 'top' } = {}) {
     C.slice(1).forEach(({ z0, z1 }, i) => {
       const g = val(w.guid()), top = i === C.length - 2;   // the top course keeps following the level the wall went up to
       addWall(w, { storey: wall.storey, a: wall.a, b: wall.b, bulge: wall.bulge || 0, typeKey: wall.typeKey, baseOffset: wall.baseOffset + z0,
-        topLevel: top ? wall.topLevel : '', topOffset: top ? wall.topOffset : 0, height: z1 - z0, extSide: wall.extSide, justification: wall.justification, joinOff: wall.joinOff, guid: g });
+        topLevel: top ? wall.topLevel : '', topOffset: top ? wall.topOffset : 0, height: z1 - z0, extSide: wall.extSide, justification: wall.justification, joinOff: wall.joinOff, guid: g, ...(wall.ts ? { taper: { ts: wall.ts, te: wall.te, fix: wall.fix } } : {}) });   // FX.1069: a course keeps the taper
       guids.push(g);
     });
     for (const o of hosted) {

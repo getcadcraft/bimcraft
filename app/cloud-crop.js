@@ -13,9 +13,15 @@
  *   unionBounds(list of { min, max }) → { min, max } | null
  *   moveFace(crop, axis 0|1|2, side −1|+1, s) → crop   the face reaches s (metres along the box's own axis, from its middle); the other face stays
  *   encodeCrop(c) / decodeCrop(s) → text kept on a saved 3D view ("cx cy cz sx sy sz angle on hide") / crop | null (untrusted: checked)
- *   loadCrop(name) / saveCrop(name, crop)   the working box, remembered per file name in this browser
+ *   loadCrop(name) / saveCrop(name, crop)   the working box as an older build kept it: per file name in this browser (read once, to move it into the project)
+ *   readCloudCrop(w, name) → crop | null | undefined   (0.15 MW.627) the working box kept IN THE PROJECT FILE (set CadCraft_CloudCrop on the project, one row per cloud file name):
+ *       undefined = the file has no row for this cloud, null = the box was taken away on purpose
+ *   setCloudCrop(name, crop | null) → op   one change on the main undo stack: Undo and Redo of the editor move the box
  */
+import { op } from './model-ops.js';
+import { ids } from './ifc-util.js';
 export const MIN_SIZE = 0.01;
+export const CROP_PSET = 'CadCraft_CloudCrop';
 const LIMIT = 1e9;
 const KEY = 'cadcraft.cloudcrop', KEEP = 40;
 export const NO_CROP = Object.freeze({ on: false, hideInside: false, center: [0, 0, 0], size: [1, 1, 1], angle: 0 });
@@ -101,4 +107,26 @@ export function saveCrop(name, crop) {
   if (crop) all[k] = normalizeCrop(crop);
   for (const old of Object.keys(all).slice(0, -KEEP)) delete all[old];
   try { localStorage.setItem(KEY, JSON.stringify(all)); } catch (e) { /* private window: this visit only */ }
+}
+
+// ---- 0.15 MW.627: the working box lives in the project file
+const rowName = (name) => 'Crop: ' + stem(name).slice(0, 120);
+const projectOf = (w) => { try { return ids(w.api, w.mid, 'IFCPROJECT')[0] ?? null; } catch (e) { return null; } };
+export function readCloudCrop(w, name) {
+  const pj = projectOf(w);
+  if (pj == null || !stem(name)) return undefined;
+  let ps = null;
+  try { ps = w.readPset(pj, CROP_PSET); } catch (e) { ps = null; }
+  const v = ps?.[rowName(name)];
+  if (v === undefined || v === null) return undefined;
+  if (String(v).trim() === 'none') return null;
+  return decodeCrop(v) || undefined;
+}
+export function setCloudCrop(name, crop) {
+  return op((w) => {
+    const pj = projectOf(w);
+    if (pj == null || !stem(name)) throw Object.assign(new Error('pc.crop.err.project'), { key: 'pc.crop.err.project' });
+    w.upsertPset(pj, CROP_PSET, [[rowName(name), 'IFCTEXT', crop ? encodeCrop(crop) : 'none']]);
+    return { id: pj, ids: [pj] };
+  });
 }

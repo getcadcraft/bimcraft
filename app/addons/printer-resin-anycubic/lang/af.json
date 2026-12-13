@@ -3,6 +3,7 @@
   "@name": "Afrikaans",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX en PWS",
+  "open": "Anycubic PWMX- en PWS-lêers",
   "opt.flip": "Spieël die prent",
   "opt.flip.off": "Nee",
   "opt.flip.on": "Ja, links na regs",

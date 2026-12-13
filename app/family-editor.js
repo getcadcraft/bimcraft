@@ -24,6 +24,8 @@ import { valueControl, readControl } from './family-values-ui.js';
 import { symbolPanel, partsPanel, hotspotsPanel, solidExtras } from './family-editor-more.js';
 import { PIPE_SYSTEMS, DUCT_SYSTEMS, systemLabel } from './mep-model.js';
 import { FIXTURE_KINDS } from './mep/fixtures.js';
+import { materialChoices } from './mep/port-material.js';   // FX.1078
+import { specOfMaterial, isSpecMaterial } from './mep/pipe-specs.js';
 import { literal, formatNumber } from './expr.js';
 import { Viewer3D } from './viewer3d.js';
 import { toViewer } from './ifc-place.js';
@@ -338,6 +340,7 @@ export function openFamilyEditor({ root, t, units, recipe, values, starter = fal
           field('x', 'x'), field('y', 'y'), field('z', 'z'),   // i18n-ignore: axis names
           el('label', {}, el('span', {}, t('fam.ed.cdir')), select({ 'data-fe-cdir': c.id }, Object.keys(CONNECTOR_DIRS).map((d) => [d, t('fam.ed.cdir.' + DIR_KEYS[d])]), c.dir, (v) => set({ dir: v }))),
           field('size', t('fam.ed.csize')),
+          ...(c.domain === 'pipe' ? [el('label', {}, el('span', {}, t('fam.ed.cmat')), select({ 'data-fe-cmat': c.id }, materialChoices(t, (m) => { const sp = specOfMaterial(m); return sp ? t('mep.spec.mat', { name: sp.name }) : isSpecMaterial(m) ? t('mep.spec.gone') : t('mep.mat.' + m); }), c.mat || '', (v) => set({ mat: v })))] : []),
           el('label', {}, el('span', {}, t('fam.ed.cflow')), select({ 'data-fe-cflow': c.id }, [['in', t('fam.ed.cflow.in')], ['out', t('fam.ed.cflow.out')]], c.flow, (v) => set({ flow: v })))),
         el('p', { className: 'bc-fe-row' }, btn({ 'data-fe-crm': c.id }, t('fam.ed.cremove'), () => change(FE.removeConnector(E.fam, c.id)), 'bi-trash')));
     });

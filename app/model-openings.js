@@ -45,6 +45,7 @@ import { FLOOR, openingAdvice, advise } from './draw-advice.js';   // 0.10 BK.73
 import { DOOR_TYPES, WINDOW_TYPES, openingType, openingTypeName, handKind } from './opening-types.js';
 import { STYLES, familyFor, familyIndex, sizeTypeFor, evaluateFamily, bodyItems, sizeValues, evalCtx, readInstance, writeInstance, instanceValues } from './family-model.js';
 import { hostFrame, hostOffset, openingCut, wallGeom } from './model-arcs.js';
+import { taperOf, facesAt, thicknessAt } from './wall-taper.js';   // FX.1069: a wall thicker at one end: the opening takes the thickness where it stands
 import { SUNSHADE_PSET, cleanShade, shadeSolids, shadePlan } from './sunshade.js';   // 0.13 MW.113: a sunshade on a window
 import { PROJECT_PSET, refusal as projectRefusal, fitProject, projectSolids, projectPlan } from './projecting-window.js';   // 0.14 MW.153: a window standing out from its wall
 import { foreignNiche } from './niche-recess.js';   // MW.46: another program's box recess read as a niche
@@ -374,7 +375,7 @@ export function adoptLibraryOpenings(w) {
       const P = (x, y, z) => [M[0] * x + M[4] * y + M[8] * z + M[12], M[1] * x + M[5] * y + M[9] * z + M[13], M[2] * x + M[6] * y + M[10] * z + M[14]];
       const D = (x, y) => [M[0] * x + M[4] * y, M[1] * x + M[5] * y];
       const m = P(c[0], c[1], cz), along = D(...ux), across = D(...uy);
-      if (Math.abs(along[1]) > 0.02 || Math.abs(m[1]) > wall.t / 2 + 1 || m[0] < 0 || m[0] > wall.len) continue;   // across the wall, beside it or past its ends
+      if (Math.abs(along[1]) > 0.02 || (taperOf(wall) ? (m[1] > facesAt(wall, m[0]).yl + 1 || m[1] < facesAt(wall, m[0]).yr - 1) : Math.abs(m[1]) > wall.t / 2 + 1) || m[0] < 0 || m[0] > wall.len) continue;   // across the wall, beside it or past its ends
       const hand = along[0] < 0 ? 'b' : 'a', face = across[1] < 0 ? 'right' : 'left';   // the same mirrors libraryBody makes
       const offset = m[0] - f.width / 2, sill = m[2] - f.height / 2 + wall.baseOffset;
       if (fitOffset(wall, f.width, offset) === null || Math.abs(fitOffset(wall, f.width, offset) - offset) > 1) continue;
@@ -403,7 +404,7 @@ function libraryBody(w, op, host) {
   const f = op.library.frame, hb = op.hand === 'b', fr = op.face === 'right', st = f.stretch || [];
   const sx = hb ? -1 : 1, sy = fr ? -1 : 1;
   const kx = st.includes('x') ? op.width / f.width : 1, kz = st.includes('z') ? op.height / f.height : 1;
-  const ky = st.includes('y') && f.depth > 0 && host?.t > 0 ? host.t / f.depth : 1;
+  const ky = st.includes('y') && f.depth > 0 && host?.t > 0 ? openingFit(host, op).t / f.depth : 1;
   const e1 = f.turn ? [0, -1] : [1, 0], e2 = f.turn ? [1, 0] : [0, 1];   // the turn (x, y) → (y, −x)
   const z0 = (v) => (Object.is(v, -0) ? 0 : v);
   const a1 = w.dir(z0(sx * e1[0]), z0(sy * e1[1]), 0), a2 = w.dir(z0(sx * e2[0]), z0(sy * e2[1]), 0), a3 = w.dir(0, 0, 1);
@@ -435,11 +436,21 @@ export function nextMark(w, door) {
 }
 
 /** Shapes, psets and quantities of a door / window and its opening, from its parameters and the host wall. */
+/**
+ * FX.1069: the wall's thickness where an opening stands and the lateral span its cut must cover, in the opening's own axes (which sit on the
+ * middle of the opening and, in a tapered wall, on the middle between the two faces there, hostFrame): { t, c, y0, y1 }. A uniform wall: t = its
+ * thickness, c = 0, the span +-t/2, exactly as before.
+ */
+export function openingFit(host, op) {
+  if (!taperOf(host) || host.bulge) return { t: host.t, c: 0, y0: -host.t / 2, y1: host.t / 2 };
+  const m = facesAt(host, op.offset + op.width / 2), a = facesAt(host, op.offset), b = facesAt(host, op.offset + op.width), c = (m.yl + m.yr) / 2;
+  return { t: m.yl - m.yr, c, y0: Math.min(a.yr, b.yr) - c, y1: Math.max(a.yl, b.yl) - c };
+}
 function writeOpening(w, { id, opening }, op, host) {
   const type = openingType(op.typeKey) || (op.kind === 'door' ? DOOR_TYPES[0] : WINDOW_TYPES[0]);
-  const t = host.t;
+  const fit = openingFit(host, op), t = fit.t;   // FX.1069: in a tapered wall the thickness at the opening's middle (the wall's own, else)
   const cut = openingCut(host, op, PROUD);   // a curved wall: jambs along the radius
-  w.setShape(opening, [w.rep('body', 'Body', 'SweptSolid', [cut ? w.extrude(w.profile(cut), 0, op.height) : w.box(0, -t / 2 - PROUD, 0, op.width, t / 2 + PROUD, op.height)])]);
+  w.setShape(opening, [w.rep('body', 'Body', 'SweptSolid', [cut ? w.extrude(w.profile(cut), 0, op.height) : w.box(0, fit.y0 - PROUD, 0, op.width, fit.y1 + PROUD, op.height)])]);
   // 0.14 MW.153: a projecting window follows its width: when a change leaves too little room it is cut to what fits, and said so.
   // In a curved wall the settings are kept but the window is drawn flat.
   if (op.kind === 'window' && !op.library && op.project) {
@@ -656,7 +667,13 @@ export function deleteOpenings(w, guids) {
 /** After a wall's thickness (or type) changed: every opening it hosts made again for the new thickness. */
 export function regenOpenings(w, wall, all = null) {
   const list = (all || readOpenings(w)).filter((o) => o.wall === wall.id);
-  for (const o of list) writeOpening(w, { id: o.id, opening: o.openingId }, o, wall);
+  for (const o of list) {
+    {   // FX.1069: the opening sits on the middle between the faces where it stands: moved when the wall's taper changed
+      const hf = hostFrame(wall, o.offset, o.width), olp = w.api.GetLine(w.mid, o.openingId, false).ObjectPlacement.value;
+      w.movePlacement(olp, hf.x, hf.y, o.sill - wall.baseOffset, hf.ang);
+    }
+    writeOpening(w, { id: o.id, opening: o.openingId }, o, wall);
+  }
   let nn = 0;
   for (const n of readNiches(w).filter((x) => x.wall === wall.id)) {   // MW.46: a niche keeps its back when the wall's thickness changes
     try { writeNiche(w, n.id, { ...n, depth: clampDepth(wall.t, n.depth).depth }, wall); nn++; } catch (e) { /* too thin now: left as it was */ }
@@ -680,12 +697,15 @@ export function openingSymbol(op, wall) {
   const type = openingType(op.typeKey) || (op.kind === 'door' ? DOOR_TYPES[0] : WINDOW_TYPES[0]);
   const L = Math.hypot(wall.b[0] - wall.a[0], wall.b[1] - wall.a[1]) || 1;
   const u = [(wall.b[0] - wall.a[0]) / L, (wall.b[1] - wall.a[1]) / L], n = [-u[1], u[0]];
-  const P = wall.bulge ? wallGeom(wall).at : (x, y) => [wall.a[0] + u[0] * x + n[0] * y, wall.a[1] + u[1] * x + n[1] * y];   // a curved wall: along its arc
+  const fit = openingFit(wall, op), c = fit.c;   // FX.1069: a tapered wall: the symbol sits on the middle between the faces at the opening, its jambs end on the true faces
+  const P = wall.bulge ? wallGeom(wall).at : (x, y) => [wall.a[0] + u[0] * x + n[0] * (y + c), wall.a[1] + u[1] * x + n[1] * (y + c)];   // a curved wall: along its arc
   const seg = (p, q) => [p[0], p[1], q[0], q[1]];
-  const t = wall.t, s = op.face === 'right' ? -1 : 1, x0 = op.offset, x1 = op.offset + op.width, W = op.width;
-  const out = { lines: [], arcs: [], thin: [], dashed: [], poly: [P(x0, -t / 2), P(x1, -t / 2), P(x1, t / 2), P(x0, t / 2)] };
+  const t = fit.t, s = op.face === 'right' ? -1 : 1, x0 = op.offset, x1 = op.offset + op.width, W = op.width;
+  const f0 = c || taperOf(wall) ? facesAt(wall, x0) : null, f1 = f0 ? facesAt(wall, x1) : null;
+  const j0 = f0 ? [f0.yr - c, f0.yl - c] : [-t / 2, t / 2], j1 = f1 ? [f1.yr - c, f1.yl - c] : [-t / 2, t / 2];
+  const out = { lines: [], arcs: [], thin: [], dashed: [], poly: [P(x0, j0[0]), P(x1, j1[0]), P(x1, j1[1]), P(x0, j0[1])] };
   // jambs across the wall at both ends of the opening
-  out.lines.push(seg(P(x0, -t / 2), P(x0, t / 2)), seg(P(x1, -t / 2), P(x1, t / 2)));
+  out.lines.push(seg(P(x0, j0[0]), P(x0, j0[1])), seg(P(x1, j1[0]), P(x1, j1[1])));
   const ang = (v) => Math.atan2(v[1], v[0]);
   const own = op.kind === 'door' ? kindSymbol(type, op, t, op.detail) : null;   // 0.14 MW.221: pivot, revolving, garage tracks
   if (own) {
@@ -881,8 +901,8 @@ function writeNiche(w, opening, n, host) {
     l.ObjectPlacement = w.H(w.placeAt(host.lp, n.offset, 0, n.sill - host.baseOffset, 0));
     w.write(l);
   }
-  const t = host.t, s = n.face === 'right' ? -1 : 1;
-  const y0 = s > 0 ? t / 2 - n.depth : -t / 2 - PROUD, y1 = s > 0 ? t / 2 + PROUD : -t / 2 + n.depth;
+  const s = n.face === 'right' ? -1 : 1, fm = facesAt(host, n.offset + n.width / 2);   // FX.1069: a tapered wall: its faces where the niche stands
+  const y0 = s > 0 ? fm.yl - n.depth : fm.yr - PROUD, y1 = s > 0 ? fm.yl + PROUD : fm.yr + n.depth;
   w.setShape(opening, [w.rep('body', 'Body', 'SweptSolid', [w.box(0, y0, 0, n.width, y1, n.height)])]);
   w.upsertPset(opening, NICHE_PSET, [['Width', 'IFCPOSITIVELENGTHMEASURE', round(w.u(n.width))], ['Height', 'IFCPOSITIVELENGTHMEASURE', round(w.u(n.height))],
     ['Sill', 'IFCLENGTHMEASURE', round(w.u(n.sill))], ['Depth', 'IFCPOSITIVELENGTHMEASURE', round(w.u(n.depth))], ['Face', 'IFCLABEL', n.face]]);
@@ -895,7 +915,7 @@ export function addNiche(w, { wall, offset, width, height, sill, depth, face = '
   const W = width > 0 ? width : NICHE_DEFAULT.width, H = height > 0 ? height : NICHE_DEFAULT.height, S = Number.isFinite(sill) && sill >= 0 ? sill : NICHE_DEFAULT.sill;
   if (!(W >= 50 && H >= 50)) throw Object.assign(new Error('model.err.small'), { key: 'model.err.small' });
   if (S - raised(host) + H > host.height + 1) throw Object.assign(new Error('model.err.tootall'), { key: 'model.err.tootall' });
-  const cd = clampDepth(host.t, depth);
+  const cd = clampDepth(thicknessAt(host, (Number.isFinite(offset) ? offset : (host.len - W) / 2) + W / 2), depth);
   const walls = readWalls(w);
   const off = fitNiche(host, W, H, S, Number.isFinite(offset) ? offset : (host.len - W) / 2, othersOn(w, walls, host, null));
   if (off === null) throw Object.assign(new Error('model.err.nofit'), { key: 'model.err.nofit' });
@@ -936,7 +956,7 @@ export function updateNiche(w, guid, ch = {}) {
     host = to; touched.add(to.guid);
   }
   if (n.sill - raised(host) + n.height > host.height + 1) throw Object.assign(new Error('model.err.tootall'), { key: 'model.err.tootall' });
-  const cd = clampDepth(host.t, n.depth);
+  const cd = clampDepth(thicknessAt(host, (Number.isFinite(ch.offset) ? ch.offset : cur.offset) + n.width / 2), n.depth);
   n.depth = cd.depth;
   const onSame = host.id === cur.wall;
   const off = fitNiche(host, n.width, n.height, n.sill, Number.isFinite(ch.offset) ? ch.offset : cur.offset, othersOn(w, walls, host, guid), { from: onSame && !(ch.width || ch.height || ch.sill) ? cur.offset : null });
@@ -960,7 +980,7 @@ export function nicheSymbol(n, wall) {
   const u = [(wall.b[0] - wall.a[0]) / L, (wall.b[1] - wall.a[1]) / L], nn = [-u[1], u[0]];
   const P = (x, y) => [wall.a[0] + u[0] * x + nn[0] * y, wall.a[1] + u[1] * x + nn[1] * y];
   const seg = (p, q) => [p[0], p[1], q[0], q[1]];
-  const s = n.face === 'right' ? -1 : 1, x0 = n.offset, x1 = n.offset + n.width, yf = s * wall.t / 2, yb = s * (wall.t / 2 - n.depth);
+  const s = n.face === 'right' ? -1 : 1, x0 = n.offset, x1 = n.offset + n.width, fm = facesAt(wall, (x0 + x1) / 2), yf = s > 0 ? fm.yl : fm.yr, yb = s > 0 ? fm.yl - n.depth : fm.yr + n.depth;
   const out = { lines: [], arcs: [], thin: [], dashed: [], poly: [P(x0, yb), P(x1, yb), P(x1, yf), P(x0, yf)] };
   const cut = n.cutZ;
   if (Number.isFinite(cut) && cut >= n.sill && cut <= n.sill + n.height) out.thin.push(seg(P(x0, yf), P(x1, yf)));   // the cut passes through: the step shows, the opening of it is a thin line

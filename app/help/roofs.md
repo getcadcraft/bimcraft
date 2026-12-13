@@ -3,7 +3,7 @@ title: Roofs: a pitch for each wall, gables, sheds, barrel, mansard, glazed and 
 summary: Set each wall under a roof to pitched, gable end or none, use the hip, gable and shed presets, lift the roof with the plate height, add fascia and soffit, and draw single roof planes where the automatic roof doesn't fit.
 section: tasks
 order: 20
-keywords: barrel roof, arched roof, vault, mansard roof, glazed roof, conservatory roof, glass roof, panes, glazing bars, rise, radius, change a roof, edit a roof, selected roof, roof properties, undo roof, roof, pitch, per wall, gable, gable end, shed, lean-to, hip, valley, ridge, plate height, heel, fascia, soffit, eave, rake, overhang, roof plane, porch roof, dormer, gable dormer, shed dormer
+keywords: gutter, gutters, downpipe, rainwater, eave overhang, glazing on roof planes, barrel roof, arched roof, vault, mansard roof, glazed roof, conservatory roof, glass roof, panes, glazing bars, rise, radius, change a roof, edit a roof, selected roof, roof properties, undo roof, roof, pitch, per wall, gable, gable end, shed, lean-to, hip, valley, ridge, plate height, heel, fascia, soffit, eave, rake, overhang, roof plane, porch roof, dormer, gable dormer, shed dormer
 ---
 
 ## What you'll do
@@ -44,12 +44,46 @@ Each change is one undo step. Several changes to the same box one after another 
 
 Every plane meets its wall at the plate height, so walls with different pitches keep one plate line and their eaves end at different heights, as they would be framed.
 
+## Gutters and downpipes
+
+Tick **Gutters and downpipes** in a roof's Properties to hang a gutter on the face of the fascia along every eave, with a downpipe at its low end that drops to the ground. Both are parts of the roof: they move and change with it (a new pitch, overhang, plate height or wall), are in the 3D view and in the file, and the plan shows a line along each gutter and a small square at each outlet.
+
+- **Gutter shape** and **width**: half round or box, 50 to 400 mm wide (125 mm by default).
+- **Gutter fall**: how much each gutter falls toward its outlet, in per cent (0.5 % by default, at most 5 %). Each gutter falls toward the end of its eave, where its outlet is.
+- **Downpipe shape** and **size**: round or square, 40 to 250 mm (75 mm by default).
+- **Downpipes end at**: the ground (the lowest level) or any level of the building. A level above the outlets has nothing to drop to, so no downpipe is made there.
+
+### Pick eaves and place outlets
+
+- **Eaves with a gutter**: a tick for each eave of the roof. Untick an eave to take its gutter off; pointing at a row shows that eave in the plan. At least one stays ticked.
+- **Place outlet**: click the button, then click a gutter in the plan. The outlet goes to the nearest point of the gutter; the gutter falls to it from both sides and a downpipe stands there. Esc stops. **Clear outlets** puts the outlets back at the far end of each gutter. While outlets are placed, only they get downpipes: a gutter with none of its own is drawn level and has no downpipe.
+
+### Barrel and mansard roofs
+
+A barrel roof gets a gutter along each of its two long eaves, and a mansard roof along the foot of the lower slope of each pitched wall. The gutter hangs at the end of the eave overhang, so the overhang you set is where it goes.
+
+### Keep the settings on the roof type
+
+When the roof has a type, **Keep on the roof type** saves the gutter shape, width, fall and downpipe settings with the type. New roofs of that type start with them; roofs already drawn keep their own, and you can change any roof on its own afterwards. The picked eaves and placed outlets belong to one roof and are not kept on the type.
+
+### Schedule
+
+The **Gutters and downpipes** schedule lists each roof that has them: its level, the gutter shape, the length of gutter, the outlets, the number and length of downpipes and where they end, with the totals. A click on a row picks the roof.
+
+Only level eaves get a gutter; a sloping rake edge does not. In the IFC file a gutter is an IfcPipeSegment of type GUTTER (a flow segment in IFC2X3) and a downpipe an IfcPipeSegment of type RIGIDSEGMENT, both parts of the roof. The roof keeps the totals (gutter length, outlets, downpipe length) in its CadCraft_RoofGutters set, and one {{ui:Undo}} takes a change back.
+
+Not built yet: hip corners that are not square have not been tried, and a barrel roof over an outline that is not a rectangle is not made.
+
+## Glazing on a pitched roof
+
+Tick **Glazing on planes** in the Properties of a pitched or mansard roof to make its planes panes between bars instead of tiles. **Glazed planes** is **All planes** or one plane; the others stay tiled. Type the **Bars along** and **Bars across** spacing (centre to centre), the **Bar width** and the **Bar depth**. Panes are cut to the shape of each plane, so a hip end gets smaller panes at its slanted edges. Each pane is a plate and the bars are one member of the roof; they are in the file and come back when it is opened. A plane that would need more than 400 panes is left tiled.
+
 ## Barrel roof
 
 An arched roof over a building whose outline is a rectangle.
 
 1. Click {{ui:Roof}}. In the options row set **Shape** to **Barrel** and type the **Rise** (the height of the crown above the top of the walls, for example `1.5 m`).
-2. Type the **Overhang**: on a barrel it is the overhang at the two ends only. The arch meets the tops of the walls with no eave overhang.
+2. Type the **Overhang**: on a barrel it is the overhang at the two ends and along both eaves. At each eave the arch goes on past the wall line along its own tangent, so it runs out and a little down. A half round has a vertical tangent, so it has the end overhang only, and so has a glazed barrel.
 3. Point inside the building and click.
 
 The arch spans the short side and runs along the long one. A rise of half the span is a half round; more than that is refused, because the roof would overhang the walls. Pick the roof and **Properties** gives the **Radius** worked out from the rise, the **Arch length** and the true **Area**, which is the arch length times the length. Type a **Set the radius** value to drive the rise from the radius instead, or choose **The short sides** under **Arch springs from** to run the barrel across the building the other way. The two end walls are filled up to the curve, and a wall you attach to the roof follows the curve too. Any outline that is not a rectangle is refused, with a message that says so.
@@ -62,7 +96,7 @@ Two slopes on every side: a steep lower slope and a shallower upper one.
 2. Type the **Lower pitch** (for example `70`), the **Upper pitch** (`20`) and the **Break height** (`2.4 m`, measured from the top of the walls up to where the slope changes).
 3. Point inside the building and click.
 
-The upper pitch must be shallower than the lower one, and the break must sit below the height where the lower slopes would meet. The outline must have no notches. The roof has no eave overhang. Make one side a gable under **Each wall** in **Properties**: that side gets a gable wall up to the profile and no slope. The **Ends** presets work too (gables on the short sides, for example).
+The upper pitch must be shallower than the lower one, and the break must sit below the height where the lower slopes would meet. The outline must have no notches. The **Overhang** pushes each pitched wall's eave out and the lower slope runs on down past the wall line; a gable or flush wall gets none. Make one side a gable under **Each wall** in **Properties**: that side gets a gable wall up to the profile and no slope. The **Ends** presets work too (gables on the short sides, for example).
 
 ## Glazed roof: panes between bars
 

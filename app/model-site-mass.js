@@ -43,6 +43,17 @@ function footprintOf(w, id) {
   return null;
 }
 
+/** pset property Solid (mass-options.js reshapeOption) -> [{ pts, z0, h }] or null. */
+function solidOfPset(ps) {
+  const txt = String(ps?.Solid ?? '').trim();
+  if (!txt) return null;
+  try {
+    const a = JSON.parse(txt);
+    const list = (Array.isArray(a) ? a : []).map((b) => ({ pts: (b.p || []).map((q) => [Number(q[0]), Number(q[1])]), z0: Number(b.z) || 0, h: Number(b.h) }));
+    return list.length && list.every((b) => b.pts.length >= 3 && b.pts.every((q) => q.every(Number.isFinite)) && b.h > 0) ? list : null;
+  } catch (e) { return null; }
+}
+
 export function readMasses(w) {
   const out = [];
   const levels = readLevels(w);
@@ -50,6 +61,8 @@ export function readMasses(w) {
     const ps = w.readPset(id, MASS_PSET);
     if (!ps) continue;
     let pts = footprintOf(w, id);
+    const solid = solidOfPset(ps);   // 0.14 MW.594: a mass whose faces were pulled (a faceted BREP) says its bodies here
+    if (solid) pts = solid[0].pts.map((q) => q.slice());
     if (!pts || pts.length < 3) continue;
     if (area(pts) < 0) pts = pts.reverse();
     const building = w.storeyOfId(id);
@@ -62,7 +75,7 @@ export function readMasses(w) {
     out.push({
       id, guid: val(line.GlobalId), name: val(line.Name) || '', massId: String(ps.MassId || ''), use: String(ps.Use || ''), floors: Math.round(Number(ps.Floors) || 0),
       floorHeight: (Number(ps.FloorHeight) || 0) * w.unitMm, footprint: Number(ps.FootprintArea) || 0, gfa: Number(ps.GrossFloorArea) || 0,
-      base: String(ps.BaseOnSlope || ''), parcel: String(ps.Parcel || ''), building, storeys: levels.filter((l) => mine.has(l.id)).map((l) => l.id), pts,
+      base: String(ps.BaseOnSlope || ''), parcel: String(ps.Parcel || ''), building, storeys: levels.filter((l) => mine.has(l.id)).map((l) => l.id), pts, solid,
     });
   }
   return out;

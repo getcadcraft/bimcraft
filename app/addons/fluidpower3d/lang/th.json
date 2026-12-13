@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "สาย {tag} ไม่มีความดันใช้งาน จึงไม่ได้ตรวจค่าพิกัดความดัน",
   "fp3d.hose.overRated": "สาย {tag} ทำงานที่ {work} bar สูงกว่าพิกัด {rated} bar",
   "fp3d.hose.stroke": "สาย {tag} ล้มเหลวเมื่อกระบอกสูบอยู่ที่ {where}: {why}",
+  "fp3d.hose.strokebtn": "ตรวจสอบระยะชัก",
+  "fp3d.hose.stroketip": "ตรวจสอบสายอ่อนนี้ขณะกระบอกสูบหดกลับ ยืดออกครึ่งหนึ่ง และยืดออกสุด",
   "fp3d.hose.tooShort": "สาย {tag} สั้นเกินจะถึง: ความยาวที่สั้นที่สุดคือ {need} mm แต่ขอ {have} mm",
   "fp3d.hose.twist": "สาย {tag} บิด: ข้อต่อปลายทั้งสองหมุนห่างกัน {angle} องศารอบสาย",
   "fp3d.hose.unknownFitting": "ข้อต่อปลาย \"{id}\" ไม่อยู่ในตาราง",

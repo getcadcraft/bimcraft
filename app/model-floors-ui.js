@@ -19,11 +19,13 @@ import { RAMPCUT_PSET } from './stair-ramp-cuts.js';
 import { placeRailing } from './res-railing.js';
 import { placeHalfWall, HALF_DEFAULTS } from './half-walls.js';
 import { RAMP_DEFAULTS, rampLayout, readRamps, placeRamp, changeRamp, removeRamps } from './model-ramps.js';
+import { RULE_SETS, KINDS, DRIVE_START, RULE_FIELDS, ruleSetOf, rulesFor, rampVerdict, handrailsNeeded } from './ramp-rules.js';   // 0.14 MW.344
 import { reshapeRamp } from './model-ramp-curve.js';   // 0.12.1 DOME.13: Properties can turn a straight ramp into a curved one and back
 import { ModelWriter } from './model-write.js';
 import { fmtLen, parseLen, fmtArea } from './model-units.js';
 import { el } from './ui-util.js';
 import { fallsPart } from './floor-falls-ui.js';   // 0.14 MW.152: falls to drains
+import { mountRampGrips } from './ramp-grips-ui.js';   // 0.14 MW.344: grips on a picked straight ramp
 import { mountFloorGrips } from './floor-grips-ui.js';   // 0.12.1 DOME.13 (floorgrips): corner and edge grips on a picked floor
 import { simplify, reshapeDrawnFloor, outlineProblem } from './model-floor-edit.js';
 import { outlineOf, checkOutline } from './floor-outline.js';   // 0.14 MW.490: picked walls and the check on finish
@@ -44,7 +46,7 @@ export function mountFloors(modelUi) {
     rampFoot: null,     // a curved ramp's foot (second click)
     fl: { kind: 'concrete', use: 'floor', thickness: 0, top: 0 },
     simpTol: 100,       // Properties › Simplify the outline: the tolerance, mm
-    ramp: { ...RAMP_DEFAULTS, top: 'level', dir: 'pointer', cut: true },   // dir 'pointer' (0.12.1 DOME.13): the curved ramp's way round follows the third click
+    ramp: { ...RAMP_DEFAULTS, top: 'level', dir: 'pointer', cut: true, kind: 'wheelchair', ruleSet: 'us', driveMax: DRIVE_START.driveMax },   // dir 'pointer' (0.12.1 DOME.13): the curved ramp's way round follows the third click
   };
   let A = null;
   const t = (...a) => A.t(...a);
@@ -120,7 +122,7 @@ export function mountFloors(modelUi) {
     const s = R.rampStart, r = R.ramp, above = A.levelAbove();
     const ang = Math.atan2(q[1] - s[1], q[0] - s[0]) * 180 / Math.PI;
     const toLevel = r.top === 'level' && above;
-    return { storey: levelGuid(), start: s, angle: ang, cut: r.cut, headroom: r.headroom, width: r.width, topLevel: toLevel ? above.guid : '', rise: toLevel ? 0 : r.rise, mode: r.by || 'slope', slope: r.slope, length: Math.hypot(q[0] - s[0], q[1] - s[1]) };
+    return { storey: levelGuid(), start: s, angle: ang, kind: r.kind, ruleSet: r.ruleSet, driveMax: r.driveMax, cut: r.cut, headroom: r.headroom, width: r.width, topLevel: toLevel ? above.guid : '', rise: toLevel ? 0 : r.rise, mode: r.by || 'slope', slope: r.slope, length: Math.hypot(q[0] - s[0], q[1] - s[1]) };
   }
   /** 0.12.1 DOME.13: a curved ramp from the centre (rampStart), the foot (rampFoot) and the pointer q: radius = centre to foot; way round by option or by the side of q; angle swept from the pointer when set by angle. */
   function curvedSpec(q) {
@@ -165,6 +167,9 @@ export function mountFloors(modelUi) {
       root.querySelector('[data-ramp-by]')?.addEventListener('change', (e) => { R.ramp.by = e.target.value; bindRows(); });
       root.querySelector('[data-ramp-shape]')?.addEventListener('change', (e) => { R.ramp.shape = e.target.value; R.rampStart = null; R.rampFoot = null; bindRows(); hintNow(); });
       root.querySelector('[data-ramp-dir]')?.addEventListener('change', (e) => { R.ramp.dir = e.target.value; });
+      // 0.14 MW.344: the kind (Wheelchair | Driveway | Plain) and the rule set it is checked against; a driveway starts at 1:8, the others at 1:12
+      root.querySelector('[data-ramp-kind]')?.addEventListener('change', (e) => { R.ramp.kind = e.target.value; R.ramp.slope = R.ramp.kind === 'driveway' ? DRIVE_START.slope : 12; bindRows(); });
+      root.querySelector('[data-ramp-rules]')?.addEventListener('change', (e) => { R.ramp.ruleSet = e.target.value; });
       const sl = root.querySelector('[data-ramp-slope]');
       sl?.addEventListener('change', () => { const v = Number(String(sl.value).replace(/^\s*1\s*:\s*/, '')); if (v >= 1 && v <= 50) R.ramp.slope = v; else A.host.status(t('model.err.ramp.slope'), true); bindRows(); });
     }
@@ -186,7 +191,40 @@ export function mountFloors(modelUi) {
     set('[data-ramp-by]', R.ramp.by || 'slope'); set('[data-ramp-shape]', R.ramp.shape || 'straight'); set('[data-ramp-dir]', R.ramp.dir || 'pointer');
     for (const o of root.querySelectorAll('[data-ramp-by] option')) { const off = o.value === (cv ? 'length' : 'angle'); o.hidden = off; o.disabled = off; }
     const dr = root.querySelector('[data-ramp-dir]'); if (dr) dr.closest('label').hidden = !cv;
+    set('[data-ramp-kind]', R.ramp.kind || ''); set('[data-ramp-rules]', R.ramp.ruleSet || 'us');
+    { const k = root.querySelector('[data-ramp-kind]'); if (k) k.closest('label').hidden = cv; const q = root.querySelector('[data-ramp-rules]'); if (q) q.closest('label').hidden = cv || R.ramp.kind !== 'wheelchair'; }
     const rs = root.querySelector('[data-ramp-slope]'); if (rs) rs.closest('label').hidden = (R.ramp.by || 'slope') !== 'slope';
+  }
+
+  /** 0.14 MW.344: Properties of a straight ramp: its kind, the rule set (or your own figures) and each rule's verdict, the measured and the allowed value. */
+  function rampRulesRows(r, lay, kit, run) {
+    const ratio = (k) => '1:' + Math.round(k * 10) / 10, show = (c) => (c.unit === 'ratio' ? ratio(c.measured) : L(c.measured)), showAllowed = (c) => (c.unit === 'ratio' ? ratio(c.allowed) : L(c.allowed));
+    kit.field(t('model.ramp.kind'), kit.select([['', t('model.ramp.kind.plain')], ...KINDS.map((k) => [k, t('model.ramp.kind.' + k)])], r.kind, 'data-mp-rpkind', (v) => run(v === 'driveway' ? { kind: v, slope: DRIVE_START.slope, mode: 'slope' } : v === 'wheelchair' && r.kind === 'driveway' ? { kind: v, slope: 12, mode: 'slope' } : { kind: v })));
+    if (r.kind === 'wheelchair') {
+      kit.field(t('model.ramp.rules'), kit.select(RULE_SETS.map((s) => [s.id, t(s.nameKey)]), r.ruleSet, 'data-mp-rprules', (v) => run({ ruleSet: v, own: r.own })));
+      if (r.ruleSet === 'own') {
+        const v = rulesFor(r);
+        for (const k of RULE_FIELDS) {
+          if (k === 'slope') {
+            const sl = el('input', { type: 'text', className: 'bc-input', value: '1:' + v.slope, 'data-mp-rpown-slope': '', size: 6 });
+            sl.addEventListener('change', () => { const n = Number(String(sl.value).replace(/^\s*1\s*:\s*/, '')); if (n >= 1 && n <= 50) run({ ruleSet: 'own', own: { ...r.own, slope: n } }); else { A.host.status(t('model.err.ramp.slope'), true); sl.value = '1:' + v.slope; } });
+            kit.field(t('model.ramp.rule.slope'), sl);
+          } else kit.field(t('model.ramp.rule.' + k.replace(/[A-Z]/g, (c) => '_' + c.toLowerCase())), kit.lenInput(v[k], 'data-mp-rpown-' + k, (mm) => run({ ruleSet: 'own', own: { ...r.own, [k]: mm } }), { min: 0 }));
+        }
+      }
+      kit.rows.push(el('dt', {}, t('model.ramp.rules.source')), el('dd', { className: 'bc-sub', 'data-mp-rpsource': '' }, r.ruleSet === 'own' ? t(ruleSetOf('own').sourceKey) : t(ruleSetOf(r.ruleSet).sourceKey) + '. ' + t('model.ramp.rules.planning')));
+    }
+    if (r.kind === 'driveway') {
+      const sl = el('input', { type: 'text', className: 'bc-input', value: '1:' + r.driveMax, 'data-mp-rpdrivemax': '', size: 6 });
+      sl.addEventListener('change', () => { const n = Number(String(sl.value).replace(/^\s*1\s*:\s*/, '')); if (n >= 1 && n <= 50) run({ driveMax: n }); else { A.host.status(t('model.err.ramp.slope'), true); sl.value = '1:' + r.driveMax; } });
+      kit.field(t('model.ramp.drivemax'), sl);
+      kit.field(t('model.ramp.easing'), kit.lenInput(r.easing, 'data-mp-rpeasing', (mm) => run({ easing: mm }), { min: 100 }));
+    }
+    if (!r.kind || !lay || lay.error) return;
+    const v = rampVerdict(r, lay, r.riseUsed);
+    kit.rows.push(el('dt', {}, t('model.ramp.verdict')), el('dd', { 'data-mp-rpverdict': v.ok ? 'pass' : 'fail', className: v.ok ? '' : 'bc-input-err' }, v.ok ? t('model.ramp.passes') : t('model.ramp.fails', { n: v.failed.length })));
+    for (const c of v.failed) kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-input-err', 'data-mp-rpfail': c.rule }, t('model.ramp.fail.line', { rule: t('model.ramp.rule.' + c.rule), is: show(c), allowed: showAllowed(c) })));
+    if (r.kind === 'wheelchair') kit.rows.push(el('dt', {}, t('model.ramp.rails')), el('dd', { 'data-mp-rprails': '' }, t(handrailsNeeded(rulesFor(r), r.riseUsed, r.runUsed) ? 'model.ramp.rails.yes' : 'model.ramp.rails.no')));
   }
 
   // ---- plan symbols ----
@@ -412,7 +450,8 @@ export function mountFloors(modelUi) {
           kit.rows.push(el('dt', {}, t('model.ramp.innerslope')), el('dd', { 'data-mp-rpinner': '' }, inner));
           if (lay.innerSteep && !r.steep) kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-input-err', 'data-mp-rpinnersteep': '' }, t('model.ramp.inner.steep')));
         } else kit.rows.push(el('dt', {}, t('model.ramp.run')), el('dd', { 'data-mp-rprun': '' }, t(flights === 1 ? 'model.ramp.runtext.one' : 'model.ramp.runtext', { run: L(r.runUsed), n: flights, slope: '1:' + Math.round(r.slope * 10) / 10 })));
-        if (r.steep) kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-input-err', 'data-mp-rpsteep': '' }, t('model.ramp.steep')));
+        if (r.steep && !r.kind) kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-input-err', 'data-mp-rpsteep': '' }, t('model.ramp.steep')));
+        if (!cv) rampRulesRows(r, lay, kit, run);   // 0.14 MW.344
         {   // 0.12.1 DOME.20: the cut in the floors above
           const box = el('input', { type: 'checkbox', checked: !!r.cut, 'data-mp-rpcut': '' });
           box.addEventListener('change', () => run({ cut: box.checked }));
@@ -433,6 +472,7 @@ export function mountFloors(modelUi) {
       return (ed) => { let r = null; for (const o of ops) { const r2 = o(ed); r = r ? { ...r2, journal: A.mergeJournals(r.journal, r2.journal) } : r2; } return r || { id: null, ids: [] }; };
     },
   });
+  mountRampGrips(modelUi, R);   // 0.14 MW.344
   mountFloorGrips(modelUi, R);   // 0.12.1 DOME.13: after the floors' own extension, so its picks and plan symbols come first
   if (typeof window !== 'undefined') window.bimcraftFloors = { state: R };   // for tests
   return { state: R };

@@ -52,6 +52,7 @@ export function mountSettingsFiles(ctx) {
     f('bcGeoCrs').forEach((i) => syncGeoOption(i));
     f('bcDwgStart').forEach((i) => { i.checked = i.value === ctx.settings.dwgStart; });
     f('bcPlanDrag').forEach((i) => { i.checked = i.value === (ctx.settings.planDrag || 'pan'); });   // m-1711
+    f('bcWheel2d').forEach((i) => { i.checked = i.value === (ctx.settings.wheel2d || 'auto'); });   // m-2739
     f('bcExportReview').forEach((i) => { i.checked = ctx.settings.exportReview !== false; });   // MW.329
     f('bcIdsEmbed').forEach((i) => { i.checked = ctx.settings.idsEmbed; });   // 0.7.1 71.25
     f('bcSpelling').forEach((i) => { i.checked = spellingOn(); });   // MW.404

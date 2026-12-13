@@ -189,6 +189,7 @@
   "lowvolt.read.none": "haijakaguliwa dhidi ya kiwango",
   "lowvolt.read.secondary": "imesomwa kwenye karatasi inayokitaja, si kwenye kiwango",
   "lowvolt.read.primary": "imesomwa kwenye kiwango",
+  "lowvolt.read.standard": "imesomwa kwenye kiwango",
   "lowvolt.col.board": "Ubao",
   "lowvolt.col.number": "Na.",
   "lowvolt.col.name": "Mzunguko",

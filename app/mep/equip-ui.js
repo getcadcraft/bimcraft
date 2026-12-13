@@ -13,13 +13,16 @@
  */
 import { EQUIPMENT, EQUIPMENT_KINDS, equipmentDefaults, equipmentValues, buildEquipment, portsAt, readEquipment, placeEquipment, changeEquipment, removeEquipment, npsOd } from './equipment.js';
 import { checkConnections } from './connections.js';
+import { materialChoices } from './port-material.js';   // FX.1078
+import { fanPorts, hitFan, tickOf } from './port-fan.js';   // FX.1078: ports on one spot are drawn apart on the plan
+import { specOfMaterial, isSpecMaterial } from './pipe-specs.js';
 import { removeLoose } from './loose-fittings.js';   // MW.533
 import { radiatorsFor, generatorsFor, planManifold, connectManifold } from './manifold.js';
 import { readPorts } from './ports.js';
 import { PIPE_SYSTEMS, DUCT_SYSTEMS, systemLabel, takeMepNotes } from '../mep-model.js';
 import { STEEL } from './tables.js';
 import { ModelWriter } from '../model-write.js';
-import { fmtLen, parseLen } from '../model-units.js';
+import { fmtLen, parseLen, isMetric } from '../model-units.js';
 import { el } from '../ui-util.js';
 import { ACR_MM } from './tables-acr.js';   // 0.8 SU.888 (sx-mep): refrigerant ports are ACR tube, named by OD
 import { modelFamilies, familyById } from './oem-families.js';   // 0.9.1 #1499: a manufacturer's family placed as equipment (mep/equip-more.js kind 'oem')
@@ -37,6 +40,7 @@ export function mountEquipment(modelUi, { underfloor: UFH = null } = {}) {
   const levelGuid = () => A.S.data.levels.find((l) => l.id === A.S.level)?.guid;
   const levelGuidOf = (id) => A.S.data.levels.find((l) => l.id === id)?.guid || levelGuid();
   const kindName = (k) => t('mep.eq.kind.' + k);
+  const matName = (m) => { const sp = specOfMaterial(m); return sp ? t('mep.spec.mat', { name: sp.name }) : isSpecMaterial(m) ? t('mep.spec.gone') : t('mep.mat.' + m); };
   const portName = (n) => { const k = 'mep.eq.port.' + n, s = t(k); return s === k ? n : s; };
 
   function read() {
@@ -61,28 +65,50 @@ export function mountEquipment(modelUi, { underfloor: UFH = null } = {}) {
     return { lines, arcs };
   }
 
-  /** The nearest port of this kind (pipe | duct) on the level within tol of p: { eq, port } or null. Used by mep-ui.js. */
+  const radiusOf = (q) => Math.max(30, Math.min(120, (q.size || 50) / 2));
+  /** FX.1078: the plan's mark of every port of the level: where it is drawn (fanned apart when ports of one piece share a spot, at any zoom: a mark is at least 7 px wide). Map('<eq id>#<port>' → { at, true, z, fanned, order }). */
+  let fanUnit = 0;   // the mark's half width (mm) when the plan was last drawn: the marks and what answers the pointer stay together while the view is zoomed
+  const pxMm = () => { try { return A.pv()?.pxToMm(7) || 0; } catch { return 0; } };
+  function fan(fresh = false) {
+    if (fresh || !fanUnit) fanUnit = Math.max(40, pxMm());
+    const items = [];
+    for (const e of here()) for (const q of e.ports) items.push({ id: e.id + '#' + q.name, owner: e.id, at: q.at, z: q.at[2] });
+    return fanPorts(items, fanUnit);
+  }
+  /** The nearest port of this kind (pipe | duct) on the level within tol of p: { eq, port, mark } or null. A fanned port answers to its mark, not to its true place. Used by mep-ui.js. */
   function portSnap(p, kind, tol) {
     let best = null;
+    const F = fan();
     for (const e of here()) for (const q of e.ports) {
       if (kind && q.kind !== kind) continue;
-      const d = Math.hypot(q.at[0] - p[0], q.at[1] - p[1]);
-      if (d <= tol && (!best || d < best.d)) best = { d, eq: e, port: q };
+      const f = F.get(e.id + '#' + q.name), at = f ? f.at : q.at;
+      const d = Math.hypot(at[0] - p[0], at[1] - p[1]);
+      if (d <= tol && (!best || d < best.d)) best = { d, eq: e, port: q, mark: at };
     }
     return best;
+  }
+  /** Where the mark of a port is drawn (the plan), and the tag's words for it: name, system, size, height above the level. */
+  const markOf = (e, q) => fan().get(e.id + '#' + q.name)?.at || q.at;
+  function portWords(q) {
+    const size = q.kind === 'pipe' ? (q.nominal ? (!isMetric(A.units()) ? q.nominal + '"' : 'DN' + Math.round(q.size)) : L(q.size)) : q.shape === 'round' ? 'Ø' + L(q.size) : L(q.size) + ' × ' + L(q.h || q.size);   // i18n-ignore: size marks
+    return t('mep.p3.portinfo', { name: portName(q.name), sys: systemLabel(q.kind, q.system), size, z: L(q.at[2]) });
   }
 
   function scene(sc) {
     const k = A.kb();
+    let first = true;   // the first piece of this drawing takes the zoom's mark size
     for (const e of here()) {
       const key = k + e.id, o = outline(e.built, e.x, e.y, e.rot);
       const sym = { key, lines: o.lines, thin: [], dashed: [], arcs: o.arcs, color: '--ink' };
       const xs = o.lines.flatMap((l) => [l[0], l[2]]).concat(o.arcs.flatMap((a) => [a.c[0] - a.r, a.c[0] + a.r])), ys = o.lines.flatMap((l) => [l[1], l[3]]).concat(o.arcs.flatMap((a) => [a.c[1] - a.r, a.c[1] + a.r]));
       if (xs.length) { const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys); sym.poly = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]; sym.box = [x0, y0, x1, y1]; }
       sc.symbols.push(sym);
+      const F = fan(first);
+      first = false;
       for (const q of e.ports) {
-        const open = Q.free.has(e.id + '#' + q.name), r = Math.max(30, Math.min(120, (q.size || 50) / 2));
-        sc.symbols.push({ key, lines: [], thin: [[q.at[0], q.at[1], q.at[0] + q.axis[0] * r * 1.8, q.at[1] + q.axis[1] * r * 1.8]], dashed: [], arcs: [{ c: [q.at[0], q.at[1]], r, a0: 0, a1: Math.PI * 2 }], color: open ? '--layer-orange' : '--ink-2' });
+        const open = Q.free.has(e.id + '#' + q.name), r0 = radiusOf(q), f = F.get(e.id + '#' + q.name), c = f ? f.at : q.at;
+        const r = f?.fanned ? Math.max(fanUnit * 0.8, 30) : r0;   // a fanned mark is at least ~6 px wide at this zoom; a tick joins it to its true point
+        sc.symbols.push({ key, lines: [], thin: [[c[0], c[1], c[0] + q.axis[0] * r * 1.8, c[1] + q.axis[1] * r * 1.8], ...(f?.fanned ? [tickOf(f)] : [])], dashed: [], arcs: [{ c: [c[0], c[1]], r, a0: 0, a1: Math.PI * 2 }], color: open ? '--layer-orange' : '--ink-2' });
       }
       (sc.rooms ||= []).push({ key, label: [e.tag ? e.tag : kindName(e.kind)], at: [e.x, e.y] });
     }
@@ -172,6 +198,8 @@ export function mountEquipment(modelUi, { underfloor: UFH = null } = {}) {
       const size = e.kind === 'oem' ? (q.nominal || (q.shape === 'round' ? 'Ø' + L(q.size) : L(q.size) + ' × ' + L(q.h))) : q.kind === 'pipe' && (q.system === 'refl' || q.system === 'refg') && ACR_MM[q.nominal] ? 'Ø' + ACR_MM[q.nominal] + ' (' + q.nominal + '")' : q.kind === 'pipe' ? (A.units() === 'mm' ? 'DN' + (STEEL[q.nominal]?.[3] ?? '') : q.nominal + '"') : q.shape === 'round' ? 'Ø' + L(q.size) : L(q.size) + ' × ' + L(q.h);   // i18n-ignore: size marks (0.8 SU.888 sx-mep: + the ACR mark)
       kit.rows.push(el('dt', {}, portName(q.name)), el('dd', { className: open ? 'bc-input-err' : 'bc-muted', 'data-mp-eqport': q.name },
         t(open ? 'mep.eq.port.open' : 'mep.eq.port.joined', { size, sys: systemLabel(q.kind, q.system), dir: t('mep.eq.dir.' + q.direction) })));
+      // FX.1078: the connection point may name the pipe a run started on it is made of (optional; else the system's usual material)
+      if (q.kind === 'pipe' && e.kind !== 'oem') kit.field(portName(q.name) + ' · ' + t('mep.port.mat'), kit.select(materialChoices(t, matName), e.portMats?.[q.name] || '', 'data-mp-eqportmat-' + q.name, (v) => run({ portMats: { ...(e.portMats || {}), [q.name]: v } })));
     }
     kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-sub' }, t(e.kind === 'oem' ? 'mep.oem.asplaced' : 'mep.eq.generic')));
     const pi = e.kind !== 'oem' ? EQUIPMENT[e.kind].info?.(e.values) : null;   // FX.614: chillers and the heat pump say their typical input and the clearances to keep
@@ -338,7 +366,9 @@ export function mountEquipment(modelUi, { underfloor: UFH = null } = {}) {
   const btn = A.root.querySelector('[data-mep-check]');
   if (btn && !btn.dataset.bound) { btn.dataset.bound = '1'; btn.addEventListener('click', () => { const m = btn.closest('details'); if (m) m.open = false; check(); }); }
   read(); bindRow();
-  const api = { state: Q, portSnap, check, read, npsOd };
+  /** FX.1078: every port of this kind on the level, free or not: [{ eq, port, free }] (the 3D pipe tool snaps to them). */
+  const ports3d = (kind) => here().flatMap((e) => e.ports.filter((q) => !kind || q.kind === kind).map((q) => ({ eq: e, port: q, free: Q.free.has(e.id + '#' + q.name) })));
+  const api = { state: Q, portSnap, ports3d, fan, markOf, portWords, check, read, npsOd };
   if (typeof window !== 'undefined') window.bimcraftMepEq = { ...api, api: A };   // for tests
   return api;
 }

@@ -189,6 +189,7 @@
   "lowvolt.read.none": "стандарттай харьцуулаагүй",
   "lowvolt.read.secondary": "стандартаас биш, түүнийг иш татсан бичвэрээс уншсан",
   "lowvolt.read.primary": "стандартаас уншсан",
+  "lowvolt.read.standard": "стандартаас уншсан",
   "lowvolt.col.board": "Самбар",
   "lowvolt.col.number": "№",
   "lowvolt.col.name": "Хэлхээ",

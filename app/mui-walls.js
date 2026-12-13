@@ -14,6 +14,7 @@ import { drawWalls, drawWallPath, changeWalls } from './model-ops.js';
 import { placementReference, placementPath } from './wall-placement.js';
 import { parseLen, parseTyped, fmtLen, fmtAngle } from './model-units.js';
 import { fitOffset } from './model-openings.js';
+import { taperedRow, freeFacePoints } from './wall-taper.js';   // FX.1069: the thickness grips' preview
 
 export function mountMuiWalls(mc) {
   const { MS, root, ui, S, exts, extTool, commit, host, mergeJournals } = mc;
@@ -300,23 +301,25 @@ export function mountMuiWalls(mc) {
     if (S.hover && S.drag?.kind === 'opening') mc.openingPreview(S.hover, { ...S.drag.op }, o);
     // the picked wall's grips; while one is dragged, the wall where it would go (joined to the others) and its length
     const gw = S.tool === 'select' && !isDraftingId(S.callout) ? mc.gripWall() : null;
-    if (gw) o.grips = mc.gripsOf(gw).map((g) => ({ p: g.p, kind: g.end === 'mid' || g.end === 'bend' ? 'mid' : 'end' }));
+    if (gw) o.grips = mc.gripsOf(gw).map((g) => ({ p: g.p, kind: g.end === 'mid' || g.end === 'bend' || g.end === 'ta' || g.end === 'tb' ? 'mid' : 'end' }));
     // 0.6 round 2: a wall drawn on a face shows that face (its location line) dashed when picked
     if (gw && gw.justification && gw.justification !== 'center') { const ll = locationLine(gw), pts = flatPoly([[...ll.a, ll.bulge], ll.b]); for (let i = 0; i + 1 < pts.length; i++) o.dashed.push([...pts[i], ...pts[i + 1]]); if (ll.bulge) o.dashed.push([...pts[pts.length - 1], ...ll.b]); }
     if (S.drag?.kind === 'grip' && S.drag.at) {
       const m = S.drag.at, w = S.drag.wall;
-      const walls = mc.wallsHere().filter((x) => x.guid !== w.guid).map((x) => ({ key: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge }));
-      walls.push({ key: '*', a: m.a, b: m.b, t: w.t, bulge: m.bulge ?? w.bulge });
+      const walls = mc.wallsHere().filter((x) => x.guid !== w.guid).map((x) => ({ key: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, ts: x.ts, te: x.te, fix: x.fix }));
+      const tr0 = m.taper ? taperedRow(w, m.taper.ts, m.taper.te) : null;   // FX.1069: a thickness grip: the wall as it will be
+      walls.push(tr0 ? { key: '*', a: tr0.a, b: tr0.b, t: tr0.t, ts: tr0.ts, te: tr0.te, fix: tr0.fix } : { key: '*', a: m.a, b: m.b, t: w.t, bulge: m.bulge ?? w.bulge, ts: w.ts, te: w.te, fix: w.fix });
       // 0.9 FX.22: a square move shows the joined walls going with it
       if (m.plan) for (const x of walls) { const q = m.plan.get(x.key); if (q) { x.a = q.a; x.b = q.b; } }
       const outlines = wallOutlines(walls), poly = outlines.get('*');
       if (m.plan) for (const g of m.plan.keys()) { const q = outlines.get(g); if (q) o.walls.push(q); }
       if (poly) o.walls.push(poly);
       const L = arcLength(m.a, m.b, m.bulge ?? w.bulge);
-      o.dims.push({ a: m.a, b: m.b, off: w.t / 2 + MS.pv.pxToMm(18), text: fmtLen(L, S.units) });
-      if (S.drag.typed) o.hud = { p: [(m.a[0] + m.b[0]) / 2, (m.a[1] + m.b[1]) / 2], text: S.drag.typed };
+      if (m.taper) { const endP = S.drag.end === 'ta' ? freeFacePoints(tr0).a : freeFacePoints(tr0).b; o.hud = { p: endP, text: S.drag.typed || fmtLen(m.by, S.units) + (m.held ? ' (' + t('wall.taper.held') + ')' : '') }; }   // FX.1069: the value while dragging
+      else o.dims.push({ a: m.a, b: m.b, off: w.t / 2 + MS.pv.pxToMm(18), text: fmtLen(L, S.units) });
+      if (m.taper) { /* the hud above */ } else if (S.drag.typed) o.hud = { p: [(m.a[0] + m.b[0]) / 2, (m.a[1] + m.b[1]) / 2], text: S.drag.typed };
       else if (S.drag.end === 'mid') o.hud = { p: [(m.a[0] + m.b[0]) / 2, (m.a[1] + m.b[1]) / 2], text: fmtLen(m.plan ? Math.abs(m.by) : Math.hypot(m.a[0] - w.a[0], m.a[1] - w.a[1]), S.units) };
-      if (m.snap && m.snap.kind !== 'free') o.snap = { p: S.drag.end === 'mid' || S.drag.end === 'bend' ? m.snap.p : (S.drag.end === 'a' ? m.a : m.b), kind: m.snap.kind };
+      if (m.snap && m.snap.kind !== 'free') o.snap = { p: S.drag.end === 'mid' || S.drag.end === 'bend' || m.taper ? m.snap.p : (S.drag.end === 'a' ? m.a : m.b), kind: m.snap.kind };
     }
     for (const x of exts) if (!isDraftingId(S.callout) || x.draftingViews) x.overlay?.(o);
     if (!isDraftingId(S.callout)) S.placeHook?.overlay?.(o);
@@ -327,7 +330,7 @@ export function mountMuiWalls(mc) {
   }
   /** The preview wall joined to the walls already there (so a corner looks as it will). */
   function previewOutline(seg) {
-    const walls = mc.wallsHere().map((w) => ({ key: w.guid, a: w.a, b: w.b, t: w.t, bulge: w.bulge, off: w.joinOff }));
+    const walls = mc.wallsHere().map((w) => ({ key: w.guid, a: w.a, b: w.b, t: w.t, bulge: w.bulge, off: w.joinOff, ts: w.ts, te: w.te, fix: w.fix }));
     S.queuedSegs().forEach((q, i) => walls.push({ key: 'q' + i, a: q.a, b: q.b, t: q.t, bulge: q.bulge }));
     walls.push({ key: '*', ...seg });
     return wallOutlines(walls).get('*') || outlineOf(seg);

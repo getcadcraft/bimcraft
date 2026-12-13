@@ -189,6 +189,7 @@
   "lowvolt.read.none": "nav pārbaudīts pret standartu",
   "lowvolt.read.secondary": "lasīts dokumentā, kas to citē, nevis standartā",
   "lowvolt.read.primary": "lasīts standartā",
+  "lowvolt.read.standard": "lasīts standartā",
   "lowvolt.col.board": "Sadalne",
   "lowvolt.col.number": "Nr.",
   "lowvolt.col.name": "Ķēde",

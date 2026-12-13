@@ -59,6 +59,9 @@ function paintOverlay(host, groups, res, mapKey) {
     }
     per.forEach((faces, b) => { if (faces.length) v.setOverlay('sunhours-' + b, { faces, color: BANDS[b][2], opacity: 0.85, onTop: true }); });
     window.bimcraftSunHoursOverlay = per.map((f) => f.length);   // tests: faces drawn per band
+    const bx = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };   // tests: where they are, in the viewer's metres
+    for (const faces of per) for (const f of faces) for (let i = 0; i < f.length; i += 3) for (let k = 0; k < 3; k++) { bx.min[k] = Math.min(bx.min[k], f[i + k]); bx.max[k] = Math.max(bx.max[k], f[i + k]); }
+    window.bimcraftSunHoursBox = bx;
   } catch { /* no viewer yet: the plan in the panel stays */ }
 }
 

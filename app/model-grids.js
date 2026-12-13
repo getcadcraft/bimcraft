@@ -259,6 +259,22 @@ export function placeGrid({ storey, axes: add }) {
   });
 }
 
+/** MW.393: inside a writer, drop the lines with these tags and add these (plan points of `storey`, a numbered family); returns the tags made. */
+export function mergeGridAxesIn(w, storey, { remove = [], add = [] } = {}) {
+  const g = ownGrid(w);
+  const axes = (g ? g.axes : []).filter((x) => !remove.includes(x.tag)).map((x) => ({ tag: x.tag, a: x.a, b: x.b, fam: x.fam }));
+  const made = [];
+  for (const x of add) {
+    const a = planToWorld(w, storey, x.a), b = planToWorld(w, storey, x.b);
+    if (short({ a, b })) continue;
+    let tag = String(x.tag || '').trim();
+    if (!tag || axes.some((y) => y.tag === tag)) tag = freeTag(axes, 'u');
+    axes.push({ tag, a, b, fam: 'u' }); made.push(tag);
+  }
+  if (axes.length || g) writeGrid(w, g, axes, g?.bubbles || 'both');
+  return made;
+}
+
 export function changeGridAxis(tag, ch) {
   const c = { ...ch };
   return op((w) => changeGridAxisIn(w, tag, c));

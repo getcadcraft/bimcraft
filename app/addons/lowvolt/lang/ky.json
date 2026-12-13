@@ -189,6 +189,7 @@
   "lowvolt.read.none": "стандарт менен текшерилген эмес",
   "lowvolt.read.secondary": "стандартта эмес, аны келтирген басылмада окулган",
   "lowvolt.read.primary": "стандартта окулган",
+  "lowvolt.read.standard": "стандартта окулган",
   "lowvolt.col.board": "Щит",
   "lowvolt.col.number": "№",
   "lowvolt.col.name": "Чынжыр",

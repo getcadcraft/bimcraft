@@ -27,6 +27,7 @@ import { meshesInWorker, warmMeshWorker } from './ifc/mesh-stream.js';   // 0.11
 import { t } from "./i18n.js";
 import { lengthUnitMm } from './ifc-util.js';   // GH.3-A: lengths in Properties follow the display unit
 import { weldMarkers } from './ifc-welds.js';   // 0.14: welds that are only a line get a marker
+import { splitForExplode } from './explode.js';   // 0.14 MW.346
 
 const OTHER = -1; // storey key for elements outside any storey
 /** Triangles in one batch at most (an element is never split, so one bigger than this has a batch to itself): what the viewer does per batch — the
@@ -166,7 +167,7 @@ export class IfcModel {
       for (const id of welds.ids) classFor(id);   // listed, counted, hidden and picked like any element
     }
 
-    const out = filled.map(finishBatch);
+    const out = splitForExplode(filled.map(finishBatch), classOf, keyBase);   // 0.14 MW.346: the roof and the outer walls are batches of their own, so the exploded view can move them
     filled.length = 0; batches.clear();
     return {
       modelID,

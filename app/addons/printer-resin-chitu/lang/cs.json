@@ -3,6 +3,7 @@
   "@name": "Čeština",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Chitubox CBDDLP a CTB (verze 2 až 5)",
+  "open": "Soubory Chitubox CBDDLP a CTB",
   "opt.aa": "Úrovně vyhlazení hran",
   "opt.aa.1": "1 (žádné)",
   "opt.aa.2": "2",

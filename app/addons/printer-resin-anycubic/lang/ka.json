@@ -3,6 +3,7 @@
   "@name": "ქართული",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX და PWS",
+  "open": "Anycubic PWMX და PWS ფაილები",
   "opt.flip": "სურათის სარკისებურად ასახვა",
   "opt.flip.off": "არა",
   "opt.flip.on": "დიახ, მარცხნიდან მარჯვნივ",

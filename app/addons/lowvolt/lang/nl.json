@@ -189,6 +189,7 @@
   "lowvolt.read.none": "niet getoetst aan de norm",
   "lowvolt.read.secondary": "gelezen in een publicatie die er naar verwijst, niet in de norm",
   "lowvolt.read.primary": "gelezen in de norm",
+  "lowvolt.read.standard": "gelezen in de norm",
   "lowvolt.col.board": "Verdeler",
   "lowvolt.col.number": "Nr.",
   "lowvolt.col.name": "Groep",

@@ -11,7 +11,8 @@
 import { readEquipment, portsAt } from './equipment.js';
 import { readFixturePorts } from '../mep-model.js';
 import { planDrain, planWaterSystems, planRefrigerant, placeNetwork } from './route-systems.js';
-import { obstaclesFrom, toPlanOf } from './autoroute.js';
+import { obstaclesFrom, toPlanOf, zonesFrom } from './autoroute.js';
+import { SETS } from './structure.js';
 import { ModelWriter } from '../model-write.js';
 import { val } from '../ifc-util.js';
 import { getDisplayUnits, isMetric, parseLen } from '../model-units.js';
@@ -20,7 +21,7 @@ import { STRINGS } from './route-systems-strings.js';
 
 export function mountRouteSystems(ctx) {
   const el = ctx.el;
-  const S = { sys: 'drain', f: {}, picked: new Set(), cap: {}, hot: false, loop: false, msg: '', busy: false };
+  const S = { sys: 'drain', f: {}, picked: new Set(), cap: {}, hot: false, loop: false, msg: '', busy: false, inside: true };
   const T = (key, fill) => { const s = ctx.t(key, fill); if (s !== key) return s; return String(STRINGS[key] ?? key).replace(/\{(\w+)\}/g, (m, k) => (fill && fill[k] != null ? fill[k] : m)); };
   const writer = () => { const ed = ctx.editor(); return ed ? new ModelWriter(ed.W, ed.api, ed.mid) : null; };
   const num = (s) => { const v = Number(String(s ?? '').trim().replace(',', '.')); return Number.isFinite(v) ? v : NaN; };
@@ -49,6 +50,8 @@ export function mountRouteSystems(ctx) {
       const storey = val(w.api.GetLine(w.mid, storeyId, false).GlobalId);
       const toPlan = toPlanOf(ent.ifc.api.GetCoordinationMatrix(ent.model.modelID), w.storeyWorld(storeyId));
       const obstacles = obstaclesFrom(ent.model.batches, ent.model.classOf, toPlan);
+      // MW.352: with 'Stay inside the building' the outside is a costly zone (never a wall): the storey-box of the outer walls and slabs
+      const zones = S.inside ? zonesFrom({ shell: obstacles.filter((o) => SETS.walls.includes(o.cls) || SETS.slabs.includes(o.cls)) }, { outside: true }) : [];
       const dir = { '-x': [-1, 0, 0], '+x': [1, 0, 0], '-y': [0, -1, 0], '+y': [0, 1, 0] };
       let plan, missed = [];
       if (S.sys === 'drain') {
@@ -57,11 +60,11 @@ export function mountRouteSystems(ctx) {
         const stacks = String(S.f.stacks || '').split(';').map((s) => s.split(',').map((v) => parseLen(v.trim(), units))).filter((p) => p.length === 2 && p.every(Number.isFinite)).map((p, i) => ({ id: 'S' + (i + 1), p }));
         const tail = S.f.tail === '' || S.f.tail == null ? 100 : len(S.f.tail);
         const vl = len(S.f.vent), allSt = S.f.all ? [...new Set(readFixturePorts(w).filter((q) => q.domain === 'pipe' && q.system === 'san' && q.fixture).map((q) => q.storey))].map((id) => val(w.api.GetLine(w.mid, id, false).GlobalId)) : null;
-        plan = planDrain(w, { storey, storeys: allSt, vent: S.f.ventstack ? 'stack' : 'own', ventLimit: Number.isFinite(vl) ? vl : undefined, std: projectStandard() || 'us', outlet: { p: [ox, oy, Number.isFinite(oz) ? oz : 0], out: dir[S.f.od || '-x'], ...(Number.isFinite(oz) ? { z: oz } : {}) }, stacks, obstacles, minTail: tail });
+        plan = planDrain(w, { storey, storeys: allSt, vent: S.f.ventstack ? 'stack' : 'own', ventLimit: Number.isFinite(vl) ? vl : undefined, std: projectStandard() || 'us', outlet: { p: [ox, oy, Number.isFinite(oz) ? oz : 0], out: dir[S.f.od || '-x'], ...(Number.isFinite(oz) ? { z: oz } : {}) }, stacks, obstacles, zones, minTail: tail });
       } else if (S.sys === 'water') {
         const [eq, port] = String(S.f.src).split('|');
         const ps = num(S.f.ps), pr = num(S.f.pr);
-        const o = { storey, source: { eq, port }, obstacles, pressure: Number.isFinite(ps) ? { source: ps, required: Number.isFinite(pr) ? pr : 0 } : null };
+        const o = { storey, source: { eq, port }, obstacles, zones, pressure: Number.isFinite(ps) ? { source: ps, required: Number.isFinite(pr) ? pr : 0 } : null };
         if (S.hot && S.f.hsrc) { const [heq, hport] = S.f.hsrc.split('|'); o.hot = { source: { eq: heq, port: hport } }; if (S.loop && S.f.lport) { const [leq, lport] = S.f.lport.split('|'); o.hot.loop = { size: S.f.lsize || '1/2', port: { eq: leq, port: lport } }; } }
         plan = planWaterSystems(w, o);
       } else {
@@ -70,7 +73,7 @@ export function mountRouteSystems(ctx) {
         const lim = {}; for (const [k, v] of [['maxTotal', S.f.l1], ['maxLongest', S.f.l2], ['maxOutdoorAbove', S.f.l3], ['maxOutdoorBelow', S.f.l4], ['maxIndoorIndoor', S.f.l5]]) { const n = len(v); if (Number.isFinite(n)) lim[k] = n; }
         const eqb = len(S.f.eqb), eqk = len(S.f.eqk);
         const cx = len(S.f.cx), cy = len(S.f.cy), cz = len(S.f.cz);
-        plan = planRefrigerant(w, { storey, outdoor: S.f.out, indoors, limits: lim, equivalent: Number.isFinite(eqb) || Number.isFinite(eqk) ? { bend: Number.isFinite(eqb) ? eqb : 0, kit: Number.isFinite(eqk) ? eqk : 0 } : null, obstacles, condensate: Number.isFinite(cx) && Number.isFinite(cy) ? { outlet: { p: [cx, cy, Number.isFinite(cz) ? cz : 0], out: dir[S.f.cd || '-x'] } } : null });
+        plan = planRefrigerant(w, { storey, outdoor: S.f.out, indoors, limits: lim, zones, equivalent: Number.isFinite(eqb) || Number.isFinite(eqk) ? { bend: Number.isFinite(eqb) ? eqb : 0, kit: Number.isFinite(eqk) ? eqk : 0 } : null, obstacles, condensate: Number.isFinite(cx) && Number.isFinite(cy) ? { outlet: { p: [cx, cy, Number.isFinite(cz) ? cz : 0], out: dir[S.f.cd || '-x'] } } : null });
       }
       missed = (plan.failed || []).map((f) => (f.system ? f.system + ' ' : '') + (f.id ?? '') + ': ' + T('mep.rs.why.' + String(f.error).replace(/^limit-.*/, 'limit'), { mm: f.short ?? f.over ?? '' }));
       if (!plan.specs.length) { S.msg = T('mep.rs.none') + (missed.length ? ' ' + missed.join('; ') : ''); return; }
@@ -131,6 +134,7 @@ export function mountRouteSystems(ctx) {
       }
     }
     void u;
+    kids.push(check(T('mep.rs.inside'), S.inside, (v) => { S.inside = v; }, 'data-rs-inside'));
     kids.push(el('div', { className: 'bc-find-row' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-rs-route': '', disabled: S.busy, onClick: () => { run(); } }, T('mep.rs.route'))));
     if (S.msg) kids.push(el('p', { className: 'bc-muted', 'data-rs-msg': '' }, S.msg));
     kids.push(el('p', { className: 'bc-muted' }, T('mep.rs.aid')));

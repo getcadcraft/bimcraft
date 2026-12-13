@@ -189,6 +189,7 @@
   "lowvolt.read.none": "தரநிலையுடன் சரிபார்க்கப்படவில்லை",
   "lowvolt.read.secondary": "அதை மேற்கோள் காட்டும் ஓர் ஆவணத்தில் படிக்கப்பட்டது, தரநிலையில் அல்ல",
   "lowvolt.read.primary": "தரநிலையில் படிக்கப்பட்டது",
+  "lowvolt.read.standard": "தரநிலையில் படிக்கப்பட்டது",
   "lowvolt.col.board": "பலகை",
   "lowvolt.col.number": "எண்",
   "lowvolt.col.name": "சுற்று",

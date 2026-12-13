@@ -6,7 +6,8 @@
  *
  *   MATERIALS ['concrete', 'steel', 'timber'] · materialName(key) → the IfcMaterial name written in the file
  *   sectionFamilies() → [{ id, source }] · sectionNames(family) → [names] · sectionLabel(name) → 'W12x26'
- *   memberSpec({ shape: 'rect'|'round'|'steel', width, depth, section, material }, w?) →
+ *   memberProfiles(w) → [profile] the project's own drawn profiles (CadCraft_Profiles) and the starters; profileKey(p) → text that changes when the profile does
+ *   memberSpec({ shape: 'rect'|'round'|'steel'|'profile', width, depth, section, material, profileId }, w?) →   (MW.624: 'profile' = a drawn profile of the project, centred on its box; needs w)
  *     { shape, width, depth, section, material, area (mm²), mass (kg/m | 0), name (the type's name), rec (the catalogue row | null) }
  *     width = across (the profile's X), depth = the profile's Y; a steel section's come from the catalogue. Throws
  *     struct.err.section for a name the catalogue does not have.
@@ -24,6 +25,7 @@
 import { FAMILIES, familyRows, findSection, displayName, outline, exactArea } from './shapes/sections.js';
 import { ids, val, deleteLine } from './ifc-util.js';
 import { round } from './model-write.js';
+import { cleanProfiles, startingProfiles, profileBounds, profileArea, flattenLoop } from './profiles.js';   // MW.624: a drawn profile as the section of a member
 
 export const MATERIALS = ['concrete', 'steel', 'timber'];
 const MAT_NAME = { concrete: 'Concrete', steel: 'Steel', timber: 'Timber' };   // i18n-ignore: material names in the file
@@ -49,7 +51,25 @@ export function sizeText(w, mm) {
   return imperial ? String(round(mm / 25.4, 2)) + '"' : String(Math.round(mm));
 }
 
+export const PROFILES_PSET = 'CadCraft_Profiles';
+/** The project's drawn profiles (its own and the starters), read straight from the file (sweeps-model.js keeps them; no import of it, to keep the structure code free of cycles). */
+export function memberProfiles(w) {
+  const own = [];
+  try {
+    const pj = ids(w.api, w.mid, 'IFCPROJECT')[0], ps = pj != null ? w.readPset(pj, PROFILES_PSET) : null;
+    if (ps && typeof ps.Profiles === 'string') own.push(...cleanProfiles(JSON.parse(ps.Profiles)).doc.profiles);
+  } catch (e) { /* none */ }
+  const have = new Set(own.map((p) => p.id));
+  return [...startingProfiles().filter((p) => !have.has(p.id)), ...own];
+}
+export const profileKey = (p) => JSON.stringify(p.loops) + '|' + (p.name || '');
 export function memberSpec(s, w = null) {
+  if (s.shape === 'profile') {
+    const p = w ? memberProfiles(w).find((x) => x.id === s.profileId) : null;
+    if (!p) refuse('struct.err.profile');
+    const b = profileBounds(p), material = MATERIALS.includes(s.material) ? s.material : 'concrete';
+    return { shape: 'profile', width: b.x1 - b.x0, depth: b.y1 - b.y0, section: p.id, material, area: profileArea(p), mass: 0, name: materialName(material) + ' ' + p.name, rec: null, profile: p, profileId: p.id, ox: (b.x0 + b.x1) / 2, oy: (b.y0 + b.y1) / 2 };   // i18n-ignore: a type name in the file
+  }
   const material = MATERIALS.includes(s.material) ? s.material : 'concrete';
   if (s.shape === 'steel') {
     const rec = findSection(String(s.section || ''));
@@ -67,6 +87,7 @@ export function memberSpec(s, w = null) {
 }
 
 export function sectionLoops(spec) {
+  if (spec.profile) return spec.profile.loops.map((l) => flattenLoop(l).map(([x, y]) => [x - spec.ox, y - spec.oy]));
   if (spec.rec) return outline(spec.rec, 4);
   const hw = spec.width / 2, hd = spec.depth / 2;
   if (spec.shape === 'round') { const pts = []; for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; pts.push([hw * Math.cos(a), hw * Math.sin(a)]); } return [pts]; }
@@ -77,6 +98,10 @@ export function profileDef(w, spec) {
   const U = (mm) => round(w.u(mm)), opt = (mm) => (mm > 0 ? U(mm) : null);
   const pos = () => w.H(w.make('IFCAXIS2PLACEMENT2D', w.H(w.point2(0, 0)), null));
   const nm = w.L(spec.name), p = spec.rec;
+  if (spec.profile) {   // MW.624: the drawn outline (arcs as chords), its holes kept, centred on its box
+    const [outer, ...holes] = sectionLoops(spec);
+    return w.profileVoids(outer, holes, spec.name);
+  }
   if (!p) {
     if (spec.shape === 'round') return w.make('IFCCIRCLEPROFILEDEF', 'AREA', nm, pos(), U(spec.width / 2));
     return w.make('IFCRECTANGLEPROFILEDEF', 'AREA', nm, pos(), U(spec.width), U(spec.depth));

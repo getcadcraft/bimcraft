@@ -68,8 +68,24 @@ export function mountLinks(modelUi, o) {
     R.links = w ? readLinks(w) : [];
     try { R.vl = w ? readLinkLooks(w) : new Map(); } catch (e) { R.vl = new Map(); }
     R.cutKey = '';
+    apply3d();   // MW.622: the 3D view follows the looks
     for (const id of [...R.loaded.keys()]) if (!R.links.some((l) => l.id === id) || !o.fed.models().includes(R.loaded.get(id).ent)) { stopOne(id); }
     render();
+  }
+  /**
+   * MW.622: a link's look in the 3D view (its entry for the view key '3d', else its default): Hidden leaves the model out, Pale is see-through (at least 70 %),
+   * a see-through share is applied as set. One color, one pen and line weights are drawing looks: they do not apply in 3D. A model the person hid in the models list stays hidden.
+   */
+  function apply3d() {
+    const v = o.fed.viewer();
+    if (!v?.setModelSeeThrough) return;
+    for (const [id, L] of R.loaded) {
+      const link = R.links.find((x) => x.id === id);
+      if (!link || !L?.ent) continue;
+      const look = lookOf(link, '3d'), mi = L.ent.mi;
+      if (L.ent.visible !== false) v.setModelVisible(mi, look.show);
+      v.setModelSeeThrough(mi, look.show ? (look.style === 'pale' ? Math.max(look.seeThrough, 70) : look.seeThrough) : 0);
+    }
   }
   function stopOne(id) {
     const L = R.loaded.get(id);
@@ -247,7 +263,7 @@ export function mountLinks(modelUi, o) {
   }
 
   // MW.322: the look of each link in the view shown
-  const viewKey = () => globalThis.bimcraftViews?.api?.viewKey?.() || (A.S.on && A.S.level ? (A.S.kind === 'rcp' ? 'rcp:' : 'plan:') + ((A.S.data?.levels || []).find((l) => l.id === A.S.level)?.guid || '') : null);
+  const viewKey = () => globalThis.bimcraftViews?.api?.viewKey?.() || (A.S.on && A.S.level ? (A.S.kind === 'rcp' ? 'rcp:' : 'plan:') + ((A.S.data?.levels || []).find((l) => l.id === A.S.level)?.guid || '') : (o.fed.viewer() ? '3d' : null));   // MW.622: with no plan shown the look is the 3D view's
   const ownLook = (id, key = viewKey()) => R.vl.get(key)?.[id] || null;
   const lookOf = (link, key = viewKey()) => (R.draft && R.draft.id === link.id ? cleanLook(R.draft.look) : lookFor(link, ownLook(link.id, key)));
   const lookSig = () => R.links.map((l) => JSON.stringify(lookOf(l))).join('|');
@@ -280,7 +296,7 @@ export function mountLinks(modelUi, o) {
         }
         for (const [kind, ss] of byKind) {
           const p = penOf(look, kind, true);
-          groups.push({ key: -2, segs: ss, ...(isAsIs({ ...look, show: true }) || (look.style === 'asis' && p.mm === null) ? {} : { ll: { pale: look.style === 'pale', color: look.style === 'color' || look.style === 'pen' ? look.color : null, mm: p.mm } }) });
+          groups.push({ key: -2, segs: ss, link: { name: link.name, kind }, ...(isAsIs({ ...look, show: true }) || (look.style === 'asis' && p.mm === null) ? {} : { ll: { pale: look.style === 'pale', color: look.style === 'color' || look.style === 'pen' ? look.color : null, mm: p.mm } }) });
         }
       }
     }
@@ -313,14 +329,27 @@ export function mountLinks(modelUi, o) {
           const ent = await o.fed.add(new File([file], hf.name, { lastModified: hf.lastModified || Date.now() }), { link: { id: link.id } });
           if (!ent) return;
           R.loaded.set(link.id, { ent, hf, stamp: hf.lastModified || file.lastModified || 0, changed: false });
-          place(link.id); poll(); render();
+          place(link.id); poll(); render(); apply3d();
         })();
       }
       for (const id of R.loaded.keys()) place(id);   // a moved link (its placement changed): placed again
+      apply3d();
     },
     loaded: () => [...R.loaded.keys()],
     look: (id) => { const l = R.links.find((x) => x.id === id); return l ? lookOf(l) : null; },   // MW.322 (tests)
     groups: () => { linkCut(); return R.groups; },
+    /** 0.15 MW.622: the loaded links for drawings made from the model (sections, elevations): { id, name, model, rel (the link's viewer → the model's viewer), look(viewKey) }; sheets multiply rel by the model's viewer → plan matrix. */
+    viewMatrices: () => {
+      const h = host(), v = o.fed.viewer();
+      if (!h || !v) return [];
+      const Vh = inv4(v.modelMatrix(h.mi)), out = [];
+      for (const [id, L] of R.loaded) {
+        const link = R.links.find((x) => x.id === id);
+        if (!link || !L?.ent?.model) continue;
+        out.push({ id, name: link.name, model: L.ent.model, hidden: L.ent.visible === false, rel: mul4(Vh, v.modelMatrix(L.ent.mi)), look: (key) => lookOf(link, key) });
+      }
+      return out;
+    },
     entries: () => [...R.loaded.keys()].map((id) => entry(id)).filter(Boolean),   // FX.481 (tests)
   };
   if (typeof window !== 'undefined') window.bimcraftLinks = { state: R, api };   // for tests

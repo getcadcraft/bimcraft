@@ -17,14 +17,14 @@ const RESERVED = [['Pset_', 'standard'], ['Qto_', 'quantity']];
 
 const clean = (s) => String(s ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().replace(/\s+/g, ' ');
 const same = (a, b) => clean(a).toLowerCase() === clean(b).toLowerCase();
-const fail = (error, extra = {}) => ({ ok: false, error, ...extra });
+const fail = (code, extra = {}) => ({ ok: false, error: code, code, ...extra });   // the words for a code are in the lang file: ops.err.<code> or ops.why.<code>
 
 /** → null when the name may be used, else { code, error } (code: empty, long, standard, quantity). */
 export function nameProblem(name) {
   const n = clean(name);
-  if (!n) return { code: 'empty', error: 'A name is needed' };
-  if (n.length > MAX_NAME) return { code: 'long', error: 'A name has at most ' + MAX_NAME + ' letters' };
-  for (const [pre, code] of RESERVED) if (n.toLowerCase().startsWith(pre.toLowerCase())) return { code, error: 'Names that start with ' + pre + ' belong to the IFC standard' };
+  if (!n) return { code: 'empty', error: 'empty' };
+  if (n.length > MAX_NAME) return { code: 'long', error: 'long' };
+  for (const [pre, code] of RESERVED) if (n.toLowerCase().startsWith(pre.toLowerCase())) return { code, error: code };
   return null;
 }
 
@@ -43,13 +43,13 @@ export function checkValue(f, raw) {
     const t = clean(raw).toLowerCase();
     if (['yes', 'true', '1', 'y'].includes(t)) return { ok: true, value: true };
     if (['no', 'false', '0', 'n'].includes(t)) return { ok: true, value: false };
-    return { ok: false, error: 'Yes or no' };
+    return { ok: false, error: 'valyesno' };
   }
   if (f.kind === 'number' || f.kind === 'length') {
     const n = typeof raw === 'number' ? raw : Number(clean(raw).replace(',', '.'));
-    return clean(raw) !== '' && Number.isFinite(n) ? { ok: true, value: n } : { ok: false, error: 'A number' };
+    return clean(raw) !== '' && Number.isFinite(n) ? { ok: true, value: n } : { ok: false, error: 'valnumber' };
   }
-  if (f.kind === 'choice') return f.list?.includes(raw) ? { ok: true, value: raw } : { ok: false, error: 'One of the list' };
+  if (f.kind === 'choice') return f.list?.includes(raw) ? { ok: true, value: raw } : { ok: false, error: 'valchoice' };
   return { ok: true, value: String(raw ?? '') };
 }
 
@@ -59,13 +59,13 @@ export const lengthToFile = (v, displayMm, fileMm) => (v * displayMm) / fileMm;
 /** A field cleaned and checked → { ok, field } or { ok: false, error }. */
 export function makeField(x) {
   const name = clean(x?.name);
-  if (!name) return fail('A name is needed');
-  if (name.length > MAX_NAME) return fail('A name has at most ' + MAX_NAME + ' letters');
-  if (!KINDS.includes(x.kind)) return fail('Unknown kind of field', { field: name });
+  if (!name) return fail('name');
+  if (name.length > MAX_NAME) return fail('namelong');
+  if (!KINDS.includes(x.kind)) return fail('badkind', { field: name });
   const f = { name, kind: x.kind, start: x.start };
   if (x.kind === 'choice') {
     const list = [...new Set((x.list || []).map(clean).filter(Boolean))];
-    if (!list.length) return fail('A choice needs a list', { field: name });
+    if (!list.length) return fail('nolist', { field: name });
     f.list = list;
   }
   if (x.kind === 'yesno') f.start = startValue(x);
@@ -88,13 +88,13 @@ export const emptyProject = () => ({ sets: [] });
 /** Add a set. fields: [{name, kind, list?, start?}]. */
 export function addSet(p, name, fields = []) {
   const bad = nameProblem(name);
-  if (bad) return fail(bad.error, { code: bad.code });
-  if (find(p, name)) return fail('A set of that name is already there');
+  if (bad) return fail(bad.code);
+  if (find(p, name)) return fail('setexists');
   const made = [];
   for (const x of fields) {
     const m = makeField(x);
     if (!m.ok) return m;
-    if (made.some((f) => same(f.name, m.field.name))) return fail('Two fields have one name', { field: m.field.name });
+    if (made.some((f) => same(f.name, m.field.name))) return fail('dupfield', { field: m.field.name });
     made.push(m.field);
   }
   return { ok: true, project: withSets(p, [...(p?.sets || []), { name: clean(name), fields: made }]), changes: [] };
@@ -103,10 +103,10 @@ export function addSet(p, name, fields = []) {
 /** Rename a set; the elements that have it follow. */
 export function renameSet(p, name, to, holders = []) {
   const s = find(p, name);
-  if (!s) return fail('No such set');
+  if (!s) return fail('noset');
   const bad = nameProblem(to);
-  if (bad) return fail(bad.error, { code: bad.code });
-  if (p.sets.some((x) => x !== s && same(x.name, to))) return fail('A set of that name is already there');
+  if (bad) return fail(bad.code);
+  if (p.sets.some((x) => x !== s && same(x.name, to))) return fail('setexists');
   const next = { ...s, name: clean(to) };
   const changes = [];
   for (const h of holding(holders, s.name)) {
@@ -120,14 +120,14 @@ export function renameSet(p, name, to, holders = []) {
 /** Remove a set from the list and from every element that has it. */
 export function removeSet(p, name, holders = []) {
   const s = find(p, name);
-  if (!s) return fail('No such set');
+  if (!s) return fail('noset');
   return { ok: true, project: withSets(p, p.sets.filter((x) => x !== s)), changes: holding(holders, s.name).map((h) => ({ op: 'drop', guid: h.guid, set: keyOf(h, s.name) })) };
 }
 
 /** Put a set on elements (guids): every field with its start value. An element that has it already keeps its values. */
 export function putSet(p, name, guids, holders = []) {
   const s = find(p, name);
-  if (!s) return fail('No such set');
+  if (!s) return fail('noset');
   const has = new Set(holding(holders, s.name).map((h) => h.guid));
   const changes = [];
   for (const g of new Set(guids)) if (!has.has(g)) for (const f of s.fields) changes.push(put(g, s.name, f, startValue(f)));
@@ -137,7 +137,7 @@ export function putSet(p, name, guids, holders = []) {
 /** Take a set off elements. */
 export function takeOff(p, name, guids, holders = []) {
   const s = find(p, name);
-  if (!s) return fail('No such set');
+  if (!s) return fail('noset');
   const has = new Set(holding(holders, s.name).map((h) => h.guid));
   return { ok: true, project: p, changes: [...new Set(guids)].filter((g) => has.has(g)).map((g) => ({ op: 'drop', guid: g, set: s.name })) };
 }
@@ -145,9 +145,9 @@ export function takeOff(p, name, guids, holders = []) {
 /** Set one field on many elements to one value (one bulk fill; the caller makes it one undo step). Only elements that have the set. */
 export function setValue(p, setName, fieldName, raw, guids, holders = [], { displayMm = 1, fileMm = 1 } = {}) {
   const s = find(p, setName);
-  if (!s) return fail('No such set');
+  if (!s) return fail('noset');
   const f = field(s, fieldName);
-  if (!f) return fail('No such field', { field: clean(fieldName) });
+  if (!f) return fail('nofield', { field: clean(fieldName) });
   const v = checkValue(f, raw);
   if (!v.ok) return fail(v.error, { field: f.name });
   const value = f.kind === 'length' ? lengthToFile(v.value, displayMm, fileMm) : v.value;
@@ -158,42 +158,42 @@ export function setValue(p, setName, fieldName, raw, guids, holders = [], { disp
 /** Add a field; every element that has the set gets it with its start value. */
 export function addField(p, setName, x, holders = []) {
   const s = find(p, setName);
-  if (!s) return fail('No such set');
+  if (!s) return fail('noset');
   const m = makeField(x);
   if (!m.ok) return m;
-  if (field(s, m.field.name)) return fail('A field of that name is already there', { field: m.field.name });
+  if (field(s, m.field.name)) return fail('fieldexists', { field: m.field.name });
   return { ok: true, project: replaceSet(p, setName, { ...s, fields: [...s.fields, m.field] }), changes: holding(holders, s.name).map((h) => put(h.guid, s.name, m.field, startValue(m.field))) };
 }
 
 /** Rename a field; every element that has the set follows. */
 export function renameField(p, setName, fieldName, to, holders = []) {
   const s = find(p, setName);
-  if (!s) return fail('No such set');
+  if (!s) return fail('noset');
   const f = field(s, fieldName);
-  if (!f) return fail('No such field', { field: clean(fieldName) });
+  if (!f) return fail('nofield', { field: clean(fieldName) });
   const n = clean(to);
-  if (!n || n.length > MAX_NAME) return fail('A name is needed');
-  if (s.fields.some((x) => x !== f && same(x.name, n))) return fail('A field of that name is already there', { field: n });
+  if (!n || n.length > MAX_NAME) return fail('name');
+  if (s.fields.some((x) => x !== f && same(x.name, n))) return fail('fieldexists', { field: n });
   return { ok: true, project: replaceSet(p, setName, { ...s, fields: s.fields.map((x) => (x === f ? { ...x, name: n } : x)) }), changes: holding(holders, s.name).map((h) => ({ op: 'rename', guid: h.guid, set: s.name, prop: f.name, to: n })) };
 }
 
 /** Remove a field from the set and from every element that has it. */
 export function removeField(p, setName, fieldName, holders = []) {
   const s = find(p, setName);
-  if (!s) return fail('No such set');
+  if (!s) return fail('noset');
   const f = field(s, fieldName);
-  if (!f) return fail('No such field', { field: clean(fieldName) });
+  if (!f) return fail('nofield', { field: clean(fieldName) });
   return { ok: true, project: replaceSet(p, setName, { ...s, fields: s.fields.filter((x) => x !== f) }), changes: holding(holders, s.name).map((h) => ({ op: 'drop', guid: h.guid, set: s.name, prop: f.name })) };
 }
 
 /** Merge set B into set A. Same-named fields must have the same kind (and the same list for a choice), else refused with the field named. */
 export function mergeSets(p, a, b, holders = []) {
   const A = find(p, a), B = find(p, b);
-  if (!A || !B) return fail('No such set');
-  if (A === B) return fail('Two different sets are needed');
+  if (!A || !B) return fail('noset');
+  if (A === B) return fail('twosets');
   for (const fb of B.fields) {
     const fa = field(A, fb.name);
-    if (fa && (fa.kind !== fb.kind || (fa.kind === 'choice' && fa.list.join('\u0001') !== fb.list.join('\u0001')))) return fail('The field has another kind in each set', { field: fb.name });
+    if (fa && (fa.kind !== fb.kind || (fa.kind === 'choice' && fa.list.join('\u0001') !== fb.list.join('\u0001')))) return fail('kindclash', { field: fb.name });
   }
   const extra = B.fields.filter((fb) => !field(A, fb.name));
   const fields = [...A.fields, ...extra];
@@ -216,18 +216,18 @@ export function mergeSets(p, a, b, holders = []) {
 /** Split the chosen fields of a set into a new set; every element that has the set gets the new one with its values. */
 export function splitSet(p, setName, fieldNames, newName, holders = []) {
   const s = find(p, setName);
-  if (!s) return fail('No such set');
+  if (!s) return fail('noset');
   const bad = nameProblem(newName);
-  if (bad) return fail(bad.error, { code: bad.code });
-  if (p.sets.some((x) => same(x.name, newName))) return fail('A set of that name is already there');
+  if (bad) return fail(bad.code);
+  if (p.sets.some((x) => same(x.name, newName))) return fail('setexists');
   const moved = [];
   for (const n of fieldNames) {
     const f = field(s, n);
-    if (!f) return fail('No such field', { field: clean(n) });
+    if (!f) return fail('nofield', { field: clean(n) });
     if (!moved.includes(f)) moved.push(f);
   }
-  if (!moved.length) return fail('Choose at least one field');
-  if (moved.length === s.fields.length) return fail('Leave at least one field in the set');
+  if (!moved.length) return fail('pickfield');
+  if (moved.length === s.fields.length) return fail('keepfield');
   const next = { name: clean(newName), fields: moved };
   const changes = [];
   for (const h of holding(holders, s.name)) {

@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "Slang {tag} har inget arbetstryck; kontrollen av märktrycket gjordes inte.",
   "fp3d.hose.overRated": "Slang {tag} arbetar vid {work} bar, över dess märktryck på {rated} bar.",
   "fp3d.hose.stroke": "Slang {tag} fallerar när cylindern är vid {where}: {why}.",
+  "fp3d.hose.strokebtn": "Kontrollera slaglängd",
+  "fp3d.hose.stroketip": "Kontrollera den här slangen med cylindern indragen, halvvägs och helt utdragen.",
   "fp3d.hose.tooShort": "Slang {tag} är för kort för att nå: kortaste längd är {need} mm och {have} mm begärdes.",
   "fp3d.hose.twist": "Slang {tag} är vriden: de två ändkopplingarna är vridna {angle} grader i förhållande till varandra kring slangen.",
   "fp3d.hose.unknownFitting": "Ändkopplingen ”{id}” finns inte i tabellen.",

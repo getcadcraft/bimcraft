@@ -189,6 +189,7 @@
   "lowvolt.read.none": "standarta görə yoxlanılmayıb",
   "lowvolt.read.secondary": "standartda deyil, onu sitat gətirən məqalədə oxunub",
   "lowvolt.read.primary": "standartda oxunub",
+  "lowvolt.read.standard": "standartda oxunub",
   "lowvolt.col.board": "Pano",
   "lowvolt.col.number": "№",
   "lowvolt.col.name": "Dövrə",

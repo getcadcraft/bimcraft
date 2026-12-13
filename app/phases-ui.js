@@ -111,6 +111,7 @@ export function mountPhasePlan(modelUi, phasesUi) {
       const map = phasesUi.phaseMap();
       if (!map.size) return;
       for (const w of scene.walls || []) { const p = map.get(w.guid); if (p) w.phase = p; }
+      for (const o of scene.symbols || []) { const p = o.guid && map.get(o.guid); if (p) o.phase = p; }   // 0.14 MW.548: doors and windows follow their wall; a sheet's phase view reads this
     },
   });
 }

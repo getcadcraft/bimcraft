@@ -3,6 +3,7 @@
   "@name": "नेपाली",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX र PWS",
+  "open": "Anycubic PWMX र PWS फाइलहरू",
   "opt.flip": "चित्रलाई मिरर गर्नुहोस्",
   "opt.flip.off": "होइन",
   "opt.flip.on": "हो, बायाँबाट दायाँतर्फ",

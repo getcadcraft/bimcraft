@@ -30,7 +30,8 @@
  * Joins: wall ends within `tol` of each other meet at a node; an end on another wall's side (within half its thickness of
  * its centre line, not at its ends) is a T. At a node the walls are sorted by direction and each pair of neighbours
  * meets where one's left face crosses the other's right face (a mitre for two, the corners round a node for three or
- * more). Faces that never cross (two walls in a line) end square; a mitre longer than four thicknesses is cut square.
+ * more). Faces that never cross (two walls in a line) end square; a mitre longer than four thicknesses is cut square, except at a corner of
+ * two walls under a right angle (sharpCorner: the inner point is kept and the outside is cut blunt, so the faces still meet).
  * An outline that comes out crossing itself (a wall shorter than its mitres) falls back to a plain rectangle.
  */
 import { foreignNiche } from './niche-recess.js';   // MW.46
@@ -51,6 +52,7 @@ import { wallSide } from './quantities/rules.js';   // BK.11 (bk-quantities-10):
 import { cleanShowOn, cleanShowAs, showOnText } from './through-show.js';   // MW.321: which plans show a wall that runs through several levels, and how
 import { starterLod } from './new-policy.js';   // 0.10 DP.1 (bk-defaults-10): the LOD tag starter types carry when the person's Default Policies say so (not set = no tag, as before)
 import { cornerEnds, parseStyleToken, styleToken } from './walls/joinstyle.js';   // 0.9 WT.5 (walls-join-10): the join style of an L corner, shared with CadCraft plan walls
+import { taperFaces, taperOf, meanThickness, cleanTaper, fixedSideFor, centreShift, layersAtEnds } from './wall-taper.js';   // FX.1069: a wall thicker at one end than the other
 import { add2 as add, cross2 as cross, dist2 as dist, dot2 as dot, scale2 as mul, sub2 as sub } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 
 /** Where a plan cuts, mm above its level (the Draw plan's CUT; rooms close against what the cut meets). */
@@ -113,12 +115,58 @@ export const typeName = (type) => type.name || (type.base ? tr('model.wt.custom'
 
 // ---------------------------------------------------------------------------------------------------------------- joins
 const left = (d) => [-d[1], d[0]];
+const norm = (v) => { const l = Math.hypot(v[0], v[1]) || 1; return [v[0] / l, v[1] / l]; };
 /** Where p1 + s·d1 meets p2 + t·d2, or null when they are parallel. */
 function meet(p1, d1, p2, d2) {
   const c = cross(d1, d2);
   if (Math.abs(c) < 1e-9) return null;
   const s = cross(sub(p2, p1), d2) / c;
   return add(p1, mul(d1, s));
+}
+
+/**
+ * A corner of exactly two straight walls with less than a right angle between them whose mitre point on the outside is further than the
+ * sharp-corner limit (4 half thicknesses): the old rule left BOTH ends square, and two walls at 20 degrees then lay one on the other for
+ * metres. The inner point (where the two inner faces meet) is kept, the walls part along the mitre line from there, and the outside is cut
+ * BLUNT: the mitre line stops at the corner and each wall's outer face ends on the straight cap there (the cap is square to the mitre line). The faces meet exactly: no spike, no overlap, no gap. Only when the inner point lies within the shorter
+ * wall. Sets the rays' left / right / centre and answers true; false = the generic mitre decides.
+ */
+function sharpCorner(W, rays, p, tol) {
+  if (rays.length !== 2 || !rays.every((r) => r.real && !W[r.w].arc) || rays[0].w === rays[1].w) return false;
+  const [X, Y] = rays;   // sorted by angle: the gap X -> Y anticlockwise is the inner one when its turn is positive
+  if (dot(X.d, Y.d) <= 1e-9) return false;   // a right angle or wider: the ordinary mitre (never changed here)
+  const lim = 4 * Math.max(X.h, Y.h) + tol, minL = Math.min(W[X.w].L, W[Y.w].L);
+  if (W[X.w].tp || W[Y.w].tp) return false;   // FX.1069: a tapered wall takes the ordinary mitre (its faces are not parallel to its axis)
+  const [I, J] = cross(X.d, Y.d) > 0 ? [X, Y] : [Y, X];   // I's left face meets J's right face inside the angle
+  const face = (r, side) => add(r.o, mul(left(r.d), side * r.h));
+  const cIn = meet(face(I, 1), I.d, face(J, -1), J.d), cOut = meet(face(J, 1), J.d, face(I, -1), I.d);
+  if (!cIn || !cOut || dist(cOut, p) <= lim || dist(cIn, p) > 0.9 * minL) return false;
+  const span = dist(cIn, cOut), e = mul(sub(cOut, cIn), 1 / span), m = add(cIn, mul(e, Math.max(0, Math.min(span, dot(sub(p, cIn), e)))));   // the cap is square to the mitre line, through the corner
+  const cap = left(e), a = meet(face(J, 1), J.d, m, cap), b = meet(face(I, -1), I.d, m, cap);
+  if (!a || !b) return false;
+  I.left = cIn; I.right = b; J.right = cIn; J.left = a;
+  I.centre = m; J.centre = m;
+  return true;
+}
+/** Is wall `w` joined end to end with wall `x` at x's other end than `skip` (the node being looked at)? */
+function joinedByEnd(x, skip, w, tol) {
+  const other = skip === 'a' ? 'b' : 'a';
+  if (x.off && x.off[other]) return false;
+  return ['a', 'b'].some((e) => !(w.off && w.off[e]) && dist(x[other], w[e]) <= tol);
+}
+
+/** FX.1069: the offsets of a prepared wall's faces from its centre line at s: { yl, yr } (a uniform wall: +-h). */
+function faceAt(w, s) {
+  if (!w.tp) return { yl: w.h, yr: -w.h };
+  const k = Math.max(0, Math.min(1, s / w.L));
+  return { yl: w.tp.yl0 + (w.tp.yl1 - w.tp.yl0) * k, yr: w.tp.yr0 + (w.tp.yr1 - w.tp.yr0) * k };
+}
+/** A ray out of a node along wall x (forward from s, or back): its direction, the offsets of its left and right faces and those faces' own directions. */
+function rayFaces(x, s, fwd) {
+  const d = fwd ? x.g.tan(s) : mul(x.g.tan(s), -1);
+  if (!x.tp) return { d, hl: x.h, hr: x.h, dl: d, dr: d };
+  const f = faceAt(x, s);
+  return fwd ? { d, hl: f.yl, hr: -f.yr, dl: x.dirL, dr: x.dirR } : { d, hl: -f.yr, hr: f.yl, dl: mul(x.dirR, -1), dr: mul(x.dirL, -1) };
 }
 
 /** The nodes where walls meet: { p, ends: [{ w, end }], tees: [{ w, s }] } (w = index into the prepared list). */
@@ -138,7 +186,10 @@ export function wallNodes(W, tol = 1) {
     for (let j = 0; j < W.length; j++) {
       if (here.has(j)) continue;
       const w = W[j], q = w.g.param(n.p), s = q.s, off = Math.abs(q.off);
-      if (s > tol && s < w.L - tol && off <= w.h + tol) n.tees.push({ w: j, s });
+      // a short return (shorter than the wall is thick): the corner at its far end lies inside the body of the wall it was joined to at the
+      // near end. That is a plain corner of two walls (a step), not a T on that wall: the wall j is already joined at its own end to
+      // one of the walls of this node, so it is left out as a T here (message s-2668: the step left a notch and an overlap)
+      if (s > tol && s < w.L - tol && (w.tp ? (q.off <= faceAt(w, s).yl + tol && q.off >= faceAt(w, s).yr - tol) : off <= w.h + tol) && !n.ends.some((e) => joinedByEnd(W[e.w], e.end, w, tol))) n.tees.push({ w: j, s });
     }
   }
   return nodes;
@@ -167,7 +218,7 @@ export function enclosingWalls(walls, { tol = 1 } = {}) {
  */
 export function buildingOutlines(all) {
   const walls = boundingWalls(all);   // 0.12.1 DOME.21
-  const loopsOf = (list) => planLoops([...wallOutlines(list.map((x) => ({ key: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, off: x.joinOff }))).values()]).outlines.filter((o) => o.area > 1);
+  const loopsOf = (list) => planLoops([...wallOutlines(list.map((x) => ({ key: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, off: x.joinOff, ts: x.ts, te: x.te, fix: x.fix }))).values()]).outlines.filter((o) => o.area > 1);
   const ext = walls.filter((x) => (x.assembly || wallType(x.typeKey))?.exterior);
   for (const list of [enclosingWalls(ext), enclosingWalls(walls)]) {
     if (!list.length) continue;
@@ -182,6 +233,13 @@ function prepare(walls) {
     if (dist(w.a, w.b) <= 0) return { ...w, L: 0, h: 0 };
     // 0.6 round 2 (bim-comforts_PART_2): a curved wall answers the same questions (g: along, off, tangent, where a point lies)
     const g = wallGeom(w), L = g.L, u = g.tan(0);
+    // FX.1069: a straight wall with two thicknesses: the faces' offsets from the centre line at each end (its t is the mean). A curved wall is never tapered.
+    const tp = !g.arc && taperOf(w) ? taperFaces(w) : null;
+    if (tp) {
+      const t = taperOf(w), n = left(u);
+      return { ...w, t: meanThickness(t.ts, t.te), L, u, n, h: Math.max(tp.yl0, tp.yl1, -tp.yr0, -tp.yr1), g, arc: null, tp,
+        dirL: norm(add(mul(u, L), mul(n, tp.yl1 - tp.yl0))), dirR: norm(add(mul(u, L), mul(n, tp.yr1 - tp.yr0))) };
+    }
     return { ...w, L, u, n: left(u), h: (w.t || 0) / 2, g, arc: g.arc };
   }).filter((w) => w.L > 0 && w.h > 0);
 }
@@ -197,7 +255,7 @@ function prepare(walls) {
 function styledCorner(W, n, styles) {
   if (n.solo || n.ends.length !== 2 || n.tees.length) return null;
   const [e0, e1] = n.ends, A = W[e0.w], B = W[e1.w];
-  if (A.arc || B.arc || e0.w === e1.w) return null;
+  if (A.arc || B.arc || e0.w === e1.w || A.tp || B.tp) return null;   // FX.1069: a tapered wall keeps the mitre (butt / square off need parallel faces)
   let st = null;
   if (styles) {
     const r = styles.get(joinKey({ guid: A.key, pos: e0.end === 'a' ? 'start' : 'end' }, { guid: B.key, pos: e1.end === 'a' ? 'start' : 'end' }));
@@ -220,7 +278,7 @@ function styledCorner(W, n, styles) {
 export function stackTwins(walls, tol = 1, keyOf = (x) => x.key) {
   const seen = new Map(), twins = new Map(), at = (v) => Math.round(v / tol);
   for (const x of walls) {
-    const line = [at(x.a[0]), at(x.a[1]), at(x.b[0]), at(x.b[1]), Math.round((x.bulge || 0) * 1e6), at(x.t)].join();
+    const line = [at(x.a[0]), at(x.a[1]), at(x.b[0]), at(x.b[1]), Math.round((x.bulge || 0) * 1e6), at(x.t), at(x.ts || 0), at(x.te || 0), x.fix || ''].join();
     if (seen.has(line)) twins.set(keyOf(x), seen.get(line)); else seen.set(line, keyOf(x));
   }
   return twins;
@@ -240,33 +298,37 @@ export function wallOutlines(walls, { tol = 1, styles = null } = {}) {
     if (styled) { for (const r of styled) ends[r.w][r.end] = { left: r.left, right: r.right, centre: null }; continue; }
     // each ray: a direction out of the node and a point its centre line passes through (a T's through wall: its own axis)
     // a curved wall's ray leaves along its tangent; its faces are circles (yl: the wall's own offset of the ray's left face)
-    const rays = n.ends.map((e) => { const x = W[e.w]; return { w: e.w, end: e.end, d: e.end === 'a' ? x.g.tan(0) : mul(x.g.tan(x.L), -1), o: n.p, h: x.h, real: true, yl: e.end === 'a' ? x.h : -x.h }; });
+    const rays = n.ends.map((e) => { const x = W[e.w]; return { w: e.w, end: e.end, ...rayFaces(x, e.end === 'a' ? 0 : x.L, e.end === 'a'), o: n.p, h: x.h, real: true, yl: e.end === 'a' ? x.h : -x.h }; });
     for (const t of n.tees) {
-      const T = W[t.w], q = T.g.at(t.s), d = T.g.tan(t.s);
-      rays.push({ w: t.w, d, o: q, h: T.h, real: false, yl: T.h }, { w: t.w, d: mul(d, -1), o: q, h: T.h, real: false, yl: -T.h });
+      const T = W[t.w], q = T.g.at(t.s), f = rayFaces(T, t.s, true), g = rayFaces(T, t.s, false);
+      rays.push({ w: t.w, ...f, o: q, h: T.h, real: false, yl: T.h }, { w: t.w, ...g, o: q, h: T.h, real: false, yl: -T.h });
     }
     const p = n.p;
     for (const r of rays) {
-      r.ang = Math.atan2(r.d[1], r.d[0]); r.left = add(r.o, mul(left(r.d), r.h)); r.right = add(r.o, mul(left(r.d), -r.h));
+      r.ang = Math.atan2(r.d[1], r.d[0]); r.left = add(r.o, mul(left(r.d), r.hl)); r.right = add(r.o, mul(left(r.d), -r.hr));
       const k = W[r.w].arc;
       r.fl = k ? { c: k.C, r: k.R - r.yl * k.sg } : { p: r.left, d: r.d };
       r.fr = k ? { c: k.C, r: k.R + r.yl * k.sg } : { p: r.right, d: r.d };
     }
     if (rays.length > 1) {
       rays.sort((x, y) => x.ang - y.ang);
-      for (let i = 0; i < rays.length; i++) {
+      if (sharpCorner(W, rays, p, tol)) { /* a corner under 90 degrees whose spike is too long: set (the inner point and a blunt cut) */ }
+      else for (let i = 0; i < rays.length; i++) {
         const A = rays[i], B = rays[(i + 1) % rays.length];
         if (!A.real && !B.real) continue;   // the two halves of a T's through wall
         // the space between A (its left face) and B, the next one anticlockwise (its right face)
-        const c = W[A.w].arc || W[B.w].arc ? meetFaces(A.fl, B.fr, p) : meet(add(A.o, mul(left(A.d), A.h)), A.d, add(B.o, mul(left(B.d), -B.h)), B.d);
+        const c = W[A.w].arc || W[B.w].arc ? meetFaces(A.fl, B.fr, p) : meet(A.left, A.dl, B.right, B.dr);
         const turn = cross(A.d, B.d), ahead = dot(A.d, B.d);
-        if (!c || (turn <= 1e-9 && ahead > 1e-9)) continue;   // parallel or overlapping: square ends (1e-9: a curved wall's tangent is not exact)
+        // parallel or overlapping rays (same direction): square ends (1e-9: a curved wall's tangent is not exact). A gap of more than half a
+        // turn (turn < 0) with the rays less than a right angle apart is the OUTSIDE of a corner under 90 degrees, which is a normal mitre:
+        // it used to be skipped here, which left such a corner open (message s-2668: corners "not 90 degrees do not connect")
+        if (!c || (Math.abs(turn) <= 1e-9 && ahead > 1e-9)) continue;
         if (dist(c, p) > 4 * Math.max(A.h, B.h) + tol) continue;   // too sharp a mitre: square
         A.left = c; B.right = c;
       }
     }
     const centre = rays.length >= 3 && !n.tees.length ? p : null;
-    for (const r of rays) if (r.real) ends[r.w][r.end] = { left: r.left, right: r.right, centre };
+    for (const r of rays) if (r.real) ends[r.w][r.end] = { left: r.left, right: r.right, centre: r.centre || centre };
   }
   const out = new Map();
   W.forEach((w, i) => {
@@ -317,7 +379,7 @@ function arcOutline(w, A, B) {
   flat.bulged = poly;
   return flat;
 }
-const rect = (w) => [add(w.a, mul(w.n, -w.h)), add(w.b, mul(w.n, -w.h)), add(w.b, mul(w.n, w.h)), add(w.a, mul(w.n, w.h))];
+const rect = (w) => w.tp ? [add(w.a, mul(w.n, w.tp.yr0)), add(w.b, mul(w.n, w.tp.yr1)), add(w.b, mul(w.n, w.tp.yl1)), add(w.a, mul(w.n, w.tp.yl0))] : [add(w.a, mul(w.n, -w.h)), add(w.b, mul(w.n, -w.h)), add(w.b, mul(w.n, w.h)), add(w.a, mul(w.n, w.h))];
 /** Drop repeated and collinear points. */
 function clean(poly) {
   let p = poly.filter((q, i) => i === 0 || dist(q, poly[i - 1]) > 1e-6);
@@ -413,6 +475,11 @@ export function readWalls(w, storey = null) {
     wall.referenceIssue = records.find(r=>r.key===wall.typeKey && r.issue)?.issue || null;
     wall.assembly = wall.referenceIssue ? null : wallType(wall.typeKey, assemblies);
     if(!wall.assembly) wall.referenceIssue ||= 'corrupt';
+    // FX.1069: two thicknesses (untrusted file data: cleaned; a value the type cannot take, a curved wall, or junk = the one thickness, as an older build reads it)
+    if (ps.ThicknessStart != null || ps.ThicknessEnd != null) {
+      const c = bulge ? { error: 'wall.taper.err.arc' } : cleanTaper({ ts: Number(ps.ThicknessStart) * w.unitMm, te: Number(ps.ThicknessEnd) * w.unitMm, fix: ps.TaperFixed === 'right' ? 'right' : 'left' }, wall.assembly?.layers);
+      if (c && !c.error) { wall.ts = c.ts; wall.te = c.te; wall.fix = c.fix; wall.t = meanThickness(c.ts, c.te); } else if (c) wall.taperIssue = c.error;
+    }
     wall.height = wallHeight(wall, levels, base);
     const hw = w.readPset(id, HALF_PSET);
     if (hw) wall.half = { run: String(hw.Run || ''), bounds: hw.RoomBounding === true || /^(\.?T\.?|true)$/i.test(String(hw.RoomBounding ?? '')), cap: hw.Cap === true || /^(\.?T\.?|true)$/i.test(String(hw.Cap ?? '')), capThickness: (Number(hw.CapThickness) || 0) * w.unitMm, capOverhang: (Number(hw.CapOverhang) || 0) * w.unitMm };
@@ -504,7 +571,7 @@ function validWallChanges(changes) {
   for(const key of ['a','b']) if(Object.hasOwn(changes,key) && (!Array.isArray(changes[key]) || changes[key].length!==2 || !changes[key].every(Number.isFinite))) throw new Error(tr('contract.wallinvalid'));
   for(const key of ['bulge','height','baseOffset','topOffset']) if(Object.hasOwn(changes,key) && !Number.isFinite(changes[key])) throw new Error(tr('contract.wallinvalid'));
 }
-export function addWall(w, { storey, a, b, typeKey = 'ext-2x6', baseOffset = 0, topLevel = '', topOffset = 0, height = 0, extSide = 'left', guid, bulge = 0, justification = 'center', joinOff = null, showOn, showAs } = {}) {
+export function addWall(w, { storey, a, b, typeKey = 'ext-2x6', baseOffset = 0, topLevel = '', topOffset = 0, height = 0, extSide = 'left', guid, bulge = 0, justification = 'center', joinOff = null, showOn, showAs, taper = null } = {}) {
   validWallChanges({a,b,bulge,height,baseOffset,topOffset});
   if (!(dist(a, b) >= 1)) throw Object.assign(new Error('model.err.short'), { key: 'model.err.short' });
   checkBulge(bulge);
@@ -512,7 +579,14 @@ export function addWall(w, { storey, a, b, typeKey = 'ext-2x6', baseOffset = 0, 
   const st = w.api.GetLine(w.mid, storey, false);
   if (!st || !/BuildingStorey/i.test(st.constructor?.name || '')) throw new Error(tr('place.err.pick_storey'));
   const T = wallTypeLine(w, typeKey);
-  const th = typeThickness(T.type);
+  let th = typeThickness(T.type), tap = null;
+  if (taper) {   // FX.1069: a wall drawn with two thicknesses (its a-b is the centre line of their mean)
+    if (bulge) throw Object.assign(new Error(tr('wall.taper.err.arc')), { key: 'wall.taper.err.arc' });
+    if (T.type.mayVary === false) throw Object.assign(new Error(tr('wall.taper.err.locked')), { key: 'wall.taper.err.locked' });
+    const c = cleanTaper({ ts: taper.ts, te: taper.te, fix: taper.fix || fixedSideFor(justification, extSide) }, T.type.layers);
+    if (c?.error) throw Object.assign(new Error(tr(c.error)), { key: c.error });
+    if (c) { tap = c; th = meanThickness(c.ts, c.te); }
+  }
   const ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI;
   const lp = w.placeAt(st.ObjectPlacement.value, a[0], a[1], baseOffset, ang);
   const g = w.gid(guid);
@@ -526,6 +600,7 @@ export function addWall(w, { storey, a, b, typeKey = 'ext-2x6', baseOffset = 0, 
     ['Height', 'IFCPOSITIVELENGTHMEASURE', round(w.u(height > 0 ? height : 2438.4))], ['BaseOffset', 'IFCLENGTHMEASURE', round(w.u(baseOffset))], ['TopLevel', 'IFCIDENTIFIER', topLevel || ''],
     ['TopOffset', 'IFCLENGTHMEASURE', round(w.u(topOffset))], ['ExteriorSide', 'IFCLABEL', extSide],
     // 0.6 round 2: written only when they say something (a straight wall on its centre line keeps the 0.5 set)
+    ...(tap ? [['ThicknessStart', 'IFCPOSITIVELENGTHMEASURE', round(w.u(tap.ts))], ['ThicknessEnd', 'IFCPOSITIVELENGTHMEASURE', round(w.u(tap.te))], ['TaperFixed', 'IFCLABEL', tap.fix]] : []),
     ...(bulge ? [['Bulge', 'IFCREAL', round(bulge, 9)]] : []), ...(justification && justification !== 'center' ? [['Justification', 'IFCLABEL', JUSTIFICATIONS.includes(justification) ? justification : 'center']] : []),
     // 0.9 WT.3 Join off while drawing / WT.4 a split's free ends: Disallow join written with the wall (FX.70's JoinOff)
     ...(joinOff && (joinOff.a || joinOff.b) ? [['JoinOff', 'IFCIDENTIFIER', (joinOff.a ? 'a' : '') + (joinOff.b ? 'b' : '')]] : []),
@@ -572,9 +647,19 @@ export function updateWall(w, guid, changes = {}, { carryJoined = true, previous
   const bulgeChanged = Number.isFinite(changes.bulge) && Math.abs(changes.bulge - (wall.bulge || 0)) > 1e-12;
   if (bulgeChanged) checkBulge(changes.bulge);
   const just = JUSTIFICATIONS.includes(changes.justification) ? changes.justification : wall.justification;
-  if (!changes.a && !changes.b && just !== 'center') {
-    const ty = changes.typeKey ? wallType(changes.typeKey, w) : null, tNew = ty ? typeThickness(ty) : wall.t;
-    const shift = locationOffset(just, wall.t, wall.extSide, previousType || wall.assembly) - locationOffset(just, tNew, changes.extSide || wall.extSide, ty || wall.assembly);
+  // 0.14.x FX.1069: two thicknesses. changes.taper = { ts, te [, fix] } makes (or changes) the taper; null goes back to the type's one thickness.
+  // The straight face stays where it is, so the centre line (the middle of the straight face and the mean free face) moves over, the same way it does
+  // when a wall gets thicker on its location line: the joined walls follow (squareMove).
+  const tap = changes.taper !== undefined ? planTaper(w, wall, changes, just) : null;
+  if (tap?.typeKey) changes.typeKey = tap.typeKey;   // the two values came out equal: the wall is one thickness again, as a derived type
+  if (!tap && wall.ts && changes.typeKey && changes.typeKey !== wall.typeKey) {   // a type swap on a tapered wall: the new type must take both ends (finishes keep theirs)
+    const ty = wallType(changes.typeKey, w);
+    if (ty?.mayVary === false) throw Object.assign(new Error(tr('wall.taper.err.locked')), { key: 'wall.taper.err.locked' });
+    if (!ty || !layersAtEnds(ty.layers, wall.ts, wall.te)) throw Object.assign(new Error(tr('wall.taper.err.layers')), { key: 'wall.taper.err.layers' });
+  }
+  if (!changes.a && !changes.b && (just !== 'center' || (tap && Math.abs(tap.shift) > 1e-6))) {
+    const ty = changes.typeKey ? wallType(changes.typeKey, w) : null, tNew = wall.ts && !tap ? wall.t : ty ? typeThickness(ty) : wall.t;
+    const shift = tap ? tap.shift : locationOffset(just, wall.t, wall.extSide, previousType || wall.assembly) - locationOffset(just, tNew, changes.extSide || wall.extSide, ty || wall.assembly);
     if (Math.abs(shift) > 1e-6) {
       const g = wallGeom(wall);
       a = g.at(0, shift); b = g.at(g.L, shift);
@@ -655,7 +740,7 @@ export function updateWall(w, guid, changes = {}, { carryJoined = true, previous
     w.relateType(wall.id, T.id);
     const name = typeName(T.type);
     const line = w.touch(wall.id); line.Name = w.L(name); line.ObjectType = w.L(name); w.write(line);
-    rows.push(['TypeKey', 'IFCIDENTIFIER', changes.typeKey], ['Thickness', 'IFCPOSITIVELENGTHMEASURE', round(w.u(th))]);
+    rows.push(['TypeKey', 'IFCIDENTIFIER', changes.typeKey], ['Thickness', 'IFCPOSITIVELENGTHMEASURE', round(w.u(wall.ts && !tap ? wall.t : tap ? tap.mean : th))]);
     w.upsertPset(wall.id, 'Pset_WallCommon', [['Reference', 'IFCIDENTIFIER', name], ['IsExternal', 'IFCBOOLEAN', !!T.type.exterior]]);
     setUsage(w, wall.id, T.set, th, changes.extSide || wall.extSide);
   } else if (changes.extSide && changes.extSide !== wall.extSide) {
@@ -663,6 +748,8 @@ export function updateWall(w, guid, changes = {}, { carryJoined = true, previous
     const u = m && w.api.GetLine(w.mid, m.def, false);
     if (u?.ForLayerSet) setUsage(w, wall.id, u.ForLayerSet.value, wall.t, changes.extSide);
   }
+  if (tap) rows.push(...tap.rows);
+  else if (changes.taperFlip && wall.ts) rows.push(['TaperFixed', 'IFCLABEL', wall.fix === 'left' ? 'right' : 'left']);   // a mirrored tapered wall: the held face is the other one
   if (changes.extSide) rows.push(['ExteriorSide', 'IFCLABEL', changes.extSide === 'right' ? 'right' : 'left']);
   if (Number.isFinite(changes.baseOffset)) {
     rows.push(['BaseOffset', 'IFCLENGTHMEASURE', round(w.u(changes.baseOffset))]);
@@ -683,6 +770,35 @@ export function updateWall(w, guid, changes = {}, { carryJoined = true, previous
   if (Number.isFinite(changes.height) && changes.height > 0) rows.push(['Height', 'IFCPOSITIVELENGTHMEASURE', round(w.u(changes.height))], ['TopLevel', 'IFCIDENTIFIER', '']);
   if (rows.length) w.upsertPset(wall.id, WALL_PSET, dedupe(rows));
   return { guids: [...touched] };
+}
+/**
+ * FX.1069: what a taper change does: { rows (pset values), shift (the centre line's move to the left, mm), mean, typeKey? }.
+ * Refuses with a message (thrown, key wall.taper.err.*): not a number, under the minimum or over the maximum, a type whose finishes alone are
+ * thicker than the smaller end, a curved wall, a type that may not vary.
+ */
+function planTaper(w, wall, changes, just) {
+  const fail = (key) => { throw Object.assign(new Error(tr(key)), { key }); };
+  if (wall.bulge || changes.bulge) fail('wall.taper.err.arc');
+  const type = wallType(changes.typeKey || wall.typeKey, w) || wall.assembly;
+  const typeT = typeThickness(type);
+  const zero = [['ThicknessStart', 'IFCPOSITIVELENGTHMEASURE', 0], ['ThicknessEnd', 'IFCPOSITIVELENGTHMEASURE', 0]];
+  if (changes.taper === null) {   // back to the type's one thickness
+    if (!wall.ts) return { rows: [], shift: 0, mean: wall.t };
+    return { rows: [...zero, ['Thickness', 'IFCPOSITIVELENGTHMEASURE', round(w.u(typeT))]], shift: centreShift(wall.fix, wall.t, typeT), mean: typeT };
+  }
+  if (type?.mayVary === false) fail('wall.taper.err.locked');
+  const fix = changes.taper.fix === 'right' || changes.taper.fix === 'left' ? changes.taper.fix : wall.fix || fixedSideFor(just, changes.extSide || wall.extSide);
+  const c = cleanTaper({ ts: changes.taper.ts, te: changes.taper.te, fix }, type?.layers);
+  if (c?.error) fail(c.error);
+  if (!c) {   // equal ends: one thickness again (the derived type of that thickness)
+    const mm = Math.round(Number(changes.taper.ts) * 10) / 10, key = typeAt(changes.typeKey || wall.typeKey, mm);
+    if (!key) fail('wall.taper.err.layers');
+    const mean0 = wall.t;
+    return { rows: [...zero, ['Thickness', 'IFCPOSITIVELENGTHMEASURE', round(w.u(mm))]], shift: centreShift(wall.fix || fix, mean0, mm), mean: mm, typeKey: key === wall.typeKey ? null : key };
+  }
+  const mean = meanThickness(c.ts, c.te);
+  return { rows: [['ThicknessStart', 'IFCPOSITIVELENGTHMEASURE', round(w.u(c.ts))], ['ThicknessEnd', 'IFCPOSITIVELENGTHMEASURE', round(w.u(c.te))], ['TaperFixed', 'IFCLABEL', c.fix], ['Thickness', 'IFCPOSITIVELENGTHMEASURE', round(w.u(mean))]],
+    shift: centreShift(c.fix, wall.t, mean), mean };
 }
 const dedupe = (rows) => [...new Map(rows.map((r) => [r[0], r])).values()];
 function setGeom(w, wall, a, b) {
@@ -807,13 +923,14 @@ export function regenAttached(w) {
   const st = new Set(readWalls(w).filter((x) => x.shape && (x.shape.attachTop || x.shape.attachBase)).map((x) => x.storey));
   let n = 0;
   for (const s0 of st) n += regenWalls(w, s0).walls;
+  if (SHAPE_HOOKS.curtains) n += SHAPE_HOOKS.curtains(w);   // MW.494: curtain systems attached to a roof are cut again with it
   return n;
 }
 export function regenWalls(w, storey, force = null) {
   const walls = readWalls(w, storey);
   if (!walls.length) return { walls: 0 };
   syncJoins(w, walls);   // 0.9 FX.60: the join records follow what the walls now do (every change of walls ends here)
-  const outlines = wallOutlines(walls.map((x) => ({ key: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, off: x.joinOff })));
+  const outlines = wallOutlines(walls.map((x) => ({ key: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, off: x.joinOff, ts: x.ts, te: x.te, fix: x.fix })));
   const forced = new Set(force || []);
   const host = w.hostIndex();
   let n = 0;
@@ -833,6 +950,29 @@ export function regenWalls(w, storey, force = null) {
   }
   if (QUANTITY_HOOK) QUANTITY_HOOK(w, storey, walls, host);   // BK.42: the walls' net side areas by the project's method (nothing under the default)
   return { walls: n };
+}
+/**
+ * FX.1068: the storeys whose walls hold a body that is not the one the walls' corners give now (a file saved by a build with older corner
+ * rules: the plan draws the outlines worked out when the file opens, the 3D body and the IFC hold what was saved). Read only. Walls with a
+ * shape (WT.6) are left out: their body is written by the shape code. wall-upgrade.js brings these storeys up to date when a file opens.
+ */
+export function staleWallStoreys(w) {
+  const out = [];
+  for (const l of readLevels(w)) {
+    const walls = readWalls(w, l.id);
+    if (!walls.length) continue;
+    const outlines = wallOutlines(walls.map((x) => ({ key: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, off: x.joinOff, ts: x.ts, te: x.te, fix: x.fix })));
+    const stale = walls.some((wall) => {
+      const poly = outlines.get(wall.guid);
+      if (!poly || (SHAPE_HOOKS && wall.shape)) return false;
+      const cur = storedShape(w, wall.id);
+      if (!cur) return false;
+      const local = profileKeyPoints(toLocal(wall, poly.bulged || poly), w.v4);
+      return !(Math.abs(cur.depth - wall.height) < SHAPE_TOL_MM && Math.abs(cur.len - wall.len) < SHAPE_TOL_MM && samePoly(cur.points, local));
+    });
+    if (stale) out.push(l.id);
+  }
+  return out;
 }
 const toLocal = (wall, poly) => {
   const ang = Math.atan2(wall.b[1] - wall.a[1], wall.b[0] - wall.a[0]), c = Math.cos(ang), s = Math.sin(ang);

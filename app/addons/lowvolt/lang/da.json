@@ -189,6 +189,7 @@
   "lowvolt.read.none": "ikke kontrolleret mod standarden",
   "lowvolt.read.secondary": "læst i et papir, der citerer den, ikke i standarden",
   "lowvolt.read.primary": "læst i standarden",
+  "lowvolt.read.standard": "læst i standarden",
   "lowvolt.col.board": "Tavle",
   "lowvolt.col.number": "Nr.",
   "lowvolt.col.name": "Gruppe",

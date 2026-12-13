@@ -3,6 +3,7 @@
   "@name": "Slovenščina",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX in PWS",
+  "open": "Datoteke Anycubic PWMX in PWS",
   "opt.flip": "Zrcali sliko",
   "opt.flip.off": "Ne",
   "opt.flip.on": "Da, od leve proti desni",

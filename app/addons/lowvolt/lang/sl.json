@@ -189,6 +189,7 @@
   "lowvolt.read.none": "ni preverjeno s standardom",
   "lowvolt.read.secondary": "prebrano v viru, ki jo navaja, ne v standardu",
   "lowvolt.read.primary": "prebrano v standardu",
+  "lowvolt.read.standard": "prebrano v standardu",
   "lowvolt.col.board": "Razdelilna plošča",
   "lowvolt.col.number": "Št.",
   "lowvolt.col.name": "Tokokrog",

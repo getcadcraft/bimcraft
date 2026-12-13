@@ -3,6 +3,7 @@
   "@name": "తెలుగు",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX మరియు PWS",
+  "open": "Anycubic PWMX మరియు PWS ఫైళ్లు",
   "opt.flip": "చిత్రాన్ని ప్రతిబింబించు",
   "opt.flip.off": "లేదు",
   "opt.flip.on": "అవును, ఎడమ నుండి కుడికి",

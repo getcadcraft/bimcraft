@@ -3,6 +3,7 @@
   "@name": "मराठी",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX आणि PWS",
+  "open": "Anycubic PWMX आणि PWS फाइल्स",
   "opt.flip": "प्रतिमा आरशासारखी करा",
   "opt.flip.off": "नाही",
   "opt.flip.on": "हो, डावीकडून उजवीकडे",

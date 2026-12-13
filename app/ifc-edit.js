@@ -137,7 +137,11 @@ export class IfcEditor {
 
   placer() { return new IfcPlacer(this.W, this.api, this.mid); }
 
+  /** 0.14 MW.346: while the 3D view is exploded (`this.lock` = the words to show) nothing is placed, moved or deleted: what is on screen is not where it is. */
+  assertOpen() { if (this.lock) throw Object.assign(new Error(this.lock), { userFacing: true }); }
+
   placeItem(item, opts, { record = true } = {}) {
+    this.assertOpen();
     const r = this.placer().place(item, opts);
     numberAfter(this.W, this.api, this.mid, r.journal);   // MW.492
     this.reindex();
@@ -147,6 +151,7 @@ export class IfcEditor {
 
   /** Another placement of placement `srcId` (same type and library data) — one change, undone like a placement. */
   placeLike(srcId, opts, { record = true, label = '' } = {}) {
+    this.assertOpen();
     const r = this.placer().placeLike(srcId, opts);
     numberAfter(this.W, this.api, this.mid, r.journal);   // MW.492
     this.reindex();
@@ -156,6 +161,7 @@ export class IfcEditor {
   }
 
   swapItem(id, item, opts = {}, { record = true, what = 'swap' } = {}) {
+    this.assertOpen();
     const r = this.placer().swap(id, item, opts);
     this.reindex();
     if (record) this.record({ kind: what, id, label: item.name, journal: r.journal, old: opts.oldName || null, value: item.name + (item.version ? ' v' + item.version : ''), again: { item, opts, what } });
@@ -166,6 +172,7 @@ export class IfcEditor {
 
   /** Delete elements (with their parts and openings): one change. Refused ones (spatial structure) are listed. */
   removeElements(list, { record = true, label = '' } = {}) {
+    this.assertOpen();
     // 0.12.2 FX.716: a pinned element is not deleted, whatever program drew it (pin.js)
     { const w = new ModelWriter(this.W, this.api, this.mid); for (const id of list) pinGuard(w, this.now(id)); }
     const r = this.elements().remove(list.map((id) => this.now(id)));
@@ -185,6 +192,7 @@ export class IfcEditor {
     return snap;
   }
   pasteElements(snap, opts, { record = true, label = '' } = {}) {
+    this.assertOpen();
     const r = this.elements().paste(snap, opts);
     numberAfter(this.W, this.api, this.mid, r.journal);   // MW.492: a copy gets its own number
     this.reindex();
@@ -197,7 +205,8 @@ export class IfcEditor {
    * id?, ids?, made? (Map GlobalId → id of what it created) }. One undo step; redo runs it again (it names elements by
    * GlobalId, so it finds them under their new ids). `verb` is the change list's word for it ("Drew", "Changed" …).
    */
-  modelChange(run, { label = '', verb = '', coalesce = null, by = null } = {}) {   // MW.531: `by` = { kind: 'addon' | 'assistant', id?, name } set by the host; none = the person
+  modelChange(run, { label = '', verb = '', coalesce = null, by = null, keepLock = false } = {}) {   // MW.531: `by` = { kind: 'addon' | 'assistant', id?, name } set by the host; none = the person. keepLock (MW.346): saving a 3D view is allowed while the view is exploded
+    if (!keepLock) this.assertOpen();
     let r;
     try { r = atomic(this.api, () => run(this)); } finally { this.reindex(); }
     // GH.3-D: a rapid series of edits of one field is ONE undo step. `coalesce` = { key, merge (journals), ms }: when the

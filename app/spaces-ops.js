@@ -18,6 +18,7 @@ import { val } from './ifc-util.js';
 import { syncDerived, updateDerived } from './model-slabs.js';
 import { readBounds, addBound, changeBound, addArea, changeArea, readAreas, addTag, changeTag, readTags, targetsOf } from './room-bounds.js';
 import { addShaft, changeShaft, removeShafts } from './slab-openings.js';
+import { addCutter, changeCutter, removeCutters } from './cutters-model.js';
 import { makeGroup, renameGroup, ungroup, addToGroup, placeInstance, removeGroups } from './model-groups.js';
 
 const refuse = (key) => { throw Object.assign(new Error(key), { key }); };
@@ -89,6 +90,11 @@ export function placeShaft(spec) {
 }
 export function changeShaftOp(guid, ch) { return op((w) => { const s = changeShaft(w, guid, ch); return { id: s.id, ids: [s.id] }; }); }
 export function removeShaftsOp(guids) { return op((w) => { removeShafts(w, guids); return { id: null, ids: [] }; }); }
+
+/** MW.375: Cutting solid: place, change (size, place, angles, targets) and delete: each one undo step. */
+export function placeCutterOp(spec) { const s = { ...spec, guid: null }; return op((w) => { if (!s.guid) s.guid = val(w.guid()); const r = addCutter(w, s); return { id: r.id, ids: [r.id], made: new Map([[r.guid, r.id]]) }; }); }
+export function changeCutterOp(guid, ch) { return op((w) => { const c = changeCutter(w, guid, ch); return { id: c.id, ids: [c.id] }; }); }
+export function removeCuttersOp(guids) { return op((w) => { removeCutters(w, guids); return { id: null, ids: [] }; }); }
 
 export function groupOp(spec) {
   const s = { ...spec, guid: null };

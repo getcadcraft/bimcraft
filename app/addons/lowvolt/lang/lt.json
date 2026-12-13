@@ -189,6 +189,7 @@
   "lowvolt.read.none": "nepatikrinta pagal standartą",
   "lowvolt.read.secondary": "perskaityta leidinyje, kuris ją cituoja, o ne standarte",
   "lowvolt.read.primary": "perskaityta standarte",
+  "lowvolt.read.standard": "perskaityta standarte",
   "lowvolt.col.board": "Skydas",
   "lowvolt.col.number": "Nr.",
   "lowvolt.col.name": "Grandinė",

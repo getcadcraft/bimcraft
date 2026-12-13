@@ -3,6 +3,7 @@
   "@name": "ລາວ",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX ແລະ PWS",
+  "open": "ໄຟລ໌ PWMX ແລະ PWS ຂອງ Anycubic",
   "opt.flip": "ສະທ້ອນຮູບພາບ",
   "opt.flip.off": "ບໍ່",
   "opt.flip.on": "ແມ່ນ, ຈາກຊ້າຍໄປຂວາ",

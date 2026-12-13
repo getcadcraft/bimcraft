@@ -3,6 +3,7 @@
   "@name": "עברית",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX and PWS",
+  "open": "קבצי PWMX ו-PWS של Anycubic",
   "opt.flip": "הפיכת התמונה במראה",
   "opt.flip.off": "לא",
   "opt.flip.on": "כן, משמאל לימין",

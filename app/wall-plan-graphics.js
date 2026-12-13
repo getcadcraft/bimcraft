@@ -11,6 +11,7 @@ import { hatchSegments } from './drafting.js';
 import { layerBands, cleanJunction, subtractConvex, segmentOutside } from './walls/layerjoin.js';   // 0.9 WT.5 (walls-join-10): layer priority at junctions
 import { deriveJoins } from './walls/joins.js';
 import { lodBand } from './walls/lod.js';   // 0.10 BK.15 (bk-r3-types-10): the LOD-driven sketch display
+import { taperOf, taperFaces, facesAt, layersAtEnds } from './wall-taper.js';   // FX.1069: a wall thicker at one end: its layer lines run straight from one end's thickness to the other's
 import { cross2 as cross, sub2 as sub } from './geom-vec.js';   // shared helpers (0.11 PERF.74)
 
 export const PLAN_DETAILS = ['coarse', 'medium', 'fine'];
@@ -26,6 +27,23 @@ function clip(poly, axis, at, side) {
     if (ia !== ib) { const t = (at - a[axis]) / (b[axis] - a[axis]); out.push(a.map((v, j) => j === axis ? at : v + (b[j] - v) * t)); }
   }
   return out;
+}
+
+/** FX.1069: clip a polygon in the wall's own axes (x along, y across) by the line y = y0 + (y1 - y0) x / L; side 1 keeps what lies above it, -1 below. */
+function clipSlant(poly, y0, y1, L, side) {
+  const f = (x) => y0 + (y1 - y0) * x / L, d = (q) => side * (q[1] - f(q[0]));
+  const out = [];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length], da = d(a), db = d(b), ia = da >= -1e-9, ib = db >= -1e-9;
+    if (ia) out.push(a);
+    if (ia !== ib) { const t = da / (da - db); out.push(a.map((v, j) => v + (b[j] - v) * t)); }
+  }
+  return out;
+}
+/** FX.1069: the stretch of the line y = y0 + (y1 - y0) x / L inside a polygon (a layer's boundary line in a tapered wall): shear it flat, find it, shear back. */
+function slantSegments(poly, y0, y1, L) {
+  const f = (x) => y0 + (y1 - y0) * x / L;
+  return boundarySegments(poly.map(([x, y]) => [x, y - f(x)]), 0).map((seg) => seg.map(([x]) => [x, f(x)]));
 }
 
 // Includes a zero-width membrane on either outer face, where an even/odd
@@ -104,7 +122,8 @@ export function wallPlanGraphics(walls, outlines, openings, materials, { detail 
       return row;
     }
     if (detail === 'coarse' || !poly.length) return row;
-    if (!materials || !layers?.length || layers.some(l => !Number.isFinite(l.t) || l.t < 0 || (l.kind !== 'cavity' && !byMaterial.has(l.materialId))) || Math.abs(layers.reduce((s, l) => s + l.t, 0) - wall.t) > 0.005) {
+    const tapered = !!taperOf(wall) && !wall.bulge, ends = tapered && layers?.length ? layersAtEnds(layers, wall.ts, wall.te) : null;   // FX.1069: finishes keep their thickness, the core takes the variation
+    if (!materials || !layers?.length || layers.some(l => !Number.isFinite(l.t) || l.t < 0 || (l.kind !== 'cavity' && !byMaterial.has(l.materialId))) || (tapered ? !ends : Math.abs(layers.reduce((s, l) => s + l.t, 0) - wall.t) > 0.005)) {
       row.graphicWarning = 'unavailable'; return row;
     }
     const map = wallMap(wall), local = localEnvelope(poly, map);
@@ -114,7 +133,7 @@ export function wallPlanGraphics(walls, outlines, openings, materials, { detail 
       if (!o || !(o.width > 0) || cutZ < o.sill || cutZ > o.sill + o.height) continue;
       if (o.kind === 'niche') {   // MW.46: a recess in one face: the outline steps in by its depth over its width, the rest of the wall stays
         if (wall.bulge) continue;
-        const face = o.face === 'right' ? -wall.t / 2 : wall.t / 2, back = o.face === 'right' ? face + o.depth : face - o.depth;
+        const fm = facesAt(wall, o.offset + o.width / 2), face = o.face === 'right' ? fm.yr : fm.yl, back = o.face === 'right' ? face + o.depth : face - o.depth;   // FX.1069: the faces where it stands
         pieces = pieces.flatMap(p => [clip(p, 0, o.offset, -1), clip(clip(clip(p, 0, o.offset, 1), 0, o.offset + o.width, -1), 1, back, o.face === 'right' ? 1 : -1), clip(p, 0, o.offset + o.width, 1)]).filter(p => p.length >= 3);
         continue;
       }
@@ -126,6 +145,28 @@ export function wallPlanGraphics(walls, outlines, openings, materials, { detail 
     row.layers = [];
     row.boundaries = [];
     const sign = wall.extSide === 'right' ? -1 : 1;
+    if (tapered) {   // FX.1069: every layer line runs straight from its place at the start to its place at the end
+      const f = taperFaces(wall), L = map.geom.L;
+      let o0 = sign > 0 ? f.yl0 : f.yr0, o1 = sign > 0 ? f.yl1 : f.yr1;
+      const lines = new Map();
+      for (const [index, layer] of layers.entries()) {
+        const e0 = o0 - sign * ends.a[index].t, e1 = o1 - sign * ends.b[index].t, material = byMaterial.get(layer.materialId);
+        const lo = sign > 0 ? [e0, e1] : [o0, o1], hi = sign > 0 ? [o0, o1] : [e0, e1];
+        const polys = layer.t === 0 ? [] : pieces.map(p => clipSlant(clipSlant(p, lo[0], lo[1], L, 1), hi[0], hi[1], L, -1)).filter(p => p.length >= 3).map(p => mappedPath(p, map, true));
+        const fill = layer.kind === 'cavity' ? 'none' : material.fill, hatch = hatchOf(polys, fill);
+        row.layers.push({ index, materialId: layer.materialId, kind: layer.kind, thickness: (ends.a[index].t + ends.b[index].t) / 2, thicknessStart: ends.a[index].t, thicknessEnd: ends.b[index].t, from: (o0 + o1) / 2, to: (e0 + e1) / 2, polys, fill, materialName: material?.name, color: material?.color, fillColor: material?.fillColor, hatch });
+        const k = o0.toFixed(6) + '|' + o1.toFixed(6);
+        if (index > 0 && layer.t > 0 && !lines.has(k)) lines.set(k, { offset: (o0 + o1) / 2, slant: [o0, o1] });
+        if (layer.t === 0) lines.set(k, { offset: (o0 + o1) / 2, slant: [o0, o1], membrane: true, color: material.fillColor });
+        o0 = e0; o1 = e1;
+      }
+      for (const b of lines.values()) {
+        const paths = [];
+        for (const p of pieces) for (const seg of slantSegments(p, b.slant[0], b.slant[1], L)) paths.push(mappedPath(seg, map));
+        row.boundaries.push({ ...b, paths });
+      }
+      return row;
+    }
     let off = sign * wall.t / 2;
     const boundaries = new Map();
     for (const [index, layer] of layers.entries()) {
@@ -163,7 +204,7 @@ export function wallPlanGraphics(walls, outlines, openings, materials, { detail 
  */
 function cleanLayerJoins(rows, walls, outlines, hatchOf) {
   const rowOf = new Map(rows.map(r => [r.guid, r])), wallOf = new Map(walls.map(w => [w.guid, w]));
-  const can = g => { const w = wallOf.get(g), r = rowOf.get(g), poly = outlines.get(g); return !!(w && r?.layers && !r.sketch && !w.bulge && poly?.ends && w.assembly?.layers); };
+  const can = g => { const w = wallOf.get(g), r = rowOf.get(g), poly = outlines.get(g); return !!(w && r?.layers && !r.sketch && !w.bulge && !taperOf(w) && poly?.ends && w.assembly?.layers); };   // a tapered wall's layer lines are not parallel to its axis: cleaned by its outline only (FX.1069)
   // the joins: the file's records when the walls carry them (readWalls), else what the geometry says (a file with no records yet)
   const recs = new Map();
   if (walls.some(w => w.joins)) {

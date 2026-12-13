@@ -8,9 +8,13 @@
  *       angle     type the angle [data-gd-angle] (degrees from the plan's X), click a point
  *       parallel  click a wall or a guide, type the distance [data-gd-dist]: a guide that far from the wall's face (from a guide: from the line) on the side
  *                 you click; click again for the next one the same distance further out. Esc starts over.
+ *       bisector  (MW.606) click two lines (a wall, a grid line or a guide): the guide through their crossing that halves the angle, on the side of the second
+ *                 click; two parallel lines give the middle line
+ *       circle    (MW.606) click the centre, then click the rim or type the radius [data-gd-radius] and press Enter: a circle guide (plan only; the Wall tool snaps to
+ *                 its rim, centre and crossings). Edit: the square moves it, the circle on the rim sets the radius.
  *       remove    click a guide to delete it
  *     Scope [data-gd-scope]  level (this level, the default) | model (shows on every level, at the same X and Y)
- *     Snap to guides [data-gd-snap] · Show guides [data-gd-show] · Delete guides on this level [data-gd-dellevel] · Delete all guides [data-gd-delall] (each asks, with the count)
+ *     Snap to guides [data-gd-snap] · Show guides [data-gd-show] · Hide in this view [data-gd-hide] (the guides of this level only; the file keeps it) · Delete guides on this level [data-gd-dellevel] · Delete all guides [data-gd-delall] (each asks, with the count)
  *   Guides are drawn on the screen only (the plan's overlay): never in the plan's scene, so print, PDF, DXF, sheets and every export leave them out.
  * Test hook: window.bimcraftGuides = { state, list }.
  */
@@ -22,12 +26,12 @@ import { askFirst } from './delete-guard-ui.js';
 import { el } from './ui-util.js';
 
 const TOOLS = ['guide'];
-const WAYS = ['two', 'level', 'upright', 'angle', 'parallel', 'edit', 'remove'];
+const WAYS = ['two', 'level', 'upright', 'angle', 'parallel', 'bisector', 'circle', 'edit', 'remove'];
 const SPAN = 5e5;   // mm each way for what is drawn: endless as far as the screen goes
 
 export function mountGuides(modelUi) {
   let A = null;
-  const R = { list: [], style: { ...G.DEFAULT_STYLE }, sel: null, drag: null, way: 'two', scope: 'level', angle: 45, dist: 1200, snap: true, show: true, pend: null, ref: null, last: null, side: 1, at: null };
+  const R = { list: [], style: { ...G.DEFAULT_STYLE }, sel: null, drag: null, way: 'two', scope: 'level', angle: 45, dist: 1200, snap: true, show: true, hidden: [], radius: null, b1: null, pend: null, ref: null, last: null, side: 1, at: null };
   const t = (k, v) => A.t('guides.' + k, v);
   const L = (mm) => fmtLen(mm, A.units());
   const say = (k, v, err = false) => A.host.status(t(k, v), err);
@@ -35,11 +39,13 @@ export function mountGuides(modelUi) {
   const tool = () => A.S.tool;
   const writer = () => { const e = A.ed(); return e ? new ModelWriter(e.W, e.api, e.mid) : null; };
   const here = () => R.list.filter((g) => G.shown(g, level()?.guid));
+  const hideKey = () => 'level:' + (level()?.guid || '');
+  const visible = () => R.show && !R.hidden.includes(hideKey());   // the global switch wins; then this view's own
 
-  function read() { try { const w = writer(), s = w ? readGuideSet(w) : null; R.list = s ? s.guides : []; R.style = s ? s.style : { ...G.DEFAULT_STYLE }; } catch (e) { console.error(e); R.list = []; } if (R.sel && !R.list.some((g) => g.id === R.sel)) R.sel = null; }
+  function read() { try { const w = writer(), s = w ? readGuideSet(w) : null; R.list = s ? s.guides : []; R.style = s ? s.style : { ...G.DEFAULT_STYLE }; R.hidden = s ? s.hidden : []; } catch (e) { console.error(e); R.list = []; } if (R.sel && !R.list.some((g) => g.id === R.sel)) R.sel = null; }
   /** list → the file (one undo step); style left out: the file's own stays. */
-  function save(list, label, verb, style) {
-    A.commit(saveGuidesOp(list, style), { label: t(label), verb: A.t('model.verb.' + verb), select: A.selectedKeys?.() || [] });
+  function save(list, label, verb, style, hidden) {
+    A.commit(saveGuidesOp(list, style, hidden), { label: t(label), verb: A.t('model.verb.' + verb), select: A.selectedKeys?.() || [] });
   }
   const add = (g) => {
     const lv = level();
@@ -50,13 +56,24 @@ export function mountGuides(modelUi) {
     return true;
   };
   const point = (p, e) => A.snapAt(p, e || {}).p;
+  const addCircle = (c, r) => {
+    const lv = level();
+    if (!lv || !(r > 0) || !Number.isFinite(r)) return false;
+    const one = { id: G.newId(), scope: R.scope, level: R.scope === 'level' ? lv.guid : '', c: [c[0], c[1]], r };
+    save([...R.list, one], 'tool', 'drew');
+    R.last = null; R.pend = null; R.sel = one.id;
+    return true;
+  };
+  const sameG = (a, b) => (G.isCircle(a) ? G.isCircle(b) && a.c[0] === b.c[0] && a.c[1] === b.c[1] && a.r === b.r : !G.isCircle(b) && a.p[0] === b.p[0] && a.p[1] === b.p[1] && a.d[0] === b.d[0] && a.d[1] === b.d[1]);
+  let inCtx = false;
+  const gridHere = () => { if (inCtx) return []; inCtx = true; try { return A.snapCtx().lines || []; } catch (e) { return []; } finally { inCtx = false; } };
 
   /** The wall (its center line or a face) or the guide a click is on: a line for Parallel. */
   function refAt(p) {
     const tol = A.pv().pxToMm(8);
-    const gd = G.nearest(p, here(), level()?.guid, tol);
+    const gd = G.nearest(p, here().filter((g) => !G.isCircle(g)), level()?.guid, tol);
     let best = gd ? { line: { p: gd.guide.p, d: gd.guide.d, id: gd.guide.id }, d: gd.d } : null;
-    for (const w of A.wallsHere()) {
+    for (const w of [...A.wallsHere(), ...gridHere().map((l) => ({ a: l.a, b: l.b, t: 0 }))]) {
       const Lw = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
       if (!Lw) continue;
       const u = [(w.b[0] - w.a[0]) / Lw, (w.b[1] - w.a[1]) / Lw];
@@ -76,6 +93,23 @@ export function mountGuides(modelUi) {
       if (!hit) { say('err.nohit', null, true); return; }
       save(R.list.filter((g) => g.id !== hit.guide.id), 'tool', 'deleted');
       say('removed');
+      return;
+    }
+    if (way === 'bisector') {
+      const ref = refAt(p);
+      if (!ref) { say('err.noref', null, true); return; }
+      if (!R.b1) { R.b1 = ref; hintNow(); return; }
+      const g = G.bisector(R.b1, ref, p);
+      if (!g) { say('err.sameline', null, true); return; }
+      R.b1 = null; add(g); hintNow();
+      return;
+    }
+    if (way === 'circle') {
+      const q = point(p, e);
+      if (!R.pend) { R.pend = q; hintNow(); return; }
+      const r = Math.hypot(q[0] - R.pend[0], q[1] - R.pend[1]);
+      if (r < 1) { say('err.same', null, true); return; }
+      addCircle(R.pend, r); hintNow();
       return;
     }
     if (way === 'two') {
@@ -104,6 +138,11 @@ export function mountGuides(modelUi) {
   }
   /** The guide as it will be with the drag so far: the point grip carries it, the turn grip turns it, the line itself slides it across. */
   function dragged(d, g) {
+    if (G.isCircle(g)) {
+      if (d.kind === 'turn') return G.radiusTo(g, d.now);
+      if (d.kind === 'at') return { ...g, c: [d.now[0], d.now[1]] };
+      return G.moved(g, d.now[0] - d.from[0], d.now[1] - d.from[1]);
+    }
     if (d.kind === 'turn') return G.turnedTo(g, d.now, d.deg);
     if (d.kind === 'at') return { ...g, p: [d.now[0], d.now[1]] };
     const n = [-g.d[1], g.d[0]], k = (d.now[0] - d.from[0]) * n[0] + (d.now[1] - d.from[1]) * n[1];
@@ -137,9 +176,9 @@ export function mountGuides(modelUi) {
     const g = R.list.find((x) => x.id === d.id);
     if (!g) return;
     const n = dragged(d, g);
-    if (n.p[0] === g.p[0] && n.p[1] === g.p[1] && n.d[0] === g.d[0] && n.d[1] === g.d[1]) { A.drawOverlay(); return; }
-    save(R.list.map((x) => (x.id === g.id ? n : x)), 'tool', d.kind === 'turn' ? 'rotated' : 'moved');
-    say(d.kind === 'turn' ? 'turned' : 'movedmsg');
+    if (sameG(n, g)) { A.drawOverlay(); return; }
+    save(R.list.map((x) => (x.id === g.id ? n : x)), 'tool', d.kind === 'turn' && !G.isCircle(g) ? 'rotated' : 'moved');
+    say(d.kind === 'turn' ? (G.isCircle(g) ? 'radiusset' : 'turned') : 'movedmsg');
   }
   function key(e) {
     if (!editing() || !R.sel || !['Delete', 'Backspace'].includes(e.key) || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName || '')) return false;
@@ -164,15 +203,23 @@ export function mountGuides(modelUi) {
   function hintKey() {
     if (R.way === 'two') return R.pend ? 'hint.two2' : 'hint.two';
     if (R.way === 'parallel') return R.ref ? 'hint.parallel2' : 'hint.parallel';
+    if (R.way === 'bisector') return R.b1 ? 'hint.bisector2' : 'hint.bisector';
+    if (R.way === 'circle') return R.pend ? 'hint.circle2' : 'hint.circle';
     return 'hint.' + R.way;
   }
   function hintNow() { const h = A.root.querySelector('[data-model-hint]'); if (h && TOOLS.includes(tool())) h.textContent = t(hintKey()); }
   function overlay(o) {
     const lv = level()?.guid;
     if (!lv) return;
-    if (R.show) {
+    if (visible()) {
       const segs = (o.guideSegs ||= []), dash = G.DASH[R.style.dash] || [];
       for (const g of here()) {
+        if (G.isCircle(g)) {
+          const d = R.drag && R.drag.id === g.id && R.drag.now ? dragged(R.drag, g) : g, on = TOOLS.includes(tool()) && R.way === 'edit' && R.sel === g.id, pl = G.circlePolyline(d, 180);
+          for (let i = 0; i < 180; i++) segs.push({ s: [pl[i][0], pl[i][1], pl[i + 1][0], pl[i + 1][1]], color: on ? null : R.style.color, dash, w: on ? 2 : 1 });
+          if (on) { const gr = G.gripsOf(d, 0); (o.grips ||= []).push({ p: gr.at, kind: 'end' }, { p: gr.turn, kind: 'mid' }); }
+          continue;
+        }
         const d = R.drag && R.drag.id === g.id && R.drag.now ? dragged(R.drag, g) : g, on = TOOLS.includes(tool()) && R.way === 'edit' && R.sel === g.id;
         segs.push({ s: [d.p[0] - d.d[0] * SPAN, d.p[1] - d.d[1] * SPAN, d.p[0] + d.d[0] * SPAN, d.p[1] + d.d[1] * SPAN], color: on ? null : R.style.color, dash, w: on ? 2 : 1 });
         if (on) { const gr = G.gripsOf(d, A.pv().pxToMm(60)); (o.grips ||= []).push({ p: gr.at, kind: 'end' }, { p: gr.turn, kind: 'mid' }); }
@@ -180,6 +227,14 @@ export function mountGuides(modelUi) {
     }
     if (!TOOLS.includes(tool()) || !R.at) return;
     const p = R.at;
+    if (R.way === 'circle' && R.pend) {
+      const r = Number.isFinite(R.radius) && R.radius > 0 && radiusF.dataset.typed === '1' ? R.radius : Math.hypot(p[0] - R.pend[0], p[1] - R.pend[1]), pl = G.circlePolyline({ c: R.pend, r: Math.max(r, 1) }, 120);
+      o.points.push(R.pend);
+      for (let i = 0; i < 120; i++) o.dashed.push([pl[i][0], pl[i][1], pl[i + 1][0], pl[i + 1][1]]);
+      o.hud = { p, text: L(r) };
+      return;
+    }
+    if (R.way === 'bisector' && R.b1) { const ref = refAt(p), g = ref ? G.bisector(R.b1, ref, p) : null; if (g) o.dashed.push([g.p[0] - g.d[0] * SPAN, g.p[1] - g.d[1] * SPAN, g.p[0] + g.d[0] * SPAN, g.p[1] + g.d[1] * SPAN]); return; }
     if (R.way === 'two' && R.pend) { o.points.push(R.pend); const g = G.twoPoints(R.pend, p); if (g) o.dashed.push([g.p[0] - g.d[0] * SPAN, g.p[1] - g.d[1] * SPAN, g.p[0] + g.d[0] * SPAN, g.p[1] + g.d[1] * SPAN]); o.hud = { p, text: L(Math.hypot(p[0] - R.pend[0], p[1] - R.pend[1])) }; return; }
     let g = null;
     if (R.way === 'level') g = G.level(p); else if (R.way === 'upright') g = G.upright(p); else if (R.way === 'angle' && Number.isFinite(R.angle)) g = G.atAngle(p, R.angle);
@@ -194,12 +249,27 @@ export function mountGuides(modelUi) {
   A = modelUi.extend({
     tools: TOOLS,
     hint: () => 'guides.' + hintKey(),
-    move(p, e) { R.at = ['two', 'level', 'upright', 'angle'].includes(R.way) ? point(p, e) : p; },
+    move(p, e) { R.at = ['two', 'level', 'upright', 'angle', 'circle'].includes(R.way) ? point(p, e) : p; },
     click,
     toolDown, drag, up, key,
-    snapCtx(ctx) { if (R.snap && R.show) ctx.guideLines = G.snapLines(R.drag?.id ? R.list.filter((g) => g.id !== R.drag.id) : R.list, level()?.guid); },
-    escape() { if (!TOOLS.includes(tool()) || !(R.pend || R.ref)) return false; R.pend = null; R.ref = null; R.last = null; hintNow(); return true; },
-    toolChanged(name) { R.pend = null; R.ref = null; R.last = null; R.at = null; R.drag = null; if (!TOOLS.includes(name)) R.sel = null; if (TOOLS.includes(name)) hintNow(); },
+    snapCtx(ctx) {
+      if (inCtx || !(R.snap && visible())) return;
+      const list = R.drag?.id ? R.list.filter((g) => g.id !== R.drag.id) : R.list, lv = level()?.guid;
+      ctx.guideLines = G.snapLines(list, lv);
+      const rings = list.filter((g) => G.isCircle(g) && G.shown(g, lv));
+      if (!rings.length) return;
+      // exact points: a circle's centre, and where it crosses a straight guide, a wall (centre line and faces), a grid line or another circle
+      const pts = (ctx.points ||= []), lines = list.filter((g) => !G.isCircle(g) && G.shown(g, lv)).map((g) => ({ p: g.p, d: g.d, inf: true }));
+      for (const w of A.wallsHere()) { const Lw = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]); if (!Lw) continue; const u = [(w.b[0] - w.a[0]) / Lw, (w.b[1] - w.a[1]) / Lw]; for (const off of w.t > 0 ? [0, w.t / 2, -w.t / 2] : [0]) lines.push({ p: [w.a[0] - u[1] * off, w.a[1] + u[0] * off], d: u, len: Lw }); }
+      for (const l of gridHere()) { const Lg = Math.hypot(l.b[0] - l.a[0], l.b[1] - l.a[1]); if (Lg) lines.push({ p: l.a, d: [(l.b[0] - l.a[0]) / Lg, (l.b[1] - l.a[1]) / Lg], len: Lg }); }
+      rings.forEach((c, i) => {
+        pts.push([c.c[0], c.c[1]]);
+        for (const l of lines) for (const q of G.crossCircle(c, l)) { const s = (q[0] - l.p[0]) * l.d[0] + (q[1] - l.p[1]) * l.d[1]; if (l.inf || (s >= -1e-6 && s <= l.len + 1e-6)) pts.push(q); }
+        for (const c2 of rings.slice(i + 1)) pts.push(...G.crossCircle(c, c2));
+      });
+    },
+    escape() { if (!TOOLS.includes(tool()) || !(R.pend || R.ref || R.b1)) return false; R.pend = null; R.b1 = null; R.ref = null; R.last = null; hintNow(); return true; },
+    toolChanged(name) { R.pend = null; R.b1 = null; R.ref = null; R.last = null; R.at = null; R.drag = null; if (!TOOLS.includes(name)) R.sel = null; if (TOOLS.includes(name)) hintNow(); },
     refresh() { read(); if (R.last && !R.list.some((g) => g.id === R.last.id)) R.last = null; sync(); try { window.dispatchEvent(new CustomEvent('bimcraft-guides')); } catch (e) { /* none */ } },
     overlay,
   });
@@ -209,7 +279,7 @@ export function mountGuides(modelUi) {
   const field = (label, control) => el('label', { className: 'bc-mb-field' }, el('span', {}, label + ' '), control);
   const sel = (attr, label, options, onSet) => {
     const s = el('select', { className: 'bc-mb-select field-cc', [attr]: '', 'aria-label': label }, ...options.map(([v, l]) => el('option', { value: v }, l)));
-    s.addEventListener('change', () => { onSet(s.value); R.pend = null; R.ref = null; R.last = null; hintNow(); sync(); A.drawOverlay(); });
+    s.addEventListener('change', () => { onSet(s.value); R.pend = null; R.b1 = null; R.ref = null; R.last = null; hintNow(); sync(); A.drawOverlay(); });
     return s;
   };
   const wayLabels = () => WAYS.map((w) => [w, t('way.' + w)]);
@@ -219,6 +289,15 @@ export function mountGuides(modelUi) {
   angle.addEventListener('change', () => { const v = Number(String(angle.value).replace(',', '.').replace(/[^\d.+-]/g, '')); if (Number.isFinite(v)) R.angle = v; else say('err.angle', null, true); angle.value = String(R.angle); A.drawOverlay(); });
   const dist = el('input', { type: 'text', className: 'bc-input bc-num', size: 7, 'data-gd-dist': '', 'aria-label': t('f.dist') });
   dist.addEventListener('change', () => { const v = parseLen(dist.value, A.units()); if (Number.isFinite(v) && v >= 0) R.dist = v; else say('err.dist', null, true); dist.value = L(R.dist); A.drawOverlay(); });
+  const radiusF = el('input', { type: 'text', className: 'bc-input bc-num', size: 7, 'data-gd-radius': '', 'aria-label': t('f.radius') });
+  radiusF.addEventListener('input', () => { radiusF.dataset.typed = '1'; });
+  radiusF.addEventListener('change', () => {
+    const v = parseLen(radiusF.value, A.units());
+    if (!(Number.isFinite(v) && v > 0)) { say('err.radius', null, true); radiusF.dataset.typed = ''; return; }
+    R.radius = v; radiusF.value = L(v);
+    if (R.way === 'circle' && R.pend) { addCircle(R.pend, v); radiusF.dataset.typed = ''; hintNow(); }
+    A.drawOverlay();
+  });
   const check = (attr, label, key) => { const c = el('input', { type: 'checkbox', className: 'bc-check', [attr]: '' }); c.checked = R[key]; c.addEventListener('change', () => { R[key] = c.checked; A.drawOverlay(); }); return el('label', { className: 'bc-mb-field' }, c, ' ' + label); };
   const btn = (attr, label, fn, cls = 'btn-line btn-sm-cc') => el('button', { type: 'button', className: cls, [attr]: '' }, label);
   const delLevel = btn('data-gd-dellevel', t('del.level'), () => deleteCount('level'), 'btn-line btn-danger btn-sm-cc');
@@ -228,12 +307,20 @@ export function mountGuides(modelUi) {
   const dashSel = el('select', { className: 'bc-mb-select field-cc', 'data-gd-dash': '', 'aria-label': t('f.dash'), title: t('style.title') }, ...Object.keys(G.DASH).map((k) => el('option', { value: k }, t('dash.' + k))));
   const setStyle = () => { const st = G.cleanStyle({ color: colorSel.value, dash: dashSel.value }); if (JSON.stringify(st) === JSON.stringify(R.style)) return; try { save(R.list, 'tool', 'changed', st); } catch (err) { console.error(err); } };
   colorSel.addEventListener('change', setStyle); dashSel.addEventListener('change', setStyle);
-  const angleF = field(t('f.angle'), angle), distF = field(t('f.dist'), dist);
-  const row = el('div', { className: 'bc-modelbar-row', 'data-mopts': 'guide', hidden: true }, field(t('f.way'), way), angleF, distF, field(t('f.scope'), scope), field(t('f.color'), colorSel), field(t('f.dash'), dashSel), check('data-gd-snap', t('snap'), 'snap'), check('data-gd-show', t('show'), 'show'), delLevel, delAll);
+  const angleF = field(t('f.angle'), angle), distF = field(t('f.dist'), dist), radiusL = field(t('f.radius'), radiusF);
+  const hideC = el('input', { type: 'checkbox', className: 'bc-check', 'data-gd-hide': '', title: t('hide.title') });
+  hideC.addEventListener('change', () => {
+    const k = hideKey(), now = R.hidden.filter((x) => x !== k).concat(hideC.checked ? [k] : []);
+    try { save(R.list, 'tool', 'changed', undefined, now); } catch (err) { console.error(err); }
+    say(hideC.checked ? 'hidden' : 'unhidden');
+  });
+  const hideL = el('label', { className: 'bc-mb-field', title: t('hide.title') }, hideC, ' ' + t('hide'));
+  const row = el('div', { className: 'bc-modelbar-row', 'data-mopts': 'guide', hidden: true }, field(t('f.way'), way), angleF, distF, radiusL, field(t('f.scope'), scope), field(t('f.color'), colorSel), field(t('f.dash'), dashSel), check('data-gd-snap', t('snap'), 'snap'), check('data-gd-show', t('show'), 'show'), hideL, delLevel, delAll);
   bar?.append(row);
   function sync() {
     way.value = R.way; scope.value = R.scope; colorSel.value = R.style.color; dashSel.value = R.style.dash;
-    angleF.hidden = R.way !== 'angle'; distF.hidden = R.way !== 'parallel';
+    angleF.hidden = R.way !== 'angle'; distF.hidden = R.way !== 'parallel'; radiusL.hidden = R.way !== 'circle';
+    hideC.checked = R.hidden.includes(hideKey()); hideC.disabled = !level();
     if (document.activeElement !== dist) dist.value = L(R.dist);
     delLevel.disabled = !R.list.some((g) => g.scope === 'level' && g.level === level()?.guid);
     delAll.disabled = !R.list.length;
@@ -241,8 +328,10 @@ export function mountGuides(modelUi) {
   sync();
   /** What the section, elevation and work plane parts (guides-views-ui.js) use: the one list and the one way to save it. */
   const api = {
-    list: () => R.list.slice(), style: () => ({ ...R.style }), snap: () => R.snap && R.show, show: () => R.show,
-    save: (list, label, verb, style) => save(list, label, verb, style), t, say, fmt: L, setStyleControls: () => sync(),
+    list: () => R.list.slice(), style: () => ({ ...R.style }), show: () => R.show,
+    hiddenIn: (key) => R.hidden.includes(key), hiddenList: () => R.hidden.slice(), shownIn: (key) => R.show && !R.hidden.includes(key), snapIn: (key) => R.snap && R.show && !R.hidden.includes(key),
+    snap: () => R.snap && R.show,
+    save: (list, label, verb, style, hidden) => save(list, label, verb, style, hidden), t, say, fmt: L, setStyleControls: () => sync(),
     ask: (which) => deleteCount(which), commitStyle: (st) => save(R.list, 'tool', 'changed', st),
     colors: G.COLORS, dashes: Object.keys(G.DASH), onChange: [],
   };

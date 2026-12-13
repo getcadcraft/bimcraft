@@ -14,6 +14,7 @@
  *
  *   columns_add          edit  model-columns.js placeColumns (Build › Column; rectangular, round or a steel section, up to the level above)
  *   beams_add            edit  model-beams.js placeBeams (Structure › Beam; concrete, timber or steel sections)       } landed the same day by
+ *   portal_frame_add     edit  portalframe-bim.js placePortal (Structure › Portal frame: the frame of a shed from span, eave, slope and bays) · portal_frame_change changePortal
  *   footings_add         edit  model-footings.js placeFootings (pad footings, pile caps with their piles)              } the structure session
  *   piles_add            edit  model-footings.js placePiles (piles standing by themselves)                             } (FX.478 / FX.479)
  *   stair_add            edit  res-stair.js placeStair (straight, L, U, winder, spiral; railings; the stairwell in the floor above)
@@ -39,6 +40,8 @@ import { placeColumns, readColumns, COLUMN_DEFAULTS } from './model-columns.js';
 import { placeBeams, readBeams, BEAM_DEFAULTS } from './model-beams.js';   // 0.12 FX.478 (#1982, landed the same day): beams
 import { placeFootings, placePiles, readFootings, readPiles, FOOTING_DEFAULTS, FOOTING_KINDS, PILE_KINDS, PILE_COUNTS } from './model-footings.js';   // 0.12 FX.479 (#1983)
 import { sectionRecord, MATERIALS } from './struct-types.js';
+import { placePortal, changePortal, readPortals, startSections } from './portalframe-bim.js';   // 0.14 MW.393: a portal frame building
+import { defaults as portalDefaults, clean as portalClean, build as portalBuild, slopeFromText } from './portalframe.js';
 import { placeStair, readStairs, STAIR_KINDS } from './res-stair.js';
 import { presetEdges, formatEdges, ROOF_DEFAULTS } from './res-roof.js';
 import { placeRoofPlane, readRoofPlanes } from './res-roofplane.js';
@@ -53,6 +56,20 @@ import { nameRoom } from './spaces-ops.js';
 
 const LIMIT = 1000;
 const r1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : null);
+/** The portal frame record from an assistant's arguments (snake_case), over `base` (a change) or the defaults, with starting sizes from the span when none are given. */
+function portalFromArgs(a, base) {
+  const rec = base ? { ...base } : portalDefaults(a.material === 'timber' ? 'timber' : 'steel');
+  const set = (k, v) => { if (v !== undefined && v !== null) rec[k] = v; };
+  set('span', a.span); set('eave', a.eave_height); set('bays', a.bays); set('bay', a.bay_spacing); set('roof', a.roof); set('chord', a.truss_chord); set('web', a.truss_web); set('haunch', a.haunch);
+  set('purlinSpacing', a.purlin_spacing); set('girtSpacing', a.girt_spacing); set('braceFirst', a.brace_first_bay); set('braceLast', a.brace_last_bay); set('footings', a.footings); set('angle', a.direction);
+  if (a.origin) rec.origin = [a.origin[0], a.origin[1]];
+  if (a.slope !== undefined) { const v = slopeFromText(a.slope); if (v === null) throw new Error('slope is degrees (10) or a ratio (1 in 6).'); rec.slope = v; }
+  if (!base) { const st = startSections(rec.span, rec.material); Object.assign(rec, { colSection: st.frame, rafterSection: st.frame, purlinSection: st.purlin, girtSection: st.purlin, braceSection: st.brace }); }
+  set('colSection', a.column_section); set('rafterSection', a.rafter_section); set('purlinSection', a.purlin_section); set('girtSection', a.girt_section); set('braceSection', a.brace_section);
+  const out = portalClean(rec);
+  if (!out) throw new Error('A number is out of range: span 3-60 m, eave 2-30 m, slope 0-45 degrees, 1-40 bays of 1-15 m.');
+  return out;
+}
 const obj = (properties, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
 const XY = { type: 'array', items: { type: 'number', minimum: -1e7, maximum: 1e7 }, minItems: 2, maxItems: 2 };
 const XYZ = { type: 'array', items: { type: 'number', minimum: -1e7, maximum: 1e7 }, minItems: 2, maxItems: 3 };
@@ -126,6 +143,36 @@ export function placeTools(env) {
         const r = await edit('add ' + a.points.length + (kind === 'pilecap' ? ' pile cap' : ' footing') + (a.points.length > 1 ? 's' : ''), placeFootings({ storey: l.guid, points: a.points, kind, width: a.width || D.width, length: a.length || D.length, thickness: a.thickness || D.thickness, angle: 0, top: a.top ?? D.top,
           piles: kind === 'pilecap' ? (a.piles ?? D.piles) : 0, pileDia: a.pile_diameter || D.pileDia, pileLength: a.pile_length || D.pileLength, pileSpacing: Math.max(D.pileSpacing, 3 * (a.pile_diameter || D.pileDia)), pileKind: D.pileKind, lowerColumns: !!a.columns_onto }));
         return { level: l.name, footings: guidsOf(r) };
+      },
+    },
+    {
+      name: 'portal_frame_add', group: 'edit', rollbackPreview: true, title: 'Add a portal frame building',
+      description: 'The frame of a shed from span, eave height, roof slope and bays, as Structure › Portal frame makes it (placePortal): columns, rafters (or trusses with a pitched or flat top chord), haunch pieces, eave struts, purlins, side-wall girts, cross bracing in the end bays, pad footings, a grid line per frame and levels Eave and Ridge, all as ordinary columns, beams, members and footings in one assembly. Sizes are starting sizes from the span unless given; nothing is designed or checked. Millimetres; origin is the first frame\'s side A column in the level\'s plan, direction degrees anticlockwise from +x. One undo step.',
+      inputSchema: obj({ level: LEVEL, span: MM(3000, 60000, 'Span across the frame, mm.'), eave_height: MM(2000, 30000, 'Eave height, mm.'), slope: { type: 'string', maxLength: 20, description: 'Roof slope: degrees (10) or a ratio (1 in 6). Default 10.' }, bays: { type: 'integer', minimum: 1, maximum: 40, description: 'Number of bays (frames = bays + 1).' }, bay_spacing: MM(1000, 15000, 'Bay spacing, mm.'),
+        material: { type: 'string', enum: ['steel', 'timber'], description: 'steel (default) or timber.' }, roof: { type: 'string', enum: ['rafter', 'truss'], description: 'rafter (default) or truss.' }, truss_chord: { type: 'string', enum: ['pitched', 'flat'], description: 'Truss top chord.' }, truss_web: { type: 'string', enum: ['pratt', 'warren'], description: 'Truss web pattern.' },
+        column_section: { type: 'string', maxLength: 40, description: 'Steel section name (IPE300) or timber width x depth in mm (120x300).' }, rafter_section: { type: 'string', maxLength: 40, description: 'Rafter or truss chord section.' }, purlin_section: { type: 'string', maxLength: 40, description: 'Purlin and eave strut section.' }, girt_section: { type: 'string', maxLength: 40, description: 'Wall girt section.' }, brace_section: { type: 'string', maxLength: 40, description: 'Bracing and truss web section.' },
+        haunch: MM(0, 15000, 'Haunch length, mm (0 for none).'), purlin_spacing: MM(600, 3500, 'Purlin spacing along the slope, mm.'), girt_spacing: MM(800, 3500, 'Girt spacing, mm.'), brace_first_bay: { type: 'boolean', description: 'Bracing in the first bay (default true).' }, brace_last_bay: { type: 'boolean', description: 'Bracing in the last bay (default true).' }, footings: { type: 'boolean', description: 'Pad footings (default true).' },
+        origin: XY, direction: { type: 'number', minimum: -360, maximum: 360, description: 'Degrees anticlockwise from +x (default 0).' } }),
+      run: async (a) => {
+        const ed = E(), l = levelOf(ed, a.level);
+        const rec = portalFromArgs(a, null);
+        const r = await edit('add a portal frame building', placePortal({ storey: l.guid, rec }));
+        return { level: l.name, portal: guidsOf(r)[0] ?? null, pieces: portalBuild(rec).stats.members, ridge_height: portalBuild(rec).stats.ridge };
+      },
+    },
+    {
+      name: 'portal_frame_change', group: 'edit', rollbackPreview: true, title: 'Change a portal frame building',
+      description: 'Change a portal frame building made by portal_frame_add (changePortal): the same fields, only those given; the building is rebuilt, the pieces that stay keep their GlobalIds. One undo step.',
+      inputSchema: obj({ portal: { type: 'string', maxLength: 64, description: 'The building\'s GlobalId (from portal_frame_add).' }, span: MM(3000, 60000, 'Span, mm.'), eave_height: MM(2000, 30000, 'Eave height, mm.'), slope: { type: 'string', maxLength: 20, description: 'Degrees or 1 in n.' }, bays: { type: 'integer', minimum: 1, maximum: 40, description: 'Number of bays.' }, bay_spacing: MM(1000, 15000, 'Bay spacing, mm.'),
+        roof: { type: 'string', enum: ['rafter', 'truss'], description: 'rafter or truss.' }, truss_chord: { type: 'string', enum: ['pitched', 'flat'], description: 'Truss top chord.' }, truss_web: { type: 'string', enum: ['pratt', 'warren'], description: 'Truss web pattern.' }, haunch: MM(0, 15000, 'Haunch length, mm.'),
+        column_section: { type: 'string', maxLength: 40, description: 'Column section.' }, rafter_section: { type: 'string', maxLength: 40, description: 'Rafter section.' }, purlin_section: { type: 'string', maxLength: 40, description: 'Purlin section.' }, girt_section: { type: 'string', maxLength: 40, description: 'Girt section.' }, brace_section: { type: 'string', maxLength: 40, description: 'Bracing section.' },
+        brace_first_bay: { type: 'boolean', description: 'Bracing in the first bay.' }, brace_last_bay: { type: 'boolean', description: 'Bracing in the last bay.' }, footings: { type: 'boolean', description: 'Pad footings.' } }, ['portal']),
+      run: async (a) => {
+        const ed = E(), cur = readPortals(new ModelWriter(ed.W, ed.api, ed.mid)).find((p) => p.guid === a.portal);
+        if (!cur) throw new Error('No portal frame building has the GlobalId ' + a.portal + '.');
+        const rec = portalFromArgs(a, cur.rec);
+        await edit('change a portal frame building', changePortal(a.portal, rec));
+        return { portal: a.portal, pieces: portalBuild(rec).stats.members, ridge_height: portalBuild(rec).stats.ridge };
       },
     },
     {

@@ -18,7 +18,7 @@ import { snapshotModel } from './model-ops.js';
 import { wallOutlines } from './model-walls.js';
 import { wallPieces } from './model-plan.js';
 import { openingSymbol } from './model-openings.js';
-import { planPdf, sheetFor } from './model-pdf.js';
+import { planPdf, sheetFor, assemblePages } from './model-pdf.js';
 import { wallPlanEdges } from './wall-plan-graphics.js';
 import { planCad, cadFile, CAD_FORMATS } from './plan-cad.js';   // SU.1994: format 'dwg' | 'dxf' (and the other DWG versions)
 import { escXml as esc } from './util.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
@@ -26,7 +26,7 @@ import { escXml as esc } from './util.js';   // shared helpers (0.11 PERF.74; to
 /** The scene of a level (plan mm, y up) cut at cutZ above the level's floor (default 1200 mm). */
 export function planSceneOf(snap, levelId, { cutZ = 1200 } = {}) {
   const walls = snap.walls.filter((w) => w.storey === levelId);
-  const outlines = wallOutlines(walls.map((w) => ({ key: w.guid, a: w.a, b: w.b, t: w.t, bulge: w.bulge, off: w.joinOff })));
+  const outlines = wallOutlines(walls.map((w) => ({ key: w.guid, a: w.a, b: w.b, t: w.t, bulge: w.bulge, off: w.joinOff, ts: w.ts, te: w.te, fix: w.fix })));
   const ids = new Set(walls.map((w) => w.id));
   const ops = snap.openings.filter((o) => ids.has(o.wall));
   const byId = new Map(walls.map((w) => [w.id, w]));
@@ -95,4 +95,39 @@ export function planFile(ed, { level = null, format = 'pdf', paper = 'a3', scale
   }
   const r = format === 'svg' ? planSvg(scene, opts) : planPdf(scene, opts);
   return { bytes: r.bytes, scale: r.scale?.label || r.scale, sheet: { w: sheet.PW, h: sheet.PH, scale: r.scale?.label || r.scale }, level: lv.name, walls: scene.walls.length, openings: scene.symbols.length, missing: r.missing || 0 };
+}
+
+/**
+ * MW.600: a numbered set of plan sheets, one page per level, in one PDF. levels 'all' (default) or a list of names / GlobalIds;
+ * skipEmpty leaves out levels with no walls (the rest are renumbered); sheets are numbered prefix + start, +1 each ("A-101").
+ * Each page's title strip: level, project, "Sheet A-101 · 1 of 3", the date. Returns { bytes, pages, sheets: [{ number, level, walls, openings, scale }], skipped }.
+ */
+export function planSheets(ed, { levels = 'all', skipEmpty = false, prefix = 'A-', start = 101, paper = 'a3', scale = null, name = '', cutZ = 1200, date = null } = {}) {
+  const snap = snapshotModel(ed);
+  if (!snap.levels.length) throw new Error('The model has no levels (IfcBuildingStorey), so there is no plan to draw.');
+  let list;
+  if (levels == null || levels === '' || String(levels).toLowerCase() === 'all') list = [...snap.levels].sort((a, b) => a.elevation - b.elevation);
+  else {
+    const refs = Array.isArray(levels) ? levels : String(levels).split(',');
+    list = refs.map((r) => String(r).trim()).filter(Boolean).map((r) => {
+      const lv = snap.levels.find((l) => l.guid === r) || snap.levels.find((l) => String(l.name).toLowerCase() === r.toLowerCase());
+      if (!lv) throw new Error('No level "' + r + '". Levels: ' + snap.levels.map((l) => l.name).join(', ') + '.');
+      return lv;
+    });
+  }
+  const made = list.map((lv) => ({ lv, scene: planSceneOf(snap, lv.id, { cutZ }) }));
+  const kept = skipEmpty ? made.filter((m) => m.scene.walls.length) : made;
+  const skipped = skipEmpty ? made.filter((m) => !m.scene.walls.length).map((m) => m.lv.name) : [];
+  if (!kept.length) throw new Error('No level has anything to draw' + (skipped.length ? ' (empty: ' + skipped.join(', ') + ')' : '') + '.');
+  const day = date || new Date().toISOString().slice(0, 10);
+  const first = Number.isFinite(+start) ? Math.trunc(+start) : 101;
+  const pages = [], sheets = [];
+  kept.forEach((m, i) => {
+    const number = String(prefix ?? 'A-') + (first + i);
+    const lines = [name || 'IFC model', 'Sheet ' + number + ', ' + (i + 1) + ' of ' + kept.length, day, 'Plan cut at ' + Math.round(cutZ) + ' mm above the level'];
+    const r = planPdf(m.scene, { title: m.lv.name, lines, paper, units: 'mm', scale });
+    pages.push({ content: r.content, w: r.pageSize[0], h: r.pageSize[1] });
+    sheets.push({ number, level: m.lv.name, walls: m.scene.walls.length, openings: m.scene.symbols.length, scale: r.scale?.label || r.scale });
+  });
+  return { bytes: assemblePages(pages, (name || 'IFC model') + ' plan sheets'), pages: pages.length, sheets, skipped };
 }

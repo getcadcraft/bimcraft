@@ -189,6 +189,7 @@
   "lowvolt.read.none": "lama hubin heerka",
   "lowvolt.read.secondary": "laga akhriyay warqad ku xigta, ma aha heerka",
   "lowvolt.read.primary": "laga akhriyay heerka",
+  "lowvolt.read.standard": "laga akhriyay heerka",
   "lowvolt.col.board": "Guddi",
   "lowvolt.col.number": "Lam.",
   "lowvolt.col.name": "Wareeg",

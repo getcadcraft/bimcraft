@@ -18,6 +18,10 @@
 export const START_PAPERS = { a3: [420, 297], tabloid: [431.8, 279.4] };
 /** The Wall tool's type when nothing was chosen yet (model-ui.js S.wall.typeKey starts on it; model-walls.js WALL_TYPES[0]). */
 export const START_WALL_TYPE = 'ext-2x6';
+/** m-2733 (Ivo, 2026-12-12): in metric units the first type is a whole-millimetre one (Concrete 200 mm), not US framing whose thickness is converted inches (18.41 cm). */
+export const START_WALL_TYPE_METRIC = 'concrete-200';
+/** The starter types whose layers are whole millimetres (model-walls.js WALL_TYPES); the others are US framing and masonry in inches. */
+export const METRIC_WALL_KEYS = ['concrete-200', 'ext-300', 'int-100', 'generic-200', 'generic-100'];
 export const START_LEVELS = 2;
 
 export function startDefaults({ metric = false } = {}) {
@@ -26,7 +30,7 @@ export function startDefaults({ metric = false } = {}) {
     levels: START_LEVELS,
     height: metric ? 3000 : 3048,
     heightText: metric ? '3000 mm' : "10'-0\"",
-    wallType: START_WALL_TYPE,
+    wallType: metric ? START_WALL_TYPE_METRIC : START_WALL_TYPE,
     sheet: { number: 'A-101', paper: metric ? 'a3' : 'tabloid', ratio: metric ? 100 : 96, scale: metric ? '1:100' : '1/8" = 1\'-0"' },
   };
 }

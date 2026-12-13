@@ -3,6 +3,7 @@
   "@name": "አማርኛ",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX እና PWS",
+  "open": "Anycubic PWMX እና PWS ፋይሎች",
   "opt.flip": "ስዕሉን አንጸባርቅ",
   "opt.flip.off": "አይ",
   "opt.flip.on": "አዎ፣ ከግራ ወደ ቀኝ",

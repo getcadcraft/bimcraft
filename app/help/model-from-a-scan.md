@@ -28,3 +28,5 @@ Draw an existing building from its laser scan: walls where the scan shows them, 
 :::tip
 Big scans: the plan draws up to 60,000 points of the slice and the 3D view a few million of the whole cloud, both picked evenly through the scan, so a large file stays quick. To trace in the drafting app instead, use the cloud bar's {{ui:Trace in CadCraft}}.
 :::
+
+Each wall you accept keeps figures for how well the scan backs it: see "The evidence behind an element" in [Mark as checked](topic:verification).

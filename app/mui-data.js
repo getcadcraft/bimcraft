@@ -12,11 +12,12 @@ import { throughLook } from './through-show.js';   // MW.321
 import { viewerToPlan, planCut, chainLoops, wallDims, wallPieces } from './model-plan.js';
 import { setAnnoRatio, sceneAnno } from './anno-scale-bim.js';
 import { annoState, applyAnnoOnly } from './anno-only.js';
+import { isEmptyDisplay, applyDisplayToScene } from './view-display.js';   // MW.486
 import { structureMode, structureSet, applyStructure } from './load-bearing.js';   // MW.314
 import { sunShadowScene, sunView } from './sun-shadows-state.js';   // MW.320
 import { siteOf } from './daylight-bim-sky.js';   // MW.320
 import { readMaterials } from './project-materials.js';
-import { hiddenFor as designHidden } from './design-options.js';   // MW.286
+import { hiddenFor as designHidden, editOption as designEditing } from './design-options.js';   // MW.286
 import { ModelWriter } from './model-write.js';
 import { inv4, apply4 } from './ifc-util.js';
 import { wallPlanGraphics, wallPlanEdges } from './wall-plan-graphics.js';
@@ -27,7 +28,8 @@ import { readGeoref } from './ifc-geo.js';
 import { fmtLen, isMetric, fmtArea } from './model-units.js';
 import { MEASURE_FROM } from './wall-square.js';
 import { loopAt, labelPoint } from './model-rooms.js';
-import { roofGeometry, edgeKinds } from './res-roof.js';
+import { roofGeometry, edgeKinds, ROOF_DEFAULTS } from './res-roof.js';
+import { gutterRuns, outletPoints } from './res-gutters.js';   // 0.15 MW.613
 import { readStairs } from './res-stair.js';
 import { stairDetailFor, cleanStairSettings } from './stair-plan-graphics.js';   // MW.81: a stair drawn to suit each view
 
@@ -82,7 +84,7 @@ export function mountMuiData(ctx) {
   /** MW.286: elements of a design option the view does not show (its choice per set, else the primary), cached by the edit count. */
   let dsKey = null, dsVal = new Set();
   function designHiddenNow(choice) {
-    const ifc = host.ifc();
+    const ifc = host.editor();   // the editor has W, api, mid and the change lists
     if (!ifc?.api || !ifc.W) return dsVal = new Set();
     const key = ifc.mid + ':' + (ifc.changes?.length ?? 0) + ':' + (ifc.undone?.length ?? 0) + ':' + JSON.stringify(choice || {});
     if (key === dsKey) return dsVal;
@@ -92,7 +94,8 @@ export function mountMuiData(ctx) {
   }
   function viewRange() {
     const r0 = viewRangeOwn();
-    const dh = designHiddenNow(r0.designChoice);
+    const de = designEditing();   // MW.286: while an option is edited the plan shows it, whatever the view chooses
+    const dh = designHiddenNow(de ? { ...(r0.designChoice || {}), [de.set]: de.option } : r0.designChoice);
     const r = dh.size ? { ...r0, hiddenGuids: new Set([...(r0.hiddenGuids || []), ...dh]) } : r0;
     // MW.77: Annotations only, "show them for the check": a view that leaves out annotations shows them while the switch is on (what is saved is not touched)
     const st = annoState(annoKey());
@@ -190,7 +193,7 @@ export function mountMuiData(ctx) {
     setAnnoRatio(vr.scale || 0);   // 0.10 BK.10: plan symbols and tags of this view are sized for its scale
     if (isDraftingId(S.callout)) return draftingScene(vr);
     const walls = wallsHere().filter((w) => !hiddenOwn(vr, 'IfcWall', w.guid));
-    S.outlines = wallOutlines(walls.map((w) => ({ key: w.guid, a: w.a, b: w.b, t: w.t, bulge: w.bulge, off: w.joinOff })));
+    S.outlines = wallOutlines(walls.map((w) => ({ key: w.guid, a: w.a, b: w.b, t: w.t, bulge: w.bulge, off: w.joinOff, ts: w.ts, te: w.te, fix: w.fix })));
     const k = kb(), own = ownKeys(), allOps = openingsHere(), ops = allOps.filter((o) => !hiddenOwn(vr, o.kind === 'window' ? 'IfcWindow' : 'IfcDoor', o.guid));
     const byWall = new Map([...walls, ...throughHere(vr.cut)].map((w) => [w.id, w]));
     let materials = null;
@@ -204,7 +207,7 @@ export function mountMuiData(ctx) {
       cut: (S.cut?.cut || []).filter((c) => !own.has(c.key)),
       below: (S.cut?.below || []).filter((c) => !own.has(c.key)),
       above: (S.cut?.above || []).filter((c) => !own.has(c.key)),
-      cutZ: vr.cut, crop: vr.crop || null, scale: vr.scale || 0, anno: sceneAnno(vr.scale || 0), detail: vr.detail || 'coarse',   // 0.6 DC.117: the view's crop region and scale (sheets, print)
+      cutZ: vr.cut, crop: vr.crop || null, ...(vr.phase ? { phaseView: vr.phase, phasePale: vr.pale === true } : {}), scale: vr.scale || 0, anno: sceneAnno(vr.scale || 0), detail: vr.detail || 'coarse',   // 0.6 DC.117: the view's crop region and scale (sheets, print)
     };
     // MW.246: the view's turn (degrees); the crop becomes a rectangle square to the page; a turned view marks true north
     scene.turn = turnOf(vr);
@@ -228,8 +231,26 @@ export function mountMuiData(ctx) {
     for (const x of exts) x.scene?.(scene);
     uprightScene(scene, scene.turn);   // MW.246: texts of symbols and labels read from the bottom or the right
     // MW.77: Annotations only, per open view and session only (anno-only.js): the model pass faded or out; sheets and exports ask for the full view
-    if (!o.full) { const st = annoState(annoKey()); if (st.mode !== 'off') return applyAnnoOnly(scene, st); }
-    return structureShown(scene);   // MW.314: the view's Structure switch (kept in the file, so a sheet and a PDF show it too)
+    if (!o.full) { const st = annoState(annoKey()); if (st.mode !== 'off') return displayShown(applyAnnoOnly(scene, st), vr); }
+    return displayShown(structureShown(scene), vr);   // MW.314: the view's Structure switch (kept in the file, so a sheet and a PDF show it too)
+  }
+  /** MW.486 (view-display.js): halftone or see-through for picked elements or a category, in this view only (a sheet and a PDF draw the same). */
+  function displayShown(scene, vr) {
+    try {
+      const d = vr?.display;
+      if (!d || isEmptyDisplay(d)) return scene;
+      const model = host.model(), api = host.ifc()?.api, base = model?.keyBase || 0, classOf = model?.classOf || new Map();
+      const norm = (c) => String(c || '').replace(/StandardCase$|ElementedCase$/, '');
+      const guidOfKey = (key) => { try { return api?.GetLine(model.modelID, key - base, false)?.GlobalId?.value || ''; } catch (e) { return ''; } };
+      const who = (x) => {
+        if (x.guid) return { guid: x.guid, category: x.opening === 'window' ? 'IfcWindow' : x.opening === 'door' ? 'IfcDoor' : 'IfcWall' };
+        if (typeof x.key === 'number' && model) return { guid: guidOfKey(x.key), category: norm(classOf.get(x.key - base)) };
+        return null;
+      };
+      const out = applyDisplayToScene(scene, d, who);
+      if (out !== scene && out.wallEdges) { const kept = out.walls.filter((x) => !x.ht && x.seeAlpha == null); out.wallEdges = kept.length ? wallPlanEdges(kept) : null; }
+      return out;
+    } catch (e) { return scene; }
   }
   /** MW.314 (load-bearing.js): Structure, fade or hide the elements that carry no load; the outline of the joined walls is the kept walls'. */
   function structureShown(scene) {
@@ -252,7 +273,7 @@ export function mountMuiData(ctx) {
     const site = { lat: found.lat, lon: found.lon, tz: Math.round(found.lon / 15), north: northHere().north };
     const lv = new Map((S.data?.levels || []).map((l) => [l.id, l]));
     const outl = new Map();
-    for (const st of new Set((S.data?.walls || []).map((x) => x.storey))) for (const [g, poly] of wallOutlines(S.data.walls.filter((x) => x.storey === st).map((x) => ({ key: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, off: x.joinOff })))) outl.set(g, poly);
+    for (const st of new Set((S.data?.walls || []).map((x) => x.storey))) for (const [g, poly] of wallOutlines(S.data.walls.filter((x) => x.storey === st).map((x) => ({ key: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, off: x.joinOff, ts: x.ts, te: x.te, fix: x.fix })))) outl.set(g, poly);
     const prisms = [];
     for (const x of S.data?.walls || []) { const poly = outl.get(x.guid), l = lv.get(x.storey); if (poly?.length > 2 && l && x.height > 0) { const z0 = l.elevation + (x.baseOffset || 0); prisms.push({ poly, z0, z1: z0 + x.height }); } }
     const holes = (loopsOf(ed(), S.level)?.outlines || []).map((o) => o.poly);
@@ -291,7 +312,7 @@ export function mountMuiData(ctx) {
     const list = wallsThrough(D.walls, D.levels, S.level, vr.cut).filter((w) => !hiddenOwn(vr, 'IfcWall', w.guid)).filter((w) => { const as = throughLook(w, w.assembly, S.level, D.levels); if (as) looks.set(w.guid, as); return !!as; });
     if (!list.length) return [];
     const lvl = new Map(D.levels.map((l) => [l.id, l])), here = lvl.get(S.level), outlines = new Map();
-    for (const st of new Set(list.map((w) => w.storey))) for (const [g, poly] of wallOutlines(D.walls.filter((w) => w.storey === st).map((w) => ({ key: w.guid, a: w.a, b: w.b, t: w.t, bulge: w.bulge, off: w.joinOff })))) { outlines.set(g, poly); S.outlines.set(g, poly); }   // S.outlines too: the opening tools measure the face ends from it
+    for (const st of new Set(list.map((w) => w.storey))) for (const [g, poly] of wallOutlines(D.walls.filter((w) => w.storey === st).map((w) => ({ key: w.guid, a: w.a, b: w.b, t: w.t, bulge: w.bulge, off: w.joinOff, ts: w.ts, te: w.te, fix: w.fix })))) { outlines.set(g, poly); S.outlines.set(g, poly); }   // S.outlines too: the opening tools measure the face ends from it
     return list.map((w) => {
       const poly = outlines.get(w.guid) || [], rel = here.elevation + vr.cut - lvl.get(w.storey).elevation, as = looks.get(w.guid);
       if (as === 'cut' && poly.length) {   // the same path as this level's walls (fills, pens, layers); the joins stay the home level's
@@ -333,7 +354,12 @@ export function mountMuiData(ctx) {
       const plan = o && roofGeometry(o.poly, edgeKinds(o.poly, wallsOn(wl.id), r), { thickness: r.thickness, fascia: r.fascia, soffit: r.soffit });
       if (!plan || plan.error) continue;
       const eave = plan.eave.map((p, i) => [p[0], p[1], plan.eave[(i + 1) % plan.eave.length][0], plan.eave[(i + 1) % plan.eave.length][1]]);
-      out.push({ key: k + r.id, dashed: eave, thin: plan.ridge, poly: plan.eave, roof: true });
+      // 0.15 MW.613: the gutters on the plan: a line along each eave run, beyond the fascia, and a small square at each outlet
+      const gut = r.gutters ? [...gutterRuns(plan, r.gutters).map((g) => {
+        const off = ROOF_DEFAULTS.fasciaT + r.gutters.width / 2;
+        return [g.a[0] + g.out[0] * off, g.a[1] + g.out[1] * off, g.b[0] + g.out[0] * off, g.b[1] + g.out[1] * off];
+      }), ...outletPoints(plan, r.gutters).flatMap(({ c }) => { const h = r.gutters.pipeSize / 2; return [[c[0] - h, c[1] - h, c[0] + h, c[1] - h], [c[0] + h, c[1] - h, c[0] + h, c[1] + h], [c[0] + h, c[1] + h, c[0] - h, c[1] + h], [c[0] - h, c[1] + h, c[0] - h, c[1] - h]]; })] : [];
+      out.push({ key: k + r.id, dashed: eave, thin: [...plan.ridge, ...gut], poly: plan.eave, roof: true });
     }
     return out;
   }

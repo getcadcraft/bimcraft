@@ -8,7 +8,7 @@
  *     cannot share one; other programs merge or drop them), a required property missing / on no storey / stacked copies = warning.
  *     Objects are named by GlobalId (kind 'element'), so an acceptance survives closing and opening the file (keys change, GlobalIds don't).
  */
-const SEVERITY = { guid: 'error', required: 'warning', storey: 'warning', stacked: 'warning' };
+const SEVERITY = { guid: 'error', required: 'warning', storey: 'warning', stacked: 'warning', lbtype: 'warning' };
 
 export function checkProblems(results, { guidOf = (k) => String(k), nameOf = (k) => '#' + k, t = (k) => k } = {}) {
   const out = [];
@@ -19,7 +19,7 @@ export function checkProblems(results, { guidOf = (k) => String(k), nameOf = (k)
       const about = keys.slice(0, 50).map((k) => ({ kind: 'element', id: guidOf(k) || '#' + k, label: nameOf(k) })).filter((r) => r.id);
       const n = keys.length;
       const what = c.id === 'required' ? t('checks.group.required', { cls: g.rule?.cls ? String(g.rule.cls).replace(/^Ifc/, '') : t('checks.class.any'), field: g.rule?.field || '', n })
-        : c.id === 'guid' ? t('checks.group.guid', { guid: g.label, n }) : c.id === 'stacked' ? t('checks.group.stacked', { name: about[0]?.label || '', n }) : String(n);
+        : c.id === 'guid' ? t('checks.group.guid', { guid: g.label, n }) : c.id === 'stacked' ? t('checks.group.stacked', { name: about[0]?.label || '', n }) : c.id === 'lbtype' ? t('checks.group.lbtype', { type: g.label, n }) : String(n);
       out.push({
         code: 'checks.' + c.id, severity: SEVERITY[c.id] || 'warning',
         part: c.id === 'required' ? (g.rule?.cls || '*') + '.' + (g.rule?.field || '') : c.id === 'guid' ? String(g.label) : '',

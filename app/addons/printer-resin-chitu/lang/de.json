@@ -3,6 +3,7 @@
   "@name": "Deutsch",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Chitubox CBDDLP und CTB (Versionen 2 bis 5)",
+  "open": "CBDDLP- und CTB-Dateien von Chitubox",
   "opt.aa": "Kantenglättungsstufen",
   "opt.aa.1": "1 (keine)",
   "opt.aa.2": "2",

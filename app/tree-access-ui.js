@@ -22,7 +22,7 @@ export function mountTreeAccess(ctx) {
     ctx.treeView.reveal([...ST.viewer.selection]);
   }
   /** After any change of the pick: the Show menu's states and the tree's marks follow. */
-  function afterPick() { syncVis(); try { window.bimcraftFamilies?.api?.sync3d?.(); } catch (e) { /* the family panel is not up yet */ } if (ST.tree) ctx.treeView.reveal([...ST.viewer.selection]); if (ST.qtoScope === 'pick') ctx.renderQto(); ST.modelUi?.picked(); ST.workspace?.picked(); ST.toolbox?.refresh(); ST.analysisUi?.picked(); ST.pointsUi?.picked(); ST.assetsUi?.picked(); ST.tagsUi?.picked(); }
+  function afterPick() { syncVis(); try { window.bimcraftFamilies?.api?.sync3d?.(); } catch (e) { /* the family panel is not up yet */ } if (ST.tree) ctx.treeView.reveal([...ST.viewer.selection]); if (ST.qtoScope === 'pick') ctx.renderQto(); ST.modelUi?.picked(); ST.workspace?.picked(); ST.toolbox?.refresh(); ST.analysisUi?.picked(); ST.pointsUi?.picked(); ST.assetsUi?.picked(); ST.tagsUi?.picked(); ST.findTableUi?.picked(); }
 
   return { lineName, short, fillTree, afterPick };
 }

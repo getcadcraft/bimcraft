@@ -14,14 +14,15 @@
  */
 import { pageStep, turnPt, unturnPt, activeTurn } from './plan-turn.js';   // MW.246
 import { arcPoints, arcThrough, arcFromRadius, readDrafting, addDrafting, changeDrafting, moveDrafting, removeDrafting, orderDrafting, draftingItem, PATTERNS } from './drafting.js';
+import { readPieces, expandPiece, savePiece, placePiece, explodePiece, plainItems } from './drafting-pieces.js';   // MW.562 lane 2
 import { loopAt } from './model-rooms.js';
 import { ModelWriter } from './model-write.js';
 import { fmtLen, parseTyped } from './model-units.js';
 
-const TOOLS = ['dline', 'darc', 'dcircle', 'dpoly', 'drect', 'dhatch', 'dmask', 'dmove'];
+const TOOLS = ['dline', 'darc', 'dcircle', 'dpoly', 'drect', 'dhatch', 'dmask', 'dmove', 'dpsave', 'dpiece'];
 
 export function mountDrafting(modelUi, views) {
-  const D = { items: [], pts: [], at: null, pattern: 'diagonal', scale: 1, scaleSet: false, edge: true, room: false, move: null, reselect: null };
+  const D = { items: [], pts: [], at: null, pattern: 'diagonal', scale: 1, scaleSet: false, edge: true, room: false, move: null, reselect: null, pieces: [], piece: '', angle: 0, mirror: false, saveGuids: [] };
   let A = null;
   const t = (...a) => A.t(...a);
   const W = () => (A.ed() ? new ModelWriter(A.ed().W, A.ed().api, A.ed().mid) : null);
@@ -33,7 +34,8 @@ export function mountDrafting(modelUi, views) {
   // MW.236: until a scale is typed, a pattern in a drafting view is spaced for the view's scale (on paper as in a 1:50 plan)
   const patternScale = () => (D.scaleSet || !fine() ? D.scale : Math.min(50, Math.max(0.1, (A.viewRange?.()?.scale || 50) / 50)));
   const roomOn = () => D.room && !fine();
-  const nameOf = (d) => t(d.kind === 'arc' ? 'model.dr.arc' : d.kind === 'circle' ? 'model.dr.circle' : d.kind === 'hatch' ? 'model.dr.hatch' : d.kind === 'mask' ? 'model.dr.mask' : 'model.dr.line');
+  const pieceName = (id) => D.pieces.find((p) => p.id === id)?.name || t('model.dp.gone');
+  const nameOf = (d) => d.kind === 'piece' ? pieceName(d.piece) : t(d.kind === 'arc' ? 'model.dr.arc' : d.kind === 'circle' ? 'model.dr.circle' : d.kind === 'hatch' ? 'model.dr.hatch' : d.kind === 'mask' ? 'model.dr.mask' : 'model.dr.line');
 
   // ---- the options row (ui.inc [data-mopts="dhatch"]) ----
   const $ = (s) => A.root.querySelector(s);
@@ -46,6 +48,17 @@ export function mountDrafting(modelUi, views) {
     if (edge) edge.checked = D.edge;
     if (room) room.closest('label').hidden = fine();
     if (room && !room.dataset.bound) { room.dataset.bound = '1'; room.addEventListener('change', () => { D.room = room.checked; D.pts = []; A.drawOverlay(); }); }
+    // MW.562: detail pieces: the list, the turn, the mirror, the name to save under
+    const pc = $('[data-dp-piece]'), an = $('[data-dp-angle]'), mi = $('[data-dp-mirror]'), nm = $('[data-dp-name]');
+    if (pc) {
+      if (!D.pieces.some((p) => p.id === D.piece)) D.piece = D.pieces[0]?.id || '';
+      pc.replaceChildren(...(D.pieces.length ? D.pieces : [{ id: '', name: t('model.dp.none') }]).map((p) => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; return o; }));   // names are people's words: text only
+      pc.value = D.piece;
+      if (!pc.dataset.bound) { pc.dataset.bound = '1'; pc.addEventListener('change', () => { D.piece = pc.value; A.drawOverlay(); }); }
+    }
+    if (an) { if (!an.dataset.bound) { an.dataset.bound = '1'; an.addEventListener('change', () => { const v = Number(String(an.value).replace(',', '.')); D.angle = Number.isFinite(v) ? v : 0; an.value = String(D.angle); A.drawOverlay(); }); } an.value = String(D.angle); }
+    if (mi) { if (!mi.dataset.bound) { mi.dataset.bound = '1'; mi.addEventListener('change', () => { D.mirror = mi.checked; A.drawOverlay(); }); } mi.checked = D.mirror; }
+    if (nm && !nm.dataset.bound) { nm.dataset.bound = '1'; nm.addEventListener('input', () => { D.name = nm.value; }); }
     if (pat) pat.value = D.pattern;
     if (sc) sc.value = String(patternScale());
     if (room) room.checked = D.room;
@@ -117,6 +130,29 @@ export function mountDrafting(modelUi, views) {
     const T = activeTurn(), u = turnPt(a, T), v = turnPt(q, T);
     return { pts: [a, unturnPt([v[0], u[1]], T), q, unturnPt([u[0], v[1]], T)], w: Math.abs(v[0] - u[0]), h: Math.abs(v[1] - u[1]) };
   }
+  // ---- MW.562 lane 2: detail pieces ----
+  const pickedGuids = () => { const k = A.kb(), keys = new Set(A.selectedKeys()); return D.items.filter((d) => keys.has(k + d.id)).map((d) => d.guid); };
+  /** Place the chosen piece at p; Shift turns it square (the angle rounded to a multiple of 90°). */
+  function placeHere(q, e) {
+    const view = views.viewKey(), level = levelGuid();
+    if (!view || !level) return;
+    if (!D.pieces.some((p) => p.id === D.piece)) { A.host.status(t('model.dp.none'), true); return; }
+    const ang = e?.shiftKey ? Math.round(D.angle / 90) * 90 : D.angle;
+    A.commit(placePiece({ piece: D.piece, view, level, at: q, angle: ang, mirror: D.mirror }), { label: pieceName(D.piece), verb: t('model.verb.drew') });
+  }
+  /** The base point of a piece being saved: the picked items go under the typed name (the same name replaces that piece). */
+  function saveHere(q) {
+    const w = W(), guids = D.saveGuids.length ? D.saveGuids : pickedGuids();
+    if (!w || !guids.length) { A.host.status(t('model.dp.nopick'), true); return; }
+    const name = String(D.name || '').trim();
+    if (!name) { A.host.status(t('model.err.dr.pname'), true); return; }
+    const had = D.pieces.some((p) => p.name.toLowerCase() === name.toLowerCase());
+    let items = [];
+    try { items = plainItems(w, guids); } catch (e) { items = []; }
+    A.commit(savePiece({ name, base: q, items }), { label: name, verb: t('model.verb.saved') });
+    A.host.status(t(had ? 'model.dp.replaced' : 'model.dp.saved', { name }), false);
+    A.setTool('select');
+  }
   function fillRoom(p) {
     let loops = null;
     try { loops = A.loopsOf(A.S.level); } catch (e) { loops = null; }
@@ -130,7 +166,12 @@ export function mountDrafting(modelUi, views) {
     const key = views.viewKey(), r = A.viewRange?.();
     if (!key || [...(r?.hiddenClasses || [])].some((c) => c.toLowerCase() === 'ifcannotation')) return;
     const k = A.kb();
-    scene.drafting = [...(scene.drafting || []), ...D.items.filter((d) => d.view === key).map((d) => draftingItem(d, k + d.id))];   // BK.104: kept what an earlier extension put there (site constraints)
+    const one = (d) => {   // MW.562: a placed piece is several scene items under ONE key, so it picks, highlights and moves as one
+      if (d.kind !== 'piece') return [draftingItem(d, k + d.id)];
+      const p = D.pieces.find((x) => x.id === d.piece);
+      return p ? expandPiece(p, d).map((it) => draftingItem({ ...it, guid: d.guid, edge: it.edge, holes: it.holes || [], closed: it.kind === 'circle' || it.kind === 'hatch' || it.kind === 'mask' || !!it.closed, pts: it.pts || arcPoints(it.center, it.radius, it.a0, it.a1) }, k + d.id)) : [];
+    };
+    scene.drafting = [...(scene.drafting || []), ...D.items.filter((d) => d.view === key).flatMap(one)];   // BK.104: kept what an earlier extension put there (site constraints)
   }
   function overlay(o) {
     const tool = A.S.tool;
@@ -142,6 +183,15 @@ export function mountDrafting(modelUi, views) {
       return;
     }
     if (tool === 'dhatch' && roomOn()) return;
+    if (tool === 'dpiece') {   // the piece where it would stand
+      const p = D.pieces.find((x) => x.id === D.piece);
+      if (p && at) for (const it of expandPiece(p, { x: at[0], y: at[1], angle: D.angle, mirror: D.mirror })) {
+        const ring = it.kind === 'arc' || it.kind === 'circle' ? arcPoints(it.center, it.radius, it.a0, it.a1) : it.kind === 'lines' && !it.closed ? it.pts : [...it.pts, it.pts[0]];
+        for (let i = 1; i < ring.length; i++) o.lines.push([ring[i - 1][0], ring[i - 1][1], ring[i][0], ring[i][1]]);
+      }
+      return;
+    }
+    if (tool === 'dpsave') return;
     if (tool === 'dcircle' || tool === 'darc') {
       for (const q of D.pts) o.points.push(q);
       const strip = (pp) => { for (let i = 1; i < pp.length; i++) o.lines.push([pp[i - 1][0], pp[i - 1][1], pp[i][0], pp[i][1]]); };
@@ -180,6 +230,17 @@ export function mountDrafting(modelUi, views) {
     const title = list.length === 1 ? nameOf(list[0]) : t('model.dr.many', { n: list.length });
     const one = kit.one(title);
     const masks = list.filter((d) => d.kind === 'mask');
+    const placed = list.filter((d) => d.kind === 'piece');
+    if (placed.length === list.length) {   // MW.562: a placed piece: which, turned how, mirrored; Explode; Edit piece
+      const ang = kit.el('input', { type: 'text', className: 'bc-input bc-num', value: String(placed[0].angle), 'data-mp-dpangle': '', size: 6 });
+      ang.addEventListener('change', () => { const v = Number(String(ang.value).replace(',', '.')); if (Number.isFinite(v)) change(changeDrafting(guids, { angle: v }), one); else ang.value = ang.defaultValue; });
+      const mir = kit.el('input', { type: 'checkbox', checked: placed.every((d) => d.mirror), 'data-mp-dpmirror': '' });
+      mir.addEventListener('change', () => change(changeDrafting(guids, { mirror: mir.checked }), one));
+      kit.field(t('model.dp.piece'), kit.el('span', {}, placed.length === 1 ? pieceName(placed[0].piece) : t('model.dr.many', { n: placed.length })));
+      kit.field(t('model.dp.angle'), ang);
+      kit.field('', kit.el('label', {}, mir, ' ' + t('model.dp.mirror')));
+      kit.field('', kit.el('span', { className: 'bc-lib-actions' }, kit.button(t('model.dp.explode'), 'data-mp-dpexplode', () => A.commit(explodePiece(guids), { label: title, verb: t('model.verb.exploded') })), kit.button(t('model.dp.edit'), 'data-mp-dpedit', () => { A.commit(explodePiece(guids, { copy: true }), { label: title, verb: t('model.verb.drew') }); A.host.status(t('model.dp.edithint'), false); })));
+    }
     if (masks.length === list.length) {
       const edge = kit.el('input', { type: 'checkbox', checked: masks.every((d) => d.edge), 'data-mp-dredge': '' });
       edge.addEventListener('change', () => change(changeDrafting(guids, { edge: edge.checked }), one));
@@ -205,6 +266,8 @@ export function mountDrafting(modelUi, views) {
     hint: (name) => (name === 'dhatch' && roomOn() ? 'model.hint.dhatchroom' : name === 'dmove' && D.move?.a ? 'model.hint.dmove2' : 'model.hint.' + name),
     typed: (name, text) => {
       if (text === undefined) return name !== 'dmove';
+      if (name === 'dpiece') { const v = Number(String(text).replace(',', '.')); if (!Number.isFinite(v)) { A.host.status(t('model.err.typed'), true); return false; } D.angle = v; bindRow(); A.drawOverlay(); return true; }
+      if (name === 'dpsave') { D.name = String(text).trim().slice(0, 80); bindRow(); const nm = $('[data-dp-name]'); if (nm) nm.value = D.name; return true; }
       if (name === 'dcircle' && D.pts.length === 1) {   // a number is a radius; d200 / Ø200 is a diameter
         const dia = /^\s*(?:d|ø|Ø)\s*(.+)$/i.exec(text), n = parseTyped(dia ? dia[1] : text, A.units());
         if (!n || n.kind !== 'len' || !(n.len > 0)) { A.host.status(t('model.err.typed'), true); return false; }
@@ -254,18 +317,24 @@ export function mountDrafting(modelUi, views) {
         reselectLater(keys);
         return;
       }
+      if (tool === 'dpiece') { placeHere(snap(p, e), e); return; }
+      if (tool === 'dpsave') { saveHere(snap(p, e)); return; }
       if (tool === 'dhatch' && roomOn()) { fillRoom(p); return; }
       point(snap(p, e));
     },
     dbl() { if (A.S.tool === 'dpoly' || A.S.tool === 'dhatch' || A.S.tool === 'dmask') { if (D.pts.length > 1 && Math.hypot(D.pts[D.pts.length - 1][0] - D.pts[D.pts.length - 2][0], D.pts[D.pts.length - 1][1] - D.pts[D.pts.length - 2][1]) < closeTol()) D.pts.pop(); finish(A.S.tool !== 'dpoly'); } },
     key(e) {
       if (!TOOLS.includes(A.S.tool)) return false;
+      if (A.S.tool === 'dpiece' && (e.key === 'r' || e.key === 'R' || e.key === 'm' || e.key === 'M') && !e.ctrlKey && !e.metaKey) {   // R turns a quarter, M mirrors
+        if (e.key.toLowerCase() === 'r') D.angle = ((D.angle + 90) % 360 + 360) % 360; else D.mirror = !D.mirror;
+        bindRow(); A.drawOverlay(); return true;
+      }
       if (e.key === 'Enter' && D.pts.length) { if (A.S.tool === 'dline') { D.pts = []; A.drawOverlay(); } else finish(A.S.tool !== 'dpoly'); return true; }
       if (e.key === 'Backspace' && D.pts.length) { D.pts.pop(); A.drawOverlay(); return true; }
       return false;
     },
     escape() { if (!TOOLS.includes(A.S.tool)) return false; if (D.pts.length) { D.pts = []; return true; } if (A.S.tool === 'dmove') { D.move = null; A.setTool('select'); return true; } return false; },
-    toolChanged(name) { D.pts = []; D.at = null; if (name !== 'dmove') D.move = null; bindRow(); const m = A.root.querySelector('[data-annot-tools]'); if (m?.open && TOOLS.includes(name)) m.open = false; },
+    toolChanged(name) { D.pts = []; D.at = null; if (name === 'dpsave') D.saveGuids = pickedGuids(); if (name !== 'dmove') D.move = null; bindRow(); const m = A.root.querySelector('[data-annot-tools]'); if (m?.open && TOOLS.includes(name)) m.open = false; },
     overlay,
     scene: (scene) => addScene(scene),
     classes: /^IfcAnnotation$/,
@@ -275,7 +344,7 @@ export function mountDrafting(modelUi, views) {
     },
     props: (items, kit) => (items.every((x) => x.kind === 'drafting') ? props(items, kit) : null),
     remove(items) { return removeDrafting(items.filter((x) => x.kind === 'drafting').map((x) => x.guid)); },
-    refresh() { const w = W(); try { D.items = w ? readDrafting(w) : []; } catch (e) { D.items = []; } },
+    refresh() { const w = W(); try { D.items = w ? readDrafting(w) : []; } catch (e) { D.items = []; } try { D.pieces = w ? readPieces(w) : []; } catch (e) { D.pieces = []; } },
   });
   const api = { state: D, items: () => D.items };
   if (typeof window !== 'undefined') window.bimcraftDrafting = { state: D, api };   // for tests

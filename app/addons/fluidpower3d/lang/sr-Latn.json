@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "Crevo {tag} nema radni pritisak; provera nazivnog pritiska nije urađena.",
   "fp3d.hose.overRated": "Crevo {tag} radi na {work} bar, iznad nazivnih {rated} bar.",
   "fp3d.hose.stroke": "Crevo {tag} otkazuje kada je cilindar na {where}: {why}.",
+  "fp3d.hose.strokebtn": "Proveri hod",
+  "fp3d.hose.stroketip": "Proveri ovo crevo pri uvučenom cilindru, na pola hoda i pri potpuno izvučenom cilindru.",
   "fp3d.hose.tooShort": "Crevo {tag} je prekratko da dosegne: najkraća dužina je {need} mm, a traženo je {have} mm.",
   "fp3d.hose.twist": "Crevo {tag} je uvrnuto: dve krajnje spojnice su okrenute {angle} stepeni jedna u odnosu na drugu oko creva.",
   "fp3d.hose.unknownFitting": "Krajnja spojnica „{id}“ nije u tabeli.",

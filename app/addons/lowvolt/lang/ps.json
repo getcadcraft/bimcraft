@@ -189,6 +189,7 @@
   "lowvolt.read.none": "د معیار سره نه دی کتل شوی",
   "lowvolt.read.secondary": "په یوه داسې کاغذ کې لوستل شوی چې ورته حواله ورکوي، نه په معیار کې",
   "lowvolt.read.primary": "په معیار کې لوستل شوی",
+  "lowvolt.read.standard": "په معیار کې لوستل شوی",
   "lowvolt.col.board": "تابلو",
   "lowvolt.col.number": "شمېره",
   "lowvolt.col.name": "سرکټ",

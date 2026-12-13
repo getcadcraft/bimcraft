@@ -37,6 +37,12 @@ A room tag can say the room's size under its name, for example "Bed Room" over "
 
 The size is the box round the room, width by depth, along the room's main axes: the width runs along the axis closest to the plan's X and the depth across it. For a rectangle on the axes that is the room's own width and depth; for a room that is not a rectangle (an L, a room with a cut corner) it is the box round it, not a measure of any one wall. Lengths are in the project's display unit and format, measured between the room's faces. Area tags have no size line. On a model from another program the plan shows the size but the text kept in the file may not.
 
+## Second line: a formula
+
+A room tag's {{ui:Second line}} can also be {{ui:Formula}}: a worked-out value that uses the same formula language and units as a schedule's formula columns (see [Lay out, save and export a schedule](topic:schedule-layouts)). Pick a tag, choose {{ui:Formula}} under {{ui:Second line}} and type the formula in the box that appears, for example `area / 1.5` or `perimeter * height`. The names it can use are `name`, `number`, `area`, `perimeter`, `height` and `volume`, and any other name is read as a property of the room, the way a schedule's property column is (`Occupancy`, or `[Pset_SpaceCommon.Occupancy]`); a room without that property gets no extra line. The result is written in the project's units: an area stays an area (`area / 1.5` of 24 m² says 16.00 m², the way a schedule column would), and in a project in feet and inches it is in ft².
+
+A formula that cannot be used (for example a length added to an area) is refused in the box, with the schedule's own reason, and the tag keeps what it said. A room that has no value for a name in the formula (a room from another program with no height) gets no extra line, and the reason is listed once for the formula, not once per room. The formula is kept in the file with the tag; an older build shows the area instead. The {{ui:Tag Room}} bar offers {{ui:Formula}} too, with the same box and the same refusal, for the tags you place next; on a tag already placed, change it in Properties. A formula that cannot be worked out is also listed in the Problems panel, once for the formula. Nothing in a formula is ever run as a program.
+
 ## On a model from another program
 
 When you open an IFC file rather than draw the model, its rooms are the file's own spaces. {{ui:Tag Room}} and {{ui:Tag all untagged}} tag them too: click inside a space on the plan. The space's outline is taken from its shape, the tag sits at its middle, and the area is the file's own net floor area when it states one, else the area of that outline. {{ui:Room}} picks such a space and shows its area and perimeter; its name and number stay as the file has them.
@@ -45,9 +51,13 @@ When you open an IFC file rather than draw the model, its rooms are the file's o
 
 A tag is an IfcAnnotation (ObjectType ROOMTAG or AREATAG) with its text as a text literal, and the GlobalId of what it names. The text in the file gives the area in square meters. A tag whose second line is not the area carries the optional property `Lines` (size, both or none); older builds ignore it and a file with none reads as the area.
 
+## A frame and a second line for every room and area tag
+
+Open the annotation sizes (Project panel). Under **Room and area tags** pick a **Shape** for room tags and for area tags: none (the plain text, as before), box, circle, hexagon or pill. For rooms you can also set the **Second line** for every tag at once (area, size, both, none, or a formula); leave it on "Each tag's own" and each tag keeps the choice it was made with. The choice is kept in the project file and applies on the plan, on sheets, in the PDF and in DXF (as lines and text). Undo returns it. A file made before this has no frames.
+
 ## Not built yet
 
-- Tag shapes drawn by you, and a leader line. Door and window tag shapes are built: box, circle, hexagon or pill, with a second line (see [Doors and windows](topic:doors-and-windows)). Room and area tag shapes stay as they are.
+- Tag shapes drawn by you, and a leader line. The shapes are the project's choice, not drawn one by one.
 - Tags on walls are a separate tool (see the tag styles of the sheets).
 
 See also [Rooms and room separators](topic:rooms-and-separators).

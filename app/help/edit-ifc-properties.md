@@ -49,6 +49,28 @@ A drawing tool with more than eight settings (Wall, for example) has the same bo
 
 The status line says "Saved *name* (edited).ifc with *n* changes (… bytes). Your original file is unchanged." The {{ui:Changes}} list empties, ready for the next round.
 
+## Property sets of your own
+
+A property set of your own is a named group of fields that you make once, put on many elements and fill in together. It is saved in the IFC file as an ordinary property set, so other programs read it.
+
+1. Choose **Property sets of your own…** from the Tools menu, or click **Edit sets…** in the block at the end of {{ui:Properties}}.
+2. Type a set name, for example *Handover*, and click **Add set**. Names that start with `Pset_` or `Qto_` belong to the IFC standard and are refused.
+3. With the set chosen, add fields: a name, a kind (text, number, length, yes or no, or a choice with its list) and a start value. A length is typed in the display units and saved in the file's own units.
+4. Select the elements (ten doors, for example) and click **Put a set on these**. Each one gets its own copy of the set with the start values. An element that has the set already keeps its values.
+5. With the elements still selected, type in a field of the set in {{ui:Properties}}: all of them take the value, and one {{ui:Undo}} takes it back.
+6. **Take off** removes the set from the selected elements. **Select by set** selects every element that has the set.
+7. To put a set on every element of one category (every door, say) or of one type, choose it in the list in the block and click **Put the set on all of these**. It is one undo step.
+
+In the editor you can also add a field (every element that has the set shows it), rename a field or a set (every element follows), remove a field or a set, **split** chosen fields into a new set, and **merge** two sets. A merge is refused, with the field named, when a field of the same name has another kind in each set.
+
+Each element keeps its own instance of the set: changing one never changes another element, even when another program shared one set between them. The list of your sets is saved in the file too, so a reopened file still knows which sets are yours. Tags, schedules and Color by property list the fields like any other property.
+
+The spreadsheet round trip ([To a spreadsheet and back](topic:properties-panel)) has a column for each field of your sets, as `Set.Field`: change values there and bring the file back, and the report lists them like other values.
+
+If a model from another program already has a set with the same name as one of yours, it is read as yours: its values show in the block and take part in Select by set and in bulk fills, and the file is only changed when you edit it.
+
+Not built yet: sets on types, formulas in fields, and sharing your sets between projects. The check in a Studio window waits for the release build.
+
 ## Many elements at once
 
 To change values on many elements, send them to a spreadsheet and bring the file back, with a report before anything is written (in the lab build, classic style): see [To a spreadsheet and back](topic:properties-panel).

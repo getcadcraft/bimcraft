@@ -41,6 +41,22 @@ Make a glazed wall of panes between mullions, change where its grid lines are, a
 - An upright mullion runs through from border to border. A level mullion stops at every upright mullion and at the border. Border mullions lie inside the outline; where two meet, the more upright one runs through. Joints are cut square, not mitered.
 - **Schedules** has a **Curtain systems** list with these numbers once the model has one.
 
+## Attach to a roof
+
+A system drawn like a wall can have its top cut by a sloped roof.
+
+1. Pick the curtain system. In {{ui:Properties}}, choose a roof in the **Attach top** list.
+2. The top follows the roof's underside along the system's line. A pane the roof crosses becomes a triangle, a sloping four-sided piece, or, where a ridge runs over it, a five-sided one. Upright mullions stop at the roof, a level mullion is kept, cut where the roof crosses it and dropped where the roof is wholly below it, and one head member runs along each sloping stretch.
+3. Choose **None (own height)** in the same list to detach: the square system comes back. One Undo takes either step back.
+
+- The link stays: change the roof's pitch or overhang and the system is cut again in the same step.
+- A pane the roof cuts down to under 50 mm in either direction is a sliver. 50 mm is our own number: the sliver joins its neighbor pane, and the mullion between them is left out.
+- Panes, glass area and mullion lengths in Properties and in Schedules count the pieces as cut. The IFC file carries the pieces as cut (each pane its own outline, each cut mullion its own length) and the roof's GlobalId in the system's {{ui:CadCraft_CurtainSystem}} set; an older build draws the saved pieces and ignores the link.
+- A system laid by face, or on a slope, is refused with a reason. A system with a free outline is refused too.
+- Sloped glazing that lies on the roof plane is not this.
+- The {{ui:Walls attached to a roof}} check also lists a curtain system whose roof no longer covers it.
+- A pane that holds a door is kept whole above the roof line, and the attach lists it as a problem naming the door. Doors in curtain panes are not placed in this build, so this does not arise yet.
+
 ## In the IFC file
 
 An IfcCurtainWall on its level, made up of one IfcPlate (curtain panel) per pane and one IfcMember (mullion) per mullion piece, each with its own shape, material and base quantities.

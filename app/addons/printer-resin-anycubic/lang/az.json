@@ -3,6 +3,7 @@
   "@name": "Azərbaycanca",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX və PWS",
+  "open": "Anycubic PWMX və PWS faylları",
   "opt.flip": "Şəkli güzgü şəklində çevirin",
   "opt.flip.off": "Xeyr",
   "opt.flip.on": "Bəli, soldan sağa",

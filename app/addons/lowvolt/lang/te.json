@@ -189,6 +189,7 @@
   "lowvolt.read.none": "ప్రమాణంతో తనిఖీ చేయబడలేదు",
   "lowvolt.read.secondary": "ప్రమాణాన్ని ఉటంకించే పత్రంలో చదవబడింది, ప్రమాణంలో కాదు",
   "lowvolt.read.primary": "ప్రమాణంలో చదవబడింది",
+  "lowvolt.read.standard": "ప్రమాణంలో చదవబడింది",
   "lowvolt.col.board": "బోర్డ్",
   "lowvolt.col.number": "సంఖ్య",
   "lowvolt.col.name": "సర్క్యూట్",

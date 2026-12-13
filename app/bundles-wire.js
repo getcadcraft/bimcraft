@@ -12,8 +12,10 @@ import { toViewer } from './ifc-place.js';
 import { mountFieldPoints } from './layout-bim-ui.js';
 import { mountAssets } from './assets-bim-ui.js';
 import { mountTags } from './tags-ui.js';
+import { mountFindTable } from './find-table-ui.js';   // MW.610: what Find found, as a table you can type in
 import { mountPropsSheet } from './props-sheet-ui.js';   // MW.218: element properties to a spreadsheet and back
 import { mountPhases } from './phases-ui.js';
+import { mountDesignOptions } from './design-options-ui.js';   // 0.14 MW.286
 import { mountPermit } from './permit-ui.js';
 import { mountIssues } from './issue-ui.js';
 import { mountStages } from './stages/stages-ui.js';
@@ -144,6 +146,21 @@ export function mountBundlesWire(ctx) {
       if (keys.length > 1) showMany(); else if (keys.length) await showProps(keys[0]);
     },
   });
+  // MW.610: the Table of Find (find-table-ui.js); its edits go through the property sheet's writer
+  ST.findTableUi = mountFindTable({
+    root,
+    models: () => models,   // the other models of the scene: their found elements are listed, gray
+    editor: () => (ST.mode === 'ifc' ? ST.editor : null),
+    model: () => (ST.mode === 'ifc' ? ST.model : null),
+    selection: () => (ST.viewer ? [...ST.viewer.selection] : []),
+    select: (keys) => { if (!ST.viewer) return; ST.viewer.select(keys); afterPick(); if (keys.length) { showProps(keys[0]); try { ST.viewer.frameKeys(keys); } catch (e) { /* no 3D view yet */ } } },
+    status: (text, isError) => status(text, isError),
+    download,
+    fileName: () => ST.ifcName,
+    t,
+    applied: async (guids, elementIds) => { ST.propIx = null; await rebuild(null); ST.tagsUi?.changed(); },
+  });
+  window.bimcraftFindTable = ST.findTableUi;   // tests
   // 0.8 EG.59 (bim_PART_2; phases-ui.js): existing / demolish / new in the IFC, phase views, the demolition list
   ST.phasesUi = mountPhases({
     root, W: WebIFC,
@@ -161,6 +178,17 @@ export function mountBundlesWire(ctx) {
     },
   });
   window.bimcraftPhases = ST.phasesUi;   // tests
+  // 0.14 MW.286 (design-options-ui.js): sets of alternatives for part of the model, one option edited at a time
+  ST.designOptionsUi = mountDesignOptions({
+    root,
+    editor: () => (ST.mode === 'ifc' ? ST.editor : null),
+    model: () => (ST.mode === 'ifc' ? ST.model : null),
+    selection: () => (ST.viewer ? [...ST.viewer.selection] : []),
+    select: (keys) => { if (!ST.viewer) return; ST.viewer.select(keys.length ? keys : null); afterPick(); },
+    status: (text, isError) => status(text, isError),
+    afterEdit: () => { ST.propIx = null; afterEdit(); return rebuild(null); },
+    refreshPlan: () => ST.modelUi?.refresh?.(),   // the plan reads which option it shows again
+  });
   // 0.8 EG.44 (bim_PART_2; permit-ui.js): the regulation check, the problems, sheets and forms into one zip with the comments a reviewer is likely to make
   const permitUi = mountPermit({ root, editor: () => (ST.mode === 'ifc' ? ST.editor : null), status: (text, isError) => status(text, isError), download, fileName: () => ST.ifcName, afterEdit });   // afterEdit: BK.109, the checklist's choices are edits (Undo, the changes list)
   root.querySelector('[data-eg44-details]')?.addEventListener('toggle', (e) => { if (e.target.open) permitUi?.render(); });
@@ -278,7 +306,10 @@ export function mountBundlesWire(ctx) {
     shown: () => !rPanel.querySelector('[data-rpane="daylight"]')?.hidden,
     storeyName: (id) => String((cur()?.model?.storeys || []).find((s) => s.id === id)?.name || ''),
     afterEdit,   // 0.7 LC.20: typed U-values (energy-bim-ui.js) refresh the model like any edit
-    viewer: () => ST.viewer, place: (p) => toWorld(toViewer(coordMatrix(), p)),   // MW.581: the sun-hours map over the model
+    // MW.581: the sun-hours map over the model. FX.1105: its points come from the drawn geometry, so they are already in the viewer's own frame after the
+    // coordination shift (x, y, z up); only the axes are swapped here. The shift was applied a second time (toViewer), which put the squares a whole
+    // shift away: on the ellipse tower (shift -51.8 m) the squares of one room lay over the wing, 52 m off.
+    viewer: () => ST.viewer, place: (p) => toWorld([p[0] / 1000, p[2] / 1000, -p[1] / 1000]),
   });
   window.bimcraftDaylight = ST.daylightUi;   // tests
   // 0.6 DF.12 (c): between two BIM programs (interop-view.js) — the section follows the Models section's own `hidden`

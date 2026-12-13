@@ -3,6 +3,7 @@
   "@name": "Svenska",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Chitubox CBDDLP och CTB (version 2 till 5)",
+  "open": "Chitubox CBDDLP- och CTB-filer",
   "opt.aa": "Nivåer för kantutjämning",
   "opt.aa.1": "1 (ingen)",
   "opt.aa.2": "2",

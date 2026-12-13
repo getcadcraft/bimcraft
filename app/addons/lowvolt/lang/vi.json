@@ -189,6 +189,7 @@
   "lowvolt.read.none": "chưa đối chiếu với tiêu chuẩn",
   "lowvolt.read.secondary": "đọc trong một tài liệu có trích dẫn lại, không đọc trong tiêu chuẩn",
   "lowvolt.read.primary": "đã đọc trong tiêu chuẩn",
+  "lowvolt.read.standard": "đã đọc trong tiêu chuẩn",
   "lowvolt.col.board": "Bảng",
   "lowvolt.col.number": "Số",
   "lowvolt.col.name": "Mạch",

@@ -34,7 +34,7 @@ export function applyView(cam, view) {
   cam.eye = add(cam.target, mul(off, dist));
 }
 /** Options for mountViewCube: getView / setView (animated unless reduced motion) / onDrag (cam.orbit) / home. */
-export function cameraCubeOptions(cam, { invalidate = () => {}, home = null, ms = 420, ...rest } = {}) {
+export function cameraCubeOptions(cam, { invalidate = () => {}, home = null, pivot = null, ms = 420, ...rest } = {}) {
   let cancel = null;
   const stop = () => { if (cancel) { cancel(); cancel = null; } };
   return {
@@ -46,7 +46,7 @@ export function cameraCubeOptions(cam, { invalidate = () => {}, home = null, ms 
       const to = { dir: view.dir, up: view.up };
       cancel = animateView(from, to, (v) => { applyView(cam, v); invalidate(); }, { ms: animate && !reducedMotion() ? ms : 0, done: () => { cancel = null; } });
     },
-    onDrag(dx, dy) { stop(); cam.orbit(dx, dy); invalidate(); },
+    onDrag(dx, dy) { stop(); cam.orbit(dx, dy, pivot ? pivot() : null); invalidate(); },
     home: home ? () => { stop(); home(); invalidate(); } : null,
     stop,
   };

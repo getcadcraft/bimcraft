@@ -80,7 +80,7 @@ export class BvhWorkers {
     let s;
     try { s = { w: new Worker(this.url, { type: 'module' }), ready: false, job: null }; } catch (e) { this.fail(e); return; }
     this.workers.push(s);
-    s.w.onerror = (e) => { e.preventDefault?.(); this.fail(new Error(e.message || 'the picking-tree worker failed')); };
+    s.w.onerror = (e) => { e.preventDefault?.(); this.fail(new Error(e.message || 'the picking-tree worker failed')); };   // i18n-ignore: fallback for the console warning in fail(), never shown
     s.w.onmessage = (e) => {
       const d = e.data || {};
       if (d.ready) s.ready = true;

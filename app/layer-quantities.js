@@ -29,6 +29,7 @@ import { floorInputs, ceilingInputs, grossSideReader, readQtoAreas } from './qua
 import { readDrawnFloors } from './model-floors.js';
 import { elementType } from './element-types.js';
 import { readAssemblies } from './wall-assemblies.js';
+import { layersAtEnds, thicknessKey, thicknessText } from './wall-taper.js';   // FX.1069
 import { readMaterials, STARTER_MATERIALS, EXTRA_MATERIALS } from './project-materials.js';
 
 export const fmtVolume = (mm3, metric = true) => (metric ? (mm3 / 1e9).toFixed(3) + ' m³' : (mm3 / 28316846.592).toFixed(2) + ' ft³');
@@ -74,7 +75,11 @@ export function layerQuantities(snap, { floors = [], ceilings = [], roofs = [], 
   for (const w of (snap.walls || []).filter((x) => !away(x, /^IfcWall/))) {
     const ty = w.assembly || wallType(w.typeKey);
     if (!ty) continue;
-    add('wall', w.typeKey, ty, typeName(ty), wallSideOf(w, openings, sideOf, measure).net, w.id);
+    // FX.1069: a tapered wall: the finishes keep their thickness and the core takes the variation, so each layer's volume is its net area x its MEAN thickness
+    // (exact for a straight taper); such walls are their own lines, named with both ends ("300 to 450")
+    const ends = w.ts ? layersAtEnds(ty.layers, w.ts, w.te) : null;
+    if (ends) add('wall', w.typeKey + '@taper:' + thicknessKey(w), { ...ty, layers: ty.layers.map((l, i) => ({ ...l, t: (ends.a[i].t + ends.b[i].t) / 2 })) }, typeName(ty) + ' (' + thicknessText(w) + ')', wallSideOf(w, openings, sideOf, measure).net, w.id);
+    else add('wall', w.typeKey, ty, typeName(ty), wallSideOf(w, openings, sideOf, measure).net, w.id);
   }
   const flat = (element, list, rule, wordOf) => {
     for (const x of list) {
@@ -90,7 +95,7 @@ export function layerQuantities(snap, { floors = [], ceilings = [], roofs = [], 
   const out = [];
   for (const g of [...groups.values()].sort((a, b) => ORDER.indexOf(a.element) - ORDER.indexOf(b.element) || a.typeName.localeCompare(b.typeName))) {
     g.layers.forEach((l, index) => out.push({
-      element: g.element, typeKey: g.typeKey, typeName: g.typeName, lod: g.lod, index, layers: g.layers.length,
+      element: g.element, typeKey: g.typeKey.split('@taper:')[0], typeName: g.typeName, lod: g.lod, index, layers: g.layers.length,
       material: l.kind === 'cavity' ? t('materials.cavity') : (matName && matName(l)) || l.mat, materialId: l.materialId ?? null, kind: l.kind === 'cavity' ? 'cavity' : 'material',
       function: l.function, core: l.core === true, thickness: l.t, count: g.n, area: g.area, volume: g.area * l.t, ids: g.ids.slice(),
     }));

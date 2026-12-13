@@ -61,3 +61,7 @@ These settings stay in this browser. {{ui:Use this style in every app}} under th
 :::
 
 Related: [Keyboard and mouse](topic:keyboard) · [BimCraft settings](topic:settings) · [Coming from other BIM and drawing programs](topic:coming-from)
+
+## Two more key sets in BimCraft
+
+Settings, Menus, keys and mouse also lists **Building modeler keys** (two-letter keys: W then L is Wall, D then R is Door, M then V is Move) and **Push and pull modeler keys** (single letters: L line, R rectangle, M move, Q rotate, S scale, E erase, T tape measure). They change keys only: the menus stay those of the default style. Hover a card to see every key a set gives before you choose it; after choosing, the list stays under the style. If a key is also used for another command by one of your own styles, the list says so, and your own style keeps its keys. Choose the default style again and its keys come back.

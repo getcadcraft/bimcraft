@@ -6,12 +6,15 @@
  */
 import { rules } from './rules-hook.js';
 import { steelPreview } from './steelstair-bim.js';
-import { stairLayout, changeStair, STAIR_KINDS, stairErrorKey } from './res-stair.js';
+import { stairLayout, changeStair, STAIR_KINDS, stairErrorKey, BUILT_AS, BUILT_DEFAULT } from './res-stair.js';
 import { libraryTypes, typeFromItem as fenceTypeFromItem } from './fence/index.js';
-import { placeFenceParts } from './fence-bim.js';
+import { placeFenceParts, pathPieces } from './fence-bim.js';
+import { bulgeThrough } from './model-arcs.js';
 import { placeRailing, changeRailing, railingParts } from './res-railing.js';
 import { placeHalfWall } from './half-walls.js';   // 0.12.1 DOME.21
 import { el } from './ui-util.js';
+import { ModelWriter } from './model-write.js';
+import { memberProfiles } from './struct-types.js';   // MW.624: a drawn profile as the rail's section
 import { stairDetailFor, stairPlanGraphics } from './stair-plan-graphics.js';   // MW.81: a stair drawn to suit the view
 
 export function mountRsuStairs(ctx) {
@@ -117,7 +120,13 @@ export function mountRsuStairs(ctx) {
       const pts = rl.pts || [];
       for (const q of pts) o.points.push(q);
       const all = rl.at ? [...pts, rl.at.p] : pts;
-      for (let i = 0; i + 1 < all.length; i++) o.lines.push([all[i][0], all[i][1], all[i + 1][0], all[i + 1][1]]);
+      const fa = rl.kind === 'fence' && rl.path !== 'line' && all.length > 1;   // MW.377: arcs and a smooth curve are drawn as the library lays them
+      if (fa) {
+        const bl = [...(rl.bulges || [])].slice(0, pts.length - 1);
+        if (rl.path === 'arc' && rl.at && pts.length) bl[pts.length - 1] = rl.through ? bulgeThrough(pts[pts.length - 1], rl.through, rl.at.p) : 0;
+        for (const pc of pathPieces(all, rl.path === 'curve' ? null : Array.from({ length: all.length - 1 }, (_, i) => bl[i] || 0), rl.path === 'curve') || []) for (let i = 0; i + 1 < pc.poly.length; i++) o.lines.push([pc.poly[i][0], pc.poly[i][1], pc.poly[i + 1][0], pc.poly[i + 1][1]]);
+        if (rl.through) o.points.push(rl.through);
+      } else for (let i = 0; i + 1 < all.length; i++) o.lines.push([all[i][0], all[i][1], all[i + 1][0], all[i + 1][1]]);
       if (rl.kind === 'halfwall' && all.length > 1) { const band = bandOf(all, rl.thickness / 2); for (let i = 0; i < band.length; i++) { const a = band[i], b = band[(i + 1) % band.length]; o.dashed.push([a[0], a[1], b[0], b[1]]); } }
       if (rl.at) o.hud = { p: rl.at.p, text: pts.length ? L(all.slice(1).reduce((s2, q, i) => s2 + Math.hypot(q[0] - all[i][0], q[1] - all[i][1]), 0)) : t('res.rl.hud.start') };
     }
@@ -150,7 +159,9 @@ export function mountRsuStairs(ctx) {
       ctx.A.commit(placeHalfWall({ level: levelGuid(), points: pts, height: R.rail.height, thickness: R.rail.thickness, cap: R.rail.cap, bounds: R.rail.bounds }), { label: t('model.hw'), verb: t('model.verb.placed') });
       return;
     }
-    ctx.A.commit(R.rail.kind === 'fence' ? placeFenceParts({ level: levelGuid(), points: pts, height: R.rail.item ? undefined : R.rail.height, style: R.rail.style, terrain: R.rail.terrain, item: R.rail.item }) : placeRailing({ level: levelGuid(), points: pts, height: R.rail.height, kind: R.rail.kind }), { label: t(R.rail.kind === 'fence' ? 'res.rl.fence' : R.rail.kind === 'handrail' ? 'res.rail.handrail' : 'res.rail.guard'), verb: t('model.verb.placed') });
+    const fb = R.rail.kind === 'fence' ? Array.from({ length: pts.length - 1 }, (_, i) => (R.rail.bulges || [])[i] || 0) : null, sm = R.rail.kind === 'fence' && R.rail.path === 'curve' && pts.length >= 3;   // MW.377
+    R.rail.bulges = null; R.rail.through = null;
+    ctx.A.commit(R.rail.kind === 'fence' ? placeFenceParts({ level: levelGuid(), points: pts, height: R.rail.item ? undefined : R.rail.height, style: R.rail.style, terrain: R.rail.terrain, bulges: fb, smooth: sm, item: R.rail.item }) : placeRailing({ level: levelGuid(), points: pts, height: R.rail.height, kind: R.rail.kind }), { label: t(R.rail.kind === 'fence' ? 'res.rl.fence' : R.rail.kind === 'handrail' ? 'res.rail.handrail' : 'res.rail.guard'), verb: t('model.verb.placed') });
   }
   const fmtRule = (v, unit) => (unit === 'pct' ? (Math.round(v * 10) / 10) + ' %' : L(v));
   /** What the regulations add-on says about this stair's checks, in its words; null without one (the labelled-defaults line is used). */
@@ -188,6 +199,19 @@ export function mountRsuStairs(ctx) {
       li.addEventListener('change', () => run({ land: Math.max(0, Math.round(Number(li.value) || 0)) }));
       kit.field(t('res.st.land'), li);
     }
+    // 0.14 MW.523 Built as: solid steps, one folded plate, or treads standing out of a wall (not for a spiral)
+    if (st.kind !== 'spiral') {
+      const built = st.built || 'solid';
+      kit.field(t('res.st.built'), kit.select(BUILT_AS.map((x) => [x, t('res.st.built.' + x)]), built, 'data-mp-stbuilt', (v) => run({ built: v })));
+      if (built !== 'solid') {
+        kit.field(t(built === 'folded' ? 'res.st.plate' : 'res.st.tt'), kit.lenInput(st.plate > 0 ? st.plate : BUILT_DEFAULT[built], 'data-mp-stplate', (mm) => run({ plate: mm }), { min: 10 }));
+        kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-sub' }, t(built === 'folded' ? 'res.st.built.note.folded' : 'res.st.built.note.cantilever')));
+      }
+      if (built === 'cantilever') {
+        kit.field(t('res.st.wallside'), kit.select([['left', t('res.st.wallside.left')], ['right', t('res.st.wallside.right')]], st.wallSide === 'right' ? 'right' : 'left', 'data-mp-stwallside', (v) => run({ wallSide: v })));
+        kit.field(t('res.st.embed'), kit.lenInput(st.embed > 0 ? st.embed : 100, 'data-mp-stembed', (mm) => run({ embed: mm }), { min: 0 }));
+      }
+    }
     if (st.kind === 'spiral') kit.field(t('comforts.st.post'), kit.lenInput(st.post, 'data-mp-stpost', (mm) => run({ post: mm }), { min: 40 }));
     kit.field(t('res.st.railings'), kit.select(['both', 'left', 'right', 'none'].map((x) => [x, t('res.st.rail.' + x)]), st.railings, 'data-mp-strail', (v) => run({ railings: v })));
     if (st.railings !== 'none') kit.field(t('res.st.railheight'), kit.lenInput(st.railHeight, 'data-mp-strailh', (mm) => run({ railHeight: mm }), { min: 300 }));
@@ -197,6 +221,7 @@ export function mountRsuStairs(ctx) {
     const Lt = st.layout;
     if (Lt) {
       kit.rows.push(el('dt', {}, t('res.st.risers')), el('dd', { 'data-mp-strisers': '' }, t('res.st.risers.v', { n: Lt.n, r: L(Lt.riser) })), el('dt', {}, t('res.st.treads')), el('dd', {}, t('res.st.risers.v', { n: Lt.treads, r: L(Lt.tread) })));
+      if (Lt.built?.gap != null) kit.rows.push(el('dt', {}, t('res.st.opengap')), el('dd', { 'data-mp-stopengap': '' }, L(Lt.built.gap)));   // 0.14 MW.523: the clear gap between open treads
       if (st.kind === 'curved' && Lt.curved) kit.rows.push(el('dt', {}, t('res.st.curved.going')), el('dd', { 'data-mp-stgoing': '' }, L(Lt.tread)), el('dt', {}, t('res.st.curved.narrow')), el('dd', { 'data-mp-stnarrow': '' }, L(Lt.curved.narrow)), el('dt', {}, t('res.st.curved.inner')), el('dd', { 'data-mp-stinner': '' }, L(Lt.curved.inner)));
       const sp = st.kind === 'spiral';   // 0.6 round 2: a spiral stair's labelled defaults are its own
       const bad = Object.entries(Lt.checks).filter(([, ok]) => !ok).map(([k2]) => t((sp ? 'comforts.st.check.' : 'res.st.check.') + k2));
@@ -213,6 +238,10 @@ export function mountRsuStairs(ctx) {
     kit.field(t('res.rl.kind'), kit.select([['guard', t('res.rail.guard')], ['handrail', t('res.rail.handrail')]], r.kind, 'data-mp-rlkind', (v) => run({ kind: v })));
     kit.field(t('res.rl.height'), kit.lenInput(r.height, 'data-mp-rlheight', (mm) => run({ height: mm }), { min: 300 }));
     kit.field(t('res.rl.base'), kit.lenInput(r.base, 'data-mp-rlbase', (mm) => run({ base: mm }), { any: true }));
+    // MW.624: the rail's section: the plain square, or a profile drawn in the Profile view (the rail follows the profile's edits)
+    let profs = [];
+    try { const ed = ctx.A.ed(); profs = ed && ed.mid != null ? memberProfiles(new ModelWriter(ed.W, ed.api, ed.mid)) : []; } catch (e) { profs = []; }
+    kit.field(t('res.rl.section'), kit.select([['', t('res.rl.square')], ...profs.map((p) => [p.id, p.name])], r.profileId || '', 'data-mp-rlprofile', (v) => run({ profileId: v })));
     const parts = railingParts(r.points.map(([x, y]) => [x, y, r.base]), { height: r.height });
     kit.rows.push(el('dt', {}, t('res.rl.length')), el('dd', {}, L(parts.length)), el('dt', {}, t('res.rl.balusters')), el('dd', { 'data-mp-rlbal': '' }, String(parts.balusters.length)));
     return { title: t(r.kind === 'handrail' ? 'res.rail.handrail' : 'res.rail.guard') };

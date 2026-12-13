@@ -40,6 +40,8 @@ When you record an issue, every open cloud on a sheet that the issue gives a new
 
 In the lab. When you publish a set from {{ui:Sets and publish}} in [Sheets](topic:sheets), the project keeps a receipt. An issue that covers the same sheets lists those receipts under its sheets, for example "Published 2026-12-07, one PDF, 12 pages". A publish made before the issue was recorded counts: the sheets only get their revision letter when the issue is recorded. A publish of other sheets is not listed. {{ui:Record an issue}} offers the sheets of the set you ticked when you start from a publish.
 
+The rows of the sheets in an issue also turn to Issued in the project's [Deliverables](topic:deliverables) list, with the issue's name and date.
+
 ## Not built yet
 
 - The files of a publish are not kept with the issue: a receipt of what was written is (see below).

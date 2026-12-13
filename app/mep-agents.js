@@ -13,6 +13,9 @@
  *   carriers_check  read   cables routed through the drawn trays and conduits, fill per run, the cable schedule (CSV text), Problems
  *   lighting_check  read   illuminance grid per room from the luminaires' IES / LDT files, statistics, targets, Problems
  *   runs_sizes_set  edit   apply sizes to pipe / duct / tray / conduit runs (what a check proposed), one undo step
+ *   runs_slope_set  edit   0.15 MW.618: the fall of a pipe, duct or tray run or the heights of its ends; the runs joined to an end that moves go with it
+ *   drains_reslope  edit   0.15 MW.618: Slope again from the outlet for every sanitary run, the same refusals as the panel
+ *   ducts_add     edit   0.14 MW.352: Route ducts automatically (the panel's run), with the ceiling and inside preferences, the lengths in the answer
  *   loads_set       edit   a fixture's units, an equipment's flow or a diffuser's airflow, kept on the element
  *   photometry_set  edit   an IES / LDT file for luminaires, kept on each element (refused when it does not parse)
  *   carrier_add     edit   a cable tray or conduit run through points on a level
@@ -21,7 +24,7 @@
 import { ToolError } from './host.js';
 import { ModelWriter } from './model-write.js';
 import { snapshotModel } from './model-ops.js';
-import { readRuns, carrierOf, setRunSizes, elementByGuid } from './mep-model.js';
+import { readRuns, carrierOf, setRunSizes, elementByGuid, setRunSlope, planReslope, reslopeDrains, runVertices } from './mep-model.js';
 import { calcPipes, calcDucts, calcCarriers, calcLighting, setLoad, setPhotometry, placeCarrier, CURVES } from './mep-calc.js';
 import { parseCablesCsv, conduitSizes, CONDUIT_TYPES } from './mep/carrier.js';
 import { ROOMS_FROM, roomsOrThrow } from './link-agents.js';   // 0.12 FX.481 (/suggest #1990): rooms from the loaded linked models
@@ -184,6 +187,79 @@ export function mepTools(env) {
           throw new ToolError(e?.key ? 'invalid_argument' : 'failed', e?.key && /^mep\./.test(e.key) && t(e.key, e.fill || {}) !== e.key ? t(e.key, e.fill || {}) : String(e?.key || e?.message || e), { next: [] });
         }
         return { changed: changes.length };
+      },
+    },
+    {
+      name: 'runs_slope_set', group: 'edit', rollbackPreview: true, title: 'Set the slope of a run',
+      description: 'Sets the fall of a pipe, duct or cable tray run, or the drawn heights of its two ends, in one undo step. The runs joined at an end that moves, and the runs that end on its legs (tees), move up or down with it and each keeps its own slope; the fittings are made again. Give slopePercent (1 = 1 %; the corner named in from keeps its height: first, last or middle) OR firstHeightMm and/or lastHeightMm (drawn heights in the model, the run falls from its first end). Refused, with the reason and nothing changed, when an end fixed to equipment would have to move, when a run would rise, or when the fall is 20 % or more.',
+      inputSchema: obj({
+        run: { type: 'string', description: 'The run\'s GlobalId (pipes_check, ducts_check, carriers_check give it).', minLength: 1, maxLength: 64 },
+        slopePercent: num('The fall in per cent of the horizontal length (1 = 1 %, 0 = level).', 0, 19.99),
+        from: { type: 'string', enum: ['first', 'last', 'middle'], description: 'With slopePercent: the corner that keeps its height (default first).' },
+        firstHeightMm: num('The drawn height of the first end, in millimetres.', -1e6, 1e6),
+        lastHeightMm: num('The drawn height of the last end, in millimetres.', -1e6, 1e6),
+      }, ['run']),
+      outputSchema: obj({ run: { type: 'string', description: 'The run changed.', maxLength: 64 }, slopePercent: num('The fall now.', 0, 20), firstHeightMm: num('The drawn height of the first end now.', -1e6, 1e6), lastHeightMm: num('The drawn height of the last end now.', -1e6, 1e6), movedRuns: { type: 'array', description: 'GlobalIds of the joined runs that moved with it.', items: { type: 'string', maxLength: 64 }, maxItems: 1000 } }),
+      run: async (a) => {
+        if (!readRuns(W()).some((r) => r.guid === a.run)) throw new ToolError('not_found', 'No run with GlobalId ' + a.run + '.', { next: ['Call pipes_check, ducts_check or carriers_check and use a run id from it.'] });
+        const heights = a.firstHeightMm !== undefined || a.lastHeightMm !== undefined;
+        if ((a.slopePercent === undefined) === !heights) throw new ToolError('invalid_argument', 'Give slopePercent, or firstHeightMm and/or lastHeightMm, one of them.', { next: [] });
+        const ch = heights ? { first: a.firstHeightMm, last: a.lastHeightMm } : { slope: a.slopePercent / 100, from: a.from || 'first' };
+        let res;
+        try { res = await env.apply('set the slope of a run', setRunSlope(a.run, ch)); } catch (e) {
+          throw new ToolError(e?.key ? 'invalid_argument' : 'failed', e?.key && t(e.key, e.fill || {}) !== e.key ? t(e.key, e.fill || {}) : String(e?.key || e?.message || e), { next: ['Keep the end that is fixed to equipment where it is (from: first or last), or move the equipment first.'] });
+        }
+        const r = readRuns(W()).find((x) => x.guid === a.run), V = r ? runVertices(r) : [];
+        return { run: a.run, slopePercent: r2((r?.slope || 0) * 100), firstHeightMm: V.length ? r1(V[0][2]) : null, lastHeightMm: V.length ? r1(V[V.length - 1][2]) : null, movedRuns: res?.moved || [] };
+      },
+    },
+    {
+      name: 'drains_reslope', group: 'edit', rollbackPreview: true, title: 'Slope the drains again from the outlet',
+      description: 'The panel\'s Slope again from the outlet for every sanitary run: each run falls toward the outlet from where its fixtures join, at the smallest slope its size allows (useMinimum) or the slope it has, in one undo step. Several outlets: give the outlet run\'s GlobalId. Refused, with each run and the fall it needs against the room it has, when a run would pass a ceiling or a fixed port.',
+      inputSchema: obj({ outlet: { type: 'string', description: 'The GlobalId of the run that leaves the building (needed when the drains have more than one outlet).', minLength: 1, maxLength: 64 }, useMinimum: { type: 'boolean', description: 'true = every run at the smallest slope its size allows (default false: keep each slope when it is enough).' } }),
+      outputSchema: obj({ runs: { type: 'integer', description: 'How many runs were sloped.', minimum: 0, maximum: 100000 }, moved: { type: 'integer', description: 'How many of them changed height.', minimum: 0, maximum: 100000 } }),
+      run: async (a) => {
+        let res;
+        try { res = planReslope(W(), { outlet: a.outlet || null, useMin: !!a.useMinimum }); } catch (e) { throw new ToolError('failed', 'The drains could not be read: ' + String(e?.message || e), { next: [] }); }
+        if (res.ask) throw new ToolError('invalid_argument', 'The drains have ' + res.outlets.length + ' outlets: give outlet, the GlobalId of one of these runs: ' + res.outlets.map((o) => o.guid || o).slice(0, 10).join(', ') + '.', { next: ['Call drains_reslope again with outlet.'] });
+        if (!res.ok) throw new ToolError('failed', 'Not changed. ' + res.problems.slice(0, 20).map((q) => 'Run ' + q.guid + ' needs ' + r1(q.need) + ' mm of fall and has ' + r1(q.have) + ' mm.').join(' '), { next: ['Move the run higher or shorten it, or use a larger size; then call drains_reslope again.'] });
+        await edit('slope the drains again', reslopeDrains({ outlet: a.outlet || null, useMin: !!a.useMinimum }));
+        return { runs: res.count, moved: res.moved ?? 0 };
+      },
+    },
+    {
+      name: 'ducts_add', group: 'edit', rollbackPreview: true, title: 'Route ducts automatically',
+      description: 'The Clash check\'s Route ducts automatically: finds a duct network from an air outlet to the terminals round the open model and draws it as duct runs in ONE undo step. keepAboveCeiling and stayInside (both default true) are preferences, never walls: level runs keep above the ceiling (or above head height where a room has none) and inside the building, and a route is still found when that is impossible. The answer gives the level meters below the ceiling, below head height and outside, as the panel shows. A drafting aid: a person checks every size and route.',
+      inputSchema: obj({
+        source: { type: 'string', description: 'The air outlet to start from: the equipment\'s GlobalId, tag or name, optionally "|port" after it (default: its first outlet port).', minLength: 1, maxLength: 120 },
+        terminals: { type: 'array', minItems: 1, maxItems: 60, description: 'The terminals to reach.', items: obj({ equipment: { type: 'string', description: 'GlobalId, tag or name of the terminal, optionally "|port" after it.', minLength: 1, maxLength: 120 }, airflowLps: num('Airflow in liters per second.', 0.001, 100000) }, ['equipment', 'airflowLps']) },
+        keepAboveCeiling: { type: 'boolean', description: 'Keep level runs above the ceiling (default true).' }, stayInside: { type: 'boolean', description: 'Stay inside the building (default true).' },
+        headHeightMm: num('Head height in millimeters where a room has no ceiling (default 2100).', 1000, 5000),
+      }, ['source', 'terminals']),
+      outputSchema: obj({
+        runs: { type: 'integer', description: 'How many duct runs were drawn.', minimum: 0, maximum: 100000 }, reached: { type: 'integer', description: 'How many terminals the network reaches.', minimum: 0, maximum: 1000 },
+        notReached: { type: 'array', description: 'Terminals that could not be reached, with the reason.', items: { type: 'string', maxLength: 300 }, maxItems: 100 },
+        lengthsMm: obj({ total: num('All level run length.', 0, 1e9), belowCeiling: num('Level run below a ceiling.', 0, 1e9), belowHead: num('Level run below head height where a room has no ceiling.', 0, 1e9), outside: num('Level run outside the building.', 0, 1e9) }, [], 'Null when both preferences are off.'),
+        message: { type: 'string', description: 'The panel\'s own line.', maxLength: 600 },
+      }),
+      run: async (a) => {
+        E();
+        const ui = typeof window !== 'undefined' ? window.bimcraftMepRoute : null;
+        if (!ui || !ui.routeWith) throw new ToolError('not_open', 'The duct router is not mounted: open an IFC model in BimCraft.', { next: ['Open a model, then call ducts_add again.'] });
+        const list = ui.portList();
+        const find = (ref, dir) => {
+          const [who, port] = String(ref).split('|'), w = who.trim().toLowerCase();
+          const hit = list.filter((x) => (x.guid.toLowerCase() === w || x.tag.toLowerCase() === w || x.name.toLowerCase() === w) && (!port || x.port === port) && (!dir || x.direction === dir));
+          if (!hit.length) throw new ToolError('not_found', 'No ' + (dir === 'out' ? 'air outlet' : 'duct inlet') + ' port found for "' + ref + '".', { next: ['Equipment with duct ports: ' + [...new Set(list.map((x) => x.tag || x.name || x.guid))].slice(0, 12).join(', ') + '.'] });
+          return hit[0];
+        };
+        const src = find(a.source, 'out');
+        const terms = a.terminals.map((q) => ({ ...find(q.equipment, 'in'), airflowLps: q.airflowLps }));
+        if (terms.some((x) => x.guid === src.guid)) throw new ToolError('invalid_argument', 'A terminal is the source itself.', { next: [] });
+        const res = await ui.routeWith({ source: src.key, terminals: terms, keepCeil: a.keepAboveCeiling !== false, inside: a.stayInside !== false, headMm: a.headHeightMm });
+        if (!res.last || !res.last.ok) throw new ToolError('failed', 'No network was drawn: ' + String(res.msg || '').slice(0, 400), { next: ['Check the outlet, the terminals and their airflows, then call ducts_add again.'] });
+        const L = res.last.lengths;
+        return { runs: res.last.runs, reached: res.last.reached, notReached: (res.last.missed || []).slice(0, 100), lengthsMm: L ? { total: r1(L.total), belowCeiling: r1(L.belowCeiling), belowHead: r1(L.belowHead), outside: r1(L.outside) } : undefined, message: String(res.msg || '').slice(0, 600) };
       },
     },
     {

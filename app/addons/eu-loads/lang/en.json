@@ -1,6 +1,8 @@
 {
+  "@rule": "Metadata for people and agents, not a string. Never put HTML or angle-bracket tags in any value here (no <robot>, </tag> or <id>). Write a placeholder as {name}, and quote a tag name in plain quotes. The translator refuses text that looks like HTML, so such a key can never be translated.",
  "eul.name": "European heating and cooling loads",
  "eul.tab": "European loads",
+ "eul.show.design": "Design heat load (European loads)",
  "eul.notice": "A design aid for the HVAC designer, not a certificate. The design heat load follows the method of EN 12831-1:2017 and the hourly results follow the method of EN ISO 52016-1:2017, written here from the methods themselves. No national annex value is shipped: the values marked \"You supply\" are yours to type from your own copy of the standard. Check every result before you size equipment from it.",
  "eul.method": "Methods: design heat load {heat}; hourly heating and cooling {hourly}; floors on the ground {ground} (slab on ground).",
  "eul.sec.country": "Country and national values",

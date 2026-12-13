@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "软管{tag}没有工作压力；未进行耐压检查。",
   "fp3d.hose.overRated": "软管{tag}的工作压力为{work} bar，高于其额定的{rated} bar。",
   "fp3d.hose.stroke": "油缸位于{where}时软管{tag}失效：{why}。",
+  "fp3d.hose.strokebtn": "检查行程",
+  "fp3d.hose.stroketip": "在液压缸缩回、半程和完全伸出时检查此软管。",
   "fp3d.hose.tooShort": "软管{tag}太短，无法连接：最短长度为{need} mm，而所要求的为{have} mm。",
   "fp3d.hose.twist": "软管{tag}发生扭转：两个端部接头绕软管相对转动了{angle}度。",
   "fp3d.hose.unknownFitting": "端部接头“{id}”不在表中。",

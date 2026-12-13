@@ -3,6 +3,7 @@
   "@name": "Кыргызча",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Chitubox CBDDLP жана CTB (2–5 версиялар)",
+  "open": "Chitubox CBDDLP жана CTB файлдары",
   "opt.aa": "Четтерди жумшартуу деңгээлдери",
   "opt.aa.1": "1 (жок)",
   "opt.aa.2": "2",

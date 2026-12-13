@@ -3,6 +3,7 @@
   "@name": "Български",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Chitubox CBDDLP и CTB (версии от 2 до 5)",
+  "open": "Файлове CBDDLP и CTB от Chitubox",
   "opt.aa": "Нива на изглаждане на ръбовете",
   "opt.aa.1": "1 (няма)",
   "opt.aa.2": "2",

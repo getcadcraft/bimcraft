@@ -3,6 +3,7 @@
   "@name": "မြန်မာ",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX နှင့် PWS",
+  "open": "Anycubic PWMX နှင့် PWS ဖိုင်များ",
   "opt.flip": "ပုံကို ထင်ပြန်ပြောင်းရန်",
   "opt.flip.off": "မဟုတ်ပါ",
   "opt.flip.on": "ဟုတ်ပါသည်၊ ဘယ်မှ ညာသို့",

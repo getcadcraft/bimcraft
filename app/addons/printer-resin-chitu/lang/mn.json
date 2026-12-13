@@ -3,6 +3,7 @@
   "@name": "Монгол",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Chitubox CBDDLP ба CTB (2-оос 5 хүртэлх хувилбарууд)",
+  "open": "Chitubox CBDDLP болон CTB файлууд",
   "opt.aa": "Ирмэг жигдрүүлэх түвшин",
   "opt.aa.1": "1 (байхгүй)",
   "opt.aa.2": "2",

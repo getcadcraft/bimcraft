@@ -3,6 +3,7 @@
   "@name": "Magyar",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX és PWS",
+  "open": "Anycubic PWMX és PWS fájlok",
   "opt.flip": "Kép tükrözése",
   "opt.flip.off": "Nem",
   "opt.flip.on": "Igen, balról jobbra",

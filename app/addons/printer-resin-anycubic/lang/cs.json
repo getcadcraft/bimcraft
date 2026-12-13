@@ -3,6 +3,7 @@
   "@name": "Čeština",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX a PWS",
+  "open": "Soubory Anycubic PWMX a PWS",
   "opt.flip": "Zrcadlit obrázek",
   "opt.flip.off": "Ne",
   "opt.flip.on": "Ano, zleva doprava",

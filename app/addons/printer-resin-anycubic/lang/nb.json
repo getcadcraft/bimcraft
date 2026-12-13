@@ -3,6 +3,7 @@
   "@name": "Norsk bokmål",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX og PWS",
+  "open": "Anycubic PWMX- og PWS-filer",
   "opt.flip": "Speil bildet",
   "opt.flip.off": "Nei",
   "opt.flip.on": "Ja, venstre til høyre",

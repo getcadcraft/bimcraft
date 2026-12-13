@@ -446,7 +446,7 @@ export function render(template, src, { decimals = 2 } = {}) {
  * The set's text is only ever parsed by the engine, never run as code; a `{{` in it is turned inert so it cannot reach the template reader.
  */
 export function calcRows(text, src) {
-  if (typeof src.calc !== 'function') return { rows: [], error: 'no engine' };
+  if (typeof src.calc !== 'function') return { rows: [], error: 'no engine' };   // i18n-ignore: error code compared by the callers, which word it through t
   const body = String(text ?? '').replace(/\{\{/g, '{ {').replace(/\}\}/g, '} }');
   const capture = [];
   try { render('{{#calc Sheet}}\n' + body + '\n{{/calc}}', { ...src, calcCapture: capture }); } catch (e) { return { rows: [], error: String(e.message || e) }; }

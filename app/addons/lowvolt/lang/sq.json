@@ -189,6 +189,7 @@
   "lowvolt.read.none": "nuk është verifikuar me standardin",
   "lowvolt.read.secondary": "lexuar në një dokument që e citon, jo në standard",
   "lowvolt.read.primary": "lexuar në standard",
+  "lowvolt.read.standard": "lexuar në standard",
   "lowvolt.col.board": "Tabela",
   "lowvolt.col.number": "Nr.",
   "lowvolt.col.name": "Qarku",

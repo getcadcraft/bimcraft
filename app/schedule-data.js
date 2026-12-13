@@ -13,6 +13,7 @@
  *   underStandard(all, { units, t, project }) → all, the plain schedules laid out by the office standard when one is set
  */
 import { ModelWriter } from './model-write.js';
+import { hiddenFor as designHidden } from './design-options.js';   // MW.286
 import { ids as idsOf, val } from './ifc-util.js';
 import { snapshotModel, loopsOf } from './model-ops.js';
 import { fmtLen, fmtArea, unitMark, isMetric } from './model-units.js';
@@ -80,6 +81,10 @@ export function finishSet(w, snap, loopsFor, { units, t, measure = null }) {
 
 export function modelSchedules(ed, { units = 'mm', t, countBy = 'reported' } = {}) {
   const snap = snapshotModel(ed), w = new ModelWriter(ed.W, ed.api, ed.mid);
+  try {   // MW.286: schedules count the primary option of every design-option set; elements of the other options are left out
+    const hid = designHidden(w, {}, { rev: ed.mid + ':' + (ed.changes?.length ?? 0) + ':' + (ed.undone?.length ?? 0) });
+    if (hid.size) { snap.walls = snap.walls.filter((x) => !hid.has(x.guid)); snap.openings = snap.openings.filter((x) => !hid.has(x.guid) && !hid.has(x.wallGuid)); }
+  } catch (e) { /* no options: nothing is left out */ }
   const loops = new Map();
   const loopsFor = (id) => { if (!loops.has(id)) { let L = null; try { L = loopsOf(ed, id); } catch (e) { L = null; } loops.set(id, L); } return loops.get(id); };
   const roomLoops = new Map();

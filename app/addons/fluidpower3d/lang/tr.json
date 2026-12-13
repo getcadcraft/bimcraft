@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "{tag} hortumunun çalışma basıncı yok; basınç sınıfı denetimi yapılmadı.",
   "fp3d.hose.overRated": "{tag} hortumu {work} bar'da çalışıyor; bu, derecelendirilmiş {rated} bar değerinin üstünde.",
   "fp3d.hose.stroke": "Silindir {where} konumundayken {tag} hortumu arızalanır: {why}.",
+  "fp3d.hose.strokebtn": "Strok kontrolü",
+  "fp3d.hose.stroketip": "Bu hortumu, silindir geri çekilmiş, yarı açılmış ve tamamen açılmış durumdayken kontrol edin.",
   "fp3d.hose.tooShort": "{tag} hortumu ulaşamayacak kadar kısa: en kısa uzunluk {need} mm, istenen {have} mm.",
   "fp3d.hose.twist": "{tag} hortumu burulmuş: iki uç bağlantı parçası hortum etrafında {angle} derece birbirine göre çevrilmiş.",
   "fp3d.hose.unknownFitting": "\"{id}\" uç bağlantı parçası tabloda yok.",

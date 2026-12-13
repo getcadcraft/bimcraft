@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "Hadica {tag} nemá pracovný tlak; kontrola menovitého tlaku nebola vykonaná.",
   "fp3d.hose.overRated": "Hadica {tag} pracuje pri {work} bar, čo je nad jej menovitým tlakom {rated} bar.",
   "fp3d.hose.stroke": "Hadica {tag} zlyhá, keď je valec v polohe {where}: {why}.",
+  "fp3d.hose.strokebtn": "Skontrolovať zdvih",
+  "fp3d.hose.stroketip": "Skontrolujte túto hadicu pri zasunutom, v polovici a plne vysunutom valci.",
   "fp3d.hose.tooShort": "Hadica {tag} je príliš krátka na dosiahnutie: najkratšia dĺžka je {need} mm a bolo požadovaných {have} mm.",
   "fp3d.hose.twist": "Hadica {tag} je skrútená: dve koncové armatúry sú voči sebe pootočené o {angle} stupňov okolo hadice.",
   "fp3d.hose.unknownFitting": "Koncová armatúra \"{id}\" nie je v tabuľke.",

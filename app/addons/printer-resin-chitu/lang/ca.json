@@ -3,6 +3,7 @@
   "@name": "Català",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Chitubox CBDDLP i CTB (versions 2 a 5)",
+  "open": "Fitxer CBDDLP i CTB de Chitubox",
   "opt.aa": "Nivells de suavitzat de vores",
   "opt.aa.1": "1 (cap)",
   "opt.aa.2": "2",

@@ -44,6 +44,7 @@ import { cleanStairSettings, STAIR_SETTINGS } from './stair-plan-graphics.js';  
  *       model.err.vr.crop (a crop under 100 mm a side), model.err.vr.underlay (not another level), model.err.vr.scale
  */
 import { op } from './model-ops.js';
+import { cleanPhaseView } from './phase-scene.js';   // 0.14 MW.548
 import { sheetOrder, cleanSheetOrder, ORDER_ROW } from './sheet-order.js';   // MW.269: the project's sheet order
 import { cleanTurn, northOfAngle, northAngle } from './plan-turn.js';   // MW.246: a view turned on the page
 import { cleanPositions, MAX_POSITIONS } from './sheet-positions.js';   // MW.298: saved places for the views on a sheet
@@ -137,11 +138,13 @@ export function readTemplates(w) {
   for (const [name, v] of Object.entries(ps || {})) {
     const t = json(v);
     if (!t) continue;
-    out.push({ name, cut: fin(t.cut, RANGE_DEFAULTS.cut), top: fin(t.top, 0), bottom: fin(t.bottom, 0), depth: fin(t.depth, RANGE_DEFAULTS.depth), hidden: Array.isArray(t.hidden) ? t.hidden.filter((c) => /^Ifc\w+$/.test(c)) : [], scale: scaleOf(t.scale), detail: PLAN_DETAILS.includes(t.detail) ? t.detail : 'coarse', stairs: cleanStairSettings(t.stairs), display: templateDisplay(cleanDisplay(t.display)), ...cleanTurn(t), ...(normHand(t.hand) ? { hand: normHand(t.hand) } : {}) });
+    out.push({ name, cut: fin(t.cut, RANGE_DEFAULTS.cut), top: fin(t.top, 0), bottom: fin(t.bottom, 0), depth: fin(t.depth, RANGE_DEFAULTS.depth), hidden: Array.isArray(t.hidden) ? t.hidden.filter((c) => /^Ifc\w+$/.test(c)) : [], scale: scaleOf(t.scale), detail: PLAN_DETAILS.includes(t.detail) ? t.detail : 'coarse', stairs: cleanStairSettings(t.stairs), display: templateDisplay(cleanDisplay(t.display)), ...cleanTurn(t), ...phaseOf(t), ...(normHand(t.hand) ? { hand: normHand(t.hand) } : {}) });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
 /** 0.9 D8.15: a placed view's scale ratio — any number (1:2.5, 1:64), 0 = the view's own / the one that fits. */
+/** 0.14 MW.548: a placed view's phase view (Everything is not written, so an older reader sees the view it always did) and its Other phases pale switch; read data is untrusted: an unknown phase is Everything. */
+const phaseOf = (x) => { const m = cleanPhaseView(x?.phase); return { ...(m !== 'all' ? { phase: m } : {}), ...(x?.pale === true && m !== 'all' ? { pale: true } : {}) }; };
 const ratioOf = (v) => { const r = fin(v, 0); return r > 0 ? Math.min(100000, Math.round(r * 1000) / 1000) : 0; };
 /** MW.222: a sheet's own notes, symbol legend and keynote wrap: only what the file holds, so an older sheet reads as it did. */
 const sheetExtras = (s) => {
@@ -241,7 +244,7 @@ export function readSheets(w) {
     const s = json(v);
     if (!s || !/^sheet-\d+$/.test(id)) continue;
     out.push({ id, number: String(s.number || '').slice(0, 20), title: String(s.title || '').slice(0, 120), paper: String(s.paper || ''),
-      views: (Array.isArray(s.views) ? s.views : []).filter((x) => SHEET_KINDS.includes(x.kind) && typeof x.ref === 'string').map((x) => ({ kind: x.kind, ref: x.ref.slice(0, 64), x: fin(x.x, 0), y: fin(x.y, 0), ratio: ratioOf(x.ratio), ...(x.locked === true ? { locked: true } : {}) })),   // MW.298: a locked view
+      views: (Array.isArray(s.views) ? s.views : []).filter((x) => SHEET_KINDS.includes(x.kind) && typeof x.ref === 'string').map((x) => ({ kind: x.kind, ref: x.ref.slice(0, 64), x: fin(x.x, 0), y: fin(x.y, 0), ratio: ratioOf(x.ratio), ...(x.locked === true ? { locked: true } : {}), ...phaseOf(x) })),   // MW.298: a locked view
       // 0.9 SU.1123: the sheet's title block (sheet-formats.js: 'strip', 'side' or a model's own 'titleblock-<n>') and its field words
       titleBlock: /^(strip|side|titleblock-\d+)$/.test(String(s.titleBlock || '')) ? s.titleBlock : '',
       fields: Object.fromEntries(Object.entries(s.fields && typeof s.fields === 'object' ? s.fields : {}).slice(0, 30).map(([k, v]) => [String(k).slice(0, 52), String(v ?? '').slice(0, 120)]).filter(([k, v]) => (/^[a-z0-9-]+$/.test(k) || /^@[a-z0-9]+\.[a-z0-9]+$/.test(k)) && v)),
@@ -330,7 +333,7 @@ export function effectiveView(view, templates, levelHeight = 3000, kind = view?.
   const top = (src.top || 0) > 0 ? src.top : levelHeight;
   return {
     kind, ...cleanTurn(src), detail: src.detail || 'coarse', stairs: cleanStairSettings(src.stairs), cut: src.cut ?? D.cut, top, bottom: src.bottom ?? 0, depth: src.depth ?? RANGE_DEFAULTS.depth, scale: src.scale || 0,
-    crop: view?.crop || null, underlay: view?.underlay || '',
+    crop: view?.crop || null, underlay: view?.underlay || '', ...(t ? phaseOf(t) : {}),   // 0.14 MW.548: a template carries the phase view
     display: cleanDisplay(t ? { byElement: view?.display?.byElement, byCategory: t.display?.byCategory } : view?.display),   // MW.486: categories by the template, elements the view's own
     hiddenClasses: new Set(t ? t.hidden : view?.hiddenClasses || []), hiddenGuids: new Set(view?.hiddenGuids || []), template: t ? t.name : '', designChoice: view?.designChoice || {},
   };
@@ -380,7 +383,7 @@ export function saveTemplate(t, oldName = null) {
     if (all.some((x) => x.name === T.name && x.name !== oldName)) refuse('model.err.vr.name');
     checkRange({ cut: fin(T.cut, 1200), top: fin(T.top, 0), bottom: fin(T.bottom, 0), depth: fin(T.depth, 50) });
     const pj = project(w);
-    const rows = [[T.name, 'IFCTEXT', JSON.stringify({ cut: fin(T.cut, 1200), top: fin(T.top, 0), bottom: fin(T.bottom, 0), depth: fin(T.depth, 50), hidden: (T.hidden || []).filter((c) => /^Ifc\w+$/.test(c)), scale: scaleOf(T.scale), detail: T.detail || 'coarse', stairs: cleanStairSettings(T.stairs), ...(serializeDisplay(templateDisplay(T.display)) ? { display: templateDisplay(T.display) } : {}), ...(cleanTurn(T).turnBy ? cleanTurn(T) : {}), ...(normHand(T.hand) ? { hand: normHand(T.hand) } : {}) })]];
+    const rows = [[T.name, 'IFCTEXT', JSON.stringify({ cut: fin(T.cut, 1200), top: fin(T.top, 0), bottom: fin(T.bottom, 0), depth: fin(T.depth, 50), hidden: (T.hidden || []).filter((c) => /^Ifc\w+$/.test(c)), scale: scaleOf(T.scale), detail: T.detail || 'coarse', stairs: cleanStairSettings(T.stairs), ...(serializeDisplay(templateDisplay(T.display)) ? { display: templateDisplay(T.display) } : {}), ...(cleanTurn(T).turnBy ? cleanTurn(T) : {}), ...phaseOf(T), ...(normHand(T.hand) ? { hand: normHand(T.hand) } : {}) })]];
     if (oldName && oldName !== T.name) {
       rows.push([oldName, 'IFCTEXT', '']);
       // views that used the old name follow the new one
@@ -412,7 +415,7 @@ export function saveSheet(sheet) {
   return op((w) => {
     const pj = project(w);
     if (!fixed) { const have = readSheets(w); let n = 1; while (have.some((x) => x.id === 'sheet-' + n)) n++; fixed = 'sheet-' + n; }
-    const views = (S.views || []).filter((x) => SHEET_KINDS.includes(x.kind)).map((x) => ({ kind: x.kind, ref: String(x.ref), x: round(fin(x.x, 0), 2), y: round(fin(x.y, 0), 2), ratio: ratioOf(x.ratio), ...(x.locked === true ? { locked: true } : {}) }));
+    const views = (S.views || []).filter((x) => SHEET_KINDS.includes(x.kind)).map((x) => ({ kind: x.kind, ref: String(x.ref), x: round(fin(x.x, 0), 2), y: round(fin(x.y, 0), 2), ratio: ratioOf(x.ratio), ...(x.locked === true ? { locked: true } : {}), ...phaseOf(x) }));
     w.upsertPset(pj, SHEETS_PSET, [[fixed, 'IFCTEXT', JSON.stringify({ number: String(S.number || '').slice(0, 20), title: String(S.title || '').slice(0, 120), paper: String(S.paper || ''), views, ...(S.titleBlock ? { titleBlock: String(S.titleBlock) } : {}), ...(S.fields && Object.values(S.fields).some(Boolean) ? { fields: Object.fromEntries(Object.entries(S.fields).filter(([, v]) => v).map(([k, v]) => [k, String(v).slice(0, 120)])) } : {}), ...(S.legend?.length ? { legend: S.legend.slice(0, 60).map((e) => ({ kind: e.kind, key: String(e.key).slice(0, 80), text: String(e.text || '').slice(0, 160), count: Math.round(fin(e.count, 0)) })) } : {}), ...(cleanSheetNotes(S.notes) ? { notes: cleanSheetNotes(S.notes) } : {}), ...sheetExtras(S) })]]);
     return { id: pj, ids: [], sheet: fixed };
   });

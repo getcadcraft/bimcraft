@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "Ống mềm {tag} không có áp suất làm việc; chưa kiểm tra định mức.",
   "fp3d.hose.overRated": "Ống mềm {tag} làm việc ở {work} bar, vượt định mức {rated} bar.",
   "fp3d.hose.stroke": "Ống mềm {tag} hỏng khi xi lanh ở {where}: {why}.",
+  "fp3d.hose.strokebtn": "Kiểm tra hành trình",
+  "fp3d.hose.stroketip": "Kiểm tra ống mềm này khi xi lanh rút vào, ở giữa hành trình và khi duỗi hết.",
   "fp3d.hose.tooShort": "Ống mềm {tag} quá ngắn để nối tới: chiều dài ngắn nhất là {need} mm, trong khi yêu cầu {have} mm.",
   "fp3d.hose.twist": "Ống mềm {tag} bị xoắn: hai đầu nối được vặn lệch nhau {angle} độ quanh ống.",
   "fp3d.hose.unknownFitting": "Đầu nối \"{id}\" không có trong bảng.",

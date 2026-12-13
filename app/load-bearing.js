@@ -21,6 +21,8 @@
 import { op } from './model-ops.js';
 import { ids, val } from './ifc-util.js';
 import { WALL_PSET } from './model-walls.js';
+import { ModelWriter } from './model-write.js';
+import { indexExtras, indexFlags } from './ifc-props.js';
 
 export const LB_PSET = 'CadCraft_LoadBearing';
 export const VIEWSTRUCT_PSET = 'CadCraft_ViewStructure';
@@ -62,24 +64,28 @@ export function loadBearingOf(w, id) { return readOne(w, id, typeDefaults(w)); }
 
 function writeValue(w, id, c, value) { w.upsertPset(id, c[1], [['LoadBearing', 'IFCBOOLEAN', !!value]]); }
 
+/** One element's value written by the rules of setLoadBearing (shared with the schedule's cell). → true when the element has a Load-bearing. */
+export function writeLoadBearingIn(w, id, value) {
+  const c = CLASSES[classOfId(w, id)];
+  if (!c) return false;
+  const defaults = typeDefaults(w), kind = c[0], tk = typeKeyOf(w, id, kind), def = tk ? defaults.get(typeProp(kind, tk)) : undefined;
+  if (value === null) {
+    // back to the type's default (no default: the maker's value stays)
+    if (def !== undefined) { writeValue(w, id, c, def); w.upsertPset(id, LB_PSET, [['Own', 'IFCBOOLEAN', false]]); }
+  } else {
+    writeValue(w, id, c, !!value);
+    // the element's own value is kept only when it differs from the type's default
+    w.upsertPset(id, LB_PSET, [['Own', 'IFCBOOLEAN', def === undefined || def !== !!value]]);
+  }
+  return true;
+}
+
 export function setLoadBearing(guids, value) {
   return op((w) => {
-    const defaults = typeDefaults(w), done = [];
+    const done = [];
     for (const g of [].concat(guids)) {
       const id = w.byGuid(g);
-      if (!id) continue;
-      const c = CLASSES[classOfId(w, id)];
-      if (!c) continue;
-      const kind = c[0], tk = typeKeyOf(w, id, kind), def = tk ? defaults.get(typeProp(kind, tk)) : undefined;
-      if (value === null) {
-        // back to the type's default (no default: the maker's value stays)
-        if (def !== undefined) { writeValue(w, id, c, def); w.upsertPset(id, LB_PSET, [['Own', 'IFCBOOLEAN', false]]); }
-      } else {
-        writeValue(w, id, c, !!value);
-        // the element's own value is kept only when it differs from the type's default
-        w.upsertPset(id, LB_PSET, [['Own', 'IFCBOOLEAN', def === undefined || def !== !!value]]);
-      }
-      done.push(id);
+      if (id && writeLoadBearingIn(w, id, value)) done.push(id);
     }
     return { id: done[0] ?? null, ids: done };
   });
@@ -183,3 +189,65 @@ export function applyStructure(scene, mode, set) {
   if (hide && !out.walls.length) out.wallEdges = null;
   return out;
 }
+
+// ---- MW.623: Structure in sections, elevations and 3D; Color by it; the model check; frame analysis ----
+
+/** Element keys (keyBase + line number) and GlobalIds of what carries load: a section's lines and cuts are keyed by the model's own line numbers. */
+export function structureKeys(w, keyBase = 0) {
+  const set = structureSet(w);
+  for (const g of [...set]) { const id = w.byGuid(g); if (id) set.add(keyBase + id); }
+  return set;
+}
+
+/**
+ * A section or elevation drawing (res-views.js projectView: lines [x1, y1, x2, y2, key], cuts { key, loops }, faces { key }) with the
+ * Structure switch on. What carries load keeps its lines, cut and fill; fade moves the rest to `fadedLines` and `fadedCuts` (thin grey,
+ * outline only, no fill); hide drops it. Ground, level lines, grids and notes are not elements and stay. 'off' returns the view itself.
+ * A line or cut with no element key stays (it is not the model's element).
+ */
+export function applyStructureView(view, mode, keys) {
+  if (!view || !keys || !['fade', 'hide'].includes(mode) || (!view.lines && !view.cuts)) return view;
+  const keep = (k) => k === undefined || k === null || keys.has(k);
+  const out = { ...view, structure: mode };
+  const lines = view.lines || [], cuts = view.cuts || [];
+  out.lines = lines.filter((l) => keep(l[4]));
+  out.cuts = cuts.filter((c) => keep(c.key));
+  if (view.faces) out.faces = view.faces.filter((f) => keep(f.key));
+  if (mode === 'fade') {
+    out.fadedLines = lines.filter((l) => !keep(l[4]));
+    out.fadedCuts = cuts.filter((c) => !keep(c.key)).map((c) => ({ key: c.key, loops: c.loops, faded: true }));
+  } else { out.fadedLines = []; out.fadedCuts = []; }
+  return out;
+}
+
+/** Yes / No / '' for the Color by property field and the schedule column: the tick as it reads now (own, by type or in the file). */
+export function loadBearingWord(w, id, defaults = typeDefaults(w)) {
+  const r = readOne(w, id, defaults);
+  return !r || r.value === null ? undefined : (r.value ? 'Yes' : 'No');
+}
+
+/** Every element with a Load-bearing: id → 'Yes' | 'No' (the Color by property field "Load-bearing"). */
+export function loadBearingValues(w) {
+  const defaults = typeDefaults(w), out = new Map();
+  for (const cls of Object.keys(CLASSES)) for (const id of ids(w.api, w.mid, cls)) { const v = loadBearingWord(w, id, defaults); if (v) out.set(id, v); }
+  return out;
+}
+
+/**
+ * The model check "load-bearing differs from its type": elements of a type that has a default, whose own tick is the other way.
+ * → [{ id, guid, kind, typeKey, value, typeValue }]
+ */
+export function loadBearingDiffers(w) {
+  const defaults = typeDefaults(w), out = [];
+  for (const cls of Object.keys(CLASSES)) for (const id of ids(w.api, w.mid, cls)) {
+    const r = readOne(w, id, defaults);
+    if (!r || r.source !== 'own' || !r.typeKey) continue;
+    const def = defaults.get(typeProp(r.kind, r.typeKey));
+    if (def !== undefined && def !== r.value) out.push({ id, guid: w.guidOf(id), kind: r.kind, typeKey: r.typeKey, value: r.value, typeValue: def });
+  }
+  return out;
+}
+
+// Color by property, Find and the model checks read the index: it gets the built-in field "Load-bearing" (Yes / No; none for a model with no tick)
+indexExtras.set('lb', ({ W, api, mid, spaces }) => (spaces ? null : loadBearingValues(new ModelWriter(W, api, mid))));
+indexFlags.set('lbtype', ({ W, api, mid, spaces }) => (spaces ? [] : loadBearingDiffers(new ModelWriter(W, api, mid))));

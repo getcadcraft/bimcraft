@@ -3,6 +3,7 @@
   "@name": "සිංහල",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX සහ PWS",
+  "open": "Anycubic PWMX සහ PWS ගොනු",
   "opt.flip": "පින්තූරය දර්පණය කරන්න",
   "opt.flip.off": "නැත",
   "opt.flip.on": "ඔව්, වමේ සිට දකුණට",

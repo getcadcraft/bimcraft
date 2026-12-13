@@ -189,6 +189,7 @@
   "lowvolt.read.none": "neverificată față de standard",
   "lowvolt.read.secondary": "citită într-o lucrare care o citează, nu în standard",
   "lowvolt.read.primary": "citită în standard",
+  "lowvolt.read.standard": "citită în standard",
   "lowvolt.col.board": "Tablou",
   "lowvolt.col.number": "Nr.",
   "lowvolt.col.name": "Circuit",

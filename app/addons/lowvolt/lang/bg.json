@@ -189,6 +189,7 @@
   "lowvolt.read.none": "не е проверено спрямо стандарта",
   "lowvolt.read.secondary": "прочетена в източник, който я цитира, а не в самия стандарт",
   "lowvolt.read.primary": "прочетена в стандарта",
+  "lowvolt.read.standard": "прочетена в стандарта",
   "lowvolt.col.board": "Табло",
   "lowvolt.col.number": "№",
   "lowvolt.col.name": "Верига",

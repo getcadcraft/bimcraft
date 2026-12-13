@@ -189,6 +189,7 @@
   "lowvolt.read.none": "δεν ελέγχθηκε με το πρότυπο",
   "lowvolt.read.secondary": "διαβάστηκε σε έντυπο που το παραπέμπει, όχι στο ίδιο το πρότυπο",
   "lowvolt.read.primary": "διαβάστηκε στο πρότυπο",
+  "lowvolt.read.standard": "διαβάστηκε στο πρότυπο",
   "lowvolt.col.board": "Πίνακας",
   "lowvolt.col.number": "Αρ.",
   "lowvolt.col.name": "Κύκλωμα",

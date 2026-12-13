@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "Tuubo {tag} ma leh cadaadis shaqo; hubinta qiimaha ma la sameyn.",
   "fp3d.hose.overRated": "Tuubo {tag} wuxuu shaqeynayaa {work} bar, taasoo ka sarreysa {rated} bar oo qiimaysan.",
   "fp3d.hose.stroke": "Tuubo {tag} wuu fashilmayaa marka silindarku yahay {where}: {why}.",
+  "fp3d.hose.strokebtn": "Hubi socodka",
+  "fp3d.hose.stroketip": "Hubi tuubadan marka silindharka la soo celiyay, nus ballaarantay iyo marka si buuxda loo fidiyay.",
   "fp3d.hose.tooShort": "Tuubo {tag} wuu gaaban yahay si uu u gaaro: dherer ugu yar waa {need} mm, {have} mm ayaa la waydiistay.",
   "fp3d.hose.twist": "Tuubo {tag} waa laaban yahay: labada fiting ee dhammaadka waxaa midkood laga leexiyay {angle} digrii tuubada agteeda.",
   "fp3d.hose.unknownFitting": "Fiting dhammaadka \"{id}\" ma jiro miiska.",

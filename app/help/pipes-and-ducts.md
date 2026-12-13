@@ -84,6 +84,14 @@ Any run can fall, not only drains: a pipe, a duct or a cable tray. A run falls f
 
 Schedules and takeoff measure a sloped run along its slope. A rectangular duct stays upright.
 
+### Joined runs follow a change of slope
+
+When you change the **Slope** or an end height of a run, the runs joined at the end that moves go with it, up or down as a whole, and each keeps its own slope. A branch that ends on the run's middle (a tee) follows the run's new height there, and the runs joined to those go too. The fittings are made again. It is one undo step.
+
+A run end that is fixed to a connector of equipment cannot move. When the change would have to move it, BimCraft says which equipment and which connector, and nothing changes. Let the fall start at that end (**Slope from** the first or second end) or move the equipment first.
+
+An assistant can do the same: it sets the slope or the end heights of a run and runs **Slope again from the outlet** with the same refusals. In the IFC file the axis of a sloped duct or tray runs along its slope, and their lengths are the lengths along it.
+
 ### Slope again from the outlet
 
 After a drainage layout has been edited, **Slope again from the outlet** in a sanitary drain's Properties puts every sanitary drain back on a fall, working from the outlet upward. The outlet keeps its height; each run falls at its present slope or the minimum for its size, whichever is larger, and each branch joins the main at the main's height there. Tick **Use the minimum everywhere** to set exactly the minimum. When the system has more than one outlet, BimCraft asks for the outlet. It is worked out on a copy first: if a run would end above the fixture it serves, nothing changes and each run is listed with the height it needs and the height there is. It is one undo step. Nothing here claims that a design meets a code.
@@ -113,6 +121,33 @@ A gas pipe can carry a **gas pressure regulator** (kind {{ui:Gas pressure regula
 
 More valve kinds, a strainer, dampers on ducts, your own pipe specs and manufacturers' families: see [Pipe specs, valves, dampers and manufacturers' families](topic:pipe-specs).
 
+## Draw and edit in the 3D view
+
+You do not need the plan. Open the 3D view (or {{ui:Split}}), choose {{ui:Pipe}} or {{ui:Duct}} and draw on the model itself. The run you make is the same run the plan tool makes: the same fittings, system, connected ports, schedules and file.
+
+**Draw**
+
+1. Free ports and connectors show as small marks. Move the pointer near one: it snaps to it (a tag at the pointer says **Port** and the height), whatever its height.
+2. Click a port: the run starts there with the port's size and system, and stays fixed to it.
+3. Click again for each corner. A corner lies on a horizontal plane at the run's height: a dashed square on that plane and a dashed line down to the floor show where it is, and the tag reads the height.
+4. To go up or down press {{key:V}} (or the {{ui:Vertical}} button): the next leg is vertical and the pointer sets its height. The height snaps to a port, a level or another run; click to set it, or type a height in the **At** box and press {{key:Enter}}.
+5. Click a port that is higher or lower than the run: the run ends on it and the vertical leg is added for you. The pointer also snaps to the end of another run (the run carries on) and to its center line (a branch with a tee).
+6. {{key:Backspace}} takes back the last corner, {{key:Enter}} or a double click ends the run, {{key:Esc}} drops it.
+
+**Edit**
+
+Pick a run in the 3D view. Grips appear:
+
+- a **square at each corner and end**: drag it in the horizontal plane. Hold {{key:V}} while you drag to move it up or down instead. It snaps as above;
+- a **small square above each corner**: drag it up or down (the height only);
+- a **grip in the middle of each leg**: slide the leg sideways. The legs on either side only get longer or shorter, so they stay square to it.
+
+The fittings are made again as you let go, and a whole drag is one {{ui:Undo}}. An end that is fixed to a port stays fixed; drag it off the port and the status line says it was let go. Drag it onto a port and it is fixed there.
+
+**Connect two ports**
+
+Press {{key:C}} (or {{ui:Connect ports}}), click a free port, then the port to join it to. BimCraft proposes a square route between them: out along each port's direction, around the equipment and the walls, with vertical legs where it has to climb. It is drawn dashed: {{key:Enter}} draws it, {{key:Esc}} refuses it. Once drawn, edit it with the grips. If no route is found the status line says why.
+
 ## Change a run
 
 Pick any part of a run, in the plan or the 3D view. In Properties:
@@ -131,6 +166,7 @@ Each change is one step of {{ui:Undo}}. {{key:Delete}} removes the whole run.
 - Pipes smaller than 150 mm (about 6 in.) are drawn as one line on their center line, larger pipes and all ducts as two lines at their width.
 - Each system has its own color; the plan PDF prints them in black.
 - Each run is labeled with its size and system (for example `2" CW` or `16×10 SA`).
+- Put a mark on a run with {{ui:Tag door, window or wall}}, or mark every run and air terminal at once with {{ui:Tag all untagged}}: see [Tag elements and schedule by tag](topic:tags-and-schedules).
 - A plan's view range decides which runs it shows, and {{ui:Shown in this plan}} can leave out **Pipes** or **Ducts**: see [Views, view ranges and your own sheets](topic:views-and-sheets).
 
 ## Schedules and the takeoff
@@ -142,3 +178,9 @@ The {{ui:Schedules}} panel adds **Pipes** (by system, material and size, with th
 ## In the IFC file
 
 Each run is an assembly holding its parts: pipe and duct segments, fittings and valves, each with its type, material, a color for its system and its ports. Touching ports are connected, and every part belongs to its distribution system (IFC2X3 files get the same as flow segments, fittings and controllers in a system). Other programs that read IFC systems see one connected run per system. The run's own definition is kept with it, so BimCraft makes it again the same way when you change it.
+
+To list every system with its source, runs and what it serves, and to select, isolate, rename or recolor one, use the Systems browser: see [Systems browser](topic:systems-browser).
+
+## Fresh air for each room
+
+To see what each room needs against what its air terminals supply, and the air speed in every duct, use the Ventilation tab: see [Ventilation need for each room](topic:ventilation-need).

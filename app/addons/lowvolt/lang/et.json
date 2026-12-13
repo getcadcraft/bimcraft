@@ -189,6 +189,7 @@
   "lowvolt.read.none": "standardi vastu kontrollimata",
   "lowvolt.read.secondary": "loetud paberilt, mis seda tsiteerib, mitte standardist",
   "lowvolt.read.primary": "loetud standardist",
+  "lowvolt.read.standard": "loetud standardist",
   "lowvolt.col.board": "Kilp",
   "lowvolt.col.number": "Nr",
   "lowvolt.col.name": "Vooluring",

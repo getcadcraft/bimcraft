@@ -3,6 +3,7 @@
   "@name": "Tiếng Việt",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Chitubox CBDDLP và CTB (phiên bản 2 đến 5)",
+  "open": "Tệp CBDDLP và CTB của Chitubox",
   "opt.aa": "Mức làm mịn cạnh",
   "opt.aa.1": "1 (không)",
   "opt.aa.2": "2",

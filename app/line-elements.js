@@ -56,7 +56,7 @@ const rect = (u0, u1, v0, v1) => [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
 export function readLineElements(w, storey) {
   const out = [], safe = (fn) => { try { fn(); } catch (e) { console.error(e); } };
   safe(() => { for (const x of readWalls(w, storey)) out.push(el('wall', x, x.a, x.b, { t: x.t, bulge: x.bulge || 0 })); });
-  safe(() => { for (const x of readBeams(w, storey)) out.push(el('beam', x, x.a, x.b, { t: x.width })); });
+  safe(() => { for (const x of readBeams(w, storey)) out.push(el('beam', x, x.a, x.b, { t: x.width, bulge: x.bulge || 0 })); });
   safe(() => {
     for (const r of readRuns(w)) {
       if (r.storey !== storey) continue;
@@ -288,7 +288,7 @@ export function splitLine(e, s) {
       const t = (s - s0) / dist(V[i], V[i + 1]), p = [V[i][0] + (V[i + 1][0] - V[i][0]) * t, V[i][1] + (V[i + 1][1] - V[i][1]) * t];
       const near = (q, k, l) => !k || dist(q, l[k - 1]) > 0.5;
       first = setRailingIn(w, { ...r, points: [...V.slice(0, i + 1), p].filter(near) });
-      second = placeRailingIn(w, { height: r.height, base: r.base, kind: r.kind, level: r.level || w.guidOf(r.storey), points: [p, ...V.slice(i + 1)].filter(near) }).id;
+      second = placeRailingIn(w, { height: r.height, base: r.base, kind: r.kind, profileId: r.profileId, level: r.level || w.guidOf(r.storey), points: [p, ...V.slice(i + 1)].filter(near) }).id;
     } else if (E.kind === 'curtain') {
       const x = find(readCurtains(w), guid), R = uprightCurtain(x);
       if (!R) refuse('line.err.gone');
@@ -345,7 +345,7 @@ export function offsetLine(e, d) {
       return placeRunIn(w, { ...rest, storey: w.guidOf(st), points: offsetPoints(r.points, d), ends: [null, null], guid: w.gid() });
     } else if (E.kind === 'railing') {
       const r = find(readRailings(w), guid);
-      id = placeRailingIn(w, { height: r.height, base: r.base, kind: r.kind, level: r.level || w.guidOf(r.storey), points: offsetPoints(r.points, d) }).id;
+      id = placeRailingIn(w, { height: r.height, base: r.base, kind: r.kind, profileId: r.profileId, level: r.level || w.guidOf(r.storey), points: offsetPoints(r.points, d) }).id;
     } else if (E.kind === 'curtain') {
       const x = find(readCurtains(w), guid);
       id = copyCurtainIn(w, { ...x, frame: shiftFrame(x.frame, worldVec(w, storey, step)) }, w.gid());

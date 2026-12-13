@@ -28,6 +28,9 @@ import { onAnno } from './anno-scale-bim.js';
 import { readShafts, hostsOf, cutsOf } from './slab-openings.js';
 import { readGroups, describe, copyProblem } from './model-groups.js';
 import { tagLines, tagSize, nextNumber, sideOf, polyProblem, absArea, overlapArea, sizeText, TAG_LINES, cleanTagLines } from './spaces-geom.js';
+import { roomFormulaText, roomFormulaProblem, roomFormulaProps, ROOM_FORMULA_FIELDS, formulaOf, tagStyle, frameSegments } from './tag-style.js';
+import { roomPropsFor } from './tag-style-store.js';   // MW.564: a room tag line by formula
+import { formulaWords } from './schedule-layouts.js';
 import * as OP from './spaces-ops.js';
 import { openedRooms } from './imported-host.js';   // #1993: the rooms of a model opened from another program (its IfcSpaces)
 import { pointInRing } from './geom2d.js';
@@ -100,7 +103,13 @@ export function mountSpaces(modelUi) {
   function read() {
     loopCache.clear(); R.hosts = null;
     if (!A.ed()) { R.bounds = []; R.areas = []; R.tags = []; R.shafts = []; R.groups = []; return; }
-    try { const w = W(); R.bounds = readBounds(w); R.areas = readAreas(w); R.tags = readTags(w); R.shafts = readShafts(w).filter((s) => !s.owner); R.groups = readGroups(w); }
+    try { const w = W(); R.bounds = readBounds(w); R.areas = readAreas(w); R.tags = readTags(w); R.shafts = readShafts(w).filter((s) => !s.owner); R.groups = readGroups(w);
+      R.roomProps = new Map();   // MW.564: the properties a room tag formula reads, per room
+      for (const tg of R.tags) {
+        if (tg.kind !== 'room' || !String(tg.lines).startsWith('f:') || !roomFormulaProps(tg.lines).length) continue;
+        const sp = (A.S.data?.derived?.spaces || []).find((x) => x.guid === tg.target);
+        if (sp) R.roomProps.set(tg.target, roomPropsFor(w, [{ id: sp.id, guid: sp.guid }], tg.lines).get(sp.guid) || {});
+      } }
     catch (e) { console.error(e); R.bounds = []; R.areas = []; R.tags = []; R.shafts = []; R.groups = []; }
   }
   const at = (p, e, from = null) => A.snapFrom(p, e, from).p;
@@ -297,6 +306,20 @@ export function mountSpaces(modelUi) {
     i.addEventListener('change', () => { set(i.checked); R.like.nudged = false; syncRows(); if (A.pv?.() && A.S.on) A.buildScene(); });
     return el('label', { className: 'bc-mb-field' }, i, el('span', {}, ' ' + t(key)));
   };
+  // MW.564: the Tag Room bar's Formula choice: a box for the line (same formula language as a schedule), refused with the schedule's own reason
+  let fxBox = null, fxNote = null;
+  const tagFormulaLines = () => { const v = fxBox ? fxBox.value.trim() : ''; return v && !roomFormulaProblem(v, A.units()) ? 'f:' + v : 'area'; };
+  function tagFormulaBox() {
+    fxBox = el('input', { type: 'text', className: 'bc-input', size: 18, maxLength: 500, placeholder: 'area / 1.5', 'data-sp-tformula': '', 'aria-label': t('tag.formula.label'), title: t('tag.formula.fields', { fields: ROOM_FORMULA_FIELDS.join(', ') }) });
+    fxNote = el('span', { className: 'bc-muted', 'data-sp-tformula-note': '', role: 'status' });
+    fxBox.addEventListener('input', () => {
+      const v = fxBox.value.trim(), bad = v ? roomFormulaProblem(v, A.units()) : { code: 'empty' };
+      fxNote.textContent = bad ? formulaWords(bad, (k, a) => A.t(k, a)) : '';
+      if (!bad) R.tag.lines = 'f:' + v;
+    });
+    fxBox._sync = () => { const on = R.tag.fxPending || String(R.tag.lines).startsWith('f:'); fxBox.parentElement.hidden = !on; if (on && !fxBox.value && String(R.tag.lines).startsWith('f:')) fxBox.value = R.tag.lines.slice(2); };
+    return el('label', { className: 'bc-mb-field', hidden: true }, el('span', {}, t('tag.formula.label') + ' '), fxBox, fxNote);
+  }
   const rows = {};
   function buildRows() {
     if (!bar || rows.room) return;   // built once (a layout may move the rows out of the bar: they are still these)
@@ -305,7 +328,7 @@ export function mountSpaces(modelUi) {
     const mk = (name, ...kids) => { rows[name] = el('div', { className: 'bc-modelbar-row', 'data-mopts': name, hidden: true }, ...kids); bar.append(rows[name]); };
     mk('room', text('data-sp-rname', () => R.room.name, (v) => { R.room.name = v; }, t('f.name'), 14), text('data-sp-rnum', () => R.room.number, (v) => { R.room.number = v; }, t('f.number'), 6));
     mk('roomsep');
-    mk('tagroom', lenPaper('data-sp-paper'), sel('data-sp-tlines', () => TAG_LINES.map((v) => [v, t('tag.lines.' + v)]), () => R.tag.lines, (v) => { R.tag.lines = cleanTagLines(v); }, t('f.second')), btn('data-sp-tagall', t('tag.allbtn'), () => tagAll('room')));
+    mk('tagroom', lenPaper('data-sp-paper'), sel('data-sp-tlines', () => [...TAG_LINES.map((v) => [v, t('tag.lines.' + v)]), ['@formula', t('tag.lines.formula')]], () => (String(R.tag.lines).startsWith('f:') || R.tag.fxPending ? '@formula' : R.tag.lines), (v) => { if (v === '@formula') { R.tag.fxPending = true; R.tag.lines = tagFormulaLines(); } else { R.tag.fxPending = false; R.tag.lines = cleanTagLines(v); } }, t('f.second')), tagFormulaBox(), btn('data-sp-tagall', t('tag.allbtn'), () => tagAll('room')));
     mk('area', sel('data-sp-scheme', schemes, () => R.area.scheme, (v) => { R.area.scheme = v; }, t('f.scheme')), text('data-sp-aname', () => R.area.name, (v) => { R.area.name = v; }, t('f.name'), 14),
       text('data-sp-anum', () => R.area.number, (v) => { R.area.number = v; }, t('f.number'), 6), text('data-sp-atype', () => R.area.type, (v) => { R.area.type = v; }, t('f.type'), 10));
     mk('areabound', sel('data-sp-bscheme', schemes, () => R.bound.scheme, (v) => { R.bound.scheme = v; }, t('f.scheme')),
@@ -361,11 +384,14 @@ export function mountSpaces(modelUi) {
   // ------------------------------------------------------------------------------------------------------------- the plan
   const seg = (a, b) => [a[0], a[1], b[0], b[1]];
   const ring = (p) => p.map((q, i) => seg(q, p[(i + 1) % p.length]));
-  function tagSymbol(tag, target, scale, areaText, key) {
-    const lines = tagLines(target, { area: areaText, size: tag.kind === 'room' ? sizeOf(target) : '', second: tag.lines }), sz = tagSize(lines, tag.paper, scale || 100);
+  function tagSymbol(tag, target, scale, areaText, key, facts = null) {
+    const ts = tagStyle()[tag.kind === 'room' ? 'room' : 'area'], lns = tag.kind === 'room' && ts.second ? ts.second : tag.lines;   // MW.638: the project's room tag second line, when it sets one
+    const formula = tag.kind === 'room' && String(lns).startsWith('f:') && facts ? roomFormulaText({ name: target.name, number: target.number, area: facts.area, perimeter: facts.perimeter, height: heightOf(A.S.level), props: R.roomProps?.get(target.guid) }, lns, A.units()) : '';
+    const lines = tagLines(target, { area: areaText, size: tag.kind === 'room' ? sizeOf(target) : '', second: lns, formula }), sz = tagSize(lines, tag.paper, scale || 100);
     const at0 = R.dragTag && R.dragTag.guid === tag.guid && R.dragTag.at ? R.dragTag.at : [target.seed[0] + tag.offset[0], target.seed[1] + tag.offset[1]];
     const y0 = at0[1] + (lines.length - 1) * sz.gap / 2;
-    return { key, lines: [], thin: [], texts: lines.map((text, i) => ({ p: [at0[0], y0 - i * sz.gap], h: i === 0 ? sz.hgt : sz.hgt * 0.85, text })), box: [at0[0] - sz.w / 2, at0[1] - sz.h / 2, at0[0] + sz.w / 2, at0[1] + sz.h / 2], at: at0 };
+    const frame = ts.shape !== 'none' ? frameSegments(ts.shape, at0[0], at0[1], sz.w / 2, sz.h / 2) : [];   // MW.638: the frame is part of the symbol, so sheets, PDF and DXF carry it
+    return { key, lines: frame, thin: [], texts: lines.map((text, i) => ({ p: [at0[0], y0 - i * sz.gap], h: i === 0 ? sz.hgt : sz.hgt * 0.85, text })), box: [at0[0] - sz.w / 2, at0[1] - sz.h / 2, at0[0] + sz.w / 2, at0[1] + sz.h / 2], at: at0 };
   }
   function scene(sc) {
     if (sc.kind === 'rcp') return;
@@ -384,9 +410,9 @@ export function mountSpaces(modelUi) {
       if (!tag) continue;
       const r = (sc.rooms || []).find((x) => x.key === k + sp.id), loop = A.S.loops && loopAt(A.S.loops.rooms, sp.seed);
       if (r) r.label = null;
-      sc.symbols.push(tagSymbol(tag, sp, scale, loop ? fmtArea(loop.area, A.units()) : '', k + tag.id));
+      sc.symbols.push(tagSymbol(tag, sp, scale, loop ? fmtArea(loop.area, A.units()) : '', k + tag.id, loop ? { area: loop.area, perimeter: loop.perimeter } : null));
     }
-    if (tagged.size) for (const sp of importedHere()) { const tag = tagged.get(sp.guid); if (tag) sc.symbols.push(tagSymbol(tag, sp, scale, sp.area > 0 ? fmtArea(sp.area, A.units()) : '', k + tag.id)); }   // #1993
+    if (tagged.size) for (const sp of importedHere()) { const tag = tagged.get(sp.guid); if (tag) sc.symbols.push(tagSymbol(tag, sp, scale, sp.area > 0 ? fmtArea(sp.area, A.units()) : '', k + tag.id, { area: sp.area, perimeter: sp.perimeter })); }   // #1993
     for (const a of R.areas.filter((x) => x.storey === lv)) {
       const tag = tagged.get(a.guid), areaText = a.enclosed ? fmtArea(a.area, A.units()) : t('area.notenclosed');
       if (tag) sc.symbols.push(tagSymbol(tag, a, scale, areaText, k + tag.id));
@@ -604,9 +630,20 @@ export function mountSpaces(modelUi) {
         kit.field(t('f.paper') + ' (mm)', p);
         if (tg.kind === 'room') {   // 0.14 (#2595): what follows the number and the name; one undo step
           const sl = el('select', { className: 'bc-input field-cc', 'data-mp-tlines': '', title: t('tag.lines.title') }, ...TAG_LINES.map((v) => el('option', { value: v }, t('tag.lines.' + v))));
-          sl.value = cleanTagLines(tg.lines);
-          sl.addEventListener('change', () => A.commit(OP.moveTag(tg.guid, { lines: sl.value }), kit.one(t('tag.' + tg.kind))));
+          const FX = '@formula', curF = formulaOf(cleanTagLines(tg.lines));   // MW.564: Formula = a worked-out line, the schedule's formula language
+          sl.append(el('option', { value: FX }, t('tag.lines.formula')));
+          sl.value = curF !== null ? FX : cleanTagLines(tg.lines);
+          const fx = el('input', { type: 'text', className: 'bc-input', value: curF || '', maxLength: 500, placeholder: 'area / 1.5', 'data-mp-tformula': '', hidden: curF === null, 'aria-label': t('tag.formula.label'), title: t('tag.formula.fields', { fields: ROOM_FORMULA_FIELDS.join(', ') }) });
+          const msg = el('span', { className: 'bc-muted', 'data-mp-tformula-note': '', role: 'status' });
+          const trySave = () => {
+            const bad = fx.value.trim() ? roomFormulaProblem(fx.value, A.units()) : { code: 'empty' };
+            if (bad) { msg.textContent = formulaWords(bad, (k, v) => A.t(k, v)); return; }
+            msg.textContent = ''; A.commit(OP.moveTag(tg.guid, { lines: 'f:' + fx.value.trim() }), kit.one(t('tag.' + tg.kind)));
+          };
+          sl.addEventListener('change', () => { if (sl.value === FX) { fx.hidden = false; fx.focus(); if (fx.value.trim()) trySave(); return; } A.commit(OP.moveTag(tg.guid, { lines: sl.value }), kit.one(t('tag.' + tg.kind))); });
+          fx.addEventListener('change', trySave);
           kit.field(t('f.second'), sl);
+          kit.field(t('tag.formula.label'), el('span', {}, fx, msg));
         }
         kit.rows.push(el('dt', {}, t('f.says')), el('dd', { 'data-mp-ttext': '' }, tg.text.split('\n').join(' · ')));
         kit.field('', kit.button(t('tag.centre'), 'data-mp-tcentre', () => A.commit(OP.moveTag(tg.guid, { offset: [0, 0] }), kit.one(t('tag.' + tg.kind)))));

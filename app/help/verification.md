@@ -50,6 +50,16 @@ That comparison matches each element's box with scan points. It is not a survey.
 
 See [Assets and maintenance](topic:assets-and-maintenance).
 
+## The evidence behind an element
+
+A wall drawn from a scan keeps figures that say how well the scan backs it. Pick the wall: under Verification, {{ui:Evidence behind this element}} shows the source, the number of points on the wall, the **coverage** (the share of the wall's length, in 100 mm steps, where a scan point lies within the tolerance of one of its faces), the mean and the largest distance of those points, and the day they were taken, with a small picture of the points along the wall. The picture needs the scan open; the figures stay in the file.
+
+- {{ui:Scan}} › {{ui:Refresh the evidence}} takes the figures again from the slice of this level, for every wall that has them (one undo step). After you move or resize a wall its evidence reads **out of date** until you do this.
+- {{ui:Schedules}} › {{ui:Evidence}} lists every marked wall, weakest first: no evidence, out of date, weak (coverage under 80 % or a point beyond the tolerance), then well backed. Its CSV and print carry the same figures.
+- {{ui:Scan}} › {{ui:Color by evidence}} paints the 3D view: well backed, weak, none, out of date.
+
+In the IFC the figures are the property set `CadCraft_Evidence` (SourceKind, SourceFile, Points, Coverage, MeanMm, MaxMm, TolMm, At, Geometry). The figures describe the points near one wall slice at the cut height; they are not a survey.
+
 ## How it is kept in the IFC
 
 Each marked element carries the property set `CadCraft_Verification`: State, By, On, Method, Source, Note, and LevelOfDevelopment (`LOD 500` while field-verified). They are plain text properties, so other programs list them, and Find, Color by property and tag schedules can use them. The as-built statement is the property set `CadCraft_AsBuilt` on the project. An element without the set was not measured on site.

@@ -3,6 +3,7 @@
   "@name": "Slovenščina",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Chitubox CBDDLP in CTB (različice 2 do 5)",
+  "open": "Datoteke Chitubox CBDDLP in CTB",
   "opt.aa": "Stopnje glajenja robov",
   "opt.aa.1": "1 (brez)",
   "opt.aa.2": "2",

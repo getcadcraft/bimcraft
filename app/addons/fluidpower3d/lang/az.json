@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "Şlanq {tag}-in iş təzyiqi yoxdur; təzyiq yoxlaması aparılmadı.",
   "fp3d.hose.overRated": "Şlanq {tag} {work} bar-da işləyir, bu, onun nominal {rated} bar-ından yuxarıdır.",
   "fp3d.hose.stroke": "Şlanq {tag} silindr {where} vəziyyətində nasazdır: {why}.",
+  "fp3d.hose.strokebtn": "Gedişi yoxla",
+  "fp3d.hose.stroketip": "Silindr yığılmış, yarıya və tam uzadılmış vəziyyətdə bu şlanqı yoxlayın.",
   "fp3d.hose.tooShort": "Şlanq {tag} çatmaq üçün çox qısadır: ən qısa uzunluq {need} mm-dir, {have} mm istənilib.",
   "fp3d.hose.twist": "Şlanq {tag} burulub: iki uc birləşdiricisi şlanq ətrafında bir-birinə nisbətən {angle} dərəcə fırladılıb.",
   "fp3d.hose.unknownFitting": "\"{id}\" uc birləşdiricisi cədvəldə yoxdur.",

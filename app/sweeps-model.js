@@ -32,6 +32,9 @@ import { cleanProfile, cleanProfiles, validateProfile, startingProfiles, profile
 import { wallFace, chainSegments, loopRun, gapsFor, cutRun, sweepMesh, runLength } from './sweeps.js';
 import { ModelWriter, round } from './model-write.js';
 import { ids, val } from './ifc-util.js';
+import { readBeams, syncBeams } from './model-beams.js';   // MW.624
+import { readColumns, syncColumns } from './model-columns.js';
+import { readRailings, syncRailings } from './res-railing.js';
 import { t as tr } from './i18n.js';
 
 export const SWEEP_PSET = 'CadCraft_Sweep', PROFILES_PSET = 'CadCraft_Profiles', SWEEP_QTO = 'CadCraft_SweepQuantities';
@@ -54,7 +57,23 @@ export function allProfiles(w) {
   const own = readProfiles(w), have = new Set(own.map((p) => p.id));
   return [...startingProfiles().filter((p) => !have.has(p.id)).map((p) => ({ ...p, builtin: true })), ...own];
 }
-const usedIds = (w) => new Set(readSweeps(w).map((s) => s.profileId));
+const usedIds = (w) => new Set([...readSweeps(w).map((s) => s.profileId), ...memberUsers(w).map((m) => m.profileId)]);
+const nameOf = (w, id) => { try { return val(w.api.GetLine(w.mid, id, false).Name) || ''; } catch (e) { return ''; } };
+/** MW.624: the elements that use one profile, by name: ["Beam B1", …] (a sweep by its name, a member by its IFC name, else its kind). */
+export function usersOf(w, profileId) {
+  const out = [];
+  try { for (const s of readSweeps(w)) if (s.profileId === profileId) out.push(tr('sweep.used.sweep', { name: s.profile?.name || s.profileId })); } catch (e) { /* none */ }
+  for (const m of memberUsers(w)) out.push(m.name || tr('sweep.used.' + m.kind));
+  return out;
+}
+/** MW.624: beams and columns whose section is a drawn profile: [{ kind, guid, profileId }]. */
+export function memberUsers(w) {
+  const out = [];
+  try { for (const b of readBeams(w)) if (b.shape === 'profile' && b.profileId) out.push({ kind: 'beam', guid: b.guid, profileId: b.profileId, name: nameOf(w, b.id) }); } catch (e) { /* none */ }
+  try { for (const c of readColumns(w)) if (c.shape === 'profile' && c.profileId) out.push({ kind: 'column', guid: c.guid, profileId: c.profileId, name: nameOf(w, c.id) }); } catch (e) { /* none */ }
+  try { for (const r of readRailings(w)) if (r.profileId) out.push({ kind: 'railing', guid: r.guid, profileId: r.profileId, name: nameOf(w, r.id) }); } catch (e) { /* none */ }
+  return out;
+}
 
 /** Keep the profiles in the file (own ones; a starter is kept only once it is changed). A wrong profile is refused; a profile that sweeps use cannot go. */
 export function saveProfilesOp(list) {
@@ -66,11 +85,26 @@ export function saveProfilesOp(list) {
     const pr = projectOf(w);
     if (!pr) refuse('sweep.err.noproject');
     const now = new Set([...keep.map((p) => p.id), ...startingProfiles().map((p) => p.id)]);
-    for (const id of usedIds(w)) if (id && !now.has(id)) refuse('sweep.err.used');
+    for (const id of usedIds(w)) if (id && !now.has(id)) refuse('sweep.err.usedby', { names: usersOf(w, id).join(', ') });
     w.upsertPset(pr, PROFILES_PSET, [['Profiles', 'IFCTEXT', JSON.stringify({ format: PROFILES_FORMAT, version: 1, profiles: keep })], ['Format', 'IFCLABEL', PROFILES_FORMAT + ' 1']]);
     // a sweep that uses a profile changed here is built again from it
     syncSweeps(w);
+    syncBeams(w); syncColumns(w, null); syncRailings(w);   // MW.624: beams, columns and rails whose section is a changed profile follow it
     return { id: pr, ids: [pr] };
+  });
+}
+
+// ---- MW.624: Show trims, a plan view's own setting (on unless the file says off), kept per view key in the project
+export const TRIMS_VIEW_PSET = 'CadCraft_ViewTrims';
+export function trimsShown(w, key) {
+  try { const p = projectOf(w); return !(p && key && w.readPset(p, TRIMS_VIEW_PSET)?.[key] === 'off'); } catch (e) { return true; }
+}
+export function setTrimsShown(key, on) {
+  return op((w) => {
+    const pr = projectOf(w);
+    if (!pr || !key) refuse('model.err.pens.view');
+    w.upsertPset(pr, TRIMS_VIEW_PSET, [[key, 'IFCLABEL', on ? 'on' : 'off']]);
+    return { id: pr, ids: [] };
   });
 }
 

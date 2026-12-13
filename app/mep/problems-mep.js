@@ -42,7 +42,7 @@ export function pipeProblems(res, { labelOf = (id) => id, guidOf = (id) => id, i
   }
   for (const l of res.loads) {
     if (l.reached === false) out.push(P('pipes', 'pipe.noroute', 'warning', `${l.label || l.key} is not joined to the source by pipe.`, { part: 'load:' + l.key, about: [] }));
-    else if (l.short) out.push(P('pipes', 'pipe.pressure', 'warning', `${l.label || l.key}: ${kpa(l.leftKpa)} left at the fixture after ${kpa(l.dpKpa)} of loss; ${kpa(res.opts.minKpa)} is needed.`,
+    else if (l.short) out.push(P('pipes', 'pipe.pressure', 'warning', `${l.label || l.key}: ${kpa(l.leftKpa)} left at the fixture after ${kpa(l.dpKpa)} of loss; ${kpa(res.opts.minKpa)} is needed.`,   // i18n-ignore: English fallback text of a Problems entry; its msg.key is the catalog route (see the file header)
       { part: 'load:' + l.key, about: l.path.slice(0, 50).map((id) => run(guidOf(res.segs.find((s) => s.id === id)?.run), labelOf(res.segs.find((s) => s.id === id)?.run))), req: { op: '>=', ...spec('pressure', res.opts.minKpa) }, found: spec('pressure', l.leftKpa) }));
   }
   if (res.curve?.example) out.push(P('pipes', 'pipe.curve', 'note', 'The demand comes from the built-in example curve, not from a code table. Type the table of the code in force before relying on these sizes.', { part: 'curve' }));

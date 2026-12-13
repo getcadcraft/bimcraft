@@ -23,6 +23,7 @@
 import { catalog } from './workspace/catalog.js';
 import { availability } from './workspace/availability.js';
 import { ENGINE, engineRun } from './workspace/engine.js';
+import { noModel, startBuilding } from './start-building.js';   // 2026-12-12 (owner): a drawing tool with nothing open starts a building first
 import { node, icon, button } from './workspace/dom.js';
 import { fmtLen } from './model-units.js';
 import { scalesFor } from './res-sheets.js';
@@ -35,6 +36,10 @@ import { COMMANDS } from './input-bimcraft.js';   // ORS4 menu: the File, Edit a
 // (toolbox, tool rows, tool palettes) of its own family. The ids are the input registry's; the adapter runs them through ccInput.
 const WALL_DRAW = ['wall.rect', 'wall.rectrot', 'wall.polygon', 'wall.arccentre', 'wall.arctangent', 'wall.pick', 'wall.trace', 'wall.circle', 'wall.ellipse', 'wall.curve'];
 const WALL_EDIT = ['wall.split', 'wall.delsegment', 'wall.connect', 'wall.boxstretch', 'wall.alignlock', 'wall.joinstyle', 'wall.disallow', 'wall.layerpriority', 'wall.swaptype', 'wall.attach', 'wall.profile', 'wall.slant'];
+// 2026-12-12 (owner: "there should be a rotate icon tool"): registry commands shown as buttons in a group, beside the catalog's own (stacks of up to three)
+const RIBBON_ADD = {
+  'architecture/select': [['modify.move', 'modify.rotate', 'modify.mirror']],
+};
 const RIBBON_MORE = {
   'architecture/select': ['model.select', 'model.draw'],
   'architecture/build': [...WALL_DRAW, 'model.niche', 'model.family', 'model.floorbyoutline', 'model.ceilingbyoutline', 'build.roofplane', 'build.countertop'],
@@ -215,9 +220,25 @@ export function createBimcraftWorkspace({ root, modelUi, views, commands, props,
   const works = (id) => commands.ids.includes(id) || !!ENGINE[id];
   // 0.10 BK.175: the Duncan layout's tool rows list every Draw tool of the build (nothing removed, only arranged), as the toolbox layout does. A tool with a
   // command of its own keeps running through it; one without (Grid, Column, Ramp, Trim, Pipe, Duct and the rest of the Draw bar) is the Draw bar's own button.
+  /** The tool's own start (what run did before it could start a building): the ribbon's draw tools, the toolbox buttons, the wall and the engine's mapped tools. */
+  const dispatch = async (id, block) => {
+    if (viaBar(id, block)) {
+      needDraw();
+      if (A.S.layout === '3d') root.querySelector('[data-model-layout="plan"]')?.click();
+      const s = src(id); if (!s) return;
+      s.closest('details:not([open])')?.setAttribute('open', '');
+      s.click();
+      s.closest('details.bc-mb-more')?.removeAttribute('open');
+      return;
+    }
+    if (commands.ids.includes(id)) return commands.execute(id);
+    if (ENGINE[id]) return engineRun(root, ENGINE[id], { activatePlan: () => api.activatePlan(), showModel: () => ctx?.palette('panel'), state: snapshot });
+  };
+  const settling = () => { const s = snapshot(); return !!s.busy && !s.placing; };   // the model is still being made or updated (not a wall being placed)
+  const placement = (id) => id === 'wall' || !!ENGINE[id]?.tool;   // the drawing tools of the ribbon
   const viaBar = (id, block) => block === 'toolbox' || (block === 'toolrows' && !works(id) && !!src(id));
   const ribbon = () => catalog.ribbon.map((r) => ({ tab: r.tab, label: T('ws.tab.' + r.tab), context: !!r.context,
-    groups: r.groups.map((g) => ({ id: g.group, label: T('ws.grp.' + g.group), large: g.large, stacks: g.stacks, more: RIBBON_MORE[r.tab + '/' + g.group] || [] })) }));   // FX.750: more = the group's arrow
+    groups: r.groups.map((g) => ({ id: g.group, label: T('ws.grp.' + g.group), large: g.large, stacks: [...g.stacks, ...(RIBBON_ADD[r.tab + '/' + g.group] || [])], more: RIBBON_MORE[r.tab + '/' + g.group] || [] })) }));   // FX.750: more = the group's arrow
   const isWall = () => snapshot().selection.length === 1 && !!props.querySelector('[data-mp-height]');
 
   const vp3 = createViewports({ stage, getView: () => current().viewer, getCanvas: () => current().viewer?.canvas.parentElement || null, t: T });
@@ -260,6 +281,7 @@ export function createBimcraftWorkspace({ root, modelUi, views, commands, props,
       return { label: T('ws.tool.' + id), icon: icon(t.icon), built: works(id) || ['fit', 'clear'].includes(id) };
     },
     can(id, block) {
+      if (!regCmd(id) && placement(id) && (noModel(root) || settling())) return { enabled: true, reason: '' };   // draw immediately: picking it opens the New building dialog; picked while the model settles, it waits (run)
       if (regCmd(id)) { if (!window.ccInput) return { enabled: false, reason: T('ws.why.off') }; const why = window.ccInput.why(id); return { enabled: !why, reason: why }; }
       if (viaBar(id, block)) {
         const s = src(id), ifc = !!current().editor;
@@ -271,17 +293,24 @@ export function createBimcraftWorkspace({ root, modelUi, views, commands, props,
     },
     async run(id, block) {
       if (regCmd(id)) return window.ccInput?.run(id);
-      if (viaBar(id, block)) {
-        needDraw();
-        if (A.S.layout === '3d') root.querySelector('[data-model-layout="plan"]')?.click();
-        const s = src(id); if (!s) return;
-        s.closest('details:not([open])')?.setAttribute('open', '');
-        s.click();
-        s.closest('details.bc-mb-more')?.removeAttribute('open');
-        return;
+      let started = false;
+      if (placement(id) && noModel(root)) {
+        const why = await startBuilding(root, T); if (why) return;   // Cancel in the dialog: nothing was started, nothing to say
+        started = true;
+      } else if (placement(id) && settling()) started = true;   // owner 2026-12-12 ("had to click the tool twice"): picked while the model is still settling: wait, then start
+      if (started) {
+        // the new building is still being made ("Updating the model..."): go on into the tool once the engine says it can run
+        for (let i = 0; i < 200 && (snapshot().busy || !snapshot().document || !availability(id, commands, snapshot(), { root, t: T }).enabled); i++) await new Promise((r) => setTimeout(r, 100));
+        await new Promise((r) => setTimeout(r, 300));
       }
-      if (commands.ids.includes(id)) return commands.execute(id);
-      if (ENGINE[id]) return engineRun(root, ENGINE[id], { activatePlan: () => api.activatePlan(), showModel: () => ctx?.palette('panel'), state: snapshot });
+      const r = await dispatch(id, block);
+      // owner 2026-12-12 ("I have to go click the icon again"): a new building ends its own set-up on Select, which can land after the tool started: start the tool
+      // again until it is the one running (a few tries, then give up quietly)
+      if (started) {
+        const want = id === 'wall' ? 'wall' : ENGINE[id]?.tool, on = () => A.S.tool === want || (id === 'wall' && walls.metadata().placing);
+        for (let i = 0; i < 5; i++) { await new Promise((r2) => setTimeout(r2, 500)); if (on()) break; await dispatch(id, block); }
+      }
+      return r;
     },
     pressed: (id, block) => (regCmd(id) ? regEl(regCmd(id))?.getAttribute('aria-pressed') === 'true' : viaBar(id, block) && src(id)?.getAttribute('aria-pressed') === 'true' && drawOn()),
     options(s) {

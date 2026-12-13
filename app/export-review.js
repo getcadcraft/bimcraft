@@ -36,7 +36,7 @@ function readAccessor(J, bin, index) {
   if (a.componentType === 5126) return new Float32Array(bin.buffer.slice(at, at + a.count * n * 4));
   if (a.componentType === 5125) return new Uint32Array(bin.buffer.slice(at, at + a.count * n * 4));
   if (a.componentType === 5123) return new Uint16Array(bin.buffer.slice(at, at + a.count * n * 2));
-  throw new Error('component type ' + a.componentType);
+  throw new Error('component type ' + a.componentType);   // i18n-ignore: technical error for an unreadable glTF file, caught and replaced by the review flow words
 }
 
 export function readGlbMesh(bytes) {

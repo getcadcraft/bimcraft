@@ -23,7 +23,7 @@ import { COLUMN_DEFAULTS, readColumns, placeColumns, changeColumn, removeColumns
 import { ModelWriter } from './model-write.js';
 import { fmtLen, parseLen } from './model-units.js';
 import { el } from './ui-util.js';
-import { memberSpec, sectionLoops, sectionFamilies, sectionNames, sectionLabel, sectionRecord } from './struct-types.js';   // 0.12 FX.478
+import { memberSpec, sectionLoops, sectionFamilies, sectionNames, sectionLabel, sectionRecord, memberProfiles } from './struct-types.js';   // 0.12 FX.478
 import { fillFamilies, fillSizes, familyOf, firstOf } from './struct-ui.js';
 import { dragSelect } from './input-mouse.js';   // m-1711: a plain left drag picks by window when the setting says so
 
@@ -185,6 +185,7 @@ export function mountGrids(modelUi) {
       root.querySelector('[data-col-family]')?.addEventListener('change', (e) => { R.col.section = firstOf(e.target.value); bindRows(); A.drawOverlay(); });
       root.querySelector('[data-col-section]')?.addEventListener('change', (e) => { R.col.section = e.target.value; A.drawOverlay(); });
       root.querySelector('[data-col-material]')?.addEventListener('change', (e) => { R.col.material = e.target.value; });
+      root.querySelector('[data-col-profile]')?.addEventListener('change', (e) => { R.col.profileId = e.target.value; A.drawOverlay(); });   // MW.624
       const base = root.querySelector('[data-col-base]');
       base?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); base.blur(); } });
       base?.addEventListener('change', () => { const mm = parseLen(base.value, A.units()); if (Number.isFinite(mm)) R.col.baseOffset = mm; else A.host.status(t('model.err.length'), true); base.value = L(R.col.baseOffset || 0); });
@@ -195,9 +196,18 @@ export function mountGrids(modelUi) {
     }
     const set = (sel, v) => { const i = root.querySelector(sel); if (i && document.activeElement !== i) i.value = v; };
     set('[data-col-width]', L(R.col.width)); set('[data-col-depth]', L(R.col.depth)); set('[data-col-height]', L(R.col.height));
-    const steel = R.col.shape === 'steel';
-    const dep = root.querySelector('[data-col-depth]'); if (dep) dep.closest('label').hidden = R.col.shape === 'round' || steel;
-    const wid = root.querySelector('[data-col-width]'); if (wid) wid.closest('label').hidden = steel;
+    const steel = R.col.shape === 'steel', drawn = R.col.shape === 'profile';
+    // MW.624: a profile drawn in the Profile view as the column's section
+    const cp = root.querySelector('[data-col-profile]');
+    if (cp) {
+      let list = []; try { const e = A.ed(); list = e && e.mid != null ? memberProfiles(new ModelWriter(e.W, e.api, e.mid)) : []; } catch (err) { list = []; }
+      if (!R.col.profileId || !list.some((p) => p.id === R.col.profileId)) R.col.profileId = list[0]?.id || '';
+      const sig = list.map((p) => p.id + p.name).join('|');
+      if (cp.dataset.n !== sig) { cp.dataset.n = sig; cp.replaceChildren(...list.map((p) => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; return o; })); }
+      cp.value = R.col.profileId; cp.closest('label').hidden = !drawn;
+    }
+    const dep = root.querySelector('[data-col-depth]'); if (dep) dep.closest('label').hidden = R.col.shape === 'round' || steel || drawn;
+    const wid = root.querySelector('[data-col-width]'); if (wid) wid.closest('label').hidden = steel || drawn;
     const fam = root.querySelector('[data-col-family]'), sec = root.querySelector('[data-col-section]'), mat = root.querySelector('[data-col-material]');
     if (fam) { fam.closest('label').hidden = !steel; fillFamilies(fam, familyOf(R.col.section)); }
     if (sec) { sec.closest('label').hidden = !steel; fillSizes(sec, familyOf(R.col.section), sectionRecord(R.col.section)?.name); }
@@ -224,7 +234,7 @@ export function mountGrids(modelUi) {
     const above = A.levelAbove();
     const toLevel = (R.col.top || 'level') !== 'fixed' && above;
     const steel = R.col.shape === 'steel';
-    return { shape: R.col.shape, width: R.col.width, depth: R.col.shape === 'round' ? R.col.width : R.col.depth, topLevel: toLevel ? above.guid : '', height: R.col.height,
+    return { shape: R.col.shape, profileId: R.col.shape === 'profile' ? R.col.profileId : undefined, width: R.col.width, depth: R.col.shape === 'round' ? R.col.width : R.col.depth, topLevel: toLevel ? above.guid : '', height: R.col.height,
       section: steel ? R.col.section : '', material: steel ? 'steel' : (R.col.material || 'concrete'), baseOffset: R.col.baseOffset || 0 };
   };
 
@@ -382,7 +392,8 @@ export function mountGrids(modelUi) {
         }
       } else if (A.S.tool === 'column' && R.hover) {
         const c = colSpec(), hw = c.width / 2, hd = c.depth / 2, p = R.hover;
-        if (c.shape === 'steel') { try { o.walls.push(sectionLoops(memberSpec(c))[0].map((q) => [p[0] + q[0], p[1] + q[1]])); } catch (err) { /* not in the catalogue */ } }
+        if (c.shape === 'profile') { try { const e = A.ed(); o.walls.push(...sectionLoops(memberSpec(c, new ModelWriter(e.W, e.api, e.mid))).map((l) => l.map((q) => [p[0] + q[0], p[1] + q[1]]))); } catch (err) { /* no such profile */ } }
+        else if (c.shape === 'steel') { try { o.walls.push(sectionLoops(memberSpec(c))[0].map((q) => [p[0] + q[0], p[1] + q[1]])); } catch (err) { /* not in the catalogue */ } }
         else if (c.shape === 'round') { const pts = []; for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; pts.push([p[0] + hw * Math.cos(a), p[1] + hw * Math.sin(a)]); } o.walls.push(pts); }
         else o.walls.push([[p[0] - hw, p[1] - hd], [p[0] + hw, p[1] - hd], [p[0] + hw, p[1] + hd], [p[0] - hw, p[1] + hd]]);
         o.snap = A.snapAt(p, null);

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
- * model-xform.js — Rotate, Mirror and Array for the elements BimCraft draws (0.12.2 FX.716, session message-fixes modify), and the
+ * model-xform.js — Rotate, Mirror, Scale (MW.612, scaling() in xform.js) and Array for the elements BimCraft draws (0.12.2 FX.716, session message-fixes modify), and the
  * copies Move needs for the kinds it could not copy before (stairs, ramps, railings, roof planes, devices, paving, library items).
  * No DOM: bin/test-bimcraft.mjs --modify runs it in Node. Plan mm and degrees in the elements' own storey axes (xform.js).
  *
@@ -94,6 +94,9 @@ function copyItemIn(w, guid, f) {
   return r.id;
 }
 
+/** MW.612: an opening's left edge once its wall is scaled by f: its middle keeps its share of the wall, its size stays. Other transforms: unchanged. */
+const scaledOffset = (f, o) => (f.kind === 'scale' ? (o.offset + o.width / 2) * f.k - o.width / 2 : o.offset);
+
 /** Walls (with their doors and windows and the devices on them), turned or mirrored in place or copied. */
 function xformWallsIn(w, guids, f, { copy, gid, storeys }) {
   const walls = readWalls(w), ops0 = readOpenings(w, null, walls);
@@ -109,10 +112,10 @@ function xformWallsIn(w, guids, f, { copy, gid, storeys }) {
   if (copy) {
     for (const x of mine) {
       const n = target(x);
-      const r = addWall(w, { storey: x.storey, a: n.a, b: n.b, typeKey: x.typeKey, baseOffset: x.baseOffset, topLevel: x.topLevel, topOffset: x.topOffset, height: x.fixedHeight, extSide: n.extSide, bulge: n.bulge, justification: n.justification, guid: gid(x.guid) });
+      const r = addWall(w, { storey: x.storey, a: n.a, b: n.b, typeKey: x.typeKey, baseOffset: x.baseOffset, topLevel: x.topLevel, topOffset: x.topOffset, height: x.fixedHeight, extSide: n.extSide, bulge: n.bulge, justification: n.justification, guid: gid(x.guid), ...(x.ts ? { taper: { ts: x.ts, te: x.te, fix: f.flip ? (x.fix === 'left' ? 'right' : 'left') : x.fix } } : {}) });   // FX.1069: a copy keeps its two thicknesses (a mirror swaps the held face)
       made.set(r.guid, r.id);
       for (const o of ops0.filter((q) => q.wallGuid === x.guid)) {
-        addOpening(w, { wall: r.guid, typeKey: o.typeKey, family: o.family, detail: o.detail, values: o.values, instance: o.instance, sizeName: o.sizeName, offset: o.offset, width: o.width, height: o.height, sill: o.sill,
+        addOpening(w, { wall: r.guid, typeKey: o.typeKey, family: o.family, detail: o.detail, values: o.values, instance: o.instance, sizeName: o.sizeName, offset: scaledOffset(f, o), width: o.width, height: o.height, sill: o.sill,
           hand: o.hand, face: f.flip ? flipSide(o.face) : o.face, guid: gid(o.guid), openingGuid: gid(o.opening), library: o.library ? { typeId: o.typeId } : null });
       }
     }
@@ -132,12 +135,14 @@ function xformWallsIn(w, guids, f, { copy, gid, storeys }) {
   }
   for (const x of mine) {
     const n = target(x), ch = { a: n.a, b: n.b };
+    if (f.flip && x.ts) ch.taperFlip = true;   // FX.1069: the held face is the other one once the wall is mirrored
     if (f.flip) { ch.extSide = n.extSide; if (n.justification !== x.justification) ch.justification = n.justification; if (x.bulge) ch.bulge = n.bulge; }
     updateWall(w, x.guid, ch, { carryJoined: false });
   }
   for (const { o, a, b } of follow) { storeys.add(o.storey); updateWall(w, o.guid, { a, b }, { carryJoined: false }); }
   afterWallMove(w, walls, ops0, follow.map((q) => q.o.guid), false);   // the doors of a stretched neighbour keep their place
   if (f.flip) for (const o of ops0.filter((q) => sel.has(q.wallGuid))) updateOpening(w, o.guid, { face: flipSide(o.face) });
+  if (f.kind === 'scale') for (const o of ops0.filter((q) => sel.has(q.wallGuid))) updateOpening(w, o.guid, { offset: scaledOffset(f, o) });   // MW.612: a door keeps its size and stays at the same share of the wall
   xformWallDevicesIn(w, [...sel], f);
   return { made };
 }
@@ -172,7 +177,15 @@ function core(w, guids, f, { copy, gids, tag = '', storeys }) {
       case 'roofplane': xformRoofPlaneIn(w, e.guid, f); break;
       case 'device': xformDeviceIn(w, e.guid, f); break;
       case 'hardscape': xformHardscapeIn(w, e.guid, f); break;
-      case 'item': items.push({ guid: e.guid, drot: f.deg || 0, about: f.centre, ...(f.kind === 'move' ? { dx: f.pt([0, 0])[0], dy: f.pt([0, 0])[1] } : {}) }); break;
+      case 'item': {
+        if (f.kind === 'scale') {   // MW.612: a placed item goes to its scaled place and keeps its size and its turn
+          const it = placedItems(w).find((x) => x.guid === e.guid), q = it ? f.pt([it.x, it.y]) : null;
+          if (q) items.push({ guid: e.guid, drot: 0, about: f.centre, dx: q[0] - it.x, dy: q[1] - it.y });
+          break;
+        }
+        items.push({ guid: e.guid, drot: f.deg || 0, about: f.centre, ...(f.kind === 'move' ? { dx: f.pt([0, 0])[0], dy: f.pt([0, 0])[1] } : {}) });
+        break;
+      }
       default: fail('model.xform.err.kind', { kind: kindWord(e.kind) });
     }
   }

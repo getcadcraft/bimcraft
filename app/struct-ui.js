@@ -18,10 +18,11 @@ import { beamArcShape, mountBeamGrips } from './beam-grips-ui.js';   // MW.419  
 import { BEAM_DEFAULTS, readBeams, placeBeams, changeBeam, removeBeams, readBeamCuts, setBeamCuts } from './model-beams.js';
 import { FOOTING_DEFAULTS, PILE_COUNTS, PILE_KINDS, capSize, pileLayout, footingPoly, footingAt, readFootings, readPiles, placeFootings, changeFooting, removeFootings, placePiles, changePile, removePiles, columnsOntoFootings } from './model-footings.js';
 import { readColumns } from './model-columns.js';
-import { memberSpec, sectionFamilies, sectionNames, sectionLabel, sectionRecord } from './struct-types.js';
+import { memberSpec, sectionFamilies, sectionNames, sectionLabel, sectionRecord, memberProfiles } from './struct-types.js';
 import { ModelWriter } from './model-write.js';
 import { fmtLen, parseLen, isMetric } from './model-units.js';
 import { el } from './ui-util.js';
+import { mountPortal } from './portalframe-ui.js';   // 0.14 MW.393: Structure > Portal frame building
 import { mountRack } from './plantsteel-bim-ui.js';   // 0.13 FX.745 P6a: Structure > Pipe rack
 
 /** The section selects (a family, then its sizes), shared with the Column tool (model-grids-ui.js). */
@@ -64,7 +65,7 @@ export function mountStructure(modelUi) {
   }
   const beamSpec = () => {
     const b = R.beam, above = A.levelAbove(), toLevel = b.top !== 'fixed' && above;
-    return { shape: b.kind === 'steel' ? 'steel' : 'rect', width: b.width, depth: b.depth, section: b.section, material: b.kind === 'steel' ? 'steel' : b.kind,
+    return { shape: b.kind === 'steel' ? 'steel' : b.kind === 'profile' ? 'profile' : 'rect', profileId: b.kind === 'profile' ? b.profileId : undefined, width: b.width, depth: b.depth, section: b.section, material: b.kind === 'steel' ? 'steel' : b.kind === 'profile' ? 'concrete' : b.kind,
       topLevel: toLevel ? above.guid : '', topOffset: toLevel ? b.topOffset : 0, height: b.height };
   };
   /** The beam's rectangle on the plan. */
@@ -72,7 +73,7 @@ export function mountStructure(modelUi) {
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [-(b[1] - a[1]) / len * width / 2, (b[0] - a[0]) / len * width / 2];
     return [[a[0] - n[0], a[1] - n[1]], [b[0] - n[0], b[1] - n[1]], [b[0] + n[0], b[1] + n[1]], [a[0] + n[0], a[1] + n[1]]];
   };
-  const beamWidth = () => { try { return memberSpec(beamSpec()).width; } catch (e) { return R.beam.width; } };
+  const beamWidth = () => { try { return memberSpec(beamSpec(), A.ed() && A.ed().mid != null ? W() : null).width; } catch (e) { return R.beam.width; } };
   const ftSpec = () => {
     const f = R.ft;
     return { kind: f.kind, width: f.width, length: f.length, thickness: f.thickness, angle: 0, top: f.top, piles: f.kind === 'pilecap' ? f.piles : 0, pileDia: f.pileDia, pileLength: f.pileLength, pileSpacing: f.pileSpacing, pileKind: f.pileKind, lowerColumns: !!f.lower };
@@ -108,6 +109,7 @@ export function mountStructure(modelUi) {
       q('[data-beam-family]')?.addEventListener('change', (e) => { R.beam.section = firstOf(e.target.value); bindRows(); A.drawOverlay(); });
       q('[data-beam-section]')?.addEventListener('change', (e) => { R.beam.section = e.target.value; A.drawOverlay(); });
       q('[data-beam-top]')?.addEventListener('change', (e) => { R.beam.top = e.target.value; bindRows(); });
+      q('[data-beam-profile]')?.addEventListener('change', (e) => { R.beam.profileId = e.target.value; A.drawOverlay(); });   // MW.624
       // footings
       q('[data-ft-kind]')?.addEventListener('change', (e) => { R.ft.kind = e.target.value; if (R.ft.kind === 'pilecap') capAuto(); bindRows(); A.drawOverlay(); });
       len('[data-ft-width]', R.ft, 'width', 100); len('[data-ft-length]', R.ft, 'length', 100); len('[data-ft-thick]', R.ft, 'thickness', 50); len('[data-ft-top]', R.ft, 'top', 0, true);
@@ -121,12 +123,20 @@ export function mountStructure(modelUi) {
     const set = (sel, v) => { const i = q(sel); if (i && document.activeElement !== i) i.value = v; };
     const show = (sel, on) => { const i = q(sel); const lab = i?.closest('label') || i; if (lab) lab.hidden = !on; };
     // beam
-    const b = R.beam, steel = b.kind === 'steel';
+    const b = R.beam, steel = b.kind === 'steel', drawn = b.kind === 'profile';
     if (kind) kind.value = b.kind;
+    // MW.624: a profile drawn in the Profile view as the beam's section
+    const pf = q('[data-beam-profile]');
+    if (pf) {
+      let list = []; try { list = A.ed() && A.ed().mid != null ? memberProfiles(W()) : []; } catch (e) { list = []; }
+      if (!b.profileId || !list.some((p) => p.id === b.profileId)) b.profileId = list[0]?.id || '';
+      if (pf.dataset.n !== list.map((p) => p.id + p.name).join('|')) { pf.dataset.n = list.map((p) => p.id + p.name).join('|'); pf.replaceChildren(...list.map((p) => el('option', { value: p.id }, p.name))); }
+      pf.value = b.profileId; const lab = pf.closest('label'); if (lab) lab.hidden = !drawn;
+    }
     const bsh = q('[data-beam-shape]'); if (bsh) bsh.value = b.shape;
     fillFamilies(q('[data-beam-family]'), familyOf(b.section)); fillSizes(q('[data-beam-section]'), familyOf(b.section), sectionRecord(b.section)?.name);
     set('[data-beam-width]', L(b.width)); set('[data-beam-depth]', L(b.depth)); set('[data-beam-height]', L(b.height)); set('[data-beam-offset]', L(b.topOffset));
-    show('[data-beam-width]', !steel); show('[data-beam-depth]', !steel); show('[data-beam-family]', steel); show('[data-beam-section]', steel);
+    show('[data-beam-width]', !steel && !drawn); show('[data-beam-depth]', !steel && !drawn); show('[data-beam-family]', steel); show('[data-beam-section]', steel);
     const bt = q('[data-beam-top]'); if (bt) bt.value = b.top;
     show('[data-beam-height]', b.top === 'fixed'); show('[data-beam-offset]', b.top !== 'fixed');
     // footing
@@ -156,7 +166,7 @@ export function mountStructure(modelUi) {
     return [...g.values()].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   }
   function structSchedules() {
-    const k = A.kb(), safe = (x) => { try { return memberSpec(x); } catch (e) { return null; } };
+    const k = A.kb(), wr = W(), safe = (x) => { try { return memberSpec(x, wr); } catch (e) { return null; } };
     const members = (list, lenOf) => {
       const rows = byType(list.map((x) => ({ x, s: safe(x) })).filter((q) => q.s).map(({ x, s }) => ({ ...x, _s: s })), (x) => x.typeName || x._s.name, (r, x) => { const l = lenOf(x); r.len += l; r.vol += x._s.area * l; r.kg += x._s.mass * l / 1000; });
       return {
@@ -387,6 +397,7 @@ export function mountStructure(modelUi) {
   const schedSel = A.root.querySelector('[data-msched-kind]');
   for (const [key, label] of [['columns', 'struct.sch.columns'], ['beams', 'struct.sch.beams'], ['footings', 'struct.sch.footings']]) if (schedSel && !schedSel.querySelector('option[value="' + key + '"]')) schedSel.append(el('option', { value: key }, t(label)));
   mountBeamGrips(modelUi, R);   // MW.419: grips on a picked beam (beam-grips-ui.js)
+  mountPortal(A, modelUi);   // 0.14 MW.393: the Portal frame building button (portalframe-ui.js)
   mountRack(A);   // 0.13 FX.745 P6a: the Pipe rack button beside Footing (plantsteel-bim-ui.js)
   if (typeof window !== 'undefined') window.bimcraftStructure = { ...(window.bimcraftStructure || {}), state: R, api: A };   // for tests
   return { state: R };

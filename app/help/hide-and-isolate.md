@@ -18,6 +18,7 @@ Clear the view down to what you are looking at: hide elements that are in the wa
    - {{ui:Hide}} ({{key:H}}) hides the picked elements.
    - {{ui:Isolate}} ({{key:I}}) shows only the picked elements.
    - {{ui:See-through}} ({{key:T}}) shows the picked elements as they are and everything else see-through.
+   - Press {{key:Z}} to zoom the 3D view to the picked elements.
 4. Click {{ui:Show all}} in the same menu, or press {{key:Shift+H}}, to show every element again.
 5. To cut away everything round the picked elements instead, click {{ui:Section box round the pick}} in the same menu, or press {{key:Shift+X}}. See [Cut an IFC model with a section plane](topic:section-plane).
 
@@ -37,5 +38,6 @@ Clear the view down to what you are looking at: hide elements that are in the wa
 
 ## Next
 
+- [Pull a building apart in 3D (exploded view)](topic:exploded-view): show the pipes and ducts at full colour while the building is pulled apart
 - [Show and hide storeys, spaces and edges](topic:storeys-and-spaces)
 - [Cut an IFC model with a section plane](topic:section-plane)

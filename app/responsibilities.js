@@ -155,14 +155,14 @@ export function starterTable(t, keep = emptyTable()) {
 }
 
 // ------------------------------------------------------------------------------------------------ CSV
-const q = (s) => { s = String(s ?? ''); const g = /^'*[=+\-@\t\r]/.test(s) ? "'" + s : s; return /[",\n\r;]/.test(s) || /^[=+\-@\t\r]/.test(s) ? '"' + g.replace(/"/g, '""') + '"' : g; };
+export const q = (s) => { s = String(s ?? ''); const g = /^'*[=+\-@\t\r]/.test(s) ? "'" + s : s; return /[",\n\r;]/.test(s) || /^[=+\-@\t\r]/.test(s) ? '"' + g.replace(/"/g, '""') + '"' : g; };
 /** Heading, Task, Note, then one column a party with the stored letters (R, A, C, I). A text that starts like a formula gets a leading ', which readTableCsv takes off. */
 export function tableCsv(table, head = ['Heading', 'Task', 'Note']) {
   const rows = [[...head, ...table.parties.map((p) => p.name)]];
   for (const g of table.groups) for (const k of g.tasks) rows.push([g.name, k.name, k.note || '', ...table.parties.map((p) => k.cells?.[p.id] || '')]);
   return rows.map((r) => r.map(q).join(',')).join('\r\n') + '\r\n';
 }
-function parseCsv(text) {
+export function parseCsv(text) {
   const rows = [];
   let row = [], cur = '', inq = false;
   const s = String(text).replace(/^﻿/, '');

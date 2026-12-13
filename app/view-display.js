@@ -94,3 +94,21 @@ export function parseDisplay(text) {
 export const halftoneColor = (setting, base) => (setting?.halftone ? FADE_GREY : base);
 /** Fill opacity: see-through 0 is full (1), 100 is nothing (0). */
 export const fillAlpha = (setting) => (setting ? 1 - (setting.seeThrough | 0) / 100 : 1);
+
+/**
+ * The plan scene with the view's display applied (a NEW scene; the one given is not changed). `who(item)` → { guid, category } | null.
+ * An item with a setting gets `ht: true` (halftone: one shared light gray, the FADE_GREY of "Model faded") and `seeAlpha` (0..1 fill opacity).
+ * Items without a setting are the same objects. Rooms, dims, grids and marks are annotations: never touched.
+ */
+export function applyDisplayToScene(scene, d, who) {
+  if (!scene || isEmptyDisplay(d) || typeof who !== 'function') return scene;
+  const mark = (x) => {
+    if (!x || x.mark || x.callout) return x;
+    const id = who(x), s = id ? displayOf(d, id.guid, id.category) : null;
+    return s ? { ...x, ht: s.halftone || undefined, seeAlpha: s.seeThrough ? fillAlpha(s) : undefined } : x;
+  };
+  const out = { ...scene };
+  for (const k of ['walls', 'through', 'cut', 'below', 'above', 'symbols']) if (Array.isArray(scene[k])) out[k] = scene[k].map(mark);
+  // a cut part follows its wall's setting when it has no element of its own
+  return out;
+}

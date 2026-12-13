@@ -189,6 +189,7 @@
   "lowvolt.read.none": "לא נבדק מול התקן",
   "lowvolt.read.secondary": "נקרא בעיתון שמצטט אותו, לא בתקן",
   "lowvolt.read.primary": "נקרא בתקן",
+  "lowvolt.read.standard": "נקרא בתקן",
   "lowvolt.col.board": "לוח",
   "lowvolt.col.number": "מס'",
   "lowvolt.col.name": "מעגל",

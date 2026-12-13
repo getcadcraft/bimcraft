@@ -175,6 +175,11 @@ $__rvtPreview = $__rvtVer !== '' ? "/assets/vendor/$__rvtLib/$__rvtVer/rvt.js" :
         <div data-eg59></div>
       </details>
       <?php /* 0.8 EG.44 permit package (session bim_PART_2): permit-ui.js fills it. */ ?>
+      <?php /* 0.14 MW.286 design options: design-options-ui.js fills it. */ ?>
+      <details class="bc-find-details" data-mw286-details>
+        <summary class="bc-h"><?= Lang::e('dopt.title') ?></summary>
+        <div data-mw286></div>
+      </details>
       <details class="bc-find-details" data-eg44-details>
         <summary class="bc-h"><?= Lang::e('eg44.title') ?></summary>
         <div data-eg44></div>
@@ -277,6 +282,8 @@ $__rvtPreview = $__rvtVer !== '' ? "/assets/vendor/$__rvtLib/$__rvtVer/rvt.js" :
       <p class="bc-pi-row"><button type="button" class="btn-line btn-sm-cc" data-pi-open title="<?= Lang::e('pi.open.title') ?>"><i class="bi bi-card-checklist" aria-hidden="true"></i> <?= Lang::e('pi.open') ?></button></p>
       <?php /* 0.14 MW.406: who does, approves, is asked and is told for each task (responsibilities-ui.js) */ ?>
       <p class="bc-pi-row"><button type="button" class="btn-line btn-sm-cc" data-rs-open title="<?= Lang::e('resp.open.title') ?>"><i class="bi bi-table" aria-hidden="true"></i> <?= Lang::e('resp.open') ?></button></p>
+      <?php /* 0.14 MW.339: what is handed over, by whom and by which stage (deliverables-ui.js) */ ?>
+      <p class="bc-pi-row"><button type="button" class="btn-line btn-sm-cc" data-dl-open title="<?= Lang::e('dlv.open.title') ?>"><i class="bi bi-list-check" aria-hidden="true"></i> <?= Lang::e('dlv.open') ?></button></p>
       <?php /* 0.14 MW.123: how the walls and openings arrived (open-receipt-ui.js) */ ?>
       <p class="bc-pi-row"><button type="button" class="btn-line btn-sm-cc" data-receipt-open title="<?= Lang::e('rcpt.open.title') ?>"><i class="bi bi-receipt" aria-hidden="true"></i> <?= Lang::e('rcpt.title') ?></button></p>
     </section>
@@ -336,6 +343,7 @@ $__rvtPreview = $__rvtVer !== '' ? "/assets/vendor/$__rvtLib/$__rvtVer/rvt.js" :
               <button type="button" role="menuitem" data-mod-run="move" data-input-twin="modify.move"><?= Lang::e('model.tool.move') ?> <kbd>Shift+M</kbd></button>
               <button type="button" role="menuitem" data-mod-run="copy" data-input-twin="modify.copy"><?= Lang::e('model.tool.copy') ?></button>
               <button type="button" role="menuitem" data-mod-run="rotate" data-input-twin="modify.rotate"><?= Lang::e('model.tool.rotate') ?> <kbd>Shift+R</kbd></button>
+              <button type="button" role="menuitem" data-mod-run="scale" data-input-twin="modify.scale"><?= Lang::e('model.tool.scale') ?></button>
               <button type="button" role="menuitem" data-mod-run="mirror" data-input-twin="modify.mirror"><?= Lang::e('model.tool.mirror') ?> <kbd>Shift+I</kbd></button>
               <button type="button" role="menuitem" data-mod-run="array" data-input-twin="modify.array"><?= Lang::e('model.tool.array') ?></button>
               <button type="button" role="menuitem" data-mod-run="align" data-input-twin="modify.align"><?= Lang::e('model.tool.align') ?></button>
@@ -409,6 +417,11 @@ $__rvtPreview = $__rvtVer !== '' ? "/assets/vendor/$__rvtLib/$__rvtVer/rvt.js" :
               <button type="button" role="menuitem" data-vis="ghost" title="<?= Lang::e('vis.ghost.title') ?>"><?= Lang::e('vis.ghost') ?> <kbd>T</kbd></button>
               <button type="button" role="menuitem" data-vis="secbox" title="<?= Lang::e('vis.secbox.title') ?>"><?= Lang::e('vis.secbox') ?> <kbd>Shift+X</kbd></button><?php /* i18n-ignore: key names */ ?>
               <hr>
+              <?php /* MW.623: Structure in the 3D view (structure-3d-ui.js) */ ?>
+              <button type="button" role="menuitemradio" aria-checked="true" data-vis-structure="off" title="<?= Lang::e('lb.structure.aria') ?>"><?= Lang::e('lb.structure.label') ?>: <?= Lang::e('lb.structure.off') ?></button>
+              <button type="button" role="menuitemradio" aria-checked="false" data-vis-structure="fade" title="<?= Lang::e('lb.structure.aria') ?>"><?= Lang::e('lb.structure.label') ?>: <?= Lang::e('lb.structure.fade') ?></button>
+              <button type="button" role="menuitemradio" aria-checked="false" data-vis-structure="hide" title="<?= Lang::e('lb.structure.aria') ?>"><?= Lang::e('lb.structure.label') ?>: <?= Lang::e('lb.structure.hide') ?></button>
+              <hr>
               <button type="button" role="menuitem" data-vis="all" title="<?= Lang::e('vis.showall.title') ?>"><?= Lang::e('vis.showall') ?> <kbd>Shift+H</kbd></button><?php /* i18n-ignore: key names */ ?>
               <hr>
               <?php /* Point clouds (0.5 SG.1): bimcraft.js "Point clouds" + cloud-ui.js (its bar is built there). In this menu, so the toolbar keeps its two rows. */ ?>
@@ -420,6 +433,8 @@ $__rvtPreview = $__rvtVer !== '' ? "/assets/vendor/$__rvtLib/$__rvtVer/rvt.js" :
             </div>
           </details>
           <button type="button" class="bc-tool" data-toggle="section" aria-pressed="false" title="<?= Lang::e('ui.section.title') ?>"><i class="bi bi-scissors" aria-hidden="true"></i><span><?= Lang::e('sec.button') ?></span></button>
+          <?php /* Exploded view (0.14 MW.346): explode-ui.js */ ?>
+          <button type="button" class="bc-tool" data-toggle="explode" aria-pressed="false" title="<?= Lang::e('ex.title') ?>"><i class="bi bi-layers" aria-hidden="true"></i><span><?= Lang::e('ex.button') ?></span></button>
           <button type="button" class="bc-tool" data-toggle="walk" aria-pressed="false" title="<?= Lang::e('walk.title') ?>"><i class="bi bi-person-walking" aria-hidden="true"></i><span><?= Lang::e('walk.button') ?></span></button>
           <button type="button" class="bc-tool" data-toggle="measure" aria-pressed="false" title="<?= Lang::e('measure.title') ?>"><i class="bi bi-rulers" aria-hidden="true"></i><span><?= Lang::e('measure.button') ?></span></button>
         </div>
@@ -514,6 +529,17 @@ $__rvtPreview = $__rvtVer !== '' ? "/assets/vendor/$__rvtLib/$__rvtVer/rvt.js" :
       <button type="button" class="bc-tool" data-sec-fill aria-pressed="true" title="<?= Lang::e('sec.fill.title') ?>"><i class="bi bi-square-fill" aria-hidden="true"></i><span><?= Lang::e('sec.fill') ?></span></button>
       <button type="button" class="btn-line btn-sm-cc" data-sec-off><?= Lang::e('color.off') ?></button>
     </div>
+    <?php /* Exploded view (0.14 MW.346): explode-ui.js fills and wires it; viewer3d.js setExplode draws it. */ ?>
+    <div class="bc-explodebar" data-explodebar role="group" aria-label="<?= Lang::e('ex.bar') ?>" hidden>
+      <label><?= Lang::e('ex.slider') ?> <input type="range" min="0" max="100" step="1" value="0" data-ex-range> <output data-ex-pct>0 %</output></label>
+      <label title="<?= Lang::e('ex.gap.title') ?>"><?= Lang::e('ex.gap') ?> <input type="text" class="bc-input" inputmode="decimal" data-ex-gap></label>
+      <label title="<?= Lang::e('ex.walls.title') ?>"><input type="checkbox" data-ex-walls> <?= Lang::e('ex.walls') ?></label>
+      <label title="<?= Lang::e('ex.out.title') ?>"><?= Lang::e('ex.out') ?> <input type="text" class="bc-input" inputmode="decimal" data-ex-out></label>
+      <label title="<?= Lang::e('ex.services.title') ?>"><input type="checkbox" data-ex-services> <?= Lang::e('ex.services') ?></label>
+      <button type="button" class="btn-line btn-sm-cc" data-ex-play><?= Lang::e('ex.play') ?></button>
+      <button type="button" class="btn-plot btn-sm-cc" data-ex-back title="<?= Lang::e('ex.back.title') ?>"><?= Lang::e('ex.back') ?></button>
+      <span class="bc-sub" data-ex-note aria-live="polite"></span>
+    </div>
     <div class="bc-placebar" data-placebar hidden>
       <p class="bc-placebar-what"><span data-place-name></span> <span class="bc-sub" data-place-hint><?= Lang::e('ui.place.hint') ?></span> <span class="bc-sub" data-place-lod aria-live="polite"></span></p>
       <div class="bc-placebar-row">
@@ -537,6 +563,18 @@ $__rvtPreview = $__rvtVer !== '' ? "/assets/vendor/$__rvtLib/$__rvtVer/rvt.js" :
         <button type="button" class="bc-tool" data-display-set="shaded" aria-pressed="false" title="<?= Lang::e('view.display.shaded') ?>" aria-label="<?= Lang::e('view.display.shaded') ?>"><i class="bi bi-hexagon-fill" aria-hidden="true"></i></button>
         <button type="button" class="bc-tool" data-display-set="edges" aria-pressed="true" title="<?= Lang::e('view.display.edges') ?>" aria-label="<?= Lang::e('view.display.edges') ?>"><i class="bi bi-hexagon-half" aria-hidden="true"></i></button>
         <button type="button" class="bc-tool" data-display-set="wireframe" aria-pressed="false" title="<?= Lang::e('view.display.wireframe') ?>" aria-label="<?= Lang::e('view.display.wireframe') ?>"><i class="bi bi-hexagon" aria-hidden="true"></i></button>
+      </div>
+      <?php /* Looks and moods (0.14 MW.353): looks3d.js, viewer3d.js setLook / setTime; ifc-open-ui.js wires them; a saved view keeps both. */ ?>
+      <div class="bc-display-mode bc-looks" role="group" aria-label="<?= Lang::e('view.look') ?>" data-looks>
+        <label class="bc-looks-l"><span><?= Lang::e('view.look') ?></span> <select class="bc-input" data-look-set title="<?= Lang::e('view.look.tip') ?>">
+          <?php foreach (['shaded', 'wireframe', 'hidden', 'clay', 'toon', 'sketch', 'wash', 'water'] as $lk) { ?><option value="<?= $lk ?>"><?= Lang::e('view.look.' . $lk) ?></option><?php } ?>
+        </select></label>
+        <label class="bc-looks-l"><span><?= Lang::e('view.mood') ?></span> <select class="bc-input" data-mood-set title="<?= Lang::e('view.mood.tip') ?>">
+          <?php foreach (['day', 'evening', 'night'] as $md) { ?><option value="<?= $md ?>"><?= Lang::e('view.mood.' . $md) ?></option><?php } ?>
+        </select></label>
+        <label class="bc-looks-l"><span><?= Lang::e('view.time') ?></span> <input type="range" min="0" max="24" step="0.5" value="12" data-time-set aria-label="<?= Lang::e('view.time') ?>"> <output data-time-out>12:00</output></label>
+        <label class="bc-looks-l"><span><?= Lang::e('view.date') ?></span> <input type="date" class="bc-input" data-sun-date title="<?= Lang::e('view.date.tip') ?>" aria-label="<?= Lang::e('view.date') ?>"></label>
+        <output class="bc-looks-sun" data-sun-out aria-live="polite"></output>
       </div>
     </div>
     <?php /* Plan view + model bar (0.5 part 3, track BM): model-ui.js / model-planview.js. Beside the 3D view (Split) or alone (Plan). */ ?>
@@ -651,6 +689,7 @@ $__rvtPreview = $__rvtVer !== '' ? "/assets/vendor/$__rvtLib/$__rvtVer/rvt.js" :
                     <button type="button" class="bc-tool" data-mtool="distribute" aria-pressed="false" title="<?= Lang::e('model.tool.distribute.title') ?>"><i class="bi bi-distribute-horizontal" aria-hidden="true"></i><span><?= Lang::e('model.tool.distribute') ?></span></button>
                     <?php /* Rotate, Mirror, Array, Pin and Unpin (0.12.2 FX.716, modify-ui.js): Shift+R and Shift+I; Pin works on what is picked */ ?>
                     <button type="button" class="bc-tool" data-mtool="rotate" aria-pressed="false" title="<?= Lang::e('model.tool.rotate.title') ?>"><i class="bi bi-arrow-repeat" aria-hidden="true"></i><span><?= Lang::e('model.tool.rotate') ?></span></button>
+                    <button type="button" class="bc-tool" data-mtool="scale" aria-pressed="false" title="<?= Lang::e('model.tool.scale.title') ?>"><i class="bi bi-arrows-angle-expand" aria-hidden="true"></i><span><?= Lang::e('model.tool.scale') ?></span></button>
                     <button type="button" class="bc-tool" data-mtool="mirror" aria-pressed="false" title="<?= Lang::e('model.tool.mirror.title') ?>"><i class="bi bi-symmetry-vertical" aria-hidden="true"></i><span><?= Lang::e('model.tool.mirror') ?></span></button>
                     <button type="button" class="bc-tool" data-mtool="array" aria-pressed="false" title="<?= Lang::e('model.tool.array.title') ?>"><i class="bi bi-grid-3x3-gap" aria-hidden="true"></i><span><?= Lang::e('model.tool.array') ?></span></button>
                     <button type="button" class="bc-tool" data-mod-pin="pin" title="<?= Lang::e('model.tool.pin.title') ?>"><i class="bi bi-pin-angle-fill" aria-hidden="true"></i><span><?= Lang::e('model.tool.pin') ?></span></button>
@@ -674,6 +713,7 @@ $__rvtPreview = $__rvtVer !== '' ? "/assets/vendor/$__rvtLib/$__rvtVer/rvt.js" :
                     <?php /* Equipment with ports and the Connections check (0.7 LC.9, mep-07): mep/equip-ui.js. */ ?>
                     <button type="button" class="bc-tool" data-mtool="equip" aria-pressed="false" title="<?= Lang::e('mep.tool.equip.title') ?>"><i class="bi bi-fan" aria-hidden="true"></i><span><?= Lang::e('mep.tool.equip') ?></span></button>
                     <button type="button" class="bc-tool" data-mep-check title="<?= Lang::e('mep.tool.check.title') ?>"><i class="bi bi-diagram-3" aria-hidden="true"></i><span><?= Lang::e('mep.tool.check') ?></span></button>
+                    <button type="button" class="bc-tool" data-sysb-open title="<?= Lang::e('sysb.tool.title') ?>"><i class="bi bi-diagram-2" aria-hidden="true"></i><span><?= Lang::e('sysb.tool') ?></span></button>
                     <button type="button" class="bc-tool" data-mtool="weld" aria-pressed="false" title="<?= Lang::e('mep.tool.weld.title') ?>"><i class="bi bi-lightning-charge" aria-hidden="true"></i><span><?= Lang::e('mep.tool.weld') ?></span></button>
                     <button type="button" class="bc-tool" data-mep-ductcut title="<?= Lang::e('mep.tool.ductcut.title') ?>"><i class="bi bi-scissors" aria-hidden="true"></i><span><?= Lang::e('mep.tool.ductcut') ?></span></button>
                     <?php /* sg-2461: Build 3D from a CadCraft MEP drawing: mep/from2d-ui.js. */ ?>
@@ -773,6 +813,8 @@ $__rvtPreview = $__rvtVer !== '' ? "/assets/vendor/$__rvtLib/$__rvtVer/rvt.js" :
                     <button type="button" class="bc-tool" data-mtool="dline" aria-pressed="false" title="<?= Lang::e('model.tool.dline.title') ?>"><i class="bi bi-slash-lg" aria-hidden="true"></i><span><?= Lang::e('model.tool.dline') ?></span></button>
                     <button type="button" class="bc-tool" data-mtool="darc" aria-pressed="false" title="<?= Lang::e('model.tool.darc.title') ?>"><i class="bi bi-bezier2" aria-hidden="true"></i><span><?= Lang::e('model.tool.darc') ?></span></button><?php /* MW.562 */ ?>
                     <button type="button" class="bc-tool" data-mtool="dcircle" aria-pressed="false" title="<?= Lang::e('model.tool.dcircle.title') ?>"><i class="bi bi-circle" aria-hidden="true"></i><span><?= Lang::e('model.tool.dcircle') ?></span></button><?php /* MW.562 */ ?>
+                    <button type="button" class="bc-tool" data-mtool="dpsave" aria-pressed="false" title="<?= Lang::e('model.tool.dpsave.title') ?>"><i class="bi bi-bookmark-plus" aria-hidden="true"></i><span><?= Lang::e('model.tool.dpsave') ?></span></button><?php /* MW.562 */ ?>
+                    <button type="button" class="bc-tool" data-mtool="dpiece" aria-pressed="false" title="<?= Lang::e('model.tool.dpiece.title') ?>"><i class="bi bi-boxes" aria-hidden="true"></i><span><?= Lang::e('model.tool.dpiece') ?></span></button><?php /* MW.562 */ ?>
                     <button type="button" class="bc-tool" data-mtool="dpoly" aria-pressed="false" title="<?= Lang::e('model.tool.dpoly.title') ?>"><i class="bi bi-activity" aria-hidden="true"></i><span><?= Lang::e('model.tool.dpoly') ?></span></button>
                     <button type="button" class="bc-tool" data-mtool="drect" aria-pressed="false" title="<?= Lang::e('model.tool.drect.title') ?>"><i class="bi bi-square" aria-hidden="true"></i><span><?= Lang::e('model.tool.drect') ?></span></button>
                     <button type="button" class="bc-tool" data-mtool="dhatch" aria-pressed="false" title="<?= Lang::e('model.tool.dhatch.title') ?>"><i class="bi bi-grid-3x3-gap" aria-hidden="true"></i><span><?= Lang::e('model.tool.dhatch') ?></span></button>
@@ -795,6 +837,10 @@ $__rvtPreview = $__rvtVer !== '' ? "/assets/vendor/$__rvtLib/$__rvtVer/rvt.js" :
                     <?php /* 0.8 EG.37 (spikes_PART_4): walls and doors proposed from the scan's slice; the person keeps what is right */ ?>
                     <button type="button" class="bc-tool" data-scan-propose title="<?= Lang::e('model.scan.propose.title') ?>"><span><?= Lang::e('model.scan.propose') ?></span></button>
                     <div class="bc-scan-list" data-scan-list hidden></div>
+                    <?php /* MW.591: how well the scan backs each recognised wall */ ?>
+                    <button type="button" class="bc-tool" data-evidence-refresh title="<?= Lang::e('evidence.refresh.title') ?>"><span><?= Lang::e('evidence.refresh') ?></span></button>
+                    <button type="button" class="bc-tool" data-evidence-color aria-pressed="false" title="<?= Lang::e('evidence.color.title') ?>"><span><?= Lang::e('evidence.color') ?></span></button>
+                    <ul class="bc-legend" data-evidence-legend hidden></ul>
                   </div>
                 </details>
               </div>
@@ -972,6 +1018,7 @@ $__rvtPreview = $__rvtVer !== '' ? "/assets/vendor/$__rvtLib/$__rvtVer/rvt.js" :
           <label><input type="checkbox" data-res-hwbounds> <?= Lang::e('model.hw.bounds') ?></label></span><?php /* 0.12.1 DOME.21 (half-walls.js) */ ?>
           <span data-res-fence hidden><label><span class="visually-hidden"><?= Lang::e('fence.f.style') ?></span><select class="bc-mb-select field-cc" data-res-flstyle aria-label="<?= Lang::e('fence.f.style') ?>"><?php foreach (['panel', 'rails', 'pickets'] as $__fs): ?><option value="<?= $__fs ?>"><?= Lang::e('fence.o.' . $__fs) ?></option><?php endforeach; ?></select></label>
           <label><span class="visually-hidden"><?= Lang::e('fence.f.terrain') ?></span><select class="bc-mb-select field-cc" data-res-flterrain aria-label="<?= Lang::e('fence.f.terrain') ?>"><?php foreach (['raked', 'stepped'] as $__ft): ?><option value="<?= $__ft ?>"><?= Lang::e('fence.o.' . $__ft) ?></option><?php endforeach; ?></select></label>
+          <label><span class="visually-hidden"><?= Lang::e('fence.f.path') ?></span><select class="bc-mb-select field-cc" data-res-flpath aria-label="<?= Lang::e('fence.f.path') ?>"><?php foreach (['line', 'arc', 'curve'] as $__fp): ?><option value="<?= $__fp ?>"><?= Lang::e('fence.o.' . $__fp) ?></option><?php endforeach; ?></select></label><?php /* MW.377 */ ?>
           <label><span class="visually-hidden"><?= Lang::e('fence.f.type') ?></span><select class="bc-mb-select field-cc" data-res-fltype aria-label="<?= Lang::e('fence.f.type') ?>"><option value=""><?= Lang::e('fence.type.none') ?></option></select></label><input type="file" accept=".json,application/json" data-res-flfile hidden></span><?php /* 0.11 SU.1814b: one element per part, a Library fence type (fence-bim.js placeFenceParts) */ ?>
         </div>
         <div class="bc-modelbar-row" data-mopts="framing" hidden>
@@ -1030,6 +1077,7 @@ $__rvtPreview = $__rvtVer !== '' ? "/assets/vendor/$__rvtLib/$__rvtVer/rvt.js" :
           <label><span class="visually-hidden"><?= Lang::e('res.br.falloff') ?></span><select class="bc-mb-select field-cc" data-res-brfalloff aria-label="<?= Lang::e('res.br.falloff') ?>">
             <option value="bell"><?= Lang::e('res.br.f.bell') ?></option><option value="soft"><?= Lang::e('res.br.f.soft') ?></option><option value="hard"><?= Lang::e('res.br.f.hard') ?></option>
           </select></label>
+          <label class="bc-check"><input type="checkbox" data-res-br3d> <span><?= Lang::e('res.br.3d') ?></span></label>
           <span class="bc-sub" data-res-brtotal aria-live="polite"></span>
           <button type="button" class="btn-line btn-sm-cc" data-res-brdone><?= Lang::e('res.br.done.btn') ?></button>
         </div>
@@ -1063,6 +1111,15 @@ $__rvtPreview = $__rvtVer !== '' ? "/assets/vendor/$__rvtLib/$__rvtVer/rvt.js" :
           <label><span><?= Lang::e('model.dr.scale') ?></span> <input type="text" class="bc-input bc-num" data-dr-scale size="4" value="1"></label>
           <label><input type="checkbox" data-dr-room> <span><?= Lang::e('model.dr.room') ?></span></label>
         </div>
+        <?php /* MW.562: detail pieces (drafting-ui.js): save the selected drafting items under a name, place a saved piece */ ?>
+        <div class="bc-modelbar-row" data-mopts="dpsave" hidden>
+          <label><span><?= Lang::e('model.dp.name') ?></span> <input type="text" class="bc-input" data-dp-name size="16" maxlength="80"></label>
+        </div>
+        <div class="bc-modelbar-row" data-mopts="dpiece" hidden>
+          <label><span><?= Lang::e('model.dp.pick') ?></span> <select class="bc-mb-select field-cc" data-dp-piece></select></label>
+          <label><span><?= Lang::e('model.dp.angle') ?></span> <input type="text" class="bc-input bc-num" data-dp-angle size="5" value="0"></label>
+          <label><input type="checkbox" data-dp-mirror> <span><?= Lang::e('model.dp.mirror') ?></span></label>
+        </div>
         <div class="bc-modelbar-row" data-mopts="dmask" hidden><?php /* MW.236: a masking region, with or without its edge (drafting-ui.js) */ ?>
           <label><input type="checkbox" data-dr-edge checked> <span><?= Lang::e('model.dr.edge') ?></span></label>
         </div>
@@ -1091,6 +1148,11 @@ $__rvtPreview = $__rvtVer !== '' ? "/assets/vendor/$__rvtLib/$__rvtVer/rvt.js" :
           <label><span class="visually-hidden"><?= Lang::e('model.ramp.shape') ?></span><select class="bc-mb-select field-cc" data-ramp-shape aria-label="<?= Lang::e('model.ramp.shape') ?>">
             <option value="straight"><?= Lang::e('model.ramp.shape.straight') ?></option><option value="curved"><?= Lang::e('model.ramp.shape.curved') ?></option>
           </select></label><?php /* 0.12.1 DOME.13 */ ?>
+          <label><span class="visually-hidden"><?= Lang::e('model.ramp.kind') ?></span><select class="bc-mb-select field-cc" data-ramp-kind aria-label="<?= Lang::e('model.ramp.kind') ?>">
+            <option value="wheelchair"><?= Lang::e('model.ramp.kind.wheelchair') ?></option><option value="driveway"><?= Lang::e('model.ramp.kind.driveway') ?></option><option value=""><?= Lang::e('model.ramp.kind.plain') ?></option>
+          </select></label><label><span class="visually-hidden"><?= Lang::e('model.ramp.rules') ?></span><select class="bc-mb-select field-cc" data-ramp-rules aria-label="<?= Lang::e('model.ramp.rules') ?>">
+            <option value="us"><?= Lang::e('model.ramp.rules.us') ?></option><option value="intl"><?= Lang::e('model.ramp.rules.intl') ?></option><option value="own"><?= Lang::e('model.ramp.rules.own') ?></option>
+          </select></label><?php /* 0.14 MW.344 */ ?>
           <label hidden><span class="visually-hidden"><?= Lang::e('model.ramp.dir') ?></span><select class="bc-mb-select field-cc" data-ramp-dir aria-label="<?= Lang::e('model.ramp.dir') ?>">
             <option value="pointer"><?= Lang::e('model.ramp.dir.pointer') ?></option><option value="ccw"><?= Lang::e('model.ramp.dir.ccw') ?></option><option value="cw"><?= Lang::e('model.ramp.dir.cw') ?></option>
           </select></label>
@@ -1115,6 +1177,7 @@ $__rvtPreview = $__rvtVer !== '' ? "/assets/vendor/$__rvtLib/$__rvtVer/rvt.js" :
           <label><span class="visually-hidden"><?= Lang::e('mep.class') ?></span><select class="bc-mb-select field-cc" data-mep-cls aria-label="<?= Lang::e('mep.class') ?>"></select></label>
           <label><span class="visually-hidden"><?= Lang::e('mep.size') ?></span><select class="bc-mb-select field-cc" data-mep-size aria-label="<?= Lang::e('mep.size') ?>"></select></label>
           <label><span><?= Lang::e('mep.z.short') ?></span> <input type="text" class="bc-input bc-num" data-mep-z size="6" aria-label="<?= Lang::e('mep.z') ?>"></label>
+          <button type="button" class="btn-line btn-sm-cc" data-mep-vert aria-pressed="false" title="<?= Lang::e('mep.p3.vert.title') ?>"><?= Lang::e('mep.p3.vert') ?></button><button type="button" class="btn-line btn-sm-cc" data-mep-conn aria-pressed="false" title="<?= Lang::e('mep.p3.conn.title') ?>"><?= Lang::e('mep.p3.conn') ?></button><?php /* FX.1078: the next leg goes up or down (3D view; key V) */ ?>
           <label><span><?= Lang::e('mep.slope') ?></span> <input type="text" class="bc-input bc-num" data-mep-slope size="7"></label>
           <button type="button" class="btn-line btn-sm-cc" data-pspec-open title="<?= Lang::e('mep.spec.tool.title') ?>"><?= Lang::e('mep.spec.tool') ?></button>
           <?php /* 0.8 IND.4: PCF piping component files (mep/pcf-ui.js). */ ?>
@@ -1127,6 +1190,7 @@ $__rvtPreview = $__rvtVer !== '' ? "/assets/vendor/$__rvtLib/$__rvtVer/rvt.js" :
           <label><span><?= Lang::e('model.ot.w') ?></span> <input type="text" class="bc-input bc-num" data-mep-w size="5" aria-label="<?= Lang::e('mep.width') ?>"></label>
           <label><span><?= Lang::e('model.ot.h') ?></span> <input type="text" class="bc-input bc-num" data-mep-h size="5" aria-label="<?= Lang::e('mep.height') ?>"></label>
           <label><span><?= Lang::e('mep.z.short') ?></span> <input type="text" class="bc-input bc-num" data-mep-dz size="6" aria-label="<?= Lang::e('mep.z') ?>"></label>
+          <button type="button" class="btn-line btn-sm-cc" data-mep-vert aria-pressed="false" title="<?= Lang::e('mep.p3.vert.title') ?>"><?= Lang::e('mep.p3.vert') ?></button><button type="button" class="btn-line btn-sm-cc" data-mep-conn aria-pressed="false" title="<?= Lang::e('mep.p3.conn.title') ?>"><?= Lang::e('mep.p3.conn') ?></button><?php /* FX.1078: the next leg goes up or down (3D view; key V) */ ?>
           <label><span><?= Lang::e('mep.airflow') ?></span> <input type="text" class="bc-input bc-num" data-mep-flow size="5"> <span class="bc-sub" data-mep-flowunit></span></label>
           <label><span><?= Lang::e('mep.rate') ?></span> <input type="text" class="bc-input bc-num" data-mep-rate size="5"> <span class="bc-sub" data-mep-rateunit></span></label>
           <button type="button" class="btn-line btn-sm-cc" data-mep-sizeit title="<?= Lang::e('mep.sizeit.title') ?>"><?= Lang::e('mep.sizeit') ?></button>
@@ -1159,6 +1223,7 @@ $__rvtPreview = $__rvtVer !== '' ? "/assets/vendor/$__rvtLib/$__rvtVer/rvt.js" :
           <label><span><?= Lang::e('site.sc.name') ?></span> <input type="text" class="bc-input" data-sc-bname size="14" maxlength="120"></label>
           <label><span><?= Lang::e('site.sc.ref') ?></span> <input type="text" class="bc-input" data-sc-bref size="10" maxlength="120" title="<?= Lang::e('site.sc.ref.title') ?>"></label>
           <button type="button" class="btn-line btn-sm-cc" data-sc-setbacks><?= Lang::e('site.sc.sb.open') ?></button>
+          <button type="button" class="btn-line btn-sm-cc" data-sl-open title="<?= Lang::e('site.sl.open.title') ?>"><?= Lang::e('site.sl.open') ?></button>
         </div>
         <div class="bc-modelbar-row" data-mopts="servitude" hidden>
           <label><span class="visually-hidden"><?= Lang::e('site.sc.kind') ?></span><select class="bc-mb-select field-cc" data-sc-kind aria-label="<?= Lang::e('site.sc.kind') ?>"></select></label>
@@ -1258,6 +1323,11 @@ $__rvtPreview = $__rvtVer !== '' ? "/assets/vendor/$__rvtLib/$__rvtVer/rvt.js" :
           <label><span><?= Lang::e('model.rotate.angle') ?></span> <input type="text" class="bc-input bc-num" data-rot-angle size="6" inputmode="decimal" placeholder="90" aria-label="<?= Lang::e('model.rotate.angle') ?>"></label>
           <button type="button" class="btn-line btn-sm-cc" data-rot-apply title="<?= Lang::e('model.rotate.angle.title') ?>"><?= Lang::e('model.rotate.apply') ?></button>
         </div>
+        <div class="bc-modelbar-row" data-mopts="scale" hidden>
+          <button type="button" class="btn-line btn-sm-cc" data-mod-copy="scale" aria-pressed="false" title="<?= Lang::e('model.scale.copy.title') ?>"><?= Lang::e('model.move.copy') ?></button>
+          <label><span><?= Lang::e('model.scale.factor') ?></span> <input type="text" class="bc-input bc-num" data-scale-factor size="6" inputmode="decimal" placeholder="2" aria-label="<?= Lang::e('model.scale.factor') ?>"></label>
+          <button type="button" class="btn-line btn-sm-cc" data-scale-apply title="<?= Lang::e('model.scale.apply.title') ?>"><?= Lang::e('model.scale.apply') ?></button>
+        </div>
         <div class="bc-modelbar-row" data-mopts="mirror" hidden>
           <button type="button" class="btn-line btn-sm-cc" data-mod-copy="mirror" aria-pressed="true" title="<?= Lang::e('model.mirror.copy.title') ?>"><?= Lang::e('model.move.copy') ?></button>
           <span class="bc-sub"><?= Lang::e('model.mirror.axis.note') ?></span>
@@ -1274,8 +1344,9 @@ $__rvtPreview = $__rvtVer !== '' ? "/assets/vendor/$__rvtLib/$__rvtVer/rvt.js" :
         </div>
         <div class="bc-modelbar-row" data-mopts="column" hidden>
           <label><span class="visually-hidden"><?= Lang::e('model.col.shape') ?></span><select class="bc-mb-select field-cc" data-col-shape aria-label="<?= Lang::e('model.col.shape') ?>">
-            <option value="rect"><?= Lang::e('model.col.rect') ?></option><option value="round"><?= Lang::e('model.col.round') ?></option><option value="steel"><?= Lang::e('struct.col.steel') ?></option>
+            <option value="rect"><?= Lang::e('model.col.rect') ?></option><option value="round"><?= Lang::e('model.col.round') ?></option><option value="steel"><?= Lang::e('struct.col.steel') ?></option><option value="profile"><?= Lang::e('struct.profile.drawn') ?></option>
           </select></label>
+          <label hidden><span class="visually-hidden"><?= Lang::e('struct.profile.pick') ?></span><select class="bc-mb-select field-cc" data-col-profile aria-label="<?= Lang::e('struct.profile.pick') ?>"></select></label>
           <?php /* 0.12 FX.478: a steel section (family, then size), the material of a rectangular or round column, and the base offset */ ?>
           <label hidden><span class="visually-hidden"><?= Lang::e('struct.section.family') ?></span><select class="bc-mb-select field-cc" data-col-family aria-label="<?= Lang::e('struct.section.family') ?>"></select></label>
           <label hidden><span class="visually-hidden"><?= Lang::e('struct.section') ?></span><select class="bc-mb-select field-cc" data-col-section aria-label="<?= Lang::e('struct.section') ?>"></select></label>
@@ -1297,8 +1368,9 @@ $__rvtPreview = $__rvtVer !== '' ? "/assets/vendor/$__rvtLib/$__rvtVer/rvt.js" :
             <option value="line"><?= Lang::e('struct.beam.shape.line') ?></option><option value="arc"><?= Lang::e('struct.beam.shape.arc') ?></option>
           </select></label>
           <label><span class="visually-hidden"><?= Lang::e('struct.beam.kind') ?></span><select class="bc-mb-select field-cc" data-beam-kind aria-label="<?= Lang::e('struct.beam.kind') ?>">
-            <option value="concrete"><?= Lang::e('struct.beam.concrete') ?></option><option value="steel"><?= Lang::e('struct.beam.steel') ?></option><option value="timber"><?= Lang::e('struct.beam.timber') ?></option>
+            <option value="concrete"><?= Lang::e('struct.beam.concrete') ?></option><option value="steel"><?= Lang::e('struct.beam.steel') ?></option><option value="timber"><?= Lang::e('struct.beam.timber') ?></option><option value="profile"><?= Lang::e('struct.profile.drawn') ?></option>
           </select></label>
+          <label hidden><span class="visually-hidden"><?= Lang::e('struct.profile.pick') ?></span><select class="bc-mb-select field-cc" data-beam-profile aria-label="<?= Lang::e('struct.profile.pick') ?>"></select></label>
           <label hidden><span class="visually-hidden"><?= Lang::e('struct.section.family') ?></span><select class="bc-mb-select field-cc" data-beam-family aria-label="<?= Lang::e('struct.section.family') ?>"></select></label>
           <label hidden><span class="visually-hidden"><?= Lang::e('struct.section') ?></span><select class="bc-mb-select field-cc" data-beam-section aria-label="<?= Lang::e('struct.section') ?>"></select></label>
           <label><span><?= Lang::e('model.ot.w') ?></span> <input type="text" class="bc-input bc-num" data-beam-width size="7" aria-label="<?= Lang::e('model.col.width') ?>"></label>
@@ -1347,6 +1419,7 @@ $__rvtPreview = $__rvtVer !== '' ? "/assets/vendor/$__rvtLib/$__rvtVer/rvt.js" :
           <option value="made"><?= Lang::e('res.sh.which.made') ?></option><option value="own"><?= Lang::e('res.sh.which.own') ?></option>
         </select></label>
         <label><span><?= Lang::e('res.sh.paper') ?></span> <select class="bc-mb-select field-cc" data-res-shpaper>
+          <!-- i18n-ignore: ANSI C, D and E are the standard names of those paper sizes -->
           <option value="letter"><?= Lang::e('res.sh.paper.letter') ?></option><option value="tabloid"><?= Lang::e('res.sh.paper.tabloid') ?></option><option value="archd"><?= Lang::e('res.sh.paper.archd') ?></option><option value="ansic">ANSI C</option><option value="ansid">ANSI D</option><option value="ansie">ANSI E</option><option value="a3">A3</option><option value="a1">A1</option>
         </select></label>
         <button type="button" class="btn-plot btn-sm-cc" data-res-shpdf><i class="bi bi-download" aria-hidden="true"></i> <?= Lang::e('res.sh.pdf') ?></button>
@@ -1455,11 +1528,7 @@ $__rvtPreview = $__rvtVer !== '' ? "/assets/vendor/$__rvtLib/$__rvtVer/rvt.js" :
       </details>
       <noscript><p class="bc-noscript"><?= Lang::e('ui.noscript') ?></p></noscript>
       </div>
-      <?php /* 0.12 FX.666 (m-1711): with the start card put away ("Don't show this again" or its x) the empty stage still offers New building and Open (bimcraft.css shows it only then) */ ?>
-      <p class="bc-empty-min" data-empty-min data-helper>
-        <button type="button" class="btn-line btn-sm-cc" data-new><i class="bi bi-building-add" aria-hidden="true"></i> <?= Lang::e('new.button') ?></button>
-        <button type="button" class="btn-line btn-sm-cc" data-pick><i class="bi bi-folder2-open" aria-hidden="true"></i> <?= Lang::e('ui.tb.file.open') ?></button>
-      </p>
+      <?php /* 2026-12-12 (owner): with the start card put away (its x or "Don't show this again") the empty stage shows NOTHING: no New building / Open stand-ins (FX.666 had them); File, the top-left Open and the ribbon start and open files. */ ?>
     </div>
 
     <p class="bc-status" role="status" aria-live="polite" data-status></p>

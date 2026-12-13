@@ -8,7 +8,9 @@ import { PSETS } from './ifc-place.js';
 import { el } from './ui-util.js';
 import { t } from './i18n.js';
 import { spellable } from './spelling.js';   // MW.404
+import { cutPriorityBlock } from './cut-priority-ui.js';
 import { isWeld, weldJoins } from './ifc-welds.js';
+import { NUMBER_PSET } from './element-numbers.js';   // MW.492
 import { propSearchBar, mountPropSearchKey, mountToolSearch } from './props-search-ui.js';   // MW.76
 
 /** MW.404: free text (name, description, comments) is checked as you type; a mark, tag, reference, code, number or unit is not. */
@@ -78,8 +80,11 @@ export function mountPropsPanel(ctx) {
     // 0.8 PANEL-COMPACT: where the shell has the shared property grid, the element's attributes and property sets are its rows
     // (category = the property set; the same editor calls, so one undo step and copy-on-write exactly as the form below).
     const grid = window.ccPropGrid ? propsGrid(id, p, label, edited) : null;
+    // MW.492: the element number, read only (a hand-typed number could repeat another; the file numbers again if it ever does)
+    const num = p.sets.find((x) => x.name === NUMBER_PSET)?.rows.find((r) => r.name === 'Number')?.value;
+    const numberBlock = num ? el('dl', { className: 'bc-dl bc-elnum', 'data-element-number': String(num) }, ctx.copyRow(t('prop.elnum'), String(num))) : null;
     const sets = grid ? [] : p.sets.map((s, i) => {
-      const dl = el('dl', { className: 'bc-dl' }, s.rows.map((r) => r.edit
+      const dl = el('dl', { className: 'bc-dl' }, s.rows.map((r) => r.edit && s.name !== NUMBER_PSET
         ? editableRow(r.name, r.value, edited.has('p|' + r.edit.setName + '|' + r.name), { valueType: r.edit.valueType }, (v) => {
             ST.editor.setProperty(id, r.edit, lengthToFile(r, p, v));
             ctx.tagLast(label);
@@ -94,8 +99,10 @@ export function mountPropsPanel(ctx) {
       grid ? grid.search : null,   // MW.76: the search box is the first thing in the panel
       el('p', { className: 'bc-prop-cls' }, p.cls.replace(/^Ifc/, '')),
       el('p', { className: 'bc-prop-name' }, p.name || t('prop.unnamed')),
+      numberBlock,
       libraryBlock(id, p),
       weldBlock(id, p),
+      cutPriorityBlock({ editor: () => ST.editor, id, cls: p.cls, afterEdit, status }),   // 0.14 MW.495
       el('p', { className: 'bc-edit-hint' }, t('prop.edit.hint')),
       ctx.copyAllBar(p, ST.ifcName),
       grid ? grid.node : basics, ...sets].filter(Boolean));
@@ -105,7 +112,9 @@ export function mountPropsPanel(ctx) {
     ST.reportAsUi?.decorate(ui.props, id, p);   // 0.9 D8.12-C: Report as another IFC class (report-as.js)
     if (ST.editor) ST.classifyUi?.decorate(ui.props, [id]);   // 0.10 BK.94: Uniclass / OmniClass / UniFormat codes (classify-ui.js)
     if (ST.editor) ST.verifyUi?.decorate(ui.props, [id]);
+    if (ST.editor) ST.evidenceUi?.decorate(ui.props, [id]);   // MW.591
     if (ST.editor) ST.purchaseUi?.decorate(ui.props, [id]);   // 0.12 SU.1813: Properties › Purchase
+    if (ST.editor) ST.ownUi?.decorate(ui.props, [id]);   // 0.14 MW.497: property sets of your own
     if (ST.editor) ST.lodUi?.decorate(ui.props, [id]);   // 0.10 bim-lod-10   // 0.10 BK.64 / BK.49: the verification state (verify-ui.js)
     syncEdit();
     ST.workspace?.propertiesChanged();
@@ -132,7 +141,7 @@ export function mountPropsPanel(ctx) {
     const byId = new Map();
     p.sets.forEach((s, si) => s.rows.forEach((r, ri) => {
       const rid = 'p:' + si + ':' + ri;
-      if (!r.edit) { ro(rid, s.name, r.name, r.value); return; }
+      if (!r.edit || s.name === NUMBER_PSET) { ro(rid, s.name, r.name, r.value); return; }   // MW.492: the number is never typed over
       const vt = r.edit.valueType, shown = str(r.value);
       byId.set(rid, r);
       if (vt === 'IFCBOOLEAN' || vt === 'IFCLOGICAL') {

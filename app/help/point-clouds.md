@@ -38,7 +38,7 @@ When the file does not say its units, BimCraft reads meters and offers {{ui:Unit
 
 ## Crop the cloud to a box
 
-A box round the scan hides every point outside it, so you can look at one room or one plant area. The box is not drawn into the model and the file is never changed.
+A box round the scan hides every point outside it, so you can look at one room or one plant area. The box is not drawn into the model. It is kept in the project file with the scan's name, so another computer that opens the file and the same scan gets the box, and every change to it is a step of the main {{ui:Undo}} and {{ui:Redo}}.
 
 1. In the bar, click {{ui:Crop box}}. A box is made round the whole cloud, with a grip on each face and a ring on the ground.
 2. Drag a face grip to move that face; the points beyond it go. Drag the knob on the ring to turn the box about the vertical. Under {{ui:Box numbers}}, type the length, width and height, the middle, and the turn instead.
@@ -46,7 +46,7 @@ A box round the scan hides every point outside it, so you can look at one room o
 4. {{ui:Hide inside}} shows the opposite: everything except what is in the box (to look past a wall of clutter). Clear {{ui:On}} to see the whole cloud without losing the box.
 5. {{ui:Undo}} steps back one change; each drag, typed number or button is one step. {{ui:Reset}} takes the box away.
 
-Measure never snaps to a hidden point. A slice and a box together keep what is in both. The box lives in the model's coordinates, so it stays put if you turn the scan or choose another Place. Each saved 3D view keeps its own box (see Views); the box you last used is also remembered for the scan's file name in this browser. The box turns about the vertical only.
+Measure never snaps to a hidden point. A slice and a box together keep what is in both, and the plan's slice (the dots at the cut height) is cut by the box too. The box lives in the model's coordinates, so it stays put if you turn the scan or choose another Place. Each saved 3D view keeps its own box (see Views); a box an older version kept in this browser is moved into the project file the first time you open the scan. Not done yet: the plan slice is not printed on sheets or PDFs at all, and a 3D view cannot be placed on a sheet, so a box has nothing to clip there; several clouds with different boxes in one view are untested. The box turns about the vertical only.
 
 ## Trace the as-built lines
 

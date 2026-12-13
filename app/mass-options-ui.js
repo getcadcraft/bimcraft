@@ -12,8 +12,9 @@
 import { el } from './ui-util.js';
 import { t } from './i18n.js';
 import { ModelWriter } from './model-write.js';
-import { fmtArea, fmtVolMm3, getDisplayUnits } from './model-units.js';
-import { readOptionSets, addMassOption, addMassOptions, specOf, setCurrentOption, renameOption, removeMassOption, developOption, DEFAULT_SET } from './mass-options.js';
+import { fmtArea, fmtVolMm3, fmtLen, parseLen, getDisplayUnits } from './model-units.js';
+import { moveFace, pullBlock, pushRegion, faceCount, bodiesOf } from './mass-faces.js';   // 0.14 MW.594
+import { reshapeOption, solidOf, readOptionSets, addMassOption, addMassOptions, specOf, setCurrentOption, renameOption, removeMassOption, developOption, DEFAULT_SET } from './mass-options.js';
 import { developMass } from './model-site-mass.js';
 
 const HIDE_KEY = 'bimcraft.massopt.hide';
@@ -23,7 +24,7 @@ export function mountMassOptions(host) {
   if (!anchor) return null;
   const box = el('div', { className: 'bc-massopt', 'data-massopt': '' });
   anchor.after(box);
-  const S = { sets: [], rename: '', hide: false, setName: '' };
+  const S = { sets: [], rename: '', hide: false, setName: '', faces: '', face: 'top' };
   try { S.hide = localStorage.getItem(HIDE_KEY) === '1'; } catch (e) { S.hide = false; }
   const ed = () => host.editor();
   const W = () => { const e = ed(); return e ? new ModelWriter(e.W, e.api, e.mid) : null; };
@@ -65,6 +66,28 @@ export function mountMassOptions(host) {
     if (!specs.length) { host.status(t('massopt.file.none', { file: file.name }), true); return; }
     run(addMassOptions(specs), t('massopt.file.label', { file: file.name }), t('massopt.file.done', { n: specs.length, file: file.name }));
   }
+  /** 0.14 MW.594: push and pull the faces of the option by typed distances (the 3D drag is not built yet). */
+  function facesPanel(o) {
+    const solid = solidOf(o), main = bodiesOf(solid)[0], n = faceCount(main), U = getDisplayUnits();
+    const inp = (attr, label, val) => { const i = el('input', { className: 'bc-input', value: val, ['data-massface-' + attr]: '', 'aria-label': label, size: 10 }); return el('label', { className: 'bc-4d-grouplabel' }, el('span', {}, label), i); };
+    const sel = el('select', { className: 'bc-input', 'data-massface-face': '', 'aria-label': t('massopt.faces.face') }, ['top', 'bottom', ...Array.from({ length: n - 2 }, (_, i) => i)].map((f) => el('option', { value: String(f), selected: String(f) === String(S.face) }, f === 'top' ? t('massopt.faces.top') : f === 'bottom' ? t('massopt.faces.bottom') : t('massopt.faces.side', { n: f + 1 }))));
+    sel.addEventListener('change', () => { S.face = sel.value; });
+    const d = inp('dist', t('massopt.faces.dist'), fmtLen(1000, U)), u0 = inp('u0', t('massopt.faces.from'), fmtLen(0, U)), wd = inp('w', t('massopt.faces.width'), fmtLen(1000, U)), v1 = inp('h', t('massopt.faces.high'), '');
+    const val = (box) => parseLen(box.querySelector('input').value, U);
+    const face = () => (/^\d+$/.test(sel.value) ? Number(sel.value) : sel.value);
+    const side = () => { const f = face(); if (typeof f !== 'number') throw Object.assign(new Error('model.err.massface.face'), { key: 'model.err.massface.face' }); return f; };
+    const go = (make, label) => { try { const dist = val(d); if (!Number.isFinite(dist)) throw Object.assign(new Error('model.err.massface.dist'), { key: 'model.err.massface.dist' }); run(reshapeOption(o.guid, make(dist)), label, t('massopt.faces.done', { name: o.option })); } catch (err) { say(err); } };
+    const keepRest = (p) => (solid.bodies ? { bodies: [p, ...solid.bodies.slice(1)] } : p);   // the pulled blocks stay
+    const region = () => ({ u0: val(u0), u1: val(u0) + val(wd), v0: 0, v1: Number.isFinite(val(v1)) && v1.querySelector('input').value.trim() ? val(v1) : undefined });
+    const btn = (attr, key, fn) => el('button', { type: 'button', className: 'btn-line btn-sm-cc', [attr]: '', onClick: fn }, t(key));
+    return el('div', { className: 'bc-massopt-faces', 'data-massopt-facespanel': o.guid }, el('h4', { className: 'bc-massopt-set' }, t('massopt.faces.title', { name: o.option })), el('p', { className: 'bc-muted' }, t('massopt.faces.intro')),
+      el('label', { className: 'bc-4d-grouplabel' }, el('span', {}, t('massopt.faces.face')), sel), d,
+      el('div', { className: 'bc-find-row' }, btn('data-massface-move', 'massopt.faces.move', () => go((x) => keepRest(moveFace(solid.bodies ? solid.bodies[0] : solid, face(), x)), t('massopt.faces.label', { name: o.option })))),
+      el('p', { className: 'bc-muted' }, t('massopt.faces.region')), u0, wd, v1,
+      el('div', { className: 'bc-find-row' },
+        btn('data-massface-pull', 'massopt.faces.pull', () => go((x) => { const s = side(), g = region(), r = pullBlock(solid.bodies ? solid.bodies[0] : solid, s, g, x); return solid.bodies ? { bodies: [...solid.bodies.slice(0, 1).map(() => r.bodies[0]), ...solid.bodies.slice(1), ...r.bodies.slice(1)] } : r; }, t('massopt.faces.pulllabel', { name: o.option }))),
+        btn('data-massface-push', 'massopt.faces.push', () => go((x) => { const s = side(), g = region(); return keepRest(pushRegion(solid.bodies ? solid.bodies[0] : solid, s, g, Math.abs(x))); }, t('massopt.faces.pushlabel', { name: o.option })))));
+  }
   function row(o) {
     const name = S.rename === o.guid
       ? (() => { const i = el('input', { className: 'bc-input', value: o.option, maxLength: 80, 'data-massopt-name': '', 'aria-label': t('massopt.rename') }); const go = () => { const v = i.value.trim(); S.rename = ''; if (v && v !== o.option) run(renameOption(o.guid, { name: v }), t('massopt.rename.label', { name: v })); else render(); }; i.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); go(); } else if (ev.key === 'Escape') { S.rename = ''; render(); } }); i.addEventListener('blur', go); setTimeout(() => i.focus(), 0); return i; })()
@@ -78,6 +101,7 @@ export function mountMassOptions(host) {
         b('massopt.rename', 'data-massopt-rename', () => { S.rename = o.guid; render(); }),
         // a mass whose building has exactly its floors as storeys (a CivilCraft site study) is developed the 0.7 way; a kept option gets the levels it needs
         b('massopt.develop', 'data-massopt-develop', () => run(o.storeys.length === o.floors ? developMass({ guid: o.guid }) : developOption(o.guid), t('mass.develop.label', { name: o.option }), t('massopt.developed', { name: o.option }))),
+        b('massopt.faces', 'data-massopt-faces', () => { S.faces = S.faces === o.guid ? '' : o.guid; S.face = 'top'; render(); }),   // 0.14 MW.594
         b('appr.open.row', 'data-massopt-appraise', () => window.bimcraftAppraisal?.open('opt:' + o.guid)),   // 0.14 MW.132
         b('massopt.remove', 'data-massopt-remove', () => run(removeMassOption(o.guid), t('massopt.remove.label', { name: o.option })))));
   }
@@ -98,6 +122,7 @@ export function mountMassOptions(host) {
       kids.push(el('div', { className: 'bc-massopt-scroll' }, el('table', { className: 'bc-massopt-table' },
         el('thead', {}, el('tr', {}, ...['option', 'floors', 'foot', 'gross', 'volume'].map((k) => el('th', { scope: 'col' }, t('massopt.col.' + k))), el('th', {}, ''))),
         el('tbody', {}, s.options.map((o) => row(o))))));
+      for (const o of s.options) if (S.faces === o.guid) kids.push(facesPanel(o));
       if (!s.options.some((o) => o.current)) kids.push(el('p', { className: 'bc-muted' }, t('massopt.nocurrent')));
     }
     if (S.sets.some((s) => s.options.length > 1)) {

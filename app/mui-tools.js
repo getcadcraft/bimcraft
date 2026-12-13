@@ -6,7 +6,7 @@
  */
 import { isDraftingId } from './drafting-views.js';   // MW.236
 /** MW.236: what works on a page with no model: selecting, drafting, drawn dimensions and text, measuring. */
-export const DRAFTING_TOOLS = ['select', 'dline', 'darc', 'dcircle', 'dpoly', 'drect', 'dhatch', 'dmask', 'dmove', 'dimPts', 'dimChain', 'dimAngle', 'noteText', 'noteLeader', 'pmeasure', 'pens'];
+export const DRAFTING_TOOLS = ['select', 'dline', 'darc', 'dcircle', 'dpoly', 'drect', 'dhatch', 'dmask', 'dmove', 'dpsave', 'dpiece', 'dimPts', 'dimChain', 'dimAngle', 'noteText', 'noteLeader', 'pmeasure', 'pens'];
 import { t } from './i18n.js';
 import { topLevelChoices, wallTypes, typeName, typeThickness, wallType } from './model-walls.js';
 import { el } from './ui-util.js';

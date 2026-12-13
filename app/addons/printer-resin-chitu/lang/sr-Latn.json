@@ -3,6 +3,7 @@
   "@name": "Srpski (latinica)",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Chitubox CBDDLP i CTB (verzije 2 do 5)",
+  "open": "Chitubox CBDDLP i CTB datoteke",
   "opt.aa": "Nivoi izglađivanja ivica",
   "opt.aa.1": "1 (nema)",
   "opt.aa.2": "2",

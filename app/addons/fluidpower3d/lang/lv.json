@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "Šļūtenei {tag} nav darba spiediena; nominālā spiediena pārbaude nav veikta.",
   "fp3d.hose.overRated": "Šļūtene {tag} strādā pie {work} bar, kas ir virs tās nominālā {rated} bar.",
   "fp3d.hose.stroke": "Šļūtene {tag} neiztur cilindra stāvoklī {where}: {why}.",
+  "fp3d.hose.strokebtn": "Pārbaudīt gājienu",
+  "fp3d.hose.stroketip": "Pārbaudiet šo šļūteni ar ievilktu, pusceļā izvirzītu un pilnībā izvirzītu cilindru.",
   "fp3d.hose.tooShort": "Šļūtene {tag} ir par īsu, lai sasniegtu: īsākais garums ir {need} mm, bet pieprasīti {have} mm.",
   "fp3d.hose.twist": "Šļūtene {tag} ir savīta: abi galējie savienojumi ir pagriezti par {angle} grādiem ap šļūteni.",
   "fp3d.hose.unknownFitting": "Galējais savienojums „{id}” nav tabulā.",

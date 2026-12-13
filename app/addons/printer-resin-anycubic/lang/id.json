@@ -3,6 +3,7 @@
   "@name": "Bahasa Indonesia",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX dan PWS",
+  "open": "File Anycubic PWMX dan PWS",
   "opt.flip": "Cerminkan gambar",
   "opt.flip.off": "Tidak",
   "opt.flip.on": "Ya, kiri ke kanan",

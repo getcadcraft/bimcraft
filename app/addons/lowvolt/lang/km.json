@@ -189,6 +189,7 @@
   "lowvolt.read.none": "មិនបានពិនិត្យធៀបនឹងស្តង់ដារ",
   "lowvolt.read.secondary": "អានក្នុងឯកសារដែលសម្រង់វា មិនមែនក្នុងស្តង់ដារទេ",
   "lowvolt.read.primary": "អានក្នុងស្តង់ដារ",
+  "lowvolt.read.standard": "អានក្នុងស្តង់ដារ",
   "lowvolt.col.board": "ប្រអប់",
   "lowvolt.col.number": "លេខ",
   "lowvolt.col.name": "សៀគ្វី",

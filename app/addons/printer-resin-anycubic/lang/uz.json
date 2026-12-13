@@ -3,6 +3,7 @@
   "@name": "Oʻzbekcha",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX va PWS",
+  "open": "Anycubic PWMX va PWS fayllari",
   "opt.flip": "Tasvirni aks ettirish",
   "opt.flip.off": "Yoʻq",
   "opt.flip.on": "Ha, chapdan oʻngga",

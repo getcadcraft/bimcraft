@@ -240,7 +240,7 @@ export function mountCalcBlocks({ D, draw, status, icon, L, parse, dialog, btn, 
     const showPreview = () => {
       let calc;
       try { calc = run(text.value); } catch (e) { calc = { rows: [], error: String(e.message || e) }; }
-      if (calc.error === 'no engine') calc = { rows: calc.rows, error: t('sheet.calc.noengine') };
+      if (calc.error === 'no engine') calc = { rows: calc.rows, error: t('sheet.calc.noengine') };   // i18n-ignore: error code compared with the engine result, worded through t on this line
       const lay = layOutCalc({ name: name.value.trim() }, calc, { width: CALC_W });
       const h = lay.height + 4, w = CALC_W + 2;
       const svg = document.createElementNS(NS, 'svg');

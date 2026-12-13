@@ -189,6 +189,7 @@
   "lowvolt.read.none": "با استاندارد بررسی نشده است",
   "lowvolt.read.secondary": "از مقاله‌ای که آن را نقل می‌کند خوانده شده، نه از خود استاندارد",
   "lowvolt.read.primary": "از خود استاندارد خوانده شده",
+  "lowvolt.read.standard": "از خود استاندارد خوانده شده",
   "lowvolt.col.board": "تابلو",
   "lowvolt.col.number": "شماره",
   "lowvolt.col.name": "مدار",

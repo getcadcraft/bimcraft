@@ -189,6 +189,7 @@
   "lowvolt.read.none": "no comprovat amb la norma",
   "lowvolt.read.secondary": "llegit en un document que el cita, no a la norma",
   "lowvolt.read.primary": "llegit a la norma",
+  "lowvolt.read.standard": "llegit a la norma",
   "lowvolt.col.board": "Quadre",
   "lowvolt.col.number": "Núm.",
   "lowvolt.col.name": "Circuit",

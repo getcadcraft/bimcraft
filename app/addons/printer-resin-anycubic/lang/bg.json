@@ -3,6 +3,7 @@
   "@name": "Български",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX и PWS",
+  "open": "Файлове PWMX и PWS на Anycubic",
   "opt.flip": "Огледално отразяване на изображението",
   "opt.flip.off": "Не",
   "opt.flip.on": "Да, от ляво на дясно",

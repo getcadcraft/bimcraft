@@ -3,7 +3,7 @@ title: Guide lines
 summary: Draw endless construction lines on plans, in sections and elevations and on the work plane to set a building out, snap tools to them, and keep them out of every print and export.
 section: tasks
 order: 36
-keywords: guide, guide line, construction line, set out, setting out, reference line, offset, parallel, axis, snap, xline, endless line
+keywords: guide, bisector, circle guide, hide guides, guide line, construction line, set out, setting out, reference line, offset, parallel, axis, snap, xline, endless line
 ---
 
 ## What you'll do
@@ -20,11 +20,21 @@ A guide line is an endless line on the plan. It is not a wall, a grid line or a 
    - **Level** or **Upright**: click one point for a horizontal or a vertical line through it.
    - **At an angle**: type the angle in degrees from the plan's X axis, then click a point.
    - **Parallel**: type the **Distance**, then click a wall (the distance is from its face) or an existing guide line, on the side where you want the new one. Click again for the next one the same distance further out. Press {{key:Esc}} to start over with another wall.
+   - **Bisector of two lines**: click two lines (a wall, a grid line or a guide line). The guide through their crossing that halves the angle is made, on the side of your second click: for two walls meeting at 60 degrees, the guide at 30 degrees through the corner. Two parallel lines give the middle line between them. Two clicks on the same line make nothing and say so. It works in sections and elevations too (click two of the view's guide lines).
+   - **Circle (center and radius)**: click the center, then click a point on the rim, or type the **Radius** in the bar and press {{key:Enter}}. A circle guide is for plans only; it is not drawn in sections or elevations.
 3. **Belongs to**: **This level** (the default) or **The model**. A guide of the model shows on every level at the same X and Y. A guide of a level shows on that level only.
 
 ## Snap to them
 
 While **Snap to guides** is ticked, every plan tool snaps to a guide line (the nearest point on it), to where two guides cross and to where a guide crosses a wall or a grid line. The snap mark names it as an intersection or a point on a line. A wall's corner or end still wins when it is close. Untick **Snap to guides** to draw as if they were not there, and **Show guides** to hide them without deleting them.
+
+## Circle guides
+
+A circle guide is snapped to like a line: the nearest point on its rim, its center, where it crosses a straight guide, a wall, a grid line or another circle. Under **Move or turn**, pick it and drag the square (its center) to move it or the circle on its rim to change the radius; one {{ui:Undo}} restores it. Delete it as any guide. An older build that opens the file keeps the straight guide lines and drops only the circles.
+
+## Hide in this view
+
+**Hide in this view** (a tick in the plan's bar and in a section's or an elevation's row) hides the guide lines in that one view: a plan of one level, one section or one elevation. Hidden guides are not drawn and nothing snaps to them there, while the other views still show theirs. **Show guides** off hides them in every view, whatever the ticks say. The ticks are kept with the file, and ticking one is one undo step.
 
 ## In a section or an elevation
 
@@ -58,6 +68,6 @@ The guide lines are saved with the file as one property set of the project, and 
 
 ## What is not here yet
 
-Printing guides on request, a bisector of two lines, an assistant tool for guides, guides of a view in a linked model, curved guides, and guides on a level work plane seen from a view are not built. Show guides is one switch for every view, not one per view.
+Printing guides on request, an assistant tool for guides, guides of a view in a linked model, arcs and splines as guides, circle guides in sections and elevations, and guides on a level work plane seen from a view are not built.
 
 See also [Work plane](topic:work-plane), [Model lines and text](topic:model-lines-and-text) and [Draw walls](topic:draw-walls).

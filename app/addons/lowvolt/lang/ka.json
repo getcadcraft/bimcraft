@@ -189,6 +189,7 @@
   "lowvolt.read.none": "სტანდარტთან შედარებული არ არის",
   "lowvolt.read.secondary": "წაკითხულია სტატიაში, რომელიც მას ციტირებს, და არა სტანდარტში",
   "lowvolt.read.primary": "წაკითხულია სტანდარტში",
+  "lowvolt.read.standard": "წაკითხულია სტანდარტში",
   "lowvolt.col.board": "დაფა",
   "lowvolt.col.number": "№",
   "lowvolt.col.name": "წრედი",

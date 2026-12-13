@@ -3,6 +3,7 @@
   "@name": "עברית",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Chitubox ‏CBDDLP ו-CTB (גרסאות 2 עד 5)",
+  "open": "קבצי CBDDLP ו-CTB של Chitubox",
   "opt.aa": "רמות החלקת קצוות",
   "opt.aa.1": "1 (ללא)",
   "opt.aa.2": "2",

@@ -12,11 +12,13 @@
  *   s.changed()      the cloud was opened, placed or removed: cut it again
  * Test hook: window.bimcraftScan = { state, api: s }.
  */
+import { M4 } from './pointcloud-three.js';
 import { planMatrix, slicePoints, SliceGrid, squareAngle, floorZ, planAdjust, rotZ, moveZ } from './cloud-slice.js';
 import { mul4 } from './ifc-util.js';
 import { fmtLen, parseLen } from './model-units.js';
 import { proposeFromScan } from './scan-propose.js';   // 0.8 EG.37 (spikes_PART_4)
 import { scanChange, pick } from './scan-build.js';
+import { evidenceFor } from './scan-evidence.js';   // MW.591
 
 const CUT = 1200;
 const MIN_WALL_POINTS = 40;   // fewer points on straight walls than this: no turn is guessed
@@ -53,10 +55,12 @@ export function mountCloudSlice(modelUi, o) {
     const mx = matrices();
     if (!mx) return false;
     const cutZ = A.viewRange?.()?.cut ?? CUT;   // 0.6 DF.19: the slice follows the plan's own cut height
-    const key = [A.S.level, L.cloud.n, thick, cutZ, ...mx.M.map((v) => Math.round(v * 1e6))].join(',');
+    // 0.15 MW.627: the cloud's crop box cuts the slice too
+    const cr = L.crop ? { m: M4.mul(L.crop.toBox, L.points.matrixWorld.elements), half: L.crop.half, hide: L.crop.hide } : null;
+    const key = [A.S.level, L.cloud.n, thick, cutZ, ...mx.M.map((v) => Math.round(v * 1e6)), cr ? [...cr.m.map((v) => Math.round(v * 1e6)), ...cr.half, cr.hide ? 1 : 0].join('/') : 'nocrop'].join(',');
     if (!force && key === R.key) return false;
     R.key = key;
-    R.slice = slicePoints(L.cloud.pos, L.cloud.n, mx.M, { cutZ, thick });
+    R.slice = slicePoints(L.cloud.pos, L.cloud.n, mx.M, { cutZ, thick, box: cr });
     R.grid = new SliceGrid(R.slice.xy, R.slice.n, 200);
     return true;
   }
@@ -91,6 +95,9 @@ export function mountCloudSlice(modelUi, o) {
     cut(true);
     if (!R.slice?.n) { A.host.status(t('model.scan.noslice'), true); return; }
     const r = proposeFromScan(R.slice.xy, R.slice.n);
+    const day = new Date().toISOString().slice(0, 10), pc0 = o.cloud();   // MW.591: how well the scan backs each proposed wall
+    const src = { kind: 'scan', file: String(pc0?.name || pc0?.fileName?.() || '') };
+    for (const p of r.proposals) if (p.kind === 'wall') p.evidence = evidenceFor(R.slice.xy, R.slice.n, p, { tol: 50, source: src, at: day });
     publish(r.problems);
     const doc = box.ownerDocument;
     box.replaceChildren(); box.hidden = false;
@@ -103,7 +110,7 @@ export function mountCloudSlice(modelUi, o) {
       const lab = doc.createElement('label'); lab.className = 'bc-mb-field';
       const cb = doc.createElement('input'); cb.type = 'checkbox'; cb.checked = true; cb.value = it.id; cb.dataset.scanItem = it.id;
       const sp = doc.createElement('span');
-      sp.textContent = it.kind === 'wall' ? t('model.scan.item.wall', { id: it.id, len: fmtLen(Math.hypot(it.b[0] - it.a[0], it.b[1] - it.a[1]), A.units()) }) : t('model.scan.item.door', { id: it.id, wall: it.wall, w: fmtLen(it.width, A.units()) });
+      sp.textContent = it.kind === 'wall' ? t('model.scan.item.wall', { id: it.id, len: fmtLen(Math.hypot(it.b[0] - it.a[0], it.b[1] - it.a[1]), A.units()) }) + (it.evidence ? ' ' + t('evidence.item', { cov: Math.round(it.evidence.coverage * 100), max: it.evidence.maxMm }) : '') : t('model.scan.item.door', { id: it.id, wall: it.wall, w: fmtLen(it.width, A.units()) });
       lab.append(cb, ' ', sp); box.append(lab); boxes.push(cb);
     }
     const ok = doc.createElement('button'); ok.type = 'button'; ok.className = 'bc-tool'; ok.dataset.scanAccept = ''; ok.textContent = t('model.scan.accept');
@@ -151,8 +158,11 @@ export function mountCloudSlice(modelUi, o) {
     scene(sc) { if (R.slice?.n) sc.cloud = { xy: R.slice.xy, n: R.slice.n }; },
   });
   const api = {
+    slice: () => (R.slice?.n ? { xy: R.slice.xy, n: R.slice.n } : null),   // MW.591
+    source: () => { const pc = o.cloud(); return { kind: 'scan', file: String(pc?.name || pc?.fileName?.() || '') }; },
     changed() { cut(true); bindMenu(); if (A.S.on) A.refresh(); },
   };
+  if (typeof window !== 'undefined') window.addEventListener('bimcraft-cloud-crop', () => api.changed());   // 0.15 MW.627: the crop box changed: cut the slice again
   if (typeof window !== 'undefined') window.bimcraftScan = { state: R, api, get show() { return show; }, get thick() { return thick; } };   // for tests
   return api;
 }

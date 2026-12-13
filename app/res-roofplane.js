@@ -170,6 +170,12 @@ export function placeRoofPlaneIn(w, s) {
     return { id, ids: [id], made: new Map([[s.guid, id]]) };
   }
 }
+/** 0.15 MW.619 (model-relevel.js): a roof plane moved to another level: it is of `levelGuid` now, held by `hostId` (the level above), its base measured from that level. */
+export function relevelRoofPlaneIn(w, rp, levelGuid, hostId, base) {
+  w.upsertPset(rp.id, PLANE_PSET, [['Level', 'IFCIDENTIFIER', levelGuid]]);
+  writePlane(w, { ...rp, level: levelGuid, storey: hostId, base });
+  return rp.id;
+}
 export function changeRoofPlane(guid, ch) {
   return op((w) => {
     pinGuardGuid(w, guid);

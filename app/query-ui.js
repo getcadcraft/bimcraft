@@ -14,7 +14,7 @@
  *
  * The table is drawn with el(): a cell is text, never HTML. At most 2,000 rows are drawn (the line says so); the CSV has them all.
  */
-import { run as runQuery, parse, describe, completions, resultCsv, cleanReports, reportsJson, REPORTS_PSET, REPORTS_FORMAT, MAX_REPORTS } from './query.js';
+import { run as runQuery, parse, describe, EXPECT_KIND, completions, resultCsv, cleanReports, reportsJson, REPORTS_PSET, REPORTS_FORMAT, MAX_REPORTS } from './query.js';
 import { ModelWriter } from './model-write.js';
 import { ids as idsOf, lengthUnitMm } from './ifc-util.js';
 
@@ -125,7 +125,7 @@ export function mountQuery(ctx) {
   }
 
   function errorText(e) {
-    const exp = (e.expected || []).join(', ');
+    const exp = (e.expected || []).map((x) => (x === EXPECT_KIND ? t('query.err.expect.kind') : x)).join(', ');
     const cand = (e.candidates || []).join(', ');
     const at = t('query.err.at', { line: e.line, column: e.column });
     switch (e.code) {
@@ -233,7 +233,7 @@ export function mountQuery(ctx) {
     const m = /([A-Za-z_][A-Za-z0-9_.]*)$/.exec(text);
     const part = m ? m[1].toLowerCase() : '', head = m ? text.slice(0, text.length - m[1].length) : text;
     const prev = (/([A-Za-z]+)\s+$/.exec(head) || [])[1]?.toLowerCase() || '';
-    const pool = prev === 'from' || prev === 'join' ? comp.kinds : ['select', 'from', 'where', 'group by', 'order by', 'join', 'limit'].includes(prev) || /,\s*$/.test(head) || /\b(and|or|not|has|sum|avg|min|max|count)\s+$/i.test(head) || /\b(by)\s+$/i.test(head) ? [...comp.fields, ...comp.words] : [...comp.words, ...comp.fields];
+    const pool = prev === 'from' || prev === 'join' ? comp.kinds : ['select', 'from', 'where', 'group by', 'order by', 'join', 'limit'].includes(prev) || /,\s*$/.test(head) || /\b(and|or|not|has|sum|avg|min|max|count)\s+$/i.test(head) || /\b(by)\s+$/i.test(head) ? [...comp.fields, ...comp.words] : [...comp.words, ...comp.fields];   // i18n-ignore: words of the query language
     const out = [];
     for (const w of pool) if (w.toLowerCase().startsWith(part) && w.toLowerCase() !== part) out.push(head + w);
     return out.slice(0, 40);

@@ -189,6 +189,7 @@
   "lowvolt.read.none": "не правераны па стандарце",
   "lowvolt.read.secondary": "прачытаны ў дакуменце, які яго цытуе, а не ў стандарце",
   "lowvolt.read.primary": "прачытаны ў стандарце",
+  "lowvolt.read.standard": "прачытаны ў стандарце",
   "lowvolt.col.board": "Шчыт",
   "lowvolt.col.number": "№",
   "lowvolt.col.name": "Ланцуг",

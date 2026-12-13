@@ -23,12 +23,12 @@ const NS = 'http://www.w3.org/2000/svg';
 const S = (tag, attrs = {}) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) if (v !== null && v !== undefined) n.setAttribute(k, String(v)); return n; };
 const api = () => window.bimcraftGuides?.api || null;
 const dashAttr = (style, k = 1) => (G.DASH[style.dash] || []).map((v) => (v * k).toFixed(1)).join(' ');
-const WAYS = ['level', 'upright', 'two', 'angle', 'edit', 'remove'];
+const WAYS = ['level', 'upright', 'two', 'angle', 'bisector', 'edit', 'remove'];
 
 export function mountGuideViews(modelUi) {
   const EV = typeof window !== 'undefined' ? window.bimcraftElevEdit : null;
   if (!EV?.plug) return null;
-  const T = { way: 'level', angle: 45, a: null, sel: null, drag: null, at: null, row: null, snaps: [] };
+  const T = { way: 'level', angle: 45, a: null, b1: null, sel: null, drag: null, at: null, row: null, snaps: [] };
   let K = null;
   const A = () => K.A, Rv = () => K.R;
   const t = (k, v) => api()?.t(k, v) ?? k;
@@ -38,14 +38,14 @@ export function mountGuideViews(modelUi) {
   /** The guides this view shows, in the panel's axes (y from the view's base) and the file's (z). */
   function lines() {
     const a = api(), F = Rv().F;
-    if (!a || !ok()) return [];
+    if (!a || !ok() || a.hiddenIn(Rv().key)) return [];   // MW.606: hidden in this view: nothing to draw or snap to
     return G.viewGuides(a.list(), Rv().key, F).map((l) => ({ id: l.id, own: l.own, g: l.g, p: [l.p[0], l.own ? l.p[1] - base() : 0], d: l.d, z: l.own }));
   }
   const tolMm = () => { const sv = Rv().dlg?.querySelector('[data-ev-svg]'), w = sv?.getBoundingClientRect().width || 800; return (Rv().vb?.[2] || 10000) / w * 8; };
   /** A panel point caught by a guide (crossing first, then on it), by the view's own targets, else to 10 mm. */
   function caught(p) {
     const a = api(), ls = lines();
-    if (a?.snap() && ls.length) { const h = G.snap2d(p, ls, tolMm()); if (h) return { p: h.p, kind: h.kind }; }
+    if (a?.snapIn(Rv().key) && ls.length) { const h = G.snap2d(p, ls, tolMm()); if (h) return { p: h.p, kind: h.kind }; }
     const Tg = snapTargets(Rv().items);
     return { p: [snapTo(p[0], Tg.xs), snapTo(p[1], Tg.ys)], kind: 'free' };
   }
@@ -74,7 +74,7 @@ export function mountGuideViews(modelUi) {
     const b = Rv().dlg?.querySelector('[data-ev-tool="guide"]'); if (b) b.disabled = !ok();
     syncRow();
     const a = api();
-    if (!ok() || !a || !a.show()) return;
+    if (!ok() || !a || !a.shownIn(Rv().key)) return;
     const rect = [vb[0], -(vb[1] + vb[3]), vb[0] + vb[2], -vb[1]], st = a.style(), layer = S('g', { 'data-evgd': '' });
     const px = vb[2] / (Rv().dlg.querySelector('[data-ev-svg]')?.getBoundingClientRect().width || 800);
     for (const l0 of lines()) {
@@ -139,6 +139,15 @@ export function mountGuideViews(modelUi) {
     if (way === 'level') add(G.level(q));
     else if (way === 'upright') add(G.upright(q));
     else if (way === 'angle') { if (!Number.isFinite(T.angle)) { say('err.angle'); return true; } add(G.atAngle(q, T.angle)); }
+    else if (way === 'bisector') {
+      let best = null;
+      for (const l of lines()) { const d = Math.abs(l.d[0] * (p[1] - l.p[1]) - l.d[1] * (p[0] - l.p[0])); if (d <= tolMm() && (!best || d < best.d)) best = { l, d }; }
+      if (!best) { say('err.noref'); return true; }
+      if (!T.b1) { T.b1 = { p: best.l.p, d: best.l.d }; say('hint.vbisector2'); return true; }
+      const g = G.bisector(T.b1, { p: best.l.p, d: best.l.d }, p); T.b1 = null;
+      if (!g) { say('err.sameline'); return true; }
+      add(g); say('hint.vbisector');
+    }
     else if (way === 'two') {
       if (!T.a) { T.a = q; say('hint.two2'); return true; }
       const g = G.twoPoints(T.a, q); T.a = null;
@@ -199,7 +208,7 @@ export function mountGuideViews(modelUi) {
   // ---- the row under the bar
   function panel() {
     const sel = (attr, label, opts, onSet) => { const s = el('select', { className: 'bc-mb-select field-cc', [attr]: '', 'aria-label': label }, ...opts.map(([v, l]) => el('option', { value: v }, l))); s.addEventListener('change', () => onSet(s.value)); return s; };
-    const way = sel('data-evgd-way', t('f.way'), WAYS.map((w) => [w, t('vway.' + w)]), (v) => { T.way = v; T.a = null; K.draw(); K.setTool('guide'); });
+    const way = sel('data-evgd-way', t('f.way'), WAYS.map((w) => [w, t('vway.' + w)]), (v) => { T.way = v; T.a = null; T.b1 = null; K.draw(); K.setTool('guide'); });
     const ang = el('input', { type: 'text', className: 'bc-input bc-num', size: 5, 'data-evgd-angle': '', 'aria-label': t('f.angle'), value: String(T.angle) });
     ang.addEventListener('change', () => { const v = Number(String(ang.value).replace(',', '.').replace(/[^\d.+-]/g, '')); if (Number.isFinite(v)) T.angle = v; else say('err.angle'); ang.value = String(T.angle); });
     const color = sel('data-evgd-color', t('f.color'), G.COLORS.map((c, i) => [c, t('color.' + i)]), () => style());
@@ -207,8 +216,14 @@ export function mountGuideViews(modelUi) {
     const style = () => { const a = api(); if (a) { try { a.commitStyle(G.cleanStyle({ color: color.value, dash: dash.value })); } catch (e) { console.error(e); } } };
     const del = el('button', { type: 'button', className: 'btn-line btn-danger btn-sm-cc', 'data-evgd-delview': '', onClick: deleteInView }, t('del.view'));
     const lab = (txt, c) => el('label', { className: 'bc-mb-field' }, el('span', {}, txt + ' '), c);
-    T.row = el('div', { className: 'bc-ev-bar', 'data-evgd-row': '', hidden: true }, lab(t('f.way'), way), lab(t('f.angle'), ang), lab(t('f.color'), color), lab(t('f.dash'), dash), del);
-    T.ctl = { way, ang, color, dash, del };
+    const hide = el('input', { type: 'checkbox', className: 'bc-check', 'data-evgd-hide': '', title: t('hide.title') });
+    hide.addEventListener('change', () => {
+      const a = api(), k = Rv().key; if (!a) return;
+      const now = a.hiddenList().filter((x) => x !== k).concat(hide.checked ? [k] : []);
+      K.commit(saveGuidesOp(a.list(), undefined, now), t('tool'));
+    });
+    T.row = el('div', { className: 'bc-ev-bar', 'data-evgd-row': '', hidden: true }, lab(t('f.way'), way), lab(t('f.angle'), ang), lab(t('f.color'), color), lab(t('f.dash'), dash), el('label', { className: 'bc-mb-field', title: t('hide.title') }, hide, ' ' + t('hide')), del);
+    T.ctl = { way, ang, color, dash, del, hide };
     return T.row;
   }
   function syncRow() {
@@ -219,6 +234,7 @@ export function mountGuideViews(modelUi) {
     const st = api()?.style();
     if (st) { T.ctl.color.value = st.color; T.ctl.dash.value = st.dash; }
     const a = api(), key = Rv().key;
+    T.ctl.hide.checked = !!a && a.hiddenIn(key);
     T.ctl.del.disabled = !a || !a.list().some((g) => g.scope === 'view' && g.view === key);
   }
 
@@ -227,11 +243,11 @@ export function mountGuideViews(modelUi) {
     panel,
     hint: (tool) => (tool === 'guide' ? t(T.way === 'two' ? (T.a ? 'hint.two2' : 'hint.two') : T.way === 'edit' ? 'hint.vedit' : T.way === 'remove' ? 'hint.remove' : 'hint.v' + T.way) : null),
     draw: evDraw, down, move, up, remove,
-    toolChanged: (name) => { T.a = null; T.drag = null; if (name !== 'guide') T.sel = null; syncRow(); },
+    toolChanged: (name) => { T.a = null; T.b1 = null; T.drag = null; if (name !== 'guide') T.sel = null; syncRow(); },
     escape: () => { if (Rv().tool === 'guide' && (T.a || T.drag)) { T.a = null; T.drag = null; K.draw(); return true; } return false; },
-    targets: () => { const a = api(); if (!a || !a.snap() || !ok()) return null; return G.targetsOf(lines()); },
+    targets: () => { const a = api(); if (!a || !a.snapIn(Rv().key) || !ok()) return null; return G.targetsOf(lines()); },
     snapTo: (v, axis) => {
-      const a = api(); if (!a || !a.snap() || !ok()) return null;
+      const a = api(); if (!a || !a.snapIn(Rv().key) || !ok()) return null;
       const Tg = G.targetsOf(lines()), list = axis === 'x' ? Tg.xs : Tg.ys;
       let best = null;
       for (const q of list) if (Math.abs(q - v) <= tolMm() * 1.5 && (best === null || Math.abs(q - v) < Math.abs(best - v))) best = q;
@@ -239,7 +255,7 @@ export function mountGuideViews(modelUi) {
     },
     /** What is dragged (a window, a wall, a level) lands on a guide: its edge, sill or top goes to the nearest guide. */
     adjust: (sel, items, dx, dy) => {
-      const a = api(); if (!a || !a.snap() || !ok() || !sel) return null;
+      const a = api(); if (!a || !a.snapIn(Rv().key) || !ok() || !sel) return null;
       const Tg = G.targetsOf(lines()), tol = tolMm() * 1.5;
       if (!Tg.xs.length && !Tg.ys.length) return null;
       const near = (vals, list) => { let best = null; for (const v of vals) for (const q of list) { const d = q - v; if (Math.abs(d) <= tol && (best === null || Math.abs(d) < Math.abs(best))) best = d; } return best; };

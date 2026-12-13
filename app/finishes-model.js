@@ -24,6 +24,7 @@
  *   casingInputs(snap) → the doors and windows as quantities/casings.js takes them
  *       each a table of tables/table.js (head, cols, rows, vals, ids, cellIds, total, note, title)
  */
+import { thicknessAt } from './wall-taper.js';   // FX.1069: a door or window's casing and reveal take the wall's thickness where it stands
 import { ids as idsOf } from './ifc-util.js';
 import { ModelWriter } from './model-write.js';
 import { loopAt } from './model-rooms.js';
@@ -238,8 +239,8 @@ export function casingInputs(snap) {
   return (snap.openings || []).map((o) => {
     const w = walls.get(o.wall), f = o.library?.frame;
     if (!w) return null;
-    const own = f && f.depth > 0 ? ((f.stretch || []).includes('y') ? w.t : f.depth) : null;   // a frame that stretches to its wall needs no extension
-    return { id: o.id, kind: o.kind, mark: o.mark || o.name || '', storey: o.storey, width: o.width, height: o.height, wall: w.t, exterior: !!(w.assembly || wallType(w.typeKey))?.exterior, ...(own ? { frame: own } : {}) };
+    const own = f && f.depth > 0 ? ((f.stretch || []).includes('y') ? thicknessAt(w, o.offset + o.width / 2) : f.depth) : null;   // a frame that stretches to its wall needs no extension
+    return { id: o.id, kind: o.kind, mark: o.mark || o.name || '', storey: o.storey, width: o.width, height: o.height, wall: thicknessAt(w, o.offset + o.width / 2), exterior: !!(w.assembly || wallType(w.typeKey))?.exterior, ...(own ? { frame: own } : {}) };
   }).filter(Boolean);
 }
 const round2 = (x) => (Math.round(x * 100) / 100).toFixed(2);

@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "Selang {tag} tidak memiliki tekanan kerja; pemeriksaan peringkat tidak dilakukan.",
   "fp3d.hose.overRated": "Selang {tag} bekerja pada {work} bar, di atas peringkat {rated} bar.",
   "fp3d.hose.stroke": "Selang {tag} gagal saat silinder berada di {where}: {why}.",
+  "fp3d.hose.strokebtn": "Periksa langkah",
+  "fp3d.hose.stroketip": "Periksa selang ini dengan silinder ditarik masuk, setengah terjulur, dan terjulur penuh.",
   "fp3d.hose.tooShort": "Selang {tag} terlalu pendek untuk mencapai: panjang terpendek adalah {need} mm dan {have} mm yang diminta.",
   "fp3d.hose.twist": "Selang {tag} terpelintir: kedua fitting ujung diputar {angle} derajat satu sama lain di sekitar selang.",
   "fp3d.hose.unknownFitting": "Fitting ujung \"{id}\" tidak ada di tabel.",

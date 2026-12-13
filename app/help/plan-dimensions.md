@@ -60,6 +60,10 @@ While a drawing mixes units, {{ui:Properties}} says "This drawing shows dimensio
 
 {{ui:Text}} (`TEXT`): click where the text starts and write it in the box; a new line starts a new line. {{ui:Leader}} (`LEADER`): click what the arrow points at, then where the text starts, then write it. Edit the words, turn the text, or take the arrow off in {{ui:Properties}}.
 
+## A frame and fields in a note
+
+Select a note: **Frame** gives it a box, circle, hexagon or pill round its text (none by default). **Insert field** puts a field code into the text where the caret is. Write codes like `{name}`, `{type}`, `{mark}`, `{level}`, `{width}`, `{height}`, `{thickness}` or `{p:Pset.Name}`; a note with a leader fills them from the door, window, wall or column it points at, and follows when that element changes. A dash stands for a field that is empty, unknown, or a note that points at nothing. The text you typed, with the codes, is what is kept; the filled text is what is drawn, put on sheets and exported (PDF, DXF). A note pointing into a linked model is not filled yet.
+
 ## Change one
 
 Click it with {{ui:Select}}. {{ui:Properties}} shows the figure, the line offset, the direction and what each end is on. Drag the round grip on the line to move a dimension line or an angle's arc; the square grips move text, the arrow's tip, or a spot level's point. {{key:Delete}} removes it.

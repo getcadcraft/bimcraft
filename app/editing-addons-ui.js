@@ -130,8 +130,10 @@ export function mountEditingAddons(ctx) {
     ST.addons?.changed('model');   // 0.5 AO.7: after an edit, an undo, a rebuild or a new model
     ST.analysisUi?.changed();      // 0.6 LC.4: analysis results go stale, the frame is read again
     ST.pointsUi?.changed();        // 0.6 LC.22: field points made before the change say so
+    ST.pc?.cropFollow?.();         // 0.15 MW.627: an Undo or Redo moved the point cloud's crop box kept in the file
     ST.assetsUi?.changed();        // 0.6 LC.12: assets read again
     ST.phasesUi?.changed();        // 0.8 EG.59: phases and a phase view read again
+    ST.designOptionsUi?.changed(); // 0.14 MW.286: design options read again
     if (document.querySelector('[data-eg60-details]')?.open) window.bimcraftFurnish?.render();   // 0.8 EG.60: the rooms may have changed
     ST.tagsUi?.changed();          // 0.8 SU.915 / SU.889 (sx-tags): tags and documents read again
     ST.propsSheetUi?.changed();    // MW.218: the spreadsheet buttons show while a model is open

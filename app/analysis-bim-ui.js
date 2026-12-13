@@ -18,6 +18,8 @@ import { framePanel, defaultAnalysis, cleanAnalysis } from './frame/frame-panel.
 import { modalOfFrame, modeSolution, MODAL_NOTE } from './fem/frame-fem.js';
 import { DYN } from './fem/frame-dyn.js';   // 0.9 SU.1056: response spectrum, time history, pushover (lib/fem)   // 0.9 SU.908: natural frequencies (lib/fem)
 import { resultGeometry } from './frame/frame-draw.js';
+import { ModelWriter } from './model-write.js';
+import { structureMode, setStructureMode, structureSet } from './load-bearing.js';   // MW.623
 import { readFrameElements, frameOfElements, readAnalysis, writeAnalysis, sectionsOfElements, analysedLengths } from './analysis-bim.js';
 import { solveFrame } from './frame/frame-solve.js';
 import { KEY_SPAN } from './ifc-model.js';
@@ -25,7 +27,7 @@ import * as B from './study/breakit.js';   // 0.8 EG.31: findings, reserve, Prob
 import { frameLive } from './study/live.js';   // 0.8 EG.29: live re-solve
 import { analyticalJson, LOCK_TOL } from './frame/frame-analytical.js';
 import { drawAnalytical } from './analysis-bim-view.js';
-import { readAnalyticalIfc, frameFromFile, writeAnalyticalIfc, removeAnalyticalIfc } from './analytical-ifc.js';   // 0.14 MW.388: the analytical model inside the IFC file   // 0.14 MW.388: the analytical model drawn before a run
+import { readAnalyticalIfc, frameFromFile, settingsFromFile, writeAnalyticalIfc, removeAnalyticalIfc } from './analytical-ifc.js';   // 0.14 MW.388: the analytical model inside the IFC file   // 0.14 MW.388: the analytical model drawn before a run
 import { lengthHooks } from './model-units.js';   // 0.9 GH.3-A: the frame tab's lengths in the display unit
 
 const drawnId = (id) => String(id).replace(/\.\d+$/, '');
@@ -48,15 +50,35 @@ export function mountAnalysisBim(host) {
     if (cache && cache.version === version && cache.editor === e) return cache;
     const r = readFrameElements(host.W, e.api, e.mid);
     cache = { version, editor: e, elements: r.elements, slabs: r.slabs, walls: r.walls, skipped: r.skipped, byGid: new Map(r.elements.map((x) => [x.gid, x])), byId: new Map(r.elements.map((x) => [x.id, x])), settings: readAnalysis(host.W, e.api, e.mid), ...fileOf(r, e) };
+    if (!cache.settings && cache.file?.hasCases) cache.settings = settingsFromFile(cache.file, defaultAnalysis(t));   // 0.15 MW.634: a file with no beams but its own load cases starts from them
     return cache;
   }
   const fileOf = (r, e) => { const f = readAnalyticalIfc(host.W, e.api, e.mid); return { file: r.elements.length ? null : f, fileInfo: infoOf(f) }; };
-  const infoOf = (f) => (f ? { nodes: f.model.nodes.length, members: f.model.members.length, supports: f.model.supports.length, ours: f.ours } : null);
+  const infoOf = (f) => (f ? { nodes: f.model.nodes.length, members: f.model.members.length, supports: f.model.supports.length, plates: f.surfaceMembers, cases: f.hasCases ? f.model.cases.length : 0, combos: f.hasCases ? f.model.combos.length : 0, loads: f.loadsRead, leftOut: f.leftOut.length, ours: f.ours } : null);
+  // MW.623: "Load-bearing members only" (kept in the file as the view-structure key analysis:frame: hide = only what carries load)
+  const LB_KEY = 'analysis:frame';
+  const lbOnly = () => { const e = ed(); try { return !!e && structureMode(new ModelWriter(e.W, e.api, e.mid), LB_KEY) === 'hide'; } catch (err) { return false; } };
+  function lbFiltered(elements) {
+    if (!lbOnly()) return elements;
+    const e = ed(), set = structureSet(new ModelWriter(e.W, e.api, e.mid));
+    return elements.filter((x) => set.has(x.gid));
+  }
+  function lbRow() {
+    const box = el('input', { type: 'checkbox', 'data-lb-only': '', ...(lbOnly() ? { checked: '' } : {}) });
+    box.checked = lbOnly();
+    box.addEventListener('change', () => {
+      const e = ed();
+      if (!e) return;
+      try { e.modelChange(setStructureMode(LB_KEY, box.checked ? 'hide' : 'off'), { label: t('lb.only.label'), verb: null }); } catch (err) { host.status(err.key ? t(err.key) : err.message, true); return; }
+      version++; cache = null; panel.modelChanged(); render();
+    });
+    return el('label', { className: 'bc-muted fa-lbonly', title: t('lb.only.title') }, box, ' ', t('lb.only.label'));
+  }
   /** The analytical model: made from the beams, columns and braces, or (a file with none of its own) from the analytical records it holds. */
   function makeFrame(s) {
     const settings = s.settings || defaultAnalysis(t);
     if (!s.elements.length && s.file) return frameFromFile(s.file, settings, { name: host.fileName() });
-    return frameOfElements(s.elements, settings, { name: host.fileName(), slabs: s.slabs, walls: s.walls });
+    return frameOfElements(lbFiltered(s.elements), settings, { name: host.fileName(), slabs: s.slabs, walls: s.walls });
   }
   function hide() {
     const v = host.viewer();
@@ -177,7 +199,7 @@ export function mountAnalysisBim(host) {
   function render() {
     if (!host.shown()) return;
     if (!ed()) { host.pane.replaceChildren(el('p', { className: 'bc-muted' }, t('frame.ui.needs-ifc'))); return; }
-    host.pane.replaceChildren(...panel.panel());
+    host.pane.replaceChildren(lbRow(), ...panel.panel());
   }
   return {
     panel, render,

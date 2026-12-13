@@ -3,6 +3,7 @@
   "@name": "Lietuvių",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX ir PWS",
+  "open": "Anycubic PWMX ir PWS failai",
   "opt.flip": "Atspindėti vaizdą",
   "opt.flip.off": "Ne",
   "opt.flip.on": "Taip, iš kairės į dešinę",

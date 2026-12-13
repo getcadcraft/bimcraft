@@ -189,6 +189,7 @@
   "lowvolt.read.none": "hindi tiningnan laban sa standard",
   "lowvolt.read.secondary": "binasa sa papel na nagsisipi nito, hindi sa standard mismo",
   "lowvolt.read.primary": "binasa sa standard",
+  "lowvolt.read.standard": "binasa sa standard",
   "lowvolt.col.board": "Board",
   "lowvolt.col.number": "Blg.",
   "lowvolt.col.name": "Circuit",

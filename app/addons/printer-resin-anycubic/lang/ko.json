@@ -3,6 +3,7 @@
   "@name": "한국어",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX 및 PWS",
+  "open": "Anycubic PWMX 및 PWS 파일",
   "opt.flip": "이미지 좌우 대칭",
   "opt.flip.off": "아니요",
   "opt.flip.on": "예, 왼쪽에서 오른쪽으로",

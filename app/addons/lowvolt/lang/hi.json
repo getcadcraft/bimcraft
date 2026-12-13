@@ -189,6 +189,7 @@
   "lowvolt.read.none": "मानक के विरुद्ध जाँचा नहीं गया",
   "lowvolt.read.secondary": "उस पेपर में पढ़ा गया जो इसका हवाला देता है, मानक में नहीं",
   "lowvolt.read.primary": "मानक में पढ़ा गया",
+  "lowvolt.read.standard": "मानक में पढ़ा गया",
   "lowvolt.col.board": "बोर्ड",
   "lowvolt.col.number": "क्र.",
   "lowvolt.col.name": "सर्किट",

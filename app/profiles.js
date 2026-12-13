@@ -138,11 +138,11 @@ const R = (x, y, bulge) => (bulge ? { x, y, bulge } : { x, y });
 export function startingProfiles() {
   const mk = (id, name, loops, insert, face, note) => ({ id, name, loops, insert, face, note });
   return [
-    mk('start-skirting', 'Plain skirting', [[R(0, 0), R(15, 0), R(15, 100), R(0, 100)]], [0, 0], 'left', ''),
-    mk('start-skirting-round', 'Rounded skirting', [[R(0, 0), R(15, 0), R(15, 92, Math.tan(Math.PI / 8)), R(7, 100), R(0, 100)]], [0, 0], 'left', ''),
-    mk('start-cornice-cove', 'Cove cornice', [[R(0, 0), R(90, 0, Math.tan(Math.PI / 8)), R(0, -90)]], [0, 0], 'left', ''),
-    mk('start-coping-flat', 'Flat coping', [[R(-230, 0), R(30, 0), R(30, 35), R(-230, 35)]], [0, 0], 'bottom', ''),
-    mk('start-gutter-half', 'Half-round gutter', [[R(0, 0, 1), R(120, 0), R(114, 0, -1), R(6, 0)]], [0, 0], 'left', ''),
+    mk('start-skirting', 'Plain skirting', [[R(0, 0), R(15, 0), R(15, 100), R(0, 100)]], [0, 0], 'left', ''),   // i18n-ignore: starter profile names saved into the project as the person own data
+    mk('start-skirting-round', 'Rounded skirting', [[R(0, 0), R(15, 0), R(15, 92, Math.tan(Math.PI / 8)), R(7, 100), R(0, 100)]], [0, 0], 'left', ''),   // i18n-ignore: starter profile names saved into the project as the person own data
+    mk('start-cornice-cove', 'Cove cornice', [[R(0, 0), R(90, 0, Math.tan(Math.PI / 8)), R(0, -90)]], [0, 0], 'left', ''),   // i18n-ignore: starter profile names saved into the project as the person own data
+    mk('start-coping-flat', 'Flat coping', [[R(-230, 0), R(30, 0), R(30, 35), R(-230, 35)]], [0, 0], 'bottom', ''),   // i18n-ignore: starter profile names saved into the project as the person own data
+    mk('start-gutter-half', 'Half-round gutter', [[R(0, 0, 1), R(120, 0), R(114, 0, -1), R(6, 0)]], [0, 0], 'left', ''),   // i18n-ignore: starter profile names saved into the project as the person own data
   ].map((p) => cleanProfile(p));
 }
 

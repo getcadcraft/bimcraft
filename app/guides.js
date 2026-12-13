@@ -27,6 +27,14 @@
  *   targetsOf(lines) → { xs, ys }   upright guides' x and level guides' y (elevation and section snapping)
  *   gripsOf(g, reach) → { at: [x, y], turn: [x, y] }   the two grips: the defining point (move) and one on the line `reach` away (turn)
  *   turnedTo(g, toward, snapDeg?) → g   the guide turned about its point to point at `toward`
+ *
+ * MW.606: a bisector, circle guides and Hide in one view.
+ *   bisector(l1, l2, near) → { p, d } | null   the guide through the crossing of two lines (wall centre lines, grid lines, guides: { a, b } or { p, d }) that
+ *        halves the angle on the side of `near` (a point); two parallel lines give the middle line; the same line twice, or a bad line, gives null
+ *   A circle guide { id, scope: 'level' | 'model', level, c: [x, y], r } (plans only; no p, no d, so an older build's cleaner drops just these rows).
+ *   isCircle(g) · circleOf(c, r) · crossCircle(circle, other) → [point] (other a line { p, d } or a circle) · onCircle(circle, p) → the rim point nearest p
+ *   radiusTo(circle, toward) → circle (the radius from the centre to `toward`) · circlePolyline(circle) → [[x, y]] the rim as a closed polyline for snapping
+ *   cleanHidden(raw) → [key]   the views whose guides are hidden: 'level:<GlobalId>', 'elevation:N', 'section:<GlobalId>'; kept beside the list in the same file
  */
 export const MAX = 500;
 export const SPAN = 1e5;   // mm each way for the snap list: an endless line as far as any plan reaches
@@ -43,6 +51,7 @@ export function cleanGuides(raw) {
   if (!Array.isArray(list)) return [];
   const out = [], seen = new Set();
   for (const x of list.slice(0, MAX)) {
+    if (x && typeof x === 'object' && x.c !== undefined) { const ci = cleanCircle(x, seen); if (ci) out.push(ci); continue; }
     if (!x || typeof x !== 'object' || !pt(x.p) || !pt(x.d)) continue;
     const d = norm([Number(x.d[0]), Number(x.d[1])]);
     if (!d || Math.abs(Number(x.p[0])) > 1e9 || Math.abs(Number(x.p[1])) > 1e9) continue;
@@ -65,6 +74,74 @@ export function cleanGuides(raw) {
     out.push(one);
   }
   return out;
+}
+
+function cleanCircle(x, seen) {
+  if (!pt(x.c)) return null;
+  const c = [Number(x.c[0]), Number(x.c[1])], r = Number(x.r);
+  if (!(r > 0) || r > 1e9 || Math.abs(c[0]) > 1e9 || Math.abs(c[1]) > 1e9) return null;
+  const scope = x.scope === 'model' ? 'model' : 'level', level = scope === 'level' ? String(x.level == null ? '' : x.level).slice(0, 80) : '';
+  if (scope === 'level' && !level) return null;
+  let id = String(x.id == null ? '' : x.id).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24);
+  if (!id || seen.has(id)) id = newId();
+  seen.add(id);
+  return { id, scope, level, c, r };
+}
+const HIDE_RE = /^(level|elevation|section):[A-Za-z0-9_$.-]{1,80}$/;
+export function cleanHidden(raw) {
+  let l = raw;
+  if (typeof l === 'string') { try { l = JSON.parse(l); } catch (e) { return []; } }
+  return Array.isArray(l) ? [...new Set(l.filter((k) => typeof k === 'string' && HIDE_RE.test(k)))].slice(0, 2000) : [];
+}
+export const isCircle = (g) => !!g && Array.isArray(g.c);
+export const circleOf = (c, r) => (pt(c) && Number(r) > 0 && fin(Number(r)) ? { c: [Number(c[0]), Number(c[1])], r: Number(r) } : null);
+/** The points where a circle meets a line { p, d } or another circle (none, one when they touch, two). */
+export function crossCircle(ci, o) {
+  const out = [];
+  if (isCircle(o)) {
+    const dx = o.c[0] - ci.c[0], dy = o.c[1] - ci.c[1], D = Math.hypot(dx, dy);
+    if (D < 1e-9 || D > ci.r + o.r + 1e-9 || D < Math.abs(ci.r - o.r) - 1e-9) return out;
+    const a = (ci.r * ci.r - o.r * o.r + D * D) / (2 * D), h = Math.sqrt(Math.max(0, ci.r * ci.r - a * a));
+    const mx = ci.c[0] + dx * a / D, my = ci.c[1] + dy * a / D;
+    out.push([mx - dy * h / D, my + dx * h / D]);
+    if (h > 1e-9) out.push([mx + dy * h / D, my - dx * h / D]);
+    return out;
+  }
+  const f = foot(o, ci.c), k = Math.hypot(f[0] - ci.c[0], f[1] - ci.c[1]);
+  if (k > ci.r + 1e-9) return out;
+  const h = Math.sqrt(Math.max(0, ci.r * ci.r - k * k));
+  out.push([f[0] - o.d[0] * h, f[1] - o.d[1] * h]);
+  if (h > 1e-9) out.push([f[0] + o.d[0] * h, f[1] + o.d[1] * h]);
+  return out;
+}
+export function onCircle(ci, p) {
+  const dx = p[0] - ci.c[0], dy = p[1] - ci.c[1], l = Math.hypot(dx, dy);
+  return l < 1e-9 ? [ci.c[0] + ci.r, ci.c[1]] : [ci.c[0] + dx / l * ci.r, ci.c[1] + dy / l * ci.r];
+}
+export function radiusTo(ci, toward) { const r = Math.hypot(toward[0] - ci.c[0], toward[1] - ci.c[1]); return r > 1e-9 ? { ...ci, r } : ci; }
+export function circlePolyline(ci, n = 360) {
+  const out = [];
+  for (let i = 0; i <= n; i++) { const a = i / n * 2 * Math.PI; out.push(i === n ? [ci.c[0] + ci.r, ci.c[1]] : [ci.c[0] + ci.r * Math.cos(a), ci.c[1] + ci.r * Math.sin(a)]); }
+  return out;
+}
+/** The guide that halves the angle between two lines, on the side of `near`; the middle line of two parallel lines. */
+export function bisector(l1, l2, near) {
+  const A = lineOf(l1), B = lineOf(l2);
+  if (!A || !B || !A.d || !B.d) return null;
+  const den = A.d[0] * B.d[1] - A.d[1] * B.d[0];
+  if (Math.abs(den) < 1e-9) {   // parallel: half way between
+    const f = foot({ p: B.p, d: B.d }, A.p), gap = Math.hypot(f[0] - A.p[0], f[1] - A.p[1]);
+    if (gap < 1e-6) return null;
+    return through([(A.p[0] + f[0]) / 2, (A.p[1] + f[1]) / 2], A.d);
+  }
+  const X = cross({ p: A.p, d: A.d }, { p: B.p, d: B.d });
+  if (!X) return null;
+  const s = through(X, [A.d[0] + B.d[0], A.d[1] + B.d[1]]), m = through(X, [A.d[0] - B.d[0], A.d[1] - B.d[1]]);
+  if (!pt(near)) return s;
+  const v = norm([near[0] - X[0], near[1] - X[1]]);
+  if (!v) return s;
+  const al = v[0] * B.d[1] - v[1] * B.d[0], be = A.d[0] * v[1] - A.d[1] * v[0];   // v = al·d1 + be·d2 (over den): the same sign is the wedge d1..d2 or its opposite
+  return al * be * den * den >= 0 ? s : m;
 }
 
 const VIEW_RE = /^(elevation|section):[A-Za-z0-9_$.-]{1,60}$/;
@@ -96,6 +173,7 @@ export const side = (g, p) => { const c = g.d[0] * (p[1] - g.p[1]) - g.d[1] * (p
 export const foot = (g, p) => { const s = (p[0] - g.p[0]) * g.d[0] + (p[1] - g.p[1]) * g.d[1]; return [g.p[0] + g.d[0] * s, g.p[1] + g.d[1] * s]; };
 
 export function clip(g, rect) {
+  if (isCircle(g)) return Math.max(rect[0], rect[2]) < g.c[0] - g.r || Math.min(rect[0], rect[2]) > g.c[0] + g.r || Math.max(rect[1], rect[3]) < g.c[1] - g.r || Math.min(rect[1], rect[3]) > g.c[1] + g.r ? null : g;
   const [x0, y0, x1, y1] = [Math.min(rect[0], rect[2]), Math.min(rect[1], rect[3]), Math.max(rect[0], rect[2]), Math.max(rect[1], rect[3])];
   let t0 = -Infinity, t1 = Infinity;
   for (const [p, q] of [[-g.d[0], g.p[0] - x0], [g.d[0], x1 - g.p[0]], [-g.d[1], g.p[1] - y0], [g.d[1], y1 - g.p[1]]]) {
@@ -109,13 +187,14 @@ export function clip(g, rect) {
 
 export const shown = (g, levelGuid) => g.scope === 'model' || (g.scope === 'level' && g.level === levelGuid);
 export function snapLines(guides, levelGuid, span = SPAN) {
-  return guides.filter((g) => shown(g, levelGuid)).map((g) => ({ a: [g.p[0] - g.d[0] * span, g.p[1] - g.d[1] * span], b: [g.p[0] + g.d[0] * span, g.p[1] + g.d[1] * span], guide: g.id }));
+  const rings = guides.filter((g) => isCircle(g) && shown(g, levelGuid)).flatMap((g) => { const pl = circlePolyline(g); return pl.slice(1).map((b, i) => ({ a: pl[i], b, guide: g.id })); });
+  return rings.concat(guides.filter((g) => !isCircle(g) && shown(g, levelGuid)).map((g) => ({ a: [g.p[0] - g.d[0] * span, g.p[1] - g.d[1] * span], b: [g.p[0] + g.d[0] * span, g.p[1] + g.d[1] * span], guide: g.id })));
 }
 export function nearest(p, guides, levelGuid, tol) {
   let best = null;
   for (const g of guides) {
     if (!shown(g, levelGuid)) continue;
-    const d = Math.abs(g.d[0] * (p[1] - g.p[1]) - g.d[1] * (p[0] - g.p[0]));
+    const d = isCircle(g) ? Math.abs(Math.hypot(p[0] - g.c[0], p[1] - g.c[1]) - g.r) : Math.abs(g.d[0] * (p[1] - g.p[1]) - g.d[1] * (p[0] - g.p[0]));
     if (d <= tol && (!best || d < best.d)) best = { guide: g, d };
   }
   return best;
@@ -126,7 +205,7 @@ export function cross(a, b) {
   const t = ((b.p[0] - a.p[0]) * b.d[1] - (b.p[1] - a.p[1]) * b.d[0]) / den;
   return [a.p[0] + a.d[0] * t, a.p[1] + a.d[1] * t];
 }
-export const moved = (g, dx, dy) => ({ ...g, p: [g.p[0] + dx, g.p[1] + dy] });
+export const moved = (g, dx, dy) => (isCircle(g) ? { ...g, c: [g.c[0] + dx, g.c[1] + dy] } : { ...g, p: [g.p[0] + dx, g.p[1] + dy] });
 export function turned(g, about, deg) {
   const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180), r = (v) => [v[0] * c - v[1] * s, v[0] * s + v[1] * c];
   const q = r([g.p[0] - about[0], g.p[1] - about[1]]);
@@ -153,7 +232,7 @@ export function cleanStyle(raw) {
 const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 /** A model guide of the plan in a view whose line is { o, right } (frameOf): an upright line at the x where it crosses that line. */
 export function modelInView(g, F) {
-  if (g.scope !== 'model' || !F?.o || !F.right) return null;
+  if (g.scope !== 'model' || isCircle(g) || !F?.o || !F.right) return null;
   const q = cross(g, { p: F.o, d: F.right });
   if (!q) return null;
   return { p: [q[0] * F.right[0] + q[1] * F.right[1], 0], d: [0, 1] };
@@ -210,7 +289,7 @@ export function targetsOf(lines) {
 }
 
 // ---- grips
-export const gripsOf = (g, reach) => ({ at: [g.p[0], g.p[1]], turn: [g.p[0] + g.d[0] * reach, g.p[1] + g.d[1] * reach] });
+export const gripsOf = (g, reach) => (isCircle(g) ? { at: [g.c[0], g.c[1]], turn: [g.c[0] + g.r, g.c[1]] } : { at: [g.p[0], g.p[1]], turn: [g.p[0] + g.d[0] * reach, g.p[1] + g.d[1] * reach] });
 /** The guide turned about its point to point at `toward`; with snapDeg the angle goes to a multiple of it when within 2 degrees. */
 export function turnedTo(g, toward, snapDeg = 0) {
   const dx = toward[0] - g.p[0], dy = toward[1] - g.p[1];

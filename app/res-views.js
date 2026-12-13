@@ -21,7 +21,10 @@
  *   elevationDirs → { north, east, south, west }   (the elevation named for the side it shows: north = looking south)
  */
 const CREASE = Math.cos(25 * Math.PI / 180);
+import { resolveViewCuts } from './section-cut-priority.js';
+import { hatchSegments } from './drafting.js';
 import { wallSectionGraphics, wallSurfaceEdges, isolatedWall } from './wall-section-graphics.js';
+import { trimSection } from './trim-section.js';   // MW.624
 import { beamBlockSection } from './beam-block-section.js';   // 0.13 MW.108
 import { FACE_CAP } from './looks.js';   // MW.63
 import { tiltTurnMarks } from './opening-kinds.js';   // 0.14 MW.221
@@ -72,7 +75,11 @@ export function projectView(elements, options = {}) {
   const marks = cut ? new Map() : elevationMarks(walls, openings);
   const sourced = elements.map(e=>byKey.has(e.key)?{...e,edges:wallSurfaceEdges(byKey.get(e.key),openings)}:marks.has(e.key)?{...e,extra:marks.get(e.key)}:e);
   const view = projectMeshView(sourced, options);
-  return walls ? {...beamBlockSection(wallSectionGraphics(view, walls, openings, materials, options), options.floors, options),groundY:0,...(options.box?{crop:options.box}:{})} : view;
+  if (!walls) return view;
+  const sec = trimSection(beamBlockSection(wallSectionGraphics(view, walls, openings, materials, options), options.floors, options), options.trims, options);   // MW.624: trims and drawn-profile members cut hatched
+  // 0.14 MW.495: where two cut elements overlap, the one with the higher cut priority is drawn whole (a section only; off: as drawn before)
+  if (cut && options.cutPriority && options.cutUse !== false) sec.cuts = resolveViewCuts(sec.cuts, options.cutPriority, (p, l) => (l.hatchSpec ? hatchSegments(p, [], l.hatchSpec.pattern, l.hatchSpec.k) : hatchSegments(p, [], l.fill === 'crosshatch' ? 'cross' : 'diagonal', (options.scale || 50) / 75)));   // MW.624: a trim keeps its own pattern
+  return {...sec,groundY:0,...(options.box?{crop:options.box}:{})};
 }
 
 /** 0.14 MW.221: the turn and tilt triangles of each tilt and turn window, as lines on both faces of its glass (the depth test keeps

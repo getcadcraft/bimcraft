@@ -9,6 +9,31 @@
  *       input = { site: { lat, lon, tz, north }, walls: [{ poly, z0, z1 }], holes: [poly], view: key }
  */
 import { sunAtLocal, shadowOf, clockText } from './sun-shadows.js';
+import { op } from './model-ops.js';
+import { ids } from './ifc-util.js';
+
+export const SUN_PSET = 'CadCraft_ViewSun';   // the project's set: one text per view key ('on|tone'), and '_when' ('date|minutes')
+const projectOf = (w) => ids(w.api, w.mid, 'IFCPROJECT')[0];
+/** Read what the file keeps into the session state (the switch and tone per view, and the one date and time). Returns true when the file had any. */
+export function loadSunStored(w) {
+  let ps = null;
+  try { const pj = projectOf(w); if (pj == null) return null; ps = w.readPset(pj, SUN_PSET); } catch (e) { return null; }   // null: the file is not readable yet (still opening): ask again
+  if (!ps) return false;
+  for (const [k, v] of Object.entries(ps)) {
+    const m = String(v).split('|');
+    if (k === '_when') setSunTime({ date: m[0], minutes: Number(m[1]) });
+    else setSunView(k, { on: m[0] === '1', tone: Number(m[1]) });
+  }
+  return true;
+}
+/** An op (one undo step) that writes this view's switch and tone and the shared date and time to the file. */
+export function storeSun(key) {
+  return op((w) => {
+    const pj = projectOf(w), v = sunView(key), t = sunTime();
+    w.upsertPset(pj, SUN_PSET, [[key, 'IFCLABEL', (v.on ? '1' : '0') + '|' + v.tone], ['_when', 'IFCLABEL', t.date + '|' + t.minutes]]);
+    return { id: pj, ids: [] };
+  });
+}
 
 let when = { date: '2026-06-21', minutes: 15 * 60 };
 const views = new Map();

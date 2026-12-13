@@ -3,6 +3,7 @@
   "@name": "Македонски",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Chitubox CBDDLP и CTB (верзии 2 до 5)",
+  "open": "Датотеки CBDDLP и CTB од Chitubox",
   "opt.aa": "Нивоа на заглазување на рабовите",
   "opt.aa.1": "1 (нема)",
   "opt.aa.2": "2",

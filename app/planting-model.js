@@ -72,7 +72,7 @@ export function keepOuts(w) {
     for (const lv of readLevels(w)) {
       const walls = readWalls(w, lv.id);
       if (!walls.length) continue;
-      const L = planLoops([...wallOutlines(walls.map((x) => ({ key: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, off: x.joinOff }))).values()]);
+      const L = planLoops([...wallOutlines(walls.map((x) => ({ key: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, off: x.joinOff, ts: x.ts, te: x.te, fix: x.fix }))).values()]);
       const M = w.storeyWorld(lv.id);
       for (const o of L.outlines) out.push(o.poly.map(([x, y]) => { const q = apply4(M, x, y, 0); return [q[0], q[1]]; }));
     }

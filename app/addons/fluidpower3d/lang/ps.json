@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "هوز {tag} کار فشار نه لري؛ د درجې کتنه ترسره نشوه.",
   "fp3d.hose.overRated": "هوز {tag} په {work} bar کار کوي، چې له درجه شوي {rated} bar څخه لوړ دی.",
   "fp3d.hose.stroke": "هوز {tag} د سلنډر په {where} کې ناکامه کیږي: {why}.",
+  "fp3d.hose.strokebtn": "سټروک ازمول",
+  "fp3d.hose.stroketip": "دا هوز د سلنډر په جمع شوي، نیمایي او بشپړ غځېدلي حالت کې وازمویئ.",
   "fp3d.hose.tooShort": "هوز {tag} د رسیدو لپاره ډېر لنډ دی: لنډ تر لنډه اوږدوالی {need} mm دی او {have} mm وغوښتل شو.",
   "fp3d.hose.twist": "هوز {tag} تاو شوی دی: دوه پای فټینګونه د هوز شاوخوا {angle} درجې یو له بل سره واړول شوي دي.",
   "fp3d.hose.unknownFitting": "د پای فټینګ \"{id}\" په جدول کې نشته.",

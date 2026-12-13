@@ -94,6 +94,7 @@ export function readPorts(w) {
       port.h = port.shape === 'round' ? port.w : (Number(own.Height) || 0) * w.unitMm || null;
       port.size = port.w; port.nominal = String(own.NominalSize || '') || null;
       port.portName = String(own.PortName || '') || null;
+      port.material = String(own.Material || '') || null;   // FX.1078: the pipe material this connection point names (optional)
     }
     if (!port.system && systemType) port.system = (port.kind === 'duct' ? DUCT_SYS : PIPE_SYS)[systemType] || null;
     out.push(port);

@@ -3,6 +3,7 @@
   "@name": "Қазақша",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX және PWS",
+  "open": "Anycubic PWMX және PWS файлдары",
   "opt.flip": "Суретті айна бейнесінде көрсету",
   "opt.flip.off": "Жоқ",
   "opt.flip.on": "Иә, солдан оңға қарай",

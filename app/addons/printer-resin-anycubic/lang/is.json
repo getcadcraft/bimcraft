@@ -3,6 +3,7 @@
   "@name": "Íslenska",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX og PWS",
+  "open": "Anycubic PWMX og PWS skrár",
   "opt.flip": "Spegla myndina",
   "opt.flip.off": "Nei",
   "opt.flip.on": "Já, vinstri til hægri",

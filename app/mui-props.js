@@ -4,6 +4,7 @@
  * mountMuiProps(ctx) is called once by mountModel(); ctx carries what the closure shared with this code: values by name, and
  * accessors for the variables mountModel() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
+import { thicknessText } from './wall-taper.js';   // FX.1069
 import { fmtLen, parseLen, fmtAngle, fmtArea, fmtPitch, parsePitch } from './model-units.js';
 import { el } from './ui-util.js';
 import { t } from './i18n.js';
@@ -23,7 +24,13 @@ import { STRETCH_DEFAULTS } from './stretch-ceiling.js';   // MW.55
 import { stretchTakeoff } from './stretch-read.js';
 import { ModelWriter } from './model-write.js';
 import { loadBearingOf, setLoadBearing, setTypeDefault, typeDefaults } from './load-bearing.js';   // MW.314
+import { relevelBlock } from './relevel-ui.js';   // MW.619
 import { formatEdges, parseEdges, edgeKinds, presetEdges, edgeWalls, roofGeometry } from './res-roof.js';
+import { mountGutterPicks } from './res-gutters-ui.js';   // 0.15 MW.613
+import { typeGutters } from './res-gutters-set.js';
+import { elementType } from './element-types.js';
+import { saveElementType } from './element-type-ops.js';
+const gs2 = (run) => (ch) => run(ch);
 
 export function mountMuiProps(ctx) {
   const { MS, S, exts, ed, kb, commit, drawOverlay, famW, projectWallType, sizeName, selectedKeys, faceEnds, picked, pickSnapshot, host, mergeJournals } = ctx;
@@ -86,7 +93,15 @@ export function mountMuiProps(ctx) {
       if (sameType) field('', button(t('assembly.open'), 'data-mp-assembly', () => ctx.api.ask('openAssembly', w0.typeKey, guids)));
       const above = (w) => { const i = levels.findIndex((l) => l.id === w.storey); return i >= 0 ? levels[i + 1] || null : null; };
       if (!many) {
-        field(t('model.prop.thickness'), w0.assembly?.custom ? el('span', {}, fmtLen(w0.t, S.units)) : lenInput(w0.t, 'data-mp-thick', (mm) => { const key = typeAt(w0.typeKey, mm); if (!key) { host.status(t('model.err.thin'), true); return; } commit(changeWall(w0.guid, { typeKey: key }), one(title)); }, { min: 10 }));
+        // FX.1069: a wall may be thicker at one end: "Thickness" says "300 to 450" for such a wall, and two fields set the start and the end
+        const varies = !w0.bulge && w0.assembly?.mayVary !== false;
+        field(t('model.prop.thickness'), w0.ts ? el('span', { 'data-mp-thick': '' }, thicknessText(w0, (v) => fmtLen(v, S.units))) : w0.assembly?.custom ? el('span', {}, fmtLen(w0.t, S.units)) : lenInput(w0.t, 'data-mp-thick', (mm) => { const key = typeAt(w0.typeKey, mm); if (!key) { host.status(t('model.err.thin'), true); return; } commit(changeWall(w0.guid, { typeKey: key }), one(title)); }, { min: 10 }));
+        if (varies) {
+          field(t('wall.taper.start'), lenInput(w0.ts || w0.t, 'data-mp-tstart', (mm) => commit(changeWall(w0.guid, { taper: { ts: mm, te: w0.te || w0.t } }), one(title)), { min: 10 }));
+          field(t('wall.taper.end'), lenInput(w0.te || w0.t, 'data-mp-tend', (mm) => commit(changeWall(w0.guid, { taper: { ts: w0.ts || w0.t, te: mm } }), one(title)), { min: 10 }));
+          if (w0.ts) field('', button(t('wall.taper.one'), 'data-mp-tone', () => commit(changeWall(w0.guid, { taper: null }), one(title))));
+        } else if (w0.ts || w0.assembly?.mayVary === false) field(t('wall.taper.start'), el('span', { 'data-mp-tlocked': '' }, w0.assembly?.mayVary === false ? t('wall.taper.locked') : t('wall.taper.arc')));
+        if (w0.taperIssue) field('', el('span', { className: 'bc-err' }, t(w0.taperIssue)));
         if (w0.bulge) field(t('model.prop.length'), lenInput(w0.len, 'data-mp-len', (mm) => { const u = [(w0.b[0] - w0.a[0]) / w0.len, (w0.b[1] - w0.a[1]) / w0.len]; commit(changeWall(w0.guid, { b: [w0.a[0] + u[0] * mm, w0.a[1] + u[1] * mm] }), one(title)); }, { min: 10 }));
         else {
           // 0.9 FX.22: read and set from the centre line or a face; the joined walls follow and keep their angle
@@ -327,13 +342,14 @@ export function mountMuiProps(ctx) {
           field(t('res.rf.rise'), lenInput(sh.rise, 'data-mp-rfrise', (mm) => shapeRun({ rise: mm }), { min: 50 }));
           field(t('res.rf.radius.set'), lenInput(NaN, 'data-mp-rfradiusin', (mm) => { if (!(spanMm > 0) || mm < spanMm / 2) { host.status(t('res.err.barrelradius'), true); return; } shapeRun({ rise: mm - Math.sqrt(mm * mm - spanMm * spanMm / 4) }); }, { min: 50 }), el('span', { className: 'bc-sub' }, ' ' + t('res.rf.radius.note')));
           field(t('res.rf.springs'), select([['long', t('res.rf.springs.long')], ['short', t('res.rf.springs.short')]], sh.springs, 'data-mp-rfsprings', (v) => shapeRun({ springs: v })));
-          field(t('res.rf.endover'), lenInput(d.overhang, 'data-mp-rfover', (mm) => run({ overhang: mm }), { allowZero: true }));
+          field(t('res.rf.eaveover'), lenInput(d.overhang, 'data-mp-rfover', (mm) => run({ overhang: mm }), { allowZero: true }));
         }
         if (sh && sh.kind === 'mansard') {
           const num = (val, attr, fn) => { const i = el('input', { type: 'text', className: 'bc-input bc-num', value: fmtPitch(val, S.units), [attr]: '' }); i.addEventListener('change', () => { const deg = parsePitch(i.value); if (deg > 1 && deg < 89.5) fn(deg); else { host.status(t('model.err.pitch'), true); i.value = i.defaultValue; } }); i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); i.blur(); } }); return i; };
           field(t('res.rf.lower'), num(sh.lower, 'data-mp-rflower', (deg) => shapeRun({ lower: deg })));
           field(t('res.rf.upper'), num(sh.upper, 'data-mp-rfupper', (deg) => shapeRun({ upper: deg })));
           field(t('res.rf.break'), lenInput(sh.brk, 'data-mp-rfbreak', (mm) => shapeRun({ brk: mm }), { min: 100 }));
+          field(t('res.rf.eaveover'), lenInput(d.overhang, 'data-mp-rfover', (mm) => run({ overhang: mm }), { allowZero: true }));   // 0.15 MW.613
         }
         if (sh && sh.kind === 'barrel') {
           const gb = el('input', { type: 'checkbox', checked: sh.barsAlong > 0 && sh.barsAcross > 0, 'data-mp-rfglazed': '' });
@@ -378,6 +394,48 @@ export function mountMuiProps(ctx) {
         const so = el('input', { type: 'checkbox', checked: !!d.soffit, 'data-mp-rfsoffit': '' });
         so.addEventListener('change', () => run({ soffit: so.checked }));
         field(t('res.rf.soffit'), el('label', {}, so, ' ' + t('res.rf.soffit.on')));
+        // 0.15 MW.613: panes and bars on the planes of a pitched roof (not a barrel: it has its own glazing above)
+        if (!(sh && sh.kind === 'barrel')) {
+          const gz = d.glazing, zcb = el('input', { type: 'checkbox', checked: !!gz, 'data-mp-rfglz': '' });
+          zcb.addEventListener('change', () => run({ glazing: zcb.checked ? { on: true, edges: 'all' } : null }));
+          field(t('glz.label'), el('label', {}, zcb, ' ' + t('glz.on')));
+          if (gz) {
+            const gs = (ch) => run({ glazing: ch });
+            const pickable = kinds.map((k, i) => [i, k]).filter(([, k]) => k.kind === 'pitch');
+            field(t('glz.planes'), select([['all', t('glz.planes.all')], ...pickable.map(([i]) => [String(i), t('glz.plane', { n: i + 1 })])], gz.edges === 'all' ? 'all' : String(gz.edges[0]), 'data-mp-rfglzplanes', (v) => gs({ edges: v === 'all' ? 'all' : [Number(v)] })));
+            field(t('res.rp.bars.along'), lenInput(gz.along, 'data-mp-rfglzalong', (mm) => gs({ along: mm }), { min: 200 }));
+            field(t('res.rp.bars.across'), lenInput(gz.across, 'data-mp-rfglzacross', (mm) => gs({ across: mm }), { min: 200 }));
+            field(t('res.rp.bar.width'), lenInput(gz.barW, 'data-mp-rfglzbarw', (mm) => gs({ barW: mm }), { min: 10 }));
+            field(t('res.rp.bar.depth'), lenInput(gz.barD, 'data-mp-rfglzbard', (mm) => gs({ barD: mm }), { min: 20 }));
+          }
+        }
+        }
+        // 0.15 MW.613: gutters along the eaves and a downpipe from each outlet (res-gutters.js): kept with the roof
+        {
+          const gt = d.gutters, gcb = el('input', { type: 'checkbox', checked: !!gt, 'data-mp-rfgutters': '' });
+          gcb.addEventListener('change', () => run({ gutters: gcb.checked ? { on: true } : null }));
+          field(t('gut.label'), el('label', {}, gcb, ' ' + t('gut.on')));
+          if (gt) {
+            const gs = (ch) => run({ gutters: ch });
+            field(t('gut.profile'), select([['half', t('gut.profile.half')], ['box', t('gut.profile.box')]], gt.profile, 'data-mp-rfgutprofile', (v) => gs({ profile: v })));
+            field(t('gut.width'), lenInput(gt.width, 'data-mp-rfgutwidth', (mm) => gs({ width: mm }), { min: 50 }));
+            const fi = el('input', { type: 'text', className: 'bc-input bc-num', value: String(Math.round(gt.fall * 10000) / 100), size: 5, 'data-mp-rfgutfall': '', 'aria-label': t('gut.fall') });
+            fi.addEventListener('change', () => { const v = parseFloat(String(fi.value).replace(',', '.')) / 100; if (Number.isFinite(v) && v >= 0 && v <= 0.05) gs({ fall: v }); else { host.status(t('gut.err.fall'), true); fi.value = fi.defaultValue; } });
+            fi.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); fi.blur(); } });
+            field(t('gut.fall'), fi, el('span', { className: 'bc-sub' }, ' %'));
+            field(t('gut.pipe'), select([['round', t('gut.pipe.round')], ['square', t('gut.pipe.square')]], gt.pipe, 'data-mp-rfgutpipe', (v) => gs({ pipe: v })));
+            field(t('gut.pipesize'), lenInput(gt.pipeSize, 'data-mp-rfgutpipesize', (mm) => gs({ pipeSize: mm }), { min: 40 }));
+            field(t('gut.to'), select([['ground', t('gut.to.ground')], ...levels.map((l) => [l.guid, l.name])], gt.to, 'data-mp-rfgutto', (v) => gs({ to: v })));
+            // the picked eaves, the outlets clicked on a gutter, and the roof type that keeps these settings for new roofs (res-gutters-ui.js)
+            let gplan = null;
+            try { gplan = o ? roofGeometry(o.poly, kinds, { thickness: d.thickness, fascia: d.fascia, soffit: d.soffit }) : null; } catch (e) { gplan = null; }
+            const tyName = d.typeKey ? typeName(elementType('roof', d.typeKey, ed()?.mid != null ? new ModelWriter(ed().W, ed().api, ed().mid) : null) || { key: d.typeKey }) : '';
+            mountGutterPicks({ gt, plan: gplan, S, host, t, el, field, run: gs2(run), drawOverlay, fmtLen: L, wlId: wl?.id, roofType: d.typeKey ? { name: tyName, save: () => {
+              const w0 = new ModelWriter(ed().W, ed().api, ed().mid), ty = elementType('roof', d.typeKey, w0);
+              if (!ty) { host.status(t('gut.type.none'), true); return; }
+              commit(saveElementType({ ...ty, gutters: typeGutters(gt) }), { label: t('gut.type.saved'), verb: t('gut.type.saved') });
+            } } : null });
+          }
         }
         field(t('model.prop.thickness'), lenInput(d.thickness, 'data-mp-rfthick', (mm) => run({ thickness: mm }), { min: 10 }));
         if (o && !(sh && sh.kind === 'barrel')) {
@@ -455,7 +513,7 @@ export function mountMuiProps(ctx) {
   function faceEndsOf(wall, face) {
     if (!S.outlines.has(wall.guid) || wall.storey !== S.level) {
       const here = (S.data?.walls || snapshotModel(ed()).walls).filter((w) => w.storey === wall.storey);
-      const o = wallOutlines(here.map((w) => ({ key: w.guid, a: w.a, b: w.b, t: w.t, bulge: w.bulge, off: w.joinOff })));
+      const o = wallOutlines(here.map((w) => ({ key: w.guid, a: w.a, b: w.b, t: w.t, bulge: w.bulge, off: w.joinOff, ts: w.ts, te: w.te, fix: w.fix })));
       const keep = S.outlines; S.outlines = o; const r = faceEnds(wall, face); S.outlines = keep; return r;
     }
     return faceEnds(wall, face);
@@ -491,6 +549,12 @@ export function mountMuiProps(ctx) {
       const at = container.querySelector('.bc-prop-name, [data-pick-count]');
       if (at) at.after(row); else container.prepend(row);
     }
+    // MW.619: Level and material, for anything picked
+    container.querySelector('[data-model-relevel]')?.remove();
+    try {
+      const rb = S.on || MS.pv ? relevelBlock(ctx) : null;
+      if (rb) { const at = container.querySelector('[data-model-similar-row], .bc-prop-name, [data-pick-count]'); if (at) at.after(rb); else container.prepend(rb); }
+    } catch (e) { console.error(e); }
     if (!block) return;
     const after = container.querySelector('[data-model-similar-row], .bc-prop-name, [data-pick-count]');
     if (after) after.after(block); else container.prepend(block);

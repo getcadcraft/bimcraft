@@ -41,7 +41,12 @@ export const OTHER = { light: '#8A929C', dark: '#7D8792' };
 export const NONE = { light: '#D5DAE0', dark: '#3A434E' };
 
 /** Built-in fields, in this order; their labels come from the page's language file (color.field.<id>). */
-const BUILTIN = ['cls', 'type', 'storey', 'material', 'name', 'longname', 'objtype', 'tag', 'predefined', 'guid'];
+const BUILTIN = ['cls', 'type', 'storey', 'material', 'name', 'longname', 'objtype', 'tag', 'predefined', 'guid', 'lb'];
+
+/** MW.623: fields a module adds to the index (load-bearing.js adds 'lb'). Each extra: ({ W, api, mid, ids, spaces }) → Map(expressID → text) | null. Keys are built-in ids. */
+export const indexExtras = new Map();
+/** MW.623: lists a module adds to the index for the model checks (load-bearing.js adds 'lbtype'); each: ({ W, api, mid, ids, spaces }) → any, kept on `ix.flags[name]`. */
+export const indexFlags = new Map();
 
 const isH = (v) => v && typeof v === 'object' && v.type === 5 && typeof v.value === 'number';
 function plain(v) {
@@ -146,12 +151,17 @@ export function propertyIndex(W, api, mid, model, { spaces = false } = {}) {
     for (const h of r.RelatedObjects || []) if (want.has(h.value)) put('material', '', '', h.value, n);
   }
 
+  for (const [fid, fn] of indexExtras) {
+    try { const m = fn({ W, api, mid, ids, spaces }); if (m && m.size) { vals.set(fid, m); meta.set(fid, { label: '', group: '' }); } } catch (e) { /* a model the extra cannot read: no such field */ }
+  }
   const fields = [];
   for (const id of BUILTIN) if (vals.has(id)) fields.push({ id, label: '', group: '', kind: kindOf(vals.get(id)), count: vals.get(id).size });
   const rest = [...vals.keys()].filter((k) => k.startsWith('p:')).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   for (const id of rest) fields.push({ id, label: meta.get(id).label, group: meta.get(id).group, kind: kindOf(vals.get(id)), count: vals.get(id).size });
+  const flags = {};
+  for (const [name, fn] of indexFlags) { try { flags[name] = fn({ W, api, mid, ids, spaces }); } catch (e) { /* none */ } }
   return {
-    fields, keyBase: kb, ids,
+    flags, fields, keyBase: kb, ids,
     keys: ids.map((id) => kb + id),
     value: (fid, id) => vals.get(fid)?.get(id),
     values: (fid) => vals.get(fid) || new Map(),

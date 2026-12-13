@@ -3,6 +3,7 @@
   "@name": "Filipino",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Chitubox CBDDLP at CTB (bersyon 2 hanggang 5)",
+  "open": "Mga file na CBDDLP at CTB ng Chitubox",
   "opt.aa": "Mga antas ng edge smoothing",
   "opt.aa.1": "1 (wala)",
   "opt.aa.2": "2",

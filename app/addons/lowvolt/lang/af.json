@@ -189,6 +189,7 @@
   "lowvolt.read.none": "nie teen die standaard nagegaan nie",
   "lowvolt.read.secondary": "gelees in 'n papier wat dit aanhaal, nie in die standaard nie",
   "lowvolt.read.primary": "gelees in die standaard",
+  "lowvolt.read.standard": "gelees in die standaard",
   "lowvolt.col.board": "Bord",
   "lowvolt.col.number": "Nr.",
   "lowvolt.col.name": "Stroombaan",

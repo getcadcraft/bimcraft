@@ -40,7 +40,13 @@ Each link has a look for each view, so an architect's model can sit as a quiet g
 - Plans, sheets, print and PDF follow what the view shows. Looks per view are kept in the model file (CadCraft_LinkLooks); the default is in CadCraft_Links.
 
 :::note
-This build applies the look in plan views and on their sheets and PDF. Sections, elevations, the 3D view and the DXF and DWG layers keep showing a link as is for now.
+The look is applied in plan views, in sections and elevations (on screen, on their sheets and in the PDF), in the 3D view and in DXF and DWG files:
+
+- **Sections and elevations** draw the linked model's lines and its cut outline (not filled) as the look for that view says: pale, one color, one pen, or line weights by kind (walls, floors, columns and beams, doors and windows, stairs, services). The look is kept per view, so a section can show the link bold while the plan keeps it pale. Open the section or elevation, then {{ui:Look…}}; a view that has no look of its own uses the link's default. The link is projected on its own, so its lines are not hidden behind your model, and the view grows to hold it unless the view has a crop.
+- **The 3D view** has its own look: **Hidden** leaves the link out, **Pale** makes it see-through (at least 70 %), and **See-through** sets the share. One color, one pen and line weights are drawing looks: they do not apply in 3D. With no plan shown, {{ui:Look…}} edits the 3D view's look.
+- **DXF and DWG** of a plan, section or elevation put the link on layers of its own, `LINK-<file name>-<kind>` (for example `LINK-STRUCTURE-WALL`), with the look's line weights and colors, so a consultant's model stays apart from yours in the drawing file.
+
+Not done: a link inside a link, and very large links in a section (each section is projected again when it is shown).
 :::
 
 ## What you should see

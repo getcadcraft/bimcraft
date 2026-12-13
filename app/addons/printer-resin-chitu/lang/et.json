@@ -3,6 +3,7 @@
   "@name": "Eesti",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Chitubox CBDDLP ja CTB (versioonid 2 kuni 5)",
+  "open": "Chitubox CBDDLP ja CTB failid",
   "opt.aa": "Servade silumise tasemed",
   "opt.aa.1": "1 (puudub)",
   "opt.aa.2": "2",

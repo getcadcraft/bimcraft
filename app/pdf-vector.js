@@ -9,13 +9,16 @@
  *     → { w, h,                       the page as displayed (rotation applied), in PDF points, origin lower-left, y up
  *         shapes: [{ stroke: '#rrggbb'|null, fill: '#rrggbb'|null, eo, lw (pt), subs: [{ closed, ops: [['M',x,y], ['L',x,y], ['C',x1,y1,x2,y2,x,y], …] }] }],
  *         texts: [{ s, x, y, h, rot, w }],   position of the baseline start, text height, angle (radians), advance width
- *         images: n (pictures in the page: not read as vectors), truncated: bool }
+ *         images: n (pictures in the page), pictures: [{ m: matrix of the picture's unit square, w, h (pixels), rgb, alpha?, bitmap? }], picSkipped: n (masks and ones that could not be read),
+ *         truncated: bool }  (a shape may carry dash: [on, off, …] in points; a text font: the family pdf.js names)
  *   segmentsOf(page, opts)      → { segs: Float64Array [x1,y1,x2,y2, …], curve: Uint8Array, n } flattened for snapping (pdf-snap.js)
  *   viewMatrix(view, rotate)    → [a b c d e f]: PDF user space → displayed page
  */
 
 export const MAX_SHAPES = 300000;
 export const MAX_TEXTS = 60000;
+export const MAX_PICS = 200;
+const MAX_PIC_PIXELS = 50e6;
 
 const mul = (m, k) => [m[0] * k[0] + m[2] * k[1], m[1] * k[0] + m[3] * k[1], m[0] * k[2] + m[2] * k[3], m[1] * k[2] + m[3] * k[3], m[0] * k[4] + m[2] * k[5] + m[4], m[1] * k[4] + m[3] * k[5] + m[5]];
 
@@ -45,6 +48,9 @@ function colorOf(a) {
   return '#' + hex2(c[0]) + hex2(c[1]) + hex2(c[2]);
 }
 
+/** The font family a text run names (pdf.js text styles), or ''. */
+function fontOf(styles, name) { const f = styles && name && styles[name]?.fontFamily; return typeof f === 'string' ? f.slice(0, 80) : ''; }
+
 /** The page's vector shapes and text, in displayed-page points. */
 export async function extractPage(pdfjs, page, { maxShapes = MAX_SHAPES, maxTexts = MAX_TEXTS, isVisible = null } = {}) {
   const OPS = pdfjs.OPS, view = page.view, rot = page.rotate || 0;
@@ -52,7 +58,8 @@ export async function extractPage(pdfjs, page, { maxShapes = MAX_SHAPES, maxText
   const ops = await page.getOperatorList();
   const fn = ops.fnArray, args = ops.argsArray;
   const shapes = [];
-  let ctm = V, lw = 1, sc = '#000000', fc = '#000000', images = 0, truncated = false;
+  let ctm = V, lw = 1, sc = '#000000', fc = '#000000', dash = null, images = 0, truncated = false;
+  const pics = [], masks = [];   // pictures (not stencil masks) with the matrix that draws their unit square on the page (MW.376)
   const stack = [];
   const mc = [];   // marked content: true while that level is switched off (a layer of the PDF)
   let off = 0;
@@ -64,11 +71,12 @@ export async function extractPage(pdfjs, page, { maxShapes = MAX_SHAPES, maxText
   };
   for (let i = 0; i < fn.length; i++) {
     const f = fn[i], a = args[i];
-    if (f === OPS.save) stack.push({ ctm, lw, sc, fc });
-    else if (f === OPS.restore) { const s = stack.pop(); if (s) ({ ctm, lw, sc, fc } = s); }
+    if (f === OPS.save) stack.push({ ctm, lw, sc, fc, dash });
+    else if (f === OPS.restore) { const s = stack.pop(); if (s) ({ ctm, lw, sc, fc, dash } = s); }
     else if (f === OPS.transform && a && a.length >= 6) ctm = mul(ctm, Array.from(a));
-    else if (f === OPS.paintFormXObjectBegin) { stack.push({ ctm, lw, sc, fc }); if (a && a[0] && a[0].length >= 6) ctm = mul(ctm, Array.from(a[0])); }
-    else if (f === OPS.paintFormXObjectEnd) { const s = stack.pop(); if (s) ({ ctm, lw, sc, fc } = s); }
+    else if (f === OPS.paintFormXObjectBegin) { stack.push({ ctm, lw, sc, fc, dash }); if (a && a[0] && a[0].length >= 6) ctm = mul(ctm, Array.from(a[0])); }
+    else if (f === OPS.paintFormXObjectEnd) { const s = stack.pop(); if (s) ({ ctm, lw, sc, fc, dash } = s); }
+    else if (f === OPS.setDash) { const d = Array.isArray(a?.[0]) || ArrayBuffer.isView(a?.[0]) ? Array.from(a[0]).map(Number) : []; dash = d.length && d.every((v) => Number.isFinite(v) && v >= 0) && d.reduce((x, y) => x + y, 0) > 0 ? d : null; }
     else if (f === OPS.setLineWidth) lw = Number.isFinite(+a?.[0]) ? +a[0] : 1;
     else if (f === OPS.setStrokeRGBColor) sc = colorOf(a) || sc;
     else if (f === OPS.setFillRGBColor) fc = colorOf(a) || fc;
@@ -77,7 +85,13 @@ export async function extractPage(pdfjs, page, { maxShapes = MAX_SHAPES, maxText
       if (isVisible && f === OPS.beginMarkedContentProps && a?.[0] === 'OC' && a[1] && typeof a[1] === 'object') { try { hide = isVisible(a[1]) === false; } catch { hide = false; } }
       mc.push(hide); if (hide) off++;
     } else if (f === OPS.endMarkedContent) { if (mc.pop()) off--; }
-    else if (IMG.has(f)) { if (!off) images++; }
+    else if (IMG.has(f)) {
+      if (off) continue;
+      images++;
+      const stencil = f === OPS.paintImageMaskXObject || f === OPS.paintImageMaskXObjectRepeat;
+      if (stencil) masks.push(1);
+      else if (pics.length < MAX_PICS) { const repeat = f === OPS.paintImageXObjectRepeat; pics.push({ m: ctm.slice(), ref: a?.[0], repeat }); }
+    }
     else if (f === OPS.constructPath) {
       const kind = PAINT[a?.[0]];
       const d = a?.[1]?.[0];
@@ -104,7 +118,8 @@ export async function extractPage(pdfjs, page, { maxShapes = MAX_SHAPES, maxText
       }
       if (!subs.length) continue;
       if (kind.z) for (const s of subs) s.closed = true;
-      shapes.push({ stroke: kind.s ? sc : null, fill: kind.f ? fc : null, eo: !!kind.eo, lw: lw * scaleOf(ctm), subs });
+      const sk = scaleOf(ctm);
+      shapes.push({ stroke: kind.s ? sc : null, fill: kind.f ? fc : null, eo: !!kind.eo, lw: lw * sk, ...(kind.s && dash ? { dash: dash.map((v) => v * sk) } : {}), subs });
     }
   }
   // text (pdf.js lays glyph runs out; positions are the baseline start in user space)
@@ -119,10 +134,29 @@ export async function extractPage(pdfjs, page, { maxShapes = MAX_SHAPES, maxText
       const vx = m[0] * t[0] + m[2] * t[1], vy = m[1] * t[0] + m[3] * t[1];   // the text's x axis, displayed
       const hh = Math.hypot(m[0] * t[2] + m[2] * t[3], m[1] * t[2] + m[3] * t[3]);
       if (![x, y, vx, vy, hh].every(Number.isFinite) || !(hh > 0)) continue;
-      texts.push({ s: it.str.slice(0, 1000), x, y, h: hh, rot: Math.atan2(vy, vx), w: Number.isFinite(it.width) ? Math.abs(it.width) * Math.hypot(m[0], m[1]) : 0 });
+      texts.push({ s: it.str.slice(0, 1000), ...(fontOf(tc.styles, it.fontName) ? { font: fontOf(tc.styles, it.fontName) } : {}), x, y, h: hh, rot: Math.atan2(vy, vx), w: Number.isFinite(it.width) ? Math.abs(it.width) * Math.hypot(m[0], m[1]) : 0 });
     }
   } catch { /* a page without readable text: shapes only */ }
-  return { w, h, shapes, texts, images, truncated };
+  // the pictures' pixels (what pdf.js decoded): RGB, with an alpha plane when there is one; a browser's ImageBitmap is carried as it is
+  const pictures = [];
+  let picSkipped = masks.length;
+  for (const p of pics) {
+    let o = p.ref && typeof p.ref === 'object' ? p.ref : null;
+    if (!o && typeof p.ref === 'string') { try { o = page.objs.has(p.ref) ? page.objs.get(p.ref) : (page.commonObjs.has(p.ref) ? page.commonObjs.get(p.ref) : null); } catch { o = null; } }
+    const m = p.m, iw = o && (o.width || o.bitmap?.width), ih = o && (o.height || o.bitmap?.height);
+    if (!o || !(iw > 0) || !(ih > 0) || iw * ih > MAX_PIC_PIXELS || !m.every(Number.isFinite) || p.repeat) { picSkipped++; continue; }
+    if (o.bitmap) { pictures.push({ m, w: iw, h: ih, bitmap: o.bitmap }); continue; }
+    const d = o.data, n = iw * ih;
+    if (!d || !(d.length >= (o.kind === 1 ? Math.ceil(iw / 8) * ih : n * (o.kind === 3 ? 4 : 3)))) { picSkipped++; continue; }
+    const rgb = new Uint8Array(n * 3);
+    let alpha = null;
+    if (o.kind === 1) { const rb = Math.ceil(iw / 8); for (let y = 0, k = 0; y < ih; y++) for (let x = 0; x < iw; x++, k++) { const v = d[y * rb + (x >> 3)] & (0x80 >> (x & 7)) ? 255 : 0; rgb[k * 3] = rgb[k * 3 + 1] = rgb[k * 3 + 2] = v; } }
+    else if (o.kind === 2) rgb.set(d.subarray ? d.subarray(0, n * 3) : d.slice(0, n * 3));
+    else if (o.kind === 3) { alpha = new Uint8Array(n); let any = false; for (let k = 0; k < n; k++) { rgb[k * 3] = d[k * 4]; rgb[k * 3 + 1] = d[k * 4 + 1]; rgb[k * 3 + 2] = d[k * 4 + 2]; alpha[k] = d[k * 4 + 3]; if (alpha[k] !== 255) any = true; } if (!any) alpha = null; }
+    else { picSkipped++; continue; }
+    pictures.push({ m, w: iw, h: ih, rgb, ...(alpha ? { alpha } : {}) });
+  }
+  return { w, h, shapes, texts, images, pictures, picSkipped, truncated };
 }
 
 const CURVE_STEPS = 8;

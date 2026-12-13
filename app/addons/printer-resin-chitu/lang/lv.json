@@ -3,6 +3,7 @@
   "@name": "Latviešu",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Chitubox CBDDLP un CTB (versijas 2 līdz 5)",
+  "open": "Chitubox CBDDLP un CTB faili",
   "opt.aa": "Malu izlīdzināšanas līmeņi",
   "opt.aa.1": "1 (nav)",
   "opt.aa.2": "2",

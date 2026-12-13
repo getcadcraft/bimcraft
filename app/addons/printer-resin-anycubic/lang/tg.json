@@ -3,6 +3,7 @@
   "@name": "Тоҷикӣ",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX ва PWS",
+  "open": "Файлҳои Anycubic PWMX ва PWS",
   "opt.flip": "Тасвирро оина кардан",
   "opt.flip.off": "Не",
   "opt.flip.on": "Ҳа, аз чап ба рост",

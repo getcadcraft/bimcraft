@@ -189,6 +189,7 @@
   "lowvolt.read.none": "nije proveren prema standardu",
   "lowvolt.read.secondary": "pročitano u tekstu koji je navodi, a ne u standardu",
   "lowvolt.read.primary": "pročitano u standardu",
+  "lowvolt.read.standard": "pročitano u standardu",
   "lowvolt.col.board": "Tabla",
   "lowvolt.col.number": "Br.",
   "lowvolt.col.name": "Strujno kolo",

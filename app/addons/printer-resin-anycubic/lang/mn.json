@@ -3,6 +3,7 @@
   "@name": "Монгол",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX ба PWS",
+  "open": "Anycubic PWMX болон PWS файлууд",
   "opt.flip": "Зургийг толин тусгалаар харуулах",
   "opt.flip.off": "Үгүй",
   "opt.flip.on": "Тийм, зүүнээс баруун тийш",

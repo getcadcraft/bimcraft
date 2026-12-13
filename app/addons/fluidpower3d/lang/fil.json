@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "Walang working pressure ang hose {tag}; hindi ginawa ang pagsusuri ng rating.",
   "fp3d.hose.overRated": "Ang hose {tag} ay gumagana sa {work} bar, higit sa rated na {rated} bar nito.",
   "fp3d.hose.stroke": "Nabibigo ang hose {tag} kapag nasa {where} ang cylinder: {why}.",
+  "fp3d.hose.strokebtn": "I-check ang stroke",
+  "fp3d.hose.stroketip": "Suriin ang hose na ito habang nakaurong ang cylinder, kalahati ang bukas, at ganap na nakabuka.",
   "fp3d.hose.tooShort": "Masyadong maikli ang hose {tag} para umabot: ang pinakamaikling haba ay {need} mm, at {have} mm ang hiniling.",
   "fp3d.hose.twist": "Naka-twist ang hose {tag}: ang dalawang end fitting ay nakaikot ng {angle} degree sa isa't isa sa paligid ng hose.",
   "fp3d.hose.unknownFitting": "Ang end fitting na \"{id}\" ay wala sa talahanayan.",

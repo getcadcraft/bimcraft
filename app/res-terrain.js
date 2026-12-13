@@ -357,7 +357,7 @@ export function padShape(w, pd, levels = readLevels(w)) {
   const lv = levels.find((l) => l.guid === pd.level);
   if (!lv) return null;
   const walls = readWalls(w, lv.id);
-  const L = planLoops([...wallOutlines(walls.map((x) => ({ key: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, off: x.joinOff }))).values()]);
+  const L = planLoops([...wallOutlines(walls.map((x) => ({ key: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, off: x.joinOff, ts: x.ts, te: x.te, fix: x.fix }))).values()]);
   const o = loopAt(L.outlines, pd.seed);
   if (!o) return null;
   const M = w.storeyWorld(lv.id);

@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "Tubi {tag} nuk ka presion pune; kontrolli i vlerësimit nuk u krye.",
   "fp3d.hose.overRated": "Tubi {tag} punon me {work} bar, mbi vlerën e vlerësuar prej {rated} bar.",
   "fp3d.hose.stroke": "Tubi {tag} dështon kur cilindri është në {where}: {why}.",
+  "fp3d.hose.strokebtn": "Kontrollo kursën",
+  "fp3d.hose.stroketip": "Kontrollo këtë tub fleksibël me cilindrin të tërhequr, gjysmë të zgjatur dhe plotësisht të zgjatur.",
   "fp3d.hose.tooShort": "Tubi {tag} është shumë i shkurtër për t'u arritur: gjatësia më e shkurtër është {need} mm dhe u kërkuan {have} mm.",
   "fp3d.hose.twist": "Tubi {tag} është i përdredhur: dy raccordet e skajeve janë rrotulluar {angle} gradë larg njëri-tjetrit rreth tubit.",
   "fp3d.hose.unknownFitting": "Raccordi i skajit \"{id}\" nuk është në tabelë.",

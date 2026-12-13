@@ -87,7 +87,7 @@ export function mountXrPaint(ctx) {
       const doneText = placed ? t('dae.done.geo', { name: file, n: report.elements, mats: report.materials, lat: f6(placed.lat), lon: f6(placed.lon) }) : t('dae.done', { name: file, n: report.elements, mats: report.materials });
       const hid = (key) => ctx.viewer.vis.state(key) === HIDDEN;
       const { reviewFlow } = await import('./export-review-flow.js');
-      const res = await reviewFlow({ format: pick.format === 'kmz' && placed ? 'kmz' : 'dae', name: file, mime, bytes, report: { ...report, format: pick.format === 'kmz' && placed ? 'KMZ (Collada)' : 'Collada', version: '1.4.1', units: 'm', up: 'Z', objects: report.elements }, models, viewer: ctx.viewer, settings: ctx.settings, saveSettings: ctx.saveSettings, fileHost, status, spaces: !!pick.spaces, isOut: pick.hidden ? null : (key) => (hid(key) ? 'hidden' : null), doneText });
+      const res = await reviewFlow({ format: pick.format === 'kmz' && placed ? 'kmz' : 'dae', name: file, mime, bytes, report: { ...report, format: pick.format === 'kmz' && placed ? 'KMZ (Collada)' : 'Collada', version: '1.4.1', units: 'm', up: 'Z', objects: report.elements }, models, viewer: ctx.viewer, settings: ctx.settings, saveSettings: ctx.saveSettings, fileHost, status, spaces: !!pick.spaces, isOut: pick.hidden ? null : (key) => (hid(key) ? 'hidden' : null), doneText });   // i18n-ignore: file format name in the export report
       window.bimcraftDae.last = { file, report, geo: placed, pick, bytes: bytes.length, review: res };
     } catch (err) { status(t('dae.failed', { why: String(err.message || err) }), true); }
   }
@@ -226,8 +226,8 @@ export function mountXrPaint(ctx) {
     });
   }
 
-  async function openViews() {
-    if (!ctx.viewer || ctx.mode !== 'ifc' || ctx.viewer.box.isEmpty() || !ctx.editor) { status(t('views.nomodel'), true); return; }
+  /** 0.14 MW.390: the Views panel's API, mounted but not opened (the Render dialog's ready cameras save views through it). */
+  async function ensureViews() {
     if (!ctx.viewsUi) {
       const { mountViews } = await import('./views-ui-bim.js');
       ctx.viewsUi = mountViews({
@@ -237,6 +237,8 @@ export function mountXrPaint(ctx) {
         frameC,
         crop: { get: () => ctx.pc?.crop?.(), set: (c) => ctx.pc?.setCrop?.(c) },   // 0.14: a saved view keeps the point cloud's crop box
         phase: { get: () => ctx.phasesUi?.state?.view || 'all', set: (m) => ctx.phasesUi?.setView?.(m) },   // 0.14 MW.548: a saved view keeps its phase view
+        explode: { get: () => ctx.explodeUi?.get?.() ?? null, set: (x) => ctx.explodeUi?.set?.(x) },   // 0.14 MW.346: a saved view keeps the exploded view
+        look: { get: () => ({ look: ctx.viewer.look, time: ctx.viewer.time }), set: (l, tm) => { ctx.viewer.setLook(l); ctx.viewer.setTime(tm ?? 12); } },   // 0.14 MW.353: a saved view keeps the look and the time of day
         stopWalk: () => { if (ctx.walking) walkOff(); },
         status: (text, isError, fade) => status(text, isError, fade),
         afterEdit: () => renderChanges(),
@@ -244,6 +246,12 @@ export function mountXrPaint(ctx) {
         onClose: () => ctx.setPressed('views', false, 'saved-views'),
       });
     }
+    return ctx.viewsUi;
+  }
+  ctx.ensureViews = ensureViews;
+  async function openViews() {
+    if (!ctx.viewer || ctx.mode !== 'ifc' || ctx.viewer.box.isEmpty() || !ctx.editor) { status(t('views.nomodel'), true); return; }
+    await ensureViews();
     if (ctx.viewsUi.isOpen()) { ctx.viewsUi.close(); return; }
     ctx.modelUi?.need3d();   // 0.6 BIM-F5: views are cameras of the 3D view
     ctx.viewsUi.open();

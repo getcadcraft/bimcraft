@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "A(z) {tag} tömlőnek nincs üzemi nyomása; a nyomásbesorolás ellenőrzése nem készült el.",
   "fp3d.hose.overRated": "A(z) {tag} tömlő {work} bar nyomáson dolgozik, ami meghaladja a névleges {rated} bar értéket.",
   "fp3d.hose.stroke": "A(z) {tag} tömlő meghibásodik, amikor a henger a(z) {where} helyzetben van: {why}.",
+  "fp3d.hose.strokebtn": "Löket ellenőrzése",
+  "fp3d.hose.stroketip": "Ellenőrizze ezt a tömlőt a henger behúzott, félig kinyújtott és teljesen kinyújtott állapotában.",
   "fp3d.hose.tooShort": "A(z) {tag} tömlő túl rövid az eléréshez: a legrövidebb hossz {need} mm, a kért {have} mm.",
   "fp3d.hose.twist": "A(z) {tag} tömlő csavarodott: a két véglezárás a tömlő körül {angle} fokkal el van fordítva egymáshoz képest.",
   "fp3d.hose.unknownFitting": "A(z) „{id}” véglezárás nincs a táblázatban.",

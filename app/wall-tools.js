@@ -29,6 +29,7 @@ import { readOpenings, updateOpening, deleteOpenings } from './model-openings.js
 import { readWallDimensions, resolveDimension, saveWallDimensionIn } from './wall-dimensions.js';
 import { readGrids, toPlan } from './model-grids.js';
 import { squareMove } from './wall-square.js';
+import { thicknessAt, centreShift } from './wall-taper.js';   // FX.1069: a split tapered wall: each part keeps its own two thicknesses
 import { ids, val } from './ifc-util.js';
 import { segsOf, offsetPath } from './walls/draw.js';
 import { offsetSmooth, checkRadius, loopArea } from './walls/curve-fit.js';   // MW.264: walls on a circle, an ellipse, a curve
@@ -119,12 +120,20 @@ function writeParts(w, wall, parts, cut, fresh) {
   const out = [];
   parts.forEach((p, i) => {
     const sp = spans[i];
+    // FX.1069: a tapered wall: each part gets its own two thicknesses (the wall's at the part's ends); the straight face stays in line, so the part's centre line (the middle of
+    // its straight face and its mean free face) moves over by the change of the mean thickness
+    let part = p, taper = null;
+    if (wall.ts && !wall.bulge) {
+      const t0 = thicknessAt(wall, sp.s0, L), t1 = thicknessAt(wall, sp.s1, L), sh = centreShift(wall.fix, wall.t, (t0 + t1) / 2), u = unit([wall.b[0] - wall.a[0], wall.b[1] - wall.a[1]]), nn = [-u[1], u[0]];
+      part = { ...p, a: [p.a[0] + nn[0] * sh, p.a[1] + nn[1] * sh], b: [p.b[0] + nn[0] * sh, p.b[1] + nn[1] * sh] };
+      taper = { ts: Math.round(t0 * 10) / 10, te: Math.round(t1 * 10) / 10, fix: wall.fix };
+    }
     if (p.keep) {
-      updateWall(w, wall.guid, { a: p.a, b: p.b, bulge: p.bulge || 0, joinAllowed: { a: !p.joinOff.a, b: !p.joinOff.b } }, { carryJoined: false });
+      updateWall(w, wall.guid, { a: part.a, b: part.b, bulge: p.bulge || 0, joinAllowed: { a: !p.joinOff.a, b: !p.joinOff.b }, ...(taper ? { taper } : {}) }, { carryJoined: false });
       out.push({ guid: wall.guid, ...sp });
     } else {
       const g = fresh(i);
-      addWall(w, { ...partOf(wall), a: p.a, b: p.b, bulge: p.bulge || 0, guid: g, joinOff: p.joinOff });
+      addWall(w, { ...partOf(wall), a: part.a, b: part.b, bulge: p.bulge || 0, guid: g, joinOff: p.joinOff, ...(taper ? { taper } : {}) });
       out.push({ guid: g, ...sp });
     }
   });

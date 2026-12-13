@@ -29,7 +29,7 @@ import { ids, val } from './ifc-util.js';
 import { pinGuard, pinGuardProps } from './pin-core.js';
 import { round } from './model-write.js';
 import { FLOOR, columnAdvice, advise } from './draw-advice.js';   // 0.10 BK.73
-import { MATERIALS, memberSpec, profileDef, setTyping, setWeight } from './struct-types.js';   // 0.12 FX.478
+import { MATERIALS, memberSpec, profileDef, setTyping, setWeight, memberProfiles, profileKey } from './struct-types.js';   // 0.12 FX.478
 import { groundLookup } from './res-terrain.js';
 import { addGroundFollower } from './ground-followers.js';   // 0.14 MW.516: Base: On the ground
 
@@ -53,7 +53,7 @@ export function readColumns(w, storey = null) {
     const lp = line.ObjectPlacement?.value;
     const M = lp ? w.relMatrix(w.api.GetLine(w.mid, st, false).ObjectPlacement.value, lp) : [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
     const c = {
-      id, guid: val(line.GlobalId), storey: st, at: [M[12], M[13]], shape: ps.Shape === 'round' ? 'round' : ps.Shape === 'steel' ? 'steel' : 'rect',
+      id, guid: val(line.GlobalId), storey: st, at: [M[12], M[13]], shape: ps.Shape === 'round' ? 'round' : ps.Shape === 'steel' ? 'steel' : ps.Shape === 'profile' ? 'profile' : 'rect', profileId: String(ps.ProfileId || ''),
       width: Number(ps.Width) * w.unitMm, depth: Number(ps.Depth) * w.unitMm, angle: Number(ps.Angle) || 0,
       topLevel: String(ps.TopLevel || ''), topOffset: (Number(ps.TopOffset) || 0) * w.unitMm, height: (Number(ps.Height) || 0) * w.unitMm,
       baseOffset: (Number(ps.BaseOffset) || 0) * w.unitMm, section: String(ps.Section || ''), material: MATERIALS.includes(ps.Material) ? ps.Material : (ps.Shape === 'steel' ? 'steel' : 'concrete'),
@@ -76,6 +76,7 @@ function writeColumn(w, c) {
   // 0.10 BK.73: refused only under 10 mm (nothing to build); a column thinner than 50 mm or shorter than 300 mm is made, with a warning
   const spec = memberSpec(c, w);   // 0.12 FX.478: a steel section's size comes from the catalogue (struct.err.section when unknown)
   if (spec.shape === 'steel') c = { ...c, width: spec.width, depth: spec.depth, section: spec.section, material: 'steel' };
+  if (spec.shape === 'profile') c = { ...c, width: spec.width, depth: spec.depth, material: spec.material };   // MW.624: the drawn profile's box
   if (!(c.width >= FLOOR) || (c.shape !== 'round' && !(c.depth >= FLOOR))) refuse('model.err.col.size');
   const levels = readLevels(w), h = heightOf(levels, c);
   // MW.516: Base: On the ground: the base is the finished ground at the column's point (the level's frame), kept as the base offset; no ground there = the last offset stays
@@ -99,7 +100,7 @@ function writeColumn(w, c) {
   const prof = () => c.shape === 'round'
     ? w.make('IFCCIRCLEPROFILEDEF', 'AREA', null, w.H(w.make('IFCAXIS2PLACEMENT2D', w.H(w.point2(0, 0)), null)), round(w.u(c.width / 2)))
     : w.profile([[-c.width / 2, -c.depth / 2], [c.width / 2, -c.depth / 2], [c.width / 2, c.depth / 2], [-c.width / 2, c.depth / 2]]);
-  w.setShape(id, [w.rep('body', 'Body', 'SweptSolid', [w.extrude(c.shape === 'steel' ? profileDef(w, spec) : prof(), base, len)])]);
+  w.setShape(id, [w.rep('body', 'Body', 'SweptSolid', [w.extrude(c.shape === 'steel' || c.shape === 'profile' ? profileDef(w, spec) : prof(), base, len)])]);
   // 0.12 FX.478: its type (an IfcColumnType of this size, with the profile and material) and its own material
   setTyping(w, id, { cls: 'IFCCOLUMNTYPE', predefined: 'COLUMN', name: spec.name, spec, material: spec.material, cardinal: 5 });
   const area = spec.area;
@@ -107,7 +108,7 @@ function writeColumn(w, c) {
   w.upsertQto(id, 'Qto_ColumnBaseQuantities', [['Length', 'length', len], ['CrossSectionArea', 'area', area], ['NetVolume', 'volume', area * len]]);
   if (spec.mass > 0) setWeight(w, id, 'Qto_ColumnBaseQuantities', spec.mass * len / 1000);
   w.upsertPset(id, COLUMN_PSET, [
-    ['Shape', 'IFCLABEL', c.shape], ['Width', 'IFCLENGTHMEASURE', round(w.u(c.width))], ['Depth', 'IFCLENGTHMEASURE', round(w.u(c.shape === 'round' ? c.width : c.depth))],
+    ['Shape', 'IFCLABEL', c.shape], ...(spec.profile ? [['ProfileId', 'IFCLABEL', spec.profileId], ['ProfileKey', 'IFCTEXT', profileKey(spec.profile)]] : []), ['Width', 'IFCLENGTHMEASURE', round(w.u(c.width))], ['Depth', 'IFCLENGTHMEASURE', round(w.u(c.shape === 'round' ? c.width : c.depth))],
     ['Angle', 'IFCREAL', round(c.angle || 0, 6)], ['TopLevel', 'IFCLABEL', c.topLevel || ''], ['TopOffset', 'IFCLENGTHMEASURE', round(w.u(c.topOffset || 0))],
     ['Height', 'IFCLENGTHMEASURE', round(w.u(c.height || h))], ['UsedHeight', 'IFCLENGTHMEASURE', round(w.u(h))],
     ['BaseOffset', 'IFCLENGTHMEASURE', round(w.u(base))], ['OnGround', 'IFCBOOLEAN', !!c.onGround], ['Section', 'IFCLABEL', spec.section], ['Material', 'IFCLABEL', spec.material],
@@ -171,9 +172,16 @@ export function syncColumns(w, storey) {
   let n = 0;
   let cols = [];
   try { cols = readColumns(w); } catch (e) { return 0; }
+  let profiles = null;
   for (const c of cols) {
-    const used = Number(w.readPset(c.id, COLUMN_PSET)?.UsedHeight) * w.unitMm;
-    if (Math.abs(used - c.h) > 0.5) { writeColumn(w, c); n++; }
+    const ps = w.readPset(c.id, COLUMN_PSET), used = Number(ps?.UsedHeight) * w.unitMm;
+    let changed = false;
+    if (c.shape === 'profile') {   // MW.624: the drawn profile was changed: the column follows it
+      profiles = profiles || memberProfiles(w);
+      const p = profiles.find((x) => x.id === c.profileId);
+      changed = !!p && profileKey(p) !== String(ps?.ProfileKey || '');
+    }
+    if (changed || Math.abs(used - c.h) > 0.5) { writeColumn(w, c); n++; }
   }
   void storey; void levelAbove;
   return n;

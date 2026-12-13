@@ -3,6 +3,7 @@
   "@name": "Bahasa Melayu",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX dan PWS",
+  "open": "Fail PWMX dan PWS Anycubic",
   "opt.flip": "Cermin imej",
   "opt.flip.off": "Tidak",
   "opt.flip.on": "Ya, kiri ke kanan",

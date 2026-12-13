@@ -189,6 +189,7 @@
   "lowvolt.read.none": "non vérifié par rapport à la norme",
   "lowvolt.read.secondary": "relevée dans un document qui la cite, et non dans la norme",
   "lowvolt.read.primary": "relevée dans la norme",
+  "lowvolt.read.standard": "relevée dans la norme",
   "lowvolt.col.board": "Tableau",
   "lowvolt.col.number": "N°",
   "lowvolt.col.name": "Circuit",

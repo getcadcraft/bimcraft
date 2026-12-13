@@ -32,7 +32,7 @@ export const KINDS = {
   waterflow: [GAL / 60, 'L/s', 'gpm', 2, 1],
   airspeed: [FT / 60, 'm/s', 'ft/min', 2, 0],
   waterspeed: [FT, 'm/s', 'ft/s', 2, 2],
-  friction: [INWG / (100 * FT), 'Pa/m', 'in. w.g./100 ft', 2, 3],
+  friction: [INWG / (100 * FT), 'Pa/m', 'in. w.g./100 ft', 2, 3],   // i18n-ignore: unit symbol
   airpressure: [INWG, 'Pa', 'in. w.g.', 1, 2],
   pressure: [6.894757293168361, 'kPa', 'psi', 1, 1],
   size: [INCH, 'mm', 'in', 0, 1],

@@ -189,6 +189,7 @@
   "lowvolt.read.none": "মানদণ্ডের সঙ্গে যাচাই করা হয়নি",
   "lowvolt.read.secondary": "একটি কাগজে পড়া হয়েছে যা এটি উদ্ধৃত করে, মানে নয়",
   "lowvolt.read.primary": "মানে পড়া হয়েছে",
+  "lowvolt.read.standard": "মানে পড়া হয়েছে",
   "lowvolt.col.board": "বোর্ড",
   "lowvolt.col.number": "নং",
   "lowvolt.col.name": "সার্কিট",

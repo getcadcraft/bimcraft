@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+import { validRoomFormula } from './tag-style.js';   // MW.564: a room tag line can be a formula
 import { modelOf } from './annoscale.js';   // 0.10 BK.10: paper height x drawing scale, the shared rule (lib/annoscale)
 /**
  * spaces-geom.js — the plain geometry behind the room, area, opening and group tools (0.10, session bk-tools-a-10). No imports,
@@ -131,7 +132,7 @@ export function sideOf(wall, p) {
 
 /** 0.14 (#2595): what a room tag says after the number and the name: its area (as always), its size, both, or nothing. Kept on the tag (CadCraft_Tag.Lines). */
 export const TAG_LINES = ['area', 'size', 'both', 'none'];
-export const cleanTagLines = (v) => (TAG_LINES.includes(v) ? v : 'area');
+export const cleanTagLines = (v) => (TAG_LINES.includes(v) || validRoomFormula(v) ? v : 'area');   // MW.564: or `f:<formula>`
 /**
  * The size of a room for its tag: the box round its outline along its main axes. The main axis is the direction of the outline's longest
  * edge, turned into the quarter next to the plan's X; width runs along it, depth across it. A rectangle on the plan's axes gives its X and Y
@@ -159,8 +160,8 @@ export function sizeText(poly, fmt) {
   const r = roomSize(poly);
   return r && r.w > 0 && r.d > 0 ? fmt(r.w) + ' × ' + fmt(r.d) : '';
 }
-export function tagLines(target, { area = '', size = '', second = 'area' } = {}) {
-  const k = cleanTagLines(second), extra = k === 'area' ? [area] : k === 'size' ? [size] : k === 'both' ? [area, size] : [];
+export function tagLines(target, { area = '', size = '', second = 'area', formula = '' } = {}) {
+  const k = cleanTagLines(second), extra = k === 'area' ? [area] : k === 'size' ? [size] : k === 'both' ? [area, size] : k.startsWith('f:') ? [formula] : [];   // MW.564: formula = the worked-out text
   return [target?.number, target?.name, ...extra].map((x) => String(x ?? '').trim()).filter(Boolean);
 }
 /** Text paperHeight mm tall on paper is paperHeight × scale mm in the model. Lines sit 1.5 heights apart; a letter is taken as 0.6 of the height wide. */

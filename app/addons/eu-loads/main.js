@@ -47,7 +47,12 @@ export async function activate(api) {
   });
   const onYear = () => { if (ctx.panel) ctx.panel.weatherOffered(); };
   globalThis.addEventListener('cc-bimcraft-weather-epw', onYear);
+  // MW.350: the design heat load per room is one more entry of the host's Show on the model list (the host offers globalThis.bimcraftLoadsShow)
+  const shown = globalThis.bimcraftLoadsShow;
+  const rows = () => (ctx.panel && ctx.panel.rowsToSave ? ctx.panel.rowsToSave() : []);
+  shown?.register?.({ id: 'eu-design', label: api.t('eul.show.design'), unit: 'W', unitPer: 'W/m²',   // i18n-ignore: unit symbols
+    valueOf: (guid, per) => { const r = rows().find((x) => x.guid === guid); return r && Number.isFinite(r.heat) ? (per ? r.heatSpecific : r.heat) : null; } });
   window.ccEuLoads = ctx;   // the tests and a lab pass reach the add-on here
   ctx.open = () => panel();
-  api.onDeactivate(() => { try { off && off(); globalThis.removeEventListener('cc-bimcraft-weather-epw', onYear); ctx.panel && ctx.panel.unmount(); } catch { /* the tab is gone already */ } if (window.ccEuLoads === ctx) delete window.ccEuLoads; });
+  api.onDeactivate(() => { try { shown?.unregister?.('eu-design'); off && off(); globalThis.removeEventListener('cc-bimcraft-weather-epw', onYear); ctx.panel && ctx.panel.unmount(); } catch { /* the tab is gone already */ } if (window.ccEuLoads === ctx) delete window.ccEuLoads; });
 }

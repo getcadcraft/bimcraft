@@ -189,6 +189,7 @@
   "lowvolt.read.none": "規格との照合は行っていません",
   "lowvolt.read.secondary": "規格ではなく、それを引用した文献から読み取った",
   "lowvolt.read.primary": "規格から読み取った",
+  "lowvolt.read.standard": "規格から読み取った",
   "lowvolt.col.board": "分電盤",
   "lowvolt.col.number": "番号",
   "lowvolt.col.name": "回路",

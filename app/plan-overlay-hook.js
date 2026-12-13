@@ -18,8 +18,8 @@ export function setPlanOverlay(owner, storey, spec) {
   if (spec === null || spec === undefined) { live.get(key)?.delete(owner); if (live.get(key)?.size === 0) live.delete(key); }
   else {
     const c = spec.canvas, b = spec.bounds;
-    if (!c || typeof c.getContext !== 'function' || !(c.width > 0 && c.height > 0) || c.width > LIMIT_PX || c.height > LIMIT_PX) throw new Error('planOverlay: a canvas of at most ' + LIMIT_PX + ' px a side');
-    if (!Array.isArray(b) || b.length !== 4 || !b.every(ok) || !(b[2] > b[0]) || !(b[3] > b[1])) throw new Error('planOverlay: bounds [x0, y0, x1, y1] in plan mm');
+    if (!c || typeof c.getContext !== 'function' || !(c.width > 0 && c.height > 0) || c.width > LIMIT_PX || c.height > LIMIT_PX) throw new Error('planOverlay: a canvas of at most ' + LIMIT_PX + ' px a side');   // i18n-ignore: developer error for the script that calls the planOverlay hook
+    if (!Array.isArray(b) || b.length !== 4 || !b.every(ok) || !(b[2] > b[0]) || !(b[3] > b[1])) throw new Error('planOverlay: bounds [x0, y0, x1, y1] in plan mm');   // i18n-ignore: developer error for the script that calls the planOverlay hook
     if (!live.has(key)) live.set(key, new Map());
     live.get(key).set(owner, { canvas: c, bounds: b.slice(), opacity: Math.max(0, Math.min(1, Number(spec.opacity ?? 0.6))) });
   }

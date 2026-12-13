@@ -42,6 +42,7 @@ export const SKIES = {
   clear: { zenith: '#2f6cb3', horizon: '#c4d6e8', ground: '#8f8a80', sun: 3.2, sky: 1.6, env: 0.45, tint: '#fff4e5', skyTint: '#dfeaff' },
   overcast: { zenith: '#b9c0c8', horizon: '#dfe2e5', ground: '#8a8781', sun: 0.35, sky: 3.0, env: 0.8, tint: '#f4f2ee', skyTint: '#eef0f3' },
   dusk: { zenith: '#3d4f78', horizon: '#e9b48a', ground: '#5d5650', sun: 2.2, sky: 0.9, env: 0.35, tint: '#ffb877', skyTint: '#b9c4e6' },
+  sunset: { zenith: '#4f6aa8', horizon: '#f4a259', ground: '#5f564d', sun: 2.6, sky: 0.8, env: 0.4, tint: '#ff9a4a', skyTint: '#c9b3dc' },   // 0.14 MW.390: the light by name "Sunset" (a warmer, brighter sky than dusk)
   white: { zenith: '#ffffff', horizon: '#ffffff', ground: '#f2f2f2', sun: 2.6, sky: 2.0, env: 0.7, tint: '#fffaf2', skyTint: '#f4f7ff', plain: true },
   // 0.7 RN.3, the path tracer on the graphics card: Preetham's physical sky (turbidity) and a picture (HDRI). The fast render and
   // the WebGL engine show these as the clear sky.

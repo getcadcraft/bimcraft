@@ -15,6 +15,7 @@
  *
  *   readSchemes(w) → { schemes, props, offered }      cleanScheme(raw) · cleanSchemes(raw) · cleanProps(raw) · readyMade()
  *   saveScheme(s) · deleteScheme(id) · setViewProps(keys, { discipline?, tag?, stage? }) · addReadyMade() · declineReadyMade()  → op
+ *   projectKey(w) → the project's GlobalId (where "No thanks" is remembered, in this browser, not in the file: FX.1110)
  *   groupViews(records, scheme) → { total, nodes } node = { prop, value, label, count, children, views }   (leaf nodes hold views)
  *   countMatching(records, scheme) → n    naturalCompare(a, b)
  * A record: { key, name, kind, level, levelName, elevation, scale, discipline, stage, tag, sheet, number, prefix } (missing = '' / null).
@@ -73,8 +74,8 @@ export function cleanProps(raw) {
 }
 /** The two schemes a project is offered. */
 export const readyMade = () => [
-  { name: 'By level', groupBy: ['level'], sort: { by: 'name', dir: 'asc' }, filter: 'all' },
-  { name: 'By discipline, then kind', groupBy: ['discipline', 'kind'], sort: { by: 'name', dir: 'asc' }, filter: 'all' },
+  { name: 'By level', groupBy: ['level'], sort: { by: 'name', dir: 'asc' }, filter: 'all' },   // i18n-ignore: starter scheme names written into the project as the person own data; renamed freely
+  { name: 'By discipline, then kind', groupBy: ['discipline', 'kind'], sort: { by: 'name', dir: 'asc' }, filter: 'all' },   // i18n-ignore: starter scheme names written into the project as the person own data; renamed freely
 ];
 
 export function readSchemes(w) {
@@ -141,6 +142,11 @@ export function addReadyMade() {
     return { id: project(w), ids: [], scheme: null };
   });
 }
+/** FX.1110: the project's own id, for remembering "No thanks" outside the file (the answer is not a change to the model). '' when it cannot be read. */
+export function projectKey(w) {
+  try { const l = w.api.GetLine(w.mid, project(w), false); return String(l?.GlobalId?.value ?? l?.GlobalId ?? ''); } catch (e) { return ''; }
+}
+/** Writes "offer done" into the file. The Project browser no longer uses it for "No thanks" (FX.1110: that marked the file changed). */
 export function declineReadyMade() {
   return op((w) => { w.upsertPset(project(w), SCHEMES_PSET, [['offer', 'IFCTEXT', 'done']]); return { id: project(w), ids: [], scheme: null }; });
 }

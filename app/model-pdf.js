@@ -2,7 +2,7 @@
 import { layerPrimitives, colorRgb } from './wall-plan-graphics.js';
 import { FADE_GREY } from './anno-only.js';   // MW.77
 import { PHASE_PLAN } from './phase-pens.js';   // 0.8 EG.59
-import { penDash } from './pen-colors.js';   // 0.9 D8.12-B
+import { penDash, drawingPalette } from './pen-colors.js';   // 0.9 D8.12-B
 import { dimensionFootprint } from './dimension-geometry.js';
 import { annoItems } from './plan-annos-items.js';   // 0.12.2 FX.717
 import { turnScene, turnMatrix, northArrow } from './plan-turn.js';   // MW.246: a turned view prints as seen
@@ -63,7 +63,7 @@ const coord = v => String(Number(v.toFixed(6)));
 export const penMm = (px) => Math.max(0.1, Math.min(2, px * 0.5 / 1.75));
 const PEN_RGB = { '--ink': [0, 0, 0], '--ink-2': [0.3, 0.3, 0.3], '--layer-red': [0.702, 0.071, 0.18], '--layer-blue': [0.118, 0.282, 0.784], '--layer-orange': [0.659, 0.29, 0], '--layer-magenta': [0.604, 0.122, 0.525], '--layer-ochre': [0.541, 0.384, 0], '--layer-green': [0.09, 0.439, 0.227], '--layer-violet': [0.357, 0.235, 0.769], '--layer-cyan': [0, 0.439, 0.494] };
 /** A pen colour token on paper (the paper theme's values; no token = black). */
-export const penRgb = (tok) => PEN_RGB[tok] || [0, 0, 0];
+export const penRgb = (tok) => PEN_RGB[tok] || (/^#[0-9a-f]{6}$/i.test(tok || '') ? colorRgb(tok) : [0, 0, 0]);   // MW.345: a palette colour is a hex
 
 /** The sheet and the scale a plan prints at: { PW, PH, margin, strip, bb, W, H, room, sc: [ratio, label] }. */
 export function sheetFor(scene, { paper = 'letter', units = 'ftin', scale = null } = {}) {
@@ -98,6 +98,9 @@ export function planPdf(modelScene, { title = '', lines = [], paper = 'letter', 
   const fadeRgb = scene.annoOnly === 'fade' ? colorRgb(FADE_GREY).map(n).join(' ') : null;
   const greyRgb = colorRgb(FADE_GREY).map(n).join(' ');   // MW.314: Structure view, fade others
   const paleFrom = (from) => { for (let i = from; i < ops.length; i++) ops[i] = greyOp(ops[i], greyRgb); };
+  // MW.486: halftone = the shared light gray; see-through = every ink and fill of the item mixed toward white by its strength (paper has no alpha here)
+  const tintRgb = (a) => { const v = 0.2 + 0.8 * (1 - a); return `${n(v)} ${n(v)} ${n(v)}`; };
+  const shown = (x, from) => { if (x.ht) paleFrom(from); else if (x.seeAlpha != null) for (let i = from; i < ops.length; i++) ops[i] = greyOp(ops[i], tintRgb(x.seeAlpha)); };
   const faded = (from) => { if (fadeRgb) for (let i = from; i < ops.length; i++) ops[i] = greyOp(ops[i], fadeRgb); };   // what was written since `from` is the model's
   const pen = (w, gray = 0, dash = null) => ops.push(n(w * PT) + ' w ' + n(gray) + ' G ' + (dash ? '[' + dash.map((d) => n(d * PT)).join(' ') + '] 0 d' : '[] 0 d'));
   const path = (pts, close) => { pts.forEach((p, i) => { const q = P(p); ops.push(coord(q[0] * PT) + ' ' + coord(q[1] * PT) + (i ? ' l' : ' m')); }); if (close) ops.push('h'); };
@@ -139,6 +142,15 @@ export function planPdf(modelScene, { title = '', lines = [], paper = 'letter', 
     ops.push('Q');
   }
   if (scene.underlay?.segs?.length) { pen(0.13, 0.72); seg(scene.underlay.segs); ops.push('S'); }   // another level, light, under everything
+  // MW.320: the sun's ground shadow, a gray fill (the pieces together by non-zero, the building's footprints cut out by even-odd)
+  if (scene.sunShadow?.pieces?.length) {
+    const SH = scene.sunShadow, gv = 1 - SH.tone / 100;
+    ops.push('q');
+    if (SH.holes?.length) { ops.push(coord(-1e5) + ' ' + coord(-1e5) + ' ' + coord(2e5) + ' ' + coord(2e5) + ' re'); for (const h of SH.holes) path(h, true); ops.push('W* n'); }
+    ops.push(n(gv) + ' g');
+    for (const pc of SH.pieces) path(pc, true);
+    ops.push('f Q');
+  }
   // grid lines (0.6 DF.16): thin dash-dot, under everything; their bubbles (7 mm on paper) come with the room labels
   if (scene.grids?.length) {
     pen(0.13, 0.35, [5, 1, 0.6, 1]);
@@ -163,16 +175,23 @@ export function planPdf(modelScene, { title = '', lines = [], paper = 'letter', 
   // rooms: names and areas come last; nothing filled for them on paper
   // other cut elements: light fill, outline
   for (const c of scene.cut || []) {
+    const cut0 = ops.length;
     if (c.faded) { pen(0.13, 0); ops.push(greyRgb + ' RG'); seg(c.segs || []); ops.push('S'); ops.push('0 G'); continue; }   // MW.314: thin grey, no fill
     if (c.loops?.length) { ops.push(lk(c.key) ? lkRgb(lk(c.key)) : '0.75 g'); for (const l of c.loops) { const pts = []; for (let i = 0; i + 1 < l.length; i += 2) pts.push([l[i], l[i + 1]]); path(pts, true); } ops.push('f*'); }
     // 0.9 D8.12-B: a view's pen override on a cut element prints in its weight, line and colour
     if (HD) byHand(handSegStrokes(c.segs, HD), c.pen?.w ? penMm(c.pen.w) : 0.25, { dash: penDash(c.pen?.dash), rgb: c.pen ? penRgb(c.pen.color) : null });
     else if (c.pen) { pen(c.pen.w ? penMm(c.pen.w) : 0.25, 0, penDash(c.pen.dash)); ops.push(penRgb(c.pen.color).map(n).join(' ') + ' RG'); seg(c.segs); ops.push('S'); ops.push('0 G'); }
     else { pen(0.25, 0); seg(c.segs); ops.push('S'); }
+    shown(c, cut0);
   }
   // walls: grey fill, heavy outline
   for (const w of scene.walls || []) {
     if (w.faded) { pen(0.13, 0); ops.push(greyRgb + ' RG'); for (const p of w.pieces || [w.poly]) if (p?.length) path(p, true); ops.push('S'); ops.push('0 G'); continue; }   // MW.314
+    if (w.ht || w.seeAlpha != null) {   // MW.486: flat, in this view's gray or tint, its own outline (not part of the joined one)
+      const w0 = ops.length;
+      for (const p of w.pieces || [w.poly]) if (p?.length) { ops.push('0.55 g'); path(p, true); ops.push('f'); pen(0.5, 0); path(p, true); ops.push('S'); }
+      shown(w, w0); continue;
+    }
     const wl = lk(w.key);   // MW.63: a look on: one fill colour; the layers' fills give way, their lines stay
     if (w.layers) for (const it of layerPrimitives(w)) {
       if (it.t === 'fill' && wl) continue;
@@ -212,7 +231,8 @@ export function planPdf(modelScene, { title = '', lines = [], paper = 'letter', 
     for (const a of HD ? [] : s.arcs || []) { const steps = Math.max(8, Math.ceil(Math.abs(a.a1 - a.a0) / (Math.PI / 32))); const pts = []; for (let i = 0; i <= steps; i++) { const t = a.a0 + (a.a1 - a.a0) * i / steps; pts.push([a.c[0] + a.r * Math.cos(t), a.c[1] + a.r * Math.sin(t)]); } path(pts); }
     seg((s.thin || []).flat()); ops.push('S');
     if (s.dashed?.length) { pen(0.18, 0, [1.5, 1]); seg(s.dashed.flat()); ops.push('S'); }
-    if (s.faded) paleFrom(sym0);   // MW.314
+    if (s.ht || s.seeAlpha != null) shown(s, sym0);   // MW.486
+    else if (s.faded) paleFrom(sym0);   // MW.314
     else if (!(s.mark || s.callout)) faded(sym0);   // a section, elevation or callout mark keeps its ink
   }
   model0 = ops.length;
@@ -301,7 +321,12 @@ export function planPdf(modelScene, { title = '', lines = [], paper = 'letter', 
   text(title, margin, margin + 7, 11, { align: 'left', bold: true });
   if (lines.length) text(lines.join('   '), margin, margin + 2, 7, { align: 'left', gray: 0.25 });   // i18n-ignore: spacing between the strip's items
   text(sc[1], PW - margin, margin + 7, 9, { align: 'right', bold: true });
-  return { bytes: assemble(ops.join('\n'), PW * PT, PH * PT, title, xobj), images: xobj.length, scale: { label: sc[1], ratio: sc[0] }, missing };
+  if (drawingPalette.paper || drawingPalette.ink) {   // MW.345: the model's palette (pen-colors.js): ink for the black strokes and text, the paper's colour under everything
+    const ink = drawingPalette.ink ? colorRgb(drawingPalette.ink).map(n).join(' ') : '';
+    for (let i = 0; i < ops.length; i++) if (ink) ops[i] = ops[i] === '0 G' ? ink + ' RG' : ops[i].replace(/ Tf 0 g /g, ' Tf ' + ink + ' rg ');
+    if (drawingPalette.paper) ops.splice(1, 0, colorRgb(drawingPalette.paper).map(n).join(' ') + ' rg 0 0 ' + n(PW * PT) + ' ' + n(PH * PT) + ' re f ' + (ink ? ink + ' RG ' + ink + ' rg' : '0 G 0 g'));
+  }
+  return { bytes: assemble(ops.join('\n'), PW * PT, PH * PT, title, xobj), content: ops.join('\n'), pageSize: [PW * PT, PH * PT], images: xobj.length, scale: { label: sc[1], ratio: sc[0] }, missing };
 }
 
 function bounds(scene) {
@@ -318,6 +343,38 @@ function bounds(scene) {
   if (!Number.isFinite(b.x0)) return { x0: 0, y0: 0, x1: 10000, y1: 10000 };
   const pad = scene.draftingView ? 5 * (scene.scale || 10) : Math.max(b.x1 - b.x0, b.y1 - b.y0) * 0.06 + 600;   // room for the dimensions outside the walls (MW.236: a detail, 5 mm of paper)
   return { x0: b.x0 - pad, y0: b.y0 - pad, x1: b.x1 + pad, y1: b.y1 + pad };
+}
+
+/** MW.600: several pages (text and lines only, no pictures) in one file: pages = [{ content, w, h }] in points. */
+export function assemblePages(pages, title = '') {
+  const enc = (s) => Uint8Array.from(String(s), (c) => c.charCodeAt(0) & 0xff);
+  const N = pages.length, kids = pages.map((_, i) => (8 + i * 2) + ' 0 R').join(' ');
+  const objs = [
+    '<< /Type /Catalog /Pages 2 0 R >>', `<< /Type /Pages /Kids [${kids}] /Count ${N} >>`, null, null,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
+    `<< /Title ${lit(title).s} /Producer (BimCraft) >>`,   // i18n-ignore: PDF metadata (the program's name)
+  ];
+  pages.forEach((pg, i) => {
+    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(pg.w)} ${n(pg.h)}] /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> /Contents ${9 + i * 2} 0 R >>`);
+    objs.push({ data: enc(pg.content) });
+  });
+  const parts = [], offs = [];
+  let size = 0;
+  const put = (b) => { parts.push(b); size += b.length; };
+  put(enc('%PDF-1.4\n%\xe2\xe3\xcf\xd3\n'));   // i18n-ignore: PDF syntax
+  objs.forEach((o, i) => {
+    offs.push(size);
+    if (o === null) { put(enc(`${i + 1} 0 obj\nnull\nendobj\n`)); }
+    else if (typeof o === 'object') { put(enc(`${i + 1} 0 obj\n<< /Length ${o.data.length} >>\nstream\n`)); put(o.data); put(enc('\nendstream\nendobj\n')); }   // i18n-ignore: PDF syntax
+    else put(enc(`${i + 1} 0 obj\n${o}\nendobj\n`));
+  });
+  const xref = size;
+  put(enc(`xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offs.map((o) => String(o).padStart(10, '0') + ' 00000 n \n').join('') + `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R /Info 7 0 R >>\nstartxref\n${xref}\n%%EOF\n`));
+  const out = new Uint8Array(size);
+  let q = 0;
+  for (const x of parts) { out.set(x, q); q += x.length; }
+  return out;
 }
 
 /** The file: catalog, pages, one page, its content, two fonts, info. */

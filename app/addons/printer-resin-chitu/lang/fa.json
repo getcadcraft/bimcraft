@@ -3,6 +3,7 @@
   "@name": "فارسی",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "فایل‌های CBDDLP و CTB در Chitubox (نسخه‌های 2 تا 5)",
+  "open": "فایل‌های Chitubox با قالب‌های CBDDLP و CTB",
   "opt.aa": "سطوح نرم‌سازی لبه",
   "opt.aa.1": "1 (هیچ)",
   "opt.aa.2": "2",

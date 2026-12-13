@@ -10,17 +10,24 @@
  * The chosen scheme is kept per browser (localStorage bimcraft.pb.scheme); By kind and By folder clear it. Dragging a view between
  * headings is not offered. Nothing here changes the model except through view-schemes.js ops (one undo step each).
  */
-import { readSchemes, saveScheme, deleteScheme, setViewProps, addReadyMade, declineReadyMade, groupViews, countMatching, DISCIPLINES, VIEW_PROPS, ALL_PROPS, SORT_BYS, SHEET_PROPS, MAX_SCHEMES } from './view-schemes.js';
+import { readSchemes, saveScheme, deleteScheme, setViewProps, addReadyMade, projectKey, groupViews, countMatching, DISCIPLINES, VIEW_PROPS, ALL_PROPS, SORT_BYS, SHEET_PROPS, MAX_SCHEMES } from './view-schemes.js';
 
 const KEY = 'bimcraft.pb.scheme';
+// FX.1110: "No thanks" to the two ready-made schemes is remembered in this browser, by the project's id, and is NOT written into the file: writing it
+// marked an unchanged model as changed (the star in the title bar). A file that already says "offer done" (older answers) stays closed too.
+const NO_KEY = 'bimcraft.pb.noOffer';
+const declinedList = () => { try { const v = JSON.parse(localStorage.getItem(NO_KEY) || '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch (e) { return []; } };
+const declinedHere = new Set();
+const isDeclined = (id) => !!id && (declinedHere.has(id) || declinedList().includes(id));
+const rememberDecline = (id) => { if (!id) return; declinedHere.add(id); try { localStorage.setItem(NO_KEY, JSON.stringify([id, ...declinedList().filter((x) => x !== id)].slice(0, 500))); } catch (e) { /* kept for this page only */ } };
 const get = () => { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } };
 const put = (v) => { try { if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); } catch (e) { /* kept for this page only */ } };
 const KIND_WORDS = { plan: 'model.pb.plans', rcp: 'model.pb.rcps', elev: 'model.pb.elevations', section: 'model.pb.sections', callout: 'model.pb.callouts', copy: 'model.pb.copies', drafting: 'model.pb.draftings' };
 
 export function mountSchemeUi(h) {
   const { t, el, icon } = h;
-  const S = { closed: new Set(), data: { schemes: [], props: {}, offered: true } };
-  const reread = () => { try { const w = h.writer(); if (w) S.data = readSchemes(w); } catch (e) { /* keep what was read */ } return S.data; };
+  const S = { closed: new Set(), data: { schemes: [], props: {}, offered: true }, pid: '' };
+  const reread = () => { try { const w = h.writer(); if (w) { S.data = readSchemes(w); S.pid = projectKey(w); } } catch (e) { /* keep what was read */ } return S.data; };
   const schemeById = (id) => S.data.schemes.find((s) => s.id === id) || null;
   const active = () => { const id = get(); return id ? schemeById(id) : null; };
 
@@ -104,9 +111,9 @@ export function mountSchemeUi(h) {
     const bar = el('div', { className: 'bc-pb-mode bc-pb-schemes', role: 'group', 'aria-label': t('model.vs.bar'), 'data-pb-schemes': '' },
       ...S.data.schemes.map((s) => el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-pb-scheme': s.id, 'aria-pressed': cur?.id === s.id ? 'true' : 'false', title: t('model.vs.pick.title', { name: s.name }), onClick: () => { put(cur?.id === s.id ? '' : s.id); h.rerender(); } }, s.name)),
       el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-pb-editschemes': '', onClick: () => openEditor(cur?.id || null) }, icon('bi-sliders'), ' ' + t('model.vs.edit')));
-    const offer = !S.data.offered && !S.data.schemes.length ? el('p', { className: 'bc-pb-tag', 'data-pb-offer': '' }, t('model.vs.offer') + ' ',
+    const offer = !S.data.offered && !S.data.schemes.length && !isDeclined(S.pid) ? el('p', { className: 'bc-pb-tag', 'data-pb-offer': '' }, t('model.vs.offer') + ' ',
       el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-pb-offer-yes': '', onClick: () => { h.run(addReadyMade(), { label: t('model.vs.bar'), verb: t('model.verb.changed') }); reread(); h.rerender(); } }, t('model.vs.offer.yes')), ' ',
-      el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-pb-offer-no': '', onClick: () => { h.run(declineReadyMade(), { label: t('model.vs.bar'), verb: t('model.verb.changed') }); reread(); h.rerender(); } }, t('model.vs.offer.no'))) : null;
+      el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-pb-offer-no': '', onClick: () => { rememberDecline(S.pid); h.rerender(); } }, t('model.vs.offer.no'))) : null;
     return offer ? el('div', {}, bar, offer) : bar;
   }
 
@@ -118,19 +125,27 @@ export function mountSchemeUi(h) {
       { label: t('model.vs.set.tag'), attrs: { 'data-pb-settag': key }, run: () => openSet('tag', keys()) },
       { label: t('model.vs.set.stage'), attrs: { 'data-pb-setstage': key }, run: () => openSet('stage', keys()) }];
   }
+  /** MW.630: the same three commands on a sheet row; the window lists the sheets, so several can be ticked together. */
+  function sheetMenuExtra(id) {
+    const keys = () => ['sheet:' + id];
+    return [{ heading: t('model.vs.menu') },
+      { label: t('model.vs.set.discipline'), attrs: { 'data-pb-setdiscipline': 'sheet:' + id }, run: () => openSet('discipline', keys(), true) },
+      { label: t('model.vs.set.tag'), attrs: { 'data-pb-settag': 'sheet:' + id }, run: () => openSet('tag', keys(), true) },
+      { label: t('model.vs.set.stage'), attrs: { 'data-pb-setstage': 'sheet:' + id }, run: () => openSet('stage', keys(), true) }];
+  }
   function openSet(field, first, sheets = false) {
     reread();
-    const c = h.ctx(), recs = records(), P = S.data.props;
+    const c = h.ctx(), recs = sheets ? sheetRecords() : records(), P = S.data.props;
     const used = [...new Set(Object.values(P).map((p) => p[field]).filter(Boolean))].sort();
     const list = field === 'discipline' ? [...new Set([...DISCIPLINES, ...used])] : used;
     const dl = el('datalist', { id: 'bc-vp-list' }, ...list.map((x) => el('option', { value: x })));
     const val = el('input', { type: 'text', className: 'bc-input', maxLength: 60, list: 'bc-vp-list', 'data-vp-value': '', value: first.length === 1 ? P[first[0]]?.[field] || '' : '' });
     const boxes = recs.map((r) => { const cb = el('input', { type: 'checkbox', 'data-vp-view': r.key }); cb.checked = first.includes(r.key); return el('label', { className: 'bc-vp-row' }, cb, ' ' + r.name, P[r.key]?.[field] ? el('span', { className: 'bc-pb-tag' }, ' ' + P[r.key][field]) : null); });
-    h.dialog({ 'data-vp-dialog': field }, t('model.vs.set.' + field), [h.field(t('model.vs.set.value.' + field), val), dl, el('p', { className: 'bc-muted' }, t('model.vs.set.note')), el('div', { className: 'bc-vp-list', role: 'group', 'aria-label': t('model.vs.set.views') }, ...boxes)],
+    h.dialog({ 'data-vp-dialog': field }, t('model.vs.set.' + field), [h.field(t('model.vs.set.value.' + field), val), dl, el('p', { className: 'bc-muted' }, t(sheets ? 'model.vs.set.note.sheets' : 'model.vs.set.note')), el('div', { className: 'bc-vp-list', role: 'group', 'aria-label': t(sheets ? 'model.vs.set.sheets' : 'model.vs.set.views') }, ...boxes)],
       [h.btn('ok', t('model.vs.set.ok'), { 'data-vp-ok': '' }, true), h.btn('cancel', t('model.gp.cancel'))], (what) => {
         if (what !== 'ok') return null;
         const keys = [...document.querySelectorAll('[data-vp-dialog] [data-vp-view]')].filter((b) => b.checked).map((b) => b.dataset.vpView);
-        if (!keys.length) return t('model.vs.set.none');
+        if (!keys.length) return t(sheets ? 'model.vs.set.none.sheets' : 'model.vs.set.none');
         const why = h.runIn(setViewProps(keys, { [field]: val.value }), { label: t('model.vs.set.' + field), verb: t('model.verb.changed') });
         if (!why) { reread(); setTimeout(() => h.rerender(), 0); }
         return why;
@@ -205,7 +220,7 @@ export function mountSchemeUi(h) {
     drawList(); fill();
   }
 
-  return { toolbar, tree, sheetRows, menuExtra, active, reread, openEditor, records, data: () => S.data, setActive: put, CSS: `
+  return { toolbar, tree, sheetRows, menuExtra, sheetMenuExtra, active, reread, openEditor, records, data: () => S.data, setActive: put, CSS: `
 .bc-pb-schemes { margin-top: .25rem; }
 .bc-pb-sub { padding-left: .9rem; }
 .bc-pb [data-pb-scheme-tree] details > ul { padding-left: .9rem; }

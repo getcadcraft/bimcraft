@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "Slang {tag} het geen werksdruk nie; die graderingstoets is nie gedoen nie.",
   "fp3d.hose.overRated": "Slang {tag} werk teen {work} bar, bo sy gegradeerde {rated} bar.",
   "fp3d.hose.stroke": "Slang {tag} misluk met die silinder by {where}: {why}.",
+  "fp3d.hose.strokebtn": "Kontroleer slag",
+  "fp3d.hose.stroketip": "Kontroleer hierdie slang met die silinder ingetrek, halfpad en heeltemal uitgeskuif.",
   "fp3d.hose.tooShort": "Slang {tag} is te kort om te reik: die kortste lengte is {need} mm en {have} mm is gevra.",
   "fp3d.hose.twist": "Slang {tag} is getwis: die twee eindkoppelstukke is {angle} grade om die slang van mekaar gedraai.",
   "fp3d.hose.unknownFitting": "Eindkoppelstuk \"{id}\" is nie in die tabel nie.",

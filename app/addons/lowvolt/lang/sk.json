@@ -189,6 +189,7 @@
   "lowvolt.read.none": "neoverené voči norme",
   "lowvolt.read.secondary": "prečítané v článku, ktorý ju cituje, nie v norme",
   "lowvolt.read.primary": "prečítané v norme",
+  "lowvolt.read.standard": "prečítané v norme",
   "lowvolt.col.board": "Rozvádzač",
   "lowvolt.col.number": "Č.",
   "lowvolt.col.name": "Obvod",

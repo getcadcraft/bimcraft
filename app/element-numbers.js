@@ -8,7 +8,8 @@
  *        same number an earlier element already holds (a copy), gets the next one. The counter only goes up and is never below the highest number found.
  *   numberAfter(W, api, mid, journal)  numbers what a place / paste just made, in the SAME undo step (the new lines and the counter are folded into `journal`).
  *   numberOf(w, id) / findByNumber(w, text)   read one; find an element by "100001" or "#100001" (→ id or null).
- *   The file is not marked changed by numbering alone: callers run it inside a change or on open (see needsNumbers).
+ *   numberOnOpen(ed)  numbers a file that has none (another program's) with NO recorded change: not marked changed, the numbers are saved with the next save.
+ *   numbersOf(w, ids) → Map(id → number)   read several together.
  * Not numbered: openings, voids, virtual elements (IfcFeatureElement, IfcVirtualElement).
  */
 import { ids, val } from './ifc-util.js';
@@ -43,6 +44,8 @@ function readNext(w, pid) {
   const n = Number(ps?.Next);
   return Number.isInteger(n) && n >= FIRST ? n : FIRST;
 }
+/** MW.492: the numbers of some elements, read together. → Map(id → text) (an element with none is left out). */
+export function numbersOf(w, ids) { return readAll(w, ids); }
 export function numberOf(w, id) { return readAll(w, [id]).get(id) || ''; }
 export function findByNumber(w, text) {
   const n = clean(text);
@@ -76,6 +79,16 @@ export function ensureNumbers(w) {
   }
   if (pid !== null) w.upsertPset(pid, COUNTER_PSET, [['Next', 'IFCINTEGER', next]]);
   return { assigned, next };
+}
+
+/** On open: number what has no number, WITHOUT a change: nothing is recorded, so the file is not marked changed and Undo has nothing to take back.
+ *  The numbers are in the model in memory and go into the file with the next save. → how many elements were numbered (0 = nothing to do). */
+export function numberOnOpen(ed) {
+  try {
+    const w = new ModelWriter(ed.W, ed.api, ed.mid);
+    if (!needsNumbers(w)) return 0;
+    return w.run((x) => ensureNumbers(x)).assigned?.length ?? 0;
+  } catch (e) { return 0; }
 }
 
 /** Fold journal `b` into `a` (a's earlier "before" values win). */

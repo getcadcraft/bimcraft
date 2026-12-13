@@ -3,6 +3,7 @@
   "@name": "العربية",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Chitubox ملفات CBDDLP و CTB (الإصدارات من 2 إلى 5)",
+  "open": "ملفات CBDDLP و CTB من Chitubox",
   "opt.aa": "مستويات تنعيم الحواف",
   "opt.aa.1": "1 (بلا)",
   "opt.aa.2": "2",

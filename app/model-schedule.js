@@ -21,8 +21,9 @@ import { tableCsv } from './ifc-qto.js';
 import { wallSide } from './quantities/rules.js';
 import { headArea } from './opening-heads.js';   // MW.266
 import { cutFor } from './quantities/junctions.js';   // 0.10 BK.42 (bk-measure-10)
+import { thicknessText, thicknessKey } from './wall-taper.js';   // FX.1069: a tapered wall says "300 to 450" in the walls schedule
 
-export function schedules(snap, loops, { fmtLen, fmtArea, t, unit = '', countBy = 'reported', sideOf = null, measure = null }) {   // measure: BK.42, the project's method (quantity-schedules.js measureCtx); none = the default
+export function schedules(snap, loops, { fmtLen, fmtArea, t, unit = '', countBy = 'reported', sideOf = null, measure = null, numbers = null }) {   // numbers (MW.492): Map(element id → element number); the walls schedule gets the column   // measure: BK.42, the project's method (quantity-schedules.js measureCtx); none = the default
   // 0.9 D8.12-C: a wall reported as another class (a panel, a covering) is counted as that, not as a wall (unless the working style counts the drawn class)
   const away = (x, re) => countBy !== 'drawn' && snap.reported?.get(x.id) && !re.test(snap.reported.get(x.id).cls);
   snap = { ...snap, walls: snap.walls.filter((w) => !away(w, /^IfcWall/)), openings: snap.openings.filter((o) => !away(o, /^Ifc(Door|Window)/)) };
@@ -39,14 +40,15 @@ export function schedules(snap, loops, { fmtLen, fmtArea, t, unit = '', countBy 
     const head = [t('model.sch.mark'), t('model.ot.type'), H(t('model.ot.width')), H(t('model.ot.height')), ...(kind === 'window' ? [H(t('model.ot.sill'))] : []), t('model.level'), t('model.sch.wall'), ...(projecting ? [t('proj.title'), H(t('proj.f.out'))] : [])];
     const rows = list.map((o) => [o.mark, openingTypeName(openingType(o.typeKey) || { key: o.typeKey }), fmtLen(o.width), fmtLen(o.height), ...(kind === 'window' ? [fmtLen(o.sill)] : []), levelName(o.storey), o.roofWindow ? t('model.roof') : wallTypeName(wallOf.get(o.wall)), ...(projecting ? [proj(o) ? t('proj.kind.' + proj(o).kind) : '', proj(o) ? fmtLen(proj(o).out) : ''] : [])]);
     const nums = list.map((o) => [o.width, o.height, o.sill, ...(proj(o) ? [proj(o).out] : [])]);
+    if (numbers && numbers.size) { head.push(t('schedule.col.elnum')); rows.forEach((r, i) => r.push(numbers.get(list[i].id) || '')); }   // MW.492: the Element number column, last
     return { head, rows, nums, total: [t('model.sch.count', { n: list.length })], ids: list.map((o) => [o.id]) };   // ids: the elements of each row (BK.94: optional classification columns)
   };
   // walls by type: how many, their length, and the side area as gross, deductions and net (BK.84 / BK.11: the one stated rule,
   // quantities/rules.js 'wall.side', the same function the IFC Qto values and TakeoffCraft use; the rule is the schedule's note)
   const types = new Map();
   for (const w of snap.walls) {
-    const k = w.typeKey;
-    if (!types.has(k)) types.set(k, { n: 0, len: 0, area: 0, gross: 0, ded: 0, t: w.t, name: wallTypeName(w), ids: [] });
+    const k = w.typeKey + (w.ts ? '|' + thicknessKey(w) : '');   // FX.1069: a tapered wall is its own line ("300 to 450"), never merged with a one-thickness wall
+    if (!types.has(k)) types.set(k, { n: 0, len: 0, area: 0, gross: 0, ded: 0, t: w.t, tText: w.ts ? thicknessText(w, fmtLen) : null, name: wallTypeName(w), ids: [] });
     const g = types.get(k);
     g.ids.push(w.id);
     const side = wallSideOf(w, snap.openings, sideOf, measure);
@@ -56,11 +58,18 @@ export function schedules(snap, loops, { fmtLen, fmtArea, t, unit = '', countBy 
   const sum = (k) => wl.reduce((s, g) => s + g[k], 0);
   const walls = {
     head: [t('model.wall.type'), H(t('model.prop.thickness')), t('model.sch.count.h'), H(t('model.prop.length')), t('model.sch.grossarea'), t('model.sch.deductions'), t('model.sch.netarea')],
-    rows: wl.map((g) => [g.name, fmtLen(g.t), String(g.n), fmtLen(g.len), fmtArea(g.gross), fmtArea(g.ded), fmtArea(g.area)]),
+    rows: wl.map((g) => [g.name, g.tText || fmtLen(g.t), String(g.n), fmtLen(g.len), fmtArea(g.gross), fmtArea(g.ded), fmtArea(g.area)]),
     nums: wl.map((g) => [g.n, g.len, g.area, g.gross, g.ded]),   // count, length, net, then gross and deductions (mm, mm²)
     total: [t('model.sch.total'), '', String(sum('n')), fmtLen(sum('len')), fmtArea(sum('gross')), fmtArea(sum('ded')), fmtArea(sum('area'))],
     note: measure?.note ? measure.note('wall.side') : t('qty.rule.wall.side'), rule: 'wall.side', ids: wl.map((g) => g.ids),
   };
+  // MW.492: the Element number column (appended, so the columns before it keep their places): the numbers of the walls of the row, in order
+  if (numbers && numbers.size) {
+    const list = (ids) => { const n = (ids || []).map((i) => numbers.get(i)).filter(Boolean).sort((a, b) => Number(a) - Number(b)); return n.length > 6 ? n.slice(0, 6).join(', ') + ' +' + (n.length - 6) : n.join(', '); };
+    walls.head.push(t('schedule.col.elnum'));
+    walls.rows.forEach((r, i) => r.push(list(wl[i].ids)));
+    walls.total.push('');
+  }
   // rooms: number, name, level, area and perimeter of the loop round each one's seed
   const rl = [];
   for (const sp of snap.derived?.spaces || []) {

@@ -128,7 +128,7 @@ export function mountTrim(modelUi) {
       if (pl.error) { o.hud = { p: R.hover, text: t(pl.error) }; return; }
       // the walls where they would go, joined to the others
       const moved = new Map(pl.changes.map((c) => [c.guid, c]));
-      const walls = A.wallsHere().map((w) => ({ key: w.guid, a: moved.get(w.guid)?.a || w.a, b: moved.get(w.guid)?.b || w.b, t: w.t }));
+      const walls = A.wallsHere().map((w) => ({ key: w.guid, a: moved.get(w.guid)?.a || w.a, b: moved.get(w.guid)?.b || w.b, t: w.t, ts: w.ts, te: w.te, fix: w.fix }));
       const polys = wallOutlines(walls);
       for (const c of pl.changes) if (polys.get(c.guid)) o.walls.push(polys.get(c.guid));
       for (const c of pl.changes) if (c.el.kind !== 'wall') o.dashed.push(...band(c.pts || [c.a, c.b], c.el.t));

@@ -38,10 +38,14 @@ import { t as tr } from './i18n.js';
 import { fromPlane, linePlane, polyArea, frame as makeFrame } from './workplane/plane.js';
 import { layoutCurtain, cleanLines, linesAtSpacing, addLine, moveLine, removeLine, setMullions, linesText, parseLines } from './curtain/layout.js';
 import { frameRows, frameFrom, localOf } from './model-workplane.js';
+import { cutCurtain, topLine } from './curtain-roof-cut.js';   // MW.494: a system's top cut by a roof
 
 export const CURTAIN_PSET = 'CadCraft_CurtainSystem';
 export const MULLION_PROFILES = [{ key: '50x150', width: 50, depth: 150 }, { key: '65x150', width: 65, depth: 150 }, { key: '50x100', width: 50, depth: 100 }, { key: '80x200', width: 80, depth: 200 }];
 export const CURTAIN_DEFAULTS = { spacingU: 1500, spacingV: 0, border: true, mullions: true, mullion: { width: 50, depth: 150 }, panel: { thickness: 25 }, height: 3000 };
+/** MW.494: wall-shape.js hands in the roof reader a wall's attach uses (a Node run without it writes the square system). */
+let ROOF = null;
+export function setCurtainRoofHooks(h) { ROOF = h && typeof h.under === 'function' ? h : null; }
 const refuse = (key) => { throw Object.assign(new Error(key), { key }); };
 
 export function wallCurtain({ a, b, z = 0, height }) {
@@ -73,18 +77,66 @@ export function readCurtains(w) {
       id, guid: val(w.api.GetLine(w.mid, id, false).GlobalId), storey: so.get(id) ?? null, source: ps.Source === 'face' ? 'face' : 'line', host: ps.Host && ps.Host !== '-' ? String(ps.Host) : '',
       frame: F, outline, linesU: parseLines(ps.GridU), linesV: parseLines(ps.GridV), spacingU: mm(ps.SpacingU), spacingV: mm(ps.SpacingV), border: ps.Border === true || String(ps.Border) === 'true',
       mullion: { width: mm(ps.MullionWidth), depth: mm(ps.MullionDepth) }, panel: { thickness: mm(ps.PanelThickness) },
+      attachTop: ps.AttachTop && ps.AttachTop !== '-' ? String(ps.AttachTop) : '', hadAttach: ps.AttachTop !== undefined, cutKey: ps.CutKey ? String(ps.CutKey) : '',
       parts, plates: parts.filter((p) => plates.has(p)), members: parts.filter((p) => !plates.has(p)),
     };
-    c.totals = layoutCurtain(c).totals;
+    const L0 = layoutCurtain(c);
+    c.totals = L0.totals;
+    if (c.attachTop && c.source === 'line' && ROOF) {   // MW.494: the counts, areas and lengths of the pieces the roof leaves
+      try { const top = roofTop(w, c, L0), cl = top && cutLayout(L0, top); if (cl) { c.totals = { ...cl.totals, area: cl.totals.net }; c.cut = { top, heads: cl.cut.heads.length, headLength: cl.cut.totals.headLength, dropped: cl.cut.dropped }; } } catch (e) { if (!e.key) throw e; }
+    }
     out.push(c);
   }
   return out;
 }
 
+/**
+ * MW.494: the roof's underside along a drawn system as a line [[u, v]…] (mm along it, mm above its base), or null (not attached, or the
+ * roof is gone / is not a roof / is not over the system: the system stays square). Refuses a system on a face or on a slope.
+ */
+function roofTop(w, c, L, cache = {}) {
+  if (!c.attachTop || !ROOF) return null;
+  if (c.source !== 'line') refuse('model.err.cw.attachface');
+  const Lc = localOf(w, c.storey), F = c.frame, up = Lc.D(F.y), x = Lc.D(F.x);
+  if (Math.abs(up[2]) < 0.999 || Math.abs(x[2]) > 0.01) refuse('model.err.cw.attachface');
+  const r = ROOF.under(w, c.attachTop, c.storey, cache);
+  if (r.kind !== 'roof') return null;
+  const T = L.totals;
+  const under = (u) => { const q = Lc.P(fromPlane(F, u, 0, 0)), z = r.under([q[0], q[1]]); return z === null || z === undefined ? null : z - q[2]; };
+  return topLine(under, T.uMin, T.uMax, T.vMax);
+}
+const keyOf = (top) => (top ? JSON.stringify(top.map((p) => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10])) : '');
+/** The layout as the roof leaves it: the same shape layoutCurtain gives, panes and pieces cut (cut.problem: a refusal key). */
+function cutLayout(L, top) {
+  const R = cutCurtain(L, top);
+  if (R.error) refuse('model.err.cw.attachshape');
+  if (!R.panes.length) refuse('model.err.cw.roofbelow');
+  const pieces = [...R.uprights, ...R.horizontals, ...R.heads.map((h) => ({ kind: 'head', a: h.a, b: h.b, length: h.length }))];
+  const area = R.totals.area;
+  return { ...L, panels: R.panes.map((q) => ({ glass: q.poly, perimeter: q.perimeter, gross: q.area, net: q.area })), mullions: pieces,
+    totals: { ...L.totals, panels: R.panes.length, gross: area, net: area, mullions: pieces.length, mullionLength: pieces.reduce((t, m) => t + m.length, 0) }, cut: R };
+}
+/** MW.494: the attached systems whose roof changed are made again (called where the walls follow their roofs: model-walls.js regenAttached). */
+export function regenCurtainRoofs(w) {
+  if (!ROOF) return 0;
+  let n = 0;
+  const cache = {};
+  for (const c of readCurtains(w)) {
+    if (!c.attachTop || c.source !== 'line') continue;
+    let key = '';
+    try { key = keyOf(roofTop(w, c, layoutCurtain(c), cache)); } catch (e) { if (!e.key) throw e; continue; }
+    if ((key || '-') === (c.cutKey || '-')) continue;
+    try { writeCurtain(w, c); n++; } catch (e) { if (!e.key) throw e; }
+  }
+  return n;
+}
+
 /** The system's parts again (panes and mullion pieces), its sets and quantities. */
 function writeCurtain(w, c) {
-  const L = layoutCurtain(c);
+  let L = layoutCurtain(c);
   if (L.error) refuse('model.err.cw.outline');
+  const top = roofTop(w, c, L);
+  if (top) L = cutLayout(L, top);
   if (!L.panels.length && !L.mullions.length) refuse('model.err.cw.none');
   const old = kids(w, c.id);
   if (old.length) w.dropProduct(old);
@@ -125,7 +177,8 @@ function writeCurtain(w, c) {
   w.upsertPset(c.id, CURTAIN_PSET, [['Source', 'IFCLABEL', c.source === 'face' ? 'face' : 'line'], ['Host', 'IFCLABEL', c.host || '-'], ...frameRows(w, F),
     ['Outline', 'IFCTEXT', JSON.stringify(L.outline.map((p) => [round(p[0], 3), round(p[1], 3)]))], ['GridU', 'IFCTEXT', linesText(L.linesU) || '-'], ['GridV', 'IFCTEXT', linesText(L.linesV) || '-'],
     Lm('SpacingU', c.spacingU), Lm('SpacingV', c.spacingV), ['Border', 'IFCBOOLEAN', !!c.border], Lm('MullionWidth', MW), Lm('MullionDepth', MD), Lm('PanelThickness', T),
-    ['Panels', 'IFCINTEGER', tt.panels], ['Mullions', 'IFCINTEGER', tt.mullions], Lm('MullionLength', tt.mullionLength)]);
+    ['Panels', 'IFCINTEGER', tt.panels], ['Mullions', 'IFCINTEGER', tt.mullions], Lm('MullionLength', tt.mullionLength),
+    ...(c.attachTop || c.hadAttach ? [['AttachTop', 'IFCLABEL', c.attachTop || '-'], ['CutKey', 'IFCTEXT', keyOf(top) || '-']] : [])]);
   return L;
 }
 
@@ -165,6 +218,20 @@ export function placeCurtain(spec) {
     w.contain(id, storey);
     writeCurtain(w, { ...s, id, storey, frame: F });
     return { id, ids: [id], made: new Map([[g, id]]), guid: g };
+  });
+}
+/** MW.494: Attach top / Detach top on drawn systems (`roof` = a roof's GlobalId; '' detaches): ONE undo step. */
+export function attachCurtainTop(guids, roof) {
+  const list = [...guids], g = roof || '';
+  return op((w) => {
+    const all = readCurtains(w), mine = list.map((x) => all.find((c) => c.guid === x)).filter(Boolean);
+    if (!mine.length) refuse('model.err.cw.gone');
+    for (const c of mine) {
+      if (g && c.source !== 'line') refuse('model.err.cw.attachface');
+      if (g && ROOF && ROOF.under(w, g, c.storey, {}).kind !== 'roof') refuse('model.err.cw.attachroof');
+      writeCurtain(w, { ...c, attachTop: g, hadAttach: c.hadAttach || !!g });
+    }
+    return { id: mine[0].id, ids: mine.map((c) => c.id) };
   });
 }
 const find = (w, guid) => { const c = readCurtains(w).find((x) => x.guid === guid); if (!c) refuse('model.err.cw.gone'); return c; };

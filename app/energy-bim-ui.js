@@ -14,10 +14,12 @@ import { el } from './ui-util.js';
 import { getDisplayUnits, localizeQuantities, fmtM2, areaMark, isMetric } from './model-units.js';   // GH.3-A: results in the picked unit
 const Q = (s) => localizeQuantities(s, getDisplayUnits());
 import { t } from './i18n.js';
-import { INPUTS, gatherEnergy, uValues, loads, uOp, uFromR, R_IP, R_LIMITS, elementsCsv, degreeDaysCsv } from './energy-bim.js';
+import { INPUTS, gatherEnergy, uValues, loads, uOp, uOps, readRoomInputs, roomInputsOp, uFromR, R_IP, R_LIMITS, elementsCsv, degreeDaysCsv } from './energy-bim.js';
 import { siteOf } from './daylight-bim-sky.js';
 import { val } from './ifc-util.js';
+import { ModelWriter } from './model-write.js';
 import { SKY, autoSun } from './daylight-bim-sky-ui.js';
+import { scaleBy } from './scale-color.js';
 
 const KEY = 'bimcraft.energy';
 const LIM = { ti: [5, 35], te: [-50, 25], tg: [-10, 25], ach: [0, 20], dd: [0, 15000], teSummer: [10, 55], tiCool: [15, 35], perPerson: [0, 500], wPerson: [0, 300], wLights: [0, 50], wEquip: [0, 200] };
@@ -44,7 +46,7 @@ export function setEnergyInputs(values, from = '') {
   if (!ENERGY.inputs) { const l = load(); ENERGY.inputs = l.I; ENERGY.lambdas = l.lam; ENERGY.inputsFrom = l.from; }
   const took = [];
   for (const k of Object.keys(LIM)) { const x = Number(values?.[k]); if (values?.[k] !== undefined && values[k] !== null && Number.isFinite(x) && x >= LIM[k][0] && x <= LIM[k][1]) { ENERGY.inputs[k] = Math.round(x * 10) / 10; took.push(k); } }
-  if (took.length) { ENERGY.inputsFrom = String(from || '').slice(0, 300); save(); if (ENERGY.e && ENERGY.u) ENERGY.rooms = loads(ENERGY.e, ENERGY.u, ENERGY.inputs, { solar: SKY.sun }); globalThis.dispatchEvent?.(new Event('cc-bimcraft-energy-inputs')); }
+  if (took.length) { ENERGY.inputsFrom = String(from || '').slice(0, 300); save(); if (ENERGY.e && ENERGY.u) ENERGY.rooms = loads(ENERGY.e, ENERGY.u, ENERGY.inputs, { solar: SKY.sun, roomInputs: ENERGY.roomIn }); globalThis.dispatchEvent?.(new Event('cc-bimcraft-energy-inputs')); }
   return took;
 }
 
@@ -53,7 +55,8 @@ export function recomputeEnergy(host) {
   const e = host.editor();
   if (!ENERGY.e || !e || !ENERGY.inputs) return false;
   ENERGY.u = uValues(host.W, e.api, e.mid, [...ENERGY.e.ids], { lambdas: ENERGY.lambdas });
-  ENERGY.rooms = loads(ENERGY.e, ENERGY.u, ENERGY.inputs, { solar: SKY.sun }); ENERGY.sun = SKY.sun;
+  try { ENERGY.roomIn = readRoomInputs(new ModelWriter(e.W, e.api, e.mid), ENERGY.e.rooms.map((r) => r.id)); } catch { ENERGY.roomIn = null; }   // 0.15 MW.617: each room's own inputs
+  ENERGY.rooms = loads(ENERGY.e, ENERGY.u, ENERGY.inputs, { solar: SKY.sun, roomInputs: ENERGY.roomIn }); ENERGY.sun = SKY.sun;
   return true;
 }
 /** 0.14 MW.326: what the Envelope schedule reads: { rooms (loads()'s own), northDeg, levelName(storeyId) }, or null before the loads were worked out. */
@@ -75,8 +78,147 @@ export function setEnvelopeU(host, id, text) {
   try { ed.modelChange(uOp(guid, String(text).trim()), { label: t('energy.u.label') }); host.afterEdit(); recomputeEnergy(host); const u = ENERGY.u?.get(id); host.status(u?.shared > 1 ? t('energy.u.shared', { n: u.shared }) : t('energy.u.saved')); return true; }
   catch (err) { host.status(err.key ? t(err.key) : String(err.message || err), true); return false; }
 }
+/**
+ * 0.15 MW.617: U-values pasted into the Envelope schedule (one per line, down from the cell pasted on): ONE undo step for the whole paste; the loads follow.
+ * list = [{ id (the element's express id), text }]. → true | false (said in the status line).
+ */
+export function setEnvelopeUs(host, list) {
+  const ed = host.editor();
+  if (!ed || !list.length) return false;
+  if (typeof host.afterEdit !== 'function') { host.status(t('energy.u.readonly'), true); return false; }
+  const edits = list.map((x) => ({ guid: ed.api.GetLine(ed.mid, x.id, false)?.GlobalId?.value, value: String(x.text).trim() })).filter((x) => x.guid);
+  if (!edits.length) return false;
+  try { ed.modelChange(uOps(edits), { label: t('energy.u.pasted', { n: edits.length }) }); host.afterEdit(); recomputeEnergy(host); host.status(t('energy.u.pasted.done', { n: edits.length })); return true; }
+  catch (err) { host.status(err.key ? t(err.key) : String(err.message || err), true); return false; }
+}
 /** 0.14 MW.326: ask the Schedules panel to open the Envelope schedule (all of it, or one room's rows). */
 export const showEnvelope = (room = '') => globalThis.dispatchEvent?.(new CustomEvent('cc-bimcraft-envelope', { detail: { room } }));
+
+/**
+ * 0.15 MW.617: room inputs typed (or pasted, or cleared with '') in the Room loads schedule: written into each room's CadCraft_RoomLoads set, ONE undo step
+ * for the whole paste; the loads follow. edits = [{ guid, key, value }]. → true | false (said in the status line).
+ */
+export function setRoomInputs(host, edits) {
+  const ed = host.editor();
+  if (!ed || !edits.length) return false;
+  if (typeof host.afterEdit !== 'function') { host.status(t('energy.u.readonly'), true); return false; }
+  try {
+    ed.modelChange(roomInputsOp(edits), { label: t('rl.label', { n: edits.length }) });
+    host.afterEdit(); recomputeEnergy(host);
+    host.status(t('rl.saved', { n: edits.length }));
+    return true;
+  } catch (err) { host.status(err.key ? t(err.key) : String(err.message || err), true); return false; }
+}
+/** 0.15 MW.617: what the Room loads schedule reads: { rooms (loads()'s own), levelName } or null before the loads were worked out. */
+export function roomLoadsInput(host) {
+  if (!ENERGY.e || !ENERGY.rooms) return null;   // the loads as last worked out (a typed input or an undo works them out again)
+  const e = host.editor();
+  if (!e) return null;
+  const levelName = (id) => { try { return id == null ? '' : String(val(e.api.GetLine(e.mid, id, false)?.Name) ?? ''); } catch { return ''; } };
+  return { rooms: ENERGY.rooms, levelName };
+}
+/** 0.15 MW.617: ask the Schedules panel to open the Room loads schedule. */
+export const showRoomLoads = () => globalThis.dispatchEvent?.(new CustomEvent('cc-bimcraft-roomloads'));
+
+// ---- MW.350: the loads as a number scale on the plan and in 3D (scale-color.js; the Color tab's legend shows it) ----
+const SHOW = { what: '', per: false, palette: 'sequential' };
+const SHOW_KINDS = { heat: (r) => r.heat.total, year: (r) => r.annual, cool: (r) => r.cool.total };
+/** An add-on adds one more entry to Show on the model: globalThis.bimcraftLoadsShow.register({ id, label, unit, unitPer, valueOf(guid, per) → number | null }); unregister(id) when it goes off. */
+const EXTRA = new Map();
+if (typeof globalThis !== 'undefined' && !globalThis.bimcraftLoadsShow) globalThis.bimcraftLoadsShow = {
+  register(k) { if (k && k.id) { EXTRA.set(k.id, k); globalThis.dispatchEvent?.(new Event('bimcraft-loads-kinds')); } },
+  unregister(id) { if (EXTRA.delete(id)) { if (SHOW.what === id) showLoads('', false); globalThis.dispatchEvent?.(new Event('bimcraft-loads-kinds')); } },
+};
+const showUnit = (what, per) => EXTRA.has(what) ? (per ? EXTRA.get(what).unitPer : EXTRA.get(what).unit) : t('energy.show.unit.' + (what === 'year' ? (per ? 'kwhm2' : 'kwh') : (per ? 'wm2' : 'w')));
+let CARD = null;
+function hideCard() { CARD?.remove(); CARD = null; }
+/** Rooms coloured by one load; '' = off. Rooms with no result (not worked out) are grey. */
+export function showLoads(what, per) {
+  const C = globalThis.bimcraftColor, m = C?.model?.();
+  SHOW.what = what; SHOW.per = !!per;
+  hideCard();
+  if (!what) { if (C?.legend?.()?.kind === 'scale') C.off(); return false; }
+  if (!C || !m || !ENERGY.rooms) return false;
+  const values = new Map(), keys = [];
+  for (const [id, cls] of m.classOf) if (cls === 'IfcSpace') { values.set(m.keyBase + id, NaN); keys.push(m.keyBase + id); }
+  let n = 0;
+  for (const r of ENERGY.rooms) {
+    const k = m.keyBase + r.id;
+    if (!values.has(k)) keys.push(k);
+    const x = EXTRA.get(what);
+    const v = x ? (x.valueOf(r.guid, !!per) ?? NaN) : SHOW_KINDS[what](r) / (per ? (r.floorArea > 0 ? r.floorArea : NaN) : 1);
+    values.set(k, v); if (Number.isFinite(v)) n++;
+  }
+  const unit = showUnit(what, per);
+  const fmt = (v) => (per ? String(Math.round(v * 10) / 10) : W0(v));
+  const sc = scaleBy(values, { steps: 5, unit, fmt, palette: SHOW.palette });
+  C.applyScale(sc, { rooms: keys, what: (EXTRA.get(what)?.label || t('energy.show.' + what)) + (per ? ' (' + t('energy.show.perm2') + ')' : '') });
+  globalThis.dispatchEvent?.(new Event('bimcraft-look'));
+  return n;
+}
+function cardFor(host, ev) {
+  const C = globalThis.bimcraftColor, m = C?.model?.(), v = host.viewer?.();
+  if (!m || !v || C.legend?.()?.kind !== 'scale') { hideCard(); return; }
+  const h = v.hitAt(ev.clientX, ev.clientY), r = h && ENERGY.rooms?.find((x) => m.keyBase + x.id === h.id);
+  if (!r) { hideCard(); return; }
+  showCard(r, ev);
+}
+function showCard(r, ev) {
+  if (!CARD) { CARD = el('div', { className: 'bc-card', 'data-scale-card': '', role: 'status', style: 'position:fixed;z-index:60;pointer-events:none;max-width:22rem;padding:.4rem .6rem;background:var(--sheet,#fff);color:var(--ink,#111);border:1px solid var(--line,#999);border-radius:4px;font-size:.85rem' }); document.body.append(CARD); }
+  CARD.textContent = t('energy.card', { name: [r.name, r.longName].filter(Boolean).join(' '), heat: W0(r.heat.total), year: W0(r.annual), cool: W0(r.cool.total) });
+  CARD.style.left = Math.min(ev.clientX + 14, innerWidth - 360) + 'px'; CARD.style.top = ev.clientY + 14 + 'px';
+}
+/** MW.350: the same card when pointing at a room filled on the plan (the page listens once; the plan view finds the room under the pointer). */
+let PLAN_ON = false;
+const inRing = (x, y, ring) => { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i], b = ring[j]; if ((a[1] > y) !== (b[1] > y) && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+function planCard() {
+  if (PLAN_ON || typeof document === 'undefined') return;
+  PLAN_ON = true;
+  let last = 0;
+  document.addEventListener('pointermove', (ev) => {
+    const pv = globalThis.bimcraftPlan?.view;
+    if (!pv || ev.target !== pv.canvas || ev.buttons || globalThis.bimcraftColor?.legend?.()?.kind !== 'scale') { if (CARD && ev.target === pv?.canvas) hideCard(); return; }
+    const now = performance.now(); if (now - last < 60) return; last = now;
+    const m = globalThis.bimcraftColor.model?.(), [x, y] = pv.toPlan(ev.clientX, ev.clientY);
+    const room = (pv.scene?.rooms || []).find((q) => q.poly?.length && inRing(x, y, q.poly));
+    const r = room && m && ENERGY.rooms?.find((q) => m.keyBase + q.id === room.key);
+    if (!r) { hideCard(); return; }
+    showCard(r, ev);
+  }, true);
+}
+let CARD_ON = null;
+/** An add-on came or went: the open list gets its entries again (and the plain line about the add-on) without a new calculation. */
+function refreshKinds() {
+  const pick = document.querySelector('[data-energy-show-what]'); if (!pick) return;
+  for (const o of [...pick.options]) if (!['', 'heat', 'year', 'cool'].includes(o.value)) o.remove();
+  for (const k of EXTRA.values()) pick.append(el('option', { value: k.id }, k.label));
+  pick.value = [...pick.options].some((o) => o.value === SHOW.what) ? SHOW.what : '';
+  const note = document.querySelector('[data-energy-show-addon]'); if (note) note.textContent = EXTRA.size ? '' : t('energy.show.addon.off');
+}
+if (typeof globalThis.addEventListener === 'function') globalThis.addEventListener('bimcraft-loads-kinds', refreshKinds);
+function showSection(host) {
+  planCard();
+  const wrap = el('div', { 'data-energy-show': '' });
+  const pick = el('select', { className: 'select-cc', 'data-energy-show-what': '', onchange: (ev) => { SHOW.what = ev.target.value; apply(); } },
+    el('option', { value: '' }, t('energy.show.off')), ...['heat', 'year', 'cool'].map((k) => el('option', { value: k }, t('energy.show.' + k))), ...[...EXTRA.values()].map((k) => el('option', { value: k.id }, k.label)));
+  pick.value = SHOW.what;
+  const pal = el('select', { className: 'select-cc', 'data-energy-show-palette': '', onchange: (ev) => { SHOW.palette = ev.target.value; if (SHOW.what) apply(); } },
+    el('option', { value: 'sequential' }, t('energy.show.pal.seq')), el('option', { value: 'diverging' }, t('energy.show.pal.div')));
+  pal.value = SHOW.palette;
+  const note = el('p', { className: 'bc-muted', 'data-energy-show-addon': '' }, EXTRA.size ? '' : t('energy.show.addon.off'));
+  const how = el('select', { className: 'select-cc', 'data-energy-show-how': '', onchange: (ev) => { SHOW.per = ev.target.value === 'per'; apply(); } },
+    el('option', { value: 'total' }, t('energy.show.total')), el('option', { value: 'per' }, t('energy.show.perm2')));
+  how.value = SHOW.per ? 'per' : 'total';
+  const apply = () => { const n = showLoads(SHOW.what, SHOW.per); if (SHOW.what) host.status(t('energy.show.on', { what: t('energy.show.' + SHOW.what), n: n || 0 })); };
+  if (!CARD_ON) {   // the card follows the pointer over the 3D view while a scale is on
+    const cv = host.viewer?.()?.canvas;
+    if (cv) { let last = 0; cv.addEventListener('pointermove', (ev) => { const now = performance.now(); if (now - last < 80 || ev.buttons) return; last = now; cardFor(host, ev); }); cv.addEventListener('pointerleave', hideCard); CARD_ON = cv; }
+  }
+  wrap.append(el('h4', { className: 'bc-h fa-h3' }, t('energy.show.h')),
+    el('div', { className: 'as-form' }, el('label', { className: 'fa-field' }, el('span', {}, t('energy.show.what')), pick), el('label', { className: 'fa-field' }, el('span', {}, t('energy.show.how')), how), el('label', { className: 'fa-field' }, el('span', {}, t('energy.show.pal')), pal)),
+    el('p', { className: 'bc-muted' }, t('energy.show.hint')), note);
+  return wrap;
+}
 
 /** R is held in m²K/W; shown in h·ft²·°F/Btu when the display unit is an inch or foot one (MW.213). */
 function rUnit() {
@@ -163,7 +305,9 @@ export function energySection(host, ctx) {
     const tot = ENERGY.rooms.reduce((a, r) => ({ heat: a.heat + r.heat.total, year: a.year + r.annual, cool: a.cool + r.cool.total }), { heat: 0, year: 0, cool: 0 });
     out.append(el('p', { 'data-energy-total': '' }, t('energy.total', { heat: W0(tot.heat), year: W0(tot.year), cool: W0(tot.cool) })));
     out.append(el('div', { className: 'fa-head' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-energy-csv': '', onclick: () => downloadCsv(host) }, t('energy.btn.csv')),
-      el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-energy-envelope': '', onclick: () => showEnvelope('') }, t('env.btn.open'))));   // MW.326
+      el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-energy-envelope': '', onclick: () => showEnvelope('') }, t('env.btn.open')),
+      el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-energy-roomloads': '', onclick: () => showRoomLoads() }, t('rl.btn.open'))));   // MW.326; MW.617
+    out.append(showSection(host));   // MW.350
     const r = ENERGY.rooms.find((x) => x.id === ENERGY.room);
     if (r) out.append(roomDetail(r, host, ctx, recompute));
     out.append(lambdaBlock(ctx, recompute));

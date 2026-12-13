@@ -26,7 +26,8 @@ import { drawWalls } from './model-ops.js';
 import { wallType, typeThickness } from './model-walls.js';
 import * as P from './workplane/plane.js';
 import { layoutCurtain, nearestLine } from './curtain/layout.js';
-import { CURTAIN_DEFAULTS, MULLION_PROFILES, wallCurtain, readCurtains, placeCurtain, changeCurtain, removeCurtains, gridChange, mullionChange } from './model-curtain.js';
+import { CURTAIN_DEFAULTS, MULLION_PROFILES, wallCurtain, readCurtains, placeCurtain, changeCurtain, removeCurtains, gridChange, mullionChange, attachCurtainTop } from './model-curtain.js';
+import { attachChoices } from './wall-shape.js';   // MW.494: the roofs a top can be attached to
 
 const TOOLS = ['curtain', 'curtaingrid', 'mullion', 'byface'];
 const ICON = { curtain: ['curtainsystem', 'bi-grid-1x2'], curtaingrid: ['curtaingrid', 'bi-grid-3x3'], mullion: ['mullion', 'bi-distribute-vertical'], byface: ['byface', 'bi-box'] };
@@ -344,6 +345,11 @@ export function mountCurtain(modelUi, wpUi) {
       kit.field(t('prop.mwidth'), kit.lenInput(c.mullion.width, 'data-mp-cwmw', (mm) => mull({ width: mm })));
       kit.field(t('prop.mdepth'), kit.lenInput(c.mullion.depth, 'data-mp-cwmd', (mm) => mull({ depth: mm })));
       kit.field(t('prop.thickness'), kit.lenInput(c.panel.thickness, 'data-mp-cwthick', (mm) => A.commit(changeCurtain(c.guid, { panel: { thickness: mm } }), one)));
+      if (c.source === 'line') {   // MW.494: Attach top / Detach top, the way a wall's Properties has it
+        const roofs = (() => { try { return attachChoices(W(), null).filter((x) => x.kind === 'roof'); } catch (e) { return []; } })();
+        kit.field(t('attachtop'), kit.select([['', t('attach.own')], ...roofs.map((x) => [x.guid, x.label])], c.attachTop, 'data-mp-cwattach', (v) => A.commit(attachCurtainTop([c.guid], v), kit.one(t(v ? 'attachtop' : 'detachtop')))));
+        if (c.cut) ro(t('attach.note'), t('attach.cut', { heads: c.cut.heads }), 'data-mp-cwcut');
+      }
       ro(t('sch.panes'), String(tt.panels), 'data-mp-cwpanes');
       ro(t('sch.glass'), fmtArea(tt.net, A.units()) + ' / ' + fmtArea(tt.area, A.units()), 'data-mp-cwglass');
       ro(t('sch.mlen'), L(tt.mullionLength) + ' (' + tt.mullions + ')', 'data-mp-cwmlen');

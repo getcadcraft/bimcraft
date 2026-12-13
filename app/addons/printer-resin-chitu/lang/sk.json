@@ -3,6 +3,7 @@
   "@name": "Slovenčina",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Chitubox CBDDLP a CTB (verzie 2 až 5)",
+  "open": "Súbory Chitubox CBDDLP a CTB",
   "opt.aa": "Úrovne vyhladzovania hrán",
   "opt.aa.1": "1 (žiadne)",
   "opt.aa.2": "2",

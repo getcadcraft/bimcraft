@@ -189,6 +189,7 @@
   "lowvolt.read.none": "ຍັງບໍ່ໄດ້ກວດກັບມາດຕະຖານ",
   "lowvolt.read.secondary": "ອ່ານຈາກເອກະສານທີ່ອ້າງເຖິງມັນ, ບໍ່ແມ່ນໃນມາດຕະຖານ",
   "lowvolt.read.primary": "ອ່ານໃນມາດຕະຖານ",
+  "lowvolt.read.standard": "ອ່ານໃນມາດຕະຖານ",
   "lowvolt.col.board": "ແຜງໄຟຟ້າ",
   "lowvolt.col.number": "ລຳດັບ",
   "lowvolt.col.name": "ວົງຈອນ",

@@ -6,11 +6,11 @@ import { op } from './model-ops.js';
 import { readSectionLines } from './res-sheets.js';
 
 export const PROJECTED_PSET='CadCraft_ProjectedViews';
-export const PROJECTED_DEFAULTS=Object.freeze({version:1,detail:'coarse',scale:0,crop:null});
+export const PROJECTED_DEFAULTS=Object.freeze({version:1,detail:'coarse',scale:0,crop:null,cutPriority:true});
 const validKey=k=>/^section:[0-3][0-9A-Za-z_$]{21}$|^elevation:(north|east|south|west)$/.test(k);
 function validate(v) {
   if(!PLAN_DETAILS.includes(v.detail)||typeof v.scale!=='number'||!Number.isFinite(v.scale)||v.scale<0||v.scale>10000||!(v.crop===null||(Array.isArray(v.crop)&&v.crop.length===4&&v.crop.every(Number.isFinite)&&v.crop[2]>v.crop[0]&&v.crop[3]>v.crop[1])))throw recordError('projected','corrupt');
-  return v;
+  return {...v,cutPriority:v.cutPriority!==false};   // MW.495: a record from before has none: on
 }
 function records(w) {return readRecordPset(w,ids(w.api,w.mid,'IFCPROJECT')[0],PROJECTED_PSET,'projected');}
 export function readProjectedView(w,key) {
@@ -30,7 +30,7 @@ export function setProjectedView(key,changes) {
     const next=validate({...readProjectedView(w,key),...changes,version:1});
     if(Object.hasOwn(changes,'version')&&changes.version!==1)throw recordError('projected','unsupported');
     const id=ids(w.api,w.mid,'IFCPROJECT')[0];
-    w.upsertPset(id,PROJECTED_PSET,[[key,'IFCTEXT',JSON.stringify({version:1,detail:next.detail,scale:next.scale,crop:next.crop})]]);
+    w.upsertPset(id,PROJECTED_PSET,[[key,'IFCTEXT',JSON.stringify({version:1,detail:next.detail,scale:next.scale,crop:next.crop,...(next.cutPriority===false?{cutPriority:false}:{})})]]);
     return {id,ids:[]};
   });
 }

@@ -279,6 +279,7 @@ export function readFamily(obj) {
       for (const k of ['x', 'y', 'z', 'size']) { const v = exprField(c[k]); if (v === null) bad('fam.err.connfield', { id: c.id, field: k }); else q[k] = v; }
       q.dir = CONNECTOR_DIRS[c.dir] ? c.dir : bad('fam.err.connfield', { id: c.id, field: 'dir' });
       q.flow = c.flow === 'out' ? 'out' : 'in';
+      if (c.domain === 'pipe' && typeof c.mat === 'string' && /^[a-z0-9:_-]{1,64}$/i.test(c.mat)) q.mat = c.mat;   // FX.1078: an optional pipe material for a run started here
       f.connectors.push(q);
     }
   }
@@ -557,7 +558,7 @@ export function evaluateFamily(fam, values = {}, ctx = {}) {
       const where = c.name || c.id;
       const size = num(c.size, where + ' size');
       if (!(size > 0)) return { ok: false, error: err('fam.err.connsize', { name: where }) };
-      connectors.push({ id: c.id, name: c.name || '', domain: c.domain, system: c.system, p: ['x', 'y', 'z'].map((k) => num(c[k], where + ' ' + k)), dir: CONNECTOR_DIRS[c.dir].slice(), size, flow: c.flow });
+      connectors.push({ id: c.id, name: c.name || '', domain: c.domain, system: c.system, p: ['x', 'y', 'z'].map((k) => num(c[k], where + ' ' + k)), dir: CONNECTOR_DIRS[c.dir].slice(), size, flow: c.flow, ...(c.mat ? { mat: c.mat } : {}) });
     }
   } catch (e) {
     if (e instanceof ExprError) return { ok: false, error: err('fam.err.expr', { where: e.where || '', why: e.message }) };

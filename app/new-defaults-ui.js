@@ -17,6 +17,7 @@ import { startDefaults } from './new-defaults.js';
 import { WALL_TYPES, wallType, typeName, typeThickness } from './model-walls.js';
 import { fmtLen, isMetric } from './model-units.js';
 import { startPolicy, sheetSpec, unitsLocked } from './new-policy.js';
+import { START_WALL_TYPE, METRIC_WALL_KEYS } from './new-defaults.js';
 import { PAPERS, scalesFor } from './res-sheets.js';
 
 const scaleLabel = (ratio, metric) => scalesFor(metric ? 'mm' : 'ftin').find((s) => s.ratio === ratio)?.label || '1:' + ratio;   // i18n-ignore: a scale ratio
@@ -35,6 +36,7 @@ export function startForUnits(start, units) {
   if (metric === start.metric) return { ...start, units: start.units || units };
   const d = startDefaults({ metric });
   return { ...start, metric, system: metric ? 'metric' : 'imperial',
+    wallType: start.from.wallType ? start.wallType : d.wallType,   // m-2733: a policy's type stays; else the system's own first type
     sheet: start.from.sheet ? start.sheet : { ...d.sheet, title: start.sheet ? start.sheet.title : null },
     height: start.from.height ? start.height : d.height,
     heightText: start.from.height ? (metric ? (Math.round(start.height * 1000) / 1000) + ' mm' : fmtLen(start.height, 'ftin')) : d.heightText };   // i18n-ignore: a length
@@ -46,11 +48,15 @@ export const policyMark = (el, start, what, inline = false) => (start && start.f
 
 export function startBlock({ el, t, metric, units, wallKey, start = null }) {
   const d = start || startDefaults({ metric });
-  const types = WALL_TYPES.map((x) => wallType(x.key));
-  const key = start && start.from.wallType ? start.wallType : types.some((x) => x.key === wallKey) ? wallKey : d.wallType;
+  const all = WALL_TYPES.map((x) => wallType(x.key));
+  const inSystem = (x, m) => METRIC_WALL_KEYS.includes(x.key) === m;
+  const ordered = (m) => [...all.filter((x) => inSystem(x, m)), ...all.filter((x) => !inSystem(x, m))];   // m-2733: the units' own wall types first
+  let types = ordered(!!metric);
+  const key = start && start.from.wallType ? start.wallType : (wallKey && wallKey !== START_WALL_TYPE && all.some((x) => x.key === wallKey)) ? wallKey : d.wallType;   // m-2733: the untouched Wall tool type is not a choice, the system's first type is
   const paperName = (p) => { const own = t('new.paper.' + p); return own !== 'new.paper.' + p ? own : t('res.sh.paper.' + p) !== 'res.sh.paper.' + p ? t('res.sh.paper.' + p) : String(p).toUpperCase(); };
   const sel = el('select', { className: 'field-cc', 'data-new-walltype': '' }, ...types.map((x) => el('option', { value: x.key, selected: x.key === key }, typeName(x) + ' (' + fmtLen(typeThickness(x), units) + ')')));
   sel.value = key;
+  let wallTouched = false; sel.addEventListener('change', () => { wallTouched = true; });   // m-2733
   const wall = el('label', { className: 'bc-new-field', 'data-new-wallrow': '' }, el('span', {}, t('new.walltype')), sel, el('span', { className: 'bc-sub' }, t('new.walltype.hint')), policyMark(el, start, 'wallType'));
   const unitsSpan = el('span', { 'data-new-units': '' }, t('new.starts.units', { units: t('model.units.' + units) }));
   const sheetText = (dd) => (dd.sheet ? t('new.starts.sheet', { number: dd.sheet.number, paper: paperName(dd.sheet.paper), scale: dd.sheet.scale }) : t('new.starts.nosheet'));
@@ -66,7 +72,10 @@ export function startBlock({ el, t, metric, units, wallKey, start = null }) {
   const update = (u, cur) => {
     unitsSpan.textContent = t('new.starts.units', { units: t('model.units.' + u) });
     sheetSpan.textContent = sheetText(cur || startForUnits(start || { ...d, from: {} }, u));
-    types.forEach((x, i) => { sel.options[i].textContent = typeName(x) + ' (' + fmtLen(typeThickness(x), u) + ')'; });
+    const m = isMetric(u), now = sel.value, own = (cur || {}).wallType;
+    types = ordered(m);
+    sel.replaceChildren(...types.map((x) => el('option', { value: x.key }, typeName(x) + ' (' + fmtLen(typeThickness(x), u) + ')')));   // m-2733: reorder for the system, thickness in the unit
+    sel.value = wallTouched || (start && start.from.wallType) ? now : (own || now);   // a type the person picked (or a policy set) stays
   };
   return { rows, wallType: () => sel.value, defaults: d, update, show: (on) => { starts.hidden = !on; starts.style.display = on ? '' : 'none'; } };
 }

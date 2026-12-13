@@ -51,7 +51,7 @@ export function planDrain(w, o) {
   const rules = { sizes, slopeOf: (n) => by.get(n)?.slope ?? null, capacity: (n, s, role) => capacity(std, n, s, role), ...(o.ventLimitOf ? { ventLimit: o.ventLimitOf } : {}) };
   const fixtures = ids.flatMap((id, i) => drainFixtures(w, id, std).map((f) => ({ ...f, storey: guids[i] })));
   const plan = planDrainage({ fixtures, outlet: o.outlet, stacks: o.stacks || [], obstacles: o.obstacles || [], rules, minTail: o.minTail ?? 100, clearance: o.clearance ?? 25,
-    vent: o.vent, ventLimit: o.ventLimit });
+    vent: o.vent, ventLimit: o.ventLimit, zones: o.zones });
   if (!plan.runs.length) return { ok: false, specs: [], plan, failed: plan.failed, std, fixtures: fixtures.length };
   const at = (r) => r.storey || guids[0];
   const specs = plan.runs.map((r) => ({ storey: at(r), kind: 'pipe', system: 'san', mat, cls, size: r.size, slope: r.slope, role: r.role === 'main' ? 'main' : r.role, junction: r.wye ? 'wye' : null, points: r.points.map((q) => q.slice()), flow: 0 }));
@@ -88,7 +88,7 @@ export function planWaterSystems(w, o) {
   const fx = waterFixtures(w, storeyId, o.wsfu).filter((f) => !o.only || o.only.includes(f.id));
   const sp = portOf(o.source), failed = [];
   const T0 = Date.now();
-  const cold = planWater({ source: { p: sp.at, out: axisOf(sp.axis) }, fixtures: fx, obstacles: o.obstacles || [], rules: waterRules(dc.mat, dc.cls, 'cw', o.curve), pressure: o.pressure, system: 'cw', clearance: o.clearance ?? 25 });
+  const cold = planWater({ source: { p: sp.at, out: axisOf(sp.axis) }, fixtures: fx, obstacles: o.obstacles || [], rules: waterRules(dc.mat, dc.cls, 'cw', o.curve), pressure: o.pressure, system: 'cw', clearance: o.clearance ?? 25, zones: o.zones });
   if (typeof process !== 'undefined' && process.env?.MEP_TIME) console.log('cold ms', Date.now() - T0);
   failed.push(...cold.failed.map((f) => ({ ...f, system: 'cw' })));
   const specs = cold.runs.map((r) => specOf(o, 'cw', dc.mat, dc.cls, r));
@@ -97,7 +97,7 @@ export function planWaterSystems(w, o) {
     const hp = portOf(o.hot.source), real = hotPorts(w, storeyId), owners = new Map(readFixturePorts(w).filter((q) => q.system === 'cw').map((q) => [String(q.id), String(q.owner)]));
     // a toilet takes cold only, unless its family has a hot connector
     const hf = fx.filter((f) => (o.hot.fixtures ? o.hot.fixtures.includes(f.id) : f.kind !== 'wc' || real.has(owners.get(f.id)))).map((f) => { const h = real.get(owners.get(f.id)); if (h) { ownHot++; return { ...f, p: h.p, out: h.out }; } return { ...f, p: hotFrom(f.p, o.hot.offset ?? 100) }; });
-    hot = planWater({ source: { p: hp.at, out: axisOf(hp.axis) }, fixtures: hf, obstacles: [...(o.obstacles || []), ...boxesOfRuns(cold.runs, 25, 100)], rules: waterRules(dh.mat, dh.cls, 'hw', o.curve), pressure: o.pressure, system: 'hw', clearance: o.clearance ?? 25, snap: 100, relax: true,
+    hot = planWater({ source: { p: hp.at, out: axisOf(hp.axis) }, fixtures: hf, obstacles: [...(o.obstacles || []), ...boxesOfRuns(cold.runs, 25, 100)], rules: waterRules(dh.mat, dh.cls, 'hw', o.curve), pressure: o.pressure, system: 'hw', clearance: o.clearance ?? 25, zones: o.zones, snap: 100, relax: true,
       loop: o.hot.loop ? { ...loopEnd(portOf(o.hot.loop.port), o.hot.loop.size), check: (hotRuns) => {
         const next = [...specs, ...hotRuns.map((r) => specOf(o, r.system, dh.mat, dh.cls, r))].map((s, i) => ({ ...s, guid: 'new' + String(i).padStart(4, '0') }));
         const all = [...readRuns(w).filter((r) => r.storey === storeyId), ...next];
@@ -138,7 +138,7 @@ export function planRefrigerant(w, o) {
   const out = pair(eqOf(o.outdoor));
   const indoors = o.indoors.map((x) => { const e = eqOf(x.eq), q = pair(e); return { id: e.guid, eq: e, ...q, capacity: Number(x.capacity) || Number(e.values?.capacity) || 1 }; });
   const lineSet = (kw) => { const t = lineSetFor(kw); return { liquid: { key: t.liquid, od: acrOdOf(t.liquid) }, gas: { key: t.gas, od: acrOdOf(t.gas) } }; };
-  const plan = planPairs({ outdoor: out, indoors, obstacles: o.obstacles || [], rules: { lineSet, gap: o.gap ?? 25, ...(o.minLeg ? { minLeg: o.minLeg } : { minLegOf: (od) => 2 * od + 4 }), ...(o.equivalent ? { equivalent: (kind) => Number(o.equivalent[kind]) || 0 } : {}) }, limits: o.limits, clearance: o.clearance ?? 25 });
+  const plan = planPairs({ outdoor: out, indoors, obstacles: o.obstacles || [], rules: { lineSet, gap: o.gap ?? 25, ...(o.minLeg ? { minLeg: o.minLeg } : { minLegOf: (od) => 2 * od + 4 }), ...(o.equivalent ? { equivalent: (kind) => Number(o.equivalent[kind]) || 0 } : {}) }, limits: o.limits, clearance: o.clearance ?? 25, zones: o.zones });
   // 0.14 MEP.4: the branch kits are equipment (a refnet joint on each line), and every run end is fixed to the port it stands on, so a moved unit or joint takes its pipes along
   const sysOf = (line) => (line === 'liquid' ? 'refl' : 'refg');
   const equipment = [], kitGuids = plan.kits.map((k, n) => k.parts.map((part) => {

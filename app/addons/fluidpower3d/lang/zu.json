@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "Ihozi {tag} alinacindezelo lokusebenza; ukuhlolwa kwesilinganiso akwenziwanga.",
   "fp3d.hose.overRated": "Ihozi {tag} lisebenza ku-{work} bar, ngaphezu kwe-{rated} bar elinikezwe.",
   "fp3d.hose.stroke": "Ihozi {tag} liyehluleka lapho isilinda sisesikhundleni {where}: {why}.",
+  "fp3d.hose.strokebtn": "Hlola ukuhamba",
+  "fp3d.hose.stroketip": "Hlola le hozi ngesilinda esibuyisiwe, esiphakathi nendawo nesinwetshwe ngokugcwele.",
   "fp3d.hose.tooShort": "Ihozi {tag}lifushane kakhulu ukufinyelela: ubude obufushane kakhulu ngu-{need} mm, kodwa kucelwe i-{have} mm.",
   "fp3d.hose.twist": "Ihozi {tag} liphotshisiwe: izifaki zombili zigoqwe ngamadigri {angle} ngokuzungeza ihozi.",
   "fp3d.hose.unknownFitting": "I-end fitting \"{id}\" ayikho ethebhulini.",

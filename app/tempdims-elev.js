@@ -30,7 +30,7 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
 /** Where a straight wall's face starts and ends along it (its joined outline), mm from the wall's start: what "From the start" counts from. */
 export function faceEndsFrom(walls, wall, face) {
   const here = walls.filter((w) => w.storey === wall.storey);
-  const poly = wallOutlines(here.map((w) => ({ key: w.guid, a: w.a, b: w.b, t: w.t, bulge: w.bulge, off: w.joinOff }))).get(wall.guid);
+  const poly = wallOutlines(here.map((w) => ({ key: w.guid, a: w.a, b: w.b, t: w.t, bulge: w.bulge, off: w.joinOff, ts: w.ts, te: w.te, fix: w.fix }))).get(wall.guid);
   const len = Math.hypot(wall.b[0] - wall.a[0], wall.b[1] - wall.a[1]);
   if (!poly) return [0, len];
   const u = [(wall.b[0] - wall.a[0]) / len, (wall.b[1] - wall.a[1]) / len], sgn = face === 'right' ? -1 : 1;

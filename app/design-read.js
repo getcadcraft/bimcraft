@@ -13,11 +13,13 @@ import { ModelWriter } from './model-write.js';
 import { ids, val, apply4, inv4 } from './ifc-util.js';
 import { readLevels } from './model-levels.js';
 import { readWalls, wallType } from './model-walls.js';
+import { arcPoints } from './model-arcs.js';
 import { readOpenings } from './model-openings.js';
 import { readWallOpenings } from './wall-shape.js';
 import { storeyLoops, readDerived } from './model-slabs.js';
 import { readStairs, stairHeight, stairLayout, SPIRAL_LIMITS } from './res-stair.js';
 import { readRamps, rampLayout } from './model-ramps.js';
+import { failedChecks, isKind, ruleSetOf } from './ramp-rules.js';   // 0.14 MW.344
 import { readDrawnFloors } from './model-floors.js';
 import { readRailings } from './res-railing.js';
 import { separatorLines } from './room-bounds.js';
@@ -174,9 +176,17 @@ export function readDesignInput(ed, { t = (k) => k } = {}) {
         const c = [tr.poly.reduce((s, q) => s + q[0], 0) / tr.poly.length, tr.poly.reduce((s, q) => s + q[1], 0) / tr.poly.length];
         for (const q of [c, ...tr.poly.map((q) => [q[0] + (c[0] - q[0]) * 0.2, q[1] + (c[1] - q[1]) * 0.2])]) { const p = toWorld(st.storey, q, tr.z); walk.push({ x: p[0], y: p[1], z: p[2] }); }
       }
+      // 0.14 MW.523: a cantilevered stair stands out of a wall: how many of its treads have a wall of its level on their wall side (wall centre line within half the wall's thickness and 50 mm of the tread's edge)
+      let cant = null;
+      if (L.built?.mode === 'cantilever') {
+        const lines = walls.filter((x) => x.storey === st.storey).map((x) => ({ pts: x.bulge ? arcPoints(x.a, x.b, x.bulge) : [x.a, x.b], reach: (x.t || 0) / 2 + 50 }));
+        const pts = L.built.wall.filter(Boolean);
+        const held = pts.filter((q) => lines.some((ln) => ln.pts.some((p, i) => i < ln.pts.length - 1 && segDist(q, p, ln.pts[i + 1]) <= ln.reach))).length;
+        cant = { gap: L.built.gap, treads: pts.length, held, side: t('res.st.wallside.' + L.built.side).toLowerCase() };
+      }
       const levelAtZ = (z) => levels.find((l) => Math.abs(toWorld(l.id, [0, 0])[2] - z) < 60)?.id ?? null;
       const foot = toWorld(st.storey, L.walk[0], 0), head = toWorld(st.storey, L.walk[L.walk.length - 1], height);
-      stairs.push({ guid: st.guid, kind: st.kind, width: st.width, riser: L.riser, tread: L.tread, ...(L.curved ? { narrow: L.curved.narrow, narrowMin: SPIRAL_LIMITS.treadMin } : {}), walk, parts: partGuids(st.parts),
+      stairs.push({ guid: st.guid, kind: st.kind, width: st.width, riser: L.riser, tread: L.tread, ...(L.curved ? { narrow: L.curved.narrow, narrowMin: SPIRAL_LIMITS.treadMin } : {}), ...(cant ? { cant } : {}), built: L.built?.mode || 'solid', walk, parts: partGuids(st.parts),
         ends: [endAt(foot, st.storey), endAt(head, levelAtZ(head[2]))],
         name: t('dc.word.stair') + ' (' + levelName(st.storey) + ')' });
     }, null);
@@ -197,7 +207,8 @@ export function readDesignInput(ed, { t = (k) => k } = {}) {
       }
       const levelAtZ = (z) => levels.find((l) => Math.abs(toWorld(l.id, [0, 0])[2] - z) < 60)?.id ?? null;
       const foot = toWorld(r.storey, L.P(0, 0)), head = toWorld(r.storey, L.P(L.run, 0), rise);
-      ramps.push({ guid: r.guid, width: r.width, slope: L.slope, walk, parts: partGuids(r.parts),
+      const broken = isKind(r.kind) ? failedChecks(r, L, rise).map((c) => ({ ...c, word: t('model.ramp.rule.' + c.rule) })) : null;   // 0.14 MW.344: a ramp with a kind is judged by its rule set
+      ramps.push({ guid: r.guid, width: r.width, slope: L.slope, walk, parts: partGuids(r.parts), ...(broken ? { ruleBroken: broken, ruleSet: r.kind === 'driveway' ? t('model.ramp.kind.driveway') : t(ruleSetOf(r.ruleSet).nameKey) } : {}),
         ends: [endAt(foot, r.storey), endAt(head, levelAtZ(head[2]))],
         name: t('dc.word.ramp') + ' (' + levelName(r.storey) + ')' });
     }, null);

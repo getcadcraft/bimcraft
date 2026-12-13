@@ -121,6 +121,7 @@ export function mountRsuOptions(ctx) {
          const g = root.querySelector('[data-res-fence]'); if (g) g.hidden = R.rail.kind !== 'fence'; if (R.rail.kind === 'fence' && !R.rail.types) fillFenceTypes(); };
       root.querySelector('[data-res-flstyle]')?.addEventListener('change', (e) => { R.rail.style = e.target.value; });
       root.querySelector('[data-res-flterrain]')?.addEventListener('change', (e) => { R.rail.terrain = e.target.value; });   // MW.516
+      root.querySelector('[data-res-flpath]')?.addEventListener('change', (e) => { R.rail.path = e.target.value; R.rail.through = null; const h = root.querySelector('[data-model-hint]'); if (h && ctx.A.S.tool === 'railing' && e.target.value !== 'line') h.textContent = t('fence.hint.' + e.target.value); });   // MW.377: Line / Arc / Curve
       const ft = root.querySelector('[data-res-fltype]'), ff = root.querySelector('[data-res-flfile]');
       ft?.addEventListener('change', async () => {
         const v = ft.value;

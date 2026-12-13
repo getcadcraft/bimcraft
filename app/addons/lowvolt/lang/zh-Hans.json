@@ -189,6 +189,7 @@
   "lowvolt.read.none": "未对照标准核对",
   "lowvolt.read.secondary": "依据引用该标准的文献读取，非标准原文",
   "lowvolt.read.primary": "依据标准原文读取",
+  "lowvolt.read.standard": "依据标准原文读取",
   "lowvolt.col.board": "配电箱",
   "lowvolt.col.number": "序号",
   "lowvolt.col.name": "回路",

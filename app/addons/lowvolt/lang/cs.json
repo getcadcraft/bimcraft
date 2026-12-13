@@ -189,6 +189,7 @@
   "lowvolt.read.none": "neověřeno proti normě",
   "lowvolt.read.secondary": "načteno v dokumentu, který ji cituje, ne v normě",
   "lowvolt.read.primary": "načteno v normě",
+  "lowvolt.read.standard": "načteno v normě",
   "lowvolt.col.board": "Rozvaděč",
   "lowvolt.col.number": "Č.",
   "lowvolt.col.name": "Obvod",

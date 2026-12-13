@@ -3,6 +3,7 @@
   "@name": "Magyar",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Chitubox CBDDLP és CTB (2–5. verzió)",
+  "open": "Chitubox CBDDLP és CTB fájlok",
   "opt.aa": "Élsimítási szintek",
   "opt.aa.1": "1 (nincs)",
   "opt.aa.2": "2",

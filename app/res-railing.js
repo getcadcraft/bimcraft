@@ -20,6 +20,7 @@ import { ModelWriter, round } from './model-write.js';
 import { readLevels } from './model-levels.js';
 import { ids, val } from './ifc-util.js';
 import { pinGuardGuid } from './pin-core.js';
+import { memberSpec, profileDef, memberProfiles, profileKey } from './struct-types.js';   // MW.624: a drawn profile as the rail's section
 import { t as tr } from './i18n.js';
 import { ringArea as area2 } from './geom2d.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 
@@ -50,7 +51,7 @@ export function railingParts(path3, o = {}) {
 }
 
 /** Representation items of a railing: P maps plan mm (x, y, z) into the element's storey axes (the writer's frame). */
-export function railingItems(w, parts, P = (x, y, z) => [x, y, z]) {
+export function railingItems(w, parts, P = (x, y, z) => [x, y, z], railProfile = null) {
   const items = [];
   const sq = (s) => [[-s / 2, -s / 2], [s / 2, -s / 2], [s / 2, s / 2], [-s / 2, s / 2]];
   const up = (p, s, h) => w.extrudeAt(w.profile(sq(s)), w.axisFrame(P(p[0], p[1], p[2]), [0, 0, 1], [1, 0, 0]), h);
@@ -63,10 +64,11 @@ export function railingItems(w, parts, P = (x, y, z) => [x, y, z]) {
     const A = P(...a), B = P(...b), d = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], L = Math.hypot(...d);
     if (L < 1) continue;
     const hz = Math.hypot(d[0], d[1]) || 1, x = [d[0] / hz, d[1] / hz, 0], z = [-x[1], x[0], 0];
-    const frame = w.axisFrame([A[0] - z[0] * parts.rail / 2, A[1] - z[1] * parts.rail / 2, A[2] - parts.rail / 2], x, z);
+    // MW.624: a drawn profile stands centred on the rail line (its X across the rail, its Y up)
+    const frame = railProfile ? w.axisFrame(A, x, z) : w.axisFrame([A[0] - z[0] * parts.rail / 2, A[1] - z[1] * parts.rail / 2, A[2] - parts.rail / 2], x, z);
     const dl = [d[0] / L, d[1] / L, d[2] / L];
     const ex = [dl[0] * z[0] + dl[1] * z[1], dl[2], dl[0] * x[0] + dl[1] * x[1]];   // the direction in the frame's axes
-    items.push(w.extrudeAt(w.profile([[0, 0], [parts.rail, 0], [parts.rail, parts.rail], [0, parts.rail]]), frame, L, ex));
+    items.push(w.extrudeAt(railProfile ?? w.profile([[0, 0], [parts.rail, 0], [parts.rail, parts.rail], [0, parts.rail]]), frame, L, ex));
   }
   return items;
 }
@@ -82,18 +84,25 @@ export function readRailings(w) {
     if (!ps) continue;
     const l = w.api.GetLine(w.mid, id, false);
     const points = String(ps.Points || '').split(';').map((q) => q.split(',').map(Number)).filter((q) => q.length === 2 && q.every(Number.isFinite)).map(([x, y]) => [x * w.unitMm, y * w.unitMm]);
-    out.push({ id, guid: val(l.GlobalId), storey: so.get(id) ?? null, level: ps.Level || '', points, height: Number(ps.Height) * w.unitMm, base: Number(ps.Base || 0) * w.unitMm, kind: ps.Kind === 'handrail' ? 'handrail' : 'guard' });
+    out.push({ id, guid: val(l.GlobalId), storey: so.get(id) ?? null, level: ps.Level || '', points, height: Number(ps.Height) * w.unitMm, base: Number(ps.Base || 0) * w.unitMm, kind: ps.Kind === 'handrail' ? 'handrail' : 'guard', profileId: String(ps.ProfileId || '') });
   }
   return out;
 }
 function writeRailing(w, r) {
-  const parts = railingParts(r.points.map(([x, y]) => [x, y, r.base]), { height: r.height });
-  const items = railingItems(w, parts);
+  // MW.624: the rail's section can be a drawn profile; a profile that is gone leaves the square rail
+  let spec = null;
+  if (r.profileId) { try { spec = memberSpec({ shape: 'profile', profileId: r.profileId, material: 'steel' }, w); } catch (e) { spec = null; } }
+  const parts = railingParts(r.points.map(([x, y]) => [x, y, r.base]), { height: r.height, ...(spec ? { rail: spec.depth } : {}) });
+  const items = railingItems(w, parts, undefined, spec ? profileDef(w, spec) : null);
   const sty = w.surfaceStyle(tr('res.style.rail'), [0.95, 0.95, 0.93], 0);
   for (const it of items) w.styleItem(it, sty);
   w.setShape(r.id, [w.rep('body', 'Body', 'SweptSolid', items)]);
-  w.upsertPset(r.id, RAIL_PSET, [['Points', 'IFCTEXT', r.points.map((p) => round(w.u(p[0]), 3) + ',' + round(w.u(p[1]), 3)).join(';')], ['Height', 'IFCPOSITIVELENGTHMEASURE', round(w.u(r.height))], ['Base', 'IFCLENGTHMEASURE', round(w.u(r.base))], ['Kind', 'IFCLABEL', r.kind]]);
+  w.upsertPset(r.id, RAIL_PSET, [['Points', 'IFCTEXT', r.points.map((p) => round(w.u(p[0]), 3) + ',' + round(w.u(p[1]), 3)).join(';')], ['Height', 'IFCPOSITIVELENGTHMEASURE', round(w.u(r.height))], ['Base', 'IFCLENGTHMEASURE', round(w.u(r.base))], ['Kind', 'IFCLABEL', r.kind], ['ProfileId', 'IFCLABEL', spec ? r.profileId : ''], ['ProfileKey', 'IFCTEXT', spec ? profileKey(spec.profile) : '']]);
   w.upsertPset(r.id, 'CadCraft_RailingQuantities', [['Length', 'IFCLENGTHMEASURE', round(w.u(parts.length))], ['Balusters', 'IFCINTEGER', parts.balusters.length], ['Posts', 'IFCINTEGER', parts.posts.length]]);
+  if (spec) {   // MW.624: the rail's own length, section area and volume (the schedule keeps them)
+    const rl = parts.rails.reduce((n, [a, b]) => n + Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), 0);
+    w.upsertQto(r.id, 'Qto_RailBaseQuantities', [['Length', 'length', rl], ['CrossSectionArea', 'area', spec.area], ['NetVolume', 'volume', spec.area * rl]]);
+  }
   return parts;
 }
 const op = (fn) => (ed) => new ModelWriter(ed.W, ed.api, ed.mid).run(fn);
@@ -129,6 +138,8 @@ export function changeRailing(guid, ch) {
     if (ch.height >= 300) nx.height = ch.height; else if (ch.height !== undefined) fail('model.err.length');
     if (Number.isFinite(ch.base)) nx.base = ch.base;
     if (Array.isArray(ch.points) && ch.points.length >= 2) nx.points = ch.points;
+    if (typeof ch.profileId === 'string') nx.profileId = ch.profileId;   // MW.624: '' = the square rail again
+    if (nx.profileId && !memberProfiles(w).some((x) => x.id === nx.profileId)) fail('struct.err.profile');
     if (ch.kind === 'guard' || ch.kind === 'handrail') { nx.kind = ch.kind; if (w.v4) { const l = w.touch(r.id); l.PredefinedType = ch.kind === 'handrail' ? 'HANDRAIL' : 'GUARDRAIL'; l.Name = w.L(tr(ch.kind === 'handrail' ? 'res.rail.handrail' : 'res.rail.guard')); w.write(l); } }
     writeRailing(w, nx);
     return { id: r.id, ids: [r.id] };
@@ -142,7 +153,7 @@ export function xformRailingIn(w, guid, f, newGuid = null) {
   if (!r) fail('model.err.gone');
   const points = r.points.map((p) => f.pt(p));
   if (!newGuid) { writeRailing(w, { ...r, points }); return { id: r.id, guid }; }
-  const x = placeRailingIn(w, { height: r.height, base: r.base, kind: r.kind, points, level: r.level, guid: newGuid });
+  const x = placeRailingIn(w, { height: r.height, base: r.base, kind: r.kind, profileId: r.profileId, points, level: r.level, guid: newGuid });
   return { id: x.id, guid: newGuid };
 }
 /** Move a railing by (dx, dy) inside a running writer (model-modify.js). */
@@ -151,6 +162,17 @@ export function moveRailingIn(w, guid, dx, dy) {
   if (!r) fail('model.err.gone');
   writeRailing(w, { ...r, points: r.points.map(([x, y]) => [x + dx, y + dy]) });
   return r.id;
+}
+/** MW.624: railings whose rail section is a drawn profile: made again when that profile changed (or was taken away: they keep the old shape). → n */
+export function syncRailings(w) {
+  let list = [], n = 0, profiles = null;
+  try { list = readRailings(w).filter((r) => r.profileId); } catch (e) { return 0; }
+  for (const r of list) {
+    profiles = profiles || memberProfiles(w);
+    const p = profiles.find((x) => x.id === r.profileId);
+    if (p && profileKey(p) !== String(w.readPset(r.id, RAIL_PSET)?.ProfileKey || '')) { writeRailing(w, r); n++; }
+  }
+  return n;
 }
 export function removeRailings(guids) {
   return op((w) => {

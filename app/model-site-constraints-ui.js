@@ -20,6 +20,9 @@ import { ModelWriter } from './model-write.js';
 import { fmtLen, parseLen } from './model-units.js';
 import { el } from './ui-util.js';
 import { buildingLine } from './sitelines/sitelines.js';
+import { readLimits } from './model-site-limits.js';
+import { openLimits, limitSymbols } from './model-site-limits-ui.js';
+import { modelTotals } from './model-site-totals.js';
 
 const TOOLS = ['bline', 'servitude', 'scmove'];
 const PEN = { buildingline: { dash: 'dash', color: '--layer-red', w: 1.5 }, servitude: { dash: 'dot', color: '--layer-ochre', w: 1.5 } };
@@ -56,7 +59,7 @@ export function mountSiteConstraints(modelUi) {
     if (!w) return [];
     const levelName = (id) => A.S.data?.levels.find((l) => l.id === id)?.name || '';
     // 0.10 BK.44: the current massing option of each set is checked with the walls (mass-options.js optionFootprints)
-    return siteProblems(w, { walls: A.S.on && A.S.data?.walls ? A.S.data.walls : null, t, levelName, limits: { fmt: L, totals: {} }, extra: optionFootprints(w, (o) => t('massopt.p.name', { name: o.option })) });
+    return siteProblems(w, { walls: A.S.on && A.S.data?.walls ? A.S.data.walls : null, t, levelName, limits: { fmt: L, totals: modelTotals(w, t) }, extra: optionFootprints(w, (o) => t('massopt.p.name', { name: o.option })) });
   }
   function source() {
     const P = typeof window !== 'undefined' ? window.ccProblems : null;
@@ -92,6 +95,8 @@ export function mountSiteConstraints(modelUi) {
     if (wi && !wi.value) { wi.value = L(3000); wi.dataset.mm = '3000'; }
     const sb = q('[data-sc-setbacks]');
     if (sb && !sb.dataset.bound) { sb.dataset.bound = '1'; sb.addEventListener('click', () => openSetbacks()); }
+    const sl = q('[data-sl-open]');   // MW.577: flood records and utility connections
+    if (sl && !sl.dataset.bound) { sl.dataset.bound = '1'; sl.addEventListener('click', () => openLimits(A, { W, t })); }
   }
 
   // ---- Setbacks… ----
@@ -218,6 +223,8 @@ export function mountSiteConstraints(modelUi) {
         if (lb) sc.symbols.push({ key: -1, lines: [], texts: [lb], color: PEN[it.kind].color });
         if (lb) (sc.labels ||= []).push({ p: lb.p, rot: lb.rot, along: true, text: lb.text });   // the same label for the plan PDF and sheets (model-pdf.js, res-sheets.js); the symbol text above is the screen's
       }
+      // MW.577: utility connections on the site plan
+      try { const w = W(); if (w && A.S.level) sc.symbols.push(...limitSymbols(readLimits(w).utilities, (pts) => siteToPlan(w, A.S.level, pts), (it) => (it.name || t('site.sl.kind.' + it.kind)) + (it.capacity > 0 ? ' ' + it.capacity + ' ' + it.unit : ''))); } catch (e) { /* none drawn */ }
       // the boundary's edges numbered while the Building line tool is on (the Setbacks dialog names them by number)
       if (A.S.tool === 'bline' && C.boundary.length >= 3) {
         const texts = C.boundary.map((a, i) => { const b = C.boundary[(i + 1) % C.boundary.length]; return { p: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], h: 350, rot: 0, text: String(i + 1) }; });
@@ -242,7 +249,7 @@ export function mountSiteConstraints(modelUi) {
   });
   if (typeof document !== 'undefined') document.addEventListener('cc-problems-ready', () => { source(); }, { once: true });
   source();
-  const api = { state: C, problems, items: () => C.items, openSetbacks, invalidate: () => { source(); C.src?.invalidate(); }, showPlan: () => modelUi.show(true) };
+  const api = { state: C, problems, items: () => C.items, openSetbacks, openLimits: () => openLimits(A, { W, t }), invalidate: () => { source(); C.src?.invalidate(); }, showPlan: () => modelUi.show(true) };
   if (typeof window !== 'undefined') window.bimcraftSiteConstraints = api;   // for tests
   return api;
 }

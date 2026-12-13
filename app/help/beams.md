@@ -63,6 +63,8 @@ Each beam is an IfcBeam with:
 
 Other BIM and analysis programs read the type, the profile and the material from these.
 
+The section can also be a profile you drew: pick {{ui:Drawn profile}} in the kind list. A section line through such a beam cuts it to the profile's true shape, hatched by its material. See [Profiles and sweeps](topic:profiles-and-sweeps).
+
 :::note
 Beams are level: sloped beams, beams along splines, and cuts or copes where one beam meets another are not drawn here yet. Steel connections are detailed in DetailCraft.
 :::

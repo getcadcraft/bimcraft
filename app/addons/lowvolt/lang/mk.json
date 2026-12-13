@@ -189,6 +189,7 @@
   "lowvolt.read.none": "не е проверено според стандардот",
   "lowvolt.read.secondary": "прочитано во документ што го цитира, не во стандардот",
   "lowvolt.read.primary": "прочитано во стандардот",
+  "lowvolt.read.standard": "прочитано во стандардот",
   "lowvolt.col.board": "Табла",
   "lowvolt.col.number": "Бр.",
   "lowvolt.col.name": "Коло",

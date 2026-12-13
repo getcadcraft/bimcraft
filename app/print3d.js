@@ -13,7 +13,7 @@
  *   printCheck(mesh, opts)         → the report below; opts {tol (mm, 1e-4), bed: [x, y, z] mm | null,
  *                                    overhang: degrees from vertical that print without support (45), maxTests (4e6)}
  *   stlBinary(mesh, header)        binary STL (triangles as given, normals from the winding)
- *   threeMF(mesh, {name, app})     3MF core: one object, millimetres, colours (when the mesh has them) as one
+ *   threeMF(mesh, {name, app, extra})     3MF core: one object, millimetres, colours (when the mesh has them) as one
  *                                  basematerials group; a stored zip
  *   crc32(bytes), zipStored(files) the zip writer 3MF uses
  *
@@ -35,7 +35,7 @@
 export function meshFromTriangles(tris) {
   const n = tris.length;
   const positions = new Float64Array(n * 9), indices = new Uint32Array(n * 3);
-  let colors = null;
+  let colors = null, groups = null;
   for (let i = 0; i < n; i++) {
     const t = tris[i];
     for (let k = 0; k < 3; k++) {
@@ -44,8 +44,9 @@ export function meshFromTriangles(tris) {
       indices[i * 3 + k] = i * 3 + k;
     }
     if (t.color) { if (!colors) colors = new Array(n).fill(null); colors[i] = t.color; }
+    if (t.group != null) { if (!groups) groups = new Int32Array(n).fill(-1); groups[i] = t.group; }   // 0.14 MW.319: the top-level group or component
   }
-  return { positions, indices, colors };
+  return groups ? { positions, indices, colors, groups } : { positions, indices, colors };
 }
 
 export function weld(mesh, tol = 1e-4) {
@@ -78,7 +79,7 @@ export function weld(mesh, tol = 1e-4) {
     remap[i] = found;
   }
   const positions = new Float64Array(out);
-  const idx = [], cols = mesh.colors ? [] : null;
+  const idx = [], cols = mesh.colors ? [] : null, grp = mesh.groups ? [] : null;
   let degenerate = 0;
   const area2 = tol * tol * 1e-2;
   for (let t = 0; t < I.length / 3; t++) {
@@ -88,8 +89,9 @@ export function weld(mesh, tol = 1e-4) {
     if (n[0] * n[0] + n[1] * n[1] + n[2] * n[2] <= area2 * area2) { degenerate++; continue; }
     idx.push(a, b, c);
     if (cols) cols.push(mesh.colors[t] || null);
+    if (grp) grp.push(mesh.groups[t]);
   }
-  return { positions, indices: new Uint32Array(idx), colors: cols && cols.some(Boolean) ? cols : null, degenerate };
+  return { positions, indices: new Uint32Array(idx), colors: cols && cols.some(Boolean) ? cols : null, ...(grp ? { groups: Int32Array.from(grp) } : {}), degenerate };
 }
 
 function triNormal(P, a, b, c) {
@@ -408,28 +410,84 @@ export function zipStored(files) {
 const xmlEsc = (s) => String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const num = (v) => { const r = Math.abs(v) < 1e-12 ? 0 : v; return Number(r.toPrecision(10)).toString(); };
 
-export function threeMF(mesh, { name = 'model', app = 'CadCraft' } = {}) {
-  const P = mesh.positions, I = mesh.indices, nv = P.length / 3, nt = I.length / 3;
-  const cols = Array.isArray(mesh.colors) && mesh.colors.some(Boolean) ? mesh.colors : null;
+const HEXC = /^#[0-9a-f]{6}$/i;
+const colorKey = (c) => (HEXC.test(c || '') ? c.toLowerCase() : '#c8c8c8');
+
+/**
+ * 0.14 MW.319: colors by triangle count → [{ color, n }] merged down to `to` colors (2 to 16): the smallest color joins its nearest
+ * (by distance in CIE Lab, a perceptual space), so the biggest groups win. → Map(color → the color it became).
+ */
+export function mergeColors(counts, to) {
+  const lab = (h) => {
+    const lin = [1, 3, 5].map((k) => { const c = parseInt(h.slice(k, k + 2), 16) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+    const X = (0.4124564 * lin[0] + 0.3575761 * lin[1] + 0.1804375 * lin[2]) / 0.95047, Y = 0.2126729 * lin[0] + 0.7151522 * lin[1] + 0.072175 * lin[2], Z = (0.0193339 * lin[0] + 0.119192 * lin[1] + 0.9503041 * lin[2]) / 1.08883;
+    const f = (v) => (v > 216 / 24389 ? Math.cbrt(v) : (24389 / 27 * v + 16) / 116);
+    return [116 * f(Y) - 16, 500 * (f(X) - f(Y)), 200 * (f(Y) - f(Z))];
+  };
+  const live = counts.map((c) => ({ color: c.color, n: c.n, lab: lab(c.color), into: c.color })), keep = Math.max(1, Math.min(16, Math.round(to) || 16));
+  const map = new Map(live.map((c) => [c.color, c.color]));
+  let pool = live.slice();
+  while (pool.length > keep) {
+    pool.sort((x, y) => x.n - y.n || (x.color < y.color ? -1 : 1));
+    const small = pool.shift();
+    let best = null, bd = Infinity;
+    for (const o of pool) { const d = Math.hypot(small.lab[0] - o.lab[0], small.lab[1] - o.lab[1], small.lab[2] - o.lab[2]); if (d < bd || (d === bd && o.n > best.n)) { bd = d; best = o; } }
+    best.n += small.n;
+    for (const [k, v] of map) if (v === small.color) map.set(k, best.color);
+  }
+  return map;
+}
+
+/** 0.14 MW.319: a printer mesh with `groups` (a group number per triangle) and `names` as [{ name, mesh }], one piece per group, each with only its own points. */
+export function splitGroups(mesh, names = []) {
+  const G = mesh.groups, P = mesh.positions, I = mesh.indices, by = new Map();
+  if (!G) return null;
+  for (let t = 0; t < I.length / 3; t++) { const g = G[t] ?? -1; if (!by.has(g)) by.set(g, []); by.get(g).push(t); }
+  return [...by].sort((a, b) => a[0] - b[0]).map(([g, tris]) => {
+    const map = new Map(), pos = [], idx = [], cols = mesh.colors ? [] : null;
+    for (const t of tris) {
+      for (let k = 0; k < 3; k++) { const v = I[t * 3 + k]; let n = map.get(v); if (n === undefined) { n = map.size; map.set(v, n); pos.push(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]); } idx.push(n); }
+      if (cols) cols.push(mesh.colors[t] || null);
+    }
+    return { name: names[g] || null, mesh: { positions: Float64Array.from(pos), indices: Uint32Array.from(idx), colors: cols && cols.some(Boolean) ? cols : null } };
+  });
+}
+
+/**
+ * objects [{ name, mesh }] (0.14 MW.319): one named object each, ALL colors of the file in ONE basematerials group; an object of one color gets
+ * pid/pindex, one of several keeps pid/p1 on its triangles. colorNames { '#rrggbb': 'Red' } name the bases (default the hex);
+ * mergeTo (2 to 16) merges close colors down first; oneColor writes no color at all.
+ */
+export function threeMF(mesh, { name = 'model', app = 'CadCraft', extra = [], objects = null, colorNames = null, mergeTo = 0, oneColor = false } = {}) {
+  const legacy = !(objects && objects.length);
+  const list = legacy ? [{ name, mesh }] : objects.map((o, i) => ({ name: o.name || (name + ' ' + (i + 1)), mesh: o.mesh }));
+  const colsOf = (m) => (!oneColor && Array.isArray(m.colors) && m.colors.some(Boolean) ? m.colors : null);
+  const counts = new Map();
+  for (const o of list) { const c = colsOf(o.mesh); if (c) for (const x of c) { const k = colorKey(x); counts.set(k, (counts.get(k) || 0) + 1); } }
+  const merged = mergeTo >= 1 && counts.size > mergeTo ? mergeColors([...counts].map(([color, n]) => ({ color, n })), mergeTo) : null;
+  const fin = (x) => { const k = colorKey(x); return merged ? merged.get(k) : k; };
   const palette = [], pidx = new Map();
-  if (cols) for (const c of cols) { const k = /^#[0-9a-f]{6}$/i.test(c || '') ? c.toLowerCase() : '#c8c8c8'; if (!pidx.has(k)) { pidx.set(k, palette.length); palette.push(k); } }
+  for (const o of list) { const c = colsOf(o.mesh); if (c) for (const x of c) { const k = fin(x); if (!pidx.has(k)) { pidx.set(k, palette.length); palette.push(k); } } }
   const out = [];
   out.push('<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">\n');
   out.push(` <metadata name="Title">${xmlEsc(name)}</metadata>\n <metadata name="Application">${xmlEsc(app)}</metadata>\n <resources>\n`);
   if (palette.length) {
     out.push('  <basematerials id="1">\n');
-    for (const c of palette) out.push(`   <base name="${c}" displaycolor="${c.toUpperCase()}FF"/>\n`);
+    for (const c of palette) out.push(`   <base name="${xmlEsc((colorNames && colorNames[c]) || c)}" displaycolor="${c.toUpperCase()}FF"/>\n`);
     out.push('  </basematerials>\n');
   }
-  out.push(`  <object id="2" type="model" name="${xmlEsc(name)}"${palette.length ? ' pid="1" pindex="0"' : ''}>\n   <mesh>\n    <vertices>\n`);
-  for (let i = 0; i < nv; i++) out.push(`     <vertex x="${num(P[i * 3])}" y="${num(P[i * 3 + 1])}" z="${num(P[i * 3 + 2])}"/>\n`);
-  out.push('    </vertices>\n    <triangles>\n');
-  for (let t = 0; t < nt; t++) {
-    const pp = cols ? ` pid="1" p1="${pidx.get(/^#[0-9a-f]{6}$/i.test(cols[t] || '') ? cols[t].toLowerCase() : '#c8c8c8')}"` : '';
-    out.push(`     <triangle v1="${I[t * 3]}" v2="${I[t * 3 + 1]}" v3="${I[t * 3 + 2]}"${pp}/>\n`);
-  }
-  out.push('    </triangles>\n   </mesh>\n  </object>\n </resources>\n <build>\n  <item objectid="2"/>\n </build>\n</model>\n');
-  const types = '<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>\n';
+  list.forEach((o, n) => {
+    const m = o.mesh, P = m.positions, I = m.indices, nv = P.length / 3, nt = I.length / 3, cols = colsOf(m);
+    const ks = cols ? Array.from({ length: nt }, (_, t) => fin(cols[t])) : null, first = ks && !legacy ? pidx.get(ks[0]) : 0;
+    const perTri = ks && (legacy || ks.some((k) => k !== ks[0]));
+    out.push(`  <object id="${n + 2}" type="model" name="${xmlEsc(o.name)}"${ks ? ` pid="1" pindex="${first}"` : ''}>\n   <mesh>\n    <vertices>\n`);
+    for (let i = 0; i < nv; i++) out.push(`     <vertex x="${num(P[i * 3])}" y="${num(P[i * 3 + 1])}" z="${num(P[i * 3 + 2])}"/>\n`);
+    out.push('    </vertices>\n    <triangles>\n');
+    for (let t = 0; t < nt; t++) out.push(`     <triangle v1="${I[t * 3]}" v2="${I[t * 3 + 1]}" v3="${I[t * 3 + 2]}"${perTri ? ` pid="1" p1="${pidx.get(ks[t])}"` : ''}/>\n`);
+    out.push('    </triangles>\n   </mesh>\n  </object>\n');
+  });
+  out.push(' </resources>\n <build>\n', ...list.map((o, n) => `  <item objectid="${n + 2}"/>\n`), ' </build>\n</model>\n');
+  const types = '<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>' + (extra.length ? '<Default Extension="ini" ContentType="text/plain"/><Default Extension="config" ContentType="text/plain"/><Default Extension="json" ContentType="application/json"/>' : '') + '</Types>\n';
   const rels = '<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>\n';
-  return zipStored([{ name: '[Content_Types].xml', data: types }, { name: '_rels/.rels', data: rels }, { name: '3D/3dmodel.model', data: out.join('') }]);
+  return zipStored([{ name: '[Content_Types].xml', data: types }, { name: '_rels/.rels', data: rels }, { name: '3D/3dmodel.model', data: out.join('') }, ...extra.filter((f) => f && /^Metadata\/[\w.-]+$/.test(f.name || '')).map((f) => ({ name: f.name, data: String(f.data) }))]);   // extra: text parts under Metadata/ (print settings, MW.611)
 }

@@ -19,3 +19,7 @@ The layout is a copy: moving things on the bed never changes your model.
 An element that is not a closed solid (its skin has holes, it passes through itself, or the model gives it no shape) is left off the bed and named with the reason, because a slicer would print it wrongly or not at all. Doors, windows and walls made of several pieces are judged as the one element they are.
 
 New in this build, and nothing has yet been printed on a real printer from BimCraft: watch the first prints. A scale model of a building is thin at small scales: look at the preview for walls thinner than your nozzle.
+
+## Brim and parts that may lift
+
+Under **Print settings**, **Brim width in mm** adds loops round the first layer that touch the part and stick it to the bed. Leave it at 0 for none; up to 20 mm. With a brim on, the skirt is not printed. The stage also checks each item: one taller than 3 times its narrower side (measured on its bounding box) gets the line “may lift off the bed” and a {{ui:Use a brim}} button that sets the brim to 5 mm. Nothing changes when a brim is already set. Sharp thin corners are not checked yet.

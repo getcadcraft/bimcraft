@@ -46,7 +46,7 @@ export function createKeeper({ now = () => Date.now(), setTimer = (f, ms) => set
       if (cfg && cfg.when === 'pause' && took > cfg.secs) widened = took;   // a scene slower to write than the pause widens the pause
     } catch (e) {
       on = false; queued = false; clear();
-      error = String((e && e.message) || e || 'write failed') || 'write failed';
+      error = String((e && e.message) || e || 'write failed') || 'write failed';   // i18n-ignore: fallback for a write error that carries no message; the message itself is the system text
     } finally { running = false; }
     if (on && queued) { queued = false; await run(); return; }
     emit();

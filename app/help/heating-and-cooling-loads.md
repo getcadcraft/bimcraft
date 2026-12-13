@@ -56,9 +56,18 @@ An air layer is worked out like any other layer, from the conductivity you type 
 
 - **It is the same rows the loads use.** The heat loss shown for a room is the sum of these rows' UA (U × net area, shown with {{ui:Show UA}}). A wall between two rooms at the same temperature does not appear: it carries no loss.
 - **Type a U-value in a cell** to write it into the element, as in the room's element list; the source then reads "typed", the load estimate changes, and one {{ui:Undo}} takes it back. Clearing the cell removes the typed value and the element falls back to its layers, its type, or the typical value. Elements that share one set of properties change together, and the status line says so.
+- **Paste a column of U-values** from a spreadsheet into a U-value cell: they go down from that row, one per line, and the whole paste is one {{ui:Undo}} step. One bad value (outside 0 to 20) refuses the whole paste.
 - **A row with no U-value anywhere** is marked, and the line above the table counts them. The loads do not leave these out: they use a typical value (wall 0.3, roof 0.2, floor 0.25, window 1.4, door 1.6 W/m²K) until you type one.
 - **Filters** by level, kind, facing and room narrow the rows and the totals. {{ui:Download CSV}} and a sheet or layout take the same rows as the table.
 - Not listed: the zone of a room, frame share and solar factor of glazing, and neighbouring rooms that are unheated, because the loads do not model them. Curved walls and linked models are untested; thermal bridges are not rows.
+
+## Room loads schedule
+
+{{ui:Room loads schedule}} (next to {{ui:Envelope schedule}}) opens the **Room loads** schedule in the Schedules list. It lists every room with the inputs its loads are worked out from: the inside temperature for heating and for cooling, air changes an hour, the floor area per person, and lighting and equipment in W/m². Next to them the **heat loss** and the **cooling peak** of the room are shown, read only.
+
+- **Type a value** in a box to give that room its own. A room with no value of its own uses the project inputs above, shown grayed; clear the box to go back to them. The temperatures at the project level are the same boxes as in the section.
+- **Paste a block of cells** from a spreadsheet: it goes down and across from the box you paste on, and the whole paste is one {{ui:Undo}} step. A value outside what an input can be (heating 5 to 35 °C, cooling 15 to 35 °C, air changes 0 to 20, area per person 0 to 500 m², lighting 0 to 50 W/m², equipment 0 to 200 W/m²) refuses the whole paste and says so.
+- **The values are kept in the file**, in a property set named CadCraft_RoomLoads on each room (IfcSpace), so they travel with the IFC and are there the next time you work out the loads. Rooms of a linked model are not listed.
 
 ## Heating
 
@@ -69,9 +78,24 @@ An air layer is worked out like any other layer, from the conductivity you type 
 
 The **cooling peak** = the heat through the fabric and the air at the summer design temperature + people (floor per person × heat per person) + lighting and equipment per m² of floor + **the sun**: the peak of {{ui:Sun through the windows on a date}} for that room. Work out the sun first, on a hot day; until then the sun counts 0 and the section says so. The peak of each part is added together even if they fall at different hours, which overstates a little.
 
+## See the loads on the model
+
+Under the table, **Show on the model** colors every room by one load: **Heat loss**, **Heating over a year** or **Cooling peak**. Choose **Total** or **Per m² of floor** (the room's value divided by its floor area). The **Color** tab shows the scale: the lowest and highest value, the unit (W, W/m², kWh/a or kWh/(m²·a)) and five bands with the number of rooms in each. Rooms with no result are grey and counted as **No result**.
+
+- On the plan the rooms are filled with their color. In 3D the room volumes are tinted (Spaces is switched on while the scale shows) and the walls and floors are drawn see-through. Point at a room, on the plan or in 3D, to see its three values.
+- {{ui:Colors}} chooses the palette: one color from light to dark, or two colors around a pale middle. Both are picked to read with the common kinds of color blindness.
+- When the European heating and cooling loads add-on is on and has results, its **Design heat load** is one more entry in the list. With the add-on off, a line under the list says so.
+- A plan placed on a sheet keeps the colors and carries the scale (its ends, the unit and the rooms in each band) under it, on screen and in the PDF.
+- Click a band in the legend to show only its rooms; **Shift+H** shows everything again.
+- Choose **Off** (or **Off** in the Color tab) to return to the model's own colors. Showing the scale does not change the model.
+
+Like the rest of this topic it is a design aid, not a compliance calculation.
+
 ## What it leaves out
 
 - The ISO 52016-1 monthly and hourly methods (a paid standard), heat stored in the building's mass, thermal bridges, how heating and cooling systems perform, and climate files.
 - Rooms next to each other are taken at the same temperature; unheated spaces are not modeled.
 
 See also [Estimate the daylight in each room](topic:daylight-factor).
+
+The fresh air a room needs, set by its own rates, is a separate check from the air changes used here: see [Ventilation need for each room](topic:ventilation-need).

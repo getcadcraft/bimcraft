@@ -189,6 +189,7 @@
   "lowvolt.read.none": "inte kontrollerad mot standarden",
   "lowvolt.read.secondary": "läst i ett dokument som citerar den, inte i standarden",
   "lowvolt.read.primary": "läst i standarden",
+  "lowvolt.read.standard": "läst i standarden",
   "lowvolt.col.board": "Central",
   "lowvolt.col.number": "Nr",
   "lowvolt.col.name": "Krets",

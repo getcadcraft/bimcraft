@@ -202,7 +202,11 @@ export function finishRecord(r) {
 /** The record for one of the apps' material keys (looks.js looks, materials.js mat: ids, imported img: textures, the ground). */
 export function materialRecord(key, settings, scene, tex = null) {
   let color = '#e6e3dc', rough = 0.78, metal = 0, glass = 0;
-  if (key === '__ground') { color = settings && SKIES[settings.sky] && SKIES[settings.sky].plain ? '#f4f4f2' : '#cbc6bb'; rough = 1; }
+  if (key === '__ground') {
+    color = settings && SKIES[settings.sky] && SKIES[settings.sky].plain ? '#f4f4f2' : '#cbc6bb'; rough = 1;
+    const gl = scene && scene.groundLook;   // the adapter's own ground look (render-core.js); absent = the matte plane
+    if (gl) { color = gl.color; rough = gl.rough; metal = gl.metal; }
+  }
   else if (key.startsWith('mat:') && libDef(key.slice(4))) {
     const m = libDef(key.slice(4));
     if (m.pbr) return recordFrom(m.pbr, tex);   // a node material (MT.1): its own OpenPBR parameters (materials.js)

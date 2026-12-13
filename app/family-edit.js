@@ -541,7 +541,8 @@ export function setConnector(fam, id, patch = {}) {
   if (!c) return err('fam.err.connector', { id });
   for (const [k, v] of Object.entries(patch)) {
     if (k === 'name') { const n = String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 60); if (n) c.name = n; else delete c.name; continue; }
-    if (k === 'domain') { if (!CONNECTOR_DOMAINS.includes(v)) return err('fam.err.connfield', { id, field: k }); c.domain = v; continue; }
+    if (k === 'domain') { if (!CONNECTOR_DOMAINS.includes(v)) return err('fam.err.connfield', { id, field: k }); c.domain = v; if (v !== 'pipe') delete c.mat; continue; }
+    if (k === 'mat') { const m = String(v ?? '').trim(); if (m && /^[a-z0-9:_-]{1,64}$/i.test(m) && c.domain === 'pipe') c.mat = m; else delete c.mat; continue; }   // FX.1078: the pipe material a run started here takes (optional)
     if (k === 'dir') { if (!CONNECTOR_DIRS[v]) return err('fam.err.connfield', { id, field: k }); c.dir = v; continue; }
     if (k === 'flow') { c.flow = v === 'out' ? 'out' : 'in'; continue; }
     if (k === 'system') { c.system = String(v ?? ''); continue; }

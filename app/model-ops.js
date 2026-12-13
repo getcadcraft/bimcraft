@@ -41,6 +41,9 @@ import { ensureNumbers } from './element-numbers.js';   // MW.492: every element
 import { syncBeamCuts } from './model-beams.js';   // MW.271: beams stop at column faces after any change
 import { syncFamilyHosts } from './family-host.js';   // DC.123: a family hosted on a floor, roof, wall or reference plane follows it when it moves
 
+/** MW.286: functions (writer, [new GlobalIds]) called inside every op after it wrote, before it ends: design options mark the elements made while an option is edited. */
+export const commitHooks = [];
+
 /** Wrap a writing function as an op: a fresh writer on the editor's model, one journal. */
 export function op(fn) {
   const seq = [];   // 0.7 BIM-FAM-SOLID: the GlobalIds a run makes are handed out again, in order, when Redo runs the op again (a size made by one step is found by the next)
@@ -48,10 +51,12 @@ export function op(fn) {
     const w = new ModelWriter(ed.W, ed.api, ed.mid);
     let n = 0;
     const fresh = w.guid.bind(w);
-    w.guid = () => { if (n < seq.length) return seq[n++]; const g = fresh(); seq.push(g); n++; return g; };
+    const made = [];   // MW.286: the GlobalIds this run handed out
+    w.guid = () => { let g; if (n < seq.length) g = seq[n++]; else { g = fresh(); seq.push(g); n++; } made.push(val(g)); return g; };
     return w.run(writer => {
       assertAssembliesEditable(writer); readMaterials(writer);
       const result = fn(writer);
+      for (const h of commitHooks) { try { h(writer, made.slice()); } catch (e) { /* an option mark never stops a change */ } }
       // 2026-11-02: a Library door / window standing where a wall now runs goes into it (placed first, the wall drawn after)
       const took = adoptLibraryOpenings(writer);
       if (took.length) afterOpenings(writer, took);
@@ -206,7 +211,7 @@ export function copyLevel({ from, to, newLevel: spec = null }) {
       const top = x.topLevel ? levels.findIndex((l) => l.guid === x.topLevel) : -1;
       const nt = top >= 0 ? levels[top + (di - si)] : null;
       const [g] = fresh(w, x.guid);
-      const r = addWall(w, { storey: dst, a: x.a, b: x.b, typeKey: x.typeKey, baseOffset: x.baseOffset, topLevel: nt ? nt.guid : '', topOffset: nt ? x.topOffset : 0, height: nt ? 0 : x.height, extSide: x.extSide, guid: g, bulge: x.bulge || 0, justification: x.justification });
+      const r = addWall(w, { storey: dst, a: x.a, b: x.b, typeKey: x.typeKey, baseOffset: x.baseOffset, topLevel: nt ? nt.guid : '', topOffset: nt ? x.topOffset : 0, height: nt ? 0 : x.height, extSide: x.extSide, guid: g, bulge: x.bulge || 0, justification: x.justification, ...(x.ts ? { taper: { ts: x.ts, te: x.te, fix: x.fix } } : {}) });
       made.set(r.guid, r.id); map.set(x.guid, r.guid);
     }
     let openings = 0;
@@ -265,12 +270,12 @@ export function changeWall(guid, changes, opts = {}) {
     const ops0 = readOpenings(w, null, before);
     const r = updateWall(w, guid, changes, opts);
     // 0.9 WT.3 / WT.7: a wall that moved keeps its locks (the walls held to it follow; a lock it would break refuses the change)
-    if (changes.a || changes.b || changes.typeKey || changes.justification || changes.extSide) {
+    if (changes.a || changes.b || changes.typeKey || changes.justification || changes.extSide || changes.taper !== undefined) {
       const after = readWalls(w), done = new Map(r.guids.map((g) => [g, after.find((x) => x.guid === g)]).filter(([, x]) => x).map(([g, x]) => [g, { a: x.a, b: x.b }]));
       const more = holdPlan(w, before, done, [guid]);
       for (const [g, m] of more) if (!done.has(g)) { updateWall(w, g, { a: m.a, b: m.b }, { carryJoined: false }); r.guids.push(g); }
     }
-    afterWallMove(w, before, ops0, r.guids, !!changes.typeKey);
+    afterWallMove(w, before, ops0, r.guids, !!changes.typeKey || changes.taper !== undefined);   // FX.1069: a taper change makes the hosted doors and windows again
     settle(w, [wall.storey], r.guids);
     return { id: w.byGuid(guid), ids: [w.byGuid(guid)] };
   });
@@ -323,7 +328,7 @@ export function changeWalls(guids, changes) {
     }
     if (last && !storeys.size) throw last;   // every wall of the change was pinned: refused, with the reason
     pinSkipped.n = skipped;
-    afterWallMove(w, all, ops0, guids, !!changes.typeKey);
+    afterWallMove(w, all, ops0, guids, !!changes.typeKey || changes.taper !== undefined);
     settle(w, storeys, guids);
     const ids = guids.map((g) => w.byGuid(g)).filter(Boolean);
     return { id: ids[0] ?? null, ids };

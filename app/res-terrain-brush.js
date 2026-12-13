@@ -12,6 +12,7 @@
  *       slope           `at` = two picked points, `target` = [z0, z1] there: across a strip of half-width r along the line the ground goes
  *                       toward the straight run from z0 to z1 by the weight of its distance from the line
  *     `fixed` (a Set of point indexes, or a function (i, point) → bool) never move; points outside `boundary` ([[x, y]…] or [{x, y}…]) never move.
+ *   dabsAlong(path, step)          → [{ x, y }]  (MW.626) the dabs of a dragged stroke: the path's points laid out `step` apart, ends included
  *   densify(points, tri, at, r, spacing, limit) → { points, faces, added, capped }  splits triangles under the brush whose edges are longer than
  *       `spacing` (edge midpoints, neighbours follow, so the mesh stays whole), new points on the existing surface, until `limit` points.
  *   strokeCutFill(before, after, tri, { changed })   before = points, after = heights by index (the same length) → { cut, fill }  volume (unit³) between two height lists over the triangles that touch a
@@ -106,6 +107,25 @@ export function brushStroke(points, tri, o = {}) {
   }
   const out = [];
   for (const [i, z] of cur) if (z !== points[i].z) out.push({ i, z });
+  return out;
+}
+
+/** MW.626: points along a polyline [{ x, y }…] laid out `step` apart (the first and the last included): the dabs of a dragged stroke. */
+export function dabsAlong(path, step) {
+  const P = (path || []).filter((q) => Number.isFinite(q?.x) && Number.isFinite(q?.y));
+  if (!P.length) return [];
+  if (!(step > 0) || P.length === 1) return [{ x: P[0].x, y: P[0].y }];
+  const out = [{ x: P[0].x, y: P[0].y }];
+  let carry = 0;
+  for (let i = 1; i < P.length; i++) {
+    const a = P[i - 1], b = P[i], L = Math.hypot(b.x - a.x, b.y - a.y);
+    if (!L) continue;
+    let s = step - carry;
+    while (s <= L) { out.push({ x: a.x + (b.x - a.x) * s / L, y: a.y + (b.y - a.y) * s / L }); s += step; }
+    carry = L - (s - step);
+  }
+  const l = P[P.length - 1], e = out[out.length - 1];
+  if (Math.hypot(l.x - e.x, l.y - e.y) > step / 20) out.push({ x: l.x, y: l.y });
   return out;
 }
 

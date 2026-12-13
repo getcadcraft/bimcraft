@@ -3,6 +3,7 @@
   "@name": "Azərbaycanca",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Chitubox CBDDLP və CTB (versiyalar 2-dən 5-ə)",
+  "open": "Chitubox CBDDLP və CTB faylları",
   "opt.aa": "Kənar hamarlama səviyyələri",
   "opt.aa.1": "1 (yoxdur)",
   "opt.aa.2": "2",

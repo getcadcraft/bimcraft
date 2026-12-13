@@ -22,3 +22,13 @@ A file from CivilCraft is written in the project's own length unit and, when Civ
 ## Cost and value
 
 Before developing a mass you can set it against your own rates: see [Development appraisal](topic:development-appraisal).
+
+## Push and pull faces
+
+Shape a kept mass without retyping its outline. In the Program panel, open the massing options and choose {{ui:Push and pull}} on a row.
+
+- Pick a face: the roof, the floor, or a side. Type a distance and choose {{ui:Move the face}}: positive pulls it out, negative pushes it in. A side face moves its wall and the walls next to it follow; a change that would make the outline cross itself or leave the mass flat is refused and says why.
+- For part of a side face, give where it starts along the wall, how wide, and how high (empty is the full height), then choose {{ui:Pull out a block}} (a bay or a wing joined to the mass) or {{ui:Push in a notch}}.
+- Floors, gross floor area, volume and the site check (building lines, servitudes) update at once; each change is one undo step.
+- In the IFC file the mass stays a swept solid while it is a single prism and becomes a faceted BREP once a block is pulled out; its bodies are kept in the property `Solid` of `CadCraft_SiteMass`, so reopening gives the same shape. Develop uses the main outline only.
+- Dragging a face in the 3D view is not available yet; distances are typed.

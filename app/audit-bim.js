@@ -42,7 +42,9 @@ import { policy } from './defaults-hook.js';
 import { openingRules, penetrationRules, mergeInterfaceLimits } from './modelaudit/interfaces.js';
 import { effectiveLod } from './modelaudit/verify.js';
 import { readVerification, lintelNote } from './verify-model.js';
-import { attachedTop } from './wall-shape.js';
+import { attachedTop, roofUnderOf } from './wall-shape.js';
+import { readCurtains } from './model-curtain.js';
+import { localOf } from './model-workplane.js';
 import { wallGeom } from './model-arcs.js';
 import { storeyLoops } from './model-slabs.js';
 import { loopAt } from './model-rooms.js';
@@ -200,6 +202,16 @@ function attachedWalls(w, walls, label) {
     const g = wallGeom(x), n = g.arc ? Math.max(1, Math.ceil(g.L / 250)) : 1;
     out.push({ id: x.guid, label: label(x), points: Array.from({ length: n + 1 }, (_, i) => g.at((g.L * i) / n)),
       roof: top.kind === 'gone' ? null : top.kind === 'lost' ? 'lost' : { under: (px, py) => top.under([px, py]) } });
+  }
+  // MW.494: a curtain system attached to a roof is checked the same way (its line, and the roof over it above its base)
+  let systems = [];
+  try { systems = readCurtains(w).filter((c) => c.attachTop && c.source === 'line'); } catch (e) { systems = []; }
+  for (const c of systems) {
+    const top = roofUnderOf(w, c.attachTop, c.storey, cache), Lc = localOf(w, c.storey), F = c.frame, T = c.totals;
+    const at = (u) => Lc.P([F.o[0] + F.x[0] * u, F.o[1] + F.x[1] * u, F.o[2] + F.x[2] * u]);
+    const a = at(T.uMin), b = at(T.uMax);
+    out.push({ id: c.guid, label: tr('curtain.system'), points: [[a[0], a[1]], [b[0], b[1]]],
+      roof: top.kind === 'gone' ? null : top.kind === 'lost' ? 'lost' : top.kind === 'other' ? undefined : { under: (px, py) => { const z = top.under([px, py]); return z === null || z === undefined ? null : z - a[2] - (T.vMin || 0); } } });
   }
   return out;
 }

@@ -189,6 +189,7 @@
   "lowvolt.read.none": "ei tarkistettu standardia vasten",
   "lowvolt.read.secondary": "luettu paperista, joka lainaa sitä, ei standardista",
   "lowvolt.read.primary": "luettu standardista",
+  "lowvolt.read.standard": "luettu standardista",
   "lowvolt.col.board": "Keskus",
   "lowvolt.col.number": "Nro",
   "lowvolt.col.name": "Virtapiiri",

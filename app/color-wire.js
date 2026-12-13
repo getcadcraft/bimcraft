@@ -6,7 +6,7 @@
  */
 
 export function mountColorWire(ctx) {
-  const { ST, ui, guard, applyColor, openScheme, colorOff, index, recolor, restoreLook } = ctx;
+  const { ST, ui, guard, applyScale, applyColor, openScheme, colorOff, index, recolor, restoreLook } = ctx;
 
   // ---- Color by property (0.4 B15) ----
   ST.propIx = null;
@@ -16,7 +16,7 @@ export function mountColorWire(ctx) {
   ST.colorScheme = null;   // 0.5 WL.5: a scheme opened from a file or made by changing a color; it keeps its colors over themes and edits
   // the theme has its own steps of the same colors
   // (a scheme keeps the colors it was given)
-  new MutationObserver(() => { if (ST.colorField && ST.viewer && !ST.colorScheme) applyColor(ST.colorField, true); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-space'] });
+  new MutationObserver(() => { if (ST.colorField && ST.viewer && !ST.colorScheme && ST.colorField !== 'scale:loads') applyColor(ST.colorField, true); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-space'] });
   ui.colorInput?.addEventListener('change', () => { const f = ui.colorInput.files[0]; ui.colorInput.value = ''; if (f) guard(() => openScheme(f)); });
-  window.bimcraftColor = { apply: applyColor, off: colorOff, legend: () => ST.colorLegend, index, scheme: () => ST.colorScheme, recolor, restore: restoreLook, model: () => ST.model };   // for tests
+  window.bimcraftColor = { apply: applyColor, off: colorOff, legend: () => ST.colorLegend, index, scheme: () => ST.colorScheme, recolor, restore: restoreLook, applyScale, model: () => ST.model };   // for tests
 }

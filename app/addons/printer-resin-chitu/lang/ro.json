@@ -3,6 +3,7 @@
   "@name": "Română",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Chitubox CBDDLP și CTB (versiunile 2 până la 5)",
+  "open": "Fișiere Chitubox CBDDLP și CTB",
   "opt.aa": "Niveluri de netezire a muchiilor",
   "opt.aa.1": "1 (niciunul)",
   "opt.aa.2": "2",

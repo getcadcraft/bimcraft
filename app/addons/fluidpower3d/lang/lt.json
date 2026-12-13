@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "Žarna {tag} neturi darbinio slėgio; stiprumo patikra neatlikta.",
   "fp3d.hose.overRated": "Žarna {tag} dirba esant {work} bar, o tai viršija jos nominalų {rated} bar.",
   "fp3d.hose.stroke": "Žarna {tag} genda, kai cilindras yra padėtyje {where}: {why}.",
+  "fp3d.hose.strokebtn": "Tikrinti eigą",
+  "fp3d.hose.stroketip": "Patikrinkite šią žarną, kai cilindras įtrauktas, pusiau išstumtas ir visiškai išstumtas.",
   "fp3d.hose.tooShort": "Žarna {tag} per trumpa pasiekti: trumpiausias ilgis {need} mm, o prašyta {have} mm.",
   "fp3d.hose.twist": "Žarna {tag} susukta: abi galo jungtys žarnos atžvilgiu pasuktos {angle} laipsnių kampu.",
   "fp3d.hose.unknownFitting": "Galo jungties „{id}“ nėra lentelėje.",

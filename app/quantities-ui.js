@@ -13,6 +13,7 @@ import { fmtLen, fmtArea, unitMark } from './model-units.js';
 import { readStyle } from './work-style.js';
 import { readMaterials } from './project-materials.js';
 import { wallType, typeName } from './model-walls.js';
+import { numbersOf } from './element-numbers.js';   // MW.492
 import { schedules } from './model-schedule.js';
 import { stretchTakeoff } from './stretch-read.js';   // MW.55
 import { quantitySchedules, floorInputs, ceilingInputs, beamblockInputs, floorFallsInputs, grossSideReader, measureCtx } from './quantity-schedules.js';
@@ -45,7 +46,8 @@ export function mountQuantities(modelUi) {
     const setting = readMethodSetting(w);
     const opts = { fmtLen: (mm) => fmtLen(mm, U), fmtArea: (mm2) => fmtArea(mm2, U), t: A.t, unit: unitMark(U), countBy: count, sideOf: grossSideReader(w), measure: measureCtx(snap, setting.method, A.t), metric: isMetric(U) };
     const out = quantitySchedules(snap, { ...opts, floors: floorInputs(w, snap, loopsFor), ceilings: ceilingInputs(w, snap, loopsFor), stretch: stretchTakeoff(w, snap, loopsFor), beamblock: beamblockInputs(w, snap, loopsFor), floorfalls: floorFallsInputs(w), matName: (l) => byId.get(l?.materialId) || null });
-    out.walls = { ...schedules(snap, new Map(), opts).walls, title: A.t('model.sch.walls') };
+    let numbers = null; try { numbers = numbersOf(w, [...snap.walls, ...snap.openings].map((x) => x.id)); } catch (e) { numbers = null; }   // MW.492
+    out.walls = { ...schedules(snap, new Map(), { ...opts, numbers }).walls, title: A.t('model.sch.walls') };
     // BK.42: under a method other than the default, the CSV of these schedules ends with a line naming it
     if (opts.measure) for (const k of ['walls', ...KEYS]) { const sc = out[k]; sc.method = setting.method.id; sc.csvHead = sc.head; sc.csvRows = [...sc.rows, ...(sc.total ? [sc.total.concat(Array(Math.max(0, sc.head.length - sc.total.length)).fill(''))] : []), [opts.measure.line, ...Array(sc.head.length - 1).fill('')]]; }
     Object.defineProperty(out, 'setting', { value: setting, enumerable: false });

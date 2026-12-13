@@ -3,6 +3,7 @@
   "@name": "Shqip",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Chitubox CBDDLP dhe CTB (versionet 2 deri 5)",
+  "open": "Skedarët CBDDLP dhe CTB të Chitubox",
   "opt.aa": "Nivelet e lëmimit të skajeve",
   "opt.aa.1": "1 (asnjë)",
   "opt.aa.2": "2",

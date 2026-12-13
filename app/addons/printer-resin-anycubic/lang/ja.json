@@ -3,6 +3,7 @@
   "@name": "日本語",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX と PWS",
+  "open": "Anycubic PWMXおよびPWSファイル",
   "opt.flip": "画像を左右反転",
   "opt.flip.off": "いいえ",
   "opt.flip.on": "はい、左から右へ",

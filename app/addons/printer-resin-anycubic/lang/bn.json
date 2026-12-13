@@ -3,6 +3,7 @@
   "@name": "বাংলা",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX and PWS",
+  "open": "Anycubic PWMX ও PWS ফাইল",
   "opt.flip": "ছবি উল্টে দিন (মিরর)",
   "opt.flip.off": "না",
   "opt.flip.on": "হ্যাঁ, বাম থেকে ডানে",

@@ -189,6 +189,7 @@
   "lowvolt.read.none": "non comprobado segundo a norma",
   "lowvolt.read.secondary": "lido nun documento que o cita, non na norma",
   "lowvolt.read.primary": "lido na norma",
+  "lowvolt.read.standard": "lido na norma",
   "lowvolt.col.board": "Cadro",
   "lowvolt.col.number": "Nº",
   "lowvolt.col.name": "Circuíto",

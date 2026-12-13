@@ -424,7 +424,7 @@ export function mountWallTools(modelUi) {
     if ((tool() === 'wdelseg' || tool() === 'wrejoin') && R.wall) { const poly = A.S.outlines?.get(R.wall.guid); if (poly) o.dashed.push(...poly.map((q, i) => [...q, ...poly[(i + 1) % poly.length]])); }
   }
   function previewPlan(o, plan) {
-    const walls = A.wallsHere().map((w) => ({ key: w.guid, a: plan.get(w.guid)?.a || w.a, b: plan.get(w.guid)?.b || w.b, t: w.t, bulge: w.bulge, off: w.joinOff }));
+    const walls = A.wallsHere().map((w) => ({ key: w.guid, a: plan.get(w.guid)?.a || w.a, b: plan.get(w.guid)?.b || w.b, t: w.t, bulge: w.bulge, off: w.joinOff, ts: w.ts, te: w.te, fix: w.fix }));
     const polys = wallOutlines(walls);
     for (const g of plan.keys()) if (polys.get(g)) o.walls.push(polys.get(g));
   }

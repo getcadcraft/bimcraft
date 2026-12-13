@@ -10,6 +10,13 @@ import { el } from './ui-util.js';
 export function mountVisAgents(ctx) {
   const { ST, $, ui, status, boxRoundPick, settings, settingsDlg, fileHost, clearProps } = ctx;
 
+  // MW.612 lane 2: Z zooms the 3D view to the picked elements (no button: the key and window.bimcraftVis.act('zoom'))
+  document.addEventListener('keydown', (e) => {
+    if (e.key.toLowerCase() !== 'z' || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '') || e.target?.isContentEditable) return;
+    if (!ST.viewer || ST.mode !== 'ifc' || !ST.viewer.selection.size) return;
+    visAct('zoom');
+  });
   function visWhyNot(name) {
     if (!ST.viewer || ST.mode !== 'ifc') return t('vis.need.pick');
     if (name === 'all') return ST.viewer.vis.plain ? t('vis.nothing.hidden') : '';
@@ -29,6 +36,7 @@ export function mountVisAgents(ctx) {
     if (why) { status(why); return; }
     if (name === 'secbox') { boxRoundPick(); return; }
     const keys = [...ST.viewer.selection], v = ST.viewer.vis;
+    if (name === 'zoom') { if (ST.viewer.frameKeys(keys)) status(t('vis.zoomed', { n: keys.length })); return; }   // MW.612 lane 2: Zoom to the picked elements (key Z)
     if (name === 'hide') {
       const n = v.hide(keys);
       ST.viewer.select(null);

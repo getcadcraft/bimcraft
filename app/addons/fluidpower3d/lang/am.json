@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "ቱቦ {tag} የሥራ ግፊት የለውም፤ የደረጃ ፍተሻው አልተሠራም።",
   "fp3d.hose.overRated": "ቱቦ {tag} በ{work} bar ይሠራል፤ ይህም ከተመዘነው {rated} bar በላይ ነው።",
   "fp3d.hose.stroke": "ሲሊንደሩ በ{where} ላይ ሲሆን ቱቦ {tag} ይወድቃል፦ {why}።",
+  "fp3d.hose.strokebtn": "ስትሮክ ፈትሽ",
+  "fp3d.hose.stroketip": "ይህን ቱቦ ሲሊንደሩ ተመልሶ በገባበት፣ በግማሽ በተዘረጋበትና ሙሉ በሙሉ በተዘረጋበት ሁኔታ ይፈትሹ።",
   "fp3d.hose.tooShort": "ቱቦ {tag} ለመድረስ በጣም አጭር ነው፤ ዝቅተኛው ርዝመት {need} mm ሲሆን {have} mm ተጠይቋል።",
   "fp3d.hose.twist": "ቱቦ {tag} ተጠምዝዟል፤ ሁለቱ የማያያዣ ጫፎች በቱቦው ዙሪያ {angle} ዲግሪ ተለያይተው ተዞረዋል።",
   "fp3d.hose.unknownFitting": "የመጨረሻ ማያያዣ \"{id}\" በሰንጠረዡ ውስጥ የለም።",

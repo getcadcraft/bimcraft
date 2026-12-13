@@ -3,6 +3,7 @@
   "@name": "العربية",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX و PWS",
+  "open": "ملفات Anycubic PWMX و PWS",
   "opt.flip": "اعكس الصورة",
   "opt.flip.off": "لا",
   "opt.flip.on": "نعم، من اليسار إلى اليمين",

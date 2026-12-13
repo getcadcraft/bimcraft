@@ -189,6 +189,7 @@
   "lowvolt.read.none": "لم يُتحقَّق منه مقابل المعيار",
   "lowvolt.read.secondary": "قُرئ في ورقة تنقله، لا في المواصفة نفسها",
   "lowvolt.read.primary": "قُرئ في المواصفة",
+  "lowvolt.read.standard": "قُرئ في المواصفة",
   "lowvolt.col.board": "اللوحة",
   "lowvolt.col.number": "الرقم",
   "lowvolt.col.name": "الدائرة",

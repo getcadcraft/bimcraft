@@ -8,8 +8,28 @@ keywords: whats new, what's new, 0.12.1, patch, release notes, changelog, change
 
 This is what changed in BimCraft 0.12.1, a patch release to 0.12. It switches on a set of interface features that were finished but until now ran only in our test builds. Everything in 0.12 is still there: see What's new in 0.12 (earlier).
 
+## In the lab build (0.15)
+
+- **BimCraft: Scale makes elements larger or smaller about a base point, on the plan or by picking in the 3D view; sizes such as wall thickness stay.** See [Move, copy, rotate, mirror, array, align, distribute and pin building elements](topic:move-align-distribute). Z zooms the 3D view to the picked elements, and assistants can scale with the elements_scale tool.
+- **BimCraft: room and area tags get frame shapes and a second line, and notes on the plan can have a frame and fields filled from the element they point to.** See [Room and area tags](topic:room-and-area-tags) and [Plan dimensions](topic:plan-dimensions).
+- **BimCraft: routed ducts keep above the ceiling and inside the building, and the result says how many meters could not; pipes and refrigerant lines can stay inside too, and the assistant can route ducts and report the same meters.** See [Route systems automatically](topic:route-systems-automatically).
+- **BimCraft ramps: wheelchair and driveway ramps, a rule set to check them against, and grips to move, lengthen and turn a ramp.** See [Floors by outline and ramps](topic:floors-by-outline-and-ramps).
+
 ## In the lab build (0.14)
 
+- **BimCraft: the Systems browser lists every pipe, duct and electrical system as a tree with its source, runs and what it serves, and selects or isolates it.** See [Systems browser](topic:systems-browser)
+- **BimCraft: design options, sets of alternatives for part of a model with a primary option, shown per view and kept in the file.** See [Design options](topic:design-options)
+- **BimCraft: Ventilation schedule: the fresh air each room needs against what its terminals supply, and the air speed in every duct.** See [Ventilation need for each room](topic:ventilation-need).
+- **BimCraft: in a plan, picked elements or a whole category can be drawn halftone or see-through, for that view alone.** See [Views and sheets](topic:views-and-sheets).
+- **BimCraft: looks (Hidden line, Clay, Toon, Sketch, Line and wash, Watercolor) and the moods Day, Evening and Night in the 3D view.** See [Looks and moods in the 3D view](topic:looks-and-moods).
+- **BimCraft: pen sets by scale and drawing palettes restyle every drawing with one choice, with a preview for color vision differences.** See [Pens per view](topic:trace-pens-stairs-obj).
+- **BimCraft: Exploded view lifts the storeys of a building apart in 3D with a slider, on screen, in saved views and on sheets.** See [Pull a building apart in 3D (exploded view)](topic:exploded-view).
+- **BimCraft: make property sets of your own, put them on many elements and fill them in together; they are saved as ordinary IFC property sets.** See [Property sets of your own](topic:edit-ifc-properties).
+- **BimCraft: a section line can have jogs, so one section steps sideways to pass through what you want to show.** See [Draw a section line](topic:sheets).
+- **BimCraft: a curtain system can be attached to a sloped roof; its panes and mullions are cut to the slope.** See [Curtain systems](topic:curtain-systems).
+- **BimCraft: every element has a short element number that never changes; find an element by typing it.** See [The Properties panel](topic:properties-panel).
+- **BimCraft: in a section, where two cut elements overlap the one with the higher cut priority is drawn whole.** See [Place an elevation and open its view](topic:place-an-elevation).
+- **Site: a flood level and utility connections with their capacity, checked against the building.** See [Site, building and levels](topic:site-building-and-levels).
 - **Tree makes a light tree from a few numbers, and Planting spreads a natural group of trees and shrubs over an area.** See [Trees and planting](topic:trees-and-planting).
 - **A page of a vector PDF is placed in the model as lines you can snap to, with a check that it lines up with the model.** See [Put a picture under the plan](topic:pictures-as-backgrounds).
 - **Show on levels sets which floor plans show a wall that runs through several levels, and how it is drawn there.**
@@ -17,17 +37,18 @@ This is what changed in BimCraft 0.12.1, a patch release to 0.12. It switches on
 - **Model dashboard: counts, areas and open findings on one page, with snapshots, trends, targets and a page to share.**
 - **A connected assistant can get a picture of a plan, a section, an elevation, a sheet or an issue with its markup.** The issue's picture is the snapshot stored with its view.
 - **A connected assistant can read the site (outline, building line, setbacks, servitudes, north) and place the building on it.**
-- **Drafting: arcs and circles.**
+- **Drafting: arcs and circles, and detail pieces you save once and place again, turned or mirrored.** A piece placed at a length you type comes later.
 - **Doors and windows: named styles, used on many, changed in one place and shared as a file.**
 - **Sheets: calculation blocks, formulas with units that read the model, drawn as a table.**
 - **Check stairs: Fit to the rules also widens a stair to the least width of the ticked rules.** It grows to the free side, and a stair between two walls is left as it is, with the reason.
-- **Tags: a line of a door or window tag can be a formula with units.** Room tags are not done yet.
+- **Tags: a line of a door, window or room tag can be a formula with units.**
 - **5D cost: save versions of the cost plan, show one as a baseline behind the curve, and compare two.**
-- **A saved view keeps its phase view.** A saved 3D view remembers Everything, Result of the work, What comes out or As surveyed; opening it applies it. (Views placed on a sheet and pale other phases are not built yet.)
+- **A saved view keeps its phase view.** A saved 3D view remembers Everything, Result of the work, What comes out or As surveyed; opening it applies it. A plan placed on a sheet keeps its own phase view too, and **Other phases pale** draws what the view would leave out as a thin grey outline.
 - **Frame analysis: end rules and supports for several members at once.** Pick several members and set their ends, or the feet of several columns, in one step; a field reads Mixed when they differ.
 - **Equal dimensions (EQ) along a chain of reference dimensions.** Select the dimensions, press Make equal, and the spaces stay even when an end wall moves.
 - **Check connections finds fittings joined to nothing and removes them in one step.**
 - **Save the construction schedule as a video.** Save the schedule playing on the model as a video, or a level-by-level build-up when there is no schedule.
+- **Stairs: folded-plate and cantilevered-tread stairs.** A stair of any kind but spiral and steel can be built as a folded plate or as treads standing out of a wall; a cantilevered stair with no wall on its side is listed in Check design.
 - **Stairs: a curved flight along an arc.** Three clicks draw it, with tapered steps, handrails on both edges and an optional landing; it is checked at the narrow end.
 - Rendering: glass and gem looks have a Dispersion setting, so light splits into colors.
 - **Changes and Undo say who made each step:** you, an assistant, or an add-on by name. A filter in Changes shows All, Mine, Assistants or Add-ons.

@@ -3,6 +3,7 @@
   "@name": "Ελληνικά",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX και PWS",
+  "open": "Αρχεία Anycubic PWMX και PWS",
   "opt.flip": "Συμμετρία της εικόνας",
   "opt.flip.off": "Όχι",
   "opt.flip.on": "Ναι, από αριστερά προς τα δεξιά",

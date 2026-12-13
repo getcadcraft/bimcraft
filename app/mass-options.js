@@ -43,6 +43,7 @@ import { buildOptionIn } from './program-mass.js';
 import { planToSite } from './model-site.js';
 import { ids, val, inv4, apply4 } from './ifc-util.js';
 import { scaleT, round } from './model-write.js';
+import { bodyFaces, bodiesOf, measure } from './mass-faces.js';   // 0.14 MW.594
 import { ringArea as area } from './geom2d.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 
 export const DEFAULT_SET = 'Massing';   // i18n-ignore: IFC file data (a set's name when the file gives none)
@@ -80,7 +81,7 @@ export function readOptionSets(w) {
       guid: m.guid, id: m.id, name: m.name, option: clean(ps.Option) || m.name, current: yes(ps.Current), use: m.use, floors: m.floors, floorHeight: m.floorHeight, height,
       footprint_m2: r2(footprint), gross_m2: r2(m.gfa > 0 ? m.gfa : footprint * m.floors), volume_m3: r2(Number(ps.Volume) > 0 ? Number(ps.Volume) : (footprint * height) / 1000),
       envelope_m2: r2((perimeter(m.pts) * height) / 1e6), floorAreas_m2: floorAreas.length === m.floors ? floorAreas : [], simplified: yes(ps.Simplified), source: clean(ps.Source, 40),
-      massId: m.massId, building: m.building, storeys: m.storeys, spaces: (spaces.get(m.massId) || []).length, pts: m.pts,
+      massId: m.massId, building: m.building, storeys: m.storeys, spaces: (spaces.get(m.massId) || []).length, pts: m.pts, solid: m.solid || null,
     };
     if (!sets.has(set)) sets.set(set, []);
     sets.get(set).push(o);
@@ -232,6 +233,49 @@ export function developOption(guid, { typeKey = 'ext-2x6' } = {}) {
   });
 }
 
+/**
+ * 0.14 MW.594: an option whose faces were pushed or pulled. solid = mass-faces.js { pts, z0, h } or { bodies } in WORLD mm xy, z from the
+ * mass's own base. One body: the SweptSolid again (a prism); several: a faceted BREP, plus the bodies in pset property Solid so reading
+ * gives the same edit state. The pset numbers (Height, Floors, areas, volume) follow; the floor spaces of the current option too. ONE undo step.
+ */
+export function reshapeOption(guid, solid) {
+  return op((w) => {
+    const { o } = findOption(w, guid);
+    const bodies = bodiesOf(solid).map((b) => ({ pts: b.pts.map((q) => [Number(q[0]), Number(q[1])]), z0: Number(b.z0) || 0, h: Number(b.h) }));
+    if (!bodies.length || bodies.some((b) => b.pts.length < 3 || !(b.h > 0) || b.pts.some((q) => !q.every(Number.isFinite)))) refuse('model.err.massface.shape');
+    const m = measure({ bodies }, o.floorHeight || 3200);
+    const line = w.api.GetLine(w.mid, o.id, false);
+    const lp = line.ObjectPlacement.value, M = scaleT(w.api.GetWorldTransformMatrix(w.mid, lp), w.unitMm), inv = inv4(M), zb = M[14];
+    const loc = (q, z) => { const r = apply4(inv, q[0], q[1], zb + z); return [r[0], r[1], r[2]]; };
+    let items;
+    if (bodies.length === 1) {
+      const b = bodies[0], local = b.pts.map((q) => loc(q, b.z0));
+      items = [w.extrude(w.profile(local.map((q) => [q[0], q[1]])), local[0][2], b.h)];
+      w.setShape(o.id, [w.rep('body', 'Body', 'SweptSolid', items)]);
+    } else {
+      const faces = [];
+      for (const b of bodies) for (const f of bodyFaces(b)) {
+        const loop = w.make('IFCPOLYLOOP', f.map((q) => { const r = loc(q, q[2]); return w.H(w.point3(round(w.u(r[0])), round(w.u(r[1])), round(w.u(r[2])))); }));
+        faces.push(w.H(w.make('IFCFACE', [w.H(w.make('IFCFACEOUTERBOUND', w.H(loop), w.T('IFCBOOLEAN', true)))])));
+      }
+      const brep = w.make('IFCFACETEDBREP', w.H(w.make('IFCCLOSEDSHELL', faces)));
+      w.setShape(o.id, [w.rep('body', 'Body', 'Brep', [brep])]);
+    }
+    const top = Math.max(...bodies.map((b) => b.z0 + b.h)), base = Math.min(...bodies.map((b) => b.z0)), H = top - base;
+    w.upsertPset(o.id, MASS_PSET, [['Floors', 'IFCINTEGER', m.floors], ['Height', 'IFCLENGTHMEASURE', round(w.u(H))], ['FootprintArea', 'IFCAREAMEASURE', round(m.footprint_m2, 4)],
+      ['GrossFloorArea', 'IFCAREAMEASURE', round(m.gross_m2, 4)], ['Volume', 'IFCVOLUMEMEASURE', round(m.volume_m3, 4)], ['FloorAreas', 'IFCTEXT', ''],
+      ['Solid', 'IFCTEXT', bodies.length > 1 || Math.abs(bodies[0].z0) > 0.5 ? JSON.stringify(bodies.map((b) => ({ p: b.pts.map((q) => q.map((v) => round(v, 1))), z: round(b.z0, 1), h: round(b.h, 1) }))) : '']]);
+    const now = findOption(w, guid).o;
+    if (now.current) writeSpaces(w, now);
+    return { id: o.id, ids: [o.id], made: new Map() };
+  });
+}
+/** The prism / solid of an option as the face kernel takes it (world mm; z from the mass's base). */
+export function solidOf(o) {
+  if (o.solid) return { bodies: o.solid.map((b) => ({ pts: b.pts.map((q) => q.slice()), z0: b.z0, h: b.h })) };
+  return { pts: o.pts.map((q) => q.slice()), z0: 0, h: o.height };
+}
+
 /** The current option of every set as a footprint in the site's axes, for the site check. label = the words the warning uses. */
 export function optionFootprints(w, label = (o) => o.option) {
   const levels = readLevels(w);
@@ -239,8 +283,11 @@ export function optionFootprints(w, label = (o) => o.option) {
   const L = levels[0].id, inv = inv4(w.storeyWorld(L)), out = [];
   for (const s of readOptionSets(w)) for (const o of s.options) {
     if (!o.current) continue;
-    const plan = o.pts.map((p) => { const q = apply4(inv, p[0], p[1], 0); return [q[0], q[1]]; });
-    try { out.push({ id: o.guid, label: label(o, s), poly: planToSite(w, L, plan) }); } catch (e) { /* no site: nothing to check against */ }
+    // 0.14 MW.594: a mass with pulled blocks is every body's outline (the setback check sees a bay)
+    for (const pts of o.solid ? o.solid.map((b) => b.pts) : [o.pts]) {
+      const plan = pts.map((p) => { const q = apply4(inv, p[0], p[1], 0); return [q[0], q[1]]; });
+      try { out.push({ id: o.guid, label: label(o, s), poly: planToSite(w, L, plan) }); } catch (e) { /* no site: nothing to check against */ }
+    }
   }
   return out;
 }

@@ -3,6 +3,7 @@
   "@name": "Filipino",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX at PWS",
+  "open": "Mga file na PWMX at PWS ng Anycubic",
   "opt.flip": "I-mirror ang larawan",
   "opt.flip.off": "Hindi",
   "opt.flip.on": "Oo, kaliwa papuntang kanan",

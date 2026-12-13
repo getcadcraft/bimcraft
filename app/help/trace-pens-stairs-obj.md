@@ -14,6 +14,22 @@ Choose {{ui:Trace}} in the {{ui:Build}} menu, then a view in the list: another l
 
 Choose {{ui:Pens}}. Say what the pen is for: all walls, all doors, all windows, the type of the picked element, or the picked elements. Choose a weight, a line (solid, dashed, dotted) and a color, then {{ui:Apply}}. The change is only for this level's plan. A pick beats a type, and a type beats a whole category. {{ui:Clear all}} removes them. They are kept in this browser. Tick **Pen colors in 3D** to paint the color pens on the model in the 3D view (a weight or a dash is a line's, so only the color shows there); untick it to go back. {{ui:Print}} draws them on the PDF of the plan: the weight scales from the screen (the default wall pen of 1.75 pixels is 0.5 mm), dashes stay dashes and a color prints in its paper-theme value.
 
+### Pen sets and palettes
+
+A **pen set** is a named table of line weights in millimeters on paper, for twelve kinds of line: cut walls, cut slabs and roofs, lines beyond, hidden lines, doors and windows, stairs, furniture, hatch, dimensions, text, grid and section marks. Four come with BimCraft: 1:200 and smaller, 1:100, 1:50 and 1:20 and larger. **Follow the view scale** picks the one that fits the scale of the view, so a 1:100 view that was set to 1:50 goes back with it.
+
+A **palette** sets the color of the lines and the color of the paper: Black on white, Ink (blue-black), Sepia, Blueprint (white on blue), Pencil gray and Color by category.
+
+In the Pens row, choose where the choice applies (this view, or the project and every view with no choice of its own), then the pen set and the palette. Each choice is one undo step and is kept in the model. A view's own choice replaces only what it sets: a view with its own pen set and no palette still uses the project's palette. {{ui:Duplicate set}} makes a set of your own from the chosen one; {{ui:Edit set}} changes its weights in a table; {{ui:Export set}} saves it as a small file and {{ui:Import set}} adds one from such a file, in this or another model.
+
+**Which one wins.** The palette and the pen set are the base. A pen you gave in this view with Pens (a weight, a line or a color) wins over the base, field by field: a red door pen over a Blueprint palette stays red, and keeps the weight the pen set gives if you set none. A pen table applied at print wins over both. A model with no choice draws exactly as before.
+
+The plans, the sections, the elevations, the sheets and the PDF are drawn the same way. On a plan, room names, areas and the north mark take the palette's color too, so they stay readable on Blueprint. The 3D view does not change.
+
+**Color vision preview.** The list {{ui:Color vision preview}} (red-weak, green-weak, blue-weak) changes only what you see on this screen, to check that the colors still read for a color-blind colleague. It never changes the model or the print, and it is not kept.
+
+Pen sets read from other programs' files are not built yet, and palettes on linked models are not tested.
+
 ### Line style
 
 **Line style** turns a view's ruled lines into a hand-drawn look: Steady hand, Loose, Pencil or Ink. **Strength** sets how uneven the lines are; at 0 the drawing is the ruled one. For a floor plan, ceiling plan or callout it is in the Pens row; for an elevation or a section it is in the bar of that view.

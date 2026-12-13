@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "A mangueira {tag} não tem pressão de trabalho; a verificação de classificação não foi feita.",
   "fp3d.hose.overRated": "A mangueira {tag} trabalha a {work} bar, acima da sua pressão nominal de {rated} bar.",
   "fp3d.hose.stroke": "A mangueira {tag} falha com o cilindro em {where}: {why}.",
+  "fp3d.hose.strokebtn": "Verificar curso",
+  "fp3d.hose.stroketip": "Verificar esta mangueira com o cilindro recolhido, na metade do curso e totalmente estendido.",
   "fp3d.hose.tooShort": "A mangueira {tag} é curta demais para alcançar: o comprimento mínimo é {need} mm e foram pedidos {have} mm.",
   "fp3d.hose.twist": "A mangueira {tag} está torcida: as duas conexões de extremidade estão giradas {angle} graus uma em relação à outra em torno da mangueira.",
   "fp3d.hose.unknownFitting": "A conexão de extremidade \"{id}\" não está na tabela.",

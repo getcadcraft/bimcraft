@@ -189,6 +189,7 @@
   "lowvolt.read.none": "tidak disemak dengan piawaian",
   "lowvolt.read.secondary": "dibaca dalam kertas yang memetiknya, bukan dalam piawaian",
   "lowvolt.read.primary": "dibaca dalam piawaian",
+  "lowvolt.read.standard": "dibaca dalam piawaian",
   "lowvolt.col.board": "Papan agihan",
   "lowvolt.col.number": "Bil.",
   "lowvolt.col.name": "Litar",

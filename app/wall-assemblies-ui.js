@@ -41,6 +41,7 @@ export function mountWallAssemblies(modelUi) {
     const mt=k=>A.t('materials.'+k.replace(/[A-Z]/g,c=>'_'+c.toLowerCase()));
     const name=el('input',{className:'bc-input',value:editing?typeName(source):typeName(source)+' copy',maxlength:100,'aria-label':t('name'),'data-assembly-name':''});
     const exterior=el('input',{type:'checkbox',checked:recipe.exterior});
+    const vary=el('input',{type:'checkbox',checked:recipe.mayVary!==false,'data-assembly-mayvary':''});   // FX.1069: on for every type unless it was turned off: off locks the two thicknesses and the grips of walls of this type
     // 0.10 BK.16 (bk-typeswap-10): the type's LOD tag (walls/lod.js LOD_SCALE); "Not set" keeps the field out of the recipe
     const lod=el('select',{className:'bc-mb-select field-cc','data-assembly-lod':'','aria-label':t('lod'),title:t('lodNote')},el('option',{value:''},t('lodNone')),...LOD_SCALE.map(n=>el('option',{value:String(n),selected:recipe.lod===n},lodLabel(n))));
     lod.addEventListener('change',()=>{if(lod.value==='')delete recipe.lod;else recipe.lod=Number(lod.value);});
@@ -108,7 +109,7 @@ export function mountWallAssemblies(modelUi) {
       totals();
     }
     const copy=button(t('duplicate'),()=>{duplicate=true;name.value+=' copy';copy.disabled=true;save.textContent=t('savecopy');describeEffects();},{'data-assembly-duplicate':''});
-    dlg.append(el('h2',{className:'bc-h'},tt('title')),effects,el('label',{className:'bc-dlg-field'},t('name'),name),el('label',{hidden:!!host},exterior,' '+t('exterior')),el('label',{className:'bc-dlg-field'},t('lod'),lod),el('p',{},tt('order')),el('div',{style:'overflow-x:auto'},el('div',{style:'min-width:900px;padding:0 12px'},orientation,preview,dimensions)),membraneNote,total,el('div',{style:'overflow:auto'},el('table',{'data-assembly-layers':''},el('thead',{},el('tr',{},...['material','thickness','function','core','priority','actions'].map(k=>el('th',{},t(k))))),rows)),
+    dlg.append(el('h2',{className:'bc-h'},tt('title')),effects,el('label',{className:'bc-dlg-field'},t('name'),name),el('label',{hidden:!!host},exterior,' '+t('exterior')),el('label',{hidden:!!host},vary,' '+t('mayVary')),el('label',{className:'bc-dlg-field'},t('lod'),lod),el('p',{},tt('order')),el('div',{style:'overflow-x:auto'},el('div',{style:'min-width:900px;padding:0 12px'},orientation,preview,dimensions)),membraneNote,total,el('div',{style:'overflow:auto'},el('table',{'data-assembly-layers':''},el('thead',{},el('tr',{},...['material','thickness','function','core','priority','actions'].map(k=>el('th',{},t(k))))),rows)),
       button(t('add'),()=>{const m=materials.find(m=>m.id==='material-gypsum') || materials[0];recipe.layers.push(normalizeLayer({mat:m.legacyName,materialId:m.id,t:m.defaultThickness,function:m.defaultThickness===0?'membrane':'finish',core:false}));draw();}),button(t('addMembrane'),()=>{const m=materials.find(m=>m.id==='material-membrane') || materials[0];recipe.layers.push(normalizeLayer({mat:m.legacyName,materialId:m.id,t:0,function:'membrane',core:false}));draw();}),button(mt('addCavity'),()=>{recipe.layers.push(normalizeLayer({mat:'air',kind:'cavity',t:25.4,function:'substrate',core:false}));draw();}),button(mt('title'),()=>openMaterialLibrary(A,()=>{materials=readMaterials(W(),recipe.layers);draw();})),el('p',{className:'bc-muted'},mt('defaults')),el('p',{className:'bc-muted'},t('priorityNote')),el('p',{className:'bc-muted'},t('scope')),error,
       el('p',{className:'bc-lib-actions'},...(editing?[copy]:[]),button(t('cancel'),()=>dlg.close()),save));
     if(!host) error.before(takeoffFields(recipe,{t:(k,v)=>A.t('assembly.'+k,v),units:()=>A.units()}));   // 0.10 BK.40 (bk-quantities-10): unit, mortar and rate, entered once on the type
@@ -117,7 +118,7 @@ export function mountWallAssemblies(modelUi) {
     function submit() {
       try {
         if(A.ed()!==editor) throw new Error(t('changed'));
-        const input=validateAssembly({...recipe,key:duplicate?(host?host.kind:'wall')+'-'+crypto.randomUUID():recipe.key,name:name.value,exterior:exterior.checked});
+        const input=validateAssembly({...recipe,key:duplicate?(host?host.kind:'wall')+'-'+crypto.randomUUID():recipe.key,name:name.value,exterior:exterior.checked,mayVary:vary.checked?undefined:false});
         save.disabled=true;error.textContent='';
         const operation=host?host.save(input,duplicate?assign:[]):saveWallAssembly(input,duplicate?assign:[]);
         A.commit(ed=>{if(ed!==editor) throw new Error(t('changed'));const r=operation(ed);if(host)host.saved?.(input.key);else A.S.wall.typeKey=input.key;dlg.close();return r;},{label:input.name,verb:A.t('model.verb.changed'),onError:e=>{save.disabled=false;error.textContent=e.message;}});

@@ -43,6 +43,7 @@ import { systemForKey, assignToSystem, regenMep, PIPE_SYSTEMS, DUCT_SYSTEMS } fr
 import { syncMepData } from './pipe-specs-model.js';   // 0.9.1 #1499: a manufacturer's family placed as equipment is read from the model
 
 export const EQ_PSET = 'CadCraft_MepEquipment';
+import { cleanPortMats } from './port-material.js';   // FX.1078: an optional pipe material per port
 export const PORT_PSET = 'CadCraft_Port';
 const IN = 25.4;
 const D2R = Math.PI / 180;
@@ -291,7 +292,7 @@ export function portsAt(eq) {
   const { built } = buildEquipment(eq.kind, eq.values);
   const a = (eq.rot || 0) * D2R, c = Math.cos(a), s = Math.sin(a);
   const R = (q) => [q[0] * c - q[1] * s, q[0] * s + q[1] * c, q[2]];
-  return built.ports.map((p) => { const q = R(p.at); return { ...p, at: [eq.x + q[0], eq.y + q[1], (eq.z || 0) + q[2]], axis: R(p.axis), local: p }; });
+  return built.ports.map((p) => { const q = R(p.at); return { ...p, ...(eq.portMats?.[p.name] ? { mat: eq.portMats[p.name] } : {}), at: [eq.x + q[0], eq.y + q[1], (eq.z || 0) + q[2]], axis: R(p.axis), local: p }; });
 }
 
 // ---- reading ----
@@ -311,7 +312,7 @@ export function readEquipment(w) {
       let values;
       try { values = equipmentValues(ps.Kind, readJson(ps.Values, {})); } catch (e) { continue; }   // a hand-edited file: skipped, not guessed
       const mm = (x) => (Number(x) || 0);
-      out.push({ id, guid: val(w.api.GetLine(w.mid, id, false).GlobalId), storey: so.get(id) ?? null, kind: ps.Kind, values, x: mm(ps.X), y: mm(ps.Y), z: mm(ps.Z), rot: mm(ps.Rotation), tag: String(ps.Tag || '') });
+      out.push({ id, guid: val(w.api.GetLine(w.mid, id, false).GlobalId), storey: so.get(id) ?? null, kind: ps.Kind, values, x: mm(ps.X), y: mm(ps.Y), z: mm(ps.Z), rot: mm(ps.Rotation), tag: String(ps.Tag || ''), portMats: cleanPortMats(readJson(ps.PortMaterials, {})) });
     }
   }
   return out;
@@ -355,7 +356,7 @@ export function writePorts(w, elementId, ports, { label = 'Port' } = {}) {
     if (!w.v4) w.make('IFCRELCONNECTSPORTTOELEMENT', w.guid(), w.ownerHistory(), null, null, w.H(pid), w.H(elementId));
     const Lm = (k, v) => [k, 'IFCLENGTHMEASURE', round(w.u(v || 0))];
     w.upsertPset(pid, PORT_PSET, [['PortName', 'IFCLABEL', String(p.name)], ['Kind', 'IFCLABEL', kind || ''], ['System', 'IFCLABEL', String(p.system || '')], ['Shape', 'IFCLABEL', p.shape || 'round'],
-      Lm('Width', p.size), Lm('Height', p.shape === 'round' ? p.size : p.h), ['NominalSize', 'IFCLABEL', p.nominal ? String(p.nominal) : ''], ['Direction', 'IFCLABEL', p.direction || '']]);
+      Lm('Width', p.size), Lm('Height', p.shape === 'round' ? p.size : p.h), ['NominalSize', 'IFCLABEL', p.nominal ? String(p.nominal) : ''], ['Direction', 'IFCLABEL', p.direction || ''], ...(p.mat ? [['Material', 'IFCLABEL', String(p.mat)]] : [])]);
     made.push({ id: pid, name: String(p.name) });
   }
   if (w.v4 && made.length) w.make('IFCRELNESTS', w.guid(), w.ownerHistory(), null, null, w.H(elementId), made.map((m) => w.H(m.id)));
@@ -401,7 +402,7 @@ function writeBody(w, id, eq, item) {
 }
 function writeSets(w, id, eq, item) {
   w.upsertPset(id, EQ_PSET, [['Kind', 'IFCLABEL', eq.kind], ['Values', 'IFCTEXT', JSON.stringify(eq.values)], ['X', 'IFCLENGTHMEASURE', round(eq.x, 3)], ['Y', 'IFCLENGTHMEASURE', round(eq.y, 3)],
-    ['Z', 'IFCLENGTHMEASURE', round(eq.z || 0, 3)], ['Rotation', 'IFCPLANEANGLEMEASURE', round(eq.rot || 0, 6)], ['Tag', 'IFCLABEL', eq.tag || ''], ['Generic', 'IFCBOOLEAN', eq.kind !== 'oem']]);   // 0.9.1: a manufacturer's family is not a generic body
+    ['Z', 'IFCLENGTHMEASURE', round(eq.z || 0, 3)], ['Rotation', 'IFCPLANEANGLEMEASURE', round(eq.rot || 0, 6)], ['Tag', 'IFCLABEL', eq.tag || ''], ['Generic', 'IFCBOOLEAN', eq.kind !== 'oem'], ...(Object.keys(eq.portMats || {}).length || eq.portMatsTouched ? [['PortMaterials', 'IFCTEXT', JSON.stringify(eq.portMats)]] : [])]);   // 0.9.1: a manufacturer's family is not a generic body
   w.upsertPset(id, PSETS.library, w.libraryProps(item, { library: 'cadcraft-generic' }));
   w.upsertPset(id, PSETS.equipment, w.equipmentProps(item));
   // FX.614: a kind may add its own sets (mep/plant.js: the capacity, electrical input and clearances a schedule or the asset register reads)
@@ -419,7 +420,7 @@ export function placeEquipment(spec) {
     const storey = w.byGuid(s.storey);
     if (!storey) refuse('model.err.nolevel');
     const v = equipmentValues(s.kind, s.values);
-    const eq = { kind: s.kind, values: v, x: Number(s.x) || 0, y: Number(s.y) || 0, z: Number(s.z) || 0, rot: Number(s.rot) || 0, tag: String(s.tag || '') };
+    const eq = { kind: s.kind, values: v, x: Number(s.x) || 0, y: Number(s.y) || 0, z: Number(s.z) || 0, rot: Number(s.rot) || 0, tag: String(s.tag || ''), portMats: cleanPortMats(s.portMats) };
     const item = equipmentItem(s.kind, v, { name: s.name });
     const def = { ...EQUIPMENT[s.kind], cls: clsFor(s.kind, v) };
     const g = w.gid(s.guid); s.guid = g;
@@ -432,7 +433,7 @@ export function placeEquipment(spec) {
     w.relateType(id, typeFor(w, s.kind, v, item.name));
     writeBody(w, id, eq, item);
     writeSets(w, id, eq, item);
-    writePorts(w, id, item.ports.map((p) => ({ ...p, nominal: buildEquipment(s.kind, v).built.ports.find((q) => q.name === p.name)?.nominal })));
+    writePorts(w, id, item.ports.map((p) => ({ ...p, mat: eq.portMats[p.name], nominal: buildEquipment(s.kind, v).built.ports.find((q) => q.name === p.name)?.nominal })));
     assignSystems(w, id, item);
     regenMep(w, storey);   // runs that end on its ports
     return { id, ids: [id], made: new Map([[g, id]]) };
@@ -448,7 +449,7 @@ export function changeEquipment(guid, ch) {
     // 0.12 SU.1813: Replace: another kind (a generic pump → a manufacturer's family, kind 'oem'); place, turn, level and tag stay
     const kind = c.kind && c.kind !== cur.kind ? c.kind : cur.kind;
     if (kind !== cur.kind && !EQUIPMENT[kind]) refuse('mep.eq.err.kind');
-    const eq = { ...cur, ...c, kind, values: kind !== cur.kind ? equipmentValues(kind, c.values || {}) : c.values ? equipmentValues(cur.kind, { ...cur.values, ...c.values }) : cur.values };
+    const eq = { ...cur, ...c, portMats: c.portMats !== undefined ? cleanPortMats(c.portMats) : cur.portMats || {}, portMatsTouched: c.portMats !== undefined, kind, values: kind !== cur.kind ? equipmentValues(kind, c.values || {}) : c.values ? equipmentValues(cur.kind, { ...cur.values, ...c.values }) : cur.values };
     if (kind !== cur.kind) c.values = eq.values;
     const item = equipmentItem(eq.kind, eq.values, { name: c.name || val(w.api.GetLine(w.mid, cur.id, false).Name) || eq.kind });
     let line = w.touch(cur.id);
@@ -486,7 +487,7 @@ export function changeEquipment(guid, ch) {
     // ports: made again (their relations to runs come back in regenMep's connecting pass)
     const old = portsOfElement(w, cur.id);
     if (old.length) w.dropProduct(old);
-    writePorts(w, cur.id, item.ports.map((p) => ({ ...p, nominal: buildEquipment(eq.kind, eq.values).built.ports.find((q) => q.name === p.name)?.nominal })));
+    writePorts(w, cur.id, item.ports.map((p) => ({ ...p, mat: eq.portMats?.[p.name], nominal: buildEquipment(eq.kind, eq.values).built.ports.find((q) => q.name === p.name)?.nominal })));
     if (c.values) dropUnusedTypes(w);
     regenMep(w, cur.storey);
     return { id: cur.id, ids: [cur.id] };

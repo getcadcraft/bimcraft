@@ -29,7 +29,7 @@ import { pinGuardProps } from './pin-core.js';   // MW.315
 import { readLevels } from './model-levels.js';
 import { ids, val } from './ifc-util.js';
 import { round } from './model-write.js';
-import { MATERIALS, memberSpec, profileDef, setTyping, setWeight, sectionRecord } from './struct-types.js';
+import { MATERIALS, memberSpec, profileDef, setTyping, setWeight, sectionRecord, memberProfiles, profileKey } from './struct-types.js';
 import { readColumns } from './model-columns.js';
 import { beamPieces } from './beam-cuts.js';
 import { arcOf, arcLength, arcPoints, BULGE_MAX } from './model-arcs.js';   // MW.419: curved beams reuse the wall arc maths (read only)
@@ -94,7 +94,7 @@ export function readBeams(w, storey = null) {
     const U = (k) => (Number(ps[k]) || 0) * w.unitMm;
     const b = {
       id, guid: val(w.api.GetLine(w.mid, id, false).GlobalId), storey: st, a: [U('AX'), U('AY')], b: [U('BX'), U('BY')],
-      shape: ps.Shape === 'steel' ? 'steel' : 'rect', width: U('Width'), depth: U('Depth'), section: String(ps.Section || ''),
+      shape: ps.Shape === 'steel' ? 'steel' : ps.Shape === 'profile' ? 'profile' : 'rect', profileId: String(ps.ProfileId || ''), width: U('Width'), depth: U('Depth'), section: String(ps.Section || ''),
       material: MATERIALS.includes(ps.Material) ? ps.Material : 'concrete', topLevel: String(ps.TopLevel || ''), topOffset: U('TopOffset'), height: U('Height'),
       typeName: String(w.readPset(id, 'Pset_BeamCommon')?.Reference || ''),
       cutA: END(ps.CutA), cutB: END(ps.CutB), bulge: Number(ps.Bulge) || 0,
@@ -152,7 +152,7 @@ function writeBeam(w, b) {
   if (spec.mass > 0) setWeight(w, id, 'Qto_BeamBaseQuantities', spec.mass * net / 1000);
   const U = (mm) => round(w.u(mm));
   w.upsertPset(id, BEAM_PSET, [
-    ['Shape', 'IFCLABEL', spec.shape], ['Width', 'IFCLENGTHMEASURE', U(spec.width)], ['Depth', 'IFCLENGTHMEASURE', U(spec.depth)], ['Section', 'IFCLABEL', spec.section], ['Material', 'IFCLABEL', spec.material],
+    ['Shape', 'IFCLABEL', spec.shape], ...(spec.profile ? [['ProfileId', 'IFCLABEL', spec.profileId], ['ProfileKey', 'IFCTEXT', profileKey(spec.profile)]] : []), ['Width', 'IFCLENGTHMEASURE', U(spec.width)], ['Depth', 'IFCLENGTHMEASURE', U(spec.depth)], ['Section', 'IFCLABEL', spec.section], ['Material', 'IFCLABEL', spec.material],
     ...(bulge || w.readPset(id, BEAM_PSET)?.Bulge ? [['Bulge', 'IFCREAL', round(bulge, 9)]] : []),
     ['AX', 'IFCLENGTHMEASURE', U(b.a[0])], ['AY', 'IFCLENGTHMEASURE', U(b.a[1])], ['BX', 'IFCLENGTHMEASURE', U(b.b[0])], ['BY', 'IFCLENGTHMEASURE', U(b.b[1])],
     ...(END(b.cutA) || w.readPset(id, BEAM_PSET)?.CutA ? [['CutA', 'IFCLABEL', END(b.cutA)]] : []), ...(END(b.cutB) || w.readPset(id, BEAM_PSET)?.CutB ? [['CutB', 'IFCLABEL', END(b.cutB)]] : []),
@@ -213,9 +213,16 @@ export function removeBeams(guids) {
 export function syncBeams(w) {
   let n = 0, beams = [];
   try { beams = readBeams(w); } catch (e) { return 0; }
+  let profiles = null;
   for (const b of beams) {
-    const used = Number(w.readPset(b.id, BEAM_PSET)?.UsedTop) * w.unitMm;
-    if (Math.abs(used - b.top) > 0.5) { writeBeam(w, b); n++; }
+    const ps = w.readPset(b.id, BEAM_PSET), used = Number(ps?.UsedTop) * w.unitMm;
+    let changed = false;
+    if (b.shape === 'profile') {   // MW.624: the drawn profile was changed (or taken away): the beam follows it
+      profiles = profiles || memberProfiles(w);
+      const p = profiles.find((x) => x.id === b.profileId);
+      changed = !!p && profileKey(p) !== String(ps?.ProfileKey || '');
+    }
+    if (changed || Math.abs(used - b.top) > 0.5) { writeBeam(w, b); n++; }
   }
   return n;
 }

@@ -3,6 +3,7 @@
   "@name": "Українська",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Chitubox CBDDLP та CTB (версії від 2 до 5)",
+  "open": "Файли Chitubox CBDDLP та CTB",
   "opt.aa": "Рівні згладжування країв",
   "opt.aa.1": "1 (немає)",
   "opt.aa.2": "2",

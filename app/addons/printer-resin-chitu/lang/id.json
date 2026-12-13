@@ -3,6 +3,7 @@
   "@name": "Bahasa Indonesia",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Chitubox CBDDLP dan CTB (versi 2 hingga 5)",
+  "open": "File CTB dan CBDDLP Chitubox",
   "opt.aa": "Tingkat penghalusan tepi",
   "opt.aa.1": "1 (tidak ada)",
   "opt.aa.2": "2",

@@ -27,6 +27,8 @@ See how a sheet will look on paper before you print it from the program that mad
 
 In {{ui:Model}}, print view uses screen weights only (thin lines one pixel, heavier ones a little thicker), because model space has no paper size.
 
+A pen set and a palette chosen in the Pens row (see [Pens per view](topic:trace-pens-stairs-obj)) set the weights and colors of a plan, section or sheet and of its PDF, and the paper color. The color vision preview is never printed.
+
 ## Common mistakes
 
 - **Expecting it to print.** Print view is a preview. Printing and PDF export are not built in BimCraft yet; print from the program that made the drawing.

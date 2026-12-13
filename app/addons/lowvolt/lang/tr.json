@@ -189,6 +189,7 @@
   "lowvolt.read.none": "standarda göre kontrol edilmedi",
   "lowvolt.read.secondary": "standardı alıntılayan bir yayında okundu, standardın kendisinde değil",
   "lowvolt.read.primary": "standardın kendisinde okundu",
+  "lowvolt.read.standard": "standardın kendisinde okundu",
   "lowvolt.col.board": "Pano",
   "lowvolt.col.number": "No.",
   "lowvolt.col.name": "Devre",

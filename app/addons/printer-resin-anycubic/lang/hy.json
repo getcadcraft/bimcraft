@@ -3,6 +3,7 @@
   "@name": "Հայերեն",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX և PWS",
+  "open": "Anycubic PWMX և PWS ֆայլեր",
   "opt.flip": "Արտացոլել պատկերը",
   "opt.flip.off": "Ոչ",
   "opt.flip.on": "Այո, ձախից աջ",

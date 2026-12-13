@@ -75,6 +75,7 @@ import { spooled, planSpools, assignSpools, SPOOL_PSET } from './mep/spools.js';
 import { CONNECTOR_PSET } from './family-model.js';
 import { drainNetwork, smallestSize, upstreamFirst, MAIN_MIN_DN } from './mep/drainage.js';
 import { reslope } from './mep/slope.js';
+import { planSlope } from './mep/slope-follow.js';   // MW.618
 // 0.9.1 #1499 / #1493: a person's own pipe specs, more in-line components (butterfly, balancing, control, strainer, dampers), manufacturers' families
 import { specOfMaterial, specStamp, systemSpec, specMaterial } from './mep/pipe-specs.js';
 import { syncMepData } from './mep/pipe-specs-model.js';
@@ -584,7 +585,10 @@ function loft(w, part, A, B) {
 
 const MAT_NAMES = { steel: 'mep.mat.steel', copper: 'mep.mat.copper', pvc: 'mep.mat.pvc', pex: 'mep.mat.pex', 'pvc-sold': 'mep.mat.pvc-sold', 'pvc-esg': 'mep.mat.pvc-esg' };
 const sysOf = (r) => (r.kind === 'pipe' ? PIPE_SYSTEMS[r.system] : DUCT_SYSTEMS[r.system]) || (r.kind === 'pipe' ? PIPE_SYSTEMS.cw : DUCT_SYSTEMS.supply);
-export const systemLabel = (kind, key) => tr('mep.sys.' + (kind === 'pipe' ? (PIPE_SYSTEMS[key] ? key : 'cw') : (DUCT_SYSTEMS[key] ? key : 'supply')));
+/** MW.499: names and colours a system's record carries (set by systems-ui.js from the model: key "pipe:cw" → { name?, color? }). */
+export const SYSTEM_LOOK = new Map();
+export const systemColor = (kind, key) => SYSTEM_LOOK.get(kind + ':' + key)?.color || null;
+export const systemLabel = (kind, key) => SYSTEM_LOOK.get(kind + ':' + key)?.name || tr('mep.sys.' + (kind === 'pipe' ? (PIPE_SYSTEMS[key] ? key : 'cw') : (DUCT_SYSTEMS[key] ? key : 'supply')));
 function typeOf(w, cls, name, predefined) {
   w._mepTypes ??= new Map();
   const k = cls + '|' + name;
@@ -943,7 +947,7 @@ export function joinPorts(w, storey, portIds) {
   return linkTouching(w, fresh, others);
 }
 /** A port's origin and its Z axis (the way out) in the axes of placement `lp` (mm). */
-function placeIn(w, lp, id) {
+export function placeIn(w, lp, id) {   // MW.607: also read by service-marks-read.js (a fixture's own place)
   const M = w.relMatrix(lp, w.api.GetLine(w.mid, id, false).ObjectPlacement.value);
   return { p: [M[12], M[13], M[14]], dir: [M[8], M[9], M[10]] };
 }
@@ -962,7 +966,7 @@ export function readFixturePorts(w) {
     if (!st?.ObjectPlacement) continue;
     const at = placeIn(w, st.ObjectPlacement.value, id);
     out.push({ id, owner: el, storey, p: at.p, dir: at.dir, domain: ps.Domain === 'duct' ? 'duct' : 'pipe', system: String(ps.System || ''), size: (Number(ps.Size) || 0) * w.unitMm,
-      flow: ps.Flow === 'out' ? 'out' : 'in', key: String(ps.Key || ''), fixture: String(ps.Fixture || ''), connected: joined.has(id) });
+      flow: ps.Flow === 'out' ? 'out' : 'in', mat: String(ps.Material || ''), key: String(ps.Key || ''), fixture: String(ps.Fixture || ''), connected: joined.has(id) });
   }
   return out;
 }
@@ -1057,6 +1061,30 @@ export function changeRun(guid, ch) {
     regenMep(w, r.storey);
     const r2 = readRuns(w).find((x) => x.guid === guid);
     return { id: r2?.parts[0] ?? r.id, ids: r2?.parts || [] };
+  });
+}
+/**
+ * MW.618: change a run's slope (`slope`, `from` the corner that keeps its height) or the heights of its two ends (`first`, `last`), and bring the
+ * runs joined to the ends that move (and at a tee) along, each keeping its own slope; the fittings are made again. A fixed end of equipment that
+ * cannot move refuses the whole change (mep.err.slope.port with the equipment's tag and the port), and nothing is written. One undo step.
+ */
+export function setRunSlope(guid, ch = {}) {
+  return op((w) => {
+    const all = readRuns(w), r = all.find((x) => x.guid === guid);
+    if (!r) refuse('mep.err.none');
+    const same = all.filter((x) => x.storey === r.storey);
+    const plan = planSlope(same.map((x) => ({ guid: x.guid, kind: x.kind, points: x.points, slope: x.slope, ends: x.ends })), guid, ch);
+    if (!plan.ok) {
+      const tag = plan.fill?.eq ? readEquipment(w).find((e) => e.guid === plan.fill.eq)?.tag : '';
+      throw Object.assign(new Error(plan.key), { key: plan.key, fill: plan.fill ? { ...plan.fill, tag: tag || tr('mep.move.abranch') } : undefined });
+    }
+    for (const [g, v] of plan.runs) {
+      const x = same.find((y) => y.guid === g);
+      writeDef(w, x.id, { ...x, points: v.points, slope: v.slope });
+    }
+    regenMep(w, r.storey);
+    const r2 = readRuns(w).find((x) => x.guid === guid);
+    return { id: r2?.parts[0] ?? r.id, ids: r2?.parts || [], moved: [...plan.runs.keys()].filter((g) => g !== guid) };
   });
 }
 /** MW.271: a run's definition changed inside a running writer (line-elements.js); the caller runs regenMep for its level. */

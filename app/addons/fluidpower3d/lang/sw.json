@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "Hosi {tag} haina shinikizo la kufanya kazi; ukaguzi wa kiwango haukufanywa.",
   "fp3d.hose.overRated": "Hosi {tag} inafanya kazi kwa bar {work}, juu ya bar {rated} ilizokadiriwa.",
   "fp3d.hose.stroke": "Hosi {tag} inashindwa silinda ikiwa kwenye {where}: {why}.",
+  "fp3d.hose.strokebtn": "Angalia mwendo",
+  "fp3d.hose.stroketip": "Kagua hose hii silinda ikiwa imerudishwa ndani, nusu imetoka, na imetoka kabisa.",
   "fp3d.hose.tooShort": "Hosi {tag} ni fupi mno kufikia: urefu mfupi zaidi ni {need} mm na {have} mm ndio ulioombwa.",
   "fp3d.hose.twist": "Hosi {tag} imepinda: viunganishi vya ncha mbili vimegeuzwa digrii {angle} kuzunguka hosi.",
   "fp3d.hose.unknownFitting": "Kiungio cha ncha \"{id}\" hakipo kwenye jedwali.",

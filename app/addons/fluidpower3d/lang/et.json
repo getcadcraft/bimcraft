@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "Voolikul {tag} puudub töörõhk; nimirõhu kontrolli ei tehtud.",
   "fp3d.hose.overRated": "Voolik {tag} töötab {work} bar rõhul, mis on üle tema nimirõhu {rated} bar.",
   "fp3d.hose.stroke": "Voolik {tag} ei talu silindrit asendis {where}: {why}.",
+  "fp3d.hose.strokebtn": "Kontrolli käiku",
+  "fp3d.hose.stroketip": "Kontrolli seda voolikut silindri sisse tõmmatuna, poolenisti ja täielikult välja sirutatuna.",
   "fp3d.hose.tooShort": "Voolik {tag} on ulatumiseks liiga lühike: lühim pikkus on {need} mm, küsiti {have} mm.",
   "fp3d.hose.twist": "Voolik {tag} on keerdunud: kaks otsaliitmikku on voolikut mööda üksteise suhtes {angle} kraadi pööratud.",
   "fp3d.hose.unknownFitting": "Otsaliitmik „{id}“ ei ole tabelis.",

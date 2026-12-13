@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "Il tubo flessibile {tag} non ha una pressione di esercizio; la verifica di pressione non è stata eseguita.",
   "fp3d.hose.overRated": "Il tubo flessibile {tag} lavora a {work} bar, sopra la sua pressione nominale di {rated} bar.",
   "fp3d.hose.stroke": "Il tubo flessibile {tag} cede con il cilindro in {where}: {why}.",
+  "fp3d.hose.strokebtn": "Verifica corsa",
+  "fp3d.hose.stroketip": "Verificare questo tubo flessibile con il cilindro retratto, a metà corsa e completamente esteso.",
   "fp3d.hose.tooShort": "Il tubo flessibile {tag} è troppo corto per raggiungere: la lunghezza minima è {need} mm e sono stati richiesti {have} mm.",
   "fp3d.hose.twist": "Il tubo flessibile {tag} è ritorto: i due attacchi terminali sono ruotati di {angle} gradi l'uno rispetto all'altro attorno al tubo.",
   "fp3d.hose.unknownFitting": "L'attacco terminale \"{id}\" non è nella tabella.",

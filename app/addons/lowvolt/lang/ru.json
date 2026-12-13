@@ -189,6 +189,7 @@
   "lowvolt.read.none": "не проверено по стандарту",
   "lowvolt.read.secondary": "взято из статьи, которая его цитирует, а не из стандарта",
   "lowvolt.read.primary": "взято из стандарта",
+  "lowvolt.read.standard": "взято из стандарта",
   "lowvolt.col.board": "Щит",
   "lowvolt.col.number": "№",
   "lowvolt.col.name": "Цепь",

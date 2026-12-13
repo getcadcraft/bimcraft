@@ -17,6 +17,10 @@
  *   penOf(look, kind, cut) → { color, mm | null, alpha }    what a line of that kind is drawn with; mm null = the model's own pen
  *   readLinkLooks(w) → Map(view key → { 'link-n': look })     setLinkLookIn(w, key, id, look | null)     setLinkLook(key, id, look | null) → op
  *   copyLinkLookIn(w, id, from, to) → 1 | 0
+ *   linkViewGroups(link, look, view, { classOf, keyBase, bounds }) → { lines: [group], cuts: [group] }   (0.15 MW.622) a linked model's projection in a section or elevation
+ *       (res-views.js projectView of its triangles) sorted by kind with the pen the look gives it: group = { name, kind, color | null, pale, mm | null, lines | loops }.
+ *       A hidden link gives none. Lines are cut to `bounds` (the view's box).
+ *   linkLayerName(name, kind) → 'LINK-<NAME>-<KIND>' for the DXF and DWG writers (upper case, letters, digits, - and _ only)
  */
 import { op } from './model-ops.js';
 import { ids } from './ifc-util.js';
@@ -121,4 +125,43 @@ export function copyLinkLookIn(w, id, from, to) {
   if (!l) return 0;
   setLinkLookIn(w, to, id, l);
   return 1;
+}
+
+// ---- 0.15 MW.622: a link in a section or elevation, and in DXF and DWG
+export function linkLayerName(name, kind) {
+  const clean = (x) => String(x || '').replace(/\.[a-z0-9]{2,4}$/i, '').toUpperCase().replace(/[^A-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'MODEL';
+  return 'LINK-' + clean(name) + '-' + String(kind || 'other').toUpperCase();
+}
+function clipLine(l, b) {
+  if (!b) return l;
+  let t0 = 0, t1 = 1;
+  const dx = l[2] - l[0], dy = l[3] - l[1];
+  for (const [p, q] of [[-dx, l[0] - b.x0], [dx, b.x1 - l[0]], [-dy, l[1] - b.y0], [dy, b.y1 - l[1]]]) {
+    if (Math.abs(p) < 1e-12) { if (q < -1e-9) return null; continue; }
+    const r = q / p;
+    if (p < 0) { if (r > t1) return null; if (r > t0) t0 = r; } else { if (r < t0) return null; if (r < t1) t1 = r; }
+  }
+  return t1 - t0 < 1e-9 ? null : [l[0] + dx * t0, l[1] + dy * t0, l[0] + dx * t1, l[1] + dy * t1];
+}
+export function linkViewGroups(link, look, view, { classOf = null, keyBase = 0, bounds = null } = {}) {
+  const out = { lines: [], cuts: [] };
+  if (!look || !look.show || !view) return out;
+  const kindOf = (key, cls) => (look.weights === 'table' ? kindOfClass(cls ?? classOf?.get?.(key - keyBase)) : 'other');
+  const lines = new Map(), cuts = new Map();
+  const pen = (kind, cut) => penOf(look, kind, cut);
+  for (const l of view.lines || []) {
+    const c = clipLine(l, bounds);
+    if (!c) continue;
+    const k = kindOf(l[4]);
+    if (!lines.has(k)) lines.set(k, []);
+    lines.get(k).push(c);
+  }
+  for (const c of view.cuts || []) {
+    const k = kindOf(c.key, c.cls);
+    if (!cuts.has(k)) cuts.set(k, []);
+    cuts.get(k).push(...(c.loops || []));
+  }
+  for (const [kind, ls] of lines) { const p = pen(kind, false); out.lines.push({ name: link.name || link.id, kind, color: p.color, pale: look.style === 'pale', mm: p.mm, lines: ls }); }
+  for (const [kind, lp] of cuts) { const p = pen(kind, true); out.cuts.push({ name: link.name || link.id, kind, color: p.color, pale: look.style === 'pale', mm: p.mm, loops: lp }); }
+  return out;
 }

@@ -189,6 +189,7 @@
   "lowvolt.read.none": "nije provjereno prema standardu",
   "lowvolt.read.secondary": "pročitano u dokumentu koji ga citira, a ne u standardu",
   "lowvolt.read.primary": "pročitano u standardu",
+  "lowvolt.read.standard": "pročitano u standardu",
   "lowvolt.col.board": "Razvodna ploča",
   "lowvolt.col.number": "Br.",
   "lowvolt.col.name": "Strujni krug",

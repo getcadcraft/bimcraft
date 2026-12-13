@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "Le flexible {tag} n'a pas de pression de service : la vérification de tenue n'a pas été faite.",
   "fp3d.hose.overRated": "Le flexible {tag} travaille à {work} bar, au-dessus de sa pression nominale de {rated} bar.",
   "fp3d.hose.stroke": "Le flexible {tag} ne tient pas quand le vérin est à {where} : {why}.",
+  "fp3d.hose.strokebtn": "Vérifier la course",
+  "fp3d.hose.stroketip": "Vérifiez ce flexible avec le vérin rentré, à mi-course et entièrement sorti.",
   "fp3d.hose.tooShort": "Le flexible {tag} est trop court pour atteindre : la longueur minimale est de {need} mm et {have} mm ont été demandés.",
   "fp3d.hose.twist": "Le flexible {tag} est vrillé : les deux raccords d'extrémité sont tournés de {angle} degrés l'un par rapport à l'autre autour du flexible.",
   "fp3d.hose.unknownFitting": "Le raccord d'extrémité « {id} » ne figure pas dans le tableau.",

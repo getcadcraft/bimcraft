@@ -189,6 +189,7 @@
   "lowvolt.read.none": "não verificado na norma",
   "lowvolt.read.secondary": "consultado em um texto que o cita, não na norma",
   "lowvolt.read.primary": "consultado na norma",
+  "lowvolt.read.standard": "consultado na norma",
   "lowvolt.col.board": "Quadro",
   "lowvolt.col.number": "Nº",
   "lowvolt.col.name": "Circuito",

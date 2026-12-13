@@ -189,6 +189,7 @@
   "lowvolt.read.none": "معیار سے جانچ نہیں ہوئی",
   "lowvolt.read.secondary": "اس کاغذ میں پڑھا گیا جو اسے حوالہ دیتا ہے، معیار میں نہیں",
   "lowvolt.read.primary": "معیار میں پڑھا گیا",
+  "lowvolt.read.standard": "معیار میں پڑھا گیا",
   "lowvolt.col.board": "بورڈ",
   "lowvolt.col.number": "نمبر",
   "lowvolt.col.name": "سرکٹ",

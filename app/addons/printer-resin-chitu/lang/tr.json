@@ -3,6 +3,7 @@
   "@name": "Türkçe",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Chitubox CBDDLP ve CTB (sürüm 2 ila 5)",
+  "open": "Chitubox CBDDLP ve CTB dosyalarını aç",
   "opt.aa": "Kenar yumuşatma seviyeleri",
   "opt.aa.1": "1 (yok)",
   "opt.aa.2": "2",

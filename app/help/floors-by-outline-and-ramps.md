@@ -89,7 +89,33 @@ A drawn floor's outline is made of straight edges, so there are no curved edges 
 2. Choose how it is set: **by slope** (1:12 to start; the ramp is as long as the rise needs) or **by length** (your second click sets the length, and the slope follows).
 3. Click the foot of the ramp (the middle of its bottom edge), then click the way up. The preview shows its length, its flights and its slope.
 
-A rise of more than 30 inches (760 mm) is split into flights with a 5-foot (1525 mm) landing between them. These are common planning values, not your code: check the rules where you build. A ramp steeper than 1:12 is flagged in its {{ui:Properties}}.
+Beside the Shape box, **Ramp kind** chooses what you are drawing (see the next section), and **Rule set** the rules it is checked against. A rise of more than 30 inches (760 mm) is split into flights with a 5-foot (1525 mm) landing between them. These are common planning values, not your code: check the rules where you build. A ramp steeper than 1:12 is flagged in its {{ui:Properties}}.
+
+## Wheelchair and driveway ramps, and the rule set
+
+**Ramp kind** has three choices. They are presets of the same ramp: you can change the kind of a placed ramp in its {{ui:Properties}}.
+
+- **Wheelchair ramp** (the first choice): starts at 1:12, with landings, a clear width from the rule set, an edge kerb along both sides and handrails on both sides when the rule set asks for them (a rise over 6 inches or 150 mm in the first two sets). The kerb and handrails are parts of the ramp: select one and you pick the ramp.
+- **Driveway ramp**: starts at 1:8, one run with an easing at each end at half the slope (1:16 to start, 1000 mm long each), no landings, no handrails. The only check is the steepest slope you type in its {{ui:Properties}} (**Steepest slope**, 1:8 to start), and the length of the easing (**Easing length at each end**).
+- **Plain ramp**: a ramp with no kind, as ramps were before kinds. Its slope is checked against the first rule set and nothing else; it gets no kerb or handrails. A ramp from an older model opens this way, unchanged.
+
+The **Rule set** of a wheelchair ramp is **US accessibility (planning values)**, **International accessibility (planning values)** or **Your own**. Each set gives the steepest slope, the greatest rise of one flight, the least landing length, the least clear width, when handrails are needed and the edge protection height. The flights and landings of the ramp follow the set: change the set in {{ui:Properties}} and the landing and the verdict change with it. **Your own** shows its figures as boxes to type in; they are kept on that ramp in the model. {{ui:Properties}} writes the source of the set beside it.
+
+All of these are planning values taken from our reading of the summaries of the published standards. They differ by edition, region and use, so they are not your code: check them against the rules where you build, or type your own. The first set keeps the figures ramps always had here.
+
+In {{ui:Properties}} the line **Against the rules** says **Passes**, or says how many rules are broken, and under it each broken rule with the value measured and the value allowed (for example "Steepest slope: 1:10, allowed 1:12"). The same findings appear in **Model checks**, where a ramp's slope was reported before. A curved ramp has no kind and no rule set check yet; curved ramps under the new rule sets are untested.
+
+In the IFC file the ramp stays an IfcRamp with the kind in its object type ("Wheelchair ramp" or "Driveway ramp"); the kerb and handrails are IfcRailing parts of it, and its set CadCraft_Ramp keeps the kind, the rule set and your own figures.
+
+## Move, lengthen and turn a ramp
+
+Click a straight ramp on the plan (with {{ui:Select}} on). Three kinds of grip show:
+
+- **Round grip in the middle:** drag to move the whole ramp. It snaps as the other tools do.
+- **Square grip at each end:** drag along the ramp's own line. The length changes and the slope follows (the rise stays). Hold {{key:Alt}} when you press it to keep the slope and change the rise instead; the level the ramp was set to is let go, and the rise is a number from then on. The foot's grip moves the foot and keeps the top where it is.
+- **Round grip behind the foot:** drag to turn the ramp about its foot. It snaps to every 15° when you are within 2° of one.
+
+Each drag is one step: {{key:Mod+Z}} takes it back, {{key:Esc}} drops a drag. A ramp pulled shorter than 300 mm (or a driveway shorter than its two easings) is refused with a message. A curved ramp keeps its editing in {{ui:Properties}}.
 
 ## Draw a curved ramp
 

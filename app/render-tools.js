@@ -14,10 +14,12 @@
  *     prepare() → Promise<{ scene(settings) → scene, viewSize() → {w, h}, settings() → the dialog's remembered settings | null,
  *                           fileBase() → string, download(blob, name), appName, scenes?() → [name], goScene?(i) → Promise }>
  *       (the same hooks the app hands openRenderDialog; scenes/goScene: ModelCraft's saved scenes)
+ *   (0.14 MW.390) prepare() may also give camera() / setCamera(c) / front?() / modelSun?(): `view_render` needs them for a named side and light
  *   renderSettings(base, a) · renderSize(settings, view, a)   DOM-free (Node tests)
  *
  * Nothing in the model changes (no undo step). One picture at a time per window.
  */
+import { SIDE_KEYS, LIGHT_KEYS, checkViewArgs, readyForScene, lightSettings } from './render/ready-cams.js';   // 0.14 MW.390
 import { QUALITY, SKIES, MAX_SIDE, SCENE_KEYS, cleanSettings, sizeFor, applyScene, sceneOf, viewHints, defaultScene } from './render/looks.js';
 
 export const RENDER_FORMATS = Object.freeze({ png: { ext: 'png', mime: 'image/png' }, exr: { ext: 'exr', mime: 'image/x-exr' }, ccrender: { ext: 'ccrender', mime: 'application/octet-stream' } });
@@ -183,5 +185,52 @@ export function renderTools(C, prepare, { toolResult = null } = {}) {
       return { jobs: rows, added: added.length, ran: run };
     }),
   };
-  return [still, queue];
+  // 0.14 MW.390: a picture from a named side in a named light. The view camera is moved to the ready camera for the picture and put back
+  // (a `finally`), nothing is added to the model or its scene list, no undo step.
+  const viewRender = {
+    name: 'view_render', group: 'read', title: 'Picture from a side in a light',
+    description: 'A rendered PNG of the model seen from a named side and in a named light, like view_screenshot but a finished picture: side front / back / left / right (outside, at eye height, walls upright, stepped back until the whole model fits; "front" is the model\'s −Y side (south when north is +Y)), aerial (from a corner, 30° down) or inside (the middle of the model at eye height, 75° across); light day, overcast, sunset, dusk or night (sky, sun and brightness together; night shows the lamps that are on, it switches none on). Give a side, a light, or both (the view as it is and the person\'s Render settings fill the rest). Quick renderer, up to ' + INLINE_MAX + ' px on the long side. The view and the model are left as they were.',
+    inputSchema: obj({
+      side: { type: 'string', enum: SIDE_KEYS, description: 'Where the camera stands. Default: the view as it is.' }, light: { type: 'string', enum: LIGHT_KEYS, description: 'The light. Default: the Render settings as they are.' },
+      width: { ...SIDE, maximum: INLINE_MAX, description: 'Picture width in pixels (up to ' + INLINE_MAX + '). Default: from the view.' }, height: { ...SIDE, maximum: INLINE_MAX, description: 'Picture height in pixels (up to ' + INLINE_MAX + '). Default: from the view.' },
+    }),
+    run: (a) => once(async () => {
+      const q = checkViewArgs(a);
+      const o = await prepare();
+      if (q.side && !(o.camera && o.setCamera)) throw new Error('This window cannot move its camera for a picture from a side.');
+      const long = Math.max(q.width || 0, q.height || 0);
+      if (long > INLINE_MAX) throw new Error('Width and height are at most ' + INLINE_MAX + ' pixels here.');
+      let s = renderSettings(o.settings?.() || null, { mode: 'fast', quality: 'good' });
+      let site = {};
+      try { site = o.modelSun?.() || {}; } catch { site = {}; }
+      if (q.light) s = lightSettings(q.light, s, site);
+      const { w, h } = renderSize(s, o.viewSize(), q);
+      const keep = q.side ? o.camera() : null;
+      let r = null, info = {};
+      try {
+        if (q.side) {
+          const probe = o.scene(s);
+          let rc = null;
+          try { rc = readyForScene(q.side, probe, keep, { aspect: w / h, front: (() => { try { return o.front?.() || null; } catch { return null; } })() }); } finally { probe.dispose?.(); }
+          if (!rc) throw new Error('There is nothing in the view to put a camera round.');
+          o.setCamera({ eye: rc.eye, target: rc.target, fov: rc.fov, persp: true });
+          s = { ...s, twoPoint: rc.twoPoint };
+        }
+        const scene = o.scene(s);
+        try {
+          if (!scene.items.some((it) => !it.lines)) throw new Error('There is nothing to render in the view.');
+          const RC = await import('./render/render-core.js');
+          r = await RC.renderStill(scene, s, { w, h, onProgress: () => {} });
+        } finally { scene.dispose?.(); }
+      } finally { if (keep) o.setCamera({ eye: keep.eye, target: keep.target, fov: keep.fov, persp: keep.persp, ...(keep.up ? { up: keep.up } : {}) }); }
+      if (!r || !r.blob) throw new Error('The render stopped before its first pass.');
+      const bytes = new Uint8Array(await r.blob.arrayBuffer());
+      info = { side: q.side || 'view as it is', light: q.light || 'settings as they are', width: r.w, height: r.h, sky: s.sky, exposure: s.exposure, lampsOn: scene0Lamps(o), bytes: bytes.length };
+      if (!toolResult) return info;
+      return toolResult([{ type: 'image', data: b64(bytes), mimeType: 'image/png' }], info);
+    }),
+  };
+  return [still, queue, viewRender];
 }
+/** How many lamps the model has switched on (night shows these; the tool switches none): from the adapter when it says. */
+function scene0Lamps(o) { try { return o.lampCount ? o.lampCount() : undefined; } catch { return undefined; } }

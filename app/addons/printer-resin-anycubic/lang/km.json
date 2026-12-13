@@ -3,6 +3,7 @@
   "@name": "ខ្មែរ",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX និង PWS",
+  "open": "ឯកសារ Anycubic PWMX និង PWS",
   "opt.flip": "ឆ្លុះរូបភាព",
   "opt.flip.off": "ទេ",
   "opt.flip.on": "បាទ ពីឆ្វេងទៅស្ដាំ",

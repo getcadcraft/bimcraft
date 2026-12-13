@@ -3,6 +3,7 @@
   "@name": "Українська",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX та PWS",
+  "open": "Файли Anycubic PWMX і PWS",
   "opt.flip": "Відобразити зображення дзеркально",
   "opt.flip.off": "Ні",
   "opt.flip.on": "Так, зліва направо",

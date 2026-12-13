@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "Letkulle {tag} ei ole annettu käyttöpainetta; painearvon tarkistusta ei tehty.",
   "fp3d.hose.overRated": "Letku {tag} toimii paineella {work} bar, yli sen nimellisen {rated} barin.",
   "fp3d.hose.stroke": "Letku {tag} pettää, kun sylinteri on kohdassa {where}: {why}.",
+  "fp3d.hose.strokebtn": "Tarkista iskun pituus",
+  "fp3d.hose.stroketip": "Tarkista tämä letku sylinterin ollessa vedettynä, puolivälissä ja täysin ulosvedettynä.",
   "fp3d.hose.tooShort": "Letku {tag} on liian lyhyt yltämään: lyhin pituus on {need} mm, ja pyydetty oli {have} mm.",
   "fp3d.hose.twist": "Letku {tag} on vääntynyt: sen kaksi pääliitintä ovat kääntyneet {angle} astetta toisiinsa nähden letkun ympäri.",
   "fp3d.hose.unknownFitting": "Pääliitintä ”{id}” ei ole taulukossa.",

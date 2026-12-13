@@ -34,6 +34,8 @@ import { readWalls, wallOutlines, storedShape } from './model-walls.js';
 import { planLoops, loopAt, labelPoint } from './model-rooms.js';
 import { faceFromOutline, tagLines, tagSize, cleanTagLines, sizeText } from './spaces-geom.js';
 import { t as tr } from './i18n.js';
+import { roomFormulaText, tagStyle } from './tag-style.js';
+import { roomPropsFor } from './tag-style-store.js';   // MW.564: a room tag line worked out by a formula
 import { fmtArea, getDisplayUnits, lenMark } from './model-units.js';   // FX.352: the tag's text follows the project's display unit, like the plan
 
 export const BOUND_PSET = 'CadCraft_BoundaryLine', AREA_PSET = 'CadCraft_Area', TAG_PSET = 'CadCraft_Tag', ROOM_PSET = 'CadCraft_Room';
@@ -98,7 +100,7 @@ export function changeBound(w, guid, { a, b }) {
 /** A wall's centre line or face as a boundary: from its joined outline, so picked walls that meet at a corner bound a closed area. */
 export function wallFaceLine(walls, wall, face, cache = new Map()) {
   if (face !== 'left' && face !== 'right') return faceFromOutline(wall, null, 'centre');
-  if (!cache.has(wall.storey)) cache.set(wall.storey, wallOutlines(walls.filter((x) => x.storey === wall.storey).map((x) => ({ key: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, off: x.joinOff }))));
+  if (!cache.has(wall.storey)) cache.set(wall.storey, wallOutlines(walls.filter((x) => x.storey === wall.storey).map((x) => ({ key: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, off: x.joinOff, ts: x.ts, te: x.te, fix: x.fix }))));
   return faceFromOutline(wall, cache.get(wall.storey).get(wall.guid), face);
 }
 
@@ -182,13 +184,13 @@ export function targetsOf(w, areas = null) {
       if (w.readPset(id, AREA_PSET)) continue;
       agg ||= aggParents(w); so ||= w.storeyOf();
       const l = w.api.GetLine(w.mid, id, false), q = qtoOf(w, id, 'Qto_SpaceBaseQuantities');
-      m.set(val(l.GlobalId), { kind: 'room', id, storey: agg.get(id) ?? so.get(id) ?? null, at: null, imported: true, number: val(l.Name) || '', name: val(l.LongName) || '', area: (q.NetFloorArea || 0) * 1e6 });
+      m.set(val(l.GlobalId), { kind: 'room', id, storey: agg.get(id) ?? so.get(id) ?? null, at: null, imported: true, number: val(l.Name) || '', name: val(l.LongName) || '', area: (q.NetFloorArea || 0) * 1e6, perimeter: (q.NetPerimeter || q.GrossPerimeter || 0) * w.unitMm, height: (q.Height || 0) * w.unitMm });
       continue;
     }
     agg ||= aggParents(w);
     const l = w.api.GetLine(w.mid, id, false), q = qtoOf(w, id, 'Qto_SpaceBaseQuantities');
     let poly; const shape = () => { if (poly === undefined) { try { poly = storedShape(w, id)?.points || null; } catch (e) { poly = null; } } return poly; };   // 0.14 (#2595): read only when a tag asks for the size
-    m.set(val(l.GlobalId), { kind: 'room', id, storey: agg.get(id) ?? null, at: [num(ps.SeedX, w), num(ps.SeedY, w)], number: val(l.Name) || '', name: val(l.LongName) || '', area: (q.NetFloorArea || 0) * 1e6, poly: shape });
+    m.set(val(l.GlobalId), { kind: 'room', id, storey: agg.get(id) ?? null, at: [num(ps.SeedX, w), num(ps.SeedY, w)], number: val(l.Name) || '', name: val(l.LongName) || '', area: (q.NetFloorArea || 0) * 1e6, perimeter: (q.NetPerimeter || q.GrossPerimeter || 0) * w.unitMm, height: (q.Height || 0) * w.unitMm, poly: shape });
   }
   for (const a of areas || readAreas(w)) m.set(a.guid, { kind: 'area', id: a.id, storey: a.storey, at: a.seed, number: a.number, name: a.name, area: a.area });
   return m;
@@ -214,8 +216,9 @@ function writeTag(w, tag, target) {
   const base = target.at || tag.anchor;   // #1993: an imported room's label point is the tag's own
   if (!base) return false;
   const at = [base[0] + tag.offset[0], base[1] + tag.offset[1]], area = target.area > 0 ? target.area : tag.roomArea || 0;
-  const second = cleanTagLines(tag.lines), wantSize = (second === 'size' || second === 'both') && typeof target.poly === 'function';   // 0.14 (#2595): the room's size, from its stored outline
-  const lines = tagLines(target, { area: area > 0 ? m2(area) : '', size: wantSize ? sizeText(target.poly(), (mm) => lenMark(mm, getDisplayUnits())) : '', second }), text = lines.join('\n');
+  const second = cleanTagLines(tag.kind === 'room' && tagStyle().room.second ? tagStyle().room.second : tag.lines), wantSize = (second === 'size' || second === 'both') && typeof target.poly === 'function';   // 0.14 (#2595): the room's size, from its stored outline
+  const formula = second.startsWith('f:') ? roomFormulaText({ name: target.name, number: target.number, area, perimeter: target.perimeter, height: target.height, props: roomPropsFor(w, [{ id: target.id, guid: 'x' }], second).get('x') }, second, getDisplayUnits()) : '';
+  const lines = tagLines(target, { area: area > 0 ? m2(area) : '', size: wantSize ? sizeText(target.poly(), (mm) => lenMark(mm, getDisplayUnits())) : '', second, formula }), text = lines.join('\n');
   if (tag.text === text && Math.hypot(at[0] - tag.at[0], at[1] - tag.at[1]) < 0.01 && !tag.fresh) return false;
   if (tag.lp) w.movePlacement(tag.lp, at[0], at[1], 0, 0);
   const l = w.touch(tag.id); l.Name = w.L(lines.join(' ')); w.write(l);

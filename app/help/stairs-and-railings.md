@@ -48,6 +48,18 @@ In **Properties** a curved stair shows the **going on the walk line**, the **goi
 
 Untested: a curved stair with winders, and with very tight curves and railings.
 
+## How a stair is built
+
+Select a stair and choose **Built as** in **Properties**. It is there for every kind except **Spiral** and **Steel**.
+
+- **Solid steps** is the stair as it has always been drawn: each step a block one riser deep.
+- **Folded plate** makes tread and riser one plate of the **plate thickness** you type (150 mm to start). The underside follows the steps, so a section shows a stepped underside and the plate the same thickness everywhere. A plate that is thick against the going and the riser holds more material than the solid steps: with a 254 mm going and 178 mm riser the plate is lighter only under about 105 mm.
+- **Cantilevered treads** makes separate treads with open risers and no waist, each the **tread thickness** you type (60 mm to start). Choose the **wall side** (left or right, seen walking up) and **how far a tread goes into the wall**, which is for the drawing only. Properties shows the **open gap between treads**. In plan the stair is drawn as before.
+
+Changing the mode makes the stair again with that mode's own thickness, unless you typed one. Plan, section, 3D, the stairwell and the IFC file follow. The steps are IFC stair flights as before; a cantilevered stair is a flight of separate steps.
+
+**Check design** lists a cantilevered stair with treads that have no wall on their side, and says how many. A rule set can limit the open gap between treads: a ticked pack that has such a rule is checked against it, a pack without one is not (no figure of ours is used). Untested: winders, tight curves and railings together with these build-ups.
+
 ## How the steps are worked out
 
 The height between the level's floor and the level above is split into equal risers no higher than 7¾", and each tread is 10" deep (both can be changed in **Properties**). A landing counts as one step; winders are three steps fanned around the inside corner. Change a level's height and every stair that climbs to the level above is worked out again; a stair that goes **up a rise** keeps its rise.
@@ -115,7 +127,10 @@ Choose **Fence** in the same Rail or half wall tool, set its height (1800 mm to 
 - Each part is its own element: posts, rails and pickets are IFC members, each panel an IFC railing. Every part carries the property set {{ui:CadCraft_Fence}} (the fence's name, the part and the type). The whole fence is one undo step.
 - **Fence type from the Library (Types, Barriers)** takes a fence type's style, height, post spacing and rails. Fence types are Library Types in the category Barriers with the sub-type fence. Choose one the Library lists, or **From a Library item file…** to read a fence type you saved from the Library. While a type is chosen its height is used, not the height field. Guard, handrail, balustrade and road guardrail types in Barriers are not used by the Railing tool yet.
 - **On sloping ground** choose {{ui:Follows the slope}} (each panel runs parallel to the ground between its posts) or {{ui:Stepped}} (each panel is level and steps down). When the model has the site's ground, the posts stand on the finished ground and the fence is made again when the ground changes; with no ground the fence stands on the level, as before. A gap under a panel over the limit, or ground above a panel's bottom, is listed in Problems. See [The site's ground, the building pad and paving](topic:terrain).
-- Not drawn here: gates (the generator in CivilCraft lays them out).
+- **Path: Line, Arc or Curve.** With {{ui:Arc}}, click the start, then a point the arc passes through, then its end; switch back to {{ui:Line}} for the next straight part. With {{ui:Curve}}, click three points or more and the fence bends smoothly through them. Posts stand at equal spacing measured along the curve. A panel fence has straight panels between the posts (the spacing is made shorter on a tight curve so a panel stays close to it); a rail fence has its rails bent to the curve and its pickets stand along it.
+- **Reshape a placed fence.** Pick any part of a fence you drew with this build. It shows a square grip at each end and corner, a round grip in the middle of an arc and a **+** grip in the middle of a straight part. Drag a square grip to move that point, drag the round grip to bend the arc, drag a **+** to make a new corner. Click a corner and press {{key:Delete}} to remove it. The posts, panels and pickets are laid out again; each drag is one undo step. A fence drawn before this feature has no grips: draw it again.
+- **Gates** stand on straight parts only. A drag that would leave a gate without a straight part is refused, and the message says why. A gate keeps its distance from the start of the fence.
+- Not built: gates drawn here (the generator in CivilCraft lays them out), curved glass panels, a typed radius for an arc. Curved fences on steep ground have not been tried.
 
 ## Draw a steel stair
 
@@ -132,3 +147,7 @@ The rule sets limit the shape of the stair only; nothing is checked for strength
 ## What's saved
 
 A stair is saved as an IFC stair made of stair flights (with their risers, treads, riser height and tread length), landings, winders and handrails; the stairwell is an opening in the floor slab above. Railings are IFC railings with their length and their number of balusters and posts.
+
+## A drawn profile for the rail
+
+Select a railing and pick a profile you drew in {{ui:Rail section}} in Properties: the rail takes that section and follows later edits of the profile. See [Profiles and sweeps](topic:profiles-and-sweeps).

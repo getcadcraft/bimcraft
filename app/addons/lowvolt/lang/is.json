@@ -189,6 +189,7 @@
   "lowvolt.read.none": "ekki athugað við staðalinn",
   "lowvolt.read.secondary": "lesið í riti sem vitnar í hann, ekki í staðlinum",
   "lowvolt.read.primary": "lesið í staðlinum",
+  "lowvolt.read.standard": "lesið í staðlinum",
   "lowvolt.col.board": "Tafla",
   "lowvolt.col.number": "Nr.",
   "lowvolt.col.name": "Rás",

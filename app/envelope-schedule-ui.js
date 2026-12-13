@@ -10,7 +10,7 @@
  */
 import { t } from './i18n.js';
 import { el } from './ui-util.js';
-import { envelopeInput, setEnvelopeU } from './energy-bim-ui.js';
+import { envelopeInput, setEnvelopeU, setEnvelopeUs } from './energy-bim-ui.js';
 import { envelopeSchedule } from './envelope-schedule.js';
 
 export const ENV = { filter: { level: '', kind: '', facing: '', room: '' }, showUa: false };
@@ -43,7 +43,15 @@ export function decorateEnvelope(sc, root, { host, fmtArea, rerender }) {
       if (uCol >= 0 && tr.cells[uCol]) {
         const u = el('input', { type: 'number', step: '0.01', min: '0.01', className: 'bc-input fa-input', value: d.missing ? '' : String(Math.round(d.u * 1000) / 1000), placeholder: String(Math.round(d.u * 1000) / 1000), 'data-env-u': String(d.id), 'aria-label': t('energy.u.edit', { name: d.name || '' }),
           onclick: (ev) => ev.stopPropagation(),
-          onchange: (ev) => { setEnvelopeU(host, d.id, ev.target.value); rerender(); } });
+          onchange: (ev) => { setEnvelopeU(host, d.id, ev.target.value); rerender(); },
+          onpaste: (ev) => {   // 0.15 MW.617: a column of values from a spreadsheet goes down from this row: one undo step
+            const text = ev.clipboardData?.getData('text/plain') || '';
+            if (!/\n/.test(text.trim())) return;
+            ev.preventDefault();
+            const lines = text.replace(/\r/g, '').replace(/\n$/, '').split('\n').map((l) => l.split('\t')[0].trim().replace(',', '.'));
+            const at = Number(tr.dataset.mschedRow), list = lines.map((txt, k) => ({ id: sc.data[at + k]?.id, text: txt })).filter((x) => x.id !== undefined);
+            if (list.length) { setEnvelopeUs(host, list); rerender(); }
+          } });
         tr.cells[uCol].replaceChildren(u);
       }
     }

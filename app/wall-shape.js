@@ -21,7 +21,7 @@
  *   attachChoices(w, wall) → [{ guid, kind: 'roof'|'floor'|'ceiling', label, top: bool, base: bool }]
  *   readWallOpenings(w, walls?) → [{ id, guid, wallGuid, storey, offset, width, height, sill }]
  *   ops (IfcEditor.modelChange, one undo step each): setWallShape(guid, { profile, attachTop, attachBase, slant }),
- *     addWallOpening({ wall, offset, width, height, sill }), changeWallOpening(guid, { offset, width, height, sill }),
+ *     addWallOpening({ wall, offset, width, height, sill, head?, reveal?, lintel? }), changeWallOpening(guid, { offset, width, height, sill }),
  *     removeWallOpenings(guids), setWallsShape(guids, changes) (several walls, one step: Attach top / base from a view)
  *   walls-shape-10: attachTargets(w) → what a wall can attach to with its place (for picking it in a view or in 3D) ·
  *     planOutline(w, wall, poly, cutZ, cache) → a slanted wall's outline at the plan's cut · withShapeCopies(op, moves) → a Copy
@@ -29,8 +29,10 @@
  *     the `copy` hook (model-ops.js copyLevel calls it through model-walls.js wallShapeHooks)
  * Errors (lang keys): wshape.err.curved, wshape.err.profile, wshape.err.low, wshape.err.nofit, wshape.err.attach.
  */
+import { taperOf, taperFaces } from './wall-taper.js';   // FX.1069
 import { readWalls, setWallShapeHooks, regenWalls, writeWallShape, WALL_PSET } from './model-walls.js';
 import { op } from './model-ops.js';
+import { setCurtainRoofHooks, regenCurtainRoofs } from './model-curtain.js';
 import { pinGuardProps } from './pin-core.js';   // MW.315
 import { readDerived, storeyLoops } from './model-slabs.js';
 import { readLevels } from './model-levels.js';
@@ -122,6 +124,18 @@ export function attachedTop(w, wall, cache = {}) {
   if (!guid) return { kind: 'none' };
   const s = surfaceOf(w, guid, cache);
   if (s?.kind === 'roof') return { kind: 'roof', under: surfaceForWall(w, wall, s, 'top').z };
+  cache.D ||= readDerived(w);
+  if (cache.D.roofs.some((x) => x.guid === guid)) return { kind: 'lost' };
+  return { kind: [...cache.D.floors, ...cache.D.ceilings].some((x) => x.guid === guid) ? 'other' : 'gone' };
+}
+
+/**
+ * MW.494: the roof `guid` as a curtain system on `storey` sees it (the same reader a wall's attach uses): { under(p) → mm above that
+ * storey's floor at a point of its plan (null where no roof is above) } | { kind: 'gone' | 'lost' | 'other' }.
+ */
+export function roofUnderOf(w, guid, storey, cache = {}) {
+  const s = surfaceOf(w, guid, cache);
+  if (s?.kind === 'roof') return { kind: 'roof', under: surfaceForWall(w, { storey, baseOffset: 0 }, s, 'top').z };
   cache.D ||= readDerived(w);
   if (cache.D.roofs.some((x) => x.guid === guid)) return { kind: 'lost' };
   return { kind: [...cache.D.floors, ...cache.D.ceilings].some((x) => x.guid === guid) ? 'other' : 'gone' };
@@ -265,7 +279,7 @@ function writeLintel(w, id, wall, o, had) {
   } else {
     const line = w.touch(beam); line.ObjectType = w.L(o.lintel.material || tr('wshape.lintel')); w.write(line);
   }
-  const l = o.lintel, d = wall.t / 2 + 1, item = w.box(-l.bearing, -d, o.height, o.width + l.bearing, d, o.height + l.height);
+  const l = o.lintel, d = (taperOf(wall) ? Math.max(...Object.values(taperFaces(wall)).map(Math.abs)) : wall.t / 2) + 1, item = w.box(-l.bearing, -d, o.height, o.width + l.bearing, d, o.height + l.height);
   w.styleItem(item, w.surfaceStyle(tr('wshape.lintel'), [0.55, 0.56, 0.58], 0));
   w.setShape(beam, [w.rep('body', 'Body', 'SweptSolid', [item])]);
   w.upsertPset(beam, LINTEL_PSET, [['Length', 'IFCPOSITIVELENGTHMEASURE', round(w.u(o.width + 2 * l.bearing))], ['Height', 'IFCPOSITIVELENGTHMEASURE', round(w.u(l.height))], ['Material', 'IFCLABEL', l.material || '']]);
@@ -293,7 +307,7 @@ function followThickness(w, wall, host) {
 function writeOpeningBody(w, id, wall, o) {
   // through the whole wall: a slanted wall's faces move off by tan(slant) × height, so the box reaches that far too
   const sl = readShape(wall).slant, lean = sl ? Math.max(...sl.map((v) => Math.abs(Math.tan(v * Math.PI / 180)))) * (o.sill - wall.baseOffset + o.height) : 0;
-  const d = wall.t / 2 + PROUD + lean;
+  const d = (taperOf(wall) ? Math.max(...Object.values(taperFaces(wall)).map(Math.abs)) : wall.t / 2) + PROUD + lean;   // FX.1069: a tapered wall: out to its wider face
   const head = cleanHead(o.head);
   let item;
   if (head) {   // MW.266: the outline in the wall's face plane (arcs as arcs), pushed through the wall; a curved wall: its sag too
@@ -314,6 +328,7 @@ export function addWallOpening(spec) {
     const wall = readWalls(w).find((x) => x.guid === s.wall);
     if (!wall) fail('model.err.nowall');
     const o = { offset: s.offset, width: s.width, height: s.height, sill: Number.isFinite(s.sill) ? s.sill : wall.baseOffset };
+    for (const k of ['head', 'reveal', 'lintel']) if (s[k]) o[k] = s[k];   // FX.1106: a head, reveal or lintel given with the opening is written with it (it was dropped; a second change set it)
     const g = val(w.guid());
     const id = putOpening(w, wall, o, g);
     regenWalls(w, wall.storey, [wall.guid]);
@@ -632,4 +647,5 @@ function afterMove(w, before, after, guids) {
   }
 }
 
-setWallShapeHooks({ write: writeShaped, follow: followThickness, afterMove, copy: copyShape, openings: readWallOpenings });
+setWallShapeHooks({ write: writeShaped, follow: followThickness, afterMove, copy: copyShape, openings: readWallOpenings, curtains: regenCurtainRoofs });
+setCurtainRoofHooks({ under: roofUnderOf });   // MW.494: a curtain system's top attached to a roof reads it through this file

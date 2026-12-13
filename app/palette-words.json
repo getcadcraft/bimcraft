@@ -1,0 +1,615 @@
+{
+ "annot.angle": [
+  "angular dimension",
+  "angle dimension"
+ ],
+ "annot.chain": [
+  "chain dimension",
+  "continuous dimension",
+  "string dimension"
+ ],
+ "annot.dim": [
+  "dimension",
+  "linear dimension",
+  "aligned dimension"
+ ],
+ "annot.leader": [
+  "leader",
+  "callout leader"
+ ],
+ "annot.spot": [
+  "spot elevation",
+  "level mark",
+  "spot level"
+ ],
+ "annot.tagall": [
+  "tag all",
+  "tag all elements"
+ ],
+ "annot.text": [
+  "text note",
+  "annotation",
+  "note"
+ ],
+ "annot.wallchain": [
+  "wall dimension",
+  "dimension walls"
+ ],
+ "area.place": [
+  "area",
+  "place area",
+  "area scheme"
+ ],
+ "build.countertop": [
+  "countertop",
+  "worktop",
+  "counter"
+ ],
+ "build.dormer": [
+  "dormer",
+  "roof window opening"
+ ],
+ "build.elevation": [
+  "elevation",
+  "create elevation",
+  "elevation marker"
+ ],
+ "build.foundation": [
+  "foundation",
+  "strip footing",
+  "footing wall"
+ ],
+ "build.framing": [
+  "framing",
+  "studs",
+  "joists",
+  "timber frame",
+  "wood frame"
+ ],
+ "build.pad": [
+  "building pad",
+  "pad",
+  "level terrain pad",
+  "grading pad"
+ ],
+ "build.panels": [
+  "panels",
+  "cladding",
+  "panel layout"
+ ],
+ "build.paving": [
+  "paving",
+  "road surface",
+  "hardscape"
+ ],
+ "build.railing": [
+  "railing",
+  "handrail",
+  "balustrade",
+  "guard"
+ ],
+ "build.roofplane": [
+  "roof plane",
+  "pitched roof",
+  "sloped roof"
+ ],
+ "build.section": [
+  "section",
+  "create section",
+  "section marker",
+  "section line"
+ ],
+ "build.stair": [
+  "stair",
+  "stairs",
+  "staircase",
+  "create stair"
+ ],
+ "build.stairsketch": [
+  "stair by sketch",
+  "sketch stair",
+  "stair from outline"
+ ],
+ "build.terrain": [
+  "terrain",
+  "topography",
+  "site surface",
+  "mesh terrain",
+  "toposurface"
+ ],
+ "curtain.grid": [
+  "curtain grid",
+  "mullion grid"
+ ],
+ "curtain.mullion": [
+  "mullion",
+  "transom"
+ ],
+ "curtain.system": [
+  "curtain wall",
+  "curtainwall",
+  "glazed facade",
+  "facade system"
+ ],
+ "draft.arc": [
+  "2d arc",
+  "arc"
+ ],
+ "draft.circle": [
+  "2d circle",
+  "circle"
+ ],
+ "draft.hatch": [
+  "fill region",
+  "hatch region",
+  "filled region"
+ ],
+ "draft.line": [
+  "2d line",
+  "draw line",
+  "detail line"
+ ],
+ "draft.mask": [
+  "masking region",
+  "mask",
+  "wipeout"
+ ],
+ "draft.polyline": [
+  "2d polyline",
+  "polyline"
+ ],
+ "draft.rectangle": [
+  "2d rectangle",
+  "rectangle"
+ ],
+ "edit.copy-levels": [
+  "copy to levels",
+  "copy to storeys",
+  "copy to other floors"
+ ],
+ "edit.create-similar": [
+  "create similar",
+  "new like selected",
+  "same type"
+ ],
+ "edit.delete": [
+  "delete",
+  "erase",
+  "remove"
+ ],
+ "edit.duplicate": [
+  "duplicate"
+ ],
+ "edit.match-props": [
+  "match properties",
+  "match",
+  "paint format",
+  "eyedropper"
+ ],
+ "edit.redo": [
+  "redo"
+ ],
+ "edit.select-all": [
+  "select all"
+ ],
+ "edit.undo": [
+  "undo"
+ ],
+ "file.ifcx": [
+  "ifc5",
+  "ifcx file"
+ ],
+ "file.print": [
+  "print",
+  "plot"
+ ],
+ "file.sheets": [
+  "sheets",
+  "layout sheets",
+  "sheet set",
+  "drawings sheets"
+ ],
+ "mep.duct": [
+  "duct",
+  "hvac duct",
+  "ventilation duct"
+ ],
+ "mep.pipe": [
+  "pipe",
+  "piping",
+  "plumbing pipe"
+ ],
+ "model.beam": [
+  "beam",
+  "girder",
+  "lintel",
+  "structural beam"
+ ],
+ "model.byface": [
+  "by face",
+  "mass to element",
+  "create from face"
+ ],
+ "model.callout": [
+  "callout",
+  "detail callout",
+  "detail marker"
+ ],
+ "model.ceiling": [
+  "ceiling",
+  "suspended ceiling"
+ ],
+ "model.ceilingbyoutline": [
+  "ceiling by outline",
+  "ceiling from outline"
+ ],
+ "model.classification": [
+  "classification",
+  "ifc class",
+  "ifc type",
+  "assign category"
+ ],
+ "model.column": [
+  "column",
+  "pillar",
+  "post",
+  "structural column"
+ ],
+ "model.door": [
+  "door",
+  "place door",
+  "insert door"
+ ],
+ "model.family": [
+  "family",
+  "component family",
+  "custom object",
+  "library part"
+ ],
+ "model.floor": [
+  "slab",
+  "floor slab",
+  "floor",
+  "create floor"
+ ],
+ "model.floorbyoutline": [
+  "slab by outline",
+  "floor from outline"
+ ],
+ "model.footing": [
+  "footing",
+  "pad footing",
+  "isolated footing",
+  "foundation pad"
+ ],
+ "model.grid": [
+  "grid",
+  "structural grid",
+  "column grid",
+  "axes grid",
+  "grid line"
+ ],
+ "model.hatch": [
+  "hatch",
+  "fill pattern",
+  "poche"
+ ],
+ "model.levels": [
+  "levels",
+  "storeys",
+  "floors",
+  "stories",
+  "story settings",
+  "building levels"
+ ],
+ "model.line": [
+  "line",
+  "model line",
+  "detail line"
+ ],
+ "model.niche": [
+  "niche",
+  "recess",
+  "alcove"
+ ],
+ "model.picture": [
+  "picture",
+  "image",
+  "place image",
+  "reference image"
+ ],
+ "model.ramp": [
+  "ramp",
+  "slope path"
+ ],
+ "model.roof": [
+  "roof",
+  "create roof",
+  "roof plane"
+ ],
+ "model.text": [
+  "text",
+  "note",
+  "label text"
+ ],
+ "model.traceref": [
+  "trace",
+  "tracing reference",
+  "underlay",
+  "trace reference"
+ ],
+ "model.wall": [
+  "wall",
+  "draw wall",
+  "create wall",
+  "straight wall"
+ ],
+ "model.window": [
+  "window",
+  "place window",
+  "insert window"
+ ],
+ "modify.align": [
+  "align",
+  "line up",
+  "align to"
+ ],
+ "modify.array": [
+  "array",
+  "pattern",
+  "multiple copies",
+  "repeat copy",
+  "linear array",
+  "polar array"
+ ],
+ "modify.copy": [
+  "copy",
+  "duplicate",
+  "copy objects"
+ ],
+ "modify.corner": [
+  "corner",
+  "fillet corner",
+  "trim corner",
+  "corner join"
+ ],
+ "modify.distribute": [
+  "distribute",
+  "space evenly",
+  "equal spacing"
+ ],
+ "modify.mirror": [
+  "mirror",
+  "flip",
+  "symmetry"
+ ],
+ "modify.move": [
+  "move",
+  "translate",
+  "displace"
+ ],
+ "modify.pin": [
+  "lock",
+  "pin",
+  "lock position"
+ ],
+ "modify.rotate": [
+  "rotate",
+  "turn"
+ ],
+ "modify.scale": [
+  "scale",
+  "resize"
+ ],
+ "modify.trim": [
+  "trim",
+  "trim to",
+  "extend trim",
+  "trim extend"
+ ],
+ "modify.unpin": [
+  "unlock",
+  "unpin"
+ ],
+ "opening.shaft": [
+  "shaft",
+  "opening shaft",
+  "floor opening",
+  "stair opening"
+ ],
+ "opening.vertical": [
+  "vertical opening",
+  "lift shaft"
+ ],
+ "ortho": [
+  "orthogonal",
+  "ortho mode",
+  "straight lines only"
+ ],
+ "osnap": [
+  "object snap",
+  "snap to object",
+  "snaps"
+ ],
+ "room.draw": [
+  "room",
+  "create room",
+  "space",
+  "draw room"
+ ],
+ "room.place": [
+  "place room",
+  "room in boundary",
+  "room by click"
+ ],
+ "room.tag": [
+  "room tag",
+  "room label",
+  "space tag"
+ ],
+ "site.buildingline": [
+  "building line",
+  "setback",
+  "setback line"
+ ],
+ "site.outline": [
+  "site boundary",
+  "property line",
+  "plot outline",
+  "site outline"
+ ],
+ "snap": [
+  "grid snap",
+  "snap to grid"
+ ],
+ "tools.clash": [
+  "clash detection",
+  "interference",
+  "clash check"
+ ],
+ "tools.measure": [
+  "measure",
+  "distance",
+  "ruler",
+  "tape"
+ ],
+ "tools.paint": [
+  "paint",
+  "material",
+  "apply material",
+  "surface colour"
+ ],
+ "tools.takeoff": [
+  "quantities",
+  "takeoff",
+  "quantity takeoff",
+  "schedule quantities"
+ ],
+ "view.3d": [
+  "3d view",
+  "perspective view",
+  "model view",
+  "axonometric"
+ ],
+ "view.fit": [
+  "zoom extents",
+  "zoom all",
+  "fit",
+  "zoom to fit"
+ ],
+ "view.plan": [
+  "floor plan",
+  "plan view"
+ ],
+ "view.render": [
+  "render",
+  "visualise",
+  "visualize",
+  "rendering"
+ ],
+ "view.secbox": [
+  "section box",
+  "clip box"
+ ],
+ "view.section": [
+  "section view",
+  "cut view"
+ ],
+ "view.walk": [
+  "walkthrough",
+  "walk through",
+  "first person"
+ ],
+ "vis.all": [
+  "unhide all",
+  "show all",
+  "reset visibility"
+ ],
+ "vis.hide": [
+  "hide",
+  "hide elements",
+  "hide in view"
+ ],
+ "vis.isolate": [
+  "isolate",
+  "show only",
+  "isolate elements"
+ ],
+ "wall.arccentre": [
+  "curved wall",
+  "arc wall",
+  "round wall"
+ ],
+ "wall.attach": [
+  "attach wall",
+  "attach to roof",
+  "top attach",
+  "wall top to"
+ ],
+ "wall.connect": [
+  "join walls",
+  "wall join",
+  "clean wall joints",
+  "wall cleanup"
+ ],
+ "wall.joinstyle": [
+  "wall join style",
+  "mitre join",
+  "miter join"
+ ],
+ "wall.offset": [
+  "offset wall",
+  "parallel wall"
+ ],
+ "wall.opening": [
+  "wall opening",
+  "hole in wall",
+  "cut opening"
+ ],
+ "wall.pick": [
+  "wall from line",
+  "pick lines",
+  "convert line to wall"
+ ],
+ "wall.polygon": [
+  "polygon walls",
+  "closed walls"
+ ],
+ "wall.profile": [
+  "edit wall profile",
+  "wall shape",
+  "profile wall"
+ ],
+ "wall.rect": [
+  "rectangular walls",
+  "box of walls",
+  "room walls"
+ ],
+ "wall.slant": [
+  "sloped wall",
+  "inclined wall",
+  "tilt wall"
+ ],
+ "wall.split": [
+  "break wall",
+  "divide wall",
+  "cut wall"
+ ],
+ "wall.swaptype": [
+  "change wall type",
+  "replace wall type",
+  "swap type"
+ ],
+ "wall.trace": [
+  "walls from lines",
+  "wall from outline",
+  "trace walls",
+  "wall by outline"
+ ],
+ "workplane.set": [
+  "work plane",
+  "working plane",
+  "set plane",
+  "construction plane"
+ ]
+}

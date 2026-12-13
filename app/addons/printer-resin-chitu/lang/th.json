@@ -3,6 +3,7 @@
   "@name": "ไทย",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Chitubox CBDDLP และ CTB (เวอร์ชัน 2 ถึง 5)",
+  "open": "ไฟล์ Chitubox CBDDLP และ CTB",
   "opt.aa": "ระดับการทำให้ขอบเรียบ",
   "opt.aa.1": "1 (ไม่มี)",
   "opt.aa.2": "2",

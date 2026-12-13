@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "{tag} shlangda ishchi bosim koʻrsatilmagan; bosim boʻyicha tekshiruv bajarilmadi.",
   "fp3d.hose.overRated": "{tag} shlang {work} bar bosimda ishlaydi, bu uning nominal {rated} bar dan yuqori.",
   "fp3d.hose.stroke": "Silindr {where} holatda boʻlganda {tag} shlang ishlamaydi: {why}.",
+  "fp3d.hose.strokebtn": "Yurishni tekshirish",
+  "fp3d.hose.stroketip": "Ushbu shlangni silindr yigʻilgan, yarim va toʻliq chiqarilgan holatda tekshiring.",
   "fp3d.hose.tooShort": "{tag} shlang yetib borish uchun qisqa: eng qisqa uzunlik {need} mm, soʻralgan uzunlik {have} mm.",
   "fp3d.hose.twist": "{tag} shlang buralgan: ikki uchli ulanma detali shlang atrofida bir-biriga nisbatan {angle} gradusga buralgan.",
   "fp3d.hose.unknownFitting": "«{id}» uchli ulanma detali jadvalda yoʻq.",

@@ -189,6 +189,7 @@
   "lowvolt.read.none": "စံနှုန်းနှင့် မစစ်ဆေးထားပါ",
   "lowvolt.read.secondary": "ကိုးကားထားသော စာတမ်းတွင် ဖတ်ထားသည်၊ စံနှုန်းတွင် မဟုတ်ပါ",
   "lowvolt.read.primary": "စံနှုန်းတွင် ဖတ်ထားသည်",
+  "lowvolt.read.standard": "စံနှုန်းတွင် ဖတ်ထားသည်",
   "lowvolt.col.board": "ဘုတ်",
   "lowvolt.col.number": "နံပါတ်",
   "lowvolt.col.name": "ဆားကစ်",

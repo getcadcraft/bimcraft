@@ -315,8 +315,17 @@ export function xformWallDevicesIn(w, wallGuids, f) {
 export function moveDeviceIn(w, guid, dx, dy) {
   const d = readDevices(w).find((x) => x.guid === guid);
   if (!d) fail('model.err.gone');
-  if (d.wall) return d.id;
-  writeDevice(w, { ...d, at: [d.at[0] + dx, d.at[1] + dy] }, readWalls(w, d.storey));
+  const walls = readWalls(w, d.storey);
+  if (d.wall) {
+    // FX.1082: a socket or switch on a wall moves like a click on the plan puts one: to the nearest wall face within 600 mm of where it is dropped,
+    // sliding along its own wall or jumping to another; nowhere near a wall is refused (it would hang in the air)
+    const sp = wallSpot(walls.map((x) => ({ guid: x.guid, a: x.a, b: x.b, t: x.t })), [d.at[0] + dx, d.at[1] + dy], 600);
+    if (!sp) fail('res.err.elwall');
+    w.upsertPset(d.id, ELEC_PSET, [['Wall', 'IFCIDENTIFIER', sp.wall], ['Side', 'IFCINTEGER', sp.side], ['Offset', 'IFCLENGTHMEASURE', round(w.u(sp.offset))]]);
+    writeDevice(w, { ...d, at: sp.at, angle: sp.angle, wall: sp.wall, side: sp.side, offset: sp.offset }, walls);
+    return d.id;
+  }
+  writeDevice(w, { ...d, at: [d.at[0] + dx, d.at[1] + dy] }, walls);
   return d.id;
 }
 /** Link a light to a switch, or unlink it when it is linked already. */

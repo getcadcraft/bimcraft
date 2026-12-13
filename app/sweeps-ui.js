@@ -14,7 +14,7 @@ import { readDerived } from './model-slabs.js';
 import { readDrawnFloors } from './model-floors.js';
 import { readModelLines, linePoints3, localOf } from './model-workplane.js';
 import { cleanProfile, validateProfile, flattenLoop, profileText, profileFromText, profileFromLine, profileBounds } from './profiles.js';
-import { allProfiles, readProfiles, saveProfilesOp, readSweeps, sweepRows, sweepRuns, addSweep, deleteSweep } from './sweeps-model.js';
+import { allProfiles, readProfiles, saveProfilesOp, readSweeps, sweepRows, sweepRuns, addSweep, deleteSweep, trimsShown, setTrimsShown } from './sweeps-model.js';
 import { planOutlines } from './sweeps.js';
 
 const CSS = `.bc-sw{position:fixed;top:64px;right:12px;width:min(1040px,96vw);max-height:calc(100vh - 90px);overflow:auto;z-index:60;background:var(--bs-body-bg,Canvas);color:var(--bs-body-color,CanvasText);border:1px solid var(--bs-border-color,#8886);border-radius:8px;box-shadow:0 8px 28px #0005;padding:10px 14px}
@@ -317,6 +317,25 @@ export function mountSweeps(modelUi) {
     return c;
   };
 
+  // MW.624: Show trims, a tick beside the view's other switches; the plan's own setting, kept in the file, one undo step
+  let tbar = null, tbox = null, queued = false;
+  const showNow = () => { try { const ed = A.ed(); return ed ? trimsShown(new ModelWriter(ed.W, ed.api, ed.mid), A.annoKey()) : true; } catch (e) { return true; } };
+  function syncTrims() {
+    queued = false;
+    if (!A?.S) return;
+    if (!tbar?.isConnected) {
+      const host = A.root.querySelector('[data-st-bar]') || A.root.querySelector('[data-ao-bar]') || A.root.querySelector('[data-co-chip]') || A.root.querySelector('[data-model-viewkind]')?.closest('label');
+      if (!host) return;
+      tbox = el('input', { type: 'checkbox', 'data-sw-showtrims': '' });
+      tbox.addEventListener('change', () => { const on = tbox.checked; A.commit(setTrimsShown(A.annoKey(), on), { label: t('sweep.showtrims.label'), verb: t('sweep.showtrims.verb') }); syncTrims(); });
+      tbar = el('label', { className: 'bc-ao', 'data-sw-trimsbar': '', title: t('sweep.showtrims.tip') }, tbox, ' ' + t('sweep.showtrims'));
+      host.after(tbar);
+    }
+    tbox.checked = showNow();
+    tbar.hidden = !A.S.on || A.S.kind === 'rcp' || !!A.ask('elevationKey');
+  }
+  const later = () => { if (queued) return; queued = true; queueMicrotask(syncTrims); };
+
   A = modelUi.extend({
     /** The plan shows a sweep's outline: thin, below the cut plane when it lies under it (a skirting), else as what is above (a cornice). */
     scene(sc) {
@@ -324,6 +343,8 @@ export function mountSweeps(modelUi) {
         const ed = A.ed();
         if (!ed || ed.mid == null || !A.S.data || A.S.kind === 'rcp' || sc.draftingView) return;
         const w = new ModelWriter(ed.W, ed.api, ed.mid), list = readSweeps(w, A.S.level);
+        later();
+        if (list.length && !trimsShown(w, A.annoKey())) return;   // MW.624: Show trims is off in this plan view
         for (const s of list) {
           if (!s.profile) continue;
           const c = outlineSegs(w, s);
@@ -332,7 +353,7 @@ export function mountSweeps(modelUi) {
         }
       } catch (e) { console.error(e); }
     },
-    refresh() { try { render(); } catch (e) { console.error(e); } },
+    refresh() { try { render(); } catch (e) { console.error(e); } later(); },
     settled() { if (R.open) setTimeout(() => { try { render(); } catch (e) { console.error(e); } }, 0); },
     /** The sweeps as a schedule: length per profile and material (only when the project has a sweep). */
     schedules() {
@@ -346,6 +367,7 @@ export function mountSweeps(modelUi) {
       } catch (e) { return {}; }
     },
   });
+  A.root.addEventListener('bc-elev-view', later);   // MW.624: an elevation or section opened or closed
   if (typeof window !== 'undefined') window.bimcraftSweeps = { state: R, open: () => show(true), close: () => show(false), render, read: () => read(), select: (id) => { const D = read(); const p = D.profiles.find((q) => q.id === id); if (p) { select(p); render(); } }, bounds: () => profileBounds(cleanProfile(R.draft)) };
   return { state: R, open: () => show(true), close: () => show(false) };
 }

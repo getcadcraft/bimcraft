@@ -65,7 +65,7 @@ export function buildReport({ project = '', date = '', runs = [], supports = [],
     if (!mine.length && !held.length && !only) continue;
     nRuns++;
     const L = runLength(run.points), label = nm(run.guid);
-    const sect = run.kind === 'pipe' ? `${run.size}" ${run.mat}${run.cls ? ' ' + run.cls : ''}, OD ${r1(run.od)} mm` : (run.shape === 'round' ? 'Ø' + Math.round(run.w) : Math.round(run.w) + ' x ' + Math.round(run.h)) + ' mm';
+    const sect = run.kind === 'pipe' ? t('rep.in.sect.pipe', { size: run.size, mat: run.mat, cls: run.cls ? ' ' + run.cls : '', od: r1(run.od) }) : (run.shape === 'round' ? 'Ø' + Math.round(run.w) : Math.round(run.w) + ' x ' + Math.round(run.h)) + ' mm';
     input(t('rep.in.run', { run: label }), '', sect + ', ' + t('rep.in.system', { system: run.system }), '-');
     input(t('rep.in.length', { run: label }), 'L', r1(L), 'mm');
     // the span

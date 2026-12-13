@@ -18,6 +18,8 @@ Frame the building from what you drew. BimCraft lays out the studs, plates and h
 
 Turn **Show framing** off to hide every framing piece, like a layer; **See through** hides the walls, floors and roofs that are framed so you can look at the framing alone.
 
+Looking for the frame of a whole shed? See [Portal frame building](topic:portal-frame-building).
+
 ## What you get
 
 - **Walls**: a bottom plate (cut at doors), a double top plate, studs on the layout from the wall's start, king and jack studs and a header at every door and window, cripples above headers and below windows, a rough sill under windows, corners where walls meet (the wall that runs through takes the corner studs), two backer studs where another wall tees in, and blocking between studs.

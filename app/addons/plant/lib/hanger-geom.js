@@ -200,7 +200,7 @@ export function partsOf(g, def) {
     else if (run.shape === 'round') add('band', t('hg.part.size.od', { od: r0(2 * s.hw) }), 1);
     else add('clip', `${r0(run.w)} x ${r0(run.h)}`, 2);
     const stand = s.z - s.hh - g.zTop;
-    if (g.channel && stand > 1) add('spacer', `${r0(stand)} mm`, 1);
+    if (g.channel && stand > 1) add('spacer', t('hg.part.size.mm', { n: r0(stand) }), 1);
   }
   return out;
 }

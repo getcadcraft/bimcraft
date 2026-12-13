@@ -61,8 +61,12 @@ Under the property list the Color tab has **Look in <view>** for the view in fro
 
 The look of each view, and the 3D look with the colors you changed, are saved in the model file and come back when you open it. Choosing a look therefore counts as a change to the model (it can be undone, and the model is rebuilt as after any edit). A duplicated view (own copy) takes the look along; a linked copy shows its source's. Sheets and the PDF show each view's look. Under the working style "prints as the screen shows" they print it as shown; under a pen table the fill keeps the look's color and the lines and text go through the table. Plan DXF and DWG export are not changed.
 
+The loads of each room can be colored on a number scale from the Daylight tab: see [Estimate heating and cooling loads](topic:heating-and-cooling-loads). The scale shows on the plan, in 3D and on a sheet.
+
 ## Next
 
 - [Mark load-bearing elements and show only the structure](topic:load-bearing-and-structure-view)
 - [Hide, isolate and see through elements](topic:hide-and-isolate)
 - [Find your way with the model tree](topic:model-tree)
+
+See also [Looks and moods in the 3D view](topic:looks-and-moods): Toon, Sketch, Clay and more, and the light of day, evening and night.

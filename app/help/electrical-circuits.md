@@ -100,3 +100,5 @@ This is a design aid, not an approval. Loads are the devices' planning figures u
 :::note
 The cable has no drawn route and no shape in the model: it is a record with a length. Cable trays and conduits are drawn and checked for fill in the **Cables** tab.
 :::
+
+Each panel and its circuits also show as a tree in the Systems browser: see [Systems browser](topic:systems-browser).

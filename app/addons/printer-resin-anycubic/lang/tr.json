@@ -3,6 +3,7 @@
   "@name": "Türkçe",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX and PWS",
+  "open": "Anycubic PWMX ve PWS dosyaları",
   "opt.flip": "Resmi aynala",
   "opt.flip.off": "Hayır",
   "opt.flip.on": "Evet, soldan sağa",

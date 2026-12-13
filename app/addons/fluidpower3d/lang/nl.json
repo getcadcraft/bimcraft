@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "Slang {tag} heeft geen werkdruk; de controle op de drukklasse is niet uitgevoerd.",
   "fp3d.hose.overRated": "Slang {tag} werkt bij {work} bar, boven de nominale {rated} bar.",
   "fp3d.hose.stroke": "Slang {tag} faalt bij de cilinder in positie {where}: {why}.",
+  "fp3d.hose.strokebtn": "Slag controleren",
+  "fp3d.hose.stroketip": "Controleer deze slang met de cilinder ingetrokken, halverwege en volledig uitgeschoven.",
   "fp3d.hose.tooShort": "Slang {tag} is te kort om te reiken: de kortste lengte is {need} mm en {have} mm is gevraagd.",
   "fp3d.hose.twist": "Slang {tag} is getordeerd: de twee eindfittings staan {angle} graden ten opzichte van elkaar om de slang gedraaid.",
   "fp3d.hose.unknownFitting": "Eindfitting \"{id}\" staat niet in de tabel.",

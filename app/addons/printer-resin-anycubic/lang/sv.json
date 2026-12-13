@@ -3,6 +3,7 @@
   "@name": "Svenska",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX och PWS",
+  "open": "Anycubic PWMX- och PWS-filer",
   "opt.flip": "Spegla bilden",
   "opt.flip.off": "Nej",
   "opt.flip.on": "Ja, vänster till höger",

@@ -553,9 +553,9 @@ export function compareCsv(c, { from = '', to = '' } = {}) {
   for (const l of c.removed) out.push(['removed', cell(l.name), cm(l.cents), '', cm(-l.cents)].join(','));
   for (const l of c.repriced) out.push(['repriced', cell(l.name), cm(l.from), cm(l.to), cm(l.to - l.from)].join(','));
   for (const l of c.qty) out.push(['quantity', cell(l.name), l.from, l.to, cm(l.centsTo - l.centsFrom)].join(','));
-  for (const t of c.moved) out.push(['task moved', cell(t.name), dayText(t.startFrom) + ' – ' + dayText(t.finishFrom), dayText(t.startTo) + ' – ' + dayText(t.finishTo), ''].join(','));
-  for (const t of c.tasksAdded) out.push(['task added', cell(t.name), '', dayText(t.start) + ' – ' + dayText(t.finish), ''].join(','));
-  for (const t of c.tasksRemoved) out.push(['task removed', cell(t.name), dayText(t.start) + ' – ' + dayText(t.finish), '', ''].join(','));
+  for (const t of c.moved) out.push(['task moved', cell(t.name), dayText(t.startFrom) + ' – ' + dayText(t.finishFrom), dayText(t.startTo) + ' – ' + dayText(t.finishTo), ''].join(','));   // i18n-ignore: CSV file text
+  for (const t of c.tasksAdded) out.push(['task added', cell(t.name), '', dayText(t.start) + ' – ' + dayText(t.finish), ''].join(','));   // i18n-ignore: CSV file text
+  for (const t of c.tasksRemoved) out.push(['task removed', cell(t.name), dayText(t.start) + ' – ' + dayText(t.finish), '', ''].join(','));   // i18n-ignore: CSV file text
   out.push('', 'month,from,to,difference');
   for (const m of c.months) out.push([m.month, cm(m.from), cm(m.to), cm(m.diff)].join(','));
   out.push(['not in any task', cm(c.undated.from), cm(c.undated.to), cm(c.undated.diff)].join(','), ['total', cm(c.total.from), cm(c.total.to), cm(c.total.diff)].join(',')); // i18n-ignore: CSV file text

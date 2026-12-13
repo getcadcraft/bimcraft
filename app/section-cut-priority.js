@@ -61,3 +61,39 @@ export function resolveCuts(faces, { use = true, types = null, cats = null } = {
   }
   return list;
 }
+
+/** The category of a cut face from its IFC class (a slab is a structural floor; a roof slab or a covering is not). */
+export function categoryOfClass(cls) {
+  const c = String(cls || '');
+  if (/Column/.test(c)) return 'column';
+  if (/Beam|Member/.test(c)) return 'beam';
+  if (/Wall/.test(c)) return 'wall';
+  if (/Slab|Footing|Plate/.test(c)) return 'structuralFloor';
+  if (/Roof/.test(c)) return 'roof';
+  if (/Covering/.test(c)) return 'finish';
+  return 'other';
+}
+
+/** Applies resolveCuts to a section view's cut list ({ key, cls, loops, layers? }). pr = { use, own: {key: n}, types: {key: n}, cats }.
+ *  A cut that loses area gets its loops, its layers' polygons and hatches, and the layer boundaries cut back too. Returns the new list. */
+export function resolveViewCuts(cuts, pr = {}, clipHatch = null) {
+  if (!pr || pr.use === false || !Array.isArray(cuts) || cuts.length < 2) return cuts;
+  const faces = cuts.map((c) => ({ element: { category: categoryOfClass(c.cls), typeKey: pr.typeOf?.[c.key] ?? c.typeKey }, priority: pr.own?.[c.key], loops: c.loops }));
+  const out = resolveCuts(faces, { types: pr.types, cats: pr.cats });
+  const pri = faces.map((f) => cutPriority({ ...f.element, ...(f.priority != null ? { priority: f.priority } : {}) }, pr.types, pr.cats));
+  return cuts.map((c, i) => {
+    const loops = out[i].loops, same = loops.length === c.loops.length && loops.every((l, j) => l.length === c.loops[j].length && l.every((p, k) => p[0] === c.loops[j][k][0] && p[1] === c.loops[j][k][1]));
+    if (same) return c;
+    const cutters = faces.filter((f, j) => pri[j] > pri[i]);
+    const bound = (x, y0, y1) => cutters.some((f) => f.loops.some((l) => { const b = box(l); return x > b[0] + 1e-6 && x < b[2] - 1e-6 && y1 > b[1] && y0 < b[3]; }));
+    const row = { ...c, loops };
+    if (c.layers) {
+      row.layers = c.layers.map((l) => {
+        const polys = resolveCuts([{ element: { category: 'other' }, priority: 0, loops: l.polys }, ...cutters.map((f) => ({ element: { category: 'other' }, priority: 1, loops: f.loops }))], {})[0].loops;
+        return { ...l, polys, hatch: l.hatch?.length && clipHatch ? polys.flatMap((p) => clipHatch(p, l)) : (l.hatch?.length ? [] : l.hatch) };
+      });
+      row.boundaries = (c.boundaries || []).map((b) => ({ ...b, paths: (b.paths || []).filter((p) => !bound(p[0][0], Math.min(p[0][1], p[1][1]), Math.max(p[0][1], p[1][1]))) })).filter((b) => b.paths.length);
+    }
+    return row;
+  });
+}

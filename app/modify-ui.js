@@ -12,6 +12,9 @@
  *   Rotate      [data-mtool="rotate"]      0.12.2 FX.716. Shift+R. Pick the elements, click the centre, then click a reference direction and a
  *                                          new direction (15 degree steps; Shift = any angle) or type an angle (anticlockwise plus) and press
  *                                          Enter. C = Copy (the originals stay).
+ *   Scale       [data-mtool="scale"]      MW.612. Pick the elements, click the base point, then click a reference length (a second point) and a new
+ *                                          length, or type a factor (2, 0.5, 50%) and press Enter; with the reference set, a typed length is the new
+ *                                          length. Sizes of walls' thickness, doors, windows, columns and items stay. C = Copy.
  *   Mirror      [data-mtool="mirror"]      Shift+I. Pick the elements, click two points of the mirror line (Alt+click a wall to use it). Copy
  *                                          is ON; C mirrors the originals instead.
  *   Array       [data-mtool="array"]       A row (count and spacing, or the count over a picked total distance) or round a centre (count and
@@ -28,7 +31,7 @@ import { withShapeCopies } from './wall-shape.js';
 import { fmtLen, parseTyped } from './model-units.js';
 import { xformElements, arrayElements } from './model-xform.js';
 import { snapPoint } from './model-tools.js';   // 0.12.2 FX.718: the 3D pointer snaps too
-import { rotation, reflection, linearCopies, linearFit, radialCopies, angleBetween, snapStep } from './xform.js';
+import { rotation, reflection, scaling, linearCopies, linearFit, radialCopies, angleBetween, snapStep } from './xform.js';
 import { setPinned, unpinAll, pinnedGuidsIn } from './pin.js';
 
 export function mountModify(modelUi) {
@@ -43,6 +46,7 @@ export function mountModify(modelUi) {
     refresh3d();
     const sel = selected().length + gridSel().length, tool = A.S.tool;
     if (tool === 'rotate') { hint(!selected().length ? 'model.hint.rotate' : !R.centre ? 'model.hint.rotate1' : !R.ref ? 'model.hint.rotate2' : 'model.hint.rotate3'); return; }
+    if (tool === 'scale') { hint(!selected().length ? 'model.hint.scale' : !R.centre ? 'model.hint.scale1' : !R.ref ? 'model.hint.scale2' : 'model.hint.scale3'); return; }
     if (tool === 'mirror') { hint(!selected().length ? 'model.hint.mirror' : !R.p1 ? 'model.hint.mirror1' : 'model.hint.mirror2'); return; }
     if (tool === 'array') { hint(!selected().length ? 'model.hint.array' : R.amode === 'radial' ? 'model.hint.arrayr' : !R.base ? 'model.hint.array1' : 'model.hint.array2'); return; }
     hint(tool === 'move' ? (!sel ? 'model.hint.move' : R.base ? 'model.hint.move2' : 'model.hint.move1') : tool === 'align' ? (R.to === 'point' ? 'model.hint.alignpt' : 'model.hint.align') : 'model.hint.distribute');
@@ -122,6 +126,44 @@ export function mountModify(modelUi) {
     const ok = doXform(sel, rotation(R.centre, deg), R.copy, R.copy ? 'model.verb.copied' : 'model.verb.rotated');
     R.centre = null; R.ref = null; hintNow();
     return ok;
+  }
+  /** MW.612: Scale the picked elements by k about the base point. Walls (with their doors and windows), floors, columns, beams and the rest go to their scaled places; the sizes of sections stay. */
+  function scaleBy(k) {
+    const sel = selected();
+    if (!sel.length) { A.host.status(t('model.scale.pick'), true); return false; }
+    if (!R.centre) { A.host.status(t('model.scale.base'), true); return false; }
+    let f;
+    try { f = scaling(R.centre, k); } catch (e) { A.host.status(t(e.key || 'model.scale.err.factor'), true); return false; }
+    let ok = false;
+    try { ok = doXform(sel, f, R.copy, R.copy ? 'model.verb.copied' : 'model.verb.scaled'); } catch (e) { A.host.status(t(e.key || 'model.scale.err.factor'), true); return false; }
+    R.centre = null; R.ref = null; hintNow();
+    return ok;
+  }
+  /** The factor the pointer gives: its distance from the base over the reference length. null before the reference is set. */
+  const scaleFactor = (h = R.hover) => {
+    if (!R.centre || !R.ref || !h) return null;
+    const d0 = Math.hypot(R.ref[0] - R.centre[0], R.ref[1] - R.centre[1]), d1 = Math.hypot(h[0] - R.centre[0], h[1] - R.centre[1]);
+    return d0 > 1e-6 && d1 > 1e-6 ? d1 / d0 : null;
+  };
+  /** "2", "x2", "0.5", "50%": a factor; null when it is not one. */
+  function parseFactor(text) {
+    const m = /^\s*[x×*]?\s*(\d+(?:[.,]\d+)?|[.,]\d+)\s*(%?)\s*$/i.exec(String(text ?? ''));
+    if (!m) return null;
+    const v = Number(m[1].replace(',', '.'));
+    return m[2] ? v / 100 : v;
+  }
+  /** A typed value: a factor, or (with the reference set) the new length of the reference. */
+  function scaleTyped(text) {
+    if (!R.centre) { A.host.status(t(selected().length ? 'model.scale.base' : 'model.scale.pick'), true); return false; }
+    if (R.ref) {
+      const v = parseTyped(String(text ?? ''), A.S.units), d0 = Math.hypot(R.ref[0] - R.centre[0], R.ref[1] - R.centre[1]);
+      const len = v && Number.isFinite(v.len) ? v.len : null;
+      if (len === null || !(len > 0)) { A.host.status(t('model.scale.err.length'), true); return false; }
+      return scaleBy(len / d0);
+    }
+    const k = parseFactor(text);
+    if (k === null) { A.host.status(t('model.scale.err.factor'), true); return false; }
+    return scaleBy(k);
   }
   /** Mirror the picked elements about the line p -> q. Copy on (the default): the originals stay. */
   function mirrorAbout(p, q) {
@@ -218,7 +260,7 @@ export function mountModify(modelUi) {
     if (name === 'unpin') return pinPicked(false);
     if (name === 'unpinall') return unpinEverything();
     if (toggle && toggle.getAttribute('aria-pressed') !== 'true') { toggle.click(); await new Promise((r) => requestAnimationFrame(r)); }
-    const tool = { move: 'move', copy: 'move', rotate: 'rotate', mirror: 'mirror', array: 'array', align: 'align', distribute: 'distribute', trim: 'trim', offset: 'woffset', split: 'wsplit' }[name];
+    const tool = { move: 'move', copy: 'move', rotate: 'rotate', scale: 'scale', mirror: 'mirror', array: 'array', align: 'align', distribute: 'distribute', trim: 'trim', offset: 'woffset', split: 'wsplit' }[name];
     if (!tool) return false;
     A.setTool(tool);
     if (name === 'copy') setCopy(true);
@@ -237,7 +279,7 @@ export function mountModify(modelUi) {
   // 0.12.2 FX.718: the 3D pointer snaps to the plan's points on the level's plane (wall ends and corners, crossings, centres, middles; not "nearest on a wall"): 250 mm reach
   // MW.481: the result keeps its kind, so the marker and its name show at the pointer, as on the plan
   const snap3dRes = (p) => { try { const r = snapPoint(p, A.snapCtx(), { tol: 250 }); return r.kind === 'free' || r.kind === 'on' ? { p, kind: 'free' } : r; } catch (e) { return { p, kind: 'free' }; } };
-  const TOOLS3D = ['move', 'rotate', 'mirror', 'array'];
+  const TOOLS3D = ['move', 'rotate', 'scale', 'mirror', 'array'];
   let tag3d = null;
   /** The small tag at the pointer in the 3D view: the snap's name and the number the plan shows beside the pointer. */
   function showTag(text, e) {
@@ -309,6 +351,11 @@ export function mountModify(modelUi) {
     if (ra && !ra.dataset.bound) { ra.dataset.bound = '1'; ra.addEventListener('input', () => { R.rangle = ra.value; }); ra.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); turnTyped(ra.value); } }); }
     const rb = q('[data-rot-apply]');
     if (rb && !rb.dataset.bound) { rb.dataset.bound = '1'; rb.addEventListener('click', () => turnTyped(ra ? ra.value : R.rangle)); }
+    // Scale: the factor box and its button (MW.612)
+    const sf = q('[data-scale-factor]');
+    if (sf && !sf.dataset.bound) { sf.dataset.bound = '1'; sf.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); scaleTyped(sf.value); } }); }
+    const sb = q('[data-scale-apply]');
+    if (sb && !sb.dataset.bound) { sb.dataset.bound = '1'; sb.addEventListener('click', () => scaleTyped(sf ? sf.value : '')); }
     // Array: type, count, spacing, fill, fit
     const am = q('[data-arr-mode]'); if (am && !am.dataset.bound) { am.dataset.bound = '1'; am.value = R.amode; am.addEventListener('change', () => { R.amode = am.value; R.base = null; syncArrayRow(); hintNow(); A.drawOverlay(); }); }
     for (const [sel, key, num] of [['[data-arr-count]', 'acount', true], ['[data-arr-spacing]', 'aspac', false], ['[data-arr-fill]', 'afill', true]]) {
@@ -370,11 +417,12 @@ export function mountModify(modelUi) {
     const c = [[b.minX, b.minY], [b.maxX, b.minY], [b.maxX, b.maxY], [b.minX, b.maxY]].map(pt);
     for (let i = 0; i < 4; i++) { const p = c[i], q2 = c[(i + 1) % 4]; o.dashed.push([p[0], p[1], q2[0], q2[1]]); }
   }
-  /** The angle the rotate preview shows: from the reference direction to the pointer (15 degree steps unless Shift). */
+  /** The angle the rotate preview shows: from the reference direction to the pointer, ANY angle (owner 2026-12-12: "rotate needs to allow any degree, not snapped");
+   *  hold Shift for 15 degree steps (it was the other way round). */
   const turnAngle = (e) => {
     if (!R.centre || !R.ref || !R.hover) return null;
     const raw = angleBetween(R.centre, R.ref, R.hover);
-    return e?.shiftKey || R.shift ? raw : snapStep(raw, 15);
+    return e?.shiftKey || R.shift ? snapStep(raw, 15) : raw;
   };
 
   /** One point of Move, Rotate, Mirror or Array — the plan's click and the 3D view's click both land here (MW.481). q = the snapped point in plan mm. */
@@ -387,6 +435,12 @@ export function mountModify(modelUi) {
       if (!R.ref) { if (Math.hypot(q[0] - R.centre[0], q[1] - R.centre[1]) < 1) { A.host.status(t('model.rotate.err.ref'), true); return; } R.ref = q; hintNow(); A.drawOverlay(); return; }
       R.hover = q;
       turn(turnAngle() ?? 0);
+    } else if (tool === 'scale') {
+      if (!R.centre) { R.centre = q; hintNow(); A.drawOverlay(); return; }
+      if (!R.ref) { if (Math.hypot(q[0] - R.centre[0], q[1] - R.centre[1]) < 1) { A.host.status(t('model.scale.err.ref'), true); return; } R.ref = q; hintNow(); A.drawOverlay(); return; }
+      const k = scaleFactor(q);
+      if (k === null) { A.host.status(t('model.scale.err.ref'), true); return; }
+      scaleBy(k);
     } else if (tool === 'mirror') {
       if (!R.p1) { R.p1 = q; hintNow(); A.drawOverlay(); return; }
       mirrorAbout(R.p1, q);
@@ -397,7 +451,7 @@ export function mountModify(modelUi) {
     }
   }
 
-  const TOOLS = ['move', 'align', 'distribute', 'rotate', 'mirror', 'array'];
+  const TOOLS = ['move', 'align', 'distribute', 'rotate', 'scale', 'mirror', 'array'];
   A = modelUi.extend({
     tools: TOOLS,
     hint: (name) => 'model.hint.' + name,
@@ -405,6 +459,10 @@ export function mountModify(modelUi) {
       if (name === 'rotate') {
         if (text === undefined) return true;
         return turnTyped(text);
+      }
+      if (name === 'scale') {
+        if (text === undefined) return true;
+        return scaleTyped(text);
       }
       if (name === 'array') {
         if (text === undefined) return true;
@@ -426,22 +484,23 @@ export function mountModify(modelUi) {
     },
     move(p, e) {
       const tool = A.S.tool;
-      R.hover = ['move', 'rotate', 'mirror', 'array'].includes(tool) || R.to === 'point' ? snap(p, e) : null;
+      R.hover = ['move', 'rotate', 'scale', 'mirror', 'array'].includes(tool) || R.to === 'point' ? snap(p, e) : null;
       R.shift = !!e?.shiftKey;
       if (tool === 'rotate' && R.centre && R.ref) { const a = turnAngle(e); if (a !== null) A.host.status(t('model.rotate.angle.now', { a: Math.round(a * 100) / 100 }) + (R.copy ? '  ' + t('model.move.copy') : '')); }
+      if (tool === 'scale' && R.centre && R.ref) { const k = scaleFactor(); if (k !== null) A.host.status(t('model.scale.factor.now', { k: Math.round(k * 1000) / 1000 }) + (R.copy ? '  ' + t('model.move.copy') : '')); }
     },
     click(p, e) {
       const tool = A.S.tool;
       const pickFirst = () => {
         const k = e && e.clientX !== undefined ? A.pv().hit(e.clientX, e.clientY) : null;
         if (k !== null && k !== undefined) { const cur = new Set(A.host.viewer()?.selection || []); if (e.shiftKey || e.ctrlKey) cur.add(k); else { cur.clear(); cur.add(k); } A.host.select([...cur]); }
-        else A.host.status(t(tool === 'rotate' ? 'model.rotate.pick' : tool === 'mirror' ? 'model.mirror.pick' : 'model.array.pick'), true);
+        else A.host.status(t(tool === 'rotate' ? 'model.rotate.pick' : tool === 'scale' ? 'model.scale.pick' : tool === 'mirror' ? 'model.mirror.pick' : 'model.array.pick'), true);
         hintNow();
       };
       if (tool === 'move') {
         if (!selected().length && !gridSel().length) { pickFirst(); return; }
         R.shift = !!e?.shiftKey; step(tool, snap(p, e));
-      } else if (tool === 'rotate') {
+      } else if (tool === 'rotate' || tool === 'scale') {
         if (!selected().length) { pickFirst(); return; }
         R.shift = !!e?.shiftKey; step(tool, snap(p, e));
       } else if (tool === 'mirror') {
@@ -458,7 +517,7 @@ export function mountModify(modelUi) {
     },
     escape() {
       const tool = A.S.tool;
-      if (tool === 'rotate' && (R.centre || R.ref)) { if (R.ref) R.ref = null; else R.centre = null; hintNow(); A.drawOverlay(); return true; }
+      if ((tool === 'rotate' || tool === 'scale') && (R.centre || R.ref)) { if (R.ref) R.ref = null; else R.centre = null; hintNow(); A.drawOverlay(); return true; }
       if (tool === 'mirror' && R.p1) { R.p1 = null; hintNow(); A.drawOverlay(); return true; }
       if (tool === 'array' && R.base) { R.base = null; hintNow(); A.drawOverlay(); return true; }
       if (tool !== 'move' || !R.base) return false;
@@ -467,9 +526,10 @@ export function mountModify(modelUi) {
     key(e, low) {
       if (low === 'm' && e.shiftKey && !e.ctrlKey && !e.metaKey) { A.setTool('move'); return true; }   // M stays Measure (bimcraft.js)
       if (low === 'r' && e.shiftKey && !e.ctrlKey && !e.metaKey) { A.setTool('rotate'); return true; }   // 0.12.2: Shift+R = Rotate (R alone still turns a placed item)
+      if (low === 's' && e.shiftKey && !e.ctrlKey && !e.metaKey) { A.setTool('scale'); return true; }   // MW.612: Shift+S = Scale (S alone is free for other tools)
       if (low === 'i' && e.shiftKey && !e.ctrlKey && !e.metaKey) { A.setTool('mirror'); return true; }   // Shift+I = Mirror (I alone stays Insert)
       if (low === 'c' && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
-        if (A.S.tool === 'move' || A.S.tool === 'rotate') { toggleCopy('move'); return true; }
+        if (A.S.tool === 'move' || A.S.tool === 'rotate' || A.S.tool === 'scale') { toggleCopy('move'); return true; }
         if (A.S.tool === 'mirror') { toggleCopy('mirror'); return true; }
       }
       if (A.S.tool === 'move' && e.key === 'Enter' && R.base && R.hover) return moveBy([R.hover[0] - R.base[0], R.hover[1] - R.base[1]]) || true;
@@ -491,6 +551,20 @@ export function mountModify(modelUi) {
           const a = turnAngle() ?? 0, f = rotation(R.centre, a);
           for (const e of selected()) ghost(o, e.box, f.pt);
           if (R.hover) o.hud = { p: R.hover, text: Math.round(a * 100) / 100 + '°' + (R.copy ? '  ' + t('model.move.copy') : '') };   // i18n-ignore: unit mark
+        }
+        return;
+      }
+      if (tool === 'scale' && R.centre) {
+        o.points.push(R.centre);
+        if (R.hover) o.lines.push([R.centre[0], R.centre[1], R.hover[0], R.hover[1]]);
+        if (R.ref) {
+          o.points.push(R.ref);
+          const k = scaleFactor();
+          if (k !== null && Math.abs(k - 1) > 1e-6 && k > 0) {
+            const f = scaling(R.centre, k);
+            for (const e of selected()) ghost(o, e.box, f.pt);
+            if (R.hover) o.hud = { p: R.hover, text: '×' + Math.round(k * 1000) / 1000 + (R.copy ? '  ' + t('model.move.copy') : '') };   // i18n-ignore: unit mark
+          }
         }
         return;
       }
@@ -529,6 +603,6 @@ export function mountModify(modelUi) {
   });
   bindRows();
   // for tests and for the commands when Draw is off: the same actions without the pointer
-  window.bimcraftModify = { pinState, state: R, in3d, sync3d, refresh3d, selected, moveBy, align, distribute, turn, mirrorAbout, applyArray, pinPicked, unpinEverything, run: runCmd, pickedAnyGuids, setCopy: (v) => { R.copy = !!v; bindRows(); } };
+  window.bimcraftModify = { pinState, state: R, in3d, sync3d, refresh3d, selected, moveBy, align, distribute, turn, scaleBy, mirrorAbout, applyArray, pinPicked, unpinEverything, run: runCmd, pickedAnyGuids, setCopy: (v) => { R.copy = !!v; bindRows(); } };
   return A;
 }

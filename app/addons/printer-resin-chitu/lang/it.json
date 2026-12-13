@@ -3,6 +3,7 @@
   "@name": "Italiano",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Chitubox CBDDLP e CTB (versioni da 2 a 5)",
+  "open": "File CBDDLP e CTB di Chitubox",
   "opt.aa": "Livelli di smussatura dei bordi",
   "opt.aa.1": "1 (nessuno)",
   "opt.aa.2": "2",

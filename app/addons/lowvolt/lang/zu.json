@@ -189,6 +189,7 @@
   "lowvolt.read.none": "ayihlolwanga ngesitandade",
   "lowvolt.read.secondary": "ifundwe ephepheni elishaya kuso, hhayi esitandadeni",
   "lowvolt.read.primary": "ifundwe esitandadeni",
+  "lowvolt.read.standard": "ifundwe esitandadeni",
   "lowvolt.col.board": "Ibhodi",
   "lowvolt.col.number": "Inombolo",
   "lowvolt.col.name": "Isekhethi",

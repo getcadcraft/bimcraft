@@ -189,6 +189,7 @@
   "lowvolt.read.none": "a szabvánnyal nem ellenőrizve",
   "lowvolt.read.secondary": "olyan írásból olvasva, amely idézi, nem a szabványból",
   "lowvolt.read.primary": "a szabványból olvasva",
+  "lowvolt.read.standard": "a szabványból olvasva",
   "lowvolt.col.board": "Elosztó",
   "lowvolt.col.number": "Sz.",
   "lowvolt.col.name": "Áramkör",

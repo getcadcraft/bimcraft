@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "軟管{tag}未設定工作壓力，因此未執行額定值檢查。",
   "fp3d.hose.overRated": "軟管{tag}工作壓力為{work} bar，高於其額定{rated} bar。",
   "fp3d.hose.stroke": "氣缸位於{where}時，軟管{tag}失效：{why}。",
+  "fp3d.hose.strokebtn": "檢查行程",
+  "fp3d.hose.stroketip": "在油缸縮回、半伸出及完全伸出時檢查此軟管。",
   "fp3d.hose.tooShort": "軟管{tag}長度不足以連接：最短長度為{need} mm，所要求的為{have} mm。",
   "fp3d.hose.twist": "軟管{tag}扭轉：兩端接頭繞軟管相差{angle}度。",
   "fp3d.hose.unknownFitting": "端接頭「{id}」不在表中。",

@@ -18,6 +18,11 @@
  *     where: 'web' | 'studio'        which edition this is (outside engines run only in Studio; the web saves their package)
  *     handoff(settings, {w, h}) → {files, manifest}   optional: the hand-off package for an outside engine (handoff.js, RE.2)
  *     viewHints() → {section, inside}   optional: what the view is (looks.js viewHints); default = read from scene() once, when asked
+ *     camera() → {eye, target, fov, persp, aspect}   optional (0.14 MW.390): the app's view camera in the scene's own axes (fov = vertical degrees);
+ *     setCamera({fov} | {eye, target, fov, persp})   optional: puts the view camera there (the field of view box and the ready cameras need both)
+ *     addScene(name) → name | null   optional: saves the view as it now is in the app's scene list (the ready cameras use it)
+ *     nightLamps() → {total, switched} | null   optional: switches the model's lamps on for the Night light
+ *     front() → [x, y]               optional: the horizontal direction from the model toward the viewer who sees its front (default −Y)
  *     parent                         where the dialog goes (the app's root, so its own key handling sees a dialog open)
  *   }) → {dialog, close()}
  *
@@ -29,6 +34,7 @@
 import { t, locale } from "../i18n.js";
 import { LOOKS, DISP_KEYS, ABBE_MIN, ABBE_MAX, parseDispersion, QUALITY, SIZES, SKIES, LOOK_KEYS, MODES, MINUTES, IES_MAX_TEXT, IES_MAX_LAMPS, CAM_FSTOPS, CAM_SHUTTERS, CAM_ISOS, CAM_BLADES, PROJECTIONS, cleanSettings, sizeFor, SCENE_KEYS, applyScene, sceneOf, viewHints, defaultScene } from "./looks.js";
 import { ev100 } from "./pt-camera.js";
+import { FOV_MIN, FOV_MAX, SIDE_KEYS, LIGHT_KEYS, fovHFromV, fovVFromH, clampFov, lensFromFov, fovFromLens, lightSettings, lightOf, readyForScene } from "./ready-cams.js";   // 0.14 MW.390
 import { buildCompare, copyPicture } from './compare.js';   // 0.13 ORS4.44: keep a picture, compare, copy
 import { BUILTIN, sharedRegistry, engineFor, modeFor, cleanEngineOpts, defaultEngine, saveDefaultEngine } from "./engines.js";
 import { compose, mixKey, cleanMix, SHOW, MAX_PRESETS } from "./pt-mix.js";
@@ -455,6 +461,91 @@ export function openRenderDialog(o) {
   const sceneNote = el('p', { className: 'cc-render-note', dataset: { renderSceneNote: '' } }, '');
   const sceneFs = el('fieldset', { dataset: { renderScenes: '' } }, el('legend', {}, t('render.scene')), el('div', { className: 'cc-render-scenes' }, sceneBtns, sceneAuto), sceneNote);
 
+  // 0.14 MW.390: the typed field of view, the ready cameras and the lights by name. The field of view is the app's own view camera
+  // (the adapter's camera() / setCamera()); the box shows the horizontal angle, the camera keeps the vertical one.
+  const camApi = typeof o.camera === 'function' && typeof o.setCamera === 'function';
+  const fovIn = el('input', { type: 'number', min: String(FOV_MIN), max: String(FOV_MAX), step: '1', className: 'form-control form-control-sm', 'aria-label': t('render.fov'), dataset: { renderFov: '' } });
+  const lensIn = el('input', { type: 'number', min: '1', max: '1000', step: '0.1', className: 'form-control form-control-sm', 'aria-label': t('render.fov.lens'), dataset: { renderLens: '' } });
+  const fovNote = el('p', { className: 'cc-render-note', dataset: { renderFovNote: '' } }, t('render.fov.hint'));
+  const fovFs = el('fieldset', { hidden: !camApi, dataset: { renderFovBox: '' } }, el('legend', {}, t('render.fov')),
+    el('div', { className: 'cc-render-date' }, el('label', {}, t('render.fov'), fovIn), el('label', {}, t('render.fov.lens'), lensIn)), fovNote);
+  const aspectNow = () => { try { const z = o.viewSize(); return Math.max(1, z.w) / Math.max(1, z.h); } catch { return 1.5; } };
+  function readFov() {
+    if (!camApi) return;
+    try {
+      const c = o.camera(), h = fovHFromV(c.fov, c.aspect || aspectNow());
+      fovIn.value = String(Math.round(h * 10) / 10); lensIn.value = String(Math.round(lensFromFov(h) * 10) / 10);
+    } catch { /* no camera yet: the boxes stay as they were */ }
+  }
+  /** A typed angle (or the lens it means): kept to 15..100, put on the view camera, both boxes shown again. */
+  function typeFov(h) {
+    if (!camApi || running) return;
+    const r = clampFov(h), c = o.camera();
+    o.setCamera({ fov: fovVFromH(r.value, c.aspect || aspectNow()) });
+    readFov();
+    fovNote.textContent = r.clamped ? t('render.fov.clamped', { min: FOV_MIN, max: FOV_MAX }) : t('render.fov.hint');
+    status.textContent = t('render.fov.set', { fov: fovIn.value, lens: lensIn.value });
+    dropResume();
+  }
+  fovIn.addEventListener('change', () => typeFov(fovIn.value === '' ? NaN : Number(fovIn.value)));
+  lensIn.addEventListener('change', () => { const mm = Number(lensIn.value); typeFov(mm > 0 ? fovFromLens(mm) : NaN); });
+  const readyBtns = SIDE_KEYS.map((k) => el('button', { type: 'button', className: 'btn-line btn-sm-cc', title: t('render.ready.tip'), dataset: { renderReady: k } }, t('render.ready.' + k)));
+  const readyFs = el('fieldset', { hidden: !camApi, dataset: { renderReadyCams: '' } }, el('legend', {}, t('render.ready')), el('div', { className: 'cc-render-scenes' }, readyBtns), el('p', { className: 'cc-render-note' }, t('render.ready.note')));
+  /** Put the view camera at a ready camera for the model's box and save it as a scene of that name. */
+  async function useReady(side) {
+    if (!camApi || running) return;
+    const sc = o.scene(settings);
+    const c0 = o.camera(), aspect = c0.aspect || aspectNow();
+    let rc = null;
+    try {
+      let front = null;
+      try { front = o.front?.() || null; } catch { front = null; }
+      rc = readyForScene(side, sc, c0, { aspect, front });
+    } finally { sc.dispose?.(); }
+    if (!rc) { status.textContent = t('render.ready.nobox'); return; }
+    o.setCamera({ eye: rc.eye, target: rc.target, fov: rc.fov, persp: true });
+    twoIn.checked = rc.twoPoint;
+    const name = t('render.ready.' + side);
+    let saved = null;
+    try { saved = (await o.addScene?.(name)) ?? null; } catch { saved = null; }
+    syncForm(); settings = readForm(); o.save?.(settings); dropResume(); readFov();
+    status.textContent = t('render.ready.done', { name: saved || name });
+  }
+  for (const b of readyBtns) b.addEventListener('click', () => useReady(b.dataset.renderReady));
+  const lightBtns = LIGHT_KEYS.map((k) => el('button', { type: 'button', className: 'btn-line btn-sm-cc', title: t('render.light.' + k + '.tip'), 'aria-pressed': 'false', dataset: { renderLight: k } }, t('render.light.' + k)));
+  const lightNote = el('p', { className: 'cc-render-note', dataset: { renderLightNote: '' } }, '');
+  const lightFs = el('fieldset', { dataset: { renderLights: '' } }, el('legend', {}, t('render.light')), el('div', { className: 'cc-render-scenes' }, lightBtns), lightNote);
+  const siteNow = () => (msun ? { month: msun.month, day: msun.day, lat: msun.lat, lon: msun.lon, tz: msun.tz } : {});
+  /** A named light: sky, sun (height and direction) and brightness together, kept editable below; Night also lights the lamps. */
+  function useLight(key) {
+    if (running) return;
+    const s = lightSettings(key, readForm(), siteNow());
+    skySel.value = s.sky; expIn.value = String(s.exposure); groundIn.checked = s.ground; edgesIn.checked = s.edges; qualSel.value = s.quality;
+    if (ownIn) {
+      ownIn.checked = !!s.sun;
+      const d = s.sun || msun;
+      monSel.value = String(d.month); dayIn.value = String(d.day); timeIn.value = hourText(d.hour);
+    } else settings = { ...settings, sun: s.sun };
+    let extra = '';
+    if (key === 'night') {
+      try {
+        if (o.lamps && o.setLamp) { const L = o.lamps(); for (const l of L) if (!l.on) o.setLamp(l.key, { on: true }); extra = L.length ? t('render.light.lamps', { n: L.length }) : t('render.light.nolamps'); }
+        else if (o.nightLamps) { const r = o.nightLamps(); extra = r && r.total ? t('render.light.lamps', { n: r.total }) : t('render.light.nolamps'); }
+      } catch { extra = ''; }
+    }
+    syncForm(); settings = readForm(); o.save?.(settings); dropResume();
+    status.textContent = t('render.light.set', { name: t('render.light.' + key) }) + (extra ? ' ' + extra : '');
+  }
+  for (const b of lightBtns) b.addEventListener('click', () => useLight(b.dataset.renderLight));
+  /** Which named light the form's values are now: its button is pressed. */
+  function syncLight() {
+    let cur = '';
+    try { cur = lightOf(readForm(), siteNow()); } catch { cur = ''; }
+    for (const b of lightBtns) b.setAttribute('aria-pressed', String(b.dataset.renderLight === cur));
+    lightNote.textContent = cur ? t('render.light.' + cur + '.tip') : t('render.light.own');
+    lightFs.dataset.renderLights = cur;
+  }
+
   // 0.14 MW.362: Keep the copy up to date (USD / glTF file engines): the tick is chosen before Save so the file picker can run at the click
   const canKeep = typeof globalThis.showSaveFilePicker === 'function';
   const keepOn = el('input', { type: 'checkbox', disabled: !canKeep, dataset: { renderKeepOn: '' } });
@@ -470,6 +561,9 @@ export function openRenderDialog(o) {
 
   const form = el('form', { className: 'cc-render-form', method: 'dialog' },
     sceneFs,
+    lightFs,
+    readyFs,
+    fovFs,
     el('label', {}, t('render.engine'), engineSel),
     engineNote,
     keepFs,
@@ -614,6 +708,7 @@ export function openRenderDialog(o) {
     for (const b of sceneBtns) b.setAttribute('aria-pressed', String(b.dataset.renderScene === cur));
     sceneNote.textContent = cur ? t('render.scene.' + cur + '.note') : t('render.scene.own');
     sceneFs.dataset.renderScenes = cur;
+    syncLight();
   }
   /** A preset's values into the form's own controls (so they stay editable), then saved like any other change. */
   function useScene(key) {
@@ -648,6 +743,7 @@ export function openRenderDialog(o) {
   form.addEventListener('input', () => { syncForm(); settings = readForm(); o.save?.(settings); dropResume(); });
   form.addEventListener('change', () => { syncForm(); settings = readForm(); o.save?.(settings); dropResume(); });
   syncForm();
+  readFov();
   if (!o.settings) useScene(defaultScene(hintsNow()));   // BK.12, nothing remembered yet: start from the preset this view asks for
   loadEngines();
 

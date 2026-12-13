@@ -9,6 +9,7 @@
  *   v.setModel(model);  v.view('iso');  v.setStoreyVisible(id, false);  v.select(id);
  *   v.setModel(model, { keepCamera: true })   reload after an edit without moving the camera
  *   v.placing = { move(pt|null, e), click(pt, e) }   while set, the pointer hits the plane y = v.placeY instead of picking
+ *   v.setExplode({ pct, gap, walls, wallOut }|null)   0.14 MW.346 exploded view: storeys, roof and outer walls drawn apart (explode.js); the model is not changed
  *   v.setGhost(corners|null)                  a see-through box (8 viewer-space corners) where an item would go
  *   v.setSection({ axis, offset, flip }|null) section plane (three.js clipping planes); picking skips the cut-away side
  *   v.setSection({ axis: 'box', box } | { axis: 'box', cells })   section box, or a free-form volume (0.5 WL.1:
@@ -49,7 +50,10 @@ import { runOf, runEdges, faceRegion, snapTo } from './measure.js';
 import { BvhWorkers } from './bvh-build.js';   // picking trees built off the page's thread
 import { cleanVolume, cellPlanes, polyhedron, modelSpec, capSpec, specKey, clipGlsl } from './section-volume.js';
 import { openAcross, stencilIndex } from './caps-closed.js';
+import { normSpec, storeySteps, explodeOffset } from './explode.js';   // 0.14 MW.346 exploded view
 import { onMouse } from './input-mouse.js';
+import { cleanLook, cleanTime, moodOfTime, moodLight, sunAt, sunDir, DEFAULT_TIME, TRI_BUDGET, PASS_LOOKS } from './looks3d.js';
+import { LookPass } from './looks3d-pass.js';   // 0.14 MW.353 looks and moods
 import { levelHit } from './plane-pick.js';   // MW.481: the ray to the level's plane, refused when level with it
 import { footprint, buildDoor, doorMotion, doorState, leafIndex, PASS } from './walk-doors.js';   // MW.70   // 0.5 IP.1: the input profile's buttons and wheel
 
@@ -119,13 +123,20 @@ export class Viewer3D {
     this.controls.addEventListener('change', () => this.render());
     this.controls.addEventListener('start', () => this.onUserMove?.());   // e.g. stop a view-cube turn
 
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f96, 2.2));
+    this.hemi = new THREE.HemisphereLight(0xffffff, 0x8a8f96, 2.2);
+    this.scene.add(this.hemi);
     const sun = new THREE.DirectionalLight(0xffffff, 1.6);
     sun.position.set(0.6, 1, 0.45);
     this.scene.add(sun);
+    this.sun = sun;
+    this.look = 'shaded'; this.time = DEFAULT_TIME; this.place = null; this.doy = null; this.moving = false; this.pass = null;   // 0.14 MW.353: look and mood of the view
+    this.controls.addEventListener('start', () => { this.moving = true; });
+    this.controls.addEventListener('end', () => { this.moving = false; if (this.look !== 'shaded') this.render(); });
 
     this.root = new THREE.Group();
     this.scene.add(this.root);
+    this.shifts = new WeakMap();   // 0.14 MW.346: batch → [dx, dy, dz] the exploded view draws it at
+    this.explode = null;
     this.layers = new Map();       // model index → { group, meshes, edges, spaceMeshes, batches, storeyGroups, box }
     this.matrices = new Map();     // model index → placement (kept over rebuilds)
     this.hiddenModels = new Set();
@@ -179,7 +190,7 @@ export class Viewer3D {
       cap: new THREE.Color(token('--ink-2', '#4a5562')),   // the cut: a solid poché in the theme's secondary ink
     };
     for (const o of this.caps || []) if (o.userData.capPlane) o.material.color.copy(this.colors.cap);
-    this.scene.background = this.colors.bg;
+    this.scene.background = this.moodBg || this.colors.bg;
     for (const e of this.edges) for (const m of e.material) m.color.copy(this.colors.edge);
     if (this.highlight) this.highlight.material.color.copy(this.colors.pick);
     if (this.sectionFrame) this.sectionFrame.material.color.copy(this.colors.pick);
@@ -199,7 +210,7 @@ export class Viewer3D {
     if (this._raf) return;
     this._raf = requestAnimationFrame(() => {
       this._raf = 0;
-      this.renderer.render(this.scene, this.camera);
+      this.draw();
       if (this.onRender) this.onRender();   // the corner indicator (view cube) follows the camera
     });
   }
@@ -261,6 +272,7 @@ export class Viewer3D {
     this.layers.set(mi, L);
     const drawEdges = model.triangles <= EDGE_LIMIT;
     for (const b of [...model.batches, ...(model.markers || [])]) {
+      let host;
       let g = L.storeyGroups.get(b.storey);
       if (!g) {
         g = new THREE.Group();
@@ -269,6 +281,12 @@ export class Viewer3D {
         group.add(g);
       }
       (b.marker ? L.markers : L.batches).push(b);
+      // 0.14 MW.346: the roof and the outer walls are batches of their own (explode.js), each in a group the exploded view can move
+      if (b.part) {
+        let pg = g.userData.parts?.get(b.part);
+        if (!pg) { pg = new THREE.Group(); pg.userData.part = b.part; pg.userData.storey = b.storey; (g.userData.parts ||= new Map()).set(b.part, pg); g.add(pg); }
+        host = pg;
+      } else host = g;
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(b.positions, 3));
       geo.setAttribute('normal', new THREE.BufferAttribute(b.normals, 3));
@@ -291,7 +309,7 @@ export class Viewer3D {
       mesh.userData.triIds = b.triIds;
       mesh.userData.space = b.space;
       mesh.userData.marker = b.marker || null;
-      g.add(mesh);
+      host.add(mesh);
       L.meshes.push(mesh);
       if (b.marker) {
         // the weld line itself, one pixel wide, so a weld shows when its marker is smaller than that on screen
@@ -302,7 +320,7 @@ export class Viewer3D {
           this.clipped(new THREE.LineBasicMaterial({ color, transparent: true, opacity: GHOST_OPACITY, depthWrite: false })),
         ]);
         lines.userData.edges = b.lines;
-        g.add(lines);
+        host.add(lines);
         L.markerLines.push(lines);
       } else if (b.space) {
         L.spaceMeshes.push(mesh);
@@ -321,7 +339,7 @@ export class Viewer3D {
           ]);
           lines.userData.edges = ed;
           lines.visible = this.edgesOn;
-          g.add(lines);
+          host.add(lines);
           L.edges.push(lines);
           (L.edgeJobs ||= []).push({ lines, b });
         }
@@ -333,6 +351,7 @@ export class Viewer3D {
     this.applyVisibility(false);
     if (this.colorMap) this.setColors(this.colorMap);   // a rebuild keeps Color by
     if (this.clip.length) this.updateCaps();
+    if (this.explode) this.setExplode(this.explode);   // 0.14 MW.346: a rebuild keeps the exploded view
     if (cam) { this.camera.position.copy(cam.p); this.controls.target.copy(cam.t); this.controls.update(); this.render(); }
     else this.view('iso');
   }
@@ -490,6 +509,26 @@ export class Viewer3D {
     this.relist();
     if (this.clip.length) this.updateCaps(); else this.render();
   }
+  /**
+   * MW.622: a model drawn see-through: pct 0 = as drawn, 1-100 = that share see-through (a linked model's look in the 3D view). The model's own
+   * opacities are kept and come back at 0. Faces and edge lines both go faint and stop writing depth, so what lies behind shows.
+   */
+  setModelSeeThrough(mi, pct) {
+    const L = this.layers.get(mi), k = Math.max(0, Math.min(100, Number(pct) || 0)) / 100;
+    if (!L) return;
+    L.group.traverse((o) => {
+      if (!o.isMesh && !o.isLine && !o.isLineSegments) return;
+      for (const m of [].concat(o.material)) {
+        if (!m) continue;
+        if (!m.userData.seeBase) m.userData.seeBase = { opacity: m.opacity, transparent: m.transparent, depthWrite: m.depthWrite };
+        const b = m.userData.seeBase;
+        if (k > 0) { m.transparent = true; m.depthWrite = false; m.opacity = b.opacity * (1 - k); } else { m.transparent = b.transparent; m.depthWrite = b.depthWrite; m.opacity = b.opacity; }
+        m.needsUpdate = true;
+      }
+    });
+    L.seeThrough = k;
+    this.render();
+  }
   /** Show or hide a whole model. */
   setModelVisible(mi, on) {
     if (on) this.hiddenModels.delete(mi); else this.hiddenModels.add(mi);
@@ -513,8 +552,11 @@ export class Viewer3D {
   keyBounds(keys) {
     const box = new THREE.Box3();
     for (const L of this.layers.values()) {
-      const bb = boundsOf([...L.batches, ...L.markers], keys);
-      if (bb) box.union(new THREE.Box3(new THREE.Vector3(...bb.min), new THREE.Vector3(...bb.max)).applyMatrix4(L.group.matrix));
+      // 0.14 MW.346: an exploded element is where it is drawn (this.shifts: batch → its offset)
+      for (const b of [...L.batches, ...L.markers]) {
+        const bb = boundsOf([b], keys), sh = this.shifts.get(b);
+        if (bb) box.union(new THREE.Box3(new THREE.Vector3(...bb.min), new THREE.Vector3(...bb.max)).translate(sh ? new THREE.Vector3(...sh) : new THREE.Vector3()).applyMatrix4(L.group.matrix));
+      }
     }
     return box.isEmpty() ? null : { min: box.min.toArray(), max: box.max.toArray() };
   }
@@ -523,8 +565,9 @@ export class Viewer3D {
   keyBoundsMap(keys) {
     const out = new Map(), box = new THREE.Box3();
     for (const L of this.layers.values()) {
-      for (const [k, bb] of boundsMapOf([...L.batches, ...L.markers], keys)) {
-        box.set(new THREE.Vector3(...bb.min), new THREE.Vector3(...bb.max)).applyMatrix4(L.group.matrix);
+      for (const b of [...L.batches, ...L.markers]) for (const [k, bb] of boundsMapOf([b], keys)) {
+        const sh = this.shifts.get(b);
+        box.set(new THREE.Vector3(...bb.min), new THREE.Vector3(...bb.max)).translate(sh ? new THREE.Vector3(...sh) : new THREE.Vector3()).applyMatrix4(L.group.matrix);
         out.set(k, { min: box.min.toArray(), max: box.max.toArray() });
       }
     }
@@ -548,6 +591,15 @@ export class Viewer3D {
     ray.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), this.camera);
     const q = levelHit(ray.ray.origin.toArray(), ray.ray.direction.toArray(), h);
     return q.p ? { p: new THREE.Vector3(q.p[0], q.p[1], q.p[2]) } : q;
+  }
+
+  /** FX.1078: the pointer's ray in scene space: { o: [x, y, z], d: [x, y, z] } (the 3D pipe tool reads it through the host). */
+  sceneRay(clientX, clientY) {
+    const r = this.canvas.getBoundingClientRect();
+    const ray = new THREE.Raycaster();
+    this.camera.updateMatrixWorld();
+    ray.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), this.camera);
+    return { o: ray.ray.origin.toArray(), d: ray.ray.direction.toArray() };
   }
 
   /** MW.481: lines and marks drawn on the pick plane while a Modify command is working: { lines: [[x,y,z,x,y,z]…], dashed: […], marks: [[x,y,z,size]…] } in viewer space, or null to remove. */
@@ -593,6 +645,39 @@ export class Viewer3D {
     faces.geometry.attributes.position.needsUpdate = lines.geometry.attributes.position.needsUpdate = true;
     faces.geometry.computeBoundingSphere(); lines.geometry.computeBoundingSphere();
     this.render();
+  }
+
+  /**
+   * 0.14 MW.346 Exploded view: draw the storeys lifted apart (explode.js has the arithmetic). spec = { pct 0..100, gap m, walls,
+   * wallOut m } or null/pct 0 = in place. Only what is DRAWN moves: the groups of each storey (and of its roof / outer walls)
+   * get an offset, so picking, Properties, measuring and the section planes all see the moved element; nothing in the model
+   * changes. `this.shifts` (batch → [dx, dy, dz]) lets keyBounds, the highlight and Zoom to follow.
+   */
+  setExplode(spec) {
+    const s = spec ? normSpec(spec) : null;
+    this.explode = s && s.pct > 0 ? s : null;
+    this.shifts = new WeakMap();
+    for (const L of this.layers.values()) {
+      const steps = storeySteps(L.model.storeys), top = Math.max(0, ...steps.values());
+      const put = (g, o) => { g.position.set(o[0], o[1], o[2]); g.updateMatrix(); };
+      for (const [sid, g] of L.storeyGroups) {
+        const k = steps.get(sid), o = this.explode ? explodeOffset(k, null, top, s) : [0, 0, 0];
+        put(g, o);
+        for (const [part, pg] of g.userData.parts || []) {
+          const q = this.explode ? explodeOffset(k, part, top, s) : [0, 0, 0];
+          put(pg, [q[0] - o[0], q[1] - o[1], q[2] - o[2]]);
+        }
+        for (const m of L.meshes) if (m.userData.batch.storey === sid) {
+          const part = m.userData.batch.part, q = this.explode ? explodeOffset(k, part || null, top, s) : [0, 0, 0];
+          if (q[0] || q[1] || q[2]) this.shifts.set(m.userData.batch, q);
+        }
+      }
+    }
+    this.root.updateMatrixWorld(true);
+    if (this.clip.length) this.updateCaps();
+    if (this.selection?.size) this.select([...this.selection]);   // the highlight sits on the moved element
+    else this.render();
+    this.onExplode?.(this.explode);
   }
 
   /** A storey of one model (default the first) on or off. */
@@ -913,13 +998,85 @@ export class Viewer3D {
     if (!['shaded', 'edges', 'wireframe'].includes(mode)) return;
     this.displayMode = mode;
     this.edgesOn = mode === 'edges';
+    if (this.look !== 'shaded') { this.look = 'shaded'; this.applyClay(); this.setTime(this.time); }   // 0.14 MW.353: a display button ends a look
     this.applyDisplayMode();
     this.render();
+    this.onLookChange?.();
   }
 
   applyDisplayMode() {
     for (const mesh of this.meshes) for (const material of mesh.material) material.wireframe = this.displayMode === 'wireframe';
-    for (const edge of this.edges) edge.visible = this.displayMode === 'edges';
+    for (const edge of this.edges) edge.visible = this.displayMode === 'edges' && !PASS_LOOKS.includes(this.look);
+  }
+
+  // ---- 0.14 MW.353: looks (an edge and colour pass over the picture) and moods (sun, sky, shadows) ----
+  triangles() { let n = 0; for (const m of this.meshes) n += (m.geometry.index ? m.geometry.index.count : 0) / 3; return n; }
+  /** One frame: the look's pass when it is on and the view rests (or the model is small), else plain Shaded. `force` = a picture, always the full look. */
+  draw(force = false) {
+    this.syncShadows();
+    const pass = PASS_LOOKS.includes(this.look);
+    if (pass && (force || !this.moving || this.triangles() <= TRI_BUDGET)) {
+      this.pass ||= new LookPass(this.renderer);
+      if (this.pass.render(this.scene, this.camera, this.look)) { this.lookDrawn = this.look; return; }
+      this.look = 'shaded'; this.applyDisplayMode(); this.onLookFail?.();   // no render targets here: Shaded
+    }
+    this.lookDrawn = 'shaded';
+    this.renderer.render(this.scene, this.camera);
+  }
+  setLook(name) {
+    const look = cleanLook(name);
+    if (look === 'wireframe') { this.look = 'shaded'; this.applyClay(); this.setDisplayMode('wireframe'); this.setTime(this.time); this.onLookChange?.(); return; }
+    this.look = look;
+    if (PASS_LOOKS.includes(look) && this.displayMode === 'wireframe') this.displayMode = 'shaded';
+    this.applyClay(); this.applyDisplayMode(); this.setTime(this.time); this.onLookChange?.();
+  }
+  /** Clay: one matte colour on every solid batch; glass (see-through batches) keeps its own. */
+  applyClay() {
+    const on = this.look === 'clay', clay = new THREE.Color(0.86, 0.83, 0.78);
+    for (const mesh of this.meshes) {
+      const m = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+      if (!m || m.transparent) continue;
+      if (on) { if (!mesh.userData.clay0) mesh.userData.clay0 = m.color.clone(); m.color.copy(clay); }
+      else if (mesh.userData.clay0) { m.color.copy(mesh.userData.clay0); mesh.userData.clay0 = null; }
+    }
+  }
+  /** The time of day (hours, 0–24): the sun, sky colour and exposure; Day at the default hour is the view as before. */
+  setTime(h) {
+    this.time = cleanTime(h);
+    const pl = this.place, L = moodLight(this.time, pl ? pl.lat : 48, this.doy || 80, pl ? pl.turn : 0), plain = this.time === DEFAULT_TIME && !this.doy;   // a date picked moves the sun even at noon
+    if (plain) { this.hemi.color.set(0xffffff); this.hemi.groundColor.set(0x8a8f96); this.hemi.intensity = 2.2; this.sun.color.set(0xffffff); this.sun.intensity = 1.6; this.sun.position.set(0.6, 1, 0.45); this.sun.target.position.set(0, 0, 0); this.moodBg = null; }
+    else {
+      const to = (a) => new THREE.Color().setRGB(a[0], a[1], a[2], THREE.SRGBColorSpace);
+      this.hemi.color.copy(to(L.sky)); this.hemi.groundColor.copy(to(L.ground)); this.hemi.intensity = L.hemi;
+      this.sun.color.copy(to(L.color)); this.sun.intensity = L.intensity;
+      const src = L.night ? L.moon : L, d = sunDir(src.elevation, src.azimuth), c = this.box.isEmpty() ? new THREE.Vector3() : this.box.getCenter(new THREE.Vector3()), R = this.box.isEmpty() ? 10 : Math.max(this.box.getSize(new THREE.Vector3()).length() / 2, 1);
+      this.sun.position.set(c.x + d[0] * R * 3, c.y + d[1] * R * 3, c.z + d[2] * R * 3); this.sun.target.position.copy(c);
+      this.moodBg = to(L.background);
+    }
+    this.scene.add(this.sun.target);
+    this.scene.background = this.moodBg || this.colors.bg;
+    this.syncShadows(true); this.render(); this.onLookChange?.();
+  }
+  get mood() { return moodOfTime(this.time); }
+  /** 0.14 MW.353: the project's place for the sun ({ lat, turn } from looks3d placeOf, or null = the default place) and the day of the year (null = the equinox). */
+  setSun(place, doy) { this.place = place || null; this.doy = Number.isFinite(doy) ? doy : null; this.setTime(this.time); }
+  /** The sun now: elevation and azimuth (degrees, true north) and whether the project's place gave it. */
+  sunInfo() { const pl = this.place, s = sunAt(this.time, { lat: pl ? pl.lat : 48, doy: this.doy || 80 }); return { ...s, lat: pl ? pl.lat : 48, placed: !!pl, doy: this.doy || 80 }; }
+  /** Shadows from the sun: on for Clay and whenever the time is not the default one. Cheap: only the flags change. */
+  syncShadows(force = false) {
+    const on = this.look === 'clay' || this.time !== DEFAULT_TIME, key = on + ':' + this.meshes.length;
+    if (!force && this._shKey === key) return;
+    this._shKey = key; this.applyClay();
+    this.renderer.shadowMap.enabled = on; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.sun.castShadow = on;
+    if (on && !this.box.isEmpty()) {
+      const R = Math.max(this.box.getSize(new THREE.Vector3()).length() / 2, 1), c = this.box.getCenter(new THREE.Vector3()), sc = this.sun.shadow.camera;
+      if (this.look === 'clay' && this.time === DEFAULT_TIME) { this.sun.position.set(c.x + 0.45 * R * 3, c.y + 0.8 * R * 3, c.z + 0.4 * R * 3); this.sun.target.position.copy(c); this.scene.add(this.sun.target); }
+      sc.left = -R * 1.2; sc.right = R * 1.2; sc.top = R * 1.2; sc.bottom = -R * 1.2; sc.near = 0.1; sc.far = R * 8; sc.updateProjectionMatrix();
+      this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.02;
+      if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; }
+    }
+    for (const m of this.meshes) { m.castShadow = on; m.receiveShadow = on; for (const mm of Array.isArray(m.material) ? m.material : [m.material]) mm.needsUpdate = true; }
   }
 
   /** The view presets' frame (0.6 DC.57): turned by `rad` about the vertical, so a building turned in its site is seen
@@ -1628,13 +1785,13 @@ export class Viewer3D {
     for (const L of this.layers.values()) {
       const M = L.group.matrix, plain = M.equals(new THREE.Matrix4());
       for (const m of L.meshes) {
-        const b = m.userData.batch, E = b.elems, idx = b.indices, p = b.positions;
+        const b = m.userData.batch, E = b.elems, idx = b.indices, p = b.positions, sh = this.shifts.get(b) || [0, 0, 0];   // 0.14 MW.346: drawn where the exploded view puts it
         for (let r = 0; r < E.ids.length; r++) {
           if (!lit.has(E.ids[r])) continue;
           for (let t = E.t0[r] * 3, tEnd = (E.t0[r] + E.tn[r]) * 3; t < tEnd; t++) {
             const v = idx[t] * 3;
-            if (plain) pos.push(p[v], p[v + 1], p[v + 2]);
-            else { q.set(p[v], p[v + 1], p[v + 2]).applyMatrix4(M); pos.push(q.x, q.y, q.z); }
+            if (plain) pos.push(p[v] + sh[0], p[v + 1] + sh[1], p[v + 2] + sh[2]);
+            else { q.set(p[v] + sh[0], p[v + 1] + sh[1], p[v + 2] + sh[2]).applyMatrix4(M); pos.push(q.x, q.y, q.z); }
           }
         }
       }
@@ -1652,7 +1809,7 @@ export class Viewer3D {
   }
 
   snapshot() {
-    this.renderer.render(this.scene, this.camera);
+    this.draw(true);
     return this.canvas.toDataURL('image/png');
   }
 }

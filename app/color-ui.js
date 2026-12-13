@@ -41,6 +41,7 @@ export function mountColorBy(ctx) {
     const groups = new Map();
     for (const f of ix.fields) { const g = f.group || t('color.group.element'); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(f); }
     for (const [g, fs] of groups) sel.append(el('optgroup', { label: g }, fs.map((f) => el('option', { value: f.id }, fieldLabel(f) + ' (' + num(f.count) + ')'))));
+    if (ST.colorField === 'scale:loads') sel.append(el('option', { value: 'scale:loads' }, ST.colorLegend?.what || ''));
     sel.value = ST.colorField;
     sel.classList.toggle('is-empty', !ST.colorField);
     sel.addEventListener('change', () => { if (sel.value) applyColor(sel.value); else colorOff(); });
@@ -58,10 +59,11 @@ export function mountColorBy(ctx) {
     if (ST.colorScheme && ST.colorLegend?.missing) kids.push(el('p', { className: 'bc-card-alert', 'data-color-missing': '' }, t('color.scheme.missing', { field: schemeFieldLabel(ST.colorScheme) })));
     if (ST.colorField && ST.colorLegend) {
       if (ST.colorLegend.look === 'white') kids.push(el('label', { className: 'bc-check' }, el('input', { type: 'checkbox', checked: !!ST.colorLegend.keepGlass, 'data-look-glass': '', onChange: (e) => setGlass(e.target.checked) }), ' ', t('color.look.glass')));
+      if (ST.colorLegend.kind === 'scale') kids.push(el('p', { className: 'bc-muted', 'data-scale-head': '' }, t('color.scale.head', { what: ST.colorLegend.what, min: num(ST.colorLegend.min), max: num(ST.colorLegend.max), unit: ST.colorLegend.unit })));
       if (ST.colorLegend.kind === 'range') kids.push(el('p', { className: 'bc-muted' }, t(ST.colorScheme ? 'color.ranges.scheme' : 'color.ranges')));
       if (ST.colorScheme) kids.push(el('p', { className: 'bc-muted', 'data-color-scheme-note': '' }, t('color.scheme.note')));
       kids.push(el('ul', { className: 'bc-legend', 'data-legend': '' }, ST.colorLegend.legend.map((l, i) => {
-        const name = l.kind ? t('color.kind.' + l.kind) : ST.colorLegend.look === 'white' ? t('color.look.white') : l.none ? t('color.none') : l.outside ? t('color.scheme.outside', { n: typeof l.other === 'number' ? l.other : l.count }) : l.other ? t('color.other', { n: l.other }) : valueLabel(l.label);
+        const name = l.kind ? t('color.kind.' + l.kind) : ST.colorLegend.look === 'white' ? t('color.look.white') : l.none ? t(ST.colorLegend.kind === 'scale' ? 'color.scale.none' : 'color.none') : l.outside ? t('color.scheme.outside', { n: typeof l.other === 'number' ? l.other : l.count }) : l.other ? t('color.other', { n: l.other }) : valueLabel(l.label);
         const pick = el('input', { type: 'color', className: 'bc-sw-pick', value: l.color, 'aria-label': t('color.scheme.pick', { value: name }), 'data-legend-color': String(i) });
         pick.addEventListener('change', () => recolor(i, pick.value));
         return el('li', { className: l.count ? '' : 'is-empty' }, pick,
@@ -172,8 +174,25 @@ export function mountColorBy(ctx) {
     renderColor();
     if (!quiet) status(t('color.done', { field: fieldLabel(f), n: c.legend.filter((l) => !l.none).length }));
   }
+  /**
+   * MW.350: a number scale (scale-color.js scaleBy) over rooms: the loads panel hands it in. Rooms are hidden volumes, so Spaces is switched on
+   * for the time it shows and the fabric is drawn see-through; Off puts both back. `rooms` = the keys of every room (with or without a value).
+   */
+  function applyScale(c, { rooms = [], what = '' } = {}) {
+    ST.colorField = 'scale:loads'; ST.colorScheme = null; ST.colorLegend = { ...c, what }; ST.picked = new Set();
+    if (ST.viewer && !ST.viewer.spacesOn) { ST.scaleSpaces = true; ST.viewer.setSpacesVisible(true); document.querySelector('[data-toggle="spaces"]')?.setAttribute('aria-pressed', 'true'); }
+    if (ST.viewer && rooms.length) { ST.viewer.vis.isolate(rooms, { ghost: true }); ST.viewer.applyVisibility(); ctx.treeView?.sync(); syncVis(); }
+    paint(c.colorOf);
+    renderColor();
+  }
   function colorOff() {
+    const wasScale = ST.colorField === 'scale:loads';
     ST.colorField = ''; ST.colorLegend = null; ST.picked = new Set(); ST.colorScheme = null;
+    if (wasScale && ST.viewer) {
+      ST.viewer.vis.showAll(); ST.viewer.applyVisibility(); ctx.treeView?.sync(); syncVis();
+      if (ST.scaleSpaces) { ST.scaleSpaces = false; ST.viewer.setSpacesVisible(false); document.querySelector('[data-toggle="spaces"]')?.setAttribute('aria-pressed', 'false'); }
+    }
+    window.dispatchEvent(new Event('bimcraft-scale-off'));
     paint(null);
     keep3d();
     renderColor();
@@ -188,7 +207,7 @@ export function mountColorBy(ctx) {
     ctx.treeView.sync();
     syncVis();
     renderColor();
-    status(t('color.isolated', { n: keys.length, value: l.kind ? t('color.kind.' + l.kind) : ST.colorLegend.look === 'white' ? t('color.look.white') : l.none ? t('color.none') : l.other ? t('color.other', { n: l.other }) : valueLabel(l.label) }));
+    status(t('color.isolated', { n: keys.length, value: l.kind ? t('color.kind.' + l.kind) : ST.colorLegend.look === 'white' ? t('color.look.white') : l.none ? t(ST.colorLegend.kind === 'scale' ? 'color.scale.none' : 'color.none') : l.other ? t('color.other', { n: l.other }) : valueLabel(l.label) }));
   }
 
   /** A saved look comes back with the model (view-looks-ui.js): no write, no status line. */
@@ -205,5 +224,5 @@ export function mountColorBy(ctx) {
     renderColor();
     return true;
   }
-  return { theme, index, fieldLabel, renderColor, recolor, openScheme, applyColor, colorOff, restore };
+  return { theme, index, fieldLabel, renderColor, recolor, openScheme, applyColor, colorOff, restore, applyScale };
 }

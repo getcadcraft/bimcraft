@@ -189,6 +189,7 @@
   "lowvolt.read.none": "nie sprawdzono względem normy",
   "lowvolt.read.secondary": "odczytano w opracowaniu, które go cytuje, a nie w normie",
   "lowvolt.read.primary": "odczytano w normie",
+  "lowvolt.read.standard": "odczytano w normie",
   "lowvolt.col.board": "Rozdzielnica",
   "lowvolt.col.number": "Nr",
   "lowvolt.col.name": "Obwód",

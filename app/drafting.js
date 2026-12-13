@@ -56,7 +56,9 @@ const MAX_STROKES = 30000;   // a pattern far too fine for its region gets coars
 const refuse = (key) => { throw Object.assign(new Error(key), { key }); };
 const VIEW_RE = /^(plan|rcp):[0-9A-Za-z_$]{22}$|^callout:callout-\d+$|^drafting:drafting-\d+$/;
 export const isViewKey = (v) => VIEW_RE.test(String(v || ''));
-const kindOf = (k) => (k === 'hatch' || k === 'mask' || k === 'arc' || k === 'circle' ? k : 'lines');
+const kindOf = (k) => (k === 'hatch' || k === 'mask' || k === 'arc' || k === 'circle' || k === 'piece' ? k : 'lines');
+/** MW.562 lane 2: drafting-pieces.js puts its shape maker here (the curves a placed piece is written as, for other programs). */
+export const pieceHook = { shape: null };
 
 // ------------------------------------------------------------------------------------------------------ MW.562 arcs, circles
 /** An arc is kept as an IfcTrimmedCurve on an IfcCircle (counter-clockwise from its start to its end point), a circle as the
@@ -116,6 +118,11 @@ export function readDrafting(w) {
     if (!ps) continue;
     const a = w.api.GetLine(w.mid, id, false);
     const d = { id, guid: val(a.GlobalId), storey: so.get(id) ?? null, view: String(ps.View || ''), kind: kindOf(ps.Kind), edge: ps.Edge !== false && ps.Edge !== 'F', order: Number(ps.Order) || 0, pattern: PATTERN_KEYS.includes(ps.Pattern) ? ps.Pattern : 'diagonal', scale: scaleOf(ps.PatternScale), pts: [], closed: false, holes: [] };
+    if (d.kind === 'piece') {   // MW.562: a placed detail piece: where it stands is in its property set, what it draws is in drafting-pieces.js
+      d.piece = String(ps.Piece || ''); d.x = Number(ps.X) || 0; d.y = Number(ps.Y) || 0; d.angle = Number(ps.Angle) || 0; d.mirror = ps.Mirror === true || ps.Mirror === 'T'; d.pts = [[d.x, d.y], [d.x, d.y]];
+      out.push(d);
+      continue;
+    }
     const curve = (h) => {
       const pl = h ? w.api.GetLine(w.mid, h, false) : null, pts = [];
       for (const ph of pl?.Points || []) { const p = w.api.GetLine(w.mid, ph.value, false); const c = (p?.Coordinates || []).map((v) => Number(val(v)) * w.unitMm); pts.push([c[0], c[1]]); }
@@ -188,6 +195,11 @@ function maskStyle(w) {
   return w.v4 ? w.make('IFCFILLAREASTYLE', w.L(name), styles, null) : w.make('IFCFILLAREASTYLE', w.L(name), styles);
 }
 function writeShape(w, id, d) {
+  if (d.kind === 'piece') {   // MW.562: the piece's curves, so other programs see something (BimCraft draws the piece itself)
+    const lines = (pieceHook.shape?.(w, d) || []).filter((l) => l.length >= 2).slice(0, 4000);
+    if (lines.length) w.setShape(id, [w.rep('foot', 'Annotation', 'GeometricCurveSet', [w.make('IFCGEOMETRICCURVESET', lines.map((l) => w.H(w.polyline2(l, false))))])]);
+    return;
+  }
   if (d.kind === 'arc' || d.kind === 'circle') {
     const pt = (a) => w.H(w.point2mm(d.center[0] + d.radius * Math.cos(a * D2R), d.center[1] + d.radius * Math.sin(a * D2R)));
     const circ = w.make('IFCCIRCLE', w.H(w.make('IFCAXIS2PLACEMENT2D', w.H(w.point2mm(d.center[0], d.center[1])), null)), round(w.u(d.radius)));
@@ -203,6 +215,7 @@ function writeShape(w, id, d) {
 }
 function check(d) {
   const fine = d.view.startsWith('drafting:');   // MW.236: a detail is drawn small
+  if (d.kind === 'piece') return;
   if (d.kind === 'arc' || d.kind === 'circle') {   // MW.562: a radius under 1 mm (0.1 in a drafting view) or an arc of under a degree is no drawing
     if (!(d.radius >= (fine ? 0.1 : 1)) || (d.kind === 'arc' && !(d.a1 - d.a0 >= 1 && d.a1 - d.a0 <= 360 + 1e-9))) refuse('model.err.dr.short');
     return;
@@ -225,6 +238,11 @@ export function addDraftingIn(w, spec) {
   if (!isViewKey(d.view)) refuse('model.err.dr.view');
   const st = w.byGuid(spec.level);
   if (!st) refuse('model.err.nolevel');
+  if (kind === 'piece') {   // MW.562: a detail piece placed in this view: one item, its place and turn in the property set
+    const x = Number(spec.x), y = Number(spec.y);
+    if (!/^piece-\d+$/.test(String(spec.piece || '')) || !Number.isFinite(x) || !Number.isFinite(y)) refuse('model.err.dr.piece');
+    Object.assign(d, { piece: spec.piece, x, y, angle: Number.isFinite(+spec.angle) ? +spec.angle : 0, mirror: !!spec.mirror, pts: [[x, y], [x, y]] });
+  }
   if (round_) {   // MW.562
     const c = spec.center, r = Number(spec.radius), a0 = Number(spec.a0), a1 = kind === 'circle' ? 360 : Number(spec.a1);
     if (!Array.isArray(c) || !Number.isFinite(+c[0]) || !Number.isFinite(+c[1]) || !(r > 0)) refuse('model.err.dr.short');
@@ -233,17 +251,17 @@ export function addDraftingIn(w, spec) {
     d.pts = arcPoints(d.center, r, d.a0, d.a1); d.closed = kind === 'circle'; if (d.closed) d.pts.pop();
   }
   if (!round_ && d.closed && d.pts.length > 2) { const a = d.pts[0], b = d.pts[d.pts.length - 1]; if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.5) d.pts.pop(); }
-  check(d);
+  if (kind !== 'piece') check(d);
   // above whatever was brought to the front before: only a view that has an order of its own writes one
   let order = Number.isFinite(spec.order) ? Math.round(spec.order) : null;
   if (order === null) { const top = readDrafting(w).reduce((m, x) => (x.view === d.view && x.order > m ? x.order : m), 0); order = top > 0 ? top + 1 : 0; }
   if (!guid) guid = val(w.guid());
   const sl = w.api.GetLine(w.mid, st, false);
-  const id = w.make('IFCANNOTATION', guid, w.ownerHistory(), w.L(kind === 'hatch' ? 'Hatch region' : kind === 'mask' ? 'Masking region' : kind === 'arc' ? 'Drafting arc' : kind === 'circle' ? 'Drafting circle' : 'Drafting line'), null, w.L(OBJECT_TYPE), w.H(w.placeAt(sl.ObjectPlacement.value, 0, 0, 0, 0)), null, ...(/^IFC4X3/i.test(w.schema || '') ? ['USERDEFINED'] : []));   // i18n-ignore: IFC Name / ObjectType (IFC4X3 adds PredefinedType)
+  const id = w.make('IFCANNOTATION', guid, w.ownerHistory(), w.L(kind === 'hatch' ? 'Hatch region' : kind === 'mask' ? 'Masking region' : kind === 'arc' ? 'Drafting arc' : kind === 'circle' ? 'Drafting circle' : kind === 'piece' ? 'Detail piece' : 'Drafting line'), null, w.L(OBJECT_TYPE), w.H(w.placeAt(sl.ObjectPlacement.value, 0, 0, 0, 0)), null, ...(/^IFC4X3/i.test(w.schema || '') ? ['USERDEFINED'] : []));   // i18n-ignore: IFC Name / ObjectType (IFC4X3 adds PredefinedType)
   w.noteGuid(guid, id);
   writeShape(w, id, d);
   w.contain(id, st);
-  w.upsertPset(id, DRAFT_PSET, [['View', 'IFCLABEL', d.view], ['Kind', 'IFCLABEL', kind], ['Pattern', 'IFCLABEL', kind === 'hatch' ? d.pattern : ''], ['PatternScale', 'IFCREAL', kind === 'hatch' ? round(d.scale, 3) : 1], ...(kind === 'mask' ? [['Edge', 'IFCBOOLEAN', spec.edge !== false]] : []), ...(order ? [['Order', 'IFCINTEGER', order]] : [])]);
+  w.upsertPset(id, DRAFT_PSET, [['View', 'IFCLABEL', d.view], ['Kind', 'IFCLABEL', kind], ['Pattern', 'IFCLABEL', kind === 'hatch' ? d.pattern : ''], ['PatternScale', 'IFCREAL', kind === 'hatch' ? round(d.scale, 3) : 1], ...(kind === 'mask' ? [['Edge', 'IFCBOOLEAN', spec.edge !== false]] : []), ...(kind === 'piece' ? [['Piece', 'IFCLABEL', d.piece], ['X', 'IFCREAL', round(d.x, 3)], ['Y', 'IFCREAL', round(d.y, 3)], ['Angle', 'IFCREAL', round(d.angle, 4)], ['Mirror', 'IFCBOOLEAN', d.mirror]] : []), ...(order ? [['Order', 'IFCINTEGER', order]] : [])]);
   return { id, ids: [id], made: new Map([[guid, id]]), guid };
 }
 export function addDrafting(spec) {
@@ -257,6 +275,11 @@ export function changeDrafting(guids, ch) {
     const list = findAll(w, guids);
     if (C.pattern !== undefined && !PATTERN_KEYS.includes(C.pattern)) refuse('model.err.dr.pattern');
     for (const d of list) {
+      if (d.kind === 'piece' && (C.angle !== undefined || C.mirror !== undefined)) {   // MW.562: turn or mirror a placed piece
+        const nd = { ...d, angle: C.angle !== undefined && Number.isFinite(+C.angle) ? +C.angle : d.angle, mirror: C.mirror !== undefined ? !!C.mirror : d.mirror };
+        writeShape(w, d.id, nd);
+        w.upsertPset(d.id, DRAFT_PSET, [['Angle', 'IFCREAL', round(nd.angle, 4)], ['Mirror', 'IFCBOOLEAN', nd.mirror]]);
+      }
       if (d.kind === 'mask' && C.edge !== undefined) w.upsertPset(d.id, DRAFT_PSET, [['Edge', 'IFCBOOLEAN', !!C.edge]]);
       if (d.kind !== 'hatch') continue;
       const nd = { ...d, pattern: C.pattern ?? d.pattern, scale: C.scale !== undefined ? scaleOf(C.scale) : d.scale };
@@ -285,7 +308,11 @@ export function moveDrafting(guids, dx, dy) {
     if (!Number.isFinite(dx) || !Number.isFinite(dy)) refuse('model.err.length');
     const list = findAll(w, guids);
     const mv = (pts) => pts.map(([x, y]) => [x + dx, y + dy]);
-    for (const d of list) writeShape(w, d.id, { ...d, pts: mv(d.pts), holes: d.holes.map(mv), ...(d.center ? { center: [d.center[0] + dx, d.center[1] + dy] } : {}) });
+    for (const d of list) if (d.kind === 'piece') {   // MW.562
+      const nd = { ...d, x: d.x + dx, y: d.y + dy, pts: mv(d.pts) };
+      writeShape(w, d.id, nd);
+      w.upsertPset(d.id, DRAFT_PSET, [['X', 'IFCREAL', round(nd.x, 3)], ['Y', 'IFCREAL', round(nd.y, 3)]]);
+    } else writeShape(w, d.id, { ...d, pts: mv(d.pts), holes: d.holes.map(mv), ...(d.center ? { center: [d.center[0] + dx, d.center[1] + dy] } : {}) });
     return { id: list[0].id, ids: list.map((d) => d.id) };
   });
 }

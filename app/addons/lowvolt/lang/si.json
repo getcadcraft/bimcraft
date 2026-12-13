@@ -189,6 +189,7 @@
   "lowvolt.read.none": "ප්‍රමිතියට එරෙහිව පරීක්ෂා කර නැත",
   "lowvolt.read.secondary": "එය උපුටා දක්වන පත්‍රිකාවක කියවන ලදී, ප්‍රමිතියෙන් නොවේ",
   "lowvolt.read.primary": "ප්‍රමිතියෙන් කියවන ලදී",
+  "lowvolt.read.standard": "ප්‍රමිතියෙන් කියවන ලදී",
   "lowvolt.col.board": "පුවරුව",
   "lowvolt.col.number": "අංකය",
   "lowvolt.col.name": "පරිපථය",

@@ -3,6 +3,7 @@
   "@name": "Hrvatski",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX i PWS",
+  "open": "Anycubic PWMX i PWS datoteke",
   "opt.flip": "Zrcali sliku",
   "opt.flip.off": "Ne",
   "opt.flip.on": "Da, lijevo na desno",

@@ -19,11 +19,13 @@
  * makeTakeoff) gets them through `takeoffExtra`. Test hook: window.bimcraftMep = { state, api }.
  * 0.7 LC.9 (session `mep-07`): equipment (mep/equip-ui.js, mounted here). A run started or ended on an equipment port snaps to
  * it, takes its size and system (at its start) and is fixed to it (`ends`), so it follows the equipment when it moves.
+ * FX.1078 (mep/pipes-3d-ui.js, pipes-3d.js, connect-ports.js, port-material.js): the same tools work in the 3D view (pointer snaps to ports, run ends and
+ * lines; V = a vertical leg; grips on a picked run; C = connect two ports with a proposed square route); a port or connector may name the pipe material.
  */
 import { gasSettings, calcGas } from './mep-calc.js';   // MW.452: the gas table on schedules and sheets
 import { gasPipeTable } from './mep/gas-table.js';
-import { inlineFits, readRuns, placeRun, changeRun, removeRuns, addValve, removeValve, replaceValve, mepLayout, planLayout, sectionOf, runVertices, runDefaults, drainMinimum, along, runLength, readFixturePorts, drainPlan, sizeDrains, planReslope, reslopeDrains,
-  PIPE_SYSTEMS, DUCT_SYSTEMS, VALVE_KINDS, DUCT_SHAPES, DUCT_TYPES, ductTypeOf, ductTypeFields, systemLabel, pipeForFlow, ductForFlow, ductLoss, runSchedules } from './mep-model.js';
+import { inlineFits, readRuns, placeRun, changeRun, setRunSlope, removeRuns, addValve, removeValve, replaceValve, mepLayout, planLayout, sectionOf, runVertices, runDefaults, drainMinimum, along, runLength, readFixturePorts, drainPlan, sizeDrains, planReslope, reslopeDrains,
+  PIPE_SYSTEMS, DUCT_SYSTEMS, VALVE_KINDS, DUCT_SHAPES, DUCT_TYPES, ductTypeOf, ductTypeFields, systemLabel, systemColor, SYSTEM_LOOK, pipeForFlow, ductForFlow, ductLoss, runSchedules } from './mep-model.js';
 import { MATERIALS, CLASSES, DEFAULT_CLASS, sizesFor, pipeSize, standardOf, stdFor, projectStandard, setProjectStandard, PLUMBING_STANDARDS, BR_MAX_VELOCITY } from './mep/pipes.js';
 import { readModelStandard, saveModelStandard } from './mep/standard.js';   // 0.8 SU.955 (mep-08)
 import { ModelWriter } from './model-write.js';
@@ -33,6 +35,7 @@ import { el } from './ui-util.js';
 import { withSlope, withEndHeights, endHeights } from './mep/slope.js';   // MW.327: a fall on any run
 import { mountEquipment } from './mep/equip-ui.js';
 import { mountUnderfloor } from './mep/ufh-ui.js';   // FX.889: underfloor heating loops
+import { mountSystems } from './systems-ui.js';   // MW.499
 import { mountPcf } from './mep/pcf-ui.js';   // 0.8 IND.4: PCF in and out
 import { spooled, sheetsFor, readSpools, ductCutListOf, csvOf, SPOOL_DEFAULT_MAX, DUCT_PIECE_DEFAULT } from './mep/spools.js';
 import { spoolPdf, spoolCsvRows } from './mep/spool-sheet.js';
@@ -44,6 +47,10 @@ import { modelFamilies, familyById, inlineFrame, sizeFits } from './mep/oem-fami
 import { mountOemFamilies } from './mep/oem-families-ui.js';
 import './mep/equip-more.js';
 import { equipmentSchedule } from './mep/equipment.js';
+import { applyMaterial } from './mep/port-material.js';   // FX.1078
+import { systemsFit, joinAny, setJoinAny, refusal } from './mep/system-fit.js';   // FX.1078: only like joins like
+import { fanPorts, hitFan, tickOf } from './mep/port-fan.js';   // FX.1078: ports on one spot are drawn apart on the plan
+import { mountPipes3d } from './mep/pipes-3d-ui.js';   // FX.1078: draw and edit runs in the 3D view
 import { mountFrom2d } from './mep/from2d-ui.js';   // sg-2461: Build 3D from a CadCraft MEP drawing
 
 const IN = 25.4;
@@ -72,12 +79,12 @@ export function mountMep(modelUi) {
   const R = {
     runs: [], lay: new Map(),   // storey → mepLayout result (per refresh)
     fix: [],                    // ports of elements placed from families (readFixturePorts)
-    pts: [], hover: null, snapRun: null, valveHover: null, snapPort: null, ends: [null, null],
+    pts: [], hover: null, refused: null, markAt: null, snapRun: null, valveHover: null, snapPort: null, ends: [null, null],
     pipe: { ...runDefaults('pipe', 'cw'), z: 2438.4, slopeAuto: true },
     duct: { ...runDefaults('duct', 'supply'), z: 2600, flow: 0, rate: 0 },
     valve: 'gate',
   };
-  let A = null, EQ = null;
+  let A = null, EQ = null, P3 = null, SY = null;
   const t = (...a) => A.t(...a);
   const W = () => new ModelWriter(A.ed().W, A.ed().api, A.ed().mid);
   const L = (mm) => fmtLen(mm, A.units());
@@ -133,36 +140,66 @@ export function mountMep(modelUi) {
     return R.fix.filter((q) => q.domain === kind && !q.connected).map((q) => ({ ...q, zAbs: q.p[2] + elevOf(q.storey) })).filter((q) => q.zAbs >= g.lo && q.zAbs <= g.hi)
       .map((q) => ({ ...q, z: q.zAbs - elevOf(A.S.level) }));
   }
-  /** Snap: an element's connector, the Wall tool's snapping, then another run's corner or line (its height comes too). */
+  /** FX.1078: the plan's marks of the free connectors: where each is drawn (fanned apart when connectors of one piece share a spot), by id. */
+  function fixFan(list) {
+    if (!R.fanUnit) { let px = 0; try { px = A.pv()?.pxToMm(7) || 0; } catch { px = 0; } R.fanUnit = Math.max(40, px); }   // set again at every drawing (scene)
+    return fanPorts(list.map((q) => ({ id: q.id, owner: q.owner, at: [q.p[0], q.p[1]], z: q.z })), R.fanUnit);
+  }
+  /** Why a thing of system `theirs` may not join the run being drawn (text), or null when it fits (FX.1078). A port a run STARTS on is never refused: the run takes its system. */
+  function misfit(theirs, what, sys = opts().system, starting = !R.pts.length) {
+    if (joinAny() || !theirs || (what === 'port' && starting)) return null;
+    return systemsFit(kindNow(), sys, theirs) ? null : refusal(kindNow(), theirs, sys, what, t, systemLabel);
+  }
+  /** The words for a connector of a family (name, system, size, height). */
+  const fixWords = (q) => t('mep.p3.portinfo', { name: q.key || q.fixture || t('fam.conn.' + q.domain), sys: systemLabel(q.domain, q.system), size: q.domain === 'pipe' ? (imperial() ? '' : 'DN') + Math.round(q.size) : 'Ø' + L(q.size), z: L(q.z) });   // i18n-ignore: size marks
+  /** Snap: an element's connector, the Wall tool's snapping, then another run's corner or line (its height comes too). A port or run of a system that does not fit the run is not snapped to: R.refused says why and a click there does nothing. */
   function at(p, e) {
     const last = R.pts.length ? R.pts[R.pts.length - 1] : null;
     const s = A.snapFrom(p, e, last);
-    R.snapRun = null; R.snapPort = null;
-    const tol = A.pv().pxToMm(12);
-    // 0.7: an equipment port of this kind (its height comes too)
-    const sp = EQ?.portSnap(p, kindNow(), tol);
-    if (sp) { R.snapPort = sp; return [sp.port.at[0], sp.port.at[1]]; }
-    for (const q of portsHere(kindNow())) if (Math.hypot(q.p[0] - p[0], q.p[1] - p[1]) <= tol) { R.snapRun = { port: q, z: q.z, kind: 'end' }; return [q.p[0], q.p[1]]; }
+    R.snapRun = null; R.snapPort = null; R.refused = null; R.markAt = null;
+    const tol = A.pv().pxToMm(12), kind = kindNow();
+    // 0.7: an equipment port of this kind (its height comes too); a fanned port answers to its mark
+    const sp = EQ?.portSnap(p, kind, tol);
+    if (sp) {
+      const why = misfit(sp.port.system, 'port');
+      if (why) { R.refused = why; return s.p; }
+      R.snapPort = sp; R.markAt = sp.mark; return [sp.port.at[0], sp.port.at[1]];
+    }
+    const here = portsHere(kind), F = fixFan(here), hit = hitFan(F, p, tol), q0 = hit != null ? here.find((q) => q.id === hit) : null;
+    if (q0) {
+      const why = misfit(q0.system, 'port');
+      if (why) { R.refused = why; return s.p; }
+      R.snapRun = { port: q0, z: q0.z, kind: 'end' }; R.markAt = F.get(q0.id).at; return [q0.p[0], q0.p[1]];
+    }
     // a run's corner or end
     for (const r of R.runs) {
-      if (r.kind !== kindNow() || !visible(r)) continue;
-      for (const v of r.verts) if (Math.hypot(v[0] - p[0], v[1] - p[1]) <= tol) { R.snapRun = { r, z: v[2] + elevOf(r.storey) - elevOf(A.S.level), kind: 'end' }; return [v[0], v[1]]; }
+      if (r.kind !== kind || !visible(r)) continue;
+      for (const v of r.verts) if (Math.hypot(v[0] - p[0], v[1] - p[1]) <= tol) {
+        const why = misfit(r.system, 'run');
+        if (why) { R.refused = why; return s.p; }
+        R.snapRun = { r, z: v[2] + elevOf(r.storey) - elevOf(A.S.level), kind: 'end' }; return [v[0], v[1]];
+      }
     }
     if (s.kind === 'end' || s.kind === 'grid') return s.p;
-    const n = runNear(p, kindNow(), tol);
-    if (n) { R.snapRun = { r: n.r, z: zAt(n.r, n.a), kind: 'mid' }; return [n.a.at[0], n.a.at[1]]; }
+    const n = runNear(p, kind, tol);
+    if (n) {
+      const why = misfit(n.r.system, 'run');
+      if (why) { R.refused = why; return s.p; }
+      R.snapRun = { r: n.r, z: zAt(n.r, n.a), kind: 'mid' }; return [n.a.at[0], n.a.at[1]];
+    }
     return s.p;
   }
   function addPoint(q) {
     const o = opts();
     if (R.snapPort) {
       const sp = R.snapPort, z = sp.port.at[2], fix = { eq: sp.eq.guid, port: sp.port.name };
-      if (!R.pts.length) { takeFromPort(sp.port); opts().z = z; R.pts.push([q[0], q[1], z]); R.ends = [fix, null]; bindRows(); return; }
+      if (!R.pts.length) { takeFromPort(sp.port); opts().z = z; R.pts.push([q[0], q[1], z]); R.ends = [fix, null]; bindRows(); A.host.status(t('mep.p3.what.start') + ': ' + EQ.portWords(sp.port)); return; }
       const lastZ = R.pts[R.pts.length - 1][2];
       if (Math.abs(lastZ - z) > 1) R.pts.push([q[0], q[1], lastZ]);
       R.pts.push([q[0], q[1], z]);
       R.ends[1] = fix;
       finish();
+      A.host.status(t('mep.p3.what.end') + ': ' + EQ.portWords(sp.port));
       return;
     }
     if (R.snapRun?.port) {
@@ -173,12 +210,14 @@ export function mountMep(modelUi) {
         R.pts.push([q[0], q[1], c.z]);
         if (vertical && Math.abs(o.z - c.z) > 1) R.pts.push([q[0], q[1], o.z]);
         bindRows();
+        A.host.status(t('mep.p3.what.start') + ': ' + fixWords(c));
         return;
       }
       const lastZ = R.pts[R.pts.length - 1][2];
       if (Math.abs(lastZ - c.z) > 1) R.pts.push([q[0], q[1], lastZ]);
       R.pts.push([q[0], q[1], c.z]);
       finish();
+      A.host.status(t('mep.p3.what.end') + ': ' + fixWords(c));
       return;
     }
     if (R.snapRun) {
@@ -200,6 +239,7 @@ export function mountMep(modelUi) {
       const P = R.pipe, sys = PIPE_SYSTEMS[port.system] ? port.system : P.system;
       const d = runDefaults('pipe', sys, port.nominal);
       Object.assign(P, { system: d.system, mat: d.mat, cls: d.cls });
+      applyMaterial(P, port.mat);   // FX.1078: the port may name its own pipe material
       const sizes = sizesFor(P.mat, P.cls);
       P.size = sizes.includes(port.nominal) ? port.nominal : sizes.reduce((b, s) => (Math.abs((pipeSize(P.mat, P.cls, s)?.od || 0) * IN - port.size) < Math.abs((pipeSize(P.mat, P.cls, b)?.od || 0) * IN - port.size) ? s : b), sizes[0]);
       if (P.slopeAuto) P.slope = drainMinimum(P) || 0;
@@ -217,6 +257,7 @@ export function mountMep(modelUi) {
     if (c.domain === 'pipe') {
       const P = R.pipe;
       if (PIPE_SYSTEMS[c.system] && c.system !== P.system) { const d = runDefaults('pipe', c.system, undefined, stdFor(P.mat)); Object.assign(P, { system: d.system, mat: d.mat, cls: d.cls }); }
+      applyMaterial(P, c.mat);   // FX.1078: a family connector may name its own pipe material
       // by nominal size (a table's keys are not in size order: "1", "2" come before "1/2")
       const sizes = sizesFor(P.mat, P.cls).map((s) => ({ s, p: pipeSize(P.mat, P.cls, s) })).filter((x) => x.p).map((x) => ({ ...x, dn: x.p.dn ?? x.p.nps * IN })).sort((a, b) => a.dn - b.dn);
       const pick = sizes.find((x) => x.dn >= c.size - 0.5) || sizes.at(-1);
@@ -249,6 +290,7 @@ export function mountMep(modelUi) {
   }
   function visible(r) {
     if (!r.sec || !r.verts.length) return false;
+    if (SY?.isolated && !SY.isolated(r.parts)) return false;   // MW.499: the Systems browser's Isolate
     const g = rangeHere();
     if ([...g.hidden].some((c) => c.toLowerCase() === (r.kind === 'pipe' ? 'ifcpipesegment' : 'ifcductsegment'))) return false;
     const e = elevOf(r.storey), zs = r.verts.map((v) => v[2] + e);
@@ -308,13 +350,14 @@ export function mountMep(modelUi) {
   }
   function scene(sc) {
     const k = A.kb();
+    R.fanUnit = 0;   // FX.1078: the marks of connectors take the mark size of this drawing's zoom
     shortMarks(sc);
     for (const r of R.runs) {
       if (!visible(r)) continue;
       const parts = partsOf(r), sec = r.sec;
       const single = sec.kind === 'pipe' && sec.od < SINGLE_UNDER;
       const half = (s) => (s.kind === 'pipe' ? s.od / 2 : s.w / 2);
-      const color = (r.kind === 'pipe' ? PIPE_SYSTEMS[r.system] : DUCT_SYSTEMS[r.system])?.token || '--ink';
+      const color = systemColor(r.kind, r.system) || (r.kind === 'pipe' ? PIPE_SYSTEMS[r.system] : DUCT_SYSTEMS[r.system])?.token || '--ink';   // MW.499: a colour the system's record carries
       let longest = null;
       const g = rangeHere(), e0 = elevOf(r.storey);
       parts.forEach((p, i) => {
@@ -394,7 +437,7 @@ export function mountMep(modelUi) {
       // the run's label: size and system, and a drain's fall
       if (longest && longest.l > 300) {
         const p = longest.p, m = [(p.a[0] + p.b[0]) / 2, (p.a[1] + p.b[1]) / 2], n = [-p.d[1], p.d[0]], nl = Math.hypot(n[0], n[1]) || 1, off = Math.max(half(sec), 40) + A.pv().pxToMm(10);
-        const lines = [sizeLabel(sec) + ' ' + t('mep.abbr.' + r.system)];
+        const lines = [sizeLabel(sec) + ' ' + (SYSTEM_LOOK.get(r.kind + ':' + r.system)?.name || t('mep.abbr.' + r.system))];   // MW.499: a renamed system's own name
         if (r.slope > 0) lines.push(t('mep.fall', { slope: fmtSlope(r.slope, A.units()) }));
         (sc.rooms ||= []).push({ key: longest.key, label: lines, at: [m[0] + n[0] / nl * off, m[1] + n[1] / nl * off] });
         // the fall's arrow along the flow
@@ -506,7 +549,7 @@ export function mountMep(modelUi) {
     const r = R.runs.find((x) => x.guid === items[0].guid);
     if (!r) return null;
     const meta = { label: t(r.kind === 'duct' ? 'mep.run.duct' : 'mep.run.pipe'), verb: t('model.verb.changed'), reselect: partKeys(r.guid) };
-    const run = (ch) => commit(changeRun(r.guid, ch), meta);
+    const run = (ch) => commit(ch.slopeChange ? setRunSlope(r.guid, ch.slopeChange) : changeRun(r.guid, ch), meta);
     kit.field(t('mep.system'), kit.select(sysList(r.kind), r.system, 'data-mp-mepsys', (v) => run(r.kind === 'pipe' ? { system: v, slope: r.slope || (PIPE_SYSTEMS[v]?.drain ? drainMinimum({ ...r, system: v }) || 0 : 0) } : { system: v })));
     if (r.kind === 'pipe') {
       // a material's nearest size by outside diameter when the run changes table or spec (0.9.1: specs name their sizes their own way)
@@ -517,7 +560,7 @@ export function mountMep(modelUi) {
       else if (rsp) kit.rows.push(el('dt', {}, t('mep.spec.one')), el('dd', { className: 'bc-muted', 'data-mp-mepspec': '' }, [rsp.standard, rsp.material, t('mep.spec.joint.' + rsp.joint)].filter(Boolean).join(' · ') + ' · ' + t('mep.spec.wall', { od: r.sec ? Math.round(r.sec.od * 100) / 100 : '', wall: r.sec ? Math.round(r.sec.wall * 100) / 100 : '', id: r.sec ? Math.round(r.sec.id * 100) / 100 : '' }) + (rsp.check ? ' ' + t('mep.spec.check.short') : '')));
       kit.field(t('mep.size'), kit.select(pipeSizes(r), r.size, 'data-mp-mepsize', (v) => run({ size: v })));
       const sl = el('input', { type: 'text', className: 'bc-input bc-num', value: fmtSlope(r.slope, A.units()), 'data-mp-mepslope': '', size: 8 });
-      sl.addEventListener('change', () => { const v = parseSlope(sl.value); if (Number.isFinite(v) && v >= 0 && v < 0.2) run({ slope: v, points: withSlope(r.points, v, R.slopeFrom || 'first', r.slope || 0) }); else { A.host.status(t('mep.err.slope'), true); sl.value = fmtSlope(r.slope, A.units()); } });
+      sl.addEventListener('change', () => { const v = parseSlope(sl.value); if (Number.isFinite(v) && v >= 0 && v < 0.2) run({ slopeChange: { slope: v, from: R.slopeFrom || 'first' } }); else { A.host.status(t('mep.err.slope'), true); sl.value = fmtSlope(r.slope, A.units()); } });
       kit.field(t('mep.slope'), sl);
       const min = drainMinimum(r);
       if (min !== null) kit.rows.push(el('dt', {}, ''), el('dd', { className: r.slope + 1e-9 < min ? 'bc-input-err' : 'bc-muted', 'data-mp-mepmin': '' }, t(r.slope + 1e-9 < min ? 'mep.slope.under' : 'mep.slope.min', { min: fmtSlope(min, A.units()) })));
@@ -627,11 +670,11 @@ export function mountMep(modelUi) {
   function slopeRows(r, kit, run) {
     if (r.kind !== 'pipe') {
       const sl = el('input', { type: 'text', className: 'bc-input bc-num', value: fmtSlope(r.slope, A.units()), 'data-mp-mepslope': '', size: 8 });
-      sl.addEventListener('change', () => { const v = parseSlope(sl.value); if (Number.isFinite(v) && v >= 0 && v < 0.2) run({ slope: v, points: withSlope(r.points, v, R.slopeFrom || 'first', r.slope || 0) }); else { A.host.status(t('mep.err.slope'), true); sl.value = fmtSlope(r.slope, A.units()); } });
+      sl.addEventListener('change', () => { const v = parseSlope(sl.value); if (Number.isFinite(v) && v >= 0 && v < 0.2) run({ slopeChange: { slope: v, from: R.slopeFrom || 'first' } }); else { A.host.status(t('mep.err.slope'), true); sl.value = fmtSlope(r.slope, A.units()); } });
       kit.field(t('mep.slope'), sl);
     }
     const e = endHeights(r.points, r.slope || 0);
-    const setEnds = (first, last) => { const o = withEndHeights(r.points, first, last); if (!o || o.slope >= 0.2) { A.host.status(t('mep.err.endheights'), true); bindRows(); return; } run(o); };
+    const setEnds = (first, last) => run({ slopeChange: { first, last } });   // MW.618: the runs joined to an end that moves go with it (setRunSlope)
     kit.field(t('mep.endheight.first'), kit.lenInput(e.first, 'data-mp-mepzfirst', (mm) => setEnds(mm, e.last), { any: true }));
     kit.field(t('mep.endheight.last'), kit.lenInput(e.last, 'data-mp-mepzlast', (mm) => setEnds(e.first, mm), { any: true }));
     kit.field(t('mep.slopefrom'), kit.select([['first', t('mep.slopefrom.first')], ['last', t('mep.slopefrom.last')], ['middle', t('mep.slopefrom.middle')]], R.slopeFrom || 'first', 'data-mp-mepslopefrom', (v) => { R.slopeFrom = v; }));
@@ -775,6 +818,7 @@ export function mountMep(modelUi) {
         return;
       }
       const q = at(p, e);
+      if (R.refused) { A.host.status(t('mep.fit.refused', { why: R.refused }), true); return; }   // FX.1078: nothing is drawn or joined there
       if (R.pts.length && Math.hypot(q[0] - R.pts.at(-1)[0], q[1] - R.pts.at(-1)[1]) < 1 && !R.snapRun) return;
       addPoint(q);
       if (R.pts.length) hint(A.S.tool === 'duct' ? 'mep.hint.duct2' : 'mep.hint.pipe2');
@@ -782,13 +826,15 @@ export function mountMep(modelUi) {
     dbl() { if (A.S.tool !== 'valve' && A.S.tool !== 'weld') finish(); },
     key(e) {
       if (A.S.tool === 'valve' || A.S.tool === 'weld') return false;
+      if (P3?.key(e)) return true;   // FX.1078: V turns the next leg vertical in the 3D view
       if (e.key === 'Enter' && R.pts.length) { finish(); return true; }
-      if (e.key === 'Backspace' && R.pts.length) { R.pts.pop(); return true; }
+      if (e.key === 'Backspace' && R.pts.length) { R.pts.pop(); P3?.redraw(); return true; }
       return false;
     },
-    escape() { if (R.pts.length) { R.pts = []; R.ends = [null, null]; hint('mep.hint.' + A.S.tool); return true; } return false; },
-    toolChanged(name) { R.short = null; R.pts = []; R.ends = [null, null]; R.hover = null; R.valveHover = null; bindRows(); if (['pipe', 'duct', 'valve', 'weld'].includes(name)) { const m = A.root.querySelector('[data-res-tools]'); if (m?.open) m.open = false; } },
-    refresh() { syncStandard(); read(); bindRows(); },
+    escape() { if (P3?.escape()) return true; if (R.pts.length) { R.pts = []; R.ends = [null, null]; hint('mep.hint.' + A.S.tool); return true; } return false; },
+    toolChanged(name) { P3?.toolChanged(name); R.short = null; R.pts = []; R.ends = [null, null]; R.hover = null; R.valveHover = null; bindRows(); if (['pipe', 'duct', 'valve', 'weld'].includes(name)) { const m = A.root.querySelector('[data-res-tools]'); if (m?.open) m.open = false; } },
+    refresh() { syncStandard(); read(); bindRows(); P3?.refresh(); },
+    picked() { P3?.picked(); },
     ownKeys(set, k) { for (const r of R.runs) for (const p of r.parts) set.add(k + p); },
     snapCtx(ctx) { ctx.points = [...(ctx.points || []), ...R.runs.filter((r) => visible(r)).flatMap((r) => [r.verts[0], r.verts[r.verts.length - 1]].map((v) => [v[0], v[1]]))]; },
     scene,
@@ -798,7 +844,9 @@ export function mountMep(modelUi) {
         return;
       }
       if (!['pipe', 'duct'].includes(A.S.tool)) return;
-      for (const q of portsHere(kindNow())) o.points.push([q.p[0], q.p[1]]);
+      // FX.1078: the free connectors' marks, fanned apart when they share a spot (a tick to the true point); the one under the pointer is ringed
+      { const here = portsHere(kindNow()), F = fixFan(here); for (const q of here) { const f = F.get(q.id); o.points.push(f.at); if (f.fanned) o.lines.push(tickOf(f)); } }
+      if (R.markAt) { const [x, y] = R.markAt, h = A.pv().pxToMm(9); o.lines.push([x - h, y - h, x + h, y - h], [x + h, y - h, x + h, y + h], [x + h, y + h, x - h, y + h], [x - h, y + h, x - h, y - h]); }
       if (R.hover) o.snap = { p: R.hover, kind: R.snapRun || R.snapPort ? (R.snapRun?.kind === 'mid' ? 'mid' : 'end') : 'free' };
       if (R.pts.length) {
         const pts = R.hover ? [...R.pts.map((q) => [q[0], q[1]]), R.hover] : R.pts.map((q) => [q[0], q[1]]);
@@ -806,6 +854,10 @@ export function mountMep(modelUi) {
         for (const q of R.pts) o.points.push([q[0], q[1]]);
         if (R.hover) { const l = R.pts.at(-1); o.hud = { p: R.hover, text: L(Math.hypot(R.hover[0] - l[0], R.hover[1] - l[1])) + '\n' + t('mep.hud.z', { z: L(R.snapPort ? R.snapPort.port.at[2] : R.snapRun ? R.snapRun.z : opts().z) }) + (R.snapPort ? '\n' + t('mep.hud.port') : '') }; }
       } else if (R.hover) o.hud = { p: R.hover, text: t('mep.hud.start', { z: L(R.snapPort ? R.snapPort.port.at[2] : R.snapRun ? R.snapRun.z : opts().z) }) + (R.snapPort ? '\n' + t('mep.hud.port') : '') };
+      // FX.1078: the tag names the port under the pointer (its name or use, system, size, height); a refusal says why instead
+      if (o.hud && R.snapPort) o.hud.text += '\n' + EQ.portWords(R.snapPort.port);
+      else if (o.hud && R.snapRun?.port) o.hud.text += '\n' + fixWords(R.snapRun.port);
+      if (R.refused && R.hover) o.hud = { p: R.hover, text: R.refused };
     },
     pick(key) { const r = runOfKey(key); return r ? { kind: 'mep', guid: r.guid, label: t(r.kind === 'duct' ? 'mep.run.duct' : 'mep.run.pipe') } : null; },
     props,
@@ -818,8 +870,13 @@ export function mountMep(modelUi) {
   const schedSel = A.root.querySelector('[data-msched-kind]');
   if (schedSel && !schedSel.querySelector('option[value="pipes"]')) schedSel.append(el('option', { value: 'pipes' }, t('model.sch.pipes')), el('option', { value: 'ducts' }, t('model.sch.ducts')), el('option', { value: 'mepfit' }, t('model.sch.mepfit')), el('option', { value: 'mepeq' }, t('model.sch.mepeq')));
   if (typeof window !== 'undefined') window.bimcraftMep = { state: R, api: A, commit };   // for tests (commit: a change through the panel's own refusal handling, #1989)
+  // Settings > BimCraft > Join pipes of different systems (FX.1078; off by default)
+  for (const cb of document.querySelectorAll('[data-mep-joinany]')) { cb.checked = joinAny(); cb.addEventListener('change', () => { setJoinAny(cb.checked); A.host.status(t('mep.fit.setting') + ': ' + t(cb.checked ? 'mep.fit.on' : 'mep.fit.off')); }); }
+  P3 = mountPipes3d({ A, R, t, L, takeFromPort, opts, kindNow, addPoint, finish, commit, portsHere, visible, elevOf, runOfKey, partKeys, EQ: () => EQ, joinAny, misfit, fixWords, whyNot: (theirs, mine) => (joinAny() || systemsFit(kindNow(), mine, theirs) ? null : refusal(kindNow(), theirs, mine, 'port', t, systemLabel)), hint2: () => hint(A.S.tool === 'duct' ? 'mep.hint.duct2' : 'mep.hint.pipe2') });   // FX.1078
+  if (typeof window !== 'undefined') window.bimcraftPipes3d = P3;   // for tests
   EQ = mountEquipment(modelUi, { underfloor: mountUnderfloor(modelUi) });   // 0.7 LC.9: equipment with ports, the Connections check
   mountFrom2d(modelUi);
+  SY = mountSystems(modelUi, { runs: () => R.runs });   // MW.499: the Systems browser
   mountPipeSpecs(modelUi);        // 0.9.1 #1499: Build › Pipe specs…
   mountOemFamilies(modelUi, { changed: () => { const b = A.root.querySelector('[data-eq-fields]'); if (b) b.dataset.kind = ''; bindRows(); } });   // 0.9.1 #1499: Build › Families…
   const dcBtn = A.root.querySelector('[data-mep-ductcut]');

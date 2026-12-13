@@ -144,3 +144,12 @@ To edit with the keyboard alone: press {{key:Tab}} until a value is highlighted,
 ## When the working card is up
 
 While the working card is on screen, {{key:Esc}} does what its Stop button does: it stops that job (the newest card, if several are up). It does nothing to a card that has no Stop button, and a text box or a dialog that has the focus keeps its own {{key:Esc}}. Work that never opens the card is not covered.
+
+## Find a command: other words, pins, typing over the view
+
+{{key:Ctrl+K}} opens Find a command. Besides a command's own name it knows the words other programs use for it, such as "pad" or "pocket", and the line under the name says **matches: the word**. A match on the name itself always ranks first, and every word you type must still match. The word lists are a first guess from common usage and have not yet been checked with daily users of those programs.
+
+- **Pin** a command with the star on its row: up to six, shown first when the box is empty. Drag a pinned row, or press {{key:Alt+Up}} or {{key:Alt+Down}}, to reorder them. Pins are kept in this browser, for each app.
+- **Options** are behind the gear in the box. **Open by typing** (off by default): with the view focused and no box or command line waiting for typing, a letter opens the box with that letter. A single-key command of your key set always wins, so that letter still runs the command. **Open at the pointer** opens the box where the pointer is, kept inside the window. **Your own words** adds a word of yours for a command, and removes it again.
+
+Reading another program's shortcut or alias file is not built.

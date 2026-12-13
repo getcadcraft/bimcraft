@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "Wąż {tag} nie ma ciśnienia roboczego; sprawdzenie wytrzymałości nie zostało wykonane.",
   "fp3d.hose.overRated": "Wąż {tag} pracuje przy {work} bar, powyżej nominalnych {rated} bar.",
   "fp3d.hose.stroke": "Wąż {tag} ulega awarii, gdy siłownik jest w położeniu {where}: {why}.",
+  "fp3d.hose.strokebtn": "Sprawdź skok",
+  "fp3d.hose.stroketip": "Sprawdź ten wąż przy cylindrze wsuniętym, w połowie wysuniętym i w pełni wysuniętym.",
   "fp3d.hose.tooShort": "Wąż {tag} jest za krótki, by dosięgnąć: najkrótsza długość to {need} mm, a zamówiono {have} mm.",
   "fp3d.hose.twist": "Wąż {tag} jest skręcony: obie końcówki są obrócone względem siebie o {angle} stopni wokół węża.",
   "fp3d.hose.unknownFitting": "Końcówka \"{id}\" nie znajduje się w tabeli.",

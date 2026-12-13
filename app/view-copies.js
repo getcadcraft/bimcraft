@@ -28,6 +28,7 @@
  *   deleteCopy(id) → op   with its own drafting, dimensions and pens; copies linked to it are then listed as missing
  *   Errors: model.err.copy.of (no such view), model.err.copy.mode, model.err.copy.gone, model.err.copy.linked, model.err.co.name
  */
+import { cleanDisplay } from './view-display.js';   // MW.486
 import { op } from './model-ops.js';
 import { ids } from './ifc-util.js';
 import { readLevels } from './model-levels.js';
@@ -63,12 +64,13 @@ function cleanPlanRange(r, kind) {
     cut: fin(r?.cut, D.cut), top: fin(r?.top, 0), bottom: fin(r?.bottom, 0), depth: fin(r?.depth, D.depth), scale: Math.max(0, Math.min(10000, Math.round(fin(r?.scale, 0)))),
     ...cleanTurn(r), detail: PLAN_DETAILS.includes(r?.detail) ? r.detail : 'coarse', stairs: cleanStairSettings(r?.stairs), crop: cropOf(r?.crop), underlay: String(r?.underlay || '').slice(0, 22),
     hiddenClasses: list(r?.hiddenClasses).filter((c) => /^Ifc\w+$/.test(c)), hiddenGuids: list(r?.hiddenGuids), template: cleanName(r?.template || ''),
+    display: cleanDisplay(r?.display),   // MW.486: a duplicate keeps the halftone / see-through of the view it was made from
     designChoice: r?.designChoice && typeof r.designChoice === 'object' ? Object.fromEntries(Object.entries(r.designChoice).filter(([k, x]) => k && typeof x === 'string').slice(0, 50)) : {},   // MW.286
   };
 }
 function cleanProjected(r) {
   const c = Array.isArray(r?.crop) && r.crop.length === 4 && r.crop.every((v) => Number.isFinite(Number(v))) && Number(r.crop[2]) > Number(r.crop[0]) && Number(r.crop[3]) > Number(r.crop[1]) ? r.crop.map(Number) : null;
-  return { detail: PLAN_DETAILS.includes(r?.detail) ? r.detail : 'coarse', scale: Math.max(0, Math.min(10000, fin(r?.scale, 0))), crop: c };
+  return { detail: PLAN_DETAILS.includes(r?.detail) ? r.detail : 'coarse', scale: Math.max(0, Math.min(10000, fin(r?.scale, 0))), crop: c, cutPriority: r?.cutPriority !== false };
 }
 
 export function readCopies(w) {
@@ -175,7 +177,7 @@ function copyAnnotationsIn(w, from, to) {
   for (const d of readDrafting(w).filter((x) => x.view === from)) {
     const level = d.storey !== null ? w.guidOf(d.storey) : null;
     if (!level) continue;
-    addDraftingIn(w, { kind: d.kind, pts: d.pts, closed: d.closed, holes: d.holes, pattern: d.pattern, scale: d.scale, view: to, level });
+    addDraftingIn(w, { kind: d.kind, pts: d.pts, closed: d.closed, holes: d.holes, pattern: d.pattern, scale: d.scale, ...(d.center ? { center: d.center, radius: d.radius, a0: d.a0, a1: d.a1 } : {}), ...(d.kind === 'piece' ? { piece: d.piece, x: d.x, y: d.y, angle: d.angle, mirror: d.mirror } : {}), view: to, level });   // MW.562: arcs, circles and placed pieces keep what they are
     drafting++;
   }
   for (const d of readWallDimensions(w).filter((x) => x.view === from && !x.issue)) {

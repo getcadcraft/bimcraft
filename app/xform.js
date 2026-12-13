@@ -5,6 +5,7 @@
  *   rotation(centre, deg)       turn about a point
  *   reflection(p, q)            mirror about the line through p and q (flip = true: left and right swap)
  *   translation(dx, dy)         what Move and Array's rows use
+ *   scaling(c, k)               MW.612: larger (k > 1) or smaller (k < 1) about a point; k > 0, not 1. Directions stay as they are.
  * `ang` carries a direction (a stair's way up, a column's turn): a rotation adds, a reflection gives 2·φ − θ for an axis at φ.
  */
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
@@ -26,6 +27,12 @@ export function reflection(p, q) {
 }
 export function translation(dx, dy) {
   return { kind: 'move', flip: false, pt: (p) => [p[0] + dx, p[1] + dy], ang: (d) => d };
+}
+/** Scale about a point (MW.612): every point goes to c + k (p - c); an angle stays. A factor that is not a number above 0, or 1, is refused. */
+export function scaling(c, k) {
+  if (!(Number.isFinite(k) && k > 0 && k < 1e6)) throw Object.assign(new Error('model.scale.err.factor'), { key: 'model.scale.err.factor' });
+  if (Math.abs(k - 1) < 1e-9) throw Object.assign(new Error('model.scale.err.same'), { key: 'model.scale.err.same' });
+  return { kind: 'scale', flip: false, k, centre: [c[0], c[1]], pt: (p) => [c[0] + (p[0] - c[0]) * k, c[1] + (p[1] - c[1]) * k], ang: (d) => d };
 }
 /** A direction in radians through ang(). */
 export const angRad = (f, a) => f.ang(a * R2D) * D2R;

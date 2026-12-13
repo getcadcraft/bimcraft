@@ -3,6 +3,7 @@
   "@name": "Català",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX i PWS",
+  "open": "Fitxers d'Anycubic en format PWMX i PWS",
   "opt.flip": "Reflecteix la imatge",
   "opt.flip.off": "No",
   "opt.flip.on": "Sí, d'esquerra a dreta",

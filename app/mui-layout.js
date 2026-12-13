@@ -32,7 +32,7 @@ export function mountMuiLayout(ctx) {
       // the Draw bar changes height with the tool; content it now covers is brought back into view (only a plan you have not moved)
       MS.pv.barBoxFn = () => { const c = ui.canvas.getBoundingClientRect(), b = ui.bar.getBoundingClientRect(); return b.width > 0 ? { w: b.right - c.left + 12, h: b.bottom - c.top + 12 } : null; };
       if (ui.bar) new ResizeObserver(() => { if (MS.pv && !MS.pv.userMoved && S.on && MS.pv.outsideView()) requestAnimationFrame(() => fitPlan()); }).observe(ui.bar);
-      window.bimcraftPlan = { view: MS.pv, state: S, click: (p) => onClick(p, {}), move: (p) => onMove(p, {}), typed: (s) => applyTyped(s), refresh };   // for tests
+      window.bimcraftPlan = { view: MS.pv, state: S, click: (p, e = {}) => onClick(p, e), move: (p) => onMove(p, {}), typed: (s) => applyTyped(s), refresh };   // for tests
     }
     refresh(true);
   }
@@ -54,7 +54,7 @@ export function mountMuiLayout(ctx) {
     const wall = keys.length === 1 && (S.data?.walls || []).some((w) => kb() + w.id === keys[0]);
     let allPinned = false;
     try { const p = window.bimcraftModify?.pinState?.(); allPinned = !!p && p.n > 0 && p.pinned === p.n; } catch (err) { allPinned = false; }
-    const ids = rclickIds({ onObject: on, wall, allPinned, where, extra: window.bimcraftOpeningChange?.rclick(e, where) || [] });   // MW.266
+    const ids = rclickIds({ onObject: on, wall, allPinned, where, extra: [...(window.bimcraftViewDisplay?.rclick(on ? key : null, where) || []), ...(window.bimcraftSectionJog?.rclick(key) || []), ...(window.bimcraftOpeningChange?.rclick(e, where) || [])] });   // MW.491: Add a jog / Remove jogs on a section line   // MW.266
     const m = openRclickMenu({ x: e.clientX ?? 0, y: e.clientY ?? 0, ids, kind: on ? 'object' : 'empty', label: t(on ? 'rclick.aria.object' : 'rclick.aria.empty'), run: (id) => window.ccInput?.run(id) });
     return !!m;
   }

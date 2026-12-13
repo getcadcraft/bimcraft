@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "La mànega {tag} no té pressió de treball; no s'ha fet la comprovació de classe.",
   "fp3d.hose.overRated": "La mànega {tag} treballa a {work} bar, per sobre dels {rated} bar nominals.",
   "fp3d.hose.stroke": "La mànega {tag} falla amb el cilindre a {where}: {why}.",
+  "fp3d.hose.strokebtn": "Comprova la cursa",
+  "fp3d.hose.stroketip": "Comprova aquesta mànega amb el cilindre replegat, a mig recorregut i totalment estès.",
   "fp3d.hose.tooShort": "La mànega {tag} és massa curta per arribar: la longitud mínima és {need} mm i s'han demanat {have} mm.",
   "fp3d.hose.twist": "La mànega {tag} està retorçada: els dos racords d'extrem estan girats {angle} graus entre si al voltant de la mànega.",
   "fp3d.hose.unknownFitting": "El racord d'extrem \"{id}\" no és a la taula.",

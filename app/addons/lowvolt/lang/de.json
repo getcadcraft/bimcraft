@@ -189,6 +189,7 @@
   "lowvolt.read.none": "nicht gegen die Norm geprüft",
   "lowvolt.read.secondary": "in einer Veröffentlichung gelesen, die sie zitiert, nicht in der Norm",
   "lowvolt.read.primary": "in der Norm gelesen",
+  "lowvolt.read.standard": "in der Norm gelesen",
   "lowvolt.col.board": "Verteiler",
   "lowvolt.col.number": "Nr.",
   "lowvolt.col.name": "Stromkreis",

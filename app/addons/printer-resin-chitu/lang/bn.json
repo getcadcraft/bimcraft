@@ -3,6 +3,7 @@
   "@name": "বাংলা",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Chitubox CBDDLP ও CTB (সংস্করণ 2 থেকে 5)",
+  "open": "Chitubox CBDDLP ও CTB ফাইল",
   "opt.aa": "প্রান্ত মসৃণকরণের স্তর",
   "opt.aa.1": "1 (কিছু নয়)",
   "opt.aa.2": "2",

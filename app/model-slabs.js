@@ -37,6 +37,8 @@ import { readWalls, wallOutlines, buildingOutlines, wallsThrough, PLAN_CUT, boun
 import { planLoops, loopAt, labelPoint, ceilingLoop, area as loopArea, perim } from './model-rooms.js';
 import { roofPlan } from './model-roof.js';
 import { writeRoofParts, edgeKinds, roofGeometry, ROOF_DEFAULTS, readShape } from './res-roof.js';
+import { cleanGlazing, glazingText } from './res-roofcurved.js';   // 0.15 MW.613: glazing on pitched planes
+import { cleanGutters } from './res-gutters.js';   // 0.15 MW.613
 import { shapeText } from './res-roofshape.js';   // 0.5 part 4 RC.1 (bim-residential)
 import { spaceHeight, floorOf, writeBoundaries, boundaryIndex } from './space-boundaries.js';   // 0.12 #1987: room height under its ceiling, IfcRelSpaceBoundary
 import { syncResidential } from './res-follow.js';   // 0.5 part 4 track RC: foundations (and more) follow the walls too
@@ -66,10 +68,10 @@ export function storeyLoops(w, storey) {
   const levels = readLevels(w);
   const all = levels.length > 1 ? readWalls(w) : readWalls(w, storey);
   const walls = [...all.filter((x) => x.storey === storey), ...(levels.length > 1 ? wallsThrough(all, levels, storey, PLAN_CUT) : [])];
-  const wallPolys = wallOutlines(walls.map((x) => ({ key: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, off: x.joinOff })));
+  const wallPolys = wallOutlines(walls.map((x) => ({ key: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, off: x.joinOff, ts: x.ts, te: x.te, fix: x.fix })));
   // 0.12.1 DOME.21: half walls close no room (unless they were asked to): the rooms are found from the others' own joins
   const bound = boundingWalls(walls);
-  const polys = bound.length === walls.length ? [...wallPolys.values()] : [...wallOutlines(bound.map((x) => ({ key: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, off: x.joinOff }))).values()];
+  const polys = bound.length === walls.length ? [...wallPolys.values()] : [...wallOutlines(bound.map((x) => ({ key: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, off: x.joinOff, ts: x.ts, te: x.te, fix: x.fix }))).values()];
   return { walls, wallPolys, ...planLoops(polys, { lines: separatorLines(w, storey) }), outlines: buildingOutlines(walls) };   // wallPolys: 0.12 #1987 (space boundaries)
 }
 
@@ -115,9 +117,14 @@ export function readDerived(w) {
       // RC.1: per-wall edges, rake overhang, plate height (0 = the walls' top), fascia height (0 = none), soffit
       edges: ps.Edges || '', rake: ps.Rake !== undefined && ps.Rake !== null ? Number(ps.Rake) * w.unitMm : null, plate: Number(ps.PlateHeight || 0) * w.unitMm,
       fascia: ps.FasciaHeight !== undefined && ps.FasciaHeight !== null ? Number(ps.FasciaHeight) * w.unitMm : 0, soffit: ps.Soffit === true || /^(\.?T\.?|true)$/i.test(String(ps.Soffit ?? '')),
-      shape: shapeOfPset(ps, w.unitMm) });   // MW.367: barrel / mansard (null for a pitched roof)
+      shape: shapeOfPset(ps, w.unitMm), gutters: cleanGutters(ps.Gutters), glazing: cleanGlazing(ps.Glazing), gutterTotals: gutterTotalsOf(w, id) });   // MW.367: barrel / mansard (null for a pitched roof); MW.613: gutters and downpipes (null = none)
   }
   return out;
+}
+/** MW.613: what the roof's own gutters and downpipes add up to (CadCraft_RoofGutters, written with its parts), mm; null = none. */
+function gutterTotalsOf(w, id) {
+  const g = w.readPset(id, 'CadCraft_RoofGutters');
+  return g ? { gutter: Number(g.GutterLength || 0) * w.unitMm, outlets: Number(g.Outlets || 0), pipes: Number(g.Downpipes || 0), downpipe: Number(g.DownpipeLength || 0) * w.unitMm } : null;
 }
 /** MW.367: the barrel / mansard / glazing settings stored on a roof (mm / degrees), or null. */
 function shapeOfPset(ps, u) {
@@ -287,10 +294,11 @@ function pickLoop(w, storey, seed, mode) {
 }
 
 // ---- roofs ----
-export function addRoof(w, { storey, seed, pitch = 26.565, overhang = 12 * IN, gables = [], thickness = 8 * IN, guid, edges = '', rake = null, plate = 0, fascia = ROOF_DEFAULTS.fascia, soffit = true, typeKey = '', shape = null } = {}) {
+export function addRoof(w, { storey, seed, pitch = 26.565, overhang = 12 * IN, gables = [], thickness = 8 * IN, guid, edges = '', rake = null, plate = 0, fascia = ROOF_DEFAULTS.fascia, soffit = true, typeKey = '', shape = null, gutters = null, glazing = null } = {}) {
   const shp = readShape(shape);
   const rty = typeKey ? ensureTypeLine(w, 'roof', typeKey).type : null;   // BK.24: a typed roof is as thick as its type
   if (rty) thickness = typeTotal(rty);
+  if (rty && gutters == null && rty.gutters) gutters = rty.gutters;   // MW.613: a new roof of a type takes the type's gutters and downpipes (the roof's own setting is the override)
   const L = storeyLoops(w, storey);
   const outline = loopAt(L.outlines, seed);
   if (!outline) throw Object.assign(new Error('model.err.nobuilding2'), { key: 'model.err.nobuilding2' });
@@ -310,9 +318,9 @@ export function addRoof(w, { storey, seed, pitch = 26.565, overhang = 12 * IN, g
   w.upsertPset(id, ROOF_PSET, [['WallsLevel', 'IFCIDENTIFIER', wallsGuid], ['PitchDegrees', 'IFCREAL', pitch], ['Overhang', 'IFCLENGTHMEASURE', round(w.u(overhang))],
     ['Thickness', 'IFCPOSITIVELENGTHMEASURE', round(w.u(thickness))], ['Gables', 'IFCLABEL', gables.join(',')], ['SeedX', 'IFCLENGTHMEASURE', round(w.u(seed[0]))], ['SeedY', 'IFCLENGTHMEASURE', round(w.u(seed[1]))], ['ShapeKey', 'IFCIDENTIFIER', ''],
     ['Edges', 'IFCTEXT', edges || null], ['Rake', 'IFCLENGTHMEASURE', rake === null || rake === undefined ? null : round(w.u(rake))], ['PlateHeight', 'IFCLENGTHMEASURE', round(w.u(plate || 0))],
-    ['FasciaHeight', 'IFCLENGTHMEASURE', round(w.u(fascia || 0))], ['Soffit', 'IFCBOOLEAN', !!soffit], ['TypeKey', 'IFCIDENTIFIER', typeKey || null], ...shapeRows(w, shp)]);
+    ['FasciaHeight', 'IFCLENGTHMEASURE', round(w.u(fascia || 0))], ['Soffit', 'IFCBOOLEAN', !!soffit], ['TypeKey', 'IFCIDENTIFIER', typeKey || null], ...shapeRows(w, shp), ...(cleanGutters(gutters) ? [['Gutters', 'IFCTEXT', JSON.stringify(cleanGutters(gutters))]] : []), ...(cleanGlazing(glazing) ? [['Glazing', 'IFCTEXT', JSON.stringify(cleanGlazing(glazing))]] : [])]);
   if (rty) assignType(w, id, 'roof', typeKey);
-  writeRoof(w, { id, guid: g, storey: host.id, walls: wallsGuid, seed, pitch, overhang, gables, thickness, key: '', parts: [], edges, rake, plate, fascia, soffit, shape: shp }, { outline, levels, L });
+  writeRoof(w, { id, guid: g, storey: host.id, walls: wallsGuid, seed, pitch, overhang, gables, thickness, key: '', parts: [], edges, rake, plate, fascia, soffit, shape: shp, gutters: cleanGutters(gutters), glazing: cleanGlazing(glazing) }, { outline, levels, L });
   return { id, guid: g };
 }
 
@@ -326,7 +334,7 @@ function writeRoof(w, r, ctx = {}) {
   if (!outline) return false;
   // the roof sits on the tallest wall's top (or its own plate height), in its own storey's axes
   const top = L.walls.reduce((m, x) => Math.max(m, x.baseOffset + x.height), 0) || wallsLv.height;
-  const key = shapeKey(outline.poly, r.pitch, r.overhang, r.gables, r.thickness, top, wallsLv.elevation, r.edges || '', r.rake, r.plate || 0, r.fascia || 0, !!r.soffit, shapeText(r.shape),
+  const key = shapeKey(outline.poly, r.pitch, r.overhang, r.gables, r.thickness, top, wallsLv.elevation, r.edges || '', r.rake, r.plate || 0, r.fascia || 0, !!r.soffit, shapeText(r.shape), r.gutters || null, glazingText(r.glazing),
     L.walls.map((x) => [x.guid, x.a, x.b, x.t, x.baseOffset + x.height]));
   if (r.key === key && r.parts.length) return false;
   // RC.1 (res-roof.js): faces from the walls' outline with a pitch per wall, gable walls, fascia, soffit
@@ -470,6 +478,8 @@ export function updateDerived(w, guid, ch = {}) {
     if (Number.isFinite(ch.plate) && ch.plate >= 0) rows.push(L('PlateHeight', ch.plate));
     if (Number.isFinite(ch.fascia) && ch.fascia >= 0) rows.push(L('FasciaHeight', ch.fascia));
     if (typeof ch.soffit === 'boolean') rows.push(['Soffit', 'IFCBOOLEAN', ch.soffit]);
+    if (ch.gutters !== undefined) rows.push(['Gutters', 'IFCTEXT', ch.gutters === null || ch.gutters.on === false ? ' ' : JSON.stringify(cleanGutters({ ...(x.gutters || {}), ...ch.gutters }) || ' ')]);   // 0.15 MW.613: null / { on: false } = none
+    if (ch.glazing !== undefined) rows.push(['Glazing', 'IFCTEXT', ch.glazing === null || ch.glazing.on === false ? ' ' : JSON.stringify(cleanGlazing({ ...(x.glazing || {}), ...ch.glazing }) || ' ')]);   // 0.15 MW.613: panes and bars on the chosen planes; null = none
     // MW.367: the shape (a barrel, a mansard, glazing); null = back to a pitched roof
     let newShape = x.shape;
     if (ch.shape !== undefined) { newShape = ch.shape === null ? null : readShape({ ...(x.shape || {}), ...ch.shape }); rows.push(...shapeRows(w, newShape)); }

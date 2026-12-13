@@ -22,7 +22,8 @@ import { FILL_KEYS } from './family-model.js';
 import { TAG_KINDS, readProjectDefs, readTagDefs, saveDefsOp, tagOp, tagField, tagSchedule, scheduleCsv, NAME_RE } from './tags.js';
 import { mountDocs } from './doc-ui.js';
 
-const BUILT = ['name', 'type', 'storey', 'cls', 'material'];
+const ELNUM = 'p:CadCraft_ElementNumber.Number';   // MW.492: the element number, a field for the tag schedule
+const BUILT = ['name', 'type', 'storey', 'cls', 'material', ELNUM];
 const MAX_SHOWN = 200;
 const fmt = (v) => (v === '' || v === undefined || v === null ? '' : typeof v === 'number' ? String(Number(v.toFixed(4))) : String(v).replace(/^Ifc(?=[A-Z])/, ''));
 const splitList = (s) => String(s || '').split(',').map((x) => x.trim()).filter(Boolean);
@@ -68,7 +69,8 @@ export function mountTags(host) {
   const kindLabel = (k) => t('fam.ed.kind.' + k);
   const fieldName = (id) => {
     const pre = 'p:CadCraft_Tags.';
-    return id.startsWith(pre) ? id.slice(pre.length) : t('color.field.' + id);
+    const mine = window.bimcraftOwnPsets?.fieldIds?.().find((o) => o.id === id);   // MW.497
+    return id === ELNUM ? t('prop.elnum') : id.startsWith(pre) ? id.slice(pre.length) : mine ? mine.name : t('color.field.' + id);
   };
 
   // ---------------------------------------------------------------- definitions
@@ -173,7 +175,8 @@ export function mountTags(host) {
     const list = defs();
     if (!ix) return [];
     const tagIds = list.map((d) => tagField(d.name));
-    const fieldsAll = [...BUILT, ...tagIds];
+    const own = (() => { try { return window.bimcraftOwnPsets?.fieldIds() || []; } catch (e) { return []; } })();   // 0.14 MW.497: the fields of property sets of your own
+    const fieldsAll = [...BUILT, ...tagIds, ...own.map((o) => o.id).filter((id) => ix.fields.some((f) => f.id === id))];
     S.cols = S.cols.filter((c) => fieldsAll.includes(c));
     const colBoxes = fieldsAll.map((f) => {
       const cb = el('input', { type: 'checkbox', checked: S.cols.includes(f), 'data-sx-sch-col': f });

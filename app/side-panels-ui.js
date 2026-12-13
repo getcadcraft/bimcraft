@@ -52,13 +52,19 @@ export function mountSidePanels(ctx) {
     modeSel.addEventListener('change', () => { ctx.findMode = modeSel.value; });
     const sets = readSets();
     const saveName = el('input', { type: 'text', className: 'bc-input', 'aria-label': t('find.save.name'), placeholder: t('find.save.name'), maxLength: 80, 'data-find-setname': '', hidden: !ctx.findSaving });
+    // MW.492: type an element number (100001 or #100001): the element is selected and zoomed to
+    const numBox = el('input', { type: 'text', className: 'bc-input', inputMode: 'numeric', 'aria-label': t('find.number'), placeholder: t('find.number.ph'), maxLength: 17, 'data-find-number': '' });
+    numBox.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); goNumber(numBox.value); } });
     ui.find.replaceChildren(el('div', { className: 'bc-find' },
+      el('div', { className: 'bc-find-row', 'data-find-number-row': '' }, numBox,
+        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-find-number-go': '', onClick: () => goNumber(numBox.value) }, t('find.number.go'))),
       ...rows,
       el('div', { className: 'bc-find-row' },
         el('button', { type: 'button', className: 'bc-linkbtn', 'data-find-add': '', onClick: () => { ctx.findRules.push({ field: ctx.findRules[ctx.findRules.length - 1]?.field || 'cls', op: 'is', value: '' }); renderFind(); } }, t('find.add')),
         ctx.findRules.length > 1 ? modeSel : null),
       el('div', { className: 'bc-find-row' },
         el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-find-go': '', onClick: () => runFind() }, el('i', { className: 'bi bi-search', 'aria-hidden': 'true' }), ' ', t('find.go')),
+        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-find-table': '', title: t('findtable.open.title'), onClick: () => openTable() }, el('i', { className: 'bi bi-table', 'aria-hidden': 'true' }), ' ', t('findtable.open')),
         el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-find-save': '', onClick: () => {
           if (!ctx.findSaving) { ctx.findSaving = true; renderFind(); ui.find.querySelector('[data-find-setname]')?.focus(); return; }
           const name = ui.find.querySelector('[data-find-setname]').value.trim();
@@ -66,14 +72,29 @@ export function mountSidePanels(ctx) {
           const rest = readSets().filter((x) => x.name !== name);
           writeSets(cleanSets([...rest, { name, mode: ctx.findMode, rules: ctx.findRules }]));
           ctx.findSaving = false; renderFind();
+          ctx.findTable?.keepColumns(name);   // MW.610: the table's columns go with the set
           status(t('find.saved', { name }));
         } }, t('find.save')),
         saveName),
       el('p', { className: 'bc-h' }, t('find.sets')),
       sets.length ? el('ul', { className: 'bc-find-sets', 'data-find-sets': '' }, sets.map((x) => el('li', {},
         el('button', { type: 'button', className: 'bc-linkbtn', title: t('find.apply', { name: x.name }), 'data-find-set': x.name, onClick: () => { ctx.findRules = x.rules.map((r) => ({ ...r })); ctx.findMode = x.mode; renderFind(); runFind(); } }, x.name),
+        el('button', { type: 'button', className: 'bc-forget btn-icon-cc', 'data-find-set-table': x.name, title: t('findtable.open.set', { name: x.name }), 'aria-label': t('findtable.open.set', { name: x.name }), onClick: () => { ctx.findRules = x.rules.map((r) => ({ ...r })); ctx.findMode = x.mode; renderFind(); runFind(); openTable(x.name); } }, el('i', { className: 'bi bi-table', 'aria-hidden': 'true' })),
         el('button', { type: 'button', className: 'bc-forget btn-icon-cc', title: t('find.delete', { name: x.name }), 'aria-label': t('find.delete', { name: x.name }), onClick: () => { writeSets(readSets().filter((y) => y.name !== x.name)); renderFind(); } }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' })))))
         : el('p', { className: 'bc-muted' }, t('find.none'))));
+  }
+  /** MW.492: select the element with this number and zoom to it. Returns the number of elements found (0 or 1). */
+  function goNumber(text) {
+    const n = String(text ?? '').trim().replace(/^#/, '');
+    if (!/^\d{1,15}$/.test(n)) { status(t('find.number.bad'), true); return 0; }
+    const keys = find(ctx.index(), { rules: [{ field: 'p:CadCraft_ElementNumber.Number', op: 'is', value: n }], mode: 'all' });
+    if (!keys.length) { status(t('find.number.none', { n }), true); return 0; }
+    ctx.viewer.select(keys);
+    afterPick();
+    showProps(keys[0]);
+    try { ctx.viewer.frameKeys(keys); } catch (e) { /* no 3D view yet */ }
+    status(t('find.number.found', { n }));
+    return keys.length;
   }
   function runFind() {
     const needs = ctx.findRules.filter((r) => r.op !== 'has' && r.op !== 'hasnot');
@@ -83,6 +104,14 @@ export function mountSidePanels(ctx) {
     afterPick();
     if (keys.length > 1) showMany(); else if (keys.length) showProps(keys[0]); else clearProps();
     status(t('find.found', { n: keys.length }));
+    ctx.findTable?.update(keys);   // MW.610: an open Table follows the search
+  }
+  /** MW.610: the found elements as a table you can type in. */
+  function openTable(name = '') {
+    const run = () => find(ctx.index(), { rules: ctx.findRules, mode: ctx.findMode });
+    const keys = run();
+    if (!keys.length) { status(t('findtable.none'), true); return; }
+    ctx.findTable?.open({ keys, name, run });
   }
 
   let spaceIx = null;   // { model, ix }: the spaces' own index (they are rooms, not in the element index)
@@ -271,6 +300,7 @@ export function mountSidePanels(ctx) {
       if (c.id === 'required') return t('checks.group.required', { cls: g.rule.cls ? g.rule.cls.replace(/^Ifc/, '') : t('checks.class.any'), field: ctx.fieldLabel(ix.fields.find((f) => f.id === g.rule.field) || { group: '-', label: g.rule.field }), n: g.keys.length });
       if (c.id === 'guid') return t('checks.group.guid', { guid: g.label, n: g.keys.length });
       if (c.id === 'stacked') return t('checks.group.stacked', { name: ctx.nameOfKey(g.keys[0]), n: g.keys.length });
+      if (c.id === 'lbtype') return t('checks.group.lbtype', { type: g.label, n: g.keys.length });
       return t('checks.group.storey', { n: g.keys.length });
     };
     const res = ctx.checkRes ? el('ul', { className: 'bc-checks-res', 'data-checks-res': '' }, ctx.checkRes.map((c) => el('li', { 'data-check': c.id },
@@ -287,5 +317,5 @@ export function mountSidePanels(ctx) {
       editableBox()));
   }
 
-  return { readSets, renderFind, runFind, spacesIndex, spaceRes, qtoResult, renderQto, readRules, renderChecks };
+  return { readSets, renderFind, runFind, goNumber, spacesIndex, spaceRes, qtoResult, renderQto, readRules, renderChecks };
 }

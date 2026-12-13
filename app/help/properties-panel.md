@@ -30,6 +30,21 @@ Below come the **property sets**, sorted by name:
 - Numbers are rounded to four decimals for display. Lengths (a length property or a quantity's length) show in the {{ui:Units}} chosen on the toolbar, with the unit beside them, and you can type a new one in that unit or with another unit mark (2.4 m, 8'-0"): BimCraft writes the file's own number back. Other numbers show as the file has them.
 - An empty value shows as *empty*. An edited value is bold with a blue bar beside it.
 
+## The element number
+
+Every element has a short number, six digits from 100001 up, to say over the phone and to find again. It shows at the top of {{ui:Properties}} as **Element number**, with the copy button beside it.
+
+- The number is given once and never changes: moving, renaming or editing an element keeps it. A copy gets a new number, a deleted number is never handed out again, and Undo of a delete brings the element back with its number.
+- It is kept in the IFC file in a property set of its own, `CadCraft_ElementNumber` (the project's counter is in `CadCraft_ElementNumbers`), so it is saved with the model. It is not the Mark (the IFC Tag) and it is read only: type over it and the next change numbers the element again.
+- To find an element, open **Find**, type the number (with or without `#`, for example `#100001`) in the Element number box and press Enter: the element is selected and Properties shows it. The change list and issues show the number beside the element's name.
+- Tags and schedules can use it as a field: tick **Element number** in a tag schedule, and the walls schedule has an Element number column. The spreadsheet export has it as the column `CadCraft_ElementNumber.Number`, read only when the file comes back.
+- A model made by another program is numbered when you open it. Opening alone does not mark the file changed: the numbers are saved with your next save.
+- A linked model keeps its own numbers, so two linked models can show the same number.
+
+## Property sets of your own
+
+At the end of {{ui:Properties}} there is a block **Property sets of your own**. With one or more elements selected it has **Put a set on these**, **Take off**, **Select by set** and **Edit sets…**, and a list of categories and types with **Put the set on all of these**; a field of a set the elements carry is a box you type in, and with several elements selected one edit fills all of them in one undo step. A box that says *(different)* means the elements differ. The full steps are in [Property sets of your own](topic:edit-ifc-properties).
+
 ## Copy a value
 
 Every value in {{ui:Properties}} has a small copy button beside it: click it to put that value on the clipboard exactly as shown, for example a GlobalId, a serial number or any property set value. Copying never starts an edit.
@@ -63,6 +78,15 @@ What the import does:
 - Rows do not make new elements, nothing here changes shapes or positions, and there is no live link to the file: bring it back each time.
 
 For example, with four doors marked D1 to D4: send them out, type `EI30` in the `Pset_DoorCommon.FireRating` cells of D1 and D2, change the Mark cell of D4 to `D-04`, save, and bring the file back. The report counts 3 changes; {{ui:Apply}} writes them, and one {{ui:Undo}} takes all three back.
+
+## Level and material
+
+Under the name of any pick, Properties has a **Level and material** block. It works on every element you have picked, one or many.
+
+- **Level**: choose a level and **Move**. **Keep height** leaves each element where it is in the building, and its offset from the new level changes; **Keep offset** keeps its offset from its level, so it moves up or down with the level. Walls (their doors and windows go with them), columns, beams, drawn floors, placed items, railings and roof planes can move. Stairs and ramps stand on their level's floor, so they take **Keep offset** only. A door or window picked alone, a pinned element, an element already on that level or one that cannot move is left as it is, and the status line names the reason. One {{ui:Undo}} takes the whole move back; GlobalIds stay.
+- **Material**: choose a material of the project and **Set**. The element gets that one material and its colour. Elements whose material is made of layers by their type (walls, typed floors) are skipped: change their type.
+
+The same changes are open to a connected assistant for many elements at once; see Assistants.
 
 ## The File panel (IFC)
 

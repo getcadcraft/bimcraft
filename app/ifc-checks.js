@@ -6,11 +6,12 @@
  *     'required'   elements of a class (or any) without a value for a field (ix fields: built-ins or 'p:<set>.<name>')
  *     'guid'       GlobalIds used by more than one element (each group = one GlobalId)
  *     'storey'     elements with a shape that are in no storey (contained nowhere, or only in the site or building)
+ *     'lbtype'     (MW.623) elements whose Load-bearing tick differs from their type's default (ix.flags.lbtype from load-bearing.js; one group per type)
  *     'stacked'    the same class and type, the same number of triangles and the same bounds within `tolerance`
  *                  (metres, default 0.001): a copy on top of another (each group = one place)
  *   ix = ifc-props.js propertyIndex; model = IfcModel.load() result (storeyOf, batches).
  */
-export const CHECKS = ['required', 'guid', 'storey', 'stacked'];
+export const CHECKS = ['required', 'guid', 'storey', 'stacked', 'lbtype'];
 
 export function runChecks(ix, model, { required = [{ cls: '', field: 'name' }], tolerance = 0.001 } = {}) {
   const kb = ix.keyBase;
@@ -56,6 +57,11 @@ export function runChecks(ix, model, { required = [{ cls: '', field: 'name' }], 
   }
   const stacked = [...groups.values()].filter((ks) => ks.length > 1).map((ks) => ({ label: '', keys: ks }));
   out.push({ id: 'stacked', count: stacked.reduce((a, g) => a + g.keys.length, 0), groups: stacked });
+  // load-bearing differing from its type (MW.623): one group per type
+  const byType = new Map();
+  for (const d of ix.flags?.lbtype || []) { const k = d.typeKey; if (!byType.has(k)) byType.set(k, []); byType.get(k).push(kb + d.id); }
+  const lbt = [...byType].map(([label, keys]) => ({ label, keys }));
+  out.push({ id: 'lbtype', count: lbt.reduce((a, g) => a + g.keys.length, 0), groups: lbt });
   return out;
 }
 

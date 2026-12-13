@@ -10,7 +10,8 @@
  */
 import { op } from './model-ops.js';
 import { ids, val } from './ifc-util.js';
-import { cleanTagStyle, readTagStyle } from './tag-style.js';
+import { cleanTagStyle, readTagStyle, formulaProps, roomFormulaProps } from './tag-style.js';
+import { propReader } from './schedule-layouts.js';   // MW.564: a property in a formula is read as a schedule property column is
 
 export const STYLE_PSET = 'CadCraft_TagStyle', STYLE_FORMAT = 'cadcraft-tagstyle 1';
 const project = (w) => ids(w.api, w.mid, 'IFCPROJECT')[0];
@@ -32,13 +33,19 @@ export function saveTagStyle(style) {
 }
 export function propsFor(w, style) {
   const fields = [...new Set([style.door.second, style.window.second].filter((s) => s.startsWith('p:')))], out = new Map();
-  if (!fields.length) return out;
+  const fx = [style.door.second, style.window.second].map((k) => formulaProps(k));   // MW.564: names in a formula that are properties
+  if (!fields.length && !fx[0].length && !fx[1].length) return out;
+  const read = fx[0].length || fx[1].length ? propReader(w) : null;
   for (const cls of ['IFCDOOR', 'IFCWINDOW']) {
     let list = [];
     try { list = ids(w.api, w.mid, cls); } catch (e) { continue; }
     for (const id of list) {
       const guid = w.guidOf(id), row = {};
       if (!guid) continue;
+      for (const n of fx[cls === 'IFCDOOR' ? 0 : 1]) {
+        let r = null; try { r = read(id, n); } catch (e) { r = null; }
+        if (r && r.value !== undefined && r.value !== null && r.value !== '') row['n:' + n] = typeof r.value === 'boolean' ? (r.value ? 'Yes' : 'No') : r.value;
+      }
       for (const f of fields) {
         const dot = f.indexOf('.'), pset = f.slice(2, dot), name = f.slice(dot + 1);
         let ps = null;
@@ -48,6 +55,19 @@ export function propsFor(w, style) {
       }
       if (Object.keys(row).length) out.set(guid, row);
     }
+  }
+  return out;
+}
+
+/** MW.564: the values a room tag formula reads as properties of the room (by the names the formula uses): Map guid → { 'n:<name>': value }. */
+export function roomPropsFor(w, rooms, kind) {
+  const names = roomFormulaProps(kind), out = new Map();
+  if (!names.length || !w) return out;
+  const read = propReader(w);
+  for (const r of rooms || []) {
+    const row = {};
+    for (const n of names) { let v = null; try { v = read(r.id, n); } catch (e) { v = null; } if (v && v.value !== undefined && v.value !== null && v.value !== '') row['n:' + n] = typeof v.value === 'boolean' ? (v.value ? 'Yes' : 'No') : v.value; }
+    if (Object.keys(row).length) out.set(r.guid, row);
   }
   return out;
 }

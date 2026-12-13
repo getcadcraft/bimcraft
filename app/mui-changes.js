@@ -57,7 +57,7 @@ export function mountMuiChanges(ctx) {
    *  asked (meta.onError, 0.6 DC.114) shows it itself, also when the change waited for a reload. */
   function refused(e, meta) {
     const k = e.key || e.message;
-    const ours = !!(k && /^(model|fam|comforts|pic|tji|res\.err|walls\.err|wshape\.err|spaces\.err|roomdraw\.err|mep\.err|match\.err|copylv\.err)\./.test(k));   // 0.9 walls-09: the wall tool's refusals; 0.12 #1989: pipes' and ducts' (mep.err.short.at) read as words, not a fault
+    const ours = !!(k && /^(model|fam|comforts|pic|tji|res\.err|walls\.err|wshape\.err|spaces\.err|roomdraw\.err|mep\.err|match\.err|copylv\.err|fence\.err)\./.test(k));   // 0.9 walls-09: the wall tool's refusals; 0.12 #1989: pipes' and ducts' (mep.err.short.at) read as words, not a fault
     if (!ours) console.error(e);
     const why = ours ? t(k, e.fill || {}) : t('model.err.failed', { why: e.message || e });
     if (meta.onError) meta.onError(e, why); else host.status(why, true);

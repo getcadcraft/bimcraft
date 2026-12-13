@@ -10,6 +10,7 @@
  * Room ids are `<level GlobalId>:<n>`; opening ids are the door's or stair's GlobalId, so a Problem points at the element. Rooms named like
  * a corridor, stair, lobby, toilet or store hold nobody unless the person gives a count (UNOCCUPIED); unnamed rooms hold people by area.
  */
+import { thicknessAt } from './wall-taper.js';   // FX.1069: the wall's thickness where the door stands
 import { ModelWriter } from './model-write.js';
 import { readLevels } from './model-levels.js';
 import { readDerived } from './model-slabs.js';
@@ -69,7 +70,7 @@ export function modelLinks(ed) {
     const lv = levels.find((l) => l.id === wall.storey);
     if (!lv) continue;
     const [x, y] = wallMap(wall).toW([o.offset + o.width / 2, 0]);
-    doors.push({ id: o.guid, x, y, w: o.width, h: o.height, sill: o.sill, thickness: wall.t, level: lv.guid, name: o.name || o.typeName || '', kind: o.kind });
+    doors.push({ id: o.guid, x, y, w: o.width, h: o.height, sill: o.sill, thickness: thicknessAt(wall, o.offset + o.width / 2), level: lv.guid, name: o.name || o.typeName || '', kind: o.kind });
   }
   const stairs = [];
   for (const st of readStairs(w)) {

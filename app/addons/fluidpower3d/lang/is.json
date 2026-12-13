@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "Slanga {tag} hefur engan vinnuþrýsting; þrýstiprófun var ekki gerð.",
   "fp3d.hose.overRated": "Slanga {tag} vinnur við {work} bar, yfir skráðum {rated} bar.",
   "fp3d.hose.stroke": "Slanga {tag} bilar þegar strokkurinn er í {where}: {why}.",
+  "fp3d.hose.strokebtn": "Athuga slag",
+  "fp3d.hose.stroketip": "Athugaðu þessa slöngu með strokknum inndregnum, hálfútdregnum og alveg útdregnum.",
   "fp3d.hose.tooShort": "Slanga {tag} er of stutt til að ná: stysta lengd er {need} mm en {have} mm var beðið um.",
   "fp3d.hose.twist": "Slanga {tag} er snúin: endafestingarnar tvær eru snúnar {angle} gráður hvor frá annarri um slönguna.",
   "fp3d.hose.unknownFitting": "Endafestingin \"{id}\" er ekki í töflunni.",

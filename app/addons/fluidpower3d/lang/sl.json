@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "Gibka cev {tag} nima delovnega tlaka; preverjanje nazivnega tlaka ni bilo opravljeno.",
   "fp3d.hose.overRated": "Gibka cev {tag} dela pri {work} bar, nad svojim nazivnim tlakom {rated} bar.",
   "fp3d.hose.stroke": "Gibka cev {tag} odpove, ko je valj na {where}: {why}.",
+  "fp3d.hose.strokebtn": "Preveri hod",
+  "fp3d.hose.stroketip": "Preverite to hidravlično cev pri uvlečenem, na pol iztegnjenem in popolnoma iztegnjenem valju.",
   "fp3d.hose.tooShort": "Gibka cev {tag} je prekratka, da bi dosegla: najkrajša dolžina je {need} mm, zahtevano je bilo {have} mm.",
   "fp3d.hose.twist": "Gibka cev {tag} je zvita: oba končna priključka sta zasukana za {angle} stopinj drug proti drugemu okoli cevi.",
   "fp3d.hose.unknownFitting": "Končnega priključka „{id}“ ni v tabeli.",

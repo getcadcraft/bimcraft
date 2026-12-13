@@ -31,10 +31,11 @@ import { nativeCloud, CLOUD_NATIVE } from './cloud-types.js';
 import { CloudLayer, M4 } from './pointcloud-three.js';
 import { readGeoref } from './ifc-geo.js';
 import { el } from './ui-util.js';
+import { ModelWriter } from './model-write.js';   // 0.15 MW.627: the crop box is kept in the project
 import { t } from './i18n.js';
 import { getDisplayUnits, lenMark, parseLen } from './model-units.js';   // GH.3-A: the slice's lengths follow the display unit
 import { mountCrop } from './cloud-crop-ui.js';   // 0.14: the crop box
-import { loadCrop, saveCrop } from './cloud-crop.js';
+import { loadCrop, saveCrop, readCloudCrop, setCloudCrop, sameCrop } from './cloud-crop.js';
 import { turnMatrix, turnControls, loadTurn, saveTurn, isTurned, normalizeTurn, NO_TURN } from './cloud-turn.js';   // which way is up (0.14)
 
 const BUDGETS = [1e6, 2e6, 5e6, 10e6];
@@ -66,8 +67,29 @@ export function installClouds(host) {
     return M4.mul(v.modelMatrix(ent.mi), [...ent.ifc.api.GetCoordinationMatrix(ent.model.modelID)]);
   }
   const cropUi = mountCrop({ viewer: () => host.viewer(), layer: () => layer, frameC: modelFrame, t, status: (...a) => host.status(...a),
-    changed: () => { if (file) saveCrop(file.name, cropUi.get()); },
+    changed: () => { cropChanged(); },
     cloudBounds: () => { const b = layer?.box(); return b ? { min: b.min.toArray(), max: b.max.toArray() } : null; } });
+  /** 0.15 MW.627: the working box is kept in the project file (one change on the main undo stack); with no editor (a drawing, no model) it stays in this browser as before. */
+  function cropChanged() {
+    if (!file) return;
+    const ed = host.editor?.(), c = cropUi.get();
+    if (ed && ed.mid != null) {
+      let now; try { now = readCloudCrop(new ModelWriter(ed.W, ed.api, ed.mid), file.name); } catch (e) { now = undefined; }
+      if (!(now === undefined ? !c : now === null ? !c : (c && sameCrop(now, c)))) { try { ed.modelChange(setCloudCrop(file.name, c), { label: t('pc.crop.undo'), verb: null }); } catch (e) { host.status(String(e.key ? t(e.key) : e.message), true); } }
+    } else saveCrop(file.name, c);
+    host.afterEdit?.();
+    window.dispatchEvent(new CustomEvent('bimcraft-cloud-crop'));
+  }
+  /** The box this cloud has when it opens: the project's, else one an older build kept in this browser (moved into the project once). */
+  function startCrop(name) {
+    const ed = host.editor?.();
+    if (!ed || ed.mid == null) return loadCrop(name);
+    let stored; try { stored = readCloudCrop(new ModelWriter(ed.W, ed.api, ed.mid), name); } catch (e) { stored = undefined; }
+    if (stored !== undefined) return stored;
+    const old = loadCrop(name);
+    if (old) { try { ed.modelChange(setCloudCrop(name, old), { label: t('pc.crop.moved'), verb: null }); } catch (e) { /* kept in the browser */ } }
+    return old;
+  }
   const bar = buildBar();
   const secBar = host.root.querySelector('[data-sectionbar]'), toolbar = host.root.querySelector('[data-toolbar]');
   secBar.after(bar.el);
@@ -143,7 +165,7 @@ export function installClouds(host) {
     layer.setPixelRatio(v.renderer.getPixelRatio());
     layer.set(c, M4.I());
     layer.setSize(pref.size);
-    cropUi.set(loadCrop(f.name));
+    cropUi.set(startCrop(f.name));
     if (!colorModes(c).includes(pref.color)) pref.color = c.rgb ? 'rgb' : 'height';
     paint();
     v.extraBoxes = [() => layer?.box()];
@@ -451,7 +473,12 @@ export function installClouds(host) {
   return {
     open, snap, locate, remove,
     /** A model opened or closed: place the cloud again (the automatic choice). */
-    modelChanged() { geoCache = new WeakMap(); if (!cloud) return; notes = []; place = autoPlace(); settle(); applyPlace(); fillBar(); },
+    /** 0.15 MW.627: after an edit, an Undo or a Redo: the box kept in the project is the box shown (called by the changes list). */
+    cropFollow() {
+      try { const ed = host.editor?.(); if (cloud && ed && ed.mid != null && file) { const stored = readCloudCrop(new ModelWriter(ed.W, ed.api, ed.mid), file.name), mine = cropUi.get(); if (stored !== undefined && !(stored === null ? !mine : (mine && sameCrop(stored, mine)))) { cropUi.set(stored); window.dispatchEvent(new CustomEvent('bimcraft-cloud-crop')); } } } catch (e) { /* the box stays as shown */ }
+    },
+    modelChanged() {
+      geoCache = new WeakMap(); if (!cloud) return; notes = []; place = autoPlace(); settle(); applyPlace(); fillBar(); },
     has: () => !!cloud,
     toggleBar() { if (cloud) bar.el.hidden = !bar.el.hidden; return cloud ? !bar.el.hidden : false; },
     barShown: () => !!cloud && !bar.el.hidden,
@@ -460,7 +487,7 @@ export function installClouds(host) {
     /** 0.14: the crop box (model space, see cloud-crop.js) → crop | null (none made) | undefined (no cloud); setCrop(crop | null) sets it, as going to a saved view does. */
     crop: () => (cloud ? cropUi.get() : undefined),
     cropTest: { ...cropUi, frameForTest: modelFrame },   // for tests: handles(), project(local), fitSelection() …
-    setCrop(c) { if (!cloud) return; cropUi.set(c); if (file) saveCrop(file.name, cropUi.get()); },
+    setCrop(c) { if (!cloud) return; cropUi.set(c); cropChanged(); },
     /** DF.22: adjust(m) sets an extra viewer-space 4 × 4 (column-major, applied after the placement as it is now; null = none)
      *  and places the cloud again; adjust() → the current one in the viewer's space (identity when none). Stored in the cloud's
      *  own frame (see placed), so it is kept across modelChanged(), Place, Units and a budget re-read and moves with the cloud. */

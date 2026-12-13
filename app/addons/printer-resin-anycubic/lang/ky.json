@@ -3,6 +3,7 @@
   "@name": "Кыргызча",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX жана PWS",
+  "open": "Anycubic PWMX жана PWS файлдары",
   "opt.flip": "Сүрөттү чагылдыруу",
   "opt.flip.off": "Жок",
   "opt.flip.on": "Ооба, солдон оңго",

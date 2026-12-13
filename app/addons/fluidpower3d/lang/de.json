@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "Schlauch {tag} hat keinen Betriebsdruck; die Prüfung der Druckstufe wurde nicht durchgeführt.",
   "fp3d.hose.overRated": "Schlauch {tag} arbeitet mit {work} bar, über seinem Nenndruck von {rated} bar.",
   "fp3d.hose.stroke": "Schlauch {tag} versagt, wenn der Zylinder bei {where} steht: {why}.",
+  "fp3d.hose.strokebtn": "Hub prüfen",
+  "fp3d.hose.stroketip": "Prüfen Sie diesen Schlauch bei eingefahrenem, halb und vollständig ausgefahrenem Zylinder.",
   "fp3d.hose.tooShort": "Schlauch {tag} ist zu kurz zum Erreichen: Die kürzeste Länge ist {need} mm, angefordert wurden {have} mm.",
   "fp3d.hose.twist": "Schlauch {tag} ist verdreht: Die beiden Endstücke sind um {angle} Grad um den Schlauch gegeneinander verdreht.",
   "fp3d.hose.unknownFitting": "Endstück „{id}“ ist nicht in der Tabelle.",

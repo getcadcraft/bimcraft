@@ -3,6 +3,7 @@
  * Cuts are perpendicular to straight wall axes. Nothing here changes IFC data.
  * Geometry, layer metadata, projected edges and annotation overlays stay separate.
  */
+import { readCutPriorities } from './cut-priority.js';
 import { hatchSegments } from './drafting.js';
 import { layerPrimitives, PLAN_DETAILS } from './wall-plan-graphics.js';
 import { readWalls, wallShapeHooks } from './model-walls.js';
@@ -13,7 +14,9 @@ import { mul4, inv4 } from './ifc-util.js';
 import { isSketchWall, SKETCH_BAND } from './wall-plan-graphics.js';   // 0.10 BK.15
 import { segDist } from './model-plan.js';
 import { dot2 as dot } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
+import { sectionTrims } from './trim-section.js';   // MW.624
 import { beamBlockFloors } from './beam-block-section.js';   // 0.13 MW.108
+import { taperOf, taperFaces, facesAt, layersAtEnds } from './wall-taper.js';   // FX.1069: a wall thicker at one end: the cut takes the faces where it passes
 
 const rect = (a, b, lo, hi) => [[Math.min(a,b),lo],[Math.max(a,b),lo],[Math.max(a,b),hi],[Math.min(a,b),hi]];
 const finite = a => a.every(Number.isFinite);
@@ -27,7 +30,7 @@ export function straightElevationWidth(walls, dir) {
   const right=[dir[1],-dir[0]],xs=[];
   for(const w of walls) {
     const L=Math.hypot(w.b[0]-w.a[0],w.b[1]-w.a[1]);if(L<1)return null;
-    const n=[-(w.b[1]-w.a[1])/L,(w.b[0]-w.a[0])/L],half=Math.abs(dot(n,right))*w.t/2;
+    const n=[-(w.b[1]-w.a[1])/L,(w.b[0]-w.a[0])/L],half=Math.abs(dot(n,right))*(taperOf(w)?Math.max(...Object.values(taperFaces(w)).map(Math.abs)):w.t/2);
     for(const p of [w.a,w.b])xs.push(dot(p,right)-half,dot(p,right)+half);
   }
   return {x0:xs.reduce((m,x)=>Math.min(m,x),Infinity),x1:xs.reduce((m,x)=>Math.max(m,x),-Infinity)};   // #1995: Math.min(...xs) without the spread (same values, NaN too)
@@ -55,7 +58,10 @@ export function wallSurfaceEdges(wall, openings) {
   const u=[(wall.b[0]-wall.a[0])/L,(wall.b[1]-wall.a[1])/L],n=[-u[1],u[0]],z=wall.z??wall.baseOffset??0,top=z+wall.height;
   const ops=openings.filter(o=>o.wall===wall.id);if(ops.some(o=>!finite([o.offset,o.width,o.sill,o.height])))return null;
   const edges=[],P=(s,t,h)=>[wall.a[0]+u[0]*s+n[0]*t,wall.a[1]+u[1]*s+n[1]*t,h];
-  for(const t of [-wall.t/2,wall.t/2]) {
+  const tp=taperOf(wall),F=(side,s)=>{const f=facesAt(wall,s,L);return side>0?f.yl:f.yr;};   // FX.1069: the face's place at s (a plain wall: +-t/2)
+  for(const side of [-1,1]) {
+    const t0=side*wall.t/2,P=(s,t,h)=>[wall.a[0]+u[0]*s+n[0]*(tp?F(side,s):t)+0,wall.a[1]+u[1]*s+n[1]*(tp?F(side,s):t),h];
+    const t=t0;
     for(const h of [z,top]) {
       let spans=[[0,L]];
       for(const raw of ops)if(h>=raw.sill&&h<=raw.sill+raw.height){const o=raw.head?atCut(raw,h):raw;if(o)spans=spans.flatMap(([a,b])=>[[a,Math.min(b,o.offset)],[Math.max(a,o.offset+o.width),b]]).filter(([a,b])=>b>a);}
@@ -77,7 +83,7 @@ export function wallSurfaceEdges(wall, openings) {
       if(hi<top)edges.push([P(a,t,hi),P(b,t,hi)]);
     }
   }
-  for(const s of [0,L])for(const h of [z,top])edges.push([P(s,-wall.t/2,h),P(s,wall.t/2,h)]);
+  for(const s of [0,L])for(const h of [z,top]){const f=facesAt(wall,s,L);edges.push([P(s,tp?f.yr:-wall.t/2,h),P(s,tp?f.yl:wall.t/2,h)]);}
   return edges;
 }
 
@@ -98,7 +104,7 @@ export function sectionModel(w, storey, keyBase = 0) {
     return {...o,sill:o.sill+T[14]};
   });
   const niches = readNiches(w, null, originals).map(o => ({...o,sill:o.sill+mul4(I, w.storeyWorld(o.storey))[14]}));   // MW.46
-  return {walls,openings:ops,niches,floors:beamBlockFloors(w,storey,keyBase)};
+  return {walls,openings:ops,niches,floors:beamBlockFloors(w,storey,keyBase),trims:sectionTrims(w,keyBase),cutPriority:readCutPriorities(w,keyBase)};   // MW.624: trims   // 0.14 MW.495
 }
 
 /** Replaces only supported mesh cut faces; leaves projected visibility untouched.
@@ -121,10 +127,12 @@ export function wallSectionGraphics(view, walls, openings, materials, {dir,cut,d
     }
     const s = dot([cut.o[0]-wall.a[0],cut.o[1]-wall.a[1]],dir)/den;
     if (s <= 1e-7 || s >= L-1e-7) {if(cuts.some(c=>c.key===key))warn('end-cut');continue;}
-    const layers = wall.assembly?.layers;
-    const valid = materials && !wall.referenceIssue && layers?.length &&
+    // FX.1069: a tapered wall: its faces and its layers' thicknesses where the cut passes (finishes keep theirs, the core takes the variation)
+    const fc = facesAt(wall, s, L), tAt = fc.yl - fc.yr, ends = taperOf(wall) && wall.assembly?.layers ? layersAtEnds(wall.assembly.layers, wall.ts, wall.te) : null;
+    const layers = ends ? wall.assembly.layers.map((l, i) => ({ ...l, t: ends.a[i].t + (ends.b[i].t - ends.a[i].t) * s / L })) : wall.assembly?.layers;
+    const valid = materials && !wall.referenceIssue && layers?.length && (!taperOf(wall) || ends) &&
       layers.every(l=>Number.isFinite(l.t)&&l.t>=0&&(l.t>0||l.function==='membrane')&&(l.kind==='cavity'?l.t>0:materialById.has(l.materialId))) &&
-      Math.abs(layers.reduce((sum,l)=>sum+l.t,0)-wall.t)<0.005;
+      Math.abs(layers.reduce((sum,l)=>sum+l.t,0)-tAt)<0.005;
     const hosted = openings.filter(o=>o.wall===wall.id);
     if(hosted.some(o=>!finite([o.offset,o.width,o.sill,o.height])||o.width<=0||o.height<=0||o.offset<0||o.offset+o.width>L+0.005)) {warn('invalid-opening');continue;}
     let spans = [[wall.z??wall.baseOffset??0,(wall.z??wall.baseOffset??0)+wall.height]];
@@ -142,20 +150,20 @@ export function wallSectionGraphics(view, walls, openings, materials, {dir,cut,d
       return x1>x0&&y1>y0 ? rect(x0,x1,y0,y1) : null;
     };
     // MW.46: the niches the cut passes through, in this view's x: the face stops at the niche's back over its heights
-    const recesses=niches.filter(o=>o.wall===wall.id&&s>=o.offset-1e-7&&s<=o.offset+o.width+1e-7&&finite([o.sill,o.height,o.depth])&&o.depth>0&&o.depth<wall.t)
-      .map(o=>{const face=o.face==='right'?-1:1;return {lo:o.sill,hi:o.sill+o.height,side:face*Math.sign(lateral),back:c+face*(wall.t/2-o.depth)*lateral};});
+    const recesses=niches.filter(o=>o.wall===wall.id&&s>=o.offset-1e-7&&s<=o.offset+o.width+1e-7&&finite([o.sill,o.height,o.depth])&&o.depth>0&&o.depth<tAt)
+      .map(o=>{const face=o.face==='right'?-1:1;return {lo:o.sill,hi:o.sill+o.height,side:face*Math.sign(lateral),back:c+(face>0?fc.yl-o.depth:fc.yr+o.depth)*lateral};});
     const band=(a,b,lo,hi)=>{
       if(!recesses.length)return [cropRect(a,b,lo,hi)].filter(Boolean);
       return recessedFaces(Math.max(Math.min(a,b),box?.x0??-Infinity),Math.min(Math.max(a,b),box?.x1??Infinity),Math.max(lo,box?.y0??-Infinity),Math.min(hi,box?.y1??Infinity),recesses);
     };
-    const loops=spans.flatMap(([a,b])=>band(c-wall.t/2,c+wall.t/2,a,b));
+    const loops=spans.flatMap(([a,b])=>band(c+fc.yr*lateral,c+fc.yl*lateral,a,b));
     const row={key,guid:wall.guid,cls:'IfcWall',loops,source:'authored-wall',detail,scale,layers:undefined,boundaries:[]};
     // 0.10 BK.15 (bk-r3-types-10): a sketch-stage wall (its type tagged LOD 100 or 200) is ONE hatched band in a section too, at every detail level
     const sketch=isSketchWall(wall);
-    if(sketch) { row.sketch=true; row.layers=[{index:0,materialId:null,kind:'material',core:true,thickness:wall.t,from:c-wall.t/2,to:c+wall.t/2,polys:loops,fill:SKETCH_BAND.fill,color:SKETCH_BAND.color,fillColor:SKETCH_BAND.fillColor,hatch:loops.flatMap(p=>hatchSegments(p,[],'diagonal',SKETCH_BAND.spacing*(scale||50)/75))}]; }
+    if(sketch) { row.sketch=true; row.layers=[{index:0,materialId:null,kind:'material',core:true,thickness:tAt,from:c+fc.yr*lateral,to:c+fc.yl*lateral,polys:loops,fill:SKETCH_BAND.fill,color:SKETCH_BAND.color,fillColor:SKETCH_BAND.fillColor,hatch:loops.flatMap(p=>hatchSegments(p,[],'diagonal',SKETCH_BAND.spacing*(scale||50)/75))}]; }
     if(!valid && !sketch) warn('unavailable-layers');
     if(valid && !sketch && detail!=='coarse') {
-      row.layers=[];let off=sign*wall.t/2;
+      row.layers=[];let off=sign>0?fc.yl:fc.yr;
       const boundaries=new Map();
       for(const [index,l] of layers.entries()) {
         const end=off-sign*l.t,mat=materialById.get(l.materialId),fill=l.kind==='cavity'?'none':mat.fill;

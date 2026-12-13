@@ -11,7 +11,9 @@ import { cutFaceItems } from './wall-section-graphics.js';
 import { lookFor, lookFill, lookFaces } from './looks.js';   // MW.63: the look a view shows, on its sheet too
 import { dimensionFootprint } from './dimension-geometry.js';
 import { annoItems } from './plan-annos-items.js';   // 0.12.2 FX.717
-import { penHex, penMm, penDash } from './pen-colors.js';
+import { penHex, penMm, penDash, drawingPalette } from './pen-colors.js';
+import { phaseSceneOf } from './phase-scene.js';   // 0.14 MW.548: a plan on a sheet keeps its own phase view
+import { PHASE_PLAN } from './phase-pens.js';   // 0.8 EG.59: the pens of the phases
 import { parseTitleSvg, svgTitleItems } from './title-svg.js';   // 0.9 D8.17: a design of the person's own
 import { titleBlockItems } from './title-block.js';   // 0.9 SU.1123: title blocks from the library   // 0.9 D8.12-B: sheets print the view pens as shown
 /**
@@ -57,6 +59,7 @@ import { isMetric } from './model-units.js';
 import { handStrokes, handSegStrokes, handArcStrokes, passLook, fade } from './hand-lines.js';   // MW.69
 import * as PDFI from './picture-pdf.js';   // 0.8 D8.8 round 5: pictures in section / elevation views
 import { noteItems } from './comforts-views.js';   // 0.6 round 2 (bim-comforts_PART_2): dimensions, level marks and tags on views
+import { pointsFromText, pointsToText, normalizePoints } from './section-jog.js';   // 0.14 MW.491: jogged section lines
 import { annoPt, annoK } from './anno-scale-bim.js';   // 0.10 BK.10: text, dimensions, tags, room names, grid bubbles and view titles sized from paper heights (the one rule: annoscale.js)
 
 export const SECTION_PSET = 'CadCraft_SectionLine';
@@ -118,6 +121,7 @@ function planItems(modelScene, P, k, { noNorth = false } = {}) {   // MW.318: no
   const byHand = (strokes, look) => handItems(out, strokes, P, H.hand, look);
   // 0.9 D8.12-B: segments in a view pen { w (screen px), dash, color (token) }
   const segPen = (a, pen, w0) => { const w = pen.w ? penMm(pen.w) : w0, color = pen.color ? penHex(pen.color) : undefined, dash = penDash(pen.dash) || undefined; for (let i = 0; i < a.length; i += 4) out.push({ t: 'line', pts: [P([a[i], a[i + 1]]), P([a[i + 2], a[i + 3]])], w, g: 0, color, dash }); };
+  if (LK && LK.kind === 'scale') for (const r of scene.rooms || []) { const c = r.poly?.length ? LK.colorOf.get(r.key) : null; if (c) out.push({ t: 'fill', polys: [r.poly.map(P)], color: c, look: true }); }   // MW.350: a number scale fills the rooms, under the walls
   if (scene.underlay?.segs?.length) seg(scene.underlay.segs, 0.13, 0.72);   // 0.6 DC.117: another level, light, under everything
   for (const b of scene.below || []) {
     if (!b.ll) { seg(b.segs, 0.13, 0.45); continue; }
@@ -131,15 +135,24 @@ function planItems(modelScene, P, k, { noNorth = false } = {}) {   // MW.318: no
     else if (c.pen) segPen(c.segs, c.pen, 0.25); else seg(c.segs, 0.25, 0);   // 0.9 D8.12-B: printed as shown
   }
   for (const w of scene.walls || []) {
+    if (w.pale) { for (const p of w.pieces || [w.poly]) if (p?.length) out.push({ t: 'line', pts: [...p.map(P), P(p[0])], w: 0.13, g: 0.7 }); continue; }   // 0.14 MW.548: another phase, pale: the thin grey outline
     const wl = lk(w.key);   // MW.63: a look on: one colour for the wall; the layers' fills give way, their lines stay
     if (w.layers) for (const it of layerPrimitives(w)) { if (wl && it.t === 'fill') continue; out.push(it.t === 'fill' ? { ...it, polys: it.polys.map(p => p.map(P)) } : { ...it, pts: it.pts.map(P) }); }
     if (!w.layers || wl) for (const p of w.pieces || [w.poly]) if (p?.length) out.push({ t: 'fill', polys: [p.map(P)], g: 0.55, ...(wl ? { color: wl, look: true } : {}) });
   }
   if (H) { if (!scene.wallEdges) for (const w of scene.walls || []) for (const p of w.pieces || [w.poly]) if (p?.length) byHand(handStrokes(p, true, H), { w: 0.5 }); }
   for (const p of scene.wallEdges || []) if (H) byHand(handStrokes(p, true, H), { w: 0.5 }); else out.push({ t: 'line', pts: [...p.map(P), P(p[0])], w: 0.5, g: 0 });
+  // 0.8 EG.59 on a sheet (0.14 MW.548): the wall's outline in its phase's pen: existing light grey, to demolish red dashed, new heavy
+  for (const w of scene.walls || []) {
+    const ph = !w.pale && w.phase && PHASE_PLAN[w.phase];
+    if (!ph) continue;
+    const color = '#' + ph.rgb.map((c) => Math.round(c * 255).toString(16).padStart(2, '0')).join('');
+    for (const p of w.pieces || [w.poly]) if (p?.length) out.push({ t: 'line', pts: [...p.map(P), P(p[0])], w: ph.mm, g: 0, color, ...(ph.mmDash ? { dash: ph.mmDash } : {}) });
+  }
   // 0.9 D8.12-B: a view's pen override on a wall, printed as the screen shows it: the outline again in that weight, line and colour
   for (const w of scene.walls || []) if (w.pen) for (const p of w.pieces || [w.poly]) if (p?.length) if (H) byHand(handStrokes(p, true, H), { w: penMm(w.pen.w || 1.75), color: w.pen.color ? penHex(w.pen.color) : undefined, dash: penDash(w.pen.dash) || undefined }); else out.push({ t: 'line', pts: [...p.map(P), P(p[0])], w: penMm(w.pen.w || 1.75), g: 0, color: w.pen.color ? penHex(w.pen.color) : undefined, dash: penDash(w.pen.dash) || undefined });
   for (const s of scene.symbols || []) {
+    if (s.pale) { for (const l of s.lines || []) seg(l, 0.13, 0.7); for (const l of s.thin || []) seg(l, 0.13, 0.7); continue; }   // 0.14 MW.548: another phase, pale
     if (H) byHand(handSegStrokes((s.lines || []).flat(), H), { w: s.lw ? penMm(s.lw) : 0.35, color: s.color ? penHex(s.color) : undefined });
     else if (s.lw || s.color) { for (const l of s.lines || []) segPen(l, { w: s.lw, color: s.color }, 0.35); } else   // 0.9 D8.12-B: a door / window pen
     for (const l of s.lines || []) seg(l, 0.35, 0);
@@ -229,6 +242,12 @@ export function viewItems(view, P, k = 0) {
     if (b0) out.push({ t: 'unclip' });
   }
   for (const l of view.lines || []) if (H) handItems(out, handSegStrokes(l.slice(0, 4), H), P, H.hand, { w: 0.18 }); else out.push({ t: 'line', pts: [P([l[0], l[1]]), P([l[2], l[3]])], w: 0.18, g: 0 });
+  // MW.622: linked models as their look says (link-look.js linkViewGroups): lines, then cut outlines (a link's cut is not filled)
+  for (const g of view.linkLines || []) for (const l of g.lines) out.push({ t: 'line', pts: [P([l[0], l[1]]), P([l[2], l[3]])], w: g.mm || (g.pale ? 0.13 : 0.18), g: g.pale ? 0.7 : 0, ...(g.color && !g.pale ? { color: g.color } : {}) });
+  for (const g of view.linkCuts || []) for (const lp of g.loops) { const q = Array.isArray(lp[0]) ? lp : Array.from({ length: lp.length >> 1 }, (_, i) => [lp[2 * i], lp[2 * i + 1]]); if (q.length > 2) out.push({ t: 'line', pts: [...q.map(P), P(q[0])], w: g.mm || (g.pale ? 0.13 : 0.35), g: g.pale ? 0.7 : 0, ...(g.color && !g.pale ? { color: g.color } : {}) }); }
+  // MW.623: Structure, fade others: what carries no load is a thin grey outline, no fill (load-bearing.js applyStructureView)
+  for (const l of view.fadedLines || []) out.push({ t: 'line', pts: [P([l[0], l[1]]), P([l[2], l[3]])], w: 0.13, g: 0.7 });
+  for (const c of view.fadedCuts || []) for (const lp of c.loops || []) { const q = Array.isArray(lp[0]) ? lp : Array.from({ length: lp.length >> 1 }, (_, i) => [lp[2 * i], lp[2 * i + 1]]); if (q.length > 2) out.push({ t: 'line', pts: [...q.map(P), P(q[0])], w: 0.13, g: 0.7 }); }
   for (const c of view.cuts || []) {
     const items = cutFaceItems(c,P,k>0?1/k:c.scale, lookFill(LV, c.key));   // its last items are the outlines, one a loop
     if (H) items.length -= c.loops.length;
@@ -251,6 +270,20 @@ export function viewItems(view, P, k = 0) {
   // drawn (joined walls, a cut at a wall's end) is not a fault of the drawing: the line is printed only when layers were asked for.
   const said = (view.warnings || []).filter((w) => (view.detail && view.detail !== 'coarse') || !LAYER_REASONS.includes(w.reason));
   if(b && said.length)out.push({t:'text',s:tr('proj.diagnostic')+' '+[...new Set(said.map(w=>w.reason))].join(', '),x:P([b.x0,b.y1])[0],y:P([b.x0,b.y1])[1]+4,size:annoPt('text'),align:'left'});
+  return out;
+}
+/** MW.350: the legend of a number scale on a sheet: a line with the ends and unit, then a swatch and the count per band, under (y) the view. [] when the view shows no scale. */
+function scaleLegendItems(lg, x, y, width) {
+  if (!lg || lg.kind !== 'scale' || !lg.legend?.length) return [];
+  const num = (v) => String(Math.round(v * 100) / 100), out = [], rows = lg.legend.filter((l) => l.count || !l.none);
+  const head = tr('color.scale.head', { what: lg.what || '', min: num(lg.min), max: num(lg.max), unit: lg.unit });
+  out.push({ t: 'text', s: head, x, y: y - 3, size: annoPt('text'), align: 'left' });
+  const sw = Math.min(14, width / Math.max(1, rows.length) - 1);
+  rows.forEach((l, i) => {
+    const x1 = x + i * (sw + 1), y1 = y - 14;
+    out.push({ t: 'fill', polys: [[[x1, y1], [x1 + sw, y1], [x1 + sw, y1 + 6], [x1, y1 + 6]]], color: l.color, look: true });
+    out.push({ t: 'text', s: l.none ? tr('color.scale.none') + ' ' + l.count : String(l.count), x: x1, y: y1 - 3, size: annoPt('text') * 0.8, align: 'left' });
+  });
   return out;
 }
 function framingItems(fr, P) {
@@ -441,7 +474,7 @@ export function composeSheet(spec, input, { paper = 'tabloid', units = 'ftin', p
       ratio = v.ratio > 0 ? v.ratio : src.scene?.scale > 0 ? src.scene.scale : src.view?.scale > 0 ? src.view.scale : scaleFor(W, H, [PW / 3, PH / 3], units, isMetric(units) ? 50 : 48).ratio;
       const k = 1 / ratio;
       w = W * k; h = H * k;
-      draw = (x0, y0) => { const P = at(k, x0 - bb.x0 * k, y0 - bb.y0 * k); return planLike(v.kind) ? planItems(src.scene, P, k, { noNorth: northPlaced.has(i) }) : viewItems(src.view, P, k); };
+      draw = (x0, y0) => { const P = at(k, x0 - bb.x0 * k, y0 - bb.y0 * k); return planLike(v.kind) ? planItems(phaseSceneOf(src.scene, v.phase || src.scene?.phaseView, { pale: v.phase ? v.pale === true : src.scene?.phasePale === true }), P, k, { noNorth: northPlaced.has(i) }) : viewItems(src.view, P, k); };
     }
     const x0 = v.x - w / 2, y0 = v.y - h / 2;
     for (const it of draw(x0, y0)) s.items.push(it);   // #1995: a loop, not push(...a): a view of a big model has more items than a call takes arguments ("Maximum call stack size exceeded")
@@ -453,6 +486,7 @@ export function composeSheet(spec, input, { paper = 'tabloid', units = 'ftin', p
     s.items.push({ t: 'text', s: src.title, x: x0, y: y0 - 6, size: annoPt('title'), align: 'left', bold: true });   // 0.10 BK.10
     s.items.push({ t: 'line', pts: [[x0, y0 - 7], [x0 + Math.min(w, 90), y0 - 7]], w: 0.35, g: 0 });
     if (ratio) s.items.push({ t: 'text', s: label(ratio), x: x0, y: y0 - 10, size: annoPt('title') * 7 / 9, align: 'left', g: 0.25 });
+    if (planLike(v.kind)) for (const it of scaleLegendItems(lookFor(src.scene?.lookKey), x0, y0 - 14, Math.max(w, 60))) s.items.push(it);   // MW.350: the number scale's legend under the plan it colours
     s.views.push({ i, kind: v.kind, ref: v.ref, box: [x0, y0, x0 + w, y0 + h], ratio, label: ratio ? label(ratio) : '' });
     viewInfo[i] = { src, ratio, planLike: planLike(v.kind), box: [x0, y0, x0 + w, y0 + h] };   // MW.318
   });
@@ -469,6 +503,12 @@ export function composeSheet(spec, input, { paper = 'tabloid', units = 'ftin', p
   }
   if (spec.symbolLegend || spec.ownNotes?.length || spec.calcBlocks?.length) ownBlocks(s, spec, input, { paper, project, date, info, find });
   if (spec.clouds?.length || spec.marks?.length) sheetMarks(s, spec, input, { paper, units, viewInfo });   // MW.318
+  if (drawingPalette.paper || drawingPalette.ink) {   // MW.345: the model's palette: the paper's colour under everything, the ink on lines, text and fills that have none of their own
+    const ink = drawingPalette.ink, onDark = /^#(?:[89a-f])/i.test(drawingPalette.paper || '#fff') ? false : !!drawingPalette.paper;
+    if (ink) for (const it of s.items) if ((it.t === 'line' || it.t === 'text') && !it.color) it.color = ink;
+    if (onDark) for (const it of s.items) if (it.t === 'fill' && !it.color) it.color = ink || '#ffffff';
+    if (drawingPalette.paper) s.items.unshift({ t: 'fill', polys: [[[0, 0], [PW, 0], [PW, PH], [0, PH]]], color: drawingPalette.paper });
+  }
   return s;
 }
 /** MW.318: revision clouds with their letters, and the marks: revision table, key plan (the right-hand column, or where dragged), scale bar and north mark (by their view). */
@@ -564,7 +604,7 @@ function ownBlocks(s, spec, input, { paper, project, date, info, find }) {
     const free = p.x !== undefined, width = p.width || CALC_W, x = free ? p.x : PW - 12 - width, y = free ? p.y : cursor;
     let calc = { rows: [], error: '' };
     try { calc = typeof input.calcRun === 'function' ? input.calcRun(set.text) : { rows: [], error: tr('sheet.calc.noengine') }; } catch (e) { calc = { rows: [], error: String(e.message || e) }; }
-    if (calc.error === 'no engine') calc = { rows: calc.rows, error: tr('sheet.calc.noengine') };
+    if (calc.error === 'no engine') calc = { rows: calc.rows, error: tr('sheet.calc.noengine') };   // i18n-ignore: error code compared with the engine result, worded through tr on this line
     const lay = layOutCalc(set, calc, { width, height: Math.max(0, y - floor), size: annoPt('text'), measure: measureMm });
     for (const it of calcItems(lay, { x, y })) s.items.push(it);
     s.blocks.push({ key: 'calc:' + i, box: [x, y - Math.max(6, lay.height), x + width, y] });
@@ -647,7 +687,7 @@ function pageOps(items, names = new Map()) {
     else if (it.t === 'unclip') ops.push('Q');
     else if (it.t === 'text') {
       const w = textW(it.s, it.size), dx = it.align === 'left' ? 0 : it.align === 'right' ? -w : -w / 2, rot = it.rot || 0, c = Math.cos(rot), sn = Math.sin(rot);
-      ops.push('BT /' + (it.bold ? 'F2' : 'F1') + ' ' + num(it.size) + ' Tf ' + num(it.g || 0) + ' g ' + [c, sn, -sn, c, it.x * PT + dx * c, it.y * PT + dx * sn].map(num).join(' ') + ' Tm ' + lit(it.s) + ' Tj ET');   // i18n-ignore: PDF text operators
+      ops.push('BT /' + (it.bold ? 'F2' : 'F1') + ' ' + num(it.size) + ' Tf ' + (it.color ? colorRgb(it.color).map(coord).join(' ') + ' rg ' : num(it.g || 0) + ' g ') + [c, sn, -sn, c, it.x * PT + dx * c, it.y * PT + dx * sn].map(num).join(' ') + ' Tm ' + lit(it.s) + ' Tj ET');   // i18n-ignore: PDF text operators
     }
   }
   return ops.join('\n');
@@ -739,6 +779,11 @@ export function sheetSvg(s, { paper = 'tabloid' } = {}) {
 }
 
 // ------------------------------------------------------------------------------------------------------- section lines
+/** MW.491: a jogged line keeps its points as one extra text property (mm); the ends AX..BY stay the first and last point, so an older build reads the line as its first and last point. A bad or out-of-step text is ignored (the plain line). */
+function jogPoints(ps) {
+  const pts = ps.Points ? pointsFromText(String(ps.Points)) : null;
+  return pts && pts.length > 2 ? { points: pts } : {};
+}
 export function readSectionLines(w) {
   const out = [];
   let list = [];
@@ -748,13 +793,14 @@ export function readSectionLines(w) {
     const ps = w.readPset(id, SECTION_PSET);
     if (!ps) continue;
     const l = w.api.GetLine(w.mid, id, false);
-    out.push({ id, guid: val(l.GlobalId), storey: so.get(id) ?? null, level: ps.Level || '', name: ps.Name || 'A', a: [Number(ps.AX) * w.unitMm, Number(ps.AY) * w.unitMm], b: [Number(ps.BX) * w.unitMm, Number(ps.BY) * w.unitMm], look: ps.Look === 'right' ? 'right' : 'left', depth: Number(ps.Depth || 0) * w.unitMm, kind: ps.Kind === 'elevation' ? 'elevation' : 'section' });
+    out.push({ id, guid: val(l.GlobalId), storey: so.get(id) ?? null, level: ps.Level || '', name: ps.Name || 'A', a: [Number(ps.AX) * w.unitMm, Number(ps.AY) * w.unitMm], b: [Number(ps.BX) * w.unitMm, Number(ps.BY) * w.unitMm], look: ps.Look === 'right' ? 'right' : 'left', depth: Number(ps.Depth || 0) * w.unitMm, kind: ps.Kind === 'elevation' ? 'elevation' : 'section', ...jogPoints(ps) });
   }
   return out;
 }
 /** The plane of a section line: o, the way it looks (unit, horizontal, plan of its level). */
 export function sectionDir(sl) {
-  const d = [sl.b[0] - sl.a[0], sl.b[1] - sl.a[1]], L = Math.hypot(...d) || 1, u = [d[0] / L, d[1] / L];
+  const q = sl.points ? sl.points[1] : sl.b;   // MW.491: a jogged line looks along its first piece
+  const d = [q[0] - sl.a[0], q[1] - sl.a[1]], L = Math.hypot(...d) || 1, u = [d[0] / L, d[1] / L];
   return { o: sl.a, dir: sl.look === 'right' ? [u[1], -u[0]] : [-u[1], u[0]], u };
 }
 /** What a section line or an elevation marker is called: "Section A", "Elevation 1". */
@@ -781,7 +827,7 @@ export function placeSectionLine(spec) {
     const id = w.make('IFCANNOTATION', s.guid, w.ownerHistory(), nm, null, w.L(elev ? 'Elevation marker' : 'Section line'), w.H(w.placeAt(st.ObjectPlacement.value, 0, 0, 0, 0)), null, ...(/^IFC4X3/i.test(w.schema || '') ? ['USERDEFINED'] : []));   // i18n-ignore: IFC ObjectType (IFC4X3 adds PredefinedType)
     w.noteGuid(s.guid, id);
     w.contain(id, storey);
-    w.upsertPset(id, SECTION_PSET, [['Level', 'IFCIDENTIFIER', s.level], ['Name', 'IFCLABEL', s.name], ['AX', 'IFCLENGTHMEASURE', round(w.u(s.a[0]))], ['AY', 'IFCLENGTHMEASURE', round(w.u(s.a[1]))], ['BX', 'IFCLENGTHMEASURE', round(w.u(s.b[0]))], ['BY', 'IFCLENGTHMEASURE', round(w.u(s.b[1]))], ['Look', 'IFCLABEL', s.look], ['Depth', 'IFCLENGTHMEASURE', round(w.u(s.depth))], ...(elev ? [['Kind', 'IFCLABEL', 'elevation']] : [])]);
+    w.upsertPset(id, SECTION_PSET, [['Level', 'IFCIDENTIFIER', s.level], ['Name', 'IFCLABEL', s.name], ['AX', 'IFCLENGTHMEASURE', round(w.u(s.a[0]))], ['AY', 'IFCLENGTHMEASURE', round(w.u(s.a[1]))], ['BX', 'IFCLENGTHMEASURE', round(w.u(s.b[0]))], ['BY', 'IFCLENGTHMEASURE', round(w.u(s.b[1]))], ['Look', 'IFCLABEL', s.look], ['Depth', 'IFCLENGTHMEASURE', round(w.u(s.depth))], ...(elev ? [['Kind', 'IFCLABEL', 'elevation']] : []), ...(!elev && s.points && normalizePoints(s.points)?.length > 2 ? [['Points', 'IFCTEXT', pointsToText(normalizePoints(s.points))]] : [])]);
     return { id, ids: [id], made: new Map([[s.guid, id]]) };
   });
 }
@@ -803,6 +849,12 @@ export function changeSectionLine(guid, ch) {
     if (Number.isFinite(ch.depth) && ch.depth >= 0) rows.push(['Depth', 'IFCLENGTHMEASURE', round(w.u(ch.depth))]);
     if (Array.isArray(ch.a)) rows.push(['AX', 'IFCLENGTHMEASURE', round(w.u(ch.a[0]))], ['AY', 'IFCLENGTHMEASURE', round(w.u(ch.a[1]))]);
     if (Array.isArray(ch.b)) rows.push(['BX', 'IFCLENGTHMEASURE', round(w.u(ch.b[0]))], ['BY', 'IFCLENGTHMEASURE', round(w.u(ch.b[1]))]);
+    if ('points' in ch) {   // MW.491: null = a plain two-point line (the text is emptied); the ends follow the first and last point
+      const np = ch.points ? normalizePoints(ch.points) : null;
+      if (ch.points && !np) fail('res.err.sectionjog');
+      rows.push(['Points', 'IFCTEXT', np && np.length > 2 ? pointsToText(np) : '']);
+      if (np) { const f = np[0], l = np[np.length - 1]; rows.push(['AX', 'IFCLENGTHMEASURE', round(w.u(f[0]))], ['AY', 'IFCLENGTHMEASURE', round(w.u(f[1]))], ['BX', 'IFCLENGTHMEASURE', round(w.u(l[0]))], ['BY', 'IFCLENGTHMEASURE', round(w.u(l[1]))]); }
+    }
     w.upsertPset(sl.id, SECTION_PSET, rows);
     return { id: sl.id, ids: [sl.id] };
   });

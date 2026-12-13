@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "A mangueira {tag} non ten presión de traballo; non se fixo a comprobación de clasificación.",
   "fp3d.hose.overRated": "A mangueira {tag} traballa a {work} bar, por riba do seu valor nominal de {rated} bar.",
   "fp3d.hose.stroke": "A mangueira {tag} falla co cilindro en {where}: {why}.",
+  "fp3d.hose.strokebtn": "Comprobar o recorrido",
+  "fp3d.hose.stroketip": "Comprobe este flexible co cilindro recollido, a media extensión e totalmente estendido.",
   "fp3d.hose.tooShort": "A mangueira {tag} é curta de máis para chegar: a lonxitude mínima é {need} mm e pedíronse {have} mm.",
   "fp3d.hose.twist": "A mangueira {tag} está torcida: os dous racores extremos están xirados {angle} graos entre si arredor da mangueira.",
   "fp3d.hose.unknownFitting": "O racor extremo \"{id}\" non está na táboa.",

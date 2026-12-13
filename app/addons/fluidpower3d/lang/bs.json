@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "Crijevo {tag} nema radni pritisak; provjera nazivnog pritiska nije urađena.",
   "fp3d.hose.overRated": "Crijevo {tag} radi na {work} bar, iznad nazivnih {rated} bar.",
   "fp3d.hose.stroke": "Crijevo {tag} pada kad je cilindar na {where}: {why}.",
+  "fp3d.hose.strokebtn": "Provjeri hod",
+  "fp3d.hose.stroketip": "Provjeri ovo crijevo sa cilindrom uvučenim, na pola i potpuno izvučenim.",
   "fp3d.hose.tooShort": "Crijevo {tag} je prekratko da dođe do cilja: najkraća dužina je {need} mm, a traženo je {have} mm.",
   "fp3d.hose.twist": "Crijevo {tag} je uvijeno: dvije krajnje spojnice su okrenute za {angle} stepeni jedna u odnosu na drugu oko crijeva.",
   "fp3d.hose.unknownFitting": "Krajnja spojnica \"{id}\" nije u tabeli.",

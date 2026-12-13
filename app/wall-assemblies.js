@@ -8,6 +8,7 @@ import { checkRecordVersion, parseRecord, recordError, recordProperties } from '
 import { cleanShowOn, cleanShowAs, showOnText } from './through-show.js';   // MW.321
 import { isLod, LOD_PROPERTY } from './walls/lod.js';   // 0.10 BK.16
 import { cleanTypeData } from './quantities/typedata.js';   // 0.10 BK.40
+import { typeGutters } from './res-gutters-set.js';   // 0.15 MW.613: a roof type keeps its gutter and downpipe setting
 export const ASSEMBLY_PSET = 'CadCraft_WallType';
 // 0.10 BK.24 (bk-r3-types-10): the ONE layered-type model also holds floor, roof and ceiling types. The kind is the key's prefix; each kind
 // has its IFC type class, its predefined type and its own property set (a wall type is written exactly as before). Layers run from the
@@ -51,7 +52,7 @@ export function validateAssembly(input) {
   // 0.10 BK.40 (bk-quantities-10): the type's takeoff data (unit, mortar, rate; quantities/typedata.js); no field when nothing was entered
   const takeoff = cleanTypeData(input.takeoff);
   if (takeoff.errors.length) fail(tr('wall.err.takeoff.' + takeoff.errors[0]));
-  return { version: 1, key: input.key, name, exterior: input.exterior === true, layers, custom: true, ...(input.lod != null ? { lod: input.lod } : {}), ...(showOnText(input.showOn) ? { showOn: cleanShowOn(input.showOn) } : {}), ...(cleanShowAs(input.showAs) ? { showAs: cleanShowAs(input.showAs) } : {}), ...(takeoff.data ? { takeoff: takeoff.data } : {}) };
+  return { version: 1, key: input.key, name, exterior: input.exterior === true, layers, custom: true, ...(input.mayVary === false ? { mayVary: false } : {}), ...(input.lod != null ? { lod: input.lod } : {}), ...(showOnText(input.showOn) ? { showOn: cleanShowOn(input.showOn) } : {}), ...(cleanShowAs(input.showAs) ? { showAs: cleanShowAs(input.showAs) } : {}), ...(takeoff.data ? { takeoff: takeoff.data } : {}), ...(/^roof-/.test(input.key) && typeGutters(input.gutters) ? { gutters: typeGutters(input.gutters) } : {}) };
 }
 export function readAssemblyRecords(w, kind = 'wall') {
   if (!w) return [];

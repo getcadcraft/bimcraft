@@ -28,6 +28,7 @@ Straight and curved walls both take every Shape tool. On a curved wall, distance
 - Where nothing is above (or below) a part of the wall, that part keeps the wall's own height.
 - The link stays: change the roof's pitch or overhang, or the ceiling's height, and the attached walls follow in the same step.
 - Pick **Its own height** to let go.
+- A curtain system's top can be attached to a roof too: see [Curtain systems](topic:curtain-systems).
 - In the lab, the {{ui:Walls attached to a roof}} check lists attached walls that their roof no longer covers: see [Audit the model](topic:audit-the-model).
 
 ## Edit the profile

@@ -3,6 +3,7 @@
   "@name": "Suomi",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX ja PWS",
+  "open": "Anycubic PWMX- ja PWS-tiedostot",
   "opt.flip": "Peilaa kuva",
   "opt.flip.off": "Ei",
   "opt.flip.on": "Kyllä, vasemmalta oikealle",

@@ -3,6 +3,7 @@
   "@name": "日本語",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Chitubox CBDDLPとCTB(バージョン2〜5)",
+  "open": "Chitubox CBDDLPとCTBファイル",
   "opt.aa": "エッジの平滑化レベル",
   "opt.aa.1": "1(なし)",
   "opt.aa.2": "2",

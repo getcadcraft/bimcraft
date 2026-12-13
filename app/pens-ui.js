@@ -15,6 +15,8 @@
  * Test hook: window.bimcraftPens = { state, add, clear, list, paint3d, keep, print }.
  */
 import { cleanOverride, penFor, penColors, readViewPens, setViewPens, setViewHand, effectiveHand, PEN_CLASSES } from './pens.js';
+import { readPenSets, setPenChoice, setOwnSets, resolveBase, basePen, mergePen, classOfItem, choiceFor, duplicateSet, exportSet, importSet, cleanSet, PEN_SETS, SET_KEYS, PALETTES, PALETTE_KEYS, CLASSES, FOLLOW, CVD_KINDS, cvdSvgValues } from './pen-sets.js';   // MW.345
+import { setDrawingPalette } from './pen-colors.js';
 import { HAND_KEYS, drawnHand } from './hand-lines.js';
 import { handContext } from './hand-views.js';   // MW.69: parent views, view templates and copies
 import { readPrintStyle, setPrintStyle, modeIn, setActive, tableItems, PEN_ROWS } from './print-style.js';
@@ -38,7 +40,7 @@ const CSS = `.bc-pt-table { border-collapse: collapse; margin: .5rem 0; font-siz
 .bc-pt-table input[type=color] { width: 2.2rem; height: 1.6rem; padding: 0; border: 0; background: none; vertical-align: middle; }`;
 export function mountPens(modelUi) {
   if (typeof document !== 'undefined' && !document.getElementById('bc-pt-css')) { const st = document.createElement('style'); st.id = 'bc-pt-css'; st.textContent = CSS; document.head.append(st); }
-  const R = { legacy: load(), file: new Map(), hands: null, print: { mode: '', table: null, name: '' }, scope: 'wall', weight: 2.5, dash: 'solid', color: '', show3d: false, painted: false };
+  const R = { legacy: load(), file: new Map(), hands: null, ps: { project: null, views: new Map(), own: [] }, cvd: '', print: { mode: '', table: null, name: '' }, scope: 'wall', weight: 2.5, dash: 'solid', color: '', show3d: false, painted: false };
   let A = null;
   const t = (...a) => A.t(...a);
   const W = () => { const ed = A.ed(); return ed ? new ModelWriter(ed.W, ed.api, ed.mid) : null; };
@@ -53,6 +55,8 @@ export function mountPens(modelUi) {
     const w = W();
     try { R.file = w ? readViewPens(w) : new Map(); } catch (e) { R.file = new Map(); }
     R.hands = w ? handContext(w) : null;
+    try { R.ps = w ? readPenSets(w) : { project: null, views: new Map(), own: [] }; } catch (e) { R.ps = { project: null, views: new Map(), own: [] }; }
+    { const b = resolveBase(R.ps.project, 0, R.ps.own); setDrawingPalette(b?.palette || null); }   // sheets and the PDF print in the project's palette
     try { R.print = w ? readPrintStyle(w) : { mode: '', table: null, name: '' }; } catch (e) { R.print = { mode: '', table: null, name: '' }; }
     setActive(printMode() === 'table' ? currentTable() : null);
   }
@@ -145,6 +149,93 @@ export function mountPens(modelUi) {
     const hint = q('[data-pen-printnote]');
     if (hint) hint.textContent = R.print.mode ? '' : t('model.pens.print.default', { what: t(printMode() === 'table' ? 'model.pens.print.table' : 'model.pens.print.shown') });
   }
+  // ---------------------------------------------------------------------------------- MW.345: pen sets, palettes, colour vision preview
+  const psSets = () => [...SET_KEYS.map((k) => ({ id: k, name: t('model.ps.set.' + k), own: false, mm: PEN_SETS[k].mm })), ...R.ps.own.map((o) => ({ id: o.id, name: o.name, own: true, mm: o.mm }))];
+  const psTarget = () => (R.psTarget === 'project' ? 'project' : 'view');
+  const psChoice = () => { fresh(); return (psTarget() === 'project' ? R.ps.project : R.ps.views.get(viewKey())) || { set: '', palette: '' }; };
+  function psPut(patch) {
+    const key = psTarget() === 'project' ? 'project' : viewKey();
+    if (!key || !A.ed()) { A.host.status(t('model.needs.ifc'), true); return false; }
+    const next = { ...psChoice(), ...patch };
+    let why = null;
+    A.commit(setPenChoice(key, next), { label: t('model.ps.what'), verb: t('model.verb.changed'), onError: (e, w) => { why = w; } });
+    if (why) { A.host.status(why, true); return false; }
+    readFile(); psFill(); A.host.redraw?.();
+    return true;
+  }
+  function psOwn(list) {
+    let why = null;
+    A.commit(setOwnSets(list), { label: t('model.ps.what'), verb: t('model.verb.changed'), onError: (e, w) => { why = w; } });
+    if (why) { A.host.status(why, true); return false; }
+    readFile(); psFill();
+    return true;
+  }
+  function psCvd(kind) {
+    R.cvd = kind || '';
+    const cv = A.root.querySelector('canvas') || A.root.querySelector('[data-mplan]');
+    const host = A.root.querySelector('[data-mplan]') || cv;
+    let svg = document.getElementById('bc-cvd-svg');
+    if (!svg) { svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.id = 'bc-cvd-svg'; svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.setAttribute('aria-hidden', 'true'); svg.style.position = 'absolute'; document.body.append(svg); }
+    svg.innerHTML = CVD_KINDS.map((k) => '<filter id="bc-cvd-' + k + '" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="' + cvdSvgValues(k) + '"/></filter>').join('');
+    // view only: a filter on the drawing canvases; the model, the file and the print are never touched
+    for (const c of A.root.querySelectorAll('canvas')) c.style.filter = R.cvd ? 'url(#bc-cvd-' + R.cvd + ')' : '';
+  }
+  function psTable(set) {
+    const inputs = CLASSES.map((c) => el('input', { type: 'number', className: 'bc-input bc-num', min: 0.05, max: 3, step: 0.01, value: set.mm[c], 'data-ps-mm': c, 'aria-label': t('model.ps.class.' + c) }));
+    const nm = el('input', { type: 'text', className: 'bc-input', 'data-ps-name': '', value: set.name, maxLength: 64 });
+    const dlg = el('dialog', { className: 'bc-dialog', 'data-ps-dialog': '' }, el('form', { method: 'dialog' }, el('h2', { className: 'bc-h' }, t('model.ps.edit')), el('p', { className: 'bc-muted' }, t('model.ps.edit.lede')),
+      el('label', { className: 'bc-dlg-field' }, el('span', {}, t('model.ps.name')), nm),
+      el('table', { className: 'bc-pt-table' }, el('tbody', {}, ...CLASSES.map((c, i) => el('tr', {}, el('td', {}, t('model.ps.class.' + c)), el('td', {}, inputs[i], ' mm'))))),
+      el('p', { className: 'bc-lib-actions' }, el('button', { type: 'submit', className: 'btn-plot btn-sm-cc', value: 'ok', 'data-ps-ok': '' }, t('model.ps.save')), el('button', { type: 'submit', className: 'btn-line btn-sm-cc', value: 'cancel' }, t('model.gp.cancel')))));
+    dlg.querySelector('form').addEventListener('submit', (e) => {
+      if (e.submitter?.value !== 'ok') return;
+      const mm = {}; CLASSES.forEach((c, i) => { mm[c] = Number(inputs[i].value); });
+      const next = cleanSet({ id: set.id, name: nm.value, mm });
+      if (!next) { e.preventDefault(); return; }
+      psOwn(R.ps.own.map((o) => (o.id === set.id ? next : o)));
+    });
+    dlg.addEventListener('close', () => dlg.remove());
+    A.root.append(dlg); dlg.showModal();
+  }
+  function psFill() {
+    const q = (s) => A.root.querySelector(s), c = psChoice();
+    const ss = q('[data-ps-set]'), pp = q('[data-ps-palette]');
+    if (ss) {
+      ss.replaceChildren(el('option', { value: '' }, t('model.ps.none')), el('option', { value: FOLLOW }, t('model.ps.follow')), ...psSets().map((x) => el('option', { value: x.id }, x.name)));
+      ss.value = c.set || '';
+    }
+    if (pp) { pp.replaceChildren(el('option', { value: '' }, t('model.ps.none')), ...PALETTE_KEYS.map((k) => el('option', { value: k }, t('model.ps.pal.' + k)))); pp.value = c.palette || ''; }
+    const tg = q('[data-ps-target]'); if (tg) tg.value = psTarget();
+    const cur = psSets().find((x) => x.id === c.set), ed = q('[data-ps-edit]'), ex = q('[data-ps-export]'), du = q('[data-ps-dup]');
+    if (ed) ed.disabled = !cur?.own; if (ex) ex.disabled = !cur; if (du) du.disabled = !cur;
+    const cv = q('[data-ps-cvd]'); if (cv) cv.value = R.cvd;
+  }
+  function psExtend(row) {
+    if (row.querySelector('[data-ps-set]')) return;
+    const sel = (attr, label) => el('select', { className: 'bc-mb-select field-cc', [attr]: '', 'aria-label': t(label) });
+    const tg = el('select', { className: 'bc-mb-select field-cc', 'data-ps-target': '', 'aria-label': t('model.ps.target') }, el('option', { value: 'view' }, t('model.ps.target.view')), el('option', { value: 'project' }, t('model.ps.target.project')));
+    tg.addEventListener('change', () => { R.psTarget = tg.value; psFill(); });
+    const ss = sel('data-ps-set', 'model.ps.set'), pp = sel('data-ps-palette', 'model.ps.palette');
+    ss.addEventListener('change', () => psPut({ set: ss.value }));
+    pp.addEventListener('change', () => psPut({ palette: pp.value }));
+    const cv = el('select', { className: 'bc-mb-select field-cc', 'data-ps-cvd': '', 'aria-label': t('model.ps.cvd'), title: t('model.ps.cvd.title') }, el('option', { value: '' }, t('model.ps.cvd.off')), ...CVD_KINDS.map((k) => el('option', { value: k }, t('model.ps.cvd.' + k))));
+    cv.addEventListener('change', () => psCvd(cv.value));
+    const btn = (attr, key, fn) => el('button', { type: 'button', className: 'btn-line btn-sm-cc', [attr]: '', onClick: fn }, t(key));
+    const cur = () => psSets().find((x) => x.id === psChoice().set);
+    const dup = btn('data-ps-dup', 'model.ps.dup', () => { const c = cur(); if (!c) return; const n = duplicateSet(c, t('model.ps.copyname', { name: c.name })); if (n && psOwn([...R.ps.own, n])) psPut({ set: n.id }); });
+    const edit = btn('data-ps-edit', 'model.ps.edit', () => { const c = cur(); if (c?.own) psTable(c); });
+    const exp = btn('data-ps-export', 'model.ps.export', () => { const c = cur(); if (c) A.host.download(c.name + '.json', exportSet(c), 'application/json'); });   // i18n-ignore: a file name
+    const file = el('input', { type: 'file', accept: '.json,application/json', hidden: true, 'data-ps-file': '' });
+    file.addEventListener('change', async () => {
+      const f = file.files[0]; file.value = ''; if (!f) return;
+      const r = importSet(await f.text());
+      if (!r.ok) { A.host.status(t('model.ps.bad', { why: t('model.ps.bad.' + r.error) }), true); return; }
+      if (psOwn([...R.ps.own, r.set])) psPut({ set: r.set.id });
+    });
+    const imp = btn('data-ps-import', 'model.ps.import', () => file.click());
+    row.append(el('span', { className: 'bc-sub', 'data-ps-row': '' }, el('label', {}, el('span', {}, t('model.ps.for')), ' ', tg), ' ', el('label', {}, el('span', {}, t('model.ps.set')), ' ', ss), ' ', el('label', {}, el('span', {}, t('model.ps.palette')), ' ', pp), ' ', dup, edit, exp, imp, file, ' ', el('label', {}, el('span', {}, t('model.ps.cvd')), ' ', cv)));
+    psFill();
+  }
   /** The extra controls of the Pens row (0.9): more categories in "For", Keep these in the file, the print style. */
   function extend(q) {
     const sc = q('[data-pen-scope]');
@@ -170,6 +261,7 @@ export function mountPens(modelUi) {
       hs.addEventListener('change', () => { putHand(hs.value ? { hand: hs.value, strength: keepStr() } : null); });
       hr.addEventListener('change', () => { const h = handOf(); if (h) putHand({ hand: h.hand, strength: Number(hr.value) / 100 }); });
       row.querySelector('[data-pen-count]')?.before(el('label', {}, el('span', {}, t('model.pens.hand')), ' ', hs, ' ', hr), el('span', { className: 'bc-sub', 'data-pen-handnote': '', hidden: true }), keepB, el('label', {}, el('span', {}, t('model.pens.print')), ' ', pm), tb, ed, el('span', { className: 'bc-sub', 'data-pen-printnote': '' }));
+      psExtend(row);
     }
   }
   function setPrint(ch) {
@@ -261,27 +353,31 @@ export function mountPens(modelUi) {
       const hd = drawnHand(handOf());
       if (hd) scene.hand = hd;   // MW.69: drawn by hand; model-planview.js strokes the finished lines through hand-lines.js
       const ov = list();
-      if (!ov.length) return;
+      fresh();
+      const base = resolveBase(choiceFor(R.ps, viewKey()), scene.annoRatio || 0, R.ps.own);   // MW.345: palette and pen set are the base; a view's own pen wins
+      if (base?.palette) { scene.paperColor = base.palette.paper; scene.inkColor = base.palette.ink; }
+      if (!ov.length && !base) return;
       const D = A.S.data || {};
+      const pf = (item) => mergePen(base ? basePen(base, classOfItem(item)) : null, penFor(ov, item));
       for (const w of scene.walls || []) {
         const src = (D.walls || []).find((x) => x.guid === w.guid);
-        const pen = penFor(ov, { kind: 'wall', typeKey: src?.typeKey, guid: w.guid });
+        const pen = pf({ kind: 'wall', typeKey: src?.typeKey, guid: w.guid });
         if (pen) w.pen = pen;
       }
       for (const s of scene.symbols || []) {
         const src = (D.openings || []).find((x) => x.guid === s.guid);
         if (!src) continue;
-        const pen = penFor(ov, { kind: src.kind === 'window' ? 'window' : 'door', typeKey: src.typeKey, guid: s.guid });
+        const pen = pf({ kind: src.kind === 'window' ? 'window' : 'door', typeKey: src.typeKey, guid: s.guid });
         if (pen) { if (pen.w) s.lw = pen.w; if (pen.color) s.color = pen.color; }
       }
       // 0.9 D8.12-B: every other category (cut elements by IFC class), the drafting and the dimensions of this view
-      for (const c of scene.cut || []) { const pen = penFor(ov, { kind: '', cls: classOf(c.key), guid: null }); if (pen) c.pen = pen; }
-      for (const d of scene.drafting || []) { const pen = penFor(ov, { kind: 'drafting', guid: d.guid }); if (pen) d.pen = pen; }
-      for (const d of scene.dims || []) { const pen = penFor(ov, { kind: 'dimension', guid: null }); if (pen) d.pen = pen; }
+      for (const c of scene.cut || []) { const pen = pf({ kind: '', cls: classOf(c.key), guid: null }); if (pen) c.pen = pen; }
+      for (const d of scene.drafting || []) { const pen = pf({ kind: 'drafting', guid: d.guid }); if (pen) d.pen = pen; }
+      for (const d of scene.dims || []) { const pen = pf({ kind: 'dimension', guid: null }); if (pen) d.pen = pen; }
     },
     printPlan,
     toolChanged(name) { if (name === 'pens') { bind(); fill(); } },
-    refresh() { R.seen = A.S.data; readFile(); bind(); fill(); if (R.show3d) paint3d(); },
+    refresh() { R.seen = A.S.data; readFile(); bind(); fill(); psFill(); if (R.show3d) paint3d(); },
   });
   bind();
   addEventListener('bimcraft-workstyle', () => { readFile(); fill(); });

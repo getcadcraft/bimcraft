@@ -3,6 +3,7 @@
   "@name": "Galego",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX e PWS",
+  "open": "Ficheiros PWMX e PWS de Anycubic",
   "opt.flip": "Espellar a imaxe",
   "opt.flip.off": "Non",
   "opt.flip.on": "Sí, de esquerda a dereita",

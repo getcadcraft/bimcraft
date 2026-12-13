@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "Furtunul {tag} nu are presiune de lucru; verificarea clasei nu a fost făcută.",
   "fp3d.hose.overRated": "Furtunul {tag} lucrează la {work} bar, peste clasa sa de {rated} bar.",
   "fp3d.hose.stroke": "Furtunul {tag} cedează cu cilindrul la {where}: {why}.",
+  "fp3d.hose.strokebtn": "Verificare cursă",
+  "fp3d.hose.stroketip": "Verificați acest furtun cu cilindrul retras, pe jumătate și complet extins.",
   "fp3d.hose.tooShort": "Furtunul {tag} este prea scurt pentru a ajunge: lungimea minimă este {need} mm, iar {have} mm au fost cerute.",
   "fp3d.hose.twist": "Furtunul {tag} este răsucit: cele două racorduri de capăt sunt rotite cu {angle} grade una față de alta în jurul furtunului.",
   "fp3d.hose.unknownFitting": "Racordul de capăt „{id}” nu este în tabel.",

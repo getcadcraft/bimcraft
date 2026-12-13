@@ -13,6 +13,7 @@ import { mountSweeps } from './sweeps-ui.js';   // 0.14 MW.374: profiles and swe
 import { mountWallTools } from './wall-tools-ui.js';
 import { mountWallShape } from './wall-shape-ui.js';
 import { mountOpeningChange } from './wall-opening-ui.js';   // MW.266
+import { mountViewDisplay } from './view-display-ui.js';   // MW.486
 import { mountStairSketch } from './stair-sketch-ui.js';
 import { mountPhasePlan } from './phases-ui.js';
 import { mountPicture } from './picture-ui.js';
@@ -96,6 +97,7 @@ import { mountSiteContext } from './site-ctx-ui.js';
 import { mountScanProgress } from './scan-progress-ui.js';
 import { statusAt, dayText } from './ifc-4d.js';
 import { mountCloudSlice } from './cloud-slice-ui.js';
+import { mountEvidence } from './scan-evidence-ui.js';   // MW.591
 
 export function mountDrawWire(ctx) {
   const { ST, ui, emitViewMode, status, rebuild, download, coordMatrix, renderChanges, saveIfc, afterEdit, applySection, toWorld, toLocal, cur, entryOf, addModel, removeModel, placementOf, renderModels, scanProgElementKeys, makeUsd, renderHooks, fileHost, afterPick, index, colorOff, treeView, showProps, spacesIndex, fdView, runClash, models, nameOfKey, authorOf, renderIssues, guidOf, clearProps, showMany, readDrawingModel, root, redo, unsavedIn } = ctx;
@@ -145,6 +147,23 @@ export function mountDrawWire(ctx) {
       ST.viewer.placing = { ownerTag: 'pointer3d', move: (pt, e) => h.move(mm(pt), e), click: (pt, e) => h.click(mm(pt), e), refuse: (why, e) => h.refuse?.(why, e) };
       return true;
     },
+    // FX.1078 (mep/pipes-3d-ui.js): the 3D view for the pipe tool. ray(e) → { o, d } in model mm (x, y, z up, z absolute); project([x, y, z] model mm) → page { x, y } | null;
+    // draw({ lines, dashed: [[x, y, z, x, y, z]…], marks: [[x, y, z, half]…] } model mm) draws on the view, null clears. null while there is no 3D view.
+    view3d: () => {
+      const v = ST.viewer;
+      if (!v || typeof v.sceneRay !== 'function') return null;
+      const C = coordMatrix(), w = (p) => toWorld(toViewer(C, p)), mm = (s) => fromViewer(C, toLocal(s));
+      return {
+        ray: (e) => { const r = v.sceneRay(e.clientX, e.clientY), o = mm(r.o), q = mm([r.o[0] + r.d[0], r.o[1] + r.d[1], r.o[2] + r.d[2]]); return { o, d: [q[0] - o[0], q[1] - o[1], q[2] - o[2]] }; },
+        project: (p) => v.project(w(p)),
+        draw: (o) => {
+          if (!o) { v.setPlanOverlay(null); return true; }
+          const seg = (s) => [...w(s.slice(0, 3)), ...w(s.slice(3, 6))];
+          v.setPlanOverlay({ lines: (o.lines || []).map(seg), dashed: (o.dashed || []).map(seg), marks: (o.marks || []).map(([x, y, z, k]) => { const a = w([x, y, z]), b = w([x + k, y, z]); return [...a, Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])]; }) });
+          return true;
+        },
+      };
+    },
     // MW.481 (modify-ui.js): what a Modify command draws on the pick plane in 3D. o = { lines, dashed: [[x1, y1, x2, y2]…], marks: [[x, y, half]…] } in plan mm at the level's height, or null to clear.
     overlay3d: (elevMm, o) => {
       if (!ST.viewer) return false;
@@ -162,6 +181,7 @@ export function mountDrawWire(ctx) {
   if (ST.modelUi) mountWallTools(ST.modelUi);   // 0.9 WT.2-WT.7 (wall-tools-ui.js): wall shapes, split, offset, box stretch, align and lock, grid locks
   if (ST.modelUi) mountWallShape(ST.modelUi);   // 0.9 WT.6 (wall-shape-ui.js): attach top / base, profile, slant, wall openings
   if (ST.modelUi) mountOpeningChange(ST.modelUi);   // MW.266 (wall-opening-ui.js): Lintels schedule, Change to door / window / opening
+  if (ST.modelUi) mountViewDisplay(ST.modelUi);   // MW.486 (view-display-ui.js): Display in this view, halftone or see-through for picked elements
   if (ST.modelUi) mountStairSketch(ST.modelUi);   // 0.8 SU.1055 (stair-sketch-ui.js)
   if (ST.modelUi) mountPhasePlan(ST.modelUi, ST.phasesUi);   // 0.8 EG.59: walls drawn in their phase's pen on the plan and the printed plan (phases-ui.js)
   if (ST.modelUi) ST.picturesUi = mountPicture(ST.modelUi, { viewer: () => ST.viewer, entry: () => (ST.mode === 'ifc' ? cur() : null), save: saveIfc });   // 0.8 D8.8 (picture-ui.js)
@@ -272,7 +292,8 @@ export function mountDrawWire(ctx) {
       const H = await renderHooks();
       let saved = H.saved;
       return { scene: H.scene, viewSize: () => ({ w: ui.canvas.clientWidth, h: ui.canvas.clientHeight }), settings: () => { try { saved = JSON.parse(localStorage.getItem('bimcraft.render') || 'null'); } catch { /* the last one read */ } return saved; },
-        fileBase: () => (ST.ifcName || 'model').replace(/\.ifc$/i, ''), download: (blob, name) => fileHost.download(blob, name, blob.type || 'image/png'), appName: 'BimCraft' };
+        fileBase: () => (ST.ifcName || 'model').replace(/\.ifc$/i, ''), download: (blob, name) => fileHost.download(blob, name, blob.type || 'image/png'), appName: 'BimCraft',
+        camera: H.camera, setCamera: H.setCamera, modelSun: H.modelSun };   // 0.14 MW.390: view_render
     },
     download: (blob, name, type) => fileHost.download(blob, name, type),
     undo: async () => { if (ST.coreCommands) ST.coreCommands.execute('undo'); else ui.undo.click(); },
@@ -319,4 +340,5 @@ export function mountDrawWire(ctx) {
   });
   window.bimcraftScanProgress = ST.scanProgUi;   // tests
   if (ST.modelUi) ST.scanUi = mountCloudSlice(ST.modelUi, { cloud: () => ST.pc, viewer: () => ST.viewer, entry: () => { const ent = ST.mode === 'ifc' ? cur() : null; return ent ? { C: [...ent.ifc.api.GetCoordinationMatrix(ent.model.modelID)], P: ST.viewer.modelMatrix(ent.mi) } : null; } });
+  if (ST.modelUi && ST.scanUi) ST.evidenceUi = mountEvidence({ modelUi: ST.modelUi, t, status, slice: () => ST.scanUi.slice?.(), source: () => ST.scanUi.source?.() || { kind: 'scan', file: '' }, viewer: () => ST.viewer });   // MW.591
 }

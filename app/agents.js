@@ -38,6 +38,7 @@
  *   elements_set    edit    0.14 MW.511: element_set for many elements (guids or an elements_find filter), dryRun, one undo step, `skipped` with reasons
  *   elements_delete edit    elements by GlobalId: BimCraft-drawn walls / doors / windows / derived floors through the Draw
  *                           module (rooms and joins follow), any other element with its parts and openings; one undo step
+ *   elements_scale  edit    0.15 MW.612: elements by GlobalId larger or smaller about a base point (factor, copy, dryRun), as the Scale tool; one undo step
  *   elements_move   edit    elements by GlobalId by [dx, dy, dz] mm (their placement; hosted parts follow); a BimCraft-
  *                           drawn wall moves through wall_change, a door or window along its wall through opening_change
  *   schedule_list / _read (read) · schedule_setup / _arrange / _remove (edit) · schedule_export (export) · finishes_get (read) · finishes_set (edit):
@@ -64,7 +65,9 @@ import { readFormats } from './sheet-formats.js';
 import { readSectionLines } from './res-sheets.js';
 import { snapshotModel, drawWalls, placeOpening, loopsOf, op, changeWall, changeOpening, removeElements } from './model-ops.js';
 import { readDerived } from './model-slabs.js';
-import { movables, moveElements } from './model-modify.js';   // 0.10 BK.83: what the Move tool moves, moved by the Move tool's own command
+import { movables, moveElements } from './model-modify.js';
+import { xformElements, canTransform, kindWord } from './model-xform.js';   // 0.15 MW.612: elements_scale runs the Scale tool's own op
+import { scaling } from './xform.js';   // 0.10 BK.83: what the Move tool moves, moved by the Move tool's own command
 import { EDITABLE_ATTRS } from './ifc-edit.js';
 import { ids as idsOf } from './ifc-util.js';
 import { WALL_TYPES, readWalls } from './model-walls.js';
@@ -105,6 +108,7 @@ import { withUnverified, trustTools, mergeJournals } from './trust-agents.js';  
 import { placeTools } from './place-agents.js';   // 0.12 #1981 (sg-1981): the placing tools the Draw tools have, for assistants and scripts (both paths)
 import { checkTools } from './check-tools.js';   // 0.12 AC.22: clash_check, ids_check
 import { classifyTools } from './classify-agents.js';   // 0.14 MW.517: classification_candidates, classification_propose, classification_proposals
+import { lineTools } from './line-agents.js';   // 0.15 MW.603: lines_describe, lines_trim_extend, lines_align
 import { siteTools } from './site-agents.js';   // 0.14 MW.571: site_describe, site_place_building
 import { elementsSetTool } from './elements-set.js';   // 0.14 MW.511: elements_set, one change on many elements, one undo step
 import { FILTERS as FIND_FILTERS } from './bim-agent.js';
@@ -274,7 +278,7 @@ export function modelTools(env) {
       run: (a) => {
         const ed = E(), l = levelRef(ed, a.level), snap = snapshotModel(ed);
         const walls = snap.walls.filter((x) => x.storey === l.id);
-        return { level: l.name, walls: walls.slice(0, LIMIT).map((x) => ({ guid: x.guid, a: x.a.map(r1), b: x.b.map(r1), type: x.typeKey, thickness: r1(x.t), height: r1(x.height), length: r1(x.len),
+        return { level: l.name, walls: walls.slice(0, LIMIT).map((x) => ({ guid: x.guid, a: x.a.map(r1), b: x.b.map(r1), type: x.typeKey, thickness: r1(x.t), ...(x.ts ? { thicknessStart: r1(x.ts), thicknessEnd: r1(x.te), thicknessNote: 'thickness is the mean of the two ends' } : {}), height: r1(x.height), length: r1(x.len),
           openings: snap.openings.filter((o) => o.wall === x.id).map((o) => ({ guid: o.guid, kind: o.kind, type: o.typeKey, offset: r1(o.offset), width: r1(o.width), height: r1(o.height) })) })) };
       },
     },
@@ -431,6 +435,7 @@ export function modelTools(env) {
     ...mepTools(env),   // mep_PART_2: pipe, duct, cable and lighting calculations (EG.1–EG.4)
     ...energyTools(env), ...carbonTools(env), ...cost5dTools(env), ...pvTools(env),   // energy_PART_2: EnergyPlus, carbon, 5D cost and solar tools (EG.13–EG.17)
     ...simTools(env),   // bim-sim_PART_2: people_run, escape_check, acoustics_check (EG.48, EG.49)
+    ...lineTools(env),   // 0.15 MW.603: trim, extend and align for every element drawn along a line (line-agents.js)
     ...placeTools({ ...env, levelRef }),   // 0.12 #1981: columns, stairs, roofs, roof planes, foundations, curtain walls, ramps, railings, pipe / duct runs, equipment, rooms (place-agents.js)
     {
       name: 'element_set', group: 'edit', rollbackPreview: true, title: 'Set a name or property',
@@ -506,6 +511,26 @@ export function modelTools(env) {
         }
         const r = await edit('move ' + a.guids.length + (a.guids.length === 1 ? ' element' : ' elements'), movePlacements(a.guids.map((g) => ({ guid: g, id: P.get(g) })), d));
         return { moved: (r?.ids || []).length, by: d };
+      },
+    },
+    {
+      name: 'elements_scale', group: 'edit', rollbackPreview: true, dryRun: true, title: 'Scale elements',
+      description: 'Make elements drawn with BimCraft\'s tools (walls with their doors and windows, floors, columns, beams, roof planes and the like; GlobalIds from walls_list, building_elements_list) larger (factor above 1) or smaller (below 1) about a base point [x, y] mm in the plan, as the Scale tool does. Positions and outlines scale; sizes such as wall thickness and section sizes stay, and heights stay. copy: true leaves the originals and adds scaled copies. dryRun: true only reports what would change. Refused, with the reason and nothing changed: a factor that is not above 0 or is 1, an element Scale does not take (curtain walls and anything not drawn with the Draw tools), elements on different levels. One undo step.',
+      inputSchema: obj({ guids: { description: 'GlobalIds of the elements to scale.', type: 'array', items: { type: 'string', minLength: 1, maxLength: 64 }, minItems: 1, maxItems: 10000 }, base: { ...XY, description: 'Base point [x, y] in millimetres: it stays where it is.' }, factor: { description: 'Scale factor, above 0 and not 1 (2 = twice as large, 0.5 = half).', type: 'number', exclusiveMinimum: 0, maximum: 1e5 }, copy: { description: 'Make scaled copies and keep the originals. Default false.', type: 'boolean' }, dryRun: { description: 'Report only; change nothing.', type: 'boolean' } }, ['guids', 'base', 'factor']),
+      run: async (a) => {
+        const ed = E();
+        let f;
+        try { f = scaling(a.base, a.factor); } catch (e) { throw new Error(t(e.key || 'model.scale.err.factor') + ' Nothing scaled.'); }
+        const mv = new Map(movables(writer(ed)).map((e) => [e.guid, e]));
+        const unknown = a.guids.filter((g) => !mv.has(g));
+        if (unknown.length) throw new Error(unknown.slice(0, 5).join(', ') + ' cannot be scaled: Scale takes elements drawn with BimCraft\'s tools (not curtain walls, stairs hosted elsewhere or other products). Nothing scaled.');
+        const els = a.guids.map((g) => mv.get(g)), refused = els.filter((e) => canTransform(e.kind, f, e));
+        if (refused.length) throw new Error(refused.slice(0, 5).map((e) => e.guid + ' (' + kindWord(e.kind) + ')').join(', ') + ' cannot be scaled. Nothing scaled.');
+        if (new Set(els.map((e) => e.storey)).size > 1) throw new Error('These are on different levels: scale them in separate calls. Nothing scaled.');
+        const kinds = [...new Set(els.map((e) => e.kind))];
+        if (a.dryRun) return { dryRun: true, would_scale: a.guids.length, kinds, factor: a.factor, base: a.base, copy: !!a.copy };
+        const r = await edit((a.copy ? 'scale copies of ' : 'scale ') + a.guids.length + (a.guids.length === 1 ? ' element' : ' elements'), xformElements(a.guids, f, { copy: !!a.copy }));
+        return { scaled: a.guids.length, kinds, factor: a.factor, base: a.base, copy: !!a.copy, ...(a.copy ? { copies: (r?.ids || []).length } : {}) };
       },
     },
     {

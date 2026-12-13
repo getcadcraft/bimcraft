@@ -3,6 +3,7 @@
   "@name": "Português (Brasil)",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Chitubox CBDDLP e CTB (versões 2 a 5)",
+  "open": "Arquivos CBDDLP e CTB do Chitubox",
   "opt.aa": "Níveis de suavização de bordas",
   "opt.aa.1": "1 (nenhum)",
   "opt.aa.2": "2",

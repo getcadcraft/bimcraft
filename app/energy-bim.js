@@ -243,40 +243,52 @@ export function uFromR(value, factor = 1) {
   if (!(r >= R_LIMITS[0] && r <= R_LIMITS[1])) throw err('energy.err.r');
   return 1 / r;
 }
-export function uOp(guid, value) {
-  const v = value === '' || value === null || value === undefined ? null : Number(value);
-  if (v !== null && !(v > 0 && v <= 20)) throw err('energy.err.u');
+export function uOp(guid, value) { return uOps([{ guid, value }]); }
+/**
+ * 0.15 MW.617: several U-values in ONE undo step (a paste into the Envelope schedule): list = [{ guid, value }] (value '' removes it). A value outside 0..20
+ * refuses the whole paste (energy.err.u); a GlobalId that is gone, energy.err.gone.
+ */
+export function uOps(list) {
+  const items = (list || []).map((x) => ({ guid: x.guid, v: x.value === '' || x.value === null || x.value === undefined ? null : Number(x.value) }));
+  for (const x of items) if (x.v !== null && !(x.v > 0 && x.v <= 20)) throw err('energy.err.u');
   return (ed) => {
     const w = new ModelWriter(ed.W, ed.api, ed.mid);
     return w.run(() => {
-      let id = null;
-      for (const x of ids(w.api, w.mid, 'IFCROOT', true)) { const l = w.api.GetLine(w.mid, x, false); if (l && val(l.GlobalId) === guid) { id = x; break; } }
-      if (id === null) throw err('energy.err.gone');
-      const pset = PSET(String(w.api.GetLine(w.mid, id, false).constructor?.name || '').toUpperCase());
-      if (!pset) throw err('energy.err.kind');
-      const d = w.defNamed(id, pset);
-      if (v === null) {
-        if (!d) return { id };
-        const keep = [], gone = [];
-        for (const h of d.line.HasProperties || []) { const p = w.api.GetLine(w.mid, h.value, false); (val(p?.Name) === 'ThermalTransmittance' ? gone : keep).push(h); }
-        if (!gone.length) return { id };
-        if (!keep.length) { w.dropProduct([d.def]); for (const h of gone) w.dropTree(h.value); w._defs = null; return { id }; }
-        const ps = w.touch(d.def); ps.HasProperties = keep; w.write(ps);
-        for (const h of gone) w.dropTree(h.value);
-        return { id };
+      const byGuid = new Map();
+      for (const x of ids(w.api, w.mid, 'IFCROOT', true)) { const l = w.api.GetLine(w.mid, x, false); if (l) byGuid.set(val(l.GlobalId), x); }
+      let first = null;
+      for (const { guid, v } of items) {
+        const id = byGuid.get(guid);
+        if (id === undefined) throw err('energy.err.gone');
+        first ??= id;
+        const pset = PSET(String(w.api.GetLine(w.mid, id, false).constructor?.name || '').toUpperCase());
+        if (!pset) throw err('energy.err.kind');
+        const d = w.defNamed(id, pset);
+        if (v === null) {
+          if (!d) continue;
+          const keep = [], gone = [];
+          for (const h of d.line.HasProperties || []) { const p = w.api.GetLine(w.mid, h.value, false); (val(p?.Name) === 'ThermalTransmittance' ? gone : keep).push(h); }
+          if (!gone.length) continue;
+          if (!keep.length) { w.dropProduct([d.def]); for (const h of gone) w.dropTree(h.value); w._defs = null; continue; }
+          const ps = w.touch(d.def); ps.HasProperties = keep; w.write(ps);
+          for (const h of gone) w.dropTree(h.value);
+          continue;
+        }
+        // the set this element reads from (shared ones included: the same construction changes everywhere it is used)
+        w.upsertPset(id, pset, [['ThermalTransmittance', 'IFCTHERMALTRANSMITTANCEMEASURE', v]]);
       }
-      // the set this element reads from (shared ones included: the same construction changes everywhere it is used)
-      w.upsertPset(id, pset, [['ThermalTransmittance', 'IFCTHERMALTRANSMITTANCEMEASURE', v]]);
-      return { id };
+      return { id: first };
     });
   };
 }
 
 // ---------------------------------------------------------------- loads
-export function loads(e, uMap, inputs = {}, { solar = null } = {}) {
-  const I = { ...INPUTS, ...inputs };
-  const dT = I.ti - I.te, dTg = I.ti - I.tg, dTs = I.teSummer - I.tiCool;
+export function loads(e, uMap, inputs = {}, { solar = null, roomInputs = null } = {}) {
+  const P = { ...INPUTS, ...inputs };
   return e.rooms.map((r) => {
+    // 0.15 MW.617: a room's own inputs (CadCraft_RoomLoads on the space) win over the project's; `own` lists which ones it has
+    const mine = roomInputs?.get?.(r.id) || null, own = new Set(mine ? Object.keys(mine) : []), I = mine ? { ...P, ...mine } : P;
+    const dT = I.ti - I.te, dTg = I.ti - I.tg, dTs = I.teSummer - I.tiCool;
     const rows = r.parts.map((p) => { const u = uMap.get(p.id); return { ...p, u: u?.u ?? DEFAULT_U.other, source: u?.source ?? 'default', ua: (u?.u ?? DEFAULT_U.other) * p.area, work: u?.work ?? { rTotal: 1 / DEFAULT_U.other } }; });
     const sum = (exp) => rows.filter((x) => x.exposure === exp).reduce((s, x) => s + x.ua, 0);
     const H = { out: sum('outside'), ground: sum('ground'), vent: RHO_C * I.ach * r.volume };
@@ -287,8 +299,61 @@ export function loads(e, uMap, inputs = {}, { solar = null } = {}) {
     const sr = solar?.rooms?.find((x) => x.id === r.id) || null;
     const cool = { fabric: H.out * dTs, vent: H.vent * dTs, people, lights: I.wLights * r.floorArea, equip: I.wEquip * r.floorArea, solar: sr ? sr.peak : 0, at: sr ? sr.peakAt : null };
     cool.total = Math.max(0, cool.fabric + cool.vent + cool.people + cool.lights + cool.equip + cool.solar);
-    return { ...r, rows, H, heat, annual, cool, inputs: I };
+    return { ...r, rows, H, heat, annual, cool, inputs: I, own };
   });
+}
+
+// ---- 0.15 MW.617: the inputs of ONE room, kept on its IfcSpace
+export const ROOM_PSET = 'CadCraft_RoomLoads';
+/** input key → property name in ROOM_PSET, and its limits (the project boxes' own, energy-bim-ui.js LIM). */
+export const ROOM_INPUTS = Object.freeze({ ti: 'HeatingTemperature', tiCool: 'CoolingTemperature', ach: 'AirChanges', perPerson: 'AreaPerPerson', wLights: 'LightsWattsPerArea', wEquip: 'EquipmentWattsPerArea' });
+export const ROOM_LIM = Object.freeze({ ti: [5, 35], tiCool: [15, 35], ach: [0, 20], perPerson: [0, 500], wLights: [0, 50], wEquip: [0, 200] });
+/** The rooms' own inputs: Map(space id → { ti?, tiCool?, … }) for the ids given (a room with none is not in it). */
+export function readRoomInputs(w, spaceIds) {
+  const out = new Map(), byName = Object.entries(ROOM_INPUTS);
+  for (const id of spaceIds) {
+    let ps = null;
+    try { ps = w.readPset(id, ROOM_PSET); } catch { ps = null; }
+    if (!ps) continue;
+    const o = {};
+    for (const [k, name] of byName) { const x = Number(ps[name]); if (ps[name] !== undefined && ps[name] !== null && ps[name] !== '' && Number.isFinite(x) && x >= ROOM_LIM[k][0] && x <= ROOM_LIM[k][1]) o[k] = x; }
+    if (Object.keys(o).length) out.set(id, o);
+  }
+  return out;
+}
+/**
+ * Type room inputs: edits = [{ guid, key (ti | tiCool | ach | perPerson | wLights | wEquip), value (a number, or '' / null to go back to the project's) }].
+ * ONE undo step for all of them (a paste). A value outside the limits refuses the whole change (energy.err.room.range); a guid that is no room, energy.err.gone.
+ */
+export function roomInputsOp(edits) {
+  const list = (edits || []).map((x) => ({ guid: x.guid, key: x.key, v: x.value === '' || x.value === null || x.value === undefined ? null : Number(x.value) }));
+  for (const x of list) {
+    if (!ROOM_INPUTS[x.key]) throw err('energy.err.room.key');
+    if (x.v !== null && !(Number.isFinite(x.v) && x.v >= ROOM_LIM[x.key][0] && x.v <= ROOM_LIM[x.key][1])) throw err('energy.err.room.range');
+  }
+  return (ed) => {
+    const w = new ModelWriter(ed.W, ed.api, ed.mid);
+    return w.run(() => {
+      const byGuid = new Map();
+      for (const x of ids(w.api, w.mid, 'IFCSPACE')) { const l = w.api.GetLine(w.mid, x, false); if (l) byGuid.set(val(l.GlobalId), x); }
+      const done = [];
+      for (const x of list) {
+        const id = byGuid.get(x.guid);
+        if (id === undefined) throw err('energy.err.gone');
+        const name = ROOM_INPUTS[x.key];
+        if (x.v === null) {
+          const d = w.defNamed(id, ROOM_PSET);
+          if (!d) continue;
+          const keep = [], gone = [];
+          for (const h of d.line.HasProperties || []) { const p = w.api.GetLine(w.mid, h.value, false); (val(p?.Name) === name ? gone : keep).push(h); }
+          if (!gone.length) continue;
+          if (!keep.length) { w.dropProduct([d.def]); for (const h of gone) w.dropTree(h.value); w._defs = null; } else { const ps = w.touch(d.def); ps.HasProperties = keep; w.write(ps); for (const h of gone) w.dropTree(h.value); }
+        } else w.upsertPset(id, ROOM_PSET, [[name, 'IFCREAL', x.v]]);
+        done.push(id);
+      }
+      return { id: done[0] ?? null, ids: done };
+    });
+  };
 }
 
 export const FACINGS = Object.freeze(['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']);

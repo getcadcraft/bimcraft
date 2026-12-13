@@ -74,7 +74,7 @@ export function wallRows(w, { walls = readWalls(w), openings = null, levels = re
     const straight = list.filter((x) => !x.bulge);
     for (const x of list) if (x.bulge) curved.push(x.guid);
     // the walls' own corners: the same outlines the plan and the rooms use (lib/walls joins, mitres, butts, T joints)
-    const polys = wallOutlines(list.map((x) => ({ key: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, off: x.joinOff })));
+    const polys = wallOutlines(list.map((x) => ({ key: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, off: x.joinOff, ts: x.ts, te: x.te, fix: x.fix })));
     let L = null;
     try { L = storeyLoops(w, storey); } catch (e) { L = null; }
     const spaces = D.spaces.filter((s) => s.storey === storey);

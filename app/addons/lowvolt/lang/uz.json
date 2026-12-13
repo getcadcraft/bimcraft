@@ -189,6 +189,7 @@
   "lowvolt.read.none": "standart bilan tekshirilmagan",
   "lowvolt.read.secondary": "standartda emas, uni keltirgan qogʻozda oʻqilgan",
   "lowvolt.read.primary": "standartda oʻqilgan",
+  "lowvolt.read.standard": "standartda oʻqilgan",
   "lowvolt.col.board": "Panel",
   "lowvolt.col.number": "No.",
   "lowvolt.col.name": "Zanjir",

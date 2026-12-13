@@ -136,6 +136,15 @@ In an elevation or a section the same control and banner are that view's own: le
 
 {{ui:Print}} prints the floor or ceiling plan, and with the switch on for it asks first: **Print as shown** or **Print the full view**. As shown with the model faded prints the model in the same light gray, without pictures or a pen table; annotations print as usual. Sheets, which are how an elevation or a section is printed, always use the full view. Detail lines are drawn with the model, so Model faded grays them and Model hidden takes them out.
 
+### Halftone or see-through for some elements
+
+In a plan or a ceiling plan you can draw picked elements, or a whole category, in light gray (halftone) or fainter (see-through), for that view alone. The model and the other views do not change.
+
+1. Pick the elements in the plan, right-click, and choose **Display in this view: Halftone**, **See-through** (you type a strength from 0, full, to 100, nothing) or **Back to normal**.
+2. For a category, open the view's settings (the slider button beside the plan) and, under **Display in this view**, tick **Halftone** or type a **See-through** strength beside the category. The line below says how many elements have a setting of their own; **Back to normal for all** clears them.
+
+An element's own setting wins over its category's, so a chair set to **Back to normal** draws in full even when furniture is see-through. A view template carries the category settings, not the picked elements. A ceiling plan takes no view template. Print, PDF and sheets draw the same (see-through prints as a lighter tint). A wall that is halftone or see-through is drawn flat, without its layers. Duplicate view keeps the settings. Sections and elevations do not have this yet.
+
 The 3D view has no Annotations only.
 
 ## Give a view a look
@@ -149,6 +158,12 @@ A plan, elevation or section can show **White model** or **Pastel by kind**, its
 3. In any plan's view range, choose the template. The plan takes its heights and categories; change the template to change every plan that uses it. Elements you hid one by one stay hidden in their own plan.
 4. Click a template in the browser to change, rename or delete it. Deleting one leaves its plans with its settings as their own.
 5. A template can also set the **Line style** (ruled or hand-drawn, see Pens per view) of the plans that use it. Leave it at **Each view's own** and each plan keeps its choice.
+
+## A plan on a sheet shows its own phase
+
+Select a plan, a reflected ceiling plan or a callout on the sheet in the sheet editor and set **Phase view** to Everything, Result of the work, What comes out or As surveyed. Each placed plan keeps its own choice, so one sheet can hold the existing plan, the demolition plan and the new-work plan side by side, and the printed sheet and its PDF draw each one as set. Walls of the phase to demolish print red and dashed, existing walls light grey and new walls heavy.
+
+Tick **Other phases pale** and what the phase view would leave out is drawn as a thin grey outline instead of being left out. The choices are stored with the sheet and survive Save as IFC and open; an older BimCraft opens the sheet and ignores them. Not built yet: a phase view on a section, an elevation or a 3D view placed on a sheet, a control for it in the view template editor, pale phases in DWG export, linked models with their own phases, and more than the three phases.
 
 ## Arrange a sheet of your own
 
@@ -196,7 +211,8 @@ A project with two hundred views is easier to read when the Project browser grou
 - A scheme sorts the views inside the headings by name, sheet number, scale or level, and can list all views, only the views on a sheet, only the views not on a sheet, or only the views where a property equals a value you type.
 - Discipline, stage and tag are yours to set. **Right-click** a view row and choose {{ui:Set discipline}}, {{ui:Set tag}} or {{ui:Set stage}}: a window lists the views, with the one you clicked ticked, so you can set several at once. Pick a discipline from the list (Architecture, Structure, Mechanical, Electrical, Plumbing, Site) or type your own. An empty value clears it. Older projects start with all three blank.
 - {{ui:Edit schemes…}} lists the schemes, with {{ui:New}}, {{ui:Copy}} and {{ui:Delete}}; change the name by typing, choose the three group-by pickers, the sort and the filter, and read the live count of views that match. {{ui:Save and use}} keeps it.
-- A new project comes with **By level** and **By discipline, then kind**; an older project is offered them once.
+- **Right-click a sheet row** in the Sheets list for the same three commands. The window lists the sheets, with the one you clicked ticked; tick more to set several at once. The values are kept on the sheet in the project, and one undo takes them all off together. A scheme grouped by discipline, stage or tag then groups the sheets too.
+- A new project already has **By level** and **By discipline, then kind**, with no question; an older project that has no schemes is offered them once.
 - Under a scheme the rows work as they always do: open, rename, right-click and drag onto a sheet. Dragging a view from one heading to another is not offered, because the heading comes from the property: set the property instead.
 - The Sheets list follows the scheme too, by the properties a sheet has (discipline, tag, stage and the sheet number's prefix up to the first separator); a property a sheet lacks is skipped.
 - Schemes, and the discipline, stage and tag of each view, are kept in the project file. Folders are not touched. Not built: schemes for the model tree, and schemes shared between projects.
@@ -242,3 +258,5 @@ Other BIM programs call the cut a view range or cut plane, templates view templa
 :::
 
 A plan can show the sun's ground shadow for a date and time: see [Sun shadows on plans and the sun path](topic:sun-shadows).
+
+A plan can show one option of each set of [design options](topic:design-options); the choice is in the view's properties and is kept with the view.

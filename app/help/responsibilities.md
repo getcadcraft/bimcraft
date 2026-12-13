@@ -29,3 +29,4 @@ Write down, for each task of the project, who does it, who approves it, who is a
 - A party is a name you type. Nobody is signed in, nothing is sent to anyone, and the table is never sent to an assistant. Names of people are in the file, so share it with care.
 - Up to 60 parties and 1,000 tasks; names are cut at 120 characters.
 - Not built: rights or sign-in for a party, notices, a link from a task to model elements, requests or submittals, the table on a sheet.
+- The parties are also the ones of the project's [Deliverables](topic:deliverables): a party added or renamed in either is added or renamed in both.

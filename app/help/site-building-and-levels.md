@@ -39,6 +39,17 @@ Building lines and servitudes (easements, rights of way) are drawn on the site a
 
 They are drawn on every level's plan, on sheets and in the plan PDF: building lines dashed, servitudes dotted, each with its label. In the IFC file each is an annotation (IfcAnnotation, type BuildingLine or Servitude) on the site, with its line as a plain curve other programs can read. The check uses each wall's real outline on the plan, with its joins as drawn; a curved wall is checked by its own thickness about its center line.
 
+## Flood level and utility connections
+
+What the lot imposes can be held on the lot. With {{ui:Build}} › {{ui:Building line}} on, press {{ui:Flood and utilities…}}. Nothing comes from the net and no capacity is built in: every figure is the one you type.
+
+- **A flood level.** Give a name, the flood level (a height in the same datum as the Levels list) and a freeboard. Leave the area empty for the whole site, or give the lower left and upper right corners of a rectangle in site millimetres. A level whose floor is below the flood level plus the freeboard, and which has walls inside the area, gets a warning in Problems; so does each door and window on such a level with its sill below that height.
+- **A utility connection.** Choose water, sewer, storm water, power, gas or data, type its capacity in the unit shown (L/s or m3/h; kW, kVA or A; kW or m3/h), and an optional point on or near the boundary, which is drawn on the site plan. Several connections of one kind add up.
+- **The capacity check.** For water the model's figure is the peak flow of the cold water system, for power the connected load of the electrical devices (kW), for gas the sum of the appliances' typed gas input (kW). The warning names the figure used. Nothing is converted from one figure to another: a capacity in another unit, a kind without a calculation (sewer, storm) or a model that has no figure shows "no total in the model" in the list and no warning.
+- Add, Edit and Delete are each one undo step. Both kinds are kept in the IFC file as annotations on the site and come back when it is opened again.
+
+Not yet: a line at the flood level in sections and elevations.
+
 ## Add levels
 
 In the {{ui:Levels}} panel, {{ui:Add a level on top}} adds one, {{ui:Add a level below}} adds one under the lowest (a basement, at a negative elevation). {{ui:Add levels…}} adds several at once:

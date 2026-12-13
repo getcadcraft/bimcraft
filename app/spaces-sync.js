@@ -17,6 +17,7 @@ import { syncHeadroomCuts } from './stair-ramp-cuts.js';   // 0.12.1 DOME.20: st
 import { syncFloorFalls } from './floor-falls-model.js';   // 0.14 MW.152: a finish with falls follows its floor
 import { syncHalfWalls } from './half-walls.js';   // 0.12.1 DOME.21: half wall caps follow their walls
 import { syncSweeps } from './sweeps-model.js';   // 0.14 MW.374: a swept trim follows its walls, floor or roof
+import { syncCutters } from './cutters-model.js';   // 0.14 MW.375: a cutting solid follows what it touches
 import { settleFor } from './model-ops.js';
 
 export function syncSpaces(w) {
@@ -29,6 +30,7 @@ export function syncSpaces(w) {
   const o = syncOpenings(w);
   syncHeadroomCuts(w);   // last: the floors above are as they will stay
   syncFloorFalls(w);
+  syncCutters(w);   // MW.375: after the floors and walls are as they will stay
   syncSweeps(w);   // MW.374: after everything a trim follows has settled
   return { groups: g, bounds: b, openings: o };
 }

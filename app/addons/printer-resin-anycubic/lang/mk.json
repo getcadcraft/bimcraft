@@ -3,6 +3,7 @@
   "@name": "Македонски",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX и PWS",
+  "open": "Датотеки PWMX и PWS од Anycubic",
   "opt.flip": "Пресликај ја сликата",
   "opt.flip.off": "Не",
   "opt.flip.on": "Да, од лево кон десно",

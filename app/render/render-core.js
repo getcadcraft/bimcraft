@@ -16,7 +16,7 @@
  *              'img:<image id>' (an imported texture from scene.images[id] = {mime, data}; the geometry carries its UVs),
  *              lines?: true (edges, drawn only with settings.edges), shadow?: false}],
  *     defaultColor: '#rrggbb'  (what 'default' faces are),  looks?: {key: look}  (the file's own looks where the settings choose none),
- *     up: [x, y, z],  bounds: {min, max},  groundAt: height of the ground along `up`,
+ *     up: [x, y, z],  bounds: {min, max},  groundAt: height of the ground along `up`,  groundLook?: {color, rough, metal} (the ground's own look; absent = matte light),
  *     camera(aspect) → {world: number[16] (camera to world), proj: number[16]},
  *     sun: [x, y, z] toward the sun (world) | null,
  *     clip?: [{n: [x, y, z], d}]  keep n·p ≤ d (a section cut),
@@ -153,7 +153,7 @@ async function prepare(scene, settings, w, h) {
 
     // ---- the model: one material per look ----
     const three = new THREE.Scene();
-    three.fog = new THREE.Fog(new THREE.Color(sky.horizon), R * 10, R * 120);   // only the ground fogs (materials say fog: false)
+    three.fog = new THREE.Fog(new THREE.Color(sky.horizon), sky.plain ? R * 4 : R * 10, sky.plain ? R * 30 : R * 120);   // FX.1114: a plain (White studio) ground is all but fogged out well before the horizon, so it meets the dome's white there   // only the ground fogs (materials say fog: false)
     const mats = new Map();
     // imported textures: decoded before the first pass (made for this render, disposed with it)
     const imgTex = new Map();
@@ -206,7 +206,8 @@ async function prepare(scene, settings, w, h) {
 
     // ---- the ground: a matte plane under the model, square to `up`, fading into the horizon before the dome ----
     if (settings.ground) {
-      const groundMat = new THREE.MeshStandardMaterial({ color: sky.plain ? '#f4f4f2' : '#cbc6bb', roughness: 1, metalness: 0, fog: !sky.plain });
+      const gl = scene.groundLook;   // optional: { color, rough, metal } the adapter chose for this lighting (PartCraft's Dark studio); absent = the matte plane
+      const groundMat = new THREE.MeshStandardMaterial({ color: gl ? gl.color : sky.plain ? '#f4f4f2' : '#cbc6bb', roughness: gl ? gl.rough : 1, metalness: gl ? gl.metal : 0, fog: true });   // FX.1114: the White studio's ground fades into the dome's white too (it did not fog: a lit ground came out lighter than the unlit white sky, and a line showed at the horizon)
       const ground = new THREE.Mesh(new THREE.CircleGeometry(SKY_R * 0.98, 96), groundMat);
       ground.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...up));
       const lift = (c[0] * up[0] + c[1] * up[1] + c[2] * up[2]) - (scene.groundAt ?? 0) + R * 1e-4;

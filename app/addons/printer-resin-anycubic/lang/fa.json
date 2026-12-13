@@ -3,6 +3,7 @@
   "@name": "فارسی",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX and PWS",
+  "open": "فایل‌های Anycubic PWMX و PWS",
   "opt.flip": "قرینه کردن تصویر",
   "opt.flip.off": "خیر",
   "opt.flip.on": "بله، از چپ به راست",

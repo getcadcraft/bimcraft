@@ -235,7 +235,7 @@ export function siteFindings(w, walls = null, C = null) {
   // A curved wall, or one the outline could not be made for, is taken as its own thickness about its centre line.
   const real = new Map();
   for (const st of new Set(all0.map((x) => x.storey))) {
-    try { for (const [g, poly] of wallOutlines(all0.filter((x) => x.storey === st).map((x) => ({ key: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, off: x.joinOff })))) real.set(g, poly); } catch (e) { /* that level's walls fall back to their own footprints */ }
+    try { for (const [g, poly] of wallOutlines(all0.filter((x) => x.storey === st).map((x) => ({ key: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, off: x.joinOff, ts: x.ts, te: x.te, fix: x.fix })))) real.set(g, poly); } catch (e) { /* that level's walls fall back to their own footprints */ }
   }
   for (const x of all0) {
     if (!x.storey || !(x.t > 0)) continue;

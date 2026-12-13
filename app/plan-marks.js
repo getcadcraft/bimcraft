@@ -4,7 +4,7 @@
  * runs it (tools/bimcraft-test/plan-marks-test.mjs). A mark is one plan annotation (plan-annos.js, kind 'mark'), so it is stored,
  * moved, copied with a view and drawn on the screen, in the PDF, on sheets and in DXF by the code every plan annotation already uses.
  *
- *   spec = { kind: 'mark', view, of: 'door' | 'window' | 'wall', ref: { k: 'o', open, edge: 'c', reference: 'center' } | { k: 'w', wall, reference: 'center', station: 0.5 },
+ *   spec = { kind: 'mark', view, of: 'door' | 'window' | 'wall' | 'duct' | 'pipe' | 'terminal' | 'fixture' | 'equipment' (ref { k: 'm', el: guid } for the last five), ref: { k: 'o', open, edge: 'c', reference: 'center' } | { k: 'w', wall, reference: 'center', station: 0.5 },
  *            src: 'mark' | 'type', shape: 'none' | 'circle' | 'box' | 'hex', offset: [along, across], leader: boolean, text?: the last text (kept if the element goes) }
  *
  * The place is stored in the ELEMENT'S OWN axes (not the page's): `along` runs along the wall (for a door whose hinges are at the far end
@@ -28,9 +28,15 @@ import { annoMm } from './anno-scale-bim.js';
 import { turnPt, unturnPt, textRot } from './plan-turn.js';
 
 export const MARK_SHAPES = ['none', 'circle', 'box', 'hex'];
-export const MARK_OF = ['door', 'window', 'wall'];
-/** What a mark's words come from: the element's Mark, its type name, and (walls only) the core material or every layer of the wall type. */
-export const MARK_SRC = ['mark', 'type', 'core', 'layers'];
+export const SERVICE_OF = ['duct', 'pipe', 'terminal', 'fixture', 'equipment'];   // MW.607: ref { k: 'm', el: guid }; ctx.services holds them
+export const MARK_OF = ['door', 'window', 'wall', ...SERVICE_OF];
+/** What a mark's words come from: the element's Mark, its type name, and (walls only) the core material or every layer of the wall type; (runs) size, system, size + system (+ slope of a drain); (terminals) flow, type + flow. */
+export const MARK_SRC = ['mark', 'type', 'core', 'layers', 'size', 'sys', 'full', 'flow', 'typeflow'];
+/** The words each service kind may choose from (a short list per kind), the first being the default. */
+export const SERVICE_SRC = { duct: ['full', 'size', 'sys'], pipe: ['full', 'size', 'sys'], terminal: ['typeflow', 'type', 'flow', 'mark'], fixture: ['mark', 'type'], equipment: ['mark', 'type'] };
+export const isRun = (of) => of === 'duct' || of === 'pipe';
+/** The words a mark of this kind takes when `src` does not fit the kind (a wall's core material on a duct, say). */
+export const srcFor = (of, src) => (SERVICE_OF.includes(of) ? (SERVICE_SRC[of].includes(src) ? src : SERVICE_SRC[of][0]) : (src === 'core' || src === 'layers') && of !== 'wall' ? 'mark' : /^(size|sys|full|flow|typeflow)$/.test(src) ? 'mark' : src);
 export const markSrcOf = (v) => (MARK_SRC.includes(v) ? v : 'mark');
 const fin = (n) => Number.isFinite(n);
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
@@ -39,14 +45,15 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
 const approxWidth = (s, mm) => String(s).length * mm * 0.58;
 const r2 = (n) => Math.round(n * 100) / 100;
 
-export const markRef = (of, guid) => (of === 'wall' ? { k: 'w', wall: guid, reference: 'center', station: 0.5 } : { k: 'o', open: guid, edge: 'c', reference: 'center' });
-export const refGuid = (ref) => (ref ? ref.open || ref.wall || null : null);
+export const markRef = (of, guid) => (SERVICE_OF.includes(of) ? { k: 'm', el: guid } : of === 'wall' ? { k: 'w', wall: guid, reference: 'center', station: 0.5 } : { k: 'o', open: guid, edge: 'c', reference: 'center' });
+export const refGuid = (ref) => (ref ? ref.open || ref.wall || ref.el || null : null);
 
 /** The element a mark is on and its axes. null when the element, its level or its wall is gone (the mark then draws nothing). */
 export function markFrame(rec, ctx) {
   const R = rec && rec.ref;
   if (!R || !ctx) return null;
   let o = null, wall = null, of = rec.of;
+  if (R.k === 'm') return serviceFrame(rec, ctx);
   if (R.k === 'o') { o = (ctx.openings || []).find((x) => x.guid === R.open) || null; wall = o && (ctx.walls || []).find((x) => x.guid === o.wallGuid); of = o ? o.kind : of; }
   else if (R.k === 'w') { wall = (ctx.walls || []).find((x) => x.guid === R.wall) || null; of = 'wall'; }
   if (!wall || wall.storey !== rec.storey || wall.referenceIssue) return null;
@@ -59,6 +66,35 @@ export function markFrame(rec, ctx) {
   const flipN = o ? o.face === 'right' : wall.extSide === 'right', flipU = !!o && o.kind === 'door' && o.hand === 'b';
   return { C, u: flipU ? [-u0[0], -u0[1]] : u0, n: flipN ? [-n0[0], -n0[1]] : n0, el: o || wall, wall, of, width: o ? o.width : g.L, names: ctx.materialNames || {} };
 }
+const D2R = Math.PI / 180;
+/** The longest straight piece of a run in the plan: { a, b, L } (mm), null when it has none. A riser (no plan length) has no piece. */
+export function longestPiece(pts) {
+  let best = null;
+  for (let i = 1; i < (pts || []).length; i++) { const a = pts[i - 1], b = pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L > 1e-6 && (!best || L > best.L + 1e-9)) best = { a, b, L }; }
+  return best;
+}
+/** A service mark's element and axes. A run: C = the middle of its longest piece, u along it (turned to read left to right, or up the page), n to its left.
+ *  A terminal, fixture or equipment piece: C = its insertion point, u = its own x axis. null when the element or its level is gone. */
+function serviceFrame(rec, ctx) {
+  const S = ctx.services, id = rec.ref.el;
+  if (!S || !id) return null;
+  if (isRun(rec.of)) {
+    const r = (S.runs || []).find((x) => x.guid === id && x.of === rec.of);
+    if (!r || r.storey !== rec.storey) return null;
+    const pc = longestPiece(r.pts);
+    if (!pc) return null;
+    let u = [(pc.b[0] - pc.a[0]) / pc.L, (pc.b[1] - pc.a[1]) / pc.L];
+    if (u[0] < -1e-9 || (Math.abs(u[0]) <= 1e-9 && u[1] < 0)) u = [-u[0], -u[1]];
+    const C = [(pc.a[0] + pc.b[0]) / 2, (pc.a[1] + pc.b[1]) / 2], n = [-u[1], u[0]];
+    if (![...C, ...u].every(fin)) return null;
+    return { C, u, n, el: r, wall: null, svc: r, of: rec.of, width: pc.L, along: Math.atan2(u[1], u[0]) / D2R, names: {} };
+  }
+  const d = (S.devices || []).find((x) => x.guid === id && x.of === rec.of);
+  if (!d || d.storey !== rec.storey) return null;
+  const a = (d.rot || 0) * D2R, u = [Math.cos(a), Math.sin(a)], C = [d.p[0], d.p[1]];
+  if (![...C, ...u].every(fin)) return null;
+  return { C, u, n: [-u[1], u[0]], el: d, wall: null, svc: d, of: rec.of, width: 2 * (d.half || 300), along: 0, names: {} };
+}
 /** A wall's material words, read live from its type's layers (so a changed type or material changes the tag): the core layer(s), or every layer exterior to interior. */
 export function wallMaterialText(wall, names = {}, which = 'core') {
   const layers = (wall && wall.assembly && wall.assembly.layers) || [];
@@ -69,7 +105,21 @@ export function wallMaterialText(wall, names = {}, which = 'core') {
   for (const l of use) { const n = nameOf(l); if (n && out[out.length - 1] !== n) out.push(n); }
   return out.join(' / ');
 }
+/** The words of a service mark: a run's size and system (and a drain's slope), a terminal's type and flow, else the Mark or type name. */
+function serviceText(rec, frame) {
+  const e = frame.el, W = e.words || {}, src = srcFor(frame.of, rec.src);
+  if (isRun(frame.of)) {
+    if (src === 'size') return W.size || '';
+    if (src === 'sys') return W.sys || '';
+    return [W.size, W.sys, W.slope].filter(Boolean).join(' ');
+  }
+  const mk = String(e.mark || '').trim(), ty = String(e.typeName || '').trim();
+  if (src === 'flow') return W.flow || '';
+  if (src === 'typeflow') return [ty || mk, W.flow].filter(Boolean).join(' ');
+  return src === 'type' ? ty || mk : mk || ty;
+}
 export function markText(rec, frame) {
+  if (frame && frame.svc) return serviceText(rec, frame) || String(rec.text || '');
   const e = frame && frame.el, mk = e ? String(e.mark || '').trim() : '', ty = e ? String(e.typeName || e.name || '').trim() : '';
   if ((rec.src === 'core' || rec.src === 'layers') && frame && frame.of === 'wall') { const m = wallMaterialText(e, frame.names, rec.src); if (m) return m; }
   const t = rec.src === 'type' ? ty || mk : mk || ty;
@@ -79,9 +129,10 @@ export const offsetOf = (frame, p) => { const d = sub(p, frame.C); return [r2(do
 export const placeAt = (frame, off) => [frame.C[0] + frame.u[0] * off[0] + frame.n[0] * off[1], frame.C[1] + frame.u[1] * off[0] + frame.n[1] * off[1]];
 export function defaultOffset(frame, ratio = 50) {
   const cap = annoMm('text') * ratio;
+  if (frame.svc) return [0, r2((frame.svc.half || 150) + 3 * cap)];   // beside the run or the piece, clear of its section
   return [0, -r2(frame.wall.t / 2 + 4 * cap)];   // the side the door does not swing to, just clear of the wall
 }
-export const defaultShape = (of) => (of === 'door' ? 'circle' : of === 'window' ? 'hex' : 'box');
+export const defaultShape = (of) => (of === 'door' ? 'circle' : of === 'window' ? 'hex' : SERVICE_OF.includes(of) ? (isRun(of) ? 'none' : of === 'terminal' ? 'circle' : 'box') : 'box');
 
 /** The drawing of one mark in plan mm (paper sizes follow the view's ratio), like annoGeometry's. */
 export function markGeometry(rec, ctx, o = {}) {
@@ -90,11 +141,15 @@ export function markGeometry(rec, ctx, o = {}) {
   const ratio = o.ratio > 0 ? o.ratio : 50, T = o.turn || 0, cap = annoMm('text') * ratio, level = T ? { rot: -T * Math.PI / 180 } : {};
   const text = markText(rec, frame);
   if (!text) return null;
-  const Q = placeAt(frame, rec.offset), pg = (p, dx, dy) => { const d = unturnPt([dx, dy], T); return [p[0] + d[0], p[1] + d[1]]; };
+  const Q = placeAt(frame, rec.offset), pg0 = (p, dx, dy) => { const d = unturnPt([dx, dy], T); return [p[0] + d[0], p[1] + d[1]]; };
   const tw = approxWidth(text, cap * 1.4), shape = MARK_SHAPES.includes(rec.shape) ? rec.shape : 'none';
   const rr = Math.max(tw / 2 + 0.35 * cap, 0.95 * cap);
   const hw = shape === 'none' ? tw / 2 + 0.15 * cap : shape === 'box' ? Math.max(tw / 2 + 0.5 * cap, cap) : rr, hh = shape === 'none' ? cap / 2 + 0.15 * cap : shape === 'box' ? cap : rr;
-  const prims = [{ t: 'text', at: Q, s: text, kind: 'text', align: 'center', mid: true, ...level }], pick = [];
+  // a run's mark is turned to read along the run (kept upright on the page); its box turns with the text
+  const run = isRun(frame.of), tr0 = run ? textRot(frame.along, T, true) : 0;
+  const prims = [{ t: 'text', at: Q, s: text, kind: 'text', align: 'center', mid: true, ...(run ? { rot: tr0 * D2R } : level) }], pick = [];
+  const ca = Math.cos(tr0 * D2R), sa = Math.sin(tr0 * D2R);
+  const pg = run ? (p, dx, dy) => [p[0] + dx * ca - dy * sa, p[1] + dx * sa + dy * ca] : pg0;
   const corners = [pg(Q, -hw, -hh), pg(Q, hw, -hh), pg(Q, hw, hh), pg(Q, -hw, hh)];
   const edge = (a, b) => pick.push([...a, ...b]);
   if (shape === 'circle') {
@@ -111,7 +166,7 @@ export function markGeometry(rec, ctx, o = {}) {
   let from = null;
   const tip = frame.C, d = sub(tip, Q), dist = len(d);
   if (rec.leader && dist > 1e-6) {
-    const dp = turnPt(d, T);   // the direction in page axes: the box sides are page-level
+    const dp = run ? [dot(d, [ca, sa]), dot(d, [-sa, ca])] : turnPt(d, T);   // the direction in the box's axes: page-level, or a run's own
     const bnd = shape === 'circle' || shape === 'hex' ? rr : Math.min(hw / Math.max(Math.abs(dp[0]) / dist, 1e-9), hh / Math.max(Math.abs(dp[1]) / dist, 1e-9));
     if (dist > bnd + 0.25 * cap) {
       const k = bnd / dist;
@@ -132,6 +187,10 @@ export function markExample(rec) {
 const typeOfEl = (e) => String(e.typeKey || e.typeName || e.name || '');
 /** Every element of the example's kind on the level that a mark may go on. */
 export function elementsOf(ctx, storey, of) {
+  if (SERVICE_OF.includes(of)) {
+    const S = ctx.services || {}, list = isRun(of) ? S.runs || [] : S.devices || [];
+    return list.filter((x) => x.of === of && x.storey === storey).map((x) => ({ guid: x.guid, of, el: x, ref: markRef(of, x.guid), id: x.id }));
+  }
   if (of === 'wall') return (ctx.walls || []).filter((w) => w.storey === storey && !w.referenceIssue).map((w) => ({ guid: w.guid, of: 'wall', el: w, ref: markRef('wall', w.guid) }));
   return (ctx.openings || []).filter((o) => o.storey === storey && o.kind === of).map((o) => ({ guid: o.guid, of, el: o, ref: markRef(of, o.guid) }));
 }
@@ -160,7 +219,7 @@ export function markSpecs({ items, example, parts = {}, view, level, ctx, ratio 
   for (const it of items || []) {
     const frame = markFrame({ ref: it.ref, of: it.of, storey }, ctx);
     const spec = {
-      kind: 'mark', view, level, of: it.of, ref: it.ref, src: P.text ? (example.of === 'wall' || !/^(core|layers)$/.test(example.src) ? example.src : 'mark') : 'mark', shape: P.shape ? example.shape : defaultShape(it.of), leader: P.leader ? example.leader : false,
+      kind: 'mark', view, level, of: it.of, ref: it.ref, src: P.text ? srcFor(it.of, example.src) : srcFor(it.of, 'mark'), shape: P.shape ? example.shape : defaultShape(it.of), leader: P.leader ? example.leader : false,
       offset: P.place ? example.offset.slice() : frame ? defaultOffset(frame, ratio) : [0, 0],
     };
     if (it.existing) out.move.push({ ...spec, guid: it.existing }); else out.place.push(spec);
@@ -168,22 +227,35 @@ export function markSpecs({ items, example, parts = {}, view, level, ctx, ratio 
   return out;
 }
 
-/** "Tag all untagged in this view": a new mark, at the default place, for every door, window and wall of the level that has none. Walls take `wallSrc` (mark, type, core, layers). */
-export function markAllSpecs({ ctx, storey, tags = [], kinds = ['door', 'window', 'wall'], wallSrc = 'core', src = 'mark', shape = 'auto', leader = true, view, level, ratio = 50 } = {}) {
+/** The longest straight piece (mm) of a run mark's element, or 0 (a device has none). */
+const pieceOf = (x) => (isRun(x.of) ? longestPiece(x.el.pts)?.L || 0 : Infinity);
+/**
+ * "Tag all untagged in this view" over several kinds: a new mark, at the default place, for every element of the ticked kinds on the level that has none.
+ * Walls take `wallSrc` (mark, type, core, layers). A run whose longest piece is shorter than `minRun` (mm) is skipped and counted.
+ * scope 'selection' takes only the guids in `selected`. → { specs, counts: { kind: n }, skipped: { kind: n } }
+ */
+export function markAllPlan({ ctx, storey, tags = [], kinds = ['door', 'window', 'wall'], wallSrc = 'core', src = 'mark', shape = 'auto', leader = true, view, level, ratio = 50, minRun = 600, scope = 'view', selected = new Set() } = {}) {
   const have = new Set(tags.filter((t) => t && t.kind === 'mark').map((t) => refGuid(t.ref)));
-  const out = [];
-  if (!ctx) return out;
+  const specs = [], counts = {}, skipped = {};
+  if (!ctx) return { specs, counts, skipped };
   for (const of of MARK_OF) {
     if (!kinds.includes(of)) continue;
+    counts[of] = 0; skipped[of] = 0;
     for (const x of elementsOf(ctx, storey, of)) {
       if (have.has(x.guid)) continue;
+      if (scope === 'selection' && !selected.has(x.guid)) continue;
       const frame = markFrame({ ref: x.ref, of, storey }, ctx);
-      if (!frame) continue;
-      out.push({ kind: 'mark', view, level, of, ref: x.ref, src: of === 'wall' ? markSrcOf(wallSrc) : (src === 'type' ? 'type' : 'mark'), shape: shape === 'auto' || !MARK_SHAPES.includes(shape) ? defaultShape(of) : shape, leader: !!leader, offset: defaultOffset(frame, ratio) });
+      if (!frame) { if (isRun(of)) skipped[of]++; continue; }
+      if (isRun(of) && pieceOf(x) < minRun) { skipped[of]++; continue; }
+      const sv = SERVICE_OF.includes(of);
+      specs.push({ kind: 'mark', view, level, of, ref: x.ref, src: of === 'wall' ? markSrcOf(wallSrc) : sv ? srcFor(of, src === 'type' && !isRun(of) ? 'type' : SERVICE_SRC[of][0]) : (src === 'type' ? 'type' : 'mark'), shape: shape === 'auto' || !MARK_SHAPES.includes(shape) ? defaultShape(of) : shape, leader: !!leader, offset: defaultOffset(frame, ratio) });
+      counts[of]++;
     }
   }
-  return out;
+  return { specs, counts, skipped };
 }
+/** The specs only (doors, windows, walls and the rest of the ticked kinds). */
+export const markAllSpecs = (o = {}) => markAllPlan(o).specs;
 
 // SAT for convex polygons
 function overlaps(A, B) {

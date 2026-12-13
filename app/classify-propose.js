@@ -90,7 +90,7 @@ export function closeProposals(w, guids, system) {
 
 // ------------------------------------------------------------------------------------------------------ the elements and their words
 const kindOf = (cls) => String(cls || '').replace(/^Ifc/i, '').replace(/StandardCase$|ElementedCase$/i, '').toLowerCase();
-const KIND_WORDS = { wall: ['wall'], curtainwall: ['curtain wall'], door: ['door'], window: ['window'], slab: ['floor', 'slab'], roof: ['roof'], column: ['column'], beam: ['beam'], covering: ['ceiling', 'covering', 'cladding'], stair: ['stair'], stairflight: ['stair'], railing: ['railing', 'balustrade'], footing: ['footing', 'foundation'], member: ['member'], plate: ['plate', 'panel'], ramp: ['ramp'], pile: ['pile'], furnishingelement: ['furniture'], buildingelementproxy: [] };
+const KIND_WORDS = { wall: ['wall'], curtainwall: ['curtain wall'], door: ['door'], window: ['window'], slab: ['floor', 'slab'], roof: ['roof'], column: ['column'], beam: ['beam'], covering: ['ceiling', 'covering', 'cladding'], stair: ['stair'], stairflight: ['stair'], railing: ['railing', 'balustrade'], footing: ['footing', 'foundation'], member: ['member'], plate: ['plate', 'panel'], ramp: ['ramp'], pile: ['pile'], furnishingelement: ['furniture'], buildingelementproxy: [] };   // i18n-ignore: English words the assistant kind filter matches against element names
 const wordsOfKind = (kind) => KIND_WORDS[kind] || (kind ? [kind.replace(/([a-z])([A-Z])/g, '$1 $2')] : []);
 const OTHER_WORDS = [...new Set(Object.values(KIND_WORDS).flat())];
 
@@ -130,7 +130,7 @@ function lookups(w) {
  */
 export function candidatesFor(ctx, { system, filter = {}, limit = PAGE.start, after = 0, findKeys = null } = {}) {
   const { w, table, defaults } = ctx;
-  if (!SYSTEM_IDS.includes(system)) throw new Error('Unknown system "' + system + '". Systems: ' + SYSTEM_IDS.join(', ') + '.');
+  if (!SYSTEM_IDS.includes(system)) throw new Error('Unknown system "' + system + '". Systems: ' + SYSTEM_IDS.join(', ') + '.');   // i18n-ignore: result text for the AI assistant (tool result), not for a person
   limit = Math.max(1, Math.min(PAGE.max, Math.floor(limit) || PAGE.start));
   const L = lookups(w), ix = classificationIndex(w), find = anyByGuid(w);
   const items = readProposals(w), mine = new Map(items.filter((p) => p.system === system).map((p) => [p.guid, p]));
@@ -138,7 +138,7 @@ export function candidatesFor(ctx, { system, filter = {}, limit = PAGE.start, af
   const f = filter || {};
   const hasFinder = f.property || (f.rules && f.rules.length) || f.mode;
   if (hasFinder) {
-    if (!findKeys) throw new Error('A property or rules filter needs the model\'s property index, which this window does not have: use kind, level, type, class or name.');
+    if (!findKeys) throw new Error('A property or rules filter needs the model\'s property index, which this window does not have: use kind, level, type, class or name.');   // i18n-ignore: result text for the AI assistant (tool result), not for a person
     const keys = findKeys(f);
     if (keys) { const want = new Set(keys.map((g) => find(g)).filter(Boolean)); idList = idList.filter((id) => want.has(id)); }
   }
@@ -198,7 +198,7 @@ export function candidatesFor(ctx, { system, filter = {}, limit = PAGE.start, af
 export function validate(ctx, system, proposals, who = 'assistant', at = '') {
   const { w, table } = ctx;
   const out = { ok: [], refused: [] };
-  if (!SYSTEM_IDS.includes(system)) { for (const p of proposals) out.refused.push({ id: p.id, reason: 'Unknown system "' + system + '". Systems: ' + SYSTEM_IDS.join(', ') + '.' }); return out; }
+  if (!SYSTEM_IDS.includes(system)) { for (const p of proposals) out.refused.push({ id: p.id, reason: 'Unknown system "' + system + '". Systems: ' + SYSTEM_IDS.join(', ') + '.' }); return out; }   // i18n-ignore: result text for the AI assistant (tool result), not for a person
   const rec = readProjectClassification(w);
   const find = anyByGuid(w), ix = classificationIndex(w), mine = new Map(readProposals(w).filter((p) => p.system === system).map((p) => [p.guid, p]));
   const seen = new Set();
@@ -206,19 +206,19 @@ export function validate(ctx, system, proposals, who = 'assistant', at = '') {
   for (const p of proposals) {
     const refuse = (reason) => out.refused.push({ id: p.id, reason });
     const guid = String(p.id ?? '');
-    if (rec.systems.length && !rec.systems.includes(system)) { refuse('This project does not use ' + system + ' (it uses ' + rec.systems.join(', ') + ').'); continue; }
+    if (rec.systems.length && !rec.systems.includes(system)) { refuse('This project does not use ' + system + ' (it uses ' + rec.systems.join(', ') + ').'); continue; }   // i18n-ignore: result text for the AI assistant (tool result), not for a person
     const id = guid ? find(guid) : null;
-    if (!id) { refuse('No element with GlobalId ' + guid + '.'); continue; }
-    if (seen.has(guid)) { refuse('Listed twice in this call: one proposal per element and system.'); continue; }
+    if (!id) { refuse('No element with GlobalId ' + guid + '.'); continue; }   // i18n-ignore: result text for the AI assistant (tool result), not for a person
+    if (seen.has(guid)) { refuse('Listed twice in this call: one proposal per element and system.'); continue; }   // i18n-ignore: result text for the AI assistant (tool result), not for a person
     const code = cleanCode(p.code);
-    if (!code) { refuse('No code given.'); continue; }
-    if (!table || !table.has(system)) { refuse('There is no code table for ' + system + ' in the app, so the code cannot be checked. The person loads one (Classification › Load a table).'); continue; }
+    if (!code) { refuse('No code given.'); continue; }   // i18n-ignore: result text for the AI assistant (tool result), not for a person
+    if (!table || !table.has(system)) { refuse('There is no code table for ' + system + ' in the app, so the code cannot be checked. The person loads one (Classification › Load a table).'); continue; }   // i18n-ignore: result text for the AI assistant (tool result), not for a person
     const row = table.find(system, code);
-    if (!row) { refuse('Code ' + code + ' is not in the ' + system + ' table.'); continue; }
+    if (!row) { refuse('Code ' + code + ' is not in the ' + system + ' table.'); continue; }   // i18n-ignore: result text for the AI assistant (tool result), not for a person
     const c = codesOf(w, id, ix), has = c.own[system] || c.type[system];
-    if (has) { refuse('The element already has the ' + system + ' code ' + has.code + (c.own[system] ? '.' : ' (from its type).')); continue; }
+    if (has) { refuse('The element already has the ' + system + ' code ' + has.code + (c.own[system] ? '.' : ' (from its type).')); continue; }   // i18n-ignore: result text for the AI assistant (tool result), not for a person
     const old = mine.get(guid);
-    if (old && old.declined.some((x) => x.toLowerCase() === row.code.toLowerCase())) { refuse('Declined: the person declined ' + row.code + ' for this element. Propose another code.'); continue; }
+    if (old && old.declined.some((x) => x.toLowerCase() === row.code.toLowerCase())) { refuse('Declined: the person declined ' + row.code + ' for this element. Propose another code.'); continue; }   // i18n-ignore: result text for the AI assistant (tool result), not for a person
     seen.add(guid);
     out.ok.push({ guid, system, code: row.code, title: cleanTitle(row.title), reason: plain(p.reason, 200), by, at, state: 'open', declined: old ? old.declined : [], ...(old?.state === 'open' && old.code !== row.code ? { replaces: old.code } : {}) });
   }
@@ -230,7 +230,7 @@ export function storeProposals(w, system, accepted) {
   const items = readProposals(w), by = new Map(items.map((p) => [proposalKey(p), p]));
   for (const a of accepted) { const { replaces, ...item } = a; by.set(proposalKey(item), item); }
   const all = [...by.values()];
-  if (all.length > MAX_ITEMS) throw new Error('Too many proposals are waiting (' + MAX_ITEMS + ' at most). The person accepts or declines some first.');
+  if (all.length > MAX_ITEMS) throw new Error('Too many proposals are waiting (' + MAX_ITEMS + ' at most). The person accepts or declines some first.');   // i18n-ignore: result text for the AI assistant (tool result), not for a person
   writeProposals(w, all);
   return all.filter((p) => p.state === 'open').length;
 }

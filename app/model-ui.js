@@ -460,6 +460,7 @@ export function mountModel(host) {
   };
   return {
     decorate,
+    schedules: () => scheduleData(),   // 0.14 MW.339: the model's schedules by key (the Deliverables dialog ties rows to them)
     /** FX.767: a right-click in the 3D view (viewer3d.js onContext): key = the element under the pointer or null → the model menu (mui-layout.js). */
     context: (e, where, key) => onContext(e, where, key),
     /** 0.7.1 → 0.8: the plan's keys of a stair or room the regulations check named by GlobalId ([] when not drawn). */

@@ -3,6 +3,7 @@
   "@name": "ไทย",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX และ PWS",
+  "open": "ไฟล์ Anycubic PWMX และ PWS",
   "opt.flip": "สะท้อนภาพ",
   "opt.flip.off": "ไม่",
   "opt.flip.on": "ใช่ จากซ้ายไปขวา",

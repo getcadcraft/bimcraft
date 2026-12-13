@@ -25,6 +25,7 @@ import { turnScene, northArrow } from './plan-turn.js';   // MW.246
 import { writeDwg } from './dwg/write.js';
 import { modelDxf } from './plan-dxf.js';
 import { layerPrimitives, colorRgb } from './wall-plan-graphics.js';
+import { linkLayerName } from './link-look.js';   // MW.622
 import { cutFaceItems } from './wall-section-graphics.js';
 import { noteItems } from './comforts-views.js';
 import { penDash } from './pen-colors.js';
@@ -53,6 +54,7 @@ export const CAD_LAYERS = {
   'A-WALL-PHAS': { color: 7, lw: 30, desc: 'Renovation phases (existing, to demolish, new)' },
   'A-CUT': { color: 7, lw: 25, desc: 'Other cut elements: columns, slabs, stairs, furniture at the cut' },
   'A-CUT-PATT': { color: 8, lw: 9, desc: 'Fills of other cut elements' },
+  'A-SUNS': { color: 8, lw: 9, desc: 'Sun shadows on the ground (solid hatch)' },
   'A-BELOW': { color: 8, lw: 13, desc: 'Seen below the cut' },
   'A-ABOVE': { color: 8, lw: 13, lt: 'HIDDEN', desc: 'Above the cut, under the view range top' },
   'A-DOOR': { color: 7, lw: 35, desc: 'Doors and their swings' },
@@ -241,7 +243,11 @@ function drawPlan(out, scene, { kindOf = null } = {}) {
   const pen = (p, w0) => (p ? { lw: p.w ? penMm(p.w) : w0, rgb: p.color ? rgbInt(penRgb(p.color)) : null, dash: penDash(p.dash) } : { lw: w0 });
   if (sc.underlay?.segs?.length) out.segs(sc.underlay.segs, 'A-UNDR', { lw: 0.13 });
   for (const x of sc.grids || []) out.line(x.a, x.b, 'A-GRID');
-  for (const b of sc.below || []) out.segs(b.segs, 'A-BELOW');
+  if (sc.sunShadow?.pieces?.length) { const g = Math.round(255 * (1 - sc.sunShadow.tone / 100)); for (const pc of sc.sunShadow.pieces) out.hatch([pc], 'A-SUNS', { rgb: (g << 16) | (g << 8) | g }); }   // MW.320: one solid hatch per shadow piece, on its own layer, under the walls
+  for (const b of sc.below || []) {   // MW.622: a linked model is on layers of its own, with its look's weights and colors
+    if (b.link) out.segs(b.segs, linkLayerName(b.link.name, b.link.kind), { lw: b.ll?.mm ?? 0.13, rgb: b.ll?.pale ? 0xbfbfbf : /^#[0-9a-f]{6}$/i.test(b.ll?.color || '') ? parseInt(b.ll.color.slice(1), 16) : null });
+    else out.segs(b.segs, 'A-BELOW');
+  }
   for (const b of sc.above || []) out.segs(b.segs, 'A-ABOVE');
   for (const c of sc.cut || []) {
     if (c.loops?.length) out.hatch(c.loops.map((l) => { const p = []; for (let i = 0; i + 1 < l.length; i += 2) p.push([l[i], l[i + 1]]); return p; }), 'A-CUT-PATT', { rgb: grayRgb(0.75) });
@@ -319,6 +325,10 @@ function drawView(out, view) {
   const k = 1 / out.view, P = (p) => [p[0] * k, p[1] * k];
   for (const l of view.lines || []) out.line([l[0], l[1]], [l[2], l[3]], 'A-ELEV');
   for (const c of view.cuts || []) for (const it of cutFaceItems(c, P, out.view)) out.item(it, it.t === 'fill' || (it.w ?? 0.5) < 0.3 ? 'A-SECT-PATT' : 'A-SECT');
+  // MW.622: linked models, each on layers of its own (LINK-<name>-<kind>) with the look's weights and colors
+  const lg = (g) => ({ lw: g.mm ?? (g.pale ? 0.13 : 0.18), rgb: g.pale ? 0xbfbfbf : /^#[0-9a-f]{6}$/i.test(g.color || '') ? parseInt(g.color.slice(1), 16) : null });
+  for (const g of view.linkLines || []) for (const l of g.lines) out.line([l[0], l[1]], [l[2], l[3]], linkLayerName(g.name, g.kind), lg(g));
+  for (const g of view.linkCuts || []) for (const lp of g.loops) { const q = Array.isArray(lp[0]) ? lp : Array.from({ length: lp.length >> 1 }, (_, i) => [lp[2 * i], lp[2 * i + 1]]); if (q.length > 2) out.poly(q, true, linkLayerName(g.name, g.kind), { ...lg(g), lw: g.mm ?? 0.35 }); }
   const b = view.bounds;
   if (b) for (const g of view.grids || []) {
     if (g.x < b.x0 - 1 || g.x > b.x1 + 1) continue;

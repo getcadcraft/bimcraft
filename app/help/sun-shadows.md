@@ -21,6 +21,7 @@ The shadow lies on the flat ground at level 0. It is not drawn inside the buildi
 - Walls of every level are in the shadow, from their base to their top.
 - Not yet: slabs, roofs and columns as their own shadow, shadows on a lower flat roof, terrain and plants (the ground is taken as flat).
 - Not built: shadows on elevations and sections, a video, shadow studies saved as pictures, and the sun path in the 3D view.
-- The switch, date, time and tone are kept while the model is open; they are not saved in the file yet.
+- The switch and tone of each plan, and the one date and time, are kept in the file (one undo step each). The shadow is in the plan's PDF, and in a DXF or DWG of the plan it is a solid gray hatch on its own layer, A-SUNS, one hatch per piece (the building is not cut out of it there; the walls are drawn over it).
+- Sheets show the current plan's setting for every plan placed on them.
 
 See also [how long the sun reaches each room and the site](topic:daylight-factor), [the real-time look](topic:live-view) and [Views and sheets](topic:views-and-sheets).

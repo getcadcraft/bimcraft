@@ -212,8 +212,9 @@ export function mountFolderUi(h) {
     tree.dataset.pbFoldersOn = '1';
     const rowOf = (e) => e.target.closest?.('li[data-pb-key]') || null, folderOfEl = (e) => e.target.closest?.('li[data-pb-folder]') || null;
     tree.addEventListener('contextmenu', (e) => {
-      const f = e.target.closest?.('.bc-pb-frow') ? folderOfEl(e) : null, v = rowOf(e);
-      if (f) { e.preventDefault(); folderMenu({ x: e.clientX, y: e.clientY }, f.dataset.pbFolder, f.querySelector('.bc-pb-go')); }
+      const f = e.target.closest?.('.bc-pb-frow') ? folderOfEl(e) : null, v = rowOf(e), sh = !f && !v ? e.target.closest?.('[data-pb-sheet]') : null;
+      if (sh && h.sheetMenuExtra) { e.preventDefault(); openMenu({ x: e.clientX, y: e.clientY }, t('model.vs.menu'), h.sheetMenuExtra(sh.dataset.pbSheet), sh); }   // MW.630: Set discipline / tag / stage on a sheet
+      else if (f) { e.preventDefault(); folderMenu({ x: e.clientX, y: e.clientY }, f.dataset.pbFolder, f.querySelector('.bc-pb-go')); }
       else if (v) { e.preventDefault(); viewMenu({ x: e.clientX, y: e.clientY }, v.dataset.pbKey, v.querySelector('.bc-pb-go')); }
       else if (getMode() === 'folder' && !e.target.closest?.('[data-pb-group]:not([data-pb-group="unfiled"])') && !e.target.closest?.('[data-pb-menu]')) {
         e.preventDefault(); openMenu({ x: e.clientX, y: e.clientY }, t('model.vf.menu'), [{ label: t('model.vf.menu.newtop'), attrs: { 'data-pb-menu-new': '' }, run: () => newFolder(null) }], null);

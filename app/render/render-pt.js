@@ -256,7 +256,8 @@ async function webglTraceStill(scene, settings, { w, h, onProgress, signal, seco
     }
     // the ground
     if (settings.ground) {
-      const gm = new THREE.MeshStandardMaterial({ color: sky.plain ? '#f4f4f2' : '#cbc6bb', roughness: 1, metalness: 0 });
+      const gl = scene.groundLook;   // see render-core.js: the adapter's own ground look, else the matte plane
+      const gm = new THREE.MeshStandardMaterial({ color: gl ? gl.color : sky.plain ? '#f4f4f2' : '#cbc6bb', roughness: gl ? gl.rough : 1, metalness: gl ? gl.metal : 0 });
       const ground = new THREE.Mesh(new THREE.CircleGeometry(R * 60, 96), gm);
       ground.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...up));
       const lift = (c[0] * up[0] + c[1] * up[1] + c[2] * up[2]) - (scene.groundAt ?? 0) + R * 1e-4;

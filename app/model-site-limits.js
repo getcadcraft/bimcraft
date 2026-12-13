@@ -158,7 +158,7 @@ export function removeLimits(guids) {
 /** The walls' footprints of one level in the site's axes (the plan's outline, joins mitred; a curved wall about its centre line). */
 function levelFootprints(w, walls, storey) {
   const mine = walls.filter((x) => x.storey === storey && x.t > 0), real = new Map();
-  try { for (const [g, poly] of wallOutlines(mine.map((x) => ({ key: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, off: x.joinOff })))) real.set(g, poly); } catch (e) { /* own footprints */ }
+  try { for (const [g, poly] of wallOutlines(mine.map((x) => ({ key: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, off: x.joinOff, ts: x.ts, te: x.te, fix: x.fix })))) real.set(g, poly); } catch (e) { /* own footprints */ }
   const out = [];
   for (const x of mine) {
     const o = !x.bulge ? real.get(x.guid) : null;

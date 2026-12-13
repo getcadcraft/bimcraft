@@ -70,7 +70,7 @@ export function movables(w, storey = null) {
   spec('ramp', readRamps(w), (r) => [r.start]);
   spec('railing', readRailings(w), (r) => r.points);
   spec('roofplane', readRoofPlanes(w), (r) => r.points);
-  spec('device', readDevices(w).filter((d) => !d.wall), (d) => [d.at]);   // a device on a wall follows its wall
+  spec('device', readDevices(w), (d) => [d.at]);   // FX.1082: a device on a wall moves too (it lands on the nearest wall face, res-elec.js moveDeviceIn); it also follows its wall when that moves
   spec('hardscape', readHardscape(w), (h) => h.points);
   spec('tree', readTrees(w), (x) => [[x.x, x.y]]);
   spec('picture', readPictures(w), (p) => (p.plane === 'vertical' ? [p.a, p.b] : [[p.x, p.y]]));
@@ -135,7 +135,7 @@ export function moveElements(moves, { copy = false } = {}) {
       if (e.kind === 'wall') {
         const x = walls.find((y) => y.guid === m.guid), a = [x.a[0] + m.dx, x.a[1] + m.dy], b = [x.b[0] + m.dx, x.b[1] + m.dy];
         if (!copy) { wallMoves.set(m.guid, [m.dx, m.dy]); continue; }   // 0.9 FX.62: moved together below, so the walls joined to them follow
-        const r = addWall(w, { storey: x.storey, a, b, typeKey: x.typeKey, baseOffset: x.baseOffset, topLevel: x.topLevel, topOffset: x.topOffset, height: x.fixedHeight, extSide: x.extSide, bulge: x.bulge, justification: x.justification, guid: gid(m.guid) });
+        const r = addWall(w, { storey: x.storey, a, b, typeKey: x.typeKey, baseOffset: x.baseOffset, topLevel: x.topLevel, topOffset: x.topOffset, height: x.fixedHeight, extSide: x.extSide, bulge: x.bulge, justification: x.justification, guid: gid(m.guid), ...(x.ts ? { taper: { ts: x.ts, te: x.te, fix: x.fix } } : {}) });
         made.set(r.guid, r.id);
         for (const o of ops0.filter((q) => q.wallGuid === m.guid)) {
           addOpening(w, { wall: r.guid, typeKey: o.typeKey, family: o.family, values: o.values, instance: o.instance, sizeName: o.sizeName, offset: o.offset, width: o.width, height: o.height, sill: o.sill, hand: o.hand, face: o.face, detail: o.detail, guid: gid(o.guid), openingGuid: gid(o.opening) });

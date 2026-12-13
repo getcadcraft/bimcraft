@@ -20,6 +20,7 @@ import { WALL_REFERENCES, referencePoint } from './wall-dimensions.js';
 import { wallGeom } from './model-arcs.js';
 import { locationOffset } from './model-walls.js';
 import { fmtLen, parseLen, parseTyped, UNITS } from './model-units.js';
+import { TAG_SHAPES, NOTE_FIELDS } from './tag-style.js';   // MW.638: note frames and fields
 import { readAllDims, setDimUnits, mixedNote, dimFmt } from './dim-units.js';   // 0.13 MU.1: units per dimension
 import { planSymbolScale } from './anno-scale-bim.js';
 import { kindOn } from './snap-core.js';   // 0.12.2 FX.718
@@ -29,7 +30,7 @@ import {
   readPlanAnnos, extraContext, refPoint, annoGeometry, columnPoints, lineCross, savePlanAnno, savePlanAnnos, removePlanAnnos,
   fmtDeg, fmtSpot,
 } from './plan-annos.js';
-import { markFrame, markText, markRef, refGuid, offsetOf, defaultOffset, defaultShape, markExample, markTargets, markSpecs, markClashes, markNudge, markAllSpecs, markSrcOf, MARK_SHAPES } from './plan-marks.js';   // MW.85
+import { markFrame, markText, markRef, refGuid, offsetOf, defaultOffset, defaultShape, markExample, markTargets, markSpecs, markClashes, markNudge, markAllPlan, markSrcOf, srcFor, longestPiece, isRun, MARK_SHAPES, MARK_OF, SERVICE_OF, SERVICE_SRC } from './plan-marks.js';   // MW.85
 
 const TOOLS = ['dimPts', 'dimChain', 'dimWall', 'dimAngle', 'spot', 'noteText', 'noteLeader', 'tagMark', 'tagLike', 'tagAll'];
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
@@ -43,10 +44,13 @@ const SNAP_OF = { wallend: 'end', wallface: 'on', openedge: 'edge', opencentre: 
 export function mountPlanAnnos(modelUi) {
   let A, items = [];
   const ctxCache = new Map();
-  const opt = { axis: 'aligned', ref: 'auto', overall: true, openings: true, spotZ: 0, spotRel: false, prefix: '', suffix: '', side: 1, markShape: 'auto', markSrc: 'mark', markLeader: true, allDoor: true, allWindow: true, allWall: true, allWallSrc: 'core' };
+  const opt = { axis: 'aligned', ref: 'auto', overall: true, openings: true, spotZ: 0, spotRel: false, prefix: '', suffix: '', side: 1, markShape: 'auto', markSrc: 'mark', markLeader: true, allDoor: true, allWindow: true, allWall: true, allWallSrc: 'core', allDuct: false, allPipe: false, allTerminal: false, allFixture: false, allEquipment: false, allScope: 'view', allMinRun: 600, ...savedAll() };
   // MW.85: Tag like this one: the example mark, the ticks, the scope; `over` = places Nudge chose (element guid -> offset)
   const tm = { example: null, like: { place: true, leader: true, shape: true, text: true, scope: 'view', replace: false }, over: new Map() };
   let st = null;   // the tool's pending picks
+  /** MW.607: the ticked kinds, the scope and the shortest run to tag are remembered between visits (this browser only). */
+  function savedAll() { try { const v = JSON.parse(localStorage.getItem('bimcraft.tagall') || 'null'); return v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k, x]) => /^all(Door|Window|Wall|Duct|Pipe|Terminal|Fixture|Equipment)$/.test(k) ? typeof x === 'boolean' : k === 'allScope' ? x === 'view' || x === 'selection' : k === 'allMinRun' && Number.isFinite(x) && x >= 0)) : {}; } catch (e) { return {}; } }
+  const keepAll = () => { try { localStorage.setItem('bimcraft.tagall', JSON.stringify(Object.fromEntries(Object.entries(opt).filter(([k]) => /^all(Door|Window|Wall|Duct|Pipe|Terminal|Fixture|Equipment|Scope|MinRun)$/.test(k))))); } catch (e) { /* not kept */ } };
   const resetSt = () => { st = { refs: [], phase: 'points', wall: null, angle: [], pts: [], hover: null, at: null, tip: null, drag: null }; };
   resetSt();
   const t = (k, v) => A.t('annos.' + k, v), L = (mm) => fmtLen(mm, A.units());
@@ -232,7 +236,7 @@ export function mountPlanAnnos(modelUi) {
   }
   // ---------------------------------------------------------------------------------------------------------- MW.85: marks on doors, windows and walls
   /** The choices for a mark's words; the two material ones are for walls only. */
-  const srcChoices = (wall) => [['mark', t('mark.src.mark')], ['type', t('mark.src.type')], ...(wall ? [['core', t('mark.src.core')], ['layers', t('mark.src.layers')]] : [])];
+  const srcChoices = (wall, of = null) => of && SERVICE_OF.includes(of) ? SERVICE_SRC[of].map((v) => [v, t('mark.src.' + v)]) : [['mark', t('mark.src.mark')], ['type', t('mark.src.type')], ...(wall ? [['core', t('mark.src.core')], ['layers', t('mark.src.layers')]] : [])];
   const marksHere = () => items.filter((d) => d.kind === 'mark' && !d.issue && d.view === view());
   const taggedBy = (guid) => marksHere().find((m) => refGuid(m.ref) === guid) || null;
   const markRec = (of, guid, extra = {}) => ({ kind: 'mark', ...base(), of, ref: markRef(of, guid), ...extra });
@@ -248,6 +252,24 @@ export function mountPlanAnnos(modelUi) {
       if (al <= o.width / 2 + tol && ac <= f.wall.t / 2 + tol && (!best || al + ac < best.d)) best = { of: o.kind, guid: o.guid, frame: f, d: al + ac };
     }
     if (best) return best;
+    // MW.607: a duct or pipe run (its section, or a few pixels), an air terminal, fixture or equipment piece (its footprint)
+    const S = ctx.services || {}, sec = (x) => ({ of: x.of, guid: x.guid, frame: markFrame({ ref: markRef(x.of, x.guid), of: x.of, storey: A.S.level }, ctx) });
+    let sv = null;
+    for (const r of S.runs || []) {
+      if (r.storey !== A.S.level) continue;
+      for (let i = 1; i < r.pts.length; i++) {
+        const a = r.pts[i - 1], b = r.pts[i], ab = sub(b, a), l2 = dot(ab, ab);
+        if (l2 < 1e-6) continue;
+        const k = Math.max(0, Math.min(1, dot(sub(p, a), ab) / l2)), d = len(sub(p, [a[0] + ab[0] * k, a[1] + ab[1] * k]));
+        if (d <= (r.half || 100) + tol && (!sv || d < sv.d)) sv = { ...sec(r), d };
+      }
+    }
+    for (const x of S.devices || []) {
+      if (x.storey !== A.S.level) continue;
+      const d = len(sub(p, x.p));
+      if (d <= (x.half || 300) + tol && (!sv || d < sv.d)) sv = { ...sec(x), d };
+    }
+    if (sv && sv.frame) return sv;
     const w = wallAt(p);
     if (!w) return null;
     const f = markFrame({ ref: markRef('wall', w.guid), of: 'wall', storey: A.S.level }, ctx);
@@ -255,7 +277,7 @@ export function mountPlanAnnos(modelUi) {
   }
   const newMarkSpec = (e) => {
     const r = ratio();
-    return markRec(e.of, e.guid, { src: e.of === 'wall' ? markSrcOf(opt.markSrc) : opt.markSrc === 'type' ? 'type' : 'mark', shape: opt.markShape === 'auto' ? defaultShape(e.of) : opt.markShape, offset: defaultOffset(e.frame, r), leader: opt.markLeader });
+    return markRec(e.of, e.guid, { src: e.of === 'wall' ? markSrcOf(opt.markSrc) : SERVICE_OF.includes(e.of) ? srcFor(e.of, opt.markSrc === 'type' ? 'type' : SERVICE_SRC[e.of][0]) : opt.markSrc === 'type' ? 'type' : 'mark', shape: opt.markShape === 'auto' ? defaultShape(e.of) : opt.markShape, offset: defaultOffset(e.frame, r), leader: opt.markLeader });
   };
   function tagClick(p) {
     const e = elementAt(p);
@@ -267,6 +289,7 @@ export function mountPlanAnnos(modelUi) {
     const keys = new Set(A.selectedKeys()), ctx = ctxFor(A.S.level), out = new Set();
     for (const o of ctx.openings) if (keys.has(A.kb() + o.id)) out.add(o.guid);
     for (const w of ctx.walls) if (keys.has(A.kb() + w.id)) out.add(w.guid);
+    for (const x of [...(ctx.services?.runs || []), ...(ctx.services?.devices || [])]) if (keys.has(A.kb() + x.id)) out.add(x.guid);
     return out;
   };
   function likePlan() {
@@ -308,23 +331,33 @@ export function mountPlanAnnos(modelUi) {
     A.host.status(t('like.nudged', { moved: r.moved.length, stuck: r.stuck.length })); likeInfo(); A.drawOverlay();
   }
   // "Tag all untagged in this view": every door, window and wall of the level that has no mark yet, in one undo step
-  const allKinds = () => ['door', 'window', 'wall'].filter((k) => opt['all' + k[0].toUpperCase() + k.slice(1)]);
-  const allSpecs = () => {
-    if (!level()) return [];
-    return markAllSpecs({ ctx: ctxFor(A.S.level), storey: A.S.level, tags: marksHere(), kinds: allKinds(), wallSrc: opt.allWallSrc, src: opt.markSrc === 'type' ? 'type' : 'mark', shape: opt.markShape, leader: opt.markLeader, view: view(), level: level().guid, ratio: ratio() });
+  const ALL_KINDS = ['door', 'window', 'wall', 'duct', 'pipe', 'terminal', 'fixture', 'equipment'];
+  const allKinds = () => ALL_KINDS.filter((k) => opt['all' + k[0].toUpperCase() + k.slice(1)]);
+  const allPlan = () => {
+    if (!level()) return { specs: [], counts: {}, skipped: {} };
+    const ctx = ctxFor(A.S.level), P = markAllPlan({ ctx, storey: A.S.level, tags: marksHere(), kinds: allKinds(), wallSrc: opt.allWallSrc, src: opt.markSrc === 'type' ? 'type' : 'mark', shape: opt.markShape, leader: opt.markLeader, view: view(), level: level().guid, ratio: ratio(), minRun: opt.allMinRun, scope: opt.allScope, selected: selGuids() });
+    // the clash nudge of the like tool: a tag that meets another tag or a wall takes the nearest free place
+    const list = P.specs.map((sp, k) => ({ key: String(k), spec: sp })), fixed = marksHere().map((m) => ({ ...specOf(m), storey: A.S.level }));
+    const r = list.length ? markNudge(list, fixed, ctx, A.S.level, ratio(), activeTurn()) : { list: [] };
+    return { ...P, specs: r.list.map((x) => x.spec) };
+  };
+  /** "3 ducts, 2 pipes …" for the kinds with a count, and what was skipped for being short. */
+  const allWords = (P) => {
+    const n = ALL_KINDS.filter((k) => P.counts[k] > 0 || (k in P.counts && !Object.values(P.counts).some((v) => v > 0))).map((k) => t('all.n.' + k, { n: P.counts[k] }));
+    const sk = ALL_KINDS.reduce((a, k) => a + (P.skipped[k] || 0), 0);
+    return n.join(', ') + (sk ? ' ' + t('all.skipped', { n: sk, len: L(opt.allMinRun) }) : '');
   };
   let allEl = null;
   function allInfo() {
     if (!allEl) return;
-    const n = { door: 0, window: 0, wall: 0 };
-    for (const s of allSpecs()) n[s.of]++;
-    allEl.textContent = t('all.info', { doors: n.door, windows: n.window, walls: n.wall });
+    const P = allPlan();
+    allEl.textContent = P.specs.length || Object.keys(P.counts).length ? t('all.info2', { text: allWords(P) }) : t('all.none.ticked');
   }
   function allApply() {
-    const list = allSpecs();
-    if (!list.length) { A.host.status(t('all.nothing'), true); return; }
-    A.commit(savePlanAnnos(list), { label: t('all.undo', { n: list.length }), verb: A.t('model.verb.drew') });
-    A.host.status(t('all.done', { n: list.length })); allInfo();
+    const P = allPlan();
+    if (!P.specs.length) { A.host.status(allKinds().length ? t('all.nothing') : t('all.none.ticked'), true); return; }
+    A.commit(savePlanAnnos(P.specs), { label: t('all.undo', { n: P.specs.length }), verb: A.t('model.verb.drew') });
+    A.host.status(t('all.done2', { n: P.specs.length, text: allWords(P) })); allInfo();
   }
   let infoEl = null;
   function likeInfo() {
@@ -537,13 +570,15 @@ export function mountPlanAnnos(modelUi) {
       k.field(t('prop.at'), el('span', {}, describe(d.ref)));
     } else if (d.kind === 'text') {
       k.field(t('prop.text'), text('data-pa-text', d.text, (v) => { if (v.trim()) resave(d, { text: v.trim() }); }, 'textarea'));
+      k.field(t('prop.frame'), k.select([['', t('frame.none')], ...TAG_SHAPES.map((v) => [v, t('frame.' + v)])], d.frame || '', 'data-pa-frame', (v) => resave(d, { frame: v || undefined })));   // MW.638
+      k.field(t('prop.field'), k.select([['', t('field.pick')], ...NOTE_FIELDS.map((v) => [v, t('field.' + v)])], '', 'data-pa-field', (v) => { if (!v) return; const ta = A.root.querySelector('[data-pa-text]'); if (ta) { const at = ta.selectionStart ?? ta.value.length; ta.value = ta.value.slice(0, at) + '{' + v + '}' + ta.value.slice(ta.selectionEnd ?? at); ta.dispatchEvent(new Event('change')); } }));
       k.field(t('prop.rotation'), text('data-pa-rot', String(d.rot || 0), (v) => { const n = Number(v); if (Number.isFinite(n)) resave(d, { rot: n }); }));
       if (d.ref) { k.field(t('prop.points'), el('span', {}, describe(d.ref))); k.field('', k.button(t('prop.noleader'), 'data-pa-noleader', () => { const { ref, ...rest } = specOf(d); A.commit(savePlanAnno({ ...rest, guid: d.guid, level: level().guid }), { label: title, verb: A.t('model.verb.changed') }); })); }
     }
     if (d.kind === 'mark') {
       const f = g.frame;
       k.field(t('prop.value'), el('span', {}, g.text));
-      k.field(t('mark.prop.src'), k.select(srcChoices(d.of === 'wall'), markSrcOf(d.src), 'data-pa-msrc', (v) => resave(d, { src: v })));
+      k.field(t('mark.prop.src'), k.select(srcChoices(d.of === 'wall', d.of), srcFor(d.of, markSrcOf(d.src)), 'data-pa-msrc', (v) => resave(d, { src: v })));
       k.field(t('mark.prop.shape'), k.select(MARK_SHAPES.map((v) => [v, t('mark.shape.' + v)]), d.shape, 'data-pa-mshape', (v) => resave(d, { shape: v })));
       const c = el('input', { type: 'checkbox', checked: !!d.leader, 'data-pa-mleader': '' }); c.addEventListener('change', () => resave(d, { leader: c.checked })); k.field('', el('label', {}, c, ' ' + t('mark.prop.leader')));
       k.field(t('mark.prop.along'), k.lenInput(d.offset[0], 'data-pa-malong', (mm) => resave(d, { offset: [mm, d.offset[1]] }), { any: true }));
@@ -613,12 +648,18 @@ export function mountPlanAnnos(modelUi) {
     row('noteText'), row('noteLeader'),
     row('tagMark', field(t('mark.prop.shape'), select([['auto', t('mark.shape.auto')], ...MARK_SHAPES.map((v) => [v, t('mark.shape.' + v)])], opt.markShape, (v) => { opt.markShape = v; })), field(t('mark.prop.src'), select(srcChoices(true), opt.markSrc, (v) => { opt.markSrc = v; })), check('markLeader', t('mark.prop.leader'))),
     (() => {
-      const all = (key, label, attr) => { const c = el('input', { type: 'checkbox', checked: !!opt[key], [attr]: '' }); c.addEventListener('change', () => { opt[key] = c.checked; allInfo(); }); return el('label', {}, c, ' ' + label); };
+      const all = (key, label, attr) => { const c = el('input', { type: 'checkbox', checked: !!opt[key], [attr]: '' }); c.addEventListener('change', () => { opt[key] = c.checked; keepAll(); allInfo(); }); return el('label', {}, c, ' ' + label); };
+      const ascope = select([['view', t('all.scope.view')], ['selection', t('all.scope.selection')]], opt.allScope, (v) => { opt.allScope = v; keepAll(); allInfo(); });
+      ascope.setAttribute('data-all-scope', ''); ascope.setAttribute('aria-label', t('all.scope'));
+      const amin = el('input', { type: 'text', className: 'bc-input bc-num', size: 7, value: L(opt.allMinRun), 'data-all-minrun': '', 'aria-label': t('all.minrun') });
+      amin.addEventListener('change', () => { const mm = parseLen(amin.value, A.units()); if (Number.isFinite(mm) && mm >= 0) { opt.allMinRun = mm; keepAll(); } amin.value = L(opt.allMinRun); allInfo(); });
       const wsrc = select([['mark', t('mark.src.mark')], ['type', t('mark.src.type')], ['core', t('mark.src.core')], ['layers', t('mark.src.layers')]], opt.allWallSrc, (v) => { opt.allWallSrc = v; allInfo(); });
       wsrc.setAttribute('data-all-wallsrc', ''); wsrc.setAttribute('aria-label', t('all.wallsrc'));
       allEl = el('span', { 'data-all-info': '', 'aria-live': 'polite' }, '');
       const go = el('button', { type: 'button', className: 'btn-plot btn-xs-cc', 'data-all-ok': '' }, t('all.ok')); go.addEventListener('click', allApply);
-      return row('tagAll', all('allDoor', t('all.doors'), 'data-all-door'), all('allWindow', t('all.windows'), 'data-all-window'), all('allWall', t('all.walls'), 'data-all-wall'), field(t('all.wallsrc'), wsrc),
+      return row('tagAll', all('allDoor', t('all.doors'), 'data-all-door'), all('allWindow', t('all.windows'), 'data-all-window'), all('allWall', t('all.walls'), 'data-all-wall'),
+        all('allDuct', t('all.ducts'), 'data-all-duct'), all('allPipe', t('all.pipes'), 'data-all-pipe'), all('allTerminal', t('all.terminals'), 'data-all-terminal'), all('allFixture', t('all.fixtures'), 'data-all-fixture'), all('allEquipment', t('all.equipment'), 'data-all-equipment'),
+        field(t('all.scope'), ascope), field(t('all.minrun'), amin), field(t('all.wallsrc'), wsrc),
         field(t('mark.prop.shape'), select([['auto', t('mark.shape.auto')], ...MARK_SHAPES.map((v) => [v, t('mark.shape.' + v)])], opt.markShape, (v) => { opt.markShape = v; })), check('markLeader', t('mark.prop.leader')), go, allEl);
     })(),
     (() => {

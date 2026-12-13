@@ -31,6 +31,10 @@ The camera a model opens with: {{ui:Fit}} (the start, the whole model from a cor
 
 {{ui:Snapping}} sets what the pointer snaps to in the plan, in every tool: each snap kind (ends, middles, centers, crossings, perpendicular, nearest, door and window edges, grid, scanned points) on or off, the angle step, the length step, the kind names beside the markers, and starting with tracking on. Each row can **Use the Studio setting** (from {{ui:Global}}, {{ui:Snapping}}) or hold its own value. See [Snapping](topic:snapping).
 
+## Pipes and ducts
+
+{{ui:Join pipes of different systems}} is off at the start. Off, a pipe or duct you draw or drag does not snap to, end on or branch from a port or run of a system that does not fit it: gas goes to gas, water to water, a drain to a drain. A sanitary drain and its vent, hot water and its return, and a condensate drain into a drain count as one network; a pipe never joins a duct. The tag at the pointer says why ("Gas port: this run is cold water") and a click there does nothing. On, a run joins whatever you end it on, and Check connections lists the mismatch afterwards. Runs already drawn are never changed. See [Equipment ports and connections](topic:mep-connections).
+
 ## Placing library items
 
 **Start with wall snap on** (off at the start): when placing or pasting a library item starts, its back snaps to the nearest wall, facing the room. {{key:Tab}} or {{ui:Wall snap}} in the placing bar turns it off for the moment. A storey with no walls starts without it.

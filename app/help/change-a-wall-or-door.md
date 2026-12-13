@@ -3,7 +3,7 @@ title: Change a wall, door or window
 summary: Click a drawn wall, door or window and change its type, size, height or place in Properties, or drag it in the plan; each change is one undo step.
 section: tasks
 order: 18
-keywords: dimensions in elevation, dimensions in 3D, click a figure, type a dimension, temporary dimension, exact distance, square up, square, 90, right angle, skew, angle, ortho, room size, inside face, outside face, measure from, move distance, typed distance, curved, arc, arc height, radius, location line, justification, change, edit, properties, wall type, thickness, length, height, base offset, top, level, flip, outside, door size, window size, sill, distance, move, grip, drag, change type, several
+keywords: taper, tapered wall, wall thicker at one end, two thicknesses, thickness at start, thickness at end, survey, existing building, leaning wall, stepped wall, split wall, dimensions in elevation, dimensions in 3D, click a figure, type a dimension, temporary dimension, exact distance, square up, square, 90, right angle, skew, angle, ortho, room size, inside face, outside face, measure from, move distance, typed distance, curved, arc, arc height, radius, location line, justification, change, edit, properties, wall type, thickness, length, height, base offset, top, level, flip, outside, door size, window size, sill, distance, move, grip, drag, change type, several
 ---
 
 ## What you'll do
@@ -28,6 +28,24 @@ Change what you drew: pick a wall, door or window, then type a new number in **P
    - **Location line**: **Center line**, **Outside face**, **Inside face**, **Left face** or **Right face**. Changing it moves nothing. Later, when the wall gets thicker (by type or **Thickness**) or its outside is flipped, the location line stays put and the wall grows or flips around it. A straight wall meeting it at a corner follows, so the corner still closes. The picked wall's location line is drawn dashed in the plan. Pick several walls to set it for all of them.
    - **Arc height** (curved walls): how far the middle bows off a straight line. 0 makes it straight; a negative value bows it to the other side. The radius shows beside it.
 3. Each change is one step in **Changes**; {{ui:Undo}} takes it back.
+
+## A wall thicker at one end (modeling an existing building from a survey)
+
+An old wall is seldom the same thickness all along: its outside face runs straight while its inside face leans or steps. A wall here can have **two thicknesses**, one at its start and one at its end. One face stays straight and in place (the face of its location line, or the outside for a center-line wall); the other face runs straight from the one thickness to the other.
+
+**Taper by typing.** Pick the wall. In **Properties** type **Thickness at start** and **Thickness at end**, for example 300 and 450. **Thickness** then reads "300 to 450". The wall moves over so the straight face stays where it was, and the walls joined to it follow. **Back to one thickness** returns it to its type's thickness, again with the straight face in place.
+
+**Taper by grip, onto a survey line.** With the wall picked, a grip stands on the free face at each end. Drag it square to the wall: the thickness shows while you drag, and the face catches the lines you drew, the faces of other walls and the lines of the drawing under the plan (put your survey under the plan first). Or hold the grip and type the thickness. Each change is one undo step.
+
+**A stepped face: split the wall.** A face that steps cannot be one straight line, so use **Split wall** at each step: each piece gets its own two thicknesses (the wall's thickness at the cut), the straight face stays in one line, and the corners where the pieces meet close. Give each piece the thicknesses of your survey. Two pieces of a tapered wall cannot be joined back into one wall.
+
+**Corners.** A tapered wall meets its neighbors at L and T corners and in line like any wall; the joint follows the slanted face. A tapered wall always takes the plain mitre (the butt and square-off join styles need parallel faces).
+
+**Doors and windows.** A door or window in a tapered wall takes the wall's thickness where it stands (at the middle of the opening): its frame, the cut through the wall and the symbol in the plan all use that depth, and it sits on the middle between the two faces there. Schedules and the 3D view show the same.
+
+**What the numbers say.** Areas and volumes come from the true shape (the average thickness times the length). The walls schedule lists a tapered wall on its own line as "300 to 450". In a wall with layers the finishes keep their thickness and the core takes the variation; if the finishes alone are thicker than the thin end you typed, the change is refused and says so. A thickness must be between 20 and 2000 mm.
+
+**Limits.** A curved wall has one thickness (split it into straight walls to taper them). In the wall type, **Walls of this type may vary in thickness** is on for every type; turn it off to lock the two fields and the grips for walls of that type. The saved file holds the true shape, so other programs read the taper; an older build of this app opens the file and shows one thickness (the average).
 
 ## Click a figure and type it
 

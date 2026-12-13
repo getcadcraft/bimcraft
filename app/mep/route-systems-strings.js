@@ -12,6 +12,7 @@ export const STRINGS = {
   'mep.rs.busy': 'Routing. This can take a while on a big model.',
   'mep.rs.route': 'Route',
   'mep.rs.undo': 'Route systems',
+  'mep.rs.inside': 'Stay inside the building (the outside costs more, so a run leaves the walls only when it must)',
   'mep.rs.done': 'Drew {runs} runs.',
   'mep.rs.none': 'Nothing could be routed.',
   'mep.rs.missed': 'Not done: {list}',

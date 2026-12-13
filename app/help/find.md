@@ -26,6 +26,21 @@ Pick every element of one kind or with one value in a single step: every door, e
 - {{ui:has a value}} and {{ui:has no value}} need no value; they find what is filled in, or missing.
 - Saved sets stay in this browser for every model you open.
 
+## Work on what you found as a table
+
+Click {{ui:Table}} next to {{ui:Find}} (or the table button beside a saved set) to see what was found, one row each, in a table you can type in. You do not need a schedule or a spreadsheet first.
+
+1. The first columns are {{ui:Name}}, {{ui:Type}}, {{ui:Level}} and {{ui:Mark}}. Click {{ui:Columns}} to add or remove any other: {{ui:Class}}, {{ui:Material}} (the name of the element's material, or the materials of its layers) and every property the found elements have. Type in the search box to narrow the list. The columns you choose are remembered for each saved set.
+2. Double-click a cell, or press {{key:F2}} or {{key:Enter}}, and type. {{key:Enter}} saves, {{key:Esc}} leaves, {{key:Tab}} goes to the next cell that can be typed in. Paste a block copied from a spreadsheet into a cell to fill the cells below and to the right.
+3. To fill a value down, click the cell that holds it, press {{key:Shift}}+{{key:Down}} to pick the cells below, and press {{key:Ctrl}}+{{key:D}}.
+4. Click a column heading to sort. Type in the box under a heading to filter: words match anywhere, {{key:=}} means exactly, {{key:<}} and {{key:>}} (also `<=` and `>=`) compare numbers, `!` excludes.
+5. Click a row: the element is picked and shown. The element picked in the view marks its row.
+6. {{ui:Excel}} and {{ui:CSV}} save exactly the columns and rows shown. The file can be changed and read back with {{ui:Properties from spreadsheet}}.
+
+Every edit goes in through the same writer as {{ui:Properties from spreadsheet}}: the elements keep their ids, and a value an element takes from its type is written to the element only. Each typed cell, each paste and each fill down is one step for {{ui:Undo}}. The line under the table counts what changed and what was not written, and why.
+
+Gray cells cannot be typed in: the class, level, type and material of an element (a material is set on the type or its layers), computed quantities and read-only values. Point at one to see why. A pinned element's row shows a pin; it cannot be moved or deleted, but its properties are typed in as usual. Found elements of a linked model, or of another open model, are listed with every cell gray and the model's name as the reason: they are shown for reference and never changed here. Search again and the table follows; a deleted element's row goes.
+
 ## Common mistakes
 
 - **Nothing is found.** A rule needs a value it can match: look at the suggestions in the value box.
@@ -36,3 +51,4 @@ Pick every element of one kind or with one value in a single step: every door, e
 - [Color elements by a property](topic:color-by-property)
 - [Hide, isolate and see through elements](topic:hide-and-isolate)
 - [Ask the model a question with Query](topic:query)
+- [Tags and schedules](topic:tags-and-schedules)

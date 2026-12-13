@@ -3,6 +3,7 @@
   "@name": "اردو",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX اور PWS",
+  "open": "Anycubic PWMX اور PWS فائلیں",
   "opt.flip": "تصویر کا آئینہ بنائیں",
   "opt.flip.off": "نہیں",
   "opt.flip.on": "ہاں، بائیں سے دائیں",

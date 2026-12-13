@@ -54,7 +54,7 @@ export function stairParts(layout) {
   return { risers, landing };
 }
 /** Flight and landing rules are not in the engine's table: a rule is used only when it is written the documented way. */
-const OWN = { 'stair.landing.length.min': ['>=', 'mm'], 'stair.flight.risers.max': ['<=', 'count'], 'stair.flight.rise.max': ['<=', 'mm'] };
+const OWN = { 'stair.landing.length.min': ['>=', 'mm'], 'stair.flight.risers.max': ['<=', 'count'], 'stair.flight.rise.max': ['<=', 'mm'], 'stair.riser.open.max': ['<=', 'mm'] };
 
 /**
  * `headroomOf(stair)` → the least clear height over its steps (mm), null when nothing is over it, undefined when it was not measured
@@ -75,6 +75,7 @@ export function stairRows(stairs, profile, { whereOf = () => '', headroomOf = ()
     put('stair.riser.max', st.layout.riser);
     put('stair.tread.min', st.layout.tread);   // a spiral stair's tread is its going on the walking line (res-stair.js spiralLayout)
     put('stair.width.min', st.width);
+    if (st.layout.built?.gap != null) put('stair.riser.open.max', st.layout.built.gap);   // 0.14 MW.523: treads with open risers: the clear gap between treads, only where a pack has the rule
     // 0.13 FX.722: steepness. Pitch = the angle whose tangent is rise over going; 2R + G is twice the rise plus the going.
     const R = Number(st.layout.riser), G = Number(st.layout.tread), okRG = R > 0 && G > 0;
     put('stair.pitch.max', okRG ? Math.atan2(R, G) * 180 / Math.PI : null);

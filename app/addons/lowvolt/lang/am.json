@@ -189,6 +189,7 @@
   "lowvolt.read.none": "ከደረጃው ጋር አልተፈተሸም",
   "lowvolt.read.secondary": "ጥቅስ በሚያደርግ ወረቀት ውስጥ ተነቧል፣ በመመዘኛው ውስጥ አይደለም",
   "lowvolt.read.primary": "በመመዘኛው ውስጥ ተነቧል",
+  "lowvolt.read.standard": "በመመዘኛው ውስጥ ተነቧል",
   "lowvolt.col.board": "ቦርድ",
   "lowvolt.col.number": "ቁጥር",
   "lowvolt.col.name": "ሰርክዩት",

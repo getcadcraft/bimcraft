@@ -107,7 +107,7 @@ export function copyToLevels(spec) {
         const { up, nt } = topOn(levels, x, lv.id);
         if (up && !nt) out.kept++;
         const r = addWall(w, { storey: lv.id, a: x.a, b: x.b, typeKey: x.typeKey, baseOffset: x.baseOffset, topLevel: nt ? nt.guid : '', topOffset: nt ? x.topOffset : 0, height: nt ? 0 : x.height,
-          extSide: x.extSide, bulge: x.bulge || 0, justification: x.justification, joinOff: x.joinOff });
+          extSide: x.extSide, bulge: x.bulge || 0, justification: x.justification, joinOff: x.joinOff, ...(x.ts ? { taper: { ts: x.ts, te: x.te, fix: x.fix } } : {}) });
         if (x.half) {
           if (!runs.has(x.half.run)) runs.set(x.half.run, val(w.guid()));
           writeHalf(w, r.id, { ...x.half, run: runs.get(x.half.run) });

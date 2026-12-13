@@ -3,7 +3,7 @@ title: Render a picture of the model
 summary: Make a daylight picture of the 3D view: sky, the sun at your site's latitude, soft shadows, glass windows; with WebGPU, path traced on the graphics card with skies, a camera, light mixing, grading, fog and a render queue.
 section: tasks
 order: 32
-keywords: render, preset, presets, scene preset, interior, exterior, section view, night, one click, rendering, path tracing, path traced, ray tracing, global illumination, reflections, refraction, high quality, photo, photoreal, realistic, picture, image, png, still, sky, sun, daylight, shadows, soft shadows, ambient occlusion, glass, windows, metal, materials, exposure, brightness, overcast, dusk, studio, presentation, visualization, webgpu, denoise, physical sky, hdri, ies, depth of field, panorama, white balance, light mixing, render elements, exr, 16-bit png, fog, caustics, render queue
+keywords: render, field of view, fov, lens, ready camera, aerial, outside, inside, sunset, dusk, day, light by name, preset, presets, scene preset, interior, exterior, section view, night, one click, rendering, path tracing, path traced, ray tracing, global illumination, reflections, refraction, high quality, photo, photoreal, realistic, picture, image, png, still, sky, sun, daylight, shadows, soft shadows, ambient occlusion, glass, windows, metal, materials, exposure, brightness, overcast, dusk, studio, presentation, visualization, webgpu, denoise, physical sky, hdri, ies, depth of field, panorama, white balance, light mixing, render elements, exr, 16-bit png, fog, caustics, render queue
 ---
 
 {{ui:Render}} on the toolbar makes a picture of the 3D view that looks like daylight: a sky, the sun where the site's latitude puts it, soft shadows, light from the whole sky that darkens corners, and colors that can look like glass or metal. The model and the file are not changed.
@@ -44,6 +44,16 @@ The scenes give the same values in ModelCraft and BimCraft. How the finished pic
 ## What shows in the picture
 
 What the 3D view shows solid: hidden and see-through elements, hidden storeys and hidden models are left out, and rooms show only when {{ui:Spaces}} is on. A section plane or section box cuts the picture as it cuts the view. Elements show in their own colors: coloring by property (the {{ui:Color}} tab) is not used.
+
+## Field of view, ready cameras and lights by name
+
+Under the Scene buttons the dialog has three more groups:
+
+- {{ui:Light}}: {{ui:Day}}, {{ui:Overcast}}, {{ui:Sunset}}, {{ui:Dusk}} and {{ui:Night}} set the sky, the sun's height and direction, and the brightness together, over the scene you chose. Every setting stays below and can be changed; once you change one, no light is pressed. {{ui:Night}} also switches the model's lamps on and says how many; with no lamps it says so and the picture is dark. Switching a lamp on changes the model, as ticking it under {{ui:Lamps}} does: each lamp is one Undo step, it stays on after you close the dialog, and the other four lights leave lamps as they are. The sun's height comes from the model's place and date; with no place it is a plain guess.
+- {{ui:Field of view (degrees, across)}}: type the angle the camera sees across the picture, 15 to 100 degrees, and the {{ui:Lens (mm)}} beside it follows (a 35 mm film equivalent); type the lens and the angle follows. Below 15 or above 100 the number is kept to the nearest allowed angle and a hint says so. It sets the view's own camera, so it works in the fast render and the path tracer, and the 3D view changes as you type.
+- {{ui:Ready cameras}}: {{ui:Outside, front}}, {{ui:Outside, back}}, {{ui:Outside, left}}, {{ui:Outside, right}}, {{ui:Aerial}} and {{ui:Inside}} put the view where that camera stands and save it as a saved view of the same name, listed under {{ui:Views}} on the toolbar (the line under the buttons calls it a scene). Each press saves one more (a second {{ui:Aerial}} is saved as "Aerial 2"), and Undo removes it. The outside cameras stand at eye height (1.6 m), look level so walls stay upright, and step back until the whole model is in view. {{ui:Aerial}} looks down 30° from the front-right corner with the whole model in view. {{ui:Inside}} stands in the middle of the model at eye height, 75° across. The outside cameras and {{ui:Inside}} also turn {{ui:Two-point perspective (vertical lines stay vertical)}} on, and {{ui:Aerial}} turns it off.
+
+"Front" is the side seen looking along +Y (the model's −Y side, which faces south when north is +Y); a turned north set in the file is not read. Left and right are as you see them standing in front. A very long or L-shaped building is fitted by its box, so an inner corner can still hide something. The field of view stays as you typed it for the outside views.
 
 ## Settings
 
@@ -165,3 +175,5 @@ These live in {{ui:Fog, smoke and noise}} and work in {{ui:High quality (path tr
 ## How long it takes
 
 The picture is made on your own computer, by its graphics card; nothing is uploaded. Time grows with the passes and the pixels: {{ui:Best}} has 16 times the passes of {{ui:Draft}}, and a 4K picture has about four times the pixels of Full HD. Large models take longer per pass.
+
+See also [Looks and moods in the 3D view](topic:looks-and-moods): Toon, Sketch, Clay and more, and the light of day, evening and night.

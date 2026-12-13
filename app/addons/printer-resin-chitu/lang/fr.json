@@ -3,6 +3,7 @@
   "@name": "Français",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Chitubox CBDDLP et CTB (versions 2 à 5)",
+  "open": "Fichiers Chitubox CBDDLP et CTB",
   "opt.aa": "Niveaux de lissage des bords",
   "opt.aa.1": "1 (aucun)",
   "opt.aa.2": "2",

@@ -3,6 +3,7 @@
   "@name": "Polski",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX i PWS",
+  "open": "Pliki Anycubic PWMX i PWS",
   "opt.flip": "Odbij lustrzanie obraz",
   "opt.flip.off": "Nie",
   "opt.flip.on": "Tak, od lewej do prawej",

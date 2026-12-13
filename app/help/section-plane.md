@@ -66,7 +66,10 @@ Many models put the building at an angle to the file's axes (true north, shared 
 - **A filled cut looks speckled or misses a piece.** Filling needs closed solids; an element whose shape in the file is not closed (a single sheet, tree foliage) is left unfilled rather than painted over. An element made of parts in different colors (a frame and its glass) is filled when its parts close together.
 - **Where is the section bar?** It sits at the top of the 3D view it cuts: on the 3D half in {{ui:Split}}, and under the drawing bar in {{ui:Plan}} alone. In a short view it scrolls.
 
+The section lines you draw on a plan can step sideways: see [Draw a section line](topic:sheets).
+
 ## Next
 
+- [Pull a building apart in 3D (exploded view)](topic:exploded-view)
 - [Show and hide storeys, spaces and edges](topic:storeys-and-spaces)
 - [See a DWG or DXF drawing in 3D](topic:dwg-in-3d) — drawings in 3D have the same section plane

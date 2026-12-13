@@ -190,13 +190,17 @@ export function stairChecks(input, v) {
     }
     // 0.14 MW.523: a curved flight's narrow end (the inner edge), against the spiral stair's labelled least going (res-stair.js SPIRAL_LIMITS.treadMin)
     if (s.narrow != null && s.narrow < s.narrowMin - 0.5) out.push(mk('stairs', 'treadnarrow', 'look', s.guid, vars, [mm('tread', s.narrow), mm('limit', s.narrowMin)], [s.guid]));
+    // 0.14 MW.523: treads standing out of a wall need a wall on their side (the open gap between treads is judged only by a rule set's own limit: addons/regs stairRows)
+    if (s.cant && s.cant.held < s.cant.treads) out.push(mk('stairs', 'cantnowall', 'act', s.guid, { ...vars, side: s.cant.side, n: s.cant.treads - s.cant.held, all: s.cant.treads }, [], [s.guid]));
     const h = headroomOf(s, input.slabs || []);
     if (h && h.height < v.headroom - 0.5 && !has(s.guid, 'headroom')) out.push(mk('stairs', 'stairhead', 'act', s.guid, { ...vars, over: h.slab.name }, [mm('clear', h.height), mm('limit', v.headroom)], [s.guid, h.slab.guid]));
   }
   for (const r of input.ramps || []) {
     const vars = { name: r.name };
-    if (r.slope < v.rampSlope - 1e-6) out.push(mk('stairs', 'rampsteep', 'look', r.guid, vars, [{ id: 'slope', value: r.slope, unit: 'ratio' }, { id: 'limit', value: v.rampSlope, unit: 'ratio' }], [r.guid]));
-    if (r.width < v.rampWidth - 0.5) out.push(mk('stairs', 'rampnarrow', 'look', r.guid, vars, [mm('width', r.width), mm('limit', v.rampWidth)], [r.guid]));
+    if (r.ruleBroken) {   // 0.14 MW.344: a ramp with a kind is checked against its rule set, each broken rule with the measured and the allowed value (these replace the two limits below)
+      for (const c of r.ruleBroken) out.push(mk('stairs', 'ramprule', 'look', r.guid + '.' + c.rule, { ...vars, rule: c.word, set: r.ruleSet }, [{ id: 'measured', value: c.measured, unit: c.unit }, { id: 'allowed', value: c.allowed, unit: c.unit }], [r.guid]));
+    } else if (r.ruleSet !== undefined) { /* passes its rule set */ } else if (r.slope < v.rampSlope - 1e-6) out.push(mk('stairs', 'rampsteep', 'look', r.guid, vars, [{ id: 'slope', value: r.slope, unit: 'ratio' }, { id: 'limit', value: v.rampSlope, unit: 'ratio' }], [r.guid]));
+    if (r.ruleSet === undefined && r.width < v.rampWidth - 0.5) out.push(mk('stairs', 'rampnarrow', 'look', r.guid, vars, [mm('width', r.width), mm('limit', v.rampWidth)], [r.guid]));
     const h = headroomOf(r, input.slabs || []);
     if (h && h.height < v.headroom - 0.5) out.push(mk('stairs', 'ramphead', 'act', r.guid, { ...vars, over: h.slab.name }, [mm('clear', h.height), mm('limit', v.headroom)], [r.guid, h.slab.guid]));
   }
@@ -231,9 +235,10 @@ export function edgeChecks(input, v) {
       if (inPoly([mid[0] + nx, mid[1] + ny], f.poly)) { nx = -nx; ny = -ny; }
       for (let k = 0; k < n; k++) {
         const t = (k + 0.5) / n, p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], q = [p[0] + nx * 40, p[1] + ny * 40];
-        // the walking surface just outside: the highest floor there that is not a storey above
+        // the walking surface just outside: the highest floor there that is not a storey above. FX.1109: and of the same storey (its own level): a
+        // floor plate over the floor of a storey below is not a step beside it (a tower plate over its podium read as a 30 m raised floor)
         let beside = null;
-        for (const s of floors) if (s !== f && s.z1 <= f.z1 + 2000 && onSolid(s, q) && (!beside || s.z1 > beside.z1)) beside = s;
+        for (const s of floors) if (s !== f && Math.abs((s.level ?? 0) - (f.level ?? 0)) < 1 && s.z1 <= f.z1 + 2000 && onSolid(s, q) && (!beside || s.z1 > beside.z1)) beside = s;
         let d, top, isSunk = false;
         if (beside) {
           d = Math.abs(f.z1 - beside.z1); top = Math.max(f.z1, beside.z1); isSunk = beside.z1 > f.z1;

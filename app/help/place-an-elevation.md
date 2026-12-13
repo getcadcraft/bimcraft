@@ -3,7 +3,7 @@ title: Place an elevation and open its view
 summary: Put an elevation marker on the floor plan, point it the way it looks, then find its drawing in the project browser, edit in it and put it on a sheet. Steps for the ribbon layouts and for the classic layout.
 section: tasks
 order: 35
-keywords: elevation, elevation view, elevation marker, elevation tag, place an elevation, new elevation, make an elevation, exterior elevation, side view, front view, view from a point, where is my elevation, open elevation, elevation on a sheet, flip elevation, rename elevation, north elevation, tile views, split view, plan and 3D side by side
+keywords: cut priority, section priority, elevation, elevation view, elevation marker, elevation tag, place an elevation, new elevation, make an elevation, exterior elevation, side view, front view, view from a point, where is my elevation, open elevation, elevation on a sheet, flip elevation, rename elevation, north elevation, tile views, split view, plan and 3D side by side
 ---
 
 ## What you'll do
@@ -61,6 +61,17 @@ Press Delete to remove the marker and its drawing. Undo puts both back.
 :::tip
 To see the plan and the 3D view at the same time while you work, use {{ui:View}} › **Windows** › {{ui:Tile Views}} in the ribbon layouts, or {{ui:Split}} in the classic layout. A click on a view tab goes back to one view.
 :::
+
+## Cut priority: where two cut elements overlap
+
+In a section, where two cut elements overlap (a wall running past the edge of a floor, a column through a floor) the one with the higher **cut priority** is drawn whole and the other stops at it, with one line between them and no doubled fill or hatch. Equal priorities leave both as drawn before.
+
+- **Start values** by category (the higher number wins): columns 900, beams 800, structural floors 700, walls 600, roofs and other floors 500, other elements 400, finishes 200. Change them in {{ui:Properties}} › **Cut priority**, under *Cut priority start values by category*; they are saved in the project.
+- **One element:** select a wall, floor, column or beam. {{ui:Properties}} › **Cut priority** takes a whole number from 0 to 999; leave it blank to use the value of its type, else the start value of its category.
+- **One type:** for an element that has a type (a wall, floor, beam or column type), {{ui:Properties}} › **Cut priority of the type** sets one value for every element of that type with no value of its own. It is saved in the project with the type.
+- **Per section:** the section's settings have **Use cut priority** (on to start with). Off draws the section as before. A file from before has no value and draws with the start values.
+- It changes what is drawn only: quantities, volumes and the 3D body stay as they are. Straight walls, floors, beams and columns are resolved; a cut that comes from a sloping or curved mesh face is drawn as before.  Elevations are drawn as before.
+- It is kept in the IFC as the property set CadCraft_CutPriority (property Priority on an element or on its type, one property per category on the project).
 
 ## Limits
 

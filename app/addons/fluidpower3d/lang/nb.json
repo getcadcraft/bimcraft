@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "Slange {tag} har ikke arbeidstrykk; kontrollen av trykkklasse ble ikke utført.",
   "fp3d.hose.overRated": "Slange {tag} arbeider ved {work} bar, over den angitte trykkklassen på {rated} bar.",
   "fp3d.hose.stroke": "Slange {tag} svikter når sylinderen er på {where}: {why}.",
+  "fp3d.hose.strokebtn": "Kontroller slaglengde",
+  "fp3d.hose.stroketip": "Kontroller denne slangen med sylinderen innskjøvet, halvveis og helt utskjøvet.",
   "fp3d.hose.tooShort": "Slange {tag} er for kort til å nå frem: korteste lengde er {need} mm, og {have} mm ble bedt om.",
   "fp3d.hose.twist": "Slange {tag} er vridd: de to endekoblingene er vridd {angle} grader i forhold til hverandre om slangen.",
   "fp3d.hose.unknownFitting": "Endekobling «{id}» finnes ikke i tabellen.",

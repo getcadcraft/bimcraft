@@ -3,7 +3,7 @@ title: Move, copy, rotate, mirror, array, align, distribute and pin building ele
 summary: Move, copy, turn, mirror and repeat walls, floors, columns, stairs and placed items, line them up or space them evenly, and pin what must not move, on the plan or from a pick in 3D.
 section: tasks
 order: 157
-keywords: move, copy, rotate, turn, mirror, flip, array, repeat, pin, unpin, lock, align, distribute, spacing, offset, base point, displacement, walls, columns, floors, MOVE, COPY, ROTATE, MIRROR, ARRAY, PIN, UNPIN, ALIGN, DISTRIBUTE, Shift+M, Shift+R, Shift+I
+keywords: move, copy, rotate, turn, mirror, flip, array, repeat, pin, unpin, lock, align, distribute, spacing, offset, base point, displacement, walls, columns, floors, MOVE, COPY, ROTATE, MIRROR, ARRAY, PIN, UNPIN, ALIGN, DISTRIBUTE, Shift+M, Shift+R, Shift+S, Shift+I
 ---
 
 ## What you'll do
@@ -12,7 +12,7 @@ Shift a wall, a column, a floor or a placed library item to a new place, make co
 
 ## Names and keys
 
-The commands are called {{ui:Move}}, {{ui:Copy}}, {{ui:Rotate}}, {{ui:Mirror}}, {{ui:Array}}, {{ui:Align}}, {{ui:Distribute}}, {{ui:Pin}} and {{ui:Unpin}}. You can type `MOVE`, `COPY`, `ROTATE`, `MIRROR`, `ARRAY`, `ALIGN`, `DISTRIBUTE`, `PIN`, `UNPIN` and `UNPINALL` in the command line, as in the CadCraft drafting app. They are all in the {{ui:Modify}} menu (next to {{ui:Edit}} in the toolbar; a {{ui:Modify}} menu or tab in the other layouts), and in the docked ribbon's {{ui:Modify}} tab. In BimCraft {{key:M}} is Measure, so Move has its own key, {{key:Shift+M}}; Rotate is {{key:Shift+R}} and Mirror is {{key:Shift+I}} ({{key:R}} alone still turns a placed item and {{key:I}} alone is Insert). Press {{key:Esc}} to step back or stop.
+The commands are called {{ui:Move}}, {{ui:Copy}}, {{ui:Rotate}}, {{ui:Scale}}, {{ui:Mirror}}, {{ui:Array}}, {{ui:Align}}, {{ui:Distribute}}, {{ui:Pin}} and {{ui:Unpin}}. You can type `MOVE`, `COPY`, `ROTATE`, `MIRROR`, `ARRAY`, `ALIGN`, `DISTRIBUTE`, `PIN`, `UNPIN` and `UNPINALL` in the command line, as in the CadCraft drafting app. They are all in the {{ui:Modify}} menu (next to {{ui:Edit}} in the toolbar; a {{ui:Modify}} menu or tab in the other layouts), and in the docked ribbon's {{ui:Modify}} tab. In BimCraft {{key:M}} is Measure, so Move has its own key, {{key:Shift+M}}; Rotate is {{key:Shift+R}} and Mirror is {{key:Shift+I}} ({{key:R}} alone still turns a placed item and {{key:I}} alone is Insert). Press {{key:Esc}} to step back or stop.
 
 ## Move
 
@@ -34,6 +34,14 @@ Each move is one change: one {{key:Mod+Z}} undoes it, and it travels to everyone
 4. Press {{key:C}} (or {{ui:Copy}} in the bar) to leave the originals where they are and turn a copy.
 
 A wall takes its doors and windows round with it. A wall outside the pick that ends on an end of a turned wall follows that end, so a room stays closed. Columns and stairs turn with the pick; a library item goes round the center and turns by the same angle. The snaps are the ones Move uses. In the 3D view the center, the reference direction and the new direction are clicked on the level's floor the same way, with the same 15° steps and {{key:Shift}} for any angle, and the picked elements are shown turned as outlines while the pointer moves. It is one step in **Changes**.
+
+## Scale
+
+{{ui:Scale}} makes what is picked larger or smaller about a base point. Pick the elements (here or in 3D), click the base point (it stays where it is), then either click a reference point and then where that length should end, or type a factor such as 2, 0.5 or 50% and press {{key:Enter}}. With the reference point set, a typed length is the new length of the reference. The factor under the pointer shows while you move it. {{key:C}} makes copies instead. The key is {{key:Shift+S}}. In the 3D view the base point and the other points are clicked on the level plane, with the same snaps as Move and Rotate.
+
+An assistant can do the same with the elements_scale tool (GlobalIds, base point, factor, copy, dry run); it makes the same refusals.
+
+Walls, drawn floors, columns, beams, stairs and the other elements go to their scaled places; a wall's doors and windows stay at the same share of its length. Wall thickness and the sizes of doors, windows, columns and library items do not change. A pinned element is not scaled. A factor of 0 or less, or 1, is refused with the reason. The whole change is one step for {{ui:Undo}}. The command word is SCALE.
 
 ## Mirror
 

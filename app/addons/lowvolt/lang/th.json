@@ -189,6 +189,7 @@
   "lowvolt.read.none": "ยังไม่ได้ตรวจสอบกับมาตรฐาน",
   "lowvolt.read.secondary": "อ่านจากเอกสารที่อ้างถึงมาตรฐานนี้ ไม่ได้อ่านจากตัวมาตรฐาน",
   "lowvolt.read.primary": "อ่านจากตัวมาตรฐาน",
+  "lowvolt.read.standard": "อ่านจากตัวมาตรฐาน",
   "lowvolt.col.board": "ตู้ไฟ",
   "lowvolt.col.number": "ลำดับ",
   "lowvolt.col.name": "วงจร",

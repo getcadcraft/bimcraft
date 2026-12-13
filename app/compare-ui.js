@@ -15,7 +15,7 @@ export function mountCompare(ctx) {
   const { ST, ui, status, treeView, fdClear, pickKeys, models, theme, index, fieldLabel, colorOff, cur, entryOf, syncVis, download } = ctx;
 
   const ixOf = (m) => (m === cur() ? index() : (m.ix ??= propertyIndex(WebIFC, m.ifc.api, m.model.modelID, m.model)));
-  const keyName = (k) => { const e = entryOf(k); if (!e) return '#' + k; const id = k - e.model.keyBase; return (ixOf(e).value('name', id) ?? '#' + id) + ' (' + e.name + ')'; };
+  const keyName = (k) => { const e = entryOf(k); if (!e) return '#' + k; const id = k - e.model.keyBase; const ix = ixOf(e), num = ix.value('p:CadCraft_ElementNumber.Number', id); return (ix.value('name', id) ?? '#' + id) + (num ? ' #' + num : '') + ' (' + e.name + ')'; };   // MW.492: the element number beside the name
   const keyGuid = (k) => { const e = entryOf(k); return e ? ixOf(e).value('guid', k - e.model.keyBase) ?? '' : ''; };
   const CMP_SHOWN = 100;
   function renderCompare() {

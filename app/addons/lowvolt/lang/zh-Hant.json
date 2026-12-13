@@ -189,6 +189,7 @@
   "lowvolt.read.none": "未依標準核對",
   "lowvolt.read.secondary": "取自引用該值的文獻，非取自標準本文",
   "lowvolt.read.primary": "取自標準本文",
+  "lowvolt.read.standard": "取自標準本文",
   "lowvolt.col.board": "配電盤",
   "lowvolt.col.number": "編號",
   "lowvolt.col.name": "迴路",

@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "호스 {tag}에 사용 압력이 없어 내압 검사를 하지 않았습니다.",
   "fp3d.hose.overRated": "호스 {tag}: 사용 압력 {work} bar, 정격 {rated} bar 초과.",
   "fp3d.hose.stroke": "실린더가 {where}에 있을 때 호스 {tag} 파손: {why}.",
+  "fp3d.hose.strokebtn": "행정 확인",
+  "fp3d.hose.stroketip": "실린더를 수축한 상태, 중간까지 늘린 상태, 완전히 늘린 상태에서 이 호스를 점검합니다.",
   "fp3d.hose.tooShort": "호스 {tag}: 너무 짧아 닿지 않습니다. 최소 길이는 {need} mm이고 요청한 길이는 {have} mm입니다.",
   "fp3d.hose.twist": "호스 {tag}: 꼬임 있음. 두 끝 피팅이 호스 축을 기준으로 {angle}도 어긋나 있습니다.",
   "fp3d.hose.unknownFitting": "표에 없는 끝 피팅: \"{id}\"",

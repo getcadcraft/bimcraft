@@ -145,7 +145,7 @@ function writePile(w, p) {
 }
 
 /** A footing's placement, shape, type, sets and (a pile cap's) piles. `all` = readPiles of the model (the cap's own are found in it). */
-function writeFooting(w, f, all = null) {
+export function writeFooting(w, f, all = null) {   // MW.393: the portal frame writes its own pad footings inside its writer
   if (!(f.width >= 100) || !(f.length >= 100) || !(f.thickness >= 50)) refuse('struct.err.ft.size');
   const cap = f.kind === 'pilecap';
   const st = w.api.GetLine(w.mid, f.storey, false);

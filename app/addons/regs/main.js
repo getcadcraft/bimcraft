@@ -197,7 +197,7 @@ export async function activate(api) {
   // ---- 0.14 MW.255: the check for the person's assistant (offered only while the person allows this add-on's tools). It reads the model
   // as it is now (not the last context the Problems panel saw: Draw may be off) and runs the same rows as the panel and the schedule.
   const checkNow = (args) => {
-    if (!api.model.current()) throw new Error('No IFC model is open in BimCraft.');
+    if (!api.model.current()) throw new Error('No IFC model is open in BimCraft.');   // i18n-ignore: error text for the AI assistant tool, not for a person
     // all of it inside one read: api.model.read copies what it returns (a Map or a function would not survive), so only the answer leaves
     return api.model.read((w) => {
       const snap = snapshotModel(w), loops = new Map();

@@ -189,6 +189,7 @@
   "lowvolt.read.none": "표준과 대조하지 않음",
   "lowvolt.read.secondary": "표준을 인용한 문헌에서 확인, 표준 원문은 아님",
   "lowvolt.read.primary": "표준 원문에서 확인",
+  "lowvolt.read.standard": "표준 원문에서 확인",
   "lowvolt.col.board": "분전반",
   "lowvolt.col.number": "번호",
   "lowvolt.col.name": "회로",

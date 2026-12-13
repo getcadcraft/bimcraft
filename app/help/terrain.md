@@ -80,7 +80,9 @@ Push a berm up, cut a swale or level a play lawn right on the ground, and read h
 - **The existing ground is kept.** Strokes are saved as point edits beside the existing ground, so the cut and fill still compare the existing ground with the finished one, and the pad, paving and regions are joined to the shaped ground again after every stroke. They are saved with the model and come back after you reopen it or recover it.
 - **Points are added where they are needed.** Under the brush, large triangles are split so the shape is smooth, up to the ground's point limit; at the limit the brush works on the points the ground has and says so.
 - **The volume figure is exact for the stroke:** the height changed over each triangle, summed, in cubic meters.
-- Not yet: dragging the brush along a path, working in the 3D view, the walls and slabs following the ground, and shaped brushes.
+- **Drag along a path.** Hold the button and move: the brush works along the whole path as one stroke, one Undo step, with one cut and fill for the stroke. {{ui:Raise}} and {{ui:Lower}} lift the middle of the path by the {{ui:Amount}}, as one click does. The change is made when you let go. A click that does not move is one dab as before. {{ui:Slope}} stays two clicks.
+- **In the 3D view.** Tick {{ui:Brush in the 3D view}} in the brush row (the 3D view must be showing, for example {{ui:Split}}): a circle lies on the ground under the pointer, and a click or a drag with the left button shapes the ground the same way. The other buttons still turn the view.
+- Not yet: the ground is not shown changing while you drag (only the path is drawn), it is rebuilt after each stroke, not only the changed triangles, ground of several hundred thousand points is untested, and shaped brushes are not built.
 
 ## Good to know
 

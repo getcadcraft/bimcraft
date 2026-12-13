@@ -145,9 +145,20 @@ export function mountCoords(o) {
     again(Math.max(DODGE_HOLD - (now - dg.movedAt), 250) + 5);
   };
 
+  // 2026-12-12 (owner): the frame must not grow to the LEFT on every mouse move (the box is anchored by its right edge). It holds the widest text seen
+  // plus three digits of room, the text sits at its left, so numbers grow to the right inside a steady frame; only a text that outgrows that room widens
+  // it, by that room again. Forgotten when the box hides, so the next view starts from its own text.
+  const hold = (linesEl) => {
+    const kids = [...linesEl.children]; if (!kids.length) { linesEl.style.minWidth = ''; linesEl.__cap = 0; return; }
+    const range = document.createRange(); let w = 0;
+    for (const k of kids) { range.selectNodeContents(k); w = Math.max(w, range.getBoundingClientRect().width); }
+    const digit = (parseFloat(getComputedStyle(linesEl).fontSize) || 12) * 0.6, room = 3 * digit;
+    if (w > (linesEl.__cap || 0)) { linesEl.__cap = Math.ceil(w + room); linesEl.style.minWidth = linesEl.__cap + 'px'; }
+  };
   const show = (box, linesEl, lines) => {
     box.hidden = !lines.length;
     linesEl.replaceChildren(...lines.map((l) => el('span', {}, l)));
+    if (box.hidden) { linesEl.style.minWidth = ''; linesEl.__cap = 0; } else hold(linesEl);
     api.last = lines;
   };
   const mapOf = (fileMm) => {

@@ -69,6 +69,8 @@ const JOINS = ['host', 'contains', 'level', 'type', 'room'];
 const CLAUSES = ['select', 'from', 'join', 'where', 'group', 'order', 'limit'];
 
 // ---------------------------------------------------------------------------------------------- errors
+/** The one "expected" entry that is a description, not a word: query-ui words it through t('query.err.expect.kind'). */
+export const EXPECT_KIND = 'a kind of element';   // i18n-ignore: the key is the person's wording; this is the AI-facing text
 const err = (code, tok, expected, extra) => ({ ok: false, error: { code, line: tok ? tok.line : 1, column: tok ? tok.col : 1, word: tok ? tok.text : '', expected: expected || [], ...(extra || {}) } });
 class QErr extends Error { constructor(e) { super(e.code); this.q = e; } }
 const fail = (code, tok, expected, extra) => { throw new QErr(err(code, tok, expected, extra).error); };
@@ -78,22 +80,22 @@ export function describe(e) {
   const at = 'line ' + e.line + ', column ' + e.column + ': ';
   const exp = e.expected && e.expected.length ? ', expected ' + e.expected.join(' or ') : '';
   switch (e.code) {
-    case 'empty': return at + 'nothing to run' + exp;
-    case 'word': return at + "'" + e.word + "' not understood" + exp;
-    case 'end': return at + 'the line ends too soon' + exp;
-    case 'quote': return at + 'a quote is not closed';
-    case 'char': return at + "the character '" + e.word + "' is not understood";
-    case 'number': return at + "'" + e.word + "' is not a number" + exp;
-    case 'unit': return at + "'" + e.word + "' is not a unit that fits";
-    case 'kind': return at + "'" + e.word + "' is not a kind of element" + exp;
-    case 'column': return at + "no column or property '" + e.word + "' in this model" + (e.candidates && e.candidates.length ? ', did you mean ' + e.candidates.join(', ') : '');
-    case 'ambiguous': return at + "'" + e.word + "' is in more than one property set: " + (e.candidates || []).join(', ');
-    case 'plain': return at + "'" + e.word + "' must be in group by, or sit inside count, sum, avg, min or max";
-    case 'agg': return at + "'" + e.word + "' needs a number column";
-    case 'orderby': return at + "order by names a column of the select; '" + e.word + "' is not one of: " + (e.candidates || []).join(', ');
-    case 'links': return at + "this model has no '" + e.word + "' links to join on";
-    case 'qualifier': return at + "'" + e.word + "' is not a kind in this query";
-    case 'limit': return at + "limit needs a whole number";
+    case 'empty': return at + 'nothing to run' + exp;   // i18n-ignore: English text for the AI assistant tool result; query-ui words the same errors through t
+    case 'word': return at + "'" + e.word + "' not understood" + exp;   // i18n-ignore: English text for the AI assistant tool result; query-ui words the same errors through t
+    case 'end': return at + 'the line ends too soon' + exp;   // i18n-ignore: English text for the AI assistant tool result; query-ui words the same errors through t
+    case 'quote': return at + 'a quote is not closed';   // i18n-ignore: English text for the AI assistant tool result; query-ui words the same errors through t
+    case 'char': return at + "the character '" + e.word + "' is not understood";   // i18n-ignore: English text for the AI assistant tool result; query-ui words the same errors through t
+    case 'number': return at + "'" + e.word + "' is not a number" + exp;   // i18n-ignore: English text for the AI assistant tool result; query-ui words the same errors through t
+    case 'unit': return at + "'" + e.word + "' is not a unit that fits";   // i18n-ignore: English text for the AI assistant tool result; query-ui words the same errors through t
+    case 'kind': return at + "'" + e.word + "' is not a kind of element" + exp;   // i18n-ignore: English text for the AI assistant tool result; query-ui words the same errors through t
+    case 'column': return at + "no column or property '" + e.word + "' in this model" + (e.candidates && e.candidates.length ? ', did you mean ' + e.candidates.join(', ') : '');   // i18n-ignore: English text for the AI assistant tool result; query-ui words the same errors through t
+    case 'ambiguous': return at + "'" + e.word + "' is in more than one property set: " + (e.candidates || []).join(', ');   // i18n-ignore: English text for the AI assistant tool result; query-ui words the same errors through t
+    case 'plain': return at + "'" + e.word + "' must be in group by, or sit inside count, sum, avg, min or max";   // i18n-ignore: English text for the AI assistant tool result; query-ui words the same errors through t
+    case 'agg': return at + "'" + e.word + "' needs a number column";   // i18n-ignore: English text for the AI assistant tool result; query-ui words the same errors through t
+    case 'orderby': return at + "order by names a column of the select; '" + e.word + "' is not one of: " + (e.candidates || []).join(', ');   // i18n-ignore: English text for the AI assistant tool result; query-ui words the same errors through t
+    case 'links': return at + "this model has no '" + e.word + "' links to join on";   // i18n-ignore: English text for the AI assistant tool result; query-ui words the same errors through t
+    case 'qualifier': return at + "'" + e.word + "' is not a kind in this query";   // i18n-ignore: English text for the AI assistant tool result; query-ui words the same errors through t
+    case 'limit': return at + "limit needs a whole number";   // i18n-ignore: English text for the AI assistant tool result; query-ui words the same errors through t
     default: return at + e.code;
   }
 }
@@ -229,7 +231,7 @@ function parseTokens(toks) {
   if (!isW('from')) bad(['from']);
   p++;
   const kindTok = peek();
-  if (kindTok.t !== 'word') bad(['a kind of element']);
+  if (kindTok.t !== 'word') bad([EXPECT_KIND]);
   p++;
   const k0 = kindOf(kindTok.text);
   if (!k0) fail('kind', kindTok, ['walls', 'doors', 'windows', 'slabs', 'columns', 'beams', 'elements']);
@@ -237,7 +239,7 @@ function parseTokens(toks) {
   while (isW('join')) {
     p++;
     const jt = peek();
-    if (jt.t !== 'word') bad(['a kind of element']);
+    if (jt.t !== 'word') bad([EXPECT_KIND]);
     p++;
     const jk = kindOf(jt.text);
     if (!jk) fail('kind', jt, ['walls', 'doors', 'windows', 'slabs', 'columns', 'beams', 'elements']);

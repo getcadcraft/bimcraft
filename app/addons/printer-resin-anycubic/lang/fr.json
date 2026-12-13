@@ -3,6 +3,7 @@
   "@name": "Français",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX et PWS",
+  "open": "Fichiers Anycubic PWMX et PWS",
   "opt.flip": "Miroir de l'image",
   "opt.flip.off": "Non",
   "opt.flip.on": "Oui, de gauche à droite",

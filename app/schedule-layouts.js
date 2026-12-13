@@ -26,6 +26,7 @@
  */
 import { ids as idsOf, val } from './ifc-util.js';
 import { ModelWriter } from './model-write.js';
+import { loadBearingOf } from './load-bearing.js';   // MW.623
 import { fmtLen, fmtArea, isMetric, FACTOR, fmtVolMm3 } from './model-units.js';
 import { scheduleStandard } from './defaults-hook.js';
 import { cleanLayout, withStandard, applyLayout, toSheet, elementsSheet, LIMITS } from './tables/table.js';
@@ -160,6 +161,11 @@ export function propReader(w) {
     return cache.get(id);
   };
   return (id, name) => {
+    // MW.623: the Load-bearing column reads the tick as the model shows it now (the element's own, its type's default, or the file's)
+    if (norm(name) === 'loadbearing') {
+      const r = loadBearingOf(w, id);
+      return r && r.value !== null ? { value: r.value, type: 'IFCBOOLEAN', from: 'LoadBearing', set: 'Pset_Common', name: 'LoadBearing', own: r.source === 'own' } : null;
+    }
     const dot = String(name).lastIndexOf('.'), setName = dot > 0 ? norm(String(name).slice(0, dot)) : null, want = norm(dot > 0 ? String(name).slice(dot + 1) : name);
     const words = ALIASES[want] || [want];
     for (const wd of words) for (const p of setsOf(id)) if (norm(p.name) === wd && (!setName || norm(p.set) === setName) && p.value !== '' && p.value !== null && p.value !== undefined) return { value: p.value, type: p.type, from: p.set + '.' + p.name, set: p.set, name: p.name, own: p.own };

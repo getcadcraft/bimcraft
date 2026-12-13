@@ -3,6 +3,7 @@
   "@name": "Srpski (latinica)",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX i PWS",
+  "open": "Anycubic PWMX i PWS datoteke",
   "opt.flip": "Preslikaj sliku",
   "opt.flip.off": "Ne",
   "opt.flip.on": "Da, sleva udesno",

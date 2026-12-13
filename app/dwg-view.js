@@ -19,7 +19,7 @@
  */
 
 import { PadDetector } from './wheel-pad.js';   // 0.8 D7.56 (CadCraft's copy, byte-identical): a trackpad's two-finger swipe pans
-import { wheelFactor } from './input-mouse.js';   // 0.5 IP.1: buttons and wheel from the input profile
+import { wheelFactor, wheelAlwaysZoom } from './input-mouse.js';   // 0.5 IP.1: buttons and wheel from the input profile
 import { affineMul as mul } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 
 export class DrawingView {
@@ -220,7 +220,7 @@ export class DrawingView {
     const pad = new PadDetector();
     c.addEventListener('wheel', (e) => {
       e.preventDefault();
-      if (pad.isSwipe(e)) { this.cx -= -e.deltaX / this.zoom; this.cy += -e.deltaY / this.zoom; this.render(); return; }   // D7.56: two fingers pan, a pinch and a mouse wheel zoom
+      if (!wheelAlwaysZoom() && pad.isSwipe(e)) { this.cx -= -e.deltaX / this.zoom; this.cy += -e.deltaY / this.zoom; this.render(); return; }   // D7.56: two fingers pan, a pinch and a mouse wheel zoom
       const r = c.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
       const [wx, wy] = this.toWorld(px, py);
       const f = Math.exp(-Math.sign(e.deltaY) * Math.min(Math.abs(e.deltaY), 120) / 120 * 0.2 * wheelFactor());   // 0.5 IP.1: the profile's wheel

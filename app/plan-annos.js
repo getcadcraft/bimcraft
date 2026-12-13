@@ -44,6 +44,7 @@ import { readMaterials } from './project-materials.js';
 import { markGeometry, MARK_SHAPES, MARK_OF, markSrcOf } from './plan-marks.js';   // MW.85: door, window and wall marks
 import { fmtLen, isMetric, lenMark, UNITS } from './model-units.js';
 import { t as tr } from './i18n.js';
+import { fillFields, framePoints, TAG_SHAPES } from './tag-style.js';   // MW.638: a note's frame and its fields
 
 export const ANNO_PSET = 'CadCraft_PlanAnno';
 export const ANNO_TYPE = 'CadCraft_PlanAnno';
@@ -53,7 +54,7 @@ const DEG = Math.PI / 180;
 
 // Columns and grids are read by modules that import model-ops (which calls syncPlanAnnos): they are handed in, not imported, so the
 // import graph stays a tree. plan-annos-ui.js (and the tests) call setReaders once.
-const readers = { columns: () => [], grids: () => [] };
+const readers = { columns: () => [], grids: () => [], services: () => ({ runs: [], devices: [] }) };
 export function setReaders(r) { Object.assign(readers, r); }
 
 // ---------------------------------------------------------------------------------------------------------------- the points
@@ -79,6 +80,22 @@ export function lineCross(a1, b1, a2, b2) {
   return [a1[0] + r[0] * tt, a1[1] + r[1] * tt];
 }
 function gridAxis(ctx, tag) { return (ctx.grids || []).find((g) => g.tag === tag) || null; }
+
+/** MW.638: the element a note's leader points at, as the fields of a note read it: { name, type, mark, level, width, height, thickness, material, props } or null (a point, a grid, or an element that is gone). */
+export function refElement(R, ctx, storey) {
+  if (!R || typeof R !== 'object') return null;
+  let e = null, src = null;
+  if (R.k === 'o') { src = (ctx.openings || []).find((x) => x.guid === R.open); if (src) e = { name: src.name, type: src.typeName, mark: src.mark, width: src.width, height: src.height }; }
+  else if (R.k === 'w') { src = (ctx.walls || []).find((x) => x.guid === R.wall); if (src) e = { name: src.name, type: src.typeName, mark: src.mark, thickness: src.t, height: src.fixedHeight || undefined }; }
+  else if (R.k === 'c') { src = (ctx.columns || []).find((x) => x.guid === R.col); if (src) e = { name: src.name, type: src.typeName || src.type, mark: src.mark, width: src.width, height: src.height }; }
+  if (!e) return null;
+  const lv = (ctx.levels || []).find((l) => l.id === (src.storey ?? storey));
+  e.level = lv ? lv.name : '';
+  e.props = new Proxy({}, { get: (_, k) => { const dot = String(k).indexOf('.'); return dot > 0 && ctx.propOf ? ctx.propOf(src, k.slice(0, dot), k.slice(dot + 1)) : undefined; } });
+  return e;
+}
+/** The text of a note as it is drawn and exported: its field codes filled from the element the leader points at. */
+export const noteText = (rec, ctx, storey, units) => fillFields(rec.text, rec.ref ? refElement(rec.ref, ctx, storey) : null, units);
 
 /** The point of one end now: { p, live } (live false: the element is gone and the last known point stands) or null. */
 export function refPoint(R, ctx, storey) {
@@ -130,7 +147,7 @@ export function validSpec(d) {
     case 'angle': return Number.isFinite(d.r) && d.r > 0 && (d.mode === 'walls' ? Array.isArray(d.walls) && d.walls.length === 2 && Array.isArray(d.signs) && d.signs.length === 2 : d.mode === 'pts' && refsOk(3, 3));
     case 'spot': return !!d.ref && ['p', 'w', 'o', 'c', 'g', 'x'].includes(d.ref.k) && Number.isFinite(d.z ?? 0);
     case 'text': return finite(d.p) && typeof d.text === 'string' && d.text.length > 0 && (!d.ref || ['p', 'w', 'o', 'c', 'g', 'x'].includes(d.ref.k));
-    case 'mark': return !!d.ref && (d.ref.k === 'o' || d.ref.k === 'w') && MARK_OF.includes(d.of) && Array.isArray(d.offset) && d.offset.length === 2 && d.offset.every(Number.isFinite);
+    case 'mark': return !!d.ref && (d.ref.k === 'o' || d.ref.k === 'w' || (d.ref.k === 'm' && typeof d.ref.el === 'string')) && MARK_OF.includes(d.of) && Array.isArray(d.offset) && d.offset.length === 2 && d.offset.every(Number.isFinite);
     default: return false;
   }
 }
@@ -150,6 +167,10 @@ export function readPlanAnnos(w) {
   }
   return out;
 }
+/** MW.607: ducts, pipes, terminals, fixtures and equipment of a level, for their marks (a model without them, or a reader that fails, gives none). */
+function servicesOf(w, storey) {
+  try { return readers.services(w, storey) || { runs: [], devices: [] }; } catch (e) { return { runs: [], devices: [] }; }
+}
 /** The project's material names by id, for wall material marks (and the air gap's name). A library that cannot be read gives none: the layer's own name is used. */
 export function materialNamesOf(w) {
   const names = { cavity: tr('model.mat.air') };
@@ -161,7 +182,7 @@ export function extraContext(w, storey) {
   let columns = [], grids = [];
   try { columns = readers.columns(w) || []; } catch (e) { columns = []; }
   try { grids = readers.grids(w, storey) || []; } catch (e) { grids = []; }
-  return { columns, grids, materialNames: materialNamesOf(w) };
+  return { columns, grids, materialNames: materialNamesOf(w), services: servicesOf(w, storey) };
 }
 /** What the annotations resolve against: the walls (all levels), doors and windows, columns and the level's grid lines. */
 export function planContext(w, storey) {
@@ -169,7 +190,8 @@ export function planContext(w, storey) {
   let columns = [], grids = [];
   try { columns = readers.columns(w) || []; } catch (e) { columns = []; }
   try { grids = readers.grids(w, storey) || []; } catch (e) { grids = []; }
-  return { storey, walls, openings: readOpenings(w, null, walls), columns, grids, levels, materialNames: materialNamesOf(w) };
+  const propOf = (el, pset, name) => { try { const ps = el && el.id !== undefined ? w.readPset(el.id, pset) : null; const v = ps ? ps[name] : undefined; return v === undefined || v === null || v === '' ? undefined : typeof v === 'object' && 'value' in v ? val(v) : v; } catch (e) { return undefined; } };
+  return { storey, walls, openings: readOpenings(w, null, walls), columns, grids, levels, materialNames: materialNamesOf(w), services: servicesOf(w, storey), propOf };
 }
 
 // ---------------------------------------------------------------------------------------------------------------- the numbers
@@ -311,7 +333,7 @@ export function annoGeometry(rec, ctx, o) {
   }
   if (rec.kind === 'mark') return markGeometry({ ...rec, storey }, ctx, { ratio, turn: T });   // MW.85
   if (rec.kind === 'text') {
-    const lines = textLines(rec.text), capMm = cap('text'), lineH = capMm * 1.45, rot = textRot(rec.rot || 0, T) * DEG;
+    const lines = textLines(noteText(rec, ctx, storey, o.units)), capMm = cap('text'), lineH = capMm * 1.45, rot = textRot(rec.rot || 0, T) * DEG;
     const ca = Math.cos(rot), sa = Math.sin(rot);
     const to = (x, y) => [rec.p[0] + x * ca - y * sa, rec.p[1] + x * sa + y * ca];
     const tw = Math.max(...lines.map((l) => approxWidth(l, capMm * 1.4))), th = capMm + (lines.length - 1) * lineH;
@@ -335,7 +357,12 @@ export function annoGeometry(rec, ctx, o) {
         }
       }
     }
-    return { dims: [], prims, pick, value: 0, text: rec.text, box, tip, from, capMm };
+    if (TAG_SHAPES.includes(rec.frame)) {   // MW.638: a frame round the text, drawn as lines so the sheet, the PDF and the DXF all carry it
+      const cx = (box[0][0] + box[2][0]) / 2, cy = (box[0][1] + box[2][1]) / 2, w2 = Math.hypot(box[1][0] - box[0][0], box[1][1] - box[0][1]) / 2 + capMm * 0.3, h2 = Math.hypot(box[3][0] - box[0][0], box[3][1] - box[0][1]) / 2 + capMm * 0.3;
+      const fp = framePoints(rec.frame, 0, 0, w2, h2);
+      if (fp) prims.push({ t: 'poly', pts: fp.map((q) => [cx + q[0] * ca - q[1] * sa, cy + q[0] * sa + q[1] * ca]), w: 0.18 });
+    }
+    return { dims: [], prims, pick, value: 0, text: noteText(rec, ctx, storey, o.units), box, tip, from, capMm };
   }
   return null;
 }
@@ -362,6 +389,7 @@ function cleanRef(r) {
   if (r.k === 'w') Object.assign(o, { wall: r.wall, reference: r.reference, station: Math.round(r.station * 1e6) / 1e6 });
   if (r.k === 'o') Object.assign(o, { open: r.open, edge: r.edge, reference: r.reference });
   if (r.k === 'c') Object.assign(o, { col: r.col, at: r.at });
+  if (r.k === 'm') o.el = String(r.el);   // MW.607: a duct, pipe, terminal, fixture or equipment piece
   if (r.k === 'g') Object.assign(o, { grid: r.grid, s: Math.round(r.s * 1e6) / 1e6 });
   if (r.k === 'x') o.grids = [...r.grids];
   if (finite(r.c)) o.c = r.c.map((v) => Math.round(v * 100) / 100);
@@ -374,7 +402,7 @@ export function cleanSpec(input) {
   if (input.kind === 'chain') Object.assign(s, { refs: refs(input.refs), axis: input.axis || 'aligned', offset: Number(input.offset) || 0, overall: !!input.overall });
   if (input.kind === 'angle') { Object.assign(s, { mode: input.mode, r: Number(input.r) }); if (input.mode === 'walls') Object.assign(s, { walls: [...input.walls], signs: input.signs.map((v) => (v < 0 ? -1 : 1)) }); else s.refs = refs(input.refs); }
   if (input.kind === 'spot') Object.assign(s, { ref: cleanRef(input.ref), z: Number(input.z) || 0, rel: !!input.rel, prefix: String(input.prefix || ''), suffix: String(input.suffix || ''), side: input.side === -1 ? -1 : 1 });
-  if (input.kind === 'text') { Object.assign(s, { p: input.p.map((v) => Math.round(v * 100) / 100), text: String(input.text), rot: Number(input.rot) || 0 }); if (input.ref) s.ref = cleanRef(input.ref); }
+  if (input.kind === 'text') { Object.assign(s, { p: input.p.map((v) => Math.round(v * 100) / 100), text: String(input.text), rot: Number(input.rot) || 0 }); if (input.ref) s.ref = cleanRef(input.ref); if (TAG_SHAPES.includes(input.frame)) s.frame = input.frame; }
   if (input.kind === 'mark') {   // MW.85: a mark keeps its place in the element's own axes
     Object.assign(s, { of: input.of, ref: cleanRef(input.ref), src: markSrcOf(input.src), shape: MARK_SHAPES.includes(input.shape) ? input.shape : 'circle', offset: (input.offset || [0, 0]).map((v) => Math.round(Number(v) * 100) / 100), leader: !!input.leader });
     if (input.text) s.text = String(input.text).slice(0, 80);

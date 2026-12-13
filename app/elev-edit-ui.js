@@ -50,6 +50,7 @@ const CSS = `.bc-ev-host { position: absolute; z-index: 2; left: 0; right: 0; bo
 .bc-ev-stage svg { width: 100%; height: 100%; display: block; }
 .bc-ev-stage .ev-ln { stroke: var(--ink, #111); fill: none; vector-effect: non-scaling-stroke; stroke-width: 1; }
 .bc-ev-stage .ev-cut { fill: var(--ink-2, #666); opacity: .45; }
+.bc-ev-stage .ev-trim-hatch { fill: none; stroke: var(--ink, #222); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .bc-ev-stage .ev-hit { fill: transparent; stroke: transparent; vector-effect: non-scaling-stroke; stroke-width: 2; cursor: move; }
 .bc-ev-stage .ev-hit:hover, .bc-ev-stage .ev-hit[aria-selected="true"] { stroke: var(--action); fill: color-mix(in srgb, var(--action) 10%, transparent); }
 .bc-ev-stage .ev-lv { stroke: var(--ink-2, #666); stroke-dasharray: 6 3; vector-effect: non-scaling-stroke; }
@@ -62,6 +63,7 @@ const CSS = `.bc-ev-host { position: absolute; z-index: 2; left: 0; right: 0; bo
 .bc-ev-stage .ev-dimhit { stroke: transparent; stroke-width: 10; vector-effect: non-scaling-stroke; cursor: pointer; }
 .bc-ev-stage .ev-dim[aria-selected="true"] .ev-dimln { stroke: var(--action); stroke-width: 2; }
 .bc-ev-stage svg.ev-ao-fade .ev-ln { stroke: ${FADE_GREY}; }
+.bc-ev-stage .ev-st-fade { stroke: ${FADE_GREY}; fill: none; vector-effect: non-scaling-stroke; stroke-width: 1; }
 .bc-ev-stage svg.ev-ao-fade .ev-cut { fill: ${FADE_GREY}; opacity: 1; }
 .bc-ev-stage text.ev-picked { fill: var(--action); font-weight: 700; }
 .bc-ev-stage svg { user-select: none; }`;
@@ -153,12 +155,29 @@ export function mountElevEdit(modelUi) {
     const H = R.view?.hand ? { ...R.view.hand, paper: 1 / (R.view.scale > 0 ? R.view.scale : 50) } : null;
     if (!H) for (const l of parts.lines) d += 'M' + l[0].toFixed(1) + ' ' + Y(l[1]).toFixed(1) + 'L' + l[2].toFixed(1) + ' ' + Y(l[3]).toFixed(1);
     if (d) g.append(S('path', { class: 'ev-ln', d }));
+    // MW.622: linked models as their look says in this view: lines and cut outlines, each group in its pen
+    for (const gp of R.view?.linkLines || []) { let dd = ''; for (const l of gp.lines) dd += 'M' + l[0].toFixed(1) + ' ' + Y(l[1]).toFixed(1) + 'L' + l[2].toFixed(1) + ' ' + Y(l[3]).toFixed(1); if (dd) g.append(S('path', { class: 'ev-link', 'data-ev-link': gp.name, 'data-ev-link-kind': gp.kind, d: dd, style: 'fill:none;vector-effect:non-scaling-stroke;stroke:' + (gp.pale ? '#c9cdd2' : gp.color || 'currentColor') + ';stroke-width:' + (gp.mm ? Math.max(1, gp.mm * 4).toFixed(2) : gp.pale ? 1 : 1.25) })); }
+    for (const gp of R.view?.linkCuts || []) for (const lp of gp.loops) { const q = Array.isArray(lp[0]) ? lp : Array.from({ length: lp.length >> 1 }, (_, i) => [lp[2 * i], lp[2 * i + 1]]); if (q.length > 2) g.append(S('polygon', { class: 'ev-link', 'data-ev-link': gp.name, 'data-ev-link-kind': gp.kind, points: q.map((p) => p[0].toFixed(1) + ',' + Y(p[1]).toFixed(1)).join(' '), style: 'fill:none;vector-effect:non-scaling-stroke;stroke:' + (gp.pale ? '#c9cdd2' : gp.color || 'currentColor') + ';stroke-width:' + (gp.mm ? Math.max(1, gp.mm * 4).toFixed(2) : gp.pale ? 1 : 2) })); }
+    // MW.623: Structure, fade others (load-bearing.js applyStructureView): what carries no load, thin grey, no fill
+    let df = '';
+    for (const l of R.view?.fadedLines || []) df += 'M' + l[0].toFixed(1) + ' ' + Y(l[1]).toFixed(1) + 'L' + l[2].toFixed(1) + ' ' + Y(l[3]).toFixed(1);
+    if (df) g.append(S('path', { class: 'ev-st-fade', 'data-ev-structure-faded': '', d: df }));
+    for (const c of R.view?.fadedCuts || []) for (const lp of c.loops || []) {
+      const q = Array.isArray(lp[0]) ? lp : Array.from({ length: lp.length >> 1 }, (_, i) => [lp[2 * i], lp[2 * i + 1]]);
+      if (q.length > 2) g.append(S('polygon', { class: 'ev-st-fade', 'data-ev-structure-faded': '', points: q.map((p) => p[0].toFixed(1) + ',' + Y(p[1]).toFixed(1)).join(' ') }));
+    }
     for (const c of parts.cuts) for (const lp of c.loops || []) {
       const pts = [];
       // walls-shape-10: a cut's loop comes as points [[x, y]…] (res-views.js chain) or as flat numbers; a section that cut a wall threw here
       if (Array.isArray(lp[0])) for (const q of lp) pts.push(q[0].toFixed(1) + ',' + Y(q[1]).toFixed(1));
       else for (let i = 0; i + 1 < lp.length; i += 2) pts.push(lp[i].toFixed(1) + ',' + Y(lp[i + 1]).toFixed(1));
       if (pts.length > 2) g.append(S('polygon', { class: 'ev-cut', points: pts.join(' '), ...(lookFill(LV, c.key) ? { style: 'fill:' + lookFill(LV, c.key), 'data-ev-look-cut': '' } : {}) }));
+    }
+    // MW.624: a swept trim or a drawn-profile member cut by the section: its hatch by material over the cut shape
+    for (const c of parts.cuts) if (c.trim) for (const ly of c.layers || []) {
+      let dh = '';
+      for (let i = 0; i + 3 < (ly.hatch || []).length; i += 4) dh += 'M' + ly.hatch[i].toFixed(1) + ' ' + Y(ly.hatch[i + 1]).toFixed(1) + 'L' + ly.hatch[i + 2].toFixed(1) + ' ' + Y(ly.hatch[i + 3]).toFixed(1);
+      if (dh) g.append(S('path', { class: 'ev-trim-hatch', 'data-ev-trim-hatch': '', d: dh }));
     }
     if (H) {
       const draw = (strokes, w) => {

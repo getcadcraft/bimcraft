@@ -3,6 +3,7 @@
   "@name": "isiZulu",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX and PWS",
+  "open": "Amafayela e-Anycubic PWMX ne-PWS",
   "opt.flip": "Bonisa umfanekiso ngokuphambene",
   "opt.flip.off": "Cha",
   "opt.flip.on": "Yebo, kusukela kwesobunxele kuya kwesokudla",

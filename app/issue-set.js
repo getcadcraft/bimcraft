@@ -29,6 +29,7 @@ import { readSheets, readCallouts, calloutRoot, SHEETS_PSET } from './views-mode
 import { readLevels } from './model-levels.js';
 import { boxes } from './ifc-compare.js';
 import { giveRevision, cleanClouds } from './sheet-marks.js';   // MW.318
+import { issueInto } from './deliverables.js';   // MW.339
 import { cleanHistory, emptyHistory, planIssue, addIssue, changesSince, packPrints, unpackPrints, elementPrint, sheetPrint, FORMAT, VERSION, LIMITS } from './issuelog/history.js';
 
 export const ISSUES_PSET = 'CadCraft_Issues';
@@ -129,6 +130,7 @@ export function recordIssueOp(issue, prints = null) {
       rows.push([s.id, 'IFCTEXT', JSON.stringify({ ...cur, fields: { ...(cur.fields || {}), revision: s.rev }, ...(open ? { clouds: giveRevision(cleanClouds(cur.clouds), s.rev) } : {}) })]);
     }
     if (rows.length) w.upsertPset(pj, SHEETS_PSET, rows);
+    try { issueInto(w, issue); } catch (e) { /* MW.339: the deliverables rows of these sheets become issued; a list that cannot be read is left as it is */ }
     return { id: pj, ids: [], issue: issue.id };
   });
 }

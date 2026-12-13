@@ -33,4 +33,6 @@ Click a row to select the element. {{ui:Color the model}} paints elements green 
 This compares the box of each element with scan points within a tolerance. It is **not a survey, a quantity take-off or a basis for payment**. An element hidden against a scanned one (a wall behind a lining, a slab under a floor finish) shares its surface and can read as built; a curved or sloping element has a box larger than its body and can read as partly or missing. Look at the list before you act on it. Permit comments and progress notes are not part of this: they stay in the columns you keep them in.
 :::
 
+The figures that say how well a scan backs a wall drawn from it (coverage and distances) are refreshed with {{ui:Scan}} › {{ui:Refresh the evidence}}; see [Mark as checked](topic:verification), section "The evidence behind an element".
+
 An assistant can run the same comparison with the {{ui:Compare the scan with the model}} tool; it changes nothing in the model.

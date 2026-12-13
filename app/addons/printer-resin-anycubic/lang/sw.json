@@ -3,6 +3,7 @@
   "@name": "Kiswahili",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX na PWS",
+  "open": "Faili za Anycubic PWMX na PWS",
   "opt.flip": "Geuza picha kama kioo",
   "opt.flip.off": "Hapana",
   "opt.flip.on": "Ndiyo, kushoto kwenda kulia",

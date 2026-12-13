@@ -3,6 +3,7 @@
   "@name": "한국어",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Chitubox CBDDLP 및 CTB (버전 2~5)",
+  "open": "Chitubox CBDDLP 및 CTB 파일",
   "opt.aa": "가장자리 매끄럽게 처리 단계",
   "opt.aa.1": "1 (없음)",
   "opt.aa.2": "2",

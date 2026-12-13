@@ -4,6 +4,7 @@
  * mountIfcOpen(ctx) is called once by init(); ctx carries what the closure shared with this code: values by name, and
  * accessors for the variables init() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
+import { numberOnOpen } from './element-numbers.js';   // MW.492
 import { Viewer3D } from './viewer3d.js';
 import * as paintLib from './paint-bim.js';
 import { t, pending, preload } from './i18n.js';
@@ -17,6 +18,8 @@ import { IfcModel } from './ifc-model.js';
 import { IfcEditor } from './ifc-edit.js';
 import { wireOffer as addonsOffer } from './addons-file.js';
 import { num } from './ui-util.js';
+import { MOOD_TIME, doyOf, placeOf } from './looks3d.js';
+import { siteOf } from './daylight-bim-sky.js';   // 0.14 MW.353
 
 export function mountIfcOpen(ctx) {
   const { ST, ui, status, frame, SMALL_MODEL, settings, addCorner, fromFolder, syncDisplayButtons, ifcUnitsSaid, fillIfcInfo, fillStoreys, fillClasses, fillTree, afterPick, renderColor, clearProps, showMany, cur, renderModels, renderChanges, applyViewTurn, sectionOff, onBoxGrip, walkOff, measureOff, placeMeasureLabels, ensureMaps, syncVis, showStage, stopPlacing, syncEdit, root } = ctx;
@@ -29,6 +32,28 @@ export function mountIfcOpen(ctx) {
     catch (e) { if (/WebGL/i.test(String((e && e.message) || e))) throw new Error(t('view3d.nowebgl')); throw e; }
     // GH.3-B: Shaded / Edges / Wireframe are three buttons beside the view cube (input commands view.display.* click them)
     root.querySelectorAll('[data-display-set]').forEach((b) => b.addEventListener('click', () => { ST.viewer.setDisplayMode(b.dataset.displaySet); ctx.setPressed('edges', ST.viewer.edgesOn); syncDisplayButtons(); }));
+    // 0.14 MW.353: Look, Mood and Time under the view (looks3d.js); a saved view keeps them
+    const lookSel = root.querySelector('[data-look-set]'), moodSel = root.querySelector('[data-mood-set]'), timeRng = root.querySelector('[data-time-set]'), timeOut = root.querySelector('[data-time-out]');
+    if (lookSel && moodSel && timeRng) {
+      const hhmm = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + (h % 1 ? '30' : '00');
+      const syncLooks = () => { const v = ST.viewer; lookSel.value = v.displayMode === 'wireframe' && v.look === 'shaded' ? 'wireframe' : v.look; moodSel.value = v.mood; timeRng.value = String(v.time); if (timeOut) timeOut.textContent = hhmm(v.time); };
+      const dateIn = root.querySelector('[data-sun-date]'), sunOut = root.querySelector('[data-sun-out]');
+      // the sun's place: the project's IfcSite latitude and true north when it has them, else the stated default; the date picked (none = the equinox)
+      const readPlace = () => { let site = null; try { site = ST.editor ? siteOf(ST.editor.api, ST.editor.mid) : null; } catch (e) { site = null; } return placeOf(site); };
+      const sunLine = () => {
+        if (!sunOut) return; const v = ST.viewer, s = v.sunInfo();
+        sunOut.textContent = t('view.sun.out', { el: s.elevation.toFixed(1), az: Math.round(s.azimuth) }) + ' · ' + (s.placed ? t('view.sun.placed', { lat: Math.abs(s.lat).toFixed(1), ns: s.lat < 0 ? 'S' : 'N' }) : t('view.sun.default'));
+      };
+      const applySun = () => { ST.viewer.setSun(readPlace(), doyOf(dateIn ? dateIn.value : '')); };
+      ST.refreshSun = applySun;
+      dateIn?.addEventListener('change', applySun);
+      ST.viewer.onLookChange = () => { syncLooks(); sunLine(); };
+      ST.viewer.onLookFail = () => status(t('view.look.fail'), true);
+      lookSel.addEventListener('change', () => ST.viewer.setLook(lookSel.value));
+      moodSel.addEventListener('change', () => { ST.viewer.setTime(MOOD_TIME[moodSel.value]); status(t('view.mood.said'), false, true); });
+      timeRng.addEventListener('input', () => ST.viewer.setTime(Number(timeRng.value)));
+      applySun(); syncLooks(); sunLine();
+    }
     ui.canvas.viewer = ST.viewer;   // for tests and the console
     // 0.8 RENDER-NEXT: painted materials show their texture in the 3D view (textures-live.js, an overlay on the merged batches)
     import('./textures-live.js').then((M) => {
@@ -113,8 +138,10 @@ export function mountIfcOpen(ctx) {
     sectionOff();   // a new model starts uncut
     ST.modelTag = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
     ST.editor = new IfcEditor(WebIFC, ST.ifc);
+    numberOnOpen(ST.editor);   // MW.492: a file from another program is numbered; not a change, saved with the next save
     ST.ifcName = file.name;
     ctx.models.push({ mi: 0, ifc: ST.ifc, model: ST.model, editor: ST.editor, name: file.name, size: file.size, file, tag: ST.modelTag, offset: [0, 0, 0], visible: true });
+    try { ST.refreshSun?.(); } catch (e) { /* the sun keeps its default place */ }   // 0.14 MW.353: the project's place for the sun
     ST.active = ctx.models[0];
     ST.viewer.setModelMatrix(0, ctx.placementOf(ctx.models[0]));
     applyViewTurn();   // 0.6 DC.57: square to a building turned in its site (needs the editor: buildingTurn)
@@ -172,6 +199,8 @@ export function mountIfcOpen(ctx) {
     ST.coordsUi?.modelChanged();   // 0.6 DF.15
     ST.linksUi?.modelChanged();   // 0.6 DF.21: the model's links (not loaded until their files are chosen)
     ST.receiptUi?.opened();   // 0.14 MW.123: a model from another program shows its opening receipt
+    // FX.1068: a file saved with older wall-corner rules: its walls' stored bodies are brought up to date once, silently (wall-upgrade.js), then the 3D view is rebuilt
+    if (!window.bimcraftLive?.joining) { try { const { upgradeStaleWalls } = await import('./wall-upgrade.js'); if (upgradeStaleWalls(ST.editor) > 0) window.bimcraftLive?.refresh?.(true); } catch (e) { /* the file opens as it is */ } }
   }
 
   return { ensureViewer, openIfc };

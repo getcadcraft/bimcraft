@@ -18,6 +18,15 @@ Make a drawing set from the model: the plan of each level, the north, east, sout
 
 Pick the line to change it in **Properties**: its letter, **Flip the view** to look the other way, and **Look as far as** to stop the view a set distance behind the cut (0 shows everything behind it). Press {{key:Delete}} to remove it.
 
+### Jogs: one section that steps sideways
+
+A section line can have jogs, so one section passes through what you want to show (a stair, then a shaft off to one side).
+
+- **Drawing:** click the start, then hold {{key:Shift}} and click the end of the first stretch. Keep clicking: the next click makes a step (square to the first stretch), the one after a new stretch (parallel to it). Press {{key:Enter}} to end the line.
+- **On a line you have:** right-click it and choose {{ui:Add a jog}}, or pick it and use {{ui:Add a jog}} in **Properties** (the jog goes in the middle of the longest stretch; **Jog** is its size). Each jog's place along the line is a field in **Properties**. {{ui:Remove jogs}} makes the line straight again.
+- **The view:** each stretch cuts its own slab of the model, and the stretches are drawn side by side in true length, with a thin line where the cut steps. Sheets and print show the same drawing.
+- Dimensions and tags you placed in the view stay where they were when a jog moves. An older build reads a jogged line as the straight line from its first to its last point.
+
 ## Open the sheets
 
 1. Click {{ui:Sheets}} in the model bar (beside {{ui:Print}}).

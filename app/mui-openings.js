@@ -14,6 +14,7 @@ import { placeLibraryOpening, placeOpening, changeWall, changeWallsBy, changeOpe
 import { snapPoint } from './model-tools.js';
 import { squareSnap, squareDistance, squareMove } from './wall-square.js';
 import { endDrag } from './walls/reline.js';
+import { freeFacePoints, normalAtEnd, thicknessFor, taperedRow, taperOf, minThickness, TAPER_MAX, TAPER_MIN } from './wall-taper.js';   // FX.1069: a wall thicker at one end: its free-face grips
 
 export function mountMuiOpenings(ctx) {
   const { TR, MS, S, exts, kb, famW, libraryPlaced, sizeName, wallsHere, throughHere, riseOver, selectedKeys, buildScene, snapWalls, drawOverlay, commit, host } = ctx;
@@ -92,7 +93,10 @@ export function mountMuiOpenings(ctx) {
     return wallsHere().find((w) => kb() + w.id === keys[0]) || null;
   }
   // a curved wall's middle grip bends it (through the point it is dragged to); a straight wall's moves it (0.6 round 2)
-  const gripsOf = (w) => [{ p: w.a, end: 'a' }, { p: w.b, end: 'b' }, w.bulge ? { p: arcMid(w.a, w.b, w.bulge), end: 'bend' } : { p: [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2], end: 'mid' }];
+  // FX.1069: a straight wall whose type lets walls vary also has a grip on the free face at each end ('ta', 'tb'): dragged square to the wall, it sets the thickness there
+  const varies = (w) => !w.bulge && w.assembly?.mayVary !== false;
+  const gripsOf = (w) => [{ p: w.a, end: 'a' }, { p: w.b, end: 'b' }, w.bulge ? { p: arcMid(w.a, w.b, w.bulge), end: 'bend' } : { p: [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2], end: 'mid' },
+    ...(varies(w) ? (() => { const f = freeFacePoints(w); return [{ p: f.a, end: 'ta' }, { p: f.b, end: 'tb' }]; })() : [])];
   function onDown(p, e) {
     // 0.14 MW.265: a drawing tool that is dragged (Draw a room) takes the press itself
     if (S.tool !== 'select' && MS.pv) { const x = exts.find((q) => q.toolDown && q.tools?.includes(S.tool)); if (x?.toolDown(p, e)) { S.drag = { kind: 'ext', x }; return true; } }
@@ -103,8 +107,8 @@ export function mountMuiOpenings(ctx) {
     const gw = gripWall();
     if (gw) {
       const tol = MS.pv.pxToMm(9);
-      const g = gripsOf(gw).find((x) => Math.hypot(p[0] - x.p[0], p[1] - x.p[1]) <= tol);
-      if (g) { TR.clear(); S.drag = { kind: 'grip', wall: gw, end: g.end, from: p, key: kb() + gw.id, typed: '' }; if (g.end !== 'bend') host.status(t(g.end === 'mid' ? 'model.grip.mid' : 'model.grip.end')); return true; }
+      const g = gripsOf(gw).filter((x) => Math.hypot(p[0] - x.p[0], p[1] - x.p[1]) <= tol).sort((x, y) => Math.hypot(p[0] - x.p[0], p[1] - x.p[1]) - Math.hypot(p[0] - y.p[0], p[1] - y.p[1]))[0];   // the nearest one: the thickness grips stand close to the end grips on a thin wall
+      if (g) { TR.clear(); S.drag = { kind: 'grip', wall: gw, end: g.end, from: p, key: kb() + gw.id, typed: '' }; if (g.end !== 'bend') host.status(t(g.end === 'mid' ? 'model.grip.mid' : g.end === 'ta' || g.end === 'tb' ? 'wall.taper.grip' : 'model.grip.end')); return true; }
     }
     {   // MW.321: a wall drawn here from another level ('cut'): its grips do not move it; say whose it is (Properties has the button to go there)
       const keys = selectedKeys(), aw = keys.length === 1 ? (S.data?.walls || []).find((w) => w.storey !== S.level && kb() + w.id === keys[0]) : null;
@@ -124,6 +128,7 @@ export function mountMuiOpenings(ctx) {
     const w = d.wall;
     const others = snapWalls(wallsHere().filter((x) => x.guid !== w.guid), []);
     for (const x of exts) x.snapCtx?.(others);   // 0.12.2 FX.718: the same list as every tool (grid lines, columns, door and window points …)
+    if (d.end === 'ta' || d.end === 'tb') return thicknessMove(d, p, e, others);
     if (d.end === 'bend') {
       const s0 = snapPoint(p, others, { tol: MS.pv.pxToMm(ctx.SNAP_PX) });
       const bg = Math.max(-BULGE_MAX, Math.min(BULGE_MAX, bulgeThrough(w.a, s0.p, w.b)));
@@ -147,6 +152,40 @@ export function mountMuiOpenings(ctx) {
     try { const plan = endDrag(S.data.walls, w.guid, d.end, s1.p), m = plan.get(w.guid); if (m) return { a: m.a, b: m.b, snap: s1, plan, reline: { end: d.end, to: s1.p } }; } catch (err) { /* no square answer: the free drag below */ }
     return free;
   }
+  /**
+   * FX.1069: a thickness grip dragged to `p`: the thickness at that end is the distance from the held face to the free face, square to the wall.
+   * The free face catches drawn linework (other walls' faces, grid and guide lines, the underlaid drawing's lines): where the normal to the wall at that end
+   * crosses such a line, and the points the other snaps find (an end, a middle, a crossing). → { a, b, taper: { ts, te }, snap, by (the thickness) }
+   */
+  function thicknessMove(d, p, e, others) {
+    const w = d.wall, end = d.end === 'ta' ? 'a' : 'b', N = normalAtEnd(w, end), tol = MS.pv.pxToMm(ctx.SNAP_PX);
+    const tOf = (q) => (q[0] - N.o[0]) * N.d[0] + (q[1] - N.o[1]) * N.d[1];
+    const cands = [];
+    const segs = [...(others.lines || []), ...(others.guideLines || [])];
+    const under = others.near ? others.near(p, tol * 2) : null;
+    if (under) segs.push(...under.segs);
+    for (const f of others.nearMore || []) { try { segs.push(...f(p, tol * 2).segs); } catch (err) { /* no lines there */ } }
+    for (const poly of S.outlines ? [...S.outlines.entries()].filter(([g]) => g !== w.guid).map(([, q]) => q) : []) for (let i = 0; i < poly.length; i++) segs.push({ a: poly[i], b: poly[(i + 1) % poly.length] });
+    for (const sg of segs) {   // where the normal through the held face at this end meets a line
+      const r = N.d, q = [sg.b[0] - sg.a[0], sg.b[1] - sg.a[1]], den = r[0] * q[1] - r[1] * q[0];
+      if (Math.abs(den) < 1e-9 * (Math.hypot(...q) + 1)) continue;
+      const tt = ((sg.a[0] - N.o[0]) * q[1] - (sg.a[1] - N.o[1]) * q[0]) / den, uu = ((sg.a[0] - N.o[0]) * r[1] - (sg.a[1] - N.o[1]) * r[0]) / den;
+      if (uu < -1e-9 || uu > 1 + 1e-9 || tt <= 0) continue;
+      const at = [N.o[0] + r[0] * tt, N.o[1] + r[1] * tt], dd = Math.hypot(at[0] - p[0], at[1] - p[1]);
+      if (dd <= tol) cands.push({ t: tt, d: dd, kind: 'on', p: at });
+    }
+    const s0 = snapPoint(p, others, { tol, from: N.o });
+    if (s0 && s0.kind !== 'free' && s0.kind !== 'angle' && s0.kind !== 'ortho') { const tt = tOf(s0.p); if (tt > 0) cands.push({ t: tt, d: Math.hypot(s0.p[0] - p[0], s0.p[1] - p[1]) + tol * 0.01, kind: s0.kind, p: [N.o[0] + N.d[0] * tt, N.o[1] + N.d[1] * tt] }); }
+    cands.sort((x, y) => x.d - y.d);
+    const best = cands[0], raw = tOf(p), step = ctx.round();
+    let th = best ? best.t : Math.round(raw / step) * step;
+    const lo = Math.max(TAPER_MIN, minThickness(w.assembly?.layers)), ok = th >= lo && th <= TAPER_MAX;
+    th = Math.min(TAPER_MAX, Math.max(lo, th));
+    th = Math.round(th * 10) / 10;
+    const ts = d.end === 'ta' ? th : (w.ts || w.t), te = d.end === 'tb' ? th : (w.te || w.t);
+    const at = [N.o[0] + N.d[0] * th, N.o[1] + N.d[1] * th];
+    return { a: w.a, b: w.b, taper: { ts, te }, by: th, held: !ok, snap: best ? { p: at, kind: best.kind } : null };
+  }
   /** 0.9 FX.22: the middle grip's move, square to the wall: other walls' points and parallel faces still catch it, else round steps. */
   function gripSquare(d, p) {
     const w = d.wall, ends = [w.a, w.b], joined = (x) => [x.a, x.b].some((q) => ends.some((r) => Math.hypot(q[0] - r[0], q[1] - r[1]) <= 1));
@@ -164,6 +203,7 @@ export function mountMuiOpenings(ctx) {
   function gripTyped(d) {
     const mm = parseLen(d.typed, S.units), w = d.wall, at = d.at;
     if (!Number.isFinite(mm)) { host.status(t('model.err.length'), true); return null; }
+    if (d.end === 'ta' || d.end === 'tb') return { a: w.a, b: w.b, taper: { ts: d.end === 'ta' ? mm : (w.ts || w.t), te: d.end === 'tb' ? mm : (w.te || w.t) }, by: mm };   // FX.1069: a typed thickness at that end
     if (!at) { host.status(t('model.grip.nodir'), true); return null; }
     if (d.end === 'mid' && at.plan) {
       if (!at.raw) { host.status(t('model.grip.nodir'), true); return null; }
@@ -178,6 +218,7 @@ export function mountMuiOpenings(ctx) {
     return d.end === 'a' ? { a: q, b: w.b } : { a: w.a, b: q };
   }
   function gripCommit(d, m) {
+    if (m.taper) { commit(changeWall(d.wall.guid, { taper: { ...m.taper, fix: taperedRow(d.wall, m.taper.ts, m.taper.te).fix } }), { label: t('model.wall'), verb: t('model.verb.changed'), select: [d.key] }); return; }   // FX.1069: one undo step; a thickness the type cannot take is refused with its message
     if (Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]) < 10) { host.status(t('model.err.short'), true); drawOverlay(); return; }
     if (d.end === 'bend') { commit(changeWall(d.wall.guid, { bulge: m.bulge }), { label: t('model.wall'), verb: t('model.verb.changed'), select: [d.key] }); return; }
     const meta = { label: t('model.wall'), verb: t('model.verb.moved'), select: [d.key] };

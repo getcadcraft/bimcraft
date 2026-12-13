@@ -16,7 +16,7 @@ import { ModelWriter } from './model-write.js';
 import { KINDS, MIN_MM, MAX_MM, paperMm } from './annoscale.js';
 import { annoStandard, setAnnoStandard, officeStandard } from './anno-scale-bim.js';
 import { readAnnoStandard, saveAnnoStandard } from './anno-standard.js';
-import { TAG_SHAPES, SECOND_KINDS, FORMULA_FIELDS, formulaOf, formulaProblem, secondText, tagStyle, setTagStyle, setTagProps, sameTagStyle } from './tag-style.js';   // MW.47: door and window tag shapes
+import { FRAME_SHAPES, TAG_SHAPES, SECOND_KINDS, FORMULA_FIELDS, formulaOf, formulaProblem, secondText, tagStyle, setTagStyle, setTagProps, sameTagStyle } from './tag-style.js';   // MW.47: door and window tag shapes
 import { readTagStyleW, saveTagStyle, propsFor } from './tag-style-store.js';
 import { readProjectDefs, tagField } from './tags.js';
 import { formulaWords } from './schedule-layouts.js';   // MW.564: the schedule's own words for a refused formula
@@ -63,19 +63,28 @@ export function mountAnnoScale(modelUi) {
       const FX = '@formula', curF = formulaOf(cur[kind].second);
       second.append(el('option', { value: FX, selected: curF !== null }, t('model.tagstyle.second.formula')));
       if (curF !== null) second.value = FX;
-      const fx = el('input', { className: 'form-control', type: 'text', maxLength: 500, value: curF || '', placeholder: 'width * height', 'data-tag-formula': kind, 'aria-label': t('model.tagstyle.formula.label') });
+      const fx = el('input', { className: 'form-control', type: 'text', maxLength: 500, value: curF || '', placeholder: 'width * height', 'data-tag-formula': kind, 'aria-label': t('model.tagstyle.formula.label') });   // i18n-ignore: example of the formula language: width and height are its field words
       const sample = el('p', { className: 'bc-muted', 'data-tag-formula-sample': kind, role: 'status' });
       const wrap = el('div', { className: 'bc-dlg-field', hidden: curF === null }, el('span', {}, t('model.tagstyle.formula.label')), fx, sample);
       const sync = () => {
         wrap.hidden = second.value !== FX;
         if (wrap.hidden) { sample.textContent = ''; return; }
         const bad = fx.value.trim() ? formulaProblem(fx.value) : { code: 'empty' };
-        sample.textContent = bad ? formulaWords(bad, t) : t('model.tagstyle.formula.sample', { v: secondText({ width: 900, height: 2100, sill: 0, mark: 'D1', typeName: 'Single' }, { second: 'f:' + fx.value.trim() }, projectUnits()) });
+        sample.textContent = bad ? formulaWords(bad, t) : t('model.tagstyle.formula.sample', { v: secondText({ width: 900, height: 2100, sill: 0, mark: 'D1', typeName: 'Single' }, { second: 'f:' + fx.value.trim() }, projectUnits()) });   // i18n-ignore: sample element data for the live formula sample
         sample.dataset.bad = bad ? '1' : '';
       };
       second.addEventListener('change', sync); fx.addEventListener('input', sync); sync();
       pick.set(kind, { shape, second, fx, FX, sample });
       return el('div', { className: 'bc-pv-grid' }, el('label', { className: 'bc-dlg-field' }, el('span', {}, t('model.tagstyle.' + kind)), shape), el('label', { className: 'bc-dlg-field' }, el('span', {}, t('model.tagstyle.secondline')), second), wrap);
+    });
+    // MW.638: room and area tags: a frame, and for rooms a second line for every tag (the tag's own choice when left alone)
+    const roomPick = new Map();
+    const roomRows = ['room', 'area'].map((kind) => {
+      const shape = el('select', { className: 'form-select', 'data-tag-shape': kind }, ...FRAME_SHAPES.map((v) => el('option', { value: v, selected: cur[kind].shape === v }, t('model.tagstyle.shape.' + v))));
+      const second = kind === 'room' ? el('select', { className: 'form-select', 'data-tag-second': kind }, ...['', 'area', 'size', 'both', 'none'].map((v) => el('option', { value: v, selected: cur.room.second === v }, t(v ? 'spaces.tag.lines.' + v : 'model.tagstyle.second.own')))) : null;
+      if (second && cur.room.second.startsWith('f:')) second.append(el('option', { value: cur.room.second, selected: true }, t('model.tagstyle.second.formula')));
+      roomPick.set(kind, { shape, second });
+      return el('div', { className: 'bc-pv-grid' }, el('label', { className: 'bc-dlg-field' }, el('span', {}, t('model.tagstyle.' + kind)), shape), second ? el('label', { className: 'bc-dlg-field' }, el('span', {}, t('model.tagstyle.secondline')), second) : null);
     });
     const err = el('p', { className: 'bc-input-err', role: 'alert' });
     const btn = (value, label, attrs = {}, primary = false) => el('button', { type: 'submit', className: (primary ? 'btn-plot' : 'btn-line') + ' btn-sm-cc', value, ...attrs }, label);
@@ -83,7 +92,7 @@ export function mountAnnoScale(modelUi) {
     const dlg = el('dialog', { className: 'bc-dialog', 'aria-labelledby': 'bc-anno-h', 'data-anno-dialog': '' },
       el('form', { method: 'dialog', noValidate: true }, el('h2', { className: 'bc-h', id: 'bc-anno-h' }, t('model.anno.title')),
         el('p', {}, t('model.anno.lede')), el('div', { className: 'bc-pv-grid' }, ...rows), el('p', { className: 'bc-muted' }, t('model.anno.note')),
-        el('h3', { className: 'bc-h' }, t('model.tagstyle.h')), ...tagRows, el('p', { className: 'bc-muted' }, t('model.tagstyle.note')), err,
+        el('h3', { className: 'bc-h' }, t('model.tagstyle.h')), ...tagRows, el('h3', { className: 'bc-h' }, t('model.tagstyle.roomh')), ...roomRows, el('p', { className: 'bc-muted' }, t('model.tagstyle.note')), err,
         el('p', { className: 'bc-lib-actions' }, btn('ok', t('model.anno.ok'), { 'data-anno-ok': '' }, true), hasOffice ? btn('office', t('model.anno.office'), { 'data-anno-office': '' }) : null, pk ? btn('pack', t('model.anno.pack'), { 'data-anno-pack': '', title: packNote(pk, t) }) : null, btn('own', t('model.anno.own'), { 'data-anno-own': '' }), btn('cancel', t('model.gp.cancel')))));
     dlg.querySelector('form').addEventListener('submit', (e) => {
       const v = e.submitter?.value;
@@ -104,7 +113,8 @@ export function mountAnnoScale(modelUi) {
         const p = pick.get(k);
         if (p.second.value === p.FX && (!p.fx.value.trim() || formulaProblem(p.fx.value))) { e.preventDefault(); err.textContent = t('model.tagstyle.formula.bad', { why: p.sample.textContent }); p.fx.focus(); return; }
       }
-      const next = { door: { shape: pick.get('door').shape.value, second: secondOf('door') }, window: { shape: pick.get('window').shape.value, second: secondOf('window') } };
+      const next = { door: { shape: pick.get('door').shape.value, second: secondOf('door') }, window: { shape: pick.get('window').shape.value, second: secondOf('window') },
+        room: { shape: roomPick.get('room').shape.value, second: roomPick.get('room').second.value }, area: { shape: roomPick.get('area').shape.value, second: '' } };
       const why = save(heights) || (sameTagStyle(next, tagStyle()) ? null : saveStyle(next));
       if (why) { e.preventDefault(); err.textContent = why; return; }
       A.host.status(t('model.anno.saved'));

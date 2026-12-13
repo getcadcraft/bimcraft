@@ -15,6 +15,7 @@
  *   bcGeoCrs  the system Measure › Location gives latitude and longitude in (0.5 WL.4): WGS 84, the file's own datum, or
  *             one of a few common geographic systems (EPSG codes); 0.8 D8.9: "Choose another system…" adds any EPSG system,
  *             UTM zone or one of the person's own as one more option                         default WGS 84
+ *   bcWheel2d  the mouse wheel in 2D views: auto (a trackpad swipe pans) / zoom (always zoom at the pointer; m-2739)   default auto
  *   bcPlanDrag  with Select, a left drag on empty plan: pan / window or crossing pick (m-1711)   default pan
  *   bcSpelling  Check spelling as I type: the browser's underlines in boxes for words (MW.404; spelling.js, localStorage bimcraft.spelling)   default on
  *   bcIfcx    IFC5 alpha (IFCX) lab option: Open .ifcx and Export (0.9 SU.882)   default off
@@ -81,6 +82,12 @@
   <label class="shell-check"><input type="checkbox" name="bcWallLodSketch" checked> <?= Lang::e('eltype.set.sketch') ?></label>
   <p class="shell-hint-text"><?= Lang::e('eltype.set.sketch.hint') ?></p>
 </fieldset>
+<?php /* FX.1078 (mep/system-fit.js; localStorage bimcraft.mep): only like joins like for pipes and ducts */ ?>
+<fieldset data-sec-group="model" class="shell-set" data-mep-settings>
+  <legend><?= Lang::e('mep.fit.set.legend') ?></legend>
+  <label class="shell-check"><input type="checkbox" data-mep-joinany> <?= Lang::e('mep.fit.setting') ?></label>
+  <p class="shell-hint-text"><?= Lang::e('mep.fit.setting.hint') ?></p>
+</fieldset>
 <?php /* 0.12.2 FX.718 (snap-settings-ui.js; localStorage bimcraft.snap, and the Studio's cc-snap-studio): what the pointer snaps to in the plan, one list for every tool */ ?>
 <fieldset data-sec-group="model" class="shell-set bc-set-wide" data-snap-settings>
   <legend><?= Lang::e('snap.set.legend') ?></legend>
@@ -127,6 +134,15 @@
     <label><input type="radio" name="bcPlanDrag" value="select"> <i class="bi bi-bounding-box" aria-hidden="true"></i> <?= Lang::e('set.plandrag.select') ?></label>
   </div>
   <p class="shell-hint-text"><?= Lang::e('set.plandrag.hint') ?></p>
+</fieldset>
+<?php /* m-2739 (Ivo, 2026-12-12): a mouse whose wheel scrolls smoothly looks like a trackpad and pans; this makes the wheel zoom like CadCraft */ ?>
+<fieldset data-sec-group="model" class="shell-set">
+  <legend><?= Lang::e('set.wheel2d') ?></legend>
+  <div class="shell-seg" role="radiogroup" aria-label="<?= Lang::e('set.wheel2d') ?>">
+    <label><input type="radio" name="bcWheel2d" value="auto"> <i class="bi bi-magic" aria-hidden="true"></i> <?= Lang::e('set.wheel2d.auto') ?></label>
+    <label><input type="radio" name="bcWheel2d" value="zoom"> <i class="bi bi-zoom-in" aria-hidden="true"></i> <?= Lang::e('set.wheel2d.zoom') ?></label>
+  </div>
+  <p class="shell-hint-text"><?= Lang::e('set.wheel2d.hint') ?></p>
 </fieldset>
 <?php /* MW.404: the spelling switch lives in spelling.js (localStorage bimcraft.spelling, on to start); bimcraft.js wires the change */ ?>
 <fieldset data-sec-group="model" class="shell-set" data-bc-spell-settings>

@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "La manguera {tag} no tiene presión de trabajo; no se hizo la comprobación de presión nominal.",
   "fp3d.hose.overRated": "La manguera {tag} trabaja a {work} bar, por encima de su presión nominal de {rated} bar.",
   "fp3d.hose.stroke": "La manguera {tag} falla con el cilindro en {where}: {why}.",
+  "fp3d.hose.strokebtn": "Comprobar carrera",
+  "fp3d.hose.stroketip": "Compruebe esta manguera con el cilindro replegado, a mitad de recorrido y completamente extendido.",
   "fp3d.hose.tooShort": "La manguera {tag} es demasiado corta para llegar: la longitud mínima es {need} mm y se pidieron {have} mm.",
   "fp3d.hose.twist": "La manguera {tag} está torcida: los dos racores de extremo están girados {angle} grados entre sí alrededor de la manguera.",
   "fp3d.hose.unknownFitting": "El racor de extremo «{id}» no está en la tabla.",

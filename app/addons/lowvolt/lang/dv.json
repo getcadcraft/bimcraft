@@ -189,6 +189,7 @@
   "lowvolt.read.none": "ސްޓޭންޑާޑާ ޗެކް ނުކުރެވުނު",
   "lowvolt.read.secondary": "ސްޓޭންޑާޑުގައި ނޫން، އެކަން ކިޔާ ޕޭޕަރެއްގައި ކިޔެވުނު",
   "lowvolt.read.primary": "ސްޓޭންޑާޑުގައި ކިޔެވުނު",
+  "lowvolt.read.standard": "ސްޓޭންޑާޑުގައި ކިޔެވުނު",
   "lowvolt.col.board": "ބޯޑު",
   "lowvolt.col.number": "ނަންބަރު",
   "lowvolt.col.name": "ސަރކިޓް",

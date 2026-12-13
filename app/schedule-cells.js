@@ -18,6 +18,7 @@ import { op, changeOpening, changeDerived, snapshotModel } from './model-ops.js'
 import { ids as idsOf, val } from './ifc-util.js';
 import { parseLen, fmtLen } from './model-units.js';
 import { propReader, ALIASES } from './schedule-layouts.js';
+import { writeLoadBearingIn } from './load-bearing.js';   // MW.623
 
 const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
 const tidy = (s) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 255);
@@ -144,6 +145,8 @@ function ownCopy(w, id, def) {
   return copy;
 }
 export function writeProperty(w, id, { name, value, hint = null, yes = 'Yes', no = 'No' }) {
+  // MW.623: the Load-bearing column writes the tick by load-bearing.js's rules (an own value only when it differs from the type's default)
+  if (norm(String(name).slice(String(name).lastIndexOf('.') + 1)) === 'loadbearing' && writeLoadBearingIn(w, id, (() => { const b = booleanOf(value, yes, no); if (b === null) throw fail('ifcedit.err.yesno'); return b; })())) return 'LoadBearing';
   const dot = String(name).lastIndexOf('.'), setName = dot > 0 ? norm(String(name).slice(0, dot)) : null, want = norm(dot > 0 ? String(name).slice(dot + 1) : name);
   const words = ALIASES[want] || [want];
   const typed = (type) => {

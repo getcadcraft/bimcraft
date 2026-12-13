@@ -59,3 +59,5 @@ Choose {{ui:Develop}} on an option. It becomes levels (added up to its number of
 - Keeping an option never adds levels; developing one does.
 - To set an option against your own build, sale and rent rates, choose {{ui:Appraisal}} on its row: see [Development appraisal](topic:development-appraisal).
 - An assistant can list the kept options, keep one, make one current, rename, develop or remove it.
+- {{ui:Push and pull}} on a row moves a roof, floor or side face by a typed distance and pulls a block out of part of a side face: see [Develop a mass](topic:develop-a-mass).
+- For alternatives of walls, doors and other elements inside a building, see [Design options](topic:design-options).

@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "Hos {tag} tiada tekanan kerja; semakan kadar tidak dibuat.",
   "fp3d.hose.overRated": "Hos {tag} beroperasi pada {work} bar, melebihi kadar {rated} bar.",
   "fp3d.hose.stroke": "Hos {tag} gagal apabila silinder berada di {where}: {why}.",
+  "fp3d.hose.strokebtn": "Semak lejang",
+  "fp3d.hose.stroketip": "Semak hos ini dengan silinder ditarik balik, separuh dilanjutkan dan dilanjutkan sepenuhnya.",
   "fp3d.hose.tooShort": "Hos {tag} terlalu pendek untuk sampai: panjang terpendek ialah {need} mm dan {have} mm diminta.",
   "fp3d.hose.twist": "Hos {tag} terpiuh: kedua-dua penyambung hujung dipusingkan {angle} darjah antara satu sama lain sekeliling hos.",
   "fp3d.hose.unknownFitting": "Penyambung hujung \"{id}\" tiada dalam jadual.",

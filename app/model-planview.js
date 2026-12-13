@@ -39,7 +39,7 @@ import { paleMix } from './link-look.js';   // MW.322: a linked model's pale loo
  */
 import { PHASE_PLAN } from './phase-pens.js';   // 0.8 EG.59: the plan's phase pens
 import { PadDetector } from './wheel-pad.js';   // 0.8 D7.56 (CadCraft's copy, byte-identical): a trackpad's two-finger swipe pans
-import { panButton, wheelFactor } from './input-mouse.js';   // 0.5 IP.1: buttons and wheel from the input profile
+import { panButton, wheelFactor, wheelAlwaysZoom } from './input-mouse.js';   // 0.5 IP.1: buttons and wheel from the input profile
 import { pointInRing as inPoly } from './geom2d.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 import { lookFill } from './looks.js';   // MW.63: the look's colour for an element
 import { turnPt, unturnPt, turnMatrix, northArrow, setActiveTurn } from './plan-turn.js';   // MW.246: a view turned on the page
@@ -170,7 +170,7 @@ export class PlanView {
     const pad = new PadDetector();
     c.addEventListener('wheel', (e) => {
       e.preventDefault();
-      if (pad.isSwipe(e)) { this.userMoved = true; this.cx += e.deltaX / this.scale; this.cy -= e.deltaY / this.scale; this.render(); return; }   // D7.56: two fingers pan, a pinch and a mouse wheel zoom
+      if (!wheelAlwaysZoom() && pad.isSwipe(e)) { this.userMoved = true; this.cx += e.deltaX / this.scale; this.cy -= e.deltaY / this.scale; this.render(); return; }   // D7.56: two fingers pan, a pinch and a mouse wheel zoom
       const r = c.getBoundingClientRect();
       this.zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015) * (e.ctrlKey ? 1 : wheelFactor())));
     }, { passive: false });
@@ -302,7 +302,7 @@ export class PlanView {
     const g = this.ctx, C = this.colors(), dpr = this.dpr || 1;
     // MW.77: Annotations only, faded: the model pass is drawn in one light grey; annotations keep their own inks (inkA, ink2A)
     const inkA = C['--ink'] || '#111', ink2A = C['--ink-2'] || '#666', fadeM = this.scene.annoOnly === 'fade' ? FADE_GREY : null;
-    const ink = fadeM || inkA, ink2 = fadeM || ink2A, line = C['--line'] || '#ccc', sheet = C['--sheet'] || '#fff', action = C['--action'] || '#2563eb';
+    const ink = fadeM || this.scene.inkColor || inkA, ink2 = fadeM || this.scene.inkColor || ink2A, line = C['--line'] || '#ccc', sheet = this.scene.paperColor || C['--sheet'] || '#fff', action = C['--action'] || '#2563eb';
     const poche = fadeM || C['--poche'] || C['--line'] || '#bbb';
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.fillStyle = sheet; g.fillRect(0, 0, this.w, this.h2);
@@ -356,7 +356,7 @@ export class PlanView {
       if (b.weld) continue;
       const ll = b.ll;   // MW.322: a linked model's look in this view (link-look.js): pale, one color, its own pen
       if (ll) { g.strokeStyle = ll.pale ? paleMix(ink2A, sheet, 0.7) : ll.color || ink2; g.lineWidth = ll.mm ? Math.max(0.5, ll.mm * 3.5) : 1; g.globalAlpha = ll.pale ? 1 : 0.7; segs(b.segs); g.lineWidth = 1; g.globalAlpha = 0.7; continue; }
-      g.strokeStyle = sel(b.key) ? action : ink2; segs(b.segs);
+      g.strokeStyle = sel(b.key) ? action : b.ht ? FADE_GREY : ink2; if (b.seeAlpha != null) g.globalAlpha = 0.7 * b.seeAlpha; segs(b.segs); g.globalAlpha = 0.7;   // MW.486
     }
     for (const b of this.scene.below) {   // 0.13 FX.884: a drawing underlay's points, a small cross each
       if (!b.pts?.length) continue;
@@ -373,19 +373,23 @@ export class PlanView {
     this.drawGridLines(g, C, S);   // 0.6 DF.16: grid lines under everything, their bubbles on top
     // rooms: a faint fill and the label
     for (const r of this.scene.rooms || []) {
-      if (r.poly) { path(r.poly); g.fillStyle = sel(r.key) ? action : (C['--layer-blue'] || action); g.globalAlpha = sel(r.key) ? 0.16 : 0.06; g.fill(); g.globalAlpha = 1; }
+      if (r.poly) {
+        const sc = lg && lg.kind === 'scale' ? lg.colorOf.get(r.key) : null;   // MW.350: the number scale fills the rooms
+        path(r.poly); g.fillStyle = sc || (sel(r.key) ? action : (C['--layer-blue'] || action)); g.globalAlpha = sc ? 0.85 : sel(r.key) ? 0.16 : 0.06; g.fill(); g.globalAlpha = 1;
+      }
     }
     // cut elements from other programs (or the library): filled loops, outlines
     for (const c of this.scene.cut) {
       if (c.faded) { g.strokeStyle = FADE_GREY; g.lineWidth = 1; segs(c.segs || []); continue; }   // MW.314: Structure view, fade others: thin grey, no fill
-      const lk = sel(c.key) ? null : look(c.key); g.fillStyle = sel(c.key) ? action : lk || poche; g.globalAlpha = sel(c.key) ? 0.35 : lk ? 1 : 0.8;
+      const lk = sel(c.key) ? null : look(c.key); g.fillStyle = sel(c.key) ? action : c.ht ? FADE_GREY : lk || poche; g.globalAlpha = (sel(c.key) ? 0.35 : lk ? 1 : 0.8) * (c.seeAlpha ?? 1);   // MW.486: halftone / see-through in this view
       if (c.loops?.length) { g.beginPath(); for (const l of c.loops) { for (let i = 0; i < l.length; i += 2) { const s = S([l[i], l[i + 1]]); if (i) g.lineTo(s.x, s.y); else g.moveTo(s.x, s.y); } g.closePath(); } g.fill('evenodd'); }
       g.globalAlpha = 1;
       // 0.9 D8.12-B: a view's pen override on a cut element (any category): its weight, line and colour
-      g.strokeStyle = sel(c.key) || hov(c.key) ? action : (c.pen?.color && C[c.pen.color]) || ink; g.lineWidth = c.pen?.w || 1.5;
+      g.strokeStyle = sel(c.key) || hov(c.key) ? action : c.ht ? FADE_GREY : (c.pen?.color && (c.pen.color[0] === '#' ? c.pen.color : C[c.pen.color])) || ink; g.lineWidth = c.pen?.w || 1.5;
+      if (c.seeAlpha != null) g.globalAlpha = c.seeAlpha;
       if (c.pen?.dash && c.pen.dash !== 'solid') g.setLineDash(c.pen.dash === 'dash' ? [8, 4] : [2, 3]);
       if (HD) this.strokeHandSegs(g, S, c.segs); else segs(c.segs);
-      g.setLineDash([]);
+      g.setLineDash([]); g.globalAlpha = 1;
     }
     // 0.14: weld lines on top of the cut parts they join, in their own color
     for (const b of [...this.scene.below, ...(this.scene.above || [])]) {
@@ -409,6 +413,11 @@ export class PlanView {
     const joint = !!this.scene.wallEdges;
     for (const w of this.scene.walls) {
       if (w.faded) { g.strokeStyle = FADE_GREY; g.lineWidth = 1; for (const p of w.pieces || [w.poly]) { path(p); g.stroke(); } continue; }   // MW.314
+      if (w.ht || w.seeAlpha != null) {   // MW.486: halftone (the shared light gray) or see-through (fill and line fainter); flat, without layers
+        g.globalAlpha = w.seeAlpha ?? 1;
+        for (const p of w.pieces || [w.poly]) { path(p); g.fillStyle = sel(w.key) ? action : w.ht ? FADE_GREY : poche; g.fill(); g.strokeStyle = sel(w.key) || hov(w.key) ? action : w.ht ? FADE_GREY : ink; g.lineWidth = 1.75; g.stroke(); }
+        g.globalAlpha = 1; continue;
+      }
       const wl = sel(w.key) ? null : look(w.key);   // a look on: one colour for the wall, the layers' own fills give way
       const layers = () => {
         for (const it of layerPrimitives(w)) {
@@ -443,16 +452,16 @@ export class PlanView {
     // 0.8 SU.1055: a view's pen override on a wall (weight, dash, colour token): its outline again in that pen, over the common one
     for (const w of this.scene.walls) {
       if (!w.pen) continue;
-      g.strokeStyle = (w.pen.color && C[w.pen.color]) || ink; g.lineWidth = w.pen.w || 1.75; g.setLineDash(w.pen.dash === 'dash' ? [8, 4] : w.pen.dash === 'dot' ? [2, 3] : []);
+      g.strokeStyle = (w.pen.color && (w.pen.color[0] === '#' ? w.pen.color : C[w.pen.color])) || ink; g.lineWidth = w.pen.w || 1.75; g.setLineDash(w.pen.dash === 'dash' ? [8, 4] : w.pen.dash === 'dot' ? [2, 3] : []);
       for (const p of w.pieces || [w.poly]) { if (HD) this.strokeHand(g, S, [p], true); else { path(p); g.stroke(); } }
       g.setLineDash([]);
     }
     // doors and windows
-    for (const s of this.scene.symbols) this.drawSymbol(g, s, sel(s.key) || hov(s.key) ? action : s.faded ? FADE_GREY : (s.color && C[s.color]) || (s.mark || s.callout ? inkA : ink), S);   // s.color: a token name (0.6 DF.29)
+    for (const s of this.scene.symbols) { if (s.seeAlpha != null) g.globalAlpha = s.seeAlpha; this.drawSymbol(g, s, sel(s.key) || hov(s.key) ? action : s.faded || s.ht ? FADE_GREY : (s.color && (s.color[0] === '#' ? s.color : C[s.color])) || (s.mark || s.callout ? inkA : ink), S); g.globalAlpha = 1; }   // s.color: a token name (0.6 DF.29); MW.486: see-through
     this.drawDrafting(g, C, S, sel, hov);   // 0.6 DC.117 (d)
     // dimensions
     g.font = '600 11px system-ui, sans-serif';
-    for (const d of this.scene.dims || []) this.drawDim(g, d, d.key && (this.selection.has(d.key) || this.hover === d.key) ? action : (d.pen?.color && C[d.pen.color]) || ink2A, S);   // 0.9 D8.12-B: a dimension pen's colour
+    for (const d of this.scene.dims || []) this.drawDim(g, d, d.key && (this.selection.has(d.key) || this.hover === d.key) ? action : (d.pen?.color && (d.pen.color[0] === '#' ? d.pen.color : C[d.pen.color])) || ink2A, S);   // 0.9 D8.12-B: a dimension pen's colour
     this.drawAnnos(g, this.scene.annos || [], (a) => (a.key && (this.selection.has(a.key) || this.hover === a.key) ? action : ink2A), S);   // FX.717
     // room labels on top
     g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -460,12 +469,12 @@ export class PlanView {
       if (!r.at || !r.label) continue;
       const s = S(r.at);
       const p0 = this.annoPx('room', 12), p1 = this.annoPx('tag', 11);   // 0.10 BK.10: at the view's scale the label is its printed size
-      r.label.forEach((t, i) => { g.font = (i ? '500 ' + p1 + 'px ' : '700 ' + p0 + 'px ') + 'system-ui, sans-serif'; g.fillStyle = sel(r.key) ? action : inkA; g.fillText(t, s.x, s.y + (i - (r.label.length - 1) / 2) * p0 * 1.25); });
+      r.label.forEach((t, i) => { g.font = (i ? '500 ' + p1 + 'px ' : '700 ' + p0 + 'px ') + 'system-ui, sans-serif'; g.fillStyle = sel(r.key) ? action : this.scene.inkColor || inkA; g.fillText(t, s.x, s.y + (i - (r.label.length - 1) / 2) * p0 * 1.25); });
     }
     this.drawGridBubbles(g, C, S);
     this.drawCrop(g, sheet, ink2, S);
     this.drawMarkers(g, C, S);
-    this.drawNorth(g, inkA, sheet);
+    this.drawNorth(g, this.scene.inkColor || inkA, sheet);
     this.drawOverlay(g, { ink, ink2, action, poche }, S, path);
   }
   /** MW.69: the current pen's stroke as a hand-drawn polygon / polyline (model points); a second pass lighter. */
@@ -498,7 +507,7 @@ export class PlanView {
     const fadeM = this.scene.annoOnly === 'fade' ? FADE_GREY : null;   // MW.77: detail lines are drawn with the model
     const ink = C['--ink'] || '#111', action = C['--action'] || '#2563eb';
     for (const d of list) {
-      const col = sel(d.key) || hov(d.key) ? action : fadeM || (d.pen?.color && C[d.pen.color]) || ink;   // 0.9 D8.12-B: a drafting pen
+      const col = sel(d.key) || hov(d.key) ? action : fadeM || (d.pen?.color && (d.pen.color[0] === '#' ? d.pen.color : C[d.pen.color])) || ink;   // 0.9 D8.12-B: a drafting pen
       if (d.solid && d.rings) { g.beginPath(); for (const r of d.rings) r.forEach((q, i) => { const s = S(q); if (i) g.lineTo(s.x, s.y); else g.moveTo(s.x, s.y); }); g.closePath(); g.fillStyle = col; g.globalAlpha = 0.35; g.fill('evenodd'); g.globalAlpha = 1; }
       if (d.mask) { g.beginPath(); for (const r of d.rings) r.forEach((q, i) => { const s = S(q); if (i) g.lineTo(s.x, s.y); else g.moveTo(s.x, s.y); }); g.closePath(); g.fillStyle = C['--sheet'] || '#fff'; g.fill('evenodd'); }   // MW.236: a masking region, the paper colour
       if (d.noEdge && !sel(d.key) && !hov(d.key)) continue;

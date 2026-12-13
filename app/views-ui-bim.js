@@ -54,7 +54,7 @@ export function mountViews(o) {
   function save(next, label) {
     const ed = o.editor();
     if (!ed) return false;
-    ed.modelChange(writeViewsOp(next), { label, verb: t('views.verb') });
+    ed.modelChange(writeViewsOp(next), { label, verb: t('views.verb'), keepLock: true });
     o.afterEdit();
     return true;
   }
@@ -262,6 +262,8 @@ export function mountViews(o) {
       const crop = o.crop?.get();   // 0.14: the point cloud's crop box goes with the view (null = none made; undefined = no cloud open: keep what the view had)
       if (crop) cam.crop = crop; else if (crop === undefined && at >= 0 && s.views[at].crop) cam.crop = s.views[at].crop;
       const ph = o.phase?.get(); if (ph && ph !== 'all') cam.phase = ph;   // 0.14 MW.548: the view keeps the phase view the Phases section shows
+      const ex = o.explode?.get(); if (ex && ex.pct > 0) cam.explode = ex;   // 0.14 MW.346: the view keeps the exploded view (slider, gap, choices)
+      const lk = o.look?.get(); if (lk && lk.look !== undefined) { cam.look = lk.look; cam.time = lk.time; }   // 0.14 MW.353: the view keeps the look and the time of day
       const list = s.views.slice(); if (at >= 0) list[at] = cam; else list.push(cam);
       if (save({ views: list, walks: s.walks }, name)) o.status(t(at >= 0 ? 'views.updated' : 'views.saved', { name }), false, true);
       renderPanel();
@@ -281,7 +283,7 @@ export function mountViews(o) {
     const ic = (cls, label, fn, data) => { const b = el('button', { type: 'button', className: 'btn-line btn-sm-cc bc-ic', title: label, 'aria-label': label, dataset: data || {} }, icon(cls)); b.addEventListener('click', fn); return b; };
     const list = el('ul', { dataset: { viewList: '' } }, views.map((vw, i) => {
       const go = el('button', { type: 'button', className: 'btn-line btn-sm-cc bc-views-go', dataset: { viewGo: String(i) } }, vw.name);
-      go.addEventListener('click', () => { stopPlaying(); if (vw.crop) o.crop?.set(vw.crop); o.phase?.set(vw.phase || 'all'); goTo(vw); o.status(t('views.shown', { name: vw.name }), false, true); });
+      go.addEventListener('click', () => { stopPlaying(); if (vw.crop) o.crop?.set(vw.crop); o.phase?.set(vw.phase || 'all'); o.explode?.set(vw.explode || null); o.look?.set(vw.look || 'shaded', vw.time); goTo(vw); o.status(t('views.shown', { name: vw.name }), false, true); });
       return el('li', { dataset: { viewRow: String(i) } }, go,
         ic('bi-arrow-up', t('views.up'), () => move(i, -1)), ic('bi-arrow-down', t('views.down'), () => move(i, 1)),
         ic('bi-pencil', t('views.rename'), () => rename(i)), ic('bi-trash', t('views.delete'), () => del(i), { viewDelete: String(i) }));
@@ -308,6 +310,18 @@ export function mountViews(o) {
   const onKey = (e) => { if (e.key === 'Escape' && playing) { e.preventDefault(); stopPlaying(); } };
   const api = {
     isOpen: () => !!panel,
+    /** 0.14 MW.390: save the 3D view as it is now under this name (one undo step, as Save does); a name in use is made unique. → the name, or null. */
+    saveCurrent(name) {
+      const s = state();
+      let nm = cleanName(name) || t('views.default', { n: s.views.length + 1 }), k = 1;
+      const base = nm;
+      while (s.views.some((x) => x.name === nm)) nm = cleanName(base + ' ' + (++k));
+      const cam = { name: nm, ...capture() };
+      const lk = o.look?.get(); if (lk && lk.look !== undefined) { cam.look = lk.look; cam.time = lk.time; }
+      const done = save({ views: [...s.views, cam], walks: s.walks }, nm);
+      if (done && panel) renderPanel();
+      return done ? nm : null;
+    },
     refresh: () => renderPanel(),
     open() {
       if (panel) return;

@@ -3,6 +3,7 @@
   "@name": "Norsk bokmål",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Chitubox CBDDLP og CTB (versjon 2 til 5)",
+  "open": "Chitubox CBDDLP- og CTB-filer",
   "opt.aa": "Kantutjevningsnivåer",
   "opt.aa.1": "1 (ingen)",
   "opt.aa.2": "2",

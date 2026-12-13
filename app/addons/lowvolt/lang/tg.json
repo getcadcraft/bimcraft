@@ -189,6 +189,7 @@
   "lowvolt.read.none": "бо стандарт санҷида нашудааст",
   "lowvolt.read.secondary": "аз коғазе хонда шудааст, ки онро иқтибос меорад, на аз стандарт",
   "lowvolt.read.primary": "аз стандарт хонда шудааст",
+  "lowvolt.read.standard": "аз стандарт хонда шудааст",
   "lowvolt.col.board": "Тахта",
   "lowvolt.col.number": "№",
   "lowvolt.col.name": "Занҷир",

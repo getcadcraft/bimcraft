@@ -18,6 +18,7 @@ import { offSquare } from './wall-square.js';
 import { fmtLen } from './model-units.js';
 import { openingType, openingTypeName } from './opening-types.js';
 import { typeName } from './model-walls.js';
+import { thicknessText } from './wall-taper.js';   // FX.1069
 
 const SKEW_MIN = 0.05;   // degrees: below this a wall reads as straight (drawing and solver noise)
 
@@ -42,7 +43,7 @@ export function infoFor(hit, ctx) {
   const w = (ctx.walls || []).find((x) => keyBase + x.id === hit.key);
   if (w) {
     const s = wallShape(ctx.walls, w);
-    return { key: hit.key, title: title(t('model.wall'), ctx.wallName(w)), lines: [levelLine(w.storey), t('rollover.wall.size', { len: len(w.len), t: len(w.t) }),
+    return { key: hit.key, title: title(t('model.wall'), ctx.wallName(w)), lines: [levelLine(w.storey), t('rollover.wall.size', { len: len(w.len), t: w.ts ? thicknessText(w, len) : len(w.t) }),
       s.kind === 'curved' ? t('rollover.wall.curved') : s.kind === 'skew' ? t('rollover.wall.skew', { deg: s.deg }) : t('rollover.wall.straight')].filter(Boolean) };
   }
   const o = (ctx.openings || []).find((x) => keyBase + x.id === hit.key);

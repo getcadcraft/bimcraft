@@ -58,3 +58,7 @@ If you open DWGs in AutoCAD or a DWG viewer:
 - **Your mouse habits.** Orbit is the left button, not Shift and the middle button, unless you pick the {{ui:BIM ribbon}} menu style or set the buttons yourself in [Menus, keys and mouse](topic:menus-keys-and-mouse).
 
 See [What is not built yet](topic:not-built-yet) for what to use instead today.
+
+## Typing the word you know
+
+In Find a command ({{key:Ctrl+K}}) type the word you already know from your old program, for example "boolean union" or "push pull"; the matching command is listed with the word that matched. Reading another program's shortcut or alias file is not built.

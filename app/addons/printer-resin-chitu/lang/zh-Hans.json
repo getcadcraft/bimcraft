@@ -3,6 +3,7 @@
   "@name": "简体中文",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Chitubox CBDDLP 和 CTB（版本2至5）",
+  "open": "Chitubox CBDDLP和CTB文件",
   "opt.aa": "边缘平滑级别",
   "opt.aa.1": "1（无）",
   "opt.aa.2": "2",

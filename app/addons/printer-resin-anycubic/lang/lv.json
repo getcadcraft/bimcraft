@@ -3,6 +3,7 @@
   "@name": "Latviešu",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX un PWS",
+  "open": "Anycubic PWMX un PWS faili",
   "opt.flip": "Atspoguļot attēlu",
   "opt.flip.off": "Nē",
   "opt.flip.on": "Jā, no kreisās uz labo",

@@ -189,6 +189,7 @@
   "lowvolt.read.none": "не перевірено за стандартом",
   "lowvolt.read.secondary": "взято з публікації, що його наводить, а не зі стандарту",
   "lowvolt.read.primary": "взято зі стандарту",
+  "lowvolt.read.standard": "взято зі стандарту",
   "lowvolt.col.board": "Щит",
   "lowvolt.col.number": "№",
   "lowvolt.col.name": "Коло",

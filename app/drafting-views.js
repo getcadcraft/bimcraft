@@ -101,7 +101,7 @@ export function deleteDraftingView(id) {
 }
 
 // ------------------------------------------------------------------------------------------------ taking items with us
-const itemSpec = (d) => ({ kind: d.kind, pts: d.pts, closed: d.closed, holes: d.holes, pattern: d.pattern, scale: d.scale, ...(d.center ? { center: d.center, radius: d.radius, a0: d.a0, a1: d.a1 } : {}), ...(d.kind === 'mask' ? { edge: d.edge } : {}), order: d.order });
+const itemSpec = (d) => ({ kind: d.kind, pts: d.pts, closed: d.closed, holes: d.holes, pattern: d.pattern, scale: d.scale, ...(d.center ? { center: d.center, radius: d.radius, a0: d.a0, a1: d.a1 } : {}), ...(d.kind === 'mask' ? { edge: d.edge } : {}), ...(d.kind === 'piece' ? { piece: d.piece, x: d.x, y: d.y, angle: d.angle, mirror: d.mirror } : {}), order: d.order });   // MW.562: a placed piece goes along inside this project
 const xy = (p) => (Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]) ? [p[0], p[1]] : null);
 /**
  * An annotation as it can live in a drafting view: every point it took from the model becomes the plain point it stands at now.
@@ -133,7 +133,9 @@ export function packViews(w, idList) {
   return idList.map((id) => views.find((v) => v.id === id)).filter(Boolean).map((v) => {
     const key = draftingKey(v.id);
     // a pen for single elements names them by this file's GlobalIds: only pens by category go along
-    return { name: v.name, scale: v.scale, ...gather(w, drafting.filter((d) => d.view === key), annos.filter((a) => a.view === key)), pens: (pens.get(key) || []).filter((o) => o.scope?.by === 'category') };
+    // MW.562: a placed detail piece names a piece of THIS project: it does not go to another file
+    const g = gather(w, drafting.filter((d) => d.view === key), annos.filter((a) => a.view === key)), plain = g.items.filter((s) => s.kind !== 'piece');
+    return { name: v.name, scale: v.scale, ...g, items: plain, skipped: g.skipped + (g.items.length - plain.length), pens: (pens.get(key) || []).filter((o) => o.scope?.by === 'category') };
   });
 }
 /** Write packed items into a view of this file (inside an op). `keepOrder` = false puts them above what is there. */

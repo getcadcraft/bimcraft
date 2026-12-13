@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "לצינור {tag} אין לחץ עבודה; בדיקת הדירוג לא בוצעה.",
   "fp3d.hose.overRated": "הצינור {tag} עובד ב-{work} bar, מעל הדירוג שלו של {rated} bar.",
   "fp3d.hose.stroke": "הצינור {tag} נכשל כשהצילינדר נמצא ב-{where}: {why}.",
+  "fp3d.hose.strokebtn": "בדיקת מהלך",
+  "fp3d.hose.stroketip": "בדקו צינור גמיש זה כשהצילינדר מכווץ, במצב חצי מורחב ובמצב מורחב במלואו.",
   "fp3d.hose.tooShort": "הצינור {tag} קצר מדי להגעה: האורך המזערי הוא {need} mm, והתבקשו {have} mm.",
   "fp3d.hose.twist": "הצינור {tag} מעוות: שני מחברי הקצה מסובבים {angle} מעלות זה ביחס לזה סביב הצינור.",
   "fp3d.hose.unknownFitting": "מחבר הקצה \"{id}\" אינו מופיע בטבלה.",

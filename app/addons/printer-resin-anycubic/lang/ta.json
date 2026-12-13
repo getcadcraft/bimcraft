@@ -3,6 +3,7 @@
   "@name": "தமிழ்",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX மற்றும் PWS",
+  "open": "Anycubic PWMX மற்றும் PWS கோப்புகள்",
   "opt.flip": "படத்தைப் பிரதிபலி",
   "opt.flip.off": "இல்லை",
   "opt.flip.on": "ஆம், இடமிருந்து வலம்",

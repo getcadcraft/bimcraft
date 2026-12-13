@@ -59,6 +59,8 @@
   "fp3d.hose.noPressure": "Slange {tag} har intet arbejdstryk; mærketryk-kontrollen blev ikke udført.",
   "fp3d.hose.overRated": "Slange {tag} arbejder ved {work} bar, over sit mærkede {rated} bar.",
   "fp3d.hose.stroke": "Slange {tag} fejler, når cylinderen er ved {where}: {why}.",
+  "fp3d.hose.strokebtn": "Tjek slaglængde",
+  "fp3d.hose.stroketip": "Tjek denne slange med cylinderen indtrukket, halvt og fuldt udtrukket.",
   "fp3d.hose.tooShort": "Slange {tag} er for kort til at nå: den korteste længde er {need} mm, og {have} mm blev bedt om.",
   "fp3d.hose.twist": "Slange {tag} er snoet: de to endestykker er drejet {angle} grader i forhold til hinanden om slangen.",
   "fp3d.hose.unknownFitting": "Endestykket »{id}« findes ikke i tabellen.",

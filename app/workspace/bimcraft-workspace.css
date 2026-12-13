@@ -35,8 +35,9 @@
 :is(body.ws-on, :where(.shell-pw:has(.ws-palettes))) .bc-mp-dl > :is(dt:has(+ dd [data-mp-base]), dd:has([data-mp-base])) { order: 3 !important; }
 .ws-prop-identity { display: flex; align-items: center; gap: 0.625rem; padding: 0.75rem 0.5rem; border-bottom: 1px solid var(--ws-line); }
 .ws-prop-identity .ws-icon { width: 2.375rem; height: 2.375rem; color: var(--ws-blue); }
-.ws-note { font-size: 0.6875rem; line-height: 1rem; color: var(--ws-muted); padding: 0.5rem; margin: 0; }
-.ws-props-units { flex-shrink: 0; border-top: 1px solid var(--ws-line); padding: 0.25rem 0.4375rem; background: var(--ws-chrome); }
+.ws-note { font-size: 0.6875rem; line-height: 1rem; color: var(--ws-muted); padding: 0.5rem 0.75rem; margin: 0; }   /* 2026-12-12 (owner): more room at the panel's left edge: .75rem each side (was .5rem) */
+.ws-view-props > .ws-tool { margin-inline-start: 0.5rem; }   /* the Open tile of an empty view: not flush against the panel's edge (2026-12-12) */
+.ws-props-units { flex-shrink: 0; border-top: 1px solid var(--ws-line); padding: 0.25rem 0.75rem; background: var(--ws-chrome); }
 :is(body.ws-on, :where(.shell-pw:has(.ws-palettes))) .ws-props-units select { font: 0.6875rem var(--font); border: 1px solid var(--ws-line); border-radius: 0; padding: 2px 0.1875rem; background: var(--ws-panel-bg); color: var(--ws-ink); }
 
 /* the wall workflow in the options bar (F28-B: the native placement inputs and the assembly dialog) */

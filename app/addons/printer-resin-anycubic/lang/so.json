@@ -3,6 +3,7 @@
   "@name": "Soomaali",
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "label": "Anycubic PWMX iyo PWS",
+  "open": "Faylalka PWMX iyo PWS ee Anycubic",
   "opt.flip": "Rogi sawirka",
   "opt.flip.off": "Maya",
   "opt.flip.on": "Haa, bidix ilaa midig",

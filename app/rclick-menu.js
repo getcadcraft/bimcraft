@@ -20,7 +20,7 @@ const KNOWN = new Map(COMMANDS.map((c) => [c.id, c]));
 /** The ids of the menu, only those the registry has (an id that goes away drops out here, it never shows a dead entry). */
 export function rclickIds({ onObject, wall = false, allPinned = false, where = 'plan', extra = [] } = {}) {
   const ids = onObject
-    ? ['modify.move', 'modify.copy', 'modify.rotate', 'modify.mirror', 'modify.align', 'modify.array', ...(wall ? ['wall.split'] : []), 'edit.delete', 'edit.duplicate', 'edit.create-similar', 'edit.match-props', 'edit.copy-levels', allPinned ? 'modify.unpin' : 'modify.pin']
+    ? ['modify.move', 'modify.copy', 'modify.rotate', 'modify.scale', 'modify.mirror', 'modify.align', 'modify.array', ...(wall ? ['wall.split'] : []), 'edit.delete', 'edit.duplicate', 'edit.create-similar', 'edit.match-props', 'edit.copy-levels', allPinned ? 'modify.unpin' : 'modify.pin']
     : ['edit.paste', 'edit.paste-in-place', 'edit.select-all', where === '3d' ? 'view.fit' : 'view.planfit'];
   return [...extra, ...ids].filter((id) => KNOWN.has(id));   // extra: MW.266 Change to door / window / opening, first
 }

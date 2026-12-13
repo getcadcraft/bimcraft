@@ -15,10 +15,16 @@
  *       terminal's port size. Every end on a port is FIXED to it (CadCraft_MepRun.Ends).
  *   placeNetwork(specs, loads?) → op   every run in ONE undo step; loads [{ guid, airflowLps }] write each terminal's airflow (FX.807) in the same step
  *   loadsOf(terminals, flows, imperial) → loads (cfm → L/s)
+ *   zonesFrom({ spaces, ceilings, slabs, shell }, { head? }) → zones for the router (MW.352): per room, the void between its ceiling and the slab or
+ *       roof above is the cheap place and the room below the ceiling is occupied; a room without a ceiling is occupied up to head height
+ *       (default 2100 mm) and free above; outside = beyond the box of the outer walls, roofs and slabs of the storey (a box footprint, not
+ *       the true outline; a sloped ceiling uses its lowest height). Boxes are obstaclesFrom's, in the storey's plan mm.
+ *   toViewerOf(C, storeyWorld) → (plan mm → viewer metres) · warnLines(net, zones) → [[a, b]] the level pieces below a ceiling or outside
  * Errors: mep.route.err.source, mep.route.err.terminal, mep.route.err.port (not a duct port), mep.route.err.none (no route).
  * A drafting aid: sizes come from the friction rate typed, not from a design; a person checks the network.
  */
 import { routeNetwork } from '../mep-route/network.js';
+import { zoneSegments } from '../mep-route/route.js';
 import { readEquipment, portsAt, placeEquipment } from './equipment.js';
 import { placeRun, ductForFlow, setCalcProps } from '../mep-model.js';
 import { SETS, MEP_CLASSES } from './structure.js';
@@ -68,10 +74,41 @@ export function toPlanOf(C, storeyWorld) {
   const Ci = invRigid(C), Si = invRigid(storeyWorld);
   return (v) => { const q = ap(Ci, v); return ap(Si, [q[0] * 1000, -q[2] * 1000, q[1] * 1000]); };
 }
+export const HEAD_MM = 2100;
+const overlapXY = (a, b) => a.min[0] < b.max[0] && a.max[0] > b.min[0] && a.min[1] < b.max[1] && a.max[1] > b.min[1];
+export function zonesFrom({ spaces = [], ceilings = [], slabs = [], shell = [] }, { head = HEAD_MM, outside = true } = {}) {
+  const zones = [];
+  for (const S of spaces) {
+    const mine = ceilings.filter((c) => (c.min[0] + c.max[0]) / 2 > S.min[0] && (c.min[0] + c.max[0]) / 2 < S.max[0] && (c.min[1] + c.max[1]) / 2 > S.min[1] && (c.min[1] + c.max[1]) / 2 < S.max[1] && c.min[2] >= S.min[2] - 1 && c.max[2] <= S.max[2] + 1);
+    const xy = (zmin, zmax, kind, under) => ({ box: { min: [S.min[0], S.min[1], zmin], max: [S.max[0], S.max[1], zmax] }, kind, under });
+    if (mine.length) {
+      const under = Math.min(...mine.map((c) => c.min[2])), top = Math.max(...mine.map((c) => c.max[2]));   // the lowest ceiling height
+      const above = slabs.filter((b) => overlapXY(b, S) && b.min[2] >= top - 1).map((b) => b.min[2]);
+      const lid = above.length ? Math.min(...above) : S.max[2];
+      zones.push(xy(S.min[2], under, 'occupied', 'ceiling'));
+      if (lid - top >= 100) zones.push(xy(top, lid, 'ceiling-void', 'ceiling'));
+    } else if (head > 0 && S.min[2] + head > S.min[2]) zones.push(xy(S.min[2], Math.min(S.min[2] + head, S.max[2]), 'occupied', 'head'));
+  }
+  const env = shell.filter((b) => b && b.min && b.max);
+  if (outside && env.length) {
+    const lo = [0, 1, 2].map((k) => Math.min(...env.map((b) => b.min[k]))), hi = [0, 1, 2].map((k) => Math.max(...env.map((b) => b.max[k]))), M = 30000;
+    for (const box of [
+      { min: [lo[0] - M, lo[1] - M, lo[2] - M], max: [lo[0], hi[1] + M, hi[2] + M] }, { min: [hi[0], lo[1] - M, lo[2] - M], max: [hi[0] + M, hi[1] + M, hi[2] + M] },
+      { min: [lo[0], lo[1] - M, lo[2] - M], max: [hi[0], lo[1], hi[2] + M] }, { min: [lo[0], hi[1], lo[2] - M], max: [hi[0], hi[1] + M, hi[2] + M] },
+      { min: [lo[0], lo[1], hi[2]], max: [hi[0], hi[1], hi[2] + M] }, { min: [lo[0], lo[1], lo[2] - M], max: [hi[0], hi[1], lo[2]] },
+    ]) zones.push({ box, kind: 'outside' });
+  }
+  return zones;
+}
+/** plan mm → viewer metres of ONE loaded model (the inverse of toPlanOf) */
+export function toViewerOf(C, storeyWorld) {
+  return (p) => { const q = ap(storeyWorld, p).map((x) => x / 1000); return ap(C, [q[0], q[2], -q[1]]); };
+}
+export const warnLines = (net, zones) => (net?.paths || []).flatMap((p) => zoneSegments(p.points, zones, p.leads).map((g) => [g.a, g.b]));
 const refuse = (key) => { throw Object.assign(new Error(key), { key }); };
 const sectionOfPort = (p) => (p.shape === 'round' ? { shape: 'round', w: Number(p.size), h: Number(p.size) } : { shape: p.shape || 'rect', w: Number(p.size), h: Number(p.h) });
 
-export function planDucts(w, { storey, source, terminals, obstacles = [], system = 'supply', clearance = 25, rate = null, h = null, u = 'mm' }) {
+export function planDucts(w, { storey, source, terminals, obstacles = [], zones = null, system = 'supply', clearance = 25, rate = null, h = null, u = 'mm' }) {
   const eqs = readEquipment(w);
   const portOf = (ref, err) => {
     const eq = eqs.find((e) => e.guid === ref?.eq);
@@ -92,7 +129,7 @@ export function planDucts(w, { storey, source, terminals, obstacles = [], system
   const net = routeNetwork({
     source: { p: S.p.at, out: S.p.axis, section: srcSec },
     terminals: T.map((t, i) => ({ id: String(i), p: t.p.at, out: t.p.axis, flow: Number(t.ref.flow), section: sectionOfPort(t.p) })),
-    obstacles, sizeFor, clearance,
+    obstacles, sizeFor, clearance, zones: zones && zones.length ? zones : undefined,
   });
   if (!net.ok) return { ok: false, error: 'mep.route.err.none', net, specs: [], failed: net.failed };
   const specs = net.runs.map((r) => {

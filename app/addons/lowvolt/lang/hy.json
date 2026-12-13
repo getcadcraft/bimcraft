@@ -189,6 +189,7 @@
   "lowvolt.read.none": "ստանդարտի դեմ չստուգված",
   "lowvolt.read.secondary": "ընթերցվել է թերթում, որը նշում է այն, ոչ թե ստանդարտում",
   "lowvolt.read.primary": "ընթերցվել է ստանդարտում",
+  "lowvolt.read.standard": "ընթերցվել է ստանդարտում",
   "lowvolt.col.board": "Վահանակ",
   "lowvolt.col.number": "Համար",
   "lowvolt.col.name": "Շղթա",

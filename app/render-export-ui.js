@@ -33,7 +33,19 @@ export function mountRenderExport(ctx) {
     const scene = (st) => lit(R.bimScene(ST.viewer, st, sun(st), paints()));
     // MW.70: a walkthrough video: the doors the walk comes to are separate items that scene.doorsAt(seconds) places
     const doorScene = (st, found, eyeAt, length, auto) => lit(R.bimDoorScene(ST.viewer, st, sun(st), paints(), found, eyeAt, length, auto));
-    return { R, lampModels, site, base, saved, scene, doorScene };
+    // 0.14 MW.390: the view camera (the viewer's, Y up) for the field of view box, the ready cameras and view_render; a ready camera is a saved 3D view
+    const camera = () => { const c = ST.viewer.camera; return { eye: c.position.toArray(), target: ST.viewer.controls.target.toArray(), fov: c.fov, persp: !!c.isPerspectiveCamera, aspect: c.aspect > 0 ? c.aspect : 1.5 }; };
+    const setCamera = (c) => {
+      const v = ST.viewer, cam = v.camera;
+      if (c.eye) cam.position.set(c.eye[0], c.eye[1], c.eye[2]);
+      if (c.fov) cam.fov = c.fov;
+      cam.updateProjectionMatrix();
+      if (c.target) v.controls.target.set(c.target[0], c.target[1], c.target[2]);
+      v.controls.update(); v.render();
+    };
+    const addScene = async (name) => { const api = await ST.ensureViews?.(); return api?.saveCurrent ? api.saveCurrent(name) : null; };
+    const modelSun = () => ({ month: base.month, day: base.day, hour: base.hour, src: site ? 'site' : 'assumed', lat: base.lat, lon: base.lon, tz: base.tz });
+    return { R, lampModels, site, base, saved, scene, doorScene, camera, setCamera, addScene, modelSun };
   }
   async function openRender() {
     if (!ST.viewer || ST.mode !== 'ifc' || ST.viewer.box.isEmpty()) { status(t('ui.render.none'), true); return; }
@@ -51,7 +63,8 @@ export function mountRenderExport(ctx) {
       },
       viewSize: () => ({ w: ui.canvas.clientWidth, h: ui.canvas.clientHeight }),
       colors: () => R.bimColors(ST.viewer),
-      modelSun: () => ({ month: base.month, day: base.day, hour: base.hour, src: site ? 'site' : 'assumed', lat: base.lat }),
+      modelSun: H.modelSun,
+      camera: H.camera, setCamera: H.setCamera, addScene: H.addScene,   // 0.14 MW.390
       settings: saved,
       save: (st) => { try { localStorage.setItem('bimcraft.render', JSON.stringify(st)); } catch { /* private window: this dialog only */ } },
       download: (blob, name) => ctx.fileHost.download(blob, name, 'image/png'),
@@ -158,7 +171,8 @@ export function mountRenderExport(ctx) {
   async function openCloud(file) {
     if (!ST.pc) {
       const { installClouds } = await import('./cloud-ui.js');
-      ST.pc = installClouds({ root, viewer: () => ST.viewer, ensureViewer: () => { const away = ui.toolbar.hidden || ui.canvasWrap.hidden; const v = ctx.ensureViewer(); if (away) showStage('ifc'); return v; },
+      ST.pc = installClouds({ root, viewer: () => ST.viewer, editor: () => (ST.mode === 'ifc' ? ST.editor : null), afterEdit: () => renderChanges(),   // 0.15 MW.627: the crop box is kept in the project: the changes list and Undo follow
+         ensureViewer: () => { const away = ui.toolbar.hidden || ui.canvasWrap.hidden; const v = ctx.ensureViewer(); if (away) showStage('ifc'); return v; },
         models: () => ctx.models.filter((m) => m.visible !== false), status, frame, guard, sendHandoff, cloudShown: cloudPressed,
         cloudChanged: () => { ST.scanUi?.changed(); syncScanProg(); } });   // 0.6 DF.22: the plan's slice is cut again (cloud-ui.js calls it when the cloud is placed, adjusted or closed)
       window.bimcraftCloud = ST.pc;   // for tests and the console
