@@ -3,7 +3,7 @@ title: Rooms, floors, ceilings and roofs
 summary: Rooms appear as walls close them; give a room or the whole building a floor and a ceiling, and put a hip or gable roof on the walls. They all follow when the walls move.
 section: tasks
 order: 19
-keywords: room, rooms, space, area, perimeter, floor, slab, subfloor, ceiling, roof, hip roof, gable roof, pitch, overhang, eave, ridge, valley, 6/12, beam and block, beam-and-block, block and beam, infill block, precast beam, topping
+keywords: room, rooms, space, area, perimeter, floor, slab, subfloor, ceiling, roof, hip roof, gable roof, pitch, overhang, eave, ridge, valley, 6/12, beam and block, beam-and-block, block and beam, infill block, precast beam, topping, keep linked, linked floor, linked ceiling, make floor and ceiling, floor follows the walls
 ---
 
 ## What you'll do
@@ -66,6 +66,30 @@ What Properties and the **Stretch ceilings** schedule show:
 - **Finished height.** The ceiling's **Height** above the floor.
 
 On the ceiling plan the welded seams are drawn as dashed lines where the panel grid would be; change **Strips run** and they turn. The settings are kept in the file as plain properties of the ceiling. Not covered: ceilings on two levels, curved profiles and printed film; rooms with curved walls are not checked.
+
+## A room keeps its floor and ceiling
+
+This is in the lab build (0.15).
+
+A floor or ceiling made for **This room** is linked to that room: it takes the room's outline. Move a wall, or draw a wall across the room, and the outline follows, with the room's area, perimeter and volume, all in the same step as the wall change (one {{ui:Undo}} puts everything back).
+
+Pick the room to see them in **Properties**:
+
+- **Floor** and **Ceiling** name what the room has. **Make floor and ceiling** makes the ones it lacks (or **Make floor**, **Make ceiling**) in one step, with the thickness, height and type set for the Floor and Ceiling tools.
+- **Keep linked**, ticked to start with, is one for the floor and one for the ceiling. Untick it and that floor or ceiling keeps the outline it has now, wherever the walls go; its thickness and height can still be changed. A ceiling let go this way is a ceiling by outline. Tick it again and it takes the room's outline.
+- A floor or ceiling that covers the whole building, more than one room, or was drawn by hand is named there and left as it is.
+- **Draw a room** makes a ceiling too when you tick **Ceiling** in its tool options.
+
+**Try it.** Draw a room 4 by 3 m with **Floor** and **Ceiling** ticked, then drag one of its long walls out by 1 m: the floor and ceiling grow with the room, whose area goes from 12.00 m² to 16.00 m². One {{ui:Undo}} puts all of it back. Now untick the ceiling's **Keep linked** and move a wall: the floor follows and the ceiling stays.
+
+Good to know about the link:
+
+- A wall drawn across the room leaves the floor and ceiling with one of the two parts only. Pick the other part and choose **Make floor and ceiling**.
+- The **Volume** line in the room's Properties is the area times the level's height, not the height up to the ceiling. The volume saved with the room in the file does use the ceiling.
+- Copying a level takes a ceiling drawn by outline with it.
+- Rooms with curved walls, and rooms closed only by room separators, have not been tried.
+
+The link is kept in the file. A room keeps it while the room itself stays: if all its walls are deleted, the room goes, and the floor and ceiling stay where they were.
 
 ## A roof
 

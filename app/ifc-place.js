@@ -37,6 +37,7 @@
  * the type's maps, IfcRelDefinesByType, IfcRelContainedInSpatialStructure, and the psets CadCraft_Placement,
  * CadCraft_LibraryItem, CadCraft_Equipment, CadCraft_SourceAttributes (the type gets CadCraft_LibraryItem).
  */
+import { isTilted, turnOf, rotZ } from './face-host.js';   // MW.637: hosting on any face
 import { ids, val, lengthUnitMm, productTriangles, inv4, apply4, mul4, deleteLine, restored, retypeLine, replaceLine } from './ifc-util.js';
 import { decodeElec, elecText, planBounds, boxFromPlan, variantOf, itemAsVariant } from './libitem.js';
 import { t } from "./i18n.js";
@@ -266,7 +267,7 @@ export class IfcPlacer {
       const Wm = line.ObjectPlacement ? this.api.GetWorldTransformMatrix(this.mid, line.ObjectPlacement.value) : null;
       out.push({
         id, name: val(line.Name) || '', cls: line.constructor?.name || '', storey: so.get(id) ?? null, typeId: rt.get(id)?.type ?? null,
-        x: Wm ? Wm[12] * this.unitMm : 0, y: Wm ? Wm[13] * this.unitMm : 0, rot: Wm ? Math.round(Math.atan2(Wm[1], Wm[0]) / D2R * 1000) / 1000 : 0,
+        x: Wm ? Wm[12] * this.unitMm : 0, y: Wm ? Wm[13] * this.unitMm : 0, rot: Wm ? Math.round(turnOf([Wm[0], Wm[1]], [Wm[4], Wm[5]]) * 1000) / 1000 : 0,
         itemNumber: String(pl.props.ItemNumber?.value ?? ''), quantity: pl.props.Quantity?.value ?? 1, notes: pl.props.Notes?.value || '',
         library: lib.Library?.value || '', uuid: lib.ItemUuid?.value || '', version: lib.ItemVersion?.value ?? null, sha256: lib.ItemSha256?.value || '',
         variant: lib.Variant?.value || '', variantName: lib.VariantName?.value || '',   // 0.7 W3.19: the library item's variant this placement is
@@ -515,6 +516,7 @@ export class IfcPlacer {
       const lines = local(typeId); if (!lines.length) continue;
       const line = this.api.GetLine(this.mid, id, false);
       const W = line?.ObjectPlacement ? this.api.GetWorldTransformMatrix(this.mid, line.ObjectPlacement.value) : [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+      if (Math.abs(W[10]) < 0.999) continue;   // MW.637: on a slope or a side face the flat symbol would collapse: the plan draws the mesh
       const segs = [];
       for (const pts of lines) {
         const wp = pts.map(([x, y, z = 0]) => apply4(W, x, y, z).map((v) => v * u));
@@ -573,7 +575,7 @@ export class IfcPlacer {
     this.begin();
     try {
       const st = this.storeyLine(opts.storey);
-      const lp = this.localPlacement(st, opts);
+      const lp = this.localPlacement(st, this.faceCopy(src, opts) || opts);
       const shape = this.shapeFor(typeId);
       const occ = String(api.GetNameFromTypeCode(src.type) || '').toUpperCase();
       const head = [this.guid(), this.ownerHistory(), src.Name ?? null, src.Description ?? null, src.ObjectType ?? null, this.H(lp), shape ? this.H(shape) : null, src.Tag ?? null];
@@ -614,12 +616,34 @@ export class IfcPlacer {
   /** IfcLocalPlacement relative to the storey: model mm → file units → the storey's own axes. */
   localPlacement(st, opts) {
     const Ws = this.api.GetWorldTransformMatrix(this.mid, st.ObjectPlacement.value), Wi = inv4(Ws);
+    if (opts.axes) return this.facePlacement(st, opts, Ws, Wi);   // MW.637: on a face
     const [lx, ly] = apply4(Wi, this.u(opts.x), this.u(opts.y), Ws[14]);
     const r = (opts.rot || 0) * D2R;
     const dl = [Wi[0] * Math.cos(r) + Wi[4] * Math.sin(r), Wi[1] * Math.cos(r) + Wi[5] * Math.sin(r)];
     const loc = this.point3(round(lx), round(ly), Number(opts.z) ? round(this.u(Number(opts.z))) : 0);   // 0.6 DC.117: z above the storey
     const ax = this.make('IFCAXIS2PLACEMENT3D', this.H(loc), this.H(this.dir(0, 0, 1)), this.H(this.dir(round(dl[0], 9), round(dl[1], 9), 0)));
     return this.make('IFCLOCALPLACEMENT', st.ObjectPlacement, this.H(ax));
+  }
+  /** MW.637: on any face: opts.axes { x, z } (model directions) are written as the placement's RefDirection and Axis, the insertion
+   *  point at opts.x, opts.y and opts.worldZ (model mm; without it opts.z above the storey). */
+  facePlacement(st, opts, Ws, Wi) {
+    const wz = Number.isFinite(opts.worldZ) ? this.u(opts.worldZ) : Ws[14] + this.u(Number(opts.z) || 0);
+    const p = apply4(Wi, this.u(opts.x), this.u(opts.y), wz);
+    const local = (v) => { const q = [0, 1, 2].map((i) => Wi[i] * v[0] + Wi[4 + i] * v[1] + Wi[8 + i] * v[2]), l = Math.hypot(...q) || 1; return q.map((c) => round(c / l, 9)); };
+    const loc = this.point3(round(p[0]), round(p[1]), round(p[2]));
+    const ax = this.make('IFCAXIS2PLACEMENT3D', this.H(loc), this.H(this.dir(...local(opts.axes.z))), this.H(this.dir(...local(opts.axes.x))));
+    return this.make('IFCLOCALPLACEMENT', st.ObjectPlacement, this.H(ax));
+  }
+  /** MW.637: a copy of a face-hosted item keeps its tilt, turned to opts.rot, at its height above its level. null = upright. */
+  faceCopy(src, opts) {
+    if (opts.axes || !src.ObjectPlacement) return null;
+    const W = this.api.GetWorldTransformMatrix(this.mid, src.ObjectPlacement.value);
+    const x = [W[0], W[1], W[2]], z = [W[8], W[9], W[10]];
+    if (!isTilted(z)) return null;
+    const d = (Number(opts.rot) || 0) - turnOf(x, [W[4], W[5], W[6]]);
+    const lp = this.api.GetLine(this.mid, src.ObjectPlacement.value, false);
+    const loc = this.api.GetLine(this.mid, this.api.GetLine(this.mid, lp.RelativePlacement.value, false).Location.value, false);
+    return { ...opts, axes: { x: rotZ(x, d), z: rotZ(z, d) }, z: opts.z ?? (Number(val(loc.Coordinates?.[2])) || 0) * this.unitMm };
   }
   /** The file's schema (cc-ifc), or null with an engine that does not hand it out. */
   fileSchema() { try { return this.api.file?.(this.mid)?.schema || null; } catch (e) { return null; } }

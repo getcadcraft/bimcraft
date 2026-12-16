@@ -16,15 +16,17 @@ export function mountFilesWire2(ctx) {
   const { ST, ui, status, guard, rebuild, startPlacing, renderChanges, afterEdit, openFolder, showFolder, open, openHost, renderRecent, fileHost, autosave } = ctx;
 
   offerRecovery({ autosave, status, t, statusText: () => ui.status.textContent, onRecover: async (rec) => {
-    const base = String(rec.meta?.name || 'model.ifc').replace(/\.ifc$/i, '');
+    const kept = String(rec.meta?.name || 'model.ifc');
+    // owner 2026-12-14: a document read from another file (a .rvt) is recovered as IFC data under ITS name; it becomes .ifc only through Save as IFC
+    const other = !/\.ifc$/i.test(kept), base = other ? kept.replace(/\.[^.]+$/, '') : kept.replace(/\.ifc$/i, ''), shown = other ? kept : base + '.ifc';
     const journaled = rec.data && (rec.data.kind === IFC_BASE || rec.data.kind === IFC_WHOLE);   // a journal copy: the opened bytes + the changes → the IFC (history/ifc-journal.js)
     if (journaled) for (const [loc, bytes] of recoverPictures(rec)) putBytes(loc, bytes);   // the pictures the copy carried, back in the store before the model reads its references
     const data = journaled ? new Blob([recoverIfc(rec, IfcFile)], { type: 'application/x-step' }) : rec.data instanceof Blob ? rec.data : new Blob([rec.data], { type: 'application/x-step' });
-    await guard(() => open(new File([data], base + '.ifc', { type: 'application/x-step' }), null));
+    await guard(() => open(new File([data], base + '.ifc', { type: 'application/x-step' }), null, other ? { shownAs: kept } : {}));
     if (ST.mode !== 'ifc' || !ST.editor) throw new Error(t('recover.failed'));
     ST.editor.recovered = true;
     renderChanges();
-    status(t('recover.done', { file: base + '.ifc', n: rec.meta?.changes || 0 }));
+    status(t('recover.done', { file: shown, n: rec.meta?.changes || 0 }));
   } });
   fileHost.onOpenFiles((files) => guard(() => openHost(files[0])));
   fileHost.launchFiles().then((files) => { if (files[0]) guard(() => openHost(files[0])); });
@@ -34,7 +36,7 @@ export function mountFilesWire2(ctx) {
     get editor() { return ST.editor; }, get name() { return ST.ifcName; },
     get viewer() { return ST.viewer; },   // 0.9 SU.1112: the others' cursors are drawn over it (live.js presenceView)
     open: (bytes, name) => { window.bimcraftLive.joining = true; return guard(() => ctx.openIfc(bytes, new File([bytes], name, { type: 'application/x-step' }))); },
-    refresh: (geometry) => { if (!ST.editor) return; if (geometry) guard(() => rebuild(null)); else afterEdit(); },
+    refresh: (geometry) => { if (!ST.editor) return; if (geometry) guard(() => rebuild(null)); else { afterEdit(); ST.siteUi?.sync(); } },
     status: (m) => status(m),
   };
   // …and from a link (#live=<code> on a host's LAN page, ?live=<ROOM>#<secret> from an invite): join; the model comes from the host

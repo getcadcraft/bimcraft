@@ -23,7 +23,7 @@ Set how tall the lettering of your drawings is on paper, once for the building. 
 2. Type a height in millimeters for the kinds you want to set: {{ui:Notes and labels}}, {{ui:Dimension text}}, {{ui:Tags and level names}}, {{ui:Room names}}, {{ui:Grid bubble letters}}, {{ui:View titles on sheets}} and {{ui:Schedule text}}. An empty box keeps BimCraft's own size, shown in gray.
 3. Click {{ui:Save}}. It is one step you can undo.
 
-The same dialog sets the shape and second line of door and window tags: see [Doors and windows](topic:doors-and-windows), Tag shapes.
+The same dialog sets the shape and second line of door and window tags (see [Doors and windows](topic:doors-and-windows), Tag shapes) and of room and area tags (see [Room and area tags](topic:room-and-area-tags)).
 
 Every sheet, the drawing set, the plan PDF and the elevations and sections use the sizes from then on. The gap between a dimension line and its text, the size of a grid bubble and the height of a schedule row grow with their text.
 

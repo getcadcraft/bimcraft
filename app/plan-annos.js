@@ -30,6 +30,7 @@
  *   annoItems(prims, P, k, o) → sheet items [{ t: 'line' | 'fill' | 'text', … }]                              (the renderers' one drawing code)
  *   savePlanAnno(spec) · savePlanAnnos([spec]) · removePlanAnnos([guid]) → ops · syncPlanAnnos(w)
  */
+import { runCommitHooks } from './model-ops.js';   // MW.286
 import { turnPt, unturnPt, textRot } from './plan-turn.js';   // MW.246
 import { ids, val } from './ifc-util.js';
 import { ModelWriter } from './model-write.js';
@@ -37,24 +38,28 @@ import { readWalls, locationOffset } from './model-walls.js';
 import { readOpenings } from './model-openings.js';
 import { readLevels } from './model-levels.js';
 import { wallGeom, BULGE_MAX } from './model-arcs.js';
-import { WALL_REFERENCES, referencePoint } from './wall-dimensions.js';
+import { referencePoint } from './wall-dimensions.js';
+import { isWallReference } from './wall-faces.js';   // FX.1266
 import { annoMm } from './anno-scale-bim.js';
 import { annoItems } from './plan-annos-items.js';
 import { readMaterials } from './project-materials.js';
-import { markGeometry, MARK_SHAPES, MARK_OF, markSrcOf } from './plan-marks.js';   // MW.85: door, window and wall marks
+import { markGeometry, MARK_SHAPES, MARK_OF, markSrcOf } from './plan-marks.js';
+// MW.601: a mark of a stair step ({ of: 'step', ref { k: 's' } }) is a mark too; the stairs come through the readers   // MW.85: door, window and wall marks
 import { fmtLen, isMetric, lenMark, UNITS } from './model-units.js';
 import { t as tr } from './i18n.js';
 import { fillFields, framePoints, TAG_SHAPES } from './tag-style.js';   // MW.638: a note's frame and its fields
+import { symbolLookup, turnGeometry, geometryBounds, FAMILY_KEY_RE } from './anno-symbols.js';   // MW.748
 
 export const ANNO_PSET = 'CadCraft_PlanAnno';
 export const ANNO_TYPE = 'CadCraft_PlanAnno';
-export const ANNO_KINDS = ['dim', 'chain', 'angle', 'spot', 'text', 'mark'];
+export const ANNO_KINDS = ['dim', 'chain', 'angle', 'spot', 'text', 'mark', 'symbol'];   // MW.748: a placed annotation symbol
 const VIEW_RE = /^(plan:|rcp:|callout:|drafting:).+/;   // MW.236: drafting views
 const DEG = Math.PI / 180;
 
 // Columns and grids are read by modules that import model-ops (which calls syncPlanAnnos): they are handed in, not imported, so the
 // import graph stays a tree. plan-annos-ui.js (and the tests) call setReaders once.
-const readers = { columns: () => [], grids: () => [], services: () => ({ runs: [], devices: [] }) };
+const readers = { columns: () => [], grids: () => [], services: () => ({ runs: [], devices: [] }), stairs: () => [] };
+const stairsOf = (w) => { try { return readers.stairs(w) || []; } catch (e) { console.error(e); return []; } };
 export function setReaders(r) { Object.assign(readers, r); }
 
 // ---------------------------------------------------------------------------------------------------------------- the points
@@ -106,7 +111,7 @@ export function refPoint(R, ctx, storey) {
     case 'w': p = referencePoint({ wall: R.wall, reference: R.reference, station: R.station }, ctx.walls, storey); break;
     case 'o': {
       const o = (ctx.openings || []).find((x) => x.guid === R.open), wall = o && ctx.walls.find((x) => x.guid === o.wallGuid);
-      if (!wall || wall.storey !== storey || !WALL_REFERENCES.includes(R.reference) || wall.referenceIssue) break;
+      if (!wall || wall.storey !== storey || !isWallReference(R.reference) || wall.referenceIssue) break;
       const g = wallGeom(wall), s = o.offset + (R.edge === 's' ? 0 : R.edge === 'e' ? o.width : o.width / 2);
       const off = locationOffset(R.reference, wall.t, wall.extSide, wall.assembly);
       const q = Number.isFinite(off) ? g.at(s, off) : null;
@@ -147,7 +152,8 @@ export function validSpec(d) {
     case 'angle': return Number.isFinite(d.r) && d.r > 0 && (d.mode === 'walls' ? Array.isArray(d.walls) && d.walls.length === 2 && Array.isArray(d.signs) && d.signs.length === 2 : d.mode === 'pts' && refsOk(3, 3));
     case 'spot': return !!d.ref && ['p', 'w', 'o', 'c', 'g', 'x'].includes(d.ref.k) && Number.isFinite(d.z ?? 0);
     case 'text': return finite(d.p) && typeof d.text === 'string' && d.text.length > 0 && (!d.ref || ['p', 'w', 'o', 'c', 'g', 'x'].includes(d.ref.k));
-    case 'mark': return !!d.ref && (d.ref.k === 'o' || d.ref.k === 'w' || (d.ref.k === 'm' && typeof d.ref.el === 'string')) && MARK_OF.includes(d.of) && Array.isArray(d.offset) && d.offset.length === 2 && d.offset.every(Number.isFinite);
+    case 'symbol': return finite(d.p) && Number.isFinite(d.rot) && FAMILY_KEY_RE.test(d.family || '');
+    case 'mark': return !!d.ref && (d.of === 'step' ? d.ref.k === 's' && typeof d.ref.el === 'string' && Number.isInteger(d.ref.step) && d.ref.step >= 1 && finite(d.at) : (d.ref.k === 'o' || d.ref.k === 'w' || (d.ref.k === 'm' && typeof d.ref.el === 'string')) && MARK_OF.includes(d.of)) && Array.isArray(d.offset) && d.offset.length === 2 && d.offset.every(Number.isFinite);
     default: return false;
   }
 }
@@ -182,7 +188,7 @@ export function extraContext(w, storey) {
   let columns = [], grids = [];
   try { columns = readers.columns(w) || []; } catch (e) { columns = []; }
   try { grids = readers.grids(w, storey) || []; } catch (e) { grids = []; }
-  return { columns, grids, materialNames: materialNamesOf(w), services: servicesOf(w, storey) };
+  return { columns, grids, materialNames: materialNamesOf(w), services: servicesOf(w, storey), stairs: stairsOf(w), symbolGeom: symbolLookup(w) };
 }
 /** What the annotations resolve against: the walls (all levels), doors and windows, columns and the level's grid lines. */
 export function planContext(w, storey) {
@@ -191,7 +197,7 @@ export function planContext(w, storey) {
   try { columns = readers.columns(w) || []; } catch (e) { columns = []; }
   try { grids = readers.grids(w, storey) || []; } catch (e) { grids = []; }
   const propOf = (el, pset, name) => { try { const ps = el && el.id !== undefined ? w.readPset(el.id, pset) : null; const v = ps ? ps[name] : undefined; return v === undefined || v === null || v === '' ? undefined : typeof v === 'object' && 'value' in v ? val(v) : v; } catch (e) { return undefined; } };
-  return { storey, walls, openings: readOpenings(w, null, walls), columns, grids, levels, materialNames: materialNamesOf(w), services: servicesOf(w, storey), propOf };
+  return { storey, walls, openings: readOpenings(w, null, walls), columns, grids, levels, materialNames: materialNamesOf(w), services: servicesOf(w, storey), stairs: stairsOf(w), propOf, symbolGeom: symbolLookup(w) };
 }
 
 // ---------------------------------------------------------------------------------------------------------------- the numbers
@@ -331,13 +337,25 @@ export function annoGeometry(rec, ctx, o) {
     const row = (ax, ay, bx, by) => [...pg(P, ax, ay), ...pg(P, bx, by)];
     return { dims: [], prims, pick: [row(-2 * ratio, 0, 2 * ratio, 0), row(0, -2 * ratio, 0, 2 * ratio), row(x0, 2.6 * ratio, x1, 2.6 * ratio), row(x0, 4 * ratio, x1, 4 * ratio)], value: v, text, P, ph };
   }
-  if (rec.kind === 'mark') return markGeometry({ ...rec, storey }, ctx, { ratio, turn: T });   // MW.85
+  if (rec.kind === 'symbol') {   // MW.748: a family drawn in paper mm, upright on the page, then turned by its own angle
+    const base = ctx.symbolGeom?.(rec.family);
+    if (!base) return null;
+    const geom = turnGeometry(base, (rec.rot || 0) - T), [bx0, by0, bx1, by1] = geometryBounds(geom);
+    const at = (x, y) => [rec.p[0] + x * ratio, rec.p[1] + y * ratio];
+    const box = [at(bx0, by0), at(bx1, by0), at(bx1, by1), at(bx0, by1)];
+    const pick = box.map((q, i) => [...q, ...box[(i + 1) % 4]]);
+    pick.push([...at(bx0, (by0 + by1) / 2), ...at(bx1, (by0 + by1) / 2)], [...at((bx0 + bx1) / 2, by0), ...at((bx0 + bx1) / 2, by1)]);
+    for (const it of geom) for (let i = 0; it.kind !== 'text' && i + 1 < it.pts.length; i++) pick.push([...at(...it.pts[i]), ...at(...it.pts[i + 1])]);
+    const signature = geom.reduce((s, it) => s + (it.kind === 'text' ? it.at[0] + it.at[1] + it.h + it.text.length : it.pts.reduce((v, p, i) => v + (i + 1) * (p[0] + 2 * p[1]), 0)), rec.p[0] + 3 * rec.p[1]);
+    return { dims: [], prims: [{ t: 'paper', at: rec.p, geom }], pick, value: Math.round(signature * 100) / 100, box };
+  }
+  if (rec.kind === 'mark') return markGeometry({ ...rec, storey }, ctx, { ratio, turn: T, units: o.units });   // MW.85
   if (rec.kind === 'text') {
-    const lines = textLines(noteText(rec, ctx, storey, o.units)), capMm = cap('text'), lineH = capMm * 1.45, rot = textRot(rec.rot || 0, T) * DEG;
+    const size = rec.size > 0 ? rec.size : 1, lines = textLines(noteText(rec, ctx, storey, o.units)), capMm = cap('text') * size, lineH = capMm * 1.45, rot = textRot(rec.rot || 0, T) * DEG;
     const ca = Math.cos(rot), sa = Math.sin(rot);
     const to = (x, y) => [rec.p[0] + x * ca - y * sa, rec.p[1] + x * sa + y * ca];
     const tw = Math.max(...lines.map((l) => approxWidth(l, capMm * 1.4))), th = capMm + (lines.length - 1) * lineH;
-    const prims = lines.map((s, i) => ({ t: 'text', at: to(0, -i * lineH), s, kind: 'text', rot, align: 'left' }));
+    const prims = lines.map((s, i) => ({ t: 'text', at: to(0, -i * lineH), s, kind: 'text', rot, align: 'left', ...(size !== 1 ? { k: size } : {}) }));
     const box = [to(-0.4 * capMm, -(lines.length - 1) * lineH - 0.4 * capMm), to(tw + 0.4 * capMm, -(lines.length - 1) * lineH - 0.4 * capMm), to(tw + 0.4 * capMm, capMm + 0.4 * capMm), to(-0.4 * capMm, capMm + 0.4 * capMm)];
     const pick = [[...to(0, 0), ...to(tw, 0)], [...to(0, th / 2 - (lines.length - 1) * lineH), ...to(tw, th / 2 - (lines.length - 1) * lineH)], [...to(0, th), ...to(tw, th)], [...to(0, -(lines.length - 1) * lineH), ...to(tw, -(lines.length - 1) * lineH)]];
     let tip = null, from = null;
@@ -378,7 +396,9 @@ export function annoCurves(g, ratio = 50) {
     if (d.witnesses) { out.push([d.witnesses[0], A]); out.push([d.witnesses[1], B]); }
   }
   const P = (p) => p;
-  for (const it of annoItems(g.prims || [], P, 1)) if (it.t === 'line' && it.pts.length > 1) out.push(it.pts);
+  for (const it of annoItems((g.prims || []).filter((p) => p.t !== 'paper'), P, 1)) if (it.t === 'line' && it.pts.length > 1) out.push(it.pts);
+  // MW.748: a symbol's (or tag head's) paper drawing in the file, sized for the curves' scale
+  for (const it of annoItems((g.prims || []).filter((p) => p.t === 'paper'), P, 1, { paper: ratio })) if (it.t === 'line' && it.pts.length > 1) out.push(it.pts);
   return out.filter((l) => l.every(finite));
 }
 
@@ -390,6 +410,7 @@ function cleanRef(r) {
   if (r.k === 'o') Object.assign(o, { open: r.open, edge: r.edge, reference: r.reference });
   if (r.k === 'c') Object.assign(o, { col: r.col, at: r.at });
   if (r.k === 'm') o.el = String(r.el);   // MW.607: a duct, pipe, terminal, fixture or equipment piece
+  if (r.k === 's') Object.assign(o, { el: String(r.el), step: r.step });   // MW.601: a stair step
   if (r.k === 'g') Object.assign(o, { grid: r.grid, s: Math.round(r.s * 1e6) / 1e6 });
   if (r.k === 'x') o.grids = [...r.grids];
   if (finite(r.c)) o.c = r.c.map((v) => Math.round(v * 100) / 100);
@@ -403,15 +424,18 @@ export function cleanSpec(input) {
   if (input.kind === 'angle') { Object.assign(s, { mode: input.mode, r: Number(input.r) }); if (input.mode === 'walls') Object.assign(s, { walls: [...input.walls], signs: input.signs.map((v) => (v < 0 ? -1 : 1)) }); else s.refs = refs(input.refs); }
   if (input.kind === 'spot') Object.assign(s, { ref: cleanRef(input.ref), z: Number(input.z) || 0, rel: !!input.rel, prefix: String(input.prefix || ''), suffix: String(input.suffix || ''), side: input.side === -1 ? -1 : 1 });
   if (input.kind === 'text') { Object.assign(s, { p: input.p.map((v) => Math.round(v * 100) / 100), text: String(input.text), rot: Number(input.rot) || 0 }); if (input.ref) s.ref = cleanRef(input.ref); if (TAG_SHAPES.includes(input.frame)) s.frame = input.frame; }
+  if (input.kind === 'symbol') Object.assign(s, { p: input.p.map((v) => Math.round(v * 100) / 100), rot: (((Number(input.rot) || 0) % 360) + 360) % 360, family: String(input.family) });
   if (input.kind === 'mark') {   // MW.85: a mark keeps its place in the element's own axes
     Object.assign(s, { of: input.of, ref: cleanRef(input.ref), src: markSrcOf(input.src), shape: MARK_SHAPES.includes(input.shape) ? input.shape : 'circle', offset: (input.offset || [0, 0]).map((v) => Math.round(Number(v) * 100) / 100), leader: !!input.leader });
     if (input.text) s.text = String(input.text).slice(0, 80);
+    if (input.of === 'step') Object.assign(s, { going: !!input.going, rise: !!input.rise, at: (input.at || []).map((v) => Math.round(Number(v) * 100) / 100) });
   }
+  if (input.kind === 'text' && Number(input.size) > 0 && Math.abs(Number(input.size) - 1) > 1e-6) s.size = Math.min(20, Math.max(0.1, Math.round(Number(input.size) * 1e4) / 1e4));   // MW.612: this note's text height, times the style's
   if (['dim', 'chain', 'spot'].includes(input.kind) && UNITS.includes(input.units)) s.units = input.units;   // 0.13 MU.1: this dimension's own units
   if (!validSpec(s)) throw new Error(tr('annos.err.invalid'));
   return s;
 }
-const nameOf = (s) => (s.kind === 'mark' ? 'Mark' : s.kind === 'text' ? s.text.split(/\r?\n/)[0].slice(0, 60) : s.kind === 'spot' ? 'Spot level' : s.kind === 'angle' ? 'Angular dimension' : s.kind === 'chain' ? 'Chained dimension' : 'Dimension');   // i18n-ignore: the annotation's name written into the IFC
+const nameOf = (s) => (s.kind === 'symbol' ? 'Annotation symbol' : s.kind === 'mark' ? 'Mark' : s.kind === 'text' ? s.text.split(/\r?\n/)[0].slice(0, 60) : s.kind === 'spot' ? 'Spot level' : s.kind === 'angle' ? 'Angular dimension' : s.kind === 'chain' ? 'Chained dimension' : 'Dimension');   // i18n-ignore: the annotation's name written into the IFC
 
 /** After every change: each annotation's remembered points follow, a gone element's point turns free, the IFC curves follow. */
 export function syncPlanAnnos(w) {
@@ -435,6 +459,7 @@ export function syncPlanAnnos(w) {
     if (spec.refs) spec.refs = spec.refs.map(fix);
     if (spec.ref && spec.kind !== 'mark') spec.ref = fix(spec.ref);   // a mark of a gone element draws nothing; it never turns into a free point
     const g = annoGeometry({ ...spec, storey: a.storey }, ctx, { ratio: 50, units: 'mm', fmt: (mm) => String(Math.round(mm * 10) / 10) });
+    if (g && spec.of === 'step' && !g.frame.gone && len(sub(spec.at, g.C)) > 0.5) { spec.at = g.C.map((v) => Math.round(v * 100) / 100); changed = true; }   // MW.601: where "?" stands if the step goes
     const signature = JSON.stringify(g ? [g.dims.map((d) => [d.a, d.b, d.witnesses, d.off]), g.prims.length, g.value, g.text || ''] : ['missing']);
     if (changed) w.upsertPset(a.id, ANNO_PSET, [['Spec', 'IFCTEXT', JSON.stringify(cleanSpecKeep(spec))]]);
     if (signature === a.geometry && !changed) continue;
@@ -448,7 +473,7 @@ export function syncPlanAnnos(w) {
 const cleanSpecKeep = (s) => { const o = { ...s }; delete o.id; delete o.guid; delete o.storey; delete o.geometry; return o; };
 
 // A redone annotation keeps its GlobalId: the ids a run hands out are handed out again, in order (as wall-dimensions.js does)
-const operation = (fn) => { const seq = []; return (ed) => { const w0 = new ModelWriter(ed.W, ed.api, ed.mid); let n = 0; const fresh = w0.guid.bind(w0); w0.guid = () => { if (n < seq.length) return seq[n++]; const g = fresh(); seq.push(g); n++; return g; }; return w0.run((w) => { const r = fn(w); syncPlanAnnos(w); return r; }); }; };
+const operation = (fn) => { const seq = []; return (ed) => { const w0 = new ModelWriter(ed.W, ed.api, ed.mid); let n = 0; const made = []; const fresh = w0.guid.bind(w0); w0.guid = () => { if (n < seq.length) { made.push(seq[n]); return seq[n++]; } const g = fresh(); seq.push(g); made.push(g); n++; return g; }; return w0.run((w) => { const r = fn(w); runCommitHooks(w, made); syncPlanAnnos(w); return r; }); }; };
 function saveInto(w, input) {
   const spec = cleanSpec(input);
   const st = w.byGuid(input.level);

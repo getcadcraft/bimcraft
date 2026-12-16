@@ -64,6 +64,10 @@ A binary DXF does not open: BimCraft says so. Save it again as an ASCII DXF, or 
 - **"*name* could not be read. It may be damaged, or saved in a format the reader does not handle yet."** The bracket at the end names the file's format code. Save it from the program that made it as an older DWG or as DXF, and try again.
 - **Expecting to measure, draw or edit.** BimCraft only views drawings. Click {{ui:Edit in CadCraft}} to open the same file in the CadCraft drafting app, which edits it and saves a copy as DWG or DXF. Your original file is not changed, and linked drawings stay in BimCraft. The button shows only where CadCraft is open to you.
 
+## Turn a drawing into drafting lines
+
+This page is about opening a drawing to look at it. To get editable lines inside a building, place the drawing under a plan and use {{ui:Explode drawing}}: see [Walls from a drawing](topic:walls-from-a-drawing).
+
 ## Next
 
 - [See a DWG or DXF drawing in 3D](topic:dwg-in-3d)

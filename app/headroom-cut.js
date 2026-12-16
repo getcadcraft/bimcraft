@@ -35,7 +35,7 @@ export function floorsAbove(w, levels = readLevels(w)) {
     for (const f of derived) {
       if (f.storey !== level.id) continue;
       if (!loops.has(level.id)) loops.set(level.id, storeyLoops(w, level.id));
-      const L = loops.get(level.id), loop = loopAt(f.mode === 'building' ? L.outlines : L.rooms, f.seed);
+      const L = loops.get(level.id), loop = f.held || loopAt(f.mode === 'building' ? L.outlines : L.rooms, f.seed);
       out.push({ id: f.id, guid: f.guid, z0: f.offset - f.thickness, z1: f.offset, outline: loop?.poly || null, lp: lpOf(f.id) });
     }
     for (const f of drawn) if (f.storey === level.id && f.use !== 'roof') out.push({ id: f.id, guid: f.guid, z0: f.offset - f.thickness, z1: f.offset, outline: f.points, lp: lpOf(f.id) });

@@ -3,7 +3,7 @@ title: Place equipment and furniture from the library
 summary: Find an item in the Library, a file or the open drawing, place it on a storey of an IFC model with a ghost preview, turn it, snap it to a wall, and save.
 section: tasks
 order: 150
-keywords: move, rotate, turn, drag, library, librarycraft, place, insert, equipment, furniture, block, family, item, catalog, content, kcl, csv, gltf, obj, rfa, dwg, ifc type
+keywords: face, slope, roof, column, beam, underside, soffit, tilt, hosting, mount, move, rotate, turn, drag, library, librarycraft, place, insert, equipment, furniture, block, family, item, catalog, content, kcl, csv, gltf, obj, rfa, dwg, ifc type
 ---
 
 ## What you'll do
@@ -32,6 +32,24 @@ A light or anything else hung from above: set **Mount** to **At the ceiling**. T
 11. Place more, or press {{key:Esc}} to stop.
 12. Click {{ui:Save as IFC}} to download the edited copy.
 
+## On any face
+
+In the lab build, you can put something on the side of a column or beam, under a floor or roof, or on a sloped roof.
+
+1. Start placing as above, and set **Mount** to **On a face** in the placing bar. The pointer now works in the 3D view, and the view stays as you turned it, with every level shown.
+2. Orbit until you see the face, then point at it. The see-through box shows how the item will sit, and the placing bar gives the face's tilt.
+3. Press {{key:R}} (or **Turn 90°**) to turn the item on the face.
+4. Click, then answer the item number question as usual.
+
+- The item's base lies on the face and the item points straight out of it: it stands on a top face, sticks out of a side face, tilts with a slope and hangs under an underside.
+- On a side face the item's back-to-front direction runs up the face.
+- The **Storey** box follows the height of the item, so it belongs to the level it sits on.
+- While **Mount** is **On a face**, **Wall snap** and the typed **X, Y** position are off.
+- The [connector pull](topic:parametric-blocks) works on a face: bring an item with connectors near a matching one on the **same face** and its box jumps onto it, turned about the face's direction, and the placing bar names the neighbour. Hold {{key:Alt}} to place it freely. Only items on the same face pull to each other (the same direction within 1°, the same plane within 2 mm); an item on the floor, on another face or on a tilted one does not. On a level top face, such as a desk top, items at the same height pull as on a floor.
+- On a curved surface the item takes the tilt of the small flat piece under the pointer.
+- Moving, turning or copying it in the plan keeps its tilt. It does not follow the face it was put on: if you move or delete that element, move or delete the item yourself.
+- **Save as IFC** writes the tilt as the item's placement axis and direction, so it opens the same way again. Its IFC class does not change.
+
 ## Plan or model
 
 The Library's place button follows the view you are in, and changes as soon as you change the view (the {{ui:Plan}}, {{ui:Split}} and {{ui:3D}} buttons, the keyboard, opening a file). Plan shows one button, {{ui:Place in plan}}; 3D shows one button, {{ui:Place in model}}; Split shows the split button, with {{ui:Place in plan}} as the main action and {{ui:Place in model}} in its menu. Both ways use the same placing bar and write the same IFC element: the pointer works in the plan view for one and in the 3D view for the other. Press {{key:Esc}} at any time to stop.
@@ -46,6 +64,19 @@ In {{ui:Draw}}, pick the item in the plan. A square grip shows at its insertion 
 - Drag the round grip to turn it in 15° steps. Hold {{key:Shift}} for 1° steps.
 - Press {{key:R}} to turn it 90°.
 - In **Properties** (also in the 3D view), type **X**, **Y** and **Rotation (°)**, or click **Turn 90°**.
+
+### Drag in the 3D view
+
+In the lab build, a placed item can also be dragged in the 3D view. Nothing may be placed, measured or walked at the time.
+
+1. Click the item in the 3D view to select it.
+2. Press on it and drag. A flat item slides over the level plane at its height; an item on a face slides over its face and keeps its tilt. The see-through box shows where it will land.
+3. If an item with connectors comes within reach of a matching free connector, the box jumps onto it and the status line names the neighbour. Hold {{key:Alt}} to place it freely.
+4. Let go. The move and the join are one change: one **Undo** takes both back. {{key:Esc}} during the drag gives it up and nothing changes.
+
+- A press that moves less than 4 px is a click and selects. A drag that starts off the selected item turns the view, as before.
+- One item moves at a time (as in the plan). A pinned item does not move and the status line says so.
+- Dragging an item away from its neighbour ends the join.
 
 Each move is one undo step and travels in Live TeamWork. The item keeps its item number, its library data and its height above the level. Not built yet: dragging it in the 3D view.
 

@@ -230,6 +230,9 @@ export function mountNewBuilding(ctx) {
     try { blob = await hf.file(); } catch (err) { await refused(); throw err; }
     try { await open(typeof File !== 'undefined' && blob instanceof File ? blob : new File([blob], hf.name, { lastModified: hf.lastModified || Date.now() }), null); }
     catch (err) { await refused(); throw err; }
+    // MW.670: the model keeps the file it came from, for its picture on the start screen (a browser save writes a new file)
+    const own = ctx.cur?.();
+    if (own && own.name === hf.name && (hf.handle || hf.path)) own.hostFile = hf;
   };
 
   /** 0.11 PERF.24: the copy is the opened IFC's bytes + the edit map once, then only the lines that changed (history/ifc-journal.js).
@@ -238,7 +241,7 @@ export function mountNewBuilding(ctx) {
   const modelOpen = (ed) => { try { const mid = ed.mid; return mid !== null && mid !== undefined && ed.api.IsModelOpen(mid); } catch (e) { return false; } };
   function autosaveJournal(m) {
     const file = () => { try { return m.editor?.api?.file?.(m.editor.mid) || null; } catch (e) { return null; } };
-    const meta = () => ({ name: m.name, changes: m.editor.changes.length });
+    const meta = () => ({ name: m.name, changes: m.editor.unsavedSteps });
     const pictures = () => (m.editor ? bundleFiles(new ModelWriter(m.editor.W, m.editor.api, m.editor.mid)) : []);
     const j = withPictures(ifcJournal({ file, whole: async () => m.editor.save(), meta }), { files: pictures, meta });
     // 0.13 FX.775: a terrain with ~158,000 points takes seconds to reload; the model is closed and reopened meanwhile (editor.mid is null), and a write

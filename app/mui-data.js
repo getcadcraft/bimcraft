@@ -5,22 +5,27 @@
  * accessors for the variables mountModel() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
 import { snapshotModel, loopsOf } from './model-ops.js';
+import { startLevel } from './model-levels.js';
 import { isDraftingId } from './drafting-views.js';   // MW.236
 import { t } from './i18n.js';
 import { wallsThrough, wallOutlines } from './model-walls.js';
 import { throughLook } from './through-show.js';   // MW.321
+import { mergeRegionScenes } from './plan-regions.js';   // MW.685
 import { viewerToPlan, planCut, chainLoops, wallDims, wallPieces } from './model-plan.js';
 import { setAnnoRatio, sceneAnno } from './anno-scale-bim.js';
 import { annoState, applyAnnoOnly } from './anno-only.js';
 import { isEmptyDisplay, applyDisplayToScene } from './view-display.js';   // MW.486
 import { structureMode, structureSet, applyStructure } from './load-bearing.js';   // MW.314
 import { sunShadowScene, sunView } from './sun-shadows-state.js';   // MW.320
+import { collectSolids } from './sun-shadows-solids.js';
 import { siteOf } from './daylight-bim-sky.js';   // MW.320
 import { readMaterials } from './project-materials.js';
 import { hiddenFor as designHidden, editOption as designEditing } from './design-options.js';   // MW.286
 import { ModelWriter } from './model-write.js';
 import { inv4, apply4 } from './ifc-util.js';
 import { wallPlanGraphics, wallPlanEdges } from './wall-plan-graphics.js';
+import { phaseSceneOf } from './phase-scene.js';   // 0.14 MW.548
+import { layerSceneOf } from './layer-scene.js';   // 0.15 BK.128: the model layers that are switched off
 import { openingSymbol } from './model-openings.js';
 import { viewTurn, viewCrop, uprightScene } from './plan-turn.js';   // MW.246: a view turned on the page
 import { readTrueNorth } from './views-model.js';
@@ -42,7 +47,7 @@ export function mountMuiData(ctx) {
     S.data = snapshotModel(ed());
     const levels = S.data.levels;
     if (!levels.length) { host.status(t('model.err.nolevels'), true); return; }
-    if (!levels.some((l) => l.id === S.level)) S.level = (levels.find((l) => Math.abs(l.elevation) < 1) || levels[0]).id;
+    if (!levels.some((l) => l.id === S.level)) S.level = startLevel(levels).id;
     fillLevelSelect();
     renderLevels();
     fillWallOpts();
@@ -93,10 +98,11 @@ export function mountMuiData(ctx) {
     return dsVal;
   }
   function viewRange() {
-    const r0 = viewRangeOwn();
+    const r0 = S.regionRange ? { ...viewRangeOwn(), ...S.regionRange } : viewRangeOwn();   // MW.685: a plan region's own cut while its part of the plan is made
     const de = designEditing();   // MW.286: while an option is edited the plan shows it, whatever the view chooses
     const dh = designHiddenNow(de ? { ...(r0.designChoice || {}), [de.set]: de.option } : r0.designChoice);
-    const r = dh.size ? { ...r0, hiddenGuids: new Set([...(r0.hiddenGuids || []), ...dh]) } : r0;
+    S.designHidden = dh;   // MW.286: picking and snapping leave these out
+    const r = dh.size ? { ...r0, hiddenGuids: new Set([...(r0.hiddenGuids || []), ...dh]), designHidden: dh } : r0;   // designHidden: what tags, dimensions and notes read
     // MW.77: Annotations only, "show them for the check": a view that leaves out annotations shows them while the switch is on (what is saved is not touched)
     const st = annoState(annoKey());
     if (st.mode !== 'off' && st.leftOut && [...(r.hiddenClasses || [])].some((c) => c.toLowerCase() === 'ifcannotation')) return { ...r, hiddenClasses: new Set([...r.hiddenClasses].filter((c) => c.toLowerCase() !== 'ifcannotation')) };
@@ -187,8 +193,31 @@ export function mountMuiData(ctx) {
   }
   /** MW.246: how far a view range turns its plan on the page. */
   const turnOf = (vr) => (vr?.turnBy ? viewTurn(vr, vr.turnBy === 'north' ? northHere().north : null) : 0);
-  /** The plan scene of the level shown (also for the sheets: api.sceneFor). */
+  /**
+   * The plan scene of the level shown (also for the sheets: api.sceneFor). MW.685: a floor plan with plan regions is made once
+   * at the view's range and once at each region's, then put together by outline (plan-regions.js).
+   */
   function makeScene(o = {}) {
+    const scene = oneScene(o);
+    const regions = S.kind === 'plan' && !isDraftingId(S.callout) ? viewRange().regions || [] : [];
+    if (!regions.length) return scene;
+    const keep = { cut: S.cut, cutFor: S.cutFor, outlines: S.outlines, stairInfo: S.stairInfo }, parts = [];
+    try {
+      for (const r of regions) {
+        S.regionRange = { cut: r.cut, top: r.top > 0 ? r.top : level()?.height || 3000, bottom: r.bottom, depth: r.depth };
+        S.cutFor = null;
+        cutPlan();
+        parts.push({ pts: r.pts, scene: oneScene(o) });
+      }
+    } finally { delete S.regionRange; Object.assign(S, keep); }
+    const out = mergeRegionScenes(scene, parts);
+    if (out.wallEdges || parts.some((p) => p.scene.wallEdges)) {   // the walls' outline round both sides of an outline's edge: no line shows along it
+      const kept = out.walls.filter((x) => !x.faded && !x.ht && x.seeAlpha == null);
+      out.wallEdges = kept.length ? wallPlanEdges(kept) : null;
+    }
+    return out;
+  }
+  function oneScene(o = {}) {
     const vr = viewRange();
     setAnnoRatio(vr.scale || 0);   // 0.10 BK.10: plan symbols and tags of this view are sized for its scale
     if (isDraftingId(S.callout)) return draftingScene(vr);
@@ -228,6 +257,7 @@ export function mountMuiData(ctx) {
     stairsInfo(scene, vr);   // MW.81
     // MW.320: Sun shadows on a plan: the walls of the whole building thrown on the ground for the chosen date and time
     if (S.kind !== 'rcp') { try { scene.sunShadow = sunShadowsHere(); } catch (e) { scene.sunShadow = null; } }
+    scene.full = !!o.full;   // MW.375: a sheet's or a full print's scene: no ghosts
     for (const x of exts) x.scene?.(scene);
     uprightScene(scene, scene.turn);   // MW.246: texts of symbols and labels read from the bottom or the right
     // MW.77: Annotations only, per open view and session only (anno-only.js): the model pass faded or out; sheets and exports ask for the full view
@@ -265,19 +295,26 @@ export function mountMuiData(ctx) {
       return out;
     } catch (e) { return scene; }
   }
-  /** MW.320: the ground shadow of the walls (every level's, from its floor to its top) for the switch on this plan, or null. */
-  function sunShadowsHere() {
-    if (!sunView(annoKey()).on) return null;
+  /** MW.320: the site's place and true north in this level's plan axes, or null when the project has no place. */
+  function sunSiteHere() {
     const w = new ModelWriter(ed().W, ed().api, ed().mid), found = siteOf(w.api, w.mid);
     if (!found || !Number.isFinite(found.lat) || !Number.isFinite(found.lon)) return null;
-    const site = { lat: found.lat, lon: found.lon, tz: Math.round(found.lon / 15), north: northHere().north };
-    const lv = new Map((S.data?.levels || []).map((l) => [l.id, l]));
-    const outl = new Map();
-    for (const st of new Set((S.data?.walls || []).map((x) => x.storey))) for (const [g, poly] of wallOutlines(S.data.walls.filter((x) => x.storey === st).map((x) => ({ key: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, off: x.joinOff, ts: x.ts, te: x.te, fix: x.fix })))) outl.set(g, poly);
-    const prisms = [];
-    for (const x of S.data?.walls || []) { const poly = outl.get(x.guid), l = lv.get(x.storey); if (poly?.length > 2 && l && x.height > 0) { const z0 = l.elevation + (x.baseOffset || 0); prisms.push({ poly, z0, z1: z0 + x.height }); } }
-    const holes = (loopsOf(ed(), S.level)?.outlines || []).map((o) => o.poly);
-    return sunShadowScene({ site, prisms, holes, view: annoKey() });
+    return { lat: found.lat, lon: found.lon, tz: Math.round(found.lon / 15), north: northHere().north };
+  }
+  /** MW.320: the sun's shadow of the whole building for the switch on this plan, or null. opt = { when, tone, force } for a study's frame. */
+  function sunShadowsHere(opt = null) {
+    if (!opt?.force && !sunView(annoKey()).on) return null;
+    const site = sunSiteHere(), model = host.model(), ifc = host.ifc();
+    if (!site || !model || !ifc) return null;
+    const lv = (S.data?.levels || []).find((l) => l.id === S.level), elevation = lv?.elevation || 0;
+    const tag = model.modelID + ':' + S.level + ':' + model.batches.length + ':' + model.triangles + ':' + elevation;
+    if (MS.sunSolids?.tag !== tag || MS.sunSolids.model !== model) {
+      const M = viewerToPlan(ifc.api.GetCoordinationMatrix(model.modelID), storeyWorldMm(ed().placer(), S.level));
+      MS.sunSolids = { tag, model, solids: collectSolids(model, { M, elevation }) };
+    }
+    const footprints = [];
+    for (const l of S.data?.levels || []) if (l.elevation > -1) for (const o of loopsOf(ed(), l.id)?.outlines || []) footprints.push(o.poly);
+    return sunShadowScene({ site, solids: MS.sunSolids.solids, footprints, viewTop: elevation + (viewRange().cut || 1200), view: annoKey(), kernel: MS.sunKernel || null, ...(opt || {}) });
   }
   /**
    * MW.81: what the view says about stairs goes on the scene (scene.stairs); rsu-stairs.js stairScene draws each stair from it. The
@@ -322,9 +359,18 @@ export function mountMuiData(ctx) {
       return { as, key: k + w.id, guid: w.guid, poly, from: lvl.get(w.storey).name, pieces: poly.length ? wallPieces(w, poly, (D.openings || []).filter((o) => o.wall === w.id), rel) : [] };
     });
   }
+  /** 0.14 MW.548: the plan through its phase view: what the Phases section shows (phases-ui.js), else the view template's own. */
+  function phaseShown(scene) {
+    const p = scene?.screenPhase || (scene?.phaseView ? { view: scene.phaseView, pale: scene.phasePale } : null);
+    const shown = p ? phaseSceneOf(scene, p.view, { pale: p.pale === true, edges: wallPlanEdges }) : scene;
+    const fh = typeof window !== 'undefined' && scene?.lookKey ? window.bimcraftViewFilters?.hiddenGuids?.(scene.lookKey) : null;   // MW.876: elements a Hidden view filter takes out
+    const off = typeof window !== 'undefined' ? window.bimcraftLayerOffGuids : null;
+    return layerSceneOf(shown, fh && fh.size ? new Set([...(off || []), ...fh]) : off, wallPlanEdges);   // 0.15 BK.128
+  }
+  if (typeof window !== 'undefined') window.addEventListener('bimcraft-layers-off', () => { try { if (MS.pv) buildScene(); } catch (e) { console.error(e); } });
   function buildScene() {
     if (!MS.pv) return;
-    const scene = makeScene();
+    const scene = phaseShown(makeScene());
     MS.pv.gridUnit = isMetric(S.units) ? 1000 : 304.8;
     MS.pv.setScene(scene);
     if (MS.pv.fitNext) { MS.pv.fitNext = false; ctx.fitPlan(); }   // MW.246: the view was turned: show all of it
@@ -364,5 +410,5 @@ export function mountMuiData(ctx) {
     return out;
   }
 
-  return { turnOf, northHere, annoKey, refresh, level, levelAbove, wallsHere, wallsOn, throughHere, riseOver, viewRange, cutPlan, storeyWorldMm, makeScene, buildScene, selectedKeys, stairsNoData };
+  return { turnOf, northHere, annoKey, refresh, level, levelAbove, wallsHere, wallsOn, throughHere, riseOver, viewRange, cutPlan, storeyWorldMm, makeScene, buildScene, phaseShown, selectedKeys, stairsNoData, sunShadowsHere, sunSiteHere };
 }

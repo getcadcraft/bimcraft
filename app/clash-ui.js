@@ -11,13 +11,14 @@ import { fmtLength } from './measure.js';
 import { parseLen, getDisplayUnits } from './model-units.js';
 import { clashes } from './clash.js';
 import { mountClashResults } from './clash-results-ui.js';   // ORS5.3: groups, saved results, rule sets
+import { rulesOf, runLine } from './clash-record.js';
 import { layerMatrices, prepareClash, pickSet } from './clash-run.js';   // 0.12 AC.22: the set-up shared with the assistant's clash_check (check-tools.js)
 
 export function mountClash(ctx) {
   const { ST, ui, status, frame, treeView, afterPick, readSets, keysOfGuids, nameOfKey, index, showMany, entryOf, showTab } = ctx;
 
   // ORS5.3: groups, saved results (compared with the last run, kept in the file) and rule sets; this panel calls it at the marked places
-  const CR = mountClashResults({ ST, status, entryOf, nameOfKey, keysOfGuids, models: () => ctx.models, afterEdit: (...a) => ctx.afterEdit?.(...a), afterPick, showMany, download: (...a) => ctx.download(...a), renderIssues: () => ctx.renderIssues?.(),
+  const CR = mountClashResults({ ST, status, entryOf, nameOfKey, keysOfGuids, readSets, models: () => ctx.models, afterEdit: (...a) => ctx.afterEdit?.(...a), afterPick, showMany, download: (...a) => ctx.download(...a), renderIssues: () => ctx.renderIssues?.(),
     sources: () => clashSources(), matrices: () => layerMatrices(ST.viewer.layers.values()), render: () => renderClash() });
 
   function clashSources() {
@@ -53,6 +54,7 @@ export function mountClash(ctx) {
         ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-clash-cancel': '', onClick: () => { ST.clashRun?.stop(); } }, t('clash.cancel'))
         : el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-clash-run': '', onClick: byRules ? CR.runRules : runClash }, t('clash.run')))];
     if (ST.clashRun) kids.push(el('progress', { className: 'bc-clash-progress', max: String(ST.clashRun.total || 1), value: String(ST.clashRun.done || 0), 'data-clash-progress': '' }));
+    kids.push(CR.strip());   // MW.441: what the last run covered, at the head of the results
     if (ST.clashMsg) kids.push(el('p', { className: 'bc-muted', 'data-clash-msg': '' }, ST.clashMsg));
     if (ST.clashRes && ST.clashRes.length && ST.clashFix) kids.push(el('div', { className: 'bc-find-row' }, ST.clashFix.button()));   // 0.9 EG.42 (clashfix-bim.js): Propose fixes
     if (ST.clashRes && ST.clashRes.length) kids.push(el('ul', { className: 'bc-clash-results', 'data-clash-results': '' }, ST.clashRes.map((c, i) => el('li', {},
@@ -75,13 +77,14 @@ export function mountClash(ctx) {
     const mats = layerMatrices(ST.viewer.layers.values());
     const { A, B, skip } = prepareClash({ batches: ST.viewer.batches, matrixOf: (bt) => mats.get(bt), ka, kb, models: ctx.models, joined: ST.clashJoined });
     ST.clashRes = null; ST.clashAt = -1; ST.clashMsg = '';
+    const rec = { t0: Date.now(), tested: 0, checks: [{ a: { value: a.value, keys: ka }, b: { value: b.value, keys: kb } }], joined: skip || [], dropped: [], drawn: new Set([...A, ...B].map((e) => e.key)), rules: rulesOf(null, { tol, joined: ST.clashJoined !== false }), sources: src };   // MW.441: taken before the triangles are handed to the worker
     const run = { done: 0, total: 0, stop: null };
     ST.clashRun = run;
     renderClash();
     const finish = (res, why) => {
       if (ST.clashRun !== run) return;
       ST.clashRun = null;
-      if (res) { ST.clashRes = res; ST.clashMsg = t('clash.found', { n: res.length }); status(ST.clashMsg); CR.afterRun(res, { tol }); }   // ORS5.3: compared with the saved run, kept in the file
+      if (res) { ST.clashRes = res; ST.clashMsg = t('clash.found', { n: res.length }); status(ST.clashMsg); rec.tested = run.total; CR.afterRun(res, { tol, run: rec }); }   // ORS5.3: compared with the saved run, kept in the file
       else { ST.clashMsg = why ? t('clash.failed', { why }) : t('clash.stopped'); status(ST.clashMsg, !!why); }
       renderClash();
     };
@@ -89,7 +92,7 @@ export function mountClash(ctx) {
     try { worker = new Worker(import.meta.resolve('./clash-worker.js'), { type: 'module' }); } catch (e) { worker = null; }
     if (!worker) {   // no worker here: on this thread
       await frame();
-      try { finish(clashes(A, B, { tolerance: tol, skip })); } catch (e) { finish(null, e.message); }
+      try { finish(clashes(A, B, { tolerance: tol, skip, onProgress: (done, total) => { run.total = total; } })); } catch (e) { finish(null, e.message); }
       return;
     }
     run.stop = () => { worker.terminate(); finish(null, ''); };
@@ -103,6 +106,7 @@ export function mountClash(ctx) {
   function showClash(i) {
     const c = ST.clashRes[i];
     ST.clashAt = i;
+    CR.selectionChanged();   // MW.441: the record strip closes unless pinned
     ST.viewer.vis.isolate([c.a, c.b], { ghost: true });
     ST.viewer.applyVisibility();
     ST.viewer.select([c.a, c.b]);
@@ -118,7 +122,9 @@ export function mountClash(ctx) {
     ST.issueForm = true;
     ctx.renderIssues();
     const f = ui.issues.querySelector('[data-bcf-f-title]');
-    if (f) { f.value = t('clash.issue.title', { a: nameOfKey(c.a), b: nameOfKey(c.b) }); f.focus(); }
+    const d = ui.issues.querySelector('[data-bcf-f-comment]'), line = runLine(CR.state().result?.record);   // MW.441: the issue names the run
+    if (d && line) { d.value = line; d.dispatchEvent(new Event('input', { bubbles: true })); }
+    if (f) { f.value = t('clash.issue.title', { a: nameOfKey(c.a), b: nameOfKey(c.b) }); f.dispatchEvent(new Event('input', { bubbles: true })); f.focus(); }
   }
   ui.clashDetails?.addEventListener('toggle', () => { if (ui.clashDetails.open) renderClash(); });
   window.bimcraftClash = { set: (a, b, tol, joined) => { ST.clashA = a; ST.clashB = b; ST.clashTol = String(tol); if (joined !== undefined) ST.clashJoined = !!joined; ui.clashDetails.open = true; renderClash(); }, results: () => ST.clashRes, run: runClash };   // for tests

@@ -113,13 +113,15 @@ export function modelDxf(model) {
   });
   table('VIEW', H.viewT, 0, () => {});
   table('UCS', H.ucsT, 0, () => {});
-  table('APPID', H.appidT, 1, () => entry('APPID', H.app, H.appidT, 'AcDbRegAppTableRecord', 'ACAD'));
+  // MW.706: CadCraft's application name only when an entity carries its xdata, so every other file is written as before
+  const own = model.blocks.some((b) => (b.entities || []).some((e) => e.xdata?.CADCRAFT));
+  table('APPID', H.appidT, own ? 2 : 1, () => { entry('APPID', H.app, H.appidT, 'AcDbRegAppTableRecord', 'ACAD'); if (own) entry('APPID', h(), H.appidT, 'AcDbRegAppTableRecord', 'CADCRAFT'); });
   const dims = model.tables.dimstyles?.length ? model.tables.dimstyles : [{ name: 'Standard', vars: {} }];
   table('DIMSTYLE', H.dimT, dims.length, () => {
     dims.forEach((d, k) => {
       entry('DIMSTYLE', k ? h() : H.dim, H.dimT, 'AcDbDimStyleTableRecord', enc(d.name));
       for (const [name, v] of Object.entries(d.vars || {})) { const code = DIM_CODES[name]; if (code) w(code, INT_CODES.has(code) ? v | 0 : f(v)); }
-      w(340, stdH);
+      w(340, styleH.get(String(d.vars?.DIMTXSTY).toUpperCase()) || stdH);   // MW.707: the setup's dimension text style
     });
   });
   table('BLOCK_RECORD', H.brT, rec.size, () => {
@@ -148,6 +150,14 @@ export function modelDxf(model) {
       case 'LINE': head('LINE', e, owner); w(100, 'AcDbLine'); P(10, e.start); P(11, e.end); break;
       case 'CIRCLE': head('CIRCLE', e, owner); w(100, 'AcDbCircle'); P(10, e.center); w(40, f(e.radius)); break;
       case 'ARC': head('ARC', e, owner); w(100, 'AcDbCircle'); P(10, e.center); w(40, f(e.radius)); w(100, 'AcDbArc'); w(50, f(deg(e.startAngle))); w(51, f(deg(e.endAngle))); break;
+      case 'SPLINE':   // MW.660
+        head('SPLINE', e, owner); w(100, 'AcDbSpline'); w(210, '0.0'); w(220, '0.0'); w(230, '1.0');
+        w(70, e.flags | 0); w(71, e.degree); w(72, e.knots.length); w(73, e.control.length); w(74, e.fit.length);
+        w(42, '0.0000000001'); w(43, '0.0000000001'); w(44, '0.0000000001');
+        for (const k of e.knots) w(40, String(k));
+        for (const q of e.control) P(10, q);
+        for (const q of e.fit) P(11, q);
+        break;
       case 'LWPOLYLINE':
         head('LWPOLYLINE', e, owner); w(100, 'AcDbPolyline'); w(90, e.vertices.length); w(70, e.closed ? 1 : 0); w(43, '0.0');
         for (const v of e.vertices) { w(10, f(v.x)); w(20, f(v.y)); if (v.bulge) w(42, f(v.bulge)); }
@@ -162,14 +172,19 @@ export function modelDxf(model) {
         break;
       case 'HATCH':
         head('HATCH', e, owner); w(100, 'AcDbHatch'); w(10, '0.0'); w(20, '0.0'); w(30, '0.0'); w(210, '0.0'); w(220, '0.0'); w(230, '1.0');
-        w(2, 'SOLID'); w(70, 1); w(71, 0); w(91, e.loops.length);
+        w(2, e.solid === false ? enc(e.pattern) : 'SOLID'); w(70, e.solid === false ? 0 : 1); w(71, 0); w(91, e.loops.length);
         for (const l of e.loops) {
           const v = l.polyline.vertices;
           w(92, (l.flags | 0) | 2); w(72, 0); w(73, 1); w(93, v.length);
           for (const q of v) { w(10, f(q.x)); w(20, f(q.y)); }
           w(97, 0);
         }
-        w(75, e.style | 0); w(76, 1); w(98, 0);
+        if (e.solid !== false) { w(75, e.style | 0); w(76, 1); w(98, 0); break; }
+        // MW.706: a pattern hatch: angle, scale, then every line family as it stands (angle, base point, offset, dashes)
+        w(75, e.style | 0); w(76, e.patternType | 0); w(52, f(deg(e.angle || 0))); w(41, f(e.scale || 1)); w(77, 0); w(78, e.lines.length);
+        for (const l of e.lines) { w(53, f(deg(l.angle))); w(43, f(l.base.x)); w(44, f(l.base.y)); w(45, f(l.offset.x)); w(46, f(l.offset.y)); w(79, l.dashes.length); for (const d of l.dashes) w(49, f(d)); }
+        w(98, 0);
+        for (const [app, items] of Object.entries(e.xdata || {})) { w(1001, app); for (const [code, v] of items) w(code, enc(v)); }
         break;
       case 'DIMENSION':
         head('DIMENSION', e, owner); w(100, 'AcDbDimension'); w(2, enc(e.block)); P(10, e.defPoint); P(11, e.textMid); w(70, e.flags ?? e.dimType);

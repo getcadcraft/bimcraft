@@ -25,7 +25,82 @@ export function runOf(batch, key) {
 }
 
 
+// PERF.81: faceRegion used to rebuild a string-keyed edge Map of the WHOLE element on every call, and Measure calls it on every
+// pointer move (2.2 s a move at the 95th percentile on a 23 MB IFC). The edge table now depends only on the batch and the
+// element, so it is built once per element (numeric keys over quantised vertex ids) and the answer is kept per seed triangle.
+// Same triangles, same order, same area as before (faceRegionSlow below is the old code, kept for the test).
+const ADJ = new WeakMap();   // batch -> { P, I, runs: Map(run -> { id, byEdge, K, out: Map(seed|tol -> result) }) }
+function adjacency(batch, r) {
+  const P = batch.positions, I = batch.indices, E = batch.elems;
+  let b = ADJ.get(batch);
+  if (!b || b.P !== P || b.I !== I) { b = { P, I, runs: new Map() }; ADJ.set(batch, b); }
+  let a = b.runs.get(r);
+  if (a) return a;
+  const t0 = E.t0[r], tEnd = t0 + E.tn[r];
+  // one id per distinct quantised position (the old code made a string per triangle corner: 3 per triangle)
+  const ids = new Map(), idOf = new Map();
+  const vid = (i) => {
+    let v = idOf.get(i);
+    if (v === undefined) {
+      const k = Math.round(P[i * 3] * 1e4) + ',' + Math.round(P[i * 3 + 1] * 1e4) + ',' + Math.round(P[i * 3 + 2] * 1e4);
+      v = ids.get(k);
+      if (v === undefined) { v = ids.size; ids.set(k, v); }
+      idOf.set(i, v);
+    }
+    return v;
+  };
+  const tv = new Int32Array((tEnd - t0) * 3);
+  for (let t = t0; t < tEnd; t++) for (let j = 0; j < 3; j++) tv[(t - t0) * 3 + j] = vid(I[t * 3 + j]);
+  const K = ids.size + 1;
+  const byEdge = new Map();
+  for (let t = t0; t < tEnd; t++) {
+    for (let j = 0; j < 3; j++) {
+      const x = tv[(t - t0) * 3 + j], y = tv[(t - t0) * 3 + (j + 1) % 3];
+      if (x === y) continue;
+      const key = x < y ? x * K + y : y * K + x;
+      const l = byEdge.get(key);
+      if (l) l.push(t); else byEdge.set(key, [t]);
+    }
+  }
+  a = { tv, t0, K, byEdge, out: new Map() };
+  b.runs.set(r, a);
+  return a;
+}
+
 export function faceRegion(batch, r, seedTri, tolDeg = 1) {
+  const E = batch.elems;
+  const t0 = E.t0[r], tEnd = t0 + E.tn[r];
+  if (seedTri < t0 || seedTri >= tEnd) return faceRegionSlow(batch, r, seedTri, tolDeg);   // out of its element: the old early-out
+  const A = adjacency(batch, r), ck = seedTri + '|' + tolDeg;
+  const hit = A.out.get(ck);
+  if (hit) return { area: hit.area, tris: hit.tris.slice(), normal: hit.normal.slice() };
+  const P = batch.positions, I = batch.indices;
+  const v = (i) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]];
+  const tri = (t) => [v(I[t * 3]), v(I[t * 3 + 1]), v(I[t * 3 + 2])];
+  const nrm = (t) => { const [a, b, c] = tri(t); const n = cross(sub(b, a), sub(c, a)); const l = len(n); return { n: l ? [n[0] / l, n[1] / l, n[2] / l] : [0, 0, 0], area: l / 2 }; };
+  const seed = nrm(seedTri);
+  if (!seed.area) return { area: 0, tris: [], normal: seed.n };
+  const cos = Math.cos(tolDeg * Math.PI / 180), d0 = dot(seed.n, tri(seedTri)[0]);
+  const span = len(sub(v(I[t0 * 3]), v(I[(tEnd - 1) * 3]))) + 1;
+  const flat = (t) => { const x = nrm(t); return x.area > 0 && dot(x.n, seed.n) >= cos && tri(t).every((p) => Math.abs(dot(seed.n, p) - d0) <= 1e-4 * span + 1e-6); };
+  const out = new Set([seedTri]), todo = [seedTri], { tv, K, byEdge } = A;
+  let area = 0;
+  while (todo.length) {
+    const t = todo.pop();
+    area += nrm(t).area;
+    for (let j = 0; j < 3; j++) {
+      const x = tv[(t - t0) * 3 + j], y = tv[(t - t0) * 3 + (j + 1) % 3];
+      for (const u of byEdge.get(x < y ? x * K + y : y * K + x) || []) if (!out.has(u) && flat(u)) { out.add(u); todo.push(u); }
+    }
+  }
+  const res = { area, tris: [...out], normal: seed.n };
+  if (A.out.size > 256) A.out.clear();
+  A.out.set(ck, res);
+  return { area, tris: res.tris.slice(), normal: seed.n.slice() };
+}
+
+/** The code before PERF.81, kept as the reference the test compares against. */
+export function faceRegionSlow(batch, r, seedTri, tolDeg = 1) {
   const P = batch.positions, I = batch.indices, E = batch.elems;
   const t0 = E.t0[r], tEnd = t0 + E.tn[r];
   const v = (i) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]];

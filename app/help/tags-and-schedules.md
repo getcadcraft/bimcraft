@@ -3,7 +3,7 @@ title: Tag elements and schedule by tag
 summary: Define your own tags (a name, a type, the values allowed, which classes), tag many elements at once, and make schedules whose columns, filters and groups read the tags. The tags are kept in the IFC.
 section: tasks
 order: 34
-keywords: tags, tag, tagging, custom properties, parameters, shared parameters, property set, pset, schedule, filter, group by, finish, fire rating, bulk edit, csv
+keywords: type values, type formula, clear area, calculation kept with a type, tags, tag, tagging, custom properties, parameters, shared parameters, property set, pset, schedule, filter, group by, finish, fire rating, bulk edit, csv
 ---
 
 ## What you'll do
@@ -47,6 +47,32 @@ The types are the same list as family parameters: Length (millimeters), Angle (d
 
 To give many elements their marks from a pattern, see [Number by rule](topic:number-by-rule).
 
+## A tag line worked out by a formula
+
+The second line of a door or window mark, and one line of a room tag, can be a worked-out value with units, for example `width * height` on a door or `area / 1.5` on a room. It is the formula language of a schedule's formula columns: see [Lay out, save and export a schedule](topic:schedule-layouts), Columns worked out by a formula.
+
+- Doors and windows: in the Project browser, under {{ui:Sheets}}, choose {{ui:Annotation sizes…}} and set {{ui:Second line}} to {{ui:Formula}}. The fields, and the sample under the box, are in [Doors and windows](topic:doors-and-windows), Tag shapes.
+- Rooms: choose {{ui:Formula}} for one tag or in the {{ui:Tag Room}} bar, or in the annotation sizes for every room tag at once: see [Room and area tags](topic:room-and-area-tags), Second line: a formula.
+- A property of the element can be used by its name, including a tag you defined here (`[CadCraft_Tags.Finish]` when you want to name its set). An element without the property shows no line. A property whose value is not a number cannot be multiplied: the line is left out and the formula is listed once in the Problems panel, not once per element.
+- Limits: a formula is at most 500 characters and reads at most 8 property names. It is one line of a tag; a wall's or a piece of equipment's mark has no formula choice. A formula can also be kept with a type and read here by its name: see Values a type works out, below.
+
+## Values a type works out
+
+A door, window or wall type can keep named formulas of its own, such as `clear area = width * height`. Every element of that type works out its own result from its own size, so two doors of different size show two different areas.
+
+- Select one door, window or wall. In Properties, under {{ui:Type values}}, type the name of the value and its formula and choose {{ui:Add or change}}. Click a value in the list to edit it, or × to remove it. One {{ui:Undo}} takes back one change.
+- The value belongs to the type, not to the one element you selected: the line under the boxes says how many elements in the model have the type. A door or window of another family, or a wall of another type, does not get it.
+- Fields: `width`, `height` and `sill` for doors and windows; `length`, `height` and `thickness` for walls; and the values above this one in the list, written `[clear area]` when the name has a space. A plain number beside a length is read in the unit the project showed when the value was added.
+- Refused, with the reason: a formula that cannot be read, a length added to an area, a value that uses itself or a value below it, removing a value that another one uses, and a name that already means something (width, height, type, mark and the like, or a name with a full stop or brackets). A type keeps at most 8 values.
+- In a schedule: in the Schedules panel, type the name in the property box and add the column. A formula column can use it, as `[clear area] * 2`. A wall schedule has a row per wall type: it shows the value when the walls of a row share it, and says they vary when they do not.
+- In a tag: choose {{ui:Formula}} for the second line of the door or window mark and write `[clear area]`. An element whose type has no such value shows no line.
+- While a type has a value of a name, a property of the same name is not read for its elements by that name alone. Write `Set.Property` to read the property.
+- The values are kept in the IFC file, in the property set `CadCraft_TypeValues` on the project, and travel in [type packs](topic:type-packs).
+
+## Door and window tags with your own head
+
+The mark of a door or window can be drawn with a head you made yourself instead of a box or a hexagon. Draw it as a family with the category {{ui:Tag head}}, then choose it in {{ui:Your own tag head}} under {{ui:Annotation sizes…}}. See [Draw your own grid heads](topic:draw-your-own-grid-heads#your-own-tag-heads-for-doors-and-windows).
+
 ## Marks on the plan, and Tag like this one
 
 A door, window or wall can have a mark drawn on a plan: its Mark (or its type name when it has no mark), in a circle, hexagon, box or as plain text. A wall can instead show its material.
@@ -55,6 +81,19 @@ A door, window or wall can have a mark drawn on a plan: its Mark (or its type na
 2. Select the mark and drag its grip to move it. Its place is kept in the element's own directions (along the wall, away from it), so a door in a turned wall, or one that swings the other way, keeps the tag on the matching side. In Properties you can set the text source, the shape, a leader (a line from the mark to the element) and the two distances.
 3. To tag the rest the same way, choose {{ui:Tag like this one}} (or select a mark first, then choose it) and click the mark you set. Tick what to copy: **Place**, **Leader**, **Shape**, **Text source**. Choose which elements: all of this kind in this view, same type only, or the selected ones. Elements that already have a mark are left alone unless **Replace marks already there** is ticked; replaced marks are moved to follow the example.
 4. The preview draws dashed marks where the new ones go. A mark with a cross would meet another mark or a wall; **Nudge clear** moves those to the nearest free place, the mirrored side first. {{ui:Tag}} makes all of them in one step, and one Undo removes them all.
+
+### Marks in elevations and sections
+
+In the lab. Open an elevation or a section (see [Edit in elevations and sections](topic:edit-in-elevations)). Its bar has {{ui:Mark}}, {{ui:Tag like this one}} and {{ui:Tag all untagged}}.
+
+1. {{ui:Mark}}: click a door, window, wall, duct, pipe, air terminal, fixture or piece of equipment. Pick the shape, the words and the leader in the row under the bar.
+2. With {{ui:Select and move}}, drag a mark to move it, change its shape, words or leader in the row, or press {{key:Delete}}. A mark keeps its place from its element, so it goes where the element goes.
+3. {{ui:Tag like this one}}: click the mark you set. The others of its kind in this view are shown dashed (red where one would sit on another; {{ui:Nudge clear}} moves those), then {{ui:Tag}} makes them. Tick what to copy, choose the same type only, or move the marks already there with **Replace**.
+4. {{ui:Tag all untagged}}: tick the kinds and press the button. Each element you see in the view that has no mark here gets one, moved apart from the others. One Undo takes them all away.
+
+Only what the view shows is tagged: inside a section's depth and not behind a nearer wall. Floors and roofs do not count as hiding anything. The marks are kept with that view in the file and are drawn on the sheets that show it, in their PDF, and in the drawing set's DXF and DWG. On an elevation a door or window marked this way no longer gets the elevation's own tag. Marks are sized for the view's scale (1:100 when it has none of its own), so on a sheet at a smaller scale than that they can touch. The 3D view has no marks yet.
+
+Stair steps have their own two tools, {{ui:Tag tread}} and {{ui:Number risers}}: see [Stairs and railings](topic:stairs-and-railings).
 
 ### Wall material tags
 
@@ -73,6 +112,6 @@ Ducts, pipes, air terminals, fixtures and equipment pieces take marks the same w
 
 Choose {{ui:Annotate}}, then {{ui:Tag all untagged}}. Tick the kinds to tag: **Doors**, **Windows**, **Walls**, **Ducts**, **Pipes**, **Terminals**, **Fixtures** and **Equipment** (the ticks are remembered). Choose **Scope** (this view, or the selection) and the **Shortest run** (600 mm by default: a duct or pipe whose longest straight piece is shorter is skipped, and the message counts how many). Choose what the walls show (their mark, type name, core material or all layers), the shape and whether to draw leaders. The panel counts how many of each kind would get a mark, and the message after it counts them again, kind by kind. A new mark that would meet another mark or a wall is moved to the nearest free place. {{ui:Tag all untagged}} puts a mark, at the usual place clear of the wall, on every one of those on this level's plan that has none. Elements that already have a mark are left alone, and one Undo takes away all the new ones. To change the marks already there, select one, set it as you want, and use Tag like this one with **Replace marks already there**.
 
-The marks are saved in the file, print in the plan's PDF and are in the DXF (layer A-ANNO-TEXT). A copy of a view keeps its marks. Tag like this one copies marks of plans; sections, elevations and ceiling plans have no stored marks yet. Marks do not name several elements at once, and 3D views have none.
+The marks are saved in the file, print in the plan's PDF and are in the DXF (layer A-ANNO-TEXT). A copy of a view keeps its marks. Marks of a plan stay with that plan; sections and elevations have marks of their own (below). Ceiling plans have no stored marks yet. Marks do not name several elements at once, and 3D views have none.
 
 To ask the model a one-off question as a table (area per level, doors per wall) and keep it as a report, see [Ask the model a question with Query](topic:query).

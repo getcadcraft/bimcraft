@@ -35,6 +35,8 @@ import { segsOf, offsetPath } from './walls/draw.js';
 import { offsetSmooth, checkRadius, loopArea } from './walls/curve-fit.js';   // MW.264: walls on a circle, an ellipse, a curve
 import { splitAt, deleteSegment, canRejoin, openingsAfter, station, wallLength } from './walls/cut.js';
 import { keep, followGrid, drop, renameGrid, chainOf } from './walls/hold.js';
+import { plainPair } from './wall-dim-refs.js';   // MW.542
+import { eqMixedHold, eqMixedApply, pairHold, pairAlive, plainLockFits, oneLockPerWall, renameGridRefs } from './wall-dim-holds.js';
 import { dist2 as dist, unit2 as unit } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 
 const nowall = () => Object.assign(new Error('model.err.nowall'), { key: 'model.err.nowall' });
@@ -110,6 +112,7 @@ function moveDims(w, wall, parts) {
 }
 /** Write the parts of a cut wall: the first part (keep) is the wall itself, the others are new walls; doors go with their part. */
 function writeParts(w, wall, parts, cut, fresh) {
+  if (wall.stack) refuse('stack.err.split');   // MW.823
   const before = readWalls(w), ops = readOpenings(w, null, before).filter((o) => o.wallGuid === wall.guid);
   const L = wallLength(wall), [c0, c1] = cut;
   const sorted = openingsAfter(ops, cut);
@@ -199,6 +202,7 @@ export function rejoinWalls(g1, g2) {
     const walls = readWalls(w), A = walls.find((x) => x.guid === g1), B = walls.find((x) => x.guid === g2);
     if (!A || !B) throw nowall();
     if (A.storey !== B.storey) refuse('walls.err.rejoin');
+    if (A.stack || B.stack) refuse('stack.err.split');   // MW.823
     const one = canRejoin(A, B);
     if (!one) refuse('walls.err.rejoin');
     const ops = readOpenings(w, null, walls), uA = unit([one.b[0] - one.a[0], one.b[1] - one.a[1]]);
@@ -251,7 +255,7 @@ function writeHoldsIn(w, holds) {
 function liveHolds(w, holds) {
   const walls = new Set(readWalls(w).map((x) => x.guid)), dims = new Set(readWallDimensions(w).map((d) => d.guid));
   const tags = new Set(readGrids(w).flatMap((g) => g.axes.map((a) => a.tag)));
-  return holds.filter((h) => (h.kind === 'eq' ? h.dims.every((d) => dims.has(d)) && h.walls.every((g) => walls.has(g)) : h.kind === 'dim' ? dims.has(h.dim) : walls.has(h.wall)) && (!h.to?.wall || walls.has(h.to.wall)) && (h.to?.grid === undefined || tags.has(h.to.grid)));
+  return holds.filter((h) => (h.kind === 'eq' ? h.dims.every((d) => dims.has(d)) && (h.mixed ? h.dims.every((d) => pairAlive(w, { dim: d })) : h.walls.every((g) => walls.has(g))) : h.kind === 'dim' ? dims.has(h.dim) && (!h.pair || pairAlive(w, h)) : walls.has(h.wall)) && (!h.to?.wall || walls.has(h.to.wall)) && (h.to?.grid === undefined || tags.has(h.to.grid)));
 }
 export function lineOfWall(wall, ref = 'center') {
   const off = ref === 'center' ? 0 : locationOffset(ref, wall.t, wall.extSide, wall.assembly) || 0, u = unit([wall.b[0] - wall.a[0], wall.b[1] - wall.a[1]]), n = [-u[1], u[0]];
@@ -288,8 +292,10 @@ function holdFor(w, spec) {
   if (h.kind === 'dim') {
     const d = readWallDimensions(w).find((x) => x.guid === h.dim);
     const r = d && !d.issue ? resolveDimension(d, walls) : null;
+    if (d && !d.issue && !plainPair(d.refs)) return pairHold(w, h, d, walls);   // MW.542: grid line, column, opening or wall end
     if (!r || r.status !== 'ok') refuse('walls.err.holdnone');
     h.value = r.value;
+    plainLockFits(w, walls, d);
     // MW.542: a dimension in an equal chain is locked at the chain's value only
     for (const q of readHolds(w).filter((x) => x.kind === 'eq' && x.dims.includes(h.dim))) {
       const vs = q.dims.map((id) => { const dd = readWallDimensions(w).find((x) => x.guid === id), rr = dd && !dd.issue ? resolveDimension(dd, walls) : null; return rr?.status === 'ok' ? rr.value : null; });
@@ -298,7 +304,9 @@ function holdFor(w, spec) {
     return h;
   }
   if (h.kind === 'eq') {
-    const all = readWallDimensions(w), list = (h.dims || []).map((id) => { const d = all.find((x) => x.guid === id); const r = d && !d.issue ? resolveDimension(d, walls) : null; return { id, r: r?.status === 'ok' ? { value: r.value, a: r.a, b: r.b, walls: [d.refs[0].wall, d.refs[1].wall] } : null }; });
+    const all = readWallDimensions(w), picked = (h.dims || []).map((id) => all.find((x) => x.guid === id));
+    if (picked.length >= 2 && picked.every((d) => d && !d.issue) && !picked.every((d) => plainPair(d.refs))) return eqMixedHold(w, h, picked, walls);   // MW.323: through openings, columns, grid lines
+    const list = (h.dims || []).map((id) => { const d = all.find((x) => x.guid === id); const r = d && !d.issue ? resolveDimension(d, walls) : null; return { id, r: r?.status === 'ok' ? { value: r.value, a: r.a, b: r.b, walls: [d.refs[0].wall, d.refs[1].wall] } : null }; });
     if (list.some((x) => !x.r)) refuse('walls.err.holdnone');
     const chain = chainOf(list);
     if (!chain) refuse('walls.err.eqchain');
@@ -316,6 +324,7 @@ function holdFor(w, spec) {
     const tl = h.to.grid !== undefined ? { p: tgt.a, u: unit([tgt.b[0] - tgt.a[0], tgt.b[1] - tgt.a[1]]) } : lineOfWall(tgt, h.to.ref || 'center');
     const ml = lineOfWall(wall, h.ref || 'center'), c = ml.u[0] * tl.u[1] - ml.u[1] * tl.u[0];
     if (Math.abs(c) > Math.sin(0.5 * Math.PI / 180)) refuse('walls.err.notparallel');
+    oneLockPerWall(w, walls, h.wall, [-tl.u[1], tl.u[0]]);   // MW.542
     if (!Number.isFinite(h.off)) h.off = (ml.p[0] - tl.p[0]) * -tl.u[1] + (ml.p[1] - tl.p[1]) * tl.u[0];
   } else if (h.kind === 'end') {
     const g = ctx.grid(h.to.grid);
@@ -343,6 +352,7 @@ export function makeEqual(dimGuids) {
   return op((w) => {
     fixed.id ||= 'h-' + val(w.guid());
     const before = readWalls(w), hold = holdFor(w, { kind: 'eq', dims: [...dimGuids], id: fixed.id });
+    if (hold.mixed) { const done = eqMixedApply(w, hold); return { id: null, ids: [], hold: done }; }   // MW.323: through openings, columns, grid lines
     const storey = before.find((x) => x.guid === hold.walls[0])?.storey, level = before.filter((x) => x.storey === storey);
     const live = liveHolds(w, readHolds(w)), ends = [hold.walls[0], hold.walls[hold.walls.length - 1]];
     const plan = keep(level, [...live, hold], new Map(), holdCtx(w, storey), { driven: ends }), guids = [...plan.keys()], ops0 = readOpenings(w, null, before);
@@ -351,6 +361,10 @@ export function makeEqual(dimGuids) {
     writeHoldsIn(w, [...live, hold]);
     return { id: null, ids: [], hold };
   });
+}
+/** MW.323: how an equal chain reads in the plan: 'eq' (EQ in place of the numbers) or 'value-eq' (the number with EQ). One undo step. */
+export function setEqShow(holdId, show) {
+  return op((w) => { writeHoldsIn(w, readHolds(w).map((h) => (h.id === holdId && h.kind === 'eq' ? { ...h, show: show === 'value-eq' ? 'value-eq' : 'eq' } : h))); return { id: null, ids: [] }; });
 }
 export function removeHolds(list) {
   const gone = new Set(list);
@@ -366,6 +380,7 @@ export function holdPlan(w, walls, plan, driven = []) {
 }
 /** The walls locked to a grid line follow it (after the line moved); a renamed tag keeps its holds. */
 export function afterGridMove(w, tag, newTag = tag) {
+  if (newTag !== tag) renameGridRefs(w, tag, newTag);   // MW.542: dimensions on the line keep it
   let holds = readHolds(w);
   if (!holds.length) return [];
   if (newTag !== tag) { holds = renameGrid(holds, tag, newTag); writeHoldsIn(w, holds); }

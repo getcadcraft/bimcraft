@@ -112,6 +112,12 @@ export function mountDaylight(host) {
         const en = energySection(host, sky);   // 0.7 LC.20: heating and cooling loads
         if (en) out.push(en);
       }
+    }
+    if (!S.gathered && ed()) {   // FX.1184: the loads do not wait for a Daylight run
+      const en = energySection(host, sky);
+      if (en) out.push(en);
+    }
+    if (S.gathered) {
       if (S.gathered.roof.length) out.push(el('p', { className: 'bc-muted', 'data-day-roof': '' }, t('day.roof', { n: S.gathered.roof.length })));
       if (S.gathered.unassigned.length) out.push(el('p', { className: 'bc-muted', 'data-day-alone': '' }, t('day.alone', { n: S.gathered.unassigned.length })));
     }

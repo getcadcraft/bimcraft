@@ -17,8 +17,8 @@ export function mountDocumentsPanel(ctx) {
         stage: root.querySelector('.bc-stage'), el, t, print: (m) => status(m), focusCommandLine: () => {}, fileHost, kinds: ['ifc'],
         openFile: (f) => guard(() => open(f)),
         currentFile: () => (ST.editor ? { bytes: ST.editor.save() } : { wrong: true }),
-        getRef: () => ST.vaultRef, setRef: (r) => { ST.vaultRef = r; },
-        afterCheckin: () => { ST.editor.changes = []; renderChanges(); },
+        getRef: () => ST.vaultRef, setRef: (r) => { ST.vaultRef = r && { ...r, tag: ST.modelTag }; },   // 0.15: which open model it is (revisions-ui.js)
+        afterCheckin: () => { ST.editor.markSaved(); renderChanges(); },   // MW.531: checked in = saved; undo is kept
         saveBlob: (name, text, mime) => fileHost.download(new Blob([text], { type: mime }), name, mime),
       });
     }

@@ -8,6 +8,7 @@ import { t } from './i18n.js';
 import { el } from './ui-util.js';
 import { sendHandoff } from './handoff.js';
 import { dms } from './ifc-geo.js';
+import { material as renderMaterial } from './render/materials.js';   // MW.687
 
 export function mountRenderExport(ctx) {
   const { ST, ui, status, frame, guard, renderChanges, cur, entryOf, nameOfKey, showStage, syncScanProg, root } = ctx;
@@ -68,7 +69,7 @@ export function mountRenderExport(ctx) {
       settings: saved,
       save: (st) => { try { localStorage.setItem('bimcraft.render', JSON.stringify(st)); } catch { /* private window: this dialog only */ } },
       download: (blob, name) => ctx.fileHost.download(blob, name, 'image/png'),
-      fileBase: () => (ST.ifcName || 'model').replace(/\.ifc$/i, ''),
+      fileBase: () => (ST.ifcName || 'model').replace(/\.(?:ifc|rvt|rfa|rte)$/i, ''),
       keepKey: () => String(cur()?.mi),   // 0.14 MW.362: the kept copy follows this model only
       say: (m) => status(m),
       parent: root,
@@ -101,7 +102,7 @@ export function mountRenderExport(ctx) {
   /** The names the glTF carries (storey / material / colour): Export › glTF and the render hand-off (0.8 RE.6) both use them. */
   function glbNames() {
     const storeyName = (mi, s) => { const e = ctx.models.find((m) => m.mi === mi); const st = e?.model?.storeys?.find?.((x) => x.id === s); return st ? String(st.name) : ''; };
-    return { storey: storeyName, material: (id) => t('render.mat.' + id), colour: (hex, look) => t('glb.colour', { color: hex, look: t('render.look.' + look) }) };
+    return { storey: storeyName, material: (id) => (['mine', 'project'].includes(renderMaterial(id)?.cat) ? renderMaterial(id).name : t('render.mat.' + id)), colour: (hex, look) => t('glb.colour', { color: hex, look: t('render.look.' + look) }) };
   }
   async function exportGlb(kind = 'glb') {   // 'gltf' (0.8 DC.22): the same scene as one self-contained .gltf, the form Enscape's asset library lists
     if (!ST.viewer || ST.mode !== 'ifc' || ST.viewer.box.isEmpty()) { status(t('glb.none'), true); return; }
@@ -120,7 +121,7 @@ export function mountRenderExport(ctx) {
         settings, lamps: R.bimLamps(ST.viewer, lampModels), site,
         names: glbNames(),
       });
-      const base = (ST.ifcName || 'model').replace(/\.ifc$/i, '');
+      const base = (ST.ifcName || 'model').replace(/\.(?:ifc|rvt|rfa|rte)$/i, '');
       // MW.329: Prepare, then review (Settings › Review exports before download); the bytes made here are the bytes saved
       const shownKeys = ST.viewer.shownKeys();
       const isOut = (key) => (ST.viewer.vis.state(key) === 0 ? 'hidden' : shownKeys.has(key) ? null : 'level');
@@ -137,7 +138,7 @@ export function mountRenderExport(ctx) {
   /** The open models as OpenUSD bytes (the menu and the assistants' usd_export both call this). */
   async function makeUsd(format, progress) {
     const { bimUsd } = await import('./usd-bimcraft.js');
-    const base = (ST.ifcName || 'model').replace(/\.ifc$/i, '');
+    const base = (ST.ifcName || 'model').replace(/\.(?:ifc|rvt|rfa|rte)$/i, '');
     const { data, report } = await bimUsd(ctx.models, { format, name: ST.ifcName || 'model.ifc', matrixOf: (mi) => ST.viewer.modelMatrix(mi), progress });
     const type = format === 'usda' ? 'model/vnd.usda' : format === 'usdz' ? 'model/vnd.usdz+zip' : 'application/octet-stream';
     return { data, report, base, type };
@@ -211,5 +212,11 @@ export function mountRenderExport(ctx) {
     status(t('pc.locate.done'), false, true);
   }
 
-  return { renderHooks, openRender, openLive, exportGlb, makeUsd, exportUsd, openCloud, openRegister, hasSavedMaps, ensureMaps, cloudPressed, locateCloudPoint };
+  // ---- Export › OBJ and STL (MW.668): mesh-export-ui.js (choice dialog, writer, review), imported on first use ----
+  async function exportMesh(format) {
+    const M = await import('./mesh-export-ui.js');
+    return M.exportMesh(ctx, format, status);
+  }
+
+  return { exportMesh, renderHooks, openRender, openLive, exportGlb, makeUsd, exportUsd, openCloud, openRegister, hasSavedMaps, ensureMaps, cloudPressed, locateCloudPoint };
 }

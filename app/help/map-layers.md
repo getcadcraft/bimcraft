@@ -18,6 +18,10 @@ See the model in its place: the site's street map or aerial picture on the groun
 4. In {{ui:Add a layer}} choose tiles (an address with `{z}`, `{x}` and `{y}`), a WMS, WMTS or ArcGIS service ({{ui:Get layers}}, then choose one), or a picture with its world file.
 5. Close the dialog. The map lies on the ground just under the model's lowest point, over the model's footprint and as far again round it.
 
+## The same layers, to pick the site's place
+
+{{ui:Site}} › {{ui:Pick on map…}} draws these layers in a window of their own, with no map conversion needed: click the map to give the site its latitude and longitude. See [Coordinates in BimCraft](topic:coordinates).
+
 :::note
 The map is on screen only; it is not saved in the IFC file. The list of layers is kept in this browser. Use only map services whose terms allow it.
 :::

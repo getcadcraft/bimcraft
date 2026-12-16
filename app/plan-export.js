@@ -10,6 +10,7 @@
  *   planFile(editor, { level, format, paper, scale, name }) → { bytes, scale, sheet, level, walls, openings, missing }
  *        format 'pdf' | 'svg' | 'dwg' | 'dxf' (SU.1994, plan-cad.js: true size, layers, real dimensions; the scale sizes the text);
  *        paper 'a4' | 'a3' | 'letter' | 'tabloid' (default a3); scale a ratio (50 = 1:50) else the largest that fits.
+ *        setup (MW.707, DWG / DXF only): the name of one of the model's export setups; an unknown name is refused, naming them.
  *
  * Not drawn here: what the tools did not make (imported meshes, furniture, rooms, dimensions). The result says how many walls
  * and openings were drawn, so a caller can tell an empty level from a missing one.
@@ -21,6 +22,8 @@ import { openingSymbol } from './model-openings.js';
 import { planPdf, sheetFor, assemblePages } from './model-pdf.js';
 import { wallPlanEdges } from './wall-plan-graphics.js';
 import { planCad, cadFile, CAD_FORMATS } from './plan-cad.js';   // SU.1994: format 'dwg' | 'dxf' (and the other DWG versions)
+import { readSetups, findSetup, frameFor } from './export-setups.js';   // MW.707: an export setup by name
+import { ModelWriter } from './model-write.js';
 import { escXml as esc } from './util.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 
 /** The scene of a level (plan mm, y up) cut at cutZ above the level's floor (default 1200 mm). */
@@ -78,20 +81,27 @@ export function planSvg(scene, { title = '', lines = [], paper = 'a3', units = '
 }
 
 /** One level of the model an IfcEditor holds, as a PDF or SVG file. Names the levels when the one asked for is missing. */
-export function planFile(ed, { level = null, format = 'pdf', paper = 'a3', scale = null, name = '', cutZ = 1200 } = {}) {
+export function planFile(ed, { level = null, format = 'pdf', paper = 'a3', scale = null, name = '', cutZ = 1200, setup = null } = {}) {
   const snap = snapshotModel(ed);
   if (!snap.levels.length) throw new Error('The model has no levels (IfcBuildingStorey), so there is no plan to draw.');
   const ref = level == null || level === '' ? null : String(level).trim().toLowerCase();
   const lv = ref === null ? (snap.levels.find((l) => Math.abs(l.elevation) < 1) || snap.levels[0])
     : snap.levels.find((l) => l.guid === level) || snap.levels.find((l) => String(l.name).toLowerCase() === ref);
   if (!lv) throw new Error('No level "' + level + '". Levels: ' + snap.levels.map((l) => l.name).join(', ') + '.');
+  let chosen = null, w = null;
+  if (setup != null && setup !== '') {
+    if (!CAD_FORMATS[format]) throw new Error('An export setup applies to a .dwg or .dxf file, not to .' + format + '.');
+    w = new ModelWriter(ed.W, ed.api, ed.mid);
+    chosen = findSetup(readSetups(w), setup);
+  }
   const scene = planSceneOf(snap, lv.id, { cutZ });
   const opts = { title: lv.name, lines: [name || 'IFC model', 'Plan cut at ' + Math.round(cutZ) + ' mm above the level'], paper, units: 'mm', scale };
   const sheet = sheetFor(scene, { paper, units: 'mm', scale });
   if (CAD_FORMATS[format]) {   // SU.1994: the same plan as DWG or DXF, at true size, annotation sized for the sheet's scale
     const kinds = new Map(snap.openings.map((o) => [o.guid, o.kind]));
-    const f = cadFile(planCad(scene, { units: 'mm', ratio: sheet.sc[0], kindOf: (g) => kinds.get(g) || null }), format);
-    return { bytes: f.bytes, scale: sheet.sc[1], sheet: { w: sheet.PW, h: sheet.PH, scale: sheet.sc[1] }, level: lv.name, walls: scene.walls.length, openings: scene.symbols.length, missing: 0, entities: f.report.counts };
+    const frame = frameFor(chosen, w, lv.id);
+    const f = cadFile(planCad(scene, { units: 'mm', ratio: sheet.sc[0], kindOf: (g) => kinds.get(g) || null, setup: chosen, frame }), format, chosen);
+    return { ...(chosen ? { setup: chosen.name, ...(frame && !frame.moved ? { note: 'The model has no survey point away from the origin, so the coordinates are the project origin\'s.' } : {}) } : {}), bytes: f.bytes, scale: sheet.sc[1], sheet: { w: sheet.PW, h: sheet.PH, scale: sheet.sc[1] }, level: lv.name, walls: scene.walls.length, openings: scene.symbols.length, missing: 0, entities: f.report.counts };
   }
   const r = format === 'svg' ? planSvg(scene, opts) : planPdf(scene, opts);
   return { bytes: r.bytes, scale: r.scale?.label || r.scale, sheet: { w: sheet.PW, h: sheet.PH, scale: r.scale?.label || r.scale }, level: lv.name, walls: scene.walls.length, openings: scene.symbols.length, missing: r.missing || 0 };

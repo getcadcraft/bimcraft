@@ -8,7 +8,7 @@ import { t } from './i18n.js';
 import { isTextEntry } from './workspace/commands.js';
 
 export function mountShortStagesWire(ctx) {
-  const { ST, ui, status, guard, act, toggleIfcEquipment, checkUpdates, showCredits, revealRightPanel, revealPaletteOf, showTab, stopPlacing, syncPlacebar, moveGhost, toggleSnap, toggleSection, setPressed, toolButton, syncDisplayButtons, exportIfcx, ensureMaps, cloudPressed, openRender, openLive, exportGlb, exportUsd, visAct, measureOff, measureOn, walkOff, walkOn, redrawMeasure, togglePrint, toggle3d, pick3d, openVr, exportDae, exportFbx, openPaint, openViews, visMenu, root } = ctx;
+  const { ST, ui, status, guard, act, toggleIfcEquipment, checkUpdates, showCredits, revealRightPanel, revealPaletteOf, showTab, stopPlacing, syncPlacebar, moveGhost, toggleSnap, toggleSection, setPressed, toolButton, syncDisplayButtons, exportIfcx, ensureMaps, cloudPressed, openRender, openLive, exportGlb, exportUsd, visAct, measureOff, measureOn, walkOff, walkOn, redrawMeasure, togglePrint, toggle3d, pick3d, openVr, exportDae, exportFbx, openPaint, openViews, exportMesh, visMenu, root } = ctx;
 
   // ---- short stages (closing 0.7 part 2 § A; as CadCraft's fitBars, 0.5 VP.5): the classic toolbar is CadCraft's band of named
   // groups, over the top of the view. When it would cover more than 30 % of the stage's height (a short window, a laptop at
@@ -58,6 +58,8 @@ export function mountShortStagesWire(ctx) {
     if (b.hasAttribute('data-engine-ifc')) guard(async () => (await import('./engine-import.js')).exportEngineIfc({ ST, status, download: ctx.download }));   // 0.14 CVT.1
     if (b.hasAttribute('data-dae-export')) guard(exportDae);   // 0.9 SU.1125 (bim-dae-09)
     if (b.hasAttribute('data-fbx-export')) guard(exportFbx);   // 0.13 ORS5.2
+    if (b.hasAttribute('data-obj-export')) guard(() => exportMesh('obj'));   // MW.668
+    if (b.hasAttribute('data-stl-export')) guard(() => exportMesh('stl'));
     if (b.hasAttribute('data-paint-open')) guard(openPaint);
     if (b.hasAttribute('data-saved-views')) guard(openViews);
     if (b.dataset.vis) { visMenu.open = false; visAct(b.dataset.vis); }

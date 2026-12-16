@@ -9,14 +9,16 @@
  *   planRoom(points, { mode, t, walls }) mode 'inside' (the outline is the inside faces) | 'center' (the wall centre lines).
  *                                        → { centres, segs: [{ a, b }] (walls to draw), reused: [guid] }. A side that runs along a
  *                                        straight wall of the level (their bodies would overlap) moves onto that wall's line.
- *   drawRoom({ storey, points, mode, typeKey, floor, topLevel, height })      the op: walls, floors, tags (when the level has some)
+ *   drawRoom({ storey, points, mode, typeKey, floor, ceiling, topLevel, height })   the op: walls, floors, ceilings (MW.686, when
+ *                                        asked), tags (when the level has some)
  *   joinPlan(loopA, loopB, walls)        the wall stretches both rooms stand against → [{ guid, s0, s1, whole }]
  *   openingsIn(plan, openings)           the doors, windows and wall openings that go with those stretches (or are cut by them)
  *   joinRooms({ storey, a, b })          the op: shared stretches out (with what stands in them), one room (a's), one floor
  */
 import { op, settleFor } from './model-ops.js';
 import { readWalls, addWall, deleteWalls, wallType, typeThickness } from './model-walls.js';
-import { storeyLoops, readDerived, addFloor, deleteDerived, syncDerived } from './model-slabs.js';
+import { storeyLoops, readDerived, addFloor, addCeiling, deleteDerived, syncDerived } from './model-slabs.js';
+import { surfacesOf } from './room-link.js';   // MW.686
 import { loopAt, labelPoint, inPoly, area } from './model-rooms.js';
 import { readTags, addTag } from './room-bounds.js';
 import { deleteSegmentIn } from './wall-tools.js';
@@ -113,7 +115,7 @@ export function planRoom(points, { mode = 'inside', t, walls = [] }) {
 /** The rooms of a level that lie inside an outline of wall centre lines. */
 const roomsIn = (loops, centres) => loops.filter((r) => { const p = labelPoint(r.poly); return inPoly(p[0], p[1], centres); });
 
-export function drawRoom({ storey, points, mode = 'inside', typeKey, floor = null, topLevel = '', height = 0 }) {
+export function drawRoom({ storey, points, mode = 'inside', typeKey, floor = null, ceiling = null, topLevel = '', height = 0 }) {
   const pts = points.map((p) => [p[0], p[1]]);
   return op((w) => {
     const st = w.byGuid(storey);
@@ -134,14 +136,21 @@ export function drawRoom({ storey, points, mode = 'inside', typeKey, floor = nul
       const f = addFloor(w, { ...floor, storey: st, seed: labelPoint(loop.poly), mode: 'room' });
       made.set(f.guid, f.id); floorN++;
     }
-    if (!walls.length && !floorN) refuse('roomdraw.err.have');
+    let ceilingN = 0;   // MW.686
+    if (ceiling) for (const loop of inside) {
+      const D = readDerived(w), at = labelPoint(loop.poly);
+      if (surfacesOf(D, L, { storey: st, seed: at, ceilingLink: '' }).ceiling.state !== 'none') continue;
+      const c = addCeiling(w, { ...ceiling, storey: st, seed: at, mode: 'room' });
+      made.set(c.guid, c.id); ceilingN++;
+    }
+    if (!walls.length && !floorN && !ceilingN) refuse('roomdraw.err.have');
     syncDerived(w, st);
     const fresh = readDerived(w).spaces.filter((s) => s.storey === st && !before.has(s.guid));
     // tags follow the level's habit: where rooms are tagged, the new ones are tagged too
     const tags = readTags(w).filter((x) => x.storey === st && x.kind === 'room');
     if (tags.length) for (const s of fresh) addTag(w, { target: s.guid, paper: tags[tags.length - 1].paper });
     const ids = walls.map((x) => x.id);
-    return { id: ids[ids.length - 1] ?? null, ids, made, counts: { walls: walls.length, floors: floorN, reused: plan.reused.length, rooms: fresh.map((s) => s.guid) } };
+    return { id: ids[ids.length - 1] ?? null, ids, made, counts: { walls: walls.length, floors: floorN, ceilings: ceilingN, reused: plan.reused.length, rooms: fresh.map((s) => s.guid) } };
   });
 }
 
@@ -209,7 +218,7 @@ export function joinRooms({ storey, a, b }) {
     const walls = readWalls(w, st), plan = joinPlan(A.loop, B.loop, walls);
     if (!plan.length) refuse('roomdraw.err.nowall');
     // one room, one floor, one ceiling: the first room's own stay; the second's go where the first already has one
-    const on = (list, loop) => list.filter((x) => x.storey === st && x.mode === 'room' && loopAt(L.rooms, x.seed) === loop);
+    const on = (list, loop) => list.filter((x) => x.storey === st && x.mode === 'room' && !x.held && loopAt(L.rooms, x.seed) === loop);
     const gone = [B.s.guid];
     if (on(D.floors, A.loop).length) gone.push(...on(D.floors, B.loop).map((x) => x.guid));
     if (on(D.ceilings, A.loop).length) gone.push(...on(D.ceilings, B.loop).map((x) => x.guid));

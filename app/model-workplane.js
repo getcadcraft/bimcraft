@@ -241,6 +241,12 @@ export function moveModelLines(guids, du, dv) {
     return { id: list[0].id, ids: list.map((l) => l.id) };
   });
 }
+/** MW.612: inside the Scale op: model line `l` with new points (its own plane's mm); with a GlobalId, a copy is made instead. → the id. */
+export function setModelLinePointsIn(w, l, pts, copyGuid = null) {
+  const id = copyGuid ? annotation(w, copyGuid, 'Model line', LINE_TYPE, l.storey) : l.id;   // i18n-ignore: an IFC name
+  writeLine(w, { ...l, id, pts });
+  return id;
+}
 export function removeModelLines(guids) {
   return op((w) => { const list = readModelLines(w).filter((l) => guids.includes(l.guid)).map((l) => l.id); if (list.length) w.dropProduct(list); return { id: null, ids: [] }; });
 }

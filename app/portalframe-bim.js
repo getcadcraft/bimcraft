@@ -10,6 +10,7 @@
  *   MEMBER_PSET = 'CadCraft_PortalMember' on each piece: Portal (the assembly's GlobalId), Key ("C-2-A", "P-3-A1"), Role
  *
  *   readPortals(w) -> [{ id, guid, storey, rec, parts: [{ id, guid, key }] }]
+ *   portalSchedule(w) -> { columns, beams }: the building's (and released) pieces as rows for the Structure Columns and Beams schedules
  *   placePortal({ storey, rec }) -> op (one undo step)       changePortal(guid, rec) -> op (the same elements stay, by key)
  *   releasePortal(guid) -> op   the assembly goes, its pieces stay as loose elements      removePortals([guid]) -> op   the building and its pieces
  *   sectionSpec(name, material) -> spec    a steel section from the catalogue, or "WxD" (mm) for timber
@@ -86,6 +87,36 @@ export function readPortals(w) {
     try { rec = portalClean(JSON.parse(String(ps.Record || ''))); } catch (e) { rec = null; }
     if (!rec) continue;
     out.push({ id, guid: val(w.api.GetLine(w.mid, id, false).GlobalId), storey: so.get(id) ?? null, rec, parts: partsOf(w, id), gridTags: String(ps.GridTags || '').split(';').filter(Boolean), levelGuids: String(ps.LevelGuids || '').split(';').filter(Boolean) });
+  }
+  return out;
+}
+
+/** An element's quantities by name, in mm, mm² and kg. */
+function quantitiesOf(w, id, name) {
+  const out = {};
+  for (const h of w.defNamed(id, name)?.line.Quantities || []) {
+    const q = w.api.GetLine(w.mid, h.value, false);
+    if (q?.LengthValue !== undefined && q.LengthValue !== null) out[val(q.Name)] = Number(val(q.LengthValue)) * w.unitMm;
+    else if (q?.AreaValue !== undefined && q.AreaValue !== null) out[val(q.Name)] = Number(val(q.AreaValue)) * 1e6;
+    else if (q?.WeightValue !== undefined && q.WeightValue !== null) out[val(q.Name)] = Number(val(q.WeightValue));
+  }
+  return out;
+}
+/**
+ * The pieces the Structure schedules' own readers skip (they carry no CadCraft_Column / CadCraft_Beam set, so the Structure tools never remake a sloped rafter as a level beam):
+ * every IfcColumn and IfcBeam with the portal piece set, released ones too. -> { columns: [row], beams: [row] }, row = { id, typeName, h and netLen (the length, mm), _s: { name, material, area (mm²), mass (kg/m) } }.
+ */
+export function portalSchedule(w) {
+  const out = { columns: [], beams: [] };
+  for (const [list, type, own] of [[out.columns, 'column', 'CadCraft_Column'], [out.beams, 'beam', 'CadCraft_Beam']]) {
+    const [cls, , , common, qto] = CLS[type];
+    let found = [];
+    try { found = ids(w.api, w.mid, cls); } catch (e) { continue; }
+    for (const id of found) {
+      if (!w.readPset(id, MEMBER_PSET) || w.readPset(id, own)) continue;
+      const q = quantitiesOf(w, id, qto), name = String(w.readPset(id, common)?.Reference || ''), len = q.Length || 0;
+      list.push({ id, typeName: name, h: len, netLen: len, _s: { name, material: q.GrossWeight > 0 ? 'steel' : 'timber', area: q.CrossSectionArea || 0, mass: len > 0 ? (q.GrossWeight || 0) * 1000 / len : 0 } });
+    }
   }
   return out;
 }

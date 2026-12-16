@@ -3,7 +3,7 @@ title: Issues, revisions and the drawing changelog
 summary: Record each set of sheets you give out, see what changed since on every sheet and element, and keep site instructions, shop drawings and linked models against the issue they belong to.
 section: tasks
 order: 79
-keywords: issue, issued set, submitted set, submission, revision, revisions, what changed, since issue, changelog, drawing changelog, drawing register, transmittal, site instruction, shop drawing, linked model, tender, construction, snapshot, compare
+keywords: issue package, zip, send an issue, element list, issue, issued set, submitted set, submission, revision, revisions, what changed, since issue, changelog, drawing changelog, drawing register, transmittal, site instruction, shop drawing, linked model, tender, construction, snapshot, compare
 ---
 
 ## What you'll do
@@ -21,12 +21,35 @@ Record an issue: which sheets went out, on what date, for what purpose, each at 
 7. **Drawing changelog** shows one row for each sheet and one column for each issue. **Download the changelog (CSV)** saves it with the issues and records.
 8. **Save the issue history** writes a `.issues.json` file. MarkupCraft, TakeoffCraft and DetailCraft read it with **Read an issue history**.
 
+## The issue package
+
+In the lab. One zip a recipient can file.
+
+1. In **Record an issue**, tick {{ui:Build the issue package (zip)}} (it is off until you tick it), then choose {{ui:Record this issue}}. The zip downloads.
+2. To get it again, choose {{ui:Build the package}} on the issue's row. It holds the model, sheets, element list and quantities as they were when the issue was recorded.
+
+| File | What is in it |
+| --- | --- |
+| `00-cover.txt` | project, revision, what it is issued for, date, who it goes to, the sheets and the counts |
+| `01-model.ifc` | the model as issued |
+| `02-sheets.pdf` | the sheets of the issue, in order, a page each |
+| `03-elements.csv` | one row an element: GlobalId, IFC class, name, type, level and the values of its quantity sets |
+| `04-quantities.csv` | the quantity totals, grouped and added up as the [Quantity totals](topic:quantity-totals) panel is set when you record the issue, always over the whole model |
+| `05-changes.csv`, `05-changes.txt` | what was added, removed, moved or changed since the issue before. A first issue says there is none before |
+
+- To build a package again, and to list the changes at the next issue, a compressed copy of the model and sheets is kept inside your IFC file. The file grows by about 20 to 40 per cent of its present size each time (more for a very small model), and the status line says how much was added. A copy over 48 MB is not kept. Removing the issue removes its copy. Keeping the copy is one Undo step of its own.
+- An issue recorded without the tick keeps no copy: its package cannot be built later, and the next package says its changes cannot be listed.
+- A door or window added or removed also changes the wall that holds it (its area and volume), so the wall is listed too.
+- An issue can be recorded without sheets when the tick is on: the package then has no `02-sheets.pdf` and the cover says so.
+- Linked models are not in the package; the cover names them.
+- The CSV files are UTF-8 with a byte order mark and separate columns with commas. Quantity headers carry the unit of the file.
+
 ## Good to know
 
 - The history is kept inside the IFC file (property set `CadCraft_Issues` on the project). Other programs ignore it.
 - A sheet counts as changed when its own set-up changed, or when an element it shows changed: a plan shows its level, an elevation or section the whole model, a door or window schedule its doors or windows.
 - An element counts as changed when a property, its position, its size or its shape changed.
-- To see exactly which property changed, open the saved copy of the issued model with **Compare versions**.
+- To see exactly which property changed, open the saved copy of the issued model with **Compare versions**, or read `05-changes.csv` of the next [issue package](topic:issues-and-revisions).
 - Removing an issue keeps its records, without an issue. Each step is one Undo.
 - A model with more than 60,000 elements keeps no record of each element with the issue. Sheets are still compared.
 

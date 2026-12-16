@@ -10,18 +10,19 @@
  */
 import { readEquipment, portsAt } from './equipment.js';
 import { readFixturePorts } from '../mep-model.js';
-import { planDrain, planWaterSystems, planRefrigerant, placeNetwork } from './route-systems.js';
-import { obstaclesFrom, toPlanOf, zonesFrom } from './autoroute.js';
+import { planDrain, planWaterSystems, planRefrigerant, placeNetwork, zoneReport } from './route-systems.js';
+import { obstaclesFrom, toPlanOf, toViewerOf, zonesFrom, HEAD_MM } from './autoroute.js';
 import { SETS } from './structure.js';
 import { ModelWriter } from '../model-write.js';
 import { val } from '../ifc-util.js';
-import { getDisplayUnits, isMetric, parseLen } from '../model-units.js';
+import { getDisplayUnits, isMetric, parseLen, fmtLen } from '../model-units.js';
 import { projectStandard } from './pipes.js';
 import { STRINGS } from './route-systems-strings.js';
 
 export function mountRouteSystems(ctx) {
   const el = ctx.el;
-  const S = { sys: 'drain', f: {}, picked: new Set(), cap: {}, hot: false, loop: false, msg: '', busy: false, inside: true };
+  const S = { sys: 'drain', f: {}, picked: new Set(), cap: {}, hot: false, loop: false, msg: '', busy: false, inside: true, keepCeil: false, head: '', lens: null, warn: 0 };
+  const showWarn = (lines) => { const v = ctx.viewer && ctx.viewer(); if (v && v.setOverlay) v.setOverlay('mep-route-warn-rs', lines && lines.length ? { lines, color: '#e07b00', onTop: true } : null); };   // MW.352: until the result is closed
   const T = (key, fill) => { const s = ctx.t(key, fill); if (s !== key) return s; return String(STRINGS[key] ?? key).replace(/\{(\w+)\}/g, (m, k) => (fill && fill[k] != null ? fill[k] : m)); };
   const writer = () => { const ed = ctx.editor(); return ed ? new ModelWriter(ed.W, ed.api, ed.mid) : null; };
   const num = (s) => { const v = Number(String(s ?? '').trim().replace(',', '.')); return Number.isFinite(v) ? v : NaN; };
@@ -36,7 +37,9 @@ export function mountRouteSystems(ctx) {
   async function run() {
     const ent = ctx.host(), w = writer();
     if (!ent || !w) return;
-    S.busy = true; S.msg = T('mep.rs.busy'); ctx.rerender();
+    const head = S.head.trim() === '' ? HEAD_MM : parseLen(S.head, getDisplayUnits());
+    if (S.keepCeil && !(head > 0)) { S.msg = T('mep.rs.err.head'); ctx.rerender(); return; }
+    S.busy = true; S.lens = null; S.warn = 0; showWarn(null); S.msg = T('mep.rs.busy'); ctx.rerender();
     await new Promise((r) => setTimeout(r, 30));
     try {
       const units = getDisplayUnits();
@@ -48,10 +51,21 @@ export function mountRouteSystems(ctx) {
       else storeyId = eqs.find((e) => e.guid === S.f.out)?.storey ?? null;
       if (storeyId == null) { S.msg = T('mep.rs.err.storey'); return; }
       const storey = val(w.api.GetLine(w.mid, storeyId, false).GlobalId);
-      const toPlan = toPlanOf(ent.ifc.api.GetCoordinationMatrix(ent.model.modelID), w.storeyWorld(storeyId));
+      const coord = ent.ifc.api.GetCoordinationMatrix(ent.model.modelID), toPlan = toPlanOf(coord, w.storeyWorld(storeyId));
       const obstacles = obstaclesFrom(ent.model.batches, ent.model.classOf, toPlan);
-      // MW.352: with 'Stay inside the building' the outside is a costly zone (never a wall): the storey-box of the outer walls and slabs
-      const zones = S.inside ? zonesFrom({ shell: obstacles.filter((o) => SETS.walls.includes(o.cls) || SETS.slabs.includes(o.cls)) }, { outside: true }) : [];
+      // MW.352: the same zones as the duct router, costs and never walls: the outside ('Stay inside the building') and the rooms below
+      // their ceiling or below head height ('Keep level runs above the ceiling'). Built in the plan frame of the storey asked for.
+      const zonesAt = (sid) => {
+        if (!S.inside && !S.keepCeil) return [];
+        const tp = toPlanOf(coord, w.storeyWorld(sid)), shell = obstaclesFrom(ent.model.batches, ent.model.classOf, tp, { classes: [...SETS.walls, ...SETS.slabs] });
+        const api = ent.ifc.api, mid = ent.model.modelID, kb = ent.model.keyBase || 0, ceil = (id) => { try { const L = api.GetLine(mid, id - kb, false); return /^CEILING$/i.test(String(L.PredefinedType?.value ?? '')) || /ceiling/i.test(String(L.Name?.value ?? '')); } catch (e) { return false; } };
+        return zonesFrom({
+          spaces: S.keepCeil ? obstaclesFrom(ent.model.batches, ent.model.classOf, tp, { classes: ['IfcSpace'] }) : [],
+          ceilings: S.keepCeil ? obstaclesFrom(ent.model.batches, ent.model.classOf, tp, { classes: ['IfcCovering'], skip: (k) => !ceil(k) }) : [],
+          slabs: shell.filter((o) => SETS.slabs.includes(o.cls)), shell,
+        }, { head, outside: S.inside });
+      };
+      const zones = zonesAt(storeyId);
       const dir = { '-x': [-1, 0, 0], '+x': [1, 0, 0], '-y': [0, -1, 0], '+y': [0, 1, 0] };
       let plan, missed = [];
       if (S.sys === 'drain') {
@@ -77,7 +91,19 @@ export function mountRouteSystems(ctx) {
       }
       missed = (plan.failed || []).map((f) => (f.system ? f.system + ' ' : '') + (f.id ?? '') + ': ' + T('mep.rs.why.' + String(f.error).replace(/^limit-.*/, 'limit'), { mm: f.short ?? f.over ?? '' }));
       if (!plan.specs.length) { S.msg = T('mep.rs.none') + (missed.length ? ' ' + missed.join('; ') : ''); return; }
+      // MW.352: everything the report reads is taken from the model BEFORE the edit (as the duct router does)
+      const before = new Map();
+      if (S.inside || S.keepCeil) for (const g of new Set(plan.specs.map((s) => s.storey))) {
+        const sid = w.byGuid(g);
+        before.set(g, { zones: zonesAt(sid), viewer: toViewerOf(coord, w.storeyWorld(sid)),
+          ports: [...readFixturePorts(w).filter((q) => q.storey === sid).map((q) => q.p), ...readEquipment(w).filter((e) => e.storey === sid).flatMap((e) => portsAt(e).map((p) => p.at))] });
+      }
       await ctx.apply(placeNetwork(plan.specs, [], plan.equipment || []), T('mep.rs.undo'));
+      if (before.size) {
+        const rep = zoneReport(plan.specs, (g) => before.get(g).zones, (g) => before.get(g).ports);
+        S.lens = rep.lengths; S.warn = rep.lines.length;
+        showWarn(rep.lines.map((l) => [before.get(l.storey).viewer(l.a), before.get(l.storey).viewer(l.b)]));
+      }
       const vrows = (plan.ventChecks || []).map((r) => T('mep.rs.drain.ventrow', { id: r.id, mm: Math.round(r.distance) })).join('; ');
       const joints = plan.equipment?.length ? ' ' + T('mep.rs.ref.joints', { n: plan.equipment.length }) : '';
       const notes = (plan.plan?.notes || []).filter((n) => ['size-mismatch', 'port-offset', 'pair-clash', 'clash'].includes(n)).map((n) => ' ' + T('mep.rs.note.' + n)).join('');
@@ -92,9 +118,8 @@ export function mountRouteSystems(ctx) {
     const w = writer();
     const kids = [el('h4', { className: 'bc-sub' }, T('mep.rs.title')), el('p', { className: 'bc-muted' }, T('mep.rs.intro'))];
     const sys = el('select', { className: 'select-cc', 'data-rs-system': '' }, ['drain', 'water', 'ref'].map((k) => el('option', { value: k }, T('mep.rs.sys.' + k))));
-    sys.value = S.sys; sys.addEventListener('change', () => { S.sys = sys.value; S.msg = ''; ctx.rerender(); });
+    sys.value = S.sys; sys.addEventListener('change', () => { S.sys = sys.value; S.msg = ''; S.lens = null; S.warn = 0; showWarn(null); ctx.rerender(); });
     kids.push(el('label', {}, T('mep.rs.system'), sys));
-    const u = isMetric(getDisplayUnits()) ? 'mm' : '';
     if (!w) return el('div', { className: 'bc-clash bc-mep-route', 'data-mep-route-systems': '' }, ...kids, el('p', { className: 'bc-muted' }, T('mep.rs.empty')));
     if (S.sys === 'drain') {
       const n = readFixturePorts(w).filter((q) => q.domain === 'pipe' && q.system === 'san' && q.fixture).length;
@@ -133,10 +158,17 @@ export function mountRouteSystems(ctx) {
         kids.push(el('p', { className: 'bc-muted' }, T('mep.rs.ref.note')));
       }
     }
-    void u;
-    kids.push(check(T('mep.rs.inside'), S.inside, (v) => { S.inside = v; }, 'data-rs-inside'));
+    const units = getDisplayUnits();
+    const headBox = el('input', { type: 'text', className: 'bc-input', inputMode: 'decimal', size: 5, value: S.head, 'data-rs-head': '' }); headBox.addEventListener('input', () => { S.head = headBox.value; });
+    kids.push(check(T('mep.ar.ceil'), S.keepCeil, (v) => { S.keepCeil = v; }, 'data-rs-ceil'), check(T('mep.rs.inside'), S.inside, (v) => { S.inside = v; }, 'data-rs-inside'),
+      el('label', {}, T('mep.ar.head', { d: fmtLen(HEAD_MM, units) }), headBox));
     kids.push(el('div', { className: 'bc-find-row' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-rs-route': '', disabled: S.busy, onClick: () => { run(); } }, T('mep.rs.route'))));
     if (S.msg) kids.push(el('p', { className: 'bc-muted', 'data-rs-msg': '' }, S.msg));
+    if (S.lens) {
+      const m = (mm) => (isMetric(units) ? (Math.round(mm / 100) / 10).toLocaleString('en', { maximumFractionDigits: 1 }) + ' m' : fmtLen(mm, units));   // i18n-ignore: unit marks
+      kids.push(el('p', { className: 'bc-muted', 'data-rs-lens': '' }, T('mep.rs.lens', { below: m(S.lens.belowCeiling + S.lens.belowHead), out: m(S.lens.outside) })),
+        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-rs-close': '', onClick: () => { S.lens = null; S.warn = 0; showWarn(null); ctx.rerender(); } }, T('mep.ar.close')));
+    }
     kids.push(el('p', { className: 'bc-muted' }, T('mep.rs.aid')));
     return el('div', { className: 'bc-clash bc-mep-route', 'data-mep-route-systems': '' }, ...kids);
   }

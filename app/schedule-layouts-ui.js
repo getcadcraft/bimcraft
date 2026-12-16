@@ -62,13 +62,23 @@ export function mountScheduleLayouts(modelUi, { status = () => {} } = {}) {
     return out;
   }
   const keysOf = (ids) => { const k = A.kb(); return (ids || []).map((id) => k + id); };
-  const select = (ids) => { if (ids && ids.length) A.host.select(keysOf(ids)); };
+  // MW.860: picking a row also opens it in the model tree, which may scroll the panel; the schedule stays where it was, so the
+  // second click of a double-click lands on the same cell
+  const select = (ids) => {
+    if (!ids || !ids.length) return;
+    const box = document.querySelector('[data-msched]'), top = box?.getBoundingClientRect().top, kept = [];
+    for (let n = box?.parentElement; n; n = n.parentElement) kept.push([n, n.scrollTop]);
+    A.host.select(keysOf(ids));
+    for (const [n, y] of kept) if (n.scrollTop !== y) n.scrollTop = y;
+    const off = box ? box.getBoundingClientRect().top - top : 0;   // the tree above may have grown: follow it
+    if (off) for (const [n] of kept) if (n.scrollHeight > n.clientHeight && /auto|scroll/.test(getComputedStyle(n).overflowY)) { n.scrollTop += off; break; }
+  };
 
   // ---- the schedule as laid out now (the set-up's layout, then what the panel's two lists say, then the office standard)
   function laidOf(kind, sc) {
     if (!sc || !sc.table) return null;
     const c = ctx(), own = P.panel.get(kind) || {}, props = P.props.get(kind) || [];
-    const p = props.length ? withProps(sc.table, props, c.w, { yes: t('sched.yes'), no: t('sched.no'), varies: t('sched.varies') }) : { table: sc.table, empty: [] };
+    const p = props.length ? withProps(sc.table, props, c.w, { yes: t('sched.yes'), no: t('sched.no'), varies: t('sched.varies'), units: c.units, words: { units: t('sched.fx.cell.units'), zero: t('sched.fx.cell.zero'), value: t('sched.fx.cell.value'), error: t('sched.fx.cell.error') } }) : { table: sc.table, empty: [] };
     const formulas = P.formulas.get(kind) || [];
     const f = formulaColumns(p.table, formulas, c);
     const base = { ...(sc.setup?.layout || {}) };

@@ -654,7 +654,7 @@ export function mountPicture(modelUi, host = {}) {
   async function beforeSave(editor, ifcName, { handover = [], convert = null } = {}) {   // convert: 0.11 IFC43.2, the IFC version pick (bytes → { bytes, n } | null)   // handover: BK.114, the attached handover files that are loaded ([{ loc, bytes }])
     const w = new ModelWriter(editor.W, editor.api, editor.mid);
     const o = outside(w);
-    const base = String(ifcName || 'model').replace(/\.ifc$/i, '');
+    const base = String(ifcName || 'model').replace(/\.(?:ifc|rvt|rfa|rte)$/i, '');
     let choice = R.preferBundle ? 'bundle' : null;
     if (!choice && handover.length) {   // BK.114: attached handover files live in a bundle, never in a plain .ifc: ask which file to write
       const c = await ask(t('handover.save.title'), [t('handover.save.text', { n: handover.length })], [{ value: 'bundle', label: t('handover.save.bundle'), primary: true }, { value: 'plain', label: t('handover.save.plain') }, { value: 'cancel', label: t('dialog.cancel') }]);

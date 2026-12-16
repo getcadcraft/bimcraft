@@ -25,6 +25,7 @@ import { readBeams, remakeBeam } from './model-beams.js';
 import { readDrawnFloors, writeFloorShape } from './model-floors.js';
 import { placedItems } from './model-move.js';
 import { readMaterials } from './project-materials.js';
+import { adoptMaterial } from './favourite-materials.js';   // MW.687
 import { levelUp } from './match-props.js';
 import { isPinned } from './pin-core.js';
 import { readStairs, changeStairIn } from './res-stair.js';
@@ -175,10 +176,10 @@ function layered(w, id) {
 }
 const rgb01 = (hex) => [1, 3, 5].map((o) => Math.round((parseInt(hex.slice(o, o + 2), 16) / 255) * 1e4) / 1e4);
 
-export function setMaterial({ guids = [], material } = {}) {
+export function setMaterial({ guids = [], material, favourite = null, copyName } = {}) {
   const list = [...new Set(guids)];
   return op((w) => {
-    const mat = readMaterials(w).find((m) => m.id === material);
+    const mat = favourite ? adoptMaterial(w, favourite, copyName) : readMaterials(w).find((m) => m.id === material);   // MW.687: a favourite is copied in, in the same step
     if (!mat) fail('relevel.err.nomaterial');
     const out = { changed: [], skipped: [], ids: [], id: null };
     const matId = w.material(mat.name), style = w.surfaceStyle(mat.name + ' (CadCraft)', rgb01(mat.color));
@@ -220,8 +221,8 @@ export function planMove(w, { guids = [], level, keep = 'height' } = {}) {
   }
   return out;
 }
-export function planMaterial(w, { guids = [], material } = {}) {
-  const mat = readMaterials(w).find((m) => m.id === material || m.name.toLowerCase() === String(material).toLowerCase());
+export function planMaterial(w, { guids = [], material, offered = null } = {}) {
+  const mat = offered || readMaterials(w).find((m) => m.id === material || m.name.toLowerCase() === String(material).toLowerCase());
   if (!mat) fail('relevel.err.nomaterial');
   const out = { would: [], skipped: [], material: mat };
   for (const guid of new Set(guids)) {

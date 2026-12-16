@@ -38,6 +38,8 @@ import { afterGridMove, afterGridRemove } from './wall-tools.js';   // 0.9 WT.7:
 import { scaleT } from './model-write.js';
 import { ids, val, inv4, mul4, apply4 } from './ifc-util.js';
 import { dot2 as dot } from './geom-vec.js';   // shared helpers (0.11 PERF.74)
+import { renameShowInGrid } from './scope-boxes.js';   // MW.656
+import { gridUseChanged } from './anno-heads.js';   // MW.698: the grid type each line uses follows its label
 
 export const GRID_PSET = 'CadCraft_Grid';
 export const BUBBLES = ['both', 'start', 'end', 'none'];
@@ -144,7 +146,7 @@ export function gridsInView(axes, dir) {
   for (const x of axes) {
     const e = [x.b[0] - x.a[0], x.b[1] - x.a[1]], m = Math.hypot(...e);
     if (!m || Math.abs(e[0] * d[0] + e[1] * d[1]) / m < 0.866) continue;
-    out.push({ tag: x.tag, x: x.a[0] * right[0] + x.a[1] * right[1] });
+    out.push({ tag: x.tag, x: x.a[0] * right[0] + x.a[1] * right[1], ...(x.style ? { style: x.style } : {}) });   // MW.698
   }
   return out.sort((p, q) => p.x - q.x);
 }
@@ -296,6 +298,7 @@ export function changeGridAxisIn(w, tag, c) {
     if (c.b) me.b = st ? planToWorld(w, st, c.b) : c.b;
     if (short(me)) refuse('model.err.grid.short');
     const id = writeGrid(w, g, axes, g.bubbles);
+    if (me.tag !== tag) { renameShowInGrid(w, tag, me.tag); gridUseChanged(w, { moves: [[tag, me.tag]] }); }   // MW.656, MW.698
     afterGridMove(w, tag, me.tag);   // 0.9 WT.7: the walls locked to this line follow it (the lock is stored, never guessed)
     return { id, ids: [id] };
 }
@@ -312,16 +315,17 @@ export function moveGridAxes(moves, { storey, copy = false } = {}) {
     if (!g) refuse('model.err.grid.none');
     const st = storey ? w.byGuid(storey) : null;
     const axes = g.axes.map((x) => ({ tag: x.tag, a: x.a, b: x.b, fam: x.fam }));
-    const moved = [];
+    const moved = [], copies = [];
     for (const m of list) {
       const ax = axes.find((x) => x.tag === m.tag);
       if (!ax) refuse('model.err.grid.none');
       const z = st ? planToWorld(w, st, [0, 0]) : [0, 0], q = st ? planToWorld(w, st, m.d) : m.d, dw = [q[0] - z[0], q[1] - z[1]];
       const a = [ax.a[0] + dw[0], ax.a[1] + dw[1]], b = [ax.b[0] + dw[0], ax.b[1] + dw[1]];
-      if (copy) axes.push({ tag: freeTag(axes, ax.fam), a, b, fam: ax.fam });
+      if (copy) { const nt = freeTag(axes, ax.fam); axes.push({ tag: nt, a, b, fam: ax.fam }); copies.push([ax.tag, nt]); }
       else { ax.a = a; ax.b = b; moved.push(m.tag); }
     }
     const id = writeGrid(w, g, axes, g.bubbles);
+    if (copies.length) gridUseChanged(w, { copies });   // MW.698
     for (const tg of moved) afterGridMove(w, tg, tg);
     return { id, ids: [id] };
   });
@@ -334,6 +338,7 @@ export function removeGridAxes(tags) {
     if (!g) refuse('model.err.grid.none');
     const axes = g.axes.filter((x) => !gone.has(x.tag)).map((x) => ({ tag: x.tag, a: x.a, b: x.b, fam: x.fam }));
     afterGridRemove(w, [...gone]);   // 0.9 WT.7: their locks go with them
+    gridUseChanged(w, { drops: [...gone] });   // MW.698
     if (!axes.length) {   // the last line: the grid goes, its axes first (they hang off the grid, not a relationship)
       const line = w.api.GetLine(w.mid, g.id, false);
       for (const h of [...(line.UAxes || []), ...(line.VAxes || []), ...(line.WAxes || [])]) w.dropTree(h.value);

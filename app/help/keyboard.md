@@ -84,6 +84,15 @@ These work while {{ui:Draw}} is on and you are not typing in a field. See [Draw 
 | Drag a door or window with {{ui:Select}} | Move it along its wall, or onto another wall |
 | Two fingers (touch) | Pinch to zoom, move together to pan |
 
+## Nudge what is picked
+
+With something picked and {{ui:Select}} on, on the plan or in the 3D view. See [Move, copy, rotate and more](topic:move-align-distribute).
+
+| Key | What it does |
+|---|---|
+| Arrow keys | Move the pick by the step in {{ui:Settings}} (10 mm to start) |
+| {{key:Shift}} and arrow keys | Move ten times as far |
+
 ## Placing and pasting library items
 
 | Key | What it does |
@@ -145,11 +154,13 @@ To edit with the keyboard alone: press {{key:Tab}} until a value is highlighted,
 
 While the working card is on screen, {{key:Esc}} does what its Stop button does: it stops that job (the newest card, if several are up). It does nothing to a card that has no Stop button, and a text box or a dialog that has the focus keeps its own {{key:Esc}}. Work that never opens the card is not covered.
 
+Some long jobs that run in the background, such as reading a Revit or STEP file with its add-on, also have a {{ui:Hide}} button on the card. Press it to keep working: the card becomes a small pill at the bottom right that says how many jobs run, with the newest one's name and progress. Press the pill (or reach it with {{key:Tab}} and press {{key:Enter}}) to list the jobs, each with {{ui:Stop}} where it can be stopped, and {{ui:Show}} to bring its card back. {{key:Esc}} closes the list and never stops a hidden job. When a hidden job ends, is stopped or fails, a short note says so, and the sound for long jobs plays if you turned it on in Settings. A job that needs the whole window has no {{ui:Hide}}.
+
 ## Find a command: other words, pins, typing over the view
 
 {{key:Ctrl+K}} opens Find a command. Besides a command's own name it knows the words other programs use for it, such as "pad" or "pocket", and the line under the name says **matches: the word**. A match on the name itself always ranks first, and every word you type must still match. The word lists are a first guess from common usage and have not yet been checked with daily users of those programs.
 
 - **Pin** a command with the star on its row: up to six, shown first when the box is empty. Drag a pinned row, or press {{key:Alt+Up}} or {{key:Alt+Down}}, to reorder them. Pins are kept in this browser, for each app.
-- **Options** are behind the gear in the box. **Open by typing** (off by default): with the view focused and no box or command line waiting for typing, a letter opens the box with that letter. A single-key command of your key set always wins, so that letter still runs the command. **Open at the pointer** opens the box where the pointer is, kept inside the window. **Your own words** adds a word of yours for a command, and removes it again.
+- **Options** are behind the gear in the box. **Open by typing** (off by default): with the view focused and no box or command line waiting for typing, a letter opens the box with that letter. A single-key command of your key set always wins, so that letter still runs the command; so does the first letter of a two-letter key (with the Building modeler keys, W still starts W then L for Wall). **Open at the pointer** opens the box where the pointer is, kept inside the window. **Your own words** adds a word of yours for a command, and removes it again.
 
 Reading another program's shortcut or alias file is not built.

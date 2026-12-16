@@ -16,6 +16,7 @@
  *   viewNotes(view, ctx) → [note]   in view coordinates (x along the view's right, y = z):
  *        { t: 'dim', a: [x, y], b: [x, y], off (mm on paper, + = above / left), text }
  *        { t: 'level', y, x0, x1, name, text }    a level mark: the line and its name and height at the right end
+ *        { t: 'flood', y, x0, x1, text }   MW.577: a flood line (ctx.floods = model-site-limits.js readLimits floods; elevations and sections)
  *        { t: 'tag', x, y, s, shape: 'hex' | 'box' | 'circle' | 'pill', s2? }   a door / window mark (D1, W3) or a library item's number;
  *            s2 = a second line under the mark (size, type or a property: tag-style.js), drawn in a second tier
  *      ctx { kind: 'elevation' | 'section' | 'interior', dir, levels: [{ name, elevation }] (mm, the view's z = elevation − base),
@@ -28,15 +29,20 @@
  * between them; an interior elevation — the room's width under it, its height beside it, and tags on the doors, windows and
  * library items (cabinets, fixtures) in front of the wall it looks at.
  */
+import { headItems } from './anno-heads.js';   // MW.698
+import { floodLines } from './model-site-limits.js';   // MW.577
 import { projectView } from './res-views.js';
 import { cutFaceItems } from './wall-section-graphics.js';
 import { PAPERS, scaleFor } from './res-sheets.js';   // read only: the papers and scales every sheet uses
 import { t as tr } from './i18n.js';
+import { markItems } from './elev-mark-items.js';   // MW.712
 import { annoPt, annoK } from './anno-scale-bim.js';   // 0.10 BK.10: notes on elevations and sections sized by the same rule as the plan's
-import { tagStyle, secondText, tagProps } from './tag-style.js';   // MW.47: the project's door and window tag shapes and second line
+import { tagStyle, secondText, tagProps, tagHead } from './tag-style.js';
+import { fillTagFields, tagWords } from './anno-symbols.js';   // MW.748   // MW.47: the project's door and window tag shapes and second line
 import { dot2 as dot } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 
 export const ROOM_SIDES = ['north', 'east', 'south', 'west'];
+export const FLOOD_INK = '#1d5fa8';   // MW.577
 /** An interior elevation is named for the wall it shows: the north one looks north. */
 export const LOOK = { north: [0, 1], east: [1, 0], south: [0, -1], west: [-1, 0] };
 
@@ -61,11 +67,13 @@ export function interiorView(elements, room, side, { height = 2438.4, past = 50,
 }
 
 /** The tag note of a door or window: its shape and second line come from the project's tag style (ctx.style, else tag-style.js). */
-function openingTag(o, x, y, ctx) {
+export function openingTag(o, x, y, ctx) {
   const all = ctx.style || tagStyle(), st = o.kind === 'door' ? all.door : all.window;
   const note = { t: 'tag', x, y, s: o.mark, shape: st.shape, of: o.kind };   // of: MW.222, the symbol legend
   const s2 = secondText({ width: o.width, height: o.height, sill: o.sill ?? o.z0, mark: o.mark, typeName: o.typeName, props: o.props || (o.guid ? tagProps(o.guid) : null) }, st, ctx.unit || 'mm');
   if (s2) note.s2 = s2;
+  const head = ctx.heads ? ctx.heads[o.kind] : st.head ? tagHead(o.kind) : null;   // MW.748: your own tag head
+  if (head) note.head = fillTagFields(head, tagWords(o, s2, ctx.unit || 'mm'));
   return note;
 }
 
@@ -106,7 +114,11 @@ export function viewNotes(view, ctx = {}) {
   // elevations and sections: the levels that fall in the view
   const lv = (ctx.levels || []).map((l) => ({ ...l, y: l.elevation - base })).filter((l) => l.y >= b.y0 - 1 && l.y <= b.y1 + 600).sort((p, q) => p.y - q.y);
   const xr = b.x1 + 600;
-  for (const l of lv) out.push({ t: 'level', y: l.y, x0: b.x0 - 300, x1: xr, name: l.name, text: fmt(l.elevation) });
+  for (const l of lv) out.push({ t: 'level', y: l.y, x0: b.x0 - 300, x1: xr, name: l.name, text: fmt(l.elevation), ...(l.head ? { head: l.head } : {}) });
+  // MW.577: the site's flood lines (ctx.floods: the flood records, none when the view hides them). A crop cuts them off like anything
+  // else; one further than 100 m from what the view shows is left out, so a mistyped figure cannot shrink the drawing to nothing
+  const far = view.crop ? 1 : 1e5;
+  for (const f of floodLines(ctx.floods, base)) if (f.y >= b.y0 - far && f.y <= b.y1 + far) out.push({ t: 'flood', y: f.y, x0: b.x0 - 300, x1: xr, text: tr(f.free ? 'site.sl.line.free' : 'site.sl.line', { name: f.name || tr('site.sl.flood'), height: fmt(f.level) }) });
   for (let i = 0; i + 1 < lv.length; i++) if (lv[i + 1].y - lv[i].y > 1) out.push({ t: 'dim', a: [b.x0, lv[i].y], b: [b.x0, lv[i + 1].y], off: 12, text: fmt(lv[i + 1].y - lv[i].y) });
   if (ctx.kind === 'elevation') {
     // the building's width (its walls, not the ground round it), under the ground line
@@ -197,6 +209,7 @@ const MAX_SECOND = 24;   // the widest a second line gets, in tag units (annoK('
 /** A tag as sheet items: the mark in its shape; with n.s2 two tiers (mark, a thin rule, the second line smaller). The shape grows to
  *  hold both; the second line shrinks (down to 45 % of the mark's size) and then is cut with an ellipsis, so it never leaves the shape. */
 export function tagItems(n, P) {
+  if (n.head) return headItems(n.head, P([n.x, n.y]), [0, 1], {}, { centered: true });   // MW.748
   const tk = annoK('tag'), c = P([n.x, n.y]), s = String(n.s), long = s.length > 2;
   const r = (long ? 2.8 : 2.2) * tk, pt1 = annoPt('tag') * (long ? 4.5 : 5.5) / 6.5, mm1 = pt1 * PT_MM;
   const shape = TAG_SET.has(n.shape) ? n.shape : 'circle';
@@ -235,7 +248,13 @@ const TAG_SET = new Set(['box', 'circle', 'hex', 'pill']);
 export function noteItems(notes, P, k) {
   const out = [];
   for (const n of notes || []) {
-    if (n.t === 'dim') {
+    if (n.t === 'match') {   // MW.701: where two dependent elevations or sections meet, just inside the part drawn
+      const k2 = n.axis, step = (p, mm) => { const q = p.slice(); q[k2] += mm; return q; };
+      const a = step(P(n.a), n.side * 0.4), b = step(P(n.b), n.side * 0.4);
+      out.push({ t: 'line', pts: [a, b], w: 0.5, g: 0, dash: [8, 2, 1, 2] });
+      const mid = step([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], (n.side || 1) * 3);
+      out.push({ t: 'text', s: n.text, x: mid[0], y: mid[1], size: annoPt('text'), rot: k2 === 0 ? Math.PI / 2 : 0 });
+    } else if (n.t === 'dim') {
       const A0 = P(n.a), B0 = P(n.b), L = Math.hypot(B0[0] - A0[0], B0[1] - A0[1]);
       if (L < 0.5) continue;
       const u = [(B0[0] - A0[0]) / L, (B0[1] - A0[1]) / L], nn = [-u[1], u[0]], off = n.off || 0;
@@ -248,11 +267,24 @@ export function noteItems(notes, P, k) {
       const mid = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
       const dg = 0.9 * annoK('dimension');
       out.push({ t: 'text', s: n.text, x: mid[0] - Math.sin(rot) * dg, y: mid[1] + Math.cos(rot) * dg, size: annoPt('dimension'), rot });
+    } else if (n.t === 'flood') {   // MW.577: a long dashed line in blue, its words above the right end (the level heads stand past it)
+      const a = P([n.x0, n.y]), b = P([n.x1, n.y]);
+      out.push({ t: 'line', pts: [a, b], w: 0.25, g: 0, color: FLOOD_INK, dash: [3, 1.5] });
+      out.push({ t: 'text', s: n.text, x: b[0] - 1, y: b[1] + 0.8, size: annoPt('text'), align: 'right', color: FLOOD_INK });
     } else if (n.t === 'level') {
       const a = P([n.x0, n.y]), b = P([n.x1, n.y]);
       out.push({ t: 'line', pts: [a, b], w: 0.13, g: 0.25, dash: [4, 0.8, 0.6, 0.8] });
+      if (n.head) {   // MW.698: the level type's heads; 'builtin' at the right end is the triangle and words below
+        const fields = { Label: n.name, Elevation: n.text };
+        if (typeof n.head.start === 'object') out.push(...headItems(n.head.start, a, [-1, 0], fields));
+        if (typeof n.head.end === 'object') out.push(...headItems(n.head.end, b, [1, 0], fields));
+        if (n.head.end !== 'builtin') continue;
+      }
       out.push({ t: 'fill', polys: [[[b[0], b[1]], [b[0] - 1.2, b[1] + 1.8], [b[0] + 1.2, b[1] + 1.8]]], g: 0 });
       out.push({ t: 'text', s: n.name, x: b[0] + 2, y: b[1] + 0.8, size: annoPt('tag'), align: 'left', bold: true }, { t: 'text', s: n.text, x: b[0] + 2, y: b[1] - 2.2 * annoK('text'), size: annoPt('text'), align: 'left' });
+    } else if (n.t === 'station') {   // MW.762: a station of an unrolled elevation, written upright under its mark
+      const q = P([n.x, n.y]), size = annoPt('text');
+      out.push({ t: 'text', s: n.text, x: q[0] + size * 0.18, y: q[1] - String(n.text).length * size * 0.1 - 0.5, size, rot: Math.PI / 2 });
     } else if (n.t === 'text') {   // 0.9 SU.1123: a note written in the elevation or section view (elev-edit.js)
       const q = P([n.x, n.y]);
       String(n.s).split('\n').slice(0, 8).forEach((line, i) => out.push({ t: 'text', s: line, x: q[0], y: q[1] - i * 3 * annoK('text'), size: annoPt('text') * 6.5 / 6, align: 'left' }));
@@ -261,8 +293,12 @@ export function noteItems(notes, P, k) {
       const x0 = Math.min(a[0], c[0]), x1 = Math.max(a[0], c[0]), y0 = Math.min(a[1], c[1]), y1 = Math.max(a[1], c[1]);
       const box = (d) => [[x0 + d, y0 + d], [x1 - d, y0 + d], [x1 - d, y1 - d], [x0 + d, y1 - d], [x0 + d, y0 + d]];
       out.push({ t: 'line', pts: box(0), w: 0.25, g: 0 }, { t: 'line', pts: box(Math.min(NICHE_INSET, (x1 - x0) / 4, (y1 - y0) / 4)), w: 0.1, g: 0.3 });
+    } else if (n.t === 'symbol') {   // MW.748: an annotation symbol placed in this elevation or section (anno-symbols.js)
+      out.push(...headItems(n.head, P([n.x, n.y]), [0, 1], {}, { centered: true }));
     } else if (n.t === 'tag') {
       for (const it of tagItems(n, P)) out.push(it);
+    } else if (n.t === 'vmark') {   // MW.712: a mark placed in this elevation or section (elev-marks.js)
+      for (const it of markItems(n, P)) out.push(it);
     }
   }
   return out;

@@ -158,7 +158,7 @@ export function placeRoofPlaneIn(w, s) {
     if (!s.guid) s.guid = val(w.guid());
     const levels = readLevels(w), i = levels.findIndex((l) => l.guid === s.level);
     if (i < 0) throw Object.assign(new Error('model.err.nolevel'), { key: 'model.err.nolevel' });
-    const hostLv = levels[i + 1] || levels[i];
+    const hostLv = (s.host && levels.find((l) => l.guid === s.host)) || levels[i + 1] || levels[i];   // `host`: the level that holds it when the next one up is another building's (0.15 MW.695)
     if (!Number.isFinite(s.base)) s.base = wallsTop(w, levels[i].id);
     const st = w.api.GetLine(w.mid, hostLv.id, false);
     const nm = w.L(tr('res.roofplane'));

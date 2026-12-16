@@ -1,4 +1,5 @@
 {
+  "@rule": "Metadata for people and agents, not a string. Never put HTML or angle-bracket tags in any value here (no <robot>, </tag> or <id>). Write a placeholder as {name}, and quote a tag name in plain quotes. The translator refuses text that looks like HTML, so such a key can never be translated.",
  "pool.name": "Pool generator",
  "pool.notice": "A drawing and take-off aid. It is not a structural, hydraulic, electrical or safety design: nothing here is checked for strength, ground water, uplift, cracking or entrapment. A licensed engineer must design and check the pool, and the local authority's rules apply. We accept no liability for what is built from it.",
  "pool.governed.help": "Leave a box empty and the generator fills it: from the spec you picked when it has a value, otherwise from a starting figure. Starting figures are not from any standard. Type your own figure to overrule either.",

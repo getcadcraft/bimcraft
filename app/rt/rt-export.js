@@ -31,6 +31,37 @@ export function toB64(a) {
   return btoa(s);
 }
 
+/**
+ * SLF.17 (SuperCad LiveFile, spec 6.1): smaller geometry inside a scene, done in place on the exported scene. Positions become 16-bit steps inside each
+ * geometry's own box (`pq` {min, max}; a step is the box side / 65535, under a millimeter for a part of a few meters), normals one signed byte per axis
+ * (`nq` 1), and an index list of a geometry with fewer than 65,536 vertices 16-bit (`i16` 1). Shared shapes are already stored once. UVs stay as they
+ * are (they can run past 0..1). plainFromScene (rt-standalone.js, in the file) reads both forms, so a scene that was not compacted opens as before.
+ * Only SuperCad's LiveFile asks for it (rt-present.js liveParts); Save viewer keeps the full numbers. → { before, after } bytes of the geometry text.
+ */
+export function compactScene(scene) {
+  let before = 0, after = 0;
+  for (const g of scene.geometries || []) {
+    if (g.pq || !g.position) continue;
+    before += (g.position || '').length + (g.normal || '').length + (g.index || '').length;
+    const src = fromB64(g.position, Float32Array), n = src.length / 3;
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < src.length; i++) { const k = i % 3, v = src[i]; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; }
+    if (!(n > 0) || lo.some((v) => !Number.isFinite(v)) || hi.some((v) => !Number.isFinite(v))) { after += (g.position || '').length + (g.normal || '').length + (g.index || '').length; continue; }
+    const q = new Uint16Array(src.length);
+    for (let i = 0; i < src.length; i++) { const k = i % 3, r = hi[k] - lo[k]; q[i] = r > 0 ? Math.round(((src[i] - lo[k]) / r) * 65535) : 0; }
+    g.position = toB64(q); g.pq = { min: lo, max: hi };
+    if (g.normal) {
+      const nn = fromB64(g.normal, Float32Array), b = new Int8Array(nn.length);
+      for (let i = 0; i < nn.length; i++) b[i] = Math.max(-127, Math.min(127, Math.round(nn[i] * 127)));
+      g.normal = toB64(b); g.nq = 1;
+    }
+    if (g.index && n < 65536) { g.index = toB64(Uint16Array.from(fromB64(g.index, Uint32Array))); g.i16 = 1; }
+    after += g.position.length + (g.normal || '').length + (g.index || '').length;
+  }
+  return { before, after };
+}
+function fromB64(s, T) { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new T(u.buffer); }
+
 /** A part's size in the scene's own units: its geometry's box through the placement (the box of the placed box, so a turned part is a little generous). → [dx, dy, dz] */
 function worldSize(geometry, matrix) {
   const P = geometry.getAttribute('position'); if (!P) return null;

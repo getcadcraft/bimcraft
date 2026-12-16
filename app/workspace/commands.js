@@ -12,7 +12,7 @@ export function createCommands({ state, actions, explain = () => {}, t = (k) => 
     cancel: { categories: ['wall-placement'], reason: s => s.wall?.placing ? '' : t('ws.why.noplacing') },
     finish: { categories: ['wall-placement'], reason: s => s.wall?.placing ? '' : t('ws.why.noplacing') },
     open: { categories: ['document'], reason: s => s.busy ? wait(s) : '' },
-    save: { categories: ['document'], reason: s => !s.document ? open() : s.busy ? wait(s) : !s.dirty ? t('ws.why.nochanges') : '' },
+    save: { categories: ['document'], reason: s => !s.document ? open() : s.busy ? wait(s) : !s.dirty && !s.fromOther ? t('ws.why.nochanges') : '' },   // fromOther (owner 2026-12-14): a .rvt document is saved as IFC with no changes
     undo: { categories: ['document'], reason: s => !s.document ? open() : s.busy ? wait(s) : !s.canUndo ? t('ws.why.noundo') : '' },
     redo: { categories: ['document'], reason: s => !s.document ? open() : s.busy ? wait(s) : !s.canRedo ? t('ws.why.noredo') : '' },
     select: { categories: ['element'], reason: s => !s.document ? open() : s.busy ? wait(s) : !s.view ? t('ws.why.nodrawing') : '' },

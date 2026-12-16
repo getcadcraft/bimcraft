@@ -36,8 +36,9 @@ import { readBeams, syncBeams } from './model-beams.js';   // MW.624
 import { readColumns, syncColumns } from './model-columns.js';
 import { readRailings, syncRailings } from './res-railing.js';
 import { t as tr } from './i18n.js';
+import { COVE_IDS, cleanStrip, stripColor, stripLamps } from './coves-shape.js';   // MW.878: a ceiling cove and its light strip
 
-export const SWEEP_PSET = 'CadCraft_Sweep', PROFILES_PSET = 'CadCraft_Profiles', SWEEP_QTO = 'CadCraft_SweepQuantities';
+export const SWEEP_PSET = 'CadCraft_Sweep', PROFILES_PSET = 'CadCraft_Profiles', SWEEP_QTO = 'CadCraft_SweepQuantities', STRIP_PSET = 'CadCraft_Strip';
 const refuse = (key, fill) => { throw Object.assign(new Error(key), { key, ...(fill ? { fill } : {}) }); };
 const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + s.length.toString(36); };
 const bool = (v) => v === true || /^(\.?T\.?|true)$/i.test(String(v ?? ''));
@@ -84,7 +85,7 @@ export function saveProfilesOp(list) {
   return op((w) => {
     const pr = projectOf(w);
     if (!pr) refuse('sweep.err.noproject');
-    const now = new Set([...keep.map((p) => p.id), ...startingProfiles().map((p) => p.id)]);
+    const now = new Set([...keep.map((p) => p.id), ...startingProfiles().map((p) => p.id), ...COVE_IDS]);
     for (const id of usedIds(w)) if (id && !now.has(id)) refuse('sweep.err.usedby', { names: usersOf(w, id).join(', ') });
     w.upsertPset(pr, PROFILES_PSET, [['Profiles', 'IFCTEXT', JSON.stringify({ format: PROFILES_FORMAT, version: 1, profiles: keep })], ['Format', 'IFCLABEL', PROFILES_FORMAT + ' 1']]);
     // a sweep that uses a profile changed here is built again from it
@@ -114,6 +115,7 @@ const ptsFrom = (w, text) => String(text || '').split(';').filter(Boolean).map((
 const hostsText = (hosts) => hosts.map((h) => h.guid + ':' + (h.side === 'R' ? 'R' : 'L')).join(';');
 const hostsFrom = (text) => String(text || '').split(';').filter(Boolean).map((x) => { const [guid, side] = x.split(':'); return { guid, side: side === 'R' ? 'R' : 'L' }; });
 
+const stripFrom = (text) => { try { return cleanStrip(JSON.parse(String(text || '{}'))); } catch (e) { return cleanStrip({}); } };
 export function readSweeps(w, storey = null) {
   let list = [];
   try { list = ids(w.api, w.mid, 'IFCCOVERING'); } catch (e) { return []; }
@@ -134,6 +136,7 @@ export function readSweeps(w, storey = null) {
       hosts: mode === 'walls' ? hostsFrom(ps.Hosts) : [], points: ptsFrom(w, ps.Points), closed: bool(ps.Closed), stop: bool(ps.Stop),
       up: mm('Up'), out: mm('Out'), flip: bool(ps.Flip), material: String(ps.Material || ''), profile, profileId: String(ps.ProfileId || profile?.id || ''),
       state: ps.State === 'lost' ? 'lost' : 'ok', key: String(ps.ShapeKey || ''), length: mm('Length'),
+      role: ps.Role === 'cove' || ps.Role === 'strip' ? ps.Role : '', strip: ps.Role === 'strip' ? stripFrom(ps.Strip) : null, group: String(ps.Group || ''),   // MW.878
     });
   }
   return out;
@@ -265,7 +268,8 @@ function rows(w, rec, key, mesh) {
     ['Points', 'IFCTEXT', rec.mode === 'path' ? ptsText(w, rec.points) : ''], ['Closed', 'IFCBOOLEAN', !!rec.closed], ['Stop', 'IFCBOOLEAN', !!rec.stop],
     ['Up', 'IFCLENGTHMEASURE', round(w.u(rec.up || 0))], ['Out', 'IFCLENGTHMEASURE', round(w.u(rec.out || 0))], ['Flip', 'IFCBOOLEAN', !!rec.flip], ['Material', 'IFCLABEL', rec.material || ''],
     ['Profile', 'IFCTEXT', JSON.stringify(rec.profile)], ['ProfileId', 'IFCIDENTIFIER', rec.profile.id], ['State', 'IFCLABEL', 'ok'], ['ShapeKey', 'IFCIDENTIFIER', key],
-    ['Length', 'IFCLENGTHMEASURE', round(w.u(mesh.length))]];
+    ['Length', 'IFCLENGTHMEASURE', round(w.u(mesh.length))],
+    ['Role', 'IFCLABEL', rec.role || ''], ['Strip', 'IFCTEXT', rec.role === 'strip' ? JSON.stringify(cleanStrip(rec.strip)) : ''], ['Group', 'IFCIDENTIFIER', rec.group || '']];   // MW.878
 }
 
 /** Write (make when rec.id is null) the sweep's covering from its runs. → the express id. */
@@ -281,12 +285,23 @@ function write(w, rec, runs, guid) {
     w.associateMaterial(id, w.material(rec.material || tr('sweep.matname')));
   }
   const { item, type } = bodyItem(w, mesh);
-  w.styleItem(item, w.surfaceStyle(rec.material || tr('sweep.matname'), [0.9, 0.88, 0.84], 0));
+  const strip = rec.role === 'strip' ? cleanStrip(rec.strip) : null;
+  w.styleItem(item, w.surfaceStyle(strip ? tr('sweep.strip.matname') + ' ' + (strip.on ? strip.kelvin + ' K' : '-') : rec.material || tr('sweep.matname'), strip ? stripColor(strip) : [0.9, 0.88, 0.84], 0));
   w.setShape(id, [w.rep('body', 'Body', type, [item])]);
   const key = keyOf(rec, runs);
   w.upsertPset(id, SWEEP_PSET, rows(w, rec, key, mesh));
   w.upsertQto(id, SWEEP_QTO, [['Length', 'length', mesh.length], ['Volume', 'volume', mesh.volume]]);
+  if (strip) writeStrip(w, id, mesh, runs, strip);
   return id;
+}
+
+/** MW.878: the light points along a strip, in the file's own unit and the storey's axes, with the mesh's box so the viewer can place them. */
+function writeStrip(w, id, mesh, runs, strip) {
+  const lamps = stripLamps(mesh, runs.pieces, strip);
+  const xs = mesh.points.map((p) => p[0]), ys = mesh.points.map((p) => p[1]), zs = mesh.points.map((p) => p[2]);
+  const box = [Math.min(...xs), Math.min(...ys), Math.min(...zs), Math.max(...xs), Math.max(...ys), Math.max(...zs)];
+  w.upsertPset(id, STRIP_PSET, [['On', 'IFCBOOLEAN', strip.on], ['Kelvin', 'IFCREAL', strip.kelvin], ['Brightness', 'IFCREAL', strip.brightness],
+    ['Lamps', 'IFCTEXT', lamps.map((l) => l.p.map((v) => round(w.u(v), 4)).join(',') + ',' + l.lumens).join(';')], ['Box', 'IFCTEXT', box.map((v) => round(w.u(v), 4)).join(',')]]);
 }
 
 const cleanSpec = (spec) => {
@@ -298,41 +313,47 @@ const cleanSpec = (spec) => {
   const where = String(spec.where || (spec.mode === 'roof' ? 'eave' : spec.mode === 'floor' ? 'top' : 'foot'));
   return { mode: spec.mode, where, hosts: (spec.hosts || []).map((h) => ({ guid: String(h.guid), side: h.side === 'R' ? 'R' : 'L' })), host: String(spec.host || ''),
     points: (spec.points || []).map((q) => [Number(q[0]), Number(q[1]), Number(q[2]) || 0]), closed: !!spec.closed, stop: spec.stop !== undefined ? !!spec.stop : where === 'foot',
-    up: Number(spec.up) || 0, out: Number(spec.out) || 0, flip: !!spec.flip, material: String(spec.material || ''), profile, storey: spec.storey ?? null };
+    up: Number(spec.up) || 0, out: Number(spec.out) || 0, flip: !!spec.flip, material: String(spec.material || ''), profile, storey: spec.storey ?? null,
+    role: spec.role === 'cove' || spec.role === 'strip' ? spec.role : '', strip: spec.role === 'strip' ? cleanStrip(spec.strip) : null, group: String(spec.group || '') };
 };
 
 /** A sweep along its hosts as ONE element. spec: see cleanSpec (mode, where, hosts / host / points, stop, up, out, flip, material, profile). Errors: sweep.err.* */
 export function addSweep(spec) {
   const rec = cleanSpec(spec);
   let made = null;
-  return op((w) => {
-    if (rec.mode === 'walls' && !rec.hosts.length) refuse('sweep.err.nohost');
-    if (rec.mode === 'path' && rec.points.length < 2) refuse('sweep.err.path');
-    if (rec.mode === 'path') {   // a path has no host: it stands on the level given (GlobalId), else the first
-      const lv = spec.storey ? w.byGuid(spec.storey) : readLevels(w)[0]?.id;
-      if (!lv) refuse('model.err.nolevel');
-      rec.storey = lv;
-    }
-    const runs = sweepRuns(w, rec);
-    if (runs.lost || !runs.pieces.length) refuse('sweep.err.nohost');
-    made ||= val(w.guid());
-    const id = write(w, rec, runs, made);
-    if (!id) refuse('sweep.err.nohost');
-    return { id, ids: [id], guid: made };
-  });
+  return op((w) => { made ||= val(w.guid()); return addSweepIn(w, spec, made); });
+}
+/** MW.878: the same inside an op that is already running (a cove makes two sweeps in ONE undo step). → { id, ids, guid } */
+export function addSweepIn(w, spec, guid = null) {
+  const rec = cleanSpec(spec);
+  if (rec.mode === 'walls' && !rec.hosts.length) refuse('sweep.err.nohost');
+  if (rec.mode === 'path' && rec.points.length < 2) refuse('sweep.err.path');
+  if (rec.mode === 'path') {   // a path has no host: it stands on the level given (GlobalId), else the first
+    const lv = spec.storey ? w.byGuid(spec.storey) : readLevels(w)[0]?.id;
+    if (!lv) refuse('model.err.nolevel');
+    rec.storey = lv;
+  }
+  const runs = sweepRuns(w, rec);
+  if (runs.lost || !runs.pieces.length) refuse('sweep.err.nohost');
+  const g = guid || val(w.guid());
+  const id = write(w, rec, runs, g);
+  if (!id) refuse('sweep.err.nohost');
+  return { id, ids: [id], guid: g };
 }
 
-/** Change what a sweep holds: any of profile, up, out, flip, stop, material, where. */
+/** Change what a sweep holds: any of profile, up, out, flip, stop, material, where (and for a light strip: strip). */
 export function changeSweep(guid, ch) {
-  return op((w) => {
-    const rec = readSweeps(w).find((x) => x.guid === guid);
-    if (!rec) refuse('sweep.err.none');
-    const next = cleanSpec({ ...rec, ...ch, hosts: ch.hosts || rec.hosts, host: rec.host });
-    const runs = sweepRuns(w, { ...next, storey: rec.storey });
-    if (runs.lost || !runs.pieces.length) refuse('sweep.err.nohost');
-    write(w, { ...next, id: rec.id }, runs, guid);
-    return { id: rec.id, ids: [rec.id] };
-  });
+  return op((w) => changeSweepIn(w, guid, ch));
+}
+/** MW.878: the same inside an op that is already running. */
+export function changeSweepIn(w, guid, ch) {
+  const rec = readSweeps(w).find((x) => x.guid === guid);
+  if (!rec) refuse('sweep.err.none');
+  const next = cleanSpec({ ...rec, ...ch, hosts: ch.hosts || rec.hosts, host: rec.host });
+  const runs = sweepRuns(w, { ...next, storey: rec.storey });
+  if (runs.lost || !runs.pieces.length) refuse('sweep.err.nohost');
+  write(w, { ...next, id: rec.id }, runs, guid);
+  return { id: rec.id, ids: [rec.id] };
 }
 export function deleteSweep(guid) {
   return op((w) => {

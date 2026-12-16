@@ -27,6 +27,7 @@
 import { ids, val, isDeleted } from './ifc-util.js';
 import { round } from './model-write.js';
 import { readWalls, addWall, deleteWalls } from './model-walls.js';
+import { carryStacks } from './wall-stack-model.js';
 import { readOpenings, addOpening } from './model-openings.js';
 import { readColumns, copyColumn } from './model-columns.js';
 import { readDrawnFloors, writeDrawnFloor } from './model-floors.js';
@@ -146,12 +147,12 @@ export function addToGroup(w, guid, memberGuids) {
 
 /** Make the members again, moved by (dx, dy): → { ids: [express id…], storeys }. gid(sourceGuid) hands out the copies' GlobalIds. */
 function copyMembers(w, d, dx, dy, gid) {
-  const made = [], storeys = new Set();
+  const made = [], storeys = new Set(), before = readWalls(w), copied = new Map();
   for (const m of d.members) {
     storeys.add(m.storey);
     if (m.kind === 'wall') {
       const r = addWall(w, { storey: m.storey, a: [m.a[0] + dx, m.a[1] + dy], b: [m.b[0] + dx, m.b[1] + dy], typeKey: m.typeKey, baseOffset: m.baseOffset, topLevel: m.topLevel, topOffset: m.topOffset, height: m.fixedHeight, extSide: m.extSide, bulge: m.bulge, justification: m.justification, guid: gid(m.guid), ...(m.ts ? { taper: { ts: m.ts, te: m.te, fix: m.fix } } : {}) });
-      made.push(r.id);
+      made.push(r.id); copied.set(m.guid, r.guid);
       const src = (d.openingsFull || []).filter((o) => o.wallGuid === m.guid);
       for (const o of src) addOpening(w, { wall: r.guid, typeKey: o.typeKey, family: o.family, values: o.values, instance: o.instance, sizeName: o.sizeName, offset: o.offset, width: o.width, height: o.height, sill: o.sill, hand: o.hand, face: o.face, detail: o.detail, guid: gid(o.guid), openingGuid: gid(o.opening) });
     } else if (m.kind === 'column') {
@@ -161,6 +162,7 @@ function copyMembers(w, d, dx, dy, gid) {
       made.push(writeDrawnFloor(w, { storey: val(w.api.GetLine(w.mid, m.storey, false).GlobalId), points: m.points.map((q) => [q[0] + dx, q[1] + dy]), kind: m.floorKind, use: m.use, thickness: m.thickness, offset: m.offset, guid: g }).id);
     }
   }
+  carryStacks(w, before, copied);   // MW.823
   return { ids: made, storeys };
 }
 function describeFull(w, memberIds) {

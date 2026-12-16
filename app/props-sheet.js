@@ -13,6 +13,9 @@
  *   planChanges(ed, file) → { changes, same, skipped: [{ reason, guid, name, column, value }], elements }   writes nothing
  *   applyChanges(ed, plan, { label, verb }) → { values, elements, ids, guids }                          ONE undo step
  *
+ * MW.558: columns 'Material' and 'Size.Height' / 'Size.Thickness' / 'Size.Width' / 'Size.Depth' (as Find's table writes them out) go
+ * through find-table-cells.js, the model operations Properties uses, in the same undo step; a value that belongs to a shared type is
+ * changed for the named elements only. Lengths are read in the project's units (`units`).
  * GlobalId is the only key: never the row number or the name. An empty cell never deletes a value. A value an element takes
  * from its type is written to the element itself, never to the type. Name and Mark (the Tag attribute) can change; GlobalId,
  * Kind, Type, Storey, quantities, lists, enumerations and the building tools' own CadCraft_ sets are read only.
@@ -23,6 +26,7 @@ import { tableCsv } from './ifc-qto.js';
 import { readCsv, readXlsx } from './interop/tabular.js';
 import { writeXlsx } from './tables/xlsx.js';
 import { readProjectDefs, checkValue, appliesTo, TAGS_PSET } from './tags.js';
+import { editCells, runOps, CELL_COLS } from './find-table-cells.js';   // MW.558
 
 export const FIXED = ['GlobalId', 'Kind', 'Name', 'Mark', 'Type', 'Storey'];
 export const MAX_COLUMNS = 400;
@@ -234,7 +238,7 @@ function typed(type, text, delimiter) {
 }
 const equals = (old, next) => (typeof next === 'number' && typeof old === 'number' ? same15(old, next) : typeof next === 'string' ? String(old).trim() === next : old === next);
 
-export function planChanges(ed, file) {
+export function planChanges(ed, file, { units } = {}) {
   const m = readModel(ed);
   const out = { changes: [], same: 0, skipped: [], elements: 0 };
   const skip = (reason, extra = {}) => out.skipped.push({ reason, guid: '', name: '', column: '', value: '', ...extra });
@@ -252,12 +256,13 @@ export function planChanges(ed, file) {
     if (fixed) return { i, h: fixed, fixed: low };
     const known = m.known().names.get(h);
     if (known) return { i, h, set: known.set, prop: known.prop };
+    if (CELL_COLS.includes(h)) return { i, h, cell: true };   // MW.558: the material and the sizes (a property of that name in the model wins)
     const at = /^(.*?[^.\s])\.(\S.*)$/.exec(h);
     if (!at) { skip('column', { column: h }); return null; }
     return { i, h, set: at[1], prop: at[2] };
   }).filter(Boolean);
 
-  const rowsSeen = new Set(), touched = new Set();
+  const rowsSeen = new Set(), touched = new Set(), cellEdits = [];
   for (const row of file.rows.slice(0, MAX_ELEMENTS)) {
     const guid = row[file.guidCol];
     const label = row[file.head.findIndex((h) => h.toLowerCase() === 'name')] || '';
@@ -271,6 +276,7 @@ export function planChanges(ed, file) {
       const text = row[c.i] ?? '';
       const no = (reason, extra = {}) => skip(reason, { guid, name: who, column: c.h, value: text, ...extra });
       const change = (x) => { out.changes.push({ guid, id, name: who, column: c.h, note: '', ...x }); touched.add(guid); };
+      if (c.cell) { cellEdits.push({ guid, colId: c.h, value: text, name: who }); continue; }
       if (c.fixed) {
         const now = { kind: el.cls, name: el.name, mark: el.mark, type: el.typeName, storey: el.storey }[c.fixed];
         const writable = !!ATTR_OF[c.fixed];
@@ -315,6 +321,11 @@ export function planChanges(ed, file) {
       if (old !== null && equals(old, next.value)) { out.same++; continue; }
       change({ set: c.set, prop: c.prop, type, old, value: next.value, note: p?.fromType ? 'type' : p ? '' : 'added' });
     }
+  }
+  if (cellEdits.length) {
+    const c = editCells(ed, cellEdits, { units, scope: 'element' });
+    out.changes.push(...c.changes); out.cellOps = c.ops; out.same += c.same; out.skipped.push(...c.skipped);
+    for (const x of c.changes) touched.add(x.guid);
   }
   out.elements = touched.size;
   return out;
@@ -383,7 +394,15 @@ function writeOp(changes) {
 }
 
 export function applyChanges(ed, plan, { label = 'Properties from spreadsheet', verb = '' } = {}) {   // i18n-ignore: the caller passes the shown words
-  if (!plan.changes.length) return { values: 0, elements: 0, ids: [], guids: [] };
-  const r = ed.modelChange(writeOp(plan.changes.slice()), { label, verb });
-  return { values: plan.changes.length, elements: r.ids.length, ids: r.ids, guids: [...new Set(plan.changes.map((c) => c.guid))] };
+  if (!plan.changes.length) return { values: 0, elements: 0, ids: [], guids: [], failed: [] };
+  const plain = plan.changes.filter((c) => !c.cell), ops = plan.cellOps || [];
+  const first = plain.length ? writeOp(plain) : null;
+  let r;
+  try { r = ed.modelChange(ops.length ? (e) => runOps(e, ops, first) : first, { label, verb }); } catch (e) {
+    if (!e.failed?.length) throw e;   // the model refused every one: no undo step, each cell named
+    return { values: 0, elements: 0, ids: [], guids: [], failed: e.failed };
+  }
+  const failed = r.failed || [], lost = new Set(failed.map((f) => f.guid + '\n' + f.column));
+  const done = plan.changes.filter((c) => !lost.has(c.guid + '\n' + c.column));
+  return { values: done.length, elements: r.ids.length, ids: r.ids, guids: [...new Set(done.map((c) => c.guid))], failed };
 }

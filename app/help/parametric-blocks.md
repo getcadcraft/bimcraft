@@ -15,7 +15,7 @@ Place a library item that has no fixed size: a table of any width, a parking row
 1. Open the {{ui:Library}} tab, search for the item and click its card. Searching `parametric` lists the starter set.
 2. Under the name, {{ui:Sizes}} lists what you can set. Under each field is what it takes, for example `600 to 3000, steps of 50`.
 3. Type a size, or choose from a list. A value between steps moves to the nearest step. The plan, the width and the depth follow.
-4. Click {{ui:Place in plan}} (or {{ui:Place in model}} in the 3D view) and place it as any item: see [Place equipment and furniture from the library](topic:place-from-library).
+4. Click {{ui:Place in plan}} (or {{ui:Place in model}} in the 3D view) and place it as any item: see [Place equipment and furniture from the library](topic:place-from-library). In the lab build a block can also go [on any face](topic:place-from-library#on-any-face); connectors do not pull while you place that way.
 
 Some blocks have a size table at the top of {{ui:Sizes}}: choosing a row sets several sizes at once. Change one of them by hand and the table shows {{ui:Custom}}. A value marked "worked out from the others" follows the sizes you set.
 
@@ -44,6 +44,8 @@ Some blocks have **connectors**: a named point on the item, the way it faces and
 2. Hold {{key:Alt}} while you place or drag to go free: the item stays where the pointer is. A position you type always wins. The pull also beats the object snaps.
 3. A third item placed at an angle near the other end turns to fit.
 4. Pick one joined item: {{ui:Properties}} lists its connectors and what each is joined to. {{ui:Select row}} picks every item joined to it, directly or through others; move, turn or copy them with the Move tools and they keep their joins. {{ui:Release}} takes the picked item out of its row; its neighbors' connectors are free again. Deleting an item frees its neighbors' connectors too. An item you move away on its own is no longer joined.
+
+In the lab build the pull also works while you drag a selected item in the 3D view, and for items [on a face](topic:place-from-library): two panels on the side of a column pull together on that face. See [Place equipment and furniture from the library](topic:place-from-library).
 
 The height of a joined connector is taken when both connectors have one.
 

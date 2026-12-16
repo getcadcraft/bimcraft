@@ -32,6 +32,7 @@ import { FLOOR, columnAdvice, advise } from './draw-advice.js';   // 0.10 BK.73
 import { MATERIALS, memberSpec, profileDef, setTyping, setWeight, memberProfiles, profileKey } from './struct-types.js';   // 0.12 FX.478
 import { groundLookup } from './res-terrain.js';
 import { addGroundFollower } from './ground-followers.js';   // 0.14 MW.516: Base: On the ground
+import { cleanShowOn, cleanShowAs, showOnText } from './through-show.js';   // MW.711: which other plans show a column, and how
 
 export const COLUMN_PSET = 'CadCraft_Column';
 const IN = 25.4;
@@ -43,7 +44,7 @@ export function readColumns(w, storey = null) {
   let list = [];
   try { list = ids(w.api, w.mid, 'IFCCOLUMN'); } catch (e) { return out; }
   const so = w.storeyOf();
-  const levels = readLevels(w);
+  const levels = readLevels(w), types = columnTypeShows(w);
   for (const id of list) {
     const ps = w.readPset(id, COLUMN_PSET);
     if (!ps) continue;
@@ -60,9 +61,58 @@ export function readColumns(w, storey = null) {
       typeName: String(w.readPset(id, 'Pset_ColumnCommon')?.Reference || ''), onGround: ps.OnGround === true || ps.OnGround === 'true',
     };
     c.h = heightOf(levels, c);
+    if (ps.ShowOn || ps.ShowAs) { c.showOn = cleanShowOn(ps.ShowOn); c.showAs = cleanShowAs(ps.ShowAs); }   // MW.711
+    if (types.has(c.typeName)) c.typeShow = types.get(c.typeName);
     out.push(c);
   }
   return out;
+}
+/** The COLUMN_PSET of a column type line (a type carries its sets in HasPropertySets), or null. */
+function typeSet(w, typeId) {
+  for (const h of w.api.GetLine(w.mid, typeId, false).HasPropertySets || []) {
+    const set = w.api.GetLine(w.mid, h.value, false);
+    if (val(set?.Name) !== COLUMN_PSET) continue;
+    const props = new Map();
+    for (const p of set.HasProperties || []) { const l = w.api.GetLine(w.mid, p.value, false); props.set(val(l?.Name), { id: p.value, value: val(l?.NominalValue) }); }
+    return { id: h.value, props };
+  }
+  return null;
+}
+/** MW.711: type name → { showOn, showAs } for the column types that carry a choice. */
+function columnTypeShows(w) {
+  const out = new Map();
+  let list = [];
+  try { list = ids(w.api, w.mid, 'IFCCOLUMNTYPE'); } catch (e) { return out; }
+  for (const id of list) {
+    const set = typeSet(w, id);
+    if (set) out.set(String(val(w.api.GetLine(w.mid, id, false).Name) || ''), { showOn: cleanShowOn(set.props.get('ShowOn')?.value), showAs: cleanShowAs(set.props.get('ShowAs')?.value) });
+  }
+  return out;
+}
+/** MW.711: Show on levels / Drawn there as of picked columns ('' = by type). Only these two values are written: nothing is made again. */
+export function setColumnShow(guids, ch) {
+  return op((w) => {
+    const list = readColumns(w).filter((x) => guids.includes(x.guid));
+    if (!list.length) refuse('model.err.nowall');
+    for (const c of list) w.upsertPset(c.id, COLUMN_PSET, showRows(ch));
+    return { id: list[0].id, ids: list.map((c) => c.id) };
+  });
+}
+const showRows = (ch) => [...(ch.showOn !== undefined ? [['ShowOn', 'IFCTEXT', showOnText(ch.showOn)]] : []), ...(ch.showAs !== undefined ? [['ShowAs', 'IFCLABEL', cleanShowAs(ch.showAs)]] : [])];
+/** MW.711: the same on a column type: every column of the type that has no value of its own follows. */
+export function setColumnTypeShow(typeName, ch) {
+  return op((w) => {
+    const typeId = ids(w.api, w.mid, 'IFCCOLUMNTYPE').find((id) => val(w.api.GetLine(w.mid, id, false).Name) === typeName);
+    if (!typeId) refuse('model.err.nowall');
+    const set = typeSet(w, typeId), add = [];
+    for (const [name, type, v] of showRows(ch)) {
+      const p = set?.props.get(name);
+      if (p) { const l = w.touch(p.id); l.NominalValue = w.T(type, v); w.write(l); } else add.push([name, type, v]);
+    }
+    if (add.length && set) { const l = w.touch(set.id); l.HasProperties = [...(l.HasProperties || []), ...w.propLines(add)]; w.write(l); }
+    else if (add.length) { const ps = w.pset(COLUMN_PSET, add); const l = w.touch(typeId); l.HasPropertySets = [...(l.HasPropertySets || []), w.H(ps)]; w.write(l); }
+    return { id: typeId, ids: [typeId] };
+  });
 }
 /** The height a column has: to its top level (+ offset), else its fixed height. */
 function heightOf(levels, c) {
@@ -108,6 +158,7 @@ function writeColumn(w, c) {
   w.upsertQto(id, 'Qto_ColumnBaseQuantities', [['Length', 'length', len], ['CrossSectionArea', 'area', area], ['NetVolume', 'volume', area * len]]);
   if (spec.mass > 0) setWeight(w, id, 'Qto_ColumnBaseQuantities', spec.mass * len / 1000);
   w.upsertPset(id, COLUMN_PSET, [
+    ...(c.showOn !== undefined ? [['ShowOn', 'IFCTEXT', showOnText(c.showOn)]] : []), ...(c.showAs !== undefined ? [['ShowAs', 'IFCLABEL', cleanShowAs(c.showAs)]] : []),   // MW.711
     ['Shape', 'IFCLABEL', c.shape], ...(spec.profile ? [['ProfileId', 'IFCLABEL', spec.profileId], ['ProfileKey', 'IFCTEXT', profileKey(spec.profile)]] : []), ['Width', 'IFCLENGTHMEASURE', round(w.u(c.width))], ['Depth', 'IFCLENGTHMEASURE', round(w.u(c.shape === 'round' ? c.width : c.depth))],
     ['Angle', 'IFCREAL', round(c.angle || 0, 6)], ['TopLevel', 'IFCLABEL', c.topLevel || ''], ['TopOffset', 'IFCLENGTHMEASURE', round(w.u(c.topOffset || 0))],
     ['Height', 'IFCLENGTHMEASURE', round(w.u(c.height || h))], ['UsedHeight', 'IFCLENGTHMEASURE', round(w.u(h))],
@@ -118,6 +169,12 @@ function writeColumn(w, c) {
 
 /** 0.12 FX.479: a column made again inside a writer (model-footings.js takes a column's base down to its footing). */
 export function remakeColumn(w, c) { return writeColumn(w, c); }
+/** MW.819: a column moved up or down by dz mm (Move in 3D with the up axis): base and top go together, so its length stays. */
+export function raiseColumnIn(w, c, dz) {
+  const levels = readLevels(w), me = levels.find((l) => l.id === c.storey), top = c.topLevel ? levels.find((l) => l.guid === c.topLevel) : null;
+  const follows = me && top && top.elevation > me.elevation;
+  return writeColumn(w, { ...c, baseOffset: c.baseOffset + dz, ...(follows ? { topOffset: (c.topOffset || 0) + dz } : { height: heightOf(levels, c) + dz }) });
+}
 
 /** A copy of a column moved by (dx, dy), inside a writer (D8.3 Copy). */
 export function copyColumn(w, c, dx, dy, guid) {

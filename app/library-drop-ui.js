@@ -69,7 +69,7 @@ export function mountLibraryDrop(ctx) {
   const keepEdits = async (only = null) => {
     const ed = only ? only.editor : (unsavedIn(ST.editor) ? ST.editor : ctx.models.find((m) => unsavedIn(m.editor))?.editor);
     if (!unsavedIn(ed)) return false;
-    const n = ed.changes.length;
+    const n = ed.unsavedSteps;
     const fileName = only ? only.name : (ctx.models.find((m) => m.editor === ed)?.name || ST.ifcName);
     const choice = await new Promise((done) => {
       const dlg = el('dialog', { className: 'bc-dialog', 'aria-labelledby': 'bc-unsaved-h' },
@@ -90,7 +90,8 @@ export function mountLibraryDrop(ctx) {
   };
 
   /** Open one file. `path` is its place in the open folder (null for a file opened on its own). */
-  async function open(file, path, { keepBundle = false } = {}) {
+  // shownAs (owner 2026-12-14): a file an add-on read into IFC (a Revit file) keeps ITS name (.rvt) as the document's name; only Save as IFC gives it an .ifc name
+  async function open(file, path, { keepBundle = false, shownAs = null } = {}) {
     ST.vaultRef = null;   // the vault sets its own mark after it opens a file (vault-app.js)
     keepOriginal(file);   // 0.14 CVT.1: File > Original file, unchanged
     if (!keepBundle) ST.bundleUi?.clear();   // 0.6 DF.12 (b): another file ends the bundle (its own layout DWGs keep it)
@@ -126,7 +127,7 @@ export function mountLibraryDrop(ctx) {
     } else if (ext === 'ifc' || startsWith(head, 'ISO-10303-21')) {
       const data = await ifcWithUnits(new Uint8Array(await file.arrayBuffer()), file);
       if (!data) return;
-      await ctx.openIfc(data, file, path, { transfer: true });
+      await ctx.openIfc(data, file, path, { transfer: true, shownAs });
     } else if (archicadVerdict(file.name, head)) {
       // 0.6 DF.12 (a): "ROF FDB " at offset 0 = an Archicad project for certain; the extension without it = renamed?
       throw Object.assign(new Error(t(archicadVerdict(file.name, head) === 'project' ? 'open.pln.project' : 'open.pln.renamed', { name: file.name })), { userFacing: true });

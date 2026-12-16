@@ -21,19 +21,27 @@ import { renameFamily, renameElement } from './rename-ops.js';   // 0.9 SU.1123:
 import { dragHotspot } from './family-edit.js';
 import { valueControl, readControl } from './family-values-ui.js';
 import { readMaterials } from './project-materials.js';
+import { adoptMaterial } from './favourite-materials.js';   // MW.687
+import { offers, optionLabel, copyName } from './favourite-materials-ui.js';   // MW.687
+import { readPatterns } from './hatch-patterns.js';   // MW.687
+import { op as materialOp } from './model-ops.js';   // MW.687
 import { symbolScene } from './family-symbol.js';
 import { hatchSegments } from './drafting.js';
 import { STARTER_KEYS, starterRecipe } from './family-starters.js';
 import { DOOR_TYPES, WINDOW_TYPES, openingTypeName } from './opening-types.js';
 import { familyScratch } from './family-ifc.js';
 import { openFamilyEditor } from './family-editor.js';
+import { openHeadTypes } from './anno-heads-ui.js';   // MW.698
 import { ModelWriter } from './model-write.js';
 import { IfcModel } from './ifc-model.js';
 import { fmtLen, parseLen } from './model-units.js';
 import { el } from './ui-util.js';
-import { CATEGORIES, categoryOf, categoryKeyOf, categoryFor, categoryClasses, hostingOf, groupByCategory, filterByCategory, familyScheduleRows } from './family-categories.js';   // DC.123
+import { CATEGORIES, categoryOf, categoryKeyOf, categoryFor, categoryClasses, hostingOf, groupByCategory, filterByCategory, familyScheduleRows, isPaperCategory } from './family-categories.js';   // DC.123
 import { nextMode, buildScene, resolveHost, rehostFamilyElements } from './family-host.js';   // DC.123
 import { dot3 as dot } from './geom-vec.js';   // shared helpers (0.11 PERF.74)
+import * as FAV from './favourite-families.js';   // MW.750
+import * as FUI from './favourite-families-ui.js';   // MW.750
+import { op as modelOp } from './model-ops.js';   // MW.750
 
 const CSS = `
 .bc-fam-dlg { width: min(46rem, calc(100vw - 2rem)); max-width: none; max-height: calc(100vh - 2rem); overflow: auto; }
@@ -68,8 +76,27 @@ export function mountFamilies(modelUi) {
   /** The plan symbol of a placed element's family: its recipe when it has a symbol the plan draws, else null. */
   const symbolFamily = (e) => R.symbols?.get(e.family) || null;
   const hiddenInPlan = (e) => categoryOf(e.category).plan === 'hidden';   // DC.123
-  const famOf = (key) => R.fams.find((f) => f.key === key) || null;
-  const recipeOf = (key) => { try { return familyFor(W(), key) || starterRecipe(key); } catch (e) { return starterRecipe(key); } };   // (the model is being rebuilt: only a starter can be named)
+  // MW.750: a key 'fav:<id>' is a favourite that is not in this project yet; it is read from the favourite itself
+  const famOf = (key) => { const rec = FUI.recordFor(key); return rec ? { key, name: rec.family.name, sizes: FUI.recordSizes(rec), count: 0 } : R.fams.find((f) => f.key === key) || null; };
+  const favOffers = () => { try { return FUI.offers(W()); } catch (e) { console.error(e); return []; } };
+  /** Copy a favourite into the project (one undo step) and say what happened. → the refusal in words, or null. */
+  function addFavourite(rec) {
+    const keys = {};
+    let got = null;
+    const why = run(modelOp((w) => { got = FAV.adopt(w, rec, FUI.copyName, keys); return { id: null, ids: [] }; }), { label: rec.family.name, verb: t('model.verb.made') });
+    if (why) { A.host.status(why, true); return why; }
+    if (got) A.host.status(FUI.addedText(got), false, true);
+    return null;
+  }
+  /** Star (keep a copy of this family) or unstar (forget the favourites that are it). */
+  async function toggleStar(key, on) {
+    try {
+      if (on) { for (const r of FAV.list().filter((x) => FAV.find(W(), x, FUI.copyName) === key)) await FAV.remove(r.favId); }
+      else await FAV.put(FAV.fromFamily(W(), key, FAV.list()));
+    } catch (e) { say(FUI.words(e.message)); A.host.status(FUI.words(e.message), true); }
+  }
+  const isFavourite = (key) => { try { const w = W(); return !!w && FAV.list().some((r) => FAV.find(w, r, FUI.copyName) === key); } catch (e) { return false; } };
+  const recipeOf = (key) => { const rec = FUI.recordFor(key); if (rec) return rec.family; try { return familyFor(W(), key) || starterRecipe(key); } catch (e) { return starterRecipe(key); } };   // (the model is being rebuilt: only a starter can be named)
   /** A size's values as people read them: lengths in their units, Yes / No, numbers. */
   function valuesText(fam, values) {
     if (!fam) return '';
@@ -78,7 +105,8 @@ export function mountFamilies(modelUi) {
     return sizeParams(fam).map((p) => (p.label || p.key) + ' ' + (p.kind === 'length' ? L(v[p.key]) : p.kind === 'yesno' ? t(v[p.key] ? 'fam.yes' : 'fam.no') : p.kind === 'angle' ? v[p.key] + '°' : p.kind === 'material' ? (mats.get(v[p.key]) || v[p.key] || t('fam.val.nomaterial')) : p.kind === 'fill' ? t('fam.fill.' + v[p.key]) : String(v[p.key]))).join(', ');   // i18n-ignore: a degree sign
   }
   const sizeName = (fam, v) => (['Width', 'Height'].every((k) => k in v) ? L(v.Width) + ' × ' + L(v.Height) : sizeParams(fam).filter((p) => p.kind === 'length').slice(0, 3).map((p) => L(v[p.key])).join(' × ') || fam.name);
-  async function scratch() { if (!R.scratch) R.scratch = await familyScratch(A.ed().W, IfcModel); return R.scratch; }
+  async function scratch() { for (let i = 0; i < 100 && !A.ed(); i++) await new Promise((ok) => setTimeout(ok, 100));   // MW.750: the model may still be reloading after the save that opened the editor
+    if (!R.scratch) R.scratch = await familyScratch(A.ed().W, IfcModel); return R.scratch; }
   /** A refusal in words (a reason that is itself a key, as fam.err.atsize carries, is put in words too). */
   function msgOf(e) {
     if (!e?.key) return e ? String(e.message || e) : '';
@@ -108,15 +136,24 @@ export function mountFamilies(modelUi) {
         renameBtn({ 'data-pb-sizerename': z.guid }, t('fam.pb.rename.size', { name: z.name }), () => askRename('size', z.guid, z.name)),
         z.elements.length && z.elements.length <= 40 ? el('ul', {}, ...z.elements.map((id) => el('li', {}, el('span', { className: 'bc-pb-go' }, elementName(id)),
           renameBtn({ 'data-pb-elrename': elementGuid(id) }, t('fam.pb.rename.element', { name: elementName(id) }), () => askRename('element', elementGuid(id), elementName(id)))))) : null)))));
-    const rowOf = (f) => [row({ 'data-pb-family': f.key, className: f.source === 'guess' ? 'bc-pb-go bc-pb-guess' : 'bc-pb-go' }, f.name, () => openFamily(f.key),
+    const rowOf = (f, mark = '') => [row({ 'data-pb-family': f.key, className: f.source === 'guess' ? 'bc-pb-go bc-pb-guess' : 'bc-pb-go' }, (typeof mark === 'string' ? mark : '') + f.name, () => openFamily(f.key),
       el('span', { className: 'bc-pb-tag' }, t('fam.pb.sizes', { n: f.sizes.length, placed: f.count })),
       f.source === 'project' && f.editable ? renameBtn({ 'data-pb-famrename': f.key }, t('fam.pb.rename.family', { name: f.name }), () => askRename('family', f.key, f.name)) : null), sizesOf(f)];
-    const startersLeft = STARTER_KEYS.filter((k) => !mine.some((f) => f.key === k));
+    // MW.750: the favourites first, whether the project holds them yet or not; those it holds are not listed again below
+    const favs = favOffers(), starred = new Set(favs.filter((o) => o.inProject).map((o) => o.key)), shownFav = new Set();
+    const favRows = favs.flatMap((o) => {
+      if (!o.inProject) return [row({ 'data-pb-favfam': o.rec.favId, className: 'bc-pb-go' }, '★ ' + o.name, () => openFavourite(o.rec), el('span', { className: 'bc-pb-tag' }, t('famfav.not_here')))];
+      if (shownFav.has(o.key)) return [];
+      shownFav.add(o.key);
+      const f = mine.find((x) => x.key === o.key);
+      return f ? rowOf(f, '★ ').filter(Boolean) : [row({ 'data-pb-starter': o.key }, '★ ' + o.name, () => openFamily(o.key))];
+    });
+    const startersLeft = STARTER_KEYS.filter((k) => !mine.some((f) => f.key === k) && !starred.has(k));
     const starters = el('li', {}, el('details', { 'data-pb-starters': '' }, el('summary', {}, t('fam.pb.starters') + ' (' + startersLeft.length + ')'),
       el('ul', {}, ...startersLeft.map((k) => row({ 'data-pb-starter': k }, starterRecipe(k).name, () => openFamily(k))))));
     // DC.123: grouped by category
-    const grouped = groupByCategory(mine, (f) => f.category).flatMap((g) => [el('li', { className: 'bc-pb-tag', 'data-pb-cat': g.category.key }, t(g.category.name)), ...g.items.flatMap(rowOf).filter(Boolean)]);
-    const items = [...grouped, ...(guess.length ? [el('li', { className: 'bc-pb-tag' }, t('fam.pb.guessed', { n: guess.length }))] : []), ...guess.flatMap(rowOf).filter(Boolean), starters];
+    const grouped = groupByCategory(mine.filter((f) => !starred.has(f.key)), (f) => f.category).flatMap((g) => [el('li', { className: 'bc-pb-tag', 'data-pb-cat': g.category.key }, t(g.category.name)), ...g.items.flatMap((f) => rowOf(f)).filter(Boolean)]);
+    const items = [...(favRows.length ? [el('li', { className: 'bc-pb-tag', 'data-pb-favs': '' }, t('famfav.group')), ...favRows] : []), ...grouped, ...(guess.length ? [el('li', { className: 'bc-pb-tag' }, t('fam.pb.guessed', { n: guess.length }))] : []), ...guess.flatMap((f) => rowOf(f)).filter(Boolean), starters];
     return [group('families', t('fam.pb.title'), mine.length + guess.length, items, [
       small({ 'data-pb-famnew': '' }, t('fam.new'), () => openNew(), 'bi-plus-lg'),
       small({ 'data-pb-famopen': '' }, t('fam.openfile'), () => openFile(), 'bi-folder2-open'),
@@ -173,9 +210,17 @@ export function mountFamilies(modelUi) {
     };
     return { box, value };
   }
-  /** The project's materials as [[id, name]] (family parameters of kind material pick from them). */
+  let famOffer = [];   // MW.687: what the family editor was opened with
+  /** The project's materials as [[id, name, adopt?]] (family parameters of kind material pick from them), favourites first (MW.687):
+   *  a favourite that is not in the project yet carries `adopt`, which copies it in. */
   function materialList() {
-    try { const w = W(); return w ? readMaterials(w).map((m) => [m.id, m.name]) : []; } catch (e) { return []; }
+    try {
+      const w = W();
+      if (!w) return [];
+      let patterns = [];
+      try { patterns = readPatterns(w); } catch (e) { /* a damaged record: the plain fill */ }
+      return offers(readMaterials(w), patterns).map((o) => [o.material.id, optionLabel(o), ...(o.inProject ? [] : [() => run(materialOp((w2) => { adoptMaterial(w2, o.fav, copyName); return []; }), { label: o.material.name, verb: t('model.verb.changed') })])]);
+    } catch (e) { return []; }
   }
 
   function openFamily(key) {
@@ -194,6 +239,8 @@ export function mountFamilies(modelUi) {
           editable && z.guid && !z.count ? small({ 'data-fam-remove': '' }, t('fam.remove'), () => say(run(removeSizes([z.guid]), { label: z.name, verb: t('model.verb.deleted') }))) : null))));
       const body = [];
       { const cat = categoryOf(categoryKeyOf(fam)), cls = fam?.ifc?.class || cat.ifc.class; body.push(el('p', { className: 'bc-muted', 'data-fam-cat': cat.key }, t('fam.cat') + ': ' + t(cat.name) + '. ' + t('fam.cat.ifc', { class: cls }) + '.')); }   // DC.123
+      if (isPaperCategory(categoryKeyOf(fam))) { body.push(el('p', { className: 'bc-muted', 'data-fam-about': '' }, t({ annotation_head: 'fam.about.head', annotation_tag: 'fam.about.tag', annotation_symbol: 'fam.about.symbol' }[categoryKeyOf(fam)]))); return { body, fam, f, editable }; }   // MW.698: no sizes, nothing to place
+      if (editable && fam) body.push(starLine(key, f?.name || fam.name));   // MW.750
       body.push(el('p', { className: 'bc-muted', 'data-fam-about': '' }, f?.source === 'guess' ? t('fam.guess.' + (f.how || 'numbers')) : t(fam.host === 'wall' ? 'fam.about.hosted' : 'fam.about.free', { base: fam.base ? openingTypeName(DOOR_TYPES.concat(WINDOW_TYPES).find((x) => x.key === fam.base)) : '' })));
       body.push(sizes.length ? el('table', { 'data-fam-sizes': '' }, el('thead', {}, el('tr', {}, el('th', {}, t('fam.size')), el('th', {}, t('fam.values')), el('th', { className: 'bc-fam-n' }, t('fam.placed')), el('th', {}, ''))), el('tbody', {}, ...rows))
         : el('p', { className: 'bc-muted' }, t('fam.nosizes')));
@@ -215,8 +262,10 @@ export function mountFamilies(modelUi) {
     const buttons = [];
     if (editable) {
       buttons.push(btn('edit', t('fam.edit'), { 'data-fam-edit': '' }, true), btn('dup', t('fam.dup'), { 'data-fam-dup': '' }));
-      if (fam.host !== 'wall') buttons.push(btn('place', t('fam.place'), { 'data-fam-place': '' }));
-      buttons.push(btn('file', t('fam.file'), { 'data-fam-file': '' }), btn('ifc', t('fam.ifc'), { 'data-fam-ifc': '' }), btn('csvin', t('fam.csv.import'), { 'data-fam-csvin': '' }), btn('csvout', t('fam.csv.export'), { 'data-fam-csvout': '' }));
+      const head = isPaperCategory(categoryKeyOf(fam));   // MW.698, MW.748
+      if (fam.host !== 'wall' && !head) buttons.push(btn('place', t('fam.place'), { 'data-fam-place': '' }));
+      buttons.push(btn('file', t('fam.file'), { 'data-fam-file': '' }));
+      if (!head) buttons.push(btn('ifc', t('fam.ifc'), { 'data-fam-ifc': '' }), btn('csvin', t('fam.csv.import'), { 'data-fam-csvin': '' }), btn('csvout', t('fam.csv.export'), { 'data-fam-csvout': '' }));
       if (f?.source === 'project' && !f.count) buttons.push(btn('delete', t('fam.delete'), { 'data-fam-delete': '' }));
     }
     buttons.push(btn('close', t('model.sh.close')));
@@ -234,6 +283,31 @@ export function mountFamilies(modelUi) {
     });
     R.dlg = { el: dlg, key, redraw: () => { const d = draw(); if (d) dlg.querySelector('[data-fam-body]').replaceChildren(...d.body); } };
   }
+  /** MW.750: the star of a family in its dialog, and, when the favourite it came from differs, a button to bring that up to date. */
+  function starLine(key, name) {
+    const on = isFavourite(key);
+    let old = null;
+    try { old = on ? null : FAV.stale(W(), key, FAV.list(), FUI.copyName); } catch (e) { old = null; }
+    return el('p', { className: 'bc-fam-acts', 'data-fam-starline': '' }, FUI.starButton(on, name, () => toggleStar(key, on), { 'data-fam-star': '' }),
+      el('span', { className: 'bc-muted' }, t(on ? 'famfav.is' : 'famfav.isnot')),
+      old ? small({ 'data-fam-favupdate': '' }, t('famfav.update', { name: old.family.name }), () => FAV.put({ ...FAV.fromFamily(W(), key), favId: old.favId }).catch((e) => say(FUI.words(e.message)))) : null);
+  }
+  /** MW.750: a favourite that is not in this project: what it is, add it, place it, or forget it. */
+  function openFavourite(rec) {
+    const fam = rec.family, placeable = fam.host !== 'wall' && fam.category !== 'annotation_head';
+    const buttons = [btn('add', t('famfav.add'), { 'data-famfav-add': rec.favId }, true)];
+    if (placeable) buttons.push(btn('place', t('fam.place'), { 'data-famfav-place': '' }));
+    buttons.push(btn('unstar', t('famfav.unstar.short'), { 'data-famfav-unstar': '' }), btn('close', t('model.sh.close')));
+    dialog({ 'data-famfav-one': rec.favId }, t('fam.dlg.title', { name: fam.name }), [el('p', { className: 'bc-muted' }, t('famfav.one.about')),
+      el('ul', {}, ...(fam.sizes || []).map((z) => el('li', {}, z.name)))], buttons, (what) => {
+      if (what === 'add') return addFavourite(rec);
+      if (what === 'place') { setTimeout(() => startPlace(FUI.PREFIX + rec.favId), 0); return null; }
+      if (what === 'unstar') { FAV.remove(rec.favId).catch((e) => A.host.status(FUI.words(e.message), true)); return null; }
+      return null;
+    }, false);
+  }
+  const manageFavourites = () => FUI.openFavourites({ root: A.root, download: (n, text, type) => A.host.download(n, new TextEncoder().encode(text), type),
+    add: A.ed() ? (rec) => addFavourite(rec) : null, inProject: (rec) => { try { return !!FAV.find(W(), rec, FUI.copyName); } catch (e) { return false; } } });
   function renameDialog(z) {
     const nm = el('input', { type: 'text', className: 'bc-input', 'data-fam-newname': '', value: z.name, maxLength: 80 });
     dialog({ 'data-fam-renamedlg': '' }, t('fam.rename.title', { name: z.name }), [el('label', { className: 'bc-dlg-field' }, el('span', {}, t('fam.size.name')), nm)],
@@ -398,18 +472,34 @@ export function mountFamilies(modelUi) {
     const draw = () => {
       const mine = R.fams.filter((f) => f.source !== 'guess'), guess = R.fams.filter((f) => f.source === 'guess');
       const shown = filterByCategory(mine, (f) => f.category, R.catFilter ? [R.catFilter] : []);   // DC.123: filter and group by category
-      const catRows = (list) => groupByCategory(list, (f) => f.category).flatMap((g) => [el('tr', { className: 'bc-fam-cat', 'data-famlist-cat-row': g.category.key }, el('th', { colSpan: 4 }, t(g.category.name))), ...g.items.map(rowOf)]);
+      // MW.750: favourites first
+      const favs = favOffers(), starred = new Set(favs.filter((o) => o.inProject).map((o) => o.key)), shownFav = new Set();
+      const favRows = () => favs.flatMap((o) => {
+        if (R.catFilter && categoryKeyOf(o.rec.family) !== R.catFilter) return [];
+        if (!o.inProject) return [el('tr', { 'data-famlist-fav': o.rec.favId },
+          el('td', {}, '★ ' + o.name, el('span', { className: 'bc-muted' }, ' ' + t('famfav.not_here'))),
+          el('td', { className: 'bc-fam-n' }, String((o.rec.family.sizes || []).length)), el('td', { className: 'bc-fam-n' }, '0'),
+          el('td', {}, el('span', { className: 'bc-fam-acts' },
+            small({ 'data-famlist-favadd': o.rec.favId }, t('famfav.add'), () => { if (!addFavourite(o.rec)) R.dlg?.redraw(); }),
+            o.rec.family.host !== 'wall' && o.rec.family.category !== 'annotation_head' ? small({ 'data-famlist-favplace': o.rec.favId }, t('fam.place'), () => startPlace(FUI.PREFIX + o.rec.favId)) : null,
+            FUI.starButton(true, o.name, () => FAV.remove(o.rec.favId), { 'data-famlist-unstar': o.rec.favId }))))];
+        if (shownFav.has(o.key)) return [];
+        shownFav.add(o.key);
+        return [rowOf(mine.find((x) => x.key === o.key) || { key: o.key, name: o.name, source: 'starter', sizes: [], count: 0 }, true)];
+      });
+      const catRows = (list) => groupByCategory(list, (f) => f.category).flatMap((g) => [el('tr', { className: 'bc-fam-cat', 'data-famlist-cat-row': g.category.key }, el('th', { colSpan: 4 }, t(g.category.name))), ...g.items.map((f) => rowOf(f))]);
       const catSel = el('select', { className: 'select-cc', 'data-famlist-catfilter': '', title: t('fam.cat.filter'), 'aria-label': t('fam.cat.filter') }, el('option', { value: '' }, t('fam.cat.all')), ...CATEGORIES.filter((c) => mine.some((f) => categoryKeyOf(f) === c.key || f.category === c.key)).map((c) => el('option', { value: c.key, selected: c.key === R.catFilter }, t(c.name))));
       catSel.addEventListener('change', () => { R.catFilter = catSel.value; R.dlg?.redraw(); });
-      const rowOf = (f) => el('tr', { 'data-famlist-row': f.key, className: f.source === 'guess' ? 'bc-pb-guess' : null },
-        el('td', {}, f.name, f.source === 'guess' ? el('span', { className: 'bc-muted' }, ' ' + t('fam.list.guessed')) : f.source === 'starter' ? el('span', { className: 'bc-muted' }, ' ' + t('fam.list.starter')) : null),
+      const rowOf = (f, fav = false) => el('tr', { 'data-famlist-row': f.key, className: f.source === 'guess' ? 'bc-pb-guess' : null },
+        el('td', {}, fav === true ? '★ ' + f.name : f.name, f.source === 'guess' ? el('span', { className: 'bc-muted' }, ' ' + t('fam.list.guessed')) : f.source === 'starter' ? el('span', { className: 'bc-muted' }, ' ' + t('fam.list.starter')) : null),
         el('td', { className: 'bc-fam-n' }, String(f.sizes.length)), el('td', { className: 'bc-fam-n' }, String(f.count)),
-        el('td', {}, small({ 'data-famlist-open': f.key }, t('fam.open'), () => { R.dlg?.el?.close(); setTimeout(() => openFamily(f.key), 0); })));
-      const startersLeft = STARTER_KEYS.filter((k) => !mine.some((f) => f.key === k));
+        el('td', {}, el('span', { className: 'bc-fam-acts' }, small({ 'data-famlist-open': f.key }, t('fam.open'), () => { R.dlg?.el?.close(); setTimeout(() => openFamily(f.key), 0); }),
+          f.source === 'guess' ? null : FUI.starButton(fav === true, f.name, () => toggleStar(f.key, fav === true), { 'data-famlist-star': f.key }))));
+      const startersLeft = STARTER_KEYS.filter((k) => !mine.some((f) => f.key === k) && !starred.has(k));
       return [
         R.fams.length ? el('label', { className: 'bc-dlg-field' }, el('span', {}, t('fam.cat.filter')), catSel) : null,
-        R.fams.length ? el('table', { 'data-famlist': '' }, el('thead', {}, el('tr', {}, el('th', {}, t('fam.family')), el('th', { className: 'bc-fam-n' }, t('fam.list.sizes')), el('th', { className: 'bc-fam-n' }, t('fam.placed')), el('th', {}, ''))),
-          el('tbody', {}, ...catRows(shown), ...guess.map(rowOf))) : el('p', { className: 'bc-muted' }, t('fam.list.none')),
+        R.fams.length || favs.length ? el('table', { 'data-famlist': '' }, el('thead', {}, el('tr', {}, el('th', {}, t('fam.family')), el('th', { className: 'bc-fam-n' }, t('fam.list.sizes')), el('th', { className: 'bc-fam-n' }, t('fam.placed')), el('th', {}, ''))),
+          el('tbody', {}, ...favRows(), ...catRows(shown.filter((f) => !starred.has(f.key))), ...guess.map((f) => rowOf(f)))) : el('p', { className: 'bc-muted' }, t('fam.list.none')),
         guess.length ? el('p', { className: 'bc-muted' }, t('fam.list.guessnote')) : null,
         // 0.7 BIM-FAM-MORE (5): the project's detail level for families (what is saved in the solids and drawn in the plan symbols)
         el('div', { className: 'bc-fam-grid', 'data-famlist-detailbox': '' }, el('label', {}, el('span', {}, t('fam.detail')), (() => {
@@ -423,9 +513,11 @@ export function mountFamilies(modelUi) {
         el('p', { className: 'bc-fam-acts' },
           small({ 'data-famlist-new': '' }, t('fam.new'), () => { R.dlg?.el?.close(); setTimeout(openNew, 0); }, 'bi-plus-lg'),
           small({ 'data-famlist-file': '' }, t('fam.openfile'), () => { R.dlg?.el?.close(); openFile(); }, 'bi-folder2-open'),
+          small({ 'data-famlist-favs': '' }, t('famfav.manage'), () => { R.dlg?.el?.close(); manageFavourites(); }, 'bi-star'),   // MW.750
           small({ 'data-famlist-lib': '' }, t('fam.lib.open'), () => { R.dlg?.el?.close(); setTimeout(openLibrary, 0); }, 'bi-cloud-arrow-down'),   // 0.8 BIM-FAM-MORE: families in the Library
           mine.some((f) => f.key && f.source !== 'starter') ? small({ 'data-famlist-savelib': '' }, t('fam.savelib'), saveLibrary, 'bi-box-arrow-down') : null,
           R.elements.length ? small({ 'data-famlist-sched': '' }, t('fam.sched.csv'), saveSchedule, 'bi-table') : null,   // DC.123
+          small({ 'data-famlist-heads': '' }, t('heads.open'), () => { R.dlg?.el?.close(); setTimeout(() => openHeadTypes(A, {}), 0); }, 'bi-hexagon'),   // MW.698
           small({ 'data-famlist-place': '' }, t('fam.place'), () => startPlace(R.place.key), 'bi-box')),
       ];
     };
@@ -441,9 +533,14 @@ export function mountFamilies(modelUi) {
     const values = f?.sizes.find((z) => z.guid || z.legacy)?.values || sizeValues(fam, {});
     openFamilyEditor({
       root: A.root, t, units: () => A.units(), recipe: JSON.parse(JSON.stringify(fam)), values, starter: !!fam.starter, scratch,
-      materials: materialList(), detail: R.detail || 'auto', getFamily: (k) => recipeOf(k), families: () => R.fams.filter((f2) => f2.source !== 'guess' && f2.key).map((f2) => [f2.key, f2.name]),
+      materials: (famOffer = materialList()), detail: R.detail || 'auto', getFamily: (k) => recipeOf(k), families: () => R.fams.filter((f2) => f2.source !== 'guess' && f2.key).map((f2) => [f2.key, f2.name]),
       // a starter edited here is kept in this file under its key: other files keep the starter as it is
-      onSave: (recipe) => run(saveFamily(recipe), { label: recipe.name, verb: t('model.verb.changed') }),
+      sizes: f?.sizes || [],
+      onSave: (recipe, table) => {   // MW.687: a favourite chosen anywhere in the family is copied into the project with it
+        const used = JSON.stringify(recipe);
+        for (const [id, , adopt] of famOffer) if (adopt && used.includes('"' + id + '"')) adopt();
+        return run(saveFamily(recipe, table), { label: recipe.name, verb: t('model.verb.changed') });
+      },
       onClose: () => { read(); R.dlg?.redraw(); A.root.querySelector('[data-res-tools] > summary')?.focus?.(); },   // the focus goes back to the Build menu, not to the page
     });
   }
@@ -521,7 +618,18 @@ export function mountFamilies(modelUi) {
     if (!row) return;
     row.hidden = A.S.tool !== 'family';
     showMode();   // made on the tool's first use, after model-ui.js hid the other rows
-    const list = unhostedFamilies(W());
+    // MW.750: favourites first; one that has just been copied in is now the project's family, with the same size chosen
+    const rec = FUI.recordFor(R.place.key);
+    if (rec) {
+      let got = null;
+      try { got = FAV.resolve(W(), rec, FUI.copyName); } catch (e) { got = null; }
+      if (got?.inProject) {
+        const size = FUI.recordSizes(rec).find((z) => z.guid === R.place.typeGuid)?.name;
+        R.place.key = got.key;
+        R.place.typeGuid = R.fams.find((f) => f.key === got.key)?.sizes.find((z) => z.name === size)?.guid || '';
+      }
+    }
+    const list = FUI.favouritesFirst(W(), unhostedFamilies(W()), (r) => r.host !== 'wall' && r.category !== 'annotation_head');
     if (!list.some((f) => f.key === R.place.key)) R.place.key = list[0]?.key || '';
     const fam = row.querySelector('[data-fam-pfam]'), size = row.querySelector('[data-fam-psize]');
     fam.replaceChildren(...list.map((f) => el('option', { value: f.key, selected: f.key === R.place.key }, f.name)));
@@ -551,8 +659,14 @@ export function mountFamilies(modelUi) {
     if (!lv) return;
     const fam = recipeOf(R.place.key);
     if (!fam) return;
-    const why = run(placeFamily({ storey: lv.guid, family: R.place.key, typeGuid: R.place.typeGuid || null, x: p[0], y: p[1], rot: R.place.rot, hosting: { mode: curMode() } }), { label: fam.name, verb: t('model.verb.placed') });
+    const spec = { storey: lv.guid, x: p[0], y: p[1], rot: R.place.rot, hosting: { mode: curMode() } }, rec = FUI.recordFor(R.place.key);
+    let got = null;
+    if (rec) try { got = FAV.resolve(W(), rec, FUI.copyName); } catch (e) { got = null; }
+    const o = rec ? FAV.placeOp(rec, { ...spec, values: famOf(R.place.key).sizes.find((z) => z.guid === R.place.typeGuid)?.values || {} }, FUI.copyName)
+      : placeFamily({ ...spec, family: R.place.key, typeGuid: R.place.typeGuid || null });
+    const why = run(o, { label: fam.name, verb: t('model.verb.placed') });
     if (why) A.host.status(why, true);
+    else if (got?.clash) A.host.status(FUI.addedText(got), false, true);
   }
 
   /** The parameters placed elements set themselves (instance parameters), as Properties rows: items = [{ guid, family, instance }]. */
@@ -746,6 +860,10 @@ export function mountFamilies(modelUi) {
     remove(items) { return removeFamilyElements(items.map((i) => i.guid)); },
     openFamily,
   });
+  // MW.750: a star changes what the lists show
+  const relist = () => { if (A.ed()) A.refresh(); else R.dlg?.redraw(); };
+  FAV.onChange(relist);
+  FAV.load().then((all) => { if (all.length) relist(); }).catch(() => { /* read again when a list is opened */ });
   for (const b of A.root.querySelectorAll('[data-fam-list]')) b.addEventListener('click', () => { b.closest('details')?.removeAttribute('open'); if (!A.ed()) { A.host.status(t('model.needs.ifc')); return; } openList(); });
   const api = { openLibrary, sync3d, grips3d: () => g3 && { n: g3.list.length, ids: g3.list.map((x) => x.id) }, openFamily, editFamily, openNew, openList, openFile, startPlace, saveFile, saveIfc, read };
   if (typeof window !== 'undefined') window.bimcraftFamilies = { state: R, api };   // for tests

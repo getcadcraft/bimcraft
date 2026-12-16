@@ -22,9 +22,10 @@
  *       to the number; a field bound to parameters moves the input parameter it depends on (solved numerically through any
  *       formulas), so the size being previewed changes and the recipe keeps its formulas.
  */
+import { isPaperCategory } from './family-categories.js';   // MW.748
 import { parse, evaluate, renameIn, formatNumber, literal, NAME_RE, RESERVED } from './expr.js';
 import { SYMBOL_KINDS, SYMBOL_FIELDS, SYMBOL_LIMITS, FILL_KEYS as SYM_FILLS } from './family-symbol.js';
-import { partExprs, hotspotExprs } from './family-model.js';
+import { partExprs, hotspotExprs, fieldAxis, planeNames } from './family-model.js';
 import { fullValues, readFamily, evaluateFamily, inputParams, sizeValues, planBounds, CONTEXT_NAMES, PARAM_KINDS, SOLID_OPS, STYLES, LIMITS, isWordKind, cleanValue,
   CONNECTOR_DOMAINS, CONNECTOR_DIRS, CONNECTOR_FIELDS } from './family-model.js';
 
@@ -66,6 +67,7 @@ export function usesOf(fam, key) {
   const out = [];
   for (const p of fam.params) if (p.formula && usesName(p.formula, key)) out.push(p.key);
   for (const s of fam.solids) for (const [label, get] of exprFields(s)) if (usesName(get(), key)) out.push((s.name || s.id) + ' ' + label);
+  for (const p of fam.planes || []) if (usesName(p.offset, key)) out.push('plane ' + p.name);
   for (const p of fam.symbol?.parts || []) for (const [label, get] of symFields(p)) if (usesName(get(), key)) out.push('symbol ' + p.id + ' ' + label);
   for (const h of fam.hotspots || []) { for (const [label, src] of hotspotExprs(h)) if (usesName(src, key)) out.push('hotspot ' + h.id + ' ' + label); if (h.drives === key) out.push('hotspot ' + h.id + ' drives'); }
   for (const p of fam.parts || []) { for (const [label, src] of partExprs(p)) if (usesName(src, key)) out.push('part ' + p.id + ' ' + label); for (const [k, v] of Object.entries(p.values || {})) if (usesName(v, key) || v === key) out.push('part ' + p.id + ' ' + k); }
@@ -78,6 +80,7 @@ const PARAM_RE = NAME_RE;
 function keyProblem(fam, key, except = null) {
   if (typeof key !== 'string' || !PARAM_RE.test(key) || RESERVED.has(key) || CONTEXT_NAMES.includes(key)) return err('fam.err.param', { name: String(key ?? '').slice(0, 40) });
   if (fam.params.some((p) => p.key === key && p.key !== except)) return err('fam.err.param', { name: key });
+  if ((fam.planes || []).some((p) => p.name === key)) return err('fam.err.param', { name: key });
   return null;
 }
 export function addParam(fam, { key, kind = 'length', value = 0, label = '' } = {}) {
@@ -113,6 +116,7 @@ export function renameParam(fam, from, to) {
   const f = copy(fam);
   for (const p of f.params) { if (p.key === from) p.key = to; if (p.formula) p.formula = renameIn(p.formula, from, to); }
   for (const s of f.solids) for (const [, get, set] of exprFields(s)) { const v = get(); if (typeof v === 'string') set(renameIn(v, from, to)); }
+  for (const p of f.planes || []) p.offset = renameIn(p.offset, from, to);
   for (const p of f.symbol?.parts || []) {
     for (const [, get, set] of symFields(p)) { const v = get(); if (typeof v === 'string') set(renameIn(v, from, to)); }
     if (p.fill === from) p.fill = to;   // a Fill parameter's name
@@ -172,6 +176,65 @@ function checked(f) {
   const r = readFamily({ ...f, sizes: undefined });
   if (!r.ok) return { ok: false, error: r.errors[0], fam: f };
   return done(f);
+}
+
+// ======================================================================================================== reference planes
+/** Where a plane is used: "Top z1", as usesOf says it. */
+export function planeUses(fam, name) {
+  const out = [];
+  for (const s of fam.solids) for (const [label, get] of exprFields(s)) if (usesName(get(), name)) out.push((s.name || s.id) + ' ' + label);
+  return out;
+}
+/** A free plane name: "Plane1", "Plane2", … */
+export function freePlaneName(fam) {
+  for (let i = 1; ; i++) { const k = 'Plane' + i; if (!keyProblem(fam, k)) return k; }
+}
+function planeNameProblem(fam, name, except = null) {
+  if (typeof name !== 'string' || !NAME_RE.test(name) || name.length > 40 || RESERVED.has(name) || CONTEXT_NAMES.includes(name)) return err('fam.err.plane', { name: String(name ?? '').slice(0, 40) });
+  if (fam.params.some((p) => p.key === name) || (fam.planes || []).some((p) => p.name === name && p.name !== except)) return err('fam.err.planetaken', { name });
+  return null;
+}
+export function addPlane(fam, { name = '', axis = 'z', offset = '0' } = {}) {
+  if ((fam.planes || []).length >= LIMITS.planes) return err('fam.err.toomany', { what: 'planes', n: LIMITS.planes });
+  const n = String(name || '').trim() || freePlaneName(fam), bad = planeNameProblem(fam, n);
+  if (bad) return bad;
+  const f = copy(fam);
+  (f.planes || (f.planes = [])).push({ name: n, axis: ['x', 'y', 'z'].includes(axis) ? axis : 'z', offset: String(offset).trim() || '0' });
+  return { ...checked(f), name: n };
+}
+/** Change a plane: name (its uses are renamed with it), axis (refused while used), offset (a number or an expression). */
+export function setPlane(fam, name, patch = {}) {
+  const f = copy(fam), p = (f.planes || []).find((x) => x.name === name);
+  if (!p) return err('fam.err.noplane', { name });
+  if ('offset' in patch) {
+    const src = String(patch.offset ?? '').trim(), ps = parse(src, names(f));
+    if (!src || !ps.ok) return err('fam.err.unknown', { where: name, why: ps.error || '' });
+    p.offset = src;
+  }
+  if ('axis' in patch && ['x', 'y', 'z'].includes(patch.axis) && patch.axis !== p.axis) {
+    const used = planeUses(f, name);
+    if (used.length) return err('fam.err.planeused', { name, where: used.slice(0, 3).join(', ') });
+    p.axis = patch.axis;
+  }
+  if ('name' in patch) {
+    const to = String(patch.name ?? '').trim();
+    if (to !== name) {
+      const bad = planeNameProblem(f, to, name);
+      if (bad) return bad;
+      for (const s of f.solids) for (const [, get, set] of exprFields(s)) { const v = get(); if (typeof v === 'string') set(renameIn(v, name, to)); }
+      p.name = to;
+    }
+  }
+  return checked(f);
+}
+export function removePlane(fam, name) {
+  if (!(fam.planes || []).some((p) => p.name === name)) return err('fam.err.noplane', { name });
+  const used = planeUses(fam, name);
+  if (used.length) return err('fam.err.planeused', { name, where: used.slice(0, 3).join(', ') });
+  const f = copy(fam);
+  f.planes = f.planes.filter((p) => p.name !== name);
+  if (!f.planes.length) delete f.planes;
+  return checked(f);
 }
 
 // ======================================================================================================== solids
@@ -241,7 +304,7 @@ export function setSolid(fam, id, patch = {}) {
     if (typeof v === 'number') { if (!Number.isFinite(v)) return err('fam.err.field', { id, field: k }); s[k] = formatNumber(v); continue; }
     const src = String(v ?? '').trim();
     if (!src) return err('fam.err.field', { id, field: k });
-    const ps = parse(src, names(f));
+    const ps = parse(src, [...names(f), ...planeNames(f, fieldAxis(s, k))]);
     if (!ps.ok) return err('fam.err.unknown', { where: (s.name || id) + ' ' + k, why: ps.error });
     s[k] = src;
   }
@@ -373,7 +436,8 @@ function freeSymId(fam) { const have = new Set((fam.symbol?.parts || []).map((p)
 /** Where a new part starts: inside the family's footprint (Width × Depth when it has them, else 300 mm). */
 function symFrame(fam) {
   const has = (k) => fam.params.some((p) => p.key === k && !isWordKind(p.kind));
-  return { W: has('Width') ? 'Width' : '300', D: has('Depth') ? 'Depth' : '300' };
+  const own = isPaperCategory(fam.category) ? '8' : '300';   // MW.698: a head is drawn in paper mm
+  return { W: has('Width') ? 'Width' : own, D: has('Depth') ? 'Depth' : own };
 }
 export function addSymbolPart(fam, kind = 'rect') {
   if (!SYMBOL_KINDS.includes(kind)) return err('fam.err.sympart', { id: String(kind) });
@@ -385,9 +449,17 @@ export function addSymbolPart(fam, kind = 'rect') {
     : kind === 'circle' ? { id, kind, cx: '0', cy: `(${F.D} / 2)`, r: `(${F.D} / 4)`, fill: 'none' }
     : kind === 'arc' ? { id, kind, cx: '0', cy: '0', r: `(${F.D} / 2)`, a0: '0', a1: '90' }
     : kind === 'poly' ? { id, kind, pts: [[half, '0'], [halfp, '0'], ['0', F.D]], closed: true, fill: 'none' }
-    : { id, kind, x: '0', y: `(${F.D} / 2)`, h: '100', text: 'Text' };
+    : { id, kind, x: '0', y: `(${F.D} / 2)`, h: isPaperCategory(f.category) ? '3' : '100', text: 'Text' };
   f.symbol = { mode: f.symbol?.mode || 'symbol', parts: [...(f.symbol?.parts || []), part] };
   return { ...checked(f), id };
+}
+/** MW.698: a regular hexagon round the origin, `r` to its corners (paper mm on a head, family mm elsewhere). */
+export function addHexagon(fam) {
+  const r = addSymbolPart(fam, 'poly');
+  if (!r.ok) return r;
+  const k = isPaperCategory(fam.category) ? 4 : 300, h = Math.round(k * Math.sqrt(3) / 2 * 1000) / 1000;
+  const set = setSymbolPart(r.fam, r.id, { pts: [[k, 0], [k / 2, h], [-k / 2, h], [-k, 0], [-k / 2, -h], [k / 2, -h]].map((p) => p.map(String)) });
+  return { ...set, id: r.id };
 }
 export function removeSymbolPart(fam, id) {
   if (!(fam.symbol?.parts || []).some((p) => p.id === id)) return err('fam.err.sympart', { id });
@@ -701,7 +773,7 @@ function fieldValue(fam, values, ctx, src) {
   if (!ev.ok) return NaN;
   const p = parse(String(src ?? ''));
   if (!p.ok) return NaN;
-  try { return evaluate(p.ast, ev.values); } catch (e) { return NaN; }
+  try { return evaluate(p.ast, { ...ev.values, ...Object.fromEntries((ev.planes || []).map((q) => [q.name, q.at])) }); } catch (e) { return NaN; }
 }
 /** The input parameters a field depends on, through the formulas of driven ones. */
 export function inputsOf(fam, src) {
@@ -712,7 +784,8 @@ export function inputsOf(fam, src) {
     if (seen.has(nm)) return; seen.add(nm);
     if (inputs.has(nm)) { out.add(nm); return; }
     const q = fam.params.find((x) => x.key === nm);
-    if (q?.formula) { const r = parse(q.formula); if (r.ok) r.uses.forEach(walk); }
+    const from = q ? q.formula : (fam.planes || []).find((x) => x.name === nm)?.offset;   // a plane hands on what its offset depends on
+    if (from) { const r = parse(from); if (r.ok) r.uses.forEach(walk); }
   };
   p.uses.forEach(walk);
   return [...out];
@@ -780,6 +853,12 @@ export function dragHandle(fam, values, h, to, ctx = {}) {
     return r.ok ? { ok: true, fam: r.fam, values: v } : r;
   }
   const ins = inputsOf(fam, src);
+  // a face on a plane that is at a typed number: the plane itself moves
+  const plane = (fam.planes || []).find((q) => q.name === String(src).trim());
+  if (plane && literal(plane.offset) !== null) {
+    const r = setPlane(fam, plane.name, { offset: formatNumber(round3(want)) });
+    return r.ok ? { ok: true, fam: r.fam, values: v } : r;
+  }
   if (!ins.length) return err('fam.err.handle');
   const key = pick(ins);
   const g = (x) => fieldValue(fam, { ...v, [key]: x }, ctx, src);

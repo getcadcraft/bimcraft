@@ -14,6 +14,14 @@
  *       is their union. `holes` are footprints taken out (the building where the shadow starts, so none lies inside it); `clip` keeps
  *       the shadow inside one outline (a lower flat roof or terrace as receiver).
  *   inShadow(result, [x, y]) → boolean   the point test the pieces, holes and clip stand for
+ *   castTriangles(tris, sun, level, minHigh) → [[x, y]…]…   any solid as triangles (tris: x, y, z per corner, 9 numbers a triangle, mm, z from
+ *       the ground): each one, cut at z = level and pushed away from the sun onto it. Only the counter-clockwise ones are kept: for a closed
+ *       solid they already cover its whole shadow, and one fill (non-zero) of them is their union. Triangles not reaching minHigh above the level cast nothing.
+ *   shadowRegions(CrossSection, { tris, flat, sun, footprints, viewTop }) → loops   the shadow as clean outlines (outer counter-clockwise,
+ *       holes clockwise; the regions do not overlap): the ground shadow less the building footprints and less the lower roofs, plus on every
+ *       flat floor or roof (flat: [{ z, tri: [p, p, p] }]) above the ground and at most viewTop the shadow of what stands higher, where nothing higher covers it.
+ *       CrossSection = manifold-3d's, the app's own polygon kernel.
+ *   sunCourse(site, date, step) → [{ minutes, alt, az, dir }]   the sun above the horizon over one local day, every `step` minutes
  */
 import { solarPosition, utcOffsetFor, sunriseSunset } from './envir/solar.js';
 import { frameOf } from './pv-sun.js';
@@ -71,6 +79,82 @@ export function inShadow(res, pt) {
   if (res.clip && !inPoly(res.clip, pt)) return false;
   if (!res.pieces.some((p) => inPoly(p, pt))) return false;
   return !res.holes.some((h) => inPoly(h, pt));
+}
+
+export const GROUND_MIN = 250;   // mm: what stays lower than this over the receiving level throws no shadow worth drawing (a slab, a pad)
+export const RECEIVER_MIN = 200;   // mm: a flat surface lower than this is the ground itself
+
+export function castTriangles(tris, sun, level = 0, minHigh = 10) {
+  const out = [];
+  if (!sun?.up || !sun.dir || !tris?.length) return out;
+  const hz = Math.hypot(sun.dir[0], sun.dir[1]), tanH = sun.dir[2] / (hz || 1e-12);
+  if (!(tanH > 1e-6)) return out;
+  const ux = hz < 1e-9 ? 0 : -sun.dir[0] / hz, uy = hz < 1e-9 ? 0 : -sun.dir[1] / hz;
+  for (let i = 0; i + 8 < tris.length; i += 9) {
+    if (Math.max(tris[i + 2], tris[i + 5], tris[i + 8]) < level + minHigh) continue;
+    const pts = [];
+    for (let k = 0; k < 3; k++) {   // cut the triangle at the receiving plane (only what is above it casts onto it)
+      const a = i + k * 3, b = i + ((k + 1) % 3) * 3, za = tris[a + 2] - level, zb = tris[b + 2] - level;
+      if (za >= 0) pts.push([tris[a], tris[a + 1], za]);
+      if ((za > 0 && zb < 0) || (za < 0 && zb > 0)) { const t = za / (za - zb); pts.push([tris[a] + t * (tris[b] - tris[a]), tris[a + 1] + t * (tris[b + 1] - tris[a + 1]), 0]); }
+    }
+    if (pts.length < 3) continue;
+    const poly = pts.map(([x, y, z]) => [x + ux * (z / tanH), y + uy * (z / tanH)]);
+    if (area2(poly) > 2) out.push(poly);
+  }
+  return out;
+}
+
+/** What stands higher than z, seen from above (for "is this roof under something?"). */
+function above(tris, z) {
+  const out = [];
+  for (let i = 0; i + 8 < tris.length; i += 9) {
+    if (Math.min(tris[i + 2], tris[i + 5], tris[i + 8]) <= z) continue;
+    const poly = [[tris[i], tris[i + 1]], [tris[i + 3], tris[i + 4]], [tris[i + 6], tris[i + 7]]];
+    if (area2(poly) > 2) out.push(poly);
+  }
+  return out;
+}
+
+export function shadowRegions(CrossSection, { tris, flat = [], sun, footprints = [], viewTop = Infinity }) {
+  if (!sun?.up) return [];
+  const made = [];
+  const keep = (x) => { made.push(x); return x; };
+  const cs = (polys) => keep(new CrossSection(polys.length ? polys : [[[0, 0], [1, 0], [2, 0]]], 'NonZero'));   // no polygons: a flat one, which is empty
+  try {
+    const levels = new Map();   // receiving height (to 10 mm) → its flat triangles
+    for (const f of flat) {
+      if (!(f.z >= RECEIVER_MIN) || f.z > viewTop) continue;
+      const k = Math.round(f.z / 10) * 10;
+      if (!levels.has(k)) levels.set(k, []);
+      levels.get(k).push(ccw(f.tri));
+    }
+    let ground = cs(castTriangles(tris, sun, 0, GROUND_MIN));
+    if (footprints.length) ground = keep(ground.subtract(cs(footprints.map(ccw))));
+    const parts = [];
+    for (const [z, polys] of [...levels].sort((a, b) => a[0] - b[0])) {
+      const all = cs(polys);
+      ground = keep(ground.subtract(all));
+      const open = keep(all.subtract(cs(above(tris, z + 10))));
+      if (open.isEmpty()) continue;
+      const sh = keep(cs(castTriangles(tris, sun, z + 5, GROUND_MIN)).intersect(open));
+      if (!sh.isEmpty()) parts.push(sh);
+    }
+    const loops = [];
+    for (const part of [ground, ...parts]) {
+      for (const l of keep(part.simplify(1)).toPolygons()) if (l.length >= 3 && Math.abs(area2(l)) > 2e3) loops.push(l.map((p) => [p[0], p[1]]));
+    }
+    return loops;
+  } finally { for (const x of made) x.delete?.(); }
+}
+
+export function sunCourse(site, date, step = 10) {
+  const out = [];
+  for (let m = 0; m < 1440; m += step) {
+    const s = sunAtLocal(site, date, m);
+    if (s.up) out.push({ minutes: m, alt: s.alt, az: s.az, dir: s.dir });
+  }
+  return out;
 }
 
 /** "6:45" from minutes of the day. */

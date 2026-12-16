@@ -172,14 +172,24 @@ export function mountBundlesWire(ctx) {
     fileName: () => ST.ifcName,
     afterEdit: () => { ST.propIx = null; afterEdit(); renderQto(); },
     applyView: (v) => {
+      ST.modelUi?.phaseChanged?.();   // 0.14 MW.548: the plan shows the same phase view
       if (!ST.viewer) return;
-      if (!v) ST.viewer.vis.showAll(); else ST.viewer.vis.isolate(v.show, { ghost: v.ghost.length > 0 });   // the rest is see-through when something is to be shown ghosted, else hidden
+      // MW.548: a phase view goes on top of what you have hidden or isolated, and taking it off gives that back
+      const vis = ST.viewer.vis, had = ST.phaseVis, mine = had && vis.isolated && (vis.isolated === had.set || (vis.isolated.size === had.set.size && [...vis.isolated].every((k) => had.set.has(k))));
+      if (mine) vis.load(had.before);
+      ST.phaseVis = null;
+      if (!v) { if (!mine && !(had && vis.isolated)) vis.showAll(); } else {   // an isolate made on top of the phase view stays
+        const before = vis.toJSON(), on = (k) => !vis.hidden.has(k) && (!vis.isolated || vis.isolated.has(k)), show = v.show.filter(on);
+        vis.isolate(show, { ghost: v.pale === true || v.ghost.length > 0 });   // the rest is see-through when something is to be shown ghosted or pale, else hidden
+        ST.phaseVis = { set: vis.isolated, before };
+      }
       ST.viewer.applyVisibility(); syncVis();
     },
   });
   window.bimcraftPhases = ST.phasesUi;   // tests
   // 0.14 MW.286 (design-options-ui.js): sets of alternatives for part of the model, one option edited at a time
   ST.designOptionsUi = mountDesignOptions({
+    viewer: () => ST.viewer,
     root,
     editor: () => (ST.mode === 'ifc' ? ST.editor : null),
     model: () => (ST.mode === 'ifc' ? ST.model : null),
@@ -195,6 +205,7 @@ export function mountBundlesWire(ctx) {
   window.bimcraftPermit = permitUi;   // tests
   const issuesUi = mountIssues({ root, editor: () => (ST.mode === 'ifc' ? ST.editor : null), model: () => ST.model, index, status: (text, isError) => status(text, isError), download, fileName: () => ST.ifcName, afterEdit,
     select: (keys) => { if (!ST.viewer) return; ST.viewer.select(keys.length ? keys : null); afterPick(); if (ST.viewer.selection.size) showProps(ST.viewer.selected); }, selection: () => (ST.viewer ? [...ST.viewer.selection] : []), openSheet: (id) => ST.viewsUi?.openSheet(id),
+    ifc: () => ST.ifc, frame: () => ST.refC, sheetsPdf: (ids) => ST.modelUi?.issueSheets?.(ids), grouping: () => ({ groupBy: ST.qtoGroups || ['cls'], sum: ST.qtoSums }), linked: () => models.filter((m) => m.link).map((m) => m.name),   // MW.888: the issue package
     presetSheets: () => { try { const rows = permitUi?.checklist?.forPackage()?.rows || []; const ids = [...new Set(rows.flatMap((r) => (r.by || []).filter((b) => b.kind === 'sheet').map((b) => b.id)))]; return ids.length ? ids : null; } catch (e) { return null; } } });   // 0.10 BK.46: a submission starts from the sheets the permit package's list is linked to
   root.querySelector('[data-issues-details]')?.addEventListener('toggle', (e) => { if (e.target.open) issuesUi?.render(); });
   // 0.10 stages-10 (landed by bim-core-10): Project stages (brief, options against the brief, type links, shop drawings, site instructions), a section after Issues

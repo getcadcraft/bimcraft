@@ -15,7 +15,7 @@ import { readLevels } from './model-levels.js';
 import { readWalls, wallType } from './model-walls.js';
 import { arcPoints } from './model-arcs.js';
 import { readOpenings } from './model-openings.js';
-import { readWallOpenings } from './wall-shape.js';
+import { readWallOpenings, readShape } from './wall-shape.js';
 import { storeyLoops, readDerived } from './model-slabs.js';
 import { readStairs, stairHeight, stairLayout, SPIRAL_LIMITS } from './res-stair.js';
 import { readRamps, rampLayout } from './model-ramps.js';
@@ -109,12 +109,14 @@ export function readDesignInput(ed, { t = (k) => k } = {}) {
   const localOf = (st, p) => { if (!st) return null; if (!worlds.has(st)) worlds.set(st, w.storeyWorld(st)); const q = apply4(inv4(worlds.get(st)), p[0], p[1], p[2]); return [q[0], q[1]]; };
   const endAt = (p, st) => ({ x: p[0], y: p[1], z: p[2], storey: st, local: localOf(st, p) });
   const walls = safe(() => readWalls(w), []);
+  // 0.15 MW.688 ground along outside walls: the level's floor height, the wall's base above it and its bottom line
+  const groundFields = (x) => ({ elev: toWorld(x.storey, [0, 0])[2], baseOffset: x.baseOffset, levelName: levelName(x.storey), bottom: x.shape ? safe(() => readShape(x).profile?.bottom || null, null) : null });
   // 0.12 DOME.24: the building a level hangs under, and whether the file calls a wall external (Pset_WallCommon IsExternal, or an exterior wall type)
   const upOf = safe(() => aggregates(w), new Map()), buildingOfStorey = (st) => { const b = upOf.get(st); return b === undefined || b === null ? '' : guidOfId(w, b); };
   const buildingNames = new Map();
   const buildingName = (st) => { const b = upOf.get(st); if (b === undefined || b === null) return ''; if (!buildingNames.has(b)) buildingNames.set(b, nameOf(w, b)); return buildingNames.get(b); };
   const isExternal = (x) => safe(() => { const v = w.readPset(x.id, 'Pset_WallCommon')?.IsExternal; return v === true || String(v).toLowerCase() === 'true' || !!(x.assembly || wallType(x.typeKey))?.exterior; }, false);
-  const wallList = walls.map((x) => ({ guid: x.guid, storey: x.storey, a: x.a, b: x.b, bulge: x.bulge, len: x.len, t: x.t, base: toWorld(x.storey, x.a, x.baseOffset)[2], height: x.height, shaped: !!x.shape, external: isExternal(x), building: buildingOfStorey(x.storey), buildingName: buildingName(x.storey) }));
+  const wallList = walls.map((x) => ({ guid: x.guid, storey: x.storey, a: x.a, b: x.b, bulge: x.bulge, len: x.len, t: x.t, base: toWorld(x.storey, x.a, x.baseOffset)[2], height: x.height, shaped: !!x.shape, external: isExternal(x), building: buildingOfStorey(x.storey), buildingName: buildingName(x.storey), ...groundFields(x) }));
   const wallBy = new Map(walls.map((x) => [x.guid, x]));
   // doors, windows and plain gaps on BimCraft walls
   const openings = [];
@@ -186,7 +188,7 @@ export function readDesignInput(ed, { t = (k) => k } = {}) {
       }
       const levelAtZ = (z) => levels.find((l) => Math.abs(toWorld(l.id, [0, 0])[2] - z) < 60)?.id ?? null;
       const foot = toWorld(st.storey, L.walk[0], 0), head = toWorld(st.storey, L.walk[L.walk.length - 1], height);
-      stairs.push({ guid: st.guid, kind: st.kind, width: st.width, riser: L.riser, tread: L.tread, ...(L.curved ? { narrow: L.curved.narrow, narrowMin: SPIRAL_LIMITS.treadMin } : {}), ...(cant ? { cant } : {}), built: L.built?.mode || 'solid', walk, parts: partGuids(st.parts),
+      stairs.push({ guid: st.guid, kind: st.kind, width: st.width, riser: L.riser, tread: L.tread, ...(L.curved ? { narrow: L.curved.narrow, narrowMin: SPIRAL_LIMITS.treadMin } : {}), ...(cant ? { cant } : {}), ...(L.winders ? { winders: L.winders } : {}), built: L.built?.mode || 'solid', walk, parts: partGuids(st.parts),
         ends: [endAt(foot, st.storey), endAt(head, levelAtZ(head[2]))],
         name: t('dc.word.stair') + ' (' + levelName(st.storey) + ')' });
     }, null);

@@ -17,6 +17,7 @@
 import { op } from './model-ops.js';
 import { ids } from './ifc-util.js';
 import { LOOKS, readLookScheme } from './looks.js';
+import { followedAll, sets } from './kind-template-store.js';   // MW.289: a followed template's look
 
 export const LOOKS_PSET = 'CadCraft_ViewLooks';
 export const VIEW_LOOK_VALUES = ['off', ...LOOKS];
@@ -36,7 +37,13 @@ export function cleanSpec(o) {
 }
 const text = (s) => JSON.stringify({ format: 'cadcraft-viewlook', version: 1, look: s.look, keepGlass: s.keepGlass, ...(s.scheme ? { scheme: s.scheme } : {}) });
 
+/** The look each view shows: its own, or the one of the template it follows (MW.289). */
 export function readViewLooks(w) {
+  const out = readOwnViewLooks(w);
+  for (const [k, t] of followedAll(w)) if (sets(t, 'look') && isLookViewKey(k)) out.set(k, t.settings.look);
+  return out;
+}
+export function readOwnViewLooks(w) {
   const out = new Map(), pj = project(w), ps = pj === undefined ? null : w.readPset(pj, LOOKS_PSET);
   for (const [k, v] of Object.entries(ps || {})) {
     if (!isLookViewKey(k) || !v) continue;

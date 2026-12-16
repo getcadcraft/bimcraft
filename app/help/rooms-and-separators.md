@@ -15,10 +15,10 @@ Name the rooms the walls make, and divide an open room into two without a wall.
 This is in the lab build (0.14). A worked example with pictures: [Draw a small flat, room by room](topic:draw-rooms-in-one-step).
 
 1. Classic layout: choose {{ui:Rooms}} › {{ui:Draw a room}} in the Draw bar. PRO-cad1 Ribbon: type DRAWAROOM in the command line and press {{key:Enter}}. Drafting classic menu style: DRAWROOM.
-2. In the row, pick {{ui:Rectangle}} or {{ui:Polygon}}, the wall type, and what the outline measures: {{ui:Inside faces}} (a 4 by 3 m drag gives 12 m² clear) or {{ui:Wall centers}}. {{ui:Floor}} makes a floor too, of the kind the Floor tool is set to.
+2. In the row, pick {{ui:Rectangle}} or {{ui:Polygon}}, the wall type, and what the outline measures: {{ui:Inside faces}} (a 4 by 3 m drag gives 12 m² clear) or {{ui:Wall centers}}. {{ui:Floor}} makes a floor too, of the kind the Floor tool is set to, and {{ui:Ceiling}} (lab build 0.15, off to start) a ceiling. The room keeps both: they follow its walls, and its Properties list them (see [A room keeps its floor and ceiling](topic:floors-and-roofs#a-room-keeps-its-floor-and-ceiling)).
 3. Rectangle: drag from corner to corner, or click both corners. The label by the pointer gives the size and area. In the classic layout you can also click one corner and type the other (@4000,3000). Polygon: click the corners, then press Enter or click the first corner.
 
-You get the walls, the floor and the room with the next number and name, all in one step: one {{ui:Undo}} removes them. The walls go up as the Wall tool is set (to the level above, or a fixed height). If the level already has room tags, the new room is tagged.
+You get the walls, the floor, the ceiling if ticked, and the room with the next number and name, all in one step: one {{ui:Undo}} removes them. The walls go up as the Wall tool is set (to the level above, or a fixed height). If the level already has room tags, the new room is tagged.
 
 **Against a wall that is there.** A side drawn along a straight wall, or close enough that the two walls would overlap, moves onto that wall and uses it. Only the stretches no wall covers are drawn, so two rooms share one wall. A side that goes on from a wall end to end lines up with it.
 

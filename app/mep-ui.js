@@ -720,6 +720,12 @@ export function mountMep(modelUi) {
   }
 
   // ---- schedules ----
+  /** A fitting of a spec with a fittings table: whose lengths it was drawn with, and what they are. */
+  function fitNote(fit) {
+    if (!fit) return '';
+    const n = fit.len !== null ? L(fit.len) : fit.cb !== null ? t('mep.sched.fit.tee', { run: L(fit.c), branch: L(fit.cb) }) : L(fit.c);
+    return ' · ' + t(fit.by === 'spec' ? 'mep.sched.fit.spec' : 'mep.sched.fit.run', { n });
+  }
   function schedules() {
     if (!A.S.on || !A.ed()) return {};
     // sg-2460/2461: the equipment schedule (every kind, the wall-hung boiler and the manifold too), also with no run drawn
@@ -745,7 +751,7 @@ export function mountMep(modelUi) {
       ...eqTable, ...gasTable,
       pipes: { head: [t('mep.system'), t('mep.material'), t('mep.size'), t('mep.length'), t('mep.pieces')], rows: pipes.map((x) => [sys('pipe', x.system), clsLabel(x.mat, x.cls), sizeName(x.mat, x.cls, x.size), len(x.length), String(x.n)]), total: ['', '', '', len(pipes.reduce((s, x) => s + x.length, 0)), String(pipes.reduce((s, x) => s + x.n, 0))] },   // i18n-ignore: size mark
       ducts: { head: [t('mep.system'), t('mep.shape'), t('mep.size'), t('mep.length'), t('mep.surface')], rows: ducts.map((x) => [sys('duct', x.system), t('mep.shape.' + (x.flex ? 'flex' : x.shape)), sizeLabel({ kind: 'duct', round: x.shape === 'round', w: x.w, h: x.h, label: x.label }), len(x.length), area(x.area)]), total: ['', '', '', len(ducts.reduce((s, x) => s + x.length, 0)), area(ducts.reduce((s, x) => s + x.area, 0))] },
-      mepfit: { head: [t('mep.system'), t('mep.fitting'), t('mep.size'), t('mep.count')], rows: fits.map((x) => [sys(x.kind, x.system), x.valve ? (x.what === OEM_KIND ? x.name || t('mep.oem.gone') : t('mep.valve.' + x.what)) : t('mep.fit.' + x.what + (x.kind === 'duct' && x.what === 'reducer' ? '.duct' : '')) + (x.angle ? ' ' + Math.round(x.angle) + '°' : ''), x.size, String(x.n)]), total: ['', '', '', String(fits.reduce((s, x) => s + x.n, 0))] },
+      mepfit: { head: [t('mep.system'), t('mep.fitting'), t('mep.size'), t('mep.count')], rows: fits.map((x) => [sys(x.kind, x.system), x.valve ? (x.what === OEM_KIND ? x.name || t('mep.oem.gone') : t('mep.valve.' + x.what)) : t('mep.fit.' + x.what + (x.kind === 'duct' && x.what === 'reducer' ? '.duct' : '')) + (x.angle ? ' ' + Math.round(x.angle) + '°' : '') + fitNote(x.fit), x.size, String(x.n)]), total: ['', '', '', String(fits.reduce((s, x) => s + x.n, 0))] },
     };
   }
   function scheduleKeys(kind, i) {

@@ -3,7 +3,7 @@ title: Wall shapes, split, offset, stretch and lock
 summary: Draw walls as a rectangle, polygon, arc, circle, ellipse or curve through points, on picked lines or round an outline; split them, divide them into parts, panels or courses, take a piece out, offset, box stretch, line them up and lock them to each other, to a dimension or to a grid line. Every change keeps the walls joined and is one undo step.
 section: tasks
 order: 17
-keywords: split beam, split pipe, split duct, split railing, offset beam, offset grid line, align beam, finish wall, finish walls, lining, lining wall, tiled lining, flip finish wall, swap type, change type, retype, what moved, lod, level of development, join style, mitre, miter, butt, square off, wall joins, next, runs through, disallow join, allow join, layer priority, core, priority, junction, rectangle, rotated rectangle, polygon, inscribed, circumscribed, arc, centre, center, tangent arc, circle, rotunda, ellipse, oval, curve through points, spline, smooth wall, garden wall, tolerance, wall pieces, WALLCIRCLE, WALLELLIPSE, WALLCURVE, pick lines, tab, trace, outline, magic wand, split, split with gap, divide, equal parts, panels, panel length, courses, course height, remainder, rejoin all, wall mark, gap, delete segment, rejoin, offset, copy, box stretch, marquee, stretch, align, lock, padlock, constraint, lock dimension, edit dimension, grid, lock to grid, move grid line, placement offset, join off, free-standing, grow from, measure from, centre line, inside face, outside face, disjoin, alt, center line
+keywords: split beam, split pipe, split duct, split railing, offset beam, offset grid line, align beam, finish wall, finish walls, lining, lining wall, tiled lining, flip finish wall, swap type, change type, retype, what moved, lod, level of development, join style, mitre, miter, butt, square off, wall joins, next, runs through, disallow join, allow join, layer priority, core, priority, junction, rectangle, rotated rectangle, polygon, inscribed, circumscribed, arc, centre, center, tangent arc, circle, rotunda, ellipse, oval, curve through points, spline, smooth wall, garden wall, tolerance, wall pieces, WALLCIRCLE, WALLELLIPSE, WALLCURVE, pick lines, tab, trace, outline, magic wand, split, split with gap, divide, equal parts, panels, panel length, courses, course height, remainder, rejoin all, wall mark, gap, delete segment, rejoin, offset, copy, box stretch, marquee, stretch, align, lock, padlock, constraint, lock dimension, make equal, equal dimensions, EQ, lock to column, lock door, lock window, edit dimension, grid, lock to grid, move grid line, placement offset, join off, free-standing, grow from, measure from, centre line, inside face, outside face, disjoin, alt, center line
 ---
 
 ## What you'll do
@@ -59,6 +59,8 @@ Open {{ui:Walls}} in the Edit group.
 - **Split**: click a wall where it should be cut, or type the distance from its start. Near a wall that crosses it, the cut snaps to where they meet. The two parts have the same type and stay joined end to end. **Gap** leaves a space of that length centered on the cut. **Free ends** gives the cut ends Disallow join instead (Settings › BimCraft › Walls › **When a wall is split** sets which one is ticked to begin with). A door or window goes with the part it stands in; a cut through one is refused.
 - **Delete segment**: click where the piece starts and where it ends. A door in the piece goes with it.
 - **Rejoin**: click the two parts of one wall (in line, the same type). They become one wall again, the first one you clicked, with the doors of both.
+
+Split also cuts a drafting spline or polyline where it lies (the command is BREAK too): see [Trim and split a spline](topic:drafting-views#trim-and-split-a-spline).
 
 ## Split, Offset and Align for beams, pipes and other lines
 
@@ -130,9 +132,38 @@ The LOD tag of a type is set in the wall assembly editor: see [Wall assemblies](
 
 Pick a reference dimension (Annotate › {{ui:Reference dimension}}) and type its value in **Properties**: the wall of its second reference moves square to itself, the first reference holds and the joined walls follow. Tick **Lock this dimension** to keep the value: when either wall moves later, the other one follows. A locked value can't be typed over until you untick it.
 
+## Lock a dimension to a grid line, column, door or window
+
+*In the lab, 0.15.*
+
+The {{ui:Reference dimension}} tool also measures to a grid line, the middle of a column, a door or window (its near edge, middle or far edge, by where you click) and the end of a wall. Click one, then the other, then place the dimension line. A wall picked together with its own door or window means the end of that wall nearest your click. Dimensions to a grid line are measured square to the line; the wall must run parallel to it.
+
+Tick **Lock this dimension** and one side follows the other. **Properties** says which one before and after you tick it:
+
+- wall and grid line: the wall follows the grid line;
+- grid line and grid line: the second follows the first;
+- column and grid line: the column follows;
+- column and wall: the column follows the wall (a pinned column stays and the wall follows);
+- wall end and door or window: the door or window moves along its wall, never off it.
+
+Move the other side and the follower comes with it in the same step. Moving the follower away by itself is refused. So is a second lock in the same direction on an element that already follows one, a change that would push a door or window off its wall, and a move of a pinned follower. Without a lock, typing a value moves the element that would follow. Removing a grid line, column, door or window removes its lock, and so does rebinding the dimension to something else. The locks are saved in the IFC file.
+
+Curved walls can't be measured to this way. Dimensions across linked models are untested.
+
 ## Equal dimensions
 
-Select two or more reference dimensions that run in one line and share their end walls, one after the other (a row of bays, windows or studs). **Properties** offers **Make equal**: the walls between the two ends move square to themselves so every space is the mean of the chain, each dimension shows **EQ** in place of its value (the value is kept and shown in Properties, and EQ prints on sheets and in exports as text), and the chain is stored as a lock in the file. When a wall at either end moves later, the walls between follow so the spaces stay equal. **Remove equal** drops the lock and leaves the walls where they are. It is one undo step. Moving a wall inside the chain, typing over one value, or locking a space to a different value is refused with a message. Curved walls, very long chains (some dozens of spaces) and dimensions across linked models are untested.
+Select two or more reference dimensions that run in one line and share their ends, one after the other (a row of bays, windows, columns or grid lines): click the line of the first, then hold {{key:Mod}} or {{key:Shift}} and click the others. **Properties** offers **Make equal**: the elements between the two ends move so every space is the same, each dimension shows **EQ** in place of its value (the value is kept and shown in Properties, and EQ prints on sheets and in exports as text), and the chain is stored as a lock in the file. It is one undo step. **Remove equal** drops the lock and leaves everything where it is.
+
+What a chain can be made of:
+
+- **Walls**: the walls between the two ends move square to themselves, with the joins the normal Move keeps.
+- **Doors, windows, columns, grid lines and wall ends** (0.15, in the lab): for example a wall end, three window centers and the other wall end; four grid lines; columns between two walls. A door or window slides along its wall, a column or a grid line moves along the chain, and a wall moves square to itself. The two end elements stay where they are.
+
+Afterwards, when either end moves (a wall lengthened, a grid line dragged), the elements between spread again in the same undo step as the move.
+
+**Equal reads as** in Properties chooses how the chain is drawn: **EQ only**, or **Value and EQ** (such as 2000 EQ).
+
+Refusals, in words, with nothing moved: moving an element inside the chain by hand or typing over one value (use **Remove equal** first); an element that is pinned, or that follows a lock of its own, is named with the equal spacing it is in the way of; a space that is locked to a different value; a door or window that would leave its wall. A chain that is not in one line, two equal chains that share a dimension, and chains along curved walls are refused or untested. Deleting an element of the chain takes its dimensions and so the rule with it. Equal spacing kept inside arrays and groups is not built. Very long chains and dimensions across linked models are untested.
 
 ## Align and lock
 

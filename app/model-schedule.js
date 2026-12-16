@@ -23,7 +23,7 @@ import { headArea } from './opening-heads.js';   // MW.266
 import { cutFor } from './quantities/junctions.js';   // 0.10 BK.42 (bk-measure-10)
 import { thicknessText, thicknessKey } from './wall-taper.js';   // FX.1069: a tapered wall says "300 to 450" in the walls schedule
 
-export function schedules(snap, loops, { fmtLen, fmtArea, t, unit = '', countBy = 'reported', sideOf = null, measure = null, numbers = null }) {   // numbers (MW.492): Map(element id → element number); the walls schedule gets the column   // measure: BK.42, the project's method (quantity-schedules.js measureCtx); none = the default
+export function schedules(snap, loops, { fmtLen, fmtArea, t, unit = '', countBy = 'reported', sideOf = null, measure = null, numbers = null, cut = null, fmtVol = null }) {   // numbers (MW.492): Map(element id → element number); the walls schedule gets the column   // measure: BK.42, the project's method (quantity-schedules.js measureCtx); none = the default
   // 0.9 D8.12-C: a wall reported as another class (a panel, a covering) is counted as that, not as a wall (unless the working style counts the drawn class)
   const away = (x, re) => countBy !== 'drawn' && snap.reported?.get(x.id) && !re.test(snap.reported.get(x.id).cls);
   snap = { ...snap, walls: snap.walls.filter((w) => !away(w, /^IfcWall/)), openings: snap.openings.filter((o) => !away(o, /^Ifc(Door|Window)/)) };
@@ -52,7 +52,8 @@ export function schedules(snap, loops, { fmtLen, fmtArea, t, unit = '', countBy 
     const g = types.get(k);
     g.ids.push(w.id);
     const side = wallSideOf(w, snap.openings, sideOf, measure);
-    g.n++; g.len += w.len; g.area += side.net; g.gross += side.gross; g.ded += side.deductions;
+    const holed = Math.min(side.net, (cut?.get(w.id)?.area || 0) * 1e6);   // MW.375: what cutting solids take right through (m² → mm²)
+    g.n++; g.len += w.len; g.area += side.net - holed; g.gross += side.gross; g.ded += side.deductions + holed;
   }
   const wl = [...types.values()].sort((a, b) => a.name.localeCompare(b.name));
   const sum = (k) => wl.reduce((s, g) => s + g[k], 0);
@@ -71,6 +72,14 @@ export function schedules(snap, loops, { fmtLen, fmtArea, t, unit = '', countBy 
     walls.total.push('');
   }
   // rooms: number, name, level, area and perimeter of the loop round each one's seed
+  // MW.375: what cutting solids take out of the walls, and the volume left, once any wall has lost some (cut: Map(id → { cut, net } m³))
+  if (cut && cut.size && fmtVol) {
+    const of = (ids, k) => ids.reduce((s, i) => s + (cut.get(i)?.[k] || 0), 0);
+    const all = wl.flatMap((g) => g.ids);
+    walls.head.push(t('cutter.sch.cut'), t('cutter.sch.net'));
+    walls.rows.forEach((r, i) => { const has = wl[i].ids.some((id) => cut.has(id)); r.push(has ? fmtVol(of(wl[i].ids, 'cut')) : '', has ? fmtVol(wl[i].ids.reduce((s, id) => s + (cut.get(id)?.net || 0), 0)) : ''); });
+    walls.total.push(fmtVol(of(all, 'cut')), '');
+  }
   const rl = [];
   for (const sp of snap.derived?.spaces || []) {
     const L = loops.get(sp.storey);

@@ -48,11 +48,11 @@ The allowable stress, the fraction, the deflection limit, the contents and insul
 
 ## Drawings and schedule
 
-**Drawings (SVG)** and **Drawings (DXF)** give one sheet per support mark: front and side views, the sizes, the parts with welds and bolts, and the count. **Schedule (CSV)** lists every support with its run, distance, steel and reactions.
+**Drawings (SVG)** and **Drawings (DXF)** give one sheet per support mark: front and side views, the sizes, the parts with welds and bolts, and the count. **Drawings (DWG)** writes the same sheets as true DWG files at paper size, with the layers `ISO-PIPE`, `ISO-SYMBOL`, `ISO-TEXT` and `ISO-FRAME`. **Schedule (CSV)** lists every support with its run, distance, steel and reactions; **Schedule (Excel)** is the same list as a workbook with the numbers as numbers. **Report as Excel** (under the calculation report) saves its inputs, its results with the limit and whether each passes, and its equations with their sources, as three sheets.
 
 ## Not in this version
 
-Branches of tees in the stress model, spring maker tables, span tables from a code book, and bringing the support reactions into DetailCraft. Not yet in the calculation report and supports: isometric drawings that show and number the supports, DWG, PDF and Excel files of drawings and reports (the report is a page you print to PDF), horizontal loads on supports (thermal, friction, anchor and seismic), hanger loads sent to the structural analysis, the slab, steel or wall to fix to found from the model, connection and base plate checks, and the out-of-date marks surviving a reopened file.
+Branches of tees in the stress model, spring maker tables, span tables from a code book, and bringing the support reactions into DetailCraft. Not yet in the calculation report and supports: isometric drawings that show and number the supports, PDF files of drawings and reports (the report is a page you print to PDF), horizontal loads on supports (thermal, friction, anchor and seismic), hanger loads sent to the structural analysis, the slab, steel or wall to fix to found from the model, connection and base plate checks, and the out-of-date marks surviving a reopened file.
 
 ## From the What can I do here? button
 

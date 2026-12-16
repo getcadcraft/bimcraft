@@ -36,10 +36,14 @@ export const DESIGN_START = {
   rampWidth: 900,     // mm
   guardDrop: 600,     // mm: a floor edge with a bigger drop than this wants a guard
   guardHeight: 900,   // mm: what counts as a guard
+  groundStep: 500,    // mm between the ground heights read along an outside wall (0.15 MW.688)
+  groundBuried: 0,    // mm the ground may stand above the floor
+  groundHang: 300,    // mm of open gap between the ground and a wall's base
+  groundRise: 20,     // mm the ground may be higher 1 m out than at the wall (water runs to the wall)
   ...LIVING_START,    // 0.13 MW.100: people, legShort, legLong, sumMax, turnDia, walkMin, perBath, perWc
 };
 export const DESIGN_FIELDS = Object.keys(DESIGN_START);
-const LIMITS = { endRoom: [0, 2000], topRoom: [0, 2000], roomMin: [0.1, 100], stairWidth: [300, 5000], stairRiser: [50, 500], stairTread: [100, 800], headroom: [1000, 4000], rampSlope: [2, 50], rampWidth: [300, 5000], guardDrop: [50, 5000], guardHeight: [300, 2500] , ...LIVING_RANGE};
+const LIMITS = { endRoom: [0, 2000], topRoom: [0, 2000], roomMin: [0.1, 100], stairWidth: [300, 5000], stairRiser: [50, 500], stairTread: [100, 800], headroom: [1000, 4000], rampSlope: [2, 50], rampWidth: [300, 5000], guardDrop: [50, 5000], guardHeight: [300, 2500], groundStep: [100, 5000], groundBuried: [0, 3000], groundHang: [0, 3000], groundRise: [0, 1000], ...LIVING_RANGE};
 /** What each box measures: 'mm' (shown in the person's length unit), 'm2', 'ratio' (1 : n). */
 export const DESIGN_UNITS = { roomMin: 'm2', rampSlope: 'ratio', ...LIVING_UNITS };
 
@@ -60,11 +64,12 @@ export function cleanLimits(raw = {}) {
  * the box holds their figure); a kind with no limit rests on a method (the model's geometry as drawn, or the spiral stair's labelled least going).
  */
 export const BASIS_FIELD = {
-  nearend: 'endRoom', nearhead: 'topRoom', stairnarrow: 'stairWidth', riserhigh: 'stairRiser', treadshort: 'stairTread', stairhead: 'headroom', ramphead: 'headroom',
+  nearend: 'endRoom', nearhead: 'topRoom', stairnarrow: 'stairWidth', riserhigh: 'stairRiser', treadshort: 'stairTread', windergoing: 'stairTread', stairhead: 'headroom', ramphead: 'headroom',
   rampsteep: 'rampSlope', rampnarrow: 'rampWidth', edgesunk: 'guardDrop', edgelevel: 'guardDrop', edgeraised: 'guardDrop',
   legshort: 'legShort', leglong: 'legLong', summax: 'sumMax', turnshort: 'turnDia', triangle: 'legShort', crossed: 'walkMin', nofurniture: 'people', trimissing: 'people', bathsshort: 'perBath', wcshort: 'perWc', bedsshort: 'people',
 };
-const BASIS_METHOD = { treadnarrow: 'spiral' };
+Object.assign(BASIS_FIELD, { groundburied: 'groundBuried', groundhang: 'groundHang', groundfall: 'groundRise' });   // 0.15 MW.688
+const BASIS_METHOD = { treadnarrow: 'spiral', windernarrow: 'spiral' };
 /** → { kind: 'ours', yours } | { kind: 'method', method } for a finding's kind; `from` = cleanLimits().from. Never null. */
 export function basisOf(kind, from = {}) {
   const f = BASIS_FIELD[kind];
@@ -190,6 +195,11 @@ export function stairChecks(input, v) {
     }
     // 0.14 MW.523: a curved flight's narrow end (the inner edge), against the spiral stair's labelled least going (res-stair.js SPIRAL_LIMITS.treadMin)
     if (s.narrow != null && s.narrow < s.narrowMin - 0.5) out.push(mk('stairs', 'treadnarrow', 'look', s.guid, vars, [mm('tread', s.narrow), mm('limit', s.narrowMin)], [s.guid]));
+    // MW.877: winders on a U stair: the going on the walk line against the tread limit, the narrow end against its labelled least (res-stair.js WINDER_NARROW)
+    if (s.winders) {
+      if (s.winders.goingMin != null && s.winders.going < s.winders.goingMin - 0.5) out.push(mk('stairs', 'windergoing', 'look', s.guid, vars, [mm('tread', s.winders.going), mm('limit', s.winders.goingMin)], [s.guid]));
+      if (s.winders.narrow < s.winders.narrowMin - 0.5) out.push(mk('stairs', 'windernarrow', 'look', s.guid, vars, [mm('tread', s.winders.narrow), mm('limit', s.winders.narrowMin)], [s.guid]));
+    }
     // 0.14 MW.523: treads standing out of a wall need a wall on their side (the open gap between treads is judged only by a rule set's own limit: addons/regs stairRows)
     if (s.cant && s.cant.held < s.cant.treads) out.push(mk('stairs', 'cantnowall', 'act', s.guid, { ...vars, side: s.cant.side, n: s.cant.treads - s.cant.held, all: s.cant.treads }, [], [s.guid]));
     const h = headroomOf(s, input.slabs || []);

@@ -13,7 +13,7 @@
  *                       toward the straight run from z0 to z1 by the weight of its distance from the line
  *     `fixed` (a Set of point indexes, or a function (i, point) → bool) never move; points outside `boundary` ([[x, y]…] or [{x, y}…]) never move.
  *   dabsAlong(path, step)          → [{ x, y }]  (MW.626) the dabs of a dragged stroke: the path's points laid out `step` apart, ends included
- *   densify(points, tri, at, r, spacing, limit) → { points, faces, added, capped }  splits triangles under the brush whose edges are longer than
+ *   densify(points, tri, at, r, spacing, limit, { inPlace }) → { points, faces, added, capped }  splits triangles under the brush whose edges are longer than
  *       `spacing` (edge midpoints, neighbours follow, so the mesh stays whole), new points on the existing surface, until `limit` points.
  *   strokeCutFill(before, after, tri, { changed })   before = points, after = heights by index (the same length) → { cut, fill }  volume (unit³) between two height lists over the triangles that touch a
  *       changed point: each triangle's height difference is a flat-topped slice (linear), exact for the sign split.
@@ -51,6 +51,15 @@ function gridOf(points, cell) {
   const r = { cell, map };
   gridCache.set(points, r);
   return r;
+}
+/** MW.626: points added to the END of `points` (a live stroke densifies in place) join the cached grid, so a later dab finds them. */
+export function gridAdd(points, from) {
+  const g = gridCache.get(points);
+  if (!g) return;
+  for (let i = from; i < points.length; i++) {
+    const p = points[i], k = Math.floor(p.x / g.cell) + ',' + Math.floor(p.y / g.cell), a = g.map.get(k);
+    if (a) a.push(i); else g.map.set(k, [i]);
+  }
 }
 /** Point indexes within `rad` of (x, y). */
 function near(points, x, y, rad, cell) {
@@ -129,8 +138,8 @@ export function dabsAlong(path, step) {
   return out;
 }
 
-export function densify(points, tri, at, r, spacing, limit = Infinity) {
-  const P = points.map((p) => ({ x: p.x, y: p.y, z: p.z })), F = tri.map((f) => f.slice());
+export function densify(points, tri, at, r, spacing, limit = Infinity, o = {}) {
+  const P = o.inPlace ? points : points.map((p) => ({ x: p.x, y: p.y, z: p.z })), F = o.inPlace ? tri : tri.map((f) => f.slice()), from = P.length;   // MW.626 inPlace: a live stroke grows its own working surface, no copy
   let added = 0, capped = false;
   const centres = (at || []).filter((q) => Number.isFinite(q?.x));
   if (!(spacing > 0) || !centres.length || !(r > 0)) return { points: P, faces: F, added, capped };
@@ -175,6 +184,7 @@ export function densify(points, tri, at, r, spacing, limit = Infinity) {
     }
     faces = out;
   }
+  if (o.inPlace && added) gridAdd(P, from);
   return { points: P, faces, added, capped };
 }
 

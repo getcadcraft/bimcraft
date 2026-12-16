@@ -69,6 +69,8 @@ export function createShareMenu({ h, t, adapter, ctx }) {
     const views = adapter.views ? adapter.views(rt.camera.aspect || 1.5) : [];
     const words = { walk: t('rt.walk'), walkTitle: t('rt.walk.title'), walkKeys: t('rt.walk.keys'), hint: t('rt.viewer.hint'), canvas: t('rt.canvas'), noGpu: t('rt.none'), failed: t('rt.viewer.failed') };
     const scene = await exportScene({ rt, plain, settings, views, title: base(), words });
+    // SuperCad's LiveFile carries the geometry compacted (SLF.17); Save viewer keeps the full numbers
+    if (/rt-livefile\.js$/.test(String(entryFile))) { const { compactScene } = await import('./rt-export.js'); compactScene(scene); }
     const map = JSON.parse(document.querySelector('script[type="importmap"]')?.textContent || '{"imports":{}}');
     const entry = new URL(entryFile, import.meta.url);
     const modules = await bundle({ entries: [entry.href], importMap: map });

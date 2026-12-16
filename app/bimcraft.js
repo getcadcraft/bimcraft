@@ -266,6 +266,7 @@ import { mountDwg3d } from './dwg-3d-ui.js';
 import { mountDwgOpen } from './dwg-open-ui.js';
 import { mountRevitCard } from './revit-card-ui.js';
 import { mountCompare } from './compare-ui.js';
+import { mountRevisions } from './revisions-ui.js';   // 0.15: saved revisions, one element's history, milestones
 import { mountPropsPanel } from './props-panel-ui.js';
 import { mountBcfIssues } from './bcf-issues-ui.js';
 import { mountClash } from './clash-ui.js';
@@ -530,7 +531,7 @@ function init(root) {
     get showProps() { return showProps; },
     get showTab() { return showTab; },
   });
-  const { revealRightPanel, revealPaletteOf, showTab, libraryBlock, coordMatrix, storeyElev, startPlacing, pointWhere, stopPlacing, planCut, syncPlaceUnits, syncPlacebar, toggleSnap, typedPlace, moveGhost, moveGhostXY, commitPlace, doSwap, swapCheck, rebuild, dialog, download, csvCell } = mountLibraryPlace({
+  const { revealRightPanel, revealPaletteOf, showTab, libraryBlock, coordMatrix, storeyElev, startPlacing, pointWhere, mountChanged, stopPlacing, planCut, syncPlaceUnits, syncPlacebar, toggleSnap, typedPlace, moveGhost, moveGhostXY, commitPlace, doSwap, swapCheck, rebuild, dialog, download, csvCell } = mountLibraryPlace({
     ST, ui, status, frame, guard, fillStoreys, fillClasses, clearProps, checkUpdates, renderIfcEquipment, syncEdit, commitPaste, rememberItem,
     get rPanel() { return rPanel; },
     get library() { return library; },
@@ -610,7 +611,7 @@ function init(root) {
     ST, ui,
     get index() { return index; },
   });
-  const { renderHooks, openRender, openLive, exportGlb, makeUsd, exportUsd, openCloud, openRegister, hasSavedMaps, ensureMaps, cloudPressed, locateCloudPoint } = mountRenderExport({
+  const { exportMesh, renderHooks, openRender, openLive, exportGlb, makeUsd, exportUsd, openCloud, openRegister, hasSavedMaps, ensureMaps, cloudPressed, locateCloudPoint } = mountRenderExport({
     ST, ui, status, frame, guard, renderChanges, cur, entryOf, nameOfKey, showStage, syncScanProg, root,
     get models() { return models; },
     get settings() { return settings; },
@@ -696,10 +697,10 @@ function init(root) {
       else if (t.name === 'bcIfcx') { settings.ifcx = t.checked; applyIfcxOption(); }   // 0.9 SU.882: the IFC5 alpha lab option
       else if (t.name === 'bcExportReview') settings.exportReview = t.checked;   // MW.329
       else if (t.name === 'bcIdsEmbed') settings.idsEmbed = t.checked;   // 0.7.1 71.25: applies the next time an IDS is loaded
-      else if (t.name === 'bcAssist' || t.name === 'bcAssistRead' || t.name === 'bcAssistEdit' || t.name === 'bcAssistSave' || t.name === 'bcAssistExport') {
+      else if (t.name === 'bcAssist' || t.name === 'bcAssistRead' || t.name === 'bcAssistSuggest' || t.name === 'bcAssistEdit' || t.name === 'bcAssistSave' || t.name === 'bcAssistExport') {
         const as = settings.assistants, on = (n) => settingsDlg.querySelector('[name="' + n + '"]')?.checked;
         if (t.name === 'bcAssist') { as.enabled = t.checked; if (t.checked && !as.groups.length) as.groups = ['read']; }
-        else as.groups = [on('bcAssistRead') && 'read', on('bcAssistEdit') && 'edit', on('bcAssistSave') && 'save', on('bcAssistExport') && 'export'].filter(Boolean);
+        else as.groups = [on('bcAssistRead') && 'read', on('bcAssistSuggest') && !on('bcAssistEdit') && 'suggest', on('bcAssistEdit') && 'edit', on('bcAssistSave') && 'save', on('bcAssistExport') && 'export'].filter(Boolean);
         syncSettingsForm();
         applyAssist();
       }
@@ -725,6 +726,7 @@ function init(root) {
     get unsavedIn() { return unsavedIn; },
     get models() { return models; },
     get autosave() { return autosave; },
+    get cur() { return cur; },
   });
   onDefaults(() => { try { ST.modelUi?.refreshTypes?.(); } catch (e) { /* the plan is not up yet */ } });   // 0.10 DP.1: a starter-type LOD policy changed: the type lists show it
   root.querySelectorAll('[data-new]').forEach((b) => b.addEventListener('click', () => guard(askNewBuilding)));
@@ -796,6 +798,13 @@ function init(root) {
     root.querySelector('label[for="bc-file"]')?.addEventListener('click', (e) => {
       e.preventDefault();
       guard(async () => { const [hf] = await fileHost.openFile({ types: OPEN_TYPES }); await openHost(hf); });
+    });
+  } else if (typeof window.showOpenFilePicker === 'function') {
+    // MW.670: the browser's picker gives a file that Recent files can reopen. Every route to Open clicks the file input; asked here.
+    ui.file.addEventListener('click', (e) => {
+      e.preventDefault();
+      const extensions = String(ui.file.accept || '').split(',').filter((x) => /^\.[a-z0-9+.]{1,15}$/i.test(x));   // the picker refuses other characters: those files are under All files
+      guard(async () => { const [hf] = await fileHost.openFile({ types: [{ description: 'IFC, RVT, RFA, DWG, DXF, LAS, LAZ, STEP', extensions: [...new Set(extensions)] }] }); await openHost(hf); });   // i18n-ignore: OS file types
     });
   }
   // Autosave (0.4 1.2; app-autosave.js): each IFC model with unsaved edits is a document; its copy is the edited IFC
@@ -1123,7 +1132,7 @@ function init(root) {
       onAdvice(() => ST.adviceSrc.invalidate()); ST.adviceSrc.invalidate();
       // MW.564: a formula in a door, window or room tag line that cannot be worked out: one problem per tag style and formula (not one per door)
       ST.tagFxSrc = P.source({ id: 'bimcraft.tagformula', kind: 'check', label: t('problems.src.tagformula'), debounceMs: 300,
-        run: () => tagProblems().map((p) => ({ code: 'tag.formula', severity: 'warning', part: p.kind + '|' + p.formula, text: t('problems.tagformula', { formula: p.formula, why: formulaWords(p.reason, t) }), about: [], source: { name: 'bimcraft.tagformula' } })) });
+        run: () => tagProblems().map((p) => ({ code: 'tag.formula', severity: 'warning', part: p.kind + '|' + p.formula, text: t('problems.tagformula', { formula: p.formula, why: p.reason.code === 'cell' ? t('sched.fx.cell.' + p.reason.word) : formulaWords(p.reason, t) }), about: [], source: { name: 'bimcraft.tagformula' } })) });
       onTagProblems(() => ST.tagFxSrc.invalidate());
       ST.checksSrc = P.source({ id: 'bimcraft.checks', kind: 'check', label: t('checks.title'),
         run: () => (ST.checksArmed && ST.model && ST.mode === 'ifc' ? checkProblems(runChecks(index(), ST.model, { required: readRules() }), { guidOf, nameOf: nameOfKey, t }) : null) });
@@ -1251,6 +1260,8 @@ function init(root) {
   const { guidIndex, guidOf, frameC, renderIssues } = mountBcfIssues({
     ST, ui, status, guard, afterPick, showProps, models, accountName, authorOf, keepAuthor, clearProps, showMany, entryOf, applySection, sectionOff, download,
   });
+  ui.canvas.frameC = frameC;   // 0.14 MW.353: sheets draw a saved 3D view in the saved view's own axes (sheet-3d.js)
+  ST.selectedGuids = () => { const sel = ST.viewer?.selection; if (!sel || !sel.size) return []; const out = []; for (const [g, k] of guidIndex()) if (sel.has(k)) out.push(g); return out; };   // 0.14 MW.589: change notices
 
   mountColorWire({
     ST, ui, guard, applyColor, openScheme, colorOff, index, recolor, restoreLook, applyScale,
@@ -1348,8 +1359,10 @@ function init(root) {
   ST.cmpNew = null;
   ST.cmpRes = null;
   ST.cmpPair = null;
+  ST.milestone = null;
+  const revs = mountRevisions({ ST, root, status, guard, models, placementOf, pickKeys: (k) => pickKeys(k), ifcWithUnits, open: (f, p) => open(f, p), unsavedIn: (ed) => unsavedIn(ed) });
   const { renderCompare, clearCompare } = mountCompare({
-    ST, ui, status, treeView, fdClear, pickKeys, models, theme, index, fieldLabel, colorOff, cur, entryOf, syncVis, download,
+    guard, revs, ST, ui, status, treeView, fdClear, pickKeys, models, theme, index, fieldLabel, colorOff, cur, entryOf, syncVis, download,
   });
   mountCompareWire({
     ST, ui, guard, addModel, cur, setActive, removeModel, applyOffset, renderModels, models,
@@ -1369,7 +1382,7 @@ function init(root) {
     if (document.querySelector('dialog[open]')) return;
     if (!ST.coreCommands) {   // no workspace commands (no Draw extension): the keys as they were
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && unsavedIn(ST.editor)) { e.preventDefault(); saveIfc(); }
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && ST.editor && ST.editor.dirty && !e.target.closest('input, textarea, select')) { e.preventDefault(); undo(); }
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && ST.editor && ST.editor.changes.length && !e.target.closest('input, textarea, select')) { e.preventDefault(); undo(); }
       return;
     }
     const id = shortcutCommand(e, ST.workspace?.active ? ST.workspace.state() : {});
@@ -1436,7 +1449,7 @@ function init(root) {
     ST, ui, status, buildingTurn, applySection, placeSectionBar, usec, turnBtn, root,
   });
   // ---- Exploded view (0.14 MW.346; explode.js, explode-ui.js, viewer3d.js setExplode) ----
-  mountExplode({ ST, root, status, stopPlacing });
+  mountExplode({ ST, root, status, stopPlacing, resection: () => applySection() });
   // ---- Section box (0.4 B4; viewer3d.js setSectionBox): from / to per IFC axis, metres from the model's minimum corner ----
   // Free-form volumes (0.5 WL.1; section-volume.js): `cut.cells` = boxes kept as a union, each with tilted faces and extra
   // planes; `cut.cell` = the one the sliders edit; `cut.box` is that cell's box (setting it to another object or null —
@@ -1493,6 +1506,7 @@ function init(root) {
     get pc() { return ST.pc; },   // 0.14: saved views read and set the point cloud's crop box
     get phasesUi() { return ST.phasesUi; },   // 0.14 MW.548: saved views read and set the phase view
     get explodeUi() { return ST.explodeUi; },   // 0.14 MW.346: saved views read and set the exploded view
+    get designOptionsUi() { return ST.designOptionsUi; },   // 0.14 MW.286: saved views read and set the design options shown
     get walking() { return ST.walking; },
   });
   window.bimcraftDae = { open: () => guard(exportDae), last: null };   // for tests
@@ -1538,7 +1552,7 @@ function init(root) {
 
 
   mountShortStagesWire({
-    ST, ui, status, guard, act, toggleIfcEquipment, checkUpdates, showCredits, revealRightPanel, revealPaletteOf, showTab, stopPlacing, syncPlacebar, moveGhost, toggleSnap, toggleSection, setPressed, toolButton, syncDisplayButtons, exportIfcx, ensureMaps, cloudPressed, openRender, openLive, exportGlb, exportUsd, visAct, measureOff, measureOn, walkOff, walkOn, redrawMeasure, togglePrint, toggle3d, pick3d, openVr, exportDae, openPaint, openViews, exportFbx, visMenu, root, download,
+    ST, ui, status, guard, act, toggleIfcEquipment, checkUpdates, showCredits, revealRightPanel, revealPaletteOf, showTab, stopPlacing, syncPlacebar, moveGhost, toggleSnap, toggleSection, setPressed, toolButton, syncDisplayButtons, exportIfcx, ensureMaps, cloudPressed, openRender, openLive, exportGlb, exportUsd, visAct, measureOff, measureOn, walkOff, walkOn, redrawMeasure, togglePrint, toggle3d, pick3d, openVr, exportDae, openPaint, openViews, exportFbx, exportMesh, visMenu, root, download,
     get rPanel() { return rPanel; },
     get libraryOn() { return libraryOn; },
   });
@@ -1581,7 +1595,7 @@ function init(root) {
     mount: ui.placebar.querySelector('[data-place-mount]'),
   };
   mountPlacingWire({
-    ST, ui, toggleSnap, syncPlacebar, moveGhost, planCut, coordMatrix, storeyElev, stopPlacing, typedPlace, toWorld, pb,
+    ST, ui, toggleSnap, syncPlacebar, moveGhost, planCut, coordMatrix, storeyElev, stopPlacing, typedPlace, toWorld, pb, mountChanged,
   });
 
 
@@ -1606,7 +1620,7 @@ function init(root) {
   for (const b of editButtons) b.dataset.titleDefault = b.getAttribute('title') || '';
   const MENU_TITLE = {
     cut: t('edit.cut.title'), copy: t('menu.copy.title'), paste: t('menu.paste.title'),
-    'paste-in-place': t('menu.pasteinplace.title'), duplicate: t('edit.duplicate.title'), 'copy-levels': t('copylv.title.menu'),
+    'paste-in-place': t('menu.pasteinplace.title'), duplicate: t('edit.duplicate.title'), 'copy-levels': t('copylv.title.menu'), 'paste-levels': t('drawnclip.title.menu'),
     delete: t('edit.delete.title'), 'select-all': t('edit.selectall.title'), 'select-none': t('menu.selectnone.title'),
   };
   const NOT_BUILT = {

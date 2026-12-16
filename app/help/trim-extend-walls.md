@@ -23,7 +23,7 @@ Trim, extend and corner for beams, pipes, ducts, railings, curtain walls, room s
 
 ## What can be trimmed
 
-- Walls, beams, pipes, ducts, railings, curtain walls drawn along a line, room separators, area boundaries, upright reference planes and grid lines. The edge and the element may be any two of these. A drafting line or a model line can be the edge.
+- Walls, beams, pipes, ducts, railings, curtain walls drawn along a line, room separators, area boundaries, upright reference planes and grid lines. The edge and the element may be any two of these. A drafting line or a model line can be the edge. {{ui:Trim / extend}} (not {{ui:Corner}}) also cuts or lengthens an open drafting polyline along its own path, and cuts a drafting spline (there the part you click is the one removed: see [Splines](topic:drafting-views#trim-and-split-a-spline)).
 - A pipe, duct or railing with corners is cut or lengthened along its own path. Pipes and ducts keep their height along the run, so a drain keeps its fall.
 - A pipe or duct end that is fixed to a piece of equipment cannot be moved this way, and a pinned element is left alone.
 - Strip footings made from the walls, ramps, floors, roofs and glazing laid on a face are not trimmed. A curved wall is not trimmed.

@@ -35,7 +35,7 @@ import { ModelWriter } from './model-write.js';   // 0.15 MW.627: the crop box i
 import { t } from './i18n.js';
 import { getDisplayUnits, lenMark, parseLen } from './model-units.js';   // GH.3-A: the slice's lengths follow the display unit
 import { mountCrop } from './cloud-crop-ui.js';   // 0.14: the crop box
-import { loadCrop, saveCrop, readCloudCrop, setCloudCrop, sameCrop } from './cloud-crop.js';
+import { loadCrop, saveCrop, readCloudCrop, setCloudCrop, legacyCloudCrop, scanId, sameCrop } from './cloud-crop.js';
 import { turnMatrix, turnControls, loadTurn, saveTurn, isTurned, normalizeTurn, NO_TURN } from './cloud-turn.js';   // which way is up (0.14)
 
 const BUDGETS = [1e6, 2e6, 5e6, 10e6];
@@ -74,8 +74,8 @@ export function installClouds(host) {
     if (!file) return;
     const ed = host.editor?.(), c = cropUi.get();
     if (ed && ed.mid != null) {
-      let now; try { now = readCloudCrop(new ModelWriter(ed.W, ed.api, ed.mid), file.name); } catch (e) { now = undefined; }
-      if (!(now === undefined ? !c : now === null ? !c : (c && sameCrop(now, c)))) { try { ed.modelChange(setCloudCrop(file.name, c), { label: t('pc.crop.undo'), verb: null }); } catch (e) { host.status(String(e.key ? t(e.key) : e.message), true); } }
+      let now; try { now = readCloudCrop(new ModelWriter(ed.W, ed.api, ed.mid), file.name, scanId(info)); } catch (e) { now = undefined; }
+      if (!(now === undefined ? !c : now === null ? !c : (c && sameCrop(now, c)))) { try { ed.modelChange(setCloudCrop(file.name, c, scanId(info)), { label: t('pc.crop.undo'), verb: null }); } catch (e) { host.status(String(e.key ? t(e.key) : e.message), true); } }
     } else saveCrop(file.name, c);
     host.afterEdit?.();
     window.dispatchEvent(new CustomEvent('bimcraft-cloud-crop'));
@@ -84,12 +84,18 @@ export function installClouds(host) {
   function startCrop(name) {
     const ed = host.editor?.();
     if (!ed || ed.mid == null) return loadCrop(name);
-    let stored; try { stored = readCloudCrop(new ModelWriter(ed.W, ed.api, ed.mid), name); } catch (e) { stored = undefined; }
-    if (stored !== undefined) return stored;
+    const id = scanId(info), wr = new ModelWriter(ed.W, ed.api, ed.mid);
+    let stored; try { stored = readCloudCrop(wr, name, id); } catch (e) { stored = undefined; }
+    if (stored !== undefined) {
+      // a box an older build kept under the file name alone: this scan takes it as its own row (another scan of the same name no longer shares it)
+      try { if (legacyCloudCrop(wr, name, id)) ed.modelChange(setCloudCrop(name, stored, id), { label: t('pc.crop.moved'), verb: null }); } catch (e) { /* read as it is */ }
+      return stored;
+    }
     const old = loadCrop(name);
-    if (old) { try { ed.modelChange(setCloudCrop(name, old), { label: t('pc.crop.moved'), verb: null }); } catch (e) { /* kept in the browser */ } }
+    if (old) { try { ed.modelChange(setCloudCrop(name, old, id), { label: t('pc.crop.moved'), verb: null }); } catch (e) { /* kept in the browser */ } }
     return old;
   }
+  if (typeof window !== 'undefined') window.bimcraftCloudPreview = (c) => cropUi.preview(c);   // 0.15 MW.627: a saved 3D view's picture on a sheet is drawn with that view's box (sheet-3d.js)
   const bar = buildBar();
   const secBar = host.root.querySelector('[data-sectionbar]'), toolbar = host.root.querySelector('[data-toolbar]');
   secBar.after(bar.el);
@@ -475,7 +481,7 @@ export function installClouds(host) {
     /** A model opened or closed: place the cloud again (the automatic choice). */
     /** 0.15 MW.627: after an edit, an Undo or a Redo: the box kept in the project is the box shown (called by the changes list). */
     cropFollow() {
-      try { const ed = host.editor?.(); if (cloud && ed && ed.mid != null && file) { const stored = readCloudCrop(new ModelWriter(ed.W, ed.api, ed.mid), file.name), mine = cropUi.get(); if (stored !== undefined && !(stored === null ? !mine : (mine && sameCrop(stored, mine)))) { cropUi.set(stored); window.dispatchEvent(new CustomEvent('bimcraft-cloud-crop')); } } } catch (e) { /* the box stays as shown */ }
+      try { const ed = host.editor?.(); if (cloud && ed && ed.mid != null && file) { const stored = readCloudCrop(new ModelWriter(ed.W, ed.api, ed.mid), file.name, scanId(info)), mine = cropUi.get(); if (stored !== undefined && !(stored === null ? !mine : (mine && sameCrop(stored, mine)))) { cropUi.set(stored); window.dispatchEvent(new CustomEvent('bimcraft-cloud-crop')); } } } catch (e) { /* the box stays as shown */ }
     },
     modelChanged() {
       geoCache = new WeakMap(); if (!cloud) return; notes = []; place = autoPlace(); settle(); applyPlace(); fillBar(); },

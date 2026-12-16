@@ -8,6 +8,7 @@ import { wallMap } from './model-arcs.js';
 import { atCut } from './opening-heads.js';   // MW.266
 import { wallPieces, inPoly, segDist } from './model-plan.js';
 import { hatchSegments } from './drafting.js';
+import { patSegments, patScale } from './hatch-patterns.js';   // MW.658
 import { layerBands, cleanJunction, subtractConvex, segmentOutside } from './walls/layerjoin.js';   // 0.9 WT.5 (walls-join-10): layer priority at junctions
 import { deriveJoins } from './walls/joins.js';
 import { lodBand } from './walls/lod.js';   // 0.10 BK.15 (bk-r3-types-10): the LOD-driven sketch display
@@ -106,7 +107,8 @@ export const isSketchWall = (wall) => lodBand(wall?.assembly?.lod) === 'generic'
 export function wallPlanGraphics(walls, outlines, openings, materials, { detail = 'coarse', cutZ = 1200, scale = 50, keyBase = 0, priority = false, sketch = true } = {}) {
   if (!PLAN_DETAILS.includes(detail)) throw new Error('Invalid plan detail')   // i18n-ignore: a programming error (callers pass PLAN_DETAILS);
   const byMaterial = new Map((materials || []).map(m => [m.id, m]));
-  const hatchOf = (polys, fill) => detail === 'fine' && ['diagonal', 'crosshatch'].includes(fill) ? polys.flatMap(p => hatchSegments(p, [], fill === 'crosshatch' ? 'cross' : 'diagonal', (scale || 50) / 75)) : [];
+  const hatchOf = (polys, fill, own = null) => detail !== 'fine' || fill === 'none' ? [] : own ? polys.flatMap(p => patSegments(p, [], own, patScale(own, scale || 50))) : ['diagonal', 'crosshatch'].includes(fill) ? polys.flatMap(p => hatchSegments(p, [], fill === 'crosshatch' ? 'cross' : 'diagonal', (scale || 50) / 75)) : [];
+  const patternOf = (fill, own) => own ? { patternLines: own, patternScale: patScale(own, scale || 50) } : ['diagonal', 'crosshatch'].includes(fill) ? { patternScale: (scale || 50) / 75 } : {};   // MW.707: what a DWG / DXF hatch of this fill is scaled by
   const rows = walls.map(wall => {
     const poly = outlines.get(wall.guid) || [], ops = openings.filter(o => o.wall === wall.id);
     const row = { key: keyBase + wall.id, guid: wall.guid, poly, pieces: poly.length ? wallPieces(wall, poly, ops, cutZ) : [] };
@@ -153,8 +155,8 @@ export function wallPlanGraphics(walls, outlines, openings, materials, { detail 
         const e0 = o0 - sign * ends.a[index].t, e1 = o1 - sign * ends.b[index].t, material = byMaterial.get(layer.materialId);
         const lo = sign > 0 ? [e0, e1] : [o0, o1], hi = sign > 0 ? [o0, o1] : [e0, e1];
         const polys = layer.t === 0 ? [] : pieces.map(p => clipSlant(clipSlant(p, lo[0], lo[1], L, 1), hi[0], hi[1], L, -1)).filter(p => p.length >= 3).map(p => mappedPath(p, map, true));
-        const fill = layer.kind === 'cavity' ? 'none' : material.fill, hatch = hatchOf(polys, fill);
-        row.layers.push({ index, materialId: layer.materialId, kind: layer.kind, thickness: (ends.a[index].t + ends.b[index].t) / 2, thicknessStart: ends.a[index].t, thicknessEnd: ends.b[index].t, from: (o0 + o1) / 2, to: (e0 + e1) / 2, polys, fill, materialName: material?.name, color: material?.color, fillColor: material?.fillColor, hatch });
+        const fill = layer.kind === 'cavity' ? 'none' : material.fill, own = fill === 'none' ? null : material.patternLines, hatch = hatchOf(polys, fill, own);
+        row.layers.push({ index, materialId: layer.materialId, kind: layer.kind, thickness: (ends.a[index].t + ends.b[index].t) / 2, thicknessStart: ends.a[index].t, thicknessEnd: ends.b[index].t, from: (o0 + o1) / 2, to: (e0 + e1) / 2, polys, fill, materialName: material?.name, color: material?.color, fillColor: material?.fillColor, ...patternOf(fill, own), hatch });
         const k = o0.toFixed(6) + '|' + o1.toFixed(6);
         if (index > 0 && layer.t > 0 && !lines.has(k)) lines.set(k, { offset: (o0 + o1) / 2, slant: [o0, o1] });
         if (layer.t === 0) lines.set(k, { offset: (o0 + o1) / 2, slant: [o0, o1], membrane: true, color: material.fillColor });
@@ -173,8 +175,8 @@ export function wallPlanGraphics(walls, outlines, openings, materials, { detail 
       const end = off - sign * layer.t, material = byMaterial.get(layer.materialId);
       const polys = layer.t === 0 ? [] : pieces.map(p => clip(clip(p, 1, Math.min(off, end), 1), 1, Math.max(off, end), -1)).filter(p => p.length >= 3).map(p => mappedPath(p, map, true));
       const fill = layer.kind === 'cavity' ? 'none' : material.fill;
-      const hatch = hatchOf(polys, fill);
-      row.layers.push({ index, materialId: layer.materialId, kind: layer.kind, thickness: layer.t, from: off, to: end, polys, fill, materialName: material?.name, color: material?.color, fillColor: material?.fillColor, hatch });
+      const own = fill === 'none' ? null : material.patternLines, hatch = hatchOf(polys, fill, own);
+      row.layers.push({ index, materialId: layer.materialId, kind: layer.kind, thickness: layer.t, from: off, to: end, polys, fill, materialName: material?.name, color: material?.color, fillColor: material?.fillColor, ...patternOf(fill, own), hatch });
       if (index > 0 && layer.t > 0 && !boundaries.has(off)) boundaries.set(off, { offset: off });
       if (layer.t === 0) boundaries.set(off, { offset: off, membrane: true, color: material.fillColor });
       off = end;
@@ -236,7 +238,7 @@ function cleanLayerJoins(rows, walls, outlines, hatchOf) {
     for (const layer of row.layers) {
       for (const c of mine) layer.polys = layer.polys.flatMap(p => subtractConvex(p, c));
       if (layer.added) { layer.polys.push(...layer.added); delete layer.added; }
-      layer.hatch = hatchOf(layer.polys, layer.fill);
+      layer.hatch = hatchOf(layer.polys, layer.fill, layer.patternLines);
     }
     if (mine.length) for (const b of row.boundaries) {
       if (b.join) continue;

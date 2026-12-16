@@ -30,11 +30,12 @@ import {
 import { infer, pick, pickWindow, pickSoftEdge, softEdgesIn, alongLine, pickDim, pickSection, leadPart, dimLayout, angleLayout, formatDeg, TIPS } from './infer.js';
 import {
   addEdge, addPolygon, rectPts, ngonPts, pushPull, transformSel, copySel, eraseEdges, faceWithEdges, connected,
-  edgeFaces, removeLooseVerts, arcPts, tagCurve, offsetFacePts, offsetFace, offsetChainPts, faceNormal, paintFaces, paintInstance,
+  edgeFaces, removeLooseVerts, arcPts, tagCurve, offsetFacePts, offsetFace, offsetChainPts, faceNormal, paintFaces, paintInstance, wholeScope, clearOwnColors,
   cleanText, smoothPts, addSpline, editSpline, followMe, followMeMany, chainThrough, edgeBetween, dividePlan, divideEdges, DIVIDE_MAX, clipDefs, isStacked,
 } from './model.js';
 import { standsOf, faceOk, standMatrix, frameOn, fitSize } from './stands-on.js';   // 0.14 MW.518
 import { stretchDef } from './dynamic.js';
+import { scaleSel, zoneScope } from './scale-zones.js';
 import { axisFromEdge } from './turn-axis.js';   // 0.14 MW.328
 import { previewOf } from './place-preview.js';   // 0.14 MW.211
 import { parseValue, formatLength } from './units.js';
@@ -58,6 +59,7 @@ export class Tools {
     this.name = null;
     this.tool = null;
     this.lock = null;          // {dir, kind} from an arrow key or Shift
+    this.planeSel = null;      // 0.15 FX.1149: the plane Rectangle, Circle and Polygon draw on, chosen with an arrow key: {kind: 'axis-x'|'axis-y'|'axis-z'}
     this.rotAxis = 'auto';     // 0.14 MW.328: Rotate's axis choice: auto | edge | two
     this.refEdge = null;       // last edge hovered (parallel/perpendicular)
     this.downAt = null;
@@ -71,8 +73,10 @@ export class Tools {
   }
   set(name, arg) {
     if (this.tool) this.tool.cancel();
+    if (name !== 'select' && name !== 'move' && name !== 'rotate') this.lastCopy = null;   // 0.15 FX.1271: a new tool ends "type 3x now"
     this.name = name;
     this.lock = null;
+    this.planeSel = null;
     const C = (ARC_TOOL_IDS[name] ? ArcMethodTool : null) || { select: SelectTool, line: LineTool, rect: RectTool, circle: CircleTool, polygon: CircleTool, arc: ArcTool, arcc: ArcCenterTool, curve: CurveTool, follow: FollowTool, offset: OffsetTool, paint: PaintTool, push: PushTool, move: MoveTool, rotate: RotateTool, scale: ScaleTool, erase: EraseTool, tape: TapeTool, protractor: ProtractorTool, dim: DimTool, leader: LeaderTool, section: SectionTool, orbit: CamTool, pan: CamTool, zoom: CamTool, place: PlaceTool, paste: PasteTool, pick: PickTool, axes: AxesTool, sculpt: SculptTool, light: LightTool, divide: DivideTool }[name] || EXTRA_TOOLS.get(name) || SelectTool;
     this.tool = new C(this, name, arg);
     this.host.toolSet?.(name);
@@ -105,9 +109,21 @@ export class Tools {
   }
   /** A click (down + up in place) — for tests and keyboard users. */
   click(x, y, mods = {}) { const ev = { x, y, ...mods }; this.move(ev); this.down(ev); this.up(ev); }
+  /** The normal of the plane chosen with an arrow key (the open context's red / green / blue), or null. */
+  planeDir() { return this.planeSel ? this.axes()[{ 'axis-x': 'x', 'axis-y': 'y', 'axis-z': 'z' }[this.planeSel.kind]] : null; }
   key(k, ev = {}) {
     const ax = this.axes();
     if (k === 'ArrowRight' || k === 'ArrowLeft' || k === 'ArrowUp' || k === 'ArrowDown') {
+      // 0.15 FX.1149: Rectangle, Circle and Polygon take the arrows as the PLANE (red / green / blue normal), before and after the first click
+      if (this.tool.planeChoosable) {
+        if (k === 'ArrowDown' && !this.tool.busy) return false;   // nothing to choose: the camera orbits
+        if (k !== 'ArrowDown') {
+          const kind = { ArrowRight: 'axis-x', ArrowLeft: 'axis-y', ArrowUp: 'axis-z' }[k];
+          this.planeSel = this.planeSel && this.planeSel.kind === kind ? null : { kind };
+          this.tool.relock?.();
+          return true;
+        }
+      }
       const want = k === 'ArrowRight' ? ['axis-x', ax.x] : k === 'ArrowLeft' ? ['axis-y', ax.y] : k === 'ArrowUp' ? ['axis-z', ax.z]
         : this.refEdge ? ['parallel', norm(sub(this.refEdge.b, this.refEdge.a))] : null;
       if (!want || !this.tool.lockable) return false;
@@ -126,9 +142,18 @@ export class Tools {
     if (v.kind === 'error') { this.host.print(v.message); return false; }   // 0.7 MC-CALC: a calculation that says where it went wrong
     return this.safe(() => this.tool.value(v, text)) !== false;
   }
+  /** 0.15 FX.1271: true while a typed value (a length, 3x, /3) would change what was just made: a tool part-way through, a dimension
+   *  just placed, a push/pull just finished, a copy just placed. The shell's key gate asks it (hooks().keepKey) so a digit then goes to
+   *  the value box and not to a docked command line. A new tool, Esc or any new step ends it by itself (each tool's own state). */
+  canType() { return !!(this.tool && (this.tool.busy || this.tool.canType?.())); }
+  /** Is the copy the last Move/Rotate made still the newest step, so 3x or /3 can turn it into an array? */
+  copyIsSel() { const lc = this.lastCopy; return !!lc && !!lc.step && lc.step === this.host.model.lastStep(); }
   escape() {
+    if (!this.tool.busy) this.lastCopy = null;   // 0.15 FX.1271: Esc ends "type 3x now"
     if (this.tool.escapeStep?.()) return true;   // a tool with steps of its own (a curve point being moved goes back first)
+    if (!this.tool.busy && this.planeSel) { this.planeSel = null; this.lock = null; this.host.overlay(null); }   // 0.15 FX.1149: Esc with nothing in progress lets the plane go
     if (this.tool.busy) {
+      if (this.tool.planeChoosable) this.lock = null;   // 0.15 FX.1148: an axis hold left from this shape never carries into the next one
       const back = this.tool.modal;
       this.tool.cancel(); this.tool.reset?.(); this.host.overlay(null); this.host.vcb(this.tool.vcbLabel || '', ''); this.host.tip(this.tool.hint || '');
       if (back) this.set('select');
@@ -377,6 +402,7 @@ class SelectTool extends Tool {
     const txt = await this.h.askText(t('m3d.tool.leader_title'), t('m3d.tool.leader_label'), dm.text || '');
     if (txt && txt !== dm.text && m.dims.get(id)) { m.change(t('m3d.undo.leader_text'), (mm) => { mm.dims.get(id).text = cleanText(txt, 200); }, []); this.h.changed(); }
   }
+  canType() { const sel = this.h.sel; return this.T.copyIsSel() || (sel.length === 1 && (sel[0].t === 'd' || sel[0].t === 'e')); }
   value(v) {
     // 3x or /3 straight after a copy that ended back in Select (Ctrl+D, Shift+D) while the copy is still what is selected
     const lc = this.T.lastCopy, copySel = lc && lc.sel === this.h.sel.map((x) => x.t + x.id).sort().join();
@@ -459,6 +485,14 @@ class LineTool extends ClickTool {
   cancel() { this.reset(); }
 }
 
+/** What the status line says after an arrow key on Rectangle, Circle or Polygon (0.15 FX.1149); null = say the generic lock line. */
+function planeText(T) {
+  if (T.planeSel) return t('m3d.tool.plane_' + { 'axis-x': 'red', 'axis-y': 'green', 'axis-z': 'blue' }[T.planeSel.kind]);
+  const L = T.lock;
+  if (L && L.shift) return t('m3d.tool.rect_plane_kept');
+  return L ? null : t('m3d.tool.plane_off');
+}
+
 /** Axes of a rectangle on a plane with normal n: red/green on level planes, level/up on others. */
 function planeAxes(n, ax) {
   if (Math.abs(dot(n, ax.z)) > 0.999) { const u = ax.x; return { u, v: norm(cross(n, u)) }; }
@@ -471,25 +505,32 @@ class RectTool extends ClickTool {
   constructor(...a) { super(...a); this.reset(); }
   get hint() { return this.p0 ? t('m3d.tool.click_the_opposite_corner_or_type') : t('m3d.tool.click_the_first_corner_on_the'); }
   get vcbLabel() { return t('m3d.vcb.dimensions'); }
+  get planeChoosable() { return true; }
   reset() { this.p0 = null; this.busy = false; this.wh = null; }
   hover(ev) {
     this.lastEv = ev;
     if (!this.p0) {
       const r = this.T.snap(ev);
       this.cur = r;
-      this.h.overlay({ marker: this.marker(r), tip: r.tip });
+      const o = { marker: this.marker(r), tip: r.tip }, pn = this.T.planeDir();
+      if (pn) {   // 0.15 FX.1149: a small square standing on the chosen plane, in that axis's color
+        const { u, v } = planeAxes(pn, this.T.axes()), s = this.h.cam.pixelSize(r.p) * 24;
+        o.poly = rectPts(r.p, u, v, s, s); o.polyKind = this.T.planeSel.kind;
+      }
+      this.h.overlay(o);
       return;
     }
     // 0.7.1 FIX-071-RECT-PLANE: an arrow key locks the PLANE square to that axis (Up = level, the blue plane; Right = the
     // red plane; Left = the green one) instead of a line; Shift keeps the plane in use. Unlocked, a point off the plane or
     // a face through the first corner takes the rectangle onto that plane (follow).
-    const L = this.T.lock, axisLock = L && !L.shift && L.kind.startsWith('axis-') ? L.dir : null;
+    const L = this.T.lock, axisLock = this.T.planeDir();
     if (axisLock && Math.abs(dot(axisLock, this.n)) < 1 - 1e-9) this.setPlane(axisLock, false);
     const r = this.T.snap(ev, { from: this.p0, plane: this.plane, free: true });
     this.lastDir = r.dir || null; this.lastKind = r.kind;
-    if (!L) this.follow(r);
+    if (!L && !axisLock) this.follow(r);
     let q = sub(r.p, mul(this.n, dot(sub(r.p, this.p0), this.n)));
-    if (r.kind === 'face' || r.kind === 'none' || r.kind === 'ground' || r.kind === 'plane') {
+    const along = r.dir && Math.abs(dot(norm(r.dir), this.n)) > 1 - 1e-9;   // 0.15 FX.1148: an axis square to the plane would flatten to the first corner
+    if (r.kind === 'face' || r.kind === 'none' || r.kind === 'ground' || r.kind === 'plane' || along) {
       const ray = this.h.cam.ray(ev.x, ev.y), g = rayPlane(ray.o, ray.d, this.plane);
       if (g && g.t > 0) q = g.p;
     }
@@ -497,18 +538,18 @@ class RectTool extends ClickTool {
     this.wh = [w, h];
     const pts = rectPts(this.p0, this.u, this.v, w, h);
     const sq = Math.abs(Math.abs(w) - Math.abs(h)) < 1e-9 * Math.max(1, Math.abs(w));
-    this.h.overlay({ poly: pts, marker: this.marker(r), tip: r.tip || (sq ? t('m3d.tip.square') : '') });
+    this.h.overlay({ poly: pts, polyKind: this.T.planeSel?.kind, marker: this.marker(r), tip: r.tip || (sq ? t('m3d.tip.square') : '') });
     this.h.vcb(t('m3d.vcb.dimensions'), this.fmt(Math.abs(w)) + ', ' + this.fmt(Math.abs(h)));
   }
   pickPoint(ev) {
     if (!this.p0) {
       const r = this.cur || this.T.snap(ev);
-      const ax = this.T.axes();
-      this.n = r.face ? r.face.n : ax.z;
+      const ax = this.T.axes(), pn = this.T.planeDir();   // a chosen plane beats the plane of a face under the cursor
+      this.n = pn || (r.face ? r.face.n : ax.z);
       this.plane = planeFrom(this.n, r.p);
       ({ u: this.u, v: this.v } = planeAxes(this.n, ax));
       this.p0 = r.p;
-      this.onFace = !!r.face;
+      this.onFace = !pn && !!r.face;
       this.n0 = this.n; this.onFace0 = this.onFace;   // the first plane, to go back to (follow)
       this.busy = true;
       this.h.tip(this.hint);
@@ -546,10 +587,7 @@ class RectTool extends ClickTool {
   }
   /** What the status line says for an arrow-key or Shift lock (modelcraft.js sayLock); null = unlocked. */
   lockText() {
-    const L = this.T.lock;
-    if (!L) return null;
-    if (L.shift || !L.kind.startsWith('axis-')) return t('m3d.tool.rect_plane_kept');
-    return t('m3d.tool.rect_plane_' + { 'axis-x': 'red', 'axis-y': 'green', 'axis-z': 'blue' }[L.kind]);
+    return planeText(this.T);
   }
   make(w, h) {
     if (Math.abs(w) <= EPS || Math.abs(h) <= EPS) return;
@@ -557,6 +595,7 @@ class RectTool extends ClickTool {
     const pts = rectPts(this.p0, this.u, this.v, w, h).map((p) => T.local(p));
     const hint = T.localDir(this.onFace || Math.abs(dot(this.n, T.axes().z)) > 0.999 ? this.n : T.towardEye(this.p0));
     this.h.model.change(t('m3d.undo.rectangle'), () => addPolygon(T.ctx().def, pts, hint), this.scope());
+    if (T.lock && !T.lock.shift) T.lock = null;
     this.reset();
     this.h.changed();
     this.h.overlay(null);
@@ -575,37 +614,51 @@ class CircleTool extends ClickTool {
   constructor(T, name) { super(T, name); this.sides = name === 'circle' ? 24 : 6; this.reset(); }
   get hint() { return this.c0 ? t('m3d.tool.click_to_set_the_radius_or') : t('m3d.tool.circle_center', { eg: this.name === 'circle' ? 24 : 6, n: this.sides }); }
   get vcbLabel() { return this.c0 ? t('m3d.vcb.radius') : t('m3d.vcb.sides'); }
+  get planeChoosable() { return true; }
   reset() { this.c0 = null; this.busy = false; this.rad = 0; }
+  lockText() { return planeText(this.T); }
   hover(ev) {
     this.lastEv = ev;
     if (!this.c0) {
       const r = this.T.snap(ev);
       this.cur = r;
-      this.h.overlay({ marker: this.marker(r), tip: r.tip });
+      const o = { marker: this.marker(r), tip: r.tip }, pn = this.T.planeDir();
+      if (pn) {   // 0.15 FX.1149: a small circle (or polygon) standing on the chosen plane, in that axis's color
+        const u = planeAxes(pn, this.T.axes()).u;
+        o.poly = ngonPts(r.p, pn, u, this.h.cam.pixelSize(r.p) * 14, this.sides); o.polyKind = this.T.planeSel.kind;
+      }
+      this.h.overlay(o);
       return;
     }
-    const r = this.T.snap(ev, { from: this.c0, plane: this.plane });
+    // 0.15 FX.1149: an arrow key after the first click changes the PLANE through the center (Shift still holds an inferred direction)
+    const pn = this.T.planeDir();
+    if (pn && Math.abs(dot(pn, this.n)) < 1 - 1e-9) { this.n = pn; this.plane = planeFrom(pn, this.c0); this.u = planeAxes(pn, this.T.axes()).u; this.onFace = false; }
+    // 0.15 FX.1148: a held direction square to the plane would leave a radius of zero: it is not used
+    const hl = this.T.lock, stale = !hl || Math.abs(dot(norm(hl.dir), this.n)) > 1 - 1e-9;
+    const r = this.T.snap(ev, { from: this.c0, plane: this.plane, free: stale });
     this.lastDir = r.dir || null; this.lastKind = r.kind;
     let q = sub(r.p, mul(this.n, dot(sub(r.p, this.c0), this.n)));
-    if (r.kind === 'face' || r.kind === 'none' || r.kind === 'ground') {
+    // 0.15 FX.1148: a point inferred on an axis square to the plane (red when the circle faces red) flattens to the center: the pointer's own place on the plane is used
+    const along = r.dir && Math.abs(dot(norm(r.dir), this.n)) > 1 - 1e-9;
+    if (r.kind === 'face' || r.kind === 'none' || r.kind === 'ground' || along) {
       const ray = this.h.cam.ray(ev.x, ev.y), g = rayPlane(ray.o, ray.d, this.plane);
       if (g && g.t > 0) q = g.p;
     }
     this.rad = dist(q, this.c0);
     if (this.rad > EPS) this.u = norm(sub(q, this.c0));
     const pts = ngonPts(this.c0, this.n, this.u, this.rad, this.sides);
-    this.h.overlay({ poly: pts, lines: [{ a: this.c0, b: q, kind: r.kind, dash: true }], marker: this.marker(r), tip: r.tip });
+    this.h.overlay({ poly: pts, polyKind: this.T.planeSel?.kind, lines: [{ a: this.c0, b: q, kind: r.kind, dash: true }], marker: this.marker(r), tip: r.tip });
     this.h.vcb(t('m3d.vcb.radius'), this.fmt(this.rad));
   }
   pickPoint(ev) {
     if (!this.c0) {
       const r = this.cur || this.T.snap(ev);
-      const ax = this.T.axes();
-      this.n = r.face ? r.face.n : ax.z;
+      const ax = this.T.axes(), pn = this.T.planeDir();   // a chosen plane beats the plane of a face under the cursor
+      this.n = pn || (r.face ? r.face.n : ax.z);
       this.plane = planeFrom(this.n, r.p);
       this.u = planeAxes(this.n, ax).u;
       this.c0 = r.p;
-      this.onFace = !!r.face;
+      this.onFace = !pn && !!r.face;
       this.busy = true;
       this.h.vcb(t('m3d.vcb.radius'), '');
       this.h.tip(this.hint);
@@ -620,6 +673,7 @@ class CircleTool extends ClickTool {
     const pts = ngonPts(this.c0, this.n, this.u, rad, this.sides).map((p) => T.local(p));
     const hint = T.localDir(this.onFace || Math.abs(dot(this.n, T.axes().z)) > 0.999 ? this.n : T.towardEye(this.c0));
     this.h.model.change(this.name === 'circle' ? t('m3d.undo.circle') : t('m3d.undo.polygon'), () => { addPolygon(T.ctx().def, pts, hint); tagCurve(T.ctx().def, pts, this.name, true); }, this.scope());
+    if (T.lock && !T.lock.shift) T.lock = null;   // 0.15 FX.1148: a hold left on never blocks the next circle
     this.reset();
     this.h.changed();
     this.h.overlay(null);
@@ -1275,7 +1329,8 @@ class PaintTool extends Tool {
       else if (ev.ctrl) fids = connected(def, [s]).filter((x) => x.t === 'f' && same(def.faces.get(x.id), col)).map((x) => x.id);
       else fids = [s.id];
     }
-    this.h.model.change(t('m3d.undo.paint'), () => { paintFaces(def, fids, c); for (const id of iids) paintInstance(def, id, c); }, [def.id]);
+    const own = wholeScope(this.h.model, def, iids);   // a shape with its own face colours takes the material as a whole
+    this.h.model.change(t('m3d.undo.paint'), (m) => { paintFaces(def, fids, c); clearOwnColors(m, own); for (const id of iids) paintInstance(def, id, c); }, [def.id, ...own]);
     this.h.changed();
     const n = fids.length + iids.length;
     const what = fids.length && iids.length ? t('m3d.tool.paint_both', { faces: fids.length, groups: iids.length }) : fids.length ? t('m3d.tool.paint_faces', { n: fids.length }) : t('m3d.tool.paint_groups', { n: iids.length });
@@ -1400,6 +1455,7 @@ class PushTool extends ClickTool {
     }
     return this.amendLast(v.v);
   }
+  canType() { const a = this.amend; return !!(a && same(a.path, this.h.path) && this.h.model.lastStep() === a.step); }
   /** Change the push just finished to distance v (same face, same direction; a minus sign turns it round). */
   amendLast(v) {
     const a = this.amend;
@@ -1559,7 +1615,7 @@ class MoveTool extends ClickTool {
     if (len(this.delta) <= EPS) { this.h.model.abort(); this.reset(); this.h.changed(); this.done(); return; }
     const copy = this.copy, delta = this.delta, src = this.h.sel.filter((s) => s.t !== 'g' && s.t !== 'd' && s.t !== 's');
     this.h.model.commit(copy ? t('m3d.undo.copy') : t('m3d.undo.move'));
-    if (copy) { this.lastCopy = { delta, src, sel: (this.result || []).map((x) => x.t + x.id).sort().join() }; this.h.setSel(this.result || []); } else this.lastCopy = null;
+    if (copy) { this.lastCopy = { delta, src, sel: (this.result || []).map((x) => x.t + x.id).sort().join(), step: this.h.model.lastStep() }; this.h.setSel(this.result || []); } else this.lastCopy = null;
     this.reset();
     this.h.overlay(null);
     this.h.changed();
@@ -1570,6 +1626,7 @@ class MoveTool extends ClickTool {
     if ((k === 'Control' || k === 'Alt') && this.p0) { this.copy = !this.copy; this.h.tip(this.hint); if (this.lastEv) this.hover(this.lastEv); return true; }
     return false;
   }
+  canType() { return !this.busy && this.T.copyIsSel(); }
   value(v) {
     if (this.p0) {
       let delta = null;
@@ -1758,7 +1815,7 @@ class RotateTool extends ClickTool {
       const src = this.h.sel.filter((s) => s.t !== 'g' && s.t !== 'd' && s.t !== 's');
       this.h.model.commit(copy ? t('m3d.undo.copy') : t('m3d.undo.rotate'));
       if (copy) {
-        this.T.lastCopy = { rot: { c: this.c, n: this.n, a: angle }, src, sel: (this.result || []).map((x) => x.t + x.id).sort().join() };
+        this.T.lastCopy = { rot: { c: this.c, n: this.n, a: angle }, src, sel: (this.result || []).map((x) => x.t + x.id).sort().join(), step: this.h.model.lastStep() };
         this.h.setSel(this.result || []);
       } else this.T.lastCopy = null;
     }
@@ -1772,6 +1829,7 @@ class RotateTool extends ClickTool {
     if ((k === 'Control' || k === 'Alt') && this.stage) { this.copy = !this.copy; this.h.tip(this.hint); if (this.stage === 2 && this.lastEv) this.hover(this.lastEv); return true; }
     return false;
   }
+  canType() { return this.stage === 0 && !!this.T.lastCopy?.rot && this.T.copyIsSel(); }
   value(v) {
     // 3x or /3 straight after a rotated copy: more copies around the same centre
     if (this.stage === 0 && this.T.lastCopy?.rot && (v.kind === 'array' || v.kind === 'divide')) return new MoveTool(this.T, 'move').value(v);
@@ -1800,7 +1858,15 @@ class ScaleTool extends ClickTool {
     return [t('m3d.tool.click_the_point_that_stays_put'), t('m3d.tool.click_a_reference_point_its_distance'), t('m3d.tool.scale_set')][this.stage];
   }
   get vcbLabel() { return t('m3d.vcb.scale'); }
-  reset() { this.stage = 0; this.busy = false; this.f = 1; this.grip = null; this.grips = this.computeGrips(); }
+  reset() { this.stage = 0; this.busy = false; this.f = 1; this.grip = null; this.zscope = null; this.refused = null; this.grips = this.computeGrips(); }
+  /** Preview a scale that honours protected zones; when one cannot be honoured the model stays and `refused` says why. */
+  previewScale(sel, m4) {
+    const c = this.h.model.context(this.h.path);
+    this.zscope ||= c ? zoneScope(this.h.model, c.def, sel) : null;
+    let why = null;
+    this.h.model.preview((m) => { try { scaleSel(m, m.context(this.h.path).def, sel, m4); } catch (e) { why = e.message; throw e; } }, this.zscope);
+    this.refused = why;
+  }
   /** 0.4 M16: grips on the selection's box, in the open group's own axes: [{p (local), anchor (local), center, mask [x, y, z]}]. */
   computeGrips() {
     const sel = this.h.sel.filter((s) => s.t === 'e' || s.t === 'f' || s.t === 'i');
@@ -1842,7 +1908,7 @@ class ScaleTool extends ClickTool {
     const S = [fs[0], 0, 0, 0, 0, fs[1], 0, 0, 0, 0, fs[2], 0, 0, 0, 0, 1];
     const m4 = mmul(translation(a), mmul(S, translation(mul(a, -1))));
     this.fs = fs;
-    this.h.model.preview((m) => transformSel(m.context(this.h.path).def, sel, m4), this.scope());
+    this.previewScale(sel, m4);
     this.h.changed();
     this.h.vcb(t('m3d.vcb.scale'), fs.map((x) => String(+x.toFixed(4))).join(', '));
   }
@@ -1883,7 +1949,7 @@ class ScaleTool extends ClickTool {
     this.f = f;
     const T = this.T, sel = this.h.sel.filter((s) => s.t !== 'g' && s.t !== 'd' && s.t !== 's');
     const m4 = scaling(f, T.local(this.base));
-    this.h.model.preview((m) => transformSel(m.context(this.h.path).def, sel, m4), this.scope());
+    this.previewScale(sel, m4);
     this.h.changed();
     this.h.vcb(t('m3d.vcb.scale'), String(+f.toFixed(4)));
   }
@@ -1947,12 +2013,14 @@ class ScaleTool extends ClickTool {
     this.lastEv = ev;
   }
   finishAxes() {
-    if (this.fs.every((x) => Math.abs(x - 1) < 1e-9)) this.h.model.abort(); else this.h.model.commit(t('m3d.undo.scale'));
+    if (this.refused) this.h.print(this.refused);
+    if (this.refused || this.fs.every((x) => Math.abs(x - 1) < 1e-9)) this.h.model.abort(); else this.h.model.commit(t('m3d.undo.scale'));
     this.reset(); this.h.overlay(null); this.h.changed(); this.h.tip(this.hint);
     if (this.lastEv) this.hover(this.lastEv);
   }
   finish() {
-    if (Math.abs(this.f - 1) < 1e-9) this.h.model.abort(); else this.h.model.commit(t('m3d.undo.scale'));
+    if (this.refused) this.h.print(this.refused);
+    if (this.refused || Math.abs(this.f - 1) < 1e-9) this.h.model.abort(); else this.h.model.commit(t('m3d.undo.scale'));
     this.reset();
     this.h.overlay(null);
     this.h.changed();
@@ -2272,6 +2340,7 @@ class DimTool extends ClickTool {
     return [t(this.last !== null ? 'm3d.tool.dim_start_resize' : 'm3d.tool.dim_start'),
       t('m3d.tool.click_the_second_corner'), t('m3d.tool.move_to_place_the_dimension_line')][this.stage];
   }
+  canType() { return (this.stage === 0 || this.stage === 3) && this.last !== null && this.h.model.dims.has(this.last); }
   get vcbLabel() {
     if (this.stage === 3) return t(this.rad.kind === 'dia' ? 'm3d.vcb.diameter' : 'm3d.vcb.radius');
     if (this.stage === 4) return t('m3d.vcb.radius');
@@ -2722,7 +2791,9 @@ function standHere(T, h, d, r) {
 class PlaceTool extends ClickTool {
   // arg: a definition id, or {defId, align: true} to lay the copy on the face under the pointer (0.4 M11: 3D text) —
   // its blue along the face's normal, its red level (or along red on a level face)
-  constructor(T, name, arg) { super(T, name); this.defId = arg && typeof arg === 'object' ? arg.defId : arg; this.align = !!(arg && arg.align); this.hintText = arg && arg.hint; this.preview(); }
+  constructor(T, name, arg) { super(T, name); this.defId = arg && typeof arg === 'object' ? arg.defId : arg; this.align = !!(arg && arg.align); this.hintText = arg && arg.hint; this.sizing = !!(arg && arg.size); this.discard = arg && arg.discard; this.first = null; this.preview(); }
+  // FX.1192: a shape picked and then dropped with Esc (or another tool) without placing it takes its own step back: no undo step, no unsaved mark
+  cancel() { this.first = null; if (this.discard) { const d = this.discard; this.discard = null; d(); } super.cancel(); }
   get hint() { return previewHint(this.hintText ? this.hintText() : t('m3d.tool.click_where_the_component_goes_its'), this.pv); }
   /** The component as it is carried (made again only when the model has changed). */
   preview() {
@@ -2755,16 +2826,49 @@ class PlaceTool extends ClickTool {
     x = norm(x);
     return [x, cross(z, x), z];
   }
+  /** Sizing placement (Make shapes): first corner (or press) then the opposite corner on the same plane. The footprint is the rectangle between them, the height its shorter side. → matrix in the open context, or null. */
+  sizedM(ev) {
+    const f = this.first, T = this.T, d = this.h.model.def(this.defId), bb = d && this.h.model.defBBox(d);
+    if (!f || !bb) return null;
+    const A = this.frameAt(f.r), pl = planeFrom(A[2], f.r.p), sr = T.snap(ev, { from: f.r.p, plane: pl, free: true });   // snaps to points and edges on the way, as the Rectangle tool does
+    let qw = sub(sr.p, mul(A[2], dot(sub(sr.p, f.r.p), A[2])));
+    if (sr.kind === 'face' || sr.kind === 'none' || sr.kind === 'ground' || sr.kind === 'plane') {
+      const ray = this.h.cam.ray(ev.x, ev.y), g = rayPlane(ray.o, ray.d, pl);
+      if (g && g.t > 0) qw = g.p;
+    }
+    const p0 = T.local(f.r.p), q = T.local(qw), M0 = f.M0;
+    let dx = dot(sub(q, p0), [M0[0], M0[1], M0[2]]), dy = dot(sub(q, p0), [M0[4], M0[5], M0[6]]);
+    // Shift: equal sides (a square, circle or cube). Ctrl: the first click is the centre.
+    if (ev.shift) { const k = Math.max(Math.abs(dx), Math.abs(dy)); dx = (dx < 0 ? -k : k); dy = (dy < 0 ? -k : k); }
+    const half = ev.ctrl ? 1 : 0.5;
+    if (Math.hypot(dx, dy) < 0.004) return M0;
+    const ex = bb.max[0] - bb.min[0], ey = bb.max[1] - bb.min[1], ez = bb.max[2] - bb.min[2];
+    if (!(ex > 1e-9 && ey > 1e-9 && ez > 1e-9)) return M0;
+    const w = Math.abs(dx) * (ev.ctrl ? 2 : 1), h = Math.abs(dy) * (ev.ctrl ? 2 : 1);
+    const S = [w / ex, 0, 0, 0, 0, h / ey, 0, 0, 0, 0, Math.min(w, h) / ez, 0, 0, 0, 0, 1];
+    return mmul(M0, mmul(translation(ev.ctrl ? [0, 0, 0] : [dx * half, dy * half, 0]), S));
+  }
   hover(ev) {
     const r = this.T.snap(ev);
     this.cur = r;
+    if (this.first) {
+      const M = this.sizedM(ev) || this.first.M0, pv = this.preview(), m = mmul(this.T.ctx().m, M);
+      this.h.overlay({ ghost: pv && pv.mode !== 'box' ? { pv, m } : null, lines: boxLines(this.pvBox || (this.h.model.def(this.defId) && this.h.model.defBBox(this.h.model.def(this.defId))), m), marker: this.marker(r), tip: r.tip });
+      return;
+    }
     const pv = this.preview(), m = mmul(this.T.ctx().m, this.matrixAt(r));
     const on = standHere(this.T, this.h, this.h.model.def(this.defId), r);
     this.h.overlay({ ghost: pv && pv.mode !== 'box' ? { pv, m } : null, lines: boxLines(this.pvBox, m), marker: this.marker(r), tip: on ? t('m3d.tool.stands_on_face') : r.tip });
   }
   pickPoint(ev) {
     const r = this.cur || this.T.snap(ev), T = this.T, model = this.h.model;
-    let M = this.matrixAt(r), fit = null;
+    if (this.sizing && !this.first && !standHere(T, this.h, model.def(this.defId), r)) {
+      this.first = { r, M0: this.matrixAt(r) }; this.busy = true;
+      this.h.print(t('app.beginner.where2'));
+      return;
+    }
+    let M = this.first ? (this.sizedM(ev) || this.first.M0) : this.matrixAt(r), fit = null;
+    this.first = null; this.busy = false;
     // 0.14 MW.518 Fit to the face: a component made to stretch takes the flat face's size less its margin
     const on = standHere(T, this.h, model.def(this.defId), r);
     if (on && on.st.fit) {
@@ -2776,6 +2880,7 @@ class PlaceTool extends ClickTool {
         else this.h.print(t('m3d.tool.stands_fit_small'));
       } else this.h.print(t('m3d.tool.stands_fit_no'));
     }
+    this.discard = null;
     const iid = model.change(t('m3d.tool.place_component'), (m) => {
       if (!fit) return m.place(m.context(this.h.path).def, this.defId, M);
       const nd = stretchDef(m, fit.src, fit.size, m.uniqueName(fit.src.name.replace(/#\d+$/, '')));

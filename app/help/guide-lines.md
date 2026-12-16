@@ -21,7 +21,7 @@ A guide line is an endless line on the plan. It is not a wall, a grid line or a 
    - **At an angle**: type the angle in degrees from the plan's X axis, then click a point.
    - **Parallel**: type the **Distance**, then click a wall (the distance is from its face) or an existing guide line, on the side where you want the new one. Click again for the next one the same distance further out. Press {{key:Esc}} to start over with another wall.
    - **Bisector of two lines**: click two lines (a wall, a grid line or a guide line). The guide through their crossing that halves the angle is made, on the side of your second click: for two walls meeting at 60 degrees, the guide at 30 degrees through the corner. Two parallel lines give the middle line between them. Two clicks on the same line make nothing and say so. It works in sections and elevations too (click two of the view's guide lines).
-   - **Circle (center and radius)**: click the center, then click a point on the rim, or type the **Radius** in the bar and press {{key:Enter}}. A circle guide is for plans only; it is not drawn in sections or elevations.
+   - **Circle (center and radius)**: click the center, then click a point on the rim, or type the **Radius** in the bar and press {{key:Enter}}. In a section or an elevation the same way is in the view's row (see below).
 3. **Belongs to**: **This level** (the default) or **The model**. A guide of the model shows on every level at the same X and Y. A guide of a level shows on that level only.
 
 ## Snap to them
@@ -38,7 +38,7 @@ A circle guide is snapped to like a line: the nearest point on its rim, its cent
 
 ## In a section or an elevation
 
-Open the view, choose {{ui:Guide line}} in its toolbar and pick the way in the row under it: **Level** (click a height), **Upright** (click a point along the view), **Through two points** or **At an angle**. The guide belongs to that view and is kept with the file. A level guide catches a window's sill and top as it is dragged, a level line, a dimension's points and a wall drawn in a section; an upright guide catches a window's or a wall's sides. The same **Snap to guides** switch as in the plan turns this on and off.
+Open the view, choose {{ui:Guide line}} in its toolbar and pick the way in the row under it: **Level** (click a height), **Upright** (click a point along the view), **Through two points**, **At an angle**, **Bisector of two lines** or **Circle (center and radius)**. For a circle click the center, then a point on the rim, or type the **Radius** and press {{key:Enter}}; it is a circle of that view (the center's height is kept in the file's own millimeters), tools in the view snap to its rim, its center and where it crosses a guide line, and **Move or turn** drags its square (center) and the circle on its rim (radius). The guide belongs to that view and is kept with the file. A level guide catches a window's sill and top as it is dragged, a level line, a dimension's points and a wall drawn in a section; an upright guide catches a window's or a wall's sides. The same **Snap to guides** switch as in the plan turns this on and off.
 
 A guide you made on the plan with **The model** shows in every section and elevation as an upright line where it crosses the view's line (in an elevation, the line through the plan's origin along the view). It is shown only: change it on the plan. **Delete guides in this view** asks with the count; one {{ui:Undo}} brings them back.
 
@@ -68,6 +68,6 @@ The guide lines are saved with the file as one property set of the project, and 
 
 ## What is not here yet
 
-Printing guides on request, an assistant tool for guides, guides of a view in a linked model, arcs and splines as guides, circle guides in sections and elevations, and guides on a level work plane seen from a view are not built.
+Printing guides on request, an assistant tool for guides, guides of a view in a linked model, arcs and splines as guides, and guides on a level work plane seen from a view are not built.
 
 See also [Work plane](topic:work-plane), [Model lines and text](topic:model-lines-and-text) and [Draw walls](topic:draw-walls).

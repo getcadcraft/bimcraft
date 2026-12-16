@@ -103,6 +103,7 @@ export function mountPropsPanel(ctx) {
       libraryBlock(id, p),
       weldBlock(id, p),
       cutPriorityBlock({ editor: () => ST.editor, id, cls: p.cls, afterEdit, status }),   // 0.14 MW.495
+      window.bimcraftViewDisplay?.propsBlock(p.guid, p.cls) || null,   // MW.486: This view: halftone or see-through
       el('p', { className: 'bc-edit-hint' }, t('prop.edit.hint')),
       ctx.copyAllBar(p, ST.ifcName),
       grid ? grid.node : basics, ...sets].filter(Boolean));

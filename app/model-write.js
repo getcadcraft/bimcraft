@@ -27,6 +27,8 @@
  * runs the same function again, and the functions name elements by GlobalId, never by expressID.
  */
 import { IfcPlacer, undoJournal } from './ifc-place.js';
+import { isTilted, turnOf, rotZ } from './face-host.js';   // MW.637
+const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 import { ids, val, inv4, mul4, deleteLine } from './ifc-util.js';
 import { PIN_PSET, isPinned, pinGuard } from './pin-core.js';
 
@@ -134,9 +136,35 @@ export class ModelWriter extends IfcPlacer {
   movePlacement(lp, x, y, z, angDeg) {
     const line = this.touch(lp);
     const old = line.RelativePlacement?.value;
-    line.RelativePlacement = this.H(this.axis3(x, y, z, angDeg));
+    const tilt = old ? this.tiltOf(old) : null;   // MW.637: a face-hosted item keeps its tilt; angDeg turns it about the vertical
+    line.RelativePlacement = this.H(tilt ? this.axisTilted(x, y, z, angDeg, tilt) : this.axis3(x, y, z, angDeg));
     this.write(line);
     if (old) this.dropTree(old);
+  }
+
+  /** MW.637: a tilted item moved and turned by `dturn` degrees about its own Z (the face's normal); Z stays as it was. */
+  movePlacementAbout(lp, x, y, z, dturn) {
+    const line = this.touch(lp), old = line.RelativePlacement?.value, tilt = old ? this.tiltOf(old) : null;
+    if (!tilt) { this.movePlacement(lp, x, y, z, 0); return; }
+    const n = tilt.z.map((c, i) => c / (Math.hypot(...tilt.z) || 1)), c = Math.cos(dturn * D2R), s = Math.sin(dturn * D2R), k = cross3(n, tilt.x);
+    const rx = tilt.x.map((v, i) => round(v * c + k[i] * s, 9));
+    const loc = this.point3(round(this.u(x)), round(this.u(y)), round(this.u(z)));
+    line.RelativePlacement = this.H(this.make('IFCAXIS2PLACEMENT3D', this.H(loc), this.H(this.dir(...tilt.z)), this.H(this.dir(...rx))));
+    this.write(line);
+    if (old) this.dropTree(old);
+  }
+
+  /** MW.637: { x, z } of an IfcAxis2Placement3D whose Z is not straight up, else null. */
+  tiltOf(axisId) {
+    const a = this.api.GetLine(this.mid, axisId, false);
+    const read = (h) => (h ? (this.api.GetLine(this.mid, h.value, false)?.DirectionRatios || []).map((c) => Number(val(c)) || 0) : null);
+    const z = read(a?.Axis);
+    return z && z.length === 3 && isTilted(z) ? { x: read(a.RefDirection) || [1, 0, 0], z } : null;
+  }
+  axisTilted(x, y, z, angDeg, tilt) {
+    const d = (angDeg || 0) - turnOf(tilt.x, cross3(tilt.z, tilt.x)), rd = (v) => rotZ(v, d).map((c) => round(c, 9));
+    const loc = this.point3(round(this.u(x)), round(this.u(y)), round(this.u(z)));
+    return this.make('IFCAXIS2PLACEMENT3D', this.H(loc), this.H(this.dir(...rd(tilt.z))), this.H(this.dir(...rd(tilt.x))));
   }
 
   // ---- geometry (mm in) ----

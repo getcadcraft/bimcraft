@@ -8,15 +8,18 @@
  *   dimWall     click a wall, click on the side the chain goes (its ends, door and window edges, and the overall length)
  *   dimAngle    click two walls (or three points), click where the arc goes
  *   spot        click a point
+ *   annoSymbol  choose one of your annotation symbols and its angle in the options row, click where it goes (MW.748)
  *   noteText    click where the text starts, type it
  *   noteLeader  click what it points at, click where the text starts, type it
  * Each end picks up what is under the pointer and remembers it: a door or window edge, a wall face or end, a column, a grid line.
  */
+import { itemHidden } from './design-options.js';   // MW.286
 import { el } from './ui-util.js';
 import { spellable } from './spelling.js';   // MW.404
 import { isDraftingId } from './drafting-views.js';   // MW.236
 import { ModelWriter } from './model-write.js';
 import { WALL_REFERENCES, referencePoint } from './wall-dimensions.js';
+import { wallFaces, faceLabel } from './wall-faces.js';   // FX.1266: Tab steps through the faces of the wall under the pointer
 import { wallGeom } from './model-arcs.js';
 import { locationOffset } from './model-walls.js';
 import { fmtLen, parseLen, parseTyped, UNITS } from './model-units.js';
@@ -31,8 +34,9 @@ import {
   fmtDeg, fmtSpot,
 } from './plan-annos.js';
 import { markFrame, markText, markRef, refGuid, offsetOf, defaultOffset, defaultShape, markExample, markTargets, markSpecs, markClashes, markNudge, markAllPlan, markSrcOf, srcFor, longestPiece, isRun, MARK_SHAPES, MARK_OF, SERVICE_OF, SERVICE_SRC } from './plan-marks.js';   // MW.85
+import { symbolFamilies, symbolLookup } from './anno-symbols.js';   // MW.748
 
-const TOOLS = ['dimPts', 'dimChain', 'dimWall', 'dimAngle', 'spot', 'noteText', 'noteLeader', 'tagMark', 'tagLike', 'tagAll'];
+const TOOLS = ['dimPts', 'dimChain', 'dimWall', 'dimAngle', 'spot', 'noteText', 'noteLeader', 'tagMark', 'tagLike', 'tagAll', 'tagTread', 'annoSymbol'];
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
 const len = (a) => Math.hypot(a[0], a[1]);
 const unit = (a) => { const l = len(a); return l > 1e-9 ? [a[0] / l, a[1] / l] : null; };
@@ -44,14 +48,14 @@ const SNAP_OF = { wallend: 'end', wallface: 'on', openedge: 'edge', opencentre: 
 export function mountPlanAnnos(modelUi) {
   let A, items = [];
   const ctxCache = new Map();
-  const opt = { axis: 'aligned', ref: 'auto', overall: true, openings: true, spotZ: 0, spotRel: false, prefix: '', suffix: '', side: 1, markShape: 'auto', markSrc: 'mark', markLeader: true, allDoor: true, allWindow: true, allWall: true, allWallSrc: 'core', allDuct: false, allPipe: false, allTerminal: false, allFixture: false, allEquipment: false, allScope: 'view', allMinRun: 600, ...savedAll() };
+  const opt = { axis: 'aligned', ref: 'auto', overall: true, openings: true, spotZ: 0, spotRel: false, prefix: '', suffix: '', side: 1, markShape: 'auto', markSrc: 'mark', markLeader: true, treadGoing: true, treadRise: true, allDoor: true, allWindow: true, allWall: true, allWallSrc: 'core', allDuct: false, allPipe: false, allTerminal: false, allFixture: false, allEquipment: false, allScope: 'view', allMinRun: 600, symFamily: '', symRot: 0, ...savedAll() };
   // MW.85: Tag like this one: the example mark, the ticks, the scope; `over` = places Nudge chose (element guid -> offset)
   const tm = { example: null, like: { place: true, leader: true, shape: true, text: true, scope: 'view', replace: false }, over: new Map() };
   let st = null;   // the tool's pending picks
   /** MW.607: the ticked kinds, the scope and the shortest run to tag are remembered between visits (this browser only). */
   function savedAll() { try { const v = JSON.parse(localStorage.getItem('bimcraft.tagall') || 'null'); return v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k, x]) => /^all(Door|Window|Wall|Duct|Pipe|Terminal|Fixture|Equipment)$/.test(k) ? typeof x === 'boolean' : k === 'allScope' ? x === 'view' || x === 'selection' : k === 'allMinRun' && Number.isFinite(x) && x >= 0)) : {}; } catch (e) { return {}; } }
   const keepAll = () => { try { localStorage.setItem('bimcraft.tagall', JSON.stringify(Object.fromEntries(Object.entries(opt).filter(([k]) => /^all(Door|Window|Wall|Duct|Pipe|Terminal|Fixture|Equipment|Scope|MinRun)$/.test(k))))); } catch (e) { /* not kept */ } };
-  const resetSt = () => { st = { refs: [], phase: 'points', wall: null, angle: [], pts: [], hover: null, at: null, tip: null, drag: null }; };
+  const resetSt = () => { st = { refs: [], phase: 'points', wall: null, angle: [], pts: [], hover: null, at: null, tip: null, drag: null, tab: null }; };   // tab: { wall, idx } while Tab chose a face
   resetSt();
   const t = (k, v) => A.t('annos.' + k, v), L = (mm) => fmtLen(mm, A.units());
   const level = () => A.S.data?.levels.find((l) => l.id === A.S.level);
@@ -60,7 +64,7 @@ export function mountPlanAnnos(modelUi) {
   const ratio = () => A.viewRange?.()?.scale || planSymbolScale(A.units());
   const onDraft = () => isDraftingId(A.S.callout);   // MW.236: a drafting view has no model to pick: every point is a free one
   const ctxFor = (storey) => {
-    if (onDraft()) return { storey, walls: [], openings: [], levels: A.S.data?.levels || [], columns: [], grids: [] };
+    if (onDraft()) return { storey, walls: [], openings: [], levels: A.S.data?.levels || [], columns: [], grids: [], symbolGeom: symbolLookup(writer()) };
     if (!ctxCache.has(storey)) {
       const w = writer(), D = A.S.data;
       ctxCache.set(storey, w && D ? { storey, walls: D.walls || [], openings: D.openings || [], levels: D.levels || [], ...extraContext(w, storey) } : { storey, walls: [], openings: [], levels: [], columns: [], grids: [] });
@@ -69,13 +73,61 @@ export function mountPlanAnnos(modelUi) {
   };
   const hiddenClass = () => [...(A.viewRange()?.hiddenClasses || [])].some((c) => c.toLowerCase() === 'ifcannotation');
   const specOf = (d) => { const { id, guid, storey, geometry, issue, ...spec } = d; return spec; };
-  const resave = (d, patch, label) => A.commit(savePlanAnno({ ...specOf(d), ...patch, guid: d.guid, level: level().guid }), { label: label || t('title.' + d.kind), verb: A.t('model.verb.changed') });
+  // MW.748: the reload after a change keeps only picks the 3D view knows, and an annotation is lines in the plan: pick it again after it
+  let repick = null;
+  const resave = (d, patch, label) => (repick = d.kind === 'symbol' ? [A.kb() + d.id] : null, A.commit(savePlanAnno({ ...specOf(d), ...patch, guid: d.guid, level: level().guid }), { label: label || t('title.' + d.kind), verb: A.t('model.verb.changed') }));
   const geomOf = (rec, extra = {}) => annoGeometry({ ...rec, storey: rec.storey ?? A.S.level }, ctxFor(rec.storey ?? A.S.level), { ratio: ratio(), units: A.units(), fmt: L, turn: activeTurn(), ...extra });
 
   // ---------------------------------------------------------------------------------------------------------- what is under the pointer
   const wallsHere = () => (onDraft() ? [] : (A.S.data?.walls || []).filter((w) => w.storey === A.S.level));
   const refsFor = () => (opt.ref === 'auto' ? REFS_AUTO : [opt.ref]);
   const label = (kind, extra) => t('pick.' + kind, extra);
+  /** FX.1266: the wall whose body the pointer is over → { wall, s (0..1 along it), L } | null */
+  function wallUnder(p, ctx, level0, tol) {
+    let best = null;
+    for (const w of wallsHere()) {
+      let g; try { g = wallGeom(w); } catch (err) { continue; }
+      const s = Math.max(0, Math.min(1, g.param(p).s / g.L)), q = referencePoint({ wall: w.guid, reference: 'center', station: s }, ctx.walls, level0);
+      if (!q) continue;
+      const d = len(sub(q, p));
+      if (d <= w.t / 2 + tol && (!best || d < best.d)) best = { wall: w, s, L: g.L, d };
+    }
+    return best;
+  }
+  /** The face Tab chose, at the pointer: a corner of the wall when the pointer is at an end, else the point of that face nearest the pointer. */
+  function tabPick(p, ctx, level0, tol) {
+    const u = wallUnder(p, ctx, level0, tol);
+    if (!u || u.wall.guid !== st.tab.wall) return null;
+    const f = wallFaces(u.wall)[st.tab.idx];
+    if (!f) return null;
+    const end = u.s * u.L <= tol ? 0 : (1 - u.s) * u.L <= tol ? 1 : null, station = end === null ? u.s : end;
+    const R = { k: 'w', wall: u.wall.guid, reference: f.reference, station }, q = referencePoint(R, ctx.walls, level0);
+    return q ? { ref: R, p: q, kind: end === null ? 'wallface' : 'wallend', snapKind: end === null ? 'on' : 'end', d: 0, pri: 0, reference: f.reference, tabbed: true, wallRow: u.wall } : null;
+  }
+  /** Tab / Shift+Tab: the next face of the wall under the pointer; returns false when no wall with two faces or more is there. */
+  function stepFace(dir) {
+    const p = st.at;
+    if (!p || st.phase !== 'points') return false;
+    const ctx = ctxFor(A.S.level), tol = A.pv().pxToMm(12), u = wallUnder(p, ctx, A.S.level, tol), faces = u ? wallFaces(u.wall) : [];
+    if (faces.length < 2) return false;
+    let i = st.tab && st.tab.wall === u.wall.guid ? st.tab.idx : -1;
+    if (i < 0) {   // start from the face now picked, else from the one nearest the pointer
+      const cur = pickAt(p, null, { free: false });
+      i = cur?.ref?.k === 'w' && cur.ref.wall === u.wall.guid ? faces.findIndex((f) => f.reference === cur.ref.reference) : -1;
+      if (i < 0) { let dm = Infinity; faces.forEach((f, j) => { const q = referencePoint({ wall: u.wall.guid, reference: f.reference, station: u.s }, ctx.walls, A.S.level), d = q ? len(sub(q, p)) : Infinity; if (d < dm) { dm = d; i = j; } }); }
+    }
+    i = (Math.max(i, 0) + dir + faces.length) % faces.length;
+    st.tab = { wall: u.wall.guid, idx: i };
+    A.host.status(t('pick.tabface', { face: faceLabel(A.t, u.wall, faces[i].reference), i: i + 1, n: faces.length }));
+    A.drawOverlay();
+    return true;
+  }
+  /** The face drawn along the whole wall, so the person sees which one Tab is on. */
+  function faceLine(wall, reference) {
+    const out = [];
+    try { const n = wall.bulge ? 32 : 1; for (let i = 0; i < n; i++) { const a = referencePoint({ wall: wall.guid, reference, station: i / n }, [wall]), b = referencePoint({ wall: wall.guid, reference, station: (i + 1) / n }, [wall]); if (a && b) out.push([...a, ...b]); } } catch (err) { /* none */ }
+    return out;
+  }
   /** The best thing at p: { ref, p, kind } — features (an edge, an end, a centre) before lines, lines before a free point. */
   function pickAt(p, e, { free = true } = {}) {
     const ctx = ctxFor(A.S.level), pv = A.pv(), tol = pv.pxToMm(12), level0 = A.S.level;
@@ -87,6 +139,7 @@ export function mountPlanAnnos(modelUi) {
       if (!best || pri < best.pri || (pri === best.pri && d < best.d)) best = { ref, p: q, kind, snapKind: SNAP_OF[kind] || 'end', d, pri, ...extra };
     };
     const near = (w) => { const m = w.t / 2 + tol; return p[0] >= Math.min(w.a[0], w.b[0]) - m - Math.abs(w.bulge || 0) * len(sub(w.b, w.a)) && p[0] <= Math.max(w.a[0], w.b[0]) + m + Math.abs(w.bulge || 0) * len(sub(w.b, w.a)) && p[1] >= Math.min(w.a[1], w.b[1]) - m - Math.abs(w.bulge || 0) * len(sub(w.b, w.a)) && p[1] <= Math.max(w.a[1], w.b[1]) + m + Math.abs(w.bulge || 0) * len(sub(w.b, w.a)); };
+    if (st.tab) { const r = tabPick(p, ctx, level0, tol); if (r) return r; st.tab = null; }
     const walls = wallsHere();
     for (const w of walls) {
       if (!near(w)) continue;
@@ -125,7 +178,7 @@ export function mountPlanAnnos(modelUi) {
     return { ref: { k: 'p', p: [Math.round(q[0] * 100) / 100, Math.round(q[1] * 100) / 100] }, p: q, kind: 'free', snapKind: sn?.kind || 'free', d: 0, pri: 3 };
   }
   const withCache = (r) => ({ ...r.ref, ...(r.ref.k === 'p' ? {} : { c: r.p.map((v) => Math.round(v * 100) / 100) }) });
-  const hudText = (r) => label(r.kind, { ref: r.reference ? A.t('dimension.ref.' + r.reference.toLowerCase()) : '', tag: r.tag || r.tags || '', what: r.open ? t('open.' + r.open) : '' });
+  const hudText = (r) => label(r.kind, { ref: r.reference ? faceLabel(A.t, wallsHere().find((w) => w.guid === r.ref?.wall), r.reference) : '', tag: r.tag || r.tags || '', what: r.open ? t('open.' + r.open) : '' });
   const wallAt = (p) => {
     const tol = A.pv().pxToMm(12);
     let best = null;
@@ -204,7 +257,14 @@ export function mountPlanAnnos(modelUi) {
       const r = pickAt(p, e);
       const last = st.refs[st.refs.length - 1], lp = last ? refPoint(last, ctxFor(A.S.level), A.S.level)?.p : null;
       if (lp && len(sub(lp, r.p)) < 0.5) { if (tool === 'dimChain' && st.refs.length >= 2) endPoints(); return; }   // the second click of a double click
-      st.refs.push(withCache(r));
+      {   // FX.1266: two faces of one wall in an Aligned dimension are measured square to the wall (from the same place along it), as its thickness or its core
+        const f = st.refs[0];
+        if (tool === 'dimPts' && st.refs.length === 1 && opt.axis === 'aligned' && f?.k === 'w' && r.ref.k === 'w' && f.wall === r.ref.wall && f.reference !== r.ref.reference) {
+          const R = { ...r.ref, station: f.station }, q = referencePoint(R, ctxFor(A.S.level).walls, A.S.level);
+          if (q) { r.ref = R; r.p = q; }
+        }
+      }
+      st.refs.push(withCache(r)); st.tab = null;
       if (tool === 'dimPts' && st.refs.length === 2) {
         const g = geomOf({ ...pseudo(), offset: 0 });
         if (!g) { st.refs.pop(); A.host.status(t('coincident'), true); return; }
@@ -224,8 +284,15 @@ export function mountPlanAnnos(modelUi) {
       commitRec({ kind: 'spot', ...base(), ref: withCache(r), z: opt.spotZ, rel: opt.spotRel, prefix: opt.prefix, suffix: opt.suffix, side: opt.side }, 'spot');
       return;
     }
+    if (tool === 'annoSymbol') {
+      symbolChoices();
+      if (!opt.symFamily) { A.host.status(t('symbol.make'), true); return; }
+      commitRec({ kind: 'symbol', ...base(), p: A.snapAt(p, e)?.p || p, rot: opt.symRot, family: opt.symFamily }, 'symbol');
+      return;
+    }
     if (tool === 'tagMark') { tagClick(p); return; }
     if (tool === 'tagLike') { likeClick(p); return; }
+    if (tool === 'tagTread') { treadClick(p); return; }   // MW.601
     if (tool === 'tagAll') return;   // the panel's button does the work
     if (tool === 'noteText') { const q = A.snapAt(p, e)?.p || p; askText('', (txt) => { if (txt) commitRec({ kind: 'text', ...base(), p: q, text: txt, rot: 0 }, 'text'); }); return; }
     if (tool === 'noteLeader') {
@@ -285,6 +352,24 @@ export function mountPlanAnnos(modelUi) {
     if (taggedBy(e.guid)) { A.host.status(t('mark.already'), true); return; }
     commitRec(newMarkSpec(e), 'mark');
   }
+  // MW.601: a tag on one stair tread. The step under p: a stair of this level first, else one that shows here from another.
+  function treadAt(p) {
+    const inside = (poly) => { let on = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) on = !on; } return on; };
+    const hits = [], up = (ctxFor(A.S.level).levels || []).slice().sort((x, y) => x.elevation - y.elevation), at = up.findIndex((l) => l.id === A.S.level), below = at > 0 ? up[at - 1].id : null;
+    for (const S of (ctxFor(A.S.level).stairs || []).filter((x) => x.storey === A.S.level || x.storey === below)) for (const st of S.steps) if (st.poly && inside(st.poly)) hits.push({ stair: S, step: st });
+    return hits.find((h) => h.stair.storey === A.S.level) || hits[0] || null;
+  }
+  const treadMarkOf = (stair, step) => marksHere().find((m) => m.of === 'step' && m.ref.el === stair && m.ref.step === step) || null;
+  function treadClick(p) {
+    const hit = treadAt(p);
+    if (!hit) { A.host.status(A.t('stairno.pick'), true); return; }
+    const rec = { kind: 'mark', ...base(), of: 'step', ref: { k: 's', el: hit.stair.guid, step: hit.step.k }, at: [0, 0], src: 'mark', shape: opt.markShape === 'auto' ? 'none' : opt.markShape, going: opt.treadGoing, rise: opt.treadRise, leader: opt.treadGoing || opt.treadRise || opt.markLeader, offset: [0, 0] };
+    const f = markFrame({ ...rec, storey: A.S.level }, ctxFor(A.S.level));
+    if (!f) return;
+    rec.at = f.C.slice(); rec.offset = defaultOffset(f, ratio());
+    const old = treadMarkOf(hit.stair.guid, hit.step.k);
+    commitRec(old ? { ...rec, guid: old.guid, offset: old.offset } : rec, 'mark');
+  }
   const selGuids = () => {
     const keys = new Set(A.selectedKeys()), ctx = ctxFor(A.S.level), out = new Set();
     for (const o of ctx.openings) if (keys.has(A.kb() + o.id)) out.add(o.guid);
@@ -314,7 +399,7 @@ export function mountPlanAnnos(modelUi) {
       for (const s of g.pick) { const a = [s[0], s[1]], b = [s[2], s[3]], ab = sub(b, a), l2 = dot(ab, ab) || 1, u = Math.max(0, Math.min(1, dot(sub(p, a), ab) / l2)); if (len(sub(p, [a[0] + ab[0] * u, a[1] + ab[1] * u])) <= tol) { hit = d; break; } }
       if (hit) break;
     }
-    if (!hit) { A.host.status(t(tm.example ? 'like.pickmark' : 'like.untagged'), true); return; }
+    if (!hit || hit.of === 'step') { A.host.status(t(tm.example ? 'like.pickmark' : 'like.untagged'), true); return; }
     tm.example = hit; tm.over.clear(); A.host.status(t('like.picked', { text: markText(hit, markFrame({ ...hit, storey: A.S.level }, ctxFor(A.S.level))) }));
     likeInfo();
   }
@@ -420,6 +505,11 @@ export function mountPlanAnnos(modelUi) {
       }
       return;
     }
+    if (tool === 'annoSymbol') {
+      if (st.at && opt.symFamily) { const g = geomOf({ kind: 'symbol', ...base(), p: A.snapAt(st.at, null)?.p || st.at, rot: opt.symRot, family: opt.symFamily }); if (g) (o.annos ||= []).push({ prims: g.prims }); }
+      return;
+    }
+    if (tool === 'tagTread') { const h = st.at && treadAt(st.at); if (h) o.hud = { p: st.at, text: A.t('stairno.hud', { n: h.step.k }) }; return; }
     if (tool === 'tagMark') { if (st.at) { const e = elementAt(st.at); if (e) { o.points.push(e.frame.C); o.hud = { p: e.frame.C, text: taggedBy(e.guid) ? t('mark.already') : t('mark.hud.' + e.of) }; } } return; }
     if (!TOOLS.includes(tool)) return;
     const ctx = ctxFor(A.S.level);
@@ -437,7 +527,12 @@ export function mountPlanAnnos(modelUi) {
       }
       if (tool !== 'dimAngle' || st.phase !== 'place') {
         const r = pickAt(at, null);
-        if (r) { o.snap = { p: r.p, kind: r.snapKind || 'free' }; o.hud = { p: r.p, text: hudText(r) }; }
+        if (r) {
+          o.snap = { p: r.p, kind: r.snapKind || 'free' };
+          const wr = r.ref?.k === 'w' ? wallsHere().find((w) => w.guid === r.ref.wall) : null;
+          o.hud = { p: r.p, text: hudText(r) + (wr && !st.tab && r.kind === 'wallface' && wallFaces(wr).length > 3 ? ' · ' + t('pick.tabmore') : '') };
+          if (wr && (r.kind === 'wallface' || r.kind === 'wallend')) o.lines.push(...faceLine(wr, r.reference));   // FX.1266: the face along the whole wall
+        }
         const last = st.refs[st.refs.length - 1];
         const lp = last ? refPoint(last, ctx, A.S.level)?.p : null;
         if (lp && r) o.dashed.push([...lp, ...r.p]);
@@ -486,6 +581,7 @@ export function mountPlanAnnos(modelUi) {
     if (d.kind === 'dim' || d.kind === 'chain') { const e0 = g.dims.find((x) => !x.overall) || g.dims[0]; const u = unit(sub(e0.b, e0.a)) || [1, 0], n = [-u[1], u[0]]; return [{ p: [(e0.a[0] + e0.b[0]) / 2 + n[0] * e0.off, (e0.a[1] + e0.b[1]) / 2 + n[1] * e0.off], kind: 'mid', what: 'off' }]; }
     if (d.kind === 'angle') return [{ p: g.handle, kind: 'mid', what: 'r' }];
     if (d.kind === 'spot') return [{ p: g.P, kind: 'end', what: 'ref' }];
+    if (d.kind === 'symbol') return [{ p: d.p, kind: 'end', what: 'p' }];
     if (d.kind === 'mark') return [{ p: g.handle, kind: 'mid', what: 'markAt' }];
     if (d.kind === 'text') return [{ p: d.p, kind: 'end', what: 'p' }, ...(g.tip ? [{ p: g.tip, kind: 'end', what: 'tip' }] : [])];
     return [];
@@ -497,6 +593,7 @@ export function mountPlanAnnos(modelUi) {
     if (what === 'r') { const V = geomOf(d)?.V; return V ? { r: Math.max(len(sub(cur, V)), 2 * ratio()) } : {}; }
     if (what === 'markAt') { const f = geomOf(d)?.frame; return f ? { offset: offsetOf(f, cur) } : {}; }
     if (what === 'p') return { p: dr.snap || cur };
+    if (what === 'body') return { p: [d.p[0] + cur[0] - dr.from[0], d.p[1] + cur[1] - dr.from[1]] };
     if (what === 'ref' || what === 'tip') return what === 'ref' ? { ref: withCache(dr.pick) } : { ref: withCache(dr.pick) };
     return {};
   }
@@ -504,9 +601,13 @@ export function mountPlanAnnos(modelUi) {
     const d = single();
     if (!d || A.S.tool !== 'select') return false;
     const tol = A.pv().pxToMm(9);
-    const gr = gripsOf(d).find((x) => len(sub(x.p, p)) <= tol);
+    let gr = gripsOf(d).find((x) => len(sub(x.p, p)) <= tol);
+    if (!gr && d.kind === 'symbol') {   // MW.748: a picked symbol is dragged by any part of it
+      const box = geomOf(d)?.box, xs = box?.map((q) => q[0]), ys = box?.map((q) => q[1]);
+      if (box && p[0] >= Math.min(...xs) && p[0] <= Math.max(...xs) && p[1] >= Math.min(...ys) && p[1] <= Math.max(...ys)) gr = { what: 'body' };
+    }
     if (!gr) return false;
-    st.drag = { d, what: gr.what, cur: p, moved: false };
+    st.drag = { d, what: gr.what, cur: p, from: p, moved: false };
     return true;
   }
   function drag(p, e) {
@@ -568,6 +669,11 @@ export function mountPlanAnnos(modelUi) {
       k.field(t('prop.suffix'), text('data-pa-suffix', d.suffix || '', (v) => resave(d, { suffix: v })));
       k.field(t('prop.side'), k.select([['1', t('side.right')], ['-1', t('side.left')]], String(d.side === -1 ? -1 : 1), 'data-pa-side', (v) => resave(d, { side: Number(v) })));
       k.field(t('prop.at'), el('span', {}, describe(d.ref)));
+    } else if (d.kind === 'symbol') {
+      const fams = symbolChoices();
+      k.field(t('symbol.family'), k.select(fams.map((f) => [f.key, f.name]), d.family, 'data-pa-symfam', (v) => resave(d, { family: v })));
+      k.field(t('symbol.angle'), text('data-pa-symrot', String(d.rot || 0), (v) => { const n = Number(String(v).replace(',', '.')); if (Number.isFinite(n)) resave(d, { rot: n }); }));
+      k.field('', k.button(t('symbol.turn'), 'data-pa-symturn', () => resave(d, { rot: (d.rot || 0) + 90 })));
     } else if (d.kind === 'text') {
       k.field(t('prop.text'), text('data-pa-text', d.text, (v) => { if (v.trim()) resave(d, { text: v.trim() }); }, 'textarea'));
       k.field(t('prop.frame'), k.select([['', t('frame.none')], ...TAG_SHAPES.map((v) => [v, t('frame.' + v)])], d.frame || '', 'data-pa-frame', (v) => resave(d, { frame: v || undefined })));   // MW.638
@@ -578,12 +684,14 @@ export function mountPlanAnnos(modelUi) {
     if (d.kind === 'mark') {
       const f = g.frame;
       k.field(t('prop.value'), el('span', {}, g.text));
-      k.field(t('mark.prop.src'), k.select(srcChoices(d.of === 'wall', d.of), srcFor(d.of, markSrcOf(d.src)), 'data-pa-msrc', (v) => resave(d, { src: v })));
+      const tick = (key, label, attr) => { const i = el('input', { type: 'checkbox', checked: !!d[key], [attr]: '' }); i.addEventListener('change', () => resave(d, { [key]: i.checked })); k.field('', el('label', {}, i, ' ' + label)); };
+      if (d.of === 'step') { tick('going', A.t('stairno.going'), 'data-pa-mgoing'); tick('rise', A.t('stairno.rise'), 'data-pa-mrise'); }   // MW.601
+      else k.field(t('mark.prop.src'), k.select(srcChoices(d.of === 'wall', d.of), srcFor(d.of, markSrcOf(d.src)), 'data-pa-msrc', (v) => resave(d, { src: v })));
       k.field(t('mark.prop.shape'), k.select(MARK_SHAPES.map((v) => [v, t('mark.shape.' + v)]), d.shape, 'data-pa-mshape', (v) => resave(d, { shape: v })));
       const c = el('input', { type: 'checkbox', checked: !!d.leader, 'data-pa-mleader': '' }); c.addEventListener('change', () => resave(d, { leader: c.checked })); k.field('', el('label', {}, c, ' ' + t('mark.prop.leader')));
       k.field(t('mark.prop.along'), k.lenInput(d.offset[0], 'data-pa-malong', (mm) => resave(d, { offset: [mm, d.offset[1]] }), { any: true }));
       k.field(t('mark.prop.across'), k.lenInput(d.offset[1], 'data-pa-macross', (mm) => resave(d, { offset: [d.offset[0], mm] }), { any: true }));
-      k.field('', k.button(t('mark.like'), 'data-pa-mlike', () => { tm.example = d; tm.over.clear(); A.root.querySelector('[data-mtool="tagLike"]')?.click(); }));
+      if (d.of !== 'step') k.field('', k.button(t('mark.like'), 'data-pa-mlike', () => { tm.example = d; tm.over.clear(); A.root.querySelector('[data-mtool="tagLike"]')?.click(); }));
       void f;
       return { title };
     }
@@ -592,6 +700,19 @@ export function mountPlanAnnos(modelUi) {
   }
 
   // ---------------------------------------------------------------------------------------------------------- the extension
+  // MW.748: the project's annotation symbols, listed in the options row
+  let symSel = null;
+  function symbolChoices() {
+    const w = writer(), fams = w ? symbolFamilies(w) : [];
+    if (!fams.some((f) => f.key === opt.symFamily)) opt.symFamily = fams[0]?.key || '';
+    if (symSel) {
+      symSel.replaceChildren(...fams.map((f) => el('option', { value: f.key }, f.name)));
+      if (!fams.length) symSel.append(el('option', { value: '' }, t('symbol.none')));
+      symSel.value = opt.symFamily;
+    }
+    return fams;
+  }
+
   const extension = {
     tools: TOOLS, classes: /^IfcAnnotation$/i,
     draftingViews: true,   // MW.236
@@ -602,13 +723,15 @@ export function mountPlanAnnos(modelUi) {
       if (q?.kind !== 'abs') { A.host.status(t('coordinates'), true); return false; }
       click([q.x, q.y], null); A.drawOverlay(); return true;
     },
+    settled() { const ks = repick; repick = null; if (ks) A.host.select(ks); },
     refresh() { ctxCache.clear(); const w = writer(); items = w ? readPlanAnnos(w) : []; },
     ownKeys(set, k) { for (const d of items) set.add(k + d.id); },
     scene(scene) {
       if (hiddenClass()) return;
       const sc = ratio(), kb = A.kb();
       scene.annoRatio = sc;
-      for (const d of items.filter((x) => !x.issue && x.view === view())) {
+      const gone = A.viewRange()?.designHidden;   // MW.286: items of a design option the view does not show
+      for (const d of items.filter((x) => !x.issue && x.view === view() && !itemHidden(x, gone))) {
         const g = geomOf(d, { key: kb + d.id, turn: scene.turn || 0 });   // MW.246: this view's turn (a sheet may build another view than the screen's)
         if (!g) continue;
         (scene.dims ||= []).push(...g.dims.map((x) => ({ ...x, anno: true })));   // MW.77: a drawn dimension (Annotations only picks these, not the wall's own)
@@ -620,9 +743,11 @@ export function mountPlanAnnos(modelUi) {
     remove(selected) { return removePlanAnnos(selected.map((s) => s.guid)); },
     move, click, down, drag, up,
     dbl() { if (A.S.tool === 'dimChain' && st.phase === 'points') endPoints(); },
-    key(e, low) { if (e.key === 'Enter' && A.S.tool === 'dimChain' && st.phase === 'points' && st.refs.length) { endPoints(); return true; } return false; },
+    key(e, low) {
+      if (e.key === 'Tab' && (A.S.tool === 'dimPts' || A.S.tool === 'dimChain')) return stepFace(e.shiftKey ? -1 : 1);   // FX.1266
+      if (e.key === 'Enter' && A.S.tool === 'dimChain' && st.phase === 'points' && st.refs.length) { endPoints(); return true; } return false; },
     escape() { if (!TOOLS.includes(A.S.tool)) return false; return reset(); },
-    toolChanged(name) { resetSt(); st.tool = name; if (TOOLS.includes(name)) hint(); if (name === 'tagAll') allInfo(); if (name === 'tagLike') { const d = single(); if (d && d.kind === 'mark') { tm.example = d; tm.over.clear(); } likeInfo(); } },
+    toolChanged(name) { resetSt(); st.tool = name; if (TOOLS.includes(name)) hint(); if (name === 'annoSymbol') symbolChoices(); if (name === 'tagAll') allInfo(); if (name === 'tagLike') { const d = single(); if (d && d.kind === 'mark' && d.of !== 'step') { tm.example = d; tm.over.clear(); } likeInfo(); } },
     overlay: overlayAll,
   };
   A = modelUi.extend(extension);
@@ -634,7 +759,9 @@ export function mountPlanAnnos(modelUi) {
   const check = (key, label) => { const c = el('input', { type: 'checkbox', checked: !!opt[key] }); c.addEventListener('change', () => { opt[key] = c.checked; }); return el('label', {}, c, ' ' + label); };
   const field = (label, input) => el('label', {}, label + ' ', input);
   const row = (tool, ...kids) => el('div', { className: 'bc-modelbar-row', 'data-mopts': tool, hidden: true }, ...kids);
+  const treadTick = (key, label, attr) => { const c = el('input', { type: 'checkbox', checked: !!opt[key], [attr]: '' }); c.addEventListener('change', () => { opt[key] = c.checked; }); return el('label', {}, c, ' ' + label); };
   const rows = [
+    row('tagTread', treadTick('treadGoing', A.t('stairno.going'), 'data-tread-going'), treadTick('treadRise', A.t('stairno.rise'), 'data-tread-rise')),
     row('dimPts', field(A.t('dimension.direction'), axisSel()), field(t('opt.measure'), refSel())),
     row('dimChain', field(A.t('dimension.direction'), axisSel()), field(t('opt.measure'), refSel()), check('overall', t('opt.overall'))),
     row('dimWall', check('overall', t('opt.overall')), check('openings', t('opt.openings'))),
@@ -646,6 +773,15 @@ export function mountPlanAnnos(modelUi) {
       field(t('prop.suffix'), (() => { const i = el('input', { type: 'text', className: 'bc-input', size: 6, 'data-pa-suffix-opt': '' }); i.addEventListener('change', () => { opt.suffix = i.value.trim(); }); return i; })()),
       field(t('prop.side'), select([['1', t('side.right')], ['-1', t('side.left')]], '1', (v) => { opt.side = Number(v); }))),
     row('noteText'), row('noteLeader'),
+    (() => {
+      symSel = el('select', { className: 'bc-mb-select field-cc', 'data-pa-symopt': '' });
+      symSel.addEventListener('change', () => { opt.symFamily = symSel.value; A.drawOverlay(); });
+      const rot = el('input', { type: 'number', className: 'bc-input bc-num', step: 'any', size: 6, value: '0', 'data-pa-symrot-opt': '' });
+      rot.addEventListener('change', () => { const n = Number(rot.value); if (Number.isFinite(n)) opt.symRot = ((n % 360) + 360) % 360; rot.value = String(opt.symRot); });
+      const lib = el('button', { type: 'button', className: 'btn-line btn-xs-cc', 'data-pa-symlib': '' }, t('symbol.families'));
+      lib.addEventListener('click', () => window.bimcraftFamilies?.api?.openList());
+      return row('annoSymbol', field(t('symbol.family'), symSel), field(t('symbol.angle'), rot), lib);
+    })(),
     row('tagMark', field(t('mark.prop.shape'), select([['auto', t('mark.shape.auto')], ...MARK_SHAPES.map((v) => [v, t('mark.shape.' + v)])], opt.markShape, (v) => { opt.markShape = v; })), field(t('mark.prop.src'), select(srcChoices(true), opt.markSrc, (v) => { opt.markSrc = v; })), check('markLeader', t('mark.prop.leader'))),
     (() => {
       const all = (key, label, attr) => { const c = el('input', { type: 'checkbox', checked: !!opt[key], [attr]: '' }); c.addEventListener('change', () => { opt[key] = c.checked; keepAll(); allInfo(); }); return el('label', {}, c, ' ' + label); };

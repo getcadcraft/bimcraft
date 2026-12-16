@@ -65,6 +65,8 @@ On the plan a drain is a circle with a cross, a channel drain a narrow double li
 
 The finish follows its floor when you reshape it, add an opening, or change its top; a floor that is moved or turned takes its drains along. A drain that is no longer on the floor after a change is removed and the status line says so. Delete the floor and the finish goes with it; select only the finish (in 3D) and {{key:Delete}} takes the falls off and leaves the floor. A copy of a floor has no falls. The finish is cut by the floor's own openings only: shafts, hatches, stair openings and sunk areas are not cut out of it.
 
+**Heights you set** is a second way to shape the same finish: type heights at points and at the corners and draw fold lines, and the top is flat between them (see [Slope a shower floor to its drain](topic:falls-to-drains#heights-you-set)). The slab itself and roofs keep their own shapes.
+
 The schedule **Floor falls** lists every floor with falls. In the IFC file the finish is an IfcCovering (FLOORING).
 
 Not built: falls on floors made with {{ui:Floor}} that follow rooms (draw a floor by its outline over the room), a fall to a gutter outside the floor, a sloped structural slab, pipes joined to the drains, shaping the surface by hand, and measuring round a corner or an opening.

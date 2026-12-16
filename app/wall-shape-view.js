@@ -91,9 +91,10 @@ export function editProfile(wall, shape, action) {
   const i = action.i;
   if (action.type === 'move') {
     if (!line[i]) return shape.profile;
-    const lo = i > 0 ? line[i - 1][0] + 10 : 0, hi = i < line.length - 1 ? line[i + 1][0] - 10 : L;
-    const s = i === 0 || i === line.length - 1 ? line[i][0] : Math.max(lo, Math.min(hi, Number.isFinite(action.s) ? action.s : line[i][0]));
-    line[i] = [r(s), r(Number.isFinite(action.z) ? action.z : line[i][1])];
+    // two points of a step stand closer than 10 mm: a change of height alone leaves a point where it is
+    const lo = i > 0 ? line[i - 1][0] + 10 : 0, hi = i < line.length - 1 ? line[i + 1][0] - 10 : L, at = line[i][0];
+    const moved = i > 0 && i < line.length - 1 && Number.isFinite(action.s) && Math.abs(action.s - at) > 0.5;
+    line[i] = [moved ? r(Math.max(lo, Math.min(hi, action.s))) : at, r(Number.isFinite(action.z) ? action.z : line[i][1])];
   } else if (action.type === 'add') {
     const s = r(Math.max(0, Math.min(L, action.s)));
     if (line.some((q) => Math.abs(q[0] - s) < 10)) return shape.profile;   // a point is there already

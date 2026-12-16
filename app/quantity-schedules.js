@@ -61,21 +61,21 @@ export function floorInputs(w, snap, loopsFor) {
     const L = loopsFor(f.storey);
     const loop = L && loopAt(f.mode === 'building' ? L.outlines : L.rooms, f.seed);
     if (!loop) continue;
-    out.push({ id: f.id, storey: f.storey, kind: f.kind, source: f.mode === 'building' ? 'building' : 'room', thickness: f.thickness, outer: absArea(loop.poly), holes: [...(loop.holes || []).map(absArea), ...deductionsOf(w, f.id)] });
+    out.push({ id: f.id, guid: f.guid, storey: f.storey, kind: f.kind, source: f.mode === 'building' ? 'building' : 'room', thickness: f.thickness, outer: absArea(loop.poly), holes: [...(loop.holes || []).map(absArea), ...deductionsOf(w, f.id)] });
   }
-  for (const f of readDrawnFloors(w)) out.push({ id: f.id, storey: f.storey, kind: f.kind, source: 'drawn', use: f.use, thickness: f.thickness, outer: absArea(f.points), holes: [...(f.openings || []).map((o) => absArea(o.points)), ...deductionsOf(w, f.id)] });
+  for (const f of readDrawnFloors(w)) out.push({ id: f.id, guid: f.guid, storey: f.storey, kind: f.kind, source: 'drawn', use: f.use, thickness: f.thickness, outer: absArea(f.points), holes: [...(f.openings || []).map((o) => absArea(o.points)), ...deductionsOf(w, f.id)] });
   return out;
 }
 /** 0.13 MW.108: the beam-and-block floors (derived and drawn) with their layout: [{ id, storey, name, area, lay, frame }]. */
 export function beamblockInputs(w, snap, loopsFor) {
   const out = [];
-  const add = (id, storey, name, poly, holes, frame) => { const lay = bbLayout(poly, holes, frame); if (!lay.error) out.push({ id, storey, name, frame, lay, area: lay.area }); };
+  const add = (id, storey, name, poly, holes, frame, guid = '') => { const lay = bbLayout(poly, holes, frame); if (!lay.error) out.push({ id, guid, storey, name, frame, lay, area: lay.area }); };
   for (const f of snap.derived?.floors || []) {
     if (f.frame?.construction !== 'beamblock') continue;
     const L = loopsFor(f.storey), loop = L && loopAt(f.mode === 'building' ? L.outlines : L.rooms, f.seed);
-    if (loop) add(f.id, f.storey, '', loop.poly, loop.holes || [], f.frame);
+    if (loop) add(f.id, f.storey, '', loop.poly, loop.holes || [], f.frame, f.guid);
   }
-  for (const f of readDrawnFloors(w)) if (f.frame?.construction === 'beamblock') add(f.id, f.storey, '', f.points, f.openings.map((o) => o.points), f.frame);
+  for (const f of readDrawnFloors(w)) if (f.frame?.construction === 'beamblock') add(f.id, f.storey, '', f.points, f.openings.map((o) => o.points), f.frame, f.guid);
   return out;
 }
 /** 0.14 MW.152: the floors by outline that carry a finish with falls: [{ id (the floor's), storey, name, fall, points, channels, atDrain, thickest, area, volume }]. */
@@ -87,8 +87,8 @@ export function floorFallsInputs(w) {
     const f = floors.find((y) => y.guid === x.host);
     if (!f) return null;
     const line = w.api.GetLine(w.mid, f.id, false), s = fallsOf(f, x.falls).stats;
-    const n = x.falls.drains.filter((d) => d.kind === 'point').length;
-    return { id: f.id, storey: f.storey, name: String(val(line.Tag) || val(line.Name) || ''), fall: x.falls.fall, points: n, channels: x.falls.drains.length - n, atDrain: s.atDrain, thickest: s.thickest, area: s.area, volume: s.volume };
+    const h = x.falls.mode === 'heights', n = h ? 0 : x.falls.drains.filter((d) => d.kind === 'point').length;
+    return { id: f.id, guid: f.guid, storey: f.storey, name: String(val(line.Tag) || val(line.Name) || ''), fall: x.falls.fall, points: n, channels: h ? 0 : x.falls.drains.length - n, heightPoints: h ? x.falls.points.length : 0, atDrain: s.atDrain, thickest: s.thickest, area: s.area, volume: s.volume };
   }).filter(Boolean);
 }
 export function ceilingInputs(w, snap, loopsFor) {
@@ -96,7 +96,7 @@ export function ceilingInputs(w, snap, loopsFor) {
   for (const c of snap.derived?.ceilings || []) {
     const L = loopsFor(c.storey);
     const loop = L && ceilingLoop(c, L);
-    if (loop) out.push({ id: c.id, storey: c.storey, outer: absArea(loop.poly), holes: [...(loop.holes || []).map(absArea), ...deductionsOf(w, c.id)] });
+    if (loop) out.push({ id: c.id, guid: c.guid, storey: c.storey, outer: absArea(loop.poly), holes: [...(loop.holes || []).map(absArea), ...deductionsOf(w, c.id)] });
   }
   return out;
 }
@@ -156,8 +156,10 @@ export function quantitySchedules(snap, { floors = [], ceilings = [], stretch = 
   const G = t('model.sch.grossarea'), D = t('model.sch.deductions'), N = t('model.sch.netarea'), TOTAL = t('model.sch.total');
   const { walls, openings } = keep(snap, countBy);
 
+  // MW.375: what cutting solids take right through a floor (mm²) is one more deduction
+  const less = (m, a = 0) => (a > 0 ? { ...m, deductions: m.deductions + Math.min(a, m.net), net: m.net - Math.min(a, m.net) } : m);
   // ---- floors: one row a floor
-  const fl = floors.map((f) => ({ f, m: outlineArea(f.outer, f.holes, R('floor')) })).sort((a, b) => levelIx(a.f.storey) - levelIx(b.f.storey) || a.f.id - b.f.id);
+  const fl = floors.map((f) => ({ f, m: less(outlineArea(f.outer, f.holes, R('floor')), f.cutArea) })).sort((a, b) => levelIx(a.f.storey) - levelIx(b.f.storey) || a.f.id - b.f.id);
   const flSum = addMeasures(fl.map((x) => x.m));
   const floorSch = {
     title: t('qty.sch.floors'),
@@ -291,7 +293,7 @@ export function quantitySchedules(snap, { floors = [], ceilings = [], stretch = 
   const ff = floorfalls.slice().sort((a, b) => levelIx(a.storey) - levelIx(b.storey) || a.id - b.id);
   const ffNums = ff.map((x) => [x.atDrain, x.thickest, x.area, x.volume]);
   const ffSum = (j) => ffNums.reduce((n, r) => n + r[j], 0);
-  const drainsText = (x) => [x.points ? t('falls.sch.npoint', { n: x.points }) : '', x.channels ? t('falls.sch.nchannel', { n: x.channels }) : ''].filter(Boolean).join(', ');
+  const drainsText = (x) => [x.points ? t('falls.sch.npoint', { n: x.points }) : '', x.channels ? t('falls.sch.nchannel', { n: x.channels }) : '', x.heightPoints ? t('falls.sch.nheight', { n: x.heightPoints }) : ''].filter(Boolean).join(', ');
   const floorFallsSch = {
     title: t('falls.sch.title'),
     head: [t('qty.sch.floor'), t('model.level'), t('falls.sch.drains'), t('falls.fall'), H(t('falls.atdrain')), H(t('falls.thickest')), N, t('falls.volume')],

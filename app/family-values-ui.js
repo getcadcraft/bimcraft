@@ -25,10 +25,10 @@ export function valueControl({ p, value, L, units, parseLen, t, materials = [], 
     return c;
   }
   if (k === 'material') {
-    const opts = [['', t('fam.val.nomaterial')], ...materials];
+    const opts = [['', t('fam.val.nomaterial')], ...materials];   // MW.687: an entry's third item, when there, copies a favourite material in
     if (value && !opts.some(([id]) => id === value)) opts.push([value, value]);   // an id the project library no longer holds stays visible
     const s = el('select', { className: 'select-cc', ...attrs }, ...opts.map(([id, name]) => el('option', { value: id, selected: id === (value || '') }, name)));
-    s.addEventListener('change', () => onChange(s.value, s));
+    s.addEventListener('change', () => { materials.find(([id]) => id === s.value)?.[2]?.(); onChange(s.value, s); });
     return s;
   }
   if (k === 'fill') {

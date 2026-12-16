@@ -447,7 +447,10 @@ function applyShape(w, wall, ch) {
     if ('attachBase' in ch) next.attachBase = ch.attachBase || '';
     if ('slant' in ch) next.slant = Array.isArray(ch.slant) && ch.slant.some((v) => Math.abs(v) > 1e-9) ? ch.slant.map(Number) : null;
     if (JSON.stringify(next) !== JSON.stringify(cur)) pinGuardProps(w, wall.id, ['shape']);   // MW.315: a pinned wall keeps the shape of its top and base (profile, attach, slant)
-    if (next.profile) { checkProfile(next.profile.top, wall.len); checkProfile(next.profile.bottom, wall.len); }
+    // points the wall already has past its ends (a made-editable wall's mitred corner) may stay there
+    const had = [...(cur.profile?.top || []), ...(cur.profile?.bottom || [])].map((q) => q[0]);
+    const over = [Math.max(0, -Math.min(0, ...had)), Math.max(0, Math.max(wall.len, ...had) - wall.len)];
+    if (next.profile) { checkProfile(next.profile.top, wall.len, over); checkProfile(next.profile.bottom, wall.len, over); }
     if (next.slant && !(next.slant.length <= 2 && next.slant.every((v) => Number.isFinite(v) && Math.abs(v) < 60))) fail('wshape.err.slant');
     const choices = new Map(attachChoices(w, wall).map((x) => [x.guid, x]));
     if (next.attachTop && !choices.get(next.attachTop)?.top) fail('wshape.err.attach');

@@ -49,7 +49,7 @@ Not checked: thermal, friction, anchor and seismic forces along or across the ru
 
 A hanger is an assembly in the model with its channel, rods, nuts, posts, plates, anchors and clamps as parts, so it goes out in the IFC file. When a run moves the hangers are rebuilt on it; one that no longer has its run is flagged. **Use these parts on every hanger** puts a new channel, rod or anchor count on all of them. Hangers made alike share a mark (H1, H2 and so on).
 
-**Drawings (SVG)** and **Drawings (DXF)** give one sheet per mark: the view across the services with dimensions, the parts and the checks. **Parts list (CSV)** adds up everything to order; **Schedule and checks (CSV)** lists every hanger with its figures.
+**Drawings (SVG)** and **Drawings (DXF)** give one sheet per mark: the view across the services with dimensions, the parts and the checks. **Parts list (CSV)** adds up everything to order; **Schedule and checks (CSV)** lists every hanger with its figures. **Drawings (DWG)** writes the same sheets as DWG files, and **Parts and schedule (Excel)** saves the parts list and the schedule as two sheets of one workbook.
 
 **Out of date.** After the hanger drawings, the parts list or the schedule are made, each shows a notice, with a button that makes it again, as soon as the runs, the hangers or their limits change.
 

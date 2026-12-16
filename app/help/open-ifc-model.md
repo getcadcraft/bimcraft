@@ -47,8 +47,8 @@ Close it with {{ui:Close}}, or press {{key:Esc}} while you are working in the pa
 
 | Walls | What it means |
 |---|---|
-| {{ui:Can be edited as walls}} | Walls drawn with BimCraft. The drawing tools change their length, thickness and place. A wall made in another program is not counted here, even when the file states its center line and thickness |
-| {{ui:Fixed shape}} | Shown as the shape the file holds, and listed in the schedules. You can copy, cut, paste and delete them and edit their properties; the drawing tools do not change their length or thickness, or move them |
+| {{ui:Can be edited as walls}} | Walls drawn with BimCraft, and imported walls you have made editable. The drawing tools change their length, thickness and place |
+| {{ui:Fixed shape}} | Shown as the shape the file holds, and listed in the schedules. You can copy, cut, paste and delete them and edit their properties; the drawing tools do not change their length or thickness, or move them until you [make them editable](topic:open-ifc-model#make-an-imported-wall-editable) |
 | {{ui:No shape}} | Nothing is drawn for them. They stay in the file when you save it |
 
 Under {{ui:Fixed shape}} the receipt counts what the file still states: how many have both a center line and a layer thickness, how many have no center line or no layer thickness, and how many have a faceted or clipped body. One wall can be in several of these.
@@ -65,6 +65,37 @@ Openings have no shape of their own in the 3D view, so their numbers select the 
 {{ui:Save as text}} saves the counts. {{ui:Save as CSV}} saves one line for each wall, opening, door and window, with its number in the file, its GlobalId, name, kind and group.
 
 **What it does not judge.** The counts come from what the file states: no shapes are compared and nothing is guessed. The receipt does not say whether the design is right, does not cover slabs, roofs, stairs or services, repairs nothing, and is not saved in the model.
+
+## Make an imported wall editable
+
+This is in the lab build.
+
+A straight wall from another program can become a BimCraft wall, so the drawing tools work on it. It keeps its place, shape, name, GlobalId, property sets, type and material, level, and its openings with their doors and windows.
+
+1. Pick one or more walls that are a fixed shape. In the {{ui:Opening receipt}}, the number beside {{ui:Fixed shape}} picks them all.
+2. In {{ui:Properties}}, click {{ui:Make editable}} for the picked walls, or {{ui:All on this level}}. Both are also on the right-click menu and in the command list.
+3. Walls that cannot be turned without changing their shape are listed under {{ui:Walls left as they were}}, each with its reason. They are not changed.
+
+One {{ui:Undo}} puts them all back. Save as IFC to keep the result.
+
+**Sloped, stepped and gable tops.** A wall the file writes as an upright body cut by one or more flat planes, or as its side outline pushed through its thickness, is made editable too. Its top (and a stepped base) becomes the wall's own profile: open [Edit profile](topic:wall-shape#edit-the-profile) to see and change the points. A step is shown as two points 0.5 mm apart.
+
+A wall stays as it is when:
+
+- the file states no straight center line or no layer thickness for it;
+- its body is faceted, is cut by a solid, or does not stand upright;
+- its top is cut in a way that changes its outline on the plan, takes away its underside, or slopes or steps across its thickness;
+- its body does not match its center line and layer thickness within 1 mm;
+- its ends at a corner would be cut differently by BimCraft's joins (try it together with the walls it joins);
+- one of its openings is not a plain rectangle right through the wall;
+- it is pinned, is made of separate parts, or shares its wall type with walls of other layers.
+
+Good to know:
+
+- Where a corner or end of the imported wall does not match BimCraft's automatic join, {{ui:Join at start}} or {{ui:Join at end}} is turned off for that end, so the shape does not change. Turn it on again in {{ui:Properties}} if you want the join.
+- Its height is a fixed height, not tied to a level above. Choose a top level in {{ui:Properties}} if you want that.
+- Changing the thickness changes the thickest layer and gives the wall a type of its own name with the new thickness.
+- Its doors and windows move with the wall and keep their own shapes. BimCraft's door and window sizes and hinges do not apply to them.
 
 ## Moving around
 

@@ -33,6 +33,18 @@ Draw the outline of a trim, for example a skirting board 15 by 100, once. Then r
 
 The starting profiles (plain skirting, rounded skirting, cove cornice, flat coping, half-round gutter) are our own drawings. Change a copy of one; a starter itself stays.
 
+## A ceiling cove with a light strip
+
+At the top of the panel, **Ceiling cove with a light strip** makes a lit cove in one step. It is our own profile, a trough with a lip, swept round a room or along the walls you picked, a **Drop below the ceiling** under the top of the wall (at least 170 mm, so the lip stays below the ceiling), with mitred corners.
+
+1. Choose **Round the room** and the room, or **Along the picked walls** after picking walls in the plan.
+2. Type the **Drop below the ceiling**. Tick **Light strip in the cove** and set **Light on**, the **Colour temperature (K)**, 2200 to 6500, and the **Brightness (%)**.
+3. Click **Make the cove**. The cove and its strip are made together as one step in Undo.
+
+The cove is one covering element and the strip is a second, thin one laid in the trough, so each has its own length in the Trim sweeps schedule. **Apply** in the list of coves changes the drop (both parts follow) and the light, and **Remove** takes the cove and its strip away together. A cove follows its room like any sweep.
+
+You can see it in the ceiling plan (the outlines of the cove and the strip), in a section line across the room (the true cut shape of the trough and the strip) and in 3D. A strip that is on shows in its colour temperature in the 3D view as a glowing colour (the 3D view does not cast light from it). In a rendered picture the strip lights the room through a few small lights placed along it, pointing up at the ceiling, with the strip's colour and brightness; the picture's renderer does not treat the strip's own surface as a light, so a strip that is off adds no light and the surface itself does not glow in the render. They show as lights named Light strip in the render dialog.
+
 ## What you should see
 
 The trim stands in the 3D model with mitred corners. On the plan its outline is drawn thin, below the cut plane for a skirting and as something above the cut for a cornice. The panel lists each sweep with its length and the total per profile and material. The schedule list also has **Trim sweeps**: count and length per profile and material.

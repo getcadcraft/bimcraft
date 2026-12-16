@@ -26,17 +26,25 @@ export class Visibility {
     this.ghost = false;          // with isolation: the others are drawn see-through instead of hidden
     this.version = 0;            // bumps on every change (callers cache by it)
     this.proxied = new Set();    // MW.70: doors Walk draws as moving copies for now (viewer only: not saved, not part of any Hide / Isolate)
+    this.options = new Set();    // MW.286: design options the 3D view does not show: apart from Hide / Isolate / layers, so none of them brings one back
+    this.filtered = new Set();   // MW.876: elements a Hidden view filter takes out of the 3D view: apart from Hide / Isolate / layers
     this.off = new Set();        // switched off by a host's model layers (Super, BK.128): apart from the person's own Hide, untouched by showAll and isolate
   }
 
   /** The elements a host's switched-off layers hide (replaces the last set). → true when it changed. */
   setOff(keys) { const next = new Set(keys); if (next.size === this.off.size && [...next].every((k) => this.off.has(k))) return false; this.off = next; this.version++; return true; }
 
+  /** MW.286: the elements of design options not shown (replaces the last set). → true when it changed. */
+  setOptions(keys) { const next = new Set(keys); if (next.size === this.options.size && [...next].every((k) => this.options.has(k))) return false; this.options = next; this.version++; return true; }
+
+  /** MW.876: the elements the 3D view's Hidden filters take out (replaces the last set). → true when it changed. */
+  setFiltered(keys) { const next = new Set(keys); if (next.size === this.filtered.size && [...next].every((k) => this.filtered.has(k))) return false; this.filtered = next; this.version++; return true; }
+
   /** Nothing hidden, nothing isolated. */
-  get plain() { return this.hidden.size === 0 && this.isolated === null && this.off.size === 0 && this.proxied.size === 0; }
+  get plain() { return this.filtered.size === 0 && this.hidden.size === 0 && this.isolated === null && this.off.size === 0 && this.proxied.size === 0 && this.options.size === 0; }
 
   state(key) {
-    if (this.hidden.has(key) || this.off.has(key) || this.proxied.has(key)) return HIDDEN;
+    if (this.hidden.has(key) || this.off.has(key) || this.proxied.has(key) || this.options.has(key) || this.filtered.has(key)) return HIDDEN;
     if (this.isolated === null || this.isolated.has(key)) return SOLID;
     return this.ghost ? GHOST : HIDDEN;
   }

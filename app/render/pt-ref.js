@@ -240,6 +240,12 @@ export function makeTracer(pk, { mask, caustics = true, measure = false }) {
     }
     return texel;
   }
+  /** MW.633: a baked occlusion map (the data layer's alpha) → how open the sky is at the point; scales the sky's light only (pt-wgsl.js matAo). */
+  function aoAt(s) {
+    const o = s.mat * MAT_FLOATS;
+    if (!(mats[o + 15] & MAT_FLAG.AO_TEX)) return 1;
+    return Math.min(1, Math.max(0, texLookup(mats[o + 64], s.uv[0] * mats[o + 17], s.uv[1] * mats[o + 18])[3]));
+  }
   const TEXP = MAT_FLAG.BASE_TEX | MAT_FLAG.METAL_TEX | MAT_FLAG.OPACITY_TEX | MAT_FLAG.EMIT_TEX;
   function matAt(s) {
     const o = s.mat * MAT_FLOATS, flags = mats[o + 15];
@@ -314,7 +320,7 @@ export function makeTracer(pk, { mask, caustics = true, measure = false }) {
     L[0] = L[1] = L[2] = 0; beta[0] = beta[1] = beta[2] = 1;
     if (STRIDE) AX.fill(0);
     scat = 0; cat = 0; recorded = false; travelled = 0; ratio[0] = ratio[1] = ratio[2] = 1;
-    let prevPdf = 0, delta = true, chan = 0, sawND = false, specBefore = false;   // RN.7: a non-delta vertex seen; a delta one before the first non-delta
+    let prevPdf = 0, delta = true, chan = 0, sawND = false, specBefore = false, skyK = 1;   // skyK: the sky's share the last scattering surface lets in (MW.633 occlusion map)   // RN.7: a non-delta vertex seen; a delta one before the first non-delta
     prevP[0] = ro[0]; prevP[1] = ro[1]; prevP[2] = ro[2];
     for (let depth = 0; depth <= maxB; depth++) {
       const dim = DIMS.BOUNCE0 + DIMS.PER_BOUNCE * depth;
@@ -356,7 +362,7 @@ export function makeTracer(pk, { mask, caustics = true, measure = false }) {
         const cp = Math.cos(phi) * sT, sp2 = Math.sin(phi) * sT;
         for (let k = 0; k < 3; k++) nd[k] = rd[k] * cT + tB[k] * cp + bB[k] * sp2;
         scat++;
-        prevPdf = hgPhase(cT, MV.g); delta = false;
+        prevPdf = hgPhase(cT, MV.g); delta = false; skyK = 1;
         for (let k = 0; k < 3; k++) { prevP[k] = xp[k]; ro[k] = xp[k]; rd[k] = nd[k]; }
         if (depth >= RR_START) {
           const q = Math.min(0.95, Math.max(0.05, Math.max(beta[0], beta[1], beta[2])));
@@ -368,6 +374,7 @@ export function makeTracer(pk, { mask, caustics = true, measure = false }) {
       }
       if (!got) {
         LT.env(rd, env);
+        env[0] *= 1 - Math.round((1 - skyK) * 255) / 255; env[1] *= 1 - Math.round((1 - skyK) * 255) / 255; env[2] *= 1 - Math.round((1 - skyK) * 255) / 255;   // quantized as the GPU's path word
         const we = delta || envIndex < 0 ? 1 : mis(prevPdf, LT.pickProb(envIndex, prevP) * LT.envPdf(prevP, rd));
         add(beta[0] * env[0] * we, beta[1] * env[1] * we, beta[2] * env[2] * we, envIndex >= 0 ? groupOf(envIndex) : 0, scat);
         if (sunIndex >= 0 && depth > 0 && LT.sample(sunIndex, prevP, 0, 0, 0, LS)) {
@@ -380,7 +387,7 @@ export function makeTracer(pk, { mask, caustics = true, measure = false }) {
         }
         break;
       }
-      const sp = surface(ro, rd, hit, curPix, s, depth), p = matAt(sp);
+      const sp = surface(ro, rd, hit, curPix, s, depth), p = matAt(sp), aoK = aoAt(sp);
       travelled += hit.t;
       // the frame faces the incoming ray (wo side)
       const front = sp.ng[0] * rd[0] + sp.ng[1] * rd[1] + sp.ng[2] * rd[2] < 0;
@@ -430,6 +437,7 @@ export function makeTracer(pk, { mask, caustics = true, measure = false }) {
       if (pk0 && pk0.i >= 0) {
         const li = pk0.i, pick = pk0.prob;
         if (LT.sample(li, sp.p, sample(mask, px, py, s, dim + DIMS.LIGHT_U), sample(mask, px, py, s, dim + DIMS.LIGHT_V), pk0.u, LS)) {
+          if (li === envIndex && aoK < 1) { LS.L[0] *= aoK; LS.L[1] *= aoK; LS.L[2] *= aoK; }   // MW.633: the occlusion map darkens the light from the sky only
           local(LS.wi, wiL);
           evalBsdf(p, front, chan, woL, wiL, tmp);
           // the first bounce's light split by category (diffuse, specular, transmission) for the direct elements
@@ -482,7 +490,7 @@ export function makeTracer(pk, { mask, caustics = true, measure = false }) {
       }
       scat++;
       const straight = bs[7] === 1 && p.thin && Math.abs(nd[0] + wo[0]) + Math.abs(nd[1] + wo[1]) + Math.abs(nd[2] + wo[2]) < 1e-6;
-      if (!straight) { prevPdf = bs[6]; delta = bs[7] === 1; prevP[0] = sp.p[0]; prevP[1] = sp.p[1]; prevP[2] = sp.p[2]; if (delta) { if (!sawND) specBefore = true; } else sawND = true; }
+      if (!straight) { skyK = 1 - Math.round((1 - aoK) * 255) / 255; prevPdf = bs[6]; delta = bs[7] === 1; prevP[0] = sp.p[0]; prevP[1] = sp.p[1]; prevP[2] = sp.p[2]; if (delta) { if (!sawND) specBefore = true; } else sawND = true; }
       const g = sp.ng[0] * nd[0] + sp.ng[1] * nd[1] + sp.ng[2] * nd[2] >= 0 ? eps : -eps;
       for (let k = 0; k < 3; k++) { ro[k] = sp.p[k] + sp.ng[k] * g; rd[k] = nd[k]; }
       if (depth >= RR_START) {

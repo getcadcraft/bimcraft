@@ -4,6 +4,8 @@
  * typed in. The work is find-table.js (and the property sheet's writer under it); this is the grid: double click or F2 or Enter types,
  * Enter saves, Escape leaves, Tab and Shift+Tab go to the next cell that can be typed in, arrows move, Shift+Down picks a run of cells,
  * Ctrl+D fills the first value of the run down it, paste fills a block. Every edit batch is one undo step.
+ * MW.558: Material cells suggest the project's materials; a value that belongs to a shared type asks once (all of the type, or only the
+ * elements edited) before anything is written.
  *
  *   mountFindTable(host) → { open({ keys, name, run }), update(keys), picked(), close() }
  *   host = { root, editor() → IfcEditor | null, model() → loaded model | null, selection() → [keys], select(keys) (pick and zoom), status(text, isError),
@@ -13,6 +15,8 @@ import { el } from './ui-util.js';
 import { KEY_SPAN } from './ifc-model.js';
 import { tableToCsv, tableToXlsx } from './props-sheet.js';
 import { buildTable, pickColumns, cellState, sortRows, filterRows, fillDown, pasteEdits, applyEdits, exportTable, readColumns, withColumns, COLUMNS_KEY } from './find-table.js';
+import { readMaterials } from './project-materials.js';
+import { ModelWriter } from './model-write.js';
 
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const SHOWN = 1000;
@@ -24,7 +28,7 @@ export function mountFindTable(host) {
   host.root.append(panel);
 
   const colLabel = (id) => { const c = S.table?.cols.find((x) => x.id === id); return c?.fixed ? t('findtable.col.' + id.toLowerCase()) : id; };
-  const rows = () => filterRows(sortRows(S.table.rows, S.sort?.col, S.sort?.dir || 1), S.filters);
+  const rows = () => filterRows(sortRows(S.table.rows, S.sort?.col, S.sort?.dir || 1), S.filters, S.table.units);
   const keyOf = (guid) => S.items.find((i) => i.guid === guid)?.key;
 
   /** Keys → { key, guid } of the open model; the keys of other models are counted. */
@@ -87,7 +91,7 @@ export function mountFindTable(host) {
         const td = el('td', { 'data-ftb-cell': ri + ':' + ci, tabIndex: -1, className: st.ok ? 'bc-cell-edit' : 'bc-ft-gray', title: st.ok ? '' : t('findtable.why.' + st.why, r.lock ? { model: r.modelName } : undefined) }, shown);
         if (st.ok) td.dataset.edit = '1';
         td.dataset.shown = shown;
-        td.addEventListener('click', (e) => { if (!S.input) { S.cur = [ri, ci]; S.sel = { c: ci, a: ri, b: e.shiftKey && S.sel ? ri : ri }; focus(td); if (key !== undefined && !e.shiftKey) host.select([key]); } });
+        td.addEventListener('click', (e) => { if (!S.input) { S.cur = [ri, ci]; S.sel = { c: ci, a: ri, b: e.shiftKey && S.sel ? ri : ri }; focus(td); if (key !== undefined && !e.shiftKey) host.select([key]); if (!st.ok && (id === 'Material' || r.mm && id in r.mm)) say(td.title); } });
         td.addEventListener('dblclick', (e) => { e.preventDefault(); start(td); });
         td.addEventListener('paste', (e) => paste(e, ri, ci));
         td.addEventListener('keydown', (e) => keys(e, td, ri, ci));
@@ -114,20 +118,49 @@ export function mountFindTable(host) {
     for (let r = Math.min(S.sel.a, S.sel.b); r <= Math.max(S.sel.a, S.sel.b); r++) cellAt(r, S.sel.c)?.classList.add('is-range');
   }
 
+  /** A value of a type that other elements share: all of them, or only the edited ones? → 'type' | 'element' | null (cancel). */
+  function askScope({ n, what }) {
+    return new Promise((done) => {
+      let answer = null;
+      const pick = (v) => () => { answer = v; dlg.close(); };
+      const button = (attr, cls, key, v) => el('button', { type: 'button', className: cls + ' btn-sm-cc', [attr]: '', onClick: pick(v) }, t(key, { n }));
+      const dlg = el('dialog', { className: 'bc-dialog bc-dlg-parts', 'data-ftb-ask': '', 'aria-label': t('findtable.ask.title') },
+        el('div', { className: 'dlg-head-cc' }, el('h2', { className: 'bc-h' }, t('findtable.ask.title'))),
+        el('div', { className: 'dlg-body-cc' }, el('p', {}, t('findtable.ask.' + what, { n }))),
+        el('div', { className: 'dlg-foot-cc' }, button('data-ftb-ask-type', 'btn-plot', 'findtable.ask.type', 'type'),
+          button('data-ftb-ask-element', 'btn-line', 'findtable.ask.element', 'element'), button('data-ftb-ask-cancel', 'btn-line', 'findtable.ask.cancel', null)));
+      dlg.addEventListener('close', () => { dlg.remove(); done(answer); });
+      dlg.addEventListener('keydown', (e) => e.stopPropagation());
+      document.body.append(dlg);
+      dlg.showModal();
+    });
+  }
   async function commit(edits, label, extra = '') {
     const e = host.editor();
     if (!e || !edits.length) { say(t('findtable.changed', { n: 0 })); return; }
+    if (S.busy) return;
     let r;
-    try { r = applyEdits(e, S.table, edits, { label, verb: t('model.verb.changed') }); } catch (err) { say(String(err.message || err), true); return; }
+    S.busy = true;
+    try {
+      const opts = { label, verb: t('model.verb.changed') };
+      r = applyEdits(e, S.table, edits, opts);
+      if (r.ask) {
+        const scope = await askScope(r.ask);
+        if (!scope) { say(t('findtable.changed', { n: 0 })); S.refocus = true; render(); return; }
+        r = applyEdits(e, S.table, edits, { ...opts, scope });
+      }
+    } catch (err) { say(err.key ? t(err.key) : String(err.message || err), true); return; } finally { S.busy = false; }
     if (r.changed) { try { await host.applied(r.guids, r.ids); } catch (err) { console.error(err); } }
     resolve(S.items.map((i) => i.key));
     S.refocus = true;
     load(); render();
     const why = new Map();
-    for (const s of r.skipped) why.set(s.reason, (why.get(s.reason) || 0) + 1);
-    const mine = new Set(['readonly', 'material', 'linked', 'model']);
-    const tail = [...why].map(([k, n]) => t('findtable.skip', { n, why: mine.has(k) ? t('findtable.skipwhy.' + k) : t('propsheet.why.' + k) })).join(', ');
-    say(t('findtable.changed', { n: r.changed }) + (r.same ? ' ' + t('findtable.same', { n: r.same }) : '') + (tail ? ' ' + tail : '') + extra, !r.changed && !!r.skipped.length);
+    const fills = new Map();
+    for (const s of r.skipped) { why.set(s.reason, (why.get(s.reason) || 0) + 1); fills.set(s.reason, s.fill); }
+    const mine = new Set(['readonly', 'linked', 'model']);
+    const reason = (k) => (mine.has(k) ? t('findtable.skipwhy.' + k) : String(k).includes('.') ? t(k, fills.get(k)) : t('propsheet.why.' + k));
+    const tail = [...why].map(([k, n]) => t('findtable.skip', { n, why: reason(k) })).join(', ');
+    say(t('findtable.changed', { n: r.changed }) + (r.same ? ' ' + t('findtable.same', { n: r.same }) : '') + (tail ? ' ' + tail : '') + extra, !!r.skipped.length);
   }
 
   function start(td, first = null) {
@@ -135,6 +168,7 @@ export function mountFindTable(host) {
     const [ri, ci] = td.dataset.ftbCell.split(':').map(Number), shown = td.dataset.shown;
     const input = el('input', { type: 'text', className: 'bc-input bc-cell-input', 'data-ftb-input': '', value: first ?? shown, maxLength: 255, 'aria-label': colLabel(S.cols[ci]), autocomplete: 'off', size: Math.max(6, shown.length + 2) });
     S.input = input;
+    if (S.cols[ci] === 'Material') suggest(input);
     let over = false;
     const end = (save, move = 0) => {
       if (over) return;
@@ -161,6 +195,16 @@ export function mountFindTable(host) {
     input.focus();
     if (first === null) input.select();
   }
+  /** The project's materials under the value box. */
+  function suggest(input) {
+    let names = [];
+    try { const e = host.editor(); names = readMaterials(new ModelWriter(e.W, e.api, e.mid)).filter((m) => m.category !== 'Membrane').map((m) => m.name); } catch (err) { names = []; }
+    let list = panel.querySelector('[data-ftb-materials]');
+    if (!list) { list = el('datalist', { id: 'bc-ft-materials', 'data-ftb-materials': '' }); panel.append(list); }
+    list.replaceChildren(...names.map((n) => el('option', { value: n })));
+    input.setAttribute('list', list.id);
+    input.classList.add('bc-ft-mat');
+  }
   /** The next cell (in reading order) that can be typed in. */
   function nextEditable(ri, ci, step) {
     const n = S.cols.length, total = (S.list || []).length;
@@ -184,6 +228,7 @@ export function mountFindTable(host) {
     else if (e.key === 'Tab') { const n = nextEditable(ri, ci, e.shiftKey ? -1 : 1); if (n) { take(); S.sel = { c: n[1], a: n[0], b: n[0] }; focus(cellAt(n[0], n[1])); markRange(); } }
     else if (e.key === 'Delete' || e.key === 'Backspace') take();   // never the elements behind the cell
     else if (e.key.length === 1) { take(); start(td, e.key); }
+    if ((e.key === 'F2' || e.key === 'Enter' || e.key.length === 1) && !td.dataset.edit) say(td.title);
   }
   function fill(ri, ci) {
     const sel = S.sel && S.sel.c === ci ? S.sel : { c: ci, a: ri, b: ri };
@@ -259,6 +304,8 @@ export function mountFindTable(host) {
     for (const tr of panel.querySelectorAll('tr[data-ftb-row]')) tr.classList.toggle('is-picked', sel.has(keyOf(tr.dataset.ftbRow)));
   }
   function close() { panel.hidden = true; S.input = null; }
+  // the toolbar's unit was changed: the sizes are shown (and read) in it at once
+  document.addEventListener('change', (e) => { if (e.target?.matches?.('[data-model-units]') && !panel.hidden) setTimeout(refresh, 0); });
   /** A set was saved: the columns last chosen in the table are kept for it. */
   function keepColumns(name) { if (S.cols.length) { S.name = name; remember(); } }
   return { open, update, picked, close, refresh, keepColumns };

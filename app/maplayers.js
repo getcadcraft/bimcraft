@@ -15,6 +15,7 @@
  *     canSetCrs               true: the dialog offers a system and a placement (CadCraft: the drawing's); false: the host's
  *                              own (BimCraft: the model's IfcProjectedCRS)
  *     setCrs({ code, place } | null)   (canSetCrs) the dialog's choice: an EPSG code and where the drawing sits on it · crsHelp: text shown when there is no system
+ *     xml                        optional (CadCraft): { read(text) → { def } | { why }, code(def), name(def), keep(def) } — definitions in XML; setCrs then gets xml
  *     invalidate()            redraw · say(text) · busy(text) · ask({ title, text, buttons }) → key · refocus() · fit(box)
  *   }
  *   ml.paint(ctx, T, { w, h, dpr, ox, oy })   every visible layer, first at the bottom (T: project → CSS px of the pane)
@@ -374,7 +375,7 @@ export function createMapLayers(host) {
   }
 
   // ---------------------------------------------------------------- the Map layers dialog
-  let dialogApi = null;
+  let dialogApi = null, pickedDef = null, pickedXml = null;
   async function fetchText(url, signal) {
     const r = await fetch(url, { ...FETCH_OPTS, signal });
     if (!r.ok) throw new Error(r.status === 404 ? t('mapl.http.404') : t('mapl.http.status', { status: r.status }));
@@ -387,17 +388,37 @@ export function createMapLayers(host) {
   const netError = (e) => (e?.name === 'AbortError' ? t('mapl.stopped') : e instanceof TypeError ? (navigator.onLine === false ? t('mapl.err.offline') : t('mapl.err.cors_read')) : e.message);
   const byCodeSafe = (c) => { try { return byCode(c); } catch { return null; } };
 
-  /** 0.14 MW.529: a coordinate system given as text (WKT, as a .prj holds it). Only a system the catalog has can be kept in the drawing
-   *  (it keeps an EPSG number, no definition of its own), so a definition with no catalog match is refused with the reason and its notes. */
+  /** 0.14 MW.529: a coordinate system given as text (WKT, as a .prj holds it). A system the catalog has is kept by its EPSG number.
+   *  MW.785: one it does not have is kept as its own definition where the host can (host.definition: text(wkt) → the definition to keep
+   *  or '', works(def, e?, n?) → it converts a point there and back); else it is refused with the reason. → { ok, message, entry: { code, name, unit } | { def, name, unit } } */
   function readSystemText(text) {
+    if (host.xml && /^\uFEFF?\s*</.test(String(text))) return readXmlText(text);
     let r;
     try { r = crsFromPrj(text); } catch (e) { return { ok: false, message: t('ml.wkt.refused', { error: e.message }) }; }
     const notes = (r.notes || []).join(' ');
-    if (!r.matched) return { ok: false, message: t('ml.wkt.nomatch', { name: r.crs?.name || '' }) + (notes ? ' ' + notes : '') };
+    if (!r.matched) {
+      const name = r.crs?.name || '';
+      if (!host.definition) return { ok: false, message: t('ml.wkt.nomatch', { name }) + (notes ? ' ' + notes : '') };
+      if (r.crs?.unit === 'deg') return { ok: false, message: t('ml.wkt.geographic', { name }) };
+      const def = host.definition.text(text);
+      if (!def || !host.definition.works(def)) return { ok: false, message: t('ml.wkt.nouse', { name }) };
+      return { ok: true, entry: { def, name, unit: r.crs.unit }, message: t('ml.wkt.own', { name }) };
+    }
     if (r.matched.geographic) return { ok: false, message: t('ml.wkt.geographic', { name: r.matched.name }) };
     return { ok: true, entry: r.matched, message: t('ml.wkt.matched', { name: r.matched.name, code: r.matched.code }) + (notes ? ' ' + notes : '') };
   }
-  /** The command line: an EPSG number or WKT text → the system, keeping the placement the drawing has. { ok, message }. */
+  /** MW.821: an XML definition. One that names a listed map grid by its EPSG number is that system, and the XML goes with it
+   *  (entry.xml). Any other is `keep`: nothing is computed from it. */
+  function readXmlText(text) {
+    const x = host.xml.read(text);
+    if (!x.def) return { ok: false, message: t('ml.xml.' + x.why) };
+    const code = host.xml.code(x.def), e = code ? byCodeSafe(code) : null;
+    if (e && !e.geographic) return { ok: true, entry: { ...e, xml: x.def }, message: t('ml.xml.matched', { name: e.name, code: e.code }) };
+    const name = host.xml.name(x.def) || t('ml.sys.kept.unnamed');
+    return { ok: true, keep: x.def, message: code ? t('ml.xml.unlisted', { name, code }) : t('ml.xml.nocode', { name }) };
+  }
+  const keepXml = (def) => { host.xml.keep(def); fcache.key = '~'; host.invalidate(); };
+  /** The command line: an EPSG number, WKT or XML text → the system, keeping the placement the drawing has. { ok, message }. */
   function setSystemText(text) {
     const s = String(text || '').trim();
     let e = null, r;
@@ -406,10 +427,20 @@ export function createMapLayers(host) {
       r = e && !e.geographic ? { ok: true, entry: e, message: t('ml.wkt.matched', { name: e.name, code: e.code }) } : { ok: false, message: t('ml.wkt.nocode', { code: s }) };
     } else r = readSystemText(s);
     if (!r.ok) return r;
+    if (r.keep) { keepXml(r.keep); dialogApi?.render(); return r; }
     const l = host.crs()?.local;
-    host.setCrs({ code: r.entry.code, place: { x: l?.from?.[0] ?? 0, y: l?.from?.[1] ?? 0, e: l?.to?.[0] ?? 0, n: l?.to?.[1] ?? 0, rot: l?.rotation ?? 0 } });
+    const why = keepSystem(r.entry, { x: l?.from?.[0] ?? 0, y: l?.from?.[1] ?? 0, e: l?.to?.[0] ?? 0, n: l?.to?.[1] ?? 0, rot: l?.rotation ?? 0 });
+    if (why) return { ok: false, message: why };
     fcache.key = '~'; host.invalidate(); dialogApi?.render();
-    return { ok: true, message: t('ml.sys.set', { name: r.entry.name }) };
+    return { ok: true, message: setMessage(r.entry) + (r.entry.xml ? ' ' + t('ml.xml.stored') : '') };
+  }
+  const setMessage = (e) => (e.def ? t('ml.sys.set.def', { name: e.name }) : t('ml.sys.set', { name: e.name }));
+  /** The chosen system (a catalog entry or a definition) and placement → the host. A definition must also work at the placed point;
+   *  → why not, else ''. */
+  function keepSystem(e, place) {
+    if (e.def && (place.e || place.n) && !host.definition.works(e.def, place.e, place.n)) return t('ml.wkt.nouse', { name: e.name });
+    host.setCrs(e.def ? { def: e.def, name: e.name, unit: e.unit, place } : { code: e.code, place, ...(e.xml ? { xml: e.xml } : {}) });
+    return '';
   }
 
   async function openDialog(opts = {}) {
@@ -446,44 +477,62 @@ export function createMapLayers(host) {
     }
     function renderSys() {
       const c = host.crs();
-      const kids = [el('h3', { className: 'ml-h3' }, t('ml.sys.h')), el('p', { className: c ? 'ml-note' : 'ml-problem', 'data-map-crs': '' }, c ? t('ml.sys.is', { name: c.name, code: c.code ?? '—' }) : host.crsHelp || t('ml.sys.none'))];
+      const kids = [el('h3', { className: 'ml-h3' }, t('ml.sys.h')), el('p', { className: c ? 'ml-note' : 'ml-problem', 'data-map-crs': '' }, !c ? host.crsHelp || t('ml.sys.none') : c.code == null ? t('ml.sys.is.def', { name: c.name }) : t('ml.sys.is', { name: c.name, code: c.code }))];
       if (host.canSetCrs) {
         const q = el('input', { type: 'search', className: 'ml-input field-cc', id: id + '-q', placeholder: t('ml.sys.search.ph'), 'data-map-crs-q': '' });
         const pick = el('select', { className: 'select-cc ml-select', id: id + '-pick', 'data-map-crs-pick': '' });
         const fill = () => { let hits = []; try { hits = q.value.trim() ? search(q.value, { limit: 40 }).filter((e) => !e.geographic) : []; } catch { hits = []; } pick.replaceChildren(el('option', { value: '' }, hits.length ? t('ml.sys.choose') : t('ml.sys.type')), ...hits.map((e) => el('option', { value: String(e.code) }, 'EPSG:' + e.code + ' — ' + e.name))); };
         q.addEventListener('input', fill); fill();
+        // MW.785: a definition of the drawing's own, shown as one more choice
+        const choose = (e) => {
+          if (e.def) pickedDef = e;
+          const value = e.def ? 'def' : String(e.code);
+          [...pick.options].find((o) => o.value === 'def' && e.def)?.remove();
+          if (![...pick.options].some((o) => o.value === value)) pick.append(el('option', { value }, e.def ? t('ml.sys.opt.def', { name: e.name }) : 'EPSG:' + e.code + ' \u2014 ' + e.name));   // i18n-ignore: dash
+          pick.value = value;
+        };
         // 0.8 D8.9 (crs-share_PART_3): the shared picker (UTM zone, EPSG number, words, .prj, My projections); the drawing keeps the EPSG number
         const more = host.pickCrs ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-map-crs-more': '', title: t('ml.sys.more.help') }, t('ml.sys.more')) : null;
         more?.addEventListener('click', async () => {
           const got = await host.pickCrs();
-          if (!got || got.code == null) return;
-          if (![...pick.options].some((o) => o.value === String(got.code))) pick.append(el('option', { value: String(got.code) }, 'EPSG:' + got.code + ' \u2014 ' + got.name));   // i18n-ignore: dash
-          pick.value = String(got.code);
+          if (!got) return;
+          if (got.code == null) {
+            const r = host.definition ? readSystemText(got.proj4) : null;
+            if (!r?.ok) { if (r) status.textContent = r.message; return; }
+            choose(r.entry.def ? { ...r.entry, name: got.name || r.entry.name } : r.entry);
+          } else choose(got);
           status.textContent = t('ml.sys.more.chosen', { name: got.name });
         });
         // 0.14 MW.529: a system given as text (WKT / .prj text), or from a .prj file; a match with the catalog is named and picked
-        const wkt = el('textarea', { className: 'ml-input field-cc', id: id + '-wkt', rows: '3', spellcheck: 'false', placeholder: t('ml.wkt.ph'), 'data-map-crs-wkt': '' });
+        const wkt = el('textarea', { className: 'ml-input field-cc', id: id + '-wkt', rows: '3', spellcheck: 'false', placeholder: host.xml ? t('ml.xml.ph') : t('ml.wkt.ph'), 'data-map-crs-wkt': '' });
         const wktNote = el('p', { className: 'ml-note', role: 'status', 'aria-live': 'polite', 'data-map-crs-wkt-note': '' });
+        const say = (ok, message) => { wktNote.className = ok ? 'ml-note' : 'ml-problem'; wktNote.textContent = message; };
         const readWkt = (text) => {
           const r = readSystemText(text);
-          wktNote.className = r.ok ? 'ml-note' : 'ml-problem';
-          wktNote.textContent = r.message;
-          if (r.ok) {
-            if (![...pick.options].some((o) => o.value === String(r.entry.code))) pick.append(el('option', { value: String(r.entry.code) }, 'EPSG:' + r.entry.code + ' \u2014 ' + r.entry.name));   // i18n-ignore: dash
-            pick.value = String(r.entry.code);
-          }
+          say(r.ok, r.message);
+          if (!r.ok) return;
+          pickedXml = r.entry?.xml ? r.entry : null;
+          // MW.821: nothing to choose: the drawing takes the definition now (the dialog is drawn again, so the note moves over)
+          if (r.keep) { keepXml(r.keep); renderSys(); renderRows(); const n = sys.querySelector('[data-map-crs-wkt-note]'); if (n) n.textContent = r.message; return; }
+          choose(r.entry);
+          if (r.entry.xml) say(true, r.message + ' ' + t('ml.xml.apply', { button: t('ml.sys.apply') }));
         };
-        const prjIn = el('input', { type: 'file', accept: '.prj,.txt', hidden: true, 'data-map-crs-prj-file': '' });
+        const prjIn = el('input', { type: 'file', accept: host.xml ? '.xml,.wkt,.prj,.txt' : '.prj,.txt', hidden: true, 'data-map-crs-prj-file': '' });
         prjIn.addEventListener('change', async () => {
           const f = prjIn.files?.[0]; prjIn.value = '';
           if (!f) return;
-          let text = ''; try { text = await f.text(); } catch { wktNote.className = 'ml-problem'; wktNote.textContent = t('ml.wkt.unreadable', { name: f.name }); return; }
+          if (host.xml && f.size > 4 * 65536) { say(false, t('ml.xml.big')); return; }   // not read at all
+          let text = '';
+          try {   // a UTF-16 file says so in its first two bytes
+            const b = new Uint8Array(await f.arrayBuffer());
+            text = new TextDecoder(b[0] === 0xff && b[1] === 0xfe ? 'utf-16le' : b[0] === 0xfe && b[1] === 0xff ? 'utf-16be' : 'utf-8').decode(b);
+          } catch { say(false, t('ml.wkt.unreadable', { name: f.name })); return; }
           wkt.value = text.trim(); readWkt(text);
         });
-        const paste = el('div', { className: 'ml-paste', 'data-map-crs-paste': '' }, el('label', { htmlFor: wkt.id }, t('ml.wkt.label')), wkt,
+        const paste = el('div', { className: 'ml-paste', 'data-map-crs-paste': '' }, el('label', { htmlFor: wkt.id }, host.xml ? t('ml.xml.label') : t('ml.wkt.label')), wkt,
           el('div', { className: 'ml-links' },
             el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-map-crs-wkt-go': '', onclick: () => readWkt(wkt.value) }, t('ml.wkt.read')),
-            el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-map-crs-prj': '', onclick: () => prjIn.click() }, t('ml.wkt.open')), prjIn), wktNote);
+            el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-map-crs-prj': '', onclick: () => prjIn.click() }, host.xml ? t('ml.xml.open') : t('ml.wkt.open')), prjIn), wktNote);
         const l = c?.local || null;
         const num = (k, v) => el('input', { type: 'text', inputmode: 'decimal', className: 'ml-input ml-num field-cc', id: id + '-' + k, value: v == null ? '' : String(v), 'data-map-place': k });
         kids.push(el('div', { className: 'ml-props' }, ...field(t('ml.sys.search'), q), ...field(t('ml.sys.pick'), pick)),
@@ -497,16 +546,20 @@ export function createMapLayers(host) {
       sys.replaceChildren(...kids.filter(Boolean));
     }
     function applyCrs() {
-      const code = Number(sys.querySelector('[data-map-crs-pick]').value) || host.crs()?.code;
-      const e = code ? byCodeSafe(code) : null;
+      const value = sys.querySelector('[data-map-crs-pick]').value, cur = host.crs();
+      // nothing chosen: the drawing's own system stays, with the new placement
+      let e = value === 'def' ? pickedDef : value ? byCodeSafe(Number(value)) : cur?.code != null ? byCodeSafe(cur.code)
+        : cur ? { def: cur.proj4, name: cur.name, unit: cur.unit } : null;
+      if (e && pickedXml && e.code === pickedXml.code) e = { ...e, xml: pickedXml.xml };
       if (!e) { status.textContent = t('ml.sys.pick_first'); return; }
       const v = (k) => Number(String(sys.querySelector('[data-map-place="' + k + '"]').value).replace(',', '.'));
       const vals = { x: v('x'), y: v('y'), e: v('e'), n: v('n'), rot: v('rot') };
       if (!Object.values(vals).every(Number.isFinite)) { status.textContent = t('ml.sys.numbers'); return; }
-      host.setCrs({ code: e.code, place: vals });
+      const why = keepSystem(e, vals);
+      if (why) { status.textContent = why; return; }
       fcache.key = '~';
       host.invalidate(); renderSys(); renderRows();
-      status.textContent = t('ml.sys.set', { name: e.name });
+      status.textContent = setMessage(e);
     }
     function renderRows() {
       const list = maps();

@@ -9,6 +9,7 @@ import { readMasses, developMass } from './model-site-mass.js';
 import { ModelWriter } from './model-write.js';
 import { fmtLen, fmtArea } from './model-units.js';
 import { el } from './ui-util.js';
+import { massFacesPanel } from './mass-link-ui.js';   // 0.15 MW.694: walls, floors and roof on the faces
 
 export function mountSiteMass(modelUi) {
   const R = { masses: [] };
@@ -38,8 +39,26 @@ export function mountSiteMass(modelUi) {
       row(t('mass.gfa'), sqm(m.gfa), 'data-mass-gfa');
       if (m.base) row(t('mass.base'), t('mass.base.' + m.base));
       if (m.parcel) row(t('mass.parcel'), m.parcel);
-      const go = kit.button(t('mass.develop'), 'data-mass-develop', () => A.commit(developMass({ guid: m.guid }), { label: t('mass.develop.label', { name: m.name }), verb: t('mass.verb') }));
+      if (m.neighbor) {
+        row(t('nearby.height'), fmtLen(m.height, A.units()) + (m.heightFrom && m.heightFrom !== 'source' ? ' ' + t('nearby.from.' + (m.heightFrom === 'levels' ? 'levels' : 'assumed')) : ''), 'data-mass-height');
+        if (m.source) row(t('nearby.source'), m.source);
+      }
+      // 0.15 MW.695: a flat roof on request (ticked for a neighbor building, which arrives with nothing else)
+      const roof = el('input', { type: 'checkbox', 'data-mass-roof': '' });
+      roof.checked = !!m.neighbor;
+      const go = kit.button(t('mass.develop'), 'data-mass-develop', () => A.commit(developMass({ guid: m.guid, roof: !!roof.checked }), { label: t('mass.develop.label', { name: m.name }), verb: t('mass.verb') }));
+      kit.rows.push(el('dt', { className: 'bc-mp-wide' }, ''), el('dd', { className: 'bc-mp-wide' }, el('label', {}, roof, ' ', t('mass.develop.roof'))));
       kit.rows.push(el('dt', { className: 'bc-mp-wide' }, ''), el('dd', { className: 'bc-mp-wide' }, go, ' ', el('span', { className: 'bc-sub' }, t('mass.develop.note'))));
+      // 0.15 MW.694: elements on the faces; the mass stays, and they can follow it
+      const holder = el('dd', { className: 'bc-mp-wide' });
+      const draw = () => holder.replaceChildren(massFacesPanel({ writer: () => (A.ed() ? W() : null), status: (x, bad) => A.host.status(x, bad), redraw: draw,
+        run: (o, label, done) => {
+          let failed = false;
+          A.commit(o, { label, verb: t('mass.verb'), onError: (e, why) => { failed = true; A.host.status(why, true); } });
+          if (!failed) { done(); draw(); }
+        } }, m.guid));
+      draw();
+      kit.rows.push(el('dt', { className: 'bc-mp-wide' }, ''), holder);
       return { title: t('mass.title') };
     },
     refresh() { read(); },

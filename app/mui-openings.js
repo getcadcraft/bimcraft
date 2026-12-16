@@ -11,8 +11,11 @@ import { fmtLen, parseLen } from './model-units.js';
 import { familyFor } from './family-model.js';
 import { t } from './i18n.js';
 import { placeLibraryOpening, placeOpening, changeWall, changeWallsBy, changeOpening } from './model-ops.js';
+import { adopt } from './favourite-families.js';   // MW.750
+import { recordFor, copyName, addedText } from './favourite-families-ui.js';   // MW.750
 import { snapPoint } from './model-tools.js';
 import { squareSnap, squareDistance, squareMove } from './wall-square.js';
+import { peersOf } from './design-option-read.js';   // MW.286
 import { endDrag } from './walls/reline.js';
 import { freeFacePoints, normalAtEnd, thicknessFor, taperedRow, taperOf, minThickness, TAPER_MAX, TAPER_MIN } from './wall-taper.js';   // FX.1069: a wall thicker at one end: its free-face grips
 
@@ -29,7 +32,7 @@ export function mountMuiOpenings(ctx) {
     if (kind === 'window' && S.tool === 'window' && !S.drag && S.open.window.typeKey === 'win-roof') return exts.map((x) => x.roofHover?.(p)).find(Boolean) || null;   // 0.14 MW.221: onto a roof, not a wall
     const tol = MS.pv.pxToMm(16);
     let best = null;
-    for (const w of [...wallsHere(), ...throughHere()]) {   // 0.7 BIM-MLWALL: walls running through this level take doors and windows too
+    for (const w of [...wallsHere(), ...throughHere()].filter((x) => !S.designHidden?.has(x.guid))) {   // MW.286: not a wall the view does not show   // 0.7 BIM-MLWALL: walls running through this level take doors and windows too
       const L = w.len, u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], n = [-u[1], u[0]];
       const rx = p[0] - w.a[0], ry = p[1] - w.a[1], q = w.bulge ? wallGeom(w).param(p) : null;   // a curved wall: along its arc
       const s = q ? q.s : rx * u[0] + ry * u[1], d = q ? q.off : rx * n[0] + ry * n[1];
@@ -66,7 +69,7 @@ export function mountMuiOpenings(ctx) {
     const [e0, e1] = h.ends;
     if (h.offset - e0 > 0.5) o.dims.push({ a: P(e0), b: P(h.offset), off, text: fmtLen(h.offset - e0, S.units) });
     if (e1 - h.offset - op.width > 0.5) o.dims.push({ a: P(h.offset + op.width), b: P(e1), off, text: fmtLen(e1 - h.offset - op.width, S.units) });
-    o.hud = { p: P(h.offset + op.width / 2), text: h.ok ? (spec.lib?.item.name || familyFor(famW(), spec.family || spec.typeKey)?.name || openingTypeName(openingType(spec.typeKey))) + '  ' + fmtLen(op.width, S.units) + ' × ' + fmtLen(op.height, S.units) : t('model.err.nofit') };
+    o.hud = { p: P(h.offset + op.width / 2), text: h.ok ? (spec.lib?.item.name || recordFor(spec.family)?.family.name || familyFor(famW(), spec.family || spec.typeKey)?.name || openingTypeName(openingType(spec.typeKey))) + '  ' + fmtLen(op.width, S.units) + ' × ' + fmtLen(op.height, S.units) : t('model.err.nofit') };
   }
   function placeHere(h, kind) {
     const o = S.open[kind];
@@ -81,16 +84,21 @@ export function mountMuiOpenings(ctx) {
       return;
     }
     const type = openingType(o.typeKey);
-    const fam = familyFor(famW(), o.family || o.typeKey);
-    commit(placeOpening({ wall: h.wall.guid, typeKey: o.typeKey, family: o.family || o.typeKey, values: o.values || {}, detail: o.detail, style: o.style, sizeName: sizeName({ Width: o.width, Height: o.height }), offset: h.offset, width: o.width, height: o.height, sill: (kind === 'window' ? o.sill : 0) + (h.wall.storey === S.level ? 0 : riseOver(h.wall.storey)), hand: o.hand, face: h.face }),
+    const rec = recordFor(o.family), keys = {};   // MW.750: a favourite not in the project yet is copied in by this same step
+    const fam = rec ? rec.family : familyFor(famW(), o.family || o.typeKey);
+    let got = null;
+    commit(placeOpening({ wall: h.wall.guid, typeKey: o.typeKey, family: o.family || o.typeKey, values: o.values || {}, detail: o.detail, style: o.style, sizeName: sizeName({ Width: o.width, Height: o.height }), offset: h.offset, width: o.width, height: o.height, sill: (kind === 'window' ? o.sill : 0) + (h.wall.storey === S.level ? 0 : riseOver(h.wall.storey)), hand: o.hand, face: h.face }, rec ? (w) => { got = adopt(w, rec, copyName, keys); return { family: got.key, typeKey: got.base || o.typeKey }; } : null),
       { label: fam?.name || openingTypeName(type), verb: t('model.verb.placed') });
+    if (got?.clash) host.status(addedText(got), false, true);
   }
   // dragging a door or window along its wall (or onto another one) with Select
   /** The picked drawn wall, when exactly one is picked (its grips show). */
   function gripWall() {
     const keys = selectedKeys();
     if (keys.length !== 1) return null;
-    return wallsHere().find((w) => kb() + w.id === keys[0]) || null;
+    const x = wallsHere().find((w) => kb() + w.id === keys[0]) || null;
+    // MW.823: a stacked wall is dragged by its lowest step (its line); the others follow
+    return x?.stack?.k > 0 ? wallsHere().find((w) => w.stack?.id === x.stack.id && w.stack.k === 0) || x : x;
   }
   // a curved wall's middle grip bends it (through the point it is dragged to); a straight wall's moves it (0.6 round 2)
   // FX.1069: a straight wall whose type lets walls vary also has a grip on the free face at each end ('ta', 'tb'): dragged square to the wall, it sets the thickness there
@@ -149,7 +157,7 @@ export function mountMuiOpenings(ctx) {
     if (e?.altKey) return { ...free, disjoin: true };   // Alt: the joins at this wall break, as on the middle grip (FX.67)
     if (e?.ctrlKey || e?.metaKey || w.bulge) return free;   // Ctrl: a free drag, the joined wall's end comes with it (it turns)
     // FX.63 (wall tool spec, solver step 2): the joined walls keep their direction; their ends slide along their own lines to this wall's new line
-    try { const plan = endDrag(S.data.walls, w.guid, d.end, s1.p), m = plan.get(w.guid); if (m) return { a: m.a, b: m.b, snap: s1, plan, reline: { end: d.end, to: s1.p } }; } catch (err) { /* no square answer: the free drag below */ }
+    try { const plan = endDrag(peersOf(S.data.walls, w), w.guid, d.end, s1.p), m = plan.get(w.guid); if (m) return { a: m.a, b: m.b, snap: s1, plan, reline: { end: d.end, to: s1.p } }; } catch (err) { /* no square answer: the free drag below */ }
     return free;
   }
   /**
@@ -196,7 +204,7 @@ export function mountMuiOpenings(ctx) {
     return gripSquareBy(d, caught ? raw : Math.round(raw / ctx.round()) * ctx.round(), caught ? s0 : null, raw);
   }
   function gripSquareBy(d, by, snap = null, raw = by) {
-    try { const plan = squareMove(S.data.walls, d.wall.guid, by), m = plan.get(d.wall.guid); return { a: m.a, b: m.b, snap, plan, by, raw }; }
+    try { const plan = squareMove(peersOf(S.data.walls, d.wall), d.wall.guid, by), m = plan.get(d.wall.guid); return { a: m.a, b: m.b, snap, plan, by, raw }; }
     catch { return d.at || null; }   // past a joined wall's far end: it stays at the last place that worked
   }
   /** 0.9 FX.22: a distance typed while a grip is held, along the way it is being dragged. → the move, or null (said why). */
@@ -214,7 +222,7 @@ export function mountMuiOpenings(ctx) {
     if (!len) { host.status(t('model.grip.nodir'), true); return null; }
     const q = [from[0] + v[0] / len * mm, from[1] + v[1] / len * mm];
     if (d.end === 'mid') { const dx = q[0] - w.a[0], dy = q[1] - w.a[1]; return { a: q, b: [w.b[0] + dx, w.b[1] + dy] }; }
-    if (at.reline) { try { const plan = endDrag(S.data.walls, w.guid, d.end, q), m = plan.get(w.guid); if (m) return { a: m.a, b: m.b, plan, reline: { end: d.end, to: q } }; } catch (err) { /* the free result below */ } }   // FX.63
+    if (at.reline) { try { const plan = endDrag(peersOf(S.data.walls, w), w.guid, d.end, q), m = plan.get(w.guid); if (m) return { a: m.a, b: m.b, plan, reline: { end: d.end, to: q } }; } catch (err) { /* the free result below */ } }   // FX.63
     return d.end === 'a' ? { a: q, b: w.b } : { a: w.a, b: q };
   }
   function gripCommit(d, m) {

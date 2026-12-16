@@ -57,23 +57,23 @@ export function clashes(A, B, { tolerance = 0.01, onProgress = null, shouldStop 
   if (Array.isArray(skip)) { const S = new Set(skip.map(([a, b]) => (a < b ? a + '|' + b : b + '|' + a))); skip = (a, b) => S.has(a < b ? a + '|' + b : b + '|' + a); }
   // sweep along X: the candidates whose boxes overlap by more than the tolerance on every axis
   const all = [...A.map((e) => ({ e, s: 0 })), ...B.map((e) => ({ e, s: 1 }))].sort((p, q) => p.e.box[0] - q.e.box[0]);
-  const pairs = [], active = [];
+  const pairs = [], active = [], seen = new Set();
   for (const it of all) {
     for (let i = active.length - 1; i >= 0; i--) if (active[i].e.box[3] < it.e.box[0]) active.splice(i, 1);
     for (const o of active) {
       if (o.s === it.s || o.e.key === it.e.key) continue;   // one from each set (an element in both sets is on both sides)
       if (skip && skip(o.e.key, it.e.key)) continue;
+      const id = o.e.key < it.e.key ? o.e.key + '|' + it.e.key : it.e.key + '|' + o.e.key;
+      if (seen.has(id)) continue;   // an element in both sets meets each partner from both sides: one pair, so the count is of pairs
       const d = overlap(o.e.box, it.e.box);
+      if (d > tolerance) seen.add(id);
       if (d > tolerance) pairs.push(o.s === 0 ? [o.e, it.e, d] : [it.e, o.e, d]);
     }
     active.push(it);
   }
-  const seen = new Set(), out = [];
+  const out = [];
   pairs.forEach(([a, b, d], i) => {
     if (shouldStop?.()) return;
-    const id = a.key < b.key ? a.key + '|' + b.key : b.key + '|' + a.key;
-    if (seen.has(id)) return;
-    seen.add(id);
     const p = crossing(a, b);
     if (p) out.push({ a: a.key, b: b.key, point: p, depth: d });
     if (onProgress && i % 25 === 0) onProgress(i + 1, pairs.length);

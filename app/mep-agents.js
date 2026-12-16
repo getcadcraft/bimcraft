@@ -10,6 +10,7 @@
  *
  *   pipes_check     read   supply pipes: fixture-unit demand, velocity, friction, fittings, static, pressure left at each load; Problems; sizes that fix it
  *   ducts_check     read   duct network: flow, velocity, friction, fittings, critical path, damper excess, fan pressure; Problems; sizes that fix it
+ *   ducts_fan_check read   0.15 FX.1215: the fan's working point against a typed curve, the balancing table, heat along the ducts (mep-fan-agents.js)
  *   carriers_check  read   cables routed through the drawn trays and conduits, fill per run, the cable schedule (CSV text), Problems
  *   lighting_check  read   illuminance grid per room from the luminaires' IES / LDT files, statistics, targets, Problems
  *   runs_sizes_set  edit   apply sizes to pipe / duct / tray / conduit runs (what a check proposed), one undo step
@@ -30,6 +31,7 @@ import { parseCablesCsv, conduitSizes, CONDUIT_TYPES } from './mep/carrier.js';
 import { ROOMS_FROM, roomsOrThrow } from './link-agents.js';   // 0.12 FX.481 (/suggest #1990): rooms from the loaded linked models
 import { loadedLinks } from './link-source.js';
 import { t } from './i18n.js';
+import { fanTools } from './mep-fan-agents.js';   // FX.1215: the fan's working point, the balancing table and duct heat, beside ducts_check
 
 const obj = (properties, required = [], description) => ({ type: 'object', ...(description ? { description } : {}), properties, required, additionalProperties: false });
 const num = (description, min, max, extra = {}) => ({ type: 'number', description, minimum: min, maximum: max, ...extra });
@@ -305,6 +307,7 @@ export function mepTools(env) {
         return { run: [...(r?.made?.keys?.() || [])][0] || '', kind: a.kind, undo: 'Assistant: add ' + a.kind };
       },
     },
+    ...fanTools({ W, ToolError, failed, problemsOut, notesOut }),
   ];
 }
 void carrierOf;

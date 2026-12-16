@@ -91,18 +91,21 @@ export function readRecords(api, mid) {
   return out;
 }
 
+/** The list written into the project, inside a writer's run() (MW.687: a favourite copied in while painting). */
+export function writeRecords(w, list) {
+  const project = ids(w.api, w.mid, 'IFCPROJECT')[0];
+  if (!project) throw new Error('a project is required');
+  w.upsertPset(project, PSET, [['Library', 'IFCTEXT', JSON.stringify({ version: 1, materials: list })]]);
+  return project;
+}
 /** Replace the file's list (the whole list, so removing is writing less). One undo step through IfcEditor.modelChange. */
 export function writeOp(records) {
   const list = records.map(clean);
   if (list.some((x) => !x)) throw new Error('a photo material is not valid');
   if (list.length > MAX_MATERIALS) throw new Error('too many photo materials');
   return (ed) => {
-    const w = new ModelWriter(ed.W, ed.api, ed.mid), project = ids(w.api, w.mid, 'IFCPROJECT')[0];
-    return w.run(() => {
-      if (!project) throw new Error('a project is required');
-      w.upsertPset(project, PSET, [['Library', 'IFCTEXT', JSON.stringify({ version: 1, materials: list })]]);
-      return { ids: [project] };
-    });
+    const w = new ModelWriter(ed.W, ed.api, ed.mid);
+    return w.run(() => ({ ids: [writeRecords(w, list)] }));
   };
 }
 

@@ -63,6 +63,22 @@ The look of each view, and the 3D look with the colors you changed, are saved in
 
 The loads of each room can be colored on a number scale from the Daylight tab: see [Estimate heating and cooling loads](topic:heating-and-cooling-loads). The scale shows on the plan, in 3D and on a sheet.
 
+A view template for a ceiling plan, elevation, section or 3D view keeps the view's look, so every view that follows it is drawn that way (see [Views, view ranges and your own sheets](topic:views-and-sheets)). A color scheme by property is not part of a template.
+
+## Filters: rules that color or hide elements in one view
+
+Under the look chooser the Color tab has **Filters in <view>** for the view in front (the 3D view when no plan, elevation or section is open; an elevation's or section's bar has the same list). A filter is a rule: a property (the same list as Color by property), a test, a value, and what to do: a color, or **Hidden**.
+
+1. Click {{ui:Add a filter}}. Choose the property, the test ({{ui:is}}, {{ui:is not}}, {{ui:contains}}, {{ui:is greater than}}, {{ui:is less than}} or {{ui:has no value}}) and the value. Text tests ignore capitals; greater and less compare numbers.
+2. Pick a color, or tick **Hidden** to leave the matching elements out of this view.
+3. The rules are checked from the top: the first rule that is on and matches an element decides. Use the arrows to change the order; the check box turns a rule on or off. The small list under the rules says how many elements each rule hits.
+
+A filter belongs to its view: the other views are not changed. It is drawn in plans, ceiling plans, sections, elevations and the 3D view, on a sheet and in the PDF of the plan. **Which color wins:** a filter's color is drawn over the view's own look (**Look in <view>**) and over the session's Color by property or the 3D look; elements no rule matches keep those. A **Hidden** rule takes the element out of the plan, and out of the lines, cut and faces of a section or elevation (what stands behind it is not shown in its place); in the 3D view it is hidden apart from Hide and Isolate, which still work as before.
+
+Each change to the filters is one step in Undo. They are saved in the model file under the view, are kept by Duplicate view, and are ignored by older builds of the app (the elements then show as before).
+
+**Filters and view templates.** In a view's Filters list choose a template and click {{ui:Save filters in template}}: the template keeps the rules. A view that follows that template shows them locked ("These filters come from the view template"); change them in the template. {{ui:Copy once}} on a locked list, or {{ui:Copy once}} when you apply the template, writes the rules into the view as its own. If you delete a template and keep its settings, the views keep the filters. The 3D view takes a template with {{ui:Follow template}}. Filters of a saved 3D view and of the plan PDF written by Export (the plan PDF from Print and the sheets are covered) are not covered yet.
+
 ## Next
 
 - [Mark load-bearing elements and show only the structure](topic:load-bearing-and-structure-view)

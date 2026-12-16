@@ -106,9 +106,9 @@ export function sheetsNow(w, prints = null) {
   });
 }
 
-export function planFor(w, prints, { code = '', purpose = 'information', name = '', date = '', by = '', note = '', sheetIds = null, stage = '', snapshot = null, id = '' } = {}) {
+export function planFor(w, prints, { code = '', purpose = 'information', name = '', date = '', by = '', note = '', sheetIds = null, stage = '', snapshot = null, id = '', allowEmpty = false } = {}) {
   const now = sheetsNow(w, prints), chosen = sheetIds ? now.filter((s) => sheetIds.includes(s.id)) : now;
-  if (!chosen.length) throw Object.assign(new Error('issues.err.nosheets'), { key: 'issues.err.nosheets' });
+  if (!chosen.length && !allowEmpty) throw Object.assign(new Error('issues.err.nosheets'), { key: 'issues.err.nosheets' });
   const keep = prints && prints.size <= LIMITS.elements ? prints.size : 0;
   return planIssue(readIssues(w), { id, code, purpose, name, date, by, note, app: 'bimcraft', stage, sheets: chosen, elements: keep, snapshot });
 }
@@ -142,6 +142,7 @@ export function setHistoryOp(history, { dropPrints = [], keepPrints = {} } = {})
     const live = new Set(h.issues.map((i) => i.id));
     w.upsertPset(pj, ISSUES_PSET, [['Format', 'IFCLABEL', FORMAT + ' ' + VERSION], ['History', 'IFCTEXT', JSON.stringify(h)],
       ...dropPrints.filter((id) => !live.has(id)).map((id) => ['Prints_' + id, 'IFCTEXT', '']),
+      ...dropPrints.filter((id) => !live.has(id)).flatMap((id) => ['Model_', 'Sheets_', 'Pack_'].filter((k) => w.readPset(pj, ISSUES_PSET)?.[k + id]).map((k) => [k + id, 'IFCTEXT', ''])),   // MW.888: the kept copies go with the issue
       ...Object.entries(keepPrints).filter(([id]) => live.has(id)).map(([id, text]) => ['Prints_' + id, 'IFCTEXT', String(text)])]);
     return { id: pj, ids: [] };
   });

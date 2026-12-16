@@ -3,7 +3,7 @@ title: Size pipes and ducts, check cable fill and lighting
 summary: Check supply pipe and duct sizes with pressure drop, route cables through cable trays and conduits and see their fill, and compute illuminance in rooms from IES or EULUMDAT files. Defaults are labeled; type the values of the code in force.
 section: tasks
 order: 37
-keywords: gas pipe sizing, fuel gas, gas meter, gas regulator, pressure zone, longest length, natural gas, propane, sizing, pipe sizing, duct sizing, pressure drop, fixture units, demand, hunter, hazen-williams, velocity, friction, equal friction, fan pressure, damper, critical path, cable tray, conduit, fill, cable schedule, ies, ldt, eulumdat, photometry, illuminance, lux, uniformity, lighting calculation, power density, mep, calculations, problems, cfm, gpm, ft/min, ft/s, in. w.g., psi, inch ducts, imperial, units, report
+keywords: gas pipe sizing, fuel gas, gas meter, gas regulator, pressure zone, longest length, natural gas, propane, sizing, pipe sizing, duct sizing, pressure drop, fixture units, demand, hunter, hazen-williams, velocity, friction, equal friction, fan pressure, damper, critical path, cable tray, conduit, fill, cable schedule, ies, ldt, eulumdat, photometry, illuminance, lux, uniformity, lighting calculation, power density, mep, calculations, problems, cfm, gpm, ft/min, ft/s, in. w.g., psi, inch ducts, imperial, units, report, fan curve, fan working point, system curve, specific fan power, balancing table, damper, duct heat loss, duct insulation, heat gain
 ---
 
 ## What you'll do
@@ -27,6 +27,45 @@ Each pipe carries the demand of the fixture units below it, read from the curve 
 ## Ducts
 
 Set the system, the friction rate (equal friction) or a velocity, and any coil, filter or silencer loss. Terminals take their airflow from the diffuser or grille: typed in {{ui:Route ducts}} (it is kept on each terminal) or set with `loads_set`. On a supply system the air starts at the fan's or air handler's outlet; on a **return, exhaust or outside-air** system it runs the other way, so the check starts at the fan's or air handler's inlet and the grilles are the terminals. It finds that port by itself and says which one it used. Notes under the result say, in words, anything it had to guess or leave out, such as a grille with no airflow. The table shows velocity and friction per piece, the **fan pressure** at the critical path, and the pressure each other terminal's damper has to take up. Fitting losses use rounded default coefficients, not a fitting database.
+
+### The fan's working point
+
+In the lab. After {{ui:Check}}, open the fold {{ui:Fan working point}} under the duct table. Type the fan's curve the way its maker prints it, one point a line: the airflow, then the total pressure (for example `400, 300`), in the units of your project. Either type three or more points, or one point and the shut-off pressure (the pressure at no airflow). Add the fan's total efficiency if you want its shaft power, then choose {{ui:Work out the working point}}.
+
+You get the airflow and pressure where the fan meets the duct system, as a percent of the design airflow, the shaft power and the specific fan power (shaft power per unit of airflow), and a small chart of both curves with the point marked. The result says so when the fan cannot reach the system, when the system needs more air than your curve covers, and when the point lies left of the top of the curve, where many fans run unstably. A working point more than 10 percent over or under the design airflow is a Problem. The curve is kept in the file with the air handler or fan at the start of the system (with the project when there is none), as one undo step.
+
+How it is read, and from what:
+
+- **One point and the shut-off pressure:** pressure falls with the square of the airflow, through your point and the shut-off pressure, ending where the pressure reaches zero. The square-law shape is the usual first model of a fan's working range (ASHRAE Handbook, HVAC Systems and Equipment, the Fans chapter).
+- **Three points:** the parabola through them.
+- **Four or more points:** a smooth curve through your points that never overshoots them (the shape-preserving cubic of Fritsch and Carlson, SIAM Journal on Numerical Analysis, 1980), so a dip you type stays a dip. Nothing is drawn beyond your last point.
+- **The duct system's curve:** pressure grows with the square of the airflow, through the one point the calculation gives: the design airflow and the fan pressure the critical path needs, with your coil and filter losses (ASHRAE Handbook, Fundamentals, the Duct Design chapter; the Fans chapter for the system curve). Friction in real ducts grows a little slower than the square, so this is the usual simplification.
+- **Power:** shaft power is airflow times total pressure divided by the total efficiency you type. Specific fan power is that power over the airflow, the quantity European ventilation standards (EN 16798-3) call SFP.
+
+Not modeled: fan speed changes and the fan laws, parallel or series fans, leakage, stack effect, and a fan's curve changing with air density. Nothing is chosen from makers' catalogs: you type the curve.
+
+### The balancing table
+
+In the lab. The fold {{ui:Balancing table}} lists every terminal from the **index run** outward. The index run is the terminal that needs the most pressure; its damper stays open. For the others the table gives the design airflow, the pressure lost from the fan to the terminal, the pressure its damper has to take up (the index run's loss minus its own), and, to show how far an unbalanced system is off, the airflow it would get with every damper open and the percent of its design airflow.
+
+The open-damper airflows treat every piece as a square-law resistance fitted at its design point. Parallel branches share the pressure at their junction and series pieces add (ASHRAE Handbook, Fundamentals, the Duct Design chapter, duct system analysis). When you have typed a fan curve, the whole system settles where that curve meets the open system and the table says so; without one, the fan is taken to deliver the design total airflow, and the table says that too. Terminals are free outlets unless you type the pressure a terminal takes at its design airflow in the fan fold. {{ui:Save the report (CSV)}} saves this table, the working point and the heat results with the duct table.
+
+Not modeled: the damper's own curve and position, terminals whose flow changes with room pressure, and return or exhaust fans in series with the supply fan.
+
+### Heat lost or gained along the ducts
+
+In the lab. The fold {{ui:Heat along the ducts}} takes the air temperature entering the system and the temperature around the ducts (both typed, never assumed), the insulation (thickness and conductivity; 0 thickness is a bare sheet-metal duct) and, for any single run, its own insulation, conductivity or surroundings. Choose {{ui:Work out the heat}}. It shows, for each run, the heat lost (+) or gained (-) and the temperature the air leaves at, the total, and the air temperature at each terminal with its difference from the entering air. A terminal whose air arrives further off than your limit (3 K unless you type another) is a Problem. On a return or exhaust system the air enters at the grilles, mixes where the branches meet, and the fold reports the temperature at the fan.
+
+The method is the steady-state one for a duct in still surroundings. The resistance of a metre of duct is the inside film, the insulation and the outside film in series: `1/(hi π Di) + ln(Do/Di)/(2 π k) + 1/(ho π Do)` (ASHRAE Handbook, Fundamentals, the Heat Transfer chapter; the same derivation is in F. P. Incropera and others, Fundamentals of Heat and Mass Transfer, the composite cylinder). The air then follows an exponential law along a run of length L: `T = Ta + (T0 − Ta) · exp(−L / (R′ · m · cp))`, where m is the mass flow and cp the specific heat of the air (1006 J per kg per K). A rectangular or oval duct is treated as a round one of the same perimeter. The sheet-metal wall is neglected.
+
+Labeled defaults, all replaceable on screen:
+
+- **Film outside the duct:** 8.3 W per m² per K, the usual combined film of still indoor air (ASHRAE Handbook, Fundamentals, Thermal and Water Vapor Transmission Data).
+- **Insulation conductivity:** 0.04 W per m per K, a typical figure for glass-fiber and mineral-wool duct insulation; type your product's value.
+- **Film inside the duct:** worked out from the airflow with the Dittus-Boelter equation for turbulent flow (exponent 0.4 when the air is heated, 0.3 when cooled) and the laminar value 3.66 below a Reynolds number of 2300 (Incropera, the internal flow chapters). The range between laminar and fully turbulent flow is the rough part of the method.
+- **Limit for the Problem:** 3 K.
+
+Not modeled: condensation, solar and radiant gains, leakage, ducts in moving air or outdoors (type a surrounding temperature for those if you accept the still-air film), and a surrounding temperature that changes along a run.
 
 ## Units in an inch project
 

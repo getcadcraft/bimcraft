@@ -31,6 +31,9 @@ const BY_KEY = new Map(CATEGORIES.map((c) => [c.key, c]));
 export const HOSTINGS = ['wall', 'face', 'level', 'vertical', 'free'];
 
 export const isCategory = (key) => BY_KEY.has(key);
+/** MW.748: categories drawn in paper millimetres (the same size on paper at every scale): line-end heads, door / window tag heads, symbols. No solids, no sizes. */
+export const PAPER_CATEGORIES = ['annotation_head', 'annotation_tag', 'annotation_symbol'];
+export const isPaperCategory = (key) => PAPER_CATEGORIES.includes(key);
 export const categoryOf = (key) => BY_KEY.get(key) || BY_KEY.get(GENERIC);
 const KIND_CATEGORY = { door: 'door', window: 'window', furniture: 'furniture', fixture: 'plumbing_fixture', generic: GENERIC };
 /** The category key of a recipe: its own when it is on the list, else the one its older `kind` stands for, else Generic. */

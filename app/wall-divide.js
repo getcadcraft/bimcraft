@@ -155,6 +155,7 @@ export function courseWall(guid, { course, remainder = 'top' } = {}) {
   return op((w) => {
     const wall = wallOf(w, guid);
     if (wall.shape || wall.half) fail('walls.err.div.shape');
+    if (wall.stack) fail('stack.err.split');   // MW.823
     const plan = coursePlan(wall.height, course, remainder), C = plan.courses;
     if (C.length < 2) fail('walls.err.div.nothing');
     const hosted = hostedOn(w, wall), cross = crossingOpenings(C, hosted);

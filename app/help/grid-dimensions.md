@@ -23,3 +23,4 @@ Put the spacing between grid lines and the overall size of the grid on the plans
 - Each change is one undo step: {{key:Mod+Z}} takes it back.
 - The setting is saved in the IFC with the grid, and the plans placed on sheets carry the dimensions.
 - If the model has no grid you can change (a grid that came in a file from another program cannot be changed here), the status line says "There is no grid to change."
+- To keep grid lines evenly spaced, dimension the lines with the {{ui:Reference dimension}} tool, select the chain and choose **Make equal**: the inner lines are spaced equally and follow when an end line moves. See [Make and change walls](topic:wall-tools#equal-dimensions).

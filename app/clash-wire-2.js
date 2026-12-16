@@ -29,4 +29,11 @@ export function mountClashWire2(ctx) {
     });
   })();
   window.bimcraftPartLinks = partLinks;
+  // FX.1295 (SuperCad Studio, super-wire-planwalls.js): the host window makes or moves walls in the open building through the model's own ops: one undo step, the view rebuilt
+  window.bimcraftApply = async (run, label) => {
+    const ent = cur(); if (!ent || !ent.editor) throw new Error('no building model is open');
+    const r = ent.editor.modelChange(run, { label, verb: t('model.verb.changed') });
+    await rebuild(); afterEdit();
+    return r;
+  };
 }

@@ -108,7 +108,20 @@ The schedule says what should be built by a day. You can also record what is bui
 5. {{ui:Keep as baseline}} stores today's task dates in the file (one baseline; a second press asks before it replaces the first). When you open a task list with other dates later, each task shows how many days its start and finish moved against the baseline.
 6. {{ui:Save progress CSV}} writes the list: task, planned start and finish, baseline start and finish, recorded state, and days behind (negative) or ahead.
 
-The mark is a person's word about the site. It is advisory, **not a basis for payment**, and it is kept apart from the verification mark ([Mark elements as checked](topic:verification)) and from what a scan shows ([Compare the scan with the model](topic:compare-scan-with-model)): a scan never overwrites it. Marking by two people in one live session is not covered here.
+While {{ui:Site progress…}} is open, marked elements take a color in the plan and the 3D view: green for {{ui:Done}}, amber for {{ui:Started}}, red for {{ui:Not started}}. A Color by look, or a schedule playing on the model, keeps the 3D view.
+
+The mark is a person's word about the site. It is advisory, **not a basis for payment**, and it is kept apart from the verification mark ([Mark elements as checked](topic:verification)) and from what a scan shows ([Compare the scan with the model](topic:compare-scan-with-model)): a scan never overwrites it.
+
+### On a phone, in a live session
+
+On a narrow screen the panel is a card at the bottom, with the plan above it. Opening the card opens the plan if it was not open.
+
+1. Join the live session on the phone, then press {{ui:Site progress}} in the toolbar, at the end of its {{ui:Review}} group.
+2. Tap elements in the plan to add them to the pick; tap one again to drop it. The card counts them.
+3. Press {{ui:Not started}}, {{ui:Started}} or {{ui:Done}}. The mark carries today's date and your name in the session, and the others see it. One {{ui:Undo}} takes the whole mark back.
+4. {{ui:Clear}} empties the pick. {{ui:Take the mark off}} shows when a picked element already carries a mark.
+
+The others find your name in the element's properties, under `CadCraft_SiteProgress`.
 
 ## A schedule inside the file
 

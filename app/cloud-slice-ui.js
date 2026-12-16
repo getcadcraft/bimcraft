@@ -56,13 +56,35 @@ export function mountCloudSlice(modelUi, o) {
     if (!mx) return false;
     const cutZ = A.viewRange?.()?.cut ?? CUT;   // 0.6 DF.19: the slice follows the plan's own cut height
     // 0.15 MW.627: the cloud's crop box cuts the slice too
-    const cr = L.crop ? { m: M4.mul(L.crop.toBox, L.points.matrixWorld.elements), half: L.crop.half, hide: L.crop.hide } : null;
-    const key = [A.S.level, L.cloud.n, thick, cutZ, ...mx.M.map((v) => Math.round(v * 1e6)), cr ? [...cr.m.map((v) => Math.round(v * 1e6)), ...cr.half, cr.hide ? 1 : 0].join('/') : 'nocrop'].join(',');
-    if (!force && key === R.key) return false;
-    R.key = key;
-    R.slice = slicePoints(L.cloud.pos, L.cloud.n, mx.M, { cutZ, thick, box: cr });
+    const k = sliceKey(L, mx, cutZ);
+    if (!force && k.key === R.key) return false;
+    R.key = k.key;
+    R.slice = slicePoints(L.cloud.pos, L.cloud.n, mx.M, { cutZ, thick, box: k.box });
     R.grid = new SliceGrid(R.slice.xy, R.slice.n, 200);
     return true;
+  }
+  /** What a slice depends on: the level, the cloud, its crop box, the cut height and thickness, where the cloud sits. */
+  function sliceKey(L, mx, cutZ) {
+    const cr = L.crop ? { m: M4.mul(L.crop.toBox, L.points.matrixWorld.elements), half: L.crop.half, hide: L.crop.hide } : null;
+    return { box: cr, key: [A.S.level, L.cloud.n, thick, cutZ, ...mx.M.map((v) => Math.round(v * 1e6)), cr ? [...cr.m.map((v) => Math.round(v * 1e6)), ...cr.half, cr.hide ? 1 : 0].join('/') : 'nocrop'].join(',') };
+  }
+  /**
+   * 0.15 MW.627: the slice of the level the plan scene is being made for (a sheet makes the scene of every level in turn, A.S.level is set to it): the one
+   * on screen when it is that level's, else cut now and kept (a few, newest last) without touching the live one. null with no cloud, Show the slice off, or nothing at the cut.
+   */
+  const made = new Map();
+  function sliceHere() {
+    const L = layerOf();
+    if (!L || !show) return null;
+    const mx = matrices();
+    if (!mx) return null;
+    const cutZ = A.viewRange?.()?.cut ?? CUT, k = sliceKey(L, mx, cutZ);
+    if (k.key === R.key && R.slice) return R.slice;
+    if (!made.has(k.key)) {
+      if (made.size >= 8) made.delete(made.keys().next().value);
+      made.set(k.key, slicePoints(L.cloud.pos, L.cloud.n, mx.M, { cutZ, thick, box: k.box }));
+    }
+    return made.get(k.key);
   }
   function bindMenu() {
     const root = A.root;
@@ -155,7 +177,7 @@ export function mountCloudSlice(modelUi, o) {
   A = modelUi.extend({
     snapCtx(ctx) { if (R.grid) ctx.nearest = (p, tol) => R.grid.nearest(p[0], p[1], tol); },
     refresh() { cut(); bindMenu(); },
-    scene(sc) { if (R.slice?.n) sc.cloud = { xy: R.slice.xy, n: R.slice.n }; },
+    scene(sc) { if (A.S.kind === 'rcp') return; const s = sliceHere(); if (s?.n) sc.cloud = { xy: s.xy, n: s.n }; },
   });
   const api = {
     slice: () => (R.slice?.n ? { xy: R.slice.xy, n: R.slice.n } : null),   // MW.591

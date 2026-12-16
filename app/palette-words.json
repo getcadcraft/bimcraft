@@ -167,6 +167,11 @@
   "copy to storeys",
   "copy to other floors"
  ],
+ "edit.paste-levels": [
+  "paste to levels",
+  "paste on floors",
+  "paste into another model"
+ ],
  "edit.create-similar": [
   "create similar",
   "new like selected",
@@ -255,6 +260,16 @@
   "post",
   "structural column"
  ],
+ "model.planregion": [
+  "plan region",
+  "cut height here",
+  "view range area"
+ ],
+ "model.scopebox": [
+  "scope box",
+  "crop box",
+  "view box"
+ ],
  "model.door": [
   "door",
   "place door",
@@ -306,6 +321,12 @@
   "line",
   "model line",
   "detail line"
+ ],
+ "model.cutter": [
+  "cutter",
+  "cutting solid",
+  "void",
+  "sleeve"
  ],
  "model.niche": [
   "niche",

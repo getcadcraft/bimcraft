@@ -88,7 +88,7 @@ export function quantityIndex(api, mid) {
 /** expressIDs of the elements BimCraft wrote (any property set named CadCraft_…): the drawn model's own schedules list them, never these. */
 export function cadcraftIds(api, mid) {
   const own = new Set(), sets = new Set(), dome = new Set();
-  for (const id of safeIds(api, mid, 'IFCPROPERTYSET')) { const l = api.GetLine(mid, id, false), nm = String(val(l?.Name) || ''); if (/^CadCraft_/.test(nm)) { sets.add(id); if (nm === 'CadCraft_Dome') dome.add(id); } }
+  for (const id of safeIds(api, mid, 'IFCPROPERTYSET')) { const l = api.GetLine(mid, id, false), nm = String(val(l?.Name) || ''); if (/^CadCraft_/.test(nm) && !/^CadCraft_ElementNumbers?$/.test(nm)) { sets.add(id); if (nm === 'CadCraft_Dome') dome.add(id); } }
   if (!sets.size) return own;
   const onlyDome = new Set();   // 0.12 DOME.7: the elements whose only CadCraft_ set is the Dome generator's
   for (const rid of safeIds(api, mid, 'IFCRELDEFINESBYPROPERTIES')) {
@@ -170,7 +170,7 @@ export function importedRooms({ model, api, mid, M, storey, skip = new Set(), ar
 
 // --------------------------------------------------------------------------------------------------------------- schedules
 /** Plan points of each wanted element (its storey's plan axes), z range: Map(key → { pts: [x, y, …], z0, z1 }). */
-function shapes(model, want, planM) {
+export function shapes(model, want, planM) {
   const out = new Map(), Ms = new Map();
   for (const b of model.batches || []) {
     if (b.space) continue;

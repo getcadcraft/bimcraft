@@ -11,6 +11,9 @@
  *         texts: [{ s, x, y, h, rot, w }],   position of the baseline start, text height, angle (radians), advance width
  *         images: n (pictures in the page), pictures: [{ m: matrix of the picture's unit square, w, h (pixels), rgb, alpha?, bitmap? }], picSkipped: n (masks and ones that could not be read),
  *         truncated: bool }  (a shape may carry dash: [on, off, …] in points; a text font: the family pdf.js names)
+ *     A shape filled with a pattern carries pattern: { families: [{ dx, dy (line direction), gap (between lines), ox, oy (a point on one) }] } when
+ *     the pattern cell is straight lines that tile without breaks, else { families: null, step (the cell's size) }. A picture under a clip path
+ *     carries clip: [[x, y], …] (the part of it that shows) and clipApprox when the clip had to be simplified; one clipped away is counted in picSkipped.
  *   segmentsOf(page, opts)      → { segs: Float64Array [x1,y1,x2,y2, …], curve: Uint8Array, n } flattened for snapping (pdf-snap.js)
  *   viewMatrix(view, rotate)    → [a b c d e f]: PDF user space → displayed page
  */
@@ -19,6 +22,9 @@ export const MAX_SHAPES = 300000;
 export const MAX_TEXTS = 60000;
 export const MAX_PICS = 200;
 const MAX_PIC_PIXELS = 50e6;
+export const MAX_CLIP_PTS = 512;   // corners of one clip outline
+const MAX_CLIPS = 64;              // clips in force at once
+const MAX_CELL_OPS = 4000, MAX_CELL_SEGS = 200, MAX_PATTERN_SEGS = 40000, LATTICE = 12;   // the last but one: cell pieces read per page
 
 const mul = (m, k) => [m[0] * k[0] + m[2] * k[1], m[1] * k[0] + m[3] * k[1], m[0] * k[2] + m[2] * k[3], m[1] * k[2] + m[3] * k[3], m[0] * k[4] + m[2] * k[5] + m[4], m[1] * k[4] + m[3] * k[5] + m[5]];
 
@@ -51,6 +57,230 @@ function colorOf(a) {
 /** The font family a text run names (pdf.js text styles), or ''. */
 function fontOf(styles, name) { const f = styles && name && styles[name]?.fontFamily; return typeof f === 'string' ? f.slice(0, 80) : ''; }
 
+/** A pdf.js path (DrawOPS numbers and points) through `m` → { closed, ops } per subpath. */
+function subpaths(d, m) {
+  const X = (x, y) => m[0] * x + m[2] * y + m[4], Y = (x, y) => m[1] * x + m[3] * y + m[5];
+  const subs = [];
+  let cur = null, sx = 0, sy = 0, px = 0, py = 0;
+  const ok = (...v) => v.every(Number.isFinite);
+  for (let k = 0; k < d.length;) {
+    const c = d[k];
+    if (c === 0) { const x = X(d[k + 1], d[k + 2]), y = Y(d[k + 1], d[k + 2]); if (!ok(x, y)) break; cur = { closed: false, ops: [['M', x, y]] }; subs.push(cur); sx = px = x; sy = py = y; k += 3; }
+    else if (c === 1 && cur) { const x = X(d[k + 1], d[k + 2]), y = Y(d[k + 1], d[k + 2]); if (!ok(x, y)) break; cur.ops.push(['L', x, y]); px = x; py = y; k += 3; }
+    else if (c === 2 && cur) {
+      const c1x = X(d[k + 1], d[k + 2]), c1y = Y(d[k + 1], d[k + 2]), c2x = X(d[k + 3], d[k + 4]), c2y = Y(d[k + 3], d[k + 4]), x = X(d[k + 5], d[k + 6]), y = Y(d[k + 5], d[k + 6]);
+      if (!ok(c1x, c1y, c2x, c2y, x, y)) break;
+      cur.ops.push(['C', c1x, c1y, c2x, c2y, x, y]); px = x; py = y; k += 7;
+    } else if (c === 3 && cur) {   // quadratic → cubic
+      const qx = X(d[k + 1], d[k + 2]), qy = Y(d[k + 1], d[k + 2]), x = X(d[k + 3], d[k + 4]), y = Y(d[k + 3], d[k + 4]);
+      if (!ok(qx, qy, x, y)) break;
+      cur.ops.push(['C', px + 2 / 3 * (qx - px), py + 2 / 3 * (qy - py), x + 2 / 3 * (qx - x), y + 2 / 3 * (qy - y), x, y]); px = x; py = y; k += 5;
+    } else if (c === 4 && cur) { cur.closed = true; px = sx; py = sy; k += 1; }
+    else break;   // an operator this reader does not know: the rest of the path is dropped
+  }
+  return subs;
+}
+
+// ---------------------------------------------------------------------------------------------------- clip outlines
+const area2 = (p) => { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return a; };
+function isConvex(p) {
+  let sign = 0, turn = 0;
+  for (let i = 0; i < p.length; i++) {
+    const a = p[i], b = p[(i + 1) % p.length], c = p[(i + 2) % p.length];
+    const ux = b[0] - a[0], uy = b[1] - a[1], vx = c[0] - b[0], vy = c[1] - b[1], z = ux * vy - uy * vx;
+    turn += Math.atan2(z, ux * vx + uy * vy);
+    if (Math.abs(z) > 1e-9) { if (sign && Math.sign(z) !== sign) return false; sign = Math.sign(z); }
+  }
+  return Math.abs(turn) < 2 * Math.PI + 0.01;   // a star turns round twice
+}
+/** `subject` cut to the convex polygon `clip` (Sutherland–Hodgman). */
+function cutTo(subject, clip) {
+  let out = subject;
+  const dir = Math.sign(area2(clip)) || 1;
+  for (let i = 0; i < clip.length && out.length; i++) {
+    const a = clip[i], b = clip[(i + 1) % clip.length];
+    const side = (p) => dir * ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]));
+    const next = [];
+    for (let k = 0; k < out.length; k++) {
+      const p = out[k], q = out[(k + 1) % out.length], sp = side(p), sq = side(q);
+      if (sp >= -1e-9) next.push(p);
+      if ((sp > 1e-9 && sq < -1e-9) || (sp < -1e-9 && sq > 1e-9)) { const u = sp / (sp - sq); next.push([p[0] + u * (q[0] - p[0]), p[1] + u * (q[1] - p[1])]); }
+    }
+    out = next.filter((p, k) => !k || Math.hypot(p[0] - next[k - 1][0], p[1] - next[k - 1][1]) > 1e-7);
+    if (out.length > 1 && Math.hypot(out[0][0] - out[out.length - 1][0], out[0][1] - out[out.length - 1][1]) <= 1e-7) out.pop();
+    if (out.length > MAX_CLIP_PTS * 2) break;
+  }
+  return out;
+}
+/** A clip path's subpaths → one outline { pts, convex, approx } (the largest; curves as short pieces; at most MAX_CLIP_PTS corners). */
+function clipOutline(subs) {
+  let best = null, many = 0, approx = false;
+  for (const s of subs) {
+    const pts = [];
+    let px = 0, py = 0;
+    for (const o of s.ops) {
+      if (pts.length > MAX_CLIP_PTS * 8) { approx = true; break; }
+      if (o[0] === 'C') {
+        for (let k = 1; k <= 12; k++) { const t = k / 12, u = 1 - t; pts.push([u * u * u * px + 3 * u * u * t * o[1] + 3 * u * t * t * o[3] + t * t * t * o[5], u * u * u * py + 3 * u * u * t * o[2] + 3 * u * t * t * o[4] + t * t * t * o[6]]); }
+        px = o[5]; py = o[6];
+      } else { px = o[1]; py = o[2]; pts.push([px, py]); }
+    }
+    while (pts.length > 1 && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) <= 1e-7) pts.pop();
+    if (pts.length < 3) continue;
+    many++;
+    if (!best || Math.abs(area2(pts)) > Math.abs(area2(best))) best = pts;
+  }
+  if (!best) return { pts: [], convex: true, approx };
+  if (many > 1) approx = true;   // a clip of several pieces (or with holes): a picture takes one outline
+  if (best.length > MAX_CLIP_PTS) { const step = Math.ceil(best.length / MAX_CLIP_PTS); best = best.filter((_, i) => i % step === 0); approx = true; }
+  return { pts: best, convex: isConvex(best), approx };
+}
+/** The part of a picture (matrix `m` of its unit square) that the clips let through → null (all of it), 'hidden', or { pts, approx }. */
+export function clipPicture(m, clips) {
+  const quad = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([x, y]) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]);
+  const whole = Math.abs(area2(quad));
+  let shown = quad, approx = false;
+  for (const c of clips) {
+    if (c.pts.length < 3) return 'hidden';
+    const before = Math.abs(area2(shown));
+    let next;
+    if (c.convex) next = cutTo(shown, c.pts);
+    else if (isConvex(shown)) next = cutTo(c.pts, shown);
+    else { approx = true; continue; }
+    if (next.length < 3 || Math.abs(area2(next)) <= whole * 1e-9) return 'hidden';
+    if (c.approx && Math.abs(area2(next)) < before * (1 - 1e-6)) approx = true;
+    shown = next;
+  }
+  if (Math.abs(area2(shown)) >= whole * (1 - 1e-4)) return null;
+  if (shown.length > MAX_CLIP_PTS) { const step = Math.ceil(shown.length / MAX_CLIP_PTS); shown = shown.filter((_, i) => i % step === 0); approx = true; }
+  return { pts: shown, approx };
+}
+
+// ---------------------------------------------------------------------------------------------------- tiling patterns
+/** The straight stroked pieces of a pattern cell, in pattern space, cut to the cell's box; null when the cell holds anything else. */
+function cellSegments(OPS, ir, box) {
+  const fn = ir?.fnArray, args = ir?.argsArray;
+  if (!fn || !args || fn.length > MAX_CELL_OPS) return null;
+  const STROKE = new Set([OPS.stroke, OPS.closeStroke]);
+  const QUIET = new Set([OPS.setLineWidth, OPS.setLineCap, OPS.setLineJoin, OPS.setMiterLimit, OPS.setGState, OPS.setStrokeRGBColor, OPS.setFillRGBColor, OPS.setStrokeTransparent, OPS.setFillTransparent,
+    OPS.setFlatness, OPS.setRenderingIntent, OPS.dependency, OPS.clip, OPS.eoClip, OPS.endPath, OPS.beginMarkedContent, OPS.beginMarkedContentProps, OPS.endMarkedContent].filter((x) => x !== undefined));
+  let ctm = [1, 0, 0, 1, 0, 0], color = null;
+  const stack = [], segs = [];
+  const [bx0, by0, bx1, by1] = box;
+  const add = (ax, ay, cx, cy) => {   // Liang–Barsky: what of the piece lies in the cell's box
+    const dx = cx - ax, dy = cy - ay;
+    let t0 = 0, t1 = 1;
+    for (const [p, q] of [[-dx, ax - bx0], [dx, bx1 - ax], [-dy, ay - by0], [dy, by1 - ay]]) {
+      if (p === 0) { if (q < -1e-6) return; continue; }
+      const r = q / p;
+      if (p < 0) t0 = Math.max(t0, r); else t1 = Math.min(t1, r);
+    }
+    if (t1 - t0 > 1e-9 && Math.hypot(dx, dy) * (t1 - t0) > 1e-6) segs.push([ax + t0 * dx, ay + t0 * dy, ax + t1 * dx, ay + t1 * dy]);
+  };
+  for (let i = 0; i < fn.length; i++) {
+    const f = fn[i], a = args[i];
+    if (f === OPS.save) stack.push(ctm);
+    else if (f === OPS.restore) ctm = stack.pop() || ctm;
+    else if (f === OPS.transform && a?.length >= 6) ctm = mul(ctm, Array.from(a));
+    else if (f === OPS.paintFormXObjectBegin) { stack.push(ctm); if (a?.[0]?.length >= 6) ctm = mul(ctm, Array.from(a[0])); }
+    else if (f === OPS.paintFormXObjectEnd) ctm = stack.pop() || ctm;
+    else if (f === OPS.setDash) { if (a?.[0]?.length) return null; }
+    else if (f === OPS.setStrokeRGBColor) color = colorOf(a) || color;
+    else if (f === OPS.constructPath) {
+      const op = a?.[0], d = a?.[1]?.[0];
+      if (op === OPS.endPath) continue;
+      if (!STROKE.has(op)) return null;   // a filled mark is not a line
+      if (!d) continue;
+      for (const sub of subpaths(d, ctm)) {
+        let px = 0, py = 0, sx = 0, sy = 0;
+        for (const o of sub.ops) {
+          if (o[0] === 'M') { px = sx = o[1]; py = sy = o[2]; continue; }
+          if (o[0] === 'C') return null;
+          add(px, py, o[1], o[2]); px = o[1]; py = o[2];
+          if (segs.length > MAX_CELL_SEGS) return null;
+        }
+        if (sub.closed || op === OPS.closeStroke) add(px, py, sx, sy);
+      }
+    } else if (!QUIET.has(f)) return null;   // text, a picture, a shade, another pattern
+  }
+  return segs.length ? { segs, color } : null;
+}
+
+/** The greatest length both are whole multiples of (within eps). */
+function commonStep(a, b, eps) { let x = Math.abs(a), y = Math.abs(b); if (x < y) [x, y] = [y, x]; for (let i = 0; i < 40 && y > eps; i++) { const r = x % y; x = y; y = r > y - eps ? 0 : r; } return x; }
+
+/** Cell pieces repeated every (xs, ys) → the sets of unbroken parallel lines they make: [{ ux, uy, gap, c (offset) }], or null. */
+export function lineFamilies(segs, xs, ys) {
+  const groups = [];
+  for (const s of segs) {
+    let a = Math.atan2(s[3] - s[1], s[2] - s[0]);
+    a = ((a % Math.PI) + Math.PI) % Math.PI;
+    let g = groups.find((q) => Math.min(Math.abs(q.a - a), Math.PI - Math.abs(q.a - a)) < 0.01);
+    if (!g) { if (groups.length >= 2) return null; groups.push(g = { a, list: [] }); }
+    g.list.push(s);
+  }
+  const big = Math.max(xs, ys), out = [];
+  for (const g of groups) {
+    const ux = Math.cos(g.a), uy = Math.sin(g.a), nx = -uy, ny = ux;
+    let P = Infinity;
+    for (let i = -LATTICE; i <= LATTICE; i++) for (let j = -LATTICE; j <= LATTICE; j++) {
+      const vx = i * xs, vy = j * ys, len = Math.hypot(vx, vy);
+      if (len > 0 && len < P && Math.abs(vx * nx + vy * ny) <= 2e-3 * big) P = len;
+    }
+    if (!Number.isFinite(P)) return null;   // the lines never meet their own copies
+    const a = Math.abs(nx * xs), b = Math.abs(ny * ys), step = a <= 2e-3 * big ? b : b <= 2e-3 * big ? a : commonStep(a, b, 4e-3 * big);
+    if (!(step > big / 200)) return null;
+    const tol = 0.02 * step, mod = (v) => ((v % step) + step) % step, apart = (p, q) => { const d = mod(p - q); return Math.min(d, step - d); };
+    const rows = [];   // one entry per distinct line offset within a step
+    for (const s of g.list) {
+      const o = (s[0] + s[2]) / 2 * nx + (s[1] + s[3]) / 2 * ny;
+      let r = rows.find((q) => apart(q.o, o) <= tol);
+      if (!r) { if (rows.length >= 16) return null; rows.push(r = { o: mod(o), list: [] }); }
+      r.list.push(s);
+    }
+    for (const r of rows) {   // unbroken: the copies cover one whole period along the line
+      const spans = [];
+      for (const s of r.list) {
+        const o = (s[0] + s[2]) / 2 * nx + (s[1] + s[3]) / 2 * ny, t0 = s[0] * ux + s[1] * uy, t1 = s[2] * ux + s[3] * uy;
+        for (let i = -LATTICE; i <= LATTICE; i++) for (let j = -LATTICE; j <= LATTICE; j++) {
+          if (Math.abs(o + i * xs * nx + j * ys * ny - r.o) > tol) continue;
+          const dt = i * xs * ux + j * ys * uy, lo = Math.min(t0, t1) + dt, hi = Math.max(t0, t1) + dt;
+          if (hi > -tol && lo < P + tol) spans.push([lo, hi]);
+        }
+      }
+      spans.sort((p, q) => p[0] - q[0]);
+      let reach = 0;
+      for (const [lo, hi] of spans) { if (lo > reach + tol) break; reach = Math.max(reach, hi); }
+      if (reach < P - tol) return null;   // a dashed or broken line
+    }
+    const os = rows.map((r) => r.o).sort((p, q) => p - q), gap = step / os.length;
+    if (os.some((v, i) => i && Math.abs(v - os[i - 1] - gap) > 0.04 * gap)) return null;   // uneven spacing
+    out.push({ ux, uy, gap, c: os[0] });
+  }
+  return out.length ? out : null;
+}
+
+/** pdf.js's pattern argument of setFillColorN, with `base` = the matrix of the content that names it → { pattern, color }. */
+function readPattern(OPS, a, base, budget) {
+  if (a?.[0] !== 'TilingPattern') return { pattern: { families: null, step: 0 }, color: null };   // a gradient
+  const [, color, ir, matrix, bbox, xstep, ystep, paintType] = a;
+  const M = matrix?.length >= 6 ? mul(base, Array.from(matrix)) : base;
+  const xs = Math.abs(+xstep), ys = Math.abs(+ystep), det = M[0] * M[3] - M[1] * M[2];
+  const none = { pattern: { families: null, step: Math.max(xs, ys) * Math.sqrt(Math.abs(det)) || 0 }, color: null };
+  if (!(xs > 0) || !(ys > 0) || !(Math.abs(det) > 0) || !bbox || bbox.length < 4) return none;
+  const box = [Math.min(bbox[0], bbox[2]), Math.min(bbox[1], bbox[3]), Math.max(bbox[0], bbox[2]), Math.max(bbox[1], bbox[3])];
+  const cell = budget.segs > 0 ? cellSegments(OPS, ir, box) : null;
+  if (cell) budget.segs -= cell.segs.length;
+  const fam = cell && lineFamilies(cell.segs, xs, ys);
+  if (!fam) return none;
+  const families = fam.map((f) => {
+    const vx = M[0] * f.ux + M[2] * f.uy, vy = M[1] * f.ux + M[3] * f.uy, len = Math.hypot(vx, vy);
+    const x = -f.uy * f.c, y = f.ux * f.c;
+    return { dx: vx / len, dy: vy / len, gap: f.gap * Math.abs(det) / len, ox: M[0] * x + M[2] * y + M[4], oy: M[1] * x + M[3] * y + M[5] };
+  });
+  return { pattern: { families }, color: paintType === 2 ? colorOf(color) : cell.color };
+}
+
 /** The page's vector shapes and text, in displayed-page points. */
 export async function extractPage(pdfjs, page, { maxShapes = MAX_SHAPES, maxTexts = MAX_TEXTS, isVisible = null } = {}) {
   const OPS = pdfjs.OPS, view = page.view, rot = page.rotate || 0;
@@ -60,6 +290,8 @@ export async function extractPage(pdfjs, page, { maxShapes = MAX_SHAPES, maxText
   const shapes = [];
   let ctm = V, lw = 1, sc = '#000000', fc = '#000000', dash = null, images = 0, truncated = false;
   const pics = [], masks = [];   // pictures (not stencil masks) with the matrix that draws their unit square on the page (MW.376)
+  let clips = [], pendingClip = false, pat = null, base = V;
+  const budget = { segs: MAX_PATTERN_SEGS };
   const stack = [];
   const mc = [];   // marked content: true while that level is switched off (a layer of the PDF)
   let off = 0;
@@ -71,15 +303,26 @@ export async function extractPage(pdfjs, page, { maxShapes = MAX_SHAPES, maxText
   };
   for (let i = 0; i < fn.length; i++) {
     const f = fn[i], a = args[i];
-    if (f === OPS.save) stack.push({ ctm, lw, sc, fc, dash });
-    else if (f === OPS.restore) { const s = stack.pop(); if (s) ({ ctm, lw, sc, fc, dash } = s); }
+    if (f === OPS.save) stack.push({ ctm, lw, sc, fc, dash, clips, pat, base });
+    else if (f === OPS.restore) { const s = stack.pop(); if (s) ({ ctm, lw, sc, fc, dash, clips, pat, base } = s); }
     else if (f === OPS.transform && a && a.length >= 6) ctm = mul(ctm, Array.from(a));
-    else if (f === OPS.paintFormXObjectBegin) { stack.push({ ctm, lw, sc, fc, dash }); if (a && a[0] && a[0].length >= 6) ctm = mul(ctm, Array.from(a[0])); }
-    else if (f === OPS.paintFormXObjectEnd) { const s = stack.pop(); if (s) ({ ctm, lw, sc, fc, dash } = s); }
+    else if (f === OPS.paintFormXObjectBegin) {
+      stack.push({ ctm, lw, sc, fc, dash, clips, pat, base });
+      if (a && a[0] && a[0].length >= 6) ctm = mul(ctm, Array.from(a[0]));
+      base = ctm;
+      const b = a?.[1];   // a form is cut to its box
+      if (b && b.length >= 4 && clips.length < MAX_CLIPS) {
+        const pts = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].map(([x, y]) => [ctm[0] * x + ctm[2] * y + ctm[4], ctm[1] * x + ctm[3] * y + ctm[5]]);
+        if (pts.flat().every(Number.isFinite) && Math.abs(area2(pts)) > 0) clips = clips.concat({ pts, convex: true, approx: false });
+      }
+    }
+    else if (f === OPS.paintFormXObjectEnd) { const s = stack.pop(); if (s) ({ ctm, lw, sc, fc, dash, clips, pat, base } = s); }
+    else if (f === OPS.clip || f === OPS.eoClip) pendingClip = true;   // the path that follows becomes the clip
+    else if (f === OPS.setFillColorN) pat = readPattern(OPS, a, base, budget);
     else if (f === OPS.setDash) { const d = Array.isArray(a?.[0]) || ArrayBuffer.isView(a?.[0]) ? Array.from(a[0]).map(Number) : []; dash = d.length && d.every((v) => Number.isFinite(v) && v >= 0) && d.reduce((x, y) => x + y, 0) > 0 ? d : null; }
     else if (f === OPS.setLineWidth) lw = Number.isFinite(+a?.[0]) ? +a[0] : 1;
     else if (f === OPS.setStrokeRGBColor) sc = colorOf(a) || sc;
-    else if (f === OPS.setFillRGBColor) fc = colorOf(a) || fc;
+    else if (f === OPS.setFillRGBColor) { fc = colorOf(a) || fc; pat = null; }
     else if (f === OPS.beginMarkedContentProps || f === OPS.beginMarkedContent) {
       let hide = false;
       if (isVisible && f === OPS.beginMarkedContentProps && a?.[0] === 'OC' && a[1] && typeof a[1] === 'object') { try { hide = isVisible(a[1]) === false; } catch { hide = false; } }
@@ -90,36 +333,26 @@ export async function extractPage(pdfjs, page, { maxShapes = MAX_SHAPES, maxText
       images++;
       const stencil = f === OPS.paintImageMaskXObject || f === OPS.paintImageMaskXObjectRepeat;
       if (stencil) masks.push(1);
-      else if (pics.length < MAX_PICS) { const repeat = f === OPS.paintImageXObjectRepeat; pics.push({ m: ctm.slice(), ref: a?.[0], repeat }); }
+      else if (pics.length < MAX_PICS) { const repeat = f === OPS.paintImageXObjectRepeat; pics.push({ m: ctm.slice(), ref: a?.[0], repeat, clips }); }
     }
     else if (f === OPS.constructPath) {
+      const clipNext = pendingClip; pendingClip = false;
       const kind = PAINT[a?.[0]];
       const d = a?.[1]?.[0];
-      if (off || !kind || !d || typeof d.length !== 'number') continue;   // endPath (a clip or nothing drawn), or a shape this reader cannot follow
-      if (shapes.length >= maxShapes) { truncated = true; continue; }
-      const m = ctm, X = (x, y) => m[0] * x + m[2] * y + m[4], Y = (x, y) => m[1] * x + m[3] * y + m[5];
-      const subs = [];
-      let cur = null, sx = 0, sy = 0, px = 0, py = 0;
-      const ok = (...v) => v.every(Number.isFinite);
-      for (let k = 0; k < d.length;) {
-        const c = d[k];
-        if (c === 0) { const x = X(d[k + 1], d[k + 2]), y = Y(d[k + 1], d[k + 2]); if (!ok(x, y)) break; cur = { closed: false, ops: [['M', x, y]] }; subs.push(cur); sx = px = x; sy = py = y; k += 3; }
-        else if (c === 1 && cur) { const x = X(d[k + 1], d[k + 2]), y = Y(d[k + 1], d[k + 2]); if (!ok(x, y)) break; cur.ops.push(['L', x, y]); px = x; py = y; k += 3; }
-        else if (c === 2 && cur) {
-          const c1x = X(d[k + 1], d[k + 2]), c1y = Y(d[k + 1], d[k + 2]), c2x = X(d[k + 3], d[k + 4]), c2y = Y(d[k + 3], d[k + 4]), x = X(d[k + 5], d[k + 6]), y = Y(d[k + 5], d[k + 6]);
-          if (!ok(c1x, c1y, c2x, c2y, x, y)) break;
-          cur.ops.push(['C', c1x, c1y, c2x, c2y, x, y]); px = x; py = y; k += 7;
-        } else if (c === 3 && cur) {   // quadratic → cubic
-          const qx = X(d[k + 1], d[k + 2]), qy = Y(d[k + 1], d[k + 2]), x = X(d[k + 3], d[k + 4]), y = Y(d[k + 3], d[k + 4]);
-          if (!ok(qx, qy, x, y)) break;
-          cur.ops.push(['C', px + 2 / 3 * (qx - px), py + 2 / 3 * (qy - py), x + 2 / 3 * (qx - x), y + 2 / 3 * (qy - y), x, y]); px = x; py = y; k += 5;
-        } else if (c === 4 && cur) { cur.closed = true; px = sx; py = sy; k += 1; }
-        else break;   // an operator this reader does not know: the rest of the path is dropped
+      const readable = d && typeof d.length === 'number';
+      if (!off && kind && readable) {   // else: endPath (a clip or nothing drawn), or a shape this reader cannot follow
+        if (shapes.length >= maxShapes) truncated = true;
+        else {
+          const subs = subpaths(d, ctm);
+          if (subs.length) {
+            if (kind.z) for (const s of subs) s.closed = true;
+            const sk = scaleOf(ctm);
+            shapes.push({ stroke: kind.s ? sc : null, fill: kind.f ? (pat?.color || fc) : null, eo: !!kind.eo, lw: lw * sk, ...(kind.f && pat ? { pattern: pat.pattern } : {}), ...(kind.s && dash ? { dash: dash.map((v) => v * sk) } : {}), subs });
+          }
+        }
       }
-      if (!subs.length) continue;
-      if (kind.z) for (const s of subs) s.closed = true;
-      const sk = scaleOf(ctm);
-      shapes.push({ stroke: kind.s ? sc : null, fill: kind.f ? fc : null, eo: !!kind.eo, lw: lw * sk, ...(kind.s && dash ? { dash: dash.map((v) => v * sk) } : {}), subs });
+      // the clip takes effect after the path is painted; content of a switched-off layer still clips
+      if (clipNext && clips.length < MAX_CLIPS) clips = clips.concat(clipOutline(readable ? subpaths(d, ctm) : []));
     }
   }
   // text (pdf.js lays glyph runs out; positions are the baseline start in user space)
@@ -141,11 +374,14 @@ export async function extractPage(pdfjs, page, { maxShapes = MAX_SHAPES, maxText
   const pictures = [];
   let picSkipped = masks.length;
   for (const p of pics) {
+    const cut = p.clips.length && p.m.every(Number.isFinite) ? clipPicture(p.m, p.clips) : null;
+    if (cut === 'hidden') { picSkipped++; continue; }
+    const clip = cut ? { clip: cut.pts, ...(cut.approx ? { clipApprox: true } : {}) } : {};
     let o = p.ref && typeof p.ref === 'object' ? p.ref : null;
     if (!o && typeof p.ref === 'string') { try { o = page.objs.has(p.ref) ? page.objs.get(p.ref) : (page.commonObjs.has(p.ref) ? page.commonObjs.get(p.ref) : null); } catch { o = null; } }
     const m = p.m, iw = o && (o.width || o.bitmap?.width), ih = o && (o.height || o.bitmap?.height);
     if (!o || !(iw > 0) || !(ih > 0) || iw * ih > MAX_PIC_PIXELS || !m.every(Number.isFinite) || p.repeat) { picSkipped++; continue; }
-    if (o.bitmap) { pictures.push({ m, w: iw, h: ih, bitmap: o.bitmap }); continue; }
+    if (o.bitmap) { pictures.push({ m, w: iw, h: ih, bitmap: o.bitmap, ...clip }); continue; }
     const d = o.data, n = iw * ih;
     if (!d || !(d.length >= (o.kind === 1 ? Math.ceil(iw / 8) * ih : n * (o.kind === 3 ? 4 : 3)))) { picSkipped++; continue; }
     const rgb = new Uint8Array(n * 3);
@@ -154,7 +390,7 @@ export async function extractPage(pdfjs, page, { maxShapes = MAX_SHAPES, maxText
     else if (o.kind === 2) rgb.set(d.subarray ? d.subarray(0, n * 3) : d.slice(0, n * 3));
     else if (o.kind === 3) { alpha = new Uint8Array(n); let any = false; for (let k = 0; k < n; k++) { rgb[k * 3] = d[k * 4]; rgb[k * 3 + 1] = d[k * 4 + 1]; rgb[k * 3 + 2] = d[k * 4 + 2]; alpha[k] = d[k * 4 + 3]; if (alpha[k] !== 255) any = true; } if (!any) alpha = null; }
     else { picSkipped++; continue; }
-    pictures.push({ m, w: iw, h: ih, rgb, ...(alpha ? { alpha } : {}) });
+    pictures.push({ m, w: iw, h: ih, rgb, ...(alpha ? { alpha } : {}), ...clip });
   }
   return { w, h, shapes, texts, images, pictures, picSkipped, truncated };
 }

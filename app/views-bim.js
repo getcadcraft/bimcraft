@@ -6,6 +6,7 @@
  *   'Narr: <name>'  IfcText  0.8 EG.50: the walk's narration, JSON {lang, cues: [[seconds, text]]} (narration.js)
  *   'Crop: <name>'  IfcText  0.14: the view's point cloud crop box "cx cy cz sx sy sz angle on hide" (cloud-crop.js; IFC axes, metres). A view with no such row leaves the box as it is
  *   'Phase: <name>' IfcText  0.14 MW.548: the view's phase view, one of PHASE_MODES (result, demo, existing; no row = Everything). An older reader ignores the row
+ *   'Pale: <name>'  IfcText  0.14 MW.548: "pale" = the other phases of that Phase: row are drawn pale; no row or anything else = hidden
  *   'Explode: <name>' IfcText 0.14 MW.346: the view's exploded view "percent gap walls services wallOut" (explode.js; metres; no row = in place). An older reader ignores the row
  *   'Look: <name>' IfcText  0.14 MW.353: the view's look and time of day "hidden 17.5" (looks3d.js; no row = Shaded at noon, as before). An older reader ignores the row
  *   'Walk: <name>'  IfcText "t x y z dx dy dz; t x y z dx dy dz; …"  a walkthrough: seconds from its start, eye, direction
@@ -21,6 +22,7 @@
 import { ModelWriter } from './model-write.js';
 import { ids, val, deleteLine } from './ifc-util.js';
 import { encode as encodeNarr, decode as decodeNarr } from './narration.js';   // 0.8 EG.50
+import { cleanChoice } from './design-options.js';   // 0.14 MW.286: the design options a view shows
 import { encodeSpec, decodeSpec } from './explode.js';   // 0.14 MW.346: the exploded view kept with a view
 import { encodeLook, decodeLook } from './looks3d.js';   // 0.14 MW.353: the look and time of day kept with a view
 import { encodeCrop, decodeCrop } from './cloud-crop.js';   // 0.14: a point cloud's crop box kept with a view
@@ -66,7 +68,7 @@ export function decodeWalk(s) {
 function projectId(api, mid) { return ids(api, mid, 'IFCPROJECT')[0] ?? null; }
 
 export function readViews(api, mid) {
-  const views = [], walks = [], narr = new Map(), crops = new Map(), phases = new Map(), explodes = new Map(), looks = new Map();
+  const views = [], walks = [], narr = new Map(), crops = new Map(), phases = new Map(), explodes = new Map(), looks = new Map(), pales = new Set(), designs = new Map(), tpls = new Map();
   const pid = projectId(api, mid);
   if (pid === null) return { views, walks };
   for (const rid of ids(api, mid, 'IFCRELDEFINESBYPROPERTIES')) {
@@ -79,7 +81,10 @@ export function readViews(api, mid) {
       if (n.startsWith('View: ') && views.length < MAX_VIEWS) { const c = decodeView(v), name = cleanName(n.slice(6)); if (c && name) views.push({ name, ...c }); }
       else if (n.startsWith('Crop: ')) { const cc = decodeCrop(v), name = cleanName(n.slice(6)); if (cc && name) crops.set(name, cc); }   // 0.14
       else if (n.startsWith('Phase: ')) { const name = cleanName(n.slice(7)), m = cleanPhase(String(v ?? '').trim()); if (name && m !== 'all') phases.set(name, m); }   // 0.14 MW.548
+      else if (n.startsWith('Pale: ')) { const name = cleanName(n.slice(6)); if (name && String(v ?? '').trim() === 'pale') pales.add(name); }   // 0.14 MW.548
       else if (n.startsWith('Explode: ')) { const ex = decodeSpec(v), name = cleanName(n.slice(9)); if (ex && name && ex.pct > 0) explodes.set(name, ex); }   // 0.14 MW.346
+      else if (n.startsWith('Options: ')) { let j = null; try { j = JSON.parse(String(v)); } catch (e) { /* no choice */ } const dc = cleanChoice(j), name = cleanName(n.slice(9)); if (dc && name) designs.set(name, dc); }   // 0.14 MW.286
+      else if (n.startsWith('Tpl: ')) { const name = cleanName(n.slice(5)), tp = cleanName(v); if (name && tp) tpls.set(name, tp); }   // MW.289: the view template it follows
       else if (n.startsWith('Look: ')) { const lk = decodeLook(v), name = cleanName(n.slice(6)); if (lk && name) looks.set(name, lk); }   // 0.14 MW.353
       else if (n.startsWith('Narr: ')) { const nn = decodeNarr(v), name = cleanName(n.slice(6)); if (nn && name) narr.set(name, nn); }   // 0.8 EG.50: a walk's narration
       else if (n.startsWith('Walk: ') && walks.length < MAX_VIEWS) { const pts = decodeWalk(v), name = cleanName(n.slice(6)); if (pts && name) walks.push({ name, pts }); }
@@ -88,36 +93,40 @@ export function readViews(api, mid) {
   }
   for (const w of walks) if (narr.has(w.name)) w.narration = narr.get(w.name);
   for (const v of views) if (crops.has(v.name)) v.crop = crops.get(v.name);
-  for (const v of views) if (phases.has(v.name)) v.phase = phases.get(v.name);
+  for (const v of views) if (phases.has(v.name)) { v.phase = phases.get(v.name); if (pales.has(v.name)) v.pale = true; }
   for (const v of views) if (explodes.has(v.name)) v.explode = explodes.get(v.name);
+  for (const v of views) if (designs.has(v.name)) v.designChoice = designs.get(v.name);
   for (const v of views) if (looks.has(v.name)) { v.look = looks.get(v.name).look; v.time = looks.get(v.name).time; }
+  for (const v of views) if (tpls.has(v.name)) v.template = tpls.get(v.name);
   return { views, walks };
 }
 
-export function writeViewsOp({ views = [], walks = [] }) {
+export function writeViewsOp(list) {
+  return (ed) => { const w = new ModelWriter(ed.W, ed.api, ed.mid); return w.run(() => writeViewsIn(w, list)); };
+}
+/** MW.289: the same inside another op. */
+export function writeViewsIn(w, { views = [], walks = [] }) {
   const rows = [
     ...views.slice(0, MAX_VIEWS).map((v) => ['View: ' + cleanName(v.name), 'IFCTEXT', encodeView(v)]),
     ...views.slice(0, MAX_VIEWS).filter((v) => v.crop && decodeCrop(encodeCrop(v.crop))).map((v) => ['Crop: ' + cleanName(v.name), 'IFCTEXT', encodeCrop(v.crop)]),   // 0.14
     ...views.slice(0, MAX_VIEWS).filter((v) => cleanPhase(v.phase) !== 'all').map((v) => ['Phase: ' + cleanName(v.name), 'IFCTEXT', cleanPhase(v.phase)]),   // 0.14 MW.548
+    ...views.slice(0, MAX_VIEWS).filter((v) => v.pale === true && cleanPhase(v.phase) !== 'all').map((v) => ['Pale: ' + cleanName(v.name), 'IFCTEXT', 'pale']),   // 0.14 MW.548
     ...views.slice(0, MAX_VIEWS).filter((v) => v.explode && decodeSpec(encodeSpec(v.explode))?.pct > 0).map((v) => ['Explode: ' + cleanName(v.name), 'IFCTEXT', encodeSpec(v.explode)]),   // 0.14 MW.346
+    ...views.slice(0, MAX_VIEWS).filter((v) => cleanChoice(v.designChoice)).map((v) => ['Options: ' + cleanName(v.name), 'IFCTEXT', JSON.stringify(cleanChoice(v.designChoice))]),   // 0.14 MW.286
     ...views.slice(0, MAX_VIEWS).filter((v) => v.look && encodeLook(v)).map((v) => ['Look: ' + cleanName(v.name), 'IFCTEXT', encodeLook(v)]),   // 0.14 MW.353
-    ...walks.slice(0, MAX_VIEWS).map((w) => ['Walk: ' + cleanName(w.name), 'IFCTEXT', encodeWalk(w.pts)]),
-    ...walks.slice(0, MAX_VIEWS).filter((w) => w.narration && encodeNarr(w.narration)).map((w) => ['Narr: ' + cleanName(w.name), 'IFCTEXT', encodeNarr(w.narration)]),   // 0.8 EG.50
+    ...views.slice(0, MAX_VIEWS).filter((v) => cleanName(v.template)).map((v) => ['Tpl: ' + cleanName(v.name), 'IFCTEXT', cleanName(v.template)]),   // MW.289
+    ...walks.slice(0, MAX_VIEWS).map((x) => ['Walk: ' + cleanName(x.name), 'IFCTEXT', encodeWalk(x.pts)]),
+    ...walks.slice(0, MAX_VIEWS).filter((x) => x.narration && encodeNarr(x.narration)).map((x) => ['Narr: ' + cleanName(x.name), 'IFCTEXT', encodeNarr(x.narration)]),   // 0.8 EG.50
   ];
-  return (ed) => {
-    const w = new ModelWriter(ed.W, ed.api, ed.mid);
-    return w.run(() => {
-      const pid = projectId(w.api, w.mid);
-      if (pid === null) throw new Error('no IfcProject');   // i18n-ignore: a file with no project cannot be opened here
-      const d = w.defNamed(pid, PSET);
-      if (!d) { if (rows.length) w.relateDef(pid, w.pset(PSET, rows)); return { id: pid }; }
-      const ps = w.touch(d.def);
-      for (const h of ps.HasProperties || []) { if (w.api.GetLine(w.mid, h.value, false)) { w.touch(h.value); deleteLine(w.api, w.mid, h.value); } }
-      ps.HasProperties = w.propLines(rows);   // an empty set is valid IFC; it stays for the next view
-      w.write(ps);
-      return { id: pid };
-    });
-  };
+  const pid = projectId(w.api, w.mid);
+  if (pid === null) throw new Error('no IfcProject');   // i18n-ignore: a file with no project cannot be opened here
+  const d = w.defNamed(pid, PSET);
+  if (!d) { if (rows.length) w.relateDef(pid, w.pset(PSET, rows)); return { id: pid }; }
+  const ps = w.touch(d.def);
+  for (const h of ps.HasProperties || []) { if (w.api.GetLine(w.mid, h.value, false)) { w.touch(h.value); deleteLine(w.api, w.mid, h.value); } }
+  ps.HasProperties = w.propLines(rows);   // an empty set is valid IFC; it stays for the next view
+  w.write(ps);
+  return { id: pid };
 }
 
 export function viewAt(walk, t) {

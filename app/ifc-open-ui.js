@@ -94,7 +94,7 @@ export function mountIfcOpen(ctx) {
     return ST.viewer;
   }
 
-  async function openIfc(data, file, path, { transfer = false } = {}) {   // transfer (0.10 PERF.23): `data` was just read from the file and nothing else holds it: no copy for the worker
+  async function openIfc(data, file, path, { transfer = false, shownAs = null } = {}) {   // shownAs: the document's name when the IFC was read from another file (a .rvt): kept until Save as IFC   // transfer (0.10 PERF.23): `data` was just read from the file and nothing else holds it: no copy for the worker
     if (!ST.ifc) {
       status(t('ifc.starting'));
       await frame();
@@ -106,6 +106,7 @@ export function mountIfcOpen(ctx) {
     await frame();
     const t0 = performance.now();
     stopPlacing();
+    ST.explodeUi?.reset();   // 0.14 MW.346: the new file is not exploded
     for (const m of ctx.models.slice(1)) m.ifc.close();   // a new file: the scene starts again with this one model
     for (const m of ctx.models) m.asDoc?.close();          // … and the old models' recovery copies go (kept or discarded on purpose)
     ctx.models.length = 0;
@@ -139,8 +140,8 @@ export function mountIfcOpen(ctx) {
     ST.modelTag = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
     ST.editor = new IfcEditor(WebIFC, ST.ifc);
     numberOnOpen(ST.editor);   // MW.492: a file from another program is numbered; not a change, saved with the next save
-    ST.ifcName = file.name;
-    ctx.models.push({ mi: 0, ifc: ST.ifc, model: ST.model, editor: ST.editor, name: file.name, size: file.size, file, tag: ST.modelTag, offset: [0, 0, 0], visible: true });
+    ST.ifcName = shownAs || file.name;
+    ctx.models.push({ mi: 0, ifc: ST.ifc, model: ST.model, editor: ST.editor, name: shownAs || file.name, size: file.size, file, tag: ST.modelTag, offset: [0, 0, 0], visible: true });
     try { ST.refreshSun?.(); } catch (e) { /* the sun keeps its default place */ }   // 0.14 MW.353: the project's place for the sun
     ST.active = ctx.models[0];
     ST.viewer.setModelMatrix(0, ctx.placementOf(ctx.models[0]));
@@ -153,6 +154,7 @@ export function mountIfcOpen(ctx) {
     ST.selected = null;
     if (window.bimcraftLive?.joining) { window.bimcraftLive.joining = false; window.bimcraftLive.live?.loaded(); }
     renderChanges();
+    ST.siteRoadsUi?.draw();   // 0.14 MW.585: this project's site roads in 3D (none for another project)
     ST.alignUi?.draw();   // 0.11 IFC43.3: an IFC 4.3 file's alignments in the 3D view (CivilCraft's, carried as they are)
     ST.picturesUi?.attach();   // 0.8 D8.8: the 3D planes of this model's pictures
     { const api = ST.ifc.api, mid = ST.model.modelID; setTimeout(() => { try { api.PrepareInverses?.(mid)?.catch?.(() => {}); } catch (e) { /* closed */ } }, 1200); }   // 0.10 PERF.37: the property indexes, built in slices after the open, not on the first click
@@ -193,7 +195,7 @@ export function mountIfcOpen(ctx) {
     ctx.toolButton('edges').disabled = !ST.viewer.edgesAvailable;
     ctx.toolButton('edges').title = ST.viewer.edgesAvailable ? t('edges.title') : t('edges.title.off');
     syncEdit();
-    status(t('ifc.opened', { file: file.name, n: ST.model.elements, count: num(ST.model.elements), s: ((performance.now() - t0) / 1000).toFixed(1) }) + ifcUnitsSaid(file), false, true);
+    status(t('ifc.opened', { file: shownAs || file.name, n: ST.model.elements, count: num(ST.model.elements), s: ((performance.now() - t0) / 1000).toFixed(1) }) + ifcUnitsSaid(file), false, true);
     ST.modelUi?.opened();
     ST.workspace?.opened();
     ST.coordsUi?.modelChanged();   // 0.6 DF.15

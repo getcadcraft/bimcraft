@@ -14,7 +14,7 @@ import { HALF_DEFAULTS } from './half-walls.js';
 import { loadLibraryType, typeFromFile } from './fence/index.js';
 
 export function mountRsuOptions(ctx) {
-  const { R, t, L, fillFenceTypes, useFenceType, frameAllWalls, applyFrameVis, loadTjiFile, makeFromSpots, groundFromFile, exportLandXml } = ctx;
+  const { R, t, L, fillFenceTypes, useFenceType, fillRailTypes, useRailType, pickRailType, railTypeFromFile, frameAllWalls, applyFrameVis, loadTjiFile, makeFromSpots, groundFromFile, exportLandXml } = ctx;
 
   // ---- options rows ----
   function bindRows() {
@@ -110,7 +110,7 @@ export function mountRsuOptions(ctx) {
         if (ctx.A.S.tool === 'stair' && ctx.A.root.querySelector('[data-model-hint]')) ctx.A.root.querySelector('[data-model-hint]').textContent = t(e.target.value === 'spiral' ? 'comforts.hint.spiral' : e.target.value === 'curved' ? 'res.hint.curved' : 'res.hint.stair');
       });
       sw?.addEventListener('change', () => { const mm = parseLen(sw.value, ctx.A.units()); if (mm >= 500) R.stair.width = mm; else ctx.A.host.status(t('res.err.stairwidth'), true); sw.value = L(R.stair.width); ctx.A.drawOverlay(); });
-      root.querySelector('[data-res-rlkind]')?.addEventListener('change', (e) => { R.rail.kind = e.target.value; R.rail.height = e.target.value === 'handrail' ? 36 * 25.4 : e.target.value === 'fence' ? 1800 : e.target.value === 'halfwall' ? HALF_DEFAULTS.height : RAIL_DEFAULTS.height; const rh = root.querySelector('[data-res-rlheight]'); if (rh) rh.value = L(R.rail.height); fenceRow(); });
+      root.querySelector('[data-res-rlkind]')?.addEventListener('change', (e) => { R.rail.kind = e.target.value; R.rail.height = e.target.value === 'handrail' ? 36 * 25.4 : e.target.value === 'fence' ? 1800 : e.target.value === 'halfwall' ? HALF_DEFAULTS.height : RAIL_DEFAULTS.height; const rh = root.querySelector('[data-res-rlheight]'); if (rh) rh.value = L(R.rail.height); if (R.rail.type && R.rail.type.kind !== R.rail.kind) useRailType(null); fenceRow(); });
       // 0.11 SU.1814b: the Fence kind's style and Library fence type (the list is asked of the Library the first time Fence is chosen)
       // 0.12.1 DOME.21: the half wall's own boxes
       root.querySelector('[data-res-hwcap]')?.addEventListener('change', (e) => { R.rail.cap = e.target.checked; });
@@ -118,10 +118,28 @@ export function mountRsuOptions(ctx) {
       const hwt = root.querySelector('[data-res-hwthick]');
       hwt?.addEventListener('change', () => { const mm = parseLen(hwt.value, ctx.A.units()); if (mm >= 20 && mm <= 2000) R.rail.thickness = mm; else ctx.A.host.status(t('model.err.length'), true); hwt.value = L(R.rail.thickness); });
       const fenceRow = () => { const h = root.querySelector('[data-res-halfwall]'); if (h) { h.hidden = R.rail.kind !== 'halfwall'; const i = h.querySelector('[data-res-hwthick]'); if (i && document.activeElement !== i) i.value = L(R.rail.thickness); }
-         const g = root.querySelector('[data-res-fence]'); if (g) g.hidden = R.rail.kind !== 'fence'; if (R.rail.kind === 'fence' && !R.rail.types) fillFenceTypes(); };
+         const g = root.querySelector('[data-res-fence]'); if (g) g.hidden = R.rail.kind !== 'fence'; if (R.rail.kind === 'fence' && !R.rail.types) fillFenceTypes();
+         const rt = root.querySelector('[data-res-railtype]'); if (rt) rt.hidden = R.rail.kind !== 'guard' && R.rail.kind !== 'handrail'; };
+      // 0.15 MW.683: the guard and handrail types
+      const tsel = root.querySelector('[data-res-rltype]'), tf = root.querySelector('[data-res-rlfile]');
+      tsel?.addEventListener('change', () => {
+        if (tsel.value === '#file') { tsel.value = R.rail.typeKey || ''; tf?.click(); return; }
+        pickRailType(tsel.value);
+      });
+      tf?.addEventListener('change', async () => {
+        const f = tf.files?.[0]; tf.value = '';
+        if (!f) return;
+        const spec = railTypeFromFile(await f.text());
+        if (!spec) { ctx.A.host.status(t('res.rt.err.type'), true); return; }
+        useRailType(spec, 'x:' + spec.name);
+      });
       root.querySelector('[data-res-flstyle]')?.addEventListener('change', (e) => { R.rail.style = e.target.value; });
       root.querySelector('[data-res-flterrain]')?.addEventListener('change', (e) => { R.rail.terrain = e.target.value; });   // MW.516
-      root.querySelector('[data-res-flpath]')?.addEventListener('change', (e) => { R.rail.path = e.target.value; R.rail.through = null; const h = root.querySelector('[data-model-hint]'); if (h && ctx.A.S.tool === 'railing' && e.target.value !== 'line') h.textContent = t('fence.hint.' + e.target.value); });   // MW.377: Line / Arc / Curve
+      root.querySelector('[data-res-flpath]')?.addEventListener('change', (e) => { R.rail.path = e.target.value; R.rail.through = null; R.rail.radius = null; R.rail.end = null; const h = root.querySelector('[data-model-hint]'); if (h && ctx.A.S.tool === 'railing') h.textContent = t(e.target.value === 'line' ? 'res.hint.railing' : 'fence.hint.' + e.target.value); const rr = root.querySelector('[data-res-flradiusrow]'); if (rr) rr.hidden = e.target.value !== 'arc'; });   // MW.377: Line / Arc / Curve
+      const fr = root.querySelector('[data-res-flradius]');   // MW.377: a radius for the arcs drawn next; empty = through a point
+      fr?.addEventListener('input', () => { const mm = parseLen(fr.value, ctx.A.units()); R.rail.fixed = mm > 0 ? mm : null; R.rail.through = null; R.rail.radius = null; R.rail.end = null; });
+      fr?.addEventListener('change', () => { if (R.rail.fixed) { fr.value = L(R.rail.fixed); ctx.A.host.status(t('fence.status.radius', { r: fr.value })); } else if (fr.value.trim()) { fr.value = ''; ctx.A.host.status(t('model.err.typed'), true); } });
+      fr?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); fr.blur(); } });
       const ft = root.querySelector('[data-res-fltype]'), ff = root.querySelector('[data-res-flfile]');
       ft?.addEventListener('change', async () => {
         const v = ft.value;

@@ -31,6 +31,7 @@ import { fmtLen, fmtArea, isMetric, FACTOR, fmtVolMm3 } from './model-units.js';
 import { scheduleStandard } from './defaults-hook.js';
 import { cleanLayout, withStandard, applyLayout, toSheet, elementsSheet, LIMITS } from './tables/table.js';
 import { cleanFormulas, withFormulas, describeError, MAX_FORMULAS } from './tables/formula.js';   // MW.203
+import { typeValueReader } from './type-values.js';   // MW.809: values a library type works out
 export { MAX_FORMULAS };
 
 export const SETUPS_PSET = 'CadCraft_Schedules';
@@ -69,7 +70,8 @@ export function describeSchedule(key, sc, snap = null) {
   if (sc.cols && sc.vals) return { key, title: sc.title || '', head: sc.head, cols: sc.cols, rows: sc.rows, vals: sc.vals, ids: (sc.ids || []).map(listOf), cellIds: sc.cellIds || null, total: sc.total || null, note: sc.note || '' };
   const spec = SPEC[key] || [], used = new Set();
   const cols = sc.head.map((h, j) => {
-    let c = spec[j] ? { ...spec[j] } : C(slug(h));
+    const own = sc.colSpecs?.[j] || spec[j];   // MW.860: a column a schedule adds names itself (colSpecs)
+    let c = own ? { ...own } : C(slug(h));
     while (used.has(c.id)) c = { ...c, id: c.id + '-' + j };
     used.add(c.id);
     if (c.role === 'level' && snap?.levels) c.order = snap.levels.map((l) => l.name);
@@ -137,7 +139,7 @@ export function saveSetupsOp(setups) {
 const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
 // words people use for the same thing: the first that an element carries is read, and the answer says which
 export const ALIASES = { ironmongery: ['ironmongery', 'ironmongeryset', 'hardware', 'hardwareset', 'doorhardware'], firerating: ['firerating', 'fireresistance', 'fireresistancerating'] };
-export function propReader(w) {
+export function propReader(w, typedWords = {}) {
   let typeOf = null;
   const typeSets = (id) => {
     if (!typeOf) {
@@ -160,7 +162,10 @@ export function propReader(w) {
     }
     return cache.get(id);
   };
+  let typed = null;
   return (id, name) => {
+    // MW.809: a value the element's type works out comes first under its own name (a property of that name never hides it)
+    if (!String(name).includes('.')) { typed ||= typeValueReader(w, { words: typedWords }); const v = typed(id, name); if (v) return v; }
     // MW.623: the Load-bearing column reads the tick as the model shows it now (the element's own, its type's default, or the file's)
     if (norm(name) === 'loadbearing') {
       const r = loadBearingOf(w, id);
@@ -173,28 +178,40 @@ export function propReader(w) {
   };
 }
 /** The table with one more column per property, read from each row's elements (one value they share, `varies` when they differ). */
-export function withProps(table, props, w, { yes = 'Yes', no = 'No', varies = '…' } = {}) {
+export function withProps(table, props, w, { yes = 'Yes', no = 'No', varies = '…', units = 'mm', words = {} } = {}) {
   if (!props || !props.length || !w) return { table, empty: [], read: {} };
-  const read = propReader(w), empty = [], from = {};
-  const show = (r) => (r.type === 'IFCBOOLEAN' || typeof r.value === 'boolean' ? (r.value === true || r.value === 'T' || r.value === '.T.' ? yes : no) : typeof r.value === 'number' ? String(Number(r.value.toPrecision(12))) : String(r.value));
+  const cellWords = { ...words, yes, no }, read = propReader(w, cellWords), empty = [], from = {}, fmt = fmtOf(units);
+  const show = (r) => (r.calc && r.calc.n !== null && typeof fmt[r.calc.kind] === 'function' ? fmt[r.calc.kind](r.calc.n) : r.calc && r.calc.n !== null && r.calc.type?.k !== 'bool' ? String(Number(r.calc.n.toPrecision(12))) : r.calc ? r.calc.text : r.type === 'IFCBOOLEAN' || typeof r.value === 'boolean' ? (r.value === true || r.value === 'T' || r.value === '.T.' ? yes : no) : typeof r.value === 'number' ? String(Number(r.value.toPrecision(12))) : String(r.value));
   const used = new Set(table.cols.map((c) => c.id));
   const add = props.map((p) => {
     let id = 'prop-' + slug(p.name); while (used.has(id)) id += '-x'; used.add(id);
     const label = p.label || p.name;
-    let any = false;
+    let any = false, typed = null, mixed = false;   // MW.809: a column of type values only, all of one kind, stays a number a later formula can use
+    const nums = [];
     const cells = table.ids.map((list) => {
       const vs = new Set();
-      for (const el of list) { const r = read(el, p.name); if (r) { vs.add(show(r)); from[label] = from[label] || r.from; } else vs.add(''); }
+      let n = null;
+      for (const el of list) {
+        const r = read(el, p.name);
+        if (r) {
+          vs.add(show(r)); from[label] = from[label] || r.from;
+          const c = r.calc;
+          if (c && c.n !== null && c.type?.k === 'num' && (!typed || (typed.kind === c.kind && typed.type.p === c.type.p))) { typed ||= { kind: c.kind, type: c.type }; n = c.n; } else mixed = true;
+        } else vs.add('');
+      }
+      if (vs.size > 1) mixed = true;
+      nums.push(vs.size === 1 && !mixed ? n : null);
       const v = vs.size === 1 ? [...vs][0] : vs.size ? varies : '';
       if (v !== '') any = true;
       return v;
     });
     if (!any) empty.push(label);
-    return { col: { id, kind: 'text', prop: p.name }, label, cells };
+    const num = typed && !mixed;
+    return { col: num ? { id, kind: typed.kind, prop: p.name, formula: label, type: typed.type } : { id, kind: 'text', prop: p.name }, label, cells, nums: num ? nums : null };
   });
   return {
     table: { ...table, head: [...table.head, ...add.map((a) => a.label)], cols: [...table.cols, ...add.map((a) => a.col)], rows: table.rows.map((r, i) => [...r, ...add.map((a) => a.cells[i])]),
-      vals: (table.vals || table.rows.map(() => [])).map((v) => [...v, ...add.map(() => null)]), cellIds: table.cellIds ? table.cellIds.map((c) => (c ? [...c, ...add.map(() => null)] : c)) : null,
+      vals: (table.vals || table.rows.map(() => [])).map((v, i) => [...v, ...add.map((a) => (a.nums ? a.nums[i] : null))]), cellIds: table.cellIds ? table.cellIds.map((c) => (c ? [...c, ...add.map(() => null)] : c)) : null,
       total: table.total ? table.total.slice() : null },
     empty, read: from,
   };

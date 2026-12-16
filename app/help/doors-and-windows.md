@@ -61,6 +61,10 @@ In a plan whose cut height passes through the niche, the wall's outline steps in
 
 The wall's net volume in Quantities is its volume less width × height × depth. Its side area is not changed: the niche's inner faces are not counted. A niche is saved as an IFC opening element of type recess with no filling, and opens again with its sizes. Curved walls take no niche (the tool says so). A recess written by another program is read as a niche when it is one plain box square to the wall face; any other shape is left as it is. Arched niches, shelves and linings, and wall layers wrapped into the recess, are not built.
 
+## Door hardware
+
+Hinges, locks, closers and the rest are kept as named sets that you give to doors: see [Door hardware sets](topic:door-hardware).
+
 ## What gets refused
 
 - **It doesn't fit in that wall.** The door or window is wider than the wall, or would stick out of its end. Try a shorter width or a longer wall.
@@ -86,7 +90,7 @@ The mark of a door or window (D1, W3) on elevations, sections and interior eleva
 
 The choice is saved in the building's file, so every sheet follows it; Save in the dialog is one undo step.
 
-Not built: shapes you draw yourself, leader lines, and shapes for room tags.
+Not built: leader lines on these marks. For a head you drew yourself, and for frames on room and area tags, see [Tag elements and schedule by tag](topic:tags-and-schedules) and [Room and area tags](topic:room-and-area-tags).
 
 ## Basement egress window and well
 

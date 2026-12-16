@@ -19,7 +19,8 @@
  *
  * Units: lengths are millimetres and angles degrees. A number may carry a unit right after it —
  * mm cm m in ft (or ' and ") for lengths, deg (or °) rad for angles — and is converted: 1in = 25.4,
- * 2' = 609.6, 0.5rad = 28.6479…; the result is always a plain number. Trigonometry is in degrees
+ * 2' = 609.6, 0.5rad = 28.6479…; a mixed number or a fraction takes the unit as a whole (1 1/2in = 38.1, w + 1/2in = w + 12.7)
+ * and inches after feet are one length (3' 6" = 1066.8); the result is always a plain number. Trigonometry is in degrees
  * (sin(30) = 0.5; asin/acos/atan/atan2 return degrees), like the angle fields it feeds.
  * Comparisons give 1 or 0 and feed if(c, a, b). `and`, `or` and `not` (0.14 MW.145) join conditions: any value but 0
  * is true, the answer is 1 or 0, and the side that cannot change the answer is not worked out. They are not reserved
@@ -76,6 +77,32 @@ export class ExprError extends Error {
   constructor(message, pos = null) { super(message); this.pos = pos; }
 }
 
+// 0.15 MW.745: a length written the shop way is one number: a mixed number or a fraction with a length unit (1 1/2in, 1/2in) and
+// feet followed by inches (3' 6", 1ft 6 1/2in). A fraction after / or ^, or before ^, is read as the division it always was, and
+// angles and bare fractions keep their meaning.
+const LEN_UNIT = '(mm|cm|m|in|ft|"|\')(?![A-Za-z0-9_])';
+const MIXED_RE = new RegExp('^(\\d+) +(\\d+)\\/(\\d+) ?' + LEN_UNIT);
+const FRACTION_RE = new RegExp('^(\\d+)\\/(\\d+) ?' + LEN_UNIT);
+const INCHES_RE = /^ *(?:(\d+) +(\d+)\/(\d+)|(\d+)\/(\d+)|(\d+(?:\.\d*)?|\.\d+)) ?(in|")(?![A-Za-z0-9_])/;
+
+/** The mixed number or fraction with a unit at the start of `text` → { v (mm), unit, len } or null. `last` is the token before it. */
+function fractionAt(text, last) {
+  const mixed = text.match(MIXED_RE);
+  if (mixed && Number(mixed[2]) < Number(mixed[3])) return { v: (Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3])) * UNITS[mixed[4]], unit: mixed[4], len: mixed[0].length };
+  const m = text.match(FRACTION_RE);
+  if (!m || Number(m[2]) === 0 || last === '/' || last === '^' || /^ *\^/.test(text.slice(m[0].length))) return null;
+  return { v: (Number(m[1]) / Number(m[2])) * UNITS[m[3]], unit: m[3], len: m[0].length };
+}
+/** Inches written right after feet → { v (mm), len } or null. */
+function inchesAt(text) {
+  const m = text.match(INCHES_RE);
+  if (!m) return null;
+  if (m[3] !== undefined && !(Number(m[2]) < Number(m[3]))) return null;
+  if (m[5] !== undefined && Number(m[5]) === 0) return null;
+  const n = m[1] !== undefined ? Number(m[1]) + Number(m[2]) / Number(m[3]) : m[4] !== undefined ? Number(m[4]) / Number(m[5]) : Number(m[6]);
+  return { v: n * UNITS.in, len: m[0].length };
+}
+
 function tokenize(src) {
   const out = [];
   let i = 0;
@@ -84,13 +111,19 @@ function tokenize(src) {
     if (/\s/.test(c)) { i++; continue; }
     const num = src.slice(i).match(/^(\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/);
     if (num) {
-      let v = Number(num[0]);
+      let v = Number(num[0]), unit = null;
       const at = i;
-      i += num[0].length;
-      const rest = src.slice(i).replace(/^ (?=[°"'])/, '');
-      const u = rest.match(UNIT_RE);
-      if (u) { v *= UNITS[u[1]]; i += u[0].length + (src.length - i - rest.length); }
-      out.push({ t: 'num', v, pos: at, unit: u ? u[1] : null });
+      const shop = fractionAt(src.slice(i), out[out.length - 1]?.t);
+      if (shop) { v = shop.v; unit = shop.unit; i += shop.len; } else {
+        i += num[0].length;
+        const rest = src.slice(i).replace(/^ (?=[°"'])/, '');
+        const u = rest.match(UNIT_RE) || (rest[0] === "'" && inchesAt(rest.slice(1)) ? ["'", "'"] : null);   // 3'6": the mark sits against the inches
+        if (u) { unit = u[1]; v *= UNITS[unit]; i += u[0].length + (src.length - i - rest.length); }
+      }
+      const inch = unit === 'ft' || unit === "'" ? inchesAt(src.slice(i)) : null;
+      if (inch) { v += inch.v; i += inch.len; }
+      if (shop || inch) v = Number(v.toPrecision(15));   // 1.5 × 25.4 is 38.1
+      out.push({ t: 'num', v, pos: at, unit });
       continue;
     }
     const id = src.slice(i).match(/^[A-Za-z_][A-Za-z0-9_]*/);

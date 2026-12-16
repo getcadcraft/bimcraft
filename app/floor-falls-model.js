@@ -13,11 +13,16 @@
  *
  *   readFalls(w, storey?) → [{ id, guid, storey, host, falls }]
  *   fallsOf(floor, falls) → floor-falls.js fallsMesh, kept while neither changes
+ * Heights you set (falls.mode 'heights'): Mode, Edge, HPoints "x,y,h;…", HCorners "h;;h" (empty = the edge height) and HLines
+ * "p0-p1;c0-p2" are written beside the drains, which stay in the file while the other mode is the one in use. A floor moved,
+ * turned or mirrored takes the points with it; a point left off the floor goes; corner heights follow the corner count (a new
+ * corner takes the height of the old surface there); a line that lost an end goes.
+ *
  *   setFalls(floorGuid, falls | null) → op. Errors: model.err.falls.drain, .fall, .least, .limit, .many, model.err.fl.none
  */
 import { op } from './model-ops.js';
 import { readDrawnFloors } from './model-floors.js';
-import { FALLS_PSET, FALLS_DEFAULTS, FALL_RANGE, LEAST_RANGE, MAX_DRAINS, cleanFalls, drainOnFloor, fallsMesh } from './floor-falls.js';
+import { FALLS_PSET, FALLS_DEFAULTS, FALL_RANGE, LEAST_RANGE, MAX_DRAINS, cleanFalls, drainOnFloor, fallsMesh, checkHeights, heightAt, onFloor, HEIGHTS_EDGE } from './floor-falls.js';
 import { round } from './model-write.js';
 import { pinGuard } from './pin-core.js';
 import { ids, val } from './ifc-util.js';
@@ -38,6 +43,21 @@ function drainsOf(w, text) {
     return null;
   }).filter(Boolean);
 }
+const fmtH = (w, v) => String(round(w.u(v), 6));
+function heightsText(w, f) {
+  return {
+    HPoints: (f.points || []).map((q) => round(w.u(q.p[0]), 6) + ',' + round(w.u(q.p[1]), 6) + ',' + round(w.u(q.h), 6)).join(';'),
+    HCorners: (f.corners || []).map((h) => (h === null || h === undefined ? '' : fmtH(w, h))).join(';'),
+    HLines: (f.lines || []).map((l) => l.a + '-' + l.b).join(';'),
+  };
+}
+function heightsFrom(w, ps) {
+  const points = String(ps.HPoints || '').split(';').filter(Boolean).map((s) => nums(s)).filter((v) => v.length === 3 && v.every(Number.isFinite)).map((v) => ({ p: [v[0] * w.unitMm, v[1] * w.unitMm], h: v[2] * w.unitMm }));
+  const corners = ps.HCorners === undefined || ps.HCorners === '' ? [] : String(ps.HCorners).split(';').map((s) => (s === '' || !Number.isFinite(Number(s)) ? null : Number(s) * w.unitMm));
+  const lines = String(ps.HLines || '').split(';').filter(Boolean).map((s) => s.split('-')).filter((v) => v.length === 2).map(([a, b]) => ({ a, b }));
+  return { points, corners, lines };
+}
+const hasHeights = (f) => !!((f.points && f.points.length) || (f.lines && f.lines.length) || (f.corners && f.corners.some((h) => h !== null && h !== undefined)));
 const ringsOf = (floor) => [floor.points, ...floor.openings.map((h) => h.points)];
 const shapeText = (w, rings) => rings.map((r) => r.map((p) => round(w.u(p[0]), 4) + ',' + round(w.u(p[1]), 4)).join(';')).join('|');
 const ringsFrom = (w, text) => String(text || '').split('|').filter(Boolean).map((r) => r.split(';').map((x) => nums(x).map((v) => v * w.unitMm)));
@@ -55,7 +75,9 @@ export function readFalls(w, storey = null) {
     if (storey !== null && st !== storey) continue;
     const mm = (k, d) => (Number(ps[k]) > 0 ? Number(ps[k]) * w.unitMm : d);
     const falls = { fall: Number(ps.Fall) || FALLS_DEFAULTS.fall, least: mm('Least', FALLS_DEFAULTS.least), limit: mm('Limit', FALLS_DEFAULTS.limit), grid: mm('Grid', FALLS_DEFAULTS.grid), drains: drainsOf(w, ps.Drains) };
-    if (!falls.drains.length) continue;
+    if (String(ps.Mode) === 'heights') Object.assign(falls, { mode: 'heights', edge: mm('Edge', HEIGHTS_EDGE) }, heightsFrom(w, ps));
+    else if (ps.HPoints !== undefined || ps.HCorners !== undefined || ps.HLines !== undefined) Object.assign(falls, { edge: mm('Edge', HEIGHTS_EDGE) }, heightsFrom(w, ps));   // the other way's entries, kept
+    if (!falls.drains.length && falls.mode !== 'heights') continue;
     out.push({ id, guid: val(w.api.GetLine(w.mid, id, false).GlobalId), storey: st, host: String(ps.Host), falls, shape: String(ps.HostShape || '') });
   }
   return out;
@@ -63,7 +85,7 @@ export function readFalls(w, storey = null) {
 
 const meshes = new Map();
 export function fallsOf(floor, falls) {
-  const key = JSON.stringify([ringsOf(floor), falls.fall, falls.least, falls.grid, falls.drains]);
+  const key = JSON.stringify([ringsOf(floor), falls.fall, falls.least, falls.grid, falls.drains, ...(falls.mode === 'heights' ? [falls.edge, falls.points, falls.corners, falls.lines] : [])]);
   let m = meshes.get(key);
   if (!m) {
     m = fallsMesh(floor.points, floor.openings.map((h) => h.points), falls);
@@ -105,19 +127,30 @@ function write(w, floor, falls, id, guid) {
   w.setShape(id, [w.rep('body', 'Body', type, [item])]);
   w.upsertPset(id, FALLS_PSET, [['Host', 'IFCIDENTIFIER', floor.guid], ['Fall', 'IFCREAL', falls.fall],
     ['Least', 'IFCPOSITIVELENGTHMEASURE', round(w.u(falls.least))], ['Limit', 'IFCPOSITIVELENGTHMEASURE', round(w.u(falls.limit))], ['Grid', 'IFCPOSITIVELENGTHMEASURE', round(w.u(falls.grid))],
-    ['Drains', 'IFCTEXT', drainText(w, falls.drains)], ['HostShape', 'IFCTEXT', shapeText(w, ringsOf(floor))]]);
+    ['Drains', 'IFCTEXT', drainText(w, falls.drains)], ['HostShape', 'IFCTEXT', shapeText(w, ringsOf(floor))],
+    ...(falls.mode === 'heights' || hasHeights(falls) ? [['Mode', 'IFCTEXT', falls.mode === 'heights' ? 'heights' : 'drains'], ['Edge', 'IFCPOSITIVELENGTHMEASURE', round(w.u(falls.edge ?? HEIGHTS_EDGE))],
+      ...Object.entries(heightsText(w, falls)).map(([k, v]) => [k, 'IFCTEXT', v])] : [])]);
   w.upsertQto(id, 'Qto_CoveringBaseQuantities', [['GrossArea', 'area', mesh.stats.area], ['NetArea', 'area', mesh.stats.area]]);
   return id;
 }
 
 export function setFalls(floorGuid, falls) {
-  const f = falls ? { ...FALLS_DEFAULTS, ...falls, drains: falls.drains.map((d) => ({ ...d })) } : null;
+  const f = falls ? { ...FALLS_DEFAULTS, ...falls, drains: (falls.drains || []).map((d) => ({ ...d })) } : null;
   let made = null;
   return op((w) => {
     const floor = readDrawnFloors(w).find((x) => x.guid === floorGuid);
     if (!floor) refuse('model.err.fl.none');
     pinGuard(w, floor.id);
     const have = readFalls(w).filter((x) => x.host === floorGuid);
+    const rings = [floor.points, floor.openings.map((h) => h.points)];
+    if (f && f.mode === 'heights') {
+      const r = checkHeights(f, rings[0], rings[1]);
+      if (r.err) refuse(r.err.key);
+      const keep = f.drains.slice(0, MAX_DRAINS);
+      if (!made) made = have[0]?.guid || val(w.guid());
+      write(w, floor, { ...r.clean, drains: keep }, have[0]?.id ?? null, made);
+      return { id: floor.id, ids: [floor.id] };
+    }
     if (!f || !f.drains.length) { if (have.length) w.dropProduct(have.map((x) => x.id)); return { id: floor.id, ids: [floor.id] }; }
     if (f.drains.length > MAX_DRAINS) refuse('model.err.falls.many');
     if (!(f.fall >= FALL_RANGE[0] - 1e-12 && f.fall <= FALL_RANGE[1] + 1e-12)) refuse('model.err.falls.fall');
@@ -125,7 +158,9 @@ export function setFalls(floorGuid, falls) {
     const clean = cleanFalls(f, floor.points, floor.openings.map((h) => h.points));
     if (!clean) refuse(f.limit >= 1 && f.limit <= 2000 ? 'model.err.falls.drain' : 'model.err.falls.limit');
     if (!made) made = have[0]?.guid || val(w.guid());
-    write(w, floor, clean, have[0]?.id ?? null, made);
+    // heights entries of the other way are kept while this one is in use
+    const stash = f.edge !== undefined || hasHeights(f) ? checkHeights({ ...f, mode: 'heights' }, null).clean : null;
+    write(w, floor, stash ? { ...clean, mode: 'drains', edge: stash.edge, points: stash.points, corners: stash.corners, lines: stash.lines } : clean, have[0]?.id ?? null, made);
     return { id: floor.id, ids: [floor.id] };
   });
 }
@@ -150,6 +185,47 @@ export function rigidMap(before, after) {
   return null;
 }
 
+/**
+ * Heights you set after the floor's outline changed: points move with a rigid move and go when they are off the floor; each new
+ * corner keeps the height of the old corner at the same place, or takes the old surface there; lines follow their ends.
+ */
+export function carryHeights(falls, oldRings, floor, T) {
+  const tf = T || ((p) => p);
+  const outline = floor.points, holes = floor.openings.map((h) => h.points);
+  const oldOut = oldRings[0], oldHoles = oldRings.slice(1);
+  const edge = falls.edge ?? HEIGHTS_EDGE;
+  const base = { ...falls, mode: 'heights', edge, points: falls.points || [], corners: falls.corners || [], lines: falls.lines || [] };
+  const pointMap = new Map();
+  const points = [];
+  base.points.forEach((q, i) => {
+    const p = tf(q.p);
+    if (onFloor(p, outline, holes)) { pointMap.set('p' + i, 'p' + points.length); points.push({ p, h: q.h }); }
+  });
+  const cornerMap = new Map(), corners = [];
+  const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1;
+  outline.forEach((c, j) => {
+    const i = oldOut ? oldOut.findIndex((o) => near(tf(o), c)) : -1;
+    if (i >= 0) { corners.push(base.corners[i] ?? null); cornerMap.set('c' + i, 'c' + j); return; }
+    let h = null;
+    if (oldOut && oldOut.length >= 3) { try { h = heightAt(base, c, oldOut, oldHoles); } catch (e) { h = null; } }
+    corners.push(Number.isFinite(h) ? Math.max(falls.least ?? FALLS_DEFAULTS.least, Math.round(h * 1000) / 1000) : null);
+  });
+  const ref = (r) => pointMap.get(r) ?? cornerMap.get(r);
+  let lines = base.lines.map((l) => ({ a: ref(l.a), b: ref(l.b) })).filter((l) => l.a && l.b);
+  let next = { ...base, points, corners, lines };
+  // what no longer holds on the new floor goes: a point that now sits on a corner, a line that crosses another
+  for (let g = 0; g < 200; g++) {
+    const r = checkHeights(next, outline, holes);
+    if (!r.err) break;
+    if (r.err.what === 'line') next = { ...next, lines: next.lines.filter((_, k) => k !== r.err.n - 1) };
+    else if (r.err.what === 'point' && r.err.n > 0) {
+      const k = r.err.n - 1, ren = (s) => (s[0] === 'p' ? (Number(s.slice(1)) === k ? null : 'p' + (Number(s.slice(1)) > k ? Number(s.slice(1)) - 1 : Number(s.slice(1)))) : s);
+      next = { ...next, points: next.points.filter((_, i) => i !== k), lines: next.lines.map((l) => ({ a: ren(l.a), b: ren(l.b) })).filter((l) => l.a && l.b) };
+    } else break;
+  }
+  return { edge, points: next.points, corners: next.corners, lines: next.lines };
+}
+
 /** After every change (inside the change's own undo step). → the number of finishes put right. */
 export function syncFloorFalls(w) {
   const list = readFalls(w);
@@ -166,15 +242,17 @@ export function syncFloorFalls(w) {
     const z = Number(val(w.api.GetLine(w.mid, at.Location.value, false).Coordinates[2])) * w.unitMm;
     const sameShape = x.shape === shapeText(w, ringsOf(floor));
     if (sameShape && x.storey === floor.storey && Math.abs(z - floor.offset) < 0.05) continue;
-    let drains = x.falls.drains;
+    let drains = x.falls.drains, heights = null;
+    const isH = x.falls.mode === 'heights' || hasHeights(x.falls);
     if (!sameShape) {
-      const T = rigidMap(ringsFrom(w, x.shape), ringsOf(floor));
+      const old = ringsFrom(w, x.shape), T = rigidMap(old, ringsOf(floor));
       if (T) drains = drains.map((d) => (d.kind === 'point' ? { ...d, at: T(d.at) } : { ...d, a: T(d.a), b: T(d.b) }));
       drains = drains.filter((d) => drainOnFloor(d, floor.points, floor.openings.map((h) => h.points)));
+      if (isH) heights = carryHeights(x.falls, old, floor, T);
     }
     n++;
-    if (!drains.length) { w.dropProduct([x.id]); continue; }
-    const falls = { ...x.falls, drains };
+    if (!drains.length && x.falls.mode !== 'heights') { w.dropProduct([x.id]); continue; }
+    const falls = { ...x.falls, drains, ...(heights || {}) };
     if (x.storey !== floor.storey) { w.dropProduct([x.id]); write(w, floor, falls, null, x.guid); }
     else write(w, floor, falls, x.id, x.guid);
   }

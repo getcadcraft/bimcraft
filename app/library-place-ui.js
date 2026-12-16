@@ -17,9 +17,14 @@ import { describeItem, describePlaced, compareSides } from './swap-check.js';   
 import { readPorts } from './mep/ports.js';
 import { contentNotes } from './content-check.js';   // 0.12 BK.18: the LOD content check on a Library item before it is placed
 import { ModelWriter } from './model-write.js';
-import { readBlocks, pullFor, joinOp } from './block-connect.js';   // 0.14 MW.447: connectors pull a placed item onto its neighbour
+import { readBlocks, pullFor, pullPlane, joinOp } from './block-connect.js';   // 0.14 MW.447: connectors pull a placed item onto its neighbour
 import { cleanConnectors } from './connectors.js';
+import { moveItems } from './model-move.js';   // MW.637 lane 2
+import { pinGuard } from './pin-core.js';
+import { mergeJournals } from './trust-agents.js';
+import { mountItemDrag3d } from './item-drag3d.js';
 import { current as snapNow } from './snap-core.js';
+import { faceFrame, faceOrigin, boxCorners, tiltDeg, levelFor } from './face-host.js';   // MW.637: hosting on any face
 
 export function mountLibraryPlace(ctx) {
   const { ST, ui, status, frame, guard, fillStoreys, fillClasses, clearProps, checkUpdates, renderIfcEquipment, syncEdit, commitPaste, rememberItem } = ctx;
@@ -101,6 +106,16 @@ export function mountLibraryPlace(ctx) {
     return state;
   }
 
+  /** MW.637: every placed item on every level, with its frame (the pull on a face looks across levels). */
+  function blocksFace() {
+    const p = ST.placing;
+    if (p.blocksAll) return p.blocksAll;
+    let state = { items: [], joins: [] };
+    try { const ed = ST.editor; state = readBlocks(new ModelWriter(ed.W, ed.api, ed.mid)); } catch (e) { console.error(e); }
+    return (p.blocksAll = state);
+  }
+
+  const faceMode = () => ctx.pb.mount?.value === 'face' && !ST.placing?.paste;   // MW.637
   const storeyElev = () => ST.storeyElevs.get(Number(ctx.pb.storey.value)) ?? 0;
   /** 0.6 DC.117: how far above its storey an item sits: 0 on the floor; at the ceiling, its top at the underside of the ceiling
    *  over the point (model-ui.js ceilingZ), else at the level's height (up to the next storey). */
@@ -157,6 +172,7 @@ export function mountLibraryPlace(ctx) {
    */
   function pointWhere(where) {
     if (!ST.placing) return;
+    if (faceMode()) where = 'model';   // a face is picked in the 3D view
     if (where === 'plan' && !ST.modelUi?.ensurePlan?.(Number(ctx.pb.storey.value))) where = 'model';
     ST.placing.where = where;
     if (where === 'plan') {
@@ -168,12 +184,21 @@ export function mountLibraryPlace(ctx) {
       ST.modelUi?.setPlaceHook(null);
       ST.modelUi?.ensure3d?.();
       planCut();
-      ST.viewer.view('top');
+      if (!faceMode()) ST.viewer.view('top');   // on a face the view stays as the person turned it
       ST.viewer.placeY = ctx.toWorld(toViewer(coordMatrix(), [0, 0, storeyElev()]))[1];
-      ST.viewer.placing = { move: moveGhost, click: (pt) => { moveGhost(pt); if (ST.placing?.at) guard(() => commitPlace(ST.placing.at)); } };
+      ST.viewer.placing = { face: faceMode(), move: moveGhost, click: (pt) => { moveGhost(pt); if (ST.placing?.at) guard(() => commitPlace(ST.placing.at)); }, refuse: () => status(t('place.face.none'), true) };
     }
     ST.placing.last = null; ST.placing.at = null;
     syncPlacebar();
+  }
+  /** MW.637: the Mount box changed: move the pointer to where that kind of hosting is picked, and say what it switches off. */
+  function mountChanged() {
+    if (!ST.placing || faceMode() === !!ST.viewer.placing?.face) return;   // floor ↔ ceiling: nothing to move
+    const where = ST.placing.where;
+    if (faceMode()) ST.placing.snap = false;
+    ST.viewer.setGhost(null);
+    pointWhere(where);
+    status(faceMode() ? t('place.face.start', { name: ST.placing.entry.item.name }) : t('place.start', { name: ST.placing.entry.item.name }));
   }
   /** The ghost's footprint in the plan (the item's box turned and moved), for the plan view's overlay while placing there. */
   function ghostOverlay(o) {
@@ -195,7 +220,8 @@ export function mountLibraryPlace(ctx) {
   }
   /** While placing, storeys above the chosen one are hidden (a plan cut); their checkboxes follow. null = show all again. */
   function planCut(on = Number(ctx.pb.storey.value)) {
-    const elev = on === null ? Infinity : ST.storeyElevs.get(on) ?? Infinity;
+    const elev = on === null || faceMode() ? Infinity :   // MW.637: every face can be picked, the underside of the floor above too
+       ST.storeyElevs.get(on) ?? Infinity;
     for (const s of ST.model.storeys) {
       const show = (ST.storeyElevs.get(s.id) ?? -Infinity) <= elev + 1;
       ST.viewer.setStoreyVisible(s.id, show, ctx.cur().mi);
@@ -213,12 +239,25 @@ export function mountLibraryPlace(ctx) {
     if (!ST.placing) return;
     syncPlaceUnits();
     ctx.pb.snap.setAttribute('aria-pressed', ST.placing.snap ? 'true' : 'false');
+    const face = faceMode();
+    ctx.pb.snap.disabled = ctx.pb.xy.disabled = face;   // MW.637: a wall snap and a typed X, Y name no face
+    const here = ui.placebar.querySelector('[data-place-typed]');
+    if (here) here.disabled = face;
+    const hint = ui.placebar.querySelector('[data-place-hint]');
+    if (hint) hint.textContent = t(face ? 'place.face.hint' : 'ui.place.hint');
     const a = ST.placing.at;
+    if (face) {
+      const u = getDisplayUnits();
+      ctx.pb.at.textContent = a?.face ? t(a.pull ? 'place.at.face.pull' : 'place.at.face', { name: a.pull?.targetName || '', connector: a.pull?.to?.connector || '', x: lenMark(a.x, u), y: lenMark(a.y, u), z: lenMark(a.z, u), tilt: Math.round(a.tilt), rot: Math.round(a.rot) }) : t('place.face.none');
+      ctx.pb.at.title = ctx.pb.at.textContent;
+      return;
+    }
     ctx.pb.at.textContent = a ? t(a.pull ? 'place.at.pull' : a.snapped ? 'place.at.wall' : 'place.at', { x: lenMark(a.x, getDisplayUnits()), y: lenMark(a.y, getDisplayUnits()), rot: Math.round(a.rot), name: a.pull?.targetName || '', connector: a.pull?.to?.connector || '' }) : t('place.rot', { rot: Math.round(ST.placing.rot) });
     ctx.pb.at.title = ctx.pb.at.textContent;   // the full readout when it is cut short
   }
   function toggleSnap() {
     if (!ST.placing) return;
+    if (faceMode()) { status(t('place.face.nosnap')); return; }
     ST.placing.snap = !ST.placing.snap;
     if (ST.placing.snap && !ST.placing.faces) {
       ST.placing.faces = ST.editor.placer().wallFaces(Number(ctx.pb.storey.value));
@@ -230,6 +269,7 @@ export function mountLibraryPlace(ctx) {
 
   const typedPlace = () => {
     if (!ST.placing) return;
+    if (faceMode()) { status(t('place.face.none'), true); return; }
     const typed = parseTyped(ctx.pb.xy.value, getDisplayUnits());   // GH.3-A: typed in the display unit (marks allowed: 2500 mm, 8'-2")
     const m = typed?.kind === 'abs' ? typed : null;
     if (!m) { status(t('place.typed.bad'), true); ctx.pb.xy.focus(); return; }
@@ -245,8 +285,34 @@ export function mountLibraryPlace(ctx) {
     if (ST.placing.where === 'plan') { if (pt) moveGhostXY(pt.x, pt.y); else { ST.viewer.setGhost(null); ST.modelUi?.redrawOverlay?.(); } return; }   // `last` holds the plan point
     ST.placing.last = pt;
     if (!pt) { ST.viewer.setGhost(null); return; }
+    if (faceMode()) { moveGhostFace(pt); return; }
     const [x, y] = fromViewer(coordMatrix(), ctx.toLocal([pt.x, pt.y, pt.z]));
     moveGhostXY(x, y);
+  }
+  /** MW.637: the ghost on the picked face (pt.normal): base on the face, Z out of it, turned about the normal by R. */
+  function moveGhostFace(pt) {
+    if (!pt.normal) return;   // a point kept from before Face was chosen
+    const C = coordMatrix(), model = (p) => fromViewer(C, ctx.toLocal(p));
+    const P = model([pt.x, pt.y, pt.z]), Q = model([pt.x + pt.normal.x, pt.y + pt.normal.y, pt.z + pt.normal.z]);
+    const normal = [Q[0] - P[0], Q[1] - P[1], Q[2] - P[2]];
+    let frame = faceFrame(normal, ST.placing.rot);
+    const b = localBox(ST.placing.entry.item);
+    let o = faceOrigin(P, frame, b), pull = null;
+    // MW.637: a connector of this item within reach of a matching free one on an item in the same plane pulls it there, turned about the normal (Alt: free; a paste never)
+    if (!ST.placing.paste && !ST.altDown) {
+      const conn = ST.placing.conn ||= cleanConnectors(ST.placing.entry.item.connectors), reach = snapNow().reach;
+      if (conn.length && reach > 0) {
+        const r = pullPlane(blocksFace(), { guid: null, connectors: conn, origin: o, z: frame.z, turn: ST.placing.rot }, reach);
+        if (r) { pull = r; o = r.origin; frame = faceFrame(normal, r.turn); }
+      }
+    }
+    const mid = o[2] + frame.z[2] * (b.z0 + b.z1) / 2;
+    const storey = levelFor([...ST.storeyElevs].map(([id, elevation]) => ({ id, elevation })), mid);
+    if (storey !== null) ctx.pb.storey.value = String(storey);   // the level the item sits on; the box shows it
+    ST.placing.at = { x: o[0], y: o[1], z: o[2] - storeyElev(), worldZ: o[2], rot: pull ? pull.turn : ST.placing.rot, tilt: tiltDeg(frame.z), face: frame, snapped: false, ...(pull ? { pull } : {}) };
+    const corners = boxCorners(o, frame, b).map((q) => ctx.toWorld(toViewer(C, q)));
+    ST.viewer.setGhost(corners);
+    syncPlacebar();
   }
   /** The ghost at model X, Y (mm) — from a 3D pointer or, with fromPlan, a point in the plan view (its level is the storey placed on). */
   function moveGhostXY(x, y, fromPlan = false) {
@@ -293,6 +359,7 @@ export function mountLibraryPlace(ctx) {
     if (!ask) return;
     const opts = { storey: Number(ctx.pb.storey.value), x: at.x, y: at.y, rot: at.rot, itemNumber: ask.itemNumber, quantity: ask.quantity, notes: ask.notes,
       library: entry.meta.library, sha256: entry.meta.sha256, sourceFile: entry.meta.sourceFile || '', variant: entry.meta.variant || null, standInHeight: ask.height, z: Number.isFinite(at.pull?.placement?.z) ? at.pull.placement.z : mountZ(entry.item, at), stretch: entry.meta.stretch || [] };
+    if (at.face) Object.assign(opts, { axes: { x: at.face.x, z: at.face.z }, worldZ: at.worldZ, z: at.z });   // MW.637: written as the placement's axes
     const r = ST.editor.placeItem(entry.item, opts);
     if (at.pull) {   // 0.14 MW.447: remember the join (item, connector, item, connector) on both items; a second undo step
       try {
@@ -300,7 +367,7 @@ export function mountLibraryPlace(ctx) {
         ed.modelChange(joinOp([{ a: { item: guid, connector: at.pull.connector }, b: { item: at.pull.to.item, connector: at.pull.to.connector } }]), { label: entry.item.name, verb: t('block.join.verb') });
       } catch (e) { console.error(e); }
     }
-    ST.placing.blocks = null;
+    ST.placing.blocks = null; ST.placing.blocksAll = null;
     rememberItem(entry);
     await rebuild(r.id);
     ctx.library.registerUse(entry, ST.ifcName);
@@ -423,5 +490,42 @@ export function mountLibraryPlace(ctx) {
   /** An export (CSV, BCF, …): always a copy — a download in the browser, the shell's own handling on the desktop. */
   function download(name, text, type) { return ctx.fileHost.download(text, name, type); }
 
-  return { revealRightPanel, revealPaletteOf, showTab, libraryBlock, coordMatrix, storeyElev, startPlacing, pointWhere, stopPlacing, planCut, syncPlaceUnits, syncPlacebar, toggleSnap, typedPlace, moveGhost, moveGhostXY, commitPlace, doSwap, swapCheck, rebuild, dialog, download, csvCell };
+  // MW.637 lane 2: a selected placed item is dragged in the 3D view; its connectors pull it onto a neighbor (item-drag3d.js)
+  const drag3d = mountItemDrag3d({
+    viewer: () => ST.viewer, keyBase: () => ST.model?.keyBase ?? 0, placing: () => !!ST.placing, alt: () => !!ST.altDown, reach: () => snapNow().reach,
+    model: (p) => fromViewer(coordMatrix(), ctx.toLocal(p)),
+    scene: (q) => ctx.toWorld(toViewer(coordMatrix(), q)),
+    status,
+    blocks: () => { try { const ed = ST.editor; return ed?.mid == null ? { items: [], joins: [] } : readBlocks(new ModelWriter(ed.W, ed.api, ed.mid)); } catch (e) { console.error(e); return { items: [], joins: [] }; } },
+    pinned: (it) => { try { const ed = ST.editor; pinGuard(new ModelWriter(ed.W, ed.api, ed.mid), it.id); return null; } catch (e) { return { key: e.key || 'model.err.failed', fill: e.fill || { why: e.message } }; } },
+    async commit(move, join, it) {
+      const run = moveItems([move]), op = !join ? run : (ed) => { const r1 = run(ed), r2 = joinOp([join])(ed); return { ...r1, journal: mergeJournals(r1.journal, r2.journal) }; };   // the move and the join: one undo step
+      try {
+        ST.editor.modelChange(op, { label: it.name || t('comforts.item'), verb: t('model.verb.moved') });
+        await rebuild(it.id);
+        status(join ? t('item.drag3d.joined', { name: it.name || '' }) : t('item.drag3d.done', { name: it.name || '' }));
+      } catch (e) {
+        if (!String(e.key || '').startsWith('model.')) console.error(e);
+        status(e.key ? t(e.key, e.fill || {}) : t('model.err.failed', { why: e.message || e }), true);
+      }
+    },
+  });
+
+  // MW.637, for tests: aim the 3D camera and read where a model point is on screen, and how the placed items stand (model mm)
+  if (typeof window !== 'undefined') {
+    const world = (p) => ctx.toWorld(toViewer(coordMatrix(), p));
+    window.bimcraftPlacing = {
+      look: (eye, target) => { const v = ST.viewer; v.camera.position.set(...world(eye)); v.controls.target.set(...world(target)); v.controls.update(); v.render(); },
+      screen: (p) => ST.viewer.project(world(p)),
+      blocks: () => { if (ST.editor?.mid == null) return null; const b = readBlocks(new ModelWriter(ST.editor.W, ST.editor.api, ST.editor.mid)); return { joins: b.joins.length, items: b.items.map((i) => ({ guid: i.guid, id: i.id, name: i.name, tilted: i.tilted, o: i.frame?.o, z: i.frame?.z, x: i.frame?.x, connectors: i.connectors.map((c) => ({ name: c.name, x: c.x, y: c.y })) })) }; },
+      selection: () => [...(ST.viewer?.selection || [])].map((k) => k - (ST.model?.keyBase ?? 0)),
+      camera: () => ST.viewer.camera.position.toArray(),
+      drag: () => drag3d.state,
+      dragWhy: () => drag3d.why,
+      at: () => (ST.placing?.at ? { ...ST.placing.at, pull: !!ST.placing.at.pull } : null),
+      items: () => (ST.editor?.mid == null ? [] : ST.editor.placer().placements().map((q) => { const l = ST.editor.api.GetLine(ST.editor.mid, q.id, false), m = ST.editor.api.GetWorldTransformMatrix(ST.editor.mid, l.ObjectPlacement.value), k = ST.editor.placer().unitMm; return { id: q.id, name: q.name, cls: l.constructor.name, storey: q.storey, x: [m[0], m[1], m[2]], z: [m[8], m[9], m[10]], o: [m[12] * k, m[13] * k, m[14] * k] }; })),
+    };
+  }
+
+  return { revealRightPanel, revealPaletteOf, showTab, libraryBlock, coordMatrix, storeyElev, startPlacing, pointWhere, mountChanged, stopPlacing, planCut, syncPlaceUnits, syncPlacebar, toggleSnap, typedPlace, moveGhost, moveGhostXY, commitPlace, doSwap, swapCheck, rebuild, dialog, download, csvCell };
 }

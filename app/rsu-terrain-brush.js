@@ -7,10 +7,14 @@
  * MW.626: a press that moves is a stroke along a path: the pointer's points are laid out as dabs a third of the radius apart, the amount per dab
  * is scaled so the middle of the path rises by `amount` as one click does, and the whole drag is ONE change with ONE cut and fill. The same
  * brush works in the 3D view (box "Brush in the 3D view"): the pointer's ray meets the ground, a circle lies on the ground, a drag is a path.
+ * MW.626 (live): a drag is worked while it runs (res-terrain-live.js: dab by dab on a working copy of the ground) and, where the 3D view shows, drawn at once
+ * (res-terrain-live-view.js: only the points under the brush are written into the mesh); the release stores that same result as ONE change.
  */
 import { readTerrain, readHardscape, shapeTerrain, shapedFaces, groundSurface0, TERRAIN_LIMITS, clampDetail } from './res-terrain.js';
 import { brushStroke, densify, strokeCutFill, dabsAlong, BRUSH_MODES } from './res-terrain-brush.js';
 import { parseLen } from './model-units.js';
+import { createLive } from './res-terrain-live.js';
+import { createGroundPreview } from './res-terrain-live-view.js';
 
 export function mountRsuTerrainBrush(ctx) {
   const { R, t, L, writer, toWorld, ensureTin } = ctx;
@@ -105,11 +109,92 @@ export function mountRsuTerrainBrush(ctx) {
     ctx.A.host.status(dn.capped ? t('res.br.capped', { n: limit.toLocaleString('en-US') }) : t('res.br.done', { cut: v.cut / 1e9 < 0.005 ? '0' : (v.cut / 1e9).toFixed(2), fill: (v.fill / 1e9).toFixed(2) }));
     show();
   }
-  // ---- a drag in the plan: toolDown / drag / up of the plan's extension hooks (mui-openings.js; a press that does not move is a click, click() takes it)
+  // ---- a drag: the stroke is worked while it runs (plan: toolDown / drag / up of the plan's extension hooks, mui-openings.js; a press that does not move is a click, click() takes it)
+  const hideGround = (guid, on) => { try { return window.bimcraftSetVisible?.([guid], !on) || 0; } catch (e) { return 0; } };
+  const settledNow = () => { const st = ctx.A.S; return !(st.busy || st.reloading || (st.queue && st.queue.length)); };
+  const waitSettled = async () => { for (let i = 0; i < 300 && !settledNow(); i++) await new Promise((r) => setTimeout(r, 50)); };
+  /** The working ground for the stroke now beginning: the same surface, limits and locks a click uses. */
+  async function beginLive() {
+    await ensureTin();
+    const w = writer(), trn = w && readTerrain(w);
+    if (!trn) return null;
+    const ground = groundSurface0(trn), sh = shapedFaces(trn) || { pts: trn.pts.map((q) => ({ x: q.x, y: q.y, z: q.z })), faces: trn.faces };
+    const limit = Math.max(clampDetail(trn.detail || TERRAIN_LIMITS.points), sh.pts.length);
+    const o = { mode: S.mode, r: S.r, amount: S.mode === 'raise' || S.mode === 'lower' ? S.amount * DAB : S.amount, falloff: S.falloff, fixed: lockedBy(w, trn, ground), spacing: Math.max(150, S.r / 6), limit };
+    if (S.mode === 'flatten') o.target = S.z;
+    const live = createLive(sh.pts, sh.faces, o);
+    live.trn = trn; live.cut0 = S.cut; live.fill0 = S.fill;
+    return live;
+  }
+  /** The 3D canvas is on screen (Split, 3D alone): not merely there under a layout that hides it. */
+  const shown3d = (c) => !!c && c.getBoundingClientRect().width > 0 && (c.checkVisibility ? c.checkVisibility({ checkVisibilityCSS: true }) : true) && !c.closest('[hidden]');
+  function showLive() {
+    const L = S.live, v = view3d();
+    if (!L || S.pv || !v?.world || !v.scene || !shown3d(v.canvas)) return;   // no 3D view showing: the stroke is still worked, the plan shows its path
+    S.pv = createGroundPreview({ scene: v.scene, render: v.render, world: v.world });
+    S.pv.show(L);
+    S.hidden = hideGround(L.trn.guid, true) > 0;
+  }
+  function liveDabs(list) {
+    const L = S.live;
+    if (!L || !list.length) return;
+    const t0 = performance.now();
+    const r = L.dab(list);
+    showLive();
+    S.pv?.update(L, r.touched, r.grew);
+    (S.ms ||= []).push(performance.now() - t0);   // what one move of the stroke cost (tests read S.ms)
+    const now = Date.now();
+    if (now - (S.lastTotal || 0) > 120) {   // the running cut and fill of the stroke, a few times a second
+      S.lastTotal = now;
+      const v = L.cutFill(), out = S.row?.querySelector('[data-res-brtotal]');
+      if (out) out.textContent = t('res.br.total', { cut: (S.cut + v.cut / 1e9).toFixed(2), fill: (S.fill + v.fill / 1e9).toFixed(2) });
+    }
+  }
+  /** The dabs the path has reached: the series of dabsAlong up to the last whole one (the last stays open: the pointer is still moving). */
+  function flushDabs(final) {
+    if (!S.live) return;
+    const all = dabsAlong(S.pathW, S.r * DAB), upto = final ? all.length : Math.max(0, all.length - 1);
+    if (upto > S.done) { const part = all.slice(S.done, upto); S.done = upto; liveDabs(part); }
+  }
+  function strokeAdd(q) {
+    const last = S.pathW[S.pathW.length - 1];
+    if (last && Math.hypot(q.x - last.x, q.y - last.y) < S.r * DAB / 2) return;
+    if (S.pathW.length >= 4000) return;
+    S.pathW.push(q);
+    if (!S.live && !S.starting && S.pathW.length >= 2) {
+      S.starting = beginLive().then((L) => { S.live = L; S.starting = null; flushDabs(false); }).catch((e) => { S.starting = null; console.error(e); });
+    } else flushDabs(false);
+  }
+  function dropLive() {
+    const hid = S.hidden && S.live?.trn;
+    S.pv?.dispose(); S.pv = null;
+    if (hid) hideGround(S.live.trn.guid, false);
+    S.live = null; S.hidden = false; S.starting = null; S.pathW = null; S.done = 0;
+  }
+  async function strokeEnd(q) {
+    if (S.pathW && q) strokeAdd(q);
+    if (S.starting) await S.starting;
+    const L = S.live;
+    if (!L) { dropLive(); return false; }
+    try {
+      flushDabs(true);
+      const spec = L.spec();
+      if (!spec.edits.length) { ctx.A.host.status(t('res.br.nothing')); return true; }
+      const v = L.cutFill();
+      S.cut += v.cut / 1e9; S.fill += v.fill / 1e9; S.strokes++;
+      ctx.A.commit(shapeTerrain(L.trn.guid, spec), { label: t('res.br.label'), verb: t('model.verb.changed') });
+      ctx.A.host.status(L.capped ? t('res.br.capped', { n: String(L.F.length) }) : t('res.br.done', { cut: v.cut / 1e9 < 0.005 ? '0' : (v.cut / 1e9).toFixed(2), fill: (v.fill / 1e9).toFixed(2) }));
+      show();
+      await waitSettled();
+    } finally { dropLive(); }
+    return true;
+  }
+  function strokeCancel() { dropLive(); show(); }
   function down(p) {
     if (ctx.A.S.tool !== 'brush' || S.mode === 'slope' || !R.terrain) return false;
     const q = toWorld(p);
     S.path = [{ x: q[0], y: q[1] }]; S.pathPlan = [p]; S.at = p;
+    S.pathW = [{ x: q[0], y: q[1] }]; S.done = 0;
     ensureTin().catch(() => {});
     return true;
   }
@@ -117,14 +202,13 @@ export function mountRsuTerrainBrush(ctx) {
     S.at = p;
     if (!S.path) return;
     const q = toWorld(p), last = S.path[S.path.length - 1];
-    if (Math.hypot(q[0] - last.x, q[1] - last.y) >= S.r * DAB / 2 && S.path.length < 4000) { S.path.push({ x: q[0], y: q[1] }); S.pathPlan.push(p); }
+    if (Math.hypot(q[0] - last.x, q[1] - last.y) >= S.r * DAB / 2 && S.path.length < 4000) { S.path.push({ x: q[0], y: q[1] }); S.pathPlan.push(p); strokeAdd({ x: q[0], y: q[1] }); }
   }
   async function up(p, e, { moved, cancel }) {
     const path = S.path; S.path = null; S.pathPlan = null;
-    if (!path || cancel || moved <= 4) return;
+    if (!path || cancel || moved <= 4) { strokeCancel(); return; }
     const q = toWorld(p);
-    path.push({ x: q[0], y: q[1] });
-    try { await strokeWorld(dabsAlong(path, S.r * DAB), true); } catch (err) { console.error(err); ctx.A.host.status(String(err?.message || err), true); }
+    try { await strokeEnd({ x: q[0], y: q[1] }); } catch (err) { console.error(err); ctx.A.host.status(String(err?.message || err), true); }
   }
   // ---- the same brush in the 3D view
   const V = { on: false, canvas: null, hit: null, drag: null, bound: null };
@@ -171,19 +255,37 @@ export function mountRsuTerrainBrush(ctx) {
   function pointer3d(kind, e) {
     if (!V.on || (kind !== 'move' && e.button !== 0)) return;
     const hit = groundHit(e);
-    if (kind === 'down') { if (!hit) return; V.drag = [hit]; V.hit = hit; V.canvas.setPointerCapture?.(e.pointerId); e.stopImmediatePropagation(); e.preventDefault(); drawCircle(); return; }
+    if (kind === 'down') { if (!hit) return; V.drag = [hit]; V.hit = hit; S.pathW = [{ x: hit.x, y: hit.y }]; S.done = 0; ensureTin().catch(() => {}); V.canvas.setPointerCapture?.(e.pointerId); e.stopImmediatePropagation(); e.preventDefault(); drawCircle(); return; }
     if (kind === 'move') {
       if (hit) V.hit = hit;
-      if (V.drag && hit) { e.stopImmediatePropagation(); const last = V.drag[V.drag.length - 1]; if (Math.hypot(hit.x - last.x, hit.y - last.y) >= S.r * DAB / 2 && V.drag.length < 4000) V.drag.push(hit); }
+      if (V.drag && hit) { e.stopImmediatePropagation(); const last = V.drag[V.drag.length - 1]; if (Math.hypot(hit.x - last.x, hit.y - last.y) >= S.r * DAB / 2 && V.drag.length < 4000) { V.drag.push(hit); strokeAdd({ x: hit.x, y: hit.y }); } }
       drawCircle(); return;
     }
     if (kind === 'up' && V.drag) {
       e.stopImmediatePropagation(); e.preventDefault();
       const path = V.drag; V.drag = null;
       if (hit) path.push(hit);
-      const at = path.length > 1 ? dabsAlong(path.map((q) => ({ x: q.x, y: q.y })), S.r * DAB) : [{ x: path[0].x, y: path[0].y }];
-      strokeWorld(at, path.length > 1).catch((err) => { console.error(err); ctx.A.host.status(String(err?.message || err), true); }).then(drawCircle);
+      if (path.length > 1) { strokeEnd(hit ? { x: hit.x, y: hit.y } : null).catch((err) => { console.error(err); ctx.A.host.status(String(err?.message || err), true); }).then(drawCircle); return; }
+      strokeCancel();
+      strokeWorld([{ x: path[0].x, y: path[0].y }], false).catch((err) => { console.error(err); ctx.A.host.status(String(err?.message || err), true); }).then(drawCircle);
     }
+  }
+  /** MW.626: the same choice on the 3D view itself, for a layout that shows the 3D view alone (the tool's row lies over the plan). */
+  const chip = { el: null, ro: null };
+  function syncChip() {
+    const v = ctx.A.host.viewer?.(), c = v?.canvas, on = ctx.A.S.tool === 'brush' && !!R.terrain && shown3d(c);
+    if (!on) { if (chip.el) chip.el.hidden = true; return; }
+    if (!chip.el) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn-line btn-xs-cc bc-br3d-chip'; b.setAttribute('data-res-br3d-chip', ''); b.setAttribute('aria-pressed', 'false');
+      b.textContent = t('res.br.3d'); b.title = t('res.tool.brush.title');
+      b.addEventListener('click', () => { const b3 = S.row?.querySelector('[data-res-br3d]'); const now = set3d(!V.on); if (b3) b3.checked = now; syncChip(); });
+      chip.el = b;
+    }
+    const host = c.parentElement;
+    if (chip.el.parentElement !== host) host.appendChild(chip.el);
+    chip.el.hidden = false; chip.el.setAttribute('aria-pressed', V.on ? 'true' : 'false');
+    if (!chip.ro && typeof ResizeObserver === 'function') { chip.ro = new ResizeObserver(() => syncChip()); chip.ro.observe(c); }
   }
   /** The box "Brush in the 3D view" (ui.inc): listen on the 3D canvas while it is on and the Shape with a brush tool is open. */
   function set3d(on) {
@@ -199,9 +301,20 @@ export function mountRsuTerrainBrush(ctx) {
       V.bound = { down: (e) => pointer3d('down', e), move: (e) => pointer3d('move', e), up: (e) => pointer3d('up', e) };
       for (const [k, fn] of Object.entries(V.bound)) V.canvas.addEventListener('pointer' + k, fn, true);
     } else view3d()?.draw(null);
+    syncChip();
     return V.on;
   }
-  function escape() { if (S.path) { S.path = null; S.pathPlan = null; return true; } if (ctx.A.S.tool === 'brush' && S.a) { S.a = null; return true; } return false; }
-  function reset(name) { S.a = null; S.at = null; S.path = null; S.pathPlan = null; if (name !== 'brush') { const b3 = S.row?.querySelector('[data-res-br3d]'); if (b3) b3.checked = false; set3d(false); } if (name === 'brush') { S.cut = 0; S.fill = 0; S.strokes = 0; ensureTin().then(() => { wireRow(); show(); }).catch(() => {}); } }
+  function escape() { if (S.path || V.drag) { S.path = null; S.pathPlan = null; V.drag = null; strokeCancel(); return true; } if (ctx.A.S.tool === 'brush' && S.a) { S.a = null; return true; } return false; }
+  function reset(name) { S.a = null; S.at = null; S.path = null; S.pathPlan = null; if (S.live || S.pv || S.starting) strokeCancel(); if (name !== 'brush') { const b3 = S.row?.querySelector('[data-res-br3d]'); if (b3) b3.checked = false; set3d(false); } if (name === 'brush') { syncChip(); const w3 = S.want3d; S.want3d = false; S.cut = 0; S.fill = 0; S.strokes = 0; ensureTin().then(() => { wireRow(); show(); syncChip(); if (w3) { const b3 = S.row?.querySelector('[data-res-br3d]'); const on = set3d(true); if (b3) b3.checked = on; } }).catch(() => {}); } }
+  // MW.626: the right-click menu offers Shape ground on the ground (empty space in the plan, the ground itself in the 3D view); from the 3D view the brush starts there too
+  window.bimcraftTerrainBrush = {
+    state: S,
+    rclick(where, key, kbase) {
+      if (!R.terrain) return [];
+      if (key !== null && key !== undefined) { let id = null; try { id = readTerrain(writer())?.id ?? null; } catch (e) { id = null; } if (where !== '3d' || id === null || (kbase || 0) + id !== key) return []; }
+      S.want3d = where === '3d';
+      return ['build.terrainbrush'];
+    },
+  };
   return { brushDown: down, brushDrag: drag, brushUp: up, brushSet3d: set3d, brushMove: move, brushClick: click, brushOverlay: overlay, brushEscape: escape, brushReset: reset, brushState: S };
 }

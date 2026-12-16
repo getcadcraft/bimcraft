@@ -64,12 +64,14 @@ export function sheetsOf(supports, { runs = new Map(), project = '', date = '', 
   });
 }
 
-export function scheduleCsv(supports, { runs = new Map(), steel = new Map() } = {}) {
+export function scheduleCsv(supports, o = {}) { return csv(scheduleRows(supports, o)); }
+/** The same as rows (FX.894: the Excel workbook takes numbers as numbers). */
+export function scheduleRows(supports, { runs = new Map(), steel = new Map() } = {}) {
   const head = ['mark', 'type', 'run', 's_mm', 'steel', 'pipe_size', 'weight_kN', 'thermal_kN', 'note'];
   const rows = supports.slice().sort((a, b) => (a.mark || '').localeCompare(b.mark || '', 'en', { numeric: true }) || a.run.localeCompare(b.run) || a.s - b.s).map((x) => {
     const r = runs.get(x.run) || {}, rx = x.reactions;
     return [x.mark, x.type, r.tag || x.run, Math.round(x.s), (x.on && (steel.get(x.on) || x.on)) || '', r.size || '',
       rx ? kN(Math.abs(rx.weight?.[2] || 0)) : '', rx ? kN(Math.hypot(rx.thermal?.[0] || 0, rx.thermal?.[1] || 0, rx.thermal?.[2] || 0)) : '', [x.orphan ? t('sup.csv.orphan') : '', rx && rx.lifted ? t('sup.csv.lifted') : ''].filter(Boolean).join('; ')];
   });
-  return csv([head, ...rows]);
+  return [head, ...rows];
 }

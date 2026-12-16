@@ -8,7 +8,7 @@ keywords: portal frame, shed, steel frame, timber frame, purlin, girt, eave stru
 
 ## What you'll do
 
-Make the frame of a shed from a few numbers. The building is written as ordinary columns, beams, members and footings, so the IFC file and the frame analysis read every piece. The Structure Columns and Beams schedules list only pieces drawn with the Structure tools, so they do not list a building's pieces yet.
+Make the frame of a shed from a few numbers. The building is written as ordinary columns, beams, members and footings, so the IFC file, the frame analysis and the schedules read every piece.
 
 ## Make one
 
@@ -18,7 +18,7 @@ Make the frame of a shed from a few numbers. The building is written as ordinary
 4. Set the haunch length, the purlin and girt sections and spacing, whether the first and the last bay are braced, and whether to make pad footings, a grid line for each frame and the Eave and Ridge levels.
 5. Type where it starts and which way it runs, then click {{ui:Place}}. The line under the form counts the pieces and gives the ridge height before you place it.
 
-**Place by clicking.** Instead of typing the start and direction, click {{ui:Place by clicking}} on a new building. The plan comes up; click the start corner, then move the pointer: the footprint and a line for each frame follow it, and the number of bays follows the length at your bay spacing. Hold Alt to keep the bay count and let the spacing follow the length. Click again to place it, one undo removes it; Esc cancels. The ghost shows in the plan only, not in the 3D view. Edit keeps the typed start and direction.
+**Place by clicking.** Instead of typing the start and direction, click {{ui:Place by clicking}} on a new building. The plan comes up; click the start corner, then move the pointer: the footprint and a line for each frame follow it in the plan, the 3D view shows the outline of the frames, eaves and ridge (choose the split view to watch both), and the number of bays follows the length at your bay spacing. Hold Alt to keep the bay count and let the spacing follow the length. Click again to place it, one undo removes it; Esc cancels. Edit keeps the typed start and direction.
 
 A frame stands at each end of every bay, so 4 bays make 5 frames and 10 columns.
 
@@ -35,6 +35,10 @@ Every end lands on the center line of the member it meets, so the frame analysis
 ## Starting sizes
 
 The sizes are starting sizes, chosen by a plain rule: a steel frame section is about span / 60 deep (the nearest catalog size that is not smaller), purlins and girts are a channel section; a timber frame section is about span / 20 deep and 0.4 of that wide. Click {{ui:Starting sizes from the span}} to take them again. Nothing is designed or checked.
+
+## Schedules
+
+In {{ui:Schedules}}, {{ui:Columns}} counts the building's columns with their length, volume and weight, and {{ui:Beams}} counts its rafters or truss chords, purlins, girts and eave struts, by section. They stay counted after you release the building. Haunch pieces, truss webs and bracing are IFC members and are not in those two tables. To change a piece's size, edit the building, not the schedule.
 
 ## Change it, release it
 

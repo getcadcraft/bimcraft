@@ -10,7 +10,7 @@
  */
 import { t } from './i18n.js';
 import { el } from './ui-util.js';
-import { envelopeInput, setEnvelopeU, setEnvelopeUs } from './energy-bim-ui.js';
+import { envelopeInput, setEnvelopeU, setEnvelopeUs, loadsGoButton } from './energy-bim-ui.js';
 import { envelopeSchedule } from './envelope-schedule.js';
 
 export const ENV = { filter: { level: '', kind: '', facing: '', room: '' }, showUa: false };
@@ -22,7 +22,7 @@ export function envelopeFor(host, { fmtArea }) {
 }
 
 export function decorateEnvelope(sc, root, { host, fmtArea, rerender }) {
-  if (sc.noloads) { root.replaceChildren(el('p', { className: 'bc-muted', 'data-env-none': '' }, sc.note)); return; }
+  if (sc.noloads) { root.replaceChildren(el('p', { className: 'bc-muted', 'data-env-none': '' }, sc.note), loadsGoButton()); return; }
   const pick = (name, label, values) => el('label', { className: 'bc-lv-units' }, el('span', { className: 'visually-hidden' }, label),
     el('select', { className: 'bc-mb-select field-cc', 'data-env-filter': name, 'aria-label': label, onchange: (ev) => { ENV.filter[name] = ev.target.value; rerender(); } },
       el('option', { value: '' }, label), ...values.map(([v, text]) => el('option', { value: v, selected: String(ENV.filter[name]) === String(v) }, text))));

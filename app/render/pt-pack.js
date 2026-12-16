@@ -50,6 +50,16 @@ class Grow {
   done() { return this.a.subarray(0, this.n); }
 }
 
+/**
+ * MW.633: the material key of an item. An item with baked maps ({normal?, occlusion?} → image ids) gets its own material,
+ * `<look>|bk:<normal>:<occlusion>`, which adds a data layer to the look's record (normal in rgb, occlusion in alpha). A library
+ * material (`mat:`) tiles its pictures through the UV set, which the baked maps cannot share, so it keeps its own look alone.
+ */
+export function bakeKey(it) {
+  const k = (it && it.look) || 'default';
+  return it && it.maps && (it.maps.normal || it.maps.occlusion) && !k.startsWith('mat:') ? k + '|bk:' + (it.maps.normal || '') + ':' + (it.maps.occlusion || '') : k;
+}
+
 /** Every mesh item in world space (matrix applied, drawRange and index honoured), cut by the planes (keep n·p ≤ d). */
 export function bakeTriangles(items, planes = [], ids = null) {
   planes = planes || [];
@@ -61,7 +71,9 @@ export function bakeTriangles(items, planes = [], ids = null) {
     const it = items[ii];
     if (!it || it.lines || !it.geometry) continue;
     const oid = ids ? ids[ii] : ii;
-    const g = it.geometry, pa = g.getAttribute('position'), na = g.getAttribute('normal'), ua = g.getAttribute('uv');
+    const g = it.geometry, pa = g.getAttribute('position'), na = g.getAttribute('normal');
+    const key = bakeKey(it);
+    const ua = key.includes('|bk:') ? g.getAttribute('uv1') || g.getAttribute('uv') : g.getAttribute('uv');   // MW.633: a baked item's one UV set is the baked one
     if (!pa) continue;
     const m = it.matrix || null;
     // normal matrix = inverse transpose of the upper 3 × 3 (column-major m)
@@ -76,7 +88,6 @@ export function bakeTriangles(items, planes = [], ids = null) {
     const total = idx ? idx.length : pa.count;
     const rc = g.drawRange && Number.isFinite(g.drawRange.count) ? g.drawRange.count : Infinity;
     const end = Math.min(total, start + rc);
-    const key = it.look || 'default';
     for (let t = start; t + 2 < end; t += 3) {
       let nv = 3;
       for (let k = 0; k < 3; k++) {
@@ -147,7 +158,7 @@ export function recordFrom(o, tex = null) {
   const lay = (x) => (Number.isInteger(x) && x >= 0 ? x : -1);
   const base = tex ? lay(tex.layer) : -1, data = tex ? lay(tex.data) : -1, emit = tex ? lay(tex.emit) : -1;
   if (base >= 0) { flags |= MAT_FLAG.BASE_TEX; if (tex.rough) flags |= MAT_FLAG.ROUGH_TEX; }
-  if (data >= 0) { if (tex.normal) flags |= MAT_FLAG.NORMAL_TEX; if (tex.metal) flags |= MAT_FLAG.METAL_TEX; if (tex.opacity) flags |= MAT_FLAG.OPACITY_TEX; }
+  if (data >= 0) { if (tex.normal) flags |= MAT_FLAG.NORMAL_TEX; if (tex.ao) flags |= MAT_FLAG.AO_TEX; if (tex.metal) flags |= MAT_FLAG.METAL_TEX; if (tex.opacity) flags |= MAT_FLAG.OPACITY_TEX; }
   if (emit >= 0) flags |= MAT_FLAG.EMIT_TEX;
   const T0 = tex;
   tex = base >= 0 ? tex : null;   // below, `tex` = has a base layer (as before v8)
@@ -201,9 +212,10 @@ export function finishRecord(r) {
 
 /** The record for one of the apps' material keys (looks.js looks, materials.js mat: ids, imported img: textures, the ground). */
 export function materialRecord(key, settings, scene, tex = null) {
+  if (key.includes('|bk:')) key = key.slice(0, key.indexOf('|bk:'));   // MW.633: the baked maps are in `tex` (the data layer)
   let color = '#e6e3dc', rough = 0.78, metal = 0, glass = 0;
   if (key === '__ground') {
-    color = settings && SKIES[settings.sky] && SKIES[settings.sky].plain ? '#f4f4f2' : '#cbc6bb'; rough = 1;
+    color = settings && SKIES[settings.sky] && SKIES[settings.sky].plain ? '#e2e2e0' : '#cbc6bb'; rough = 1;
     const gl = scene && scene.groundLook;   // the adapter's own ground look (render-core.js); absent = the matte plane
     if (gl) { color = gl.color; rough = gl.rough; metal = gl.metal; }
   }
@@ -487,6 +499,23 @@ export function packScene(scene, settings, { w, h, images = null, instancing = t
   const layerFor = (key) => {
     if (texOf.has(key)) return texOf.get(key);
     let t = null;
+    const bk = key.indexOf('|bk:');
+    if (bk >= 0) {
+      // MW.633: the look's own layers, plus a data layer: the baked normal map in rgb (flat where there is none), the baked
+      // occlusion map's red in alpha (open where there is none)
+      const base = layerFor(key.slice(0, bk)), [nid, oid] = key.slice(bk + 4).split(':');
+      const nPx = nid && images && images.get('map:' + nid), oPx = oid && images && images.get('map:' + oid);
+      if (!nPx && !oPx) { texOf.set(key, base); return base; }
+      const px = new Uint8Array(TEX_SIZE * TEX_SIZE * 4);
+      for (let i = 0; i < px.length; i += 4) {
+        if (nPx) { px[i] = nPx[i]; px[i + 1] = nPx[i + 1]; px[i + 2] = nPx[i + 2]; } else { px[i] = 128; px[i + 1] = 128; px[i + 2] = 255; }
+        px[i + 3] = oPx ? oPx[i] : 255;
+      }
+      texLayers.push(px);
+      t = { ...(base || { layer: -1, scale: [1, 1], rough: false }), data: texLayers.length - 1, normal: !!nPx, ao: !!oPx, normalStrength: 1 };
+      texOf.set(key, t);
+      return t;
+    }
     const nl = key.startsWith('mat:') ? materialLayers(key.slice(4), TEX_SIZE) : null;   // a node material's baked layers (MT.1, § 6.6)
     if (nl) {
       const push = (px) => (px ? (texLayers.push(px), texLayers.length - 1) : -1);
@@ -521,7 +550,7 @@ export function packScene(scene, settings, { w, h, images = null, instancing = t
   const geoms = new Map();
   for (const it of items) geoms.set(it.geometry, (geoms.get(it.geometry) || 0) + 1);
   // emissive placements are baked to world space (their triangles become lights, one each, RN.3)
-  const emissive = (it) => { const r = matRecs[matIndex(it.look || 'default')]; return r[23] > 0 && (r[20] > 0 || r[21] > 0 || r[22] > 0); };
+  const emissive = (it) => { const r = matRecs[matIndex(bakeKey(it))]; return r[23] > 0 && (r[20] > 0 || r[21] > 0 || r[22] > 0); };
   const two = instancing && !(scene.clip && scene.clip.length) && items.length > 1 && [...geoms.values()].some((n) => n > 1);
   let meshes, instances = null;
   if (two) {
@@ -539,15 +568,15 @@ export function packScene(scene, settings, { w, h, images = null, instancing = t
       if (emissive(it)) continue;
       let mi = meshOf.get(it.geometry);
       if (mi === undefined) {
-        const baked = bakeTriangles([{ geometry: it.geometry, look: it.look }], []);
+        const baked = bakeTriangles([{ geometry: it.geometry, look: it.look, maps: it.maps }], []);
         if (!baked.n) { meshOf.set(it.geometry, -1); continue; }
-        const m0 = matIndex(it.look || 'default');
+        const m0 = matIndex(bakeKey(it));
         meshes.push(meshRecords(baked, () => m0));
         mi = meshes.length - 1;
         meshOf.set(it.geometry, mi);
       }
       if (mi < 0) continue;
-      instances.push({ mesh: mi, m: it.matrix || [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], material: matIndex(it.look || 'default'), obj: ii });
+      instances.push({ mesh: mi, m: it.matrix || [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], material: matIndex(bakeKey(it)), obj: ii });
     }
     if (groundMesh) { meshes.push(groundMesh); instances.push({ mesh: meshes.length - 1, m: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], material: 0, obj: -2 }); }
     if (!instances.length) { meshes = null; instances = null; }

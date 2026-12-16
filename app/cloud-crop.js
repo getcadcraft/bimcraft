@@ -14,12 +14,13 @@
  *   moveFace(crop, axis 0|1|2, side −1|+1, s) → crop   the face reaches s (metres along the box's own axis, from its middle); the other face stays
  *   encodeCrop(c) / decodeCrop(s) → text kept on a saved 3D view ("cx cy cz sx sy sz angle on hide") / crop | null (untrusted: checked)
  *   loadCrop(name) / saveCrop(name, crop)   the working box as an older build kept it: per file name in this browser (read once, to move it into the project)
- *   readCloudCrop(w, name) → crop | null | undefined   (0.15 MW.627) the working box kept IN THE PROJECT FILE (set CadCraft_CloudCrop on the project, one row per cloud file name):
- *       undefined = the file has no row for this cloud, null = the box was taken away on purpose
- *   setCloudCrop(name, crop | null) → op   one change on the main undo stack: Undo and Redo of the editor move the box
+ *   scanId(info) → 8 hex digits   (0.15 MW.627) a scan's stable id: file name + byte size + the bounds its header states
+ *   readCloudCrop(w, name, id) → crop | null | undefined   the working box kept IN THE PROJECT FILE (set CadCraft_CloudCrop on the project, one row per scan: name#id):
+ *       undefined = the file has no row for this cloud, null = the box was taken away on purpose; a name-only row of an older build is read until the scan has its own
+ *   setCloudCrop(name, crop | null, id) → op   one change on the main undo stack: Undo and Redo of the editor move the box
  */
 import { op } from './model-ops.js';
-import { ids } from './ifc-util.js';
+import { ids, val } from './ifc-util.js';
 export const MIN_SIZE = 0.01;
 export const CROP_PSET = 'CadCraft_CloudCrop';
 const LIMIT = 1e9;
@@ -110,23 +111,60 @@ export function saveCrop(name, crop) {
 }
 
 // ---- 0.15 MW.627: the working box lives in the project file
-const rowName = (name) => 'Crop: ' + stem(name).slice(0, 120);
+/**
+ * A scan's stable id: eight hex digits worked out from its file name, byte size and the bounds its header states (null when it states none), so two scans that
+ * happen to share a file name keep their own boxes, and the same file opened again (or on another computer) finds its box. info = readCloudInfo()'s answer.
+ */
+export function scanId(info) {
+  if (!info) return '';
+  const r = (v) => (Array.isArray(v) || ArrayBuffer.isView(v) ? [...v].slice(0, 3).map((x) => (Number.isFinite(Number(x)) ? Math.round(Number(x) * 100) / 100 : 'n')).join(',') : '-');
+  const text = [stem(info.name), Number(info.size) || 0, r(info.min), r(info.max)].join('|');
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(16).padStart(8, '0');
+}
+const rowName = (name, id = '') => 'Crop: ' + stem(name).slice(0, 120) + (id ? '#' + String(id).slice(0, 16) : '');
 const projectOf = (w) => { try { return ids(w.api, w.mid, 'IFCPROJECT')[0] ?? null; } catch (e) { return null; } };
-export function readCloudCrop(w, name) {
+const parse = (v) => { if (v === undefined || v === null) return undefined; if (String(v).trim() === 'none') return null; return decodeCrop(v) || undefined; };
+/**
+ * The box kept in the file for this scan: crop | null (taken away on purpose) | undefined (no row). With an id (scanId) its own row is read; a row made by an older
+ * build (the file name alone) is read only while no scan of that name has a row of its own, and `legacy` says so (the caller moves it to the id's row once).
+ */
+export function readCloudCrop(w, name, id = '') {
   const pj = projectOf(w);
   if (pj == null || !stem(name)) return undefined;
   let ps = null;
   try { ps = w.readPset(pj, CROP_PSET); } catch (e) { ps = null; }
-  const v = ps?.[rowName(name)];
-  if (v === undefined || v === null) return undefined;
-  if (String(v).trim() === 'none') return null;
-  return decodeCrop(v) || undefined;
+  if (!ps) return undefined;
+  if (id) {
+    const mine = parse(ps[rowName(name, id)]);
+    if (mine !== undefined) return mine;
+    const pre = rowName(name) + '#';
+    if (Object.keys(ps).some((k) => k.startsWith(pre))) return undefined;   // another scan of this name has its own row: the name-only row is not this one's
+  }
+  return parse(ps[rowName(name)]);
 }
-export function setCloudCrop(name, crop) {
+/** Does the file hold an old name-only row for this scan and none of its own? (it is moved to the id's row on open) */
+export function legacyCloudCrop(w, name, id) {
+  if (!id) return false;
+  const pj = projectOf(w);
+  let ps = null;
+  try { ps = pj == null ? null : w.readPset(pj, CROP_PSET); } catch (e) { ps = null; }
+  return !!ps && ps[rowName(name)] !== undefined && ps[rowName(name, id)] === undefined && !Object.keys(ps).some((k) => k.startsWith(rowName(name) + '#'));
+}
+export function setCloudCrop(name, crop, id = '') {
   return op((w) => {
     const pj = projectOf(w);
     if (pj == null || !stem(name)) throw Object.assign(new Error('pc.crop.err.project'), { key: 'pc.crop.err.project' });
-    w.upsertPset(pj, CROP_PSET, [[rowName(name), 'IFCTEXT', crop ? encodeCrop(crop) : 'none']]);
+    w.upsertPset(pj, CROP_PSET, [[rowName(name, id), 'IFCTEXT', crop ? encodeCrop(crop) : 'none']]);
+    if (id) {   // the old name-only row (shared by every scan of that name) goes: this scan has its own now
+      const d = w.defNamed(pj, CROP_PSET), old = rowName(name);
+      if (d) {
+        const keep = [], gone = [];
+        for (const h of d.line.HasProperties || []) { const p = w.api.GetLine(w.mid, h.value, false); (val(p?.Name) === old ? gone : keep).push(h); }
+        if (gone.length) { const ps = w.touch(d.def); ps.HasProperties = keep; w.write(ps); for (const h of gone) w.dropTree(h.value); }
+      }
+    }
     return { id: pj, ids: [pj] };
   });
 }

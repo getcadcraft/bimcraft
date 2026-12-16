@@ -16,6 +16,8 @@
  *   readLimits(w) → { floods: [{ id, guid, name, level, freeboard, pts (site mm) | null, reference }], utilities: [{ id, guid, kind, name, at: [x, y] | null, capacity, unit, reference, note }] }
  *   addFlood / changeFlood / addUtility / changeUtility ({ guid? ... }) / removeLimits(guids) → op
  *   floodProblems(w, { walls, t, levelName }) → [problem]
+ *   floodLines(floods, base) → [{ y, level, free, name }] the lines a section or elevation draws: each record's level, and its level
+ *       + freeboard when above zero; y = height in the view, whose y 0 stands at the elevation `base` (mm)
  *   utilityProblems(w, { totals, t }) → [problem]     totals: { water|sewer|power|gas: { value, unit, figure } | null } from the model's own calculations
  *   Errors: model.err.sl.level, model.err.sl.kind, model.err.sl.unit, model.err.sl.capacity, model.err.sl.area, model.err.gone
  *
@@ -62,6 +64,17 @@ export function readLimits(w) {
     }
   }
   out.floods = out.floods.filter((d) => Number.isFinite(d.level));
+  return out;
+}
+
+/** The flood lines of a view whose y 0 is at the elevation `base`. A record with no name of its own gives name ''. */
+export function floodLines(floods, base = 0) {
+  const out = [];
+  for (const f of floods || []) {
+    if (!Number.isFinite(f?.level)) continue;
+    const name = f.name === NAME_FLOOD ? '' : f.name || '';
+    for (const h of f.freeboard > 0 ? [f.level, f.level + f.freeboard] : [f.level]) out.push({ y: h - base, level: h, free: h !== f.level, name });
+  }
   return out;
 }
 

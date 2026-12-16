@@ -13,6 +13,7 @@ import { mountSweeps } from './sweeps-ui.js';   // 0.14 MW.374: profiles and swe
 import { mountWallTools } from './wall-tools-ui.js';
 import { mountWallShape } from './wall-shape-ui.js';
 import { mountOpeningChange } from './wall-opening-ui.js';   // MW.266
+import { mountWallAdopt } from './wall-adopt-ui.js';   // MW.767
 import { mountViewDisplay } from './view-display-ui.js';   // MW.486
 import { mountStairSketch } from './stair-sketch-ui.js';
 import { mountPhasePlan } from './phases-ui.js';
@@ -21,6 +22,8 @@ import { mountTraceRef } from './trace-ref-ui.js';
 import { mountModify } from './modify-ui.js';
 import { mountPlanGroups } from './plan-group-ui.js';   // 0.12 DOME.18
 import { mountSymbols } from './symbols-ui.js';
+import { mountScopeBoxes } from './scope-boxes-ui.js';   // MW.656
+import { mountPlanRegions } from './plan-regions-ui.js';   // MW.685
 import { mountGrids } from './model-grids-ui.js';
 import { mountStructure } from './struct-ui.js';   // 0.12 FX.478 / FX.479: Build › Beam, Footing
 import { mountPlanMeasure } from './model-measure-ui.js';
@@ -32,6 +35,7 @@ import { mountHatch } from './hatch-ui.js';
 import { mountPanelFocus } from './panel-focus.js';
 import { t } from './i18n.js';
 import { mountSite } from './model-site-ui.js';
+import { mountSiteMap } from './site-map-ui.js';
 import { mountSiteConstraints } from './model-site-constraints-ui.js';
 import { mountSiteMass } from './model-site-mass-ui.js';
 import { mountMep } from './mep-ui.js';
@@ -51,6 +55,7 @@ import { mountSnapSettings } from './snap-settings-ui.js';   // 0.12.2 FX.718: S
 import { mountSnapFeats } from './snap-feats-ui.js';   // 0.12.2 FX.718: the one snap list's element points
 import { mountPlanAnnos } from './plan-annos-ui.js';   // 0.12.2 FX.717
 import { mountFamilies } from './family-ui.js';
+import { mountStandardsFile } from './standards-file-ui.js';   // MW.697
 import { mountAnnoScale } from './anno-scale-ui.js';
 import { mountViewsBim } from './views-ui.js';
 import { mountAnnoOnly } from './anno-only-ui.js';
@@ -66,19 +71,26 @@ import { mountAudit } from './audit-ui.js';
 import { mountDashboard } from './model-dashboard-ui.js';   // MW.576
 import { mountScheduleLayouts } from './schedule-layouts-ui.js';
 import { mountPack } from './pack-ui.js';
+import { mountTypeValues } from './type-values-ui.js';   // MW.809
 import { mountTypePacks } from './type-pack-ui.js';
 import { mountLibraryKinds } from './library-kinds-bim.js';
 import { el } from './ui-util.js';
 import { mountElevEdit } from './elev-edit-ui.js';
+import { mountElevSymbols } from './anno-symbols-ui.js';   // MW.748: annotation symbols in elevations and sections
+import { mountElevMarks } from './elev-marks-ui.js';   // MW.712: marks in elevations and sections
+import { mountElevDraft } from './elev-draft-ui.js';   // MW.689: drafting lines, hatch and masks in elevations and sections
+import { mountElevSurface } from './elev-surface-ui.js';   // MW.706: align a material's surface pattern on a face in an elevation or a section
 import { mountElevKinds } from './elev-edit-kinds-ui.js';   // 0.14 MW.515: floors, roofs, beams, columns and stairs picked in elevations and sections
 import { mountMarkerNames } from './marker-name-ui.js';   // 0.14 MW.488
 import { mountWallShapeViews } from './wall-shape-view-ui.js';
+import { mountUnrolled } from './unrolled-ui.js';   // MW.762
 import { mountElevFinish } from './elev-finish-ui.js';   // 0.13 BK.26 / BK.28 (bim-13): finish zones picked and the tile set-out drawn on an elevation's face
 import { mountSpaces } from './spaces-ui.js';
 import { mountRoomDraw } from './room-draw-ui.js';
 import { mountGuides } from './guides-ui.js';
 import { mountGuideViews } from './guides-views-ui.js';   // 0.14 MW.331 (sections, elevations)   // 0.14 MW.331
 import { mountPens } from './pens-ui.js';
+import { mountViewFilters } from './view-filters-ui.js';   // MW.876: rules that colour or hide elements per view
 import { mountViewLooks } from './view-looks-ui.js';   // MW.63: the look each view shows, kept in the model
 import { mountComforts } from './comforts-ui.js';
 import { mountSunshade } from './sunshade-ui.js';   // 0.13 MW.113: a sunshade on a window
@@ -86,14 +98,19 @@ import { mountOpeningStyles } from './opening-styles-ui.js';   // 0.14 MW.563: n
 import { mountOpeningKinds } from './opening-kinds-ui.js';   // 0.14 MW.221: more door and window kinds, roof windows
 import { mountProjecting } from './projecting-window-ui.js';   // 0.14 MW.153: a window standing out from its wall
 import { mountNiche } from './niche-ui.js';   // MW.46: the Niche tool
+import { mountHardwareSets } from './hardware-sets-ui.js';   // MW.756: door hardware sets
+import { mountCutters } from './cutters-ui.js';   // MW.375: the Cutting solid tool
 import { mountClashFix } from './clashfix-bim.js';
 import { newGuid } from './bcf.js';
 import { installAgents } from './agents.js';
 import { mountBimShell } from './shell-mount.js';
+import { mountSuggestGhosts } from './suggest-ghosts.js';   // MW.778
+import { ids as idsOfType } from './ifc-util.js';
 import { mountTrace } from './model-trace-ui.js';
 import { mountLinks } from './links-ui.js';
 import { mountPanels } from './panels-ui.js';
 import { mountSiteContext } from './site-ctx-ui.js';
+import { mountSiteRoads } from './site-roads-ui.js';   // 0.14 MW.585: the site file's streets and paths as context
 import { mountScanProgress } from './scan-progress-ui.js';
 import { statusAt, dayText } from './ifc-4d.js';
 import { mountCloudSlice } from './cloud-slice-ui.js';
@@ -156,6 +173,7 @@ export function mountDrawWire(ctx) {
       return {
         ray: (e) => { const r = v.sceneRay(e.clientX, e.clientY), o = mm(r.o), q = mm([r.o[0] + r.d[0], r.o[1] + r.d[1], r.o[2] + r.d[2]]); return { o, d: [q[0] - o[0], q[1] - o[1], q[2] - o[2]] }; },
         project: (p) => v.project(w(p)),
+        world: w, scene: v.scene, render: () => v.render(), canvas: v.canvas,   // MW.626: the brush's live ground is a mesh of its own in this scene
         draw: (o) => {
           if (!o) { v.setPlanOverlay(null); return true; }
           const seg = (s) => [...w(s.slice(0, 3)), ...w(s.slice(3, 6))];
@@ -169,7 +187,9 @@ export function mountDrawWire(ctx) {
       if (!ST.viewer) return false;
       if (!o) { ST.viewer.setPlanOverlay(null); return true; }
       const C = coordMatrix(), w = (x, y) => toWorld(toViewer(C, [x, y, elevMm])), seg = ([a, b, c, d]) => [...w(a, b), ...w(c, d)];
-      ST.viewer.setPlanOverlay({ lines: (o.lines || []).map(seg), dashed: (o.dashed || []).map(seg), marks: (o.marks || []).map(([x, y, k]) => { const a = w(x, y), b = w(x + k, y); return [...a, Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])]; }) });
+      // MW.819: lines3 = pieces at their own heights, axis = { seg: [x1, y1, z1, x2, y2, z2], color } the held axis (model mm, z absolute)
+      const seg3 = (s) => [...toWorld(toViewer(C, s.slice(0, 3))), ...toWorld(toViewer(C, s.slice(3, 6)))];
+      ST.viewer.setPlanOverlay({ lines: [...(o.lines || []).map(seg), ...(o.lines3 || []).map(seg3)], dashed: (o.dashed || []).map(seg), axis: o.axis ? { seg: seg3(o.axis.seg), color: o.axis.color } : null, marks: (o.marks || []).map(([x, y, k]) => { const a = w(x, y), b = w(x + k, y); return [...a, Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])]; }) });
       return true;
     },
   });
@@ -181,6 +201,7 @@ export function mountDrawWire(ctx) {
   if (ST.modelUi) mountWallTools(ST.modelUi);   // 0.9 WT.2-WT.7 (wall-tools-ui.js): wall shapes, split, offset, box stretch, align and lock, grid locks
   if (ST.modelUi) mountWallShape(ST.modelUi);   // 0.9 WT.6 (wall-shape-ui.js): attach top / base, profile, slant, wall openings
   if (ST.modelUi) mountOpeningChange(ST.modelUi);   // MW.266 (wall-opening-ui.js): Lintels schedule, Change to door / window / opening
+  if (ST.modelUi) mountWallAdopt(ST.modelUi);   // MW.767 (wall-adopt-ui.js): Make editable for walls another program wrote
   if (ST.modelUi) mountViewDisplay(ST.modelUi);   // MW.486 (view-display-ui.js): Display in this view, halftone or see-through for picked elements
   if (ST.modelUi) mountStairSketch(ST.modelUi);   // 0.8 SU.1055 (stair-sketch-ui.js)
   if (ST.modelUi) mountPhasePlan(ST.modelUi, ST.phasesUi);   // 0.8 EG.59: walls drawn in their phase's pen on the plan and the printed plan (phases-ui.js)
@@ -191,6 +212,8 @@ export function mountDrawWire(ctx) {
   if (ST.modelUi) mountModify(ST.modelUi);   // 0.8 D8.3 (modify-ui.js)
   if (ST.modelUi) mountPlanGroups(ST.modelUi);   // 0.12 DOME.18: an add-on's group picked and dragged in the plan as one thing (plan-group-ui.js)
   if (ST.modelUi) mountSymbols(ST.modelUi);   // 0.8 GH.3-F/G (symbols-ui.js): Build › Symbol palette; plumbing plan symbols
+  if (ST.modelUi) mountScopeBoxes(ST.modelUi);   // MW.656: before the grids, so a picked box's grips win over a window pick
+  if (ST.modelUi) { try { mountPlanRegions(ST.modelUi); } catch (e) { console.error(e); } }   // MW.685 (plan-regions-ui.js): outlines on a floor plan with their own view range
   if (ST.modelUi) mountGrids(ST.modelUi);   // 0.6 DF.16 (model-grids-ui.js): grids and columns
   if (ST.modelUi) mountStructure(ST.modelUi);   // 0.12 FX.478 / FX.479 (struct-ui.js): beams, pad footings, pile caps, piles
   if (ST.modelUi) mountPlanMeasure(ST.modelUi);   // 0.9 D9.3 (model-measure-ui.js): temporary measuring on the plan
@@ -201,6 +224,7 @@ export function mountDrawWire(ctx) {
   if (ST.modelUi) mountFloorFrame(ST.modelUi);   // 0.12 DOME.30 (floor-frame-ui.js): a floor's Construction, concrete or framed with joists
   mountPanelFocus(root, { t });
   if (ST.modelUi) mountSite(ST.modelUi);   // 0.6 DF.20 (model-site-ui.js): the site, the building on it, levels
+  if (ST.modelUi) mountSiteMap(ST.modelUi, { placeChanged: () => ST.refreshSun?.() });   // 0.15 MW.695 (site-map-ui.js): pick the site's place on a map; neighboring buildings as masses
   if (ST.modelUi) mountSiteConstraints(ST.modelUi);   // 0.10 BK.104 (model-site-constraints-ui.js): building lines and servitudes; a wall over one is a Problems warning
   if (ST.modelUi) mountSiteMass(ST.modelUi);   // 0.7 LC.1 B2 (model-site-mass-ui.js): a CivilCraft building mass in Properties
   if (ST.modelUi) mountMep(ST.modelUi);   // 0.6 DF.29 (mep-ui.js): pipe and duct runs with their fittings, valves
@@ -216,40 +240,47 @@ export function mountDrawWire(ctx) {
   if (ST.modelUi) mountPlanAnnos(ST.modelUi);   // 0.12.2 FX.717 (plan-annos-ui.js): Annotate › Dimension, Chain, Dimension this wall, Angular, Spot level, Text, Leader
   if (ST.modelUi) mountFamilies(ST.modelUi);   // 0.6 DC.114 (family-ui.js): Families (before the project browser, which lists them)
   if (ST.modelUi) ST.annoUi = mountAnnoScale(ST.modelUi);   // 0.10 BK.10 (before the views: they ask it for the dialog)
+  if (ST.modelUi) ST.standardsUi = mountStandardsFile(ST.modelUi, { root, download, fileName: () => ST.ifcName });   // MW.697 (standards-file-ui.js): File › Save standards, Read standards
   if (ST.modelUi) mountAnnoOnly(ST.modelUi);   // MW.77 (anno-only-ui.js): Annotations only, fade or hide the model in a view
   if (ST.modelUi) mountStructureView(ST.modelUi);   // MW.314 (structure-view-ui.js): Structure, fade or hide what carries no load
-  if (ST.modelUi) mountSunShadows(ST.modelUi);   // MW.320 (sun-shadows-ui.js): Sun shadows on a plan
+  if (ST.modelUi) mountSunShadows(ST.modelUi, { views: () => ST.planViews, entry: () => (ST.mode === 'ifc' ? cur() : null) });   // MW.320 (sun-shadows-ui.js): Sun shadows on a plan, the study, the 3D sun path
   if (ST.modelUi) ST.planViews = mountViewsBim(ST.modelUi);   // 0.6 DF.19 (views-ui.js): the project browser, view ranges, templates, sheets
   if (ST.modelUi) ST.reportAsUi = mountReportAs({ modelUi: ST.modelUi, t, status, schema: () => { try { return ST.editor ? ST.editor.api.GetModelSchema(ST.editor.mid) : 'IFC4'; } catch (e) { return 'IFC4'; } } });   // 0.9 D8.12-C
   if (ST.modelUi) ST.classifyUi = mountClassify({ modelUi: ST.modelUi, t, status, focus: (guids) => { const keys = [...new Set(ctx.keysOfGuids ? ctx.keysOfGuids(guids) : [])]; if (keys.length && ST.viewer) { ST.viewer.select(keys); afterPick(); if (ST.viewer.selection.size > 1) showMany(); else if (ST.viewer.selection.size) showProps(ST.viewer.selected); ST.viewer.frameKeys(keys); } return keys.length; } });   // 0.10 BK.94
   // 0.10 BK.64 / BK.49 (verify-ui.js): Properties › Verification, the plan's marks, Schedules › Verification; BK.65 / BK.20 (audit-ui.js): Model checks › Audit
   if (ST.modelUi) ST.verifyUi = mountVerify({ modelUi: ST.modelUi, t, status, who: authorOf });
-  if (ST.modelUi) ST.siteUi = mountSiteProgress({ modelUi: ST.modelUi, root, t, status, who: authorOf, changed: () => { if (ST.fdOn) { ST.fdApplyNow?.(); } } });   // 0.14 MW.510: Tools › Site progress (site-progress-ui.js)
+  if (ST.modelUi) ST.siteUi = mountSiteProgress({ modelUi: ST.modelUi, root, t, status, who: () => authorOf() || window.bimcraftLive?.live?.client?.o?.name || '', changed: () => { if (ST.fdOn) { ST.fdApplyNow?.(); } }, paint3d: (m) => { if (!ST.viewer || ST.colorField || ST.fdOn) return false; ST.viewer.setColors(m); return true; } });   // 0.14 MW.510: Tools › Site progress (site-progress-ui.js)
   if (ST.modelUi) ST.purchaseUi = mountPurchase({ modelUi: ST.modelUi, t, status });   // 0.12 SU.1813 (purchase-ui.js)
   if (ST.modelUi) ST.lodUi = mountLod({ root, modelUi: ST.modelUi, editor: () => (ST.mode === 'ifc' ? ST.editor : null), model: () => (ST.mode === 'ifc' ? ST.model : null), t, status: (text, isError) => status(text, isError) });   // 0.10 bim-lod-10 (BK.13-BK.101)
   ST.auditUi = mountAudit({ root, editor: () => (ST.mode === 'ifc' ? ST.editor : null), model: () => (ST.mode === 'ifc' ? ST.model : null), t, status: (text, isError) => status(text, isError), nameOfKey, verify: ST.verifyUi });
   if (ST.modelUi) ST.dashUi = mountDashboard({ root, modelUi: ST.modelUi, editor: () => (ST.mode === 'ifc' ? ST.editor : null), name: () => ST.ifcName, t, status: (text, isError) => status(text, isError) });   // MW.576: Model checks › Model dashboard
+  if (ST.modelUi) mountHardwareSets({ modelUi: ST.modelUi, t, status });   // MW.756 (hardware-sets-ui.js): Hardware sets, the hardware schedule (before the schedule layouts, so its door column is in their tables)
   if (ST.modelUi) window.bimcraftSchedules = mountScheduleLayouts(ST.modelUi, { status });   // 0.10 BK.39 / BK.29 / BK.149 / BK.142 / BK.47 (schedule-layouts-ui.js; after classification, so its columns are in): set-ups, the office layout, finishes, exports, figure links, the specification
   if (ST.modelUi) mountPack(ST.modelUi, { status, docs: () => ST.tagsUi?.docs, prints: () => window.bimcraftIssueLog?.prints() || null, words: () => window.bimcraftIssueLog?.panel.words() || {} });   // 0.10 BK.63 / BK.170 (pack-ui.js; after the schedules, whose rooms table it reads)
+  if (ST.modelUi) mountTypeValues({ modelUi: ST.modelUi, t, status });   // MW.809: Properties › Type values of a door, window or wall (type-values-ui.js)
   if (ST.modelUi) mountTypePacks({ modelUi: ST.modelUi, t, status });   // 0.10 BK.97
   ST.libKinds = mountLibraryKinds({ modelUi: ST.modelUi, t, status, el, download,
     placed: () => { try { const seen = new Map(); for (const p of ST.editor ? ST.editor.placer().placements() : []) if (p.uuid && p.library === 'librarycraft' && !seen.has(p.uuid)) seen.set(p.uuid, { uuid: p.uuid, name: p.equipment?.Name || p.name || '' }); return [...seen.values()]; } catch (e) { return []; } } });   // 0.10 BK.21 / BK.98
-  if (ST.modelUi) { mountElevEdit(ST.modelUi); try { mountElevKinds(window.bimcraftElevEdit); } catch (e) { console.error(e); } }   // 0.9 SU.1123 (elev-edit-ui.js): edit in elevation and section views
+  if (ST.modelUi) { mountElevEdit(ST.modelUi); try { mountElevMarks(window.bimcraftElevEdit); } catch (e) { console.error(e); }   /* MW.712: first, a mark lies over everything */ try { mountElevDraft(window.bimcraftElevEdit); } catch (e) { console.error(e); }   /* MW.689: first, so a click on a drafting item over a floor or wall takes the item */ try { mountElevKinds(window.bimcraftElevEdit); } catch (e) { console.error(e); } try { mountElevSymbols(window.bimcraftElevEdit); } catch (e) { console.error(e); } /* MW.748 */ try { mountElevSurface(window.bimcraftElevEdit); } catch (e) { console.error(e); } /* MW.706 */ }   // 0.9 SU.1123 (elev-edit-ui.js): edit in elevation and section views
+  if (ST.modelUi) { try { window.bimcraftViewDisplay?.plugElev(window.bimcraftElevEdit); } catch (e) { console.error(e); } }   // MW.486: Display in this view in a section or elevation
   if (ST.modelUi) { try { mountMarkerNames(ST.modelUi); } catch (e) { console.error(e); } }   // 0.14 MW.488 (marker-name-ui.js): section, elevation and callout names typed at the marker
   if (ST.modelUi) { try { mountTempDimViews(ST.modelUi, tempDims); } catch (e) { console.error(e); } }   // 0.14 MW.276 (tempdims-views-ui.js): click-and-type figures in elevations, sections and 3D; before the shape tools, so a click on a figure is taken first
   if (ST.modelUi) mountWallShapeViews(ST.modelUi);   // 0.9 WT.6 (wall-shape-view-ui.js): profile grips, wall openings, slant and attach in those views and in 3D; the Walls menu's four Shape commands
+  if (ST.modelUi) { try { mountUnrolled(ST.modelUi); } catch (e) { console.error(e); } }   // MW.762 (unrolled-ui.js): unrolled elevations with stations
   if (ST.modelUi) { try { mountElevFinish(ST.modelUi); } catch (e) { console.error(e); } }   // 0.13 BK.26 / BK.28 (elev-finish-ui.js)
   if (ST.modelUi) mountSpaces(ST.modelUi);   // 0.10 (spaces-ui.js, bk-tools-a-10): rooms, separators, areas, tags, shafts, vertical openings, model groups; a Rooms menu after the Walls menu
   if (ST.modelUi) { try { mountRoomDraw(ST.modelUi); } catch (e) { console.error(e); } }   // 0.14 MW.265 (room-draw-ui.js): draw a room, join rooms, finish walls; in the Rooms menu
   if (ST.modelUi) { try { mountGuides(ST.modelUi); } catch (e) { console.error(e); } }   // 0.14 MW.331 (guides-ui.js): guide lines, endless construction lines on the plan, never printed
   if (ST.modelUi) { try { mountGuideViews(ST.modelUi); } catch (e) { console.error(e); } }   // 0.14 MW.331: guide lines in sections and elevations (guides-views-ui.js)
   if (ST.modelUi) { try { mountViewLooks(ST.modelUi); } catch (e) { console.error(e); } }   // MW.63 (view-looks-ui.js)
+  if (ST.modelUi) { try { mountViewFilters(ST.modelUi); } catch (e) { console.error(e); } }   // MW.876 (view-filters-ui.js)
   if (ST.modelUi) mountPens(ST.modelUi);   // 0.8 SU.1055 (pens-ui.js); 0.9 D8.12-B: after the views, so its scene hook sees their drafting and the dimensions
   if (ST.modelUi) mountSunshade(ST.modelUi);   // 0.13 MW.113 (sunshade-ui.js)
   if (ST.modelUi) mountOpeningStyles(ST.modelUi);   // 0.14 MW.563 (opening-styles-ui.js)
   if (ST.modelUi) mountOpeningKinds(ST.modelUi);   // 0.14 MW.221 (opening-kinds-ui.js)
   if (ST.modelUi) mountProjecting(ST.modelUi);   // 0.14 MW.153 (projecting-window-ui.js)
   if (ST.modelUi) mountNiche(ST.modelUi);   // MW.46 (niche-ui.js): a recess in one face of a wall
+  if (ST.modelUi) mountCutters(ST.modelUi);   // MW.375 (cutters-ui.js): box, cylinder or outline that carves and stays as a ghost
   if (ST.modelUi) mountComforts(ST.modelUi);   // 0.6 round 2 (comforts-ui.js): drawing comforts — moving library items, dormers
   // 0.6 DF.25 (agents.js): an assistant draws walls, doors, windows, floors, levels and grids, each one undo step "Assistant: …"
   ST.clashFix = mountClashFix({   // 0.9 EG.42 (clashfix-bim.js; engine lib/clashfix): Propose fixes under the clash results + clashes_list / clash_fix_add
@@ -286,13 +317,18 @@ export function mountDrawWire(ctx) {
     edited: afterEdit,   // agents.js refresh after element_set: Changes list, Save as IFC, Properties
     issues: () => ST.issues,   // 0.14 MW.572: issue_picture (the stored views of the BCF issues)
     usd: (format) => (ST.viewer && ST.mode === 'ifc' && models.length ? makeUsd(format) : null),   // 0.7 AS.6
+    three: () => {   // MW.684: view_active (view-active.js): the 3D view and the open model's matrices
+      if (!ST.viewer || ST.mode !== 'ifc' || !ST.model) return null;
+      const c = cur();
+      return c ? { viewer: ST.viewer, matrix: ST.viewer.modelMatrix(c.mi), coordination: [...c.ifc.api.GetCoordinationMatrix(c.model.modelID)], keyBase: c.model.keyBase || 0 } : null;
+    },
     render: async () => {   // 0.7 AS.6 (assistants-gaps): render_still / render_queue, through the Render dialog's own hooks
       if (!ST.viewer || ST.mode !== 'ifc' || ST.viewer.box.isEmpty()) throw new Error('Open an IFC model in the 3D view first.');   // i18n-ignore: read by the assistant
       ST.modelUi?.need3d();
       const H = await renderHooks();
       let saved = H.saved;
       return { scene: H.scene, viewSize: () => ({ w: ui.canvas.clientWidth, h: ui.canvas.clientHeight }), settings: () => { try { saved = JSON.parse(localStorage.getItem('bimcraft.render') || 'null'); } catch { /* the last one read */ } return saved; },
-        fileBase: () => (ST.ifcName || 'model').replace(/\.ifc$/i, ''), download: (blob, name) => fileHost.download(blob, name, blob.type || 'image/png'), appName: 'BimCraft',
+        fileBase: () => (ST.ifcName || 'model').replace(/\.(?:ifc|rvt|rfa|rte)$/i, ''), download: (blob, name) => fileHost.download(blob, name, blob.type || 'image/png'), appName: 'BimCraft',
         camera: H.camera, setCamera: H.setCamera, modelSun: H.modelSun };   // 0.14 MW.390: view_render
     },
     download: (blob, name, type) => fileHost.download(blob, name, type),
@@ -301,8 +337,10 @@ export function mountDrawWire(ctx) {
     busy: () => (ST.busy ? 'opening or saving a file' : ST.placing ? 'placing a library item' : null),   // i18n-ignore: read by the assistant
   });
   ST.bimShell = mountBimShell({
+    ghost: mountSuggestGhosts({ viewer: () => ST.viewer, model: () => ST.model, editor: () => (ST.mode === 'ifc' ? ST.editor : null), root, products: (ed) => idsOfType(ed.api, ed.mid, 'IFCPRODUCT', true) }),   // MW.778
     ifc: () => ST.ifc, model: () => ST.model, editor: () => ST.editor, mode: () => ST.mode, control: fileHost.control, saved: () => ST.savedOnce, dirty: () => unsavedIn(ST.editor), name: () => (ST.mode === 'dwg' ? ST.dwgOpen?.fileName : ST.ifcName) || 'model',   // a drawing open: its file name, as the title bar shows it
     selection: () => (ST.viewer ? [...ST.viewer.selection] : []),
+    selectedIds: () => ST.selectedGuids?.() || [],   // 0.14 MW.589: the GUIDs, as the tools name elements
     select: (keys) => { if (!ST.viewer) return; ST.viewer.select(keys.length ? keys : null); afterPick(); if (ST.viewer.selection.size > 1) showMany(); else if (ST.viewer.selection.size) showProps(ST.viewer.selected); else clearProps(); },
     onSelection: (fn) => { const h = () => fn(); document.addEventListener('click', h); return () => document.removeEventListener('click', h); },
     after: afterEdit,
@@ -322,7 +360,8 @@ export function mountDrawWire(ctx) {
     },
   });
   if (ST.modelUi) mountPanels(ST.modelUi);   // 0.8 EG.6 (bim-build_PART_5)
-  if (ST.modelUi) ST.siteCtxUi = mountSiteContext(ST.modelUi);   // 0.8 EG.63 (civil_PART_4)
+  if (ST.modelUi) ST.siteRoadsUi = mountSiteRoads(ST.modelUi);   // 0.14 MW.585 (site-roads-ui.js)
+  if (ST.modelUi) ST.siteCtxUi = mountSiteContext(ST.modelUi, { roads: ST.siteRoadsUi });   // 0.8 EG.63 (civil_PART_4)
   ST.scanProgUi = mountScanProgress({
     pane: ui.sp,
     cloud: () => { const L = ST.pc?.has?.() ? ST.pc.layer?.() : null; if (!L?.cloud || !L.points) return null; L.points.updateMatrixWorld(true); return { cloud: L.cloud, matrix: [...L.points.matrixWorld.elements] }; },

@@ -60,3 +60,5 @@ You still edit it with the tool it was drawn with. The saved IFC writes it as th
 :::note
 Templates are kept in this browser. Team templates shared through CadCraft Studio are not built yet: send the template file instead.
 :::
+
+A template starts a new project. To bring hatch patterns, materials, view templates, styles and pens into a project that already exists, use a standards file: see [Share project standards](topic:share-project-standards).

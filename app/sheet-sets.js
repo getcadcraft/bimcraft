@@ -34,6 +34,7 @@ export function cleanSet(s) {
   if (!s || typeof s !== 'object' || !s.id) return null;
   const out = { id: str(s.id, 40), name: str(s.name, LIMITS.name).trim() || 'Set', sheets: [...new Set((Array.isArray(s.sheets) ? s.sheets : []).map((x) => str(x, 64)).filter(Boolean))].slice(0, LIMITS.sheetsPerSet), out: OUTS.includes(s.out) ? s.out : 'pdf-one' };
   if (s.cad) out.cad = str(s.cad, 20);
+  if (s.setup) out.setup = str(s.setup, 60);   // MW.707: the export setup a CAD publish uses, by name
   if (s.naming) out.naming = str(s.naming, 120);
   return out;
 }

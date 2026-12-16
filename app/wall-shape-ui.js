@@ -141,13 +141,18 @@ export function mountWallShape(modelUi) {
         body.append(tr);
       };
       for (const [s, z] of lines[key] || []) addRow(s, z);
+      // a row left as shown keeps its exact value: two points of a step stand closer than the shown rounding
+      for (const i of body.querySelectorAll('[data-ws-ps], [data-ws-pz]')) i.dataset.shown = i.value;
+      let k = 0;
+      for (const i of body.querySelectorAll('[data-ws-ps], [data-ws-pz]')) { i.dataset.mm = String(lines[key][k >> 1][k & 1]); k++; }
       const more = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ws-paddrow': key, onClick: () => addRow(wall.len, key === 'top' ? wall.height : 0) }, t('profile.rowadd'));
       return [el('h3', { className: 'bc-h' }, t('profile.' + key)), el('table', { className: 'bc-ws-ptable' }, el('thead', {}, el('tr', {}, el('th', {}, t('profile.along')), el('th', {}, t('profile.height')), el('th', {}))), body), more];
     };
     const read = (dlg, key) => {
       const out = [];
       for (const tr of dlg.querySelectorAll(`[data-ws-prow="${key}"]`)) {
-        const s = parseLen(tr.querySelector('[data-ws-ps]').value, A.units()), z = parseLen(tr.querySelector('[data-ws-pz]').value, A.units());
+        const exact = (i) => (i.dataset.shown === i.value ? Number(i.dataset.mm) : parseLen(i.value, A.units()));
+        const s = exact(tr.querySelector('[data-ws-ps]')), z = exact(tr.querySelector('[data-ws-pz]'));
         if (!Number.isFinite(s) || !Number.isFinite(z)) return undefined;
         out.push([s, z]);
       }

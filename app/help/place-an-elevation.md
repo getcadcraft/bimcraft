@@ -40,6 +40,8 @@ The plan stays in front of you after the second click. The drawing is in the {{u
 
 In the classic layout the project browser is in the left panel while {{ui:Draw}} is on. In the ribbon layouts it is the {{ui:Project Browser}} tab under Properties.
 
+For a curved wall or a run of walls laid out flat at true length, with station marks, see [Unrolled elevation with stations](topic:unrolled-elevation).
+
 ## What the view shows
 
 - Everything in front of the marker, as far as the building goes. Nothing behind it.

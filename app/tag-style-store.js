@@ -10,13 +10,16 @@
  */
 import { op } from './model-ops.js';
 import { ids, val } from './ifc-util.js';
-import { cleanTagStyle, readTagStyle, formulaProps, roomFormulaProps } from './tag-style.js';
+import { cleanTagStyle, readTagStyle, formulaProps, roomFormulaProps, setTagValueTypes } from './tag-style.js';
+import { readTypeValues, typeValueTypes } from './type-values.js';   // MW.809: what kind of number a type value of a name is
 import { propReader } from './schedule-layouts.js';   // MW.564: a property in a formula is read as a schedule property column is
+import { symbolLookup } from './anno-symbols.js';   // MW.748
 
 export const STYLE_PSET = 'CadCraft_TagStyle', STYLE_FORMAT = 'cadcraft-tagstyle 1';
 const project = (w) => ids(w.api, w.mid, 'IFCPROJECT')[0];
 
 export function readTagStyleW(w) {
+  try { setTagValueTypes(typeValueTypes(readTypeValues(w))); } catch (e) { setTagValueTypes(null); }   // MW.809: before the style is checked
   try {
     const pj = project(w), ps = pj === undefined ? null : w.readPset(pj, STYLE_PSET);
     if (!ps || !ps.Style) return cleanTagStyle(null);
@@ -31,6 +34,12 @@ export function saveTagStyle(style) {
     return { id: pj, ids: [], style: clean };
   });
 }
+/** MW.748: { door?, window? } → the drawing of the tag head each style names (absent when the family is gone: the shape stands). */
+export function headsFor(w, style) {
+  const look = symbolLookup(w), out = {};
+  for (const kind of ['door', 'window']) { const g = style[kind].head && look(style[kind].head); if (g) out[kind] = g; }
+  return out;
+}
 export function propsFor(w, style) {
   const fields = [...new Set([style.door.second, style.window.second].filter((s) => s.startsWith('p:')))], out = new Map();
   const fx = [style.door.second, style.window.second].map((k) => formulaProps(k));   // MW.564: names in a formula that are properties
@@ -44,7 +53,7 @@ export function propsFor(w, style) {
       if (!guid) continue;
       for (const n of fx[cls === 'IFCDOOR' ? 0 : 1]) {
         let r = null; try { r = read(id, n); } catch (e) { r = null; }
-        if (r && r.value !== undefined && r.value !== null && r.value !== '') row['n:' + n] = typeof r.value === 'boolean' ? (r.value ? 'Yes' : 'No') : r.value;
+        if (r && r.value !== undefined && r.value !== null && r.value !== '') row['n:' + n] = r.calc ? { calc: r.calc } : typeof r.value === 'boolean' ? (r.value ? 'Yes' : 'No') : r.value;
       }
       for (const f of fields) {
         const dot = f.indexOf('.'), pset = f.slice(2, dot), name = f.slice(dot + 1);

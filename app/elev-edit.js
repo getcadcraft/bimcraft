@@ -44,6 +44,8 @@ const refuse = (key) => { throw Object.assign(new Error(key), { key }); };
 const project = (w) => ids(w.api, w.mid, 'IFCPROJECT')[0];
 const KEY_RE = /^elevation:(north|east|south|west)$|^section:[0-9A-Za-z_$]{22}$/;
 export const isEditView = (k) => KEY_RE.test(String(k || ''));
+/** MW.762: views that hold notes and dimensions: the above, and an unrolled elevation (which has no section plane to edit in). */
+const holdsNotes = (k) => isEditView(k) || /^unrolled:unrolled-\d{1,4}$/.test(String(k || ''));
 
 /** The frame of a view: `levels` [{ id, guid, elevation }], `sections` the section lines (res-sheets.js readSectionLines). */
 export function frameOf(key, { levels, sections = [] }) {
@@ -330,7 +332,7 @@ export function readViewNotes(w, key = null) {
     if (!/^note-\d+$/.test(id) || !v) continue;
     let o = null;
     try { o = JSON.parse(v); } catch (e) { o = null; }
-    if (!o || !isEditView(o.view) || !Number.isFinite(o.x) || !Number.isFinite(o.y) || !cleanText(o.text)) continue;
+    if (!o || !holdsNotes(o.view) || !Number.isFinite(o.x) || !Number.isFinite(o.y) || !cleanText(o.text)) continue;
     if (key && o.view !== key) continue;
     out.push({ id, view: o.view, x: o.x, y: o.y, text: cleanText(o.text) });
   }
@@ -340,7 +342,7 @@ export function addViewNote(spec) {
   const S = { ...spec };
   let fixed = spec.id || null;
   return op((w) => {
-    if (!isEditView(S.view)) refuse('model.err.ev.view');
+    if (!holdsNotes(S.view)) refuse('model.err.ev.view');
     if (!cleanText(S.text) || !Number.isFinite(S.x) || !Number.isFinite(S.y)) refuse('model.err.ev.note');
     const pj = project(w), ps = w.readPset(pj, NOTES_PSET) || {};
     if (!fixed) { let n = 1; while (ps['note-' + n]) n++; fixed = 'note-' + n; }
@@ -389,7 +391,7 @@ export function readViewDims(w, key = null) {
     if (!/^dim-\d+$/.test(id) || !v) continue;
     let o = null;
     try { o = JSON.parse(v); } catch (e) { o = null; }
-    if (!o || !isEditView(o.view) || !pt(o.a) || !pt(o.b) || !Number.isFinite(o.off)) continue;
+    if (!o || !holdsNotes(o.view) || !pt(o.a) || !pt(o.b) || !Number.isFinite(o.off)) continue;
     if (key && o.view !== key) continue;
     out.push({ id, view: o.view, a: o.a, b: o.b, off: o.off, len: Math.hypot(o.b[0] - o.a[0], o.b[1] - o.a[1]) });
   }
@@ -399,7 +401,7 @@ export function readViewDims(w, key = null) {
 export function addViewDim(spec) {
   const S = { ...spec };
   return op((w) => {
-    if (!isEditView(S.view)) refuse('model.err.ev.view');
+    if (!holdsNotes(S.view)) refuse('model.err.ev.view');
     if (!pt(S.a) || !pt(S.b)) refuse('model.err.ev.dim');
     const horiz = Math.abs(S.b[0] - S.a[0]) >= Math.abs(S.b[1] - S.a[1]);
     const a = [Math.round(S.a[0]), Math.round(S.a[1])], b = horiz ? [Math.round(S.b[0]), a[1]] : [a[0], Math.round(S.b[1])];

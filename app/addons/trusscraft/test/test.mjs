@@ -3,7 +3,7 @@
 /**
  * test.mjs — the TrussCraft add-on's Node tests (DC.116): truss geometry for every type, forces by the method of joints against hand-worked
  * figures, the timber check, sizing, cut list, joint schedule, layout on a roof, the drawing and 3D view, Problems, CSV, the IFC mesh and placement.
- *   node public_html/assets/apps/bimcraft/0.14.2/addons/trusscraft/test/test.mjs [--verbose]
+ *   node public_html/assets/apps/bimcraft/0.15/addons/trusscraft/test/test.mjs [--verbose]
  * t-addon.mjs (run from here) starts the real BimCraft add-on loader with the add-on switched on.
  */
 import fs from 'node:fs';

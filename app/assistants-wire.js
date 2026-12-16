@@ -68,7 +68,8 @@ export function mountAssistantsWire(ctx) {
     count: () => { let n = 0; for (const m of models) n += m.model.classOf.size; return n; },
     keysOf: keysOfGuids,
     guidOf: (key) => { const e = entryOf(key); return e ? e.ifc.api.GetLine(e.model.modelID, key - e.model.keyBase).GlobalId?.value || null : null; },
-    off: (guids) => { if (!ST.viewer) return 0; ST.guidKeys = null; const keys = keysOfGuids(guids); if (ST.viewer.vis.setOff(keys)) { ST.viewer.applyVisibility(); syncVis(); if (ST.tree) treeView.sync(); } return keys.length; },
+    off: (guids) => { try { const next = new Set(guids || []), was = window.bimcraftLayerOffGuids; if (next.size !== (was ? was.size : 0) || (was && [...next].some((g) => !was.has(g)))) { window.bimcraftLayerOffGuids = next; window.dispatchEvent(new CustomEvent('bimcraft-layers-off')); } } catch (e) { console.error(e); } if (!ST.viewer) return 0; ST.guidKeys = null;   // BK.128: the 2D plan follows too (layer-scene.js, mui-data.js)
+      const keys = keysOfGuids(guids); if (ST.viewer.vis.setOff(keys)) { ST.viewer.applyVisibility(); syncVis(); if (ST.tree) treeView.sync(); } return keys.length; },
     offKeys: () => (ST.viewer ? [...ST.viewer.vis.off] : []),
     sources: (list) => { ST.hostSets = (Array.isArray(list) ? list : []).filter((h) => h && typeof h.value === 'string' && Array.isArray(h.guids)).map((h) => ({ value: h.value, label: String(h.label || h.value), guids: h.guids })); if (ui.clashDetails?.open) renderClash(); return ST.hostSets.length; },
     /** Check two named sets against each other with the clash check as it is → Promise<[{ a, b (GlobalIds), an, bn (names), depth }]> (null when it could not run). */

@@ -21,6 +21,7 @@
 import { t } from './i18n.js';
 import { isDraftingId } from './drafting-views.js';   // MW.236
 import { PlanView } from './model-planview.js';
+import { startLevel } from './model-levels.js';
 import { wallPlanGraphics, wallPlanEdges } from './wall-plan-graphics.js';
 import { readMaterials } from './project-materials.js';
 import { planCut, chainLoops, viewerToPlan, wallDims, wallPieces } from './model-plan.js';
@@ -31,6 +32,8 @@ import { rules, onRules } from './rules-hook.js';   // 0.8 REG.1: one more sched
 import { planPdf, sheetFor } from './model-pdf.js';
 import { planCad, cadFile, CAD_FORMATS } from './plan-cad.js';   // SU.1994: the plan as DWG or DXF
 import { askCadFormat } from './cad-export-ui.js';
+import { projectSetups } from './export-setups-ui.js';   // MW.658
+import { frameFor } from './export-setups.js';   // MW.707: shared survey coordinates
 import { readStyle } from './work-style.js';   // 0.9 D8.12: the working style's defaults
 import { wallOutlines, wallTypes, wallType, typeThickness, typeName, typeAt, JUSTIFICATIONS, locationLine, wallsThrough, wallLevelsPassed, topLevelChoices } from './model-walls.js';
 import { wallGeom, wallMap, arcMid, arcLength, bulgeThrough, bulgeFromHeight, arcHeight, flatPoly, BULGE_MAX } from './model-arcs.js';   // 0.6 round 2 (bim-comforts_PART_2): curved walls
@@ -68,6 +71,7 @@ import { schedNameKey } from './schedule-data.js';   // FX.643: a schedule's nam
 import { mountCreateSimilar } from './create-similar-ui.js';   // MW.45: Create similar
 import { mountMatchProps } from './match-props-ui.js';   // MW.244: Match properties
 import { mountCopyToLevels } from './copy-to-levels-ui.js';   // MW.244: Copy to levels
+import { mountElementPaste } from './element-paste-ui.js';   // MW.813: copy drawn elements into this or another model
 import { makeTracker } from './bim-track.js';   // 0.12 (suggestion #1976): object snap tracking on the plan
 const lodTag = (type) => (isLod(type?.lod) ? ' [' + lodLabel(type.lod) + ']' : '');
 
@@ -190,7 +194,7 @@ export function mountModel(host) {
     get wallsHere() { return wallsHere; },
     get wallsOn() { return wallsOn; },
   });
-  const { refresh, level, levelAbove, wallsHere, wallsOn, throughHere, riseOver, viewRange, cutPlan, storeyWorldMm, makeScene, buildScene, selectedKeys, annoKey, turnOf, northHere } = mountMuiData({
+  const { refresh, level, levelAbove, wallsHere, wallsOn, throughHere, riseOver, viewRange, cutPlan, storeyWorldMm, makeScene, buildScene, phaseShown, selectedKeys, annoKey, turnOf, northHere, sunShadowsHere, sunSiteHere } = mountMuiData({
     MS, S, exts, PR, ed, kb, renderSchedule, fillLevelSelect, renderLevels, fillWallOpts, fillOpeningOpts, projectWallType, fillSlabOpts, drawOverlay, host,
     get fitPlan() { return fitPlan; },
     get CUT() { return CUT; },
@@ -253,8 +257,8 @@ export function mountModel(host) {
     // MW.77: with Annotations only on, ask: print as shown, or the full view
     const asked = await api.ask('annoPrintChoice');
     if (asked === null) return;
-    const shown = asked === 'full' ? api.sceneFor(S.level, S.kind, S.callout) : MS.pv.scene;
-    const sc = { ...shown, dims: (shown.dims || []).map((d) => ({ ...d, offPx: undefined })) };
+    const shown = asked === 'full' ? phaseShown(api.sceneFor(S.level, S.kind, S.callout)) : MS.pv.scene;   // MW.548: the print keeps the view's phase view
+    const sc = { ...shown, symbols: (shown.symbols || []).filter((x) => !x.ghost), dims: (shown.dims || []).map((d) => ({ ...d, offPx: undefined })) };
     const dv = isDraftingId(S.callout) ? api.ask('draftingName') : null;   // MW.236: a drafting view prints under its own name, with no cut height
     const lv = level(), when = new Date().toISOString().slice(0, 10);
     const base = String(host.fileName?.() || 'model').replace(/\.ifc$/i, '');
@@ -272,20 +276,22 @@ export function mountModel(host) {
   // SU.1994: the plan as shown, as DWG or DXF at true size (plan-cad.js): the scene the print uses, its scale for the text and dimensions
   ui.cad?.addEventListener('click', async () => {
     if (!MS.pv || !S.data) return;
-    const sc = MS.pv.scene;   // dimensions keep offPx: plan-cad.js reads it as the sheets do
+    const sc = { ...MS.pv.scene, symbols: (MS.pv.scene.symbols || []).filter((x) => !x.ghost) };   // dimensions keep offPx: plan-cad.js reads it as the sheets do; MW.375: a ghost is never printed
     const paper = isMetric(S.units) ? 'a4' : 'letter';
     const [ratio, label] = sheetFor(sc, { paper, units: S.units, scale: viewRange().scale || null }).sc;
-    const fmt = await askCadFormat(host.root, { title: t('cad.plan.ask'), note: t('cad.plan.note', { unit: t(isMetric(S.units) ? 'cad.unit.mm' : 'cad.unit.in'), scale: label }) + (sc.hand ? ' ' + t('cad.hand') : '') });   // MW.69
+    const setups = projectSetups({ ed, t, commit, host, root: host.root });   // MW.658
+    const fmt = await askCadFormat(host.root, { setups, title: t('cad.plan.ask'), note: t('cad.plan.note', { unit: t(isMetric(S.units) ? 'cad.unit.mm' : 'cad.unit.in'), scale: label }) + (sc.hand ? ' ' + t('cad.hand') : '') });   // MW.69
     if (!fmt) return;
     try {
       const kinds = new Map((S.data.openings || []).map((o) => [o.guid, o.kind]));
-      const f = cadFile(planCad(sc, { units: S.units, ratio, kindOf: (g) => kinds.get(g) || null }), fmt);
+      const setup = setups.chosen, e = ed(), dv = isDraftingId(S.callout) ? api.ask('draftingName') : null;
+      const frame = dv ? null : frameFor(setup, e && new ModelWriter(e.W, e.api, e.mid), S.level);   // MW.707: a drafting view has no place in the world
+      const f = cadFile(planCad(sc, { units: S.units, ratio, kindOf: (g) => kinds.get(g) || null, setup, frame }), fmt, setup);
       const lv = level(), base = String(host.fileName?.() || 'model').replace(/\.ifc$/i, '');
-      const dv = isDraftingId(S.callout) ? api.ask('draftingName') : null;
       host.download(base + ' — ' + (dv ? dv.replace(/[\\/:*?"<>|]/g, ' ') : (lv?.name || '') + (S.kind === 'rcp' ? ' ' + t('model.rcp.file') : '')) + '.' + f.ext, f.bytes, f.mime);   // i18n-ignore: a file name
       const left = [];
       if (f.report.counts.crop) left.push(t('cad.left.crop'));
-      host.status(t('cad.done', { format: CAD_FORMATS[fmt].label, scale: label }) + (left.length ? ' ' + t('cad.left', { what: left.join(', ') }) : ''));
+      host.status(t('cad.done', { format: CAD_FORMATS[fmt].label, scale: label }) + (left.length ? ' ' + t('cad.left', { what: left.join(', ') }) : '') + (frame && !frame.moved ? ' ' + t('cadset.coords.none') : ''));
     } catch (e) { console.error(e); host.status(t('cad.failed', { msg: e.message }), true); }
   });
 
@@ -370,7 +376,7 @@ export function mountModel(host) {
   // the tool that owns the sketch, as in classic. The space tools of spaces-ui.js have their own listener (it runs first and stops the key).
   window.addEventListener('keydown', (e) => {
     if (!S.on || !root.classList.contains('ws-active') || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
-    if (e.key !== 'Enter' && e.key !== 'Backspace' && e.key !== 'Escape') return;
+    if (e.key !== 'Enter' && e.key !== 'Backspace' && e.key !== 'Escape' && e.key !== 'Tab') return;   // FX.1266: Tab reaches a tool's key() too (the dimension tools step through a wall's faces); a tool that does not take it leaves it alone
     const tgt = e.target;
     if (tgt === ui.typed || tgt.closest?.('input, textarea, select, [contenteditable="true"], dialog, [data-help-panel], [data-app-settings]') || document.querySelector('dialog[open]')) return;   // i18n-ignore: CSS selectors
     const x = extTool(S.tool);
@@ -402,6 +408,7 @@ export function mountModel(host) {
   const { readPicked } = mountCreateSimilar({ MS, S, ui, root, exts, host, setTool, endChain, fillWallOpts, fillOpeningOpts, fillSlabOpts, picked, pickSnapshot, selectedKeys });
   mountMatchProps({ MS, S, ui, root, exts, ed, kb, host, setTool, commit, readPicked, selectedKeys });   // MW.244
   mountCopyToLevels({ MS, S, exts, root, host, commit, picked, selectedKeys, show: (on) => show(on) });   // MW.244
+  mountElementPaste({ MS, S, exts, root, host, ed, commit, picked, passesEdit, selectedKeys, show: (on) => show(on) });   // MW.813
 
   setTool('select');
   /** What an extension (extend()) may use. */
@@ -416,7 +423,7 @@ export function mountModel(host) {
     /** F28: prepare real browser data without creating/replacing a canvas or activating a drawing tool. */
     prepareWorkspace() {
       S.data = ed() ? snapshotModel(ed()) : null;
-      if (S.data?.levels.length && !S.data.levels.some(l => l.id === S.level)) S.level = (S.data.levels.find(l => Math.abs(l.elevation) < 1) || S.data.levels[0]).id;
+      if (S.data?.levels.length && !S.data.levels.some(l => l.id === S.level)) S.level = startLevel(S.data.levels).id;
       for (const x of exts) x.refresh?.();
     },
     /** F28: a floor plan uses the existing PlanView and picking transform; a restored camera is in model mm. */
@@ -448,6 +455,13 @@ export function mountModel(host) {
       finally { Object.assign(S, keep); setAnnoRatio(viewRange().scale || 0); }
     },
     schedules: () => scheduleData(),
+    /** MW.320: the shadow of a level's plan at another date and time (a study's frame, a sheet's view), the level shown left as it was. */
+    sunShadowAt(levelId, opt) {
+      const keep = { level: S.level, kind: S.kind, callout: S.callout };
+      try { S.level = levelId; S.kind = 'plan'; S.callout = null; return sunShadowsHere({ ...opt, force: true }); }
+      finally { Object.assign(S, keep); }
+    },
+    sunSiteHere, setSunKernel(k) { MS.sunKernel = k; }, sunKernel: () => MS.sunKernel || null,
     /** 0.6 DC.117: a level's placement in model mm (4×4), to move one level's plan into another's (the underlay). */
     storeyMatrix: (levelId) => { try { return storeyWorldMm(ed().placer(), levelId); } catch (e) { return null; } },
     /** 0.6 DF.19: the view range in force, and "it changed: cut the plan again". */
@@ -456,15 +470,19 @@ export function mountModel(host) {
     showKind, ceilingZ,
     /** The first extension answering `method` (0.6 DF.19: the sheets ask res-ui.js for what they can show). */
     ask(method, ...args) { for (const x of exts) if (typeof x[method] === 'function') return x[method](...args); return undefined; },
+    askAll(method, ...args) { return exts.flatMap((x) => (typeof x[method] === 'function' ? x[method](...args) || [] : [])); },   // MW.750: every module's answer (the project browser's groups)
     viewRange, markDraftingTools, applyLayout: () => applyLayout(), rangeChanged() { S.cutFor = null; if (S.on && S.data) { cutPlan(); buildScene(); } },
   };
   return {
     decorate,
     schedules: () => scheduleData(),   // 0.14 MW.339: the model's schedules by key (the Deliverables dialog ties rows to them)
+    issueSheets: (ids) => api.ask('issueSheetsPdf', ids),   // MW.888: your own sheets as one PDF, for the issue package (res-ui.js)
     /** FX.767: a right-click in the 3D view (viewer3d.js onContext): key = the element under the pointer or null → the model menu (mui-layout.js). */
     context: (e, where, key) => onContext(e, where, key),
     /** 0.7.1 → 0.8: the plan's keys of a stair or room the regulations check named by GlobalId ([] when not drawn). */
     problemKeys: (guid) => PR.keys.get(guid) || [],
+    /** 0.14 MW.548: the Phases section's view or its Other phases switch changed: draw the plan again. */
+    phaseChanged() { if (MS.pv && S.on && S.data) { buildScene(); api.ask('elevationRedraw'); } },
     // another file: its 3D view first (Draw off); New building turns Draw on again right after
     opened() { syncLayoutGroup(); S.cutFor = null; S.level = null; S.autoFit3d = false; endChain(); S.queue = []; S.empty3d = !(host.viewer()?.allKeys?.().size); if (S.on) show(false); MS.pickSnap = null; warmPicks(); },   // perf-finish-11: the pick's snapshot and the extensions' (LOD) lists, in idle time
     stage(which) { if (which !== 'ifc' && S.on) show(false); syncLayoutGroup(); },
@@ -479,6 +497,7 @@ export function mountModel(host) {
       S.empty3d = n === 0;
       if (S.on) refresh();
       else if (root.classList.contains('ws-active')) { api.prepareWorkspace(); fillWallOpts(); }
+      else if (S.data) { for (const x of exts) { try { x.refresh?.(); } catch (e) { /* the plan is not drawn yet */ } } }   // MW.877: Draw is off (a file just opened): an Undo still gives Properties the model as it is now
       if (S.reselect && !S.queue.length) { try { const ks = S.reselect(); if (ks?.length) S.keepSel = ks; } catch (e) { /* gone */ } S.reselect = null; }
       if (S.keepSel && !S.queue.length) {
         const have = v?.allKeys?.() || new Set(), keys = S.keepSel.filter((k) => have.has(k));
@@ -533,7 +552,9 @@ export function mountModel(host) {
     // 0.6 round 2 (bim-comforts_PART_2): was `picked`, which replaced picked() above (the plan following a pick) — named apart
     pickedElements: picked,
     /** The Edit menu on the tools' own elements: Delete re-joins the walls left; Copy / Cut / Duplicate are not built for
-     *  them yet (a copied door would leave its wall). → true when handled here. */
+     *  them yet. Copy and Paste of drawn elements are drawnPicked / pasteDrawn below (MW.813). → true when handled here. */
+    drawnPicked: () => MS.drawnPicked(),
+    pasteDrawn: (clip, how, sameModel) => MS.pasteDrawn(clip, how, sameModel),
     edit(name) {
       if (name === 'copy-levels') { MS.copyToLevels(); return true; }   // MW.244
       const p = picked();
@@ -543,10 +564,10 @@ export function mountModel(host) {
         deletePicked(p);
         return true;
       }
-      if (name === 'copy' || name === 'cut' || name === 'duplicate') {
+      if (name === 'cut' || name === 'duplicate') {
         // 0.6 round 2: placed library items (comforts-ui.js) copy, cut and duplicate as bimcraft.js does them
         if (passesEdit(p)) return false;
-        host.status(t('model.copy.notyet')); return true;
+        host.status(t('model.cutdup.notyet')); return true;
       }
       return false;
     },

@@ -33,7 +33,8 @@ import { colorKey } from './render/looks.js';
 import { planarUVs } from './render/materials.js';
 import { paintOf, viewerToFileDir } from './paint-bim.js';
 import { compound } from './ifc-geo.js';
-import { ids, val } from './ifc-util.js';
+import { ids, val, lengthUnitMm } from './ifc-util.js';
+import { kelvinRgb } from './coves-shape.js';
 import { ModelWriter } from './model-write.js';
 import { SOLID } from './ifc-vis.js';
 import { doorTimeline, doorMotion, leafMatrix, leafIndex } from './walk-doors.js';   // MW.70
@@ -367,8 +368,46 @@ export function bimLamps(viewer, models) {
       });
       if (out.length >= 200) return out;
     }
+    stripLampsOf(viewer, m, out);   // MW.878: the light strips of ceiling coves
+    if (out.length >= 200) return out.slice(0, 200);
   }
   return out;
+}
+/**
+ * MW.878: a cove's light strip is a swept covering (sweeps-model.js, CadCraft_Strip): its Lamps (x, y, z, lumens in the file's unit, the storey's axes) become point lights
+ * pointing up, placed in viewer space by matching the covering's box with the one the file kept. Off, or brightness 0: none. The Light switch of the lamps list
+ * (lampOp) switches every point of a strip together.
+ */
+function stripLampsOf(viewer, m, out) {
+  const rels = new Map();
+  let strips = [];
+  try { strips = ids(m.api, m.mid, 'IFCCOVERING'); } catch { return; }
+  if (!strips.length) return;
+  for (const rid of ids(m.api, m.mid, 'IFCRELDEFINESBYPROPERTIES')) {
+    const r = m.api.GetLine(m.mid, rid, false), d = r?.RelatingPropertyDefinition?.value;
+    if (d) for (const h of r.RelatedObjects || []) { if (strips.includes(h.value)) { if (!rels.has(h.value)) rels.set(h.value, []); rels.get(h.value).push(d); } }
+  }
+  const um = lengthUnitMm(m.api, m.mid) / 1000;
+  for (const id of strips) {
+    const st = psetValues(m.api, m.mid, rels, id, 'CadCraft_Strip');
+    if (!st || !st.Lamps) continue;
+    const key = (m.keyBase || 0) + id;
+    if (viewer.vis && viewer.vis.state(key) !== SOLID) continue;
+    const bb = viewer.keyBounds([key]);
+    if (!bb) continue;
+    const box = String(st.Box || '').split(',').map(Number), own = psetValues(m.api, m.mid, rels, id, LAMP_PSET) || {};
+    if (box.length !== 6 || box.some((v) => !Number.isFinite(v))) continue;
+    const off = (v) => v === false || /^(\.?f\.?|false)$/i.test(String(v ?? '')), on = !off(st.On) && !off(own.On);
+    const k = Math.min(6500, Math.max(2200, Number(st.Kelvin) || 3000));
+    const rgb = kelvinRgb(k), color = '#' + rgb.map((v) => v.toString(16).padStart(2, '0')).join('');
+    for (const [i, l] of String(st.Lamps).split(';').filter(Boolean).entries()) {
+      const v = l.split(',').map(Number);
+      if (v.length !== 4 || v.some((x) => !Number.isFinite(x))) continue;
+      // file (x, y, z) → viewer (x, z, -y), metres; the box's own corner is put on the covering's corner in the viewer
+      const lx = (v[0] - box[0]) * um + bb.min[0], ly = (v[2] - box[2]) * um + bb.min[1] + 0.012, lz = -(v[1] - box[1]) * um + bb.max[2];
+      out.push({ key, name: (val(m.api.GetLine(m.mid, id, false)?.Name) || '') + ' ' + (i + 1), kind: 'point', lumens: Math.round(v[3]), on, p: [lx, ly, lz], dir: [0, 1, 0], color, angle: 120, size: [0.06, 0.06] });
+    }
+  }
 }
 /**
  * 0.11 SU.1816: the measured light webs the model carries — the IfcProject's CadCraft_LightIes set, Webs = JSON { name: { file, text } } (LM-63 text), written by the

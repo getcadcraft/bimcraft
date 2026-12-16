@@ -14,6 +14,8 @@ export const STRINGS = {
   'mep.rs.undo': 'Route systems',
   'mep.rs.inside': 'Stay inside the building (the outside costs more, so a run leaves the walls only when it must)',
   'mep.rs.done': 'Drew {runs} runs.',
+  'mep.rs.lens': '{below} below the ceiling, {out} outside, counted pipe by pipe. Those pieces are drawn in the warning color until you close this result.',
+  'mep.rs.err.head': 'Check the head height.',
   'mep.rs.none': 'Nothing could be routed.',
   'mep.rs.missed': 'Not done: {list}',
   'mep.rs.aid': 'A drafting aid. Sizes, slopes and checks come from the tables of the plumbing standard and the numbers you typed; nothing here claims a design meets a code. A qualified person checks it.',

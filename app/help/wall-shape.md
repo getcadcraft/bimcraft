@@ -39,6 +39,8 @@ Straight and curved walls both take every Shape tool. On a curved wall, distance
 - **Bottom line**: leave it empty for a level base, or give rows for a wall on a stepped footing.
 - {{ui:Add a point}} adds a row, **Remove** takes one out. {{ui:Use this profile}} applies it; {{ui:Back to straight}} removes it.
 
+A wall made editable from another program's file arrives with these lines filled in where its top is sloped, stepped or gabled: see [Make an imported wall editable](topic:open-ifc-model#make-an-imported-wall-editable). At a mitred corner its first or last point can stand a little before the start or past the end of the wall.
+
 Each line runs along the wall once, from its start to its end; a line that goes back on itself, or a top that comes down to the base, is refused. With an attached top as well, the lower of the two is used.
 
 ## Lean the wall

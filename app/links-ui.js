@@ -26,7 +26,7 @@ const POLL_MS = 4000;
 const YUP = [1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1], S = (k) => [k, 0, 0, 0, 0, k, 0, 0, 0, 0, k, 0, 0, 0, 0, 1];
 
 export function mountLinks(modelUi, o) {
-  const R = { links: [], loaded: new Map(), picking: null, cut: null, cutKey: '', vl: new Map(), draft: null, open: null, groups: [] };   // loaded: id → { ent, hf, stamp, changed }
+  const R = { links: [], loaded: new Map(), fixed: new Map(), picking: null, cut: null, cutKey: '', vl: new Map(), draft: null, open: null, groups: [] };   // loaded: id → { ent, hf, stamp, changed }
   let A = null, timer = 0;
   const t = (...a) => A.t(...a);
   const sec = o.root.querySelector('[data-links-sec]');
@@ -69,7 +69,7 @@ export function mountLinks(modelUi, o) {
     try { R.vl = w ? readLinkLooks(w) : new Map(); } catch (e) { R.vl = new Map(); }
     R.cutKey = '';
     apply3d();   // MW.622: the 3D view follows the looks
-    for (const id of [...R.loaded.keys()]) if (!R.links.some((l) => l.id === id) || !o.fed.models().includes(R.loaded.get(id).ent)) { stopOne(id); }
+    for (const id of [...R.loaded.keys()]) if ((!R.links.some((l) => l.id === id) && !R.fixed.has(id)) || !o.fed.models().includes(R.loaded.get(id).ent)) { stopOne(id); R.fixed.delete(id); }
     render();
   }
   /**
@@ -96,7 +96,7 @@ export function mountLinks(modelUi, o) {
   /** Where the link goes in the scene: its own viewer coordinates → its file mm → the model's file mm (m) → the scene. Made
    *  from the current coordination matrices of both (a model's changes after a reload; see bimcraft.js placementOf). */
   function place(id) {
-    const L = R.loaded.get(id), link = R.links.find((x) => x.id === id);
+    const L = R.loaded.get(id), link = R.fixed.get(id) || R.links.find((x) => x.id === id);
     if (!L || !link) return;
     const Cl = [...L.ent.ifc.api.GetCoordinationMatrix(L.ent.model.modelID)];
     o.fed.setMatrix(L.ent, mul4(F(), mul4(link.m, inv4(mul4(Cl, mul4(YUP, S(0.001)))))));
@@ -336,6 +336,17 @@ export function mountLinks(modelUi, o) {
       apply3d();
     },
     loaded: () => [...R.loaded.keys()],
+    /** 0.15: the files the loaded links were read from, by link id (a milestone finds them in the project folder). */
+    loadedFiles: () => new Map([...R.loaded].filter(([, L]) => o.fed.models().includes(L.ent) && L.ent.file).map(([id, L]) => [id, L.ent.file])),
+    /** 0.15: a milestone's copy of a linked model, placed as it was then; nothing is written into the model. */
+    async showFixed(link, file) {
+      stopOne(link.id);
+      const ent = await o.fed.add(file, { link: { id: link.id } });
+      if (!ent) return;
+      R.fixed.set(link.id, link);
+      R.loaded.set(link.id, { ent, hf: { name: link.name, file: async () => file }, stamp: 0, changed: false });
+      place(link.id); render(); apply3d(); o.fed.refresh();
+    },
     look: (id) => { const l = R.links.find((x) => x.id === id); return l ? lookOf(l) : null; },   // MW.322 (tests)
     groups: () => { linkCut(); return R.groups; },
     /** 0.15 MW.622: the loaded links for drawings made from the model (sections, elevations): { id, name, model, rel (the link's viewer → the model's viewer), look(viewKey) }; sheets multiply rel by the model's viewer → plan matrix. */

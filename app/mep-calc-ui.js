@@ -20,6 +20,7 @@ import { parseCurveText } from './mep/flow.js';   // #1992: Hunter's published c
 import { DEFAULT_LLF } from './mep/photometry.js';
 import { mountCircuits } from './elec-circuits-ui.js';   // 0.12 FX.480 (/suggest #1991): the Circuits tab
 import { gasForm, gasResult, clearZones } from './mep-gas-ui.js';   // MW.452: the Gas tab
+import { attachFan, fanFolds, fanReportRows } from './mep-fan-ui.js';   // FX.1215: fan working point, balancing and duct heat folds under the duct result
 import * as VM from './ventilation-model.js';   // MW.574: the Ventilation tab
 import { loadedLinks, roomsFor } from './link-source.js';   // 0.12 FX.481 (/suggest #1990): rooms from the loaded linked models
 
@@ -78,7 +79,7 @@ export function mountMepCalc(pane, app) {
         return calcPipes(app.w(), { system: S.pipes.system, curve, imperial: imperial(), opts: { vmax: S.pipes.vmax, availKpa: S.pipes.availKpa, minKpa: S.pipes.minKpa } });
       }), { 'data-mepc-check': 'pipes' }));
     if (S.kind === 'ducts') return el('div', {}, field(t('mepc.system'), 'system', 'ducts', 'text'), field(unitKey('mepc.rate'), 'rate', 'ducts', 'number', 'friction'), field(unitKey('mepc.vmax.air'), 'vmax', 'ducts', 'number', 'airspeed'), field(unitKey('mepc.equip'), 'equip', 'ducts', 'number', 'airpressure'),
-      button(t('mepc.check'), run(() => calcDucts(app.w(), { system: S.ducts.system, imperial: imperial(), opts: { method: S.ducts.method, rate: S.ducts.rate, vmax: S.ducts.vmax, equipDp: S.ducts.equip } })), { 'data-mepc-check': 'ducts' }));
+      button(t('mepc.check'), run(() => { const d = calcDucts(app.w(), { system: S.ducts.system, imperial: imperial(), opts: { method: S.ducts.method, rate: S.ducts.rate, vmax: S.ducts.vmax, equipDp: S.ducts.equip } }); if (d.ok) attachFan(S, d, app, imperial(), U); return d; }), { 'data-mepc-check': 'ducts' }));
     if (S.kind === 'cables') {
       const ta = el('textarea', { rows: 6, class: 'form-control form-control-sm', 'data-mepc-field': 'cables.csv' }, S.cables.csv);
       ta.addEventListener('change', () => { S.cables.csv = ta.value; });
@@ -203,7 +204,7 @@ export function mountMepCalc(pane, app) {
     // #1992: the calculation's notes in words (which source it started from, terminals with no airflow, the curve used, …)
     const notes = (r.notes || []).length ? el('ul', { 'data-mepc-notes': true, style: 'padding-left:1rem;opacity:0.85' }, ...r.notes.map((n) => { const k = 'mepc.note.' + String(n.key).replace(/^calc\./, ''); return el('li', {}, t(has(k) ? k : n.key, n.vars || {})); })) : null;
     const curveUsed = S.kind === 'pipes' && r.res?.curve ? el('p', { 'data-mepc-curve-used': true, style: 'opacity:0.8' }, t('mepc.curve.used', { label: r.res.curve.key ? t('mepc.curve.' + r.res.curve.key) : r.res.curve.label })) : null;
-    return el('div', {}, table, extra, curveUsed, ...maps, notes, probs, ...acts);
+    return el('div', {}, table, extra, S.kind === 'ducts' && r.fanx ? fanFolds({ el, S, draw, app, imperial, button, t, U }, r) : null, curveUsed, ...maps, notes, probs, ...acts);
   }
   /** MW.269: the pipe or duct check as CSV, in the project's units: what was typed, then the table. */
   function report(r, head, rows, imp) {
@@ -212,7 +213,7 @@ export function mountMepCalc(pane, app) {
     const set = [[t('mepc.report.setting'), t('mepc.report.value'), t('mepc.report.unit')], [t('mepc.report.system'), v.system, '']];
     if (S.kind === 'pipes') set.push(q('mepc.report.vmax', 'waterspeed', v.vmax), q('mepc.report.avail', 'pressure', v.availKpa), q('mepc.report.minp', 'pressure', v.minKpa), [t('mepc.report.curve'), r.res.curve?.key ? t('mepc.curve.' + r.res.curve.key) : r.res.curve?.label || '', '']);
     else set.push(q('mepc.report.rate', 'friction', v.rate), q('mepc.report.vmax', 'airspeed', v.vmax), q('mepc.report.equip', 'airpressure', v.equip), [t('mepc.report.fan'), U.show('airpressure', r.res.fanPa, imp), U.mark('airpressure', imp)]);
-    return csv([...set, [], head, ...rows]);
+    return csv([...set, [], head, ...rows, ...(S.kind === 'ducts' && r.fanx ? fanReportRows(r, imp, t, U) : [])]);   // FX.1215: the three folds' results in the same file
   }
   draw();
   if (typeof window !== 'undefined') window.addEventListener('bimcraft-units', () => { try { if (S.last && S.rerun) S.rerun(); draw(); } catch (e) { /* GH.3-A: the tab has nothing to show yet */ } });   // results follow the display unit

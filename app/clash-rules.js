@@ -12,7 +12,7 @@
  *   exportRuleSets(list, names?) → JSON text  ·  importRuleSets(text, list, { onClash: 'rename' | 'replace' | 'skip' }) → { list, added, renamed, replaced, skipped, error? }
  *   softClashes(A, B, { clearance, skip }) → [{ a, b, point, depth, gap, kind: 'soft' }]   parts closer than the clearance but not touching
  *   runRuleSet(rs, env) → { raw, notes }   env = { keysOf(category) → [key], prepare(ka, kb) → { A, B, skip }, clashes(A, B, opts) → raw (may be async),
- *                          systemOf(key), hostOf(key), stop?() }
+ *                          systemOf(key), hostOf(key), stop?(), checked?({ a, b, ka, kb, A, B, skip }), dropped?(clash, why) }
  */
 import { clashes } from './clash.js';
 
@@ -184,13 +184,15 @@ export async function runRuleSet(rs, env) {
     const ka = env.keysOf(p.a), kb = env.keysOf(p.b);
     if (!ka?.length || !kb?.length) { notes.push('empty:' + p.a + '|' + p.b); continue; }
     const { A, B, skip } = env.prepare(ka, kb, ig.joined);
+    env.checked?.({ a: p.a, b: p.b, ka, kb, A, B, skip });   // MW.441: what this pair covered, for the run's record
     const hard = await run(A, B, { tolerance: set.tolerance, skip });
-    const keep = (c) => {
-      if (ig.touching > 0 && c.kind !== 'soft' && c.depth <= ig.touching + 1e-12) return false;
-      if (ig.sameSystem) { const s = env.systemOf?.(c.a); if (s && s === env.systemOf?.(c.b)) return false; }
-      if (ig.sameHost) { const ha = env.hostOf?.(c.a), hb = env.hostOf?.(c.b); if ((ha != null && (ha === c.b || ha === hb)) || (hb != null && hb === c.a)) return false; }
-      return true;
+    const why = (c) => {
+      if (ig.touching > 0 && c.kind !== 'soft' && c.depth <= ig.touching + 1e-12) return 'touching';
+      if (ig.sameSystem) { const s = env.systemOf?.(c.a); if (s && s === env.systemOf?.(c.b)) return 'system'; }
+      if (ig.sameHost) { const ha = env.hostOf?.(c.a), hb = env.hostOf?.(c.b); if ((ha != null && (ha === c.b || ha === hb)) || (hb != null && hb === c.a)) return 'host'; }
+      return '';
     };
+    const keep = (c) => { const w = why(c); if (w) env.dropped?.(c, w); return !w; };
     const add = (c) => { const id = c.a < c.b ? c.a + '|' + c.b : c.b + '|' + c.a; if (seen.has(id)) return; seen.add(id); raw.push(c); };
     const kept = hard.filter(keep).map((c) => ({ ...c, kind: 'hard' }));
     kept.forEach(add);

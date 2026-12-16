@@ -12,7 +12,7 @@
 import { ModelWriter } from './model-write.js';
 import { readSystemsInput, readElectricalInput } from './systems-wire.js';
 import { buildSystemsTree, filterTree, treeCsvRows, csvText } from './systems-tree.js';
-import { SYSTEM_LOOK, systemForKey, assignToSystem } from './mep-model.js';
+import { SYSTEM_LOOK, PIPE_SYSTEMS, DUCT_SYSTEMS, systemForKey, assignToSystem } from './mep-model.js';
 import { fmtLen } from './model-units.js';
 import { download } from './util.js';
 import { el } from './ui-util.js';
@@ -20,7 +20,7 @@ import { el } from './ui-util.js';
 const SYS_PSET = 'CadCraft_MepSystem';
 
 export function mountSystems(modelUi, { runs = () => [] } = {}) {
-  const S = { tree: null, input: null, filter: '', open: new Set(['kind:pipe', 'kind:duct', 'kind:electrical']), cur: null, isolated: null, sig: '', panel: null };
+  const S = { tree: null, input: null, filter: '', open: new Set(['kind:pipe', 'kind:duct', 'kind:electrical', 'nis']), cur: null, isolated: null, sig: '', panel: null };
   let A = null;
   const t = (...a) => A.t(...a);
   const kb = () => A.kb();
@@ -64,7 +64,7 @@ export function mountSystems(modelUi, { runs = () => [] } = {}) {
         out.push({ id, level: 2, text: s.name, sys: s, count: s.ids.length, len: s.total, ids: s.ids, kids: true, marked: s.marks.length > 0 });
         if (!S.open.has(id)) continue;
         for (const x of s.source) out.push({ id: id + ':src:' + x.id, level: 3, text: t('sysb.source') + ': ' + x.name, ids: [x.id] });
-        for (const r of s.runs) out.push({ id: id + ':run:' + r.size, level: 3, text: t('sysb.run', { size: r.size, n: r.n }), len: r.length, ids: r.ids });
+        for (const r of s.runs) out.push({ id: id + ':run:' + r.size, level: 3, text: s.kind === 'electrical' ? t('sysb.circuit', { name: r.size }) : t('sysb.run', { size: r.size, n: r.n }), len: r.length, ids: r.ids });
         for (const f of s.fittings) out.push({ id: id + ':fit:' + f.what + f.valve, level: 3, text: f.what + ' ×' + f.n, ids: f.ids });
         for (const v of s.served) out.push({ id: id + ':srv:' + v.id, level: 3, text: t('sysb.serves') + ': ' + v.name, ids: [v.id] });
         for (const m of s.marks) out.push({ id: id + ':mk:' + m.type + m.id, level: 3, mark: true, text: m.type === 'no-source' ? t('sysb.mark.nosource') : t('sysb.mark.open', { name: m.name }), ids: m.id != null ? [m.id] : [] });
@@ -72,7 +72,9 @@ export function mountSystems(modelUi, { runs = () => [] } = {}) {
     }
     if (tree.notInSystem) {
       const n = tree.notInSystem;
-      out.push({ id: 'nis', level: 1, text: t('sysb.notin'), count: n.ids.length, ids: n.ids, kids: n.marks.length > 0 });
+      const parts = n.parts || [];
+      out.push({ id: 'nis', level: 1, text: t('sysb.notin'), count: n.ids.length, ids: n.ids, kids: n.marks.length + parts.length > 0 });
+      if (S.open.has('nis')) for (const p of parts) out.push({ id: 'nis:part:' + p.id, level: 3, text: p.name, ids: [p.id] });
       if (S.open.has('nis')) for (const m of n.marks) out.push({ id: 'nis:' + m.id, level: 3, mark: true, text: t('sysb.mark.open', { name: m.name }), ids: [m.id] });
     }
     return out;
@@ -136,6 +138,15 @@ export function mountSystems(modelUi, { runs = () => [] } = {}) {
   }
 
   // ---- drawing ----
+  /** The colour the plan draws a system in: its record's own, else the default of its kind of system (the theme token the plan uses). */
+  function shownColor(s) {
+    const hex = /^#[0-9a-f]{6}$/i;
+    if (hex.test(s.color || '')) return s.color;
+    const d = (s.kind === 'pipe' ? PIPE_SYSTEMS : DUCT_SYSTEMS)[String(s.key).slice(s.kind.length + 1)];
+    if (!d) return '#1a73c2';
+    const css = getComputedStyle(document.documentElement).getPropertyValue(d.token).trim();
+    return hex.test(css) ? css.toLowerCase() : '#' + d.rgb.map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+  }
   function row(r, i) {
     const open = r.kids && S.open.has(r.id);
     const b = el('div', { className: 'bc-sysb-row' + (S.cur === r.id ? ' is-cur' : '') + (r.mark ? ' is-mark' : ''), role: 'treeitem', tabIndex: i === 0 && !S.cur || S.cur === r.id ? 0 : -1,
@@ -147,13 +158,13 @@ export function mountSystems(modelUi, { runs = () => [] } = {}) {
     b.append(caret, ...(sw ? [sw] : []), el('span', { className: 'bc-sysb-t' }, r.text), el('span', { className: 'bc-sub bc-sysb-n' }, [r.count != null ? String(r.count) : '', r.len ? L(r.len) : ''].filter(Boolean).join(' · ')));
     b.addEventListener('click', () => { select(r); draw(); focusCur(); });
     b.addEventListener('dblclick', () => zoom(r));
-    if (r.sys) {
+    if (r.sys && r.sys.kind !== 'electrical') {
       const s = r.sys;
       const iso = el('button', { type: 'button', className: 'btn-link-cc', 'data-sysb-isolate': '' }, t('sysb.isolate'));
       iso.addEventListener('click', (e) => { e.stopPropagation(); isolate(r); });
       const ren = el('button', { type: 'button', className: 'btn-link-cc', 'data-sysb-rename': '' }, t('sysb.rename'));
       ren.addEventListener('click', (e) => { e.stopPropagation(); renameRow(r, b); });
-      const col = el('input', { type: 'color', value: /^#[0-9a-f]{6}$/i.test(s.color || '') ? s.color : '#1a73c2', 'data-sysb-color': '', 'aria-label': t('sysb.color'), title: t('sysb.color') });
+      const col = el('input', { type: 'color', value: shownColor(s), 'data-sysb-color': '', 'aria-label': t('sysb.color'), title: t('sysb.color') });
       col.addEventListener('click', (e) => e.stopPropagation());
       col.addEventListener('change', () => recolor(s, col.value));
       b.append(iso, ren, col);
@@ -189,7 +200,7 @@ export function mountSystems(modelUi, { runs = () => [] } = {}) {
     else if (e.key === 'ArrowRight') { e.preventDefault(); if (r.kids && !S.open.has(r.id)) toggle(r); else go(i + 1); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); if (r.kids && S.open.has(r.id)) toggle(r); else { const p = [...rows.slice(0, i)].reverse().find((x) => x.level < r.level); if (p) go(rows.indexOf(p)); } }
     else if (e.key === 'Enter') { e.preventDefault(); select(r); draw(); focusCur(); }
-    else if (e.key === 'F2' && r.sys) { e.preventDefault(); const b = S.panel.querySelector('[data-sysb-row="' + CSS.escape(r.id) + '"]'); if (b) renameRow(r, b); }
+    else if (e.key === 'F2' && r.sys && r.sys.kind !== 'electrical') { e.preventDefault(); const b = S.panel.querySelector('[data-sysb-row="' + CSS.escape(r.id) + '"]'); if (b) renameRow(r, b); }
     else if (e.key.toLowerCase() === 'z') { e.preventDefault(); zoom(r); }
   }
   function build() {

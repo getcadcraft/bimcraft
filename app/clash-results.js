@@ -22,6 +22,8 @@
  *   packResult(result) · unpackResult(text)         the text kept in the file
  */
 
+import { cleanRecord, runLine, REASONS } from './clash-record.js';   // MW.441: what a run covered
+
 export const LIMITS = { hits: 5000, groups: 2000, text: 300, note: 1000, pack: 900000 };
 export const STATUSES = ['open', 'review', 'approved', 'resolved'];
 export const HOWS = ['element', 'level', 'near', 'hand'];
@@ -196,7 +198,7 @@ export function groupTopics(result, { author = '', guid, now = new Date().toISOS
   const make = (title, status, hits, type = 'Clash') => {
     const sel = [...new Set(hits.flatMap((h) => [h.ga, h.gb]))].filter((g) => /^[0-9A-Za-z_$]{22}$/.test(g));
     const vp = viewpoint ? viewpoint(sel, hits) : { camera: null, selection: sel, visibility: { defaultVisible: true, exceptions: [] }, clipping: [], snapshot: null };
-    return { guid: guid(), title, status, type, author, created: now, modified: now, description: hits.length + (hits.length === 1 ? ' hit' : ' hits') + ':\n' + hits.map(hitLine).join('\n'), comments: [], viewpoints: [{ guid: guid(), ...vp }], pairs: hits.flatMap((h) => (h.was ? [h.id, h.was] : [h.id])) };   // pairs: what a made issue is found by next time (MW.235)
+    return { guid: guid(), title, status, type, author, created: now, modified: now, description: (result.record ? runLine(result.record) + '\n' : '') + hits.length + (hits.length === 1 ? ' hit' : ' hits') + ':\n' + hits.map(hitLine).join('\n'), comments: [], viewpoints: [{ guid: guid(), ...vp }], pairs: hits.flatMap((h) => (h.was ? [h.id, h.was] : [h.id])) };   // pairs: what a made issue is found by next time (MW.235)
   };
   for (const g of result.groups) {
     const all = g.ids.map((i) => live.get(i)).filter(Boolean);
@@ -225,11 +227,14 @@ export function cleanResult(x) {
   const resolved = (Array.isArray(x.resolved) ? x.resolved : []).slice(0, LIMITS.hits).map(cleanHit).filter(Boolean);
   const groups = (Array.isArray(x.groups) ? x.groups : []).slice(0, LIMITS.groups).filter((g) => g && typeof g.id === 'string').map((g) => ({ id: str(g.id, 40), name: str(g.name, 160), status: STATUSES.includes(g.status) ? g.status : 'open',
     how: HOWS.includes(g.how) ? g.how : 'hand', ids: (Array.isArray(g.ids) ? g.ids : []).filter((i) => typeof i === 'string').slice(0, LIMITS.hits).map((i) => i.slice(0, 100)) }));
-  return { v: 1, runAt: typeof x.runAt === 'string' ? x.runAt.slice(0, 40) : null, rules: str(x.rules, 120), tol: num(x.tol), hits, resolved, groups };
+  const record = cleanRecord(x.record);   // MW.441; a result saved by an earlier version has none
+  return { v: 1, runAt: typeof x.runAt === 'string' ? x.runAt.slice(0, 40) : null, rules: str(x.rules, 120), tol: num(x.tol), hits, resolved, groups, ...(record ? { record } : {}) };
 }
 export function packResult(result) {
   const { idMap, ...r } = result;
-  const text = JSON.stringify(cleanResult(r));
+  const clean = cleanResult(r);
+  let text = JSON.stringify(clean);
+  if (text.length > LIMITS.pack && clean.record) { for (const k of REASONS) if (clean.record.out[k]) clean.record.out[k].ids = []; text = JSON.stringify(clean); }   // the counts stay; only the lists to select go
   if (text.length > LIMITS.pack) throw Object.assign(new Error('clash.save.toobig'), { key: 'clash.save.toobig' });
   return text;
 }

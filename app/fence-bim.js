@@ -112,6 +112,8 @@ export function partsMm(rec, item = null, ground = null) {
   return { rec: rr, parts, layout: layoutMm(L) };
 }
 
+/** MW.377: the whole fence's numbers, on its first part only (a schedule that sums them counts each fence once). Length is along the path, curves included. */
+const totals = (w, layout, rec) => [['Length', 'IFCLENGTHMEASURE', round(w.u(layout.stats.length))], ['Posts', 'IFCINTEGER', layout.posts.length], ['Panels', 'IFCINTEGER', rec.style === 'panel' ? layout.panels.length : 0], ['Gates', 'IFCINTEGER', layout.gates.length]];
 function partItems(w, q, rec) {
   const sq = (s) => [[-s / 2, -s / 2], [s / 2, -s / 2], [s / 2, s / 2], [-s / 2, s / 2]], thk = Math.max(20, rec.panelThk * 1000);
   if (q.part === 'post') return [w.extrudeAt(w.profile(sq(q.size)), w.axisFrame([q.x, q.y, q.base], [0, 0, 1], [1, 0, 0]), q.top - q.base)];
@@ -154,13 +156,22 @@ function writeFenceParts(w, spec) {
       for (const it of items) w.styleItem(it, sty);
       w.setShape(id, [w.rep('body', 'Body', 'SweptSolid', items)]);
       w.upsertPset(id, FENCE_PSET, [['Fence', 'IFCLABEL', rec.name], ['FenceId', 'IFCLABEL', rec.id], ['Part', 'IFCLABEL', q.part], ['PartId', 'IFCLABEL', String(q.id)], ['Type', 'IFCLABEL', rec.type || ''], ['OnGround', 'IFCBOOLEAN', !!ground], ['Terrain', 'IFCLABEL', rec.terrain || 'raked'], ['Problems', 'IFCINTEGER', layout.problems.length],
-        ...(!idsMade.length ? [['Record', 'IFCTEXT', JSON.stringify(rec)]] : [])]);   // the first part keeps the record: the fence is rebuilt from it when the ground changes
+        ...(!idsMade.length ? [['Record', 'IFCTEXT', JSON.stringify(rec)], ...totals(w, layout, rec)] : [])]);   // the first part keeps the record: the fence is rebuilt from it when the ground changes
       made.set(guid, id); idsMade.push(id);
     }
     if (!idsMade.length) fail('fence.err.empty');
     if (ground) fenceAdvice(layout.problems, { id: val(w.api.GetLine(w.mid, idsMade[0], false).GlobalId), label: rec.name });
     return { id: idsMade[0], ids: idsMade, made, parts: parts.filter((q) => !q.virtual).length };
   }
+}
+
+/** MW.377: an arc of a typed radius (mm) from a to b, the shorter way round, bulging to the side of `side`: the point in the middle of that arc; null when the radius is under half the distance. */
+export function radiusThrough(a, b, r, side) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], c = Math.hypot(dx, dy);
+  if (!(c > 0) || !(r >= c / 2 - 1e-6)) return null;
+  const n = [-dy / c, dx / c], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], s = r - Math.sqrt(Math.max(0, r * r - c * c / 4));
+  const k = (side[0] - m[0]) * n[0] + (side[1] - m[1]) * n[1] >= 0 ? s : -s;
+  return [m[0] + n[0] * k, m[1] + n[1] * k];
 }
 
 /** MW.377: a fence path as pieces in plan mm: [{ poly: [[x, y]...], mid: [x, y] (the middle of the piece), len (mm along it), curved }]. Drawing previews and grips use it; the pieces are the library's own. null: fewer than two points. */
@@ -199,6 +210,7 @@ export function reshapeFence(fid, storeyId, ch) {
     const bl = ch.bulges ?? f.rec.bulges ?? [];
     rec.bulges = rec.smooth ? [] : Array.from({ length: nSeg }, (_, i) => Number(bl[i]) || 0);
     if (!rec.bulges.some((b) => b)) rec.bulges = [];
+    rec.gates = FN.carryGates(f.rec, rec, { insert: ch.insert, remove: ch.remove });   // a gate keeps its distance from its segment's start
     const guids = f.ids;
     w.dropProduct(guids);
     return writeFenceParts(w, { rec, storeyId: f.storey, strict: true });
@@ -278,7 +290,7 @@ export function rebuildFencesOnGround(w) {
       for (const it of items) w.styleItem(it, sty);
       w.setShape(t.id, [w.rep('body', 'Body', 'SweptSolid', items)]); n++;
     }
-    w.upsertPset(r.id, FENCE_PSET, [['Problems', 'IFCINTEGER', layout.problems.length]]);
+    w.upsertPset(r.id, FENCE_PSET, [['Problems', 'IFCINTEGER', layout.problems.length], ...totals(w, layout, rr)]);
   }
   return n;
 }

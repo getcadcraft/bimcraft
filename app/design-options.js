@@ -15,57 +15,14 @@
  *   hiddenFor(w, choice, cache?) -> Set of GlobalIds a view with this choice hides      (cache: object, kept by model revision)
  *   countNotPrimary(w) -> how many elements belong to an option that is not primary (for the export report)
  */
-import { op, commitHooks } from './model-ops.js';
-import { ids, val } from './ifc-util.js';
+import { op } from './model-ops.js';   // model-ops and model-slabs import this file back: nothing of theirs is used while the modules load
+import { ids } from './ifc-util.js';
+import { SETS_PSET, MEMBER_PSET, LIMITS, rawSets, membership, readSets, hiddenFor, clean, isTypeLine } from './design-option-read.js';
 
-export const SETS_PSET = 'CadCraft_DesignOptions', MEMBER_PSET = 'CadCraft_DesignOption';
-export const LIMITS = { sets: 50, options: 50, name: 60 };
+export { SETS_PSET, MEMBER_PSET, LIMITS, membership, readSets, choiceOf, hiddenFor, countNotPrimary, cleanChoice, hiddenInModel, withoutHidden, itemHidden, roomWallsHidden } from './design-option-read.js';
+
 const refuse = (key, fill) => { throw Object.assign(new Error(key), { key, fill }); };
-const clean = (s) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, LIMITS.name);
 const project = (w) => ids(w.api, w.mid, 'IFCPROJECT')[0];
-
-function rawSets(w) {
-  const out = new Map(), pj = project(w);
-  const ps = pj ? w.readPset(pj, SETS_PSET) : null;
-  for (const [name, v] of Object.entries(ps || {})) {
-    if (!v) continue;
-    try {
-      const j = JSON.parse(String(v));
-      const options = [...new Set((Array.isArray(j.options) ? j.options : []).map(clean).filter(Boolean))];
-      if (!options.length) continue;
-      out.set(name, { options, primary: options.includes(j.primary) ? j.primary : options[0] });
-    } catch (e) { /* a record we cannot read is no set */ }
-  }
-  return out;
-}
-
-/** Every element that carries the membership set: Map(id -> { guid, set, option }). */
-export function membership(w) {
-  const out = new Map(), mine = new Map();
-  for (const rid of ids(w.api, w.mid, 'IFCRELDEFINESBYPROPERTIES')) {
-    const r = w.api.GetLine(w.mid, rid, false), d = r.RelatingPropertyDefinition?.value;
-    if (!d) continue;
-    if (!mine.has(d)) { const l = w.api.GetLine(w.mid, d, false); mine.set(d, l && val(l.Name) === MEMBER_PSET ? l : null); }
-    const def = mine.get(d);
-    if (!def) continue;
-    const row = {};
-    for (const h of def.HasProperties || []) { const p = w.api.GetLine(w.mid, h.value, false); if (p?.Name) row[val(p.Name)] = val(p.NominalValue); }
-    const set = clean(row.Set);
-    if (!set) continue;
-    for (const h of r.RelatedObjects || []) out.set(h.value, { guid: w.guidOf(h.value), set, option: clean(row.Option) });
-  }
-  return out;
-}
-
-export function readSets(w) {
-  const raw = rawSets(w), mem = membership(w), n = new Map();
-  for (const m of mem.values()) { const k = m.set + '\u0000' + m.option; n.set(k, (n.get(k) || 0) + 1); }
-  return [...raw].map(([set, s]) => {
-    const options = s.options.map((name) => ({ name, primary: name === s.primary, count: n.get(set + '\u0000' + name) || 0 }));
-    return { set, primary: s.primary, options, count: options.reduce((a, o) => a + o.count, 0) };
-  });
-}
-
 const writeSet = (w, set, rec) => w.upsertPset(project(w), SETS_PSET, [[set, 'IFCTEXT', rec ? JSON.stringify({ options: rec.options, primary: rec.primary }) : '']]);
 function need(w, set, option) {
   const s = rawSets(w).get(set);
@@ -128,35 +85,15 @@ export function acceptPrimary(set) {
   });
 }
 
-/** Set -> option in force. choice: { setName: optionName } (a view's own); anything else or an option that is gone: the primary. */
-export function choiceOf(sets, choice = {}) {
-  const out = new Map();
-  for (const s of sets) out.set(s.set, s.options.some((o) => o.name === choice?.[s.set]) ? choice[s.set] : s.primary);
-  return out;
-}
-let lastKey = null, lastVal = null;
-/** GlobalIds a view hides. `cache` = { rev } keeps the answer while the model revision and the choice stay the same (every redraw asks). */
-export function hiddenFor(w, choice = {}, cache = null) {
-  const key = cache && cache.rev !== undefined ? cache.rev + '|' + JSON.stringify(choice || {}) : null;
-  if (key !== null && key === lastKey) return lastVal;
-  const sets = readSets(w), inForce = choiceOf(sets, choice), hide = new Set();
-  for (const m of membership(w).values()) if (inForce.has(m.set) && inForce.get(m.set) !== m.option && m.guid) hide.add(m.guid);
-  if (key !== null) { lastKey = key; lastVal = hide; }
-  return hide;
-}
-export function countNotPrimary(w) {
-  let n = 0;
-  for (const s of readSets(w)) for (const o of s.options) if (!o.primary) n += o.count;
-  return n;
-}
-
-// ---- edit mode: what is made while one option is edited belongs to it (the shared op() commit calls this, model-ops.js commitHooks)
+/** What a section, elevation or 3D view with this stored choice leaves out, the option being edited shown: GlobalIds. */
+export const viewHidden = (w, choice) => hiddenFor(w, editing ? { ...(choice || {}), [editing.set]: editing.option } : choice || {});
+// ---- edit mode: what is made while one option is edited belongs to it (the shared op() commit calls markMade, model-ops.js)
 let editing = null;
 export const editOption = () => editing;
 /** Start (set, option) or stop (no arguments) editing an option. Nothing is written; the choice lives in the browser. */
 export function setEditing(set, option) { editing = set && option ? { set, option } : null; return editing; }
 const FRAME = ['IFCPROJECT', 'IFCSITE', 'IFCBUILDING', 'IFCBUILDINGSTOREY'];
-commitHooks.push((w, made) => {
+export function markMade(w, made) {
   if (!editing || !made.length) return;
   const s = rawSets(w).get(editing.set);
   if (!s || !s.options.includes(editing.option)) return;
@@ -164,10 +101,10 @@ commitHooks.push((w, made) => {
   const mem = membership(w);
   for (const g of made) {
     const id = w.productByGuid(g);
-    if (id === null || id === undefined || frame.has(id) || mem.has(id)) continue;
+    if (id === null || id === undefined || frame.has(id) || mem.has(id) || isTypeLine(w, id)) continue;
     mark(w, id, editing.set, editing.option);
   }
-});
+}
 /** The GlobalIds that belong to (set, option), for Select and the chip's count. */
 export function guidsOf(w, set, option) { const out = []; for (const m of membership(w).values()) if (m.set === set && m.option === option && m.guid) out.push(m.guid); return out; }
 /** The set and option of one element, or null. */

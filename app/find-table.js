@@ -5,7 +5,8 @@
  * (props-sheet.js propsTable) and every edit goes through the same planner and writer (planChanges, applyChanges), so ids are kept,
  * the checks are the same and one batch of edits is ONE undo step.
  *
- *   buildTable(ed, guids) → { cols: [{ id, fixed?, kind, ro: '' | 'readonly' }], rows: [{ guid, id, v: { colId: value } }], count }
+ *   buildTable(ed, guids, { units }) → { cols: [{ id, fixed?, kind, ro: '' | 'readonly' }], rows: [{ guid, v: { colId: value }, why, mm }], count }
+ *       Material and the Size columns (MW.558, find-table-cells.js): typed cell by cell; `why[colId]` says why one cell is gray.
  *   DEFAULT_COLUMNS · pickColumns(table, wanted) → the column ids that exist, in the order asked (default when none)
  *   cellState(table, colId) → { ok: true } | { ok: false, why: 'readonly' }
  *   sortRows(rows, colId, dir) · filterRows(rows, { colId: 'text' }) → rows   ('text' contains, '=x', '<n', '>n', '<=n', '>=n', '!x')
@@ -20,6 +21,8 @@ import { planChanges, applyChanges } from './props-sheet.js';
 import { ids as idsOf, val } from './ifc-util.js';
 import { ModelWriter } from './model-write.js';
 import { isPinned } from './pin-core.js';
+import { readCells, editCells, CELL_COLS, SIZE_COLS } from './find-table-cells.js';   // MW.558: material and sizes
+import { fmtLen, parseLen, getDisplayUnits } from './model-units.js';
 
 export const COLUMNS_KEY = 'bimcraft.searchsets.columns';
 export const DEFAULT_COLUMNS = ['Name', 'Type', 'Storey', 'Mark'];
@@ -76,26 +79,42 @@ const pinnedAmong = (ed, guids) => {
 /**
  * The table of what was found. `foreign` = [{ ed, guids, name, linked }]: elements of other models of the scene (shown, never changed): each row carries
  * lock 'linked' (a linked model) or 'model' (another open model) and the model's name, and its cells are gray with that reason.
- * A Material column (read-only: it is set on the type or the layers) sits after Level; a pinned element's row says so (`pinned`).
+ * A Material column sits after Level, and the Size columns (mm in `mm`, shown in the project's units) follow it where any element has
+ * that size; a pinned element's row says so (`pinned`).
  */
-export function buildTable(ed, guids, { foreign = [] } = {}) {
+export function buildTable(ed, guids, { foreign = [], units = getDisplayUnits() } = {}) {
   const t = propsTable(ed, guids, { maxColumns: 2000 });
   const mats = materialsOf(ed, guids), pins = pinnedAmong(ed, guids);
-  const mat = { id: 'Material', fixed: 'material', kind: 'text', ro: 'readonly', why: 'material' };
+  let cells = new Map();
+  try { cells = readCells(ed, guids); } catch (e) { console.error(e); }
+  const mat = { id: 'Material', fixed: 'material', kind: 'text', ro: '' };
   let cols = t.head.slice(1).map((h, i) => ({ id: h, fixed: FIXED[h] || null, kind: t.kinds[i + 1] || 'text', ro: FIXED[h] && h !== 'Name' && h !== 'Mark' ? 'readonly' : t.kinds[i + 1] === 'read only' ? 'readonly' : '' }));   // i18n-ignore: column kind value compared in code, not shown
   const nFixed = cols.filter((c) => c.fixed).length;
   cols = cols.filter((c) => c.id !== 'Material');
-  cols.splice(nFixed, 0, mat);
-  const rows = t.rows.map((r) => ({ guid: r[0], pinned: pins.has(r[0]), v: { ...Object.fromEntries(t.head.slice(1).map((h, i) => [h, r[i + 1]])), Material: mats.get(r[0]) || '' } }));
+  const sizeCols = SIZE_COLS.filter((id) => [...cells.values()].some((c) => c.size[id])).map((id) => ({ id, fixed: id.toLowerCase(), kind: 'text', ro: '', size: true }));
+  cols = cols.filter((c) => !SIZE_COLS.includes(c.id));
+  cols.splice(nFixed, 0, mat, ...sizeCols);
+  const rows = t.rows.map((r) => {
+    const c = cells.get(r[0]), why = {}, mm = {};
+    const v = { ...Object.fromEntries(t.head.slice(1).map((h, i) => [h, r[i + 1]])), Material: c?.mat.text || mats.get(r[0]) || '' };
+    if (c?.mat.why) why.Material = c.mat.why;
+    for (const { id } of sizeCols) {
+      const s = c?.size[id];
+      v[id] = s && s.mm !== null ? fmtLen(s.mm, units) : '';
+      mm[id] = s && s.mm !== null ? s.mm : null;
+      if (!s) why[id] = 'nosize'; else if (s.why) why[id] = s.why;
+    }
+    return { guid: r[0], pinned: pins.has(r[0]), v, why, mm };
+  });
   const have = new Set(cols.map((c) => c.id));
   for (const f of foreign) {
     if (!f?.ed || !f.guids?.length) continue;
     let sub;
-    try { sub = buildTable(f.ed, f.guids); } catch (e) { continue; }
-    for (const c of sub.cols) if (!have.has(c.id)) { have.add(c.id); cols.push({ ...c, ro: 'readonly' }); }
-    for (const r of sub.rows) rows.push({ guid: 'm:' + (f.name || '') + ':' + r.guid, of: r.guid, lock: f.linked ? 'linked' : 'model', modelName: f.name || '', pinned: false, v: r.v });
+    try { sub = buildTable(f.ed, f.guids, { units }); } catch (e) { continue; }
+    for (const c of sub.cols) if (!have.has(c.id)) { have.add(c.id); cols.push({ ...c, ro: CELL_COLS.includes(c.id) ? '' : 'readonly' }); }
+    for (const r of sub.rows) rows.push({ guid: 'm:' + (f.name || '') + ':' + r.guid, of: r.guid, lock: f.linked ? 'linked' : 'model', modelName: f.name || '', pinned: false, v: r.v, mm: r.mm });
   }
-  return { cols, rows, count: rows.length, left: t.left };
+  return { cols, rows, count: rows.length, left: t.left, units };
 }
 
 export function pickColumns(table, wanted) {
@@ -104,10 +123,11 @@ export function pickColumns(table, wanted) {
   return list.length ? list : DEFAULT_COLUMNS.filter((id) => have.has(id));
 }
 
-/** { ok: true } or { ok: false, why } : why is a key suffix of findtable.why.* (linked and model: the element is in another model; material; readonly). */
+/** { ok: true } or { ok: false, why } : why is a key suffix of findtable.why.* (linked and model: the element is in another model; readonly; or why one material or size cell cannot be typed). */
 export function cellState(table, colId, row = null) {
   if (row?.lock) return { ok: false, why: row.lock };
   const c = table.cols.find((x) => x.id === colId);
+  if (c && !c.ro && row?.why?.[colId]) return { ok: false, why: row.why[colId] };
   return c && !c.ro ? { ok: true } : { ok: false, why: c?.why || 'readonly' };
 }
 
@@ -116,7 +136,8 @@ const cmp = (a, b) => { const x = num(a), y = num(b); return x !== null && y !==
 
 export function sortRows(rows, colId, dir = 1) {
   if (!colId) return rows.slice();
-  return rows.map((r, i) => [r, i]).sort((a, b) => dir * cmp(a[0].v[colId], b[0].v[colId]) || a[1] - b[1]).map((x) => x[0]);
+  const at = (r) => (r.mm && colId in r.mm ? r.mm[colId] ?? '' : r.v[colId]);   // sizes sort by their length, not their text
+  return rows.map((r, i) => [r, i]).sort((a, b) => dir * cmp(at(a[0]), at(b[0])) || a[1] - b[1]).map((x) => x[0]);
 }
 
 /** One filter box: plain words = contains; =x is; !x is not; <n > <= >= for numbers. */
@@ -132,9 +153,14 @@ export function matches(value, query) {
   if (a === null || b === null) return false;
   return op === '<' ? a < b : op === '>' ? a > b : op === '<=' ? a <= b : a >= b;
 }
-export function filterRows(rows, filters = {}) {
+export function filterRows(rows, filters = {}, units = getDisplayUnits()) {
   const act = Object.entries(filters).filter(([, q]) => String(q ?? '').trim() !== '');
-  return act.length ? rows.filter((r) => act.every(([id, q]) => matches(r.v[id], q))) : rows;
+  // a size compared (<, >, =): the typed length against the element's, in any unit
+  const one = (r, id, q) => {
+    const m = r.mm && id in r.mm ? /^\s*(<=|>=|<|>|=)\s*(.+)$/.exec(q) : null, want = m ? parseLen(m[2], units) : NaN;
+    return Number.isFinite(want) && r.mm[id] !== null ? matches(Math.round(r.mm[id] * 10) / 10, m[1] + (Math.round(want * 10) / 10)) : matches(r.v[id], q);
+  };
+  return act.length ? rows.filter((r) => act.every(([id, q]) => one(r, id, q))) : rows;
 }
 
 export function fillDown(rows, colId, from, to) {
@@ -168,16 +194,25 @@ function fileOf(table, edits) {
   return { head: ['GlobalId', ...colIds], kinds: ['read only', ...colIds.map((c) => table.cols.find((x) => x.id === c)?.kind || 'text')], rows, guidCol: 0, delimiter: '' };   // i18n-ignore: column kind value compared in code, not shown
 }
 
-/** Plan, then write all as ONE change (one Undo). Cells that cannot be written come back in `skipped` with the property sheet's reasons. */
-export function applyEdits(ed, table, edits, { label = '', verb = '' } = {}) {
+/**
+ * Plan, then write all as ONE change (one Undo). Cells that cannot be written come back in `skipped` with their reasons. When a
+ * material or a size belongs to a type that other elements share and no `scope` is given, nothing is written and `ask` comes back.
+ */
+export function applyEdits(ed, table, edits, { label = '', verb = '', scope = null } = {}) {
   const readonly = new Map(table.cols.filter((c) => c.ro).map((c) => [c.id, c.why || 'readonly']));
   const locked = new Map(table.rows.filter((r) => r.lock).map((r) => [r.guid, r.lock]));
   const ro = edits.filter((e) => locked.has(e.guid) || readonly.has(e.colId)).map((e) => ({ guid: e.guid, column: e.colId, reason: locked.get(e.guid) || readonly.get(e.colId) }));
   const ok = edits.filter((e) => !locked.has(e.guid) && !readonly.has(e.colId));
   if (!ok.length) return { changed: 0, same: 0, skipped: ro, guids: [], ids: [] };
-  const plan = planChanges(ed, fileOf(table, ok));
-  const done = plan.changes.length ? applyChanges(ed, plan, { label, verb }) : { guids: [], ids: [] };
-  return { changed: plan.changes.length, same: plan.same, skipped: [...ro, ...plan.skipped], guids: done.guids, ids: done.ids, changes: plan.changes };
+  const cell = ok.filter((e) => CELL_COLS.includes(e.colId)), plain = ok.filter((e) => !CELL_COLS.includes(e.colId));
+  const plan = plain.length ? planChanges(ed, fileOf(table, plain)) : { changes: [], same: 0, skipped: [], elements: 0 };
+  if (cell.length) {
+    const c = editCells(ed, cell, { units: table.units, scope });
+    if (c.ask) return { ask: c.ask, changed: 0, same: 0, skipped: [], guids: [], ids: [] };
+    plan.changes.push(...c.changes); plan.cellOps = c.ops; plan.same += c.same; plan.skipped.push(...c.skipped);
+  }
+  const done = plan.changes.length ? applyChanges(ed, plan, { label, verb }) : { guids: [], ids: [], values: 0, failed: [] };
+  return { changed: done.values, same: plan.same, skipped: [...ro, ...plan.skipped, ...(done.failed || [])], guids: done.guids, ids: done.ids, changes: plan.changes };
 }
 
 /** After a write the rows hold the values as typed (read back from the model on the next build). */

@@ -240,6 +240,13 @@ export function mountCrop(o) {
     el,
     get: () => (crop ? { ...crop, center: [...crop.center], size: [...crop.size] } : null),
     set(c) { hist = []; apply(c, { push: false, quiet: true }); },
+    /** 0.15 MW.627: draw the cloud cut by another box (a saved view's, for its picture on a sheet) without changing the working box; → a function that puts the working box back. */
+    preview(c) {
+      const L = o.layer();
+      if (!L) return null;
+      if (!c || !c.on) L.setCrop(null); else L.setCrop({ toBox: viewerToBox(c), half: c.size.map((s) => s / 2), hide: c.hideInside });
+      return () => cut();
+    },
     refresh() { wire(); cut(); draw(); show(); },
     fitCloud: () => fitCloud(), fitSelection, undo, reset,
     key: () => (crop ? cropKey(crop) : ''),

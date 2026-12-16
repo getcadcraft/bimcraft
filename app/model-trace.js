@@ -30,6 +30,7 @@ import { addLevel } from './model-levels.js';
 import { addOpening, openingType } from './model-openings.js';
 import { axisMeet } from './model-trim.js';
 import { ids, val } from './ifc-util.js';
+import { pinGuard } from './pin-core.js';
 import { round } from './model-write.js';
 import { t as tr } from './i18n.js';
 import { markRecognised, markNewRooms, spaceIds } from './verify-model.js';   // 0.10 BK.64 (bk-r3-checks-10): what a program recognised is unverified until a person checks it
@@ -277,7 +278,7 @@ function traceInto(w, { storey, walls, openings = [], typeKey = 'ext-2x6', topLe
     for (const q of points) items.push(pt(q[0], q[1]));
     w.setShape(id, [w.rep('foot', 'Annotation', 'GeometricCurveSet', [w.make('IFCGEOMETRICCURVESET', items)])]);
     w.contain(id, st);
-    w.upsertPset(id, UNDERLAY_PSET, [['Source', 'IFCLABEL', String(U.name || '').slice(0, 255)], ['Units', 'IFCLABEL', String(U.units || '')], ['Lines', 'IFCINTEGER', straight.length + curves.length], ['Straight', 'IFCINTEGER', straight.length], ['Points', 'IFCINTEGER', points.length]]);
+    w.upsertPset(id, UNDERLAY_PSET, [['Source', 'IFCLABEL', String(U.name || '').slice(0, 255)], ['Units', 'IFCLABEL', String(U.units || '')], ['Lines', 'IFCINTEGER', straight.length + curves.length], ['Straight', 'IFCINTEGER', straight.length], ['Points', 'IFCINTEGER', points.length], ...(U.detail ? [['Detail', 'IFCTEXT', U.detail]] : [])]);   // MW.657: what Explode drawing needs (drafting-explode.js)
     out.push(id);
   }
   // BK.64: the walls, doors, windows and rooms a program read from a drawing, a PDF or a scan are UNVERIFIED until a person checks them;
@@ -335,7 +336,7 @@ export function readUnderlays(w, cache = null) {
     const ps = w.readPset(id, UNDERLAY_PSET);
     if (!ps) continue;
     const a = w.api.GetLine(w.mid, id, false), P = placementOf(w, a), guid = val(a.GlobalId);
-    const key = [guid, a.Representation?.value, P.x, P.y, P.angle].join(':');
+    const key = [guid, a.Representation?.value, P.x, P.y, P.angle, Number(val(ps.Scale)) || 1].join(':');
     let g = cache?.get(key);
     if (!g) {
       const c = Math.cos(P.angle * Math.PI / 180), s = Math.sin(P.angle * Math.PI / 180), lines = [], points = [];
@@ -358,7 +359,7 @@ export function readUnderlays(w, cache = null) {
       cache?.set(key, g);
     }
     const straight = ps.Straight === undefined || ps.Straight === null ? g.lines.length : Number(val(ps.Straight));
-    out.push({ id, guid, key, storey: so.get(id), name: String(val(a.Name) || ''), source: String(ps.Source || ''), lines: g.lines, points: g.points, straight, place: P });
+    out.push({ id, guid, key, storey: so.get(id), name: String(val(a.Name) || ''), source: String(ps.Source || ''), lines: g.lines, points: g.points, straight, place: P, detail: String(ps.Detail || '') });
   }
   return out;
 }
@@ -373,6 +374,47 @@ export function moveUnderlay(guid, { dx = 0, dy = 0, angle = 0, about = null } =
     w.movePlacement(a.ObjectPlacement.value, round(o[0] + c * rx - s * ry + dx), round(o[1] + s * rx + c * ry + dy), 0, P.angle + angle);
     return { id: null, ids: [] };
   });
+}
+
+/**
+ * MW.757: a drawing under the plan made f.k times as large about the base point (inside a running writer): its placement goes to
+ * its scaled place (its turn stays), its points and what Explode drawing kept are scaled. CadCraft_Underlay Scale is the factor
+ * so far, which also tells a page to read the points again.
+ */
+export function scaleUnderlayIn(w, guid, f) {
+  const id = w.byGuid(guid);
+  if (!id) refuse('model.err.trace.gone');
+  pinGuard(w, id);
+  const a = w.api.GetLine(w.mid, id, false), P = placementOf(w, a), q = f.pt([P.x, P.y]), k = f.k;
+  const ps = w.readPset(id, UNDERLAY_PSET) || {};
+  const points = new Set(), sh = a.Representation?.value ? w.api.GetLine(w.mid, a.Representation.value, false) : null;
+  for (const h of sh?.Representations || []) for (const it of w.api.GetLine(w.mid, h.value, false)?.Items || []) {
+    for (const ch of w.api.GetLine(w.mid, it.value, false)?.Elements || []) {
+      const pl = w.api.GetLine(w.mid, ch.value, false);
+      if (pl?.Coordinates) points.add(ch.value);
+      else for (const ph of pl?.Points || []) points.add(ph.value);
+    }
+  }
+  for (const pid of points) {
+    const line = w.touch(pid);
+    line.Coordinates = line.Coordinates.map((v) => w.T('IFCLENGTHMEASURE', round(Number(val(v)) * k)));
+    w.write(line);
+  }
+  w.movePlacement(a.ObjectPlacement.value, round(q[0]), round(q[1]), 0, P.angle);
+  const rows = [['Scale', 'IFCREAL', round((Number(val(ps.Scale)) || 1) * k, 9)]];
+  if (ps.Detail) {
+    let d = null;
+    try { d = JSON.parse(String(val(ps.Detail))); } catch (e) { d = null; }
+    if (d?.v === 1) {
+      const flat = (list) => list.map((n) => Math.round(n * k * 100) / 100);
+      d.text = (d.text || []).map(([x, y, ...rest]) => [...flat([x, y]), ...rest]);
+      d.hatch = (d.hatch || []).map(([layer, pattern, ...rings]) => [layer, pattern, ...rings.map(flat)]);
+      d.extra = (d.extra || []).map(([layer, pts]) => [layer, flat(pts)]);
+      rows.push(['Detail', 'IFCTEXT', JSON.stringify(d)]);
+    }
+  }
+  w.upsertPset(id, UNDERLAY_PSET, rows);
+  return id;
 }
 
 /** The expressIDs of a model's drawing underlays (cheap: no geometry is read). */

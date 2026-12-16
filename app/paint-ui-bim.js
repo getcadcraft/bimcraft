@@ -14,6 +14,9 @@ import { t } from "./i18n.js";
 import { MATERIALS, CATEGORIES, material, documentMaterials, onMaterialsChanged } from './render/materials.js';
 import { swatchPixels } from './render/three-mats.js';
 import { paintOp, viewerToFileDir, faceAxis } from './paint-bim.js';
+import * as F from './favourite-materials.js';   // MW.687
+import { copyName, starButton, openFavourites, words } from './favourite-materials-ui.js';   // MW.687
+import { materialBackground } from './project-materials.js';
 
 const CSS = `
 .bc-paint { position: absolute; right: .75rem; bottom: .75rem; z-index: 30; width: min(19rem, calc(100% - 1.5rem)); max-height: calc(100% - 1.5rem);
@@ -54,7 +57,8 @@ export function mountPaint(o) {
   let panel = null, current = 'brick-red', busy = false;
   const swatches = [];
   const mark = () => { for (const s of swatches) s.el.setAttribute('aria-checked', String(s.id === current)); };
-  const nameOf = (id) => (!id ? t('paint.off') : material(id)?.cat === 'mine' ? material(id).name : t('render.mat.' + id));
+  const favOf = (id) => (String(id).startsWith('fav:') ? F.list().find((r) => 'fav:' + r.favId === id) : null);   // MW.687
+  const nameOf = (id) => (!id ? t('paint.off') : favOf(id) ? F.nameOfRecord(favOf(id)) : ['mine', 'project'].includes(material(id)?.cat) ? material(id).name : t('render.mat.' + id));
 
   async function paint(keys, axis, why) {
     if (busy || !keys.length) return;
@@ -64,14 +68,17 @@ export function mountPaint(o) {
     if (tg.some((x) => x.editor !== ed)) { o.status(t('paint.other'), true); return; }
     busy = true;
     try {
-      const mat = current;
-      ed.modelChange(paintOp({ ids: tg.map((x) => x.id), mat, axis }), { label: nameOf(mat), verb: t('paint.verb') });
+      const fav = favOf(current);
+      let mat = current;
+      if (mat?.startsWith('fav:') && !fav) throw new Error(t('matfav.err.gone'));
+      ed.modelChange(paintOp({ ids: tg.map((x) => x.id), mat: fav ? null : mat, axis, favourite: fav, copyName, done: (id) => { mat = id; } }), { label: nameOf(current), verb: t('paint.verb') });
+      if (fav) await o.favouriteUsed?.();
       o.afterEdit();
       const what = keys.length === 1 ? o.nameOfKey(keys[0]) : t('paint.n', { n: keys.length });
       await o.rebuild(keys.length === 1 ? keys[0] : null);
       o.status(!mat ? t('paint.done.off', { what }) : axis ? t('paint.done.side', { what, mat: nameOf(mat) }) : t('paint.done', { what, mat: nameOf(mat) }), false, true);
       void why;
-    } catch (e) { console.error(e); o.status(t('paint.failed', { why: e.message || e }), true); } finally { busy = false; }
+    } catch (e) { console.error(e); o.status(t('paint.failed', { why: e.key ? t(e.key, e) : words(e.message || e) }), true); } finally { busy = false; }
   }
 
   function pickAndPaint(x, y) {
@@ -84,6 +91,42 @@ export function mountPaint(o) {
       axis = faceAxis(tg.editor.api, tg.editor.mid, tg.id, viewerToFileDir(hit.face.normal, tg.C, tg.P));
     }
     paint([hit.key], axis, 'click');
+  }
+
+  // MW.687: your favourite materials, first in the palette; a click paints with it, copying it into the project
+  let offFav = null, drawMine = null;
+  const favOfPhoto = (m) => F.list().find((r) => r.kind === 'photo' && r.favId === m.id);
+  function photoStar(m) {
+    const fav = favOfPhoto(m);
+    return starButton(!!fav, m.name, async () => {
+      try {
+        if (fav) await F.remove(fav.favId);
+        else { const rec = o.photo.record(m.id); if (rec) await F.put(F.fromPhotoRecord(rec)); }
+      } catch (e) { o.status(words(e.message), true); }
+    }, { 'data-matfav-star-photo': m.id });
+  }
+  function favouriteSection(sw) {
+    const wrap = el('div', { dataset: { paintFavourites: '' } }), row = el('div', { className: 'bc-paint-row' });
+    const manage = el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { matfavOpen: '' } }, t('matfav.manage'));
+    manage.addEventListener('click', () => openFavourites({ root: o.root, download: o.download }));
+    const render = () => {
+      for (const k of [...swatches]) if (k.fav) swatches.splice(swatches.indexOf(k), 1);
+      row.textContent = '';
+      for (const r of F.list()) {
+        const id = 'fav:' + r.favId, b = sw(id); swatches.pop(); swatches.push({ el: b, id, fav: true });
+        if (r.kind === 'photo') b.style.backgroundImage = 'url(data:image/png;base64,' + r.photo.png + ')';   // i18n-ignore: a data URL
+        else b.style.background = materialBackground({ ...r.material, patternLines: r.pattern?.lines });
+        row.append(b);
+      }
+      if (String(current).startsWith('fav:') && !favOf(current)) current = 'brick-red';
+      mark();
+    };
+    wrap.append(el('p', { className: 'bc-paint-cat' }, t('matfav.title_short')), row, manage);
+    offFav?.();
+    offFav = F.onChange(() => { if (panel) { render(); drawMine?.(); } });
+    render();
+    F.load().then(() => { if (panel) { render(); drawMine?.(); } }).catch(() => {});
+    return wrap;
   }
 
   // 0.8 EG.62: the file's photo materials + "From a photo…" (the photo → a tiling material kept in the IFC; o.photo does the work)
@@ -109,7 +152,7 @@ export function mountPaint(o) {
           try { const name = await o.photo.remove(m.id); if (current === m.id) current = 'brick-red'; o.status(t('paint.photo.removed', { name }), false, true); } catch (e) { o.status(t('paint.photo.bad', { why: e.message || e }), true); } finally { busy = false; }
           mark();
         });
-        list.append(el('div', { className: 'bc-paint-mine' }, b, el('span', {}, m.name), rm));
+        list.append(el('div', { className: 'bc-paint-mine' }, b, el('span', {}, m.name), photoStar(m), rm));
       }
       mark();
     };
@@ -129,6 +172,7 @@ export function mountPaint(o) {
       el('div', { className: 'bc-paint-photo-add' }, add, el('label', {}, t('paint.photo.size'), ' ', size), file));
     offMine?.();
     offMine = onMaterialsChanged(() => { if (panel) render(); });
+    drawMine = render;
     render();
     return wrap;
   }
@@ -146,7 +190,7 @@ export function mountPaint(o) {
     }
     const sw = (id) => {
       const b = el('button', { type: 'button', role: 'radio', className: 'bc-paint-sw' + (id ? '' : ' is-off'), title: nameOf(id), 'aria-label': nameOf(id), 'aria-checked': 'false', dataset: { paintMat: id || 'none' } });
-      if (id) b.style.background = material(id).color;
+      if (id && material(id)) b.style.background = material(id).color;
       b.addEventListener('click', () => {
         current = id; mark();
         const sel = o.selection();
@@ -156,7 +200,7 @@ export function mountPaint(o) {
       swatches.push({ el: b, id });
       return b;
     };
-    body.append(el('div', { className: 'bc-paint-row' }, sw(null)));
+    body.append(el('div', { className: 'bc-paint-row' }, sw(null)), favouriteSection(sw));
     const todo = [];
     for (const cat of CATEGORIES) {
       const list = MATERIALS.filter((m) => m.cat === cat);
@@ -202,6 +246,7 @@ export function mountPaint(o) {
       if (!panel) return;
       panel.remove(); panel = null;
       offMine?.(); offMine = null;
+      offFav?.(); offFav = null; drawMine = null;
       const v = o.viewer();
       if (v && v.measuring?.paint) v.measuring = null;
       document.removeEventListener('keydown', onKey);

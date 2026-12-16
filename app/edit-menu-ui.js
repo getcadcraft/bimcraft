@@ -5,7 +5,7 @@
  * accessors for the variables init() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
 import { KEY_SPAN } from './ifc-model.js';
-import { readClip, libKey, elementText, placementClip, boxFromItem, boxFromEquipment, writeClip, elementsClip, ghostItem, pasteMove, besideSpot, pickStorey } from './clipboard.js';
+import { readClip, libKey, elementText, placementClip, boxFromItem, boxFromEquipment, writeClip, elementsClip, drawnClip, ghostItem, pasteMove, besideSpot, pickStorey } from './clipboard.js';
 import { t } from './i18n.js';
 import { boundsOf } from './ifc-vis.js';
 import { fromViewer } from './ifc-place.js';
@@ -62,6 +62,7 @@ export function mountEditMenu(ctx) {
         if (area && name === 'paste' && ST.picturesUi?.areaWins(c)) return ST.placing ? t('edit.finish.placing') : '';
         if (!c) return t('edit.paste.nothing');
         if (c.kind === 'element') return ctx.NOT_BUILT.element;
+        if (c.kind === 'drawn') return ST.placing ? t('edit.finish.placing') : '';   // MW.813: drawn elements go into any model
         if (c.kind === 'elements') {
           if (c.model !== ST.modelTag) return t('edit.paste.othermodel', { file: c.file || '?' });
           if (!ctx.elementSnaps.has(c.copiedAt)) return t('edit.paste.othertab');
@@ -76,6 +77,7 @@ export function mountEditMenu(ctx) {
         if (!editable().length) return t('edit.refused.spatial');
         return ST.placing ? t('edit.finish.placing') : '';
       case 'copy-levels': return !ifcOpen ? t('edit.need.ifc') : picks().length ? '' : t('copylv.err.none');   // MW.244
+      case 'paste-levels': return !ifcOpen ? t('edit.need.ifc.paste') : c?.kind !== 'drawn' ? t('drawnclip.err.noclip') : ST.placing ? t('edit.finish.placing') : '';   // MW.813
       case 'select-all': return ifcOpen ? '' : t('edit.need.ifc');
       case 'select-none': return ifcOpen && (picks().length || ST.selInfo || ST.selected !== null) ? '' : t('edit.nothing.picked');
       default: return '';
@@ -86,12 +88,15 @@ export function mountEditMenu(ctx) {
     for (const b of ctx.editButtons) {
       const why = whyNot(b.dataset.act);
       b.setAttribute('aria-disabled', why ? 'true' : 'false');
-      b.title = why || (b.getAttribute('role') === 'menuitem' ? ctx.MENU_TITLE[b.dataset.act] || '' : b.dataset.titleDefault);
+      // MW.531: Undo and Redo name the step they act on, and who made it
+      const act = b.dataset.act, step = !why && (act === 'undo' || act === 'redo') ? ST.stepText?.((act === 'undo' ? ST.editor.changes : ST.editor.undone).at(-1)) : '';
+      b.title = why || (b.getAttribute('role') === 'menuitem' ? ctx.MENU_TITLE[act] || '' : step ? `${b.dataset.titleDefault}: ${step}` : b.dataset.titleDefault);
     }
   }
 
   function act(name) {
     if (ST.addons?.runCommand(name)) return;   // 0.5 AO.7: an add-on's command
+    if (name === 'copy' && ST.mode === 'ifc' && ST.editor && copyDrawn()) return;   // MW.813: drawn walls, doors and windows and what goes with them
     if (ST.modelUi?.edit(name)) return;   // drawn walls, doors and windows (model-ui.js): their own delete; copy not yet
     const why = whyNot(name);
     if (name === 'undo') { if (why) status(why); else ctx.undo(); return; }
@@ -110,10 +115,12 @@ export function mountEditMenu(ctx) {
       if (why) { status(why); return; }
       // 0.8 D8.15: a copied area newer than BimCraft's own clip becomes a picture on this level's plan (picture-ui.js)
       if (name === 'paste' && ST.picturesUi?.areaWins(currentClip())) { guard(() => ST.picturesUi.paste({ own: currentClip(), ownOk: false })); return; }
+      if (currentClip()?.kind === 'drawn') { pasteDrawnClip(name === 'paste' ? 'view' : 'place'); return; }
       if (name === 'paste') startPaste(currentClip());
       else guard(() => pasteInPlace(currentClip()));
       return;
     }
+    if (name === 'paste-levels') { if (why) status(why); else pasteDrawnClip('levels'); return; }
     if (name === 'duplicate') {
       if (why) { status(why); return; }
       if (copyPicked(true)) startPaste(ST.clip, true);
@@ -135,6 +142,23 @@ export function mountEditMenu(ctx) {
       return;
     }
     status(why || t('edit.notbuilt'));
+  }
+
+  /** MW.813: Copy of drawn elements keeps their specs, level heights, types and materials (drawn-clip.js), so Paste makes them
+   *  again here or in another model, also in another tab. → false when the pick holds none of them. */
+  function copyDrawn() {
+    let got;
+    try { got = ST.modelUi?.drawnPicked?.(); } catch (e) { console.error(e); status(t('model.err.failed', { why: e.message || e }), true); return true; }
+    if (!got) return false;
+    ST.clip = drawnClip(got.data, { model: ST.modelTag, file: ST.ifcName, now: new Date().toISOString() });
+    const kept = writeClip(ctx.store, ST.clip);
+    syncEdit();
+    status(t('drawnclip.copied', { n: ST.clip.count }) + (got.left ? ' ' + t('drawnclip.left', { n: got.left }) : '') + (kept.stored ? '' : ' ' + t('drawnclip.thistab')));
+    return true;
+  }
+  function pasteDrawnClip(how) {
+    const c = currentClip();
+    if (c?.kind === 'drawn') ST.modelUi?.pasteDrawn?.(c, how, !!c.model && c.model === ST.modelTag);
   }
 
   /** Delete the picked elements (with their parts and openings) — or Cut: copy them first. One undo step. */

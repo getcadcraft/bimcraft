@@ -3,7 +3,7 @@ title: Dimensions and notes on the plan
 summary: Dimension between any two points, in a chain or around an angle, put a spot level on the plan, and write text with an arrow. Each one remembers what it was picked on and follows it when that moves.
 section: tasks
 order: 28
-keywords: dimension, dimension between two points, aligned dimension, horizontal dimension, vertical dimension, chain, chained dimension, continuous dimension, dimension this wall, angle, angular dimension, spot level, spot height, level mark, text, note, leader, arrow, annotate, dim, dimchain, dimangle, spot, text, leader, grid line, column centre, window edge, door edge, wall face, column center
+keywords: dimension, dimension between two points, aligned dimension, horizontal dimension, vertical dimension, chain, chained dimension, continuous dimension, dimension this wall, angle, angular dimension, spot level, spot height, level mark, text, note, leader, arrow, annotate, dim, dimchain, dimangle, spot, text, leader, note frame, frame, box, pill, insert field, field code, autotext, grid line, column centre, window edge, door edge, wall face, column center
 ---
 
 ## What you'll do
@@ -27,6 +27,14 @@ A plain rectangle of walls shows no dimensions. Click one wall and its length an
 3. Click where the dimension line goes.
 
 {{ui:Horizontal}} and {{ui:Vertical}} measure along the project's X and Y, also in a [turned plan view](topic:views-and-sheets); the text always reads from the bottom or the right.
+
+## Both faces of a layered wall
+
+A wall made of layers (cladding, a structural core, a lining) has more faces than the two you see. While you pick a point with {{ui:Dimension}} or {{ui:Chained dimension}}, or an end of a {{ui:Reference dimension}}, put the pointer on the wall and press {{key:Tab}}: it steps through the faces of that wall, from the outside to the inside: the outside finish face, any layer face in between, the core face on the outside, the core face on the inside, the inside finish face, then the wall's center line and the core center line. {{key:Shift+Tab}} goes back. The face it is on is drawn along the whole wall, named at the pointer ("Core face: interior"), and the status line says which one it is ("face 3 of 6"). Click to take it.
+
+To measure the structural core, pick the exterior core face with the first click and the interior core face with the second: a 100 mm frame reads 100, whatever the cladding and lining add. Without {{key:Tab}} nothing changes: the pointer still takes the face nearest to it, or the one fixed in {{ui:Measure to}}.
+
+Each end keeps the wall and the face it was picked on (not a spot on the screen), like every other end, so the dimension follows when the wall moves or its type changes thickness: make the frame 140 mm in {{ui:Wall assemblies}} and the figure reads 140. A layer face names a boundary by its place in the type; if you later change the type so that boundary no longer exists, the dimension shows no number until you rebind it or undo. In a section or elevation the faces are not offered yet: these tools work on floor plans, ceiling plans and callouts.
 
 ## Chained dimension
 
@@ -62,7 +70,26 @@ While a drawing mixes units, {{ui:Properties}} says "This drawing shows dimensio
 
 ## A frame and fields in a note
 
-Select a note: **Frame** gives it a box, circle, hexagon or pill round its text (none by default). **Insert field** puts a field code into the text where the caret is. Write codes like `{name}`, `{type}`, `{mark}`, `{level}`, `{width}`, `{height}`, `{thickness}` or `{p:Pset.Name}`; a note with a leader fills them from the door, window, wall or column it points at, and follows when that element changes. A dash stands for a field that is empty, unknown, or a note that points at nothing. The text you typed, with the codes, is what is kept; the filled text is what is drawn, put on sheets and exported (PDF, DXF). A note pointing into a linked model is not filled yet.
+Pick a note with {{ui:Select}}; both choices are in {{ui:Properties}}.
+
+- {{ui:Frame}} draws a box, circle, hexagon or pill round the text. It starts as {{ui:None}}.
+- {{ui:Insert field}} puts a field code into the text where the caret is. A code is replaced on the drawing by a value read from the element the note's arrow points at.
+
+| Code | What it shows | Filled from |
+|---|---|---|
+| `{name}`, `{type}`, `{mark}`, `{level}` | the element's name, type, mark and level | doors, windows, walls, columns |
+| `{width}` | the width | doors, windows, columns |
+| `{height}` | the height | doors, windows, walls, columns |
+| `{thickness}` | the thickness | walls |
+| `{p:Pset.Name}` | a property: put the property set's name, a dot and the property's name. Type this one yourself. | an element that has the property |
+
+For example, to label a door:
+
+1. Choose {{ui:Leader}}, click the door, then click where the text should start.
+2. Write `Door {mark} – {width}` and confirm. The plan shows the door's mark and width.
+3. Change the door's width: the note changes with it.
+
+Lengths are written in the drawing's units. A dash stands for a field that has no value, a code that is not known, or a note that points at nothing. The text you typed, codes and all, is what is kept; the filled text is what is drawn, put on sheets and written to PDF, DXF and DWG. A note pointing into a linked model is not filled yet. Long text makes the frame grow; try a very long value on your sheet before you send it.
 
 ## Change one
 
@@ -70,4 +97,4 @@ Click it with {{ui:Select}}. {{ui:Properties}} shows the figure, the line offset
 
 ## Not built
 
-Dimension styles beyond what is here (arrows instead of ticks, fonts), radius and arc-length dimensions (they need an arc to measure and a place to put the figure; the plan has no arc element but the curved wall), and editing a figure to move the walls (use {{ui:Reference dimension}} for that: see [Wall assemblies and reference dimensions](topic:wall-assemblies)). The older {{ui:Reference dimension}} tool still works and old files read as before.
+Dimension styles beyond what is here (arrows instead of ticks, fonts), radius and arc-length dimensions (they need an arc to measure and a place to put the figure; the plan has no arc element but the curved wall), and editing a figure to move the walls (use {{ui:Reference dimension}} for that: see [Wall assemblies and reference dimensions](topic:wall-assemblies)). The older {{ui:Reference dimension}} tool still works and old files read as before. It is also the one that measures to a grid line, a column, a door or window or a wall end, locks a distance and makes a chain of spaces equal (EQ): see [Make and change walls](topic:wall-tools#lock-a-dimension-to-a-grid-line-column-door-or-window).

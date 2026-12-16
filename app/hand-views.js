@@ -10,6 +10,7 @@ import { readCallouts, readTemplates, readPlanViews } from './views-model.js';
 import { readCopies, annotationKey } from './view-copies.js';
 import { readLevels } from './model-levels.js';
 import { drawnHand } from './hand-lines.js';
+import { followedAll, readKindTemplates, sets } from './kind-template-store.js';   // MW.289
 
 export function handContext(w) {
   const get = (fn, none) => { try { return fn(w) || none; } catch (e) { return none; } };
@@ -17,13 +18,16 @@ export function handContext(w) {
   const planViews = get(readPlanViews, new Map()), levels = get(readLevels, []);
   const copyOf = (key) => { const m = /^callout:(.+)$/.exec(key || ''); return m ? copies.find((c) => c.id === m[1]) : null; };
   const alias = (key) => { const c = copyOf(key); return c ? annotationKey(copies, c.id) : key; };
+  const byKey = get(followedAll, new Map()), kinds = get(readKindTemplates, []).filter((t) => t.settings.hand).map((t) => ({ name: t.name, hand: t.settings.hand }));
   const templateOf = (key) => {
+    const f = byKey.get(key);
+    if (f) return sets(f, 'hand') ? f.name : '';
     const c = copyOf(key);
     if (c) return c.range?.template || '';
     const m = /^plan:(.+)$/.exec(key || ''), lv = m && levels.find((l) => l.guid === m[1]);
     return (lv && planViews.get(lv.id)?.template) || '';
   };
-  const ctx = { hands, callouts, templates, templateOf, alias, isCallout: (key) => callouts.some((c) => 'callout:' + c.id === key) };
+  const ctx = { hands, callouts, templates: [...templates, ...kinds], templateOf, alias, isCallout: (key) => callouts.some((c) => 'callout:' + c.id === key) };
   ctx.any = () => [...hands.values(), ...templates.map((t) => t.hand)].some((h) => drawnHand(h));
   return ctx;
 }

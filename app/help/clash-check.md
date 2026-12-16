@@ -41,6 +41,19 @@ Every run is saved with the file and shows, for each clash, whether it is {{ui:N
 - {{ui:Approve this clash}} (under the open result) marks it accepted as it is. It stays approved in the next runs, and the approval is saved in the file. {{ui:Take approval back}} undoes it.
 - Close the file and open it again: the last run is listed again, and a new run is compared with it.
 
+## What a run checked
+
+Every run keeps a record with the saved result, so "0 clashes" can be read for what it is. A strip at the head of the results says it in one line: the size of set A against set B, the number of rules, and how many elements were left out.
+
+- Click the line to open the full record: when the check ran and who ran it, the model files with their size and date, both sets as they were defined, the rule set and each rule with its tolerance, the levels covered, the elements left out by reason, the pairs compared and the clashes found.
+- {{ui:Pin}} keeps the record open while you go through the clashes and change tabs. {{ui:Unpin}} lets it close again. The pin is kept for each model until you close the browser tab.
+- Under {{ui:Left out}}, click a reason to select those elements: in neither set, or a pair a rule left out. Elements with no shape cannot be shown, so their names are listed.
+- {{ui:Changed}} lines show what differs from the run before: a set that lost more than a tenth of its elements or is defined differently, a rule added, removed or given another tolerance, and a model file that changed.
+- {{ui:Save record}} writes the record as a CSV file.
+- An issue made from the result says which run it came from.
+
+The record lists elements that the two sets did not reach. Hiding elements in the view does not take them out of a check. To check one level only, choose a set that holds only that level, for example a saved search set. A result saved by an earlier version shows {{ui:No record (made by an earlier version)}}.
+
 ## Group clashes
 
 Several clashes with one cause can be handled as one group. A group has a name, a status (open, in review, approved, resolved) and a count.

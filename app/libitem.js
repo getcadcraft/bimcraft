@@ -71,6 +71,20 @@ export const MESSAGES = {
   'libitem.cat.electrical.equipment': 'Electrical equipment',
   'libitem.cat.mechanical.equipment': 'Mechanical equipment',
   'libitem.cat.appliances.residential': 'Residential appliances',
+  'libitem.cat.mechanical.parts': 'Mechanical parts',
+  'libitem.cat.structural.steel': 'Structural steel',
+  'libitem.cat.materials.brick': 'Brick',
+  'libitem.cat.materials.wood': 'Wood',
+  'libitem.cat.materials.stone': 'Stone',
+  'libitem.cat.materials.tile': 'Tile',
+  'libitem.cat.materials.concrete': 'Concrete',
+  'libitem.cat.materials.plaster': 'Plaster',
+  'libitem.cat.materials.metal': 'Metal',
+  'libitem.cat.materials.roofing': 'Roofing',
+  'libitem.cat.materials.fabric': 'Fabric',
+  'libitem.cat.materials.ground': 'Ground',
+  'libitem.cat.materials.other': 'Other materials',
+  'libitem.cat.components.electronic': 'Electronic components',
   'libitem.cat.medical.patientcare': 'Patient care',
   'libitem.cat.medical.surgical': 'Surgical',
   'libitem.cat.medical.imaging': 'Imaging and diagnostics',
@@ -602,9 +616,9 @@ const VARIANT_ID_RE = /^[A-Za-z0-9_.-]{1,60}$/;
 export const LICENSES = ['CC0-1.0', 'CC-BY-4.0', 'CC-BY-3.0', 'CC-BY-SA-4.0', 'MAKER-TERMS', 'TEAM-ONLY', 'PRIVATE'];   // PRIVATE (PO.1): a private object in My objects; the server sets it, nobody chooses it
 export const LIMITS = { bytes: 8 * 1024 * 1024, triangles: 200000, entities: 50000, text: 500, coord: 1e7 };
 /** Length units → mm. */
-export const UNIT_MM = { mm: 1, cm: 10, dm: 100, m: 1000, km: 1e6, in: 25.4, ft: 304.8, yd: 914.4, mi: 1609344, mil: 0.0254, um: 0.001 };
+export const UNIT_MM = { mm: 1, cm: 10, dm: 100, m: 1000, km: 1e6, in: 25.4, ft: 304.8, yd: 914.4, mi: 1609344, mil: 0.0254, um: 0.001, usft: 1200000 / 3937 };
 /** DWG INSUNITS → UNIT_MM key ('' = unitless). */
-const INSUNITS = { 0: '', 1: 'in', 2: 'ft', 3: 'mi', 4: 'mm', 5: 'cm', 6: 'm', 7: 'km', 9: 'mil', 10: 'yd', 13: 'um', 14: 'dm' };
+const INSUNITS = { 0: '', 1: 'in', 2: 'ft', 3: 'mi', 4: 'mm', 5: 'cm', 6: 'm', 7: 'km', 9: 'mil', 10: 'yd', 13: 'um', 14: 'dm', 21: 'usft' };
 
 const ELEC_KEYS = ['volts', 'phase', 'amps', 'kw', 'hp', 'hz', 'plug', 'nema', 'direct'];
 const PLUMB_KEYS = ['cw', 'hw', 'dd', 'id', 'gas'];

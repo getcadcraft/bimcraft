@@ -66,6 +66,8 @@ A barrel roof gets a gutter along each of its two long eaves, and a mansard roof
 
 When the roof has a type, **Keep on the roof type** saves the gutter shape, width, fall and downpipe settings with the type. New roofs of that type start with them; roofs already drawn keep their own, and you can change any roof on its own afterwards. The picked eaves and placed outlets belong to one roof and are not kept on the type.
 
+An assistant or script can put the same gutters on a roof it adds: see [assistants](topic:assistants). It sets the gutter shape, width, fall and downpipe, and the level the downpipes end at; picking eaves and placing outlets stay in Properties.
+
 ### Schedule
 
 The **Gutters and downpipes** schedule lists each roof that has them: its level, the gutter shape, the length of gutter, the outlets, the number and length of downpipes and where they end, with the totals. A click on a row picks the roof.
@@ -76,14 +78,14 @@ Not built yet: hip corners that are not square have not been tried, and a barrel
 
 ## Glazing on a pitched roof
 
-Tick **Glazing on planes** in the Properties of a pitched or mansard roof to make its planes panes between bars instead of tiles. **Glazed planes** is **All planes** or one plane; the others stay tiled. Type the **Bars along** and **Bars across** spacing (centre to centre), the **Bar width** and the **Bar depth**. Panes are cut to the shape of each plane, so a hip end gets smaller panes at its slanted edges. Each pane is a plate and the bars are one member of the roof; they are in the file and come back when it is opened. A plane that would need more than 400 panes is left tiled.
+Tick **Glazing on planes** in the Properties of a pitched or mansard roof to make its planes panes between bars instead of tiles. **Glazed planes** is **All planes** or **Planes I tick**: a tick for each pitched plane, as many as you like (at least one stays ticked); the planes left unticked stay tiled. Type the **Bars along** and **Bars across** spacing (centre to centre), the **Bar width** and the **Bar depth**. Panes are cut to the shape of each plane, so a hip end gets smaller panes at its slanted edges. Each pane is a plate and the bars are one member of the roof; they are in the file and come back when it is opened. A plane that would need more than 400 panes is left tiled.
 
 ## Barrel roof
 
 An arched roof over a building whose outline is a rectangle.
 
 1. Click {{ui:Roof}}. In the options row set **Shape** to **Barrel** and type the **Rise** (the height of the crown above the top of the walls, for example `1.5 m`).
-2. Type the **Overhang**: on a barrel it is the overhang at the two ends and along both eaves. At each eave the arch goes on past the wall line along its own tangent, so it runs out and a little down. A half round has a vertical tangent, so it has the end overhang only, and so has a glazed barrel.
+2. Type the **Overhang**: on a barrel it is the overhang at the two ends and along both eaves. At each eave the arch goes on past the wall line along its own tangent, so it runs out and a little down. A half round has a vertical tangent, so it has the end overhang only. A glazed barrel gets the eave overhang too: one flat pane each side of the arch, along the tangent, between the same bars.
 3. Point inside the building and click.
 
 The arch spans the short side and runs along the long one. A rise of half the span is a half round; more than that is refused, because the roof would overhang the walls. Pick the roof and **Properties** gives the **Radius** worked out from the rise, the **Arch length** and the true **Area**, which is the arch length times the length. Type a **Set the radius** value to drive the rise from the radius instead, or choose **The short sides** under **Arch springs from** to run the barrel across the building the other way. The two end walls are filled up to the curve, and a wall you attach to the roof follows the curve too. Any outline that is not a rectangle is refused, with a message that says so.

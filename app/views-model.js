@@ -1,4 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+import { sunFrame } from './sun-shadows-study.js';   // MW.320
+import { cleanRegions, parseRegions, serializeRegions, regionProblem } from './plan-regions.js';   // MW.685
 import { PLAN_DETAILS } from './wall-plan-graphics.js';
 import { cleanStairSettings, STAIR_SETTINGS } from './stair-plan-graphics.js';   // MW.81: how stairs are drawn in the view
 /**
@@ -46,7 +48,7 @@ import { cleanStairSettings, STAIR_SETTINGS } from './stair-plan-graphics.js';  
 import { op } from './model-ops.js';
 import { cleanPhaseView } from './phase-scene.js';   // 0.14 MW.548
 import { sheetOrder, cleanSheetOrder, ORDER_ROW } from './sheet-order.js';   // MW.269: the project's sheet order
-import { cleanTurn, northOfAngle, northAngle } from './plan-turn.js';   // MW.246: a view turned on the page
+import { cleanTurn, northOfAngle, northAngle, normDeg } from './plan-turn.js';   // MW.246: a view turned on the page
 import { cleanPositions, MAX_POSITIONS } from './sheet-positions.js';   // MW.298: saved places for the views on a sheet
 import { cleanSheetNotes } from './sheet-notes.js';   // 0.10 BK.157
 import { cleanClouds, cleanCloudShow, cleanMarks } from './sheet-marks.js';   // MW.318: revision clouds and sheet marks
@@ -59,13 +61,15 @@ import { removeDraftingInViews } from './drafting.js';   // 0.6 DC.117 (d): a ca
 import { setHandIn } from './pens.js';
 import { parseDisplay, serializeDisplay, templateDisplay, cleanDisplay } from './view-display.js';   // MW.486
 import { normHand } from './hand-lines.js';   // MW.69: a template can set the view's line style
+import { copyFiltersIn, setFiltersIn, tplKey, readViewFilters } from './view-filters.js';   // MW.876: a plan template carries filters
+import { followedAll, sets, KIND_PSET } from './kind-template-store.js';   // MW.289: ceiling plans follow a template of their own kind
 
 export const PLANVIEW_PSET = 'CadCraft_PlanView', TEMPLATES_PSET = 'CadCraft_ViewTemplates', SHEETS_PSET = 'CadCraft_Sheets';
 export const RANGE_DEFAULTS = { cut: 1200, top: 0, bottom: 0, depth: 50, scale: 0, detail: 'coarse', stairs: STAIR_SETTINGS };
 export const CEILINGPLAN_PSET = 'CadCraft_CeilingPlan';
 export const RCP_DEFAULTS = { cut: 2300, top: 0, bottom: 0, depth: 0, scale: 0, detail: 'coarse' };   // 0.6 DC.117: looks up from 2300 mm (about 7'-6")
 const PSET_OF = { plan: PLANVIEW_PSET, rcp: CEILINGPLAN_PSET };
-export const SHEET_KINDS = ['plan', 'rcp', 'callout', 'drafting', 'elevation', 'section', 'schedule'];
+export const SHEET_KINDS = ['plan', 'rcp', 'callout', 'drafting', 'elevation', 'section', 'schedule', 'view3d', 'unrolled'];   // 0.14 MW.353: view3d = a saved 3D view by name, with its box w × h in mm; an older reader skips it
 export const CALLOUTS_PSET = 'CadCraft_CalloutViews';   // 0.6 DC.117 (c)
 const refuse = (key) => { throw Object.assign(new Error(key), { key }); };
 const project = (w) => ids(w.api, w.mid, 'IFCPROJECT')[0];
@@ -105,7 +109,15 @@ export function readPlanViews(w, kind = 'plan') {
       stairs: readStairSettings(ps), display: parseDisplay(ps.Display),   // MW.486
       designChoice: parseChoice(ps.DesignOptions),   // MW.286: a set's option this view shows (default: the primary)
       ...cleanTurn({ turnBy: String(ps.TurnBy || ''), turnDeg: fin(ps.Turn, 0) }),   // MW.246: a file from before has neither: as modeled
+      regions: parseRegions(ps.Regions),   // MW.685: plan regions, their outlines and heights in mm
     });
+  }
+  if (kind === 'rcp') {   // MW.289: a ceiling plan that follows a template is listed with it, whether or not it has settings of its own
+    const by = followedAll(w);
+    if (by.size) for (const l of readLevels(w)) {
+      const t = by.get('rcp:' + l.guid);
+      if (t) out.set(l.id, { ...(out.get(l.id) || { level: l.guid, kind, ...RCP_DEFAULTS, hiddenClasses: [], hiddenGuids: [], template: '', crop: null, underlay: '' }), follow: t });
+    }
   }
   return out;
 }
@@ -133,18 +145,23 @@ export function setTrueNorth(deg) {
     return { id: project(w), ids: [] };
   });
 }
+/** MW.697: a floor plan template's record (untrusted, the file's or a standards file's) held to what a template may carry. */
+export function cleanPlanTemplate(name, t) {
+  return { name, cut: fin(t.cut, RANGE_DEFAULTS.cut), top: fin(t.top, 0), bottom: fin(t.bottom, 0), depth: fin(t.depth, RANGE_DEFAULTS.depth), hidden: Array.isArray(t.hidden) ? t.hidden.filter((c) => /^Ifc\w+$/.test(c)) : [], scale: scaleOf(t.scale), detail: PLAN_DETAILS.includes(t.detail) ? t.detail : 'coarse', stairs: cleanStairSettings(t.stairs), display: templateDisplay(cleanDisplay(t.display)), ...cleanTurn(t), ...phaseOf(t), ...(normHand(t.hand) ? { hand: normHand(t.hand) } : {}) };
+}
 export function readTemplates(w) {
   const pj = project(w), ps = pj === undefined ? null : w.readPset(pj, TEMPLATES_PSET), out = [];
   for (const [name, v] of Object.entries(ps || {})) {
     const t = json(v);
     if (!t) continue;
-    out.push({ name, cut: fin(t.cut, RANGE_DEFAULTS.cut), top: fin(t.top, 0), bottom: fin(t.bottom, 0), depth: fin(t.depth, RANGE_DEFAULTS.depth), hidden: Array.isArray(t.hidden) ? t.hidden.filter((c) => /^Ifc\w+$/.test(c)) : [], scale: scaleOf(t.scale), detail: PLAN_DETAILS.includes(t.detail) ? t.detail : 'coarse', stairs: cleanStairSettings(t.stairs), display: templateDisplay(cleanDisplay(t.display)), ...cleanTurn(t), ...phaseOf(t), ...(normHand(t.hand) ? { hand: normHand(t.hand) } : {}) });
+    out.push(cleanPlanTemplate(name, t));
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
 /** 0.9 D8.15: a placed view's scale ratio — any number (1:2.5, 1:64), 0 = the view's own / the one that fits. */
 /** 0.14 MW.548: a placed view's phase view (Everything is not written, so an older reader sees the view it always did) and its Other phases pale switch; read data is untrusted: an unknown phase is Everything. */
 const phaseOf = (x) => { const m = cleanPhaseView(x?.phase); return { ...(m !== 'all' ? { phase: m } : {}), ...(x?.pale === true && m !== 'all' ? { pale: true } : {}) }; };
+const sunOf = (x) => (sunFrame(x?.sun) ? { sun: String(x.sun) } : {});   // MW.320
 const ratioOf = (v) => { const r = fin(v, 0); return r > 0 ? Math.min(100000, Math.round(r * 1000) / 1000) : 0; };
 /** MW.222: a sheet's own notes, symbol legend and keynote wrap: only what the file holds, so an older sheet reads as it did. */
 const sheetExtras = (s) => {
@@ -238,13 +255,15 @@ export function deleteNoteSet(id) {
     return { id: pj, ids: [] };
   });
 }
+/** 0.14 MW.353: a placed 3D view's box, mm; other kinds have none. */
+const boxOf = (x) => (x.kind === 'view3d' ? { w: round(Math.min(2000, Math.max(20, fin(x.w, 160))), 2), h: round(Math.min(2000, Math.max(20, fin(x.h, 110))), 2) } : {});
 export function readSheets(w) {
   const pj = project(w), ps = pj === undefined ? null : w.readPset(pj, SHEETS_PSET), out = [];
   for (const [id, v] of Object.entries(ps || {})) {
     const s = json(v);
     if (!s || !/^sheet-\d+$/.test(id)) continue;
     out.push({ id, number: String(s.number || '').slice(0, 20), title: String(s.title || '').slice(0, 120), paper: String(s.paper || ''),
-      views: (Array.isArray(s.views) ? s.views : []).filter((x) => SHEET_KINDS.includes(x.kind) && typeof x.ref === 'string').map((x) => ({ kind: x.kind, ref: x.ref.slice(0, 64), x: fin(x.x, 0), y: fin(x.y, 0), ratio: ratioOf(x.ratio), ...(x.locked === true ? { locked: true } : {}), ...phaseOf(x) })),   // MW.298: a locked view
+      views: (Array.isArray(s.views) ? s.views : []).filter((x) => SHEET_KINDS.includes(x.kind) && typeof x.ref === 'string').map((x) => ({ kind: x.kind, ref: x.ref.slice(0, x.kind === 'view3d' ? 80 : 64), x: fin(x.x, 0), y: fin(x.y, 0), ratio: ratioOf(x.ratio), ...(x.locked === true ? { locked: true } : {}), ...placedTurn(x), ...phaseOf(x), ...sunOf(x), ...boxOf(x) })),   // MW.298: a locked view; MW.669: its turn; MW.320: a study frame's sun time
       // 0.9 SU.1123: the sheet's title block (sheet-formats.js: 'strip', 'side' or a model's own 'titleblock-<n>') and its field words
       titleBlock: /^(strip|side|titleblock-\d+)$/.test(String(s.titleBlock || '')) ? s.titleBlock : '',
       fields: Object.fromEntries(Object.entries(s.fields && typeof s.fields === 'object' ? s.fields : {}).slice(0, 30).map(([k, v]) => [String(k).slice(0, 52), String(v ?? '').slice(0, 120)]).filter(([k, v]) => (/^[a-z0-9-]+$/.test(k) || /^@[a-z0-9]+\.[a-z0-9]+$/.test(k)) && v)),
@@ -310,7 +329,7 @@ export function placedViewTarget(sheet, placedId) {
   if (!v || typeof v.ref !== 'string' || !v.ref) return { kind: null, key: null, why: 'none' };
   const sides = ['north', 'east', 'south', 'west'];
   switch (v.kind) {
-    case 'plan': case 'rcp': case 'callout': case 'drafting': return { kind: v.kind, key: v.kind + ':' + v.ref, why: '' };
+    case 'plan': case 'rcp': case 'callout': case 'drafting': case 'unrolled': return { kind: v.kind, key: v.kind + ':' + v.ref, why: '' };
     case 'section': return /^callout-\d+$/.test(v.ref) ? { kind: null, key: null, why: 'copy' } : { kind: 'section', key: 'section:' + v.ref, why: '' };   // a copy's own id is not a section line
     case 'elevation': return sides.includes(v.ref) ? { kind: 'elevation', key: 'elevation:' + v.ref, why: '' } : /^callout-\d+$/.test(v.ref) ? { kind: null, key: null, why: 'copy' } : { kind: 'elevation', key: 'section:' + v.ref, why: '' };
     case '3d': return { kind: '3d', key: '3d:' + v.ref, why: '' };
@@ -326,8 +345,18 @@ export function sheetsOfView(model, viewKey) {
   return out;
 }
 
+/** MW.669: a placed view's own turn on its sheet (degrees, counter-clockwise; absent = 0, as in a file from before). A schedule is not turned. */
+export function placedTurn(v) { const d = v && v.kind !== 'schedule' ? normDeg(v.turn || 0) : 0; return d ? { turn: d } : {}; }
+/** MW.669: where a view is placed: { n: its place among that sheet's views (from 1), sheet: the sheet's number or title } on the first sheet that
+ *  holds it, else null. sheets: read sheets; viewKey as placedViewTarget gives it ('callout:<id>', 'section:<guid>', 'elevation:north'). */
+export function sheetRefOf(sheets, viewKey) {
+  const on = sheetsOfView(sheets, viewKey)[0];
+  return on ? { n: on.placedId + 1, sheet: on.number || on.name } : null;
+}
+
 export function effectiveView(view, templates, levelHeight = 3000, kind = view?.kind || 'plan') {
   const t = view?.template && kind !== 'rcp' ? templates.find((x) => x.name === view.template) : null;
+  if (kind === 'rcp' && view?.follow) return followedCeiling(view, levelHeight);   // MW.289
   const D = kind === 'rcp' ? RCP_DEFAULTS : RANGE_DEFAULTS;
   const src = t || view || D;
   const top = (src.top || 0) > 0 ? src.top : levelHeight;
@@ -336,16 +365,43 @@ export function effectiveView(view, templates, levelHeight = 3000, kind = view?.
     crop: view?.crop || null, underlay: view?.underlay || '', ...(t ? phaseOf(t) : {}),   // 0.14 MW.548: a template carries the phase view
     display: cleanDisplay(t ? { byElement: view?.display?.byElement, byCategory: t.display?.byCategory } : view?.display),   // MW.486: categories by the template, elements the view's own
     hiddenClasses: new Set(t ? t.hidden : view?.hiddenClasses || []), hiddenGuids: new Set(view?.hiddenGuids || []), template: t ? t.name : '', designChoice: view?.designChoice || {},
+    regions: cleanRegions(view?.regions),   // MW.685: the view's own, never a template's
   };
 }
-function checkRange(r, levelHeight = 1e9) {
+/** MW.289: a ceiling plan that follows a template: the template's keys, the view's own hidden elements, crop and picked elements. */
+function followedCeiling(view, levelHeight) {
+  const { follow: t, ...own } = view, s = t.settings;
+  const e = effectiveView({ ...own, cut: s.cut, top: s.top, scale: s.scale, detail: s.detail, hiddenClasses: s.hidden, display: { byElement: own.display?.byElement, byCategory: s.display.byCategory }, underlay: s.underlay === own.level ? '' : s.underlay, ...(sets(t, 'turn') ? s.turn : {}) }, [], levelHeight, 'rcp');
+  return { ...e, template: t.name };
+}
+export function checkRange(r, levelHeight = 1e9) {
   const top = r.top > 0 ? r.top : levelHeight;
   if (!(r.bottom <= r.cut && r.cut <= top) || !(r.depth >= 0)) refuse('model.err.vr.order');
 }
 
+export { writePlanView };   // MW.289: written inside another op (kind-templates.js)
 export function setPlanView(levelGuid, ch, kind = 'plan') {
   const c = { ...ch };
+  return op((w) => writePlanView(w, levelGuid, c, kind));
+}
+/** MW.685: add copies of plan regions to the floor plans of other levels, in one undo step (heights stay above each level's floor). */
+export function copyPlanRegions(regions, levelGuids) {
+  const add = cleanRegions(regions), to = [...levelGuids];
   return op((w) => {
+    let done = null;
+    for (const guid of to) {
+      const L = readLevels(w).find((l) => l.guid === guid);
+      if (!L) refuse('model.err.nolevel');
+      const have = readPlanViews(w).get(L.id)?.regions || [];
+      let n = 1;
+      const next = () => { while (have.some((r) => r.id === 'r' + n)) n++; return 'r' + n++; };
+      done = writePlanView(w, guid, { regions: [...have, ...add.map((r) => ({ ...r, id: next() }))] }, 'plan');
+    }
+    if (!done) refuse('model.err.nolevel');
+    return done;
+  });
+}
+function writePlanView(w, levelGuid, c, kind) {
     const L = readLevels(w).find((l) => l.guid === levelGuid);
     if (!L) refuse('model.err.nolevel');
     const cur = readPlanViews(w, kind).get(L.id) || { ...(kind === 'rcp' ? RCP_DEFAULTS : RANGE_DEFAULTS), hiddenClasses: [], hiddenGuids: [], template: '', crop: null, underlay: '' };
@@ -354,6 +410,7 @@ export function setPlanView(levelGuid, ch, kind = 'plan') {
     if (c.template && !readTemplates(w).some((t) => t.name === c.template)) refuse('model.err.vr.template');
     if (kind === 'rcp' && !(nv.cut > 0)) refuse('model.err.vr.order');
     checkRange(nv, L.height);
+    if (c.regions !== undefined && (c.regions.length !== cleanRegions(c.regions).length || c.regions.some((r) => regionProblem(r, L.height)))) refuse('model.err.pr.bad');   // MW.685
     if (!PLAN_DETAILS.includes(nv.detail)) refuse('model.err.vr.detail');
     if (c.stairs !== undefined && !(c.stairs && typeof c.stairs === 'object')) refuse('model.err.vr.detail');
     nv.stairs = cleanStairSettings({ ...cur.stairs, ...(c.stairs || {}) });
@@ -369,9 +426,9 @@ export function setPlanView(levelGuid, ch, kind = 'plan') {
       ['Underlay', 'IFCLABEL', nv.underlay || ''], ['Detail', 'IFCLABEL', nv.detail], ...stairRows(nv.stairs), ['Display', 'IFCTEXT', serializeDisplay(nv.display)],
       ...(nv.turnBy || cur.turnBy ? turnRows(nv) : []),
       ...(Object.keys(nv.designChoice || {}).length || Object.keys(cur.designChoice || {}).length ? [['DesignOptions', 'IFCTEXT', JSON.stringify(parseChoice(JSON.stringify(nv.designChoice || {})))]] : []),   // MW.286
+      ...(nv.regions?.length || cur.regions?.length ? [['Regions', 'IFCTEXT', serializeRegions(nv.regions)]] : []),   // MW.685
     ]);
     return { id: L.id, ids: [] };
-  });
 }
 
 export function saveTemplate(t, oldName = null) {
@@ -381,6 +438,7 @@ export function saveTemplate(t, oldName = null) {
     if (!T.name) refuse('model.err.vr.name');
     const all = readTemplates(w);
     if (all.some((x) => x.name === T.name && x.name !== oldName)) refuse('model.err.vr.name');
+    if (w.readPset(project(w), KIND_PSET)?.[T.name]) refuse('model.err.vr.name');   // MW.289: one name, one template, whatever its kind
     checkRange({ cut: fin(T.cut, 1200), top: fin(T.top, 0), bottom: fin(T.bottom, 0), depth: fin(T.depth, 50) });
     const pj = project(w);
     const rows = [[T.name, 'IFCTEXT', JSON.stringify({ cut: fin(T.cut, 1200), top: fin(T.top, 0), bottom: fin(T.bottom, 0), depth: fin(T.depth, 50), hidden: (T.hidden || []).filter((c) => /^Ifc\w+$/.test(c)), scale: scaleOf(T.scale), detail: T.detail || 'coarse', stairs: cleanStairSettings(T.stairs), ...(serializeDisplay(templateDisplay(T.display)) ? { display: templateDisplay(T.display) } : {}), ...(cleanTurn(T).turnBy ? cleanTurn(T) : {}), ...phaseOf(T), ...(normHand(T.hand) ? { hand: normHand(T.hand) } : {}) })]];
@@ -388,6 +446,8 @@ export function saveTemplate(t, oldName = null) {
       rows.push([oldName, 'IFCTEXT', '']);
       // views that used the old name follow the new one
       for (const [lid, v] of readPlanViews(w)) if (v.template === oldName) w.upsertPset(lid, PLANVIEW_PSET, [['Template', 'IFCLABEL', T.name]]);
+      const fl = readViewFilters(w).get(tplKey(oldName));   // MW.876: its filters go with the name
+      if (fl) { setFiltersIn(w, tplKey(T.name), fl); setFiltersIn(w, tplKey(oldName), null); }
     }
     w.upsertPset(pj, TEMPLATES_PSET, rows);
     return { id: pj, ids: [] };
@@ -403,7 +463,9 @@ export function deleteTemplate(name) {
       w.upsertPset(lid, PLANVIEW_PSET, [['Cut', 'IFCLENGTHMEASURE', round(w.u(t.cut))], ['Top', 'IFCLENGTHMEASURE', round(w.u(t.top))], ['Bottom', 'IFCLENGTHMEASURE', round(w.u(t.bottom))],
         ['Depth', 'IFCLENGTHMEASURE', round(w.u(t.depth))], ['HiddenClasses', 'IFCTEXT', t.hidden.join(',')], ['Scale', 'IFCINTEGER', t.scale || 0], ['Template', 'IFCLABEL', ''], ['Detail', 'IFCLABEL', t.detail || 'coarse'], ...stairRows(t.stairs), ...turnRows(t), ['Display', 'IFCTEXT', serializeDisplay({ byElement: v.display?.byElement, byCategory: t.display?.byCategory })]]);
       if (t.hand) setHandIn(w, 'plan:' + w.guidOf(lid), t.hand);
+      if (readViewFilters(w).has(tplKey(name))) copyFiltersIn(w, tplKey(name), 'plan:' + w.guidOf(lid));   // MW.876: the filters stay with the plan as its own
     }
+    setFiltersIn(w, tplKey(name), null);
     w.upsertPset(project(w), TEMPLATES_PSET, [[name, 'IFCTEXT', '']]);
     return { id: null, ids: [] };
   });
@@ -415,7 +477,7 @@ export function saveSheet(sheet) {
   return op((w) => {
     const pj = project(w);
     if (!fixed) { const have = readSheets(w); let n = 1; while (have.some((x) => x.id === 'sheet-' + n)) n++; fixed = 'sheet-' + n; }
-    const views = (S.views || []).filter((x) => SHEET_KINDS.includes(x.kind)).map((x) => ({ kind: x.kind, ref: String(x.ref), x: round(fin(x.x, 0), 2), y: round(fin(x.y, 0), 2), ratio: ratioOf(x.ratio), ...(x.locked === true ? { locked: true } : {}), ...phaseOf(x) }));
+    const views = (S.views || []).filter((x) => SHEET_KINDS.includes(x.kind)).map((x) => ({ kind: x.kind, ref: String(x.ref), x: round(fin(x.x, 0), 2), y: round(fin(x.y, 0), 2), ratio: ratioOf(x.ratio), ...(x.locked === true ? { locked: true } : {}), ...placedTurn(x), ...phaseOf(x), ...sunOf(x), ...boxOf(x) }));
     w.upsertPset(pj, SHEETS_PSET, [[fixed, 'IFCTEXT', JSON.stringify({ number: String(S.number || '').slice(0, 20), title: String(S.title || '').slice(0, 120), paper: String(S.paper || ''), views, ...(S.titleBlock ? { titleBlock: String(S.titleBlock) } : {}), ...(S.fields && Object.values(S.fields).some(Boolean) ? { fields: Object.fromEntries(Object.entries(S.fields).filter(([, v]) => v).map(([k, v]) => [k, String(v).slice(0, 120)])) } : {}), ...(S.legend?.length ? { legend: S.legend.slice(0, 60).map((e) => ({ kind: e.kind, key: String(e.key).slice(0, 80), text: String(e.text || '').slice(0, 160), count: Math.round(fin(e.count, 0)) })) } : {}), ...(cleanSheetNotes(S.notes) ? { notes: cleanSheetNotes(S.notes) } : {}), ...sheetExtras(S) })]]);
     return { id: pj, ids: [], sheet: fixed };
   });

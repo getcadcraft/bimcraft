@@ -32,9 +32,9 @@ export function matchPaper(w, h, unit) {
 /** Millimetres per unit. */
 export const UNIT_MM = {
   millimeters: 1, centimeters: 10, meters: 1000, kilometers: 1e6, inches: 25.4, feet: 304.8, yards: 914.4,
-  miles: 1609344, microinches: 25.4e-6, mils: 0.0254, mm: 1, in: 25.4,
+  miles: 1609344, microinches: 25.4e-6, mils: 0.0254, mm: 1, in: 25.4, ussurveyfeet: 1200000 / 3937,
 };
-export const IMPERIAL = new Set(['inches', 'feet', 'yards', 'miles', 'microinches', 'mils']);
+export const IMPERIAL = new Set(['inches', 'feet', 'ussurveyfeet', 'yards', 'miles', 'microinches', 'mils']);
 export const isImperial = (doc) => IMPERIAL.has(doc.meta.units);
 
 /** Model units in millimetres (unitless = the paper's unit). */

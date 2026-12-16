@@ -7,6 +7,7 @@
  */
 import { ModelWriter } from './model-write.js';
 import { readViewLooks, setViewLook, VIEW_LOOK_VALUES } from './view-looks.js';
+import { followed, sets } from './kind-template-store.js';   // MW.289: a view template can set the look
 import { lookBy, applyLookScheme, setLookResolver } from './looks.js';
 import { el } from './ui-util.js';
 
@@ -26,6 +27,10 @@ export function mountViewLooks(modelUi) {
   const get = (key) => { fresh(); return R.map.get(key) || null; };
   /** The legend { look, colorOf } a view paints with, or null (no look). */
   function legendFor(key) {
+    const base = lookLegendFor(key);
+    try { return window.bimcraftViewFilters?.overlay(key, base) || base; } catch (e) { console.error(e); return base; }   // MW.876: the view's filter colours over its look
+  }
+  function lookLegendFor(key) {
     fresh();
     const s = R.map.get(key);
     if (!s) return window.bimcraftColor?.legend?.() || null;   // follows the 3D look
@@ -72,6 +77,10 @@ export function mountViewLooks(modelUi) {
     const sel = el('select', { className: 'select-cc', 'data-view-look': key, 'aria-label': t('color.view.title') },
       el('option', { value: '' }, t('color.view.same')), ...VIEW_LOOK_VALUES.map((v) => el('option', { value: v }, t(v === 'off' ? 'color.view.off' : 'color.look.' + v))));
     sel.value = s ? s.look : '';
+    const w = W();
+    let by = null;
+    try { const f = w ? followed(w, key) : null; by = f && sets(f, 'look') ? f : null; } catch (e) { console.error(e); }
+    if (by) { sel.disabled = true; sel.title = t('model.vt.mark', { name: by.name }); }
     sel.addEventListener('change', () => {
       if (!sel.value) { if (R.map.has(key)) commit(null, key); return; }
       const prev = R.map.get(key);

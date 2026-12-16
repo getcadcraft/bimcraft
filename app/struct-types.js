@@ -162,6 +162,9 @@ export function setTyping(w, id, { cls, predefined, name, spec = null, material 
   const curLine = cur?.def ? w.api.GetLine(w.mid, cur.def, false) : null;
   const isUsage = /USAGE$/i.test(curLine?.constructor?.name || '');
   const mat = w.material(materialName(material));
+  // MW.558: a material put on this element itself (Level and material, or Find's table) stays when the element is made again
+  if (cur && !isUsage && /^IFCMATERIAL$/i.test(curLine?.constructor?.name || '') && cur.def !== mat
+    && (type.set || !['concrete', 'timber', 'steel'].some((m) => val(curLine.Name) === materialName(m)))) return type;
   if (type.set) {
     if (isUsage && curLine.ForProfileSet?.value === type.set) return type;
     const usage = w.make('IFCMATERIALPROFILESETUSAGE', w.H(type.set), cardinal, null);

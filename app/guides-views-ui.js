@@ -6,6 +6,8 @@
  *
  *   mountGuideViews(modelUi)   a plug-in of the elevation / section panel (elev-edit-ui.js plug)
  *       Guide line [data-ev-tool=guide] with its row [data-evgd-row]: Draw [data-evgd-way] level | upright | two | angle | edit | remove, Angle [data-evgd-angle],
+ *       (MW.606) Bisector, and Circle: click the center, then the rim or type the Radius [data-evgd-radius] and press Enter; a circle guide of the view (scope view, c = [x, z]) that
+ *       tools snap to (center, rim, crossings); Edit: the square moves it, the circle on the rim sets the radius.
  *       Colour [data-evgd-color], Dash [data-evgd-dash], Delete guides in this view [data-evgd-delview]. Level and upright guides are the snap targets of the
  *       other tools in the view (a window's sill and sides, a section's wall, a dimension, a level), once Snap to guides is on (the plan's row).
  *       Own guides (scope view) are stored per view; the model guides of the plan are shown as upright lines where they cross the view's line, read only.
@@ -23,12 +25,12 @@ const NS = 'http://www.w3.org/2000/svg';
 const S = (tag, attrs = {}) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) if (v !== null && v !== undefined) n.setAttribute(k, String(v)); return n; };
 const api = () => window.bimcraftGuides?.api || null;
 const dashAttr = (style, k = 1) => (G.DASH[style.dash] || []).map((v) => (v * k).toFixed(1)).join(' ');
-const WAYS = ['level', 'upright', 'two', 'angle', 'bisector', 'edit', 'remove'];
+const WAYS = ['level', 'upright', 'two', 'angle', 'bisector', 'circle', 'edit', 'remove'];
 
 export function mountGuideViews(modelUi) {
   const EV = typeof window !== 'undefined' ? window.bimcraftElevEdit : null;
   if (!EV?.plug) return null;
-  const T = { way: 'level', angle: 45, a: null, b1: null, sel: null, drag: null, at: null, row: null, snaps: [] };
+  const T = { way: 'level', angle: 45, a: null, b1: null, pend: null, radius: null, sel: null, drag: null, at: null, row: null, snaps: [] };
   let K = null;
   const A = () => K.A, Rv = () => K.R;
   const t = (k, v) => api()?.t(k, v) ?? k;
@@ -36,16 +38,22 @@ export function mountGuideViews(modelUi) {
   const ok = () => Rv().dlg && (kind() === 'elevation' || kind() === 'section');
   const base = () => Rv().F?.base || 0;
   /** The guides this view shows, in the panel's axes (y from the view's base) and the file's (z). */
-  function lines() {
+  const everyG = () => {
     const a = api(), F = Rv().F;
     if (!a || !ok() || a.hiddenIn(Rv().key)) return [];   // MW.606: hidden in this view: nothing to draw or snap to
-    return G.viewGuides(a.list(), Rv().key, F).map((l) => ({ id: l.id, own: l.own, g: l.g, p: [l.p[0], l.own ? l.p[1] - base() : 0], d: l.d, z: l.own }));
+    return G.viewGuides(a.list(), Rv().key, F);
+  };
+  function lines() {
+    return everyG().filter((l) => !l.circle).map((l) => ({ id: l.id, own: l.own, g: l.g, p: [l.p[0], l.own ? l.p[1] - base() : 0], d: l.d, z: l.own }));
   }
+  /** MW.606: the circle guides of this view, centers in the panel's axes. */
+  const rings = () => everyG().filter((l) => l.circle).map((l) => ({ id: l.id, own: true, circle: true, g: l.g, c: [l.c[0], l.c[1] - base()], r: l.r }));
+  const everything = () => lines().concat(rings());
   const tolMm = () => { const sv = Rv().dlg?.querySelector('[data-ev-svg]'), w = sv?.getBoundingClientRect().width || 800; return (Rv().vb?.[2] || 10000) / w * 8; };
   /** A panel point caught by a guide (crossing first, then on it), by the view's own targets, else to 10 mm. */
   function caught(p) {
-    const a = api(), ls = lines();
-    if (a?.snapIn(Rv().key) && ls.length) { const h = G.snap2d(p, ls, tolMm()); if (h) return { p: h.p, kind: h.kind }; }
+    const a = api(), ls = lines(), rs = rings();
+    if (a?.snapIn(Rv().key) && (ls.length || rs.length)) { const h = G.snapView(p, ls, rs, tolMm()); if (h) return { p: h.p, kind: h.kind }; }
     const Tg = snapTargets(Rv().items);
     return { p: [snapTo(p[0], Tg.xs), snapTo(p[1], Tg.ys)], kind: 'free' };
   }
@@ -59,10 +67,24 @@ export function mountGuideViews(modelUi) {
     if (ok2) { T.sel = one.id; }
     return ok2;
   };
+  const addRing = (c, r) => {
+    const a = api();
+    if (!a || !(r > 0) || !Number.isFinite(r)) return false;
+    const one = { id: G.newId(), scope: 'view', level: '', view: Rv().key, c: toFile(c), r };
+    const ok2 = K.commit(saveGuidesOp([...a.list(), one]), t('tool'));
+    if (ok2) { T.sel = one.id; }
+    T.pend = null;
+    return ok2;
+  };
   const SPANV = 1e7;
   const seg = (l) => [l.p[0] - l.d[0] * SPANV, l.p[1] - l.d[1] * SPANV, l.p[0] + l.d[0] * SPANV, l.p[1] + l.d[1] * SPANV];
   const draggedLine = (l, d = T.drag) => {
     if (!d || d.id !== l.id || !d.now) return l;
+    if (l.circle) {
+      if (d.kind === 'turn') return G.radiusTo(l, d.now);
+      if (d.kind === 'at') return { ...l, c: [d.now[0], d.now[1]] };
+      return { ...l, c: [l.c[0] + d.now[0] - d.from[0], l.c[1] + d.now[1] - d.from[1]] };
+    }
     const g = { p: l.p, d: l.d };
     if (d.kind === 'turn') return { ...l, ...G.turnedTo(g, d.now, d.deg) };
     if (d.kind === 'at') return { ...l, p: [d.now[0], d.now[1]] };
@@ -77,11 +99,11 @@ export function mountGuideViews(modelUi) {
     if (!ok() || !a || !a.shownIn(Rv().key)) return;
     const rect = [vb[0], -(vb[1] + vb[3]), vb[0] + vb[2], -vb[1]], st = a.style(), layer = S('g', { 'data-evgd': '' });
     const px = vb[2] / (Rv().dlg.querySelector('[data-ev-svg]')?.getBoundingClientRect().width || 800);
-    for (const l0 of lines()) {
-      const l = draggedLine(l0), c = G.clip({ p: l.p, d: l.d }, rect);
+    for (const l0 of everything()) {
+      const l = draggedLine(l0), c = l.circle ? true : G.clip({ p: l.p, d: l.d }, rect);
       if (!c) continue;
       const picked = T.sel === l.id && T.way === 'edit' && Rv().tool === 'guide';
-      const n = S('line', { class: 'ev-guide', 'data-evgd-line': l.id, 'data-evgd-own': l.own ? '1' : '0', x1: c[0][0].toFixed(1), y1: Y(c[0][1]).toFixed(1), x2: c[1][0].toFixed(1), y2: Y(c[1][1]).toFixed(1), 'pointer-events': 'none' });
+      const n = l.circle ? S('circle', { class: 'ev-guide', 'data-evgd-line': l.id, 'data-evgd-own': '1', 'data-evgd-ring': '1', cx: l.c[0].toFixed(1), cy: Y(l.c[1]).toFixed(1), r: l.r.toFixed(1), fill: 'none', 'pointer-events': 'none' }) : S('line', { class: 'ev-guide', 'data-evgd-line': l.id, 'data-evgd-own': l.own ? '1' : '0', x1: c[0][0].toFixed(1), y1: Y(c[0][1]).toFixed(1), x2: c[1][0].toFixed(1), y2: Y(c[1][1]).toFixed(1), 'pointer-events': 'none' });
       n.style.stroke = picked ? 'var(--action, #1f8fc4)' : st.color; n.style.strokeWidth = picked ? '2' : '1'; n.style.vectorEffect = 'non-scaling-stroke'; n.style.strokeDasharray = dashAttr(st);
       layer.append(n);
       if (picked) {
@@ -92,6 +114,11 @@ export function mountGuideViews(modelUi) {
     }
     g.append(layer);
   }
+  function ghostRing(c, r) {
+    const gh = Rv().dlg?.querySelector('[data-ev-ghost]');
+    if (!gh) return;
+    gh.replaceChildren(...(c && r > 0 ? [S('circle', { class: 'ev-ghost', cx: c[0], cy: -c[1], r, fill: 'none' })] : []));
+  }
   function ghostLine(l, note) {
     const gh = Rv().dlg?.querySelector('[data-ev-ghost]'), vb = Rv().vb;
     if (!gh || !vb) return;
@@ -101,9 +128,9 @@ export function mountGuideViews(modelUi) {
   }
   const pick = (p) => {
     let best = null;
-    for (const l of lines()) {
+    for (const l of everything()) {
       if (!l.own) continue;
-      const d = Math.abs(l.d[0] * (p[1] - l.p[1]) - l.d[1] * (p[0] - l.p[0]));
+      const d = l.circle ? Math.abs(Math.hypot(p[0] - l.c[0], p[1] - l.c[1]) - l.r) : Math.abs(l.d[0] * (p[1] - l.p[1]) - l.d[1] * (p[0] - l.p[0]));
       if (d <= tolMm() && (!best || d < best.d)) best = { l, d };
     }
     return best?.l || null;
@@ -116,7 +143,7 @@ export function mountGuideViews(modelUi) {
     if (!a) return true;
     const way = T.way;
     if (way === 'edit') {
-      const cur = lines().find((l) => l.id === T.sel && l.own), px = tolMm() / 8;
+      const cur = everything().find((l) => l.id === T.sel && l.own), px = tolMm() / 8;
       if (cur) {
         const gr = G.gripsOf(cur, 60 * px), tol = tolMm() * 1.2;
         if (Math.hypot(p[0] - gr.at[0], p[1] - gr.at[1]) <= tol) { T.drag = { id: cur.id, kind: 'at', from: p, now: null }; return true; }
@@ -139,6 +166,12 @@ export function mountGuideViews(modelUi) {
     if (way === 'level') add(G.level(q));
     else if (way === 'upright') add(G.upright(q));
     else if (way === 'angle') { if (!Number.isFinite(T.angle)) { say('err.angle'); return true; } add(G.atAngle(q, T.angle)); }
+    else if (way === 'circle') {
+      if (!T.pend) { T.pend = q; say('hint.circle2'); K.draw(); return true; }
+      const r = Math.hypot(q[0] - T.pend[0], q[1] - T.pend[1]);
+      if (!(r > 0)) { say('err.radius'); return true; }
+      addRing(T.pend, r); ghostRing(null); say('hint.circle');
+    }
     else if (way === 'bisector') {
       let best = null;
       for (const l of lines()) { const d = Math.abs(l.d[0] * (p[1] - l.p[1]) - l.d[1] * (p[0] - l.p[0])); if (d <= tolMm() && (!best || d < best.d)) best = { l, d }; }
@@ -164,10 +197,11 @@ export function mountGuideViews(modelUi) {
       const d = T.drag;
       d.now = d.kind === 'slide' ? p : caught(p).p;
       d.deg = e?.shiftKey ? 0 : 15;
-      const l = lines().find((x) => x.id === d.id);
-      if (l) ghostLine(draggedLine(l));
+      const l = everything().find((x) => x.id === d.id);
+      if (l && l.circle) { const n = draggedLine(l); ghostRing(n.c, n.r); } else if (l) ghostLine(draggedLine(l));
       return true;
     }
+    if (T.way === 'circle' && T.pend) { const q = caught(p).p, r = Number.isFinite(T.radius) && T.radius > 0 && T.typed ? T.radius : Math.hypot(q[0] - T.pend[0], q[1] - T.pend[1]); ghostRing(T.pend, r); say('hint.len', { len: api().fmt(r) }); return true; }
     if (T.way === 'two' && T.a) { const q = caught(p).p, g = G.twoPoints(T.a, q); ghostLine(g, g ? { k: 'hint.len', v: { len: api().fmt(Math.hypot(q[0] - T.a[0], q[1] - T.a[1])) } } : null); return true; }
     if (['level', 'upright', 'angle'].includes(T.way)) {
       const c = caught(p), g = T.way === 'level' ? G.level(c.p) : T.way === 'upright' ? G.upright(c.p) : Number.isFinite(T.angle) ? G.atAngle(c.p, T.angle) : null;
@@ -180,10 +214,15 @@ export function mountGuideViews(modelUi) {
     const d = T.drag;
     if (!d) return false;
     T.drag = null;
-    const a = api(), l = lines().find((x) => x.id === d.id);
+    const a = api(), l = everything().find((x) => x.id === d.id);
     Rv().dlg?.querySelector('[data-ev-ghost]')?.replaceChildren();
     if (!a || !l || !d.now) { K.draw(); return true; }
     const n = draggedLine(l, d), g = a.list().find((x) => x.id === d.id);
+    if (g && l.circle) {
+      if (n.r === l.r && n.c[0] === l.c[0] && n.c[1] === l.c[1]) { K.draw(); return true; }
+      K.commit(saveGuidesOp(a.list().map((x) => (x.id === d.id ? { ...x, c: toFile(n.c), r: n.r } : x))), t('tool'));
+      return true;
+    }
     if (!g || (n.p[0] === l.p[0] && n.p[1] === l.p[1] && n.d[0] === l.d[0] && n.d[1] === l.d[1])) { K.draw(); return true; }
     K.commit(saveGuidesOp(a.list().map((x) => (x.id === d.id ? { ...x, p: toFile(n.p), d: n.d } : x))), t('tool'));
     return true;
@@ -208,12 +247,20 @@ export function mountGuideViews(modelUi) {
   // ---- the row under the bar
   function panel() {
     const sel = (attr, label, opts, onSet) => { const s = el('select', { className: 'bc-mb-select field-cc', [attr]: '', 'aria-label': label }, ...opts.map(([v, l]) => el('option', { value: v }, l))); s.addEventListener('change', () => onSet(s.value)); return s; };
-    const way = sel('data-evgd-way', t('f.way'), WAYS.map((w) => [w, t('vway.' + w)]), (v) => { T.way = v; T.a = null; T.b1 = null; K.draw(); K.setTool('guide'); });
+    const way = sel('data-evgd-way', t('f.way'), WAYS.map((w) => [w, t('vway.' + w)]), (v) => { T.way = v; T.a = null; T.b1 = null; T.pend = null; ghostRing(null); K.draw(); K.setTool('guide'); });
     const ang = el('input', { type: 'text', className: 'bc-input bc-num', size: 5, 'data-evgd-angle': '', 'aria-label': t('f.angle'), value: String(T.angle) });
     ang.addEventListener('change', () => { const v = Number(String(ang.value).replace(',', '.').replace(/[^\d.+-]/g, '')); if (Number.isFinite(v)) T.angle = v; else say('err.angle'); ang.value = String(T.angle); });
     const color = sel('data-evgd-color', t('f.color'), G.COLORS.map((c, i) => [c, t('color.' + i)]), () => style());
     const dash = sel('data-evgd-dash', t('f.dash'), Object.keys(G.DASH).map((k) => [k, t('dash.' + k)]), () => style());
     const style = () => { const a = api(); if (a) { try { a.commitStyle(G.cleanStyle({ color: color.value, dash: dash.value })); } catch (e) { console.error(e); } } };
+    const rad = el('input', { type: 'text', className: 'bc-input bc-num', size: 7, 'data-evgd-radius': '', 'aria-label': t('f.radius') });
+    rad.addEventListener('input', () => { T.typed = true; });
+    rad.addEventListener('change', () => {
+      const a = api(), v = a?.parse ? a.parse(rad.value) : Number(rad.value);
+      if (!(Number.isFinite(v) && v > 0)) { say('err.radius'); T.typed = false; return; }
+      T.radius = v; rad.value = a.fmt(v);
+      if (T.way === 'circle' && T.pend) { addRing(T.pend, v); T.typed = false; ghostRing(null); say('hint.circle'); }
+    });
     const del = el('button', { type: 'button', className: 'btn-line btn-danger btn-sm-cc', 'data-evgd-delview': '', onClick: deleteInView }, t('del.view'));
     const lab = (txt, c) => el('label', { className: 'bc-mb-field' }, el('span', {}, txt + ' '), c);
     const hide = el('input', { type: 'checkbox', className: 'bc-check', 'data-evgd-hide': '', title: t('hide.title') });
@@ -222,15 +269,15 @@ export function mountGuideViews(modelUi) {
       const now = a.hiddenList().filter((x) => x !== k).concat(hide.checked ? [k] : []);
       K.commit(saveGuidesOp(a.list(), undefined, now), t('tool'));
     });
-    T.row = el('div', { className: 'bc-ev-bar', 'data-evgd-row': '', hidden: true }, lab(t('f.way'), way), lab(t('f.angle'), ang), lab(t('f.color'), color), lab(t('f.dash'), dash), el('label', { className: 'bc-mb-field', title: t('hide.title') }, hide, ' ' + t('hide')), del);
-    T.ctl = { way, ang, color, dash, del, hide };
+    T.row = el('div', { className: 'bc-ev-bar', 'data-evgd-row': '', hidden: true }, lab(t('f.way'), way), lab(t('f.angle'), ang), lab(t('f.radius'), rad), lab(t('f.color'), color), lab(t('f.dash'), dash), el('label', { className: 'bc-mb-field', title: t('hide.title') }, hide, ' ' + t('hide')), del);
+    T.ctl = { way, ang, rad, color, dash, del, hide };
     return T.row;
   }
   function syncRow() {
     if (!T.row || !T.ctl) return;
     const on = Rv().tool === 'guide';
     T.row.hidden = !on;
-    T.ctl.way.value = T.way; T.ctl.ang.parentElement.hidden = T.way !== 'angle';
+    T.ctl.way.value = T.way; T.ctl.ang.parentElement.hidden = T.way !== 'angle'; T.ctl.rad.parentElement.hidden = T.way !== 'circle';
     const st = api()?.style();
     if (st) { T.ctl.color.value = st.color; T.ctl.dash.value = st.dash; }
     const a = api(), key = Rv().key;
@@ -241,10 +288,10 @@ export function mountGuideViews(modelUi) {
   K = EV.plug({
     buttons: ({ setTool, icon }) => [el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ev-tool': 'guide', 'aria-pressed': 'false', title: t('tool.title'), onClick: () => setTool('guide') }, icon('bi-border-all'), ' ' + t('tool'))],
     panel,
-    hint: (tool) => (tool === 'guide' ? t(T.way === 'two' ? (T.a ? 'hint.two2' : 'hint.two') : T.way === 'edit' ? 'hint.vedit' : T.way === 'remove' ? 'hint.remove' : 'hint.v' + T.way) : null),
+    hint: (tool) => (tool === 'guide' ? t(T.way === 'circle' ? (T.pend ? 'hint.circle2' : 'hint.circle') : T.way === 'two' ? (T.a ? 'hint.two2' : 'hint.two') : T.way === 'edit' ? 'hint.vedit' : T.way === 'remove' ? 'hint.remove' : 'hint.v' + T.way) : null),
     draw: evDraw, down, move, up, remove,
-    toolChanged: (name) => { T.a = null; T.b1 = null; T.drag = null; if (name !== 'guide') T.sel = null; syncRow(); },
-    escape: () => { if (Rv().tool === 'guide' && (T.a || T.drag)) { T.a = null; T.drag = null; K.draw(); return true; } return false; },
+    toolChanged: (name) => { T.a = null; T.b1 = null; T.pend = null; T.drag = null; if (name !== 'guide') T.sel = null; syncRow(); },
+    escape: () => { if (Rv().tool === 'guide' && (T.a || T.drag || T.pend)) { T.a = null; T.pend = null; T.drag = null; ghostRing(null); K.draw(); return true; } return false; },
     targets: () => { const a = api(); if (!a || !a.snapIn(Rv().key) || !ok()) return null; return G.targetsOf(lines()); },
     snapTo: (v, axis) => {
       const a = api(); if (!a || !a.snapIn(Rv().key) || !ok()) return null;
@@ -270,7 +317,7 @@ export function mountGuideViews(modelUi) {
     },
   });
   window.addEventListener('bimcraft-guides', () => { if (Rv().dlg && !T.drag) K.draw(); });
-  if (typeof window !== 'undefined') window.bimcraftGuideViews = { state: T, lines, kit: K };
+  if (typeof window !== 'undefined') window.bimcraftGuideViews = { state: T, lines, rings, kit: K };
   return { state: T };
 }
 

@@ -111,7 +111,7 @@ export function mountEditingAddons(ctx) {
       ui.changeList.before(fsel);
     }
     fsel.value = FILT; fsel.hidden = !list.some((c) => c.by || String(c.label || '').startsWith('Assistant: ')) && FILT === 'all';
-    ui.changeList.replaceChildren(...shown.slice().reverse().slice(0, 50).map((c) => (VERB[c.kind] || c.verb || c.kind === 'model')
+    ui.changeList.replaceChildren(...shown.slice().reverse().slice(0, 50).map((c) => (VERB[c.kind] || c.verb || c.kind === 'model' || c.kind === 'group')
       // a model change with no verb (0.6 DF.25: an assistant's "Assistant: add 4 walls") reads as its label
       ? el('li', {}, el('span', { className: 'bc-change-what' }, (VERB[c.kind] || c.verb) ? t('changes.line', { verb: VERB[c.kind] || c.verb, what: whoTxt(c, c.label || '#' + c.id) }) : whoTxt(c, c.label || '#' + c.id)), c.old ? el('span', { className: 'bc-sub' }, t('changes.was', { old: c.old })) : null)
       : el('li', {},
@@ -120,12 +120,16 @@ export function mountEditingAddons(ctx) {
     if (!list.length) ui.changeList.append(el('li', { className: 'bc-muted' }, t('changes.none')));
     else if (!shown.length) ui.changeList.append(el('li', { className: 'bc-muted' }, t('changes.filter.empty')));
     ui.undo.disabled = !list.length;
-    if (list.length && ST.editor && keepCopy.forBase === String(ctx.cur()?.mi)) keepCopy.noteChanged();   // 0.14 MW.362
-    { const top = list[list.length - 1]; if (top && (top.by || top.label)) ui.undo.title = whoTxt(top, top.label || top.kind); }   // MW.531: the Undo button names the step it takes back
-    ui.save.disabled = !list.length && !ST.editor?.recovered && !ST.editor?.isNew;
+    if (ST.editor && (ST.editor.dirty || ST.editor.undone.length) && keepCopy.forBase === String(ctx.cur()?.mi)) keepCopy.noteChanged();   // 0.14 MW.362
+    // MW.531: the Undo and Redo buttons (panel and toolbar, syncEdit) name their step as Changes does, with who made it
+    ST.stepText = (c) => { if (!c || !(c.by || c.label)) return ''; const verb = VERB[c.kind] || c.verb, what = whoTxt(c, c.label || c.kind); return verb ? t('changes.line', { verb, what }) : what; };
+    ui.undo.dataset.titleDefault ??= ui.undo.title;
+    ui.undo.title = ST.stepText(list[list.length - 1]) || ui.undo.dataset.titleDefault;
+    const unsaved = ST.editor?.unsavedSteps || 0;   // MW.531: steps since the last save; the list itself is kept
+    ui.save.disabled = !unsaved && !ST.editor?.recovered && !ST.editor?.isNew && !(ST.ifcName && !/\.ifc$/i.test(ST.ifcName));   // owner 2026-12-14: a .rvt document can always be saved as IFC
     ctx.syncAutosave();
     schemaPick.sync();
-    ui.save.lastChild.textContent = ' ' + (list.length ? t('save.ifc.count', { n: list.length }) : t('save.ifc'));
+    ui.save.lastChild.textContent = ' ' + (unsaved ? t('save.ifc.count', { n: unsaved }) : t('save.ifc'));
     syncEdit();
     ST.addons?.changed('model');   // 0.5 AO.7: after an edit, an undo, a rebuild or a new model
     ST.analysisUi?.changed();      // 0.6 LC.4: analysis results go stale, the frame is read again
@@ -155,8 +159,10 @@ export function mountEditingAddons(ctx) {
   /** Save as IFC: a NEW file, never the original (desktop: the save dialog, named "<name> (edited).ifc"; browser: a
    *  download, as before). host.js W2.19. */
   async function saveIfc() {
+    if (ST.milestone && ST.milestone.tag === ST.modelTag) { status(t('ms.readonly', { name: ST.milestone.name }), true); return false; }   // 0.15: a milestone is looked at, never saved
     if (ST.vaultUi) { const ro = await ST.vaultUi.saveBlocked(); if (ro) { status(ro, true); return false; } }   // 0.8 SU.1058: a vault file is saved over only while checked out to you
-    if (!ctx.unsavedIn(ST.editor) && !ST.picturesUi?.wantBundle()) return true;
+    const fromOther = !!ST.ifcName && !/\.ifc$/i.test(ST.ifcName);   // owner 2026-12-14: a document read from another file (a .rvt) is saved as "<name>.ifc" (even with no changes: that is how it becomes an IFC), and from then on that is its name
+    if (!fromOther && !ctx.unsavedIn(ST.editor) && !ST.picturesUi?.wantBundle()) return true;
     ST.bimShell?.stampSave?.();   // 0.9 DI.1: the drawing details' save time, only when details were written
     // 0.12 (#1984, #1986, #1987): the file someone else will read is mended first (ifc-export-tidy.js: bare Tags, PredefinedType left to the type,
     // no orphan shapes); then 0.11 IFC43.2: saving an IFC4 file as IFC 4.3 (the notes are shown first; null = the person said no)
@@ -169,19 +175,24 @@ export function mountEditingAddons(ctx) {
       if (toSchema) { const c = await toSchema(bytes); if (!c) return false; bytes = c.bytes; notes = c.n; }
     }
     const own = ctx.cur();   // the model being saved: its entry keeps the name the header shows
-    let name = pk?.name || (ST.editor.isNew || own?.savedAs ? ST.ifcName : ST.ifcName.replace(/\.ifc$/i, '') + ' (edited).ifc');   // i18n-ignore: the saved file's name (a new building and a file this page already wrote keep their own)
+    let name = pk?.name || (fromOther ? ST.ifcName.replace(/\.[^.]+$/, '') + '.ifc' : ST.editor.isNew || own?.savedAs ? ST.ifcName : ST.ifcName.replace(/\.ifc$/i, '') + ' (edited).ifc');   // i18n-ignore: the saved file's name (a new building and a file this page already wrote keep their own)
     const r = await ctx.fileHost.saveAs({ data: new Blob([bytes], { type: pk?.mime || 'application/x-step' }), name, types: pk?.types || ctx.IFC_TYPES });
     if (!r.ok) { status(r.cancelled ? t('save.cancelled') : (r.error?.message || String(r.error)), !r.cancelled); return false; }
     name = r.name || name;
     // The header and the tab follow the file that was written (2026-12-09): the model's name becomes that file's name, in the form Open gives it
     // (the name with its extension). A plain download keeps the name (the browser decides where it lands), and a project bundle keeps it too:
     // Open shows a bundle by the model file inside it (bundle-view.js), which is this name.
+    if (fromOther && !pk?.name && own && r.how !== 'written') { ST.ifcName = name; own.name = name; own.savedAs = true; }   // a download: the copy is the .ifc now
     if (r.how === 'written' && !pk?.name && own) {
       const written = String(r.name || r.target?.name || r.path || '').split(/[\\/]/).pop();
       if (written) { ST.ifcName = written; own.name = written; own.savedAs = true; }
     }
-    const n = ST.editor.changes.length;
-    ST.editor.changes = [];   // saved: the downloaded file holds them; start a fresh change list
+    // MW.670: the start screen's picture of this file is the view as it is at this save
+    const shot = r.target?.handle || r.path ? r.target : own?.hostFile;
+    if (own && (r.target?.handle || r.path)) own.hostFile = r.target;
+    if (shot && ST.viewer) { ST.viewer.draw(true); ctx.fileHost.recentPicture(shot, ST.viewer.canvas); }
+    const n = ST.editor.unsavedSteps;
+    ST.editor.markSaved();   // MW.531: the saved file holds them; the list stays, so they can still be undone
     ST.savedOnce = true;
     window.ccTotals?.markSaved?.();   // EG.30: "the change since the last save" is measured from here
     ST.editor.recovered = false;

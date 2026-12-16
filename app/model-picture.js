@@ -153,6 +153,15 @@ export function movePictureIn(w, guid, dx, dy) {
   w.upsertPset(cur.id, PICTURE_PSET, rows(makePicture({ ...cur, ...patch })));
   return cur.id;
 }
+/** MW.612: a picture on the plan scaled about a point inside the Scale op: its centre goes to the scaled place, its size grows by f.k. */
+export function scalePictureIn(w, guid, f) {
+  const cur = readPictures(w).find((p) => p.guid === guid);
+  if (!cur) refuse('pic.err.gone');
+  if (cur.locked) refuse('pic.err.locked');
+  const q = f.pt([cur.x, cur.y]);
+  w.upsertPset(cur.id, PICTURE_PSET, rows(makePicture({ ...cur, x: q[0], y: q[1], mmPerPx: cur.mmPerPx * f.k, scaled: cur.scaled })));
+  return cur.id;
+}
 export function removePictures(guids) {
   return op((w) => {
     const all = readPictures(w).filter((p) => guids.includes(p.guid));

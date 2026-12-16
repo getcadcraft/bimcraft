@@ -23,12 +23,15 @@ export async function reviewFlow({ format, name, mime, bytes, report, models, vi
     const label = classWords(r.label);
     if (r.id === 'spaces') return { id: r.id, keys: r.keys, text: t('xrev.left.spaces', { n: r.count }) };
     if (r.id.startsWith('noshape:')) return { id: r.id, keys: r.keys, text: t('xrev.left.noshape', { label, n: r.count }) };
+    if (r.id.startsWith('unpicked:')) return { id: r.id, keys: r.keys, text: t('xrev.left.unpicked', { label, n: r.count }) };   // MW.668: a selection export
     return { id: r.id, keys: r.keys, text: t('xrev.left.hidden', { label, n: r.count }) };
   });
   if (writesHidden) {   // USD carries every element, hidden ones too: say so, with the count
     const hid = leftOut(models, { isOut: hiddenState, spaces: true }).filter((r) => r.id.startsWith('hidden:')).reduce((s, r) => s + r.count, 0);
     if (hid) left.push({ id: 'usd-hidden', keys: [], text: t('xrev.left.written_hidden', { n: hid }) });
   }
+  const nOpt = writesHidden ? 0 : (viewer?.vis?.options?.size || 0);   // MW.286: design options the 3D view does not show are among the hidden ones; say so
+  if (nOpt) left.push({ id: 'options', keys: [], text: t('xrev.left.options', { n: nOpt }) });
   const sk = report.skipped || {};
   if (sk.edges) left.push({ id: 'edges', keys: [], text: t('xrev.left.edges', { n: sk.edges }) });
   if (sk.empty) left.push({ id: 'empty', keys: [], text: t('xrev.left.empty', { n: sk.empty }) });

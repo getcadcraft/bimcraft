@@ -10,6 +10,8 @@ keywords: shaft, lift shaft, elevator shaft, stair opening, riser, vertical open
 
 Cut a lift shaft through a building with one sketch, cut a hole in one floor, and read what was taken out of the areas.
 
+For a recess, a notch, a tilted cut or a sleeve through a wall, use a cutting solid instead: see [Cutting solids](topic:cutting-solids).
+
 ## Where the tools are
 
 - Ribbon layouts: {{ui:Architecture}} › **Opening** › {{ui:Shaft}}, {{ui:Vertical Opening}} and {{ui:Wall Opening}}.

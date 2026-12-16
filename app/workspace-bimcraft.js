@@ -39,10 +39,11 @@ const WALL_EDIT = ['wall.split', 'wall.delsegment', 'wall.connect', 'wall.boxstr
 // 2026-12-12 (owner: "there should be a rotate icon tool"): registry commands shown as buttons in a group, beside the catalog's own (stacks of up to three)
 const RIBBON_ADD = {
   'architecture/select': [['modify.move', 'modify.rotate', 'modify.mirror']],
+  'view/create': [['view.walk']],   // GH.3 (bimcraft#25, owner's OK): Walk was only in the group's list
 };
 const RIBBON_MORE = {
   'architecture/select': ['model.select', 'model.draw'],
-  'architecture/build': [...WALL_DRAW, 'model.niche', 'model.family', 'model.floorbyoutline', 'model.ceilingbyoutline', 'build.roofplane', 'build.countertop'],
+  'architecture/build': [...WALL_DRAW, 'model.niche', 'model.cutter', 'model.family', 'model.floorbyoutline', 'model.ceilingbyoutline', 'build.roofplane', 'build.countertop'],
   'architecture/circulation': ['build.stairsketch', 'build.railing'],
   'architecture/datum': ['model.levels'],
   'architecture/work-plane': ['workplane.show', 'workplane.viewer'],
@@ -54,7 +55,7 @@ const RIBBON_MORE = {
   'insert/load-from-library': ['build.symbols', 'build.symbollink', 'library.equipment', 'library.updates', 'library.credits'],
   'insert/project-libraries': ['build.panels'],
   'annotate/dimension': ['wall.refdimension'],
-  'annotate/detail': ['draft.line', 'draft.arc', 'draft.circle', 'draft.polyline', 'draft.rectangle', 'draft.hatch', 'draft.mask', 'draft.copytoview', 'draft.newview', 'draft.insertviews', 'model.hatch'],
+  'annotate/detail': ['draft.line', 'draft.arc', 'draft.circle', 'draft.polyline', 'draft.guide', 'draft.rectangle', 'draft.hatch', 'draft.mask', 'draft.copytoview', 'draft.newview', 'draft.insertviews', 'model.hatch'],
   'massing-and-site/model-site': ['build.pad', 'build.paving', 'site.outline', 'site.buildingline', 'site.servitude'],
   'view/graphics': ['vis.hide', 'vis.isolate', 'vis.ghost', 'vis.all', 'view.edges', 'view.spaces', 'view.secbox', 'view.dims', 'view.cloud', 'view.maps', 'tools.paint', 'model.pens'],
   'view/create': ['view.plan', 'view.split', 'view.3d', 'view.top', 'view.front', 'view.side', 'view.planfit', 'view.walk', 'view.views', 'view.render', 'build.section'],
@@ -65,18 +66,18 @@ const RIBBON_MORE = {
   'quantification/quantities': ['tools.takeoff', 'tools.fee-time'],   // 0.13 MW.115 time against the fee
   'collaborate/coordinate': ['tools.handoff', 'tools.part-link'],
   'modify/select': ['edit.select-all', 'edit.select-none'],
-  'modify/clipboard': ['edit.cut', 'edit.paste', 'edit.paste-in-place', 'edit.duplicate', 'edit.create-similar', 'edit.match-props', 'edit.copy-levels'],   // 0.13 MW.45 create similar; 0.14 MW.244
+  'modify/clipboard': ['edit.cut', 'edit.paste', 'edit.paste-in-place', 'edit.duplicate', 'edit.create-similar', 'edit.match-props', 'edit.copy-levels', 'edit.paste-levels'],   // 0.13 MW.45 create similar; 0.14 MW.244
   'modify/modify': ['modify.trim', 'modify.corner', 'modify.distribute', 'modify.unpin', 'modify.unpinall'],
   'modify/geometry': WALL_EDIT,
   'modify-walls/geometry': WALL_EDIT,
 };
 const TOOLBOX_MORE = {
-  design: ['model.select', 'model.draw', ...WALL_DRAW, ...WALL_EDIT, 'model.niche', 'model.family', 'model.floorbyoutline', 'model.ceilingbyoutline', 'model.beam', 'model.footing', 'build.roofplane', 'build.countertop', 'build.stairsketch', 'build.railing'],
+  design: ['model.select', 'model.draw', ...WALL_DRAW, ...WALL_EDIT, 'model.niche', 'model.cutter', 'model.family', 'model.floorbyoutline', 'model.ceilingbyoutline', 'model.beam', 'model.footing', 'build.roofplane', 'build.countertop', 'build.stairsketch', 'build.railing'],
   systems: ['build.electrical', 'mep.valve', 'mep.weld', 'mep.equipment'],
   site: ['build.pad', 'build.paving', 'site.outline', 'site.buildingline', 'site.servitude'],
-  document: ['build.section', 'draft.line', 'draft.arc', 'draft.circle', 'draft.polyline', 'draft.rectangle', 'draft.hatch', 'draft.mask', 'draft.copytoview', 'draft.newview', 'draft.insertviews', 'model.hatch', 'wall.refdimension', 'model.pens', 'model.traceref', 'model.picture', 'model.levels', 'model.classification', 'model.typepacks', 'build.symbols', 'build.symbollink', 'build.panels', 'workplane.show', 'workplane.viewer'],
+  document: ['build.section', 'draft.line', 'draft.arc', 'draft.circle', 'draft.polyline', 'draft.guide', 'draft.rectangle', 'draft.hatch', 'draft.mask', 'draft.copytoview', 'draft.newview', 'draft.insertviews', 'model.hatch', 'wall.refdimension', 'model.pens', 'model.traceref', 'model.picture', 'model.levels', 'model.classification', 'model.typepacks', 'build.symbols', 'build.symbollink', 'build.panels', 'workplane.show', 'workplane.viewer'],
   modify: ['modify.trim', 'modify.corner', 'modify.distribute', 'modify.unpin', 'modify.unpinall'],
-  edit: ['edit.paste-in-place', 'edit.duplicate', 'edit.create-similar', 'edit.match-props', 'edit.copy-levels', 'edit.select-all', 'edit.select-none'],
+  edit: ['edit.paste-in-place', 'edit.duplicate', 'edit.create-similar', 'edit.match-props', 'edit.copy-levels', 'edit.paste-levels', 'edit.select-all', 'edit.select-none'],
   view: ['view.plan', 'view.split', 'view.3d', 'view.front', 'view.side', 'view.planfit', 'view.dims', 'view.edges', 'view.spaces', 'view.secbox', 'view.walk', 'view.views', 'view.render', 'view.live', 'view.livewindow', 'view.vr', 'vis.hide', 'vis.isolate', 'vis.ghost', 'vis.all', 'view.cloud', 'view.maps'],
   tools: ['tools.takeoff', 'tools.fee-time', 'tools.appraisal', 'tools.paint', 'tools.measure', 'tools.pmeasure', 'tools.handoff', 'tools.part-link'],
   library: ['library.equipment', 'library.updates', 'library.credits'],
@@ -86,7 +87,7 @@ const GROUPS = [
   ['design', ['select', 'wall', 'door', 'window', 'column', 'floor', 'ceiling', 'roof', 'roofplane', 'stair', 'railing', 'ramp', 'family', 'countertop', 'dormer', 'foundation', 'framing']],
   ['systems', ['pipe', 'duct', 'valve', 'equip', 'electrical', 'weld']],
   ['site', ['terrain', 'pad', 'paving', 'site']],
-  ['document', ['section', 'callout', 'grid', 'dline', 'darc', 'dcircle', 'dpoly', 'drect', 'dhatch']],
+  ['document', ['section', 'callout', 'grid', 'scopebox', 'planregion', 'dline', 'darc', 'dspline', 'dcircle', 'dpoly', 'drect', 'dhatch', 'dinsul', 'drepeat']],
   ['modify', ['trim', 'corner']],
 ];
 
@@ -253,7 +254,7 @@ export function createBimcraftWorkspace({ root, modelUi, views, commands, props,
       const c = current(), s = snapshot();
       const other = c.mode === 'dwg' || !!root.querySelector('.bc-stage > [data-rvt]:not([hidden]), .bc-stage > [data-folder]:not([hidden])');
       const tool = A.S.tool || 'select';
-      return { document: c.editor, name: other ? c.name || '' : c.name || T('ws.noifc'), dirty: s.dirty, busy: s.busy, selection: s.selection || [], other,
+      return { document: c.editor, name: other ? c.name || '' : c.name || T('ws.noifc'), dirty: s.dirty, fromOther: !!c.fromOther, busy: s.busy, selection: s.selection || [], other,
         tool, toolLabel: tool !== 'select' ? labelOf(src(tool)) || T('tbx.ig.tool') : '',
         // 0.11 UI.25: into ccState. kinds = IFC classes without "Ifc", lower case (wall, door, slab …); mode = plan | 3d | dwg (or other: a Revit file, a folder)
         kinds: c.kindsOf ? c.kindsOf(s.selection || []) : undefined, mode: c.mode === 'dwg' ? 'dwg' : other ? 'other' : !c.editor ? '' : drawOn() && A.S.layout !== '3d' ? 'plan' : '3d' };
@@ -354,7 +355,7 @@ export function createBimcraftWorkspace({ root, modelUi, views, commands, props,
     toolbar: () => stage.querySelector(':scope > [data-toolbar]') || root.querySelector('[data-toolbar]'),
     escape() {   // Doc's keys turn Esc into "clear the selection": with his ribbon on, Esc first ends a running Draw tool, as in classic
       // FX.774: not only with the ribbon (docked()): a layout with palettes but no ribbon (PRO-cad3) has the engine on (main.ws-active), which switches the app's own classic Esc off (model-ui.js), so nothing ended a running Draw tool there
-      if ((!docked() && !engine?.has('palettes')) || !A.S.tool || A.S.tool === 'select' || A.S.tool === 'wall') return false;
+      if ((!docked() && !engine?.has('palettes')) || !A.S.tool || A.S.tool === 'select' || (A.S.tool === 'wall' && engine?.has('ribbon'))) return false;   // MW.436: Doc's ribbon ends its own Wall tool; Rail, Focus and Duncan have no ribbon, so Esc ends it here
       A.workspaceCancel(false); return true;
     },
     entered(c) {

@@ -112,3 +112,49 @@ export function applyDisplayToScene(scene, d, who) {
   // a cut part follows its wall's setting when it has no element of its own
   return out;
 }
+
+// ------------------------------------------------------------------------------------------------ sections and elevations
+
+/** A '#rrggbb' mixed toward white by opacity a (1 = unchanged, 0 = white). */
+function paleHex(hex, a) {
+  if (!/^#[0-9a-f]{6}$/i.test(hex || '')) return hex;
+  return '#' + [1, 3, 5].map((i) => Math.round(255 - (255 - parseInt(hex.slice(i, i + 2), 16)) * a).toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * A section or elevation (res-views.js projectView's result) with the view's display applied: a NEW view. `who(key)` → { guid, category } | null.
+ * It is the last step, after hidden lines and cut priority. A line with a setting has its shade (l[5]) times the opacity and l[6] = 1 when
+ * halftone; a line see-through 100 is left out. Lines with a setting come first, so the others are drawn over them. A cut gets
+ * `ht` and `seeAlpha`. An element with a setting takes no look colour (its faces are left out).
+ */
+export function applyDisplayToView(view, d, who) {
+  if (!view || isEmptyDisplay(d) || typeof who !== 'function' || (!view.lines && !view.cuts)) return view;
+  const memo = new Map();
+  const of = (key) => {
+    if (key === undefined || key === null) return null;
+    if (!memo.has(key)) { const id = who(key); memo.set(key, id ? displayOf(d, id.guid, id.category) : null); }
+    return memo.get(key);
+  };
+  const set = [], plain = [];
+  for (const l of view.lines || []) {
+    const s = of(l[4]);
+    if (!s) { plain.push(l); continue; }
+    const a = fillAlpha(s), shade = (l[5] ?? 1) * a;
+    if (!(shade > 0)) continue;
+    set.push(s.halftone ? [l[0], l[1], l[2], l[3], l[4], shade, 1] : [l[0], l[1], l[2], l[3], l[4], shade]);
+  }
+  const cuts = (view.cuts || []).map((c) => { const s = of(c.key); return s ? { ...c, ht: s.halftone || undefined, seeAlpha: s.seeThrough ? fillAlpha(s) : undefined } : c; });
+  const out = { ...view, lines: [...set, ...plain], cuts };
+  if (view.faces) out.faces = view.faces.filter((f) => !of(f.key));
+  return out;
+}
+
+/** One drawing item of a cut face (cutFaceItems: fill or line) in a cut's halftone and see-through. White masks stay white. */
+export function paleItem(it, ht, alpha) {
+  const a = alpha ?? 1;
+  if ((!ht && a === 1) || (it.t !== 'fill' && it.t !== 'line')) return it;
+  if (!it.color && it.g === 1) return it;   // a mask: the paper
+  let color = ht ? FADE_GREY : it.color;
+  if (color) return { ...it, color: paleHex(color, a) };
+  return { ...it, g: 1 - (1 - (it.g ?? 0)) * a };
+}

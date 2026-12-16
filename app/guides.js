@@ -24,6 +24,7 @@
  *   viewGuides(list, key, F) → [{ id, p, d, own, g }]   what a view shows, in view axes (z, not from the base)
  *   planeGuides(list, F) → [{ id, p, d, g }]   plane guides on the plane F (their own or any plane that is the same plane), in F's axes
  *   snap2d(p, lines, tol) → { p, kind: 'int' | 'on', ids } | null   guide x guide first, then nearest-on-guide (a view, a plane or the plan)
+ *   snapView(p, lines, rings, tol) → like snap2d, with circle guides: crossings and centers, then lines, then the rim (MW.606)
  *   targetsOf(lines) → { xs, ys }   upright guides' x and level guides' y (elevation and section snapping)
  *   gripsOf(g, reach) → { at: [x, y], turn: [x, y] }   the two grips: the defining point (move) and one on the line `reach` away (turn)
  *   turnedTo(g, toward, snapDeg?) → g   the guide turned about its point to point at `toward`
@@ -31,7 +32,7 @@
  * MW.606: a bisector, circle guides and Hide in one view.
  *   bisector(l1, l2, near) → { p, d } | null   the guide through the crossing of two lines (wall centre lines, grid lines, guides: { a, b } or { p, d }) that
  *        halves the angle on the side of `near` (a point); two parallel lines give the middle line; the same line twice, or a bad line, gives null
- *   A circle guide { id, scope: 'level' | 'model', level, c: [x, y], r } (plans only; no p, no d, so an older build's cleaner drops just these rows).
+ *   A circle guide { id, scope: 'level' | 'model', level, c: [x, y], r } (no p, no d, so an older build's cleaner drops just these rows); scope 'view' (+ view key) is a circle of one section or elevation, c = [x, z].
  *   isCircle(g) · circleOf(c, r) · crossCircle(circle, other) → [point] (other a line { p, d } or a circle) · onCircle(circle, p) → the rim point nearest p
  *   radiusTo(circle, toward) → circle (the radius from the centre to `toward`) · circlePolyline(circle) → [[x, y]] the rim as a closed polyline for snapping
  *   cleanHidden(raw) → [key]   the views whose guides are hidden: 'level:<GlobalId>', 'elevation:N', 'section:<GlobalId>'; kept beside the list in the same file
@@ -80,6 +81,14 @@ function cleanCircle(x, seen) {
   if (!pt(x.c)) return null;
   const c = [Number(x.c[0]), Number(x.c[1])], r = Number(x.r);
   if (!(r > 0) || r > 1e9 || Math.abs(c[0]) > 1e9 || Math.abs(c[1]) > 1e9) return null;
+  if (x.scope === 'view') {   // MW.606: a circle in a section or an elevation, c = [x, z] in the view's axes (z in the file's mm)
+    const v = String(x.view == null ? '' : x.view);
+    if (!VIEW_RE.test(v)) return null;
+    let vid = String(x.id == null ? '' : x.id).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24);
+    if (!vid || seen.has(vid)) vid = newId();
+    seen.add(vid);
+    return { id: vid, scope: 'view', level: '', view: v, c, r };
+  }
   const scope = x.scope === 'model' ? 'model' : 'level', level = scope === 'level' ? String(x.level == null ? '' : x.level).slice(0, 80) : '';
   if (scope === 'level' && !level) return null;
   let id = String(x.id == null ? '' : x.id).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24);
@@ -241,7 +250,7 @@ export function modelInView(g, F) {
 export function viewGuides(list, key, F) {
   const out = [];
   for (const g of list) {
-    if (g.scope === 'view' && g.view === key) out.push({ id: g.id, p: g.p, d: g.d, own: true, g });
+    if (g.scope === 'view' && g.view === key) out.push(isCircle(g) ? { id: g.id, c: g.c, r: g.r, own: true, circle: true, g } : { id: g.id, p: g.p, d: g.d, own: true, g });
     else if (g.scope === 'model' && F) { const m = modelInView(g, F); if (m) out.push({ id: g.id, p: m.p, d: m.d, own: false, g }); }
   }
   return out;
@@ -281,6 +290,24 @@ export function snap2d(p, lines, tol) {
     if (d <= tol && (!best || d < best.d)) best = { p: foot(l, p), kind: 'on', ids: [l.id], d };
   }
   return best ? { p: best.p, kind: 'on', ids: best.ids } : null;
+}
+/** A view's snap with circle guides (MW.606): crossings (line x line, line x circle, circle x circle) and centers first, then a line, then the rim. rings = [{ c, r }]. */
+export function snapView(p, lines, rings, tol) {
+  if (!rings || !rings.length) return snap2d(p, lines, tol);
+  let best = null;
+  const take = (q, kind) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d <= tol && (!best || d < best.d)) best = { p: q, kind, d }; };
+  for (let i = 0; i < rings.length; i++) {
+    take(rings[i].c, 'center');
+    for (const l of lines) for (const q of crossCircle(rings[i], l)) take(q, 'int');
+    for (let j = i + 1; j < rings.length; j++) for (const q of crossCircle(rings[i], rings[j])) take(q, 'int');
+  }
+  const ln = snap2d(p, lines, tol);
+  if (ln && ln.kind === 'int') return { p: ln.p, kind: 'int', ids: ln.ids };
+  if (best) return { p: best.p, kind: best.kind, ids: [] };
+  if (ln) return ln;
+  let rim = null;
+  for (const c of rings) { const d = Math.abs(Math.hypot(p[0] - c.c[0], p[1] - c.c[1]) - c.r); if (d <= tol && (!rim || d < rim.d)) rim = { p: onCircle(c, p), d }; }
+  return rim ? { p: rim.p, kind: 'on', ids: [] } : null;
 }
 export function targetsOf(lines) {
   const xs = [], ys = [];

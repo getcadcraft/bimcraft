@@ -331,7 +331,7 @@ export function mountGuides(modelUi) {
     list: () => R.list.slice(), style: () => ({ ...R.style }), show: () => R.show,
     hiddenIn: (key) => R.hidden.includes(key), hiddenList: () => R.hidden.slice(), shownIn: (key) => R.show && !R.hidden.includes(key), snapIn: (key) => R.snap && R.show && !R.hidden.includes(key),
     snap: () => R.snap && R.show,
-    save: (list, label, verb, style, hidden) => save(list, label, verb, style, hidden), t, say, fmt: L, setStyleControls: () => sync(),
+    save: (list, label, verb, style, hidden) => save(list, label, verb, style, hidden), t, say, fmt: L, parse: (v) => parseLen(v, A.units()), setStyleControls: () => sync(),
     ask: (which) => deleteCount(which), commitStyle: (st) => save(R.list, 'tool', 'changed', st),
     colors: G.COLORS, dashes: Object.keys(G.DASH), onChange: [],
   };

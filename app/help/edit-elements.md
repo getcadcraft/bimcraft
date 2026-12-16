@@ -64,15 +64,15 @@ A pinned door, window, floor, column or beam is not changed: a click or window t
 ## Good to know
 
 - Copies use the same geometry as the original (IFC lets elements share it), so the file grows very little.
-- Building elements paste into the model they were copied from, in the same tab. To use placed library items in another model, copy one item at a time: see [Copy, paste and duplicate library items](topic:copy-paste).
+- Walls, doors, windows, floors, ceilings, columns and beams drawn in BimCraft paste into any model, also in another tab (in the lab build, 0.15): see [Walls, doors and floors into another model](topic:copy-paste#walls-doors-and-floors-into-another-model). Other building elements paste into the model they were copied from, in the same tab. To use placed library items in another model, copy one item at a time: see [Copy, paste and duplicate library items](topic:copy-paste).
 - Storeys, spaces, buildings and the site cannot be deleted or copied. Pick the elements in them instead. A room drawn in BimCraft comes from the walls round it: delete a wall to join two rooms.
-- Walls, doors and windows drawn with BimCraft's own wall, door and window tools cannot be copied, cut or duplicated with these commands; the status line says so. To put them on other floors use [Copy to levels](topic:copy-paste#copy-to-levels). Delete works.
+- Walls, doors and windows drawn with BimCraft's own wall, door and window tools are copied and pasted, but not cut or duplicated: the status line says so. {{ui:Paste}} puts them on the level you are looking at, without a box to place. To put them on several floors use {{ui:Paste to levels}} or [Copy to levels](topic:copy-paste#copy-to-levels). Delete works.
 - Copy also puts the names and properties of what you copied on your clipboard as text, to paste into a spreadsheet or an e-mail.
 
 ## Common mistakes
 
 - **{{ui:Delete}} is grayed out.** Nothing is picked, or only storeys or spaces are. Point at it to read why.
-- **Paste says the elements came from another model.** You opened another model since you copied them. Open the first model again and copy them there.
+- **Paste says the elements came from another model.** They were not drawn in BimCraft, and you opened another model since you copied them. Open the first model again and copy them there.
 - **The pasted copy is on another floor.** The placing bar's {{ui:Storey}} decides where it goes; pick the storey before you click.
 
 ## Related

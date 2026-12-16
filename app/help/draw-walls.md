@@ -3,7 +3,7 @@ title: Draw walls
 summary: Draw walls on the plan of a level by clicking their corners or typing lengths; corners join by themselves, and the walls are saved as IFC.
 section: tasks
 order: 16
-keywords: tracking, object snap tracking, otrack, f11, curved, arc, location line, justification, wall, walls, draw, plan, floor plan, room, corner, join, wall type, 2x6, 2x4, cmu, concrete, height, level, levels, storey, typed length, ortho, snap
+keywords: stacked wall, stacked walls, stack, unstack, stacked wall type, step, plinth, tracking, object snap tracking, otrack, f11, curved, arc, location line, justification, wall, walls, draw, plan, floor plan, room, corner, join, wall type, 2x6, 2x4, cmu, concrete, height, level, levels, storey, typed length, ortho, snap
 ---
 
 ## What you'll do
@@ -25,7 +25,7 @@ The plan cuts the level 4'-0" (1200 mm) above its floor, as a floor plan does. S
 2. Choose the wall type in the first list, for example **Exterior 2×6** or **Interior 2×4**.
 3. Choose its height: **Up to the level above** (the wall follows if that level moves), **Up to** a level further up for a wall that runs through several levels (a stair hall, a double-height room, a tall gable), or **Fixed height** and type it. A wall like that belongs to the level you drew it on; the plans of the levels it passes show it lighter, the rooms there close against it, and you can click doors and windows into it from those plans (a door stands on that level's floor). To move or reshape the wall itself, go to the level it starts on.
 
-   Pick the wall on its own level and use **Show on levels** in Properties to choose which plans show it: **Every level it passes** (the default), **Home level only**, or **Chosen levels** with a tick for each level it passes. **Drawn there as** sets the look on those plans: **Lighter** (the default), **Cut** (drawn like that level's own walls, with its fills and pens; you can click it there, but moving or reshaping it is refused until you go to its own level, and Properties has a button for that) or **Outline only**. A wall type made in the type editor can carry the same two choices; a wall follows its type until you change its own value (**By type**). The 3D view does not change. Columns and stairs do not have this choice yet, and walls whose top is attached to a roof have not been tried.
+   Pick the wall on its own level and use **Show on levels** in Properties to choose which plans show it: **Every level it passes** (the default), **Home level only**, or **Chosen levels** with a tick for each level it passes. **Drawn there as** sets the look on those plans: **Lighter** (the default), **Cut** (drawn like that level's own walls, with its fills and pens; you can click it there, but moving or reshaping it is refused until you go to its own level, and Properties has a button for that) or **Outline only**. A wall type made in the type editor can carry the same two choices; a wall follows its type until you change its own value (**By type**). The 3D view does not change. Columns and stairs have the same choice: see [Grids and columns](topic:grids-and-columns) and [Stairs and railings](topic:stairs-and-railings). Pick walls, columns and stairs together and one choice sets all of them, in one Undo step. Walls whose top is attached to a roof have not been tried.
 4. Click where the first wall starts.
 5. Click each corner. Every click makes a wall; the next one starts where it ended. The length and angle show beside the pointer.
 6. Click the first point again to close the room. The status line says how many walls the room has, and in centerline mode every wall gets its outside layer on the outside of the room.
@@ -72,6 +72,24 @@ A curved wall joins the walls at its ends (corners and T joins work), makes room
 
 Not built yet for curved walls: {{ui:Trim / extend}} and {{ui:Corner}}, framing, automatic plan dimensions and snapping along the arc. See [What is not built yet](topic:not-built-yet).
 
+## Stacked walls
+
+A stacked wall is two or more wall types, one above another on a shared line, drawn in one go: a thick base under a thinner wall, or a masonry plinth under a framed upper wall.
+
+1. Click {{ui:Wall}}, then choose **Stacked wall types…** in the **Stacked wall** list of the options row.
+2. Name the type, choose how the steps line up (**Center line**, **Outside face** or **Inside face**) and give each step its wall type and height, lowest first. Leave the top step's height empty and it takes the rest up to the wall's top (the level above, or your fixed height). **Add a step on top** adds one; a stack has two to twelve. {{ui:Save}} keeps the type in the project and in the IFC file, and chooses it.
+3. Draw as you draw any wall. Each step is an ordinary wall with its own type, base offset and height, so quantities and schedules count it under its wall type. The line you draw is the lowest wall's.
+
+Pick any step and **Properties** shows the stack it belongs to.
+
+- Moving, dragging an end, {{key:Delete}}, copying and mirroring act on the whole stack, in one step that {{ui:Undo}} takes back.
+- A base offset or a top changes the whole stack. The heights of the lower steps come from the stack type: edit the type, or choose another in **Properties**. Saving a type changes every placed stack of that type.
+- Walls that meet join step to step: lowest with lowest, the next with the next. A wall that is not stacked joins the lowest step.
+- A door or window goes into the step that holds it (its sill is still measured from the level), and moves with that step if the step's base moves. One that would cross the joint between two steps is refused, and so is a change that would push one across: set the window's **Sill** in the tool row so that it fits inside one step.
+- **Unstack** leaves the steps as plain walls where they are.
+
+Not built: one opening cut across two steps, and a molding or sweep along the joint. A stacked wall cannot be split, divided or rejoined; unstack it first. If another program deletes one step, the others open as plain walls.
+
 ## Type a length instead of clicking
 
 After the first click, type and press {{key:Enter}}:
@@ -110,6 +128,10 @@ The **Levels** panel lists every level with its elevation and height.
 - {{ui:Add a level below}} adds a level under the lowest one (a basement), as tall as that one: its elevation is negative when the lowest level is at 0, and no other level moves. Undo takes it off again.
 - {{ui:Copy this level…}} draws what is on the level you are looking at again on another level, or on a new one on top: its walls with their doors and windows, floors and ceilings (not roofs). Walls that ran up to the level above run up to the level above the new one; rooms appear by themselves. One {{ui:Undo}} takes all of it back. If the other level already has walls, the copy is added to them. To copy only what you pick, to several levels at once (in the lab build, 0.14), use [Copy to levels](topic:copy-paste#copy-to-levels).
 - {{ui:Units}} on the toolbar chooses the units (feet and inches, inches, decimal feet, millimeters, centimeters or meters) for everything the drawing tools show and read.
+
+## Cabinets and slatted panels on a wall
+
+In the lab build, the CabinetCraft add-on has a {{ui:Fill wall}} tab. It fills a straight wall, or a stretch of it, with even cabinets, fillers and a countertop, or fits a slatted panel with whole slats, each as one {{ui:Undo}} step. Switch CabinetCraft on; its own help topic, {{ui:Fill a wall with even cabinets and slatted panels}}, has the steps and the limits.
 
 ## Save
 

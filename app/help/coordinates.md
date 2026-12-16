@@ -20,6 +20,20 @@ Every X, Y and Z is measured from the **project origin**, in the {{ui:Units}} ch
 
 Turning a plan view (see [Views, view ranges and your own sheets](topic:views-and-sheets)) does not change these numbers: they stay the project's coordinates.
 
+## Set the site's place on a map
+
+The site's latitude and longitude say where the building stands on the earth. To choose them on a map:
+
+1. Add a map layer in {{ui:Show}} › {{ui:Map layers…}} and turn on {{ui:Map layers from the internet}}. BimCraft adds no map of its own: you choose the server.
+2. In the Draw tools, choose {{ui:Site}} (in the ribbon layout, {{ui:Massing and site}} tab, the arrow beside {{ui:Terrain}}), then {{ui:Pick on map…}}.
+3. Type a latitude and longitude (`48.85837, 2.29448`) or an address and press {{ui:Find}}, drag the map and zoom with the wheel or the two buttons, then click the spot. An address needs the Address search (OpenStreetMap) add-on, which is off until you switch it on; the dialog offers to.
+4. What you have drawn (walls and the site outline) is laid on the map at its true size, turned by true north, with a cross where the site's origin stands.
+5. Press {{ui:Use this place}}. It is one undo step, and the status line says the place chosen.
+
+For a worked example with pictures, see [Put your site on the map and bring in the neighbors](topic:site-on-the-map).
+
+With map layers from the internet off, nothing is asked of any server; you can still type the numbers. In a model with a map conversion, setting the place writes the site's latitude and longitude only and leaves the map conversion where it is. The map is drawn in web Mercator and the outline with a flat approximation, so very near the poles, or across the date line, check the result.
+
 ## The two markers
 
 - **Project origin** (a red circle with a cross): the point 0, 0, 0 every coordinate in the model is measured from.

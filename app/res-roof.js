@@ -20,7 +20,7 @@
  * its plane has there, so eaves of different pitches drop to different heights, as framed.
  */
 import { skeleton, faceZ, polyArea } from './res-skeleton.js';
-import { ids, inv4, mul4, apply4 } from './ifc-util.js';
+import { ids, inv4, mul4, apply4, deleteLine } from './ifc-util.js';
 import { round } from './model-write.js';
 import { ROOF_DEFAULTS, segDist, roofGeometry as baseRoofGeometry, heightAt as baseHeightAt } from './res-roofplan.js';   // the pure part (TrussCraft shares it)
 import { readLevels } from './model-levels.js';
@@ -149,6 +149,7 @@ export function writeRoofParts(w, r, { wallsLv, L, outline, top }) {
   const host = w.api.GetLine(w.mid, r.storey, false);
   const M = mul4(inv4(w.storeyWorld(r.storey)), w.storeyWorld(wallsLv.id));
   const P = (x, y, z) => apply4(M, x, y, z), D = (x, y, z) => { const a = apply4(M, x, y, z), o = apply4(M, 0, 0, 0); return [a[0] - o[0], a[1] - o[1], a[2] - o[2]]; };
+  const painted = keptPaint(w, r.parts);   // FX.1183: the old parts' painted materials go onto the new ones
   if (r.parts.length) w.dropProduct(r.parts);
   const parts = [];
   const place = () => w.placeAt(host.ObjectPlacement.value, 0, 0, 0, 0);
@@ -265,6 +266,7 @@ export function writeRoofParts(w, r, { wallsLv, L, outline, top }) {
     w.upsertQto(cid, 'Qto_CoveringBaseQuantities', [['Width', 'length', ROOF_DEFAULTS.soffitT], ['GrossArea', 'area', area], ['NetArea', 'area', area]]);
     parts.push(cid);
   }
+  if (painted) for (const pid of parts) paintAgain(w, pid, painted);
   // the roof aggregates its parts
   let rel = null;
   for (const rid of ids(w.api, w.mid, 'IFCRELAGGREGATES')) { const x = w.api.GetLine(w.mid, rid, false); if (x.RelatingObject?.value === r.id) { rel = rid; break; } }
@@ -276,6 +278,64 @@ export function writeRoofParts(w, r, { wallsLv, L, outline, top }) {
   if (w.v4) { const l = w.touch(r.id); l.PredefinedType = plan.shape ? (plan.shape.kind === 'barrel' ? 'BARREL_ROOF' : 'MANSARD_ROOF') : roofTypeOf(kinds); w.write(l); }
   return { parts, plan };
 }
+// ------------------------------------------------------------------------------------------ painted parts (FX.1183)
+// A roof is made again with new parts (new ids) whenever a setting changes (gutters, boxed eaves, pitch …). A material
+// painted on its parts (paint-bim.js: the CadCraft_Render set and a "<material> (CadCraft)" style on the body) lived on the
+// old parts only, so the roof lost its shingles and came back plain "Roofing" brown. The paint is read off the old parts
+// by what each part is (a face by its eave edge, the fascia, the soffit, a gable, a gutter, a downpipe …) and put on the
+// new part of the same kind; a face whose edge had no face before takes the paint most of the faces had.
+const RENDER_PSET = 'CadCraft_Render';   // paint-bim.js PSET (not imported: paint-bim.js pulls in the material library)
+function partRole(w, id) {
+  const line = w.api.GetLine(w.mid, id, false);
+  if (!line) return null;
+  const cls = String(line.constructor?.name || '').toUpperCase(), pt = String(line.PredefinedType?.value || '');
+  if (cls === 'IFCSLAB') { const f = w.readPset(id, 'CadCraft_RoofFace'); return { kind: 'face', edge: f && Number.isFinite(Number(f.Edge)) ? Number(f.Edge) : null }; }
+  if (cls === 'IFCMEMBER') return { kind: w.defNamed(id, 'CadCraft_GlazingBars') ? 'bars' : 'fascia' };
+  if (cls === 'IFCPLATE') return { kind: 'pane' };
+  if (cls === 'IFCCOVERING') return { kind: 'soffit' };
+  if (cls === 'IFCWALL' || cls === 'IFCWALLSTANDARDCASE') return { kind: 'gable' };
+  if (cls === 'IFCPIPESEGMENT') return { kind: pt === 'GUTTER' ? 'gutter' : 'pipe' };
+  return { kind: cls.toLowerCase() };
+}
+/** What the old parts were painted with: { byKind: Map(kind → paint), faces: Map(edge → paint) } | null (nothing painted). */
+function keptPaint(w, oldParts) {
+  const byKind = new Map(), faces = new Map(), count = new Map();
+  let any = false;
+  for (const id of oldParts || []) {
+    const set = w.readPset(id, RENDER_PSET), style = w.paintStyleOf(id);
+    const rows = set ? Object.entries(set).filter(([, v]) => v !== null && v !== undefined && v !== '').map(([n, v]) => [n, 'IFCLABEL', String(v)]) : [];
+    if (!rows.length && !style) continue;
+    const role = partRole(w, id);
+    if (!role) continue;
+    const paint = { rows, style };
+    any = true;
+    if (role.kind === 'face') {
+      if (role.edge !== null && !faces.has(role.edge)) faces.set(role.edge, paint);
+      const k = JSON.stringify(rows) + '|' + (style || '');
+      const c = count.get(k) || { n: 0, paint };
+      c.n += 1; count.set(k, c);
+    } else if (!byKind.has(role.kind)) byKind.set(role.kind, paint);
+  }
+  if (!any) return null;
+  const most = [...count.values()].sort((a, b) => b.n - a.n)[0];
+  if (most) byKind.set('face', most.paint);
+  return { byKind, faces };
+}
+function paintAgain(w, pid, painted) {
+  const role = partRole(w, pid);
+  if (!role) return;
+  const paint = (role.kind === 'face' && role.edge !== null && painted.faces.get(role.edge)) || painted.byKind.get(role.kind);
+  if (!paint) return;
+  if (paint.rows.length) w.upsertPset(pid, RENDER_PSET, paint.rows);
+  if (paint.style && w.api.GetLine(w.mid, paint.style, false)) {
+    for (const item of w.bodyItemsOf(pid)) {
+      for (const st of w.styledOf(item)) if (w.api.GetLine(w.mid, st, false)) { w.touch(st); deleteLine(w.api, w.mid, st); }   // the plain style it was made with
+      w._styled?.delete(item);
+      w.styleItem(item, paint.style);
+    }
+  }
+}
+
 /** IfcRoofTypeEnum from the edges: one pitched side = shed, gables = gable, else hip. */
 export function roofTypeOf(kinds) {
   const p = kinds.filter((k) => k.kind === 'pitch').length;
@@ -325,14 +385,19 @@ function writeBarrel(w, plan, { P, D, place, roofing, slabName, thickness }) {
   const g = b.glass, n = b.facets, bw = plan.shape.barW, bd = plan.shape.barD, glassT = Math.min(20, bd);
   const glassStyle = w.surfaceStyle(tr('res.style.glass'), [0.62, 0.8, 0.88], 0.65), barStyle = w.surfaceStyle(tr('res.style.bars'), [0.78, 0.78, 0.8], 0);
   const vert = []; for (let i = 0; i <= n; i++) { const a = -half + 2 * half * i / n; vert.push({ a, p: arcPt(a, b.radius) }); }
+  if (b.eave > 0) {   // the eave overhang: one flat pane each side, along the tangent (same direction as the plain barrel's slab)
+    const tx = Math.cos(half) * b.eave, tz = Math.sin(half) * b.eave, f = vert[0], l = vert[vert.length - 1];
+    vert.unshift({ a: -half, p: [f.p[0] - tx, f.p[1] - tz] }); vert.push({ a: half, p: [l.p[0] + tx, l.p[1] - tz] });
+  }
+  const N = vert.length - 1;
   const lenAll = b.length, paneL = g.paneW, step = paneL + bw;
   const paneName = w.L(tr('res.roof.pane'));
   let count = 0;
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < N; i++) {
     const A = vert[i], B = vert[i + 1];
     // the chord of one arc facet, shrunk by half a bar each side, glass thickness down from the top face
     const dx = B.p[0] - A.p[0], dy = B.p[1] - A.p[1], L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, nx = -uy, ny = ux;   // n points outward (up)
-    const inset = i === 0 ? 0 : bw / 2, inset2 = i === n - 1 ? 0 : bw / 2;
+    const inset = i === 0 ? 0 : bw / 2, inset2 = i === N - 1 ? 0 : bw / 2;
     const a = [A.p[0] + ux * inset, A.p[1] + uy * inset], c = [B.p[0] - ux * inset2, B.p[1] - uy * inset2];
     const prof = [a, c, [c[0] - nx * glassT, c[1] - ny * glassT], [a[0] - nx * glassT, a[1] - ny * glassT]];
     for (let j = 0; j < g.cols; j++) {
@@ -347,13 +412,13 @@ function writeBarrel(w, plan, { P, D, place, roofing, slabName, thickness }) {
   }
   // bars: one along the length at each facet corner between panes, one ring across at each gap between pane columns
   const items = [];
-  for (let i = 1; i < n; i++) {
+  for (let i = 1; i < N; i++) {
     const p = vert[i].p, nx = Math.sin(vert[i].a), ny = Math.cos(vert[i].a), tx = ny, ty = -nx;
     const prof = [[p[0] - tx * bw / 2, p[1] - ty * bw / 2], [p[0] + tx * bw / 2, p[1] + ty * bw / 2], [p[0] + tx * bw / 2 - nx * bd, p[1] + ty * bw / 2 - ny * bd], [p[0] - tx * bw / 2 - nx * bd, p[1] - ty * bw / 2 - ny * bd]];
     const it = w.extrudeAt(w.profile(prof), frameAt(-b.length / 2 + (b.length - b.wallLength) / 2), b.wallLength); w.styleItem(it, barStyle); items.push(it);
   }
   const inner = [], outer = [];
-  for (let i = 0; i <= n; i++) { inner.push(arcPt(vert[i].a, b.radius - bd)); outer.push(arcPt(vert[i].a, b.radius)); }
+  for (let i = 0; i <= N; i++) { const q = vert[i].p, nx = Math.sin(vert[i].a), ny = Math.cos(vert[i].a); inner.push([q[0] - nx * bd, q[1] - ny * bd]); outer.push(q); }
   for (let j = 1; j < g.cols; j++) {
     const la = -b.length / 2 + (b.length - b.wallLength) / 2 + j * step - bw;
     const it = w.extrudeAt(w.profile([...inner, ...outer.slice().reverse()]), frameAt(la), bw); w.styleItem(it, barStyle); items.push(it);

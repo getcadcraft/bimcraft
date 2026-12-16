@@ -12,16 +12,24 @@
  *   Connectors [data-fe-tab="connectors"] (families placed on a floor): where a pipe or duct joins the element — kind, system,
  *              x / y / z (numbers or expressions), the way out, size and flow; drawn on the preview as a ring and an arrow;
  *              and which plumbing fixture the family is [data-fe-fixture] (mep/fixtures.js), for its fixture units.
+ *   Types      [data-fe-tab="types"] and Reference planes [data-fe-tab="planes"]: family-editor-types.js; the planes are drawn
+ *              on the preview as dashed frames.
  *   Preview    the family written as IFC by the same code as the model (family-ifc.js) and drawn by cc-ifc [data-fe-view], with
  *              handles [data-fe-handles]: the size's (Width, Depth, Height) or the picked solid's faces; dragging a handle bound
  *              to a parameter changes the size previewed, a handle on a typed number changes the number.
- *   Undo / Redo inside the editor (Ctrl+Z / Ctrl+Y); Save [data-fe-save] = one undo step in the model (family-ops.js saveFamily).
+ *   Undo / Redo inside the editor (Ctrl+Z / Ctrl+Y); Save [data-fe-save] = one undo step in the model (family-ops.js saveFamily,
+ *   with the Types tab's changes).
  * Editing logic is family-edit.js (no DOM, Node-tested). window.bimcraftFamilyEditor = { state, api } while open (tests).
  */
 import * as FE from './family-edit.js';
+import { headGeometry, headItems } from './anno-heads.js';   // MW.698
+import { isPaperCategory } from './family-categories.js';
+import { fillTagFields } from './anno-symbols.js';   // MW.748
+const TAG_SAMPLE = { Mark: 'D1', Type: 'Single', Width: '900', Height: '2100', Size: '900 \u00d7 2100' };   // i18n-ignore: sample element data for the preview
 import { readFamily, evaluateFamily, inputParams, fullValues, arcPoints, STYLES, CONTEXT_NAMES, PARAM_KINDS, isWordKind, CONNECTOR_DOMAINS, CONNECTOR_DIRS } from './family-model.js';
 import { valueControl, readControl } from './family-values-ui.js';
 import { symbolPanel, partsPanel, hotspotsPanel, solidExtras } from './family-editor-more.js';
+import { typesPanel, planesPanel, planePick, tableOf, tableChanges, renameColumn } from './family-editor-types.js';
 import { PIPE_SYSTEMS, DUCT_SYSTEMS, systemLabel } from './mep-model.js';
 import { FIXTURE_KINDS } from './mep/fixtures.js';
 import { materialChoices } from './mep/port-material.js';   // FX.1078
@@ -48,6 +56,9 @@ const STYLE = `
 .bc-fam-ed .bc-fe-solids button[aria-pressed="true"] { border-color: var(--ink); font-weight: 600; }
 .bc-fam-ed .bc-fe-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: .25rem .6rem; margin: .3rem 0; }
 .bc-fam-ed .bc-fe-fields label { display: grid; gap: .1rem; font-size: var(--fs-sm, .875rem); }
+.bc-fam-ed [data-fe-types] td input[type="text"] { min-width: 5.5rem; }
+.bc-fam-ed [data-fe-types] td[aria-current] { outline: var(--pen-2, 2px) solid var(--action); outline-offset: -2px; }
+.bc-fam-ed .bc-fe-fields select[data-fe-fplane] { width: 100%; }
 .bc-fam-ed .bc-fe-view { position: relative; height: 20rem; border: var(--pen-1, 1px) solid var(--line); background: var(--sheet); }
 .bc-fam-ed .bc-fe-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .bc-fam-ed .bc-fe-view canvas[data-fe-handles] { pointer-events: none; }
@@ -62,20 +73,23 @@ const STYLE = `
 .bc-fam-ed .bc-fe-tabs { flex-wrap: wrap; }
 .bc-fam-ed textarea.bc-input { width: 100%; }
 .bc-fam-ed > form > .bc-lib-actions { position: sticky; bottom: -1.1rem; z-index: 2; margin: .75rem -1.25rem -1.1rem; padding: .6rem 1.25rem; background: var(--sheet); border-top: var(--pen-1, 1px) solid var(--line); }
-@media (max-width: 760px) { .bc-fam-ed input, .bc-fam-ed select, .bc-fam-ed textarea { font-size: 16px; } }
+@media (max-width: 760px) { .bc-fam-ed input, .bc-fam-ed select, .bc-fam-ed textarea, .bc-fam-ed [data-fe-types] td input, .bc-fam-ed [data-fe-types] td select { font-size: 16px; } }
 `;
 
 const PLANE_AXES = { xy: ['x', 'y'], xz: ['x', 'z'], yz: ['y', 'z'] };
 
-export function openFamilyEditor({ root, t, units, recipe, values, starter = false, scratch, onSave, onClose, materials = [], families = () => [], getFamily = () => null, detail = 'auto' }) {
+export function openFamilyEditor({ root, t, units, recipe, values, starter = false, scratch, onSave, onClose, materials = [], families = () => [], getFamily = () => null, detail = 'auto', sizes = [] }) {
   if (!document.getElementById('bc-fe-css')) { const st = document.createElement('style'); st.id = 'bc-fe-css'; st.textContent = STYLE; document.head.append(st); }
   const read = readFamily(recipe);
   const E = {
     fam: read.ok ? read.family : recipe, values: fullValues(read.ok ? read.family : recipe, values || {}), tab: 'params', sel: (recipe.solids?.[0]?.id) || null,
+    sizes: tableOf(sizes), sizes0: tableOf(sizes).map((z) => z.guid), pick: null,
     handles: 'size', wall: 140, undo: [], redo: [], err: '', seq: 0, pv: null, C: null, sill: 0, drag: null, sk: null, dirty: false,
     symSel: recipe.symbol?.parts?.[0]?.id || null, partSel: recipe.parts?.[0]?.id || null, hotSel: recipe.hotspots?.[0]?.id || null, detail,
   };
   delete E.fam.starter;
+  const head = isPaperCategory(E.fam.category);   // MW.698, MW.748: a head is a 2D symbol in paper mm: no solids, no 3D preview
+  if (head) E.tab = 'symbol';
   if (E.fam.kind === 'window') E.sill = 900;   // family-ifc.js previews a window at a 900 mm sill
   const L = (mm) => fmtLen(mm, units());
   const icon = (c) => el('i', { className: 'bi ' + c, 'aria-hidden': 'true' });
@@ -108,7 +122,7 @@ export function openFamilyEditor({ root, t, units, recipe, values, starter = fal
   const undoB = btn({ 'data-fe-undo': '', title: t('fam.ed.undo') }, '', () => undo(), 'bi-arrow-counterclockwise');
   const redoB = btn({ 'data-fe-redo': '', title: t('fam.ed.redo') }, '', () => redo(), 'bi-arrow-clockwise');
   undoB.setAttribute('aria-label', t('fam.ed.undo')); redoB.setAttribute('aria-label', t('fam.ed.redo'));
-  const tabKeys = ['params', 'solids', 'booleans', ...(E.fam.host === 'wall' ? [] : ['symbol', 'connectors']), 'parts', 'hotspots'];
+  const tabKeys = head ? ['params', 'symbol'] : ['params', 'types', 'planes', 'solids', 'booleans', ...(E.fam.host === 'wall' ? [] : ['symbol', 'connectors']), 'parts', 'hotspots'];
   const tabs = el('div', { className: 'bc-fe-tabs', role: 'tablist' }, ...tabKeys.map((k) => {
     const b = el('button', { type: 'button', className: 'btn-line btn-sm-cc', role: 'tab', 'data-fe-tab': k, 'aria-selected': k === E.tab ? 'true' : 'false' }, t('fam.ed.tab.' + k));
     b.addEventListener('click', () => { E.tab = k; render(); drawHandles(); });
@@ -132,10 +146,10 @@ export function openFamilyEditor({ root, t, units, recipe, values, starter = fal
       el('h2', { className: 'bc-h', id: 'bc-fe-h' }, t('fam.ed.title', { name: E.fam.name })),
       starter ? el('p', { className: 'bc-muted', 'data-fe-starter': '' }, t('fam.ed.starter')) : null,
       el('div', { className: 'bc-fe-top' }, el('label', { className: 'bc-dlg-field' }, el('span', {}, t('fam.name')), nameIn), undoB, redoB,
-        el('span', { className: 'bc-muted' }, t('fam.kind.' + E.fam.kind) + (E.fam.host === 'wall' ? ' · ' + t('fam.ed.hosted') : ''))),   // i18n-ignore: a separator
+        el('span', { className: 'bc-muted' }, head ? t('famcat.' + E.fam.category) : t('fam.kind.' + E.fam.kind) + (E.fam.host === 'wall' ? ' · ' + t('fam.ed.hosted') : ''))),   // i18n-ignore: a separator
       el('div', { className: 'bc-fe-grid' },
         el('div', {}, tabs, panel),
-        el('div', {}, view, el('div', { className: 'bc-fe-row' }, el('label', {}, el('span', {}, t('fam.ed.handles') + ' '), handleSel), el('span', { className: 'bc-muted', 'data-fe-pvstate': '' })), pvBox, sketchBox)),
+        el('div', {}, view, el('div', { className: 'bc-fe-row', hidden: head }, el('label', {}, el('span', {}, t('fam.ed.handles') + ' '), handleSel), el('span', { className: 'bc-muted', 'data-fe-pvstate': '' })), pvBox, sketchBox)),
       errEl, el('p', { className: 'bc-lib-actions' }, saveB, cancelB)));
   root.append(dlg);
   dlg.addEventListener('keydown', (e) => {
@@ -159,9 +173,11 @@ export function openFamilyEditor({ root, t, units, recipe, values, starter = fal
 
   // ---------------------------------------------------------------------------------------------- changes and undo
   /** Take an editing result: the new recipe (one editor undo step), or its refusal shown and nothing changed. */
-  function change(r, { values = null, keepPanel = false } = {}) {
+  function change(r, { values = null, keepPanel = false, sizes: table = null } = {}) {
     if (!r.ok) { say(msg(r.error)); if (!keepPanel) render(); return false; }
-    E.undo.push({ fam: E.fam, values: E.values });
+    E.undo.push({ fam: E.fam, values: E.values, sizes: E.sizes });
+    if (table) E.sizes = table;
+    E.typesNote = '';
     if (E.undo.length > 200) E.undo.shift();
     E.redo = [];
     E.fam = r.fam;
@@ -173,12 +189,12 @@ export function openFamilyEditor({ root, t, units, recipe, values, starter = fal
     schedule();
     return true;
   }
-  function undo() { const s = E.undo.pop(); if (!s) return; E.redo.push({ fam: E.fam, values: E.values }); E.fam = s.fam; E.values = s.values; if (!E.fam.solids.some((x) => x.id === E.sel)) E.sel = E.fam.solids[0]?.id || null; say(''); render(); schedule(); }
-  function redo() { const s = E.redo.pop(); if (!s) return; E.undo.push({ fam: E.fam, values: E.values }); E.fam = s.fam; E.values = s.values; say(''); render(); schedule(); }
+  function undo() { const s = E.undo.pop(); if (!s) return; E.redo.push({ fam: E.fam, values: E.values, sizes: E.sizes }); E.fam = s.fam; E.values = s.values; if (s.sizes) E.sizes = s.sizes; if (!E.fam.solids.some((x) => x.id === E.sel)) E.sel = E.fam.solids[0]?.id || null; say(''); render(); schedule(); }
+  function redo() { const s = E.redo.pop(); if (!s) return; E.undo.push({ fam: E.fam, values: E.values, sizes: E.sizes }); E.fam = s.fam; E.values = s.values; if (s.sizes) E.sizes = s.sizes; say(''); render(); schedule(); }
   function save() {
     const r = readFamily(E.fam);
     if (!r.ok) { say(msg(r.errors[0])); return; }
-    const why = onSave(E.fam);
+    const why = onSave(E.fam, tableChanges(E));
     if (why) { say(why); return; }
     E.dirty = false;
     dlg.close();
@@ -199,13 +215,13 @@ export function openFamilyEditor({ root, t, units, recipe, values, starter = fal
     nameIn.value = E.fam.name;
     undoB.disabled = !E.undo.length; redoB.disabled = !E.redo.length;
     for (const b of tabs.children) b.setAttribute('aria-selected', b.dataset.feTab === E.tab ? 'true' : 'false');
-    panel.replaceChildren(...(E.tab === 'params' ? paramsPanel() : E.tab === 'solids' ? solidsPanel() : E.tab === 'symbol' ? symbolPanel(more()) : E.tab === 'parts' ? partsPanel(more()) : E.tab === 'hotspots' ? hotspotsPanel(more()) : E.tab === 'connectors' ? connPanel() : boolPanel()));
+    panel.replaceChildren(...(E.tab === 'params' ? paramsPanel() : E.tab === 'types' ? typesPanel(more()) : E.tab === 'planes' ? planesPanel(more()) : E.tab === 'solids' ? solidsPanel() : E.tab === 'symbol' ? symbolPanel(more()) : E.tab === 'parts' ? partsPanel(more()) : E.tab === 'hotspots' ? hotspotsPanel(more()) : E.tab === 'connectors' ? connPanel() : boolPanel()));
     pvBox.replaceChildren(...previewInputs());
     drawSketchBox();
     if (key) { const n = dlg.querySelector(key); if (n && n !== a) n.focus(); }
   }
   /** What the newer panels (family-editor-more.js) take from this editor. */
-  const more = () => ({ E, t, FE, el, input, select, btn, change, L, units, render, families: families(), materials });
+  const more = () => ({ E, t, FE, el, input, select, btn, change, L, units, render, families: families(), materials, valueControl, parseLen, say });
   /** What evaluating needs: the wall, the project's detail level and the other families this one may hold. */
   const evalCtx2 = () => ({ wallThickness: E.wall, detail: E.detail, resolve: (k) => getFamily(k) });
   const ev = () => evaluateFamily(E.fam, E.values, evalCtx2());
@@ -221,7 +237,7 @@ export function openFamilyEditor({ root, t, units, recipe, values, starter = fal
       if (p.formula) valIn.disabled = true;
       const shown = p.formula && Number.isFinite(driven[p.key]) ? (p.kind === 'length' ? L(driven[p.key]) : p.kind === 'yesno' ? t(driven[p.key] ? 'fam.yes' : 'fam.no') : formatNumber(driven[p.key])) : '';
       return el('tr', { 'data-fe-param': p.key },
-        el('td', {}, input({ 'data-fe-pkey': String(i), 'aria-label': t('fam.ed.pname') }, p.key, (v, i2) => { const ok = change(FE.renameParam(E.fam, p.key, v.trim())); if (!ok) i2.value = p.key; }, 9)),
+        el('td', {}, input({ 'data-fe-pkey': String(i), 'aria-label': t('fam.ed.pname') }, p.key, (v, i2) => { const ok = change(FE.renameParam(E.fam, p.key, v.trim()), { sizes: renameColumn(E.sizes, p.key, v.trim()) }); if (!ok) i2.value = p.key; }, 9)),
         el('td', {}, select({ 'data-fe-pkind': p.key, 'aria-label': t('fam.ed.pkind') }, kinds, p.kind, (v) => change(FE.setParam(E.fam, p.key, { kind: v })))),
         el('td', {}, valIn),
         el('td', {}, isWordKind(p.kind) ? el('span', { className: 'bc-muted' }, '') : input({ 'data-fe-pformula': p.key, 'aria-label': t('fam.ed.formula'), placeholder: t('fam.ed.formula.none') }, p.formula || '', (v) => change(FE.setParam(E.fam, p.key, { formula: v })), 12), shown ? el('span', { className: 'bc-fe-driven', 'data-fe-pdriven': p.key }, ' = ' + shown) : null),   // i18n-ignore: an equals sign
@@ -267,7 +283,7 @@ export function openFamilyEditor({ root, t, units, recipe, values, starter = fal
         el('label', {}, el('span', {}, t('fam.ed.colour')), select({ 'data-fe-sstyle': '' }, Object.keys(STYLES).map((k) => [k, t(STYLES[k].name)]), s.style, (v) => set({ style: v }))),
         el('label', {}, el('span', {}, t('fam.ed.shown')), visIn))];
     out.push(...solidExtras(more(), s));
-    const field = (k, label = k) => el('label', {}, el('span', {}, label), input({ 'data-fe-f': k }, s[k], (v, i) => { if (!set({ [k]: v })) i.value = s[k]; }, 9));
+    const field = (k, label = k) => el('div', {}, el('label', {}, el('span', {}, label), input({ 'data-fe-f': k }, s[k], (v, i) => { if (!set({ [k]: v })) i.value = s[k]; }, 9)), planePick(more(), s, k));
     const f = el('div', { className: 'bc-fe-fields', 'data-fe-fields': '' });
     if (s.op === 'box') for (const k of ['x0', 'x1', 'y0', 'y1', 'z0', 'z1']) f.append(field(k));
     else if (s.op === 'extrude' || s.op === 'revolve') {
@@ -358,6 +374,7 @@ export function openFamilyEditor({ root, t, units, recipe, values, starter = fal
 
   // ---------------------------------------------------------------------------------------------- the size previewed
   function previewInputs() {
+    if (head && !inputParams(E.fam).length) return [];
     const box = el('div', { className: 'bc-fe-fields' });
     for (const p of inputParams(E.fam)) {
       const v = E.values[p.key];
@@ -384,11 +401,38 @@ export function openFamilyEditor({ root, t, units, recipe, values, starter = fal
   }
   // ---------------------------------------------------------------------------------------------- the preview (cc-ifc)
   let v = null;
-  try { v = new Viewer3D(c3, {}); v.onRender = () => drawHandles(); } catch (e) { console.error(e); view.replaceChildren(el('p', { className: 'bc-muted' }, t('fam.ed.nopreview'))); }
+  try { if (!head) { v = new Viewer3D(c3, {}); v.onRender = () => drawHandles(); } } catch (e) { console.error(e); view.replaceChildren(el('p', { className: 'bc-muted' }, t('fam.ed.nopreview'))); }
   let timer = 0;
   function schedule(ms = 250) { clearTimeout(timer); timer = setTimeout(() => { preview().catch((e) => { console.error(e); say(String(e.message || e)); }); }, ms); }
   const stateEl = () => dlg.querySelector('[data-fe-pvstate]');
+  /** MW.698: a head drawn flat, eight times its paper size at most, with sample label fields; the cross is its origin. */
+  function previewHead() {
+    const r0 = readFamily(E.fam);
+    if (!r0.ok) { say(msg(r0.errors[0])); return; }
+    const e0 = ev();
+    if (!e0.ok) { say(msg(e0.error)); return; }
+    const geom = headGeometry(E.fam) || [], box = view.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    c3.width = Math.round(box.width * dpr); c3.height = Math.round(box.height * dpr);
+    const g = c3.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, box.width, box.height);
+    const items = headItems(fillTagFields(geom, TAG_SAMPLE), [0, 0], [0, 1], { Label: 'A', Elevation: L(3000), Sheet: 'A-101', View: '1' }, { centered: true });
+    let m = 6;
+    for (const it of items) for (const p of it.pts || it.polys?.[0] || [it.mid]) m = Math.max(m, Math.abs(p[0]), Math.abs(p[1]));
+    const k = Math.min(box.width, box.height) / 2 / (m * 1.3), P = (p) => [box.width / 2 + p[0] * k, box.height / 2 - p[1] * k];
+    const css = getComputedStyle(document.documentElement), ink = css.getPropertyValue('--ink').trim() || '#111', sheet = css.getPropertyValue('--sheet').trim() || '#fff';
+    const trace = (pts) => { g.beginPath(); pts.forEach((p, i) => { const q = P(p); if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }); };
+    g.strokeStyle = css.getPropertyValue('--line').trim() || '#ccc'; g.lineWidth = 1;
+    trace([[-1, 0], [1, 0]]); g.stroke(); trace([[0, -1], [0, 1]]); g.stroke();
+    for (const it of items) {
+      if (it.t === 'fill') { for (const poly of it.polys) { trace(poly); g.closePath(); g.fillStyle = it.g ? sheet : ink; g.fill(); } }
+      else if (it.t === 'line') { trace(it.pts); g.strokeStyle = ink; g.lineWidth = Math.max(1, it.w * k); g.stroke(); }
+      else { const q = P(it.mid); g.save(); g.translate(q[0], q[1]); g.rotate(-it.rot); g.fillStyle = ink; g.font = '700 ' + it.h * k + 'px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(it.s, 0, 0); g.restore(); }   // i18n-ignore: a CSS font
+    }
+    if (E.err) say('');
+    view.dataset.feHeaddrawn = String(items.length);   // for tests
+  }
   async function preview() {
+    if (head) { previewHead(); return; }
     if (!v) return;
     const seq = ++E.seq;
     const r0 = readFamily(E.fam);
@@ -434,6 +478,7 @@ export function openFamilyEditor({ root, t, units, recipe, values, starter = fal
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, r.width, r.height);
     const cs2 = getComputedStyle(document.documentElement), action = cs2.getPropertyValue('--action').trim() || '#1d4ed8', ink = cs2.getPropertyValue('--ink').trim() || '#111', sheet = cs2.getPropertyValue('--sheet').trim() || '#fff';
+    drawPlanes(g, r);
     E.hs = [];
     for (const h of (E.drag ? E.drag.list : handleList())) {
       const s = v.project(toV(h.p));
@@ -455,6 +500,22 @@ export function openFamilyEditor({ root, t, units, recipe, values, starter = fal
       const ang = Math.atan2(by - ay, bx - ax);
       g.beginPath(); g.moveTo(bx, by); g.lineTo(bx - 8 * Math.cos(ang - 0.4), by - 8 * Math.sin(ang - 0.4)); g.moveTo(bx, by); g.lineTo(bx - 8 * Math.cos(ang + 0.4), by - 8 * Math.sin(ang + 0.4)); g.stroke();
       g.font = '12px system-ui, sans-serif'; g.fillStyle = ink; g.fillText(c.name || c.id, ax + 10, ay + 14);
+    }
+  }
+  /** Each reference plane as a dashed frame a little larger than the family, with its name. */
+  function drawPlanes(g, r) {
+    const e0 = E.C && E.fam.planes?.length ? ev() : null, B = e0?.ok ? FE.boundsOf(e0) : null;
+    view.dataset.fePlanesdrawn = String(B ? e0.planes.length : 0);   // for tests
+    if (!B) return;
+    const cs3 = getComputedStyle(document.documentElement), line = cs3.getPropertyValue('--ink-2').trim() || '#555';
+    const m = Math.max(50, 0.12 * Math.max(B[3] - B[0], B[4] - B[1], B[5] - B[2]));
+    for (const p of e0.planes) {
+      const a = 'xyz'.indexOf(p.axis), [u, w2] = [0, 1, 2].filter((i) => i !== a);
+      const corners = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([i, j]) => { const q = [0, 0, 0]; q[a] = p.at; q[u] = i ? B[u + 3] + m : B[u] - m; q[w2] = j ? B[w2 + 3] + m : B[w2] - m; const s = v.project(toV(q)); return s ? [s.x - r.left, s.y - r.top] : null; });
+      if (corners.some((q) => !q)) continue;
+      g.strokeStyle = line; g.lineWidth = 1; g.setLineDash([6, 4]);
+      g.beginPath(); corners.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.closePath(); g.stroke(); g.setLineDash([]);
+      g.font = '12px system-ui, sans-serif'; g.fillStyle = line; g.fillText(p.name, corners[0][0] + 4, corners[0][1] - 4);   // i18n-ignore: a CSS font
     }
   }
   // a press on a handle drags it (OrbitControls never sees it); anything else orbits the preview as usual

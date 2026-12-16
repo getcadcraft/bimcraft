@@ -72,7 +72,23 @@ An IFC2x3 file can be saved as IFC2x3, IFC4 or IFC 4.3: BimCraft moves it up one
 
 IFC 4.3 files from CivilCraft open as they are. Their alignments (road and rail centerlines with their stationing) are drawn as lines in the 3D view and listed, with the start station, length, whether they have a vertical profile and cant, under {{ui:Quantity totals}} › {{ui:Infrastructure (IFC 4.3)}}. BimCraft keeps every alignment line exactly as it was when you save: drawing and editing alignments is done in CivilCraft.
 
-Other things are saved where they are made, each in its own topic: {{ui:USD}} ([Export the model as USD](topic:usd)), {{ui:Collada}} (.dae and the Google Earth .kmz: [Export the model as Collada or for Google Earth](topic:collada)), {{ui:FBX}} ([Export the model as FBX](topic:fbx)), the .glb {{ui:For rendering}}, rendered pictures, sheets and plans as PDF, plans, elevations and sections as DWG or DXF ([Save a plan, elevation or section as DWG or DXF](topic:save-dwg-dxf)), schedules and lists as CSV, BCF issues, the COBie spreadsheet, family files, and registered scans as LAS or E57. BimCraft does not save project files, and it never changes the files you opened.
+Other things are saved where they are made, each in its own topic: {{ui:USD}} ([Export the model as USD](topic:usd)), {{ui:Collada}} (.dae and the Google Earth .kmz: [Export the model as Collada or for Google Earth](topic:collada)), {{ui:FBX}} ([Export the model as FBX](topic:fbx)), {{ui:OBJ}} and {{ui:STL}} (below), the .glb {{ui:For rendering}}, rendered pictures, sheets and plans as PDF, plans, elevations and sections as DWG or DXF ([Save a plan, elevation or section as DWG or DXF](topic:save-dwg-dxf)), schedules and lists as CSV, BCF issues, the COBie spreadsheet, family files, and registered scans as LAS or E57. BimCraft does not save project files, and it never changes the files you opened.
+
+## Export as OBJ or STL
+
+{{ui:OBJ}} and {{ui:STL}} on the toolbar (in the menu and ribbon styles, beside the FBX export) write the building for other 3D programs and for printing a model. Each first asks which elements to take:
+
+- {{ui:All elements}}: every element of the shown models, hidden ones too.
+- {{ui:Shown in the view}}: what the 3D view shows now.
+- {{ui:Selection}}: only the elements you picked.
+
+Rooms and spaces are not written.
+
+**OBJ** saves a .zip holding the .obj and its .mtl; unzip it and keep the two files side by side. In ModelCraft, select both and drag them into the window together: that brings the colors in. Each element is its own group, named by its kind and name (for example Wall_North_wall), with one material per color. Choose {{ui:Meters}} or {{ui:Millimeters}}, and {{ui:Y up}} or {{ui:Z up}}; the file does not tell the program that reads it which you chose. Colors are those of the 3D view: materials painted for rendering and textures are not carried (use the .glb {{ui:For rendering}} for those).
+
+**STL** saves one binary mesh in millimeters, Z up, with no colors. {{ui:Scale 1:}} divides every size: at 200, a wall 10 m long is 50 mm. Each element stays a shell of its own, touching or overlapping its neighbors, and at small scales thin parts such as glass can be thinner than a printer can make, so check the file in your slicer before printing.
+
+A choice of more than 3,000,000 triangles is refused with a message: take a selection or hide part of the model. With {{ui:Review exports before download}} on, the counts and what was left out are shown before the file is saved.
 
 :::chromium
 Chrome and Edge save downloads to the folder set in their settings, usually Downloads. To be asked where to save each time, turn on "Ask where to save each file before downloading" in the browser's download settings.

@@ -73,8 +73,8 @@ export function typePackFromModel(w, { name = '' } = {}) {
   for (const r of records) if (r.issue) notes.push({ key: 'typepack.note.damaged', fill: { name: r.key || '' } });
   const ours = records.filter((r) => !r.issue);
   let pack;
-  try { pack = makeTypePack(w, { keys: ours.map((r) => r.key), families: 'all', name }); }
-  catch (e) { pack = makeTypePack(w, { keys: ours.map((r) => r.key), name }); notes.push({ key: 'typepack.note.families', fill: {} }); }
+  try { pack = makeTypePack(w, { keys: ours.map((r) => r.key), families: 'all', values: 'all', name }); }
+  catch (e) { pack = makeTypePack(w, { keys: ours.map((r) => r.key), values: 'all', name }); notes.push({ key: 'typepack.note.families', fill: {} }); }
   // another program's wall types: those with no CadCraft_WallType set
   const ix = classificationIndex(w), extra = [], layers = [];
   let n = 0;

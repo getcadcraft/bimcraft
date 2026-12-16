@@ -21,13 +21,17 @@
  *   elevationDirs → { north, east, south, west }   (the elevation named for the side it shows: north = looking south)
  */
 const CREASE = Math.cos(25 * Math.PI / 180);
+import { cleanCue, shadeAt, CUE_STEPS } from './depth-cue.js';   // MW.685
 import { resolveViewCuts } from './section-cut-priority.js';
 import { hatchSegments } from './drafting.js';
+import { patSegments, patScale } from './hatch-patterns.js';   // MW.658
+import { cutSectionFaces } from './cutters-shape.js';   // MW.375: cutting solids
 import { wallSectionGraphics, wallSurfaceEdges, isolatedWall } from './wall-section-graphics.js';
 import { trimSection } from './trim-section.js';   // MW.624
 import { beamBlockSection } from './beam-block-section.js';   // 0.13 MW.108
 import { FACE_CAP } from './looks.js';   // MW.63
-import { tiltTurnMarks } from './opening-kinds.js';   // 0.14 MW.221
+import { tiltTurnMarks } from './opening-kinds.js';
+import { surfaceView } from './surface-pattern.js';   // MW.706: a material's surface pattern on the faces seen   // 0.14 MW.221
 
 export const elevationDirs = { north: [0, -1], east: [-1, 0], south: [0, 1], west: [1, 0] };
 
@@ -73,12 +77,13 @@ export function projectView(elements, options = {}) {
   if (!Array.isArray(dir) || dir.length !== 2 || !dir.every(Number.isFinite) || Math.abs(Math.hypot(...dir)-1)>1e-8 || !Number.isFinite(far) || far<0 || (cut && (!Array.isArray(cut.o)||cut.o.length!==2||!cut.o.every(Number.isFinite)))) throw new Error('Invalid projected view plane/depth');   // i18n-ignore: a programming error
   const byKey = new Map((walls||[]).map(w=>[w.key??w.id,{...w,junctionUnsupported:!isolatedWall(w,walls)}]));
   const marks = cut ? new Map() : elevationMarks(walls, openings);
-  const sourced = elements.map(e=>byKey.has(e.key)?{...e,edges:wallSurfaceEdges(byKey.get(e.key),openings)}:marks.has(e.key)?{...e,extra:marks.get(e.key)}:e);
+  const sourced = elements.map(e=>byKey.has(e.key)&&!options.cutters?.has(e.key)?{...e,edges:wallSurfaceEdges(byKey.get(e.key),openings)}:marks.has(e.key)?{...e,extra:marks.get(e.key)}:e);
   const view = projectMeshView(sourced, options);
   if (!walls) return view;
-  const sec = trimSection(beamBlockSection(wallSectionGraphics(view, walls, openings, materials, options), options.floors, options), options.trims, options);   // MW.624: trims and drawn-profile members cut hatched
+  let sec = trimSection(beamBlockSection(wallSectionGraphics(view, walls, openings, materials, options), options.floors, options), options.trims, options);   // MW.624: trims and drawn-profile members cut hatched
+  if (options.cutters?.size) sec = cutSectionFaces(sec, options.cutters, cut, dir, (p, l) => (l.patternLines ? patSegments(p, [], l.patternLines, patScale(l.patternLines, options.scale || 50)) : ['diagonal', 'crosshatch'].includes(l.fill) ? hatchSegments(p, [], l.fill === 'crosshatch' ? 'cross' : 'diagonal', (options.scale || 50) / 75) : []));   // MW.375
   // 0.14 MW.495: where two cut elements overlap, the one with the higher cut priority is drawn whole (a section only; off: as drawn before)
-  if (cut && options.cutPriority && options.cutUse !== false) sec.cuts = resolveViewCuts(sec.cuts, options.cutPriority, (p, l) => (l.hatchSpec ? hatchSegments(p, [], l.hatchSpec.pattern, l.hatchSpec.k) : hatchSegments(p, [], l.fill === 'crosshatch' ? 'cross' : 'diagonal', (options.scale || 50) / 75)));   // MW.624: a trim keeps its own pattern
+  if (cut && options.cutPriority && options.cutUse !== false) sec.cuts = resolveViewCuts(sec.cuts, options.cutPriority, (p, l) => (l.hatchSpec ? hatchSegments(p, [], l.hatchSpec.pattern, l.hatchSpec.k) : l.patternLines ? patSegments(p, [], l.patternLines, patScale(l.patternLines, options.scale || 50)) : hatchSegments(p, [], l.fill === 'crosshatch' ? 'cross' : 'diagonal', (options.scale || 50) / 75)));   // MW.624: a trim keeps its own pattern
   return {...sec,groundY:0,...(options.box?{crop:options.box}:{})};
 }
 
@@ -97,7 +102,7 @@ function elevationMarks(walls, openings) {
   return out;
 }
 
-function projectMeshView(elements, { dir, cut = null, far = 0, res = 1600, margin = { side: 3000, below: 1500, above: 500 }, box: frame = null } = {}) {
+function projectMeshView(elements, { dir, cut = null, far = 0, res = 1600, margin = { side: 3000, below: 1500, above: 500 }, box: frame = null, cue: cueIn = null, surfaces = null, scale: viewScale = 50 } = {}) {
   const right = [dir[1], -dir[0]];
   const d0 = cut ? cut.o[0] * dir[0] + cut.o[1] * dir[1] : -Infinity, d1 = cut && far > 0 ? d0 + far : Infinity;
   // into view coordinates, behind the cut
@@ -143,8 +148,8 @@ function projectMeshView(elements, { dir, cut = null, far = 0, res = 1600, margi
     if (segs.length) cuts.push({ key: e.key, cls: e.cls, loops: chain(segs) });
   }
   if (!view.length) return { lines: [], cuts, bounds: null, n: 0 };
-  // framed on the building: the ground's extent (a survey can reach far past the house) is cut to a margin round it
   const ground = (c) => /Geographic/.test(c);
+  // framed on the building: the ground's extent (a survey can reach far past the house) is cut to a margin round it
   if (view.some((v) => ground(v.cls)) && view.some((v) => !ground(v.cls))) {
     let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
     for (const v of view) if (!ground(v.cls)) for (const t of v.tri) for (let k = 0; k < 9; k += 3) { a = Math.min(a, t[k]); c = Math.max(c, t[k]); b = Math.min(b, t[k + 1]); d = Math.max(d, t[k + 1]); }
@@ -169,8 +174,27 @@ function projectMeshView(elements, { dir, cut = null, far = 0, res = 1600, margi
     for (let j = j0 - 1; j <= j0 + 1; j++) for (let i = i0 - 1; i <= i0 + 1; i++) { if (i < 0 || j < 0 || i >= nx || j >= ny) continue; const z = Z[j * nx + i]; if (z < best) best = z; }
     return d <= best + tol;
   };
+  // MW.685: depth cueing: distances from the view plane (a cut: its line; else the building's nearest face, the ground left out)
+  const cue = cleanCue(cueIn);
+  let plane = d0;
+  if (cue && !Number.isFinite(plane)) {
+    plane = Infinity;
+    for (const v of view) if (!ground(v.cls)) for (const t of v.tri) plane = Math.min(plane, t[2], t[5], t[8]);
+    if (!Number.isFinite(plane)) plane = dmin;
+  }
   // feature edges per element, tested against the buffer
   const lines = [];
+  /** A visible run, kept with its shade when cued: `l[5]` under 1 (absent = full). A run going away from the view is cut into steps. */
+  const keepRun = (p, q, dp, dq, key) => {
+    if (!cue) { lines.push([p[0], p[1], q[0], q[1], key]); return; }
+    const sp = shadeAt(dp - plane, cue), sq = shadeAt(dq - plane, cue), span = 1 - cue.faint / 100;
+    const n = span > 0 ? Math.max(1, Math.ceil(Math.abs(sq - sp) / span * CUE_STEPS)) : 1;
+    for (let i = 0; i < n; i++) {
+      const at = (f) => [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f];
+      const a = at(i / n), b = at((i + 1) / n), sh = Math.round(shadeAt(dp + (dq - dp) * (i + 0.5) / n - plane, cue) * 1000) / 1000;
+      lines.push(sh < 1 ? [a[0], a[1], b[0], b[1], key, sh] : [a[0], a[1], b[0], b[1], key]);
+    }
+  };
   for (const v of view) {
     for (const [a, b] of [...(v.edges || featureEdges(v.tri)), ...(v.extra || [])]) {
       const L = Math.hypot((b[0] - a[0]) * s, (b[1] - a[1]) * s), n = Math.max(1, Math.ceil(L / 0.75));
@@ -178,8 +202,8 @@ function projectMeshView(elements, { dir, cut = null, far = 0, res = 1600, margi
       for (let k = 0; k <= n; k++) {
         const f = k / n, x = a[0] + (b[0] - a[0]) * f, y = a[1] + (b[1] - a[1]) * f, d = a[2] + (b[2] - a[2]) * f;
         const vis = visible(X(x), Y(y), d);
-        if (vis && !run) run = [x, y];
-        if ((!vis || k === n) && run) { const ex = vis ? [x, y] : [a[0] + (b[0] - a[0]) * ((k - 1) / n), a[1] + (b[1] - a[1]) * ((k - 1) / n)]; if (Math.hypot(ex[0] - run[0], ex[1] - run[1]) > 1) lines.push([run[0], run[1], ex[0], ex[1], v.key]); run = null; }
+        if (vis && !run) run = [x, y, d];
+        if ((!vis || k === n) && run) { const fe = vis ? f : (k - 1) / n, ex = vis ? [x, y] : [a[0] + (b[0] - a[0]) * fe, a[1] + (b[1] - a[1]) * fe]; if (Math.hypot(ex[0] - run[0], ex[1] - run[1]) > 1) keepRun(run, ex, run[2], a[2] + (b[2] - a[2]) * fe, v.key); run = null; }
       }
     }
   }
@@ -190,7 +214,8 @@ function projectMeshView(elements, { dir, cut = null, far = 0, res = 1600, margi
   // MW.63: the faces, kept (not copied) for a look to paint them; none for a view of more triangles than a look paints
   const triCount = view.reduce((n, v) => n + v.tri.length, 0);
   const faces = triCount <= FACE_CAP ? view.filter((v) => v.tri.length).map((v) => ({ key: v.key, cls: v.cls, tri: v.tri })) : null;
-  return { lines: kept, cuts: cuts.filter((cu) => cu.loops.length), bounds: box, n: view.length, ground: view.some((v) => /Geographic/.test(v.cls)), ...(faces ? { faces } : {}) };
+  const surf = surfaces?.size ? surfaceView({ view, surfaces, dir, right, scale: viewScale > 0 ? viewScale : 50, visible, X, Y, s, clip: (l) => clipSeg(l, box) }) : null;   // MW.706
+  return { lines: kept, cuts: cuts.filter((cu) => cu.loops.length), bounds: box, n: view.length, ground: view.some((v) => /Geographic/.test(v.cls)), ...(faces ? { faces } : {}), ...(surf?.length ? { surfaces: surf } : {}) };
 }
 /** A segment cut to a box (Liang–Barsky), or null. */
 function clipSeg(l, b) {
@@ -202,7 +227,7 @@ function clipSeg(l, b) {
     if (p < 0) { if (r > t1) return null; if (r > t0) t0 = r; } else { if (r < t0) return null; if (r < t1) t1 = r; }
   }
   if (t0 === 0 && t1 === 1) return l;
-  return [l[0] + dx * t0, l[1] + dy * t0, l[0] + dx * t1, l[1] + dy * t1, l[4]];
+  return [l[0] + dx * t0, l[1] + dy * t0, l[0] + dx * t1, l[1] + dy * t1, ...l.slice(4)];
 }
 /** A polygon cut to a box (Sutherland–Hodgman). */
 function clipPoly(poly, b) {
@@ -294,7 +319,7 @@ function chain(segs) {
 function mergeCollinear(lines) {
   const out = [];
   const byKey = new Map();
-  for (const l of lines) { const k = l[4]; if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(l); }
+  for (const l of lines) { const k = l[5] === undefined ? l[4] : l[4] + '@' + l[5]; if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(l); }   // MW.685: shades are not joined
   for (const list of byKey.values()) {
     let changed = true;
     while (changed) {
@@ -305,7 +330,7 @@ function mergeCollinear(lines) {
           if (Math.hypot(q[0] - r[0], q[1] - r[1]) > 0.5) continue;
           const d1 = [q[0] - p[0], q[1] - p[1]], d2 = [t[0] - r[0], t[1] - r[1]], l1 = Math.hypot(...d1), l2 = Math.hypot(...d2);
           if (!l1 || !l2 || (d1[0] * d2[0] + d1[1] * d2[1]) / (l1 * l2) < 0.99999) continue;
-          list[i] = [p[0], p[1], t[0], t[1], A[4]]; list.splice(j, 1); changed = true; break;
+          list[i] = [p[0], p[1], t[0], t[1], ...A.slice(4)]; list.splice(j, 1); changed = true; break;
         }
       }
     }

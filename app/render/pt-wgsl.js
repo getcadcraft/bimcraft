@@ -1592,6 +1592,12 @@ fn matAt(mi: u32, uv: vec2f) -> Mat {
   if ((mflags & ${MAT_FLAG.EMIT_TEX}u) != 0u) { p.emis = toAp1(texBase(r16.y, tuv)) * MAT[mo + 5u].w; }
   return p;
 }
+// MW.633: a baked occlusion map (the data layer's alpha) scales the light from the sky only (pt-ref.js aoAt)
+fn matAo(mi: u32, uv: vec2f) -> f32 {
+  let mo = mi * ${MAT_VEC4}u;
+  if ((u32(MAT[mo + 3u].w) & ${MAT_FLAG.AO_TEX}u) == 0u) { return 1.0; }
+  return clamp(texBase(MAT[mo + 16u].x, uv * MAT[mo + 4u].yz).w, 0.0, 1.0);
+}
 `;
 
 const CAUSTIC = `
@@ -1893,7 +1899,7 @@ fn contrib(pix: u32, c: vec3f, g: u32, bounces: u32, catv: u32, ratio: vec3f) {
     return;
   }
   if (!got) {
-    var env = envRad(rd);
+    var env = envRad(rd) * (1.0 - f32((cbits >> 16u) & 255u) / 255.0);   // MW.633: the occlusion of the surface this ray left
     var we = 1.0;
     let ei = bitcast<u32>(H[2].w);
     if (!delta && ei != NOLIGHT) { we = mis(prevPdf, pickProb(ei, prevP) * envPdf(prevP, rd)); }
@@ -1918,6 +1924,7 @@ fn contrib(pix: u32, c: vec3f, g: u32, bounces: u32, catv: u32, ratio: vec3f) {
   let uv = P.hit.zw;
   let mi = bitcast<u32>(P.hit.y);
   var p = matAt(mi, uv);
+  let aoK = matAo(mi, uv);
   let front = dot(ng, rd) < 0.0;
   let eps = 1e-4 * max(1.0, max(abs(sp.x), max(abs(sp.y), abs(sp.z))));
   // leaving a colored solid: Beer–Lambert over the segment just traveled inside it
@@ -1981,7 +1988,7 @@ fn contrib(pix: u32, c: vec3f, g: u32, bounces: u32, catv: u32, ratio: vec3f) {
       if (any(ev.xyz > vec3f(0.0)) && any(ls.L > vec3f(0.0))) {
         let gs = select(-1.0, 1.0, dot(ng, ls.wi) >= 0.0);
         let pl = pick * ls.pdf;
-        let kL = beta * ls.L * mis(pl, ev.w) / pl;
+        let kL = beta * ls.L * mis(pl, ev.w) / pl * select(1.0, aoK, kindOf(li) == ${LIGHT.ENV}u);
         let c = ev.xyz * kL;
         var bits = groupOfL(li) | (depth << 13u);
         var e0 = vec3f(0.0);
@@ -2044,7 +2051,8 @@ fn contrib(pix: u32, c: vec3f, g: u32, bounces: u32, catv: u32, ratio: vec3f) {
   var sawND2 = sawND;
   var spec2 = specBefore;
   if (!straight) { if (bs.delta) { if (!sawND2) { spec2 = true; } } else { sawND2 = true; } }
-  let cb = min(scat, 255u) | (catv << 8u) | select(0u, 2048u, recorded) | select(0u, 4096u, sawND2) | select(0u, 8192u, spec2);
+  let aoDef = select(u32(round((1.0 - aoK) * 255.0)), (cbits >> 16u) & 255u, straight);
+  let cb = min(scat, 255u) | (catv << 8u) | select(0u, 2048u, recorded) | select(0u, 4096u, sawND2) | select(0u, 8192u, spec2) | (aoDef << 16u);
   ROUT[k] = Path(vec4f(sp + ng * eps * gs, bitcast<f32>(pix)), vec4f(nd, npdf), vec4f(beta, bitcast<f32>(nf)), vec4f(npp, traveled), vec4f(INF, bitcast<f32>(NONE), 0.0, 0.0), vec4f(0.0), vec4f(0.0), vec4f(ratio, bitcast<f32>(cb)));
 }`,
   shadow: `

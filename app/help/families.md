@@ -34,6 +34,10 @@ Each door's or window's frame follows its own wall's thickness, as before famili
 
 Two sizes cannot have the same values. **Rename** changes a size's name; **Remove** takes away a size nobody uses; **Select** picks the elements of that size.
 
+## Edit the sizes as a table
+
+In the family editor, the **Types** tab lists every size with its values. Change cells, add rows, or paste rows copied from a spreadsheet, then save the family. See [Edit a family](topic:family-editor), which also covers **reference planes**: named levels in a family that box faces can stick to.
+
 ## Place furniture
 
 1. {{ui:Build}} › {{ui:Place family}}, or {{ui:Place}} in a family's window.
@@ -41,6 +45,14 @@ Two sizes cannot have the same values. **Rename** changes a size's name; **Remov
 3. Click on the plan to place it on the level. Press {{key:R}} to turn it 90° before you click. {{key:Esc}} stops.
 
 A placed piece's {{ui:Properties}} show its size, where it is and how far it is turned; {{key:Delete}} removes it. Every piece of one size shares that size's shape, so changing the family changes them all.
+
+## A sofa made of modules
+
+The starter family {{ui:Modular sofa}} is a sofa of modules: seats, a corner, a chaise, an ottoman and an arm on either side. In the {{ui:Profiles and sweeps…}} panel, **Modular sofa** places one in the room chosen in the cove block: choose **Row** or **L**, the number of **Seat modules** (1 to 8), the arms and an ottoman, and click **Place the sofa**. An L has a corner and a chaise in front of the corner. Five modules are a left arm, two seats, a corner and a chaise.
+
+The sofa is one element with its modules kept as its own values, so it is one step in Undo, it shows in the plan and in 3D, and it is saved in IFC as a piece of furniture. Change its seat modules or the ottoman in the list below the button and click **Apply**: the plan and the 3D view follow, still one element. The size of a module (width, depth, seat height, arm, the chaise's reach) belongs to the family's size and is changed in the family editor like any other size.
+
+The schedule list has **Sofa modules**: the number of seats, corners, chaises, ottomans and arms over all the modular sofas in the project.
 
 ## Categories
 

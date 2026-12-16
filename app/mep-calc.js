@@ -174,7 +174,8 @@ export function calcDucts(w, o = {}) {
       proposals.push(p);
     }
   }
-  return { ok: true, res, problems, proposals, notes, graph };
+  // FX.1215: what the fan point, balancing and duct heat results (mep-fan-model.js) read from this check: the sections, the direction and the fan that holds the settings
+  return { ok: true, res, problems, proposals, notes, graph, attrs, toFan: !!toFan, rootGuid: root?.ownerGuid || null, system };
 }
 const roundRate = (Q, vmax) => { const D = Math.sqrt(4 * Q / (Math.PI * vmax)); return 0.02 * (1.204 / D) * vmax * vmax / 2 * 1.0 || 0.8; };   // f ≈ 0.02 at the velocity limit
 

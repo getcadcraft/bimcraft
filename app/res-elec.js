@@ -328,6 +328,16 @@ export function moveDeviceIn(w, guid, dx, dy) {
   writeDevice(w, { ...d, at: [d.at[0] + dx, d.at[1] + dy] }, walls);
   return d.id;
 }
+/** MW.819: a device moved up or down by dz mm inside a running writer: its mounting height changes. */
+export function raiseDeviceIn(w, guid, dz) {
+  const d = readDevices(w).find((x) => x.guid === guid);
+  if (!d) fail('model.err.gone');
+  const height = d.height + dz;
+  if (!(height > 0)) fail('model.move.err.below');
+  w.upsertPset(d.id, ELEC_PSET, [['MountingHeight', 'IFCLENGTHMEASURE', round(w.u(height))]]);
+  writeDevice(w, { ...d, height }, readWalls(w, d.storey));
+  return d.id;
+}
 /** Link a light to a switch, or unlink it when it is linked already. */
 export function linkLight(switchGuid, lightGuid) {
   return (ed) => {

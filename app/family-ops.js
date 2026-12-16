@@ -13,7 +13,7 @@
  *   openingFamilies(w, kind) → [{ key, name, starter }]   what the Door / Window tools offer: the starter kinds, then the file's own
  *   unhostedFamilies(w) → [{ key, name, starter }]       what Place family offers
  *   readFamilyElements(w) → [{ id, guid, family, typeId, size, storey, x, y, rot }]   placed unhosted family elements
- *   ops: newSize(key, { name, values }) · renameSize(typeGuid, name) · removeSizes(typeGuids) · saveFamily(fam) ·
+ *   ops: newSize(key, { name, values }) · renameSize(typeGuid, name) · removeSizes(typeGuids) · saveFamily(fam, table?) ·
  *        duplicateFamily(key, { name, key }) · newFamily({ name, kind, host, base, key }) · importFamily(recipe, { key }) ·
  *        importFamilies(recipes, { keys }) ·
  *        removeFamily(key) · placeFamily({ storey, family, values, typeGuid, x, y, rot, guid }) · setFamilySize(guids, typeGuid) ·
@@ -26,17 +26,17 @@
  *   elementPorts(w, id) → port ids the family wrote on an element
  *   familyFile(w, key) → the recipe with its sizes (a .ccfamily.json)
  */
-import { op, changeOpenings } from './model-ops.js';
-import { readOpenings, regenOpenings, typeOf, DOOR_PSET, WINDOW_PSET } from './model-openings.js';
+import { op, changeOpenings, afterOpeningsFor } from './model-ops.js';
+import { readOpenings, regenOpenings, updateOpening, typeOf, DOOR_PSET, WINDOW_PSET } from './model-openings.js';
 import { readWalls } from './model-walls.js';
 import { DOOR_TYPES, WINDOW_TYPES, openingType } from './opening-types.js';
 import { STARTER_KEYS, STARTER_FURNITURE, STARTER_FIXTURES, starterRecipe } from './family-starters.js';
 import { readFamily, evaluateFamily, familyIndex, familyFor, storeFamily, sizeTypeFor, writeSizeMaps, sizeValues, sizeKey, sizeRows,
-  typePset, setTypePset, SIZE_PSET, FAMILY_PSET, CONNECTOR_PSET, newFamilyKey, defaultSizeName, forgetFamilyIndex, DETAIL_PSET, DETAIL_CHOICES, evalCtx, readInstance, writeInstance, hasInstance, instanceValues, familyShape } from './family-model.js';
+  typePset, setTypePset, LIMITS, SIZE_PSET, FAMILY_PSET, CONNECTOR_PSET, newFamilyKey, defaultSizeName, forgetFamilyIndex, DETAIL_PSET, DETAIL_CHOICES, evalCtx, readInstance, writeInstance, hasInstance, instanceValues, familyShape } from './family-model.js';
 import { PIPE_SYSTEMS, DUCT_SYSTEMS, joinPorts } from './mep-model.js';
 import { round } from './model-write.js';
 import { classesFor } from './ifc-place.js';
-import { categoryKeyOf, categoryOf, categoryFor, hostingOf, applyCategory, categoryClasses, isCategory } from './family-categories.js';   // DC.123
+import { categoryKeyOf, categoryOf, categoryFor, hostingOf, applyCategory, categoryClasses, isCategory, isPaperCategory } from './family-categories.js';   // DC.123
 import { buildScene, resolveHost, writeHost, readHost, dropHost, setWriterPatch } from './family-host.js';   // DC.123
 import { ModelWriter } from './model-write.js';
 import { sizesFromCsv, sizesToCsv } from './family-csv.js';
@@ -124,7 +124,7 @@ export function unhostedFamilies(w) {
   const starters = [...STARTER_FURNITURE, ...STARTER_FIXTURES];
   const out = starters.map((key) => ({ key, name: (w ? familyFor(w, key) : starterRecipe(key)).name, starter: true }));
   if (!w) return out;
-  for (const [key, g] of familyIndex(w).groups) if (g.fam && g.fam.host !== 'wall' && !starters.includes(key)) out.push({ key, name: g.fam.name, starter: false });
+  for (const [key, g] of familyIndex(w).groups) if (g.fam && g.fam.host !== 'wall' && !isPaperCategory(g.fam.category) && !starters.includes(key)) out.push({ key, name: g.fam.name, starter: false });
   return out;
 }
 /** Placed unhosted family elements, in their storey's plan (mm, degrees). */
@@ -250,8 +250,10 @@ function dropType(w, tid) {
 
 // ======================================================================================================== whole families
 /** Save an edited recipe: every size drawn again, every element of the family made again (one undo step). A size the new
- *  recipe cannot draw is refused, naming it. */
-export function saveFamily(recipe) {
+ *  recipe cannot draw is refused, naming it. `table` (the editor's Types tab) changes the sizes in the same step:
+ *  { update: [{ guid, name, values, was: { name, values } }], add: [{ name, values }], remove: [guid] }. Only the rows the
+ *  editor changed are named, so a size made elsewhere meanwhile stays; a row changed or removed elsewhere refuses the save. */
+export function saveFamily(recipe, table = null) {
   return op((w) => {
     patchWriter(w);
     const r = readFamily(recipe);
@@ -263,7 +265,9 @@ export function saveFamily(recipe) {
     if (old && old.host !== fam.host) throw fail('fam.err.host');
     const gi = idx.groups.get(fam.key);
     if (gi && Number.isInteger(fam.revision) && fam.revision !== (gi.revision || 1)) throw fail('fam.err.changed');   // someone saved it since this editor opened it
-    const sizes = [...idx.sizes].filter(([tid, s]) => s.family === fam.key && w.api.GetLine(w.mid, tid, false));
+    let sizes = [...idx.sizes].filter(([tid, s]) => s.family === fam.key && w.api.GetLine(w.mid, tid, false));
+    const plan = sizeChanges(w, fam, sizes, table);
+    sizes = plan.sizes;
     for (const [, s] of sizes) { const ev = evaluateFamily(fam, s.values, evalCtx(w)); if (!ev.ok) throw fail('fam.err.atsize', { size: s.name, why: ev.error.key, ...ev.error.fill }); }
     storeFamily(w, fam, { update: true });
     for (const [tid, s] of sizes) {
@@ -272,8 +276,21 @@ export function saveFamily(recipe) {
       const l = w.touch(tid); l.Name = w.L(fam.name + ' ' + s.name); w.write(l);
       writeSizeMaps(w, tid, fam, sv);
     }
+    for (const z of plan.add) sizeTypeFor(w, fam, z.values, { name: z.name });
+    // elements of a renamed size carry its name
+    for (const [tid, name] of plan.renamed) for (const id of familyIndex(w).occ.get(tid) || []) { const l = w.api.GetLine(w.mid, id, false); if (l && fam.host !== 'wall') { const t2 = w.touch(id); t2.ObjectType = w.L(name); w.write(t2); } }
     forgetFamilyIndex(w);
     const touched = regenFamily(w, fam);
+    // doors and windows keep their own width and height: those of a changed size take the new ones (their walls follow)
+    if (fam.host === 'wall' && plan.changed.size) {
+      const walls = new Set();
+      for (const o of readOpenings(w).filter((x) => plan.changed.has(x.typeId))) {
+        const s = plan.changed.get(o.typeId), sv = sizeValues(fam, s.values);
+        for (const h of updateOpening(w, o.guid, { values: sv, width: sv.Width, height: sv.Height, sizeName: s.name }).walls) walls.add(h);
+      }
+      afterOpeningsFor(w, [...walls]);
+      forgetFamilyIndex(w);
+    }
     // the families that hold this one carry its solids: they are drawn again too (checked first, naming the one that cannot be)
     for (const pk of dependentsOf(w, fam.key)) {
       const pf = familyFor(w, pk), ps = [...familyIndex(w).sizes].filter(([tid, s]) => s.family === pk && w.api.GetLine(w.mid, tid, false));
@@ -285,6 +302,46 @@ export function saveFamily(recipe) {
     return { id: null, ids: touched };
   });
 }
+/**
+ * The sizes a save leaves, with the Types tab's changes applied: rows removed (refused while elements use them), changed and
+ * added, each size drawable and no two alike. → { sizes: [[typeId, { name, values }]], add, renamed: Map, changed: Map }
+ */
+function sizeChanges(w, fam, sizes, table) {
+  const out = { sizes, add: [], renamed: new Map(), changed: new Map() };
+  if (!table) return out;
+  const clean = (name, values) => String(name || '').replace(/\s+/g, ' ').trim().slice(0, 80) || defaultSizeName(fam, values);
+  const tidOf = (guid) => { const tid = w.byGuidAny(guid); if (!tid || !sizes.some(([t0]) => t0 === tid)) throw fail('fam.err.changed'); return tid; };
+  const same = (a, b) => a.name === b.name && JSON.stringify(Object.entries(a.values || {}).sort()) === JSON.stringify(Object.entries(b.values || {}).sort());
+  const fresh = (tid, was) => { const now = familyIndex(w).sizes.get(tid); if (was && !same(now, was)) throw fail('fam.err.changed'); return now; };
+  const gone = new Set();
+  for (const r of table.remove || []) {
+    const tid = tidOf(r);
+    if ((familyIndex(w).occ.get(tid) || []).some((id) => w.api.GetLine(w.mid, id, false))) throw fail('fam.err.sizeused', { name: familyIndex(w).sizes.get(tid).name });
+    gone.add(tid);
+  }
+  const next = new Map(sizes.filter(([tid]) => !gone.has(tid)));
+  for (const u of table.update || []) {
+    const tid = tidOf(u.guid), now = fresh(tid, u.was), values = sizeValues(fam, u.values), name = clean(u.name, values);
+    next.set(tid, { ...now, name, values });
+    if (name !== now.name) out.renamed.set(tid, name);
+    if (sizeKey(fam, values) !== sizeKey(fam, now.values) || name !== now.name) out.changed.set(tid, next.get(tid));
+  }
+  out.add = (table.add || []).map((z) => { const values = sizeValues(fam, z.values); return { name: clean(z.name, values), values }; });
+  const all = [...[...next.values()], ...out.add];
+  if (all.length > LIMITS.sizes) throw fail('fam.err.csvrows', { n: LIMITS.sizes });
+  const seen = new Map();
+  for (const z of all) {
+    const k = sizeKey(fam, z.values);
+    if (seen.has(k)) throw fail('fam.err.sizetwice', { name: z.name, other: seen.get(k) });
+    seen.set(k, z.name);
+  }
+  for (const z of out.add) { const ev = evaluateFamily(fam, z.values, evalCtx(w)); if (!ev.ok) throw fail('fam.err.atsize', { size: z.name, why: ev.error.key, ...ev.error.fill }); }
+  for (const tid of gone) dropType(w, tid);
+  if (gone.size) forgetFamilyIndex(w);
+  out.sizes = [...next];
+  return out;
+}
+
 /** Every element of a family made again from its recipe: doors / windows through their walls, others from their type's maps. */
 function regenFamily(w, fam) {
   const out = [];
@@ -356,7 +413,7 @@ export function duplicateFamily(key, { name = '', key: newKey = null } = {}) {
     storeFamily(w, copy);
     let sizes = [...familyIndex(w).sizes.values()].filter((s) => s.family === key);
     if (!sizes.length) sizes = [{ name: defaultSizeName(fam, sizeValues(fam, {})), values: sizeValues(fam, {}) }];
-    for (const s of sizes) sizeTypeFor(w, copy, s.values, { name: s.name });
+    if (!isPaperCategory(copy.category)) for (const s of sizes) sizeTypeFor(w, copy, s.values, { name: s.name });   // MW.698: a head has no sizes
     return { id: null, ids: [], key: fixed.key };
   });
 }
@@ -370,15 +427,33 @@ export function newFamily({ name = '', kind = 'generic', host = 'none', base = '
     if (!fixed.key) fixed.key = freeKey(w);
     let recipe = blankRecipe({ key: fixed.key, name, kind, host, base });
     if (category && isCategory(category)) recipe = { ...applyCategoryKeepingHost(recipe, category) };   // DC.123
+    if (isPaperCategory(category)) recipe = paperRecipe(recipe, category);   // MW.698
     const r = readFamily(recipe);
     if (!r.ok) throw fail(r.errors[0].key, r.errors[0].fill);
     storeFamily(w, r.family);
-    sizeTypeFor(w, r.family, sizeValues(r.family, {}), {});
+    if (!isPaperCategory(r.family.category)) sizeTypeFor(w, r.family, sizeValues(r.family, {}), {});   // MW.698: a head has no sizes
     return { id: null, ids: [], key: fixed.key };
   });
 }
 /** DC.123: a blank recipe put in its category (a door or window keeps its starter base and wall host). */
 function applyCategoryKeepingHost(recipe, category) { const out = applyCategory(recipe, category); if (recipe.host === 'wall') { out.host = 'wall'; out.base = recipe.base; out.ifc = recipe.ifc; } return out; }
+/** MW.698: a new head: a circle with the label in it, in paper mm round the origin (no solids, no sizes).
+ *  MW.748: a new tag head is a box with the element's mark; a new symbol is a circle with an arrow head pointing up. */
+function paperRecipe(r, category) {
+  /* i18n-ignore-start: shapes and field codes (code, not words) */
+  const parts = category === 'annotation_tag' ? [
+    { id: 'p1', kind: 'rect', x0: '-5', y0: '-3', x1: '5', y1: '3', fill: 'none' },
+    { id: 'p2', kind: 'text', x: '0', y: '0', h: '3', text: '{Mark}' },
+  ] : category === 'annotation_symbol' ? [
+    { id: 'p1', kind: 'circle', cx: '0', cy: '0', r: '5', fill: 'none' },
+    { id: 'p2', kind: 'poly', pts: [['0', '5'], ['-2', '-3'], ['2', '-3']], closed: true, fill: 'solid' },
+  ] : [
+    { id: 'p1', kind: 'circle', cx: '0', cy: '0', r: '4', fill: 'none' },
+    { id: 'p2', kind: 'text', x: '0', y: '0', h: '3', text: '{Label}' },
+  ];
+  /* i18n-ignore-end */
+  return { ...r, params: [], solids: [], symbol: { mode: 'symbol', parts } };
+}
 export function blankRecipe({ key, name = '', kind = 'generic', host = 'none', base = '' }) {
   /* i18n-ignore-start: expressions of the starting solids (code, not words) */
   const hosted = host === 'wall';
@@ -424,6 +499,12 @@ export function readFamilyLibrary(obj) {
   const list = fams.filter((f) => !(typeof f.key === 'string' && brought.has(f.key)));
   return { ok: true, list, name: typeof obj.name === 'string' ? obj.name.slice(0, 120) : '' };
 }
+/** MW.750: one family from a kept recipe under a key already chosen, inside a writer's run (the families it holds are there already). */
+export function adoptInto(w, recipe, key) { patchWriter(w); return importOne(w, recipe, key); }
+/** MW.813: a family from a clip (untrusted), with the families it holds, inside a writer's run → the key it took. */
+export function importRecipeInto(w, recipe) { patchWriter(w); ensureUses(w, recipe); return importOne(w, recipe, null).key; }
+/** MW.750: placeFamily inside a writer's run; `s0` keeps the element's GlobalId for a redo. */
+export const placeInto = (w, spec, s0) => placeOne(w, spec, s0);
 /** A family from a file (untrusted): a clash with a family of this file under the same key takes a new key. */
 export function importFamily(recipe, { key = null } = {}) {
   const fixed = { key };
@@ -446,7 +527,7 @@ function importOne(w, recipe, wantKey) {
   delete fam.sizes;
   for (const s of sizes) { const ev = evaluateFamily(fam, s.values, evalCtx(w)); if (!ev.ok) throw fail('fam.err.atsize', { size: s.name || '', why: ev.error.key, ...ev.error.fill }); }
   storeFamily(w, fam);
-  for (const s of sizes) sizeTypeFor(w, fam, s.values, { name: s.name });
+  if (!isPaperCategory(fam.category)) for (const s of sizes) sizeTypeFor(w, fam, s.values, { name: s.name });   // MW.698
   return fam;
 }
 /** The families a file brings with it (`uses`, deepest first, a family file of each): added when the file has none under that key. */

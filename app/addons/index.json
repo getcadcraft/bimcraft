@@ -50,6 +50,8 @@
     "fluidpower3d",
     "python",
     "type-naming",
-    "syscabling"
+    "syscabling",
+    "site-osm-buildings",
+    "site-geocode-osm"
   ]
 }

@@ -126,6 +126,13 @@
   <label class="shell-check"><input type="checkbox" name="bcSnap"> <?= Lang::e('set.snap') ?></label>
   <p class="shell-hint-text"><?= Lang::e('set.snap.hint') ?></p>
 </fieldset>
+<?php /* MW.651: how far one press of an arrow key moves what is picked (nudge-ui.js; localStorage bimcraft.nudge) */ ?>
+<fieldset data-sec-group="model" class="shell-set" data-nudge-settings>
+  <legend><?= Lang::e('set.nudge.legend') ?></legend>
+  <div class="shell-row"><label for="bc-set-nudge"><?= Lang::e('set.nudge.step') ?></label>
+    <input id="bc-set-nudge" type="text" class="bc-input" size="10" data-nudge-step></div>
+  <p class="shell-hint-text"><?= Lang::e('set.nudge.hint') ?></p>
+</fieldset>
 <?php /* m-1711 (owner 2026-11-29): what a left drag on empty space does in the plan with Select; bimcraft.js stores it (planDrag) */ ?>
 <fieldset data-sec-group="model" class="shell-set">
   <legend><?= Lang::e('set.plandrag') ?></legend>
@@ -270,6 +277,7 @@
   <label class="shell-check"><input type="checkbox" name="bcAssist"> <?= Lang::e('set.assist.on') ?></label>
   <p class="shell-hint-text"><?= Lang::e('set.assist.hint') ?></p>
   <label class="shell-check bc-set-sub"><input type="checkbox" name="bcAssistRead"> <?= Lang::e('set.assist.read') ?></label>
+  <label class="shell-check bc-set-sub"><input type="checkbox" name="bcAssistSuggest"> <?= Lang::e('set.assist.suggest') ?></label>
   <label class="shell-check bc-set-sub"><input type="checkbox" name="bcAssistEdit"> <?= Lang::e('set.assist.edit') ?></label>
   <label class="shell-check bc-set-sub"><input type="checkbox" name="bcAssistSave"> <?= Lang::e('set.assist.save') ?></label>
   <label class="shell-check bc-set-sub"><input type="checkbox" name="bcAssistExport"> <?= Lang::e('set.assist.export') ?></label>

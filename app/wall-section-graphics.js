@@ -5,6 +5,7 @@
  */
 import { readCutPriorities } from './cut-priority.js';
 import { hatchSegments } from './drafting.js';
+import { patSegments, patScale } from './hatch-patterns.js';   // MW.658
 import { layerPrimitives, PLAN_DETAILS } from './wall-plan-graphics.js';
 import { readWalls, wallShapeHooks } from './model-walls.js';
 import { atCut, headOutline, headSpanAt } from './opening-heads.js';   // MW.266
@@ -15,7 +16,9 @@ import { isSketchWall, SKETCH_BAND } from './wall-plan-graphics.js';   // 0.10 B
 import { segDist } from './model-plan.js';
 import { dot2 as dot } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 import { sectionTrims } from './trim-section.js';   // MW.624
+import { solidsByHost } from './cutters-shape.js';   // MW.375: cutting solids
 import { beamBlockFloors } from './beam-block-section.js';   // 0.13 MW.108
+import { surfaceSpecsOf } from './surface-readers.js';   // MW.706: a material's surface pattern on the faces seen
 import { taperOf, taperFaces, facesAt, layersAtEnds } from './wall-taper.js';   // FX.1069: a wall thicker at one end: the cut takes the faces where it passes
 
 const rect = (a, b, lo, hi) => [[Math.min(a,b),lo],[Math.max(a,b),lo],[Math.max(a,b),hi],[Math.min(a,b),hi]];
@@ -104,7 +107,9 @@ export function sectionModel(w, storey, keyBase = 0) {
     return {...o,sill:o.sill+T[14]};
   });
   const niches = readNiches(w, null, originals).map(o => ({...o,sill:o.sill+mul4(I, w.storeyWorld(o.storey))[14]}));   // MW.46
-  return {walls,openings:ops,niches,floors:beamBlockFloors(w,storey,keyBase),trims:sectionTrims(w,keyBase),cutPriority:readCutPriorities(w,keyBase)};   // MW.624: trims   // 0.14 MW.495
+  const cutters = new Map([...solidsByHost(w, storey)].map(([id, prisms]) => [keyBase + id, prisms]));   // MW.375
+  const surfaces=surfaceSpecsOf(w,walls,keyBase);   // MW.706
+  return {walls,openings:ops,niches,cutters,floors:beamBlockFloors(w,storey,keyBase),trims:sectionTrims(w,keyBase),cutPriority:readCutPriorities(w,keyBase),...(surfaces.size?{surfaces}:{})};   // MW.624: trims   // 0.14 MW.495
 }
 
 /** Replaces only supported mesh cut faces; leaves projected visibility untouched.
@@ -168,8 +173,9 @@ export function wallSectionGraphics(view, walls, openings, materials, {dir,cut,d
       for(const [index,l] of layers.entries()) {
         const end=off-sign*l.t,mat=materialById.get(l.materialId),fill=l.kind==='cavity'?'none':mat.fill;
         const polys=l.t?spans.flatMap(([a,b])=>band(c+off*lateral,c+end*lateral,a,b)):[];
-        const hatch=detail==='fine'&&['diagonal','crosshatch'].includes(fill)?polys.flatMap(p=>hatchSegments(p,[],fill==='crosshatch'?'cross':'diagonal',(scale||50)/75)):[];
-        row.layers.push({index,materialId:l.materialId,kind:l.kind,core:!!l.core,thickness:l.t,from:c+off*lateral,to:c+end*lateral,polys,fill,color:mat?.color,fillColor:mat?.fillColor,hatch});
+        const own=fill==='none'?null:mat.patternLines;   // MW.658
+        const hatch=detail!=='fine'?[]:own?polys.flatMap(p=>patSegments(p,[],own,patScale(own,scale||50))):['diagonal','crosshatch'].includes(fill)?polys.flatMap(p=>hatchSegments(p,[],fill==='crosshatch'?'cross':'diagonal',(scale||50)/75)):[];
+        row.layers.push({index,materialId:l.materialId,kind:l.kind,core:!!l.core,thickness:l.t,from:c+off*lateral,to:c+end*lateral,polys,fill,color:mat?.color,fillColor:mat?.fillColor,...(own?{patternLines:own}:{}),hatch});
         if(index>0&&l.t>0&&!boundaries.has(off))boundaries.set(off,{offset:c+off*lateral});
         if(l.t===0)boundaries.set(off,{offset:c+off*lateral,membrane:true,color:mat.fillColor});
         off=end;
@@ -197,7 +203,7 @@ export function wallSectionGraphics(view, walls, openings, materials, {dir,cut,d
 export function cutFaceItems(c, P, scale = c.scale, look = null) {   // look (MW.63): the look's colour for this cut: one fill, the layers' fills give way
   const polys=c.loops.map(l=>l.map(P)),out=[];
   out.push(look?{t:'fill',polys,g:1,color:look,look:true}:{t:'fill',polys,g:c.layers?1:/Geographic/.test(c.cls)?0.82:0.6});
-  const graphic = c.layers && c.detail==='fine' && scale!==c.scale ? {...c,layers:c.layers.map(l=>({...l,hatch:['diagonal','crosshatch'].includes(l.fill)?l.polys.flatMap(p=>hatchSegments(p,[],l.fill==='crosshatch'?'cross':'diagonal',(scale||50)/75)):[]}))} : c;
+  const graphic = c.layers && c.detail==='fine' && scale!==c.scale ? {...c,layers:c.layers.map(l=>({...l,hatch:l.patternLines?l.polys.flatMap(p=>patSegments(p,[],l.patternLines,patScale(l.patternLines,scale||50))):['diagonal','crosshatch'].includes(l.fill)?l.polys.flatMap(p=>hatchSegments(p,[],l.fill==='crosshatch'?'cross':'diagonal',(scale||50)/75)):[]}))} : c;
   if(c.layers)for(const it of layerPrimitives(graphic)){if(look&&it.t==='fill')continue;out.push(it.t==='fill'?{...it,polys:it.polys.map(p=>p.map(P))}:{...it,pts:it.pts.map(P)});}
   for(const pl of polys)out.push({t:'line',pts:[...pl,pl[0]],w:0.45,g:0});
   return out;

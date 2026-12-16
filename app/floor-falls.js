@@ -65,6 +65,7 @@ function cleanDrain(d) {
 const within = (v, [lo, hi]) => Number.isFinite(v) && v >= lo - 1e-12 && v <= hi + 1e-12;
 /** The settings, every drain checked against the floor; null when anything is out of range or off the floor. */
 export function cleanFalls(f, outline, openings = []) {
+  if (f?.mode === 'heights') return checkHeights(f, outline, openings).clean || null;
   if (!f || !Array.isArray(f.drains) || !f.drains.length || f.drains.length > MAX_DRAINS) return null;
   const s = { ...FALLS_DEFAULTS, ...f };
   if (!within(s.fall, FALL_RANGE) || !within(s.least, LEAST_RANGE) || !within(s.limit, [1, 2000]) || !within(s.grid, [25, 1000])) return null;
@@ -81,7 +82,7 @@ export function nearest(drains, p) {
   });
   return best;
 }
-export const heightAt = (falls, p) => falls.least + falls.fall * nearest(falls.drains, p).d;
+export const heightAt = (falls, p, outline, openings) => (falls.mode === 'heights' ? heightsAt(falls, p, outline, openings) : falls.least + falls.fall * nearest(falls.drains, p).d);
 
 // ------------------------------------------------------------------------------------------------------------ the plan mesh
 const area2 = (r) => r.reduce((s, a, i) => { const b = r[(i + 1) % r.length]; return s + a[0] * b[1] - a[1] * b[0]; }, 0) / 2;
@@ -157,6 +158,8 @@ function earClip(P, ring) {
 function triMesh(P) {
   const tris = [], edge = new Map();
   const key = (a, b) => a * 1e7 + b;
+  const fixed = new Set();   // edges a fold line lies on: never flipped (heights mode)
+  const fixKey = (a, b) => (a < b ? a * 1e7 + b : b * 1e7 + a);
   const set = (t, v) => { tris[t] = v; for (let k = 0; k < 3; k++) edge.set(key(v[k], v[(k + 1) % 3]), t); };
   const unset = (t) => { const v = tris[t]; for (let k = 0; k < 3; k++) edge.delete(key(v[k], v[(k + 1) % 3])); };
   const third = (t, a, b) => tris[t].find((v) => v !== a && v !== b);
@@ -171,6 +174,7 @@ function triMesh(P) {
     while (stack.length && guard-- > 0) {
       const [a, b] = stack.pop(), t = edge.get(key(a, b)), u = edge.get(key(b, a));
       if (t === undefined || u === undefined) continue;   // an edge of the floor stays
+      if (fixed.size && fixed.has(fixKey(a, b))) continue;
       const c = third(t, a, b), d = third(u, a, b);
       if (!inCircle(a, b, c, d) || cross(P[a], P[d], P[c]) <= 1e-6 || cross(P[b], P[c], P[d]) <= 1e-6) continue;
       unset(t); unset(u);
@@ -187,9 +191,10 @@ function triMesh(P) {
       for (const [i, j] of [[a, b], [b, c], [c, a]]) { m = Math.min(m, cross(P[i], P[j], p) / (dist(P[i], P[j]) || 1)); if (m < bestIn) break; }
       if (m > bestIn) { bestIn = m; best = t; if (m > 0.02) break; }
     }
-    if (best < 0 || bestIn < -ON - 0.5) return;
+    if (best < 0 || bestIn < -ON - 0.5) return -1;
     const v = tris[best];
-    if (v.some((i) => dist(P[i], p) < SAME)) return;
+    const same = v.find((i) => dist(P[i], p) < SAME);
+    if (same !== undefined) return same;
     const n = P.push([p[0], p[1]]) - 1;
     let on = -1;
     for (let k = 0; k < 3; k++) if (dist(p, segPoint(p, P[v[k]], P[v[(k + 1) % 3]])) < 0.05) on = k;
@@ -198,7 +203,7 @@ function triMesh(P) {
       unset(best);
       set(best, [a, b, n]); set(tris.length, [b, c, n]); set(tris.length, [c, a, n]);
       legalize([[a, b], [b, c], [c, a]]);
-      return;
+      return n;
     }
     const a = v[on], b = v[(on + 1) % 3], c = v[(on + 2) % 3], u = edge.get(key(b, a));
     unset(best);
@@ -207,10 +212,14 @@ function triMesh(P) {
     set(best, [a, n, c]); set(tris.length, [n, b, c]);
     if (u !== undefined) { set(u, [b, n, d]); set(tris.length, [n, a, d]); }
     legalize(d === null ? [[c, a], [b, c]] : [[c, a], [b, c], [a, d], [d, b]]);
+    return n;
   }
   /** The directed edges with no triangle on the other side: the floor's rim and its openings'. */
   const rim = () => tris.flatMap((v) => [[v[0], v[1]], [v[1], v[2]], [v[2], v[0]]]).filter(([a, b]) => !edge.has(key(b, a)));
-  return { tris, set, insert, legalize, rim };
+  /** The triangles round vertex v, each as [v, p, q] anticlockwise, and whether the edge a-b is in the mesh. */
+  const around = (v) => tris.filter((t) => t.includes(v)).map((t) => { const k = t.indexOf(v); return [v, t[(k + 1) % 3], t[(k + 2) % 3]]; });
+  const has = (a, b) => edge.has(key(a, b)) || edge.has(key(b, a));
+  return { tris, set, insert, legalize, rim, fixed, fixKey, around, has };
 }
 
 function planMesh(outline, openings, falls) {
@@ -341,6 +350,7 @@ function farthest(candidates, drains, out, holes, step) {
 
 // ------------------------------------------------------------------------------------------------------------ the finish
 export function fallsMesh(outline, openings, falls) {
+  if (falls.mode === 'heights') return heightsMesh(outline, openings, falls);
   const { P, M, drains, out, holes, ox, oy, grid } = planMesh(outline, openings, falls);
   const back = (q) => [q[0] + ox, q[1] + oy];
   const z = P.map((p) => falls.least + falls.fall * nearest(drains, p).d);
@@ -361,6 +371,220 @@ export function fallsMesh(outline, openings, falls) {
     ridges: ridges.map((s) => s.map(back)),
     arrows: arrowsOf(used, drains, falls.fall).map((a) => ({ ...a, at: back(a.at) })),
   };
+}
+
+// ------------------------------------------------------------------------------------------------------------ heights you set
+/*
+ * The second way to shape the finish: heights typed at points, at the outline's corners and along fold lines.
+ *   falls = { mode: 'heights', least, limit, edge, points: [{ p: [x, y], h }], corners: [h | null per outline corner],
+ *             lines: [{ a, b }] }      a, b: 'p<n>' (a point) or 'c<n>' (an outline corner), numbered from 0
+ * Heights are above the floor's top, never under `least`. The plan mesh takes the corners, the points and the lines as fixed
+ * edges (a line is put in as edges and never flipped across); the height inside a triangle is the plane through its three
+ * corners. A fold line across an opening is cut by it. An opening's own corners take the height of the surface without it.
+ */
+export const HEIGHTS_EDGE = 40, HEIGHTS_EDGE_IMPERIAL = 1.5 * 25.4;
+export const MAX_POINTS = 60, MAX_LINES = 80;
+const APART = 25;   // two height points (or a point and a corner) closer than this are one place
+const refIndex = (r) => (typeof r === 'string' && /^[pc]\d+$/.test(r) ? [r[0], Number(r.slice(1))] : null);
+const lineCross = (a, b, c, d) => {
+  const o1 = cross(a, b, c), o2 = cross(a, b, d), o3 = cross(c, d, a), o4 = cross(c, d, b);
+  return ((o1 > 1e-7 && o2 < -1e-7) || (o1 < -1e-7 && o2 > 1e-7)) && ((o3 > 1e-7 && o4 < -1e-7) || (o3 < -1e-7 && o4 > 1e-7));
+};
+/** { mode } or null for the other way. */
+export const modeOf = (f) => (f?.mode === 'heights' ? 'heights' : 'drains');
+/** Where a reference sits. */
+export function refPoint(f, outline, r) {
+  const x = refIndex(r);
+  if (!x) return null;
+  if (x[0] === 'p') return f.points?.[x[1]]?.p || null;
+  return outline[x[1]] || null;
+}
+/** The heights settings checked against the floor → { clean } or { err: { key, n, what } } (what: 'edge' | 'point' | 'corner' | 'line'). */
+export function checkHeights(f, outline, openings = []) {
+  const bad = (key, what, n = 0) => ({ err: { key, what, n } });
+  if (!f || f.mode !== 'heights') return bad('model.err.heights.mode', 'edge');
+  const s = { ...FALLS_DEFAULTS, ...f };
+  if (!within(s.least, LEAST_RANGE)) return bad('model.err.falls.least', 'edge');
+  if (!within(s.limit, [1, 2000])) return bad('model.err.falls.limit', 'edge');
+  const edge = Number.isFinite(f.edge) ? f.edge : Math.max(HEIGHTS_EDGE, s.least);
+  if (!(edge >= s.least - 1e-9) || edge > 2000) return bad('model.err.heights.below', 'edge');
+  const pts = Array.isArray(f.points) ? f.points : [];
+  if (pts.length > MAX_POINTS) return bad('model.err.heights.many', 'point');
+  const points = [];
+  for (let i = 0; i < pts.length; i++) {
+    const q = pts[i];
+    if (!q || !pt(q.p) || !Number.isFinite(q.h)) return bad('model.err.heights.point', 'point', i + 1);
+    if (!(q.h >= s.least - 1e-9) || q.h > 2000) return bad('model.err.heights.below', 'point', i + 1);
+    if (outline && !onFloor(q.p, outline, openings)) return bad('model.err.heights.off', 'point', i + 1);
+    for (let j = 0; j < i; j++) if (dist(q.p, points[j].p) < APART) return bad('model.err.heights.same', 'point', i + 1);
+    if (outline && outline.some((c) => dist(c, q.p) < APART)) return bad('model.err.heights.same', 'point', i + 1);
+    points.push({ p: [q.p[0], q.p[1]], h: q.h });
+  }
+  const n = outline ? outline.length : (f.corners || []).length;
+  const corners = [];
+  for (let i = 0; i < n; i++) {
+    const h = f.corners?.[i];
+    if (h === null || h === undefined) { corners.push(null); continue; }
+    if (!Number.isFinite(h) || h > 2000) return bad('model.err.heights.point', 'corner', i + 1);
+    if (!(h >= s.least - 1e-9)) return bad('model.err.heights.below', 'corner', i + 1);
+    corners.push(h);
+  }
+  const rawLines = Array.isArray(f.lines) ? f.lines : [];
+  if (rawLines.length > MAX_LINES) return bad('model.err.heights.many', 'line');
+  const lines = [], seen = new Set();
+  for (let i = 0; i < rawLines.length; i++) {
+    const a = rawLines[i]?.a, b = rawLines[i]?.b;
+    const A = outline ? refPoint({ points }, outline, a) : [0, 0], B = outline ? refPoint({ points }, outline, b) : [1, 1];
+    const ia = refIndex(a), ib = refIndex(b);
+    if (!A || !B || !ia || !ib) return bad('model.err.heights.line', 'line', i + 1);
+    if (ia[0] === 'c' && ia[1] >= n || ib[0] === 'c' && ib[1] >= n) return bad('model.err.heights.line', 'line', i + 1);
+    const k = [a, b].sort().join('-');
+    if (a === b || seen.has(k) || (outline && dist(A, B) < APART)) return bad('model.err.heights.line', 'line', i + 1);
+    seen.add(k);
+    lines.push({ a, b });
+  }
+  if (outline) {
+    for (let i = 0; i < lines.length; i++) for (let j = 0; j < i; j++) {
+      const L = [lines[i], lines[j]];
+      if (new Set([L[0].a, L[0].b, L[1].a, L[1].b]).size < 4) continue;   // they meet at an end: fine
+      const [A, B, C, D] = [refPoint({ points }, outline, L[0].a), refPoint({ points }, outline, L[0].b), refPoint({ points }, outline, L[1].a), refPoint({ points }, outline, L[1].b)];
+      if (lineCross(A, B, C, D)) return bad('model.err.heights.cross', 'line', i + 1);
+    }
+  }
+  return { clean: { mode: 'heights', fall: s.fall, least: s.least, limit: s.limit, grid: s.grid, edge, points, corners, lines } };
+}
+
+function locateZ(B, p) {
+  let best = -1, bestIn = -Infinity;
+  B.M.tris.forEach(([a, b, c], t) => {
+    const A = cross(B.P[a], B.P[b], B.P[c]);
+    if (A <= 0) return;
+    const m = Math.min(cross(B.P[a], B.P[b], p), cross(B.P[b], B.P[c], p), cross(B.P[c], B.P[a], p)) / A;
+    if (m > bestIn) { bestIn = m; best = t; }
+  });
+  if (best < 0) return null;
+  const [a, b, c] = B.M.tris[best], A = cross(B.P[a], B.P[b], B.P[c]);
+  const wa = cross(p, B.P[b], B.P[c]) / A, wb = cross(B.P[a], p, B.P[c]) / A, wc = 1 - wa - wb;
+  return wa * B.z[a] + wb * B.z[b] + wc * B.z[c];
+}
+/** Put the fold line a → b in as edges: walk from a, split every edge it crosses, fix the edges. false when it could not. */
+function constrain(M, P, a, b, zAlong, setZ) {
+  let cur = a, guard = 800;
+  while (cur !== b && guard-- > 0) {
+    let moved = false;
+    for (const [, p, q] of M.around(cur)) {
+      if (p === b || q === b) { M.fixed.add(M.fixKey(cur, b)); cur = b; moved = true; break; }
+      let through = null;
+      for (const w of [p, q]) if (dist(P[w], P[cur]) > SAME && dist(P[w], segPoint(P[w], P[cur], P[b])) < 0.3) through = w;
+      if (through !== null) { M.fixed.add(M.fixKey(cur, through)); cur = through; moved = true; break; }
+      if (cross(P[cur], P[p], P[b]) > 1e-9 && cross(P[cur], P[q], P[b]) < -1e-9) {
+        const r = [P[q][0] - P[p][0], P[q][1] - P[p][1]], s = [P[b][0] - P[cur][0], P[b][1] - P[cur][1]];
+        const den = r[0] * s[1] - r[1] * s[0];
+        if (Math.abs(den) < 1e-12) continue;
+        const u = ((P[cur][0] - P[p][0]) * s[1] - (P[cur][1] - P[p][1]) * s[0]) / den;
+        const X = [P[p][0] + r[0] * u, P[p][1] + r[1] * u];
+        const k = M.insert(X);
+        if (k < 0) return false;
+        setZ(k, zAlong(P[k]), false);
+        if (!M.has(cur, k)) return false;
+        M.fixed.add(M.fixKey(cur, k)); cur = k; moved = true; break;
+      }
+    }
+    if (!moved) return false;
+  }
+  return cur === b;
+}
+
+function heightsBuild(outline, openings, falls, noHoles = false) {
+  const ox = Math.min(...outline.map((q) => q[0])), oy = Math.min(...outline.map((q) => q[1]));
+  const loc = (q) => [q[0] - ox, q[1] - oy];
+  const holesIn = noHoles ? [] : openings;
+  const out = turned(outline.map(loc), true), holes = holesIn.map((h) => turned(h.map(loc), false));
+  const edgeH = falls.edge;
+  const cornerList = outline.map((q, i) => ({ p: loc(q), h: falls.corners?.[i] ?? edgeH, ref: 'c' + i }));
+  let outer = null;
+  if (holes.length) outer = heightsBuild(outline, [], falls, true);
+  const P = [];
+  const add = (r) => r.map((q) => P.push(q) - 1);
+  const first = earClip(P, bridge(P, add(corners(out)), holes.map((h) => add(corners(h)))));
+  const M = triMesh(P);
+  for (const v of first) M.set(M.tris.length, v);
+  M.legalize(first.flatMap(([a, b, c]) => [[a, b], [b, c], [c, a]]));
+  const Z = [], ref = [];
+  const setZ = (i, z, force = true, r = null) => { if (i >= 0 && (force || Z[i] === undefined)) { Z[i] = z; if (r) ref[i] = r; } };
+  for (const c of cornerList) setZ(M.insert(c.p), c.h, true, c.ref);
+  for (const h of holes) for (const q of h) { const k = M.insert(q); if (k >= 0 && Z[k] === undefined) setZ(k, outer ? locateZ(outer, q) ?? edgeH : edgeH, false); }
+  const ids = new Map();
+  cornerList.forEach((c) => ids.set(c.ref, M.insert(c.p)));
+  falls.points.forEach((q, i) => { const k = M.insert(loc(q.p)); ids.set('p' + i, k); setZ(k, q.h, true, 'p' + i); });
+  const ridges = [];
+  const hole0 = holes.map((h) => turned(h, true));
+  const ringEdges = [out, ...holes].flatMap((r) => edgesOf(r));
+  const onTheFloor = (p) => (inRing(p, out) || toRing(p, out) <= ON) && !hole0.some((h) => inRing(p, h) && toRing(p, h) > ON);
+  for (const L of falls.lines) {
+    const ia = ids.get(L.a), ib = ids.get(L.b);
+    if (ia === undefined || ib === undefined || ia < 0 || ib < 0) continue;
+    const A = P[ia], Bp = P[ib], hA = Z[ia], hB = Z[ib], len2 = (Bp[0] - A[0]) ** 2 + (Bp[1] - A[1]) ** 2;
+    const tOf = (q) => Math.max(0, Math.min(1, ((q[0] - A[0]) * (Bp[0] - A[0]) + (q[1] - A[1]) * (Bp[1] - A[1])) / len2));
+    const zAlong = (q) => hA + (hB - hA) * tOf(q);
+    const ts = [0, 1];
+    for (const [c, d] of ringEdges) if (segCross(A, Bp, c, d)) {
+      const r = [Bp[0] - A[0], Bp[1] - A[1]], s = [d[0] - c[0], d[1] - c[1]], den = r[0] * s[1] - r[1] * s[0];
+      if (Math.abs(den) > 1e-12) { const t = ((c[0] - A[0]) * s[1] - (c[1] - A[1]) * s[0]) / den; if (t > 1e-6 && t < 1 - 1e-6) ts.push(t); }
+    }
+    ts.sort((x, y) => x - y);
+    const at = (t) => [A[0] + (Bp[0] - A[0]) * t, A[1] + (Bp[1] - A[1]) * t];
+    for (let k = 0; k + 1 < ts.length; k++) {
+      if (ts[k + 1] - ts[k] < 1e-6 || dist(at(ts[k]), at(ts[k + 1])) < SAME) continue;
+      if (!onTheFloor(at((ts[k] + ts[k + 1]) / 2))) continue;
+      const end = (t, i0) => { if (t === 0) return ia; if (t === 1) return ib; const q = at(t), j = M.insert(q); setZ(j, zAlong(P[j] || q), true); return j; };
+      const j0 = end(ts[k]), j1 = end(ts[k + 1]);
+      if (j0 < 0 || j1 < 0 || j0 === j1) continue;
+      if (constrain(M, P, j0, j1, zAlong, (i, z) => setZ(i, z, false))) ridges.push([j0, j1]);
+    }
+  }
+  const z = P.map((_, i) => Z[i] ?? edgeH);
+  return { P, M, z, ref, ox, oy, out, holes: hole0, ridges, ids };
+}
+
+/** The finish's mesh for heights you set (the same shape fallsMesh answers). */
+function heightsMesh(outline, openings, falls) {
+  const B = heightsBuild(outline, openings, falls);
+  const { P, M, z, ox, oy } = B;
+  const back = (q) => [q[0] + ox, q[1] + oy];
+  const tris = M.tris.map((v) => v.slice());
+  let volume = 0, area = 0;
+  for (const [a, b, c] of tris) { const s = cross(P[a], P[b], P[c]) / 2; area += s; volume += s * (z[a] + z[b] + z[c]) / 3; }
+  const top = P.map((p, i) => [...back(p), z[i]]);
+  const n = top.length, closedPoints = [...top, ...top.map((q) => [q[0], q[1], 0])], closed = [];
+  for (const [a, b, c] of tris) closed.push([a, b, c], [n + a, n + c, n + b]);
+  for (const [a, b] of M.rim()) closed.push([n + a, n + b, b], [n + a, b, a]);
+  const used = [...new Set(tris.flat())];
+  let lo = used[0], hi = used[0];
+  for (const i of used) { if (z[i] < z[lo]) lo = i; if (z[i] > z[hi]) hi = i; }
+  const arrows = tris.map(([a, b, c]) => {
+    const A = cross(P[a], P[b], P[c]);
+    if (A <= 0) return null;
+    const gx = (z[a] * (P[b][1] - P[c][1]) + z[b] * (P[c][1] - P[a][1]) + z[c] * (P[a][1] - P[b][1])) / A;
+    const gy = (z[a] * (P[c][0] - P[b][0]) + z[b] * (P[a][0] - P[c][0]) + z[c] * (P[b][0] - P[a][0])) / A;
+    const m = Math.hypot(gx, gy);
+    return { A, m, at: [(P[a][0] + P[b][0] + P[c][0]) / 3, (P[a][1] + P[b][1] + P[c][1]) / 3], dir: [-gx / (m || 1), -gy / (m || 1)] };
+  }).filter((a) => a && a.m > 1 / 400 && a.A / 2 > 0.02 * area).sort((x, y) => y.A - x.A).slice(0, 12)
+    .map((a) => ({ at: back(a.at), dir: a.dir, fall: a.m, reach: Math.sqrt(a.A), drain: -1 }));
+  return {
+    top: { points: top, tris },
+    closed: { points: closedPoints, tris: closed },
+    stats: { atDrain: z[lo], thinnest: z[lo], thinnestAt: back(P[lo]), thinnestRef: B.ref[lo] || null, thickest: z[hi], thickestAt: back(P[hi]), thickestRef: B.ref[hi] || null, highestAt: back(P[hi]), volume, area },
+    ridges: B.ridges.map(([a, b]) => [back(P[a]), back(P[b])]),
+    arrows,
+  };
+}
+const hCache = new WeakMap();
+/** The height of the finish at p for heights you set (null when p is off the floor's mesh). */
+function heightsAt(falls, p, outline, openings = []) {
+  let c = hCache.get(falls);
+  if (!c || c.o !== outline) { c = { o: outline, B: heightsBuild(outline, openings, falls) }; hCache.set(falls, c); }
+  return locateZ(c.B, [p[0] - c.B.ox, p[1] - c.B.oy]);
 }
 
 // ------------------------------------------------------------------------------------------------------------ the fall as words

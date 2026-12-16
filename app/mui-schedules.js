@@ -7,7 +7,7 @@
 import { gutterSchedule } from './res-gutter-schedule.js';   // 0.15 MW.613
 import { loopsOf } from './model-ops.js';
 import { t } from './i18n.js';
-import { fmtLen, fmtArea, unitMark } from './model-units.js';
+import { fmtLen, fmtArea, unitMark, isMetric } from './model-units.js';
 import { rules } from './rules-hook.js';
 import { schedules } from './model-schedule.js';
 import { numbersOf } from './element-numbers.js';   // MW.492
@@ -18,7 +18,8 @@ import { el } from './ui-util.js';
 import { typeName } from './model-walls.js';
 import { materialBackground } from './project-materials.js';
 import { mergeSchedules } from './imported-docs.js';   // #1993
-import { openedSchedules } from './imported-host.js';
+import { openedSchedules, openedSizes } from './imported-host.js';
+import { furnitureSchedule, withModelColumns } from './schedule-model-cells.js';   // MW.860
 import { envelopeFor, decorateEnvelope, ENV } from './envelope-schedule-ui.js';   // 0.14 MW.326
 import { roomLoadsFor, decorateRoomLoads } from './room-loads-ui.js';   // 0.15 MW.617
 import { deliverableSchedules } from './deliverables.js';   // 0.14 MW.339
@@ -75,8 +76,14 @@ export function mountMuiSchedules(mc) {
       const L = (mm) => fmtLen(mm, S.units), A2 = (mm2) => fmtArea(mm2, S.units);
       mergeSchedules(all, openedSchedules(host, { skip, levels: S.data?.levels || [], fmtLen: L, fmtArea: A2, units: S.units }), { fmtLen: L, fmtArea: A2, t });
     } catch (e) { console.error(e); }
+    // MW.860: the furniture schedule, then the material and size columns (after the opened file's rows are in)
+    if (ed() && ed().mid != null && S.data) {
+      const o = { t, fmtLen: (mm) => fmtLen(mm, S.units), unit: unitMark(S.units), levels: S.data.levels };
+      try { all.furniture = furnitureSchedule(ed(), { ...o, shapeOf: (ids) => openedSizes(host, ids) }); } catch (e) { console.error(e); }
+      try { withModelColumns(all, ed(), o); } catch (e) { console.error(e); }
+    }
     try { const e = envelopeFor(host, { fmtArea: (mm2) => fmtArea(mm2, S.units) }); all.envelope = e; } catch (e) { console.error(e); }   // 0.14 MW.326: the Envelope schedule, from the loads' own rows
-    try { all.roomloads = roomLoadsFor(host, { fmtArea: (mm2) => fmtArea(mm2, S.units) }); } catch (e) { console.error(e); }   // 0.15 MW.617: the Room loads schedule
+    try { all.roomloads = roomLoadsFor(host, { fmtArea: (mm2) => fmtArea(mm2, S.units), fahrenheit: !isMetric(S.units) }); } catch (e) { console.error(e); }   // 0.15 MW.617: the Room loads schedule
     try { if (ed() && ed().mid != null) Object.assign(all, deliverableSchedules(new ModelWriter(ed().W, ed().api, ed().mid), { t })); } catch (e) { console.error(e); }   // 0.14 MW.339: the deliverables list and matrix, to place on a sheet
     for (const x of exts) x.scheduleColumns?.(all);   // 0.10 BK.94: optional classification columns (classify-ui.js)
     return all;
@@ -85,7 +92,8 @@ export function mountMuiSchedules(mc) {
     if (!ui.sched || !S.on || !S.data) return;
     const all = scheduleData(), sc = all[S.sched];
     for (const key of ['assemblies','materialLegend']) if (!ui.schedKind.querySelector('option[value="'+key+'"]')) ui.schedKind.append(el('option', {value:key}, all[key].title));
-    for (const key of ['wfaces', 'wfacetotals', 'wfacerooms', 'sweeps', 'gutters']) if (all[key] && !ui.schedKind.querySelector('option[value="'+key+'"]')) ui.schedKind.append(el('option', {value:key}, all[key].title));   // 0.11 BK.130: the wall-face finish schedules (only when the file has wall finishes)
+    for (const key of ['wfaces', 'wfacetotals', 'wfacerooms', 'sweeps', 'sofas', 'gutters']) if (all[key] && !ui.schedKind.querySelector('option[value="'+key+'"]')) ui.schedKind.append(el('option', {value:key}, all[key].title));   // 0.11 BK.130: the wall-face finish schedules (only when the file has wall finishes)
+    if (all.furniture && !ui.schedKind.querySelector('option[value="furniture"]')) ui.schedKind.append(el('option', { value: 'furniture', 'data-furniture': '' }, t('model.sch.furniture')));   // MW.860
     if (!ui.schedKind.querySelector('option[value="roomloads"]')) ui.schedKind.append(el('option', { value: 'roomloads', 'data-roomloads': '' }, t('rl.title')));   // 0.15 MW.617
     if (!ui.schedKind.querySelector('option[value="envelope"]')) ui.schedKind.append(el('option', { value: 'envelope', 'data-envelope': '' }, t('env.title')));   // 0.14 MW.326
     if (all.regs && !ui.schedKind.querySelector('option[value="regs"]')) ui.schedKind.append(el('option', {value:'regs', 'data-rules': ''}, all.regs.title));   // 0.8 REG.1: the regulations add-on's entry
@@ -96,6 +104,7 @@ export function mountMuiSchedules(mc) {
     const keysOf = (i) => {
       if (sc.rowInfo || S.sched === 'regs') return [];
       if (xs) return xs.scheduleKeys(S.sched, i) || [];
+      if (S.sched === 'furniture') return (sc.ids?.[i] || []).map((id) => k + id);   // MW.860
       if (S.sched === 'roomloads') return sc.ids?.[i] ? [k + sc.ids[i][0]] : [];
       if (S.sched === 'envelope') return [];
       if (S.sched === 'gutters') return sc.ids?.[i] != null ? [k + sc.ids[i]] : [];   // MW.613: the roof's first part picks the roof

@@ -3,7 +3,7 @@
  * portalframe-ui.js: Structure > Portal frame building (0.14 MW.393). A button beside Pipe rack in the Structure toolbar ([data-portal-frame], put there by struct-ui.js through
  * mountPortal(A)) opens the card [data-pf-dlg]: the buildings already in the file (Edit / Release / Delete) and the numbers (span, eave height, slope in degrees or "1 in n",
  * bays and bay spacing, steel or timber, frame, purlin, girt and brace sections, haunch, bracing in the end bays, footings, rafters or truss, where it stands and which way).
- * The card shows the counts and the ridge height as you type. Place / Apply writes it through portalframe-bim.js: one IfcElementAssembly with every piece an ordinary element.
+ * The card shows the counts and the ridge height as you type. Placing by two clicks on the plan shows a footprint there and the frames' outline in the 3D view. Place / Apply writes it through portalframe-bim.js: one IfcElementAssembly with every piece an ordinary element.
  * One undo step each. Test hook: window.bimcraftPortal = { open, state }.
  */
 import { el } from './ui-util.js';
@@ -11,7 +11,7 @@ import { ModelWriter } from './model-write.js';
 import { fmtLen, parseLen } from './model-units.js';
 import { familyRows } from './shapes/sections.js';
 import { readPortals, placePortal, changePortal, releasePortal, removePortals, sectionSpec, startSections } from './portalframe-bim.js';
-import { defaults, clean, build, slopeFromText, RULE } from './portalframe.js';
+import { defaults, clean, build, outline, slopeFromText, RULE } from './portalframe.js';
 
 const SECTION_FIELDS = ['colSection', 'rafterSection', 'purlinSection', 'girtSection', 'braceSection'];
 
@@ -147,7 +147,16 @@ export function mountPortal(A, MU = null) {
     const lvl = A.S.level;
     if (!MU?.ensurePlan?.(lvl)) { A.host.status(t('pf.click.noplan'), true); return; }
     const st = { a: null, b: null, rec: rec0 };
-    const stop = () => { MU.setPlaceHook(null); window.removeEventListener('keydown', onKey, true); R.picking = null; };
+    const stop = () => { MU.setPlaceHook(null); window.removeEventListener('keydown', onKey, true); show3d(null); R.picking = null; };
+    /** The live outline in the 3D view (frames, eaves, ridge) on the level being placed on; null clears it. */
+    function show3d(r) {
+      const v = A.host.view3d?.();
+      if (!v) return;
+      const z = A.S.data.levels.find((l) => l.id === lvl)?.elevation || 0;
+      const lines = r && clean(r) ? outline(r).map(([x1, y1, z1, x2, y2, z2]) => [x1, y1, z1 + z, x2, y2, z2 + z]) : null;
+      v.draw(lines ? { lines } : null);
+      st.outline = lines ? lines.length : 0;
+    }
     const onKey = (e) => { if (e.key === 'Escape') { stop(); A.host.status(t('pf.click.cancel')); } };
     window.addEventListener('keydown', onKey, true);
     R.picking = st;
@@ -164,7 +173,10 @@ export function mountPortal(A, MU = null) {
       return r;
     };
     MU.setPlaceHook({
-      move(p, e) { if (!st.a) { st.hover = pt(p, e); return; } st.b = pt(p, e); st.rec = fit(st.b, e); },
+      move(p, e) {
+        if (!st.a) { st.hover = pt(p, e); show3d({ ...rec0, origin: st.hover }); return; }
+        st.b = pt(p, e); st.rec = fit(st.b, e); show3d(st.rec);
+      },
       click(p, e) {
         const q = pt(p, e);
         if (!st.a) { st.a = q; st.b = q; A.host.status(t('pf.click.second')); return; }

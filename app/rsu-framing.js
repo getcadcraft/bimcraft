@@ -32,7 +32,7 @@ export function mountRsuFraming(ctx) {
       if (o && ctx.inRun(p, o.poly) && rf.storey === ctx.A.S.level) return { kind: 'roof', guid: rf.guid, poly: o.poly, label: t('res.fr.of.roof') };
     }
     for (const fl of (D?.floors || []).filter((x) => x.storey === ctx.A.S.level)) {
-      const loop = ctx.A.S.loops && loopAt(fl.mode === 'building' ? ctx.A.S.loops.outlines : ctx.A.S.loops.rooms, fl.seed);
+      const loop = fl.held || (ctx.A.S.loops && loopAt(fl.mode === 'building' ? ctx.A.S.loops.outlines : ctx.A.S.loops.rooms, fl.seed));
       if (loop && ctx.inRun(p, loop.poly)) return { kind: 'floor', guid: fl.guid, poly: loop.poly, label: t('res.fr.of.floor') };
     }
     return null;

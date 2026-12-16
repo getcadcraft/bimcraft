@@ -54,6 +54,8 @@ import { starterLod } from './new-policy.js';   // 0.10 DP.1 (bk-defaults-10): t
 import { cornerEnds, parseStyleToken, styleToken } from './walls/joinstyle.js';   // 0.9 WT.5 (walls-join-10): the join style of an L corner, shared with CadCraft plan walls
 import { taperFaces, taperOf, meanThickness, cleanTaper, fixedSideFor, centreShift, layersAtEnds } from './wall-taper.js';   // FX.1069: a wall thicker at one end than the other
 import { add2 as add, cross2 as cross, dist2 as dist, dot2 as dot, scale2 as mul, sub2 as sub } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
+import { MEMBER_PSET, peersOf, joinGroups } from './design-option-read.js';   // MW.286
+import { wholeStacks, stepGroups } from './wall-stack.js';   // MW.823: stacked walls: a step meets the same step, a plain wall the lowest
 
 /** Where a plan cuts, mm above its level (the Draw plan's CUT; rooms close against what the cut meets). */
 export const PLAN_CUT = 1200;
@@ -217,7 +219,7 @@ export function enclosingWalls(walls, { tol = 1 } = {}) {
  * else every wall, as before.
  */
 export function buildingOutlines(all) {
-  const walls = boundingWalls(all);   // 0.12.1 DOME.21
+  const walls = boundingWalls(all).filter((x) => !(x.joinOff?.step > 0));   // 0.12.1 DOME.21; MW.823: a stack's lowest wall stands for it
   const loopsOf = (list) => planLoops([...wallOutlines(list.map((x) => ({ key: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, off: x.joinOff, ts: x.ts, te: x.te, fix: x.fix }))).values()]).outlines.filter((o) => o.area > 1);
   const ext = walls.filter((x) => (x.assembly || wallType(x.typeKey))?.exterior);
   for (const list of [enclosingWalls(ext), enclosingWalls(walls)]) {
@@ -284,6 +286,12 @@ export function stackTwins(walls, tol = 1, keyOf = (x) => x.key) {
   return twins;
 }
 export function wallOutlines(walls, { tol = 1, styles = null } = {}) {
+  const steps = stepGroups(walls, (x) => x.off?.step);   // MW.823: stacked walls: each step is joined on its own
+  if (steps) {
+    const out = new Map();
+    for (const g of steps) { const o = wallOutlines(g.around.map((x) => (x.off?.step === undefined ? x : { ...x, off: { ...x.off, step: undefined } })), { tol, styles }); for (const x of g.members) if (o.has(x.key)) out.set(x.key, o.get(x.key)); }
+    return out;
+  }
   const twins = stackTwins(walls, tol);
   if (twins.size) {
     const out = wallOutlines(walls.filter((x) => !twins.has(x.key)), { tol, styles });
@@ -419,6 +427,13 @@ function segCross(a, b, c, d) {
 export const JUSTIFICATIONS = ['center', 'exterior', 'interior', 'coreExterior', 'coreInterior', 'coreCenter', 'left', 'right'];
 /** How far the location line is from the centre line, to the wall's left (mm). */
 export function locationOffset(just, t, extSide, assembly = null) {
+  // FX.1266: 'layer<k>' = the boundary after the first k layers, counted from the exterior side (1 to the layer count minus 1); null when the type has no such boundary
+  const lb = /^layer([1-9]\d?)$/.exec(String(just));
+  if (lb) {
+    const layers = assembly?.layers || [], k = Number(lb[1]);
+    if (k >= layers.length) return null;
+    return (extSide === 'right' ? -1 : 1) * (t/2 - layers.slice(0, k).reduce((s,l) => s+l.t, 0));
+  }
   if (String(just).startsWith('core')) {
     const layers = assembly?.layers || [], first = layers.findIndex(l => l.core), last = layers.findLastIndex(l => l.core);
     if (first < 0) return null;
@@ -485,7 +500,16 @@ export function readWalls(w, storey = null) {
     if (hw) wall.half = { run: String(hw.Run || ''), bounds: hw.RoomBounding === true || /^(\.?T\.?|true)$/i.test(String(hw.RoomBounding ?? '')), cap: hw.Cap === true || /^(\.?T\.?|true)$/i.test(String(hw.Cap ?? '')), capThickness: (Number(hw.CapThickness) || 0) * w.unitMm, capOverhang: (Number(hw.CapOverhang) || 0) * w.unitMm };
     // 0.9 WT.6 (wall-shape.js): a profile, attached top / base, a slant: only on walls that have one (other walls' rows are unchanged)
     if (ps.Profile || ps.AttachTop || ps.AttachBase || ps.Slant) wall.shape = { profile: ps.Profile || '', attachTop: ps.AttachTop || '', attachBase: ps.AttachBase || '', slant: ps.Slant || '' };
+    const om = w.readPset(id, MEMBER_PSET);   // MW.286: the design option it belongs to
+    if (om?.Set) wall.opt = [String(om.Set), String(om.Option || '')];
+    const sm = w.readPset(id, 'CadCraft_WallStack');   // MW.823: a step of a stacked wall (wall-stack-model.js)
+    if (sm?.Stack) wall.stackMark = { id: String(sm.Stack), type: String(sm.Type || ''), k: Number(sm.Step) || 0, n: Number(sm.Steps) || 0 };
     out.push(wall);
+  }
+  // MW.823: only a whole stack is one (a step missing: plain walls). The step rides on joinOff, so every caller of wallOutlines joins step to step
+  if (out.some((x) => x.stackMark)) {
+    const whole = wholeStacks(out);
+    for (const x of out) if (whole.has(x.guid)) { x.stack = x.stackMark; x.joinOff.step = x.stack.k; }
   }
   // 0.9 FX.60: the joins the file holds. A file with none yet (older, or from another program) has no `joins`: the tools find
   // its joins from the geometry until the first change writes them (syncJoins)
@@ -623,9 +647,10 @@ function usage(w, set, th, extSide) {
  */
 export function updateWall(w, guid, changes = {}, { carryJoined = true, previousType = null } = {}) {
   validWallChanges(changes);
-  const all = readWalls(w);
+  let all = readWalls(w);
   const wall = all.find((x) => x.guid === guid);
   if (!wall) throw Object.assign(new Error('model.err.nowall'), { key: 'model.err.nowall' });
+  all = peersOf(all, wall);   // MW.286: a wall of another option of the same set is never joined to this one or carried by it
   {   // MW.315: a pinned wall keeps its heights: the base offset, the top level, the top offset and the height are refused (its type, name and other properties are not)
     const props = [];
     if (Number.isFinite(changes.baseOffset) && Math.abs(changes.baseOffset - wall.baseOffset) > 1e-6) props.push('baseOffset');
@@ -739,9 +764,10 @@ export function updateWall(w, guid, changes = {}, { carryJoined = true, previous
     }
     w.relateType(wall.id, T.id);
     const name = typeName(T.type);
-    const line = w.touch(wall.id); line.Name = w.L(name); line.ObjectType = w.L(name); w.write(line);
+    const own = !wall.typeKey.startsWith('wall-im-');   // MW.767: a wall converted from another program's keeps the name its file gave it
+    const line = w.touch(wall.id); if (own) line.Name = w.L(name); line.ObjectType = w.L(name); w.write(line);
     rows.push(['TypeKey', 'IFCIDENTIFIER', changes.typeKey], ['Thickness', 'IFCPOSITIVELENGTHMEASURE', round(w.u(wall.ts && !tap ? wall.t : tap ? tap.mean : th))]);
-    w.upsertPset(wall.id, 'Pset_WallCommon', [['Reference', 'IFCIDENTIFIER', name], ['IsExternal', 'IFCBOOLEAN', !!T.type.exterior]]);
+    if (own) w.upsertPset(wall.id, 'Pset_WallCommon', [['Reference', 'IFCIDENTIFIER', name], ['IsExternal', 'IFCBOOLEAN', !!T.type.exterior]]);
     setUsage(w, wall.id, T.set, th, changes.extSide || wall.extSide);
   } else if (changes.extSide && changes.extSide !== wall.extSide) {
     const m = w.materialRel(wall.id);
@@ -873,8 +899,13 @@ export function syncJoins(w, walls) {
   if (!walls.length) return { added: 0, removed: 0 };
   const here = new Set(walls.map((x) => x.guid)), idOf = new Map(walls.map((x) => [x.guid, x.id]));
   const stored = readJoinRecords(w).filter((r) => here.has(r.a.guid) && here.has(r.b.guid));
-  const twins = stackTwins(walls, 1, (x) => x.guid);   // MW.272: the courses above a wall hold no joins of their own
-  const { add, remove } = reconcile(deriveJoins(walls.filter((x) => !twins.has(x.guid)).map((x) => ({ guid: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, joinOff: x.joinOff }))), stored);
+  const derive = (list) => {
+    const twins = stackTwins(list, 1, (x) => x.guid);   // MW.272: the courses above a wall hold no joins of their own
+    return deriveJoins(list.filter((x) => !twins.has(x.guid)).map((x) => ({ guid: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, joinOff: x.joinOff })));
+  };
+  const groups = joinGroups(w, walls) || stepGroups(walls);   // MW.286; MW.823 (stacked walls)
+  const wanted = !groups ? derive(walls) : [...new Map(groups.flatMap((g) => { const mine = new Set(g.members.map((x) => x.guid)); return derive(g.around).filter((r) => mine.has(r.a.guid) || mine.has(r.b.guid)); }).map((r) => [r.key ?? JSON.stringify([r.a, r.b]), r])).values()];
+  const { add, remove } = reconcile(wanted, stored);
   for (const r of remove) { w.touch(r.relId); deleteLine(w.api, w.mid, r.relId); }
   for (const r of add) {
     w.make('IFCRELCONNECTSPATHELEMENTS', w.guid(), w.ownerHistory(), w.L(JOIN_NAME + ' ' + r.kind), null, null, w.H(idOf.get(r.a.guid)), w.H(idOf.get(r.b.guid)), [], [], CONN[r.b.pos], CONN[r.a.pos]);
@@ -930,7 +961,7 @@ export function regenWalls(w, storey, force = null) {
   const walls = readWalls(w, storey);
   if (!walls.length) return { walls: 0 };
   syncJoins(w, walls);   // 0.9 FX.60: the join records follow what the walls now do (every change of walls ends here)
-  const outlines = wallOutlines(walls.map((x) => ({ key: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, off: x.joinOff, ts: x.ts, te: x.te, fix: x.fix })));
+  const outlines = outlinesByOption(w, walls);
   const forced = new Set(force || []);
   const host = w.hostIndex();
   let n = 0;
@@ -939,7 +970,8 @@ export function regenWalls(w, storey, force = null) {
     const poly = outlines.get(wall.guid);
     if (!poly) continue;
     SHAPE_HOOKS?.follow?.(w, wall, host);   // MW.266: shaped cuts and lintels go through the wall as it is now
-    if (SHAPE_HOOKS && wall.shape) { if (SHAPE_HOOKS.write(w, wall, poly, host, shapeCache, forced.has(wall.guid))) n++; continue; }   // 0.9 WT.6: a shaped wall's body (walls-shape-10: curved walls too)
+    if (SHAPE_HOOKS && wall.shape) { for (const op of host.voids.get(wall.id) || []) { const q = w.readPset(op, 'CadCraft_Opening'); if (q?.Kind === 'adopted') stretchAdopted(w, op, q, wall.t); }
+      if (SHAPE_HOOKS.write(w, wall, poly, host, shapeCache, forced.has(wall.guid))) n++; continue; }   // 0.9 WT.6: a shaped wall's body (walls-shape-10: curved walls too)
     const local = profileKeyPoints(toLocal(wall, poly.bulged || poly), w.v4);
     if (!forced.has(wall.guid)) {
       const cur = storedShape(w, wall.id);
@@ -951,6 +983,16 @@ export function regenWalls(w, storey, force = null) {
   if (QUANTITY_HOOK) QUANTITY_HOOK(w, storey, walls, host);   // BK.42: the walls' net side areas by the project's method (nothing under the default)
   return { walls: n };
 }
+/** wallOutlines of one storey's walls, with design options kept apart (MW.286). */
+function outlinesByOption(w, walls) {
+  const of = (list) => wallOutlines(list.map((x) => ({ key: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, off: x.joinOff, ts: x.ts, te: x.te, fix: x.fix })));
+  const groups = joinGroups(w, walls);
+  if (!groups) return of(walls);   // (stacked walls: wallOutlines sorts the steps out itself)
+  const out = new Map();
+  for (const g of groups) { const o = of(g.around); for (const x of g.members) out.set(x.guid, o.get(x.guid)); }
+  return out;
+}
+
 /**
  * FX.1068: the storeys whose walls hold a body that is not the one the walls' corners give now (a file saved by a build with older corner
  * rules: the plan draws the outlines worked out when the file opens, the 3D body and the IFC hold what was saved). Read only. Walls with a
@@ -961,7 +1003,7 @@ export function staleWallStoreys(w) {
   for (const l of readLevels(w)) {
     const walls = readWalls(w, l.id);
     if (!walls.length) continue;
-    const outlines = wallOutlines(walls.map((x) => ({ key: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, off: x.joinOff, ts: x.ts, te: x.te, fix: x.fix })));
+    const outlines = outlinesByOption(w, walls);
     const stale = walls.some((wall) => {
       const poly = outlines.get(wall.guid);
       if (!poly || (SHAPE_HOOKS && wall.shape)) return false;
@@ -1019,6 +1061,24 @@ export function storedShape(w, id) {
   return points ? { points, depth, len } : null;
 }
 
+/** MW.767: an opening hung on a converted wall (wall-adopt.js) is cut through the wall as thick as it is now. */
+function stretchAdopted(w, id, q, t) {
+  if (!(Math.abs(Number(q.Through) * w.unitMm - t) > 0.5)) return;
+  const W = Number(q.Width) * w.unitMm, H = Number(q.Height) * w.unitMm;
+  w.setShape(id, [w.rep('body', 'Body', 'SweptSolid', [w.box(0, -t / 2 - 10, 0, W, t / 2 + 10, H)])]);   // our own lines since the conversion
+  w.upsertPset(id, 'CadCraft_Opening', [['Through', 'IFCPOSITIVELENGTHMEASURE', round(w.u(t))]]);
+}
+/** MW.767: those openings keep their place when the wall's start slid `shift` mm along its line, and refuse a wall too short for them. */
+export function moveAdoptedOpenings(w, wall, shift) {
+  for (const id of w.hostIndex().voids.get(wall.id) || []) {
+    const q = w.readPset(id, 'CadCraft_Opening');
+    if (q?.Kind !== 'adopted') continue;
+    const lp = w.api.GetLine(w.mid, id, false).ObjectPlacement.value, M = w.relMatrix(wall.lp, lp), x = M[12] - shift;
+    if (x < -1 || x + Number(q.Width) * w.unitMm > wall.len + 1) throw Object.assign(new Error('model.err.nofit'), { key: 'model.err.nofit' });
+    if (Math.abs(shift) > 1e-6) w.movePlacement(lp, x, M[13], M[14], Math.atan2(M[1], M[0]) * 180 / Math.PI);
+  }
+}
+
 /** The wall's Axis and Body from its outline (plan, mm) and height; quantities with its openings taken off. */
 export function writeWallShape(w, wall, poly, host = w.hostIndex()) {
   const local = toLocal(wall, poly);
@@ -1034,6 +1094,7 @@ export function writeWallShape(w, wall, poly, host = w.hostIndex()) {
     const nq = w.readPset(op, 'CadCraft_Niche');   // MW.46: a niche takes width × height × depth off the volume; the side area is unchanged
     if (nq) { openVol += Number(nq.Width) * w.unitMm * Number(nq.Height) * w.unitMm * Number(nq.Depth) * w.unitMm; continue; }
     const q = w.readPset(op, 'CadCraft_Opening');
+    if (q?.Kind === 'adopted') stretchAdopted(w, op, q, wall.t);
     if (!q) {   // MW.46: another program's box recess is a niche too
       const f = host.fills?.has(op) ? null : foreignNiche(w, w.api.GetLine(w.mid, op, false), wall);
       if (f) openVol += f.width * f.height * f.depth;

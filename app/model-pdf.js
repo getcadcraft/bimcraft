@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 import { layerPrimitives, colorRgb } from './wall-plan-graphics.js';
 import { FADE_GREY } from './anno-only.js';   // MW.77
+import { headItems, gridEnds, gapSegments, PATTERNS } from './anno-heads.js';   // MW.698
 import { PHASE_PLAN } from './phase-pens.js';   // 0.8 EG.59
 import { penDash, drawingPalette } from './pen-colors.js';   // 0.9 D8.12-B
 import { dimensionFootprint } from './dimension-geometry.js';
@@ -152,10 +153,12 @@ export function planPdf(modelScene, { title = '', lines = [], paper = 'letter', 
     ops.push('f Q');
   }
   // grid lines (0.6 DF.16): thin dash-dot, under everything; their bubbles (7 mm on paper) come with the room labels
-  if (scene.grids?.length) {
-    pen(0.13, 0.35, [5, 1, 0.6, 1]);
-    for (const x of scene.grids) path([x.a, x.b]);
+  for (const x of scene.grids || []) {   // MW.698: a grid type's own pattern, color and middle gap
+    pen(0.13, x.style?.color ? 0 : 0.35, x.style ? PATTERNS[x.style.pattern] : PATTERNS.dashdot);
+    if (x.style?.color) ops.push(colorRgb(x.style.color).map(n).join(' ') + ' RG');
+    for (const s of gapSegments(x.a, x.b, (x.style?.gap || 0) / k)) path(s);
     ops.push('S');
+    if (x.style?.color) ops.push('0 G');
   }
   let model0 = ops.length;
   // below the cut: thin grey
@@ -186,7 +189,7 @@ export function planPdf(modelScene, { title = '', lines = [], paper = 'letter', 
   }
   // walls: grey fill, heavy outline
   for (const w of scene.walls || []) {
-    if (w.faded) { pen(0.13, 0); ops.push(greyRgb + ' RG'); for (const p of w.pieces || [w.poly]) if (p?.length) path(p, true); ops.push('S'); ops.push('0 G'); continue; }   // MW.314
+    if (w.faded || w.pale) { pen(0.13, 0); ops.push(greyRgb + ' RG'); for (const p of w.pieces || [w.poly]) if (p?.length) path(p, true); ops.push('S'); ops.push('0 G'); continue; }   // MW.314
     if (w.ht || w.seeAlpha != null) {   // MW.486: flat, in this view's gray or tint, its own outline (not part of the joined one)
       const w0 = ops.length;
       for (const p of w.pieces || [w.poly]) if (p?.length) { ops.push('0.55 g'); path(p, true); ops.push('f'); pen(0.5, 0); path(p, true); ops.push('S'); }
@@ -223,6 +226,8 @@ export function planPdf(modelScene, { title = '', lines = [], paper = 'letter', 
   // doors, windows, roofs
   for (const s of scene.symbols || []) {
     const sym0 = ops.length;
+    if (s.pale) { pen(0.13, 0); ops.push(greyRgb + ' RG'); seg((s.lines || []).flat()); seg((s.thin || []).flat()); ops.push('S'); ops.push('0 G'); continue; }   // MW.548: another phase, pale
+    if (s.demo) { pen(0.25, 0, PHASE_PLAN.demolish.mmDash); ops.push(PHASE_PLAN.demolish.rgb.map(n).join(' ') + ' RG'); seg((s.lines || []).flat()); seg((s.thin || []).flat()); ops.push('S'); ops.push('0 G'); continue; }   // MW.548: comes out, dashed
     if (s.fill) for (const p of s.fill) { ops.push('1 g'); path(p, true); ops.push('f'); }
     if (HD) { byHand(handSegStrokes((s.lines || []).flat(), HD), s.lw ? penMm(s.lw) : 0.35, { rgb: s.color ? penRgb(s.color) : null }); byHand((s.arcs || []).flatMap((a) => handArcStrokes(a, HD)), 0.18); pen(0.18, 0); }
     else { pen(s.lw ? penMm(s.lw) : 0.35, 0); if (s.color) ops.push(penRgb(s.color).map(n).join(' ') + ' RG'); seg((s.lines || []).flat()); ops.push('S');
@@ -231,6 +236,7 @@ export function planPdf(modelScene, { title = '', lines = [], paper = 'letter', 
     for (const a of HD ? [] : s.arcs || []) { const steps = Math.max(8, Math.ceil(Math.abs(a.a1 - a.a0) / (Math.PI / 32))); const pts = []; for (let i = 0; i <= steps; i++) { const t = a.a0 + (a.a1 - a.a0) * i / steps; pts.push([a.c[0] + a.r * Math.cos(t), a.c[1] + a.r * Math.sin(t)]); } path(pts); }
     seg((s.thin || []).flat()); ops.push('S');
     if (s.dashed?.length) { pen(0.18, 0, [1.5, 1]); seg(s.dashed.flat()); ops.push('S'); }
+    if (s.printText) for (const tx of s.texts || []) { const q = P(tx.p); text(String(tx.text ?? ''), q[0], q[1] - tx.h * k * 0.35, tx.h * k * 72 / 25.4, { rot: (tx.rot || 0) * Math.PI / 180 }); }   // MW.564: a room or area tag's words
     if (s.ht || s.seeAlpha != null) shown(s, sym0);   // MW.486
     else if (s.faded) paleFrom(sym0);   // MW.314
     else if (!(s.mark || s.callout)) faded(sym0);   // a section, elevation or callout mark keeps its ink
@@ -281,7 +287,7 @@ export function planPdf(modelScene, { title = '', lines = [], paper = 'letter', 
   for (const a of scene.annos || []) {
     for (const it of annoItems(a.prims, P, k)) {
       if (it.t === 'line') { pen(it.w, 0); it.pts.forEach((q, i) => ops.push(coord(q[0] * PT) + ' ' + coord(q[1] * PT) + (i ? ' l' : ' m'))); ops.push('S'); }
-      else if (it.t === 'fill') { ops.push('0 g'); for (const poly of it.polys) { poly.forEach((q, i) => ops.push(coord(q[0] * PT) + ' ' + coord(q[1] * PT) + (i ? ' l' : ' m'))); ops.push('h'); } ops.push('f'); }
+      else if (it.t === 'fill') { ops.push((it.g >= 0.999 ? '1' : '0') + ' g'); for (const poly of it.polys) { poly.forEach((q, i) => ops.push(coord(q[0] * PT) + ' ' + coord(q[1] * PT) + (i ? ' l' : ' m'))); ops.push('h'); } ops.push('f', '0 g'); }
       else if (it.t === 'text') text(it.s, it.x, it.y, it.size, { align: it.align === 'left' ? 'left' : it.align === 'right' ? 'right' : 'center', rot: it.rot || 0, bold: !!it.bold });
     }
   }
@@ -292,12 +298,24 @@ export function planPdf(modelScene, { title = '', lines = [], paper = 'letter', 
     r.label.forEach((s, i) => text(s, q[0], q[1] - (i - (r.label.length - 1) / 2) * 3.4, i ? 6.5 : 7.5, { bold: !i }));
   }
   // grid bubbles: a circle beyond each end the grid shows them at, its label inside
+  // MW.698: a head's items (paper mm) onto this page
+  const drawHead = (items) => {
+    for (const it of items) {
+      const rgb = it.color ? colorRgb(it.color).map(n).join(' ') : null, plan = (pts) => pts.map((q) => [(q[0] - ox) / k, (q[1] - oy) / k]);
+      if (it.t === 'fill') { ops.push(rgb ? rgb + ' rg' : n(it.g) + ' g'); for (const poly of it.polys) path(plan(poly), true); ops.push('f'); }
+      else if (it.t === 'line') { pen(it.w, 0); if (rgb) ops.push(rgb + ' RG'); path(plan(it.pts)); ops.push('S'); if (rgb) ops.push('0 G'); }
+      else text(it.s, it.x, it.y, it.size, { rot: it.rot, bold: true });
+    }
+  };
+  for (const h of scene.heads || []) drawHead(headItems(h.head, P(h.at), h.dir, h.fields, { centered: h.centered }));
   for (const x of scene.grids || []) {
-    if (x.bubbles === 'none') continue;
     const a = P(x.a), b = P(x.b), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], R = 3.5;
-    const at = [];
-    if (x.bubbles !== 'end') at.push([a[0] - u[0] * R, a[1] - u[1] * R]);
-    if (x.bubbles !== 'start') at.push([b[0] + u[0] * R, b[1] + u[1] * R]);
+    const at = [], ends = gridEnds(x);
+    for (const [head, end, s] of [[ends.start, a, -1], [ends.end, b, 1]]) {
+      const d = [u[0] * s, u[1] * s];
+      if (head === 'builtin') at.push([end[0] + d[0] * R, end[1] + d[1] * R]);
+      else if (head) drawHead(headItems(head, end, d, { Label: x.tag }, { color: x.style?.color }));
+    }
     for (const c of at) {
       const pts = []; for (let i = 0; i <= 24; i++) { const t = i / 24 * Math.PI * 2; pts.push([(c[0] + R * Math.cos(t) - ox) / k, (c[1] + R * Math.sin(t) - oy) / k]); }
       ops.push('1 g'); path(pts, true); ops.push('f'); pen(0.25, 0); path(pts, true); ops.push('S');

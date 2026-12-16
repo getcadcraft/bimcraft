@@ -67,12 +67,34 @@ export function mountFenceGrips(modelUi, R) {
       const f = cur(), i = G.corner; G.corner = null;
       if (!f || i >= f.pts.length) return;
       e.preventDefault(); e.stopImmediatePropagation();
-      if (f.closed || f.pts.length <= 2) { A.host.status(t('fence.err.short'), true); return; }
-      const n = f.pts.length, pts = f.pts.filter((_, k) => k !== i), bl = [];
-      for (let k = 0; k < n - 1; k++) { if (n > 2 && i > 0 && i < n - 1 && k === i - 1) bl.push(0); else if (k === i || (i === n - 1 && k === n - 2) || (i > 0 && i < n - 1 && k === i)) continue; else bl.push(f.bulges[k] || 0); }   // the two parts that met at a corner become one straight part
-      run(f, { pts, bulges: bl });
-      A.host.status(t('fence.grip.gone'));
+      removeCorner(f, i);
     }
+  }, true);
+
+  /** Corner i goes; the two parts that met there become one straight part. */
+  function removeCorner(f, i) {
+    const n = f.pts.length;
+    if (n <= (f.closed ? 3 : 2)) { A.host.status(t('fence.err.short'), true); return; }
+    const pts = f.pts.filter((_, k) => k !== i), seg = Array.from({ length: f.closed ? n : n - 1 }, (_, k) => f.bulges[k] || 0);
+    if (f.closed && i === 0) { seg.shift(); seg[seg.length - 1] = 0; }
+    else if (i === 0) seg.shift();
+    else if (!f.closed && i === n - 1) seg.pop();
+    else seg.splice(i - 1, 2, 0);
+    run(f, { pts, bulges: seg, remove: i });
+    A.host.status(t('fence.grip.gone'));
+  }
+  // a right-click (or a long press) on a corner: a menu with "Delete corner", for a screen with no Delete key too
+  window.addEventListener('contextmenu', (e) => {
+    const pv = A?.pv?.(), cv = pv?.canvas || window.bimcraftPlan?.view?.canvas, menu = window.ccWindows?.menu;
+    if (!cv || e.target !== cv || typeof menu !== 'function') return;
+    const f = cur();
+    if (!f) return;
+    const box = cv.getBoundingClientRect(), view = window.bimcraftPlan.view;
+    const g = gripsOf(f).filter((x) => x.kind === 'pt').find((x) => { const s = view.toScreen(x.p); return Math.hypot(box.left + s.x - e.clientX, box.top + s.y - e.clientY) <= 12; });
+    if (!g) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const r = { left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY, width: 0, height: 0, x: e.clientX, y: e.clientY };
+    menu({ ownerDocument: document, getBoundingClientRect: () => r, setAttribute() {}, focus() {}, contains: () => false }, t('fence.grip.label'), [[t('fence.grip.delete'), 'bi-x-lg', () => { const now = cur(); if (now && g.i < now.pts.length) removeCorner(now, g.i); }]]);
   }, true);
 
   A = modelUi.extend({
@@ -98,7 +120,7 @@ export function mountFenceGrips(modelUi, R) {
       const r = d.at || solve(d, p, e);
       if (r.err) { A.host.status(t(r.err), true); A.drawOverlay(); return; }
       G.corner = null;
-      run(f, { pts: r.pts, bulges: r.bulges });
+      run(f, { pts: r.pts, bulges: r.bulges, ...(d.kind === 'add' ? { insert: d.i + 1 } : {}) });
     },
     selectClick() { if (G.swallow) { G.swallow = false; return true; } return false; },
     toolChanged() { G.drag = null; G.corner = null; },

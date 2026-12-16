@@ -18,6 +18,7 @@
  */
 import { op, settleFor, afterWallMove } from './model-ops.js';
 import { readWalls, updateWall, addWall } from './model-walls.js';
+import { wholeStackGuids, carryStacks } from './wall-stack-model.js';   // MW.823: a stacked wall turns, mirrors and copies as one
 import { readOpenings, addOpening, updateOpening } from './model-openings.js';
 import { readColumns, remakeColumn } from './model-columns.js';
 import { readBeams, remakeBeam, writeBeamIn } from './model-beams.js';   // MW.419
@@ -30,6 +31,10 @@ import { xformRoofPlaneIn } from './res-roofplane.js';
 import { xformDeviceIn, xformWallDevicesIn } from './res-elec.js';
 import { xformHardscapeIn } from './res-terrain.js';
 import { movables } from './model-modify.js';
+import { extraCount, seedPlan, scaleExtrasIn, scaleSizesIn, sizedOpening } from './scale-extra.js';   // MW.612: notes, drafting, tags, pictures, rooms' points, sizes
+import { planRunScale } from './scale-runs.js';   // MW.757: pipe and duct runs
+import { readEquipment, placeEquipmentIn } from './mep/equipment.js';
+import { moveTreeIn } from './planting-model.js';
 import { pinGuard } from './pin-core.js';
 import { flipSide } from './xform.js';
 import { val } from './ifc-util.js';
@@ -98,9 +103,9 @@ function copyItemIn(w, guid, f) {
 const scaledOffset = (f, o) => (f.kind === 'scale' ? (o.offset + o.width / 2) * f.k - o.width / 2 : o.offset);
 
 /** Walls (with their doors and windows and the devices on them), turned or mirrored in place or copied. */
-function xformWallsIn(w, guids, f, { copy, gid, storeys }) {
+function xformWallsIn(w, guids, f, { copy, gid, storeys, sizes = false, report = {} }) {
   const walls = readWalls(w), ops0 = readOpenings(w, null, walls);
-  const mine = guids.map((g) => walls.find((x) => x.guid === g)).filter(Boolean);
+  const mine = wholeStackGuids(walls, guids).map((g) => walls.find((x) => x.guid === g)).filter(Boolean);   // MW.823
   if (!mine.length) return { made: new Map() };
   const target = (x) => ({
     a: f.pt(x.a), b: f.pt(x.b), bulge: f.flip ? -(x.bulge || 0) : (x.bulge || 0),
@@ -108,6 +113,7 @@ function xformWallsIn(w, guids, f, { copy, gid, storeys }) {
     justification: f.flip ? ({ left: 'right', right: 'left' }[x.justification] || x.justification) : x.justification,
   });
   for (const x of mine) storeys.add(x.storey);
+  const placed = (o, x) => (sizes ? sizedOpening(o, x.height, f.k, report) : { offset: scaledOffset(f, o), width: o.width, height: o.height });
   const made = new Map();
   if (copy) {
     for (const x of mine) {
@@ -115,10 +121,11 @@ function xformWallsIn(w, guids, f, { copy, gid, storeys }) {
       const r = addWall(w, { storey: x.storey, a: n.a, b: n.b, typeKey: x.typeKey, baseOffset: x.baseOffset, topLevel: x.topLevel, topOffset: x.topOffset, height: x.fixedHeight, extSide: n.extSide, bulge: n.bulge, justification: n.justification, guid: gid(x.guid), ...(x.ts ? { taper: { ts: x.ts, te: x.te, fix: f.flip ? (x.fix === 'left' ? 'right' : 'left') : x.fix } } : {}) });   // FX.1069: a copy keeps its two thicknesses (a mirror swaps the held face)
       made.set(r.guid, r.id);
       for (const o of ops0.filter((q) => q.wallGuid === x.guid)) {
-        addOpening(w, { wall: r.guid, typeKey: o.typeKey, family: o.family, detail: o.detail, values: o.values, instance: o.instance, sizeName: o.sizeName, offset: scaledOffset(f, o), width: o.width, height: o.height, sill: o.sill,
+        addOpening(w, { wall: r.guid, typeKey: o.typeKey, family: o.family, detail: o.detail, values: o.values, instance: o.instance, sizeName: o.sizeName, ...placed(o, x), sill: o.sill,
           hand: o.hand, face: f.flip ? flipSide(o.face) : o.face, guid: gid(o.guid), openingGuid: gid(o.opening), library: o.library ? { typeId: o.typeId } : null });
       }
     }
+    carryStacks(w, walls, new Map(mine.map((x) => [x.guid, gid(x.guid)])));
     return { made };
   }
   // in place: nothing pinned may move (the walls, their doors and windows), then every wall is written at its new place
@@ -142,13 +149,13 @@ function xformWallsIn(w, guids, f, { copy, gid, storeys }) {
   for (const { o, a, b } of follow) { storeys.add(o.storey); updateWall(w, o.guid, { a, b }, { carryJoined: false }); }
   afterWallMove(w, walls, ops0, follow.map((q) => q.o.guid), false);   // the doors of a stretched neighbour keep their place
   if (f.flip) for (const o of ops0.filter((q) => sel.has(q.wallGuid))) updateOpening(w, o.guid, { face: flipSide(o.face) });
-  if (f.kind === 'scale') for (const o of ops0.filter((q) => sel.has(q.wallGuid))) updateOpening(w, o.guid, { offset: scaledOffset(f, o) });   // MW.612: a door keeps its size and stays at the same share of the wall
+  if (f.kind === 'scale') for (const o of ops0.filter((q) => sel.has(q.wallGuid))) updateOpening(w, o.guid, placed(o, mine.find((x) => x.guid === o.wallGuid)));   // MW.612: a door stays at the same share of the wall; its size stays unless Scale sizes too
   xformWallDevicesIn(w, [...sel], f);
   return { made };
 }
 
 /** The whole job for one transform; shared by xformElements and arrayElements. → Map(source GlobalId → the copy's GlobalId) for copies. */
-function core(w, guids, f, { copy, gids, tag = '', storeys }) {
+function core(w, guids, f, { copy, gids, tag = '', storeys, sizes = false, report = {} }) {
   const info = new Map(movables(w).map((e) => [e.guid, e])), walls = readWalls(w);
   const gid = (g) => { const k = tag + g; if (!gids.has(k)) gids.set(k, val(w.guid())); return gids.get(k); };
   const list = guids.map((g) => info.get(g));
@@ -160,11 +167,17 @@ function core(w, guids, f, { copy, gids, tag = '', storeys }) {
   }
   const copyOf = new Map();
   const wallIds = list.filter((e) => e.kind === 'wall').map((e) => e.guid);
-  if (wallIds.length) { xformWallsIn(w, wallIds, f, { copy, gid, storeys }); if (copy) for (const g of wallIds) copyOf.set(g, gid(g)); }
+  if (wallIds.length) { xformWallsIn(w, wallIds, f, { copy, gid, storeys, sizes, report }); if (copy) for (const g of wallIds) copyOf.set(g, gid(g)); }
   const items = [];
   for (const e of list) {
     if (e.kind === 'wall') continue;
     storeys.add(e.storey);
+    // MW.757: runs are scaled together afterwards (scale-runs.js); equipment goes to its scaled place and keeps its size
+    if (f.kind === 'scale' && e.kind === 'run') continue;
+    if (f.kind === 'scale' && e.kind === 'equipment') {
+      if (!copy) { const q = readEquipment(w).find((x) => x.guid === e.guid), p = f.pt([q.x, q.y]); pinGuard(w, q.id); placeEquipmentIn(w, e.guid, p[0], p[1]); }
+      continue;
+    }
     if (copy) { const id = copyKindIn(w, e, f, gid(e.guid)); copyOf.set(e.guid, w.guidOf(id)); continue; }
     pinGuard(w, w.productByGuid(e.guid));
     switch (e.kind) {
@@ -177,6 +190,12 @@ function core(w, guids, f, { copy, gids, tag = '', storeys }) {
       case 'roofplane': xformRoofPlaneIn(w, e.guid, f); break;
       case 'device': xformDeviceIn(w, e.guid, f); break;
       case 'hardscape': xformHardscapeIn(w, e.guid, f); break;
+      case 'tree': {
+        if (f.kind !== 'scale') return fail('model.xform.err.kind', { kind: kindWord(e.kind) });
+        const at = [e.box.minX, e.box.minY], q = f.pt(at);
+        moveTreeIn(w, e.guid, q[0] - at[0], q[1] - at[1]);
+        break;
+      }
       case 'item': {
         if (f.kind === 'scale') {   // MW.612: a placed item goes to its scaled place and keeps its size and its turn
           const it = placedItems(w).find((x) => x.guid === e.guid), q = it ? f.pt([it.x, it.y]) : null;
@@ -193,15 +212,39 @@ function core(w, guids, f, { copy, gids, tag = '', storeys }) {
   return copyOf;
 }
 
-/** Rotate, mirror or shift the elements in place, or make a copy of them where f puts them. ONE undo step. */
-export function xformElements(guids, f, { copy = false } = {}) {
+/**
+ * Rotate, mirror or shift the elements in place, or make a copy of them where f puts them. ONE undo step.
+ * Scale (MW.612) also takes: extra (scale-extra.js classifyScale: notes, drafting, tags, pictures, lines), sizes (Scale sizes
+ * too), textHeight (notes' text grows too) and report ({} filled with what stayed: left, capped, kept).
+ */
+export function xformElements(guids, f, { copy = false, extra = null, sizes = false, textHeight = false, report = null } = {}) {
   const gids = new Map();   // the GlobalIds of copies, fixed on the first run so Redo makes the same ones
   return op((w) => {
-    if (!guids.length) fail('model.move.nothing');
+    const scale = f.kind === 'scale', more = scale && extraCount(extra) > 0, R = report || {};
+    if (!guids.length && !more) fail('model.move.nothing');
+    R.left = []; R.capped = 0; R.kept = 0;
     const storeys = new Set();
-    const copyOf = core(w, guids, f, { copy, gids, storeys });
+    // the rooms whose walls are all scaled are found again where the walls land: read before anything moves
+    let reseed = null;
+    if (scale && !copy) {
+      const walls = new Set(readWalls(w).map((x) => x.guid));
+      reseed = seedPlan(w, guids.filter((g) => walls.has(g)), extra?.bounds || []);
+    }
+    const gidOf = (g) => { if (!gids.has(g)) gids.set(g, val(w.guid())); return gids.get(g); };
+    const runs = scale ? planRunScale(w, { guids, f, copy, sizes, gid: gidOf, report: R }) : null;   // read before anything moves
+    const copyOf = core(w, guids, f, { copy, gids, storeys, sizes: scale && sizes, report: R });
+    const ran = runs ? runs() : { ids: [], copies: new Map() };
+    for (const [from, to] of ran.copies) copyOf.set(from, to);
+    const { moved: scaledRooms, touched: touchedRooms } = reseed ? reseed(f) : { moved: new Set(), touched: new Set() };
+    if (scale && sizes) scaleSizesIn(w, copy ? guids.map((g) => copyOf.get(g)) : guids, f.k, R);
+    let extras = [];
+    if (more) {
+      const gid = (g) => { if (!gids.has(g)) gids.set(g, val(w.guid())); return gids.get(g); };
+      extras = scaleExtrasIn(w, extra, f, { copy, gid, copyOf: (g) => copyOf.get(g) ?? gids.get(g), textHeight, scaledRooms, touchedRooms, storeys, left: R.left, sizes, report: R });
+    }
     settleFor(w, storeys);
-    const ids = guids.map((g) => w.byGuid(copy ? copyOf.get(g) : g)).filter((x) => x !== null && x !== undefined);
+    const ids = guids.map((g) => (copy ? copyOf.get(g) : g)).map((g) => (g ? w.byGuid(g) : null)).filter((x) => x !== null && x !== undefined);
+    for (const id of [...extras, ...ran.ids]) if (id && !ids.includes(id)) ids.push(id);
     return { id: ids[0] ?? null, ids, made: copy ? new Map(ids.map((id) => [w.guidOf(id), id])) : undefined };
   });
 }

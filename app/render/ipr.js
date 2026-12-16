@@ -55,7 +55,7 @@ export function createIpr(o) {
     const scene = o.scene(settings);
     try {
       // imported textures decode through three.js (render-pt.js): loaded only when the scene has some
-      const images = scene.items.some((it) => it.look && it.look.startsWith('img:')) ? await (await import('./render-pt.js')).imagePixels(scene) : null;
+      const images = scene.items.some((it) => (it.look && it.look.startsWith('img:')) || (it.maps && (it.maps.normal || it.maps.occlusion))) ? await (await import('./render-pt.js')).imagePixels(scene) : null;
       pk = packScene(scene, { ...settings, caustics: false }, { w, h, images, hdri: hdriFor(settings), volumeData: volumeFor(settings) });   // (a camera move rewrites the header alone: caustics are for stills)
     } finally { scene.dispose?.(); }
     // a WebGPU adapter gives one device: a fresh one for every tracer

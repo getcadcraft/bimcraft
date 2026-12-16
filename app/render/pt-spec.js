@@ -53,7 +53,7 @@ export const GUIDE_COUNT = 2;
 /** The ground's object id in a triangle record's e1.w (the ids element reads it as −1, never an item's). */
 export const GROUND_OBJ = 0xfffffffe;
 export const IES_THETA = 64, IES_PHI = 32, PORTAL_FLOATS = 12, MAX_PORTALS = 16, MAX_TRI_LIGHTS = 65536;
-export const MAT_FLAG = Object.freeze({ THIN: 1, BASE_TEX: 2, ROUGH_TEX: 4, NORMAL_TEX: 8, METAL_TEX: 16, OPACITY_TEX: 32, EMIT_TEX: 64 });
+export const MAT_FLAG = Object.freeze({ THIN: 1, BASE_TEX: 2, ROUGH_TEX: 4, NORMAL_TEX: 8, METAL_TEX: 16, OPACITY_TEX: 32, EMIT_TEX: 64, AO_TEX: 128 });
 /** MT.1 (§ 6.6): a material's mapping (record word 66) and the hashed dimension of bounce k's triplanar projection. */
 export const MAPPING = Object.freeze({ UV: 0, BOX: 1, TRIPLANAR: 2 });
 export const TEXPROJ_DIM0 = 0x300000;

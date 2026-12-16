@@ -64,7 +64,7 @@ export function mountLocation(ctx) {
     }
     // the bar shows three lines (lat/long, the map grid, height and datum); Copy and the tests get one line
     const lines = lonlat ? [rows[0] + ' · ' + rows[1], rows[2], rows.slice(3).join(' · ')] : [rows[0], rows.slice(1).join(' · ')];
-    ST.meas.items.push({ kind: 'point', a: h.point, label, text: rows.join(' · '), lines: lines.filter(Boolean), geo: { lonlat, text: rows.join(' · ') } });
+    ST.meas.items.push({ kind: 'point', a: h.point, aKey: h.key, label, text: rows.join(' · '), lines: lines.filter(Boolean), geo: { lonlat, text: rows.join(' · ') } });
     ctx.syncMeasureBar();
     ctx.redrawMeasure();
     status(note || t('geo.done'), false, !note);

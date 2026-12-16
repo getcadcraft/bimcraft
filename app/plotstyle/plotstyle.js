@@ -33,6 +33,10 @@
  *                                 or null when the drawing has nothing to keep; payloadFrom(ents) → cleanPlotStyles of it
  *   styleSheetName(name)        the name written into a DWG / DXF 2000 layout's page setup ("<name>.ctb")
  *   STYLE_BLOCK, isStyleBlock(name)
+ *   setTableLibrary(fn)         the tables kept on this computer for every drawing (plotstyle-lib.js: fn() → [table…]), as
+ *                               AutoCAD's Plot Styles folder. tableNames and findTable list them after the drawing's own
+ *                               (a drawing's table of the same name wins); tablesWith(doc, name) → the drawing's tables with a
+ *                               library one copied in, so the file carries the table it plots with (null when nothing to add)
  */
 
 import { aciHex, nearestAci } from './doc.js';
@@ -66,15 +70,29 @@ export function builtinTable(name) {
 }
 
 const ownTables = (doc) => (Array.isArray(doc?.meta?.plotStyles?.tables) ? doc.meta.plotStyles.tables : []);
+let library = () => [];
+export function setTableLibrary(fn) { library = typeof fn === 'function' ? fn : () => []; }
+/** The library's tables the drawing has none of the same name of. */
+const libTables = (doc) => { const own = ownTables(doc); let lib = []; try { lib = library() || []; } catch { lib = []; } return lib.filter((tb) => tb && !own.some((o) => same(o.name, tb.name))); };
 
 export function tableNames(doc) {
-  return [...BUILTIN.map((name) => ({ name, builtin: true })), ...ownTables(doc).map((tb) => ({ name: tb.name, builtin: false }))];
+  return [...BUILTIN.map((name) => ({ name, builtin: true })), ...ownTables(doc).map((tb) => ({ name: tb.name, builtin: false })),
+    ...libTables(doc).map((tb) => ({ name: tb.name, builtin: false, library: true }))];
 }
 
 export function findTable(doc, name) {
   if (!bare(name)) return null;
-  return builtinTable(name) || ownTables(doc).find((tb) => same(tb.name, name)) || null;
+  return builtinTable(name) || ownTables(doc).find((tb) => same(tb.name, name)) || libTables(doc).find((tb) => same(tb.name, name)) || null;
 }
+
+export function tablesWith(doc, name) {
+  const lib = libTables(doc).find((tb) => same(tb.name, name));
+  if (!lib || ownTables(doc).length >= MAX_TABLES) return null;
+  return [...ownTables(doc), { ...lib, pens: { ...lib.pens } }];
+}
+
+/** The table a sheet or the model uses when it names none: the last one chosen in the Plot dialog (older prefs: ink). */
+export function defaultStyleName(doc, prefs = {}) { const tb = findTable(doc, prefs.style); return tb ? tb.name : prefs.ink === 'color' ? 'colour' : 'monochrome'; }
 
 export function styleNameFor(doc, layout = null) {
   return String((layout ? layout.plotStyle : doc?.meta?.plotStyles?.model) || '');

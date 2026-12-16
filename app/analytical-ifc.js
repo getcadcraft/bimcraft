@@ -16,8 +16,11 @@
  *   IfcStructuralPointAction (node forces and moments, point loads on a member at their distance) and IfcStructuralCurveAction (full or partial
  *     line loads, constant or linear) in the case, joined to the connection or member by IfcRelConnectsStructuralActivity; GLOBAL or LOCAL coords
  *   IfcStructuralSurfaceMember (SHELL) per plate: thickness, outline as an IfcFace, joined to its four connections; IfcRelAssignsToProduct to the slab or wall
- * Positions are written in the file's length unit, read back to mm; forces in the file's force unit. Area loads on plates are not written;
- * a load kind the reader does not know (temperature, surface actions, moments per length) is listed in `leftOut`, never invented.
+ *   IfcStructuralPlanarAction (uniform area loads on a plate, global or the plate's own z) in the case, joined to the surface member
+ * Positions are written in the file's length unit, read back to mm; forces in the file's force unit.
+ * A load kind the reader does not know (temperature, varying surface loads, moments per length) is listed in `leftOut`, never invented.
+ * A file with beams of its own and these records: the app asks which to analyse (records by default). An answer, and the loads changed while
+ * working from the records, are kept on the project in the set CadCraft_AnalysisRecords; writing or removing the records clears it.
  *
  *   writeAnalyticalIfc(frame, analysis?) → an op for IfcEditor.modelChange (one undo step; earlier records of ours are replaced)
  *   readAnalyticalIfc(W, api, mid) → null | { name, nodes: [{ id, x, y, z }], members: [{ id, i, j, rel: { i, j }, gid, section: {…}, material: {…}, roll }], supports: [{ node, fix }], model: frame model }
@@ -26,16 +29,49 @@
  */
 import { op } from './model-ops.js';
 import { val, ids, lengthUnitMm } from './ifc-util.js';
-import { cleanFrame, expandTotals, FORMAT, VERSION } from './frame/frame-model.js';
+import { cleanFrame, expandTotals, totalLines, FORMAT, VERSION } from './frame/frame-model.js';
+import { floorLoadCases } from './frame/plate-bim.js';
+import { plateAxes } from './frame/plate.js';
+import { diaphragmsOf } from './frame/frame-concrete.js';
 
 export const MODEL_NAME = 'CadCraft analytical model';
 export const AN_PSET = 'CadCraft_Analytical';
+export const CHOICE_PSET = 'CadCraft_AnalysisRecords';
+
+/** → { source: '' | 'beams' | 'records', settings: JSON text or '' } kept on the project (untrusted). */
+export function readRecordsChoice(W, api, mid) {
+  const out = { source: '', settings: '' };
+  const proj = vec(api.GetLineIDsWithType(mid, W.IFCPROJECT))[0];
+  for (const rid of proj === undefined ? [] : vec(api.GetLineIDsWithType(mid, W.IFCRELDEFINESBYPROPERTIES))) {
+    const r = api.GetLine(mid, rid, false);
+    if (!(r.RelatedObjects || []).some((o) => o.value === proj)) continue;
+    const ps = api.GetLine(mid, r.RelatingPropertyDefinition?.value, false);
+    if (val(ps?.Name) !== CHOICE_PSET) continue;
+    for (const h of ps.HasProperties || []) {
+      const p = api.GetLine(mid, h.value, false), name = val(p.Name), v = String(val(p.NominalValue) ?? '');
+      if (name === 'Source' && (v === 'beams' || v === 'records')) out.source = v;
+      if (name === 'Settings') out.settings = v;
+    }
+  }
+  return out;
+}
+/** Inside an op: keep the answer and the records' own settings on the project. */
+export function putRecordsChoice(w, { source = '', settings = '' }) {
+  const proj = vec(w.api.GetLineIDsWithType(w.mid, w.W.IFCPROJECT))[0];
+  if (proj !== undefined) w.upsertPset(proj, CHOICE_PSET, [['Source', 'IFCLABEL', source], ['Settings', 'IFCTEXT', settings]]);
+}
+const clearRecordsChoice = (w) => { const c = readRecordsChoice(w.W, w.api, w.mid); if (c.source || c.settings) putRecordsChoice(w, {}); };
 const ours = (api, mid, W) => {
   const out = [];
   for (const id of api.GetLineIDsWithType(mid, W.IFCSTRUCTURALANALYSISMODEL) ? vec(api.GetLineIDsWithType(mid, W.IFCSTRUCTURALANALYSISMODEL)) : []) { const l = api.GetLine(mid, id, false); if (val(l.Name) === MODEL_NAME) out.push(id); }
   return out;
 };
 const AX = ['X', 'Y', 'Z'];
+/** +1 or −1: the normal of the outline as written (its corners in order, the file's own z of that surface) against the plate's own z of the solver. */
+const zSign = (P) => {
+  const d = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], e = d(P[2], P[0]), f = d(P[3], P[1]), ez = plateAxes(P).ez;
+  return (e[1] * f[2] - e[2] * f[1]) * ez[0] + (e[2] * f[0] - e[0] * f[2]) * ez[1] + (e[0] * f[1] - e[1] * f[0]) * ez[2] < 0 ? -1 : 1;
+};
 const PREFIXN = { KILO: 1e3, MEGA: 1e6, GIGA: 1e9, HECTO: 100, DECA: 10, MILLI: 1e-3 };
 /** N per force unit of the file (N when it states none). */
 const forceUnitN = (api, mid, W) => {
@@ -84,12 +120,13 @@ function ourIds(w) {
 }
 
 export function removeAnalyticalIfc() {
-  return op((w) => { const list = ourIds(w); if (list.length) w.dropProduct(list); return { id: list[0] ?? 0, ids: list, made: new Map() }; });
+  return op((w) => { clearRecordsChoice(w); const list = ourIds(w); if (list.length) w.dropProduct(list); return { id: list[0] ?? 0, ids: list, made: new Map() }; });
 }
 
 export function writeAnalyticalIfc(frame) {
   const m = frame.model, wrote = { leftOut: [] };
   const run = op((w) => {
+    clearRecordsChoice(w);
     const list = ourIds(w);
     const loose = list.map((id) => { const l = w.api.GetLine(w.mid, id, false); return [l?.AppliedLoad?.value, l?.AppliedCondition?.value]; }).flat().filter(Boolean);   // loads and conditions the records pointed at
     if (list.length) w.dropProduct(list);
@@ -97,6 +134,7 @@ export function writeAnalyticalIfc(frame) {
     const un = w.unitMm || 1, u = (mm) => mm / un, fN = forceUnitN(w.api, w.mid, w.W);
     const sF = (v) => w.T('IFCFORCEMEASURE', v / fN), sM = (v) => w.T('IFCTORQUEMEASURE', v / (fN * un));
     const sLF = (v) => w.T('IFCLINEARFORCEMEASURE', v * un / fN);
+    const sPF = (v) => w.T('IFCPLANARFORCEMEASURE', v * un * un / fN);
     const H = (id) => w.H(id), oh = w.ownerHistory();
     const bool = (v) => w.T('IFCBOOLEAN', !!v);
     const cond = (name, fix, k) => w.make('IFCBOUNDARYNODECONDITION', w.L(name), ...fix.map((f, i) => (!f && k && k[i] > 0 ? (i < 3 ? w.T('IFCLINEARSTIFFNESSMEASURE', k[i] * un / fN) : w.T('IFCROTATIONALSTIFFNESSMEASURE', k[i] / (fN * un))) : bool(f))));
@@ -128,12 +166,12 @@ export function writeAnalyticalIfc(frame) {
       if (phys) w.make('IFCRELASSIGNSTOPRODUCT', w.guid(), oh, null, null, [H(id)], null, H(phys));
     }
     // slabs and walls: one surface member per plate (its outline as a face), joined to its four connections
-    const mat2 = new Map(m.materials.map((g) => [g.id, g]));
+    const mat2 = new Map(m.materials.map((g) => [g.id, g])), surfaces = new Map();
     for (const p of m.plates || []) {
       const pts = p.nodes.map((n) => w.point3(u(at.get(n).x), u(at.get(n).y), u(at.get(n).z)));
       const face = w.make('IFCFACE', [H(w.make('IFCFACEOUTERBOUND', H(w.make('IFCPOLYLOOP', pts.map(H))), w.T('IFCBOOLEAN', true)))]);
       const id = w.make('IFCSTRUCTURALSURFACEMEMBER', w.guid(), oh, w.L(p.id), null, null, null, H(shape('Face', face)), 'SHELL', w.T('IFCPOSITIVELENGTHMEASURE', u(p.t)));
-      grouped.push(id);
+      grouped.push(id); surfaces.set(p.id, { id, pts, sign: zSign(p.nodes.map((n) => [at.get(n).x, at.get(n).y, at.get(n).z])) });
       for (const n of p.nodes) w.make('IFCRELCONNECTSSTRUCTURALMEMBER', w.guid(), oh, null, null, H(id), H(conn.get(n)), null, null, null, null);
       const g = mat2.get(p.material);
       w.upsertPset(id, AN_PSET, [['Material', 'IFCLABEL', g.name], ['E', 'IFCREAL', g.E], ['G', 'IFCREAL', g.G], ['Rho', 'IFCREAL', g.rho], ['Element', 'IFCLABEL', p.from?.ref || '']]);
@@ -146,7 +184,9 @@ export function writeAnalyticalIfc(frame) {
     const coords = (local) => (local ? 'LOCAL_COORDS' : 'GLOBAL_COORDS');
     const act = (cid, name, kind, load, local, rep, onto) => {
       const base = [w.guid(), oh, w.L(name), null, null, null, rep ? H(shape(rep.kind, rep.item)) : null, H(load), coords(local), null];
-      const id = kind === 'point' ? w.make('IFCSTRUCTURALPOINTACTION', ...base) : w.make('IFCSTRUCTURALCURVEACTION', ...base, null, kind === 'const' ? 'CONST' : 'LINEAR');
+      const id = kind === 'point' ? w.make('IFCSTRUCTURALPOINTACTION', ...base)
+        : kind === 'area' ? w.make('IFCSTRUCTURALPLANARACTION', ...base, 'TRUE_LENGTH', 'CONST')
+          : w.make('IFCSTRUCTURALCURVEACTION', ...base, null, kind === 'const' ? 'CONST' : 'LINEAR');
       w.make('IFCRELCONNECTSSTRUCTURALACTIVITY', w.guid(), oh, null, null, H(onto), H(id));
       return id;
     };
@@ -179,7 +219,12 @@ export function writeAnalyticalIfc(frame) {
             : w.make('IFCSTRUCTURALLOADCONFIGURATION', w.L(c.id + ' ' + l.member), [H(linForce('start', lin(ax, l.w))), H(linForce('end', lin(ax, w2)))], [[w.T('IFCLENGTHMEASURE', 0)], [w.T('IFCLENGTHMEASURE', u(b - a))]]);
           const edge = w.make('IFCEDGE', H(vpt(along(g, a))), H(vpt(along(g, b))));
           acts.push(act(c.id, l.member + ' line', flat ? 'const' : 'linear', load, local, { kind: 'Edge', item: edge }, made.get(l.member)));
-        } else leftOut.push({ kind: l.type === 'area' ? 'area load' : String(l.type), case: c.id });   // i18n-ignore: left-out records: only their count reaches the person, kinds are internal
+        } else if (l.type === 'area' && surfaces.has(l.plate)) {
+          const s = surfaces.get(l.plate), local = l.dir === 'n', ax = local ? 2 : Math.max(0, 'XYZ'.indexOf(l.dir));
+          const load = w.make('IFCSTRUCTURALLOADPLANARFORCE', w.L(c.id + ' ' + l.plate), ...lin(ax, local ? l.p * s.sign : l.p).slice(0, 3).map(sPF));
+          const face = w.make('IFCFACE', [H(w.make('IFCFACEOUTERBOUND', H(w.make('IFCPOLYLOOP', s.pts.map(H))), w.T('IFCBOOLEAN', true)))]);
+          acts.push(act(c.id, l.plate + ' area', 'area', load, local, { kind: 'Face', item: face }, s.id));
+        } else leftOut.push({ kind: String(l.type), case: c.id });
       }
       if (acts.length) w.make('IFCRELASSIGNSTOGROUP', w.guid(), oh, null, null, acts.map(H), null, H(gid));
     }
@@ -194,7 +239,7 @@ export function writeAnalyticalIfc(frame) {
     wrote.leftOut = leftOut;
     return { id: model, ids: [model], made: new Map() };
   });
-  Object.defineProperty(run, 'leftOut', { get: () => wrote.leftOut });   // load kinds not written (area loads), known once the op has run
+  Object.defineProperty(run, 'leftOut', { get: () => wrote.leftOut });   // load kinds not written, known once the op has run
   return run;
 }
 
@@ -339,13 +384,33 @@ function readLoadsAndPlates(c) {
   const axisOf = (b) => { const A = posOf.get(b.i), Z = posOf.get(b.j), L = Math.hypot(Z.x - A.x, Z.y - A.y, Z.z - A.z); return { A, L, e: [(Z.x - A.x) / L, (Z.y - A.y) / L, (Z.z - A.z) / L] }; };
   const proj = (g, P) => Math.max(0, Math.min(g.L, (P[0] - g.A.x) * g.e[0] + (P[1] - g.A.y) * g.e[1] + (P[2] - g.A.z) * g.e[2]));
   const kinds = { single: W.IFCSTRUCTURALLOADSINGLEFORCE, linear: W.IFCSTRUCTURALLOADLINEARFORCE };
-  const ACTS = [W.IFCSTRUCTURALPOINTACTION, W.IFCSTRUCTURALCURVEACTION, W.IFCSTRUCTURALSURFACEACTION].filter((x) => x !== undefined);
+  const SURFACE = [W.IFCSTRUCTURALSURFACEACTION, W.IFCSTRUCTURALPLANARACTION].filter((x) => x !== undefined);
+  const ACTS = [W.IFCSTRUCTURALPOINTACTION, W.IFCSTRUCTURALCURVEACTION, ...SURFACE].filter((x) => x !== undefined);
+  const plateOf = new Map();
+  for (const sid of surf) { const p = plates.find((q) => q.id === (val(line(sid).Name) || 's' + sid)); if (p) plateOf.set(sid, p); }
   const nm = (v) => (v === null || v === undefined ? 0 : num(val(v), 0));
   let loadsRead = 0;
+  const normalOf = (p) => {
+    const q = p.nodes.map((n) => posOf.get(n)), d = (a, b) => [a.x - b.x, a.y - b.y, a.z - b.z], e = d(q[2], q[0]), f = d(q[3], q[1]);
+    const n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], L = Math.hypot(...n) || 1;
+    return n.map((x) => x / L);
+  };
   for (const type of ACTS) for (const aid of vec(api.GetLineIDsWithType(mid, type))) {
     const a = line(aid), cs = caseOf.get(groupOf.get(aid)), what = typeOf(aid).replace(/^IFCSTRUCTURAL/, '').toLowerCase();
     if (!cs) { leftOut.push({ kind: what + ' outside a load case', id: val(a.Name) || String(aid) }); continue; }   // i18n-ignore: left-out records: only their count reaches the person, kinds are internal
-    if (type === W.IFCSTRUCTURALSURFACEACTION) { leftOut.push({ kind: 'surface action', case: cs.id }); continue; }   // i18n-ignore: left-out records: only their count reaches the person, kinds are internal
+    if (SURFACE.includes(type)) {
+      const plate = plateOf.get(target.get(aid)), f = isH(a.AppliedLoad) && typeOf(a.AppliedLoad.value) === 'IFCSTRUCTURALLOADPLANARFORCE' ? line(a.AppliedLoad.value) : null;
+      const ownAxes = val(a.GlobalOrLocal) === 'LOCAL_COORDS', projected = val(a.ProjectedOrTrue) === 'PROJECTED_LENGTH', shapeOf = val(a.PredefinedType);
+      const v = f ? [nm(f.PlanarForceX), nm(f.PlanarForceY), nm(f.PlanarForceZ)].map((x) => x * fN / (unit * unit)) : null;
+      // uniform only: along a global direction, or the plate's own z (its in-plane axes are not ours to guess)
+      if (!plate || !v || (shapeOf && !['CONST', 'NOTDEFINED'].includes(shapeOf)) || (ownAxes && (projected || v[0] || v[1]))) { leftOut.push({ kind: 'surface action', case: cs.id }); continue; }   // i18n-ignore: left-out records: only their count reaches the person, kinds are internal
+      const nrm = projected ? normalOf(plate) : null, sign = ownAxes ? zSign(plate.nodes.map((n) => [posOf.get(n).x, posOf.get(n).y, posOf.get(n).z])) : 1;
+      for (let k = 0; k < 3; k++) {
+        const p = v[k] * sign * (projected ? Math.abs(nrm[k]) : 1);   // a projected value: the same total force over the true area
+        if (Math.abs(p) > 1e-12) { cs.loads.push({ type: 'area', plate: plate.id, dir: ownAxes ? 'n' : AX[k], p }); loadsRead++; }
+      }
+      continue;
+    }
     const ld = isH(a.AppliedLoad) ? line(a.AppliedLoad.value) : null, lt = ld ? typeOf(a.AppliedLoad.value) : '';
     const local = val(a.GlobalOrLocal) === 'LOCAL_COORDS', tg = target.get(aid);
     const mem = memByLine.get(tg), nodeId = nodeByConn.get(tg);
@@ -401,21 +466,50 @@ export function analyticalIfcInfo(W, api, mid) {
   return r ? { nodes: r.model.nodes.length, members: r.model.members.length, supports: r.model.supports.length, plates: r.surfaceMembers, cases: r.model.cases.length, combos: r.model.combos.length, loads: r.loadsRead, leftOut: r.leftOut.length, ours: r.ours } : null;
 }
 
-/** The settings the panel starts from for a file that has no beams of its own and holds load cases: its cases (loads named by member id), its combinations. */
+/** The settings the panel starts from when the records hold load cases: their cases (loads named by member id), their combinations. Area loads are not
+ *  settings (the panel has no row for them): frameFromFile takes them from the records, case by case. */
 export function settingsFromFile(file, base) {
   const m = file.model, at = new Map(m.nodes.map((n) => [n.id, n]));
-  const cases = m.cases.map((c) => ({ id: c.id, name: c.name, kind: c.kind, selfWeight: c.selfWeight, loads: c.loads.map((l) => (l.type === 'node' ? { type: 'node', at: [at.get(l.node).x, at.get(l.node).y, at.get(l.node).z], F: l.F } : { ...l })) }));
+  const cases = m.cases.map((c) => ({ id: c.id, name: c.name, kind: c.kind, selfWeight: c.selfWeight, loads: c.loads.filter((l) => l.type !== 'area').map((l) => (l.type === 'node' ? { type: 'node', at: [at.get(l.node).x, at.get(l.node).y, at.get(l.node).z], F: l.F } : { ...l })) }));
   return { ...base, cases, combos: m.combos.map((k) => ({ ...k, factors: k.factors.map((f) => ({ ...f })) })) };
 }
 
-/** A frame the panel can run from the records of a file that has no beams, columns or braces of its own: the settings' cases and combinations are used, their loads carried onto the members by id (0.15: a file's own cases are the settings it starts from). */
+/** A frame the panel can run from the records (a file with no beams of its own, or the records chosen over the beams): the settings' cases and
+ *  combinations are used, the records' area loads added to their case. A load that names a beam (not a member of the records) goes onto the
+ *  members that came from that beam, in their order along it. */
 export function frameFromFile(file, analysis, { name = '' } = {}) {
   const m = file.model, A = analysis, nodes = m.nodes;
   const near = (p) => nodes.find((n) => Math.hypot(n.x - p[0], n.y - p[1], n.z - p[2]) <= 1)?.id;
   const lens = new Map(m.members.map((b) => { const a = m.nodes.find((n) => n.id === b.i), z = m.nodes.find((n) => n.id === b.j); return [b.id, Math.hypot(z.x - a.x, z.y - a.y, z.z - a.z)]; }));
-  const cases = (A.cases || []).map((c) => ({ id: c.id, name: c.name, kind: c.kind, selfWeight: c.selfWeight, loads: (c.loads || []).map((l) => (l.type === 'node' ? { type: 'node', node: near(l.at), F: l.F } : l)) }));
-  const { model, warnings } = cleanFrame({ ...m, name, cases, combos: A.combos });
   const parts = new Map();
-  for (const b of file.members) { const k = model.members.findIndex((x) => x.id === b.id); if (k >= 0 && b.gid) parts.set(b.gid, [...(parts.get(b.gid) || []), { k, s0: 0, s1: lens.get(b.id) }]); }
-  return { model, parts, nodes: [], skipped: [], notes: [{ key: 'frame.note.from-file', n: model.members.length }], warnings: [...warnings, ...file.warnings], leftOutFile: file.leftOut || [], snapped: 0, totals: [], moves: [], leftOut: [], locks: [], fromFile: true };
+  const piece = (id) => Number((/\.(\d+)$/.exec(id) || [])[1] || 0);
+  for (const b of [...file.members].sort((x, y) => piece(x.id) - piece(y.id))) {
+    const k = m.members.findIndex((x) => x.id === b.id);
+    if (k < 0 || !b.gid) continue;
+    const list = parts.get(b.gid) || [], s0 = list.at(-1)?.s1 ?? 0;
+    parts.set(b.gid, [...list, { k, s0, s1: s0 + lens.get(b.id) }]);
+  }
+  const lengthOf = (id) => lens.get(id) ?? parts.get(id)?.at(-1)?.s1 ?? 0;
+  const onMembers = (l) => {
+    if (l.type === 'floor') return [];
+    if (l.type === 'node') return [{ type: 'node', node: near(l.at), F: l.F }];
+    if (lens.has(l.member)) return [l];
+    const list = parts.get(l.member);
+    if (!list) return [];
+    if (l.type === 'point') { const q = list.find((x) => l.a >= x.s0 - 1e-9 && l.a <= x.s1 + 1e-9) || list[list.length - 1]; return [{ type: 'point', member: m.members[q.k].id, dir: l.dir, P: l.P, a: Math.max(0, l.a - q.s0) }]; }
+    const a0 = l.a ?? 0, b0 = l.b ?? list.at(-1).s1, w2 = l.w2 ?? l.w, wAt = (x) => (b0 > a0 ? l.w + (w2 - l.w) * (x - a0) / (b0 - a0) : l.w);
+    return list.flatMap((q) => { const x0 = Math.max(a0, q.s0), x1 = Math.min(b0, q.s1); return x1 - x0 > 1e-6 ? [{ type: 'udl', member: m.members[q.k].id, dir: l.dir, w: wAt(x0), w2: wAt(x1), a: x0 - q.s0, b: x1 - q.s0 }] : []; });
+  };
+  let nArea = 0;
+  const cases = (A.cases || []).map((c) => {
+    const area = file.hasCases ? (m.cases.find((q) => q.id === c.id)?.loads || []).filter((l) => l.type === 'area') : [];
+    nArea += area.length;
+    return { id: c.id, name: c.name, kind: c.kind, selfWeight: c.selfWeight, loads: [...totalLines(c.loads || [], lengthOf).flatMap(onMembers), ...area] };
+  });
+  const raw = { ...m, name, cases, combos: A.combos, diaphragms: diaphragmsOf(A.concrete?.floors) };
+  floorLoadCases(raw, A.cases || []);   // pressures typed for the slabs while working from the records
+  const { model, warnings } = cleanFrame(raw);
+  const notes = [{ key: 'frame.note.from-file', n: model.members.length }];
+  if (nArea) notes.push({ key: 'frame.note.file-area', n: nArea });
+  return { model, parts, nodes: model.nodes.map((n) => ({ id: n.id, p: [n.x, n.y, n.z] })), skipped: [], notes, warnings: [...warnings, ...file.warnings], leftOutFile: file.leftOut || [], snapped: 0, totals: [], moves: [], leftOut: [], locks: [], fromFile: true };
 }

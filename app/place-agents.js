@@ -44,6 +44,7 @@ import { placePortal, changePortal, readPortals, startSections } from './portalf
 import { defaults as portalDefaults, clean as portalClean, build as portalBuild, slopeFromText } from './portalframe.js';
 import { placeStair, readStairs, STAIR_KINDS } from './res-stair.js';
 import { presetEdges, formatEdges, ROOF_DEFAULTS } from './res-roof.js';
+import { DEFAULTS as GUTTERS, PROFILES as GUTTER_SHAPES, PIPES as PIPE_SHAPES, cleanGutters } from './res-gutters-set.js';   // 0.15 MW.613
 import { placeRoofPlane, readRoofPlanes } from './res-roofplane.js';
 import { placeFoundation, readFoundations, FOUNDATION_KINDS } from './res-foundation.js';
 import { placeCurtain, readCurtains, wallCurtain, MULLION_PROFILES, CURTAIN_DEFAULTS } from './model-curtain.js';
@@ -71,6 +72,19 @@ function portalFromArgs(a, base) {
   return out;
 }
 const obj = (properties, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
+/** 0.15 MW.613: the roof's gutters from roof_add's arguments, refused where the panel refuses. to = a level's GlobalId or 'ground'. */
+function gutterArgs(a, toLevel) {
+  const num = (v, lo, hi, d, what) => { if (v === undefined || v === null) return d; if (!(Number.isFinite(v) && v >= lo && v <= hi)) throw new Error(what); return v; };
+  const one = (v, list, d, what) => { if (v === undefined || v === null) return d; if (!list.includes(v)) throw new Error(what); return v; };
+  const end = String(a.downpipe_end ?? 'ground').trim();
+  return cleanGutters({ on: true,
+    profile: one(a.shape, GUTTER_SHAPES, GUTTERS.profile, 'The gutter shape is half (half round) or box.'),
+    width: num(a.width, 50, 400, GUTTERS.width, 'The gutter width is 50 to 400 mm.'),
+    fall: num(a.fall_percent, 0, 5, GUTTERS.fall * 100, 'The fall is a number from 0 to 5 per cent.') / 100,
+    pipe: one(a.downpipe_shape, PIPE_SHAPES, GUTTERS.pipe, 'The downpipe shape is round or square.'),
+    pipeSize: num(a.downpipe_size, 40, 250, GUTTERS.pipeSize, 'The downpipe size is 40 to 250 mm.'),
+    to: !end || end.toLowerCase() === 'ground' ? 'ground' : toLevel(end) });
+}
 const XY = { type: 'array', items: { type: 'number', minimum: -1e7, maximum: 1e7 }, minItems: 2, maxItems: 2 };
 const XYZ = { type: 'array', items: { type: 'number', minimum: -1e7, maximum: 1e7 }, minItems: 2, maxItems: 3 };
 const LEVEL = { type: 'string', maxLength: 255, description: 'A level by its name or GlobalId (default: the level at elevation 0, else the lowest).' };
@@ -193,27 +207,32 @@ export function placeTools(env) {
         kind: { type: 'string', enum: STAIR_KINDS, description: 'straight (default), l, u, winder, spiral or curved (curved also needs through and end: points on its walk line, mm).' }, turn: { type: 'string', enum: ['left', 'right'], description: 'Which way an L, U, winder or spiral stair turns going up (default left).' },
         width: MM(500, 5000, 'Clear width in mm (default 914; spiral 762).'), height: MM(300, 20000, 'Floor-to-floor height in mm when there is no level above.'),
         railings: { type: 'string', enum: ['both', 'left', 'right', 'none'], description: 'Railings, seen walking up (default both).' },
+        built: { type: 'string', enum: ['solid', 'folded', 'cantilever', 'stringers'], description: 'Built as (default solid). stringers = a board each side of the flight with loose treads; only for straight, l and u (a landing) stairs.' }, stringer_thickness: MM(10, 300, 'Stringers: board thickness in mm (default 50).'), stringer_depth: MM(50, 600, 'Stringers: depth under the treads in mm (default 250).'), open_risers: { type: 'boolean', description: 'Stringers: leave the risers open (default false = closed).' }, u_turn: { type: 'string', enum: ['landing', 'winders'], description: 'U stairs: turn on a landing (default) or two quarter turns of three winders each (no stringers then).' },
         through: { ...XY, description: 'Curved only: a point [x, y] on the walk line, between start and end (mm).' }, end: { ...XY, description: 'Curved only: where the arc ends [x, y] (mm).' } }, ['start']),
       run: async (a) => {
         const ed = E(), l = levelOf(ed, a.level);
-        const r = await edit('add a stair', placeStair({ level: l.guid, start: a.start, angle: a.angle || 0, kind: a.kind || 'straight', turn: a.turn || 'left', ...(a.width ? { width: a.width } : {}), ...(a.height ? { fixedHeight: a.height } : {}), railings: a.railings || 'both', ...(a.through ? { through: a.through } : {}), ...(a.end ? { end: a.end } : {}) }));
+        const r = await edit('add a stair', placeStair({ level: l.guid, start: a.start, angle: a.angle || 0, kind: a.kind || 'straight', turn: a.turn || 'left', ...(a.width ? { width: a.width } : {}), ...(a.height ? { fixedHeight: a.height } : {}), railings: a.railings || 'both', ...(a.built ? { built: a.built } : {}), ...(a.stringer_thickness ? { plate: a.stringer_thickness } : {}), ...(a.stringer_depth ? { sdepth: a.stringer_depth } : {}), ...(a.open_risers ? { open: true } : {}), ...(a.u_turn ? { uturn: a.u_turn } : {}), ...(a.through ? { through: a.through } : {}), ...(a.end ? { end: a.end } : {}) }));
         const s = readStairs(writer(E())).find((x) => x.guid === guidsOf(r)[0]);
         return { level: l.name, stair: guidsOf(r)[0] || null, kind: s?.kind || a.kind || 'straight', width: r1(s?.width) };
       },
     },
     {
       name: 'roof_add', group: 'edit', rollbackPreview: true, title: 'Add a roof',
-      description: 'A roof over the building outline the walls of a level make, as the Roof tool places it (placeRoof): style hip (default), gable-short, gable-long (gables on the short or long sides of a four-sided outline) or shed (the low eave on the side nearest at), pitch in degrees (default 26.6 = 6:12), overhang mm. at = a point inside the outline (default: the first building on the level). Faces, fascia and soffit follow the walls. One undo step.',
+      description: 'A roof over the building outline the walls of a level make, as the Roof tool places it (placeRoof): style hip (default), gable-short, gable-long (gables on the short or long sides of a four-sided outline) or shed (the low eave on the side nearest at), pitch in degrees (default 26.6 = 6:12), overhang mm. at = a point inside the outline (default: the first building on the level). Faces, fascia and soffit follow the walls. gutters: {} adds gutters along every eave with a downpipe at the end of each, as Properties › Gutters and downpipes does (leave it out for none). One undo step.',
       inputSchema: obj({ level: LEVEL, at: { ...XY, description: 'A point inside the building outline [x, y] mm.' }, style: { type: 'string', enum: ROOF_STYLES, description: 'hip, gable-short, gable-long or shed.' },
-        pitch: MM(1, 80, 'Pitch in degrees.'), overhang: MM(0, 3000, 'Eave overhang in mm (default 305).'), fascia: { type: 'boolean', description: 'A fascia and soffit at the eaves (default true).' } }),
+        pitch: MM(1, 80, 'Pitch in degrees.'), overhang: MM(0, 3000, 'Eave overhang in mm (default 305).'), fascia: { type: 'boolean', description: 'A fascia and soffit at the eaves (default true).' },
+        gutters: { ...obj({ shape: { type: 'string', enum: [...GUTTER_SHAPES], description: 'half (half round, default) or box.' }, width: MM(50, 400, 'Gutter width in mm (default 125).'), fall_percent: MM(0, 5, 'Fall toward the outlet in per cent (default 0.5; 0 = level).'),
+          downpipe_shape: { type: 'string', enum: [...PIPE_SHAPES], description: 'round (default) or square.' }, downpipe_size: MM(40, 250, 'Downpipe diameter or side in mm (default 75).'), downpipe_end: { type: 'string', maxLength: 255, description: 'ground (default: the lowest level), or a level by its name or GlobalId.' } }), description: 'Gutters and downpipes along the eaves; {} takes the defaults.' } }),
       run: async (a) => {
         const ed = E(), l = levelOf(ed, a.level), o = outlineAt(ed, l, a.at);
         const walls = snapshotModel(ed).walls.filter((x) => x.storey === l.id);
         const m = presetEdges(o.poly, walls, a.style || 'hip', o.seed);
         if (m === null) throw new Error('Gable styles need a four-sided outline; use hip or shed here.');
         const fascia = a.fascia !== false;
-        const r = await edit('add a roof', placeRoof({ storey: l.guid, seed: o.seed, pitch: a.pitch || 26.565, overhang: a.overhang ?? 12 * 25.4, edges: formatEdges(m), thickness: ROOF_DEFAULTS.thickness, fascia: fascia ? ROOF_DEFAULTS.fascia : 0, soffit: fascia, typeKey: '' }));
-        return { level: l.name, roof: guidsOf(r)[0] || null };
+        const gutters = a.gutters ? gutterArgs(a.gutters, (ref) => levelOf(ed, ref).guid) : null;
+        const r = await edit('add a roof', placeRoof({ storey: l.guid, seed: o.seed, pitch: a.pitch || 26.565, overhang: a.overhang ?? 12 * 25.4, edges: formatEdges(m), thickness: ROOF_DEFAULTS.thickness, fascia: fascia ? ROOF_DEFAULTS.fascia : 0, soffit: fascia, typeKey: '', ...(gutters ? { gutters } : {}) }));
+        const made = gutters ? readDerived(writer(E())).roofs.find((x) => x.guid === guidsOf(r)[0]) : null;
+        return { level: l.name, roof: guidsOf(r)[0] || null, ...(made?.gutterTotals ? { gutter_length: r1(made.gutterTotals.gutter), downpipes: made.gutterTotals.pipes, downpipe_length: r1(made.gutterTotals.downpipe) } : {}) };
       },
     },
     {

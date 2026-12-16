@@ -9,6 +9,7 @@
  *   defaults() · clean(rec) -> rec | null          the record kept in the file (CadCraft_PortalFrame.Record)
  *   ridgeHeight(rec) -> mm                          eave + (span / 2) * tan(slope), or eave + truss depth for a flat top chord
  *   build(rec) -> { members, footings, grids, levels, stats }
+ *   outline(rec) -> [[x1, y1, z1, x2, y2, z2]…]    columns, rafters or chords, eaves and ridge (the 3D outline while placing)
  *     member: { key, type 'column'|'beam'|'brace', role, sect 'col'|'rafter'|'purlin'|'girt'|'brace', a [x, y, z], b [x, y, z] }   (plan coordinates already turned by rec.angle about rec.origin)
 
  *   slopeFromText(text) -> degrees | null            "10", "10 deg", "1 in 6", "1:6"
@@ -68,6 +69,10 @@ const zTop = (r, y) => {
   const h = Math.min(y, r.span - y);
   return r.roof === 'truss' && r.chord === 'flat' ? r.eave + r.trussDepth : r.eave + h * Math.tan(r.slope * D2R);
 };
+
+/** The frames' and the eaves' lines, for the live outline in the 3D view while placing: [x1, y1, z1, x2, y2, z2] in plan mm, z above the level. */
+const OUTLINE = /^(Column|Rafter|Top chord|Bottom chord|Eave strut|Ridge purlin)$/;   // i18n-ignore: member roles
+export const outline = (rec) => build(rec).members.filter((m) => OUTLINE.test(m.role)).map((m) => [...m.a, ...m.b]);
 
 export function build(recIn) {
   const r = clean(recIn);

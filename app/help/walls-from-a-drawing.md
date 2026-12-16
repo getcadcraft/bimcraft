@@ -3,7 +3,7 @@ title: Walls from a traced drawing
 summary: Turn a DWG or DXF plan into walls, doors and windows on a level, and keep the drawing under the plan as a reference.
 section: tasks
 order: 32
-keywords: dwg, dxf, trace, traced, import plan, convert, cad to bim, 2d to 3d, walls from lines, layers, blocks, doors from blocks, underlay, reference drawing, background, xref, drafting app
+keywords: dwg, dxf, trace, traced, import plan, convert, cad to bim, 2d to 3d, walls from lines, layers, blocks, doors from blocks, underlay, reference drawing, background, xref, drafting app, explode drawing, drafting lines from DWG
 ---
 
 ## What you'll do
@@ -23,6 +23,19 @@ Use a plan you (or someone else) drew in the drafting app as the start of the mo
    - **Where it goes**: at the drawing's own coordinates, or with its lower-left corner on the plan's origin.
    - **Keep the drawing under the plan of this level**: leave it ticked to see the drawing as thin lines under what you make.
 4. The line under the choices says how many walls, doors and windows it will make. Click {{ui:Make them}}.
+
+## Explode a drawing into drafting lines
+
+A drawing kept under the plan is a reference: you can snap to it, but not edit it. To turn it into drafting of your own, open the plan of that level, choose {{ui:Build}} › {{ui:From a drawing…}} and click {{ui:Explode drawing}} beside the drawing.
+
+- You get drafting lines, polylines, arcs, circles, hatch regions and text notes in the plan shown, with blocks opened into their parts and dimensions as their lines and text.
+- Each item carries its layer's name as its {{ui:Line style}} (Properties). {{ui:Select all of this style}} picks every item of one layer.
+- The drawing stays under the plan, and one Undo takes away everything the explode made.
+- One explode makes at most 3,000 drafting items and 1,000 text notes, and says how many were left out. Items too small to draw in that view are left out too.
+- Text takes the note size of your project, not the height in the drawing. A hatch becomes the nearest of the six built-in patterns. Layers that are off or frozen are not read.
+- A drawing placed before this was added only gives lines: remove it and place it again to get layers, arcs, text and hatches.
+
+To use the result in a standard detail, select it and {{ui:Copy to a drafting view}}. Very large drawings, and block attributes, have had little testing.
 
 ## What you should see
 

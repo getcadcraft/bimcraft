@@ -10,6 +10,10 @@ keywords: type pack, types, wall type, share, export, import, library, open form
 
 Carry your wall types from one project to another, or hand them to someone who works in another program. A type pack holds each wall type with its layers, thicknesses, materials, core, cavities, layer priority, level of development, takeoff data and classification codes, and any families you add. It is an open file: plain JSON text that anyone can read, or an IFC file. Nothing in it is locked to a firm, a country or an account.
 
+## Values that types work out
+
+A wall type in a pack takes its [type values](topic:tags-and-schedules) with it. Door and window types that have values are listed under {{ui:Door and window types with values of their own}}, ticked; a pack can hold only those. Adding a pack keeps a value the project already has under the same name, unless you choose to replace. An older version of BimCraft refuses a pack that holds values.
+
 ## Save types from a project
 
 1. Open **Data** on the model bar and choose {{ui:Type packs}}.

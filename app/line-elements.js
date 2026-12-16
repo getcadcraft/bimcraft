@@ -6,7 +6,8 @@
  *
  * Kinds: wall, beam, pipe and duct runs, railing, curtain system drawn along a line (a rectangle standing upright), room separator
  * and area boundary, upright reference plane, grid line. Drawing and model lines (and the grid lines of an imported file) are
- * `edgeOnly`: something to trim to, never changed. Runs and railings are paths: their own corners stay, and a trim works on the
+ * `edgeOnly`: something to trim to, never changed. MW.660: an open drafting polyline is also listed once whole, `trimOnly`: Trim cuts
+ * and extends it along its own path (Corner, Split, Offset and Align leave it alone). Runs and railings are paths: their own corners stay, and a trim works on the
  * path. Strip footings (made from the walls), ramps (their length follows the rise) and roof or face glazing are not line elements.
  *
  *   readLineElements(w, storeyId) → [{ kind, guid, id, storey, a, b, pts, t, tag?, edgeOnly? }]   runs: pts = [x, y, z] (slope applied)
@@ -31,7 +32,7 @@ import { readBounds, changeBound, addBound } from './room-bounds.js';
 import { syncDerived } from './model-slabs.js';
 import { readRefPlanes, setRefPlaneIn, copyRefPlaneIn, readModelLines, linePoints3, localOf } from './model-workplane.js';
 import { readGrids, toPlan, changeGridAxisIn, moveGridAxes } from './model-grids.js';
-import { readDrafting } from './drafting.js';
+import { readDrafting, setLinePointsIn as changeDraftingIn, isUpright } from './drafting.js';
 import { fromPlane } from './workplane/plane.js';
 import { pinGuard } from './pin-core.js';
 
@@ -88,9 +89,11 @@ export function readLineElements(w, storey) {
   safe(() => {
     const lv = w.guidOf(storey);
     for (const d of readDrafting(w)) {
-      if (d.kind !== 'lines' || !(d.view === 'plan:' + lv || d.storey === storey)) continue;
+      if (d.kind !== 'lines' || isUpright(d.view) || !(d.view === 'plan:' + lv || d.storey === storey)) continue;
       const P = d.closed ? [...d.pts, d.pts[0]] : d.pts;
       for (let i = 1; i < P.length; i++) out.push({ kind: 'drawn', guid: (d.guid || d.id) + ':' + i, id: d.id, storey, a: P[i - 1], b: P[i], pts: [P[i - 1], P[i]], t: 0, edgeOnly: true });
+      // MW.660: after its pieces, so a click that picks an edge still takes one piece
+      if (!d.closed && d.guid && d.pts.length >= 2) out.push({ kind: 'draftline', guid: d.guid, id: d.id, storey, a: d.pts[0], b: d.pts[d.pts.length - 1], pts: d.pts, t: 0, edgeOnly: true, trimOnly: true });
     }
   });
   safe(() => {
@@ -207,6 +210,10 @@ export function setLines(changes) {
         const r = find(readRailings(w), guid);
         pin(w, r.id);
         made.push(setRailingIn(w, { ...r, points: (c.pts || [c.a, c.b]).map(xy) }));
+      } else if (kind === 'draftline') {   // MW.660
+        const x = find(readDrafting(w), guid);
+        pin(w, x.id);
+        made.push(...changeDraftingIn(w, x, (c.pts || [c.a, c.b]).map(xy)));
       } else if (kind === 'curtain') {
         const x = find(readCurtains(w), guid), R = uprightCurtain(x);
         if (!R) refuse('line.err.gone');
@@ -288,7 +295,7 @@ export function splitLine(e, s) {
       const t = (s - s0) / dist(V[i], V[i + 1]), p = [V[i][0] + (V[i + 1][0] - V[i][0]) * t, V[i][1] + (V[i + 1][1] - V[i][1]) * t];
       const near = (q, k, l) => !k || dist(q, l[k - 1]) > 0.5;
       first = setRailingIn(w, { ...r, points: [...V.slice(0, i + 1), p].filter(near) });
-      second = placeRailingIn(w, { height: r.height, base: r.base, kind: r.kind, profileId: r.profileId, level: r.level || w.guidOf(r.storey), points: [p, ...V.slice(i + 1)].filter(near) }).id;
+      second = placeRailingIn(w, { height: r.height, base: r.base, kind: r.kind, profileId: r.profileId, spec: r.spec, typeId: r.typeId, level: r.level || w.guidOf(r.storey), points: [p, ...V.slice(i + 1)].filter(near) }).id;
     } else if (E.kind === 'curtain') {
       const x = find(readCurtains(w), guid), R = uprightCurtain(x);
       if (!R) refuse('line.err.gone');
@@ -345,7 +352,7 @@ export function offsetLine(e, d) {
       return placeRunIn(w, { ...rest, storey: w.guidOf(st), points: offsetPoints(r.points, d), ends: [null, null], guid: w.gid() });
     } else if (E.kind === 'railing') {
       const r = find(readRailings(w), guid);
-      id = placeRailingIn(w, { height: r.height, base: r.base, kind: r.kind, profileId: r.profileId, level: r.level || w.guidOf(r.storey), points: offsetPoints(r.points, d) }).id;
+      id = placeRailingIn(w, { height: r.height, base: r.base, kind: r.kind, profileId: r.profileId, spec: r.spec, typeId: r.typeId, level: r.level || w.guidOf(r.storey), points: offsetPoints(r.points, d) }).id;
     } else if (E.kind === 'curtain') {
       const x = find(readCurtains(w), guid);
       id = copyCurtainIn(w, { ...x, frame: shiftFrame(x.frame, worldVec(w, storey, step)) }, w.gid());

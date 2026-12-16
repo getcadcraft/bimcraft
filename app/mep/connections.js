@@ -14,6 +14,7 @@
  *                        storm and vents are not checked for this — their water comes from fixtures (warn)
  *            fixed-gone  a run end fixed to a port that is no longer in the model (error)
  *            spec-fitting  (0.9.1) a tee or reducer on a run whose pipe spec says it has none (warn)
+ *            spec-length   an elbow, tee or reducer the spec's fittings table has no length for (or no room for): sized from the run (warn)
  *            family-size   (0.9.1) a manufacturer's family on a run of another size: it is drawn at its own size, never stretched (warn)
  *            family-gone   (0.9.1) a run names a family that is no longer in the model (error)
  *            ufh-loose   an underfloor heating loop not connected to its manifold at both ends (mep/ufh-model.js) (warn)
@@ -82,6 +83,11 @@ export function checkConnections(w) {
     if (sp && (!sp.tees || !sp.reducers)) for (const id of r.parts) {
       const f = w.readPset(id, 'CadCraft_MepFitting'), k = f ? String(f.Kind || '') : '';
       if ((k === 'tee' && !sp.tees) || (k === 'reducer' && !sp.reducers)) push('spec-fitting', 'warn', { name: sp.name, what: k, size: String(f.Size || '') }, [id], r.points[0], r.storey);
+    }
+    // a fitting the spec's fittings table has no length for (or no room for): sized from the run, and said
+    if (sp) for (const id of r.parts) {
+      const f = w.readPset(id, 'CadCraft_MepFitting');
+      if (f?.LengthSource === 'run') push('spec-length', 'warn', { name: sp.name, what: String(f.Kind), size: String(f.Size || '') }, [id], r.points[0], r.storey);
     }
     for (const v of r.valves || []) {
       if (!v.fam) continue;

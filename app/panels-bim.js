@@ -26,7 +26,7 @@ export function panelHosts({ walls = [], openings = [], floors = [], roofs = [],
     out.push({ id: 'w:' + w.guid, kind: 'wall', guid: w.guid, level: w.storey, levelName: lvName(w.storey), mark: w.mark || '', size: fmt(w.len), spec: { kind: 'wall', length: w.len, height: w.height, openings: ops }, order: i });
   });
   for (const f of floors) {
-    const L = loops(f.storey), loop = loopAt(f.mode === 'building' ? L.outlines : L.rooms, f.seed);
+    const L = loops(f.storey), loop = f.held || loopAt(f.mode === 'building' ? L.outlines : L.rooms, f.seed);
     if (!loop) continue;
     const b = bbox(loop.poly), a = b.x1 - b.x0, c = b.y1 - b.y0;
     out.push({ id: 'f:' + f.guid, kind: 'floor', guid: f.guid, level: f.storey, levelName: lvName(f.storey), size: fmt(Math.max(bbox(loop.poly).x1 - bbox(loop.poly).x0, bbox(loop.poly).y1 - bbox(loop.poly).y0)), spec: { kind: 'floor', width: Math.max(a, c), span: Math.min(a, c) } });

@@ -3,7 +3,7 @@ title: Lay out, save and export a schedule
 summary: Group a schedule, give it subtotals and totals, add columns read from a property or worked out by a formula, type or paste into its cells, save it as a set-up in the file, and export it as a spreadsheet workbook (.xlsx), as text to paste into an online sheet, or as CSV. The office standard fills in what a schedule does not state.
 section: tasks
 order: 21
-keywords: formula column, calculated column, edit schedule, type in schedule, paste into schedule, change marks, schedule layout, group by, subtotal, total, headings, office standard, default policies, set-up, door schedule by floor, fire rating, ironmongery, xlsx, workbook, online sheet, paste, csv, export, spreadsheet, elements, select from schedule, figure
+keywords: furniture schedule, material, width, thickness, formula column, calculated column, edit schedule, type in schedule, paste into schedule, change marks, schedule layout, group by, subtotal, total, headings, office standard, default policies, set-up, door schedule by floor, fire rating, ironmongery, xlsx, workbook, online sheet, paste, csv, export, spreadsheet, elements, select from schedule, figure
 ---
 
 ## What you'll do
@@ -18,6 +18,8 @@ Turn a plain schedule into the one your office issues: grouped by level, type or
 4. Type a name (for example "Door schedule by floor") and click **Save as a set-up**. The set-up is kept in the building file and joins the Schedules list under its name. It follows every change of the model. **Remove this set-up** takes it out again. Both are one step in Undo.
 
 ## Columns worked out by a formula
+
+A value that a door, window or wall type works out itself is added as a property column by its name, and a formula here can use it: see [Values a type works out](topic:tags-and-schedules#values-a-type-works-out).
 
 Under the property columns, **Formula columns** adds a column that is worked out for each line, for example the glazed area of each door.
 
@@ -56,6 +58,28 @@ Where a line stands for one element, some cells can be typed in, and the change 
 - A property value that comes from the element's type is marked in the cell's tooltip: typing there gives this element its own value and leaves the type alone. A property no element has yet is written to the standard set where there is one (`FireRating` of a door goes to `Pset_DoorCommon`), else to `CadCraft_Properties`.
 - **Paste:** copy cells in a spreadsheet, click the first cell to fill and press Ctrl+V (⌘V). The cells fill downwards and to the right, only where typing is allowed; the whole paste is one step in Undo, and a message says how many cells changed and why any were skipped.
 - A cell that cannot be typed in says why in its tooltip: a subtotal or a line for several elements, a figure worked out from the model, or something that is changed in Properties (such as the type).
+
+## Materials and sizes
+
+The {{ui:Material}} and size cells of a schedule can be typed in too. They are written the same way as in Find's table ([Work on what you found as a table](topic:find#work-on-what-you-found-as-a-table)), so the plan, the 3D view, the schedules and the table always agree.
+
+| Schedule | Typed here |
+|---|---|
+| Doors, Windows | Material; Width, Height and Sill as above |
+| Walls by type | Thickness, Material |
+| Floors | Thickness, Material |
+| Columns, Beams | Material, Width, Depth |
+| Furniture | Width, Depth, Height, Material |
+
+- A line that stands for several elements (walls by type, columns, beams, furniture) changes all of them. BimCraft first says how many and asks.
+- A material or size that belongs to a type can be shared by elements the line does not stand for, also ones the schedule does not show. BimCraft says how many, and offers to change every element of the type or only the ones on the line.
+- A gray cell cannot be typed in; point at it to see why, for example a wall made of layers (change the layers in its type), a steel section, or a column's height (it follows its levels).
+- On Columns and Beams, a typed material renames the element's material. Weight and volume are still worked out from the structural section.
+- One {{ui:Undo}} takes back a typed cell or a paste. A copy of a schedule on a sheet is not typed in: it follows the schedule.
+
+## The furniture schedule
+
+Pick **Furniture** in the Schedules list. It lists the placed furniture and casework, one line for each name, type, level, width, depth, height and material that are the same, with a **Count**. Furniture from a library item or from a model made in another program is listed too; its sizes are those of the smallest rectangle round it in plan and its height, and cannot be typed in. The schedule is placed on sheets and exported like the others.
 
 ## Click a figure to select what it came from
 

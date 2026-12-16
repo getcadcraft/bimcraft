@@ -81,7 +81,7 @@ function nosing(t, flight) {
   return [best[0][0] + dir[0] * NOSING, best[0][1] + dir[1] * NOSING, best[1][0] + dir[0] * NOSING, best[1][1] + dir[1] * NOSING];
 }
 /** The two stringer lines of a straight flight: its long edges moved in by a stringer's thickness. */
-function stringers(flight) {
+function stringers(flight, th = STRINGER) {
   if (flight.length < 2 || flight.some((t) => t.winder || t.spiral || t.poly.length !== 4)) return [];
   const c0 = centroid(flight[0].poly), c1 = centroid(flight[flight.length - 1].poly), u = unit([c1[0] - c0[0], c1[1] - c0[1]]), n = [-u[1], u[0]];
   let s0 = Infinity, s1 = -Infinity, t0 = Infinity, t1 = -Infinity;
@@ -89,9 +89,9 @@ function stringers(flight) {
     const s = p[0] * u[0] + p[1] * u[1], l = p[0] * n[0] + p[1] * n[1];
     s0 = Math.min(s0, s); s1 = Math.max(s1, s); t0 = Math.min(t0, l); t1 = Math.max(t1, l);
   }
-  if (t1 - t0 < 3 * STRINGER) return [];
+  if (t1 - t0 < 3 * th) return [];
   const P = (s, l) => [u[0] * s + n[0] * l, u[1] * s + n[1] * l];
-  return [[t0 + STRINGER, t1 - STRINGER].flatMap((l) => [...P(s0, l), ...P(s1, l)])];
+  return [[t0 + th, t1 - th].flatMap((l) => [...P(s0, l), ...P(s1, l)])];
 }
 /** The break line: a Z across the flight where the cut passes through a tread. */
 function breakLine(t, flight) {
@@ -143,7 +143,7 @@ export function stairPlanGraphics(stair, opts = {}) {
     if (detail === 'full') {
       for (const f of flights.values()) {
         for (const t of f) { const ns = nosing(t, f); if (ns) draw(t.at === 'above' ? 'above' : 'below', ns); }
-        draw('below', stringers(f).flat());
+        draw('below', stringers(f, layout.built?.mode === 'stringers' ? layout.built.plate : STRINGER).flat());   // MW.877: the board's own thickness
       }
       for (const s of layout.sides || []) {   // railing, seen from above
         const segs = [];

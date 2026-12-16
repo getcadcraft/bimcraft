@@ -42,6 +42,7 @@
  * Edges are per element (ifc-vis.js batchEdges), so they hide with their element. See-through elements cannot be
  * picked: a click goes through them.
  */
+import { isGlowRgb } from './coves-shape.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Visibility, batchIndex, batchEdges, batchEdgesAsync, edgeIndex, boundsOf, boundsMapOf, SOLID } from './ifc-vis.js';
@@ -50,12 +51,13 @@ import { runOf, runEdges, faceRegion, snapTo } from './measure.js';
 import { BvhWorkers } from './bvh-build.js';   // picking trees built off the page's thread
 import { cleanVolume, cellPlanes, polyhedron, modelSpec, capSpec, specKey, clipGlsl } from './section-volume.js';
 import { openAcross, stencilIndex } from './caps-closed.js';
-import { normSpec, storeySteps, explodeOffset } from './explode.js';   // 0.14 MW.346 exploded view
+import { normSpec, storeySteps, explodeOffset, topContentStep } from './explode.js';   // 0.14 MW.346 exploded view
 import { onMouse } from './input-mouse.js';
 import { cleanLook, cleanTime, moodOfTime, moodLight, sunAt, sunDir, DEFAULT_TIME, TRI_BUDGET, PASS_LOOKS } from './looks3d.js';
 import { LookPass } from './looks3d-pass.js';   // 0.14 MW.353 looks and moods
 import { levelHit } from './plane-pick.js';   // MW.481: the ray to the level's plane, refused when level with it
-import { footprint, buildDoor, doorMotion, doorState, leafIndex, PASS } from './walk-doors.js';   // MW.70   // 0.5 IP.1: the input profile's buttons and wheel
+import { footprint, buildDoor, doorMotion, doorState, leafIndex, PASS } from './walk-doors.js';   // MW.70
+import { wheelPixels, rollFor, addRoll, rollTake, zoomedFov, wheelMode } from './walk-wheel.js';   // GH.3   // 0.5 IP.1: the input profile's buttons and wheel
 
 const CLIP_EPS = 0.0005;   // m: section planes sit this far outside the kept part (setClip)
 
@@ -120,6 +122,8 @@ export class Viewer3D {
       f.ccFlipped = true;
       canvas.dispatchEvent(f);
     }, { capture: true, passive: false });
+    // GH.3: while walking OrbitControls is off and leaves the wheel alone; Walk takes it (after the turned-round copy above)
+    canvas.addEventListener('wheel', (e) => this.walkWheel(e), { passive: false });
     this.controls.addEventListener('change', () => this.render());
     this.controls.addEventListener('start', () => this.onUserMove?.());   // e.g. stop a view-cube turn
 
@@ -302,6 +306,7 @@ export class Viewer3D {
         side: THREE.DoubleSide,
         polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
       }));
+      if (!b.space && a >= 1 && isGlowRgb(r, gg, bb)) { mat.emissive = color.clone(); mat.emissiveIntensity = 1; }   // MW.878: a lit cove strip glows (coves-shape.js palette)
       const ghost = this.clipped(new THREE.MeshLambertMaterial({ color, transparent: true, opacity: GHOST_OPACITY * (b.space ? 0.5 : 1), depthWrite: false, side: THREE.DoubleSide }));
       const mesh = new THREE.Mesh(geo, [mat, ghost]);
       mesh.userData.batch = b;
@@ -349,7 +354,7 @@ export class Viewer3D {
     this.prepareHits(L);
     this.relist();
     this.applyVisibility(false);
-    if (this.colorMap) this.setColors(this.colorMap);   // a rebuild keeps Color by
+    if (this.colorMap) this.setColors(this.baseColors);   // a rebuild keeps Color by
     if (this.clip.length) this.updateCaps();
     if (this.explode) this.setExplode(this.explode);   // 0.14 MW.346: a rebuild keeps the exploded view
     if (cam) { this.camera.position.copy(cam.p); this.controls.target.copy(cam.t); this.controls.update(); this.render(); }
@@ -593,6 +598,25 @@ export class Viewer3D {
     return q.p ? { p: new THREE.Vector3(q.p[0], q.p[1], q.p[2]) } : q;
   }
 
+  /** MW.637: the face under the pointer for face hosting: { p: the point (a Vector3 carrying .normal, outward to the eye, and .key) } or { err: 'face' }. */
+  faceHit(clientX, clientY) {
+    const r = this.canvas.getBoundingClientRect();
+    const ray = new THREE.Raycaster();
+    this.camera.updateMatrixWorld();
+    ray.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), this.camera);
+    const h = ray.intersectObjects(this.meshes.filter((m) => this.isShown(m) && !m.userData.marker), false).find((x) => x.faceIndex < x.object.userData.nSolid && this.keeps(x.point));
+    if (!h?.face) return { err: 'face' };
+    const p = h.point.clone(), n = h.face.normal.clone().transformDirection(h.object.matrixWorld);
+    if (n.dot(ray.ray.direction) > 0) n.negate();
+    const shift = this.shifts?.get(h.object.userData.batch);   // exploded view: the model's own point, not the lifted one
+    if (shift) p.sub(new THREE.Vector3(...shift));
+    p.normal = n; p.key = h.object.userData.triIds[h.faceIndex];
+    return { p };
+  }
+
+  /** MW.637: where a placing pointer is: on a face, else on the level's plane. */
+  placeHit(clientX, clientY) { return this.placing?.face ? this.faceHit(clientX, clientY) : this.planeHit(clientX, clientY, this.placeY || 0); }
+
   /** FX.1078: the pointer's ray in scene space: { o: [x, y, z], d: [x, y, z] } (the 3D pipe tool reads it through the host). */
   sceneRay(clientX, clientY) {
     const r = this.canvas.getBoundingClientRect();
@@ -611,13 +635,15 @@ export class Viewer3D {
     if (!this.planOv) {
       this.planOv = new THREE.Group();
       const mk = (c) => { const l = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: c, depthTest: false })); l.renderOrder = 12; return l; };
-      this.planOv.add(mk(this.colors.pick), mk(0xf5a623), mk(0x22c55e));
+      this.planOv.add(mk(this.colors.pick), mk(0xf5a623), mk(0x22c55e), mk(0xc1121f));   // the fourth: a held axis (MW.819), coloured per call
       this.scene.add(this.planOv);
     }
-    const [solid, dashed, marks] = this.planOv.children;
+    const [solid, dashed, marks, axis] = this.planOv.children;
     const set = (l, a) => { l.geometry.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); l.geometry.computeBoundingSphere(); };
     set(solid, (o.lines || []).flatMap((s) => [s[0], s[1], s[2], s[3], s[4], s[5]]));
     set(dashed, (o.dashed || []).flatMap((s) => [s[0], s[1], s[2], s[3], s[4], s[5]]));
+    set(axis, o.axis?.seg || []);
+    if (o.axis?.color) axis.material.color.setStyle(o.axis.color);
     set(marks, (o.marks || []).flatMap(([x, y, z, k]) => [x - k, y, z - k, x + k, y, z - k, x + k, y, z - k, x + k, y, z + k, x + k, y, z + k, x - k, y, z + k, x - k, y, z + k, x - k, y, z - k]));
     this.render();
   }
@@ -657,18 +683,20 @@ export class Viewer3D {
     const s = spec ? normSpec(spec) : null;
     this.explode = s && s.pct > 0 ? s : null;
     this.shifts = new WeakMap();
+    this._secBox = null;
     for (const L of this.layers.values()) {
-      const steps = storeySteps(L.model.storeys), top = Math.max(0, ...steps.values());
+      const steps = storeySteps(L.model.storeys), top = topContentStep(steps, L.batches);
+      const move = !!this.explode && !L.model.still;   // a linked model stays in place
       const put = (g, o) => { g.position.set(o[0], o[1], o[2]); g.updateMatrix(); };
       for (const [sid, g] of L.storeyGroups) {
-        const k = steps.get(sid), o = this.explode ? explodeOffset(k, null, top, s) : [0, 0, 0];
+        const k = steps.get(sid), o = move ? explodeOffset(k, null, top, s) : [0, 0, 0];
         put(g, o);
         for (const [part, pg] of g.userData.parts || []) {
-          const q = this.explode ? explodeOffset(k, part, top, s) : [0, 0, 0];
+          const q = move ? explodeOffset(k, part, top, s) : [0, 0, 0];
           put(pg, [q[0] - o[0], q[1] - o[1], q[2] - o[2]]);
         }
         for (const m of L.meshes) if (m.userData.batch.storey === sid) {
-          const part = m.userData.batch.part, q = this.explode ? explodeOffset(k, part || null, top, s) : [0, 0, 0];
+          const part = m.userData.batch.part, q = move ? explodeOffset(k, part || null, top, s) : [0, 0, 0];
           if (q[0] || q[1] || q[2]) this.shifts.set(m.userData.batch, q);
         }
       }
@@ -678,6 +706,19 @@ export class Viewer3D {
     if (this.selection?.size) this.select([...this.selection]);   // the highlight sits on the moved element
     else this.render();
     this.onExplode?.(this.explode);
+  }
+
+  /** How far the exploded view draws element `key` from where it is in the model (world metres; zeros when in place). */
+  shiftOfKey(key) {
+    if (!this.explode || key === null || key === undefined) return [0, 0, 0];
+    for (const L of this.layers.values()) {
+      for (const b of [...L.batches, ...L.markers]) {
+        if (!b.elems.ids.includes(key)) continue;
+        const sh = this.shifts.get(b);
+        return sh ? new THREE.Vector3(...sh).applyMatrix3(new THREE.Matrix3().setFromMatrix4(L.group.matrix)).toArray() : [0, 0, 0];
+      }
+    }
+    return [0, 0, 0];
   }
 
   /** A storey of one model (default the first) on or off. */
@@ -801,7 +842,8 @@ export class Viewer3D {
     for (const o of this.caps) { if (o.userData.capPlane || o.userData.capStencil) { o.geometry.dispose(); } for (const m of [].concat(o.material)) m.dispose(); o.removeFromParent(); }
     this.caps = [];
     if (!this.capsOn || !this.clip.length || this.box.isEmpty()) { this.render(); return; }
-    const size = this.box.getSize(new THREE.Vector3()).length() * 2 + 1;
+    const around = this.explode ? this.secBox() : this.box;   // 0.14 MW.346: the cut face reaches the lifted storeys
+    const size = around.getSize(new THREE.Vector3()).length() * 2 + 1;
     // Once per set of batches: which elements are open, judged over every batch an element is in (an element of several
     // colours is in several: 0.6 DC.53); then per batch the closed elements' shown triangles, over its own vertices.
     const solid = this.meshes.filter((m) => !m.userData.space && !m.userData.marker && m.userData.batch).map((m) => m.userData.batch);
@@ -847,7 +889,7 @@ export class Viewer3D {
       if (cs) this.clipped(capMat, cs.spec);
       const cap = new THREE.Mesh(new THREE.PlaneGeometry(size, size), capMat);
       cap.userData.capPlane = true;
-      const at = plane.coplanarPoint(new THREE.Vector3()), c = this.box.getCenter(new THREE.Vector3());
+      const at = plane.coplanarPoint(new THREE.Vector3()), c = around.getCenter(new THREE.Vector3());
       cap.position.copy(plane.projectPoint(c, at));
       cap.lookAt(cap.position.clone().add(plane.normal));
       cap.renderOrder = order + 1;
@@ -875,8 +917,17 @@ export class Viewer3D {
   }
   /** The model's bounds in the section frame: the box itself when not turned, else the tight bounds of every vertex. */
   secBox() {
-    if (!this.sectionTurn) return this.box;
+    if (!this.sectionTurn && !this.explode) return this.box;
+    // 0.14 MW.346: exploded, the section's bounds are those of the picture (setExplode drops the cache)
     const key = this.box.min.toArray().concat(this.box.max.toArray()).join() + '|' + this.sectionTurn + '|' + this.meshes.length;
+    if (!this.sectionTurn) {
+      if (this._secBox && this._secBoxKey === key) return this._secBox;
+      const bb = this.box.clone();
+      this.root.updateMatrixWorld(true);
+      for (const m of this.meshes) if (this.shifts.has(m.userData.batch)) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); bb.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld)); }
+      this._secBox = bb; this._secBoxKey = key;
+      return bb;
+    }
     if (this._secBox && this._secBoxKey === key) return this._secBox;
     const bb = new THREE.Box3(), v = new THREE.Vector3();
     for (const m of [...this.meshes, ...(this.spaceMeshes || [])]) {
@@ -1043,14 +1094,15 @@ export class Viewer3D {
   /** The time of day (hours, 0–24): the sun, sky colour and exposure; Day at the default hour is the view as before. */
   setTime(h) {
     this.time = cleanTime(h);
-    const pl = this.place, L = moodLight(this.time, pl ? pl.lat : 48, this.doy || 80, pl ? pl.turn : 0), plain = this.time === DEFAULT_TIME && !this.doy;   // a date picked moves the sun even at noon
+    const pl = this.place, L = moodLight(this.time, pl ? pl.lat : 48, this.doy || 80, pl ? pl.turn : 0), plain = this.time === DEFAULT_TIME && !this.doy && !this.sunExact;   // a date picked moves the sun even at noon
     if (plain) { this.hemi.color.set(0xffffff); this.hemi.groundColor.set(0x8a8f96); this.hemi.intensity = 2.2; this.sun.color.set(0xffffff); this.sun.intensity = 1.6; this.sun.position.set(0.6, 1, 0.45); this.sun.target.position.set(0, 0, 0); this.moodBg = null; }
     else {
       const to = (a) => new THREE.Color().setRGB(a[0], a[1], a[2], THREE.SRGBColorSpace);
       this.hemi.color.copy(to(L.sky)); this.hemi.groundColor.copy(to(L.ground)); this.hemi.intensity = L.hemi;
       this.sun.color.copy(to(L.color)); this.sun.intensity = L.intensity;
       const src = L.night ? L.moon : L, d = sunDir(src.elevation, src.azimuth), c = this.box.isEmpty() ? new THREE.Vector3() : this.box.getCenter(new THREE.Vector3()), R = this.box.isEmpty() ? 10 : Math.max(this.box.getSize(new THREE.Vector3()).length() / 2, 1);
-      this.sun.position.set(c.x + d[0] * R * 3, c.y + d[1] * R * 3, c.z + d[2] * R * 3); this.sun.target.position.copy(c);
+      const e = this.sunExact || d;   // MW.320: the sun path's own direction for the place, date and time, when it is in use
+      this.sun.position.set(c.x + e[0] * R * 3, c.y + e[1] * R * 3, c.z + e[2] * R * 3); this.sun.target.position.copy(c);
       this.moodBg = to(L.background);
     }
     this.scene.add(this.sun.target);
@@ -1061,10 +1113,10 @@ export class Viewer3D {
   /** 0.14 MW.353: the project's place for the sun ({ lat, turn } from looks3d placeOf, or null = the default place) and the day of the year (null = the equinox). */
   setSun(place, doy) { this.place = place || null; this.doy = Number.isFinite(doy) ? doy : null; this.setTime(this.time); }
   /** The sun now: elevation and azimuth (degrees, true north) and whether the project's place gave it. */
-  sunInfo() { const pl = this.place, s = sunAt(this.time, { lat: pl ? pl.lat : 48, doy: this.doy || 80 }); return { ...s, lat: pl ? pl.lat : 48, placed: !!pl, doy: this.doy || 80 }; }
+  sunInfo() { const pl = this.place, s = sunAt(this.time, { lat: pl ? pl.lat : 48, doy: this.doy || 80 }); return { ...s, lat: pl ? pl.lat : 48, placed: !!pl, doy: this.doy || 80, ...(this.sunExactInfo || {}) }; }   // MW.320: the sun path's own height and bearing while it is in use
   /** Shadows from the sun: on for Clay and whenever the time is not the default one. Cheap: only the flags change. */
   syncShadows(force = false) {
-    const on = this.look === 'clay' || this.time !== DEFAULT_TIME, key = on + ':' + this.meshes.length;
+    const on = this.look === 'clay' || this.time !== DEFAULT_TIME || !!this.sunExact, key = on + ':' + this.meshes.length;
     if (!force && this._shKey === key) return;
     this._shKey = key; this.applyClay();
     this.renderer.shadowMap.enabled = on; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1174,7 +1226,7 @@ export class Viewer3D {
         return;
       }
       if (this.measuring) { if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) <= 4) this.measuring.move(e.clientX, e.clientY, e); return; }
-      if (this.placing) this.placing.move(this.planeHit(e.clientX, e.clientY, this.placeY || 0).p || null, e);
+      if (this.placing) this.placing.move(this.placeHit(e.clientX, e.clientY).p || null, e);
     });
     this.canvas.addEventListener('pointerleave', (e) => { if (this.placing) this.placing.move(null, e); });
     this.canvas.addEventListener('pointerup', (e) => {
@@ -1187,7 +1239,7 @@ export class Viewer3D {
       if (this.walkPick) { if (e.button === 0) { const h = this.hitAt(e.clientX, e.clientY, ray); this.walkPick(h ? h.point : null); } return; }
       if (this.measuring) { if (e.button === 0) this.measuring.click(e.clientX, e.clientY, e); return; }
       if (this.placing) {
-        if (e.button === 0) { const q = this.planeHit(e.clientX, e.clientY, this.placeY || 0); if (q.p) this.placing.click(q.p, e); else this.placing.refuse?.(q.err, e); }
+        if (e.button === 0) { const q = this.placeHit(e.clientX, e.clientY); if (q.p) this.placing.click(q.p, e); else this.placing.refuse?.(q.err, e); }
         return;
       }
       const id = this.hitAt(e.clientX, e.clientY, ray)?.id ?? null;
@@ -1272,7 +1324,10 @@ export class Viewer3D {
    * keep their own. Both materials (solid, see-through) use vertex colors while it is on. null = back to the file's colors.
    */
   setColors(map) {
-    this.colorMap = map && map.size ? map : null;
+    this.baseColors = map && map.size ? map : null;   // MW.876: the colors Color by property asked for; the 3D view's filter colors go over them
+    const fc = this.filterColors;
+    this.colorMap = fc && fc.size ? new Map([...(this.baseColors || []), ...fc]) : this.baseColors;
+    map = this.colorMap;
     const c = new THREE.Color();
     for (const m of this.meshes) {
       const b = m.userData.batch, geo = m.geometry, mats = m.material;
@@ -1295,6 +1350,14 @@ export class Viewer3D {
       for (const mat of mats) { mat.vertexColors = true; mat.color.setRGB(1, 1, 1); mat.needsUpdate = true; }
     }
     this.render();
+  }
+
+  /** MW.876: the 3D view's filter colors (Map key → '#rrggbb' | null) and Hidden keys; painted over Color by property. */
+  setFilters(colors, hiddenKeys) {
+    const had = this.filterColors && this.filterColors.size;
+    this.filterColors = colors && colors.size ? colors : null;
+    if (had || this.filterColors) this.setColors(this.baseColors);
+    if (this.vis.setFiltered(hiddenKeys || [])) this.applyVisibility();
   }
 
   /** Keys of every element drawn solid right now (visible storeys; spaces only while they are shown). */
@@ -1336,8 +1399,17 @@ export class Viewer3D {
     if (run < 0) return null;
     // the original triangle (the drawn index buffer is reordered by hide / isolate)
     const cur = m.geometry.index.array, f = h.faceIndex * 3, I = b.indices;
-    let tri = -1;
-    for (let t = b.elems.t0[run], end = t + b.elems.tn[run]; t < end; t++) if (I[t * 3] === cur[f] && I[t * 3 + 1] === cur[f + 1] && I[t * 3 + 2] === cur[f + 2]) { tri = t; break; }
+    // PERF.81: the scan over the element's triangles ran on every move; a table of corner triples (first match wins, as the scan did) is built once per element
+    this._triOf ||= new WeakMap();
+    let tb = this._triOf.get(b);
+    if (!tb || tb.I !== I) { tb = { I, runs: new Map(), faces: new Map() }; this._triOf.set(b, tb); }
+    let tm = tb.runs.get(run);
+    if (!tm) {
+      tm = new Map();
+      for (let t = b.elems.t0[run], end = t + b.elems.tn[run]; t < end; t++) { const k = I[t * 3] + ',' + I[t * 3 + 1] + ',' + I[t * 3 + 2]; if (!tm.has(k)) tm.set(k, t); }
+      tb.runs.set(run, tm);
+    }
+    const tri = tm.get(cur[f] + ',' + cur[f + 1] + ',' + cur[f + 2]) ?? -1;
     const M = m.matrixWorld, w = (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(M).toArray();
     // the element's corners and feature edges, cached per element and placement
     this._edgeCache = this._edgeCache || new Map();
@@ -1356,10 +1428,18 @@ export class Viewer3D {
     const s = snapTo(fe.points, fe.edges, [clientX, clientY], (p) => { const q = this.project(p); return q ? [q.x, q.y] : null; });
     let face = null;
     if (tri >= 0) {
-      const reg = faceRegion(b, run, tri);
-      const tris = new Float32Array(reg.tris.length * 9);
-      reg.tris.forEach((t, j) => { for (let k = 0; k < 3; k++) tris.set(w(...[0, 1, 2].map((c) => b.positions[I[t * 3 + k] * 3 + c])), j * 9 + k * 3); });
-      face = { area: reg.area * Math.abs(M.determinant()) ** (2 / 3), normal: reg.normal, tris };
+      // PERF.81: the flat face under the pointer, in world space, kept per element placement and triangle (the pointer stays on one face for many moves)
+      const fk = ck + '#' + tri;
+      face = tb.faces.get(fk);
+      if (!face) {
+        const reg = faceRegion(b, run, tri);
+        const tris = new Float32Array(reg.tris.length * 9);
+        reg.tris.forEach((t, j) => { for (let k = 0; k < 3; k++) tris.set(w(...[0, 1, 2].map((c) => b.positions[I[t * 3 + k] * 3 + c])), j * 9 + k * 3); });
+        face = { area: reg.area * Math.abs(M.determinant()) ** (2 / 3), normal: reg.normal, tris };
+        if (tb.faces.size > 64) tb.faces.clear();
+        tb.faces.set(fk, face);
+      }
+      face = { ...face };   // a fresh object each time, as before; the triangle list is shared and only read
     }
     return { key, point: s ? s.point : h.point.toArray(), snap: s ? s.kind : 'face', face };
   }
@@ -1369,15 +1449,16 @@ export class Viewer3D {
    * gravity drops you onto the floor below (and up steps of `step`); collision stops you `radius` short of what is ahead,
    * sliding along it. Only what is drawn solid counts (hidden, see-through and cut-away parts are walked through).
    * opts: { height 1.6, speed 1.4 m/s (×3 with Shift), gravity true, collide true }. Keys: W A S D or arrows, Shift runs,
-   * Q / E or PageUp / PageDown up and down while gravity is off. A drag looks round.
+   * Q / E or PageUp / PageDown up and down while gravity is off. A drag looks round. The wheel walks or zooms (walkWheel).
    */
   startWalk(point, opts = {}) {
     const o = { height: 1.6, speed: 1.4, gravity: true, collide: true, doors: true, radius: 0.25, step: 0.4, ...opts };
     const d = new THREE.Vector3(); this.camera.getWorldDirection(d);
     const yaw = Math.atan2(-d.x, -d.z);
-    this.walk = { o, pos: new THREE.Vector3(point[0], point[1] + o.height, point[2]), yaw, pitch: 0, vy: 0, keys: new Set(), last: 0 };
+    const fov = this.walk ? this.walkFrom.fov : this.camera.fov;   // the normal field of view, which Walk's wheel zoom may change
+    this.walk = { o, pos: new THREE.Vector3(point[0], point[1] + o.height, point[2]), yaw, pitch: 0, vy: 0, keys: new Set(), last: 0, roll: 0 };
     this.controls.enabled = false;
-    this.walkFrom = { p: this.camera.position.clone(), t: this.controls.target.clone(), near: this.camera.near };
+    this.walkFrom = { p: this.camera.position.clone(), t: this.controls.target.clone(), near: this.camera.near, fov };
     this.camera.near = 0.05; this.camera.updateProjectionMatrix();
     this.settle();
     this.setWalkDoors(this.walkDoorList?.() || []);
@@ -1549,7 +1630,9 @@ export class Viewer3D {
     if (!this.walk) return;
     const f = this.walkForward(true);
     this.controls.target.copy(this.walk.pos).addScaledVector(f, 3);
-    this.camera.near = this.walkFrom?.near || this.camera.near; this.camera.updateProjectionMatrix();
+    this.camera.near = this.walkFrom?.near || this.camera.near;
+    this.camera.fov = this.walkFrom?.fov || this.camera.fov;
+    this.camera.updateProjectionMatrix();
     this.clearWalkDoors();
     this.walk = null;
     this.controls.enabled = true;
@@ -1610,7 +1693,60 @@ export class Viewer3D {
     };
     this._walkRaf = requestAnimationFrame(tick);
   }
-  /** One frame of walking. → true while anything still moves (a key is down, or falling). */
+  /** Move the eye by `v` (changed in place); with collision it stops short of a wall or slides along it. → false = stopped dead. */
+  walkMove(v) {
+    const w = this.walk, o = w.o;
+    if (o.collide) {
+      // look ahead at knee and eye height; stop short of a wall, slide along it
+      for (const hgt of [o.step + 0.05, o.height - 0.1]) {
+        const from = new THREE.Vector3(w.pos.x, w.pos.y - o.height + hgt, w.pos.z), len = v.length();
+        if (!len) break;
+        const h = this.walkRay(from, v.clone().normalize(), len + o.radius);
+        if (h) {
+          const n = h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld) : v.clone().normalize().negate();
+          n.y = 0;
+          if (n.lengthSq() < 1e-6) { v.set(0, 0, 0); break; }
+          n.normalize();
+          v.sub(n.multiplyScalar(v.dot(n)));   // keep only the part along the wall
+          const again = this.walkRay(from, v.lengthSq() ? v.clone().normalize() : v, v.length() + o.radius);
+          if (again) v.set(0, 0, 0);
+        }
+      }
+    }
+    w.pos.add(v);
+    return v.lengthSq() > 1e-12;
+  }
+  /**
+   * GH.3: the wheel while walking. 'move' walks forward (wheel away from you) or back, through walkMove and gravity as the
+   * keys do, Shift ×3; 'zoom' narrows or widens the field of view, which stopWalk puts back. With reduced motion the
+   * distance is walked at once, in small steps, with no glide. Direction and speed follow the input profile's wheel.
+   */
+  walkWheel(e) {
+    const w = this.walk;
+    if (!w) return;
+    e.preventDefault();   // the page does not scroll, and a pinch does not zoom the page
+    const px = wheelPixels(e), speed = this.controls.zoomSpeed;
+    if (!px) return;
+    if (wheelMode() === 'zoom') {
+      this.camera.fov = zoomedFov(this.camera.fov, px, speed);
+      this.camera.updateProjectionMatrix();
+      this.render();
+      return;
+    }
+    w.roll = addRoll(w.roll, rollFor(px, speed) * (e.shiftKey ? 3 : 1));
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      const f = this.walkForward(false);
+      while (w.roll) {
+        const d = rollTake(w.roll, 0.02);
+        w.roll -= d;
+        if (!this.walkMove(f.clone().multiplyScalar(d))) w.roll = 0;
+        if (w.o.gravity) { const fy = this.floorUnder(w.pos); if (fy !== null && w.pos.y < fy + w.o.height) { w.pos.y = fy + w.o.height; w.vy = 0; } }   // a step up
+      }
+      this.applyWalk();
+    }
+    this.walkLoop();   // the glide, and any fall or door after it
+  }
+  /** One frame of walking. → true while anything still moves (a key is down, the wheel's distance is left, or falling). */
   walkStep(dt) {
     const w = this.walk, o = w.o, K = w.keys;
     const f = this.walkForward(false), r = new THREE.Vector3(-f.z, 0, f.x);
@@ -1619,27 +1755,12 @@ export class Viewer3D {
     if (K.has('s') || K.has('arrowdown')) v.sub(f);
     if (K.has('d') || K.has('arrowright')) v.add(r);
     if (K.has('a') || K.has('arrowleft')) v.sub(r);
+    if (v.lengthSq() > 0) v.normalize().multiplyScalar(o.speed * (K.has('shift') ? 3 : 1) * dt);
+    const roll = w.roll ? rollTake(w.roll, dt) : 0;   // GH.3: what the wheel asked for, walked like the keys
+    if (roll) { w.roll -= roll; v.addScaledVector(f, roll); }
     let moved = false;
     if (v.lengthSq() > 0) {
-      v.normalize().multiplyScalar(o.speed * (K.has('shift') ? 3 : 1) * dt);
-      if (o.collide) {
-        // look ahead at knee and eye height; stop short of a wall, slide along it
-        for (const hgt of [o.step + 0.05, o.height - 0.1]) {
-          const from = new THREE.Vector3(w.pos.x, w.pos.y - o.height + hgt, w.pos.z), len = v.length();
-          if (!len) break;
-          const h = this.walkRay(from, v.clone().normalize(), len + o.radius);
-          if (h) {
-            const n = h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld) : v.clone().normalize().negate();
-            n.y = 0;
-            if (n.lengthSq() < 1e-6) { v.set(0, 0, 0); break; }
-            n.normalize();
-            v.sub(n.multiplyScalar(v.dot(n)));   // keep only the part along the wall
-            const again = this.walkRay(from, v.lengthSq() ? v.clone().normalize() : v, v.length() + o.radius);
-            if (again) v.set(0, 0, 0);
-          }
-        }
-      }
-      w.pos.add(v);
+      if (!this.walkMove(v)) w.roll = 0;   // a wall straight ahead: the rest of the wheel's distance is dropped
       moved = true;
     }
     if (o.gravity) {

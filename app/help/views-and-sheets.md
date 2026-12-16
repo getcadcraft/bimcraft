@@ -3,7 +3,7 @@ title: Views, view ranges and your own sheets
 summary: Find every plan, elevation, section, 3D view, schedule and sheet in the project browser, set how each plan is cut and what it shows, make callouts, draw lines and hatches in one view, keep settings in view templates, and arrange sheets of your own.
 section: tasks
 order: 34
-keywords: turn plan, rotate view, rotated plan, north up, true north, square to a wall, angled wing, annotations only, check annotations, fade the model, hide the model, isolate annotations, callout, callout view, detail view, enlarged plan, drafting, detail lines, drafting lines, hatch, hatch region, filled region, fill pattern, reflected ceiling plan, rcp, ceiling plan, ceiling grid, light fixtures, project browser, views, view range, crop, crop region, crop view, view scale, underlay, show another level, halftone, cut plane, cut height, top, bottom, view depth, visibility, categories, hide in view, view template, templates, sheet, sheets, title block, viewport, scale, engineer scale, 1" = 20', ANSI C, ANSI D, ANSI E, order sheets, discipline order, sheet index, arrange sheets, layout, pdf, plan view settings, browser
+keywords: view template for sections, view template for elevations, ceiling plan template, 3d view template, apply template to views, copy view template, plan region, plan regions, high window, split level, mezzanine, planregion, depth cueing, fade distant lines, scope box, scope boxes, crop from, dependent view, dependent views, split view, match line, matchline, turn plan, rotate view, rotated plan, north up, true north, square to a wall, angled wing, annotations only, check annotations, fade the model, hide the model, isolate annotations, callout, callout view, detail view, enlarged plan, drafting, detail lines, drafting lines, hatch, hatch region, filled region, fill pattern, reflected ceiling plan, rcp, ceiling plan, ceiling grid, light fixtures, project browser, views, view range, crop, crop region, crop view, view scale, underlay, show another level, halftone, cut plane, cut height, top, bottom, view depth, visibility, categories, hide in view, view template, templates, sheet, sheets, title block, viewport, scale, engineer scale, 1" = 20', ANSI C, ANSI D, ANSI E, order sheets, discipline order, sheet index, arrange sheets, layout, pdf, plan view settings, browser
 ---
 
 ## What you'll do
@@ -37,7 +37,7 @@ Work the way BIM projects are organized: every view in one list, each plan cut w
 
 The plan is cut again at once, and the drawing set and your sheets follow it. A point cloud's slice follows the cut height too.
 
-A wall that runs up through several levels is shown on those plans as its own **Show on levels** and **Drawn there as** say (see Draw walls). Sheets, print, PDF and DXF use the same plan, so they follow.
+A wall, column or stair that runs up through several levels is shown on those plans as its own **Show on levels** and **Drawn there as** say (see Draw walls). Sheets, print, PDF and DXF use the same plan, so they follow.
 
 ## Crop a plan, give it a scale, show another level under it
 
@@ -48,6 +48,30 @@ All three are in the same dialog (the slider button beside a level):
 - **Underlay**: choose another level. Its walls, cut elements, doors and windows are drawn light under this plan, to line things up with the level below or above. You cannot pick them here, and they print light gray.
 
 A view template carries the scale and the turn with the heights and categories. The crop region and the underlay always belong to the one plan.
+
+## Plan regions
+
+A plan has one view range. A **plan region** is an outline on that plan with a view range of its own inside it: a high window the plan's cut misses, a mezzanine, a sunken bathroom.
+
+1. Turn on {{ui:Draw}}, show a floor plan and choose **Plan region** (beside **Scope box**, or type PLANREGION).
+2. Set the **Cut height**, **Top** (empty for the level's height), **Bottom** and **Depth below**. They start as the plan's own.
+3. Click the corners. Click the first one again, press {{key:Enter}} or double-click to close.
+
+Inside the outline the plan is cut and drawn at the region's heights; outside, at the plan's. To change a region, click its outline with the tool on: drag a corner or the middle square, type new heights, or {{ui:Delete region}} ({{key:Delete}}). {{ui:Copy to plans…}} adds the picked region (with none picked, all of them) to other levels' floor plans; the heights stay measured from each level's floor.
+
+The outlines show only while the tool is on. Print, PDF, DXF, DWG and sheets draw the plan with its regions and no outline. Where two regions overlap, the one drawn last wins, and the tool says so. Rooms, dimensions, grids and notes are not changed by a region. Regions are kept with the view in the file. A callout or linked copy shows its parent's; an own copy of a plan has its own. Ceiling plans take none. (In the lab.)
+
+**Try it: a high window.** On a level whose plan is cut at 1200 mm (3'-11"), place two windows in one wall with a **Sill** of 1600 mm (5'-3") and a height of 600 mm (2'-0"). The cut passes under both, so the wall is drawn unbroken. Choose **Plan region**, type 1800 mm (5'-11") under **Cut height**, then click four corners round one of the windows and the first corner again. That window now shows in the wall and the other does not.
+
+## Depth cueing in elevations and sections
+
+In an elevation or section, depth cueing draws what is further back paler, so that the nearer wall reads first.
+
+1. Click the graphics button beside an elevation or section in the project browser. It opens **Section / elevation graphics**.
+2. Tick {{ui:Depth cueing: draw what is further back paler}}.
+3. Set {{ui:Starts to fade at}}, {{ui:Faintest from}} and the {{ui:Faintest shade, percent of full}}, then click {{ui:Save the sheet}}. Clear the tick to draw every line in full again.
+
+Up to the first distance lines are full; from the second on they are at the faintest shade; in between they fade evenly. A section, or an elevation you placed, measures from its line; one of the four side elevations from the nearest face of the building. It shades the model's lines on screen, on sheets and in PDF; DXF and DWG give each faded line its gray as its color. Cut outlines, grids, level marks, notes, linked models and pictures stay as they are. Interior elevations have no depth cueing. (In the lab.)
 
 ## Turn a plan
 
@@ -70,7 +94,30 @@ In a turned view:
 - The {{ui:Horizontal}} and {{ui:Vertical}} choices of a dimension still measure along the project's X and Y. Use {{ui:Aligned}} for a distance along the page.
 - The crop region is always a box square with the page. If you change the turn after drawing it, the box keeps its middle and its size, so check what it takes in.
 
-The turn is saved in the file, copied by Duplicate, carried by a view template, and used when the plan is on a sheet or saved as PDF, DXF or DWG. A view template offers {{ui:As modeled}}, {{ui:North up}} and {{ui:Angle}}; pick a line and set true north in a plan's own settings. A callout turns as the plan it was made on. Sections and elevations are not turned, and one sheet cannot turn a view differently from its settings.
+The turn is saved in the file, copied by Duplicate, carried by a view template, and used when the plan is on a sheet or saved as PDF, DXF or DWG. A view template offers {{ui:As modeled}}, {{ui:North up}} and {{ui:Angle}}; pick a line and set true north in a plan's own settings. A callout turns as the plan it was made on. Sections and elevations are not turned in their view settings. To turn a view on one sheet only, see **Arrange a sheet of your own** below.
+
+## Scope boxes
+
+A scope box is a named box on the plan, such as **Wing A**. Plans, sections and elevations can take their crop from it, and grid lines and levels can be shown only inside it. Change the box once and everything that follows it changes.
+
+1. Under {{ui:Scope boxes}} in the project browser, choose {{ui:New scope box}} (or, with {{ui:Draw}} on, the {{ui:Scope box}} tool). Click one corner, then the opposite corner.
+2. Under {{ui:Scope boxes}} in the project browser, open the new box and give it a name. There you also set its width, depth and angle, its lowest and highest level, and tick the grid lines and levels that are shown only inside it.
+3. To crop a plan to the box, open the plan's view range and choose the box under {{ui:Crop from}}. {{ui:Its own crop region}} goes back to a crop of its own.
+4. Click the box's outline on the plan to pick it. Drag a corner to resize it, the middle to move it, or the handle above to turn it.
+5. To crop a section or an elevation to the box, click the graphics button beside it in the project browser and choose the box under {{ui:Crop from}}. The box's sides set the view's left and right, and its lowest and highest levels set its bottom and top (both on one level: that storey). How far the view looks stays the view's own. A section line that does not cross the box keeps its own crop, and the settings say so.
+6. A grid line can be set on its own too: pick it and choose the box under {{ui:Show in}} in {{ui:Properties}}.
+
+A grid line shown in a box stops at its edge, on the levels between the box's lowest and highest. In a section or elevation that crops from a box, grid lines and level marks shown in a box stop at it too; grid lines appear on its sheets and in the exports, not in the open section or elevation view. A plan turned to another angle than the box takes the upright rectangle around it, and so does a section or elevation that looks at the box at an angle (not yet checked on angled boxes or curved walls). Sheets, the PDF and the set's DWG and DXF export show these crops. Scope boxes are saved in the IFC file. (In the lab.)
+
+## Dependent views
+
+A dependent view is part of one plan, section or elevation: it keeps that view's scale, settings and annotations and follows them when they change. Only its crop region is its own. Use dependent views to put a large view on several sheets. For a worked example, see [Put one floor on several sheets](topic:split-a-floor-across-sheets).
+
+- Make one: press {{ui:Duplicate}} beside a plan in the project browser and choose {{ui:Dependent}}. It is listed under its parent.
+- Split a plan: press the split button beside it. Choose {{ui:A grid of equal parts}} and say how many parts across and down (for example 2 and 1), or choose {{ui:Scope boxes (one view for each ticked box)}}.
+- Where two parts of a grid split meet, both plans show a match line that names the other one, and names its sheet once it is placed on one. The whole plan shows the line with both names. Sheets, the PDF and the set's DWG and DXF export carry the match lines.
+- In a dependent view's settings you can draw its crop region (plans) or type it (sections and elevations), take it from a scope box, or choose {{ui:Make it a normal view}}.
+- Sections and elevations work the same way: {{ui:Duplicate}} and {{ui:Dependent}}, or the split button beside them, which cuts the view into equal parts along it, or makes one part for each ticked scope box. Their dependents are drawn on sheets (place them like any view); the parent view shows where they meet. (In the lab.)
 
 ## A level's ceiling plan
 
@@ -80,7 +127,7 @@ Every level has a reflected ceiling plan beside its floor plan: the plan seen fr
 2. The walls are cut at 2300 mm (about 7'-6"). What lies above that cut and under the level's height is drawn: ceilings with their grid and a height tag (`CLG 2438`), lights, beams. Doors, windows and what lies below the cut are left out.
 3. To make a ceiling, use {{ui:Ceiling}} as on the floor plan, then pick it and choose its **Pattern** in Properties. See [Rooms, floors, ceilings and roofs](topic:floors-and-roofs).
 4. To hang a light from it, place the item from the library while the ceiling plan is shown: it goes in **At the ceiling**. See [Place equipment and furniture from the library](topic:place-from-library).
-5. The slider button beside a ceiling plan sets its cut and top, scale, turn, categories, crop region and underlay, as for a floor plan. Ceiling plans take no view template.
+5. The slider button beside a ceiling plan sets its cut and top, scale, turn, categories, crop region and underlay, as for a floor plan. A ceiling plan takes a view template of its own kind (see **Templates for the other kinds of view** below).
 
 It is drawn the same way round as the floor plan (a reflected plan, not a mirror image). A ceiling lower than the cut is not drawn: lower the cut for that level's ceiling plan. Ceiling plans go on your own sheets like plans; the drawing set does not add them by itself.
 
@@ -96,6 +143,8 @@ A callout shows part of a plan larger, at its own scale, as a view of its own: a
 6. To rename it on the plan, double-click its tag with {{ui:Select}} and type the name there ({{key:Enter}} keeps it, {{key:Esc}} leaves it as it was; {{key:F2}} works too). A name another callout already has is refused.
 
 A callout shows what its view shows: the same cut, the same categories, a ceiling plan's ceilings. A callout of a callout works the same way. Put a callout on a sheet like a plan; its tag then says where it is (`1 / A-501`: the first view on sheet A-501). {{ui:Print}} in a callout prints just that area at its scale.
+
+**Section and elevation marks** say the same once their view is on a sheet: a section head reads its letter with `3 / A301` under it (the third view on sheet A301), and an elevation marker carries it beside its circle. The mark follows when the view moves to another sheet and drops the reference when the view is taken off. A view placed on several sheets shows the first of them. (In the lab.)
 
 Deleting a callout also deletes the callouts drawn inside it, and the lines and hatches drawn in them (you are asked first). If the level a callout is drawn on is deleted, the callout stays under **Missing** until you delete it, and the sheets it is on report it as missing.
 
@@ -138,12 +187,12 @@ In an elevation or a section the same control and banner are that view's own: le
 
 ### Halftone or see-through for some elements
 
-In a plan or a ceiling plan you can draw picked elements, or a whole category, in light gray (halftone) or fainter (see-through), for that view alone. The model and the other views do not change.
+In a plan, a ceiling plan, a section or an elevation you can draw picked elements, or a whole category, in light gray (halftone) or fainter (see-through), for that view alone. The model and the other views do not change.
 
-1. Pick the elements in the plan, right-click, and choose **Display in this view: Halftone**, **See-through** (you type a strength from 0, full, to 100, nothing) or **Back to normal**.
-2. For a category, open the view's settings (the slider button beside the plan) and, under **Display in this view**, tick **Halftone** or type a **See-through** strength beside the category. The line below says how many elements have a setting of their own; **Back to normal for all** clears them.
+1. In a plan, pick the elements, right-click, and choose **Display in this view: Halftone**, **See-through** (you type a strength from 0, full, to 100, nothing) or **Back to normal**. In a section or an elevation, right-click the element itself. You can also pick one element and set **This view** in Properties: **Normal**, **Halftone** or **See-through** with its strength.
+2. For a category, open the view's settings (the slider button beside the view's name) and, under **Display in this view**, tick **Halftone** or type a **See-through** strength beside the category. The line below says how many elements have a setting of their own; **Back to normal for all** clears them.
 
-An element's own setting wins over its category's, so a chair set to **Back to normal** draws in full even when furniture is see-through. A view template carries the category settings, not the picked elements. A ceiling plan takes no view template. Print, PDF and sheets draw the same (see-through prints as a lighter tint). A wall that is halftone or see-through is drawn flat, without its layers. Duplicate view keeps the settings. Sections and elevations do not have this yet.
+An element's own setting wins over its category's, so a chair set to **Back to normal** draws in full even when furniture is see-through. A view template carries the category settings, not the picked elements. A ceiling plan's template carries its category settings in the same way, and so does an elevation's or section's. Print, PDF and sheets draw the same (see-through prints as a lighter tint). In a plan a wall that is halftone or see-through is drawn flat, without its layers; a section keeps the layers, drawn in gray or fainter. Duplicate view keeps the settings. In a section or elevation an element with a setting takes no color of a color scheme. Linked models are not covered. A duplicated plan's own settings and callouts cannot be changed from the view yet.
 
 The 3D view has no Annotations only.
 
@@ -159,11 +208,40 @@ A plan, elevation or section can show **White model** or **Pastel by kind**, its
 4. Click a template in the browser to change, rename or delete it. Deleting one leaves its plans with its settings as their own.
 5. A template can also set the **Line style** (ruled or hand-drawn, see Pens per view) of the plans that use it. Leave it at **Each view's own** and each plan keeps its choice.
 
-## A plan on a sheet shows its own phase
+### Templates for the other kinds of view
 
-Select a plan, a reflected ceiling plan or a callout on the sheet in the sheet editor and set **Phase view** to Everything, Result of the work, What comes out or As surveyed. Each placed plan keeps its own choice, so one sheet can hold the existing plan, the demolition plan and the new-work plan side by side, and the printed sheet and its PDF draw each one as set. Walls of the phase to demolish print red and dashed, existing walls light grey and new walls heavy.
+Ceiling plans, elevations, sections and 3D views have templates too. Each kind has its own: a section template goes onto sections only.
 
-Tick **Other phases pale** and what the phase view would leave out is drawn as a thin grey outline instead of being left out. The choices are stored with the sheet and survive Save as IFC and open; an older BimCraft opens the sheet and ignores them. Not built yet: a phase view on a section, an elevation or a 3D view placed on a sheet, a control for it in the view template editor, pale phases in DWG export, linked models with their own phases, and more than the three phases.
+1. Set the view up the way you want it. Open its settings: the slider button beside a ceiling plan, elevation, section or 3D view in the browser (a saved 3D view also has the button in the {{ui:Views}} panel).
+2. Click {{ui:New template from this view}} and name it. The view follows the new template.
+3. In the settings of another view of the same kind, choose it under {{ui:View template}}, then {{ui:Follow the template}} or {{ui:Copy once}}. A following view shows the template's values: those settings are locked and marked "Set by the template" with its name. Copy once writes the values into the view and leaves it free.
+4. Click the template in the browser to change it: every view that follows it changes. {{ui:Apply to views…}} puts it on several views in one step.
+5. {{ui:Delete template}} asks what the following views keep: {{ui:Keep the template’s settings}}, or {{ui:Use each view’s own settings}} (what each had before it followed).
+
+A template also keeps a view's color and hide **filters** (see **Filters** in [Color elements by a property](topic:color-by-property)): save them in the template from the view's Filters list, and every view that follows it shows them, locked; {{ui:Copy once}} copies them into the view.
+
+What each kind carries:
+
+| Kind | Settings |
+|---|---|
+| Ceiling plan | cut, top, scale, detail, categories shown and their halftone or see-through, turn, underlay, line style, look |
+| Elevation | detail, scale, crop, depth cueing, category halftone or see-through, design options, phase view, line style, look |
+| Section | the same as an elevation, and whether cut elements take priority |
+| 3D view | look and time of day, phase view, exploded view, design options, point cloud crop box |
+
+A template with no crop, line style or look leaves each view its own. Elements you hid or set one by one, and the camera of a 3D view, always belong to the one view. A 3D view shows its template when you open it. Each of these steps is one {{ui:Undo}}. The templates are saved in the file and go into a project template.
+
+## Renovation phases in views
+
+The Phases section (under Quantities) marks elements as existing, to demolish or new. Its **Show** box then picks what you see: **Everything**, **The result (no demolition)**, **What comes out** or **As surveyed (existing and demolition)**. The plan, an open section or elevation and the 3D view all follow it.
+
+**Other phases** says what happens to the elements the chosen view leaves out: **Hide** them, or draw them **Pale** (a thin light grey line, no fill). Elements to demolish are drawn dashed. Two views always keep some pale lines as context, whichever you pick: **As surveyed** shows the new work pale, and **What comes out** shows what stays pale. Choosing a phase view does not undo what you have hidden or isolated, or a section box.
+
+### A plan, section or elevation on a sheet
+
+Select it in the sheet editor and set **Phase view**, and **Other phases pale** if you want it. Each placed view keeps its own choice, so one sheet can hold the existing plan, the demolition plan and the new-work plan side by side, and the printed sheet and its PDF draw each one as set. A section or elevation can also keep a phase view of its own, in its view settings. A view template carries the phase view for the plans that use it. A saved 3D view placed on a sheet is drawn with the phase view it was saved with. **Save as DWG or DXF** writes the phase view too: the other phases pale (thin gray outlines on layer `A-PALE`, no fill) and what comes out dashed in the demolition pen on layer `A-WALL-PHAS`, in plans, sections and elevations.
+
+The choices are stored in the model and survive Save as IFC and open; an older BimCraft opens the model and ignores them. Phases are drawn pale or dashed for walls, doors and windows in plans, and for every element in sections and elevations. Not covered: linked models with their own phases, and more than the three phases.
 
 ## Arrange a sheet of your own
 
@@ -172,6 +250,7 @@ A view drawn by hand (Line style) is drawn that way on the sheet and in its PDF.
 1. Click {{ui:New sheet}}. Type its number and title and choose the paper.
 2. Click {{ui:Add}} beside a plan, ceiling plan, callout, elevation, section or schedule. It lands in the middle of the sheet.
 3. Drag it where it goes. With it chosen, pick a **Scale**, or leave it on the plan's own scale (when the plan has one), else the scale that fits a third of the sheet. {{ui:Take off the sheet}} removes it.
+   - **Turn on this sheet (°)** turns this one placed view, with its crop, by the angle you type (counter-clockwise); the two arrow buttons turn it 90° at a time. The title, scale and scale bar stay level under it. Only this sheet changes: the view itself and the same view on other sheets stay as they are. Schedules are not turned. The PDF shows the turn, and so do the DWG or DXF files a [sheet set](topic:sheets) publishes for each sheet: the view is turned there too and its title stays level. A plan written in shared coordinates is left where the survey puts it. The one DWG or DXF of the whole drawing set is made from the model, not from your sheets, so it is not turned. (In the lab.)
 4. Click {{ui:Save the sheet}}. It is listed under **Sheets**; click it to change it later.
 5. {{ui:Download as PDF}} saves that sheet as one page.
 
@@ -242,6 +321,7 @@ When a set of sheets should line up as you leaf through them, save where the vie
 
 - Plans cut at your heights, with what is above the cut dashed and what you cleared left out.
 - A cropped plan veiled outside its region on screen and cut to it on paper, at the scale you gave it.
+- Plans that crop from a scope box, and dependent plans with their match lines.
 - A turned plan square on the screen, the sheet and the PDF, with its words readable.
 - A ceiling plan with the ceilings' grids and height tags, and the lights at the ceiling.
 - Callouts with their rectangle and tag on the plan, each opening at its own scale.
@@ -257,6 +337,6 @@ All of this is kept in the IFC file as property sets other programs leave alone:
 Other BIM programs call the cut a view range or cut plane, templates view templates or view settings, drafting lines detail lines, and hatch regions filled regions. The ideas are the same; the view settings do not travel to them.
 :::
 
-A plan can show the sun's ground shadow for a date and time: see [Sun shadows on plans and the sun path](topic:sun-shadows).
+A plan can show the sun's ground shadow for a date and time: see [Sun shadows and the sun path](topic:sun-shadows).
 
 A plan can show one option of each set of [design options](topic:design-options); the choice is in the view's properties and is kept with the view.

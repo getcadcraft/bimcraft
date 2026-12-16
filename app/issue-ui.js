@@ -7,12 +7,14 @@
  *
  *   mountIssues(host) → { render(), panel, history(), record(spec), changes(issueId) } | null
  *   host = { root, editor(), model(), index(), status(text, isError), download(name, data, type), fileName(), afterEdit(),
- *            select(keys), selection() → keys, openSheet(id), presetSheets() → [sheet id] | null }
+ *            select(keys), selection() → keys, openSheet(id), presetSheets() → [sheet id] | null,
+ *            ifc(), frame(), sheetsPdf(ids), grouping(), linked() (issue-package-ui.js) }
  */
 import { mountIssuePanel } from './issuelog/panel.js';
 import { readIssues, elementPrints, planFor, recordIssueOp, setHistoryOp, changesFor, sheetsNow, allPrints } from './issue-set.js';
 import { ModelWriter } from './model-write.js';
 import { sha256Hex } from './handover-docs.js';
+import { issuePackage } from './issue-package-ui.js';   // MW.888: the issue package (zip)
 import { t } from './i18n.js';
 import { readReceipts, receiptsForIssue, pagesOf } from './sheet-sets.js';   // MW.301
 
@@ -29,6 +31,7 @@ export function mountIssues(host) {
   const commit = (run, label) => { const e = ed(); if (!e) return false; e.modelChange(run, { label, verb: t('issues.verb') }); host.afterEdit?.(); return true; };
   const empty = { format: 'cadcraft-issues', version: 1, issues: [], records: [] };
 
+  const pkg = issuePackage(host);
   const panel = mountIssuePanel(box, {
     t: (k, v) => t(k, v), app: 'bimcraft', canSnapshot: true,
     cls: { button: 'btn-plot btn-sm-cc', input: 'bc-input', table: 'bc-table', muted: 'bc-muted', note: 'bc-sub' },
@@ -38,6 +41,7 @@ export function mountIssues(host) {
     preset: () => host.presetSheets?.() || null,
     presetPurpose: () => { const s = stage(); return s === 'submission' ? 'submission' : s === 'tender' ? 'tender' : s === 'working-drawings' ? 'construction' : s === 'concept' ? 'concept' : s === 'close-out' ? 'record' : ''; },
     issue: (spec) => record(spec),
+    pack: { label: t('pkg.tick'), note: t('pkg.tick.note'), row: t('pkg.row'), build: (id) => pkg.build(id) },
     changes: (id) => { const w = W(); return w ? changesFor(w, id, prints()) : null; },
     select: (guids) => host.select(keysOf(guids)),
     selection: () => guidsOf(host.selection()),
@@ -67,11 +71,14 @@ export function mountIssues(host) {
       snapshot = { name, bytes: data.length, sha256: await sha256Hex(data) };
       host.download(name, data, 'application/x-step');
     }
-    const issue = planFor(w, pr, { ...spec, stage: stage(), snapshot });
+    const issue = planFor(w, pr, { ...spec, stage: stage(), snapshot, allowEmpty: !!spec.package });
     commit(recordIssueOp(issue, pr), t('issues.undo.issue', { code: issue.code }));
     host.status(t('issues.issued', { code: issue.code, n: issue.sheets.length, revised: issue.sheets.filter((s) => s.state === 'revised').length }) + (issue.elements || !pr ? '' : ' ' + t('issues.noprints.kept')));
+    if (spec.package) {
+      try { await pkg.record(issue); } catch (err) { host.status(t('pkg.err.failed', { code: issue.code, why: err?.message || String(err) }), true); }
+    }
     return issue;
   }
   const render = () => { if (box.isConnected) panel.render(); };
-  return { render, panel, history: () => panel && readIssues(W()), record, changes: (id) => panel.changes(id), prints };
+  return { render, panel, pack: pkg, history: () => panel && readIssues(W()), record, changes: (id) => panel.changes(id), prints };
 }

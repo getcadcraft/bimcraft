@@ -101,4 +101,15 @@ This is a design aid, not an approval. Loads are the devices' planning figures u
 The cable has no drawn route and no shape in the model: it is a record with a length. Cable trays and conduits are drawn and checked for fill in the **Cables** tab.
 :::
 
+## Distribution systems and building demand
+
+The **Low-voltage calculation** add-on keeps the project's distribution systems and wire types and works out the building's demand. It has its own boards and circuits: to start from the circuits above, use **Exchange with other tools** in its tab, then **Read circuits from the model**. Its help, **Low-voltage calculation: getting started**, has the details.
+
+1. Switch on **Low-voltage calculation** and a rule pack (United States or United Kingdom) in {{ui:Settings}} › {{ui:Add-ons}}, and open the add-on's tab.
+2. Under **Electrical settings**, choose the pack and press **Fill from this rule pack**. This fills the distribution systems (voltage, phases, earthing) and wire types, and also sets the add-on's limits and demand factors. Edit them or add your own.
+3. Choose a system for the supply and for each board.
+4. Give each load a kind, then open **Building demand** (there is also a command of that name). It shows connected load, factor, clause and demand for each kind, for each board and for the building, and saves them as a CSV.
+
+The United States demand factors are from the 2017 edition of the National Electrical Code. The United Kingdom pack holds none: every load counts in full unless you type your own factor. One supply is taken, and a transformer between two systems is not calculated. This is an aid for an engineer to check, not an approval. In the lab.
+
 Each panel and its circuits also show as a tree in the Systems browser: see [Systems browser](topic:systems-browser).

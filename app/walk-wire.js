@@ -5,6 +5,7 @@
  * accessors for the variables init() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
 import { t } from './i18n.js';
+import { wheelMode, setWheelMode } from './walk-wheel.js';
 
 export function mountWalkWire(ctx) {
   const { ST, status, walkOpts, eyeShow, eyeBad, walkOff, walkOn, uw } = ctx;
@@ -24,6 +25,17 @@ export function mountWalkWire(ctx) {
     ST.viewer.settle();
     ST.viewer.applyWalk();
   });
+  // GH.3: what the mouse wheel does while walking (walk-wheel.js keeps the choice)
+  const wheelBtns = uw.bar.querySelectorAll('[data-walk-wheel]');
+  const wheelShow = () => { for (const b of wheelBtns) b.setAttribute('aria-pressed', String(b.dataset.walkWheel === wheelMode())); };
+  wheelShow();
+  for (const b of wheelBtns) b.addEventListener('click', () => {
+    setWheelMode(b.dataset.walkWheel);
+    if (ST.viewer?.walk) ST.viewer.walk.roll = 0;
+    wheelShow();
+    b.blur();   // the walking keys go on working
+    status(t(wheelMode() === 'zoom' ? 'walk.wheel.zoom.said' : 'walk.wheel.move.said'));
+  });
   uw.bar.querySelector('[data-walk-done]').addEventListener('click', () => { walkOff(); status(t('walk.off')); });
   // the on-screen walk pad (touch screens): held = the key held
   for (const b of uw.bar.querySelectorAll('[data-walk-key]')) {
@@ -35,5 +47,5 @@ export function mountWalkWire(ctx) {
     b.addEventListener('lostpointercapture', off);
     b.addEventListener('contextmenu', (e) => e.preventDefault());   // a long press on a pad button is not a right-click
   }
-  window.bimcraftWalk = { on: walkOn, off: walkOff, state: () => ST.viewer?.walk && { pos: ST.viewer.walk.pos.toArray(), o: { ...ST.viewer.walk.o } } };   // for tests
+  window.bimcraftWalk = { on: walkOn, off: walkOff, state: () => ST.viewer?.walk && { pos: ST.viewer.walk.pos.toArray(), o: { ...ST.viewer.walk.o }, fov: ST.viewer.camera.fov, wheel: wheelMode() } };   // for tests
 }

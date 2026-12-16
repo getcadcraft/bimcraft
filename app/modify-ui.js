@@ -14,15 +14,21 @@
  *                                          Enter. C = Copy (the originals stay).
  *   Scale       [data-mtool="scale"]      MW.612. Pick the elements, click the base point, then click a reference length (a second point) and a new
  *                                          length, or type a factor (2, 0.5, 50%) and press Enter; with the reference set, a typed length is the new
- *                                          length. Sizes of walls' thickness, doors, windows, columns and items stay. C = Copy.
+ *                                          length. Sizes of walls' thickness, doors, windows, columns and items stay. C = Copy. Picked notes,
+ *                                          dimensions, tags, drafting and pictures are scaled too (scale-extra.js); Shift+click adds or removes
+ *                                          one (a picture is picked this way or with a plain click); Select all = the whole floor plan. Tick boxes:
+ *                                          [data-scale-sizes] Scale sizes too, [data-scale-text] Scale text height.
  *   Mirror      [data-mtool="mirror"]      Shift+I. Pick the elements, click two points of the mirror line (Alt+click a wall to use it). Copy
  *                                          is ON; C mirrors the originals instead.
  *   Array       [data-mtool="array"]       A row (count and spacing, or the count over a picked total distance) or round a centre (count and
  *                                          angle to fill): plain copies.
  *   Pin / Unpin / Unpin all                act on what is picked, any element (pin.js); [data-mod-pin], and the Modify menu [data-mod-run].
+ * In the 3D view (MW.481, MW.819): after Move's base point Right / Left / Up hold the x / y / z axis (pick3d-axis.js; z moves the height
+ * settings, model-raise.js), and resting on a snap point tracks from it (bim-track.js) for every command that picks points there.
  * Each is ONE model change (model-modify.js / model-xform.js: undo, and Studio Live carry it). Test hook: window.bimcraftModify.
  */
 import { pageStep } from './plan-turn.js';   // MW.246
+import { mountNudge } from './nudge-ui.js';   // MW.651: arrow keys nudge the pick
 import { ModelWriter } from './model-write.js';
 import { readWalls } from './model-walls.js';
 import { movables, alignMoves, distributeMoves, moveElements } from './model-modify.js';
@@ -33,10 +39,17 @@ import { xformElements, arrayElements } from './model-xform.js';
 import { snapPoint } from './model-tools.js';   // 0.12.2 FX.718: the 3D pointer snaps too
 import { rotation, reflection, scaling, linearCopies, linearFit, radialCopies, angleBetween, snapStep } from './xform.js';
 import { setPinned, unpinAll, pinnedGuidsIn } from './pin.js';
+import { classifyScale, extraCount, leftWords } from './scale-extra.js';   // MW.612: what Scale takes besides the elements
+import { readPictures } from './model-picture.js';
+import { hit as pictureHit, corners as pictureCorners } from './picture.js';
+import { AXIS_OF_KEY, AXIS_KIND, alongAxis, onAxis, typedAlong, dashes } from './pick3d-axis.js';   // MW.819
+import { heightless, elementName } from './model-raise.js';
+import { kindWord } from './model-xform.js';
+import { makeTracker } from './bim-track.js';
 
 export function mountModify(modelUi) {
   const R = { base: null, hover: null, copy: false, side: 'left', to: 'selection', axis: 'h', mode: 'gaps',
-    centre: null, ref: null, p1: null, mcopy: true, amode: 'linear', acount: 4, aspac: '', afill: 360, afit: false, rangle: '' };
+    centre: null, ref: null, p1: null, axis: null, hs: 0, pics: new Set(), sizes: false, textH: false, mcopy: true, amode: 'linear', acount: 4, aspac: '', afill: 360, afit: false, rangle: '' };
   let A = null;
   const t = (...a) => A.t(...a);
   const L = (mm) => fmtLen(mm, A.S.units);
@@ -46,9 +59,10 @@ export function mountModify(modelUi) {
     refresh3d();
     const sel = selected().length + gridSel().length, tool = A.S.tool;
     if (tool === 'rotate') { hint(!selected().length ? 'model.hint.rotate' : !R.centre ? 'model.hint.rotate1' : !R.ref ? 'model.hint.rotate2' : 'model.hint.rotate3'); return; }
-    if (tool === 'scale') { hint(!selected().length ? 'model.hint.scale' : !R.centre ? 'model.hint.scale1' : !R.ref ? 'model.hint.scale2' : 'model.hint.scale3'); return; }
+    if (tool === 'scale') { hint(!R.centre && !hasScalePick() ? 'model.hint.scale' : !R.centre ? 'model.hint.scale1' : !R.ref ? 'model.hint.scale2' : 'model.hint.scale3'); return; }
     if (tool === 'mirror') { hint(!selected().length ? 'model.hint.mirror' : !R.p1 ? 'model.hint.mirror1' : 'model.hint.mirror2'); return; }
     if (tool === 'array') { hint(!selected().length ? 'model.hint.array' : R.amode === 'radial' ? 'model.hint.arrayr' : !R.base ? 'model.hint.array1' : 'model.hint.array2'); return; }
+    if (tool === 'move' && sel && R.base && R.on3d) { const h = A.root.querySelector('[data-model-hint]'); if (h) h.textContent = t('model.hint.move2') + ' ' + t('model.hint.move2axis'); return; }
     hint(tool === 'move' ? (!sel ? 'model.hint.move' : R.base ? 'model.hint.move2' : 'model.hint.move1') : tool === 'align' ? (R.to === 'point' ? 'model.hint.alignpt' : 'model.hint.align') : 'model.hint.distribute');
   };
 
@@ -71,7 +85,7 @@ export function mountModify(modelUi) {
     for (const e of readLineElements(w, A.S.level)) {
       if (e.edgeOnly || ['wall', 'railing', 'grid'].includes(e.kind)) continue;   // walls and railings are in movables
       const hit = [e.id, ...(e.parts || [])].find((i) => order.has(kb + i));
-      if (hit === undefined) continue;
+      if (hit === undefined || base.some((b) => b.guid === e.guid)) continue;   // FX.1082: a run is in movables now
       const xs = e.pts.map((p) => p[0]), ys = e.pts.map((p) => p[1]), h = (e.t || 0) / 2, flat = Math.max(...ys) - Math.min(...ys) < 1, up = Math.max(...xs) - Math.min(...xs) < 1;
       more.push({ kind: 'line', guid: e.guid, el: e, at: order.get(kb + hit), box: { minX: Math.min(...xs) - (flat ? 0 : h), minY: Math.min(...ys) - (up ? 0 : h), maxX: Math.max(...xs) + (flat ? 0 : h), maxY: Math.max(...ys) + (up ? 0 : h) } });
     }
@@ -87,13 +101,28 @@ export function mountModify(modelUi) {
     A.commit(copy ? withShapeCopies(moveElements(moves, { copy }), moves) : moveElements(moves, { copy }), { label: label(moves.length), verb: t(verb) });   // walls-shape-10 (WT.6): a copied wall keeps its shape and wall openings
     return true;
   }
+  /** d = [dx, dy] on the plan, or [0, 0, dz] up and down (MW.819). */
   function moveBy(d) {
-    const sel = selected(), gs = gridSel();
+    const sel = selected(), gs = gridSel(), dz = d[2] || 0;
     if (!sel.length && !gs.length) { A.host.status(t('model.move.pick'), true); return false; }
-    if (!(Math.abs(d[0]) + Math.abs(d[1]) > 0)) { A.host.status(t('model.move.zero'), true); return false; }
-    if (gs.length && !sel.length) { window.bimcraftGrids.moveAxes(d, R.copy); R.base = null; hintNow(); return true; }
+    if (!(Math.abs(d[0]) + Math.abs(d[1]) + Math.abs(dz) > 0)) { A.host.status(t('model.move.zero'), true); return false; }
+    if (dz) return raiseBy(sel, gs, dz);
+    if (gs.length && !sel.length) { window.bimcraftGrids.moveAxes(d, R.copy); dropBase(); hintNow(); return true; }
     const ok = run(sel.map((e) => ({ guid: e.guid, dx: d[0], dy: d[1] })), R.copy, R.copy ? 'model.verb.copied' : 'model.verb.moved');
-    R.base = null; hintNow();
+    dropBase(); hintNow();
+    return ok;
+  }
+  const dropBase = () => { R.base = null; R.axis = null; R.hs = 0; };
+  /** MW.819: up or down. What has no height setting stays where it is and the status line names it. */
+  function raiseBy(sel, gs, dz) {
+    const ed = A.ed(), w = new ModelWriter(ed.W, ed.api, ed.mid), stay = heightless(w, sel);
+    const names = [...stay.map((e) => elementName(w, e.guid) || kindWord(e.kind)), ...gs.map((g) => t('model.move.gridname', { tag: g.tag || '' }).trim())];
+    const list = names.length > 3 ? t('model.nudge.more', { names: names.slice(0, 3).join(', '), n: names.length - 3 }) : names.join(', ');
+    const go = sel.filter((e) => !stay.includes(e));
+    if (!go.length) { A.host.status(t('model.move.noheight', { names: list }), true); return false; }
+    const ok = run(go.map((e) => ({ guid: e.guid, dx: 0, dy: 0, dz })), R.copy, R.copy ? 'model.verb.copied' : 'model.verb.moved');
+    dropBase(); hintNow();
+    if (ok && names.length) A.host.status(t('model.move.left', { names: list }), true);
     return ok;
   }
   function align(point = null) {
@@ -127,17 +156,69 @@ export function mountModify(modelUi) {
     R.centre = null; R.ref = null; hintNow();
     return ok;
   }
+  /** Is the pick everything the 3D view shows (Select all)? Then Scale takes the whole floor plan. */
+  function wholePicked() {
+    const v = A.host.viewer(), sel = v?.selection;
+    if (!sel || sel.size < 2 || typeof v.shownKeys !== 'function') return false;
+    for (const k of v.shownKeys()) if (!sel.has(k)) return false;
+    return true;
+  }
+  /** MW.612: what Scale works on: { els (elements), extra (notes, drafting, tags, pictures, lines, grids; what stays, by name) }. */
+  function scalePick() {
+    const ed = A?.ed();
+    if (!ed) return { els: [], extra: null, n: 0 };
+    const all = selected(), els = all.filter((e) => e.kind !== 'picture' && !(R.copy && (e.kind === 'tree' || e.kind === 'equipment')));
+    const w = new ModelWriter(ed.W, ed.api, ed.mid), kb = A.kb();
+    const ids = [...(A.host.viewer()?.selection || [])].map((k) => k - kb).filter((id) => id > 0);
+    const extra = classifyScale(w, { ids, level: A.S.level, whole: wholePicked(), pictures: [...R.pics, ...all.filter((e) => e.kind === 'picture').map((e) => e.guid)], elements: els, copy: R.copy });
+    if (R.copy && all.some((e) => e.kind === 'tree')) extra.left.push(t('model.scale.left.treecopy'));
+    if (R.copy && all.some((e) => e.kind === 'equipment')) extra.left.push(t('model.scale.left.eqcopy'));
+    for (const g of gridSel()) if (!R.copy && g.tag && !extra.grids.includes(g.tag)) { extra.grids.push(g.tag); extra.gridStorey ||= w.guidOf(A.S.level); }
+    return { els, extra, n: els.length + extraCount(extra) };
+  }
+  const hasScalePick = () => selected().length > 0 || R.pics.size > 0 || gridSel().length > 0 || scalePick().n > 0;
+  /** A picture on this level under the plan point (the one drawn last wins). */
+  function pictureAt(p) {
+    const ed = A.ed();
+    if (!ed || !p) return null;
+    const list = readPictures(new ModelWriter(ed.W, ed.api, ed.mid)).filter((x) => x.storey === A.S.level && !x.hidden && x.plane !== 'vertical' && pictureHit(x, p));
+    return list.length ? list[list.length - 1] : null;
+  }
+  /** A click of the Scale tool that picks: an element, a note or a drafting item under the pointer, else a picture. Shift / Ctrl adds or removes. */
+  function scalePickClick(p, e) {
+    const k = e && e.clientX !== undefined ? A.pv().hit(e.clientX, e.clientY) : null, add = !!(e?.shiftKey || e?.ctrlKey || e?.metaKey);
+    const cur = new Set(A.host.viewer()?.selection || []);
+    if (k !== null && k !== undefined) {
+      if (!add) { cur.clear(); R.pics.clear(); cur.add(k); } else if (cur.has(k)) cur.delete(k); else cur.add(k);
+    } else {
+      const pic = pictureAt(p);
+      if (!pic) { A.host.status(t('model.scale.pick'), true); return; }
+      if (!add) { cur.clear(); R.pics.clear(); R.pics.add(pic.guid); } else if (R.pics.has(pic.guid)) R.pics.delete(pic.guid); else R.pics.add(pic.guid);
+      A.host.status(t(R.pics.has(pic.guid) ? 'model.scale.picadded' : 'model.scale.picremoved', { name: pic.name }));
+    }
+    A.host.select([...cur]); hintNow(); A.drawOverlay();
+  }
   /** MW.612: Scale the picked elements by k about the base point. Walls (with their doors and windows), floors, columns, beams and the rest go to their scaled places; the sizes of sections stay. */
   function scaleBy(k) {
-    const sel = selected();
-    if (!sel.length) { A.host.status(t('model.scale.pick'), true); return false; }
+    const { els, extra, n } = scalePick();
+    if (!n) { A.host.status(extra?.left.length ? t('model.scale.left', { what: leftWords(extra.left) }) : t('model.scale.pick'), true); return false; }
     if (!R.centre) { A.host.status(t('model.scale.base'), true); return false; }
     let f;
     try { f = scaling(R.centre, k); } catch (e) { A.host.status(t(e.key || 'model.scale.err.factor'), true); return false; }
-    let ok = false;
-    try { ok = doXform(sel, f, R.copy, R.copy ? 'model.verb.copied' : 'model.verb.scaled'); } catch (e) { A.host.status(t(e.key || 'model.scale.err.factor'), true); return false; }
-    R.centre = null; R.ref = null; hintNow();
-    return ok;
+    const guids = els.map((e) => e.guid), report = {};
+    try {
+      const o = xformElements(guids, f, { copy: R.copy, extra, sizes: R.sizes, textHeight: R.textH, report });
+      A.commit(R.copy ? withShapeCopies(o, guids.map((guid) => ({ guid }))) : o, { label: label(n), verb: t(R.copy ? 'model.verb.copied' : 'model.verb.scaled') });
+    } catch (e) { A.host.status(t(e.key || 'model.scale.err.factor', e.fill), true); return false; }
+    R.centre = null; R.ref = null; R.pics.clear(); hintNow();
+    const said = [];
+    if (report.left?.length) said.push(t('model.scale.left', { what: leftWords([...extra.left, ...report.left]) }));
+    else if (extra.left.length) said.push(t('model.scale.left', { what: leftWords(extra.left) }));
+    if (report.capped) said.push(t('model.scale.capped', { n: report.capped }));
+    if (report.kept) said.push(t('model.scale.kept', { n: report.kept }));
+    if (report.spacing) said.push(t('model.scale.spacing'));
+    if (said.length) A.host.status(said.join(' '));
+    return true;
   }
   /** The factor the pointer gives: its distance from the base over the reference length. null before the reference is set. */
   const scaleFactor = (h = R.hover) => {
@@ -154,7 +235,7 @@ export function mountModify(modelUi) {
   }
   /** A typed value: a factor, or (with the reference set) the new length of the reference. */
   function scaleTyped(text) {
-    if (!R.centre) { A.host.status(t(selected().length ? 'model.scale.base' : 'model.scale.pick'), true); return false; }
+    if (!R.centre) { A.host.status(t(hasScalePick() ? 'model.scale.base' : 'model.scale.pick'), true); return false; }
     if (R.ref) {
       const v = parseTyped(String(text ?? ''), A.S.units), d0 = Math.hypot(R.ref[0] - R.centre[0], R.ref[1] - R.centre[1]);
       const len = v && Number.isFinite(v.len) ? v.len : null;
@@ -292,6 +373,31 @@ export function mountModify(modelUi) {
     tag3d.hidden = false; tag3d.textContent = text; tag3d.style.left = (e.clientX + 14) + 'px'; tag3d.style.top = (e.clientY + 16) + 'px';
   }
   let last3d = null;   // the last pointer event over the 3D view
+  /** MW.819: the tracked points (small crosses), the dashed lines the pointer is lined up on and the distance along one. */
+  function guides3d() {
+    const out = { dashed: [], label: '' };
+    if (!TK.on || !TOOLS3D.includes(A.S.tool)) return out;
+    for (const a of TK.acquired) out.dashed.push([a[0] - 100, a[1], a[0] + 100, a[1]], [a[0], a[1] - 100, a[0], a[1] + 100]);
+    const h = TK.hit;
+    if (!h) return out;
+    for (const r of h.rays) {
+      const d = Math.hypot(h.p[0] - r.from[0], h.p[1] - r.from[1]) + 1000;
+      out.dashed.push(...dashes(r.from, [r.from[0] + Math.cos(r.ang) * d, r.from[1] + Math.sin(r.ang) * d]));
+    }
+    if (h.kind === 'one') { let deg = Math.round(h.ang * 180 / Math.PI) % 360; if (deg < 0) deg += 360; out.label = t('model.otrack.hud', { d: L(h.d), a: deg }); }
+    return out;
+  }
+  /** MW.819: the held axis in the drawing tools' colour, and for up / down the picked elements' outlines at the new height. */
+  function axis3d() {
+    if (!R.axis || !R.base || A.S.tool !== 'move') return {};
+    const z = baseZ(), base = [R.base[0], R.base[1], z], reach = Math.max(Math.abs(R.hs) + 1000, 3000);
+    const css = getComputedStyle(A.root).getPropertyValue({ x: '--layer-red', y: '--layer-green', z: '--layer-blue' }[R.axis]).trim();
+    const color = css || { x: '#c1121f', y: '#2a7f3f', z: '#1f5fbf' }[R.axis];
+    const lines3 = [];
+    if (R.axis === 'z' && R.hs) for (const e of selected()) { const b = e.box, c = [[b.minX, b.minY], [b.maxX, b.minY], [b.maxX, b.maxY], [b.minX, b.maxY]]; for (let i = 0; i < 4; i++) lines3.push([...c[i], z + R.hs, ...c[(i + 1) % 4], z + R.hs]); }
+    if (R.hs) lines3.push([...base, ...onAxis(base, R.axis, R.hs)]);
+    return { axis: { seg: [...onAxis(base, R.axis, -reach), ...onAxis(base, R.axis, reach)], color }, lines3 };
+  }
   /** Draw what the command shows on the plan (its points, lines, the turned or mirrored outlines, the snap marker) on the pick plane of the 3D view. */
   function refresh3d() {
     if (!R.on3d || typeof A.host.overlay3d !== 'function' || !overlayFn) return;
@@ -299,16 +405,68 @@ export function mountModify(modelUi) {
     try { overlayFn(o); } catch (e) { return; }
     const marks = o.points.map((q) => [q[0], q[1], 60]);
     if (o.snap) marks.push([o.snap.p[0], o.snap.p[1], 130]);
-    A.host.overlay3d(A.level()?.elevation ?? 0, { lines: o.lines, dashed: o.dashed, marks });
-    const name = o.snap ? t('snap.kind.' + o.snap.kind) : '';
-    showTag([name, o.hud?.text].filter(Boolean).join('  '), last3d);
+    const extra = guides3d(o);
+    A.host.overlay3d(baseZ(), { lines: o.lines, dashed: [...o.dashed, ...extra.dashed], marks, ...axis3d() });
+    const name = o.snap && o.snap.kind !== 'track' ? t('snap.kind.' + o.snap.kind) : '';
+    const held = R.axis && R.base && A.S.tool === 'move' ? t('m3d.tip.locked_on', { tip: t('m3d.tip.axis_' + R.axis) }) : '';
+    showTag([held, name, extra.label, held && R.axis === 'z' ? L(R.hs) : o.hud?.text].filter(Boolean).join('  '), last3d);   // up / down: the height, not the plan length (0)
   }
+  // MW.819: object snap tracking in the 3D view (bim-track.js, as on the plan): rest on a snap point, then line up with it along x or y. Off when
+  // Tracking was switched off (the model bar's button)
+  const trackOn = () => { try { return localStorage.getItem('bimcraft.otrack') !== '0'; } catch { return true; } };
+  const TK = makeTracker({ on: true, redraw: () => refresh3d() });
+  const snapTracked = (p, e) => { TK.set(trackOn()); return TK.snap(p, snap3dRes(p), { from: R.base || R.centre || R.p1, tol: 250, shift: !!e?.shiftKey }); };
+  const baseZ = () => A.level()?.elevation ?? 0;
+  /** MW.819: the point of the held axis the pointer means: { p: [x, y], s (signed mm from the base), snap } or { err }. p0 = the plane point, may be null. */
+  function axisPick(p0, e) {
+    const axis = R.axis, base = [R.base[0], R.base[1], baseZ()];
+    const res = p0 && axis !== 'z' ? snapTracked(p0, e) : null;
+    let s = null, hit = null;
+    if (res && res.kind !== 'free') { s = res.p[axis === 'x' ? 0 : 1] - base[axis === 'x' ? 0 : 1]; hit = res; }
+    else { const v = A.host.view3d?.(); if (v && e && e.clientX !== undefined) s = alongAxis(v.ray(e), base, axis); }
+    if (s === null) return { err: true };
+    s = Math.round(s);
+    const q = onAxis(base, axis, s);
+    return { p: [q[0], q[1]], s, snap: hit };
+  }
+  /** A plan point while an axis is held: kept on that line through the base point. */
+  const onHeld = (q) => (!R.axis || !R.base || R.axis === 'z' ? q : R.axis === 'x' ? [q[0], R.base[1]] : [R.base[0], q[1]]);
+  function sayAxis(s) { A.host.status(t('m3d.tip.locked_on', { tip: t('m3d.tip.axis_' + R.axis) }) + '  ' + L(s) + (R.copy ? '  ' + t('model.move.copy') : '')); }
+  /** An arrow key with Move's base point set: hold that axis, or let go when it is held already. */
+  function holdAxis(axis) {
+    R.axis = R.axis === axis ? null : axis; R.hs = 0;
+    if (R.axis) { R.hover = [R.base[0], R.base[1]]; R.snapRes = null; if (lastMove) { const q = axisPick(null, lastMove); if (!q.err) { R.hover = q.p; R.hs = q.s; } } }
+    A.host.status(t(R.axis ? 'model.move.axis.' + R.axis : 'model.move.axis.off'));
+    refresh3d(); A.drawOverlay();
+  }
+  let lastMove = null;   // the last pointer move over the 3D view (a key press needs the pointer's ray)
+  window.addEventListener('keydown', (e) => {
+    const axis = AXIS_OF_KEY[e.key], digit = !!R.axis && /^[0-9.\-]$/.test(e.key);
+    if ((!axis && !digit) || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || (axis && e.shiftKey) || e.isComposing) return;
+    if (!A.S.on || A.S.tool !== 'move' || !R.base || !R.on3d || document.querySelector('dialog[open]')) return;
+    const typed = A.root.querySelector('[data-model-typed]');
+    if (e.target === typed ? digit || typed.value !== '' : e.target.closest?.('input, textarea, select, [contenteditable="true"], [role="menu"], [role="menubar"], [role="tablist"], [role="listbox"], [role="slider"], [data-help-panel]')) return;   // i18n-ignore: CSS selectors
+    if (digit && !typed) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    // with an axis held a number goes to the distance box in every layout (the panel layouts do not send it there themselves)
+    if (digit) { typed.focus(); typed.value += e.key; return; }
+    holdAxis(axis);
+  }, true);
+
   /** MW.481: the one point pick of the 3D view for Move, Rotate, Mirror and Array: the pointer on the level plane, its snap (marker and name), Shift+click picks an element. */
   const in3d = {
     move(p0, e) {
       last3d = e || last3d;
+      if (e && e.type !== 'pointerleave') lastMove = e;
+      if (A.S.tool === 'move' && R.axis && R.base && e?.type !== 'pointerleave') {   // MW.819: the held axis
+        const q = axisPick(p0, e);
+        if (q.err) { A.host.status(t('model.move.axis.end'), true); return; }
+        R.hover = q.p; R.hs = q.s; R.snapRes = q.snap ? { ...q.snap, p: q.p } : null; R.shift = !!e?.shiftKey;
+        sayAxis(q.s); refresh3d();
+        return;
+      }
       if (!p0) { showTag('', null); return; }
-      const r = snap3dRes(p0), p = r.p;
+      const r = snapTracked(p0, e), p = r.p;
       R.hover = [Math.round(p[0]), Math.round(p[1])];
       R.snapRes = { ...r, p: R.hover }; R.shift = !!e?.shiftKey;
       const tool = A.S.tool;
@@ -319,14 +477,21 @@ export function mountModify(modelUi) {
     click(p, e) {
       last3d = e || last3d;
       const tool = A.S.tool;
-      if (!p || !selected().length || e.shiftKey || e.ctrlKey || e.metaKey) { pick3d(e); hintNow(); return; }
-      const p1 = snap3dRes(p).p, q = [Math.round(p1[0]), Math.round(p1[1])];
+      if (tool === 'move' && R.axis && R.base && !(e.shiftKey || e.ctrlKey || e.metaKey)) { clickAxis(p, e); return; }
+      if (!p || !(tool === 'scale' ? hasScalePick() : selected().length) || e.shiftKey || e.ctrlKey || e.metaKey) { pick3d(e); hintNow(); return; }
+      const p1 = snapTracked(p, e).p, q = [Math.round(p1[0]), Math.round(p1[1])];
       R.shift = !!e.shiftKey; R.hover = q;
       step(tool, q);
     },
     /** a click that misses the plane: the view runs level with the floor */
-    refuse(why, e) { last3d = e || last3d; if (selected().length && A.S.tool !== 'move') A.host.status(t('model.pick3d.err.' + (why === 'behind' ? 'behind' : 'level')), true); },
+    refuse(why, e) { last3d = e || last3d; if (A.S.tool === 'move' && R.axis && R.base) { clickAxis(null, e); return; } if (selected().length && A.S.tool !== 'move') A.host.status(t('model.pick3d.err.' + (why === 'behind' ? 'behind' : 'level')), true); },
   };
+  /** The second point on the held axis (a view level with the floor gives no plane point but does give a height). */
+  function clickAxis(p0, e) {
+    const q = axisPick(p0, e);
+    if (q.err) { A.host.status(t('model.move.axis.end'), true); return; }
+    moveBy(R.axis === 'z' ? [0, 0, q.s] : [q.p[0] - R.base[0], q.p[1] - R.base[1]]);
+  }
   function sync3d(name) {
     if (typeof A.host.pointer3d !== 'function') return;
     const on = TOOLS3D.includes(name);
@@ -354,6 +519,9 @@ export function mountModify(modelUi) {
     // Scale: the factor box and its button (MW.612)
     const sf = q('[data-scale-factor]');
     if (sf && !sf.dataset.bound) { sf.dataset.bound = '1'; sf.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); scaleTyped(sf.value); } }); }
+    for (const [sel, key] of [['[data-scale-sizes]', 'sizes'], ['[data-scale-text]', 'textH']]) {
+      const c = q(sel); if (c && !c.dataset.bound) { c.dataset.bound = '1'; c.checked = R[key]; c.addEventListener('change', () => { R[key] = c.checked; if (key === 'sizes' && R[key]) A.host.status(t('model.scale.sizes.on')); }); }
+    }
     const sb = q('[data-scale-apply]');
     if (sb && !sb.dataset.bound) { sb.dataset.bound = '1'; sb.addEventListener('click', () => scaleTyped(sf ? sf.value : '')); }
     // Array: type, count, spacing, fill, fit
@@ -429,7 +597,9 @@ export function mountModify(modelUi) {
   function step(tool, q) {
     if (tool === 'move') {
       if (!R.base) { R.base = q; hintNow(); return; }
-      moveBy([q[0] - R.base[0], q[1] - R.base[1]]);
+      if (R.axis === 'z') { A.host.status(t('model.move.plan.z'), true); return; }
+      const p = onHeld(q);
+      moveBy([p[0] - R.base[0], p[1] - R.base[1]]);
     } else if (tool === 'rotate') {
       if (!R.centre) { R.centre = q; hintNow(); A.drawOverlay(); return; }
       if (!R.ref) { if (Math.hypot(q[0] - R.centre[0], q[1] - R.centre[1]) < 1) { A.host.status(t('model.rotate.err.ref'), true); return; } R.ref = q; hintNow(); A.drawOverlay(); return; }
@@ -472,8 +642,13 @@ export function mountModify(modelUi) {
       }
       if (name !== 'move') return text === undefined ? false : false;
       if (text === undefined) return true;   // the tool takes typed values: the field stays
-      const v = parseTyped(text, A.S.units);
+      const minus = R.axis && R.base && /^\s*-/.test(text);
+      const v = parseTyped(minus ? String(text).replace(/^\s*-/, '') : text, A.S.units);
       if (!v) { A.host.status(t('model.err.typed'), true); return false; }
+      if (R.axis && R.base && v.kind === 'len') {   // MW.819: a distance along the held axis
+        const s = typedAlong(minus ? -v.len : v.len, R.axis === 'z' ? 0 : R.hs, R.axis);
+        return moveBy(R.axis === 'x' ? [s, 0] : R.axis === 'y' ? [0, s] : [0, 0, s]);
+      }
       if (v.kind === 'rel') return moveBy(pageStep([v.dx, v.dy]));   // MW.246
       if (v.kind === 'polar') return moveBy(pageStep([v.len * Math.cos(v.angle * Math.PI / 180), v.len * Math.sin(v.angle * Math.PI / 180)]));
       if (v.kind === 'abs') { if (!R.base) { A.host.status(t('model.move.base'), true); return false; } return moveBy([v.x - R.base[0], v.y - R.base[1]]); }
@@ -486,6 +661,7 @@ export function mountModify(modelUi) {
       const tool = A.S.tool;
       R.hover = ['move', 'rotate', 'scale', 'mirror', 'array'].includes(tool) || R.to === 'point' ? snap(p, e) : null;
       R.shift = !!e?.shiftKey;
+      if (tool === 'move' && R.axis && R.base && R.hover) { R.hover = onHeld(R.hover); R.hs = R.axis === 'z' ? 0 : R.axis === 'x' ? R.hover[0] - R.base[0] : R.hover[1] - R.base[1]; }
       if (tool === 'rotate' && R.centre && R.ref) { const a = turnAngle(e); if (a !== null) A.host.status(t('model.rotate.angle.now', { a: Math.round(a * 100) / 100 }) + (R.copy ? '  ' + t('model.move.copy') : '')); }
       if (tool === 'scale' && R.centre && R.ref) { const k = scaleFactor(); if (k !== null) A.host.status(t('model.scale.factor.now', { k: Math.round(k * 1000) / 1000 }) + (R.copy ? '  ' + t('model.move.copy') : '')); }
     },
@@ -500,7 +676,10 @@ export function mountModify(modelUi) {
       if (tool === 'move') {
         if (!selected().length && !gridSel().length) { pickFirst(); return; }
         R.shift = !!e?.shiftKey; step(tool, snap(p, e));
-      } else if (tool === 'rotate' || tool === 'scale') {
+      } else if (tool === 'scale') {
+        if (!R.centre && (e?.shiftKey || e?.ctrlKey || e?.metaKey || !hasScalePick())) { scalePickClick(p, e); return; }
+        R.shift = !!e?.shiftKey; step(tool, snap(p, e));
+      } else if (tool === 'rotate') {
         if (!selected().length) { pickFirst(); return; }
         R.shift = !!e?.shiftKey; step(tool, snap(p, e));
       } else if (tool === 'mirror') {
@@ -521,6 +700,7 @@ export function mountModify(modelUi) {
       if (tool === 'mirror' && R.p1) { R.p1 = null; hintNow(); A.drawOverlay(); return true; }
       if (tool === 'array' && R.base) { R.base = null; hintNow(); A.drawOverlay(); return true; }
       if (tool !== 'move' || !R.base) return false;
+      if (R.axis) { holdAxis(R.axis); return true; }   // MW.819: Esc lets the axis go first
       R.base = null; hintNow(); return true;
     },
     key(e, low) {
@@ -532,16 +712,19 @@ export function mountModify(modelUi) {
         if (A.S.tool === 'move' || A.S.tool === 'rotate' || A.S.tool === 'scale') { toggleCopy('move'); return true; }
         if (A.S.tool === 'mirror') { toggleCopy('mirror'); return true; }
       }
-      if (A.S.tool === 'move' && e.key === 'Enter' && R.base && R.hover) return moveBy([R.hover[0] - R.base[0], R.hover[1] - R.base[1]]) || true;
+      if (A.S.tool === 'move' && e.key === 'Enter' && R.base && R.hover) return moveBy(R.axis === 'z' ? [0, 0, R.hs] : [R.hover[0] - R.base[0], R.hover[1] - R.base[1]]) || true;
       return false;
     },
     toolChanged(name) {
-      R.base = null; R.hover = null; R.centre = null; R.ref = null; R.p1 = null; sync3d(name);
+      R.base = null; R.hover = null; R.centre = null; R.ref = null; R.p1 = null; R.axis = null; R.hs = 0; TK.clear(); if (name !== 'scale') R.pics.clear(); sync3d(name);
       if (TOOLS.includes(name)) { bindRows(); hintNow(); }
     },
     overlay: (overlayFn = function (o) {
       const tool = A.S.tool;
       drawPins(o);
+      // MW.612: a picture picked for Scale is outlined (a picture has no selection mark of its own outside its tool)
+      const picked = tool === 'scale' && R.pics.size && A.ed() ? readPictures(new ModelWriter(A.ed().W, A.ed().api, A.ed().mid)).filter((x) => R.pics.has(x.guid)).map((x) => pictureCorners(x)) : [];
+      for (const c of picked) for (let i = 0; i < 4; i++) o.lines.push([c[i][0], c[i][1], c[(i + 1) % 4][0], c[(i + 1) % 4][1]]);
       if (R.snapRes && R.hover && TOOLS.includes(tool) && R.snapRes.kind !== 'free' && R.snapRes.p[0] === R.hover[0] && R.snapRes.p[1] === R.hover[1]) o.snap = R.snapRes;
       if (tool === 'rotate' && R.centre) {
         o.points.push(R.centre);
@@ -563,6 +746,7 @@ export function mountModify(modelUi) {
           if (k !== null && Math.abs(k - 1) > 1e-6 && k > 0) {
             const f = scaling(R.centre, k);
             for (const e of selected()) ghost(o, e.box, f.pt);
+            for (const c of picked) for (let i = 0; i < 4; i++) { const a = f.pt(c[i]), b = f.pt(c[(i + 1) % 4]); o.dashed.push([a[0], a[1], b[0], b[1]]); }
             if (R.hover) o.hud = { p: R.hover, text: '×' + Math.round(k * 1000) / 1000 + (R.copy ? '  ' + t('model.move.copy') : '') };   // i18n-ignore: unit mark
           }
         }
@@ -602,6 +786,7 @@ export function mountModify(modelUi) {
     picked() { R.pins = null; },
   });
   bindRows();
+  mountNudge(A, { selected, gridSel });   // MW.651: arrow keys nudge the pick (nudge-ui.js)
   // for tests and for the commands when Draw is off: the same actions without the pointer
   window.bimcraftModify = { pinState, state: R, in3d, sync3d, refresh3d, selected, moveBy, align, distribute, turn, scaleBy, mirrorAbout, applyArray, pinPicked, unpinEverything, run: runCmd, pickedAnyGuids, setCopy: (v) => { R.copy = !!v; bindRows(); } };
   return A;

@@ -7,6 +7,9 @@ import { validateAssembly, LAYER_FUNCTIONS, assertAssembliesEditable } from './w
 import { saveWallAssembly } from './model-ops.js';
 import { readMaterials, normalizeLayer, VENTILATION, materialBackground } from './project-materials.js';
 import { openMaterialLibrary } from './project-materials-ui.js';
+import { adoptMaterial } from './favourite-materials.js';   // MW.687
+import { offers, optionLabel, copyName } from './favourite-materials-ui.js';   // MW.687
+import { readPatterns } from './hatch-patterns.js';   // MW.687
 import { fmtLen, parseLen } from './model-units.js';
 import { takeoffFields } from './wall-type-takeoff-ui.js';   // 0.10 BK.40
 import { newTypeLod } from './new-policy.js';
@@ -72,10 +75,12 @@ export function mountWallAssemblies(modelUi) {
       delete layer.ventilation;
     }
     function draw() {
+      let patterns=[];try{patterns=readPatterns(W());}catch(e){/* a damaged record: the plain fill */}
+      const offered=offers(materials,patterns);   // MW.687: favourites first; one not in the project yet is copied in when chosen
       rows.replaceChildren(...recipe.layers.map((layer,i)=>{
         const kind=el('select',{'aria-label':mt('kind')+' '+(i+1),className:'bc-mb-select field-cc'},...['material','cavity'].map(k=>el('option',{value:k,selected:layer.kind===k},mt(k))));
         kind.addEventListener('change',()=>{if(kind.value==='cavity'){Object.assign(layer,{kind:'cavity',materialId:null,mat:'air',ventilation:'unspecified'});}else{selectMaterial(layer,materials[0]);}draw();});
-        const mat=el('select',{className:'bc-input','aria-label':t('material')+' '+(i+1)},...materials.map(m=>el('option',{value:m.id,selected:m.id===layer.materialId},m.name)),el('option',{value:'__new__'},mt('createFromPicker')));
+        const mat=el('select',{className:'bc-input','aria-label':t('material')+' '+(i+1)},...offered.map(o=>el('option',{value:o.material.id,selected:o.material.id===layer.materialId},optionLabel(o))),el('option',{value:'__new__'},mt('createFromPicker')));
         if(layer.kind==='material' && !materials.some(m=>m.id===layer.materialId)) mat.prepend(el('option',{value:layer.materialId,selected:true},mt('missing')+' '+layer.mat));
         mat.addEventListener('change',()=>{
           if(mat.value==='__new__') {
@@ -86,7 +91,12 @@ export function mountWallAssemblies(modelUi) {
               if(saved) selectMaterial(layer,saved);
               draw();
             },{createNew:true});
-          } else {selectMaterial(layer,materials.find(m=>m.id===mat.value));draw();}
+          } else {
+            const o=offered.find(o=>o.material.id===mat.value);
+            if(o.inProject){selectMaterial(layer,materials.find(m=>m.id===mat.value) || o.material);draw();return;}
+            mat.value=layer.materialId;let copied=null;
+            A.commit(ed=>{if(ed!==editor) throw new Error(A.t('assembly.changed'));const w=W(),r=w.run(w=>{copied=adoptMaterial(w,o.fav,copyName);return [];});queueMicrotask(()=>{if(!copied||!dlg.isConnected)return;materials=readMaterials(W(),recipe.layers);selectMaterial(layer,materials.find(m=>m.id===copied.id));draw();});return r;},{label:o.material.name,verb:A.t('model.verb.changed'),onError:e=>{error.textContent=e.message;}});
+          }
         });
         const vent=el('select',{'aria-label':mt('ventilation')+' '+(i+1),className:'bc-input'},...VENTILATION.map(v=>el('option',{value:v,selected:layer.ventilation===v},mt(v))));
         vent.addEventListener('change',()=>{layer.ventilation=vent.value;});

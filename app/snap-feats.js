@@ -59,6 +59,11 @@ export function featPoints(data, storey) {
       else { add(at(d.a0), 'end', 'arc'); add(at(d.a1), 'end', 'arc'); add(at((d.a0 + d.a1) / 2), 'mid', 'arc'); }
       continue;
     }
+    if (d.kind === 'spline') {   // MW.660: a spline snaps at its ends and at the points it passes through, not at every chord
+      const on = d.mode === 'through' ? d.ctl : d.closed ? [] : [d.pts[0], d.pts[d.pts.length - 1]];
+      for (const p of on) add(p, 'end', 'line');
+      continue;
+    }
     ring(d.pts, !!d.closed, 'line');
   }
   return out;

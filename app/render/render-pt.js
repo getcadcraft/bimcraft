@@ -27,6 +27,7 @@ import { QUALITY, SKIES, NIGHT, lookFor, farPlane, basis, lampCandela } from './
 import { material as libDef } from './materials.js';
 import { libTextures, imageTextureReady } from './three-mats.js';
 import { packScene, setCamera } from './pt-pack.js';
+import { equirectForThree } from './pt-sky.js';
 import { lutFor } from './session.js';
 import { cameraStops, whiteBalance } from './pt-camera.js';
 import { compose, isPlainMix } from './pt-mix.js';
@@ -137,11 +138,16 @@ export async function pathTraceStill(scene, settings, opts = {}) {
 /** Imported textures as 512 × 512 layers, rows bottom-up (three.js's flipY for images): Map look key → bytes. */
 export async function imagePixels(scene) {
   const out = new Map();
+  // MW.633: an item's baked normal and occlusion pictures too, under 'map:<id>' (data, not colour: bytes as they are)
+  const want = [];
   for (const it of scene.items) {
-    if (!it.look || !it.look.startsWith('img:') || out.has(it.look)) continue;
-    const im = scene.images && scene.images[it.look.slice(4)];
+    if (it.look && it.look.startsWith('img:') && !out.has(it.look)) { out.set(it.look, undefined); want.push([it.look, it.look.slice(4)]); }
+    if (it.maps && !(it.look || '').startsWith('mat:')) for (const id of [it.maps.normal, it.maps.occlusion]) if (id && !out.has('map:' + id)) { out.set('map:' + id, undefined); want.push(['map:' + id, id]); }
+  }
+  for (const [key, id] of want) {
+    const im = scene.images && scene.images[id];
     const tex = im ? await imageTextureReady(im) : null;
-    if (!tex || !tex.image) { out.set(it.look, null); continue; }
+    if (!tex || !tex.image) { out.set(key, null); continue; }
     const c = document.createElement('canvas');
     c.width = c.height = TEX_SIZE;
     const g = c.getContext('2d', { willReadFrequently: true });
@@ -149,7 +155,7 @@ export async function imagePixels(scene) {
     const d = g.getImageData(0, 0, TEX_SIZE, TEX_SIZE).data, px = new Uint8Array(TEX_SIZE * TEX_SIZE * 4), row = TEX_SIZE * 4;
     for (let y = 0; y < TEX_SIZE; y++) px.set(d.subarray((TEX_SIZE - 1 - y) * row, (TEX_SIZE - y) * row), y * row);
     for (let i = 3; i < px.length; i += 4) px[i] = 255;
-    out.set(it.look, px);
+    out.set(key, px);
     tex.dispose();
   }
   return out;
@@ -215,7 +221,7 @@ async function gpuTraceStill(scene, settings, { w, h, onProgress, signal, second
 }
 
 /** The pinned WebGL engine (three-gpu-pathtracer 0.0.26). */
-async function webglTraceStill(scene, settings, { w, h, onProgress, signal, seconds = 0 } = {}) {
+async function webglTraceStill(scene, settings, { w, h, onProgress, signal, seconds = 0, hdri = null, webglHdri = false } = {}) {
   const t0 = performance.now();
   const { WebGLPathTracer, ProceduralEquirectTexture, PhysicalSpotLight, ShapedAreaLight } = await lib();
   w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
@@ -257,7 +263,7 @@ async function webglTraceStill(scene, settings, { w, h, onProgress, signal, seco
     // the ground
     if (settings.ground) {
       const gl = scene.groundLook;   // see render-core.js: the adapter's own ground look, else the matte plane
-      const gm = new THREE.MeshStandardMaterial({ color: gl ? gl.color : sky.plain ? '#f4f4f2' : '#cbc6bb', roughness: gl ? gl.rough : 1, metalness: gl ? gl.metal : 0 });
+      const gm = new THREE.MeshStandardMaterial({ color: gl ? gl.color : sky.plain ? '#e2e2e0' : '#cbc6bb', roughness: gl ? gl.rough : 1, metalness: gl ? gl.metal : 0 });
       const ground = new THREE.Mesh(new THREE.CircleGeometry(R * 60, 96), gm);
       ground.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...up));
       const lift = (c[0] * up[0] + c[1] * up[1] + c[2] * up[2]) - (scene.groundAt ?? 0) + R * 1e-4;
@@ -278,8 +284,22 @@ async function webglTraceStill(scene, settings, { w, h, onProgress, signal, seco
     three.background = env;
     three.environmentIntensity = sky.plain ? 1.2 : 1.0;
     if (Math.abs(up[1]) < 0.9) { three.environmentRotation.set(Math.PI / 2, 0, 0); three.backgroundRotation.set(Math.PI / 2, 0, 0); }   // Z up
+    // 0.15 MW.422: a sky picture in place of the gradient, when the app asks for it here too (turned and resampled, so no rotation is set)
+    const picture = webglHdri && hdri && sky0.hdri;
+    if (picture) {
+      const tex = new THREE.DataTexture(equirectForThree(hdri, 1024, 512, up, ((settings.envRotation || 0) * Math.PI) / 180), 1024, 512, THREE.RGBAFormat, THREE.FloatType);
+      tex.mapping = THREE.EquirectangularReflectionMapping;
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.minFilter = tex.magFilter = THREE.LinearFilter;
+      tex.needsUpdate = true;
+      disposables.push(tex);
+      three.environment = tex;
+      three.background = tex;
+      three.environmentIntensity = Math.pow(2, settings.envExposure || 0);
+      three.environmentRotation.set(0, 0, 0); three.backgroundRotation.set(0, 0, 0);
+    }
     // the sun
-    if (scene.sun && !night && sky.sun > 0 && (scene.sun[0] * up[0] + scene.sun[1] * up[1] + scene.sun[2] * up[2]) > 0.02) {
+    if (!picture && scene.sun && !night && sky.sun > 0 && (scene.sun[0] * up[0] + scene.sun[1] * up[1] + scene.sun[2] * up[2]) > 0.02) {
       const sun = new THREE.DirectionalLight(sky.tint, sky.sun);
       sun.position.set(c[0] + scene.sun[0] * R * 4, c[1] + scene.sun[1] * R * 4, c[2] + scene.sun[2] * R * 4);
       sun.target.position.set(...c);
@@ -298,6 +318,7 @@ async function webglTraceStill(scene, settings, { w, h, onProgress, signal, seco
       } else {
         o = new ShapedAreaLight(col, I / Math.max(1e-4, L.size[0] * L.size[1]), L.size[0], L.size[1]);
         o.position.set(...L.p); o.lookAt(L.p[0] + L.dir[0], L.p[1] + L.dir[1], L.p[2] + L.dir[2]);
+        if (L.kind === 'disc') { o.isCircular = true; o.intensity = I / Math.max(1e-4, Math.PI * (L.size[0] / 2) ** 2); }   // as pt-pack.js: the lumens over the disc's area
       }
       three.add(o);
     }

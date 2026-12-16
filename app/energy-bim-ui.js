@@ -16,6 +16,7 @@ const Q = (s) => localizeQuantities(s, getDisplayUnits());
 import { t } from './i18n.js';
 import { INPUTS, gatherEnergy, uValues, loads, uOp, uOps, readRoomInputs, roomInputsOp, uFromR, R_IP, R_LIMITS, elementsCsv, degreeDaysCsv } from './energy-bim.js';
 import { siteOf } from './daylight-bim-sky.js';
+import { gatherRooms } from './daylight-bim.js';
 import { val } from './ifc-util.js';
 import { ModelWriter } from './model-write.js';
 import { SKY, autoSun } from './daylight-bim-sky-ui.js';
@@ -24,7 +25,7 @@ import { scaleBy } from './scale-color.js';
 const KEY = 'bimcraft.energy';
 const LIM = { ti: [5, 35], te: [-50, 25], tg: [-10, 25], ach: [0, 20], dd: [0, 15000], teSummer: [10, 55], tiCool: [15, 35], perPerson: [0, 500], wPerson: [0, 300], wLights: [0, 50], wEquip: [0, 200] };
 const WORD = { ti: 'ti', te: 'te', tg: 'tg', ach: 'ach', dd: 'dd', teSummer: 'te-summer', tiCool: 'ti-cool', perPerson: 'per-person', wPerson: 'w-person', wLights: 'w-lights', wEquip: 'w-equip' };
-export const ENERGY = { inputs: null, lambdas: {}, e: null, u: null, rooms: null, room: null, open: false, from: null, how: new Set() };
+export const ENERGY = { own: null, inputs: null, lambdas: {}, e: null, u: null, rooms: null, room: null, open: false, from: null, how: new Set() };
 function load() {
   let o = null;
   try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { o = null; }
@@ -115,7 +116,7 @@ export function roomLoadsInput(host) {
   const e = host.editor();
   if (!e) return null;
   const levelName = (id) => { try { return id == null ? '' : String(val(e.api.GetLine(e.mid, id, false)?.Name) ?? ''); } catch { return ''; } };
-  return { rooms: ENERGY.rooms, levelName };
+  return { rooms: ENERGY.rooms, levelName, project: ENERGY.inputs };
 }
 /** 0.15 MW.617: ask the Schedules panel to open the Room loads schedule. */
 export const showRoomLoads = () => globalThis.dispatchEvent?.(new CustomEvent('cc-bimcraft-roomloads'));
@@ -164,7 +165,7 @@ function cardFor(host, ev) {
   showCard(r, ev);
 }
 function showCard(r, ev) {
-  if (!CARD) { CARD = el('div', { className: 'bc-card', 'data-scale-card': '', role: 'status', style: 'position:fixed;z-index:60;pointer-events:none;max-width:22rem;padding:.4rem .6rem;background:var(--sheet,#fff);color:var(--ink,#111);border:1px solid var(--line,#999);border-radius:4px;font-size:.85rem' }); document.body.append(CARD); }
+  if (!CARD) { CARD = el('div', { className: 'bc-scale-card', 'data-scale-card': '', role: 'status', style: 'position:fixed;z-index:60;pointer-events:none;max-width:22rem;padding:.4rem .6rem;background:var(--sheet,#fff);color:var(--ink,#111);border:1px solid var(--line,#999);border-radius:4px;font-size:.85rem' }); document.body.append(CARD); }
   CARD.textContent = t('energy.card', { name: [r.name, r.longName].filter(Boolean).join(' '), heat: W0(r.heat.total), year: W0(r.annual), cool: W0(r.cool.total) });
   CARD.style.left = Math.min(ev.clientX + 14, innerWidth - 360) + 'px'; CARD.style.top = ev.clientY + 14 + 'px';
 }
@@ -209,7 +210,7 @@ function showSection(host) {
   const how = el('select', { className: 'select-cc', 'data-energy-show-how': '', onchange: (ev) => { SHOW.per = ev.target.value === 'per'; apply(); } },
     el('option', { value: 'total' }, t('energy.show.total')), el('option', { value: 'per' }, t('energy.show.perm2')));
   how.value = SHOW.per ? 'per' : 'total';
-  const apply = () => { const n = showLoads(SHOW.what, SHOW.per); if (SHOW.what) host.status(t('energy.show.on', { what: t('energy.show.' + SHOW.what), n: n || 0 })); };
+  const apply = () => { const n = showLoads(SHOW.what, SHOW.per); if (SHOW.what) host.status(t('energy.show.on', { what: EXTRA.get(SHOW.what)?.label || t('energy.show.' + SHOW.what), n: n || 0 })); };
   if (!CARD_ON) {   // the card follows the pointer over the 3D view while a scale is on
     const cv = host.viewer?.()?.canvas;
     if (cv) { let last = 0; cv.addEventListener('pointermove', (ev) => { const now = performance.now(); if (now - last < 80 || ev.buttons) return; last = now; cardFor(host, ev); }); cv.addEventListener('pointerleave', hideCard); CARD_ON = cv; }
@@ -250,21 +251,39 @@ function working(p, U) {
         line(t('energy.layers.total'), '', '', w.rTotal, 'total'))));
 }
 
+/** FX.1184: the note under an empty Room loads / Envelope schedule: a button that opens Daylight > Heating and cooling, ready for Calculate. */
+export function loadsGoButton() {
+  return el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-loads-go': '', onclick: () => {
+    document.getElementById('bc-tab-daylight')?.click();
+    setTimeout(() => { const d = document.querySelector('[data-energy]'); if (d) { d.open = true; ENERGY.open = true; d.scrollIntoView({ block: 'start' }); } }, 120);
+  } }, t('rl.btn.go'));
+}
+
 export function energySection(host, ctx) {
   if (!ENERGY.inputs) { const l = load(); ENERGY.inputs = l.I; ENERGY.lambdas = l.lam; ENERGY.inputsFrom = l.from; }
-  const I = ENERGY.inputs, g = ctx.gathered(), e = host.editor();
-  if (!g || !e) return null;
-  if (ENERGY.from !== g) { ENERGY.from = g; ENERGY.e = null; ENERGY.rooms = null; ENERGY.room = null; }   // a new Calculate: the old loads go
+  const I = ENERGY.inputs, e = host.editor();
+  if (!e) return null;
+  // FX.1184: the fold shows before Daylight has been run: Calculate gathers the rooms itself (ENERGY.own) when the tab has none
+  const g = ctx.gathered() || ENERGY.own;
+  if (ENERGY.from !== g && !(g === null && ENERGY.from === null)) { ENERGY.from = g; ENERGY.e = null; ENERGY.rooms = null; ENERGY.room = null; }   // a new Calculate: the old loads go
   const recompute = () => { recomputeEnergy(host); };
   if (ENERGY.e && ENERGY.sun !== SKY.sun) recompute();   // the sun worked out again (or cleared): the cooling peak follows
   const run = async () => {
     ctx.busy(true);
     try {
+      let gg = ctx.gathered();
+      if (!gg) {   // FX.1184: no Daylight run yet: the rooms are read here (a fresh read each time, so the loads follow the model)
+        host.status(t('day.working'));
+        await new Promise((r) => setTimeout(r, 30));
+        gg = ENERGY.own = gatherRooms(host.W, e.api, e.mid, { keep: true });
+        ENERGY.from = gg; ENERGY.e = null; ENERGY.rooms = null; ENERGY.room = null;
+      }
+      if (!gg.rooms.length) { host.status(t('day.no-rooms'), true); ctx.busy(false); ctx.render(); return; }
       const rooms = [], ids2 = new Set();
-      for (let i = 0; i < g.rooms.length; i++) {
-        host.status(t('energy.working', { n: i + 1, of: g.rooms.length }));
+      for (let i = 0; i < gg.rooms.length; i++) {
+        host.status(t('energy.working', { n: i + 1, of: gg.rooms.length }));
         await new Promise((r) => setTimeout(r, 0));
-        const one = gatherEnergy(host.W, e.api, e.mid, { rooms: [g.rooms[i]], prods: g.prods });
+        const one = gatherEnergy(host.W, e.api, e.mid, { rooms: [gg.rooms[i]], prods: gg.prods });
         rooms.push(...one.rooms); for (const id of one.ids) ids2.add(id);
       }
       ENERGY.e = { rooms, ids: ids2 };

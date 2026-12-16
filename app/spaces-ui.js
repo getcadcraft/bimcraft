@@ -28,7 +28,7 @@ import { onAnno } from './anno-scale-bim.js';
 import { readShafts, hostsOf, cutsOf } from './slab-openings.js';
 import { readGroups, describe, copyProblem } from './model-groups.js';
 import { tagLines, tagSize, nextNumber, sideOf, polyProblem, absArea, overlapArea, sizeText, TAG_LINES, cleanTagLines } from './spaces-geom.js';
-import { roomFormulaText, roomFormulaProblem, roomFormulaProps, ROOM_FORMULA_FIELDS, formulaOf, tagStyle, frameSegments } from './tag-style.js';
+import { roomFormulaText, roomFormulaProblem, roomFormulaProps, ROOM_FORMULA_FIELDS, formulaOf, tagStyle, frameSegments, keepRoomProblems } from './tag-style.js';
 import { roomPropsFor } from './tag-style-store.js';   // MW.564: a room tag line by formula
 import { formulaWords } from './schedule-layouts.js';
 import * as OP from './spaces-ops.js';
@@ -105,11 +105,16 @@ export function mountSpaces(modelUi) {
     if (!A.ed()) { R.bounds = []; R.areas = []; R.tags = []; R.shafts = []; R.groups = []; return; }
     try { const w = W(); R.bounds = readBounds(w); R.areas = readAreas(w); R.tags = readTags(w); R.shafts = readShafts(w).filter((s) => !s.owner); R.groups = readGroups(w);
       R.roomProps = new Map();   // MW.564: the properties a room tag formula reads, per room
+      const used = new Set(), every = tagStyle().room.second;   // the project's second line for every room tag wins over the tag's own
       for (const tg of R.tags) {
-        if (tg.kind !== 'room' || !String(tg.lines).startsWith('f:') || !roomFormulaProps(tg.lines).length) continue;
+        const lns = String(tg.kind === 'room' && every ? every : tg.lines);
+        if (tg.kind !== 'room' || !lns.startsWith('f:')) continue;
+        used.add(lns);
+        if (!roomFormulaProps(lns).length) continue;
         const sp = (A.S.data?.derived?.spaces || []).find((x) => x.guid === tg.target);
-        if (sp) R.roomProps.set(tg.target, roomPropsFor(w, [{ id: sp.id, guid: sp.guid }], tg.lines).get(sp.guid) || {});
-      } }
+        if (sp) R.roomProps.set(tg.target, roomPropsFor(w, [{ id: sp.id, guid: sp.guid }], lns).get(sp.guid) || {});
+      }
+      keepRoomProblems(used); }
     catch (e) { console.error(e); R.bounds = []; R.areas = []; R.tags = []; R.shafts = []; R.groups = []; }
   }
   const at = (p, e, from = null) => A.snapFrom(p, e, from).p;
@@ -391,7 +396,7 @@ export function mountSpaces(modelUi) {
     const at0 = R.dragTag && R.dragTag.guid === tag.guid && R.dragTag.at ? R.dragTag.at : [target.seed[0] + tag.offset[0], target.seed[1] + tag.offset[1]];
     const y0 = at0[1] + (lines.length - 1) * sz.gap / 2;
     const frame = ts.shape !== 'none' ? frameSegments(ts.shape, at0[0], at0[1], sz.w / 2, sz.h / 2) : [];   // MW.638: the frame is part of the symbol, so sheets, PDF and DXF carry it
-    return { key, lines: frame, thin: [], texts: lines.map((text, i) => ({ p: [at0[0], y0 - i * sz.gap], h: i === 0 ? sz.hgt : sz.hgt * 0.85, text })), box: [at0[0] - sz.w / 2, at0[1] - sz.h / 2, at0[0] + sz.w / 2, at0[1] + sz.h / 2], at: at0 };
+    return { key, lines: frame, tagFrame: true, thin: [], printText: true, texts: lines.map((text, i) => ({ p: [at0[0], y0 - i * sz.gap], h: i === 0 ? sz.hgt : sz.hgt * 0.85, text })), box: [at0[0] - sz.w / 2, at0[1] - sz.h / 2, at0[0] + sz.w / 2, at0[1] + sz.h / 2], at: at0 };
   }
   function scene(sc) {
     if (sc.kind === 'rcp') return;

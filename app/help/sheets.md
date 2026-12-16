@@ -14,7 +14,7 @@ Make a drawing set from the model: the plan of each level, the north, east, sout
 
 1. On a level, open {{ui:Build}} and choose {{ui:Section line}}.
 2. Click where the line starts and where it ends. The short line at its middle shows the side the section looks toward: the left of the line, going from the first click to the second.
-3. The line shows on the plan with its heads and its letter (A, then B, and so on).
+3. The line shows on the plan with its heads and its letter (A, then B, and so on). Once its view is on a sheet of your own, the heads (and elevation markers) also say where: [view number / sheet number](topic:views-and-sheets).
 
 Pick the line to change it in **Properties**: its letter, **Flip the view** to look the other way, and **Look as far as** to stop the view a set distance behind the cut (0 shows everything behind it). Press {{key:Delete}} to remove it.
 
@@ -23,8 +23,8 @@ Pick the line to change it in **Properties**: its letter, **Flip the view** to l
 A section line can have jogs, so one section passes through what you want to show (a stair, then a shaft off to one side).
 
 - **Drawing:** click the start, then hold {{key:Shift}} and click the end of the first stretch. Keep clicking: the next click makes a step (square to the first stretch), the one after a new stretch (parallel to it). Press {{key:Enter}} to end the line.
-- **On a line you have:** right-click it and choose {{ui:Add a jog}}, or pick it and use {{ui:Add a jog}} in **Properties** (the jog goes in the middle of the longest stretch; **Jog** is its size). Each jog's place along the line is a field in **Properties**. {{ui:Remove jogs}} makes the line straight again.
-- **The view:** each stretch cuts its own slab of the model, and the stretches are drawn side by side in true length, with a thin line where the cut steps. Sheets and print show the same drawing.
+- **On a line you have:** right-click it and choose {{ui:Add a jog}}, or pick it and use {{ui:Add a jog}} in **Properties** (the jog goes in the middle of the longest stretch; **Jog** is its size). Each jog's place along the line is a field in **Properties**. On the plan you can also slide a jog with the pointer: pick the line with {{ui:Select}} and drag the round grip on the step (press {{key:Esc}} to cancel; one drag is one undo step). {{ui:Remove jogs}} makes the line straight again.
+- **The view:** each stretch cuts its own slab of the model, and the stretches are drawn side by side in true length, with a thin line where the cut steps. Grid lines and pictures show with the stretch they belong to. Linked models are not shown in a jogged view. Sheets and print show the same drawing.
 - Dimensions and tags you placed in the view stay where they were when a jog moves. An older build reads a jogged line as the straight line from its first to its last point.
 
 ## Open the sheets
@@ -34,6 +34,18 @@ A section line can have jogs, so one section passes through what you want to sho
 3. Choose the **Paper**: Letter (ANSI A), Tabloid (ANSI B, 11 × 17), Arch D (24 × 36), ANSI C, D or E, A3 or A1. The paper keeps its standard name and its size is written in the {{ui:Units}} you chose, for example *Letter · 8.5 × 11 in* or *A3 · 297 × 420 mm*.
 4. Click {{ui:Download the set as PDF}}: one page per sheet. To print the sheets you laid out yourself, switch **Set** to **Sheets you arranged**; their order follows [Order sheets by number or discipline](topic:views-and-sheets), and each prints on its own paper, so **Paper** is grayed out. (The **Set** list is in the lab.)
 5. Or click {{ui:DWG or DXF}} for every plan, elevation and section made from the model in one CAD drawing at true size, whichever **Set** is shown: see [Save a plan, elevation or section as DWG or DXF](topic:save-dwg-dxf).
+
+## Put a saved 3D view on a sheet
+
+In the lab. A sheet you arrange can hold a 3D view you saved under {{ui:Views}}, with its camera, [look and time of day](topic:looks-and-moods).
+
+1. In the sheet, find {{ui:3D views}} in the list on the left and click {{ui:Add}} beside the view's name.
+2. Drag the box where you want it. Pick it to set its {{ui:Box width}} and {{ui:Box height}}. It has no scale, and the caption says {{ui:No scale}}.
+3. {{ui:PDF}} and the print of your sheets carry the picture, at 150 dots per inch (the longest side at most 4096 pixels).
+
+The model keeps the name of the view and the size of the box, not a picture. The view is drawn again each time the sheet is opened or printed, so a change to the saved view or to the model shows. If you delete or rename the saved view, the box says it is gone.
+
+The picture shows what the 3D view shows now: hidden elements, the section box, the selection and the phase view are the ones in the 3D view at that moment, not ones saved with the view. A view saved [exploded](topic:exploded-view) is drawn pulled apart, and one saved in place is drawn in place, whatever the 3D view shows now. A saved point cloud box is applied too. The sun uses the date picked under the 3D view. DWG and DXF keep no picture of a 3D view.
 
 ## Standard notes from a regulation pack
 

@@ -117,6 +117,7 @@ export function mountBimShell(a) {
   const ASSIST = () => assistantPrefs({ app: 'bimcraft', win: window });
   let stored = { calcs: null, reasons: null, docinfo: null };   // what the file holds, as last read or written (JSON text, to compare)
   let seenModel = null;
+  let seenEditor = null;   // MW.778: an edit reloads the model but keeps its editor; only another file brings another one
   const text = (j) => (j ? JSON.stringify(j) : '');
   const ready = () => !!(a.model() && a.editor() && a.mode() === 'ifc');
   const write = (key, json) => {
@@ -129,9 +130,12 @@ export function mountBimShell(a) {
   const host = {
     control: a.control,
     step: (label, fn) => fn(),
+    suggestStep: (label, fn) => a.control.step(label, fn),   // MW.778: what one Accept does is one undo step
+    ghost: a.ghost,   // MW.778: suggest-ghosts.js
     file: { set: (key, json) => { if (key === 'calcs' || key === 'reasons' || key === 'docinfo') write(key, json); } },
     selection: () => { const k = a.selection(); return k.length ? { kind: 'element', id: String(k[0]), label: a.describe ? a.describe(k[0]) + (k.length > 1 ? ' +' + (k.length - 1) : '') : String(k[0]) } : null; },
     onSelection: (fn) => a.onSelection(fn),
+    selectedIds: () => (a.selectedIds ? a.selectedIds() : a.selection().map(String)),   // 0.14 MW.589
     select: (el) => { if (el?.id != null) a.select([String(el.id)]); },
     totals: [],   // fed in bimcraft.js (bim.carbon, bim.cost)
     docinfo: {   // DI.1: real counts and the model's extents; no triangles (not cheap to know, so none is shown)
@@ -151,7 +155,8 @@ export function mountBimShell(a) {
     rev: () => (a.editor() ? a.editor().changes.length + ':' + a.editor().undone.length : 0),
     document: () => ({ docId: a.name(), path: '', name: a.name() }),
     dirty: () => (a.dirty ? !!a.dirty() : !a.saved()),   // 2026-11-09: the tab title's unsaved mark (assets/js/app-doc-title.js); 2026-12-09: the same test as the title bar's (changes not yet saved), not "never saved"
-    perms: { get: () => ASSIST(), set: (rec) => { try { localStorage.setItem(ASSIST_KEY + 'bimcraft', JSON.stringify(rec)); } catch { /* private mode */ } } },
+    // MW.778: what the app allows is what its own Settings gave the channel (BimCraft keeps it with its settings); the stored record adds the per-file rules
+    perms: { get: () => ({ ...ASSIST(), enabled: !!a.control.enabled, groups: a.control.groups }), set: (rec) => { try { localStorage.setItem(ASSIST_KEY + 'bimcraft', JSON.stringify(rec)); } catch { /* private mode */ } } },
     version: () => String(a.editor() ? a.editor().changes.length : 0),
     askContext: () => ({ file: a.name(), selection: host.selection() }),
   };
@@ -161,9 +166,11 @@ export function mountBimShell(a) {
   /** Reads the model's sheets and hands them to the modules when the file (or an undo / redo) moved them. */
   const changed = () => {
     if (window.ccLessons) ccLessons.emit('model', {});
-    if (!ready()) { seenModel = null; return; }
+    if (!ready()) { seenModel = null; if (seenEditor) { seenEditor = null; host.fileOpened?.(tr('shellmount.file.opened')); } return; }
     const first = seenModel !== a.model();
     seenModel = a.model();
+    // MW.778: suggestions belong to one file: another one closes them, a rebuild after an edit does not; the drafts follow the rebuilt model
+    if (seenEditor !== a.editor()) { seenEditor = a.editor(); host.fileOpened?.(tr('shellmount.file.opened')); } else a.ghost?.sync();
     let now;
     try { now = readShell(a.ifc().api, a.model().modelID); } catch { return; }
     if (!first && text(now.calcs) === text(stored.calcs) && text(now.reasons) === text(stored.reasons) && text(now.docinfo) === text(stored.docinfo)) return;
@@ -171,7 +178,6 @@ export function mountBimShell(a) {
     if (window.ccCalc) ccCalc.load(now.calcs);
     if (window.ccReasons) ccReasons.load(now.reasons);
     if (window.ccDocInfo) ccDocInfo.load(now.docinfo);
-    if (first) host.fileOpened?.(tr('shellmount.file.opened'));
     if (first && window.ccAssist) window.ccAssist.history.reset(tr('shellmount.model.opened'));
     if (window.ccTotals) { if (first) ccTotals.reset(); else ccTotals.invalidate(); }
   };

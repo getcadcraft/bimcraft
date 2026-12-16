@@ -3,7 +3,7 @@ title: Walk through a model
 summary: Walk through an IFC model at eye height with the keyboard, with gravity keeping you on the floor and walls stopping you.
 section: tasks
 order: 31
-keywords: walk, walkthrough, first person, fly, navigate, eye height, gravity, collision, wasd, inside, tour
+keywords: walk, walkthrough, mouse wheel, scroll, trackpad, zoom, first person, fly, navigate, eye height, gravity, collision, wasd, inside, tour
 ---
 
 ## What you'll do
@@ -15,7 +15,12 @@ See a model as someone standing in it: walk down a corridor, into a room, up a s
 1. Open an IFC model and click {{ui:Walk}} in the toolbar.
 2. Click the floor where you want to stand. You stand there with your eyes at {{ui:Eye height}} (1.6 m to start, shown and typed in the {{ui:Units}} you chose: 5'-3" in feet and inches, 1600 in millimeters; a bare number is in that unit, or write a unit such as 1.8 m), looking the way the view looked.
 3. Move with {{key:W}} {{key:A}} {{key:S}} {{key:D}} or the arrow keys. Hold {{key:Shift}} to go faster. Drag in the view to look round.
-4. Press {{key:Esc}} or click {{ui:Done}} to stop. The view stays where you were, ready to orbit.
+4. Or turn the mouse wheel, or swipe with two fingers on a trackpad. {{ui:Wheel}} in the Walk bar chooses what it does:
+   - {{ui:Move}} (to start): wheel away from you walks forward, toward you walks back. Walls, steps and gravity apply as with the keys. Hold {{key:Shift}} to go faster.
+   - {{ui:Zoom}}: the wheel zooms where you stand. Stopping the walk puts the view's normal zoom back.
+
+   Your choice is remembered.
+5. Press {{key:Esc}} or click {{ui:Done}} to stop. The view stays where you were, ready to orbit.
 
 ## What you should see
 

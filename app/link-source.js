@@ -200,7 +200,7 @@ export function linkRooms(hostW, which = 'links') {
     // the open model's level this room stands on: the highest one at or below its floor (half a metre of slack for a floor build-up)
     let lv = null;
     for (const l of levels) if (l.elevation <= z + 500) lv = l;
-    out.push({ storey: lv ? lv.id : null, level: lv ? lv.name : '', name: r.name, poly, z, link: link.id, linkName: link.name, how: r.how });
+    out.push({ storey: lv ? lv.id : null, level: lv ? lv.name : '', name: r.name, guid: r.guid || '', poly, z, link: link.id, linkName: link.name, how: r.how });
   }
   return out;
 }

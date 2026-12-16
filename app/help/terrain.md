@@ -35,6 +35,10 @@ Choose {{ui:Paving}}, pick **Walk**, **Driveway** or **Patio**, and click the co
 
 With the ground in the model, stem walls and crawlspace footings follow it: along each wall the footing stays its depth under the ground outside, stepping in whole 8" steps where the ground falls (see [Foundations under the walls](topic:foundations)).
 
+## Check where the ground meets the walls
+
+Open {{ui:Design checks}} on the right. The group {{ui:Ground along outside walls}} lists each outside wall with the ground along it, a profile drawing, and flags walls that are buried, hang above the ground or have the ground falling toward them. See [Design checks](topic:design-checks).
+
 ## Hand it to CivilCraft
 
 **LandXML for CivilCraft** (in the Terrain row, or the ground's **Properties**) downloads the existing ground and the finished grade as a LandXML file. Open it in CivilCraft for real grading, drainage and earthwork.
@@ -80,9 +84,9 @@ Push a berm up, cut a swale or level a play lawn right on the ground, and read h
 - **The existing ground is kept.** Strokes are saved as point edits beside the existing ground, so the cut and fill still compare the existing ground with the finished one, and the pad, paving and regions are joined to the shaped ground again after every stroke. They are saved with the model and come back after you reopen it or recover it.
 - **Points are added where they are needed.** Under the brush, large triangles are split so the shape is smooth, up to the ground's point limit; at the limit the brush works on the points the ground has and says so.
 - **The volume figure is exact for the stroke:** the height changed over each triangle, summed, in cubic meters.
-- **Drag along a path.** Hold the button and move: the brush works along the whole path as one stroke, one Undo step, with one cut and fill for the stroke. {{ui:Raise}} and {{ui:Lower}} lift the middle of the path by the {{ui:Amount}}, as one click does. The change is made when you let go. A click that does not move is one dab as before. {{ui:Slope}} stays two clicks.
-- **In the 3D view.** Tick {{ui:Brush in the 3D view}} in the brush row (the 3D view must be showing, for example {{ui:Split}}): a circle lies on the ground under the pointer, and a click or a drag with the left button shapes the ground the same way. The other buttons still turn the view.
-- Not yet: the ground is not shown changing while you drag (only the path is drawn), it is rebuilt after each stroke, not only the changed triangles, ground of several hundred thousand points is untested, and shaped brushes are not built.
+- **Drag along a path.** Hold the button and move: the brush works along the whole path as one stroke, one Undo step, with one cut and fill for the stroke. {{ui:Raise}} and {{ui:Lower}} lift the middle of the path by the {{ui:Amount}}, as one click does. The ground is worked as you move, dab by dab: in a 3D view that is showing, the changed ground is drawn at once (only the points under the brush are written into it, so a long stroke stays smooth, also on ground of 200,000 points), and the row counts the cut and fill so far. The change is stored as one step when you let go. A click that does not move is one dab as before. {{ui:Slope}} stays two clicks.
+- **In the 3D view.** Tick {{ui:Brush in the 3D view}} in the brush row (the 3D view must be showing, for example {{ui:Split}}), or press the same choice on the 3D view itself while the brush is open (it shows at the top left of the 3D view, also when the 3D view is alone). In the 3D view alone, right-click the ground and choose {{ui:Shape ground}}: the brush opens with the 3D choice on. {{ui:Shape ground}} is in the right-click menu on empty ground in the plan too. a circle lies on the ground under the pointer, and a click or a drag with the left button shapes the ground the same way. The other buttons still turn the view.
+- The model's own ground is rebuilt once, when you let go (not for each move). While you drag in a plan that has no 3D view showing, the plan draws the path and the running cut and fill. Not yet: shaped brushes.
 
 ## Good to know
 

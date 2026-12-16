@@ -9,6 +9,7 @@
  *   bim = { viewer() → Viewer3D | null, nameOf(key, id, cls) → string | null }
  */
 import { printStagePanel } from './printstage/ps-panel.js';
+import { meshFromTriangles, weld, threeMF } from '../../print3d.js';
 import { createStage, hostOf } from './printstage/ps-stage.js';
 import { arrange } from './printstage/ps-arrange.js';
 import { elementsOf, centred } from './bodies.js';
@@ -104,6 +105,11 @@ export function mountPrintStage({ pane, bim, THREE, t, el, print, fileName, load
     cls: { block: 'bc-block ps-block', note: 'bc-note ps-note', head: 'bc-props-sub ps-head', btn: 'btn-line btn-xs-cc', primary: 'btn-plot btn-xs-cc', link: 'bc-linkbtn', select: 'bc-input', input: 'bc-input', error: 'ps-error', list: 'ps-list', row: 'ps-row', field: 'ps-field', check: 'ps-check', send: 'ps-send', steps: 'ps-steps' },
     showBed: (b) => { bed = b; paint(); frame(); },
     manifold,
+    // one bed, so no plates: the 3MF of what lies on it, with the settings and regions the panel passes in
+    threeMF: (tris, name, extra = [], modifiers = null) => {
+      const mesh = (list) => weld(meshFromTriangles(list.map((p) => ({ p }))), 1e-4);
+      return threeMF(mesh(tris), { name, extra, modifiers: modifiers && { family: modifiers.family, list: modifiers.list.map((r) => ({ ...r, mesh: mesh(r.tris) })) } });
+    },
     worker: (() => { try { const m = import.meta.resolve?.('manifold-3d'); return m ? { url: new URL('./printstage/ps-worker.js', import.meta.url).href, manifoldUrl: m } : null; } catch { return null; } })(),
     fetchFn: (...a) => fetch(...a),
     serial: navigator.serial || null,
@@ -185,7 +191,15 @@ export function mountPrintStage({ pane, bim, THREE, t, el, print, fileName, load
     paint();
     say(r ? t('ps.pc.flat.done', { name: o.name, area: Math.round(r.area) }) : t('ps.pc.flat.already', { name: o.name }));
   }
+  // taking out a field that has focus makes the browser blur it, and a change event on the way out asks for another draw: one at a time, the second after the first
+  let drawing = false, drawAgain = false;
   function draw() {
+    if (drawing) { drawAgain = true; return; }
+    drawing = true;
+    try { drawNow(); } finally { drawing = false; }
+    if (drawAgain) { drawAgain = false; draw(); }
+  }
+  function drawNow() {
     if (!open || !pane.isConnected) return;
     const scroll = pane.scrollTop;
     const card = el('div', { className: 'ps-card', dataset: { printStage: '', helper: '' } },

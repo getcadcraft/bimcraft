@@ -8,16 +8,18 @@
  *             the file says; a key no group holds yet (runs written by an older build) still gets a row, named by its label.
  *             Groups another program made are not read here (nothing to merge, nothing to guess).
  *   source    equipment ports of the system that give (flow SOURCE); served = equipment whose ports only take (SINK)
- *   runs      one row per size of a system (schedule rows), with the part ids; `open` = a run end joined to nothing (the run named by its line, else its tag)
- *   loose     runs whose system key has no row at all
+ *   runs      one row per size of a system (schedule rows), with the part ids; `open` = a run end whose port is joined to nothing (the run named by its line, else its tag)
+ *   served    also a fixture placed from a family whose connector is joined to a run (a basin on its drain and supply)
+ *   loose     pipe and duct parts that belong to no run and no system group (a segment another program or a script left alone)
  */
 import { ids, val } from './ifc-util.js';
-import { readRuns, runSchedules, systemLabel } from './mep-model.js';
+import { readRuns, runSchedules, systemLabel, readFixturePorts } from './mep-model.js';
 import { readPorts } from './mep/ports.js';
-import { readCircuits } from './elec-circuits.js';
+import { readCircuits, cableRoute } from './elec-circuits.js';
 import { readDevices, isBoard } from './res-elec.js';
 
 const SYS_PSET = 'CadCraft_MepSystem';
+const LOOSE_CLASSES = ['IFCPIPESEGMENT', 'IFCPIPEFITTING', 'IFCDUCTSEGMENT', 'IFCDUCTFITTING', 'IFCVALVE'];
 const line = (w, id) => { try { return w.api.GetLine(w.mid, id, false); } catch (e) { return null; } };
 const nameOf = (w, id) => { const l = line(w, id); return String(val(l?.Name) ?? '') || '#' + id; };
 
@@ -55,10 +57,13 @@ export function readSystemsInput(w, opts = {}) {
   for (const r of S.pipes) { const s = sysOfRow('pipe', r.system); runs.push({ id: null, system: s.id, size: r.label, length: lengthOf(r.length), ids: r.ids.slice() }); }
   for (const r of S.ducts) { const s = sysOfRow('duct', r.system); runs.push({ id: null, system: s.id, size: r.label, length: lengthOf(r.length), ids: r.ids.slice() }); }
   for (const f of S.fittings) { const s = sysOfRow(f.kind, f.system); fittings.push({ system: s.id, what: f.name || f.what, valve: !!f.valve, n: f.ids.length, ids: f.ids.slice() }); }
-  // open ends: a run end that is joined to no port (named by the run's line, else its tag); run end rows go to the first size row of the run's system
+  // open ends: a run end where one of the run's own ports is joined to nothing (named by the run's line, else its tag); they go to the
+  // first size row of the run's system. An end on a fixture, on equipment, on another run or in a tee has no such port.
+  const portList = readPorts(w), portById = new Map(portList.map((p) => [p.id, p]));
+  const free = portList.filter((p) => p.role === 'run' && !p.connectedTo && p.at);
   for (const r of readRuns(w)) {
     const s = sysOfRow(r.kind, r.system);
-    const open = (r.ends || []).map((e, i) => (e ? null : i)).filter((i) => i !== null);
+    const open = [r.points[0], r.points[r.points.length - 1]].map((q, i) => (free.some((p) => p.run === r.guid && Math.hypot(p.at[0] - q[0], p.at[1] - q[1], (p.at[2] || 0) - q[2]) < 1) ? i : null)).filter((i) => i !== null);
     if (!open.length) continue;
     const hit = runs.find((x) => x.system === s.id && x.ids.some((i) => r.parts.includes(i)));
     if (hit) { hit.open = hit.open || []; for (const i of open) hit.open.push({ id: r.id, name: (r.line || nameOf(w, r.id)) + (i ? ' (end)' : ' (start)') }); }
@@ -66,7 +71,7 @@ export function readSystemsInput(w, opts = {}) {
   // equipment ports: source and served
   const seen = new Set();
   const equip = new Map();   // owner|system → { src, snk }
-  for (const p of readPorts(w)) {
+  for (const p of portList) {
     if (p.role !== 'equipment' || !p.kind || !p.system || !p.owner) continue;
     const k = p.owner + '|' + p.kind + ':' + p.system;
     if (!equip.has(k)) equip.set(k, { owner: p.owner, kind: p.kind, system: p.system, src: false, snk: false });
@@ -82,8 +87,36 @@ export function readSystemsInput(w, opts = {}) {
     else if (e.snk) served.push({ system: s.id, id: e.owner, name: nm });
     s.ids.push(e.owner);
   }
+  // connectors of placed families (not equipment ports): a fixture is served by the system it is joined to; other family equipment
+  // that gives (flow out) is a source
+  for (const f of readFixturePorts(w)) {
+    if (!f.connected) continue;
+    const q = portById.get(portById.get(f.id)?.connectedTo);
+    const system = (q?.role === 'run' && q.system) || f.system;
+    if (!system) continue;
+    const s = sysOfRow(q?.kind || f.domain, system);
+    if (seen.has(s.id + '|' + f.owner)) continue;
+    seen.add(s.id + '|' + f.owner);
+    const nm = nameOf(w, f.owner);
+    if (!f.fixture && f.flow === 'out') s.source.push({ id: f.owner, name: nm });
+    else served.push({ system: s.id, id: f.owner, name: nm });
+    s.ids.push(f.owner);
+  }
   // elements the file assigned to a group but no run or port reached
   for (const s of byKey.values()) if (s.groupId) for (const id of held.get(s.groupId) || []) if (!s.ids.includes(id)) s.ids.push(id);
+  // parts in no system: not a part of a run, not held by a system or circuit group, not counted in a system above
+  const inSystem = new Set();
+  for (const r of readRuns(w)) { inSystem.add(r.id); for (const i of r.parts) inSystem.add(i); }
+  for (const s of byKey.values()) for (const i of s.ids) inSystem.add(i);
+  for (const r of [...runs, ...fittings]) for (const i of r.ids) inSystem.add(i);
+  for (const cls of ['IFCSYSTEM', 'IFCDISTRIBUTIONSYSTEM', 'IFCDISTRIBUTIONCIRCUIT', 'IFCELECTRICALCIRCUIT']) {
+    let list = []; try { list = ids(w.api, w.mid, cls); } catch (e) { list = []; }
+    for (const g of list) for (const i of held.get(g) || []) inSystem.add(i);
+  }
+  for (const cls of LOOSE_CLASSES) {
+    let list = []; try { list = ids(w.api, w.mid, cls); } catch (e) { list = []; }
+    for (const id of list) if (!inSystem.has(id)) { inSystem.add(id); loose.push({ id, name: nameOf(w, id) }); }
+  }
   return { systems: [...byKey.values()], runs, fittings, served, loose };
 }
 
@@ -100,15 +133,16 @@ export function readElectricalInput(w) {
   const byGuid = new Map(devs.map((d) => [d.guid, d]));
   const sys = new Map();
   for (const c of circuits) {
-    const panel = c.panel || '—';
-    const key = 'electrical:' + panel;
+    // a circuit keeps its board's GlobalId; the tree shows the board's tag
+    const board = devs.find((d) => isBoard(d.kind) && d.guid === c.panel);
+    const panel = board?.tag || c.panel || '—';
+    const key = 'electrical:' + (c.panel || '—');
     if (!sys.has(key)) {
-      const board = devs.find((d) => isBoard(d.kind) && d.tag === c.panel);
       const S = { id: key, kind: 'electrical', key, name: panel, color: null, source: board ? [{ id: board.id, name: board.tag }] : [], ids: board ? [board.id] : [] };
       sys.set(key, S); out.systems.push(S);
     }
     const S = sys.get(key), mine = c.devices.map((g) => byGuid.get(g)).filter(Boolean);
-    out.runs.push({ id: c.id, system: key, size: ((c.number ? c.number + ' ' : '') + (c.size || '')).trim() || String(c.name || c.id), length: (c.lengthM || 0) * 1000, ids: [c.id, ...mine.map((d) => d.id)] });
+    out.runs.push({ id: c.id, system: key, size: ((c.number ? c.number + ' ' : '') + (c.size || '')).trim() || String(c.name || c.id), length: cableRoute(w, c, devs).lengthM * 1000, ids: [c.id, ...mine.map((d) => d.id)] });
     for (const d of mine) out.served.push({ system: key, id: d.id, name: d.tag || d.kind });
   }
   return out;

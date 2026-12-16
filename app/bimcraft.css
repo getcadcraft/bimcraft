@@ -125,6 +125,10 @@
 .bc-clash-results li + li { border-top: var(--pen-1) solid var(--grid); }
 .bc-clash-results button.bc-clash-row { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: .4rem; padding: .3rem .2rem; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .bc-clash-results button.bc-clash-row:hover, .bc-clash-results button.bc-clash-row[aria-pressed="true"] { background: var(--sheet-2); }
+.bc-clash > button.bc-rec-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; width: 100%; padding: .3rem .2rem; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }   /* MW.441: the clash record strip */
+.bc-clash > button.bc-rec-head:hover { background: var(--sheet-2); }
+.bc-rec-head > .bi { flex: none; transform: rotate(var(--af-caret-open)); }
+.bc-rec-head[aria-expanded="false"] > .bi { transform: rotate(var(--af-caret-closed)); }
 .bc-clash-results .n { color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .bc-clash-progress { width: 100%; }
 
@@ -716,7 +720,7 @@ body:not([data-shell-tb="labels"]) .bc.bc-fit-compact :is(.bc-toolbar[data-toolb
 .bc-ifc-equip { z-index: 1; }
 
 /* ---- Dialogs (place prompt, credits, updates) ---- */
-:is(.bc-dialog, .bc-dialog-wide, .bc-wpv-dlg, .bc-spec-dlg, .bc-sl-dlg, .bc-pi-dialog, .bc-rs-dialog, .bc-fin-dlg, .bc-cur-dlg, .bc-cad-dlg, dialog.bc-sheets) { --btn: var(--layer); }   /* this app's own dialogs: their buttons take the app's color (site.css) */
+:is(.bc-dialog, .bc-dialog-wide, .bc-wpv-dlg, .bc-spec-dlg, .bc-sl-dlg, .bc-pi-dialog, .bc-rs-dialog, .bc-fin-dlg, .bc-cur-dlg, .bc-cad-dlg, .bc-cadset-dlg, .bc-pat-dlg, dialog.bc-sheets) { --btn: var(--layer); }   /* this app's own dialogs: their buttons take the app's color (site.css) */
 .bc-dialog { max-width: min(30rem, calc(100vw - 2rem)); padding: 1.1rem 1.25rem; }
 .bc-dialog-wide { max-width: min(60rem, calc(100vw - 2rem)); width: 100%; }
 /* the four dialog helpers (library-place-ui, views-ui, family-ui, props-sheet-ui) build head, body and buttons row: no padding of their own, the body scrolls */
@@ -733,6 +737,35 @@ body:not([data-shell-tb="labels"]) .bc.bc-fit-compact :is(.bc-toolbar[data-toolb
 .bc-cad-field select { width: 100%; }
 .bc-cad-dlg .bc-muted { margin: 0 0 .9rem; font-size: var(--fs-sm); }
 .bc-cad-actions { display: flex; gap: .5rem; justify-content: flex-end; }
+/* MW.658: export layer setups and the hatch pattern window */
+.bc-cad-setup { display: flex; gap: .5rem; align-items: end; margin: 0 0 .6rem; }
+.bc-cad-setup .bc-cad-field { flex: 1; margin: 0; }
+.bc-dialog.bc-cadset-dlg { width: min(48rem, calc(100vw - 2rem)); max-width: none; }
+.bc-cadset-head { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; }
+.bc-cadset-head .bc-cad-field { flex: 1 1 12rem; margin: 0; }
+.bc-cadset-scroll { max-height: 50vh; overflow: auto; margin: .6rem 0; }
+.bc-cadset-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.bc-cadset-table th, .bc-cadset-table td { padding: .15rem .3rem; text-align: start; vertical-align: middle; }
+.bc-cadset-table tbody th { font-weight: 400; }
+.bc-cadset-std { display: block; font-size: .85em; }
+.bc-cadset-table input[type="text"] { width: 100%; min-width: 8rem; }
+.bc-cadset-sub { margin: 1rem 0 .25rem; font-size: var(--fs-sm); }
+.bc-cadset-note { margin: .25rem 0; font-size: var(--fs-sm); }
+.bc-cadset-color { white-space: nowrap; }
+.bc-cadset-color input { width: 4.5rem; }
+.bc-cadset-chip { display: inline-block; width: .9rem; height: .9rem; margin-inline-end: .3rem; border: 1px solid var(--line, #888); vertical-align: middle; }
+.bc-dialog.bc-pat-dlg { width: min(46rem, calc(100vw - 2rem)); max-width: none; }
+.bc-pat-cols { display: flex; flex-wrap: wrap; gap: 1rem; margin: .5rem 0; }
+.bc-pat-list { list-style: none; margin: 0; padding: 0; flex: 0 0 10rem; max-height: 45vh; overflow: auto; }
+.bc-pat-list button { display: flex; gap: .5rem; align-items: center; width: 100%; text-align: start; background: none; border: 1px solid transparent; border-radius: 4px; padding: .2rem; color: inherit; }
+.bc-pat-list button[aria-current="true"] { border-color: var(--layer); font-weight: 700; }
+.bc-pat-list svg, .bc-pat-edit > svg { background: #fff; border: 1px solid var(--line, #888); flex: none; }
+.bc-pat-edit { flex: 1 1 20rem; min-width: 0; }
+.bc-pat-scroll { max-height: 30vh; overflow: auto; margin: .4rem 0; }
+.bc-pat-table { border-collapse: collapse; font-size: var(--fs-sm); }
+.bc-pat-table th, .bc-pat-table td { padding: .1rem .2rem; text-align: start; }
+.bc-pat-table input { width: 3.8rem; }
+.bc-pat-table input[data-pat-dashes] { width: 6.5rem; }
 .bc-dlg-field { display: grid; gap: .2rem; margin: 0 0 .65rem; font-size: var(--fs-sm); font-weight: 600; }
 .bc-dlg-field .bc-input { width: 100%; }
 .bc-dialog .bc-equip-table { margin-top: .5rem; }
@@ -757,6 +790,7 @@ body:not([data-shell-tb="labels"]) .bc.bc-fit-compact :is(.bc-toolbar[data-toolb
 
 /* touch (0.4 S.8; bimcraft.js adds .is-touch at the first touch; a coarse pointer gets the same from the start):
    finger-sized targets, the walk pad, and no browser panning or zooming on the drawing and model canvases */
+.bc-walkwheel { display: inline-flex; align-items: center; gap: .25rem; }   /* GH.3: what the wheel does in Walk */
 .bc-walkpad { display: none; gap: .25rem; }
 .bc.is-touch .bc-walkpad { display: inline-flex; }
 .bc-walkpad .bc-tool { min-width: 3rem; min-height: 3rem; justify-content: center; border: var(--pen-1) solid var(--line); touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -1178,6 +1212,7 @@ dialog.bc-recover-float { position: fixed; inset: auto 1rem 1rem auto; margin: 0
 .bc-massopt-table th, .bc-massopt-table td { text-align: left; padding: .2rem .4rem .2rem 0; border-bottom: 1px solid var(--line, #c9d1da); vertical-align: top; white-space: nowrap; }
 .bc-massopt-table tr.is-current td:first-child { font-weight: 600; }
 .bc-massopt-acts .bc-linkbtn { margin-right: .5rem; }
+[data-mw286] .bc-massopt-table td.bc-massopt-acts { white-space: normal; }   /* MW.286: the option's actions wrap in the narrow panel */
 
 /* 0.10 SU.1814 (bim-part-link-10): the Part links card (part-link-ui.js) */
 .bc-badge { display: inline-block; min-width: 1.1rem; padding: 0 .3rem; margin-left: .25rem; font-size: .75rem; line-height: 1.1rem; text-align: center; color: var(--sheet); background: var(--layer-orange, #d9822b); border-radius: 999px; }
@@ -1205,6 +1240,18 @@ dialog.bc-recover-float { position: fixed; inset: auto 1rem 1rem auto; margin: 0
 .bc-design-finding.is-look { border-left-color: #b7791f; }
 .bc-design-level { font-size: var(--fs-sm); font-weight: 700; }
 .bc-design-figs { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+/* 0.15 MW.688 ground along outside walls */
+.bc-gw-wall { list-style: none; margin: 0 0 .8rem; }
+.bc-gw-only { font-size: var(--fs-sm); margin: 0 0 .5rem; }
+.bc-gw-profile { display: block; width: 100%; max-width: 32rem; height: auto; margin: .25rem 0; color: inherit; }
+.bc-gw-profile polyline, .bc-gw-profile line { fill: none; stroke: currentColor; vector-effect: non-scaling-stroke; }
+.bc-gw-profile .bc-gw-earth { fill: currentColor; opacity: .16; stroke: none; }
+.bc-gw-profile .bc-gw-ground { stroke-width: 2; }
+.bc-gw-profile .bc-gw-far { stroke-width: 1; stroke-dasharray: 2 3; opacity: .7; }
+.bc-gw-profile .bc-gw-floor { stroke-width: 1; stroke-dasharray: 7 4; opacity: .8; }
+.bc-gw-profile .bc-gw-base { stroke-width: 3; }
+.bc-gw-table { width: 100%; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.bc-gw-table th, .bc-gw-table td { text-align: right; padding: 0 .35rem; }
 .bc-design-acts { display: flex; flex-wrap: wrap; gap: .4rem; padding-bottom: .125rem; }
 .bc-design-limitsec { margin-top: 1.2rem; }
 .bc-design-limits { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: .5rem .6rem; align-items: end; margin-top: .4rem; }
@@ -1312,6 +1359,13 @@ html.cc-phone .bc-pi-acts { grid-column: 1 / -1; flex-wrap: wrap; }
 /* 0.13 MW.115: Time against the fee */
 .bc-fee-panel { position: fixed; z-index: 30; right: .75rem; bottom: 3.6rem; width: min(52rem, calc(100vw - 1.5rem)); max-height: 70vh; overflow: auto; display: grid; gap: .5rem; padding: .6rem .75rem; background: var(--sheet); color: var(--ink); border: var(--pen-1) solid var(--ink); border-radius: var(--radius); }
 .bc-fee-panel[hidden] { display: none; }
+/* MW.766: Site progress on a narrow screen, a card at the bottom that leaves the plan above it usable */
+.bc-fee-panel.bc-site-card { left: 0; right: 0; bottom: 0; width: auto; max-height: 45vh; gap: .3rem; border-width: var(--pen-2) 0 0; border-radius: 0; padding-bottom: calc(.6rem + env(safe-area-inset-bottom, 0px)); }
+.bc-site-card p { margin: 0; }
+body:has(.bc-site-card:not([hidden])) .cc-whatcan-bubble { display: none; }   /* the floating help button would lie over the Done button */
+.bc-site-states { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
+.bc-site-states button, .bc-site-card [data-site-unpick] { min-height: 2.75rem; }
+.bc-site-sw { display: inline-block; width: .7em; height: .7em; margin-right: .35em; border: var(--pen-1) solid currentColor; }
 .bc-fee-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
 .bc-fee-state { margin: 0; font-weight: 600; }
 .bc-fee-state.is-stopped { color: var(--ink-2); }
@@ -1339,6 +1393,7 @@ html.cc-phone .bc-pi-acts { grid-column: 1 / -1; flex-wrap: wrap; }
 .bc-appr-deal .bc-fee-in { width: 100%; }
 .bc-appr-rules { margin: 0; padding-left: 1rem; font-size: var(--fs-sm); }
 .bc-appr-opener { display: none; }
+html:not(.cc-phone) .bc-site-tb { display: none !important; }   /* MW.766: the toolbar's Site progress is for phones */
 .bc-site-opener { display: none; }   /* 0.14 MW.510: the command's target, as the appraisal's */
 .bc-appr-print { position: fixed; left: -10000px; top: 0; width: 210mm; height: 297mm; border: 0; }
 /* 0.14 MW.123: the opening receipt */
@@ -1450,14 +1505,14 @@ mark.bc-psearch-mark { background: color-mix(in srgb, var(--layer) 28%, transpar
 .bc-shs-svg svg { display: block; width: 100%; height: auto; border: var(--pen-1) solid var(--line); }
 .bc-shs-page figcaption { font-size: var(--fs-sm); }
 /* MW.610: the Table of Find */
-.bc-ft { position: fixed; left: 1rem; right: 1rem; bottom: 1rem; max-height: 46vh; display: flex; flex-direction: column; gap: .35rem; padding: .5rem .75rem; background: var(--surface, #fff); border: var(--pen-1) solid var(--line); border-radius: var(--radius, 6px); z-index: 60; box-shadow: 0 4px 18px rgba(0, 0, 0, .25); }
+.bc-ft { position: fixed; left: 1rem; right: 1rem; bottom: 1rem; max-height: 46vh; display: flex; flex-direction: column; gap: .35rem; padding: .5rem .75rem; background: var(--sheet-2); border: var(--pen-1) solid var(--line); border-radius: var(--radius, 6px); z-index: 60; box-shadow: 0 4px 18px rgba(0, 0, 0, .25); }
 .bc-ft[hidden] { display: none; }
 .bc-ft-head { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
 .bc-ft-head .bc-h { margin: 0; }
 .bc-ft-wrap { overflow: auto; min-height: 4rem; }
 .bc-ft-table { border-collapse: collapse; font-size: var(--fs-sm); }
 .bc-ft-table th, .bc-ft-table td { border: var(--pen-1) solid var(--line); padding: .15rem .4rem; text-align: left; white-space: nowrap; }
-.bc-ft-table thead th { position: sticky; top: 0; background: var(--surface, #fff); }
+.bc-ft-table thead th { position: sticky; top: 0; background: var(--sheet-2); }
 .bc-ft-filter td { padding: 0; }
 .bc-ft-filter input { width: 100%; min-width: 5rem; box-sizing: border-box; }
 .bc-ft-n { color: var(--muted, #666); text-align: right; }
@@ -1513,3 +1568,48 @@ mark.bc-psearch-mark { background: color-mix(in srgb, var(--layer) 28%, transpar
 .bc-sysb-caret { width: 12px; }
 .bc-sysb-sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
 .bc-sysb-row input[type=color] { width: 24px; height: 20px; padding: 0; }
+
+/* MW.695: the site's place on a map, and the buildings round it (site-map-ui.js) */
+.bc-dialog.bc-sitemap { width: min(46rem, calc(100vw - 2rem)); max-width: none; max-height: calc(100vh - 2rem); overflow: auto; }
+.bc-sitemap-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .5rem 0; }
+.bc-sitemap-row .bc-sitemap-q { flex: 1; min-width: 12rem; }
+.bc-sitemap-map { position: relative; border: var(--pen-1) solid var(--line); }
+.bc-sitemap-map canvas { display: block; width: 100%; height: min(24rem, 50vh); touch-action: none; cursor: crosshair; background: var(--sheet-2, #fff); }
+.bc-sitemap-zoom { position: absolute; top: .4rem; right: .4rem; display: flex; flex-direction: column; gap: .25rem; }
+.bc-sitemap-attrib { position: absolute; right: 0; bottom: 0; max-width: 100%; font-size: .6875rem; }
+.bc-nearby-list { max-height: 40vh; overflow: auto; }
+.bc-nearby-item { display: flex; align-items: flex-start; gap: .5rem; padding: .15rem 0; }
+/* MW.768: a planned batch shown before Apply (batch-preview.js) */
+.bc-batchplan { margin: .5rem .75rem 0; padding: .55rem .6rem; border: var(--pen-2) solid var(--layer); border-radius: var(--radius); background: var(--sheet-2); font-size: var(--fs-sm); max-height: 70vh; overflow: auto; flex-shrink: 0; }
+.bc-batchplan.is-floating { position: fixed; inset-inline-end: 1rem; inset-block-start: 6rem; width: min(20rem, calc(100vw - 2rem)); z-index: 40; margin: 0; box-shadow: var(--card-shadow); }
+.bc-batchplan h3, .bc-batchplan h4 { font-size: var(--fs-sm); margin: 0 0 .3rem; }
+.bc-batchplan h4 { margin-top: .4rem; }
+.bc-batchplan p { margin: .3rem 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.bc-batchplan ul { margin: 0; padding-inline-start: 1.1rem; overflow-wrap: anywhere; }
+.bc-batchplan .bc-batchplan-legend { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: .25rem .9rem; font-variant-numeric: tabular-nums; }
+.bc-batchplan-legend li { display: flex; align-items: center; gap: .35rem; }
+.bc-batchplan-swatch { display: inline-block; width: .85rem; height: .85rem; border: 1px solid var(--ink); }
+.bc-batchplan-say.is-bad, .bc-batchplan-refused h4 { color: var(--layer-red); }
+.bc-batchplan-buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .4rem; }
+/* MW.626: the Brush in the 3D view choice on the 3D view itself (rsu-terrain-brush.js) */
+.bc-br3d-chip { position: absolute; left: .6rem; top: .6rem; z-index: 6; }
+.bc-br3d-chip[hidden] { display: none; }
+/* MW.697: Read standards: one row per entry of the file */
+.bc-dialog.bc-std-dlg { width: min(40rem, calc(100vw - 2rem)); max-width: none; }
+.bc-std-list { list-style: none; margin: .25rem 0; padding: 0; }
+.bc-std-row { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .6rem; padding: .2rem 0; border-bottom: var(--pen-1) solid var(--line); }
+.bc-std-name { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; margin: 0; }
+.bc-std-badge { font-size: var(--fs-sm); color: var(--ink-2); }
+.bc-std-badge[data-std-badge="differs"] { color: var(--ink); font-weight: 600; }
+.bc-std-row .form-select, .bc-std-row .form-control { width: auto; flex: 0 1 14rem; }
+
+/* MW.823: stacked walls (wall-stack-ui.js): the stacked wall types dialog and the block in Properties */
+.bc-dialog.bc-stack-dlg { width: min(34rem, calc(100vw - 2rem)); max-width: none; }
+.bc-stack-dlg .bc-dlg-field { display: block; margin-bottom: .4rem; }
+.bc-stack-steps { padding-left: 1.4rem; }
+.bc-stack-steps li > * { margin-right: .4rem; vertical-align: middle; }
+.bc-stack-steps select.bc-input { display: inline-block; width: auto; max-width: 17rem; }
+.bc-stack-steps input.bc-input { display: inline-block; width: 8rem; }
+.bc-stack-head { margin: .6rem 0 .2rem; font-weight: 500; }
+.bc-stack-del { margin-left: auto; }
+.bc-stack-block { display: flex; flex-direction: column; gap: .35rem; min-width: 0; }

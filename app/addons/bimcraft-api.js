@@ -581,9 +581,31 @@ export async function startAddons(ctx) {
     async openFromAddon(file) {
       const imp = importerFor(file?.name);
       if (!imp) return false;
-      const data = await imp.read(file);
-      if (!data || !(data.ifc instanceof Uint8Array)) throw new Error('the add-on\'s importer returned no IFC bytes');   // i18n-ignore
-      await ctx.openIfc(data.ifc, String(data.name || file.name.replace(/\.[^.]+$/, '') + '.ifc'));
+      // Owner 2026-12-13: "anything that takes longer than 2 seconds should have [a spinner or progress bar]". An importer (the Revit reader: seconds to
+      // minutes) runs its engine on this thread, so a delayed card could never open in time: the card opens at once, is painted, then the read starts.
+      // The moving stripe runs off the page's thread (app-busy.js), so it keeps moving while the engine works. No Stop: the engine cannot be interrupted.
+      const { busy } = await import('../app-busy.js');   // the size sits at the far right of the time line (owner 2026-12-14); the heading is "Reading <file>…"
+      const { t } = await import('../i18n.js');
+      const size = file.size >= 1e6 ? (file.size / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(file.size / 1e3)) + ' KB';
+      const paint = () => new Promise((r) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => setTimeout(r, 0)) : r()));
+      // MW.867: an importer that reads in a worker says so (job.canHide, and job.canStop when it honors job.signal): the card then has Hide. Hidden, this
+      // call returns at once so the person goes on (ctx.later opens the model when the read ends and the app is free).
+      let hid; const hidden = new Promise((r) => { hid = r; });
+      const reading = busy({ title: t('fed.reading', { file: file.name }), detail: size, delayMs: 0, onHide: () => hid('hidden') }, async (job) => {
+        job.canStop(false); job.progress(null); await paint(); await paint();
+        let data;
+        try { data = await imp.read(file, job); } catch (e) { if (job.stopped) return null; throw e; }
+        if (job.stopped) return null;
+        if (!data || !(data.ifc instanceof Uint8Array)) throw new Error('the add-on\'s importer returned no IFC bytes');   // i18n-ignore
+        return data;
+      });
+      // owner 2026-12-14: the document keeps the file's own name ("SOR-Architectural.rvt"); the model is IFC inside, and Save as IFC names it .ifc
+      const show = async (data) => { if (data) await ctx.openIfc(data.ifc, String(data.name || file.name.replace(/\.[^.]+$/, '') + '.ifc'), file.name); };
+      if ((await Promise.race([reading.then(() => 'read'), hidden])) === 'hidden' && ctx.later) {
+        reading.then((data) => ctx.later(() => show(data)), (e) => ctx.later(() => { throw e; }));   // a failure still shows its message
+        return true;
+      }
+      await show(await reading);
       return true;
     },
     /** What an exporter's write() gets. */

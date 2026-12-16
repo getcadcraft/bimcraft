@@ -10,25 +10,81 @@ This is what changed in BimCraft 0.12.1, a patch release to 0.12. It switches on
 
 ## In the lab build (0.15)
 
+- **BimCraft: walls, doors, windows, floors, ceilings, columns and beams you drew can be copied into another model, in place or on the levels you tick, with their types.** See [Walls, doors and floors into another model](topic:copy-paste#walls-doors-and-floors-into-another-model).
+- **Drafting: an edge of a hatch region or masking region can be an arc.** Press A while you click the corners; DWG and DXF keep the arc as an arc. See [Drafting views](topic:drafting-views).
+- **A phase view in a DWG or DXF: the other phases are written pale (layer A-PALE) and what comes out is dashed.** Plans, sections and elevations. See [Views, view ranges and your own sheets](topic:views-and-sheets).
+- **Supports and hangers (Plant add-on): drawings as DWG, and the schedule, parts list and calculation report as Excel workbooks.**
+- **SuperCad Studio: a model layer switched off also leaves BimCraft's 2D plan.**
+- **BimCraft: a pipe spec can carry a fittings table, and elbows, tees and reducers are drawn at its lengths.** The schedule names them; a size the table lacks is sized from the run and says so. See [Fittings table](topic:pipe-specs#fittings-table).
+- **BimCraft: material and the sizes of walls, slabs, beams, columns and furniture can be typed in Find's table.** A value that belongs to a type asks first. See [Find elements by class, name or property](topic:find).
+- **BimCraft: Duplicate a design option: a new option in the same set with a copy of everything in it, at the same place; one Undo takes it back.** See [Design options](topic:design-options#duplicate-an-option).
+- **BimCraft: Copy files to another project.** Documents panel: tick files and choose {{ui:Copy to another project…}}, with the files they use if you like. Nothing there is replaced. See [Copy files to another project](topic:documents-walkthrough#copy-files-to-another-project).
+- **Move several files into a folder.** Documents panel: tick files and choose {{ui:Move to folder…}}; history and revisions go with them. See [Move files into a folder](topic:documents-walkthrough#move-files-into-a-folder).
+- **BimCraft: door, window and wall types keep their own worked-out values, such as a clear area from width and height; schedules and tags read them by name.** See [Label and schedule your model](topic:tags-and-schedules).
+- **BimCraft: save a project's standards as one file and read them into another project, choosing what to bring in.** See [Share project standards](topic:share-project-standards).
+- **BimCraft: property sets of your own can be saved to a file and brought into another project.** See [Property sets of your own](topic:edit-ifc-properties).
+- **Gravity load takedown: the floor area each beam, column and wall carries, live loads by room use, and the load at each footing.** See [Take down the gravity loads](topic:load-takedown).
+- **BimCraft: print settings can be saved under a name on the Print stage and picked later.**
+- **BimCraft: DWG and DXF export setups also set line types, text styles and fonts, hatch names, units and project or shared survey coordinates, and work for drawing sets, sheet sets published as CAD files, the assistant and the command line.** See [Save a plan, elevation or section as DWG or DXF](topic:save-dwg-dxf).
+- **BimCraft checks where the ground meets each outside wall.** See [Design checks](topic:design-checks).
+- **BimCraft: a saved exploded view is pulled apart on a sheet too, on screen, in print and in the PDF, and opening another file starts with the building in place.** See [Pull a building apart in 3D (exploded view)](topic:exploded-view).
+- **BimCraft: a Cutting solid carves recesses, sleeves and tilted cuts out of walls, floors, roofs and masses, and stays as a ghost you can move.** See [Cutting solids](topic:cutting-solids).
+- **BimCraft: an assistant that may only suggest now shows each proposed change in the 3D view, with old and new values for properties; Accept it, or send it back with a note.** See [Check an assistant's changes before you accept them](topic:check-assistant-suggestions).
+- **BimCraft: a straight wall from another program can be made editable.** It keeps its shape, GlobalId, properties, doors and windows; a wall that would change shape stays as it is and says why. See [Open an IFC model](topic:open-ifc-model#make-an-imported-wall-editable).
+- **Documents panel: Back up folder puts the whole project folder, history included, into one zip; Restore a backup adds what is missing and overwrites nothing.** See [Documents and revisions (the vault)](topic:documents-walkthrough).
+- **BimCraft: Site progress on a phone is a card at the bottom: tap elements, press Not started, Started or Done, and the others in the live session see it. Marked elements take a color while Site progress is open.** See [Play a construction schedule on the model](topic:4d-schedule).
+- **BimCraft: a batch an assistant plans can be shown to you first: highlighted in the 3D view, with counts and wall quantities, and made only by your Apply, as one undo step.** See [Connect an assistant](topic:assistants).
+- **BimCraft: unrolled elevation: a curved wall, a run of walls or a drawn path as one flat view at true length, with station marks, dimensions and sheets.** See [Unrolled elevation with stations](topic:unrolled-elevation).
+- **BimCraft: sun shadows on elevations and sections, on screen and on sheets and PDF, and a shadow study saved as a video.** See [Sun shadows and the sun path](topic:sun-shadows).
+- **Documents panel: Archive puts a file away without deleting it; Show archived lists such files and Bring back returns one.** See [Documents and revisions (the vault)](topic:documents-walkthrough).
+- **Documents panel: a search box finds files by name, folder, number or state across every folder of the project.** See [Documents and revisions (the vault)](topic:documents-walkthrough).
+- **BimCraft columns and stairs choose which plans show them, as walls do.** See [Grids and columns](topic:grids-and-columns) and [Stairs and railings](topic:stairs-and-railings).
+- **BimCraft design options: elevations, sections and 3D views each follow their own choice, tags, dimensions and notes go with their option, and rooms ignore walls of options that are not primary.** See [Design options](topic:design-options).
+- **BimCraft: Lock this dimension between grid lines, columns and doors or windows as well as walls.** The reference dimension tool measures to them, and Properties says which one follows. See [Make and change walls](topic:wall-tools).
+- **BimCraft: a saved view and a view on a sheet keep their phase view; other phases can be hidden or shown pale, and demolition is drawn dashed.** See [Views and sheets](topic:views-and-sheets).
+- **BimCraft: Undo keeps working after a save.** See [Connect an assistant](topic:assistants).
+- **BimCraft exploded view: roof slabs lift above the top storey, Measure gives the model's distance while the picture is pulled apart, the section reaches over the lifted storeys, and linked models stay in place.** See [Pull a building apart in 3D (exploded view)](topic:exploded-view).
+- **BimCraft: a saved 3D view, with its look and mood, can be placed on a sheet and prints in the PDF.** See [Elevations, sections and sheets](topic:sheets).
+- **BimCraft frame analysis writes area loads on slabs and walls into the IFC analysis model.** A file that has both beams and an analytical model now asks which to analyze. See [Frame analysis](topic:frame-analysis).
+- **BimCraft Systems browser: basins and other placed fixtures show under Serves, loose pipes and ducts show under Not in a system, and each electrical panel is listed by its tag with its circuits and their cable lengths. Only run ends joined to nothing are marked open. The color box on a system shows the color the plan draws it in.** See [Systems browser](topic:systems-browser).
+- **Frame analysis: drag a point load along its member, with snaps to the ends, middle and thirds.** See [Frame analysis](topic:frame-analysis).
+- **BimCraft Scale now resizes notes, dimensions, tags, drafting and placed pictures with the elements, takes a whole floor plan with Select all, and can scale wall thickness and door, window, column and beam sizes too.** See [Move, align and distribute](topic:move-align-distribute).
+- **BimCraft: draw your own grid, level and section heads in the family editor and use them through grid, level and section types.** See [Draw your own grid heads](topic:draw-your-own-grid-heads).
+- **BimCraft electrical: project distribution systems from the chosen rule pack, and a whole-building demand report.** See [Circuits, the panel schedule and voltage drop](topic:electrical-circuits).
+- **BimCraft: a formula in a door, window or room tag can read the element's properties, is offered in the Tag Room bar and for all room tags at once, and one that cannot be worked out is listed in Problems.** See [Tag elements and schedule by tag](topic:tags-and-schedules).
+- **BimCraft: sun shadows on plans and site plans for any date and time, a sun path in 3D, and a shadow study as pictures or a sheet.** See [Sun shadows and the sun path](topic:sun-shadows).
+- **BimCraft: a property set of your own can be put on every element of a category or of a type in one undo step, and its fields go out to a spreadsheet and back.** See [Property sets of your own](topic:edit-ifc-properties).
+- **Find a command finds a command by the word another program uses, opens when you type over the view (an option), and keeps up to six pinned commands. BimCraft has two more key sets.** See [Keyboard](topic:keyboard).
+- **BimCraft: a room keeps its floor and ceiling, which follow when the walls move; Draw a room can make the ceiling too.** See [Rooms, floors, ceilings and roofs](topic:floors-and-roofs).
+- **BimCraft: plans take regions with their own view range, and elevations and sections can draw what is further back paler.** See [Views and sheets](topic:views-and-sheets).
+- **BimCraft masses: make walls, floors and roofs on the faces of a mass, and update them when the mass changes.** See [Develop a building mass](topic:develop-a-mass).
+- **BimCraft scripts: a dry run of a whole batch lists what it would do and changes nothing.** See [Let an AI assistant work with your model](topic:assistants).
+- **BimCraft drafting: Spline, by control points or through points, with grips and Convert to polyline; kept in IFC and DXF.** See [Drafting views](topic:drafting-views).
+- **BimCraft drafting: insulation lines along any path, details repeated along a line, and placed DWG or DXF drawings turned into drafting lines.** See [Drafting views](topic:drafting-views).
+- **BimCraft: sections and elevations follow a scope box, and dependent sections and elevations split across sheets.** See [Views and sheets](topic:views-and-sheets).
+- **BimCraft: scope boxes that plan crops, grids and levels follow, and dependent plans that split one plan across sheets.** See [Views and sheets](topic:views-and-sheets).
 - **BimCraft: Scale makes elements larger or smaller about a base point, on the plan or by picking in the 3D view; sizes such as wall thickness stay.** See [Move, copy, rotate, mirror, array, align, distribute and pin building elements](topic:move-align-distribute). Z zooms the 3D view to the picked elements, and assistants can scale with the elements_scale tool.
 - **BimCraft: room and area tags get frame shapes and a second line, and notes on the plan can have a frame and fields filled from the element they point to.** See [Room and area tags](topic:room-and-area-tags) and [Plan dimensions](topic:plan-dimensions).
-- **BimCraft: routed ducts keep above the ceiling and inside the building, and the result says how many meters could not; pipes and refrigerant lines can stay inside too, and the assistant can route ducts and report the same meters.** See [Route systems automatically](topic:route-systems-automatically).
+- **BimCraft: routed ducts keep above the ceiling and inside the building, and the result says how many meters could not; drains, water and refrigerant lines have the same two boxes and the Head height, with their own meters, and the assistant can route ducts and report the same meters.** See [Route systems automatically](topic:route-systems-automatically).
 - **BimCraft ramps: wheelchair and driveway ramps, a rule set to check them against, and grips to move, lengthen and turn a ramp.** See [Floors by outline and ramps](topic:floors-by-outline-and-ramps).
+- **BimCraft: in a plan, section or elevation, picked elements or a whole category can be drawn halftone or see-through, for that view alone.** See [Views and sheets](topic:views-and-sheets).
 
 ## In the lab build (0.14)
 
+- **Fences follow arcs and smooth curves, and a placed fence is reshaped by dragging its ends and corners (BimCraft and CivilCraft).** The dragging is in BimCraft; in CivilCraft, change the line and make the fence again. See [Stairs and railings](topic:stairs-and-railings).
 - **BimCraft: the Systems browser lists every pipe, duct and electrical system as a tree with its source, runs and what it serves, and selects or isolates it.** See [Systems browser](topic:systems-browser)
 - **BimCraft: design options, sets of alternatives for part of a model with a primary option, shown per view and kept in the file.** See [Design options](topic:design-options)
 - **BimCraft: Ventilation schedule: the fresh air each room needs against what its terminals supply, and the air speed in every duct.** See [Ventilation need for each room](topic:ventilation-need).
 - **BimCraft: in a plan, picked elements or a whole category can be drawn halftone or see-through, for that view alone.** See [Views and sheets](topic:views-and-sheets).
 - **BimCraft: looks (Hidden line, Clay, Toon, Sketch, Line and wash, Watercolor) and the moods Day, Evening and Night in the 3D view.** See [Looks and moods in the 3D view](topic:looks-and-moods).
 - **BimCraft: pen sets by scale and drawing palettes restyle every drawing with one choice, with a preview for color vision differences.** See [Pens per view](topic:trace-pens-stairs-obj).
-- **BimCraft: Exploded view lifts the storeys of a building apart in 3D with a slider, on screen, in saved views and on sheets.** See [Pull a building apart in 3D (exploded view)](topic:exploded-view).
+- **BimCraft: Exploded view lifts the storeys of a building apart in 3D with a slider, on screen, in saved views and in rendered pictures.** See [Pull a building apart in 3D (exploded view)](topic:exploded-view).
 - **BimCraft: make property sets of your own, put them on many elements and fill them in together; they are saved as ordinary IFC property sets.** See [Property sets of your own](topic:edit-ifc-properties).
 - **BimCraft: a section line can have jogs, so one section steps sideways to pass through what you want to show.** See [Draw a section line](topic:sheets).
 - **BimCraft: a curtain system can be attached to a sloped roof; its panes and mullions are cut to the slope.** See [Curtain systems](topic:curtain-systems).
 - **BimCraft: every element has a short element number that never changes; find an element by typing it.** See [The Properties panel](topic:properties-panel).
 - **BimCraft: in a section, where two cut elements overlap the one with the higher cut priority is drawn whole.** See [Place an elevation and open its view](topic:place-an-elevation).
+- **Flood lines in sections and elevations:** the site's flood level, and the level plus freeboard, drawn as labeled dashed lines on screen, on sheets and in PDFs, with a box per view to hide them. See [Site, building and levels](topic:site-building-and-levels).
 - **Site: a flood level and utility connections with their capacity, checked against the building.** See [Site, building and levels](topic:site-building-and-levels).
 - **Tree makes a light tree from a few numbers, and Planting spreads a natural group of trees and shrubs over an area.** See [Trees and planting](topic:trees-and-planting).
 - **A page of a vector PDF is placed in the model as lines you can snap to, with a check that it lines up with the model.** See [Put a picture under the plan](topic:pictures-as-backgrounds).
@@ -37,7 +93,7 @@ This is what changed in BimCraft 0.12.1, a patch release to 0.12. It switches on
 - **Model dashboard: counts, areas and open findings on one page, with snapshots, trends, targets and a page to share.**
 - **A connected assistant can get a picture of a plan, a section, an elevation, a sheet or an issue with its markup.** The issue's picture is the snapshot stored with its view.
 - **A connected assistant can read the site (outline, building line, setbacks, servitudes, north) and place the building on it.**
-- **Drafting: arcs and circles, and detail pieces you save once and place again, turned or mirrored.** A piece placed at a length you type comes later.
+- **Drafting: arcs and circles, and detail pieces you save once and place at any length, turned or mirrored.**
 - **Doors and windows: named styles, used on many, changed in one place and shared as a file.**
 - **Sheets: calculation blocks, formulas with units that read the model, drawn as a table.**
 - **Check stairs: Fit to the rules also widens a stair to the least width of the ticked rules.** It grows to the free side, and a stair between two walls is left as it is, with the reason.

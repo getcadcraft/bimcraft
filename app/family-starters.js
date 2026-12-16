@@ -112,7 +112,7 @@ function windowRecipe(type) {
 }
 
 /** Furniture to start from (each with a Yes / No parameter, so a visibility parameter is there to see). */
-export const STARTER_FURNITURE = ['fam-table', 'fam-shelf', 'fam-cabinet', 'fam-bed', 'fam-sofa', 'fam-wardrobe', 'fam-chair', 'fam-desk'];   // + bed, sofa, wardrobe, chair, desk: 0.8 EG.60 (furnish.js places them)
+export const STARTER_FURNITURE = ['fam-table', 'fam-shelf', 'fam-cabinet', 'fam-bed', 'fam-sofa', 'fam-wardrobe', 'fam-chair', 'fam-desk', 'fam-sofa-modular'];   // + bed, sofa, wardrobe, chair, desk: 0.8 EG.60 (furnish.js places them)
 
 function furnitureRecipe(key) {
   /* i18n-ignore-start: the furniture's expressions (code, not words) */
@@ -169,6 +169,28 @@ function furnitureRecipe(key) {
       { id: 's3', name: tr('fam.part.arm'), op: 'box', x0: '(-Width / 2)', y0: '0', z0: 'Seat', x1: '(-Width / 2 + Arm)', y1: '(Depth - 220)', z1: '(Seat + 250)', style: 'leaf' },
       { id: 's4', name: tr('fam.part.arm'), op: 'box', x0: '(Width / 2 - Arm)', y0: '0', z0: 'Seat', x1: '(Width / 2)', y1: '(Depth - 220)', z1: '(Seat + 250)', style: 'leaf' },
       { id: 's5', name: tr('fam.part.leg'), op: 'box', x0: '(-Width / 2 + 40)', y0: '40', z0: '0', x1: '(Width / 2 - 40)', y1: '(Depth - 40)', z1: '80', style: 'wood' },
+    ],
+    booleans: [],
+  };
+  // MW.878: a sofa of modules, a row or an L: [arm left] [seat × Seats] [corner] [arm right], a chaise in front of the corner, an ottoman in front of the first seat.
+  // Seats, Corner, Chaise, Ottoman and the arms are set per placed sofa (instance values), the module sizes per size. Centred across, the front of the row at y = Off, the very front at y = 0.
+  if (key === 'fam-sofa-modular') return {
+    ifc: { class: 'IfcFurniture', predefined: 'NOTDEFINED' },
+    params: [P('Module', 'length', 800), P('Depth', 'length', 900), P('Height', 'length', 850), P('Seat', 'length', 430), P('Arm', 'length', 180), P('Reach', 'length', 1000), P('BackT', 'length', 220),
+      { key: 'Seats', kind: 'number', value: 3, instance: true }, { key: 'Corner', kind: 'yesno', value: 0, instance: true }, { key: 'Chaise', kind: 'yesno', value: 0, instance: true },
+      { key: 'Ottoman', kind: 'yesno', value: 0, instance: true }, { key: 'ArmL', kind: 'yesno', value: 1, instance: true }, { key: 'ArmR', kind: 'yesno', value: 1, instance: true },
+      P('Modules', 'number', 0, '(Seats + Corner + Chaise + Ottoman + ArmL + ArmR)'), P('Off', 'length', 0, 'max(Chaise * Reach, Ottoman * 550)'),
+      P('Total', 'length', 0, '(ArmL * Arm + (Seats + Corner) * Module + ArmR * Arm)'), P('X0', 'length', 0, '(-Total / 2 + ArmL * Arm)'), P('XC', 'length', 0, '(X0 + Seats * Module)')],
+    solids: [
+      { id: 's1', name: tr('fam.part.seat'), op: 'box', x0: 'X0', y0: 'Off', z0: '80', x1: '(X0 + Module - 10)', y1: '(Off + Depth)', z1: 'Seat', style: 'leaf', array: { count: 'Seats', dx: 'Module', dy: '0', dz: '0' } },
+      { id: 's2', name: tr('fam.part.back'), op: 'box', x0: 'X0', y0: '(Off + Depth - BackT)', z0: 'Seat', x1: '(X0 + Module - 10)', y1: '(Off + Depth)', z1: 'Height', style: 'leaf', array: { count: 'Seats', dx: 'Module', dy: '0', dz: '0' } },
+      { id: 's3', name: tr('fam.part.corner'), op: 'box', x0: 'XC', y0: 'Off', z0: '80', x1: '(XC + Module)', y1: '(Off + Depth)', z1: 'Seat', style: 'leaf', visible: 'Corner' },
+      { id: 's4', name: tr('fam.part.back'), op: 'box', x0: 'XC', y0: '(Off + Depth - BackT)', z0: 'Seat', x1: '(XC + Module)', y1: '(Off + Depth)', z1: 'Height', style: 'leaf', visible: 'Corner' },
+      { id: 's5', name: tr('fam.part.chaise'), op: 'box', x0: 'XC', y0: '0', z0: '80', x1: '(XC + Module)', y1: 'Off', z1: 'Seat', style: 'leaf', visible: 'Chaise' },
+      { id: 's6', name: tr('fam.part.arm'), op: 'box', x0: '(-Total / 2)', y0: 'Off', z0: '80', x1: '(-Total / 2 + Arm)', y1: '(Off + Depth)', z1: '(Seat + 250)', style: 'leaf', visible: 'ArmL' },
+      { id: 's7', name: tr('fam.part.arm'), op: 'box', x0: '(Total / 2 - Arm)', y0: '(Off - Chaise * Off)', z0: '80', x1: '(Total / 2)', y1: '(Off + Depth)', z1: '(Seat + 250)', style: 'leaf', visible: 'ArmR' },
+      { id: 's8', name: tr('fam.part.ottoman'), op: 'box', x0: 'X0', y0: '0', z0: '0', x1: '(X0 + Module - 10)', y1: '(Off - 100)', z1: 'Seat', style: 'leaf', visible: 'Ottoman' },
+      { id: 's9', name: tr('fam.part.plinth'), op: 'box', x0: '(-Total / 2 + 40)', y0: '(Off + 40)', z0: '0', x1: '(Total / 2 - 40)', y1: '(Off + Depth - 40)', z1: '80', style: 'wood' },
     ],
     booleans: [],
   };

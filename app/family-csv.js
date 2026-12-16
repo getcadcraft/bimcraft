@@ -13,9 +13,12 @@
  *   sizesFromCsv(fam, text, { check }) → { sizes: [{ name, values, line }], errors: [{ line, key, fill }], notes: [{ key, fill }] }
  *        check(values) → null | { key, fill }   the family's own test of one size (evaluating it); a row it refuses is an error
  *   sizesToCsv(fam, sizes, { delimiter }) → text    Name + every input parameter; formula-looking cells quoted with a leading apostrophe; BOM + CRLF
+ *   pasteSizes(fam, table, text, { row, col, units, materials }) → { ok, table, pasted, notes } | { ok: false, errors: [{ key, fill }] }
+ *        cells pasted into the editor's Types tab at (row, col; col 0 is the name): all or nothing, each refusal naming line and column
  */
 import { literal } from './expr.js';
-import { inputParams, sizeValues, sizeKey, isWordKind, cleanValue, LIMITS } from './family-model.js';
+import { inputParams, sizeParams, sizeValues, sizeKey, isWordKind, cleanValue, FILL_KEYS, LIMITS } from './family-model.js';
+import { parseLen } from './model-units.js';
 
 export const CSV_LIMITS = { rows: LIMITS.sizes, bytes: 1048576, cell: 200 };
 const YES = new Set(['yes', 'y', 'true', 't', '1', 'ja', 'si', 'sí', 'oui', 'on']);
@@ -98,6 +101,72 @@ export function sizesFromCsv(fam, text, { check = null } = {}) {
     out.sizes.push({ name, values: sv, line });
   });
   return out;
+}
+
+/** One pasted cell as the parameter's value, or null when it does not read. Lengths without a unit are in the model's unit. */
+function pastedValue(p, t, units, materials) {
+  if (p.kind === 'text') return cleanValue('text', t);
+  if (p.kind === 'material') { const hit = materials.find(([id, name]) => id === t || norm(name) === norm(t)); return hit ? cleanValue('material', hit[0]) || null : null; }
+  if (p.kind === 'fill') return FILL_KEYS.includes(norm(t)) ? norm(t) : null;
+  if (p.kind === 'yesno') { const k = norm(t); return YES.has(k) ? 1 : NO.has(k) ? 0 : null; }
+  const n = p.kind === 'length' ? parseLen(t, units) : /^[-+]?\d*[.,]?\d+(e[-+]?\d+)?$/i.test(t) ? Number(t.replace(',', '.')) : literal(t.replace(',', '.').replace(/^([-+]?[\d.]+)\s+([A-Za-z°"']+)$/, '$1$2'));
+  return n === null || !Number.isFinite(n) || Math.abs(n) > LIMITS.value ? null : cleanValue(p.kind, n);
+}
+
+/**
+ * Cells copied from a spreadsheet (or typed as CSV) put into a table of sizes [{ name, values, … }] from the cell (row, col),
+ * col 0 the name and col i the i-th size parameter. A first row that names parameters says which columns the cells are. An
+ * empty cell leaves what is there. Rows past the end are added. Untrusted text: the same limits as a CSV file; the input
+ * table is not changed.
+ */
+export function pasteSizes(fam, table, text, { row = table.length, col = 0, units = 'mm', materials = [] } = {}) {
+  const refuse = (key, fill = {}) => ({ ok: false, errors: [{ key, fill }] });
+  const src = String(text ?? '');
+  if (src.length > CSV_LIMITS.bytes) return refuse('fam.err.pastebig', { n: Math.round(CSV_LIMITS.bytes / 1024) });
+  const rows = parseCsv(src, src.includes('\t') ? '\t' : null).rows;
+  if (!rows.length) return refuse('fam.err.pasteempty');
+  // the line of the pasted text each row came from (blank lines are left out of `rows`)
+  const lines = src.split(/\r\n|\r|\n/).map((l, i) => (/[^\s,;"]/.test(l) ? i + 1 : 0)).filter(Boolean);
+  const lineOf = (k) => (lines.length === rows.length ? lines[k] : k + 1);
+  const params = sizeParams(fam), columns = [null, ...params];   // null: the name
+  const paramOf = (h) => params.find((p) => norm(p.key) === h || (p.label && norm(p.label) === h));
+  const first = rows[0].map(norm);
+  const header = first.some((h) => paramOf(h)) && !first.some((h) => h !== '' && Number.isFinite(parseLen(h, units)));
+  const notes = [];
+  let map;   // cell index → column index (null: ignored)
+  if (header) {
+    const taken = new Set();
+    map = first.map((h, i) => {
+      const p = paramOf(h), c = p ? columns.indexOf(p) : h === 'name' || h === 'size' ? 0 : -1;
+      if (c >= 0 && !taken.has(c)) { taken.add(c); return c; }
+      if (h !== '') notes.push({ key: 'fam.ed.types.ignored', fill: { column: rows[0][i].slice(0, 40) } });
+      return null;
+    });
+  }
+  const body = header ? rows.slice(1) : rows;
+  if (!body.length) return refuse('fam.err.pasteempty');
+  const at = Math.min(Math.max(0, row), table.length);
+  if (Math.max(table.length, at + body.length) > CSV_LIMITS.rows) return refuse('fam.err.pasterows', { n: CSV_LIMITS.rows });
+  const out = table.map((z) => ({ ...z, values: { ...z.values } })), errors = [];
+  body.forEach((cells, k) => {
+    const line = lineOf(header ? k + 1 : k);
+    let z = out[at + k];
+    if (!z) { z = { guid: null, name: '', values: sizeValues(fam, {}), count: 0, was: null }; out.push(z); }
+    cells.forEach((raw, i) => {
+      const cell = String(raw ?? '').trim();
+      if (cell === '') return;
+      const c = header ? map[i] ?? null : col + i;
+      if (c === null) return;
+      if (c >= columns.length) { errors.push({ key: 'fam.err.pastewide', fill: { line } }); return; }
+      const p = columns[c];
+      if (!p) { z.name = cell.replace(/\s+/g, ' ').slice(0, LIMITS.name); return; }
+      const v = pastedValue(p, cell, units, materials);
+      if (v === null) errors.push({ key: 'fam.err.pastevalue', fill: { line, column: p.label || p.key, value: cell.slice(0, 40) } });
+      else z.values[p.key] = v;
+    });
+  });
+  if (header && !map.some((c) => c > 0)) return refuse('fam.err.csvcols');
+  return errors.length ? { ok: false, errors } : { ok: true, table: out, pasted: body.length, notes };
 }
 
 /** The sizes as a table: Name and every input parameter (lengths and the rest in millimetres, degrees, 1 / 0). */

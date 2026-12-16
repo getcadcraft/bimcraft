@@ -12,12 +12,13 @@ import { el } from './ui-util.js';
 import { t } from './i18n.js';
 import { KEY_SPAN } from './ifc-model.js';
 import { ModelWriter } from './model-write.js';
-import { readSets, addSet, addOption, setPrimary, assign, toMain, acceptPrimary, renameOption, removeOption, removeSet, guidsOf, setEditing, editOption, countNotPrimary } from './design-options.js';
+import { readSets, addSet, addOption, setPrimary, assign, toMain, acceptPrimary, renameOption, removeOption, removeSet, guidsOf, setEditing, editOption, countNotPrimary, viewHidden, hiddenInModel, choiceOf, cleanChoice } from './design-options.js';
+import { duplicateOption, copyName } from './design-option-copy.js';
 
 export function mountDesignOptions(host) {
   const box = host.root?.querySelector('[data-mw286]');
   if (!box) return null;
-  const S = { sets: [], rename: '', newSet: '', newFirst: '', newOpt: {} };
+  const S = { sets: [], rename: '', dup: null, newSet: '', newFirst: '', newOpt: {}, view3d: {} };   // view3d: what the 3D view shows, set -> option (none: the primary)
   const ed = () => host.editor();
   const W = () => { const e = ed(); return e ? new ModelWriter(e.W, e.api, e.mid) : null; };
   const say = (err) => host.status(err.key ? t(err.key, err.fill || {}) : String(err.message || err), true);
@@ -32,6 +33,17 @@ export function mountDesignOptions(host) {
     chip.hidden = !live;
     chip.textContent = live ? t('dopt.chip', { set: cur.set, option: cur.option }) : '';
   }
+  /** The 3D view leaves out the elements of options it does not show (the option being edited is shown). */
+  function apply3d() {
+    const v = host.viewer?.(), m = host.model();
+    if (!v?.vis) return;
+    let keys = new Set();
+    try { const w = S.sets.length && m ? W() : null; if (w) keys = hiddenInModel(w, viewHidden(w, S.view3d), m.keyBase || 0); } catch (e) { console.error(e); }
+    if (v.vis.setOptions(keys)) v.applyVisibility();
+  }
+  /** A saved 3D view takes the choice with it and brings it back. */
+  const get3d = () => cleanChoice(S.view3d);
+  function set3d(choice) { S.view3d = cleanChoice(choice) || {}; if (box.closest('details')?.open) render(); else { read(); apply3d(); } }
   function run(o, label, done) {
     const e = ed();
     if (!e) { host.status(t('eg58.nomodel'), true); return null; }
@@ -65,6 +77,30 @@ export function mountDesignOptions(host) {
     if (!g.length) { host.status(t('dopt.need.pick'), true); return; }
     run(toMain(g), t('dopt.main.label'), t('dopt.moved', { n: g.length }));
   }
+  /** Duplicate: the new option's name is asked in the row, filled with the source's name and a number. */
+  function duplicate(set, from, name) {
+    const n = name.trim(), e = ed();
+    if (!e) { host.status(t('eg58.nomodel'), true); return; }
+    let r;
+    try { r = e.modelChange(duplicateOption(set, from, n), { label: t('dopt.dup.label', { option: from, name: n }), verb: t('dopt.verb') }); } catch (err) { say(err); return; }
+    S.dup = null;
+    const left = (r.left || []).map((x) => x.cls.replace(/^Ifc/, '') + ' (' + x.n + ')').join(', ');
+    Promise.resolve(host.afterEdit()).then(() => {
+      host.status(t('dopt.dup.done', { option: from, name: n, n: r.copied }) + (left ? ' ' + t('dopt.dup.left', { list: left }) : ''), !!left);
+      render();
+    });
+  }
+  function dupBox(s, o) {
+    const i = el('input', { className: 'bc-input', value: S.dup.name, maxLength: 60, 'data-dopt-dupname': '', 'aria-label': t('dopt.dup.name') });
+    const go = () => duplicate(s.set, o.name, i.value);
+    const cancel = () => { S.dup = null; render(); };
+    i.addEventListener('input', () => { S.dup.name = i.value; });
+    i.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); go(); } else if (ev.key === 'Escape') cancel(); });
+    setTimeout(() => { i.focus(); i.select(); }, 0);
+    return el('tr', { 'data-dopt-duprow': s.set + '/' + o.name }, el('td', { colSpan: 3 }, el('label', { className: 'bc-4d-grouplabel' }, el('span', {}, t('dopt.dup.name')), i),
+      el('div', { className: 'bc-find-row' }, el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-dopt-dupok': '', onClick: go }, t('dopt.dup')),
+        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-dopt-dupcancel': '', onClick: cancel }, t('dopt.dup.cancel')))));
+  }
   function selectOf(set, option) {
     const e = ed(), m = host.model(), w = W();
     if (!e || !m || !w) return;
@@ -86,6 +122,7 @@ export function mountDesignOptions(host) {
         b('dopt.addsel', 'data-dopt-addsel', () => addSelection(s.set, o.name)),
         b('dopt.select', 'data-dopt-select', () => selectOf(s.set, o.name)),
         b('dopt.rename', 'data-dopt-rename', () => { S.rename = s.set + '\u0000' + o.name; render(); }),
+        b('dopt.dup', 'data-dopt-dup', () => { S.dup = { key: s.set + '\u0000' + o.name, name: copyName(s.options.map((x) => x.name), o.name) }; render(); }),
         s.options.length > 1 ? b('dopt.remove', 'data-dopt-remove', () => run(removeOption(s.set, o.name), t('dopt.remove.label', { option: o.name }), t('dopt.removed', { option: o.name }))) : ''));
   }
   function render() {
@@ -98,11 +135,16 @@ export function mountDesignOptions(host) {
       el('div', { className: 'bc-find-row' }, el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-dopt-addset': '', onClick: () => { const n = S.newSet, f = S.newFirst; if (run(addSet(n, f), t('dopt.addset.label', { name: n }), t('dopt.addset.done', { name: n })) !== null) { S.newSet = ''; S.newFirst = ''; } } }, t('dopt.addset')),
         el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-dopt-tomain': '', onClick: moveToMain }, t('dopt.tomain'))));
     if (!S.sets.length) kids.push(el('p', { className: 'bc-muted', 'data-dopt-empty': '' }, t('dopt.none')));
+    const inForce = choiceOf(S.sets, S.view3d);
     for (const s of S.sets) {
+      const shows = el('select', { className: 'select-cc', 'data-dopt-view3d': s.set }, ...s.options.map((o) => el('option', { value: o.primary ? '' : o.name }, o.primary ? t('dopt.view.primary', { option: o.name }) : o.name)));
+      shows.value = inForce.get(s.set) === s.primary ? '' : inForce.get(s.set);
+      shows.addEventListener('change', () => { if (shows.value) S.view3d[s.set] = shows.value; else delete S.view3d[s.set]; apply3d(); });
       kids.push(el('h4', { className: 'bc-massopt-set', 'data-dopt-setname': s.set }, s.set, ' ', el('span', { className: 'bc-sub' }, t('dopt.count', { n: s.options.length, e: s.count }))));
       kids.push(el('div', { className: 'bc-massopt-scroll' }, el('table', { className: 'bc-massopt-table' },
         el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, t('dopt.col.option')), el('th', { scope: 'col' }, t('dopt.col.count')), el('th', {}, ''))),
-        el('tbody', {}, s.options.map((o) => optRow(s, o))))));
+        el('tbody', {}, s.options.flatMap((o) => (S.dup?.key === s.set + '\u0000' + o.name ? [optRow(s, o), dupBox(s, o)] : [optRow(s, o)]))))));
+      kids.push(el('label', { className: 'bc-4d-grouplabel' }, el('span', {}, t('dopt.view3d')), shows));
       const oi = el('input', { className: 'bc-input', value: S.newOpt[s.set] || '', maxLength: 60, 'data-dopt-newopt': s.set, 'aria-label': t('dopt.newopt') });
       oi.addEventListener('input', () => { S.newOpt[s.set] = oi.value; });
       kids.push(el('div', { className: 'bc-find-row' }, oi,
@@ -113,10 +155,11 @@ export function mountDesignOptions(host) {
     if (S.sets.length) kids.push(el('p', { className: 'bc-muted' }, t('dopt.note')));
     box.replaceChildren(...kids);
     showChip();
+    apply3d();
   }
-  const changed = () => { if (box.closest('details')?.open) { try { render(); } catch (e) { /* nothing to show yet */ } } else { read(); showChip(); } };
+  const changed = () => { if (box.closest('details')?.open) { try { render(); } catch (e) { /* nothing to show yet */ } } else { read(); showChip(); apply3d(); } };
   box.closest('details')?.addEventListener('toggle', (ev) => { if (ev.target.open) render(); });
-  const api = { render, changed, sets: () => { read(); return S.sets; }, editing: editOption, edit, notPrimary: () => { const w = W(); return w ? countNotPrimary(w) : 0; }, state: S };
+  const api = { render, changed, sets: () => { read(); return S.sets; }, editing: editOption, edit, get3d, set3d, notPrimary: () => { const w = W(); return w ? countNotPrimary(w) : 0; }, state: S };
   if (typeof window !== 'undefined') window.bimcraftDesignOptions = api;
   return api;
 }

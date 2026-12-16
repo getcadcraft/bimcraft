@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * service-marks-read.js (MW.607): what a mark on a duct, pipe, air terminal, fixture or equipment piece needs from the model, for one level.
+ *   (MW.712: a run also carries zs, a device z: heights above the level, for elevations and sections)
  *   readServices(w, storey) → { runs: [{ id, guid, of: 'duct' | 'pipe', storey, pts: [[x, y]], half, words: { size, sys, slope }, typeKey, typeName, mark: '' }],
  *                               devices: [{ id, guid, of: 'terminal' | 'fixture' | 'equipment', storey, p: [x, y], rot (deg), half, mark, typeName, typeKey, words: { flow } }] }
  * The words are plain: a size as the run's section writes it, a short system code, a slope in per cent, a flow in L/s. plan-marks.js picks among them.
@@ -22,7 +23,7 @@ export function readServices(w, storey) {
     const sec = sectionOf(r);
     if (!sec) continue;
     const drain = drainMinimum(r) !== null;
-    runs.push({ id: r.id, guid: r.guid, of: r.kind, storey, pts: r.points.map((q) => [q[0], q[1]]), half: Math.max(sec.w, sec.h) / 2, words: { size: sec.label, sys: sysCode(r.system), slope: drain ? pct(r.slope) : '' },
+    runs.push({ id: r.id, guid: r.guid, of: r.kind, storey, pts: r.points.map((q) => [q[0], q[1]]), zs: r.points.map((q) => q[2] || 0), half: Math.max(sec.w, sec.h) / 2, words: { size: sec.label, sys: sysCode(r.system), slope: drain ? pct(r.slope) : '' },
       typeKey: r.kind + ':' + r.system + ':' + sec.label, typeName: sec.label + ' ' + sysCode(r.system), mark: '' });
   }
   const taken = new Set();
@@ -36,7 +37,7 @@ export function readServices(w, storey) {
     try { name = String(val(w.api.GetLine(w.mid, e.id, false).Name) || ''); } catch (x) { name = ''; }
     try { calc = w.readPset(e.id, 'CadCraft_MepCalc'); } catch (x) { calc = null; }
     const q = Number(calc && calc.AirflowLps) || 0;
-    devices.push({ id: e.id, guid: e.guid, of: TERMINALS.includes(e.kind) ? 'terminal' : 'equipment', storey, p: [e.x, e.y], rot: e.rot || 0, half: Math.max(b?.w || 300, b?.d || 300) / 2,
+    devices.push({ id: e.id, guid: e.guid, of: TERMINALS.includes(e.kind) ? 'terminal' : 'equipment', storey, p: [e.x, e.y], z: e.z || 0, rot: e.rot || 0, half: Math.max(b?.w || 300, b?.d || 300) / 2,
       mark: e.tag, typeName: name || e.kind, typeKey: e.kind + ':' + JSON.stringify(e.values), words: { flow: q > 0 ? Math.round(q * 10) / 10 + ' L/s' : '' } });
   }
   // fixtures: the elements that own a fixture's connectors
@@ -50,7 +51,7 @@ export function readServices(w, storey) {
     const line = w.api.GetLine(w.mid, q.owner, false), guid = val(line.GlobalId);
     if (!guid || taken.has(guid)) continue;
     let at; try { at = placeIn(w, st.ObjectPlacement.value, q.owner); } catch (e) { continue; }
-    devices.push({ id: q.owner, guid, of: 'fixture', storey, p: [at.p[0], at.p[1]], rot: 0, half: 350, mark: String(val(line.Tag) || ''), typeName: String(val(line.Name) || q.fixture), typeKey: String(q.fixture), words: { flow: '' } });
+    devices.push({ id: q.owner, guid, of: 'fixture', storey, p: [at.p[0], at.p[1]], z: at.p[2] || 0, rot: 0, half: 350, mark: String(val(line.Tag) || ''), typeName: String(val(line.Name) || q.fixture), typeKey: String(q.fixture), words: { flow: '' } });
   }
   return { runs, devices };
 }

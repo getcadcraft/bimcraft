@@ -57,15 +57,16 @@ function barrelGeometry(P, kinds, shape, thickness, plate, ov) {
   let curves = 16, glass = null;
   const length = runX ? W : H, span = runX ? H : W;
   const ext = Math.max(0, ov);
-  const b0 = barrelRoof(Q, { rise: shape.rise, along: runX ? 'x' : 'y', thickness, curves, eave: glz ? 0 : ext });   // MW.613: the arc runs on past the eaves by the overhang (a glazed barrel keeps its ends only)
+  const b0 = barrelRoof(Q, { rise: shape.rise, along: runX ? 'x' : 'y', thickness, curves, eave: ext });   // MW.613: the arc runs on past the eaves by the overhang (glazed too: two flat panes along the tangent)
   if (b0.error) return b0;
   if (glz) {
     glass = glazedPanes({ length, width: b0.arcLength, alongSpacing: shape.barsAlong, acrossSpacing: shape.barsAcross, barWidth: shape.barW });
     if (glass.error) return glass;
-    if (glass.count > 400) return { error: 'res.err.glazedmany' };
+    if (glass.count > 400 || (b0.eave > 0 && glass.cols * (glass.rows + 2) > 400)) return { error: 'res.err.glazedmany' };
     curves = glass.rows;
   }
-  const b = glz ? barrelRoof(Q, { rise: shape.rise, along: runX ? 'x' : 'y', thickness, curves }) : b0;
+  const b = glz ? barrelRoof(Q, { rise: shape.rise, along: runX ? 'x' : 'y', thickness, curves, eave: ext }) : b0;
+  if (glass && b.eave > 0) glass.eaveRows = 2;   // an eave pane each side, flat along the tangent
   const spanAll = span + 2 * b.eaveRun, lengthAll = length + 2 * ext, area = (b.arcLength + 2 * b.eave) * lengthAll;
   // the eave outline: the outline pushed out by the overhang at the two ends
   const along = runX ? u : v, across = runX ? v : u;
@@ -102,7 +103,7 @@ function barrelGeometry(P, kinds, shape, thickness, plate, ov) {
     plan.fascia.push({ kind: 'eave', edge: best, a: [p[0], p[1], zEave], b: [q[0], q[1], zEave], n: [-uu[1], uu[0]], len: L, board: false });
   }
   plan.arcLength = b.arcLength;
-  plan.glazedArea = glass ? glass.area * (b.arcLength / (b.arcLength)) : 0;
+  plan.glazedArea = glass ? glass.area + (b.eave > 0 ? 2 * b.eave * lengthAll : 0) : 0;
   return plan;
 }
 

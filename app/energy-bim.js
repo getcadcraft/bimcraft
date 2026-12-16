@@ -308,18 +308,51 @@ export const ROOM_PSET = 'CadCraft_RoomLoads';
 /** input key → property name in ROOM_PSET, and its limits (the project boxes' own, energy-bim-ui.js LIM). */
 export const ROOM_INPUTS = Object.freeze({ ti: 'HeatingTemperature', tiCool: 'CoolingTemperature', ach: 'AirChanges', perPerson: 'AreaPerPerson', wLights: 'LightsWattsPerArea', wEquip: 'EquipmentWattsPerArea' });
 export const ROOM_LIM = Object.freeze({ ti: [5, 35], tiCool: [15, 35], ach: [0, 20], perPerson: [0, 500], wLights: [0, 50], wEquip: [0, 200] });
+/**
+ * 0.15 MW.617: the three inputs the buildingSMART set Pset_SpaceThermalRequirements has a property for are written there too (heating = SpaceTemperatureWinterMin,
+ * cooling = SpaceTemperatureSummerMax, air changes = MechanicalVentilationRate), so another program reads them; reading takes CadCraft_RoomLoads first and the
+ * standard set for what it does not have. Temperatures there follow the file's thermodynamic temperature unit (kelvin when the file says so, else Celsius).
+ */
+export const STD_PSET = 'Pset_SpaceThermalRequirements';
+export const STD_INPUTS = Object.freeze({ ti: ['SpaceTemperatureWinterMin', 'IFCTHERMODYNAMICTEMPERATUREMEASURE', true], tiCool: ['SpaceTemperatureSummerMax', 'IFCTHERMODYNAMICTEMPERATUREMEASURE', true], ach: ['MechanicalVentilationRate', 'IFCCOUNTMEASURE', false] });
+/** The file's temperature unit as the offset from Celsius: 273.15 when it says kelvin, else 0 (Celsius, also when it states none). */
+export function tempOffset(api, mid) {
+  try {
+    const proj = ids(api, mid, 'IFCPROJECT')[0], p = proj ? api.GetLine(mid, proj, false) : null;
+    const assign = p?.UnitsInContext ? api.GetLine(mid, p.UnitsInContext.value, true) : null;
+    for (const u of assign?.Units || []) if (u && val(u.UnitType) === 'THERMODYNAMICTEMPERATUREUNIT') return String(val(u.Name)) === 'KELVIN' ? 273.15 : 0;
+  } catch { /* none */ }
+  return 0;
+}
 /** The rooms' own inputs: Map(space id → { ti?, tiCool?, … }) for the ids given (a room with none is not in it). */
 export function readRoomInputs(w, spaceIds) {
-  const out = new Map(), byName = Object.entries(ROOM_INPUTS);
+  const out = new Map(), byName = Object.entries(ROOM_INPUTS), off = tempOffset(w.api, w.mid);
+  const ok = (k, x) => Number.isFinite(x) && x >= ROOM_LIM[k][0] && x <= ROOM_LIM[k][1];
   for (const id of spaceIds) {
-    let ps = null;
+    let ps = null, std = null;
     try { ps = w.readPset(id, ROOM_PSET); } catch { ps = null; }
-    if (!ps) continue;
+    try { std = w.readPset(id, STD_PSET); } catch { std = null; }
+    if (!ps && !std) continue;
     const o = {};
-    for (const [k, name] of byName) { const x = Number(ps[name]); if (ps[name] !== undefined && ps[name] !== null && ps[name] !== '' && Number.isFinite(x) && x >= ROOM_LIM[k][0] && x <= ROOM_LIM[k][1]) o[k] = x; }
+    for (const [k, name] of byName) {
+      const x = Number(ps?.[name]);
+      if (ps && ps[name] !== undefined && ps[name] !== null && ps[name] !== '' && ok(k, x)) { o[k] = x; continue; }
+      const sd = STD_INPUTS[k];
+      if (sd && std && std[sd[0]] !== undefined && std[sd[0]] !== null && std[sd[0]] !== '') { const y = Math.round((Number(std[sd[0]]) - (sd[2] ? off : 0)) * 100) / 100; if (ok(k, y)) o[k] = y; }
+    }
     if (Object.keys(o).length) out.set(id, o);
   }
   return out;
+}
+/** Take the named properties out of a set of the element; the set goes when nothing is left in it. */
+function dropProps(w, id, psetName, names) {
+  const d = w.defNamed(id, psetName);
+  if (!d) return false;
+  const keep = [], gone = [];
+  for (const h of d.line.HasProperties || []) { const p = w.api.GetLine(w.mid, h.value, false); (names.includes(val(p?.Name)) ? gone : keep).push(h); }
+  if (!gone.length) return false;
+  if (!keep.length) { w.dropProduct([d.def]); for (const h of gone) w.dropTree(h.value); w._defs = null; } else { const ps = w.touch(d.def); ps.HasProperties = keep; w.write(ps); for (const h of gone) w.dropTree(h.value); }
+  return true;
 }
 /**
  * Type room inputs: edits = [{ guid, key (ti | tiCool | ach | perPerson | wLights | wEquip), value (a number, or '' / null to go back to the project's) }].
@@ -341,14 +374,14 @@ export function roomInputsOp(edits) {
         const id = byGuid.get(x.guid);
         if (id === undefined) throw err('energy.err.gone');
         const name = ROOM_INPUTS[x.key];
+        const sd = STD_INPUTS[x.key];
         if (x.v === null) {
-          const d = w.defNamed(id, ROOM_PSET);
-          if (!d) continue;
-          const keep = [], gone = [];
-          for (const h of d.line.HasProperties || []) { const p = w.api.GetLine(w.mid, h.value, false); (val(p?.Name) === name ? gone : keep).push(h); }
-          if (!gone.length) continue;
-          if (!keep.length) { w.dropProduct([d.def]); for (const h of gone) w.dropTree(h.value); w._defs = null; } else { const ps = w.touch(d.def); ps.HasProperties = keep; w.write(ps); for (const h of gone) w.dropTree(h.value); }
-        } else w.upsertPset(id, ROOM_PSET, [[name, 'IFCREAL', x.v]]);
+          dropProps(w, id, ROOM_PSET, [name]);
+          if (sd) dropProps(w, id, STD_PSET, [sd[0]]);
+        } else {
+          w.upsertPset(id, ROOM_PSET, [[name, 'IFCREAL', x.v]]);
+          if (sd) w.upsertPset(id, STD_PSET, [[sd[0], sd[1], Math.round((x.v + (sd[2] ? tempOffset(w.api, w.mid) : 0)) * 100) / 100]]);
+        }
         done.push(id);
       }
       return { id: done[0] ?? null, ids: done };

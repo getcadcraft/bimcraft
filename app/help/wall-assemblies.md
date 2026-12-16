@@ -66,11 +66,15 @@ In **Properties**, set a wall's **Location line** to a core face or the core cen
 
 For a dimension between any two points (a door edge, a column, a grid line), a chain, an angle, a spot level or text, see [Dimensions and notes on the plan](topic:plan-dimensions).
 
-{{ui:Annotate}} › {{ui:Reference dimension}}: choose horizontal, vertical or aligned, and a reference: the exterior or interior finish face, the exterior or interior core face, the wall centerline or the core centerline. Pick the first wall, change the reference if you want, pick the second, then click where the dimension line goes. Two references on one wall measure its total or its core thickness. {{ui:Reference dimensions…}} lists the view's dimensions, including any that lost a wall, with Properties, Rebind references and Delete.
+{{ui:Annotate}} › {{ui:Reference dimension}}: choose horizontal, vertical or aligned, and a reference: the exterior or interior finish face, the exterior or interior core face, the wall centerline or the core centerline. Pick the first wall, change the reference if you want, pick the second, then click where the dimension line goes. Two references on one wall measure its total or its core thickness. To pick them on purpose, put the pointer on the wall and press {{key:Tab}}: it steps through the wall's faces (outside face, layer faces, both core faces, inside face, center lines), shows the one it is on, and a click takes it. {{ui:Reference dimensions…}} lists the view's dimensions, including any that lost a wall, with Properties, Rebind references and Delete.
+
+It also measures to a grid line, a column, a door or window and the end of a wall, and such a dimension can be locked so one side follows the other: see [Make and change walls](topic:wall-tools).
 
 ### Dimension the whole plan by rules
 
 {{ui:Annotate}} › {{ui:Dimension the plan…}} dimensions the outside of the floor plan you are looking at: the overall size each way, a row of dimensions along each outside edge (wall ends, walls that meet the edge, and the doors and windows in it), with the rows placed clear of the building. Tick what you want, read the count, then {{ui:Add the dimensions}}. They are ordinary reference dimensions, so they follow the walls when the walls move and you can pick, move or delete any of them; the whole set is one undo step, and running it again does not make any twice.
+
+Tick {{ui:Measure to the core faces of layered walls}} (off unless you tick it) and the dimensions are made to the exterior core face of every wall that has a core, so an overall length and the rows run between the faces of the structure; walls without a core still take their outside face.
 
 It dimensions the outside only: rooms inside the building, curved walls and walls that are not square to the plan are left for the hand tools, and grid lines are not walls, so dimensions between grids are not made here. Your connected assistant can do the same with `plan_dimension`.
 

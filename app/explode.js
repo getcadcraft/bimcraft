@@ -15,7 +15,8 @@
  *   encodeSpec(s) / decodeSpec(str) the text kept with a saved 3D view ("Explode: <name>" row, views-bim.js)
  *
  * What moves with what: every element goes with its storey (stairs, shafts, columns over several levels and curtain walls
- * with their base storey); the roof goes one step above the top storey. Walls outwards moves a wall that stands on the outside
+ * with their base storey); the roof (IfcRoof, its parts, roof slabs)
+ * one step above the top storey that holds anything else. Walls outwards moves a wall that stands on the outside
  * of the building's footprint (a thin element whose outer face is within 0.3 m of the footprint's edge), and the doors and
  * windows in that edge, away from the centre. A building turned in its site is judged on the model's axes (untested).
  */
@@ -34,6 +35,44 @@ export function storeySteps(storeys) {
   if (z < 0) z = s.length - 1;
   s.forEach((x, i) => m.set(x.id, i - z));
   return m;
+}
+
+/** The elements that are the roof: IfcRoof, the parts it is made of, slabs typed as a roof, and what fills their openings. A Set of express ids. */
+export function roofElements(api, WebIFC, modelID) {
+  const out = new Set();
+  const each = (type, fn) => {
+    if (!type) return;
+    try { const ids = api.GetLineIDsWithType(modelID, type); for (let i = 0; i < ids.size(); i++) fn(ids.get(i)); } catch (e) { /* a schema without the class */ }
+  };
+  const ref = (x) => (x && typeof x === 'object' ? x.value : x);
+  each(WebIFC.IFCROOF, (id) => out.add(id));
+  for (const type of [WebIFC.IFCSLAB, WebIFC.IFCSLABSTANDARDCASE, WebIFC.IFCSLABELEMENTEDCASE]) {
+    each(type, (id) => { try { const v = api.GetLine(modelID, id, false)?.PredefinedType; if (String(ref(v) ?? '').replace(/\./g, '') === 'ROOF') out.add(id); } catch (e) { /* unreadable: stays with its storey */ } });
+  }
+  if (WebIFC.IFCRELAGGREGATES) {
+    const parts = new Map();
+    each(WebIFC.IFCRELAGGREGATES, (id) => { try { const r = api.GetLine(modelID, id, false), whole = ref(r.RelatingObject); parts.set(whole, (parts.get(whole) || []).concat((r.RelatedObjects || []).map(ref))); } catch (e) { /* skip */ } });
+    const todo = [...out];
+    while (todo.length) for (const p of parts.get(todo.pop()) || []) if (!out.has(p)) { out.add(p); todo.push(p); }
+  }
+  // what sits in the roof goes with it: a skylight or hatch fills an opening that voids a roof element
+  if (out.size && WebIFC.IFCRELVOIDSELEMENT && WebIFC.IFCRELFILLSELEMENT) {
+    const holes = new Set();
+    each(WebIFC.IFCRELVOIDSELEMENT, (id) => { try { const r = api.GetLine(modelID, id, false); if (out.has(ref(r.RelatingBuildingElement))) holes.add(ref(r.RelatedOpeningElement)); } catch (e) { /* skip */ } });
+    if (holes.size) each(WebIFC.IFCRELFILLSELEMENT, (id) => { try { const r = api.GetLine(modelID, id, false); if (holes.has(ref(r.RelatingOpeningElement))) out.add(ref(r.RelatedBuildingElement)); } catch (e) { /* skip */ } });
+  }
+  return out;
+}
+
+/** The highest step that holds something other than the roof (spaces do not count): the roof goes one step above it. */
+export function topContentStep(steps, batches) {
+  let top = null;
+  for (const b of batches || []) {
+    if (b.space || b.part === 'roof') continue;
+    const k = steps.get(b.storey);
+    if (k !== undefined && (top === null || k > top)) top = k;
+  }
+  return top === null ? Math.max(0, ...steps.values()) : top;
 }
 
 export function defaultGap(storeys) {
@@ -122,8 +161,8 @@ function cut(b, labels) {
   return out;
 }
 
-export function splitForExplode(batches, classOf, keyBase = 0) {
-  const cls = (key) => classOf.get(key - keyBase);
+export function splitForExplode(batches, classOf, keyBase = 0, roofIds = null) {
+  const cls = (key) => (roofIds?.has(key - keyBase) ? 'IfcRoof' : classOf.get(key - keyBase));
   const B = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
   let any = false;
   for (const b of batches) {

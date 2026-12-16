@@ -321,6 +321,45 @@
    "plan": "cut",
    "section": true,
    "library": "people/entourage"
+  },
+  {
+   "key": "annotation_head",
+   "name": "famcat.annotation_head",
+   "ifc": {
+    "class": "IfcBuildingElementProxy",
+    "predefined": "NOTDEFINED"
+   },
+   "kind": "generic",
+   "hosting": "level",
+   "plan": "cut",
+   "section": false,
+   "library": "other/other"
+  },
+  {
+   "key": "annotation_tag",
+   "name": "famcat.annotation_tag",
+   "ifc": {
+    "class": "IfcBuildingElementProxy",
+    "predefined": "NOTDEFINED"
+   },
+   "kind": "generic",
+   "hosting": "level",
+   "plan": "cut",
+   "section": false,
+   "library": "other/other"
+  },
+  {
+   "key": "annotation_symbol",
+   "name": "famcat.annotation_symbol",
+   "ifc": {
+    "class": "IfcBuildingElementProxy",
+    "predefined": "NOTDEFINED"
+   },
+   "kind": "generic",
+   "hosting": "level",
+   "plan": "cut",
+   "section": false,
+   "library": "symbols/annotation"
   }
  ]
 }

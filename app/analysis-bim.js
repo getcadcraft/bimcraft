@@ -34,7 +34,8 @@
  * column nothing goes below (the `bases` rule, or a support of the user's own at that point). Releases: every beam end
  * follows `beamEnds`, members (braces) `braces`; `ends` (by GlobalId) overrides.
  */
-import { addPlates, floorLoadCases } from './frame/plate-bim.js';   // 0.8 SU.1056 step 2 (concrete-08): concrete slabs and walls as plates
+import { addPlates, floorLoadCases } from './frame/plate-bim.js';
+import { planPlates } from './analysis-bim-plates.js';   // 0.15 MW.634: slabs and walls meshed by their span, tied to the members by shared nodes   // 0.8 SU.1056 step 2 (concrete-08): concrete slabs and walls as plates
 import { cleanFrame, sectionOf, torsionJ, polySection, STEEL, RELEASES, FORMAT, VERSION, totalLines, totalsOf, totalNotes } from './frame/frame-model.js';
 import { solveFrame } from './frame/frame-solve.js';
 import { cleanConcrete, concreteMaterial, stiffnessFactor, diaphragmsOf } from './frame/frame-concrete.js';   // 0.8 SU.1056
@@ -427,6 +428,12 @@ export function analysedLengths(elements, locks = []) {
   return new Map(elements.map((el, k) => [el.gid, len(sub(ends[k][1], ends[k][0]))]).filter(([, L]) => L >= 1));
 }
 
+/** GlobalId → the member's two analysed ends [from, to] in mm: a load's distance is measured from the first (0.15 MW.547). */
+export function analysedAxes(elements, locks = []) {
+  const { ends } = carryEnds(elements, locks);
+  return new Map(elements.map((el, k) => [el.gid, ends[k]]));
+}
+
 /** The analytical model of the elements. */
 export function frameOfElements(allElements, analysis, { name = '', slabs = [], walls = [] } = {}) {
   const A = analysis;
@@ -443,6 +450,9 @@ export function frameOfElements(allElements, analysis, { name = '', slabs = [], 
   const nodes = [];
   const nodeAt = (p) => { for (const nd of nodes) if (len(sub(nd.p, p)) <= MERGE_TOL) return nd; const nd = { id: 'n' + (nodes.length + 1), p: [...p] }; nodes.push(nd); return nd; };
   const points = ends.flat();
+  // 0.15 MW.634: slabs and walls on the frame: mesh nodes that fall on a member axis split that member, so the plate and the member share them
+  const plan = (slabs.length || walls.length) ? planPlates(elements, ends, slabs, walls) : null;
+  if (plan) points.push(...plan.nodes);
   for (const c of A.cases) for (const l of c.loads) if (l.type === 'node') points.push(l.at);
   const sections = new Map(), materials = new Map(), members = [], parts = new Map();
   const endKind = new Map();
@@ -495,7 +505,7 @@ export function frameOfElements(allElements, analysis, { name = '', slabs = [], 
   const lowest = new Map();
   for (const mb of members) { const za = byId.get(mb.i).p[2], zb = byId.get(mb.j).p[2]; lowest.set(mb.i, Math.min(lowest.get(mb.i) ?? Infinity, zb)); lowest.set(mb.j, Math.min(lowest.get(mb.j) ?? Infinity, za)); }
   const baseFix = A.bases === 'pinned' ? [true, true, true, false, false, true] : [true, true, true, true, true, true];
-  const supports = new Map();
+  const supports = new Map(), springs = new Map();
   let nBases = 0;
   elements.forEach((el, k) => {
     if (el.type !== 'column') return;
@@ -507,7 +517,8 @@ export function frameOfElements(allElements, analysis, { name = '', slabs = [], 
   for (const s of A.supports || []) {
     const nd = nodes.find((x) => len(sub(x.p, s.at)) <= MERGE_TOL);
     if (!nd) continue;
-    if (s.fix.some(Boolean)) supports.set(nd.id, s.fix); else supports.delete(nd.id);
+    if (s.fix.some(Boolean) || s.k) supports.set(nd.id, s.fix); else supports.delete(nd.id);
+    if (s.k) springs.set(nd.id, s.k); else springs.delete(nd.id);   // 0.15 MW.634: springs on the dofs that are not held
   }
   // 4. loads (by GlobalId, along the element's own line from its start; a total force over several members becomes a line load on each)
   const lengthOf = (gid) => parts.get(gid)?.at(-1)?.s1 ?? 0;
@@ -528,11 +539,11 @@ export function frameOfElements(allElements, analysis, { name = '', slabs = [], 
   const raw = {
     format: FORMAT, version: VERSION, name,
     nodes: nodes.map((x) => ({ id: x.id, x: x.p[0], y: x.p[1], z: x.p[2] })), materials: [...materials.values()], sections: [...sections.values()],
-    members, supports: [...supports].map(([node, fix]) => ({ node, fix })), cases, combos: A.combos,
+    members, supports: [...supports].map(([node, fix]) => ({ node, fix, ...(springs.has(node) ? { k: springs.get(node) } : {}) })), cases, combos: A.combos,
     diaphragms: diaphragmsOf(A.concrete?.floors),   // 0.8 SU.1056: the floors people set up are rigid diaphragms (none: frame-only, as before)
   };
   if (slabs.length || walls.length) {   // 0.8 SU.1056 step 2: concrete slabs and walls become plates, merged with the frame's nodes
-    const pl = addPlates(raw, { slabs, walls }, { fc: A.concrete?.mat?.fc ?? 28, size: 0 });
+    const pl = addPlates(raw, { slabs: plan.slabs, walls: plan.walls }, { fc: A.concrete?.mat?.fc ?? 28, size: 0 });
     for (const x of pl.skipped) skipped.push({ id: x.id, why: x.why });
     if (pl.plates?.length) notes.push({ key: 'frame.note.ifc-plates', n: pl.plates.length });
     floorLoadCases(raw, A.cases);   // 0.9 SU.1056: the pressures typed for the slabs (the Floor load box of the panel)

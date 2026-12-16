@@ -13,6 +13,8 @@
  *                     dimensions and pen overrides of the view it was made from were copied onto it: editing either never
  *                     changes the other (an older view on an issued sheet stays as issued)
  *            'linked' it shows the view it was made from with everything that view has: one set of annotations and settings
+ *   dependent (MW.656 plans and ceiling plans; MW.701 elevations and sections, crop in view mm) shows the view it was made from like a linked copy, but has its own crop
+ *            (range { crop }); made normal again (makeOwn) it becomes its own copy. An older BimCraft reads it as an own copy.
  *     range  own copies only. Plans and ceiling plans: { cut, top, bottom, depth, scale, detail, crop, underlay, hiddenClasses,
  *            hiddenGuids, template }; elevations and sections: { detail, scale, crop } (projected-views.js's record)
  * BimCraft before 0.9 reads only entries with a top-level crop as callouts, so it skips copies (they have none) and opens the file.
@@ -28,7 +30,10 @@
  *   deleteCopy(id) → op   with its own drafting, dimensions and pens; copies linked to it are then listed as missing
  *   Errors: model.err.copy.of (no such view), model.err.copy.mode, model.err.copy.gone, model.err.copy.linked, model.err.co.name
  */
+import { cleanCue } from './depth-cue.js';   // MW.685
+import { cleanRegions } from './plan-regions.js';   // MW.685
 import { cleanDisplay } from './view-display.js';   // MW.486
+import { readShowIn, setShowInIn } from './scope-boxes.js';   // MW.656
 import { op } from './model-ops.js';
 import { ids } from './ifc-util.js';
 import { readLevels } from './model-levels.js';
@@ -38,14 +43,16 @@ import { readDrafting, addDraftingIn } from './drafting.js';
 import { readWallDimensions, saveWallDimensionIn } from './wall-dimensions.js';
 import { readPlanAnnos, savePlanAnnoIn } from './plan-annos.js';   // 0.12.2 FX.717
 import { readProjectedView } from './projected-views.js';
+import { cleanChoice } from './design-options.js';   // MW.286
 import { readSectionLines } from './res-sheets.js';
 import { readViewPens, copyViewPensIn, readViewHands, effectiveHand, VIEWPENS_PSET } from './pens.js';
 import { PLAN_DETAILS } from './wall-plan-graphics.js';
 import { cleanStairSettings } from './stair-plan-graphics.js';   // MW.81
 import { placeBesideIn, dropViewsIn } from './view-folders.js';   // MW.75
+import { copyFiltersIn } from './view-filters.js';   // MW.876: a copy keeps the filters of its source
 import { copyViewLookIn, readViewLooks, setLookIn } from './view-looks.js';   // MW.63: an own copy keeps the look its source shows
 
-export const COPY_MODES = ['own', 'linked'];
+export const COPY_MODES = ['own', 'linked', 'dependent'];
 const refuse = (key) => { throw Object.assign(new Error(key), { key }); };
 const project = (w) => ids(w.api, w.mid, 'IFCPROJECT')[0];
 const json = (s) => { try { const v = JSON.parse(s || 'null'); return v && typeof v === 'object' ? v : null; } catch (e) { return null; } };
@@ -65,12 +72,13 @@ function cleanPlanRange(r, kind) {
     ...cleanTurn(r), detail: PLAN_DETAILS.includes(r?.detail) ? r.detail : 'coarse', stairs: cleanStairSettings(r?.stairs), crop: cropOf(r?.crop), underlay: String(r?.underlay || '').slice(0, 22),
     hiddenClasses: list(r?.hiddenClasses).filter((c) => /^Ifc\w+$/.test(c)), hiddenGuids: list(r?.hiddenGuids), template: cleanName(r?.template || ''),
     display: cleanDisplay(r?.display),   // MW.486: a duplicate keeps the halftone / see-through of the view it was made from
+    regions: cleanRegions(r?.regions),   // MW.685: a duplicate keeps the plan regions; an own copy has its own
     designChoice: r?.designChoice && typeof r.designChoice === 'object' ? Object.fromEntries(Object.entries(r.designChoice).filter(([k, x]) => k && typeof x === 'string').slice(0, 50)) : {},   // MW.286
   };
 }
 function cleanProjected(r) {
   const c = Array.isArray(r?.crop) && r.crop.length === 4 && r.crop.every((v) => Number.isFinite(Number(v))) && Number(r.crop[2]) > Number(r.crop[0]) && Number(r.crop[3]) > Number(r.crop[1]) ? r.crop.map(Number) : null;
-  return { detail: PLAN_DETAILS.includes(r?.detail) ? r.detail : 'coarse', scale: Math.max(0, Math.min(10000, fin(r?.scale, 0))), crop: c, cutPriority: r?.cutPriority !== false };
+  return { detail: PLAN_DETAILS.includes(r?.detail) ? r.detail : 'coarse', scale: Math.max(0, Math.min(10000, fin(r?.scale, 0))), crop: c, cutPriority: r?.cutPriority !== false, floodLine: r?.floodLine !== false, depthCue: cleanCue(r?.depthCue), display: cleanDisplay(r?.display), ...(cleanChoice(r?.designChoice) ? { designChoice: cleanChoice(r.designChoice) } : {}) };   // MW.286
 }
 
 export function readCopies(w) {
@@ -80,8 +88,8 @@ export function readCopies(w) {
     if (!c || !/^callout-\d+$/.test(id) || !c.copy || typeof c.copy !== 'object') continue;
     const of = String(c.copy.of || ''), base = String(c.copy.base || '');
     if (!isCopySource(of) || !isCopySource(base) || kindOf(base) === 'callout') continue;
-    const mode = c.copy.mode === 'linked' ? 'linked' : 'own';
-    const range = mode === 'own' ? (projectedKind(base) ? cleanProjected(c.range) : cleanPlanRange(c.range, kindOf(base))) : null;
+    const mode = c.copy.mode === 'linked' ? 'linked' : c.copy.mode === 'dependent' ? 'dependent' : 'own';   // MW.656, MW.701: elevations and sections too
+    const range = mode === 'own' ? (projectedKind(base) ? cleanProjected(c.range) : cleanPlanRange(c.range, kindOf(base))) : mode === 'dependent' ? { crop: cropOf(c.range?.crop) } : null;
     out.push({ id, name: cleanName(c.name) || id, of, base, mode, range });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) || a.id.localeCompare(b.id, undefined, { numeric: true }));
@@ -110,7 +118,7 @@ export function annotationKey(copies, id) {
   const by = new Map(copies.map((c) => [c.id, c]));
   let cur = by.get(id), n = 0;
   if (!cur) return 'callout:' + id;
-  while (cur && cur.mode === 'linked' && n++ < 60) {
+  while (cur && cur.mode !== 'own' && n++ < 60) {
     const p = parseViewKey(cur.of);
     const next = p?.kind === 'callout' ? by.get(p.ref) : null;
     if (!next) return cur.of;
@@ -137,7 +145,8 @@ function snapshotRange(w, key, copies, callouts, levels) {
   const cp = copies.find((x) => x.id === p.ref);
   if (cp) {
     if (cp.mode === 'own') return JSON.parse(JSON.stringify(cp.range));
-    return snapshotRange(w, cp.of, copies, callouts, levels);
+    const src = snapshotRange(w, cp.of, copies, callouts, levels);
+    return cp.mode === 'dependent' ? { ...src, crop: cp.range.crop } : src;
   }
   const co = callouts.find((x) => x.id === p.ref);
   if (!co) refuse('model.err.copy.of');
@@ -177,7 +186,7 @@ function copyAnnotationsIn(w, from, to) {
   for (const d of readDrafting(w).filter((x) => x.view === from)) {
     const level = d.storey !== null ? w.guidOf(d.storey) : null;
     if (!level) continue;
-    addDraftingIn(w, { kind: d.kind, pts: d.pts, closed: d.closed, holes: d.holes, pattern: d.pattern, scale: d.scale, ...(d.center ? { center: d.center, radius: d.radius, a0: d.a0, a1: d.a1 } : {}), ...(d.kind === 'piece' ? { piece: d.piece, x: d.x, y: d.y, angle: d.angle, mirror: d.mirror } : {}), view: to, level });   // MW.562: arcs, circles and placed pieces keep what they are
+    addDraftingIn(w, { kind: d.kind, pts: d.pts, closed: d.closed, holes: d.holes, pattern: d.pattern, scale: d.scale, ...(d.patternOrigin ? { patternOrigin: d.patternOrigin, patternAngle: d.patternAngle } : {}), ...(d.center ? { center: d.center, radius: d.radius, a0: d.a0, a1: d.a1 } : {}), ...(d.kind === 'piece' ? { piece: d.piece, x: d.x, y: d.y, angle: d.angle, mirror: d.mirror } : {}), ...(d.path ? { path: d.path, pathClosed: d.pathClosed, width: d.width, ratio: d.ratio, piece: d.piece, spacing: d.spacing, fit: d.fit, angle: d.angle, mirror: d.mirror } : {}), ...(d.ctl ? { ctl: d.ctl, mode: d.mode } : {}), ...(d.style ? { style: d.style } : {}), view: to, level });   // MW.562: arcs, circles and placed pieces keep what they are
     drafting++;
   }
   for (const d of readWallDimensions(w).filter((x) => x.view === from && !x.issue)) {
@@ -193,17 +202,70 @@ function copyAnnotationsIn(w, from, to) {
   }
   const pens = copyViewPensIn(w, from, to, effectiveHand(from, { hands: readViewHands(w), callouts: readCallouts(w) }));   // MW.69: a callout that follows its parent's line style keeps it as a copy
   const looks = copyViewLookIn(w, from, to);   // MW.63
+  try { copyFiltersIn(w, from, to); } catch (e) { /* a view key the filters do not take */ }   // MW.876
   return { drafting, dims, pens, looks };
 }
 function writeEntry(w, id, entry) {
   w.upsertPset(project(w), CALLOUTS_PSET, [[id, 'IFCTEXT', JSON.stringify(entry)]]);
 }
 
+/** MW.656: what a dependent view may be made from: a level's plan or ceiling plan, an elevation or a section (MW.701), or an
+ *  own copy of one. */
+export function canDepend(key, copies = []) {
+  const p = parseViewKey(key);
+  if (p?.kind === 'plan' || p?.kind === 'rcp' || projectedKind(key)) return true;
+  const c = p?.kind === 'callout' ? copies.find((x) => x.id === p.ref) : null;
+  return !!c && c.mode === 'own';
+}
+/** MW.656: inside a writer — one dependent view of `of` with its own crop (null = none of its own). → its id. */
+export function addDependentIn(w, { of, name, crop = null, id = null }) {
+  const copies = readCopies(w), callouts = readCallouts(w), levels = readLevels(w);
+  if (!exists(w, of, copies, callouts, levels)) refuse('model.err.copy.of');
+  if (!canDepend(of, copies)) refuse('model.err.copy.dep');
+  const nm = cleanName(name);
+  if (!nm) refuse('model.err.co.name');
+  if (crop !== null && !cropOf(crop)) refuse('model.err.vr.crop');
+  const fixed = id || nextViewId(w);
+  writeEntry(w, fixed, { name: nm, copy: { of, base: baseOf(of, copies, callouts), mode: 'dependent' }, range: { crop: cropOf(crop) } });
+  placeBesideIn(w, of, 'callout:' + fixed);
+  return fixed;
+}
+
+/** MW.656: a view made from one that crops to a scope box follows the same box. */
+function followCropIn(w, from, to) {
+  const box = readShowIn(w).get('crop:' + from);
+  if (box) setShowInIn(w, [['crop:' + to, box]]);
+}
+/**
+ * MW.656: split a view into dependent views, one undo step: parts [{ name, crop [x0, y0, x1, y1] | null, box? (a scope box's id) }].
+ * → result.copies = their ids, in order.
+ */
+export function splitDependents({ of, parts }) {
+  const P = JSON.parse(JSON.stringify(parts || []));
+  const ids_ = [];
+  return op((w) => {
+    if (!P.length) refuse('model.err.copy.dep');
+    P.forEach((part, i) => {
+      const id = addDependentIn(w, { of, name: part.name, crop: part.crop || null, id: ids_[i] || null });
+      ids_[i] = id;
+      if (part.box) setShowInIn(w, [['crop:callout:' + id, part.box]]);
+    });
+    return { id: project(w), ids: [], copies: ids_.slice() };
+  });
+}
+
 export function duplicateView(spec) {
-  const S = { of: String(spec?.of || ''), mode: spec?.mode, name: spec?.name };
+  const S = { of: String(spec?.of || ''), mode: spec?.mode, name: spec?.name, crop: spec?.crop ? spec.crop.slice() : null };
   let fixed = spec?.id || null;
   return op((w) => {
     if (!COPY_MODES.includes(S.mode)) refuse('model.err.copy.mode');
+    if (S.mode === 'dependent') {
+      const of = S.of;
+      const parent = exists(w, of, readCopies(w), readCallouts(w), readLevels(w)) && canDepend(of, readCopies(w)) ? snapshotRange(w, of, readCopies(w), readCallouts(w), readLevels(w)) : null;
+      fixed = addDependentIn(w, { of, name: S.name, crop: S.crop || parent?.crop || null, id: fixed });
+      if (!S.crop) followCropIn(w, of, 'callout:' + fixed);   // MW.656: it starts with the crop its parent has, a box too
+      return { id: project(w), ids: [], copy: fixed, copied: { drafting: 0, dims: 0, pens: 0 } };
+    }
     const copies = readCopies(w), callouts = readCallouts(w), levels = readLevels(w);
     if (!isCopySource(S.of) || !exists(w, S.of, copies, callouts, levels)) refuse('model.err.copy.of');
     const base = baseOf(S.of, copies, callouts);
@@ -220,6 +282,7 @@ export function duplicateView(spec) {
       copied = copyAnnotationsIn(w, from, 'callout:' + fixed);
     }
     writeEntry(w, fixed, entry);
+    if (S.mode === 'own') followCropIn(w, S.of, 'callout:' + fixed);   // MW.656, MW.701
     placeBesideIn(w, S.of, 'callout:' + fixed);   // MW.75: the copy sits in its source's folder
     return { id: project(w), ids: [], copy: fixed, copied };
   });
@@ -232,7 +295,12 @@ export function saveCopy(id, ch) {
     if (!c) refuse('model.err.copy.gone');
     const entry = { name: c.name, copy: { of: c.of, base: c.base, mode: c.mode }, ...(c.range ? { range: c.range } : {}) };
     if ('name' in C) { entry.name = cleanName(C.name); if (!entry.name) refuse('model.err.co.name'); }
-    if ('range' in C) {
+    if ('range' in C && c.mode === 'dependent') {   // MW.656: only its crop is its own
+      const keys = Object.keys(C.range || {});
+      if (keys.some((k) => k !== 'crop')) refuse('model.err.copy.linked');
+      if (C.range.crop !== null && !cropOf(C.range.crop)) refuse('model.err.vr.crop');
+      entry.range = { crop: cropOf(C.range.crop) };
+    } else if ('range' in C) {
       if (c.mode !== 'own') refuse('model.err.copy.linked');
       const k = rangeKind(c.base);
       if (k === 'projected') entry.range = cleanProjected({ ...c.range, ...C.range });
@@ -275,6 +343,7 @@ export function deleteCopy(id) {
     const pj = project(w);
     w.upsertPset(pj, CALLOUTS_PSET, [[id, 'IFCTEXT', '']]);
     dropViewsIn(w, [key]);   // MW.75
+    if (readShowIn(w).get('crop:' + key)) setShowInIn(w, [['crop:' + key, '']]);   // MW.656
     if (readViewPens(w).has(key)) w.upsertPset(pj, VIEWPENS_PSET, [[key, 'IFCTEXT', '']]);
     if (readViewLooks(w).has(key)) setLookIn(w, key, null);   // MW.63
     return { id: null, ids: [], removed: drop.length };

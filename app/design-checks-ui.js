@@ -12,8 +12,9 @@ import { t } from './i18n.js';
 import { runDesignChecks, basisOf, cleanLimits, DESIGN_FIELDS, DESIGN_UNITS, DESIGN_START } from './design-checks.js';
 import { readDesignInput } from './design-read.js';
 import { runLivingChecks } from './living-checks.js';   // 0.13 MW.100
-import { designProviders, onDesignChange, cleanBasis } from './design-hook.js';
+import { designProviders, onDesignChange, designChanged, cleanBasis } from './design-hook.js';
 import { coverageFindings } from './design-coverage.js';   // 0.12 DOME.31
+import { groundWalls } from './ground-walls-ui.js';   // 0.15 MW.688
 import { getDisplayUnits, lenMark, fmtAreaMm2, parseLen } from './model-units.js';
 
 export const LIMITS_KEY = 'bimcraft.designlimits';
@@ -45,6 +46,7 @@ export function mountDesignChecks(ctx) {
       setTimeout(() => { try { tt.tip?.remove(); tt.dispose(); } catch (e) { /* gone */ } }, 600);
     }
   };
+  const gw = groundWalls({ editor: () => ctx.editor(), selected: () => (ctx.selected ? ctx.selected() : []), limits: () => raw, redraw: () => designChanged(), show: (guids) => show(guids) });   // 0.15 MW.688
   const link = (label, title, hook, run) => tip(el('button', { type: 'button', className: 'btn-line btn-sm-cc', [hook]: '', onClick: run }, label), title);
 
   const counted = el('div', { 'data-design-results': '', 'aria-live': 'polite' });
@@ -150,7 +152,7 @@ export function mountDesignChecks(ctx) {
   }
   const signature = () => {
     const ed = ctx.editor(), f = ed?.api?.file?.(ed.mid);
-    return [ed ? ed.mid : 'none', f ? f.version : 0, getDisplayUnits(), [...covered()].join(), designProviders().map((p) => p.id).join(), JSON.stringify(readRaw()), JSON.stringify(readMarks()), JSON.stringify(coverageNow())].join('/');
+    return [ed ? ed.mid : 'none', f ? f.version : 0, getDisplayUnits(), [...covered()].join(), designProviders().map((p) => p.id).join(), JSON.stringify(readRaw()), JSON.stringify(readMarks()), JSON.stringify(coverageNow()), gw.signature()].join('/');
   };
 
   /** 0.14 MW.595: what our own finding rests on, in words: our starting figure (or the person's own typed over it), or a method. */
@@ -168,6 +170,13 @@ export function mountDesignChecks(ctx) {
     }
     return { id: f.id, level: f.level, title: t('dc.f.' + f.kind + '.title', vars), why: t('dc.f.' + f.kind + '.why', vars), figures: f.figures.map(figText), guids: f.guids, basis: coreBasis(f), ...(f.draw ? { draw: f.draw } : {}) };
   };
+  const groundFinding = (f) => coreFinding({ ...f, basis: basisOf(f.kind, cleanLimits(readRaw()).from) });
+  function groundGroup(input, all) {
+    const res = gw.run(input), list = (res.report?.findings || []).map(groundFinding), { head, body } = gw.content(res);
+    all.push(...list);
+    const see = el('details', { className: 'bc-find-details', 'data-design-notseen': 'ground' }, el('summary', {}, t('dc.notseen')), el('p', { className: 'bc-muted' }, t('dc.see.ground')));
+    return group('ground', t('dc.group.ground'), list, [...body, see], head);
+  }
   /** 0.13 MW.100: the Living group's findings over the model's pieces, with the person's marks and typed limits. */
   const livingNow = (input) => runLivingChecks({ rooms: input.rooms, pieces: input.pieces || [], marks: readMarks() }, cleanLimits(raw).values);
   /** 0.12 DOME.23: every finding now (BimCraft's own, then the add-ons'), for the top bar's Problems flag. Reads the model; writes nothing. */
@@ -179,6 +188,7 @@ export function mountDesignChecks(ctx) {
       const input = readDesignInput(ed, { t });
       input.covered = covered();
       all.push(...runDesignChecks(input, readRaw()).findings.map(coreFinding));
+      try { all.push(...(gw.run(input).report?.findings || []).map(groundFinding)); } catch (e) { console.error(e); }   // 0.15 MW.688
       all.push(...runLivingChecks({ rooms: input.rooms, pieces: input.pieces || [], marks: readMarks() }, cleanLimits(readRaw()).values).findings.filter((f) => f.level !== 'ok').map(coreFinding));   // 0.13 MW.100: joins the Problems flag
     } catch (e) { console.error(e); }
     const gots = [];
@@ -257,6 +267,7 @@ export function mountDesignChecks(ctx) {
         const note = g === 'stairs' && cov.size ? el('p', { className: 'bc-muted', 'data-design-regs': '' }, t('dc.regs.left', { n: cov.size })) : null;
         groups.push(group(g, t('dc.group.' + g), list, [el('p', { className: 'bc-muted' }, t('dc.looked', { n: nOf[g] })), note, see].filter(Boolean)));
       }
+      try { groups.push(groundGroup(input, all)); } catch (e) { console.error(e); groups.push(el('p', { className: 'bc-muted', role: 'alert' }, t('dc.group.ground') + ': ' + t('dc.failed', { why: String(e.message || e) }))); }   // 0.15 MW.688
       groups.push(livingGroup(input, all));
     } catch (e) {
       console.error(e);

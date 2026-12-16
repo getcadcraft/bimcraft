@@ -3,7 +3,7 @@ title: Room and area tags
 summary: Put a tag with the number, name and area on a room or an area. The tag follows it and is sized by its height on paper.
 section: tasks
 order: 36
-keywords: tag, room tag, area tag, tag room, tag area, tag all, tag all untagged, label, text height, paper height, annotation
+keywords: tag, room tag, area tag, tag room, tag area, tag all, tag all untagged, frame, tag shape, box, circle, hexagon, pill, label, text height, paper height, annotation
 ---
 
 ## What you'll do
@@ -41,7 +41,7 @@ The size is the box round the room, width by depth, along the room's main axes: 
 
 A room tag's {{ui:Second line}} can also be {{ui:Formula}}: a worked-out value that uses the same formula language and units as a schedule's formula columns (see [Lay out, save and export a schedule](topic:schedule-layouts)). Pick a tag, choose {{ui:Formula}} under {{ui:Second line}} and type the formula in the box that appears, for example `area / 1.5` or `perimeter * height`. The names it can use are `name`, `number`, `area`, `perimeter`, `height` and `volume`, and any other name is read as a property of the room, the way a schedule's property column is (`Occupancy`, or `[Pset_SpaceCommon.Occupancy]`); a room without that property gets no extra line. The result is written in the project's units: an area stays an area (`area / 1.5` of 24 m² says 16.00 m², the way a schedule column would), and in a project in feet and inches it is in ft².
 
-A formula that cannot be used (for example a length added to an area) is refused in the box, with the schedule's own reason, and the tag keeps what it said. A room that has no value for a name in the formula (a room from another program with no height) gets no extra line, and the reason is listed once for the formula, not once per room. The formula is kept in the file with the tag; an older build shows the area instead. The {{ui:Tag Room}} bar offers {{ui:Formula}} too, with the same box and the same refusal, for the tags you place next; on a tag already placed, change it in Properties. A formula that cannot be worked out is also listed in the Problems panel, once for the formula. Nothing in a formula is ever run as a program.
+A formula that cannot be used (for example a length added to an area) is refused in the box, with the schedule's own reason, and the tag keeps what it said. A room that has no value for a name in the formula (a room from another program with no height) gets no extra line. A value that is not a number, or a divide by zero, also gives no line, and the reason is listed in the Problems panel once for the formula, not once per room. The formula is kept in the file with the tag; an older build shows the area instead. The {{ui:Tag Room}} bar offers {{ui:Formula}} too, with the same box and the same refusal, for the tags you place next; on a tag already placed, change it in Properties. Nothing in a formula is ever run as a program.
 
 ## On a model from another program
 
@@ -53,7 +53,16 @@ A tag is an IfcAnnotation (ObjectType ROOMTAG or AREATAG) with its text as a tex
 
 ## A frame and a second line for every room and area tag
 
-Open the annotation sizes (Project panel). Under **Room and area tags** pick a **Shape** for room tags and for area tags: none (the plain text, as before), box, circle, hexagon or pill. For rooms you can also set the **Second line** for every tag at once (area, size, both, none, or a formula); leave it on "Each tag's own" and each tag keeps the choice it was made with. The choice is kept in the project file and applies on the plan, on sheets, in the PDF and in DXF (as lines and text). Undo returns it. A file made before this has no frames.
+This is set once for the building, not tag by tag.
+
+1. In the project browser, under {{ui:Sheets}}, click {{ui:Annotation sizes…}}.
+2. Under {{ui:Room and area tags}}, choose a shape for {{ui:Room tags}} and for {{ui:Area tags}}: {{ui:None}} (the plain text, as before), {{ui:Box}}, {{ui:Circle}}, {{ui:Hexagon}} or {{ui:Pill}}.
+3. For rooms you can also choose the {{ui:Second line}}: {{ui:Area}}, {{ui:Size}}, {{ui:Area and size}}, {{ui:None}} or {{ui:Formula}} (typed in the box under it, with a sample for a 24 m² room).
+4. Click {{ui:Save}}. It is one step you can undo.
+
+What it changes: the shape goes on every room or area tag in the building, those already placed and those you place later. A {{ui:Second line}} chosen here takes the place of each tag's own choice in Properties while it is set; choose {{ui:Each tag's own}} to go back to them.
+
+The choice is saved in the project file. Frames are drawn on the plan and on sheets, and go into the PDF and into DXF and DWG as lines and text. A file made before this has no frames.
 
 ## Not built yet
 

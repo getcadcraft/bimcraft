@@ -14,6 +14,7 @@ import { readStyle } from './work-style.js';
 import { readMaterials } from './project-materials.js';
 import { wallType, typeName } from './model-walls.js';
 import { numbersOf } from './element-numbers.js';   // MW.492
+import { cutVolumes } from './cutters-model.js';   // MW.375
 import { schedules } from './model-schedule.js';
 import { stretchTakeoff } from './stretch-read.js';   // MW.55
 import { quantitySchedules, floorInputs, ceilingInputs, beamblockInputs, floorFallsInputs, grossSideReader, measureCtx } from './quantity-schedules.js';
@@ -45,9 +46,18 @@ export function mountQuantities(modelUi) {
     const byId = new Map(mats.map((m) => [m.id, m.name]));
     const setting = readMethodSetting(w);
     const opts = { fmtLen: (mm) => fmtLen(mm, U), fmtArea: (mm2) => fmtArea(mm2, U), t: A.t, unit: unitMark(U), countBy: count, sideOf: grossSideReader(w), measure: measureCtx(snap, setting.method, A.t), metric: isMetric(U) };
-    const out = quantitySchedules(snap, { ...opts, floors: floorInputs(w, snap, loopsFor), ceilings: ceilingInputs(w, snap, loopsFor), stretch: stretchTakeoff(w, snap, loopsFor), beamblock: beamblockInputs(w, snap, loopsFor), floorfalls: floorFallsInputs(w), matName: (l) => byId.get(l?.materialId) || null });
+    const flIn = floorInputs(w, snap, loopsFor), flCut = cutVolumes(w, flIn.map((f) => f.id));   // MW.375
+    for (const f of flIn) if (flCut.has(f.id)) f.cutArea = flCut.get(f.id).area * 1e6;
+    const out = quantitySchedules(snap, { ...opts, floors: flIn, ceilings: ceilingInputs(w, snap, loopsFor), stretch: stretchTakeoff(w, snap, loopsFor), beamblock: beamblockInputs(w, snap, loopsFor), floorfalls: floorFallsInputs(w), matName: (l) => byId.get(l?.materialId) || null });
     let numbers = null; try { numbers = numbersOf(w, [...snap.walls, ...snap.openings].map((x) => x.id)); } catch (e) { numbers = null; }   // MW.492
-    out.walls = { ...schedules(snap, new Map(), { ...opts, numbers }).walls, title: A.t('model.sch.walls') };
+    // MW.375: volumes cutting solids have taken out (a column each, only when there are some)
+    const cut = cutVolumes(w, [...snap.walls.map((x) => x.id), ...out.floors.ids]), fmtVol = (m3) => (isMetric(U) ? m3.toFixed(4) + ' m³' : (m3 * 35.3146667).toFixed(3) + ' ft³');
+    out.walls = { ...schedules(snap, new Map(), { ...opts, numbers, cut: new Map(snap.walls.filter((x) => cut.has(x.id)).map((x) => [x.id, cut.get(x.id)])), fmtVol }).walls, title: A.t('model.sch.walls') };
+    if (out.floors.ids.some((id) => cut.has(id))) {
+      out.floors.head.push(A.t('cutter.sch.cut'));
+      out.floors.rows.forEach((r, i) => r.push(cut.has(out.floors.ids[i]) ? fmtVol(cut.get(out.floors.ids[i]).cut) : ''));
+      out.floors.total.push(fmtVol(out.floors.ids.reduce((s, id) => s + (cut.get(id)?.cut || 0), 0)));
+    }
     // BK.42: under a method other than the default, the CSV of these schedules ends with a line naming it
     if (opts.measure) for (const k of ['walls', ...KEYS]) { const sc = out[k]; sc.method = setting.method.id; sc.csvHead = sc.head; sc.csvRows = [...sc.rows, ...(sc.total ? [sc.total.concat(Array(Math.max(0, sc.head.length - sc.total.length)).fill(''))] : []), [opts.measure.line, ...Array(sc.head.length - 1).fill('')]]; }
     Object.defineProperty(out, 'setting', { value: setting, enumerable: false });

@@ -31,6 +31,7 @@ export function makeHost(api) {
   return {
     id: 'bimcraft',
     notes: [t('lowvolt.bim.note')],
+    command: { name: 'building-demand', label: t('lowvolt.sec.demand'), section: 'demand' },
     actions: [
       { id: 'read', icon: 'box-arrow-in-left', label: t('lowvolt.bim.read'), async run(panel) {
         const doc = await readDoc();

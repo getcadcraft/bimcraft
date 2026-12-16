@@ -60,7 +60,7 @@
   ],
   "input": "input-bimcraft.js",
   "inputGroup": "keys",
-  "workspaces": { "layouts": ["docked", "toolbox", "autorev", "duncan", "vector", "sketch", "rhino", "pro-cad1", "pro-cad2", "pro-cad3", "pro-cad4", "drafting", "simple"], "adapter": "workspace-bimcraft.js" },
+  "workspaces": { "layouts": ["docked", "toolbox", "autorev", "duncan", "vector", "sketch", "rhino", "pro-cad1", "pro-cad2", "pro-cad3", "pro-cad4", "simple", "rail", "focus"], "adapter": "workspace-bimcraft.js" },
   "problems": true,
   "propgrid": true,
   "access": true,

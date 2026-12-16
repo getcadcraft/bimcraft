@@ -42,10 +42,23 @@ Pick the floor again and read the figures under **Falls**: **20** at the drain, 
 
 Add a second drain to any floor and a dash-dot **ridge** line appears where the two meet: each side falls to its own drain. A floor takes up to 12.
 
+## Heights you set
+
+Instead of drains you can type the heights yourself. In **Falls**, press **Heights you set**: the finish becomes flat at the **Edge height** (40 mm to start, 1.5 inches in feet and inches) and the panel shows the ways to shape it. Press **Falls to drains** to go back; the entries of the way you left are kept in the file and come back when you switch again.
+
+1. Type the **Height of the next point**, press **Add a point** and click the floor. The point is a small circle with a cross and its height is written beside it on the plan. Click again for more points; {{key:Esc}} ends. A floor takes up to 60 points.
+2. Under **Points** each point has its height box, **Move** (click its new place) and **Remove**.
+3. Under **Corner heights** type a height for any corner of the floor, or press **Pick a corner** and click the corner to jump to its box. A corner with no height of its own takes the edge height. Only the triangles at that corner change.
+4. **Fold line**, then click two points or corners: the top is a straight crease between them, and no triangle crosses it. A fold line across an opening is cut by the opening. Fold lines may meet at their ends but not cross, and a floor takes up to 80.
+
+The top passes through every height you set and is flat between them: inside each triangle of the plan mesh the height is the plane through its three corners. Read-outs show the **Thinnest** place and the **Thickest** place (by the name of the point or corner), and the volume. A height can not be lower than the **Least thickness**: the panel names the point and refuses. If the thickest place is over the **Limit**, a warning names it.
+
+A point inside an opening, off the floor, or at the same place as another point or a corner is refused in words. When the floor is moved, turned or mirrored its points and fold lines go with it. When you stretch the outline, a point that is now off the floor is removed (its fold lines with it) and the status line says so; a new corner takes the height of the old surface there.
+
 ## What you should see
 
 - The schedule **Floor falls** lists the floor with its drains, fall, thickness, area and volume.
 - Each change is one step: {{key:Mod+Z}} takes it back.
-- Heights are measured straight to the nearest drain. This is a drawing aid, not a drainage calculation, and the starting fall is our own figure, not from a standard: check the rules where you build.
+- With drains, heights are measured straight to the nearest drain. This is a drawing aid, not a drainage calculation, and the starting fall is our own figure, not from a standard: check the rules where you build.
 
 The settings, what follows the floor and what is not built are in [Floors of any shape](topic:floors-by-outline-and-ramps).

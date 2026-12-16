@@ -478,7 +478,7 @@ function piecesFor(w, fr, h, cache) {
   }
   if (h.kind === 'floor') {
     const L = storeyLoops(w, h.storey);
-    const loop = loopAt(h.host.mode === 'building' ? L.outlines : L.rooms, h.host.seed);
+    const loop = h.host.held || loopAt(h.host.mode === 'building' ? L.outlines : L.rooms, h.host.seed);
     if (!loop) return { pieces: [], error: 'model.err.noroom' };
     const openings = floorOpenings(w, h.host.id);
     const r = frameFloor(loop.poly, { ...opts, top: h.host.offset, openings });

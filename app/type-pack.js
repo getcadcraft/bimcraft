@@ -9,13 +9,14 @@
  *     types: [{ kind: 'wall', ifc: { class: 'IfcWallType', predefined: 'STANDARD' }, recipe: { version: 1, key, name, exterior, layers: [{ mat,
  *               t, function, core, kind, materialId, ventilation?, priority? }], lod?, takeoff? … }, thickness (mm, the layers' sum),
  *               classification?: { uniclass?: { code, title }, omniclass?: …, uniformat?: … }, guessed?: true (read from another program's IFC) }],
- *     families?: [family files (format cadcraft-family, as a .ccfamily.json)] }
+ *     families?: [family files (format cadcraft-family, as a .ccfamily.json)],
+ *     typeValues?: [{ kind: 'door' | 'window' | 'wall', key, values: [{ name, expr, unit }] }] }   MW.809 (type-values.js); only when there are any
  * `recipe` is the wall type exactly as the wall assembly editor keeps it (wall-assemblies.js validateAssembly), so every tag a type
  * has there (layer priority, LOD, takeoff data and whatever is added later) travels with it.
  *
  *   wallTypeChoices(w) → [{ key, name, custom, thickness }]                    what can go into a pack: the project's own wall types, then the starters
- *   makeTypePack(w, { keys, families, name, now }) → pack                     keys: wall type keys (default: every custom type); a starter goes as a copy `wall-<its key>`;
- *                                                                              families: family keys | 'all' | none
+ *   makeTypePack(w, { keys, families, values, name, now }) → pack                     keys: wall type keys (default: every custom type); a starter goes as a copy `wall-<its key>`;
+ *                                                                              families: family keys | 'all' | none; values: 'door:<key>' / 'window:<key>' ids | 'all' | none (a wall type's values go with it)
  *   readTypePack(textOrObject) → { ok, pack, errors: [text] }                 the format check: every key known, every value checked, every layer's material in the pack
  *   importTypePack(pack, { conflict: 'skip' | 'copy' | 'replace' }) → op      one undo step. Result: { summary: { added, copied, replaced, skipped, inUse, materials: { added, kept, renamed }, families } }
  *       a type whose key the project already has: skip keeps the project's, copy adds the pack's under a new key and name, replace
@@ -34,6 +35,7 @@ import { SYSTEM_IDS, cleanCode, cleanTitle } from './classify/classify.js';
 import { familyFile, importFamilies, FAMILY_LIBRARY_MAX } from './family-ops.js';
 import { familyIndex, readFamily } from './family-model.js';
 import { ids, val } from './ifc-util.js';
+import { readTypeValues, writeTypeValues, cleanTypeValues, listTypeValues, typeValueId, sameValueName, MAX_VALUES, MAX_VALUE_TYPES, valuesProblem } from './type-values.js';   // MW.809
 import { t as tr, has, fill as fillText } from './i18n.js';
 
 // ---- words: the format check's sentences (docs/LANG.md; the same keys are in lang/en.json)
@@ -63,13 +65,14 @@ export const MESSAGES = {
   'typepack.v.required': 'is required',
   'typepack.v.family': 'is not a family the app can read ({why})',
   'typepack.v.empty': 'the pack holds no type',
+  'typepack.v.values': 'is not a type\'s list of values the app can read',
 };
 /* i18n-ignore-end */
 const msg = (key, fills = {}) => { const k = 'typepack.v.' + key; try { if (has(k)) return tr(k, fills); } catch (e) { /* no page: the English below */ } return fillText(MESSAGES[k] ?? k, fills); };
 
 export const TYPE_PACK_FORMAT = 'cadcraft-type-pack';
 export const TYPE_PACK_LIMITS = Object.freeze({ bytes: 4 * 1024 * 1024, types: 500, materials: 2000 });
-const TOP = ['format', 'version', 'name', 'made', 'unit', 'materials', 'types', 'families'];
+const TOP = ['format', 'version', 'name', 'made', 'unit', 'materials', 'types', 'families', 'typeValues'];
 const TYPE_KEYS = ['kind', 'ifc', 'recipe', 'thickness', 'classification', 'guessed'];
 const text = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 const r3 = (v) => Math.round(v * 1000) / 1000;
@@ -110,11 +113,12 @@ function typeLineId(w, key) {
   return null;
 }
 
-export function makeTypePack(w, { keys = null, families = null, name = '', now = new Date() } = {}) {
+export function makeTypePack(w, { keys = null, families = null, values = null, name = '', now = new Date() } = {}) {
   const custom = readAssemblies(w);
   const want = keys ? [...new Set(keys)] : custom.map((x) => x.key);
   const ix = classificationIndex(w);
   const types = [], layers = [];
+  const have = readTypeValues(w), typeValues = [];
   for (const key of want) {
     const recipe = packRecipe(w, key, custom);
     if (!recipe) throw Object.assign(new Error('typepack.err.notype'), { key: 'typepack.err.notype', fill: { key } });
@@ -125,7 +129,10 @@ export function makeTypePack(w, { keys = null, families = null, name = '', now =
     const kind = assemblyKind(recipe.key);
     types.push({ kind, ifc: typeIfc(kind), recipe, thickness: r3(typeThickness(recipe)), ...(Object.keys(classification).length ? { classification } : {}) });
     layers.push(...recipe.layers);
+    const kept = have.get(typeValueId('wall', key));   // MW.809: under the key the pack gives the type (a starter goes as a copy)
+    if (kept) typeValues.push({ kind: 'wall', key: recipe.key, values: kept.map((v) => ({ ...v })) });
   }
+  for (const v of listTypeValues(have)) if (v.kind !== 'wall' && (values === 'all' || (values || []).includes(typeValueId(v.kind, v.key)))) typeValues.push(v);
   const used = new Set(layers.filter((l) => l.kind === 'material').map((l) => l.materialId));
   const materials = readMaterials(w, layers).filter((m) => used.has(m.id)).map(validateMaterial);
   const pack = { format: TYPE_PACK_FORMAT, version: 1, name: text(name, 120), made: new Date(now).toISOString().slice(0, 10), unit: 'mm', materials, types };
@@ -135,6 +142,7 @@ export function makeTypePack(w, { keys = null, families = null, name = '', now =
     for (const k of keysF) { const f = familyFile(w, k); if (!f) throw Object.assign(new Error('typepack.err.nofamily'), { key: 'typepack.err.nofamily', fill: { key: k } }); list.push(f); }
     if (list.length) pack.families = list;
   }
+  if (typeValues.length) pack.typeValues = typeValues;
   return pack;
 }
 
@@ -206,20 +214,29 @@ export function readTypePack(input) {
       if (!r.ok) bad('families[' + i + ']', msg('family', { why: r.errors?.[0]?.key || '' })); else families.push(f);
     });
   }
-  if (!types.length && !families.length && !errors.length) bad('types', msg('empty'));
+  let typeValues = [];
+  if ('typeValues' in j) {
+    if (!Array.isArray(j.typeValues)) bad('typeValues', msg('list'));
+    else if (j.typeValues.length > MAX_VALUE_TYPES) bad('typeValues', msg('many', { n: MAX_VALUE_TYPES }));
+    else j.typeValues.forEach((v, i) => {
+      // nothing is dropped quietly: an entry the app would not keep whole refuses the pack
+      const kept = listTypeValues(cleanTypeValues([v]))[0];
+      if (!kept || !Array.isArray(v.values) || v.values.length > MAX_VALUES || kept.values.length !== v.values.length || valuesProblem(kept.kind, kept.values)) bad('typeValues[' + i + ']', msg('values'));
+      else typeValues.push(kept);
+    });
+  }
+  if (!types.length && !families.length && !typeValues.length && !errors.length) bad('types', msg('empty'));
   if (errors.length) return { ok: false, errors };
-  const pack = { format: TYPE_PACK_FORMAT, version: 1, name: text(j.name, 120), made: 'made' in j ? String(j.made) : '', unit: 'mm', materials, types, ...(families.length ? { families } : {}) };
+  const pack = { format: TYPE_PACK_FORMAT, version: 1, name: text(j.name, 120), made: 'made' in j ? String(j.made) : '', unit: 'mm', materials, types, ...(families.length ? { families } : {}), ...(typeValues.length ? { typeValues } : {}) };
   return { ok: true, pack, errors: [] };
 }
 
 const mergeJ = (a, b) => { if (!a) return b; if (!b) return a; const before = new Map(a.before); for (const [id, line] of b.before) if (!before.has(id) && !a.created.includes(id)) before.set(id, line); return { created: [...a.created, ...b.created], before, retyped: [...(a.retyped || []), ...(b.retyped || [])] }; };
 
-export function importTypePack(input, { conflict = 'skip' } = {}) {
-  const r = readTypePack(input);
-  if (!r.ok) throw Object.assign(new Error('typepack.err.format'), { key: 'typepack.err.format', fill: { why: r.errors[0] }, errors: r.errors });
-  const pack = r.pack, fixed = [];
-  const main = op((w) => {
-    const summary = { added: [], copied: [], replaced: [], skipped: [], inUse: [], kinds: {}, materials: { added: [], kept: [], renamed: [] }, families: [] };
+/** The types and materials of a checked pack written into the model `w` (inside a writer's run) → summary. `fixed` keeps the new
+ *  types' GlobalIds for Redo. MW.813 (drawn-clip.js) calls it inside its own one-step paste; importTypePack is the op around it. */
+export function importTypesInto(w, pack, conflict = 'skip', fixed = []) {
+    const summary = { added: [], copied: [], replaced: [], skipped: [], inUse: [], kinds: {}, materials: { added: [], kept: [], renamed: [] }, families: [], values: [], valuesKept: [] };
     // materials: the project's own stay as they are; a new one whose name is taken gets " (pack)" after its name
     const mats = readMaterials(w);
     for (const m of pack.materials) {
@@ -240,19 +257,21 @@ export function importTypePack(input, { conflict = 'skip' } = {}) {
     const edition = (s) => readProjectClassification(w).editions[s] || '';
     const freeName = (name) => { let out = name, n = 2; while (have.some((x) => x.name.toLowerCase() === out.toLowerCase())) out = name.slice(0, 94) + ' (' + (n++) + ')'; return out; };
     const freeKey = (key) => { let out = key, n = 2; while (have.some((x) => x.key === out) || WALL_TYPES.some((x) => x.key === out)) out = key.slice(0, 74) + '-' + (n++); return out; };
+    const newKey = new Map(), leftOut = new Set();   // MW.809: where each wall type of the pack went, for its values
     pack.types.forEach((t, i) => {
       let recipe = structuredClone(t.recipe);
       if (t.kind !== 'wall') have = haveOf[t.kind]();
       const mine = have.find((x) => x.key === recipe.key);
       let how = 'added';
       if (mine) {
-        if (conflict === 'skip') { summary.skipped.push(recipe.name); return; }
-        if (conflict === 'replace' && inUse(t.kind, recipe.key)) { summary.inUse.push(recipe.name); return; }
+        if (conflict === 'skip') { summary.skipped.push(recipe.name); leftOut.add(t.recipe.key); return; }
+        if (conflict === 'replace' && inUse(t.kind, recipe.key)) { summary.inUse.push(recipe.name); leftOut.add(t.recipe.key); return; }
         if (conflict === 'replace') how = 'replaced';
         else { recipe.key = freeKey(recipe.key); how = 'copied'; }
       }
       if (how !== 'replaced') recipe.name = freeName(recipe.name);
       else if (have.some((x) => x.key !== recipe.key && x.name.toLowerCase() === recipe.name.toLowerCase())) recipe.name = freeName(recipe.name);
+      newKey.set(t.recipe.key, recipe.key);
       fixed[i] ||= val(w.guid());
       const out = writeAssembly(w, recipe, fixed[i]);
       summary[how].push(recipe.name);
@@ -260,8 +279,32 @@ export function importTypePack(input, { conflict = 'skip' } = {}) {
       summary.kinds[t.kind] = (summary.kinds[t.kind] || 0) + 1;
       for (const s of SYSTEM_IDS) { const c = t.classification?.[s]; if (setCode(w, out.id, s, c?.code || '', c?.title || '', { ix, edition: edition(s) })) ix = classificationIndex(w); }
     });
-    return { id: null, ids: [], summary };
-  });
+    // MW.809: the values types work out. A wall's go where its type went; a door's or window's are added by name: a value the project
+    // already has under that name is kept unless "replace" was asked for
+    if (pack.typeValues) {
+      const map = readTypeValues(w);
+      for (const v of pack.typeValues) {
+        if (v.kind === 'wall' && leftOut.has(v.key)) continue;
+        const id = typeValueId(v.kind, v.kind === 'wall' ? newKey.get(v.key) || v.key : v.key), list = (map.get(id) || []).slice();
+        for (const x of v.values) {
+          const at = list.findIndex((y) => sameValueName(y.name, x.name));
+          if (at < 0 && list.length < MAX_VALUES) { list.push(x); summary.values.push(x.name); }
+          else if (at >= 0 && conflict === 'replace') { list[at] = x; summary.values.push(x.name); }
+          else summary.valuesKept.push(x.name);
+        }
+        if (list.length) map.set(id, list);
+      }
+      if (summary.values.length) writeTypeValues(w, map);
+    }
+    summary.newKeys = Object.fromEntries(newKey);   // MW.813: where each wall-, floor- or ceiling-type key of the pack went
+    return summary;
+}
+
+export function importTypePack(input, { conflict = 'skip' } = {}) {
+  const r = readTypePack(input);
+  if (!r.ok) throw Object.assign(new Error('typepack.err.format'), { key: 'typepack.err.format', fill: { why: r.errors[0] }, errors: r.errors });
+  const pack = r.pack, fixed = [];
+  const main = op((w) => ({ id: null, ids: [], summary: importTypesInto(w, pack, conflict, fixed) }));
   if (!pack.families?.length) return main;
   const fams = importFamilies(pack.families);
   return (ed) => {
@@ -297,6 +340,7 @@ export function compareTypePacks(a, b) {
   for (const k of ma.keys()) if (!mb.has(k)) out.push('material ' + k + ': only in the first');
   for (const k of mb.keys()) if (!ma.has(k)) out.push('material ' + k + ': only in the second');
   for (const [k, x] of ma) { const y = mb.get(k); if (y) for (const f of Object.keys(x)) diff('material ' + k + ' ' + f, x[f], y[f]); }
+  diff('type values', a.typeValues || [], b.typeValues || []);
   const fa = byKey(a.families, (f) => f.key), fb = byKey(b.families, (f) => f.key);
   for (const k of fa.keys()) if (!fb.has(k)) out.push('family ' + k + ': only in the first');
   for (const k of fb.keys()) if (!fa.has(k)) out.push('family ' + k + ': only in the second');

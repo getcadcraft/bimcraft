@@ -8,7 +8,7 @@ import { ModelWriter } from './model-write.js';
 import { readColumns } from './model-columns.js';
 import { readBeams } from './model-beams.js';
 import { readDrawnFloors } from './model-floors.js';
-import { readDrafting } from './drafting.js';
+import { readDrafting, isUpright } from './drafting.js';
 import { featPoints } from './snap-feats.js';
 import { kindOn } from './snap-core.js';
 
@@ -23,7 +23,7 @@ export function mountSnapFeats(modelUi) {
     try {
       const w = new ModelWriter(ed.W, ed.api, ed.mid), safe = (f) => { try { return f(); } catch { return []; } };
       // a drafting line belongs to a view: the lines of this view only (the plan's key, as drafting-ui.js keys them)
-      const lines = safe(() => readDrafting(w)).filter((d) => (d.kind === 'lines' || d.kind === 'arc' || d.kind === 'circle') && (!view || d.view === view));
+      const lines = safe(() => readDrafting(w)).filter((d) => (d.kind === 'lines' || d.kind === 'arc' || d.kind === 'circle' || d.kind === 'spline') && !isUpright(d.view) && (!view || d.view === view));
       list = view.startsWith('drafting:') ? featPoints({ walls: [], openings: [], columns: [], beams: [], floors: [], lines }, key)   // MW.236: a drafting view offers its own lines only
         : featPoints({ walls: D.walls || [], openings: D.openings || [], columns: safe(() => readColumns(w)), beams: safe(() => readBeams(w)), floors: safe(() => readDrawnFloors(w)), lines }, key);
     } catch (e) { list = []; }

@@ -30,9 +30,52 @@ export function showRule(el, type) {
 }
 /** → null when the plan of `levelId` does not show the element, else 'lighter' | 'cut' | 'outline'. */
 export function throughLook(el, type, levelId, levels) {
-  const { on, as } = showRule(el, type);
+  return lookOn(showRule(el, type), levelId, levels);
+}
+function lookOn({ on, as }, levelId, levels) {
   if (on === 'home') return null;
   if (on === 'all') return as;
   const lv = (levels || []).find((l) => l.id === levelId);
   return lv && on.includes(lv.guid) ? as : null;
+}
+
+/*
+ * MW.711: columns and stairs take the same two values. With neither set they keep what the plans showed before: a column on its
+ * home level only, a stair on its home level and the level it arrives at. They are stored as ShowOn / ShowAs in CadCraft_Column
+ * (the column, or its IfcColumnType) and CadCraft_Stair.
+ */
+/** A column's vertical span, world mm. */
+function columnSpan(c, levels) {
+  const z = levels.find((l) => l.id === c.storey)?.elevation || 0;
+  return { base: z + (c.baseOffset || 0), top: z + c.h };
+}
+/** The levels (not its own) whose floor a column runs past. */
+export function columnLevelsPassed(c, levels) {
+  const { base, top } = columnSpan(c, levels);
+  return levels.filter((l) => l.id !== c.storey && l.elevation > base + 1 && l.elevation < top - 1);
+}
+/** null | look of a column of ANOTHER level on the plan of `levelId` cut `cutZ` above its floor. c.typeShow: the type's values. */
+export function columnLook(c, levelId, levels, cutZ) {
+  const lv = levels.find((l) => l.id === levelId);
+  if (!lv || c.storey === levelId) return null;
+  const { base, top } = columnSpan(c, levels), abs = lv.elevation + cutZ;
+  if (!(base + 1 < abs && abs < top - 1)) return null;
+  const on = cleanShowOn(c.showOn) || cleanShowOn(c.typeShow?.showOn) || 'home';
+  return lookOn({ on, as: cleanShowAs(c.showAs) || cleanShowAs(c.typeShow?.showAs) || 'lighter' }, levelId, levels);
+}
+/** The levels above its own that a stair climbing `height` from its floor reaches, the one it arrives at included. */
+export function stairLevelsReached(st, height, levels) {
+  const z = levels.find((l) => l.id === st.storey)?.elevation;
+  return z === undefined ? [] : levels.filter((l) => l.id !== st.storey && l.elevation > z + 1 && l.elevation <= z + height + 1);
+}
+/**
+ * null | 'standard' | 'lighter' | 'cut' | 'outline': a stair on the plan of a level that is not its own. `arrival` = the id of the
+ * level it arrives at (or null). 'standard' = the stair symbol as the arrival level has always drawn it.
+ */
+export function stairLook(st, levelId, levels, height, arrival = null) {
+  if (st.storey === levelId) return null;
+  const on = cleanShowOn(st.showOn), as = cleanShowAs(st.showAs);
+  if (!on) return levelId === arrival ? as || 'standard' : null;
+  if (!stairLevelsReached(st, height, levels).some((l) => l.id === levelId)) return null;
+  return lookOn({ on, as: as || (levelId === arrival ? 'standard' : 'lighter') }, levelId, levels);
 }

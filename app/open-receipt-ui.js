@@ -153,7 +153,10 @@ export function mountOpenReceipt(ctx) {
   }
   const stage = (which) => { if (which !== 'ifc') close(); };
 
-  const api = { opened, open, close, stage, state: () => ({ open: !!panel && !panel.hidden, r: S.r }) };
+  /** Count and show again, when it is open (walls were made editable). */
+  function refresh() { const ent = entry(); if (!ent || !panel || panel.hidden) return; setTimeout(() => { if (!panel.hidden && entry() === ent) { count(ent); render(); } }, 1200); }
+
+  const api = { opened, open, close, stage, refresh, state: () => ({ open: !!panel && !panel.hidden, r: S.r }) };
   window.bimcraftReceipt = api;   // for tests
   return api;
 }

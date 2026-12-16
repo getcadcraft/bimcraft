@@ -32,13 +32,17 @@ import { readDevices, moveDeviceIn } from './res-elec.js';
 import { readHardscape, moveHardscapeIn } from './res-terrain.js';
 import { readTrees, moveTreeIn } from './planting-model.js';   // 0.14 MW.368: a tree moved by hand is pinned
 import { readPictures, movePictureIn } from './model-picture.js';
+import { readRuns } from './mep-model.js';   // FX.1082: pipe and duct runs and equipment move with the Move tool too
+import { readEquipment, moveEquipmentIn } from './mep/equipment.js';
 import { op, settleFor, afterWallMove } from './model-ops.js';
+import { wholeStackGuids, carryStacks } from './wall-stack-model.js';   // MW.823: a stacked wall moves and copies as one
 import { holdPlan } from './wall-tools.js';   // 0.9 WT.3 / WT.7: walls locked to others or to grid lines
 import { val } from './ifc-util.js';
 import { pinGuard } from './pin-core.js';
 import { copyKindIn, kindWord } from './model-xform.js';
 import { translation } from './xform.js';
 import { moveLinesIn } from './line-elements.js';   // MW.271: Align takes beams, runs and the other line elements too
+import { raiseIn } from './model-raise.js';   // MW.819: up and down (a move's dz)
 
 const fail = (key) => { throw Object.assign(new Error(key), { key }); };
 const boxOfPts = (pts) => ({ minX: Math.min(...pts.map((p) => p[0])), minY: Math.min(...pts.map((p) => p[1])), maxX: Math.max(...pts.map((p) => p[0])), maxY: Math.max(...pts.map((p) => p[1])) });
@@ -66,11 +70,16 @@ export function movables(w, storey = null) {
     out.push({ kind: 'stair', guid: st.guid, storey: st.storey, ids: [st.id, ...st.parts], box: { minX: st.start[0], minY: st.start[1], maxX: st.start[0], maxY: st.start[1] } });
   }
   // placed by a spec (a start point, a path or an outline): moved by changing the spec and making the shape again
-  const spec = (kind, list, pts) => { for (const x of list) { if (storey !== null && x.storey !== storey) continue; const P = pts(x); if (P.length) out.push({ kind, guid: x.guid, storey: x.storey, ...(x.parts ? { ids: [x.id, ...x.parts] } : {}), box: boxOfPts(P) }); } };
+  const spec = (kind, list, pts) => { for (const x of list) { if (storey !== null && x.storey !== storey) continue; const P = pts(x); if (P.length) out.push({ kind, guid: x.guid, storey: x.storey, ...(x.parts ? { ids: [x.id, ...x.parts] } : x.id != null ? { ids: [x.id] } : {}),   /* FX.1082: a click in the plan picks the element by its own id; byGuid does not know devices, so the id is listed here */ box: boxOfPts(P) }); } };
   spec('ramp', readRamps(w), (r) => [r.start]);
   spec('railing', readRailings(w), (r) => r.points);
   spec('roofplane', readRoofPlanes(w), (r) => r.points);
   spec('device', readDevices(w), (d) => [d.at]);   // FX.1082: a device on a wall moves too (it lands on the nearest wall face, res-elec.js moveDeviceIn); it also follows its wall when that moves
+  for (const r of readRuns(w)) {   // FX.1082: a pipe or duct run (its parts are what a click in the plan picks); runs fixed to equipment refuse in moveLinesIn
+    if (storey !== null && r.storey !== storey) continue;
+    out.push({ kind: 'run', runKind: r.kind, guid: r.guid, storey: r.storey, ids: [r.id, ...(r.parts || [])], box: boxOfPts(r.points) });
+  }
+  spec('equipment', readEquipment(w), (e) => [[e.x, e.y]]);   // FX.1082
   spec('hardscape', readHardscape(w), (h) => h.points);
   spec('tree', readTrees(w), (x) => [[x.x, x.y]]);
   spec('picture', readPictures(w), (p) => (p.plane === 'vertical' ? [p.a, p.b] : [[p.x, p.y]]));
@@ -78,7 +87,7 @@ export function movables(w, storey = null) {
   return out;
 }
 
-const SPEC_MOVERS = { ramp: moveRampIn, railing: moveRailingIn, roofplane: moveRoofPlaneIn, device: moveDeviceIn, hardscape: moveHardscapeIn, tree: moveTreeIn, picture: movePictureIn };
+const SPEC_MOVERS = { ramp: moveRampIn, railing: moveRailingIn, roofplane: moveRoofPlaneIn, device: moveDeviceIn, equipment: moveEquipmentIn, hardscape: moveHardscapeIn, tree: moveTreeIn, picture: movePictureIn };
 const SIDES = { left: ['x', 'minX'], center: ['x', 'mid'], right: ['x', 'maxX'], top: ['y', 'maxY'], middle: ['y', 'mid'], bottom: ['y', 'minY'] };
 const at = (b, ax, k) => (k === 'mid' ? (ax === 'x' ? (b.minX + b.maxX) / 2 : (b.minY + b.maxY) / 2) : b[k]);
 
@@ -114,9 +123,9 @@ export function distributeMoves(list, { axis = 'h', mode = 'gaps' } = {}) {
   return out;
 }
 
-/** Move (or copy) the elements by their own (dx, dy). One change; walls moved or made are settled once at the end. */
+/** Move (or copy) the elements by their own (dx, dy) and, for the kinds with a height of their own, dz (MW.819). One change; walls moved or made are settled once at the end. */
 export function moveElements(moves, { copy = false } = {}) {
-  const list = moves.map((m) => ({ guid: m.guid, dx: Number(m.dx) || 0, dy: Number(m.dy) || 0, ...(m.el ? { el: m.el } : {}) }));
+  const list = moves.map((m) => ({ guid: m.guid, dx: Number(m.dx) || 0, dy: Number(m.dy) || 0, dz: Number(m.dz) || 0, ...(m.el ? { el: m.el } : {}) }));
   const gids = new Map();   // copies: source GlobalId → the copy's, fixed on the first run so Redo makes the same ones
   return op((w) => {
     const kinds = new Map(movables(w).map((e) => [e.guid, e]));
@@ -124,19 +133,25 @@ export function moveElements(moves, { copy = false } = {}) {
     const cols = readColumns(w), floors = readDrawnFloors(w);
     const storeys = new Set(), made = new Map(), items = [], wallMoves = new Map();
     const gid = (g) => { if (!gids.has(g)) gids.set(g, val(w.guid())); return gids.get(g); };
-    const lines = [];
-    for (const m of list) {
+    const lines = [], raises = [];
+    const all = wholeStackGuids(walls, list.map((m) => m.guid)).map((g) => list.find((m) => m.guid === g) || { ...list.find((m) => walls.find((x) => x.guid === m.guid)?.stack?.id === walls.find((x) => x.guid === g).stack.id), guid: g });   // MW.823
+    const copied = new Map();
+    for (const m of all) {
       if (m.el && !copy) { if (Math.abs(m.dx) + Math.abs(m.dy) > 0) lines.push(m); continue; }   // MW.271: moved together below
       const e = kinds.get(m.guid);
       if (!e) fail('model.move.err.kind');
-      if (!(Math.abs(m.dx) + Math.abs(m.dy) > 0)) continue;
+      const plan = Math.abs(m.dx) + Math.abs(m.dy) > 0;
+      if (!plan && !m.dz) continue;
       if (!copy) pinGuard(w, w.productByGuid(m.guid));   // 0.12.2 FX.716: a pinned element does not move (pin.js)
       storeys.add(e.storey);
+      if (m.dz) raises.push({ kind: e.kind, guid: m.guid, dz: m.dz });
+      if (!plan && !copy) continue;   // MW.819: straight up or down: nothing moves on the plan
+      if (e.kind === 'run' && !copy) { lines.push({ ...m, el: { kind: e.runKind, guid: m.guid, storey: e.storey } }); continue; }   // FX.1082: moved with moveLinesIn below
       if (e.kind === 'wall') {
         const x = walls.find((y) => y.guid === m.guid), a = [x.a[0] + m.dx, x.a[1] + m.dy], b = [x.b[0] + m.dx, x.b[1] + m.dy];
         if (!copy) { wallMoves.set(m.guid, [m.dx, m.dy]); continue; }   // 0.9 FX.62: moved together below, so the walls joined to them follow
         const r = addWall(w, { storey: x.storey, a, b, typeKey: x.typeKey, baseOffset: x.baseOffset, topLevel: x.topLevel, topOffset: x.topOffset, height: x.fixedHeight, extSide: x.extSide, bulge: x.bulge, justification: x.justification, guid: gid(m.guid), ...(x.ts ? { taper: { ts: x.ts, te: x.te, fix: x.fix } } : {}) });
-        made.set(r.guid, r.id);
+        made.set(r.guid, r.id); copied.set(m.guid, r.guid);
         for (const o of ops0.filter((q) => q.wallGuid === m.guid)) {
           addOpening(w, { wall: r.guid, typeKey: o.typeKey, family: o.family, values: o.values, instance: o.instance, sizeName: o.sizeName, offset: o.offset, width: o.width, height: o.height, sill: o.sill, hand: o.hand, face: o.face, detail: o.detail, guid: gid(o.guid), openingGuid: gid(o.opening) });
         }
@@ -173,8 +188,11 @@ export function moveElements(moves, { copy = false } = {}) {
       for (const [g, p] of plan) { updateWall(w, g, { a: p.a, b: p.b }, { carryJoined: false }); storeys.add(walls.find((y) => y.guid === g).storey); }
       afterWallMove(w, walls, ops1, touched.filter((g) => !wallMoves.has(g)), false);   // doors of the walls that were carried keep their place; the moved walls take theirs along
     }
+    carryStacks(w, walls, copied);
     if (items.length) moveItemsIn(w, items);
     if (lines.length) moveLinesIn(w, lines);
+    // MW.819: after the plan moves, so a copy (made level with its original) and a moved element are raised from where they now are
+    for (const r of raises) raiseIn(w, r.kind, copy ? gids.get(r.guid) : r.guid, r.dz);
     settleFor(w, storeys);
     const ids = list.map((m) => w.byGuid(copy ? (gids.get(m.guid) || m.guid) : m.guid)).filter(Boolean);
     return { id: ids[0] ?? null, ids, made };

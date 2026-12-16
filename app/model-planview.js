@@ -3,6 +3,7 @@ import { handStrokes, handSegStrokes, handArcStrokes, passLook } from './hand-li
 import { layerPrimitives } from './wall-plan-graphics.js';
 import { dimensionFootprint } from './dimension-geometry.js';
 import { pickScene, FADE_GREY } from './anno-only.js';   // MW.77
+import { headItems, gridEnds, gapSegments, PATTERNS } from './anno-heads.js';   // MW.698
 import { annoItems } from './plan-annos-items.js';   // 0.12.2 FX.717: angular dimensions, spot levels, plan text and leaders
 import { paleMix } from './link-look.js';   // MW.322: a linked model's pale look
 /**
@@ -257,6 +258,7 @@ export class PlanView {
       if (d.rings && d.rings.reduce((n, r) => n + (inPoly(x, y, r) ? 1 : 0), 0) % 2) return d.key;
     }
     for (const s of SC.symbols) {
+      if (s.noPick) continue;   // MW.711: a stair drawn lighter or as an outline on another level is not picked
       if (s.roof || s.under || s.mark) continue;   // a roof's outline covers everything under it: it picks last; an elevation mark (FX.612) after the grid lines
       if (s.poly) { if (inPoly(x, y, s.poly) || near(x, y, s.poly, tol)) return s.key; continue; }
       const b = s.box;
@@ -335,6 +337,17 @@ export class PlanView {
         g.closePath(); g.stroke(); g.restore();
       }
     }
+    // 0.14 MW.585: the site file's streets and paths (site-roads-ui.js): their surfaces and center lines, context under everything drawn; screen only
+    const RD = this.noContext ? null : this.scene.siteRoads;
+    if (RD) {
+      g.save(); g.fillStyle = ink2; g.globalAlpha = 0.18; g.beginPath();
+      for (const r of RD.rings) { r.forEach((q, i) => { const s = S(q); if (i) g.lineTo(s.x, s.y); else g.moveTo(s.x, s.y); }); g.closePath(); }
+      g.fill('nonzero');
+      g.strokeStyle = ink2; g.lineWidth = 1; g.globalAlpha = 0.8; g.setLineDash([10, 4, 2, 4]); g.beginPath();
+      for (const l of RD.lines) l.forEach((q, i) => { const s = S(q); if (i) g.lineTo(s.x, s.y); else g.moveTo(s.x, s.y); });
+      g.stroke(); g.restore();
+      if (RD.credit) { g.save(); g.font = '10px system-ui, sans-serif'; g.fillStyle = ink2; g.textAlign = 'right'; g.textBaseline = 'bottom'; g.fillText(RD.credit, this.w - 6, this.h2 - 4); g.restore(); }
+    }
     // 0.6 DC.117: an underlay (another level), very light, under everything
     if (this.scene.underlay?.segs?.length) { g.lineWidth = 1; g.strokeStyle = ink2; g.globalAlpha = 0.3; segs(this.scene.underlay.segs); g.globalAlpha = 1; }
     // 0.8 SU.1055: a Trace Reference (another level, moved and turned): ghosted in the action colour, reference only
@@ -412,13 +425,13 @@ export class PlanView {
     // pointed-at wall gets its own outline on top
     const joint = !!this.scene.wallEdges;
     for (const w of this.scene.walls) {
-      if (w.faded) { g.strokeStyle = FADE_GREY; g.lineWidth = 1; for (const p of w.pieces || [w.poly]) { path(p); g.stroke(); } continue; }   // MW.314
+      if (w.faded || w.pale) { g.strokeStyle = sel(w.key) || hov(w.key) ? action : FADE_GREY; g.lineWidth = 1; for (const p of w.pieces || [w.poly]) { path(p); g.stroke(); } continue; }   // MW.314; MW.548: another phase, pale
       if (w.ht || w.seeAlpha != null) {   // MW.486: halftone (the shared light gray) or see-through (fill and line fainter); flat, without layers
         g.globalAlpha = w.seeAlpha ?? 1;
         for (const p of w.pieces || [w.poly]) { path(p); g.fillStyle = sel(w.key) ? action : w.ht ? FADE_GREY : poche; g.fill(); g.strokeStyle = sel(w.key) || hov(w.key) ? action : w.ht ? FADE_GREY : ink; g.lineWidth = 1.75; g.stroke(); }
         g.globalAlpha = 1; continue;
       }
-      const wl = sel(w.key) ? null : look(w.key);   // a look on: one colour for the wall, the layers' own fills give way
+      const wl = sel(w.key) && !lg?.keepPicked ? null : look(w.key);   // MW.766: site state colors stay on a picked wall. A look on: one colour for the wall, the layers' own fills give way
       const layers = () => {
         for (const it of layerPrimitives(w)) {
           if (it.t === 'fill') { if (wl) continue; g.fillStyle = it.color; for (const p of it.polys) { path(p); g.fill(); } }
@@ -428,7 +441,7 @@ export class PlanView {
       };
       if (w.layers && !wl) layers();
       for (const p of w.pieces || [w.poly]) {
-        path(p); if (!w.layers || wl) { g.fillStyle = sel(w.key) ? action : wl || poche; g.globalAlpha = sel(w.key) ? 0.45 : 1; g.fill(); g.globalAlpha = 1; }
+        path(p); if (!w.layers || wl) { g.fillStyle = wl || (sel(w.key) ? action : poche); g.globalAlpha = sel(w.key) && !wl ? 0.45 : 1; g.fill(); g.globalAlpha = 1; }
         if (!joint) { g.strokeStyle = sel(w.key) || hov(w.key) ? action : ink; g.lineWidth = sel(w.key) ? 2.5 : 1.75; if (HD) this.strokeHand(g, S, [p], true); else g.stroke(); }
       }
       if (w.layers && wl) layers();   // a look on: the layers' lines over the one fill
@@ -457,7 +470,7 @@ export class PlanView {
       g.setLineDash([]);
     }
     // doors and windows
-    for (const s of this.scene.symbols) { if (s.seeAlpha != null) g.globalAlpha = s.seeAlpha; this.drawSymbol(g, s, sel(s.key) || hov(s.key) ? action : s.faded || s.ht ? FADE_GREY : (s.color && (s.color[0] === '#' ? s.color : C[s.color])) || (s.mark || s.callout ? inkA : ink), S); g.globalAlpha = 1; }   // s.color: a token name (0.6 DF.29); MW.486: see-through
+    for (const s of this.scene.symbols) { if (s.seeAlpha != null) g.globalAlpha = s.seeAlpha; this.drawSymbol(g, s.pale ? { ...s, solid: null, fill: null, lw: 0.75 } : s.demo ? { ...s, dashed: [...(s.dashed || []), ...(s.lines || []), ...(s.thin || [])], lines: [], thin: [] } : s, sel(s.key) || hov(s.key) ? action : s.pale ? FADE_GREY : s.demo ? C['--layer-red'] || ink : s.faded || s.ht ? FADE_GREY : (s.color && (s.color[0] === '#' ? s.color : C[s.color])) || (s.mark || s.callout ? inkA : ink), S); g.globalAlpha = 1; }   // s.color: a token name (0.6 DF.29); MW.486: see-through
     this.drawDrafting(g, C, S, sel, hov);   // 0.6 DC.117 (d)
     // dimensions
     g.font = '600 11px system-ui, sans-serif';
@@ -472,6 +485,7 @@ export class PlanView {
       r.label.forEach((t, i) => { g.font = (i ? '500 ' + p1 + 'px ' : '700 ' + p0 + 'px ') + 'system-ui, sans-serif'; g.fillStyle = sel(r.key) ? action : this.scene.inkColor || inkA; g.fillText(t, s.x, s.y + (i - (r.label.length - 1) / 2) * p0 * 1.25); });
     }
     this.drawGridBubbles(g, C, S);
+    for (const h of this.scene.heads || []) { const s = S(h.at), d = S([h.at[0] + h.dir[0] * 1000, h.at[1] + h.dir[1] * 1000]), L = Math.hypot(d.x - s.x, d.y - s.y) || 1; this.drawHead(g, C, S, h.head, s, [(d.x - s.x) / L, -(d.y - s.y) / L], h.fields, { centered: h.centered, on: h.key !== undefined && this.selection.has(h.key) }); }   // MW.698: section heads
     this.drawCrop(g, sheet, ink2, S);
     this.drawMarkers(g, C, S);
     this.drawNorth(g, this.scene.inkColor || inkA, sheet);
@@ -548,7 +562,27 @@ export class PlanView {
       const [p, q] = this.gridEnds(x, S);
       const on = x.sel || (x.key !== undefined && this.selection.has(x.key));   // FX.611: a picked line shows in the action colour
       g.strokeStyle = on ? (C['--action'] || '#2563eb') : (C['--ink-2'] || '#666'); g.globalAlpha = on ? 1 : 0.85; g.lineWidth = on ? 2 : 1;
-      g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke();
+      const st = x.style;
+      if (st) {   // MW.698: the grid type's color, pattern and middle gap (the picked line keeps the action color)
+        if (st.color && !on) { g.strokeStyle = st.color; g.globalAlpha = 1; }
+        g.setLineDash((PATTERNS[st.pattern] || []).map((v) => v * this.paperPx()));
+      } else g.setLineDash([14, 4, 2, 4]);
+      for (const [s0, s1] of gapSegments([p.x, p.y], [q.x, q.y], (st?.gap || 0) * this.paperPx())) { g.beginPath(); g.moveTo(s0[0], s0[1]); g.lineTo(s1[0], s1[1]); g.stroke(); }
+    }
+    g.restore();
+  }
+  /** MW.698: screen pixels per paper mm: at the view's scale when annotation is sized for one, else the built-in bubble's size. */
+  paperPx() { const r = this.scene?.anno?.ratio; return r > 0 ? r * this.scale : 11 / 3.5; }
+  /** MW.698: a head at a line end. `s` = the end on screen, `dir` = the way out, y up. */
+  drawHead(g, C, S, head, s, dir, fields, { centered = false, color = '', on = false } = {}) {
+    const k = this.paperPx(), ink = on ? (C['--action'] || '#2563eb') : (color || C['--ink'] || '#111'), sheet = C['--sheet'] || '#fff';
+    const P = (p) => [s.x + p[0] * k, s.y - p[1] * k];
+    const trace = (pts) => { g.beginPath(); pts.forEach((p, i) => { const q = P(p); if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }); };
+    g.save(); g.setLineDash([]);
+    for (const it of headItems(head, [0, 0], dir, fields, { centered })) {
+      if (it.t === 'fill') { g.fillStyle = it.g ? sheet : ink; for (const poly of it.polys) { trace(poly); g.closePath(); g.fill(); } }
+      else if (it.t === 'line') { g.strokeStyle = ink; g.lineWidth = Math.max(1, it.w * k); trace(it.pts); g.stroke(); }
+      else { const q = P(it.mid); g.save(); g.translate(q[0], q[1]); g.rotate(-it.rot); g.fillStyle = ink; g.font = '700 ' + it.h * k + 'px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(it.s, 0, 0); g.restore(); }   // i18n-ignore: a CSS font
     }
     g.restore();
   }
@@ -561,11 +595,12 @@ export class PlanView {
   drawGridBubbles(g, C, S) {
     const R = this.annoPx('grid', 11);   // 0.10 BK.10
     for (const x of this.scene.grids || []) {
-      if (x.bubbles === 'none') continue;
       const [p, q, u] = this.gridEnds(x, S);
-      const at = [];
-      if (x.bubbles !== 'end') at.push({ x: p.x - u.x * R, y: p.y - u.y * R });
-      if (x.bubbles !== 'start') at.push({ x: q.x + u.x * R, y: q.y + u.y * R });
+      const at = [], ends = gridEnds(x), picked = x.sel || (x.key !== undefined && this.selection.has(x.key));
+      for (const [head, end, s] of [[ends.start, p, -1], [ends.end, q, 1]]) {
+        if (head === 'builtin') at.push({ x: end.x + u.x * s * R, y: end.y + u.y * s * R });
+        else if (head) this.drawHead(g, C, S, head, end, [u.x * s, -u.y * s], { Label: x.tag }, { color: x.style?.color, on: picked });
+      }
       const col = (x.sel || (x.key !== undefined && this.selection.has(x.key))) ? (C['--action'] || '#2563eb') : (C['--ink'] || '#111');
       for (const c of at) {
         g.beginPath(); g.arc(c.x, c.y, R, 0, Math.PI * 2);
@@ -651,7 +686,7 @@ export class PlanView {
       g.strokeStyle = color; g.fillStyle = color;
       for (const it of annoItems(a.prims, P, k)) {
         if (it.t === 'line') { g.lineWidth = Math.max(0.8, it.w * f * 0.6); g.beginPath(); it.pts.forEach((q, i) => { const s = back(q); if (i) g.lineTo(s.x, s.y); else g.moveTo(s.x, s.y); }); g.stroke(); }
-        else if (it.t === 'fill') { for (const poly of it.polys) { g.beginPath(); poly.forEach((q, i) => { const s = back(q); if (i) g.lineTo(s.x, s.y); else g.moveTo(s.x, s.y); }); g.closePath(); g.fill(); } }
+        else if (it.t === 'fill') { g.fillStyle = it.g >= 0.999 ? (getComputedStyle(this.canvas).getPropertyValue('--sheet').trim() || '#fff') : color; for (const poly of it.polys) { g.beginPath(); poly.forEach((q, i) => { const s = back(q); if (i) g.lineTo(s.x, s.y); else g.moveTo(s.x, s.y); }); g.closePath(); g.fill(); } g.fillStyle = color; }
         else if (it.t === 'text') {
           const s = back([it.x, it.y]), px = Math.max(8, it.size * 0.3528 * f);
           g.save(); g.translate(s.x, s.y); g.rotate(-((it.rot || 0) + this.turn * Math.PI / 180)); g.font = (it.bold ? '700 ' : '500 ') + px + 'px system-ui, sans-serif'; g.textAlign = it.align || 'center'; g.textBaseline = 'alphabetic';   // i18n-ignore: a CSS font
@@ -768,8 +803,8 @@ export class PlanView {
     g.restore();
   }
   /** The plan as a picture (print / PDF): the same drawing at a scale, on a white sheet. → canvas */
-  snapshot(widthPx = 2400) {
-    const bb = this.bounds() || { x0: 0, y0: 0, x1: 10000, y1: 10000 };
+  snapshot(widthPx = 2400, box = null) {   // box (page mm): MW.320, a study's frames share one extent
+    const bb = box || this.bounds() || { x0: 0, y0: 0, x1: 10000, y1: 10000 };
     const keep = { ld: this.livingDraw, cx: this.cx, cy: this.cy, scale: this.scale, w: this.w, h2: this.h2, dpr: this.dpr, ctx: this.ctx, overlay: this.overlay, sel: this.selection, hover: this.hover, markers: this.markers, fz: this.fitZones, fg: this.fitGhost };
     const pad = 0.06, W = bb.x1 - bb.x0, H = bb.y1 - bb.y0;
     const c = document.createElement('canvas');
@@ -778,10 +813,11 @@ export class PlanView {
     this.scale = Math.min(c.width / (W * (1 + 2 * pad)), c.height / (H + 2 * pad * W));
     this.cx = (bb.x0 + bb.x1) / 2; this.cy = (bb.y0 + bb.y1) / 2;
     this.overlay = null; this.fitZones = null; this.fitGhost = null; this.livingDraw = null; this.selection = new Set(); this.hover = null; this.markers = [];   // MW.64: a print never carries the fit check's zones
+    this.noContext = true;   // MW.585: nor the site's roads
     const grid = this.gridUnit; this.gridUnit = 1e12;
     this.draw();
     const pxPerMm = this.scale;
-    this.gridUnit = grid;
+    this.gridUnit = grid; this.noContext = false;
     Object.assign(this, { cx: keep.cx, cy: keep.cy, scale: keep.scale, w: keep.w, h2: keep.h2, dpr: keep.dpr, ctx: keep.ctx, overlay: keep.overlay, selection: keep.sel, hover: keep.hover, markers: keep.markers, fitZones: keep.fz, fitGhost: keep.fg, livingDraw: keep.ld });
     this.render();
     return { canvas: c, pxPerMm };

@@ -11,7 +11,7 @@ keywords: pipe spec, pipe specs, piping specification, piping class, custom pipe
 Draw pipe in your own specification instead of the built-in steel, copper and plastic tables, put valves and dampers on the runs, and place a maker's model with ports that the pipes connect to.
 
 :::note
-A drafting and coordination aid. A pipe spec holds the numbers you type or import: check every table against your project standard. Built-in valves, strainers and dampers are schematic shapes sized from the run, not a maker's or a valve standard's length.
+A drafting and coordination aid. A pipe spec holds the numbers you type or import: check every table against your project standard. Built-in valves, strainers and dampers are schematic shapes sized from the run, not a maker's or a valve standard's length. Elbows, tees and reducers take their lengths from a spec's fittings table where it has one.
 :::
 
 ## Set up a pipe spec
@@ -28,11 +28,36 @@ The specs are saved in the model file. Anyone who opens the file has them, and U
 
 A spec, or one of its sizes, cannot be deleted while a run is drawn in it. Changing a size's numbers redraws the runs in that size.
 
+## Fittings table
+
+A spec can say how long its fittings are. All lengths are in millimeters.
+
+- On each size's row: {{ui:Elbow 90°}} (center to end), {{ui:Tee run}} and {{ui:Tee branch}} (center to end of an equal tee).
+- Below the sizes, one row per pair of sizes: {{ui:Add a size pair}}, then the larger size, the smaller size, the {{ui:Reducer length}}, and for a reducing tee its run and branch.
+
+Type the lengths from your project standard or your supplier's table, then {{ui:Save in the model}}. Runs already drawn in the spec are made again.
+
+- An elbow of another angle uses the same bend radius as the 90° elbow.
+- A wye is sized from the run.
+- A length that is left empty is sized from the run, as before. So is every fitting next to a leg too short for the table's lengths. The **Fittings and valves** schedule reads "sized from the run" for it, and {{ui:Check connections}} lists it. A table fitting reads "spec table" with its length.
+- The pipe between fittings is shortened or lengthened to suit, so pipe lengths and pressure-drop results change a little.
+
+The table is saved with the spec, in the model file, and in {{ui:Export .json}} and {{ui:Export .csv}}. In a `.csv` the columns are `Elbow`, `Tee run` and `Tee branch`, and a second header row, `From, To, Reducer, Tee run, Tee branch`, starts the size pairs:
+
+```
+Size,OD (mm),Wall (mm),Elbow (mm),Tee run (mm),Tee branch (mm)
+...one row per size...
+From,To,Reducer (mm),Tee run (mm),Tee branch (mm)
+...one row per pair...
+```
+
+The two carbon steel pipe starters carry the 90° long-radius elbow lengths of ASME B16.9 up to 8". No starter has tee or reducer lengths: type or import them.
+
 ## Reuse a spec in another model
 
 - {{ui:Export .json}} saves the selected spec as a small file; {{ui:Export all}} saves every spec of the model. {{ui:Import a file}} reads them back.
 - {{ui:Export .csv}} saves the size table for a spreadsheet. {{ui:Import a file}} also reads a `.csv`.
-- {{ui:Paste rows}} takes a table copied from a spreadsheet. The first row names the columns: `Size`, `OD` and `Wall` (or `ID`), and optionally `DN`, `Pressure`, `Weight`. One row per size. Numbers are millimeters unless you choose inches or a cell writes its unit (`0.065 in`).
+- {{ui:Paste rows}} takes a table copied from a spreadsheet. The first row names the columns: `Size`, `OD` and `Wall` (or `ID`), and optionally `DN`, `Pressure`, `Weight` and the fittings columns below. One row per size. Numbers are millimeters unless you choose inches or a cell writes its unit (`0.065 in`).
 
 ## Starter specs
 

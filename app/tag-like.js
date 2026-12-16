@@ -16,18 +16,20 @@
  *   nudge(items, others, walls, scale)    → { items, moved, stuck }   the nearest free place: the mirrored sides, then steps along the tag
  *   tagLikeSpecs(plan)                    → { place: [spec], move: [{ guid, offset, paper }] }   for one operation
  * The example itself is never in the result.
+ * MW.712: `view` 'section' | 'elevation' takes door, window, wall and service marks too (elev-marks.js): the example's kind is its
+ * `of`, a candidate's seed is its point in that view (x along the view, y up), and an item may carry its own box `size` { w, h, gap }.
  */
 import { tagLines, tagSize } from './spaces-geom.js';
 
 const fin = (n) => Number.isFinite(n);
 const pt = (p) => Array.isArray(p) && p.length >= 2 && fin(p[0]) && fin(p[1]);
 
-export function tagExample(tag) {
+export function tagExample(tag, view = 'plan') {
   if (!tag || !pt(tag.offset)) return null;
-  return { kind: tag.kind === 'area' ? 'area' : 'room', offset: [Number(tag.offset[0]), Number(tag.offset[1])], paper: Number(tag.paper) > 0 ? Number(tag.paper) : 0 };
+  return { kind: view !== 'plan' && tag.of ? tag.of : tag.kind === 'area' ? 'area' : 'room', offset: [Number(tag.offset[0]), Number(tag.offset[1])], paper: Number(tag.paper) > 0 ? Number(tag.paper) : 0 };
 }
 
-export function tagLikePlan({ example, parts = {}, scope = 'view', candidates = [], tags = [], selected = new Set(), replace = false, storey = null, defaultPaper = 2.5, exampleGuid = null } = {}) {
+export function tagLikePlan({ view = 'plan', example, parts = {}, scope = 'view', candidates = [], tags = [], selected = new Set(), replace = false, storey = null, defaultPaper = 2.5, exampleGuid = null } = {}) {
   const ex = example && pt(example.offset) ? example : null;
   if (!ex) return { items: [], left: 0, example: null };
   const usePlace = parts.place !== false, useSize = parts.size !== false;
@@ -46,14 +48,15 @@ export function tagLikePlan({ example, parts = {}, scope = 'view', candidates = 
       target: c.guid, kind: c.kind, existing: have ? have.guid : null,
       offset: usePlace ? [ex.offset[0], ex.offset[1]] : [0, 0],
       paper: useSize && ex.paper > 0 ? ex.paper : defaultPaper,
-      seed: [c.seed[0], c.seed[1]], lines: tagLines({ number: c.number, name: c.name }, { area: c.area || '' }),
+      seed: [c.seed[0], c.seed[1]], lines: view === 'plan' ? tagLines({ number: c.number, name: c.name }, { area: c.area || '' }) : c.lines || [],
     });
   }
   return { items, left, example: exampleGuid };
 }
 
+const sizeOf = (item, scale) => item.size || tagSize(item.lines, item.paper, scale);
 export function boxOf(item, scale = 100) {
-  const sz = tagSize(item.lines, item.paper, scale);
+  const sz = sizeOf(item, scale);
   const cx = item.seed[0] + item.offset[0], cy = item.seed[1] + item.offset[1];
   return [cx - sz.w / 2, cy - sz.h / 2, cx + sz.w / 2, cy + sz.h / 2];
 }
@@ -93,7 +96,7 @@ export function nudge(items, others = [], walls = [], scale = 100) {
   items.forEach((it, i) => {
     const later = items.slice(i + 1).map((x) => boxOf(x, scale));   // a tag still to be placed counts where it is now
     if (!clashOf(it, placed.concat(later), walls, scale)) { out.push(it); placed.push(boxOf(it, scale)); return; }
-    const sz = tagSize(it.lines, it.paper, scale), [ox, oy] = it.offset;
+    const sz = sizeOf(it, scale), [ox, oy] = it.offset;
     const tries = [[-ox, oy], [ox, -oy], [-ox, -oy]];
     for (let k = 1; k <= 6; k++) for (const [sx, sy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) tries.push([ox + sx * sz.w * k * 0.6, oy + sy * sz.gap * k]);
     let best = null;

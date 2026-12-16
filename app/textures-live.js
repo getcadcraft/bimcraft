@@ -67,6 +67,7 @@ export function mountLiveTextures({ viewer, paints, settings, onTooBig = () => {
       clear();
       last = { meshes: 0, triangles: 0, materials: [] };
       if (!shown || viewer.colorMap || !viewer.layers?.size) { viewer.render(); return; }   // colour by property shows its own colours
+      if (viewer.look && viewer.look !== 'shaded') { viewer.render(); return; }   // 0.15 MW.353: a look (Clay, Toon, Hidden line, Sketch, Line and wash, Watercolor) draws its own surfaces: no pictures on them
       const sc = bimScene(viewer, settings(), null, paints());
       try {
         const mats = new Set();
@@ -107,10 +108,11 @@ export function mountLiveTextures({ viewer, paints, settings, onTooBig = () => {
   }
   const later = () => { if (timer) return; timer = setTimeout(() => { timer = 0; try { sync(); } catch (e) { console.warn('live textures:', e); } }, 30); };
   // follow the viewer without editing viewer3d.js (picture-3d.js does the same): a model, a level, a colour set or what is shown changed
-  for (const name of ['setModel', 'setStoreyVisible', 'setModelMatrix', 'setModelVisible', 'removeModel', 'clear', 'applyVisibility', 'setColors']) {
+  for (const name of ['setModel', 'setStoreyVisible', 'setModelMatrix', 'setModelVisible', 'removeModel', 'clear', 'applyVisibility', 'setColors', 'setLook']) {
     const orig = viewer[name]?.bind(viewer);
     if (!orig) continue;
-    viewer[name] = (...a) => { const r = orig(...a); if (name !== 'applyVisibility' || a[0] !== false) later(); return r; };
+    // a look change takes the pictures off (or puts them back) at once: a sheet or a saved picture is drawn right after it
+    viewer[name] = (...a) => { const r = orig(...a); if (name === 'setLook') { try { sync(); } catch (e) { console.warn('live textures:', e); } } else if (name !== 'applyVisibility' || a[0] !== false) later(); return r; };
   }
   const off = onMaterialsChanged(() => { for (const t of texCache.values()) t.dispose(); texCache.clear(); later(); });
   return {

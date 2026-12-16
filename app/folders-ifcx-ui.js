@@ -98,7 +98,7 @@ export function mountFoldersIfcx(ctx) {
     if (!go) return;
     status(t('ifcx.export.making'));
     try {
-      const base = (ST.ifcName || 'model').replace(/\.ifc$/i, '');
+      const base = (ST.ifcName || 'model').replace(/\.(?:ifc|rvt|rfa|rte)$/i, '');
       const { bimIfcx } = await import('./ifcx-bimcraft.js');
       const { text, report } = await bimIfcx(ctx.models, { name: base, matrixOf: (mi) => ST.viewer.modelMatrix(mi), progress: (d, n) => status(t('ifcx.export.progress', { done: d, total: n })) });
       ctx.fileHost.download(new Blob([text], { type: 'application/json' }), base + '.ifcx', 'application/json');

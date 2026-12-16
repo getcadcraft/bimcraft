@@ -10,6 +10,7 @@
  *     changed  [{ guid, a: keyA, b: keyB, props: [{ field, before, after }], moved: metres | 0, reshaped: bool }]
  *     same     how many matched with nothing different
  *     dupes    GlobalIds used more than once in either model (left out: there is no telling which is which)
+ *   only = a Set of GlobalIds: nothing else is looked at (Selected only, and one element's history).
  *   Only elements with a shape take part (the property index's). Positions compare in the shared frame: `moved` = how far
  *   the middle of the element's box went (over `tolerance`, metres, default 0.001); `reshaped` = its size or triangle count
  *   changed. Properties: every field of either index (GlobalId and the storey's own name included), values as the index
@@ -43,9 +44,9 @@ const byGuid = (ix) => {
 };
 const sameVal = (a, b) => (typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b)) : a === b);
 
-export function compareModels(A, B, { tolerance = 0.001 } = {}) {
+export function compareModels(A, B, { tolerance = 0.001, only = null } = {}) {
   const ga = byGuid(A.ix), gb = byGuid(B.ix);
-  const dupes = [...new Set([...ga.dup, ...gb.dup])];
+  const dupes = [...new Set([...ga.dup, ...gb.dup])].filter((g) => !only || only.has(g));
   const skip = new Set(dupes);
   const sa = boxes(A.model, A.matrix), sb = boxes(B.model, B.matrix);
   const fields = [...new Set([...A.ix.fields, ...B.ix.fields].map((f) => f.id))].filter((f) => f !== 'guid');
@@ -53,7 +54,7 @@ export function compareModels(A, B, { tolerance = 0.001 } = {}) {
   const added = [], removed = [], changed = [];
   let same = 0;
   for (const [g, idA] of ga.m) {
-    if (skip.has(g)) continue;
+    if (skip.has(g) || (only && !only.has(g))) continue;
     const idB = gb.m.get(g);
     if (idB === undefined) { removed.push(A.ix.keyBase + idA); continue; }
     const ka = A.ix.keyBase + idA, kb = B.ix.keyBase + idB;
@@ -73,7 +74,7 @@ export function compareModels(A, B, { tolerance = 0.001 } = {}) {
     if (props.length || moved || reshaped) changed.push({ guid: g, a: ka, b: kb, props, moved, reshaped });
     else same++;
   }
-  for (const [g, idB] of gb.m) if (!skip.has(g) && !ga.m.has(g)) added.push(B.ix.keyBase + idB);
+  for (const [g, idB] of gb.m) if (!skip.has(g) && (!only || only.has(g)) && !ga.m.has(g)) added.push(B.ix.keyBase + idB);
   return { added, removed, changed, same, dupes };
 }
 

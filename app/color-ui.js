@@ -52,6 +52,7 @@ export function mountColorBy(ctx) {
     kids.push(el('div', { className: 'bc-color-view', 'data-color-view': '' },
       el('label', {}, vk ? t('color.view.of', { view: vl.openName(vk) }) : t('color.view.title'), vk ? vl.control(vk) : el('select', { className: 'select-cc', disabled: true, 'data-view-look': '' }, el('option', {}, t('color.view.same')))),
       el('p', { className: 'bc-muted' }, t(vk ? 'color.view.note' : 'color.view.none'))));
+    if (window.bimcraftViewFilters) kids.push(window.bimcraftViewFilters.host());   // MW.876: the view's Filters list
     // schemes (0.5 WL.5): save the colors as a file, open one a teammate saved
     kids.push(el('div', { className: 'bc-color-scheme' },
       el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-color-save': '', disabled: !ST.colorField || !ST.colorLegend, title: t('color.scheme.save.title'), onClick: saveScheme }, el('i', { className: 'bi bi-download', 'aria-hidden': 'true' }), ' ', t('color.scheme.save')),
@@ -59,7 +60,7 @@ export function mountColorBy(ctx) {
     if (ST.colorScheme && ST.colorLegend?.missing) kids.push(el('p', { className: 'bc-card-alert', 'data-color-missing': '' }, t('color.scheme.missing', { field: schemeFieldLabel(ST.colorScheme) })));
     if (ST.colorField && ST.colorLegend) {
       if (ST.colorLegend.look === 'white') kids.push(el('label', { className: 'bc-check' }, el('input', { type: 'checkbox', checked: !!ST.colorLegend.keepGlass, 'data-look-glass': '', onChange: (e) => setGlass(e.target.checked) }), ' ', t('color.look.glass')));
-      if (ST.colorLegend.kind === 'scale') kids.push(el('p', { className: 'bc-muted', 'data-scale-head': '' }, t('color.scale.head', { what: ST.colorLegend.what, min: num(ST.colorLegend.min), max: num(ST.colorLegend.max), unit: ST.colorLegend.unit })));
+      if (ST.colorLegend.kind === 'scale') kids.push(el('p', { className: 'bc-muted', 'data-scale-head': '' }, t('color.scale.head', { what: ST.colorLegend.what, min: num(Math.round(ST.colorLegend.min * 10) / 10), max: num(Math.round(ST.colorLegend.max * 10) / 10), unit: ST.colorLegend.unit })));
       if (ST.colorLegend.kind === 'range') kids.push(el('p', { className: 'bc-muted' }, t(ST.colorScheme ? 'color.ranges.scheme' : 'color.ranges')));
       if (ST.colorScheme) kids.push(el('p', { className: 'bc-muted', 'data-color-scheme-note': '' }, t('color.scheme.note')));
       kids.push(el('ul', { className: 'bc-legend', 'data-legend': '' }, ST.colorLegend.legend.map((l, i) => {
@@ -179,7 +180,7 @@ export function mountColorBy(ctx) {
    * for the time it shows and the fabric is drawn see-through; Off puts both back. `rooms` = the keys of every room (with or without a value).
    */
   function applyScale(c, { rooms = [], what = '' } = {}) {
-    ST.colorField = 'scale:loads'; ST.colorScheme = null; ST.colorLegend = { ...c, what }; ST.picked = new Set();
+    ST.colorField = 'scale:loads'; ST.colorScheme = null; ST.colorLegend = { ...c, what }; ST.picked = new Set(); ST.scaleRooms = rooms;
     if (ST.viewer && !ST.viewer.spacesOn) { ST.scaleSpaces = true; ST.viewer.setSpacesVisible(true); document.querySelector('[data-toggle="spaces"]')?.setAttribute('aria-pressed', 'true'); }
     if (ST.viewer && rooms.length) { ST.viewer.vis.isolate(rooms, { ghost: true }); ST.viewer.applyVisibility(); ctx.treeView?.sync(); syncVis(); }
     paint(c.colorOf);
@@ -202,7 +203,7 @@ export function mountColorBy(ctx) {
     const l = ST.colorLegend.legend[i];
     if (add) { if (ST.picked.has(i)) ST.picked.delete(i); else ST.picked.add(i); } else ST.picked = new Set([i]);
     const keys = [...ST.picked].flatMap((j) => ST.colorLegend.legend[j].keys);
-    if (keys.length) ST.viewer.vis.isolate(keys); else ST.viewer.vis.showAll();
+    if (keys.length) ST.viewer.vis.isolate(keys); else if (ST.colorField === 'scale:loads' && ST.scaleRooms?.length) ST.viewer.vis.isolate(ST.scaleRooms, { ghost: true }); else ST.viewer.vis.showAll();
     ST.viewer.applyVisibility();
     ctx.treeView.sync();
     syncVis();

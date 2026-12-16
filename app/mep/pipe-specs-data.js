@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* i18n-ignore-file: starter spec data stored into the model: names, standard citations and supplier notes as written */
 /**
- * mep/pipe-specs-data.js — starter pipe specs a person can add to their model (0.9.1, suggestion #1499). Import-free data.
+ * mep/pipe-specs-data.js — starter pipe specs a person can add to their model (0.9.1, suggestion #1499). DOM-free data.
  *
  * HONESTY: these are NOT the standards' own texts (they are sold documents we did not read). Each table below is the outside
  * diameter and wall that TWO OR MORE published supplier / maker pages, fetched on the date given, print for that standard and
@@ -11,6 +11,8 @@
  * not given: no source for them was checked. The joint and the elbow factor are drawing defaults a person changes.
  * Millimetres throughout.
  */
+import { LR90 } from './tables.js';
+
 const FETCHED = '2026-11-11';
 const FETCHED_2 = '2026-12-09'; // the series added for 0.14
 /** Inches to millimetres, exactly (25.4 mm per inch, 64-bit), kept to 4 decimals (an inch figure of 3 decimals is exact in 4): used where the pages print inches. */
@@ -137,5 +139,12 @@ export const STARTER_SPECS = [
       ['d250', null, 250, 14.8], ['d315', null, 315, 18.7]]),
   },
 ];
+// ---- the fittings table: only what has a cited source. The 90° long-radius elbow's centre-to-end of the two carbon steel pipe
+// specs is this app's own cited table (mep/tables.js LR90: ASME B16.9, inches). Tee and reducer lengths have no source here: their
+// cells are left empty, for the person to type or import.
+for (const s of STARTER_SPECS) if (s.builtin === 'steel-sch40-nps' || s.builtin === 'steel-sch80-nps') {
+  for (const z of s.sizes) { const a = LR90[z.name.slice(0, -1)]; if (a) z.e90 = mm(a); }
+  s.source = { ...s.source, edition: s.source.edition + ' Elbow 90°: long-radius center to end of ASME B16.9, as the app\'s own steel pipe table gives it.' };
+}
 /** A starter by its key, as a fresh spec object (check: true; the caller gives it a free id). */
 export const starterSpec = (key) => { const s = STARTER_SPECS.find((x) => x.builtin === key); return s ? { ...s, check: true, source: { ...s.source }, sizes: s.sizes.map((z) => ({ ...z })) } : null; };

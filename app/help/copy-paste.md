@@ -1,14 +1,14 @@
 ---
 title: Copy, paste and duplicate library items
-summary: Copy a placed library item and paste it where you click, in place beside the original, or into another model; copy walls, doors and columns to several levels in one step; undo and redo.
+summary: Copy a placed library item and paste it where you click, in place beside the original, or into another model; copy drawn walls, doors and floors into another model or to several levels; undo and redo.
 section: tasks
 order: 155
-keywords: copy to levels, copy to floors, repeat floors, typical floor, storeys, copy, paste, duplicate, clipboard, paste in place, cut, delete, select all, undo, redo, edit menu, more, library item, placement, repeat, array
+keywords: paste into another model, paste to levels, copy walls, copy between models, another project, copy to levels, copy to floors, repeat floors, typical floor, storeys, copy, paste, duplicate, clipboard, paste in place, cut, delete, select all, undo, redo, edit menu, more, library item, placement, repeat, array
 ---
 
 ## What you'll do
 
-Put more copies of an item you already placed: a second work table, a row of sinks. This topic is about **placed library items**, the elements BimCraft wrote into the model: one of them can be pasted into any model, even in another tab. Walls, doors and every other element are copied, cut, pasted and deleted the same way within their own model: see [Delete, cut, copy and paste building elements](topic:edit-elements).
+Put more copies of an item you already placed: a second work table, a row of sinks. This topic is about **placed library items**, the elements BimCraft wrote into the model: one of them can be pasted into any model, even in another tab. Walls, doors, floors and the other elements drawn in BimCraft can also go into another model: see [Walls, doors and floors into another model](topic:copy-paste#walls-doors-and-floors-into-another-model). Other elements are copied, cut, pasted and deleted within their own model: see [Delete, cut, copy and paste building elements](topic:edit-elements).
 
 The commands are in the toolbar above the model: {{ui:Undo}}, {{ui:Redo}}, {{ui:Copy}}, {{ui:Paste}} and {{ui:More}}, a menu with {{ui:Cut}}, {{ui:Copy}}, {{ui:Paste}}, {{ui:Paste in place}}, {{ui:Duplicate}}, {{ui:Delete}}, {{ui:Select all}} and {{ui:Select none}}. A command that cannot act right now is grayed out; point at it to read why, or click it and the status line says why.
 
@@ -52,9 +52,43 @@ Put a finished layout on several floors in one step. This is in the lab build (0
 
 The status line gives the counts for each level, and one {{ui:Undo}} removes all of them. Copies are separate elements: changing the original later does not change them.
 
-## Into another model or another tab
+## Walls, doors and floors into another model
 
-What you copy is kept in this browser, so you can open another IFC model, or BimCraft in another tab, and paste there. The other model needs the library item itself: BimCraft has it when the item was placed, swapped in or updated in this tab. An item placed in an earlier session can be pasted again in its own model only; in another model, place it from the {{ui:Library}} tab.
+Walls, doors, windows, floors, ceilings, columns and beams drawn in BimCraft can be copied into the same model, another model, or BimCraft in another tab of this browser. This is in the lab build (0.15).
+
+1. In the model you copy from, pick the elements ({{key:Mod}}+click adds to the pick, {{key:Mod+A}} picks everything shown).
+2. Press {{key:Mod+C}} or click {{ui:Copy}}. The status line says how many elements were copied.
+3. Open the other model, or go to the other tab.
+4. Paste in one of three ways:
+   - {{ui:Paste}} ({{key:Mod+V}}) puts them on the level you are looking at.
+   - {{ui:More}}, {{ui:Paste in place}} ({{key:Mod+Shift+V}}) puts each on the level with the same name as the one it came from.
+   - {{ui:More}}, {{ui:Paste to levels}}: tick one or more levels and press {{ui:Paste}}.
+
+If you copied from several levels, {{ui:Paste}} and {{ui:Paste to levels}} put the lowest one on the level you choose and the others the same number of levels above it. Where the model has no level that far above, those elements are left out and the status line names the levels they came from.
+
+For example: draw a wall with a door on Level 1, pick the wall and press {{key:Mod+C}}. Start a new model with three levels, choose {{ui:More}}, {{ui:Paste to levels}}, tick Level 2 and Level 3 and press {{ui:Paste}}. Both levels get the wall and its door, and one {{ui:Undo}} takes them away again.
+
+What goes with them:
+
+- A wall takes its doors, windows, niches and wall openings, whether you picked them or not.
+- Wall, floor and ceiling types go with their layers and materials, and your own door and window families and styles go too.
+- Plan positions stay the same, and so do the offsets from the level. A top that goes to the level above does the same in the new model.
+
+What the status line tells you:
+
+- **A level of that name is missing.** Paste in place uses the level nearest in height, and names it.
+- **The model already has a type, family or style of that name, and it differs.** Yours is kept and used for the pasted elements. Nothing is overwritten.
+- **You paste into the model you copied from, onto the level the originals are on.** The copies go beside them: the width of what you copied plus 100 mm along X.
+- **A column or beam uses a profile or section this model does not have.** It is left out and named.
+- **The copy is too large to reach another tab.** Copy says so; paste it in the same tab.
+
+One {{ui:Undo}} removes the whole paste. Saved as IFC and opened again, the pasted walls are still walls you can edit with the wall tool.
+
+Rooms, tags, dimensions, roofs, stairs, railings, ramps and library items are not copied this way: new rooms appear inside closed walls. Elements of a file another program made are not covered, and you cannot paste straight from a file: open it, copy, then open the other model. A door or window placed from the Library is pasted only in the model that holds its Library item; elsewhere the status line says how many were left out. Cut and Duplicate do not work on drawn walls, doors and windows.
+
+## Library items into another model or another tab
+
+A copied library item is kept in this browser, so you can open another IFC model, or BimCraft in another tab, and paste there. The other model needs the library item itself: BimCraft has it when the item was placed, swapped in or updated in this tab. An item placed in an earlier session can be pasted again in its own model only; in another model, place it from the {{ui:Library}} tab.
 
 ## What you should see
 
@@ -69,7 +103,7 @@ What you copy is kept in this browser, so you can open another IFC model, or Bim
 
 ## Common mistakes
 
-- **{{ui:Paste}} says the elements came from another model.** The last thing you copied was a building element, or several elements: those paste into their own model only. Pick one placed library item and copy it.
+- **{{ui:Paste}} says the elements came from another model.** The last thing you copied came from another program's file, or was several library items: those paste into their own model only. Walls, doors and floors drawn in BimCraft and single placed library items paste into any model.
 - **{{ui:Paste}} says the copy came from another model without its library item.** Place the item from the {{ui:Library}} tab once in this tab, then copy and paste it.
 - **{{key:Mod+C}} copies page text instead.** Text was selected on the page. Click the model first.
 

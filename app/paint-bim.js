@@ -22,8 +22,10 @@
  */
 import { ModelWriter } from './model-write.js';
 import { ids, val, deleteLine } from './ifc-util.js';
-import { material, isMaterialId } from './render/materials.js';
-import { ensure as ensurePhotoMaterials } from './photo-materials.js';   // 0.8 EG.62: the file's own photo materials are known before ids are read
+import { material, isMaterialId, documentMaterials, setDocumentMaterials } from './render/materials.js';
+import { ensure as ensurePhotoMaterials, readRecords as photoRecords, writeRecords as writePhotoRecords, MAX_MATERIALS as MAX_PHOTOS } from './photo-materials.js';   // 0.8 EG.62: the file's own photo materials are known before ids are read
+import { MATERIAL_PSET, validateMaterial } from './project-materials.js';   // MW.687
+import { adoptMaterial, resolvePhoto } from './favourite-materials.js';   // MW.687
 
 export const PSET = 'CadCraft_Render';
 export const AXES = ['X+', 'X-', 'Y+', 'Y-', 'Z+', 'Z-'];
@@ -41,7 +43,7 @@ function bodyItems(api, mid, id) {
 
 /** A surface style for a library material (found again by name, else made). IFC4 adds the texture's name. */
 function materialStyle(w, id) {
-  const m = material(id), name = (m ? id : 'material') + ' (CadCraft)';   // i18n-ignore: a style name written into the file
+  const m = material(id), name = (m?.cat === 'project' ? m.name + ' ' + m.color : m ? id : 'material') + ' (CadCraft)';   // i18n-ignore: a style name written into the file
   if (!w._matStyles) {
     w._matStyles = new Map();
     for (const sid of ids(w.api, w.mid, 'IFCSURFACESTYLE')) { const n = val(w.api.GetLine(w.mid, sid, false).Name); if (n && !w._matStyles.has(n)) w._matStyles.set(n, sid); }
@@ -64,12 +66,51 @@ function materialStyle(w, id) {
   return sid;
 }
 
-export function paintOp({ ids: targets, mat, axis = null }) {
-  if (mat !== null && !isMaterialId(mat)) throw new Error('unknown material');   // i18n-ignore: a programming error
+/**
+ * MW.687: a project material painted onto an element must be known to the renderers: put this file's material library in the
+ * registry (name and flat colour). Called only when the file, or a paint being made, names one.
+ */
+export function knowProjectMaterials(api, mid) {
+  const found = [];
+  for (const rid of ids(api, mid, 'IFCPROPERTYSET')) {
+    const d = api.GetLine(mid, rid, false);
+    if (val(d?.Name) !== MATERIAL_PSET) continue;
+    for (const h of d.HasProperties || []) {
+      const q = api.GetLine(mid, h.value, false);
+      if (val(q?.Name) !== 'Library') continue;
+      try { for (const m of JSON.parse(String(val(q.NominalValue))).materials) found.push(validateMaterial(m)); } catch { /* a damaged record: nothing from it */ }
+    }
+  }
+  const have = new Map(documentMaterials().map((m) => [m.id, m]));
+  if (!found.some((m) => { const e = have.get(m.id); return !e || e.name !== m.name || e.color !== m.color; })) return;
+  for (const m of found) have.set(m.id, { id: m.id, cat: 'project', name: m.name, color: m.color, rough: 0.8, metal: 0, glass: 0, tex: null, bump: 0 });
+  setDocumentMaterials([...have.values()]);
+}
+
+/** MW.687: copy a favourite into the project (inside the writer's run) → the id to paint with. */
+function adoptForPaint(w, fav, suffix) {
+  if (fav.kind === 'photo') {
+    const have = photoRecords(w.api, w.mid).records, r = resolvePhoto(have, fav, suffix);
+    if (!r.inProject) {
+      if (have.length >= MAX_PHOTOS) throw Object.assign(new Error('paint.photo.many'), { key: 'paint.photo.many', n: MAX_PHOTOS });
+      writePhotoRecords(w, [...have, r.record]);
+    }
+    ensurePhotoMaterials(w.api, w.mid);
+    return r.record.id;
+  }
+  const m = adoptMaterial(w, fav, suffix);
+  knowProjectMaterials(w.api, w.mid);
+  return m.id;
+}
+
+/** `favourite` (MW.687) instead of `mat`: copy it into the project and paint with it, in one step; `done(id)` says which id. */
+export function paintOp({ ids: targets, mat = null, axis = null, favourite = null, copyName, done = null }) {
+  if (!favourite && mat !== null && !isMaterialId(mat)) throw new Error('unknown material');   // i18n-ignore: a programming error
   if (axis !== null && !AXES.includes(axis)) throw new Error('unknown axis');      // i18n-ignore: a programming error
   return (ed) => {
     const w = new ModelWriter(ed.W, ed.api, ed.mid);
     return w.run(() => {
+      if (favourite) { mat = adoptForPaint(w, favourite, copyName); done?.(mat); }
       for (const id of targets) {
         if (!w.api.GetLine(w.mid, id, false)) continue;
         const rows = axis ? [[prop(axis), 'IFCLABEL', mat || '']] : [[prop(null), 'IFCLABEL', mat || ''], ...AXES.map((a) => [prop(a), 'IFCLABEL', ''])];
@@ -92,6 +133,7 @@ export function paintOp({ ids: targets, mat, axis = null }) {
 export function readPaint(api, mid) {
   ensurePhotoMaterials(api, mid);
   const out = new Map();
+  let projectKnown = false;
   for (const rid of ids(api, mid, 'IFCRELDEFINESBYPROPERTIES')) {
     const r = api.GetLine(mid, rid, false);
     const d = r?.RelatingPropertyDefinition?.value ? api.GetLine(mid, r.RelatingPropertyDefinition.value, false) : null;
@@ -99,6 +141,7 @@ export function readPaint(api, mid) {
     const p = { all: null, sides: {} };
     for (const h of d.HasProperties || []) {
       const q = api.GetLine(mid, h.value, false), n = String(val(q?.Name) || ''), v = String(val(q?.NominalValue) ?? '');
+      if (!projectKnown && v.startsWith('material-')) { knowProjectMaterials(api, mid); projectKnown = true; }
       if (!isMaterialId(v)) continue;
       if (n === 'Material') p.all = v;
       else { const a = n.slice(9); if (n.startsWith('Material ') && AXES.includes(a)) p.sides[a] = v; }

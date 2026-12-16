@@ -7,9 +7,13 @@
  *           Split [data-ops-split] / Merge [data-ops-merge]; the line [data-ops-say].
  *   decorate(container, ids)  the Properties block [data-ops-block]: Put a set on these [data-ops-put], Take off [data-ops-off], Select by set [data-ops-select],
  *           and one input per field of each own set the elements carry [data-ops-input]; one change fills every selected element in ONE undo step.
+ * Carried between projects (MW.791, own-psets-file.js): Save sets to a file [data-ops-savefile] (ticks [data-ops-tick], [data-ops-filego]) and Bring sets from a
+ *   file [data-ops-bringfile] (hidden input [data-ops-filein]; one row [data-ops-in] per set: a tick, or for a set already there [data-ops-mode]).
  * A hidden opener [data-ops-open] is the command's button (the registry clicks it).
  */
 import * as P from './own-psets.js';
+import * as F from './own-psets-file.js';
+import { download } from './util.js';
 import { readList, writeList, readHolders, applyChanges, readScopes } from './own-psets-ifc.js';
 import { ModelWriter } from './model-write.js';
 
@@ -57,8 +61,13 @@ export function mountOwnPsets({ ST, el, t, status, afterEdit = () => {}, renderC
     refs.moveNames = el('input', { type: 'text', className: 'bc-input', 'data-ops-move': '', placeholder: t('ops.move.ph'), 'aria-label': t('ops.move') });
     refs.say = el('p', { className: 'bc-muted', 'data-ops-say': '', role: 'status' });
     const btn = (attr, key, fn) => el('button', { type: 'button', className: 'btn-line btn-sm-cc', ['data-ops-' + attr]: '', onClick: fn }, t(key));
+    refs.panel = el('div', { 'data-ops-panel': '' });
+    refs.fileIn = el('input', { type: 'file', accept: F.FILE_EXT + ',.json,application/json', hidden: true, 'data-ops-filein': '' });
+    refs.fileIn.addEventListener('change', readFile);
     dlg = el('dialog', { className: 'bc-dialog bc-ops', 'data-ops-dialog': '', 'aria-label': t('ops.title') },
       el('h3', {}, t('ops.title')), el('p', { className: 'bc-muted' }, t('ops.hint')),
+      el('p', { className: 'bc-lib-actions' }, btn('savefile', 'ops.file.save', chooseSave), btn('bringfile', 'ops.file.bring', () => refs.fileIn.click()), refs.fileIn),
+      refs.panel,
       el('div', { className: 'd-flex gap-3 flex-wrap' },
         el('div', {}, refs.list, field(t('ops.name'), refs.name),
           el('p', { className: 'bc-lib-actions' }, btn('addset', 'ops.addset', addSet), btn('rename', 'ops.rename', renameSet), btn('remove', 'ops.remove', removeSet))),
@@ -82,7 +91,7 @@ export function mountOwnPsets({ ST, el, t, status, afterEdit = () => {}, renderC
     refs.table.replaceChildren(el('thead', {}, el('tr', {}, ...['ops.fname', 'ops.fkind', 'ops.fstart', ''].map((k) => el('th', { scope: 'col' }, k ? t(k) : '')))),
       el('tbody', {}, ...(cur?.fields || []).map((f) => el('tr', { 'data-ops-frow': f.name },
         el('td', {}, (() => { const i = el('input', { type: 'text', className: 'bc-input', value: f.name, 'data-ops-frename': f.name, 'aria-label': t('ops.frename') }); i.addEventListener('change', () => commit(P.renameField(project, cur.name, f.name, i.value, holders), { done: t('ops.done.frename') })); return i; })()),
-        el('td', {}, t('ops.kind.' + f.kind) + (f.list ? ' (' + f.list.join(', ') + ')' : '')), el('td', {}, pretty(P.startValue(f))),
+        el('td', {}, t('ops.kind.' + f.kind) + (f.list ? ' (' + f.list.join(', ') + ')' : '')), el('td', {}, f.kind === 'length' ? showMm(P.startValue(f) * fileMm()) : pretty(P.startValue(f))),
         el('td', {}, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ops-fremove': f.name, onClick: () => commit(P.removeField(project, cur.name, f.name, holders), { done: t('ops.done.fremove') }) }, t('ops.remove')))))));
     refs.other.replaceChildren(...sets.filter((s) => s.name !== S.sel).map((s) => el('option', { value: s.name }, s.name)));
   }
@@ -92,12 +101,80 @@ export function mountOwnPsets({ ST, el, t, status, afterEdit = () => {}, renderC
   function removeSet() { const { project, holders } = cur(); commit(P.removeSet(project, S.sel, holders), { done: t('ops.done.remove') }); }
   function addField() {
     const { project, holders } = cur();
-    const kind = refs.fkind.value, start = refs.fstart.value;
+    const kind = refs.fkind.value;
+    let start = refs.fstart.value;
+    if (kind === 'length' && start.trim()) {   // typed in the display units, kept in the file's units
+      const mm = displayMm(start);
+      if (!Number.isFinite(mm)) { say(t('ops.err.number'), true); return; }
+      start = mm / fileMm();
+    }
     const list = kind === 'choice' ? refs.flist.value.split(',') : undefined;
     commit(P.addField(project, S.sel, { name: refs.fname.value, kind, list, start }, holders), { done: t('ops.done.addfield') });
   }
   function splitSet() { const { project, holders } = cur(); const names = refs.moveNames.value.split(',').map((s) => s.trim()).filter(Boolean); commit(P.splitSet(project, S.sel, names, refs.name.value, holders), { done: t('ops.done.split') }); }
   function mergeSets() { const { project, holders } = cur(); commit(P.mergeSets(project, S.sel, refs.other.value, holders), { done: t('ops.done.merge') }); }
+
+  // ---- carried between projects (MW.791) ----
+  const panel = (...kids) => refs.panel.replaceChildren(...kids);
+  const goBar = (key, fn) => el('p', { className: 'bc-lib-actions' },
+    el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ops-filego': '', onClick: fn }, t(key)),
+    el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ops-filecancel': '', onClick: () => panel() }, t('ops.file.cancel')));
+  const tick = (name, attr) => el('input', { type: 'checkbox', checked: true, [attr]: name });
+  function chooseSave() {
+    const { project } = cur();
+    if (!project.sets.length) { panel(); say(t('ops.file.nosets'), true); return; }
+    say('');
+    const boxes = project.sets.map((s) => [s.name, tick(s.name, 'data-ops-tick')]);
+    panel(el('p', { className: 'bc-h' }, t('ops.file.save.h')), ...boxes.map(([name, box]) => el('label', { className: 'd-block' }, box, ' ' + name)),
+      goBar('ops.file.save.go', () => {
+        const names = boxes.filter(([, box]) => box.checked).map(([name]) => name);
+        if (!names.length) { say(t('ops.file.pick'), true); return; }
+        download(F.writeSets(cur().project, names, fileMm()), 'property-sets' + F.FILE_EXT, 'application/json');
+        panel(); say(t('ops.file.saved', { n: names.length }));
+      }));
+  }
+  async function readFile() {
+    const f = refs.fileIn.files?.[0];
+    refs.fileIn.value = '';
+    if (!f || !dlg) return;
+    panel(); say('');
+    let r;
+    try { r = f.size > F.MAX_BYTES ? { ok: false, error: 'toobig' } : F.readSets(await f.text()); }
+    catch (e) { console.error(e); r = { ok: false, error: 'notours' }; }
+    if (!dlg) return;
+    if (!r.ok) { say(t('ops.file.err.' + r.error, { name: r.name || '' }), true); return; }
+    if (!r.sets.length) { say(t('ops.file.empty'), true); return; }
+    chooseBring(r.sets);
+  }
+  const clashText = (name, fields) => t('ops.file.clash', { set: name, field: fields.join(', ') });
+  function chooseBring(incoming) {
+    const plan = F.planBring(cur().project, incoming);
+    const picks = [];
+    const rows = plan.map((x) => {
+      const what = x.set.fields.map((f) => f.name + ' (' + t('ops.kind.' + f.kind) + ')').join(', ');
+      let head;
+      if (!x.there) {
+        const box = tick(x.name, 'data-ops-tick');
+        picks.push(() => (box.checked ? { name: x.name } : null));
+        head = el('label', { className: 'd-block' }, box, ' ' + x.name);
+      } else {
+        const sel = el('select', { className: 'bc-input', 'data-ops-mode': x.name, disabled: !!x.clash.length, 'aria-label': t('ops.file.mode', { set: x.name }) }, F.MODES.map((m) => el('option', { value: m }, t('ops.file.mode.' + m))));
+        picks.push(() => ({ name: x.name, mode: x.clash.length ? 'missing' : sel.value }));   // a clashing set is reported as skipped
+        head = el('div', {}, x.name + ' ', el('strong', { 'data-ops-there': '' }, t('ops.file.there')), ' ', sel);
+      }
+      return el('div', { 'data-ops-in': x.name }, head, el('div', { className: 'bc-muted' }, what), ...(x.clash.length ? [el('div', { className: 'text-danger', 'data-ops-clash': '' }, clashText(x.name, x.clash))] : []));
+    });
+    panel(el('p', { className: 'bc-h' }, t('ops.file.bring.h')), ...rows, goBar('ops.file.bring.go', () => {
+      const { project, holders } = cur();
+      const chosen = picks.map((p) => p()).filter(Boolean);
+      const r = F.bringSets(project, incoming, chosen, holders, fileMm());
+      if (!r.ok) { say(errText(r), true); return; }
+      const notes = r.skipped.map((s) => clashText(s.name, s.fields));
+      if (!r.added.length && !r.updated.length) { panel(); say([t('ops.file.nothing'), ...notes].join(' '), !!notes.length); return; }
+      const done = [t('ops.file.done', { added: r.added.length, updated: r.updated.length }), ...notes].join(' ');
+      if (commit(r, { label: t('ops.label.bring'), done })) { panel(); S.sel = r.added[0] || r.updated[0]; render(); }
+    }));
+  }
 
   function open() {
     if (!editor()) { status(t('model.needs.ifc'), true); return null; }

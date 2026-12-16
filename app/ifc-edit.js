@@ -63,6 +63,8 @@ export class IfcEditor {
     this.changes = [];
     this.undone = [];         // changes undo() took back, newest last (redo() re-applies them)
     this.moved = new Map();   // element id → the id it got when a redo placed it again
+    this.serial = 0;          // MW.531: each step gets its own number, kept through undo and redo
+    this.savedSteps = [];     // MW.531: the step numbers as they were at the last save (saving keeps the list)
     this.propRefs = null;     // propertyId → number of property sets that list it
     this.relsByPset = null;   // psetId → [IfcRelDefinesByProperties ids]
     this._reported = false;
@@ -71,17 +73,28 @@ export class IfcEditor {
 
   get api() { return this.model.api; }
   get mid() { return this.model.modelID; }
-  get dirty() { return this.changes.length > 0; }
+  /** Not the state of the last save: the newest step differs from the one saved. Undoing below it makes this true, redoing back makes it false. */
+  get dirty() { return (this.changes[this.changes.length - 1]?.serial || 0) !== this.savedTop; }
+  get savedTop() { return this.savedSteps[this.savedSteps.length - 1] || 0; }
+  /** Steps between the saved state and this one (made since, plus undone below it). */
+  get unsavedSteps() {
+    if (!this.dirty) return 0;
+    let same = 0;
+    while (same < this.changes.length && this.changes[same].serial === this.savedSteps[same]) same++;
+    return this.changes.length - same + this.savedSteps.length - same;
+  }
+  /** The model as it is now is in a saved file. The change list stays, so every step can still be undone. */
+  markSaved() { this.savedSteps = this.changes.map((c) => c.serial); }
   get canRedo() { return this.undone.length > 0; }
 
   /** A new change: recorded, and what could be redone is gone. */
-  record(c) { this.changes.push(c); this.undone = []; return c; }
+  record(c) { c.serial = ++this.serial; this.changes.push(c); this.undone = []; return c; }
 
   /** PY.1: fold every change recorded since `mark` (the length of `changes` then) into ONE undo step, so a script's edits undo and redo together. → the step. */
   group(mark, label) {
     const kids = this.changes.splice(mark);
     if (kids.length < 2) { this.changes.push(...kids); return kids[0] || null; }
-    const g = { kind: 'group', label, verb: '', id: null, journal: [], children: kids };   // journal: [] = "rebuild the view" for the app's undo
+    const g = { kind: 'group', label, verb: '', id: null, serial: kids[kids.length - 1].serial, journal: [], children: kids };   // journal: [] = "rebuild the view" for the app's undo
     this.changes.push(g);
     return g;
   }
@@ -213,7 +226,7 @@ export class IfcEditor {
     // newest change is a model change with the same key, made less than `ms` ago, the new journal is folded into it and
     // redo runs the newest `run` alone (each such change sets absolute values of the same field, so the last one wins).
     const last = this.changes[this.changes.length - 1], now = Date.now();
-    if (coalesce?.key && last && last.kind === 'model' && last.coalesce === coalesce.key && sameBy(last.by, by) && now - last.coalesceT < (coalesce.ms ?? 2500) && !this.undone.length) {
+    if (coalesce?.key && last && last.kind === 'model' && last.coalesce === coalesce.key && last.serial !== this.savedTop && sameBy(last.by, by) && now - last.coalesceT < (coalesce.ms ?? 2500) && !this.undone.length) {
       last.journal = coalesce.merge(last.journal, r.journal);
       last.again = { run }; last.result = r; last.coalesceT = now; last.label = label || last.label;
       last.id = r.id ?? last.id; last.ids = r.ids ?? last.ids; last.made = r.made ?? last.made;

@@ -71,7 +71,8 @@ export function mountAddonsWire(ctx) {
       apply: (label, run, prefix = '', by = null) => addonWrite(run, { label: prefix + label, ...(by ? { by } : {}) }),
     } : null,
     status: (text) => status(text),
-    openIfc: (bytes, name) => open(new File([bytes], name), null),
+    later: async (fn) => { while (ST.busy) await new Promise((r) => setTimeout(r, 200)); await guard(fn); },   // MW.867: what a hidden add-on job ends with, once the app is free
+    openIfc: (bytes, name, shownAs = null) => open(new File([bytes], name), null, { shownAs }),   // shownAs: the source file's own name (owner 2026-12-14: a .rvt stays .rvt until Save as IFC)
     find: (sel) => root.querySelector(sel),
     showTab: (k) => showTab(k || 'props'),
     control: fileHost.control,   // 0.12 #1997 (API 1.6 tools.add): add-on assistant tools, only for the add-ons the person granted
@@ -91,7 +92,7 @@ export function mountAddonsWire(ctx) {
     ST.coreCommands = createCommands({
       t,
       state: () => ST.workspace?.state() || {
-        document: ST.mode === 'ifc' ? ST.editor : null, busy: ST.busy, dirty: unsavedIn(ST.editor),
+        document: ST.mode === 'ifc' ? ST.editor : null, busy: ST.busy, dirty: unsavedIn(ST.editor), fromOther: !!ST.ifcName && !/\.ifc$/i.test(ST.ifcName),
         canUndo: !!ST.editor?.changes.length, canRedo: !!ST.editor?.canRedo,
         selection: ST.viewer ? [...ST.viewer.selection] : [], levels: [], view: null,
       },
@@ -115,7 +116,7 @@ export function mountAddonsWire(ctx) {
       },
     });
     const wsCurrent = () => ({ editor: ST.mode === 'ifc' ? ST.editor : null, name: ST.mode === 'dwg' ? ST.dwgOpen?.fileName || '' : ST.ifcName, busy: ST.busy || !!ST.placing, placing: !!ST.placing,
-      dirty: unsavedIn(ST.editor), canUndo: !!ST.editor?.changes.length, canRedo: !!ST.editor?.canRedo,
+      dirty: unsavedIn(ST.editor), fromOther: ST.mode === 'ifc' && !!ST.ifcName && !/\.ifc$/i.test(ST.ifcName), canUndo: !!ST.editor?.changes.length, canRedo: !!ST.editor?.canRedo,
       selection: ST.viewer ? [...ST.viewer.selection] : [], viewer: ST.viewer, mode: ST.mode, pick: wsPick, kindsOf: wsKinds });
     // 0.11 UI.25 (ccState): refs → viewer keys (a key number, 'key:<n>', or an IFC GlobalId as a Problems line has it), and the IFC class words of a selection
     function wsKeys(refs) {

@@ -141,7 +141,9 @@ export function mountPropsSheet(host) {
         const r = applyChanges(e, plan, { label: t('propsheet.label', { n: plan.changes.length }), verb: t('propsheet.verb') });
         dlg.close();
         await host.applied(r.guids, r.ids);
-        host.status(t('propsheet.done', { n: r.values, m: r.elements }));
+        // MW.558: a material or size the model refused at the last moment is named
+        const lost = [...new Set((r.failed || []).map((f) => (f.name ? f.name + ': ' : '') + (f.reason.includes('.') ? t(f.reason, f.fill) : t('propsheet.why.' + f.reason))))].slice(0, 5);
+        host.status(t('propsheet.done', { n: r.values, m: r.elements }) + (lost.length ? ' ' + lost.join('; ') : ''), lost.length > 0);
       } catch (err) { console.error(err); dlg.close(); host.status(String(err.message || err), true); }
     });
     apply.disabled = !plan.changes.length;

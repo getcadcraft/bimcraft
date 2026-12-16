@@ -7,9 +7,12 @@
  *
  *   planCad(scene, { units, ratio, kindOf })       → model     one plan: the scene the plan view and its PDF draw (model-ui.js)
  *   setCad(input, { units, planRatio, title })     → model     a drawing set's plans, elevations and sections (res-ui.js setInput)
- *   cadFile(model, format)                         → { bytes, ext, mime, report }   format 'dwg' (AutoCAD 2018) | 'dwg2013' |
+ *   cadFile(model, format, setup)                  → { bytes, ext, mime, report }   format 'dwg' (AutoCAD 2018) | 'dwg2013' |
  *                                                    'dwg2010' | 'dwg2007' | 'dwg2004' | 'dwg2000' | 'dxf' (DXF 2000)
  *   CAD_FORMATS · CAD_LAYERS
+ *   setup (MW.658, export-setups.js): an office's layer names, colours and weights; none = CAD_LAYERS
+ *   MW.707: planCad / setCad also take { setup } (the hatch names it writes) and the shared-coordinates frame: planCad
+ *   { frame }, setCad { frameOf: (plan) → frame | null }; cadFile applies the rest of the setup.
  *
  * What is written: the same drawing the plan PDF and the sheets draw (model-pdf.js planPdf, res-sheets.js planItems / viewItems),
  * in the model's own place, in millimetres (inches for a feet-and-inches model), one layer per kind of line (CAD_LAYERS, with
@@ -21,20 +24,25 @@
  * Not written: pictures, the white masks under door and window symbols (a CAD file has no "white"), a crop region's clip (the
  * whole view is written), the sheets' title blocks and schedules (the set PDF has them).
  */
-import { turnScene, northArrow } from './plan-turn.js';   // MW.246
+import { turnScene, northArrow, normDeg, turnedSize } from './plan-turn.js';   // MW.246, MW.669
+import { headItems, gridEnds, gapSegments, PATTERNS } from './anno-heads.js';   // MW.698
 import { writeDwg } from './dwg/write.js';
 import { modelDxf } from './plan-dxf.js';
 import { layerPrimitives, colorRgb } from './wall-plan-graphics.js';
 import { linkLayerName } from './link-look.js';   // MW.622
 import { cutFaceItems } from './wall-section-graphics.js';
 import { noteItems } from './comforts-views.js';
-import { penDash } from './pen-colors.js';
+import { penDash, penHex } from './pen-colors.js';
 import { PHASE_PLAN } from './phase-pens.js';
+import { phaseSceneOf } from './phase-scene.js';   // 0.15 MW.548: DWG of a phase view, the other phases pale
 import { penMm, penRgb, sheetFor } from './model-pdf.js';
 import { annoMm, annoPt, annoK } from './anno-scale-bim.js';
 import { isMetric } from './model-units.js';
 import { annoItems } from './plan-annos-items.js';   // 0.12.2 FX.717
 import { outsideMasks } from './drafting.js';   // MW.236
+import { clipCadEntities } from './cad-clip.js';   // MW.656
+import { applySetup, moveEntity } from './export-setups.js';   // MW.658, MW.707
+import { patScale } from './hatch-patterns.js';
 
 /** The formats offered: key → { version (DWG), label, ext }. 'dwg' is the default. */
 export const CAD_FORMATS = {
@@ -52,6 +60,7 @@ export const CAD_LAYERS = {
   'A-WALL': { color: 7, lw: 50, desc: 'Wall outlines' },
   'A-WALL-PATT': { color: 8, lw: 9, desc: 'Wall fills and layer hatching' },
   'A-WALL-PHAS': { color: 7, lw: 30, desc: 'Renovation phases (existing, to demolish, new)' },
+  'A-PALE': { color: 9, lw: 13, desc: 'Other phases shown pale by a phase view: thin gray outlines, no fill' },
   'A-CUT': { color: 7, lw: 25, desc: 'Other cut elements: columns, slabs, stairs, furniture at the cut' },
   'A-CUT-PATT': { color: 8, lw: 9, desc: 'Fills of other cut elements' },
   'A-SUNS': { color: 8, lw: 9, desc: 'Sun shadows on the ground (solid hatch)' },
@@ -71,12 +80,13 @@ export const CAD_LAYERS = {
   'A-ANNO-SYMB': { color: 7, lw: 13, desc: 'Level marks, tags and other symbols on elevations and sections' },
   'A-ELEV': { color: 7, lw: 18, desc: 'Elevation and section lines seen beyond the cut' },
   'A-ELEV-GRND': { color: 7, lw: 60, desc: 'The ground line' },
+  'A-ELEV-PATT': { color: 8, lw: 9, desc: 'A material\'s surface pattern on the faces an elevation or section sees' },
   'A-SECT': { color: 7, lw: 50, desc: 'Cut in a section' },
   'A-SECT-PATT': { color: 8, lw: 9, desc: 'Fills and hatches of what a section cuts' },
   'A-VIEW-TITL': { color: 7, lw: 35, desc: 'View titles in a drawing set' },
 };
 /** A dash on paper (mm, model-pdf.js / pen-colors.js) → a linetype name; others get CC_DASH_n. */
-const KNOWN_DASH = { '2,1.2': 'HIDDEN', '5,1,0.6,1': 'CENTER', '1.5,1': 'DASHED', '2.5,1.2': 'DASHED2', '0.5,0.9': 'DOT', '1.8,1': 'DEMOLISH', '1.2,0.6': 'MEMBRANE', '4,0.8,0.6,0.8': 'LEVEL' };
+export const KNOWN_DASH = { '2,1.2': 'HIDDEN', '5,1,0.6,1': 'CENTER', '1.5,1': 'DASHED', '2.5,1.2': 'DASHED2', '0.5,0.9': 'DOT', '1.8,1': 'DEMOLISH', '1.2,0.6': 'MEMBRANE', '4,0.8,0.6,0.8': 'LEVEL' };
 const LT_OF_LAYER = { HIDDEN: [2, 1.2], CENTER: [5, 1, 0.6, 1] };
 const fin = (...v) => v.every(Number.isFinite);
 const grayRgb = (g) => { const v = Math.max(0, Math.min(255, Math.round(g * 255))); return (v << 16) | (v << 8) | v; };
@@ -96,6 +106,25 @@ class CadOut {
     this.ents = []; this.blocks = []; this.layers = new Set(); this.lts = new Map(); this.nDim = 0; this.counts = {};
     this.bb = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
     this.capPerPt = annoMm('text') / annoPt('text');   // a font size in points → cap height on paper (mm)
+    this.hatchNames = new Map();   // MW.707: a pattern of BimCraft's → the name the setup writes it under
+  }
+  named(setup) { for (const h of setup?.hatches || []) this.hatchNames.set(h.from, h.to); return this; }
+  hatchName(name) { return this.hatchNames.get(String(name ?? '').toUpperCase()) || null; }
+  /** MW.707: what `draw` puts in, turned and moved into shared coordinates (frame: mm), with the extents to match. */
+  framed(frame, draw) {
+    if (!frame?.moved) return draw();
+    const first = this.ents.length, blocks = this.blocks.length, before = this.bb, none = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+    this.bb = { ...none };
+    draw();
+    const m = { angle: frame.angle, dx: frame.dx * this.u, dy: frame.dy * this.u };
+    for (let i = first; i < this.ents.length; i++) this.ents[i] = moveEntity(this.ents[i], m);
+    for (let i = blocks; i < this.blocks.length; i++) this.blocks[i] = { ...this.blocks[i], entities: this.blocks[i].entities.map((e) => moveEntity(e, m)) };
+    const b = this.bb, c = Math.cos(m.angle), s = Math.sin(m.angle), out = { ...before };
+    if (Number.isFinite(b.x0)) for (const [x, y] of [[b.x0, b.y0], [b.x1, b.y0], [b.x1, b.y1], [b.x0, b.y1]]) {
+      const X = c * x - s * y + m.dx, Y = s * x + c * y + m.dy;
+      out.x0 = Math.min(out.x0, X); out.x1 = Math.max(out.x1, X); out.y0 = Math.min(out.y0, Y); out.y1 = Math.max(out.y1, Y);
+    }
+    this.bb = out;
   }
   count(k, n = 1) { this.counts[k] = (this.counts[k] || 0) + n; }
   /** model mm (the view's own frame) → drawing units */
@@ -128,7 +157,9 @@ class CadOut {
     if (p.length > 2 && closed && Math.hypot(p[0][0] - p[p.length - 1][0], p[0][1] - p[p.length - 1][1]) < 1e-6) p.pop();
     if (p.length < 2) return;
     if (p.length === 2 && !closed) return this.line(p[0], p[1], layer, o);
-    this.push({ ...this.base(layer, o), type: 'LWPOLYLINE', vertices: p.map((q) => { const v = this.pt(q); return { x: v.x, y: v.y, bulge: 0 }; }), closed: !!closed, elevation: 0 });
+    // 0.15 MW.562: o.bulges = a bulge per edge (corner i to the next), only when no point was dropped above, so the list still lines up
+    const bl = Array.isArray(o?.bulges) && o.bulges.length === (pts || []).length && p.length === pts.length ? o.bulges : null;
+    this.push({ ...this.base(layer, o), type: 'LWPOLYLINE', vertices: p.map((q, i) => { const v = this.pt(q); return { x: v.x, y: v.y, bulge: bl && Number.isFinite(bl[i]) ? bl[i] : 0 }; }), closed: !!closed, elevation: 0 });
   }
   arc(c, r, a0, a1, layer, o) {
     if (!fin(c?.[0], c?.[1], r, a0, a1) || !(r > 0)) return;
@@ -136,6 +167,11 @@ class CadOut {
     if (Math.abs(a1 - a0) >= 2 * Math.PI - 1e-9) return this.push({ ...base, type: 'CIRCLE' });
     const [s, e] = a1 >= a0 ? [a0, a1] : [a1, a0];   // DXF arcs run counter-clockwise from start to end: the same points either way
     this.push({ ...base, type: 'ARC', startAngle: s, endAngle: e });
+  }
+  /** MW.660: a clamped B-spline (drafting-spline.js) as a true SPLINE; `fit` = the points a through-points one passes through. */
+  spline({ degree, knots, ctrl, fit = [], closed }, layer, o) {
+    if (!ctrl?.length || ctrl.some((q) => !fin(q[0], q[1]))) return;
+    this.push({ ...this.base(layer, o), type: 'SPLINE', degree, flags: (closed ? 1 : 0) | 8, knots: [...knots], control: ctrl.map((q) => this.pt(q)), fit: fit.map((q) => this.pt(q)) });
   }
   circle(c, r, layer, o) { if (fin(c?.[0], c?.[1], r) && r > 0) this.push({ ...this.base(layer, o), type: 'CIRCLE', center: this.pt(c), radius: r * this.u }); }
   /** text: hPaper = its cap height on paper (mm); align left | center | right; va baseline | middle */
@@ -151,6 +187,21 @@ class CadOut {
     if (!ls.length) return;
     this.push({ ...this.base(layer, o), type: 'HATCH', solid: true, pattern: 'SOLID', style: 0, patternType: 1,
       loops: ls.map((l) => ({ flags: 1, polyline: { vertices: l.map((q) => { const v = this.pt(q); return { x: v.x, y: v.y }; }), closed: true } })) });
+  }
+  /** MW.706: a region whose pattern was placed, as a real pattern HATCH: the pattern's angle and scale, its line families where
+   *  they stand, and its start point as the hatch's origin (CadCraft's xdata). `at` = drafting.js draftingItem().place. */
+  patternHatch(loops, layer, o, at) {
+    const ls = (loops || []).map((l) => (l || []).filter((q) => fin(q?.[0], q?.[1]))).filter((l) => l.length >= 3);
+    if (!ls.length) return;
+    const xy = (p) => { const v = this.pt(p); return { x: v.x, y: v.y }; };
+    const lines = at.families.map((f) => {
+      const a = (f.angle * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+      return { angle: a, base: xy([f.x, f.y]), offset: { x: (f.dx * c - f.dy * s) * this.u, y: (f.dx * s + f.dy * c) * this.u }, dashes: (f.dashes || []).map((v) => v * this.u) };
+    });
+    const origin = { x: (at.origin[0] + this.ox) * this.u, y: (at.origin[1] + this.oy) * this.u };
+    this.push({ ...this.base(layer, o), type: 'HATCH', solid: false, pattern: this.hatchName(at.name) || String(at.name).toUpperCase().slice(0, 31), style: 0, patternType: 2,
+      angle: (at.angle * Math.PI) / 180, scale: at.scale, lines, xdata: { CADCRAFT: [[1000, 'CCHORG:' + origin.x + ',' + origin.y]] },
+      loops: ls.map((l) => ({ flags: 1, polyline: { vertices: l.map(xy), closed: true } })) });
   }
   /**
    * An aligned dimension: a, b the measured points (model mm), off how far the dimension line sits from them (model mm, to the
@@ -196,7 +247,7 @@ class CadOut {
       return this.poly(pts, closed, layer, { lw: it.w, dash: it.dash, rgb: hexInt(it.color) ?? (it.g > 0 ? grayRgb(it.g) : null) });
     }
     if (it.t === 'fill') return it.g >= 0.999 && !it.color ? this.count('white') : this.hatch(it.polys.map((p) => p.map(back)), layer, { rgb: hexInt(it.color) ?? grayRgb(it.g ?? 0) });
-    if (it.t === 'text') return this.text(it.s, back([it.x, it.y]), (it.size || annoPt('text')) * this.capPerPt, textLayer, { rot: it.rot || 0, align: it.align || 'center', bold: !!it.bold, rgb: it.g > 0 ? grayRgb(it.g) : null });
+    if (it.t === 'text') return this.text(it.s, back([it.x, it.y]), (it.size || annoPt('text')) * this.capPerPt, textLayer, { rot: it.rot || 0, align: it.align || 'center', bold: !!it.bold, rgb: hexInt(it.color) ?? (it.g > 0 ? grayRgb(it.g) : null) });
     if (it.t === 'image') return this.count('pictures');
   }
   /** the grid bubble of model-pdf.js: a circle of 3.5 mm (paper) beyond the end, its tag inside */
@@ -237,13 +288,65 @@ class CadOut {
   }
 }
 
+/** MW.698: a grid line on A-GRID; a grid type gives it its own pattern, color and middle gap. */
+function gridLine(out, a, b, style) {
+  if (!style) return out.line(a, b, 'A-GRID');
+  const dash = PATTERNS[style.pattern], color = hexInt(style.color);
+  for (const [p, q] of gapSegments(a, b, style.gap * out.view)) {
+    out.line(p, q, 'A-GRID', { dash, rgb: color });
+    if (!dash && out.ents.length) out.ents[out.ents.length - 1].linetype = 'Continuous';
+  }
+}
+/** MW.698: a head at a line end (drawing units): its items are made in paper mm, which CadOut.item reads. */
+function cadHead(out, head, at, dir, fields, o) {
+  for (const it of headItems(head, [at[0] / out.view, at[1] / out.view], dir, fields, o)) out.item(it, 'A-GRID-IDEN', 'A-GRID-IDEN');
+}
+
+/** MW.707: the wall layers whose cut fill the setup names: written as one real HATCH each instead of loose strokes. */
+function namedLayers(out, layers, drawn = (l) => l.hatch.length > 0, turn = 0) {
+  const c = Math.cos((turn * Math.PI) / 180), s = Math.sin((turn * Math.PI) / 180);
+  if (!out.hatchNames.size) return [];
+  const own = { diagonal: 'DIAGONAL', crosshatch: 'CROSS' };
+  return layers.map((layer) => {
+    const name = String(layer.fill).startsWith('pat:') ? layer.fill.slice(4) : own[layer.fill];
+    if (!out.hatchName(name) || !layer.polys.length || !drawn(layer)) return null;
+    const k = layer.patternLines ? layer.patternScale || patScale(layer.patternLines, out.view) : layer.patternScale || out.view / 75;
+    const gap = (angle) => ({ angle, x: 0, y: 0, dx: 0, dy: 150 * k, dashes: [] });
+    const families = layer.patternLines ? layer.patternLines.map((f) => ({ angle: f.angle, x: f.x * k, y: f.y * k, dx: f.dx * k, dy: f.dy * k, dashes: (f.dashes || []).map((v) => v * k) }))
+      : layer.fill === 'crosshatch' ? [gap(45), gap(135)] : [gap(45)];
+    const turned = turn ? families.map((f) => ({ ...f, angle: f.angle + turn, x: c * f.x - s * f.y, y: s * f.x + c * f.y })) : families;
+    return { layer, at: { name, angle: turn, origin: [0, 0], scale: k, families: turned } };
+  }).filter(Boolean);
+}
+
+/** A drafting region's pattern as it is to be written as a real hatch: placed by its owner, or named by the setup. */
+const patternAt = (out, d) => d.place || (d.plain && out.hatchName(d.plain.name) ? d.plain : null);
+
 /** One plan into `out`, as model-pdf.js planPdf draws it. kindOf(guid) → 'door' | 'window' | null names a symbol's layer. */
+/** 0.15 MW.548: a plan that carries a phase view (the Phases section's, or its view template's) is drawn through it, once. */
+function phasedScene(scene) {
+  const p = scene?.phaseApplied ? null : scene?.screenPhase || (scene?.phaseView ? { view: scene.phaseView, pale: scene.phasePale } : null);
+  return p ? phaseSceneOf(scene, p.view, { pale: p.pale === true }) : scene;
+}
+const PALE = { lw: 0.13, rgb: 0xbfbfbf };
 function drawPlan(out, scene, { kindOf = null } = {}) {
-  const sc = turnScene(scene) || {};   // MW.246: the file holds the turned geometry, as seen
+  const sc = turnScene(phasedScene(scene)) || {};   // 0.15 MW.548: the phase view first; MW.246: the file holds the turned geometry, as seen
+  const first = out.ents.length, before = { ...out.bb };
+  drawPlanAll(out, sc, kindOf);
+  // MW.656: a dependent view carries only what its crop takes in
+  if (sc.depCrop && sc.crop) {
+    const a = out.pt([sc.crop[0], sc.crop[1]]), b = out.pt([sc.crop[2], sc.crop[3]]), rect = [a.x, a.y, b.x, b.y];
+    const kept = clipCadEntities(out.ents.slice(first), rect);
+    out.ents.length = first;
+    for (const e of kept) out.ents.push(e);
+    out.bb = { x0: Math.min(before.x0, a.x), y0: Math.min(before.y0, a.y), x1: Math.max(before.x1, b.x), y1: Math.max(before.y1, b.y) };
+  }
+}
+function drawPlanAll(out, sc, kindOf) {
   const pen = (p, w0) => (p ? { lw: p.w ? penMm(p.w) : w0, rgb: p.color ? rgbInt(penRgb(p.color)) : null, dash: penDash(p.dash) } : { lw: w0 });
   if (sc.underlay?.segs?.length) out.segs(sc.underlay.segs, 'A-UNDR', { lw: 0.13 });
-  for (const x of sc.grids || []) out.line(x.a, x.b, 'A-GRID');
-  if (sc.sunShadow?.pieces?.length) { const g = Math.round(255 * (1 - sc.sunShadow.tone / 100)); for (const pc of sc.sunShadow.pieces) out.hatch([pc], 'A-SUNS', { rgb: (g << 16) | (g << 8) | g }); }   // MW.320: one solid hatch per shadow piece, on its own layer, under the walls
+  for (const x of sc.grids || []) gridLine(out, x.a, x.b, x.style);
+  if (sc.sunShadow?.pieces?.length) { const g = Math.round(255 * (1 - sc.sunShadow.tone / 100)); for (const loops of sc.sunShadow.merged ? [sc.sunShadow.pieces] : sc.sunShadow.pieces.map((pc) => [pc])) out.hatch(loops, 'A-SUNS', { rgb: (g << 16) | (g << 8) | g }); }   // MW.320: the shadow as a solid hatch on its own layer (its outlines with their holes), under the walls
   for (const b of sc.below || []) {   // MW.622: a linked model is on layers of its own, with its look's weights and colors
     if (b.link) out.segs(b.segs, linkLayerName(b.link.name, b.link.kind), { lw: b.ll?.mm ?? 0.13, rgb: b.ll?.pale ? 0xbfbfbf : /^#[0-9a-f]{6}$/i.test(b.ll?.color || '') ? parseInt(b.ll.color.slice(1), 16) : null });
     else out.segs(b.segs, 'A-BELOW');
@@ -254,10 +357,13 @@ function drawPlan(out, scene, { kindOf = null } = {}) {
     out.segs(c.segs, 'A-CUT', c.pen ? pen(c.pen, 0.25) : {});
   }
   for (const w of sc.walls || []) {
-    if (w.layers) for (const it of layerPrimitives(w)) {
+    if (w.pale) { for (const p of w.pieces || [w.poly]) if (p?.length) out.poly(p, true, 'A-PALE', PALE); continue; }   // 0.15 MW.548: another phase, pale: the thin gray outline
+    const named = w.layers ? namedLayers(out, w.layers, undefined, sc.turned || 0) : [];
+    if (w.layers) for (const it of layerPrimitives(named.length ? { ...w, layers: w.layers.map((l) => (named.some((n) => n.layer === l) ? { ...l, hatch: [] } : l)) } : w)) {
       if (it.t === 'fill') out.hatch(it.polys, 'A-WALL-PATT', { rgb: rgbInt(colorRgb(it.color)) });
       else out.poly(it.pts, false, 'A-WALL-PATT', { lw: it.w, dash: it.dash, rgb: rgbInt(colorRgb(it.color)) });
     }
+    for (const n of named) out.patternHatch(n.layer.polys, 'A-WALL-PATT', { lw: 0.1, rgb: rgbInt(colorRgb(n.layer.fillColor)) }, n.at);
     for (const p of w.pieces || [w.poly]) {
       if (!p?.length) continue;
       if (!w.layers) out.hatch([p], 'A-WALL-PATT', { rgb: grayRgb(0.55) });
@@ -271,14 +377,16 @@ function drawPlan(out, scene, { kindOf = null } = {}) {
     if (w.pen) for (const p of w.pieces || [w.poly]) if (p?.length) out.poly(p, true, 'A-WALL', pen(w.pen, 0.5));
   }
   for (const s of sc.symbols || []) {
+    if (s.pale) { for (const l of [...(s.lines || []), ...(s.thin || [])]) out.segs(l, 'A-PALE', PALE); continue; }   // 0.15 MW.548
     const k = s.guid && kindOf ? kindOf(s.guid) : null;
-    const layer = k === 'door' ? 'A-DOOR' : k === 'window' ? 'A-GLAZ' : s.guid ? 'A-DOOR' : 'A-ROOF';
-    const o = { lw: s.lw ? penMm(s.lw) : undefined, rgb: s.color ? rgbInt(penRgb(s.color)) : null };
+    const layer = s.matchline ? 'A-ANNO-SYMB' : s.tagFrame ? 'A-AREA-IDEN' : k === 'door' ? 'A-DOOR' : k === 'window' ? 'A-GLAZ' : s.guid ? 'A-DOOR' : 'A-ROOF';   // MW.656: match lines
+    const o = { lw: s.lw ? penMm(s.lw) : undefined, rgb: s.color ? rgbInt(penRgb(s.color)) : null, ...(s.demo ? { dash: PHASE_PLAN.demolish.mmDash } : {}) };   // 0.15 MW.548: comes out, dashed
     if (s.fill?.length) out.count('white', s.fill.length);
     for (const l of s.lines || []) out.segs(l, layer, o);
     for (const a of s.arcs || []) out.arc(a.c, a.r, a.a0, a.a1, layer, { lw: 0.18 });
     for (const l of s.thin || []) out.segs(l, layer, { lw: 0.18 });
     for (const l of s.dashed || []) out.segs(l, layer, { lw: 0.18, dash: [1.5, 1] });
+    if (s.printText) for (const tx of s.texts || []) out.text(tx.text, tx.p, tx.h / out.view, 'A-AREA-IDEN', { rot: (tx.rot || 0) * Math.PI / 180, va: 'middle' });   // MW.564: a room or area tag's words
   }
   let solidUnder = false;
   for (const [i, whole] of (sc.drafting || []).entries()) {
@@ -289,8 +397,11 @@ function drawPlan(out, scene, { kindOf = null } = {}) {
     if (whole.solid) solidUnder = true;
     const rgb = d.pen?.color ? rgbInt(penRgb(d.pen.color)) : null;
     if (d.solid && d.rings) out.hatch(d.rings, 'A-DETL-PATT', { rgb: rgb ?? grayRgb(0.6) });
-    if (d.segs?.length) out.segs(d.segs, d.kind === 'hatch' ? 'A-DETL-PATT' : 'A-DETL', { lw: 0.13, rgb });
+    if (d === whole && patternAt(out, d)) out.patternHatch(d.rings, 'A-DETL-PATT', { lw: 0.13, rgb }, patternAt(out, d));   // MW.706 (under a mask: its cut strokes, as before)
+    else if (d.segs?.length) out.segs(d.segs, d.kind === 'hatch' ? 'A-DETL-PATT' : 'A-DETL', { lw: 0.13, rgb });
     if (d === whole && d.arc) { out.arc(d.arc.c, d.arc.r, d.arc.a0, d.arc.a1, 'A-DETL', { lw: d.pen?.w ? penMm(d.pen.w) : 0.25, rgb }); continue; }   // MW.562: a true ARC / CIRCLE (a masking region over it cuts the chords instead)
+    if (d === whole && d.spline && !sc.depCrop) { out.spline(d.spline, 'A-DETL', { lw: d.pen?.w ? penMm(d.pen.w) : 0.25, rgb, dash: penDash(d.pen?.dash) }); continue; }   // MW.660 (a dependent view's crop cuts chords instead)
+    if (!d.noEdge && d === whole && d.arcEdge && !sc.depCrop) { out.poly(d.arcEdge.corners, true, d.kind === 'hatch' ? 'A-DETL-PATT' : 'A-DETL', { lw: d.pen?.w ? penMm(d.pen.w) : d.kind === 'hatch' ? 0.18 : 0.25, rgb, dash: penDash(d.pen?.dash), bulges: d.arcEdge.bulges }); for (const l of (d.lines || []).slice(1)) if (l.length > 1) out.poly(l, !!d.closed, d.kind === 'hatch' ? 'A-DETL-PATT' : 'A-DETL', { lw: d.pen?.w ? penMm(d.pen.w) : 0.18, rgb, dash: penDash(d.pen?.dash) }); continue; }   // 0.15 MW.562: an arc edge stays a true arc (the holes, if any, are plain)
     if (!d.noEdge) for (const l of d.lines || []) if (l.length > 1) out.poly(l, !!d.closed, d.kind === 'hatch' ? 'A-DETL-PATT' : 'A-DETL', { lw: d.pen?.w ? penMm(d.pen.w) : d.kind === 'hatch' ? 0.18 : 0.25, rgb, dash: penDash(d.pen?.dash) });
   }
   for (const lb of sc.labels || []) out.text(lb.text, lb.p, annoMm('text'), 'A-ANNO-TEXT', { rot: (lb.rot || 0) * Math.PI / 180 });
@@ -305,11 +416,16 @@ function drawPlan(out, scene, { kindOf = null } = {}) {
     r.label.forEach((s, i) => out.text(s, [r.at[0], r.at[1] - out.view * (i - (r.label.length - 1) / 2) * 3.4 * annoK('room')], i ? annoMm('tag') : annoMm('room'), 'A-AREA-IDEN', { bold: !i }));
   }
   for (const x of sc.grids || []) {
-    if (x.bubbles === 'none' || !x.tag) continue;
+    if (!x.tag) continue;
     const L = Math.hypot(x.b[0] - x.a[0], x.b[1] - x.a[1]) || 1, u = [(x.b[0] - x.a[0]) / L, (x.b[1] - x.a[1]) / L], R = out.view * 3.5 * annoK('grid');
-    if (x.bubbles !== 'end') out.bubble([x.a[0] - u[0] * R, x.a[1] - u[1] * R], x.tag);
-    if (x.bubbles !== 'start') out.bubble([x.b[0] + u[0] * R, x.b[1] + u[1] * R], x.tag);
+    const ends = gridEnds(x);
+    for (const [head, at, s] of [[ends.start, x.a, -1], [ends.end, x.b, 1]]) {
+      const d = [u[0] * s, u[1] * s];
+      if (head === 'builtin') out.bubble([at[0] + d[0] * R, at[1] + d[1] * R], x.tag);
+      else if (head) cadHead(out, head, at, d, { Label: x.tag }, { color: x.style?.color });
+    }
   }
+  for (const h of sc.heads || []) cadHead(out, h.head, h.at, h.dir, h.fields, { centered: h.centered });   // MW.698: section heads
   // MW.246: the north mark of a turned view, above its top right corner, sized for the view's scale
   if (sc.north) {
     const bb = sheetFor(sc).bb, A = northArrow(sc.north), R = out.view * 5, cx = bb.x1 - R * 2, cy = bb.y1 + R * 2, at = ([x, y]) => [cx + x * R, cy + y * R];
@@ -317,14 +433,31 @@ function drawPlan(out, scene, { kindOf = null } = {}) {
     out.poly(A.head.map(at), true, 'A-ANNO-TEXT');
     out.text('N', at(A.letter), annoMm('title'), 'A-ANNO-TEXT', { va: 'middle', bold: true });
   }
-  if (sc.crop) out.count('crop');
+  if (sc.crop && !sc.depCrop) out.count('crop');
 }
 
 /** One elevation or section view (res-views.js projectView + notes) into `out`, as res-sheets.js viewItems draws it. */
 function drawView(out, view) {
   const k = 1 / out.view, P = (p) => [p[0] * k, p[1] * k];
-  for (const l of view.lines || []) out.line([l[0], l[1]], [l[2], l[3]], 'A-ELEV');
-  for (const c of view.cuts || []) for (const it of cutFaceItems(c, P, out.view)) out.item(it, it.t === 'fill' || (it.w ?? 0.5) < 0.3 ? 'A-SECT-PATT' : 'A-SECT');
+  // 0.15 MW.548 (and MW.623): other phases pale, what comes out dashed in the demolition pen
+  for (const l of view.fadedLines || []) out.line([l[0], l[1]], [l[2], l[3]], 'A-PALE', PALE);
+  const loopsOf = (lp) => (Array.isArray(lp[0]) ? lp : Array.from({ length: lp.length >> 1 }, (_, i) => [lp[2 * i], lp[2 * i + 1]]));
+  for (const c of view.fadedCuts || []) for (const lp of c.loops || []) { const q = loopsOf(lp); if (q.length > 2) out.poly(q, true, 'A-PALE', PALE); }
+  for (const l of view.demoLines || []) out.line([l[0], l[1]], [l[2], l[3]], 'A-WALL-PHAS', { lw: PHASE_PLAN.demolish.mm, dash: PHASE_PLAN.demolish.mmDash, rgb: rgbInt(PHASE_PLAN.demolish.rgb) });
+  for (const c of view.demoCuts || []) for (const lp of c.loops || []) { const q = loopsOf(lp); if (q.length > 2) out.poly(q, true, 'A-WALL-PHAS', { lw: PHASE_PLAN.demolish.mm, dash: PHASE_PLAN.demolish.mmDash, rgb: rgbInt(PHASE_PLAN.demolish.rgb) }); }
+  for (const l of view.lines || []) out.line([l[0], l[1]], [l[2], l[3]], 'A-ELEV', l[5] === undefined ? {} : { rgb: grayRgb(1 - l[5]) });   // MW.685: a cued line has its grey as its own color
+  // MW.706: surface patterns: a face square to the view is a real pattern HATCH with its base point and angle, any other face its strokes
+  for (const sp of view.surfaces || []) {
+    const rgb = /^#[0-9a-f]{6}$/i.test(sp.color || '') ? parseInt(sp.color.slice(1), 16) : null;
+    if (sp.place && sp.loops.length) out.patternHatch(sp.loops, 'A-ELEV-PATT', { lw: 0.1, rgb }, sp.place);
+    else out.segs(sp.segs, 'A-ELEV-PATT', { lw: 0.1, rgb });
+  }
+  for (const c of view.cuts || []) {
+    const named = c.layers && c.detail === 'fine' ? namedLayers(out, c.layers, () => true) : [];
+    const plain = named.length ? { ...c, layers: c.layers.map((l) => (named.some((n) => n.layer === l) ? { ...l, fill: 'solid', patternLines: undefined, hatch: [] } : l)) } : c;
+    for (const it of cutFaceItems(plain, P, out.view)) out.item(it, it.t === 'fill' || (it.w ?? 0.5) < 0.3 ? 'A-SECT-PATT' : 'A-SECT');
+    for (const n of named) out.patternHatch(n.layer.polys, 'A-SECT-PATT', { lw: 0.1, rgb: hexInt(n.layer.fillColor) }, n.at);
+  }
   // MW.622: linked models, each on layers of its own (LINK-<name>-<kind>) with the look's weights and colors
   const lg = (g) => ({ lw: g.mm ?? (g.pale ? 0.13 : 0.18), rgb: g.pale ? 0xbfbfbf : /^#[0-9a-f]{6}$/i.test(g.color || '') ? parseInt(g.color.slice(1), 16) : null });
   for (const g of view.linkLines || []) for (const l of g.lines) out.line([l[0], l[1]], [l[2], l[3]], linkLayerName(g.name, g.kind), lg(g));
@@ -332,12 +465,24 @@ function drawView(out, view) {
   const b = view.bounds;
   if (b) for (const g of view.grids || []) {
     if (g.x < b.x0 - 1 || g.x > b.x1 + 1) continue;
-    const hi = [g.x, b.y1 + 600];
-    out.line([g.x, b.y0 - 300], hi, 'A-GRID');
-    if (g.tag) out.bubble([hi[0], hi[1] + out.view * 3.5 * annoK('grid')], g.tag);
+    const hi = [g.x, Math.min(b.y1 + 600, g.y1 ?? Infinity)];   // MW.701: a grid shown in a scope box stops at its levels
+    gridLine(out, [g.x, Math.max(b.y0 - 300, g.y0 ?? -Infinity)], hi, g.style);
+    const top = g.style ? (g.style.end !== 'none' ? g.style.end : g.style.start) : 'builtin';   // MW.698
+    if (g.tag && top === 'builtin') out.bubble([hi[0], hi[1] + out.view * 3.5 * annoK('grid')], g.tag);
+    else if (top !== 'none' && top !== 'builtin') cadHead(out, top, hi, [0, 1], { Label: g.tag }, { color: g.style.color });
   }
   const groundY = view.groundY ?? b?.y0;
   if (b && !view.ground && groundY >= b.y0 && groundY <= b.y1) out.line([b.x0 - 450, groundY], [b.x1 + 450, groundY], 'A-ELEV-GRND');
+  // MW.689: the view's own drafting, on the plan's drafting layers; arcs and circles that no mask cuts stay true
+  for (const [i, whole] of (view.drafting || []).entries()) {
+    const d = outsideMasks(view.drafting, i), rgb = d.pen?.color ? parseInt(penHex(d.pen.color).slice(1), 16) : null, lw = d.pen?.w ? penMm(d.pen.w) : d.kind === 'hatch' ? 0.18 : 0.25, layer = d.kind === 'hatch' ? 'A-DETL-PATT' : 'A-DETL', dash = penDash(d.pen?.dash);
+    if (whole.mask) out.hatch(whole.rings, 'A-DETL-MASK', { rgb: 0xffffff });
+    if (d.solid && d.rings) out.hatch(d.rings, 'A-DETL-PATT', { rgb: rgb ?? grayRgb(0.6) });
+    if (d === whole && patternAt(out, d)) out.patternHatch(d.rings, 'A-DETL-PATT', { lw: 0.13, rgb }, patternAt(out, d));
+    else if (d.segs?.length) out.segs(d.segs, 'A-DETL-PATT', { lw: 0.13, rgb });
+    if (d === whole && d.arc) { out.arc(d.arc.c, d.arc.r, d.arc.a0, d.arc.a1, 'A-DETL', { lw, rgb }); continue; }
+    if (!d.noEdge) for (const l of d.lines || []) if (l.length > 1) out.poly(l, !!d.closed, layer, { lw, rgb, dash });
+  }
   const notes = view.notes || [];
   for (const n of notes) if (n.t === 'dim') out.dim({ a: n.a, b: n.b, off: (n.off || 0) * out.view, text: n.text }, 'A-ANNO-DIMS', annoMm('dimension'));
   for (const it of noteItems(notes.filter((n) => n.t !== 'dim'), P, k)) out.item(it, 'A-ANNO-SYMB', 'A-ANNO-TEXT');
@@ -345,53 +490,97 @@ function drawView(out, view) {
 }
 
 /** One plan as a model. ratio: the scale its annotation is sized for (the plan PDF's: model-pdf.js sheetFor). */
-export function planCad(scene, { units = 'mm', ratio = null, kindOf = null, paper = null } = {}) {
+export function planCad(scene, { units = 'mm', ratio = null, kindOf = null, paper = null, setup = null, frame = null } = {}) {
   const r = ratio || sheetFor(scene, { paper: paper || (isMetric(units) ? 'a4' : 'letter'), units }).sc[0];
-  const out = new CadOut({ units, ratio: r });
-  drawPlan(out, scene, { kindOf });
+  const out = new CadOut({ units, ratio: r }).named(setup);
+  out.framed(unturned(frame, scene), () => drawPlan(out, scene, { kindOf }));
   return out.model();
 }
+/** A turned view is drawn in page axes: shared coordinates take the turn back out. */
+const unturned = (frame, scene) => (frame && scene?.turn ? { ...frame, angle: frame.angle - (scene.turn * Math.PI) / 180, moved: true } : frame);
 
 /**
  * A drawing set as one model: input = res-ui.js setInput() { plans: [{ title, scene }], elevations, sections: [{ title, view }] }.
  * The plans in a row, each at the plans' own coordinates moved right by the widest plan and a gap (so the first is where the model
  * is and grid lines line up across levels); the elevations and sections in a row under them; a title under each view.
  */
-export function setCad(input, { units = 'mm', planRatio = null, viewRatio = null, kindOf = null } = {}) {
+export function setCad(input, { units = 'mm', planRatio = null, viewRatio = null, kindOf = null, setup = null, frameOf = null, turnOf = null } = {}) {
   const metric = isMetric(units);
   const plans = (input.plans || []).filter((p) => p.scene);
   const ratioOf = (scene) => scene.scale > 0 ? scene.scale : planRatio || (metric ? 100 : 96);
   const R = plans.length ? ratioOf(plans[0].scene) : planRatio || (metric ? 100 : 96);
-  const out = new CadOut({ units, ratio: R });
+  const out = new CadOut({ units, ratio: R }).named(setup);
+  let shared = false;
   const boxes = plans.map((p) => sheetFor(p.scene, { units }).bb);
   const X0 = Math.min(...boxes.map((b) => b.x0), 0), X1 = Math.max(...boxes.map((b) => b.x1), 0);
   const Y0 = Math.min(...boxes.map((b) => b.y0), 0);
   const gap = Math.max(3000, (X1 - X0) * 0.15);
+  let push = 0, low = Y0;   // MW.669: a turned view takes another room: the plans after it move along, what is under them moves down
   plans.forEach((p, i) => {
     out.view = ratioOf(p.scene);
-    out.ox = i * (X1 - X0 + gap); out.oy = 0;
-    drawPlan(out, p.scene, { kindOf });
-    const bb = boxes[i];
-    out.text(p.title, [bb.x0, bb.y0 - out.view * TITLE_GAP], annoMm('title'), 'A-VIEW-TITL', { align: 'left', bold: true });
+    out.ox = i * (X1 - X0 + gap) + push; out.oy = 0;
+    const bb = boxes[i], frame = unturned(frameOf?.(p) || null, p.scene);
+    shared = shared || !!frame?.moved;
+    const turn = frame?.moved ? 0 : normDeg(turnOf?.('plan', p) || 0);   // MW.669: a plan in shared coordinates stays where the survey puts it
+    const title = () => out.text(p.title, [bb.x0, bb.y0 - out.view * TITLE_GAP], annoMm('title'), 'A-VIEW-TITL', { align: 'left', bold: true });
+    if (turn) {
+      const size = turnedSize(bb.x1 - bb.x0, bb.y1 - bb.y0, turn);
+      out.framed(turnedInPlace(bb, size, turn, out.ox, 0), () => drawPlan(out, p.scene, { kindOf }));
+      title();
+      push += size.w - (bb.x1 - bb.x0);
+      low = Math.min(low, bb.y0);
+    } else out.framed(frame, () => { drawPlan(out, p.scene, { kindOf }); title(); });
   });
   const views = [...(input.elevations || []), ...(input.sections || [])].filter((v) => v.view?.bounds);
   out.count('views-skipped', [...(input.elevations || []), ...(input.sections || [])].length - views.length);
-  let x = X0, top = Y0 - gap - (plans.length ? R * TITLE_GAP * 2 : 0);
+  let x = X0, top = low - gap - (plans.length ? R * TITLE_GAP * 2 : 0);
+  if (shared && Number.isFinite(out.bb.x0)) { x = out.bb.x0 / out.u; top = out.bb.y0 / out.u - gap; }   // under the plans where they now are
   for (const v of views) {
     const b = v.view.bounds;
     out.view = v.view.scale > 0 ? v.view.scale : viewRatio || (metric ? 100 : 96);
     out.ox = x - b.x0; out.oy = top - b.y1;
-    drawView(out, v.view);
-    out.text(v.title, [b.x0, b.y0 - out.view * TITLE_GAP], annoMm('title'), 'A-VIEW-TITL', { align: 'left', bold: true });
-    x += (b.x1 - b.x0) + gap;
+    const turn = normDeg(turnOf?.((input.sections || []).includes(v) ? 'section' : 'elevation', v) || 0);   // MW.669
+    let width = b.x1 - b.x0, under = b.y0;
+    if (turn) {
+      const size = turnedSize(width, b.y1 - b.y0, turn);
+      out.framed(turnedInPlace(b, size, turn, out.ox, out.oy), () => drawView(out, v.view));
+      width = size.w; under = b.y1 - size.h;
+    } else drawView(out, v.view);
+    out.text(v.title, [b.x0, under - out.view * TITLE_GAP], annoMm('title'), 'A-VIEW-TITL', { align: 'left', bold: true });
+    x += width + gap;
   }
   out.view = R; out.ox = 0; out.oy = 0;
   return out.model();
 }
 
+/** MW.669: the frame that turns a view's box about its middle and keeps its top left corner where it was (ox, oy: where the view is drawn, mm). */
+function turnedInPlace(b, size, turn, ox, oy) {
+  const a = (turn * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), cx = (b.x0 + b.x1) / 2 + ox, cy = (b.y0 + b.y1) / 2 + oy;
+  const X = b.x0 + ox + size.w / 2, Y = b.y1 + oy - size.h / 2;
+  return { moved: true, angle: a, dx: X - (c * cx - s * cy), dy: Y - (s * cx + c * cy) };
+}
+
+/**
+ * 0.15 FX.894: the drawing entities an add-on keeps on its own sheets (addons/plant/lib/iso.js: line, circle, poly, hatch, text; paper mm, y up) as a DWG / DXF
+ * model at true paper size: `layerOf(entity)` names each one's layer (unknown names are made, colour 7). A text's height is its cap height on paper.
+ */
+export function sheetCad(entities, { layerOf = () => '0', units = 'mm' } = {}) {
+  const out = new CadOut({ units, ratio: 1 });
+  for (const e of entities || []) {
+    const layer = layerOf(e) || '0';
+    if (e.type === 'line') out.line([e.x1, e.y1], [e.x2, e.y2], layer);
+    else if (e.type === 'circle') out.circle([e.cx, e.cy], e.r, layer);
+    else if (e.type === 'poly') out.poly((e.pts || []).map((q) => [q.x, q.y]), !!e.closed, layer);
+    else if (e.type === 'hatch') out.hatch((e.loops || []).map((l) => { const p = []; for (let i = 0; i + 1 < l.length; i += 2) p.push([l[i], l[i + 1]]); return p; }), layer);
+    else if (e.type === 'text') out.text(e.s, [e.x, e.y], e.h, layer, { align: e.ha === 'left' ? 'left' : e.ha === 'right' ? 'right' : 'center', rot: e.rot || 0 });
+  }
+  return out.model();
+}
+
 /** The file. report.counts: entities by type, + white (masks left out), pictures, crop, views-skipped; report.notes from the DWG writer. */
-export function cadFile(model, format = 'dwg') {
+export function cadFile(model, format = 'dwg', setup = null) {
   const F = CAD_FORMATS[format] || CAD_FORMATS.dwg;
+  model = applySetup(model, setup);   // MW.658: the default (none) is the same object, so the same file
   const counts = model.report?.counts || {};
   if (F.ext === 'dxf') {
     const r = modelDxf(model);

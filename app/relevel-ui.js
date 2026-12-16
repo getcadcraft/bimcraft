@@ -9,6 +9,8 @@ import { t } from './i18n.js';
 import { el } from './ui-util.js';
 import { moveToLevel, setMaterial, planMove, planMaterial } from './model-relevel.js';
 import { readMaterials } from './project-materials.js';
+import { offers, optionLabel, copyName } from './favourite-materials-ui.js';   // MW.687
+import { readPatterns } from './hatch-patterns.js';   // MW.687
 import { ModelWriter } from './model-write.js';
 import { val } from './ifc-util.js';
 
@@ -36,8 +38,10 @@ export function relevelBlock(ctx) {
   const data = S.on && S.data ? S.data : pickSnapshot();
   const levels = (data?.levels || []).slice().sort((a, b) => b.elevation - a.elevation);
   if (levels.length < 1) return null;
-  let mats = [];
+  let mats = [], patterns = [];
   try { mats = readMaterials(new ModelWriter(e.W, e.api, e.mid)).filter((m) => m.category !== 'Membrane'); } catch (err) { mats = []; }
+  try { patterns = readPatterns(new ModelWriter(e.W, e.api, e.mid)); } catch (err) { /* a damaged record: the plain fill */ }
+  const offered = mats.length ? offers(mats, patterns).filter((o) => o.material.category !== 'Membrane') : [];   // MW.687: favourites first
   const say = (text, bad) => host.status(text, bad);
   const run = (kind, fn, label, name, extra, plan) => {
     if (plan && !(plan.would.length)) { say(t('relevel.err.nothing') + ' ' + t('relevel.skipped', { list: skipText(plan.skipped) }), true); return; }   // nothing to do: said, no empty undo step
@@ -58,12 +62,12 @@ export function relevelBlock(ctx) {
     run('move', moveToLevel({ guids, level: lv.guid, keep: keepSel.value }), t('relevel.label', { n: guids.length, level: lv.name }), lv.name, null, planMove(new ModelWriter(e.W, e.api, e.mid), { guids, level: lv.guid, keep: keepSel.value }));
   });
   const matSel = el('select', { className: 'bc-input', 'data-relevel-material': '', 'aria-label': t('relevel.material') },
-    el('option', { value: '' }, t('relevel.material.pick')), ...mats.map((m) => el('option', { value: m.id }, m.name)));
+    el('option', { value: '' }, t('relevel.material.pick')), ...offered.map((o) => el('option', { value: o.material.id }, optionLabel(o))));
   const matBtn = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-relevel-setmat': '', title: t('relevel.setmat.title') }, t('relevel.setmat'));
   matBtn.addEventListener('click', () => {
-    const m = mats.find((x) => x.id === matSel.value);
+    const o = offered.find((x) => x.material.id === matSel.value), m = o?.material;
     if (!m) { say(t('relevel.err.pickmat'), true); return; }
-    run('material', setMaterial({ guids, material: m.id }), t('relevel.matlabel', { n: guids.length }), m.name, null, planMaterial(new ModelWriter(e.W, e.api, e.mid), { guids, material: m.id }));
+    run('material', setMaterial({ guids, material: m.id, favourite: o.inProject ? null : o.fav, copyName }), t('relevel.matlabel', { n: guids.length }), m.name, null, planMaterial(new ModelWriter(e.W, e.api, e.mid), { guids, material: m.id, offered: m }));
   });
   const row = (label, ...c) => el('div', { style: 'display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;margin:.25rem 0' }, el('span', { className: 'bc-sub' }, label), ...c);   // i18n-ignore: CSS
   return el('div', { 'data-model-relevel': '', style: 'margin:.5rem 0' }, el('strong', {}, t('relevel.title')),   // i18n-ignore: CSS

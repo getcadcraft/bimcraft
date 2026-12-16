@@ -107,6 +107,108 @@
  ],
  "notes": [
   "Cable capacity tables are not included: paste the table of the edition you work to into the calculation.",
-  "No value in this pack was read in the standard itself."
- ]
+  "No value in this pack was read in the standard itself.",
+  "This pack holds no demand factors: BS 7671 gives no table of them, and the diversity allowances of the IET guidance were not read. The building demand report counts every load in full until you type your own factor."
+ ],
+ "systems": [
+  {
+   "id": "uk-1ph-230",
+   "phases": 1,
+   "voltsLN": 230,
+   "voltsLL": null,
+   "wires": 2,
+   "earthing": "TN",
+   "clause": "Nominal public supply 230 V",
+   "read": "none"
+  },
+  {
+   "id": "uk-3ph-400-230",
+   "phases": 3,
+   "voltsLN": 230,
+   "voltsLL": 400,
+   "wires": 4,
+   "earthing": "TN",
+   "clause": "Nominal public supply 400/230 V",
+   "read": "none"
+  }
+ ],
+ "wireTypes": [
+  {
+   "id": "uk-single-pvc",
+   "name": "Single-core PVC 6491X, copper",
+   "material": "cu",
+   "insulation": "pvc",
+   "sizes": [
+    "1",
+    "1.5",
+    "2.5",
+    "4",
+    "6",
+    "10",
+    "16",
+    "25",
+    "35",
+    "50",
+    "70",
+    "95",
+    "120",
+    "150",
+    "185",
+    "240",
+    "300",
+    "400"
+   ],
+   "clause": "Usual nominal sizes",
+   "read": "none"
+  },
+  {
+   "id": "uk-twin-earth",
+   "name": "Twin and earth 6242Y, copper",
+   "material": "cu",
+   "insulation": "pvc",
+   "sizes": [
+    "1",
+    "1.5",
+    "2.5",
+    "4",
+    "6",
+    "10",
+    "16"
+   ],
+   "clause": "Usual nominal sizes",
+   "read": "none"
+  },
+  {
+   "id": "uk-swa-xlpe",
+   "name": "XLPE armoured (BS 5467), copper",
+   "material": "cu",
+   "insulation": "xlpe",
+   "sizes": [
+    "1.5",
+    "2.5",
+    "4",
+    "6",
+    "10",
+    "16",
+    "25",
+    "35",
+    "50",
+    "70",
+    "95",
+    "120",
+    "150",
+    "185",
+    "240",
+    "300",
+    "400"
+   ],
+   "clause": "Usual nominal sizes",
+   "read": "none"
+  }
+ ],
+ "demand": {
+  "occupancies": [],
+  "rules": [],
+  "note": "No demand factors."
+ }
 }

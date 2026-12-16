@@ -13,7 +13,7 @@
  *   The Wall row also holds the Set options: Offset (placement offset: the wall drawn that far to the left (+) or right (−) of the line
  *     clicked) and Join (on / off: off draws free-standing walls, Disallow join at each end).
  *   Edit › Walls: Split (click a wall: at the point, or where a crossing wall meets it; Gap; Free ends = decision D2's other answer, the
- *     default from Settings) · Delete segment (two clicks on a wall) · Rejoin (two parts of one wall) · Offset (a wall, then the pointer's
+ *     default from Settings; a drafting spline or polyline is broken where it lies, MW.717: drafting-break-ui.js) · Delete segment (two clicks on a wall) · Rejoin (two parts of one wall) · Offset (a wall, then the pointer's
  *     side or a typed distance; Copy makes a parallel copy instead) · Box stretch (two corners, then from and to: every end inside moves) ·
  *     Align and lock (a reference wall face or grid line, then the wall to line up with it; Lock keeps it lined up).
  *   Properties of one wall: its locks (to a wall, to a grid line, an end to a grid line) with Unlock, and Lock to grid line.
@@ -30,16 +30,19 @@ import { boxStretch, offsetDistance } from './walls/modify.js';
 import { changeWallsBy } from './model-ops.js';
 import { moveElements } from './model-modify.js';
 import { squareMove, MEASURE_FROM } from './wall-square.js';
-import { readDrafting } from './drafting.js';
+import { readDrafting, isUpright } from './drafting.js';
 import { wallOutlines, typeThickness } from './model-walls.js';
 import { readGrids, toPlan } from './model-grids.js';
 import { fmtLen, parseLen, parseTyped } from './model-units.js';
 import { ModelWriter } from './model-write.js';
 import { el } from './ui-util.js';
+import { breakDrafting } from './drafting-break-ui.js';   // MW.717: Split also breaks drafting splines and polylines
+import { isDraftingId } from './drafting-views.js';
 import { readLineElements, hitLine, splitLine, offsetLine, moveLines } from './line-elements.js';   // MW.271: Split, Offset and Align for other line elements
 import { mountTypeSwap } from './wall-typeswap-ui.js';   // 0.10 BK.7 / BK.16 (bk-typeswap-10): Swap type and its what-moved report
 import { mountWallJoins } from './wall-joinstyle-ui.js';   // 0.9 WT.5 / FX.70 (walls-join-10): Join style, Disallow join, Layer priority
 import { withShapeCopies } from './wall-shape.js';   // WT.6: an offset copy keeps the wall's shape
+import { mountWallStacks } from './wall-stack-ui.js';   // MW.823: stacked walls
 import { mountDivide } from './wall-divide-ui.js';   // MW.272: Divide, and Rejoin of all the picked pieces
 
 const STORE = 'bimcraft.walls';
@@ -52,7 +55,7 @@ const readStore = () => { try { const v = JSON.parse(localStorage.getItem(STORE)
 const writeStore = (v) => { try { localStorage.setItem(STORE, JSON.stringify(v)); } catch (e) { /* this tab keeps it */ } };
 
 export function mountWallTools(modelUi) {
-  let A = null;
+  let A = null, BR = null;
   const set = readStore();
   // dist = the Offset tool's fixed distance in mm (null = Through: the side you click sets it); copy and dist are remembered for the session (FX.847)
   const O = { sides: 6, fit: 'inscribed', dir: 'short', gap: 0, free: set.split === 'free', copy: false, lock: false, offset: 0, join: true, dist: null, tol: null };   // tol: how far curve walls may stand off the curve, mm (null = 10 mm or 3/8 in)
@@ -97,7 +100,7 @@ export function mountWallTools(modelUi) {
     try {
       const ed = A.ed(), w = new ModelWriter(ed.W, ed.api, ed.mid), lv = A.level();
       for (const d of readDrafting(w)) {
-        if (d.kind !== 'lines' || !lv || !(d.view === 'plan:' + lv.guid || d.storey === lv.id)) continue;
+        if (d.kind !== 'lines' || !lv || isUpright(d.view) || !(d.view === 'plan:' + lv.guid || d.storey === lv.id)) continue;
         const P = d.closed ? [...d.pts, d.pts[0]] : d.pts;
         for (let i = 1; i < P.length; i++) out.push({ a: P[i - 1], b: P[i], src: 'drafting' });
       }
@@ -118,7 +121,8 @@ export function mountWallTools(modelUi) {
   const withOffset = (path) => (!O.offset ? path : path.smooth ? offsetSmooth(path, O.offset) : offsetPath(path, O.offset));
   function drawIt(path, label) {
     const spec = wallSpec(), p = withOffset(path);
-    A.commit(drawPath({ ...spec, path: p }), { label: t(label), verb: t('model.verb.drew'), preview: segsOf(p).map((s) => ({ ...s, t: spec.t })) });
+    const run = drawPath({ ...spec, path: p });
+    A.commit(A.ask('stackRun', run) || run, { label: t(label), verb: t('model.verb.drew'), preview: segsOf(p).map((s) => ({ ...s, t: spec.t })) });
     reset(); hintNow();
   }
   /** MW.264: a fitted curve, refused here (with its radius) when the wall can't follow it with the offset and Reference set. */
@@ -195,7 +199,16 @@ export function mountWallTools(modelUi) {
       : ty === 'wtrace' ? 'walls.hint.trace' : ty === 'wcircle' ? (n ? 'walls.hint.circle2' : 'walls.hint.circle') : ty === 'wellipse' ? ['walls.hint.ellipse', 'walls.hint.ellipse2', 'walls.hint.ellipse3'][n] : ty === 'wcurve' ? (n ? 'walls.hint.curve2' : 'walls.hint.curve') : ty === 'wsplit' ? 'walls.hint.split' : ty === 'wdelseg' ? (R.wall ? 'walls.hint.delseg2' : 'walls.hint.delseg') : ty === 'wrejoin' ? (R.wall ? 'walls.hint.rejoin2' : 'walls.hint.rejoin')
       : ty === 'woffset' ? (R.wall ? 'walls.hint.offset2' : 'walls.hint.offset') : ty === 'wbox' ? ['walls.hint.box', 'walls.hint.box2', 'walls.hint.box3', 'walls.hint.box4'][n] : ty === 'walign' ? (R.ref ? 'walls.hint.align2' : 'walls.hint.align') : null;
     const h = A.root.querySelector('[data-model-hint]');
-    if (h && key) h.textContent = t(key);
+    const brk = ty === 'wsplit' ? BR.hintKey() : null;   // MW.717
+    if (h && key) h.textContent = t(brk || key);
+  }
+  const noModel = () => isDraftingId(A.S.callout);   // a drafting view shows no model: Split there takes its drafting only
+  /** MW.717: the drafting spline or polyline under p when it is what the click means (nearer than a wall's or another line's). */
+  function draftAt(p) {
+    const d = BR.hit(p);
+    if (!d || noModel()) return d;
+    const h = otherAt(p), w = wallAt(p);
+    return (!h || d.off < h.d) && (!w || d.off < Math.abs(station(w, p).off)) ? d : null;
   }
   /** The end of a drawn wall near p, and the way a tangent arc leaves it. */
   function endAt(p) {
@@ -253,6 +266,10 @@ export function mountWallTools(modelUi) {
       R.pts.push(p); hintNow(); return;
     }
     if (ty === 'wsplit') {
+      if (BR.next(p)) return;   // MW.717
+      const dr = draftAt(p);
+      if (dr) { BR.start(dr.d, p); return; }
+      if (noModel()) { status('walls.err.brknone', null, true); return; }
       const h = otherAt(p);
       if (h) { splitOther(h, h.s); return; }
       const w = wallAt(p);
@@ -349,6 +366,11 @@ export function mountWallTools(modelUi) {
       const s = String(text).trim().toLowerCase();
       if (s === '' || s === 'c') { if (!R.pts.length) return false; finishCurve(s === 'c'); return true; }
     }
+    if (name === 'wsplit') {   // MW.717: a drafting curve under way or under the pointer
+      if (!String(text).trim()) { if (BR.enter()) return true; }
+      else if (BR.active() || (R.at && draftAt(R.at))) { const mm = parseLen(text, units()); return Number.isFinite(mm) && BR.typed(mm, R.at); }
+      if (noModel()) return false;
+    }
     const over = name === 'wsplit' ? otherAt(R.at) : null;
     if (over) { const mm = parseLen(text, units()); if (!Number.isFinite(mm)) return false; splitOther(over, mm); return true; }
     if (name === 'wsplit' && wallAt(R.at || [0, 0])) { const w = wallAt(R.at), mm = parseLen(text, units()); if (!Number.isFinite(mm)) return false; A.commit(splitWall(w.guid, { s: mm, gap: O.gap, free: O.free }), { label: t('walls.tool.split'), verb: t('walls.verb.split'), select: [] }); return true; }
@@ -418,6 +440,8 @@ export function mountWallTools(modelUi) {
       o.hud = { p, text: L(Math.abs(d)) };
       return;
     }
+    if (tool() === 'wsplit' && (BR.active() || (p && draftAt(p)))) { BR.overlay(o, p); return; }   // MW.717
+    if (tool() === 'wsplit' && noModel()) return;
     if (tool() === 'wsplit' && p) { const h = otherAt(p); if (h) { o.points.push(h.at); o.hud = { p, text: L(h.s) }; return; } }
     if (tool() === 'wsplit' && p) { const w = wallAt(p); if (w) { const g = station(w, p); const at = w.bulge ? p : [w.a[0] + (w.b[0] - w.a[0]) * g.s / dist(w.a, w.b), w.a[1] + (w.b[1] - w.a[1]) * g.s / dist(w.a, w.b)]; o.points.push(at); o.hud = { p, text: L(g.s) }; } return; }
     if (tool() === 'walign' && R.ref) { const l = R.ref.line, u = unitV(l.u); o.dashed.push([l.p[0] - u[0] * 20000, l.p[1] - u[1] * 20000, l.p[0] + u[0] * 20000, l.p[1] + u[1] * 20000]); }
@@ -464,6 +488,7 @@ export function mountWallTools(modelUi) {
 
   A = modelUi.extend({
     tools: [...DRAW, ...EDIT],
+    draftingViews: true,   // MW.717: Split works in a drafting view too
     wallRow: (name) => DRAW.includes(name),   // the Draw recipes use the Wall row; the Edit tools have their own rows
     wallShape: (name) => Object.keys(SHAPES).find((k) => SHAPES[k] === name) || null,
     shapeTool: (v) => SHAPES[v] || null,
@@ -472,6 +497,7 @@ export function mountWallTools(modelUi) {
     move(p) { R.at = p; },
     click,
     key(e, low) {
+      if (tool() === 'wsplit' && e.key === 'Enter' && BR.enter()) return true;   // MW.717
       if (tool() === 'wpick' && e.key === 'Tab') { e.preventDefault(); R.tab = !R.tab; A.drawOverlay(); return true; }
       if (tool() === 'wcurve' && R.pts.length) {
         if (e.key === 'Enter') { finishCurve(false); return true; }
@@ -486,14 +512,16 @@ export function mountWallTools(modelUi) {
       }
       return false;
     },
-    escape() { if (!mine() || !(R.pts.length || R.wall || R.ref || R.from)) return false; reset(); R.from = null; if (tool() === 'woffset') R.step = 'wall'; hintNow(); return true; },
-    toolChanged() { setTimeout(() => showOpts()); reset(); R.from = null; R.tab = false; R.typed = null; R.step = tool() === 'woffset' ? 'dist' : null; offsetBar(); for (const m of A.root.querySelectorAll('[data-wall-tools], [data-wall-shapes]')) if (m.open) m.open = false; if (mine()) hintNow(); },
+    escape() { if (tool() === 'wsplit' && BR.reset()) { hintNow(); return true; } if (!mine() || !(R.pts.length || R.wall || R.ref || R.from)) return false; reset(); R.from = null; if (tool() === 'woffset') R.step = 'wall'; hintNow(); return true; },
+    toolChanged() { setTimeout(() => showOpts()); BR.reset(); reset(); R.from = null; R.tab = false; R.typed = null; R.step = tool() === 'woffset' ? 'dist' : null; offsetBar(); for (const m of A.root.querySelectorAll('[data-wall-tools], [data-wall-shapes]')) if (m.open) m.open = false; if (mine()) hintNow(); },
     refresh() { R.lines = null; R.elems = null; try { const ed = A.ed(); R.holds = ed ? readHolds(new ModelWriter(ed.W, ed.api, ed.mid)) : []; } catch (e) { R.holds = []; } },
     overlay(o) { overlay(o); padlocks(o); },
     wallProps,
     drawSet: () => ({ offset: O.offset, joinOff: !O.join }),
     shiftPoints: (pts, d) => offsetPath({ points: pts, bulges: pts.map(() => 0), closed: false }, d).points,
   });
+
+  BR = breakDrafting(A, () => { hintNow(); A.drawOverlay(); });
 
   // ---- the option rows ----
   const row = (name, ...kids) => el('div', { className: 'bc-modelbar-row', 'data-mopts': name, hidden: true }, ...kids);
@@ -589,6 +617,7 @@ export function mountWallTools(modelUi) {
     }
   });
   if (typeof window !== 'undefined') window.bimcraftWallTools = { state: R, opts: O, wallAt };   // for tests
+  try { mountWallStacks(modelUi); } catch (e) { console.error(e); }
   try { mountTypeSwap(modelUi); } catch (e) { console.error(e); }   // Swap type (wall-typeswap-ui.js) is on this menu too
   try { mountDivide(modelUi, { free: () => O.free, wallAt, otherAt: (p) => { R.elems = null; return otherAt(p); } }); } catch (e) { console.error(e); }
   try { mountWallJoins(modelUi); } catch (e) { console.error(e); }   // the Join tools (wall-joinstyle-ui.js) share this menu

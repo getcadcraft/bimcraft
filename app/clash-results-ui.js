@@ -21,6 +21,8 @@ import { cleanRuleSet, upsertRuleSet, copyRuleSet, removeRuleSet, exportRuleSets
 import { readResult, readRules, saveOp } from './clash-store.js';
 import { prepareClash } from './clash-run.js';
 import * as WebIFC from './ifc/api.js';
+import { rulesOf, buildRecord, diffRecords } from './clash-record.js';
+import { mountClashRecord } from './clash-record-ui.js';   // MW.441: what each run covered
 
 export function mountClashResults(ctx) {
   const { ST, status, entryOf, nameOfKey, keysOfGuids } = ctx;
@@ -31,6 +33,8 @@ export function mountClashResults(ctx) {
   const who = () => { try { return window.ccDocInfo?.info.get().author || ''; } catch (e) { return ''; } };
   const midOf = () => { try { return ST.editor?.mid ?? null; } catch (err) { return null; } };
   const W = () => { const e = ST.editor, mid = midOf(); if (!e || mid == null) return null; try { return new ModelWriter(e.W, e.api, mid); } catch (err) { return null; } };   // no model yet while the page is rebuilding one
+
+  const REC = mountClashRecord({ ...ctx, models, result: () => S.result });   // MW.441: the strip, its pin, the record of a run
 
   // ---- what the file holds: read once per open file, written after every change (one undo step each)
   function load() {
@@ -91,13 +95,19 @@ export function mountClashResults(ctx) {
     }
     return { guid, name: nameOfKey(key), cls, level };
   }
-  function afterRun(raw, { rules = '', tol = 0 } = {}) {
+  function afterRun(raw, { rules = '', tol = 0, run = null } = {}) {
     load();
     const C = frameC();
     const hits = toHits(raw, infoOf, (p) => toIfcPoint(C, p));
     const prev = S.result;
     const next = carryGroups(prev, compareRuns(prev, hits, { at: now(), posTol: Math.max(tol, 1e-6), rules, tol }));
     S.result = next;
+    if (run) {   // MW.441: the record of what this run covered, and what changed from the run before
+      const { record, keys } = buildRecord({ ...REC.gather(run), ruleSet: rules, at: next.runAt, who: who(), ms: Date.now() - run.t0, tested: run.tested, found: hits.length, approved: countsOf(next).approved });
+      record.diff = diffRecords(prev?.record, record);
+      next.record = record;
+      REC.ran(record, keys);
+    }
     const keep = linkRows(raw);
     ST.clashRes = keep;
     S.picked = new Set();
@@ -108,12 +118,12 @@ export function mountClashResults(ctx) {
   }
 
   // ---- running a rule set
-  function workerClashes(A, B, opts) {
+  function workerClashes(A, B, opts, tested = () => {}) {
     return new Promise((resolve, reject) => {
       let worker = null;
       try { worker = new Worker(import.meta.resolve('./clash-worker.js'), { type: 'module' }); } catch (e) { worker = null; }
-      if (!worker) { resolve(clashes(A, B, opts)); return; }
-      worker.onmessage = (e) => { if (e.data.progress) return; worker.terminate(); if (e.data.error) reject(new Error(e.data.error)); else resolve(e.data.result); };
+      if (!worker) { resolve(clashes(A, B, { ...opts, onProgress: (done, total) => { if (done === total) tested(total); } })); return; }
+      worker.onmessage = (e) => { if (e.data.progress) { const [done, total] = e.data.progress; if (done === total) tested(total); return; } worker.terminate(); if (e.data.error) reject(new Error(e.data.error)); else resolve(e.data.result); };
       worker.onerror = (e) => { worker.terminate(); reject(new Error(e.message || 'worker')); };
       worker.postMessage({ clashUrl: import.meta.resolve('./clash.js'), A, B, tolerance: opts.tolerance, skip: opts.skip || null });   // copied, not handed over: the clearance check reads the same triangles
     });
@@ -150,15 +160,19 @@ export function mountClashResults(ctx) {
       let stop = false;
       ST.clashRun = { done: 0, total: 0, stop: () => { stop = true; } };
       let rel = null;
+      const rec = { t0: Date.now(), tested: 0, checks: [], joined: [], dropped: [], drawn: new Set(), rules: rulesOf(rs), sources: src };
       const out = await runRuleSet(rs, {
         keysOf: find, stop: () => stop,
         prepare: (ka, kb, joined) => prepareClash({ batches: ST.viewer.batches, matrixOf: (bt) => mats.get(bt), ka, kb, models: models(), joined }),
-        clashes: workerClashes,
+        clashes: (A, B, opts) => workerClashes(A, B, opts, (n) => { rec.tested += n; }),
+        checked: ({ a, b, ka, kb, A, B, skip }) => { rec.checks.push({ a: { value: a, keys: ka }, b: { value: b, keys: kb } }); for (const e of [...A, ...B]) rec.drawn.add(e.key); if (skip) rec.joined.push(...skip); },
+        dropped: (c, why) => { rec.dropped.push({ a: c.a, b: c.b, why }); },
         systemOf: (k) => (rel ??= relations()).system.get(k), hostOf: (k) => (rel ??= relations()).host.get(k),
       });
       ST.clashRun = null; S.running = false;
       if (stop) { ST.clashMsg = t('clash.stopped'); status(ST.clashMsg); ctx.render(); return; }
-      afterRun(out.raw, { rules: rs.name, tol: rs.tolerance });
+      for (const n of out.notes) if (n.startsWith('empty:')) { const [a, b] = n.slice(6).split('|'); rec.checks.push({ a: { value: a, keys: find(a) }, b: { value: b, keys: find(b) } }); }   // an empty side is part of what was checked
+      afterRun(out.raw, { rules: rs.name, tol: rs.tolerance, run: rec });
       if (out.notes.some((n) => n.startsWith('empty:'))) ST.clashMsg += ' ' + t('clash.rules.emptypair', { n: out.notes.filter((n) => n.startsWith('empty:')).length });
     } catch (e) {
       ST.clashRun = null; S.running = false; ST.clashMsg = t('clash.failed', { why: String(e.message || e) }); status(ST.clashMsg, true);
@@ -209,7 +223,7 @@ export function mountClashResults(ctx) {
   async function exportBcf() {
     const topics = makeIssues();
     if (!topics) return;
-    const name = String(models()[0]?.name || ST.ifcName || 'model').replace(/\.ifc$/i, '') + ' clash groups.bcf'; // i18n-ignore: file name of the saved BCF
+    const name = String(models()[0]?.name || ST.ifcName || 'model').replace(/\.(?:ifc|rvt|rfa|rte)$/i, '') + ' clash groups.bcf'; // i18n-ignore: file name of the saved BCF
     const proj = ST.ifc.api.GetLineIDsWithType(ST.model.modelID, WebIFC.IFCPROJECT);
     const projGuid = proj.size() ? ST.ifc.api.GetLine(ST.model.modelID, proj.get(0)).GlobalId?.value : null;
     const bytes = await writeBcf({ topics, file: { name: models()[0]?.name || ST.ifcName, ifcProject: projGuid, date: null } });
@@ -338,5 +352,6 @@ export function mountClashResults(ctx) {
   }
   const rulesActive = () => { load(); return S.rules.some((s) => s.name === S.active); };
 
-  return { rulePick, rulesActive, runRules, rowExtras, approveButton, node, afterRun, load, state: () => S };
+  const strip = () => { load(); return REC.strip(); };
+  return { rulePick, rulesActive, runRules, rowExtras, approveButton, node, strip, selectionChanged: REC.selectionChanged, afterRun, load, state: () => S };
 }

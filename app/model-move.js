@@ -12,12 +12,13 @@
  *        turns it about that point instead of its own insertion point (several items turned together)
  *
  * Written as: the element's IfcLocalPlacement gets a new RelativePlacement (IfcAxis2Placement3D: the new spot, Z up, X turned)
- * relative to the same PlacementRelTo (its storey); the old one is deleted with what only it used. Nothing else changes: the
+ * (a face-hosted item keeps its tilted Axis, model-write.js movePlacement) relative to the same PlacementRelTo (its storey); the old one is deleted with what only it used. Nothing else changes: the
  * type, its geometry, the item number and every property set stay as placed.
  */
 import { ModelWriter, scaleT } from './model-write.js';
 import { val } from './ifc-util.js';
 import { pinGuard } from './pin-core.js';
+import { isTilted, turnOf } from './face-host.js';   // MW.637
 
 const D2R = Math.PI / 180;
 const fail = (key) => { throw Object.assign(new Error(key), { key }); };
@@ -32,7 +33,7 @@ export function placedItems(w, storey = null) {
     if (!lp) continue;
     const rel = w.api.GetLine(w.mid, lp, false)?.PlacementRelTo?.value ?? null;
     const M = rel ? w.relMatrix(rel, lp) : scaleT(w.api.GetWorldTransformMatrix(w.mid, lp), w.unitMm);
-    out.push({ id: p.id, guid: val(line.GlobalId), name: p.name, storey: p.storey, x: M[12], y: M[13], z: M[14], rot: Math.atan2(M[1], M[0]) / D2R, itemNumber: p.itemNumber, lp });
+    out.push({ id: p.id, guid: val(line.GlobalId), name: p.name, storey: p.storey, x: M[12], y: M[13], z: M[14], rot: turnOf([M[0], M[1]], [M[4], M[5]]), tilted: isTilted([M[8], M[9], M[10]]), itemNumber: p.itemNumber, lp });
   }
   return out;
 }
@@ -60,6 +61,7 @@ export function moveItemsIn(w, moves) {
       }
       if (![x, y, rot].every(Number.isFinite)) fail('comforts.err.noitem');
       rot = ((rot % 360) + 540) % 360 - 180;
+      if (it.tilted && Number.isFinite(m.dturn)) { w.movePlacementAbout(it.lp, x, y, Number.isFinite(m.z) ? m.z : it.z, m.dturn); ids.push(it.id); continue; }   // MW.637: turned about its own normal (a pull on a face)
       w.movePlacement(it.lp, x, y, Number.isFinite(m.z) ? m.z : it.z, Math.round(rot * 1e6) / 1e6);   // MW.447: z only when a joined connector sets the height
       ids.push(it.id);
     }

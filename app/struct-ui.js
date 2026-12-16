@@ -18,10 +18,12 @@ import { beamArcShape, mountBeamGrips } from './beam-grips-ui.js';   // MW.419  
 import { BEAM_DEFAULTS, readBeams, placeBeams, changeBeam, removeBeams, readBeamCuts, setBeamCuts } from './model-beams.js';
 import { FOOTING_DEFAULTS, PILE_COUNTS, PILE_KINDS, capSize, pileLayout, footingPoly, footingAt, readFootings, readPiles, placeFootings, changeFooting, removeFootings, placePiles, changePile, removePiles, columnsOntoFootings } from './model-footings.js';
 import { readColumns } from './model-columns.js';
+import { hiddenFor } from './design-options.js';   // MW.286
 import { memberSpec, sectionFamilies, sectionNames, sectionLabel, sectionRecord, memberProfiles } from './struct-types.js';
 import { ModelWriter } from './model-write.js';
 import { fmtLen, parseLen, isMetric } from './model-units.js';
 import { el } from './ui-util.js';
+import { portalSchedule } from './portalframe-bim.js';   // 0.14 MW.393: the portal frame's columns and beams in the schedules below
 import { mountPortal } from './portalframe-ui.js';   // 0.14 MW.393: Structure > Portal frame building
 import { mountRack } from './plantsteel-bim-ui.js';   // 0.13 FX.745 P6a: Structure > Pipe rack
 
@@ -167,8 +169,11 @@ export function mountStructure(modelUi) {
   }
   function structSchedules() {
     const k = A.kb(), wr = W(), safe = (x) => { try { return memberSpec(x, wr); } catch (e) { return null; } };
-    const members = (list, lenOf) => {
-      const rows = byType(list.map((x) => ({ x, s: safe(x) })).filter((q) => q.s).map(({ x, s }) => ({ ...x, _s: s })), (x) => x.typeName || x._s.name, (r, x) => { const l = lenOf(x); r.len += l; r.vol += x._s.area * l; r.kg += x._s.mass * l / 1000; });
+    let gone = new Set();
+    try { gone = hiddenFor(wr, {}, {}); } catch (e) { gone = new Set(); }   // MW.286: the members of an option that is not primary are not counted
+    const kept = (list) => (gone.size ? list.filter((x) => !gone.has(x.guid)) : list);
+    const members = (list, lenOf, ready = []) => {   // ready: rows that carry their section already (portal frame pieces)
+      const rows = byType([...list.map((x) => ({ x, s: safe(x) })).filter((q) => q.s).map(({ x, s }) => ({ ...x, _s: s })), ...ready], (x) => x.typeName || x._s.name, (r, x) => { const l = lenOf(x); r.len += l; r.vol += x._s.area * l; r.kg += x._s.mass * l / 1000; });
       return {
         head: [t('struct.sch.type'), t('struct.sch.material'), t('model.sch.count.h'), t('struct.sch.length'), t('struct.sch.volume'), t('struct.sch.weight')],
         rows: rows.map((r) => [r.name, matWord(r.first._s.material), String(r.n), L(r.len), vol(r.vol), mass(r.kg)]),
@@ -179,8 +184,8 @@ export function mountStructure(modelUi) {
     };
     const oneOf = (r, f) => (r.all.every((x) => Math.abs(f(x) - f(r.first)) < 0.5) ? L(f(r.first)) : t('model.prop.mixed'));   // a type's rows that differ say so
     const fr = [
-      ...byType(R.foots, (f) => f.typeName || t('struct.ft.' + f.kind), (r, f) => { r.vol += f.width * f.length * f.thickness; }).map((r) => ({ ...r, kind: t(r.first.kind === 'pilecap' ? 'struct.ft.pilecap' : 'struct.ft.pad'), size: L(r.first.width) + ' × ' + L(r.first.length) + ' × ' + L(r.first.thickness), top: oneOf(r, (f) => f.top) })),
-      ...byType(R.piles, (p) => p.typeName || t('struct.pile'), (r, p) => { r.vol += Math.PI * (p.diameter / 2) ** 2 * p.length; }).map((r) => ({ ...r, kind: t('struct.pile'), size: '⌀ ' + L(r.first.diameter) + (r.all.every((p) => Math.abs(p.length - r.first.length) < 0.5) ? ' × ' + L(r.first.length) : ''), top: oneOf(r, (p) => p.top) })),
+      ...byType(kept(R.foots), (f) => f.typeName || t('struct.ft.' + f.kind), (r, f) => { r.vol += f.width * f.length * f.thickness; }).map((r) => ({ ...r, kind: t(r.first.kind === 'pilecap' ? 'struct.ft.pilecap' : 'struct.ft.pad'), size: L(r.first.width) + ' × ' + L(r.first.length) + ' × ' + L(r.first.thickness), top: oneOf(r, (f) => f.top) })),
+      ...byType(kept(R.piles), (p) => p.typeName || t('struct.pile'), (r, p) => { r.vol += Math.PI * (p.diameter / 2) ** 2 * p.length; }).map((r) => ({ ...r, kind: t('struct.pile'), size: '⌀ ' + L(r.first.diameter) + (r.all.every((p) => Math.abs(p.length - r.first.length) < 0.5) ? ' × ' + L(r.first.length) : ''), top: oneOf(r, (p) => p.top) })),
     ];
     const footings = {
       head: [t('struct.sch.type'), t('struct.sch.kind'), t('struct.sch.size'), t('struct.ft.top'), t('model.sch.count.h'), t('struct.sch.volume')],
@@ -188,7 +193,9 @@ export function mountStructure(modelUi) {
       total: [t('model.sch.total'), '', '', '', String(fr.reduce((s, r) => s + r.n, 0)), vol(fr.reduce((s, r) => s + r.vol, 0))],
       ids: fr.map((r) => r.ids), keys: fr.map((r) => r.ids.map((id) => k + id)),
     };
-    return { columns: members(R.cols, (c) => c.h - (c.baseOffset || 0)), beams: members(R.beams, (b) => b.netLen), footings };   // MW.271: the length left between the columns
+    let pf = { columns: [], beams: [] };
+    try { pf = portalSchedule(wr); } catch (e) { console.error(e); }
+    return { columns: members(kept(R.cols), (c) => c.h - (c.baseOffset || 0), pf.columns), beams: members(kept(R.beams), (b) => b.netLen, pf.beams), footings };   // MW.271: the length left between the columns
   }
 
   A = modelUi.extend({
@@ -390,8 +397,8 @@ export function mountStructure(modelUi) {
       if (!ops.length) { if (of('pile').length) A.host.status(t('struct.pile.ofcap'), true); return null; }
       return ops.length === 1 ? ops[0] : several(ops);
     },
-    schedules() { return A.S.on && A.S.data ? structSchedules() : {}; },
-    scheduleKeys(kind, i) { const sc = structSchedules()[kind]; return sc ? sc.keys[i] || [] : []; },
+    schedules() { return A.S.on && A.S.data && A.ed() ? structSchedules() : {}; },   // no model open (it is reloading): no tables, not an error
+    scheduleKeys(kind, i) { const sc = A.ed() ? structSchedules()[kind] : null; return sc ? sc.keys[i] || [] : []; },
   });
   // the Schedules list: three more tables
   const schedSel = A.root.querySelector('[data-msched-kind]');

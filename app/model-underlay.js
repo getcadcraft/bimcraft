@@ -9,6 +9,9 @@
  *       splines and bulged pieces as polylines (an even number of steps, so the middle vertex is the middle of an arc),
  *       `points` [[x, y]] (POINT entities, circle centers, block insertion points). `max` = vertices kept; `cut` = objects
  *       left out past it; `left` = what is not kept, by kind.
+ *       MW.657: `detail` = what Explode drawing needs besides: { lineLayers, curveLayers (the layer of each), circular (indices of
+ *       curves that are true circular arcs), texts [{ p, s, h, rot, layer }], hatches [{ layer, pattern, rings [flat] }],
+ *       extra [{ layer, pts }] (dimension linework, not part of the underlay) }.
  *   mapPlacement(georef, storeyMm, at) → { a, b, tx, ty }   drawing mm that are map grid coordinates → plan mm
  *       (ifc-geo.js readGeoref 'map', the storey's placement in mm); `at` = a drawing point to work it out round
  *   shift(dx, dy) → { a, b, tx, ty } · place(T, x, y) → [x, y] · placeFlat(T, flat) → flat
@@ -17,7 +20,7 @@
  *       `lines` = every polyline, the first `straight` of them straight (each piece gives its ends and middle); the rest are
  *       curves (their ends and middle; a closed one its quarter points). segs: the nearest 40 within tol.
  */
-import { ellipsePoints, splinePoints, planOcs } from './dwg-compile.js';
+import { ellipsePoints, splinePoints, planOcs, mtextLines, plainText } from './dwg-compile.js';
 import { inv4, apply4 } from './ifc-util.js';
 
 const US_FOOT = 1200000 / 3937;
@@ -51,6 +54,35 @@ function bulgeFlat(p, q, bulge) {
   return out;
 }
 
+/** A matrix that keeps circles circles (turned, mirrored, scaled alike both ways). */
+const keepsCircles = (m) => { const a = Math.hypot(m[0], m[1]), b = Math.hypot(m[2], m[3]); return a > 0 && Math.abs(a - b) <= 1e-7 * a && Math.abs(m[0] * m[2] + m[1] * m[3]) <= 1e-7 * a * b; };
+const MAX_DETAIL = 20000;
+/** The drawing's hatch pattern name as one of BimCraft's six. */
+const patternOf = (e) => (e.solid ? 'solid' : /conc/i.test(e.pattern) ? 'concrete' : /insul/i.test(e.pattern) ? 'insulation' : /earth/i.test(e.pattern) ? 'earth' : /net|cross|ansi37/i.test(e.pattern) ? 'cross' : 'diagonal');
+/** One boundary of a hatch as flat points in its own coordinates. */
+function loopFlat(loop) {
+  const out = [];
+  if (loop.polyline) {
+    const v = loop.polyline.vertices || [];
+    for (let i = 0; i < v.length; i++) {
+      const p = v[i], q = v[(i + 1) % v.length], f = Math.abs(p.bulge || 0) > 1e-9 ? bulgeFlat(p, q, p.bulge) : null;
+      if (f) out.push(...f.slice(0, -2)); else out.push(p.x, p.y);
+    }
+    return out;
+  }
+  for (const g of loop.edges || []) {
+    let f = null;
+    if (g.type === 'line') f = [g.start.x, g.start.y, g.end.x, g.end.y];
+    else if (g.type === 'arc' || g.type === 'ellipse') {
+      let sweep = ((g.endAngle - g.startAngle) % TAU + TAU) % TAU; if (!sweep) sweep = TAU;
+      if (g.type === 'arc') f = arcFlat(g.center.x, g.center.y, g.radius, g.ccw ? g.startAngle : -g.startAngle, g.ccw ? sweep : -sweep);
+      else { f = [...ellipsePoints(g.center, g.majorAxis, g.ratio, g.ccw ? g.startAngle : -g.endAngle, g.ccw ? g.endAngle : -g.startAngle)]; if (!g.ccw) { const r = []; for (let i = f.length - 2; i >= 0; i -= 2) r.push(f[i], f[i + 1]); f = r; } }
+    } else if (g.type === 'spline') f = (g.fit?.length ? g.fit : g.control || []).flatMap((q) => [q.x, q.y]);
+    if (f) out.push(...f.slice(0, -2));
+  }
+  return out;
+}
+
 export function underlayParts(model, { unitMm = 0, max = MAX_VERTICES } = {}) {
   const um = unitMm > 0 ? unitMm : insUnitMm(model.header?.INSUNITS) || 1;
   const blocks = new Map((model.blocks || []).map((b) => [b.name, b]));
@@ -58,9 +90,10 @@ export function underlayParts(model, { unitMm = 0, max = MAX_VERTICES } = {}) {
   const off = new Set((model.tables?.layers || []).filter((l) => l.off || l.frozen).map((l) => l.name));
   const lines = [], curves = [], points = [];
   const left = { text: 0, hatch: 0, dimension: 0, xref: 0, off: 0, other: 0 };
-  let used = 0, cut = 0, visits = 0;
+  const detail = { lineLayers: [], curveLayers: [], circular: [], texts: [], hatches: [], extra: [] };
+  let used = 0, cut = 0, visits = 0, cur = '0', aside = false;   // aside: a dimension's block, kept only for Explode
   const fits = (n) => { if (used + n > max) { cut++; return false; } used += n; return true; };
-  const poly = (list, m, flat) => {
+  const poly = (list, m, flat, circle = false) => {
     if (flat.length < 4) return;
     const out = new Array(flat.length);
     for (let i = 0; i < flat.length; i += 2) {
@@ -68,9 +101,49 @@ export function underlayParts(model, { unitMm = 0, max = MAX_VERTICES } = {}) {
       if (!Number.isFinite(q[0]) || !Number.isFinite(q[1])) return;
       out[i] = q[0] * um; out[i + 1] = q[1] * um;
     }
-    if (fits(out.length / 2)) list.push(out);
+    if (aside) { if (detail.extra.length < MAX_DETAIL) detail.extra.push({ layer: cur, pts: out }); return; }
+    if (!fits(out.length / 2)) return;
+    list.push(out);
+    if (list === lines) detail.lineLayers.push(cur);
+    else { if (circle && keepsCircles(m)) detail.circular.push(curves.length - 1); detail.curveLayers.push(cur); }
   };
-  const point = (m, x, y) => { const q = at(m, x, y); if (Number.isFinite(q[0]) && Number.isFinite(q[1]) && fits(1)) points.push([q[0] * um, q[1] * um]); };
+  /** Words of the drawing: (x, y) = the left end of the first baseline in the coordinates of `m`, height and turn there. */
+  const words = (m, x, y, height, rot, s) => {
+    if (!s.trim() || !(height > 0) || detail.texts.length >= MAX_DETAIL) return;
+    const q = at(m, x, y), d = [m[0] * Math.cos(rot) + m[2] * Math.sin(rot), m[1] * Math.cos(rot) + m[3] * Math.sin(rot)], k = Math.hypot(d[0], d[1]);
+    if (!Number.isFinite(q[0]) || !Number.isFinite(q[1]) || !(k > 0)) return;
+    const flipped = m[0] * m[3] - m[1] * m[2] < 0;   // mirrored words are written the readable way round
+    detail.texts.push({ p: [q[0] * um, q[1] * um], s, h: height * k * um, rot: Math.atan2(d[1], d[0]) * 360 / TAU + (flipped ? 180 : 0), layer: cur });
+  };
+  function lineText(m, e) {
+    const s = plainText(e.value ?? e.text ?? ''), h = e.height || 0, ha = e.hAlign || 0, va = e.vAlign || 0;
+    const p = (ha || va) && e.align && (e.align.x || e.align.y) ? e.align : e.insert;
+    if (!p) return;
+    const rot = e.rotation || 0, w = 0.6 * h * s.length * (e.widthFactor || 1);
+    const dx = ha === 1 || ha === 4 ? -w / 2 : ha === 2 ? -w : 0, dy = ha === 4 || va === 2 ? -h / 2 : va === 3 ? -h : 0;
+    words(m, p.x + dx * Math.cos(rot) - dy * Math.sin(rot), p.y + dx * Math.sin(rot) + dy * Math.cos(rot), h, rot, s);
+  }
+  function paragraph(m, e) {
+    const list = mtextLines(e.value).map((l) => l.trimEnd());
+    while (list.length && !list[list.length - 1]) list.pop();
+    if (!list.length || !e.insert) return;
+    const h = e.height || 0, rot = e.xAxis && (e.xAxis.x || e.xAxis.y) ? Math.atan2(e.xAxis.y, e.xAxis.x) : e.rotation || 0;
+    const ap = (e.attach || 1) - 1, ha = ap % 3, row = Math.floor(ap / 3), total = h * 1.667 * (e.lineSpacing || 1) * (list.length - 1);
+    const dy = row === 0 ? -h : row === 1 ? total / 2 - h / 2 : total, w = 0.6 * h * Math.max(...list.map((l) => l.length)), dx = ha === 1 ? -w / 2 : ha === 2 ? -w : 0;
+    words(m, e.insert.x + dx * Math.cos(rot) - dy * Math.sin(rot), e.insert.y + dx * Math.sin(rot) + dy * Math.cos(rot), h, rot, list.join('\n'));
+  }
+  function fill(m, e) {
+    const rings = [];
+    for (const loop of e.loops || []) {
+      const f = loopFlat(loop);
+      if (f.length < 6) continue;
+      const out = [];
+      for (let i = 0; i + 1 < f.length; i += 2) { const q = at(m, f[i], f[i + 1]); out.push(q[0] * um, q[1] * um); }
+      if (out.every(Number.isFinite)) rings.push(out);
+    }
+    if (rings.length && detail.hatches.length < MAX_DETAIL) detail.hatches.push({ layer: cur, pattern: patternOf(e), rings });
+  }
+  const point = (m, x, y) => { if (aside) return; const q = at(m, x, y); if (Number.isFinite(q[0]) && Number.isFinite(q[1]) && fits(1)) points.push([q[0] * um, q[1] * um]); };
 
   /** A polyline: its straight runs kept whole, each bulged piece a curve of its own. */
   function path(m, vs, closed) {
@@ -79,7 +152,7 @@ export function underlayParts(model, { unitMm = 0, max = MAX_VERTICES } = {}) {
     const flush = () => { if (run.length >= 4) poly(lines, m, run); run = []; };
     for (let i = 0; i < (closed ? n : n - 1); i++) {
       const p = vs[i], q = vs[(i + 1) % n];
-      if (Math.abs(p.bulge || 0) > 1e-9) { flush(); const f = bulgeFlat(p, q, p.bulge); if (f) poly(curves, m, f); continue; }
+      if (Math.abs(p.bulge || 0) > 1e-9) { flush(); const f = bulgeFlat(p, q, p.bulge); if (f) poly(curves, m, f, true); continue; }
       if (!run.length) run.push(p.x, p.y);
       run.push(q.x, q.y);
     }
@@ -91,6 +164,7 @@ export function underlayParts(model, { unitMm = 0, max = MAX_VERTICES } = {}) {
     const own = e.layer || '0', layer = own === '0' && parent ? parent : own;
     if (off.has(layer)) { left.off++; return; }
     const m = e.extrusion && e.extrusion.z < -0.5 ? mul(m0, [-1, 0, 0, 1, 0, 0]) : m0;
+    cur = layer;
     switch (e.type) {
       case 'LINE': poly(lines, m0, [e.start.x, e.start.y, e.end.x, e.end.y]); break;   // world coordinates, never mirrored
       case 'LWPOLYLINE': path(m, e.vertices || [], !!e.closed); break;
@@ -98,10 +172,10 @@ export function underlayParts(model, { unitMm = 0, max = MAX_VERTICES } = {}) {
       case 'POLYLINE_3D': path(m0, (e.vertices || []).filter((v) => !(v.flags & 16)).map((v) => ({ x: v.x ?? v.point?.x, y: v.y ?? v.point?.y })), !!e.closed); break;
       case 'ARC': {
         let sweep = ((e.endAngle - e.startAngle) % TAU + TAU) % TAU; if (!sweep) sweep = TAU;
-        poly(curves, m, arcFlat(e.center.x, e.center.y, e.radius, e.startAngle, sweep));
+        poly(curves, m, arcFlat(e.center.x, e.center.y, e.radius, e.startAngle, sweep), true);
         break;
       }
-      case 'CIRCLE': poly(curves, m, arcFlat(e.center.x, e.center.y, e.radius, 0, TAU)); point(m, e.center.x, e.center.y); break;
+      case 'CIRCLE': poly(curves, m, arcFlat(e.center.x, e.center.y, e.radius, 0, TAU), true); point(m, e.center.x, e.center.y); break;
       case 'ELLIPSE': poly(curves, m0, [...ellipsePoints(e.center, e.majorAxis, e.ratio, e.startParam, e.endParam)]); break;
       case 'SPLINE': poly(curves, m0, [...splinePoints(e)]); break;
       case 'POINT': { const p = e.position || e.point || e.location; if (p) point(m0, p.x, p.y); else left.other++; break; }
@@ -126,17 +200,25 @@ export function underlayParts(model, { unitMm = 0, max = MAX_VERTICES } = {}) {
           const sub = mul(im, local);
           for (const be of b.entities || []) walk(be, sub, layer, depth + 1);
         }
-        left.text += (e.attribs || []).filter((a) => !(a.flags & 1)).length;
+        const shown = (e.attribs || []).filter((a) => !(a.flags & 1));
+        if (!aside) left.text += shown.length;
+        for (const a of shown) { cur = !a.layer || a.layer === '0' ? layer : a.layer; lineText(a.extrusion && a.extrusion.z < -0.5 ? mul(m0, [-1, 0, 0, 1, 0, 0]) : m0, a); }
         break;
       }
-      case 'TEXT': case 'MTEXT': case 'ATTRIB': case 'MULTILEADER': left.text++; break;
-      case 'HATCH': left.hatch++; break;
+      case 'TEXT': case 'ATTRIB': if (!aside) left.text++; lineText(m, e); break;
+      case 'MTEXT': if (!aside) left.text++; paragraph(m0, e); break;
+      case 'MULTILEADER': left.text++; break;
+      case 'HATCH': left.hatch++; fill(m, e); break;
       default:
-        if (/DIMENSION/.test(e.type)) left.dimension++; else left.other++;
+        if (/DIMENSION/.test(e.type)) {
+          left.dimension++;
+          const b = blocks.get(e.block);
+          if (b && !aside && depth < MAX_DEPTH) { aside = true; for (const be of b.entities || []) walk(be, m0, layer, depth + 1); aside = false; }
+        } else if (!aside) left.other++;
     }
   }
   for (const e of ms?.entities || []) walk(e, [1, 0, 0, 1, 0, 0], '', 0);
-  return { unitMm: um, lines, curves, points, cut, left };
+  return { unitMm: um, lines, curves, points, cut, left, detail };
 }
 
 // ------------------------------------------------------------------------------------------------------------ where it goes

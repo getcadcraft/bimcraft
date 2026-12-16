@@ -12,10 +12,13 @@
  *     keeps IfcEditor.snapshot() in memory, so these paste only into the model they came from, in the same tab
  *     (ifc-elements.js). Their names and properties also go to the system clipboard as text (elementText).
  *   - kind 'element' (one element as text only) is what builds before 0.4 wrote; it is still read, and says so.
+ *   - drawn walls, doors, windows, floors, ceilings, columns and beams are copied as a *drawn clip* (kind 'drawn', MW.813):
+ *     their specs, level names and heights, wall types and materials, families and styles, so another model makes them
+ *     again (drawn-clip.js). `data` is checked field by field by validateDrawn.
  * The clip lives in memory and in localStorage "bimcraft.clipboard" (another tab can paste); everything read back from
  * storage goes through validateClip — it is untrusted input like a file.
  *
- *   placementClip(p, ctx)  elementClip(p, ctx)  elementsClip(list, ctx)  validateClip(obj)  readClip(storage)  writeClip(storage, clip)
+ *   placementClip(p, ctx)  elementClip(p, ctx)  elementsClip(list, ctx)  drawnClip(data, ctx)  validateDrawn(data)  validateClip(obj)  readClip(storage)  writeClip(storage, clip)
  *   libKey(p)  boxFromItem(item)  boxFromEquipment(eq, unitMm)  ghostItem(clip)  besideSpot(clip)  pickStorey(clip, storeys, same)
  *   pasteMove(clip, at)  an elements clip → IfcEditor.pasteElements opts { dx, dy, rot (the turn BY), about }
  *   elementText(p)   the text Copy puts on the system clipboard for any element (IfcModel.properties() shape)
@@ -95,6 +98,111 @@ export function elementsClip(list, ctx = {}) {
   };
 }
 
+// ---------------------------------------------------------------------------------------------------- drawn elements (MW.813)
+export const DRAWN_MAX = Object.freeze({ elements: 5000, levels: 500, families: 100, styles: 200, types: 500, materials: 2000, text: 4000, list: 500, keys: 80, depth: 8, mm: 1e7 });
+const DRAWN_LISTS = ['walls', 'hosted', 'loose', 'niches', 'columns', 'beams', 'floors', 'ceilings', 'wallOpenings'];
+
+export function drawnClip(data, ctx = {}) {
+  return {
+    format: CLIP_FORMAT, version: CLIP_VERSION, kind: 'drawn',
+    copiedAt: ctx.now || new Date().toISOString(),
+    model: cut(ctx.model, MAX.model), file: cut(ctx.file, MAX.file),
+    count: drawnCount(data), data,
+  };
+}
+/** How many elements a drawn clip holds (wall openings and niches are parts of their wall: not counted). */
+export function drawnCount(d) {
+  return ['walls', 'hosted', 'loose', 'columns', 'beams', 'floors', 'ceilings'].reduce((s, k) => s + (d?.[k]?.length || 0), 0);
+}
+
+/** Plain JSON only: finite numbers, held strings, held lists and objects, no prototype names. Anything else → undefined. */
+function plain(v, depth = 0) {
+  if (v === null || typeof v === 'boolean') return v;
+  if (typeof v === 'number') return Number.isFinite(v) && Math.abs(v) <= 1e12 ? v : undefined;
+  if (typeof v === 'string') return v.length <= DRAWN_MAX.text ? v : undefined;
+  if (depth >= DRAWN_MAX.depth || typeof v !== 'object') return undefined;
+  if (Array.isArray(v)) {
+    if (v.length > DRAWN_MAX.list) return undefined;
+    const out = v.map((x) => plain(x, depth + 1));
+    return out.some((x) => x === undefined) ? undefined : out;
+  }
+  const keys = Object.keys(v);
+  if (keys.length > DRAWN_MAX.keys) return undefined;
+  const out = {};
+  for (const k of keys) {
+    if (k === '__proto__' || k === 'constructor' || k === 'prototype') return undefined;
+    if (v[k] === undefined) continue;
+    const x = plain(v[k], depth + 1);
+    if (x === undefined) return undefined;
+    out[k] = x;
+  }
+  return out;
+}
+
+const mm = (v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= DRAWN_MAX.mm;
+const size = (v) => mm(v) && v > 0;
+const txt = (v) => typeof v === 'string' && v.length <= 200;
+const point = (p) => Array.isArray(p) && p.length === 2 && p.every(mm);
+const obj0 = (v) => v === null || v === undefined || (typeof v === 'object' && !Array.isArray(v));
+const lvl = (x, n) => Number.isInteger(x.lv) && x.lv >= 0 && x.lv < n;
+const upOk = (x) => Number.isInteger(x.up) && x.up >= 0 && x.up <= DRAWN_MAX.levels;
+const openingOk = (o) => txt(o.guid) && txt(o.wallGuid) && txt(o.typeKey) && (o.kind === 'door' || o.kind === 'window') && mm(o.offset) && size(o.width) && size(o.height) && mm(o.sill) && obj0(o.values) && obj0(o.instance) && obj0(o.detail);
+/** What each kind of spec must say for the maker (element-specs.js) to be handed it. */
+const DRAWN_ROW = {
+  walls: (x) => txt(x.guid) && point(x.a) && point(x.b) && txt(x.typeKey) && mm(x.baseOffset) && mm(x.topOffset) && mm(x.height) && upOk(x) && (x.bulge === undefined || mm(x.bulge)) && obj0(x.half) && obj0(x.shape) && obj0(x.stack),
+  hosted: (o) => openingOk(o),
+  loose: (o) => openingOk(o) && !!o.hostLine && point(o.hostLine.a) && point(o.hostLine.b) && mm(o.hostLine.t),
+  niches: (x) => txt(x.wallGuid) && mm(x.offset) && size(x.width) && size(x.height) && mm(x.sill) && mm(x.depth),
+  columns: (x) => txt(x.guid) && point(x.at) && txt(x.shape) && mm(x.width) && mm(x.depth) && mm(x.topOffset) && mm(x.height) && mm(x.h) && mm(x.baseOffset) && upOk(x),
+  beams: (x) => txt(x.guid) && point(x.a) && point(x.b) && txt(x.shape) && mm(x.width) && mm(x.depth) && mm(x.topOffset) && mm(x.height) && mm(x.top) && upOk(x) && (x.bulge === undefined || mm(x.bulge)),
+  floors: (x) => txt(x.guid) && point(x.seed) && mm(x.thickness) && mm(x.offset) && obj0(x.frame),
+  ceilings: (x) => txt(x.guid) && point(x.seed) && mm(x.height) && mm(x.thickness) && (x.points === null || x.points === undefined || (Array.isArray(x.points) && x.points.every(point))),
+  wallOpenings: (x) => txt(x.guid) && txt(x.wallGuid) && mm(x.offset) && size(x.width) && size(x.height) && mm(x.sill) && obj0(x.head) && obj0(x.reveal) && obj0(x.lintel),
+};
+
+/** The `data` of a drawn clip, checked → a clean copy, or null. */
+export function validateDrawn(d) {
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
+  const levels = d.levels;
+  if (!Array.isArray(levels) || !levels.length || levels.length > DRAWN_MAX.levels) return null;
+  const out = { levels: [], walls: [], hosted: [], loose: [], niches: [], columns: [], beams: [], floors: [], ceilings: [], wallOpenings: [], pack: null, families: [], styles: [] };
+  for (const l of levels) {
+    if (!l || typeof l !== 'object' || !txt(l.name) || !mm(l.elevation) || !Number.isInteger(l.step) || l.step < 0 || l.step >= DRAWN_MAX.levels) return null;
+    out.levels.push({ name: l.name, elevation: l.elevation, step: l.step });
+  }
+  let total = 0;
+  for (const key of DRAWN_LISTS) {
+    const list = d[key];
+    if (!Array.isArray(list)) return null;
+    total += list.length;
+    if (total > DRAWN_MAX.elements) return null;
+    for (const raw of list) {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+      // a row has a few dozen fields: plain() at depth 1 holds every one of them
+      const x = plain(raw, 1);
+      if (!x || !lvl(x, levels.length) || !DRAWN_ROW[key](x)) return null;
+      out[key].push(x);
+    }
+  }
+  if (!drawnCount(out)) return null;
+  if (Array.isArray(d.stacks) && d.stacks.length && d.stacks.length <= 100) out.stacks = JSON.parse(JSON.stringify(d.stacks));   // MW.823: cleaned again (cleanStackType) at the paste
+  if (d.pack !== null && d.pack !== undefined) {   // the type pack's own check (type-pack.js readTypePack) runs again when it is pasted
+    let text;
+    try { text = JSON.stringify(d.pack); } catch (e) { return null; }
+    if (typeof d.pack !== 'object' || Array.isArray(d.pack) || text.length > 4 * 1024 * 1024) return null;
+    out.pack = JSON.parse(text);
+  }
+  for (const [key, max] of [['families', DRAWN_MAX.families], ['styles', DRAWN_MAX.styles]]) {
+    const list = d[key];
+    if (!Array.isArray(list) || list.length > max || !list.every((x) => x && typeof x === 'object' && !Array.isArray(x))) return null;
+    let text;
+    try { text = JSON.stringify(list); } catch (e) { return null; }
+    if (text.length > 2 * 1024 * 1024) return null;
+    out[key] = JSON.parse(text);   // families are read by family-model.js readFamily, styles by cleanStyle, at the paste
+  }
+  return out;
+}
+
 /**
  * Where an elements clip goes: `at` = { x, y, rot } from the placing bar / ghost / wall snap (rot = the turn the ghost
  * shows, in model axes, as for a library item). The snapshot is still turned clip.rot, so it is turned BY the
@@ -118,7 +226,7 @@ export function validateClip(obj) {
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return { ok: false, clip: null, errors: ['not a clip'], notes };   // i18n-ignore: error code, like 'format' and 'version' below
   if (obj.format !== CLIP_FORMAT) bad('format');
   if (obj.version !== CLIP_VERSION) bad('version');
-  if (obj.kind !== 'placement' && obj.kind !== 'element' && obj.kind !== 'elements') bad('kind');
+  if (obj.kind !== 'placement' && obj.kind !== 'element' && obj.kind !== 'elements' && obj.kind !== 'drawn') bad('kind');
   const str = (k, max, re = null) => {
     const v = obj[k];
     if (typeof v !== 'string' || v.length > max || (re && !re.test(v))) { bad(k); return ''; }
@@ -129,6 +237,12 @@ export function validateClip(obj) {
   out.copiedAt = str('copiedAt', 40, /^\d{4}-\d\d-\d\dT[\d:.]+Z$/);
   out.model = str('model', MAX.model, /^[A-Za-z0-9-]*$/);
   out.file = str('file', MAX.file);
+  if (obj.kind === 'drawn') {
+    const data = validateDrawn(obj.data);
+    if (!data) bad('data'); else { out.data = data; out.count = drawnCount(data); }
+    const ok = errors.length === 0;
+    return { ok, clip: ok ? out : null, errors, notes };
+  }
   if (!Number.isInteger(obj.id) || obj.id <= 0) bad('id'); else out.id = obj.id;
   out.name = str('name', MAX.name);
   const place = () => {

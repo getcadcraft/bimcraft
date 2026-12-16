@@ -52,7 +52,8 @@ import { stairErrorKey, STAIR_KINDS, STAIR_DEFAULTS, STAIR_LIMITS, stairLayout, 
 import { rules, onRules } from './rules-hook.js';   // 0.8 REG.1: the building regulations an add-on says are in force (none without one)
 import { HALF_DEFAULTS, readCaps, changeHalfWall } from './half-walls.js';   // 0.12.1 DOME.21
 import { RAIL_DEFAULTS, railingParts, readRailings, placeRailing, changeRailing, removeRailings } from './res-railing.js';
-import { placeFenceParts, readFenceSets } from './fence-bim.js';
+import { placeFenceParts, readFenceSets, radiusThrough } from './fence-bim.js';
+import { mountSectionJogGrips } from './section-jog-grips-ui.js';   // MW.491
 import { mountFenceGrips } from './fence-grips-ui.js';   // MW.377   // 0.10 SU.1814b (written by bim-part-link-10); 0.11 su-finish-11: the Fence kind places one element per part (placeFenceParts) with a Library fence type
 import { libraryTypes, loadLibraryType, typeFromFile, typeFromItem as fenceTypeFromItem } from './fence/index.js';   // 0.11 SU.1814b: the Library picker's data (lib/fence)
 import { RULES as STEEL_RULES } from './steelstair/steelstair.js';
@@ -113,7 +114,7 @@ export const creditsSchedule = (items, t) => ({ ref: 'credits', title: t('res.sh
 
 export function mountRes(modelUi) {
   if (!modelUi?.extend) return null;
-  const R = { planes: [], plane: { pitch: Math.atan(4 / 12) / D2R, base: null, pts: null, at: null }, founds: [], found: { kind: 'slab', hover: null }, stairs: [], stair: { ...STAIR_DEFAULTS, start: null, at: null, rule: 'us-ibc-2021', treadType: 'folded' }, rails: [], caps: [], rail: { kind: 'guard', height: RAIL_DEFAULTS.height, thickness: HALF_DEFAULTS.thickness, cap: HALF_DEFAULTS.cap, bounds: HALF_DEFAULTS.bounds, pts: null, at: null, style: 'panel', item: null, types: null, path: 'line', bulges: null, through: null }, frames: [], frame: { ...FRAME_DEFAULTS, show: true, see: false, hover: null }, terrain: null, pads: [], hards: [], regions: [], trees: [], plantings: [], tr: { region: { ...REGION_DEFAULTS, pts: null, at: null }, spots: [], z: 0, unit: 'ft', tinReady: false, fin: null, finKey: null, contours: null, pad: { ...PAD_DEFAULTS }, hard: { kind: 'walk', pts: null, at: null } }, devs: [], el: { kind: 'socket.double', circuit: '', height: null, at: null, link: null }, secs: [], sec: { a: null, at: null, pts: null }, elv: { a: null, at: null }, sheets: null, counters: [], counter: { overhang: COUNTER_DEFAULTS.overhang, thickness: COUNTER_DEFAULTS.thickness, hover: null }, cabinets: [] };
+  const R = { planes: [], plane: { pitch: Math.atan(4 / 12) / D2R, base: null, pts: null, at: null }, founds: [], found: { kind: 'slab', hover: null }, stairs: [], stair: { ...STAIR_DEFAULTS, start: null, at: null, rule: 'us-ibc-2021', treadType: 'folded' }, rails: [], caps: [], rail: { kind: 'guard', height: RAIL_DEFAULTS.height, thickness: HALF_DEFAULTS.thickness, cap: HALF_DEFAULTS.cap, bounds: HALF_DEFAULTS.bounds, pts: null, at: null, style: 'panel', item: null, types: null, type: null, typeKey: '', typeRows: null, path: 'line', bulges: null, through: null }, frames: [], frame: { ...FRAME_DEFAULTS, show: true, see: false, hover: null }, terrain: null, pads: [], hards: [], regions: [], trees: [], plantings: [], tr: { region: { ...REGION_DEFAULTS, pts: null, at: null }, spots: [], z: 0, unit: 'ft', tinReady: false, fin: null, finKey: null, contours: null, pad: { ...PAD_DEFAULTS }, hard: { kind: 'walk', pts: null, at: null } }, devs: [], el: { kind: 'socket.double', circuit: '', height: null, at: null, link: null }, secs: [], sec: { a: null, at: null, pts: null }, elv: { a: null, at: null }, sheets: null, counters: [], counter: { overhang: COUNTER_DEFAULTS.overhang, thickness: COUNTER_DEFAULTS.thickness, hover: null }, cabinets: [] };
   let A = null;   // the plan's API (model-ui.js extend)
   let tjiBar = null;   // GH.3-E: refreshes the Framing tool's TJI table row
   const t = (k, v) => (A ? A.t(k, v) : tI18n(k, v));
@@ -129,7 +130,7 @@ export function mountRes(modelUi) {
     return snapPoint(p, { walls, points: pts }, { tol: A.pv().pxToMm(12), from, ortho: !!e?.shiftKey, round: from ? A.round() : 0 });
   }
 
-  const { stairSpecAt, packStair, stairScene, bandOf, stairOverlay, fillFenceTypes, useFenceType, finishRailing, regsTag, stairProps, railProps } = mountRsuStairs({
+  const { stairSpecAt, packStair, stairScene, bandOf, stairOverlay, fillFenceTypes, useFenceType, finishRailing, regsTag, stairProps, railProps, fillRailTypes, useRailType, pickRailType, railTypeFromFile } = mountRsuStairs({
     R, t, stairKindName, L, levelGuid, snap,
     get A() { return A; },
     get CUT() { return CUT; },
@@ -160,7 +161,7 @@ export function mountRes(modelUi) {
   });   // 0.14 MW.368
   const { brushMove, brushClick, brushOverlay, brushEscape, brushReset, brushDown, brushDrag, brushUp } = mountRsuTerrainBrush({ R, t, L, writer, ensureTin, toWorld, get A() { return A; } });   // 0.14 MW.290: Shape with a brush
   const { bindRows, again } = mountRsuOptions({
-    R, t, L, fillFenceTypes, useFenceType, frameAllWalls, applyFrameVis, loadTjiFile, makeFromSpots, groundFromFile, exportLandXml,
+    R, t, L, fillFenceTypes, useFenceType, fillRailTypes, useRailType, pickRailType, railTypeFromFile, frameAllWalls, applyFrameVis, loadTjiFile, makeFromSpots, groundFromFile, exportLandXml,
     get A() { return A; },
     get tjiBar() { return tjiBar; }, set tjiBar(v) { tjiBar = v; },
   });
@@ -225,7 +226,7 @@ export function mountRes(modelUi) {
     const np = pts.length > 2 ? normalizePoints(pts) : null;
     A.commit(placeSectionLine({ level: levelGuid(), a: pts[0], b: np ? np[np.length - 1] : pts[pts.length - 1], ...(np && np.length > 2 ? { points: np } : {}) }), { label: t('res.sec.line'), verb: t('model.verb.placed') });
   }
-  const { sectionScene, sectionOverlay, sectionProps, paperNow, makeSet, setOpts, setInput, openSheets } = mountRsuSheets({
+  const { sectionScene, sectionOverlay, sectionProps, paperNow, makeSet, makeSetAsync, setOpts, setInput, openSheets } = mountRsuSheets({
     R, t, L, writer, bandOf, groundLevel, creditsSchedule,
     get A() { return A; },
     get PAPER_KEY() { return PAPER_KEY; },
@@ -237,10 +238,25 @@ export function mountRes(modelUi) {
   const ext = {
     tools: ['roofplane', 'foundation', 'countertop', 'stair', 'railing', 'framing', 'terrain', 'pad', 'paving', 'region', 'tree', 'planting', 'brush', 'section', 'elevation', 'electrical', 'ellink'],
     hint: (name) => (name === 'stair' && R.stair.kind === 'spiral' ? 'comforts.hint.spiral' : name === 'stair' && R.stair.kind === 'curved' ? 'res.hint.curved' : 'res.hint.' + name),   // 0.6 round 2: the spiral stair's own
-    typed: () => false,
+    typed: (name, text) => {   // MW.377: a radius typed while a fence arc is drawn
+      if (name !== 'railing' || R.rail.kind !== 'fence' || R.rail.path !== 'arc' || !R.rail.pts?.length) return false;
+      const r = parseLen(text, A.units());
+      if (!(r > 0)) { A.host.status(t('model.err.typed'), true); return false; }
+      R.rail.radius = r; R.rail.through = null; R.rail.end = null;
+      A.host.status(t('fence.status.radius', { r: fmtLen(r, A.units()) }));
+      return true;
+    },
     classes: /^Ifc(Roof|Slab|ElementAssembly|Footing|Wall|Furniture|FurnishingElement|Stair|StairFlight|Railing|Member|Beam|GeographicElement|Annotation|Outlet|SwitchingDevice|LightFixture|Sensor|JunctionBox|ElectricDistributionBoard|FlowTerminal|FlowController|FlowFitting)$/,
     /** 0.6 DF.19 (views-ui.js): what a sheet can show, and the set's paper / title-block options. */
     sheetInput: () => setInput(), sheetOpts: () => setOpts(paperNow()),
+    /** MW.888: the sheets of an issue (your own sheets, in the issue's order) as the model is now, as one PDF → { bytes | null, sheets } */
+    async issueSheetsPdf(ids) {
+      if (!A.ed()) return null;
+      try { await window.bimcraftPicture?.prepareSheet?.(); } catch (e) { /* the sheets go on without pictures */ }
+      A.prepareWorkspace();
+      const made = (await makeSetAsync(paperNow(), { own: true })) || [], byId = new Map(made.map((sh) => [sh.id, sh])), list = ids.map((id) => byId.get(id)).filter(Boolean);
+      return { bytes: list.length ? setPdf(printSheets(list), { paper: paperNow(), title: String(A.host.fileName?.() || 'model').replace(/\.ifc$/i, ''), outline: true }) : null, sheets: list.length };
+    },
     /** 0.10 BK.49 (bk-r3-checks-10, asbuilt.js): the drawing set as it is now, as one PDF, for the handover package's as-built drawings. → { bytes, sheets } | null */
     /** `o.titleBlock`: the project's title block for the set's strip (withProject). `o.paper` (SC.7, the export set's entry below): a paper asked for by the caller instead of the one last chosen in the Sheets dialog; `list` = what is on each page. */
     setPdfBytes(o = {}) { if (!A.ed()) return null; if (!A.S.data) A.prepareWorkspace(); if (!A.S.data) return null; const paper = PAPERS[o && o.paper] ? o.paper : paperNow(); const set = makeSet(paper, (o && o.titleBlock) || null); if (!set.length) return null; return { bytes: setPdf(printSheets(set), { paper, title: String(A.host.fileName?.() || 'model').replace(/\.ifc$/i, '') }), sheets: set.length, list: set.map((sh) => ({ id: sh.number, number: sh.number, title: sh.title, scale: sh.scale || (sh.views || []).map((v) => v.scale).filter(Boolean)[0] || '', revision: '', paper, block: !!(o && o.titleBlock) })) }; },
@@ -342,7 +358,7 @@ export function mountRes(modelUi) {
       if (A.S.tool === 'foundation') R.found.hover = foundHover(p);
       if (A.S.tool === 'countertop') R.counter.hover = counterHover(p);
       if (A.S.tool === 'stair') { R.stair.at = snap(p, e, R.stair.mid ? [R.stair.mid] : R.stair.start ? [R.stair.start] : []); R.stair.spec = stairSpecAt(p, e); }
-      if (A.S.tool === 'railing') R.rail.at = snap(p, e, R.rail.pts || []);
+      if (A.S.tool === 'railing') { R.rail.at = snap(p, e, R.rail.pts || []); R.rail.side = p; }
       if (A.S.tool === 'framing') R.frame.hover = frameHostAt(p);
       if (A.S.tool === 'terrain') R.tr.at = p;
       if (A.S.tool === 'section') R.sec.at = snap(p, e, R.sec.a ? [R.sec.a] : []);
@@ -448,10 +464,23 @@ export function mountRes(modelUi) {
         return;
       }
       if (A.S.tool === 'railing') {
+        if (document.activeElement?.matches?.('[data-res-flradius]')) document.activeElement.blur();   // MW.377: Enter then finishes the fence, not the field
         const pts = R.rail.pts || (R.rail.pts = []);
         const q = snap(p, e, pts).p;
         if (pts.length && Math.hypot(q[0] - pts[pts.length - 1][0], q[1] - pts[pts.length - 1][1]) < 1) return;
         const fenceArc = R.rail.kind === 'fence' && R.rail.path === 'arc' && pts.length > 0;   // MW.377: an arc by three points: the start, a point it passes through, the end
+        const radius = R.rail.radius || R.rail.fixed;   // typed while drawing, or the Radius field
+        if (fenceArc && radius) {   // MW.377: a typed radius: the end, then the side the arc bulges to
+          const a = pts[pts.length - 1];
+          if (!R.rail.end) {
+            if (!radiusThrough(a, q, radius, q)) { A.host.status(t('fence.err.radius', { min: fmtLen(Math.hypot(q[0] - a[0], q[1] - a[1]) / 2, A.units()) }), true); return; }
+            R.rail.end = q; return;
+          }
+          const rl = R.rail.bulges || (R.rail.bulges = []);
+          rl[pts.length - 1] = bulgeThrough(a, radiusThrough(a, R.rail.end, radius, p), R.rail.end);
+          pts.push(R.rail.end); R.rail.end = null; R.rail.radius = null; R.rail.through = null;
+          return;
+        }
         if (fenceArc && !R.rail.through) { R.rail.through = q; return; }
         const bl = R.rail.bulges || (R.rail.bulges = []);
         if (pts.length) bl[pts.length - 1] = fenceArc ? bulgeThrough(pts[pts.length - 1], R.rail.through, q) : 0;
@@ -471,7 +500,7 @@ export function mountRes(modelUi) {
       if (PL.plantingEscape()) return true;
       if (R.plane.pts) { R.plane.pts = null; return true; }
       if (R.stair.start) { R.stair.start = null; R.stair.mid = null; R.stair.spec = null; return true; }
-      if (R.rail.pts) { R.rail.pts = null; R.rail.bulges = null; R.rail.through = null; return true; }
+      if (R.rail.pts) { R.rail.pts = null; R.rail.bulges = null; R.rail.through = null; R.rail.radius = null; R.rail.end = null; return true; }
       if (R.tr.hard.pts) { R.tr.hard.pts = null; return true; }
       if (R.sec.a) { R.sec.a = null; R.sec.pts = null; return true; }
       if (R.elv.a) { R.elv.a = null; return true; }
@@ -489,7 +518,8 @@ export function mountRes(modelUi) {
       if (e.key === 'Enter' && A.S.tool === 'ellink') { const g = R.el.link; endLink(); const d = R.devs.find((x) => x.guid === g); if (d) A.host.select([A.kb() + d.id]); return true; }
       return false;
     },
-    toolChanged(name) { brushReset(name); PL.plantingReset(name); if (name === 'terrain' || name === 'pad' || name === 'paving' || name === 'region') ensureTin().catch(() => {}); R.tr.hard.pts = null; R.tr.region.pts = null; R.tr.padHover = null; R.plane.pts = null; R.plane.at = null; R.found.hover = null; R.counter.hover = null; R.stair.start = null; R.stair.mid = null; R.stair.spec = null; R.rail.pts = null; R.el.at = null; if (name !== 'ellink') R.el.link = null; bindRows(); bindElecRow(); const m = A.root.querySelector('[data-res-tools]'); if (m?.open) m.open = false; },
+    toolChanged(name) { brushReset(name); PL.plantingReset(name); if (name === 'terrain' || name === 'pad' || name === 'paving' || name === 'region') ensureTin().catch(() => {}); R.tr.hard.pts = null; R.tr.region.pts = null; R.tr.padHover = null; R.plane.pts = null; R.plane.at = null; R.found.hover = null; R.counter.hover = null; R.stair.start = null; R.stair.mid = null; R.stair.spec = null; R.rail.pts = null; R.rail.radius = null; R.rail.end = null; R.rail.through = null; R.el.at = null; if (name !== 'ellink') R.el.link = null; bindRows(); bindElecRow(); if (name === 'railing' && (R.rail.kind === 'guard' || R.rail.kind === 'handrail')) fillRailTypes();   // MW.683: asked again each time the tool is taken
+      const m = A.root.querySelector('[data-res-tools]'); if (m?.open) m.open = false; },
     pick(key) {
       const k = A.kb();
       const rp = R.planes.find((x) => k + x.id === key || x.parts.some((p) => k + p === key));
@@ -568,6 +598,7 @@ export function mountRes(modelUi) {
   };
   A = modelUi.extend(ext);
   mountFenceGrips(modelUi, R);   // MW.377: grips on a picked fence
+  mountSectionJogGrips(modelUi, R);   // MW.491: grips at the steps of a picked jogged section line
   // 0.8 GH.3-F (symbols-ui.js): the symbol palette picked an electrical symbol: the Electrical tool takes it, placing is its own click
   A.root.addEventListener('bc-symbol-pick', (e) => { const k = e.detail?.key; if (e.detail?.set !== 'electrical' || !DEVICES[k]) return; R.el.kind = k; R.el.height = null; A.setTool('electrical'); bindElecRow(); A.drawOverlay(); });
   // 0.8 REG.1: the regulations changed (an add-on switched on or off, or its pack): the stairs are checked again and the options row says where the limits come from

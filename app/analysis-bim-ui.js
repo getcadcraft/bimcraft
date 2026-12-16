@@ -20,15 +20,18 @@ import { DYN } from './fem/frame-dyn.js';   // 0.9 SU.1056: response spectrum, t
 import { resultGeometry } from './frame/frame-draw.js';
 import { ModelWriter } from './model-write.js';
 import { structureMode, setStructureMode, structureSet } from './load-bearing.js';   // MW.623
-import { readFrameElements, frameOfElements, readAnalysis, writeAnalysis, sectionsOfElements, analysedLengths } from './analysis-bim.js';
+import { readFrameElements, frameOfElements, readAnalysis, writeAnalysis, sectionsOfElements, analysedLengths, analysedAxes, ANALYSIS_PSET } from './analysis-bim.js';
+import { mountTakedown } from './load-takedown-ui.js';   // MW.573: the gravity load takedown
+import { mountPointDrag } from './analysis-bim-drag.js';   // 0.15 MW.547: point loads dragged along their member
 import { solveFrame } from './frame/frame-solve.js';
 import { KEY_SPAN } from './ifc-model.js';
 import * as B from './study/breakit.js';   // 0.8 EG.31: findings, reserve, Problems (lib/study, copied by tools/study/sync.mjs bimcraft)
 import { frameLive } from './study/live.js';   // 0.8 EG.29: live re-solve
 import { analyticalJson, LOCK_TOL } from './frame/frame-analytical.js';
 import { drawAnalytical } from './analysis-bim-view.js';
-import { readAnalyticalIfc, frameFromFile, settingsFromFile, writeAnalyticalIfc, removeAnalyticalIfc } from './analytical-ifc.js';   // 0.14 MW.388: the analytical model inside the IFC file   // 0.14 MW.388: the analytical model drawn before a run
-import { lengthHooks } from './model-units.js';   // 0.9 GH.3-A: the frame tab's lengths in the display unit
+import { readAnalyticalIfc, frameFromFile, settingsFromFile, writeAnalyticalIfc, removeAnalyticalIfc, readRecordsChoice, putRecordsChoice } from './analytical-ifc.js';   // 0.14 MW.388: the analytical model inside the IFC file   // 0.14 MW.388: the analytical model drawn before a run
+import { op } from './model-ops.js';
+import { lengthHooks, getDisplayUnits, isMetric } from './model-units.js';   // 0.9 GH.3-A: the frame tab's lengths in the display unit
 
 const drawnId = (id) => String(id).replace(/\.\d+$/, '');
 /** Findings point at analytical ids: back to the element's GlobalId (a member split at a crossing is its element), the combination has no element. */
@@ -42,6 +45,7 @@ export function mountAnalysisBim(host) {
   let version = 0;
   let cache = null;          // { version, elements, byGid, settings }
   let group = null;
+  let session = null;        // { editor }: this open model's records were written here from the beams, so the beams stay in use
   const ed = () => host.editor();
   /** What the model holds now (elements read once per version). */
   function state() {
@@ -50,10 +54,42 @@ export function mountAnalysisBim(host) {
     if (cache && cache.version === version && cache.editor === e) return cache;
     const r = readFrameElements(host.W, e.api, e.mid);
     cache = { version, editor: e, elements: r.elements, slabs: r.slabs, walls: r.walls, skipped: r.skipped, byGid: new Map(r.elements.map((x) => [x.gid, x])), byId: new Map(r.elements.map((x) => [x.id, x])), settings: readAnalysis(host.W, e.api, e.mid), ...fileOf(r, e) };
-    if (!cache.settings && cache.file?.hasCases) cache.settings = settingsFromFile(cache.file, defaultAnalysis(t));   // 0.15 MW.634: a file with no beams but its own load cases starts from them
+    if (cache.useRecords) cache.settings = recordsSettings(cache, e);
     return cache;
   }
-  const fileOf = (r, e) => { const f = readAnalyticalIfc(host.W, e.api, e.mid); return { file: r.elements.length ? null : f, fileInfo: infoOf(f) }; };
+  // 0.15 MW.634: with both beams and analytical records the person chooses; the records unless they said otherwise
+  const fileOf = (r, e) => {
+    const f = readAnalyticalIfc(host.W, e.api, e.mid), both = !!f && r.elements.length > 0;
+    const choice = f ? readRecordsChoice(host.W, e.api, e.mid) : { source: '', settings: '' };
+    const source = choice.source || (session?.editor === e ? 'beams' : 'records');
+    const useRecords = !!f && (!r.elements.length || source === 'records');
+    return { file: useRecords ? f : null, fileInfo: infoOf(f), both, useRecords, choice };
+  };
+  /** The settings while working from the records: theirs for the cases and combinations (kept apart from the beams' own, which stay as they were). */
+  function recordsSettings(s, e) {
+    const base = s.settings || defaultAnalysis(t);
+    if (!s.both) return s.settings || (s.file.hasCases ? settingsFromFile(s.file, base) : base);
+    let kept = null;
+    try { kept = s.choice.settings ? cleanAnalysis(JSON.parse(s.choice.settings)) : null; } catch { kept = null; }
+    if (kept) return { ...base, cases: kept.cases, combos: kept.combos };
+    return s.file.hasCases ? settingsFromFile(s.file, base) : base;
+  }
+  /** "Which to analyse", shown when the file has beams and records. */
+  function sourceRow(s) {
+    if (!s?.both) return null;
+    const select = el('select', { className: 'select-cc fa-select', 'data-am-source': '' },
+      el('option', { value: 'records' }, t('frame.ui.src-records')), el('option', { value: 'beams' }, t('frame.ui.src-beams')));
+    select.value = s.useRecords ? 'records' : 'beams';
+    select.addEventListener('change', () => {
+      const e = ed();
+      if (!e) return;
+      const source = select.value;
+      try { e.modelChange(op((w) => { putRecordsChoice(w, { source, settings: s.choice.settings }); return { id: 0, ids: [], made: new Map() }; }), { label: t('frame.ui.src-undo'), verb: null }); }
+      catch (err) { host.status(err.key ? t(err.key) : err.message, true); return; }
+      version++; cache = null; host.afterEdit(); panel.modelChanged(); render();
+    });
+    return el('div', { className: 'fa-block', 'data-am-both': '' }, el('label', { className: 'fa-field' }, el('span', {}, t('frame.ui.src-label')), select), el('p', { className: 'bc-muted' }, t('frame.ui.src-about')));
+  }
   const infoOf = (f) => (f ? { nodes: f.model.nodes.length, members: f.model.members.length, supports: f.model.supports.length, plates: f.surfaceMembers, cases: f.hasCases ? f.model.cases.length : 0, combos: f.hasCases ? f.model.combos.length : 0, loads: f.loadsRead, leftOut: f.leftOut.length, ours: f.ours } : null);
   // MW.623: "Load-bearing members only" (kept in the file as the view-structure key analysis:frame: hide = only what carries load)
   const LB_KEY = 'analysis:frame';
@@ -77,7 +113,7 @@ export function mountAnalysisBim(host) {
   /** The analytical model: made from the beams, columns and braces, or (a file with none of its own) from the analytical records it holds. */
   function makeFrame(s) {
     const settings = s.settings || defaultAnalysis(t);
-    if (!s.elements.length && s.file) return frameFromFile(s.file, settings, { name: host.fileName() });
+    if (s.useRecords) return frameFromFile(s.file, settings, { name: host.fileName() });
     return frameOfElements(lbFiltered(s.elements), settings, { name: host.fileName(), slabs: s.slabs, walls: s.walls });
   }
   function hide() {
@@ -136,8 +172,22 @@ export function mountAnalysisBim(host) {
   function saveAnalysis(label, next) {
     const e = ed();
     if (!e) return null;
-    const clean = cleanAnalysis(next);
-    try { e.modelChange(writeAnalysis(JSON.stringify(clean)), { label, verb: null }); }
+    const s = state(), clean = cleanAnalysis(next);
+    let change = writeAnalysis(JSON.stringify(clean));
+    if (s?.both) {
+      // from the records: the cases and combinations go to their own place and the beams' stay as they were. From the beams:
+      // loads changed after the records were written mean the beams are what this file is worked from now.
+      const own = s.useRecords ? readAnalysis(host.W, e.api, e.mid) || defaultAnalysis(t) : clean;
+      const json = JSON.stringify(cleanAnalysis({ ...clean, cases: own.cases, combos: own.combos }));
+      const kept = s.useRecords ? JSON.stringify({ cases: clean.cases, combos: clean.combos }) : s.choice.settings;
+      change = op((w) => {
+        const proj = w.api.GetLineIDsWithType(w.mid, w.W.IFCPROJECT).get(0);
+        w.upsertPset(proj, ANALYSIS_PSET, [['Settings', 'IFCTEXT', json]]);
+        putRecordsChoice(w, { source: s.useRecords ? 'records' : 'beams', settings: kept });
+        return { id: proj, ids: [proj], made: new Map() };
+      });
+    }
+    try { e.modelChange(change, { label, verb: null }); }
     catch (err) { host.status(err.key ? t(err.key) : err.message, true); return null; }
     version++;
     host.afterEdit();
@@ -181,7 +231,7 @@ export function mountAnalysisBim(host) {
       // the IFC records: what the file holds, writing them into the open model (one undo step), taking them out
       ifc: {
         info: () => { const s = state(); return s ? { ...(s.fileInfo || {}), has: !!s.fileInfo, fromFile: !!s.file } : null; },
-        write: () => { const e = ed(); if (!e) return false; try { e.modelChange(writeAnalyticalIfc(amBuild()), { label: t('frame.ui.am-undo-ifc'), verb: null }); } catch (err) { host.status(err.key ? t(err.key) : err.message, true); return false; } version++; host.afterEdit(); return true; },
+        write: () => { const e = ed(); if (!e) return false; try { e.modelChange(writeAnalyticalIfc(amBuild()), { label: t('frame.ui.am-undo-ifc'), verb: null }); session = { editor: e }; } catch (err) { host.status(err.key ? t(err.key) : err.message, true); return false; } version++; host.afterEdit(); return true; },
         remove: () => { const e = ed(); if (!e) return false; try { e.modelChange(removeAnalyticalIfc(), { label: t('frame.ui.am-undo-ifc-remove'), verb: null }); } catch (err) { host.status(err.message, true); return false; } version++; host.afterEdit(); return true; },
       },
     },   // 0.14 MW.388
@@ -196,10 +246,40 @@ export function mountAnalysisBim(host) {
     len: lengthHooks(),   // 0.9 GH.3-A: load positions, points, deflections, floor heights and drifts in the display unit (DetailCraft keeps mm)
   });
   if (typeof window !== 'undefined') window.addEventListener('bimcraft-units', () => render());
+  // 0.15 MW.547: a handle per point load on the beams, columns and braces (not on members read from analytical records)
+  const lengths = lengthHooks();
+  function pointHandles() {
+    const s = state();
+    if (!s || s.useRecords) return [];
+    const loads = panel.pointLoads();
+    if (!loads.length) return [];
+    const leave = new Set(s.settings?.leave || []);
+    s.axes ||= analysedAxes(lbFiltered(s.elements).filter((x) => !leave.has(x.gid)), s.settings?.locks || []);
+    const o = host.place([0, 0, 0]);
+    const scene = (dir, sign) => { const k = ['X', 'Y', 'Z'].indexOf(dir); if (k < 0) return null; const d = host.place([0, 1, 2].map((i) => (i === k ? sign * 1000 : 0))).map((c, i) => c - o[i]); const n = Math.hypot(...d); return d.map((c) => c / n); };
+    return loads.flatMap((l) => {
+      const ends = s.axes.get(l.member), L = panel.lengthOf(l.member);
+      if (!ends || !(L > 0)) return [];
+      return [{ ...l, L, a: Math.max(0, Math.min(L, l.a)), stored: l.a, f: scene(l.dir, Math.sign(l.P || 1)), name: s.byGid.get(l.member)?.name || l.member, w0: host.place(ends[0]), w1: host.place(ends[1]) }];
+    });
+  }
+  const drag = mountPointDrag({
+    viewer: () => host.viewer(), shown: () => !!ed() && host.shown(), loads: pointHandles,
+    commit: (l, a) => panel.movePoint(l, a), atText: (a) => panel.atText(a), lenText: (mm) => lengths.text(mm), metric: () => isMetric(getDisplayUnits()), status: (text) => host.status(text),
+  });
+  // the Analysis tab left or opened again: the handles go and come back
+  if (typeof MutationObserver !== 'undefined') new MutationObserver(() => drag.refresh()).observe(host.pane.closest?.('[data-rpane]') || host.pane, { attributes: true, attributeFilter: ['hidden'] });
+  // MW.573: which support carries which part of each floor, and what arrives at each footing
+  const takedown = mountTakedown({
+    editor: ed, W: host.W, shown: () => host.shown(), rerender: () => render(), status: host.status, download: host.download, fileName: () => host.fileName(),
+    afterEdit: () => { version++; cache = null; host.afterEdit(); panel.modelChanged(); render(); },
+    frame: () => { const s = state(); return s ? { analysis: s.settings || defaultAnalysis(t), elements: s.elements, concreteFloors: (s.slabs || []).length > 0, fromRecords: !!s.useRecords } : null; },
+  });
   function render() {
-    if (!host.shown()) return;
+    if (!host.shown()) { drag.refresh(); return; }
     if (!ed()) { host.pane.replaceChildren(el('p', { className: 'bc-muted' }, t('frame.ui.needs-ifc'))); return; }
-    host.pane.replaceChildren(lbRow(), ...panel.panel());
+    host.pane.replaceChildren(...[sourceRow(state()), lbRow()].filter(Boolean), ...panel.panel(), takedown.block());
+    drag.refresh();
   }
   return {
     panel, render,
@@ -238,7 +318,7 @@ export function mountAnalysisBim(host) {
       return frame.model && frame.model.members.length ? frame.model : null;
     },
     /** After every edit, undo, rebuild or new model: results go stale, elements are read again. */
-    changed() { version++; cache = null; panel.modelChanged(); render(); },
+    changed() { version++; cache = null; takedown.changed(); panel.modelChanged(); render(); },
     picked() { render(); },
   };
 }

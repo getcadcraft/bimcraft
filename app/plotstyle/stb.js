@@ -19,14 +19,15 @@
  *   writeTable(table) → Promise<Uint8Array> (.ctb or .stb by the table's kind) · readStb(bytes) → { ok, table } | { ok: false, error }
  *   readTableBytes(bytes) → colour or named (the one entry the Import button uses)
  *
- * FILES. As in ctb.js, no file written by another program was available, so the layout is the commonly published one and nothing is
- * checked against a real file. This writer and reader agree with each other and with ctb.js; a real file may differ in the fields listed
- * in ctb.js. What is written, so a person can check it against their own program: a short text header, a zlib text body with
- * `description`, `lineweight_table`, and `aci_table` (colour) or `plot_style` (named) blocks, each pen with name, color (an explicit
- * colour as 0xC2RRGGBB, the object's own colour as 0xC3FFFFFF), screen, lineweight (index into the table), end_style, join_style.
- * A gray pen is written as the gray of its colour; a linetype and a fill style are not written (the object's own). docs/community-tests/DC.14-HAND.md.
+ * FILES (0.13: laid out as AutoCAD 2027's own .ctb/.stb, which were compared field by field; see ctb.js). Header
+ * `PIAFILEVERSION_2.0,CTBVER1|STBVER1,compress\r\npmzlibcodec` + Adler-32 of the compressed body, body length, compressed length
+ * (little-endian), then a zlib text body: `description`, `aci_table` (colour tables: the 255 names only), `plot_style` (the pens:
+ * 255 for a colour table, the styles for a named one), `custom_lineweight_table`. Each pen: color (−1 = the object's own, 0xC3RRGGBB =
+ * assigned), color_policy (1 + 2 gray + 4 assigned colour), screen, lineweight (row of the table, 0 = the object's own), end_style,
+ * join_style; a linetype and a fill style are written as the object's own. The reader also reads the layout CadCraft wrote before
+ * 0.13 (pens inside aci_table, `lineweight_table`). docs/community-tests/DC.14-HAND.md.
  */
-import { cleanPen, DEFAULT_PEN, LINEWEIGHTS, applyPenWith, aciOf } from './plotstyle.js';
+import { cleanPen, DEFAULT_PEN, applyPenWith, aciOf } from './plotstyle.js';
 import { parseBlocks } from './ctb.js';
 import { aciHex } from './doc.js';
 
@@ -164,8 +165,11 @@ export function* namedEntities(doc, table, iterable) {
 // ---------------------------------------------------------------------------
 // Files
 
-const HEADER = 'PIAFILEVERSION_2.0,STYLEFILEVERSION_1,compressed\r\npmzlibcodec\r\n';
-const EXPLICIT = 0xc2000000, OWN = 0xc3ffffff;
+// AutoCAD's own header (AutoCAD 2027's .ctb/.stb): this text, then three little-endian words: the Adler-32 of the compressed body,
+// the body's length, the compressed length; then the zlib stream.
+const HEADER = (named) => `PIAFILEVERSION_2.0,${named ? 'STBVER1' : 'CTBVER1'},compress\r\npmzlibcodec`;
+const OWN = -1, ASSIGNED = 0xc3000000;   // -1 = the object's own colour (acad.ctb); 0xC3RRGGBB with color_policy bit 4 = an assigned colour
+const POLICY_DITHER = 1, POLICY_GRAY = 2, POLICY_COLOR = 4;
 const signed = (n) => n | 0;
 const hexRgb = (h) => parseInt(h.slice(1), 16) & 0xffffff;
 const ENDS = { butt: 0, square: 1, round: 2 }, JOINS = { miter: 0, bevel: 1, round: 2 };
@@ -186,44 +190,57 @@ async function deflate(u8) {
   return new Uint8Array(z.deflateSync(u8));
 }
 
-const lwIndexList = (table) => [0, ...((table.lwList?.length ? table.lwList : LINEWEIGHTS).filter((v) => v > 0))];
+// the 27 rows of AutoCAD's own custom_lineweight_table (acad.ctb, AutoCAD 2027), written when the table has no list of its own
+const ACAD_LWS = [0.05, 0.09, 0.1, 0.13, 0.15, 0.18, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.53, 0.6, 0.65, 0.7, 0.8, 0.9, 1, 1.06, 1.2, 1.4, 1.58, 2, 2.11];
+const lwIndexList = (table) => [0, ...((table.lwList?.length ? table.lwList : ACAD_LWS).filter((v) => v > 0))];
 const lwIndex = (list, lw) => { if (lw === null || lw === undefined) return 0; let best = 1; for (let i = 1; i < list.length; i++) if (Math.abs(list[i] - lw) < Math.abs(list[best] - lw)) best = i; return best; };
 
-function penLines(pen, name, desc, acI, list) {
-  let color = OWN;
-  const gray = (h) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); const y = Math.round(0.299 * r + 0.587 * g + 0.114 * b); return '#' + [y, y, y].map((v) => v.toString(16).padStart(2, '0')).join(''); };
-  if (pen.color) color = EXPLICIT | hexRgb(pen.color);
-  else if (pen.gray && acI) { const h = aciHexOf(acI); color = EXPLICIT | hexRgb(gray(h === 'ink' ? '#000000' : h)); }
-  return [`  name="${name}"`, `  localized_name="${name}"`, `  description="${String(desc || '').replace(/"/g, "'")}"`, `  color=${signed(color)}`, `  mode_color=${signed(color)}`, '  color_policy=1',
-    '  physical_pen_number=0', '  virtual_pen_number=0', `  screen=${Number.isFinite(pen.screen) ? pen.screen : 100}`, '  linepattern_size=0.500000', `  linetype=${LT_OBJ}`, '  adaptive_linetype=TRUE',
+// AutoCAD writes strings with an opening quote only (name="Color_1) and numbers as 1.0, 0.5.
+const str = (s) => '"' + String(s ?? '').replace(/[\r\n"]/g, ' ');
+const dec = (v) => (Number.isInteger(v) ? v.toFixed(1) : String(v));
+
+function penLines(pen, name, desc, list) {
+  const color = pen.color ? signed(ASSIGNED | hexRgb(pen.color)) : OWN;
+  const policy = POLICY_DITHER | (pen.gray ? POLICY_GRAY : 0) | (pen.color ? POLICY_COLOR : 0);
+  return [`  name=${str(name)}`, `  localized_name=${str(name)}`, `  description=${str(desc)}`, `  color=${color}`, ...(pen.color ? [`  mode_color=${color}`] : []), `  color_policy=${policy}`,
+    '  physical_pen_number=0', '  virtual_pen_number=0', `  screen=${Number.isFinite(pen.screen) ? pen.screen : 100}`, '  linepattern_size=0.5', `  linetype=${LT_OBJ}`, '  adaptive_linetype=TRUE',
     `  lineweight=${lwIndex(list, pen.lw)}`, `  fill_style=${FILL_OBJ}`, `  end_style=${pen.cap ? ENDS[pen.cap] : END_OBJ}`, `  join_style=${pen.join ? JOINS[pen.join] : JOIN_OBJ}`];
 }
 
+/** The table's text in AutoCAD's own layout (see ctb.js): for a colour table, aci_table holds the 255 names and plot_style the pens. */
 export function tableText(table) {
   const list = lwIndexList(table);
-  const L = [`description="${String(table.description || '').replace(/"/g, "'")}"`, `aci_table_available=${table.named ? 'FALSE' : 'TRUE'}`, 'scale_factor=1.000000', 'apply_factor=FALSE', 'custom_lineweight_display_units=0', 'lineweight_table{'];
-  list.forEach((v, i) => L.push(` ${i}=${v.toFixed(6)}`));
-  L.push('}');
+  const L = [`description=${str(table.description)}`, `aci_table_available=${table.named ? 'FALSE' : 'TRUE'}`, 'scale_factor=1.0', 'apply_factor=FALSE', 'custom_lineweight_display_units=0'];
   if (table.named) {
     L.push('plot_style{');
-    table.styles.forEach((s, i) => { L.push(` ${i}{`, ...penLines(s, s.name, s.description, 0, list), ' }'); });
+    table.styles.forEach((s, i) => { L.push(` ${i}{`, ...penLines(s, s.name, s.description, list), ' }'); });
     L.push('}');
   } else {
     L.push('aci_table{');
-    for (let i = 0; i < 255; i++) L.push(` ${i}{`, ...penLines({ ...DEFAULT_PEN, ...(table.pens?.[i + 1] || {}) }, 'Color_' + (i + 1), '', i + 1, list), ' }');
+    for (let i = 0; i < 255; i++) L.push(` ${i}=${str('Color_' + (i + 1))}`);
+    L.push('}', 'plot_style{');
+    for (let i = 0; i < 255; i++) L.push(` ${i}{`, ...penLines({ ...DEFAULT_PEN, ...(table.pens?.[i + 1] || {}) }, 'Color_' + (i + 1), '', list), ' }');
     L.push('}');
   }
-  return L.join('\r\n') + '\r\n';
+  L.push('custom_lineweight_table{');
+  list.forEach((v, i) => L.push(` ${i}=${dec(v)}`));
+  L.push('}');
+  return L.join('\n') + '\n';
 }
 
-/** The bytes of a .ctb (colour table) or .stb (named table). */
+const latin1 = (s) => Uint8Array.from(s, (ch) => { const n = ch.codePointAt(0); return n < 256 ? n : 63; });   // the readers read latin1; anything else becomes ?
+function adler32(u8) { let a = 1, b = 0; for (const x of u8) { a = (a + x) % 65521; b = (b + a) % 65521; } return ((b << 16) | a) >>> 0; }
+const le32 = (n) => [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255];
+
+/** The bytes of a .ctb (colour table) or .stb (named table), laid out as AutoCAD writes them. */
 export async function writeTable(table) {
-  const body = await deflate(new TextEncoder().encode(tableText(table)));
-  const head = new TextEncoder().encode(HEADER);
-  const out = new Uint8Array(head.length + 4 + body.length);
+  const text = latin1(tableText(table));
+  const body = await deflate(text);
+  const head = latin1(HEADER(!!table.named));
+  const out = new Uint8Array(head.length + 12 + body.length);
   out.set(head, 0);
-  out.set([body.length & 255, (body.length >> 8) & 255, (body.length >> 16) & 255, body.length >>> 24], head.length);
-  out.set(body, head.length + 4);
+  out.set([...le32(adler32(body)), ...le32(text.length), ...le32(body.length)], head.length);
+  out.set(body, head.length + 12);
   return out;
 }
 
@@ -253,12 +270,22 @@ async function textOf(b) {
   return '';
 }
 
-/** A pen from a block's values; `lw` = the lineweight table. */
-export function penFromValues(v, lw) {
+/** The file's lineweight table: `custom_lineweight_table` in AutoCAD's own files, `lineweight_table` in those CadCraft wrote before 0.13. */
+export const lwTableOf = (tree) => (tree.blocks.custom_lineweight_table || tree.blocks.lineweight_table)?.values || {};
+/** AutoCAD's own layout (seen in AutoCAD 2027's acad/monochrome/Grayscale/Screening .ctb and .stb): `custom_lineweight_table`, and
+ *  `color_policy` says what `color` means. CadCraft's earlier files have neither rule. */
+export const isAcadLayout = (tree) => !!tree.blocks.custom_lineweight_table;
+
+/** A pen from a block's values; `lw` = the lineweight table; `acad` = AutoCAD's own layout (isAcadLayout). */
+export function penFromValues(v, lw, acad = false) {
   const pen = {};
-  const c = num(v.color);
+  const c = num(v.color), policy = num(v.color_policy);
   const u = Number.isFinite(c) ? c >>> 0 : null;
-  if (u !== null && u !== 0xffffffff && (u >>> 24) !== 0xc3) pen.color = '#' + hex2((u >>> 16) & 255) + hex2((u >>> 8) & 255) + hex2(u & 255);   // 0xC3?????? and all bits set = the object's own colour
+  // AutoCAD: color_policy bit 4 = an assigned colour (the low 24 bits, 0xRRGGBB; monochrome.ctb has 0xFF000000), bit 2 = print as gray.
+  // CadCraft's earlier files: −1 and 0xC3?????? = the object's own colour, anything else (0xC2RRGGBB) assigned.
+  const assigned = acad && Number.isFinite(policy) ? (policy & 4) !== 0 : u !== null && u !== 0xffffffff && (u >>> 24) !== 0xc3;
+  if (assigned && u !== null) pen.color = '#' + hex2((u >>> 16) & 255) + hex2((u >>> 8) & 255) + hex2(u & 255);
+  if (acad && Number.isFinite(policy) && (policy & 2)) pen.gray = true;
   const sc = num(v.screen);
   if (Number.isFinite(sc) && sc >= 0 && sc < 100) pen.screen = Math.round(sc);
   const li = num(v.lineweight);
@@ -278,14 +305,15 @@ export async function readStb(input) {
   if (!text) return { ok: false, error: 'not_stb' };
   const tree = parseBlocks(text);
   const ps = tree.blocks.plot_style;
-  if (!ps) return { ok: false, error: tree.blocks.aci_table ? 'colour' : 'not_stb' };
-  const lw = tree.blocks.lineweight_table?.values || {};
+  // an AutoCAD .ctb keeps its pens in plot_style too, and says aci_table_available=TRUE: that is a colour table
+  if (!ps || /^true$/i.test(String(tree.values.aci_table_available ?? '').trim())) return { ok: false, error: tree.blocks.aci_table ? 'colour' : 'not_stb' };
+  const lw = lwTableOf(tree), acad = isAcadLayout(tree);
   const styles = [];
   for (const [k, blk] of Object.entries(ps.blocks).sort((a, c) => Number(a[0]) - Number(c[0]))) {
     if (!Number.isInteger(Number(k))) continue;
     const name = String(blk.values.name ?? blk.values.localized_name ?? '').trim();
     if (!name) continue;
-    styles.push({ name, description: String(blk.values.description ?? '').slice(0, 255), ...cleanPen(penFromValues(blk.values, lw)) });
+    styles.push({ name, description: String(blk.values.description ?? '').slice(0, 255), ...cleanPen(penFromValues(blk.values, lw, acad)) });
   }
   if (!styles.length) return { ok: false, error: 'not_stb' };
   const r = cleanNamedStyles({ name: 'stb', named: true, description: String(tree.values.description ?? '').slice(0, 200), styles }, 'stb');

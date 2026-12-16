@@ -16,8 +16,9 @@ import { ModelWriter } from './model-write.js';
 import { KINDS, MIN_MM, MAX_MM, paperMm } from './annoscale.js';
 import { annoStandard, setAnnoStandard, officeStandard } from './anno-scale-bim.js';
 import { readAnnoStandard, saveAnnoStandard } from './anno-standard.js';
-import { FRAME_SHAPES, TAG_SHAPES, SECOND_KINDS, FORMULA_FIELDS, formulaOf, formulaProblem, secondText, tagStyle, setTagStyle, setTagProps, sameTagStyle } from './tag-style.js';   // MW.47: door and window tag shapes
-import { readTagStyleW, saveTagStyle, propsFor } from './tag-style-store.js';
+import { FRAME_SHAPES, TAG_SHAPES, SECOND_KINDS, FORMULA_FIELDS, formulaOf, formulaProblem, secondText, tagStyle, setTagStyle, setTagProps, setTagHeads, sameTagStyle, formulaProps, roomFormulaProps, roomFormulaProblem, roomFormulaText, ROOM_FORMULA_FIELDS } from './tag-style.js';   // MW.47: door and window tag shapes
+import { readTagStyleW, saveTagStyle, propsFor, headsFor } from './tag-style-store.js';
+import { tagHeadFamilies } from './anno-symbols.js';   // MW.748
 import { readProjectDefs, tagField } from './tags.js';
 import { formulaWords } from './schedule-layouts.js';   // MW.564: the schedule's own words for a refused formula
 import { getDisplayUnits } from './model-units.js';
@@ -52,6 +53,7 @@ export function mountAnnoScale(modelUi) {
     // MW.47: door and window tags, each a Shape and a Second line (the tag definitions offer the properties)
     const defs = (() => { try { const w = writer(); return w ? readProjectDefs(w) : []; } catch (e) { return []; } })();
     const cur = tagStyle(), pick = new Map();
+    const tagHeads = (() => { try { const w = writer(); return w ? tagHeadFamilies(w) : []; } catch (e) { return []; } })();   // MW.748
     const tagRows = ['door', 'window'].map((kind) => {
       const shape = el('select', { className: 'form-select', 'data-tag-shape': kind }, ...TAG_SHAPES.map((v) => el('option', { value: v, selected: cur[kind].shape === v }, t('model.tagstyle.shape.' + v))));
       const fields = [...defs.map((d) => tagField(d.name))];
@@ -70,21 +72,46 @@ export function mountAnnoScale(modelUi) {
         wrap.hidden = second.value !== FX;
         if (wrap.hidden) { sample.textContent = ''; return; }
         const bad = fx.value.trim() ? formulaProblem(fx.value) : { code: 'empty' };
-        sample.textContent = bad ? formulaWords(bad, t) : t('model.tagstyle.formula.sample', { v: secondText({ width: 900, height: 2100, sill: 0, mark: 'D1', typeName: 'Single' }, { second: 'f:' + fx.value.trim() }, projectUnits()) });   // i18n-ignore: sample element data for the live formula sample
+        const v = bad ? '' : secondText({ width: 900, height: 2100, sill: 0, mark: 'D1', typeName: 'Single' }, { second: 'f:' + fx.value.trim() }, projectUnits(), true);   // i18n-ignore: sample element data for the live formula sample
+        sample.textContent = bad ? formulaWords(bad, t) : !v && formulaProps('f:' + fx.value.trim()).length ? t('model.tagstyle.formula.fromprops') : t('model.tagstyle.formula.sample', { v });
         sample.dataset.bad = bad ? '1' : '';
       };
       second.addEventListener('change', sync); fx.addEventListener('input', sync); sync();
-      pick.set(kind, { shape, second, fx, FX, sample });
-      return el('div', { className: 'bc-pv-grid' }, el('label', { className: 'bc-dlg-field' }, el('span', {}, t('model.tagstyle.' + kind)), shape), el('label', { className: 'bc-dlg-field' }, el('span', {}, t('model.tagstyle.secondline')), second), wrap);
+      // MW.748: your own tag head instead of the shape
+      const headList = [...tagHeads];
+      if (cur[kind].head && !headList.some((h) => h.key === cur[kind].head)) headList.push({ key: cur[kind].head, name: t('model.tagstyle.head.gone') });
+      const head = el('select', { className: 'form-select', 'data-tag-head': kind }, el('option', { value: '' }, t('model.tagstyle.head.none')), ...headList.map((h) => el('option', { value: h.key, selected: cur[kind].head === h.key }, h.name)));
+      const offShape = () => { shape.disabled = !!head.value; };
+      head.addEventListener('change', offShape); offShape();
+      pick.set(kind, { shape, second, fx, FX, sample, head });
+      return el('div', { className: 'bc-pv-grid' }, el('label', { className: 'bc-dlg-field' }, el('span', {}, t('model.tagstyle.' + kind)), shape), el('label', { className: 'bc-dlg-field' }, el('span', {}, t('model.tagstyle.head')), head), el('label', { className: 'bc-dlg-field' }, el('span', {}, t('model.tagstyle.secondline')), second), wrap);
     });
     // MW.638: room and area tags: a frame, and for rooms a second line for every tag (the tag's own choice when left alone)
     const roomPick = new Map();
     const roomRows = ['room', 'area'].map((kind) => {
       const shape = el('select', { className: 'form-select', 'data-tag-shape': kind }, ...FRAME_SHAPES.map((v) => el('option', { value: v, selected: cur[kind].shape === v }, t('model.tagstyle.shape.' + v))));
       const second = kind === 'room' ? el('select', { className: 'form-select', 'data-tag-second': kind }, ...['', 'area', 'size', 'both', 'none'].map((v) => el('option', { value: v, selected: cur.room.second === v }, t(v ? 'spaces.tag.lines.' + v : 'model.tagstyle.second.own')))) : null;
-      if (second && cur.room.second.startsWith('f:')) second.append(el('option', { value: cur.room.second, selected: true }, t('model.tagstyle.second.formula')));
-      roomPick.set(kind, { shape, second });
-      return el('div', { className: 'bc-pv-grid' }, el('label', { className: 'bc-dlg-field' }, el('span', {}, t('model.tagstyle.' + kind)), shape), second ? el('label', { className: 'bc-dlg-field' }, el('span', {}, t('model.tagstyle.secondline')), second) : null);
+      // MW.564: Formula for every room tag at once: the same box as doors and windows, over a room's fields
+      let fx = null, sample = null, wrap = null;
+      if (second) {
+        const FX = '@formula', curF = formulaOf(cur.room.second);
+        second.append(el('option', { value: FX }, t('model.tagstyle.second.formula')));
+        if (curF !== null) second.value = FX;
+        fx = el('input', { className: 'form-control', type: 'text', maxLength: 500, value: curF || '', placeholder: 'area / 1.5', 'data-tag-formula': kind, 'aria-label': t('spaces.tag.formula.label'), title: t('spaces.tag.formula.fields', { fields: ROOM_FORMULA_FIELDS.join(', ') }) });   // i18n-ignore: example of the formula language: area is its field word
+        sample = el('p', { className: 'bc-muted', 'data-tag-formula-sample': kind, role: 'status' });
+        wrap = el('div', { className: 'bc-dlg-field', hidden: curF === null }, el('span', {}, t('spaces.tag.formula.label')), fx, sample);
+        const sync = () => {
+          wrap.hidden = second.value !== FX;
+          if (wrap.hidden) { sample.textContent = ''; return; }
+          const bad = fx.value.trim() ? roomFormulaProblem(fx.value, projectUnits()) : { code: 'empty' };
+          const v = bad ? '' : roomFormulaText({ name: 'Bed Room', number: '1', area: 24e6, perimeter: 20000, height: 2700 }, 'f:' + fx.value.trim(), projectUnits(), true);   // i18n-ignore: sample room data for the live formula sample
+          sample.textContent = bad ? formulaWords(bad, t) : !v && roomFormulaProps('f:' + fx.value.trim()).length ? t('model.tagstyle.formula.fromprops') : t('model.tagstyle.formula.roomsample', { v });
+          sample.dataset.bad = bad ? '1' : '';
+        };
+        second.addEventListener('change', sync); fx.addEventListener('input', sync); sync();
+      }
+      roomPick.set(kind, { shape, second, fx, sample });
+      return el('div', { className: 'bc-pv-grid' }, el('label', { className: 'bc-dlg-field' }, el('span', {}, t('model.tagstyle.' + kind)), shape), second ? el('label', { className: 'bc-dlg-field' }, el('span', {}, t('model.tagstyle.secondline')), second) : null, wrap);
     });
     const err = el('p', { className: 'bc-input-err', role: 'alert' });
     const btn = (value, label, attrs = {}, primary = false) => el('button', { type: 'submit', className: (primary ? 'btn-plot' : 'btn-line') + ' btn-sm-cc', value, ...attrs }, label);
@@ -113,8 +140,11 @@ export function mountAnnoScale(modelUi) {
         const p = pick.get(k);
         if (p.second.value === p.FX && (!p.fx.value.trim() || formulaProblem(p.fx.value))) { e.preventDefault(); err.textContent = t('model.tagstyle.formula.bad', { why: p.sample.textContent }); p.fx.focus(); return; }
       }
-      const next = { door: { shape: pick.get('door').shape.value, second: secondOf('door') }, window: { shape: pick.get('window').shape.value, second: secondOf('window') },
-        room: { shape: roomPick.get('room').shape.value, second: roomPick.get('room').second.value }, area: { shape: roomPick.get('area').shape.value, second: '' } };
+      const rp = roomPick.get('room'), roomFx = rp.second.value === '@formula';
+      if (roomFx && (!rp.fx.value.trim() || roomFormulaProblem(rp.fx.value, projectUnits()))) { e.preventDefault(); err.textContent = t('model.tagstyle.formula.bad', { why: rp.sample.textContent }); rp.fx.focus(); return; }
+      const headOf = (k) => (pick.get(k).head.value ? { head: pick.get(k).head.value } : {});   // MW.748
+      const next = { door: { shape: pick.get('door').shape.value, second: secondOf('door'), ...headOf('door') }, window: { shape: pick.get('window').shape.value, second: secondOf('window'), ...headOf('window') },
+        room: { shape: roomPick.get('room').shape.value, second: roomFx ? 'f:' + rp.fx.value.trim() : rp.second.value }, area: { shape: roomPick.get('area').shape.value, second: '' } };
       const why = save(heights) || (sameTagStyle(next, tagStyle()) ? null : saveStyle(next));
       if (why) { e.preventDefault(); err.textContent = why; return; }
       A.host.status(t('model.anno.saved'));
@@ -126,7 +156,9 @@ export function mountAnnoScale(modelUi) {
   A = modelUi.extend({
     refresh() {
       const w = writer(); setAnnoStandard(w ? readAnnoStandard(w) : null);
-      const st = w ? readTagStyleW(w) : null; setTagStyle(st);   // MW.47
+      const st = w ? readTagStyleW(w) : null;
+      try { setTagHeads(st ? headsFor(w, st) : null); } catch (e) { console.error(e); setTagHeads(null); }   // MW.748
+      setTagStyle(st);   // MW.47
       try { setTagProps(w ? propsFor(w, tagStyle()) : null); } catch (e) { setTagProps(null); }
     },
     openAnnoSizes: open,

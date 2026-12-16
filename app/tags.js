@@ -173,7 +173,7 @@ function productsByGuid(w, guids) {
   return out;
 }
 /** The element's own CadCraft_Tags (copied when another element shares it: a set made elsewhere may be shared). */
-function ownTags(w, id) {
+export function ownTags(w, id) {
   const d = w.defNamed(id, TAGS_PSET);
   if (!d) return null;
   let shared = false;
@@ -196,7 +196,7 @@ function ownTags(w, id) {
   return w.defNamed(id, TAGS_PSET);
 }
 /** Take these tags off the element; the set goes when it is left empty. → how many were removed. */
-function dropTags(w, id, names) {
+export function dropTags(w, id, names) {
   const d = ownTags(w, id);
   if (!d) return 0;
   const keep = [], gone = [];

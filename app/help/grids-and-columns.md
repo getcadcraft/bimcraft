@@ -3,7 +3,7 @@ title: Grids and columns
 summary: Lay out grid lines with numbered and lettered bubbles, by spacing or one by one, draw walls and columns along them, and see them on plans, elevations and sections.
 section: tasks
 order: 31
-keywords: grid, grids, grid line, column grid, axis, axes, bubble, gridline, structural grid, 1 2 3, A B C, column, columns, pillar, post, snap, IfcGrid, IfcColumn
+keywords: grid head, level head, section head, section mark, head type, grid type, level type, section type, hexagon, grid, grids, grid line, column grid, axis, axes, bubble, gridline, scope box, show in, structural grid, 1 2 3, A B C, column, columns, pillar, post, snap, IfcGrid, IfcColumn
 ---
 
 ## What you'll do
@@ -37,11 +37,40 @@ To line up the next grid line with the ends of the first one, turn on {{ui:Track
 - **Delete it:** press {{key:Delete}}, or use {{ui:Edit}} › {{ui:Delete}}. Each change is one step: {{key:Mod+Z}} takes it back.
 - The ends of grid lines can be snapped to, and the Wall and other drawing tools can track from them (the Tracking button on the model bar).
 
+## Your own grid, level and section heads
+
+A head is the figure at the end of a line. Out of the box a grid line has a round bubble, a level a small triangle with its name and height, and a section line its letter. You can draw your own and give it to a **type**. For a worked example with pictures, see [Draw your own grid heads](topic:draw-your-own-grid-heads).
+
+1. Draw the head (see [Edit a family](topic:family-editor)): in {{ui:Build}} › {{ui:Families…}} click {{ui:New family}} and choose the category {{ui:Annotation head}}. In the PRO-cad1 Ribbon layout the families open from {{ui:Insert}} › {{ui:Load Family}}.
+2. Click {{ui:Head types…}}. It is also beside {{ui:Place a grid…}}, in the {{ui:Families…}} list and in the {{ui:Properties}} of a grid line or a section line.
+3. Choose {{ui:Grid}}, {{ui:Level}} or {{ui:Section}}, type a {{ui:Type name}}, pick the head at each end ({{ui:Built-in}}, {{ui:None}} or one of yours) and click {{ui:Add the type}}.
+4. Under the list of lines, set each line's type, or all of them with {{ui:Set all to…}}. A picked grid line also has {{ui:Grid type}} in {{ui:Properties}}, a section line {{ui:Section type}}.
+
+A grid type also sets the {{ui:Line pattern}}, an {{ui:Own color}} (for the line and its heads) and a {{ui:Gap in the middle}} in paper millimeters. A type's heads take the place of the {{ui:Bubbles}} setting for its lines. Change a type and every line that uses it changes; delete it and its lines go back to the built-in heads.
+
+The heads are drawn upright at their paper size on plans, on elevations and sections on the sheets, in PDF, and in DXF and DWG. On an elevation or section a grid line shows one head, on top: the type's head at the end, or at the start when there is none at the end. Level heads show on the elevations and sections of the sheets. A section type's heads replace the letters at the two ends of the line; the arrows stay, so you can still see which way it looks. On a placed elevation marker the head at the start replaces the circle and number.
+
+The types are kept in the IFC file, in a property set of the project. The grid itself is written as before, so other programs show their own heads. Door and window tags and the four built-in elevation marks keep their shapes.
+
+## Show a grid line in one area only
+
+A building with wings often has grid lines that belong to one wing. Draw a scope box around the wing (see [Views and sheets](topic:views-and-sheets)), pick the grid line and choose the box under {{ui:Show in}} in {{ui:Properties}}, or tick the line in the box's own settings. The line then stops at the box on the plans of the box's levels, and in sections and elevations that crop from a box.
+
 ## Draw along the grid
 
 The {{ui:Wall}} tool, the {{ui:Column}} tool and the other drawing tools snap to grid lines and to where they cross (the snap mark is a small circle with a cross).
 
 **Columns:** choose {{ui:Build}} › {{ui:Column}}, pick the shape (rectangular, round or a **steel section**), the size, and whether the column runs **to the level above** or to a fixed height, then click. For a steel section, pick the family (W, HSS, IPE, HEA, HEB, UB, UC and the others in the section catalog) and then the size; for a rectangular or round column, choose concrete or timber. {{ui:Base}} is where the column starts, measured from its level: type `-300` to start it 300 mm below the floor, on a footing (see [Pad footings, pile caps and piles](topic:footings-and-piles)). {{ui:At every grid crossing}} places a column at each crossing that has none yet. Click a column to change its shape, section, material, size, height, {{ui:Base offset}} or {{ui:Top offset}} in {{ui:Properties}}; {{key:Delete}} removes it. Beams between the columns are drawn with {{ui:Build}} › {{ui:Beam}} (see [Beams](topic:beams)). Columns that run to the level above follow it when its height changes.
+
+## Show on levels: columns that run through several levels
+
+A column belongs to the level it starts on, and until you choose otherwise only that level's plan shows it. Pick a column that runs up past another level and Properties has **Show on levels**: **Every level it passes**, **Home level only**, or **Chosen levels** with a tick for each level it passes. **Drawn there as** sets the look on those plans:
+
+- **Lighter** (what you get when you do not choose): filled faintly, not picked there.
+- **Cut, like this level's walls**: drawn as a column of that level. You can click it there; its other fields are read only, and a button takes you to its own level to change them.
+- **Outline only**: its outline, not picked there.
+
+A plan shows it only where its cut height passes through the column. With columns of one type picked, the rows under **Column type** set the same two values for every column of that type; a column with its own choice keeps it, and **By type** hands it back. The choices are saved in the IFC file. The 3D view does not change.
 
 ## What you should see
 

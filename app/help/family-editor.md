@@ -1,9 +1,9 @@
 ---
 title: Edit a family
-summary: Change a family's parameters, formulas and solids, show parts by a Yes / No parameter, cut and join solids, give it connectors for pipes and ducts, and see the result drawn from the IFC it will save.
+summary: Change a family's sizes, reference planes, parameters, formulas and solids, show parts by a Yes / No parameter, cut and join solids, give it connectors for pipes and ducts, and see the result drawn from the IFC it will save.
 section: tasks
 order: 38
-keywords: family editor, edit family, parameter, parameters, formula, formulas, visibility, yes no, solid, solids, box, extrusion, extrude, revolve, sweep, profile, arc, boolean, booleans, cut, join, difference, union, handle, handles, work plane, sketch, new family, connector, connectors, port, ports, pipe connector, duct connector, drain, water supply
+keywords: types table, size table, paste from spreadsheet, reference plane, reference planes, favorite family, favorite families, favourite families, star a family, reuse a family, annotation head, grid head, level head, section head, hexagon, family editor, edit family, parameter, parameters, formula, formulas, visibility, yes no, solid, solids, box, extrusion, extrude, revolve, sweep, profile, arc, boolean, booleans, cut, join, difference, union, handle, handles, work plane, sketch, new family, connector, connectors, port, ports, pipe connector, duct connector, drain, water supply
 ---
 
 ## Open the editor
@@ -14,6 +14,18 @@ Editing a starter family keeps your changes in this model only. Other models kee
 
 Nothing in the model changes until you click {{ui:Save the family}}. The editor has its own undo and redo (the arrow buttons beside the name, or {{key:Mod+Z}} and {{key:Mod+Y}}); saving is one step in the model's undo.
 
+## Favorite families
+
+Star a family to keep it for every project: open it and click the star, or click the star beside it in {{ui:Build}} › {{ui:Families…}}. Favorites are kept on this computer, in this browser, and are listed first in every project: in the family list, the project browser, the {{ui:Place family}} list and, for doors and windows, the family lists of the Door and Window tools and of Properties.
+
+A new project does not hold a favorite until you use it. Placing it copies it into the project with its sizes and the materials it names, so the file is complete on any computer. {{ui:Add to this model}} copies it in without placing it.
+
+A family already in the project is never changed by a favorite. If the project has a different family of the same name, that one stays and the favorite is added beside it with "(favorite)" after its name; a message says so.
+
+Editing a family does not change its favorite. When a family differs from the favorite it came from, its dialog offers to update the favorite. Removing a star takes the family out of new projects; projects that already use it keep it.
+
+{{ui:Favorite families…}} in the family list removes favorites, saves the whole list to a file and reads such a file back, for example on another computer. Clearing this browser's site data removes the favorites, so keep a file of the ones you care about.
+
 ## Parameters
 
 The {{ui:Parameters}} tab lists the family's parameters: a name, a kind and a default. The kinds: **Length** (millimeters), **Angle** (degrees), **Number**, **Whole number**, **Yes / No**, **Pen** (1–16), and three that hold words instead of numbers: **Text**, **Material** (one of the project's materials) and **Fill** (a plan fill). Words are not used in formulas; they color a solid (its **Material**), fill a symbol part, or print as `{Name}` inside a symbol's text. The **Per element** box makes a parameter something each placed element sets for itself instead of its size.
@@ -22,6 +34,27 @@ The {{ui:Parameters}} tab lists the family's parameters: a name, a kind and a de
 - Renaming a parameter renames it in every formula and field that uses it. A parameter still in use cannot be removed.
 - A solid's **Material** takes a project material's color (or a Material parameter's), **Shown at** hides it at coarser detail levels, and **Repeat** makes copies: a count (a number or a whole-number parameter, 1 to 200) and the step between them in x, y and z. A repeated solid is a row of boards, bars or holes; used in a cut, the copies cut together.
 - A door or window family also gets two names from its wall: `WallThickness` and `Face` (1 or −1, the side the door swings to).
+
+## Types
+
+The {{ui:Types}} tab is the family's sizes as a table: a name, then one column for each parameter that makes a size (parameters with a formula, and **Per element** ones, are not listed). **Placed** says how many elements use each size.
+
+- Type in a cell to change it. A length without a unit is in the model's length unit; write a unit (`1.2 m`, `36 in`) to use another.
+- {{ui:Add a size}} adds a row. The button at the end of a row removes it; a size that elements use cannot be removed.
+- **Paste**: copy cells in a spreadsheet, click the cell to start at, then {{ui:Paste}} (or press {{key:Mod+V}}). The table grows as needed. With no cell picked, the rows are added at the end. If the first row copied names the columns (a parameter's name or label, and `Name`), the cells go to those columns, in any order. An empty cell leaves what was there. If the browser does not let BimCraft read the clipboard, a box appears to paste into.
+- A paste is all or nothing: one cell that cannot be read changes nothing, and the message names its line and column. Yes / No takes yes, no, true, false, 1 or 0. A table holds at most 200 sizes.
+
+The changes are kept when you click {{ui:Save the family}}, in the same step as the rest of the family: one Undo takes all of them back. Elements placed at a size follow it (a door or window takes the new width and height, and its wall opening with it). Two sizes cannot have the same values, and if a size cannot be drawn the save names it and changes nothing.
+
+## Reference planes
+
+A reference plane is a named offset along one of the family's axes. On the {{ui:Reference planes}} tab, pick the axis, click {{ui:Add a plane}}, then give it a name (letters, digits and _) and an offset: millimeters, or a formula of the parameters such as `Height`.
+
+A face of a box (x0, x1, y0, y1, z0, z1) can name a plane across its axis instead of a number, and so can the start (**At**) of an extrusion or a revolve. Choose it from the list under the field, or type the name; a formula may use it too (`Top - 40`). Change the offset and every face on the plane follows, in the preview and in the elements already placed. Dragging a handle on such a face changes the parameter the plane stands at, or the plane's own number.
+
+The preview draws each plane as a dashed frame. Renaming a plane renames it in every field that uses it. A plane that is used cannot be removed. These planes belong to the family; they are not the reference planes of the model that families can be hosted on.
+
+Planes are saved with the family and in family files. A family without planes is saved as before. A version of BimCraft from before reference planes drops planes that nothing uses, and refuses a family whose solids name one.
 
 ## Solids
 
@@ -34,7 +67,7 @@ The {{ui:Solids}} tab lists the solids. Add a box, an extrusion, a revolve or a 
 | Revolve | a profile, an axis on the plane, and an angle up to 360° |
 | Sweep | a path of points and a radius (a rod or a rail) |
 
-Every number can be a typed number or an expression of the parameters. Each solid has a color and **Shown when**: leave it empty to show it always, or name a Yes / No parameter (or write a comparison such as `Shelves >= 3`) to show it only then. That is a visibility parameter.
+Every number can be a typed number or an expression of the parameters; box faces and starts can also name a reference plane (above). Each solid has a color and **Shown when**: leave it empty to show it always, or name a Yes / No parameter (or write a comparison such as `Shelves >= 3`) to show it only then. That is a visibility parameter.
 
 ### Draw a profile
 
@@ -56,6 +89,10 @@ When the second solid is hidden by its Yes / No parameter, the first is kept as 
 ## Plan symbol
 
 The {{ui:Plan symbol}} tab draws what the plan shows for this family instead of the cut of its solids: lines, rectangles, circles, arcs, polygons and text, in the family's own axes. Each part has a **pen** (1–16, an expression or a Pen parameter), a **fill** (none, solid, diagonal, crossed, concrete, insulation, earth, or a Fill parameter), a **shown by** expression, a **cut range** in millimeters above its base (a part drawn full weight when the plan's cut is inside it, thin below it, dashed above it: a cabinet above the cut shows dashed), a detail level and a repeat. Text may name parameters as `{Name}`. **The plan shows: The cut of the solids** keeps the plan cutting the solids while the symbol stays in the family. Other programs read the symbol as the family's footprint (lines and shapes; the text stays in BimCraft).
+
+## Annotation heads
+
+A family in the category **Annotation head** is a head for grid, level or section lines. It has a {{ui:Plan symbol}} and {{ui:Parameters}} only: no solids, no sizes, and it is not placed. Draw it in **paper millimeters**, with 0, 0 in the middle. {{ui:Hexagon}} adds a six-sided outline whose six points you can change. A text part may name `{Label}` (the line's label, the level's name or the section's name), `{Elevation}` (a level's height), and `{Sheet}` and `{View}` (where a section's view is placed; empty until it is on a sheet). The preview shows the head flat, with sample words. Text is always drawn over the shapes. Give the head to a type under {{ui:Head types…}} (see [Grids and columns](topic:grids-and-columns)).
 
 ## Families inside
 

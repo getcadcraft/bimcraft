@@ -72,7 +72,7 @@ export function mountXrPaint(ctx) {
     status(t('dae.making'));
     try {
       const placed = pick.geo || pick.format === 'kmz' ? D.geoPlace(geo, pick.height) : null;
-      const base = (ctx.ifcName || 'model').replace(/\.ifc$/i, '');
+      const base = (ctx.ifcName || 'model').replace(/\.(?:ifc|rvt|rfa|rte)$/i, '');
       const { text, report } = await D.bimDae(models, {
         name: base, matrixOf: (mi) => ctx.viewer.modelMatrix(mi), spaces: pick.spaces, lift, geo: placed,
         isHidden: pick.hidden ? null : (key) => ctx.viewer.vis.state(key) === HIDDEN,
@@ -151,9 +151,12 @@ export function mountXrPaint(ctx) {
         rebuild: (key) => rebuild(key),
         afterEdit: () => renderChanges(),
         status: (text, isError, fade) => status(text, isError, fade),
+        download: (name, text, type) => fileHost.download(text, name, type),
+        favouriteUsed: () => photoMat.refresh(models.map((m) => ({ api: m.ifc.api, mid: m.model.modelID }))),   // MW.687: a favourite's photo tile is drawn
         beforeOpen: () => { if (ctx.meas) measureOff(); },
         liveTextures: { isOn: () => (ctx.liveTex ? ctx.liveTex.isOn() : true), set: (v) => ctx.liveTex?.on(v) },   // 0.8 RENDER-NEXT
         photo: {   // 0.8 EG.62: a photo → a tiling material of the file (colour tile kept in the IFC; roughness and relief worked out from it)
+          record: (id) => photoMat.readRecords(ctx.editor.api, ctx.editor.mid).records.find((r) => r.id === id),   // MW.687
           make: async (file, { size }) => {
             if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 32 * 1048576) throw new Error(t('paint.photo.type'));
             const { decodePhoto } = await import('./photo-material.js');
@@ -220,7 +223,7 @@ export function mountXrPaint(ctx) {
       video: null,
       saveVideo: () => {},
       download: (blob, name) => fileHost.download(blob, name, blob.type),
-      fileBase: () => (ctx.ifcName || 'model').replace(/\.ifc$/i, '') + ' ' + walk.name,
+      fileBase: () => (ctx.ifcName || 'model').replace(/\.(?:ifc|rvt|rfa|rte)$/i, '') + ' ' + walk.name,
       parent: root,
       onClose: () => ctx.viewer.render(),
     });
@@ -236,8 +239,9 @@ export function mountXrPaint(ctx) {
         editor: () => (ctx.mode === 'ifc' ? ctx.editor : null),
         frameC,
         crop: { get: () => ctx.pc?.crop?.(), set: (c) => ctx.pc?.setCrop?.(c) },   // 0.14: a saved view keeps the point cloud's crop box
-        phase: { get: () => ctx.phasesUi?.state?.view || 'all', set: (m) => ctx.phasesUi?.setView?.(m) },   // 0.14 MW.548: a saved view keeps its phase view
+        phase: { get: () => ctx.phasesUi?.state?.view || 'all', pale: () => ctx.phasesUi?.state?.pale === true, set: (m, pale) => ctx.phasesUi?.setView?.(m, pale) },   // 0.14 MW.548: a saved view keeps its phase view
         explode: { get: () => ctx.explodeUi?.get?.() ?? null, set: (x) => ctx.explodeUi?.set?.(x) },   // 0.14 MW.346: a saved view keeps the exploded view
+        design: { get: () => ctx.designOptionsUi?.get3d?.() || null, set: (c) => ctx.designOptionsUi?.set3d?.(c) },   // 0.14 MW.286: a saved view keeps the design options it shows
         look: { get: () => ({ look: ctx.viewer.look, time: ctx.viewer.time }), set: (l, tm) => { ctx.viewer.setLook(l); ctx.viewer.setTime(tm ?? 12); } },   // 0.14 MW.353: a saved view keeps the look and the time of day
         stopWalk: () => { if (ctx.walking) walkOff(); },
         status: (text, isError, fade) => status(text, isError, fade),
@@ -267,7 +271,7 @@ export function mountXrPaint(ctx) {
     status(t('fbx.making'));
     try {
       const F = await import('./fbx-bim.js');
-      const base = (ctx.ifcName || 'model').replace(/\.ifc$/i, '');
+      const base = (ctx.ifcName || 'model').replace(/\.(?:ifc|rvt|rfa|rte)$/i, '');
       const { bytes, report } = await F.bimFbx(models, {
         name: base, matrixOf: (mi) => ctx.viewer.modelMatrix(mi),
         isHidden: (key) => ctx.viewer.vis.state(key) === HIDDEN,

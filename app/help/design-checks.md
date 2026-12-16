@@ -1,9 +1,9 @@
 ---
 title: Design checks: does the design work to live in and to build
-summary: Rooms with no door, doors and windows with no room left on their wall, stairs and ramps against your own figures, and floor edges with no guard, in their own tab beside Properties.
+summary: Rooms with no door, doors and windows with no room left on their wall, stairs and ramps against your own figures, floor edges with no guard and where the ground meets each outside wall, in their own tab beside Properties.
 section: tasks
 order: 31
-keywords: design checks, design review, room with no door, headroom, stair width, riser, tread, ramp slope, guard, railing, half wall, sunk floor, raised floor, buildability, livability
+keywords: design checks, design review, room with no door, headroom, stair width, riser, tread, ramp slope, ground, grade, buried wall, hanging wall, ground slopes to the wall, profile, CSV, guard, railing, half wall, sunk floor, raised floor, buildability, livability
 ---
 
 ## What you'll do
@@ -35,10 +35,31 @@ Design checks never reports elements that overlap or get in each other's way, an
 - **Rooms**: a space closed by walls with no door, full-height gap, room separator, stair or ramp leading into it. A space smaller than your smallest room is not counted.
 - **Stairs and ramps**: width, riser, tread and slope against your figures, and the clear height over every step and along every ramp, measured to the floors and ceilings above. A stairwell or other opening in a floor counts as open.
 - **Raised and sunk floor edges**: an edge of a floor you drew where the drop is more than your figure, with no wall, half wall or guard railing of your guard height, and no stair or ramp arriving there. A handrail is not a guard.
+- **Ground along outside walls**: where the site's finished ground meets each outside wall. See the next heading.
 
 Add-ons can add their own findings under their own heading. The Dome generator lists its dome findings there.
 
 To see every stair against a building regulation pack in one table, and refit the risers and going, use {{ui:Check stairs}}: see [Stairs and railings](topic:stairs-and-railings).
+
+## Ground along outside walls
+
+In the lab build (0.15). When the model has ground (see [The site's ground, the building pad and paving](topic:terrain)), the group {{ui:Ground along outside walls}} reads the finished ground just outside each outside wall, from one end to the other, and again 1 m further out. The finished ground includes the building pad's grading and every brush stroke.
+
+For each wall you get the ground at its two ends, the lowest and highest, the wall's base, a profile drawing and a table of the heights. All heights are measured from the floor of the wall's own level: a minus sign is below the floor. The walls are named by the side of the plan they face. Each drawing, table and CSV runs from left to right as you see the wall from outside.
+
+In the drawing, the shaded area is the ground at the wall, the dotted line the ground 1 m out, the dashed line the floor and the thick line the base of the wall.
+
+| Flag | When |
+| --- | --- |
+| {{ui:buried}} | The ground stands more than your figure above the floor. The starting figure is 0, so any ground above the floor is flagged. |
+| {{ui:hanging}} | The gap between the ground and the wall's base is more than your figure (starting figure 300 mm). A wall with {{ui:Base on the ground}} is measured to its stepped base. With a foundation drawn on the level the finding is only {{ui:Look at}}: check that the foundation reaches down there. |
+| {{ui:slopes to the wall}} | The ground 1 m out is more than your figure higher than at the wall (starting figure 20 mm). |
+
+The spacing of the heights (starting figure 500 mm) and the three figures are under {{ui:Limits you can type over}}. Tick {{ui:Only the selected walls}} to check just the walls you picked, outside walls or not. {{ui:Save heights as CSV}} writes one line for each height, in millimeters or, with imperial units, in feet. The flagged walls are also in {{ui:Problems}}.
+
+An upper wall that stands on the building below is left out unless the ground reaches it.
+
+**What it does not see:** a dip or bump between two heights; drains, waterproofing, retaining walls, light wells, decks and the kind of soil; how deep a foundation reaches. Curved walls and imported ground with very large triangles have not been tried. It is not a code check.
 
 ## A kind of building the building rules do not cover
 

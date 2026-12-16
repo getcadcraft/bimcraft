@@ -88,7 +88,7 @@ export function requantify(w, force = true) {
   const L = (st) => { if (!loops.has(st)) { let v = null; try { v = storeyLoops(w, st); } catch (e) { v = null; } loops.set(st, v); } return loops.get(st); };
   const abs = (p) => Math.abs(loopArea(p));
   for (const f of D.floors || []) {
-    const lp = L(f.storey), loop = lp && loopAt(f.mode === 'building' ? lp.outlines : lp.rooms, f.seed);
+    const lp = L(f.storey), loop = f.held || (lp && loopAt(f.mode === 'building' ? lp.outlines : lp.rooms, f.seed));
     if (!loop) continue;
     const a = outlineArea(abs(loop.poly), (loop.holes || []).map(abs), fr).net;
     n += put(w, f.id, SETS[1], [['NetArea', 'area', a], ['NetVolume', 'volume', a * f.thickness]], id);

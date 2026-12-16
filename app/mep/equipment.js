@@ -442,8 +442,12 @@ export function placeEquipment(spec) {
 /** Move, turn, resize or retag: { x, y, z, rot, values, tag, name }. Its ports are made again where they now are; runs fixed to
  *  them follow (mep-model.js regenMep). */
 export function changeEquipment(guid, ch) {
+  return op((w) => changeEquipmentIn(w, guid, ch));
+}
+/** The writer-level body of changeEquipment (FX.1082: Move's own model.write moves a piece with it). */
+export function changeEquipmentIn(w, guid, ch) {
   const c = { ...ch };
-  return op((w) => {
+  {
     const cur = readEquipment(w).find((e) => e.guid === guid);
     if (!cur) refuse('mep.err.none');
     // 0.12 SU.1813: Replace: another kind (a generic pump → a manufacturer's family, kind 'oem'); place, turn, level and tag stay
@@ -491,7 +495,21 @@ export function changeEquipment(guid, ch) {
     if (c.values) dropUnusedTypes(w);
     regenMep(w, cur.storey);
     return { id: cur.id, ids: [cur.id] };
-  });
+  }
+}
+/** FX.1082: a piece of equipment moved by dx, dy (the Move tool); runs fixed to its ports follow (regenMep). */
+export function moveEquipmentIn(w, guid, dx, dy) {
+  const cur = readEquipment(w).find((e) => e.guid === guid);
+  if (!cur) refuse('mep.err.none');
+  return changeEquipmentIn(w, guid, { x: cur.x + dx, y: cur.y + dy });
+}
+/** MW.757: a piece of equipment put at x, y without laying its runs out (Scale writes the runs itself, then lays the level out). */
+export function placeEquipmentIn(w, guid, x, y) {
+  const cur = readEquipment(w).find((e) => e.guid === guid);
+  if (!cur) refuse('mep.err.none');
+  w.movePlacement(w.api.GetLine(w.mid, cur.id, false).ObjectPlacement.value, x, y, cur.z || 0, cur.rot || 0);
+  w.upsertPset(cur.id, EQ_PSET, [['X', 'IFCLENGTHMEASURE', round(x, 3)], ['Y', 'IFCLENGTHMEASURE', round(y, 3)]]);
+  return cur.id;
 }
 export function removeEquipment(guids) {
   return op((w) => {

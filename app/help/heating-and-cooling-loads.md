@@ -6,7 +6,7 @@ order: 49
 keywords: energy, heating, cooling, heat loss, heat load, cooling load, u-value, thermal transmittance, degree-days, hdd, ventilation, air changes, internal gains, solar gain, lambda, conductivity, insulation, early design, analysis, rooms, spaces
 ---
 
-In the {{ui:Daylight}} tab, after {{ui:Calculate}}, open {{ui:Heating and cooling loads}} and click {{ui:Work out the loads}}. Each room gets its **heat loss** on a cold design day, its **heating over a year** and its **cooling peak** on a hot one. Nothing is uploaded; nothing changes in the model unless you type a U-value.
+In the {{ui:Daylight}} tab, open {{ui:Heating and cooling loads}} and click {{ui:Work out the loads}}. You do not need to run Daylight first: the loads read the rooms themselves. (In Room loads or the Envelope schedule, the {{ui:Go to Heating and cooling}} button takes you there.) Each room gets its **heat loss** on a cold design day, its **heating over a year** and its **cooling peak** on a hot one. Nothing is uploaded; nothing changes in the model unless you type a U-value.
 
 :::warning
 This is **a design aid, not a compliance calculation**: a steady-state estimate with every input on the screen. It is **not** the ISO 52016-1 method, not a simulation and not an energy certificate; it does not size boilers, heat pumps or chillers. Check results, and size equipment, with an engineer.
@@ -67,7 +67,10 @@ An air layer is worked out like any other layer, from the conductivity you type 
 
 - **Type a value** in a box to give that room its own. A room with no value of its own uses the project inputs above, shown grayed; clear the box to go back to them. The temperatures at the project level are the same boxes as in the section.
 - **Paste a block of cells** from a spreadsheet: it goes down and across from the box you paste on, and the whole paste is one {{ui:Undo}} step. A value outside what an input can be (heating 5 to 35 °C, cooling 15 to 35 °C, air changes 0 to 20, area per person 0 to 500 m², lighting 0 to 50 W/m², equipment 0 to 200 W/m²) refuses the whole paste and says so.
-- **The values are kept in the file**, in a property set named CadCraft_RoomLoads on each room (IfcSpace), so they travel with the IFC and are there the next time you work out the loads. Rooms of a linked model are not listed.
+- **The values are kept in the file**, in a property set named CadCraft_RoomLoads on each room (IfcSpace), so they travel with the IFC and are there the next time you work out the loads. The heating temperature, cooling temperature and air changes are also written into the standard set Pset_SpaceThermalRequirements (SpaceTemperatureWinterMin, SpaceTemperatureSummerMax, MechanicalVentilationRate), so other programs read them; a file that has only the standard set is read too, and CadCraft_RoomLoads wins where a room has both. Clearing a box takes both out.
+- **Fahrenheit.** With feet and inches (or inches) as the project unit, the two temperature columns are in degrees Fahrenheit, with their limits (heating 41 to 95 °F, cooling 59 to 95 °F); the file keeps degrees Celsius.
+- **CSV.** {{ui:CSV}} in the Schedules panel saves the Room loads schedule like any other, with the headings in the units shown.
+- **Rooms of a linked model** are listed after your own, with the link's name in brackets. They are read only: the values are the ones that file holds (the project's, grayed, where it has none). Their loads are worked out in that model, so heat loss and cooling peak show a dash.
 
 ## Heating
 
@@ -86,7 +89,7 @@ Under the table, **Show on the model** colors every room by one load: **Heat los
 - {{ui:Colors}} chooses the palette: one color from light to dark, or two colors around a pale middle. Both are picked to read with the common kinds of color blindness.
 - When the European heating and cooling loads add-on is on and has results, its **Design heat load** is one more entry in the list. With the add-on off, a line under the list says so.
 - A plan placed on a sheet keeps the colors and carries the scale (its ends, the unit and the rooms in each band) under it, on screen and in the PDF.
-- Click a band in the legend to show only its rooms; **Shift+H** shows everything again.
+- Click a band in the legend to show only its rooms; **Shift+H** shows every room again, with the walls and floors still see-through until you choose **Off**.
 - Choose **Off** (or **Off** in the Color tab) to return to the model's own colors. Showing the scale does not change the model.
 
 Like the rest of this topic it is a design aid, not a compliance calculation.

@@ -7,7 +7,7 @@
 import { toViewer } from './ifc-place.js';
 
 export function mountPlacingWire(ctx) {
-  const { ST, ui, toggleSnap, syncPlacebar, moveGhost, planCut, coordMatrix, storeyElev, stopPlacing, typedPlace, toWorld, pb } = ctx;
+  const { ST, ui, toggleSnap, syncPlacebar, moveGhost, planCut, coordMatrix, storeyElev, stopPlacing, typedPlace, toWorld, pb, mountChanged } = ctx;
 
   ST.storeyElevs = new Map();   // storey id → elevation in model mm (ifc-place.js info())
 
@@ -16,6 +16,7 @@ export function mountPlacingWire(ctx) {
     if (!ST.placing) return;
     ST.placing.rot = (ST.placing.rot + 90) % 360; ST.placing.snap = false; syncPlacebar(); moveGhost(ST.placing.last);
   });
+  pb.mount?.addEventListener('change', mountChanged);   // MW.637: On a face picks in the 3D view
   pb.storey.addEventListener('change', () => {
     if (!ST.placing) return;
     if (ST.placing.where === 'plan') ST.modelUi?.ensurePlan?.(Number(pb.storey.value)); else planCut();   // the plan shows the storey picked here

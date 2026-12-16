@@ -19,7 +19,10 @@
  *     solids: [{ id, name?, op: box | extrude | revolve | sweep, style, visible?, …fields }], booleans: [{ id, op: difference |
  *     union, a, b }], connectors?: [{ id, name?, domain: pipe | duct, system, x, y, z, dir, size, flow: in | out }],
  *     fixture?: wc | lav | sink | shower | laundry | bath (mep/fixtures.js: which plumbing fixture it is, for its fixture units),
- *     sizes?: [{ name, values }] (files only), notes?, license? }
+ *     planes?: [{ name, axis: x | y | z, offset }] (reference planes), sizes?: [{ name, values }] (files only), notes?, license? }
+ *   A plane's name may stand in a box face on its axis (x0 / x1, y0 / y1, z0 / z1) and in the start (at) of an extrusion or revolve
+ *   whose profile plane it is across from (xy: z, xz: y, yz: x), alone or in an expression; nowhere else. Its offset is an
+ *   expression of the parameters (mm), never of another plane.
  *   Connectors (unhosted families only) are where a pipe or duct joins the element: a point (x, y, z), the way out of it (dir:
  *   +x, -x, +y, -y, +z or -z in the family's axes), the nominal size (mm: a pipe's DN, a round duct's diameter), the system key
  *   (mep-model.js PIPE_SYSTEMS / DUCT_SYSTEMS: cw, hw, san, …) and whether the flow goes in (a tap fed with water) or out (a
@@ -54,7 +57,7 @@ import { ids, val, deleteLine } from './ifc-util.js';
 import { t as tr } from './i18n.js';
 import { FIXTURE_KINDS, fixtureOf } from './mep/fixtures.js';
 import { classesFor } from './ifc-place.js';   // DC.123
-import { categoryClasses, categoryOf, isCategory, HOSTINGS, GENERIC } from './family-categories.js';   // DC.123
+import { categoryClasses, categoryOf, isCategory, HOSTINGS, GENERIC, isPaperCategory } from './family-categories.js';   // DC.123
 
 export const FAMILY_FORMAT = 'cadcraft-family';
 export const FAMILY_PSET = 'CadCraft_Family';
@@ -86,7 +89,16 @@ export const STYLES = {
   solid: { name: 'fam.style.solid', rgb: [0.8, 0.8, 0.8], tr: 0 },
   ceramic: { name: 'fam.style.ceramic', rgb: [0.96, 0.96, 0.94], tr: 0 },
 };
-export const LIMITS = { params: 60, solids: 200, booleans: 100, points: 400, expr: 300, sizes: 200, name: 80, notes: 2000, value: 1e7, array: 200, instances: 1000, parts: 50, nestDepth: 4, partValues: 40, hotspots: 40, connectors: 24 };
+export const LIMITS = { params: 60, solids: 200, booleans: 100, points: 400, expr: 300, sizes: 200, name: 80, notes: 2000, value: 1e7, array: 200, instances: 1000, parts: 50, nestDepth: 4, partValues: 40, hotspots: 40, connectors: 24, planes: 40 };
+export const PLANE_AXIS_KEYS = ['x', 'y', 'z'];
+/** The axis a plane must be on for this field of this solid to name it, or null when the field takes no plane. */
+export function fieldAxis(s, field) {
+  if (s.op === 'box') return /^[xyz][01]$/.test(field) ? field[0] : null;
+  if ((s.op === 'extrude' || s.op === 'revolve') && field === 'at') return { xy: 'z', xz: 'y', yz: 'x' }[s.plane] || null;
+  return null;
+}
+/** The names of the reference planes on one axis. */
+export const planeNames = (fam, axis) => (axis ? (fam.planes || []).filter((p) => p.axis === axis).map((p) => p.name) : []);
 /** Connectors: what they join, the six ways out of one, and the set each placed element's ports carry. */
 export const CONNECTOR_DOMAINS = ['pipe', 'duct'];
 export const CONNECTOR_DIRS = { '+x': [1, 0, 0], '-x': [-1, 0, 0], '+y': [0, 1, 0], '-y': [0, -1, 0], '+z': [0, 0, 1], '-z': [0, 0, -1] };
@@ -178,6 +190,15 @@ export function readFamily(obj) {
     const p = f.params.find((x) => x.key === k);
     if (!p || p.kind !== 'length' || p.formula || p.instance) bad('fam.err.needs', { name: k });   // a door's width and height are its size
   }
+  // reference planes (kept out of the recipe when there are none, so families without them read and write as before)
+  const planes = Array.isArray(obj.planes) ? obj.planes : [];
+  if (planes.length > LIMITS.planes) bad('fam.err.toomany', { what: 'planes', n: LIMITS.planes });
+  for (const p of planes.slice(0, LIMITS.planes)) {
+    const offset = isObj(p) ? exprField(p.offset) : null;
+    if (!isObj(p) || typeof p.name !== 'string' || !NAME_RE.test(p.name) || p.name.length > 40 || RESERVED.has(p.name) || seen.has(p.name) || !PLANE_AXIS_KEYS.includes(p.axis) || offset === null) { bad('fam.err.plane', { name: String(p?.name ?? '').slice(0, 40) }); continue; }
+    seen.add(p.name);
+    (f.planes || (f.planes = [])).push({ name: p.name, axis: p.axis, offset });
+  }
   // solids
   const solids = Array.isArray(obj.solids) ? obj.solids : [];
   if (solids.length > LIMITS.solids) bad('fam.err.toomany', { what: 'solids', n: LIMITS.solids });
@@ -262,7 +283,7 @@ export function readFamily(obj) {
     }
     f.parts.push(q);
   }
-  if (!f.solids.length && !f.parts.length) bad('fam.err.nosolids');
+  if (!f.solids.length && !f.parts.length && !isPaperCategory(f.category)) bad('fam.err.nosolids');   // MW.698: a head is its 2D symbol
   // connectors (kept out of the recipe when there are none, so families without them read and write as before)
   const conns = Array.isArray(obj.connectors) ? obj.connectors : [];
   if (conns.length && f.host === 'wall') bad('fam.err.connhosted');
@@ -323,9 +344,16 @@ export function readFamily(obj) {
   // every expression names only known parameters
   if (!errors.length) {
     const names = [...f.params.filter((p) => !isWordKind(p.kind)).map((p) => p.key), ...(f.host === 'wall' ? CONTEXT_NAMES : [])];
-    const check = (src, where) => { const p = parse(src, names); if (!p.ok) errors.push(err('fam.err.unknown', { where, why: p.error })); };
+    const check = (src, where, more = []) => { const p = parse(src, more.length ? [...names, ...more] : names); if (!p.ok) errors.push(err('fam.err.unknown', { where, why: p.error })); };
+    for (const p of f.planes || []) check(p.offset, p.name);
     for (const p of f.params) if (p.formula) check(p.formula, p.key);
-    for (const s of f.solids) for (const [k, v] of fieldsOf(s)) check(v, (s.name || s.id) + ' ' + k);
+    for (const s of f.solids) for (const [k, v] of fieldsOf(s)) {
+      const here = planeNames(f, fieldAxis(s, k)), where = (s.name || s.id) + ' ' + k;
+      const used = (f.planes || []).length ? parse(v).uses || [] : [];
+      const wrong = used.find((u) => !here.includes(u) && f.planes.some((p) => p.name === u));
+      if (wrong) errors.push(err('fam.err.planeaxis', { where, name: wrong, axis: f.planes.find((p) => p.name === wrong).axis }));
+      else check(v, where, here);
+    }
     for (const [label, src] of symbolExprs(f.symbol)) check(src, label);
     for (const p of f.parts || []) for (const [k, v] of partExprs(p)) check(v, 'part ' + p.id + ' ' + k);
     for (const h of f.hotspots || []) for (const [k, v] of hotspotExprs(h)) check(v, 'hotspot ' + h.id + ' ' + k);
@@ -457,11 +485,19 @@ export function evaluateFamily(fam, values = {}, ctx = {}) {
     if (e instanceof ExprError) return { ok: false, error: err('fam.err.expr', { where: '', why: e.message }) };
     throw e;
   }
-  const num = (src, where) => {
+  const num = (src, where, scope = env) => {
     const p = parse(src);
     if (!p.ok) throw Object.assign(new ExprError(p.error), { where });
-    try { return evaluate(p.ast, env); } catch (e) { if (e instanceof ExprError) e.where = where; throw e; }
+    try { return evaluate(p.ast, scope); } catch (e) { if (e instanceof ExprError) e.where = where; throw e; }
   };
+  // reference planes: each one's offset from the parameters; a box face or a start may name one
+  const planes = [], planeEnv = { ...env };
+  try {
+    for (const p of fam.planes || []) { const at = num(p.offset, p.name); planes.push({ name: p.name, axis: p.axis, at }); planeEnv[p.name] = at; }
+  } catch (e) {
+    if (e instanceof ExprError) return { ok: false, error: err('fam.err.expr', { where: e.where || '', why: e.message }) };
+    throw e;
+  }
   const solids = new Map(), instances = new Map();   // an array's solids: base id → [base, base~1, …]
   try {
     for (const s of fam.solids) {
@@ -470,11 +506,11 @@ export function evaluateFamily(fam, values = {}, ctx = {}) {
       const e = { id: s.id, op: s.op, style: s.style, visible, name: s.name || '' };
       if (s.material) { const mp = fam.params.find((x) => x.key === s.material && (x.kind === 'material' || x.kind === 'text')); e.material = mp ? texts[mp.key] || '' : s.material; }
       if (s.op === 'box') {
-        const v = ['x0', 'y0', 'z0', 'x1', 'y1', 'z1'].map((k) => num(s[k], where + ' ' + k));
+        const v = ['x0', 'y0', 'z0', 'x1', 'y1', 'z1'].map((k) => num(s[k], where + ' ' + k, planeEnv));
         e.box = [Math.min(v[0], v[3]), Math.min(v[1], v[4]), Math.min(v[2], v[5]), Math.max(v[0], v[3]), Math.max(v[1], v[4]), Math.max(v[2], v[5])];
         if (visible && (e.box[3] - e.box[0] < 0.01 || e.box[4] - e.box[1] < 0.01 || e.box[5] - e.box[2] < 0.01)) return { ok: false, error: err('fam.err.flat', { name: where }) };
       } else if (s.op === 'extrude' || s.op === 'revolve') {
-        e.plane = s.plane; e.at = num(s.at, where + ' at');
+        e.plane = s.plane; e.at = num(s.at, where + ' at', planeEnv);
         e.profile = s.profile.map((p, i) => [num(p[0], where + ' ' + (i + 1)), num(p[1], where + ' ' + (i + 1)), p[2] || 0]);
         if (visible && Math.abs(polyArea(e.profile)) < 1) return { ok: false, error: err('fam.err.flat', { name: where }) };
         if (s.op === 'extrude') {
@@ -593,7 +629,7 @@ export function evaluateFamily(fam, values = {}, ctx = {}) {
     if (e instanceof ExprError) return { ok: false, error: err('fam.err.expr', { where: e.where || '', why: e.message }) };
     throw e;
   }
-  return { ok: true, values: env, texts, solids, roots, symbol, instances, hotspots, connectors };
+  return { ok: true, values: env, texts, solids, roots, symbol, instances, hotspots, connectors, planes };
 }
 
 /** An evaluated solid turned a quarter turn about z ((x, y) → (−y, x)); null for a revolve on a vertical plane (its direction would not carry over). */

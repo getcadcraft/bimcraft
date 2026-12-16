@@ -7,14 +7,18 @@
  *   joinrooms    click two rooms that share a wall: the shared stretch goes (after a question when doors or windows stand in it)
  *   finishwalls  click in a room: finish walls on every side; or Picked sides: click the sides, then Make. Row: type, sides, height.
  * Properties: a finish wall has Flip and Select the room's finish walls; a lined room has Select too.
+ * MW.686: a room's Properties list its floor and ceiling (Keep linked; Make floor and ceiling); Draw a room has a Ceiling tick.
  * Test hook: window.bimcraftRoomDraw = { state }.
  */
 import { drawRoom, joinRooms, planRoom, joinPlan, openingsIn } from './room-draw.js';
+import { surfacesOf, makeSurfaces, keepLinked } from './room-link.js';   // MW.686
+import { readDrawnFloors } from './model-floors.js';
 import { addFinishWalls, flipFinishWall, finishWallsOf, finishPlan } from './room-finish-walls.js';
 import { wallTypes, typeName, typeThickness, wallOutlines, wallType } from './model-walls.js';
 import { readWallOpenings } from './wall-shape.js';
 import { loopAt, area } from './model-rooms.js';
 import { startFloor } from './floor-frame.js';
+import { elementType } from './element-types.js';   // MW.686: the type's name beside a room's floor and ceiling
 import { ModelWriter } from './model-write.js';
 import { fmtLen, parseLen, parseTyped, fmtArea, isMetric } from './model-units.js';
 import { askFirst } from './delete-guard-ui.js';
@@ -27,7 +31,7 @@ const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
 
 export function mountRoomDraw(modelUi) {
   let A = null;
-  const R = { shape: 'rect', mode: 'inside', typeKey: '', floor: true, pts: [], at: null, press: null, first: null,
+  const R = { shape: 'rect', mode: 'inside', typeKey: '', floor: true, ceiling: false, pts: [], at: null, press: null, first: null,
     finType: LINING, finSides: 'all', finHeight: 0, finRoom: null, picked: new Set() };
   const t = (k, v) => A.t('roomdraw.' + k, v);
   const tool = () => A.S.tool;
@@ -47,15 +51,22 @@ export function mountRoomDraw(modelUi) {
 
   // ------------------------------------------------------------------------------------------------------- draw a room
   const rectOf = (a, b) => [[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]]];
-  function floorSpec() {
-    if (!R.floor) return null;
+  function floorSpec(wanted = R.floor) {
+    if (!wanted) return null;
     const f = A.S.slab.floor, start = startFloor(f.cons, isMetric(A.units()));
     return { kind: f.kind, thickness: f.cons === 'beamblock' ? start.thickness : f.thickness, frame: start.frame, typeKey: modelUi.ask?.('newElementType', 'floor') || '' };
+  }
+  /** MW.686: a ceiling as the Ceiling tool would place it (its height until one was typed: a foot under the level above). */
+  function ceilingSpec(wanted = R.ceiling, storey = level()) {
+    if (!wanted) return null;
+    const c = A.S.slab.ceiling, lv = A.S.data.levels, i = lv.findIndex((l) => l.id === storey?.id);
+    const height = c.height ?? Math.max(2000, (lv[i + 1] ? lv[i + 1].elevation - lv[i].elevation : lv[i]?.height || 2743.2) - 304.8);
+    return { height, thickness: c.thickness, typeKey: modelUi.ask?.('newElementType', 'ceiling') || '' };
   }
   function make(points) {
     const key = typeKey(), above = A.levelAbove();
     try { planRoom(points, { mode: R.mode, t: typeThickness(A.projectWallType(key)), walls: A.wallsHere() }); } catch (e) { A.host.status(A.t(e.key || 'roomdraw.err.small'), true); return false; }
-    A.commit(drawRoom({ storey: level().guid, points, mode: R.mode, typeKey: key, floor: floorSpec(), ...A.drawTop(above) }), { label: t('tool.drawroom'), verb: A.t('model.verb.drew'), select: [] });
+    A.commit(drawRoom({ storey: level().guid, points, mode: R.mode, typeKey: key, floor: floorSpec(), ceiling: ceilingSpec(), ...A.drawTop(above) }), { label: t('tool.drawroom'), verb: A.t('model.verb.drew'), select: [] });
     R.pts = []; hintNow();
     return true;
   }
@@ -180,7 +191,32 @@ export function mountRoomDraw(modelUi) {
     k.field('', k.button(t('prop.flip'), 'data-mp-finflip', () => A.commit(flipFinishWall(w.guid), k.one(k.title))));
     k.field('', k.button(t('prop.selectall'), 'data-mp-finselect', () => selectRoomLinings(f.room)));
   }
+  /** MW.686: the room's floor and ceiling, each with what holds it, and the button that makes the ones it lacks. */
+  function linkProps(d, kit) {
+    const w = writer(), storey = A.S.data.levels.find((l) => l.id === d.storey);
+    const has = surfacesOf(A.S.data.derived, A.loopsOf(d.storey), d, readDrawnFloors(w, d.storey));
+    const verb = (v) => ({ label: A.t('model.room'), verb: A.t('model.verb.' + v), select: A.selectedKeys() });
+    for (const kind of ['floor', 'ceiling']) {
+      const { state, el: x } = has[kind];
+      const type = x?.typeKey ? elementType(kind, x.typeKey, w)?.name : '';
+      const name = !x ? '' : [kind === 'ceiling' ? t('link.ceiling', { h: L(x.height ?? 0) }) : t('link.floor', { t: L(x.thickness) }), type].filter(Boolean).join(', ');
+      const dd = kit.el('dd', { ['data-mp-link' + kind]: state }, kit.el('div', {}, x ? name + ' · ' + t('link.state.' + state) : t('link.state.none')));
+      if (state === 'linked' || state === 'held') {
+        const box = kit.el('input', { type: 'checkbox', checked: state === 'linked', ['data-mp-keep' + kind]: '' });
+        box.addEventListener('change', () => A.commit(keepLinked({ guid: d.guid, kind, on: box.checked }), verb('changed')));
+        dd.append(kit.el('label', {}, box, ' ' + t('link.keep')), kit.el('div', { className: 'bc-muted' }, t(state === 'linked' ? 'link.note.linked' : 'link.note.held')));
+      }
+      const dt = kit.el('dt', {}, t('link.prop.' + kind)); dt.style.alignSelf = 'start';   // the value runs to several lines
+      kit.rows.push(dt, dd);
+    }
+    if (has.floor.state === 'none' || has.ceiling.state === 'none') {
+      const what = has.floor.state !== 'none' ? 'ceiling' : has.ceiling.state !== 'none' ? 'floor' : 'both';
+      kit.rows.push(kit.el('dt', {}), kit.el('dd', {}, kit.button(t('link.make.' + what), 'data-mp-makelinked',
+        () => A.commit(makeSurfaces({ guid: d.guid, floor: floorSpec(true), ceiling: ceilingSpec(true, storey) }), verb('placed')))));
+    }
+  }
   function roomProps(d, kit) {
+    linkProps(d, kit);
     const list = finishWallsOf(writer(), d.guid);
     if (list.length) kit.rows.push(kit.el('dt', {}, t('tool.finishwalls')), kit.el('dd', {}, kit.button(t('prop.selectn', { n: list.length }), 'data-mp-roomfin', () => selectRoomLinings(d.guid))));
   }
@@ -252,6 +288,8 @@ export function mountRoomDraw(modelUi) {
   const typeSel = select('data-rd-type', A.t('model.wall.type'), [], '', (v) => { R.typeKey = v; });
   const floorBox = el('input', { type: 'checkbox', checked: true, 'data-rd-floor': '' });
   floorBox.addEventListener('change', () => { R.floor = floorBox.checked; });
+  const ceilBox = el('input', { type: 'checkbox', 'data-rd-ceiling': '' });   // MW.686
+  ceilBox.addEventListener('change', () => { R.ceiling = ceilBox.checked; });
   const finType = select('data-rf-type', A.t('model.wall.type'), [], '', (v) => { R.finType = v; });
   const finSides = select('data-rf-sides', t('f.sides'), [['all', t('sides.all')], ['pick', t('sides.pick')]], R.finSides, (v) => { R.finSides = v; R.finRoom = null; R.picked = new Set(); makeBtn.hidden = v !== 'pick'; });
   const height = el('input', { type: 'text', className: 'bc-input bc-num', size: 7, placeholder: t('height.room'), 'data-rf-height': '', 'aria-label': t('f.height') });
@@ -264,7 +302,7 @@ export function mountRoomDraw(modelUi) {
   makeBtn.addEventListener('click', makePicked);
   const row = (name, ...kids) => el('div', { className: 'bc-modelbar-row', 'data-mopts': name, hidden: true }, ...kids);
   const bar = document.querySelector('[data-mopts="wall"]')?.parentElement;
-  bar?.append(row('drawroom', field(t('f.shape'), shapeSel), field(t('f.sizes'), modeSel), field(A.t('model.wall.type'), typeSel), el('label', { className: 'bc-mb-field' }, floorBox, ' ' + t('f.floor'))),
+  bar?.append(row('drawroom', field(t('f.shape'), shapeSel), field(t('f.sizes'), modeSel), field(A.t('model.wall.type'), typeSel), el('label', { className: 'bc-mb-field' }, floorBox, ' ' + t('f.floor')), el('label', { className: 'bc-mb-field' }, ceilBox, ' ' + t('f.ceiling'))),
     row('finishwalls', field(A.t('model.wall.type'), finType), field(t('f.sides'), finSides), field(t('f.height'), height), makeBtn));
   /** The two wall type lists: the file's types, as the Wall tool lists them (the finish list has the thin lining first). */
   function fillRows() {

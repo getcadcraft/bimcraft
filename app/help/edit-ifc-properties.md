@@ -3,7 +3,7 @@ title: Change IFC properties and save an edited copy
 summary: Change an element's name, tag, description or a property value, undo, and download a new IFC file while the original stays as it was.
 section: tasks
 order: 40
-keywords: edit, change, properties, parameters, tag, name, rename, mark, save as, download, undo, copy, ifc, write
+keywords: edit, change, properties, parameters, tag, name, rename, mark, save as, download, undo, copy, ifc, write, property sets, save sets, bring sets, another project
 ---
 
 ## What you'll do
@@ -58,10 +58,10 @@ A property set of your own is a named group of fields that you make once, put on
 3. With the set chosen, add fields: a name, a kind (text, number, length, yes or no, or a choice with its list) and a start value. A length is typed in the display units and saved in the file's own units.
 4. Select the elements (ten doors, for example) and click **Put a set on these**. Each one gets its own copy of the set with the start values. An element that has the set already keeps its values.
 5. With the elements still selected, type in a field of the set in {{ui:Properties}}: all of them take the value, and one {{ui:Undo}} takes it back.
-6. **Take off** removes the set from the selected elements. **Select by set** selects every element that has the set.
+6. **Take off** removes the set chosen in the block's list from the selected elements. **Select by set** selects every element that has that set.
 7. To put a set on every element of one category (every door, say) or of one type, choose it in the list in the block and click **Put the set on all of these**. It is one undo step.
 
-In the editor you can also add a field (every element that has the set shows it), rename a field or a set (every element follows), remove a field or a set, **split** chosen fields into a new set, and **merge** two sets. A merge is refused, with the field named, when a field of the same name has another kind in each set.
+In the editor you can also add a field (every element that has the set shows it), rename a field or a set (every element follows), remove a field or a set, **split** chosen fields into a new set, and **merge** two sets. To split, type the field names under **Fields to move**, separated by commas, type the new set's name in **Set name** and click **Split into a new set**. To merge, pick the other set under **Merge this set with** and click **Merge into the chosen set**. A merge is refused, with the field named, when a field of the same name has another kind in each set.
 
 Each element keeps its own instance of the set: changing one never changes another element, even when another program shared one set between them. The list of your sets is saved in the file too, so a reopened file still knows which sets are yours. Tags, schedules and Color by property list the fields like any other property.
 
@@ -69,7 +69,27 @@ The spreadsheet round trip ([To a spreadsheet and back](topic:properties-panel))
 
 If a model from another program already has a set with the same name as one of yours, it is read as yours: its values show in the block and take part in Select by set and in bulk fills, and the file is only changed when you edit it.
 
-Not built yet: sets on types, formulas in fields, and sharing your sets between projects. The check in a Studio window waits for the release build.
+Not built yet: sets on types and formulas in fields. The check in a Studio window waits for the release build.
+
+### Use your sets in another project
+
+In the lab build. Make the sets once, save them to a file and bring them into other projects. The file is BimCraft's own (it ends in `.ccsets.json`): it holds each set's name and its fields, with their kinds, choices and starting values. Lengths are kept in millimetres, so a project in feet shows the same real length. It holds no values from your elements and nothing is added to the IFC file.
+
+- **Save sets to a file…** (in the editor of sets): untick the sets you do not want, then click **Save the file**. Your browser downloads `property-sets.ccsets.json`.
+- **Bring sets from a file…**: choose the file. The sets in it are listed. A new one has a tick; a set your project already has by name is marked **Already there**, and you choose **Skip it** (the start choice), **Add the missing fields** or **Replace it**. Then click **Bring in**. One {{ui:Undo}} takes the whole step back.
+
+**Add the missing fields** and **Replace it** also change the elements that have the set: new fields arrive with their start value. **Replace it** removes the fields that are not in the file, with their values on those elements; a choice that is no longer on the list goes back to the start value.
+
+A file that is not a property sets file, one from a newer version, or one with a name that cannot be used is refused and nothing changes. A set with a field whose kind differs from your field of the same name is skipped, and the field is named.
+
+### A worked example: handover data on doors
+
+In the lab build. Make a new building, draw one wall and place ten doors in it (see [Doors and windows](topic:doors-and-windows)). Then:
+
+1. Select one of the doors and click **Edit sets…** in the block at the end of {{ui:Properties}}. Add the set *Handover* with three fields: *Installer* (text), *Warranty years* (number, start value 2) and *Checked* (yes or no). Close the editor.
+2. Select all ten doors and click **Put a set on these**.
+3. With the ten still selected, type *Ana* in **Installer** and press {{key:Tab}}. All ten have it.
+4. Select four of the doors and set **Checked** to **Yes**. Then open the Color tab and choose *Checked* under *Handover*: the four checked doors take one color and the other six another. See [Color by property](topic:color-by-property).
 
 ## Many elements at once
 

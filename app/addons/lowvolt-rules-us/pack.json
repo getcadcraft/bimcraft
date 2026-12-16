@@ -74,6 +74,369 @@
  "notes": [
   "The National Electrical Code sets no disconnection times (a search of the 2017 edition finds none), so the disconnection limits of the calculation stay as they were: treat them as a screening check, not a Code rule.",
   "Conductor ampacity tables are not included: paste the table of the edition you work to into the calculation.",
-  "The four Code values were read in the 2017 edition only. The harmonic limit (IEEE 519) was not read in the standard."
- ]
+  "Demand factors, system voltages and the smallest conductor sizes were read in the 2017 edition only. Cooking ranges and clothes dryers in dwellings (220.54, 220.55) are not applied: they are counted at full load. Hotel guest-room receptacles are counted as receptacles, not with the lighting.",
+  "The settings values of the Code were read in the 2017 edition only. The harmonic limit (IEEE 519) was not read in the standard."
+ ],
+ "systems": [
+  {
+   "id": "us-1ph-120-240",
+   "phases": 1,
+   "voltsLN": 120,
+   "voltsLL": 240,
+   "wires": 3,
+   "earthing": "TN",
+   "clause": "NEC 220.5(A), nominal system voltages (2017)",
+   "read": "standard"
+  },
+  {
+   "id": "us-3ph-208-120",
+   "phases": 3,
+   "voltsLN": 120,
+   "voltsLL": 208,
+   "wires": 4,
+   "earthing": "TN",
+   "clause": "NEC 220.5(A), nominal system voltages (2017)",
+   "read": "standard"
+  },
+  {
+   "id": "us-3ph-480-277",
+   "phases": 3,
+   "voltsLN": 277,
+   "voltsLL": 480,
+   "wires": 4,
+   "earthing": "TN",
+   "clause": "NEC 220.5(A), nominal system voltages (2017)",
+   "read": "standard"
+  }
+ ],
+ "wireTypes": [
+  {
+   "id": "us-thhn-cu",
+   "name": "THHN / THWN-2 copper",
+   "material": "cu",
+   "insulation": "pvc",
+   "sizes": [
+    "14 AWG",
+    "12 AWG",
+    "10 AWG",
+    "8 AWG",
+    "6 AWG",
+    "4 AWG",
+    "3 AWG",
+    "2 AWG",
+    "1 AWG",
+    "1/0 AWG",
+    "2/0 AWG",
+    "3/0 AWG",
+    "4/0 AWG",
+    "250 kcmil",
+    "300 kcmil",
+    "350 kcmil",
+    "400 kcmil",
+    "500 kcmil",
+    "600 kcmil",
+    "700 kcmil",
+    "750 kcmil",
+    "800 kcmil",
+    "900 kcmil",
+    "1000 kcmil"
+   ],
+   "clause": "NEC Table 310.106(A), smallest conductor 14 AWG copper, 12 AWG aluminum (2017)",
+   "read": "standard"
+  },
+  {
+   "id": "us-xhhw-cu",
+   "name": "XHHW-2 copper",
+   "material": "cu",
+   "insulation": "xlpe",
+   "sizes": [
+    "14 AWG",
+    "12 AWG",
+    "10 AWG",
+    "8 AWG",
+    "6 AWG",
+    "4 AWG",
+    "3 AWG",
+    "2 AWG",
+    "1 AWG",
+    "1/0 AWG",
+    "2/0 AWG",
+    "3/0 AWG",
+    "4/0 AWG",
+    "250 kcmil",
+    "300 kcmil",
+    "350 kcmil",
+    "400 kcmil",
+    "500 kcmil",
+    "600 kcmil",
+    "700 kcmil",
+    "750 kcmil",
+    "800 kcmil",
+    "900 kcmil",
+    "1000 kcmil"
+   ],
+   "clause": "NEC Table 310.106(A), smallest conductor 14 AWG copper, 12 AWG aluminum (2017)",
+   "read": "standard"
+  },
+  {
+   "id": "us-xhhw-al",
+   "name": "XHHW-2 aluminum",
+   "material": "al",
+   "insulation": "xlpe",
+   "sizes": [
+    "12 AWG",
+    "10 AWG",
+    "8 AWG",
+    "6 AWG",
+    "4 AWG",
+    "3 AWG",
+    "2 AWG",
+    "1 AWG",
+    "1/0 AWG",
+    "2/0 AWG",
+    "3/0 AWG",
+    "4/0 AWG",
+    "250 kcmil",
+    "300 kcmil",
+    "350 kcmil",
+    "400 kcmil",
+    "500 kcmil",
+    "600 kcmil",
+    "700 kcmil",
+    "750 kcmil",
+    "800 kcmil",
+    "900 kcmil",
+    "1000 kcmil"
+   ],
+   "clause": "NEC Table 310.106(A), smallest conductor 14 AWG copper, 12 AWG aluminum (2017)",
+   "read": "standard"
+  }
+ ],
+ "demand": {
+  "occupancies": [
+   {
+    "id": "other",
+    "name": "All others"
+   },
+   {
+    "id": "dwelling",
+    "name": "Dwelling units"
+   },
+   {
+    "id": "hospital",
+    "name": "Hospitals"
+   },
+   {
+    "id": "hotel",
+    "name": "Hotels and motels"
+   },
+   {
+    "id": "warehouse",
+    "name": "Warehouses (storage)"
+   }
+  ],
+  "noncoincident": {
+   "clause": "NEC 220.60",
+   "read": "standard"
+  },
+  "rules": [
+   {
+    "kind": "lighting",
+    "method": "bands",
+    "clause": "NEC 220.42, Table 220.42",
+    "read": "standard",
+    "occupancies": [
+     "other"
+    ],
+    "bands": [
+     [
+      null,
+      100
+     ]
+    ]
+   },
+   {
+    "kind": "lighting",
+    "method": "bands",
+    "clause": "NEC 220.42, Table 220.42",
+    "read": "standard",
+    "occupancies": [
+     "dwelling"
+    ],
+    "bands": [
+     [
+      3000,
+      100
+     ],
+     [
+      120000,
+      35
+     ],
+     [
+      null,
+      25
+     ]
+    ]
+   },
+   {
+    "kind": "lighting",
+    "method": "bands",
+    "clause": "NEC 220.42, Table 220.42",
+    "read": "standard",
+    "occupancies": [
+     "hospital"
+    ],
+    "bands": [
+     [
+      50000,
+      40
+     ],
+     [
+      null,
+      20
+     ]
+    ]
+   },
+   {
+    "kind": "lighting",
+    "method": "bands",
+    "clause": "NEC 220.42, Table 220.42",
+    "read": "standard",
+    "occupancies": [
+     "hotel"
+    ],
+    "bands": [
+     [
+      20000,
+      50
+     ],
+     [
+      100000,
+      40
+     ],
+     [
+      null,
+      30
+     ]
+    ]
+   },
+   {
+    "kind": "lighting",
+    "method": "bands",
+    "clause": "NEC 220.42, Table 220.42",
+    "read": "standard",
+    "occupancies": [
+     "warehouse"
+    ],
+    "bands": [
+     [
+      12500,
+      100
+     ],
+     [
+      null,
+      50
+     ]
+    ]
+   },
+   {
+    "kind": "socket",
+    "method": "bands",
+    "clause": "NEC 220.44, Table 220.44",
+    "read": "standard",
+    "occupancies": [
+     "other",
+     "hospital",
+     "hotel",
+     "warehouse"
+    ],
+    "bands": [
+     [
+      10000,
+      100
+     ],
+     [
+      null,
+      50
+     ]
+    ]
+   },
+   {
+    "kind": "socket",
+    "method": "join",
+    "clause": "NEC 220.14(J)",
+    "read": "standard",
+    "occupancies": [
+     "dwelling"
+    ],
+    "into": "lighting"
+   },
+   {
+    "kind": "heating",
+    "method": "full",
+    "clause": "NEC 220.51",
+    "read": "standard"
+   },
+   {
+    "kind": "cooling",
+    "method": "full",
+    "clause": "NEC 220.50 and 430.24(2)",
+    "read": "standard"
+   },
+   {
+    "kind": "motor",
+    "method": "full",
+    "clause": "NEC 220.50 and 430.24(2)",
+    "read": "standard"
+   },
+   {
+    "kind": "kitchen",
+    "method": "count",
+    "clause": "NEC 220.56, Table 220.56",
+    "read": "standard",
+    "occupancies": [
+     "other",
+     "hospital",
+     "hotel",
+     "warehouse"
+    ],
+    "counts": [
+     100,
+     100,
+     90,
+     80,
+     70,
+     65
+    ],
+    "floorLargest": 2
+   },
+   {
+    "kind": "appliance",
+    "method": "threshold",
+    "clause": "NEC 220.53",
+    "read": "standard",
+    "occupancies": [
+     "dwelling"
+    ],
+    "from": 4,
+    "pct": 75
+   },
+   {
+    "kind": "ev",
+    "method": "managed",
+    "clause": "NEC 625.42",
+    "read": "standard"
+   },
+   {
+    "method": "largest",
+    "clause": "NEC 220.50 and 430.24(1)",
+    "read": "standard",
+    "kinds": [
+     "motor",
+     "cooling"
+    ],
+    "pct": 125
+   }
+  ]
+ }
 }

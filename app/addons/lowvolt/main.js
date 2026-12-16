@@ -29,6 +29,15 @@ export function activate(api) {
       ctx.panel = mountPanel(root, { id: host.id, t: api.t, storage: api.storage, download, problems: source, actions: host.actions, notes: host.notes, ownData: { store: ownDataStore(api) } });
     },
   });
+  // the host's command (BimCraft: Building demand): the panel tab, then the section
+  if (host.command && api.commands && typeof api.commands.add === 'function') {
+    try {
+      api.commands.add(host.command.name, () => {
+        document.querySelector('[data-rtab="addon-lowvolt-lowvolt"], [data-panel-tab="addon-lowvolt-lowvolt"]')?.click();
+        setTimeout(() => ctx.panel && ctx.panel.openSection(host.command.section), 50);
+      }, { label: host.command.label });
+    } catch (e) { api.log && api.log('command not added', e); /* i18n-ignore */ }
+  }
   window.ccLowvolt = ctx;   // the tests and a lab pass reach the add-on here
   api.onDeactivate(() => { try { ctx.panel && ctx.panel.unmount(); } catch { /* the tab is gone already */ } if (window.ccLowvolt === ctx) delete window.ccLowvolt; });
 }

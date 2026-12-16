@@ -8,6 +8,7 @@
  */
 import { el } from './ui-util.js';
 import { cellsOf, editOf, planPaste, writeCells } from './schedule-cells.js';
+import { modelCells, planModel } from './schedule-model-cells.js';   // MW.860: materials and sizes
 
 export function mountScheduleCells({ api, status = () => {} }) {
   const S = { cur: null, back: null, ctx: null, box: null, input: null, editing: null };
@@ -29,13 +30,53 @@ export function mountScheduleCells({ api, status = () => {} }) {
   /** The element lines as they are shown, for the arrow keys and for paste. */
   const grid = () => [...S.box.querySelectorAll('tbody tr[data-msched-row]')].map((tr) => [...tr.children]);
 
-  function commit(edits, { label, single = false, skipped = {} } = {}) {
+  const reasonText = (k) => (String(k).includes('.') ? t(k) : t('propsheet.why.' + k));
+
+  /** MW.860: before materials and sizes are written, say how many elements change. → 'type' | 'element' | null (cancel). */
+  function ask({ n, others, column }) {
+    return new Promise((done) => {
+      let answer = null;
+      const button = (attr, cls, text, v) => el('button', { type: 'button', className: cls + ' btn-sm-cc', [attr]: '', onClick: () => { answer = v; dlg.close(); } }, text);
+      const dlg = el('dialog', { className: 'bc-dialog bc-dlg-parts', 'data-sched-ask': '', 'aria-label': t('sched.model.ask.title') },
+        el('div', { className: 'dlg-head-cc' }, el('h2', { className: 'bc-h' }, t('sched.model.ask.title'))),
+        el('div', { className: 'dlg-body-cc' }, el('p', {}, others ? t('sched.model.ask.shared', { column, n, total: n + others, others }) : t('sched.model.ask.row', { column, n }))),
+        el('div', { className: 'dlg-foot-cc' },
+          button('data-sched-ask-type', 'btn-plot', t('sched.model.ask.change', { n: n + others }), 'type'),
+          others ? button('data-sched-ask-element', 'btn-line', t('sched.model.ask.only', { n }), 'element') : null,
+          button('data-sched-ask-cancel', 'btn-line', t('findtable.ask.cancel'), null)));
+      dlg.addEventListener('close', () => { dlg.remove(); done(answer); });
+      dlg.addEventListener('keydown', (e) => e.stopPropagation());
+      document.body.append(dlg);
+      dlg.showModal();
+    });
+  }
+
+  function commit(edits, opts_ = {}) {
+    const model = edits.filter((e) => e.kind === 'model');
+    if (!model.length) { write(edits, opts_); return; }
+    const key = S.cur, rest = edits.filter((e) => e.kind !== 'model');
+    let plan;
+    try { plan = planModel(api().ed(), model, { units: api().units() }); } catch (e) { console.error(e); status(e.key ? t(e.key) : t('model.err.failed', { why: e.message || e }), true); return; }
+    const back = () => { S.cur = key; S.back = { key, until: Date.now() + 5000 }; restore(); };
+    if (!plan.changes) {
+      if (plan.skipped.length) status(t('sched.cell.pasted.none', { why: [...new Set(plan.skipped.map((x) => reasonText(x.reason)))].join(', ') }), true);
+      if (rest.length) write(rest, opts_); else back();
+      return;
+    }
+    const go = (scope) => write(edits, { ...opts_, scope });
+    if (plan.n <= 1 && !plan.others) { go('type'); return; }
+    const columns = [...new Set(model.map((e) => S.ctx.laid.head[S.ctx.laid.colIds.indexOf(e.colId)]))].join(', ');
+    ask({ n: plan.n, others: plan.others, column: columns }).then((scope) => { if (scope) { S.cur = key; go(scope); } else back(); });
+  }
+
+  function write(edits, { label, single = false, skipped = {}, scope = null } = {}) {
     const A = api(), key = S.cur;
     S.back = { key, until: Date.now() + 15000 };
     const why = (list) => Object.entries(list).map(([k, n]) => t('sched.cell.skip.' + k, { n })).join(', ');
     const done = ({ changed, failed }) => {
       const all = { ...skipped };
       if (failed.length) all.refused = (all.refused || 0) + failed.length;
+      if (failed.length && single && edits[0].kind === 'model') { setTimeout(() => status(t('sched.model.some', { n: changed, why: [...new Set(failed.map((f) => reasonText(f.key)))].join(', ') }), true), 0); return; }
       const n = Object.values(all).reduce((a, b) => a + b, 0);
       setTimeout(() => {
         if (single && !n) return;
@@ -43,7 +84,7 @@ export function mountScheduleCells({ api, status = () => {} }) {
       }, 0);
     };
     const onError = (e) => { status(/^(model|sched|ifcedit)\./.test(e.key || '') ? t(e.key) : t('model.err.failed', { why: e.message || e }), true); S.back = { key, until: Date.now() + 5000 }; };
-    A.commit(writeCells(edits, { merge: A.mergeJournals, done }), { label, verb: t('model.verb.changed'), select: A.selectedKeys(), onError });
+    A.commit(writeCells(edits, { merge: A.mergeJournals, done, units: A.units(), scope }), { label, verb: t('model.verb.changed'), select: A.selectedKeys(), onError });
   }
 
   function start(td, first = null) {
@@ -71,7 +112,7 @@ export function mountScheduleCells({ api, status = () => {} }) {
         if (e.error) { status(t(e.error), true); focus(td); return; }
         if (e.edit) {
           commit([e.edit], { label: t('sched.cell.undo', { column: S.ctx.laid.head[j] }), single: true });
-          if (move && next) { S.back = { key: next.dataset.cell, until: Date.now() + 15000, edit: true }; restore(); }
+          if (move && next && e.edit.kind !== 'model') { S.back = { key: next.dataset.cell, until: Date.now() + 15000, edit: true }; restore(); }   // a model cell may ask first
           return;
         }
       }
@@ -147,7 +188,9 @@ export function mountScheduleCells({ api, status = () => {} }) {
     S.input = null;
     const table = box.querySelector('[data-sched-laid]');
     if (!table) return;
-    const cells = cellsOf({ source: ctx.source, table: ctx.table, laid: ctx.laid, snap: api().S.data, w: ctx.w });
+    let model = null;
+    try { if (api().ed()) model = modelCells(api().ed(), ctx.laid.lines.flatMap((l) => (l.kind === 'row' ? l.ids || [] : []))); } catch (e) { console.error(e); }
+    const cells = cellsOf({ source: ctx.source, table: ctx.table, laid: ctx.laid, snap: api().S.data, w: ctx.w, model });
     S.ctx = { ...ctx, cells };
     let first = null;
     for (const th of table.querySelectorAll('tbody tr.bc-sch-group th')) th.title = t('sched.cell.why.line');
@@ -162,8 +205,9 @@ export function mountScheduleCells({ api, status = () => {} }) {
         td.dataset.edit = c.kind;
         td.classList.add('bc-cell-edit');
         if (c.fromType) { td.title = t('sched.cell.fromtype'); td.dataset.fromtype = ''; }
+        if (c.kind === 'model' && c.n > 1) { td.title = t('sched.model.several', { n: c.n }); td.dataset.several = String(c.n); }
         first = first || td;
-      } else { td.title = t('sched.cell.why.' + c.why); td.dataset.why = c.why; }
+      } else { td.title = c.detail ? t('findtable.why.' + c.detail) : t('sched.cell.why.' + c.why); td.dataset.why = c.detail || c.why; td.classList.add('bc-ft-gray'); }
       td.addEventListener('click', () => focus(td));
       td.addEventListener('dblclick', (e) => { e.preventDefault(); e.stopPropagation(); S.back = null; start(td); });
       td.addEventListener('paste', (e) => paste(e, td));

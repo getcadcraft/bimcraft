@@ -11,6 +11,7 @@
  */
 import { SYMBOL_KINDS, SYMBOL_FIELDS } from './family-symbol.js';
 import { DETAIL_LEVELS, isWordKind } from './family-model.js';
+import { isPaperCategory } from './family-categories.js';   // MW.748
 
 const FILLS = ['none', 'solid', 'diagonal', 'cross', 'concrete', 'insulation', 'earth'];
 
@@ -43,15 +44,20 @@ export function solidExtras(c, s) {
 export function symbolPanel(c) {
   const { E, t, el, input, select, btn, change, FE } = c;
   const sym = E.fam.symbol, parts = sym?.parts || [];
-  const out = [el('p', { className: 'bc-muted' }, t('fam.ed.sym.note'))];
-  if (sym) out.push(el('div', { className: 'bc-fe-fields' }, el('label', {}, el('span', {}, t('fam.ed.sym.mode')), select({ 'data-fe-symmode': '' }, [['symbol', t('fam.ed.sym.mode.symbol')], ['cut', t('fam.ed.sym.mode.cut')]], sym.mode, (v) => change(FE.setSymbolMode(E.fam, v))))));
+  const isHead = isPaperCategory(E.fam.category);
+  const out = isHead ? [] : [el('p', { className: 'bc-muted' }, t('fam.ed.sym.note'))];
+  if (sym && !isHead) out.push(el('div', { className: 'bc-fe-fields' }, el('label', {}, el('span', {}, t('fam.ed.sym.mode')), select({ 'data-fe-symmode': '' }, [['symbol', t('fam.ed.sym.mode.symbol')], ['cut', t('fam.ed.sym.mode.cut')]], sym.mode, (v) => change(FE.setSymbolMode(E.fam, v))))));
   const list = el('ul', { className: 'bc-fe-solids', 'data-fe-symparts': '' }, ...parts.map((p) => {
     const b = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-fe-sympart': p.id, 'aria-pressed': p.id === E.symSel ? 'true' : 'false' }, p.id + ' — ' + t('fam.ed.sym.kind.' + p.kind) + (p.visible ? ' (' + t('fam.ed.ifshown', { when: p.visible }) + ')' : ''));   // i18n-ignore: a dash between id and kind
     b.addEventListener('click', () => { E.symSel = p.id; c.render(); });
     return el('li', {}, b);
   }));
   out.push(list);
-  out.push(el('p', { className: 'bc-fe-row' }, el('span', {}, t('fam.ed.sym.add') + ' '), ...SYMBOL_KINDS.map((k) => btn({ 'data-fe-symadd': k }, t('fam.ed.sym.kind.' + k), () => { const r = FE.addSymbolPart(E.fam, k); if (r.ok) E.symSel = r.id; change(r); }, 'bi-plus-lg'))));
+  out.push(el('p', { className: 'bc-fe-row' }, el('span', {}, t('fam.ed.sym.add') + ' '), ...SYMBOL_KINDS.map((k) => btn({ 'data-fe-symadd': k }, t('fam.ed.sym.kind.' + k), () => { const r = FE.addSymbolPart(E.fam, k); if (r.ok) E.symSel = r.id; change(r); }, 'bi-plus-lg')),
+    btn({ 'data-fe-symhex': '' }, t('fam.ed.sym.hexagon'), () => { const r = FE.addHexagon(E.fam); if (r.ok) E.symSel = r.id; change(r); }, 'bi-hexagon')));
+  if (E.fam.category === 'annotation_head') out.push(el('p', { className: 'bc-muted', 'data-fe-headnote': '' }, t('fam.ed.head.note', { fields: '{Label} {Elevation} {Sheet} {View}' })));   // i18n-ignore: the label fields
+  if (E.fam.category === 'annotation_tag') out.push(el('p', { className: 'bc-muted', 'data-fe-headnote': '' }, t('fam.ed.tag.note', { fields: '{Mark} {Type} {Width} {Height} {Size} {Info}' })));   // i18n-ignore: the tag fields
+  if (E.fam.category === 'annotation_symbol') out.push(el('p', { className: 'bc-muted', 'data-fe-headnote': '' }, t('fam.ed.symbol.note')));
   const p = parts.find((x) => x.id === E.symSel) || null;
   if (!parts.length) out.push(el('p', { className: 'bc-muted', 'data-fe-symnone': '' }, t('fam.ed.sym.none')));
   if (!p) return out;

@@ -53,20 +53,28 @@
  *   0.12 #1981 (place-agents.js): columns_add, stair_add, roof_add, roof_plane_add, foundation_add, curtain_wall_add, ramp_add, railing_add,
  *                           mep_run_add, equipment_add, room_set (edit) · equipment_kinds_list, rooms_list, building_elements_list (read):
  *                           each commits the op the person's own tool commits, one undo step
+ *   ifc_batch      edit    many edit-tool calls in one, all or nothing, one undo step; dry_run: true lists what would be made, changed and removed
+ *                           and changes nothing (MW.681, batch-run.js; the one without a window is tools/cli/headless/bim-more.mjs);
+ *                           preview: true shows the plan in the view and a card, and only the person's Apply makes it (MW.768, batch-preview.js)
  *   (live only) app_info, selection_get (read) · selection_set, undo (edit) · model_save (save) · usd_export (export, 0.7 AS.6)
  *   · render_still, render_queue (export, 0.7 AS.6, session assistants-gaps: render-tools.js, a copy of ModelCraft's; only in the
  *   window, when the page hands `render`; the headless package carries render-tools.js without the renderer it loads on use)
  */
-import { getHost, toolResult, peekUndo, ToolError } from './host.js';
+import { getHost, toolResult, peekUndo, ToolError, checkSchema } from './host.js';
+import { dryRunBatch, resolveRefs } from './batch-run.js';   // MW.681: ifc_batch and its dry run
+import { mountBatchPreview } from './batch-preview.js';   // MW.768: ifc_batch preview: shown to the person, made only by their Apply
+import { suggestGhosts } from './suggest-ghosts.js';   // MW.778: what a Suggest-only assistant proposes, drawn before the person accepts
 import { renderTools } from './render-tools.js';
 import { viewPictureTools } from './view-picture.js';   // 0.14 MW.572: views_list, view_picture, issue_picture
+import { viewActiveTool } from './view-active.js';   // MW.684: view_active, the view the person has open
 import { readSheets } from './views-model.js';
 import { readFormats } from './sheet-formats.js';
-import { readSectionLines } from './res-sheets.js';
+import { readSectionLines, scalesFor } from './res-sheets.js';
 import { snapshotModel, drawWalls, placeOpening, loopsOf, op, changeWall, changeOpening, removeElements } from './model-ops.js';
 import { readDerived } from './model-slabs.js';
 import { movables, moveElements } from './model-modify.js';
 import { xformElements, canTransform, kindWord } from './model-xform.js';   // 0.15 MW.612: elements_scale runs the Scale tool's own op
+import { classifyScale, extraCount, leftWords } from './scale-extra.js';   // MW.612: notes, drafting, tags and pictures with them
 import { scaling } from './xform.js';   // 0.10 BK.83: what the Move tool moves, moved by the Move tool's own command
 import { EDITABLE_ATTRS } from './ifc-edit.js';
 import { ids as idsOf } from './ifc-util.js';
@@ -515,22 +523,41 @@ export function modelTools(env) {
     },
     {
       name: 'elements_scale', group: 'edit', rollbackPreview: true, dryRun: true, title: 'Scale elements',
-      description: 'Make elements drawn with BimCraft\'s tools (walls with their doors and windows, floors, columns, beams, roof planes and the like; GlobalIds from walls_list, building_elements_list) larger (factor above 1) or smaller (below 1) about a base point [x, y] mm in the plan, as the Scale tool does. Positions and outlines scale; sizes such as wall thickness and section sizes stay, and heights stay. copy: true leaves the originals and adds scaled copies. dryRun: true only reports what would change. Refused, with the reason and nothing changed: a factor that is not above 0 or is 1, an element Scale does not take (curtain walls and anything not drawn with the Draw tools), elements on different levels. One undo step.',
-      inputSchema: obj({ guids: { description: 'GlobalIds of the elements to scale.', type: 'array', items: { type: 'string', minLength: 1, maxLength: 64 }, minItems: 1, maxItems: 10000 }, base: { ...XY, description: 'Base point [x, y] in millimetres: it stays where it is.' }, factor: { description: 'Scale factor, above 0 and not 1 (2 = twice as large, 0.5 = half).', type: 'number', exclusiveMinimum: 0, maximum: 1e5 }, copy: { description: 'Make scaled copies and keep the originals. Default false.', type: 'boolean' }, dryRun: { description: 'Report only; change nothing.', type: 'boolean' } }, ['guids', 'base', 'factor']),
+      description: 'Make a layout larger (factor above 1) or smaller (below 1) about a base point [x, y] mm in the plan, as the Scale tool does. Give guids (elements drawn with BimCraft\'s tools: walls with their doors and windows, floors, columns, beams, roof planes, pipe and duct runs and the like, from walls_list or building_elements_list; also curtain walls drawn along a line, notes, dimensions, room tags, drafting items, pictures and traced drawings), or level (a level\'s GlobalId or name) for the whole floor plan of that level. Positions and outlines scale; dimensions then read the new lengths; heights stay. sizesToo: true also scales wall thickness, door and window sizes, column and beam sections, duct sizes and curtain wall spacing and sections (library items, steel sections, pipes and conduit keep their size). scaleTextHeight: true also grows the text of the scaled notes. copy: true leaves the originals and adds scaled copies. dryRun: true only reports what would change. With guids, anything Scale cannot take refuses the call with nothing changed; with level, it is left and listed in "left". A factor that is not above 0 or is 1 is refused. One undo step.',
+      inputSchema: obj({ guids: { description: 'GlobalIds of what to scale.', type: 'array', items: { type: 'string', minLength: 1, maxLength: 64 }, maxItems: 10000 }, level: { description: 'Scale the whole floor plan of this level (GlobalId or name) instead of guids.', type: 'string', maxLength: 128 }, base: { ...XY, description: 'Base point [x, y] in millimetres: it stays where it is.' }, factor: { description: 'Scale factor, above 0 and not 1 (2 = twice as large, 0.5 = half).', type: 'number', exclusiveMinimum: 0, maximum: 1e5 }, sizesToo: { description: 'Scale wall thickness, door and window sizes and sections too. Default false.', type: 'boolean' }, scaleTextHeight: { description: 'Scale the text height of the scaled notes too. Default false.', type: 'boolean' }, copy: { description: 'Make scaled copies and keep the originals. Default false.', type: 'boolean' }, dryRun: { description: 'Report only; change nothing.', type: 'boolean' } }, ['base', 'factor']),
       run: async (a) => {
         const ed = E();
         let f;
         try { f = scaling(a.base, a.factor); } catch (e) { throw new Error(t(e.key || 'model.scale.err.factor') + ' Nothing scaled.'); }
-        const mv = new Map(movables(writer(ed)).map((e) => [e.guid, e]));
-        const unknown = a.guids.filter((g) => !mv.has(g));
-        if (unknown.length) throw new Error(unknown.slice(0, 5).join(', ') + ' cannot be scaled: Scale takes elements drawn with BimCraft\'s tools (not curtain walls, stairs hosted elsewhere or other products). Nothing scaled.');
-        const els = a.guids.map((g) => mv.get(g)), refused = els.filter((e) => canTransform(e.kind, f, e));
+        const w = writer(ed), all = movables(w), mv = new Map(all.map((e) => [e.guid, e]));
+        let els, extra;
+        if (a.level) {
+          const lv = levelRef(ed, a.level);   // throws with the levels' names
+          els = all.filter((e) => e.storey === lv.id && e.kind !== 'picture' && !(a.copy && e.kind === 'tree'));
+          const ids = [];
+          extra = classifyScale(w, { ids, level: lv.id, whole: true, elements: els, copy: !!a.copy });
+        } else {
+          const guids = a.guids || [];
+          if (!guids.length) throw new Error('Give guids or level. Nothing scaled.');
+          els = guids.map((g) => mv.get(g)).filter((e) => e && e.kind !== 'picture');
+          const rest = guids.filter((g) => !els.some((e) => e.guid === g));
+          const ids = rest.map((g) => w.byGuid(g));
+          extra = classifyScale(w, { ids: ids.filter(Boolean), level: els[0]?.storey ?? (ids[0] ? w.storeyOf().get(ids[0]) : null) ?? null, elements: els, copy: !!a.copy });
+          const bad = rest.filter((g, i) => !ids[i]);
+          if (bad.length || extra.left.length) throw new Error((bad.length ? bad.slice(0, 5).join(', ') + ': no such element. ' : '') + (extra.left.length ? leftWords(extra.left) + '. ' : '') + 'These cannot be scaled: Scale takes elements drawn with BimCraft\'s tools, their notes, dimensions, tags, drafting, pictures, curtain walls drawn along a line and pipe and duct runs (not other products). Nothing scaled.');
+        }
+        const refused = els.filter((e) => canTransform(e.kind, f, e));
         if (refused.length) throw new Error(refused.slice(0, 5).map((e) => e.guid + ' (' + kindWord(e.kind) + ')').join(', ') + ' cannot be scaled. Nothing scaled.');
-        if (new Set(els.map((e) => e.storey)).size > 1) throw new Error('These are on different levels: scale them in separate calls. Nothing scaled.');
-        const kinds = [...new Set(els.map((e) => e.kind))];
-        if (a.dryRun) return { dryRun: true, would_scale: a.guids.length, kinds, factor: a.factor, base: a.base, copy: !!a.copy };
-        const r = await edit((a.copy ? 'scale copies of ' : 'scale ') + a.guids.length + (a.guids.length === 1 ? ' element' : ' elements'), xformElements(a.guids, f, { copy: !!a.copy }));
-        return { scaled: a.guids.length, kinds, factor: a.factor, base: a.base, copy: !!a.copy, ...(a.copy ? { copies: (r?.ids || []).length } : {}) };
+        if (!a.level && new Set(els.map((e) => e.storey)).size > 1) throw new Error('These are on different levels: scale them in separate calls. Nothing scaled.');
+        const guids = els.map((e) => e.guid), kinds = [...new Set(els.map((e) => e.kind))];
+        for (const k of ['annos', 'drafting', 'tags', 'pictures', 'bounds', 'refplanes', 'lines', 'grids', 'curtains', 'underlays']) if (extra[k].length) kinds.push(k);
+        const count = guids.length + extraCount(extra);
+        if (!count) throw new Error('Nothing here can be scaled.');
+        const out = { factor: a.factor, base: a.base, copy: !!a.copy, sizesToo: !!a.sizesToo, kinds };
+        if (a.dryRun) return { dryRun: true, would_scale: count, ...out, left: extra.left };
+        const report = {};
+        const r = await edit((a.copy ? 'scale copies of ' : 'scale ') + count + (count === 1 ? ' element' : ' elements'), xformElements(guids, f, { copy: !!a.copy, extra, sizes: !!a.sizesToo, textHeight: !!a.scaleTextHeight, report }));
+        return { scaled: count, ...out, left: [...extra.left, ...(report.left || [])], ...(report.capped ? { doorsCappedToWallHeight: report.capped } : {}), ...(report.kept ? { keptOwnSize: report.kept } : {}), ...(a.copy ? { copies: (r?.ids || []).length } : {}) };
       },
     },
     {
@@ -630,8 +657,16 @@ export function installAgents(modelUi, app) {
   // previews of edit tools: the steps the tool made are undone (AI-CONNECT-SPEC § 2.3). 0.14 MW.255: by what was recorded since the preview
   // began (it went by an `undo` field only element_set returns, so other previews stayed in the model), and nothing is left for redo.
   C.configure({ rollback: {
-    begin: () => ({ e: ed(), n: ed()?.changes.length || 0 }),
-    rollback: async ({ e, n }) => {
+    begin: async (ctx) => {
+      const tok = { e: ed(), n: ed()?.changes.length || 0, ghost: null };
+      // MW.778: a change about to be suggested (not a preview asked for): note what is drawn now, to tell what the change adds, alters and removes
+      if (ctx && !ctx.preview && ctx.group === 'edit' && suggestGhosts()) {
+        try { await idle(); tok.ghost = suggestGhosts().begin(await setRows(ctx)); } catch (x) { tok.ghost = null; }
+      }
+      return tok;
+    },
+    rollback: async ({ e, n, ghost }, ctx) => {
+      if (ghost && e && ed() === e) { try { await idle(); ghost.after(); } catch (x) { ghost = null; } }
       while (e && ed() === e && e.changes.length > n && String(e.changes[e.changes.length - 1].label || '').startsWith('Assistant: ')) {
         await idle();
         const had = e.changes.length;
@@ -640,8 +675,18 @@ export function installAgents(modelUi, app) {
         if (e.changes.length >= had) break;
         e.undone.pop();
       }
+      if (ghost && e && ed() === e) { try { ghost.finish(ctx); } catch (x) { /* the item is listed without a draft */ } }
     },
   } });
+  /** MW.778: the before / after rows of an elements_set suggestion, from the tool's own dry run (a filter is resolved there too). */
+  const setRows = async (ctx) => {
+    const a = ctx.args || {}, property = a.attribute || a.property;
+    if (ctx.tool !== 'elements_set' || !property || a.dryRun) return [];
+    try {
+      const r = await edits.find((d) => d.name === 'elements_set').run({ ...a, dryRun: true }, ctx);
+      return (r.preview || []).filter((p) => 'after' in p).map((p) => ({ guid: p.guid, property: (a.set ? a.set + '.' : '') + property, old: p.before, value: p.after }));
+    } catch (x) { return []; }   // the run itself says what is wrong
+  };
   C.configure({ undo: async (label, fn) => { await settle(); const e0 = ed(), mark = e0 ? e0.changes.length : 0; try { return await fn(); } finally { await settle(); if (e0 && ed() === e0) e0.group(mark, label); } } });   // PY.1: host.control.step(label, fn) = every edit fn makes is one undo step (the Python add-on)
   /** One undo step through the Draw module (the plan and the 3D view follow), labelled as the assistant's. */
   const apply0 = async (label, op) => {
@@ -660,7 +705,7 @@ export function installAgents(modelUi, app) {
   const guidOf = (key) => { const e = ed(); if (!e) return null; try { return val(e.api.GetLine(e.mid, key - (app.model()?.keyBase || 0), false)?.GlobalId) || null; } catch (x) { return null; } };
   const info = () => {
     const e = ed();
-    return { app: 'bimcraft', title: 'BimCraft', file: A.host.fileName?.() || null, open: !!e, unsaved: !!e?.dirty, changes: e?.changes.length || 0, draw: !!A.S.on, busy: app.busy?.() || null,
+    return { app: 'bimcraft', title: 'BimCraft', file: A.host.fileName?.() || null, open: !!e, unsaved: !!e?.dirty, changes: e?.unsavedSteps || 0, draw: !!A.S.on, busy: app.busy?.() || null,
       levels: e ? snapshotModel(e).levels.length : 0, elements: app.model()?.elements ?? null };
   };
   // 0.14 MW.255: the regulations check is the add-on's own tool (addons/regs/main.js); with the add-on off, the core says so
@@ -803,8 +848,65 @@ export function installAgents(modelUi, app) {
   // after an edit outside the Draw module (element_set): the Changes list, Save as IFC and the Properties panel follow it, as a person's edit does
   // (2026-12-02 FX: re-selecting alone left Save off and the list empty). app.edited = the page's afterEdit; without it (headless core) a re-select.
   const refresh = () => { try { if (app.edited) app.edited(); else app.select([...(app.selection() || [])]); } catch (e) { /* nothing open */ } };
-  for (const def of [...live.slice(0, 1), ...modelTools({ ed, apply, refresh, busy: () => app.busy?.() || null, index: () => app.ask?.index?.() ?? null, classTables: (system) => app.classTables?.(system) ?? null, tasks: () => app.tasks?.() || [], frameModel: () => app.frameModel?.() || null,
-    schedules: () => A.schedules(), units: () => A.units(), download: app.download ? (name, data, type) => app.download(new Blob([data], { type }), name, type) : null }), ...live.slice(1)]) C.tool(def);   // schedules / units / download: bk-r3-schedules-10 (schedule-agents.js)
+  const reads = { index: () => app.ask?.index?.() ?? null, classTables: (system) => app.classTables?.(system) ?? null, tasks: () => app.tasks?.() || [], frameModel: () => app.frameModel?.() || null, units: () => A.units() };
+  const edits = modelTools({ ed, apply, refresh, busy: () => app.busy?.() || null, ...reads,
+    schedules: () => A.schedules(), download: app.download ? (name, data, type) => app.download(new Blob([data], { type }), name, type) : null });   // schedules / units / download: bk-r3-schedules-10 (schedule-agents.js)
+  for (const def of [...live.slice(0, 1), ...edits, ...live.slice(1), batchTool()]) C.tool(def);
+  /** MW.681: many edit tools in one call, as the headless ifc_batch (same name and arguments, without `doc`). */
+  function batchTool() {
+    const names = edits.filter((t) => t.group === 'edit').map((t) => t.name);
+    const groupOf = (name) => [...edits, ...live].find((t) => t.name === name)?.group || (/^(render_(still|queue)|usd_export)$/.test(name) ? 'export' : name === 'ifc_save' ? 'save' : null);
+    const dry = async (a, inspect) => {
+      await idle();
+      const e = ed();
+      if (!e) throw new Error('No IFC model is open in BimCraft.');
+      return dryRunBatch(e, { steps: a.steps, makeTools: modelTools, env: reads, groupOf, check: checkSchema, limit: a.limit, inspect });
+    };
+    const real = async (a) => {
+      await idle();
+      const e = ed();
+      if (!e) throw new Error('No IFC model is open in BimCraft.');
+      const tools = new Map(edits.filter((t) => t.group === 'edit').map((t) => [t.name, t]));
+      const start = e.changes.length, redo = e.undone.slice(), results = [];
+      for (let i = 0; i < a.steps.length; i++) {
+        const st = a.steps[i], tool = tools.get(st.tool);
+        try {
+          if (!tool) throw new Error('"' + st.tool + '" is not an edit tool a batch can run.');
+          const args = resolveRefs(st.args || {}, results);
+          const bad = checkSchema(tool.inputSchema, args, 'steps[' + i + '].args');
+          if (bad.length) throw new Error(bad.slice(0, 3).join(' '));
+          results.push(await tool.run(args, {}));
+        } catch (err) {
+          while (ed() === e && e.changes.length > start) { await idle(); const had = e.changes.length; await app.undo(); await idle(); if (e.changes.length >= had) break; }
+          e.undone.splice(0, e.undone.length, ...redo);
+          refresh();
+          throw new ToolError('failed', 'Step ' + (i + 1) + ' (' + st.tool + ') was refused: ' + (err?.message || err) + (e.changes.length > start ? ' Some earlier steps could not be undone.' : ' Nothing was changed.'));
+        }
+      }
+      await settle();
+      const added = e.changes.length - start, label = 'Assistant: ' + (a.label || 'batch of ' + a.steps.length + ' step' + (a.steps.length > 1 ? 's' : ''));
+      if (added) { const step = e.group(start, label); step.label = label; step.by = { kind: 'assistant', name: 'Assistant' }; refresh(); }
+      return { steps: a.steps.map((st, i) => ({ step: i + 1, tool: st.tool, result: results[i] })), undoSteps: added ? 1 : 0, undo: added ? label : null };
+    };
+    // MW.768: the plan is kept and shown; only the card's Apply button (no tool) runs it through real(). Window only.
+    const planner = app.three ? mountBatchPreview({
+      editor: ed, unitMm: () => writer(ed()).unitMm, three: app.three, keyOf, root: A.root,
+      need3d: () => modelUi.need3d?.(), status: (text) => A.host.status?.(text), apply: real,
+    }) : null;
+    const propose = async (a) => {
+      if (!planner) throw new ToolError('unsupported', 'This window has no 3D view to show a preview in: use dry_run: true.');
+      await idle();
+      const would = await planner.propose(a, (inspect) => dry(a, inspect));
+      return { preview: true, applied: false, waiting: 'Waiting for the person: the plan is shown to them in BimCraft. Only their Apply makes it, and nothing is changed until then. There is no tool that applies it.' + (would.refused.length ? ' Apply is off because a step is refused.' : ''), would };
+    };
+    return {
+      name: 'ifc_batch', group: 'edit', title: 'Many edits in one call',
+      description: 'Run several of the BimCraft edit tools in one call, all or nothing: if a step is refused, the steps before it are undone, and the error names the step; the whole batch is one undo step. A later step can use an earlier result: "$1.walls.0" (the first wall GlobalId of step 1; steps count from 1). dry_run: true runs the steps on a copy of the model and changes nothing (no undo step): the answer lists what would be made, changed and removed (kind, name, GlobalId, step), under remade what the tools would draw again unchanged but with a new GlobalId, and every warning or refusal by step; a step that would save or export is refused and listed. preview: true does the same dry run, then shows the plan to the person in the window (changes highlighted in the 3D view, a card with counts and wall quantities, Apply and Discard) and returns at once: only their Apply makes it, as one undo step, and it is refused if the model has changed since.',
+      inputSchema: obj({ steps: { type: 'array', minItems: 1, maxItems: 200, items: obj({ tool: { type: 'string', maxLength: 64, description: 'An edit tool: ' + names.join(', ') + '.' }, args: { type: 'object' } }, ['tool']) }, label: { type: 'string', maxLength: 100, description: 'The undo step\'s name (default: "batch of N steps").' }, dry_run: { type: 'boolean', description: 'true = change nothing; list what the batch would make, change and remove, with warnings and refusals by step.' }, limit: { type: 'integer', minimum: 1, maximum: 1000, description: 'dry_run: how many entries of each list to return (default 100; counts gives the totals).' }, preview: { type: 'boolean', description: 'true = change nothing; show the plan to the person, who alone can apply it.' } }, ['steps']),
+      preview: (a) => dry(a),
+      run: (a) => (a.preview ? propose(a) : a.dry_run ? dry(a) : real(a)),
+    };
+  }
   // 0.8 AC.8 ★ (bim_PART_2; ask-tools.js): "show me every 2-hour wall", "rooms under 70 sq ft", "what's above this ceiling". `app.ask` brings the model, the
   // property indexes, per-element boxes and the 3D highlight; without it (the contract checker, the headless core) the definitions are listed and answer "not open".
   for (const d of askTools(app.ask || { index: () => null, name: () => '' })) C.tool(d);
@@ -826,6 +928,25 @@ export function installAgents(modelUi, app) {
       issues: () => app.issues(),
     };
     for (const d of viewPictureTools(C, viewHost, { toolResult })) C.tool(d);
+  }
+  // MW.684: which view is open (window only: app.three is the page's 3D view)
+  if (app.three) {
+    C.tool(viewActiveTool({
+      isOpen: () => !!ed(),
+      plan: () => ({ on: !!A.S.on, layout: A.S.layout, levelId: A.S.level, kind: A.S.kind, callout: A.S.callout, evKey: A.ask('elevationKey') || null }),
+      levels: () => A.S.data?.levels || [],
+      info: () => A.ask('openViewInfo') || null,
+      range: () => A.viewRange(),
+      sheet: () => {   // the sheet editor, while it is open, is the view in front
+        const d = A.root.querySelector('dialog[data-sh-dialog][open]');
+        const v = (q) => d.querySelector(q)?.value || '';
+        return d ? { number: v('[data-sh-number]'), title: v('[data-sh-title]'), paper: v('[data-sh-paper]') } : null;
+      },
+      scales: () => scalesFor(A.units()),
+      three: app.three,
+      guidOf,
+      levelName: (id) => { const e = ed(); try { return val(e.api.GetLine(e.mid, id, false)?.Name) || null; } catch (x) { return null; } },
+    }, { ToolError }));
   }
   // 0.8 P.5: the shell's Problems tools (problems_list / _show / _fix / _accept / _unaccept / _report; spec § 8), once the module is there
   { const reg = () => window.ccProblems?.registerTools?.(C, {}); if (window.ccProblems) reg(); else document.addEventListener('cc-problems-ready', reg, { once: true }); }

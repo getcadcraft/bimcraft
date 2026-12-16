@@ -23,7 +23,7 @@ const VIEWS = ['all', 'result', 'demo', 'existing'];
 export function mountPhases(host) {
   const box = host.root?.querySelector('[data-eg59]');
   if (!box) return null;
-  const S = { version: 0, ixAt: -1, ix: null, view: 'all', mapAt: -1, map: null };
+  const S = { version: 0, ixAt: -1, ix: null, view: 'all', pale: false, mapAt: -1, map: null };
   const ed = () => host.editor();
   function index() {
     const e = ed(), m = host.model();
@@ -65,10 +65,11 @@ export function mountPhases(host) {
     host.status(t(phase ? 'eg59.set' : 'eg59.cleared', { n: r.counts.elements + r.counts.hosted, phase: phase ? t('eg59.phase.' + phase) : '' }));
     render();
   }
-  function view(mode) {
+  function view(mode, pale = S.pale) {
     S.view = VIEWS.includes(mode) ? mode : 'all';
+    S.pale = S.view !== 'all' && pale === true;   // 0.14 MW.548: Other phases hide / pale
     const ix = index();
-    host.applyView(ix && S.view !== 'all' ? phaseView(ix, S.view) : null);
+    host.applyView(ix && S.view !== 'all' ? { ...phaseView(ix, S.view), pale: S.pale } : null);
     render();
   }
   function csv() {
@@ -88,7 +89,9 @@ export function mountPhases(host) {
       el('p', { 'data-eg59-sum': '' }, t('eg59.sum', { existing: s.existing, demolish: s.demolish, new: s.new, unassigned: s.unassigned })),
       el('div', { className: 'bc-find-row' }, ...PHASES.map((p) => btn(t('eg59.set.' + p), p)), btn(t('eg59.clear'), null)),
       el('div', { className: 'bc-find-row' }, el('label', { className: 'bc-4d-grouplabel' }, el('span', {}, t('eg59.view')),
-        (() => { const sel = el('select', { className: 'select-cc', 'data-eg59-view': '' }, VIEWS.map((v) => el('option', { value: v }, t('eg59.view.' + v)))); sel.value = S.view; sel.addEventListener('change', () => view(sel.value)); return sel; })())),
+        (() => { const sel = el('select', { className: 'select-cc', 'data-eg59-view': '' }, VIEWS.map((v) => el('option', { value: v }, t('eg59.view.' + v)))); sel.value = S.view; sel.addEventListener('change', () => view(sel.value)); return sel; })()),
+        el('label', { className: 'bc-4d-grouplabel' }, el('span', {}, t('eg59.other')),
+          (() => { const sel = el('select', { className: 'select-cc', 'data-eg59-other': '', disabled: S.view === 'all' }, el('option', { value: 'hide' }, t('eg59.other.hide')), el('option', { value: 'pale' }, t('eg59.other.pale'))); sel.value = S.pale ? 'pale' : 'hide'; sel.addEventListener('change', () => view(S.view, sel.value === 'pale')); return sel; })())),
       el('div', { className: 'bc-find-row' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-eg59-csv': '', disabled: !s.demolish, onClick: csv }, t('eg59.csv'))));
   }
   /** The model changed (edit, undo, redo, another file): read again; a phase view is applied again. */
@@ -98,7 +101,7 @@ export function mountPhases(host) {
   }
   render();
   /** Apply a view's own phase view; the same mode again does nothing, so an isolate or a section box is not undone. */
-  function setView(mode) { const m = VIEWS.includes(mode) ? mode : 'all'; if (m !== S.view) view(m); }
+  function setView(mode, pale = false) { const m = VIEWS.includes(mode) ? mode : 'all'; if (m !== S.view || (m !== 'all' && (pale === true) !== S.pale)) view(m, pale === true); }
   return { changed, view, setView, render, phaseMap, state: S };
 }
 
@@ -107,11 +110,13 @@ export function mountPhasePlan(modelUi, phasesUi) {
   if (!modelUi || !phasesUi) return null;
   return modelUi.extend({
     tools: [],
+    phaseScreen: () => (phasesUi.state.view !== 'all' ? { view: phasesUi.state.view, pale: phasesUi.state.pale } : null),   // MW.548: asked by the elevation / section pane
     scene(scene) {
       const map = phasesUi.phaseMap();
       if (!map.size) return;
       for (const w of scene.walls || []) { const p = map.get(w.guid); if (p) w.phase = p; }
       for (const o of scene.symbols || []) { const p = o.guid && map.get(o.guid); if (p) o.phase = p; }   // 0.14 MW.548: doors and windows follow their wall; a sheet's phase view reads this
+      const s = phasesUi.state; if (s.view !== 'all') scene.screenPhase = { view: s.view, pale: s.pale };   // MW.548: the screen (and a print of it) shows the Phases section's view
     },
   });
 }

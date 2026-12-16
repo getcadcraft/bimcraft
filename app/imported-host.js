@@ -13,7 +13,7 @@
  */
 import { lengthUnitMm } from './ifc-util.js';
 import { viewerToPlan } from './model-plan.js';
-import { importedSchedules, importedRooms, quantityIndex, areaUnitMm2, cadcraftIds } from './imported-docs.js';
+import { importedSchedules, importedRooms, quantityIndex, areaUnitMm2, cadcraftIds, shapes, minRect } from './imported-docs.js';
 
 export const FRAMING = new Set(['IfcBeam', 'IfcBeamStandardCase', 'IfcMember', 'IfcMemberStandardCase', 'IfcColumn', 'IfcColumnStandardCase']);
 
@@ -56,6 +56,18 @@ export function openedSchedules(host, { skip = new Set(), levels = [], fmtLen, f
   const k = skipSig(skip) + '|' + units + '|' + levels.map((l) => l.id + '=' + l.name).join(',');
   if (!c.sched.has(k)) c.sched.set(k, importedSchedules({ model: c.model, api: c.api, mid: c.mid, unitMm: c.unitMm, levels, planM: c.planM, skip: withOwn(c, skip), fmtLen, fmtArea, qto: c.qto, areaMm2: c.areaMm2 }));
   return c.sched.get(k);
+}
+
+/** MW.860: the sizes of elements from their shapes, for the furniture schedule: Map(id → { w, d, h }) mm (the smallest rectangle round the plan). */
+export function openedSizes(host, ids) {
+  const c = base(host), out = new Map();
+  if (!c || !ids.length) return out;
+  const kb = c.model.keyBase || 0;
+  for (const [key, s] of shapes(c.model, new Set(ids.map((id) => kb + id)), c.planM)) {
+    const r = minRect(s.pts);
+    if (r) out.set(key - kb, { w: r.long, d: r.short, h: s.z1 - s.z0 });
+  }
+  return out;
 }
 
 export function openedRooms(host, storey, skip = new Set()) {

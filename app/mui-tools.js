@@ -6,7 +6,7 @@
  */
 import { isDraftingId } from './drafting-views.js';   // MW.236
 /** MW.236: what works on a page with no model: selecting, drafting, drawn dimensions and text, measuring. */
-export const DRAFTING_TOOLS = ['select', 'dline', 'darc', 'dcircle', 'dpoly', 'drect', 'dhatch', 'dmask', 'dmove', 'dpsave', 'dpiece', 'dimPts', 'dimChain', 'dimAngle', 'noteText', 'noteLeader', 'pmeasure', 'pens'];
+export const DRAFTING_TOOLS = ['select', 'dline', 'darc', 'dcircle', 'dpoly', 'drect', 'dhatch', 'dmask', 'dmove', 'dalign', 'dpsave', 'dpiece', 'dinsul', 'drepeat', 'dspline', 'trim', 'wsplit', 'dimPts', 'dimChain', 'dimAngle', 'noteText', 'noteLeader', 'pmeasure', 'pens'];
 import { t } from './i18n.js';
 import { topLevelChoices, wallTypes, typeName, typeThickness, wallType } from './model-walls.js';
 import { el } from './ui-util.js';
@@ -15,6 +15,8 @@ import { handKind, openingType, libraryBase, openingTypeName, ROOF_WINDOW } from
 import { previewModel } from './opening-preview.js';   // MW.86: the picture in the Door and Window options
 import { openingPicture } from './opening-preview-ui.js';
 import { openingFamilies, familyWriter, readFamilies } from './family-ops.js';
+import { favouritesFirst, recordFor, recordSizes } from './favourite-families-ui.js';   // MW.750
+import { resolve as resolveFavourite } from './favourite-families.js';   // MW.750
 import { familyFor, sizeValues, sizeKey } from './family-model.js';
 import { ModelWriter } from './model-write.js';
 import { CONSTRUCTIONS, startFloor } from './floor-frame.js';   // 0.12 DOME.30
@@ -192,7 +194,11 @@ export function mountMuiTools(ctx) {
         const zs = root.querySelector(`[data-model-osize="${kind}"]`); if (zs) zs.disabled = !!o.lib;
       };
       // 0.6 DC.114: the list is the families of that kind (the starter kinds, then the file's own), and beside it their sizes
-      const fams = [...openingFamilies(famW(), kind), ...(kind === 'window' ? [{ key: ROOF_WINDOW.key, name: openingTypeName(ROOF_WINDOW) }] : [])], sig = fams.map((f) => f.key + '=' + f.name).join('|');
+      // MW.750: favourites first; a chosen favourite that has been copied in is now the project's family
+      const held = recordFor(o.family);
+      if (held && famW()) { const got = resolveFavourite(famW(), held); if (got.inProject) o.family = got.key; }
+      const own = [...openingFamilies(famW(), kind), ...(kind === 'window' ? [{ key: ROOF_WINDOW.key, name: openingTypeName(ROOF_WINDOW) }] : [])];
+      const fams = favouritesFirst(famW(), own, (r) => r.host === 'wall' && r.kind === kind), sig = fams.map((f) => f.key + '=' + f.name).join('|');
       if (sel.dataset.sig !== sig) {
         sel.dataset.sig = sig;
         if (!fams.some((f) => f.key === (o.family || o.typeKey))) { o.family = o.typeKey; o.values = {}; }
@@ -216,7 +222,7 @@ export function mountMuiTools(ctx) {
           if (S.libFor === kind) S.libFor = null;
           if (ty) { Object.assign(o, { typeKey: ty.key, family: ty.key, values: {}, width: ty.width, height: ty.height }); if (kind === 'window') o.sill = ty.sill; }
           else {
-            const fam = familyFor(famW(), key);
+            const fam = recordFor(key)?.family || familyFor(famW(), key);
             if (!fam) return;
             const first = toolSizes(kind, key)[0], v = first ? first.values : sizeValues(fam, {});
             Object.assign(o, { typeKey: fam.base, family: key, values: { ...v }, width: v.Width, height: v.Height });
@@ -242,10 +248,10 @@ export function mountMuiTools(ctx) {
   const near = (a, b) => Math.abs(a - b) < 0.5;
   /** The sizes the tool offers for its family (the file's sizes of it, then its own default when the file has none). */
   function toolSizes(kind, key = S.open[kind].family || S.open[kind].typeKey) {
-    const w = famW();
-    const fam = familyFor(w, key);
+    const w = famW(), rec = recordFor(key);   // MW.750
+    const fam = rec?.family || familyFor(w, key);
     if (!fam) return [];
-    const fs = w ? readFamilies(w).find((f) => f.key === key && f.source !== 'guess') : null;
+    const fs = rec ? { sizes: recordSizes(rec) } : w ? readFamilies(w).find((f) => f.key === key && f.source !== 'guess') : null;
     const out = (fs?.sizes || []).map((z) => ({ key: z.guid || 'legacy:' + sizeKey(fam, z.values), name: z.name, values: sizeValues(fam, z.values) }));
     const dv = sizeValues(fam, {});
     if (!out.some((z) => sizeKey(fam, z.values) === sizeKey(fam, dv))) out.push({ key: 'default', name: sizeName(dv) + ' ' + t('fam.size.default'), values: dv });

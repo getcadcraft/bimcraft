@@ -18,6 +18,7 @@
 import { planDrainage } from '../mep-route/gravity.js';
 import { planWater, boxesOfRuns, hotFrom } from '../mep-route/water.js';
 import { planRefrigerant as planPairs } from '../mep-route/refrigerant.js';
+import { zoneLengths, zoneSegments } from '../mep-route/route.js';
 import { readFixturePorts, readRuns, runDefaults, runVertices, mepLayout, sectionOf, placeRun } from '../mep-model.js';
 import { FIXTURES } from './fixtures.js';
 import { capacity } from './drainage.js';
@@ -165,6 +166,24 @@ export function planRefrigerant(w, o) {
 }
 /** "1-1/4" → 1.25 (a nominal pipe size name in inches). */
 function eval_nps(s) { const m = String(s).split('-'); return m.reduce((n, part) => n + (part.includes('/') ? Number(part.split('/')[0]) / Number(part.split('/')[1]) : Number(part)), 0); }
+
+/** 0.14 MW.352: what the drawn runs do not keep to, per pipe. `zonesAt(storeyGuid)` and `portsAt(storeyGuid)` answer in that storey's plan mm
+ *  (the frame of the spec's points). The straight stub out of a port (STUB mm) is not a choice, so it is not counted.
+ *  → { lengths: { total, belowCeiling, belowHead, outside } (mm; total is every leg), lines: [{ storey, a, b }] (the level pieces counted) } */
+export const STUB = 150;
+export function zoneReport(specs, zonesAt, portPoints = () => []) {
+  const lengths = { total: 0, belowCeiling: 0, belowHead: 0, outside: 0 }, lines = [], cache = new Map();
+  for (const s of specs) {
+    if (!cache.has(s.storey)) cache.set(s.storey, { zones: zonesAt(s.storey), ports: portPoints(s.storey) });
+    const { zones, ports } = cache.get(s.storey);
+    const atPort = (q) => ports.some((p) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 1);
+    const trim = [atPort(s.points[0]) ? STUB : 0, atPort(s.points[s.points.length - 1]) ? STUB : 0];
+    const z = zoneLengths(s.points, zones, trim);
+    for (const k in lengths) lengths[k] += z[k];
+    for (const g of zoneSegments(s.points, zones, trim)) lines.push({ storey: s.storey, a: g.a, b: g.b });
+  }
+  return { lengths, lines };
+}
 
 export { placeNetwork } from './autoroute.js';
 export const placeOne = placeRun;

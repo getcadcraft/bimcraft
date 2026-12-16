@@ -18,10 +18,23 @@ const b64 = (s, T) => { const bin = atob(s), u = new Uint8Array(bin.length); for
 export function plainFromScene(THREE, sc) {
   const geos = sc.geometries.map((g) => {
     const G = new THREE.BufferGeometry();
-    G.setAttribute('position', new THREE.BufferAttribute(b64(g.position, Float32Array), 3));
-    if (g.normal) G.setAttribute('normal', new THREE.BufferAttribute(b64(g.normal, Float32Array), 3));
+    // compacted by rt-export.js compactScene (SLF.17): 16-bit positions inside the box `pq`, one-byte normals `nq`, 16-bit index `i16`; else the plain floats
+    let pos;
+    if (g.pq) {
+      const q = b64(g.position, Uint16Array); pos = new Float32Array(q.length);
+      for (let i = 0; i < q.length; i++) { const k = i % 3, lo = g.pq.min[k]; pos[i] = lo + (q[i] / 65535) * (g.pq.max[k] - lo); }
+    } else pos = b64(g.position, Float32Array);
+    G.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    if (g.normal) {
+      let nor;
+      if (g.nq) {
+        const q = b64(g.normal, Int8Array); nor = new Float32Array(q.length);
+        for (let i = 0; i < q.length; i += 3) { const x = q[i] / 127, y = q[i + 1] / 127, z = q[i + 2] / 127, l = Math.hypot(x, y, z) || 1; nor[i] = x / l; nor[i + 1] = y / l; nor[i + 2] = z / l; }
+      } else nor = b64(g.normal, Float32Array);
+      G.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    }
     if (g.uv) G.setAttribute('uv', new THREE.BufferAttribute(b64(g.uv, Float32Array), 2));
-    if (g.index) G.setIndex(new THREE.BufferAttribute(b64(g.index, Uint32Array), 1));
+    if (g.index) G.setIndex(new THREE.BufferAttribute(g.i16 ? Uint32Array.from(b64(g.index, Uint16Array)) : b64(g.index, Uint32Array), 1));
     return G;
   });
   const start = sc.start;

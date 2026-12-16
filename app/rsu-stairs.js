@@ -6,16 +6,19 @@
  */
 import { rules } from './rules-hook.js';
 import { steelPreview } from './steelstair-bim.js';
-import { stairLayout, changeStair, STAIR_KINDS, stairErrorKey, BUILT_AS, BUILT_DEFAULT } from './res-stair.js';
+import { stairLayout, changeStair, STAIR_KINDS, stairErrorKey, BUILT_AS, BUILT_DEFAULT, STRINGER_DEPTH, U_TURNS } from './res-stair.js';
 import { libraryTypes, typeFromItem as fenceTypeFromItem } from './fence/index.js';
-import { placeFenceParts, pathPieces } from './fence-bim.js';
+import { placeFenceParts, pathPieces, radiusThrough } from './fence-bim.js';
 import { bulgeThrough } from './model-arcs.js';
-import { placeRailing, changeRailing, railingParts } from './res-railing.js';
+import { placeRailing, changeRailing, railingParts, readRailingTypes, specOfRailing } from './res-railing.js';
+import { cleanSpec, typedRailingParts, planSymbol, railingTypeFromItem, INFILLS, FRAMES, FILLS } from './rail-types.js';   // 0.15 MW.683: railing types
+import { publicTypes, myTypes, localTypes, keepType, libraryToken } from './rail-type-list.js';
 import { placeHalfWall } from './half-walls.js';   // 0.12.1 DOME.21
 import { el } from './ui-util.js';
 import { ModelWriter } from './model-write.js';
 import { memberProfiles } from './struct-types.js';   // MW.624: a drawn profile as the rail's section
 import { stairDetailFor, stairPlanGraphics } from './stair-plan-graphics.js';   // MW.81: a stair drawn to suit the view
+import { stairLook } from './through-show.js';   // MW.711: Show on levels
 
 export function mountRsuStairs(ctx) {
   const { R, t, stairKindName, L, levelGuid, snap } = ctx;
@@ -69,13 +72,22 @@ export function mountRsuStairs(ctx) {
     for (const st of R.stairs) {
       if (!st.layout) continue;
       const i = levels.findIndex((l) => l.id === st.storey), top = st.top === 'rise' ? null : st.topLevel ? levels.find((l) => l.guid === st.topLevel) : levels[i + 1];   // 0.12.1 DOME.13: up a rise arrives on no level
-      if (st.storey === ctx.A.S.level) scene.symbols.push(stairSymbolsFor(scene, st, false, k));
-      else if (top && top.id === ctx.A.S.level) scene.symbols.push(stairSymbolsFor(scene, st, true, k));
+      if (st.storey === ctx.A.S.level) { scene.symbols.push(stairSymbolsFor(scene, st, false, k)); continue; }
+      // MW.711: other levels. Nothing set = as before (the level it arrives at); else the stair's Show on levels / Drawn there as
+      const here = ctx.A.S.level, look = stairLook(st, here, levels, st.layout.spec.height, top?.id ?? null), onTop = !!top && top.id === here;
+      if (!look) continue;
+      if (look === 'standard') { scene.symbols.push(stairSymbolsFor(scene, st, true, k)); continue; }
+      const vr = ctx.A.viewRange();
+      if (vr.hiddenClasses?.has('IfcStair') || vr.hiddenGuids?.has(st.guid)) continue;
+      if (look === 'cut') { scene.symbols.push({ ...stairSymbolsFor(scene, st, onTop, k), homeLevel: st.storey }); continue; }
+      if (look === 'lighter') { scene.symbols.push({ ...stairSymbolsFor(scene, st, onTop, k), pale: true, noPick: true }); continue; }
+      scene.symbols.push({ key: k + st.id, lines: st.layout.outline.flatMap((o) => ctx.pp(o)), thin: [], dashed: [], poly: st.layout.outline[0], noPick: true });
     }
     for (const r of R.rails) {
       if (r.storey !== ctx.A.S.level || r.points.length < 2) continue;
-      const lines = [];
-      for (let i = 0; i + 1 < r.points.length; i++) lines.push([r.points[i][0], r.points[i][1], r.points[i + 1][0], r.points[i + 1][1]]);
+      let lines = [];
+      if (r.spec) lines = planSymbol(r.points, { ...r.spec, height: r.height });   // MW.683: posts, panels, balusters, brackets
+      else for (let i = 0; i + 1 < r.points.length; i++) lines.push([r.points[i][0], r.points[i][1], r.points[i + 1][0], r.points[i + 1][1]]);
       scene.symbols.push({ key: k + r.id, lines, poly: bandOf(r.points, 60) });
     }
   }
@@ -119,14 +131,18 @@ export function mountRsuStairs(ctx) {
       if (rl.at) o.snap = rl.at;
       const pts = rl.pts || [];
       for (const q of pts) o.points.push(q);
-      const all = rl.at ? [...pts, rl.at.p] : pts;
+      const all = rl.end ? [...pts, rl.end] : rl.at ? [...pts, rl.at.p] : pts;   // MW.377: rl.end = the end of an arc of a typed radius, waiting for its side
       const fa = rl.kind === 'fence' && rl.path !== 'line' && all.length > 1;   // MW.377: arcs and a smooth curve are drawn as the library lays them
       if (fa) {
         const bl = [...(rl.bulges || [])].slice(0, pts.length - 1);
-        if (rl.path === 'arc' && rl.at && pts.length) bl[pts.length - 1] = rl.through ? bulgeThrough(pts[pts.length - 1], rl.through, rl.at.p) : 0;
+        if (rl.path === 'arc' && rl.at && pts.length) {
+          const a = pts[pts.length - 1], r = rl.radius || rl.fixed, mid = r ? radiusThrough(a, all[all.length - 1], r, rl.end ? rl.side || rl.at.p : rl.at.p) : rl.through;
+          bl[pts.length - 1] = mid ? bulgeThrough(a, mid, all[all.length - 1]) : 0;
+        }
         for (const pc of pathPieces(all, rl.path === 'curve' ? null : Array.from({ length: all.length - 1 }, (_, i) => bl[i] || 0), rl.path === 'curve') || []) for (let i = 0; i + 1 < pc.poly.length; i++) o.lines.push([pc.poly[i][0], pc.poly[i][1], pc.poly[i + 1][0], pc.poly[i + 1][1]]);
         if (rl.through) o.points.push(rl.through);
       } else for (let i = 0; i + 1 < all.length; i++) o.lines.push([all[i][0], all[i][1], all[i + 1][0], all[i + 1][1]]);
+      if ((rl.kind === 'guard' || rl.kind === 'handrail') && rl.type && all.length > 1) for (const q of planSymbol(all, { ...rl.type, height: rl.height })) o.dashed.push(q);   // MW.683
       if (rl.kind === 'halfwall' && all.length > 1) { const band = bandOf(all, rl.thickness / 2); for (let i = 0; i < band.length; i++) { const a = band[i], b = band[(i + 1) % band.length]; o.dashed.push([a[0], a[1], b[0], b[1]]); } }
       if (rl.at) o.hud = { p: rl.at.p, text: pts.length ? L(all.slice(1).reduce((s2, q, i) => s2 + Math.hypot(q[0] - all[i][0], q[1] - all[i][1]), 0)) : t('res.rl.hud.start') };
     }
@@ -151,6 +167,69 @@ export function mountRsuStairs(ctx) {
     if (['panel', 'rails', 'pickets'].includes(st)) { R.rail.style = st; if (fs) fs.value = st; }
     ctx.A.host.status(t('fence.type.used', { name: it.name || '' }));
   }
+  // ---- 0.15 MW.683: railing types (guard and handrail) ----
+  let listed = null;   // the Library, My objects and this browser, as last asked
+  const writerNow = () => { try { const ed = ctx.A.ed(); return ed && ed.mid != null ? new ModelWriter(ed.W, ed.api, ed.mid) : null; } catch (e) { return null; } };
+  const fileTypes = () => { const w = writerNow(); return w ? readRailingTypes(w).map((x) => ({ key: 'f:' + x.guid, name: x.spec.name, spec: x.spec, id: x.id })) : []; };
+  async function listTypes(again = false) {
+    if (listed && !again) return listed;
+    const [library, mine] = await Promise.all([publicTypes(), myTypes()]);
+    listed = { library, mine, local: localTypes() };
+    R.rail.typeRows = listed;
+    return listed;
+  }
+  const typeGroups = () => [['res.rt.group.file', fileTypes()], ['res.rt.group.mine', listed?.mine || []], ['res.rt.group.browser', listed?.local || []], ['res.rt.group.library', listed?.library || []]];
+  const opt = (value, text) => Object.assign(document.createElement('option'), { value, textContent: text });
+  /** The options of a type picker; `current` = the chosen key. extra = [value, label] rows at the end. */
+  function fillTypeSelect(sel, current, extra = []) {
+    const nodes = [opt('', t('res.rt.none'))];
+    for (const [key, rows] of typeGroups()) {
+      if (!rows.length) continue;
+      const g = Object.assign(document.createElement('optgroup'), { label: t(key) });
+      g.append(...rows.map((r) => opt(r.key, r.name)));
+      nodes.push(g);
+    }
+    if (current && !nodes.some((n) => n.value === current || [...(n.children || [])].some((c) => c.value === current))) nodes.push(opt(current, R.rail.type?.name || t('res.rt.unnamed')));
+    sel.replaceChildren(...nodes, ...extra.map(([v, l]) => opt(v, l)));
+    sel.value = current || '';
+  }
+  const rowByKey = (key) => typeGroups().flatMap(([, rows]) => rows).find((r) => r.key === key) || null;
+  /** The type picker of the Railing tool's options row (asks the Library and My objects again each time the tool is taken). */
+  async function fillRailTypes() {
+    const sel = () => ctx.A.root.querySelector('[data-res-rltype]');
+    const paint = () => { const s2 = sel(); if (s2) fillTypeSelect(s2, R.rail.typeKey || '', [['#file', t('res.rt.file')]]); };
+    paint();
+    await listTypes(true);
+    paint();
+  }
+  /** A type chosen for the next railing: the kind and the height follow it (the height can still be typed). null = square posts and balusters. */
+  function useRailType(spec, key = '') {
+    R.rail.type = spec || null;
+    R.rail.typeKey = spec ? key : '';
+    const root = ctx.A.root, ks = root.querySelector('[data-res-rlkind]'), rh = root.querySelector('[data-res-rlheight]'), s2 = root.querySelector('[data-res-rltype]');
+    if (spec) {
+      R.rail.kind = spec.kind; R.rail.height = spec.height;
+      if (ks) ks.value = spec.kind;
+      if (rh) rh.value = L(spec.height);
+      ctx.A.host.status(t('res.rt.used', { name: spec.name || t('res.rt.unnamed') }));
+    }
+    if (s2) fillTypeSelect(s2, R.rail.typeKey, [['#file', t('res.rt.file')]]);
+    ctx.A.drawOverlay();
+  }
+  /** A Library item file read in the Railing row: its spec, or null. */
+  function railTypeFromFile(text) {
+    try { return railingTypeFromItem(JSON.parse(String(text).replace(/^\uFEFF/, ''))); } catch (e) { return null; }
+  }
+  const pickRailType = (key) => useRailType(rowByKey(key)?.spec || null, key);
+  async function saveAsType(r, name) {
+    const spec = specOfRailing(r, name);
+    ctx.A.commit(changeRailing(r.guid, { saveAs: name }), { label: t('res.rt.save'), verb: t('model.verb.placed') });
+    const got = await keepType(spec, name);
+    await listTypes(true);
+    const s2 = ctx.A.root.querySelector('[data-res-rltype]');
+    if (s2) fillTypeSelect(s2, R.rail.typeKey || '', [['#file', t('res.rt.file')]]);
+    ctx.A.host.status(got.where === 'mine' ? t('res.rt.saved.mine', { name }) : got.where === 'browser' ? t('res.rt.saved.browser.' + (got.why || 'refused'), { name, why: got.message }) : t('res.rt.saved.file', { name }), got.why === 'refused');
+  }
   function finishRailing() {
     const pts = R.rail.pts;
     R.rail.pts = null;
@@ -160,8 +239,8 @@ export function mountRsuStairs(ctx) {
       return;
     }
     const fb = R.rail.kind === 'fence' ? Array.from({ length: pts.length - 1 }, (_, i) => (R.rail.bulges || [])[i] || 0) : null, sm = R.rail.kind === 'fence' && R.rail.path === 'curve' && pts.length >= 3;   // MW.377
-    R.rail.bulges = null; R.rail.through = null;
-    ctx.A.commit(R.rail.kind === 'fence' ? placeFenceParts({ level: levelGuid(), points: pts, height: R.rail.item ? undefined : R.rail.height, style: R.rail.style, terrain: R.rail.terrain, bulges: fb, smooth: sm, item: R.rail.item }) : placeRailing({ level: levelGuid(), points: pts, height: R.rail.height, kind: R.rail.kind }), { label: t(R.rail.kind === 'fence' ? 'res.rl.fence' : R.rail.kind === 'handrail' ? 'res.rail.handrail' : 'res.rail.guard'), verb: t('model.verb.placed') });
+    R.rail.bulges = null; R.rail.through = null; R.rail.radius = null; R.rail.end = null;
+    ctx.A.commit(R.rail.kind === 'fence' ? placeFenceParts({ level: levelGuid(), points: pts, height: R.rail.item ? undefined : R.rail.height, style: R.rail.style, terrain: R.rail.terrain, bulges: fb, smooth: sm, item: R.rail.item }) : placeRailing({ level: levelGuid(), points: pts, height: R.rail.height, kind: R.rail.kind, ...(R.rail.type ? { type: R.rail.type } : {}) }), { label: t(R.rail.kind === 'fence' ? 'res.rl.fence' : R.rail.kind === 'handrail' ? 'res.rail.handrail' : 'res.rail.guard'), verb: t('model.verb.placed') });
   }
   const fmtRule = (v, unit) => (unit === 'pct' ? (Math.round(v * 10) / 10) + ' %' : L(v));
   /** What the regulations add-on says about this stair's checks, in its words; null without one (the labelled-defaults line is used). */
@@ -199,13 +278,21 @@ export function mountRsuStairs(ctx) {
       li.addEventListener('change', () => run({ land: Math.max(0, Math.round(Number(li.value) || 0)) }));
       kit.field(t('res.st.land'), li);
     }
+    // MW.877: a U stair turns on a landing or on two quarter turns of winders
+    if (st.kind === 'u') kit.field(t('res.st.uturn'), kit.select(U_TURNS.map((x) => [x, t('res.st.uturn.' + x)]), st.uturn === 'winders' ? 'winders' : 'landing', 'data-mp-stuturn', (v) => run(v === 'winders' && st.built === 'stringers' ? { uturn: v, built: 'solid' } : { uturn: v })));
     // 0.14 MW.523 Built as: solid steps, one folded plate, or treads standing out of a wall (not for a spiral)
     if (st.kind !== 'spiral') {
       const built = st.built || 'solid';
-      kit.field(t('res.st.built'), kit.select(BUILT_AS.map((x) => [x, t('res.st.built.' + x)]), built, 'data-mp-stbuilt', (v) => run({ built: v })));
+      kit.field(t('res.st.built'), kit.select(BUILT_AS.filter((x) => x !== 'stringers' || !(st.kind === 'winder' || st.kind === 'curved' || (st.kind === 'u' && st.uturn === 'winders'))).map((x) => [x, t('res.st.built.' + x)]), built, 'data-mp-stbuilt', (v) => run({ built: v })));
       if (built !== 'solid') {
-        kit.field(t(built === 'folded' ? 'res.st.plate' : 'res.st.tt'), kit.lenInput(st.plate > 0 ? st.plate : BUILT_DEFAULT[built], 'data-mp-stplate', (mm) => run({ plate: mm }), { min: 10 }));
-        kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-sub' }, t(built === 'folded' ? 'res.st.built.note.folded' : 'res.st.built.note.cantilever')));
+        kit.field(t(built === 'folded' ? 'res.st.plate' : built === 'stringers' ? 'res.st.sthick' : 'res.st.tt'), kit.lenInput(st.plate > 0 ? st.plate : BUILT_DEFAULT[built], 'data-mp-stplate', (mm) => run({ plate: mm }), { min: 10 }));
+        kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-sub' }, t(built === 'folded' ? 'res.st.built.note.folded' : built === 'stringers' ? 'res.st.built.note.stringers' : 'res.st.built.note.cantilever')));
+      }
+      if (built === 'stringers') {
+        kit.field(t('res.st.sdepth'), kit.lenInput(st.sdepth > 0 ? st.sdepth : STRINGER_DEPTH, 'data-mp-stsdepth', (mm) => run({ sdepth: mm }), { min: 50 }));
+        const op = el('input', { type: 'checkbox', checked: !!st.open, 'data-mp-stopen': '' });
+        op.addEventListener('change', () => run({ open: op.checked }));
+        kit.field(t('res.st.openrisers'), el('label', {}, op, ' ' + t('res.st.openrisers.on')));
       }
       if (built === 'cantilever') {
         kit.field(t('res.st.wallside'), kit.select([['left', t('res.st.wallside.left')], ['right', t('res.st.wallside.right')]], st.wallSide === 'right' ? 'right' : 'left', 'data-mp-stwallside', (v) => run({ wallSide: v })));
@@ -222,6 +309,7 @@ export function mountRsuStairs(ctx) {
     if (Lt) {
       kit.rows.push(el('dt', {}, t('res.st.risers')), el('dd', { 'data-mp-strisers': '' }, t('res.st.risers.v', { n: Lt.n, r: L(Lt.riser) })), el('dt', {}, t('res.st.treads')), el('dd', {}, t('res.st.risers.v', { n: Lt.treads, r: L(Lt.tread) })));
       if (Lt.built?.gap != null) kit.rows.push(el('dt', {}, t('res.st.opengap')), el('dd', { 'data-mp-stopengap': '' }, L(Lt.built.gap)));   // 0.14 MW.523: the clear gap between open treads
+      if (Lt.winders) kit.rows.push(el('dt', {}, t('res.st.w.going')), el('dd', { 'data-mp-stwgoing': '' }, L(Lt.winders.going)), el('dt', {}, t('res.st.w.narrow')), el('dd', { 'data-mp-stwnarrow': '' }, L(Lt.winders.narrow)));   // MW.877: the winders' going on the walk line and narrow end
       if (st.kind === 'curved' && Lt.curved) kit.rows.push(el('dt', {}, t('res.st.curved.going')), el('dd', { 'data-mp-stgoing': '' }, L(Lt.tread)), el('dt', {}, t('res.st.curved.narrow')), el('dd', { 'data-mp-stnarrow': '' }, L(Lt.curved.narrow)), el('dt', {}, t('res.st.curved.inner')), el('dd', { 'data-mp-stinner': '' }, L(Lt.curved.inner)));
       const sp = st.kind === 'spiral';   // 0.6 round 2: a spiral stair's labelled defaults are its own
       const bad = Object.entries(Lt.checks).filter(([, ok]) => !ok).map(([k2]) => t((sp ? 'comforts.st.check.' : 'res.st.check.') + k2));
@@ -235,17 +323,61 @@ export function mountRsuStairs(ctx) {
     const r = R.rails.find((x) => x.guid === items[0].guid);
     if (!r) return null;
     const run = (ch) => ctx.A.commit(changeRailing(r.guid, ch), kit.one(t('res.rail.guard')));
-    kit.field(t('res.rl.kind'), kit.select([['guard', t('res.rail.guard')], ['handrail', t('res.rail.handrail')]], r.kind, 'data-mp-rlkind', (v) => run({ kind: v })));
+    const spec = r.spec;
+    // MW.683: the railing's type (Library, My objects, this browser, or one already in the file)
+    const current = () => { const f = fileTypes().find((x) => x.id === r.typeId); return f ? f.key : ''; };
+    const sel = el('select', { className: 'bc-input', 'data-mp-rltype': '' });
+    fillTypeSelect(sel, current());
+    sel.addEventListener('change', () => { const row = rowByKey(sel.value); if (!sel.value) run({ type: null }); else if (row) run({ type: row.spec }); });
+    if (!listed) listTypes().then(() => { if (sel.isConnected) fillTypeSelect(sel, current()); });
+    kit.field(t('res.rt.type'), sel);
+    if (!spec) kit.field(t('res.rl.kind'), kit.select([['guard', t('res.rail.guard')], ['handrail', t('res.rail.handrail')]], r.kind, 'data-mp-rlkind', (v) => run({ kind: v })));
     kit.field(t('res.rl.height'), kit.lenInput(r.height, 'data-mp-rlheight', (mm) => run({ height: mm }), { min: 300 }));
     kit.field(t('res.rl.base'), kit.lenInput(r.base, 'data-mp-rlbase', (mm) => run({ base: mm }), { any: true }));
     // MW.624: the rail's section: the plain square, or a profile drawn in the Profile view (the rail follows the profile's edits)
     let profs = [];
     try { const ed = ctx.A.ed(); profs = ed && ed.mid != null ? memberProfiles(new ModelWriter(ed.W, ed.api, ed.mid)) : []; } catch (e) { profs = []; }
-    kit.field(t('res.rl.section'), kit.select([['', t('res.rl.square')], ...profs.map((p) => [p.id, p.name])], r.profileId || '', 'data-mp-rlprofile', (v) => run({ profileId: v })));
-    const parts = railingParts(r.points.map(([x, y]) => [x, y, r.base]), { height: r.height });
-    kit.rows.push(el('dt', {}, t('res.rl.length')), el('dd', {}, L(parts.length)), el('dt', {}, t('res.rl.balusters')), el('dd', { 'data-mp-rlbal': '' }, String(parts.balusters.length)));
+    kit.field(t('res.rl.section'), kit.select([['', t(spec ? 'res.rt.ofthetype' : 'res.rl.square')], ...profs.map((p) => [p.id, p.name])], r.profileId || '', 'data-mp-rlprofile', (v) => run({ profileId: v })));
+    if (spec) typeFields(r, spec, kit, (ch) => run({ spec: ch }));
+    const path = r.points.map(([x, y]) => [x, y, r.base]);
+    const typed = spec ? typedRailingParts(path, { ...spec, height: r.height }) : null;
+    const parts = typed || railingParts(path, { height: r.height });
+    kit.rows.push(el('dt', {}, t('res.rl.length')), el('dd', {}, L(parts.length)));
+    if (typed) {
+      const c = typed.counts;
+      for (const [key, n, attr] of [['res.rt.posts', c.posts, 'data-mp-rlposts'], ['res.rl.balusters', c.balusters, 'data-mp-rlbal'], ['res.rt.panels', c.panels, 'data-mp-rlpanels'], ['res.rt.infillrails', c.infillRails, 'data-mp-rlbars'], ['res.rt.brackets', c.brackets, 'data-mp-rlbrackets']]) {
+        if (n || (key === 'res.rl.balusters' && spec.infill === 'balusters')) kit.rows.push(el('dt', {}, t(key)), el('dd', { [attr]: '' }, String(n)));
+      }
+    } else kit.rows.push(el('dt', {}, t('res.rl.balusters')), el('dd', { 'data-mp-rlbal': '' }, String(parts.balusters.length)));
+    // Save as type: these settings, under a name, into the file and My objects
+    const nameBox = el('input', { type: 'text', className: 'bc-input', maxLength: 120, 'data-mp-rtname': '', value: spec?.name || '', 'aria-label': t('res.rt.name'), placeholder: t('res.rt.name') });
+    const save = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-mp-rtsave': '' }, t('res.rt.save'));
+    save.addEventListener('click', () => { const name = nameBox.value.trim(); if (!name) { ctx.A.host.status(t('res.rt.err.name'), true); nameBox.focus(); return; } saveAsType(r, name); });
+    kit.field(t('res.rt.name'), nameBox, el('span', {}, ' ', save));
+    kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-sub', 'data-mp-rtnote': '' }, t(libraryToken() ? 'res.rt.note.signedin' : 'res.rt.note.signedout')));
     return { title: t(r.kind === 'handrail' ? 'res.rail.handrail' : 'res.rail.guard') };
   }
+  /** MW.683: this railing's own settings (a change keeps its type; Save as type makes a new one of them). */
+  function typeFields(r, spec, kit, set) {
+    const choose = (label, key, list, prefix, attr) => kit.field(t(label), kit.select(list.map((v) => [v, t(prefix + v)]), spec[key], attr, (v) => set({ [key]: v })));
+    const size = (label, key, attr, min) => kit.field(t(label), kit.lenInput(spec[key], attr, (mm) => set({ [key]: mm }), { min }));
+    size('res.rt.toprail', 'railSize', 'data-mp-rtrail', 5);
+    choose('res.rt.topshape', 'topProfile', ['rect', 'round'], 'res.rt.shape.', 'data-mp-rtshape');
+    choose('res.rt.frame', 'frame', FRAMES, 'res.rt.mat.', 'data-mp-rtframe');
+    if (spec.sub === 'handrail') {
+      size('res.rt.bracketspacing', 'bracketSpacing', 'data-mp-rtbracket', 100);
+      size('res.rt.wallgap', 'wallGap', 'data-mp-rtwallgap', 0);
+      choose('res.rt.wallside', 'wallSide', ['left', 'right'], 'res.st.wallside.', 'data-mp-rtwallside');
+      return;
+    }
+    // another infill starts at that infill's usual size and material
+    kit.field(t('res.rt.infill'), kit.select(INFILLS.map((v) => [v, t('res.rt.infill.' + v)]), spec.infill, 'data-mp-rtinfill', (v) => set({ infill: v, infillSize: undefined, fill: undefined, bottomRail: undefined })));
+    size('res.rt.infillsize', 'infillSize', 'data-mp-rtisize', 1);
+    if (spec.infill === 'panel' || spec.infill === 'mesh') choose('res.rt.fill', 'fill', FILLS, 'res.rt.mat.', 'data-mp-rtfill');
+    else size('res.rt.infillgap', 'infillGap', 'data-mp-rtgap', 5);
+    size('res.rt.postsize', 'postSize', 'data-mp-rtpost', 10);
+    kit.field(t('res.rt.postspacing'), kit.lenInput(spec.postSpacing, 'data-mp-rtspacing', (mm) => set({ postSpacing: mm }), { min: 0 }), el('span', { className: 'bc-sub' }, ' ' + t('res.rt.postspacing.zero')));
+  }
 
-  return { stairSpecAt, packStair, stairScene, bandOf, stairOverlay, fillFenceTypes, useFenceType, finishRailing, regsTag, stairProps, railProps };
+  return { stairSpecAt, packStair, stairScene, bandOf, stairOverlay, fillFenceTypes, useFenceType, finishRailing, regsTag, stairProps, railProps, fillRailTypes, useRailType, pickRailType, railTypeFromFile };
 }

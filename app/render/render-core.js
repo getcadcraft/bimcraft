@@ -14,6 +14,7 @@
  *     items: [{geometry: THREE.BufferGeometry, matrix?: number[16] (column-major, to world), look: '#rrggbb' | 'default' |
  *              'mat:<library id>' (materials.js; the geometry then carries `uv` in metres, materials.js planarUVs) |
  *              'img:<image id>' (an imported texture from scene.images[id] = {mime, data}; the geometry carries its UVs),
+ *              maps?: {normal?, occlusion?} (baked pictures' ids in scene.images; the geometry then carries their UVs as 'uv1'),
  *              lines?: true (edges, drawn only with settings.edges), shadow?: false}],
  *     defaultColor: '#rrggbb'  (what 'default' faces are),  looks?: {key: look}  (the file's own looks where the settings choose none),
  *     up: [x, y, z],  bounds: {min, max},  groundAt: height of the ground along `up`,  groundLook?: {color, rough, metal} (the ground's own look; absent = matte light),
@@ -153,7 +154,7 @@ async function prepare(scene, settings, w, h) {
 
     // ---- the model: one material per look ----
     const three = new THREE.Scene();
-    three.fog = new THREE.Fog(new THREE.Color(sky.horizon), sky.plain ? R * 4 : R * 10, sky.plain ? R * 30 : R * 120);   // FX.1114: a plain (White studio) ground is all but fogged out well before the horizon, so it meets the dome's white there   // only the ground fogs (materials say fog: false)
+    three.fog = new THREE.Fog(new THREE.Color(sky.horizon), sky.plain ? R * 3 : R * 10, sky.plain ? R * 14 : R * 120);   // FX.1114: a plain (White studio) ground is all but fogged out well before the horizon, so it meets the dome's white there   // only the ground fogs (materials say fog: false)
     const mats = new Map();
     // imported textures: decoded before the first pass (made for this render, disposed with it)
     const imgTex = new Map();
@@ -173,11 +174,33 @@ async function prepare(scene, settings, w, h) {
       }
       return m;
     };
+    // MW.633: an item's baked pictures ({normal?, occlusion?} → scene.images), read through the geometry's 'uv1' set. The
+    // occlusion darkens the light from all round only (the sky's image light), never the sun or a lamp.
+    const bakedTex = new Map(), bakedMats = new Map();
+    for (const it of scene.items) for (const id of it.maps ? [it.maps.normal, it.maps.occlusion] : []) {
+      if (!id || bakedTex.has(id)) continue;
+      const im = scene.images && scene.images[id];
+      const tex = im ? await imageTextureReady(im) : null;
+      if (tex) { tex.colorSpace = THREE.NoColorSpace; tex.channel = 1; disposables.push(tex); }   // data, not colour
+      bakedTex.set(id, tex);
+    }
+    const bakedMat = (key, maps) => {
+      const k = key + '|' + (maps.normal || '') + '|' + (maps.occlusion || '');
+      let m = bakedMats.get(k);
+      if (!m) {
+        m = matFor(key).clone();
+        const n = bakedTex.get(maps.normal), o = bakedTex.get(maps.occlusion);
+        if (n) { m.normalMap = n; m.normalScale.set(1, 1); m.bumpMap = null; }
+        if (o) m.aoMap = o;
+        bakedMats.set(k, m); disposables.push(m);
+      }
+      return m;
+    };
     const edgeMat = new THREE.LineBasicMaterial({ color: '#2a2f36', transparent: true, opacity: 0.55, fog: false, clippingPlanes: clipping });
     disposables.push(edgeMat);
     const objs = scene.items.map((it) => {
       if (it.lines && !settings.edges) return null;
-      const mat = it.lines ? edgeMat : matFor(it.look || 'default');
+      const mat = it.lines ? edgeMat : it.maps ? bakedMat(it.look || 'default', it.maps) : matFor(it.look || 'default');
       const o = it.lines ? new THREE.LineSegments(it.geometry, mat) : new THREE.Mesh(it.geometry, mat);
       if (!it.lines) { o.castShadow = it.shadow !== false && !(mat.transparent); o.receiveShadow = true; }
       o.matrixAutoUpdate = false;

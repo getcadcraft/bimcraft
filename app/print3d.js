@@ -15,6 +15,9 @@
  *   stlBinary(mesh, header)        binary STL (triangles as given, normals from the winding)
  *   threeMF(mesh, {name, app, extra})     3MF core: one object, millimetres, colours (when the mesh has them) as one
  *                                  basematerials group; a stored zip
+ *     modifiers: { family: 'prusa' | 'orca', list: [{ mesh, walls, infill, name }] } (MW.647, one-object files only): meshes that are
+ *                                  not printed but set walls and infill where they overlap the model. The two families of slicers
+ *                                  keep these differently, so the file is written for one of them
  *   crc32(bytes), zipStored(files) the zip writer 3MF uses
  *
  * Report: {ok, triangles, vertices, shells, volume (mm³, null unless watertight), area (mm²), min, max, size,
@@ -413,29 +416,82 @@ const num = (v) => { const r = Math.abs(v) < 1e-12 ? 0 : v; return Number(r.toPr
 const HEXC = /^#[0-9a-f]{6}$/i;
 const colorKey = (c) => (HEXC.test(c || '') ? c.toLowerCase() : '#c8c8c8');
 
+/** '#rrggbb' → CIE Lab (D65). */
+function labOf(h) {
+  const lin = [1, 3, 5].map((k) => { const c = parseInt(h.slice(k, k + 2), 16) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+  const X = (0.4124564 * lin[0] + 0.3575761 * lin[1] + 0.1804375 * lin[2]) / 0.95047, Y = 0.2126729 * lin[0] + 0.7151522 * lin[1] + 0.072175 * lin[2], Z = (0.0193339 * lin[0] + 0.119192 * lin[1] + 0.9503041 * lin[2]) / 1.08883;
+  const f = (v) => (v > 216 / 24389 ? Math.cbrt(v) : (24389 / 27 * v + 16) / 116);
+  return [116 * f(Y) - 16, 500 * (f(X) - f(Y)), 200 * (f(Y) - f(Z))];
+}
+
 /**
  * 0.14 MW.319: colors by triangle count → [{ color, n }] merged down to `to` colors (2 to 16): the smallest color joins its nearest
  * (by distance in CIE Lab, a perceptual space), so the biggest groups win. → Map(color → the color it became).
  */
 export function mergeColors(counts, to) {
-  const lab = (h) => {
-    const lin = [1, 3, 5].map((k) => { const c = parseInt(h.slice(k, k + 2), 16) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
-    const X = (0.4124564 * lin[0] + 0.3575761 * lin[1] + 0.1804375 * lin[2]) / 0.95047, Y = 0.2126729 * lin[0] + 0.7151522 * lin[1] + 0.072175 * lin[2], Z = (0.0193339 * lin[0] + 0.119192 * lin[1] + 0.9503041 * lin[2]) / 1.08883;
-    const f = (v) => (v > 216 / 24389 ? Math.cbrt(v) : (24389 / 27 * v + 16) / 116);
-    return [116 * f(Y) - 16, 500 * (f(X) - f(Y)), 200 * (f(Y) - f(Z))];
-  };
-  const live = counts.map((c) => ({ color: c.color, n: c.n, lab: lab(c.color), into: c.color })), keep = Math.max(1, Math.min(16, Math.round(to) || 16));
+  const live = counts.map((c) => ({ color: c.color, n: c.n, lab: labOf(c.color), into: c.color })), keep = Math.max(1, Math.min(16, Math.round(to) || 16));
   const map = new Map(live.map((c) => [c.color, c.color]));
   let pool = live.slice();
   while (pool.length > keep) {
     pool.sort((x, y) => x.n - y.n || (x.color < y.color ? -1 : 1));
-    const small = pool.shift();
+    // of the smallest groups (there can be several of one size) the one closest to another color goes, so two near colors join first
+    const near = (c) => Math.min(...pool.filter((o) => o !== c).map((o) => Math.hypot(c.lab[0] - o.lab[0], c.lab[1] - o.lab[1], c.lab[2] - o.lab[2])));
+    let at = 0, ad = near(pool[0]);
+    for (let i = 1; i < pool.length && pool[i].n === pool[0].n; i++) { const d = near(pool[i]); if (d < ad) { ad = d; at = i; } }
+    const [small] = pool.splice(at, 1);
     let best = null, bd = Infinity;
     for (const o of pool) { const d = Math.hypot(small.lab[0] - o.lab[0], small.lab[1] - o.lab[1], small.lab[2] - o.lab[2]); if (d < bd || (d === bd && o.n > best.n)) { bd = d; best = o; } }
     best.n += small.n;
     for (const [k, v] of map) if (v === small.color) map.set(k, best.color);
   }
   return map;
+}
+
+/**
+ * 0.15 MW.746: colors ('#rrggbb', one entry per brushed triangle) brought down to at most `max`: the most used colors stay as they are and
+ * each other one takes the nearest of them (distance in CIE Lab). Colors closer than a just-noticeable step to a kept one never take a
+ * place of their own. → Map(color → the color it became); identity when there are no more than `max`.
+ */
+export function limitColors(colors, max = 16) {
+  const counts = new Map();
+  for (const c of colors) if (HEXC.test(c || '')) { const k = c.toLowerCase(); counts.set(k, (counts.get(k) || 0) + 1); }
+  const list = [...counts].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).map(([color]) => color);
+  if (list.length <= max) return new Map(list.map((c) => [c, c]));
+  const labs = new Map(list.map((c) => [c, labOf(c)]));
+  const d = (a, b) => { const x = labs.get(a), y = labs.get(b); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]); };
+  let keep = [];
+  for (let step = 24; step >= 1; step /= 1.5) {   // the widest spacing first, then closer ones while places are left
+    for (const c of list) if (keep.length < max && !keep.includes(c) && keep.every((k) => d(c, k) >= step)) keep.push(c);
+    if (keep.length >= max) break;
+  }
+  const map = new Map();
+  for (const c of list) map.set(c, keep.reduce((best, k) => (d(c, k) < d(c, best) ? k : best), keep[0]));
+  return map;
+}
+
+export const FILAMENT_MAX = 32;
+/**
+ * 0.15 MW.746: printer filament numbers for the colors of a 3MF. colors [{ color, n }] (lower-case hex, n = how much it is used);
+ * filaments { '#rrggbb': 1…32 }. → { slots: [color | null] (index = filament number − 1; null = a number nothing uses, written so later
+ * ones keep their place), at: Map(color → index) }. A color without a number takes the lowest free one; two colors given one number
+ * share it, and the more used one says what color it is. With no number given at all the order of `colors` is kept.
+ */
+export function filamentSlots(colors, filaments = null) {
+  const want = (c) => { const n = Number(filaments?.[c]); return Number.isInteger(n) && n >= 1 && n <= FILAMENT_MAX ? n : 0; };
+  const slots = [], at = new Map();
+  for (const c of [...colors].sort((a, b) => (b.n || 0) - (a.n || 0))) {
+    const n = want(c.color);
+    if (!n) continue;
+    if (!slots[n - 1]) slots[n - 1] = c.color;
+    at.set(c.color, n - 1);
+  }
+  let free = 0;
+  for (const c of colors) {
+    if (at.has(c.color)) continue;
+    while (slots[free]) free++;
+    slots[free] = c.color; at.set(c.color, free);
+  }
+  return { slots: Array.from(slots, (x) => x || null), at };
 }
 
 /** 0.14 MW.319: a printer mesh with `groups` (a group number per triangle) and `names` as [{ name, mesh }], one piece per group, each with only its own points. */
@@ -453,12 +509,33 @@ export function splitGroups(mesh, names = []) {
   });
 }
 
+const meshVertices = (m) => { const P = m.positions, out = []; for (let i = 0; i < P.length; i += 3) out.push(`     <vertex x="${num(P[i])}" y="${num(P[i + 1])}" z="${num(P[i + 2])}"/>\n`); return out.join(''); };
+const meshTriangles = (m, base) => { const I = m.indices, out = []; for (let i = 0; i < I.length; i += 3) out.push(`     <triangle v1="${I[i] + base}" v2="${I[i + 1] + base}" v3="${I[i + 2] + base}"/>\n`); return out.join(''); };
+
+/** The config part that says which piece is a modifier and what it changes (MW.647); the keys are the slicers' public setting names. */
+function modifierConfig(family, mods, model, name) {
+  const head = '<?xml version="1.0" encoding="UTF-8"?>\n<config>\n', meta = (tag, k, v) => `${tag} key="${k}" value="${xmlEsc(String(v))}"/>\n`;
+  if (family === 'orca') {
+    const part = (id, subtype, rows) => `  <part id="${id}" subtype="${subtype}">\n` + rows.map(([k, v]) => meta('   <metadata', k, v)).join('') + '  </part>\n';
+    return { name: 'Metadata/model_settings.config', data: head + ` <object id="${mods.length + 3}">\n` + meta('  <metadata', 'name', name)
+      + part(2, 'normal_part', [['name', name]]) + mods.map((q, i) => part(i + 3, 'modifier_part', [['name', q.name || 'region'], ['wall_loops', q.walls], ['sparse_infill_density', q.infill + '%']])).join('') + ' </object>\n</config>\n' };
+  }
+  let first = 0;
+  const volume = (count, rows) => { const out = `  <volume firstid="${first}" lastid="${first + count - 1}">\n` + rows.map(([k, v]) => meta('   <metadata type="volume"', k, v)).join('') + '  </volume>\n'; first += count; return out; };
+  return { name: 'Metadata/Slic3r_PE_model.config', data: head + ' <object id="2" instances_count="1">\n' + meta('  <metadata type="object"', 'name', name)
+    + volume(model.mesh.indices.length / 3, [['name', name], ['volume_type', 'ModelPart']])
+    + mods.map((q) => volume(q.mesh.indices.length / 3, [['name', q.name || 'region'], ['volume_type', 'ParameterModifier'], ['modifier', 1], ['perimeters', q.walls], ['fill_density', q.infill + '%']])).join('')
+    + ' </object>\n</config>\n' };
+}
+
 /**
  * objects [{ name, mesh }] (0.14 MW.319): one named object each, ALL colors of the file in ONE basematerials group; an object of one color gets
  * pid/pindex, one of several keeps pid/p1 on its triangles. colorNames { '#rrggbb': 'Red' } name the bases (default the hex);
  * mergeTo (2 to 16) merges close colors down first; oneColor writes no color at all.
  */
-export function threeMF(mesh, { name = 'model', app = 'CadCraft', extra = [], objects = null, colorNames = null, mergeTo = 0, oneColor = false } = {}) {
+export function threeMF(mesh, { name = 'model', app = 'CadCraft', extra = [], objects = null, colorNames = null, mergeTo = 0, oneColor = false, modifiers = null, filaments = null } = {}) {
+  const mods = !(objects && objects.length) && modifiers?.list?.length ? modifiers.list.filter((m) => m?.mesh?.indices?.length) : [];
+  const family = mods.length ? (modifiers.family === 'orca' ? 'orca' : 'prusa') : null;
   const legacy = !(objects && objects.length);
   const list = legacy ? [{ name, mesh }] : objects.map((o, i) => ({ name: o.name || (name + ' ' + (i + 1)), mesh: o.mesh }));
   const colsOf = (m) => (!oneColor && Array.isArray(m.colors) && m.colors.some(Boolean) ? m.colors : null);
@@ -467,13 +544,19 @@ export function threeMF(mesh, { name = 'model', app = 'CadCraft', extra = [], ob
   const merged = mergeTo >= 1 && counts.size > mergeTo ? mergeColors([...counts].map(([color, n]) => ({ color, n })), mergeTo) : null;
   const fin = (x) => { const k = colorKey(x); return merged ? merged.get(k) : k; };
   const palette = [], pidx = new Map();
-  for (const o of list) { const c = colsOf(o.mesh); if (c) for (const x of c) { const k = fin(x); if (!pidx.has(k)) { pidx.set(k, palette.length); palette.push(k); } } }
+  const used = new Map();
+  for (const o of list) { const c = colsOf(o.mesh); if (c) for (const x of c) { const k = fin(x); used.set(k, (used.get(k) || 0) + 1); } }
+  // 0.15 MW.746: the materials are listed in filament-number order (filamentSlots); a number nothing uses still takes its place
+  const { slots, at: slotOf } = filamentSlots([...used].map(([color, n]) => ({ color, n })), filaments);
+  slots.forEach((c, i) => { palette.push(c); });
+  for (const [c, i] of slotOf) pidx.set(c, i);
   const out = [];
   out.push('<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">\n');
   out.push(` <metadata name="Title">${xmlEsc(name)}</metadata>\n <metadata name="Application">${xmlEsc(app)}</metadata>\n <resources>\n`);
   if (palette.length) {
     out.push('  <basematerials id="1">\n');
-    for (const c of palette) out.push(`   <base name="${xmlEsc((colorNames && colorNames[c]) || c)}" displaycolor="${c.toUpperCase()}FF"/>\n`);
+    palette.forEach((c, i) => out.push(c ? `   <base name="${xmlEsc((colorNames && colorNames[c]) || c)}" displaycolor="${c.toUpperCase()}FF"/>\n`
+      : `   <base name="unused filament ${i + 1}" displaycolor="#C8C8C8FF"/>\n`));   // i18n-ignore: written into the file
     out.push('  </basematerials>\n');
   }
   list.forEach((o, n) => {
@@ -484,10 +567,29 @@ export function threeMF(mesh, { name = 'model', app = 'CadCraft', extra = [], ob
     for (let i = 0; i < nv; i++) out.push(`     <vertex x="${num(P[i * 3])}" y="${num(P[i * 3 + 1])}" z="${num(P[i * 3 + 2])}"/>\n`);
     out.push('    </vertices>\n    <triangles>\n');
     for (let t = 0; t < nt; t++) out.push(`     <triangle v1="${I[t * 3]}" v2="${I[t * 3 + 1]}" v3="${I[t * 3 + 2]}"${perTri ? ` pid="1" p1="${pidx.get(ks[t])}"` : ''}/>\n`);
+    // the first family keeps a modifier as a run of triangles of the model's own mesh, named in its config file
+    if (family === 'prusa') {
+      let base = nv;
+      for (const q of mods) {
+        const at = out.lastIndexOf('    </vertices>\n    <triangles>\n');
+        out.splice(at, 0, meshVertices(q.mesh));
+        out.push(meshTriangles(q.mesh, base));
+        base += q.mesh.positions.length / 3;
+      }
+    }
     out.push('    </triangles>\n   </mesh>\n  </object>\n');
   });
-  out.push(' </resources>\n <build>\n', ...list.map((o, n) => `  <item objectid="${n + 2}"/>\n`), ' </build>\n</model>\n');
-  const types = '<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>' + (extra.length ? '<Default Extension="ini" ContentType="text/plain"/><Default Extension="config" ContentType="text/plain"/><Default Extension="json" ContentType="application/json"/>' : '') + '</Types>\n';
+  // the second family keeps it as a part of its own, joined to the model by an object made of both
+  let build = list.map((o, n) => n + 2);
+  if (family === 'orca') {
+    mods.forEach((q, i) => out.push(`  <object id="${i + 3}" type="model" name="${xmlEsc(q.name || 'region')}">\n   <mesh>\n    <vertices>\n`, meshVertices(q.mesh), '    </vertices>\n    <triangles>\n', meshTriangles(q.mesh, 0), '    </triangles>\n   </mesh>\n  </object>\n'));
+    const whole = mods.length + 3;
+    out.push(`  <object id="${whole}" type="model" name="${xmlEsc(name)}">\n   <components>\n`, ...[2, ...mods.map((_, i) => i + 3)].map((id) => `    <component objectid="${id}"/>\n`), '   </components>\n  </object>\n');
+    build = [whole];
+  }
+  out.push(' </resources>\n <build>\n', ...build.map((id) => `  <item objectid="${id}"/>\n`), ' </build>\n</model>\n');
+  const config = family ? [modifierConfig(family, mods, list[0], name)] : [];
+  const types = '<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>' + (extra.length || config.length ? '<Default Extension="ini" ContentType="text/plain"/><Default Extension="config" ContentType="text/plain"/><Default Extension="json" ContentType="application/json"/>' : '') + (extra.some((f) => /\.xml$/.test(f?.name || '')) ? '<Default Extension="xml" ContentType="application/xml"/>' : '') + '</Types>\n';
   const rels = '<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>\n';
-  return zipStored([{ name: '[Content_Types].xml', data: types }, { name: '_rels/.rels', data: rels }, { name: '3D/3dmodel.model', data: out.join('') }, ...extra.filter((f) => f && /^Metadata\/[\w.-]+$/.test(f.name || '')).map((f) => ({ name: f.name, data: String(f.data) }))]);   // extra: text parts under Metadata/ (print settings, MW.611)
+  return zipStored([{ name: '[Content_Types].xml', data: types }, { name: '_rels/.rels', data: rels }, { name: '3D/3dmodel.model', data: out.join('') }, ...[...extra, ...config].filter((f) => f && /^Metadata\/[\w.-]+$/.test(f.name || '')).map((f) => ({ name: f.name, data: String(f.data) }))]);   // extra: text parts under Metadata/ (print settings, MW.611)
 }

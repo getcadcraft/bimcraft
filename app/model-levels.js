@@ -21,15 +21,25 @@ export const DEFAULT_HEIGHT = 3000;
 
 export function readLevels(w) {
   const out = [];
+  // how many elements each storey holds (its IfcRelContainedInSpatialStructure): where a plan starts when no level is at 0 (startLevel)
+  const held = new Map();
+  try { for (const rid of ids(w.api, w.mid, 'IFCRELCONTAINEDINSPATIALSTRUCTURE')) { const r = w.api.GetLine(w.mid, rid, false); const st = r.RelatingStructure?.value; if (st != null) held.set(st, (held.get(st) || 0) + (r.RelatedElements?.length || 0)); } } catch (e) { /* a hint only */ }
   for (const id of ids(w.api, w.mid, 'IFCBUILDINGSTOREY')) {
     const s = w.api.GetLine(w.mid, id, false);
     const M = w.storeyWorld(id);
     const ps = w.readPset(id, LEVEL_PSET);
-    out.push({ id, guid: val(s.GlobalId), name: val(s.Name) || val(s.LongName) || '#' + id, elevation: M[14], height: Number(ps?.Height) > 0 ? Number(ps.Height) * w.unitMm : null, own: !!ps });
+    out.push({ id, guid: val(s.GlobalId), name: val(s.Name) || val(s.LongName) || '#' + id, elevation: M[14], height: Number(ps?.Height) > 0 ? Number(ps.Height) * w.unitMm : null, own: !!ps, held: held.get(id) || 0 });
   }
   out.sort((a, b) => a.elevation - b.elevation || a.id - b.id);
   out.forEach((l, i) => { if (!(l.height > 0)) l.height = out[i + 1] ? Math.max(1000, out[i + 1].elevation - l.elevation) : (out[i - 1]?.height || DEFAULT_HEIGHT); });
   return out;
+}
+/** The level a plan starts on: the one at elevation 0, as before. With none there (a model on a 100 ft datum whose lowest level is the underside of its
+ *  footings: owner 2026-12-14, a Revit file opened on an empty plan), the level that holds the most elements; with nothing held, the lowest. */
+export function startLevel(levels) {
+  const zero = levels.find((l) => Math.abs(l.elevation) < 1); if (zero) return zero;
+  let best = levels[0]; for (const l of levels) if ((l.held || 0) > (best.held || 0)) best = l;
+  return best;
 }
 export const levelAbove = (levels, id) => { const i = levels.findIndex((l) => l.id === id); return i >= 0 ? levels[i + 1] || null : null; };
 

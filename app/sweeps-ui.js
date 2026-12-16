@@ -16,6 +16,10 @@ import { readModelLines, linePoints3, localOf } from './model-workplane.js';
 import { cleanProfile, validateProfile, flattenLoop, profileText, profileFromText, profileFromLine, profileBounds } from './profiles.js';
 import { allProfiles, readProfiles, saveProfilesOp, readSweeps, sweepRows, sweepRuns, addSweep, deleteSweep, trimsShown, setTrimsShown } from './sweeps-model.js';
 import { planOutlines } from './sweeps.js';
+import { addCove, changeCove, deleteCove, readCoves } from './coves.js';   // MW.878
+import { DROP_MIN, KELVIN_MIN, KELVIN_MAX } from './coves-shape.js';
+import { placeSofa, changeSofa, readSofas, sofaRows, sofaValues, sofaSize, MAX_SEATS, MODULE_KINDS } from './sofa.js';   // MW.878
+import { removeFamilyElements } from './family-ops.js';
 
 const CSS = `.bc-sw{position:fixed;top:64px;right:12px;width:min(1040px,96vw);max-height:calc(100vh - 90px);overflow:auto;z-index:60;background:var(--bs-body-bg,Canvas);color:var(--bs-body-color,CanvasText);border:1px solid var(--bs-border-color,#8886);border-radius:8px;box-shadow:0 8px 28px #0005;padding:10px 14px}
 .bc-sw[hidden]{display:none}.bc-sw-head{display:flex;align-items:center;gap:8px}.bc-sw-head h2{font-size:1.05rem;margin:0;flex:1}
@@ -31,6 +35,8 @@ export function mountSweeps(modelUi) {
   let A = null, box = null, body = null;
   const R = { open: false, draft: null, orig: null, tool: 'line', loop: 0, sel: null, seg: null, snap: 5, view: null, err: '', note: '', rect: [], mode: 'room', where: 'foot', profileId: '', host: '', face: 'outside', stop: true, up: '', out: '', flip: false, material: '', path: '', closed: false, drag: null, first: null };
   const t = (k, v) => A.t(k, v);
+  const SO = { shape: 'L', seats: '2', armL: true, armR: false, ottoman: false, edit: {} };   // MW.878: the sofa block's own state
+  const CV = { mode: 'room', host: '', drop: '', strip: true, on: true, k: '3000', b: '80', edit: {} };   // MW.878: the cove block's own state
   const W = () => (A.ed() ? new ModelWriter(A.ed().W, A.ed().api, A.ed().mid) : null);
   const U = () => A.units();
   const len = (mm) => fmtLen(mm, U());
@@ -231,8 +237,109 @@ export function mountSweeps(modelUi) {
     }
     run(addSweep(spec), t('sweep.tool'), t('sweep.done', { name: profile.name }));
   }
+  // ---- MW.878: a ceiling cove with a light strip, in one step
+  function doCove(D) {
+    R.err = ''; R.note = '';
+    const drop = CV.drop === '' ? 250 : parseLen(CV.drop, U()), k = Number(CV.k), b = Number(CV.b);   // untouched: the 250 mm shown in the person's own units
+    if (!Number.isFinite(drop) || drop < DROP_MIN) { R.err = t('cove.err.drop', { min: DROP_MIN }); render(); return; }
+    if (!Number.isFinite(k) || !Number.isFinite(b)) { R.err = t('sweep.err.number'); render(); return; }
+    const spec = { mode: CV.mode, drop, strip: CV.strip ? { on: CV.on, kelvin: k, brightness: b } : false };
+    if (CV.mode === 'walls') {
+      const picked = new Set(modelUi.wallsPicked?.() || []), walls = A.wallsHere().filter((w) => picked.has(w.guid));
+      if (!walls.length) { R.err = t('sweep.err.nowalls'); render(); return; }
+      spec.hosts = walls.map((w) => ({ guid: w.guid, side: w.extSide === 'right' ? 'L' : 'R' }));   // the inside face, as the sweep panel's Inside
+    } else {
+      const rooms = D.spaces.map((s) => s.guid);
+      spec.host = CV.host && rooms.includes(CV.host) ? CV.host : rooms[0] || '';
+      if (!spec.host) { R.err = t('sweep.err.nohost'); render(); return; }
+    }
+    run(addCove(spec), t('cove.title'), '');
+    setTimeout(() => { try { const c = readCoves(W()).slice(-1)[0]; if (c && !R.err) { R.note = t('cove.made', { len: len(c.length) }); render(); } } catch (e) { /* none */ } }, 30);
+  }
+  function coveBlock(D) {
+    const lv = (id) => D.levels.find((l) => l.id === id)?.name || '';
+    const rooms = D.spaces.map((s) => [s.guid, ((s.number ? s.number + ' ' : '') + (s.name || '')).trim() + (lv(s.storey) ? ' · ' + lv(s.storey) : '')]);
+    const out = [el('h3', { 'data-cv-title': '' }, t('cove.title'))];
+    out.push(el('div', { className: 'bc-sw-row' },
+      pick([['room', t('cove.room')], ['walls', t('cove.walls')]], CV.mode, (v) => { CV.mode = v; render(); }, { 'data-cv-mode': '' }),
+      CV.mode === 'room' && rooms.length ? pick(rooms, CV.host && rooms.some((x) => x[0] === CV.host) ? CV.host : rooms[0][0], (v) => { CV.host = v; }, { 'data-cv-host': '' }) : null,
+      CV.mode === 'walls' ? el('span', { className: 'bc-sw-note', 'data-cv-picked': '' }, t('sweep.picked', { n: (modelUi.wallsPicked?.() || []).length })) : null,
+      field(t('cove.drop'), input(CV.drop === '' ? len(250) : CV.drop, (v) => { CV.drop = v; }, { 'data-cv-drop': '', size: 9 }))));
+    out.push(el('div', { className: 'bc-sw-row' },
+      el('label', {}, el('input', { type: 'checkbox', checked: CV.strip, 'data-cv-strip': '', onChange: (e) => { CV.strip = e.target.checked; render(); } }), ' ' + t('cove.strip')),
+      CV.strip ? el('label', {}, el('input', { type: 'checkbox', checked: CV.on, 'data-cv-on': '', onChange: (e) => { CV.on = e.target.checked; } }), ' ' + t('cove.on')) : null,
+      CV.strip ? field(t('cove.kelvin'), input(CV.k, (v) => { CV.k = v; }, { 'data-cv-kelvin': '', size: 6, title: KELVIN_MIN + ' – ' + KELVIN_MAX })) : null,
+      CV.strip ? field(t('cove.brightness'), input(CV.b, (v) => { CV.b = v; }, { 'data-cv-brightness': '', size: 5 })) : null,
+      btn(t('cove.make'), () => doCove(D), { 'data-cv-make': '', className: 'btn-cc btn-sm-cc' })));
+    out.push(el('p', { className: 'bc-sw-note' }, t('cove.note')));
+    out.push(el('h4', {}, t('cove.in')));
+    const list = readCoves(D.w);
+    if (!list.length) out.push(el('p', { className: 'bc-sw-note' }, t('cove.none')));
+    else out.push(el('ul', { className: 'bc-sw-list', 'data-cv-list': '' }, list.map((c) => {
+      const E = CV.edit[c.group] ||= {};
+      const s = c.strip?.strip;
+      return el('li', { 'data-cv-item': c.group },
+        el('span', {}, t('cove.item', { drop: len(c.drop) }) + ' · ' + len(c.length) + (c.state === 'lost' ? ' · ' + t('sweep.lost') : '') + ' · ' + (s ? t('cove.strip.item', { len: len(c.stripLength), k: s.kelvin, b: s.brightness }) + (s.on ? '' : ' · off') : t('cove.nostrip'))),
+        el('span', {},
+          input(E.drop ?? len(c.drop), (v) => { E.drop = v; }, { 'data-cv-edrop': c.group, size: 7, 'aria-label': t('cove.drop') }), ' ',
+          s ? input(E.k ?? s.kelvin, (v) => { E.k = v; }, { 'data-cv-ekelvin': c.group, size: 5, 'aria-label': t('cove.kelvin') }) : null, ' ',
+          s ? input(E.b ?? s.brightness, (v) => { E.b = v; }, { 'data-cv-ebrightness': c.group, size: 4, 'aria-label': t('cove.brightness') }) : null, ' ',
+          s ? el('label', {}, el('input', { type: 'checkbox', checked: E.on ?? s.on, 'data-cv-eon': c.group, onChange: (e) => { E.on = e.target.checked; } }), ' ' + t('cove.on')) : null, ' ',
+          btn(t('cove.apply'), () => {
+            const drop = E.drop !== undefined ? parseLen(E.drop, U()) : undefined, ch = {};
+            if (drop !== undefined) ch.drop = drop;
+            if (s) ch.strip = { on: E.on ?? s.on, kelvin: Number(E.k ?? s.kelvin), brightness: Number(E.b ?? s.brightness) };
+            delete CV.edit[c.group];
+            run(changeCove(c.group, ch), t('cove.title'), t('cove.applied'));
+          }, { 'data-cv-apply': c.group }), ' ',
+          btn(t('sweep.remove'), () => run(deleteCove(c.group), t('sweep.remove'), t('sweep.removed')), { 'data-cv-remove': c.group })));
+    })));
+    return out;
+  }
+  // ---- MW.878: a sofa made of modules (sofa.js), one placed family
+  function sofaSpec(o) { return { shape: o.shape, seats: Number(o.seats), armL: o.armL, armR: o.armR, ottoman: o.ottoman }; }
+  function doSofa(D) {
+    R.err = ''; R.note = '';
+    const sp = D.spaces.find((x) => x.guid === CV.host) || D.spaces[0];
+    const lv = sp ? D.levels.find((l) => l.id === sp.storey) : D.levels.find((l) => l.id === A.S.level);
+    if (!lv) { R.err = t('sweep.err.nohost'); render(); return; }
+    const spec = sofaSpec(SO), seed = sp?.seed || [0, 0];
+    let d = 0;
+    try { d = sofaSizeOf(spec).d; } catch (e) { R.err = errText(e); render(); return; }
+    run(placeSofa({ ...spec, storey: lv.guid, x: seed[0], y: seed[1] - d / 2 }), t('sofa.title'), t('sofa.placed'));
+  }
+  const sofaSizeOf = (spec) => sofaSize(sofaValues(spec));
+  function sofaBlock(D) {
+    const out = [el('h3', { 'data-so-title': '' }, t('sofa.title'))];
+    out.push(el('div', { className: 'bc-sw-row' },
+      pick([['row', t('sofa.shape.row')], ['L', t('sofa.shape.L')]], SO.shape, (v) => { SO.shape = v; }, { 'data-so-shape': '', 'aria-label': t('sofa.shape') }),
+      field(t('sofa.seats'), input(SO.seats, (v) => { SO.seats = v; }, { 'data-so-seats': '', size: 3, title: '1 – ' + MAX_SEATS })),
+      el('label', {}, el('input', { type: 'checkbox', checked: SO.armL, 'data-so-arml': '', onChange: (e) => { SO.armL = e.target.checked; } }), ' ' + t('sofa.armL')),
+      el('label', {}, el('input', { type: 'checkbox', checked: SO.armR, 'data-so-armr': '', onChange: (e) => { SO.armR = e.target.checked; } }), ' ' + t('sofa.armR')),
+      el('label', {}, el('input', { type: 'checkbox', checked: SO.ottoman, 'data-so-ottoman': '', onChange: (e) => { SO.ottoman = e.target.checked; } }), ' ' + t('sofa.ottoman')),
+      btn(t('sofa.place'), () => doSofa(D), { 'data-so-place': '', className: 'btn-cc btn-sm-cc' })));
+    out.push(el('p', { className: 'bc-sw-note' }, t('sofa.note')));
+    const list = readSofas(D.w);
+    if (!list.length) out.push(el('p', { className: 'bc-sw-note' }, t('sofa.none')));
+    else out.push(el('ul', { className: 'bc-sw-list', 'data-so-list': '' }, list.map((s) => {
+      const E = SO.edit[s.guid] ||= {};
+      const m = s.modules, desc = MODULE_KINDS.filter((k) => m[k]).map((k) => m[k] + ' ' + t('sofa.kind.' + k)).join(', ');
+      return el('li', { 'data-so-item': s.guid },
+        el('span', {}, t('sofa.item', { shape: t('sofa.shape.' + s.shape), n: m.total, w: len(s.w), d: len(s.d) }) + ' · ' + desc),
+        el('span', {},
+          field(t('sofa.seats'), input(E.seats ?? m.seat, (v) => { E.seats = v; }, { 'data-so-eseats': s.guid, size: 3 })),
+          el('label', {}, el('input', { type: 'checkbox', checked: E.ottoman ?? !!m.ottoman, 'data-so-eottoman': s.guid, onChange: (e) => { E.ottoman = e.target.checked; } }), ' ' + t('sofa.ottoman')), ' ',
+          btn(t('cove.apply'), () => {
+            const spec = { shape: s.shape, seats: Number(E.seats ?? m.seat), armL: !!m.armL, armR: !!m.armR, ottoman: E.ottoman ?? !!m.ottoman };
+            delete SO.edit[s.guid];
+            run(changeSofa([s.guid], spec), t('sofa.title'), t('sofa.changed'));
+          }, { 'data-so-apply': s.guid }), ' ',
+          btn(t('sweep.remove'), () => run(removeFamilyElements([s.guid]), t('sweep.remove'), t('sweep.removed')), { 'data-so-remove': s.guid })));
+    })));
+    return out;
+  }
   function sweepSide(D) {
-    const out = [el('h3', {}, t('sweep.sweep'))];
+    const out = [...coveBlock(D), ...sofaBlock(D), el('h3', {}, t('sweep.sweep'))];
     if (!R.profileId || !D.profiles.some((p) => p.id === R.profileId)) R.profileId = D.profiles[0]?.id || '';
     const modes = [['room', t('sweep.mode.room')], ['walls', t('sweep.mode.walls')], ['roof', t('sweep.mode.roof')], ['floor', t('sweep.mode.floor')], ['path', t('sweep.mode.path')]];
     const whereOf = (m) => (m === 'roof' ? [['eave', t('sweep.where.eave')], ['rake', t('sweep.where.rake')]] : m === 'floor' ? [['top', t('sweep.where.floortop')], ['bottom', t('sweep.where.floorbottom')]] : m === 'path' ? [] : [['foot', t('sweep.where.foot')], ['top', t('sweep.where.top')]]);
@@ -341,7 +448,7 @@ export function mountSweeps(modelUi) {
     scene(sc) {
       try {
         const ed = A.ed();
-        if (!ed || ed.mid == null || !A.S.data || A.S.kind === 'rcp' || sc.draftingView) return;
+        if (!ed || ed.mid == null || !A.S.data || sc.draftingView) return;   // MW.878: a ceiling plan shows the sweeps above its cut too (what is below it is not drawn there)
         const w = new ModelWriter(ed.W, ed.api, ed.mid), list = readSweeps(w, A.S.level);
         later();
         if (list.length && !trimsShown(w, A.annoKey())) return;   // MW.624: Show trims is off in this plan view
@@ -349,6 +456,7 @@ export function mountSweeps(modelUi) {
           if (!s.profile) continue;
           const c = outlineSegs(w, s);
           if (!c.segs.length) continue;
+          if (sc.kind === 'rcp') { if (c.z >= (sc.cutZ ?? 1200)) sc.below.push({ key: -2, segs: c.segs }); continue; }   // MW.878: a ceiling plan draws what lies above its cut as its solid thin lines
           (c.z < (sc.cutZ ?? 1200) ? sc.below : (sc.above ||= [])).push({ key: -2, segs: c.segs });
         }
       } catch (e) { console.error(e); }
@@ -357,14 +465,24 @@ export function mountSweeps(modelUi) {
     settled() { if (R.open) setTimeout(() => { try { render(); } catch (e) { console.error(e); } }, 0); },
     /** The sweeps as a schedule: length per profile and material (only when the project has a sweep). */
     schedules() {
+      const out = {};
       try {
         const w = W(); if (!w) return {};
         const rows = sweepRows(w);
-        if (!rows.length) return {};
-        const tot = rows.reduce((s, r) => s + r.length, 0), cnt = rows.reduce((s, r) => s + r.count, 0);
-        return { sweeps: { title: t('sweep.sch.title'), head: [t('sweep.profile'), t('sweep.material'), t('sweep.sch.count'), t('sweep.sch.length')], rows: rows.map((r) => [r.profile, r.material, String(r.count), len(r.length)]),
-          nums: rows.map((r) => [r.count, r.length]), ids: rows.flatMap((r) => r.ids), total: [t('model.sch.count', { n: cnt }), '', String(cnt), len(tot)], note: t('sweep.sch.note'), rule: 'sweeps' } };
-      } catch (e) { return {}; }
+        if (rows.length) {
+          const tot = rows.reduce((s, r) => s + r.length, 0), cnt = rows.reduce((s, r) => s + r.count, 0);
+          out.sweeps = { title: t('sweep.sch.title'), head: [t('sweep.profile'), t('sweep.material'), t('sweep.sch.count'), t('sweep.sch.length')], rows: rows.map((r) => [r.profile, r.material, String(r.count), len(r.length)]),
+            nums: rows.map((r) => [r.count, r.length]), ids: rows.flatMap((r) => r.ids), total: [t('model.sch.count', { n: cnt }), '', String(cnt), len(tot)], note: t('sweep.sch.note'), rule: 'sweeps' };
+        }
+        // MW.878: the modules of the modular sofas, counted by kind
+        const sr = sofaRows(w);
+        if (sr.length) {
+          const n = sr.reduce((a, r) => a + r.count, 0);
+          out.sofas = { title: t('sofa.sch.title'), head: [t('sofa.sch.kind'), t('sweep.sch.count')], rows: sr.map((r) => [t('sofa.kind.' + r.kind), String(r.count)]), nums: sr.map((r) => [r.count]),
+            ids: readSofas(w).map((x) => x.id), total: [t('model.sch.count', { n }), String(n)], note: t('sofa.sch.note'), rule: 'sofas' };
+        }
+      } catch (e) { return out; }
+      return out;
     },
   });
   A.root.addEventListener('bc-elev-view', later);   // MW.624: an elevation or section opened or closed

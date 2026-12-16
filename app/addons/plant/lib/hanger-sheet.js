@@ -113,7 +113,9 @@ export function sheetsOf(analysed, { names = new Map(), project = '', date = '',
 }
 
 /** Everything to order, added up over the hangers: the same part and size on one line. */
-export function partsCsv(analysed) {
+export function partsCsv(analysed) { return csv(partsRows(analysed)); }
+/** The same as rows (FX.894: the Excel workbook takes numbers as numbers). */
+export function partsRows(analysed) {
   const by = new Map();
   for (const h of analysed) {
     if (!h.geom.ok) continue;
@@ -123,10 +125,11 @@ export function partsCsv(analysed) {
       by.set(k, row);
     }
   }
-  return csv([['part', 'size', 'qty', 'total_length_m', 'mass_kg', 'marks'], ...[...by.values()].map((r) => [r.part, r.size, r.qty, r.length ? Math.round(r.length) / 1000 : '', r.mass === null ? '' : Math.round(r.mass * 10) / 10, [...r.marks].join(' ')])]);
+  return ([['part', 'size', 'qty', 'total_length_m', 'mass_kg', 'marks'], ...[...by.values()].map((r) => [r.part, r.size, r.qty, r.length ? Math.round(r.length) / 1000 : '', r.mass === null ? '' : Math.round(r.mass * 10) / 10, [...r.marks].join(' ')])]);
 }
 
-export function scheduleCsv(analysed, { names = new Map() } = {}) {
+export function scheduleCsv(analysed, o = {}) { return csv(scheduleRows(analysed, o)); }
+export function scheduleRows(analysed, { names = new Map() } = {}) {
   const head = ['mark', 'arrangement', 'carries', 'load_kN', 'channel_stress_MPa', 'channel_use_%', 'deflection_mm', 'deflection_use_%', 'rod_design_kN', 'rod_use_%', 'anchor_N_kN', 'anchor_V_kN', 'anchor_use_%', 'post_use_%', 'result', 'details'];
   const pct = (u) => (u === null || u === undefined ? '' : Math.round(u * 100));
   const max = (list, f) => (list.length ? Math.max(...list.map(f)) : null);
@@ -138,5 +141,5 @@ export function scheduleCsv(analysed, { names = new Map() } = {}) {
     return [h.def.mark, h.def.arr, carries, Number(kN(c.total)), ch ? Math.round(ch.sigma * 10) / 10 : '', pct(ch?.util), ch ? Math.round(ch.defl * 100) / 100 : '', pct(ch?.deflUtil),
       c.rods.length ? Number(kN(max(c.rods, (r) => r.N))) : '', pct(c.rods.length ? maxu(c.rods) : null), c.anchors.length ? Number(kN(max(c.anchors, (a) => a.N))) : '', c.anchors.length ? Number(kN(max(c.anchors, (a) => a.V))) : '', pct(c.anchors.length ? maxu(c.anchors) : null), pct(c.posts.length ? maxu(c.posts) : null), stateText(h), checkLines(c, h.def).join(' | ')];
   });
-  return csv([head, ...rows]);
+  return [head, ...rows];
 }

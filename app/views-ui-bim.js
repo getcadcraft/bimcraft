@@ -9,6 +9,8 @@
  */
 import { t } from "./i18n.js";
 import { readViews, writeViewsOp, cleanName, viewAt, ease, MAX_WALK } from './views-bim.js';
+import { overlayView3d, readKindTemplates } from './kind-template-store.js';   // MW.289: a saved view that follows a view template
+import { ModelWriter } from './model-write.js';
 import { toIfcPoint, toIfcDir, fromIfcPoint, fromIfcDir } from './bcf.js';
 import { parseScript, scriptOf, cueAt, endOf, readSeconds, toSrt, toVtt, voiceFor, cleanNarration } from './narration.js';   // 0.8 EG.50
 
@@ -51,6 +53,10 @@ export function mountViews(o) {
   if (!document.getElementById('bc-views-css')) { const s = el('style', { id: 'bc-views-css' }); s.textContent = CSS; document.head.append(s); }
   let panel = null, playing = null, recording = null;
   const state = () => { const ed = o.editor(); return ed ? readViews(ed.api, ed.mid) : { views: [], walks: [] }; };
+  /** MW.289: the view as shown: with the template it follows laid over it. */
+  const shown = (vw) => { const ed = o.editor(); if (!ed || !vw.template) return vw; try { return overlayView3d(vw, readKindTemplates(new ModelWriter(ed.W, ed.api, ed.mid))); } catch (e) { console.error(e); return vw; } };
+  /** MW.289: saving a following view again moves its camera; what the template sets stays as the view had it. */
+  const keepTied = (old, cam) => { if (!old?.template) return cam; const { pos, dir, fov } = cam; return { ...old, name: cam.name, pos, dir, fov }; };
   function save(next, label) {
     const ed = o.editor();
     if (!ed) return false;
@@ -261,10 +267,11 @@ export function mountViews(o) {
       const at = s.views.findIndex((x) => x.name === name), cam = { name, ...capture() };
       const crop = o.crop?.get();   // 0.14: the point cloud's crop box goes with the view (null = none made; undefined = no cloud open: keep what the view had)
       if (crop) cam.crop = crop; else if (crop === undefined && at >= 0 && s.views[at].crop) cam.crop = s.views[at].crop;
-      const ph = o.phase?.get(); if (ph && ph !== 'all') cam.phase = ph;   // 0.14 MW.548: the view keeps the phase view the Phases section shows
+      const ph = o.phase?.get(); if (ph && ph !== 'all') { cam.phase = ph; if (o.phase.pale?.()) cam.pale = true; }   // 0.14 MW.548: the view keeps the phase view the Phases section shows
       const ex = o.explode?.get(); if (ex && ex.pct > 0) cam.explode = ex;   // 0.14 MW.346: the view keeps the exploded view (slider, gap, choices)
+      const dc = o.design?.get(); if (dc) cam.designChoice = dc;   // 0.14 MW.286: the view keeps the design options it shows
       const lk = o.look?.get(); if (lk && lk.look !== undefined) { cam.look = lk.look; cam.time = lk.time; }   // 0.14 MW.353: the view keeps the look and the time of day
-      const list = s.views.slice(); if (at >= 0) list[at] = cam; else list.push(cam);
+      const list = s.views.slice(); if (at >= 0) list[at] = keepTied(s.views[at], cam); else list.push(cam);
       if (save({ views: list, walks: s.walks }, name)) o.status(t(at >= 0 ? 'views.updated' : 'views.saved', { name }), false, true);
       renderPanel();
     };
@@ -283,8 +290,9 @@ export function mountViews(o) {
     const ic = (cls, label, fn, data) => { const b = el('button', { type: 'button', className: 'btn-line btn-sm-cc bc-ic', title: label, 'aria-label': label, dataset: data || {} }, icon(cls)); b.addEventListener('click', fn); return b; };
     const list = el('ul', { dataset: { viewList: '' } }, views.map((vw, i) => {
       const go = el('button', { type: 'button', className: 'btn-line btn-sm-cc bc-views-go', dataset: { viewGo: String(i) } }, vw.name);
-      go.addEventListener('click', () => { stopPlaying(); if (vw.crop) o.crop?.set(vw.crop); o.phase?.set(vw.phase || 'all'); o.explode?.set(vw.explode || null); o.look?.set(vw.look || 'shaded', vw.time); goTo(vw); o.status(t('views.shown', { name: vw.name }), false, true); });
+      go.addEventListener('click', () => { const vw = shown(state().views.find((x) => x.name === views[i].name) || views[i]); stopPlaying();if (vw.crop) o.crop?.set(vw.crop); o.phase?.set(vw.phase || 'all', vw.pale === true); o.explode?.set(vw.explode || null); o.design?.set(vw.designChoice || null); o.look?.set(vw.look || 'shaded', vw.time); goTo(vw); o.status(t('views.shown', { name: vw.name }), false, true); });
       return el('li', { dataset: { viewRow: String(i) } }, go,
+        ic('bi-sliders', t('model.vt.view3d', { name: vw.name }), () => window.bimcraftViews?.api?.open3dSettings?.(vw.name), { viewSettings: String(i) }),
         ic('bi-arrow-up', t('views.up'), () => move(i, -1)), ic('bi-arrow-down', t('views.down'), () => move(i, 1)),
         ic('bi-pencil', t('views.rename'), () => rename(i)), ic('bi-trash', t('views.delete'), () => del(i), { viewDelete: String(i) }));
     }));
@@ -304,7 +312,7 @@ export function mountViews(o) {
       el('h3', {}, t('views.walk.h')),
       el('p', { className: 'bc-views-note' }, t('views.walk.hint')),
       el('div', {}, rec),
-      walks.length ? wl : null);
+      ...(walks.length ? [wl] : []));   // replaceChildren writes a null as the word "null"
   }
 
   const onKey = (e) => { if (e.key === 'Escape' && playing) { e.preventDefault(); stopPlaying(); } };
@@ -317,6 +325,7 @@ export function mountViews(o) {
       const base = nm;
       while (s.views.some((x) => x.name === nm)) nm = cleanName(base + ' ' + (++k));
       const cam = { name: nm, ...capture() };
+      const dc = o.design?.get(); if (dc) cam.designChoice = dc;   // 0.14 MW.286: the view keeps the design options it shows
       const lk = o.look?.get(); if (lk && lk.look !== undefined) { cam.look = lk.look; cam.time = lk.time; }
       const done = save({ views: [...s.views, cam], walks: s.walks }, nm);
       if (done && panel) renderPanel();

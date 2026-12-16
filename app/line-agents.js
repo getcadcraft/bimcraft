@@ -18,6 +18,7 @@ import { readLineElements, setLines, moveLines } from './line-elements.js';
 import { trimPlan, cutsOpening } from './model-trim.js';
 import { alignDistance } from './wall-tools.js';
 import { readGrids, toPlan } from './model-grids.js';
+import { loadedLinks, linkWalls, linkWallsAt } from './link-source.js';
 import { t } from './i18n.js';
 
 const r1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : null);
@@ -38,10 +39,35 @@ export function lineTools(env) {
   /** Every level's line elements, with the level's name. */
   const all = (ed) => {
     const w = writer(ed), out = [];
-    for (const l of snapshotModel(ed).levels) for (const e of readLineElements(w, l.id)) out.push({ ...e, level: l.name });
+    for (const l of snapshotModel(ed).levels) for (const e of readLineElements(w, l.id)) if (!e.trimOnly) out.push({ ...e, level: l.name });
     return out;
   };
-  const byGuid = (list, guid, what) => list.find((x) => x.guid === guid) || fail('No line element with GlobalId ' + guid + ' (' + what + '; lines_describe lists them).');
+  /** MW.603: an element of a LOADED LINKED model is read-only here: the model never changes it. { link } or null. */
+  const inLink = (guid) => { for (const l of loadedLinks()) for (const x of linkWalls(l)) if (x.guid === guid) return { link: l, wall: x }; return null; };
+  const byGuid = (list, guid, what) => {
+    const x = list.find((e) => e.guid === guid);
+    if (x) return x;
+    const h = inLink(guid);
+    if (h) fail('That element (' + guid + ', ' + what + ') is a wall of the linked model "' + h.link.name + '". A linked model is read-only here: it is never changed. Change it in its own file. (A linked wall can be what a line element meets: give its GlobalId as `to`.)');
+    return fail('No line element with GlobalId ' + guid + ' (' + what + '; lines_describe lists them).');
+  };
+  /** What an element meets or lines up with: a line element of the open model, or a wall of a loaded linked model (read only, used as a line). */
+  const reference = (ed, list, guid, storey, what) => {
+    const x = list.find((e) => e.guid === guid);
+    if (x) return x;
+    const lw = linkWallsAt(writer(ed), storey, 'links').find((q) => q.guid === guid);
+    if (lw) return { kind: 'wall', guid, storey, level: null, a: lw.a, b: lw.b, pts: [lw.a, lw.b], t: lw.t, linked: lw.linkName };
+    return byGuid(list, guid, what);
+  };
+  /** The legs of a path that have a length in the plan (a riser has none), as [from, to] pairs. */
+  const legsOf = (e) => e.pts.slice(1).map((q, i) => [e.pts[i], q]).filter(([p, q]) => Math.hypot(q[0] - p[0], q[1] - p[1]) >= 1);
+  const legIndex = (e, leg) => {
+    const L = legsOf(e);
+    if (!L.length) fail('That element has no leg with a length in the plan (' + e.guid + ').');
+    const i = leg === undefined || leg === 'first' ? 0 : leg === 'longest' ? L.reduce((b, g, k) => (Math.hypot(g[1][0] - g[0][0], g[1][1] - g[0][1]) > Math.hypot(L[b][1][0] - L[b][0][0], L[b][1][1] - L[b][0][1]) ? k : b), 0) : Number(leg);
+    if (!Number.isInteger(i) || i < 0 || i >= L.length) fail('That element has ' + L.length + (L.length === 1 ? ' leg' : ' legs') + ' (0 to ' + (L.length - 1) + '): leg ' + leg + ' does not exist (' + e.guid + ').');
+    return { i, n: L.length, seg: L[i] };
+  };
   const ends = (e) => ({ a: e.a.map(r1), b: e.b.map(r1) });
   const unit = (a, b) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; };
 
@@ -57,7 +83,7 @@ export function lineTools(env) {
     },
     {
       name: 'lines_trim_extend', group: 'edit', rollbackPreview: true, title: 'Trim or extend a line element',
-      description: 'Trim or extend one element drawn along a line (a beam, pipe or duct run, railing, curtain system along a line, room separator, reference plane, grid line or wall; GlobalId from lines_describe) to meet another element (`to` = its GlobalId, on the same level) or a line (`line` = two points [[x, y], [x, y]], which runs on past them), as the Trim / extend tool does. The end moves along the element\'s own line to where the lines meet; a run keeps the heights along its path, a wall keeps its joins. end = which end moves, a (start) or b (end), or near = a point [x, y] near the end that moves; without either, the end that reaches the meeting point with the shorter move. When the element crosses the other, the part at that end is cut off. Refused, with the reason: pinned, a run end fixed to equipment, parallel, never meeting, curved, a door or window that would be cut through, too short. Returns the old and new ends (mm). One undo step.',
+      description: 'Trim or extend one element drawn along a line (a beam, pipe or duct run, railing, curtain system along a line, room separator, reference plane, grid line or wall; GlobalId from lines_describe) to meet another element (`to` = its GlobalId, on the same level) or a line (`line` = two points [[x, y], [x, y]], which runs on past them), as the Trim / extend tool does. The end moves along the element\'s own line to where the lines meet; a run keeps the heights along its path, a wall keeps its joins. end = which end moves, a (start) or b (end), or near = a point [x, y] near the end that moves; without either, the end that reaches the meeting point with the shorter move. When the element crosses the other, the part at that end is cut off. Refused, with the reason: pinned, a run end fixed to equipment, parallel, never meeting, curved, a door or window that would be cut through, too short. Returns the old and new ends (mm). One undo step. An element of a linked model is read-only: refused with the reason (a linked wall can be what it meets).',
       inputSchema: obj({ guid: { ...GUID, description: 'GlobalId of the element that changes (lines_describe).' }, to: { ...GUID, description: 'GlobalId of the element it should meet.' }, line: { type: 'array', items: XY, minItems: 2, maxItems: 2, description: 'Or: a line by two plan points it should meet.' }, end: { type: 'string', enum: ['a', 'b'], description: 'Which end moves: a (start) or b (end).' }, near: { ...XY, description: 'Or: a point near the end that moves.' } }, ['guid']),
       run: async (a) => {
         const ed = E(), list = all(ed), el = byGuid(list, a.guid, 'the element'), snap = snapshotModel(ed);
@@ -65,9 +91,10 @@ export function lineTools(env) {
         if (!a.to === !a.line) fail('Give what it meets: to (an element\'s GlobalId) or line (two points).');
         let edge;
         if (a.to) {
-          edge = byGuid(list, a.to, 'what it meets');
+          edge = reference(ed, list, a.to, el.storey, 'what it meets');
           if (edge.guid === el.guid) fail(word('model.err.trim.same'));
           if (edge.storey !== el.storey) fail('The two are on different levels.');
+          if (edge.edgeOnly === undefined && edge.linked) edge.edgeOnly = true;
         } else {
           const [p, q] = a.line, u = unit(p, q);
           if (Math.hypot(q[0] - p[0], q[1] - p[1]) < 1) fail('The two points of the line are the same.');
@@ -106,14 +133,14 @@ export function lineTools(env) {
     },
     {
       name: 'lines_align', group: 'edit', rollbackPreview: true, title: 'Align line elements',
-      description: 'Move elements drawn along a line (beams, pipe and duct runs, railings, curtain systems along a line, room separators, reference planes, grid lines; GlobalIds from lines_describe; walls: walls_align) squarely so one line of each lies on a reference, as the Align tool does: another element (to = its GlobalId, to_face = its line: center, left, right or near), a grid line (grid = its tag) or a line by two points (line). The reference must be parallel to each element (a path is aligned by its first leg). face = the line of the moving element: center (default), left or right (seen from its start to its end, at half its width) or near (the one nearest the reference). The reference element itself is left where it is. All move in one undo step; all refused if one is pinned, fixed to equipment, curved or not parallel. Returns the old and new ends of each (mm).',
-      inputSchema: obj({ guids: { type: 'array', items: GUID, minItems: 1, maxItems: 200, description: 'GlobalIds of the elements that move.' }, to: { ...GUID, description: 'Reference: an element\'s GlobalId.' }, to_face: { type: 'string', enum: FACES, description: 'With to: which line of the reference element (default center).' }, grid: { type: 'string', minLength: 1, maxLength: 64, description: 'Or reference: a grid line\'s tag.' }, line: { type: 'array', items: XY, minItems: 2, maxItems: 2, description: 'Or reference: a line by two plan points.' }, face: { type: 'string', enum: FACES, description: 'Which line of each moving element goes onto the reference (default center).' } }, ['guids']),
+      description: 'Move elements drawn along a line (beams, pipe and duct runs, railings, curtain systems along a line, room separators, reference planes, grid lines; GlobalIds from lines_describe; walls: walls_align) squarely so one line of each lies on a reference, as the Align tool does: another element (to = its GlobalId, to_face = its line: center, left, right or near), a grid line (grid = its tag) or a line by two points (line). The reference must be parallel to each element (a path with corners is aligned by one of its legs, `leg`: the first by default; the whole path moves). face = the line of the moving element: center (default), left or right (seen from its start to its end, at half its width) or near (the one nearest the reference). The reference element itself is left where it is. All move in one undo step; all refused if one is pinned, fixed to equipment, curved or not parallel, or in a linked model (read-only; a linked wall can be the reference). Returns the old and new ends of each (mm).',
+      inputSchema: obj({ guids: { type: 'array', items: GUID, minItems: 1, maxItems: 200, description: 'GlobalIds of the elements that move.' }, to: { ...GUID, description: 'Reference: an element\'s GlobalId.' }, to_face: { type: 'string', enum: FACES, description: 'With to: which line of the reference element (default center).' }, leg: { description: 'For an element with corners (a pipe or duct run, a railing): which leg lies on the reference: a number from 0 (legs with a length in the plan, in path order), "first" (default) or "longest". The whole element moves.', oneOf: [{ type: 'integer', minimum: 0, maximum: 1000 }, { type: 'string', enum: ['first', 'longest'] }] }, to_leg: { description: 'With to: which leg of the reference when it has corners (as leg).', oneOf: [{ type: 'integer', minimum: 0, maximum: 1000 }, { type: 'string', enum: ['first', 'longest'] }] }, grid: { type: 'string', minLength: 1, maxLength: 64, description: 'Or reference: a grid line\'s tag.' }, line: { type: 'array', items: XY, minItems: 2, maxItems: 2, description: 'Or reference: a line by two plan points.' }, face: { type: 'string', enum: FACES, description: 'Which line of each moving element goes onto the reference (default center).' } }, ['guids']),
       run: async (a) => {
         const ed = E(), list = all(ed);
         if ([a.to, a.grid, a.line].filter(Boolean).length !== 1) fail('Give one reference: to (an element), grid (a grid line tag) or line (two points).');
         const els = [...new Set(a.guids)].map((g) => byGuid(list, g, 'an element to move'));
-        const face = a.face || 'center', lineAt = (e, f, toward) => {
-          const s = { a: e.pts[0], b: e.pts[1] }, u = unit(s.a, s.b), h = (e.t || 0) / 2;
+        const face = a.face || 'center', lineAt = (e, f, toward, seg) => {
+          const s = { a: seg[0], b: seg[1] }, u = unit(s.a, s.b), h = (e.t || 0) / 2;
           const off = (k) => ({ p: [s.a[0] - u[1] * k, s.a[1] + u[0] * k], u });   // k > 0 = to the left of its direction
           if (f === 'center' || !h) return off(0);
           if (f === 'left') return off(h);
@@ -132,11 +159,11 @@ export function lineTools(env) {
           if (Math.hypot(q[0] - p[0], q[1] - p[1]) < 1) fail('The two points of the line are the same.');
           ref = { p, u: [q[0] - p[0], q[1] - p[1]] }; refInfo = { line: a.line };
         } else {
-          const r = byGuid(list, a.to, 'the reference');
+          const r = reference(ed, list, a.to, els[0].storey, 'the reference');
           if (r.bulge) fail(curved(r) + ' (the reference)');
           refGuid = r.guid;
-          const rf = a.to_face || 'center', mid = els[0].pts[0];
-          ref = lineAt(r, rf, { p: mid, u: unit(r.pts[0], r.pts[1]) }); refInfo = { element: r.guid, face: rf };
+          const rf = a.to_face || 'center', mid = els[0].pts[0], rl = legIndex(r, a.to_leg).seg;
+          ref = lineAt(r, rf, { p: mid, u: unit(rl[0], rl[1]) }, rl); refInfo = { element: r.guid, face: rf, ...(r.linked ? { linked_model: r.linked } : {}) };
         }
         const moves = [], plan = [];
         for (const e of els) {
@@ -144,17 +171,17 @@ export function lineTools(env) {
           if (e.edgeOnly) fail('That is a line to align to, not an element that can be moved (' + e.guid + ').');
           if (e.kind === 'wall') fail('Walls are aligned with walls_align (' + e.guid + ').');
           if (e.bulge) fail(curved(e) + ' (' + e.guid + ')');
-          const mine = lineAt(e, face, ref), d = alignDistance(mine, ref);
-          if (d === null) fail(word('model.err.trim.parallel') + ' (' + e.guid + ')');
-          const u = unit(e.pts[0], e.pts[1]);
-          plan.push({ e, d });
+          const lg = legIndex(e, a.leg), mine = lineAt(e, face, ref, lg.seg), d = alignDistance(mine, ref);
+          if (d === null) fail(word('model.err.trim.parallel') + ' (' + e.guid + (lg.n > 1 ? ', leg ' + lg.i : '') + ')');
+          const u = unit(lg.seg[0], lg.seg[1]);
+          plan.push({ e, d, leg: lg.n > 1 ? lg.i : undefined });
           if (Math.abs(d) > 0.01) moves.push({ el: e, dx: -u[1] * d, dy: u[0] * d });
         }
-        const res = (e, d) => ({ guid: e.guid, kind: e.kind, level: e.level, moved_mm: r1(Math.abs(d)) });
-        if (!moves.length) return { changed: false, reference: refInfo, face, elements: plan.map((x) => res(x.e, 0)), note: 'They are already lined up.' };
+        const res = (e, d, leg) => ({ guid: e.guid, kind: e.kind, level: e.level, moved_mm: r1(Math.abs(d)), ...(leg !== undefined ? { leg } : {}) });
+        if (!moves.length) return { changed: false, reference: refInfo, face, elements: plan.map((x) => res(x.e, 0, x.leg)), note: 'They are already lined up.' };
         await edit('align ' + moves.length + (moves.length === 1 ? ' element' : ' elements'), moveLines(moves));
         const now = new Map(all(E()).map((x) => [x.guid, x]));
-        return { changed: true, reference: refInfo, face, changes: plan.filter((x) => Math.abs(x.d) > 0.01).map((x) => ({ ...res(x.e, x.d), from: ends(x.e), to: now.get(x.e.guid) ? ends(now.get(x.e.guid)) : null })), unchanged: plan.filter((x) => Math.abs(x.d) <= 0.01).map((x) => x.e.guid) };
+        return { changed: true, reference: refInfo, face, changes: plan.filter((x) => Math.abs(x.d) > 0.01).map((x) => ({ ...res(x.e, x.d, x.leg), from: ends(x.e), to: now.get(x.e.guid) ? ends(now.get(x.e.guid)) : null })), unchanged: plan.filter((x) => Math.abs(x.d) <= 0.01).map((x) => x.e.guid) };
       },
     },
   ];

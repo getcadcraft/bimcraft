@@ -19,7 +19,7 @@ The steps use the PRO-cad1 Ribbon layout, where you start the tools from the com
 1. Start a new building ([Start a new building](topic:start-a-new-building)). Set **Units** to **Millimeters**, one level, 3000 mm high.
 2. With the plan of Level 1 showing, scroll to zoom in around the project origin until you have room for about 9 m across.
 3. Click the command line, type DRAWAROOM and press {{key:Enter}}.
-4. In the tool options pick **Shape** Rectangle, **Sizes to** Inside faces, the wall type **Generic wall 100 mm (interior)** and tick **Floor**.
+4. In the tool options pick **Shape** Rectangle, **Sizes to** Inside faces, the wall type **Generic wall 100 mm (interior)** and tick **Floor**. Tick **Ceiling** too if you want a ceiling made with it; the room then keeps both (see [Rooms, floors, ceilings and roofs](topic:floors-and-roofs)).
 5. Drag from the project origin up and to the right until the label by the pointer reads **4000 x 3000**, then let go.
 
 You now have four walls, a floor and **Room 1** of **12.00 m²**. One {{ui:Undo}} would remove all of it.

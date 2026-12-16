@@ -3,6 +3,7 @@
 import { ids, val } from './ifc-util.js';
 import { t as tr } from './i18n.js';
 import { parseRecord, recordError, readRecordPset } from './record-contract.js';
+import { readPatterns, isPatName, swatchSvg } from './hatch-patterns.js';   // MW.658
 export const MATERIAL_PSET = 'CadCraft_MaterialLibrary';
 export const FILLS = ['none', 'solid', 'diagonal', 'crosshatch'];
 export const VENTILATION = ['unspecified', 'unventilated', 'ventilated'];
@@ -44,6 +45,14 @@ export function normalizeLayer(layer) {
 }
 export function validateMaterial(input) {
   const m={id:input?.id,name:String(input?.name || '').trim(),legacyName:String(input?.legacyName || input?.name || '').trim(),category:String(input?.category || '').trim(),defaultThickness:input?.defaultThickness,color:input?.color,fill:input?.fill,fillColor:input?.fillColor,notes:String(input?.notes || '').trim()};
+  // MW.658: a project pattern as the cut fill. `fill` keeps one of FILLS, which is what an earlier BimCraft draws.
+  if(input?.pattern && isPatName(input.pattern)) m.pattern=String(input.pattern);
+  // MW.706: the surface pattern drawn on the faces an elevation or a section sees (surface-pattern.js): built-in key or 'pat:NAME', scale, color
+  if(typeof input?.surfacePattern==='string' && (['diagonal','cross','earth'].includes(input.surfacePattern) || (input.surfacePattern.startsWith('pat:') && isPatName(input.surfacePattern.slice(4))))) {
+    m.surfacePattern=input.surfacePattern;
+    const sc=Number(input.surfaceScale);if(Number.isFinite(sc) && sc>=0.1 && sc<=100 && sc!==1) m.surfaceScale=Math.round(sc*1000)/1000;
+    if(/^#[0-9a-f]{6}$/i.test(input.surfaceColor || '')) m.surfaceColor=input.surfaceColor.toLowerCase();
+  }
   if(!/^material-[a-zA-Z0-9_-]{1,800}$/.test(m.id || '')) throw new Error(tr('wall.err.invalid_material_id'));
   if(!m.name || m.name.length>100 || !m.legacyName || m.legacyName.length>100) throw new Error(tr('wall.err.enter_a_material_name_up_to_100_characters'));
   if(m.category.length>100 || m.notes.length>2000) throw new Error(tr('wall.err.category_or_notes_are_too_long'));
@@ -89,6 +98,13 @@ export function readMaterials(w, additionalLayers=[]) {
     const starter=EXTRA_MATERIALS.find(m=>m.id===l.materialId);
     // i18n-ignore: a note stored in the project's material record
     materials.push(starter?structuredClone(starter):validateMaterial({id:l.materialId,legacyName:l.mat,name:l.mat,category:'Imported',defaultThickness:l.t,color:'#d8d3c4',fill:'solid',fillColor:'#555555',notes:'Preserved from an existing wall assembly.'}));
+  }
+  // MW.658: a material that names a project pattern carries its lines for the drawing (never written: validateMaterial drops them)
+  if(materials.some(m=>m.pattern || m.surfacePattern)) {
+    let lib=[];
+    try { lib=readPatterns(w); } catch { /* a damaged record: the plain fill is drawn */ }
+    for(const m of materials) { const p=m.pattern && lib.find(x=>x.name===m.pattern); if(p) m.patternLines=p.lines; }
+    for(const m of materials) { const p=m.surfacePattern?.startsWith('pat:') && lib.find(x=>x.name===m.surfacePattern.slice(4)); if(p) m.surfaceLines=p.lines; }   // MW.706
   }
   return materials;
 }
@@ -143,6 +159,7 @@ export function materialBackground(m) {
   if(!m || m.fill==='none') return 'transparent';
   const base=m.color;
   if(m.fill==='solid') return base;
+  if(m.patternLines) return `url("data:image/svg+xml,${encodeURIComponent(swatchSvg(m.patternLines,48,m.fillColor))}"),${base}`;   // MW.658
   // i18n-ignore: CSS
   const stripe=angle=>`repeating-linear-gradient(${angle}deg,transparent 0 6px,${m.fillColor} 6px 7px,transparent 7px 9px)`;
   return (m.fill==='crosshatch'?stripe(-45)+',':'')+stripe(45)+','+base;

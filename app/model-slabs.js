@@ -15,6 +15,8 @@
  *   addCeiling(w, { storey, seed, mode, height, thickness, guid })
  *   addRoof(w, { storey (the walls' level), seed, pitch, overhang, gables: [edge…], thickness, guid })
  *   updateDerived(w, guid, changes) · deleteDerived(w, guids)
+ *   MW.686: a room holds its floor and ceiling (CadCraft_Room FloorLink, CeilingLink): they take its loop, also when it is drawn
+ *                    again. holdSurface(w, 'floor' | 'ceiling', id, loop) lets one go: it keeps that outline (Held). room-link.js
  *   CEILING_PATTERNS   0.6 DC.117 (bim-views_PART_2): the short list of grids a ceiling plan draws on a ceiling — '' none, '600x600',
  *                    '600x1200', '2x2', '2x4' ({ key, u, v } module in mm); CadCraft_Ceiling Pattern, changed by updateDerived
  *
@@ -30,11 +32,12 @@
  * Thickness, Gables), Qto_RoofBaseQuantities (GrossArea, NetArea, ProjectedArea). Each keeps a ShapeKey (a short hash of
  * what its shape was made from), so an unchanged one is left alone.
  */
+import { roomWallsHidden } from './design-option-read.js';   // MW.286
 import { ids, val, inv4, mul4, apply4 } from './ifc-util.js';
 import { round } from './model-write.js';
 import { readLevels } from './model-levels.js';
-import { readWalls, wallOutlines, buildingOutlines, wallsThrough, PLAN_CUT, boundingWalls } from './model-walls.js';
-import { planLoops, loopAt, labelPoint, ceilingLoop, area as loopArea, perim } from './model-rooms.js';
+import { readWalls, wallOutlines, buildingOutlines, wallsThrough, PLAN_CUT, boundingWalls, storedShape } from './model-walls.js';
+import { planLoops, loopAt, labelPoint, ceilingLoop, inPoly, area as loopArea, perim } from './model-rooms.js';
 import { roofPlan } from './model-roof.js';
 import { writeRoofParts, edgeKinds, roofGeometry, ROOF_DEFAULTS, readShape } from './res-roof.js';
 import { cleanGlazing, glazingText } from './res-roofcurved.js';   // 0.15 MW.613: glazing on pitched planes
@@ -63,11 +66,12 @@ export const CEILING_PATTERNS = [
 ];
 
 // ---------------------------------------------------------------------------------------------------------------- reading
-export function storeyLoops(w, storey) {
+export function storeyLoops(w, storey, choice = {}) {
   // 0.7 BIM-MLWALL: walls of other levels that run up through this one close its rooms too (joined with this level's own walls)
   const levels = readLevels(w);
   const all = levels.length > 1 ? readWalls(w) : readWalls(w, storey);
-  const walls = [...all.filter((x) => x.storey === storey), ...(levels.length > 1 ? wallsThrough(all, levels, storey, PLAN_CUT) : [])];
+  const gone = roomWallsHidden(w, choice);   // MW.286: a wall of an option that is not primary bounds no room
+  const walls = [...all.filter((x) => x.storey === storey), ...(levels.length > 1 ? wallsThrough(all, levels, storey, PLAN_CUT) : [])].filter((x) => !gone.has(x.guid));
   const wallPolys = wallOutlines(walls.map((x) => ({ key: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, off: x.joinOff, ts: x.ts, te: x.te, fix: x.fix })));
   // 0.12.1 DOME.21: half walls close no room (unless they were asked to): the rooms are found from the others' own joins
   const bound = boundingWalls(walls);
@@ -75,6 +79,49 @@ export function storeyLoops(w, storey) {
   return { walls, wallPolys, ...planLoops(polys, { lines: separatorLines(w, storey) }), outlines: buildingOutlines(walls) };   // wallPolys: 0.12 #1987 (space boundaries)
 }
 
+
+/**
+ * MW.686: a floor or ceiling its room has let go of keeps the outline it had (Held, HeldPoints "x,y;…|x,y;…": the outline, then its holes;
+ * file units) → the loop, or null for one that follows.
+ */
+function heldOf(w, ps) {
+  if (!(ps.Held === true || /^(\.?T\.?|true)$/i.test(String(ps.Held ?? '')))) return null;
+  const rings = String(ps.HeldPoints || '').split('|').map((s) => ptsOf(s).map((q) => [q[0] * w.unitMm, q[1] * w.unitMm])).filter((r) => r.length >= 3);
+  if (!rings.length) return null;
+  const [poly, ...holes] = rings;
+  return { poly, holes, area: Math.abs(loopArea(poly)) - holes.reduce((s, h) => s + Math.abs(loopArea(h)), 0), perimeter: perim(poly) + holes.reduce((s, h) => s + perim(h), 0) };
+}
+/** MW.686: hold a floor or ceiling at a loop (a ceiling also becomes one drawn by outline, which everything that reads ceilings knows). */
+export function holdSurface(w, kind, id, loop) {
+  const units = (ring) => ptsText(ring.map((q) => [w.u(q[0]), w.u(q[1])]));
+  const sd = labelPoint(loop.poly);
+  w.upsertPset(id, kind === 'ceiling' ? CEILING_PSET : FLOOR_PSET, [['Held', 'IFCBOOLEAN', true], ['HeldPoints', 'IFCTEXT', [loop.poly, ...(loop.holes || [])].map(units).join('|')],
+    ...(kind === 'ceiling' ? [['Mode', 'IFCLABEL', 'outline'], ['Points', 'IFCTEXT', units(loop.poly)]] : []),
+    ['SeedX', 'IFCLENGTHMEASURE', round(w.u(sd[0]))], ['SeedY', 'IFCLENGTHMEASURE', round(w.u(sd[1]))]]);
+}
+const linkOf = (v) => { const s = String(v || '').trim(); return s === '-' ? '' : s; };   // MW.686: the GlobalId a room holds, '' = none
+/** MW.686: the floor or ceiling a room holds comes to where the room is now (its seed is put there, so it takes the room's loop). */
+function followRoom(D, sp, loop) {
+  for (const [list, key] of [[D.floors, 'floorLink'], [D.ceilings, 'ceilingLink']]) {
+    const x = sp[key] && list.find((y) => y.guid === sp[key] && y.storey === sp.storey && y.mode === 'room' && !y.held);
+    if (x) x.seed = labelPoint(loop.poly);
+  }
+}
+/** MW.686: each room writes down the floor and ceiling that follow it: the ones it holds, else the ones that lie in it. */
+function writeLinks(w, L, D, storey, rooms) {
+  for (const [list, key, prop] of [[D.floors, 'floorLink', 'FloorLink'], [D.ceilings, 'ceilingLink', 'CeilingLink']]) {
+    const here = list.filter((x) => x.storey === storey && x.mode === 'room' && !x.held), used = new Set(), want = [];
+    for (const r of rooms) {
+      const x = here.find((y) => y.guid === r.sp[key] && !used.has(y.guid));
+      if (x) used.add(x.guid); else want.push(r);
+    }
+    for (const r of want) {
+      const x = here.find((y) => !used.has(y.guid) && loopAt(L.rooms, y.seed) === r.loop);
+      if (x) used.add(x.guid);
+      if ((x?.guid || '') !== (r.sp[key] || '')) w.upsertPset(r.sp.id, ROOM_PSET, [[prop, 'IFCIDENTIFIER', x?.guid || '-']]);
+    }
+  }
+}
 
 export function readDerived(w) {
   const so = w.storeyOf(), agg = aggParents(w);
@@ -85,21 +132,22 @@ export function readDerived(w) {
     if (!ps) continue;
     const l = w.api.GetLine(w.mid, id, false);
     out.spaces.push({ id, guid: val(l.GlobalId), storey: agg.get(id) ?? null, seed: seedOf(ps), number: val(l.Name) || '', name: val(l.LongName) || '', objectType: val(l.ObjectType) || '', key: ps.ShapeKey || '',
-      bounds: ps.Boundaries === undefined || ps.Boundaries === null ? -1 : Number(ps.Boundaries) });   // 0.12 #1987
+      bounds: ps.Boundaries === undefined || ps.Boundaries === null ? -1 : Number(ps.Boundaries),   // 0.12 #1987
+      floorLink: linkOf(ps.FloorLink), ceilingLink: linkOf(ps.CeilingLink) });   // MW.686
   }
   for (const id of safeIds(w, 'IFCSLAB')) {
     const ps = w.readPset(id, FLOOR_PSET);
     if (!ps) continue;
     const l = w.api.GetLine(w.mid, id, false);
     out.floors.push({ id, guid: val(l.GlobalId), storey: so.get(id) ?? null, seed: seedOf(ps), mode: ps.Mode === 'building' ? 'building' : 'room', kind: ps.Kind || 'wood',
-      thickness: Number(ps.Thickness) * w.unitMm, offset: Number(ps.Offset || 0) * w.unitMm, key: ps.ShapeKey || '', typeKey: ps.TypeKey || '', frame: ps.TypeKey ? null : readFrame(w, id) });
+      thickness: Number(ps.Thickness) * w.unitMm, offset: Number(ps.Offset || 0) * w.unitMm, key: ps.ShapeKey || '', typeKey: ps.TypeKey || '', frame: ps.TypeKey ? null : readFrame(w, id), held: heldOf(w, ps) });
   }
   for (const id of safeIds(w, 'IFCCOVERING')) {
     const ps = w.readPset(id, CEILING_PSET);
     if (!ps) continue;
     const l = w.api.GetLine(w.mid, id, false);
     const mode = ps.Mode === 'building' ? 'building' : ps.Mode === 'outline' ? 'outline' : 'room';   // 0.12 DOME.28: 'outline' = drawn by hand (Points)
-    out.ceilings.push({ id, guid: val(l.GlobalId), storey: so.get(id) ?? null, seed: seedOf(ps), mode, points: mode === 'outline' ? ptsOf(ps.Points).map((q) => [q[0] * w.unitMm, q[1] * w.unitMm]) : null,
+    out.ceilings.push({ id, guid: val(l.GlobalId), storey: so.get(id) ?? null, seed: seedOf(ps), mode, held: heldOf(w, ps), points: mode === 'outline' ? ptsOf(ps.Points).map((q) => [q[0] * w.unitMm, q[1] * w.unitMm]) : null,
       height: Number(ps.Height) * w.unitMm, thickness: Number(ps.Thickness) * w.unitMm, key: ps.ShapeKey || '', typeKey: ps.TypeKey || '', pattern: CEILING_PATTERNS.some((x) => x.key === ps.Pattern) ? ps.Pattern : '',
       // 0.12 FX.612: a suspended grid of its own: custom panel size, an origin picked on the ceiling plan (null = the outline's centre), an angle (degrees)
       gridU: ps.GridU > 0 ? Number(ps.GridU) * w.unitMm : 0, gridV: ps.GridV > 0 ? Number(ps.GridV) * w.unitMm : 0,
@@ -226,9 +274,9 @@ function writeCeiling(w, c, loop) {
   return true;
 }
 
-export function addFloor(w, { storey, seed, mode = 'room', kind = 'wood', thickness, offset = 0, guid, typeKey = '', frame = null } = {}) {
+export function addFloor(w, { storey, seed, mode = 'room', kind = 'wood', thickness, offset = 0, guid, typeKey = '', frame = null, loop: given = null } = {}) {
   const k = FLOOR_KINDS.find((x) => x.key === kind) || FLOOR_KINDS[0];
-  const loop = pickLoop(w, storey, seed, mode);
+  const loop = given || pickLoop(w, storey, seed, mode);   // MW.286: a duplicated floor keeps its source's outline
   const st = w.api.GetLine(w.mid, storey, false);
   const lp = w.placeAt(st.ObjectPlacement.value, 0, 0, 0, 0);
   const g = w.gid(guid);
@@ -248,13 +296,13 @@ export function addFloor(w, { storey, seed, mode = 'room', kind = 'wood', thickn
   writeFloor(w, { id, thickness: T, offset, key: '', frame: fr, typeKey: ty ? typeKey : '' }, loop);
   return { id, guid: g };
 }
-export function addCeiling(w, { storey, seed, mode = 'room', height, thickness = 0.5 * IN, guid, typeKey = '', points = null } = {}) {
+export function addCeiling(w, { storey, seed, mode = 'room', height, thickness = 0.5 * IN, guid, typeKey = '', points = null, loop: given = null } = {}) {
   if (mode === 'outline') {   // 0.12 DOME.28: a ceiling drawn by outline keeps its corners (CadCraft_Ceiling Points) and covers just that
     const pr = outlineProblem(points);
     if (pr) throw Object.assign(new Error(pr), { key: pr });
     points = ccwPts(points); seed = labelPoint(points);
   }
-  const loop = mode === 'outline' ? ceilingLoop({ mode, points }, null) : pickLoop(w, storey, seed, mode);
+  const loop = given || (mode === 'outline' ? ceilingLoop({ mode, points }, null) : pickLoop(w, storey, seed, mode));
   const st = w.api.GetLine(w.mid, storey, false);
   const lp = w.placeAt(st.ObjectPlacement.value, 0, 0, 0, 0);
   const g = w.gid(guid);
@@ -357,10 +405,17 @@ export function syncDerived(w, storey) {
   const taken = new Set(), gone = [];
   const spaces = D.spaces.filter((x) => x.storey === storey);
   const SB = { L, D, storey, bounds: boundaryIndex(w) };   // 0.12 #1987: what writeSpace needs for the height and the boundaries
+  const alive = [], redrawn = [];   // MW.686
+  for (const sp of spaces) { const loop = loopAt(L.rooms, sp.seed); if (loop) followRoom(D, sp, loop); }
   for (const sp of spaces) {
     const loop = loopAt(L.rooms, sp.seed);
-    if (!loop || taken.has(loop)) { gone.push(sp.id); continue; }
+    if (!loop || taken.has(loop)) {
+      gone.push(sp.id);
+      if (!loop && (sp.floorLink || sp.ceilingLink)) redrawn.push({ sp, old: storedShape(w, sp.id)?.points });   // MW.686: redrawn away from its point
+      continue;
+    }
     taken.add(loop);
+    alive.push({ sp, loop });
     // 0.12 #1987: the key holds its height under its ceiling and its floor and ceiling; Boundaries = how many it was given, so a room
     // written before 0.12 (none said) or one that lost a wall's boundary is written again
     if (sp.key !== spaceFacts(loop, lv, SB).key || sp.bounds !== (SB.bounds.get(sp.id) || []).length) { writeSpace(w, sp.id, loop, lv, SB); changed++; }
@@ -373,18 +428,30 @@ export function syncDerived(w, storey) {
     while (used.has(roomNumber(lv.index, n))) n++;
     const num = roomNumber(lv.index, n);
     used.add(num);
-    addSpace(w, storey, loop, lv, num, tr('model.room.name', { n }), SB);
+    const id = addSpace(w, storey, loop, lv, num, tr('model.room.name', { n }), SB);
+    alive.push({ sp: { id, storey, floorLink: '', ceilingLink: '' }, loop, fresh: true });
     made++;
+  }
+  // MW.686: a room drawn again over where one stood (one new room there, no doubt which) takes its floor and ceiling along
+  for (const { sp, old } of redrawn) {
+    const there = old?.length >= 3 ? alive.filter((r) => r.fresh && inPoly(...labelPoint(r.loop.poly), old)) : [];
+    if (there.length !== 1) continue;
+    const r = there[0];
+    r.sp.floorLink = sp.floorLink; r.sp.ceilingLink = sp.ceilingLink; r.fresh = false;
+    followRoom(D, r.sp, r.loop);
+    w.upsertPset(r.sp.id, ROOM_PSET, [['FloorLink', 'IFCIDENTIFIER', sp.floorLink || '-'], ['CeilingLink', 'IFCIDENTIFIER', sp.ceilingLink || '-']]);
+    writeSpace(w, r.sp.id, r.loop, lv, { ...SB, bounds: boundaryIndex(w) });
   }
   // floors and ceilings on this level
   for (const f of D.floors.filter((x) => x.storey === storey)) {
-    const loop = loopAt(f.mode === 'building' ? L.outlines : L.rooms, f.seed);
+    const loop = f.held || loopAt(f.mode === 'building' ? L.outlines : L.rooms, f.seed);
     if (loop && writeFloor(w, f, loop)) changed++;
   }
   for (const c of D.ceilings.filter((x) => x.storey === storey)) {
-    const loop = ceilingLoop(c, L);
+    const loop = c.held || ceilingLoop(c, L);
     if (loop && writeCeiling(w, c, loop)) changed++;
   }
+  writeLinks(w, L, D, storey, alive);   // MW.686
   // roofs over this level's walls
   for (const r of D.roofs.filter((x) => x.walls === lv.level.guid)) if (writeRoof(w, r, { levels, L })) changed++;
   changed += syncResidential(w, storey, { levels, L });
@@ -438,7 +505,7 @@ export function updateDerived(w, guid, ch = {}) {
       const pr = outlineProblem(ch.points);
       if (pr) throw Object.assign(new Error(pr), { key: pr });
       const pts = ccwPts(ch.points), sd = labelPoint(pts);
-      rows.push(['Points', 'IFCTEXT', ptsText(pts.map((q) => [w.u(q[0]), w.u(q[1])]))], ['SeedX', 'IFCLENGTHMEASURE', round(w.u(sd[0]))], ['SeedY', 'IFCLENGTHMEASURE', round(w.u(sd[1]))]);
+      rows.push(['Held', 'IFCBOOLEAN', false], ['Points', 'IFCTEXT', ptsText(pts.map((q) => [w.u(q[0]), w.u(q[1])]))], ['SeedX', 'IFCLENGTHMEASURE', round(w.u(sd[0]))], ['SeedY', 'IFCLENGTHMEASURE', round(w.u(sd[1]))]);
     }
     if (ch.pattern !== undefined) {
       if (!CEILING_PATTERNS.some((p) => p.key === ch.pattern)) throw Object.assign(new Error('model.err.ce.pattern'), { key: 'model.err.ce.pattern' });

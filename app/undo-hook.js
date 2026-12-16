@@ -8,7 +8,7 @@
  *   window.ccUndoReporter.onMessage('undo.probe' | 'undo.run', data) → the reply Studio's journal waits for   (null = not ours)
  *
  * The depth is the active model's change list (editor.changes). settle() is called after every render of that list: a longer list is one finished
- * step. A shorter one that the window's own undo() did not announce (Save clears the list, switching the edited model swaps it) is only noted, never
+ * step. A shorter one that the window's own undo() did not announce (switching the edited model swaps it; Save keeps the list since MW.531) is only noted, never
  * reported, so the reporter's probe says "moved" and Studio skips this window instead of forcing it.
  */
 import { makeUndoReporter } from './undo-report.js';

@@ -16,6 +16,7 @@
 import { drawingParts, wallsFromLines, openingsFromInserts, traceDrawing, readUnderlays, removeUnderlays, moveUnderlay } from './model-trace.js';
 import { underlayParts, underlayIndex, mapPlacement, shift, place, placeFlat, boundsOf, insUnitMm, US_FOOT_MM } from './model-underlay.js';
 import { readGeoref } from './ifc-geo.js';
+import { explodeUnderlay, packDetail, MAX_ITEMS } from './drafting-explode.js';   // MW.657
 import { WALL_TYPES, wallType, typeThickness } from './model-walls.js';
 import { DOOR_TYPES, WINDOW_TYPES, openingTypeName } from './model-openings.js';
 import { ModelWriter } from './model-write.js';
@@ -86,7 +87,8 @@ export function mountTrace(modelUi, o) {
     const close = () => dlg.close();
     const kept = underlayOnly ? [] : here();
     const list = el('ul', { className: 'bc-trace-list', 'data-trace-underlays': '' }, ...kept.map((u) => el('li', {}, el('span', {}, u.name || u.source),
-      el('span', {}, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-trace-place': u.guid, onClick: () => { close(); placeDialog(u); } }, t('model.trace.place')), ' ',
+      el('span', {}, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-trace-explode': u.guid, title: t('model.trace.explode.title', { n: MAX_ITEMS }), onClick: () => { close(); explode(u); } }, t('model.trace.explode')), ' ',
+        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-trace-place': u.guid, onClick: () => { close(); placeDialog(u); } }, t('model.trace.place')), ' ',
         el('button', { type: 'button', className: 'btn-line btn-danger btn-sm-cc', 'data-trace-remove': u.guid, onClick: () => { close(); remove(u); } }, t('model.trace.remove'))))));
     const pick = el('input', { type: 'file', accept: '.dwg,.dxf,.pdf,.png,.jpg,.jpeg,.tif,.tiff', hidden: true, 'data-trace-file': '' });
     const choose = el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-trace-choose': '', onClick: () => pick.click() }, t('model.trace.choose'));
@@ -105,6 +107,18 @@ export function mountTrace(modelUi, o) {
     return dlg;
   }
   const remove = (u) => A.commit(removeUnderlays([u.guid]), { label: u.name, verb: t('model.verb.deleted') });
+  /** MW.657: the drawing's linework, words and hatches as drafting items of the plan shown (the drawing stays under it). */
+  function explode(u) {
+    const view = globalThis.bimcraftViews?.api?.viewKey?.(), level = levelGuid();
+    if (!view || !level) return;
+    let r = null;
+    const make = explodeUnderlay({ guid: u.guid, view, level });
+    A.commit((ed) => { r = make(ed); return r; }, { label: u.name, verb: t('model.verb.exploded') });
+    if (!r) return;
+    A.host.status(t('model.trace.exploded', { n: r.items, w: r.texts, name: u.name })
+      + (r.cut ? ' ' + t('model.trace.explode.cut', { n: r.cut, max: MAX_ITEMS }) : '') + (r.short ? ' ' + t('model.trace.explode.short', { n: r.short }) : '')
+      + (u.detail ? '' : ' ' + t('model.trace.explode.old')), !!r.cut, true);
+  }
 
   /** Read the chosen drawing and show its choices. */
   async function load(file, body, dlg, underlayOnly = false) {
@@ -183,7 +197,8 @@ export function mountTrace(modelUi, o) {
       const ops = openingsFromInserts(ins, map, r.walls);
       let underlay = null;
       if ((underlayOnly || keep.checked) && (under.lines.length || under.curves.length || under.points.length)) {
-        underlay = { name: R.file.name, units: unitCode(parts.unitMm), lines: under.lines.map(mv), curves: under.curves.map(mv), points: under.points.map((q) => place(T, q[0], q[1])) };
+        underlay = { name: R.file.name, units: unitCode(parts.unitMm), lines: under.lines.map(mv), curves: under.curves.map(mv), points: under.points.map((q) => place(T, q[0], q[1])),
+          detail: packDetail(under, (q) => place(T, q[0], q[1]), mv, turn) };
       }
       return { walls: r.walls, left: r.left.length, openings: ops, underlay, typeKey: type.key, layers };
     };
@@ -225,7 +240,7 @@ export function mountTrace(modelUi, o) {
   function keptText(u) {
     const left = ['text', 'hatch', 'dimension', 'xref', 'off', 'other'].filter((k) => u.left[k]).map((k) => t('model.trace.skip.' + k, { n: u.left[k] }));
     return t('model.trace.holds', { l: u.lines.length, c: u.curves.length, p: u.points.length })
-      + (left.length ? ' ' + t('model.trace.skipped', { list: left.join(', ') }) : '') + (u.cut ? ' ' + t('model.trace.cut', { n: u.cut }) : '');
+      + (left.length ? ' ' + t('model.trace.skipped', { list: left.join(', ') }) : '') + (u.left.text || u.left.hatch || u.left.dimension ? ' ' + t('model.trace.explodable') : '') + (u.cut ? ' ' + t('model.trace.cut', { n: u.cut }) : '');
   }
 
   /** A DWG or DXF dropped while a plan is showing. True: dealt with here (attached, or put down); false: open it as a drawing. */

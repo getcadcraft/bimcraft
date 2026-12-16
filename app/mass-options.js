@@ -45,6 +45,7 @@ import { ids, val, inv4, apply4 } from './ifc-util.js';
 import { scaleT, round } from './model-write.js';
 import { bodyFaces, bodiesOf, measure } from './mass-faces.js';   // 0.14 MW.594
 import { ringArea as area } from './geom2d.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
+import { followIn, follows } from './mass-link.js';   // 0.15 MW.694: walls, floors and roof made on the faces
 
 export const DEFAULT_SET = 'Massing';   // i18n-ignore: IFC file data (a set's name when the file gives none)
 export const FLOOR_PSET = 'CadCraft_MassFloor';
@@ -72,6 +73,7 @@ function floorSpaces(w) {
 export function readOptionSets(w) {
   const sets = new Map(), spaces = floorSpaces(w);
   for (const m of readMasses(w)) {
+    if (m.neighbor) continue;   // 0.15 MW.695: a neighboring building from the map is context, not a design option
     const ps = w.readPset(m.id, MASS_PSET) || {};
     const set = clean(ps.OptionSet) || DEFAULT_SET;
     const height = Number(ps.Height) > 0 ? Number(ps.Height) * w.unitMm : m.floors * m.floorHeight;
@@ -267,8 +269,15 @@ export function reshapeOption(guid, solid) {
       ['Solid', 'IFCTEXT', bodies.length > 1 || Math.abs(bodies[0].z0) > 0.5 ? JSON.stringify(bodies.map((b) => ({ p: b.pts.map((q) => q.map((v) => round(v, 1))), z: round(b.z0, 1), h: round(b.h, 1) }))) : '']]);
     const now = findOption(w, guid).o;
     if (now.current) writeSpaces(w, now);
-    return { id: o.id, ids: [o.id], made: new Map() };
+    // 0.15 MW.694: a mass set to update automatically moves its walls, floors and roof in this same step; edits by hand are left
+    const ids = follows(w, o.id) ? followIn(w, guid).ids : [];
+    return { id: o.id, ids: [o.id, ...ids], made: new Map() };
   });
+}
+/** The height (file mm) an option's mass stands on: what its solid's z is measured from (mass-drag3d.js draws from it). */
+export function optionBase(w, o) {
+  const line = w.api.GetLine(w.mid, o.id, false);
+  return scaleT(w.api.GetWorldTransformMatrix(w.mid, line.ObjectPlacement.value), w.unitMm)[14];
 }
 /** The prism / solid of an option as the face kernel takes it (world mm; z from the mass's base). */
 export function solidOf(o) {

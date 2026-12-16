@@ -13,6 +13,8 @@
  */
 import { turnScene } from './plan-turn.js';   // MW.246
 import { tagItems } from './comforts-views.js';
+import { tagHead } from './tag-style.js';   // MW.748
+import { fillTagFields } from './anno-symbols.js';
 
 export const LEGEND_ORDER = ['door', 'window', 'tag-door', 'tag-window', 'tag-item', 'section', 'elevation', 'callout', 'level', 'grid', 'fill'];
 export const MAX_FILLS = 12;
@@ -50,7 +52,7 @@ export function collectSymbols(sources) {
     if (view) {
       for (const n of view.notes || []) {
         if (n.t === 'level') add('level');
-        else if (n.t === 'tag') add(n.of === 'door' ? 'tag-door' : n.of === 'window' ? 'tag-window' : 'tag-item', { shape: n.shape });
+        else if (n.t === 'tag' || (n.t === 'vmark' && (n.of === 'door' || n.of === 'window') && n.shape !== 'none')) add(n.of === 'door' ? 'tag-door' : n.of === 'window' ? 'tag-window' : 'tag-item', { shape: n.shape });
       }
       if (view.bounds && (view.grids || []).some((g) => g.x >= view.bounds.x0 - 1 && g.x <= view.bounds.x1 + 1)) add('grid');
     }
@@ -71,7 +73,8 @@ function sample(e, cx, cy) {
       return [line([[x0, y0 - 0.6], [x0, y0 + 0.6]]), line([[x0 + 6, y0 - 0.6], [x0 + 6, y0 + 0.6]]), line([[x0, y0], [x0, y0 + 6]]), line(circle(x0, y0, 6, 0, Math.PI / 2), 0.18)];
     }
     case 'window': return [line([[cx - 6, cy - 1.2], [cx - 6, cy + 1.2]]), line([[cx + 6, cy - 1.2], [cx + 6, cy + 1.2]]), line([[cx - 6, cy + 1.2], [cx + 6, cy + 1.2]]), line([[cx - 6, cy - 1.2], [cx + 6, cy - 1.2]]), line([[cx - 6, cy], [cx + 6, cy]], 0.18)];
-    case 'tag-door': case 'tag-window': case 'tag-item': return tagItems({ t: 'tag', x: 0, y: 0, s: e.kind === 'tag-door' ? 'D1' : e.kind === 'tag-window' ? 'W1' : '1', shape: e.shape }, () => [cx, cy]);   // i18n-ignore: sample marks
+    case 'tag-door': case 'tag-window': case 'tag-item': { const s = e.kind === 'tag-door' ? 'D1' : e.kind === 'tag-window' ? 'W1' : '1', head = e.kind === 'tag-item' ? null : tagHead(e.kind === 'tag-door' ? 'door' : 'window');   // MW.748
+      return tagItems({ t: 'tag', x: 0, y: 0, s, shape: e.shape, ...(head ? { head: fillTagFields(head, { Mark: s }) } : {}) }, () => [cx, cy]); }   // i18n-ignore: sample marks
     case 'section': return [line([[cx - 7, cy - 1.5], [cx + 7, cy - 1.5]], 0.35), ...[cx - 7, cx + 7].flatMap((x) => [line([[x, cy - 1.5], [x, cy + 2.5]], 0.35), line([[x - 0.9, cy + 1.2], [x, cy + 2.5], [x + 0.9, cy + 1.2]], 0.35)]), letter('A', cx, cy + 1)];
     case 'elevation': return [line(circle(cx - 1, cy, 2.6)), line([[cx + 0.7, cy + 2], [cx + 5, cy], [cx + 0.7, cy - 2]]), letter('1', cx - 1, cy)];
     case 'callout': return [line([[cx - 7, cy - 3], [cx + 1, cy - 3], [cx + 1, cy + 2], [cx - 7, cy + 2], [cx - 7, cy - 3]], 0.25, { dash: [1.2, 0.8] }), line([[cx + 1, cy], [cx + 3.4, cy]]), line(circle(cx + 6, cy, 2.6))];

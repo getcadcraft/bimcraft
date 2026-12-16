@@ -291,7 +291,7 @@ export function mountEquipment(modelUi, { underfloor: UFH = null } = {}) {
     if (i.code === 'kind') { f.a = t('mep.kind.' + f.a); f.b = t('mep.kind.' + f.b); }
     if (f.system) f.system = systemLabel(i.fill.kind === 'duct' ? 'duct' : 'pipe', f.system);
     if (f.port) f.port = portName(f.port);
-    if (i.code === 'spec-fitting') f.what = t('mep.fit.' + i.fill.what);   // 0.9.1
+    if (i.code === 'spec-fitting' || i.code === 'spec-length') f.what = t('mep.fit.' + i.fill.what);   // 0.9.1
     if (f.end) f.end = t('mep.chk.end.' + f.end);
     if (i.code === 'loose') f.kinds = looseKinds(i.fill.kinds);
     if (i.code === 'flex-long') { f.len = fmtLen(f.len, A.units()); f.max = fmtLen(f.max, A.units()); }

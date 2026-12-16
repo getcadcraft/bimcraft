@@ -16,6 +16,7 @@ import { ARRANGEMENTS, DEFAULT_PARTS, cleanDef, build, stationsFor, signature, m
 import { analyse, cleanSettings, SETTINGS } from './hanger-check.js';
 import { writeHanger, readHangers, removeHangers, flagOrphan, setMark, geomKey } from './hanger-model.js';
 import { sheetsOf, partsCsv, scheduleCsv, checkLines, stateText, kN } from './hanger-sheet.js';
+import { sheetDwg, workbook, partsSheets, hangerScheduleSheets } from './support-export.js';   // FX.894: DWG and Excel
 
 export const PARTS_DEFAULT = { arr: 'auto', top: '', floor: 0, gap: 100, side: 'left', ...DEFAULT_PARTS };
 
@@ -215,7 +216,7 @@ export function makeHangers(api, say, problemsSource = null) {
     drawings() {
       const rs = runs(), a = C.analyse(rs), nm = names(rs);
       const o = { names: nm, project: (api.model.current()?.name || '').replace(/\.[^.]+$/, ''), date: new Date().toISOString().slice(0, 10), settings: settings() };
-      return { n: a.filter((h) => h.geom.ok).length, sheets: sheetsOf(a, o), parts: partsCsv(a), schedule: scheduleCsv(a, o) };
+      return { n: a.filter((h) => h.geom.ok).length, sheets: sheetsOf(a, o), parts: partsCsv(a), schedule: scheduleCsv(a, o), xl: [...partsSheets(a), ...hangerScheduleSheets(a, o)] };
     },
     changed() { try { C.refreshView?.(); } catch { /* panel gone */ } C.refreshStale(); },
     // --- out of date (FX.894 iv; SG-2463's window.ccStale, dev builds with the "whatcan" flag; absent = nothing is marked) ---
@@ -300,7 +301,7 @@ export function mountHangers(ctx) {
   C.refreshView = refresh;
   const ticked = () => { const order = C.runs().map((r) => r.guid); return order.filter((g) => C.ticked.has(g)); };
   const along = el('input', { type: 'number', step: 'any', name: 'hg-s', placeholder: t('hg.s'), 'aria-label': t('hg.s'), style: 'width:7rem' });
-  const files = (fn, key) => guard(async () => { const d = C.drawings(); if (!d.n) throw new Error(t('hg.empty')); fn(d); if (key) C.markMade(key); });
+  const files = (fn, key) => guard(async () => { const d = C.drawings(); if (!d.n) throw new Error(t('hg.empty')); await fn(d); if (key) C.markMade(key); });
   C.resetBanners();
   const staleTimer = setInterval(() => { if (!tableHost.isConnected && tableHost.dataset.seen) { clearInterval(staleTimer); return; } if (tableHost.isConnected) tableHost.dataset.seen = '1'; C.refreshStale(); }, 1500);
   const drawStale = C.staleBanner('hgdrawings', t('hg.stale.drawings'), t('hg.stale.drawings.go'), async () => { files((d) => { d.sheets.forEach((s, i) => setTimeout(() => download('hanger-' + s.mark + '.svg', s.svg, 'image/svg+xml'), i * 250)); tell(t('hg.draw.done', { n: d.sheets.length })); }, 'hgdrawings')(); });
@@ -344,6 +345,8 @@ export function mountHangers(ctx) {
     el('h4', {}, t('sup.draw.title')),
     row(el('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-plant-hg-svg': '', on: { click: files((d) => { d.sheets.forEach((s, i) => setTimeout(() => download('hanger-' + s.mark + '.svg', s.svg, 'image/svg+xml'), i * 250)); tell(t('hg.draw.done', { n: d.sheets.length })); }, 'hgdrawings') } }, t('sup.draw.svg')),
       el('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-plant-hg-dxf': '', on: { click: files((d) => { d.sheets.forEach((s, i) => setTimeout(() => download('hanger-' + s.mark + '.dxf', s.dxf, 'application/dxf'), i * 250)); tell(t('hg.draw.done', { n: d.sheets.length })); }, 'hgdrawings') } }, t('sup.draw.dxf')),
+      el('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-plant-hg-dwg': '', on: { click: files(async (d) => { for (const [i, s] of d.sheets.entries()) { const f = await sheetDwg(s); setTimeout(() => download('hanger-' + s.mark + '.' + f.ext, f.bytes, f.mime), i * 250); } tell(t('hg.draw.done', { n: d.sheets.length })); }, 'hgdrawings') } }, t('hg.draw.dwg')),
+      el('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-plant-hg-xlsx': '', on: { click: files(async (d) => { download('hanger-parts-and-schedule.xlsx', await workbook(d.xl, { title: 'Hangers' }), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); tell(t('hg.draw.xlsx.done', { n: d.n })); }, 'hgparts') } }, t('hg.draw.xlsx')),
       el('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-plant-hg-parts': '', on: { click: files((d) => download('hanger-parts.csv', '﻿' + d.parts, 'text/csv'), 'hgparts') } }, t('hg.draw.parts')),
       el('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-plant-hg-csv': '', on: { click: files((d) => download('hanger-schedule.csv', '﻿' + d.schedule, 'text/csv'), 'hgschedule') } }, t('hg.draw.schedule'))),
     drawStale, partsStale, schedStale,

@@ -3,7 +3,7 @@ title: The site, the building on it, and its levels
 summary: Draw the site's outline, place and turn the building on the site, add levels at given heights or split the building's height, and draw on the level you choose.
 section: tasks
 order: 21
-keywords: site, site plan, building line, setback, servitude, easement, right of way, property line, lot, plot, boundary, building placement, rotate building, place building, levels, storeys, stories, floors, add levels, split height, floor to floor, IfcSite, IfcBuilding, IfcBuildingStorey, spatial structure
+keywords: site, site plan, building line, setback, servitude, easement, right of way, property line, lot, plot, boundary, flood level, flood line, freeboard, utility connection, building placement, rotate building, place building, levels, storeys, stories, floors, add levels, split height, floor to floor, IfcSite, IfcBuilding, IfcBuildingStorey, spatial structure
 ---
 
 ## What you'll do
@@ -41,14 +41,14 @@ They are drawn on every level's plan, on sheets and in the plan PDF: building li
 
 ## Flood level and utility connections
 
-What the lot imposes can be held on the lot. With {{ui:Build}} › {{ui:Building line}} on, press {{ui:Flood and utilities…}}. Nothing comes from the net and no capacity is built in: every figure is the one you type.
+In the lab build (0.15). What the lot imposes can be held on the lot. With {{ui:Build}} › {{ui:Building line}} on, press {{ui:Flood and utilities…}}. Nothing comes from the net and no capacity is built in: every figure is the one you type.
 
 - **A flood level.** Give a name, the flood level (a height in the same datum as the Levels list) and a freeboard. Leave the area empty for the whole site, or give the lower left and upper right corners of a rectangle in site millimetres. A level whose floor is below the flood level plus the freeboard, and which has walls inside the area, gets a warning in Problems; so does each door and window on such a level with its sill below that height.
 - **A utility connection.** Choose water, sewer, storm water, power, gas or data, type its capacity in the unit shown (L/s or m3/h; kW, kVA or A; kW or m3/h), and an optional point on or near the boundary, which is drawn on the site plan. Several connections of one kind add up.
 - **The capacity check.** For water the model's figure is the peak flow of the cold water system, for power the connected load of the electrical devices (kW), for gas the sum of the appliances' typed gas input (kW). The warning names the figure used. Nothing is converted from one figure to another: a capacity in another unit, a kind without a calculation (sewer, storm) or a model that has no figure shows "no total in the model" in the list and no warning.
 - Add, Edit and Delete are each one undo step. Both kinds are kept in the IFC file as annotations on the site and come back when it is opened again.
 
-Not yet: a line at the flood level in sections and elevations.
+- **The flood line in sections and elevations.** Every elevation and section draws each flood level as a dashed blue line with its name and height, and a second line at the flood level plus the freeboard when the freeboard is above zero. The lines go onto sheets and into their PDF. Each view has its own {{ui:Flood level lines}} box, on at first and shown once the site has a flood level. To leave the lines out of one view, click {{ui:Section / elevation graphics}} beside that view in the project browser, clear the box and save (an unrolled elevation has the same box in its own settings). A cropped view cuts the lines off like the rest of the drawing, and a line more than 100 m above or below what an uncropped view shows is left out. The lines are drawn whatever area the flood level covers. Interior elevations of a room do not show them.
 
 ## Add levels
 
@@ -71,3 +71,5 @@ Every {{ui:Draw}} tool works on the level chosen in the plan's level list (or pi
 - In the IFC file: the site (IfcSite) with its outline and area, the building (IfcBuilding) placed on it, and the levels (IfcBuildingStorey) in the building.
 
 See also [Coordinates in BimCraft](topic:coordinates) for the project origin and the survey point.
+
+The place set for the site also drives [sun shadows and the sun path](topic:sun-shadows).

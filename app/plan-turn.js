@@ -178,11 +178,14 @@ export function turnScene(scene) {
   if (scene.dims) out.dims = scene.dims.map((d) => ({ ...d, a: pt(d.a), b: pt(d.b), ...(d.witnesses ? { witnesses: pts(d.witnesses) } : {}) }));
   if (scene.annos) out.annos = scene.annos.map((a) => ({ ...a, prims: (a.prims || []).map(prim), pick: (a.pick || []).map(seg4) }));
   if (scene.grids) out.grids = scene.grids.map((x) => ({ ...x, a: pt(x.a), b: pt(x.b) }));
-  if (scene.drafting) out.drafting = scene.drafting.map((d) => ({ ...d, ...(d.lines ? { lines: d.lines.map(pts) } : {}), ...(d.rings ? { rings: d.rings.map(pts) } : {}), ...(d.segs ? { segs: flat(d.segs) } : {}), ...(d.arc ? { arc: arc(d.arc) } : {}) }));
+  if (scene.heads) out.heads = scene.heads.map((x) => ({ ...x, at: pt(x.at), dir: pt(x.dir) }));   // MW.698: the heads stay upright
+  const turnPattern = (x) => ({ ...x, origin: pt(x.origin), angle: x.angle + T, families: x.families.map((f) => { const [px, py] = pt([f.x, f.y]); return { ...f, angle: f.angle + T, x: px, y: py }; }) });
+  if (scene.drafting) out.drafting = scene.drafting.map((d) => ({ ...d, ...(d.lines ? { lines: d.lines.map(pts) } : {}), ...(d.rings ? { rings: d.rings.map(pts) } : {}), ...(d.segs ? { segs: flat(d.segs) } : {}), ...(d.arc ? { arc: arc(d.arc) } : {}), ...(d.spline ? { spline: { ...d.spline, ctrl: pts(d.spline.ctrl), fit: pts(d.spline.fit) } } : {}), ...(d.placed ? { placed: { origin: pt(d.placed.origin), angle: d.placed.angle + T } } : {}), ...(d.place ? { place: turnPattern(d.place) } : {}), ...(d.plain ? { plain: turnPattern(d.plain) } : {}) }));
   for (const k of ['underlay', 'trace']) if (scene[k]?.segs) out[k] = { ...scene[k], segs: flat(scene[k].segs) };
   if (scene.labels) out.labels = scene.labels.map((l) => ({ ...l, p: pt(l.p), rot: normDeg((l.rot || 0) + T) }));
   if (scene.cloud?.xy) out.cloud = { ...scene.cloud, xy: flat(scene.cloud.xy) };
   if (scene.north) out.north = pt(scene.north);
+  if (scene.sunShadow) out.sunShadow = { ...scene.sunShadow, pieces: scene.sunShadow.pieces.map(pts), holes: (scene.sunShadow.holes || []).map(pts) };   // MW.320
   turned.set(scene, out);
   return out;
 }
@@ -191,4 +194,39 @@ export function turnMatrix(m, T) {
   if (!T) return m;
   const a = turnPt([m[0], m[1]], T), b = turnPt([m[2], m[3]], T), t = turnPt([m[4], m[5]], T);
   return [a[0], a[1], b[0], b[1], t[0], t[1]];
+}
+
+// ------------------------------------------------------------------------------- a placed view turned on its sheet (MW.669)
+const MM_PT = 25.4 / 72;
+/** The upright room a w × h rectangle takes once turned T degrees. → { w, h }. */
+export function turnedSize(w, h, T) { const [c, s] = cs(T); return { w: Math.abs(w * c) + Math.abs(h * s), h: Math.abs(w * s) + Math.abs(h * c) }; }
+/** Sheet items (res-sheets.js: line / fill / clip / image / text, paper mm) turned T degrees counter-clockwise about `at`. The view itself is
+ *  not changed: only what is already drawn moves. A text that would read upside down is written the other way about, in the same place. */
+export function turnSheetItems(items, at, T) {
+  if (!normDeg(T)) return items;
+  const pt = (p) => { const q = turnPt([p[0] - at[0], p[1] - at[1]], T); return [q[0] + at[0], q[1] + at[1]]; };
+  const quarter = normDeg(T) % 90 === 0;
+  return items.map((it) => {
+    if (it.t === 'line') return { ...it, pts: it.pts.map(pt) };
+    if (it.t === 'fill') return { ...it, polys: it.polys.map((p) => p.map(pt)) };
+    if (it.t === 'clip') {
+      const [x0, y0, x1, y1] = it.rect, poly = (it.poly || [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]).map(pt), xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]);
+      const out = { ...it, rect: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] };
+      if (quarter && !it.poly) delete out.poly; else out.poly = poly;   // a quarter turn keeps the crop a rectangle
+      return out;
+    }
+    if (it.t === 'image') { const m = turnMatrix(it.m.slice(0, 4).concat(0, 0), T), o = pt([it.m[4], it.m[5]]); return { ...it, m: [m[0], m[1], m[2], m[3], o[0], o[1]] }; }
+    if (it.t === 'text') {
+      let [x, y] = pt([it.x, it.y]), deg = normDeg((it.rot || 0) / RAD + T), align = it.align;
+      const read = upright(deg);
+      if (normDeg(read - deg)) {   // half a turn about the letters' own middle: the baseline moves by their height, left and right change places
+        const h = 0.7 * it.size * MM_PT;
+        x -= Math.sin(deg * RAD) * h; y += Math.cos(deg * RAD) * h;
+        if (align === 'left') align = 'right'; else if (align === 'right') align = 'left';
+        deg = read;
+      }
+      return { ...it, x, y, rot: deg * RAD, ...(align ? { align } : {}) };
+    }
+    return it;
+  });
 }

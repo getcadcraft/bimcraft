@@ -19,6 +19,7 @@
 import { op } from './model-ops.js';
 import { ids, val } from './ifc-util.js';
 import { readDrafting, addDraftingIn, removeDraftingInViews } from './drafting.js';
+import { readPatterns, writePatterns, patKey, isPatKey } from './hatch-patterns.js';   // MW.658
 import { readPlanAnnos, savePlanAnnoIn, planContext, refPoint } from './plan-annos.js';
 import { readViewPens, setPensIn } from './pens.js';
 import { readFolders, dropViewsIn, placeBesideIn } from './view-folders.js';
@@ -101,7 +102,7 @@ export function deleteDraftingView(id) {
 }
 
 // ------------------------------------------------------------------------------------------------ taking items with us
-const itemSpec = (d) => ({ kind: d.kind, pts: d.pts, closed: d.closed, holes: d.holes, pattern: d.pattern, scale: d.scale, ...(d.center ? { center: d.center, radius: d.radius, a0: d.a0, a1: d.a1 } : {}), ...(d.kind === 'mask' ? { edge: d.edge } : {}), ...(d.kind === 'piece' ? { piece: d.piece, x: d.x, y: d.y, angle: d.angle, mirror: d.mirror } : {}), order: d.order });   // MW.562: a placed piece goes along inside this project
+const itemSpec = (d) => ({ kind: d.kind, pts: d.pts, closed: d.closed, holes: d.holes, pattern: d.pattern, scale: d.scale, ...(d.center ? { center: d.center, radius: d.radius, a0: d.a0, a1: d.a1 } : {}), ...(d.kind === 'mask' ? { edge: d.edge } : {}), ...(d.kind === 'piece' ? { piece: d.piece, x: d.x, y: d.y, angle: d.angle, mirror: d.mirror, plen: d.plen } : {}), ...(d.path ? { path: d.path, pathClosed: d.pathClosed, width: d.width, ratio: d.ratio, piece: d.piece, spacing: d.spacing, fit: d.fit, angle: d.angle, mirror: d.mirror } : {}), ...(d.ctl ? { ctl: d.ctl, mode: d.mode, ...(d.knots ? { deg: d.deg, knots: d.knots } : {}) } : {}), ...(d.style ? { style: d.style } : {}), ...(d.patternOrigin ? { patternOrigin: d.patternOrigin, patternAngle: d.patternAngle } : {}), order: d.order });   // MW.562: a placed piece goes along inside this project
 const xy = (p) => (Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]) ? [p[0], p[1]] : null);
 /**
  * An annotation as it can live in a drafting view: every point it took from the model becomes the plain point it stands at now.
@@ -134,14 +135,24 @@ export function packViews(w, idList) {
     const key = draftingKey(v.id);
     // a pen for single elements names them by this file's GlobalIds: only pens by category go along
     // MW.562: a placed detail piece names a piece of THIS project: it does not go to another file
-    const g = gather(w, drafting.filter((d) => d.view === key), annos.filter((a) => a.view === key)), plain = g.items.filter((s) => s.kind !== 'piece');
-    return { name: v.name, scale: v.scale, ...g, items: plain, skipped: g.skipped + (g.items.length - plain.length), pens: (pens.get(key) || []).filter((o) => o.scope?.by === 'category') };
+    const g = gather(w, drafting.filter((d) => d.view === key), annos.filter((a) => a.view === key)), plain = g.items.filter((s) => s.kind !== 'piece' && s.kind !== 'repeat');
+    // MW.658: the project patterns its hatch regions use go along
+    const patterns = plain.some((s) => isPatKey(s.pattern)) ? readPatterns(w).filter((p) => plain.some((s) => s.pattern === patKey(p.name))) : [];
+    return { name: v.name, scale: v.scale, ...g, items: plain, ...(patterns.length ? { patterns } : {}), skipped: g.skipped + (g.items.length - plain.length), pens: (pens.get(key) || []).filter((o) => o.scope?.by === 'category') };
   });
 }
 /** Write packed items into a view of this file (inside an op). `keepOrder` = false puts them above what is there. */
 function fill(w, view, pack, keepOrder) {
   const key = draftingKey(view.id);
-  for (const s of pack.items) addDraftingIn(w, { ...s, order: keepOrder ? s.order : undefined, view: key, level: view.level });
+  // MW.658: a pattern this file lacks comes in with the view; one of the same name already here is the one used
+  let lib = null;
+  if (pack.items.some((s) => isPatKey(s.pattern))) {
+    lib = readPatterns(w);
+    const more = (pack.patterns || []).filter((p) => !lib.some((o) => o.name === p.name));
+    if (more.length) { writePatterns(w, [...lib, ...more]); lib = [...lib, ...more]; }
+  }
+  const usable = (s) => (isPatKey(s.pattern) && !lib.some((p) => patKey(p.name) === s.pattern) ? { ...s, pattern: 'diagonal' } : s);
+  for (const s of pack.items) addDraftingIn(w, { ...usable(s), order: keepOrder ? s.order : undefined, view: key, level: view.level });
   for (const s of pack.annos) savePlanAnnoIn(w, { ...s, view: key, level: view.level });
 }
 export function addPackedViews(packs, { level } = {}) {

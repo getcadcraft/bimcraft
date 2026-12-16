@@ -134,14 +134,19 @@ export function mountWalkMeasure(ctx) {
     ctx.um.out.classList.toggle('is-lines', !!last?.lines);
     ctx.um.copy.hidden = !(last && last.kind === 'point' && last.geo);
   }
+  // 0.14 MW.346: a measurement is kept where it is in the MODEL (`home`, the element's key) and drawn where the exploded view shows it.
+  const offOf = (key) => ST.viewer?.shiftOfKey?.(key) || [0, 0, 0];
+  const drawn = (p, key) => { const o = offOf(key); return [p[0] + o[0], p[1] + o[1], p[2] + o[2]]; };
+  const home = (p, key) => { const o = offOf(key); return [p[0] - o[0], p[1] - o[1], p[2] - o[2]]; };
+  const endKey = (e) => (e?.owner === null || e?.owner === undefined ? null : (ST.model?.keyBase || 0) + e.owner);
   function measureClick(x, y) {
     const h = measureHit(x, y);
     if (!h) { status(t(ST.meas.mode === 'runends' ? 'measure.runends.none' : 'measure.nothing')); return; }
     if (ST.meas.mode === 'runends') {
-      if (!ST.meas.a) { ST.meas.a = h.point; ST.meas.aEnd = h.end; status(t('measure.runends.second')); syncMeasureBar(); redrawMeasure(); return; }
+      if (!ST.meas.a) { ST.meas.a = h.home; ST.meas.aKey = h.key; ST.meas.aEnd = h.end; status(t('measure.runends.second')); syncMeasureBar(); redrawMeasure(); return; }
       if (h.end === ST.meas.aEnd) { status(t('measure.runends.same')); return; }
-      const a = ST.meas.a, b = h.point, d = ifcDelta(a, b);
-      const it = { kind: 'distance', a, b, value: distance(a, b), delta: d, ends: [ST.meas.aEnd, h.end], runEnds: true };
+      const a = ST.meas.a, b = h.home, d = ifcDelta(a, b);
+      const it = { kind: 'distance', a, b, aKey: ST.meas.aKey, bKey: h.key, value: distance(a, b), delta: d, ends: [ST.meas.aEnd, h.end], runEnds: true };
       it.lines = runEndLines(ST.meas.aEnd, h.end, it); it.text = it.lines.join(' · ');
       it.value = distanceMm(ST.meas.aEnd, h.end) / 1000;   // from the file's own numbers, not the drawn view
       it.lines[0] = t('measure.result.distance', { d: fmtLength(it.value), dx: fmtLength(it.delta[0]), dy: fmtLength(it.delta[1]), dz: fmtLength(it.delta[2]) });
@@ -149,16 +154,16 @@ export function mountWalkMeasure(ctx) {
       syncMeasureBar(); redrawMeasure();
       return;
     }
-    if (ST.meas.mode === 'point') { guard(() => (h.snap === 'cloud' && (!ctx.models.length || h.key === null) ? locateCloudPoint(h) : locatePoint(h))); return; }
+    if (ST.meas.mode === 'point') { const at = { ...h, point: h.home }; guard(() => (h.snap === 'cloud' && (!ctx.models.length || h.key === null) ? locateCloudPoint(at) : locatePoint(at))); return; }
     if (ST.meas.mode === 'area') {
       if (!h.face || !h.face.tris.length) { status(t('measure.nothing')); return; }
-      const T = h.face.tris, c = [0, 0, 0];
+      const off = offOf(h.key), T = off.some((v) => v) ? h.face.tris.map((v, i) => v - off[i % 3]) : h.face.tris, c = [0, 0, 0];
       for (let i = 0; i < T.length; i += 3) for (let k = 0; k < 3; k++) c[k] += T[i + k] / (T.length / 3);
-      const it = { kind: 'area', tris: T, center: c, value: h.face.area }; it.text = measurementText(it); ST.meas.items.push(it);
-    } else if (!ST.meas.a) { ST.meas.a = h.point; status(t('measure.second')); }
+      const it = { kind: 'area', tris: T, center: c, aKey: h.key, value: h.face.area }; it.text = measurementText(it); ST.meas.items.push(it);
+    } else if (!ST.meas.a) { ST.meas.a = h.home; ST.meas.aKey = h.key; status(t('measure.second')); }
     else {
-      const a = ST.meas.a, b = h.point, d = ifcDelta(a, b);
-      const it = { kind: 'distance', a, b, value: distance(a, b), delta: d }; it.text = measurementText(it); ST.meas.items.push(it);
+      const a = ST.meas.a, b = h.home, d = ifcDelta(a, b);
+      const it = { kind: 'distance', a, b, aKey: ST.meas.aKey, bKey: h.key, value: distance(a, b), delta: d }; it.text = measurementText(it); ST.meas.items.push(it);
       ST.meas.a = null;
       status('');
     }
@@ -167,18 +172,26 @@ export function mountWalkMeasure(ctx) {
   }
   function measureHit(x, y) {
     if (ST.meas?.mode === 'runends') {   // the pointer snaps to the nearest run end on screen (the same snap call, another source)
-      const f = nearestEnd(runEnds(), [x, y], (p) => { const q = ST.viewer.project(p); return q ? [q.x, q.y] : null; }, 16);
-      return f ? { key: null, point: f.end.p, snap: 'runend', end: f.end, face: null } : null;
+      const all = runEnds();
+      const shown = ST.viewer.explode ? all.map((e) => ({ ...e, p: drawn(e.p, endKey(e)), of: e })) : all;
+      const f = nearestEnd(shown, [x, y], (p) => { const q = ST.viewer.project(p); return q ? [q.x, q.y] : null; }, 16);
+      if (!f) return null;
+      const end = f.end.of || f.end;
+      return { key: endKey(end), point: f.end.p, home: end.p, snap: 'runend', end, face: null };
     }
-    const h = ST.viewer.measureAt(x, y);
-    if (!h || !ST.meas?.a || ST.meas.mode !== 'distance' || h.snap === 'vertex') return h;
+    const hit = ST.viewer.measureAt(x, y);
+    if (!hit) return hit;
+    const h = { ...hit, home: hit.snap === 'cloud' ? hit.point : home(hit.point, hit.key) };
+    if (!ST.meas?.a || ST.meas.mode !== 'distance' || h.snap === 'vertex') return h;
+    // square to the first point in the model, not in the pulled-apart picture
+    const at = (p, snap) => ({ ...h, home: p, point: h.snap === 'cloud' ? p : drawn(p, h.key), snap });
     if (ST.measOrtho || ST.measShift) {   // GH.3-C: held orthogonal (toggle or Shift): the nearest axis; the horizontal two only when looking straight down
       const dir = ST.viewer.camera.position.clone().sub(ST.viewer.controls.target);
-      const o = orthoPoint(ST.meas.a, h.point, Math.abs(dir.y) > 0.98 * dir.length());
-      return o.point[0] === h.point[0] && o.point[1] === h.point[1] && o.point[2] === h.point[2] ? { ...h, snap: 'ortho' } : { ...h, point: o.point, snap: 'ortho' };
+      const o = orthoPoint(ST.meas.a, h.home, Math.abs(dir.y) > 0.98 * dir.length());
+      return o.point[0] === h.home[0] && o.point[1] === h.home[1] && o.point[2] === h.home[2] ? { ...h, snap: 'ortho' } : at(o.point, 'ortho');
     }
-    const point = axisSnap(ST.meas.a, h.point, [x, y], (p) => { const q = ST.viewer.project(p); return q ? [q.x, q.y] : null; });
-    return point === h.point ? h : { ...h, point, snap: 'axis' };
+    const point = axisSnap(ST.meas.a, h.home, [x, y], (p) => { const q = ST.viewer.project(h.snap === 'cloud' ? p : drawn(p, h.key)); return q ? [q.x, q.y] : null; });
+    return point === h.home ? h : at(point, 'axis');
   }
   // GH.3-C: Shift held = orthogonal for as long as it is held (read from the keys and from every pointer event, so a click with Shift counts)
   const shiftNow = (v) => { if (v === ST.measShift) return; ST.measShift = v; if (ST.meas?.a) { ST.meas.hover = measureHit(ST.meas.lastX ?? 0, ST.meas.lastY ?? 0) || ST.meas.hover; redrawMeasure(); } };
@@ -187,10 +200,12 @@ export function mountWalkMeasure(ctx) {
     if (!ST.meas) return;
     const lines = [], points = [], faces = [];
     for (const it of ST.meas.items) {
-      if (it.kind === 'distance') { lines.push([it.a, it.b]); points.push(it.a, it.b); } else if (it.kind === 'point') points.push(it.a); else faces.push(it.tris);
+      if (it.kind === 'distance') { const a = drawn(it.a, it.aKey), b = drawn(it.b, it.bKey); lines.push([a, b]); points.push(a, b); }
+      else if (it.kind === 'point') points.push(drawn(it.a, it.aKey));
+      else { const o = offOf(it.aKey); faces.push(o.some((v) => v) ? it.tris.map((v, i) => v + o[i % 3]) : it.tris); }
     }
     const h = ST.meas.hover;
-    if (ST.meas.a) { points.push(ST.meas.a); if (h) lines.push([ST.meas.a, h.point]); }
+    if (ST.meas.a) { const a = drawn(ST.meas.a, ST.meas.aKey); points.push(a); if (h) lines.push([a, h.point]); }
     if (ST.meas.mode === 'area' && h?.face?.tris.length) faces.push(h.face.tris);
     ST.viewer.setMeasureOverlay({ lines, points, faces, hover: h && ST.meas.mode !== 'area' ? h : null });
     placeMeasureLabels();
@@ -201,7 +216,8 @@ export function mountWalkMeasure(ctx) {
     const wrap = ui.canvasWrap.getBoundingClientRect();
     const tags = [];
     ST.meas.items.forEach((it, i) => {
-      const at = it.kind === 'distance' ? it.a.map((v, k) => (v + it.b[k]) / 2) : it.kind === 'point' ? it.a : it.center;
+      const a = drawn(it.a || it.center, it.aKey), b = it.kind === 'distance' ? drawn(it.b, it.bKey) : null;
+      const at = b ? a.map((v, k) => (v + b[k]) / 2) : a;
       const p = ST.viewer.project(at);
       if (!p) return;
       tags.push(el('span', { className: 'bc-measure-label', 'data-measure-label': String(i), style: 'left:' + (p.x - wrap.left).toFixed(1) + 'px;top:' + (p.y - wrap.top).toFixed(1) + 'px' }, it.kind === 'distance' ? fmtLength(it.value) : it.kind === 'point' ? it.label : fmtArea(it.value)));
@@ -213,6 +229,8 @@ export function mountWalkMeasure(ctx) {
     }
     ctx.um.labels.replaceChildren(...tags);
   }
+
+  ST.redrawMeasure = redrawMeasure;   // 0.14 MW.346: the exploded view moves what is drawn under a measurement
 
   // the command's button (the registry clicks it from every menu style): Measure, with Run ends in hand
   const runOpener = el('button', { type: 'button', hidden: true, tabIndex: -1, 'aria-hidden': 'true', 'data-measure-runends-open': '', onClick: () => {

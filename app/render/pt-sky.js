@@ -122,6 +122,31 @@ export function envFromImage(img, maxW = 2048) {
   return { w, h, rgb };
 }
 
+/**
+ * A panorama (as lib/exr reads it) laid out as three.js reads an equirectangular environment (row 0 = straight down, column by
+ * atan2(z, x)), so the WebGL engine sees each direction as the WebGPU engine does: nearest of a box-filtered copy ≤ maxW wide.
+ */
+export function equirectForThree(img, w, h, up, rotation = 0, maxW = 1024) {
+  const k = Math.max(1, Math.ceil(img.width / maxW)), sw = Math.max(1, Math.floor(img.width / k)), sh = Math.max(1, Math.floor(img.height / k));
+  const out = new Float32Array(w * h * 4);
+  for (let j = 0; j < h; j++) {
+    const el = ((j + 0.5) / h - 0.5) * Math.PI;
+    for (let i = 0; i < w; i++) {
+      const a = ((i + 0.5) / w - 0.5) * 2 * Math.PI;
+      const [x, y] = envPixel([Math.cos(el) * Math.cos(a), Math.sin(el), Math.cos(el) * Math.sin(a)], sw, sh, up, rotation);
+      const sx = Math.min(sw - 1, Math.floor(x)) * k, sy = Math.min(sh - 1, Math.floor(y)) * k;
+      let r = 0, g = 0, b = 0, n = 0;
+      for (let v = sy; v < Math.min(img.height, sy + k); v++) for (let u = sx; u < Math.min(img.width, sx + k); u++) {
+        const o = (v * img.width + u) * 4, R = img.data[o], G = img.data[o + 1], B = img.data[o + 2];
+        if (Number.isFinite(R) && Number.isFinite(G) && Number.isFinite(B)) { r += Math.max(0, R); g += Math.max(0, G); b += Math.max(0, B); n++; }
+      }
+      const o = (j * w + i) * 4;
+      out[o] = n ? r / n : 0; out[o + 1] = n ? g / n : 0; out[o + 2] = n ? b / n : 0; out[o + 3] = 1;
+    }
+  }
+  return out;
+}
+
 const lumA = (r, g, b) => 0.2722 * r + 0.6741 * g + 0.0537 * b;
 /** CDFs for importance sampling: a pixel's weight = luminance × sin θ (its solid angle); rows by the marginal, then a column. */
 export function envTables(map) {

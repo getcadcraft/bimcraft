@@ -16,6 +16,7 @@ import { cleanSettings, maxSpan, autoPlace, spanCheck } from './support-place.js
 import { loadsFor } from './support-loads.js';
 import { buildReport } from './support-report.js';
 import { sheetsOf, scheduleCsv } from './support-sheet.js';
+import { sheetDwg, workbook, supportScheduleSheets, reportSheets } from './support-export.js';   // FX.894: DWG and Excel
 import { pipeSize } from '../../../mep/tables.js';
 import { makeDesign } from './design-store.js';
 import { propsFor, groupOf, cleanOver } from './span-material.js';
@@ -190,7 +191,7 @@ export function makeSupports(api, say, problemsSource = null) {
       const sup = list(), rm = new Map(runs().map((r) => [r.guid, { tag: r.tag || r.guid.slice(0, 6), od: r.od, size: r.size }]));
       const steel = new Map(); try { if (typeof api.analysis?.read === 'function') for (const e of api.analysis.read().elements) steel.set(e.gid, e.name || e.gid.slice(0, 8)); } catch { /* names only */ }
       const o = { runs: rm, steel, project: (api.model.current()?.name || '').replace(/\.[^.]+$/, ''), date: new Date().toISOString().slice(0, 10) };
-      return { sheets: sheetsOf(sup, o), csv: scheduleCsv(sup, o), n: sup.length };
+      return { sheets: sheetsOf(sup, o), csv: scheduleCsv(sup, o), xl: supportScheduleSheets(sup, o), n: sup.length };
     },
     /** The hanger side of the report, given by main.js: { runs, hangers (checked), H (their limits), names, spanLimit(run) }; without it the report holds the pipe supports only. */
     reportParts: null,
@@ -240,14 +241,30 @@ export function mountSupports(ctx) {
   const reportStale = C.staleBanner('report', t('sup.stale.report'), t('sup.stale.report.go'), async () => { makeReport(null); });
   const schedStale = C.staleBanner('schedule', t('sup.stale.schedule'), t('sup.stale.schedule.go'), async () => { makeSchedule(); });
   // the drawings and the schedule: made here, marked as made from the pipe as it is now
-  function makeSheets(kind) {
+  async function makeSheets(kind) {
     const d = C.drawings(); if (!d.sheets.length) throw new Error(t('sup.draw.none'));
+    if (kind === 'dwg') {   // FX.894: the same sheets as true DWG
+      for (const [i, sh] of d.sheets.entries()) { const f = await sheetDwg(sh); setTimeout(() => download('support-' + sh.mark + '.' + f.ext, f.bytes, f.mime), i * 250); }
+      msg.replaceChildren(el('p', {}, t('sup.draw.done', { n: d.sheets.length }))); C.markMade('drawings'); return;
+    }
     d.sheets.forEach((s, i) => setTimeout(() => download('support-' + s.mark + '.' + kind, kind === 'svg' ? s.svg : s.dxf, kind === 'svg' ? 'image/svg+xml' : 'application/dxf'), i * 250));
     msg.replaceChildren(el('p', {}, t('sup.draw.done', { n: d.sheets.length }))); C.markMade('drawings');
   }
   function makeSchedule() {
     const d = C.drawings(); if (!d.n) throw new Error(t('sup.draw.none'));
     download('support-schedule.csv', '\ufeff' + d.csv, 'text/csv'); msg.replaceChildren(el('p', {}, t('sup.draw.csv', { n: d.n }))); C.markMade('schedule');
+  }
+  async function makeScheduleXlsx() {
+    const d = C.drawings(); if (!d.n) throw new Error(t('sup.draw.none'));
+    download('support-schedule.xlsx', await workbook(d.xl, { title: 'Supports' }), XLSX_MIME); msg.replaceChildren(el('p', {}, t('sup.draw.xlsx.done', { n: d.n }))); C.markMade('schedule');
+  }
+  const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  /** FX.894: the calculation report as an Excel workbook: its inputs, its results with limit and pass or fail, its equations and their sources. */
+  async function makeReportXlsx(only) {
+    const d = C.report(only);
+    download('support-report' + (only ? '-run' : '') + '.xlsx', await workbook(reportSheets(d.report), { title: d.report.title }), XLSX_MIME);
+    msg.replaceChildren(el('p', {}, t('sup.report.xlsx.done', { results: d.counts.results, failed: d.counts.failed })));
+    C.markMade('report');
   }
   /** The calculation report, made from the model as it is now, saved as a page that prints; marked as made from the model now. */
   function makeReport(only) {
@@ -298,13 +315,16 @@ export function mountSupports(ctx) {
       el('div', { style: 'display:flex;gap:0.25rem;flex-wrap:wrap' },
         el('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-plant-sup-svg': '', on: { click: guard(async () => { makeSheets('svg'); }) } }, t('sup.draw.svg')),
         el('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-plant-sup-dxf': '', on: { click: guard(async () => { makeSheets('dxf'); }) } }, t('sup.draw.dxf')),
-        el('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-plant-sup-csv': '', on: { click: guard(async () => { makeSchedule(); }) } }, t('sup.draw.csv.btn'))),
+        el('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-plant-sup-csv': '', on: { click: guard(async () => { makeSchedule(); }) } }, t('sup.draw.csv.btn')),
+        el('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-plant-sup-dwg': '', on: { click: guard(async () => { await makeSheets('dwg'); }) } }, t('sup.draw.dwg')),
+        el('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-plant-sup-xlsx': '', on: { click: guard(async () => { await makeScheduleXlsx(); }) } }, t('sup.draw.xlsx'))),
       drawStale, schedStale,
       el('h4', {}, t('sup.report.title')),
       el('p', {}, t('sup.report.intro')),
       el('div', { style: 'display:flex;gap:0.25rem;flex-wrap:wrap' },
         el('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-plant-sup-report': '', on: { click: guard(async () => { save(); makeReport(null); }) } }, t('sup.report.model')),
-        el('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-plant-sup-report-run': '', on: { click: guard(async () => { save(); if (!runSel.value) throw new Error(t('sup.err.run')); makeReport(runSel.value); }) } }, t('sup.report.run'))),
+        el('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-plant-sup-report-run': '', on: { click: guard(async () => { save(); if (!runSel.value) throw new Error(t('sup.err.run')); makeReport(runSel.value); }) } }, t('sup.report.run')),
+        el('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-plant-sup-report-xlsx': '', on: { click: guard(async () => { save(); await makeReportXlsx(runSel.value || null); }) } }, t('sup.report.xlsx'))),
       reportStale,
     ];
   }

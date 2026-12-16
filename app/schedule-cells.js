@@ -19,6 +19,7 @@ import { ids as idsOf, val } from './ifc-util.js';
 import { parseLen, fmtLen } from './model-units.js';
 import { propReader, ALIASES } from './schedule-layouts.js';
 import { writeLoadBearingIn } from './load-bearing.js';   // MW.623
+import { editCells, runOps } from './find-table-cells.js';   // MW.860: materials and sizes, one writer
 
 const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
 const tidy = (s) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 255);
@@ -26,7 +27,7 @@ const fail = (key) => Object.assign(new Error(key), { key });
 const NUMERIC = /REAL|MEASURE|INTEGER|NUMERIC|COUNT|RATIO/;
 const DIM_AXIS = { width: 'x', height: 'z' };
 
-export function cellsOf({ source, table, laid, snap, w }) {
+export function cellsOf({ source, table, laid, snap, w, model = null }) {   // model (MW.860): schedule-model-cells.js modelCells
   const cols = new Map((table?.cols || []).map((c, j) => [c.id, { ...c, j }]));
   const openings = new Map((snap?.openings || []).map((o) => [o.id, o]));
   const spaces = new Map((snap?.derived?.spaces || []).map((s) => [s.id, s]));
@@ -48,6 +49,7 @@ export function cellsOf({ source, table, laid, snap, w }) {
     if (!col) return no('fixed');
     if (col.formula) return no('worked');
     const list = line.ids || [];
+    if (!col.prop && model) { const m = model(source, colId, list); if (m) return m.ok ? { ...m, id: list[0], colId } : m; }   // material and sizes: any number of elements
     if (!list.length) return no('none');
     if (list.length > 1) return no('several');
     const id = list[0], o = openings.get(id), room = spaces.get(id);
@@ -55,6 +57,7 @@ export function cellsOf({ source, table, laid, snap, w }) {
       if (!w) return no('fixed');
       read = read || propReader(w);
       const r = read(id, col.prop);
+      if (r && r.type === 'TYPEVALUE') return no('worked');   // MW.809: worked out by the type, never typed over
       return { ok: true, kind: 'prop', id, colId, prop: col.prop, fromType: !!r && !r.own, hint: r ? { set: r.set, name: r.name, type: r.type } : hintOf(col) };
     }
     const opening = source === 'doors' || source === 'windows';
@@ -74,6 +77,10 @@ export function editOf(cell, text, { units = 'mm', shown = '', yes = 'Yes', no =
   const value = tidy(text);
   if (value === tidy(shown)) return { same: true };
   const edit = { kind: cell.kind, id: cell.id, guid: cell.guid, colId: cell.colId };
+  if (cell.kind === 'model') {   // MW.860: the Find table's writer checks the value and writes it (find-table-cells.js editCells)
+    if (cell.column !== 'Material' && !Number.isFinite(parseLen(value, units))) return { error: 'model.err.length' };
+    return { edit: { ...edit, guids: cell.guids, column: cell.column, value } };
+  }
   if (cell.kind === 'width' || cell.kind === 'height' || cell.kind === 'sill') {
     const mm = parseLen(value, units);
     if (!Number.isFinite(mm) || mm < (cell.kind === 'sill' ? 0 : 100)) return { error: 'model.err.length' };   // the same limits as Properties
@@ -196,12 +203,15 @@ function subOp(e, ed) {
   const size = { width: o.width, height: o.height, [e.kind]: e.value };
   return changeOpening(e.guid, { [e.kind]: e.value, sizeName: fmtLen(size.width, e.units) + ' × ' + fmtLen(size.height, e.units) });
 }
-export function writeCells(edits, { merge, done = null } = {}) {
+export function writeCells(edits, { merge, done = null, units = 'mm', scope = null } = {}) {
   const subs = [];   // kept, so Redo makes the same GlobalIds again
+  const model = edits.filter((e) => e.kind === 'model');
+  let plan = null;
   return (ed) => {
     let journal = null, changed = 0, first = null;
     const failed = [], made = [];
     edits.forEach((e, i) => {
+      if (e.kind === 'model') return;
       try {
         subs[i] = subs[i] || subOp(e, ed);
         const r = subs[i](ed);
@@ -209,6 +219,19 @@ export function writeCells(edits, { merge, done = null } = {}) {
         changed++; made.push(e.id);
       } catch (err) { first = first || err; failed.push({ edit: e, key: err.key || err.message }); }
     });
+    if (model.length) {   // MW.860: materials and sizes, after the others, in the same step
+      try {
+        plan = plan || editCells(ed, model.flatMap((e) => e.guids.map((guid) => ({ guid, colId: e.column, value: e.value }))), { units, scope });
+        for (const s of plan.skipped) failed.push({ edit: s, key: s.reason });
+        if (plan.ops.length) {
+          const r = runOps(ed, plan.ops);
+          journal = journal ? merge(journal, r.journal) : r.journal;
+          for (const f of r.failed) failed.push({ edit: f, key: f.reason });
+          changed += Math.max(0, plan.changes.length - r.failed.length);
+          made.push(...r.ids);
+        }
+      } catch (err) { first = first || err; failed.push({ edit: model[0], key: err.key || err.message }); }
+    }
     if (!changed) throw first || fail('sched.cell.err.none');
     done?.({ changed, failed });
     return { id: made[0], ids: [...new Set(made)], journal };

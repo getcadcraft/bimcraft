@@ -7,7 +7,8 @@
  *     fetched supplier pages, marked "check against your project standard"), Import (.json or .csv), Paste rows (from a
  *     spreadsheet: Size, DN, OD, Wall, ID …), Export (.json, .csv). The selected spec is edited on the right: name, standard,
  *     material, joint, the services that start their runs in it, colour, roughness (for the pressure-drop calculation),
- *     default insulation, how its elbows are drawn, whether it has tees and reducers, and one row per size (millimetres).
+ *     default insulation, how its elbows are drawn, whether it has tees and reducers, and one row per size (millimetres),
+ *     with the fittings table: per size the elbow and tee centre-to-ends; per size pair the reducer (and reducing tee).
  *     Save writes every spec into the model as ONE undo step (mep/pipe-specs-model.js saveSpecs); a spec or a size that a run
  *     is drawn in cannot be deleted. A run is put in a spec with the Material list (bar and Properties): the size list then
  *     offers only that spec's sizes.
@@ -55,8 +56,23 @@ export function mountPipeSpecs(modelUi) {
       for (const c of pane.querySelectorAll('[data-pspec-sys]')) if (c.checked) S.sys[c.value] = s.id;
       s.sizes = [...pane.querySelectorAll('[data-pspec-row]')].map((tr) => {
         const c = (k) => tr.querySelector('[data-pspec-c="' + k + '"]').value.trim();
-        return { name: c('name'), dn: c('dn') === '' ? null : Number(c('dn').replace(/^dn\s*/i, '').replace(',', '.')), od: lengthMm(c('od'), 'mm'), wall: c('wall') === '' ? NaN : lengthMm(c('wall'), 'mm'), id: c('id') === '' ? NaN : lengthMm(c('id'), 'mm'), pn: c('pn'), weight: c('weight') === '' ? null : Number(c('weight').replace(',', '.')) };
+        const fit = {};
+        for (const k of ['e90', 'teeRun', 'teeBranch']) if (c(k) !== '') fit[k] = lengthMm(c(k), 'mm') || -1;   // unreadable = refused on Save, never dropped
+        return { ...fit, name: c('name'), dn: c('dn') === '' ? null : Number(c('dn').replace(/^dn\s*/i, '').replace(',', '.')), od: lengthMm(c('od'), 'mm'), wall: c('wall') === '' ? NaN : lengthMm(c('wall'), 'mm'), id: c('id') === '' ? NaN : lengthMm(c('id'), 'mm'), pn: c('pn'), weight: c('weight') === '' ? null : Number(c('weight').replace(',', '.')) };
       }).filter((z) => z.name !== '' || Number.isFinite(z.od));
+      s.pairs = [...pane.querySelectorAll('[data-pspec-pair]')].map((tr) => {
+        const c = (k) => tr.querySelector('[data-pspec-p="' + k + '"]').value.trim(), p = { from: c('from'), to: c('to') };
+        for (const k of ['length', 'run', 'branch']) if (c(k) !== '') p[k] = lengthMm(c(k), 'mm') || -1;
+        return p;
+      }).filter((p) => p.from !== '' || p.to !== '');
+    }
+    function pairRow(p = {}) {
+      const inp = (k, val, label) => el('input', { type: 'text', className: 'bc-input' + (k === 'from' || k === 'to' ? '' : ' bc-num'), size: 7, value: val, 'data-pspec-p': k, 'aria-label': label });
+      const x = el('button', { type: 'button', className: 'bc-pspec-x btn-icon-cc', 'data-pspec-delpair': '', 'aria-label': t('mep.spec.pair.remove') }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' }));
+      const tr = el('tr', { 'data-pspec-pair': '' }, el('td', {}, inp('from', p.from || '', t('mep.spec.c.from'))), el('td', {}, inp('to', p.to || '', t('mep.spec.c.to'))),
+        el('td', {}, inp('length', num(p.length), t('mep.spec.c.reducer'))), el('td', {}, inp('run', num(p.run), t('mep.spec.c.tee-run'))), el('td', {}, inp('branch', num(p.branch), t('mep.spec.c.tee-branch'))), el('td', {}, x));
+      x.addEventListener('click', () => tr.remove());
+      return tr;
     }
     function sizeRow(z = {}) {
       const inp = (k, val, size, label) => el('input', { type: 'text', className: 'bc-input' + (k === 'name' || k === 'pn' ? '' : ' bc-num'), size, value: val, 'data-pspec-c': k, 'aria-label': label });
@@ -65,8 +81,9 @@ export function mountPipeSpecs(modelUi) {
       // typing OD or wall fills the inside diameter; typing the inside diameter fills the wall
       const calc = (from) => { const o = lengthMm(od.value, 'mm'), w = lengthMm(wall.value, 'mm'), i = lengthMm(id.value, 'mm'); if (from === 'id' && o > 0 && i > 0 && i < o) wall.value = num((o - i) / 2); else if (o > 0 && w > 0 && o - 2 * w > 0) id.value = num(o - 2 * w); };
       od.addEventListener('change', () => calc('od')); wall.addEventListener('change', () => calc('wall')); id.addEventListener('change', () => calc('id'));
+      const e90 = inp('e90', num(z.e90), 6, t('mep.spec.c.e90')), teeRun = inp('teeRun', num(z.teeRun), 6, t('mep.spec.c.tee-run')), teeBranch = inp('teeBranch', num(z.teeBranch), 6, t('mep.spec.c.tee-branch'));
       const tr = el('tr', { 'data-pspec-row': '' }, el('td', {}, inp('name', z.name || '', 8, t('mep.spec.c.size'))), el('td', {}, inp('dn', num(z.dn), 4, t('mep.spec.c.dn'))), el('td', {}, od), el('td', {}, wall), el('td', {}, id),
-        el('td', {}, inp('pn', z.pn || '', 6, t('mep.spec.c.pn'))), el('td', {}, inp('weight', num(z.weight), 5, t('mep.spec.c.weight'))), el('td', {}, x));
+        el('td', {}, inp('pn', z.pn || '', 6, t('mep.spec.c.pn'))), el('td', {}, inp('weight', num(z.weight), 5, t('mep.spec.c.weight'))), el('td', {}, e90), el('td', {}, teeRun), el('td', {}, teeBranch), el('td', {}, x));
       x.addEventListener('click', () => { const u = S.use.get(cur()?.id); if (u && u.sizes.has(tr.querySelector('[data-pspec-c="name"]').value.trim())) { say(t('mep.spec.err.sizeinuse', { name: cur().name, size: z.name })); return; } tr.remove(); });
       return tr;
     }
@@ -83,6 +100,9 @@ export function mountPipeSpecs(modelUi) {
       const body = el('tbody', { 'data-pspec-rows': '' }, ...s.sizes.map(sizeRow));
       const addRow = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-pspec-addrow': '' }, t('mep.spec.row.add'));
       addRow.addEventListener('click', () => { if (body.children.length >= SPEC_LIMITS.sizes) return; const tr = sizeRow(); body.append(tr); tr.querySelector('input').focus(); });
+      const pairs = el('tbody', { 'data-pspec-pairs': '' }, ...(s.pairs || []).map(pairRow));
+      const addPair = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-pspec-addpair': '' }, t('mep.spec.pair.add'));
+      addPair.addEventListener('click', () => { if (pairs.children.length >= SPEC_LIMITS.pairs) return; const tr = pairRow(); pairs.append(tr); tr.querySelector('input').focus(); });
       const inUse = S.use.get(s.id);
       const head = (k, tip) => el('th', { scope: 'col', title: tip || null }, t('mep.spec.c.' + k));
       const kids = [
@@ -102,8 +122,12 @@ export function mountPipeSpecs(modelUi) {
         s.source?.url ? el('p', { className: 'bc-sub bc-pspec-src', 'data-pspec-src': '' }, t('mep.spec.source', { date: s.source.fetched || '' }), ' ', el('a', { href: s.source.url, target: '_blank', rel: 'noopener noreferrer' }, s.source.url), s.source.url2 ? [' · ', el('a', { href: s.source.url2, target: '_blank', rel: 'noopener noreferrer' }, s.source.url2)] : null, s.source.edition ? [el('br'), s.source.edition] : null) : null,
         el('p', { className: 'bc-sub' }, t('mep.spec.mm'), inUse ? ' ' + t('mep.spec.inuse', { n: inUse.runs }) : ''),
         el('div', { className: 'bc-pspec-scroll' }, el('table', { className: 'bc-table bc-pspec-table', 'data-pspec-table': '' },
-          el('thead', {}, el('tr', {}, head('size'), head('dn'), head('od'), head('wall'), head('id'), head('pn'), head('weight'), el('th', {}, ''))), body)),
-        el('p', { className: 'bc-lib-actions' }, addRow)];
+          el('thead', {}, el('tr', {}, head('size'), head('dn'), head('od'), head('wall'), head('id'), head('pn'), head('weight'), head('e90'), head('tee-run'), head('tee-branch'), el('th', {}, ''))), body)),
+        el('p', { className: 'bc-lib-actions' }, addRow),
+        el('p', { className: 'bc-sub' }, t('mep.spec.fit.note')),
+        el('div', { className: 'bc-pspec-scroll' }, el('table', { className: 'bc-table bc-pspec-table', 'data-pspec-pairtable': '' },
+          el('thead', {}, el('tr', {}, head('from'), head('to'), head('reducer'), head('tee-run'), head('tee-branch'), el('th', {}, ''))), pairs)),
+        el('p', { className: 'bc-lib-actions' }, addPair)];
       pane.replaceChildren(...kids.filter(Boolean));
       // the list on the left follows the name as it is typed
       pane.querySelector('[data-pspec-f="name"]').addEventListener('input', (e) => { const n = list.querySelector('.bc-pspec-item.is-on .bc-pspec-name'); if (n) n.textContent = e.target.value || '—'; });

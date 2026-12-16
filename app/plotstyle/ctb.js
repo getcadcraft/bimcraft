@@ -20,11 +20,18 @@
  *   - `screen`: 0–100, kept;
  *   - `lineweight`: 0 = the object's own; n = row n of `lineweight_table` in millimetres  [ASSUMED: the 0 case];
  *   - grayscale, pen numbers, linetype, fill style: not read (the notes say so).
- * Nothing is checked against a CTB written by another program. TESTED ON: files made by tools/cadcraft-test/make-ctb.mjs from the same
- * description, so a pass proves the plumbing, not the guesses.
+ * TESTED ON: files made by tools/cadcraft-test/make-ctb.mjs from the same description (CadCraft's own layout, still read).
+ *
+ * AUTOCAD'S OWN FILES (0.13, checked on the 11 .ctb and 4 .stb AutoCAD 2027 installs) differ from that description, and are read too:
+ *   - `aci_table` is only the 255 names (0="Color_1 …); the pens are `plot_style` blocks 0–254, with aci_table_available=TRUE;
+ *   - strings have no closing quote (name="Color_1);
+ *   - the lineweights are `custom_lineweight_table`; `lineweight` 0 = the object's own (acad.ctb), n = row n;
+ *   - `color_policy` bit 4 = the assigned colour in `color`'s low 24 bits (monochrome.ctb: 0xFF000000), bit 2 = print as gray
+ *     (Grayscale.ctb); without bit 4 the colour is the object's own, whatever `color` holds;
+ *   - `end_style` 4 and `join_style` 5 = the object's own. Fill style (Fill Patterns.ctb), linetype and pen numbers are not read.
  */
 import { cleanTable } from './plotstyle.js';
-import { penFromValues } from './stb.js';
+import { penFromValues, lwTableOf, isAcadLayout } from './stb.js';
 
 const MAX_BYTES = 8 * 1024 * 1024, MAX_TEXT = 16 * 1024 * 1024;
 
@@ -68,7 +75,7 @@ export function parseBlocks(text) {
     const open = /^([^={}\s][^={}]*?)\s*\{$/.exec(line);
     if (open) { const node = { values: {}, blocks: {} }; cur.blocks[open[1]] = node; if (stack.length < 8) stack.push(node); continue; }
     const kv = /^([^=]+?)\s*=\s*(.*)$/.exec(line);
-    if (kv) cur.values[kv[1]] = kv[2].replace(/^"(.*)"$/, '$1');
+    if (kv) cur.values[kv[1]] = kv[2].replace(/^"(.*?)"?$/, '$1');   // AutoCAD writes name="Color_1 with no closing quote
   }
   return root;
 }
@@ -84,12 +91,16 @@ export async function readCtb(input) {
   if (!text) return { ok: false, error: 'not_ctb' };
   const tree = parseBlocks(text);
   if (!tree.blocks.aci_table) return { ok: false, error: tree.blocks.plot_style ? 'named' : 'not_ctb' };
-  const lw = tree.blocks.lineweight_table?.values || {};
+  const lw = lwTableOf(tree), acad = isAcadLayout(tree);
+  // AutoCAD: aci_table is only the 255 names (0="Color_1 …) and the pens are plot_style blocks 0–254;
+  // CadCraft's earlier files: the pens are aci_table blocks.
+  const own = Object.keys(tree.blocks.aci_table.blocks).length;
+  const src = own ? tree.blocks.aci_table.blocks : (tree.blocks.plot_style?.blocks || {});
   const pens = {};
-  for (const [name, blk] of Object.entries(tree.blocks.aci_table.blocks)) {
+  for (const [name, blk] of Object.entries(src)) {
     const n = Number(name);
     if (!Number.isInteger(n) || n < 0 || n > 254) continue;
-    const pen = penFromValues(blk.values, lw);   // stb.js: the same pen fields for colour and named tables (0.12 ORS3.2)
+    const pen = penFromValues(blk.values, lw, acad);   // stb.js: the same pen fields for colour and named tables (0.12 ORS3.2)
     if (Object.keys(pen).length) pens[n + 1] = pen;
   }
   const desc = String(tree.values.description ?? '').slice(0, 200);

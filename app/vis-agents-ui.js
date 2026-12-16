@@ -49,6 +49,7 @@ export function mountVisAgents(ctx) {
       status(t(name === 'ghost' ? 'vis.ghosted' : 'vis.isolated', { n: keys.length }));
     } else {
       v.showAll();
+      if (ST.colorField === 'scale:loads' && ST.scaleRooms?.length) v.isolate(ST.scaleRooms, { ghost: true });   // MW.350: every room again, the fabric stays pale until Off
       ST.viewer.applyVisibility();
       if (ST.picked.size) { ST.picked = new Set(); ctx.renderColor(); }
       status(t('vis.shown.all'));
@@ -69,7 +70,7 @@ export function mountVisAgents(ctx) {
     if (ban) {
       ban.hidden = !c.enabled || !on.length;
       const who = on.length ? on[on.length - 1].client?.name || t('set.assist.activity.someone') : '';
-      ban.querySelector('p').textContent = on.length ? t(c.groups.includes('edit') ? 'assist.banner.edit' : 'assist.banner.read', { client: who }) : '';
+      ban.querySelector('p').textContent = on.length ? t(c.groups.includes('edit') ? 'assist.banner.edit' : c.groups.includes('suggest') ? 'assist.banner.suggest' : 'assist.banner.read', { client: who }) : '';
     }
     const list = settingsDlg?.querySelector('[data-bc-assist-log] ol');
     if (list && settingsDlg.open) {

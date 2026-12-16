@@ -20,6 +20,7 @@ export function mountMuiWalls(mc) {
   const { MS, root, ui, S, exts, extTool, commit, host, mergeJournals } = mc;
 
   // ---- drawing walls ----
+  const stacked = (run) => exts.find((x) => x.stackRun)?.stackRun(run) || run;   // MW.823: with a stacked wall chosen, what is drawn becomes a stack
   /** Walls to snap to: a curved wall gives its ends and the middle of its arc as points (it has no straight face). */
   function snapWalls(list, points) {
     const pts = points.slice(), walls = [];
@@ -28,7 +29,7 @@ export function mountMuiWalls(mc) {
   }
   function snapCtx() {
     const dv = isDraftingId(S.callout);   // MW.236: a drafting view snaps to what is drawn in it, never to the model it does not show
-    const ctx = snapWalls(dv ? [] : [...mc.wallsHere(), ...S.queuedSegs()], S.chain ? S.chain.points : []);
+    const ctx = snapWalls(dv ? [] : [...mc.wallsHere().filter((x) => !S.designHidden?.has(x.guid)), ...S.queuedSegs()], S.chain ? S.chain.points : []);
     for (const x of exts) if (!dv || x.draftingViews) x.snapCtx?.(ctx);   // 0.6 DF.16: grid lines and their crossings (model-grids-ui.js)
     return ctx;
   }
@@ -143,7 +144,7 @@ export function mountMuiWalls(mc) {
     S.arcEnd = null;
     const closing = closesChain(pts, b, 1);
     pts.push(b);
-    commit(drawWalls({ storey: mc.level().guid, segs: [{ a: seg.a, b: seg.b, bulge: bg, justification: justOf(S.wall.reference) }], typeKey: S.wall.typeKey, extSide: side, ...top }),
+    commit(stacked(drawWalls({ storey: mc.level().guid, segs: [{ a: seg.a, b: seg.b, bulge: bg, justification: justOf(S.wall.reference) }], typeKey: S.wall.typeKey, extSide: side, ...top })),
       { label: typeName(type), verb: t('model.verb.drew'), preview: [{ ...seg, t: th, bulge: bg }], chain: S.chain });
     if (closing) { const n = S.chain.guids.length + 1; endChain(); host.status(t('model.room.closed', { n })); }
     drawOverlay();
@@ -174,8 +175,8 @@ export function mountMuiWalls(mc) {
       const set = drawSet();   // 0.9 WT.3: placement offset, join on / off (wall-tools-ui.js)
       const segs = placementPath(set.shift([...pts, b]), type, S.wall.reference, side);
       pts.push(b);
-      commit(drawWallPath({ storey: mc.level().guid, points: set.shift(pts.slice()), guids: S.chain.guids, typeKey: S.wall.typeKey,
-        thickness: spec.thickness, reference: S.wall.reference, extSide: side, axisOffset: spec.axisOffset, justification: spec.justification, ...top, ...set.join }),
+      commit(stacked(drawWallPath({ storey: mc.level().guid, points: set.shift(pts.slice()), guids: S.chain.guids, typeKey: S.wall.typeKey,
+        thickness: spec.thickness, reference: S.wall.reference, extSide: side, axisOffset: spec.axisOffset, justification: spec.justification, ...top, ...set.join })),
         { label: typeName(type), verb: t('model.verb.drew'), preview: [segs.at(-1)], chain: S.chain });
       if (closing) endChain();
       drawOverlay(); return;
@@ -196,7 +197,7 @@ export function mountMuiWalls(mc) {
     const set = drawSet(), offAxis = set.offset ? set.offset + (S.wall.reference === 'center' ? 0 : seg.t / 2 * (S.wall.reference === 'outside' ? -1 : 1) * (side === 'left' ? 1 : -1)) : undefined;
     const run2 = !set.offset && !set.join.joinOff ? run : drawWallPath({ storey: mc.level().guid, points: pts.slice(), guids: S.chain.guids, typeKey: S.wall.typeKey, thickness: seg.t, reference: S.wall.reference, extSide: side, axisOffset: offAxis, justification: justOf(S.wall.reference), ...top, ...set.join });
     const op = closing && flips.length && S.wall.reference === 'center' ? chainClose(run2, flips, side) : run2;
-    commit(op, { label: typeName(type), verb: t('model.verb.drew'), preview: S.wall.reference === 'center' && !set.offset ? [seg] : wallPath([a, b], seg.t, S.wall.reference, side, offAxis), chain: S.chain });
+    commit(stacked(op), { label: typeName(type), verb: t('model.verb.drew'), preview: S.wall.reference === 'center' && !set.offset ? [seg] : wallPath([a, b], seg.t, S.wall.reference, side, offAxis), chain: S.chain });
     if (closing) { endChain(); host.status(t('model.room.closed', { n: flips.length + 1 })); }
     drawOverlay();
   }

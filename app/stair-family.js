@@ -21,6 +21,7 @@ const fail = (key) => { throw Object.assign(new Error(key), { key }); };
 export function stairFamily(spec0, { name = 'Stair', key = 'stair-sketch' } = {}) {
   const spec = { ...STAIR_DEFAULTS, ...spec0 };
   if (!['straight', 'l', 'u'].includes(spec.kind)) fail('model.err.stairfamily.kind');
+  if (spec.kind === 'u' && spec.uturn === 'winders') fail('model.err.stairfamily.kind');   // MW.877: a U with winders stays an ordinary stair
   const L = stairLayout(spec);
   if (L.error) fail(L.error);
   const flights = L.pieces.filter((p) => p.kind === 'flight');

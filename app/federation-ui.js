@@ -41,6 +41,7 @@ export function mountFederation(ctx) {
     const ent = { mi: free, ifc: im, model: m, editor: new IfcEditor(WebIFC, im), name: file.name, size: file.size, file, tag: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10), offset: [0, 0, 0], visible: true, link, matrix: null };
     ctx.models.push(ent);
     ST.viewer.setModelMatrix(free, placementOf(ent));
+    m.still = !!link;   // 0.14 MW.346: a linked model stays in place in the exploded view
     ST.viewer.setModel(m, { add: true });
     if (ST.cut) applySection();
     renderModels();
@@ -53,6 +54,7 @@ export function mountFederation(ctx) {
     stopPlacing();
     if (ST.colorField) ctx.colorOff();
     ST.active = ent;
+    if (ST.editor?.lock) { ent.editor.lock = ST.editor.lock; ST.editor.lock = null; }   // 0.14 MW.346: exploded, the model being edited is the locked one
     ST.ifc = ent.ifc; ST.model = ent.model; ST.editor = ent.editor; ST.ifcName = ent.name; ST.modelTag = ent.tag;
     ST.swapTarget = null;
     ST.selected = null; ST.pickToken++;
@@ -88,7 +90,7 @@ export function mountFederation(ctx) {
     if (!ui.modelsSec) return;
     ui.modelsSec.hidden = ST.mode !== 'ifc' || !ctx.models.length;
     try { showTeamBtn(); } catch (e) { /* not set up yet */ }
-    queueMicrotask(() => { if (ST.cmpRes && !(ST.cmpPair || []).every((m) => ctx.models.includes(m))) ctx.clearCompare(true); else ctx.renderCompare(); });
+    queueMicrotask(() => { if (ST.cmpRes && !(ST.cmpPair || []).every((m) => m.isRev || ctx.models.includes(m))) ctx.clearCompare(true); else ctx.renderCompare(); });
     ui.modelList.replaceChildren(...ctx.models.map((m) => {
       const radio = el('input', { type: 'radio', name: 'bc-active-model', checked: m === cur(), disabled: !!m.link, title: m.link ? t('link.noedit') : null, 'aria-label': t('fed.edit.this', { file: m.name }), 'data-model-active': String(m.mi) });
       radio.addEventListener('change', () => { if (radio.checked) setActive(m); });

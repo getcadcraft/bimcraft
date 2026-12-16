@@ -19,6 +19,7 @@ import { snapshotModel, loopsOf } from './model-ops.js';
 import { fmtLen, fmtArea, unitMark, isMetric } from './model-units.js';
 import { schedules } from './model-schedule.js';
 import { stretchTakeoff } from './stretch-read.js';   // MW.55
+import { furnitureSchedule, withModelColumns } from './schedule-model-cells.js';   // MW.860: materials, sizes and the furniture schedule
 import { quantitySchedules, floorInputs, ceilingInputs, beamblockInputs, floorFallsInputs, grossSideReader, measureCtx } from './quantity-schedules.js';
 import { readMethodSetting } from './quantity-method.js';
 import { readMaterials } from './project-materials.js';
@@ -81,8 +82,9 @@ export function finishSet(w, snap, loopsFor, { units, t, measure = null }) {
 
 export function modelSchedules(ed, { units = 'mm', t, countBy = 'reported' } = {}) {
   const snap = snapshotModel(ed), w = new ModelWriter(ed.W, ed.api, ed.mid);
+  let gone = new Set();
   try {   // MW.286: schedules count the primary option of every design-option set; elements of the other options are left out
-    const hid = designHidden(w, {}, { rev: ed.mid + ':' + (ed.changes?.length ?? 0) + ':' + (ed.undone?.length ?? 0) });
+    const hid = gone = designHidden(w, {}, { rev: ed.mid + ':' + (ed.changes?.length ?? 0) + ':' + (ed.undone?.length ?? 0) });
     if (hid.size) { snap.walls = snap.walls.filter((x) => !hid.has(x.guid)); snap.openings = snap.openings.filter((x) => !hid.has(x.guid) && !hid.has(x.wallGuid)); }
   } catch (e) { /* no options: nothing is left out */ }
   const loops = new Map();
@@ -96,7 +98,8 @@ export function modelSchedules(ed, { units = 'mm', t, countBy = 'reported' } = {
   const opts = { fmtLen: (mm) => fmtLen(mm, units), fmtArea: (mm2) => fmtArea(mm2, units), t, unit: unitMark(units), countBy, sideOf: grossSideReader(w), measure, metric: isMetric(units) };
   const all = schedules(snap, roomLoops, opts);
   for (const k of ['doors', 'windows', 'walls', 'rooms']) all[k].title = t('model.sch.' + k);
-  Object.assign(all, quantitySchedules(snap, { ...opts, floors: floorInputs(w, snap, loopsFor), ceilings: ceilingInputs(w, snap, loopsFor), stretch: stretchTakeoff(w, snap, loopsFor), beamblock: beamblockInputs(w, snap, loopsFor), floorfalls: floorFallsInputs(w), matName: (l) => byId.get(l?.materialId) || null }));
+  const shown = (list, guidOf = (x) => x.guid) => (gone.size ? list.filter((x) => !gone.has(guidOf(x))) : list);   // MW.286: the floor, ceiling and framing quantities leave out what a not-primary option holds, too
+  Object.assign(all, quantitySchedules(snap, { ...opts, floors: shown(floorInputs(w, snap, loopsFor)), ceilings: shown(ceilingInputs(w, snap, loopsFor)), stretch: shown(stretchTakeoff(w, snap, loopsFor), (x) => x.c?.guid), beamblock: shown(beamblockInputs(w, snap, loopsFor)), floorfalls: shown(floorFallsInputs(w)), matName: (l) => byId.get(l?.materialId) || null }));
   Object.assign(all, finishSet(w, snap, loopsFor, { units, t, measure }));
   // 0.10 BK.130 (bim-finishes-10, landed by bim-core-10): the wall-face finishes (zones, totals by finish, by room), only when the file has wall finishes.
   // Under their own keys: wallfinishes / finishtotals are the room-finish schedules above.
@@ -109,6 +112,8 @@ export function modelSchedules(ed, { units = 'mm', t, countBy = 'reported' } = {
   } catch (e) { /* a file without wall finishes */ }
   // the per-layer areas and volumes of every layered type in use: the one function for them (layer-quantities.js, bk-r3-types-10)
   try { const li = layerInputs(w, snap, loopsFor); all.layers = layerSchedule(layerQuantities(snap, { ...li, measure, countBy, t }), { ...opts }); } catch (e) { /* a file with nothing layered */ }
+  try { all.furniture = furnitureSchedule(ed, { t, fmtLen: opts.fmtLen, unit: opts.unit, levels: snap.levels }); } catch (e) { console.error(e); }   // MW.860
+  try { withModelColumns(all, ed, { t, fmtLen: opts.fmtLen, unit: opts.unit }); } catch (e) { console.error(e); }
   try {
     const rec = readProjectClassification(w);
     if (rec.schedules && rec.systems.length) addClassificationColumns(all, { systems: rec.systems, codes: (sys) => effectiveCodes(w, sys), label: (s) => s, varies: t('classify.varies') });
@@ -137,7 +142,7 @@ const withFormulaIds = (columns, table, from) => [...columns, ...table.cols.slic
 export function fillSetup(all, setup, { w, units, t, project = '', standard = officeStandard() }) {
   const src = all[setup.source];
   if (!src || !src.table) return null;
-  const p = withProps({ ...src.table, title: setup.name }, setup.props, w, { yes: t('sched.yes'), no: t('sched.no'), varies: t('sched.varies') });
+  const p = withProps({ ...src.table, title: setup.name }, setup.props, w, { yes: t('sched.yes'), no: t('sched.no'), varies: t('sched.varies'), units, words: { units: t('sched.fx.cell.units'), zero: t('sched.fx.cell.zero'), value: t('sched.fx.cell.value'), error: t('sched.fx.cell.error') } });
   const f = formulaColumns(p.table, setup.formulas, { units, t });   // MW.203
   const layout = setup.layout?.columns && setup.formulas?.length ? { ...setup.layout, columns: withFormulaIds(setup.layout.columns, f.table, p.table.cols.length) } : setup.layout;
   const r = layOut(f.table, layout, { units, t, project, standard });
