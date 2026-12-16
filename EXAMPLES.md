@@ -11,12 +11,13 @@ Small things you can run in BimCraft in a minute, then read and change. Each one
 Nothing to install: BimCraft runs in the browser, and your files stay on your computer. This is **[Room from typed lengths](examples/bim-room-from-lengths/)**.
 
 1. Open BimCraft (in the browser at https://getcadcraft.com/use/bimcraft, or in CadCraft Studio). In the box that opens, click **New building**.
-2. Set **Units** to Millimeters, **Levels** to 2 and **Level height** to `3000 mm`, then click **Create**. The plan of Level 1 opens.
+2. Set **Units** to Millimeters, then set **Wall type** to **Exterior 2×6** (choosing Millimeters changes it, so set it after Units), **Levels** to 2 and **Level height** to `3000 mm`, then click **Create**. The plan of Level 1 opens.
 3. Click **Wall** on the Architecture ribbon. Click once on the plan to start, then move the pointer to the right of that point.
 4. Type `5000` and press Enter. Then type `@0,4000` and press Enter, `@-5000,0` and Enter, and `@0,-4000` and Enter. The last wall ends on the first point and closes the room.
 5. Press Esc twice to leave the Wall tool, then click **Zoom to Fit**.
+6. Click **Settings** (the gear at the top right). Under **BimCraft** › **Walls**, set **Dimensions on the plan** to **On every wall** and click **Done**. By default the plan shows a wall's length only on the selected wall.
 
-The four walls, each side dimensioned, and the room named Room 1 with its area in the middle of the plan: 18.38 m². The Design checks panel on the right reads the same room:
+The four walls, each with its length on the plan (5000 and 4000, from the setting in step 6), and the room named Room 1 with its area in the middle of the plan: 18.38 m². The Design checks panel on the right reads the same room:
 
 ```
 Rooms (1)

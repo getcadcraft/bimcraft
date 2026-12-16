@@ -2,7 +2,7 @@
 
 Everything typed in the example, in order. Press Enter after each line.
 
-In the New building box: Units `Millimeters`, Levels `2`, Level height `3000 mm`.
+In the New building box: Units `Millimeters`, then Wall type `Exterior 2×6` (Millimeters changes it), Levels `2`, Level height `3000 mm`.
 
 With the Wall tool on and the first point clicked (pointer to its right):
 

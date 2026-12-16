@@ -1,7 +1,7 @@
 # Fit check on a furnished loft
 
 app: bimcraft
-version: 0.13
+version: 0.15
 status: ready
 license: Apache-2.0
 
@@ -36,4 +36,4 @@ Yes. It fits against the wall 3800 mm long. Clear in front: 2950 mm (needs 700 m
 
 A dashed outline on the plan shows where the wardrobe would stand. It is only a drawing: it is not in the model.
 
-![Fit check in BimCraft 0.13](screenshot.png)
+![Fit check in BimCraft 0.15](screenshot.png)
